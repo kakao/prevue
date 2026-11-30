@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["$schema", "id", "label", "order", "measured", "look"],
   "properties": {
-    "$schema": { "const": "./device.schema.json" },
+    "$schema": { "const": "./schema/device.schema.json" },
     "id": { "type": "string", "pattern": "^[a-z0-9]+$", "description": "CLI 이름. 기기마다 달라야 한다." },
     "label": { "type": "string", "minLength": 1, "description": "화면 이름. 첫 단어(Galaxy · Pixel · iPhone)가 메뉴의 묶음이고, 묶음은 그 안의 가장 앞 order 순이다. 데몬 enum 상수 이름도 여기서 나온다(Galaxy Z Fold8 → GALAXY_Z_FOLD8)." },
     "order": { "type": "number", "description": "메뉴 순서." },

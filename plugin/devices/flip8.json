@@ -1,5 +1,5 @@
 {
-  "$schema": "./device.schema.json",
+  "$schema": "./schema/device.schema.json",
   "id": "flip8",
   "label": "Galaxy Z Flip8",
   "order": 85,

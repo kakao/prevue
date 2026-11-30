@@ -1,5 +1,5 @@
 {
-  "$schema": "./device.schema.json",
+  "$schema": "./schema/device.schema.json",
   "id": "ipse3",
   "label": "iPhone SE (3rd generation)",
   "order": 56,

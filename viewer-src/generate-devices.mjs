@@ -5,7 +5,7 @@ import Ajv from 'ajv';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const specs = resolve(root, '../plugin/devices');
-const schemaFile = 'device.schema.json';
+const schemaFile = 'schema/device.schema.json';
 const target = resolve(root, 'src/runtime/devices.ts');
 
 const dp = (px, dpi) => Math.round(px / dpi * 160 * 100) / 100;
@@ -111,7 +111,7 @@ export function deviceTable(specList) {
 
 
 export async function readSpecs() {
-  const names = (await readdir(specs)).filter(name => name.endsWith('.json') && name !== schemaFile).sort();
+  const names = (await readdir(specs)).filter(name => name.endsWith('.json')).sort();
   const validate = await validator();
   return Promise.all(names.map(async name => {
     const spec = JSON.parse(await readFile(resolve(specs, name), 'utf8'));

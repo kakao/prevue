@@ -1,5 +1,5 @@
 {
-  "$schema": "./device.schema.json",
+  "$schema": "./schema/device.schema.json",
   "id": "pixelfold",
   "label": "Pixel 9 Pro Fold",
   "order": 90,
