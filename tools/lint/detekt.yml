@@ -118,13 +118,13 @@ style:
     includes: ['**/prevue/application/domain/model/**', '**/prevue/application/port/**']
     forbiddenImports:
       - { value: 'prevue.application.*', reason: '값 · 포트는 규칙 · 서비스를 모른다 — 그쪽이 값 · 포트를 안다' }
-    allowedImports: ['prevue.application.domain.model.*', 'prevue.application.port.*']
+    allowedImports: ['prevue.application.domain.model.*', 'prevue.application.port.*', 'prevue.application.lang.*']
   ForbiddenImport/rule:
     active: true
     includes: ['**/prevue/application/domain/rule/**']
     forbiddenImports:
       - { value: 'prevue.application.*', reason: '규칙은 서비스를 모른다 — 서비스가 규칙을 부른다' }
-    allowedImports: ['prevue.application.domain.*', 'prevue.application.port.*']
+    allowedImports: ['prevue.application.domain.*', 'prevue.application.port.*', 'prevue.application.lang.*']
   # controller 는 서비스를 부르고 코덱 json 만 함께 쓴다 — 기술 폴더 · 조립을 모른다.
   ForbiddenImport/controller:
     active: true
@@ -195,6 +195,13 @@ style:
       - { value: 'java.lang.System.nanoTime', reason: &clock '시계를 직접 읽었다 — 구간은 MonotonicClock, 시각은 Clock 을 주입받는다' }
       - { value: 'java.lang.System.currentTimeMillis', reason: *clock }
       - { value: 'java.time.Instant.now', reason: *clock }
+  ForbiddenMethodCall/catching:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    methods:
+      - { value: 'kotlin.runCatching', reason: &catching '코루틴 취소까지 실패로 삼킨다 — runCatchingCancellable 을 쓰고, 남의 취소(Future · Deferred)를 실패로 받을 자리는 try/catch 로 풀어 쓴다' }
+      - { value: 'kotlin.recoverCatching', reason: *catching }
+      - { value: 'kotlin.mapCatching', reason: *catching }
   ForbiddenMethodCall/test-sleep:
     active: true
     includes: ['**/src/test/**', '**/src/integrationTest/**']

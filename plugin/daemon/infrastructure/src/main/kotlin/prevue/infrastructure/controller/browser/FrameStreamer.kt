@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import prevue.application.domain.model.LiveFrame
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 
 internal data class StreamStats(
@@ -188,7 +189,7 @@ internal class FrameStreamer(
     }
 
     private fun closeQuietly(out: OutputStream) {
-        runCatching { out.close() }.onFailure { if (it !is IOException) log("구독 연결을 닫지 못했다: $it") }
+        runCatchingCancellable { out.close() }.onFailure { if (it !is IOException) log("구독 연결을 닫지 못했다: $it") }
     }
 
     companion object {

@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
+import prevue.application.lang.runCatchingCancellable
 
 internal object ComposeRestart {
     fun withPlacedInsets(root: View): String? {
@@ -12,7 +13,7 @@ internal object ComposeRestart {
         } catch (e: Exception) {
             return failed(e)
         }
-        return runCatching {
+        return runCatchingCancellable {
             views.forEach { (v, m) -> m.dispose.invoke(v) }
             views.forEach { (v, m) -> m.create.invoke(v) }
             null

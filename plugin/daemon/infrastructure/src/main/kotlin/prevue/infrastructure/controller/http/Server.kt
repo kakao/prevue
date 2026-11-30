@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 
 /**
@@ -45,7 +46,8 @@ internal class Server(
             if (e is CancellationException) throw e
             if (stopped.value) { ex.close(); return }
             e.printStackTrace()
-            runCatching { ex.json(500, mapOf("ok" to false, "error" to if (e is PhraseException) e.phrase.text else e.toString())) }.onFailure { ex.close() }
+            val error = if (e is PhraseException) e.phrase.text else e.toString()
+            runCatchingCancellable { ex.json(500, mapOf("ok" to false, "error" to error)) }.onFailure { ex.close() }
         }
     }
 
@@ -74,7 +76,7 @@ internal class Server(
         if (path == "/daemon") { ex.sendResponseHeaders(200, -1); ex.close(); return }
         activity.value = System.currentTimeMillis()
         if (path == "/shutdown" && method == "POST") {
-            val restart = runCatching { ex.body()["restart"] == true }.getOrDefault(false)
+            val restart = runCatchingCancellable { ex.body()["restart"] == true }.getOrDefault(false)
             ex.json(200, mapOf("ok" to true)); onShutdown(restart); return
         }
         if (endpoints.any { it.route(ex, path, method) }) return

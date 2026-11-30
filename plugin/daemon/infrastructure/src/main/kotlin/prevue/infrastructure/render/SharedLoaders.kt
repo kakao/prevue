@@ -13,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.application.domain.model.PreviewSpec
@@ -72,7 +73,7 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
         topUps += preloads.launch {
             for (name in names) {
                 ensureActive()
-                runCatching { Class.forName(name, false, waiting) }
+                runCatchingCancellable { Class.forName(name, false, waiting) }
                     .onFailure { System.err.println("[prevue] 라이브러리 선로딩 실패: $name — $it") }
             }
         }

@@ -6,6 +6,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.application.port.CompileResult
 import prevue.application.port.Compiler
@@ -111,7 +112,7 @@ internal class HotCompiler(
         if (!first.ok) return@withContext first
         val r = recompileIfShadowed(u, files, since, first)
         if (!r.ok) return@withContext r
-        val literals = if (liveLiterals(u)) runCatching { LiveLiteralTables.read(u.dir, files, since) }
+        val literals = if (liveLiterals(u)) runCatchingCancellable { LiveLiteralTables.read(u.dir, files, since) }
             .onFailure { System.err.println("[prevue] live literal 표를 읽지 못했다 — 이 저장들은 컴파일로 간다: $it") }.getOrDefault(emptyList()) else emptyList()
         publish(u)
         u.sources += seen
@@ -143,7 +144,7 @@ internal class HotCompiler(
 
     private fun hasLiveLiteralRuntime(f: File): Boolean = when {
         f.isDirectory -> File(f, LIVE_LITERAL_RUNTIME).isFile
-        f.isFile && f.name.endsWith(".jar") -> runCatching { ZipFile(f).use { it.getEntry(LIVE_LITERAL_RUNTIME) != null } }.getOrDefault(false)
+        f.isFile && f.name.endsWith(".jar") -> runCatchingCancellable { ZipFile(f).use { it.getEntry(LIVE_LITERAL_RUNTIME) != null } }.getOrDefault(false)
         else -> false
     }
 
@@ -189,7 +190,7 @@ internal class HotCompiler(
 
     override suspend fun builtAt(module: String): Long? = withContext(confined) {
         asked++
-        markers.getOrPut(module) { runCatching { specOf(module).kotlinBuildMarkers() }.getOrDefault(emptyList()) }
+        markers.getOrPut(module) { runCatchingCancellable { specOf(module).kotlinBuildMarkers() }.getOrDefault(emptyList()) }
             .filter { it.exists() }.maxOfOrNull { it.lastModified() }
     }
 
@@ -222,7 +223,7 @@ internal class HotCompiler(
 
     private fun membersOf(f: File): Set<String>? = readMembers(f.path) { f.readBytes() }
 
-    private fun readMembers(what: String, bytes: () -> ByteArray): Set<String>? = runCatching { LostMembers.members(bytes()) }
+    private fun readMembers(what: String, bytes: () -> ByteArray): Set<String>? = runCatchingCancellable { LostMembers.members(bytes()) }
         .onFailure { System.err.println("[prevue] 클래스 멤버를 읽지 못했다($what) — 옛 클래스 가림을 이 클래스는 보지 않는다: $it") }.getOrNull()
 
     private fun writtenSince(dir: File, since: Long): List<String> =
@@ -230,7 +231,7 @@ internal class HotCompiler(
             .map { it.relativeTo(dir).invariantSeparatorsPath }.toList()
 
     private fun ownOutputs(module: String): List<File> =
-        ownOutputs.getOrPut(module) { runCatching { specOf(module).kotlinOutputs() }.getOrDefault(emptyList()) }
+        ownOutputs.getOrPut(module) { runCatchingCancellable { specOf(module).kotlinOutputs() }.getOrDefault(emptyList()) }
 
     private fun inOwnOutputs(module: String, entry: String): Boolean =
         ownOutputs(module).any { f -> if (f.isDirectory) File(f, entry).isFile else jarHas(f, entry) }
@@ -238,14 +239,14 @@ internal class HotCompiler(
     private fun ownBytes(module: String, entry: String): ByteArray? = ownOutputs(module).firstNotNullOfOrNull { f ->
         when {
             f.isDirectory -> File(f, entry).takeIf { it.isFile }?.readBytes()
-            f.isFile -> runCatching { ZipFile(f).use { z -> z.getEntry(entry)?.let { z.getInputStream(it).readBytes() } } }.getOrNull()
+            f.isFile -> runCatchingCancellable { ZipFile(f).use { z -> z.getEntry(entry)?.let { z.getInputStream(it).readBytes() } } }.getOrNull()
             else -> null
         }
     }
 
 
     private fun jarHas(jar: File, entry: String): Boolean =
-        jar.isFile && runCatching { ZipFile(jar).use { it.getEntry(entry) != null } }.getOrDefault(false)
+        jar.isFile && runCatchingCancellable { ZipFile(jar).use { it.getEntry(entry) != null } }.getOrDefault(false)
 
     /** `com.foo.BarKt`가 우리가 오버레이에 넣은 클래스인가. 앱 자신의 `NoSuchMethodError`와 가르는 선이다. */
     override fun inOverlay(fqcn: String): Boolean =
@@ -266,7 +267,7 @@ internal class HotCompiler(
         return roots.asSequence()
             .flatMap { it.walkTopDown() }
             .filter { it.isFile && it.extension == "kt" && it.canonicalPath !in skip && it.name !in sameName }
-            .filter { f -> runCatching { f.readBytes().contains(needle) }.getOrDefault(false) }
+            .filter { f -> runCatchingCancellable { f.readBytes().contains(needle) }.getOrDefault(false) }
             .take(MAX_CALLERS)
             .toList()
     }
@@ -319,11 +320,11 @@ internal class HotCompiler(
         val modules = units.filterValues { it.sources.isNotEmpty() }.mapValues { (_, u) ->
             KeptModule(u.sources.toMap(), u.at, u.nextIndex, u.indexes.entries.associate { (f, srcs) -> f.name to srcs.toList() }, argsKey(u.spec))
         }
-        runCatching { KeptOverlay(toolchain, modules).save(keptFile) }
+        runCatchingCancellable { KeptOverlay(toolchain, modules).save(keptFile) }
             .onFailure { System.err.println("[prevue] 오버레이 기록을 남기지 못했다 — 다음 시작은 오버레이를 버리고 시작한다: $it"); keptFile.delete() }
     }
 
-    private fun now(module: String): KeptOverlay.Now? = runCatching {
+    private fun now(module: String): KeptOverlay.Now? = runCatchingCancellable {
         val s = specOf(module)
         KeptOverlay.Now(s.kotlinBuildMarkers().filter { it.exists() }.maxOfOrNull { it.lastModified() }, argsKey(s), s.sourceRoots.map(File::getCanonicalFile))
     }.getOrNull()

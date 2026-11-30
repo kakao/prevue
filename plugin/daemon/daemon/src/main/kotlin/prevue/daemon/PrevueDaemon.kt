@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.Closer
 import prevue.application.port.PrevueDispatchers
@@ -82,7 +83,7 @@ class PrevueDaemon(
         } finally {
             try { close() } finally {
                 // 외부: JVM 종료가 시작된 뒤의 removeShutdownHook 은 IllegalStateException 을 던진다
-                runCatching { Runtime.getRuntime().removeShutdownHook(hook) }
+                runCatchingCancellable { Runtime.getRuntime().removeShutdownHook(hook) }
                     .onFailure { if (it !is IllegalStateException) System.err.println("[prevue] 종료 hook 을 못 지웠다: $it") }
             }
         }

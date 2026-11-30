@@ -14,6 +14,7 @@ import prevue.application.domain.model.ComposablePreview
 import prevue.application.domain.model.ComposablePreviews
 import prevue.application.domain.model.PreviewFile
 import prevue.application.domain.model.PreviewIndex
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.WorkspaceEvent
@@ -107,7 +108,7 @@ internal class PreviewCatalog(
         return Entry(ws.graph.ownerOf(f), sources.modifiedAt(f) ?: 0L, fqns, outline.calls, outline.composables, outline.innerComposables)
     }
 
-    private fun previewFunctions(f: File): Map<String, String> = runCatching { previews.inFile(f) }
+    private fun previewFunctions(f: File): Map<String, String> = runCatchingCancellable { previews.inFile(f) }
         .getOrElse { e -> System.err.println("[prevue] ${f.name}의 프리뷰를 읽지 못해 빠른 열기에서 뺀다: $e"); emptyList() }
         .associate { it.functionName to it.fqn }
 }
