@@ -308,10 +308,6 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
     override val warm = true
 }
 
-/**
- * 부를 때마다 [step]씩 오르는 시계. 기다림의 마감(`waited() > timeoutMs`)이 실제 시간을 안 쓰고 오고,
- * 판정이 보는 순서(연 시각 < 컴파일 시각 < 요청 시각)는 부른 순서 그대로 선다.
- */
 class FakeSourceWatcher : SourceWatcher {
     private val changes = MutableSharedFlow<SourceChange>()
     private val hotFiles = MutableStateFlow<() -> List<File>> { emptyList() }

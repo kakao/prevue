@@ -181,7 +181,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // 옆 인셋이 있는 자세는 인셋을 넣으면 격자 폭이 줄어 animateItem 이 칸을 옮긴다. 미리 그린 자세 · 켠 첫 그림은 그 이동의 중간이 아니라 정착한 그림과 같아야 한다.
     @Test @Order(35) fun `옆 인셋 자세의 미리 그린 그림과 켠 첫 그림은 정착한 그림과 같다`() {
         val file = File(PearlFixture.board!!.parentFile, "AdaptivePreviews.kt")
         val before = logs.size

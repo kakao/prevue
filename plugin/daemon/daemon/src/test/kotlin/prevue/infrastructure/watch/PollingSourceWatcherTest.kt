@@ -23,13 +23,12 @@ class PollingSourceWatcherTest {
     /** 등록을 마치고 첫 틱이 돌았다 — 그 뒤의 바뀜만 알린다. */
     private fun PollingSourceWatcher.awaitFirstTick() = awaitUntil("감시의 첫 틱") { stats.isNotEmpty() }
 
-    /** 첫 틱이 돈 뒤에 [validate]를 부른다. 관심 있는 알림만 거른다 — 폴링은 같은 바뀜을 어느 틱에 묶을지 정해 두지 않는다. */
     private fun PollingSourceWatcher.watch(
         hot: () -> List<File> = { emptyList() }, shown: (File, Long) -> Boolean = { _, _ -> false },
         only: (SourceChange) -> Boolean, validate: suspend ReceiveTurbine<SourceChange>.() -> Unit,
     ) =
         runBlocking {
-            changes(hot, shown).filter(only).test(timeout = 5.seconds) {                    // 벽시계 폴링 · 파일 시스템이라 Await.kt 와 같은 5초
+            changes(hot, shown).filter(only).test(timeout = 5.seconds) {
                 awaitFirstTick()
                 validate()
                 cancelAndIgnoreRemainingEvents()
@@ -91,7 +90,7 @@ class PollingSourceWatcherTest {
         val shownFiles = java.util.concurrent.atomic.AtomicReference(emptyList<File>())
         watcher.watch({ shownFiles.get() }, { _, mtime -> mtime == opened }, only = { it.files.isNotEmpty() }) {
             awaitTicks(watcher, 3)
-            shownFiles.set(listOf(outside))               // 전체 stat 조각 목록이 짜인 뒤에 보여 줘야 rewalk 만이 지운 것을 걷어 낸다
+            shownFiles.set(listOf(outside))
             awaitTicks(watcher, 3)
             assertTrue(outside.delete())
             awaitTicks(watcher, 10)
