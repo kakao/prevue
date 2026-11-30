@@ -30,6 +30,7 @@ import java.nio.file.Path
 import java.util.EnumMap
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.ResourceEntry
 import prevue.application.port.ResourceKey
 import prevue.application.port.ResourceLookup
@@ -212,7 +213,7 @@ internal class ResourceOverlay private constructor(private val base: CacheableRe
          * 렌더러의 저장소 관리자에 [Layered]를 끼운다. 렌더 모듈과 설정이 같은 관리자를 쥐어(`RenderEnvironmentBootstrapper`) 한 번 바꾸면 둘 다 본다.
          * 모양이 다르면(렌더러 판올림) null — 값 핫리로드 없이 지금처럼 낡음으로 간다.
          */
-        fun install(renderer: Renderer): ResourceOverlay? = runCatching {
+        fun install(renderer: Renderer): ResourceOverlay? = runCatchingCancellable {
             val manager = renderer.module.resourceRepositoryManager as SingleRepoResourceRepositoryManager
             val base = manager.appResources
             val layered = Layered(base)

@@ -3,6 +3,7 @@ package prevue.infrastructure.render
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.abs
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
 
 internal enum class ComposableOrigin(val json: String) { COMPOSE("compose"), PROJECT("project"), LIBRARY("library") }
@@ -30,7 +31,7 @@ internal class PackageOrigins(private val projectPath: List<String>, private val
     private fun hashes(path: List<String>): Map<Int, String> =
         path.map(::File).flatMap(::packagesIn).distinct().associateBy { abs(it.hashCode()) }
 
-    private fun packagesIn(entry: File): List<String> = runCatching {
+    private fun packagesIn(entry: File): List<String> = runCatchingCancellable {
         when {
             entry.isDirectory -> entry.walkTopDown().filter { it.isFile && it.name.endsWith(".class") }
                 .map { it.parentFile.relativeTo(entry).path.replace(File.separatorChar, '.') }.toList()

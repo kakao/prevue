@@ -3,6 +3,7 @@ package prevue.infrastructure.dump
 import java.io.File
 import java.util.zip.ZipFile
 import prevue.application.domain.model.isUnder
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.json.map
 import prevue.infrastructure.json.string
@@ -127,7 +128,7 @@ internal class ClasspathSpec(
     }
 
     val jvmTarget: String by lazy {
-        val major = runCatching { kotlinOutputs().firstNotNullOfOrNull(::firstKotlinClass)?.let(::classMajor) }.getOrNull()
+        val major = runCatchingCancellable { kotlinOutputs().firstNotNullOfOrNull(::firstKotlinClass)?.let(::classMajor) }.getOrNull()
         major?.takeIf { it > JAVA_8_MAJOR }
             ?.let { minOf(it - CLASS_MAJOR_OFFSET, Runtime.version().feature()).toString() } ?: DEFAULT_JVM_TARGET
     }

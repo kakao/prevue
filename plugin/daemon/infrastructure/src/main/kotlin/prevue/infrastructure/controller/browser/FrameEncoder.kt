@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import prevue.application.lang.runCatchingCancellable
 
 internal class FrameEncoder(
     scope: CoroutineScope,
@@ -83,7 +84,7 @@ internal class FrameEncoder(
         private var scaled: BufferedImage? = null
 
         fun warmUp() {
-            runCatching { write(jpegWriter, BufferedImage(64, 64, BufferedImage.TYPE_3BYTE_BGR), QUALITY) }
+            runCatchingCancellable { write(jpegWriter, BufferedImage(64, 64, BufferedImage.TYPE_3BYTE_BGR), QUALITY) }
                 .onFailure { log("인코더 예열 실패: $it") }
         }
 

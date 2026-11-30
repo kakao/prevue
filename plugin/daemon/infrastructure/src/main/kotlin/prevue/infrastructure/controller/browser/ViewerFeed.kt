@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.Relay
@@ -98,7 +99,7 @@ internal class ViewerFeed(
     }
 
     private fun closeQuietly(out: OutputStream) {
-        runCatching { out.close() }.onFailure { if (it !is IOException) log("뷰어 연결을 닫지 못했다: $it") }
+        runCatchingCancellable { out.close() }.onFailure { if (it !is IOException) log("뷰어 연결을 닫지 못했다: $it") }
     }
 
     private companion object {

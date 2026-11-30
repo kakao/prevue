@@ -21,6 +21,7 @@ import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.Frame
 import prevue.application.port.RenderOutput
 
@@ -106,13 +107,17 @@ internal class LayoutlibSession(
     }
 
     private fun placeBars(bars: SystemBars.Shown) {
-        val unprepared = runCatching { task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS) }
-            .exceptionOrNull()?.let { "컴포지션을 다시 만들 준비를 하지 못했다: $it" }
+        val unprepared = try {
+            task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS)
+            null
+        } catch (e: Throwable) {
+            "컴포지션을 다시 만들 준비를 하지 못했다: $e"
+        }
         task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
         val root = viewRoot()
         var placed: Result<Unit> = Result.failure(IllegalStateException("세션의 루트 뷰를 찾지 못했다"))
         if (root != null) onSession {
-            placed = runCatching { LayoutlibBars.place(root, bars, fitContent = !task.context.configuration.isEdgeToEdge) }
+            placed = runCatchingCancellable { LayoutlibBars.place(root, bars, fitContent = !task.context.configuration.isEdgeToEdge) }
         }
         if (root != null && placed.isSuccess) {
             if (LayoutlibBars.fitsContent(task, preview)) task.layout().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
@@ -154,7 +159,7 @@ internal class LayoutlibSession(
     }
 
     // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
-    fun realClockWarning(): String? = runCatching {
+    fun realClockWarning(): String? = runCatchingCancellable {
         val executor = task.classLoader!!.loadClass("kotlinx.coroutines.DefaultExecutor")
         val nextTime = executor.superclass.getDeclaredMethod("getNextTime").apply { isAccessible = true }
         REAL_CLOCK_DELAY.takeIf { nextTime.invoke(executor.getField("INSTANCE").get(null)) as Long != Long.MAX_VALUE }
@@ -173,8 +178,11 @@ internal class LayoutlibSession(
     fun readTree(result: RenderResult): TreeRead {
         val t = System.nanoTime()
         var read: TreeRead = TreeRead.NotCompose
-        runCatching { onSession(TREE_REFRESH_SEC) { read = runCatching { ViewInfoJson.read(result.rootViews) }.getOrElse(::failedRead) } }
-            .onFailure { read = failedRead(it) }
+        try {
+            onSession(TREE_REFRESH_SEC) { read = runCatchingCancellable { ViewInfoJson.read(result.rootViews) }.getOrElse(::failedRead) }
+        } catch (e: Throwable) {
+            read = failedRead(e)
+        }
         val ms = (System.nanoTime() - t) / 1_000_000
         if (ms > SLOW_TREE_MS) println("[prevue] 트리 짓기 ${ms}ms")
         return read

@@ -6,6 +6,7 @@ import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.LiteralSite
 import prevue.application.port.LiteralTable
 
@@ -20,7 +21,7 @@ internal object LiveLiteralTables {
         val wanted = sources.map { it.absolutePath }.toSet()
         val classes = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".class") && it.lastModified() >= since }
             // SKIP_DEBUG는 쓰지 않는다 — 소스 파일 이름(SourceFile)이 디버그 속성이다.
-            .mapNotNull { f -> runCatching { Scan().also { ClassReader(f.readBytes()).accept(it, ClassReader.SKIP_FRAMES) } }.getOrNull() }
+            .mapNotNull { f -> runCatchingCancellable { Scan().also { ClassReader(f.readBytes()).accept(it, ClassReader.SKIP_FRAMES) } }.getOrNull() }
             .toList()
         return classes.filter { it.literalFile in wanted }.map { ll ->
             val pkg = ll.name.substringBeforeLast('/', "")

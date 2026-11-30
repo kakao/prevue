@@ -8,10 +8,11 @@ import com.android.tools.rendering.RenderTask
 import java.lang.reflect.Field
 import java.util.concurrent.locks.Lock
 import prevue.application.domain.model.phrase
+import prevue.application.lang.runCatchingCancellable
 
 internal class Surface<T>(val label: String, val needs: Surface<*>? = null, open: () -> T) {
     val value: T by lazy(open)
-    val opens: Boolean get() = runCatching { value }.isSuccess
+    val opens: Boolean get() = runCatchingCancellable { value }.isSuccess
 }
 
 internal class RendererMismatch(val unopened: List<String>) :

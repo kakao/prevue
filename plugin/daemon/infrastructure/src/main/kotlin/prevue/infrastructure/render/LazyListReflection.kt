@@ -3,6 +3,7 @@ package prevue.infrastructure.render
 import java.lang.reflect.Method
 import java.util.IdentityHashMap
 import java.util.Optional
+import prevue.application.lang.runCatchingCancellable
 
 internal object LazyListReflection {
     private const val LIST_STATE = "androidx.compose.foundation.lazy.LazyListState"
@@ -29,7 +30,7 @@ internal object LazyListReflection {
         return reread(states.keys.toList())
     }
 
-    fun reread(states: List<Any>): List<Raw> = states.mapNotNull { runCatching { raw(it) }.getOrNull() }
+    fun reread(states: List<Any>): List<Raw> = states.mapNotNull { runCatchingCancellable { raw(it) }.getOrNull() }
 
     private fun raw(state: Any): Raw? {
         val info = call(state, "getLayoutInfo") ?: return null
@@ -74,10 +75,10 @@ internal object LazyListReflection {
 
     private fun packed(o: Any, name: String): Long? =
         method(o, "packed:$name") { it.parameterCount == 0 && (it.name == name || it.name.startsWith("$name-")) && it.returnType == java.lang.Long.TYPE }
-            ?.let { runCatching { it.invoke(o) as Long }.getOrNull() }
+            ?.let { runCatchingCancellable { it.invoke(o) as Long }.getOrNull() }
 
     private fun call(o: Any, name: String): Any? =
-        method(o, name) { it.parameterCount == 0 && it.name == name }?.let { runCatching { it.invoke(o) }.getOrNull() }
+        method(o, name) { it.parameterCount == 0 && it.name == name }?.let { runCatchingCancellable { it.invoke(o) }.getOrNull() }
 
     private val methods = object : ClassValue<HashMap<String, Optional<Method>>>() {
         override fun computeValue(type: Class<*>) = HashMap<String, Optional<Method>>()
@@ -86,7 +87,7 @@ internal object LazyListReflection {
     private fun method(o: Any, key: String, test: (Method) -> Boolean): Method? = methods.get(o.javaClass)
         .getOrPut(key) { Optional.ofNullable(o.javaClass.methods.firstOrNull(test)?.also { it.trySetAccessible() }) }.orElse(null)
 
-    private fun field(o: Any, name: String): Any? = runCatching {
+    private fun field(o: Any, name: String): Any? = runCatchingCancellable {
         o.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(o)
     }.getOrNull()
 

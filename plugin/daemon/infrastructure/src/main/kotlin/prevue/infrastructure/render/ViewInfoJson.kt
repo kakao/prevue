@@ -2,6 +2,7 @@ package prevue.infrastructure.render
 
 import com.android.ide.common.rendering.api.ViewInfo
 import prevue.application.domain.model.ViewNode
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.json.map
 
 internal object ViewInfoJson {
@@ -95,5 +96,5 @@ internal object ViewInfoJson {
     }
 
     private fun isPlaced(layout: Any): Boolean =
-        runCatching { layout.javaClass.getMethod("isPlaced").invoke(layout) as? Boolean }.getOrNull() ?: true
+        runCatchingCancellable { layout.javaClass.getMethod("isPlaced").invoke(layout) as? Boolean }.getOrNull() ?: true
 }

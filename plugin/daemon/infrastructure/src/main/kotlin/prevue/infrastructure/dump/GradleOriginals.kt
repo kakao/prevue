@@ -3,6 +3,7 @@ package prevue.infrastructure.dump
 import java.io.File
 import java.util.zip.ZipFile
 import prevue.application.domain.model.isUnder
+import prevue.application.lang.runCatchingCancellable
 
 /**
  * 앱 런타임에만 있는 외부 라이브러리의 컴파일용 원본. 덤프 없는 의존 모듈을 앱 덤프의 `compileClassPath`로 컴파일하면
@@ -42,7 +43,7 @@ internal class GradleOriginals(private val files2: File, private val outDir: Fil
         val (group, file) = hits.singleOrNull() ?: return null
         if (file.name.endsWith(".jar")) return file
         val out = File(outDir, "$group-$artifact-$version.jar")
-        if (!out.isFile) runCatching {
+        if (!out.isFile) runCatchingCancellable {
             ZipFile(file).use { z ->
                 val e = z.getEntry("classes.jar") ?: return null
                 out.parentFile.mkdirs()

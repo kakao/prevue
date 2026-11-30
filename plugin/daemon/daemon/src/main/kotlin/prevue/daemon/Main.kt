@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import dev.zacsweers.metro.createGraphFactory
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.PrevueCheckout
@@ -59,7 +60,7 @@ private fun runDaemon(daemon: PrevueDaemon, boot: Boot): List<String>? {
 
 private fun respawn(args: List<String>) {
     log("같은 자리에 다시 띄운다: ${args.windowed(2).firstOrNull { it[0] == "--show" }?.get(1) ?: "보드 없이"}")
-    runCatching { Respawn.start("prevue.daemon.MainKt", args) }.onFailure { log("다시 띄우지 못했다: $it") }
+    runCatchingCancellable { Respawn.start("prevue.daemon.MainKt", args) }.onFailure { log("다시 띄우지 못했다: $it") }
 }
 
 private fun PrevueDaemon.assemble(boot: Boot) {
@@ -91,9 +92,9 @@ private fun PrevueDaemon.watchRenderer(loss: RendererLoss, boot: Boot, graph: Pr
 private fun PrevueDaemon.indexPreviewFiles(graph: PrevueGraph) {
     scope.launch(dispatchers.io + CoroutineName("prevue-preview-files")) {
         val t = System.nanoTime()
-        runCatching { graph.watchers.indexPreviewFiles() }.onSuccess {
+        runCatchingCancellable { graph.watchers.indexPreviewFiles() }.onSuccess {
             log("프리뷰 파일 ${graph.status.readPreviewFiles()?.size ?: 0}개 (${(System.nanoTime() - t) / 1_000_000}ms)")
-        }.onFailure { if (it is CancellationException) throw it else log("프리뷰 파일 색인 실패: $it") }
+        }.onFailure { log("프리뷰 파일 색인 실패: $it") }
     }
 }
 
@@ -107,7 +108,7 @@ private fun PrevueDaemon.respawnLater(
     log(reason)
     scope.launch(CoroutineName("prevue-respawn")) {
         kotlinx.coroutines.delay(500)
-        val board = runCatching { graph.status.board()?.file }.getOrNull()
+        val board = runCatchingCancellable { graph.status.board()?.file }.getOrNull()
         val respawn = if (Respawn.allowed()) Respawn.args(argv, board, hung) else null
         if (respawn != null) { ui.announceRestart(); requestRestart(reason, respawn) }
         else requestStop("1분 안에 또 렌더 스레드를 잃었다 — 다시 띄우지 않는다. 루프를 고치고 prevue start")

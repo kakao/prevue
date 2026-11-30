@@ -2,6 +2,7 @@ package prevue.infrastructure.render
 
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
+import prevue.application.lang.runCatchingCancellable
 
 internal class ComposeNode(
     val name: String,
@@ -56,7 +57,7 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
     private fun node(group: Any?, context: Any?, children: List<*>, stitched: List<*>?): ComposeNode {
         val at = location!!.invoke(context)
         val box = bounds!!.invoke(context)
-        val node = groupNode?.let { m -> group?.let { runCatching { m.invoke(it) }.getOrNull() } }
+        val node = groupNode?.let { m -> group?.let { runCatchingCancellable { m.invoke(it) }.getOrNull() } }
         return ComposeNode(
             name = name?.invoke(context)?.toString() ?: "",
             fileName = at?.let { sourceFile!!.invoke(it) as String? } ?: "",
@@ -83,9 +84,9 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
 
     private fun cls(name: String): Class<*> = Class.forName(name, false, loader)
 
-    private fun <T> need(surface: String, open: () -> T): T? = runCatching(open).getOrNull().also { if (it == null) gaps += surface }
+    private fun <T> need(surface: String, open: () -> T): T? = runCatchingCancellable(open).getOrNull().also { if (it == null) gaps += surface }
 
-    private fun <T> optional(open: () -> T): T? = runCatching(open).getOrNull()
+    private fun <T> optional(open: () -> T): T? = runCatchingCancellable(open).getOrNull()
 
     companion object {
         private val trees = object : ClassValue<ToolingTree>() {
