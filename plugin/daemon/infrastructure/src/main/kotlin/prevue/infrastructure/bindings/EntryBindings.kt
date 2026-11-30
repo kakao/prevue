@@ -11,6 +11,7 @@ import prevue.infrastructure.controller.browser.ViewerTarget
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.HttpSeat
+import prevue.infrastructure.controller.http.HttpShutdown
 import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.Server
@@ -46,12 +47,14 @@ public object EntryBindings {
         )
     }
 
+    @Provides
+    internal fun shutdown(hooks: EntryHooks, feed: ViewerFeed): HttpShutdown = HttpShutdown { restart ->
+        if (restart) feed.announceRestart()
+        hooks.onShutdown()
+    }
+
     @Provides @SingleIn(AppScope::class)
     internal fun server(
-        endpoints: Set<HttpEndpoint>, seat: HttpSeat, hooks: EntryHooks, relay: Relay, dispatchers: PrevueDispatchers, feed: ViewerFeed, monotonic: MonotonicClock,
-    ): Server =
-        Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers) { restart ->
-            if (restart) feed.announceRestart()
-            hooks.onShutdown()
-        }
+        endpoints: Set<HttpEndpoint>, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
+    ): Server = Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
 }

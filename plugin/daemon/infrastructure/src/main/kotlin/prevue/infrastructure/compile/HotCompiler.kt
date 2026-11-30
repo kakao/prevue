@@ -15,6 +15,8 @@ import prevue.application.port.Compiler
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.json.map
 
+internal class CompilerClasspath(val loader: List<File>, val composePlugin: File, val androidJar: File)
+
 /**
  * 상주 Kotlin 컴파일러. 바뀐 파일만 Gradle과 같은 인자로 컴파일한다 — 모듈마다 그 모듈의 인자(모듈명 · friend · 클래스패스)로.
  * 컴파일러는 격리된 클래스로더에 살고 브리지의 정적 메서드 하나로만 만난다 — 렌더러와 클래스가 섞이지 않게.
@@ -30,16 +32,13 @@ internal class HotCompiler(
     private val clock: Clock,
     /** 모듈 경로 → 그 모듈의 컴파일 인자. 처음 컴파일할 때 한 번 부른다. */
     private val specOf: (String) -> ClasspathSpec,
-    compilerJars: List<File>,
-    bridgeClasses: File,
-    private val composePlugin: File,
-    private val androidJar: File,
+    private val classpath: CompilerClasspath,
     override val overlayDir: File,
     private val stagingDir: File,
     dispatchers: PrevueDispatchers,
 ) : Compiler, AutoCloseable {
     private val loader = URLClassLoader(
-        (compilerJars + bridgeClasses).map { it.toURI().toURL() }.toTypedArray(),
+        classpath.loader.map { it.toURI().toURL() }.toTypedArray(),
         ClassLoader.getPlatformClassLoader(),
     )
     private val compileMethod = Class.forName("prevue.compiler.CompilerBridge", true, loader)
@@ -80,7 +79,7 @@ internal class HotCompiler(
     // 자기 모듈 디렉터리가 맨 앞이고 다른 모듈의 것이 뒤따른다 — 앞서 오버레이에 놓인 클래스(자기 것이든 의존 모듈의 새 시그니처든)를 이 파일이 봐야 한다.
     private fun classpath(u: Module): String =
         (listOf(u.dir) + units.values.filter { it !== u }.map { it.dir }.filter { it.isDirectory }).map { it.absolutePath }
-            .plus(androidJar.absolutePath).plus(u.spec.ownClassPath).plus(u.spec.compileClassPath).plus(u.spec.compileFill)
+            .plus(classpath.androidJar.absolutePath).plus(u.spec.ownClassPath).plus(u.spec.compileClassPath).plus(u.spec.compileFill)
             .joinToString(File.pathSeparator)
 
     private fun args(u: Module, files: List<File>, dest: File): Array<String> = buildList {
@@ -89,7 +88,7 @@ internal class HotCompiler(
         add("-module-name"); add(u.spec.kotlinModuleName)
         // 모듈 디렉터리도 friend다 — 앞서 핫 컴파일한 파일의 `internal` 선언을 이 파일이 쓴다
         add("-Xfriend-paths=" + (listOf(u.dir.absolutePath) + u.spec.ownClassPath).joinToString(","))
-        add("-Xplugin=" + composePlugin.absolutePath)
+        add("-Xplugin=" + classpath.composePlugin.absolutePath)
         // AGP debug 빌드와 같게 켠다 — 없으면 오버레이 클래스에 소스 위치가 안 실려 가리키기가 그 파일을 못 짚고 Gradle이 구운 조상으로 잡힌다.
         add("-P"); add("plugin:androidx.compose.compiler.plugins.kotlin:sourceInformation=true")
         u.spec.composeStabilityConfig?.let {
@@ -309,7 +308,7 @@ internal class HotCompiler(
 
     private val keptFile = File(stagingDir, "kept.json")
 
-    private val toolchain: String = digest((compilerJars + bridgeClasses + composePlugin + androidJar)
+    private val toolchain: String = digest((classpath.loader + classpath.composePlugin + classpath.androidJar)
         .joinToString("\n") { "${it.absolutePath} ${it.length()} ${it.lastModified()}" })
 
     private fun argsKey(s: ClasspathSpec): String = digest(listOf(

@@ -29,7 +29,8 @@ class ExternalBuilds(
     private val gallery: GalleryShots,
 ) {
     suspend fun applyBuild(change: BuildChange, done: Boolean): ExternalResult = ws.exclusive { ed ->
-        if (change.resources.isNotEmpty()) ed.markStaleOnce(StaleReasons.RESOURCES, StaleReasons.resources(ws.nowInstant(), change.resources, ws.now.current?.file))
+        if (change.resources.isNotEmpty())
+            ed.markStaleOnce(StaleReasons.RESOURCES, StaleReasons.resources(ws.nowInstant(), change.resources, ws.now.current?.file))
         if (change.buildFiles.isNotEmpty()) ed.markStaleOnce(StaleReasons.BUILD_FILES, StaleReasons.buildFiles(ws.nowInstant(), change.buildFiles))
         if (done && change.built.isNotEmpty()) forgetGalleryFailures()
         if (ws.now.current == null) return@exclusive ExternalResult.NoPreview
@@ -41,7 +42,10 @@ class ExternalBuilds(
             Plan.Noted -> ExternalResult.Noted(ws.now.stale)
             Plan.NoPreview -> ExternalResult.NoPreview
             Plan.OutputsGone -> { ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(ws.nowInstant(), change.built)); ExternalResult.OutputsGone }
-            Plan.BuildPending -> { ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(ws.nowInstant(), change.built, own)); ExternalResult.BuildPending }
+            Plan.BuildPending -> {
+                ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(ws.nowInstant(), change.built, own))
+                ExternalResult.BuildPending
+            }
             is Plan.Redraw -> redraw(ed, change, p!!, plan.clear)
         }
     }

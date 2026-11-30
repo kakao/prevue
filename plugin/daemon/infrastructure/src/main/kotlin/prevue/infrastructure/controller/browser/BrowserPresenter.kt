@@ -1,7 +1,6 @@
 package prevue.infrastructure.controller.browser
 
 import prevue.application.port.Clock
-import prevue.application.port.Clock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -44,8 +43,7 @@ import prevue.application.port.PrevueDispatchers
 @SingleIn(AppScope::class)
 @Inject
 internal class BrowserPresenter(
-    private val clock: Clock,
-    private val clock: Clock,
+    clock: Clock,
     relay: Relay,
     private val status: Status,
     private val live: Live,

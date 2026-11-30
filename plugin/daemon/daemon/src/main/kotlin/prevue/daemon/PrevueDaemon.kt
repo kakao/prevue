@@ -66,7 +66,8 @@ class PrevueDaemon(
     private suspend fun stopWhenIdle(ui: EntryPoints, lastRenderNs: () -> Long) {
         while (true) {
             delay(idleCheckMs)
-            val idle = monotonic.elapsedMs(maxOf(ui.lastActivityNs, lastRenderNs()))
+            val nowNs = monotonic.nowNs()
+            val idle = minOf(nowNs - ui.lastActivityNs, nowNs - lastRenderNs()) / 1_000_000
             if (idle >= idleTimeoutMs) return requestStop("${idle / 60_000}분 유휴 — 다시 쓰려면 prevue start")
         }
     }

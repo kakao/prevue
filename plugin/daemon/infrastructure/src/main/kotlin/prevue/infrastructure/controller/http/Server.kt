@@ -26,7 +26,7 @@ internal class Server(
     private val endpoints: List<HttpEndpoint>,
     requestContext: CoroutineContext,
     dispatchers: PrevueDispatchers,
-    private val onShutdown: (restart: Boolean) -> Unit,
+    private val onShutdown: HttpShutdown,
 ) {
     private val server = HttpServer.create()
     private val requests = SupervisorJob(requestContext[Job])
@@ -79,7 +79,7 @@ internal class Server(
         activity.value = monotonic.nowNs()
         if (path == "/shutdown" && method == "POST") {
             val restart = runCatchingCancellable { ex.body()["restart"] == true }.getOrDefault(false)
-            ex.json(200, mapOf("ok" to true)); onShutdown(restart); return
+            ex.json(200, mapOf("ok" to true)); onShutdown.request(restart); return
         }
         if (endpoints.any { it.route(ex, path, method) }) return
         if (method == "GET") static(ex, path) else ex.json(404, mapOf("ok" to false, "error" to "no route $method $path"))
@@ -101,3 +101,7 @@ private val CONTENT_TYPES = mapOf(
     "html" to "text/html; charset=utf-8", "png" to "image/png", "json" to "application/json",
     "js" to "text/javascript", "css" to "text/css", "svg" to "image/svg+xml",
 )
+
+internal fun interface HttpShutdown {
+    fun request(restart: Boolean)
+}
