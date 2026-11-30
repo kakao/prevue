@@ -168,13 +168,19 @@ class PrevueDaemonTest {
 
     // CLI가 /daemon을 폴링하므로 그것까지 활동으로 세면 유휴가 영영 안 온다.
     @Test fun `일이 없으면 상한 뒤 스스로 내리고 daemon 폴링은 활동이 아니다`() {
-        val lastRenderNs = SystemClocks.monotonic.nowNs()
-        val reason = idleRun(300, { lastRenderNs }) { port ->
-            val until = SystemClocks.monotonic.nowNs() + 3_000_000_000
-            while (SystemClocks.monotonic.nowNs() < until) {
-                runCatching { URI("http://127.0.0.1:$port/daemon").toURL().readText() }.getOrNull() ?: break
-                Thread.sleep(20)                                 // 실제 시간 — CLI 의 폴링 간격을 흉내 낸다
+        val nowNs = AtomicLong(3_000_000_000)
+        val idleChecks = AtomicInteger()
+        val reason = idleRun(300, {
+            idleChecks.incrementAndGet()
+            3_000_000_000L
+        }, monotonic = nowNs::get) { port ->
+            repeat(2) {
+                nowNs.addAndGet(100_000_000)
+                assertEquals("", URI("http://127.0.0.1:$port/daemon").toURL().readText())
+                val checks = idleChecks.get()
+                awaitUntil("폴링 뒤 유휴 검사") { idleChecks.get() >= checks + 2 }
             }
+            nowNs.addAndGet(100_000_000)
         }
         assertTrue(reason?.contains("유휴") == true, "유휴로 내려오지 않았다: $reason")
     }
@@ -199,7 +205,18 @@ class PrevueDaemonTest {
 
     // 감시가 부른 리로드는 활동이다 — 사람이 저장만 하고 화면을 안 건드려도 데몬은 산다.
     @Test fun `렌더가 이어지는 동안은 내리지 않는다`() {
-        val reason = idleRun(300, { SystemClocks.monotonic.nowNs() }) { Thread.sleep(900) }   // 실제 시간 — 유휴 상한(300ms)을 넘겨 살아 있어야 한다
+        val nowNs = AtomicLong(3_000_000_000)
+        val idleChecks = AtomicInteger()
+        val reason = idleRun(300, {
+            idleChecks.incrementAndGet()
+            nowNs.get()
+        }, monotonic = nowNs::get) {
+            repeat(9) {
+                nowNs.addAndGet(100_000_000)
+                val checks = idleChecks.get()
+                awaitUntil("렌더 뒤 유휴 검사") { idleChecks.get() >= checks + 2 }
+            }
+        }
         assertNull(reason, "렌더가 이어지는데 내려왔다")
     }
 }

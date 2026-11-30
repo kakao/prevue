@@ -16,6 +16,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import java.net.InetAddress
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,19 +38,20 @@ class ServerTest {
     // ⑥ 의 절반. prevue 가 /daemon 으로 살아 있나를 폴링한다 — 이것까지 세면 유휴가 영영 안 온다.
     @Test fun `daemon 확인은 활동이 아니고 다른 요청은 활동이다`() {
         val port = ServerSocket(0).use { it.localPort }
-        val ui = fx.entryPoints(fx.graph(hooks = EntryHooks(port)))
+        val nowNs = AtomicLong(1_000_000_000)
+        val ui = fx.entryPoints(fx.graph(hooks = EntryHooks(port), monotonic = nowNs::get))
         val server = ui.server
         ui.start()
         try {
             fun get(path: String) = (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).run { responseCode.also { disconnect() } }
             val t0 = server.lastActivityNs
-            Thread.sleep(5)
+            nowNs.addAndGet(5_000_000)
             assertEquals(200, get("/daemon"))
             assertEquals(t0, server.lastActivityNs)
 
-            Thread.sleep(5)
+            nowNs.addAndGet(5_000_000)
             assertEquals(200, get("/status"))
-            assertTrue(server.lastActivityNs > t0)
+            assertEquals(nowNs.get(), server.lastActivityNs)
         } finally { runBlocking { ui.stop() } }
     }
 

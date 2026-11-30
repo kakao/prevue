@@ -215,7 +215,8 @@ class ContractTest {
         if (stream.contentType?.startsWith("multipart/x-mixed-replace") != true) misses += "stream: ${stream.contentType}"
         stream.disconnect()
 
-        Thread.sleep(100)                                    // 실제 시간 — SSE 는 끝을 알리지 않는다. 마지막 이벤트가 닿을 틈
+        fun unversioned(state: Any?) = (state as? Map<*, *>)?.minus(listOf("version", "boot"))
+        awaitUntil("SSE 가 지금 화면 상태에 닿기") { unversioned(events.lastOrNull { it["type"] == "state" }?.get("state")) == unversioned(get("/viewer/state").second) }
         misses += compareEvents()
 
         if (misses.isNotEmpty()) fail<Unit>("계약이 어긋났다 — 의도한 변화면 -PcontractUpdate=true:\n" + misses.joinToString("\n"))

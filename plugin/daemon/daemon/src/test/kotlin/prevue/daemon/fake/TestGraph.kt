@@ -82,6 +82,7 @@ internal interface TestGraph {
     val externalBuilds: ExternalBuilds
     val watchers: Watchers
     val boards: Boards
+    val quietFill: QuietFill
     val status: Status
     val tabs: Tabs
 

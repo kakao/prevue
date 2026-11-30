@@ -1,10 +1,3 @@
 # 시계 직접 읽기(clock/direct-read) · 테스트 sleep(test/sleep) · runBlocking(coroutine/run-blocking)의 지금 위반 — <경로>  <규칙>  <개수>. 걷으면 개수를 줄이고 0 이면 줄을 지운다.
 # runBlocking 은 D-89 의 데몬 입구에만 둔다 — run · 이중 close · 작업 대기 · 자원 닫기 · 감시견. 줄일 빚이 아니라 개수를 지키는 자리다.
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/PrevueDaemon.kt  coroutine/run-blocking  5
-plugin/daemon/daemon/src/integrationTest/kotlin/prevue/daemon/RenderIntegrationTest.kt  test/sleep  5
-plugin/daemon/daemon/src/test/kotlin/prevue/application/service/BoardAsideFillTest.kt  test/sleep  1
-plugin/daemon/daemon/src/test/kotlin/prevue/application/service/UseCaseTest.kt  test/sleep  3
-plugin/daemon/daemon/src/test/kotlin/prevue/daemon/PrevueDaemonTest.kt  test/sleep  2
-plugin/daemon/daemon/src/test/kotlin/prevue/infrastructure/controller/browser/FrameStreamerTest.kt  test/sleep  2
-plugin/daemon/daemon/src/test/kotlin/prevue/infrastructure/controller/http/ContractTest.kt  test/sleep  1
-plugin/daemon/daemon/src/test/kotlin/prevue/infrastructure/controller/http/ServerTest.kt  test/sleep  2

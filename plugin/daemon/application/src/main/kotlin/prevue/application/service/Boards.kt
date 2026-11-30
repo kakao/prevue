@@ -8,6 +8,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import prevue.application.domain.model.Board
@@ -36,9 +39,12 @@ class Boards(
 ) {
     private class Filled(val drawn: Int, val renderNs: Long)
 
+    private val filling = MutableStateFlow(0)
+
     fun fill(by: String, since: Long? = null) {
         val b = ws.now.board ?: return
         val t0 = monotonic.nowNs()
+        filling.update { it + 1 }
         scope.launch {
             val filled = drawStale(b, by) ?: return@launch
             engine.awaitWrites()
@@ -46,8 +52,10 @@ class Boards(
             println("[prevue] 보드 ${b.cards.size}장 채움(새로 ${filled.drawn}장) ${ms}ms(렌더 ${filled.renderNs / 1_000_000}ms) gen=${b.gen}")
             if (since != null && sameRound(b) != null)
                 ws.recordFill(BoardFill(since, ws.nowMs() - since, b.cards.size))
-        }
+        }.invokeOnCompletion { filling.update { it - 1 } }
     }
+
+    suspend fun awaitFills() { filling.first { it == 0 } }
 
     private suspend fun drawStale(b: Board, by: String): Filled? {
         var drawn = 0
