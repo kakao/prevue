@@ -29,9 +29,36 @@
       },
       "then": { "properties": { "look": { "required": ["status"] } } },
       "else": { "properties": { "look": { "properties": { "status": false } } } }
+    },
+    {
+      "if": { "properties": { "look": { "properties": { "bar": { "const": "ios" } } } } },
+      "then": { "properties": { "measured": { "$ref": "#/definitions/iosMeasured" } } },
+      "else": { "properties": { "measured": { "$ref": "#/definitions/androidMeasured" } } }
     }
   ],
   "definitions": {
+    "iosMeasured": {
+      "description": "look.bar 가 ios 인 기기의 자세는 safearea.info 값이다 — safeAreaSize 와 {pt} 모서리 반경, insets 없음.",
+      "properties": { "screens": { "properties": {
+        "open": { "properties": { "postures": { "additionalProperties": { "$ref": "#/definitions/iosPosture" } } } },
+        "cover": { "properties": { "postures": { "additionalProperties": { "$ref": "#/definitions/iosPosture" } } } }
+      } } }
+    },
+    "androidMeasured": {
+      "description": "look.bar 가 ios 가 아닌 기기의 자세는 windowinsets.info 원 측정이다 — insets · capturedAt 과 {px, dp} 모서리 반경, safeAreaSize 없음.",
+      "properties": { "screens": { "properties": {
+        "open": { "properties": { "postures": { "additionalProperties": { "$ref": "#/definitions/androidPosture" } } } },
+        "cover": { "properties": { "postures": { "additionalProperties": { "$ref": "#/definitions/androidPosture" } } } }
+      } } }
+    },
+    "iosPosture": {
+      "required": ["safeAreaSize"],
+      "properties": { "insets": false, "capturedAt": false, "cornerRadius": { "required": ["pt"] } }
+    },
+    "androidPosture": {
+      "required": ["insets", "capturedAt"],
+      "properties": { "safeAreaSize": false, "cornerRadius": { "required": ["px", "dp"] } }
+    },
     "measured": {
       "description": "사이트 값이다 — iOS 는 safearea.info, Android 는 windowinsets.info 원 측정(D-175). 손으로 고치지 않는다. 화면 크기(dp)는 px ÷ dpi × 160 이라 따로 적지 않는다.",
       "type": "object",
@@ -72,10 +99,6 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["source", "url", "conditions", "safeArea"],
-      "oneOf": [
-        { "required": ["insets", "capturedAt"], "properties": { "cornerRadius": { "required": ["px", "dp"] } } },
-        { "required": ["safeAreaSize"], "properties": { "cornerRadius": { "required": ["pt"] } } }
-      ],
       "properties": {
         "source": { "enum": ["samsung-rtl", "firebase-test-lab", "emulator", "site"] },
         "url": { "type": "string" },
