@@ -41,6 +41,7 @@ try {
   let shot = opt.shot && resolve(opt.shot);
   if (opt.kotlinconf) {
     const kept = readFileSync(BOARD);
+    process.on("SIGINT", () => {});
     try {
       run(process.execPath, [join(ROOT, "tools/readme-shots.mjs"), "--kotlinconf", resolve(opt.kotlinconf), "--bw", "1040", "--bh", "720", "--bare", "1", "board"], "inherit");
       shot = join(tmp, "shot.png");
