@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
@@ -20,7 +21,7 @@ import prevue.daemon.fake.LaneSpy
 class FrameEncoderTest {
     private class Rig(scope: TestScope) {
         val done = ArrayList<FrameEncoder.Encoded>()
-        val enc = FrameEncoder(scope.backgroundScope, StandardTestDispatcher(scope.testScheduler), {}) { done += it }
+        val enc = FrameEncoder(SystemClocks.monotonic, scope.backgroundScope, StandardTestDispatcher(scope.testScheduler), {}) { done += it }
         val parts = ArrayList<FrameEncoder.Part>()
         val skipped get() = enc.dropped
 
@@ -89,7 +90,7 @@ class FrameEncoderTest {
     @Test fun `일꾼 수만큼의 encode 뷰를 스스로 청하고 그 뷰에서 그린다`() = runTest {
         val spy = LaneSpy(StandardTestDispatcher(testScheduler))
         val done = ArrayList<FrameEncoder.Encoded>()
-        val enc = FrameEncoder(backgroundScope, spy, {}, workers = 3) { done += it }
+        val enc = FrameEncoder(SystemClocks.monotonic, backgroundScope, spy, {}, workers = 3) { done += it }
         repeat(3) { enc.submit(img(30, 60, 0xff445566.toInt()), png = true, width = null) }
         runCurrent()
         assertEquals(listOf(3 to "prevue-encode"), spy.lanes())

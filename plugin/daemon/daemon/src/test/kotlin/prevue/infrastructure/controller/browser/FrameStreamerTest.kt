@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.awt.image.BufferedImage
 import prevue.application.domain.model.Bitmap
 import java.io.ByteArrayInputStream
@@ -50,7 +51,7 @@ class FrameStreamerTest {
 
     private fun TestScope.streamer(io: CoroutineDispatcher? = null): FrameStreamer {
         val d = StandardTestDispatcher(testScheduler)
-        return FrameStreamer(screen, watching, backgroundScope, {}, dispatchersOn(d, io = io ?: d))
+        return FrameStreamer(SystemClocks.monotonic, screen, watching, backgroundScope, {}, dispatchersOn(d, io = io ?: d))
     }
 
     private class Socket : OutputStream() {
@@ -97,7 +98,7 @@ class FrameStreamerTest {
     @Test fun `상태는 default 의 한 줄 뷰, 인코딩은 default 의 두 줄 뷰에서 돈다`() = runTest {
         val default = LaneSpy(StandardTestDispatcher(testScheduler))
         val io = LaneSpy(StandardTestDispatcher(testScheduler))
-        val stream = FrameStreamer(screen, watching, backgroundScope, {}, PrevueDispatchers(io, default))
+        val stream = FrameStreamer(SystemClocks.monotonic, screen, watching, backgroundScope, {}, PrevueDispatchers(io, default))
         watching.value = true
         val socket = Socket()
         stream.subscribe(socket)
@@ -236,7 +237,7 @@ class FrameStreamerTest {
     // 구독자를 목록에 먼저 넣으면 첫 경계·마지막 그림을 쓰는 사이에 다른 파트가 끼어든다 — 끝나지 않는 애니메이션 화면에서 첫 화면이 안 떴다.
     @Test fun `그림이 쉼 없이 바뀌어도 느린 구독자의 MJPEG가 깨지지 않는다`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val stream = FrameStreamer(screen, watching, scope, {}, realDispatchers)
+        val stream = FrameStreamer(SystemClocks.monotonic, screen, watching, scope, {}, realDispatchers)
         watching.value = true
         val warm = ByteArrayOutputStream().also(stream::subscribe)
         val busy = Thread {

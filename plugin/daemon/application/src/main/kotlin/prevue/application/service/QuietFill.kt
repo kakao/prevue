@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -21,6 +22,7 @@ import prevue.application.port.RenderOutput
 @SingleIn(AppScope::class)
 @Inject
 class QuietFill(
+    private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
@@ -82,13 +84,13 @@ class QuietFill(
         val ps = ws.now.livePostures() ?: return null
         val (_, shown) = ws.now.shownTarget() ?: return null
         val d = ps.next(shown) ?: return null
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val out = try { engine.showAside(ps.specOf(d)) } catch (e: Exception) {
             if (e is CancellationException) throw e
             return Step.Missed(ps.round, d, e.toString())
         }
         if (!out.ok) return Step.Missed(ps.round, d, out.message?.text)
-        println("[prevue] 자세 ${d.key} 미리 그림 ${(System.nanoTime() - t) / 1_000_000}ms ${out.width}x${out.height}")
+        println("[prevue] 자세 ${d.key} 미리 그림 ${monotonic.elapsedMs(t)}ms ${out.width}x${out.height}")
         return Step.Posture(ps.round, d, out, t)
     }
 
@@ -99,7 +101,7 @@ class QuietFill(
         Shot(s.out.copy(ok = false, message = phrase("render.writeFailed", "why" to e)), null, 0, LiveShot.POSTURE, 0)
     }
 
-    private fun quietFor(): Long = minOf(engine.msSinceInput(), ws.nowMs() - ws.now.lastRenderMs)
+    private fun quietFor(): Long = minOf(engine.msSinceInput(), monotonic.elapsedMs(ws.now.lastRenderNs))
 
     companion object {
         const val QUIET_MS = 1_000L

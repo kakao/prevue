@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.port.MonotonicClock
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -26,6 +27,7 @@ import prevue.application.port.Frame
 import prevue.application.port.RenderOutput
 
 internal class LayoutlibSession(
+    private val monotonic: MonotonicClock,
     val preview: PreviewSpec,
     val task: RenderTask,
     val lease: RendererLease,
@@ -34,7 +36,7 @@ internal class LayoutlibSession(
     private val painter: DeviceChromePainter,
     private val timeoutSec: () -> Long,
 ) {
-    val clock = SessionClock()
+    val clock = SessionClock(monotonic)
     private val chrome = DeviceChromePainter.layoutOf(preview)
     private var barsPlaced = false
     private var placedWarning: String? = null
@@ -143,7 +145,7 @@ internal class LayoutlibSession(
 
     fun frame(forceImage: Boolean, ripples: RippleCalmer, stepMs: Long? = null): Frame {
         anchor()
-        val t0 = System.nanoTime()
+        val t0 = monotonic.nowNs()
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
         ripples.calm(task) { viewRoot() }
@@ -155,7 +157,7 @@ internal class LayoutlibSession(
         val changed = h != lastHash
         lastHash = h
         val (hq, cq) = queueSizes()
-        return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, RenderOutputs.msSince(t0))
+        return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
     }
 
     // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
@@ -176,14 +178,14 @@ internal class LayoutlibSession(
     }
 
     fun readTree(result: RenderResult): TreeRead {
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         var read: TreeRead = TreeRead.NotCompose
         try {
             onSession(TREE_REFRESH_SEC) { read = runCatchingCancellable { ViewInfoJson.read(result.rootViews) }.getOrElse(::failedRead) }
         } catch (e: Throwable) {
             read = failedRead(e)
         }
-        val ms = (System.nanoTime() - t) / 1_000_000
+        val ms = monotonic.elapsedMs(t)
         if (ms > SLOW_TREE_MS) println("[prevue] 트리 짓기 ${ms}ms")
         return read
     }
@@ -230,8 +232,8 @@ internal class LayoutlibSession(
 
     private suspend fun longPress(x: Int, y: Int) {
         fire(RenderSession.TouchEventType.PRESS, x, y)
-        val until = System.nanoTime() + (ViewConfiguration.getLongPressTimeout() + LONG_PRESS_MARGIN_MS) * 1_000_000L
-        while (System.nanoTime() < until) {
+        val until = monotonic.nowNs() + (ViewConfiguration.getLongPressTimeout() + LONG_PRESS_MARGIN_MS) * 1_000_000L
+        while (monotonic.nowNs() < until) {
             advanceCallbacks()
             delay(FRAME_MS)
         }

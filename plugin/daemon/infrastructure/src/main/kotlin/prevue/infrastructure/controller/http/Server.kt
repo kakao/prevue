@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.http
 
+import prevue.application.port.MonotonicClock
 import prevue.application.domain.model.PhraseException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -20,11 +21,12 @@ import prevue.application.port.PrevueDispatchers
  * HTTP 껍데기 — 소켓 · 입구 고르기 · 정적 파일 · 활동 시각만 갖는다. 무엇을 할지는 입구([CliEndpoint] · [BrowserEndpoint])가 정한다.
  */
 internal class Server(
+    private val monotonic: MonotonicClock,
     private val seat: HttpSeat,
     private val endpoints: List<HttpEndpoint>,
     requestContext: CoroutineContext,
     dispatchers: PrevueDispatchers,
-    private val onShutdown: (restart: Boolean) -> Unit,
+    private val onShutdown: HttpShutdown,
 ) {
     private val server = HttpServer.create()
     private val requests = SupervisorJob(requestContext[Job])
@@ -65,19 +67,19 @@ internal class Server(
     suspend fun awaitStopped() = requests.join()
     suspend fun stop() { stopAccepting(); awaitStopped() }
 
-    private val activity = MutableStateFlow(System.currentTimeMillis())
+    private val activity = MutableStateFlow(monotonic.nowNs())
     /** NFR-6. 마지막으로 사람·에이전트가 만진 시각. 유휴 종료의 근거다. */
-    val lastActivityMs: Long get() = activity.value
+    val lastActivityNs: Long get() = activity.value
 
     private suspend fun route(ex: HttpExchange) {
         val path = ex.requestURI.path
         val method = ex.requestMethod
         // /daemon(살아 있나 확인)은 활동이 아니다 — prevue가 폴링하므로 이것까지 세면 유휴가 영영 안 온다.
         if (path == "/daemon") { ex.sendResponseHeaders(200, -1); ex.close(); return }
-        activity.value = System.currentTimeMillis()
+        activity.value = monotonic.nowNs()
         if (path == "/shutdown" && method == "POST") {
             val restart = runCatchingCancellable { ex.body()["restart"] == true }.getOrDefault(false)
-            ex.json(200, mapOf("ok" to true)); onShutdown(restart); return
+            ex.json(200, mapOf("ok" to true)); onShutdown.request(restart); return
         }
         if (endpoints.any { it.route(ex, path, method) }) return
         if (method == "GET") static(ex, path) else ex.json(404, mapOf("ok" to false, "error" to "no route $method $path"))
@@ -99,3 +101,7 @@ private val CONTENT_TYPES = mapOf(
     "html" to "text/html; charset=utf-8", "png" to "image/png", "json" to "application/json",
     "js" to "text/javascript", "css" to "text/css", "svg" to "image/svg+xml",
 )
+
+internal fun interface HttpShutdown {
+    fun request(restart: Boolean)
+}

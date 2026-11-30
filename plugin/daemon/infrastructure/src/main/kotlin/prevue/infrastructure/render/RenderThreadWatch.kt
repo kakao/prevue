@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.port.MonotonicClock
 import prevue.application.domain.model.phrase
 import prevue.application.domain.model.Phrase
 import com.android.tools.rendering.RenderService
@@ -13,16 +14,16 @@ import prevue.application.domain.model.PreviewSpec
 
 internal class Lost(val reason: Phrase, val preview: PreviewSpec)
 
-internal class RenderThreadWatch {
+internal class RenderThreadWatch(private val monotonic: MonotonicClock) {
     private val _lost = MutableStateFlow<Lost?>(null)
     val lost: StateFlow<Lost?> = _lost.asStateFlow()
     val reason: Phrase? get() = _lost.value?.reason
 
     suspend fun hung(p: PreviewSpec, timedOut: Boolean): Boolean = withContext(NonCancellable) {
         if (reason != null) return@withContext true
-        val until = System.nanoTime() + (if (timedOut) 0 else GRACE_MS) * 1_000_000
+        val until = monotonic.nowNs() + (if (timedOut) 0 else GRACE_MS) * 1_000_000
         while (RenderService.isBusy()) {
-            if (System.nanoTime() >= until) {
+            if (monotonic.nowNs() >= until) {
                 _lost.value = Lost(phrase("render.threadLost", "preview" to p.previewId), p)
                 return@withContext true
             }

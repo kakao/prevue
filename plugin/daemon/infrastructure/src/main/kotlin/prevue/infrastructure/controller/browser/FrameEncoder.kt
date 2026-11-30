@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.application.port.MonotonicClock
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 import prevue.application.lang.runCatchingCancellable
 
 internal class FrameEncoder(
+    private val monotonic: MonotonicClock,
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
     private val log: (String) -> Unit,
@@ -89,7 +91,7 @@ internal class FrameEncoder(
         }
 
         fun encode(job: Job): Encoded {
-            val t = System.nanoTime()
+            val t = monotonic.nowNs()
             val part = try {
                 if (job.png) Part(write(pngWriter, job.img, null), "image/png")
                 else Part(write(jpegWriter, scale(job.img, job.width), QUALITY), "image/jpeg")
@@ -98,7 +100,7 @@ internal class FrameEncoder(
                 log("프레임 인코딩 실패: $e")
                 null
             }
-            return Encoded(job, part, (System.nanoTime() - t) / 1_000_000)
+            return Encoded(job, part, monotonic.elapsedMs(t))
         }
 
         private fun scale(img: BufferedImage, width: Int?): BufferedImage {

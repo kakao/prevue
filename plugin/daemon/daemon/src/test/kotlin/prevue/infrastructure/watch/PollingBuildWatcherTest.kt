@@ -1,5 +1,6 @@
 package prevue.infrastructure.watch
 
+import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
 import java.nio.file.Path
@@ -27,7 +28,7 @@ class PollingBuildWatcherTest {
     private fun file(name: String) = File(directory.toFile(), name).apply { writeText(name); setLastModified(1_000_000) }
 
     private fun TestScope.watcher(own: File, res: File) =
-        PollingBuildWatcher(listOf("own" to listOf(own), "resources" to listOf(res)), dispatchersOn(StandardTestDispatcher(testScheduler)))
+        PollingBuildWatcher(SystemClocks.wall, listOf("own" to listOf(own), "resources" to listOf(res)), dispatchersOn(StandardTestDispatcher(testScheduler)))
 
     @Test fun `처음 본 순간과 조용해진 뒤를 나눠 알리고 그 사이의 변경은 한 번에 묶는다`() = runTest {
         val own = file("own.jar")

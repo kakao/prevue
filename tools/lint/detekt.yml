@@ -196,11 +196,12 @@ style:
   ForbiddenMethodCall/clock:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
-    excludes: ['**/prevue/application/port/MonotonicClock.kt']
+    excludes: ['**/prevue/infrastructure/bindings/SystemClocks.kt']
     methods:
       - { value: 'java.lang.System.nanoTime', reason: &clock '시계를 직접 읽었다 — 구간은 MonotonicClock, 시각은 Clock 을 주입받는다' }
       - { value: 'java.lang.System.currentTimeMillis', reason: *clock }
       - { value: 'java.time.Instant.now', reason: *clock }
+      - { value: 'java.time.LocalTime.now', reason: *clock }
   ForbiddenMethodCall/catching:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']

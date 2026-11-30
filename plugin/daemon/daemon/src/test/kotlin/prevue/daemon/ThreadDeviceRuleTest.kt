@@ -50,6 +50,7 @@ class ThreadDeviceRuleTest {
             Allowed("prevue/daemon/ThreadDeviceRuleTest.kt", ".launchIn", 1, "이 검사 — 심은 위반"),
             Allowed("prevue/daemon/fake/Fakes.kt", COLLECT, 1, "onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백"),
             Allowed("prevue/infrastructure/watch/PollingBuildWatcherTest.kt", COLLECT, 2, VIRTUAL_CLOCK, virtualTime = true),
+            Allowed("prevue/infrastructure/watch/PollingSourceWatcherTest.kt", COLLECT, 1, VIRTUAL_CLOCK, virtualTime = true),
             Allowed("prevue/application/service/LiveLoopTest.kt", COLLECT, 1, VIRTUAL_CLOCK, virtualTime = true),
         )
         val testFiles: Map<String, String> by lazy { readTestFiles() }
@@ -114,7 +115,7 @@ class ThreadDeviceRuleTest {
     // 가상 시간 항목만 철자마다 `= runTest` 인 fun 본문 안인지 본다(가장 가까운 앞의 fun 줄로 가른다, 별칭 import 줄은 밖이다).
     // 함수 밖 최상위 코드와 runTest 안의 실제 디스패처는 못 가린다. runTest 본문 안의 지역 fun 은 그 뒤를 밖으로 잘못 본다 — 실패하는 쪽이다.
     @Test fun `가상 시간 허용은 runTest 테스트 안에만 있다`() {
-        assertEquals(4, virtualFiles(delayAllowed + collectAllowed).size, "가상 시간 파일을 못 찾았다")
+        assertEquals(5, virtualFiles(delayAllowed + collectAllowed).size, "가상 시간 파일을 못 찾았다")
         assertEquals(
             emptyList<String>(),
             ThreadDeviceRule.outsideRunTest(virtualFiles(delayAllowed), ThreadDeviceRule.delay) +

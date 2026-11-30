@@ -47,7 +47,7 @@ public class EntryPoints @Inject internal constructor(
         relay.scope.launch { hotSwap.logs.collect(log::invoke) }
     }
 
-    public val lastActivityMs: Long get() = server.lastActivityMs
+    public val lastActivityNs: Long get() = server.lastActivityNs
 
     public fun start(): Unit { server.start(); startWatching() }
     internal fun startWatching() = hotSwap.start(relay.scope)

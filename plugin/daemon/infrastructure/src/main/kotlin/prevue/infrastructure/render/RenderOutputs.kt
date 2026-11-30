@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.port.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
 import kotlinx.coroutines.CompletableDeferred
@@ -31,6 +32,7 @@ internal enum class TreeOut {
 internal class TreeIn(val read: TreeRead, val out: TreeOut)
 
 internal class RenderOutputs(
+    private val monotonic: MonotonicClock,
     private val artifacts: RenderArtifactStore,
     private val chrome: DeviceChromePainter,
     spec: ClasspathSpec? = null,
@@ -53,12 +55,12 @@ internal class RenderOutputs(
         p: PreviewSpec, result: RenderResult, logger: RenderLogger, timing: RenderTiming, loader: ClassLoader?, trees: TreeIn,
     ): RenderOutput {
         val ph = timing.phases
-        var t = System.nanoTime()
+        var t = monotonic.nowNs()
         val tree = trees.out
         val nodes = treeOf(trees.read, result)
         val compose = if (tree.written) ViewInfoJson.compose(nodes, origins) else emptyList()
         val verdict = RenderVerdict.of(p, result, logger, PreviewProbe(loader), tree.written && compose.isEmpty())
-        ph["classifyMs"] = msSince(t)
+        ph["classifyMs"] = monotonic.elapsedMs(t)
         verdict.blank?.let { onBlank(p, it, loader) }
         if (verdict.failure == null) ViewInfoJson.toolingMismatch(result.rootViews)?.let {
             forgetLiveTree(tree)
@@ -69,14 +71,14 @@ internal class RenderOutputs(
         afterBuild = false
         val img = result.renderedImage
         val png = artifacts.imageFile(p.previewId)
-        t = System.nanoTime()
+        t = monotonic.nowNs()
         val copy = img.copy
-        ph["copyMs"] = msSince(t)
-        t = System.nanoTime()
+        ph["copyMs"] = monotonic.elapsedMs(t)
+        t = monotonic.nowNs()
         DeviceChromePainter.layoutOf(p)?.let { layout -> copy?.let { chrome.paint(it, layout, clearCorners = true) } }
-        ph["chromeMs"] = msSince(t)
+        ph["chromeMs"] = monotonic.elapsedMs(t)
         val status = result.renderResult?.status?.toString() ?: "null"
-        t = System.nanoTime()
+        t = monotonic.nowNs()
         val treeJson = mapOf(
             "fqn" to p.fqn, "previewId" to p.previewId, "params" to p.params, "file" to p.file?.absolutePath,
             "image" to png.absolutePath, "imageSize" to listOf(img.width, img.height),
@@ -85,7 +87,7 @@ internal class RenderOutputs(
             "layoutlibViewInfo" to if (tree.written) result.rootViews.map { ViewInfoJson.layoutlib(it) } else emptyList(),
             "composeViewInfo" to if (tree.written) keptForLive(tree, compose, nodes, result) else emptyList(),
         )
-        ph["treeMs"] = msSince(t)
+        ph["treeMs"] = monotonic.elapsedMs(t)
         val ok = verdict.failure == null
         val written = artifacts.write(p.previewId, copy, treeJson, !ok)
         return RenderOutput(
@@ -146,8 +148,6 @@ internal class RenderOutputs(
     }
 
     companion object {
-        fun msSince(nanos: Long) = (System.nanoTime() - nanos) / 1_000_000
-
         fun discard(out: RenderOutput) = listOfNotNull(out.image, out.tree).forEach { it.delete() }
 
         fun lost(out: RenderOutput): Boolean = out.image?.isFile == false

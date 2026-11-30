@@ -1,10 +1,10 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.File
-import java.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 import prevue.application.domain.model.Aim
 import prevue.application.domain.model.Card
@@ -37,6 +37,7 @@ import prevue.application.port.SourceFileRepository
 @SingleIn(AppScope::class)
 @Inject
 class Live(
+    private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
@@ -49,14 +50,14 @@ class Live(
     suspend fun watch(on: Boolean) = engine.watch(on)
 
     suspend fun touch(type: String, x: Int, y: Int, by: String, settle: Boolean): TouchResult = ws.exclusive { ed ->
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         live.session(ed, t, by)?.let { return@exclusive TouchResult.Settled(it) }
         press(ed, Press(type, x, y, by, settle, t), aim = null)
     }
 
     suspend fun touchAt(at: String, type: String, by: String, settle: Boolean): TouchResult = ws.exclusive { ed ->
         val spec = NodeTarget.parse(at) ?: return@exclusive TouchResult.Missed(Miss.BadAt(at))
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         live.session(ed, t, by)?.let { return@exclusive TouchResult.Settled(it) }
         val look = engine.look()
         if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, t, by))
@@ -75,7 +76,7 @@ class Live(
     }
 
     suspend fun type(text: String, by: String): TypeResult = ws.exclusive { ed ->
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         live.session(ed, t, by)?.let { return@exclusive TypeResult.Settled(it) }
         val (seq, why) = engine.type(text)
         why?.let { return@exclusive TypeResult.NoField(it) }
@@ -83,14 +84,14 @@ class Live(
     }
 
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float, by: String): Boolean = ws.exclusive { ed ->
-        if (live.session(ed, System.nanoTime(), by) != null) return@exclusive false
+        if (live.session(ed, monotonic.nowNs(), by) != null) return@exclusive false
         engine.wheel(x, y, dx, dy).second.also { if (it) ws.emit(WorkspaceEvent.Touched("wheel", by)) }
     }
 
     suspend fun scroll(screens: Double?, horizontal: Boolean, at: String?, by: String, until: String? = null): ScrollResult = ws.exclusive { ed ->
         val spec = at?.let { NodeTarget.parse(it) ?: return@exclusive ScrollResult.Missed(Miss.BadAt(it)) }
         val target = until?.takeIf { it.isNotBlank() }?.let(ScrollUntil::parse)
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         live.session(ed, t, by)?.let { return@exclusive ScrollResult.Settled(it, null, moved = false) }
         val before = engine.look(semantics = true)
         if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.out, null, t, by), null, moved = false)
@@ -132,7 +133,7 @@ class Live(
         val current = ws.now.current ?: return@exclusive
         val out = settled.out
         if (out.preview.previewId != current.previewId || !engine.isLatest(settled)) return@exclusive
-        val body = Settled(live.shot(out, null, System.nanoTime() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
+        val body = Settled(live.shot(out, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
         ed.update { it.copy(lastResult = body) }
         if (!ws.now.interactive && out.ok) {
             ed.updateBoard { b ->
@@ -147,7 +148,7 @@ class Live(
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
         val p = ws.now.current ?: error("보여 주는 프리뷰가 없다 — 먼저 show")
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         live.rendering(ed, p, by)
         val out = engine.renderAt(p, ms)
         live.finish(ed, out, null, t, by) { if (out.ok) it.copy(atMs = ms) else it }
@@ -155,7 +156,7 @@ class Live(
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->
         val p = ws.now.current ?: error("보여 주는 프리뷰가 없다 — 먼저 show")
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         live.finish(ed, engine.rerender(p), null, t, by).also { ed.update { it.copy(current = p) } }
     }
 
@@ -192,7 +193,7 @@ class Live(
         val sel = Selection(
             ref = "@$file#L$line", file = file, line = line, node = at.node, chain = at.chain, userChain = at.userChain ?: at.chain,
             bounds = at.bounds, preview = card?.spec ?: ws.now.current, image = image?.absolutePath, tree = tree?.absolutePath,
-            interactive = ws.now.interactive, by = by, at = Instant.now().toString(),
+            interactive = ws.now.interactive, by = by, at = ws.nowInstant().toString(),
         )
         ed.update { it.copy(selection = sel, selectionTab = it.activeTab) }
         sel

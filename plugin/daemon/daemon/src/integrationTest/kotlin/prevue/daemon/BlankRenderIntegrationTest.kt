@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +28,6 @@ import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 import prevue.infrastructure.watch.PollingSourceWatcher
 import prevue.application.domain.model.ModuleInfo
-import prevue.application.port.Clock
 import prevue.application.port.FailureKind
 import prevue.application.domain.model.ModuleGraph
 import prevue.daemon.fake.awaitBoardFilled
@@ -62,14 +62,14 @@ class BlankRenderIntegrationTest {
     @BeforeAll fun up() {
         val (home, app) = PearlFixture.warmup()
         val (spec, _) = ClasspathSpec.forRender(home, app, File(out, "overlay"))
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers)
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay"))
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
-        ws = Workspace(module, Clock(System::currentTimeMillis), ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore())
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
-            realDispatchers, sources = PollingSourceWatcher(watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
+            realDispatchers, sources = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         ui = uc.entryPoints.also { it.startWatching() }
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
@@ -205,15 +205,15 @@ class ShadowedOverloadRenderIntegrationTest {
     @BeforeAll fun up() {
         val (home, app) = PearlFixture.warmup()
         val (spec, _) = ClasspathSpec.forRender(home, app, File(out, "overlay"))
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers)
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay")).also { it.recompileShadowed = false }
         project = home.project
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
-        ws = Workspace(module, Clock(System::currentTimeMillis), ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore())
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
         val uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
-            realDispatchers, sources = PollingSourceWatcher(watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
+            realDispatchers, sources = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
@@ -271,14 +271,14 @@ class NoPreloadRenderIntegrationTest {
     @BeforeAll fun up() {
         val (home, app) = PearlFixture.warmup()
         spec = ClasspathSpec.forRender(home, app, overlay).first
-        val shared = RenderEngine(spec, PearlFixture.layoutlib()!!, File(out, "preload"), realDispatchers).also { engine = it }
+        val shared = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, File(out, "preload"), realDispatchers).also { engine = it }
         compiler = PearlFixture.hotCompiler(home, overlay).also { it.recompileShadowed = false }
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
-        val ws = Workspace(module, Clock(System::currentTimeMillis), ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore())
+        val ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
         val uc = testGraph(TestPorts(shared, shared, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
-            realDispatchers, sources = PollingSourceWatcher(watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
+            realDispatchers, sources = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
@@ -296,7 +296,7 @@ class NoPreloadRenderIntegrationTest {
         preloaded[THROWN] = sharedAgain(shared)
 
         runBlocking { shared.close() }
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, File(out, "no-preload"), realDispatchers).apply { preloadNext = false }
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, File(out, "no-preload"), realDispatchers).apply { preloadNext = false }
     }
 
     @AfterAll fun down() {

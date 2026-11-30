@@ -3,6 +3,7 @@ package prevue.infrastructure.store
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
+import prevue.application.port.Clock
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -25,7 +26,7 @@ public class FileGalleryShots(
     private val root: File,
     private val dispatchers: PrevueDispatchers,
     private val maxBytes: Long = galleryMaxMb(System.getenv("PREVUE_GALLERY_MAX_MB")) * 1024 * 1024,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val clock: Clock,
 ) : GalleryShots {
     private class Entry(val path: String, val sheets: Int, val shots: Map<Int, Shot>, val failedAt: Map<Int, Long>)
 
@@ -41,7 +42,7 @@ public class FileGalleryShots(
             val tmp = Files.createTempFile(dir.toPath(), ".$index-", ".png.tmp").toFile()
             val (w, h) = try { shrink(image, out.width, out.height, tmp) } catch (e: IOException) { tmp.delete(); throw e }
             Files.move(tmp.toPath(), File(dir, "$index.png").toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            val shot = Shot("$key-$index", index, out.preview.functionName, out.preview.paramLabel, w, h, now())
+            val shot = Shot("$key-$index", index, out.preview.functionName, out.preview.paramLabel, w, h, clock.nowMs())
             val prev = sameShape(key, sheets)
             record(key, dir, Entry(file.path, sheets, prev?.shots.orEmpty() + (index to shot), prev?.failedAt.orEmpty() - index))
             prune(key)
@@ -54,7 +55,7 @@ public class FileGalleryShots(
         lock.withLock {
             val dir = File(root, key).apply { mkdirs() }
             val prev = sameShape(key, sheets)
-            record(key, dir, Entry(file.path, sheets, prev?.shots.orEmpty() - index, prev?.failedAt.orEmpty() + (index to now())))
+            record(key, dir, Entry(file.path, sheets, prev?.shots.orEmpty() - index, prev?.failedAt.orEmpty() + (index to clock.nowMs())))
         }
     }
 
@@ -76,7 +77,7 @@ public class FileGalleryShots(
         val index = id.substringAfterLast('-').toIntOrNull() ?: return null
         if (entries[key]?.shots?.containsKey(index) != true) return null
         val dir = File(root, key)
-        File(dir, META).setLastModified(now())
+        File(dir, META).setLastModified(clock.nowMs())
         return File(dir, "$index.png").takeIf { it.isFile }
     }
 

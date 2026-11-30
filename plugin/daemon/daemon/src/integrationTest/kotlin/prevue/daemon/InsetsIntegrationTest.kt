@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import android.graphics.Insets
 import android.graphics.Rect
 import android.view.DisplayCutout
@@ -65,7 +66,7 @@ internal abstract class InsetsRenderChecks {
         val compiled = compiler.compile(home.project, listOf(source))
         assertTrue(compiled.ok, compiled.messages)
         val resourceApk = ApkWithAssets.of(File(spec.resourceApkPath), spec.assetsDirs.map(::File), File(out, "apk"))
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk)
         val base = PreviewSpec("com.example.pearl.feature.pearl.InsetProbeKt.InsetProbe", "InsetProbe", mapOf("showSystemUi" to "true"), source, 0)
         preview = ScreenSize.Device(DeviceModel.GALAXY_S26).applyTo(base)
     }

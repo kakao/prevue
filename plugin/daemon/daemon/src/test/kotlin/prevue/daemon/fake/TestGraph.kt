@@ -1,5 +1,7 @@
 package prevue.daemon.fake
 
+import prevue.application.port.Clock
+import prevue.infrastructure.bindings.SystemClocks
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.DependencyGraph
@@ -106,6 +108,8 @@ internal interface TestGraph {
             @Provides hooks: EntryHooks,
             @Provides checkout: PrevueCheckout,
             @Provides target: TargetRepo,
+            @Provides clock: Clock,
+            @Provides monotonic: MonotonicClock,
             @Provides @Named(QuietFill.QUIET) quietMs: Long,
         ): TestGraph
     }
@@ -139,17 +143,18 @@ internal class TestPorts(
     @Provides fun memory(): MemoryMeter = memory
     @Provides fun dispatchers(): PrevueDispatchers = dispatchers
     @Provides fun engineLog(): EngineLog = EngineLog { System.err.println("[prevue] $it") }
-    @Provides fun monotonicClock(): MonotonicClock = MonotonicClock.SYSTEM
     @Provides @SingleIn(AppScope::class)
-    fun galleryShots(dispatchers: PrevueDispatchers): GalleryShots = FileGalleryShots(File(repoRoot, "build/prevue-gallery"), dispatchers)
+    fun galleryShots(dispatchers: PrevueDispatchers, clock: Clock): GalleryShots =
+        FileGalleryShots(File(repoRoot, "build/prevue-gallery"), dispatchers, clock = clock)
 }
 
 @Suppress("LongParameterList")
 internal fun testGraph(
     ports: TestPorts, workspace: Workspace, scope: CoroutineScope, checkout: PrevueCheckout, target: TargetRepo,
     hooks: EntryHooks = EntryHooks(0), quietMs: Long = QuietFill.QUIET_MS,
+    clock: Clock = SystemClocks.wall, monotonic: MonotonicClock = SystemClocks.monotonic,
 ): TestGraph =
-    createGraphFactory<TestGraph.Factory>().create(ports, workspace, scope, hooks, checkout, target, quietMs).also { it.startDaemon() }
+    createGraphFactory<TestGraph.Factory>().create(ports, workspace, scope, hooks, checkout, target, clock, monotonic, quietMs).also { it.startDaemon() }
 
 internal val TestGraph.screen: StateFlow<LiveFrame?> get() = live.screen
 internal val TestGraph.frames: StateFlow<LiveLoop.Report> get() = live.frames
