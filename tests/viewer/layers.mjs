@@ -122,6 +122,9 @@ try {
   // 카드 c 의 그림에서 노드 줄 line 의 가운데
   const nodeAt = (c, line) => evaluate(`(()=>{const img=document.querySelectorAll('#cards .card img')[${c}],r=img.getBoundingClientRect(),k=r.width/img.naturalWidth,n=${JSON.stringify(all)}.find(n=>n.lineNumber===${line}).bounds;return {x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})()`);
   const pointAt = async (c, line) => mouse(await nodeAt(c, line));
+  const settledCopies = async () => {
+    for (let last = -1; ; await pause(300)) { const now = await evaluate('__copied.length'); if (now === last) return now; last = now; }
+  };
   const key = async k => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k }); };
   const pick = c => `document.querySelectorAll('#cards .card .box.pick')[${c}]`;
   const card = `document.querySelector('.pc-float:not([data-leaving]) .point-card')`;
@@ -221,7 +224,7 @@ try {
   // 5. Esc · 닫기 · 빈 곳 · 새 그림이면 카드와 박스가 걷히고, 선택과 클립보드는 남는다
   await pointAt(0, 12);
   await until(`${head}==='Text'`);
-  let pointed = calls.point.length, copied = await evaluate('__copied.length');
+  let pointed = calls.point.length, copied = await settledCopies();
   let left = await evaluate(leaves);
   await sample();
   await key('Escape');
@@ -370,7 +373,7 @@ try {
 } finally {
   ws?.close(); chrome.kill();
   await new Promise(ok => chrome.exitCode !== null ? ok() : chrome.once('exit', ok));
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   for (const r of streams) r.end();
   server.closeAllConnections();
   await new Promise(ok => server.close(ok));
