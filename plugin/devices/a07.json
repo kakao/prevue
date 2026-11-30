@@ -1,4 +1,5 @@
 {
+  "$schema": "./device.schema.json",
   "id": "a07",
   "label": "Galaxy A07 5G",
   "order": 15,

@@ -35,11 +35,11 @@ sourceSets.main { kotlin.srcDir(screenText) }
 val deviceTable = tasks.register("deviceTable") {
     val specs = layout.projectDirectory.dir("../../devices")
     val out = layout.buildDirectory.dir("generated/deviceTable")
-    inputs.files(fileTree(specs) { include("*.json") })
+    inputs.files(fileTree(specs) { include("*.json"); exclude("device.schema.json") })
     outputs.dir(out)
     doLast {
         @Suppress("UNCHECKED_CAST")
-        val devices = specs.asFile.listFiles { f -> f.name.endsWith(".json") }!!
+        val devices = specs.asFile.listFiles { f -> f.name.endsWith(".json") && f.name != "device.schema.json" }!!
             .map { groovy.json.JsonSlurper().parse(it, "UTF-8") as Map<String, Any?> }
             .sortedBy { (it["order"] as Number).toInt() }
         fun str(s: Any?) = "\"" + s.toString().replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""

@@ -1,4 +1,5 @@
 {
+  "$schema": "./device.schema.json",
   "id": "ultra",
   "label": "Galaxy Z Fold8 Ultra",
   "order": 80,

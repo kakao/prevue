@@ -1,4 +1,5 @@
 {
+  "$schema": "./device.schema.json",
   "id": "s26ultra",
   "label": "Galaxy S26 Ultra",
   "order": 12,

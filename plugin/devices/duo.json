@@ -1,4 +1,5 @@
 {
+  "$schema": "./device.schema.json",
   "id": "duo",
   "label": "iPhone Duo",
   "order": 60,

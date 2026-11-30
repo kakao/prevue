@@ -1,4 +1,5 @@
 {
+  "$schema": "./device.schema.json",
   "id": "pixel9",
   "label": "Pixel 9",
   "order": 20,
