@@ -308,15 +308,15 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
     override val warm = true
 }
 
-/**
- * 부를 때마다 [step]씩 오르는 시계. 기다림의 마감(`waited() > timeoutMs`)이 실제 시간을 안 쓰고 오고,
- * 판정이 보는 순서(연 시각 < 컴파일 시각 < 요청 시각)는 부른 순서 그대로 선다.
- */
 class FakeSourceWatcher : SourceWatcher {
     private val changes = MutableSharedFlow<SourceChange>()
     private val hotFiles = MutableStateFlow<() -> List<File>> { emptyList() }
+    private val shownBy = MutableStateFlow<(File, Long) -> Boolean> { _, _ -> false }
     val hot: () -> List<File> get() = hotFiles.value
-    override fun changes(hot: () -> List<File>): Flow<SourceChange> { hotFiles.value = hot; return changes }
+    val alreadyShown: (File, Long) -> Boolean get() = shownBy.value
+    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> {
+        hotFiles.value = hot; shownBy.value = alreadyShown; return changes
+    }
     override val stats: Map<String, Any?> = mapOf("files" to 1)
     fun fire(vararg files: File) = send(SourceChange(files.toList(), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     /** 생성 · 삭제만 있는 묶음 — 저장 → 화면은 돌지 않는다. */

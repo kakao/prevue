@@ -14,12 +14,17 @@ internal object HotSwapLog {
         return when (r) {
             is ReloadResult.Rendered -> rendered(names, r.result)
             is ReloadResult.CompileFailed -> "reload $names: ok=false detect=${r.timing?.detectMs}ms wait=${r.timing?.waitMs}ms " +
-                "compile=${r.compile.ms}ms total=${r.totalMs}ms COMPILE"
+                "compile=${r.compile.ms}ms total=${r.totalMs}ms COMPILE ${firstError(r.compile.messages)}"
             ReloadResult.NothingShown -> null
             is ReloadResult.Unchanged -> "reload $names: unchanged — 내용이 지금 그림과 같다"
             is ReloadResult.ResourcesStale -> "reload $names: stale resources — ${r.why.text}"
             is ReloadResult.NeedsGradleBuild -> "reload $names: needs Gradle build — ${r.why.text}"
         }
+    }
+
+    private fun firstError(messages: String): String {
+        val lines = messages.lines().map(String::trim).filter(String::isNotEmpty)
+        return lines.firstOrNull { "error:" in it || it.startsWith("e:") } ?: lines.firstOrNull().orEmpty()
     }
 
     private fun rendered(names: List<String>, s: ShowResult): String {

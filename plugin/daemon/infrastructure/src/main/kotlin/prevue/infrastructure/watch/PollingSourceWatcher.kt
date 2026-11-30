@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import prevue.application.domain.model.isUnder
 import prevue.application.port.SourceChange
 import prevue.application.port.SourceWatcher
 import prevue.application.port.PrevueDispatchers
@@ -33,8 +34,8 @@ internal class PollingSourceWatcher(
     private val _stats = MutableStateFlow<Map<String, Any?>>(emptyMap())
     override val stats: Map<String, Any?> get() = _stats.value
 
-    override fun changes(hot: () -> List<File>): Flow<SourceChange> =
-        flow { Scan(hot).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
+    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> =
+        flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
 
     private class Batch {
         val changed = LinkedHashSet<File>()
@@ -43,7 +44,7 @@ internal class PollingSourceWatcher(
         fun isEmpty() = changed.isEmpty() && created.isEmpty() && deleted.isEmpty()
     }
 
-    private inner class Scan(private val hotFiles: () -> List<File>) {
+    private inner class Scan(private val hotFiles: () -> List<File>, private val alreadyShown: (File, Long) -> Boolean) {
         private val files = HashMap<File, Long>()
         private val dirs = HashMap<File, Long>()
         private val hot = LinkedHashSet<File>()
@@ -65,7 +66,7 @@ internal class PollingSourceWatcher(
             while (true) {
                 delay(hotPeriodMs)
                 val b = Batch()
-                timed({ hotNs += it }) { hotPass(b.changed) }
+                timed({ hotNs += it }) { b.changed += hotPass() }
                 if (ticks % slowEvery == 0L) slowPass(b)
                 ticks++
                 updateStats(started)
@@ -109,7 +110,7 @@ internal class PollingSourceWatcher(
         private suspend fun settled(b: Batch): SourceChange? {
             val changed = b.changed
             if (changed.isNotEmpty()) settle(changed)
-            hotPass(changed)
+            changed += hotPass()
             val batch = changed.toList()
             remember(batch)
             val existing = batch.filter { it.isFile }
@@ -139,11 +140,28 @@ internal class PollingSourceWatcher(
 
         private fun inode(f: File): Any? = runCatching { Files.getAttribute(f.toPath(), "unix:ino") }.getOrNull()
 
-        private fun hotPass(changed: MutableSet<File>) {
-            for (f in hot) if (files[f] != f.lastModified()) changed += f
-            for (f in hotFiles()) if (f.isFile && files[f] != f.lastModified()) changed += f
-            for (f in hot) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
-            for (f in hotFiles()) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
+        private fun hotPass(): Set<File> {
+            val shown = hotFiles()
+            shown.forEach(::baselineOutsideRoots)
+            val changed = hotChanges(shown)
+            noteInodes(hot + shown, except = changed)
+            return changed
+        }
+
+        private fun hotChanges(shown: List<File>): Set<File> {
+            val changed = hot.filterTo(LinkedHashSet()) { file -> files[file] != file.lastModified() }
+            shown.filterTo(changed) { file -> file.isFile && files[file] != file.lastModified() }
+            return changed
+        }
+
+        private fun baselineOutsideRoots(file: File) {
+            if (!file.isFile || file in files || roots.any(file::isUnder)) return
+            val mtime = file.lastModified()
+            if (alreadyShown(file, mtime)) files[file] = mtime
+        }
+
+        private fun noteInodes(of: Iterable<File>, except: Set<File>) {
+            for (file in of) if (file !in except && file !in inodes) inode(file)?.let { inodes[file] = it }
         }
 
         private fun dirPass(b: Batch) {
