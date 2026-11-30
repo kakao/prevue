@@ -8,7 +8,6 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -67,8 +66,9 @@ class PollingSourceWatcherTest {
     @Test fun `감시 루트 밖의 보여 주는 파일은 열기만으로 알리지 않고 고치면 알린다`() {
         val root = File(directory.toFile().canonicalFile, "watched").apply { mkdirs() }
         val outside = File(directory.toFile().canonicalFile, "outside/Shown.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        PollingSourceWatcher(listOf(root), realDispatchers).apply { periodMs = 60_000 }.watch({ listOf(outside) }, only = { it.files.isNotEmpty() }) {
-            delay(500)
+        val watcher = PollingSourceWatcher(listOf(root), realDispatchers).apply { periodMs = 60_000 }
+        watcher.watch({ listOf(outside) }, only = { it.files.isNotEmpty() }) {
+            awaitUntil("핫셋이 몇 번 돌기") { (watcher.stats["ticks"] as Long) >= 5 }
             expectNoEvents()
             overwrite(outside)
             assertEquals(listOf(outside), awaitItem().files)

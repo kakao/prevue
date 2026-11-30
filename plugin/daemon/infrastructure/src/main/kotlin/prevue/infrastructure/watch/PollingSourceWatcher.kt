@@ -142,10 +142,19 @@ internal class PollingSourceWatcher(
 
         private fun hotPass(changed: MutableSet<File>) {
             for (f in hot) if (files[f] != f.lastModified()) changed += f
-            for (f in hotFiles()) if (f.isFile && files[f] == null && roots.none(f::isUnder)) files[f] = f.lastModified()
-            for (f in hotFiles()) if (f.isFile && files[f] != f.lastModified()) changed += f
-            for (f in hot) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
-            for (f in hotFiles()) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
+            val shown = hotFiles()
+            shown.forEach(::baselineOutsideRoots)
+            for (f in shown) if (f.isFile && files[f] != f.lastModified()) changed += f
+            noteInodes(hot, changed)
+            noteInodes(shown, changed)
+        }
+
+        private fun baselineOutsideRoots(f: File) {
+            if (f.isFile && f !in files && roots.none(f::isUnder)) files[f] = f.lastModified()
+        }
+
+        private fun noteInodes(of: Iterable<File>, changed: Set<File>) {
+            for (f in of) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
         }
 
         private fun dirPass(b: Batch) {
