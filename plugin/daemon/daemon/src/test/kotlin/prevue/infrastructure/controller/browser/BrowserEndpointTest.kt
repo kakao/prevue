@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.bindings.SystemClocks
 import prevue.application.domain.model.Verbatim
 import com.sun.net.httpserver.Headers
 import com.sun.net.httpserver.HttpContext
@@ -139,7 +140,7 @@ class BrowserEndpointTest {
     @Test fun `못 그린 장은 건너뛰고 여섯 장 안에서 그려진 세 장을 모은다`() {
         Fixture(previews = 8).use { own ->
             val p = ServerSocket(0).use { it.localPort }
-            val module = own.entryPoints(own.graph(hooks = EntryHooks(p)))
+            val module = own.entryPoints(own.graph(clock = SystemClocks.wall, hooks = EntryHooks(p)))
             module.start()
             own.renderer.asideFails = "가짜 실패"
             own.renderer.asideFailsIf = { it.functionName in setOf("Card0", "Card2") }
@@ -165,7 +166,7 @@ class BrowserEndpointTest {
     @Test fun `그리다 데몬이 죽은 장은 실패로 남아 다음에는 건너뛴다`() {
         Fixture(previews = 4).use { own ->
             val p = ServerSocket(0).use { it.localPort }
-            val module = own.entryPoints(own.graph(hooks = EntryHooks(p)))
+            val module = own.entryPoints(own.graph(clock = SystemClocks.wall, hooks = EntryHooks(p)))
             module.start()
             own.renderer.asideThrows = { it.functionName == "Card2" }
             assertTrue(card(own.file.path, p).first >= 500, "그리던 장에서 렌더러가 죽는다")

@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.hotswap
 
+import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -22,7 +23,7 @@ class HotSwapRunnerTest {
     private val fx = Fixture()
     private val sources = FakeSourceWatcher()
     private val builds = FakeBuildWatcher()
-    private val uc = fx.graph(sources = sources, builds = builds)
+    private val uc = fx.graph(clock = SystemClocks.wall, sources = sources, builds = builds)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val vm = uc.hotSwap
 
