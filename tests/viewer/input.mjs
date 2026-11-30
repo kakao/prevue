@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openChrome, pause, recordPageErrors } from './browser.mjs';
+import { attachStore, mouseInput, recordTouchPosts } from './interaction.mjs';
+import { serveViewer } from './server.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const contract = join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.focus.json');
+const { example } = JSON.parse(await readFile(contract, 'utf8'));
+const image = await readFile(new URL('./img/PearlListPreview.jpg', import.meta.url));
+for (const group of example.board.groups) {
+  for (const card of group.cards) {
+    card.imageUrl = '/shot.jpg';
+    card.treeUrl = '/tree.json';
+  }
+}
+const focus = { ...example.focus, imageUrl: '/shot.jpg', streamUrl: '/shot.jpg', treeUrl: '/tree.json' };
+let state = { ...example, focus, boot: 'input-fixture' };
+const streams = new Set();
+const touches = [];
+let online = true;
+
+const push = (screen, focus) => {
+  state = { ...state, screen, focus, version: state.version + 1 };
+  for (const stream of streams) sendState(stream);
+};
+const sendState = stream => stream.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
+const json = (response, value) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
+const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'plugin/viewer'), async (path, request, response) => {
+  switch (path) {
+    case '/events':
+      if (!online) { response.writeHead(204).end(); break; }
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      sendState(response);
+      streams.add(response);
+      response.once('close', () => streams.delete(response));
+      break;
+    case '/shot.jpg':
+      response.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(image);
+      break;
+    case '/tree.json':
+      json(response, { composeViewInfo: [] });
+      break;
+    case '/viewer/touch': {
+      assert.equal(request.method, 'POST');
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      touches.push(JSON.parse(body));
+      json(response, { ok: true });
+      break;
+    }
+    case '/viewer/exit':
+      push('board', null);
+      json(response, { ok: true });
+      break;
+    case '/preview-files.json':
+      json(response, { ready: true, files: [], composables: [] });
+      break;
+    case '/project-files.json':
+      json(response, { files: {} });
+      break;
+    case '/app.json':
+      json(response, {});
+      break;
+    default:
+      return false;
+  }
+  return true;
+});
+
+let browser;
+try {
+  browser = await openChrome();
+  const { send, inject, evaluate, until } = browser;
+  const mouse = mouseInput(send);
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await inject(recordPageErrors + recordTouchPosts);
+  await send('Page.navigate', { url: server.url });
+  await until("!!document.querySelector('#shot')");
+  await attachStore(evaluate);
+  const center = `(() => {
+    const r = document.querySelector('#shot').getBoundingClientRect();
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+  })()`;
+  const ready = () => until(`(() => {
+    const { x, y } = ${center};
+    const stage = document.querySelector('#stage');
+    return window.__store.st?.focus?.interactive && stage.classList.contains('live') &&
+      document.querySelector('#shot').naturalWidth > 0 && stage.contains(document.elementFromPoint(x, y));
+  })()`);
+  await ready();
+  const at = await evaluate(center);
+  const moved = { ...at, y: at.y + 30 };
+  const observed = async () => (await evaluate('window.__touches')).map(touch => touch.type);
+  const expect = async (start, types, label) => {
+    const end = Date.now() + 5000;
+    while (touches.length < start + types.length && Date.now() < end) await pause(20);
+    assert.deepEqual(touches.slice(start).map(touch => touch.type), types, label);
+    assert.deepEqual((await observed()).slice(start), types, label);
+  };
+
+  await mouse.move(at);
+  await mouse.press(at);
+  await expect(0, ['press'], '드래그 시작 누름');
+  await mouse.move(moved, 0, 1);
+  await expect(0, ['press', 'drag'], '움직인 좌표 전송');
+  await evaluate("window.dispatchEvent(new Event('blur'))");
+  await expect(0, ['press', 'drag', 'release'], 'blur 뒤 mouseup 전에 release 전송');
+  await mouse.release(moved);
+  await mouse.click(await evaluate(center));
+  await expect(0, ['press', 'drag', 'release', 'press', 'release'], 'blur 뒤 실제 mouseup은 추가 release를 보내지 않는다');
+  assert.deepEqual(touches.slice(2, 3), [{ ...touches[1], type: 'release' }], 'blur는 마지막 드래그 좌표에서 뗀다');
+  assert.notDeepEqual([touches[0].x, touches[0].y], [touches[1].x, touches[1].y], '드래그가 누른 좌표를 바꿨다');
+
+  const repeat = touches.length;
+  await mouse.press(at);
+  await mouse.press(moved);
+  await mouse.release(moved);
+  await expect(repeat, ['press', 'release', 'press', 'release'], '두 번 누르면 첫 터치를 먼저 뗀다');
+
+  const esc = touches.length;
+  await mouse.press(at);
+  await expect(esc, ['press'], 'Esc 전에 실제 누름 전송');
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape' });
+  await until("window.__store.st?.screen === 'board' && document.querySelector('#focusView').hidden");
+  await mouse.release(at);
+  push('focus', focus);
+  await ready();
+  const reopened = await evaluate(center);
+  await mouse.click(reopened);
+  await expect(esc, ['press', 'press', 'release'], 'Esc 뒤 mouseup은 추가 터치를 보내지 않는다');
+
+  const disconnected = touches.length;
+  online = false;
+  for (const stream of streams) stream.end();
+  await until('window.__store.st === null');
+  await mouse.click(reopened);
+  assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
+  assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
+  assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
+  console.log('완료: blur · 연속 누름 · Esc · 데몬 연결 종료');
+} finally {
+  try { await browser?.close(); }
+  finally { await server.close(); }
+}
