@@ -69,14 +69,14 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         val png = imageFile(previewId)
         return laneOf(previewId).enqueue {
             buildMap {
-                put("writeQueueMs", ms(queued))
+                put("writeQueueMs", monotonic.elapsedMs(queued))
                 var t = monotonic.nowNs()
                 if (image != null && !failed) writePng(image, png) else if (failed) png.delete()
-                put("pngMs", ms(t)); t = monotonic.nowNs()
+                put("pngMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
                 writeAtomic(treeFile(previewId), Json.str(tree).toByteArray())
-                put("jsonMs", ms(t)); t = monotonic.nowNs()
+                put("jsonMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
                 pruneOut(directory, maxBytes, keepIds.value)
-                put("pruneMs", ms(t))
+                put("pruneMs", monotonic.elapsedMs(t))
             }
         }
     }
@@ -85,12 +85,12 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         val queued = monotonic.nowNs()
         return laneOf(fromId).enqueue {
             buildMap {
-                put("writeQueueMs", ms(queued))
+                put("writeQueueMs", monotonic.elapsedMs(queued))
                 val t = monotonic.nowNs()
                 val tmp = File(directory, ".${imageFile(toId).name}.copy.tmp")
                 Files.copy(imageFile(fromId).toPath(), tmp.toPath(), REPLACE_EXISTING)
                 Files.move(tmp.toPath(), imageFile(toId).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                put("copyMs", ms(t))
+                put("copyMs", monotonic.elapsedMs(t))
                 pruneOut(directory, maxBytes, keepIds.value)
             }
         }
@@ -131,6 +131,4 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         closeUnstarted()
         drains.joinAll()
     }
-
-    private fun ms(since: Long) = monotonic.elapsedMs(since)
 }

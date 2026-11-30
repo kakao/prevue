@@ -111,12 +111,12 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         ed: WorkspaceEditor, out: RenderOutput, compile: CompileResult?, t0: Long, by: String, extra: (ShowResult) -> ShowResult = { it },
     ): ShowResult {
         val at = ws.nowMs()
+        val renderedNs = monotonic.nowNs()
         if (compile?.ok == true && ws.now.buildPending) ed.markStale(StaleReasons.BUILD, null)
         dumpOutdated(ed, out)
         val drawn = extra(ShowResult(shot(out, compile, t0, by), ws.now.stale))
         val r = if (ws.now.warm) drawn else drawn.copy(coldMs = drawn.startedAtMs?.let { drawn.shot.artifactRevision - it } ?: drawn.shot.totalMs)
         val stamp = ws.nowInstant().toString()
-        val renderedNs = monotonic.nowNs()
         ed.update {
             it.copy(lastRenderMs = at, lastRenderNs = renderedNs, lastResult = r, lastShown = r,
                 boardFill = null, work = null, shownBy = by, shownAt = stamp, warm = true)

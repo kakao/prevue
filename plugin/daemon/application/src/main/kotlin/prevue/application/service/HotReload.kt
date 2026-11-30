@@ -47,7 +47,7 @@ class HotReload(
         require(files.isNotEmpty()) { "files가 없고 현재 프리뷰에 파일도 없다" }
         val seenNow = modules.seen(files)
         val texts = literals.read(files)
-        val coded = save.copy(texts = texts)
+        val coded = save.copy(since = change?.mtimeMs ?: ws.nowMs(), texts = texts)
         val patched = if (change == null) null else applyLiterals(p, files, texts, seenNow, r?.compile != null, coded)
         patched ?: compileOrHold(p, files, r?.compile, coded)
     }

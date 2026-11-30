@@ -43,11 +43,11 @@ class ServerTest {
         try {
             fun get(path: String) = (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).run { responseCode.also { disconnect() } }
             val t0 = server.lastActivityNs
-            Thread.sleep(5)                                  // 실제 시간 — Server 가 활동을 벽시계 ms 로 적는다. 시각이 넘어가야 바뀜이 보인다
+            Thread.sleep(5)
             assertEquals(200, get("/daemon"))
             assertEquals(t0, server.lastActivityNs)
 
-            Thread.sleep(5)                                  // 위와 같다
+            Thread.sleep(5)
             assertEquals(200, get("/status"))
             assertTrue(server.lastActivityNs > t0)
         } finally { runBlocking { ui.stop() } }

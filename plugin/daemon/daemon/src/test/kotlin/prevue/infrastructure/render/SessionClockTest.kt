@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 
 class SessionClockTest {
     @Test
-    fun `advance 로 민 뒤에도 다음 틱은 실제 경과 시간을 따른다`() {
+    fun `advance 로 민 뒤에도 다음 틱은 실제 경과 시간을 따른다 — scroll 한 번이 세션 애니메이션을 멈추지 않는다`() {
         var nowNs = 0L
         val clock = SessionClock { nowNs }
         clock.next()
