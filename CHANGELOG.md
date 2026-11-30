@@ -10,6 +10,7 @@ Only changes users can see go here.
 
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
 - The device view no longer overflows sideways in narrow windows.
+- **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
 
 ## [0.24.1] — 2026-11-27
 

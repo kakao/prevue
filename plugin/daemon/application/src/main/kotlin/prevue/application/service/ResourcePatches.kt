@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import prevue.application.port.CompileResult
+import prevue.application.port.MonotonicClock
 import prevue.application.port.ResourceKey
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
@@ -22,6 +23,7 @@ class ResourcePatches(
     private val values: ResourceValues?,
     private val sources: SourceFileRepository,
     private val graph: ModuleGraph,
+    private val clock: MonotonicClock,
 ) {
     private val known = MutableStateFlow(emptyMap<String, String>())
 
@@ -100,10 +102,10 @@ class ResourcePatches(
     }
 
     private suspend fun read(f: File): String? {
-        val until = System.nanoTime() + REAPPEAR_MS * 1_000_000
+        val until = clock.nowMs() + SETTLE_MS
         while (true) {
-            sources.read(f)?.let { return it }
-            if (System.nanoTime() >= until) return null
+            val text = sources.read(f)
+            if (!text.isNullOrEmpty() || clock.nowMs() >= until) return text
             delay(50)
         }
     }
@@ -111,7 +113,7 @@ class ResourcePatches(
     private class Put(val file: File, val text: String, val keys: List<ResourceKey>)
 
     companion object {
-        private const val REAPPEAR_MS = 500L
+        private const val SETTLE_MS = 500L
 
         fun isValues(f: File): Boolean = f.extension == "xml" && f.parentFile?.name?.startsWith("values") == true && f.parentFile?.parentFile?.name == "res"
     }
