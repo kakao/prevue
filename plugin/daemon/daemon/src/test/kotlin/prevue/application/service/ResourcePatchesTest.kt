@@ -2,6 +2,7 @@ package prevue.application.service
 
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -12,8 +13,10 @@ import prevue.daemon.fake.FakeResourceValues
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.application.port.CompileResult
+import prevue.application.port.MonotonicClock
 import prevue.application.port.ResourceKey
 import prevue.application.port.SourceChange
+import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleNode
 import prevue.application.domain.model.ReloadResult
@@ -51,7 +54,7 @@ class ResourcePatchesTest {
         val a = fx.valuesFile(xml("title" to "A"))
         val b = File(fx.root, "app/src/debug/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(xml("title" to "A")) }
         val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(fx.resRoot, b.parentFile.parentFile))))
-        val patches = ResourcePatches(values, fx.graph().sourceFiles, graph)
+        val patches = ResourcePatches(values, fx.graph().sourceFiles, graph, MonotonicClock.SYSTEM)
         assertEquals(2, patches.rememberValues())
         a.writeText(xml("title" to "B"))
         b.writeText(xml("title" to "C"))
@@ -185,15 +188,43 @@ class ResourcePatchesTest {
         assertTrue("was removed" in uc.workspace.now.stale[StaleReasons.RESOURCES]!!.message?.text.orEmpty())
     }
 
-    // 리뷰 지적 — 지웠다 다시 쓰는 에디터의 저장은 잠깐 파일이 없다. 없어진 것으로 알리면 재시작까지 낡음이다.
-    @Test fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() {
-        val (uc, f) = opened()
-        f.delete()
-        val back = Thread { Thread.sleep(150); write(f, xml("title" to "B", "done" to "Done")) }.apply { start() }   // 실제 시간 — 본체의 다시 나타남 유예가 벽시계다
-        val r = uc.watch(f)
-        back.join()
-        assertTrue(r is ReloadResult.Rendered, "$r")
-        assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
+    private class UnsettledReads(private val real: SourceFileRepository, private val file: File, private val unsettled: String?) : SourceFileRepository by real {
+        var left = 0
+        override fun read(file: File): String? = if (file == this.file && left-- > 0) unsettled else real.read(file)
+    }
+
+    private fun unsettledPatches(f: File, unsettled: String?, reads: Int, clock: MonotonicClock): ResourcePatches {
+        val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(fx.resRoot))))
+        val sources = UnsettledReads(fx.graph().sourceFiles, f, unsettled)
+        return ResourcePatches(values, sources, graph, clock).also { it.rememberValues(); sources.left = reads }
+    }
+
+    @Test fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() = runTest {
+        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = unsettledPatches(f, unsettled = null, reads = 3, clock = { testScheduler.currentTime })
+        f.writeText(xml("title" to "B", "done" to "Done"))
+        val out = patches.apply(listOf(f))
+        assertNull(out.stale, "${out.stale}")
+        assertEquals("B", values.over[title])
+        assertEquals(150, testScheduler.currentTime)
+    }
+
+    @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() = runTest {
+        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = unsettledPatches(f, unsettled = "", reads = 3, clock = { testScheduler.currentTime })
+        f.writeText(xml("title" to "B", "done" to "Done"))
+        val out = patches.apply(listOf(f))
+        assertNull(out.stale, "${out.stale}")
+        assertEquals("B", values.over[title])
+        assertEquals(150, testScheduler.currentTime)
+    }
+
+    @Test fun `유예가 끝나도 비어 있는 values 파일은 읽지 못한 것으로 낡음이다`() = runTest {
+        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = unsettledPatches(f, unsettled = "", reads = Int.MAX_VALUE, clock = { testScheduler.currentTime })
+        val out = patches.apply(listOf(f))
+        assertTrue("Couldn't read the XML" in out.stale?.text.orEmpty(), "${out.stale}")
+        assertEquals(500, testScheduler.currentTime)
     }
 
     @Test fun `values reload가 낡음이면 다시 그리지 않고 낡음으로 답한다`() {
