@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "device.schema.json",
   "title": "Prevue 기기 스펙",
-  "description": "기기 한 대가 JSON 파일 하나다(D-183). 데몬 빌드(plugin/daemon/application/build.gradle.kts 의 deviceTable)가 DeviceModel enum 과 인셋 표를, 뷰어 빌드(viewer-src/generate-devices.mjs)가 viewer-src/src/runtime/devices.ts 를 만든다. 뷰어 빌드가 이 스키마로 검증하고, 스키마가 표현할 수 없는 계산 검산(px ÷ 밀도 = dp, 구멍이 상자 안, 자세마다 같은 모서리 반경, short 의 묶음 이름)은 생성기가 한다. 원 측정 검산은 DeviceSpecTest 가 한다.",
+  "description": "기기 한 대가 JSON 파일 하나다(D-183). 데몬 빌드(plugin/daemon/application/build.gradle.kts 의 deviceTable)가 DeviceModel enum 과 인셋 표를, 뷰어 빌드(viewer-src/generate-devices.mjs)가 viewer-src/src/runtime/devices.ts 를 만든다. 뷰어 빌드가 이 스키마로 검증하고, 스키마가 표현할 수 없는 계산 · 교차 검사는 생성기가 한다. 원 측정 검산은 DeviceSpecTest 가 한다.",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "id", "label", "order", "measured", "look"],
@@ -72,7 +72,10 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["source", "url", "conditions", "safeArea"],
-      "oneOf": [{ "required": ["insets", "capturedAt"] }, { "required": ["safeAreaSize"] }],
+      "oneOf": [
+        { "required": ["insets", "capturedAt"], "properties": { "cornerRadius": { "required": ["px", "dp"] } } },
+        { "required": ["safeAreaSize"], "properties": { "cornerRadius": { "required": ["pt"] } } }
+      ],
       "properties": {
         "source": { "enum": ["samsung-rtl", "firebase-test-lab", "emulator", "site"] },
         "url": { "type": "string" },

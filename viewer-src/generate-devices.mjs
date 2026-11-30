@@ -109,7 +109,6 @@ export function deviceTable(specList) {
   return { table, menu };
 }
 
-
 export async function readSpecs() {
   const names = (await readdir(specs)).filter(name => name.endsWith('.json')).sort();
   const validate = await validator();
