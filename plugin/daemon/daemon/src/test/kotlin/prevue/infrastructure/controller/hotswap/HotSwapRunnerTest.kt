@@ -38,6 +38,9 @@ class HotSwapRunnerTest {
 
     @Test fun `저장 로그 줄은 실측이 읽는 모양이고 핫셋은 보여 주는 파일이다`() {
         assertEquals(listOf(fx.file.canonicalFile), sources.hot().map(File::getCanonicalFile))
+        val opened = uc.workspace.now.openedAtMs
+        assertTrue(sources.alreadyShown(fx.file.canonicalFile, opened))
+        assertTrue(!sources.alreadyShown(fx.file.canonicalFile, opened + 60_000))
         val line = firstLog { sources.fire(fx.file) }
         assertTrue(Regex("""^reload \[${fx.file.name}]: ok=true detect=-?\d+ms wait=\d+ms compile=(\d+)ms task=\d+ms render=(\d+)ms total=\d+ms saveToScreen=(\d+)ms""").containsMatchIn(line), line)
     }

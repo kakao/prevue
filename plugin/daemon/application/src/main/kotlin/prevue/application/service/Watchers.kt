@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import prevue.application.domain.model.WorkspaceEvent
+import prevue.application.domain.rule.AwaitPolicy
 import prevue.application.port.BuildNotice
 import prevue.application.port.BuildWatcher
 import prevue.application.port.SourceChange
@@ -30,7 +31,7 @@ class Watchers @Inject internal constructor(
     private val catalog: PreviewCatalog,
 ) {
     fun observeSourceChanges(): Flow<SourceChange> = sources?.let { repo ->
-        repo.changes { listOfNotNull(ws.now.board?.file ?: ws.now.current?.file) }.onEach {
+        repo.changes({ listOfNotNull(ws.now.board?.file ?: ws.now.current?.file) }, ::shows).onEach {
             try {
                 note(it.created, it.deleted)
                 if (sourceFiles.update(it.created, it.deleted)) ws.emit(WorkspaceEvent.ProjectFilesChanged)
@@ -60,6 +61,9 @@ class Watchers @Inject internal constructor(
         }
     }
 
+    private fun shows(file: File, mtime: Long): Boolean =
+        ws.now.let { AwaitPolicy.shows(mtime, it.compiledMtime[file.path]?.first, it.openedAtMs) }
+
     private fun note(created: List<File>, deleted: List<File>) = ws.noteCreated(created, deleted)
 
     suspend fun indexPreviewFiles(change: SourceChange? = null) {
@@ -68,7 +72,7 @@ class Watchers @Inject internal constructor(
 
     fun observeBuildChanges(): Flow<BuildNotice> = builds?.changes() ?: emptyFlow()
 
-    fun observeResourceChanges(): Flow<SourceChange> = values?.changes { emptyList() } ?: emptyFlow()
+    fun observeResourceChanges(): Flow<SourceChange> = values?.changes({ emptyList() }) ?: emptyFlow()
 
     private companion object {
         const val MAX_BEHIND_BUILD = 64

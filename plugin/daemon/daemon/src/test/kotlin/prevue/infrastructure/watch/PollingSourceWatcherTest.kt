@@ -24,9 +24,12 @@ class PollingSourceWatcherTest {
     private fun PollingSourceWatcher.awaitFirstTick() = awaitUntil("감시의 첫 틱") { stats.isNotEmpty() }
 
     /** 첫 틱이 돈 뒤에 [validate]를 부른다. 관심 있는 알림만 거른다 — 폴링은 같은 바뀜을 어느 틱에 묶을지 정해 두지 않는다. */
-    private fun PollingSourceWatcher.watch(hot: () -> List<File> = { emptyList() }, only: (SourceChange) -> Boolean, validate: suspend ReceiveTurbine<SourceChange>.() -> Unit) =
+    private fun PollingSourceWatcher.watch(
+        hot: () -> List<File> = { emptyList() }, shown: (File, Long) -> Boolean = { _, _ -> false },
+        only: (SourceChange) -> Boolean, validate: suspend ReceiveTurbine<SourceChange>.() -> Unit,
+    ) =
         runBlocking {
-            changes(hot).filter(only).test(timeout = 5.seconds) {                    // 벽시계 폴링 · 파일 시스템이라 Await.kt 와 같은 5초
+            changes(hot, shown).filter(only).test(timeout = 5.seconds) {                    // 벽시계 폴링 · 파일 시스템이라 Await.kt 와 같은 5초
                 awaitFirstTick()
                 validate()
                 cancelAndIgnoreRemainingEvents()
@@ -63,16 +66,48 @@ class PollingSourceWatcherTest {
         }
     }
 
-    @Test fun `감시 루트 밖의 보여 주는 파일은 열기만으로 알리지 않고 고치면 알린다`() {
-        val root = File(directory.toFile().canonicalFile, "watched").apply { mkdirs() }
-        val outside = File(directory.toFile().canonicalFile, "outside/Shown.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        val watcher = PollingSourceWatcher(listOf(root), realDispatchers).apply { periodMs = 60_000 }
-        watcher.watch({ listOf(outside) }, only = { it.files.isNotEmpty() }) {
-            awaitUntil("핫셋이 몇 번 돌기") { (watcher.stats["ticks"] as Long) >= 5 }
+    @Test fun `감시 루트 밖의 보여 주는 파일은 그림이 그 내용이면 열기만으로 알리지 않고 고치면 알린다`() {
+        val (watcher, outside) = outsideRoot()
+        val opened = outside.lastModified()
+        watcher.watch({ listOf(outside) }, { _, m -> m == opened }, only = { it.files.isNotEmpty() }) {
+            awaitTicks(watcher, 5)
             expectNoEvents()
             overwrite(outside)
             assertEquals(listOf(outside), awaitItem().files)
         }
+    }
+
+    @Test fun `감시 루트 밖의 보여 주는 파일이 그림과 다른 내용이면 처음 볼 때 알린다`() {
+        val (watcher, outside) = outsideRoot()
+        watcher.watch({ listOf(outside) }, { _, _ -> false }, only = { it.files.isNotEmpty() }) {
+            assertEquals(listOf(outside), awaitItem().files)
+        }
+    }
+
+    @Test fun `감시 루트 밖의 보여 주는 파일이 지워졌다 다시 생기면 알린다`() {
+        val (watcher, outside) = outsideRoot()
+        watcher.rewalkMs = 0
+        val opened = outside.lastModified()
+        watcher.watch({ listOf(outside) }, { _, m -> m == opened }, only = { it.files.isNotEmpty() }) {
+            awaitTicks(watcher, 5)
+            assertTrue(outside.delete())
+            awaitTicks(watcher, 10)
+            outside.writeText("package a\nval again = 1\n")
+            outside.setLastModified(opened + 5_000)
+            assertEquals(listOf(outside), awaitItem().files)
+        }
+    }
+
+    private fun outsideRoot(): Pair<PollingSourceWatcher, File> {
+        val base = directory.toFile().canonicalFile
+        val root = File(base, "watched").apply { mkdirs() }
+        val outside = File(base, "outside/Shown.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
+        return PollingSourceWatcher(listOf(root), realDispatchers).apply { periodMs = 100; statSliceTicks = 1 } to outside
+    }
+
+    private fun awaitTicks(w: PollingSourceWatcher, more: Long) {
+        val from = w.stats["ticks"] as Long
+        awaitUntil("핫셋이 $more 번 더 돌기") { (w.stats["ticks"] as Long) >= from + more }
     }
 
     @Test fun `안 보여 주는 파일의 제자리 덮어쓰기는 전체 stat 조각이 잡는다`() {

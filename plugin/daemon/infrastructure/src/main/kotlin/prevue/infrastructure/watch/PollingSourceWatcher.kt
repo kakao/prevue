@@ -34,8 +34,8 @@ internal class PollingSourceWatcher(
     private val _stats = MutableStateFlow<Map<String, Any?>>(emptyMap())
     override val stats: Map<String, Any?> get() = _stats.value
 
-    override fun changes(hot: () -> List<File>): Flow<SourceChange> =
-        flow { Scan(hot).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
+    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> =
+        flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
 
     private class Batch {
         val changed = LinkedHashSet<File>()
@@ -44,7 +44,7 @@ internal class PollingSourceWatcher(
         fun isEmpty() = changed.isEmpty() && created.isEmpty() && deleted.isEmpty()
     }
 
-    private inner class Scan(private val hotFiles: () -> List<File>) {
+    private inner class Scan(private val hotFiles: () -> List<File>, private val alreadyShown: (File, Long) -> Boolean) {
         private val files = HashMap<File, Long>()
         private val dirs = HashMap<File, Long>()
         private val hot = LinkedHashSet<File>()
@@ -150,7 +150,9 @@ internal class PollingSourceWatcher(
         }
 
         private fun baselineOutsideRoots(f: File) {
-            if (f.isFile && f !in files && roots.none(f::isUnder)) files[f] = f.lastModified()
+            if (!f.isFile || f in files || roots.any(f::isUnder)) return
+            val m = f.lastModified()
+            if (alreadyShown(f, m)) files[f] = m
         }
 
         private fun noteInodes(of: Iterable<File>, changed: Set<File>) {

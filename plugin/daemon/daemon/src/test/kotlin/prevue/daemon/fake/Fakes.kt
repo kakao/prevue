@@ -315,8 +315,12 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
 class FakeSourceWatcher : SourceWatcher {
     private val changes = MutableSharedFlow<SourceChange>()
     private val hotFiles = MutableStateFlow<() -> List<File>> { emptyList() }
+    private val shownBy = MutableStateFlow<(File, Long) -> Boolean> { _, _ -> false }
     val hot: () -> List<File> get() = hotFiles.value
-    override fun changes(hot: () -> List<File>): Flow<SourceChange> { hotFiles.value = hot; return changes }
+    val alreadyShown: (File, Long) -> Boolean get() = shownBy.value
+    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> {
+        hotFiles.value = hot; shownBy.value = alreadyShown; return changes
+    }
     override val stats: Map<String, Any?> = mapOf("files" to 1)
     fun fire(vararg files: File) = send(SourceChange(files.toList(), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     /** 생성 · 삭제만 있는 묶음 — 저장 → 화면은 돌지 않는다. */
