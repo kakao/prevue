@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """뷰어 검사용 fixtures/pearl 데몬을 이 체크아웃으로 띄우고 뷰어 URL 한 줄을 stdout 에 낸다.
 
-    node tools/viewer-check.mjs "$(python3 tools/viewer-up.py)" --ref origin/develop
-
-setup --offline → (덤프가 없을 때만) warmup --resources-from :app → (데몬이 없을 때만) doctor 의 next 에
---no-watch --no-open 을 붙인 start 순서다. 이미 준비된 단계는 건너뛰어, 다시 부르면 warmup 없이 같은 URL 을 준다.
-진행과 다음에 칠 명령은 stderr 로 낸다. 종료 0 URL 을 냈다 · 1 준비하지 못했다(그 응답을 stderr 에 싣는다).
+이미 준비된 단계는 건너뛰어, 다시 부르면 warmup 없이 같은 URL 을 준다. 진행과 다음에 칠 명령은 stderr 로 낸다.
+종료 0 URL 을 냈다 · 1 준비하지 못했다(그 응답을 stderr 에 싣는다).
 툴체인이 없으면 내려받지 않고 멈춘다 — prevue setup 은 내려받기라 사람의 승인이 든다.
 """
 import json
