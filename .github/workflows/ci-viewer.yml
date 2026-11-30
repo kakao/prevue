@@ -40,4 +40,5 @@ jobs:
         with:
           name: viewer-check-logs
           path: .cache/
+          include-hidden-files: true
           retention-days: 7

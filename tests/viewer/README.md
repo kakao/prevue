@@ -76,7 +76,7 @@ node tools/viewer-check.mjs http://127.0.0.1:8857/ --ref origin/develop --runs 3
 node tools/viewer-check.mjs --only layers --runs 20
 ```
 
-`--ref`는 그 ref의 `plugin/viewer` · `tests/viewer` · 계약 JSON을 `.cache/viewer-check/ref-<sha>/`에 풀어 그 ref의 테스트로 같은 판 수를 돌리고, 테스트마다 두 트리의 통과 판 수와 실패 문장을 나란히 적는다 — `← ref도 실패`면 이 변경 탓이 아니다. 데몬 테스트는 그 ref의 뷰어 파일을 내보내고 나머지 요청을 지금 데몬에 넘기는 프록시로 돈다. 그래서 뷰어만 대조하고, 데몬까지 바꾼 변경은 가르지 못한다. 종료 코드는 지금 트리만 본다(0 모두 통과 · 1 실패 · 3 데몬 없음). 로그는 `.cache/viewer-check/`에 남는다.
+`--ref`는 그 ref의 `plugin/viewer` · `tests/viewer` · 계약 JSON을 `.cache/viewer-check/ref-<sha>/`에 풀어 그 ref의 테스트로 같은 판 수를 돌리고, 테스트마다 두 트리의 통과 판 수와 실패 문장을 나란히 적는다 — `← ref도 실패`면 이 변경 탓이 아니다. 데몬 테스트는 그 ref의 뷰어 파일을 내보내고 나머지 요청을 지금 데몬에 넘기는 프록시로 돈다. 그래서 뷰어만 대조하고, 데몬까지 바꾼 변경은 가르지 못한다. `system-bars`는 자기 체크아웃의 데몬(`/identity`의 `root`)과 `plugin/bin/prevue reload`에 기대어 ref 쪽은 `대조 없음`으로 둔다. 종료 코드는 지금 트리만 본다(0 모두 통과 · 1 실패 · 2 인자 · 3 데몬 없음). 로그는 `.cache/viewer-check/`에 남는다.
 
 ## 대비 실측
 
@@ -87,7 +87,7 @@ node tests/viewer/contrast.mjs
 node tests/viewer/contrast.mjs --plant on-surface=surface   # 미달을 심는다 — 종료 1이어야 맞다
 ```
 
-기준은 본문 글자 4.5:1, 큰 글자 · 조작 테두리 · 가리킨 박스 3:1이다. 구분선(`need` 0)은 장식이라 면제하고 값만 보인다. 반투명한 바탕은 `bg`의 순서대로(위에서 아래) 겹친 색으로, 반투명한 글자는 그 바탕에 겹친 색으로 잰다. `bg`의 끝은 불투명한 면이어야 한다. 색 역할을 더하거나 바꾸면 이 쌍도 같은 PR에서 고친다. Storybook `재료/Tokens`의 Contrast가 같은 쌍과 계산으로 표를 그린다. CI가 모든 PR에서 돌린다(아래 "한 번에 돌리기").
+기준은 본문 글자 4.5:1, 큰 글자 · 조작 테두리 · 가리킨 박스 3:1이다. 구분선(`need` 0)은 장식이라 면제하고 값만 보인다. 반투명한 바탕은 `bg`의 순서대로(위에서 아래) 겹친 색으로, 반투명한 글자는 그 바탕에 겹친 색으로 잰다. `bg`의 끝은 불투명한 면이어야 한다. 색 역할을 더하거나 바꾸면 이 쌍도 같은 PR에서 고친다. Storybook `재료/Tokens`의 Contrast가 같은 쌍과 계산으로 표를 그린다. CI가 모든 PR에서 돌린다(위 "한 번에 돌리기").
 
 ## 기기 시스템 UI와 인셋 통합
 

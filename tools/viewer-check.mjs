@@ -1,5 +1,3 @@
-// 뷰어 브라우저 테스트를 지금 트리와 기준 ref 에서 같은 조건으로 돌려 판 수를 나란히 보인다. 쓰는 법은 tests/viewer/README.md
-// 종료 코드: 0 지금 트리가 모두 통과 · 1 실패가 있다 · 2 인자 · 3 데몬이 없다
 import { spawn, execFileSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat, writeFile, rename } from 'node:fs/promises';
@@ -11,6 +9,7 @@ import { openFile, requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DAEMONLESS = [['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery']];
 const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['system-bars', '--smoke']];
+const OWN_CHECKOUT_ONLY = ['system-bars'];
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
 
 const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
@@ -38,13 +37,17 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).tr
 const out = join(root, '.cache/viewer-check');
 
 async function extract(rev) {
-  const sha = git('rev-parse', '--verify', `${rev}^{commit}`);
+  let sha;
+  try { sha = git('rev-parse', '--verify', '--quiet', `${rev}^{commit}`); } catch { usage(`커밋이 아니다: ${rev}`); }
   const dir = join(out, `ref-${sha.slice(0, 12)}`);
   if (await stat(dir).then(() => true, () => false)) return { dir, sha };
   const part = `${dir}.part`;
   await rm(part, { recursive: true, force: true });
   await mkdir(part, { recursive: true });
-  execFileSync('sh', ['-c', 'dir="$1"; shift; git archive "$@" | tar -x -C "$dir"', 'sh', part, sha, '--', ...ARCHIVED], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  const tar = `${part}.tar`;
+  execFileSync('git', ['archive', '-o', tar, sha, '--', ...ARCHIVED], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync('tar', ['-xf', tar, '-C', part], { stdio: ['ignore', 'ignore', 'inherit'] });
+  await rm(tar);
   await rename(part, dir);
   return { dir, sha };
 }
@@ -67,6 +70,7 @@ async function proxy(viewerDir, target) {
       res.writeHead(answer.statusCode, answer.headers);
       answer.pipe(res);
     });
+    res.on('close', () => forward.destroy());
     forward.on('error', error => { if (!res.headersSent) res.writeHead(502); res.end(String(error)); });
     req.pipe(forward);
   });
@@ -88,10 +92,10 @@ function runOnce(tree, [name, ...extra], url, log) {
   });
 }
 
-async function suite(label, tree, url) {
+async function suite(label, tree, url, skip = []) {
   const results = new Map();
   await mkdir(join(out, label), { recursive: true });
-  for (const test of tests) {
+  for (const test of tests.filter(([name]) => !skip.includes(name))) {
     const tally = { passed: 0, failures: [] };
     for (let i = 1; i <= runs; i++) {
       if (url && DAEMON.includes(test)) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
@@ -105,15 +109,16 @@ async function suite(label, tree, url) {
   return results;
 }
 
+const extracted = ref && await extract(ref);
 const current = await suite('current', root, viewer);
 let base;
 let baseName;
-if (ref) {
-  const { dir, sha } = await extract(ref);
+if (extracted) {
+  const { dir, sha } = extracted;
   baseName = `${ref}(${sha.slice(0, 7)})`;
   const served = viewer && await proxy(join(dir, 'plugin/viewer'), viewer);
   try {
-    base = await suite('ref', dir, served?.url);
+    base = await suite('ref', dir, served?.url, OWN_CHECKOUT_ONLY);
   } finally {
     served?.close();
     if (viewer) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
@@ -125,7 +130,8 @@ for (const [name] of tests) {
   const c = current.get(name);
   const b = base?.get(name);
   const mark = c.passed === runs ? '' : b && b.passed < runs ? '  ← ref도 실패' : b ? '  ← 이 트리에서만 실패' : '';
-  console.log(`${name.padEnd(14)} ${`${c.passed}/${runs}`.padEnd(10)}${b ? ` ${b.passed}/${runs}` : ''}${mark}`);
+  const against = !base ? '' : b ? ` ${b.passed}/${runs}` : ' 대조 없음';
+  console.log(`${name.padEnd(14)} ${`${c.passed}/${runs}`.padEnd(10)}${against}${mark}`);
   for (const f of new Set(c.failures)) console.log(`${''.padEnd(14)} 지금: ${f}`);
   for (const f of new Set(b?.failures ?? [])) console.log(`${''.padEnd(14)} ref : ${f}`);
 }
