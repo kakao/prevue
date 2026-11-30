@@ -20,7 +20,7 @@
 sh tools/lint.sh                       # 기준 origin/develop — 릴리즈 PR이면 --base origin/main
 ```
 
-종료 코드 **0 통과 · 1 위반 · 2 검사를 못 했다.** 위반은 `경로:줄  규칙  조언` 한 줄씩이고, 규칙 갈래는 `slop` · `metric` · `dead` · `layer` · `clock` · `test` · `comment` · `viewer`다. 경고 단계는 없다 — 판정할 것은 위반뿐이다. 테스트 소스는 린트가 `Thread.sleep`(`test/sleep`)만 보고, 나머지는 아래 "테스트 판정"으로 본다. 운영 코드의 시계 직접 읽기(`clock/direct-read`)와 테스트 sleep은 기준선(`tools/lint/clock-sleep-baseline.txt`)과 파일마다 개수로 견준다 — 위반을 걷었으면 기준선도 줄인다.
+종료 코드 **0 통과 · 1 위반 · 2 검사를 못 했다.** 위반은 `경로:줄  규칙  조언` 한 줄씩이고, 규칙 갈래는 `slop` · `metric` · `dead` · `layer` · `clock` · `coroutine` · `test` · `comment` · `viewer`다. 경고 단계는 없다 — 판정할 것은 위반뿐이다. 테스트 소스는 린트가 `Thread.sleep`(`test/sleep`)만 보고, 나머지는 아래 "테스트 판정"으로 본다. 운영 코드의 시계 직접 읽기(`clock/direct-read`) · 테스트 sleep · 운영 코드의 `runBlocking`(`coroutine/run-blocking`)은 기준선(`tools/lint/clock-sleep-baseline.txt`)과 파일마다 개수로 견준다 — 위반을 걷었으면 기준선도 줄인다. `runBlocking`의 기준선은 줄일 빚이 아니라 데몬 입구(`PrevueDaemon`)에서 개수를 지키는 자리다 — 늘리지 않고 suspend로 잇는다.
 
 - **위반은 고칠 것이다.** develop은 통과 상태로만 움직이므로 남은 위반은 이 작업 몫이다. 조언 칸이 고치는 방향이다. `dev-skills-src/coding.md`대로 판단하지 않고 결과대로 고친다.
 - **거짓 양성으로 보이면 물을 것이다** — "규칙 거짓 양성 의심: <규칙>". 예외 표시를 다는 대신 `tools/lint/`의 규칙과 `tests/lint`의 심은 위반을 함께 고치는 쪽이다.
