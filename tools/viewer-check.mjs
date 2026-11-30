@@ -86,7 +86,8 @@ function runOnce(tree, [name, ...extra], url, log) {
     child.stderr.on('data', d => { text += d; });
     child.on('close', async code => {
       await writeFile(log, text);
-      const failure = text.split('\n').find(line => /^(AssertionError|Error|TypeError)\b|시간 초과/.test(line.trim()));
+      const lines = text.split('\n').map(line => line.trim());
+      const failure = lines.find(line => /^(AssertionError|Error|TypeError)\b/.test(line)) ?? lines.findLast(line => line);
       done({ ok: code === 0, code, failure: code === 0 ? '' : (failure ?? `종료 ${code}`).trim().slice(0, 140) });
     });
   });
