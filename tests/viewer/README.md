@@ -69,7 +69,7 @@ Apple M4 Max · macOS arm64 · Chrome 156.0.8078.80 · Node 25.9.0에서 재었�
 
 ## 한 번에 돌리기 · develop과 대조
 
-`node tools/viewer-check.mjs`는 데몬 없는 테스트(`contrast` · `quickopen` · `layers` · `fold` · `gallery`)를 돌린다 — CI(`ci-viewer.yml`)가 모든 PR에서 부르는 명령이다. 뷰어 URL을 주면 `fixtures/pearl` 전용 데몬에 기대는 테스트(`preparation` · `tabs` · `workspace` · `content` · `narrow` · `narrow-plate` · `go-motion` · `resize` · `system-bars --smoke`)도 돌고, 테스트마다 `AdaptivePreviews.kt` 보드로 되돌려 앞 테스트가 남긴 탭에 기대지 않는다. `restart.mjs` · `baseline.mjs`는 자기 체크아웃 데몬을 요구해 넣지 않는다.
+`node tools/viewer-check.mjs`는 데몬 없는 테스트(`contrast` · `quickopen` · `layers` · `fold` · `gallery`)를 돌린다 — CI(`ci-integration-viewer.yml`, 검사 이름 `Integration · viewer UI`)가 모든 PR에서 부르는 명령이다. 뷰어 URL을 주면 `fixtures/pearl` 전용 데몬에 기대는 테스트(`preparation` · `tabs` · `workspace` · `content` · `narrow` · `narrow-plate` · `go-motion` · `resize` · `system-bars --smoke`)도 돌고, 테스트마다 `AdaptivePreviews.kt` 보드로 되돌려 앞 테스트가 남긴 탭에 기대지 않는다. `restart.mjs` · `baseline.mjs`는 자기 체크아웃 데몬을 요구해 넣지 않는다.
 
 ```sh
 node tools/viewer-check.mjs http://127.0.0.1:8857/ --ref origin/develop --runs 3

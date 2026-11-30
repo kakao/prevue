@@ -1,4 +1,4 @@
-name: CI — viewer browser tests
+name: CI — integration tests (viewer UI)
 
 on:
   workflow_call:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   viewer:
-    name: Viewer browser tests
+    name: Integration · viewer UI
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 

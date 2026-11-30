@@ -45,7 +45,7 @@ jobs:
 
   viewer:
     name: Every PR
-    uses: ./.github/workflows/ci-viewer.yml
+    uses: ./.github/workflows/ci-integration-viewer.yml
 
   latest-compose:
     name: Release only
