@@ -1,0 +1,73 @@
+export function attachStore(evaluate) {
+  return evaluate("import('/js/store.js').then(({ store }) => { window.__store = store; })");
+}
+
+export const recordTouchPosts = `
+  window.__touches = [];
+  {
+    const fetch = window.fetch;
+    window.fetch = (url, options) => {
+      if (options?.method === 'POST' && new URL(url, location.href).pathname === '/viewer/touch') {
+        window.__touches.push(JSON.parse(options.body));
+      }
+      return fetch(url, options);
+    };
+  }
+`;
+
+export function mouseInput(send) {
+  const move = (at, modifiers = 0, buttons = 0) =>
+    send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at, modifiers, buttons });
+  const button = (type, at, modifiers) =>
+    send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1, modifiers });
+  const press = (at, modifiers = 0) => button('mousePressed', at, modifiers);
+  const release = (at, modifiers = 0) => button('mouseReleased', at, modifiers);
+  const click = async (at, modifiers = 0) => {
+    await move(at, modifiers);
+    await press(at, modifiers);
+    await release(at, modifiers);
+  };
+  return { move, press, release, click: at => click(at), optionClick: at => click(at, 1) };
+}
+
+export const captureViewerEvents = `
+  window.__replaying = false;
+  {
+    const EventSource = window.EventSource;
+    window.EventSource = class extends EventSource {
+      constructor(...args) {
+        super(...args);
+        if (new URL(args[0], location.href).pathname !== '/events') return;
+        window.__events = this;
+        this.addEventListener('message', event => {
+          if (window.__replaying && event.isTrusted) event.stopImmediatePropagation();
+        });
+      }
+    };
+  }
+`;
+
+export function stateReplay(evaluate) {
+  const dispatch = (update, after = '') => evaluate(`{
+    const state = structuredClone(window.__stable);
+    state.version = __store.st.version + 1;
+    (${update})(state);
+    __events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'state', state }) }));
+    ${after}
+  }`);
+  return {
+    begin() {
+      return evaluate('window.__stable = structuredClone(__store.st); window.__replaying = true');
+    },
+    replay(update = () => {}) {
+      return dispatch(update);
+    },
+    insets(update) {
+      return dispatch(`state => (${update})(state.focus.deviceInsets.values)`);
+    },
+    end() {
+      // 합성 버전이 실제 데몬의 다음 상태를 가리지 않도록 같은 실행에서 복구한다.
+      return dispatch(() => {}, '__store.st.version = window.__stable.version; window.__replaying = false; delete window.__stable;');
+    },
+  };
+}

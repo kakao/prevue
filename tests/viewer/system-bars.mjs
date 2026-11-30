@@ -1,51 +1,24 @@
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { execFile } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { requireDaemon, toBoard } from "./daemon.mjs";
+import { openChrome, pause, recordPageErrors } from "./browser.mjs";
+import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay } from "./interaction.mjs";
 
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/system-bars.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
-const pause = ms => new Promise(r => setTimeout(r, ms));
-const profile = await mkdtemp(join(tmpdir(), "prevue-system-bars-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-let ws, checked = 0;
+const browser = await openChrome({ timeout: 15_000, poll: 80 });
+let checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { await pause(100); }
-  }
-  assert(port, "Chrome 실행");
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener("open", r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 15_000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }).catch(e=>{throw Error(e.message+": "+expression.slice(0,250))});
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 12_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return;
-    console.error(await evaluate(`({errors:__errors,state:__store.st.focus,html:document.querySelector('#stage').outerHTML})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate, until: wait, screenshot, inject } = browser;
+  const until = (expression, ms = 12_000) => wait(expression, ms,
+    `({errors:__errors,state:window.__store?.st?.focus,html:document.querySelector('#stage')?.outerHTML})`);
+  const replay = stateReplay(evaluate);
+  const { click: mouse, optionClick } = mouseInput(send);
   const check = async (expression, name) => { assert(await evaluate(expression), name); checked++; console.log(`통과 ${checked}: ${name}`); };
   const post = async (path, body = {}) => {
     const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -56,10 +29,6 @@ try {
     const url = await evaluate(`__store.st.focus.treeUrl`);
     const d = await fetch(new URL(url,viewer)).then(r=>r.json());
     const out=[]; const walk=ns=>ns.forEach(n=>{out.push(n);walk(n.children||[])});walk(d.composeViewInfo||[]);return out;
-  };
-  const mouse = async (at, modifiers = 0) => {
-    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at, modifiers });
-    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1, modifiers });
   };
   const atNode = bounds => evaluate(`(()=>{const b=${JSON.stringify(bounds)},img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return {x:r.x+(b[0]+b[2])/2*k,y:r.y+(b[1]+b[3])/2*k}})()`);
   // 띠 · 면 · 치수선의 화면 사각형을 #shot 사각형과 인셋 × pxPerDp ÷ PNG px 로 낸 기대값에 견준다. 오버레이가 쓰는 dp 뷰박스 · 비율과 다른 길(PNG px)로 잰다.
@@ -114,11 +83,11 @@ try {
   await toBoard(viewer);
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors=[];window.__touches=[];window.__replaying=false;const ES=EventSource;window.EventSource=class extends ES{constructor(...a){super(...a);window.__events=this;this.addEventListener('message',e=>{if(__replaying&&e.isTrusted)e.stopImmediatePropagation()})}};addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));const f=fetch;window.fetch=(u,o)=>{if(String(u).endsWith('/viewer/touch'))__touches.push(JSON.parse(o.body));return f(u,o)}` });
+  await inject(recordPageErrors + captureViewerEvents + recordTouchPosts);
   console.log("준비: 브라우저 이동");
   await send('Page.navigate', { url: viewer });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
-  await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
+  await attachStore(evaluate);
   await until(`!!__store.st`);
   assert((await evaluate(`__store.st.board.file`)).endsWith('/AdaptivePreviews.kt'), 'AdaptivePearl 픽스처');
   console.log('준비: 인터랙티브 진입');
@@ -273,7 +242,7 @@ try {
     const chips = tree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52);
     assert(chips.length>=2, name);
     const bounds = chips[1].bounds;
-    await mouse(await atNode(bounds), 1);
+    await optionClick(await atNode(bounds));
     await until(`__store.st.selection?.line===52 && !document.querySelector('#pickBox').hidden`);
     await check(`(()=>{const p=document.querySelector('#pickBox').getBoundingClientRect(),img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW),b=${JSON.stringify(bounds)};return Math.abs(p.left-r.left-b[0]*k)<2&&Math.abs(p.top-r.top-b[1]*k)<2&&Math.abs(p.width-(b[2]-b[0])*k)<2})()`, `${name} 가리키기 박스`);
     await mouse({x:12,y:100});
@@ -305,12 +274,10 @@ try {
     const changed = await nodes();
     const cards = list => new Set(list.filter(n=>n.name==='DrinkCard').map(n=>n.bounds.join(','))).size;
     if(imageBefore.equals(imageAfter)) {
-      const shot=await send('Page.captureScreenshot',{format:'png'});
-      await writeFile(join(evidence,name+'-failed.png'),Buffer.from(shot.data,'base64'));
+      await writeFile(join(evidence,name+'-failed.png'),Buffer.from(await screenshot(),'base64'));
     }
     assert(!imageBefore.equals(imageAfter), `${name} 실제 필터 조작이 원본 PNG를 바꾼다: ${JSON.stringify({touches,bounds,before:cards(touchTree),after:cards(changed),state:await evaluate("({busy:__store.st.busy,size:__store.st.focus.size.device})")})}`);
-    const shot = await send('Page.captureScreenshot', { format:'png' });
-    await writeFile(join(evidence,name+'.png'),Buffer.from(shot.data,'base64'));
+    await writeFile(join(evidence,name+'.png'),Buffer.from(await screenshot(),'base64'));
     results.push({name,size:state.size,insets:state.deviceInsets,overlay,grid:grid.bounds,touches,point:bounds,touchBounds,cardsBefore:cards(touchTree),cardsAfter:cards(changed)});
     console.log(`${results.length}/${total} ${name}: 바 · 인셋 · 가리키기 · 터치 · 실제 조작 통과`);
   }
@@ -318,19 +285,18 @@ try {
   await post('/viewer/resize',{device:'duo',folded:true,orientation:'portrait'});
   await until(`__store.st.focus.size?.device==='duo' && __store.st.focus.size.folded && __store.st.focus.size.orientation==='portrait'`);
   await ready();
-  await evaluate(`window.__stable=structuredClone(__store.st);window.__replaying=true;const failed=structuredClone(__stable);failed.version++;failed.error='기기 인셋 적용 실패 검증';__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:failed})}))`);
+  await replay.begin();
+  await replay.replay(state => { state.error = '기기 인셋 적용 실패 검증'; });
   await until(`document.querySelector('#workspaceLoading').classList.contains('failed')`);
   await check(`!document.querySelector('#shot').hasAttribute('src') && getComputedStyle(document.querySelector('#insetOverlay')).visibility==='hidden' && getComputedStyle(document.querySelector('#insetMarks')).visibility==='hidden' && !document.querySelector('#workspaceLoading').hidden`, '인셋 렌더 실패는 옛 그림 · 인셋 띠를 숨기고 실패를 표시');
   const beforeFailureInput = await evaluate(`__touches.length`);
   const middle = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
   await mouse(middle);
   assert.equal(await evaluate(`__touches.length`),beforeFailureInput,'실패 중 터치 차단');
-  await evaluate(`const recovered=structuredClone(__stable);recovered.version+=2;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:recovered})}))`);
+  await replay.replay();
   await ready();
   await check(`!document.querySelector('#resizeScene').classList.contains('preparing')`, '복구된 렌더로 그림과 입력을 다시 준비');
-  // 재생한 상태는 version 을 앞질렀다 — 데몬의 다음 상태가 버려지지 않게 되돌린 뒤 실제 이벤트를 다시 받는다.
-  const release = () => evaluate(`{const back=structuredClone(__stable);back.version=__store.st.version+1;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:back})}));__store.st.version=__stable.version;window.__replaying=false}`);
-  await release();
+  await replay.end();
   // 실제 자료의 captionBar · systemOverlays 는 모두 0 이라 가짜 값을 재생해 띠 · 배지 · 치수선 · SAFE AREA 를 본다.
   // captionBar.top 은 statusBars.top 보다 크게 둬 위 변의 배지가 다른 종류로 넘어가는지도 본다.
   // 오른쪽 변 배지는 몸체 아래에 선다 — 창 높이를 채우는 Pixel 9 세로에서 조작 독에 가리지 않는지 보고, 채우지 않는 Duo 커버 세로로 끝낸다.
@@ -339,7 +305,11 @@ try {
     await post('/viewer/resize', { device, folded, orientation: 'portrait' });
     await until(`__store.st.focus.size?.device===${JSON.stringify(device)} && __store.st.focus.size.folded===${folded} && __store.st.focus.size.orientation==='portrait'`);
     await ready();
-    await evaluate(`{window.__stable=structuredClone(__store.st);window.__replaying=true;const fake=structuredClone(__stable);fake.version+=1;const fv=fake.focus.deviceInsets.values;fv.captionBar.top=Math.max(...Object.values(fv).map(x=>x.top))+20;fv.systemOverlays.right=96;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:fake})}))}`);
+    await replay.begin();
+    await replay.insets(values => {
+      values.captionBar.top = Math.max(...Object.values(values).map(inset => inset.top)) + 20;
+      values.systemOverlays.right = 96;
+    });
     await until(`!!document.querySelector('#insetOverlay [data-kind="captionBar"] [data-edge="top"]') && !!document.querySelector('#insetOverlay [data-kind="systemOverlays"] [data-edge="right"]')`);
     await ready();
     const fakeMiss = await evaluate(insetGeometry);
@@ -347,7 +317,7 @@ try {
     await check(`document.querySelector('#insetMarks .im-dim[data-edge="right"]')?.dataset.kind==='systemOverlays'`, `${name} 오른쪽 변 배지가 systemOverlays`);
     await check(`(d=>d?.dataset.kind==='captionBar' && d.dataset.bold==='true' && d.querySelector('.im-label').textContent==='CAPTION')(document.querySelector('#insetMarks .im-dim[data-edge="top"][data-side="right"]'))`, `${name} 위 변 오른쪽 배지가 가장 큰 captionBar 로 넘어가 굵다`);
     await check(`document.querySelectorAll('#insetMarks .im-dim[data-edge="top"]:not([data-kind="displayCutout"])').length===1`, `${name} 한쪽에 컷아웃 아닌 종류가 둘이어도 최댓값 하나만`);
-    await release();
+    await replay.end();
     await until(`!document.querySelector('#insetOverlay [data-kind="systemOverlays"] [data-edge="right"]')`);
     await ready();
   }
@@ -386,6 +356,5 @@ try {
   await writeFile(join(evidence,'results.json'),JSON.stringify({node:process.version,identity,results},null,2));
   console.log(`통합 검증 ${results.length}개 완료: ${evidence}`);
 } finally {
-  ws?.close(); chrome.kill();
-  await rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:100});
+  await browser.close();
 }
