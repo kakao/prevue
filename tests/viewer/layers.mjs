@@ -373,7 +373,7 @@ try {
 } finally {
   ws?.close(); chrome.kill();
   await new Promise(ok => chrome.exitCode !== null ? ok() : chrome.once('exit', ok));
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   for (const r of streams) r.end();
   server.closeAllConnections();
   await new Promise(ok => server.close(ok));
