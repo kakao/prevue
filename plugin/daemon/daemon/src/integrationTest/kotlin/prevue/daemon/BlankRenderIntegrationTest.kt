@@ -79,7 +79,7 @@ class BlankRenderIntegrationTest {
     @AfterAll fun down() {
         runCatching { runBlocking { ui?.stop() } }
         scope.cancel()
-        runCatching { engine.close() }; runCatching { compiler.close() }
+        runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
         out.deleteRecursively(); PearlFixture.stopGradle()
     }
 
@@ -221,7 +221,7 @@ class ShadowedOverloadRenderIntegrationTest {
 
     @AfterAll fun down() {
         scope.cancel()
-        runCatching { engine.close() }; runCatching { compiler.close() }
+        runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
         out.deleteRecursively(); PearlFixture.stopGradle()
     }
 
@@ -231,7 +231,7 @@ class ShadowedOverloadRenderIntegrationTest {
         val c = runBlocking { compiler.compile(project, listOf(stub)) }
         assertTrue(c.ok, c.messages)
         assertEquals(0, compiler.recompiled, "보정을 껐으면 다시 컴파일하지 않는다")
-        engine.codeChanged()
+        runBlocking { engine.codeChanged() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub)
         val seen = { o: prevue.application.port.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
         // 다시 컴파일한 뒤 첫 렌더는 새 로더다 — 공유 로더가 이미 쓰인 채로 다시 그린 두 번째가 판정 대상이다
@@ -287,21 +287,21 @@ class NoPreloadRenderIntegrationTest {
         scope.cancel()
 
         compileAndKeep(home.project, BlankRenderIntegrationTest.FILLED, SHADOWED)
-        shared.codeChanged()
+        runBlocking { shared.codeChanged() }
         preloaded[SHADOWED] = sharedAgain(shared)
         ownShadowed = report(runBlocking { shared.written(shared.show(base, ownLoader = true)) })
 
         compileAndKeep(home.project, BlankRenderIntegrationTest.THROWING, THROWN)
-        shared.codeChanged()
+        runBlocking { shared.codeChanged() }
         preloaded[THROWN] = sharedAgain(shared)
 
-        shared.close()
+        runBlocking { shared.close() }
         engine = RenderEngine(spec, PearlFixture.layoutlib()!!, File(out, "no-preload"), realDispatchers).apply { preloadNext = false }
     }
 
     @AfterAll fun down() {
         scope.cancel()
-        runCatching { engine?.close() }; runCatching { compiler.close() }
+        runCatching { runBlocking { engine?.close() } }; runCatching { compiler.close() }
         out.deleteRecursively(); PearlFixture.stopGradle()
     }
 
@@ -328,7 +328,7 @@ class NoPreloadRenderIntegrationTest {
     private fun noPreload(name: String): Report {
         restore(name)
         val e = engine!!
-        e.codeChanged()
+        runBlocking { e.codeChanged() }
         return report(runBlocking { e.written(e.show(base)) })
     }
 

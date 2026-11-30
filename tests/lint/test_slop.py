@@ -32,7 +32,6 @@ class Mask(unittest.TestCase):
 class Slop(unittest.TestCase):
     def test_domain_의_스레드(self):
         self.assertEqual(rules("fun f() { Thread.sleep(50) }", DOMAIN), ["slop/domain-blocking"])
-        self.assertEqual(rules("fun f() = runBlocking { }", DOMAIN), ["slop/domain-blocking"])
         self.assertEqual(rules("val x: CompletableFuture<Int>? = null", DOMAIN), ["slop/domain-blocking"])
         self.assertEqual(rules("fun f() { Thread.sleep(50) }", ADAPTER), [])
         self.assertEqual(rules('fun f() { delay(50) } // Thread.sleep 은 쓰지 않는다', DOMAIN), [])

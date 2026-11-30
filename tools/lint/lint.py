@@ -77,16 +77,17 @@ def test_reports():
                  for (m, s), root in zip(TEST_SETS, TEST_ROOTS) if os.path.isdir(root))
 
 
-BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep"}
+BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep",
+             "ForbiddenMethodCall/blocking": "coroutine/run-blocking"}
 TEST_ONLY = "ForbiddenMethodCall/test-sleep"
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
-# 층 규칙 · 시계 · sleep 갈래의 심은 위반은 :application 의 전용 태스크가 따로 보고한다(detekt.init.gradle.kts) — detektMain 의 baseline · excludes 를 타지 않는다
+# 층 규칙 · 시계 · sleep · runBlocking 갈래의 심은 위반은 :application 의 전용 태스크가 따로 보고한다(detekt.init.gradle.kts) — detektMain 의 baseline · excludes 를 타지 않는다
 SEED_TASK = ":application:detektLayerSeeds"
 SEED_REPORT = "%s/%s/application/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
 EXTERNAL = re.compile(r"^//\s*외부:")
 INIT_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "detekt.init.gradle.kts"))
 DETEKT_CONFIG = "tools/lint/detekt.yml"
-# 층 규칙 · 시계 · sleep 갈래의 심은 위반 — 판을 올리면 갈래가 말없이 죽을 수 있다. 줄 끝의 `// 잡는다 <규칙 이름/갈래> …` 가 기대다
+# 층 규칙 · 시계 · sleep · runBlocking 갈래의 심은 위반 — 판을 올리면 갈래가 말없이 죽을 수 있다. 줄 끝의 `// 잡는다 <규칙 이름/갈래> …` 가 기대다
 LAYER_SEEDS = "tests/lint/layer"
 SEED_MARK = re.compile(r"//\s*잡는다\s+(\S+(?:\s+\S+)*)\s*$")
 
@@ -430,7 +431,7 @@ def main(argv):
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))
     groups = Counter(f.rule.split("/")[0] for f in findings)
-    order = ["slop", "metric", "dead", "layer", "clock", "test", "comment", "viewer"]
+    order = ["slop", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer"]
     parts = " · ".join("%s %d" % (g, groups[g]) for g in sorted(groups, key=lambda g: (order.index(g) if g in order else len(order), g)))
     print("──")
     print("위반 %d%s (기준 %s)" % (len(findings), " (%s)" % parts if parts else "", args.base))

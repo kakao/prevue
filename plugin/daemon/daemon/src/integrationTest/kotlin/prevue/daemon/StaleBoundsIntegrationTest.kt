@@ -31,7 +31,7 @@ internal class StaleBoundsIntegrationTest {
         )
         val out = Files.createTempDirectory("prevue-stale-bounds").toFile()
         try {
-            RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
+            RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).closing { engine ->
                 val base = PreviewSpec(
                     "com.example.pearl.StaleBoundsKt.StaleBoundsTopBar",
                     "stale-bounds-top-bar",

@@ -189,7 +189,7 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     /** [typeError]를 걸면 넣지 못한 이유로 돌려준다 — 포커스된 필드가 없는 자리다. */
     @Volatile var typeError: String? = null
 
-    override fun codeChanged() {
+    override suspend fun codeChanged() {
         codeChanges++
         counted.clear()
         codeEntered.release()
@@ -199,14 +199,14 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     val patched = CopyOnWriteArrayList<Pair<String, Map<String, Any>>>()
     val dropped = CopyOnWriteArrayList<String>()
     @Volatile var refuses: Set<String> = emptySet()
-    override fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
+    override suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
         val ok = owner !in refuses
         if (ok) patched += owner to values
         return ok
     }
     override fun dropLiterals(owners: Collection<String>) { dropped += owners }
     @Volatile var buildChanges = 0
-    override fun buildChanged() { buildChanges++ }
+    override suspend fun buildChanged() { buildChanges++ }
     override fun forgetShapes() {}
     /** 제공자마다 내는 값의 개수. 엔진처럼 다음 [codeChanged]까지 처음 센 값을 쥔다. */
     val providerValues = java.util.concurrent.ConcurrentHashMap<String, Int>()

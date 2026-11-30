@@ -13,16 +13,16 @@ interface PreviewRenderer {
     fun copyImage(out: RenderOutput, previewId: String): RenderOutput
 
     /** 오버레이가 바뀌었다(컴파일 성공). 지금 세대의 공유 로더를 버린다. */
-    fun codeChanged()
+    suspend fun codeChanged()
     /**
      * D-67. 리터럴만 바뀐 저장 — [owner](`LiveLiterals$…`)의 키마다 값을 지금 공유 로더에 넣고, 장부에 남겨 뒤의 새 로더에도 첫 렌더 전에 넣는다.
      * 넣을 공유 로더가 없거나 넣지 못하면 false이고 장부는 그대로다 — 부르는 쪽이 컴파일로 간다.
      */
-    fun patchLiterals(owner: String, values: Map<String, Any>): Boolean
+    suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean
     /** D-67. 그 파일들의 클래스가 오버레이에서 새로 컴파일됐거나 사라졌다 — 장부에서 뺀다. 이미 넣은 로더는 다음 세대에 버려진다. */
     fun dropLiterals(owners: Collection<String>)
     /** 밖에서 Gradle이 돌았다. 미리 구운 로더까지 버린다 — 옛 jar를 열어 두고 있다. */
-    fun buildChanged()
+    suspend fun buildChanged()
     /** 프리뷰의 모양(제공자 값 개수·레이아웃 XML)을 잊는다. 파일을 다시 열 때. */
     fun forgetShapes()
     fun instances(p: PreviewSpec): List<String?>

@@ -19,7 +19,7 @@ internal class LoadingIndicatorIntegrationTest {
         val home = ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)!!.groupValues[1]))
         val out = Files.createTempDirectory("prevue-loading").toFile()
         try {
-            RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
+            RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).closing { engine ->
                 val preview = PreviewSpec(
                     "com.example.pearl.LoadingIndicatorKt.LoadingIndicatorPreview",
                     "loading-indicator",

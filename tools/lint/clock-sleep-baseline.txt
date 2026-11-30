@@ -1,4 +1,4 @@
-# 시계 직접 읽기(clock/direct-read) · 테스트 sleep(test/sleep)의 지금 위반 — <경로>  <규칙>  <개수>. 걷으면 개수를 줄이고 0 이면 줄을 지운다.
+# 시계 직접 읽기(clock/direct-read) · 테스트 sleep(test/sleep) · runBlocking(coroutine/run-blocking)의 지금 위반 — <경로>  <규칙>  <개수>. 걷으면 개수를 줄이고 0 이면 줄을 지운다.
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/StaleReasons.kt  clock/direct-read  1
 plugin/daemon/application/src/main/kotlin/prevue/application/service/Boards.kt  clock/direct-read  8
 plugin/daemon/application/src/main/kotlin/prevue/application/service/GalleryCards.kt  clock/direct-read  1
@@ -14,6 +14,8 @@ plugin/daemon/application/src/main/kotlin/prevue/application/service/Tabs.kt  cl
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/DaemonBindings.kt  clock/direct-read  1
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/Main.kt  clock/direct-read  4
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/PrevueDaemon.kt  clock/direct-read  1
+# runBlocking 은 D-89 의 데몬 입구에만 둔다 — run · 이중 close · 작업 대기 · 자원 닫기 · 감시견. 줄일 빚이 아니라 개수를 지키는 자리다.
+plugin/daemon/daemon/src/main/kotlin/prevue/daemon/PrevueDaemon.kt  coroutine/run-blocking  5
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/Respawn.kt  clock/direct-read  2
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/bindings/RenderBindings.kt  clock/direct-read  2
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/compile/HotCompiler.kt  clock/direct-read  5
