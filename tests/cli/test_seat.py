@@ -59,8 +59,9 @@ class SlowDaemon(BaseHTTPRequestHandler):
 
 
 class DaemonSeat(Case):
-    """임시 저장소 하나와, 그 저장소 자리(port_of)에 handler 로 답하는 가짜 데몬. 기록도 산 것으로 둔다."""
+    """임시 저장소 하나와, 그 저장소 자리(port_of)에 handler 로 답하는 가짜 데몬. ours 면 기록도 산 것으로 둔다."""
     handler = None
+    ours = True
 
     def setUp(self):
         super().setUp()
@@ -69,10 +70,11 @@ class DaemonSeat(Case):
         self.file = self.r.src(":app")
         self.r.built(":app", "debug")
         self.home = os.path.join(self.tmp.name, "home")
-        key = P.repo_key(os.path.abspath(self.r.root))
-        self.port = PORT_BASE + int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) % PORT_SPAN   # bin/prevue port_of
-        self.handler.status = {"overlay": f"{self.home}/.prevue/projects/{key}/daemon/{self.port}/overlay/app", "root": str(ROOT),
-                             "module": ":app", "modules": [":app"], "variant": "debug"}
+        own = P.repo_key(os.path.abspath(self.r.root))
+        key = own if self.ours else "elsewhere"
+        self.port = PORT_BASE + int(hashlib.sha256(own.encode()).hexdigest()[:8], 16) % PORT_SPAN   # bin/prevue port_of
+        self.handler.status = {"overlay": f"{self.home}/.prevue/projects/{key}/daemon/{self.port}/overlay/app",
+                               "root": str(ROOT) if self.ours else "/elsewhere", "module": ":app", "modules": [":app"], "variant": "debug"}
         try:
             self.server = ThreadingHTTPServer(("127.0.0.1", self.port), self.handler)
         except OSError:
@@ -82,6 +84,8 @@ class DaemonSeat(Case):
         self.addCleanup(self.server.shutdown)
         daemons = os.path.join(self.home, ".prevue", "daemons")
         os.makedirs(daemons)
+        if not self.ours:
+            return
         # 기록은 명령줄이 그 포트의 데몬일 때만 산 것으로 읽힌다(cli/daemon_records.py ours)
         stand_in = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "prevue.daemon.MainKt", "--port", str(self.port)])
         self.addCleanup(stand_in.wait)
@@ -102,6 +106,28 @@ class Seat(DaemonSeat):
         p = subprocess.run([str(ROOT / "bin/prevue"), "wait", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         self.assertEqual(SlowDaemon.waited, ["/wait"], p.stdout + p.stderr)
         self.assertGreaterEqual(SlowDaemon.statuses, 2, "첫 물음이 시간을 넘겨야 이 경우다")
+
+
+class BusyNeighbor(SlowDaemon):
+    """다른 워크트리의 데몬이 렌더 · 기동 중이라 status 가 늘 CLI 의 2초 상한을 넘긴다."""
+
+    def do_GET(self):
+        time.sleep(2.5)
+        self.reply(type(self).status)
+
+
+class NeighborSeat(DaemonSeat):
+    handler = BusyNeighbor
+    ours = False
+
+    def setUp(self):
+        BusyNeighbor.waited = []
+        super().setUp()
+
+    def test_자리에_앉은_바쁜_남의_데몬에게_말하지_않는다(self):
+        env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
+        p = subprocess.run([str(ROOT / "bin/prevue"), "show", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        self.assertEqual(BusyNeighbor.waited, [], p.stdout + p.stderr)
 
 
 class FocusDaemon(SlowDaemon):
