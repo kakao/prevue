@@ -15,7 +15,7 @@
 //   --urls         굴리는 동안 뷰어가 보낸 요청을 주소별 개수로 낸다
 //
 // 굴리는 내용이 화면을 바꾸지 않으면(목록이 한 화면에 들어간다 · 끝에 닿았다) 스트림 프레임이 안 와 간격이 길게 잡힌다 — 정크가 아니다.
-// 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 이어야 한다(tests/viewer/README.md).
+// 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 이어야 한다(python3 tools/viewer-up.py).
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
