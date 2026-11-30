@@ -1,6 +1,6 @@
 # Prevue 코드 규칙
 
-코드를 고칠 때 지키는 이 저장소의 규칙이다. `implement`가 계획할 때 제품 제약을 보고 만들 때 따르며, 리뷰 규약(`dev-skills-src/review.md`)이 코딩 표준으로 읽는다. 린트는 아래 "린트"대로 돌려 결과대로 고친다.
+코드를 고칠 때 지키는 이 저장소의 규칙이다. `implement`가 계획할 때 제품 제약을 보고 만들 때 따르며, 리뷰 규약(`dev-skills-src/review.md`)이 코딩 표준으로 읽는다. 고친 뒤에는 아래 "검증"을 통과시킨다.
 
 ## 제품 제약
 
@@ -11,9 +11,22 @@
 
 - **뷰어의 색 · 글자 · 모서리 · 그림자 · 시간 · 간격은 `plugin/viewer/tokens.css`의 역할 이름으로만 쓴다**(D-96) — `sh tools/lint.sh`가 날값을 막는다. 새 값이 필요하면 `tokens.css`와 Storybook `재료/Tokens`(`viewer-src/stories/Tokens.stories.tsx`)를 같은 PR에서 고치고, 색 역할이면 대비 쌍(`tests/viewer/contrast-pairs.json`)도 고친다.
 
-## 린트
+## 검증
 
-코딩을 마치면 `sh tools/lint.sh`를 기계적으로 돌려 통과시킨다(기준 `origin/develop`, 릴리즈 PR이면 `--base origin/main`). 리뷰는 린트를 통과한 diff를 받는다 — 리뷰어는 린트를 돌리지도 해석하지도 않는다.
+코드를 고친 뒤 아래 명령이 모두 0으로 끝날 때까지 고친다(`implement`의 "검증 돌리기"). 명령마다 따로 돌리고, 고치는 동안은 실패한 명령만 다시 돌린다. 리뷰는 이 검증을 통과한 diff를 받는다 — 리뷰어는 이 명령을 돌리지도 해석하지도 않는다.
+
+| 명령 | 언제 | 무엇을 |
+|---|---|---|
+| `sh tools/lint.sh` | 늘 | 아래 "린트". 기준 `origin/develop`, 릴리즈 PR이면 `--base origin/main` |
+| `sh tools/unit-test.sh` | 늘 | CLI 판정과 데몬 단위 테스트. 데몬 쪽은 그 입력이 develop과 같으면 스스로 건너뛴다 |
+| `sh tools/gen-agents.sh --check` | 늘 | 스킬 두 벌 · `CLAUDE.md`가 원본과 맞는지. 커밋 훅(`tools/git-hooks/pre-commit`)이 켜져 있으면 이미 맞다 |
+| `sh tools/gen-viewer.sh --check` | 늘 — `viewer-src` 밖의 계약 JSON · 기기 스펙도 읽는다 | 뷰어 생성물 · `viewer.state` 계약 타입. `viewer-src/node_modules`가 없으면 `npm ci --prefix viewer-src` |
+
+- **리뷰를 맡기기 전에는 전부를** 깨끗한 작업 트리에서 다시 돌리고, 돌린 커밋 SHA와 각 명령의 마지막 줄을 기록 파일에 적는다. 검사는 커밋이 아니라 작업 트리를 읽으므로, `git status --porcelain`이 비어 있을 때 돌린 결과만 그 커밋의 것이다.
+- **CI는 Ubuntu · sh · python 3.9에서 돈다** — 로컬에서 통과하고 CI에서만 실패하면 macOS에서만 통과하는 것부터 의심한다.
+- **데몬 빌드(Gradle)는 JDK 21 이상이 필요하다** — Metro의 Gradle 플러그인 때문이다. `unit-test.sh` · `lint.sh`는 셸 `JAVA_HOME`이 17이어도 21+를 스스로 고른다. `./gradlew`를 직접 칠 때는 한 명령 안에서 같은 JDK를 준다 — `(G="$(python3 tools/lint/gradle_jdk.py)" && cd plugin/daemon && JAVA_HOME="${G:-${JAVA_HOME:-}}" ./gradlew …)`. 에이전트 셸은 호출 사이에 환경 변수를 넘기지 않는다.
+
+### 린트
 
 종료 코드 **0 통과 · 1 위반 · 2 검사를 못 했다.** 위반은 `경로:줄  규칙  조언` 한 줄씩이고, 규칙 갈래는 `slop`(슬롭 규칙) · `metric`(지표) · `dead`(죽은 코드) · `layer`(층 규칙 `tools/lint/detekt.yml`, D-150) · `clock` · `coroutine` · `test` · `comment`(새 주석) · `viewer`(뷰어 날값)다. 경고 단계는 없다. 테스트 소스는 `Thread.sleep`(`test/sleep`)만 본다. 운영 코드의 시계 직접 읽기(`clock/direct-read`) · 테스트 sleep · 운영 코드의 `runBlocking`(`coroutine/run-blocking`)은 기준선(`tools/lint/clock-sleep-baseline.txt`)과 파일마다 개수로 견준다 — 위반을 걷었으면 기준선도 줄인다. `runBlocking`의 기준선은 줄일 빚이 아니라 데몬 입구(`PrevueDaemon`)에서 개수를 지키는 자리다 — 늘리지 않고 suspend로 잇는다.
 
