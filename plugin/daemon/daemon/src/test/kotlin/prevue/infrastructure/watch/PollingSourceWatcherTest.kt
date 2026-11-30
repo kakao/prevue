@@ -88,8 +88,11 @@ class PollingSourceWatcherTest {
         val (watcher, outside) = outsideRoot()
         watcher.rewalkMs = 0
         val opened = outside.lastModified()
-        watcher.watch({ listOf(outside) }, { _, m -> m == opened }, only = { it.files.isNotEmpty() }) {
-            awaitTicks(watcher, 5)
+        val shownFiles = java.util.concurrent.atomic.AtomicReference(emptyList<File>())
+        watcher.watch({ shownFiles.get() }, { _, m -> m == opened }, only = { it.files.isNotEmpty() }) {
+            awaitTicks(watcher, 3)
+            shownFiles.set(listOf(outside))               // 전체 stat 조각 목록이 짜인 뒤에 보여 줘야 rewalk 만이 지운 것을 걷어 낸다
+            awaitTicks(watcher, 3)
             assertTrue(outside.delete())
             awaitTicks(watcher, 10)
             outside.writeText("package a\nval again = 1\n")
