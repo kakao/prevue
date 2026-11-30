@@ -9,7 +9,9 @@ ENV_FILE="$ROOT/daemon/daemon/build/prevue-env"
 # 떠 있는 데몬의 흔적을 잃는다 — prevue log 도 못 찾고, 어느 데몬이 살아 있는지도 모르게 된다.
 DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
 
-PORT_BASE=8791
+# PREVUE_PORT_BASE 는 테스트가 이 머신에 떠 있는 데몬의 대역을 피하려고 준다.
+PORT_BASE="${PREVUE_PORT_BASE:-8791}"
+case "$PORT_BASE" in 0*|*[!0-9]*) echo "{\"ok\":false,\"error\":\"PREVUE_PORT_BASE takes a port number\"}"; exit 2 ;; esac
 PORT_SPAN=100
 # 기본 포트는 없다. 저장소가 정해지면 자리도 정해지고, 안 정해지면 거부한다 —
 # "일단 8791" 이 남의 저장소 데몬에게 말하게 만든 길이었다.
@@ -303,9 +305,15 @@ seat_of() {  # <저장소 키> [모듈] [변형] -> 포트
   home="$(port_of "$1")"
   for i in $(seq 0 9); do
     p=$(( PORT_BASE + (home - PORT_BASE + i) % PORT_SPAN ))
-    [ -z "$(daemon_key "$p")" ] && { printf '%s' "$p"; return 0; }
+    seat_free "$p" && { printf '%s' "$p"; return 0; }
   done
   return 1
+}
+# 렌더 · 기동 중인 남의 데몬은 status 가 상한을 넘겨 키가 비므로, 시간 초과(curl 28)는 빈자리가 아니다.
+seat_free() {  # <포트>
+  local st rc=0
+  st="$(curl -sf -m "${STATUS_WAIT:-2}" "http://127.0.0.1:$1/status" 2>/dev/null)" || rc=$?
+  [ "$rc" != 28 ] && [ -z "$(printf '%s' "$st" | tr -d '\n' | key_of_status)" ]
 }
 
 # 인자가 가리키는 모듈과 변형("모듈 변형" 한 줄). 덤프면 그 project·variant(--classpath 가 먼저다 — --resources-from 은 리소스 제공자다),

@@ -12,6 +12,7 @@ Only changes users can see go here.
 - The device view no longer overflows sideways in narrow windows.
 - Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.
 - **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
+- `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
 
 ## [0.24.1] — 2026-11-27
 
