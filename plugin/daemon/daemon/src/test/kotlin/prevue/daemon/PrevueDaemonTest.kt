@@ -168,7 +168,8 @@ class PrevueDaemonTest {
 
     // CLI가 /daemon을 폴링하므로 그것까지 활동으로 세면 유휴가 영영 안 온다.
     @Test fun `일이 없으면 상한 뒤 스스로 내리고 daemon 폴링은 활동이 아니다`() {
-        val reason = idleRun(300, { 0 }) { port ->
+        val lastRenderNs = SystemClocks.monotonic.nowNs()
+        val reason = idleRun(300, { lastRenderNs }) { port ->
             val until = SystemClocks.monotonic.nowNs() + 3_000_000_000
             while (SystemClocks.monotonic.nowNs() < until) {
                 runCatching { URI("http://127.0.0.1:$port/daemon").toURL().readText() }.getOrNull() ?: break
