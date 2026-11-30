@@ -46,6 +46,7 @@ X  - **Folding keeps the device the way you hold it.** Folding used to reset the
 | 고쳤다(PR) | `Thanks to @id for the fix ([#PR](…/pull/PR)).` |
 | 제보만 했다(이슈) | `Reported by @id.` — 이슈 링크는 본문에 이미 있다 |
 | 제보하고 고쳤다 | `Thanks to @id for the report and the fix ([#PR](…/pull/PR)).` |
+| 아이디어를 냈다(이슈 · PR 없음) | `Suggested by @id.` — 번호가 없어 멘션 점검에 안 잡히니, 제안을 받은 사람이 그 기능의 PR에서 항목에 적는다 |
 
 - **적는 때.** 우리 PR이 외부 제보를 고치면 그 PR에서. 외부 PR은 머지하면서 — PR에 항목이 없으면 머지하는 사람이 쓰고, 있으면 멘션만 붙인다.
 - **여러 명이면** 한 문장에 모은다 — `Thanks to @a for the report and @b for the fix (…).`
@@ -72,7 +73,7 @@ M=$(git show origin/main:plugin/VERSION)
 done
 ```
 
-squash 커밋 제목 끝의 `(#N)`과 `[Unreleased]`에 걸린 링크만 본다 — 커밋 본문의 번호까지 주우면 지난 판의 이슈가 섞인다. 링크 없이 고친 외부 제보는 여기에 안 잡힌다. 그래서 제보로 고친 PR은 항목에 이슈 링크를 건다.
+squash 커밋 제목 끝의 `(#N)`과 `[Unreleased]`에 걸린 링크만 본다 — 커밋 본문의 번호까지 주우면 지난 판의 이슈가 섞인다. 링크 없이 고친 외부 제보는 여기에 안 잡힌다. 그래서 제보로 고친 PR은 항목에 이슈 링크를 건다. 이슈 · PR 없이 낸 제안도 안 잡힌다 — 멘션은 위 표대로 받은 사람이 적는다.
 
 `author_association`은 조직 멤버십을 비공개로 둔 팀원도 `CONTRIBUTOR` · `NONE`으로 낸다. 목록에 우리 팀원이 나오면 멘션하지 않고 뺀다.
 
@@ -84,13 +85,12 @@ squash 커밋 제목 끝의 `(#N)`과 `[Unreleased]`에 걸린 링크만 본다 
    `![Prevue 0.21 — Kotlin Multiplatform, in your browser](https://raw.githubusercontent.com/kakao/prevue/v0.21.0/assets/release-0.21.0.png)`
    주소는 **그 판의 태그**에 고정한다 — Release 본문은 저장소 상대 경로를 풀지 못하고, `main`에 걸면 나중에 그림이 바뀔 때 지난 노트도 바뀐다. 태그는 5단계에서 생기니 그 전까지는 CHANGELOG에서 그림이 깨져 보인다. 그림은 릴리즈 전에 PR로 넣는다(버전 커밋이 바꾸는 파일 밖이다) — 만드는 법은 `tools/release-hero/README.md`.
 2. **요약 문단** — 두세 문장. 이 판에서 사용자가 새로 할 수 있게 된 것을 먼저(축이 둘이면 한 문장씩), 나머지 무게를 한 문장으로. 히어로 그림이 있으면 그 제목을 문단 맨 앞에 굵게 둘 수 있다(`**See what it's made of. See where it fits.** Point at an element and …`).
-3. **주제별 `###` 절** — 무엇을 할 수 있게 됐나로 묶는다. 절 이름은 판마다 정하고(`### See where it fits` · `### Kotlin Multiplatform`), 고친 것은 주제 절들 뒤 `### Fixes`로 모은다. 절 순서는 주제 절들 → `### Fixes` → `### Thanks`(맨 끝)다.
+3. **주제별 `###` 절** — 무엇을 할 수 있게 됐나로 묶는다. 절 이름은 판마다 정하고(`### See where it fits` · `### Kotlin Multiplatform`), 고친 것은 주제 절들 뒤 `### Fixes`로 모은다. 절 순서는 주제 절들 → `### Fixes`(맨 끝)다. 감사는 따로 절을 두지 않고 항목 끝의 멘션이 맡는다 — 누가 무엇을 했는지 그 변화 옆에서 보인다.
    - **절 머리는 그림 한 장 — 있을 때만.** 절 머리에 문단을 두지 않는다 — 무엇이 되나 · 조건 · 사용자가 할 일은 항목이 갖는다. 그림은 그 절의 기능이 움직이는 장면(webp · gif)이고, 주소는 히어로처럼 그 판의 태그에 고정한다. 그림이 없는 절은 절 이름 아래 바로 항목이 온다.
    - **`### Fixes` 끝의 `Also:` 한 줄.** 작은 고침("항목 모양"의 끝 문단)은 줄을 따로 주지 않고 `- Also: …, and ….` 한 줄에 구절로 묶는다 — "한 변화는 한 항목"의 예외다. 작은 고침이 아닌 고침은 접지 않고 제 줄을 둔다 — 멘션 점검이 항목의 `[#N]` 링크와 끝의 멘션에 기댄다.
      ``- Also: `next` and `then` use the `prevue` that answered, and Original size keeps its aspect ratio.``
    - **한 판 안에서만 있던 상태는 쓰지 않는다.** 같은 판의 앞 PR이 만든 문제를 뒤 PR이 고쳤으면 사용자가 본 적이 없다 — `no longer …` 줄도 `Also:` 구절도 두지 않는다.
-4. **`### Thanks`** — 외부 기여자 · 제보자가 있을 때만, 한 줄로 이름과 번호를 모은다(`@Dwite ([#29](…)) · @sergei-lapin ([#30](…), [#31](…))`). 항목 끝의 멘션은 그대로 둔다 — 무엇을 했는지는 그 변화 옆에서 보인다.
 
 판이 작아 절이 하나뿐이면 `###` 없이 요약 문단 아래 항목만 둔다 — `Also:` 줄은 항목 맨 끝이다.
 
-**이어 가는 릴리즈에 늦게 들어온 줄** — 버전 커밋 뒤 `[Unreleased]`에 새 `- ` 줄이 들어와 그 판으로 옮기면(`/release` 1단계), 맞는 주제 절에 넣고 없으면 `### Fixes`에 넣는다 — 작은 고침이면 `Also:` 줄에 구절로 합치고(그 줄이 없으면 만든다), 제 줄을 갖는 고침은 `Also:` 앞에 둔다. 그 줄이 요약 문단의 무게를 바꾸거나 새 외부 멘션을 달고 오면 요약 · Thanks도 고친다.
+**이어 가는 릴리즈에 늦게 들어온 줄** — 버전 커밋 뒤 `[Unreleased]`에 새 `- ` 줄이 들어와 그 판으로 옮기면(`/release` 1단계), 맞는 주제 절에 넣고 없으면 `### Fixes`에 넣는다 — 작은 고침이면 `Also:` 줄에 구절로 합치고(그 줄이 없으면 만든다), 제 줄을 갖는 고침은 `Also:` 앞에 둔다. 그 줄이 요약 문단의 무게를 바꾸면 요약도 고친다. 새 외부 기여가 있는데 멘션이 없으면 멘션 점검대로 그 줄 끝에 붙인다.
