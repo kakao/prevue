@@ -2,6 +2,7 @@ package prevue.application.service
 
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -12,8 +13,10 @@ import prevue.daemon.fake.FakeResourceValues
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.application.port.CompileResult
+import prevue.application.port.MonotonicClock
 import prevue.application.port.ResourceKey
 import prevue.application.port.SourceChange
+import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleNode
 import prevue.application.domain.model.ReloadResult
@@ -51,7 +54,7 @@ class ResourcePatchesTest {
         val a = fx.valuesFile(xml("title" to "A"))
         val b = File(fx.root, "app/src/debug/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(xml("title" to "A")) }
         val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(fx.resRoot, b.parentFile.parentFile))))
-        val patches = ResourcePatches(values, fx.graph().sourceFiles, graph)
+        val patches = ResourcePatches(values, fx.graph().sourceFiles, graph, MonotonicClock.SYSTEM)
         assertEquals(2, patches.rememberValues())
         a.writeText(xml("title" to "B"))
         b.writeText(xml("title" to "C"))
@@ -196,14 +199,32 @@ class ResourcePatchesTest {
         assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
     }
 
-    @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() {
-        val (uc, f) = opened()
-        f.writeText("")
-        val filled = Thread { Thread.sleep(150); write(f, xml("title" to "B", "done" to "Done")) }.apply { start() }
-        val r = uc.watch(f)
-        filled.join()
-        assertTrue(r is ReloadResult.Rendered, "$r")
+    private class BlankReads(private val real: SourceFileRepository, private val file: File, var left: Int) : SourceFileRepository by real {
+        override fun read(file: File): String? = if (file == this.file && left-- > 0) "" else real.read(file)
+    }
+
+    private fun blankPatches(f: File, blanks: Int, clock: MonotonicClock): ResourcePatches {
+        val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(fx.resRoot))))
+        val sources = BlankReads(fx.graph().sourceFiles, f, 0)
+        return ResourcePatches(values, sources, graph, clock).also { it.rememberValues(); sources.left = blanks }
+    }
+
+    @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() = runTest {
+        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = blankPatches(f, blanks = 3, clock = { testScheduler.currentTime })
+        f.writeText(xml("title" to "B", "done" to "Done"))
+        val out = patches.apply(listOf(f))
+        assertNull(out.stale, "${out.stale}")
         assertEquals("B", values.over[title])
+        assertEquals(150, testScheduler.currentTime)
+    }
+
+    @Test fun `유예가 끝나도 비어 있는 values 파일은 읽지 못한 것으로 낡음이다`() = runTest {
+        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = blankPatches(f, blanks = Int.MAX_VALUE, clock = { testScheduler.currentTime })
+        val out = patches.apply(listOf(f))
+        assertTrue("Couldn't read the XML" in out.stale?.text.orEmpty(), "${out.stale}")
+        assertEquals(500, testScheduler.currentTime)
     }
 
     @Test fun `values reload가 낡음이면 다시 그리지 않고 낡음으로 답한다`() {
