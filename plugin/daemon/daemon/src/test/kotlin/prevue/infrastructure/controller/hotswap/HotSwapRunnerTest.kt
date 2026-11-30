@@ -42,6 +42,13 @@ class HotSwapRunnerTest {
         assertTrue(Regex("""^reload \[${fx.file.name}]: ok=true detect=-?\d+ms wait=\d+ms compile=(\d+)ms task=\d+ms render=(\d+)ms total=\d+ms saveToScreen=(\d+)ms""").containsMatchIn(line), line)
     }
 
+    @Test fun `컴파일 실패 줄은 실패 표지 뒤에 첫 컴파일 오류를 싣는다`() {
+        fx.compiler.broken = setOf(fx.file)
+        val line = firstLog { sources.fire(fx.file) }
+        assertTrue(line.startsWith("reload [${fx.file.name}]: ok=false detect="), line)
+        assertTrue(line.endsWith(" COMPILE ${fx.file.path}:1:1: error: 가짜 오류"), line)
+    }
+
     @Test fun `밖의 빌드는 다 쓰인 뒤에만 남기고 status에 감시 비용이 실린다`() {
         val built = BuildChange(own = listOf(File(fx.root, "app/build/classes")), outputsExist = true)
         val line = firstLog {
