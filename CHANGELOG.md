@@ -10,6 +10,7 @@ Only changes users can see go here.
 
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
 - The device view no longer overflows sideways in narrow windows.
+- Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.
 
 ## [0.24.1] — 2026-11-27
 
