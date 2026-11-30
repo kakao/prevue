@@ -1,4 +1,4 @@
-"""tools/lint.sh 의 본체 — 슬롭 규칙 · detekt(지표 · 죽은 코드 · 층 규칙) · 새 주석 · 뷰어 날값(viewer.py)을 모아 판정한다.
+"""tools/lint.sh 의 본체 — 슬롭 규칙 · detekt(지표 · 죽은 코드 · 층 규칙 · 기준선을 타는 시계 · sleep) · 새 주석 · 뷰어 날값(viewer.py)을 모아 판정한다.
 
 판정:
 - 위반이 하나라도 있으면 실패다.
@@ -55,7 +55,9 @@ OLD_ROOTS = tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("entity", "d
              "plugin/daemon/app/src/bridge/kotlin/",
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
-TEST_ROOTS = tuple("plugin/daemon/%s/src/%s/kotlin/" % (m, s) for m in ("daemon",) + MODULES for s in ("test", "integrationTest"))
+TEST_SETS = tuple((m, s) for m in ("daemon",) + MODULES for s in ("test", "integrationTest"))
+TEST_ROOTS = tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
 LINT_BUILD = "build/lint"
 
@@ -71,21 +73,20 @@ DETEKT_REPORTS = detekt_reports(MODULES)
 
 
 def test_reports():
-    return tuple("%s/%s/%s/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, root.split("/")[2], root.split("/")[4])
-                 for root in TEST_ROOTS if os.path.isdir(root))
+    return tuple("%s/%s/%s/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, m, s)
+                 for (m, s), root in zip(TEST_SETS, TEST_ROOTS) if os.path.isdir(root))
 
 
-# 기준선을 타는 갈래 — 지금 위반은 기준선의 (파일, 규칙, 개수)로 놓아주고 그보다 많거나 적으면 위반이다
 BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep"}
 TEST_ONLY = "ForbiddenMethodCall/test-sleep"
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
-# 층 규칙의 심은 위반은 :application 의 전용 태스크가 따로 보고한다(detekt.init.gradle.kts) — detektMain 의 baseline · excludes 를 타지 않는다
+# 층 규칙 · 시계 · sleep 갈래의 심은 위반은 :application 의 전용 태스크가 따로 보고한다(detekt.init.gradle.kts) — detektMain 의 baseline · excludes 를 타지 않는다
 SEED_TASK = ":application:detektLayerSeeds"
 SEED_REPORT = "%s/%s/application/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
 EXTERNAL = re.compile(r"^//\s*외부:")
 INIT_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "detekt.init.gradle.kts"))
 DETEKT_CONFIG = "tools/lint/detekt.yml"
-# 층 규칙의 심은 위반 — 판을 올리면 갈래가 말없이 죽을 수 있다. 줄 끝의 `// 잡는다 <규칙 이름/갈래> …` 가 기대다
+# 층 규칙 · 시계 · sleep 갈래의 심은 위반 — 판을 올리면 갈래가 말없이 죽을 수 있다. 줄 끝의 `// 잡는다 <규칙 이름/갈래> …` 가 기대다
 LAYER_SEEDS = "tests/lint/layer"
 SEED_MARK = re.compile(r"//\s*잡는다\s+(\S+(?:\s+\S+)*)\s*$")
 
@@ -274,7 +275,7 @@ def glob_regex(glob):
     return re.compile("".join({"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}.get(p, re.escape(p)) for p in parts))
 
 
-def empty_includes(config, paths):
+def empty_includes(config, paths, test_paths=()):
     """파일을 하나도 못 고르는 includes · excludes — 폴더 이름이 바뀌면 그 층 규칙이 말없이 통과한다.
     detekt 는 절대 경로에 견준다 — 어디서 돌든 같은 뜻이 되게 `**/` 로 시작하고 `{ ? [` 없이 쓴 glob 만 읽는다."""
     found = []
@@ -283,7 +284,7 @@ def empty_includes(config, paths):
             problem = "`**/` 로 시작하고 `{ ? [` 없이 쓴다 — 이 검사가 detekt 와 같은 뜻으로 읽게"
         if problem is None:
             rx = glob_regex(g)
-            if not any(rx.fullmatch(p) for p in paths):
+            if not any(rx.fullmatch(p) for p in (test_paths if TEST_GLOB.search(g) else paths)):
                 problem = "`%s` 가 본체 파일을 하나도 못 고른다 — 폴더를 옮겼으면 glob 을 고친다" % g
         if problem:
             found.append(Finding(DETEKT_CONFIG, n, "layer/empty-includes", problem))
@@ -306,7 +307,6 @@ def read_baseline(text):
 
 
 def apply_baseline(findings, baseline):
-    """기준선을 타는 갈래는 (파일, 규칙)마다 개수로 견준다 — 많으면 그 파일의 위반 줄을 모두 내고, 적으면 기준선 줄을 낸다."""
     kept = set(BASELINED.values())
     found = Counter((f.path, f.rule) for f in findings if f.rule in kept)
     out = [f for f in findings if f.rule not in kept]
@@ -418,7 +418,7 @@ def main(argv):
     findings.extend(viewer_findings())
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
-        findings.extend(empty_includes(f.read(), list(srcs) + test_sources()))
+        findings.extend(empty_includes(f.read(), list(srcs), test_sources()))
     with open(BASELINE, encoding="utf-8") as f:
         baseline = read_baseline(f.read())
     findings.extend(apply_baseline(detekt_findings((["--no-daemon"] if ci else []) + ([] if args.online or ci else ["--offline"])), baseline))

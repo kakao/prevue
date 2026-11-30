@@ -44,11 +44,6 @@ class Baseline(unittest.TestCase):
             with self.assertRaises(lint.Unrunnable):
                 lint.read_baseline(bad)
 
-    def test_저장소의_기준선을_읽는다(self):
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", lint.BASELINE), encoding="utf-8") as f:
-            rules = {rule for _, rule in lint.read_baseline(f.read())}
-        self.assertEqual({CLOCK, SLEEP}, rules)
-
 
 if __name__ == "__main__":
     unittest.main()
