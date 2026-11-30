@@ -43,6 +43,10 @@ jobs:
     needs: [lint, compile]
     uses: ./.github/workflows/ci-integration.yml
 
+  viewer:
+    name: Every PR
+    uses: ./.github/workflows/ci-viewer.yml
+
   latest-compose:
     name: Release only
     if: ${{ github.base_ref == 'main' || github.event_name == 'workflow_dispatch' }}
@@ -53,13 +57,13 @@ jobs:
   result:
     name: CI result
     if: ${{ always() }}
-    needs: [lint, compile, unit, integration, latest-compose]
+    needs: [lint, compile, unit, integration, viewer, latest-compose]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check that every job that had to run passed
         env:
-          RESULTS: lint=${{ needs.lint.result }} compile=${{ needs.compile.result }} unit=${{ needs.unit.result }} integration=${{ needs.integration.result }}
+          RESULTS: lint=${{ needs.lint.result }} compile=${{ needs.compile.result }} unit=${{ needs.unit.result }} integration=${{ needs.integration.result }} viewer=${{ needs.viewer.result }}
           LATEST: ${{ needs.latest-compose.result }}
           RELEASE_ONLY: ${{ github.base_ref == 'main' || github.event_name == 'workflow_dispatch' }}
         run: |

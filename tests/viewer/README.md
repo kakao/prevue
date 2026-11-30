@@ -67,6 +67,17 @@ Apple M4 Max · macOS arm64 · Chrome 156.0.8078.80 · Node 25.9.0에서 재었�
 
 기준선의 큰 p90을 1ms 단위로 올린 4·2·35ms로 처음 비교했을 때, 같은 소스의 보드 p90이 5.0ms로 실패했다(중앙값 2.1ms). 이 검증에서는 ResizeObserver 통지가 1건 있었다. 원값은 `baseline.json`의 `initialStrictCheck`에 보존했다. 이 변동을 보고 프레임 단위 상한으로 조정하기로 합의했다. 따라서 시간 판정은 프레임 예산을 지키는지를 뜻하며, 기준선의 소수점 수치보다 느려지지 않았음을 뜻하지 않는다. 여기의 프레임 단위는 시간 예산이며 paint 완료나 실제 화면 주사율을 측정한 값은 아니다.
 
+## 한 번에 돌리기 · develop과 대조
+
+`node tools/viewer-check.mjs`는 데몬 없는 테스트(`contrast` · `quickopen` · `layers` · `fold` · `gallery`)를 돌린다 — CI(`ci-viewer.yml`)가 모든 PR에서 부르는 명령이다. 뷰어 URL을 주면 `fixtures/pearl` 전용 데몬에 기대는 테스트(`preparation` · `tabs` · `workspace` · `content` · `narrow` · `narrow-plate` · `go-motion` · `resize` · `system-bars --smoke`)도 돌고, 테스트마다 `AdaptivePreviews.kt` 보드로 되돌려 앞 테스트가 남긴 탭에 기대지 않는다. `restart.mjs` · `baseline.mjs`는 자기 체크아웃 데몬을 요구해 넣지 않는다.
+
+```sh
+node tools/viewer-check.mjs http://127.0.0.1:8857/ --ref origin/develop --runs 3
+node tools/viewer-check.mjs --only layers --runs 20
+```
+
+`--ref`는 그 ref의 `plugin/viewer` · `tests/viewer` · 계약 JSON을 `.cache/viewer-check/ref-<sha>/`에 풀어 그 ref의 테스트로 같은 판 수를 돌리고, 테스트마다 두 트리의 통과 판 수와 실패 문장을 나란히 적는다 — `← ref도 실패`면 이 변경 탓이 아니다. 데몬 테스트는 그 ref의 뷰어 파일을 내보내고 나머지 요청을 지금 데몬에 넘기는 프록시로 돈다. 그래서 뷰어만 대조하고, 데몬까지 바꾼 변경은 가르지 못한다. 종료 코드는 지금 트리만 본다(0 모두 통과 · 1 실패 · 3 데몬 없음). 로그는 `.cache/viewer-check/`에 남는다.
+
 ## 대비 실측
 
 `contrast.mjs`는 `plugin/viewer/tokens.css`의 역할 색을 라이트 · 다크 면에서 풀어 `contrast-pairs.json`의 쌍마다 기준을 넘는지 잰다. 데몬 없이 Chrome만 쓰며, 계산을 `contrast-measure.ts`에서 타입을 지운 채 읽으므로 Node 22.18 이상이 필요하다. 미달이 하나라도 있거나, 쌍의 역할이 `tokens.css`에 없거나, 바탕이 끝까지 반투명해 잴 수 없으면 종료 1이다 — 잴 수 없는 쌍은 가짜 색으로 통과시키지 않고 `못 잼`으로 적는다.
@@ -76,7 +87,7 @@ node tests/viewer/contrast.mjs
 node tests/viewer/contrast.mjs --plant on-surface=surface   # 미달을 심는다 — 종료 1이어야 맞다
 ```
 
-기준은 본문 글자 4.5:1, 큰 글자 · 조작 테두리 · 가리킨 박스 3:1이다. 구분선(`need` 0)은 장식이라 면제하고 값만 보인다. 반투명한 바탕은 `bg`의 순서대로(위에서 아래) 겹친 색으로, 반투명한 글자는 그 바탕에 겹친 색으로 잰다. `bg`의 끝은 불투명한 면이어야 한다. 색 역할을 더하거나 바꾸면 이 쌍도 같은 PR에서 고친다. Storybook `재료/Tokens`의 Contrast가 같은 쌍과 계산으로 표를 그린다. CI에는 Chrome이 없어 로컬에서 돌린다.
+기준은 본문 글자 4.5:1, 큰 글자 · 조작 테두리 · 가리킨 박스 3:1이다. 구분선(`need` 0)은 장식이라 면제하고 값만 보인다. 반투명한 바탕은 `bg`의 순서대로(위에서 아래) 겹친 색으로, 반투명한 글자는 그 바탕에 겹친 색으로 잰다. `bg`의 끝은 불투명한 면이어야 한다. 색 역할을 더하거나 바꾸면 이 쌍도 같은 PR에서 고친다. Storybook `재료/Tokens`의 Contrast가 같은 쌍과 계산으로 표를 그린다. CI가 모든 PR에서 돌린다(아래 "한 번에 돌리기").
 
 ## 기기 시스템 UI와 인셋 통합
 

@@ -110,11 +110,13 @@ try {
     const shiftArrow = async k => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, modifiers: 8, windowsVirtualKeyCode: k === "ArrowLeft" ? 37 : 39 }); };
     await click("#railToggle");
     await until(drawer);
-    await shiftArrow("ArrowRight");
+    const last = await evaluate(`[...document.querySelectorAll('#railList .rt:not(.leaving)')].at(-1).classList.contains('active')`);
+    const [away, back] = last ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+    await shiftArrow(away);
     await until(`document.querySelector('#railList .rt.active')?.dataset.key !== ${JSON.stringify(before)}`);
     await until(`!${drawer}`);
     check(true, "단축키로 탭을 옮기면 닫힌다");
-    await shiftArrow("ArrowLeft");
+    await shiftArrow(back);
     await until(`document.querySelector('#railList .rt.active')?.dataset.key === ${JSON.stringify(before)}`);
     await pause(800);   // 탭 전환의 view transition 동안은 클릭이 페이지에 닿지 않는다
   }
