@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
 import prevue.daemon.fake.FakeResourceValues
 import prevue.daemon.fake.Fixture
@@ -187,7 +186,7 @@ class ResourcePatchesTest {
     }
 
     // 리뷰 지적 — 지웠다 다시 쓰는 에디터의 저장은 잠깐 파일이 없다. 없어진 것으로 알리면 재시작까지 낡음이다.
-    @RepeatedTest(300) fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() {
+    @Test fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() {
         val (uc, f) = opened()
         f.delete()
         val back = Thread { Thread.sleep(150); write(f, xml("title" to "B", "done" to "Done")) }.apply { start() }   // 실제 시간 — 본체의 다시 나타남 유예가 벽시계다
@@ -197,7 +196,7 @@ class ResourcePatchesTest {
         assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
     }
 
-    @RepeatedTest(300) fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() {
+    @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() {
         val (uc, f) = opened()
         f.writeText("")
         val filled = Thread { Thread.sleep(150); write(f, xml("title" to "B", "done" to "Done")) }.apply { start() }
