@@ -42,7 +42,7 @@ class ThreadDeviceRuleTest {
             Allowed("prevue/infrastructure/controller/http/ContractTest.kt", SLEEP, 1, "$WALL_CLOCK — SSE 는 끝을 알리지 않는다"),
             Allowed("prevue/infrastructure/controller/http/ServerTest.kt", SLEEP, 2, "$WALL_CLOCK — Server 가 활동을 벽시계 ms 로 적는다"),
             Allowed("prevue/infrastructure/controller/browser/FrameStreamerTest.kt", SLEEP, 2, "$WALL_CLOCK — 애니메이션의 프레임 간격 · 느린 연결"),
-            Allowed("prevue/application/service/ResourcePatchesTest.kt", SLEEP, 1, "$WALL_CLOCK — 다시 나타남 유예가 벽시계다"),
+            Allowed("prevue/application/service/ResourcePatchesTest.kt", SLEEP, 2, "$WALL_CLOCK — 다시 나타남 · 채워짐 유예가 벽시계다"),
             Allowed("prevue/application/service/UseCaseTest.kt", SLEEP, 3, "부정 확인 — 보드 채우기는 끝을 알리지 않아 일어나지 않음을 볼 신호가 없다"),
             Allowed("prevue/application/service/BoardAsideFillTest.kt", SLEEP, 1, "부정 확인 — 잠잠함을 기다리는 옆 채우기는 끝을 알리지 않는다"),
             Allowed("prevue/infrastructure/render/SessionClockTest.kt", SLEEP, 2, "$WALL_CLOCK — 세션 시계가 System.nanoTime 의 경과를 따른다"),

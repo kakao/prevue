@@ -196,6 +196,16 @@ class ResourcePatchesTest {
         assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
     }
 
+    @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() {
+        val (uc, f) = opened()
+        f.writeText("")
+        val filled = Thread { Thread.sleep(150); write(f, xml("title" to "B", "done" to "Done")) }.apply { start() }
+        val r = uc.watch(f)
+        filled.join()
+        assertTrue(r is ReloadResult.Rendered, "$r")
+        assertEquals("B", values.over[title])
+    }
+
     @Test fun `values reload가 낡음이면 다시 그리지 않고 낡음으로 답한다`() {
         val (uc, f) = opened()
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
