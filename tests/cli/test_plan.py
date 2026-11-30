@@ -5,7 +5,10 @@
 
 import json
 import os
+from pathlib import Path
+import random
 import re
+import socket
 import sys
 import tempfile
 import time
@@ -16,6 +19,31 @@ import prevue_plan as P  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 GJ = "/jdk\t테스트"
+PORT_SPAN = int(re.search(r"^PORT_SPAN=(\d+)", Path(P.SELF).read_text(), re.M)[1])
+
+
+def quiet_port_base():
+    """아무도 듣지 않는 100칸의 시작. 두 OS 의 임시 포트 대역(32768~) 아래에서 고른다."""
+    for _ in range(50):
+        base = random.randrange(20000, 32000, PORT_SPAN)
+        held = []
+        try:
+            for port in range(base, base + PORT_SPAN):
+                s = socket.socket()
+                held.append(s)
+                s.bind(("127.0.0.1", port))
+            return base
+        except OSError:
+            continue
+        finally:
+            for s in held:
+                s.close()
+    return 20000
+
+
+# 진짜 대역(8791~)을 쓰면 이 머신에 떠 있는 데몬에 따라 결과가 갈린다 — bin/prevue 를 치는 테스트는 모두 이 모듈을 거친다.
+os.environ.setdefault("PREVUE_PORT_BASE", str(quiet_port_base()))
+PORT_BASE = int(os.environ["PREVUE_PORT_BASE"])
 
 
 def search_path(*first):

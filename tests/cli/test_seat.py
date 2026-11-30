@@ -2,7 +2,6 @@
 """
 
 import hashlib
-import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -12,12 +11,9 @@ import sys
 import threading
 import time
 
-from test_plan import Case, P
+from test_plan import PORT_BASE, PORT_SPAN, Case, P
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
-CLI = (ROOT / "bin/prevue").read_text()
-PORT_BASE = int(re.search(r"^PORT_BASE=(\d+)", CLI, re.M)[1])
-PORT_SPAN = int(re.search(r"^PORT_SPAN=(\d+)", CLI, re.M)[1])
 
 
 class SlowDaemon(BaseHTTPRequestHandler):
@@ -128,6 +124,16 @@ class NeighborSeat(DaemonSeat):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         p = subprocess.run([str(ROOT / "bin/prevue"), "show", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         self.assertEqual(BusyNeighbor.waited, [], p.stdout + p.stderr)
+
+
+class PortBase(Case):
+    def test_대역_시작이_수가_아니면_사용법이다(self):
+        for value in ("87x1", "-1"):
+            with self.subTest(value=value):
+                p = subprocess.run([str(ROOT / "bin/prevue"), "status"], capture_output=True, text=True, cwd=self.tmp.name,
+                                   env=dict(os.environ, PREVUE_PORT_BASE=value, PREVUE_HOME=self.tmp.name))
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("PREVUE_PORT_BASE", json.loads(p.stdout)["error"])
 
 
 class FocusDaemon(SlowDaemon):

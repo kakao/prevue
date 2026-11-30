@@ -9,7 +9,9 @@ ENV_FILE="$ROOT/daemon/daemon/build/prevue-env"
 # 떠 있는 데몬의 흔적을 잃는다 — prevue log 도 못 찾고, 어느 데몬이 살아 있는지도 모르게 된다.
 DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
 
-PORT_BASE=8791
+# PREVUE_PORT_BASE 는 테스트가 이 머신에 떠 있는 데몬의 대역을 피하려고 준다.
+PORT_BASE="${PREVUE_PORT_BASE:-8791}"
+case "$PORT_BASE" in *[!0-9]*) echo "{\"ok\":false,\"error\":\"PREVUE_PORT_BASE takes a port number\"}"; exit 2 ;; esac
 PORT_SPAN=100
 # 기본 포트는 없다. 저장소가 정해지면 자리도 정해지고, 안 정해지면 거부한다 —
 # "일단 8791" 이 남의 저장소 데몬에게 말하게 만든 길이었다.
