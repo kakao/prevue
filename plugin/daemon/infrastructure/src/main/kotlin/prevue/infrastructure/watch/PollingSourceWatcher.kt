@@ -66,7 +66,7 @@ internal class PollingSourceWatcher(
             while (true) {
                 delay(hotPeriodMs)
                 val b = Batch()
-                timed({ hotNs += it }) { hotPass(b.changed) }
+                timed({ hotNs += it }) { b.changed += hotPass() }
                 if (ticks % slowEvery == 0L) slowPass(b)
                 ticks++
                 updateStats(started)
@@ -110,7 +110,7 @@ internal class PollingSourceWatcher(
         private suspend fun settled(b: Batch): SourceChange? {
             val changed = b.changed
             if (changed.isNotEmpty()) settle(changed)
-            hotPass(changed)
+            changed += hotPass()
             val batch = changed.toList()
             remember(batch)
             val existing = batch.filter { it.isFile }
@@ -140,23 +140,28 @@ internal class PollingSourceWatcher(
 
         private fun inode(f: File): Any? = runCatching { Files.getAttribute(f.toPath(), "unix:ino") }.getOrNull()
 
-        private fun hotPass(changed: MutableSet<File>) {
-            for (f in hot) if (files[f] != f.lastModified()) changed += f
+        private fun hotPass(): Set<File> {
             val shown = hotFiles()
             shown.forEach(::baselineOutsideRoots)
-            for (f in shown) if (f.isFile && files[f] != f.lastModified()) changed += f
-            noteInodes(hot, changed)
-            noteInodes(shown, changed)
+            val changed = hotChanges(shown)
+            noteInodes(hot + shown, except = changed)
+            return changed
         }
 
-        private fun baselineOutsideRoots(f: File) {
-            if (!f.isFile || f in files || roots.any(f::isUnder)) return
-            val m = f.lastModified()
-            if (alreadyShown(f, m)) files[f] = m
+        private fun hotChanges(shown: List<File>): Set<File> {
+            val changed = hot.filterTo(LinkedHashSet()) { file -> files[file] != file.lastModified() }
+            shown.filterTo(changed) { file -> file.isFile && files[file] != file.lastModified() }
+            return changed
         }
 
-        private fun noteInodes(of: Iterable<File>, changed: Set<File>) {
-            for (f in of) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
+        private fun baselineOutsideRoots(file: File) {
+            if (!file.isFile || file in files || roots.any(file::isUnder)) return
+            val mtime = file.lastModified()
+            if (alreadyShown(file, mtime)) files[file] = mtime
+        }
+
+        private fun noteInodes(of: Iterable<File>, except: Set<File>) {
+            for (file in of) if (file !in except && file !in inodes) inode(file)?.let { inodes[file] = it }
         }
 
         private fun dirPass(b: Batch) {

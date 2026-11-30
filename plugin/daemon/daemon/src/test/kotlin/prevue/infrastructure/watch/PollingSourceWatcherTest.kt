@@ -69,7 +69,7 @@ class PollingSourceWatcherTest {
     @Test fun `감시 루트 밖의 보여 주는 파일은 그림이 그 내용이면 열기만으로 알리지 않고 고치면 알린다`() {
         val (watcher, outside) = outsideRoot()
         val opened = outside.lastModified()
-        watcher.watch({ listOf(outside) }, { _, m -> m == opened }, only = { it.files.isNotEmpty() }) {
+        watcher.watch({ listOf(outside) }, { _, mtime -> mtime == opened }, only = { it.files.isNotEmpty() }) {
             awaitTicks(watcher, 5)
             expectNoEvents()
             overwrite(outside)
@@ -89,7 +89,7 @@ class PollingSourceWatcherTest {
         watcher.rewalkMs = 0
         val opened = outside.lastModified()
         val shownFiles = java.util.concurrent.atomic.AtomicReference(emptyList<File>())
-        watcher.watch({ shownFiles.get() }, { _, m -> m == opened }, only = { it.files.isNotEmpty() }) {
+        watcher.watch({ shownFiles.get() }, { _, mtime -> mtime == opened }, only = { it.files.isNotEmpty() }) {
             awaitTicks(watcher, 3)
             shownFiles.set(listOf(outside))               // 전체 stat 조각 목록이 짜인 뒤에 보여 줘야 rewalk 만이 지운 것을 걷어 낸다
             awaitTicks(watcher, 3)
