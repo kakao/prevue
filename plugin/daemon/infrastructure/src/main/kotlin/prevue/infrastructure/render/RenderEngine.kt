@@ -392,7 +392,6 @@ internal class RenderEngine(
     fun closeUnstarted() = try { artifacts.closeUnstarted() } finally { loaders.closeUnstarted(); renderer.close() }
 
     private data class LoaderCount(val gen: Int, val tasks: Int)
-
     private companion object {
         const val NOTHING_SHOWN = "보여 주는 프리뷰가 없다"
         const val CLOSED = "라이브 세션이 닫혔다"
