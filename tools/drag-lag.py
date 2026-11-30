@@ -5,7 +5,7 @@
 #
 #   python3 tools/drag-lag.py <전용 프리뷰 서버 URL> [끌기 개수=30]
 #
-# 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 의 AdaptivePreviews.kt 여야 한다(tests/viewer/README.md).
+# 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 의 AdaptivePreviews.kt 여야 한다(python3 tools/viewer-up.py).
 # frameTrace 는 마지막으로 정착한 버스트라 이 손동작의 누름 · 뗌이 실릴 때까지 기다린다 — 일찍 읽으면 앞 버스트를 읽는다.
 import json
 import sys

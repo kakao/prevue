@@ -4,13 +4,7 @@
 
 ## 실행
 
-도구를 `plugin/bin/prevue setup --offline`으로 빌드한다 — 받아 둔 것만으로 `installPrevue`를 돌리고, Gradle을 띄울 JDK 21+를 셸의 `JAVA_HOME`과 상관없이 스스로 찾는다. 픽스처가 처음이면 다음 명령으로 준비한다. Gradle 홈의 `init.d`에 스크립트가 있으면 저장소 설정을 바꿀 수 있으므로 먼저 확인한다.
-
-```sh
-plugin/bin/prevue warmup fixtures/pearl/feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/AdaptivePreviews.kt --resources-from :app
-```
-
-응답의 `next`에 `--no-watch --no-open`을 붙여 실행한다. `next`는 warmup이 만든 두 클래스패스 덤프를 가리킨다. `start` 응답의 `viewer` 주소로 두 차례 잰다. 아래 주소는 예시다.
+`python3 tools/viewer-up.py`가 이 체크아웃으로 `fixtures/pearl` 데몬을 띄우고 뷰어 주소를 낸다. 그 주소로 두 차례 잰다. 아래 주소는 예시다.
 
 ```sh
 node tests/viewer/baseline.mjs http://127.0.0.1:8857/ --output .cache/viewer-baseline/run-1.json
