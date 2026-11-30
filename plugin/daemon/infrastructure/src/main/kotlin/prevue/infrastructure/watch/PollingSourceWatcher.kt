@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import prevue.application.domain.model.isUnder
 import prevue.application.port.SourceChange
 import prevue.application.port.SourceWatcher
 import prevue.application.port.PrevueDispatchers
@@ -141,6 +142,7 @@ internal class PollingSourceWatcher(
 
         private fun hotPass(changed: MutableSet<File>) {
             for (f in hot) if (files[f] != f.lastModified()) changed += f
+            for (f in hotFiles()) if (f.isFile && files[f] == null && roots.none(f::isUnder)) files[f] = f.lastModified()
             for (f in hotFiles()) if (f.isFile && files[f] != f.lastModified()) changed += f
             for (f in hot) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
             for (f in hotFiles()) if (f !in changed && f !in inodes) inode(f)?.let { inodes[f] = it }
