@@ -128,7 +128,7 @@ class NeighborSeat(DaemonSeat):
 
 class PortBase(Case):
     def test_대역_시작이_수가_아니면_사용법이다(self):
-        for value in ("87x1", "-1"):
+        for value in ("87x1", "08791"):
             with self.subTest(value=value):
                 p = subprocess.run([str(ROOT / "bin/prevue"), "status"], capture_output=True, text=True, cwd=self.tmp.name,
                                    env=dict(os.environ, PREVUE_PORT_BASE=value, PREVUE_HOME=self.tmp.name))
