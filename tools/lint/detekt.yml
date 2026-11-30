@@ -186,6 +186,20 @@ style:
     forbiddenImports:
       - { value: 'prevue.infrastructure.*', reason: '조립은 :infrastructure 를 bindings 로 안다' }
     allowedImports: ['prevue.infrastructure.bindings.*', 'prevue.infrastructure.store.InMemoryWorkspaceStore']
+  # 시계 · sleep 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ 로 묶고 기준선과 개수로 견준다.
+  ForbiddenMethodCall/clock:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    excludes: ['**/prevue/application/port/MonotonicClock.kt']
+    methods:
+      - { value: 'java.lang.System.nanoTime', reason: &clock '시계를 직접 읽었다 — 구간은 MonotonicClock, 시각은 Clock 을 주입받는다' }
+      - { value: 'java.lang.System.currentTimeMillis', reason: *clock }
+      - { value: 'java.time.Instant.now', reason: *clock }
+  ForbiddenMethodCall/test-sleep:
+    active: true
+    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    methods:
+      - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
 
 potential-bugs:
   active: true

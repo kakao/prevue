@@ -34,19 +34,7 @@ class ThreadDeviceRuleTest {
             Allowed("$RENDER/LayoutlibSession.kt", "AtomicBoolean", 2, "렌더러 API — 정리된 공유 로더의 Compose 알림 예약 필드 둘을 복구한다"),
         )
         val testRoots = listOf(File("src/test/kotlin"), File("src/integrationTest/kotlin"))
-        const val SLEEP = "Thread.sleep"
         const val WALL_CLOCK = "실제 시간"
-        val sleepAllowed = listOf(
-            Allowed("prevue/daemon/ThreadDeviceRuleTest.kt", SLEEP, 3, "이 검사 — 심은 위반과 세는 철자"),
-            Allowed("prevue/daemon/PrevueDaemonTest.kt", SLEEP, 2, "$WALL_CLOCK — 유휴 상한이 벽시계다(CLI 폴링 간격 · 상한을 넘기는 렌더)"),
-            Allowed("prevue/infrastructure/controller/http/ContractTest.kt", SLEEP, 1, "$WALL_CLOCK — SSE 는 끝을 알리지 않는다"),
-            Allowed("prevue/infrastructure/controller/http/ServerTest.kt", SLEEP, 2, "$WALL_CLOCK — Server 가 활동을 벽시계 ms 로 적는다"),
-            Allowed("prevue/infrastructure/controller/browser/FrameStreamerTest.kt", SLEEP, 2, "$WALL_CLOCK — 애니메이션의 프레임 간격 · 느린 연결"),
-            Allowed("prevue/application/service/UseCaseTest.kt", SLEEP, 3, "부정 확인 — 보드 채우기는 끝을 알리지 않아 일어나지 않음을 볼 신호가 없다"),
-            Allowed("prevue/application/service/BoardAsideFillTest.kt", SLEEP, 1, "부정 확인 — 잠잠함을 기다리는 옆 채우기는 끝을 알리지 않는다"),
-            Allowed("prevue/infrastructure/render/SessionClockTest.kt", SLEEP, 2, "$WALL_CLOCK — 세션 시계가 System.nanoTime 의 경과를 따른다"),
-            Allowed("prevue/daemon/RenderIntegrationTest.kt", SLEEP, 5, "$WALL_CLOCK — 정착 간격 · 휠 칸 간격 · 전환 도중의 탭 · GC · 정착 기록의 수집"),
-        )
         const val DELAY = "delay"
         val delayAllowed = listOf(
             Allowed("prevue/daemon/ThreadDeviceRuleTest.kt", DELAY, 10, "이 검사 — 심은 위반"),
@@ -96,16 +84,6 @@ class ThreadDeviceRuleTest {
         val planted = "import kotlinx.coroutines.Dispatchers.IO\nimport kotlinx.coroutines.Dispatchers as D\nval a = Dispatchers\n    .IO\n" +
             "val b = PrevueDispatchers(x, y)\nval c = dispatchers.io\n// Dispatchers.Default\n"
         assertEquals(mapOf("H.kt → Dispatchers" to 3), ThreadDeviceRule.counts(mapOf("H.kt" to planted), ThreadDeviceRule.dispatchers, imports = true))
-    }
-
-    // 테스트는 틈을 sleep 으로 두지 않고 fake/Await.kt 로 기다린다. 남은 것은 실제 시간이 필요한 곳뿐이다.
-    @Test fun `테스트의 Thread sleep 은 허용 목록뿐이다`() {
-        val found = ThreadDeviceRule.counts(testFiles).filterKeys { it.endsWith(" → $SLEEP") }
-        val want = counted(sleepAllowed)
-        assertEquals(want, found) {
-            "테스트의 sleep 이 허용 목록과 다르다 — 기다림은 fake/Await.kt 로 한다. 지금 허용한 것:\n" +
-                sleepAllowed.joinToString("\n") { "  ${it.path} ×${it.count} — ${it.reason}" }
-        }
     }
 
     // 철자로는 실제 시간 delay 와 runTest 의 가상 시간 delay 를 가르지 못한다 — 둘 다 세고 이유를 적는다.
