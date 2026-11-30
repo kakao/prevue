@@ -125,6 +125,12 @@ style:
     forbiddenImports:
       - { value: 'prevue.application.*', reason: '규칙은 서비스를 모른다 — 서비스가 규칙을 부른다' }
     allowedImports: ['prevue.application.domain.*', 'prevue.application.port.*', 'prevue.application.lang.*']
+  ForbiddenImport/lang:
+    active: true
+    includes: ['**/prevue/application/lang/**']
+    forbiddenImports:
+      - { value: 'prevue.application.*', reason: 'lang 은 어느 층이나 쓰는 언어 보조라 다른 층을 모른다(D-211)' }
+    allowedImports: ['prevue.application.lang.*']
   # controller 는 서비스를 부르고 코덱 json 만 함께 쓴다 — 기술 폴더 · 조립을 모른다.
   ForbiddenImport/controller:
     active: true
