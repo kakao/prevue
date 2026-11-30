@@ -48,7 +48,7 @@ class EmptyIncludes(unittest.TestCase):
             with open(lint.DETEKT_CONFIG, encoding="utf-8") as f:
                 config = f.read()
             self.assertGreater(len(lint.path_globs(config)), 10)
-            self.assertEqual([], [(f.line, f.advice) for f in lint.empty_includes(config, lint.sources())])
+            self.assertEqual([], [(f.line, f.advice) for f in lint.empty_includes(config, lint.sources() + lint.test_sources())])
         finally:
             os.chdir(cwd)
 
