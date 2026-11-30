@@ -14,31 +14,6 @@
 - **성패를 `String?`·null로 돌려주는 반환은 고칠 것이다** — 실패가 값이고 성공이 null인 반환, nullable · boolean이 sealed 타입의 갈래를 대신하는 인자 · 반환. 계획에서 합의한 모양이어도 시그니처는 따로 판정한다.
 - **diff가 원인을 바꾼 테스트 · 코드 근처의 기존 주석이 새 원인과 맞는지 본다** — 이 diff가 아니라고 밝힌 옛 원인을 말하는 주석이 남았으면 고칠 것이다.
 
-## 린트
-
-```sh
-sh tools/lint.sh                       # 기준 origin/develop — 릴리즈 PR이면 --base origin/main
-```
-
-종료 코드 **0 통과 · 1 위반 · 2 검사를 못 했다.** 위반은 `경로:줄  규칙  조언` 한 줄씩이고, 규칙 갈래는 `slop` · `metric` · `dead` · `layer` · `clock` · `test` · `comment` · `viewer`다. 경고 단계는 없다 — 판정할 것은 위반뿐이다. 테스트 소스는 린트가 `Thread.sleep`(`test/sleep`)만 보고, 나머지는 아래 "테스트 판정"으로 본다. 운영 코드의 시계 직접 읽기(`clock/direct-read`)와 테스트 sleep은 기준선(`tools/lint/clock-sleep-baseline.txt`)과 파일마다 개수로 견준다 — 위반을 걷었으면 기준선도 줄인다.
-
-- **위반은 고칠 것이다.** develop은 통과 상태로만 움직이므로 남은 위반은 이 작업 몫이다. 조언 칸이 고치는 방향이다. `dev-skills-src/coding.md`대로 판단하지 않고 결과대로 고친다.
-- **거짓 양성으로 보이면 물을 것이다** — "규칙 거짓 양성 의심: <규칙>". 예외 표시를 다는 대신 `tools/lint/`의 규칙과 `tests/lint`의 심은 위반을 함께 고치는 쪽이다.
-- **diff가 닿지 않은 파일에 위반이 났으면 물을 것이다** — detekt 판 · 규칙 변경이 기존 코드를 새로 잡은 것이라 범위를 정해야 한다.
-- **종료 2는 통과가 아니다** — stderr를 결과에 그대로 남긴다. 흔한 원인은 `viewer-src/node_modules`가 없거나(`npm ci --prefix viewer-src`) 이 머신에 detekt가 아직 없는 것(`sh tools/lint.sh --online` 한 번)이다.
-
-리뷰어가 직접 돌려도 된다 — detekt는 Gradle로 돌지만 `build/lint`와 그 안의 프로젝트 캐시를 따로 써서 메인의 빌드 · 테스트와 겹치지 않는다. 그 밖의 빌드 도구는 부르지 않는다. 리뷰어 정의가 빌드 도구 실행을 막으면 돌리지 않고 "검사를 못 했다(리뷰어 정의)"로 적는다 — 관문은 `implement`의 검증 돌리기다.
-
-**`implement`가 넘긴 위임에 `lint.sh` 결과가 실려 오면** 돌린 커밋이 끝 커밋과 같고 깨끗한 작업 트리에서 돌렸다고 적혀 있을 때 그 결과 줄을 결과의 린트 집계 줄로 옮기고 다시 돌리지 않는다. 다르거나 요약이 없으면(단독 리뷰) 위대로 돌린다.
-
-`lint.sh`는 끝 커밋이 아니라 작업 트리를 읽는다. `git diff --quiet <끝 커밋>`이 실패하면(리뷰 중에 메인이 고쳤다) 그 결과를 끝 커밋의 판정으로 쓰지 않고 그렇다고 적는다.
-
-결과의 린트 집계 줄은 `lint.sh`의 마지막 줄을 그대로 옮긴다.
-
-```
-- 위반 N (slop n · metric n · …) (기준 origin/develop)     # 종료 2면: 검사를 못 했다: <원인>
-```
-
 ## 기준 ref
 
 `git merge-base origin/develop HEAD`다 — 린트와 등급 분류기가 쓰는 기준과 같다. 릴리즈 PR(`develop` → `main`)이면 `origin/main`과의 merge-base다. `origin/develop`이 없으면 `git fetch -q origin` 뒤 다시 보고, 그래도 정할 수 없으면 추측하지 않고 보고한다.

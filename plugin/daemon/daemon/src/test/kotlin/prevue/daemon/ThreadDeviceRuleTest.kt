@@ -21,9 +21,6 @@ class ThreadDeviceRuleTest {
         const val RENDERER_API = "렌더러 API — layoutlib 이 렌더 스레드의 ThreadLocal 과 Future 로 세션을 정리한다"
         val allowed = listOf(
             Allowed("prevue/daemon/PrevueDaemon.kt", "Thread", 2, "종료 훅과 감시견 — JVM 은 종료 훅에 Thread 만 받고, 감시견은 코루틴이 멈춰도 돌아야 한다"),
-            Allowed("prevue/daemon/PrevueDaemon.kt", "runBlocking", 4, "블로킹 입구 — run · close 둘 · 감시견"),
-            Allowed("$RENDER/RenderArtifactStore.kt", "runBlocking", 1, "close 입구 — 데몬 정리가 레인에 남은 쓰기를 기다린다"),
-            Allowed("$RENDER/SharedLoaders.kt", "runBlocking", 1, "블로킹 경계 — 선로딩 종료를 기다린 뒤 로더를 넘기거나 폐기한다"),
             Allowed("$RENDER/LazyListReflection.kt", "ClassValue", 1, CLASS_LIFETIME),
             Allowed("$RENDER/SemanticsTree.kt", "ClassValue", 3, CLASS_LIFETIME),
             Allowed("$RENDER/ModifierChain.kt", "ClassValue", 2, CLASS_LIFETIME),
@@ -139,24 +136,24 @@ class ThreadDeviceRuleTest {
         val planted = mapOf(
             "A.kt" to "@Volatile var a = 0\n@Synchronized fun b() {}\nfun c() = synchronized(this) { }\n",
             "B.kt" to "val m = ConcurrentHashMap<String, Int>()\nval n = AtomicInteger()\nval e = Executors.newSingleThreadExecutor()\n",
-            "C.kt" to "val l = CountDownLatch(1)\nval s = CopyOnWriteArrayList<Int>()\nfun f() = runBlocking { }\nfun g() = Thread.sleep(10)\n",
-            "D.kt" to "import java.util.concurrent.ConcurrentHashMap\n// @Volatile 은 쓰지 않는다\n * runBlocking 은 입구에만\nval ok = HashMap<String, Int>()\n",
+            "C.kt" to "val l = CountDownLatch(1)\nval s = CopyOnWriteArrayList<Int>()\nfun g() = Thread.sleep(10)\n",
+            "D.kt" to "import java.util.concurrent.ConcurrentHashMap\n// @Volatile 은 쓰지 않는다\n * Thread 는 입구에만\nval ok = HashMap<String, Int>()\n",
             "E.kt" to "import java.util.concurrent.atomic.AtomicInteger as Counter\nval t = thread(isDaemon = true) { }\nval c = newSingleThreadContext(\"x\")\n" +
                 "private val pool: ScheduledExecutorService = p\nval q = LinkedBlockingQueue<Int>()\n@get:Synchronized val x = 0\n@kotlin.jvm.Volatile var y = 0\nf(\n    *args, Thread { })\n",
             "F.java" to "class F {\n    private static volatile boolean x;\n    synchronized void f() { synchronized (this) { } }\n}\n",
-            "Keep.kt" to "fun close() = runBlocking { }\nfun run() = runBlocking { }\n",
+            "Keep.kt" to "fun close() = Thread { }\nfun run() = Thread { }\n",
         )
         assertEquals(
             listOf(
                 "A.kt → @Synchronized ×1", "A.kt → @Volatile ×1", "A.kt → synchronized ×1",
                 "B.kt → AtomicInteger ×1", "B.kt → ConcurrentHashMap ×1", "B.kt → Executors ×1",
-                "C.kt → CopyOnWriteArrayList ×1", "C.kt → CountDownLatch ×1", "C.kt → Thread.sleep ×1", "C.kt → runBlocking ×1",
+                "C.kt → CopyOnWriteArrayList ×1", "C.kt → CountDownLatch ×1", "C.kt → Thread.sleep ×1",
                 "E.kt → @get:Synchronized ×1", "E.kt → @kotlin.jvm.Volatile ×1", "E.kt → AtomicInteger ×1", "E.kt → LinkedBlockingQueue ×1",
                 "E.kt → ScheduledExecutorService ×1", "E.kt → Thread ×1", "E.kt → newSingleThreadContext ×1", "E.kt → thread( ×1",
                 "F.java → synchronized ×2", "F.java → volatile ×1",
-                "Gone.kt → Thread ×0", "Keep.kt → runBlocking ×2",
+                "Gone.kt → Thread ×0", "Keep.kt → Thread ×2",
             ),
-            ThreadDeviceRule.violations(planted, mapOf("Keep.kt → runBlocking" to 1, "Gone.kt → Thread" to 1)),
+            ThreadDeviceRule.violations(planted, mapOf("Keep.kt → Thread" to 1, "Gone.kt → Thread" to 1)),
         )
     }
 }
@@ -168,7 +165,7 @@ object ThreadDeviceRule {
             """\bConcurrent\w+""", """\bAtomic\w+""", """\bReentrant\w+""", """\b(?:ReadWrite|Stamped)Lock\b""", """\bSemaphore\b""", """\b\w*BlockingQueue\b""",
             """\bThread\.sleep\b""", """\bThread\b""", """\bThreadLocal\b""", """\b(?:thread|timer|fixedRateTimer)\s*[({]""", """\bTimer\b""",
             """\b(?:Scheduled)?Executor(?:s|Service)?\b""", """\bForkJoinPool\b""", """\bnew(?:SingleThread|FixedThreadPool)Context\b""",
-            """\brunBlocking\b""", """\bClassValue\b""", """\bCompletableFuture\b""", """\bCountDownLatch\b""", """\bCopyOnWrite\w+""",
+            """\bClassValue\b""", """\bCompletableFuture\b""", """\bCountDownLatch\b""", """\bCopyOnWrite\w+""",
         ).joinToString("|"),
     )
     private val comment = Regex("""^\s*(?://|/\*|\*(?:\s|/|$))""")

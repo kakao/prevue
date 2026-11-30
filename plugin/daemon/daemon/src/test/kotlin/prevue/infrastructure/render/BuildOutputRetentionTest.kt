@@ -17,7 +17,7 @@ class BuildOutputRetentionTest {
     private val preview = PreviewSpec("demo.CardKt.Preview", "card", emptyMap(), null, 0)
 
     @Test fun `외부 빌드 직후 클래스 누락은 마지막 PNG와 트리를 보존한다`() = runBlocking {
-        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).use { store ->
+        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
             store.write("card", BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), mapOf("success" to true), false).await()
             val image = store.imageFile("card").readBytes()
             val tree = store.treeFile("card").readBytes()
@@ -32,7 +32,7 @@ class BuildOutputRetentionTest {
     }
 
     @Test fun `빌드 중에도 다른 렌더 오류는 정상 실패 산출물로 남긴다`() = runBlocking {
-        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).use { store ->
+        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
             store.write("card", BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), emptyMap(), false).await()
             val outputs = RenderOutputs(SystemClocks.monotonic, store, DeviceChromePainter(TimeGlyphs.ios)).apply { afterBuild = true }
             val failed = outputs.failed(preview, FailureKind.EXCEPTION, Verbatim("actual"), RenderTiming.failedBeforeRender(true))

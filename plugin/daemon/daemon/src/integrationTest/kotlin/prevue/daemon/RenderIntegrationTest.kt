@@ -229,7 +229,7 @@ class RenderIntegrationTest {
     @AfterAll fun down() {
         runCatching { runBlocking { app?.stop() } }
         scope.cancel()
-        runCatching { engine.close() }; runCatching { compiler.close() }
+        runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
         out.deleteRecursively(); PearlFixture.stopGradle()
     }
 

@@ -9,7 +9,7 @@ from kotlin_source import mask
 
 FILE_MAX_LINES = 400
 
-_BLOCKING = re.compile(r"\bThread\s*\.\s*sleep\s*\(|\bThread\s*\(|\b\w*Future\b|\brunBlocking\b")
+_BLOCKING = re.compile(r"\bThread\s*\.\s*sleep\s*\(|\bThread\s*\(|\b\w*Future\b")
 _RENAME = re.compile(r"\.renameTo\s*\(")
 _HANDLED_TAILS = {"onFailure", "getOrElse", "getOrThrow", "getOrDefault", "fold", "exceptionOrNull", "isFailure", "isSuccess", "recover", "recoverCatching"}
 _SYNC_THIS = re.compile(r"\bsynchronized\s*\(\s*this\s*\)")
@@ -43,7 +43,7 @@ def _matching(code, k, open_c="{", close_c="}"):
 def domain_blocking(code, text, path):
     if "/prevue/application/" not in path:
         return []
-    return [(i, "slop/domain-blocking", "application 에서 스레드 · 퓨처 · runBlocking — 기다림은 suspend(delay)로 하거나 포트 뒤 infrastructure 로 옮긴다")
+    return [(i, "slop/domain-blocking", "application 에서 스레드 · 퓨처 — 기다림은 suspend(delay)로 하거나 포트 뒤 infrastructure 로 옮긴다")
             for i, ln in enumerate(_lines(code), 1) if _BLOCKING.search(ln)]
 
 

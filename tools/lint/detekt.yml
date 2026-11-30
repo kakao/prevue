@@ -192,7 +192,7 @@ style:
     forbiddenImports:
       - { value: 'prevue.infrastructure.*', reason: '조립은 :infrastructure 를 bindings 로 안다' }
     allowedImports: ['prevue.infrastructure.bindings.*', 'prevue.infrastructure.store.InMemoryWorkspaceStore']
-  # 시계 · sleep 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ 로 묶고 기준선과 개수로 견준다.
+  # 시계 · sleep · runBlocking 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ · coroutine/ 으로 묶고 기준선과 개수로 견준다.
   ForbiddenMethodCall/clock:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
@@ -214,6 +214,11 @@ style:
     includes: ['**/src/test/**', '**/src/integrationTest/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
+  ForbiddenMethodCall/blocking:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    methods:
+      - { value: 'kotlinx.coroutines.runBlocking', reason: '스레드를 막고 코루틴을 기다린다 — suspend 로 잇는다. 막는 대기는 데몬 입구(PrevueDaemon)에만 둔다(D-89)' }
 
 potential-bugs:
   active: true

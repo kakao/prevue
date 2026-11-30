@@ -104,7 +104,7 @@ class PrevueDaemon(
             clean("입구") { ui?.stopInputs() }
             scope.cancel()
             clean("데몬 작업·프레임·HTTP") { runBlocking { job.join(); ui?.awaitStopped() } }
-            closer.close()
+            clean("자원") { runBlocking { closer.close() } }
         } finally {
             closed.complete(Unit)
         }
