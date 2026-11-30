@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.port.MonotonicClock
 import com.android.resources.ResourceFolderType
 import com.android.tools.configurations.Configuration
 import com.android.tools.render.RenderEnvironmentBootstrapper
@@ -33,6 +34,7 @@ import prevue.application.port.PreviewRenderer
 import prevue.application.port.RenderOutput
 
 internal class RenderEngine(
+    private val monotonic: MonotonicClock,
     private val spec: ClasspathSpec,
     private val layoutlibDir: File,
     override val outDir: File,
@@ -55,9 +57,9 @@ internal class RenderEngine(
     override val tasksOnLoader: Int get() = loaderCount.value.tasks
 
     private val fonts = File(layoutlibDir, "data/fonts")
-    private val artifacts = RenderArtifactStore(outDir, dispatchers)
+    private val artifacts = RenderArtifactStore(monotonic, outDir, dispatchers)
     private val chrome = DeviceChromePainter.of(fonts)
-    private val outputs = RenderOutputs(artifacts, chrome, spec) { p, why, loader -> loaders.reportBlank(p, why, loader, loaderGen, tasksOnLoader) }
+    private val outputs = RenderOutputs(monotonic, artifacts, chrome, spec) { p, why, loader -> loaders.reportBlank(p, why, loader, loaderGen, tasksOnLoader) }
     override var outMaxBytes: Long by artifacts::maxBytes
     override val outBytes: Long get() = artifacts.bytes
     override fun protect(keep: () -> Set<String>) = artifacts.protect(keep)
@@ -69,7 +71,7 @@ internal class RenderEngine(
     private var live: LayoutlibSession? = null
     var renderTimeoutSec: Long = 30
 
-    private val watch = RenderThreadWatch()
+    private val watch = RenderThreadWatch(monotonic)
     val lost: StateFlow<Lost?> get() = watch.lost
     private val lostThread: Phrase? get() = watch.reason
 
@@ -84,14 +86,14 @@ internal class RenderEngine(
     val calmedRipples: Int get() = ripples.calmed
 
     init {
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         renderer = RenderEnvironmentBootstrapper(
             fonts.absolutePath, resourceApk.absolutePath, spec.namespace,
             spec.classPath, spec.projectClassPath, layoutlibDir.absolutePath, spec.resourceDirs, spec.rClassJars,
         ).bootstrap()
-        bootstrapMs = msSince(t)
+        bootstrapMs = monotonic.elapsedMs(t)
         val surfaces = try { RendererSurfaces(renderer).opened() } catch (e: RendererMismatch) { renderer.close(); throw e }
-        negatives = ApkNegatives.fix(renderer, resourceApk.absolutePath)
+        negatives = ApkNegatives.fix(renderer, resourceApk.absolutePath, monotonic)
         renderService = surfaces.renderService.value
         baseConfiguration = surfaces.baseConfiguration.value
         resourceIds = ResourceIds(renderer, surfaces)
@@ -146,9 +148,9 @@ internal class RenderEngine(
     private suspend fun render(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean): RenderOutput {
         if (lostThread != null) return lostOutput(p)
         val ph = mutableMapOf<String, Long>()
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         disposeLive()
-        ph["disposeMs"] = msSince(t)
+        ph["disposeMs"] = monotonic.elapsedMs(t)
         val own = interactive || ownLoader
         val started = when (val s = start(p, ph, usePrivate = own || !preloadNext, counted = !own)) {
             is Start.Ready -> s
@@ -185,13 +187,13 @@ internal class RenderEngine(
     }
 
     private fun layoutFor(p: PreviewSpec, ph: MutableMap<String, Long>): Pair<Configuration, String>? {
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val element = elements.element(p)
         val cfg = baseConfiguration.clone()
         Shim.applyTo(element, cfg, p.params["device"])
         cfg.setEdgeToEdge(p.params[EdgeToEdge.PARAM] == "true" || appTargetSdk >= 35)
         val layouts = elements.layouts(p) { element.resolveXmlLayouts().toList() }
-        ph["elementMs"] = msSince(t)
+        ph["elementMs"] = monotonic.elapsedMs(t)
         if (layouts.isEmpty()) return null
         return cfg to layouts[p.paramIndex.coerceIn(0, layouts.size - 1)]
     }
@@ -202,25 +204,25 @@ internal class RenderEngine(
     }
 
     private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, usePrivate: Boolean, counted: Boolean): Start {
-        val t0 = System.nanoTime()
+        val t0 = monotonic.nowNs()
         val (cfg, xml) = layoutFor(p, ph) ?: return Start.Failed(failedBefore(p, phrase("render.noInstances")))
         val logger = RenderLogger()
         val lease = RendererLease()
         var handedOver = false
         try {
-            val tb = System.nanoTime()
+            val tb = monotonic.nowNs()
             val task = when (val built = buildTask(p, cfg, logger, lease, usePrivate)) {
                 is Built.Task -> built.task
                 is Built.Failed -> return Start.Failed(built.out)
             }
-            ph["buildMs"] = msSince(tb)
+            ph["buildMs"] = monotonic.elapsedMs(tb)
             val loader = loaders.track(task, lease)
             loader?.let(literals::applyTo)?.let { e -> return Start.Failed(failedBefore(p, phrase("render.literalsNotApplied", "why" to e))) }
             if (!usePrivate) loaders.current = loader
             task.setTimeout(renderTimeoutSec * 1000)
             task.setXmlFile(RenderXmlFileSnapshot(renderer.project, "layout.xml", ResourceFolderType.LAYOUT, xml))
-            val session = LayoutlibSession(p, task, lease, logger, sessionSurfaces, chrome) { renderTimeoutSec }
-            val timing = RenderTiming(msSince(t0), 0, loaders.currentEmpty || usePrivate, ph)
+            val session = LayoutlibSession(monotonic, p, task, lease, logger, sessionSurfaces, chrome) { renderTimeoutSec }
+            val timing = RenderTiming(monotonic.elapsedMs(t0), 0, loaders.currentEmpty || usePrivate, ph)
             if (counted) countTask()
             resourceIds.registeredByFirstLoader()
             return Start.Ready(session, timing, usePrivate).also { handedOver = true }
@@ -334,7 +336,7 @@ internal class RenderEngine(
 
     private suspend fun renderOn(l: LayoutlibSession, timing: RenderTiming, relayout: Boolean = false, tree: TreeOut = TreeOut.KEPT): RenderOutput {
         if (lostThread != null) return lostOutput(l.preview)
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val result: RenderResult = try {
             l.renderPlaced()
         } catch (e: TimeoutException) {
@@ -343,7 +345,7 @@ internal class RenderEngine(
             return renderFailed(l, timing, t, FailureKind.EXCEPTION, phrase("render.exception", "why" to e), timedOut = false)
         }
         try {
-            val renderMs = msSince(t)
+            val renderMs = monotonic.elapsedMs(t)
             val trees = TreeIn(readTree(l, result, relayout), tree)
             val out = l.withPlacedWarning(outputs.written(l.preview, result, l.logger, timing.copy(renderMs = renderMs), l.task.classLoader, trees))
             return if (!out.ok && hung(l.preview)) lostOutput(l.preview) else out
@@ -357,7 +359,7 @@ internal class RenderEngine(
     ): RenderOutput {
         if (hung(l.preview, timedOut)) return lostOutput(l.preview)
         if (l === live) disposeLive()
-        return outputs.failed(l.preview, kind, message, timing.copy(renderMs = msSince(since)))
+        return outputs.failed(l.preview, kind, message, timing.copy(renderMs = monotonic.elapsedMs(since)))
     }
 
     private fun readTree(l: LayoutlibSession, result: RenderResult, relayout: Boolean): TreeRead =

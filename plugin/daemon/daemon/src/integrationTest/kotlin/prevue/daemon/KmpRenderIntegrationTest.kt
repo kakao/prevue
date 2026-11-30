@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,6 @@ import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.Pointed
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.rule.StaleReasons
-import prevue.application.port.Clock
 import prevue.application.domain.model.ModuleGraph
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.TestGraph
@@ -74,10 +74,10 @@ class KmpRenderIntegrationTest {
         assertTrue(onApp, "앱 덤프가 :feature:pearl를 담지 않는다")
         val original = File(spec.resourceApkPath)
         resourceApk = original to ApkWithAssets.of(original, spec.assetsDirs.map(::File), File(out, "apk"))
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk.second)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk.second)
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay"))
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
-        ws = Workspace(module, Clock(System::currentTimeMillis), ModuleGraph.single(home.project, home.sourceRoots, emptyList()), listOf(copies), InMemoryWorkspaceStore())
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), listOf(copies), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot, realDispatchers), ws, scope,
             PrevueCheckout(File(out, "viewer")), TargetRepo(out))
     }

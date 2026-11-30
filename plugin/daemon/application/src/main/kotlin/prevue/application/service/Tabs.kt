@@ -191,7 +191,7 @@ class Tabs @Inject internal constructor(
         val opening = if (due) modules.holdExpectActual(ed, listOf(f)) else listOf(f).filterNot(modules::declaresExpectActual)
         if ((!due || opening.isEmpty()) && !modules.newWaiting(listOf(f))) return null
         val warm = f.path !in ws.now.newFiles || modules.drawnByGradle(f) { previewClasses(f) }
-        val t = System.nanoTime()
+        val t = ws.monotonic.nowNs()
         live.compiling(ed, listOf(f), by)
         val batch = coroutineScope {
             if (warm) launch { warmRenderer(f) }
@@ -224,8 +224,8 @@ class Tabs @Inject internal constructor(
                 ed.update { it.copy(lastCompileFailure = null, stale = it.stale - StaleReasons.COMPILE) }
             return
         }
-        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(batch.files, c.messages, c.hint))
-        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, (System.nanoTime() - t) / 1_000_000, by, null, Lines.of(batch.files, sources::read))
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files, c.messages, c.hint))
+        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read))
         live.failed(ed, failed, recordLast = false)
     }
 

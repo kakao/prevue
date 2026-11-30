@@ -3,12 +3,13 @@ package prevue.daemon
 import java.io.File
 import java.lang.management.ManagementFactory
 import prevue.application.lang.runCatchingCancellable
+import prevue.application.port.Clock
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"
     private const val WINDOW_MS = 60_000L
 
-    fun allowed(env: Map<String, String> = System.getenv(), now: Long = System.currentTimeMillis()): Boolean =
+    fun allowed(env: Map<String, String> = System.getenv(), now: Long): Boolean =
         env[ENV_AT]?.toLongOrNull()?.let { now - it >= WINDOW_MS } ?: true
 
     fun args(argv: List<String>, board: File?, hung: File?): List<String> {
@@ -24,11 +25,11 @@ object Respawn {
         return if (show != null) out + listOf("--show", show) else out
     }
 
-    fun start(mainClass: String, args: List<String>) {
+    fun start(mainClass: String, args: List<String>, clock: Clock) {
         val java = File(System.getProperty("java.home"), "bin/java").path
         val cmd = listOf(java) + jvmArgs(ManagementFactory.getRuntimeMXBean().inputArguments) +
             listOf("-cp", System.getProperty("java.class.path"), mainClass) + args
-        ProcessBuilder(cmd).inheritIO().apply { environment()[ENV_AT] = System.currentTimeMillis().toString() }.start()
+        ProcessBuilder(cmd).inheritIO().apply { environment()[ENV_AT] = clock.nowMs().toString() }.start()
     }
 
     fun jvmArgs(input: List<String>): List<String> = input.filterNot { it.startsWith("-XX:AOTCacheOutput=") }

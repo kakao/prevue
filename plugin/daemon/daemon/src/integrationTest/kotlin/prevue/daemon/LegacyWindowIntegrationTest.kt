@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
@@ -36,7 +37,7 @@ private suspend fun checkLegacyWindows() {
     assertEquals(34, ApkManifest.targetSdk(File(home.resourceApkPath)))
     val out = Files.createTempDirectory("prevue-legacy-window").toFile()
     try {
-        RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
+        RenderEngine(SystemClocks.monotonic, home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
             for (api in listOf(34, 37)) for (device in listOf(false, true)) for (edge in EdgeToEdge.entries) {
                 val base = PreviewSpec("com.example.pearl.legacy.LegacyWindowKt.LegacyWindow", "legacy-$api-$device-${edge.key}", mapOf(
                     "apiLevel" to api.toString(), "showSystemUi" to "true", "device" to "spec:width=1080px,height=2340px,dpi=480",

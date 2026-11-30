@@ -29,8 +29,8 @@ class ExternalBuilds(
     private val gallery: GalleryShots,
 ) {
     suspend fun applyBuild(change: BuildChange, done: Boolean): ExternalResult = ws.exclusive { ed ->
-        if (change.resources.isNotEmpty()) ed.markStaleOnce(StaleReasons.RESOURCES, StaleReasons.resources(change.resources, ws.now.current?.file))
-        if (change.buildFiles.isNotEmpty()) ed.markStaleOnce(StaleReasons.BUILD_FILES, StaleReasons.buildFiles(change.buildFiles))
+        if (change.resources.isNotEmpty()) ed.markStaleOnce(StaleReasons.RESOURCES, StaleReasons.resources(ws.nowInstant(), change.resources, ws.now.current?.file))
+        if (change.buildFiles.isNotEmpty()) ed.markStaleOnce(StaleReasons.BUILD_FILES, StaleReasons.buildFiles(ws.nowInstant(), change.buildFiles))
         if (done && change.built.isNotEmpty()) forgetGalleryFailures()
         if (ws.now.current == null) return@exclusive ExternalResult.NoPreview
 
@@ -40,8 +40,8 @@ class ExternalBuilds(
         when (val plan = ExternalPolicy.plan(change, done, p != null, rebuilt)) {
             Plan.Noted -> ExternalResult.Noted(ws.now.stale)
             Plan.NoPreview -> ExternalResult.NoPreview
-            Plan.OutputsGone -> { ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(change.built)); ExternalResult.OutputsGone }
-            Plan.BuildPending -> { ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(change.built, own)); ExternalResult.BuildPending }
+            Plan.OutputsGone -> { ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(ws.nowInstant(), change.built)); ExternalResult.OutputsGone }
+            Plan.BuildPending -> { ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(ws.nowInstant(), change.built, own)); ExternalResult.BuildPending }
             is Plan.Redraw -> redraw(ed, change, p!!, plan.clear)
         }
     }
@@ -64,7 +64,7 @@ class ExternalBuilds(
         val r = live.show(ed, preview, "gradle", LiveShot.Draw(deferMissing = true, newRound = true))
         if (r.shot.out.failure == FailureKind.NOT_FOUND)
             return pending(ed, change, preview, r.shot.out.message ?: Verbatim(""))
-        ed.markStale(StaleReasons.BUILD, if (r.ok) null else StaleReasons.redrawFailed(change.built, change.own.isNotEmpty()))
+        ed.markStale(StaleReasons.BUILD, if (r.ok) null else StaleReasons.redrawFailed(ws.nowInstant(), change.built, change.own.isNotEmpty()))
         if (r.ok) ed.markStale(StaleReasons.EXPECT_ACTUAL, null)
         val out = r.copy(stale = ws.now.stale)
         ed.update { it.copy(lastResult = out) }
@@ -74,7 +74,7 @@ class ExternalBuilds(
     }
 
     private fun pending(ed: WorkspaceEditor, change: BuildChange, preview: PreviewSpec, message: Phrase): ExternalResult {
-        ed.markStale(StaleReasons.BUILD, StaleReasons.classPending(change.built, preview.file, message))
+        ed.markStale(StaleReasons.BUILD, StaleReasons.classPending(ws.nowInstant(), change.built, preview.file, message))
         ed.markHiddenTabsStale()
         return ExternalResult.BuildPending
     }

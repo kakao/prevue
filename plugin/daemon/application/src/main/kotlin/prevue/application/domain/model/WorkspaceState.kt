@@ -15,6 +15,7 @@ data class WorkspaceState(
     val activeTab: String? = null,
     val stale: Map<String, StaleReason> = emptyMap(),
     val lastRenderMs: Long = 0L,
+    val lastRenderNs: Long = 0L,
     val compiledMtime: Map<String, Pair<Long, Long>> = emptyMap(),
     val newFiles: Set<String> = emptySet(),
     val openedAtMs: Long = 0L,

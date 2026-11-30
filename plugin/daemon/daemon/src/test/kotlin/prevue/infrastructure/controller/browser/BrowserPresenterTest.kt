@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import prevue.application.domain.model.Pointed
 import java.util.concurrent.CountDownLatch
@@ -357,7 +358,7 @@ class BrowserPresenterTest {
         val io = LaneSpy(realDispatchers.io)
         val target = ViewerTarget({ null to null }, null, null, null)
         val relay = Relay(fx.scope, realDispatchers)
-        val own = BrowserPresenter(relay, uc.status, uc.live, target, PrevueDispatchers(io, default))
+        val own = BrowserPresenter(SystemClocks.wall, relay, uc.status, uc.live, target, PrevueDispatchers(io, default))
         val ran = try { runBlocking { own.onLine { LaneSpy.current() } } } finally { relay.job.cancel() }
         assertEquals(listOf(1 to "prevue-viewer"), default.lanes())
         assertSame(default.view("prevue-viewer"), ran, "화면 상태가 청한 뷰에서 돌지 않았다")

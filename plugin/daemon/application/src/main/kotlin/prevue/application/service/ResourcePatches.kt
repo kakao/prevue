@@ -39,7 +39,7 @@ class ResourcePatches(
     }
 
     suspend fun apply(files: List<File>): Outcome {
-        val t = System.nanoTime()
+        val t = clock.nowNs()
         val batch = Batch(values?.takeIf { it.ready() })
         for (f in files) {
             val old = known.value[f.canonicalPath]
@@ -49,7 +49,7 @@ class ResourcePatches(
         val n = batch.put()
         batch.commit()
         val compile = if (n == 0) null else CompileResult(true, CompileResult.RESOURCES, "리소스 값 ${n}개를 Gradle 없이 바꿨다",
-            (System.nanoTime() - t) / 1_000_000, batch.patchedPaths())
+            clock.elapsedMs(t), batch.patchedPaths())
         return Outcome(n, batch.stale, compile)
     }
 

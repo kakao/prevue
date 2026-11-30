@@ -1,5 +1,7 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.application.port.Clock
+import prevue.application.port.Clock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -42,6 +44,8 @@ import prevue.application.port.PrevueDispatchers
 @SingleIn(AppScope::class)
 @Inject
 internal class BrowserPresenter(
+    private val clock: Clock,
+    private val clock: Clock,
     relay: Relay,
     private val status: Status,
     private val live: Live,
@@ -49,7 +53,7 @@ internal class BrowserPresenter(
     private val dispatchers: PrevueDispatchers,
 ) {
     val scope = CoroutineScope(relay.scope.coroutineContext + dispatchers.default.limitedParallelism(1, "prevue-viewer"))
-    private val side = MutableStateFlow(ViewerSide(stillStamp = System.currentTimeMillis()))
+    private val side = MutableStateFlow(ViewerSide(stillStamp = clock.nowMs()))
     private var version = 0L
 
     private val statuses = status.observeChanges().onStart { emit(Unit) }.map { status.read() }

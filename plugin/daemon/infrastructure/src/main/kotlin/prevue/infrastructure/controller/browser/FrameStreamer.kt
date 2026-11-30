@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.application.port.MonotonicClock
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -33,6 +34,7 @@ internal data class StreamStats(
 }
 
 internal class FrameStreamer(
+    private val monotonic: MonotonicClock,
     screen: StateFlow<LiveFrame?>,
     watching: StateFlow<Boolean>,
     parent: CoroutineScope,
@@ -85,7 +87,7 @@ internal class FrameStreamer(
         writers = this
         launch { screen.collect { cmds.trySend(Show(it)) } }
         launch { watching.collect { cmds.trySend(Watch(it)) } }
-        val encoder = FrameEncoder(this, encode, log) { cmds.trySend(Encoded(it)) }
+        val encoder = FrameEncoder(monotonic, this, encode, log) { cmds.trySend(Encoded(it)) }
         try {
             for (c in cmds) {
                 handle(c, encoder)

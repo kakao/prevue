@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -54,7 +55,7 @@ class ResourcePatchesTest {
         val a = fx.valuesFile(xml("title" to "A"))
         val b = File(fx.root, "app/src/debug/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(xml("title" to "A")) }
         val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(fx.resRoot, b.parentFile.parentFile))))
-        val patches = ResourcePatches(values, fx.graph().sourceFiles, graph, MonotonicClock.SYSTEM)
+        val patches = ResourcePatches(values, fx.graph().sourceFiles, graph, SystemClocks.monotonic)
         assertEquals(2, patches.rememberValues())
         a.writeText(xml("title" to "B"))
         b.writeText(xml("title" to "C"))
@@ -201,7 +202,7 @@ class ResourcePatchesTest {
 
     @Test fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() = runTest {
         val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
-        val patches = unsettledPatches(f, unsettled = null, reads = 3, clock = { testScheduler.currentTime })
+        val patches = unsettledPatches(f, unsettled = null, reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
         f.writeText(xml("title" to "B", "done" to "Done"))
         val out = patches.apply(listOf(f))
         assertNull(out.stale, "${out.stale}")
@@ -211,7 +212,7 @@ class ResourcePatchesTest {
 
     @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() = runTest {
         val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
-        val patches = unsettledPatches(f, unsettled = "", reads = 3, clock = { testScheduler.currentTime })
+        val patches = unsettledPatches(f, unsettled = "", reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
         f.writeText(xml("title" to "B", "done" to "Done"))
         val out = patches.apply(listOf(f))
         assertNull(out.stale, "${out.stale}")
@@ -221,7 +222,7 @@ class ResourcePatchesTest {
 
     @Test fun `유예가 끝나도 비어 있는 values 파일은 읽지 못한 것으로 낡음이다`() = runTest {
         val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
-        val patches = unsettledPatches(f, unsettled = "", reads = Int.MAX_VALUE, clock = { testScheduler.currentTime })
+        val patches = unsettledPatches(f, unsettled = "", reads = Int.MAX_VALUE, clock = { testScheduler.currentTime * 1_000_000 })
         val out = patches.apply(listOf(f))
         assertTrue("Couldn't read the XML" in out.stale?.text.orEmpty(), "${out.stale}")
         assertEquals(500, testScheduler.currentTime)

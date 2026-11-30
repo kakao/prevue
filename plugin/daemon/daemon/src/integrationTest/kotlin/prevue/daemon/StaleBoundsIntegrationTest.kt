@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
@@ -31,7 +32,7 @@ internal class StaleBoundsIntegrationTest {
         )
         val out = Files.createTempDirectory("prevue-stale-bounds").toFile()
         try {
-            RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
+            RenderEngine(SystemClocks.monotonic, home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
                 val base = PreviewSpec(
                     "com.example.pearl.StaleBoundsKt.StaleBoundsTopBar",
                     "stale-bounds-top-bar",

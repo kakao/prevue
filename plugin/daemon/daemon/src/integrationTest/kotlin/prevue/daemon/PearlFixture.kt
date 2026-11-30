@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.bindings.InfraConfig
 import prevue.infrastructure.bindings.CompilerJars
 import prevue.infrastructure.bindings.AndroidPlatforms
@@ -65,7 +66,7 @@ object PearlFixture {
     /** 데몬과 같은 상주 컴파일러 — 저장을 진짜로 컴파일한다. [overlay]는 렌더 클래스패스 앞에 둔 그 자리다. */
     internal fun hotCompiler(home: ClasspathSpec, overlay: File, dispatchers: PrevueDispatchers = realDispatchers): HotCompiler {
         val jars = CompilerJars.find(env("PREVUE_COMPILER")!!)
-        return HotCompiler({ home }, jars.jars, env("PREVUE_BRIDGE")!!, jars.composePlugin,
+        return HotCompiler(SystemClocks.monotonic, SystemClocks.wall, { home }, jars.jars, env("PREVUE_BRIDGE")!!, jars.composePlugin,
             AndroidPlatforms.findJar(mapOf("ANDROID_HOME" to sdk!!.path)), overlay, File("$overlay.modules"), dispatchers)
     }
 

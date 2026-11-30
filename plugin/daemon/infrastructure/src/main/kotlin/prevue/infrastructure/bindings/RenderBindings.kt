@@ -1,5 +1,6 @@
 package prevue.infrastructure.bindings
 
+import prevue.application.port.MonotonicClock
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.AppScope
@@ -38,6 +39,7 @@ public object RenderBindings {
 }
 
 public class EngineBoot @Inject internal constructor(
+    private val monotonic: MonotonicClock,
     private val config: InfraConfig,
     private val renderSpec: ClasspathSpec,
     private val paths: DaemonPaths,
@@ -46,12 +48,12 @@ public class EngineBoot @Inject internal constructor(
 ) {
     internal fun boot(): RenderEngine {
         val original = File(renderSpec.resourceApkPath)
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val apk = runCatchingCancellable { ApkWithAssets.of(original, renderSpec.assetsDirs.map(::File), paths.mine) }
             .onFailure { log("CMP 리소스를 리소스 APK에 합치지 못해 원본으로 그린다 — Res 글꼴 · 문자열이 빠진다: $it") }
             .getOrDefault(original)
-        if (apk != original) log("리소스 APK에 CMP 리소스를 합친 사본 ${(System.nanoTime() - t) / 1_000_000}ms: $apk")
-        return RenderEngine(renderSpec, config.layoutlib, paths.out, dispatchers, apk).apply { preloadNext = config.preload }.also { engine ->
+        if (apk != original) log("리소스 APK에 CMP 리소스를 합친 사본 ${monotonic.elapsedMs(t)}ms: $apk")
+        return RenderEngine(monotonic, renderSpec, config.layoutlib, paths.out, dispatchers, apk).apply { preloadNext = config.preload }.also { engine ->
             log("렌더러 준비 ${engine.bootstrapMs}ms" + (engine.negatives?.let { " · APK 음수 치수 ${it.count}개 바로잡음 ${it.ms}ms" } ?: ""))
         }
     }

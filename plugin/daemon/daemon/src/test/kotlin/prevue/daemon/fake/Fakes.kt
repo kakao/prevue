@@ -1,5 +1,7 @@
 package prevue.daemon.fake
 
+import prevue.infrastructure.bindings.SystemClocks
+import prevue.application.port.MonotonicClock
 import prevue.application.domain.model.Verbatim
 import java.io.File
 import java.nio.file.Files
@@ -424,11 +426,12 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         clock: Clock = FakeClock(), sources: SourceWatcher? = null, builds: BuildWatcher? = null, scope: CoroutineScope = this.scope,
         resources: ResourceValues? = null, watchRoots: Boolean = true, quietMs: Long = prevue.application.service.QuietFill.QUIET_MS,
         hooks: EntryHooks = EntryHooks(0), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
+        monotonic: MonotonicClock = SystemClocks.monotonic,
     ): TestGraph {
-        val ws = Workspace(module, clock, graph, if (watchRoots) graph.roots + ValueDirs.of(graph.resRoots) else emptyList(), store)
+        val ws = Workspace(module, clock, graph, if (watchRoots) graph.roots + ValueDirs.of(graph.resRoots) else emptyList(), store, monotonic)
         val ports = TestPorts(renderer, renderer, compiler, SourcePreviewRepository(spec.classPath),
             root, realDispatchers, resources = resources, sources = sources, builds = builds)
-        return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs)
+        return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)
     }
 
     /** 입구 한 벌을 띄울 그래프. 감시 포트는 주지 않는다 — 저장은 테스트가 유스케이스를 직접 부른다. */

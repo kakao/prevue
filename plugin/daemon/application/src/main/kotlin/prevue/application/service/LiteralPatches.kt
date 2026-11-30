@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -11,7 +12,7 @@ import prevue.application.domain.rule.LiteralPolicy
 
 @SingleIn(AppScope::class)
 @Inject
-class LiteralPatches(private val ws: Workspace, private val engine: Engine, private val sources: SourceFileRepository) {
+class LiteralPatches(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine, private val sources: SourceFileRepository) {
     private class Known(val text: String, val owner: String?, val sites: List<LiteralSite>, val epoch: Int)
     private val known = HashMap<String, Known>()
     private var epoch = 0
@@ -28,7 +29,7 @@ class LiteralPatches(private val ws: Workspace, private val engine: Engine, priv
     }
 
     suspend fun tryApply(texts: Map<String, String?>, patch: Boolean, same: Boolean): Outcome {
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val plans = LinkedHashMap<String, LiteralPolicy.Plan.Patch>()
         plan(texts, plans)?.let { return it }
         if (plans.isEmpty()) return if (same) Outcome.Same else Outcome.Compile("지금 그림에 실패가 있다 — 같은 내용의 저장은 다시 시도다")
@@ -36,7 +37,7 @@ class LiteralPatches(private val ws: Workspace, private val engine: Engine, priv
         patchAll(plans)?.let { return it }
         for ((path, plan) in plans) known[path] = Known(texts.getValue(path)!!, known.getValue(path).owner, plan.sites, epoch)
         val n = plans.values.sumOf { it.values.size }
-        return Outcome.Patched(CompileResult(true, CompileResult.LITERALS, "리터럴 ${n}개를 컴파일 없이 바꿨다", (System.nanoTime() - t) / 1_000_000, texts.keys.toList()))
+        return Outcome.Patched(CompileResult(true, CompileResult.LITERALS, "리터럴 ${n}개를 컴파일 없이 바꿨다", monotonic.elapsedMs(t), texts.keys.toList()))
     }
 
     private fun plan(texts: Map<String, String?>, plans: MutableMap<String, LiteralPolicy.Plan.Patch>): Outcome.Compile? {

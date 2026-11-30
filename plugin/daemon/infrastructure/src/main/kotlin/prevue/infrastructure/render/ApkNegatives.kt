@@ -15,7 +15,9 @@ import com.google.devrel.gmscore.tools.apk.arsc.TypeChunk
 import com.google.devrel.gmscore.tools.apk.arsc.TypeSpecChunk
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import prevue.application.port.MonotonicClock
 import java.util.Locale
+import prevue.application.port.MonotonicClock
 import java.util.zip.ZipFile
 import com.google.devrel.gmscore.tools.apk.arsc.ResourceValue as BinaryValue
 import prevue.application.lang.runCatchingCancellable
@@ -33,15 +35,15 @@ internal object ApkNegatives {
         val right: String,
     )
 
-    fun fix(renderer: Renderer, apkPath: String): Fixed? = runCatchingCancellable {
-        val t = System.nanoTime()
+    fun fix(renderer: Renderer, apkPath: String, monotonic: MonotonicClock): Fixed? = runCatchingCancellable {
+        val t = monotonic.nowNs()
         val negatives = read(apkPath)
         val repo = renderer.module.resourceRepositoryManager.appResources
         val count = negatives.groupBy { it.namespace to it.type }.entries.sumOf { (k, list) ->
             val items = repo.getResources(k.first, k.second)
             list.count { apply(items, it) }
         }
-        Fixed(count, (System.nanoTime() - t) / 1_000_000)
+        Fixed(count, monotonic.elapsedMs(t))
     }.onFailure { System.err.println("[prevue] APK의 음수 치수를 바로잡지 못했다 — 렌더러가 읽은 그대로 그린다: $it") }.getOrNull()
 
     private fun read(apkPath: String): List<Negative> {

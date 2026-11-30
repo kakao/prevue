@@ -1,7 +1,7 @@
 package prevue.infrastructure.watch
 
+import prevue.application.port.Clock
 import java.io.File
-import java.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +17,7 @@ import prevue.application.port.BuildWatcher
 import prevue.application.port.PrevueDispatchers
 
 internal class PollingBuildWatcher(
+    private val clock: Clock,
     groups: List<Pair<String, List<File>>>,
     private val dispatchers: PrevueDispatchers,
 ) : BuildWatcher {
@@ -79,7 +80,7 @@ internal class PollingBuildWatcher(
 
     private fun notice(outputs: Set<File>, done: Boolean): BuildNotice {
         val changed = outputs.map(source::getValue).groupBy({ it.group }, { it.output })
-        if (done) _stats.update { it + mapOf("lastAt" to Instant.now().toString(), "last" to changed.keys.toList()) }
+        if (done) _stats.update { it + mapOf("lastAt" to clock.nowInstant().toString(), "last" to changed.keys.toList()) }
         val own = changed["own"].orEmpty()
         val deps = changed["deps"].orEmpty()
         val change = BuildChange(own, deps, changed["resources"].orEmpty(), changed["build-files"].orEmpty(), outputsExist = (own + deps).any { it.exists() })

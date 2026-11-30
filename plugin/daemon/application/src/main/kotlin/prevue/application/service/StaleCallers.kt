@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -25,6 +26,7 @@ import prevue.application.port.SourceFileRepository
 @SingleIn(AppScope::class)
 @Inject
 class StaleCallers(
+    private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val compiler: Compiler,
@@ -92,7 +94,7 @@ class StaleCallers(
     fun holdExpectActual(ed: WorkspaceEditor, files: List<File>, texts: Map<String, String?> = emptyMap()): List<File> {
         val (held, code) = files.partition { (texts[it.absolutePath] ?: sources.read(it))?.let(ExpectActual::declares) == true }
         if (held.isEmpty()) return code
-        val next = StaleReasons.expectActual(held)
+        val next = StaleReasons.expectActual(ws.nowInstant(), held)
         val why = ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.let {
             next.copy(files = (it.files + next.files).distinctBy { f -> File(f).canonicalPath }, since = it.since)
         } ?: next
@@ -159,9 +161,9 @@ class StaleCallers(
     suspend fun repair(ed: WorkspaceEditor, out: RenderOutput, p: PreviewSpec, changed: List<File>): RenderOutput {
         val (owner, member) = LinkagePolicy.missingMember(out) ?: return out
         if (!compiler.inOverlay(owner)) return out         // 앱 자신의 링크 에러다 — 우리가 만든 것이 아니다
-        val scan = System.nanoTime()
+        val scan = monotonic.nowNs()
         val callers = compiler.callersOf(member, changed, ws.graph.roots)
-        val scanMs = (System.nanoTime() - scan) / 1_000_000
+        val scanMs = monotonic.elapsedMs(scan)
         if (callers.isEmpty()) return out.copy(
             failure = FailureKind.LINKAGE,
             message = lines(phrase("linkage.noCallers", "member" to member), out.message),

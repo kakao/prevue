@@ -8,6 +8,10 @@ import prevue.application.domain.model.PhraseException
 import prevue.application.domain.model.TabMove
 import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -400,6 +404,24 @@ class UseCaseTest {
         fx.file.setLastModified(60_000_000)
         uc.save()
         assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
+    }
+
+    @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
+        var wallMs = 10_000_000L
+        val uc = fx.graph(clock = { wallMs }, monotonic = { testScheduler.currentTime * 1_000_000 })
+        val waiting = async { uc.status.awaitRender(listOf(fx.file), timeoutMs = 50) }
+        runCurrent()
+
+        wallMs += 10_000
+        advanceTimeBy(49)
+        runCurrent()
+        assertFalse(waiting.isCompleted)
+        wallMs -= 20_000
+        advanceTimeBy(1)
+        runCurrent()
+
+        val result = waiting.await() as WaitResult.TimedOut
+        assertEquals(50L, result.waitedMs)
     }
 
     // FR-22. 오지 않을 저장을 시간이 다 갈 때까지 기다리지 않는다 — 기다릴 수 없는 것은 바로 거절한다.

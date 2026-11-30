@@ -1,5 +1,7 @@
 package prevue.infrastructure.watch
 
+import prevue.application.port.MonotonicClock
+import prevue.application.port.Clock
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -19,6 +21,8 @@ import prevue.application.port.PrevueDispatchers
 
 // 외부: macOS 의 WatchService 는 폴링 구현이고 감도가 초 단위다
 internal class PollingSourceWatcher(
+    private val monotonic: MonotonicClock,
+    private val clock: Clock,
     private val roots: List<File>,
     private val dispatchers: PrevueDispatchers,
     private val extension: String = "kt",
@@ -54,15 +58,15 @@ internal class PollingSourceWatcher(
         private var order: Array<File> = emptyArray()
         private var cursor = 0
         private var stale = true
-        private var lastWalk = 0L
+        private var lastWalkNs = 0L
 
         private var ticks = 0L; private var slowTicks = 0L
         private var hotNs = 0L; private var dirNs = 0L; private var sliceNs = 0L; private var walkNs = 0L
 
         suspend fun run(out: FlowCollector<SourceChange>) {
             roots.forEach { register(it) }
-            val started = System.nanoTime()
-            lastWalk = System.currentTimeMillis()
+            val started = monotonic.nowNs()
+            lastWalkNs = monotonic.nowNs()
             val slowEvery = maxOf(1L, periodMs / hotPeriodMs)
             while (true) {
                 delay(hotPeriodMs)
@@ -76,16 +80,16 @@ internal class PollingSourceWatcher(
         }
 
         private inline fun timed(add: (Long) -> Unit, block: () -> Unit) {
-            val t = System.nanoTime()
+            val t = monotonic.nowNs()
             block()
-            add(System.nanoTime() - t)
+            add(monotonic.nowNs() - t)
         }
 
         private fun slowPass(b: Batch) {
             timed({ dirNs += it }) { if (slowTicks % dirEveryTicks == 0L) dirPass(b) }
             timed({ sliceNs += it }) { slicePass(b.changed) }
-            if (System.currentTimeMillis() - lastWalk >= rewalkMs) {
-                lastWalk = System.currentTimeMillis()
+            if (monotonic.elapsedMs(lastWalkNs) >= rewalkMs) {
+                lastWalkNs = monotonic.nowNs()
                 timed({ walkNs += it }) { rewalk(b) }
             }
             slowTicks++
@@ -103,7 +107,7 @@ internal class PollingSourceWatcher(
             val slow = maxOf(1, slowTicks)
             _stats.value = mapOf("files" to files.size, "dirs" to dirs.size, "hotSet" to hot.size, "ticks" to ticks,
                 "hotPeriodMs" to hotPeriodMs, "periodMs" to periodMs,
-                "cpuPct" to String.format(Locale.ROOT, "%.2f", busy * 100.0 / (System.nanoTime() - started)),
+                "cpuPct" to String.format(Locale.ROOT, "%.2f", busy * 100.0 / (monotonic.nowNs() - started)),
                 "usPerTick" to mapOf("hot" to hotNs / ticks / 1000, "dir" to dirNs / slow / 1000,
                     "slice" to sliceNs / slow / 1000, "walk" to walkNs / slow / 1000))
         }
@@ -116,8 +120,8 @@ internal class PollingSourceWatcher(
             remember(batch)
             val existing = batch.filter { it.isFile }
             if (existing.isEmpty() && b.created.isEmpty() && b.deleted.isEmpty()) return null
-            val mtime = (existing + b.created.filter { it.isFile }).maxOfOrNull { it.lastModified() } ?: System.currentTimeMillis()
-            return SourceChange(existing, mtime, System.currentTimeMillis(), System.nanoTime(),
+            val mtime = (existing + b.created.filter { it.isFile }).maxOfOrNull { it.lastModified() } ?: clock.nowMs()
+            return SourceChange(existing, mtime, clock.nowMs(), monotonic.nowNs(),
                 b.created.filter { it.isFile }, b.deleted.filter { !it.isFile })
         }
 
@@ -129,9 +133,9 @@ internal class PollingSourceWatcher(
 
         private suspend fun settle(changed: Set<File>) {
             if (changed.all { f -> val old = inodes[f]; old != null && inode(f) != old }) return
-            val start = System.nanoTime()
+            val start = monotonic.nowNs()
             var last = changed.associateWith { it.lastModified() to it.length() }
-            while ((System.nanoTime() - start) / 1_000_000 < debounceMs) {
+            while (monotonic.elapsedMs(start) < debounceMs) {
                 delay(debounceStepMs)
                 val now = changed.associateWith { it.lastModified() to it.length() }
                 if (now == last) return

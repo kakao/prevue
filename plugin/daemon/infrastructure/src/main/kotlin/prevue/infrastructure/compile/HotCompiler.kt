@@ -1,5 +1,7 @@
 package prevue.infrastructure.compile
 
+import prevue.application.port.MonotonicClock
+import prevue.application.port.Clock
 import java.io.File
 import java.net.URLClassLoader
 import java.security.MessageDigest
@@ -24,6 +26,8 @@ import prevue.infrastructure.json.map
  * 하나 — [keepModuleIndex])은 모듈 사이에 이름이 겹친다(nowinandroid의 `feature:foryou:impl`·`feature:bookmarks:impl`은 둘 다 `impl`).
  */
 internal class HotCompiler(
+    private val monotonic: MonotonicClock,
+    private val clock: Clock,
     /** 모듈 경로 → 그 모듈의 컴파일 인자. 처음 컴파일할 때 한 번 부른다. */
     private val specOf: (String) -> ClasspathSpec,
     compilerJars: List<File>,
@@ -105,7 +109,7 @@ internal class HotCompiler(
         // 끌어낸 인자로 실패한 뒤 그 모듈의 덤프를 떴으면 다음 저장부터 그것을 쓴다 — 데몬을 다시 띄우지 않고
         if (u.derived) u.spec = specOf(module).also { if (it.derivedFrom != u.spec.derivedFrom) u.liveLiterals = null }
         // 파일 mtime은 파일 시스템에 따라 초 단위로 잘린다 — 넉넉히 앞에서 끊고, 맞는 표는 소스 경로로 고른다.
-        val startedAt = System.currentTimeMillis()
+        val startedAt = clock.nowMs()
         val since = startedAt - 2_000
         val seen = files.associate { it.canonicalPath to it.lastModified() }
         val first = compile(u, files, u.dir)
@@ -158,9 +162,9 @@ internal class HotCompiler(
     private fun compile(u: Module, files: List<File>, dest: File): CompileResult {
         require(files.isNotEmpty()) { "컴파일할 파일이 없다" }
         dest.mkdirs()
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val out = compileMethod.invoke(null, args(u, files, dest)) as String
-        val ms = (System.nanoTime() - t) / 1_000_000
+        val ms = monotonic.elapsedMs(t)
         val exit = out.substringBefore('\n')
         val messages = out.substringAfter('\n', "").lines()
             .filterNot { it.isBlank() || it.startsWith("warning:") || it.contains("jansi") || it.contains("native-access") }
@@ -171,7 +175,7 @@ internal class HotCompiler(
     }
 
     suspend fun warmUp(module: String, file: File, scratch: File, passes: Int = WARMUP_PASSES, shouldContinue: () -> Boolean = { true }): List<CompileResult> {
-        val deadline = System.nanoTime() + WARMUP_BUDGET_MS * 1_000_000
+        val deadline = monotonic.nowNs() + WARMUP_BUDGET_MS * 1_000_000
         val done = ArrayList<CompileResult>(passes)
         val since = withContext(confined) { asked }
         scratch.deleteRecursively()
@@ -180,7 +184,7 @@ internal class HotCompiler(
                 if (!shouldContinue()) return done
                 val r = withContext(confined) { if (asked != since) null else compile(unit(module), listOf(file), scratch) } ?: return done
                 done += r
-                if (!r.ok || System.nanoTime() > deadline) return done
+                if (!r.ok || monotonic.nowNs() > deadline) return done
             }
         } finally { scratch.deleteRecursively() }
         return done
