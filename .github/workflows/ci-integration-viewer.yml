@@ -1,0 +1,44 @@
+name: CI — integration tests (viewer UI)
+
+on:
+  workflow_call:
+
+defaults:
+  run:
+    shell: sh
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    name: Integration · viewer UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: viewer-src/.node-version
+
+      # Only the tests that need no daemon: the ones that do need a built toolchain and a warmed-up fixture, and run locally.
+      - name: Run the viewer browser tests
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          set -eu
+          "$CHROME" --version
+          node tools/viewer-check.mjs
+
+      - name: Keep the logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewer-check-logs
+          path: .cache/
+          include-hidden-files: true
+          retention-days: 7

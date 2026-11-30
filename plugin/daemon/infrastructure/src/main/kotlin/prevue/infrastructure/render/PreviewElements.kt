@@ -4,6 +4,7 @@ import com.android.tools.render.StandaloneRenderModelModule
 import com.android.tools.render.compose.ComposeScreenshot
 import java.io.File
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.lang.runCatchingCancellable
 
 internal class PreviewElements(
     private val module: StandaloneRenderModelModule,
@@ -16,7 +17,7 @@ internal class PreviewElements(
     fun instances(p: PreviewSpec): List<String?> {
         if (p.methodParams.isEmpty()) return listOf(null)
         return shapes.instances(p) {
-            val n = runCatching { element(p).resolveXmlLayouts().count() }.getOrElse { 1 }.coerceAtLeast(1)
+            val n = runCatchingCancellable { element(p).resolveXmlLayouts().count() }.getOrElse { 1 }.coerceAtLeast(1)
             ProviderValues.labels(module, p.methodParams.first()["provider"], n)
         }
     }
@@ -32,7 +33,7 @@ internal class PreviewElements(
 
     fun forgetAll() { shapes.forgetAll(); objectProviders?.forget() }
 
-    private fun classBytes(name: String): ByteArray? = runCatching {
+    private fun classBytes(name: String): ByteArray? = runCatchingCancellable {
         val path = name.replace('.', '/') + ".class"
         currentLoader()?.getResourceAsStream(path)?.use { it.readBytes() } ?: ProviderValues.bytes(module, path)
     }.getOrNull()

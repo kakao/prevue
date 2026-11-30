@@ -54,7 +54,7 @@ data class Board(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun settled(): Board = copy(cards = cards.map { c ->
         val p = c.pending?.takeIf { it.isCompleted } ?: return@map c
-        runCatching { c.record(c.pendingGen, p.getCompleted()) }.getOrDefault(c.copy(pending = null))
+        try { c.record(c.pendingGen, p.getCompleted()) } catch (e: Throwable) { c.copy(pending = null) }
     })
 
     /** [indices]의 그림을 잊는다 — 숨은 사이에 산출물 상한이 지웠다. 다음 채우기가 다시 그린다. */

@@ -21,7 +21,7 @@ internal class RendererLease {
     }
 
     fun releaseQuietly() {
-        runCatching { release() }.onFailure { e -> System.err.println("[prevue] 렌더러 임대 정리 실패: $e") }
+        try { release() } catch (e: Throwable) { System.err.println("[prevue] 렌더러 임대 정리 실패: $e") }
     }
 
     companion object {

@@ -12,7 +12,7 @@ internal class LazyListReader {
 
     private fun onSession(session: LayoutlibSession, read: () -> List<Raw>): List<Raw> {
         var raws = emptyList<Raw>()
-        runCatching { session.onSession { raws = read() } }.onFailure(warnOnce::invoke)
+        try { session.onSession { raws = read() } } catch (e: Throwable) { warnOnce.invoke(e) }
         return raws
     }
 }

@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderOutputs.Companion.msSince
 import prevue.application.domain.model.EdgeToEdge
@@ -107,7 +108,7 @@ internal class RenderEngine(
     override suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
         if (!preloadNext) { literals.record(owner, values); return true }
         val loader = loaders.current ?: return false
-        if (runCatching { Class.forName(owner, false, loader) }.isFailure) return false
+        if (runCatchingCancellable { Class.forName(owner, false, loader) }.isFailure) return false
         val before = literals.snapshot(owner)
         literals.record(owner, values)
         val err = literals.applyTo(loader) ?: return true
@@ -377,7 +378,7 @@ internal class RenderEngine(
     }
 
     private fun dispose(l: LayoutlibSession) {
-        runCatching { disposal.dispose(l.task) }.onFailure { e -> System.err.println("[prevue] 세션 정리 실패: $e") }
+        try { disposal.dispose(l.task) } catch (e: Throwable) { System.err.println("[prevue] 세션 정리 실패: $e") }
         l.lease.releaseQuietly()
     }
 

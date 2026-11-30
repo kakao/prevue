@@ -421,7 +421,7 @@ try {
 } finally {
   ws?.close(); chrome.kill();
   await new Promise(resolve => (chrome.exitCode !== null || chrome.signalCode !== null) ? resolve() : chrome.once('exit', resolve));
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
 }

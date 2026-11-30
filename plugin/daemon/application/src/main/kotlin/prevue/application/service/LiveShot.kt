@@ -11,6 +11,7 @@ import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.Work
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.rule.buildPending
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.CompileResult
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.port.RenderOutput
@@ -88,7 +89,7 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
      * D-11. 새 태스크로 처음 화면을 다시 그린다 — 인터랙티브에서 나갈 때. 보여 준 것이 아니라 되돌린 것이라 렌더 알림 · 마지막 결과를 건드리지 않는다.
      * 못 그렸으면 null — 부른 쪽은 카드를 그대로 둔다(나가기만 했는데 카드가 실패로 바뀌면 안 된다).
      */
-    suspend fun fresh(ed: WorkspaceEditor, p: PreviewSpec, by: String): Shot? = runCatching {
+    suspend fun fresh(ed: WorkspaceEditor, p: PreviewSpec, by: String): Shot? = runCatchingCancellable {
         val t = System.nanoTime()
         val out = engine.show(p, ws.now.interactive)
         ed.update { it.copy(current = p) }

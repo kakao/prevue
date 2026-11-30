@@ -2,6 +2,7 @@ package prevue.infrastructure.source
 
 import java.io.File
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.lang.runCatchingCancellable
 
 internal object PreviewLocator {
     private val pkgRe = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)
@@ -64,7 +65,7 @@ internal object PreviewLocator {
         if (sets.isEmpty()) return null
         val f = funRe.find(text, after) ?: return null
         if (declBetweenRe.containsMatchIn(text.substring(after, f.range.first))) return null
-        val params = runCatching {
+        val params = runCatchingCancellable {
             methodParams(text.substring(f.range.last + 1, matchParen(text, f.range.last)), head.imports, head.pkg)
         }.getOrDefault(emptyList())
         return Found(f.groupValues[1], direct, sets, params)

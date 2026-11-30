@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.controller.http.artifactUrl
 import prevue.application.domain.model.StaleReason
 import prevue.application.domain.model.Keyed
@@ -324,7 +325,7 @@ internal object BrowserStates {
 
     private fun plainOr(v: Any?, f: (String) -> String): Any? = if (v == null || v is Number || v is Boolean) v else f(v.toString())
 
-    private fun clock(at: String?, zone: ZoneId): String = runCatching {
+    private fun clock(at: String?, zone: ZoneId): String = runCatchingCancellable {
         DateTimeFormatter.ofPattern("HH:mm:ss").withZone(zone).format(Instant.parse(at))
     }.getOrDefault(at.orEmpty())
 

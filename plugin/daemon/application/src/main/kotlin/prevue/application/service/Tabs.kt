@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.Board
@@ -202,7 +203,7 @@ class Tabs @Inject internal constructor(
     }
 
     private suspend fun warmRenderer(f: File) {
-        val p = runCatching { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
+        val p = runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
         try {
             val out = engine.warmIfCold(p.copy(previewId = p.previewId + WARM_SUFFIX)) ?: return
             engine.discard(engine.written(out))
@@ -211,7 +212,7 @@ class Tabs @Inject internal constructor(
     }
 
     private fun previewClasses(f: File): List<String> =
-        runCatching { previews.inFile(f) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
+        runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
 
     private fun recordOpenCompile(ed: WorkspaceEditor, batch: StaleCallers.Batch, t: Long, p: PreviewSpec, by: String) {
         val c = batch.result

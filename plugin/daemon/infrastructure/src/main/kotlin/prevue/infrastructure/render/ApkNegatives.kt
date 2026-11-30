@@ -18,6 +18,7 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 import java.util.zip.ZipFile
 import com.google.devrel.gmscore.tools.apk.arsc.ResourceValue as BinaryValue
+import prevue.application.lang.runCatchingCancellable
 
 // 외부: 렌더러(alpha16)의 BinaryXmlParser.complexToString 은 복소수 값의 24비트 가수를 부호 없이 꺼낸다(-24dp → 16777192dp)
 internal object ApkNegatives {
@@ -32,7 +33,7 @@ internal object ApkNegatives {
         val right: String,
     )
 
-    fun fix(renderer: Renderer, apkPath: String): Fixed? = runCatching {
+    fun fix(renderer: Renderer, apkPath: String): Fixed? = runCatchingCancellable {
         val t = System.nanoTime()
         val negatives = read(apkPath)
         val repo = renderer.module.resourceRepositoryManager.appResources

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.Frame
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
@@ -79,7 +80,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     }
 
     private suspend fun closeQuietly(s: LiveSession) = withContext(NonCancellable) {
-        runCatching { s.close() }.onFailure { log("세션을 닫지 못했다: $it") }
+        runCatchingCancellable { s.close() }.onFailure { log("세션을 닫지 못했다: $it") }
     }
 
     suspend fun renderAt(p: PreviewSpec, ms: Long): RenderOutput {

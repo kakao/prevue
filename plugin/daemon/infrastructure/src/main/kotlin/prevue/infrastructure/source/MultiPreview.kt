@@ -4,6 +4,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.json.map
 
 /**
@@ -80,7 +81,7 @@ internal class MultiPreview(classPath: List<String>) {
             if (old.stamp == "jar:${jar.path}:${jar.lastModified()}") return old
         }
         for (jar in jars) {
-            val bytes = runCatching { ZipFile(jar).use { z -> z.getEntry(path)?.let { z.getInputStream(it).readBytes() } } }.getOrNull()
+            val bytes = runCatchingCancellable { ZipFile(jar).use { z -> z.getEntry(path)?.let { z.getInputStream(it).readBytes() } } }.getOrNull()
             if (bytes != null) return read(fqn, "jar:${jar.path}:${jar.lastModified()}", jar) { bytes }
         }
         return remember(fqn, Parsed("absent", null, emptyList(), emptyMap()))
@@ -112,7 +113,7 @@ internal object ClassAnnotations {
     // 조용히 빈 리스트를 내면 "멀티프리뷰가 아니다"와 "못 읽었다"가 구별되지 않는다 — 실패는 로그로 남긴다.
     /** 클래스의 애노테이션과, 메서드 이름 → 그 메서드의 애노테이션. 이름이 겹치면(오버로드) 앞의 것이다. */
     fun readAll(b: ByteArray): Pair<List<ClassAnnotation>, Map<String, List<ClassAnnotation>>> =
-        runCatching { Reader(b).all() }
+        runCatchingCancellable { Reader(b).all() }
             .onFailure { System.err.println("prevue: 클래스 애노테이션을 읽지 못했다 — $it") }
             .getOrDefault(emptyList<ClassAnnotation>() to emptyMap())
 

@@ -2,6 +2,7 @@ package prevue.daemon
 
 import java.io.File
 import java.lang.management.ManagementFactory
+import prevue.application.lang.runCatchingCancellable
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"
@@ -34,7 +35,7 @@ object Respawn {
 
     fun writePid(env: Map<String, String> = System.getenv()) {
         val f = env["PREVUE_PID_FILE"]?.let(::File) ?: return
-        runCatching { f.writeText(ProcessHandle.current().pid().toString() + "\n") }
+        runCatchingCancellable { f.writeText(ProcessHandle.current().pid().toString() + "\n") }
             .onFailure { System.err.println("[prevue] pid 파일을 못 고쳤다($f): $it") }
     }
 }

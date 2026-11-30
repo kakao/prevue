@@ -92,7 +92,7 @@ def _discarded_position(code, start, end):
 
 def bare_run_catching(code, text, path):
     found = []
-    for m in re.finditer(r"(?:\bkotlin\s*\.\s*)?\brunCatching\b", code):
+    for m in re.finditer(r"(?:\bkotlin\s*\.\s*)?\brunCatching(?:Cancellable)?\b", code):
         if code[:m.start()].rstrip().endswith("."):
             continue
         brace = code.find("{", m.end())

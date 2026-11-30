@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import prevue.application.domain.model.isUnder
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.SourceChange
 import prevue.application.port.SourceWatcher
 import prevue.application.port.PrevueDispatchers
@@ -138,7 +139,7 @@ internal class PollingSourceWatcher(
             }
         }
 
-        private fun inode(f: File): Any? = runCatching { Files.getAttribute(f.toPath(), "unix:ino") }.getOrNull()
+        private fun inode(f: File): Any? = runCatchingCancellable { Files.getAttribute(f.toPath(), "unix:ino") }.getOrNull()
 
         private fun hotPass(): Set<File> {
             val shown = hotFiles()

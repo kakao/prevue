@@ -8,6 +8,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.ApkWithAssets
@@ -46,7 +47,7 @@ public class EngineBoot @Inject internal constructor(
     internal fun boot(): RenderEngine {
         val original = File(renderSpec.resourceApkPath)
         val t = System.nanoTime()
-        val apk = runCatching { ApkWithAssets.of(original, renderSpec.assetsDirs.map(::File), paths.mine) }
+        val apk = runCatchingCancellable { ApkWithAssets.of(original, renderSpec.assetsDirs.map(::File), paths.mine) }
             .onFailure { log("CMP 리소스를 리소스 APK에 합치지 못해 원본으로 그린다 — Res 글꼴 · 문자열이 빠진다: $it") }
             .getOrDefault(original)
         if (apk != original) log("리소스 APK에 CMP 리소스를 합친 사본 ${(System.nanoTime() - t) / 1_000_000}ms: $apk")

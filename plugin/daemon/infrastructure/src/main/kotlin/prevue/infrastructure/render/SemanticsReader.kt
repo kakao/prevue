@@ -8,7 +8,7 @@ internal class SemanticsReader {
     fun readIn(session: LayoutlibSession): List<SemanticNode> {
         val root = session.viewRoot() ?: return emptyList()
         var read = SemanticsTree.Read(emptyList(), null)
-        runCatching { session.onSession { read = SemanticsTree.read(root) } }.onFailure(warnOnce::invoke)
+        try { session.onSession { read = SemanticsTree.read(root) } } catch (e: Throwable) { warnOnce.invoke(e) }
         read.failure?.let(warnOnce::invoke)
         return read.nodes
     }

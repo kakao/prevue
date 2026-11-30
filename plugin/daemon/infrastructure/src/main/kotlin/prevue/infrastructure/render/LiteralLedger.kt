@@ -2,6 +2,7 @@ package prevue.infrastructure.render
 
 import java.lang.reflect.InvocationTargetException
 import java.util.WeakHashMap
+import prevue.application.lang.runCatchingCancellable
 
 internal class LiteralLedger {
     private val values = LinkedHashMap<String, LinkedHashMap<String, Any>>()
@@ -43,7 +44,7 @@ internal class LiteralLedger {
     }
 
     private fun classOrNull(owner: String, loader: ClassLoader): Class<*>? =
-        runCatching { Class.forName(owner, true, loader) }.getOrElse { if (it is ClassNotFoundException) null else throw it }
+        runCatchingCancellable { Class.forName(owner, true, loader) }.getOrElse { if (it is ClassNotFoundException) null else throw it }
 
     private companion object {
         const val LIVE_LITERAL_KT = "androidx.compose.runtime.internal.LiveLiteralKt"

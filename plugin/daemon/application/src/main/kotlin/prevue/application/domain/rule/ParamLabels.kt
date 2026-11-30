@@ -1,5 +1,7 @@
 package prevue.application.domain.rule
 
+import prevue.application.lang.runCatchingCancellable
+
 object ParamLabels {
     const val MAX_LENGTH = 24
 
@@ -15,7 +17,7 @@ object ParamLabels {
 
     private fun label(value: Any): String? {
         if (value !is Enum<*> && value !is Number && value !is Boolean && value !is Char && value !is CharSequence) return null
-        val text = runCatching { value.toString() }.getOrNull() ?: return null
+        val text = runCatchingCancellable { value.toString() }.getOrNull() ?: return null
         return text.takeIf { it.isNotBlank() && it.length <= MAX_LENGTH && it == it.trim() && it.none(::unprintable) && !INDEX.matches(it) }
     }
 }

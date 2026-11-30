@@ -34,4 +34,12 @@ class BoardTest {
         val done = c.record(1, drawn(0))
         assertNull(done.pending); assertTrue(done.fresh(1))
     }
+
+    @Test fun `숨은 사이에 취소된 쓰기는 쓰는 중 표시만 지운다`() {
+        val cancelled = CompletableDeferred<CardResult>().apply { cancel() }
+        val finished = CompletableDeferred<CardResult>().apply { complete(drawn(1)) }
+        val settled = Board.open(File("A.kt"), specs, 0).begin(0, 0, cancelled).begin(1, 0, finished).settled()
+        assertNull(settled.cards[0].pending); assertNull(settled.cards[0].result)
+        assertNull(settled.cards[1].pending); assertTrue(settled.cards[1].fresh(0))
+    }
 }

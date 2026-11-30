@@ -2,6 +2,7 @@ package prevue.infrastructure.compile
 
 import java.io.File
 import prevue.application.domain.model.isUnder
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.json.Json
 
 internal class KeptModule(
@@ -53,7 +54,7 @@ internal class KeptOverlay(val toolchain: String, val modules: Map<String, KeptM
     companion object {
         const val FORMAT = 1L
 
-        fun read(file: File): KeptOverlay? = runCatching {
+        fun read(file: File): KeptOverlay? = runCatchingCancellable {
             val m = Json.parse(file.readText()) as Map<*, *>
             if (m["format"] != FORMAT) return null
             KeptOverlay(m["toolchain"] as String, (m["modules"] as Map<*, *>).entries.associate { (k, v) -> k as String to module(v as Map<*, *>) })

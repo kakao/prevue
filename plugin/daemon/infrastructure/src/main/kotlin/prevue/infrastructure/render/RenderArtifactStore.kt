@@ -101,7 +101,7 @@ internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispa
 
     private class Write(val done: CompletableDeferred<Map<String, Long>>, val work: () -> Map<String, Long>) {
         fun run() {
-            runCatching(work).fold(done::complete, done::completeExceptionally)
+            try { done.complete(work()) } catch (e: Throwable) { done.completeExceptionally(e) }
         }
     }
 

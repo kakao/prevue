@@ -1,0 +1,140 @@
+import { spawn, execFileSync } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import { mkdir, rm, stat, writeFile, rename } from 'node:fs/promises';
+import { createServer, request } from 'node:http';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openFile, requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DAEMONLESS = [['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery']];
+const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['system-bars', '--smoke']];
+const OWN_CHECKOUT_ONLY = ['system-bars'];
+const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
+
+const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
+const args = process.argv.slice(2);
+const option = name => {
+  const i = args.indexOf(name);
+  if (i < 0) return undefined;
+  if (!args[i + 1] || args[i + 1].startsWith('--')) usage(`${name} 에 값이 없다`);
+  return args.splice(i, 2)[1];
+};
+const ref = option('--ref');
+const runs = Number(option('--runs') ?? 1);
+const only = option('--only')?.split(',');
+if (!Number.isInteger(runs) || runs < 1) usage('--runs 는 1 이상의 정수');
+if (args.some(a => a.startsWith('--')) || args.length > 1) usage(`모르는 인자: ${args.join(' ')}`);
+const viewer = args[0];
+if (viewer) await requireDaemon(viewer);
+
+const tests = [...DAEMONLESS, ...(viewer ? DAEMON : [])].filter(([name]) => !only || only.includes(name));
+const unknown = only?.filter(name => ![...DAEMONLESS, ...DAEMON].some(([n]) => n === name));
+if (unknown?.length) usage(`모르는 테스트: ${unknown.join(', ')}`);
+if (!tests.length) usage(viewer ? '돌릴 테스트가 없다' : `${only.join(', ')} 은 데몬이 필요하다 — 뷰어 URL 을 준다`);
+
+const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+const out = join(root, '.cache/viewer-check');
+
+async function extract(rev) {
+  let sha;
+  try { sha = git('rev-parse', '--verify', '--quiet', `${rev}^{commit}`); } catch { usage(`커밋이 아니다: ${rev}`); }
+  const dir = join(out, `ref-${sha.slice(0, 12)}`);
+  if (await stat(dir).then(() => true, () => false)) return { dir, sha };
+  const part = `${dir}.part`;
+  await rm(part, { recursive: true, force: true });
+  await mkdir(part, { recursive: true });
+  const tar = `${part}.tar`;
+  execFileSync('git', ['archive', '-o', tar, sha, '--', ...ARCHIVED], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync('tar', ['-xf', tar, '-C', part], { stdio: ['ignore', 'ignore', 'inherit'] });
+  await rm(tar);
+  await rename(part, dir);
+  return { dir, sha };
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
+
+async function proxy(viewerDir, target) {
+  const upstream = new URL(target);
+  const server = createServer(async (req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const file = resolve(viewerDir, '.' + (path === '/' ? '/index.html' : path));
+      if (file.startsWith(viewerDir + '/') && (await stat(file).then(s => s.isFile(), () => false))) {
+        res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+        if (req.method === 'HEAD') res.end(); else createReadStream(file).pipe(res);
+        return;
+      }
+    }
+    const forward = request({ host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: { ...req.headers, host: upstream.host } }, answer => {
+      res.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(res);
+    });
+    res.on('close', () => forward.destroy());
+    forward.on('error', error => { if (!res.headersSent) res.writeHead(502); res.end(String(error)); });
+    req.pipe(forward);
+  });
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  return { url: `http://127.0.0.1:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+function runOnce(tree, [name, ...extra], url, log) {
+  return new Promise(done => {
+    const child = spawn(process.execPath, [join(tree, 'tests/viewer', `${name}.mjs`), ...(url ? [url] : []), ...extra], { cwd: tree, stdio: ['ignore', 'pipe', 'pipe'] });
+    let text = '';
+    child.stdout.on('data', d => { text += d; });
+    child.stderr.on('data', d => { text += d; });
+    child.on('close', async code => {
+      await writeFile(log, text);
+      const lines = text.split('\n').map(line => line.trim());
+      const failure = lines.find(line => /^(AssertionError|Error|TypeError)\b/.test(line)) ?? lines.findLast(line => line);
+      done({ ok: code === 0, code, failure: code === 0 ? '' : (failure ?? `종료 ${code}`).trim().slice(0, 140) });
+    });
+  });
+}
+
+async function suite(label, tree, url, skip = []) {
+  const results = new Map();
+  await mkdir(join(out, label), { recursive: true });
+  for (const test of tests.filter(([name]) => !skip.includes(name))) {
+    const tally = { passed: 0, failures: [] };
+    for (let i = 1; i <= runs; i++) {
+      if (url && DAEMON.includes(test)) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
+      const r = await runOnce(tree, test, DAEMON.includes(test) ? url : undefined, join(out, label, `${test[0]}-${i}.log`));
+      if (r.code === 3) { console.error(`${label} ${test[0]}: 데몬이 떠 있지 않다`); process.exit(3); }
+      if (r.ok) tally.passed++; else tally.failures.push(r.failure);
+      console.log(`${label.padEnd(10)} ${test.join(' ').padEnd(22)} ${i}/${runs} ${r.ok ? '통과' : `실패 — ${r.failure}`}`);
+    }
+    results.set(test[0], tally);
+  }
+  return results;
+}
+
+const extracted = ref && await extract(ref);
+const current = await suite('current', root, viewer);
+let base;
+let baseName;
+if (extracted) {
+  const { dir, sha } = extracted;
+  baseName = `${ref}(${sha.slice(0, 7)})`;
+  const served = viewer && await proxy(join(dir, 'plugin/viewer'), viewer);
+  try {
+    base = await suite('ref', dir, served?.url, OWN_CHECKOUT_ONLY);
+  } finally {
+    served?.close();
+    if (viewer) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
+  }
+}
+
+console.log(`\n${'테스트'.padEnd(14)} ${'지금 트리'.padEnd(10)}${base ? ` ${baseName}` : ''}`);
+for (const [name] of tests) {
+  const c = current.get(name);
+  const b = base?.get(name);
+  const mark = c.passed === runs ? '' : b && b.passed < runs ? '  ← ref도 실패' : b ? '  ← 이 트리에서만 실패' : '';
+  const against = !base ? '' : b ? ` ${b.passed}/${runs}` : ' 대조 없음';
+  console.log(`${name.padEnd(14)} ${`${c.passed}/${runs}`.padEnd(10)}${against}${mark}`);
+  for (const f of new Set(c.failures)) console.log(`${''.padEnd(14)} 지금: ${f}`);
+  for (const f of new Set(b?.failures ?? [])) console.log(`${''.padEnd(14)} ref : ${f}`);
+}
+console.log(`로그: ${out}`);
+process.exit([...current.values()].every(t => t.passed === runs) ? 0 : 1);

@@ -49,6 +49,12 @@ class Slop(unittest.TestCase):
         self.assertEqual(rules("fun f() {\n    val r = runCatching { close() }\n}"), [])
         self.assertEqual(rules("fun f() = g(\n    runCatching { x }.getOrNull(),\n)"), [])
 
+    def test_꼬리_없는_runCatchingCancellable(self):
+        self.assertEqual(rules("fun f() {\n    runCatchingCancellable { close() }\n}"), ["slop/bare-runCatching"])
+        self.assertEqual(rules("fun f() {\n    runCatchingCancellable { close() }.getOrNull()\n}"), ["slop/bare-runCatching"])
+        self.assertEqual(rules("fun f() {\n    runCatchingCancellable { close() }.onFailure { log(it) }\n}"), [])
+        self.assertEqual(rules("fun f() = runCatchingCancellable { x }.getOrNull()"), [])
+
     def test_줄_중간의_runCatching_도_문장이면_잡는다(self):
         self.assertEqual(rules("fun f() {\n    listeners.forEach { runCatching { it(ev) } }\n}"), ["slop/bare-runCatching"])
         self.assertEqual(rules("fun f() {\n    for (x in xs) runCatching { x.close() }\n}"), ["slop/bare-runCatching"])

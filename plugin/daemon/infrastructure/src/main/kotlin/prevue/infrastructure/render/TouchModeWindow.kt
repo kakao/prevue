@@ -4,6 +4,7 @@ import android.view.IWindowSession
 import android.view.WindowManagerGlobal
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
+import prevue.application.lang.runCatchingCancellable
 
 /**
  * 인터랙티브 창을 처음부터 터치 모드로 붙인다.
@@ -40,7 +41,7 @@ internal object TouchModeWindow {
             block() to null
         } finally {
             // 못 되돌리면 뒤의 정적 렌더까지 터치 모드로 붙는다 — 렌더 결과를 가리지 않게 삼키되 남긴다
-            runCatching { session.set(null, original) }.onFailure { System.err.println("[prevue] 창 세션을 되돌리지 못했다 — 정적 렌더도 터치 모드로 붙는다: $it") }
+            runCatchingCancellable { session.set(null, original) }.onFailure { System.err.println("[prevue] 창 세션을 되돌리지 못했다 — 정적 렌더도 터치 모드로 붙는다: $it") }
         }
     }
 }
