@@ -85,7 +85,7 @@ squash 커밋 제목 끝의 `(#N)`과 `[Unreleased]`에 걸린 링크만 본다 
    `![Prevue 0.21 — Kotlin Multiplatform, in your browser](https://raw.githubusercontent.com/kakao/prevue/v0.21.0/assets/release-0.21.0.png)`
    주소는 **그 판의 태그**에 고정한다 — Release 본문은 저장소 상대 경로를 풀지 못하고, `main`에 걸면 나중에 그림이 바뀔 때 지난 노트도 바뀐다. 태그는 5단계에서 생기니 그 전까지는 CHANGELOG에서 그림이 깨져 보인다. 그림은 릴리즈 전에 PR로 넣는다(버전 커밋이 바꾸는 파일 밖이다) — 만드는 법은 `tools/release-hero/README.md`.
 2. **요약 문단** — 두세 문장. 이 판에서 사용자가 새로 할 수 있게 된 것을 먼저(축이 둘이면 한 문장씩), 나머지 무게를 한 문장으로. 히어로 그림이 있으면 그 제목을 문단 맨 앞에 굵게 둘 수 있다(`**See what it's made of. See where it fits.** Point at an element and …`).
-3. **주제별 `###` 절** — 무엇을 할 수 있게 됐나로 묶는다. 절 이름은 판마다 정하고(`### See where it fits` · `### Kotlin Multiplatform`), 고친 것은 주제 절들 뒤 `### Fixes`로 모은다. 절 순서는 주제 절들 → `### Fixes`(맨 끝)다. 감사는 따로 절을 두지 않고 항목 끝의 멘션이 맡는다 — 누가 무엇을 했는지 그 변화 옆에서 보인다.
+3. **주제별 `###` 절** — 무엇을 할 수 있게 됐나로 묶는다. 절 이름은 판마다 정하고(`### See where it fits` · `### Kotlin Multiplatform`), 고친 것은 주제 절들 뒤 `### Fixes`로 모은다. 절 순서는 주제 절들 → `### Fixes`(맨 끝)다.
    - **절 머리는 그림 한 장 — 있을 때만.** 절 머리에 문단을 두지 않는다 — 무엇이 되나 · 조건 · 사용자가 할 일은 항목이 갖는다. 그림은 그 절의 기능이 움직이는 장면(webp · gif)이고, 주소는 히어로처럼 그 판의 태그에 고정한다. 그림이 없는 절은 절 이름 아래 바로 항목이 온다.
    - **`### Fixes` 끝의 `Also:` 한 줄.** 작은 고침("항목 모양"의 끝 문단)은 줄을 따로 주지 않고 `- Also: …, and ….` 한 줄에 구절로 묶는다 — "한 변화는 한 항목"의 예외다. 작은 고침이 아닌 고침은 접지 않고 제 줄을 둔다 — 멘션 점검이 항목의 `[#N]` 링크와 끝의 멘션에 기댄다.
      ``- Also: `next` and `then` use the `prevue` that answered, and Original size keeps its aspect ratio.``
