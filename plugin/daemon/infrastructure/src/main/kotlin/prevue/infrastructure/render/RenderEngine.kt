@@ -38,7 +38,7 @@ internal class RenderEngine(
     override val outDir: File,
     dispatchers: PrevueDispatchers,
     private val resourceApk: File = File(spec.resourceApkPath),
-) : PreviewRenderer, LiveSessionFactory, AutoCloseable {
+) : PreviewRenderer, LiveSessionFactory {
     val renderer: Renderer
     override val bootstrapMs: Long
     val negatives: ApkNegatives.Fixed?
@@ -103,9 +103,9 @@ internal class RenderEngine(
 
     internal fun preloaded(): SharedLoaders.Preloaded = loaders.preloaded(live?.task?.classLoader)
 
-    override fun codeChanged() { elements.codeChanged(); loaders.codeChanged(); outputs.afterBuild = false }
+    override suspend fun codeChanged() { elements.codeChanged(); loaders.codeChanged(); outputs.afterBuild = false }
 
-    override fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
+    override suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
         if (!preloadNext) { literals.record(owner, values); return true }
         val loader = loaders.current ?: return false
         if (runCatchingCancellable { Class.forName(owner, false, loader) }.isFailure) return false
@@ -120,7 +120,7 @@ internal class RenderEngine(
 
     override fun dropLiterals(owners: Collection<String>) = literals.drop(owners)
 
-    override fun buildChanged() {
+    override suspend fun buildChanged() {
         elements.codeChanged()
         loaders.buildChanged()
         outputs.afterBuild = true
@@ -247,7 +247,7 @@ internal class RenderEngine(
         }
     }
 
-    private fun countTask() {
+    private suspend fun countTask() {
         val fresh = preloadNext && loaders.currentEmpty
         if (fresh) loaders.claimedForNewGeneration()
         val now = loaderCount.value
@@ -382,11 +382,13 @@ internal class RenderEngine(
         l.lease.releaseQuietly()
     }
 
-    override fun close() {
+    suspend fun close() {
         try { disposeLive() } finally {
             try { artifacts.close() } finally { if (lostThread == null) { loaders.close(); renderer.close() } }
         }
     }
+
+    fun closeUnstarted() = try { artifacts.closeUnstarted() } finally { loaders.closeUnstarted(); renderer.close() }
 
     private data class LoaderCount(val gen: Int, val tasks: Int)
 

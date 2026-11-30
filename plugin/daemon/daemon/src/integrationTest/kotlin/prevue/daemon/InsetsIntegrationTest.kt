@@ -71,7 +71,7 @@ internal abstract class InsetsRenderChecks {
     }
 
     @AfterAll fun down() {
-        runCatching { engine.close() }
+        runCatching { runBlocking { engine.close() } }
         runCatching { compiler.close() }
         out.deleteRecursively()
         PearlFixture.stopGradle(fixtureDir)

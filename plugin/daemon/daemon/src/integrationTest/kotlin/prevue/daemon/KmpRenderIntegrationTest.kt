@@ -84,7 +84,7 @@ class KmpRenderIntegrationTest {
 
     @AfterAll fun down() {
         scope.cancel()
-        runCatching { engine.close() }; runCatching { compiler.close() }
+        runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
         out.deleteRecursively(); PearlFixture.stopGradle(PearlKmpFixture.dir)
     }
 

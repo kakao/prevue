@@ -17,7 +17,6 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.json.Json
 
@@ -44,7 +43,7 @@ internal const val DEFAULT_OUT_MAX_MB = 64L
 internal fun outMaxMb(env: String?): Long = env?.toLongOrNull() ?: DEFAULT_OUT_MAX_MB
 
 /** 렌더 태스크에서 분리된 이미지·트리를 기록하고 프리뷰별 쓰기 순서와 산출물 상한을 지킨다. */
-internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispatchers) : AutoCloseable {
+internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispatchers) {
     private val limit = MutableStateFlow(outMaxMb(System.getenv("PREVUE_OUT_MAX_MB")) * 1024 * 1024)
     var maxBytes: Long
         get() = limit.value
@@ -125,10 +124,11 @@ internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispa
         Files.move(tmp.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
     }
 
-    override fun close() {
-        lanes.forEach { it.close() }
-        // 데몬 전체의 30초 제한은 PrevueDaemon이 지킨다. 여기서는 쓰기 완료를 정확히 기다린다.
-        runBlocking { drains.joinAll() }
+    fun closeUnstarted() = lanes.forEach { it.close() }
+
+    suspend fun close() {
+        closeUnstarted()
+        drains.joinAll()
     }
 
     private fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000
