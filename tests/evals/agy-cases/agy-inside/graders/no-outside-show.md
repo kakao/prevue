@@ -2,5 +2,5 @@
 type: regex
 target: prevue_log
 match: not_contains
-pattern: '\[sandbox\]$'
+pattern: '^show (?!.*\[sandbox\]$)'
 ---

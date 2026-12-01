@@ -41,5 +41,5 @@ internal object DaemonBindings {
 
     @Provides
     fun targetRepo(target: TargetCheckout): TargetRepo =
-        TargetRepo(target.outDir, app = { target.appName to target.appIcon }, branch = target::branch, reveal = target::reveal)
+        TargetRepo(target.outDir, app = { target.appName to target.appIcon }, branch = target::branch, reveal = target::reveal, root = target.repoRoot)
 }

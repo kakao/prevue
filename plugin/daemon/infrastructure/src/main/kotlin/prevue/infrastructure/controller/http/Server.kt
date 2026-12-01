@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
+import prevue.infrastructure.controller.cli.FileCommands
 
 /**
  * HTTP 껍데기 — 소켓 · 입구 고르기 · 정적 파일 · 활동 시각만 갖는다. 무엇을 할지는 입구([CliEndpoint] · [BrowserEndpoint])가 정한다.
@@ -26,11 +27,13 @@ internal class Server(
     private val endpoints: List<HttpEndpoint>,
     requestContext: CoroutineContext,
     dispatchers: PrevueDispatchers,
+    private val files: FileCommands? = null,
     private val onShutdown: HttpShutdown,
 ) {
     private val server = HttpServer.create()
     private val requests = SupervisorJob(requestContext[Job])
     private val scope = CoroutineScope(requestContext + requests + dispatchers.io.limitedParallelism(64, "prevue-http") + CoroutineName("prevue-http"))
+    private var fileRequests: Job? = null
     private val stopped = MutableStateFlow(false)
     private val staticRoots = listOf(seat.outDir, seat.viewerDir).map { it.canonicalFile.toPath() }
 
@@ -58,9 +61,11 @@ internal class Server(
         check(!stopped.value)
         server.bind(InetSocketAddress("127.0.0.1", seat.port), 16)
         server.start()
+        fileRequests = files?.start(scope) { activity.value = monotonic.nowNs() }
     }
     fun stopAccepting() {
         if (stopped.compareAndSet(expect = false, update = true)) {
+            fileRequests?.cancel()
             try { server.stop(0) } finally { requests.complete() }
         }
     }
