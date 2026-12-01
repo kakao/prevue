@@ -11,6 +11,10 @@ python3 ~/.claude/skills/review/scripts/review_tier.py --range <merge-base SHA>.
 test -f ~/.codex/skills/review/scripts/review_tier.py     # 실패하면 review 스킬이 없다 — 건너뛴다
 python3 ~/.codex/skills/review/scripts/review_tier.py --range <merge-base SHA>..<끝 커밋> --config dev-skills-src/review.md [--recheck]
 <!-- /only -->
+<!-- only:agy -->
+test -f ~/.gemini/antigravity-cli/skills/review/scripts/review_tier.py
+python3 ~/.gemini/antigravity-cli/skills/review/scripts/review_tier.py --range <merge-base SHA>..<끝 커밋> --config dev-skills-src/review.md [--recheck]
+<!-- /only -->
 ```
 
 - **`test -f`가 실패하면** `review` 스킬이 없는 환경이다 — 건너뛰고 "독립 리뷰 없음"을 적는다. **있는데 리뷰어를 띄울 수 없으면 멈춘다** — 자기 diff를 다시 읽는 것으로 대신하지 않는다.
@@ -27,6 +31,9 @@ python3 ~/.codex/skills/review/scripts/review_tier.py --range <merge-base SHA>..
 - 일반 협업 도구만 있으면 그 TOML의 `developer_instructions`를 위임 프롬프트 앞에 넣고 `fork_turns: "none"`과 그 TOML의 `model` · `model_reasoning_effort` 값으로 띄운다 — 등급 이름은 effort 값이 아니다.
 - 그 모델 · effort를 지원하지 않으면 지원되는 가장 가까운 값으로 띄우고, 요청 값과 실제 값을 PR 본문의 "꼭 봐 주세요"에 적는다. 적용 절은 원래 등급의 지시 그대로 둔다.
 - **협업 도구 자체가 없으면 멈춘다** — 독립 리뷰를 못 했다고 보고하고, 자기 diff를 다시 읽는 것으로 리뷰를 대신하지 않는다.
+<!-- /only -->
+<!-- only:agy -->
+하네스 플러그인에 등록된 `reviewer-<등급>`을 이름으로 지정해 서브에이전트에 맡긴다. 세 등급은 메인 모델을 상속하고, 리뷰에서 적용할 절은 각 리뷰어 정의가 정한다.
 <!-- /only -->
 
 리뷰어에게는 리뷰 규약 `dev-skills-src/review.md`와 코딩 표준 `dev-skills-src/coding.md`의 경로, 기준(`origin/develop`과의 merge-base) · 끝 커밋을 SHA로, 분류기의 근거, 계획과 성공 기준, 지금까지의 확인 기록을 넘긴다. 린트 결과는 넘기지 않는다 — 리뷰는 린트를 통과한 diff를 받는다. 수정을 확인받는 경우라면 직전 리뷰 결과(화면 확인 결함이나 CI 실패 요지면 그것)와 수정 기준 커밋도 넘긴다.

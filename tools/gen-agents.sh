@@ -1,12 +1,12 @@
 #!/bin/sh
 # 원본 한 벌에서 에이전트별 생성물을 만든다. 원본은 셋이다.
 #   skills-src/      → plugin/skills/claude/ · plugin/skills/codex/ · plugin/skills/agy/   제품 — 플러그인에 실려 Prevue 사용자에게 간다
-#   dev-skills-src/  → .claude/skills/ · .agents/skills/ 이 저장소를 개발할 때만 — 플러그인에 싣지 않는다(implement · release)
+#   dev-skills-src/  → .claude/skills/ · .agents/skills/ · .agent/skills/   이 저장소를 개발할 때만 쓴다(implement · release)
 #   AGENTS.md        → CLAUDE.md                          세션 규칙 — Codex 는 원본을, Claude Code 는 생성물을 읽는다
 # 손으로 여러 벌을 고치면 공통 내용이 조용히 어긋난다. 원본은 여기 하나고, 나머지는 생성물이다.
 #
 # 스킬 폴더 아래의 .md 는 SKILL.md 든 하위 문서(implement/tools/*.md)든 모두 에이전트마다 만든다 — 하위 문서에도 에이전트별 구간이 있다.
-# agy 몫은 제품 스킬에만 있다 — 이 저장소의 개발은 Claude Code · Codex 로 한다.
+# agy는 이름이 같으면 .agents/skills/보다 .agent/skills/를 우선하고, Codex는 .agent/skills/를 읽지 않는다(2026-12-01 임시 저장소 실측).
 #
 # 원본에서 한 에이전트에만 줄 구간은 제 줄에 놓인 표시로 감싼다.
 #   <!-- only:claude -->  …  <!-- /only -->
@@ -54,15 +54,11 @@ out_dir() {
     skills-src:agy) echo plugin/skills/agy ;;
     dev-skills-src:claude) echo .claude/skills ;;
     dev-skills-src:codex) echo .agents/skills ;;
+    dev-skills-src:agy) echo .agent/skills ;;
   esac
 }
 SRCS="skills-src dev-skills-src"
-agents() {
-  case "$1" in
-    skills-src) echo claude codex agy ;;
-    *) echo claude codex ;;
-  esac
-}
+AGENTS="claude codex agy"
 
 # docs <디렉터리> — 그 아래 스킬 폴더들의 .md 를 상대 경로로. 바로 아래의 .md(review.md 같은 규약 문서)는 스킬이 아니다.
 # 파이프 대신 명령 치환으로 받는다 — while 서브셸에서는 DIFF=1 이 사라져 점검이 조용히 통과한다.
@@ -75,7 +71,7 @@ if [ "${1:-}" = "--check" ]; then
   T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
   DIFF=0
   for R in $SRCS; do
-    for A in $(agents "$R"); do
+    for A in $AGENTS; do
       D="$(out_dir "$R" "$A")"
       for F in $(docs "$R"); do
         # 임시 파일은 원본 경로째 둔다 — 스킬 이름만으로 지으면 하위 문서끼리 겹친다.
@@ -102,7 +98,7 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 for R in $SRCS; do
-  for A in $(agents "$R"); do
+  for A in $AGENTS; do
     D="$(out_dir "$R" "$A")"
     for F in $(docs "$R"); do
       mkdir -p "$(dirname "$D/$F")"
@@ -114,4 +110,4 @@ for R in $SRCS; do
   done
 done
 gen claude AGENTS.md CLAUDE.md
-echo "plugin/skills/claude/ · plugin/skills/codex/ · plugin/skills/agy/ · .claude/skills/ · .agents/skills/ · CLAUDE.md 를 만들었다"
+echo "plugin/skills/claude/ · plugin/skills/codex/ · plugin/skills/agy/ · .claude/skills/ · .agents/skills/ · .agent/skills/ · CLAUDE.md 를 만들었다"
