@@ -7,6 +7,7 @@ import { transition, transitioning } from './runtime/motion';
 import { store } from './runtime/store';
 import { daemonText, phrase } from './runtime/strings';
 import type { Preparation } from './preparation/PreparationScreen';
+import { insetScopeChanged, pickCleared, receiveDecision, resizeStatusOf, statusHeld, transitionOf, type ResizeStatus } from './session-decision';
 import type { ViewerState } from './state';
 import { frameOf, type Workspace } from './workspace/focus';
 import { clearPick } from './workspace/point';
@@ -21,14 +22,7 @@ let workspace: Workspace;
  * 크기를 바꾸는 동안 툴바 알약을 그대로 둔다 — 새 크기의 스트림이 붙기 전까지 오는 상태(바쁨 · 옛 스트림)는 바뀌는 중의 것이다.
  * 알약은 React 의 StatusPill 이 그리고, 여기서는 그 상태를 그릴지만 정한다.
  */
-let resizeStatus: { id: string; stream: string | null; image: string } | null = null;
-function statusHeld(s: ViewerState) {
-  if (resizeStatus && !s.error && s.screen === 'focus' && s.focus?.previewId === resizeStatus.id) {
-    if (s.busy || !s.focus.streamUrl || (s.focus.streamUrl === resizeStatus.stream && s.focus.imageUrl === resizeStatus.image)) return true;
-  }
-  resizeStatus = null;
-  return false;
-}
+let resizeStatus: ResizeStatus | null = null;
 
 /**
  * 보드 스크롤 자리 — 파일(탭)마다. 한 장에 갔다 오면 들어갔던 카드가 그 자리에 있어야 줄어드는 그림이 돌아갈 곳이 보이고,
@@ -63,52 +57,39 @@ export function drawScreens(s: ViewerState) {
 
 let draw = (_: ViewerState) => {};
 
-const tabOf = (st: ViewerState) => { const t = (st.tabs || []).find(t => t.active); return t ? t.key : null; };
-/** 옛 레일에서 본 방향 — 아래면 1. 새로 연 탭은 맨 아래에 붙고, 닫혀서 옮긴 것도 옛 레일의 자리로 견준다. */
-function tabDir(prev: ViewerState, from: string | null, to: string | null) {
-  const at = (k: string | null) => { const i = prev.tabs.findIndex(t => t.key === k); return i < 0 ? prev.tabs.length : i; };
-  return Math.sign(at(to) - at(from));
-}
-
-/** 인셋 영역 보기가 사는 범위 — 탭 · 카드의 인터랙티브 한 번. 크기 · 자세 · 소스 저장은 넘어가고, 벗어나면 끈다. 새로고침은 저장소째 사라진다. */
-const insetScope = (st: ViewerState | null) => st?.screen === 'focus' && st.focus?.interactive ? `${tabOf(st)} ${st.board?.focus ?? ''} ${st.focus.previewId}` : null;
-
 /** 상태 하나를 그린다. 같은 version 이거나 옛것이면 버린다. 화면 전환 중에 온 것은 전환이 끝나면 마지막 것만 그린다. */
 let held = false;
 function apply(s: ViewerState) {
   if (store.st && s.version <= store.st.version) return;
   const prev = store.st;
-  if (prev?.focus?.interactive && s.focus?.interactive && prev.focus.previewId === s.focus.previewId && JSON.stringify(prev.focus.size) !== JSON.stringify(s.focus.size)) {
-    resizeStatus = { id: s.focus.previewId, stream: prev.focus.streamUrl, image: prev.focus.imageUrl };
-  }
+  resizeStatus = resizeStatusOf(prev?.focus, s.focus) ?? resizeStatus;
   store.st = s;
-  if (insetScope(prev) !== insetScope(s)) insetOverlayView.set({ on: false });
+  if (insetScopeChanged(prev, s)) insetOverlayView.set({ on: false });
   if (transitioning()) { held = true; return; }
-  const from = prev && prev.screen, to = s.screen;
-  const tabMoved = prev && tabOf(prev) && tabOf(s) && tabOf(prev) !== tabOf(s);
-  if (prev && (tabMoved || from !== to || (prev.board && s.board && prev.board.focus !== s.board.focus && to === 'focus'))) clearPick();
+  const decision = transitionOf(prev, s);
+  if (pickCleared(prev, s, decision)) clearPick();
   const release = () => { if (held) { held = false; draw(store.st!); } };
   const now = () => store.st!;
   // 탭을 옮겼다 — 보드가 레일의 바탕이 미끄러지는 쪽(위 · 아래)으로 10px 밀리며 엇갈려 바뀐다. 화면 높이만큼의 슬라이드가 아니라 "그쪽으로 넘어갔다"는 암시다.
   // 위의 탭과 아래 내용이 같은 시간 · 이징으로 한 몸처럼 움직인다. 한 장에서 옮겨도 그 탭의 보드로 간다.
-  if (tabMoved) {
+  if (decision.kind === 'tab') {
     const root = document.documentElement;
-    root.style.setProperty('--tab-dir', String(tabDir(prev!, tabOf(prev!), tabOf(s))));
+    root.style.setProperty('--tab-dir', String(decision.direction));
     root.classList.add('vt-tab');
     transition(() => draw(now()), release);
     setTimeout(() => root.classList.remove('vt-tab'), 500);
   }
   // 작업 공간 여닫기 — 카드 틀이 캔버스로 커지고 캔버스 틀이 카드로 줄어든다(focus.ts 틀 모프). 그 카드가 화면 밖이면 페이드와 강조.
-  else if (from === 'board' && to === 'focus') {
+  else if (decision.kind === 'morph-in') {
     const src = s.board ? frameOf(cardStage(cardAt(s.board.focus))) : null;
     transition(() => { draw(now()); workspace.morphIn(src); }, release, { workspace: true });
   }
-  else if (from === 'focus' && to === 'board') {
+  else if (decision.kind === 'morph-out') {
     let card: HTMLElement | null = null;
     workspace.morphOut(() => draw(now()), release, () => cardStage(card = now().screen === 'board' ? returnCard(now().board!.focus) : null), () => ringCard(card),
       () => now().screen === 'board');
   }
-  else if (from === 'focus' && to === 'focus' && prev!.board && s.board && prev!.board.focus !== s.board.focus) transition(() => draw(now()), release, { workspace: true });
+  else if (decision.kind === 'crossfade') transition(() => draw(now()), release, { workspace: true });
   else draw(s);
 }
 
@@ -132,7 +113,6 @@ const lostView = () => { preparation?.fail(phrase('prep.lost')); setStatus(phras
 // 같은 자리에 뜬 새 데몬이 그림을 다 그리면 그때 새로 연다. 새 데몬은 상태 번호가 아니라 boot 로 알아본다 — 번호는 데몬마다 0부터 센다.
 const RESTART_WAIT_MS = 60000;
 let restarting = false, restartTimer = 0, reattachTimer = 0, boot: string | undefined | null = null;
-const settled = (s: ViewerState) => !s.busy && !(s.board?.groups || []).some(g => g.cards.some(c => !c.rendered));
 function restart() {
   restarting = true;
   connection('restarting');
@@ -140,14 +120,15 @@ function restart() {
   restartTimer = window.setTimeout(lostView, RESTART_WAIT_MS);
 }
 function receive(s: ViewerState) {
-  if (restarting) {
-    if (s.boot === boot) return;
+  const decision = receiveDecision(s, boot, restarting);
+  if (decision === 'ignore') return;
+  if (decision === 'reattach-wait' || decision === 'reattach-reload') {
     // 새 데몬이 붙었다 — 다 그리면 새로 연다. 끝내 다 그리지 못해도 기다림은 한 번 더까지만, 그 뒤엔 그대로 연다
     if (!reattachTimer) { clearTimeout(restartTimer); reattachTimer = window.setTimeout(() => location.reload(), RESTART_WAIT_MS); }
-    if (settled(s)) location.reload();
+    if (decision === 'reattach-reload') location.reload();
     return;
   }
-  if (boot && s.boot !== boot) { location.reload(); return; }   // 숨어 있던 사이 데몬이 바뀌었다
+  if (decision === 'reload') { location.reload(); return; }   // 숨어 있던 사이 데몬이 바뀌었다
   boot = s.boot;
   apply(s);
 }
@@ -169,7 +150,12 @@ export function startViewer({ workspace: ws, render, onConnection, onPreviewFile
   prepared?: Preparation | null;
 }) {
   workspace = ws;
-  draw = s => { leaveBoard(s); render(s, statusHeld(s)); };
+  draw = s => {
+    leaveBoard(s);
+    const holdStatus = statusHeld(s, resizeStatus);
+    if (!holdStatus) resizeStatus = null;
+    render(s, holdStatus);
+  };
   connection = onConnection;
   preparation = prepared;
   connect({

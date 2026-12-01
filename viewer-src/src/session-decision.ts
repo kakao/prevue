@@ -1,0 +1,57 @@
+import type { Focus, ViewerState } from './state';
+
+const tabOf = (s: ViewerState) => (s.tabs || []).find(tab => tab.active)?.key ?? null;
+
+type Transition =
+  | { kind: 'tab'; direction: number }
+  | { kind: 'morph-in' | 'morph-out' | 'crossfade' | 'draw' };
+
+export function transitionOf(prev: ViewerState | null, next: ViewerState): Transition {
+  if (!prev) return { kind: 'draw' };
+  const fromTab = tabOf(prev), toTab = tabOf(next);
+  if (fromTab && toTab && fromTab !== toTab) {
+    const index = prev.tabs.findIndex(tab => tab.key === toTab);
+    const fromIndex = prev.tabs.findIndex(tab => tab.key === fromTab);
+    const toIndex = index < 0 ? prev.tabs.length : index;
+    return { kind: 'tab', direction: Math.sign(toIndex - fromIndex) };
+  }
+  if (prev.screen === 'board' && next.screen === 'focus') return { kind: 'morph-in' };
+  if (prev.screen === 'focus' && next.screen === 'board') return { kind: 'morph-out' };
+  if (prev.screen === 'focus' && next.screen === 'focus' && prev.board && next.board && prev.board.focus !== next.board.focus) {
+    return { kind: 'crossfade' };
+  }
+  return { kind: 'draw' };
+}
+
+export function pickCleared(prev: ViewerState | null, next: ViewerState, transition: Transition): boolean {
+  return prev !== null && (prev.screen !== next.screen || transition.kind === 'tab' || transition.kind === 'crossfade');
+}
+
+const insetScope = (s: ViewerState | null) =>
+  s?.screen === 'focus' && s.focus?.interactive ? `${tabOf(s)} ${s.board?.focus ?? ''} ${s.focus.previewId}` : null;
+
+export function insetScopeChanged(prev: ViewerState | null, next: ViewerState): boolean {
+  return insetScope(prev) !== insetScope(next);
+}
+
+export type ResizeStatus = { id: string; stream: string | null; image: string };
+
+export function resizeStatusOf(before: Focus | null | undefined, after: Focus | null): ResizeStatus | null {
+  if (!before?.interactive || !after?.interactive || before.previewId !== after.previewId) return null;
+  if (JSON.stringify(before.size) === JSON.stringify(after.size)) return null;
+  return { id: after.previewId, stream: before.streamUrl, image: before.imageUrl };
+}
+
+export function statusHeld(s: ViewerState, resize: ResizeStatus | null): boolean {
+  if (!resize || s.error || s.screen !== 'focus' || s.focus?.previewId !== resize.id) return false;
+  return s.busy || !s.focus.streamUrl || (s.focus.streamUrl === resize.stream && s.focus.imageUrl === resize.image);
+}
+
+export function receiveDecision(s: ViewerState, boot: string | null | undefined, restarting: boolean) {
+  if (restarting) {
+    if (s.boot === boot) return 'ignore';
+    const settled = !s.busy && !(s.board?.groups || []).some(group => group.cards.some(card => !card.rendered));
+    return settled ? 'reattach-reload' : 'reattach-wait';
+  }
+  return boot && s.boot !== boot ? 'reload' : 'apply';
+}
