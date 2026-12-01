@@ -57,13 +57,16 @@ public object EntryBindings {
         hooks.onShutdown()
     }
 
+    @Provides
+    internal fun fileCommands(
+        target: TargetRepo, seat: HttpSeat, cli: CliEndpoint, clock: Clock, dispatchers: PrevueDispatchers, log: EntryLog,
+    ): FileCommands {
+        val home = Path.of(System.getenv("PREVUE_HOME")?.takeUnless(String::isEmpty) ?: "${System.getProperty("user.home")}/.prevue")
+        return FileCommands(target.root, home, seat.port, cli, clock, dispatchers, log)
+    }
+
     @Provides @SingleIn(AppScope::class)
     internal fun server(
         endpoints: Set<HttpEndpoint>, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
-        target: TargetRepo, cli: CliEndpoint, clock: Clock,
-    ): Server {
-        val home = Path.of(System.getenv("PREVUE_HOME")?.takeUnless(String::isEmpty) ?: "${System.getProperty("user.home")}/.prevue")
-        val files = target.root?.let { FileCommands(it, home, seat.port, cli, clock) }
-        return Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, files, shutdown)
-    }
+    ): Server = Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
 }

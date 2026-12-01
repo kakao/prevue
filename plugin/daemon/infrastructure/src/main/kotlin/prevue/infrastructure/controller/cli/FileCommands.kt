@@ -6,6 +6,7 @@ import java.nio.channels.Channels
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import java.nio.file.NoSuchFileException
 import java.nio.file.SecureDirectoryStream
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.READ
@@ -14,53 +15,65 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.attribute.BasicFileAttributeView
 import java.nio.file.attribute.FileTime
-import prevue.application.port.Clock
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import prevue.application.lang.runCatchingCancellable
+import prevue.application.port.Clock
+import prevue.application.port.PrevueDispatchers
+import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.json.string
 import prevue.infrastructure.json.strings
 
 internal class FileCommands(
-    private val root: File,
-    private val home: Path,
+    root: File?,
+    home: Path,
     private val port: Int,
     private val endpoint: CliEndpoint,
     private val clock: Clock,
+    private val dispatchers: PrevueDispatchers,
+    private val log: EntryLog,
 ) {
-    private val project = root.canonicalFile.toPath()
-    private val projectKey = project.toString().replace('/', '_').removePrefix("_")
-    private val folder = home.resolve("agy").resolve(MessageDigest.getInstance("SHA-256")
-        .digest(project.toString().toByteArray()).joinToString("") { "%02x".format(it) })
+    private val project = root?.canonicalFile?.toPath()
+    private val folder = project?.let {
+        val hash = MessageDigest.getInstance("SHA-256").digest(it.toString().encodeToByteArray())
+        home.resolve("agy").resolve(hash.joinToString("") { byte -> "%02x".format(byte) })
+    }
     private val ticket = "$port-${UUID.randomUUID()}"
     private val registration = Path.of("daemon-$ticket")
     private val pattern = Regex("request-$ticket-([a-f0-9]{32})")
-    private val recent = home.resolve("daemons").resolve("recent-$projectKey")
+    private val expiredName = Regex("(?:daemon|request|response)-$port-[a-f0-9-]{36}(?:-[a-f0-9]{32})?")
+    private val recent = project?.let {
+        val key = it.toString().replace('/', '_').removePrefix("_")
+        home.resolve("daemons").resolve("recent-$key")
+    }
 
     fun start(scope: CoroutineScope, activity: () -> Unit): Job? {
-        if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return null
-        return scope.launch {
+        val mailbox = folder?.takeIf { Files.isDirectory(it, NOFOLLOW_LINKS) } ?: return null
+        return scope.launch(dispatchers.io) {
             try {
-                Files.newDirectoryStream(folder.parent).use { parent ->
+                Files.newDirectoryStream(mailbox.parent).use { parent ->
                     if (parent is SecureDirectoryStream<Path>) {
-                        val staging = Files.createTempDirectory(folder.parent, ".processing-")
+                        val staging = Files.createTempDirectory(mailbox.parent, ".processing-")
                         try {
                             parent.newDirectoryStream(staging.fileName, NOFOLLOW_LINKS).use { privateDir ->
-                                parent.newDirectoryStream(folder.fileName, NOFOLLOW_LINKS).use { serve(it, privateDir, activity) }
+                                parent.newDirectoryStream(mailbox.fileName, NOFOLLOW_LINKS).use { serve(it, privateDir, activity) }
                             }
                         } finally {
                             Files.deleteIfExists(staging)
                         }
                     }
                 }
-            } catch (_: IOException) {
-                return@launch
+            } catch (error: IOException) {
+                log("agy 파일 요청을 받을 수 없다: $error")
             }
         }
     }
@@ -85,10 +98,13 @@ internal class FileCommands(
                         listing.asSequence().mapNotNull { pattern.matchEntire(it.fileName.toString()) }.take(available).forEach { match ->
                             val exchange = match.groupValues[1]
                             val request = Path.of(match.value)
-                            if (runCatching { dir.move(request, privateDir, request) }.isSuccess) {
-                                val body = try { runCatching { readRequest(privateDir, request) } }
-                                    finally { runCatching { privateDir.deleteFile(request) } }
-                                active += launch { runCatchingCancellable { answer(dir, exchange, body, activity) } }
+                            if (claim(dir, privateDir, request)) {
+                                val body = try { runCatchingCancellable { readRequest(privateDir, request) } }
+                                    finally { privateDir.removeFile(request) }
+                                active += launch {
+                                    try { answer(dir, exchange, body, activity) }
+                                    catch (error: IOException) { log("agy 요청에 답할 수 없다: $error") }
+                                }
                             }
                         }
                     }
@@ -96,21 +112,22 @@ internal class FileCommands(
                 }
             }
         } finally {
+            dir.removeFile(registration)
             active.forEach { it.cancel() }
-            runCatching { dir.deleteFile(registration) }
+            withContext(NonCancellable) { active.joinAll() }
         }
     }
 
     private fun discardExpired(dir: SecureDirectoryStream<Path>, now: Long) {
-        val oldExchange = Regex("(?:daemon|request|response)-$port-[a-f0-9-]{36}(?:-[a-f0-9]{32})?")
         dir.newDirectoryStream(Path.of("."), NOFOLLOW_LINKS).use { listing ->
             for (entry in listing) {
                 val path = entry.fileName
-                if (oldExchange.matches(path.toString())) {
-                    runCatching {
-                        val attributes = dir.getFileAttributeView(path, BasicFileAttributeView::class.java, NOFOLLOW_LINKS).readAttributes()
-                        if (now - attributes.lastModifiedTime().toMillis() > 180_000) dir.deleteFile(path)
-                    }
+                if (!expiredName.matches(path.toString())) continue
+                try {
+                    val attributes = dir.attributes(path)
+                    if (attributes.isRegularFile && now - attributes.lastModifiedTime().toMillis() > 180_000) dir.removeFile(path)
+                } catch (_: NoSuchFileException) {
+                    continue
                 }
             }
         }
@@ -123,26 +140,33 @@ internal class FileCommands(
         activity: () -> Unit,
     ) {
         val reply = runCatchingCancellable {
-            val operation = request.getOrThrow().string("operation").orEmpty()
-            val body = projectBody(operation, request.getOrThrow()["body"].asObject())
+            val received = request.getOrThrow()
+            val operation = received.string("operation").orEmpty()
+            val body = projectBody(operation, received["body"].asObject())
             activity()
             endpoint.repositoryCommand(operation, body).also {
                 if (operation == "show" && it.code == 200) updateRecent()
             }
         }.getOrElse { CliReply(422, mapOf("ok" to false, "error" to (it.message ?: "Invalid preview request"))) }
-        val latest = runCatching { Files.readString(recent).trim().toIntOrNull() }.getOrNull()
+        val latest = recent?.let {
+            try { Files.readString(it).trim().toIntOrNull() }
+            catch (_: IOException) { null }
+        }
         dir.publish(Path.of("response-$ticket-$exchange"), mapOf("code" to reply.code, "body" to reply.body, "recent" to latest))
     }
 
     private fun updateRecent() {
-        runCatching {
-            val temp = Files.createTempFile(recent.parent, ".prevue-recent-", null)
+        val record = recent ?: return
+        try {
+            val temp = Files.createTempFile(record.parent, ".prevue-recent-", null)
             try {
                 Files.writeString(temp, port.toString())
-                Files.move(temp, recent, ATOMIC_MOVE, REPLACE_EXISTING)
+                Files.move(temp, record, ATOMIC_MOVE, REPLACE_EXISTING)
             } finally {
                 Files.deleteIfExists(temp)
             }
+        } catch (error: IOException) {
+            log("최근 agy 데몬을 기록할 수 없다: $error")
         }
     }
 
@@ -163,22 +187,22 @@ internal class FileCommands(
             require(timeout != null && timeout in 0L..110_000L)
             body + ("files" to body.strings("files").map(::projectFile))
         }
-        else -> error("Unknown preview command")
+        else -> error("Unknown preview command: $operation")
     }
 
     private fun projectFile(value: String): String {
-        val file = project.resolve(value).toFile().canonicalFile.toPath()
-        require(file.startsWith(project) && file.toString().endsWith(".kt")) { "The preview file must be inside this project" }
+        val base = requireNotNull(project)
+        val file = base.resolve(value).toFile().canonicalFile.toPath()
+        require(file.startsWith(base) && file.toString().endsWith(".kt")) { "The preview file must be inside this project" }
         return file.toString()
     }
-
 }
 
 private const val MAX_IN_FLIGHT = 16
 private const val MAX_REQUEST_BYTES = 64 * 1024
 
 private fun readRequest(dir: SecureDirectoryStream<Path>, path: Path): Map<String, Any?> {
-    val attributes = dir.getFileAttributeView(path, BasicFileAttributeView::class.java, NOFOLLOW_LINKS).readAttributes()
+    val attributes = dir.attributes(path)
     require(attributes.isRegularFile && attributes.size() <= MAX_REQUEST_BYTES)
     val data = Channels.newInputStream(dir.newByteChannel(path, setOf(READ, NOFOLLOW_LINKS))).use { it.readNBytes(MAX_REQUEST_BYTES + 1) }
     require(data.size <= MAX_REQUEST_BYTES)
@@ -196,6 +220,28 @@ private fun SecureDirectoryStream<Path>.publish(path: Path, value: Map<String, A
         }
         move(temporary, this, path)
     } finally {
-        runCatching { deleteFile(temporary) }
+        removeFile(temporary)
     }
+}
+
+private fun claim(
+    from: SecureDirectoryStream<Path>,
+    to: SecureDirectoryStream<Path>,
+    file: Path,
+): Boolean = try {
+    if (!from.attributes(file).isRegularFile) false
+    else {
+        from.move(file, to, file)
+        true
+    }
+} catch (_: NoSuchFileException) {
+    false
+}
+
+private fun SecureDirectoryStream<Path>.attributes(path: Path) =
+    getFileAttributeView(path, BasicFileAttributeView::class.java, NOFOLLOW_LINKS).readAttributes()
+
+private fun SecureDirectoryStream<Path>.removeFile(path: Path) {
+    try { deleteFile(path) }
+    catch (_: NoSuchFileException) { return }
 }

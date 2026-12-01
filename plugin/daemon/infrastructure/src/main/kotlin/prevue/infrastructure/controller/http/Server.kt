@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
-import prevue.infrastructure.controller.cli.FileCommands
 
 /**
  * HTTP 껍데기 — 소켓 · 입구 고르기 · 정적 파일 · 활동 시각만 갖는다. 무엇을 할지는 입구([CliEndpoint] · [BrowserEndpoint])가 정한다.
@@ -27,13 +26,11 @@ internal class Server(
     private val endpoints: List<HttpEndpoint>,
     requestContext: CoroutineContext,
     dispatchers: PrevueDispatchers,
-    private val files: FileCommands? = null,
     private val onShutdown: HttpShutdown,
 ) {
     private val server = HttpServer.create()
     private val requests = SupervisorJob(requestContext[Job])
     private val scope = CoroutineScope(requestContext + requests + dispatchers.io.limitedParallelism(64, "prevue-http") + CoroutineName("prevue-http"))
-    private var fileRequests: Job? = null
     private val stopped = MutableStateFlow(false)
     private val staticRoots = listOf(seat.outDir, seat.viewerDir).map { it.canonicalFile.toPath() }
 
@@ -61,11 +58,9 @@ internal class Server(
         check(!stopped.value)
         server.bind(InetSocketAddress("127.0.0.1", seat.port), 16)
         server.start()
-        fileRequests = files?.start(scope) { activity.value = monotonic.nowNs() }
     }
     fun stopAccepting() {
         if (stopped.compareAndSet(expect = false, update = true)) {
-            fileRequests?.cancel()
             try { server.stop(0) } finally { requests.complete() }
         }
     }
@@ -75,13 +70,14 @@ internal class Server(
     private val activity = MutableStateFlow(monotonic.nowNs())
     /** NFR-6. 마지막으로 사람·에이전트가 만진 시각. 유휴 종료의 근거다. */
     val lastActivityNs: Long get() = activity.value
+    fun recordActivity() { activity.value = monotonic.nowNs() }
 
     private suspend fun route(ex: HttpExchange) {
         val path = ex.requestURI.path
         val method = ex.requestMethod
         // /daemon(살아 있나 확인)은 활동이 아니다 — prevue가 폴링하므로 이것까지 세면 유휴가 영영 안 온다.
         if (path == "/daemon") { ex.sendResponseHeaders(200, -1); ex.close(); return }
-        activity.value = monotonic.nowNs()
+        recordActivity()
         if (path == "/shutdown" && method == "POST") {
             val restart = runCatchingCancellable { ex.body()["restart"] == true }.getOrDefault(false)
             ex.json(200, mapOf("ok" to true)); onShutdown.request(restart); return
