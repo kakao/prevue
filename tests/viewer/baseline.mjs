@@ -15,14 +15,15 @@
 // 기준을 다시 잡을 때는 같은 머신·Chrome·조건에서 두 회차를 비교한다. React 이전 원값과 변동 기록은 baseline.json에 있다.
 
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir, platform, arch, cpus } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
+import { platform, arch, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { requireDaemon, toBoard } from './daemon.mjs';
+import { openChrome } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -35,7 +36,6 @@ await requireDaemon(viewer);
 const samples = Number(option('--samples', 30));
 assert(Number.isInteger(samples) && samples >= 10, '--samples는 10 이상의 정수');
 const output = resolve(option('--output', join(root, '.cache/viewer-baseline', `${Date.now()}.json`)));
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const files = async dir => (await Promise.all((await readdir(dir, { withFileTypes: true })).map(entry => {
   const path = join(dir, entry.name);
   return entry.isDirectory() ? files(path) : /\.(js|css)$/.test(entry.name) ? [path] : [];
@@ -124,13 +124,7 @@ function instrument() {
   });
 }
 
-const profile = await mkdtemp(join(tmpdir(), 'prevue-baseline-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-let chromeError;
-chrome.on('error', error => { chromeError = error; });
-let ws, initial, openedKey;
+let browser, initial, openedKey;
 const post = async (path, body = {}) => {
   const response = await fetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert(response.ok, `${path}: HTTP ${response.status}`);
@@ -139,34 +133,8 @@ const post = async (path, body = {}) => {
   return result;
 };
 try {
-  let port;
-  for (let i = 0; i < 100 && !port && !chromeError && chrome.exitCode === null && chrome.signalCode === null; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, `Chrome 실행: ${chromeError?.message || chrome.signalCode || chrome.exitCode || 'DevTools 포트 시간 초과'}`);
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
-  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 시간 초과`)); }, 30000);
-    waiting.set(n, message => { clearTimeout(timer); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const response = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
-    return response.result.value;
-  };
-  const until = async expression => {
-    for (const end = Date.now() + 30000; Date.now() < end; await pause(50)) if (await evaluate(expression)) return;
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome({ timeout: 30_000, wait: 30_000, diagnostics: null });
+  const { send, evaluate, until } = browser;
   const stateOf = async file => {
     await until(`__bench.states.some(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);
     return evaluate(`__bench.states.findLast(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);
@@ -244,14 +212,8 @@ try {
     console.error('기준선 상한 통과');
   }
 } finally {
-  ws?.close();
-  if (!chromeError && chrome.exitCode === null && chrome.signalCode === null) {
-    const exited = new Promise(resolve => chrome.once('exit', resolve));
-    chrome.kill();
-    await exited;
-  }
   try {
-    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await browser?.close();
   } finally {
     if (initial) {
       await post('/viewer/exit');

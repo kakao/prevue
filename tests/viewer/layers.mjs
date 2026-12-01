@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openChrome, pause } from './browser.mjs';
 
 // 떠 있는 층(D-162) — 가리킨 결과는 그림 밖 옆의 카드가, 후보 고르기는 카드 머리에서 내려오는 팝오버가, 캡슐은 오류 · 알림만.
 // 카드의 트리 줄은 그림 클릭과 같고, 가리킨 컴포저블을 부르는 Preview 로 건너가며, Esc · 닫기 · 빈 곳 · 새 그림이면 걷힌다.
@@ -76,42 +75,12 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const profile = await mkdtemp(join(tmpdir(), 'prevue-layers-check-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(ok => setTimeout(ok, ms));
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
-  await new Promise(ok => ws.addEventListener('open', ok, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
+  browser = await openChrome({
+    diagnostics: `({errors:__errors,card:document.querySelector('.point-card')?.textContent,cap:document.querySelector('#strip').textContent,chooser:document.querySelector('#chooser').className})`,
   });
-  const send = (method, params = {}) => new Promise((ok, fail) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); fail(Error(`${method} 응답 시간 초과`)); }, 8000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? fail(Error(m.error.message)) : ok(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 5000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(50)) if (await evaluate(expression)) return;
-    console.error(await evaluate(`({errors:__errors,card:document.querySelector('.point-card')?.textContent,cap:document.querySelector('#strip').textContent,chooser:document.querySelector('#chooser').className})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate, until } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
   const mouse = async at => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }); };
   const moveTo = at => send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
@@ -371,9 +340,7 @@ try {
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(ok => chrome.exitCode !== null ? ok() : chrome.once('exit', ok));
-  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  await browser?.close();
   for (const r of streams) r.end();
   server.closeAllConnections();
   await new Promise(ok => server.close(ok));

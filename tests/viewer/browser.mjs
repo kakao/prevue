@@ -7,55 +7,71 @@ import { setTimeout as pause } from 'node:timers/promises';
 
 export { pause };
 
-export async function openChrome({ timeout = 8000, poll = 50 } = {}) {
+export async function openChrome({
+  timeout = 8000, poll = 50, wait = 5000, diagnostics = 'window.__errors',
+  retryEvaluation = false, headed = false, args = [],
+} = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
-  const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-  ], { stdio: 'ignore' });
-  let launchError;
-  const exited = new Promise(resolve => {
-    chrome.once('exit', resolve);
-    chrome.once('error', error => { launchError = error; resolve(); });
-  });
-  let socket;
-  const close = async () => {
-    socket?.close();
-    chrome.kill();
-    await exited;
-    await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-  };
+  const executable = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const sockets = new Set();
+  const stderrLimit = 8192;
+  let chrome, closed, closing, launchError, port;
+  let stderr = Buffer.alloc(0);
 
-  try {
-    let port;
-    for (let attempt = 0; attempt < 100 && !port; attempt++) {
-      if (launchError) throw launchError;
-      if (chrome.exitCode !== null || chrome.signalCode !== null) break;
-      try {
-        [port] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
-      if (!port) await pause(100);
+  const close = () => closing ??= (async () => {
+    for (const socket of sockets) socket.close();
+    if (chrome) {
+      chrome.kill();
+      const killTimer = setTimeout(() => chrome.kill('SIGKILL'), 2000);
+      try { await closed; }
+      finally { clearTimeout(killTimer); }
     }
-    if (!port) throw Error('Chrome 실행 실패');
-    const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(timeout) }).then(r => r.json());
-    socket = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-    const connected = AbortSignal.timeout(timeout);
-    await Promise.race([
-      once(socket, 'open', { signal: connected }),
-      once(socket, 'close', { signal: connected }).then(() => { throw Error('Chrome CDP 연결 종료'); }),
-    ]);
+    await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  })();
+
+  const connect = async targetId => {
+    const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(timeout) });
+    if (!response.ok) throw Error(`Chrome CDP /json/list HTTP ${response.status}`);
+    const pages = await response.json();
+    const target = pages.find(page => page.type === 'page' && (targetId === undefined || page.id === targetId));
+    if (!target?.webSocketDebuggerUrl) throw Error(`Chrome CDP 페이지 없음${targetId === undefined ? '' : ` (${targetId})`}`);
+    if (closing) throw Error('Chrome CDP 연결 종료');
+
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    sockets.add(socket);
+    socket.addEventListener('close', () => sockets.delete(socket), { once: true });
+    const handshake = new AbortController();
+    const signal = AbortSignal.any([handshake.signal, AbortSignal.timeout(timeout)]);
+    try {
+      await Promise.race([
+        once(socket, 'open', { signal }),
+        once(socket, 'error', { signal }).then(([event]) => { throw Error('Chrome CDP 연결 실패', { cause: event.error }); }),
+        once(socket, 'close', { signal }).then(() => { throw Error('Chrome CDP 연결 종료'); }),
+      ]);
+    } catch (error) {
+      socket.close();
+      if (signal.aborted) throw Error('Chrome CDP 연결 시간 초과', { cause: error });
+      throw error;
+    } finally {
+      handshake.abort();
+    }
 
     let id = 0;
     const waiting = new Map();
+    const events = new Map();
     socket.addEventListener('message', event => {
       const message = JSON.parse(event.data);
-      waiting.get(message.id)?.(message);
+      if (message.id !== undefined) waiting.get(message.id)?.(message);
+      else events.get(message.method)?.(message.params);
     });
     socket.addEventListener('close', () => {
       for (const complete of waiting.values()) complete({ error: { message: 'Chrome CDP 연결 종료' } });
+      events.clear();
     });
+    const on = (method, listener) => {
+      if (listener) events.set(method, listener);
+      else events.delete(method);
+    };
 
     const send = (method, params = {}) => new Promise((resolve, reject) => {
       if (socket.readyState !== WebSocket.OPEN) { reject(Error('Chrome CDP 연결 종료')); return; }
@@ -77,11 +93,15 @@ export async function openChrome({ timeout = 8000, poll = 50 } = {}) {
       if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
       return result.result.value;
     };
-    const until = async (expression, ms = 5000, diagnostics = 'window.__errors') => {
+    const until = async (expression, ms = wait, diagnostic = diagnostics) => {
       for (const end = Date.now() + ms; Date.now() < end; await pause(poll)) {
-        if (await evaluate(expression)) return;
+        try {
+          if (await evaluate(expression)) return;
+        } catch (error) {
+          if (!retryEvaluation || socket.readyState !== WebSocket.OPEN) throw error;
+        }
       }
-      console.error(await evaluate(diagnostics).catch(error => error.message));
+      if (diagnostic) console.error(await evaluate(diagnostic).catch(error => error.message));
       throw Error(`시간 초과: ${expression}`);
     };
     const inject = source => send('Page.addScriptToEvaluateOnNewDocument', { source });
@@ -90,10 +110,41 @@ export async function openChrome({ timeout = 8000, poll = 50 } = {}) {
       ...(clip && { clip: { ...clip, scale: 1 } }),
     })).data;
 
-    return { send, evaluate, until, inject, screenshot, close };
+    return { send, evaluate, until, on, inject, screenshot };
+  };
+
+  try {
+    chrome = spawn(executable, [
+      ...(headed ? [] : ['--headless=new', '--disable-gpu']),
+      '--no-first-run', '--no-default-browser-check', ...args,
+      `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    chrome.on('error', error => { launchError = error; });
+    closed = new Promise(resolve => chrome.once('close', resolve));
+    chrome.stderr.on('data', chunk => {
+      stderr = Buffer.concat([stderr, chunk.subarray(-stderrLimit)]).subarray(-stderrLimit);
+    });
+
+    for (let attempt = 0; attempt < 100 && !port; attempt++) {
+      if (launchError) throw launchError;
+      if (chrome.exitCode !== null || chrome.signalCode !== null) break;
+      try {
+        [port] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (!port) await pause(100);
+    }
+    if (launchError) throw launchError;
+    if (!port) throw Error(chrome.signalCode ?? (chrome.exitCode === null ? 'DevTools 포트 시간 초과' : `종료 코드 ${chrome.exitCode}`));
+    return { ...await connect(), connect, close };
   } catch (error) {
-    await close();
-    throw error;
+    const cleanupError = await close().catch(error => error);
+    const tail = stderr.toString('utf8').trim();
+    const details = [`Chrome 실행 실패 (${executable})`, error.message];
+    if (tail) details.push(`Chrome stderr:\n${tail}`);
+    if (cleanupError) details.push(`Chrome 정리 실패: ${cleanupError.message}`);
+    throw Error(details.join('\n'), { cause: error });
   }
 }
 

@@ -1,49 +1,15 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { requireDaemon, toBoard } from "./daemon.mjs";
+import { openChrome, pause } from "./browser.mjs";
 
 // 크기 전환 동안 틀 안 내용을 프레임마다 잰다. 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/content.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
-const pause = ms => new Promise(r => setTimeout(r, ms));
-const profile = await mkdtemp(join(tmpdir(), "prevue-content-check-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { await pause(100); }
-  }
-  assert(port, "Chrome 실행");
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener("open", r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 15_000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 15_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return;
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome({ timeout: 15_000, wait: 15_000, poll: 80, diagnostics: null });
+  const { send, evaluate, until } = browser;
   const check = (ok, name, detail) => { assert(ok, `${name} — ${JSON.stringify(detail)}`); checked++; console.log(`통과 ${checked}: ${name}`, detail ?? ""); };
   const click = async selector => {
     const at = await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -192,7 +158,5 @@ try {
   await until(`__store.st.screen==='board'`);
   console.log(`총 ${checked}개 통과`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once("exit", r));
-  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  await browser?.close();
 }
