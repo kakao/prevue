@@ -2,7 +2,7 @@
   "name": "prevue-viewer",
   "private": true,
   "type": "module",
-  "engines": { "node": "25.9.0" },
+  "engines": { "node": "26.13.0" },
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
