@@ -8,6 +8,9 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -30,6 +33,10 @@ class QuietFill(
     private val scope: CoroutineScope,
     @Named(QUIET) private val quietMs: Long = QUIET_MS,
 ) {
+    private val waiting = MutableStateFlow<Int?>(null)
+
+    val quietWaitGen: StateFlow<Int?> = waiting.asStateFlow()
+
     fun start() {
         scope.launch {
             ws.state.map(::roundOf).distinctUntilChanged().collectLatest { round ->
@@ -59,10 +66,10 @@ class QuietFill(
         var from = 0
         while (true) {
             val wait = quietMs - quietFor()
-            if (wait > 0) { delay(wait); continue }
+            if (wait > 0) { waitQuiet(round, wait); continue }
             when (val s = step(round, from)) {
                 Step.Done -> return
-                Step.Later -> delay(quietMs)
+                Step.Later -> waitQuiet(round, quietMs)
                 is Step.Posture -> ws.recordPosture(s.round, s.d, postureShot(s))
                 is Step.Missed -> {
                     System.err.println("[prevue] 자세 ${s.d.key} 그림을 그리지 못했다: ${s.why}")
@@ -71,6 +78,11 @@ class QuietFill(
                 is Step.Card -> from = s.next
             }
         }
+    }
+
+    private suspend fun waitQuiet(round: Round, ms: Long) {
+        waiting.value = round.gen
+        try { delay(ms) } finally { waiting.value = null }
     }
 
     private suspend fun step(round: Round, from: Int): Step = ws.exclusive { ed ->

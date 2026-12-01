@@ -16,6 +16,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import java.net.InetAddress
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +25,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import prevue.daemon.fake.Fixture
-import prevue.infrastructure.bindings.EntryHooks
 import prevue.daemon.fake.realDispatchers
 import prevue.daemon.fake.LaneSpy
 import prevue.application.port.PrevueDispatchers
@@ -36,20 +36,20 @@ class ServerTest {
 
     // ⑥ 의 절반. prevue 가 /daemon 으로 살아 있나를 폴링한다 — 이것까지 세면 유휴가 영영 안 온다.
     @Test fun `daemon 확인은 활동이 아니고 다른 요청은 활동이다`() {
-        val port = ServerSocket(0).use { it.localPort }
-        val ui = fx.entryPoints(fx.graph(hooks = EntryHooks(port)))
+        val nowNs = AtomicLong(1_000_000_000)
+        val (port, graph) = fx.served { fx.graph(hooks = it, monotonic = nowNs::get) }
+        val ui = graph.entryPoints
         val server = ui.server
-        ui.start()
         try {
             fun get(path: String) = (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).run { responseCode.also { disconnect() } }
             val t0 = server.lastActivityNs
-            Thread.sleep(5)
+            nowNs.addAndGet(5_000_000)
             assertEquals(200, get("/daemon"))
             assertEquals(t0, server.lastActivityNs)
 
-            Thread.sleep(5)
+            nowNs.addAndGet(5_000_000)
             assertEquals(200, get("/status"))
-            assertTrue(server.lastActivityNs > t0)
+            assertEquals(nowNs.get(), server.lastActivityNs)
         } finally { runBlocking { ui.stop() } }
     }
 
@@ -58,9 +58,9 @@ class ServerTest {
         val out = File(fx.root, "out-static").apply { mkdirs() }
         for (n in listOf("index.html", "a.png", "a.json", "a.js", "a.css", "a.svg", "a.bin")) File(viewer, n).writeText(n)
         File(out, "a.json").writeText("from out")
-        val port = ServerSocket(0).use { it.localPort }
-        val server = Server(SystemClocks.monotonic, HttpSeat(port, null, viewer, out), emptyList(), EmptyCoroutineContext, realDispatchers) {}
+        val server = Server(SystemClocks.monotonic, HttpSeat(0, null, viewer, out), emptyList(), EmptyCoroutineContext, realDispatchers) {}
         server.start()
+        val port = server.boundPort
         try {
             fun get(path: String) = (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).run {
                 Triple(responseCode, getHeaderField("Content-Type"), if (responseCode == 200) inputStream.use { String(it.readBytes()) } else null)
@@ -85,9 +85,9 @@ class ServerTest {
         File(fx.root, "secret.txt").writeText("SECRET")
         File(fx.root, "viewer-static-evil").mkdirs(); File(fx.root, "viewer-static-evil/x.txt").writeText("SECRET")
         Files.createSymbolicLink(File(out, "link").toPath(), fx.root.toPath())
-        val port = ServerSocket(0).use { it.localPort }
-        val server = Server(SystemClocks.monotonic, HttpSeat(port, null, viewer, out), emptyList(), EmptyCoroutineContext, realDispatchers) {}
+        val server = Server(SystemClocks.monotonic, HttpSeat(0, null, viewer, out), emptyList(), EmptyCoroutineContext, realDispatchers) {}
         server.start()
+        val port = server.boundPort
         try {
             fun raw(target: String) = Socket("127.0.0.1", port).use { s ->
                 s.getOutputStream().write("GET $target HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n".toByteArray())
@@ -115,9 +115,9 @@ class ServerTest {
             finished.complete(Unit)
             true
         }
-        val port = ServerSocket(0).use { it.localPort }
-        val server = Server(SystemClocks.monotonic, HttpSeat(port, null, fx.root, fx.root), listOf(slow), EmptyCoroutineContext, realDispatchers) {}
+        val server = Server(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root), listOf(slow), EmptyCoroutineContext, realDispatchers) {}
         server.start()
+        val port = server.boundPort
         val client = getAsync(port, "/slow")
         try {
             runBlocking {
@@ -139,9 +139,9 @@ class ServerTest {
 
     @Test fun `부모 스코프가 먼저 취소돼도 멈추면 포트를 놓는다`() {
         val parent = Job()
-        val port = ServerSocket(0).use { it.localPort }
-        val server = Server(SystemClocks.monotonic, HttpSeat(port, null, fx.root, fx.root), emptyList(), parent, realDispatchers) {}
+        val server = Server(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root), emptyList(), parent, realDispatchers) {}
         server.start()
+        val port = server.boundPort
         parent.cancel()
         runBlocking { withTimeout(5_000) { server.stop() } }
         ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).close()
@@ -150,9 +150,9 @@ class ServerTest {
     @Test fun `요청은 io 의 64줄 뷰에서만 돈다`() {
         val io = LaneSpy(realDispatchers.io)
         val default = LaneSpy(realDispatchers.default)
-        val port = ServerSocket(0).use { it.localPort }
-        val server = Server(SystemClocks.monotonic, HttpSeat(port, null, fx.root, fx.root), emptyList(), EmptyCoroutineContext, PrevueDispatchers(io, default)) {}
+        val server = Server(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root), emptyList(), EmptyCoroutineContext, PrevueDispatchers(io, default)) {}
         server.start()
+        val port = server.boundPort
         try {
             assertEquals(200, getAsync(port, "/daemon").get(5, TimeUnit.SECONDS))
             assertEquals(404, getAsync(port, "/nothing-here").get(5, TimeUnit.SECONDS))

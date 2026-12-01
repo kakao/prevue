@@ -18,6 +18,7 @@ import prevue.application.port.Clock
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitBoardFilled
+import prevue.daemon.fake.awaitState
 import prevue.daemon.fake.awaitUntil
 
 /** 조작 중 잠잠할 때 보드의 다른 카드를 라이브 옆 태스크로 그린다(D-155 ③) — 돌아가면 보드가 이미 새것이다. */
@@ -66,7 +67,7 @@ class BoardAsideFillTest {
         val uc = opened(quietMs = 60_000)
         uc.focus()
         uc.save()
-        Thread.sleep(200)                                    // 부정 확인 — 잠잠함을 기다리는 동안 옆 태스크가 돌지 않는다
+        uc.quietFill.quietWaitGen.awaitState("새 회차의 잠잠함 대기") { it == uc.workspace.now.board!!.gen }
         assertEquals(emptyList<Any>(), cardAsides())
         val b = uc.workspace.now.board!!
         assertFalse(b.cards[1].fresh(b.gen))

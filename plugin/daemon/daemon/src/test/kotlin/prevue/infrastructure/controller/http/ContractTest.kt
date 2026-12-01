@@ -2,7 +2,6 @@ package prevue.infrastructure.controller.http
 
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.ServerSocket
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.CopyOnWriteArrayList
@@ -19,7 +18,6 @@ import prevue.daemon.fake.awaitState
 import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.eventually
 import prevue.daemon.fake.awaitBoardFilled
-import prevue.infrastructure.bindings.EntryHooks
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ContractTest {
@@ -27,17 +25,17 @@ class ContractTest {
         File(libRoot, "lib/Badge.kt").apply { parentFile.mkdirs(); writeText("package lib\n@Composable fun Badge() {}\n") }
         File(srcRoot, "demo/Badges.kt").writeText("package demo\nimport lib.Badge\n@Preview @Composable fun BadgePreview() { Badge(); Text(\"x\") }\n")
     }
-    private val port = ServerSocket(0).use { it.localPort }
-    private val uc = fx.graph(Clock(System::currentTimeMillis), hooks = EntryHooks(port))
+    private val served = fx.served { fx.graph(Clock(System::currentTimeMillis), hooks = it) }
+    private val port = served.port
+    private val uc = served.graph
     private val ws = uc.workspace
-    private val server = fx.entryPoints(uc)
+    private val server = uc.entryPoints
     private val viewer = uc.presenter
     private val events = CopyOnWriteArrayList<Map<String, Any?>>()
     private val update = System.getProperty("prevue.contract.update") == "true"
     private val dir = File("src/test/contract")
 
     @BeforeAll fun up() {
-        server.start()
         Thread({
             val c = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
             c.inputStream.bufferedReader(UTF_8).forEachLine { l ->
@@ -215,7 +213,8 @@ class ContractTest {
         if (stream.contentType?.startsWith("multipart/x-mixed-replace") != true) misses += "stream: ${stream.contentType}"
         stream.disconnect()
 
-        Thread.sleep(100)                                    // 실제 시간 — SSE 는 끝을 알리지 않는다. 마지막 이벤트가 닿을 틈
+        fun unversioned(state: Any?) = (state as? Map<*, *>)?.minus(listOf("version", "boot"))
+        awaitUntil("SSE 가 지금 화면 상태에 닿기") { unversioned(events.lastOrNull { it["type"] == "state" }?.get("state")) == unversioned(get("/viewer/state").second) }
         misses += compareEvents()
 
         if (misses.isNotEmpty()) fail<Unit>("계약이 어긋났다 — 의도한 변화면 -PcontractUpdate=true:\n" + misses.joinToString("\n"))

@@ -193,7 +193,7 @@ class UseCaseTest {
 
         fx.renderer.shown.clear()
         uc.save()
-        Thread.sleep(200)                                    // 부정 확인 — 채우기는 끝을 알리지 않는다. 돌았다면 이 사이에 카드 1·2를 그린다
+        runBlocking { uc.boards.awaitFills() }
         assertEquals(listOf(ws.now.board!!.cards[0].spec), fx.renderer.shown.toList())
         assertFalse(ws.now.board!!.cards[1].fresh(ws.now.board!!.gen))
     }
@@ -852,7 +852,7 @@ class UseCaseTest {
                 val shown = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test")
                 uc.workspace.awaitBoardFilled()
                 val fill = awaitItem()
-                Thread.sleep(100)                            // 부정 확인 — 두 번째 알림이 오지 않는다. 채우기는 끝을 알리지 않는다
+                uc.boards.awaitFills()
                 expectNoEvents()
                 assertEquals(shown.startedAtMs to uc.workspace.now.board!!.cards.size, fill.since to fill.cards)
             }
@@ -874,7 +874,7 @@ class UseCaseTest {
                 gate.countDown()
                 assertTrue(first.startedAtMs != again.startedAtMs)
                 assertEquals(again.startedAtMs, awaitItem().since, "옛 채우기가 새 보드에 보드 시간을 알렸다")
-                Thread.sleep(100)                            // 부정 확인 — 옛 채우기가 관문을 지나 알리지 않는다. 채우기는 끝을 알리지 않는다
+                uc.boards.awaitFills()
                 expectNoEvents()
             }
         }

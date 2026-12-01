@@ -53,6 +53,8 @@ import prevue.application.port.ResourceKey
 import prevue.application.port.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.application.port.Clock
+import java.net.BindException
+import java.net.ServerSocket
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.PrevueCheckout
@@ -371,6 +373,8 @@ class FakeClock(start: Long = 10_000_000L, private val step: Long = 1) : Clock {
     override fun nowMs(): Long = now.addAndGet(step)
 }
 
+internal data class Served(val port: Int, val graph: TestGraph)
+
 /**
  * 가짜 저장소 하나 — `:app` 모듈과 프리뷰 [previews]장짜리 소스 파일. [ClasspathSpec]이 모듈 디렉터리·모듈명을
  * 산출물 경로와 `.kotlin_module`에서 읽으므로 그 둘만 실제로 둔다.
@@ -436,6 +440,19 @@ class Fixture(previews: Int = 3) : AutoCloseable {
 
     /** 입구 한 벌을 띄울 그래프. 감시 포트는 주지 않는다 — 저장은 테스트가 유스케이스를 직접 부른다. */
     internal fun entryPoints(g: TestGraph): EntryPoints = g.entryPoints.also { openedEntryPoints += it }
+
+    /** 빈 포트에 입구 한 벌을 띄운다. 고른 포트를 bind 전에 남이 가져가면 새 포트로 다시 한다. */
+    internal fun served(make: (EntryHooks) -> TestGraph = { graph(hooks = it) }): Served {
+        var lost: BindException? = null
+        repeat(5) {
+            val port = ServerSocket(0).use { it.localPort }
+            val g = make(EntryHooks(port))
+            try { g.entryPoints.start() } catch (e: BindException) { lost = e; return@repeat }
+            entryPoints(g)
+            return Served(port, g)
+        }
+        throw checkNotNull(lost)
+    }
 
     override fun close() {
         runBlocking {

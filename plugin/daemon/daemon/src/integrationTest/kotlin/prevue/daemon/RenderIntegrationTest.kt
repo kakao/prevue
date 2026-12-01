@@ -65,6 +65,7 @@ import prevue.daemon.fake.eventually
 import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitSettled
 import prevue.daemon.fake.frames
+import prevue.daemon.fake.screen
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.TargetRepo
 import prevue.daemon.fake.TestPorts
@@ -505,19 +506,15 @@ class RenderIntegrationTest {
      * 트리가 두 번 잇달아 같을 때의 화면. 정착했어도 [want]가 아니면 입력이 아직 안 먹었을 수 있어 기한까지 더 본다 — null 이면 목록 · 상세 어느 쪽이든.
      */
     private fun settled(want: String?, why: String): Screen {
-        val until = System.currentTimeMillis() + 15_000
         var last: Screen? = null
         var calm: Screen? = null
-        while (System.currentTimeMillis() < until) {
-            Thread.sleep(300)                                // 실제 시간 — 300ms 사이로 두 번 같으면 정착으로 본다
-            val s = runCatching { screen() }.getOrNull() ?: continue
-            if (s.key == last?.key) {
-                calm = s
-                if (if (want == null) s.name == "list" || s.name == "detail" else s.name == want) return s
-            }
+        return awaitValue({ "$why — ${want ?: "목록 · 상세"}로 정착하지 않았다. 마지막 정착 ${calm?.name} · 마지막 ${last?.name}" }, timeoutMs = 15_000, pollMs = 300) {
+            val s = runCatching { screen() }.getOrNull() ?: return@awaitValue null
+            val same = s.key == last?.key
             last = s
+            if (same) calm = s
+            s.takeIf { same && (if (want == null) s.name == "list" || s.name == "detail" else s.name == want) }
         }
-        error("$why — 15초 안에 ${want ?: "목록 · 상세"}로 정착하지 않았다. 마지막 정착 ${calm?.name} · 마지막 ${last?.name}")
     }
 
     private fun center(n: ViewNode) = (n.left + n.right) / 2 to (n.top + n.bottom) / 2
@@ -528,7 +525,7 @@ class RenderIntegrationTest {
     /** 뷰어의 휠 — 그리드 가운데에 네 칸으로 나눠 넣는다. */
     private fun wheel(s: Screen, dy: Float) {
         val (x, y) = center(s.grid ?: error("목록에 그리드 노드가 없다"))
-        runBlocking { repeat(4) { assertTrue(uc.live.wheel(x, y, 0f, dy / 4, "viewer"), "휠을 넣지 못했다"); Thread.sleep(30) } }   // 실제 시간 — 사람 휠의 칸 간격
+        runBlocking { repeat(4) { assertTrue(uc.live.wheel(x, y, 0f, dy / 4, "viewer"), "휠을 넣지 못했다") } }
     }
 
     private fun backToList(s: Screen, why: String): Screen = if (s.name == "list") s else { click(s.back(why)); settled("list", "$why ←") }
@@ -632,8 +629,10 @@ class RenderIntegrationTest {
         val card = settled("list", "시작").card(0, "카드")
         repeat(3) { i ->
             click(card)
-            click(settled("detail", "${i + 1}회 카드 클릭").back("${i + 1}회"))
-            Thread.sleep(100)                                // 실제 시간 — 나가는 상세가 아직 덮고 있는 동안에 누른다
+            val back = settled("detail", "${i + 1}회 카드 클릭").back("${i + 1}회")
+            val before = uc.screen.value?.seq ?: 0
+            click(back)
+            awaitUntil("${i + 1}회 ← 뒤 나가는 전환의 프레임") { (uc.screen.value?.seq ?: 0) >= before + 2 }
             click(card)
             backToList(settled(null, "${i + 1}회 ← 직후 탭"), "${i + 1}회")
         }
@@ -655,13 +654,22 @@ class RenderIntegrationTest {
             backToList(settled("detail", "카드 클릭 $i"), "카드 클릭 $i")
         }
         fun loadedAfterGc(): Int {
-            repeat(3) { System.gc(); Thread.sleep(200) }   // 실제 시간 — GC 는 끝을 알리지 않는다
-            return java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount
+            var prev = -1
+            return awaitValue("GC 뒤 클래스 수가 멈추기", timeoutMs = 10_000, pollMs = 200) {
+                System.gc()
+                val n = java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount
+                n.takeIf { it == prev }.also { prev = n }
+            }
         }
         session(0)
         val before = loadedAfterGc()
         repeat(6) { session(it + 1) }
-        val grown = loadedAfterGc() - before
+        var grown = 0
+        eventually(timeoutMs = 10_000, pollMs = 200) {
+            System.gc()
+            grown = java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount - before
+            grown < 2_000
+        }
         assertTrue(grown < 2_000, "세션 여섯 번(저장 셋 · 다시 켬 셋) 뒤 GC에도 클래스가 ${grown}개 늘었다 — 앞 세션의 로더가 남는다")
         assertAlive()
     }
@@ -829,6 +837,7 @@ class RenderIntegrationTest {
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
         val ball = PearlFixture.lineOf(file, "Box(")
+        val detail = PearlFixture.lineOf(file, "Text(\"detail\", Modifier.padding(8.dp))")
         fun tap(viewer: Boolean): Pair<ByteArray, List<ViewNode>> {
             val on = runBlocking { uc.boards.focus(0, by = "test") }
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
@@ -837,12 +846,12 @@ class RenderIntegrationTest {
                 val n = PearlFixture.tree(on.result.shot.out.tree!!).nodes.first { it.file == file.name && it.line == ball && it.right > it.left }
                 val (x, y) = center(n)
                 runBlocking { uc.awaitSettled() }
-                Thread.sleep(300)                            // 실제 시간 — 정착의 기록은 따로 도는 수집이 적는다. 그 기록이 prior 로 잡혀야 다음 정착과 갈린다
-                val prior = ws.now.lastResult
                 val out = if (viewer) {
                     runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) }
-                    val settled = ws.state.awaitState("뷰어 경로의 정착", 10_000) { it.lastResult.let { r -> r !== prior && r is prevue.application.domain.model.Settled } }
-                    (settled.lastResult as prevue.application.domain.model.Settled).shot.out
+                    awaitValue("뷰어 경로의 상세 정착", 10_000) {
+                        (ws.now.lastResult as? prevue.application.domain.model.Settled)?.shot?.out
+                            ?.takeIf { o -> runCatching { PearlFixture.tree(o.tree!!).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
+                    }
                 } else {
                     val t = runBlocking { uc.live.touch("tap", x, y, "test", settle = true) } as TouchResult.Settled
                     assertEquals(true, t.result.settled, "CLI 경로가 정착하지 않았다")
@@ -857,7 +866,7 @@ class RenderIntegrationTest {
         }
         val (viewerPng, viewerTree) = tap(viewer = true)
         val (cliPng, cliTree) = tap(viewer = false)
-        assertTrue(viewerTree.any { it.file == file.name && it.line == PearlFixture.lineOf(file, "Text(\"detail\", Modifier.padding(8.dp))") }, "눌렀는데 상세가 아니다")
+        assertTrue(viewerTree.any { it.file == file.name && it.line == detail }, "눌렀는데 상세가 아니다")
         assertEquals(viewerTree, cliTree, "정착 트리가 경로마다 다르다")
         assertTrue(viewerPng.contentEquals(cliPng), "정착 그림이 경로마다 다르다")
         assertAlive()
