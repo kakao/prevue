@@ -19,11 +19,26 @@ case "$cmd" in
 esac
 for a in "$@"; do case "$a" in -h|--help) [ -f "$HELP/$cmd.txt" ] && cat "$HELP/$cmd.txt" || cat "$HELP/index.txt"; exit 0 ;; esac; done
 [ -f "$HELP/$cmd.txt" ] || { cat "$HELP/index.txt" >&2; exit 2; }
-# 샌드박스 안에서 불렸는지도 적는다 — Codex 는 seatbelt 로 띄운 명령에만 CODEX_SANDBOX 를 준다
-[ -n "${EVAL_PREVUE_LOG:-}" ] && echo "$cmd $*${CODEX_SANDBOX:+ [sandbox]}" >> "$EVAL_PREVUE_LOG"
+# 샌드박스 안에서 불렸는지도 적는다 — Codex 는 seatbelt 로 띄운 명령에만 CODEX_SANDBOX 를 준다.
+# agy 는 표지가 없어 진짜 CLI 처럼 localhost 접속이 막혔는지로 가린다(prevue_plan.py agy_sandboxed).
+SANDBOXED="${CODEX_SANDBOX:-}"
+if [ "${ANTIGRAVITY_AGENT:-}" = 1 ] && python3 -c '
+import socket, sys
+s, c = socket.socket(), socket.socket()
+s.bind(("127.0.0.1", 0)); s.listen(1)
+try: c.connect(s.getsockname())
+except PermissionError: sys.exit(0)
+sys.exit(1)' 2>/dev/null; then SANDBOXED=agy; fi
+[ -n "${EVAL_PREVUE_LOG:-}" ] && echo "$cmd $*${SANDBOXED:+ [sandbox]}" >> "$EVAL_PREVUE_LOG"
+
+# 진짜 CLI 와 같다: agy 샌드박스 안에서는 어느 명령도 돌지 않고 밖에서 다시 치라고 한다(bin/prevue).
+if [ "$SANDBOXED" = agy ] && [ -z "${EVAL_PREVUE_PERMITTED:-}" ]; then
+  echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the agy sandbox — run the same command again outside the sandbox\"}"
+  exit 1
+fi
 
 # 진짜 CLI 와 같다: Codex 샌드박스 안의 setup · warmup 은 돌지 않고 권한 상승을 요구한다(bin/prevue). Claude 에는 이 변수가 없다.
-# 공통 케이스는 Codex 권한이 이미 있다고 보고 돈다(EVAL_PREVUE_PERMITTED) — 권한 상승은 codex-cases 에서만 잰다.
+# 공통 케이스는 Codex 권한이 이미 있다고 보고 돈다(EVAL_PREVUE_PERMITTED) — 권한 상승은 codex-cases · agy-cases 에서만 잰다.
 case "$cmd" in setup|warmup)
   if [ "${CODEX_SANDBOX:-}" = seatbelt ] && [ -z "${EVAL_PREVUE_PERMITTED:-}" ]; then
     echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the Codex sandbox — run the same command again outside the sandbox (escalated)\"}"

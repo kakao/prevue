@@ -24,14 +24,14 @@ import prevue.application.port.MonotonicClock
 public object EntryBindings {
     @Provides
     internal fun seat(hooks: EntryHooks, checkout: PrevueCheckout, target: TargetRepo): HttpSeat =
-        HttpSeat(hooks.port, checkout.root, checkout.viewer, target.outDir)
+        HttpSeat(hooks.port, checkout.root, checkout.viewer, target.outDir, checkout.version)
 
     @Provides
     internal fun log(hooks: EntryHooks): EntryLog = EntryLog(hooks.log)
 
     @Provides @SingleIn(AppScope::class)
     internal fun viewerTarget(target: TargetRepo, checkout: PrevueCheckout): ViewerTarget =
-        ViewerTarget(target.app, checkout.version(), target.branch, target.reveal)
+        ViewerTarget(target.app, checkout.version, target.branch, target.reveal)
 
     @Provides @SingleIn(AppScope::class)
     internal fun frames(live: Live, relay: Relay, log: EntryLog, dispatchers: PrevueDispatchers, monotonic: MonotonicClock): FrameStreamer =

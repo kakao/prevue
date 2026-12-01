@@ -142,9 +142,13 @@ claude plugin install prevue@prevue
 # Codex
 codex plugin marketplace add https://github.com/kakao/prevue.git
 codex plugin add prevue@prevue
+
+# Antigravity CLI (agy)
+agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
-설치한 뒤에는 에이전트에게 파일 이름만 말하면 됩니다. 스킬을 직접 부르면 더 확실합니다(Claude Code는 `/prevue`, Codex는 `$prevue:prevue`).
+설치한 뒤에는 에이전트에게 파일 이름만 말하면 됩니다. 스킬을 직접 부르면 더 확실합니다(Claude Code는 `/prevue`, Codex는 `$prevue:prevue`, agy는 `/prevue:prevue`).
+agy에서는 에이전트가 Prevue 명령을 agy 샌드박스 밖에서 실행합니다. 샌드박스가 Prevue에 필요한 파일과 로컬 미리보기 서버를 막기 때문입니다. 권한 모드에 따라 agy가 실행 승인을 물을 수 있습니다.
 
 ```
 ForYouScreen.kt Preview 실행해줘
@@ -167,6 +171,9 @@ claude plugin update prevue@prevue
 # Codex — update 명령이 없어 add를 다시 실행합니다
 codex plugin marketplace upgrade
 codex plugin add prevue@prevue
+
+# agy — 다시 설치하면 깔린 것을 갈아 끼웁니다
+agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
