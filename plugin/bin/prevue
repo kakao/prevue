@@ -610,6 +610,13 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
   [ "$cmd" = doctor ] && exit 1 || exit 3
 fi
 
+# agy 샌드박스는 ~/.prevue · ~/.gradle 과 localhost 를 막아 어느 명령도 안에서 일하지 못한다(1.5.20 실측) — 판정 전에 돌려보낸다.
+# 안에서 계속 가면 막힌 것을 "준비 안 됨"으로 읽어 필요 없는 승인을 묻는다.
+if [ "${ANTIGRAVITY_AGENT:-}" = 1 ] && python3 "$ROOT/cli/prevue_plan.py" agy-sandboxed; then
+  echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the agy sandbox — run the same command again outside the sandbox\"}"
+  exit 1
+fi
+
 # setup·warmup 은 Gradle 이 ~/.gradle 에 써서 Codex 샌드박스 안에서는 늘 실패한다(~/.gradle 락 Operation not permitted, 실측).
 # 실패를 기다리지 않고 바로 돌려보낸다. start 는 데몬이 headless 라 샌드박스 안에서 뜬다 — 창 앱이던 때는 Abort trap 6 이었다.
 # CODEX_SANDBOX 는 seatbelt 로 띄운 명령에만 붙고 샌드박스 밖 실행에는 없다(codex sandbox 로 확인).
@@ -1277,7 +1284,7 @@ PY
       python3 "$ROOT/cli/prevue_prepare.py" stop
       # --mine 은 이 체크아웃이 띄운 데몬만이다 — 워크트리를 치울 때 다른 워크트리의 데몬은 그대로 둔다.
       MINE="$( [ "$1" = "--mine" ] && for lp in $(live_daemons | cut -f1); do printf '%s\t%s\n' "$lp" "$(daemon_status "$lp")"; done \
-        | python3 "$PLAN_PY" own "$ROOT" | cut -f1 )"
+        | python3 "$PLAN_PY" own "$ROOT" --any-version | cut -f1 )"
       # 저장소마다 데몬이 따로 뜨므로 한 번에 쓸어 낼 길이 필요하다. 하나씩 포트를 찾아 치게 두면
       # 그걸 하느니 그냥 켜 두게 된다 — 켜 둔 데몬이 곧 NFR-6 위반이다.
       SENT=""

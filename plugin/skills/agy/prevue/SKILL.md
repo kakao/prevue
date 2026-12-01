@@ -11,6 +11,7 @@ The point is for **the person and the agent to fix the UI while looking at the s
 Save → a new image in about a second with no build, so you can run **the loop of looking and fixing yourself** several times before showing it to the person.
 
 The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this `SKILL.md` (`../../..`).
+**Run every `prevue` command outside the sandbox from the start** (bypass the sandbox). The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
 It answers right away without the daemon, so when you don't know something, run it first. This skill only holds the order of steps and the rules for asking the person.

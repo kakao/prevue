@@ -635,6 +635,31 @@ def with_ask(out, missing, home):
 
 # ── doctor ──────────────────────────────────────────────────────────────────
 
+def loopback_blocked():
+    import socket
+    server = socket.socket()
+    client = socket.socket()
+    try:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        client.settimeout(1)
+        client.connect(server.getsockname())
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    finally:
+        client.close()
+        server.close()
+
+
+def agy_sandboxed(env, blocked=loopback_blocked):
+    """agy 는 샌드박스 안의 명령에 표지 변수를 주지 않는다(안팎 환경 차이는 SSH_AUTH_SOCK 하나, 1.5.20 실측).
+    안에서는 localhost 접속이 권한 거부라 데몬과 말할 수 없으므로 그것으로 가린다 — 홈 아래 파일은 첫 설치에 아직 없을 수 있다."""
+    return env.get("ANTIGRAVITY_AGENT") == "1" and blocked()
+
+
 def codex_sandbox(env):
     """Codex 샌드박스를 첫 판정에서 알아챈다. 데몬이 막히고 나서야 말하면 작업 도중에 설정 질문이 끼어든다.
 
@@ -716,20 +741,33 @@ def release_of(root):
     return v if isinstance(v, str) and v else None
 
 
-def own(lines, root):
+def checkout_version(root):
+    try:
+        with open(os.path.join(root, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def own(lines, root, any_version=False):
     """데몬들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
     남이 띄운 데몬을 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 데몬도 남이다.
-    같은 릴리즈를 깐 다른 에이전트의 데몬은 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 데몬 · 뷰어가 둘이 된다."""
+    같은 릴리즈를 깐 다른 에이전트의 데몬은 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 데몬 · 뷰어가 둘이 된다.
+    같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
+    any_version 은 판을 보지 않는다(stop --mine 이 갈아 끼우기 전에 띄운 데몬까지 내린다)."""
     mine = os.path.realpath(root)
     rel = release_of(root)
+    ver = None if any_version else checkout_version(root)
     out = []
     for line in lines:
         _, _, st = line.partition("\t")
         try:
-            r = json.loads(st).get("root") if st else None
+            d = json.loads(st) if st else {}
+            r, v = d.get("root"), d.get("version")
         except (ValueError, AttributeError):
-            r = None
-        if r and (os.path.realpath(r) == mine or (rel is not None and release_of(r) == rel)):
+            r = v = None
+        same = r and os.path.realpath(r) == mine and (ver is None or v == ver)
+        if same or (r and rel is not None and release_of(r) == rel):
             out.append(line)
     return out
 
@@ -1310,8 +1348,10 @@ def main(argv):
         print(resource_variant(a[0], a[1], a[2]))
     elif cmd == "seat":                      # <모듈|""> <변형|""> <최근 포트|""> + stdin: 포트\tstatus 줄 — 말할 포트, 없으면 빈 줄
         print(seat(sys.stdin.read().splitlines(), a[0], a[1], a[2]))
-    elif cmd == "own":                       # <prevue 체크아웃> + stdin: 포트\tstatus 줄 — 그 체크아웃이 띄운 줄만
-        print("\n".join(own(sys.stdin.read().splitlines(), a[0])))
+    elif cmd == "own":                       # <prevue 체크아웃> [--any-version] + stdin: 포트\tstatus 줄 — 그 체크아웃이 띄운 줄만
+        print("\n".join(own(sys.stdin.read().splitlines(), a[0], "--any-version" in a[1:])))
+    elif cmd == "agy-sandboxed":             # 종료 0 이 agy 샌드박스 안이다
+        sys.exit(0 if agy_sandboxed(os.environ) else 1)
     elif cmd == "with-daemons":              # <status> + stdin: 포트\tstatus 줄
         print(with_daemons(a[0], sys.stdin.read().splitlines()))
     elif cmd == "daemon-module":             # <데몬 status> — 지금 그리는 모듈

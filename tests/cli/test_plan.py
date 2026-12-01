@@ -1053,6 +1053,26 @@ class Own(unittest.TestCase):
         self.assertEqual(P.own([self.line(8816, self.CODEX + "0.10.0")], agy), [])
         self.assertEqual(P.own([self.line(8818, agy)], agy), [self.line(8818, agy)])
 
+    def test_agy_가_폴더를_갈아_끼우면_옛_판으로_뜬_데몬은_남이다(self):
+        agy = self.agy("prevue")
+        with open(os.path.join(agy, "VERSION"), "w") as f:
+            f.write("0.25.0\n")
+        old = "8818\t" + json.dumps({"module": ":app", "root": agy, "version": "0.24.1"})
+        same = "8819\t" + json.dumps({"module": ":app", "root": agy, "version": "0.25.0"})
+        unknown = "8820\t" + json.dumps({"module": ":app", "root": agy})
+        self.assertEqual(P.own([old, same, unknown], agy), [same])
+        self.assertEqual(P.own([old, same, unknown], agy, any_version=True), [old, same, unknown])
+
+
+class AgySandbox(unittest.TestCase):
+    def test_agy_세션이고_localhost_가_막혔을_때만_샌드박스다(self):
+        self.assertTrue(P.agy_sandboxed({"ANTIGRAVITY_AGENT": "1"}, blocked=lambda: True))
+        self.assertFalse(P.agy_sandboxed({"ANTIGRAVITY_AGENT": "1"}, blocked=lambda: False))
+        self.assertFalse(P.agy_sandboxed({}, blocked=lambda: True))
+
+    def test_막히지_않은_곳에서는_localhost_에_닿는다(self):
+        self.assertFalse(P.loopback_blocked())
+
 
 class GradleFailure(Case):
     def test_안쪽_원인을_읽는다(self):
