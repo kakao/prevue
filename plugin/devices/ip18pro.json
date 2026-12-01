@@ -1,4 +1,5 @@
 {
+  "$schema": "./schema/device.schema.json",
   "id": "ip18pro",
   "label": "iPhone 18 Pro",
   "order": 55,

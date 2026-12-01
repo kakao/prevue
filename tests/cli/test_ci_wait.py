@@ -47,7 +47,7 @@ FAIL = [{"name": "CI result", "bucket": "fail", "link": "https://ci/77"}]
 JOBS = {"attempt": 1, "url": "https://run/77", "jobs": [
     {"name": "Every PR / Static checks", "databaseId": 5, "conclusion": "failure",
      "steps": [{"name": "Kotlin lint", "conclusion": "failure"}]},
-    {"name": "Every PR / Build", "databaseId": 6, "conclusion": "cancelled", "steps": []},
+    {"name": "Every PR / Unit tests", "databaseId": 6, "conclusion": "cancelled", "steps": []},
     {"name": "CI result", "databaseId": 7, "conclusion": "failure", "steps": []},
 ]}
 LOG = ("2026-11-18T03:45:36.1Z \x1b[31mReceived status code 429 from server: Too Many Requests\x1b[0m\n"

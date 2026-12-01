@@ -1,3 +1,13 @@
+// URL 없이 데몬 없는 검사를 돌린다. 이 명령은 모든 PR의 뷰어 UI 검사에서도 실행한다.
+// node tools/viewer-check.mjs --only layers --runs 20
+// viewer_url=$(python3 tools/viewer-up.py) && node tools/viewer-check.mjs "$viewer_url" --ref origin/develop --runs 3
+//
+// URL이 있으면 Pearl 데몬 검사도 돌리고 검사마다 Adaptive 보드로 되돌린다. restart와 baseline은 각각 실행한다.
+// --ref는 해당 커밋의 뷰어·테스트·계약을 풀고 데몬 요청을 현재 데몬에 넘겨 뷰어 쪽 차이를 비교한다.
+// system-bars는 자기 체크아웃의 데몬과 reload 명령을 쓰므로 ref 결과는 대조 없음이다.
+// 종료 코드는 현재 트리 기준이다. 0 통과, 1 실패, 2 인자 오류, 3 데몬 확인 실패. 로그는 .cache/viewer-check/에 남는다.
+// 새 검사는 tests/viewer의 server.mjs, browser.mjs, interaction.mjs에서 서버·Chrome·입력 도구를 가져다 쓴다.
+
 import { spawn, execFileSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat, writeFile, rename } from 'node:fs/promises';

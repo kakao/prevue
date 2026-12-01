@@ -35,6 +35,19 @@ jobs:
         with:
           python-version: "3.9"
 
+      - name: Check the CLI contract
+        working-directory: plugin
+        run: |
+          set -eu
+          command -v bash >/dev/null || { echo "::warning::no bash, skipping the CLI contract check"; exit 0; }
+          # Skills branch on these exit codes (FR-13).
+          set +e; ./bin/prevue >/dev/null 2>&1; RC=$?; set -e
+          test "$RC" = "2" || { echo "::error::prevue usage exit code is $RC, not 2"; exit 1; }
+          set +e; OUT="$(./bin/prevue status 2>&1)"; RC=$?; set -e
+          test "$RC" = "3" || { echo "::error::status without a daemon exited $RC, not 3"; exit 1; }
+          # 3 also comes out when python3 is missing.
+          case "$OUT" in *'"python3"'*) echo "::error::status ended with 3 at the python3 check, not at the daemon: $OUT"; exit 1;; esac
+
       - name: CLI verdict unit tests
         run: python3 -m unittest discover -s tests/cli
 

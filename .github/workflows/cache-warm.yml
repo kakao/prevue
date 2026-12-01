@@ -23,14 +23,6 @@ jobs:
       contents: read
       actions: write
 
-  compile:
-    uses: ./.github/workflows/ci-build.yml
-    with:
-      save-cache: true
-    permissions:
-      contents: read
-      actions: write
-
   unit:
     uses: ./.github/workflows/ci-unit.yml
     with:

@@ -20,9 +20,6 @@ const PHASE_TAU = 6000;
 export type SceneRequest = { phase?: string; started?: string | number; phaseStarted?: string | number; file?: string | null };
 export type Scene = ReturnType<typeof mountScene>;
 
-// 마크업은 React 가 한 번 그리고 다시 그리지 않는다. 단계 글 · 막대 · 매 프레임의 부유 값 · Web Animations 는
-// 이 컨트롤러가 요소에 직접 쓴다 — 뷰어에서는 ViewerRoot 의 레이아웃 효과 안에서 불려 React 갱신이 그 자리에서 반영되지 않는데,
-// 단계를 바꾼 바로 뒤의 fit() 이 바뀐 글의 높이를 잰다.
 export function mountScene(messages: Messages, initial: SceneRequest, parent: HTMLElement = document.body) {
   const { phrase } = messages;
   const host = document.createElement('section');
@@ -32,6 +29,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   host.dataset.boardArrival = 'idle';
   const root = createRoot(host);
   hideReactKeys(host);
+  // 바로 뒤에 요소를 찾아 배치하므로 flushSync 가 반영되는 React 커밋 밖에서 띄운다.
   flushSync(() => root.render(<MessagesContext.Provider value={messages}>
     <PreparationBar />
     <PreparationScene />
@@ -69,6 +67,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
     }
   }
 
+  // 단계를 바꾼 직후 fit() 이 새 문장의 높이를 재므로 글을 DOM 에 바로 쓴다.
   function setPhase(next: string) {
     if (phase === next || disposed) return;
     if (phase !== null) phaseAt = Date.now();

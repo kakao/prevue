@@ -80,7 +80,7 @@ class BlankRenderIntegrationTest {
         runCatching { runBlocking { ui?.stop() } }
         scope.cancel()
         runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle()
+        out.deleteRecursively()
     }
 
     // 렌더러는 프리뷰 메서드를 못 찾는 실패를 삼켜 빈 그림을 SUCCESS로 낸다 — 컴파일하지 않은 스텁(빌드의 옛 클래스)을 그 메서드 이름으로 그린다
@@ -222,7 +222,7 @@ class ShadowedOverloadRenderIntegrationTest {
     @AfterAll fun down() {
         scope.cancel()
         runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle()
+        out.deleteRecursively()
     }
 
     @Test fun `재컴파일 보정을 끈 첫 핫 컴파일 뒤 옛 오버로드로 풀린 호출은 공유 로더에서도 EXCEPTION이다`() {
@@ -302,7 +302,7 @@ class NoPreloadRenderIntegrationTest {
     @AfterAll fun down() {
         scope.cancel()
         runCatching { runBlocking { engine?.close() } }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle()
+        out.deleteRecursively()
     }
 
     private fun compileAndKeep(project: String, source: String, name: String) {

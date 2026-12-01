@@ -178,7 +178,16 @@ tasks.register<Test>("integrationTest") {
         "-XX:+UseG1GC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=30000", "-Djava.awt.headless=true",
         "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED",
         "--add-opens=java.desktop/sun.awt.image=ALL-UNNAMED", "--add-opens=java.base/java.nio=ALL-UNNAMED",
+        "-XX:ErrorFile=${reports.html.outputLocation.get().asFile}/hs_err_pid%p.log",
     )
+    doFirst {
+        val dir = reports.html.outputLocation.get().asFile.apply { mkdirs() }
+        dir.listFiles { f -> f.name.startsWith("hs_err_pid") }?.forEach { it.delete() }
+    }
+    testLogging {
+        events("started", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
     systemProperty("prevue.root", rootDir.parentFile.absolutePath)
     for (key in listOf("pearlComposeBom", "pearlCompileSdkMinor")) providers.gradleProperty(key).orNull?.let {
         systemProperty("prevue.$key", it)

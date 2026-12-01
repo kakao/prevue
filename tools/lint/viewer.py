@@ -36,6 +36,9 @@ ADVICE = {
     "viewer/raw-space": ("간격 날값", "--space-*"),
     "viewer/primitive": ("원시값", "역할 이름을 쓴다. 색 원시값은 라이트 · 다크 한쪽 값이다"),
     "viewer/scene-import": ("src/scene 직접 import", "src/runtime/resize-scene 입구로만 부른다 — 직접 부르면 viewer.js 에 장면이 한 벌 더 든다"),
+    "viewer/preparation-css-import": ("준비 스타일 직접 import", "준비 서버가 preparation.css 를 제공하고 두 HTML 이 링크한다"),
+    "viewer/strings-import": ("컴포넌트의 사전 직접 import", "MessagesContext 의 사전을 쓴다 — Storybook 과 SSR 도 자기 사전을 넘긴다"),
+    "viewer/image-src": ("JSX의 이미지 src", "#shot 은 작업 공간에서 갱신하고, 보드 카드 그림은 swapImage 로 교체한다"),
     "viewer/art-token": ("크롬의 그림 토큰", "크롬은 역할 이름만 쓴다. 그림이면 /* 그림 시작 … */ ~ /* 그림 끝 */ 안에 둔다"),
 }
 
@@ -528,11 +531,12 @@ def jsx_findings(texts, deps_problem=node_deps_problem):
     parser = os.path.join(REPO, SOURCES, "lint-styles.mjs")
     result = subprocess.run(["node", parser], input=json.dumps(sources), text=True, capture_output=True)
     if result.returncode:
-        raise RuntimeError("JSX style 을 검사하지 못했다 — lint-styles.mjs 가 실패했다. node 판이 viewer-src/.node-version 과 다르거나 "
+        raise RuntimeError("뷰어 TypeScript 를 검사하지 못했다 — lint-styles.mjs 가 실패했다. node 판이 viewer-src/.node-version 과 다르거나 "
                            "의존이 깨졌으면 npm ci --prefix viewer-src 로 다시 받는다\n" + result.stderr)
     out = []
-    for path, groups in json.loads(result.stdout).items():
-        for group in groups:
+    for path, result in json.loads(result.stdout).items():
+        out.extend((path, item["line"], item["rule"], item["evidence"]) for item in result["findings"])
+        for group in result["groups"]:
             css = ".jsx {\n" + "\n".join(item["css"] for item in group) + "\n}"
             for line, rule, evidence in css_findings(css):
                 out.append((path, group[max(0, min(line - 2, len(group) - 1))]["line"], rule, evidence))
