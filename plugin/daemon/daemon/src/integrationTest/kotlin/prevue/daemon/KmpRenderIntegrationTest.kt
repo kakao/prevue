@@ -85,7 +85,7 @@ class KmpRenderIntegrationTest {
     @AfterAll fun down() {
         scope.cancel()
         runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle(PearlKmpFixture.dir)
+        out.deleteRecursively()
     }
 
     // 옛 KGP(2.2.0, DroidKaigi 2025)는 설정 단계에서 K/N을 받았다 — 새 KGP는 iOS 타깃이 있어도 덤프가 받지 않는다.
@@ -179,7 +179,7 @@ class KmpRenderIntegrationTest {
 
     private fun appDump(env: Map<String, String>): ClasspathSpec {
         val json = PearlFixture.warmupJson(PearlKmpFixture.app, "--variant", "debug", env = env)
-        return ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: error("앱 덤프를 뜨지 못했다: $json")))
+        return PearlFixture.dumpOf(json)
     }
 
     private fun open(file: File) {

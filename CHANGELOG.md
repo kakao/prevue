@@ -8,6 +8,7 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+- If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
 - The device view no longer overflows sideways in narrow windows.
 - Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.

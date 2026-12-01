@@ -233,7 +233,7 @@ class RenderIntegrationTest {
         runCatching { runBlocking { app?.stop() } }
         scope.cancel()
         runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle()
+        out.deleteRecursively()
     }
 
     /** 켜진 카드의 화면 안 목록 카드 하나의 가운데 — 그림 좌표를 박지 않는다. */

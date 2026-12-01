@@ -45,6 +45,10 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
 
+    init {
+        System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
+    }
+
     fun anchor() {
         if (anchored) return
         val start = clock.next()
