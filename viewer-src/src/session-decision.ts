@@ -6,7 +6,7 @@ type Transition =
   | { kind: 'tab'; direction: number }
   | { kind: 'morph-in' | 'morph-out' | 'crossfade' | 'draw' };
 
-export function transitionOf(prev: ViewerState | null, next: ViewerState): Transition {
+function transitionOf(prev: ViewerState | null, next: ViewerState): Transition {
   if (!prev) return { kind: 'draw' };
   const fromTab = tabOf(prev), toTab = tabOf(next);
   if (fromTab && toTab && fromTab !== toTab) {
@@ -23,8 +23,10 @@ export function transitionOf(prev: ViewerState | null, next: ViewerState): Trans
   return { kind: 'draw' };
 }
 
-export function pickCleared(prev: ViewerState | null, next: ViewerState, transition: Transition): boolean {
-  return prev !== null && (prev.screen !== next.screen || transition.kind === 'tab' || transition.kind === 'crossfade');
+export function screenDecision(prev: ViewerState | null, next: ViewerState) {
+  const transition = transitionOf(prev, next);
+  const clearPick = prev !== null && (prev.screen !== next.screen || transition.kind === 'tab' || transition.kind === 'crossfade');
+  return { transition, clearPick };
 }
 
 const insetScope = (s: ViewerState | null) =>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import focusContract from '../../plugin/daemon/daemon/src/test/contract/viewer.state.focus.json';
 import tabsContract from '../../plugin/daemon/daemon/src/test/contract/viewer.state.tabs.json';
-import { insetScopeChanged, pickCleared, receiveDecision, resizeStatusOf, statusHeld, transitionOf } from './session-decision';
+import { insetScopeChanged, receiveDecision, resizeStatusOf, screenDecision, statusHeld } from './session-decision';
 import type { ViewerState } from './state';
 
 const focus = focusContract.example.focus;
@@ -14,27 +14,27 @@ const resized = { ...focus, size: { kind: 'custom' as const, preset: null, width
 
 describe('screen transition', () => {
   it('moves along the previous tab order before considering a workspace morph', () => {
-    expect(transitionOf(board, { ...focused, tabs: second })).toEqual({ kind: 'tab', direction: 1 });
+    expect(screenDecision(board, { ...focused, tabs: second }).transition).toEqual({ kind: 'tab', direction: 1 });
     const closed = { ...focused, tabs: second };
     const remaining = { ...board, tabs: first.slice(0, 1) };
-    expect(transitionOf(closed, remaining)).toEqual({ kind: 'tab', direction: -1 });
-    expect(transitionOf(remaining, { ...focused, tabs: [...second].reverse() })).toEqual({ kind: 'tab', direction: 1 });
+    expect(screenDecision(closed, remaining).transition).toEqual({ kind: 'tab', direction: -1 });
+    expect(screenDecision(remaining, { ...focused, tabs: [...second].reverse() }).transition).toEqual({ kind: 'tab', direction: 1 });
   });
 
   it('morphs into and out of the workspace on the same tab', () => {
-    expect(transitionOf(board, focused).kind).toBe('morph-in');
-    expect(transitionOf(focused, board).kind).toBe('morph-out');
+    expect(screenDecision(board, focused).transition.kind).toBe('morph-in');
+    expect(screenDecision(focused, board).transition.kind).toBe('morph-out');
   });
 
   it('crossfades between board cards in the workspace and draws ordinary updates directly', () => {
-    expect(transitionOf(focused, nextCard).kind).toBe('crossfade');
-    expect(transitionOf(focused, { ...focused, focus: { ...focus, previewId: 'changed' } }).kind).toBe('draw');
-    expect(transitionOf(null, focused).kind).toBe('draw');
-    expect(transitionOf(board, { ...board, tabs: [] }).kind).toBe('draw');
+    expect(screenDecision(focused, nextCard).transition.kind).toBe('crossfade');
+    expect(screenDecision(focused, { ...focused, focus: { ...focus, previewId: 'changed' } }).transition.kind).toBe('draw');
+    expect(screenDecision(null, focused).transition.kind).toBe('draw');
+    expect(screenDecision(board, { ...board, tabs: [] }).transition.kind).toBe('draw');
   });
 
   it('clears the pick on tab, screen, and workspace card changes', () => {
-    const clears = (prev: ViewerState | null, next: ViewerState) => pickCleared(prev, next, transitionOf(prev, next));
+    const clears = (prev: ViewerState | null, next: ViewerState) => screenDecision(prev, next).clearPick;
     expect(clears(board, { ...board, tabs: second })).toBe(true);
     expect(clears(board, { ...board, screen: 'vacant' })).toBe(true);
     expect(clears(focused, nextCard)).toBe(true);

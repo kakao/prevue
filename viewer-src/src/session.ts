@@ -7,7 +7,7 @@ import { transition, transitioning } from './runtime/motion';
 import { store } from './runtime/store';
 import { daemonText, phrase } from './runtime/strings';
 import type { Preparation } from './preparation/PreparationScreen';
-import { insetScopeChanged, pickCleared, receiveDecision, resizeStatusOf, statusHeld, transitionOf, type ResizeStatus } from './session-decision';
+import { insetScopeChanged, receiveDecision, resizeStatusOf, screenDecision, statusHeld, type ResizeStatus } from './session-decision';
 import type { ViewerState } from './state';
 import { frameOf, type Workspace } from './workspace/focus';
 import { clearPick } from './workspace/point';
@@ -66,8 +66,8 @@ function apply(s: ViewerState) {
   store.st = s;
   if (insetScopeChanged(prev, s)) insetOverlayView.set({ on: false });
   if (transitioning()) { held = true; return; }
-  const decision = transitionOf(prev, s);
-  if (pickCleared(prev, s, decision)) clearPick();
+  const { transition: decision, clearPick: shouldClearPick } = screenDecision(prev, s);
+  if (shouldClearPick) clearPick();
   const release = () => { if (held) { held = false; draw(store.st!); } };
   const now = () => store.st!;
   // 탭을 옮겼다 — 보드가 레일의 바탕이 미끄러지는 쪽(위 · 아래)으로 10px 밀리며 엇갈려 바뀐다. 화면 높이만큼의 슬라이드가 아니라 "그쪽으로 넘어갔다"는 암시다.

@@ -1309,8 +1309,12 @@ function kn(e, t) {
 	}
 	return e.screen === "board" && t.screen === "focus" ? { kind: "morph-in" } : e.screen === "focus" && t.screen === "board" ? { kind: "morph-out" } : e.screen === "focus" && t.screen === "focus" && e.board && t.board && e.board.focus !== t.board.focus ? { kind: "crossfade" } : { kind: "draw" };
 }
-function An(e, t, n) {
-	return e !== null && (e.screen !== t.screen || n.kind === "tab" || n.kind === "crossfade");
+function An(e, t) {
+	let n = kn(e, t);
+	return {
+		transition: n,
+		clearPick: e !== null && (e.screen !== t.screen || n.kind === "tab" || n.kind === "crossfade")
+	};
 }
 var jn = (e) => e?.screen === "focus" && e.focus?.interactive ? `${On(e)} ${e.board?.focus ?? ""} ${e.focus.previewId}` : null;
 function Mn(e, t) {
@@ -2505,23 +2509,23 @@ function Pi(e) {
 		Ni = !0;
 		return;
 	}
-	let n = kn(t, e);
-	An(t, e, n) && X();
-	let r = () => {
+	let { transition: n, clearPick: r } = An(t, e);
+	r && X();
+	let i = () => {
 		Ni && (Ni = !1, Mi(L.st));
-	}, i = () => L.st;
+	}, a = () => L.st;
 	if (n.kind === "tab") {
 		let e = document.documentElement;
-		e.style.setProperty("--tab-dir", String(n.direction)), e.classList.add("vt-tab"), ye(() => Mi(i()), r), setTimeout(() => e.classList.remove("vt-tab"), 500);
+		e.style.setProperty("--tab-dir", String(n.direction)), e.classList.add("vt-tab"), ye(() => Mi(a()), i), setTimeout(() => e.classList.remove("vt-tab"), 500);
 	} else if (n.kind === "morph-in") {
 		let t = e.board ? bi(g(h(e.board.focus))) : null;
 		ye(() => {
-			Mi(i()), Ti.morphIn(t);
-		}, r, { workspace: !0 });
+			Mi(a()), Ti.morphIn(t);
+		}, i, { workspace: !0 });
 	} else if (n.kind === "morph-out") {
 		let e = null;
-		Ti.morphOut(() => Mi(i()), r, () => g(e = i().screen === "board" ? b(i().board.focus) : null), () => S(e), () => i().screen === "board");
-	} else n.kind === "crossfade" ? ye(() => Mi(i()), r, { workspace: !0 }) : Mi(e);
+		Ti.morphOut(() => Mi(a()), i, () => g(e = a().screen === "board" ? b(a().board.focus) : null), () => S(e), () => a().screen === "board");
+	} else n.kind === "crossfade" ? ye(() => Mi(a()), i, { workspace: !0 }) : Mi(e);
 }
 var Fi = 0, Ii = () => {
 	let e = ++Fi;
