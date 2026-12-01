@@ -7,5 +7,5 @@
     "name": "Origogi"
   },
   "repository": "https://github.com/kakao/prevue",
-  "skills": "./skills/agy/"
+  "skills": ["./skills/agy/"]
 }
