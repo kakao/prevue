@@ -53,6 +53,8 @@ object PearlFixture {
         listOfNotNull(System.getenv("ANDROID_HOME"), System.getenv("ANDROID_SDK_ROOT"), "$HOME/Library/Android/sdk")
             .map(::File).firstOrNull { File(it, "platforms").isDirectory }
 
+    private const val FIXTURE_DAEMON_IDLE = "-Dorg.gradle.daemon.idletimeout=60000"
+
     private val gradleHome: File get() = File(System.getenv("GRADLE_USER_HOME") ?: "$HOME/.gradle")
 
     /** installPrevue가 적은 툴체인 자리 하나. 값은 `$ROOT` · `$HOME` 기준이다. */
@@ -100,9 +102,11 @@ object PearlFixture {
         val versions = listOf("pearlComposeBom", "pearlCompileSdkMinor")
             .mapNotNull { key -> System.getProperty("prevue.$key")?.let { "ORG_GRADLE_PROJECT_$key" to it } }.toMap()
         val json = warmupJson(board!!, "--variant", "debug", "--resources-from", ":app", env = versions)
-        fun field(name: String) = Regex("\"$name\": \"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: error("warmup 이 덤프를 뜨지 못했다: $json")
-        return ClasspathSpec.load(File(field("classpath"))) to ClasspathSpec.load(File(field("resourcesClasspath")))
+        return dumpOf(json) to dumpOf(json, "resourcesClasspath")
     }
+
+    internal fun dumpOf(json: String, field: String = "classpath"): ClasspathSpec =
+        ClasspathSpec.load(File(Regex("\"$field\": \"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: error("warmup 이 덤프를 뜨지 못했다: $json")))
 
     /** 이 체크아웃의 `bin/prevue warmup [file] [args]`의 마지막 JSON 줄. 실패해도 그 줄을 돌려준다 — 멈추는 이유도 판정 대상이다. */
     fun warmupJson(file: File, vararg args: String, env: Map<String, String> = emptyMap()): String {
@@ -113,22 +117,17 @@ object PearlFixture {
             val p = ProcessBuilder(listOf(File(ROOT, "bin/prevue").path, "warmup", file.path) + args)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .redirectOutput(log)
-                .apply { environment()["ANDROID_HOME"] = sdk!!.path; environment().putAll(env) }
+                .apply {
+                    environment()["ANDROID_HOME"] = sdk!!.path
+                    environment()["GRADLE_OPTS"] = listOfNotNull(System.getenv("GRADLE_OPTS"), FIXTURE_DAEMON_IDLE).joinToString(" ")
+                    environment().putAll(env)
+                }
                 .start()
             if (!p.waitFor(10, TimeUnit.MINUTES)) { p.destroyForcibly(); error("warmup 이 10분 안에 끝나지 않았다") }
             val out = log.readText()
             return out.lineSequence().lastOrNull { it.startsWith("{") } ?: error("warmup 응답이 없다(종료 ${p.exitValue()}): $out")
         } finally {
             log.delete()
-        }
-    }
-
-    /** 테스트가 띄운 픽스처의 Gradle 데몬을 내린다 — 남기면 워크트리마다 2GB 데몬이 몇 시간 쉰다. */
-    fun stopGradle(d: File? = dir) {
-        d ?: return
-        runCatching {
-            ProcessBuilder(File(d, "gradlew").path, "--stop", "-q").directory(d).redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor(1, TimeUnit.MINUTES)
         }
     }
 
