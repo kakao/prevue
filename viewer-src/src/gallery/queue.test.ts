@@ -23,7 +23,7 @@ describe('viewOf', () => {
     expect(viewOf(answer(3))).toMatchObject({ status: 'done', sheets: 3, image: { url: '/a.png' } });
   });
 
-  it('is an error without a front sheet or without an answer', () => {
+  it('is an error without a front sheet', () => {
     const failure = { t: 'render.failed' };
     expect(viewOf({ sheets: 2, front: [], failure })).toEqual({ status: 'error', sheets: 2, failure });
   });
