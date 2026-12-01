@@ -190,22 +190,56 @@ try {
   {
     const turned = await evaluate(`__store.st.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait')?.imageUrl`);
     assert(turned, "Fold8 커버 세로 자세 그림");
-    await evaluate(`(async()=>{const i=new Image();i.src=${JSON.stringify(turned)};await i.decode()})()`);
-    const replay = mutate => evaluate(`{const s=structuredClone(__store.st);s.version++;(${mutate})(s.focus);__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:s})}))}`);
-    await evaluate(`window.__stable=structuredClone(__store.st);window.__replaying=true`);
-    await replay(`f=>{f.imageUrl+='&r=1';f.postures=[]}`); await pause(200);
-    await replay(`f=>{f.size=__stable.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait').size}`);
-    await replay(`f=>{f.imageUrl=${JSON.stringify(turned)}}`);
-    await until(`document.querySelector('#shot').dataset.still===${JSON.stringify(turned)}`, 3_000);
-    // 회전 중인지는 재생과 같은 왕복에서 읽는다 — 따로 읽으면 그 사이 회전이 끝나 순서를 못 만든 채 통과할 수 있다.
-    // 바뀐 주소는 읽히지 않는 그림이라 뷰어가 다시 넘겨 줄 수 없다 — 회전 중 받은 그림을 지키는 쪽만으로 쉬어야 한다
-    const spinning = await evaluate(`{const r=document.querySelector('#ua').style.transform.includes('rotate');const s=structuredClone(__store.st);s.version++;s.focus.imageUrl='/missing-'+Date.now()+'.png';__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:s})}));r}`);
-    assert(spinning, "같은 크기 주소 바뀜을 회전이 끝나기 전에 재생");
-    await until(`document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden')`, 5_000);
+    const refreshed = new URL(turned, viewer);
+    refreshed.searchParams.set('rotation-reload', '1');
+    await evaluate(`Promise.all(${JSON.stringify([turned, refreshed.href])}.map(url => {
+      const image = new Image();
+      image.src = url;
+      return image.decode();
+    }))`);
+    const replayFocus = mutate => `(() => {
+      const state = structuredClone(__store.st);
+      state.version++;
+      (${mutate})(state.focus);
+      __events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'state', state }) }));
+    })()`;
+    const settled = `document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden')`;
+    const replaceDuringSpin = async imageUrl => {
+      await evaluate(`window.__stable=structuredClone(__store.st);window.__replaying=true`);
+      await evaluate(replayFocus(`f=>{f.imageUrl+='&r=1';f.postures=[]}`));
+      await evaluate(replayFocus(`f=>{f.size=__stable.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait').size}`));
+      const spinning = await evaluate(`new Promise(resolve => {
+        const shot = document.querySelector('#shot');
+        const deadline = performance.now() + 3000;
+        const replace = () => {
+          if (shot.dataset.still === ${JSON.stringify(turned)} && document.querySelector('#ua').style.transform.includes('rotate')) {
+            ${replayFocus(`f => { f.imageUrl = ${JSON.stringify(imageUrl)}; }`)};
+            resolve(true);
+          } else if (performance.now() < deadline) {
+            requestAnimationFrame(replace);
+          } else {
+            resolve(false);
+          }
+        };
+        ${replayFocus(`f => { f.imageUrl = ${JSON.stringify(turned)}; }`)};
+        replace();
+      })`);
+      assert(spinning, "첫 그림이 도착한 뒤 회전 중에 같은 크기 주소를 재생");
+      await until(settled, 5_000);
+    };
+    const restoreDaemonState = async () => {
+      await evaluate(`{const back=structuredClone(__stable);back.version=__store.st.version+1;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:back})}));__store.st.version=__stable.version;window.__replaying=false}`);
+      await until(`__store.st.focus.size.orientation==='landscape-left' && ${settled}`);
+    };
+
+    // 읽을 수 없는 주소를 보내도 앞서 도착한 그림으로 회전을 끝낼 수 있어야 한다.
+    await replaceDuringSpin('/missing-rotation-image.png');
     console.log(`통과 ${++checked}: 돌리는 중 같은 크기 그림 주소가 바뀌어도 회전이 끝나고 장면이 쉰다`);
-    // 재생한 상태는 version 을 앞질렀다 — 데몬의 상태로 되돌리고 실제 이벤트를 다시 받는다
-    await evaluate(`{const back=structuredClone(__stable);back.version=__store.st.version+1;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:back})}));__store.st.version=__stable.version;window.__replaying=false}`);
-    await until(`__store.st.focus.size.orientation==='landscape-left' && document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+    await restoreDaemonState();
+
+    await replaceDuringSpin(refreshed.href);
+    await check(`document.querySelector('#ua .l0').src === ${JSON.stringify(refreshed.href)}`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
+    await restoreDaemonState();
   }
   await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='true' && document.querySelector('#dcHinge').title==='Hide hinge line' && document.querySelector('#dcHinge').getAttribute('aria-label')==='Hinge line'`, "힌지 선은 켜지면 눌린 모양 · 툴팁은 할 동작");
   await click("#dcHinge"); await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='false' && document.querySelector('#dcHinge').title==='Show hinge line'`, "힌지 선 전환");
