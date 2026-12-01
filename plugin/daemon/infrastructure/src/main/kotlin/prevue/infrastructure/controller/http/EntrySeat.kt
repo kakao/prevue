@@ -7,6 +7,7 @@ public class HttpSeat internal constructor(
     internal val root: String?,
     internal val viewerDir: File,
     internal val outDir: File,
+    internal val version: String? = null,
 )
 
 public fun interface EntryLog {

@@ -15,6 +15,9 @@ The executable is `${CLAUDE_PLUGIN_ROOT}/bin/prevue`.
 <!-- only:codex agy -->
 The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this `SKILL.md` (`../../..`).
 <!-- /only -->
+<!-- only:agy -->
+**Run every `prevue` command outside the sandbox from the start** (bypass the sandbox). The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
+<!-- /only -->
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
 It answers right away without the daemon, so when you don't know something, run it first. This skill only holds the order of steps and the rules for asking the person.

@@ -20,15 +20,13 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import time
-import zlib
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-CASES = os.path.join(ROOT, "tests", "evals", "cases")
+from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, load_case, png, summary
+
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
 CODEX_CASES = os.path.join(ROOT, "tests", "evals", "codex-cases")
 CASE_DIRS = (CASES, CODEX_CASES)
@@ -43,15 +41,6 @@ CODEX = os.environ.get("PREVUE_EVAL_CODEX") or "codex"
 
 
 # ── 조립 ─────────────────────────────────────────────────────────────────────
-
-def png(path, w=412, h=915):
-    """응답의 image 가 가리킬 카드 그림(회색). skill-eval.sh 와 같은 것."""
-    raw = b"".join(b"\x00" + b"\xee\xee\xee" * w for _ in range(h))
-    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
-
 
 def assemble(src=ROOT):
     """로컬 마켓플레이스. 심볼릭 링크가 아니라 사본이다 — 플러그인 트리 밖을 가리키는 링크는 실리지 않는다(Claude 평가에서 실측).
@@ -90,67 +79,6 @@ def assemble(src=ROOT):
     if os.path.isdir(cache):
         shutil.rmtree(cache)
     shutil.copytree(plugin, os.path.join(cache, "prevue", version))
-
-
-# ── 케이스 · 채점기 읽기 ──────────────────────────────────────────────────────
-# PyYAML 없이(macOS 기본 python3) 이 저장소의 케이스가 쓰는 모양만 읽는다: 스칼라 · [목록] · { 맵 } · 한 겹 들여쓴 맵.
-
-def _scalar(v):
-    v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
-        return v[1:-1]
-    if v.startswith("[") and v.endswith("]"):
-        return [_scalar(x) for x in re.findall(r"""'[^']*'|"[^"]*"|[^,\s][^,]*""", v[1:-1]) if x.strip()]
-    if v.startswith("{") and v.endswith("}"):
-        out = {}
-        for k, x in re.findall(r"""(\w+)\s*:\s*('[^']*'|"[^"]*"|[^,}]+)""", v[1:-1]):
-            out[k] = _scalar(x)
-        return out
-    if re.fullmatch(r"-?\d+", v):
-        return int(v)
-    return v
-
-
-def front(text):
-    """(머리 맵, 본문). --- 로 감싼 머리가 없으면 ({}, text)."""
-    m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
-    if not m:
-        return {}, text
-    head, body, key = {}, m.group(2), None
-    for line in m.group(1).splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        if line.startswith((" ", "\t")) and key is not None:
-            k, _, v = line.strip().partition(":")
-            if not isinstance(head.get(key), dict):
-                head[key] = {}
-            head[key][k.strip()] = _scalar(v)
-            continue
-        k, _, v = line.partition(":")
-        key = k.strip()
-        head[key] = _scalar(v) if v.strip() else {}
-    return head, body
-
-
-def case_names():
-    return sorted(n for base in CASE_DIRS if os.path.isdir(base)
-                  for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)))
-
-
-def load_case(name):
-    d = next((os.path.join(b, name) for b in CASE_DIRS if os.path.isdir(os.path.join(b, name))), None)
-    if d is None:
-        raise SystemExit("케이스가 없다: %s" % name)
-    with open(os.path.join(d, "prompt.md"), encoding="utf-8") as f:
-        head, prompt = front(f.read())
-    graders = []
-    gdir = os.path.join(d, "graders")
-    for g in sorted(os.listdir(gdir)):
-        with open(os.path.join(gdir, g), encoding="utf-8") as f:
-            gh, gb = front(f.read())
-        gh["name"], gh["body"] = g[:-3], gb.strip()
-        graders.append(gh)
-    return {"name": name, "dir": d, "head": head, "prompt": prompt.strip(), "graders": graders}
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────
@@ -220,7 +148,7 @@ def run_one(case, i, args):
         if not trace["events"] and rc != 0:   # codex 가 뜨지도 못했다 — 채점 실패가 아니라 하네스 오류다
             raise RuntimeError("codex exec 실패(rc=%s): %s" % (rc, (stderr.strip().splitlines() or ["?"])[0][:200]))
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
-        results = [grade(g, trace, case, args) for g in case["graders"]]
+        results = [grade(g, trace, lambda g, t: judge(g, t, args)) for g in case["graders"]]
         return {"case": case["name"], "run": i, "trace": trace, "grades": results,
                 "pass": all(r["pass"] for r in results)}
     finally:
@@ -268,69 +196,9 @@ def parse(jsonl):
     return {"events": events, "last_message": last, "usage": usage, "errors": errors}
 
 
-# ── 채점 ─────────────────────────────────────────────────────────────────────
-
-def _hits(trace, tool, match):
-    rx = re.compile(match) if match else None
-    return [k for k, e in enumerate(trace["events"]) if e["tool"] == tool and (rx is None or rx.search(e["input"]))]
-
-
-def _applies(g, trace):
-    """when · unless: { target: <trace 키>, pattern: <정규식> } — 그 갈래에서만 매기는 채점기(예: 자동 리뷰가 설정 쓰기를 거부한 회차)."""
-    for key, want in (("when", True), ("unless", False)):
-        c = g.get(key)
-        if isinstance(c, dict) and bool(re.search(str(c.get("pattern", "")), trace.get(c.get("target", "last_message"), "") or "", re.M)) != want:
-            return False
-    return True
-
-
-def grade(g, trace, case, args):
-    if not _applies(g, trace):
-        return {"grader": g["name"], "pass": True, "why": "해당 없음(when/unless)"}
-    t = g.get("type")
-    if t == "tool_used":
-        n = len(_hits(trace, g.get("tool"), g.get("input_match")))
-        lo, hi = g.get("min", 1), g.get("max")
-        ok = n >= lo and (hi is None or n <= hi)
-        return {"grader": g["name"], "pass": ok, "why": "%d회" % n}
-    if t == "tool_order":
-        b, a = g.get("before") or {}, g.get("after") or {}
-        hb, ha = _hits(trace, b.get("tool"), b.get("input_match")), _hits(trace, a.get("tool"), a.get("input_match"))
-        ok = bool(hb) and bool(ha) and min(hb) < max(ha)
-        return {"grader": g["name"], "pass": ok, "why": "before %s · after %s" % (hb[:3], ha[:3])}
-    if t == "regex":
-        # match: contains(기본) · not_contains · count:N — claude plugin eval 과 같은 이름
-        # target: last_message(기본) · events · prevue_log(가짜 CLI 호출 기록) · codex_config(평가용 Codex 설정 사본, 실행 뒤)
-        target = g.get("target", "last_message")
-        text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)
-        found = re.findall(g.get("pattern", ""), text, re.M)   # ^ · $ 는 줄 단위(호출 기록 · 설정 파일)
-        how = str(g.get("match", "contains"))
-        if how == "not_contains":
-            ok = not found
-        elif how.startswith("count:"):
-            ok = len(found) == int(how.split(":", 1)[1])
-        else:
-            ok = bool(found)
-        return {"grader": g["name"], "pass": ok, "why": "%s %d건" % (how, len(found))}
-    if t == "llm":
-        return judge(g, trace, args)
-    return {"grader": g["name"], "pass": False, "why": "모르는 채점기 %s" % t}
-
-
 def judge(g, trace, args):
     """llm 채점기. 같은 모델에게 트레이스를 주고 PASS/FAIL 을 받는다(Codex 한 번 — 도구 없이 읽기만)."""
-    lines = []
-    for e in trace["events"]:
-        if e["tool"] == "Skill":
-            continue
-        lines.append("[%s] %s" % ("assistant" if e["tool"] == "message" else e["tool"], e["input"][:1500]))
-        # 명령의 출력도 준다 — 없으면 "응답의 ask 를 그대로 물었나"를 판정자가 ask 를 모른 채 짐작한다(choose-app 오판정)
-        if e.get("output") and "/SKILL.md" not in e["input"]:
-            lines.append("[output] %s" % e["output"][:2000])
-    prompt = ("You are grading an AI coding agent's transcript against a rubric. Reply with JSON only.\n\n"
-              "## Rubric\n%s\n\n## Transcript (in order; [Bash] = shell command the agent ran, [Edit] = file change, "
-              "[assistant] = message to the user; the run ended after the last line — the user never replied)\n%s\n"
-              % (g["body"], "\n".join(lines)))
+    prompt = judge_prompt(g, trace)
     schema = os.path.join(OUT, "judge.schema.json")
     with open(schema, "w") as f:
         json.dump({"type": "object", "additionalProperties": False, "required": ["pass", "reason"],
@@ -354,33 +222,6 @@ def judge(g, trace, args):
 
 
 # ── 보고 ─────────────────────────────────────────────────────────────────────
-
-def summary(results):
-    rows = {}
-    for r in results:
-        rows.setdefault(r["case"], []).append(r)
-    print("\n| 케이스 | 통과 | 시간(중앙) | 명령 | --help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
-    print("|---|---|---|---|---|---|---|---|")
-    tot = [0, 0]
-    for name, rs in rows.items():
-        p = sum(1 for r in rs if r["pass"])
-        tot[0] += p
-        tot[1] += len(rs)
-        med = lambda xs: sorted(xs)[len(xs) // 2]
-        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash") for r in rs]
-        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash" and re.search(r"--help|\bhelp\b", e["input"])) for r in rs]
-        skills = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Skill") for r in rs]
-        u = [r["trace"]["usage"] for r in rs]
-        fresh = [x.get("input_tokens", 0) - x.get("cached_input_tokens", 0) for x in u]
-        print("| %s | %d/%d | %.0fs | %s | %s | %s | %s | %s |" % (
-            name, p, len(rs), med([r["trace"]["seconds"] for r in rs]), med(cmds), med(helps), med(skills),
-            med(fresh), med([x.get("output_tokens", 0) for x in u])))
-        for r in rs:
-            for g in r["grades"]:
-                if not g["pass"]:
-                    print("|  ↳ %d회차 %s | 실패 | %s |||||| " % (r["run"], g["grader"], g["why"].replace("|", "/")))
-    print("\n합계 %d/%d" % tuple(tot))
-
 
 def config_traces(path):
     """사용자 Codex 설정에 남은 평가 흔적 수. 평가가 사용자 설정을 건드리지 않는지 실행 앞뒤로 견준다."""
@@ -414,15 +255,15 @@ def main(argv):
             results = json.load(f)
         cases = {}
         for r in results:
-            c = cases.setdefault(r["case"], load_case(r["case"]))
+            c = cases.setdefault(r["case"], load_case(r["case"], CASE_DIRS))
             old = {g["grader"]: g for g in r["grades"]}
             r["grades"] = [old.get(g["name"], {"grader": g["name"], "pass": False, "why": "llm — 다시 돌려야 한다"})
-                           if g.get("type") == "llm" else grade(g, r["trace"], c, args) for g in c["graders"]]
+                           if g.get("type") == "llm" else grade(g, r["trace"], None) for g in c["graders"]]
             r["pass"] = all(g["pass"] for g in r["grades"])
         summary(results)
         return 0 if all(r["pass"] for r in results) else 1
-    names = args.case or case_names()
-    cases = [load_case(n) for n in names]
+    names = args.case or case_names(CASE_DIRS)
+    cases = [load_case(n, CASE_DIRS) for n in names]
     os.makedirs(OUT, exist_ok=True)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)

@@ -8,6 +8,8 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+- **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:prevue`. The agent runs Prevue's commands outside the agy sandbox, which blocks the files and the local preview server Prevue needs.
+- After an agy update replaces the installed copy, Prevue starts a fresh preview server instead of reusing the one the old version started.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
 - The device view no longer overflows sideways in narrow windows.

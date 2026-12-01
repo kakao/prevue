@@ -58,6 +58,7 @@ class CliEndpointTest {
         assertEquals(port, (body["port"] as Number).toInt())
         assertEquals("http://127.0.0.1:$port/", body["viewer"])
         assertTrue("root" in body)
+        assertTrue("version" in body)
         assertEquals(200, request("POST", "/board", emptyMap()).first)
     }
 
