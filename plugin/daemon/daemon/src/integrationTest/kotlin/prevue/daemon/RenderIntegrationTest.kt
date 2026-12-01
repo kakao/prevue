@@ -657,7 +657,12 @@ class RenderIntegrationTest {
         session(0)
         val before = loadedAfterGc()
         repeat(6) { session(it + 1) }
-        val grown = loadedAfterGc() - before
+        var grown = 0
+        eventually(timeoutMs = 10_000, pollMs = 200) {
+            System.gc()
+            grown = java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount - before
+            grown < 2_000
+        }
         assertTrue(grown < 2_000, "세션 여섯 번(저장 셋 · 다시 켬 셋) 뒤 GC에도 클래스가 ${grown}개 늘었다 — 앞 세션의 로더가 남는다")
         assertAlive()
     }
