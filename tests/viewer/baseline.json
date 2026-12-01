@@ -9,7 +9,7 @@
       "tab": 50
     }
   },
-  "calibration": "60 Hz frame budgets agreed after unchanged-code p90 variation: board/focus one frame (16.7 ms), tab three frames (50 ms). Two reference runs of 30 samples after five warmups per scenario; nearest-rank p90. See README.md.",
+  "calibration": "60 Hz frame budgets agreed after unchanged-code p90 variation: board/focus one frame (16.7 ms), tab three frames (50 ms). Two reference runs of 30 samples after five warmups per scenario; nearest-rank p90. See baseline.mjs.",
   "runs": [
     {
       "format": 1,

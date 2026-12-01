@@ -1,3 +1,19 @@
+// 뷰어 설치본의 크기와 상태가 DOM에 반영되는 시간을 잰다. Node 22 이상과 Chrome(CHROME으로 경로 지정)이 필요하다.
+// 기존 Pearl 데몬을 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
+// viewer_url=$(python3 tools/viewer-up.py)
+// node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-1.json
+// node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-2.json
+// node tests/viewer/baseline.mjs "$viewer_url" --check tests/viewer/baseline.json
+//
+// 크기는 plugin/viewer 아래 모든 JS·CSS의 합계이며 gzip은 파일별 level 9 크기를 합한다.
+// DOM 시간은 전용 Pearl 데몬의 상태를 EventSource에 재생한 시점부터 새 #who·활성 화면·카드나 한 장의 DOM이 맞을 때까지다.
+// 상태 파싱과 DOM 확인 비용을 포함한다. 데몬 렌더·전송·paint·이미지 디코드·스트림 첫 프레임·모션 대기는 측정 범위 밖이다.
+// board는 Pearl 30장, focus는 첫 카드의 인터랙티브 한 장, tab은 Pearl과 Adaptive 보드를 번갈아 재생한다.
+// 라이트·영어·1440×900·DPR 1·일반 모션에서 예열 5회 뒤 각 30회 측정한다(--samples로 조정).
+// 중앙값과 p90은 정렬한 표본에서 ceil(N × 비율)번째다. 60Hz 기준 board·focus 한 프레임, tab 세 프레임을 시간 상한으로 쓴다.
+// 기본 출력은 .cache/viewer-baseline/<시각>.json이다. 원값·환경·ResizeObserver 통지를 남기며 --check가 상한을 넘으면 종료 1이다.
+// 기준을 다시 잡을 때는 같은 머신·Chrome·조건에서 두 회차를 비교한다. React 이전 원값과 변동 기록은 baseline.json에 있다.
+
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, mkdir, writeFile, rm } from 'node:fs/promises';

@@ -1,3 +1,10 @@
+// viewer_url=$(python3 tools/viewer-up.py) && node tests/viewer/system-bars.mjs "$viewer_url"
+// 기존 Pearl 데몬을 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
+// 전용 Pearl 데몬의 Adaptive 보드 첫 카드에서 기기별 자세를 돌며 PNG의 시스템 바·카메라와 뷰어의 인셋 오버레이를 검사한다.
+// 전달된 인셋으로 그린 띠·SAFE AREA·치수 배지를 비교하고, 터치·실패 상태 재생·다시 그리기 뒤 복구를 확인한다.
+// --smoke는 Duo의 자세만, --devices=pixelfold,tablet은 지정한 기기만 돈다.
+// 브라우저 스크린샷과 측정 결과 JSON은 .cache/system-bars/에 남긴다.
+
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -7,7 +14,6 @@ import { requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause, recordPageErrors } from "./browser.mjs";
 import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay } from "./interaction.mjs";
 
-// 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/system-bars.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
