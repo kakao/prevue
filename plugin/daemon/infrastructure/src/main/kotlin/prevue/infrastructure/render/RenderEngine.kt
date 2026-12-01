@@ -203,6 +203,7 @@ internal class RenderEngine(
     }
 
     private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, usePrivate: Boolean, counted: Boolean): Start {
+        System.err.println("[prevue] 그리기 시작 ${p.previewId} (${p.fqn})")
         val t0 = monotonic.nowNs()
         val (cfg, xml) = layoutFor(p, ph) ?: return Start.Failed(failedBefore(p, phrase("render.noInstances")))
         val logger = RenderLogger()
