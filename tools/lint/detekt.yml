@@ -239,7 +239,8 @@ style:
       - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
   ForbiddenMethodCall/domain-blocking:
     active: true
-    includes: ['**/src/main/**/prevue/application/**']
+    includes: ['**/prevue/application/**']
+    excludes: ['**/src/test/**', '**/src/integrationTest/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: &domainBlocking 'application에서 스레드를 막는다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다' }
       - { value: 'java.lang.Thread.<init>', reason: *domainBlocking }

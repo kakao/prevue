@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
+group = "prevue"
+
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17

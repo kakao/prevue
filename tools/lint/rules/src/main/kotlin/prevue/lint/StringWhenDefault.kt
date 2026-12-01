@@ -42,7 +42,8 @@ class StringWhenDefault(config: Config) :
         is KtPrefixExpression -> operationReference.text == "-" && baseExpression is KtConstantExpression
         is KtStringTemplateExpression -> !text.startsWith("\"\"\"") && entries.none { it is KtBlockStringTemplateEntry }
         is KtBlockExpression -> statements.isEmpty()
-        else -> referenceName() == "Unit"
+        is KtNameReferenceExpression -> getReferencedName() == "Unit"
+        else -> false
     }
 
     private fun KtExpression.signalsFailure(): Boolean =

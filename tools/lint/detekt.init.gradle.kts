@@ -3,21 +3,26 @@
 // 플러그인은 프로젝트의 buildscript 클래스패스에 싣는다. init script 자기 클래스패스에 실으면 Kotlin 플러그인의 클래스를 못 본다.
 // 판정은 스크립트가 하고 detekt 는 보고서만 쓴다(ignoreFailures).
 
-// build-logic(included build, D-140)에는 detekt 플러그인을 직접 싣지 않는다.
-// 산출물만 린트 자리로 옮긴다. lint.py 의 --project-cache-dir 는 included build 에도 걸려 실행 기록이 평소 빌드와 갈린다 —
-// 같은 build-logic/build 를 두고 린트와 평소 빌드가 번갈아 서로를 다시 컴파일했다(실측).
+val detektVersion = "2.0.0-alpha.6"
+val rulesBuildName = "prevue-lint-rules"
+
 if (gradle.parent != null) {
     rootProject {
-        layout.buildDirectory.set(layout.projectDirectory.dir("../" + providers.gradleProperty("prevue.lintBuildDir").get() + "/" + name))
+        val lintBuild = providers.gradleProperty("prevue.lintBuildDir").get()
+        if (name == rulesBuildName) {
+            extra["prevue.detektVersion"] = detektVersion
+            layout.buildDirectory.set(layout.projectDirectory.dir("../../../plugin/daemon/$lintBuild/lint-rules"))
+        } else {
+            // 실행 기록은 --project-cache-dir 로 갈린다. 같은 build-logic/build 를 쓰면 린트와 평소 빌드가 서로를 다시 컴파일한다.
+            layout.buildDirectory.set(layout.projectDirectory.dir("../$lintBuild/$name"))
+        }
     }
 } else {
-    val detektVersion = "2.0.0-alpha.6"
     settingsEvaluated {
-        include(":lint-rules")
-        project(":lint-rules").projectDir = settingsDir.resolve("../../tools/lint/rules")
+        // 데몬 JAR는 하위 프로젝트의 클래스를 병합한다. 린트 규칙은 별도 빌드로 나눈다.
+        includeBuild(settingsDir.resolve("../../tools/lint/rules"))
     }
     rootProject {
-        extra["prevue.detektVersion"] = detektVersion
         // detekt 플러그인을 buildscript 에 실으면 compileKotlin 의 구현 클래스패스가 바뀌어, 평소 빌드와 번갈아 돌 때마다
         // 서로 전체를 다시 컴파일하며 build/classes 를 덮어썼다 — 도중의 통합 테스트 JVM 이 클래스를 잃었다. 산출물을 따로 둔다.
         // 자리는 lint.py 가 -Pprevue.lintBuildDir 로 넘긴다 — 보고서 · 실행 기록 경로와 한 곳에서 맞춘다
@@ -39,9 +44,9 @@ if (gradle.parent != null) {
         }
         // Kotlin 소스가 있는 프로젝트에만 싣는다 — 빌드 파일뿐인 루트 · 빈 부모(:a)는 판정 대상이 아니다
         allprojects { afterEvaluate {
-            if (path == ":lint-rules" || !plugins.hasPlugin("org.jetbrains.kotlin.jvm")) return@afterEvaluate
+            if (!plugins.hasPlugin("org.jetbrains.kotlin.jvm")) return@afterEvaluate
             apply(plugin = "dev.detekt")
-            val rules = dependencies.project(mapOf("path" to ":lint-rules", "configuration" to "runtimeElements")) as ProjectDependency
+            val rules = dependencies.create("prevue:$rulesBuildName") as ExternalModuleDependency
             rules.isTransitive = false
             dependencies.add("detektPlugins", rules)
             val config = rootDir.resolve("../../tools/lint/detekt.yml")

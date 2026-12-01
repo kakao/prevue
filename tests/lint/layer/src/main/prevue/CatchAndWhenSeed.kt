@@ -41,6 +41,13 @@ fun textFallback(type: String) = when (type) {
     else -> "fallback"
 }
 
+enum class FallbackChoice { Press, Unit }
+
+fun namedFallback(type: String) = when (type) {
+    "press" -> FallbackChoice.Press
+    else -> FallbackChoice.Unit // 잡는다 StringWhenDefault
+}
+
 fun rejectUnknown(type: String) = when (type) {
     "press" -> "press"
     else -> error("unknown: $type")
