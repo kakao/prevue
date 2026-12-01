@@ -18,14 +18,14 @@ python3 ~/.codex/skills/review/scripts/review_tier.py --range <merge-base SHA>..
 - **수정 확인을 맡기지 않는 수정(아래 "고칠 것")이면 분류기도 돌리지 않는다** — `--recheck`는 문서만 바뀌어도 늘 medium을 낸다. 문서만 바뀐 수정도 반영 여부는 보라는 분류기의 설계를, 이 저장소는 뜻이 바뀌지 않는 수정에 한해 판단으로 바꿨다.
 
 <!-- only:claude -->
-`Agent(subagent_type: "reviewer-<등급>")`로 띄운다 — 리뷰어 정의가 effort와 `review` 스킬 로드를 고정한다. 서브에이전트 effort는 띄울 때 정해져, 안에서 로드한 스킬로는 바뀌지 않는다.
+`Agent(subagent_type: "reviewer-<등급>")`로 띄운다 — 리뷰어 정의가 모델 · effort와 `review` 스킬 로드를 고정한다. 서브에이전트의 모델 · effort는 띄울 때 정해져, 안에서 로드한 스킬로는 바뀌지 않는다.
 <!-- /only -->
 <!-- only:codex -->
 리뷰어 정의는 `~/.codex/agents/reviewer-<등급>.toml`이다.
 
 - 커스텀 에이전트 이름을 지정할 수 있으면 그 리뷰어로 띄운다.
-- 일반 협업 도구만 있으면 그 TOML의 `developer_instructions`를 위임 프롬프트 앞에 넣고 `fork_turns: "none"` · `reasoning_effort: <등급>`으로 띄운다.
-- 그 effort를 지원하지 않으면 지원되는 가장 높은 effort로 띄우고, 요청 등급과 실제 값을 PR 본문의 "꼭 봐 주세요"에 적는다. 적용 절은 원래 등급의 지시 그대로 둔다.
+- 일반 협업 도구만 있으면 그 TOML의 `developer_instructions`를 위임 프롬프트 앞에 넣고 `fork_turns: "none"`과 그 TOML의 `model` · `model_reasoning_effort` 값으로 띄운다 — 등급 이름은 effort 값이 아니다.
+- 그 모델 · effort를 지원하지 않으면 지원되는 가장 가까운 값으로 띄우고, 요청 값과 실제 값을 PR 본문의 "꼭 봐 주세요"에 적는다. 적용 절은 원래 등급의 지시 그대로 둔다.
 - **협업 도구 자체가 없으면 멈춘다** — 독립 리뷰를 못 했다고 보고하고, 자기 diff를 다시 읽는 것으로 리뷰를 대신하지 않는다.
 <!-- /only -->
 

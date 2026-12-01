@@ -12,7 +12,7 @@ python3 ~/.claude/skills/review/scripts/review_tier.py --range <merge-base SHA>.
 - 출력 첫 줄이 등급이고 나머지가 근거다. `skip`이면 띄우지 않는다 — `<merge-base>..<끝 커밋>` 범위로 돌린 분류기가 `skip`이면 승인 진입 조건의 리뷰는 해당 없음이다. 종료 코드 2면 `high`로 띄우고 stderr를 넘긴다. 수정 확인이면 `--recheck`를 붙인다.
 - **수정 확인을 맡기지 않는 수정(아래 "고칠 것")이면 분류기도 돌리지 않는다** — `--recheck`는 문서만 바뀌어도 늘 medium을 낸다. 문서만 바뀐 수정도 반영 여부는 보라는 분류기의 설계를, 이 저장소는 뜻이 바뀌지 않는 수정에 한해 판단으로 바꿨다.
 
-`Agent(subagent_type: "reviewer-<등급>")`로 띄운다 — 리뷰어 정의가 effort와 `review` 스킬 로드를 고정한다. 서브에이전트 effort는 띄울 때 정해져, 안에서 로드한 스킬로는 바뀌지 않는다.
+`Agent(subagent_type: "reviewer-<등급>")`로 띄운다 — 리뷰어 정의가 모델 · effort와 `review` 스킬 로드를 고정한다. 서브에이전트의 모델 · effort는 띄울 때 정해져, 안에서 로드한 스킬로는 바뀌지 않는다.
 
 리뷰어에게는 리뷰 규약 `dev-skills-src/review.md`와 코딩 표준 `dev-skills-src/coding.md`의 경로, 기준(`origin/develop`과의 merge-base) · 끝 커밋을 SHA로, 분류기의 근거, 계획과 성공 기준, 지금까지의 확인 기록을 넘긴다. 린트 결과는 넘기지 않는다 — 리뷰는 린트를 통과한 diff를 받는다. 수정을 확인받는 경우라면 직전 리뷰 결과(화면 확인 결함이나 CI 실패 요지면 그것)와 수정 기준 커밋도 넘긴다.
 
