@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createResizeQueue, resizeBody } from './resize-request';
 
 function deferredSend() {
-  let resolve!: (ok: boolean) => void;
+  let resolve!: () => void;
   let reject!: (error: Error) => void;
-  const result = new Promise<boolean>((ok, fail) => {
+  const result = new Promise<void>((ok, fail) => {
     resolve = ok;
     reject = fail;
   });
@@ -24,29 +24,28 @@ describe('createResizeQueue', () => {
     const replaced = request({ size: 'narrow' });
     const replacedAgain = request({ size: 'ultra' });
     const latest = request({ size: 'foldable' });
-    await expect(replaced).resolves.toBe(true);
-    await expect(replacedAgain).resolves.toBe(true);
+    await expect(replaced).resolves.toBe('superseded');
+    await expect(replacedAgain).resolves.toBe('superseded');
     expect(send.mock.calls).toEqual([[{ size: 'original' }]]);
 
-    first.resolve(true);
-    await expect(sent).resolves.toBe(true);
+    first.resolve();
+    await expect(sent).resolves.toBe('sent');
     expect(send.mock.calls).toEqual([[{ size: 'original' }], [{ size: 'foldable' }]]);
-    last.resolve(true);
-    await expect(latest).resolves.toBe(true);
+    last.resolve();
+    await expect(latest).resolves.toBe('sent');
   });
 
-  it.each(['false', 'rejection'])('continues with the waiting request after %s', async failure => {
+  it('continues with the waiting request after a send fails', async () => {
     const first = deferredSend();
-    const send = vi.fn().mockReturnValueOnce(first.result).mockResolvedValueOnce(true);
+    const send = vi.fn().mockReturnValueOnce(first.result).mockResolvedValueOnce(undefined);
     const request = createResizeQueue(send);
     const sent = request({ size: 'original' });
     const waiting = request({ size: 'narrow' });
 
-    if (failure === 'false') first.resolve(false);
-    else first.reject(new Error('network error'));
+    first.reject(new Error('network error'));
 
-    await expect(sent).resolves.toBe(false);
-    await expect(waiting).resolves.toBe(true);
+    await expect(sent).resolves.toBe('failed');
+    await expect(waiting).resolves.toBe('sent');
     expect(send.mock.calls).toEqual([[{ size: 'original' }], [{ size: 'narrow' }]]);
   });
 });
@@ -57,7 +56,7 @@ describe('resizeBody', () => {
     ['foldable', 'foldable'],
     ['custom:517x841', '517x841'],
   ])('maps %s to a size', (selection, size) => {
-    expect(resizeBody(selection, false, null)).toEqual({ size });
+    expect(resizeBody({ kind: 'size', sel: selection })).toEqual({ size });
   });
 
   it.each([
@@ -65,8 +64,12 @@ describe('resizeBody', () => {
     ['duo:open', { w: 720, h: 540 }, false, 'landscape-left'],
     ['duo:cover', { w: 410, h: 820 }, true, 'portrait'],
     ['duo:cover:rot', { w: 820, h: 410 }, true, 'landscape-left'],
-    ['duo:cover:rot:right', { w: 410, h: 820 }, true, 'landscape-right'],
   ] as const)('maps %s to the selected posture and orientation', (selection, dimensions, folded, orientation) => {
-    expect(resizeBody(selection, true, dimensions)).toEqual({ device: 'duo', folded, orientation });
+    expect(resizeBody({ kind: 'device', sel: selection, dimensions })).toEqual({ device: 'duo', folded, orientation });
+  });
+
+  it('maps a right landscape selection without needing scene dimensions', () => {
+    expect(resizeBody({ kind: 'device-right', sel: 'duo:cover:rot:right' }))
+      .toEqual({ device: 'duo', folded: true, orientation: 'landscape-right' });
   });
 });

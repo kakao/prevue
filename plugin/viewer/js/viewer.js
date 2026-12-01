@@ -1758,13 +1758,14 @@ function ei(e, t) {
 }
 var ti = (e) => !!e && Qr.some((t) => $r.some((n) => ei(t, n) === "bottom" && e.values[t][n] > 0));
 // src/workspace/resize-request.ts
-function ni(e, t, n) {
-	if (!t) return { size: e.startsWith("custom:") ? e.slice(7) : e };
-	let [r, i, ...a] = e.split(":"), o = a.includes("right") ? "landscape-right" : n.w > n.h ? "landscape-left" : "portrait";
+function ni(e) {
+	let { sel: t } = e;
+	if (e.kind === "size") return { size: t.startsWith("custom:") ? t.slice(7) : t };
+	let [n, r] = t.split(":"), i = e.kind === "device-right" ? "landscape-right" : e.dimensions.w > e.dimensions.h ? "landscape-left" : "portrait";
 	return {
-		device: r,
-		folded: i === "cover",
-		orientation: o
+		device: n,
+		folded: r === "cover",
+		orientation: i
 	};
 }
 function ri(e) {
@@ -1772,15 +1773,15 @@ function ri(e) {
 	async function r({ body: i, settle: a }) {
 		t = !0;
 		try {
-			a(await e(i));
+			await e(i), a("sent");
 		} catch {
-			a(!1);
+			a("failed");
 		}
 		let o = n;
 		n = null, t = !1, o && r(o);
 	}
 	return (e) => new Promise((i) => {
-		t ? (n?.settle(!0), n = {
+		t ? (n?.settle("superseded"), n = {
 			body: e,
 			settle: i
 		}) : r({
@@ -1889,15 +1890,31 @@ function gi({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		try {
 			let t = await N("/viewer/resize", e);
 			if (!t.ok) throw Error(`HTTP ${t.status}`);
-			return !0;
 		} catch (e) {
-			return F(k("resize.failed", { why: e.message })), !1;
+			throw F(k("resize.failed", { why: e.message })), e;
 		}
 	}), D = (e) => (T.has(e.src) || T.set(e.src, hi(e, e.naturalWidth, e.naturalHeight)), T.get(e.src)), O = Ce(e, {
 		request: (e) => {
 			if (S) return Promise.resolve(!1);
-			let [t] = e.split(":", 1), n = O.devices.has(t);
-			return E(ni(e, n, n ? O.sizeOf(e) : null));
+			let [t, , ...n] = e.split(":"), r;
+			if (!O.devices.has(t)) r = {
+				kind: "size",
+				sel: e
+			};
+			else if (n.includes("right")) r = {
+				kind: "device-right",
+				sel: e
+			};
+			else {
+				let t = O.sizeOf(e);
+				if (!t) throw Error(`Invalid device selection: ${e}`);
+				r = {
+					kind: "device",
+					sel: e,
+					dimensions: t
+				};
+			}
+			return E(ni(r)).then((e) => e !== "failed");
 		},
 		insetOn: () => ar.get().on,
 		insetBelow: () => ti(m?.deviceInsets),

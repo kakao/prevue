@@ -5,7 +5,7 @@ import { createResizeScene, type SceneImage, type SceneRect } from '../runtime/r
 import { phrase } from '../runtime/strings';
 import type { Focus, Size } from '../state';
 import { marksBelow } from './insets';
-import { createResizeQueue, resizeBody } from './resize-request';
+import { createResizeQueue, resizeBody, type ResizeSelection } from './resize-request';
 import { insetOverlayView, loadingView } from './view';
 import { frameOrigin, zoomTransform, type Zoom } from './zoom';
 
@@ -55,19 +55,27 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     try {
       const response = await post('/viewer/resize', body);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return true;
     } catch (e) {
       flash(phrase('resize.failed', { why: (e as Error).message }));
-      return false;
+      throw e;
     }
   });
   const edgeOfUrl = (img: HTMLImageElement) => { if (!edges.has(img.src)) edges.set(img.src, edgeOf(img, img.naturalWidth, img.naturalHeight)); return edges.get(img.src)!; };
   const scene = createResizeScene(root, {
     request: sel => {
       if (preparing) return Promise.resolve(false);
-      const [device] = sel.split(':', 1);
-      const isDevice = scene.devices.has(device);
-      return requestSize(resizeBody(sel, isDevice, isDevice ? scene.sizeOf(sel) : null));
+      const [device, , ...turns] = sel.split(':');
+      let selection: ResizeSelection;
+      if (!scene.devices.has(device)) {
+        selection = { kind: 'size', sel };
+      } else if (turns.includes('right')) {
+        selection = { kind: 'device-right', sel };
+      } else {
+        const dimensions = scene.sizeOf(sel);
+        if (!dimensions) throw new Error(`Invalid device selection: ${sel}`);
+        selection = { kind: 'device', sel, dimensions };
+      }
+      return requestSize(resizeBody(selection)).then(result => result !== 'failed');
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: () => marksBelow(current?.deviceInsets),
