@@ -1,10 +1,10 @@
 #!/bin/sh
-# 구현 검증의 단위 테스트 — CLI 판정(tests/cli)과 데몬 단위 테스트(Gradle test).
+# 구현 검증의 단위 테스트 — CLI 판정(tests/cli) · 뷰어 단위 테스트(Vitest) · 데몬 단위 테스트(Gradle test).
 # 데몬 단위 테스트는 느려서, 그 테스트가 읽는 입력(INPUTS)이 develop 과 같으면(문서만 고쳤다) 건너뛴다.
 # 입력은 데몬 소스 · 빌드 파일 · 기기 스펙만이 아니다 — 화면 문구(viewer 문자열 · viewer-src · CLI)와 스킬 예산(plugin/skills)도 읽는다.
 # 커밋하지 않은 변경과 새 파일도 본다.
 #
-#   sh tools/unit-test.sh            둘 다 돈다
+#   sh tools/unit-test.sh            셋 다 돈다
 #   sh tools/unit-test.sh --inputs   INPUTS 만 찍는다 — implement 의 화면 확인 판정이 읽는다
 #
 # 종료 코드: 0 통과 · 1 실패
@@ -22,6 +22,16 @@ if "$PY" -m unittest discover -s tests/cli; then
   echo "통과  CLI 판정($("$PY" --version 2>&1))"
 else
   echo "실패  CLI 판정"
+  FAIL=1
+fi
+
+if [ ! -x viewer-src/node_modules/.bin/vitest ]; then
+  echo "실패  뷰어 단위 테스트 — viewer-src 에 vitest 가 없다: npm ci --prefix viewer-src"
+  FAIL=1
+elif (cd viewer-src && npm test --silent); then
+  echo "통과  뷰어 단위 테스트(Vitest)"
+else
+  echo "실패  뷰어 단위 테스트"
   FAIL=1
 fi
 

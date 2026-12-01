@@ -2,11 +2,12 @@
   "name": "prevue-viewer",
   "private": true,
   "type": "module",
-  "engines": { "node": "25.9.0" },
+  "engines": { "node": "26.13.0" },
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
     "typecheck": "node generate-state.mjs --check && tsc --noEmit",
+    "test": "vitest run --dir src",
     "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",
     "build-storybook": "storybook build --disable-telemetry --output-dir storybook-static"
   },
@@ -16,12 +17,13 @@
   },
   "devDependencies": {
     "@storybook/react-vite": "10.6.5",
-    "@types/node": "25.9.0",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "ajv": "8.20.0",
     "storybook": "10.6.5",
     "typescript": "5.9.3",
-    "vite": "8.3.5"
+    "vite": "8.3.5",
+    "vitest": "5.1.2"
   }
 }

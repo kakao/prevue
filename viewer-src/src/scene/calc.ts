@@ -1,6 +1,5 @@
 import type { DeviceEntry } from "../runtime/devices";
 import { DEVICES } from "../runtime/devices";
-import { reduced } from "../runtime/motion";
 import type { Body, Box, Dev, DockView, Layers, Orientation, Radii, SceneImage, Shadow, Shape, Spring, St } from "./types";
 
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -152,7 +151,6 @@ export const homeBox = (lk: Body, W0: number, H0: number, rot: boolean, s: numbe
   const e = endsOf(lk) * P.shellK, hd = e * HOME_K, b = camBox(W0, H0, rot, { w: hd, h: hd, y: H0 + (e - hd) / 2 }, s, mirrored);
   return { ...b, on: b.on && hk > .01 };
 };
-export const reducedOn = () => reduced.matches;
 export const rigCrease = (th: number) => clamp(1 - th / 24, 0, 1);
 export const holdSize = (spec: SceneImage, frame: { w: number; h: number }, fill: boolean) => {
   if (!fill) return { w: spec.dpW, h: spec.dpH };

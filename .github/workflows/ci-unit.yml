@@ -51,6 +51,21 @@ jobs:
       - name: CLI verdict unit tests
         run: python3 -m unittest discover -s tests/cli
 
+      - name: Set up Node for viewer development
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: viewer-src/.node-version
+          cache: npm
+          cache-dependency-path: viewer-src/package-lock.json
+
+      - name: Install viewer development dependencies
+        working-directory: viewer-src
+        run: npm ci --no-audit --no-fund
+
+      - name: Viewer unit tests
+        working-directory: viewer-src
+        run: npm test
+
       - name: Set up the JDK
         uses: actions/setup-java@v4
         with:
