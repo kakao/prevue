@@ -25,10 +25,19 @@ jobs:
         with:
           node-version-file: viewer-src/.node-version
 
+      - name: Install Chrome Headless Shell
+        env:
+          CHROME_VERSION: 158.0.8127.36
+        run: |
+          set -eu
+          browser_dir=$(mktemp -d "$RUNNER_TEMP/chrome-headless-shell.XXXXXX")
+          curl -fsSL -o "$browser_dir/chrome-headless-shell.zip" \
+            "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/chrome-headless-shell-linux64.zip"
+          unzip -q "$browser_dir/chrome-headless-shell.zip" -d "$browser_dir"
+          printf 'CHROME=%s\n' "$browser_dir/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+
       # Only the tests that need no daemon: the ones that do need a built toolchain and a warmed-up fixture, and run locally.
       - name: Run the viewer browser tests
-        env:
-          CHROME: /usr/bin/google-chrome
         run: |
           set -eu
           "$CHROME" --version
