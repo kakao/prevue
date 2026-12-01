@@ -43,7 +43,7 @@ class BrowserEndpointTest {
     private val served = fx.served()
     private val port = served.port
     private val g = served.graph
-    private val server = served.entry
+    private val server = g.entryPoints
 
     @AfterAll fun down() = fx.close()
 
@@ -68,7 +68,7 @@ class BrowserEndpointTest {
 
     @Test fun `갤러리 카드는 앞 세 장을 옆에서 그리고 장마다 이름과 센 장 수를 준다`() {
         Fixture(previews = 4).use { own ->
-            val (p, _, module) = own.served()
+            val (p, graph) = own.served()
             val before = own.renderer.asides.size
             val (code, body) = card(own.file.path, p)
             assertEquals(200, code)
@@ -82,13 +82,13 @@ class BrowserEndpointTest {
             assertEquals(100L to 100L, image["w"] to image["h"])
             assertEquals(listOf("Card0@gallery", "Card1@gallery", "Card2@gallery"), own.renderer.asides.drop(before).map { it.previewId })
             assertTrue(own.compiler.compiled.isEmpty(), "갤러리 카드가 컴파일했다")
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
         }
     }
 
     @Test fun `갤러리가 그린 앞 장은 파일 목록에 같은 모양으로 실리고 그림 주소로 받는다`() {
         Fixture(previews = 2).use { own ->
-            val (p, graph, module) = own.served()
+            val (p, graph) = own.served()
             runBlocking { graph.watchers.indexPreviewFiles() }
             val drawn = front(card(own.file.path, p).second)
             val files = ((request("GET", "/preview-files.json", null, p).second as Map<*, *>)["files"] as List<*>).map { it as Map<*, *> }
@@ -98,19 +98,19 @@ class BrowserEndpointTest {
             assertEquals(200, open((drawn[0]["image"] as Map<*, *>)["url"] as String, p).responseCode)
             assertEquals(404, open("/gallery/shot/nope-0.png", p).responseCode)
             assertTrue(files.filter { it["path"] != own.file.path }.all { it["shots"] == null })
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
         }
     }
 
     @Test fun `캐시에 남은 장은 갤러리가 다시 그리지 않는다`() {
         Fixture(previews = 3).use { own ->
-            val (p, graph, module) = own.served()
+            val (p, graph) = own.served()
             card(own.file.path, p)
             graph.galleryShots.image(graph.galleryShots.kept(own.file)!!.shots[1].id)!!.delete()
             val before = own.renderer.asides.size
             assertEquals(3, front(card(own.file.path, p).second).count { it["image"] != null })
             assertEquals(listOf("Card1@gallery"), own.renderer.asides.drop(before).map { it.previewId })
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
         }
     }
 
@@ -128,7 +128,7 @@ class BrowserEndpointTest {
 
     @Test fun `못 그린 장은 건너뛰고 여섯 장 안에서 그려진 세 장을 모은다`() {
         Fixture(previews = 8).use { own ->
-            val (p, _, module) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            val (p, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideFails = "가짜 실패"
             own.renderer.asideFailsIf = { it.functionName in setOf("Card0", "Card2") }
             val before = own.renderer.asides.size
@@ -146,33 +146,33 @@ class BrowserEndpointTest {
             val after = own.renderer.asides.size
             front(card(own.file.path, p).second)
             assertEquals(listOf("Card0@gallery", "Card2@gallery"), own.renderer.asides.drop(after).map { it.previewId }, "파일이 바뀌면 못 그린 장만 다시")
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
         }
     }
 
     @Test fun `그리다 데몬이 죽은 장은 실패로 남아 다음에는 건너뛴다`() {
         Fixture(previews = 4).use { own ->
-            val (p, _, module) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            val (p, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideThrows = { it.functionName == "Card2" }
             assertTrue(card(own.file.path, p).first >= 500, "그리던 장에서 렌더러가 죽는다")
             own.renderer.asideThrows = null
             val before = own.renderer.asides.size
             assertEquals(listOf("Card0", "Card1", "Card3"), front(card(own.file.path, p).second).map { it["name"] })
             assertEquals(listOf("Card3@gallery"), own.renderer.asides.drop(before).map { it.previewId })
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
         }
     }
 
     @Test fun `여섯 장이 모두 실패하면 그 뒤는 시도하지 않고 실패 카드다`() {
         Fixture(previews = 8).use { own ->
-            val (p, _, module) = own.served()
+            val (p, graph) = own.served()
             own.renderer.asideFails = "가짜 실패"
             val before = own.renderer.asides.size
             val (_, body) = card(own.file.path, p)
             assertTrue(front(body).isEmpty())
             assertEquals(8L to "가짜 실패", (body as Map<*, *>)["sheets"] to body["failure"])
             assertEquals(6, own.renderer.asides.size - before)
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
         }
     }
 
@@ -192,27 +192,27 @@ class BrowserEndpointTest {
 
     @Test fun `SSE 는 연결하자마자 지금 상태를 받고 입구를 닫으면 끝난다`() {
         Fixture(previews = 1).use { own ->
-            val (p, _, module) = own.served()
+            val (p, graph) = own.served()
             val c = URI("http://127.0.0.1:$p/events").toURL().openConnection() as HttpURLConnection
             assertEquals("text/event-stream", c.contentType)
             val reader = c.inputStream.bufferedReader(UTF_8)
             val first = generateSequence { reader.readLine() }.first { it.startsWith("data: ") }
             assertEquals("state", (Json.parse(first.removePrefix("data: ")) as Map<*, *>)["type"])
-            module.stopInputs()
+            graph.entryPoints.stopInputs()
             try { reader.readLines() } catch (_: IOException) { }
         }
     }
 
     @Test fun `뷰어가 새로 붙어도 인터랙티브는 그대로다`() {
         Fixture(previews = 2).use { own ->
-            val (p, uc, module) = own.served()
+            val (p, uc) = own.served()
             runBlocking { uc.tabs.openPreview(own.file.path, null, emptyMap(), "test"); uc.boards.focus(1, by = "cli") }
             val c = URI("http://127.0.0.1:$p/events").toURL().openConnection() as HttpURLConnection
             val reader = c.inputStream.bufferedReader(UTF_8)
             val first = generateSequence { reader.readLine() }.first { it.startsWith("data: ") }
             assertEquals("state", (Json.parse(first.removePrefix("data: ")) as Map<*, *>)["type"])
             assertTrue(uc.status.read().interactive)
-            module.stopInputs()
+            uc.entryPoints.stopInputs()
             try { reader.readLines() } catch (_: IOException) { }
         }
     }

@@ -29,7 +29,7 @@ class ContractTest {
     private val port = served.port
     private val uc = served.graph
     private val ws = uc.workspace
-    private val server = served.entry
+    private val server = uc.entryPoints
     private val viewer = uc.presenter
     private val events = CopyOnWriteArrayList<Map<String, Any?>>()
     private val update = System.getProperty("prevue.contract.update") == "true"

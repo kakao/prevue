@@ -37,7 +37,8 @@ class ServerTest {
     // ⑥ 의 절반. prevue 가 /daemon 으로 살아 있나를 폴링한다 — 이것까지 세면 유휴가 영영 안 온다.
     @Test fun `daemon 확인은 활동이 아니고 다른 요청은 활동이다`() {
         val nowNs = AtomicLong(1_000_000_000)
-        val (port, _, ui) = fx.served { fx.graph(hooks = it, monotonic = nowNs::get) }
+        val (port, graph) = fx.served { fx.graph(hooks = it, monotonic = nowNs::get) }
+        val ui = graph.entryPoints
         val server = ui.server
         try {
             fun get(path: String) = (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).run { responseCode.also { disconnect() } }

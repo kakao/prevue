@@ -373,12 +373,12 @@ class FakeClock(start: Long = 10_000_000L, private val step: Long = 1) : Clock {
     override fun nowMs(): Long = now.addAndGet(step)
 }
 
+internal data class Served(val port: Int, val graph: TestGraph)
+
 /**
  * 가짜 저장소 하나 — `:app` 모듈과 프리뷰 [previews]장짜리 소스 파일. [ClasspathSpec]이 모듈 디렉터리·모듈명을
  * 산출물 경로와 `.kotlin_module`에서 읽으므로 그 둘만 실제로 둔다.
  */
-internal data class Served(val port: Int, val graph: TestGraph, val entry: EntryPoints)
-
 class Fixture(previews: Int = 3) : AutoCloseable {
     private val job = SupervisorJob()
     val scope = CoroutineScope(job + Dispatchers.Default)
@@ -448,7 +448,8 @@ class Fixture(previews: Int = 3) : AutoCloseable {
             val port = ServerSocket(0).use { it.localPort }
             val g = make(EntryHooks(port))
             try { g.entryPoints.start() } catch (e: BindException) { lost = e; return@repeat }
-            return Served(port, g, entryPoints(g))
+            entryPoints(g)
+            return Served(port, g)
         }
         throw checkNotNull(lost)
     }

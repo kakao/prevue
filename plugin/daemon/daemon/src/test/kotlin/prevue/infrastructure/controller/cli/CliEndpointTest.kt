@@ -22,7 +22,7 @@ class CliEndpointTest {
     private val served = fx.served()
     private val port = served.port
     private val uc = served.graph
-    private val server = served.entry
+    private val server = uc.entryPoints
 
     @BeforeAll fun up() {
         post("/show", mapOf("target" to fx.file.path, "by" to "cli"))
