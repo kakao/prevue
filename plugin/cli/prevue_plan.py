@@ -753,7 +753,7 @@ def own(lines, root, any_version=False):
     남이 띄운 데몬을 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 데몬도 남이다.
     같은 릴리즈를 깐 다른 에이전트의 데몬은 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 데몬 · 뷰어가 둘이 된다.
     같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
-    any_version 은 판을 보지 않는다(stop --mine 이 갈아 끼우기 전에 띄운 데몬까지 내린다)."""
+    any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 데몬까지 이 설치의 것으로 본다."""
     mine = os.path.realpath(root)
     rel = release_of(root)
     ver = None if any_version else checkout_version(root)
@@ -1143,7 +1143,7 @@ def warmup_daemons(lines, module, variant, root):
     """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 데몬 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
     남의 것은 알리기만 한다. 다른 변형의 데몬은 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 데몬은
     변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 데몬이 라이브러리 debug 를 그리는 경우)."""
-    mine = set(own(lines, root))
+    mine = set(own(lines, root, any_version=True))
     stop, others = [], []
     for line in lines:
         port, _, st = line.partition("\t")

@@ -1309,7 +1309,7 @@ EOF
       echo "{\"ok\":true,\"stopped\":$N,\"daemons\":[$LIST]}"
     else
       # 앱마다 데몬이 따로라(D-50) 저장소를 가리키면 그 저장소의 데몬을 전부 내린다. 저장소를 못 정했으면 고른 자리 하나다.
-      PORTS="$PORT"; [ -n "${KEY:-}" ] && PORTS="$(repo_daemons "$KEY" | cut -f1 | tr '\n' ' ')"
+      PORTS="$PORT"; [ -n "${KEY:-}" ] && PORTS="$(any_repo_daemons "$KEY" | python3 "$PLAN_PY" own "$ROOT" --any-version | sed '/^$/d' | cut -f1 | tr '\n' ' ')"
       [ -n "${PORTS// /}" ] || PORTS="$PORT"
       SENT=""
       for lp in $PORTS; do use_port "$lp"; post /shutdown '{}' >/dev/null; SENT="$SENT$lp $? "; done

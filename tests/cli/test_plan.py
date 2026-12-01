@@ -1070,6 +1070,13 @@ class Own(unittest.TestCase):
         old = "8818\t" + json.dumps({"module": ":app", "root": agy, "version": "0.24.1"})
         self.assertEqual(P.own([old], agy), [])
 
+    def test_내리는_쪽은_갈아_끼우기_전에_뜬_이_설치의_데몬도_내_것으로_본다(self):
+        agy = self.agy("prevue")
+        with open(os.path.join(agy, "VERSION"), "w") as f:
+            f.write("0.25.0\n")
+        old = "8818\t" + json.dumps({"module": ":app", "modules": [":app"], "variant": "debug", "root": agy, "version": "0.24.1"})
+        self.assertEqual(P.warmup_daemons([old], ":app", "debug", agy), (["8818"], []))
+
 
 class AgySandbox(unittest.TestCase):
     def test_agy_세션이고_localhost_가_막혔을_때만_샌드박스다(self):
