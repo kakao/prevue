@@ -41,13 +41,44 @@ function values(node, seen = new Set()) {
     return [{ line, css: `${prop}: ${css};` }];
   });
 }
+
+function importedModule(node) {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) return node.arguments[0];
+}
+
+function literalText(node) {
+  if (node && ts.isJsxExpression(node)) node = node.expression;
+  if (!node) return;
+  node = binding(node, new Set());
+  if (ts.isStringLiteralLike(node)) return node.text;
+}
+
 for (const file of program.getSourceFiles()) {
-  const groups = [];
+  const groups = [], findings = [];
+  const component = /^viewer-src\/src\/(?:components\/|preparation\/.*\.tsx$|ViewerRoot\.tsx$)/.test(file.fileName);
+  const board = file.fileName === 'viewer-src/src/components/PreviewBoard.tsx';
+  const report = (node, rule, evidence) => findings.push({
+    line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1, rule, evidence,
+  });
   function visit(node) {
     if (ts.isJsxAttribute(node) && node.name.getText() === 'style' && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression) groups.push(values(node.initializer.expression));
+    if (component) {
+      const specifier = importedModule(node);
+      const spec = literalText(specifier);
+      if (spec && /(?:^|\/)preparation\.css(?:[?#].*)?$/.test(spec)) report(specifier, 'viewer/preparation-css-import', spec);
+      if (spec && /(?:^|\/)runtime\/strings(?:\.[cm]?[jt]s)?$/.test(spec)) report(specifier, 'viewer/strings-import', spec);
+    }
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'img') {
+      const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
+      const id = attributes.find(attribute => attribute.name.getText() === 'id');
+      const src = attributes.find(attribute => attribute.name.getText() === 'src');
+      if (src && literalText(id?.initializer) === 'shot') report(src, 'viewer/image-src', '#shot');
+      else if (src && board) report(src, 'viewer/image-src', '보드 카드 img');
+    }
     ts.forEachChild(node, visit);
   }
   visit(file);
-  output[file.fileName] = groups.filter(group => group.length);
+  output[file.fileName] = { groups: groups.filter(group => group.length), findings };
 }
 process.stdout.write(JSON.stringify(output));

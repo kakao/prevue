@@ -32,6 +32,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   host.dataset.boardArrival = 'idle';
   const root = createRoot(host);
   hideReactKeys(host);
+  // 바로 뒤에 요소를 찾아 배치하므로 flushSync 가 반영되는 React 커밋 밖에서 띄운다.
   flushSync(() => root.render(<MessagesContext.Provider value={messages}>
     <PreparationBar />
     <PreparationScene />

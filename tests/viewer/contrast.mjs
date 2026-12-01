@@ -10,6 +10,9 @@ import { measureContrast } from './contrast-measure.ts';
 // 대비 실측 — tokens.css 의 역할 색을 라이트 · 다크 면에서 풀어 contrast-pairs.json 의 쌍마다 기준을 넘는지 잰다.
 // 데몬 없이 돈다(Node 22.18 이상 — 계산을 TS 파일에서 읽는다): node tests/viewer/contrast.mjs [--plant <역할>=<역할> …]
 // --plant 는 앞 역할을 뒤 역할로 덮어 미달을 심는다. 그물이 미달을 잡는지 보려는 것이라 이때는 실패해야 맞다.
+// 본문 글자는 4.5:1, 큰 글자·조작 테두리·가리킨 박스는 3:1이 기준이다. need가 0이면 값을 기록한다.
+// 반투명 바탕은 bg에 적힌 위층부터 아래층까지 겹치고, 글자는 그 위에 합성한다.
+// 역할이 없거나 마지막 바탕이 불투명하지 않아 계산할 수 없으면 실패한다. Storybook의 Tokens 표가 같은 쌍과 계산을 쓴다.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const pairs = JSON.parse(await readFile(join(root, 'tests/viewer/contrast-pairs.json'), 'utf8'));
 const args = process.argv.slice(2);

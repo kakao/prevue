@@ -11,6 +11,11 @@
 
 - **뷰어의 색 · 글자 · 모서리 · 그림자 · 시간 · 간격은 `plugin/viewer/tokens.css`의 역할 이름으로만 쓴다**(D-96) — `sh tools/lint.sh`가 날값을 막는다. 새 값이 필요하면 `tokens.css`와 Storybook `재료/Tokens`(`viewer-src/stories/Tokens.stories.tsx`)를 같은 PR에서 고치고, 색 역할이면 대비 쌍(`tests/viewer/contrast-pairs.json`)도 고친다.
 
+## 뷰어 구조
+
+- **무대와 기기 장면의 껍데기는 빌드에서 미리 그린다.** `src/prerender.tsx`가 `WorkspaceShell.tsx`를 SSR로 그려 `index.html`에 넣는다. 작업 공간과 기기 장면이 브라우저에서 그 요소를 직접 갱신하고, 접기 검사도 같은 HTML을 쓴다. 런타임 React의 렌더 범위는 껍데기 안의 조작 칸이다.
+- **뷰어의 React 영역은 `index.html`에 놓인 바깥 요소 안에 포털로 그린다.** 기존 모듈이 그 요소를 시작부터 쥐므로 React는 효과에서 바깥 요소의 속성을 맞춘다. Storybook은 같은 바깥 요소를 컴포넌트에서 만든다.
+
 ## 검증
 
 코딩은 아래 명령이 모두 0으로 끝나야 끝난다 — 코드를 고친 뒤 통과할 때까지 고친다. 명령마다 따로 돌리고, 고치는 동안은 실패한 명령만 다시 돌린다. 리뷰는 이 검증을 통과한 diff를 받는다 — 리뷰어는 이 명령을 돌리지도 해석하지도 않는다.

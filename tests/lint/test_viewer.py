@@ -1,6 +1,7 @@
 """뷰어 날값 린트가 심은 위반을 잡고 지켜진 모양은 놓아주는지 — tools/lint.sh 가 판정 전에 먼저 돌린다."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -92,6 +93,48 @@ class ReactStyles(unittest.TestCase):
                 with open(full, "w") as f:
                     f.write("")
             self.assertEqual(set(viewer.files(root)), set(paths[:4]))
+
+
+class ViewerStructure(unittest.TestCase):
+    def test_준비_스타일과_사전을_컴포넌트에서_직접_부르면_실패다(self):
+        component = "viewer-src/src/preparation/PreparationScene.tsx"
+        board = "viewer-src/src/components/PreviewBoard.tsx"
+        found = viewer.jsx_findings({
+            component: "import '../../static/preparation.css';",
+            board: "export { phrase } from '../runtime/strings.js';\nconst dict = import('../runtime/strings');",
+            "viewer-src/stories/preparation.tsx": "import '../static/preparation.css';",
+            "viewer-src/src/main.tsx": "import { phrase } from './runtime/strings';",
+        })
+        self.assertCountEqual(found, [
+            (component, 1, "viewer/preparation-css-import", "../../static/preparation.css"),
+            (board, 1, "viewer/strings-import", "../runtime/strings.js"),
+            (board, 2, "viewer/strings-import", "../runtime/strings"),
+        ])
+
+    def test_스트림과_보드_카드의_src를_JSX에_두면_실패다(self):
+        shell = "viewer-src/src/components/WorkspaceShell.tsx"
+        board = "viewer-src/src/components/PreviewBoard.tsx"
+        found = viewer.jsx_findings({
+            shell: 'const C = () => <img src="/stream" id={"shot"} />;',
+            board: 'const Card = () => <div className="cstage"><img ref={img} src={url} /></div>;',
+            "viewer-src/src/components/Gallery.tsx": 'const Card = () => <img src={url} />;',
+        })
+        self.assertCountEqual(found, [
+            (shell, 1, "viewer/image-src", "#shot"),
+            (board, 1, "viewer/image-src", "보드 카드 img"),
+        ])
+
+    def test_준비_서버가_내주지_않는_추가_청크는_실패다(self):
+        script = r"""
+            import assert from 'node:assert/strict';
+            import { checkChunkNames } from './viewer-src/chunk-names.mjs';
+            const valid = ['js/viewer.js', 'js/preparation-start.js', 'js/preparation-scene.js',
+              'js/react.js', 'js/strings.js', 'js/messages.js', 'js/motion.js'];
+            checkChunkNames(valid, ['motion']);
+            assert.throws(() => checkChunkNames([...valid, 'js/shared.js'], ['motion']), /js\/shared\.js/);
+        """
+        result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=viewer.REPO, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class Color(unittest.TestCase):
