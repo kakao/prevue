@@ -7,6 +7,7 @@
     "build": "node build.mjs",
     "check": "node build.mjs --check",
     "typecheck": "node generate-state.mjs --check && tsc --noEmit",
+    "test": "vitest run --dir src",
     "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",
     "build-storybook": "storybook build --disable-telemetry --output-dir storybook-static"
   },
@@ -22,6 +23,7 @@
     "ajv": "8.20.0",
     "storybook": "10.6.5",
     "typescript": "5.9.3",
-    "vite": "8.3.5"
+    "vite": "8.3.5",
+    "vitest": "5.1.2"
   }
 }

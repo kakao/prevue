@@ -18,7 +18,7 @@
 | 명령 | 언제 | 무엇을 |
 |---|---|---|
 | `sh tools/lint.sh` | 늘 | 아래 "린트". 기준 `origin/develop`, 릴리즈 PR이면 `--base origin/main` |
-| `sh tools/unit-test.sh` | 늘 | CLI 판정과 데몬 단위 테스트. 데몬 쪽은 그 입력이 develop과 같으면 스스로 건너뛴다 |
+| `sh tools/unit-test.sh` | 늘 | CLI 판정 · 뷰어 단위 테스트(Vitest) · 데몬 단위 테스트. 뷰어 쪽은 `viewer-src`에 vitest가 없으면 실패한다(`npm ci --prefix viewer-src`). 데몬 쪽은 그 입력이 develop과 같으면 스스로 건너뛴다 |
 | `sh tools/gen-agents.sh --check` | 늘 | 스킬 두 벌 · `CLAUDE.md`가 원본과 맞는지. 커밋 훅(`tools/git-hooks/pre-commit`)이 켜져 있으면 이미 맞다 |
 | `sh tools/gen-viewer.sh --check` | 늘 — `viewer-src` 밖의 계약 JSON · 기기 스펙도 읽는다 | 뷰어 생성물 · `viewer.state` 계약 타입. `viewer-src/node_modules`가 없으면 `npm ci --prefix viewer-src` |
 | `node tools/viewer-check.mjs "$(python3 tools/viewer-up.py)" --ref origin/develop` | 뷰어 입력(`plugin/viewer` · `viewer-src` · `tests/viewer`)이 바뀌었을 때 — `tools/viewer-up.py`가 이 체크아웃의 픽스처 `fixtures/pearl` 데몬을 띄우고 뷰어 URL을 낸다 | 뷰어 브라우저 테스트를 이 트리와 develop 뷰어로 나란히 돌린다. 데몬 없는 테스트는 CI도 돌린다. 이 트리에서만 실패하면 고치고, develop에서도 실패하면 이유와 함께 기록 파일 · PR에 적는다 |

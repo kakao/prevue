@@ -7,9 +7,12 @@ cd viewer-src
 npm ci
 npm run build
 npm run typecheck
+npm test
 npm run check
 npm run storybook
 ```
+
+화면 없이 계산만 하는 모듈은 원본 옆 `src/**/*.test.ts`에 Vitest 단위 테스트를 둔다 — `npm test`가 돌리고, 저장소 루트의 `sh tools/unit-test.sh`와 CI 단위 테스트 단계가 부른다. 테스트 파일이 `src` 안이라 `npm run typecheck`가 타입까지 본다. 테스트가 있는 파일의 동작을 바꾸면 같은 PR에서 테스트도 고친다. 새 순수 함수에는 테스트를 권장한다. 불러오는 순간 브라우저 기능(`matchMedia` · `document`)을 부르는 모듈은 테스트가 불러올 수 없으므로, 계산 모듈은 그런 모듈을 import하지 않는다 — 장면 계산 `src/scene/calc.ts`가 모션 줄이기 확인을 `engine.ts`에 두는 이유다.
 
 저장소 루트에서는 `sh tools/gen-viewer.sh [--check]`로 생성한다. `--check`는 임시 디렉터리에 다시 만들고 파일 목록과 바이트를 비교하며 원본·설치본을 고치지 않는다. Storybook 정적 빌드는 `npm run build-storybook`이다.
 

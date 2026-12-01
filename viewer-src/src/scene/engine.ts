@@ -1,6 +1,7 @@
 import { DEVICES } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
-import { BELOW_H, CAPSULE_ROOM, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, reducedOn, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
+import { reduced } from "../runtime/motion";
+import { BELOW_H, CAPSULE_ROOM, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
 import { paintBar } from "./dock";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
@@ -110,8 +111,8 @@ export function go(S: Scene, sel: string) {
   if (!to || !S.cur || to.sel === S.cur.sel) return;
   if (S.rig.on || S.spin.on) { S.queued = to.sel; return; }
   const from = S.cur, same = from.kind === "device" && to.kind === "device" && from.dev === to.dev;
-  const folding = !reducedOn() && same && from.folded !== to.folded;
-  const spinning = !reducedOn() && same && from.angle !== to.angle && from.folded === to.folded;
+  const folding = !reduced.matches && same && from.folded !== to.folded;
+  const spinning = !reduced.matches && same && from.angle !== to.angle && from.folded === to.folded;
   if ((folding || spinning) && !atRest(S, now)) { S.queued = to.sel; return; }
   S.queued = null;
 
@@ -126,7 +127,7 @@ export function go(S: Scene, sel: string) {
   S.cur = to;
   paintBar(S, to);
 
-  if (reducedOn()) startFade(S, from, to, now);
+  if (reduced.matches) startFade(S, from, to, now);
   else if (folding) startFold(S, from, to, now, cached);
   else if (spinning) startSpin(S, from, to, now, cached);
   else startSize(S, from, to, now, cached);
