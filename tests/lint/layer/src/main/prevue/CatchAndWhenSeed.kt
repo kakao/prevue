@@ -36,6 +36,11 @@ fun knownFallback(type: String) = when (type) {
     else -> null
 }
 
+fun textFallback(type: String) = when (type) {
+    "press" -> "press"
+    else -> "fallback"
+}
+
 fun rejectUnknown(type: String) = when (type) {
     "press" -> "press"
     else -> error("unknown: $type")

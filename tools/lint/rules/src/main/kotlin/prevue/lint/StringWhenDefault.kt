@@ -5,6 +5,7 @@ import dev.detekt.api.Entity
 import dev.detekt.api.Finding
 import dev.detekt.api.Rule
 import org.jetbrains.kotlin.psi.KtBlockExpression
+import org.jetbrains.kotlin.psi.KtBlockStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtExpression
@@ -39,7 +40,7 @@ class StringWhenDefault(config: Config) :
     private fun KtExpression.isEmptyOrLiteral(): Boolean = when (this) {
         is KtConstantExpression -> !text.startsWith("'")
         is KtPrefixExpression -> operationReference.text == "-" && baseExpression is KtConstantExpression
-        is KtStringTemplateExpression -> entries.all { it.text.isBlank() }
+        is KtStringTemplateExpression -> !text.startsWith("\"\"\"") && entries.none { it is KtBlockStringTemplateEntry }
         is KtBlockExpression -> statements.isEmpty()
         else -> referenceName() == "Unit"
     }
