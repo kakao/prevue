@@ -1,7 +1,8 @@
 // Storybook 재료 — fixtures/pearl 의 PearlPreviews.kt 보드(30장)와 빠른 열기 목록을 실제 데몬에서 받아 stories/pearl/ 에 둔다.
 // 상태의 보드만 데몬이 보낸 그대로 두고(다른 탭 · 선택은 그 데몬의 사정이다) 저장소 경로는 <repo> 로 바꾼다. 그림은 JPG 로 줄인다(macOS 의 sips) —
 // 카드의 최대 배율(300/360px/dp)을 2배 화면에서 볼 만큼(5/3px/dp)만 남긴다.
-// 사용: node capture-pearl.mjs <이 체크아웃의 pearl 뷰어 URL>
+// 저장소 루트에서 실행한다.
+// node viewer-src/capture-pearl.mjs "$(python3 tools/viewer-up.py)"
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';

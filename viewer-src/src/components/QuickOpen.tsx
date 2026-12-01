@@ -110,6 +110,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   // 목록이 줄면 고른 줄도 끝으로 당긴다 — 다시 늘어도 옛 자리로 튀지 않는다.
   useLayoutEffect(() => { if (sel > at) onSelect(at); }, [sel, at]);
 
+  // 브라우저 검사에서 값을 직접 넣고 보낸 input 이벤트도 받도록 입력 값은 DOM 이 관리한다.
   useLayoutEffect(() => {
     if (!field) return;
     const input = () => latest.current.onQuery(field.value, field.value.trim() ? 0 : -1);
