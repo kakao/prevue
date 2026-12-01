@@ -41,7 +41,7 @@ class InfraIntegrationTest {
         config = PearlFixture.infraConfig(home, app, dir)
     }
 
-    @AfterAll fun down() { PearlFixture.stopGradle(); dir.deleteRecursively() }
+    @AfterAll fun down() { dir.deleteRecursively() }
 
     @Test fun `앱 그래프가 감시 루트와 포트를 엮어 복사본을 그리고 다시 컴파일한다`() = runBlocking {
         val copy = PearlFixture.appCopy(File(dir, "src"))

@@ -14,7 +14,6 @@ import prevue.application.domain.model.EdgeToEdge
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
 import prevue.daemon.fake.realDispatchers
-import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.render.ApkManifest
 import prevue.infrastructure.render.RenderEngine
@@ -25,7 +24,7 @@ internal class StaleBoundsIntegrationTest {
     @Test fun `첫 배치 뒤 onGloballyPositioned로 높이를 바꾸는 화면도 첫 PNG와 트리 좌표가 맞는다`() = runBlocking {
         val source = File(PearlFixture.dir, "app/src/main/kotlin/com/example/pearl/StaleBounds.kt")
         val json = PearlFixture.warmupJson(source, "--variant", "debug")
-        val home = ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)!!.groupValues[1]))
+        val home = PearlFixture.dumpOf(json)
         assertTrue(
             ApkManifest.targetSdk(File(home.resourceApkPath)) >= 35,
             "fixture app must be edge-to-edge (targetSdk 35+) — below 35 fitsContent rebuilds the first tree and the new-adapter refresh goes unchecked",

@@ -17,7 +17,6 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.port.LiveSession
 import prevue.daemon.fake.awaitValue
 import prevue.daemon.fake.realDispatchers
-import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.render.ApkManifest
 import prevue.infrastructure.render.RenderEngine
@@ -33,7 +32,7 @@ internal class LegacyWindowIntegrationTest {
 private suspend fun checkLegacyWindows() {
     val source = File(PearlFixture.dir, "legacy/src/main/kotlin/com/example/pearl/legacy/LegacyWindow.kt")
     val json = PearlFixture.warmupJson(source, "--variant", "debug")
-    val home = ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)!!.groupValues[1]))
+    val home = PearlFixture.dumpOf(json)
     assertEquals(34, ApkManifest.targetSdk(File(home.resourceApkPath)))
     val out = Files.createTempDirectory("prevue-legacy-window").toFile()
     try {
