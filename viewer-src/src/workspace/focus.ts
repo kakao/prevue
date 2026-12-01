@@ -11,6 +11,7 @@ import { drag, dropPress, letGo, press, pressing, release, wheel } from './input
 import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
 import { createResizeController } from './resize';
 import { zoomView } from './view';
+import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomLabel, zoomTransform, type Zoom } from './zoom';
 
 export type WorkspaceParts = {
   focusView: HTMLElement; wrap: HTMLElement; stage: HTMLElement; shot: HTMLImageElement; box: HTMLElement; pickBox: HTMLElement; marks: HTMLElement;
@@ -314,7 +315,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
    * 박스는 stage 안에 있어 확대 전 레이아웃 배율(layoutScale)로 그린다 — 화면 배율로 그리면 두 번 커진다.
    * 박스 선 · 이름 태그는 --z 로 되돌려 확대해도 가늘다.
    */
-  const zoom = { z: 1, x: 0, y: 0 };
+  let zoom: Zoom = { z: 1, x: 0, y: 0 };
   let zoomFor: string | null = null, spaceHeld = false, panned = false, ppd: number | null = null;
   function layoutScale() { return containScale(shot.offsetWidth, shot.offsetHeight, shot) || 1; }
   /**
@@ -323,24 +324,25 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
    */
   function realZ() {
     // 작업 공간은 장면이 그린 배율로 잰다 — 스트림 그림에서 거꾸로 재면 프리셋마다 해상도 · 밀도가 달라 보이는 크기는 그대로인데 숫자가 바뀌었다
-    const s = resizeUI.pxPerDp();
-    if (s) return 1 / s;
-    return ppd && (fullW || shot.naturalWidth) ? 1 / (layoutScale() * ppd) : null;
+    const sceneScale = resizeUI.pxPerDp();
+    const imageScale = !sceneScale && ppd && (fullW || shot.naturalWidth) ? layoutScale() : null;
+    return realZoom(sceneScale, imageScale, ppd);
   }
-  // 작은 컴포넌트는 맞춤이 곧 PNG 원래 크기라 실제 크기보다 크다 — 그때는 맞춤 아래로도 줄어든다.
-  const zMin = () => Math.min(1, realZ() || 1), zMax = () => Math.max(8, (realZ() || 1) * 4);
 
-  function clamp(z: number, x: number, y: number): [number, number, number] {
-    if (z <= 1) return [z, stage.offsetWidth * (1 - z) / 2, stage.offsetHeight * (1 - z) / 2];
-    const w = stage.offsetWidth * z, h = stage.offsetHeight * z;
-    const vw = wrap.clientWidth, vh = wrap.clientHeight, ox = stage.offsetLeft, oy = stage.offsetTop;
-    return [z, Math.min(vw / 2 - ox, Math.max(vw / 2 - ox - w, x)), Math.min(vh / 2 - oy, Math.max(vh / 2 - oy - h, y))];
+  function zoomBounds() {
+    return {
+      stage: { w: stage.offsetWidth, h: stage.offsetHeight, x: stage.offsetLeft, y: stage.offsetTop },
+      wrap: { w: wrap.clientWidth, h: wrap.clientHeight },
+    };
   }
   function setZoom(z: number, x: number, y: number, animate: boolean) {
     if (resizeUI.preparing()) return;
-    [zoom.z, zoom.x, zoom.y] = clamp(Math.min(zMax(), Math.max(zMin(), z)), x, y);
+    applyZoom(clampZoom({ z, x, y }, realZ(), zoomBounds()), animate);
+  }
+  function applyZoom(next: Zoom, animate: boolean) {
+    zoom = next;
     stage.classList.toggle('zoom-anim', !!animate);
-    stage.style.transform = resizeUI.zoom(animate) || zoom.z === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})`;
+    stage.style.transform = resizeUI.zoom(animate) || zoom.z === 1 ? '' : zoomTransform(zoom);
     // 장면의 무대(.unit .stage)도 함께 받게 공통 틀에 건다
     wrap.style.setProperty('--z', String(zoom.z));
     stage.classList.toggle('zoomed', zoom.z > 1);
@@ -348,18 +350,16 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     reportViewport();
   }
   function showZoom() {
-    const r = realZ();
-    zoomView.set({ pct: Math.round((r ? zoom.z / r : zoom.z) * 100), real: !!r, atFit: zoom.z === 1 });
+    zoomView.set(zoomLabel(zoom, realZ()));
   }
-  function zoomAt(z2: number, cx: number, cy: number, animate: boolean) {
-    const r = stage.getBoundingClientRect(), left = r.left - zoom.x, top = r.top - zoom.y;
-    const lx = (cx - r.left) / zoom.z, ly = (cy - r.top) / zoom.z;
-    const z = Math.min(zMax(), Math.max(zMin(), z2));
-    setZoom(z, cx - left - lx * z, cy - top - ly * z, animate);
+  function zoomAround(z: number, cx: number, cy: number, animate: boolean) {
+    if (resizeUI.preparing()) return;
+    const { left, top } = stage.getBoundingClientRect();
+    applyZoom(zoomAt(zoom, z, { x: cx, y: cy }, { x: left, y: top }, realZ(), zoomBounds()), animate);
   }
   function zoomTo(z: number) {
     const r = wrap.getBoundingClientRect();
-    zoomAt(z, r.left + r.width / 2, r.top + r.height / 2, true);
+    zoomAround(z, r.left + r.width / 2, r.top + r.height / 2, true);
   }
   const zoomCenter = (f: number) => zoomTo(zoom.z * f);
   const zoomIn = () => zoomCenter(1.25), zoomOut = () => zoomCenter(1 / 1.25), zoomFit = () => setZoom(1, 0, 0, true);
@@ -392,17 +392,16 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   // 보기 모드에서는 확대돼 있을 때만 이동이다. 조작 중 확대한 그림을 옮기는 것은 Space + 드래그다.
   wrap.addEventListener('wheel', e => {
     if (focusView.hidden) return;
-    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomAt(zoom.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY, false); }
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomAround(zoom.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY, false); }
     else if (interactiveNow()) { e.preventDefault(); if (!resizeUI.moving()) { dropCard(); wheelAt(e); } }
     else if (zoom.z > 1) { e.preventDefault(); setZoom(zoom.z, zoom.x - e.deltaX, zoom.y - e.deltaY, false); }
   }, { passive: false });
 
   function wheelAt(e: WheelEvent) {
-    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? wrap.clientHeight : 1;
-    const per = layoutScale() * zoom.z || 1;
-    const [x, y] = pos(e);
-    const w = Math.max(0, Math.min(fullW || shot.naturalWidth, x)), h = Math.max(0, Math.min(fullH || shot.naturalHeight, y));
-    wheel(w, h, e.deltaX * unit / per, e.deltaY * unit / per);
+    const scale = layoutScale(), position = pos(e);
+    const image = { w: fullW || shot.naturalWidth, h: fullH || shot.naturalHeight };
+    const { x, y, dx, dy } = wheelInput(e, position, image, e.deltaMode === 2 ? wrap.clientHeight : 0, scale, zoom.z);
+    wheel(x, y, dx, dy);
   }
 
   function startPan(e: MouseEvent) {
@@ -430,7 +429,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   addEventListener('blur', () => { spaceHeld = false; stage.classList.remove('grab'); letGo(); });
 
   const resizeUI = createResizeController({
-    root: scene, geometry, shot, stage, wrap, zoomState: () => zoom,
+    root: scene, geometry, shot, stage, wrap, getZoom: () => zoom,
     preparation(on, failed) {
       if (failed) prepareFailed();
       zoomView.set({ disabled: on });
@@ -442,9 +441,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       if (w && h) { fullW = w; fullH = h; shot.dataset.fullW = String(w); shot.dataset.fullH = String(h); sentW = 0; reportViewport(); }
       return { w: fullW, h: fullH };
     },
-    layout(r) {
-      stage.style.left = r.cx - r.w / 2 + 'px';
-      stage.style.top = r.y + 'px';
+    layout(r, previous) {
+      zoom = rebaseZoom(zoom, previous, r);
+      const { x, y } = frameOrigin(r);
+      stage.style.left = x + 'px';
+      stage.style.top = y + 'px';
       stage.style.width = r.w + 'px';
       stage.style.height = r.h + 'px';
       stage.style.borderRadius = r.radius.map(v => v + 'px').join(' ');

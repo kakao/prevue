@@ -6,9 +6,9 @@ import { phrase } from '../runtime/strings';
 import type { Focus, Size } from '../state';
 import { marksBelow } from './insets';
 import { insetOverlayView, loadingView } from './view';
+import { frameOrigin, zoomTransform, type Zoom } from './zoom';
 
 type AnySize = Focus['postures'][number]['size'] | Size | null;
-type Zoom = { z: number; x: number; y: number };
 
 export const sizeKey = (size: AnySize) => {
   if (!size) return 'original';
@@ -35,12 +35,12 @@ function edgeOf(src: CanvasImageSource, w: number, h: number) {
 
 export type ResizeController = ReturnType<typeof createResizeController>;
 
-export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, zoomState, preparation, firstFrame }: {
+export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame }: {
   root: HTMLElement; geometry: HTMLElement; shot: HTMLImageElement; stage: HTMLElement; wrap: HTMLElement;
-  layout(rect: SceneRect): void;
+  layout(rect: SceneRect, previous: SceneRect | null): void;
   dimensions(w?: number, h?: number): { w: number; h: number };
   originalSize(): { w: number | null; h: number | null } | null;
-  zoomState(): Zoom;
+  getZoom(): Zoom;
   preparation(on: boolean, failed: boolean): void;
   firstFrame(): boolean;
 }) {
@@ -80,15 +80,9 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     insetBelow: () => marksBelow(current?.deviceInsets),
     layout: (rect, moving) => {
       if (!active) return;
-      // 확대의 기준점은 틀의 왼쪽 위다. 접기 · 돌리기 · 크기로 틀이 옮겨 가면 기준점이 따라 뛰어 화면이 튀었다 —
-      // 옮겨 간 만큼 이동값을 되돌려 geometry 변환을 그대로 두면, 보는 자리는 가만있고 기기만 그 안에서 바뀐다.
-      const zoom = zoomState();
-      if (frameRect && zoom.z !== 1) {
-        zoom.x += (1 - zoom.z) * ((frameRect.cx - frameRect.w / 2) - (rect.cx - rect.w / 2));
-        zoom.y += (1 - zoom.z) * (frameRect.y - rect.y);
-      }
+      const previous = frameRect;
       frameRect = rect;
-      layout(rect);
+      layout(rect, previous);
       transform();
       stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
       root.classList.toggle('await-live', !shown);
@@ -237,9 +231,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function transform() {
     if (!frameRect) return;
-    const zoom = zoomState();
-    const left = frameRect.cx - frameRect.w / 2, top = frameRect.y;
-    geometry.style.transform = `translate(${zoom.x + (1 - zoom.z) * left}px, ${zoom.y + (1 - zoom.z) * top}px) scale(${zoom.z})`;
+    geometry.style.transform = zoomTransform(getZoom(), frameOrigin(frameRect));
   }
   return {
     update, disable,
