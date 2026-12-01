@@ -129,6 +129,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(32) fun `외부 빌드의 클래스 누락은 정상 산출물을 보존하고 새 렌더로 복구된다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
         val initial = engine.written(engine.show(preview))
         assertTrue(initial.ok, initial.message?.text)
@@ -154,6 +155,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(33) fun `showSystemUi 프리뷰는 같은 크기에 상태바 · 내비바를 실제로 그린다`() = runBlocking {
+        awaitDirectEngine()
         val phone = ws.now.board!!.cards.first { it.spec.previewId == "PearlPhonePreview" }.spec
         val bars = engine.written(engine.show(phone))
         val bare = engine.written(engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")))
@@ -167,6 +169,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(34) fun `기기를 고르면 위쪽 안전 영역 머리가 그 기기의 출처 값만큼 밀린다 — 바 뷰가 숨는지는 InsetsIntegrationTest 가 본다`() = runBlocking {
+        awaitDirectEngine()
         val phone = ws.now.board!!.cards.first { it.spec.previewId == "PearlPhonePreview" }.spec
         for (device in listOf(ScreenSize.Device(DeviceModel.GALAXY_S26), ScreenSize.Device(DeviceModel.IPHONE_17))) {
             val spec = device.applyTo(phone).copy(previewId = "PearlPhonePreview@${device.key}")
@@ -332,6 +335,7 @@ class RenderIntegrationTest {
     // D-68. values 값을 렌더러 리소스에 얹으면 같은 로더로 그 값을 그리고, 되돌리면 원래 그림과 바이트까지 같다.
     // 판정의 전제(저장 전 XML 값 == 렌더러가 그리는 값)도 본다 — 렌더러 판올림으로 리소스 APK 값의 모양이나 저장소 관리자가 바뀌면 여기서 잡힌다.
     @Test @Order(6) fun `values 값을 얹으면 같은 로더로 그 값을 그린다`() {
+        runBlocking { awaitDirectEngine() }
         val xml = PearlFixture.strings
         val old = xml.readText()                       // 읽기만 한다 — 고친 내용은 파서에 문자열로 준다
         val entries = overlay.parse(xml, old)!!
@@ -405,7 +409,10 @@ class RenderIntegrationTest {
     // 목록 카드들은 켜자마자 포커스를 받지 않아(게으른 그리드) 디자인 시스템의 버튼 프리뷰로 본다.
     @Test @Order(9) fun `인터랙티브를 켜자마자 포커스가 없다`() {
         val button = PreviewSpec("com.example.pearl.core.designsystem.PearlButtonKt.PearlButtonPreview", "PearlButtonPreview", emptyMap(), null, 0)
-        val session = runBlocking { engine.open(button, interactive = true, ownLoader = false) }
+        val session = runBlocking {
+            awaitDirectEngine()
+            engine.open(button, interactive = true, ownLoader = false)
+        }
         try {
             assertTrue(session.opened.ok)
             repeat(20) { session.tick() }
@@ -938,11 +945,15 @@ class RenderIntegrationTest {
 
     private fun forDirectEngine(fqn: String): prevue.application.domain.model.PreviewSpec {
         val p = single(fqn)
-        runBlocking { uc.boards.exitInteractiveCurrent("test") }
+        runBlocking { awaitDirectEngine() }
+        return p
+    }
+
+    private suspend fun awaitDirectEngine() {
+        uc.boards.exitInteractiveCurrent("test")
         assertFalse(ws.now.interactive, "포커스를 풀어도 인터랙티브다 — QuietFill 이 엔진을 같이 쓴다")
         ws.awaitBoardFilled(timeoutMs = 60_000)
-        runBlocking { engine.awaitWrites() }
-        return p
+        engine.awaitWrites()
     }
 
     private fun redShare(img: prevue.application.domain.model.Bitmap): Double {
@@ -1112,6 +1123,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(39) fun `세대를 교체해도 살아 있는 공유 세션은 해제할 때까지 로더를 쥔다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         assertTrue(engine.show(preview).ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
@@ -1133,6 +1145,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(40) fun `렌더에 쓴 프로젝트 클래스 경로는 라이브러리 바이트 캐시 의존에서 빠진다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         assertTrue(engine.show(preview).ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
@@ -1147,9 +1160,11 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(41) fun `만들다 실패한 태스크는 공유 로더를 쥐지 않아 세대를 바꾸면 그 로더가 폐기된다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         val owner = preview.fqn.substringBeforeLast('.')
-        assertTrue(engine.show(preview).ok)
+        val initial = engine.show(preview)
+        assertTrue(initial.ok, initial.message?.text)
         engine.preloadNext = false
         try { engine.patchLiterals(owner, mapOf("Int\$seed" to 1)) } finally { engine.preloadNext = true }
         engine.codeChanged()
@@ -1177,7 +1192,7 @@ class RenderIntegrationTest {
     // 게으른 목록 카드라 서브컴포지션 이어 붙이기까지 같아야 한다. -PpearlComposeBom 으로 판을 바꿔 돈다
     @Test @Order(42) fun `직접 지은 가리키기 트리는 어댑터의 viewInfos 와 노드 · 파일 줄 · 영역이 같다`() = runBlocking {
         assertTrue(uc.tabs.openPreview(PearlFixture.until.path, null, emptyMap(), "test").ok)
-        ws.awaitBoardFilled(timeoutMs = 60_000)
+        awaitDirectEngine()
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
         val out = engine.written(engine.show(preview))
         assertTrue(out.ok, out.message?.text)
