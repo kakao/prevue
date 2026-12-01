@@ -27,7 +27,7 @@
 | `plugin/daemon/` | `(cd plugin/daemon && ./gradlew --offline test)`. `integrationTest`는 로컬에서 돌리지 않는다(리뷰어 · `implement` 모두) — `CI`가 돌고 `implement` 승인 진입 조건 3이 그 초록을 요구한다. Gradle은 JDK 21+에서만 뜬다(Metro) — `tools/unit-test.sh`는 스스로 고르고, 손으로 부를 때는 `python3 tools/lint/gradle_jdk.py`가 경로를 내면 그것을 `JAVA_HOME`으로 준다(빈 줄이면 셸 그대로 둔다) |
 | `plugin/cli/` · `plugin/bin/` | `python3 -m unittest discover -s tests/cli` |
 | `tools/lint/` | `sh tools/lint.sh`(자기 검사 `tests/lint`를 먼저 돈다) |
-| `viewer-src/` · `plugin/viewer/` | `sh tools/gen-viewer.sh --check` · `python3 -m unittest discover -s tests/cli`(마크업 · 사전) · 헤드리스 Chrome(`tests/viewer/`) |
+| `viewer-src/` · `plugin/viewer/` | `sh tools/gen-viewer.sh --check` · `(cd viewer-src && npm test)`(Vitest 단위 테스트) · `python3 -m unittest discover -s tests/cli`(마크업 · 사전) · 헤드리스 Chrome(`tests/viewer/`) |
 | `skills-src/` · `dev-skills-src/` | `sh tools/gen-agents.sh --check` · `python3 -m unittest discover -s tests/cli`(스킬의 JSON 예시) — 배포 스킬은 릴리즈 때 `/release`의 스킬 평가(`tests/evals`)가 잰다 |
 
 렌더 출력(PNG 픽셀 · 크기)을 바꾼 diff는 `plugin/daemon/daemon/src/integrationTest`의 이미지 단언(`ImageIO` 읽기)을 찾아 바뀐 전제와 대조한다 — 돌리지 않으므로 그 단언이 깨지는지는 CI에서야 드러난다.

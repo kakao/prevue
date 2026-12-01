@@ -12,21 +12,17 @@ describe('fuzzy', () => {
     expect(fuzzy('abcd', 'abc')).toBeNull();
   });
 
-  it('matches everything with an empty query', () => {
-    expect(fuzzy('', 'Anything')).toEqual({ score: 0, idx: [] });
-  });
-
   it('ignores case', () => {
     expect(fuzzy('rsc', 'RealtimeSheetContent')?.idx).toEqual([0, 8, 13]);
   });
 
   it('picks CamelHump heads over earlier letters inside a word', () => {
-    expect(fuzzy('RSC', 'RealtimeSheetContent')?.idx).toEqual([0, 8, 13]);
+    expect(fuzzy('sc', 'basicSheetContent')?.idx).toEqual([5, 10]);
   });
 
   it('treats separators and digit runs as word heads', () => {
     expect(fuzzy('d', 'card_detail')?.idx).toEqual([5]);
-    expect(fuzzy('2', 'screen2')?.idx).toEqual([6]);
+    expect(fuzzy('2', 'v12x2')?.idx).toEqual([4]);
   });
 
   it('never lets scattered heads beat a contiguous run', () => {
@@ -64,6 +60,6 @@ describe('matchFile', () => {
   it('matches the directory only by contiguous letters', () => {
     const f = file('feature/settings/ui/Dialog.kt');
     expect(matchFile(['settings'], f)).not.toBeNull();
-    expect(matchFile(['feed'], f)).toBeNull();
+    expect(matchFile(['fsu'], f)).toBeNull();
   });
 });

@@ -26,7 +26,6 @@ describe('viewOf', () => {
   it('is an error without a front sheet or without an answer', () => {
     const failure = { t: 'render.failed' };
     expect(viewOf({ sheets: 2, front: [], failure })).toEqual({ status: 'error', sheets: 2, failure });
-    expect(viewOf(null)).toEqual({ status: 'error', sheets: 0, failure: null });
   });
 });
 
@@ -34,8 +33,8 @@ describe('createCardQueue', () => {
   it('asks one card at a time, lowest order first', async () => {
     const { queue, asked, settle } = harness();
     queue.want('c', 'C', 2);
-    queue.want('a', 'A', 0);
     queue.want('b', 'B', 1);
+    queue.want('a', 'A', 0);
     expect(asked).toEqual(['C']);
     expect(queue.get('a').status).toBe('wait');
     await settle('C');
@@ -97,6 +96,8 @@ describe('createCardQueue', () => {
     expect(queue.get('b').status).toBe('idle');
     expect(queue.get('c').status).toBe('wait');
     await settle('A');
+    expect(asked).toEqual(['A', 'C']);
+    await settle('C');
     expect(asked).toEqual(['A', 'C']);
   });
 

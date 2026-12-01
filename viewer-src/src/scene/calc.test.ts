@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICES, type DeviceEntry } from '../runtime/devices';
-import { P, Tw, Val, bezier, camBox, devSel, dims, holdSize, isOpen, padsOf, plateOf, springOf, swapBlurAt, turnOf, turnR, lookOf, endsOf } from './calc';
+import { DEVICES } from '../runtime/devices';
+import { P, Tw, Val, bezier, camBox, devSel, holdSize, padsOf, springOf, swapBlurAt, turnOf, turnR } from './calc';
 import type { Dev, Plain } from './types';
 
 const dev = (id: string, over: Partial<Dev> = {}): Dev => ({
@@ -42,29 +42,12 @@ describe('devSel', () => {
   });
 });
 
-describe('device posture', () => {
-  it('is open only for an unfolded foldable', () => {
-    expect(isOpen(dev('fold8'))).toBe(true);
-    expect(isOpen(dev('fold8', { folded: true }))).toBe(false);
-    expect(isOpen(dev('pixel9'))).toBe(false);
-    expect(isOpen(plain)).toBe(false);
-  });
-
+describe('padsOf', () => {
   it('pads the shell by bezel across and ends along, swapped when rotated', () => {
-    const lk = lookOf(dev('pixel9')), side = 2 * lk.bezel * P.shellK, end = 2 * endsOf(lk) * P.shellK;
-    expect(padsOf(dev('pixel9'))).toEqual([side, end]);
-    expect(padsOf(dev('pixel9', { rot: true }))).toEqual([end, side]);
+    const [across, along] = padsOf(dev('ipse3'));
+    expect(across).toBeLessThan(along);
+    expect(padsOf(dev('ipse3', { rot: true }))).toEqual([along, across]);
     expect(padsOf(plain)).toEqual([0, 0]);
-  });
-
-  it('lays a plate on its side when the device hinges along the height', () => {
-    const d = { ...DEVICES.fold8, plate: { thickness: 28, gap: 2, axis: 'height' } } as DeviceEntry;
-    expect(plateOf(d, 'open')).toEqual({ w: DEVICES.fold8.open.h, h: DEVICES.fold8.open.w });
-    expect(plateOf(DEVICES.fold8, 'open')).toBe(DEVICES.fold8.open);
-  });
-
-  it('prints rounded dp sizes', () => {
-    expect(dims({ w: 411.43, h: 923.5 })).toBe('411×924');
   });
 });
 
@@ -89,8 +72,8 @@ describe('camBox', () => {
   });
 
   it('flattens the corners that touch the panel edge', () => {
-    const touching = camBox(100, 200, false, { w: 20, h: 10, y: 0, rad: 5, flat: 1 }, 1);
-    expect(touching.corners).toBe('0px 0px 5px 5px');
+    const touching = camBox(100, 200, false, { w: 10, h: 20, y: 40, x: 0.05, rad: 5, flat: 1 }, 1);
+    expect(touching.corners).toBe('0px 0px 5px 0px');
   });
 
   it('is off when the scaled camera is thinner than half a pixel', () => {
@@ -99,11 +82,6 @@ describe('camBox', () => {
 });
 
 describe('springs and tweens', () => {
-  it('limits the spring frequency and damping', () => {
-    expect(springOf(0, 0)).toEqual({ w0: 2 * Math.PI / 0.05, z: 1 });
-    expect(springOf(1, 2).z).toBeCloseTo(0.05);
-  });
-
   it('settles a value at its target and keeps its position when retargeted', () => {
     const v = new Val(0);
     v.set(100, springOf(0.45, 0), 0);

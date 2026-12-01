@@ -1,6 +1,5 @@
 #!/bin/sh
 # 구현 검증의 단위 테스트 — CLI 판정(tests/cli) · 뷰어 단위 테스트(Vitest) · 데몬 단위 테스트(Gradle test).
-# 뷰어 단위 테스트는 늘 돈다 — viewer-src 에 vitest 가 없으면 npm ci 를 안내하고 실패한다.
 # 데몬 단위 테스트는 느려서, 그 테스트가 읽는 입력(INPUTS)이 develop 과 같으면(문서만 고쳤다) 건너뛴다.
 # 입력은 데몬 소스 · 빌드 파일 · 기기 스펙만이 아니다 — 화면 문구(viewer 문자열 · viewer-src · CLI)와 스킬 예산(plugin/skills)도 읽는다.
 # 커밋하지 않은 변경과 새 파일도 본다.
