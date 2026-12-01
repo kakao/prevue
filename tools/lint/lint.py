@@ -1,4 +1,4 @@
-"""tools/lint.sh 의 본체 — 슬롭 규칙 · detekt(지표 · 죽은 코드 · 층 규칙 · 기준선을 타는 시계 · sleep) · 새 주석 · 뷰어 날값(viewer.py)을 모아 판정한다.
+"""tools/lint.sh 의 본체 — detekt · 새 주석 · 뷰어 날값(viewer.py)을 모아 판정한다.
 
 판정:
 - 위반이 하나라도 있으면 실패다.
@@ -18,7 +18,6 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gradle_jdk  # noqa: E402
 import kotlin_source  # noqa: E402
-import slop  # noqa: E402
 import viewer  # noqa: E402
 
 PLUGIN = "plugin/daemon"
@@ -46,7 +45,7 @@ def read_layers(properties):
 # lint.sh 는 사용자의 cwd 에서 부른다 — 저장소 루트로 옮기기(main) 전에 읽으므로 이 파일 기준으로 찾는다
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
-# build-logic(D-140)의 convention plugin 도 제품 소스다 — 같은 규칙으로 본다. detekt 만 싣지 않는다(detekt.init.gradle.kts)
+# build-logic(D-140)의 convention plugin 도 제품 소스다.
 ROOTS = ("plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/") + tuple(
     "plugin/daemon/%s/src/main/kotlin/" % m for m in MODULES)
 # 옮기기 전의 자리 — 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
@@ -80,14 +79,28 @@ def test_reports():
 BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep",
              "ForbiddenMethodCall/blocking": "coroutine/run-blocking"}
 TEST_ONLY = "ForbiddenMethodCall/test-sleep"
+KOTLIN_SOURCE_RULES = {
+    "ForbiddenMethodCall/domain-blocking": "kotlin/domain-blocking",
+    "BlockingFuture": "kotlin/domain-blocking",
+    "IgnoredRename": "kotlin/ignored-rename",
+    "DiscardedCatchingResult": "kotlin/bare-runCatching",
+    "SynchronizedThis": "kotlin/synchronized-this",
+    "FormatWithoutLocale": "kotlin/format-locale",
+    "UndocumentedEmptyCatch": "kotlin/empty-catch",
+    "StringWhenDefault": "kotlin/when-else-default",
+    "InjectedDefault": "kotlin/inject-default",
+    "FileLength": "kotlin/file-length",
+}
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
-# 층 규칙 · 시계 · sleep · runBlocking 갈래의 심은 위반은 :application 의 전용 태스크가 따로 보고한다(detekt.init.gradle.kts) — detektMain 의 baseline · excludes 를 타지 않는다
+# 심은 위반은 detektMain 의 baseline · excludes 를 타지 않는 전용 태스크에서 검사한다
 SEED_TASK = ":application:detektLayerSeeds"
 SEED_REPORT = "%s/%s/application/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
+BUILD_LOGIC_TASK = ":application:detektBuildLogic"
+BUILD_LOGIC_REPORT = "%s/%s/application/reports/detekt/buildLogic.xml" % (PLUGIN, LINT_BUILD)
 EXTERNAL = re.compile(r"^//\s*외부:")
 INIT_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "detekt.init.gradle.kts"))
 DETEKT_CONFIG = "tools/lint/detekt.yml"
-# 층 규칙 · 시계 · sleep · runBlocking 갈래의 심은 위반 — 판을 올리면 갈래가 말없이 죽을 수 있다. 줄 끝의 `// 잡는다 <규칙 이름/갈래> …` 가 기대다
+# 판을 올리면 규칙이 말없이 죽을 수 있다. 줄 끝의 `// 잡는다 <규칙 이름/갈래> …` 가 기대로 쓰인다
 LAYER_SEEDS = "tests/lint/layer"
 SEED_MARK = re.compile(r"//\s*잡는다\s+(\S+(?:\s+\S+)*)\s*$")
 
@@ -149,28 +162,26 @@ class Source:
         _, self.comment_lines = kotlin_source.mask(self.text)
 
 
-def slop_findings(src, known_qualifiers=()):
-    return [Finding(src.path, line, rule, advice)
-            for line, rule, advice in slop.check(src.text, src.path, known_qualifiers)]
-
-
 def detekt_findings(gradle_args):
     tests = test_reports()
-    for r in DETEKT_REPORTS + tests + (SEED_REPORT,):
+    reports = DETEKT_REPORTS + tests + (SEED_REPORT, BUILD_LOGIC_REPORT)
+    for r in reports:
         if os.path.exists(r):
             os.remove(r)
     # 태스크 실행 기록도 따로 둔다 — 기록은 태스크 경로마다 하나라, 같이 쓰면 평소 빌드가 린트의 클래스패스를 보고 다시 컴파일한다
     cmd = ["./gradlew", "-q", "--init-script", INIT_SCRIPT, "-Pprevue.lintBuildDir=" + LINT_BUILD,
            "-Pprevue.layerSeeds=" + os.path.abspath(LAYER_SEEDS),
-           "--project-cache-dir", LINT_BUILD + "/.gradle"] + gradle_args + ["detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK]
+           "--project-cache-dir", LINT_BUILD + "/.gradle"] + gradle_args + [
+               "detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK, BUILD_LOGIC_TASK]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=PLUGIN, env=gradle_jdk.gradle_env(os.environ))
-    if r.returncode != 0 or not all(os.path.exists(p) for p in DETEKT_REPORTS + tests + (SEED_REPORT,)):
+    if r.returncode != 0 or not all(os.path.exists(p) for p in reports):
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
         raise Unrunnable("detekt 를 못 돌렸다 (%s)\n%s%s" % (" ".join(cmd), tail, detekt_hint(r.stdout + r.stderr, "--offline" in gradle_args)))
     found = [f for report in DETEKT_REPORTS for f in report_findings(report)]
     found += [f for report in tests for f in report_findings(report) if f.source == TEST_ONLY]
+    found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES]
     check_no_stray_seeds(found)
-    seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES)]
+    seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES]
     check_seeds(seed_expectations(), seeded)
     return found
 
@@ -197,7 +208,7 @@ def report_findings(report):
         path = os.path.relpath(name if os.path.isabs(name) else os.path.join(PLUGIN, name))
         for e in file_el.iter("error"):
             name = e.get("source", "").split(".")[-1]
-            rule = BASELINED.get(name) or layer_rule(name) or DETEKT_GROUPS.get(name, "detekt/" + name)
+            rule = BASELINED.get(name) or KOTLIN_SOURCE_RULES.get(name) or layer_rule(name) or DETEKT_GROUPS.get(name, "detekt/" + name)
             line = int(e.get("line", "1"))
             advice = e.get("message", "").strip()
             if rule in DETEKT_ADVICE:
@@ -207,16 +218,16 @@ def report_findings(report):
 
 
 def check_seeds(expected, seeded):
-    """심은 위반을 층 규칙이 정확히 잡았나 — 아니면 통과가 아무것도 말하지 않는다(종료 2). 심은 파일의 다른 규칙 결과는 보지 않는다."""
+    """판 올리기로 규칙이 죽거나 과잉 검출하면 종료 2로 멈춘다."""
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
-        bare = layer_branches(f.read()) - {rule for _, _, rule in expected}
+        bare = (layer_branches(f.read()) | set(KOTLIN_SOURCE_RULES)) - {rule for _, _, rule in expected}
     if bare:
-        raise Unrunnable("심은 위반이 없는 층 규칙 갈래 — %s 에 `// 잡는다 <규칙 이름/갈래>` 줄을 함께 둔다: %s" % (LAYER_SEEDS, ", ".join(sorted(bare))))
+        raise Unrunnable("심은 위반이 없는 규칙 — %s 에 `// 잡는다 <규칙 이름/갈래>` 줄을 함께 둔다: %s" % (LAYER_SEEDS, ", ".join(sorted(bare))))
     if expected and not seeded:
         raise Unrunnable("심은 위반(%s)이 detekt 에 하나도 실리지 않았다 — 전용 태스크(%s)의 소스를 init script 가 싣는지 본다" % (LAYER_SEEDS, SEED_TASK))
     missed, extra = seed_mismatch(expected, seeded)
     if missed or extra:
-        raise Unrunnable("층 규칙이 심은 위반(%s)과 어긋난다 — 통과가 아무것도 말하지 않는다\n%s" % (
+        raise Unrunnable("detekt가 심은 위반(%s)과 어긋난다 — 통과가 아무것도 말하지 않는다\n%s" % (
             LAYER_SEEDS, "\n".join(["못 잡았다  %s:%d  %s" % m for m in missed] + ["더 잡았다  %s:%d  %s" % e for e in extra])))
 
 
@@ -399,7 +410,7 @@ def renames(name_status):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(prog="tools/lint.sh", description="Kotlin 슬롭 · 뷰어 날값 린트")
+    ap = argparse.ArgumentParser(prog="tools/lint.sh", description="Kotlin 소스 · 뷰어 날값 린트")
     ap.add_argument("--base", default=os.environ.get("PREVUE_LINT_BASE", "origin/develop"),
                     help="이번 변경의 기준점(기본 origin/develop, 릴리즈 PR 은 origin/main)")
     ap.add_argument("--online", action="store_true", help="Gradle 을 --offline 없이 부른다(CI)")
@@ -412,11 +423,7 @@ def main(argv):
     base = git("merge-base", args.base, "HEAD").strip()
 
     srcs = {p: Source(p) for p in sources()}
-    findings = []
-    known = set().union(*(slop.qualifiers(src.text) for src in srcs.values()))
-    for src in srcs.values():
-        findings.extend(slop_findings(src, known))
-    findings.extend(viewer_findings())
+    findings = viewer_findings()
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
         findings.extend(empty_includes(f.read(), list(srcs), test_sources()))
@@ -431,7 +438,7 @@ def main(argv):
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))
     groups = Counter(f.rule.split("/")[0] for f in findings)
-    order = ["slop", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer"]
+    order = ["kotlin", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer"]
     parts = " · ".join("%s %d" % (g, groups[g]) for g in sorted(groups, key=lambda g: (order.index(g) if g in order else len(order), g)))
     print("──")
     print("위반 %d%s (기준 %s)" % (len(findings), " (%s)" % parts if parts else "", args.base))
