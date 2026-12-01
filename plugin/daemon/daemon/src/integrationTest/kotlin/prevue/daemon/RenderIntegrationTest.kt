@@ -6,6 +6,8 @@ import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.render.toBitmap
 import java.io.File
+import java.lang.management.ManagementFactory
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -640,7 +642,7 @@ class RenderIntegrationTest {
     }
 
     // 인터랙티브 세션은 저장 · 다시 켬마다 사설 로더(클래스 ~3천 개)를 새로 받는다. 앞 세션을 놓은 뒤 무엇이든 그 로더의 클래스를
-    // 쥐면 저장할 때마다 Metaspace가 쌓인다(스트레스 300번에 184 → 573MB). 저장 · 다시 켬을 번갈아 여섯 번 한 뒤 GC로 돌아오는 클래스 수로 본다.
+    // 쥐면 저장할 때마다 Metaspace가 쌓인다(스트레스 300번에 184 → 573MB).
     @Test @Order(17) fun `인터랙티브를 다시 켜도 앞 세션의 로더가 남지 않는다`() {
         openApp()
         var weight = if ("FontWeight.ExtraBold" in screenFile.readText()) "ExtraBold" else "Bold"
@@ -653,24 +655,23 @@ class RenderIntegrationTest {
             click(settled("list", "다시 시작 $i").card(0, "카드 클릭"))
             backToList(settled("detail", "카드 클릭 $i"), "카드 클릭 $i")
         }
-        fun loadedAfterGc(): Int {
-            var prev = -1
-            return awaitValue("GC 뒤 클래스 수가 멈추기", timeoutMs = 10_000, pollMs = 200) {
-                System.gc()
-                val n = java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount
-                n.takeIf { it == prev }.also { prev = n }
-            }
+        val retiredLoaders = List(6) { i ->
+            session(i)
+            WeakReference(checkNotNull(engine.shownAdapter()?.javaClass?.classLoader) { "세션 $i 의 로더가 없다" })
         }
-        session(0)
-        val before = loadedAfterGc()
-        repeat(6) { session(it + 1) }
-        var grown = 0
-        eventually(timeoutMs = 10_000, pollMs = 200) {
+        session(retiredLoaders.size)
+        val classLoading = ManagementFactory.getClassLoadingMXBean()
+        val loadedClasses = mutableListOf<Int>()
+        var retainedSessions = retiredLoaders.indices.toList()
+        val allCollected = eventually(timeoutMs = 10_000, pollMs = 200) {
             System.gc()
-            grown = java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount - before
-            grown < 2_000
+            loadedClasses += classLoading.loadedClassCount
+            retainedSessions = retiredLoaders.indices.filterNot { retiredLoaders[it].refersTo(null) }
+            retainedSessions.isEmpty()
         }
-        assertTrue(grown < 2_000, "세션 여섯 번(저장 셋 · 다시 켬 셋) 뒤 GC에도 클래스가 ${grown}개 늘었다 — 앞 세션의 로더가 남는다")
+        assertTrue(allCollected) {
+            "앞 세션의 로더가 남는다 — 세션 $retainedSessions · GC ${loadedClasses.size}회 · 시도별 클래스 수 $loadedClasses"
+        }
         assertAlive()
     }
 
