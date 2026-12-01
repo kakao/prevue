@@ -15,7 +15,7 @@ export async function openChrome({
   const executable = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const sockets = new Set();
   const stderrLimit = 8192;
-  let chrome, closed, closing, launchError, port;
+  let chrome, exited, stderrClosed, closing, launchError, port;
   let stderr = Buffer.alloc(0);
 
   const close = () => closing ??= (async () => {
@@ -23,8 +23,10 @@ export async function openChrome({
     if (chrome) {
       chrome.kill();
       const killTimer = setTimeout(() => chrome.kill('SIGKILL'), 2000);
-      try { await closed; }
+      try { await exited; }
       finally { clearTimeout(killTimer); }
+      await Promise.race([stderrClosed, pause(200, undefined, { ref: false })]);
+      chrome.stderr.destroy();
     }
     await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   })();
@@ -119,8 +121,11 @@ export async function openChrome({
       '--no-first-run', '--no-default-browser-check', ...args,
       `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
     ], { stdio: ['ignore', 'ignore', 'pipe'] });
-    chrome.on('error', error => { launchError = error; });
-    closed = new Promise(resolve => chrome.once('close', resolve));
+    exited = new Promise(resolve => {
+      chrome.once('exit', resolve);
+      chrome.on('error', error => { launchError = error; resolve(); });
+    });
+    stderrClosed = new Promise(resolve => chrome.stderr.once('close', resolve));
     chrome.stderr.on('data', chunk => {
       stderr = Buffer.concat([stderr, chunk.subarray(-stderrLimit)]).subarray(-stderrLimit);
     });
