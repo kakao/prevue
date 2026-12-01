@@ -706,7 +706,12 @@ if [ "${AGY_FILE_COMMAND:-0}" = 1 ]; then
       read -r AGY_MODULE _ <<<"$(target_of_args "$@")"
     fi
     AGY_EXPLICIT_PORT=""; [ "$PORT_GIVEN" = 1 ] && AGY_EXPLICIT_PORT="$PORT"
-    AGY_SEAT="$(agy_request discover "$ROOT" "$AGY_MODULE" "$AGY_EXPLICIT_PORT")" || { agy_escalation; exit 1; }
+    AGY_SEAT="$(agy_request discover "$ROOT" "$AGY_MODULE" "$AGY_EXPLICIT_PORT" "$cmd")"; AGY_RC=$?
+    case "$AGY_RC" in
+      0) ;;
+      3) agy_escalation; exit 1 ;;
+      *) printf '%s\n' "$AGY_SEAT"; exit "$AGY_RC" ;;
+    esac
     use_port "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["port"])' <<<"$AGY_SEAT")"
     AGY_TICKET="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["ticket"])' <<<"$AGY_SEAT")"
 elif [ "${RESOLVE_SEAT:-0}" = 1 ]; then

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNotNull
 import prevue.application.domain.model.Keyed
 import prevue.application.domain.model.PhraseException
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.TabMove
 import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineStart
@@ -262,6 +263,17 @@ class UseCaseTest {
         fx.renderer.shown.clear()
         uc.save()
         assertEquals("600", fx.renderer.shown.first().params["widthDp"])
+    }
+
+    @Test fun `허용된 경로 밖의 소스는 FQN으로도 열지 않는다`() = runTest {
+        val uc = fx.graph()
+        val target = "demo.CardsKt.Card1"
+        val failure = runCatchingCancellable {
+            uc.tabs.openPreview(target, null, emptyMap(), "test", resolveFile = { it.takeUnless { source -> source.canonicalFile == fx.file.canonicalFile } })
+        }.exceptionOrNull()
+        assertEquals("tabs.fqnNoSource", ((failure as PhraseException).phrase as Keyed).key)
+        assertNull(uc.workspace.now.board)
+        assertTrue(uc.tabs.openPreview(target, null, emptyMap(), "test").ok)
     }
 
     @Test fun `이미 보는 파일의 FQN은 보드를 다시 열지 않고 그 카드로 들어간다`() {

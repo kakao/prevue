@@ -15,7 +15,7 @@ The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is
 
 If a response has `needsEscalation: true`, run the same command outside the sandbox. This also lets `show` start the server on the first run. Return to sandboxed execution for the next `show`, `wait`, or `status`. If the server could not confirm a delivered request, check `status` before trying it again.
 
-For one-time setup, have the person run `prevue paths --agy` in the target repository using their terminal, create the printed directory with `mkdir -m 700 -p`, and add `write_file(<printed absolute path>)` to the project's agy Permissions Allow list. Restart the preview server if it was running before the directory existed.
+For one-time setup, have the person run `prevue paths --agy` in the target repository using their terminal, create the printed directory with `mkdir -m 700 -p`, and add `write_file(<printed absolute path>)` to the project's agy Permissions Allow list. Restart the preview server if it was running before the directory existed. Explain that the server compiles and renders preview code outside the sandbox, so they should grant this permission only for projects they trust.
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
 It answers right away without the daemon, so when you don't know something, run it first. This skill only holds the order of steps and the rules for asking the person.

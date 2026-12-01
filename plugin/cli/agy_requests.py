@@ -24,18 +24,22 @@ class OutcomeUnknown(Exception):
     pass
 
 
+class IncompleteDiscovery(Exception):
+    pass
+
+
 def directory(home, project):
     return Path(home) / "agy" / hashlib.sha256(os.fsencode(os.path.realpath(project))).hexdigest()
 
 
 def registrations(folder):
-    records = {}
+    records = []
     for path in sorted(folder.iterdir()):
         match = REGISTRATION.fullmatch(path.name)
         if not match:
             continue
         if registration_is_live(path):
-            records[match[1]] = "-".join(match.groups())
+            records.append((match[1], "-".join(match.groups())))
     return records
 
 
@@ -87,37 +91,33 @@ def exchange(folder, ticket, operation, payload, timeout):
     return None
 
 
-def status_line(folder, port, ticket, timeout):
+def identify(folder, port, ticket, timeout):
     try:
-        result = exchange(folder, ticket, "status", {}, timeout)
+        result = exchange(folder, ticket, "identify", {}, timeout)
     except OutcomeUnknown:
         return None
     if result and result["code"] == 200 and str(result["body"].get("port")) == port:
-        return port, result["body"], result.get("recent")
+        return port, ticket, result["body"], result.get("recent")
     return None
 
 
 def discover(folder, install, module, only_port, timeout):
     try:
-        records = registrations(folder)
-        if only_port:
-            records = {port: ticket for port, ticket in records.items() if port == only_port}
+        records = [(port, ticket) for port, ticket in registrations(folder) if not only_port or port == only_port]
         with ThreadPoolExecutor(max_workers=8) as pool:
-            candidate = pool.map(lambda item: status_line(folder, *item, timeout), records.items())
-            results = [item for item in candidate if item]
+            probes = pool.map(lambda item: identify(folder, *item, timeout), records)
+            results = {item[0]: item for item in probes if item}
     except OSError as error:
         raise Unavailable from error
-    lines = [port + "\t" + json.dumps(body, ensure_ascii=False) for port, body, _ in results]
+    if set(results) != {port for port, _ in records}:
+        raise IncompleteDiscovery
+    lines = [port + "\t" + json.dumps(body, ensure_ascii=False) for port, _, body, _ in results.values()]
     owned = prevue_plan.own(lines, install)
-    recent = next((str(value) for _, _, value in results if value is not None), "")
+    recent = next((str(value) for _, _, _, value in results.values() if value is not None), "")
     port = prevue_plan.seat(owned, module, recent=recent)
     if not port:
         raise Unavailable
-    return {
-        "port": port,
-        "ticket": records[port],
-        "status": prevue_plan.with_daemons(dict(line.split("\t", 1) for line in owned)[port], owned),
-    }
+    return port, results[port][1], owned
 
 
 def main(args):
@@ -128,8 +128,16 @@ def main(args):
         return 0
     try:
         if action == "discover":
-            install, module, only_port = values
-            print(json.dumps(discover(folder, install, module, only_port, 2), ensure_ascii=False))
+            install, module, only_port, operation = values
+            port, ticket, owned = discover(folder, install, module, only_port, 2)
+            selection = {"port": port, "ticket": ticket}
+            if operation == "status":
+                result = exchange(folder, ticket, "status", {}, 5)
+                if result is None or result["code"] != 200:
+                    raise IncompleteDiscovery
+                status = json.dumps(result["body"], ensure_ascii=False)
+                selection["status"] = prevue_plan.with_daemons(status, owned)
+            print(json.dumps(selection, ensure_ascii=False))
             return 0
         ticket, operation, payload = values
         result = exchange(folder, ticket, operation, json.loads(payload), 120)
@@ -138,6 +146,9 @@ def main(args):
             return 0 if result["code"] == 200 else 1
     except (Unavailable, OSError):
         return 3
+    except IncompleteDiscovery:
+        print('{"ok":false,"error":"Could not confirm the preview server for this project. Try prevue status again."}')
+        return 1
     except OutcomeUnknown:
         print('{"ok":false,"error":"The preview server did not confirm the request. Check its status before trying again."}')
         return 1

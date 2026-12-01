@@ -39,8 +39,11 @@ class Tabs @Inject internal constructor(
     private val sources: SourceFileRepository,
     private val catalog: PreviewCatalog,
 ) {
-    suspend fun openPreview(target: String, index: Int?, params: Map<String, String>, by: String, since: Long? = null): ShowResult = ws.exclusive { ed ->
-        val link = deepLink(target, index)
+    suspend fun openPreview(
+        target: String, index: Int?, params: Map<String, String>, by: String, since: Long? = null,
+        resolveFile: (File) -> File? = { it },
+    ): ShowResult = ws.exclusive { ed ->
+        val link = deepLink(target, index, resolveFile)
         switchTo(ed, link?.first ?: keyOf(target), link?.second ?: Pick(index), params, by, since)
     }
 
@@ -113,10 +116,10 @@ class Tabs @Inject internal constructor(
         private fun noIndex(file: String, n: Int, index: Int) = phrase("tabs.noIndex", "file" to file, "n" to n, "index" to index)
     }
 
-    private suspend fun deepLink(target: String, index: Int?): Pair<String, Pick>? {
+    private suspend fun deepLink(target: String, index: Int?, resolveFile: (File) -> File?): Pair<String, Pick>? {
         if (isPath(target)) return null
         ensure(target.contains('.')) { phrase("tabs.notFqn", "target" to target) }
-        val f = fqnFile(target) ?: throw PhraseException(phrase("tabs.fqnNoSource", "target" to target))
+        val f = fqnFile(target, resolveFile) ?: throw PhraseException(phrase("tabs.fqnNoSource", "target" to target))
         return f.canonicalPath to Pick(index, target)
     }
 
@@ -287,12 +290,13 @@ class Tabs @Inject internal constructor(
         return f to found
     }
 
-    private suspend fun fqnFile(fqn: String): File? {
+    private suspend fun fqnFile(fqn: String, resolveFile: (File) -> File? = { it }): File? {
         val facade = fqn.substringBeforeLast('.').substringAfterLast('.')
         val fn = fqn.substringAfterLast('.')
-        val named = sources.sourceFiles().asSequence().filter { it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
-        val listed = catalog.list()?.asSequence()?.filter { fn in it.functions }?.map { it.file }
-            ?: sources.sourceFiles().asSequence().filter { sources.read(it)?.contains("fun $fn") == true }
+        val candidates = sources.sourceFiles().asSequence().mapNotNull(resolveFile)
+        val named = candidates.filter { it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
+        val listed = catalog.list()?.asSequence()?.filter { fn in it.functions }?.map { it.file }?.mapNotNull(resolveFile)
+            ?: candidates.filter { sources.read(it)?.contains("fun $fn") == true }
         return (named + listed).firstOrNull { f -> previews.inFile(f).any { it.fqn == fqn } }
     }
 }
