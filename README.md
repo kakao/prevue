@@ -147,7 +147,7 @@ codex plugin add prevue@prevue
 agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
-Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code, `$prevue:prevue` in Codex, `/prevue:prevue` in agy.
+Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code, `$prevue:prevue` in Codex, `/prevue:agy:prevue` in agy.
 In agy, the agent runs Prevue's commands outside the agy sandbox, because the sandbox blocks the files and the local preview server Prevue needs. Depending on your permission mode, agy asks you to approve that.
 
 ```
