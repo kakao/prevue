@@ -79,17 +79,17 @@ def test_reports():
 BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep",
              "ForbiddenMethodCall/blocking": "coroutine/run-blocking"}
 TEST_ONLY = "ForbiddenMethodCall/test-sleep"
-SLOP_RULES = {
-    "ForbiddenMethodCall/domain-blocking": "slop/domain-blocking",
-    "BlockingFuture": "slop/domain-blocking",
-    "IgnoredRename": "slop/ignored-rename",
-    "DiscardedCatchingResult": "slop/bare-runCatching",
-    "SynchronizedThis": "slop/synchronized-this",
-    "FormatWithoutLocale": "slop/format-locale",
-    "UndocumentedEmptyCatch": "slop/empty-catch",
-    "StringWhenDefault": "slop/when-else-default",
-    "InjectedDefault": "slop/inject-default",
-    "FileLength": "slop/file-length",
+KOTLIN_SOURCE_RULES = {
+    "ForbiddenMethodCall/domain-blocking": "kotlin/domain-blocking",
+    "BlockingFuture": "kotlin/domain-blocking",
+    "IgnoredRename": "kotlin/ignored-rename",
+    "DiscardedCatchingResult": "kotlin/bare-runCatching",
+    "SynchronizedThis": "kotlin/synchronized-this",
+    "FormatWithoutLocale": "kotlin/format-locale",
+    "UndocumentedEmptyCatch": "kotlin/empty-catch",
+    "StringWhenDefault": "kotlin/when-else-default",
+    "InjectedDefault": "kotlin/inject-default",
+    "FileLength": "kotlin/file-length",
 }
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
 # 심은 위반은 detektMain 의 baseline · excludes 를 타지 않는 전용 태스크에서 검사한다
@@ -179,9 +179,9 @@ def detekt_findings(gradle_args):
         raise Unrunnable("detekt 를 못 돌렸다 (%s)\n%s%s" % (" ".join(cmd), tail, detekt_hint(r.stdout + r.stderr, "--offline" in gradle_args)))
     found = [f for report in DETEKT_REPORTS for f in report_findings(report)]
     found += [f for report in tests for f in report_findings(report) if f.source == TEST_ONLY]
-    found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in SLOP_RULES]
+    found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES]
     check_no_stray_seeds(found)
-    seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in SLOP_RULES]
+    seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES]
     check_seeds(seed_expectations(), seeded)
     return found
 
@@ -208,7 +208,7 @@ def report_findings(report):
         path = os.path.relpath(name if os.path.isabs(name) else os.path.join(PLUGIN, name))
         for e in file_el.iter("error"):
             name = e.get("source", "").split(".")[-1]
-            rule = BASELINED.get(name) or SLOP_RULES.get(name) or layer_rule(name) or DETEKT_GROUPS.get(name, "detekt/" + name)
+            rule = BASELINED.get(name) or KOTLIN_SOURCE_RULES.get(name) or layer_rule(name) or DETEKT_GROUPS.get(name, "detekt/" + name)
             line = int(e.get("line", "1"))
             advice = e.get("message", "").strip()
             if rule in DETEKT_ADVICE:
@@ -220,7 +220,7 @@ def report_findings(report):
 def check_seeds(expected, seeded):
     """판 올리기로 규칙이 죽거나 과잉 검출하면 종료 2로 멈춘다."""
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
-        bare = (layer_branches(f.read()) | set(SLOP_RULES)) - {rule for _, _, rule in expected}
+        bare = (layer_branches(f.read()) | set(KOTLIN_SOURCE_RULES)) - {rule for _, _, rule in expected}
     if bare:
         raise Unrunnable("심은 위반이 없는 규칙 — %s 에 `// 잡는다 <규칙 이름/갈래>` 줄을 함께 둔다: %s" % (LAYER_SEEDS, ", ".join(sorted(bare))))
     if expected and not seeded:
@@ -410,7 +410,7 @@ def renames(name_status):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(prog="tools/lint.sh", description="Kotlin 슬롭 · 뷰어 날값 린트")
+    ap = argparse.ArgumentParser(prog="tools/lint.sh", description="Kotlin 소스 · 뷰어 날값 린트")
     ap.add_argument("--base", default=os.environ.get("PREVUE_LINT_BASE", "origin/develop"),
                     help="이번 변경의 기준점(기본 origin/develop, 릴리즈 PR 은 origin/main)")
     ap.add_argument("--online", action="store_true", help="Gradle 을 --offline 없이 부른다(CI)")
@@ -438,7 +438,7 @@ def main(argv):
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))
     groups = Counter(f.rule.split("/")[0] for f in findings)
-    order = ["slop", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer"]
+    order = ["kotlin", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer"]
     parts = " · ".join("%s %d" % (g, groups[g]) for g in sorted(groups, key=lambda g: (order.index(g) if g in order else len(order), g)))
     print("──")
     print("위반 %d%s (기준 %s)" % (len(findings), " (%s)" % parts if parts else "", args.base))
