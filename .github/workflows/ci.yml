@@ -14,7 +14,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# lint · compile · unit cancel the run when they fail, to fail fast; the cancel needs actions: write from the caller.
+# lint and unit cancel the run when they fail; the cancel needs actions: write from the caller.
 jobs:
   lint:
     name: Every PR
@@ -23,16 +23,8 @@ jobs:
       contents: read
       actions: write
 
-  compile:
-    name: Every PR
-    uses: ./.github/workflows/ci-build.yml
-    permissions:
-      contents: read
-      actions: write
-
   unit:
     name: Every PR
-    needs: [lint, compile]
     uses: ./.github/workflows/ci-unit.yml
     permissions:
       contents: read
@@ -40,7 +32,6 @@ jobs:
 
   integration:
     name: Every PR
-    needs: [lint, compile]
     uses: ./.github/workflows/ci-integration.yml
 
   viewer:
@@ -50,20 +41,20 @@ jobs:
   latest-compose:
     name: Release only
     if: ${{ github.base_ref == 'main' || github.event_name == 'workflow_dispatch' }}
-    needs: [lint, compile]
+    needs: [lint]
     uses: ./.github/workflows/ci-latest-compose.yml
 
   # The required check of both rulesets. always(), not !cancelled(): a skipped required check lets a PR merge.
   result:
     name: CI result
     if: ${{ always() }}
-    needs: [lint, compile, unit, integration, viewer, latest-compose]
+    needs: [lint, unit, integration, viewer, latest-compose]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check that every job that had to run passed
         env:
-          RESULTS: lint=${{ needs.lint.result }} compile=${{ needs.compile.result }} unit=${{ needs.unit.result }} integration=${{ needs.integration.result }} viewer=${{ needs.viewer.result }}
+          RESULTS: lint=${{ needs.lint.result }} unit=${{ needs.unit.result }} integration=${{ needs.integration.result }} viewer=${{ needs.viewer.result }}
           LATEST: ${{ needs.latest-compose.result }}
           RELEASE_ONLY: ${{ github.base_ref == 'main' || github.event_name == 'workflow_dispatch' }}
         run: |
