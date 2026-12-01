@@ -950,7 +950,7 @@ class RenderIntegrationTest {
     }
 
     private suspend fun awaitDirectEngine() {
-        uc.boards.exitInteractiveCurrent("test")
+        if (ws.now.interactive) uc.boards.exitInteractiveCurrent("test")
         assertFalse(ws.now.interactive, "포커스를 풀어도 인터랙티브다 — QuietFill 이 엔진을 같이 쓴다")
         ws.awaitBoardFilled(timeoutMs = 60_000)
         engine.awaitWrites()
