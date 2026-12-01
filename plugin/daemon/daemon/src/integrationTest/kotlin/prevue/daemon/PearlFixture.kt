@@ -131,7 +131,6 @@ object PearlFixture {
         }
     }
 
-
     /** [file]에서 [marker]가 있는 줄(1부터). 겨냥할 줄을 번호로 박지 않는다 — 픽스처를 고쳐도 따라온다. */
     fun lineOf(file: File, marker: String): Int =
         file.readLines().indexOfFirst { it.trim() == marker }.also { check(it >= 0) { "${file.name}에 '$marker' 줄이 없다" } } + 1
