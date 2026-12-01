@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""agy 스킬 평가(NFR-15 · D-55) — tools/skill-eval-codex.py 와 같은 케이스 · 같은 가짜 prevue 를 agy(Antigravity CLI)로 돌린다.
-
-- 조립: build/eval-agy/plugin 에 진짜 plugin/skills/agy · plugin/cli/help · agy 매니페스트에 가짜 bin/prevue 를 둔다.
-- 실행: 케이스마다 임시 작업 디렉터리에 scaffold.sh 를 돌리고 그 안 .agents/plugins/prevue 에 플러그인 사본을 둔 뒤
-  `agy -p --output-format stream-json` 으로 프롬프트 하나를 보낸다. 작업 폴더의 플러그인이 ~/.gemini 에 깐 prevue 보다 먼저 실린다(실측) —
-  사용자 설치본을 건드리지 않는다.
-- 채점: graders/*.md 를 agy 이벤트로 옮겨 읽는다. Skill = SKILL.md 를 읽은 read_file, Bash = run_command, Edit = 파일 쓰기 도구,
-  last_message = 마지막 응답, llm = agy 판정 한 번. 샌드박스 안에서 불렸는지는 가짜 prevue 가 호출 기록(prevue_log)에 [sandbox] 로 적는다 —
-  agy 이벤트는 샌드박스를 벗어났는지를 싣지 않는다.
-
-모델 호출이 들어 사용량이 든다 — CI 에 걸지 않고, 스킬 · 도움말을 고친 PR 에서 손으로 돌려 결과를 PR 에 적는다.
-  python3 tools/skill-eval-agy.py                          # 전부, 3회씩
-  python3 tools/skill-eval-agy.py --case agy-outside-first --runs 1
-"""
+"""agy 스킬 평가(NFR-15 · D-55) — 공통 케이스와 가짜 prevue 를 agy -p 로 돌린다. 손으로 돌린다: python3 tools/skill-eval-agy.py [--case 이름] [--runs N]"""
 
 import argparse
 import concurrent.futures as cf
@@ -79,7 +66,7 @@ def run_one(case, i, args):
         subprocess.run(["git", "init", "-q"], cwd=ws, check=True)
         shutil.copytree(PLUGIN, os.path.join(ws, ".agents", "plugins", "prevue"))
         # 하네스를 agy · Codex 셸에서 띄워도 바깥 표시가 새지 않게 — 가짜 CLI 가 모든 호출을 [sandbox] 로 본다
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_SANDBOX", "ANTIGRAVITY_"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX_SANDBOX") and k != "ANTIGRAVITY_AGENT"}
         env.update({k: str(v) for k, v in (case["head"].get("env") or {}).items()})
         env["EVAL_PREVUE_LOG"] = os.path.join(logdir, "prevue.log")
         env["TMPDIR"] = logdir
@@ -169,9 +156,8 @@ def _proto_strings(b, out):
     return True
 
 
+# stream-json 은 질문 도구(ask_question) 단계를 내용 없는 unknown 으로 내서, agy 가 대화를 남기는 DB 에서 질문 · 선택지를 읽는다.
 def asked(conversation, step):
-    """질문 도구(ask_question) 한 번의 질문 · 선택지. stream-json 은 이 단계를 내용 없는 unknown 으로 내서
-    agy 가 대화를 남기는 DB(<앱 데이터>/conversations/<id>.db 의 steps)에서 읽는다. 없으면 None."""
     home = os.environ.get("ANTIGRAVITY_APP_DATA_DIR") or os.path.expanduser("~/.gemini/antigravity-cli")
     try:
         db = sqlite3.connect("file:%s?mode=ro" % os.path.join(home, "conversations", conversation + ".db"), uri=True)
@@ -190,11 +176,8 @@ def asked(conversation, step):
     return None
 
 
+# -p 에는 답할 사람이 없어 질문 도구가 빈 답으로 돌아오고 에이전트는 거절로 읽고 이어 간다 — 질문에서 끊어 Codex 평가처럼 답 없이 끝난 트레이스로 둔다.
 def parse(jsonl):
-    """agy -p --output-format stream-json 의 이벤트를 채점이 읽는 순서 있는 행동 목록으로 줄인다.
-    도구 한 번은 step_update 의 DONE 하나이고, 응답 글은 끝의 result 하나에 모인다.
-    -p 에는 답할 사람이 없어 질문 도구가 빈 답으로 돌아오고 에이전트는 거절로 읽고 이어 간다 — 질문에서 트레이스를 끊고
-    그 질문을 마지막 메시지로 둔다. Codex 평가와 같은 "사용자가 답하지 않은 채 끝난" 트레이스다."""
     events, usage, last, errors, conversation, stopped = [], {}, "", [], "", False
     for line in jsonl.splitlines():
         try:

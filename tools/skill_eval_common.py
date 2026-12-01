@@ -1,6 +1,4 @@
-"""스킬 평가 실행기(tools/skill-eval-codex.py · tools/skill-eval-agy.py)가 함께 쓰는 케이스 읽기 · 채점 · 보고.
-
-케이스와 채점기는 tests/evals 한 벌이고, 실행기는 에이전트마다 실행 · 이벤트 읽기 · llm 판정만 갖는다."""
+"""스킬 평가 실행기들이 함께 쓰는 케이스 읽기 · 채점 · 보고."""
 
 import json
 import os

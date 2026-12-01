@@ -610,8 +610,7 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
   [ "$cmd" = doctor ] && exit 1 || exit 3
 fi
 
-# agy 샌드박스는 ~/.prevue · ~/.gradle 과 localhost 를 막아 어느 명령도 안에서 일하지 못한다(1.5.20 실측) — 판정 전에 돌려보낸다.
-# 안에서 계속 가면 막힌 것을 "준비 안 됨"으로 읽어 필요 없는 승인을 묻는다.
+# agy 샌드박스는 ~/.prevue · ~/.gradle · localhost 를 막아, 판정까지 가면 막힌 것을 "준비 안 됨"으로 읽고 필요 없는 승인을 묻는다.
 if [ "${ANTIGRAVITY_AGENT:-}" = 1 ] && python3 "$ROOT/cli/prevue_plan.py" agy-sandboxed; then
   echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the agy sandbox — run the same command again outside the sandbox\"}"
   exit 1

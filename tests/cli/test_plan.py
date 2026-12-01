@@ -1063,6 +1063,13 @@ class Own(unittest.TestCase):
         self.assertEqual(P.own([old, same, unknown], agy), [same])
         self.assertEqual(P.own([old, same, unknown], agy, any_version=True), [old, same, unknown])
 
+    def test_판_기록이_있는_agy_설치도_같은_경로의_옛_판_데몬은_남이다(self):
+        agy = self.agy("prevue", "0.25.0")
+        with open(os.path.join(agy, "VERSION"), "w") as f:
+            f.write("0.25.0\n")
+        old = "8818\t" + json.dumps({"module": ":app", "root": agy, "version": "0.24.1"})
+        self.assertEqual(P.own([old], agy), [])
+
 
 class AgySandbox(unittest.TestCase):
     def test_agy_세션이고_localhost_가_막혔을_때만_샌드박스다(self):

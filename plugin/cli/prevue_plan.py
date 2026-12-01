@@ -654,9 +654,8 @@ def loopback_blocked():
         server.close()
 
 
+# agy 는 샌드박스 표지 변수를 주지 않고(1.5.20) 홈 아래 파일은 첫 설치에 아직 없을 수 있어 localhost 접속 거부로 가린다.
 def agy_sandboxed(env, blocked=loopback_blocked):
-    """agy 는 샌드박스 안의 명령에 표지 변수를 주지 않는다(안팎 환경 차이는 SSH_AUTH_SOCK 하나, 1.5.20 실측).
-    안에서는 localhost 접속이 권한 거부라 데몬과 말할 수 없으므로 그것으로 가린다 — 홈 아래 파일은 첫 설치에 아직 없을 수 있다."""
     return env.get("ANTIGRAVITY_AGENT") == "1" and blocked()
 
 
@@ -766,8 +765,12 @@ def own(lines, root, any_version=False):
             r, v = d.get("root"), d.get("version")
         except (ValueError, AttributeError):
             r = v = None
-        same = r and os.path.realpath(r) == mine and (ver is None or v == ver)
-        if same or (r and rel is not None and release_of(r) == rel):
+        if not r:
+            continue
+        if os.path.realpath(r) == mine:
+            if ver is None or v == ver:
+                out.append(line)
+        elif rel is not None and release_of(r) == rel:
             out.append(line)
     return out
 
