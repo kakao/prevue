@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openChrome, pause } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const board = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
@@ -77,39 +76,13 @@ const server = createServer(async (request, response) => {
   }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const profile = await mkdtemp(join(tmpdir(), 'prevue-gallery-check-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(r => setTimeout(r, ms));
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener('open', r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } });
-  const send = (method, params = {}) => new Promise((ok, fail) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); fail(Error(`${method} 응답 시간 초과`)); }, 8000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? fail(Error(m.error.message)) : ok(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
+  browser = await openChrome({
+    diagnostics: `({errors:__errors,gallery:document.querySelector('#galleryView').hidden,board:document.querySelector('#boardView').hidden})`,
   });
-  const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async expression => {
-    for (const end = Date.now() + 5000; Date.now() < end; await pause(50)) if (await evaluate(`!!(${expression})`)) return;
-    console.error(await evaluate(`({errors:__errors,gallery:document.querySelector('#galleryView').hidden,board:document.querySelector('#boardView').hidden})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate } = browser;
+  const until = expression => browser.until(`!!(${expression})`);
   const check = async (expression, name) => { assert(await evaluate(`!!(${expression})`), name); console.log(`통과 ${++checked}: ${name}`); };
   const ok = (value, name) => { assert(value, name); console.log(`통과 ${++checked}: ${name}`); };
   const click = async selector => {
@@ -519,9 +492,7 @@ try {
   await check(`__errors.length===0`, '다시 띄운 뷰어에서도 브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once('exit', r));
-  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  await browser?.close();
   for (const r of streams) r.end();
   server.closeAllConnections();
   await new Promise(r => server.close(r));

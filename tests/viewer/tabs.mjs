@@ -1,66 +1,36 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { openFile, requireDaemon } from "./daemon.mjs";
+import { openChrome, pause } from "./browser.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/tabs.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
 await openFile(viewer, "AdaptivePreviews.kt");
-const pause = ms => new Promise(r => setTimeout(r, ms));
-const profile = await mkdtemp(join(tmpdir(), "prevue-tabs-check-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-const sockets = [];
-let checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { await pause(100); }
-  }
-  assert(port, "Chrome 실행");
-  const pages = () => fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
+  browser = await openChrome({ wait: 8000, poll: 80, diagnostics: null });
   const post = async (path, body) => {
     const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     assert(r.ok, path); return r.json();
   };
-  const cdp = async target => {
-    const ws = new WebSocket(target.webSocketDebuggerUrl); sockets.push(ws);
-    await new Promise(r => ws.addEventListener("open", r, { once: true }));
-    let id = 0; const waiting = new Map();
-    ws.addEventListener("message", e => { const m = JSON.parse(e.data); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } });
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const n = ++id, timer = setTimeout(() => reject(Error(`${method} 응답 시간 초과`)), 8000);
-      waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-      ws.send(JSON.stringify({ id: n, method, params }));
-    });
-    const evaluate = async expression => {
-      const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-      return r.result.value;
-    };
-    const until = async (expression, ms = 8000) => {
-      for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return;
-      throw Error(`시간 초과: ${expression}`);
-    };
+  const prepare = async ({ send }) => {
     await send("Page.enable");
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errors=[];window.__loads=1;addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
-    return { send, evaluate, until, target };
   };
   const check = async (page, expression, name) => { assert(await page.evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
   await post("/viewer/exit", {});
   await post("/focus", { index: 0, interactive: true, size: "original" });
-  const first = await cdp((await pages()).find(p => p.type === "page"));
+  const first = browser;
+  await prepare(first);
   await first.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await first.send("Page.navigate", { url: viewer });
   await first.until(`document.querySelector('#shot')?.getAttribute('src')?.startsWith('/stream') && document.querySelector('#rlW').value.length>0`);
   const tabs = [first];
   for (let i = 0; i < 3; i++) {
     const { targetId } = await first.send("Target.createTarget", { url: "about:blank" });
-    const page = await cdp((await pages()).find(p => p.id === targetId)); tabs.push(page);
+    const page = await browser.connect(targetId);
+    await prepare(page);
+    tabs.push(page);
     await page.send("Page.navigate", { url: viewer });
   }
   await first.send("Page.bringToFront");
@@ -96,7 +66,5 @@ try {
   for (const page of tabs) await check(page, `__errors.length===0`, "탭의 브라우저 오류 0");
   console.log(`총 ${checked}개 통과`);
 } finally {
-  for (const ws of sockets) ws.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once("exit", r));
-  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  await browser?.close();
 }

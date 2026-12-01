@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openChrome, pause } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const state = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
@@ -33,42 +32,12 @@ const server = createServer(async (request, response) => {
   }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const profile = await mkdtemp(join(tmpdir(), 'prevue-quickopen-check-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
+  browser = await openChrome({
+    diagnostics: `({errors:__errors,clicks:window.__clicks,bar:document.querySelector('#bar').className,sheet:{hidden:document.querySelector('#qoSheet').hidden,height:document.querySelector('#qoSheet').getBoundingClientRect().height,parent:document.querySelector('#qoSheet').parentElement.id},rows:document.querySelector('#qoIn').innerHTML,hit:(()=>{const r=document.querySelector('#railOpen').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML})()})`,
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 8000);
-    waiting.set(n, message => { clearTimeout(timer); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-    return result.result.value;
-  };
-  const until = async expression => {
-    for (const end = Date.now() + 5000; Date.now() < end; await pause(50)) if (await evaluate(expression)) return;
-    console.error(await evaluate(`({errors:__errors,clicks:window.__clicks,bar:document.querySelector('#bar').className,sheet:{hidden:document.querySelector('#qoSheet').hidden,height:document.querySelector('#qoSheet').getBoundingClientRect().height,parent:document.querySelector('#qoSheet').parentElement.id},rows:document.querySelector('#qoIn').innerHTML,hit:(()=>{const r=document.querySelector('#railOpen').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML})()})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate, until } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
   const click = async selector => {
     const point = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -143,9 +112,7 @@ try {
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(resolve => chrome.exitCode !== null ? resolve() : chrome.once('exit', resolve));
-  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  await browser?.close();
   for (const response of streams) response.end();
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));

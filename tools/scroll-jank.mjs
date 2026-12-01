@@ -16,45 +16,25 @@
 //
 // 굴리는 내용이 화면을 바꾸지 않으면(목록이 한 화면에 들어간다 · 끝에 닿았다) 스트림 프레임이 안 와 간격이 길게 잡힌다 — 정크가 아니다.
 // 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 이어야 한다(python3 tools/viewer-up.py).
-import { spawn } from 'node:child_process';
-import { mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
+import { openChrome, pause } from '../tests/viewer/browser.mjs';
 
 const viewer = process.argv[2];
 const args = Object.fromEntries(process.argv.slice(3).map(a => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; }));
 if (!viewer) { console.error('node tools/scroll-jank.mjs <URL>'); process.exit(2); }
 await requireDaemon(viewer);
-const pause = ms => new Promise(r => setTimeout(r, ms));
 const index = Number(args.index || 0), size = args.size || 'original', runs = Number(args.runs || 3);
 const wheelMs = Number(args.wheel || 2500), idleMs = Number(args.idle || 1500);
-const profile = await mkdtemp(join(tmpdir(), 'prevue-scroll-jank-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  ...(args.headed ? [] : ['--headless=new', '--disable-gpu']), '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--window-size=1440,900', 'about:blank',
-], { stdio: 'ignore' });
-let ws, abort;
+let browser, abort;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) { try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); } }
-  if (!port) throw Error('Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener('open', r, { once: true }));
-  let id = 0; const waiting = new Map();
-  const traceEvents = []; let traceDone;
-  ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.method === 'Tracing.dataCollected') traceEvents.push(...m.params.value); if (m.method === 'Tracing.tracingComplete') traceDone?.(); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => reject(Error(`${method} 응답 시간 초과`)), 20_000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
+  browser = await openChrome({
+    headed: Boolean(args.headed), args: ['--window-size=1440,900'],
+    timeout: 20_000, wait: 30_000, poll: 80, diagnostics: null,
   });
-  const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 30_000) => { for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return; throw Error(`시간 초과: ${expression}`); };
+  const { send, evaluate, until, on } = browser;
+  const traceEvents = []; let traceDone;
+  on('Tracing.dataCollected', ({ value }) => traceEvents.push(...value));
+  on('Tracing.tracingComplete', () => traceDone?.());
   const post = (path, body = {}) => fetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
 
   await toBoard(viewer);
@@ -144,7 +124,6 @@ try {
   }
   console.log(JSON.stringify({ viewer, index, size, runs, wheelMs, idleMs, note: 'headless software raster' }));
 } finally {
-  try { ws?.close(); } catch {}
   try { abort?.abort(); } catch {}
-  chrome.kill();
+  await browser?.close();
 }
