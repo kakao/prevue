@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-// 혼합 기간의 자리 — index.html 이 영역의 바깥 요소만 두고(기존 모듈이 처음부터 그 요소를 쥔다), 안은 React 가 그린다.
-// 바깥 요소가 없으면(Storybook) 컴포넌트가 같은 바깥 요소를 스스로 그린다. 바깥 요소의 속성은 어느 쪽이든 효과에서 맞춘다.
 export function useHost<T extends HTMLElement>(given?: T | null) {
   const [own, setOwn] = useState<T | null>(null);
   const element = given ?? own;

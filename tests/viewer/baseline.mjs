@@ -1,4 +1,5 @@
 // 뷰어 설치본의 크기와 상태가 DOM에 반영되는 시간을 잰다. Node 22 이상과 Chrome(CHROME으로 경로 지정)이 필요하다.
+// 기존 Pearl 데몬을 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
 // viewer_url=$(python3 tools/viewer-up.py)
 // node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-1.json
 // node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-2.json

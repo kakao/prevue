@@ -1,6 +1,6 @@
 // URL 없이 데몬 없는 검사를 돌린다. 이 명령은 모든 PR의 뷰어 UI 검사에서도 실행한다.
 // node tools/viewer-check.mjs --only layers --runs 20
-// node tools/viewer-check.mjs "$(python3 tools/viewer-up.py)" --ref origin/develop --runs 3
+// viewer_url=$(python3 tools/viewer-up.py) && node tools/viewer-check.mjs "$viewer_url" --ref origin/develop --runs 3
 //
 // URL이 있으면 Pearl 데몬 검사도 돌리고 검사마다 Adaptive 보드로 되돌린다. restart와 baseline은 각각 실행한다.
 // --ref는 해당 커밋의 뷰어·테스트·계약을 풀고 데몬 요청을 현재 데몬에 넘겨 뷰어 쪽 차이를 비교한다.

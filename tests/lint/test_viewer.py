@@ -115,13 +115,28 @@ class ViewerStructure(unittest.TestCase):
         shell = "viewer-src/src/components/WorkspaceShell.tsx"
         board = "viewer-src/src/components/PreviewBoard.tsx"
         found = viewer.jsx_findings({
-            shell: 'const C = () => <img src="/stream" id={"shot"} />;',
-            board: 'const Card = () => <div className="cstage"><img ref={img} src={url} /></div>;',
-            "viewer-src/src/components/Gallery.tsx": 'const Card = () => <img src={url} />;',
+            shell: '\n'.join([
+                'const C = () => <img src="/stream" id={"shot"} />;',
+                'const target = { id: "shot" };',
+                'const D = () => <img {...target} {...{src: "/stream"}} />;',
+                'const id = "shot"; const source = "src";',
+                'const E = () => <img {...{ id, [source]: url }} />;',
+                'const Good = ({src}) => <img id="shot" {...{[src]: url}} />;',
+            ]),
+            board: '\n'.join([
+                'const Card = () => <div className="cstage"><img ref={img} src={url} /></div>;',
+                'const image = { src: url };',
+                'const Next = () => <img ref={img} {...{ ...image }} />;',
+                'const Good = () => <img ref={img} />;',
+            ]),
+            "viewer-src/src/components/Gallery.tsx": 'const Card = () => <img {...{src: url}} />;',
         })
         self.assertCountEqual(found, [
             (shell, 1, "viewer/image-src", "#shot"),
+            (shell, 3, "viewer/image-src", "#shot"),
+            (shell, 5, "viewer/image-src", "#shot"),
             (board, 1, "viewer/image-src", "보드 카드 img"),
+            (board, 3, "viewer/image-src", "보드 카드 img"),
         ])
 
     def test_준비_서버가_내주지_않는_추가_청크는_실패다(self):
