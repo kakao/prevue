@@ -137,7 +137,7 @@ class Warmup(unittest.TestCase):
     def daemon(self, r, module, root, variant="debug"):
         """status · shutdown 만 답하는 가짜 데몬. 기록(pid 파일)을 남겨 bin/prevue 가 찾게 한다. 받은 shutdown 을 센다."""
         got = []
-        status = {"module": module, "modules": [module], "variant": variant, "root": root,
+        status = {"module": module, "modules": [module], "variant": variant, "root": root, "version": P.checkout_version(root),
                   "overlay": os.path.join(self.home, ".prevue", "projects", P.repo_key(r.root), "daemon", "1", "overlay")}
 
         class H(BaseHTTPRequestHandler):

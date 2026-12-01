@@ -70,7 +70,7 @@ class DaemonSeat(Case):
         key = own if self.ours else "elsewhere"
         self.port = PORT_BASE + int(hashlib.sha256(own.encode()).hexdigest()[:8], 16) % PORT_SPAN   # bin/prevue port_of
         self.handler.status = {"overlay": f"{self.home}/.prevue/projects/{key}/daemon/{self.port}/overlay/app",
-                               "root": str(ROOT) if self.ours else "/elsewhere", "module": ":app", "modules": [":app"], "variant": "debug"}
+                               "root": str(ROOT) if self.ours else "/elsewhere", "version": P.checkout_version(str(ROOT)), "module": ":app", "modules": [":app"], "variant": "debug"}
         try:
             self.server = ThreadingHTTPServer(("127.0.0.1", self.port), self.handler)
         except OSError:
