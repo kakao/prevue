@@ -1,4 +1,4 @@
-"""tools/lint.sh 의 본체 — detekt · 새 주석 · 뷰어 날값(viewer.py)을 모아 판정한다.
+"""tools/lint.sh 의 본체 — detekt · 새 주석 · 뷰어 날값(viewer.py) · 개발용 README 를 모아 판정한다.
 
 판정:
 - 위반이 하나라도 있으면 실패다.
@@ -340,6 +340,20 @@ def viewer_findings():
         raise Unrunnable(str(error)) from error
 
 
+README = re.compile(r"(?:^|/)README[^/]*\.md", re.IGNORECASE)
+README_ALLOWED = re.compile(r"(?:README(?:\.ko)?|fixtures/[^/]+/README)\.md")
+README_ADVICE = "개발용 README 는 두지 않는다 — 규칙은 dev-skills-src/coding.md, 사용법은 스크립트 머리말, 결정은 D-<n> 결정 기록에 둔다"
+
+
+def stray_readmes(paths):
+    return [Finding(p, 1, "doc/readme", README_ADVICE) for p in sorted(paths)
+            if README.search(p) and not README_ALLOWED.fullmatch(p)]
+
+
+def repo_files():
+    return [p for p in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0") if p and os.path.exists(p)]
+
+
 def changed_lines(base):
     """기준점(merge-base)에서 작업 트리까지 더하거나 바꾼 줄 {경로: {줄}}. 커밋 안 한 변경 · 새 파일도 넣는다."""
     out = {}
@@ -410,7 +424,7 @@ def renames(name_status):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(prog="tools/lint.sh", description="Kotlin 소스 · 뷰어 날값 린트")
+    ap = argparse.ArgumentParser(prog="tools/lint.sh", description="Kotlin 소스 · 뷰어 날값 · 개발용 README 린트")
     ap.add_argument("--base", default=os.environ.get("PREVUE_LINT_BASE", "origin/develop"),
                     help="이번 변경의 기준점(기본 origin/develop, 릴리즈 PR 은 origin/main)")
     ap.add_argument("--online", action="store_true", help="Gradle 을 --offline 없이 부른다(CI)")
@@ -423,7 +437,7 @@ def main(argv):
     base = git("merge-base", args.base, "HEAD").strip()
 
     srcs = {p: Source(p) for p in sources()}
-    findings = viewer_findings()
+    findings = viewer_findings() + stray_readmes(repo_files())
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
         findings.extend(empty_includes(f.read(), list(srcs), test_sources()))
@@ -438,7 +452,7 @@ def main(argv):
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))
     groups = Counter(f.rule.split("/")[0] for f in findings)
-    order = ["kotlin", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer"]
+    order = ["kotlin", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer", "doc"]
     parts = " · ".join("%s %d" % (g, groups[g]) for g in sorted(groups, key=lambda g: (order.index(g) if g in order else len(order), g)))
     print("──")
     print("위반 %d%s (기준 %s)" % (len(findings), " (%s)" % parts if parts else "", args.base))
