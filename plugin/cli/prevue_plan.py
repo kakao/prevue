@@ -699,9 +699,21 @@ def hosts(status_text, module, variant=""):
 
 def release_of(root):
     """플러그인으로 깐 릴리즈의 판, 아니면 None. 에이전트마다 캐시 위치가 달라도(~/.claude/plugins/cache · ~/.codex/plugins/cache)
-    판이 같으면 같은 태그에서 받은 같은 코드다. 개발 체크아웃 · 워크트리 · --plugin-dir 은 이 모양이 아니라 경로로만 같다."""
-    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", os.path.realpath(root))
-    return m.group(1) if m else None
+    판이 같으면 같은 태그에서 받은 같은 코드다. 개발 체크아웃 · 워크트리 · --plugin-dir 은 이 모양이 아니라 경로로만 같다.
+    agy 는 판 없는 폴더(~/.gemini/config/plugins/<폴더>)에 깔고 마켓플레이스 설치에만 installed_version.json 을 남긴다 —
+    로컬 폴더에서 깐 것은 개발본일 수 있어 경로로만 같다."""
+    real = os.path.realpath(root)
+    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", real)
+    if m:
+        return m.group(1)
+    if not re.search(r"/\.gemini/config/plugins/[^/]+$", real):
+        return None
+    try:
+        with open(os.path.join(real, "installed_version.json"), encoding="utf-8") as f:
+            v = json.load(f).get("version")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return v if isinstance(v, str) and v else None
 
 
 def own(lines, root):
