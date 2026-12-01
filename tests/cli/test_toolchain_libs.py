@@ -68,8 +68,17 @@ class Copies(unittest.TestCase):
         with open(os.path.join(orphan, "build", "prevue-env"), "w") as f:
             f.write('PREVUE_LIB="$HOME/.prevue/toolchain/lib-4"\n')
         open(os.path.join(orphan, ".orphaned_at"), "w").close()
-        got = T.installed_libs(home, [cache, os.path.join(home, ".codex", "plugins", "cache")])
+        got = T.installed_libs(home, T.plugin_installs(home, {}))
         self.assertEqual(got, {os.path.realpath(os.path.join(home, ".prevue", "toolchain", n)) for n in ("lib-1", "lib-2", "lib-3")})
+
+    def test_agy_plugin_folders_count_as_installs_only_when_they_hold_prevue(self):
+        home = os.path.join(self.tmp.name, "home")
+        plugins = os.path.join(home, ".gemini", "config", "plugins")
+        for folder, prevue in (("-1870732469773246571", True), ("android-cli-plugin", False)):
+            os.makedirs(os.path.join(plugins, folder, "bin"))
+            if prevue:
+                open(os.path.join(plugins, folder, "bin", "prevue"), "w").close()
+        self.assertEqual(T.plugin_installs(home, {}), [os.path.join(plugins, "-1870732469773246571")])
 
     def test_a_live_process_holding_a_copy_marks_it_running(self):
         jar = os.path.join(self.lib("lib-bbbb2222"), "kotlin-stdlib.jar")

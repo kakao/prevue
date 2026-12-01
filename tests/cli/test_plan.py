@@ -1026,6 +1026,33 @@ class Own(unittest.TestCase):
         self.assertEqual((P.release_of(self.CODEX + "0.10.0"), P.release_of("/w/prevue/0.10.0"), P.release_of(self.CODEX + "0.10.0/bin")),
                          ("0.10.0", None, None))
 
+    def agy(self, folder, version=None):
+        d = os.path.join(self.home.name, ".gemini", "config", "plugins", folder)
+        os.makedirs(d)
+        if version:
+            with open(os.path.join(d, "installed_version.json"), "w") as f:
+                json.dump({"version": version}, f)
+        return d
+
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+
+    def test_agy_마켓플레이스_설치는_같은_판의_다른_에이전트와_데몬을_함께_쓴다(self):
+        agy = self.agy("-1870732469773246571", "0.10.0")
+        codex = self.line(8816, self.CODEX + "0.10.0")
+        self.assertEqual(P.release_of(agy), "0.10.0")
+        self.assertEqual(P.own([codex], agy), [codex])
+        self.assertEqual(P.own([self.line(8818, agy)], self.CLAUDE + "0.10.0"), [self.line(8818, agy)])
+        self.assertEqual(P.own([codex], self.agy("prevue", "0.9.0")), [])
+
+    def test_agy_로컬_설치는_판_기록이_없어_경로로만_같다(self):
+        # agy plugin install <폴더> 는 installed_version.json 을 남기지 않는다 — 고치는 중인 체크아웃일 수 있다
+        agy = self.agy("prevue")
+        self.assertIsNone(P.release_of(agy))
+        self.assertEqual(P.own([self.line(8816, self.CODEX + "0.10.0")], agy), [])
+        self.assertEqual(P.own([self.line(8818, agy)], agy), [self.line(8818, agy)])
+
 
 class GradleFailure(Case):
     def test_안쪽_원인을_읽는다(self):

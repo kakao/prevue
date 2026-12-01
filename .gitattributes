@@ -1,4 +1,4 @@
-# plugin/skills/claude/ · plugin/skills/codex/ 는 skills-src/ 에서, .claude/skills/ · .agents/skills/ 는 dev-skills-src/ 에서, CLAUDE.md 는 AGENTS.md 에서 tools/gen-agents.sh 가 만든 것이다.
+# plugin/skills/claude/ · plugin/skills/codex/ · plugin/skills/agy/ 는 skills-src/ 에서, .claude/skills/ · .agents/skills/ 는 dev-skills-src/ 에서, CLAUDE.md 는 AGENTS.md 에서 tools/gen-agents.sh 가 만든 것이다.
 # PR 화면에서 접어 원본 변경만 보이게 한다.
 plugin/skills/** linguist-generated=true
 # plugin/ 의 LICENSE · NOTICE.md 는 루트 원본을 tools/plugin-copies.sh 가 옮긴 것이다.

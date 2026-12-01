@@ -2,7 +2,7 @@
 
 사본 이름은 의존 묶음의 해시라 의존이 바뀌는 판올림마다 새 사본(약 118MB)이 생기고 옛 것은 남는다. 다른 워크트리 · 옛 판이 아직
 쓸 수 있어 자동으로 지우지 않는다. 대신 쓰는 곳이 보이는 것만 남기라고 알린다 — 지금 체크아웃의 prevue-env 가 가리키는 것,
-Claude Code · Codex 의 플러그인 캐시에 깔린 판마다의 prevue-env 가 가리키는 것, 떠 있는 프로세스(데몬)의 명령줄 클래스패스에 든 것이다.
+Claude Code · Codex 의 플러그인 캐시와 agy 의 플러그인 폴더에 깔린 판마다의 prevue-env 가 가리키는 것, 떠 있는 프로세스(데몬)의 명령줄 클래스패스에 든 것이다.
 0.22.1 이하 판은 prevue-env 가 가리키는 사본이 없어도 있다고 보고 없는 jar 로 JVM 을 띄워 죽으므로, 깔린 판의 것은 꺼져 있어도 남긴다.
 Claude Code 가 .orphaned_at 을 남긴 옛 판 폴더는 깔린 판이 아니라 세지 않는다 — 세면 그 사본이 영영 남는다.
 prevue-env 자리는 판마다 다르다(build/ · plugin/build/ · daemon/daemon/build/). ps 를 못 치면(Codex 샌드박스) 떠 있는 것을
@@ -35,28 +35,33 @@ def running_cmdlines():
     return p.stdout.decode("utf-8", "replace").splitlines() if p.returncode == 0 else None
 
 
-def plugin_caches(home, env=os.environ):
+def plugin_installs(home, env=os.environ):
+    """에이전트들이 깐 Prevue 폴더들. agy 는 판 없이 플러그인 폴더 하나에 깔고, 폴더 이름이 플러그인 이름과 다를 수 있다."""
     claude = env.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
     codex = env.get("CODEX_HOME") or os.path.join(home, ".codex")
-    return [os.path.join(claude, "plugins", "cache"), os.path.join(codex, "plugins", "cache")]
+    out = []
+    for agent in (claude, codex):
+        out += glob.glob(os.path.join(agent, "plugins", "cache", "*", "prevue", "*"))
+    out += [d for d in glob.glob(os.path.join(home, ".gemini", "config", "plugins", "*"))
+            if os.path.isfile(os.path.join(d, "bin", "prevue"))]
+    return out
 
 
-def installed_libs(home, caches):
-    """플러그인 캐시에 깔린 Prevue 판마다 그 prevue-env 가 가리키는 lib 경로."""
+def installed_libs(home, installs):
+    """깔린 Prevue 판마다 그 prevue-env 가 가리키는 lib 경로."""
     out = set()
-    for cache in caches:
-        for install in glob.glob(os.path.join(cache, "*", "prevue", "*")):
-            if os.path.exists(os.path.join(install, ORPHANED)):
+    for install in installs:
+        if os.path.exists(os.path.join(install, ORPHANED)):
+            continue
+        for spot in ENV_SPOTS:
+            try:
+                with open(os.path.join(install, spot), encoding="utf-8", errors="replace") as f:
+                    m = ENV_LIB.search(f.read())
+            except OSError:
                 continue
-            for spot in ENV_SPOTS:
-                try:
-                    with open(os.path.join(install, spot), encoding="utf-8", errors="replace") as f:
-                        m = ENV_LIB.search(f.read())
-                except OSError:
-                    continue
-                if m:
-                    out.add(os.path.realpath(m.group(1).replace("$HOME", home)))
-                break
+            if m:
+                out.add(os.path.realpath(m.group(1).replace("$HOME", home)))
+            break
     return out
 
 
