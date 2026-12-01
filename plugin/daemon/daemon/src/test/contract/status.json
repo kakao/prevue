@@ -137,6 +137,7 @@
     "tasksOnLoader": "number",
     "touchModeError": "null",
     "variant": "string",
+    "version": "null",
     "viewer": "string",
     "viewers": "number",
     "work": "null"
@@ -297,6 +298,7 @@
     "viewers": 1,
     "port": "<port>",
     "viewer": "http://127.0.0.1:<port>/",
-    "root": null
+    "root": null,
+    "version": null
   }
 }

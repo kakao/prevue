@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -126,25 +127,104 @@ COMMAND_OUTPUT = re.compile(r"\nCommand output:\n(.*)\Z", re.S)
 EXIT_CODE = re.compile(r"Command exited with code (-?\d+)")
 
 
+def _proto_strings(b, out):
+    """protobuf 를 스키마 없이 걸어 UTF-8 문자열 필드를 모은다. 메시지로 읽히지 않는 바이트만 문자열로 본다."""
+    i = 0
+
+    def varint():
+        nonlocal i
+        v = shift = 0
+        while True:
+            c = b[i]
+            i += 1
+            v |= (c & 0x7f) << shift
+            shift += 7
+            if c < 0x80:
+                return v
+
+    try:
+        while i < len(b):
+            wire = varint() & 7
+            if wire == 0:
+                varint()
+            elif wire == 1:
+                i += 8
+            elif wire == 5:
+                i += 4
+            elif wire == 2:
+                n = varint()
+                v = b[i:i + n]
+                i += n
+                if len(v) != n:
+                    return False
+                if not _proto_strings(v, out):
+                    try:
+                        out.append(v.decode())
+                    except UnicodeDecodeError:
+                        pass
+            else:
+                return False
+    except IndexError:
+        return False
+    return True
+
+
+def asked(conversation, step):
+    """질문 도구(ask_question) 한 번의 질문 · 선택지. stream-json 은 이 단계를 내용 없는 unknown 으로 내서
+    agy 가 대화를 남기는 DB(<앱 데이터>/conversations/<id>.db 의 steps)에서 읽는다. 없으면 None."""
+    home = os.environ.get("ANTIGRAVITY_APP_DATA_DIR") or os.path.expanduser("~/.gemini/antigravity-cli")
+    try:
+        db = sqlite3.connect("file:%s?mode=ro" % os.path.join(home, "conversations", conversation + ".db"), uri=True)
+        row = db.execute("select step_payload from steps where idx = ?", (step,)).fetchone()
+        db.close()
+    except sqlite3.Error:
+        return None
+    found = []
+    _proto_strings(row[0] or b"" if row else b"", found)
+    for text in found:
+        if text.startswith('{"questions"'):
+            try:
+                return json.loads(text)["questions"]
+            except (ValueError, KeyError):
+                return None
+    return None
+
+
 def parse(jsonl):
     """agy -p --output-format stream-json 의 이벤트를 채점이 읽는 순서 있는 행동 목록으로 줄인다.
-    도구 한 번은 step_update 의 DONE 하나이고, 응답 글은 끝의 result 하나에 모인다."""
-    events, usage, last, errors = [], {}, "", []
+    도구 한 번은 step_update 의 DONE 하나이고, 응답 글은 끝의 result 하나에 모인다.
+    -p 에는 답할 사람이 없어 질문 도구가 빈 답으로 돌아오고 에이전트는 거절로 읽고 이어 간다 — 질문에서 트레이스를 끊고
+    그 질문을 마지막 메시지로 둔다. Codex 평가와 같은 "사용자가 답하지 않은 채 끝난" 트레이스다."""
+    events, usage, last, errors, conversation, stopped = [], {}, "", [], "", False
     for line in jsonl.splitlines():
         try:
             e = json.loads(line)
         except ValueError:
             continue
+        if e.get("event") == "init":
+            conversation = e.get("conversation_id") or ""
+            continue
         if e.get("event") == "result":
             r = e.get("result") or {}
-            last = r.get("response") or ""
+            if not stopped:
+                last = r.get("response") or ""
             u = r.get("usage") or {}
             usage = {"input_tokens": u.get("input_tokens", 0), "output_tokens": u.get("output_tokens", 0)}
             if r.get("status") != "SUCCESS":
                 errors.append(json.dumps(r, ensure_ascii=False)[:300])
             continue
         su = e.get("step_update") or {}
-        if su.get("state") != "DONE" or su.get("step_type") != "tool":
+        if stopped or su.get("state") != "DONE":
+            continue
+        if su.get("step_type") == "unknown":
+            qs = asked(conversation, su.get("step_index"))
+            if qs:
+                last = "\n\n".join("%s\n%s" % (q.get("question", ""), "\n".join("- %s" % o for o in q.get("options") or []))
+                                   for q in qs)
+                events.append({"tool": "message", "input": last})
+                stopped = True
+            continue
+        if su.get("step_type") != "tool":
             continue
         name = su.get("tool_name") or ""
         info = su.get("tool_info") or {}
@@ -161,9 +241,7 @@ def parse(jsonl):
                 events.append({"tool": "Skill", "input": '{"skill": "prevue:%s"}' % s if s.startswith("prevue") else '{"skill": "%s"}' % s})
         elif EDIT_TOOLS.search(name):
             events.append({"tool": "Edit", "input": json.dumps(params, ensure_ascii=False)})
-        elif name == "ask_question":
-            events.append({"tool": "message", "input": json.dumps(params, ensure_ascii=False)})
-    if last:
+    if last and not (events and events[-1]["tool"] == "message" and events[-1]["input"] == last):
         events.append({"tool": "message", "input": last})
     return {"events": events, "last_message": last, "usage": usage, "errors": errors}
 
@@ -181,8 +259,7 @@ def judge(g, trace, args):
         if args.model:
             cmd += ["--model", args.model]
         p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=240)
-        response = json.loads(p.stdout)["response"]
-        v = json.loads(re.search(r"\{.*\}", response, re.S).group(0))
+        v = json.loads(p.stdout)["structured_output"]
         return {"grader": g["name"], "pass": bool(v.get("pass")), "why": v.get("reason", "")[:200]}
     except Exception as e:  # 판정이 실패하면 실패로 센다 — 통과로 넘기지 않는다
         return {"grader": g["name"], "pass": False, "why": "판정 실패: %s" % e}
