@@ -32,7 +32,6 @@ jobs:
 
   unit:
     name: Every PR
-    needs: [lint, compile]
     uses: ./.github/workflows/ci-unit.yml
     permissions:
       contents: read
@@ -40,7 +39,6 @@ jobs:
 
   integration:
     name: Every PR
-    needs: [lint, compile]
     uses: ./.github/workflows/ci-integration.yml
 
   viewer:
