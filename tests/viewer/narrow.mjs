@@ -58,6 +58,25 @@ try {
   };
   const drawer = `document.body.classList.contains('rail-drawer')`;
   const railShown = `(() => { const r = document.getElementById('rail').getBoundingClientRect(); return getComputedStyle(document.getElementById('rail')).visibility === 'visible' && r.right > 0 && r.left >= 0; })()`;
+  const drinkCards = '#cards .card[data-fn="DrinkByKindPreview"]';
+  const drinkNames = ['FRUIT_TEA', 'MILK_TEA', 'MATCHA', 'COFFEE', 'SMOOTHIE', 'YOGURT'];
+  const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  const checkDrinkName = async (card, name, lang, state) => {
+    const measured = await evaluate(`(() => {
+      const card = ${card}, label = card.querySelector('.label .fn'), button = card.querySelector('.go');
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const text = range.getBoundingClientRect(), slot = label.getBoundingClientRect();
+      return {
+        name: label.textContent, cardWidth: card.getBoundingClientRect().width,
+        textWidth: text.width, slotWidth: slot.width, overflow: text.right - slot.right,
+        buttonWidth: button.getBoundingClientRect().width, visible: label.checkVisibility(),
+      };
+    })()`);
+    check(measured.name === name && measured.visible && measured.textWidth > 0 && measured.buttonWidth > 0
+      && Math.abs(measured.cardWidth - 166.7) < 0.1 && measured.overflow <= 0.02,
+    `${lang} · ${name} · ${state}에서 이름 전체가 보인다`, measured);
+  };
 
   await send("Page.enable");
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -127,6 +146,41 @@ try {
   const wide = await evaluate(`({ rail: getComputedStyle(document.body).getPropertyValue('--rail-w').trim(), main: document.querySelector('main').getBoundingClientRect().left,
     toggle: getComputedStyle(document.getElementById('railToggle')).display, pad: getComputedStyle(document.querySelector('main')).paddingLeft })`);
   check(wide.rail === "200px" && wide.main === 200 && wide.toggle === "none" && wide.pad === "24px", "넓히면 서랍이 풀리고 원래 레일 · 여백으로 돌아간다", wide);
+
+  await size(1440);
+  for (const lang of ['en', 'ko']) {
+    const url = new URL(viewer);
+    url.searchParams.set('lang', lang);
+    await move(1, 1);
+    await send("Page.navigate", { url: url.href });
+    await until(`location.href === ${JSON.stringify(url.href)} && document.documentElement.lang === '${lang}'
+      && document.querySelector(${JSON.stringify(drinkCards)})?.style.width`, 30_000);
+    await evaluate('document.fonts.ready.then(() => true)');
+    const cards = `document.querySelectorAll(${JSON.stringify(drinkCards)})`;
+    assert.equal(await evaluate(`${cards}.length`), drinkNames.length, `${lang} · DrinkByKindPreview 카드 수`);
+    for (const [index, name] of drinkNames.entries()) {
+      const card = `${cards}[${index}]`;
+      const button = `${card}.querySelector('.go')`;
+      await checkDrinkName(card, name, lang, '기본 상태');
+      const { x, y } = await evaluate(`(() => {
+        ${card}.scrollIntoView({ block: 'center' });
+        const r = ${button}.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      await move(x, y);
+      await until(`${card}.matches(':hover')`);
+      await checkDrinkName(card, name, lang, '호버');
+      await move(1, 1);
+      await until(`!${card}.matches(':hover')`);
+      for (const type of ['keyDown', 'keyUp']) {
+        await send("Input.dispatchKeyEvent", { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      }
+      await evaluate(`${button}.focus()`);
+      await until(`${button}.matches(':focus-visible')`);
+      await checkDrinkName(card, name, lang, '키보드 포커스');
+      await evaluate(`${button}.blur()`);
+    }
+  }
   console.log(`좁은 창 검사 ${checked}개 통과`);
 } finally {
   ws?.close(); chrome.kill();
