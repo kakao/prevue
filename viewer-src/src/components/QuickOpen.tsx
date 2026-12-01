@@ -6,6 +6,7 @@ import type { Connection } from '../session';
 import { store } from '../runtime/store';
 import { hideReactKeys, useHost } from '../host';
 import { matchFile, type FileEntry, type FileMatch, type PreviewFile } from '../match';
+import { moduleOf } from '../module-name';
 import { useMessages, type Messages } from '../messages';
 import { activeKey, type ViewerState } from '../state';
 import { closeGallery } from '../gallery/layer';
@@ -68,7 +69,6 @@ function Marked({ text, idx }: { text: string; idx?: Set<number> }) {
 
 // 줄의 시작 — apple.com 빠른 링크의 화살표. 고른 줄에서만 진해진다(R5).
 const ARROW = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4" /></svg>;
-const moduleOf = (m: string | null) => (m || '').replace(/^:/, '').replace(/:/g, '/');
 
 // 줄이 다시 그려지면 가만히 있는 포인터 밑에서도 mousemove 가 온다 — 그걸 받으면 치는 동안 고른 줄을 마우스가 빼앗는다. 실제로 움직였을 때만.
 // 좌표는 페이지 어디서든 늘 적어 둔다 — 그래야 패널을 연 직후의 가짜 mousemove 도 "안 움직였다"로 읽힌다.
