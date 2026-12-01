@@ -65,6 +65,7 @@ import prevue.daemon.fake.eventually
 import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitSettled
 import prevue.daemon.fake.frames
+import prevue.daemon.fake.screen
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.TargetRepo
 import prevue.daemon.fake.TestPorts
@@ -621,7 +622,10 @@ class RenderIntegrationTest {
         val card = settled("list", "시작").card(0, "카드")
         repeat(3) { i ->
             click(card)
-            click(settled("detail", "${i + 1}회 카드 클릭").back("${i + 1}회"))
+            val back = settled("detail", "${i + 1}회 카드 클릭").back("${i + 1}회")
+            val before = uc.screen.value?.seq ?: 0
+            click(back)
+            awaitUntil("${i + 1}회 ← 뒤 나가는 전환의 프레임") { (uc.screen.value?.seq ?: 0) >= before + 2 }
             click(card)
             backToList(settled(null, "${i + 1}회 ← 직후 탭"), "${i + 1}회")
         }
