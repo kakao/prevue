@@ -13,11 +13,10 @@ hs_err_pid*.log
 out/
 *.results.json
 
-# 렌더 산출물은 무시하되 README가 쓰는 자산과 시제품이 담은 실제 렌더는 지킨다
+# 렌더 산출물은 무시하되 README가 쓰는 자산은 지킨다
 *.png
 *.gif
 !assets/**
-!prototypes/**/*.png
 
 # 작업 메모다. plugin/(skills/ · .claude-plugin/ 포함)은 제품이므로 추적한다.
 # .claude/skills/ 는 dev-skills-src/ 의 생성물(이 저장소를 개발할 때 쓰는 스킬)이라 추적한다.
