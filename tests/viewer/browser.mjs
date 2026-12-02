@@ -4,22 +4,27 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
+import { cdp, chromeExecutable, sharedChrome } from './shared-chrome.mjs';
 
 export { pause };
 
 export async function openChrome({
   timeout = 8000, poll = 50, wait = 5000, diagnostics = 'window.__errors',
-  retryEvaluation = false, headed = false, args = [],
+  retryEvaluation = false, headed = false, args = [], shared = true,
 } = {}) {
-  const profile = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
-  const executable = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const executable = chromeExecutable();
+  const sharing = shared && !headed && !args.length && process.env.PREVUE_CHROME_SHARED !== '0';
   const sockets = new Set();
   const stderrLimit = 8192;
-  let chrome, exited, stderrClosed, closing, launchError, port;
+  let profile, chrome, exited, stderrClosed, closing, launchError, port, browser, contextId;
   let stderr = Buffer.alloc(0);
 
   const close = () => closing ??= (async () => {
     for (const socket of sockets) socket.close();
+    if (browser) {
+      if (contextId) await browser.send('Target.disposeBrowserContext', { browserContextId: contextId }).catch(() => {});
+      browser.close();
+    }
     if (chrome) {
       chrome.kill();
       const killTimer = setTimeout(() => chrome.kill('SIGKILL'), 2000);
@@ -28,8 +33,11 @@ export async function openChrome({
       await Promise.race([stderrClosed, pause(200, undefined, { ref: false })]);
       chrome.stderr.destroy();
     }
-    await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+    if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   })();
+  const inContext = (method, params) => contextId && params.browserContextId === undefined
+    && (method === 'Target.createTarget' || method === 'Browser.grantPermissions')
+    ? { ...params, browserContextId: contextId } : params;
 
   const connect = async targetId => {
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(timeout) });
@@ -86,7 +94,7 @@ export async function openChrome({
       };
       const timer = setTimeout(() => complete({ error: { message: `${method} 응답 시간 초과` } }), timeout);
       waiting.set(requestId, complete);
-      try { socket.send(JSON.stringify({ id: requestId, method, params })); }
+      try { socket.send(JSON.stringify({ id: requestId, method, params: inContext(method, params) })); }
       catch (error) { complete({ error }); }
     });
 
@@ -112,10 +120,29 @@ export async function openChrome({
       ...(clip && { clip: { ...clip, scale: 1 } }),
     })).data;
 
+    // 포커스는 브라우저에 하나라, 공유 브라우저에서는 나중에 연 다른 검사의 탭이 가져간다.
+    if (contextId) await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     return { send, evaluate, until, on, inject, screenshot };
   };
 
+  if (sharing) {
+    try {
+      const address = await sharedChrome({ timeout });
+      port = new URL(address).port;
+      browser = await cdp(address, timeout);
+      ({ browserContextId: contextId } = await browser.send('Target.createBrowserContext', { disposeOnDetach: true }));
+      const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId: contextId });
+      return { ...await connect(targetId), connect, close };
+    } catch (error) {
+      const cleanupError = await close().catch(error => error);
+      const details = [`Chrome 실행 실패 (${executable})`, error.message];
+      if (cleanupError) details.push(`Chrome 정리 실패: ${cleanupError.message}`);
+      throw Error(details.join('\n'), { cause: error });
+    }
+  }
+
   try {
+    profile = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
     chrome = spawn(executable, [
       ...(headed ? [] : ['--headless=new', '--disable-gpu']),
       '--no-first-run', '--no-default-browser-check', ...args,

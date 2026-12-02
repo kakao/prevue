@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { openFile, requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DAEMONLESS = [['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
+const DAEMONLESS = [['isolation'], ['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
 const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['tooltip'], ['system-bars', '--smoke']];
 const OWN_CHECKOUT_ONLY = ['system-bars'];
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
