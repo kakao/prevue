@@ -84,7 +84,7 @@ public class CliEndpoint @Inject internal constructor(
         "show" -> show(body)
         "wait" -> await(body)
         "status" -> readStatus()
-        else -> error("Unknown preview command: $operation")
+        else -> CliReply(404, mapOf("ok" to false, "error" to "Unknown preview command"))
     }
 
     private suspend fun readStatus(): CliReply {

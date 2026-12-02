@@ -6,8 +6,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import prevue.infrastructure.controller.cli.FileCommands
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.Server
@@ -43,9 +41,7 @@ public class EntryPoints @Inject internal constructor(
     internal val hotSwap: HotSwapRunner,
     private val relay: Relay,
     log: EntryLog,
-    private val files: FileCommands,
 ) {
-    private var fileRequests: Job? = null
     init {
         relay.scope.launch { presenter.state.collect(feed::pushState) }
         relay.scope.launch { presenter.events.collect(feed::pushUi) }
@@ -54,24 +50,15 @@ public class EntryPoints @Inject internal constructor(
 
     public val lastActivityNs: Long get() = server.lastActivityNs
 
-    public fun start() {
-        server.start()
-        fileRequests = files.start(relay.scope, server::recordActivity)
-        startWatching()
-    }
+    public fun start(): Unit { server.start(); startWatching() }
     internal fun startWatching() = hotSwap.start(relay.scope)
     public fun announceRestart(): Unit = feed.announceRestart()
     public fun stopInputs(): Unit {
-        fileRequests?.cancel()
         try { server.stopAccepting() } finally {
             try { feed.close() } finally { frames.stop() }
         }
     }
-    public suspend fun awaitStopped() {
-        frames.awaitStopped()
-        server.awaitStopped()
-        fileRequests?.join()
-    }
+    public suspend fun awaitStopped(): Unit { frames.awaitStopped(); server.awaitStopped() }
     internal suspend fun stop() {
         try { stopInputs() } finally {
             relay.scope.cancel()
