@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NFR 통합 측정 — 진짜 데몬을 CLI 로 몰아 기획 6절의 숫자를 재고, 넘으면 종료 1. 실행: python3 tools/nfr_bench.py
+"""NFR 통합 측정 — 진짜 데몬을 CLI 로 몰아 목표 상한(LIMITS)을 재고, 넘으면 종료 1. 실행: python3 tools/nfr_bench.py
 
 재는 것: NFR-11 콜드 · NFR-1 저장 → 첫 카드(중앙값 · p90) · NFR-1b 저장 → 보드 전부 · NFR-12 다른 모듈 전환 ·
 NFR-6 반복 뒤 RSS · NFR-14 유휴 감시 CPU · NFR-4 무한 루프 컴포저블의 상한과 데몬 생존.
@@ -9,7 +9,7 @@ NFR-6 스트림: 앞 단계의 데몬을 내린 뒤 `fixtures/pearl` 데몬을 �
 시드로 섞은 조작(탭 · ← · 스크롤 · 저장)을 돌리며 데몬의 phys_footprint(`footprint`)를 잰다. 덤프는 이 체크아웃의
 `bin/prevue warmup`이 뜬다(저장소 안 픽스처라 승인 밖).
 뷰어 탭(D-54): NFR-19 탭 전환(낡은 탭 · 낡지 않은 탭) · NFR-20 탭 10개의 RSS 증분 · NFR-1 탭 10개의 저장 → 첫 카드 증분.
-결과는 성능 실측 회차 형식(마크다운)으로 찍고 `.cache/nfr/<시각>.json` 에 원값을 남긴다.
+결과는 마크다운 요약으로 찍고 `.cache/nfr/<시각>.json` 에 원값을 남긴다.
 
 격리: 대상 저장소는 읽기만 한다. 저장은 `.cache/spike/nfr/` 복사본에 하고 `--watch` 로 감시한다. `--resource-at` 만 예외다 —
 values 는 그래프의 진짜 `res/values` 만 감시해(D-68) 그 파일(`--values`)을 고치고 끝에 되돌린다(개인 체크아웃 nowinandroid 만). 덤프를 `.cache/nfr/.prevue/projects/<키>/`
@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.join(ROOT, "plugin", "cli"))
 import prevue_plan as P  # noqa: E402
 
 NIA = os.path.expanduser("~/Desktop/Private/nowinandroid")
-# 기획 6절. 바꾸면 기획부터 고친다.
+# NFR 목표 상한. 바꾸면 아래 LIMITS와 관련 테스트의 기준값도 함께 맞춘다.
 LIMITS = {
     "NFR-11": ("콜드 — start → 첫 PNG 중앙값", 5000),
     "NFR-1": ("저장 → 첫 카드 중앙값", 1000),

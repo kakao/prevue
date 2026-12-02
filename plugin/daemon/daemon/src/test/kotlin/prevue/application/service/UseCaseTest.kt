@@ -52,7 +52,7 @@ import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitSettled
 import prevue.daemon.fake.awaitState
 
-/** 개발 문서 "되돌리지 말 것" 중 논리인 것들. 조용히 되돌아가도 화면은 대개 멀쩡해 눈으로는 못 잡는다. */
+/** 조용히 되돌아가도 화면은 대개 멀쩡해 눈으로는 못 잡는 핵심 논리 회귀 테스트. */
 class UseCaseTest {
     private val fx = Fixture()
 
