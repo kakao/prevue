@@ -153,6 +153,8 @@ export async function openChrome({
   }
 }
 
+export const tokenValue = (property, token) => `(()=>{const probe=document.createElement('i');probe.style.setProperty(${JSON.stringify(property)},'var(${token})');document.body.append(probe);const value=getComputedStyle(probe).getPropertyValue(${JSON.stringify(property)});probe.remove();return value})()`;
+
 export const recordPageErrors = `
   window.__errors = [];
   addEventListener('error', event => window.__errors.push(event.message));
