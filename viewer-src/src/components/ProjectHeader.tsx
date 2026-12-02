@@ -38,7 +38,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
   const title = header ? app?.name || header.repoLeaf : '';
 
   useLayoutEffect(() => {
-    if (brand && app?.prevue) brand.title = `Prevue ${app.prevue}`;
+    if (brand && app?.prevue) brand.dataset.tip = `Prevue ${app.prevue}`;
   }, [brand, app]);
   useLayoutEffect(() => {
     // 색은 tokens.css 의 그림 토큰(--avatar-*)이라 크롬 마크업의 style 에 쓰지 않고 여기서 단다.
@@ -78,7 +78,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
   const rest = header ? [
     header.module,
     // 소스 세트는 KMP 모듈의 파일일 때만 — 툴팁이 "Android 빌드로 그렸다"를 말한다.
-    header.sourceSet && <span key="ss" title={phrase('header.sourceSet', { variant: header.variant })}>{header.sourceSet}</span>,
+    header.sourceSet && <span key="ss" data-tip={phrase('header.sourceSet', { variant: header.variant })}>{header.sourceSet}</span>,
     header.variant,
   ].filter(Boolean).flatMap((part, i) => [' · ', <Fragment key={i}>{part}</Fragment>]) : [];
 
@@ -89,7 +89,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
       <div className="app-name" id="appName">{title}</div>
       <div className="proj" id="proj">
         <button className="pj" id="pjDir" ref={pjDir} type="button" aria-haspopup="dialog" aria-expanded={dir ? 'true' : 'false'} aria-controls="dirPop" onClick={openDir}>{header?.repoLeaf}</button>
-        <button className="pj pj-br" id="pjBr" type="button" title={phrase('brand.copyBranch')} hidden={!header?.branch} onClick={() => copy(header?.branch || '', phrase('header.copy.branch'))}>
+        <button className="pj pj-br" id="pjBr" type="button" data-tip={phrase('brand.copyBranch')} hidden={!header?.branch} onClick={() => copy(header?.branch || '', phrase('header.copy.branch'))}>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="5" cy="3.5" r="1.5" /><circle cx="5" cy="12.5" r="1.5" /><circle cx="11" cy="5.5" r="1.5" /><path d="M5 5v6M11 7c0 2.5-6 2-6 4" /></svg>
           <span id="pjBrName">{header?.branch || ''}</span>
         </button>

@@ -34,7 +34,7 @@ export function SizePicker({ dock }: { dock: SceneDock }) {
   const row = (sel: string, tip?: string, mono = false) => {
     const d = DEVICES[sel];
     return <button className={mono ? 'pn-it mono' : 'pn-it'} type="button" role="radio" data-sel={sel} key={sel} aria-checked={sel === checked}
-      title={d ? d.name : tip && phrase(tip)} disabled={locked} onClick={() => { choose(sel); dock.setMenu(false); }}>
+      data-tip={d ? d.name : tip && phrase(tip)} disabled={locked} onClick={() => { choose(sel); dock.setMenu(false); }}>
       {d && <Silhouette dev={sel} />}<span className="nm">{itemName(sel)}</span><span className="d">{rows[sel] ?? ''}</span>
     </button>;
   };
@@ -77,7 +77,7 @@ export function DeviceMenu({ dock, host }: { dock: SceneDock; host?: HTMLElement
   }, [element, menu]);
   return place(<>
     <button className={checked === 'original' ? 'tb-btn pn-sum mono' : 'tb-btn pn-sum'} id="pnSum" type="button" aria-haspopup="true" aria-expanded={menu} aria-controls="pnBody"
-      title={sumTitle || phrase('panel.pick')} disabled={locked} ref={sum} onClick={() => dock.setMenu(!menu)}>
+      data-tip={sumTitle || phrase('panel.pick')} disabled={locked} ref={sum} onClick={() => dock.setMenu(!menu)}>
       <span className="pn-sum-sil">{DEVICES[checked] && <Silhouette dev={checked} />}</span><span className="nm">{checked && itemName(checked)}</span>{CHEVRON}
     </button>
     <div className="pn-body" id="pnBody" inert={!menu} ref={body}><SizePicker dock={dock} /></div>
@@ -107,15 +107,15 @@ export function DevicePosture({ dock, host }: { dock: SceneDock; host?: HTMLElem
   return place(<>
     <div className="orientation-pick" id="dcOrientation" hidden={fixed}>
       <button className="tb-btn" id="dcRot" type="button" data-orientation={orientation} aria-haspopup="menu" aria-expanded={open} aria-controls="dcOrientMenu"
-        title={turn} aria-label={turn} disabled={locked} ref={rot} onClick={() => dock.setOrientMenu(!open)}
+        data-tip={turn} aria-label={turn} disabled={locked} ref={rot} onClick={() => dock.setOrientMenu(!open)}
         onKeyDown={e => { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); e.stopPropagation(); dock.setOrientMenu(true); }}>{ROTATE}{CHEVRON}</button>
       <div className={open ? 'zoom-menu on' : 'zoom-menu'} id="dcOrientMenu" role="menu" aria-label={phrase('posture.orientation')} inert={!open} ref={menu} onKeyDown={onMenuKey}>
         {ORIENTATIONS.map(value => <button key={value} type="button" role="menuitemradio" tabIndex={-1} aria-checked={value === orientation} data-orientation={value} disabled={locked}
           onClick={() => dock.orient(value)}>{phrase(`posture.${value}`)}</button>)}
       </div>
     </div>
-    <button className="tb-btn" id="dcFold" type="button" data-folded={folded} title={foldName} aria-label={foldName} hidden={!foldable} disabled={locked} onClick={dock.fold}>{FOLD}{UNFOLD}</button>
-    <button className="tb-btn" id="dcHinge" type="button" aria-pressed={hinge} title={phrase(hinge ? 'posture.hinge.hide' : 'posture.hinge.show')} aria-label={phrase('posture.hinge')}
+    <button className="tb-btn" id="dcFold" type="button" data-folded={folded} data-tip={foldName} aria-label={foldName} hidden={!foldable} disabled={locked} onClick={dock.fold}>{FOLD}{UNFOLD}</button>
+    <button className="tb-btn" id="dcHinge" type="button" aria-pressed={hinge} data-tip={phrase(hinge ? 'posture.hinge.hide' : 'posture.hinge.show')} aria-label={phrase('posture.hinge')}
       hidden={!foldable} disabled={locked} onClick={dock.hinge}>{HINGE}</button>
   </>, postureHost);
 }

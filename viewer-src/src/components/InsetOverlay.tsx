@@ -121,6 +121,6 @@ export function InsetOverlayButton() {
   const { on } = useSyncExternalStore(insetOverlayView.subscribe, insetOverlayView.get);
   const { on: waiting } = useSyncExternalStore(loadingView.subscribe, loadingView.get);
   const name = phrase('insetOverlay.now', { value: phrase(on ? 'systemUi.on' : 'systemUi.off') });
-  return <button type="button" id="insetBtn" className="tb-btn" aria-pressed={on} aria-label={name} title={name} disabled={waiting}
+  return <button type="button" id="insetBtn" className="tb-btn" aria-pressed={on} aria-label={name} data-tip={name} disabled={waiting}
     onClick={() => insetOverlayView.set({ on: !on })}>{INSET_ICON}</button>;
 }

@@ -100,7 +100,7 @@ try {
   await until(`document.querySelector('#galleryView')?.hidden===false && document.querySelectorAll('#galleryView .gcard').length===${files.length}`);
   await check(`document.querySelector('#boardView').hidden && !document.querySelector('#startView')`, '탭 0개면 갤러리가 시작 화면');
   await check(`document.querySelector('#railAll').classList.contains('on') && document.querySelector('#railAll').getAttribute('aria-current')==='page'`, '갤러리에 있는 동안 레일 「모든 Preview」가 고른 줄');
-  await check(`[...document.querySelectorAll('#galleryView .gcard-file')].map(el=>el.title||el.textContent).slice(0,3).join()==='Screen0,Screen1,Screen2'`, '최근 바뀐 순, .kt 를 뗀 이름');
+  await check(`[...document.querySelectorAll('#galleryView .gcard-file')].map(el=>el.dataset.tip||el.textContent).slice(0,3).join()==='Screen0,Screen1,Screen2'`, '최근 바뀐 순, .kt 를 뗀 이름');
   await check(`document.querySelector('#galleryView .gcard-pkg').textContent==='f0' && document.querySelector('#galleryView .gcard-mod').textContent==='feature/f0'`, '패키지는 공통 머리를 떼고, 모듈은 impl 을 뗀다');
   await check(`!document.querySelector('#galleryView .gcard-info') && document.querySelector('#galleryView .gcard-foot').textContent==='feature/f0'`, '카드 마지막 줄은 모듈 칩만, 바뀐 시각 없음');
   await check(`document.querySelector('#railAll .rail-all-n')?.textContent==='${files.length}'`, '레일 「모든 Preview」 옆 숫자는 파일 수');
@@ -413,7 +413,7 @@ try {
   await check(`(()=>{const r=document.querySelector('${slot(fresh)}').getBoundingClientRect();return (r.top>innerHeight||r.bottom<0) && !!document.querySelector('${slot(fresh)} .gcard-shot img') && !document.querySelector('${slot(fresh)} .gcard-ghost img')})()`, '화면 밖 카드는 대표 그림만 준비하고 뒤 판 그림은 떼어 둔다');
   await evaluate(`document.querySelector('${slot(fresh)}').scrollIntoView({block:'center'})`);
   await pause(300);
-  await check(`document.querySelector('${slot(old)} .gcard').dataset.stale==='true' && document.querySelector('${slot(old)} .gcard-old')?.textContent==='Outdated' && !!document.querySelector('${slot(old)} .gcard-old').title`, '그린 뒤 파일이 바뀌면 흐리게 + 「Outdated」');
+  await check(`document.querySelector('${slot(old)} .gcard').dataset.stale==='true' && document.querySelector('${slot(old)} .gcard-old')?.textContent==='Outdated' && !!document.querySelector('${slot(old)} .gcard-old').dataset.tip`, '그린 뒤 파일이 바뀌면 흐리게 + 「Outdated」');
   await check(`+getComputedStyle(document.querySelector('${slot(old)} .gcard-shot img')).opacity<1`, '낡은 그림은 흐리다');
   const oldShots = old.shots;
   old.shots = { sheets: 1, front: [kept(old, 0, old.mtime + 1000, '/prevue.svg?new')], failure: null };

@@ -67,7 +67,7 @@ export const HelpButton = memo(function HelpButton({ host }: { host?: HTMLElemen
   useLayoutEffect(() => {
     if (!element) return;
     button = element;
-    element.title = phrase('header.help.tip');
+    element.dataset.tip = phrase('header.help.tip');
     element.setAttribute('aria-label', phrase('header.help'));
     // e.detail 이 0 이면 키보드로 누른 것이다(Enter · Space).
     const click = (e: MouseEvent) => toggleHelp(!helpIsOpen, e.detail === 0);

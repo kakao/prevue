@@ -31,8 +31,8 @@ try {
     await send('Page.navigate', { url: bootstrap || viewer });
     await until(`!document.querySelector('#preparation') && document.querySelector('#galleryView')?.hidden===false && !!document.querySelector('#galleryView .gcard')`);
     await check(`!document.querySelector('body>main').inert`, '파일 미지정 준비는 실제 갤러리로 연결');
-    await until(`[...document.querySelectorAll('#galleryView .gcard-file')].some(el=>el.title==='PearlPreviews'||el.textContent==='PearlPreviews')`);
-    await evaluate(`[...document.querySelectorAll('#galleryView .gcard-file')].find(el=>el.title==='PearlPreviews'||el.textContent==='PearlPreviews').closest('.gcard-hit').click()`);
+    await until(`[...document.querySelectorAll('#galleryView .gcard-file')].some(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews')`);
+    await evaluate(`[...document.querySelectorAll('#galleryView .gcard-file')].find(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews').closest('.gcard-hit').click()`);
     await until(`!!document.querySelector('.gsheet-go')`);
     await evaluate(`document.querySelector('.gsheet-go').click()`);
     await until(`import('/js/store.js').then(m=>m.store.st?.screen==='board' && !m.store.st.busy)`);

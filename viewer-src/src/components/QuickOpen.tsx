@@ -145,7 +145,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
 
   /** 한 줄 — `→ 파일명 › 맞은 함수  모듈`. 썸네일 · 칩 · 시각 · 열림은 없다(디자인 리뷰 2차: 쉬고 있을 때는 조용하게). */
   const row = (it: SearchRow, i: number) => <div key={it.f.path} className={i === at ? 'qo-row sel' : 'qo-row'} role="option" aria-selected={i === at}
-    data-i={i} style={{ '--i': i } as CSSProperties} title={it.f.rel}
+    data-i={i} style={{ '--i': i } as CSSProperties} data-tip={it.f.rel}
     onMouseDown={e => e.preventDefault()}       // 필드의 포커스를 지킨다
     onMouseMove={() => { if (real && at !== i) onSelect(i); }}
     onClick={() => onPick?.(it)}>
@@ -308,7 +308,7 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
   useLayoutEffect(() => {
     if (!element) return;
     button = element;
-    element.title = phrase('rail.open.tip');
+    element.dataset.tip = phrase('rail.open.tip');
     element.setAttribute('aria-label', phrase('rail.open.label'));
     // e.detail 이 0 이면 키보드로 누른 것이다(Enter · Space) — 그때만 닫을 때 그 버튼으로 돌아온다.
     const click = (e: MouseEvent) => (search.open ? closeQuickOpen(false, true) : openQuickOpen(e.detail === 0 ? element : null));

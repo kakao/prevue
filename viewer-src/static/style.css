@@ -21,6 +21,7 @@
   --stage-min-h: 260px;
   /* 떠 있는 캡슐 자리 = 캡슐 바닥 여백 + 한 줄 캡슐 높이 + 간격. 그림이 캡슐 밑으로 들어가지 않게 늘 비워 둔다 — 캡슐이 뜰 때마다 그림이 줄면 출렁인다. */
   --cap-room: calc(var(--space-20) + var(--control-xlarge) + var(--space-16));
+  --tip-max-w: 320px;
   --point-card-w: 320px;  /* 가리킨 결과 카드 폭 — 이름 · 출처 칩 · 버튼 둘과 modifier 한 줄이 들어가는 폭 */
   --point-glyph: 56px;    /* 카드의 크기 그림 칸 — 비율이 읽히는 가장 작은 정사각형 */
   --chooser-w: 420px;   /* 후보 고르기 팝오버 폭(구조 시안 layers.html 안 3) */
@@ -152,7 +153,15 @@ body.ws .app { flex-shrink: 0; }
        background: var(--surface-container); box-shadow: var(--elevation-3); color: var(--on-surface); font: var(--type-body-small); font-variant-numeric: tabular-nums; cursor: auto;
        opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: top right;
        transition: opacity var(--duration-short4) var(--easing-standard), transform var(--duration-short4) var(--easing-standard), visibility 0s linear var(--duration-short4); }
-.status:hover .pop, .status:focus-within .pop { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.status[data-tip-open] .pop { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+
+.tip { position: fixed; z-index: 40; top: 0; left: 0; max-width: min(var(--tip-max-w), calc(100vw - var(--space-16))); padding: var(--space-4) var(--space-8); border-radius: var(--corner-medium);
+       background: var(--primary); color: var(--on-primary); font: var(--type-body-small); white-space: pre-line; overflow-wrap: anywhere; pointer-events: none;
+       opacity: 0; visibility: hidden;
+       transition: opacity var(--duration-short2) var(--easing-accelerate), visibility 0s linear var(--duration-short2); }
+.tip[data-open] { opacity: 1; visibility: visible; transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate); }
+.tip.from { transform: scale(var(--motion-enter-scale)); transition: none; }
+.tip.instant { transition: none; }
 .pop .note { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .pop .who { color: var(--on-surface-variant); margin-top: var(--space-2); }
 /* 인터랙티브 정착 계측 — 알림 캡슐에 2.5초 뜨던 것을 여기 둔다(D-63). */

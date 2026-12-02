@@ -6,7 +6,7 @@ function useT() {
   const { phrase } = useMessages();
   return {
     text: (key: string) => ({ 'data-t': key, children: phrase(key) }),
-    title: (key: string) => ({ 'data-t-title': key, title: phrase(key) }),
+    tip: (key: string) => ({ 'data-t-data-tip': key, 'data-tip': phrase(key) }),
     label: (key: string) => ({ 'data-t-aria-label': key, 'aria-label': phrase(key) }),
   };
 }
@@ -22,8 +22,8 @@ export function Ruler() {
   const t = useT();
   return <div className="ruler" id="ruler" hidden>
     <svg aria-hidden="true"><path className="ext" id="rlExt" /><path className="dim" id="rlDim" /></svg>
-    <input className="rl-badge" id="rlW" type="text" inputMode="numeric" maxLength={4} {...t.label('size.w.label')} {...t.title('size.w.tip')} />
-    <input className="rl-badge" id="rlH" type="text" inputMode="numeric" maxLength={4} {...t.label('size.h.label')} {...t.title('size.h.tip')} />
+    <input className="rl-badge" id="rlW" type="text" inputMode="numeric" maxLength={4} {...t.label('size.w.label')} {...t.tip('size.w.tip')} />
+    <input className="rl-badge" id="rlH" type="text" inputMode="numeric" maxLength={4} {...t.label('size.h.label')} {...t.tip('size.h.tip')} />
   </div>;
 }
 

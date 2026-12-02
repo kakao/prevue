@@ -102,7 +102,7 @@ function RailRow({ tab, leaving, enter, onGone, observe }: {
   return <div ref={row} role="tab" data-key={tab.key} data-name={tab.name} data-ic={kind} aria-selected={tab.active}
     className={['rt', tab.active && 'active', tab.stale && 'stale', entering && 'entering', leaving && 'leaving'].filter(Boolean).join(' ')}
     // 공유 세트는 그림이 Android 빌드라는 것을 툴팁에서도 말한다 — 표식만으로는 뜻을 모른다.
-    title={kind === 'kmp' ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
+    data-tip={kind === 'kmp' ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
     onClick={() => { if (tab.active) { closeRailDrawer(); closeGallery(); } else post('/viewer/tab', { key: tab.key }); }}
     // 가운데 단추로 닫기 — 브라우저 탭과 같은 손버릇
     onAuxClick={e => { if (e.button === 1) { e.preventDefault(); close(); } }}>
