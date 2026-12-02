@@ -85,6 +85,7 @@ try {
 
   await evaluate(`document.querySelector('.card .go').click()`);
   await until(`!document.querySelector('#focusView').hidden && !!document.querySelector('#zoomInBtn')`);
+  await until(`!document.querySelector('#zoomInBtn').disabled`);
   await pause(800);
   const zoom = await at("#zoomInBtn");
   await move(zoom.x, zoom.y);
