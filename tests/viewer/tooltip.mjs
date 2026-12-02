@@ -25,7 +25,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: viewer });
   await until(`!!document.querySelector('.tip') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('.card .go')`);
-  const ms = await evaluate(`(()=>{const s=getComputedStyle(document.documentElement);const v=n=>parseFloat(s.getPropertyValue(n));return {delay:v('--duration-long1'),warm:v('--duration-medium2'),grace:v('--duration-short3')}})()`);
+  const ms = await evaluate(`(()=>{const s=getComputedStyle(document.documentElement);const v=n=>parseFloat(s.getPropertyValue(n));return {delay:v('--tooltip-delay'),warm:v('--duration-medium2'),grace:v('--duration-short3')}})()`);
   check(ms.delay > 0 && ms.warm > 0 && ms.grace > 0, "지연 · 즉시 창 · 카드 유예가 시간 토큰에서 온다", ms);
 
   check(await evaluate(`document.querySelectorAll('[title]').length===0`), "브라우저 기본 툴팁(title)이 없다");
@@ -85,6 +85,7 @@ try {
 
   await evaluate(`document.querySelector('.card .go').click()`);
   await until(`!document.querySelector('#focusView').hidden && !!document.querySelector('#zoomInBtn')`);
+  await until(`!document.querySelector('#zoomInBtn').disabled`);
   await pause(800);
   const zoom = await at("#zoomInBtn");
   await move(zoom.x, zoom.y);

@@ -65,7 +65,7 @@ export function installTooltips(mount: HTMLElement = document.body) {
   };
 
   const token = (name: string) => parseFloat(win.getComputedStyle(root).getPropertyValue(name)) || 0;
-  const times = { delay: token('--duration-long1'), warm: token('--duration-medium2'), grace: token('--duration-short3') };
+  const times = { delay: token('--tooltip-delay'), warm: token('--duration-medium2'), grace: token('--duration-short3') };
   const clock = createTipClock<HTMLElement>(times, {
     set: (run, ms) => win.setTimeout(run, ms),
     clear: handle => win.clearTimeout(handle as number),

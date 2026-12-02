@@ -4159,7 +4159,7 @@ function Po(e = document.body) {
 	}, p = (e) => {
 		o = null, c && n.cancelAnimationFrame(c), c = 0, i.classList.toggle("instant", e), delete i.dataset.open;
 	}, m = (e) => parseFloat(n.getComputedStyle(r).getPropertyValue(e)) || 0, h = Oo({
-		delay: m("--duration-long1"),
+		delay: m("--tooltip-delay"),
 		warm: m("--duration-medium2"),
 		grace: m("--duration-short3")
 	}, {
