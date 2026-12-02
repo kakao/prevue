@@ -50,6 +50,14 @@ try {
   check(!(await bubble()).open, "Esc 로 닫힌다");
 
   await rest();
+  await move(help.x, help.y);
+  await pause(ms.delay + 150);
+  const hovered = (await bubble()).open;
+  await key("Shift", "ShiftLeft", 16);
+  await pause(30);
+  check(hovered && !(await bubble()).open, "호버로 연 툴팁은 아무 키에나 닫힌다", { hovered });
+
+  await rest();
   const status = await at("#status");
   await move(status.x, status.y);
   await pause(30);
@@ -69,6 +77,9 @@ try {
   const focused = await bubble();
   check(focused.open && await evaluate(`document.querySelector('#helpBtn').getAttribute('aria-describedby')==='pvTipText' && document.querySelector('#pvTipText').textContent===document.querySelector('#helpBtn').dataset.tip`),
     "키보드 포커스에 뜨고 설명으로 이어진다", focused);
+  await key("Shift", "ShiftLeft", 16);
+  await pause(30);
+  check((await bubble()).open, "포커스로 연 툴팁은 키를 눌러도 남는다");
   await evaluate(`document.activeElement.blur()`);
   await rest();
 
@@ -91,14 +102,13 @@ try {
 
   await rest();
   const width = await at("#rlW");
-  if (width) {
-    await move(width.x, width.y);
-    await press("mousePressed", width.x, width.y);
-    await press("mouseReleased", width.x, width.y);
-    await move(640, 420);
-    await pause(ms.delay + 200);
-    check(!(await bubble()).open, "마우스로 누른 입력칸에는 포커스 툴팁이 뜨지 않는다");
-  }
+  assert(width, "한 장 화면에 너비 입력칸(#rlW)이 보인다");
+  await move(width.x, width.y);
+  await press("mousePressed", width.x, width.y);
+  await press("mouseReleased", width.x, width.y);
+  await move(640, 420);
+  await pause(ms.delay + 200);
+  check(await evaluate(`document.activeElement.id==='rlW'`) && !(await bubble()).open, "마우스로 누른 입력칸에는 포커스 툴팁이 뜨지 않는다");
   console.log(`툴팁 검사 ${checked}개 통과`);
 } finally {
   await browser?.close();
