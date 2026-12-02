@@ -123,6 +123,10 @@
   --control-medium: 28px;
   --control-large: 32px;
   --control-xlarge: 40px;
+  --icon-small: 12px;
+  --icon-medium: 14px;
+  --icon-large: 16px;
+  --icon-xlarge: 18px;
   --corner-small: 3px;
   --corner-medium: 6px;
   --corner-large: 12px;
@@ -133,6 +137,20 @@
   --elevation-4: 0 0 0 1px light-dark(#d1d9e000, #3d444d), 0 24px 48px 0 light-dark(#25292e3d, #010409);
   /* SVG처럼 box-shadow가 안 닿는 그림에 같은 높이를 준다. */
   --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#25292e1a, #01040966)) drop-shadow(0 3px 6px light-dark(#25292e1f, #010409cc));
+
+  /* 역할 — 쌓임. 본문(main)은 자기 판으로 격리돼 이 순서 밖이다. 아래에서 위 순서이고, 부품 안 형제 올림은 숫자로 둔다. */
+  --layer-notice-band: 9;
+  --layer-morph: 14;
+  --layer-stale-band: 15;
+  --layer-rail: 16;
+  --layer-dock: 17;
+  --layer-capsule: 18;
+  --layer-curtain: 19;
+  --layer-bar: 20;
+  --layer-sheet: 21;
+  --layer-popover: 22;
+  --layer-modal: 30;
+  --layer-preparation: 100;
 
   /* 역할 — 시간 · 이징. 이름은 Material 3의 단계를 따른다. */
   --duration-short1: 50ms;
