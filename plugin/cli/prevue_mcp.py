@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -140,7 +141,27 @@ def text_result(text, failed):
     return {"content": [{"type": "text", "text": text}], "isError": failed}
 
 
-def call(name, arguments, run=subprocess.run):
+class Ran:
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def execute(argv, where, seconds=RUN_SECONDS):
+    child = subprocess.Popen(argv, cwd=where, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             universal_newlines=True, start_new_session=True)
+    try:
+        stdout, stderr = child.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except OSError:
+            child.kill()
+        child.communicate()
+        raise
+    return Ran(child.returncode, stdout, stderr)
+
+
+def call(name, arguments, run=execute):
     try:
         argv, where = command(name, arguments)
     except Refused as refusal:
@@ -148,10 +169,11 @@ def call(name, arguments, run=subprocess.run):
     if not os.path.isdir(where):
         return text_result(json.dumps({"ok": False, "error": f"{where} is not a directory"}), True)
     try:
-        done = run([PREVUE] + argv, cwd=where, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                   stderr=subprocess.PIPE, timeout=RUN_SECONDS, universal_newlines=True)
+        done = run([PREVUE] + argv, where)
     except subprocess.TimeoutExpired:
-        return text_result(json.dumps({"ok": False, "error": f"prevue {argv[0]} did not finish in {RUN_SECONDS} seconds"}), True)
+        advice = "Run `prevue start` in the shell outside the sandbox, then call this tool again." if argv[0] == "show" \
+            else "Check `prevue status`, then call this tool again."
+        return text_result(json.dumps({"ok": False, "error": f"prevue {argv[0]} did not finish in {RUN_SECONDS} seconds and was stopped. {advice}"}), True)
     except OSError as error:
         return text_result(json.dumps({"ok": False, "error": f"could not run prevue: {error}"}), True)
     output = done.stdout.strip() or done.stderr.strip()
@@ -163,17 +185,23 @@ def call(name, arguments, run=subprocess.run):
     return result
 
 
+class InvalidParams(Exception):
+    pass
+
+
 def answer(request):
     method = request.get("method")
+    params = request.get("params", {})
+    if not isinstance(params, dict):
+        raise InvalidParams("params must be an object")
     if method == "initialize":
-        version = request.get("params", {}).get("protocolVersion", "2024-11-05")
+        version = params.get("protocolVersion", "2024-11-05")
         return {"protocolVersion": version, "capabilities": {"tools": {}}, "serverInfo": {"name": "prevue", "version": server_version()}}
     if method == "ping":
         return {}
     if method == "tools/list":
         return {"tools": TOOLS}
     if method == "tools/call":
-        params = request.get("params", {})
         return call(params.get("name"), params.get("arguments") or {})
     return None
 
@@ -197,11 +225,17 @@ def serve(lines, out):
             continue
         if not isinstance(request, dict) or "id" not in request:
             continue
-        result = answer(request)
-        if result is None:
-            reply = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "Method not found"}}
+        try:
+            result = answer(request)
+        except InvalidParams as invalid:
+            reply = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32602, "message": str(invalid)}}
+        except Exception as error:
+            reply = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32603, "message": f"{type(error).__name__}: {error}"}}
         else:
-            reply = {"jsonrpc": "2.0", "id": request["id"], "result": result}
+            if result is None:
+                reply = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "Method not found"}}
+            else:
+                reply = {"jsonrpc": "2.0", "id": request["id"], "result": result}
         out.write(json.dumps(reply, ensure_ascii=False) + "\n")
         out.flush()
 

@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
@@ -21,8 +22,8 @@ class Recorder:
     def __init__(self, outcome):
         self.outcome, self.calls = outcome, []
 
-    def __call__(self, argv, **options):
-        self.calls.append((argv, options))
+    def __call__(self, argv, where):
+        self.calls.append((argv, where))
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.outcome
@@ -86,11 +87,7 @@ class CallTest(unittest.TestCase):
         run = Recorder(Ran(stdout='{"ok":true}\n'))
         result = M.call("status", {"project": self.project}, run=run)
         self.assertEqual(result, {"content": [{"type": "text", "text": '{"ok":true}'}], "isError": False})
-        argv, options = run.calls[0]
-        self.assertEqual(argv, [M.PREVUE, "status"])
-        self.assertEqual(options["cwd"], self.project)
-        self.assertNotIn("shell", options)
-        self.assertEqual(options["timeout"], M.RUN_SECONDS)
+        self.assertEqual(run.calls, [([M.PREVUE, "status"], self.project)])
 
     def test_failure_carries_the_exit_code(self):
         result = M.call("status", {"project": self.project}, run=Recorder(Ran(stdout='{"ok":false}', returncode=3)))
@@ -114,6 +111,30 @@ class CallTest(unittest.TestCase):
         result = M.call("status", {"project": self.project}, run=run)
         self.assertTrue(result["isError"])
         self.assertIn("did not finish", result["content"][0]["text"])
+        self.assertIn("Check `prevue status`", result["content"][0]["text"])
+
+    def test_show_timeout_says_to_start_the_server(self):
+        file = os.path.join(self.project, "Screen.kt")
+        result = M.call("show", {"target": file}, run=Recorder(subprocess.TimeoutExpired("prevue", M.RUN_SECONDS)))
+        self.assertIn("Run `prevue start`", result["content"][0]["text"])
+
+
+class ExecuteTest(unittest.TestCase):
+    def test_runs_an_argument_list_in_the_directory(self):
+        where = os.path.realpath(tempfile.mkdtemp())
+        done = M.execute([sys.executable, "-c", "import os,sys; print(os.getcwd()); print(sys.argv[1])", "a b; echo x"], where)
+        self.assertEqual((done.returncode, done.stdout.splitlines()), (0, [where, "a b; echo x"]))
+
+    def test_timeout_stops_children_that_hold_the_output(self):
+        marker = os.path.join(tempfile.mkdtemp(), "alive")
+        grandchild = "import time,sys; time.sleep(3); open(sys.argv[1],'w').close()"
+        parent = ("import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',%r,sys.argv[1]]); time.sleep(30)" % grandchild)
+        started = time.time()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            M.execute([sys.executable, "-c", parent, marker], tempfile.gettempdir(), seconds=0.5)
+        self.assertLess(time.time() - started, 2.5)
+        time.sleep(3.2)
+        self.assertFalse(os.path.exists(marker))
 
 
 class ServeTest(unittest.TestCase):
@@ -137,6 +158,28 @@ class ServeTest(unittest.TestCase):
         M.serve(["not json", "", json.dumps({"jsonrpc": "2.0", "id": 7, "method": "resources/list"})], out)
         reply = json.loads(out.getvalue())
         self.assertEqual((reply["id"], reply["error"]["code"]), (7, -32601))
+
+    def test_a_broken_request_is_answered_and_the_server_keeps_reading(self):
+        replies = self.exchange(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": None},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": ["show"]},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/list"},
+        )
+        self.assertEqual([reply.get("error", {}).get("code") for reply in replies], [-32602, -32602, None])
+        self.assertEqual(len(replies[2]["result"]["tools"]), 3)
+
+    def test_an_unexpected_failure_is_an_internal_error(self):
+        original = M.call
+        M.call = lambda name, arguments: 1 / 0
+        try:
+            replies = self.exchange(
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "status"}},
+                {"jsonrpc": "2.0", "id": 2, "method": "ping"},
+            )
+        finally:
+            M.call = original
+        self.assertEqual(replies[0]["error"]["code"], -32603)
+        self.assertEqual(replies[1]["result"], {})
 
     def test_real_process_speaks_only_protocol_on_stdout(self):
         requests = [
