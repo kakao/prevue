@@ -122,7 +122,9 @@ export async function sharedChrome({ timeout = 8000 } = {}) {
   let failed;
   try {
     state = await readState(dir);
-    if (await answers(state, timeout)) return address(state);
+    for (let tries = state && alivePid(state.pid) ? 3 : 1; tries > 0; tries--) {
+      if (await answers(state, timeout)) return address(state);
+    }
     if (state && alivePid(state.pid)) await retire(state.pid);
     await rm(join(dir, 'state.json'), { force: true });
 
@@ -204,12 +206,23 @@ async function serve(executable, dir) {
   try {
     const browser = await cdp(`ws://127.0.0.1:${port}${path}`, 8000);
     browser.socket.addEventListener('close', () => stop(1));
-    await writeState(dir, { pid: process.pid, chrome: chrome.pid, port, path });
+    const state = { pid: process.pid, port, path };
+    await writeState(dir, state);
+    const contexts = async () => (await browser.send('Target.getBrowserContexts').catch(() => ({ browserContextIds: [] }))).browserContextIds.length;
 
     for (let idleSince = Date.now(); ; await pause(POLL_MS)) {
-      const { browserContextIds } = await browser.send('Target.getBrowserContexts').catch(() => ({ browserContextIds: [] }));
-      if (browserContextIds.length) idleSince = Date.now();
-      else if (Date.now() - idleSince >= IDLE_MS) return stop(0);
+      if (await contexts()) { idleSince = Date.now(); continue; }
+      if (Date.now() - idleSince < IDLE_MS) continue;
+      // 상태 파일을 먼저 치워 새 검사가 붙지 않게 하고, 그 사이 붙은 검사가 있으면 계속 쥔다.
+      const unlock = await lock(dir, 30_000);
+      try {
+        await rm(join(dir, 'state.json'), { force: true });
+        await pause(1000);
+        if (await contexts()) { await writeState(dir, state); idleSince = Date.now(); continue; }
+      } finally {
+        await unlock();
+      }
+      return stop(0);
     }
   } catch (error) {
     await writeState(dir, { pid: process.pid, error: error.message }).catch(() => {});
