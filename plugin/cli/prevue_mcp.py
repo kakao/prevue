@@ -9,6 +9,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVUE = os.path.join(ROOT, "bin", "prevue")
 RUN_SECONDS = 120
+DRAIN_SECONDS = 5
 OUTPUT_LIMIT = 60000
 FQN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+")
 LANG = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
@@ -146,18 +147,23 @@ class Ran:
         self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
 
 
-def execute(argv, where, seconds=RUN_SECONDS):
+def execute(argv, where, seconds=RUN_SECONDS, drain=DRAIN_SECONDS):
     child = subprocess.Popen(argv, cwd=where, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              universal_newlines=True, start_new_session=True)
     try:
         stdout, stderr = child.communicate(timeout=seconds)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as expired:
         try:
             os.killpg(child.pid, signal.SIGKILL)
         except OSError:
             child.kill()
-        child.communicate()
-        raise
+        try:
+            child.communicate(timeout=drain)
+        except subprocess.TimeoutExpired:
+            child.stdout.close()
+            child.stderr.close()
+            child.wait()
+        raise expired
     return Ran(child.returncode, stdout, stderr)
 
 

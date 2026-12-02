@@ -136,6 +136,14 @@ class ExecuteTest(unittest.TestCase):
         time.sleep(3.2)
         self.assertFalse(os.path.exists(marker))
 
+    def test_timeout_returns_even_when_a_detached_process_holds_the_output(self):
+        detached = "import time; time.sleep(4)"
+        parent = ("import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',%r], start_new_session=True); time.sleep(30)" % detached)
+        started = time.time()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            M.execute([sys.executable, "-c", parent], tempfile.gettempdir(), seconds=0.5, drain=0.5)
+        self.assertLess(time.time() - started, 3)
+
 
 class ServeTest(unittest.TestCase):
     def exchange(self, *requests):
