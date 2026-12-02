@@ -17,7 +17,8 @@ const colors = ['surface', 'surface-container', 'surface-container-high', 'state
   'avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6', 'avatar-7', 'avatar-8', 'on-avatar'];
 const types = ['display', 'title-large', 'title-medium', 'title-small', 'body-large', 'body-medium', 'body-small', 'label-large', 'label-medium', 'label-small', 'code', 'code-small'];
 const spaces = [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64];
-// [시간, 이징, 계단 칸 수] — 계단은 --motion-stagger 의 배수만큼 늦게 출발한다.
+const icons = ['small', 'medium', 'large', 'xlarge'];
+const layers = ['notice-band', 'morph', 'stale-band', 'rail', 'dock', 'capsule', 'curtain', 'bar', 'sheet', 'popover', 'modal', 'preparation'];
 const motions: [string, string, number?][] = [['short1', 'standard'], ['short2', 'standard'], ['short3', 'standard'], ['short4', 'standard'], ['medium1', 'standard'],
   ['medium2', 'standard'], ['medium2', 'decelerate'], ['medium2', 'accelerate'], ['long1', 'standard'], ['long3', 'standard'], ['long4', 'standard'], ['long4', 'spring'],
   ['extra-long2', 'decelerate'], ['extra-long3', 'standard'], ['extra-long4', 'standard'],
@@ -63,6 +64,8 @@ export const Contrast: Story = { render: () => <Sheets>{sheet => sheet && <Contr
 
 export const Typography: Story = { render: () => <div className="story-stack">{types.map(role => <div key={role} className="story-scale"><code>--type-{role}</code><div style={{ font: `var(--type-${role})` }}>Prevue · Compose Preview · 프리뷰</div></div>)}</div> };
 export const Spacing: Story = { render: () => <div className="story-stack">{spaces.map(space => <div key={space} className="story-scale"><code>--space-{space}</code><i className="story-bar" style={{ width: `var(--space-${space})` }} /></div>)}</div> };
+export const IconSize: Story = { render: () => <div className="story-stack">{icons.map(size => <div key={size} className="story-scale"><code>--icon-{size}</code><svg style={{ width: `var(--icon-${size})`, height: `var(--icon-${size})` }} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" /><path d="M5 8h6M8 5v6" /></svg></div>)}</div> };
+export const Layers: Story = { render: () => <div className="story-stack">{layers.map(layer => <div key={layer} className="story-scale"><code>--layer-{layer}</code><span className="story-meta">{getComputedStyle(document.documentElement).getPropertyValue(`--layer-${layer}`).trim()}</span></div>)}</div> };
 // 그림자는 light-dark() 라 두 면을 나란히 본다.
 export const ShapeAndElevation: Story = { render: () => <Sheets>{() => <div className="story-grid">{['small', 'medium', 'large', 'full'].map(role => <div key={role} className="story-swatch" style={{ borderRadius: `var(--corner-${role})` }}>--corner-{role}</div>)}{[1, 2, 3, 4].map(level => <div key={level} className="story-swatch" style={{ boxShadow: `var(--elevation-${level})` }}>--elevation-{level}</div>)}</div>}</Sheets> };
 
@@ -91,4 +94,4 @@ function MotionTable() {
 export const Motion: Story = { render: () => <MotionTable /> };
 
 // 들어오는 요소의 확대(--motion-enter-scale) — 움직임 줄이기에서는 1 이라 페이드만 남는다.
-export const Enter: Story = { render: () => <div className="story-row">{['short4', 'medium2', 'long1'].map(duration => <Button key={duration} onClick={event => { const button = event.currentTarget; const style = getComputedStyle(button); const raw = style.getPropertyValue(`--duration-${duration}`).trim(); const ms = parseFloat(raw) * (raw.endsWith('ms') ? 1 : 1000); button.animate([{ opacity: .4, transform: 'scale(var(--motion-enter-scale))' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: style.getPropertyValue('--easing-standard').trim() }); }}>--duration-{duration}</Button>)}</div> };
+export const Enter: Story = { render: () => <div className="story-row">{['short4', 'medium2', 'long1'].map(duration => <Button key={duration} onClick={event => { const button = event.currentTarget; const style = getComputedStyle(button); const raw = style.getPropertyValue(`--duration-${duration}`).trim(); const ms = parseFloat(raw) * (raw.endsWith('ms') ? 1 : 1000); button.animate([{ opacity: .4, transform: 'scale(var(--motion-enter-scale))' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: style.getPropertyValue('--easing-decelerate').trim() }); }}>--duration-{duration}</Button>)}</div> };

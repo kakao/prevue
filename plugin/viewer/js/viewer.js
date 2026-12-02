@@ -3128,7 +3128,7 @@ function za({ file: e, text: t, view: n, closing: r, onClose: i, onClosed: a, on
 		return Promise.all(d.map((e) => e.finished)).then(o).catch(() => void 0), () => {
 			i = !1;
 		};
-	}, [r]), /* @__PURE__ */ (0, B.jsxs)("div", {
+	}, [r]), (0, ta.createPortal)(/* @__PURE__ */ (0, B.jsxs)("div", {
 		className: "gsheet-layer",
 		children: [/* @__PURE__ */ (0, B.jsx)("div", {
 			className: "gsheet-scrim",
@@ -3227,7 +3227,7 @@ function za({ file: e, text: t, view: n, closing: r, onClose: i, onClosed: a, on
 				})
 			]
 		})]
-	});
+	}), document.body);
 }
 // src/components/Gallery.tsx
 var Ba = oa(j);
@@ -4235,8 +4235,8 @@ function No(e = document.body) {
 		i.remove(), a.remove(), r.removeAttribute("data-tip-layer");
 	};
 }
-function Po({ mount: e }) {
-	return (0, z.useEffect)(() => e === null ? void 0 : No(e), [e]), null;
+function Po() {
+	return (0, z.useEffect)(() => No(), []), null;
 }
 // src/components/PointOverlay.tsx
 var Fo = {
@@ -6228,7 +6228,7 @@ ea(Sc, xc, {
 	closeSheet: nt,
 	sheetOpen: it,
 	openSheetFile: () => {
-		Je().sheet?.closing || document.querySelector("#galleryView .gsheet-go")?.click();
+		Je().sheet?.closing || document.querySelector(".gsheet-go")?.click();
 	}
 });
 var Cc = mc({

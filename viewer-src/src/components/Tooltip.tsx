@@ -159,7 +159,7 @@ export function installTooltips(mount: HTMLElement = document.body) {
   };
 }
 
-export function TooltipLayer({ mount }: { mount?: HTMLElement | null }) {
-  useEffect(() => (mount === null ? undefined : installTooltips(mount)), [mount]);
+export function TooltipLayer() {
+  useEffect(() => installTooltips(), []);
   return null;
 }

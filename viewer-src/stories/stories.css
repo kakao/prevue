@@ -49,3 +49,5 @@ body { margin: 0; background: var(--surface); color: var(--on-surface); font: va
 .story-zoom { position: relative; display: flex; align-items: flex-end; height: calc(var(--space-64) * 3); }
 /* 크기 · 기기 메뉴의 몸통만 — 뷰어에서는 버튼 아래 떠 있는 층이라 스토리에서는 제자리에 펴 보인다. */
 .story-surface .pn-body.story-menu { position: static; opacity: 1; visibility: visible; transform: none; }
+.story-surface:has(> .story-viewer) { padding: 0; }
+.story-inset > .inset-marks { inset: 0; }

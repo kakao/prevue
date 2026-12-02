@@ -10,7 +10,7 @@
 .pv-pill { display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-small); padding: 0 var(--space-8); border: 1px solid var(--outline-variant); border-radius: var(--corner-full); color: var(--on-surface); font: var(--type-label-medium); }
 .pv-pill-success { color: var(--success); }
 .pv-pill-warning { color: var(--warning); }
-.pv-pill-error { color: var(--error); border-color: transparent; background: var(--error-container); }
+.pv-pill-error { color: var(--error); }
 .pv-field { display: grid; gap: var(--space-6); color: var(--on-surface); font: var(--type-body-medium); }
 .pv-field-label { color: var(--on-surface-variant); font: var(--type-label-medium); }
 .pv-field input { height: var(--control-large); padding: 0 var(--space-8); border: 1px solid var(--outline); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); font: var(--type-body-medium); }

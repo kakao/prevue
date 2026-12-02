@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
@@ -192,7 +193,7 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
     return () => { live = false; };
   }, [closing]);
 
-  return <div className="gsheet-layer">
+  return createPortal(<div className="gsheet-layer">
     <div className="gsheet-scrim" onClick={onClose} />
     <section ref={sheet} className="gsheet" role="dialog" aria-modal="true" aria-label={text.name} data-cap={slots.some(s => s.label) || undefined}
       style={place ?? { visibility: 'hidden' }} onKeyDown={cycleFocus}>
@@ -216,5 +217,5 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
       </div>
       <button className="gsheet-close" type="button" onClick={onClose}>{phrase('gallery.sheet.close')}</button>
     </section>
-  </div>;
+  </div>, document.body);
 }
