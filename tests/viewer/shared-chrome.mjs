@@ -78,6 +78,15 @@ export async function cdp(url, timeout) {
   return { socket, send, close: () => socket.close() };
 }
 
+// 낡은 관리 프로세스가 프로필을 지우기 전에 새 관리 프로세스가 같은 프로필을 쓰면 안 된다.
+async function retire(pid) {
+  process.kill(pid, 'SIGTERM');
+  for (let i = 0; i < 50 && alivePid(pid); i++) await pause(100);
+  if (!alivePid(pid)) return;
+  process.kill(pid, 'SIGKILL');
+  for (let i = 0; i < 20 && alivePid(pid); i++) await pause(100);
+}
+
 async function lock(dir, timeout) {
   const path = join(dir, 'lock');
   for (const end = Date.now() + timeout; ; await pause(50)) {
@@ -114,7 +123,7 @@ export async function sharedChrome({ timeout = 8000 } = {}) {
   try {
     state = await readState(dir);
     if (await answers(state, timeout)) return address(state);
-    if (state && alivePid(state.pid)) process.kill(state.pid, 'SIGTERM');
+    if (state && alivePid(state.pid)) await retire(state.pid);
     await rm(join(dir, 'state.json'), { force: true });
 
     const keeper = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve', executable, dir], {
@@ -178,7 +187,7 @@ async function serve(executable, dir) {
     try {
       [port, path] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (error.code !== 'ENOENT') { launchError = error; break; }
     }
     if (!port) await pause(100);
   }
@@ -192,14 +201,19 @@ async function serve(executable, dir) {
   }
   exited.then(() => stop(1));
 
-  const browser = await cdp(`ws://127.0.0.1:${port}${path}`, 8000);
-  browser.socket.addEventListener('close', () => stop(1));
-  await writeState(dir, { pid: process.pid, chrome: chrome.pid, port, path });
+  try {
+    const browser = await cdp(`ws://127.0.0.1:${port}${path}`, 8000);
+    browser.socket.addEventListener('close', () => stop(1));
+    await writeState(dir, { pid: process.pid, chrome: chrome.pid, port, path });
 
-  for (let idleSince = Date.now(); ; await pause(POLL_MS)) {
-    const { browserContextIds } = await browser.send('Target.getBrowserContexts').catch(() => ({ browserContextIds: [] }));
-    if (browserContextIds.length) idleSince = Date.now();
-    else if (Date.now() - idleSince >= IDLE_MS) return stop(0);
+    for (let idleSince = Date.now(); ; await pause(POLL_MS)) {
+      const { browserContextIds } = await browser.send('Target.getBrowserContexts').catch(() => ({ browserContextIds: [] }));
+      if (browserContextIds.length) idleSince = Date.now();
+      else if (Date.now() - idleSince >= IDLE_MS) return stop(0);
+    }
+  } catch (error) {
+    await writeState(dir, { pid: process.pid, error: error.message }).catch(() => {});
+    return stop(1);
   }
 }
 
