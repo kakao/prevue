@@ -53,8 +53,7 @@ button { font: inherit; color: inherit; }
 .bar-l { display: flex; align-items: center; gap: var(--space-8); min-width: 0; flex: 1 1 auto; }
 .bar-r { display: flex; align-items: center; gap: var(--space-4); flex: 0 0 auto; }
 .bar-r > * { position: relative; z-index: 1; }
-/* 워드마크(D-60) — 메뉴 막대의 앱 이름처럼 맨 왼쪽. 단색이고 앱 이름(title-small --on-surface)보다 작고 옅다 — 주인공은 대상 앱이다.
-   글리프는 소형판(큐브를 키우고 괄호를 짧고 굵게)이라 18px 에서도 큐브가 남는다. */
+/* 워드마크(D-60) — 메뉴 막대의 앱 이름처럼 맨 왼쪽. 단색이고 앱 이름(title-small --on-surface)보다 작고 옅다 — 주인공은 대상 앱이다. */
 .brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-6); color: var(--on-surface-variant); cursor: default; user-select: none; }
 .brand svg { width: var(--icon-medium); height: var(--icon-medium); }
 .brand-name { font: var(--type-label-large); }
@@ -326,7 +325,6 @@ body.rail-on { --rail-w: var(--rail-size); }
       transition: height var(--duration-medium2) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
 .rt:hover { background: var(--state-hover); }
 .rt:hover, .rt.active { color: var(--on-surface); }
-/* 18px — 문서 모서리의 소스 세트 표식(FileIcon)이 16px 에서는 덩어리로 읽혔다. */
 .rt-ic { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); }
 .rt-ic .mk-android { color: var(--on-surface); }
 /* 그림 시작 — KMP 표식. 공식 단색판의 색 그대로라 크롬 역할 색으로 칠하지 않는다(D-134) */

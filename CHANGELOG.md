@@ -13,6 +13,7 @@ Only changes users can see go here.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
 - The device view no longer overflows sideways in narrow windows.
+- **Viewer icons follow Astryx's 12 · 16 · 20 · 24px sizes.** Most icons in buttons, rows and the open-files rail are now 16px (rail and wordmark icons were 18px, small buttons 14px), and the zoom buttons' icons are 20px.
 - Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.
 - **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
 - `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
