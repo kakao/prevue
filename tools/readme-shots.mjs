@@ -590,7 +590,7 @@ const SCENES = {
     await frame(c, "hero", [await window_(c, url, +(opt.bw || 680), +(opt.bh || 760))]);   // board 와 같은 크기 — README 한 줄에 나란히 놓인다
   },
   // 보드 둘째 — KotlinConf 앱의 commonMain 세션 카드. hero 의 Android 앱 옆에서 Compose Multiplatform 도 같은 보드로 그려진다는 것을 보인다.
-  // 레일의 탭 넷이 KMP 표식을 단다. 공유 세트를 처음 열면 뜨는 안내 캡슐은 걷고 찍는다
+  // 공유 세트를 처음 열면 뜨는 안내 캡슐은 걷고 찍는다
   async board(c) {
     const url = await viewer(opt.kotlinconf, [KC.speaker, KC.header, KC.kodee, KC.talk]);
     const dismiss = async c => {

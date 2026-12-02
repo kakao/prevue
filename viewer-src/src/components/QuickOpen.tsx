@@ -316,7 +316,6 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
     return () => { element.removeEventListener('click', click); button = null; };
   }, [element, phrase]);
   const body = <>
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
     <span className="rail-open-t">{phrase('rail.open')}</span><kbd>⌘K</kbd>
   </>;
   return place(body, (ref, children) => <button className="rail-open" id="railOpen" ref={ref} type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet">{children}</button>);
