@@ -9,6 +9,7 @@ const config: StorybookConfig = {
   // 뷰어에 잇지 않은 시안(prototypes/)도 같은 토큰 · 사전으로 본다.
   stories: ['../stories/**/*.stories.tsx', '../../prototypes/**/*.stories.tsx'],
   core: { disableTelemetry: true },
+  staticDirs: [{ from: '../../plugin/viewer/prevue.svg', to: '/prevue.svg' }],
   viteFinal: config => ({
     ...config,
     plugins: [...(config.plugins ?? []), {
