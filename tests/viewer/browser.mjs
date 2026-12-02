@@ -120,8 +120,6 @@ export async function openChrome({
       ...(clip && { clip: { ...clip, scale: 1 } }),
     })).data;
 
-    // 포커스는 브라우저에 하나라, 공유 브라우저에서는 나중에 연 다른 검사의 탭이 가져간다.
-    if (contextId) await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     return { send, evaluate, until, on, inject, screenshot };
   };
 
