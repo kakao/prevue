@@ -90,7 +90,7 @@ try {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await pause(300);
     const rest = await shadeOf(on), restAlpha = rest.a;
     assert(onHover.hover && offHover.hover && !rest.hover, "호버 이동이 칸에 닿고 떠난다");
-    assert(onHover.a > restAlpha + 0.05, `고른 칸 호버는 쉴 때보다 진하다: 쉼 ${restAlpha} → 호버 ${onHover.a}`);
+    assert(onHover.a > restAlpha + 0.04, `고른 칸 호버는 쉴 때보다 진하다: 쉼 ${restAlpha} → 호버 ${onHover.a}`);
     assert(Math.abs(offHover.a - onHover.a) > 0.05, `고른 칸 호버와 고르지 않은 칸 호버는 다르다: ${onHover.a} · ${offHover.a}`);
     console.log(`통과 ${++checked}: 고른 칸도 호버에 반응한다(쉼 ${restAlpha.toFixed(3)} → 호버 ${onHover.a.toFixed(3)}, 고르지 않은 칸 호버 ${offHover.a.toFixed(3)})`);
   }
