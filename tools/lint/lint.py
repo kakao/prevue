@@ -444,13 +444,14 @@ def main(argv):
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
         findings.extend(empty_includes(f.read(), list(srcs), test_sources()))
-    with open(BASELINE, encoding="utf-8") as f:
-        baseline = read_baseline(f.read())
-    names = set(NAME_RULES.values())
-    with open(NAME_BASELINE, encoding="utf-8") as f:
-        name_baseline = read_baseline(f.read(), NAME_BASELINE, names)
-    detekt = apply_baseline(detekt_findings((["--no-daemon"] if ci else []) + ([] if args.online or ci else ["--offline"])), baseline)
-    findings.extend(apply_baseline(detekt, name_baseline, NAME_BASELINE, names))
+    baselines = []
+    for path, rules in ((BASELINE, set(BASELINED.values())), (NAME_BASELINE, set(NAME_RULES.values()))):
+        with open(path, encoding="utf-8") as f:
+            baselines.append((read_baseline(f.read(), path, rules), path, rules))
+    detekt = detekt_findings((["--no-daemon"] if ci else []) + ([] if args.online or ci else ["--offline"]))
+    for baseline, path, rules in baselines:
+        detekt = apply_baseline(detekt, baseline, path, rules)
+    findings.extend(detekt)
 
     changed = changed_lines(base)
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *(ROOTS + OLD_ROOTS)))

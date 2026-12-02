@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCatchClause
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
-import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtFunctionType
 import org.jetbrains.kotlin.psi.KtModifierListOwner
@@ -35,7 +34,7 @@ class MeaninglessName(config: Config) :
         if (parameter.destructuringDeclaration != null || parameter.getStrictParentOfType<KtFunctionType>() != null) return
         val owner = parameter.ownerFunction
         val place = when {
-            parameter.isLoopParameter -> Place.LOOP
+            parameter.isLoopParameter -> Place.INDEXED
             parameter.parent?.parent is KtCatchClause -> Place.CATCH
             owner is KtFunctionLiteral -> owner.lambdaPlace()
             else -> Place.ELSEWHERE
@@ -46,17 +45,12 @@ class MeaninglessName(config: Config) :
 
     override fun visitDestructuringDeclarationEntry(multiDeclarationEntry: KtDestructuringDeclarationEntry) {
         super.visitDestructuringDeclarationEntry(multiDeclarationEntry)
-        val declaration = multiDeclarationEntry.parent as? KtDestructuringDeclaration
-        val holder = declaration?.parent
-        val place = when {
-            holder is KtForExpression || (holder as? KtParameter)?.isLoopParameter == true -> Place.LOOP
-            holder is KtParameter && holder.ownerFunction is KtFunctionLiteral -> Place.LAMBDA
-            else -> Place.ELSEWHERE
-        }
-        check(multiDeclarationEntry, place)
+        val holder = (multiDeclarationEntry.parent as? KtDestructuringDeclaration)?.parent as? KtParameter
+        val indexed = holder != null && (holder.isLoopParameter || holder.ownerFunction is KtFunctionLiteral)
+        check(multiDeclarationEntry, if (indexed) Place.INDEXED else Place.ELSEWHERE)
     }
 
-    private fun KtFunctionLiteral.lambdaPlace() = if (valueParameters.size == 2) Place.PAIRED_LAMBDA else Place.LAMBDA
+    private fun KtFunctionLiteral.lambdaPlace() = if (valueParameters.size == 2) Place.PAIRED_LAMBDA else Place.INDEXED
 
     private fun KtModifierListOwner.isOverriding() = hasModifier(KtTokens.OVERRIDE_KEYWORD)
 
@@ -73,8 +67,7 @@ class MeaninglessName(config: Config) :
     }
 
     private enum class Place(val allowed: Set<String>) {
-        LOOP(INDEXES),
-        LAMBDA(INDEXES),
+        INDEXED(INDEXES),
         PAIRED_LAMBDA(INDEXES + setOf("a", "b")),
         CATCH(setOf("e")),
         ELSEWHERE(emptySet()),
