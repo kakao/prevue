@@ -167,7 +167,7 @@ async function serve(executable, dir) {
   });
 
   let stopping;
-  const stop = async code => {
+  const stop = async (code, unlock) => {
     stopping ??= (async () => {
       chrome.kill();
       const killTimer = setTimeout(() => chrome.kill('SIGKILL'), 2000);
@@ -177,6 +177,7 @@ async function serve(executable, dir) {
       if (state?.pid === process.pid && !state.error) await rm(join(dir, 'state.json'), { force: true });
       await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
       await log.close();
+      await unlock?.();
       process.exit(code);
     })();
     return stopping;
@@ -215,14 +216,18 @@ async function serve(executable, dir) {
       if (Date.now() - idleSince < IDLE_MS) continue;
       // 상태 파일을 먼저 치워 새 검사가 붙지 않게 하고, 그 사이 붙은 검사가 있으면 계속 쥔다.
       const unlock = await lock(dir, 30_000);
+      let attached;
       try {
         await rm(join(dir, 'state.json'), { force: true });
         await pause(1000);
-        if (await contexts()) { await writeState(dir, state); idleSince = Date.now(); continue; }
-      } finally {
+        attached = await contexts();
+        if (attached) await writeState(dir, state);
+      } catch (error) {
         await unlock();
+        throw error;
       }
-      return stop(0);
+      if (attached) { await unlock(); idleSince = Date.now(); continue; }
+      return stop(0, unlock);
     }
   } catch (error) {
     await writeState(dir, { pid: process.pid, error: error.message }).catch(() => {});
