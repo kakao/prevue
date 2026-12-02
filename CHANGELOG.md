@@ -18,6 +18,7 @@ Only changes users can see go here.
 - `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
 - Quick open now shows module names the way the gallery does, without a trailing `impl` or `api`.
 - **Popovers and menus now close in 150 ms instead of 200 ms**, and open on a curve that starts fast — the status and folder popovers, the zoom and size menus, and the candidate chooser.
+- **The viewer's small text now reads in three steps** — headings and button labels are bolder than names and sizes, which are bolder than sentences. Buttons darken and shrink slightly while pressed, and the group headings in the size and device menu no longer look disabled.
 
 ## [0.24.1] — 2026-11-27
 
