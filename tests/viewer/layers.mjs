@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openChrome, pause } from './browser.mjs';
+import { openChrome, pause, tokenValue } from './browser.mjs';
 
 // 떠 있는 층(D-162) — 가리킨 결과는 그림 밖 옆의 카드가, 후보 고르기는 카드 머리에서 내려오는 팝오버가, 캡슐은 오류 · 알림만.
 // 카드의 트리 줄은 그림 클릭과 같고, 가리킨 컴포저블을 부르는 Preview 로 건너가며, Esc · 닫기 · 빈 곳 · 새 그림이면 걷힌다.
@@ -336,7 +336,8 @@ try {
   await key('Escape');
   await until(`document.querySelector('#galleryView').hidden===false`);
   console.log(`통과 ${++checked}: 걷을 것이 없으면 보드의 Esc 가 갤러리로`);
-  await check(`getComputedStyle(document.documentElement).getPropertyValue('--cap-room')==='76px'`, '캡슐 자리(토큰의 합)가 px 로 풀려 읽힌다');
+  const capRoom = ['--space-20', '--control-xlarge', '--space-16'].map(token => `parseFloat(${tokenValue('width', token)})`).join('+');
+  await check(`getComputedStyle(document.documentElement).getPropertyValue('--cap-room')===(${capRoom})+'px'`, '캡슐 자리(토큰의 합)가 px 로 풀려 읽힌다');
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
