@@ -18,8 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
-// 누를 때마다 내용 높이가 커지는 프리뷰 — 인터랙티브 뷰어가 바뀐 그림 크기를 다시 재는지 본다. 버튼이 맨 아래라 옛 크기로 좌표를 세면 빗나간다.
-
 @Preview(widthDp = 240, showBackground = true)
 @Composable
 fun GrowingColumnPreview() {

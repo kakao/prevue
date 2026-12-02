@@ -165,7 +165,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
     if (previous && !sized && f.imageUrl !== previous.imageUrl) {
       scene.clearImages();
-      // 비운 보관에는 지금 크기의 그림도 없다 — 장면이 아직 그 그림을 기다리는 중이면 다시 넘기지 않는 한 멈춘다
       const gen = epoch, url = f.imageUrl;
       load(url).then(img => {
         if (!active || gen !== epoch || key !== next || current?.imageUrl !== url) return;
