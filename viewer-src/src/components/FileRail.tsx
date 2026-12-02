@@ -5,7 +5,6 @@ import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { hideReactKeys, useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
-import { FileIcon, kindOf } from './FileIcon';
 import { QuickOpenButton } from './QuickOpen';
 import { fit, fontOf, measure } from './fit';
 import { closeGallery } from '../gallery/layer';
@@ -14,6 +13,7 @@ import { closeGallery } from '../gallery/layer';
 // 지금 파일은 글자가 아니라 그 아래 떠 있는 바탕(glider)이 가리키고, 옮기면 바탕이 미끄러진다.
 type Tab = ViewerState['tabs'][number];
 const SHARED_ONCE = 'prevue.sharedOnce';
+const kindOf = (sourceSet: string | null | undefined) => !sourceSet ? 'file' : sourceSet.startsWith('android') ? 'android' : 'kmp';
 const NONE: Tab[] = [];
 
 // 좁은 창(≤640px)의 서랍 — 레일이 보드를 밀지 않고 헤더 단추로 떠오른다. 폭은 넓은 창과 같아 아래 줄임 규칙이 그대로다.
@@ -99,14 +99,12 @@ function RailRow({ tab, leaving, enter, onGone, observe }: {
 
   const kind = kindOf(tab.sourceSet);
   const close = () => post('/viewer/close', { key: tab.key });
-  return <div ref={row} role="tab" data-key={tab.key} data-name={tab.name} data-ic={kind} aria-selected={tab.active}
+  return <div ref={row} role="tab" data-key={tab.key} data-name={tab.name} aria-selected={tab.active}
     className={['rt', tab.active && 'active', tab.stale && 'stale', entering && 'entering', leaving && 'leaving'].filter(Boolean).join(' ')}
-    // 공유 세트는 그림이 Android 빌드라는 것을 툴팁에서도 말한다 — 표식만으로는 뜻을 모른다.
     data-tip={kind === 'kmp' ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
     onClick={() => { if (tab.active) { closeRailDrawer(); closeGallery(); } else post('/viewer/tab', { key: tab.key }); }}
     // 가운데 단추로 닫기 — 브라우저 탭과 같은 손버릇
     onAuxClick={e => { if (e.button === 1) { e.preventDefault(); close(); } }}>
-    <FileIcon kind={kind} />
     <span className="rt-name" />
     <span className="rt-mod">{((tab.dim || '') + (tab.module ? ' · ' + tab.module : '')).replace(/^\s*·\s*/, '')}</span>
     <button type="button" className="rt-x" tabIndex={-1} aria-label={phrase('tabs.close')} onClick={e => { e.stopPropagation(); close(); }}>
