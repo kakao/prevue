@@ -37,9 +37,9 @@ export function installTooltips(mount: HTMLElement = document.body) {
     const r = el.getBoundingClientRect();
     const w = bubble.offsetWidth;
     const h = bubble.offsetHeight;
-    const below = r.bottom + GAP + h <= win.innerHeight - EDGE || r.top - GAP - h < EDGE;
+    const below = r.bottom + GAP + h <= root.clientHeight - EDGE || r.top - GAP - h < EDGE;
     const top = below ? r.bottom + GAP : r.top - GAP - h;
-    const left = Math.max(EDGE, Math.min(r.left + r.width / 2 - w / 2, win.innerWidth - EDGE - w));
+    const left = Math.max(EDGE, Math.min(r.left + r.width / 2 - w / 2, root.clientWidth - EDGE - w));
     bubble.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
     bubble.style.transformOrigin = `${Math.round(r.left + r.width / 2 - left)}px ${below ? 0 : '100%'}`;
   };

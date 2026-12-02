@@ -4145,7 +4145,7 @@ function No(e = document.body) {
 	let a = t.createElement("div");
 	a.id = "pvTipText", a.hidden = !0, e.append(i, a);
 	let o = null, s = null, c = 0, l = (e) => {
-		let t = e.getBoundingClientRect(), r = i.offsetWidth, a = i.offsetHeight, o = t.bottom + ko + a <= n.innerHeight - Ao || t.top - ko - a < Ao, s = o ? t.bottom + ko : t.top - ko - a, c = Math.max(Ao, Math.min(t.left + t.width / 2 - r / 2, n.innerWidth - Ao - r));
+		let t = e.getBoundingClientRect(), n = i.offsetWidth, a = i.offsetHeight, o = t.bottom + ko + a <= r.clientHeight - Ao || t.top - ko - a < Ao, s = o ? t.bottom + ko : t.top - ko - a, c = Math.max(Ao, Math.min(t.left + t.width / 2 - n / 2, r.clientWidth - Ao - n));
 		i.style.translate = `${Math.round(c)}px ${Math.round(s)}px`, i.style.transformOrigin = `${Math.round(t.left + t.width / 2 - c)}px ${o ? 0 : "100%"}`;
 	}, u = () => {
 		if (c = 0, !o) return;
