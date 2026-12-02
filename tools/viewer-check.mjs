@@ -10,9 +10,8 @@
 // 새 검사는 tests/viewer의 server.mjs, browser.mjs, interaction.mjs에서 서버·Chrome·입력 도구를 가져다 쓴다.
 
 import { spawn, execFileSync } from 'node:child_process';
-import { createReadStream } from 'node:fs';
 import { constants } from 'node:os';
-import { openSync, writeSync, closeSync, readFileSync, unlinkSync, mkdirSync } from 'node:fs';
+import { createReadStream, linkSync, readFileSync, unlinkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile, rename } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -55,17 +54,19 @@ const alive = pid => {
 
 function holdDaemon(url) {
   const lock = join(out, `daemon-${new URL(url).port}.lock`);
+  const draft = `${lock}.${process.pid}`;
   mkdirSync(out, { recursive: true });
+  writeFileSync(draft, `${process.pid}\n`);
   for (;;) {
     try {
-      const fd = openSync(lock, 'wx');
-      writeSync(fd, `${process.pid}\n`);
-      closeSync(fd);
+      linkSync(draft, lock);
+      unlinkSync(draft);
       break;
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      if (error.code !== 'EEXIST') { unlinkSync(draft); throw error; }
       const holder = Number.parseInt(readFileSync(lock, 'utf8'), 10);
       if (Number.isInteger(holder) && alive(holder)) {
+        unlinkSync(draft);
         console.error(`같은 데몬(${url})에 다른 viewer-check(pid ${holder})가 돈다 — 그것이 끝난 뒤 다시 돌린다. 남은 잠금이면 지운다: ${lock}`);
         process.exit(4);
       }
