@@ -85,7 +85,6 @@
   --primary-container: light-dark(var(--gray-black-8), var(--gray-white-10));
   --on-surface: light-dark(var(--gray-0), var(--gray-100));
   --on-surface-variant: light-dark(var(--gray-30), var(--gray-70));
-  --on-surface-disabled: light-dark(var(--gray-60), var(--gray-35));
   /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
   --outline: light-dark(var(--gray-55), var(--gray-50));
   --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));

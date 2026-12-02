@@ -10,7 +10,7 @@ import { type ContrastRow, measureContrast } from '../../tests/viewer/contrast-m
 const meta = { title: '재료/Tokens' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const colors = ['surface', 'surface-container', 'surface-container-high', 'state-hover', 'state-pressed', 'skeleton-sheen', 'primary-container', 'on-surface', 'on-surface-variant', 'on-surface-disabled',
+const colors = ['surface', 'surface-container', 'surface-container-high', 'state-hover', 'state-pressed', 'skeleton-sheen', 'primary-container', 'on-surface', 'on-surface-variant',
   'outline', 'outline-variant', 'outline-faint', 'primary', 'on-primary', 'focus-ring', 'pick', 'pick-container', 'on-pick', 'pick-outline', 'pick-hover', 'pick-hover-line', 'pick-chosen', 'pick-rest', 'live', 'error', 'error-container', 'on-error', 'warning', 'success', 'scrim',
   'device-body',
   'inset-status', 'inset-nav', 'inset-caption', 'inset-cutout', 'inset-overlays', 'inset-safe',
