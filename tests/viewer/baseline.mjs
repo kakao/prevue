@@ -133,7 +133,7 @@ const post = async (path, body = {}) => {
   return result;
 };
 try {
-  browser = await openChrome({ timeout: 30_000, wait: 30_000, diagnostics: null });
+  browser = await openChrome({ timeout: 30_000, wait: 30_000, diagnostics: null, shared: false });
   const { send, evaluate, until } = browser;
   const stateOf = async file => {
     await until(`__bench.states.some(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);

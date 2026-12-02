@@ -59,7 +59,7 @@ const server = createServer(async (request, response) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 let browser;
 try {
-  browser = await openChrome({ timeout: 30_000 });
+  browser = await openChrome({ timeout: 30_000, shared: false });
   const { send, evaluate, on, screenshot } = browser;
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
