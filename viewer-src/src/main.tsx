@@ -44,7 +44,7 @@ installShortcuts(shortcuts, actions, {
   closeCard,
   closeSheet,
   sheetOpen,
-  openSheetFile: () => { if (!currentLayer().sheet?.closing) document.querySelector<HTMLElement>('#galleryView .gsheet-go')?.click(); },
+  openSheetFile: () => { if (!currentLayer().sheet?.closing) document.querySelector<HTMLElement>('.gsheet-go')?.click(); },
 });
 const viewer = createViewerRoot({ afterCommit: renderScreens, messages: { phrase, daemonText }, hosts: findHosts(), shortcuts,
   board: { open: enterFocus, point: pointCard }, workspace: workspaceActions, dock: workspace.dock, point: pointActions });
