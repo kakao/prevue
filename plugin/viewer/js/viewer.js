@@ -4090,43 +4090,44 @@ function Eo({ state: e, connection: t = null, host: n, bar: r }) {
 		children: t
 	}));
 }
-function Do(e, t) {
-	let n = null, r = null, i = null, a = -Infinity, o = () => {
-		r &&= (e.clear(r.handle), null);
-	}, s = () => {
-		i != null && (e.clear(i), i = null);
-	}, c = (e, r, i) => {
-		o(), s(), n = {
+// src/tooltip-timing.ts
+function Do(e, t, n) {
+	let r = null, i = null, a = null, o = -Infinity, s = () => {
+		i &&= (t.clear(i.handle), null);
+	}, c = () => {
+		a != null && (t.clear(a), a = null);
+	}, l = (e, t, i) => {
+		s(), c(), r = {
 			target: e,
-			kind: r
-		}, t.open(e, r, i);
-	}, l = (r) => {
-		s(), n && (n = null, a = e.now(), t.close(r));
+			kind: t
+		}, n.open(e, t, i);
+	}, u = (e) => {
+		c(), r && (r = null, o = t.now(), n.close(e));
 	};
 	return {
-		hover(t, i) {
-			if (n?.target === t) s();
-			else if (r?.target !== t) {
-				if (i === "card") return c(t, i, !1);
-				if (n != null || e.now() - a < 300) return c(t, i, !0);
-				o(), r = {
-					target: t,
-					handle: e.set(() => {
-						r = null, c(t, i, !1);
-					}, 200)
+		hover(n, a) {
+			if (r?.target === n) c();
+			else if (i?.target !== n) {
+				if (a === "card") return l(n, a, !1);
+				if (r != null || t.now() - o < e.warm) return l(n, a, !0);
+				s(), i = {
+					target: n,
+					handle: t.set(() => {
+						i = null, l(n, a, !1);
+					}, e.delay)
 				};
 			}
 		},
-		unhover(t) {
-			r?.target === t && o(), n?.target === t && (n.kind === "card" ? (s(), i = e.set(() => {
-				i = null, l(!1);
-			}, 150)) : l(!1));
+		unhover(n) {
+			i?.target === n && s(), r?.target === n && (r.kind === "card" ? (c(), a = t.set(() => {
+				a = null, u(!1);
+			}, e.grace)) : u(!1));
 		},
 		dismiss() {
-			o(), l(!0), a = -Infinity;
+			s(), u(!0), o = -Infinity;
 		},
 		get open() {
-			return n?.target ?? null;
+			return r?.target ?? null;
 		}
 	};
 }
@@ -4148,73 +4149,77 @@ function No(e = document.body) {
 		let t = e.getBoundingClientRect(), n = i.offsetWidth, a = i.offsetHeight, o = t.bottom + ko + a <= r.clientHeight - Ao || t.top - ko - a < Ao, s = o ? t.bottom + ko : t.top - ko - a, c = Math.max(Ao, Math.min(t.left + t.width / 2 - n / 2, r.clientWidth - Ao - n));
 		i.style.translate = `${Math.round(c)}px ${Math.round(s)}px`, i.style.transformOrigin = `${Math.round(t.left + t.width / 2 - c)}px ${o ? 0 : "100%"}`;
 	}, u = () => {
-		if (c = 0, !o) return;
+		if (c && n.cancelAnimationFrame(c), c = 0, !o) return;
 		let e = o.dataset.tip;
-		if (!o.isConnected || !e) return p.dismiss();
+		if (!o.isConnected || !e) return m.dismiss();
 		i.textContent !== e && (i.textContent = e), l(o), c = n.requestAnimationFrame(u);
 	}, d = () => {
 		s && delete s.dataset.tipOpen, s = null;
 	}, f = (e) => {
 		o = null, c && n.cancelAnimationFrame(c), c = 0, i.classList.toggle("instant", e), delete i.dataset.open;
-	}, p = Do({
+	}, p = (e) => parseFloat(n.getComputedStyle(r).getPropertyValue(e)) || 0, m = Do({
+		delay: p("--duration-long1"),
+		warm: p("--duration-medium2"),
+		grace: p("--duration-short3")
+	}, {
 		set: (e, t) => n.setTimeout(e, t),
 		clear: (e) => n.clearTimeout(e),
 		now: () => n.performance.now()
 	}, {
 		open(e, t, n) {
-			t === "card" ? (f(!0), s = e, e.dataset.tipOpen = "") : (d(), o = e, i.textContent = e.dataset.tip ?? "", i.classList.remove("instant"), n ? i.classList.add("instant") : (i.classList.add("from"), l(e), i.offsetWidth, i.classList.remove("from")), i.dataset.open = "", u());
+			t === "card" ? (f(!0), s = e, e.dataset.tipOpen = "") : (d(), o = e, i.textContent = e.dataset.tip ?? "", i.classList.toggle("instant", n), n || (i.classList.add("from"), l(e), i.offsetWidth, i.classList.remove("from")), i.dataset.open = "", u());
 		},
 		close(e) {
 			d(), f(e);
 		}
-	}), m = (e) => {
+	}), h = (e) => {
 		let t = e.dataset.tip;
 		if (!t || t === e.getAttribute("aria-label") || t === e.textContent?.trim()) return;
 		a.textContent = t;
 		let n = (e.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
 		n.includes(a.id) || e.setAttribute("aria-describedby", [...n, a.id].join(" "));
-	}, h = (e) => {
+	}, g = (e) => {
 		let t = (e.getAttribute("aria-describedby") ?? "").split(" ").filter((e) => e && e !== a.id);
 		t.length ? e.setAttribute("aria-describedby", t.join(" ")) : e.removeAttribute("aria-describedby");
-	}, g = (e, t) => !(t instanceof Node && e.contains(t)), _ = [
+	}, _ = (e, t) => !(t instanceof Node && e.contains(t)), v = [
 		["pointerover", (e) => {
 			if (e.pointerType === "touch") return;
 			let t = Mo(e.target);
-			t && p.hover(t, jo(t));
+			t && m.hover(t, jo(t));
 		}],
 		["pointerout", (e) => {
 			let t = Mo(e.target);
-			t && g(t, e.relatedTarget) && p.unhover(t);
+			t && _(t, e.relatedTarget) && m.unhover(t);
 		}],
 		["focusin", (e) => {
 			let t = Mo(e.target);
 			if (t) {
-				if (jo(t) === "card") return p.hover(t, "card");
-				m(t), t === e.target && t.matches(":focus-visible") && p.hover(t, "tip");
+				if (jo(t) === "card") return m.hover(t, "card");
+				h(t), t === e.target && t.matches(":focus-visible") && m.hover(t, "tip");
 			}
 		}],
 		["focusout", (e) => {
 			let t = Mo(e.target);
-			t && g(t, e.relatedTarget) && (h(t), p.unhover(t));
+			t && _(t, e.relatedTarget) && (g(t), m.unhover(t));
 		}],
 		[
 			"pointerdown",
 			(e) => {
-				s && e.target instanceof Node && s.contains(e.target) || p.dismiss();
+				s && e.target instanceof Node && s.contains(e.target) || m.dismiss();
 			},
 			{ capture: !0 }
 		],
 		[
 			"keydown",
 			(e) => {
-				e.key === "Escape" && p.open && p.dismiss();
+				e.key === "Escape" && m.open && m.dismiss();
 			},
 			{ capture: !0 }
 		],
 		[
 			"scroll",
 			() => {
-				p.open && p.dismiss();
+				m.open && m.dismiss();
 			},
 			{
 				capture: !0,
@@ -4222,10 +4227,10 @@ function No(e = document.body) {
 			}
 		]
 	];
-	for (let [e, n, r] of _) t.addEventListener(e, n, r);
+	for (let [e, n, r] of v) t.addEventListener(e, n, r);
 	return () => {
-		p.dismiss();
-		for (let [e, n, r] of _) t.removeEventListener(e, n, r);
+		m.dismiss();
+		for (let [e, n, r] of v) t.removeEventListener(e, n, r);
 		i.remove(), a.remove(), r.removeAttribute("data-tip-layer");
 	};
 }

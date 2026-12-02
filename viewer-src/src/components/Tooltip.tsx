@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import { createTipClock, type TipKind } from '../tooltip-timing';
 
-export const tip = (text: string | null | undefined) => ({ 'data-tip': text || undefined });
-
 const TARGET = '[data-tip], [data-tip-card]';
 const GAP = 6;
 const EDGE = 8;
@@ -44,6 +42,7 @@ export function installTooltips(mount: HTMLElement = document.body) {
     bubble.style.transformOrigin = `${Math.round(r.left + r.width / 2 - left)}px ${below ? 0 : '100%'}`;
   };
   const follow = () => {
+    if (frame) win.cancelAnimationFrame(frame);
     frame = 0;
     if (!shown) return;
     const text = shown.dataset.tip;
@@ -64,7 +63,9 @@ export function installTooltips(mount: HTMLElement = document.body) {
     delete bubble.dataset.open;
   };
 
-  const clock = createTipClock<HTMLElement>({
+  const token = (name: string) => parseFloat(win.getComputedStyle(root).getPropertyValue(name)) || 0;
+  const times = { delay: token('--duration-long1'), warm: token('--duration-medium2'), grace: token('--duration-short3') };
+  const clock = createTipClock<HTMLElement>(times, {
     set: (run, ms) => win.setTimeout(run, ms),
     clear: handle => win.clearTimeout(handle as number),
     now: () => win.performance.now(),
@@ -79,9 +80,8 @@ export function installTooltips(mount: HTMLElement = document.body) {
       closeCard();
       shown = el;
       bubble.textContent = el.dataset.tip ?? '';
-      bubble.classList.remove('instant');
-      if (instant) bubble.classList.add('instant');
-      else {
+      bubble.classList.toggle('instant', instant);
+      if (!instant) {
         bubble.classList.add('from');
         place(el);
         void bubble.offsetWidth;

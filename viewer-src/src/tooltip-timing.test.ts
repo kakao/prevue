@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_GRACE, TIP_DELAY, TIP_WARM, createTipClock, type TipKind } from './tooltip-timing';
+import { createTipClock, type TipKind } from './tooltip-timing';
+
+const TIP_DELAY = 450;
+const TIP_WARM = 300;
+const CARD_GRACE = 150;
 
 function setup() {
   let time = 0;
   let timers: { at: number; run: () => void; id: number }[] = [];
   let next = 0;
   const log: string[] = [];
-  const clock = createTipClock<string>({
+  const clock = createTipClock<string>({ delay: TIP_DELAY, warm: TIP_WARM, grace: CARD_GRACE }, {
     set: (run, ms) => { const id = next++; timers.push({ at: time + ms, run, id }); return id; },
     clear: id => { timers = timers.filter(t => t.id !== id); },
     now: () => time,

@@ -1,6 +1,4 @@
-export const TIP_DELAY = 200;
-export const TIP_WARM = 300;
-export const CARD_GRACE = 150;
+export type TipTimes = { delay: number; warm: number; grace: number };
 
 export type TipKind = 'tip' | 'card';
 
@@ -15,7 +13,7 @@ export type TipOutput<T> = {
   close: (instant: boolean) => void;
 };
 
-export function createTipClock<T>(timers: TipTimers, out: TipOutput<T>) {
+export function createTipClock<T>(times: TipTimes, timers: TipTimers, out: TipOutput<T>) {
   let current: { target: T; kind: TipKind } | null = null;
   let pending: { target: T; handle: unknown } | null = null;
   let closing: unknown = null;
@@ -42,17 +40,17 @@ export function createTipClock<T>(timers: TipTimers, out: TipOutput<T>) {
       if (current?.target === target) { cancelClosing(); return; }
       if (pending?.target === target) return;
       if (kind === 'card') return open(target, kind, false);
-      const warm = current != null || timers.now() - closedAt < TIP_WARM;
+      const warm = current != null || timers.now() - closedAt < times.warm;
       if (warm) return open(target, kind, true);
       cancelPending();
-      pending = { target, handle: timers.set(() => { pending = null; open(target, kind, false); }, TIP_DELAY) };
+      pending = { target, handle: timers.set(() => { pending = null; open(target, kind, false); }, times.delay) };
     },
     unhover(target: T) {
       if (pending?.target === target) cancelPending();
       if (current?.target !== target) return;
       if (current.kind === 'card') {
         cancelClosing();
-        closing = timers.set(() => { closing = null; close(false); }, CARD_GRACE);
+        closing = timers.set(() => { closing = null; close(false); }, times.grace);
       } else close(false);
     },
     dismiss() {
