@@ -17,6 +17,7 @@ Only changes users can see go here.
 - **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
 - `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
 - Quick open now shows module names the way the gallery does, without a trailing `impl` or `api`.
+- **Popovers and menus open faster and close quicker** — the status and folder popovers, the zoom and size menus, and the candidate chooser ease in over 200 ms and ease out over 150 ms.
 
 ## [0.24.1] — 2026-11-27
 
