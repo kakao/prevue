@@ -16,6 +16,7 @@
   --gray-light-alpha-10: #818b981a;
   --gray-light-alpha-12: #818b981f;
   --gray-light-alpha-15: #818b9826;
+  --gray-light-alpha-22: #818b9838;
   --gray-dark-0: #010409;
   --gray-dark-1: #0d1117;
   --gray-dark-2: #151b23;
@@ -25,6 +26,7 @@
   --gray-dark-12: #f0f6fc;
   --gray-dark-alpha-20: #656c7633;
   --gray-dark-alpha-25: #656c7640;
+  --gray-dark-alpha-35: #656c7659;
 
   /* 원시값 — 의미 색. 파랑은 가리키기 · 조작 중에만 쓴다(D-93). */
   --blue-light: #0969da;
@@ -73,6 +75,7 @@
   --surface-container: light-dark(var(--gray-light-0), var(--gray-dark-2));
   --surface-container-high: light-dark(var(--gray-light-alpha-12), var(--gray-dark-alpha-20));
   --state-hover: light-dark(var(--gray-light-alpha-10), var(--gray-dark-alpha-20));
+  --state-pressed: light-dark(var(--gray-light-alpha-22), var(--gray-dark-alpha-35));
   --skeleton-sheen: light-dark(var(--gray-light-alpha-10), var(--gray-dark-alpha-20));
   --primary-container: light-dark(var(--gray-light-alpha-15), var(--gray-dark-alpha-25));
   --on-surface: light-dark(var(--gray-light-12), var(--gray-dark-12));
@@ -112,8 +115,8 @@
   --type-body-medium: var(--weight-regular) var(--size-14)/1.5 var(--font-sans);
   --type-body-small: var(--weight-regular) var(--size-12)/1.625 var(--font-sans);
   --type-label-large: var(--weight-medium) var(--size-14)/1.25 var(--font-sans);
-  --type-label-medium: var(--weight-medium) var(--size-12)/1.25 var(--font-sans);
-  --type-label-small: var(--weight-regular) var(--size-12)/1.25 var(--font-sans);
+  --type-label-medium: var(--weight-semibold) var(--size-12)/1.25 var(--font-sans);
+  --type-label-small: var(--weight-medium) var(--size-12)/1.25 var(--font-sans);
   --type-code: var(--weight-regular) var(--size-13)/1.5 var(--font-mono);
   --type-code-small: var(--weight-regular) var(--size-12)/1.25 var(--font-mono);
 
@@ -168,6 +171,7 @@
   /* 넘침 없는 임계 감쇠 스프링(ζ=1) — 떠 있는 카드가 자리와 높이를 한 덩어리로 옮긴다. cubic-bezier 로는 꼬리가 길게 끌리는 모양이 안 나와 linear() 로 적는다. */
   --easing-spring: linear(0, 0.056, 0.177, 0.316, 0.450, 0.567, 0.666, 0.745, 0.808, 0.856, 0.893, 0.921, 0.942, 0.958, 0.969, 0.978, 0.984, 0.988, 0.992, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 0.999, 0.999, 1);
   --motion-enter-scale: .96;
+  --motion-press-scale: .98;
   --motion-enter-shift: 8px;
   --motion-stagger: 20ms;
 
@@ -235,6 +239,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-enter-scale: 1;
+    --motion-press-scale: 1;
     --motion-enter-shift: 0px;
   }
 }

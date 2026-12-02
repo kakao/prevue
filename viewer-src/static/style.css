@@ -75,7 +75,7 @@ button { font: inherit; color: inherit; }
         font-variant-numeric: tabular-nums; }
 .pj { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: 16px; margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-4); border: 0; border-radius: var(--corner-small);
       background: transparent; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
-      transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+      transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .pj:hover, .pj[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
 /* 바탕은 글자 바깥으로 나온다(음수 여백) — 글자는 제목과 한 세로선에 선다. */
 .pj-br svg { flex: 0 0 auto; width: var(--icon-small); height: var(--icon-small); }
@@ -86,7 +86,7 @@ button { font: inherit; color: inherit; }
 .dir-path { font: var(--type-code-small); color: var(--on-surface); user-select: text; }
 .dir-act { display: flex; gap: var(--space-6); margin-top: var(--space-8); }
 .dir-act button { height: 26px; padding: 0 var(--space-12); border: 0; border-radius: var(--corner-medium); background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-medium); cursor: pointer;
-                  transition: background var(--duration-short4) var(--easing-standard); }
+                  transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .dir-act button:hover { background: var(--state-hover); }
 .dir-act button[hidden] { display: none; }
 .sheet-brand { display: flex; align-items: center; gap: var(--space-8); margin-bottom: var(--space-12); font: var(--type-label-large); color: var(--on-surface-variant); }
@@ -100,7 +100,7 @@ body.ws .app { flex-shrink: 0; }
 .back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-12) 0 var(--space-6); border: 0; border-radius: var(--corner-medium);
         background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
         transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
-                    opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
+                    opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .back:hover { color: var(--on-surface); background: var(--state-hover); }
 .back svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); }
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
@@ -170,7 +170,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 @starting-style { .panel > .dock-seg, .panel > .pn-sl { opacity: 0; } }
 .tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6); height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8);
           border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-label-large); white-space: nowrap; cursor: pointer;
-          transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+          transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .tb-btn:hover { background: var(--state-hover); }
 .tb-btn[aria-pressed="true"] { background: var(--primary-container); }
 .tb-ic { flex: 0 0 auto; width: var(--dock-icon); height: var(--dock-icon); }
@@ -207,7 +207,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .pn-fold.open .pn-body { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 .pn-pick { display: flex; flex-direction: column; gap: var(--space-16); }
 .pn-h { margin: 0 var(--space-4) var(--space-6); color: var(--on-surface-variant); font: var(--type-label-medium); }
-.pn-g { margin: var(--space-8) var(--space-8) var(--space-2); color: var(--on-surface-disabled); font: var(--type-label-small); }
+.pn-g { margin: var(--space-8) var(--space-8) var(--space-2); color: var(--on-surface-variant); font: var(--type-label-small); }
 .pn-list { display: flex; flex-direction: column; gap: var(--space-2); }
 .pn-it { display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-large); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium);
          background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); white-space: nowrap; text-align: left; cursor: pointer;
@@ -244,7 +244,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .zoom > button { display: inline-grid; place-items: center; height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium);
                  background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
                  cursor: pointer; transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard),
-                 max-width var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard); }
+                 max-width var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .zoom > button:hover { color: var(--on-surface); background: var(--state-hover); }
 .zoom > button svg { width: var(--icon-large); height: var(--icon-large); }
 .zoom .z-pct { min-width: calc(var(--control-xlarge) + var(--space-16)); color: var(--on-surface); }
@@ -291,7 +291,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 .icon-btn { display: inline-grid; place-items: center; width: var(--control-large); height: var(--control-large); padding: 0; border: 0; border-radius: var(--corner-medium);
             background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
-            transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+            transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { color: var(--on-surface); background: var(--state-hover); }
 .icon-btn svg { width: var(--icon-medium); height: var(--icon-medium); }
 .bar .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; pointer-events: none;
@@ -329,7 +329,7 @@ body.rail-on { --rail-w: var(--rail-size); }
 .rt-mod:empty { display: none; }
 /* 오른쪽 한 칸을 낡음 점과 × 가 나눠 쓴다. 칸은 늘 있어 올려도 이름 칸이 안 바뀐다. 낡음은 오류가 아니라 회색이다. */
 .rt-x { position: relative; flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center; padding: 0;
-        border: 0; border-radius: var(--corner-small); background: none; color: var(--on-surface-variant); cursor: default; }
+        border: 0; border-radius: var(--corner-small); background: none; color: var(--on-surface-variant); cursor: default; transition: scale var(--duration-short2) var(--easing-decelerate); }
 .rt-x svg { width: var(--icon-small); height: var(--icon-small); opacity: 0; transition: opacity var(--duration-short4) var(--easing-standard); }
 .rt-x::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: var(--corner-full); background: var(--on-surface-variant);
                 opacity: 0; transition: opacity var(--duration-short4) var(--easing-standard); }
@@ -341,13 +341,13 @@ body.rail-on { --rail-w: var(--rail-size); }
 .rt.leaving { pointer-events: none; }
 .rail-open { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-6); width: 100%; height: var(--control-medium); margin-top: var(--space-4); padding: 0 var(--space-4) 0 var(--space-8);
              border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); white-space: nowrap; text-align: left; cursor: pointer;
-             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .rail-open:hover, .rail-open[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
 .rail-open svg { flex: 0 0 auto; width: var(--icon-xlarge); height: var(--icon-xlarge); }
 .rail-open-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rail-all { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-6); width: 100%; height: var(--control-medium); margin-bottom: var(--space-12); padding: 0 var(--space-8);
             border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); white-space: nowrap; text-align: left; cursor: pointer;
-            transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+            transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .rail-all:hover { background: var(--state-hover); color: var(--on-surface); }
 .rail-all.on { background: var(--primary-container); color: var(--on-surface); }
 .rail-all svg { flex: 0 0 auto; width: var(--icon-xlarge); height: var(--icon-xlarge); }
@@ -483,14 +483,13 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
    진한 표시는 고른 것 · 가리킨 것에만 둔다 — 카드마다 진한 버튼이면 커서 테두리 · 가리킨 박스와 섞여 지금 고른 장이 안 읽힌다. */
 .go { flex: 0 0 auto; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--space-4); border: 0; border-radius: var(--corner-full);
       background: transparent; color: var(--on-surface-variant); font: var(--type-label-medium); cursor: pointer; white-space: nowrap;
-      transition: background var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), transform var(--duration-short2) var(--easing-decelerate); }
+      transition: background var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .go svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); }
 .go-t { display: inline-block; max-width: 0; overflow: hidden; opacity: 0;
         transition: max-width var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard), margin var(--duration-short4) var(--easing-standard); }
 .card:hover .go, .go:focus-visible { padding: 0 var(--space-8) 0 var(--space-6); background: var(--surface-container-high); color: var(--on-surface-variant); }
 .card:hover .go-t, .go:focus-visible .go-t { max-width: 80px; opacity: 1; margin-left: var(--space-4); }
 .go:hover { background: var(--state-hover); color: var(--on-surface); }
-.go:active { transform: scale(var(--motion-enter-scale)); }
 /* 움직임을 줄여 달라면 펼침은 바로 끝나고 바탕 · 글자의 페이드만 남는다 — 시간은 두어야 transitionend가 온다(tokens.css). */
 @media (prefers-reduced-motion: reduce) {
   .go { transition-property: background; }
@@ -570,7 +569,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-msg { margin: 0; padding: var(--space-8); border-radius: var(--corner-medium); background: var(--surface); color: var(--on-surface-variant); font: var(--type-body-small); }
 
 .pc-close, .pc-jump { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: var(--control-small); min-width: var(--control-small); border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface-variant); cursor: pointer;
-                      transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+                      transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .pc-jump { padding: 0 var(--space-4); font: var(--type-code-small); font-variant-numeric: tabular-nums; }
 .pc-close svg, .pc-jump svg, .pc-preview svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .pc-close:hover, .pc-jump:hover, .pc-jump[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
@@ -693,7 +692,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .cap-once:not([hidden]) + .cap-main:has(> :not(:empty)) { margin-top: var(--space-6); }
 .cap-once b { font-weight: var(--weight-semibold); }
 .cap-x { flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--corner-small);
-         background: none; color: var(--on-surface-variant); cursor: pointer; }
+         background: none; color: var(--on-surface-variant); cursor: pointer; transition: scale var(--duration-short2) var(--easing-decelerate); }
 .cap-x svg { width: var(--icon-small); height: var(--icon-small); }
 .cap-x:hover { background: var(--state-hover); color: var(--on-surface); }
 .error { color: var(--error); white-space: pre-wrap; font: var(--type-code-small); font-weight: var(--weight-medium); }
@@ -714,7 +713,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .chooser .opt:hover { background: var(--state-hover); }
 .chooser .cancel { display: block; margin: var(--space-8) 0 0 auto; height: var(--control-medium); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium);
                    background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
-                   transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+                   transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .chooser .cancel:hover { background: var(--state-hover); color: var(--on-surface); }
 
 ::view-transition-group(*) { animation-duration: var(--duration-medium2); animation-timing-function: var(--easing-standard); }
@@ -844,7 +843,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
               border-radius: var(--corner-small); box-shadow: inset 0 0 0 1px var(--outline-variant); color: var(--on-surface-variant); font: var(--type-label-small); }
 .gsheet-go { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-small); margin-right: calc(var(--space-8) * -1); padding: 0 var(--space-8);
              border: 0; border-radius: var(--corner-medium); background: none; color: var(--on-surface); font: var(--type-label-large); font-weight: var(--weight-semibold); cursor: pointer;
-             transition: background var(--duration-short4) var(--easing-standard); }
+             transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .gsheet-go svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); color: var(--on-surface-variant); transition: transform var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
 .gsheet-go:hover { background: var(--state-hover); }
 .gsheet-go:hover svg { color: var(--on-surface); transform: translateX(var(--space-4)); }
@@ -924,3 +923,6 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .orientation-pick .zoom-menu { min-width: var(--dock-slider-w); }
 .orientation-pick [aria-checked="true"] { background: var(--primary-container); }
 
+:is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .rail-open, .rail-all, .pc-close, .pc-jump, .cap-x, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {
+  background: var(--state-pressed); scale: var(--motion-press-scale);
+}
