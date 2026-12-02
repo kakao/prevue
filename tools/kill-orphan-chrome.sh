@@ -26,7 +26,7 @@ TMP="${TMP%/}"
 REAL="$(cd "$TMP" && pwd -P)"
 
 CHROME_PATH="${CHROME:-}"
-CHROME_NAME="$(basename "${CHROME_PATH:-x}" | cut -c1-15)"
+CHROME_NAME="$(basename "$CHROME_PATH" | cut -c1-15)"
 
 # 조건 셋을 만족하는 줄만 `PID 프로필` 로 찍는다.
 orphans() {
