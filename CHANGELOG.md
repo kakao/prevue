@@ -8,7 +8,7 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
-- **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:agy:prevue`. The plugin installs an MCP server for opening previews, waiting for a save and reading status; allow it with `mcp(prevue_cli/*)` so those run without agy's slow review of commands that leave the sandbox.
+- **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:agy:prevue`. The plugin installs an MCP server for opening previews, waiting for a save and reading status; allow it with `mcp(prevue_cli/*)` so those run without agy's slow review of commands that leave the sandbox. A non-interactive run (`agy -p`) needs that rule.
 - After an agy update replaces the installed copy, Prevue starts a fresh preview server instead of reusing the one the old version started.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.

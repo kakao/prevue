@@ -20,7 +20,7 @@ The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is
 
 **Run every other `prevue` command in the shell, outside the sandbox from the start** (bypass the sandbox) — `setup`, `warmup`, `start` and the rest. The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
 
-If the MCP tools are missing or a call is denied, run that command in the shell outside the sandbox instead. Then tell the person once that adding `mcp(prevue_cli/*)` to agy's Permissions Allow list makes previews faster.
+If this session has no `prevue_cli` tools, run those three commands in the shell outside the sandbox too. If a call is denied, don't work around it with the shell — tell the person to add `mcp(prevue_cli/*)` to agy's Permissions Allow list, and stop.
 <!-- /only -->
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
