@@ -30,6 +30,7 @@ export function installTooltips(mount: HTMLElement = document.body) {
   let shown: HTMLElement | null = null;
   let card: HTMLElement | null = null;
   let frame = 0;
+  let pressed: Node | null = null;
 
   const place = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -118,14 +119,17 @@ export function installTooltips(mount: HTMLElement = document.body) {
     }],
     ['pointerout', e => {
       const el = targetOf(e.target);
-      if (el && leaves(el, (e as PointerEvent).relatedTarget)) clock.unhover(el);
+      if (!el || !leaves(el, (e as PointerEvent).relatedTarget)) return;
+      if (kindOf(el) === 'card' && el.contains(doc.activeElement)) return;
+      clock.unhover(el);
     }],
     ['focusin', e => {
       const el = targetOf(e.target);
       if (!el) return;
       if (kindOf(el) === 'card') return clock.hover(el, 'card');
       describe(el);
-      if (el === e.target && el.matches(':focus-visible')) clock.hover(el, 'tip');
+      const byPointer = pressed != null && el.contains(pressed);
+      if (el === e.target && !byPointer && el.matches(':focus-visible')) clock.hover(el, 'tip');
     }],
     ['focusout', e => {
       const el = targetOf(e.target);
@@ -134,10 +138,14 @@ export function installTooltips(mount: HTMLElement = document.body) {
       clock.unhover(el);
     }],
     ['pointerdown', e => {
+      pressed = e.target instanceof Node ? e.target : null;
       if (card && e.target instanceof Node && card.contains(e.target)) return;
       clock.dismiss();
     }, { capture: true }],
-    ['keydown', e => { if ((e as KeyboardEvent).key === 'Escape' && clock.open) clock.dismiss(); }, { capture: true }],
+    ['keydown', e => {
+      pressed = null;
+      if ((e as KeyboardEvent).key === 'Escape' && clock.open) clock.dismiss();
+    }, { capture: true }],
     ['scroll', () => { if (clock.open) clock.dismiss(); }, { capture: true, passive: true }],
   ];
   for (const [type, run, options] of listeners) doc.addEventListener(type, run, options);
