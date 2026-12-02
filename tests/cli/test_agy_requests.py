@@ -25,7 +25,7 @@ class FileRequestsTest(unittest.TestCase):
         path.touch()
         return path
 
-    def respond(self, ticket, count, answer=True, identity=None, recent=None):
+    def respond(self, ticket, count, answer=True):
         pending = f"request-{ticket}-*"
         seen = []
         deadline = time.monotonic() + 1
@@ -33,14 +33,13 @@ class FileRequestsTest(unittest.TestCase):
             for ready in self.folder.glob(pending):
                 claimed = ready.with_suffix(".claimed")
                 ready.replace(claimed)
-                request = json.loads(claimed.read_text())
+                body = json.loads(claimed.read_text())["body"]
                 claimed.unlink()
-                seen.append(request["body"])
-                body = identity if request["operation"] == "identify" else request["body"]
+                seen.append(body)
                 if answer:
                     response = ready.with_name(ready.name.replace("request-", "response-", 1))
                     tmp = response.with_suffix(".tmp")
-                    tmp.write_text(json.dumps({"code": 200, "body": body, "recent": recent}))
+                    tmp.write_text(json.dumps({"code": 200, "body": body}))
                     tmp.replace(response)
             time.sleep(0.005)
         return seen
@@ -70,48 +69,6 @@ class FileRequestsTest(unittest.TestCase):
         os.utime(old, (stale, stale))
         new_ticket = "8791-20000000-0000-0000-0000-000000000002"
         self.register(new_ticket)
-        self.assertEqual(agy.registrations(self.folder), [("8791", new_ticket)])
+        self.assertEqual(agy.registrations(self.folder), {"8791": new_ticket})
         self.assertIsNone(agy.exchange(self.folder, self.ticket, "show", {}, 0.1))
         self.assertEqual(list(self.folder.glob("request-*")), [])
-
-
-    def installation(self):
-        install = self.folder / "plugin"
-        install.mkdir()
-        (install / "VERSION").write_text("1")
-        return install
-
-    def identity(self, install, port, module):
-        return {"port": port, "root": str(install), "version": "1", "module": module, "modules": [module]}
-
-    def test_restart_picks_responding_daemon_with_both_registrations_fresh(self):
-        install = self.installation()
-        new_ticket = "8791-00000000-0000-0000-0000-000000000000"
-        self.register(new_ticket)
-        with ThreadPoolExecutor() as pool:
-            worker = pool.submit(self.respond, new_ticket, 1, True, self.identity(install, 8791, ":app"))
-            port, ticket, _ = agy.discover(self.folder, install, ":app", "", 0.3)
-            self.assertEqual((port, ticket), ("8791", new_ticket))
-            self.assertEqual(worker.result(), [{}])
-
-    def test_wait_does_not_select_another_app_when_target_is_unconfirmed(self):
-        install = self.installation()
-        reported = "8792-00000000-0000-0000-0000-000000000000"
-        self.register(reported)
-        with ThreadPoolExecutor() as pool:
-            worker = pool.submit(self.respond, reported, 1, True, self.identity(install, 8792, ":other"), 8791)
-            with self.assertRaises(agy.IncompleteDiscovery):
-                agy.discover(self.folder, install, "", "", 0.3)
-            self.assertEqual(worker.result(), [{}])
-
-    def test_selection_uses_identification_without_waiting_for_full_status(self):
-        install = self.installation()
-        recent = "8792-00000000-0000-0000-0000-000000000000"
-        self.register(recent)
-        with ThreadPoolExecutor() as pool:
-            first = pool.submit(self.respond, self.ticket, 1, True, self.identity(install, 8791, ":app"), 8792)
-            second = pool.submit(self.respond, recent, 1, True, self.identity(install, 8792, ":other"), 8792)
-            port, ticket, _ = agy.discover(self.folder, install, "", "", 0.3)
-            self.assertEqual((port, ticket), ("8792", recent))
-            self.assertEqual(first.result(), [{}])
-            self.assertEqual(second.result(), [{}])

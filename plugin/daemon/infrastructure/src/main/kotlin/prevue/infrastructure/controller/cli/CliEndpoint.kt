@@ -5,6 +5,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import java.io.File
+import prevue.application.domain.model.BoardView
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.FocusResult
 import prevue.application.domain.model.ShowResult
@@ -79,35 +80,28 @@ public class CliEndpoint @Inject internal constructor(
         return true
     }
 
-    internal suspend fun repositoryCommand(
-        operation: String, body: Map<String, Any?>, resolveFile: (File) -> File?,
-    ): CliReply = when (operation) {
-        "show" -> show(body, resolveFile)
-        "identify" -> CliReply(200, daemonIdentity())
+    internal suspend fun repositoryCommand(operation: String, body: Map<String, Any?>): CliReply = when (operation) {
+        "show" -> show(body)
         "wait" -> await(body)
         "status" -> readStatus()
         else -> error("Unknown preview command: $operation")
     }
 
-    private fun daemonLocation() = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
-
-    private fun daemonIdentity(): Map<String, Any?> {
-        val module = status.module()
-        return daemonLocation() + mapOf("module" to module.module, "modules" to module.modules, "variant" to module.variant)
-    }
-
     private suspend fun readStatus(): CliReply {
+        val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
         tabs.catchUp("status")
-        return CliReply(200, status.read().toJson() + observed.observed() + daemonLocation())
+        return CliReply(200, status.read().toJson() + observed.observed() + where)
     }
 
-    private suspend fun show(b: Map<String, Any?>, resolveFile: (File) -> File? = { it }): CliReply {
+    private suspend fun show(b: Map<String, Any?>): CliReply {
         val target = b.string("target") ?: b.string("file") ?: b.string("fqn") ?: error("target(파일 경로 또는 FQN)이 필요하다")
-        val r = tabs.openPreview(target, (b["index"] as? Number)?.toInt(), b.map("params"), b.string("by") ?: "http", resolveFile = resolveFile)
-        val board = status.board()?.takeUnless { status.interactive() }
+        val (r, board) = openWithBoard(target, (b["index"] as? Number)?.toInt(), b.map("params"), b.string("by") ?: "http")
         val previews = board?.previews?.map { it.toJson() } ?: emptyList()
         return CliReply(okOr422(r.ok), r.toJson() + mapOf("board" to board?.toJson(), "previews" to previews))
     }
+
+    private suspend fun openWithBoard(target: String, index: Int?, params: Map<String, String>, by: String): Pair<ShowResult, BoardView?> =
+        tabs.openPreview(target, index, params, by) to status.board()?.takeUnless { status.interactive() }
 
     private suspend fun close(ex: HttpExchange) {
         val b = ex.body()

@@ -150,7 +150,7 @@ agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code, `$prevue:prevue` in Codex, `/prevue:agy:prevue` in agy.
 To run `show`, `wait`, and `status` in the agy sandbox, run the installed Prevue executable with `paths --agy` in your target repository. In your terminal, create the printed directory using `mkdir -m 700 -p "<printed path>"`. Add `write_file(<printed absolute path>)` to the project's [Antigravity Permissions Allow list](https://antigravity.google/docs/permissions). If a preview server was already running, stop it and show the preview again.
 
-Grant this permission only for projects you trust. The preview server compiles and renders their preview code outside the sandbox. The agent also runs build setup and preview server startup outside the sandbox. Without the directory permission, Prevue can still run outside the sandbox using agy's normal approval flow.
+The agent runs the build setup and preview server startup outside the sandbox. Without the directory permission, Prevue can still run outside the sandbox using agy's normal approval flow.
 
 ```
 Show the Previews in ForYouScreen.kt

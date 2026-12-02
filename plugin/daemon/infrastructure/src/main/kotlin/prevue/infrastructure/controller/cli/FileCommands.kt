@@ -143,8 +143,8 @@ internal class FileCommands(
             val received = request.getOrThrow()
             val operation = received.string("operation").orEmpty()
             val body = projectBody(operation, received["body"].asObject())
-            if (operation != "identify") activity()
-            endpoint.repositoryCommand(operation, body, ::canonicalProjectFile).also {
+            activity()
+            endpoint.repositoryCommand(operation, body).also {
                 if (operation == "show" && it.code == 200) updateRecent()
             }
         }.getOrElse { CliReply(422, mapOf("ok" to false, "error" to (it.message ?: "Invalid preview request"))) }
@@ -171,12 +171,13 @@ internal class FileCommands(
     }
 
     private fun projectBody(operation: String, body: Map<String, Any?>): Map<String, Any?> = when (operation) {
-        "identify", "status" -> emptyMap()
+        "status" -> emptyMap()
         "show" -> {
             val target = requireNotNull(body.string("target"))
             require(target.length <= 4096)
-            if (File(target).isAbsolute || '/' in target || target.endsWith(".kt")) {
-                body + ("target" to projectFile(target))
+            val file = target.substringBefore('#')
+            if (File(file).isAbsolute || '/' in file || file.endsWith(".kt")) {
+                body + ("target" to (projectFile(file) + target.removePrefix(file)))
             } else {
                 body
             }
@@ -190,12 +191,11 @@ internal class FileCommands(
     }
 
     private fun projectFile(value: String): String {
-        val source = requireNotNull(project).resolve(value).toFile()
-        return requireNotNull(canonicalProjectFile(source)) { "The preview file must be inside this project" }.path
+        val base = requireNotNull(project)
+        val file = base.resolve(value).toFile().canonicalFile.toPath()
+        require(file.startsWith(base) && file.toString().endsWith(".kt")) { "The preview file must be inside this project" }
+        return file.toString()
     }
-
-    private fun canonicalProjectFile(file: File): File? =
-        file.canonicalFile.takeIf { it.extension == "kt" && it.toPath().startsWith(requireNotNull(project)) }
 }
 
 private const val MAX_IN_FLIGHT = 16
