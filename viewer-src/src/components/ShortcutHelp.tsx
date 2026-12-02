@@ -6,7 +6,7 @@ import type { ShortcutGroup } from '../shortcuts';
 // 단축키 도움말. 내용은 단축키 표가 채운다 — 디스패치와 같은 표라 둘이 어긋나지 않는다.
 // 열림은 이 값 하나가 정한다. hidden · .on 은 전환 때문에 늦게 바뀌어(뒤에 있는 탭은 타이머가 더 늦다) 판정에 쓰지 않는다.
 let helpIsOpen = false, lastFocus: HTMLElement | null = null;
-let parts: { scrim: HTMLElement; sheet: HTMLElement } | null = null;
+let parts: { scrim: HTMLDialogElement; sheet: HTMLElement } | null = null;
 let button: HTMLElement | null = null;
 export const helpOpen = () => helpIsOpen;
 
@@ -20,15 +20,24 @@ export function toggleHelp(on = !helpIsOpen, byKey = false) {
   if (on && !helpIsOpen) lastFocus = byKey && document.activeElement !== document.body ? document.activeElement as HTMLElement : null;
   helpIsOpen = on;
   if (on) {
-    scrim.hidden = false;
+    if (!scrim.open) scrim.showModal();
     requestAnimationFrame(() => { if (helpIsOpen) { scrim.classList.add('on'); sheet.focus({ preventScroll: true }); } });
   } else {
     scrim.classList.remove('on');
-    // 사라지는 전환이 끝난 뒤 뺀다 — hidden 을 바로 걸면 페이드가 없다.
-    setTimeout(() => { if (!helpIsOpen) scrim.hidden = true; }, 220);
+    const returnFocus = lastFocus;
     if (scrim.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    if (lastFocus && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
+    if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
     lastFocus = null;
+    // 사라지는 전환이 끝난 뒤 닫는다 — close() 를 바로 부르면 페이드가 없다.
+    // close() 는 showModal() 때의 포커스를 복원하므로 마우스로 열었을 때는 되막는다(D-63).
+    setTimeout(() => {
+      if (helpIsOpen || !scrim.open) return;
+      const active = document.activeElement;
+      scrim.close();
+      if (!returnFocus && document.activeElement !== active && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }, 220);
   }
   button?.setAttribute('aria-expanded', String(on));
 }
@@ -38,14 +47,17 @@ export const ShortcutHelp = memo(function ShortcutHelp({ table, logo = 'prevue.s
   const { element, place } = useHost(host);
   const sheet = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!element || !sheet.current) return;
+    if (!(element instanceof HTMLDialogElement) || !sheet.current) return;
+    element.setAttribute('aria-labelledby', 'helpTitle');
     parts = { scrim: element, sheet: sheet.current };
     const outside = (e: MouseEvent) => { if (e.target === element) toggleHelp(false); };
+    const cancel = (e: Event) => { e.preventDefault(); toggleHelp(false); };
     element.addEventListener('click', outside);
-    return () => { element.removeEventListener('click', outside); parts = null; };
+    element.addEventListener('cancel', cancel);
+    return () => { element.removeEventListener('click', outside); element.removeEventListener('cancel', cancel); parts = null; };
   }, [element]);
 
-  const body = <div className="sheet" ref={sheet} role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabIndex={-1}>
+  const body = <div className="sheet" ref={sheet} tabIndex={-1}>
     <div className="sheet-brand"><img src={logo} alt="" />Prevue</div>
     <h2 id="helpTitle">{phrase('help.title')}</h2>
     <div className="sheet-body">{table.map(g => [
@@ -57,7 +69,7 @@ export const ShortcutHelp = memo(function ShortcutHelp({ table, logo = 'prevue.s
       ])}</dl>,
     ])}</div>
   </div>;
-  return place(body, (ref, children) => <div className="scrim" id="help" ref={ref} hidden>{children}</div>);
+  return place(body, (ref, children) => <dialog className="scrim" id="help" ref={ref}>{children}</dialog>);
 });
 
 /** 헤더 오른쪽의 `?` — 도움말을 여닫는다. */

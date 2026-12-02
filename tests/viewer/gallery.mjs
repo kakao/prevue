@@ -160,7 +160,7 @@ try {
   await evaluate(watchFrames);
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
   await until(sheetUp);
-  await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('.gsheet[role=dialog][aria-modal=true]').getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
+  await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('dialog.gsheet-layer:modal')?.getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
   ok(opened.length === openedBefore, '시트를 여는 것만으로는 파일을 열지 않는다');
   await check(`getComputedStyle(document.documentElement).overflow==='hidden' && document.documentElement.style.scrollbarGutter==='stable'`, '시트가 열린 동안 뒤 스크롤을 잠근다');
   await check(`document.activeElement?.classList.contains('gsheet-go')`, '포커스는 「보드에서 보기」');
@@ -174,7 +174,7 @@ try {
   const stayed = [];
   for (let i = 0; i < 6; i++) { await key('Tab'); stayed.push(await evaluate(`!!document.activeElement?.closest('.gsheet')`)); }
   ok(stayed.every(x => x === true), 'Tab 이 시트 밖으로 나가지 않는다');
-  await check(`!!document.querySelector('#rail').closest('[inert]') && !!document.querySelector('#bar').closest('[inert]') && !document.querySelector('.gsheet').closest('[inert]')`, '시트가 떠 있는 동안 헤더 · 레일은 막힌다');
+  await check(`document.querySelector('dialog.gsheet-layer')?.matches(':modal') && document.elementFromPoint(20, 20)?.closest('dialog')===document.querySelector('dialog.gsheet-layer')`, '시트가 떠 있는 동안 바깥 헤더 · 레일은 최상위 모달 뒤로 막힌다');
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
   await pause(200);
   await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
@@ -240,7 +240,7 @@ try {
   await until(sheetGone);
   await pause(300);
   ok(opened.length === openedBeforeClosing && await evaluate(`document.querySelector('#galleryView').hidden===false`), '닫히는 중에 누른 Enter 는 보드를 열지 않는다');
-  await check(`!document.querySelector('[data-sheet-inert]') && !document.querySelector('#rail').closest('[inert]')`, '닫으면 바깥 막음이 풀린다');
+  await check(`!document.querySelector('dialog.gsheet-layer:modal') && document.elementFromPoint(20, 20)?.closest('#bar')===document.querySelector('#bar')`, '닫으면 바깥 막음이 풀린다');
 
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
   await until(sheetUp);
@@ -259,9 +259,12 @@ try {
   ok(true, '레일의 지금 탭을 누르면 보드로');
 
   await key('?', 'Slash');
-  await until(`document.querySelector('#help').hidden===false`);
+  await until(`document.querySelector('#help').open`);
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
+  await pause(150);
+  await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '도움말이 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   await key('Escape');
-  await until(`document.querySelector('#help').hidden`);
+  await until(`!document.querySelector('#help').open`);
   await check(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false`, 'Esc 는 떠 있는 층(도움말)을 먼저 닫는다');
   await key('Escape');
   await until(`document.querySelector('#galleryView').hidden===false`);
