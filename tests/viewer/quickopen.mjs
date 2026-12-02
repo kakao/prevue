@@ -8,7 +8,7 @@ import { openChrome, pause } from './browser.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const state = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 state.selection = null;
-const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app', mtime: 1, previews: [] }];
+const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app:impl', mtime: 1, previews: [] }];
 const streams = new Set();
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -68,6 +68,7 @@ try {
     await until(`document.querySelector('#qoSheet').getBoundingClientRect().height>0 && document.querySelector('#qoIn .qo-row')`);
     await check(`document.activeElement.id==='q' && document.querySelector('#q').checkVisibility()`, `${selector} 실제 클릭으로 검색 입력에 포커스`);
     await check(`document.querySelector('#qoIn .qo-row').checkVisibility()`, `${selector} 검색 결과 표시`);
+    await check(`document.querySelector('#qoIn .qo-mod').textContent==='app'`, '모듈은 갤러리처럼 끝의 impl 을 뗀다');
     await key('Escape');
     await until(`document.querySelector('#qoSheet').hidden`);
   }

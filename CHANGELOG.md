@@ -16,6 +16,8 @@ Only changes users can see go here.
 - Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.
 - **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
 - `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
+- Quick open now shows module names the way the gallery does, without a trailing `impl` or `api`.
+- **Popovers and menus now close in 150 ms instead of 200 ms**, and open on a curve that starts fast — the status and folder popovers, the zoom and size menus, and the candidate chooser.
 
 ## [0.24.1] — 2026-11-27
 
