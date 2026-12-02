@@ -18,7 +18,7 @@ import { openFile, requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DAEMONLESS = [['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
-const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['tooltip'], ['system-bars', '--smoke']];
+const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['tooltip'], ['system-bars', '--smoke']];
 const OWN_CHECKOUT_ONLY = ['system-bars'];
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
 
@@ -129,11 +129,15 @@ if (extracted) {
   baseName = `${ref}(${sha.slice(0, 7)})`;
   const served = viewer && await proxy(join(dir, 'plugin/viewer'), viewer);
   try {
-    const inputExists = await stat(join(dir, 'tests/viewer/input.mjs')).then(() => true, error => {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    });
-    base = await suite('ref', dir, served?.url, inputExists ? OWN_CHECKOUT_ONLY : [...OWN_CHECKOUT_ONLY, 'input']);
+    const missing = [];
+    for (const [name] of tests) {
+      const exists = await stat(join(dir, 'tests/viewer', `${name}.mjs`)).then(() => true, error => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      });
+      if (!exists) missing.push(name);
+    }
+    base = await suite('ref', dir, served?.url, [...OWN_CHECKOUT_ONLY, ...missing]);
   } finally {
     served?.close();
     if (viewer) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
