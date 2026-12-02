@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { requireDaemon, toBoard } from "./daemon.mjs";
-import { openChrome, pause } from "./browser.mjs";
+import { openChrome, pause, tokenValue } from "./browser.mjs";
 
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
@@ -75,23 +75,31 @@ try {
   await openMenu();
   await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().bottom<=document.querySelector('#pnSum').getBoundingClientRect().top`, "메뉴는 독 위로 열린다");
   {
-    const shadeOf = selector => evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);
-      const alpha=c=>{const m=c.match(/rgba?\\(([^)]+)\\)/);if(!m)return 0;const p=m[1].split(/[ ,\\/]+/).filter(Boolean);return p.length>3?+p[3]:1};
-      const first=v=>(v.match(/rgba?\\([^)]+\\)/g)||[]).slice(0,1);
-      const layers=[s.backgroundColor,...first(s.backgroundImage),...(s.boxShadow.includes('inset')?first(s.boxShadow):[])];
-      return {hover:el.matches(':hover'),a:1-layers.reduce((k,c)=>k*(1-alpha(c)),1)}})()`);
+    const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
+    const shadeOf = async selector => {
+      const s = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);return {hover:el.matches(':hover'),bg:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow}})()`);
+      const first = v => (v.match(/rgba?\([^)]+\)/g) || []).slice(0, 1);
+      const layers = [s.bg, ...first(s.image), ...(s.shadow.includes("inset") ? first(s.shadow) : [])];
+      return { hover: s.hover, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
+    };
+    const settled = (selector, hover) => until(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el.matches(':hover')===${hover} && el.getAnimations().length===0})()`);
     const hoverAt = async selector => {
       const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await pause(300);
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await settled(selector, true);
       return shadeOf(selector);
     };
     const on = `#pnPick .pn-it[aria-checked="true"]`, off = `#pnPick .pn-it[aria-checked="false"]`;
     const onHover = await hoverAt(on), offHover = await hoverAt(off);
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await pause(300);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
     const rest = await shadeOf(on), restAlpha = rest.a;
+    const picked = alpha(await evaluate(tokenValue("background-color", "--primary-container")));
+    const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
+    const near = (a, b) => Math.abs(a - b) < 0.01;
+    assert(hover > 0 && picked > 0, `호버 · 고른 칸 토큰을 읽었다: ${hover} · ${picked}`);
     assert(onHover.hover && offHover.hover && !rest.hover, "호버 이동이 칸에 닿고 떠난다");
-    assert(onHover.a > restAlpha + 0.04, `고른 칸 호버는 쉴 때보다 진하다: 쉼 ${restAlpha} → 호버 ${onHover.a}`);
-    assert(Math.abs(offHover.a - onHover.a) > 0.05, `고른 칸 호버와 고르지 않은 칸 호버는 다르다: ${onHover.a} · ${offHover.a}`);
+    assert(near(restAlpha, picked), `고른 칸은 --primary-container: ${restAlpha} · ${picked}`);
+    assert(near(offHover.a, hover), `고르지 않은 칸 호버는 --state-hover: ${offHover.a} · ${hover}`);
+    assert(near(onHover.a, 1 - (1 - picked) * (1 - hover)), `고른 칸 호버는 --primary-container 위에 --state-hover: 쉼 ${restAlpha} → 호버 ${onHover.a}`);
     console.log(`통과 ${++checked}: 고른 칸도 호버에 반응한다(쉼 ${restAlpha.toFixed(3)} → 호버 ${onHover.a.toFixed(3)}, 고르지 않은 칸 호버 ${offHover.a.toFixed(3)})`);
   }
   // 기기 묶음은 제품 라인(label 첫 단어)이고, 칸 이름은 그 묶음 이름을 되풀이하지 않는다 — 전체 이름은 툴팁이다.
@@ -145,7 +153,7 @@ try {
   await beginFoldProbe();
   await click("#dcFold"); await until(`__store.st.focus.size.folded && !document.querySelector('#stage').classList.contains('resize-hidden')`);
   await endFoldProbe("Fold8 portrait");
-  // 장면이 쉬어도 치수 숫자는 420ms 굴러간다 — 다 굴러간 값을 읽는다
+  // 장면이 쉬어도 치수 숫자는 잠시 굴러간다 — 다 굴러간 값을 읽는다
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
   await check(`__store.st.focus.size.orientation==='landscape-right' && document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`, "펼친 세로를 접으면 손에 든 회전을 이어 커버 가로 오른쪽 · 치수 갱신");
   await check(`document.querySelector('#dcFold').dataset.folded==='true' && document.querySelector('#dcFold').getAttribute('aria-label')==='Unfold' && document.querySelector('#dcFold').dataset.tip==='Unfold' && document.querySelector('#dcFold .unfold-ic').getBoundingClientRect().width>0 && document.querySelector('#dcFold .fold-ic').closest('svg').getBoundingClientRect().width===0 && document.querySelector('#dcFold').getBoundingClientRect().width===document.querySelector('#dcHinge').getBoundingClientRect().width`, "접은 기기의 접기 버튼은 펼치기 그림과 이름");

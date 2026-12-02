@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireDaemon } from "./daemon.mjs";
-import { openChrome, pause } from "./browser.mjs";
+import { openChrome, pause, tokenValue } from "./browser.mjs";
 
 // 실제 픽스처의 첫 프레임을 지연시켜 준비 전후 배치와 입력을 검사한다.
 const viewer = process.argv[2];
@@ -107,7 +107,9 @@ try {
   await check(`!document.querySelector('.morph') && getComputedStyle(document.querySelector('#stage')).visibility==='visible'`, "첫 프레임이 오면 자리 표시가 걷히고 실제 스트림");
   await check(`__frames.length>10 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5))`, "모프가 닿은 뒤 캔버스와 피커의 위치·크기 고정");
   await check(`document.querySelector('#workspaceLoading').hidden && !document.querySelector('#rlW').disabled && __arrivals.length===0`, "준비 완료 시 자리 표시 틀만 흐려지고 조작 활성화");
-  await check(`__transitions.length>0 && __transitions.every(t=>!t.hero && t.workspace && t.duration==='0.125s')`, "이미지 Hero 없이 바탕은 125ms 페이드");
+  const fade = await evaluate(tokenValue("animation-duration", "--duration-short3"));
+  assert(parseFloat(fade) > 0, `--duration-short3 를 읽지 못했다: ${fade}`);
+  await check(`__transitions.length>0 && __transitions.every(t=>!t.hero && t.workspace && t.duration===${JSON.stringify(fade)})`, "이미지 Hero 없이 바탕은 --duration-short3 페이드");
   const point = await evaluate(`fetch('/viewer/catchup',{method:'POST'}).then(r=>r.json()).then(d=>fetch(d.treeUrl)).then(r=>r.json()).then(d=>{const ns=[];const walk=xs=>xs.forEach(n=>{if(n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52)ns.push(n);walk(n.children||[])});walk(d.composeViewInfo);const n=ns.sort((a,b)=>a.bounds[0]-b.bounds[0])[1].bounds,img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})`);
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
   await pause(650);
@@ -130,7 +132,7 @@ try {
   assert(flying.length > 5 && near(flying[0].m, out.out[firstFly - 1].st, 1.5) && near(flying.at(-1).m, out.card), `캔버스 틀이 카드 틀로 줄어듦 ${flying.length} ${flying[0]?.m} ${out.out[firstFly - 1]?.st} ${flying.at(-1)?.m} ${out.card}`);
   console.log(`통과 ${++checked}: 장식이 먼저 물러나고 틀이 카드로 줄어듦`);
   await check(`!document.querySelector('.card[data-i="0"].returned') && !document.querySelector('.morph') && getComputedStyle(document.querySelector('.card[data-i="0"] .cstage')).visibility==='visible' && Math.abs(scrollY-__boardScroll)<2 && __store.st.focus===null`, "화면 안 카드로는 링 없이 모프만 하고 보드·스크롤 유지");
-  await check(`__transitions.every(t=>!t.hero && t.duration==='0.125s') && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
+  await check(`__transitions.every(t=>!t.hero && t.duration===${JSON.stringify(fade)}) && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
   // 에이전트가 CLI로 켠 카드가 화면 밖이면 날아갈 곳이 안 보인다 — 페이드와 링으로 대신한다.
   const far = await evaluate(`(()=>{const cs=[...document.querySelectorAll('.card')];const off=c=>{const r=c.querySelector('.cstage').getBoundingClientRect();return r.bottom<0||r.top>innerHeight};
     let c=cs.find(off);if(!c){const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('#boardView').prepend(sp);scrollTo(0,0);c=cs.find(off)}window.__farScroll=scrollY;return c?Number(c.dataset.i):-1})()`);
@@ -198,7 +200,7 @@ try {
   await check(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failed)}) && !document.querySelector('#back').disabled`, "첫 프레임 실패를 표시하고 복귀 가능");
   await exit();
   // 헤더가 아직 들어오지 않은 동안(모프 70% 전)에도 esc · 브라우저 뒤로 가기는 바로 나간다.
-  // 창이 385ms 라 CDP 왕복으로 겨누지 않고 페이지 안에서 기다렸다 바로 누르며, 누른 순간 헤더가 숨어 있었는지 적는다.
+  // 창이 짧아 CDP 왕복으로 겨누지 않고 페이지 안에서 기다렸다 바로 누르며, 누른 순간 헤더가 숨어 있었는지 적는다.
   for (const [name, leave] of [["esc", `dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}))`], ["브라우저 뒤로 가기", `history.back()`]]) {
     const before = await evaluate(`__exits`);
     const hidden = await evaluate(`new Promise(done=>{document.querySelector('.card .go').click();const t0=performance.now();
