@@ -24,6 +24,13 @@ prevue:
   FileLength:
     active: true
 
+prevue-naming:
+  active: true
+  includes: ['**/src/main/**', '**/src/bridge/**', '**/src/test/**', '**/src/integrationTest/**']
+  MeaninglessName:
+    active: true
+    forbiddenNames: [data, info, tmp, temp, obj, stuff, thing, foo, bar, baz, cnt, idx, num, ctx, mgr, buf, ret, res, str, arr, lst]
+
 complexity:
   active: true
   LongMethod:

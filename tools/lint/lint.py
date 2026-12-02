@@ -92,6 +92,8 @@ KOTLIN_SOURCE_RULES = {
     "FileLength": "kotlin/file-length",
 }
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
+NAME_RULES = {"MeaninglessName": "name/meaningless"}
+NAME_BASELINE = "tools/lint/name-baseline.txt"
 # 심은 위반은 detektMain 의 baseline · excludes 를 타지 않는 전용 태스크에서 검사한다
 SEED_TASK = ":application:detektLayerSeeds"
 SEED_REPORT = "%s/%s/application/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
@@ -178,10 +180,10 @@ def detekt_findings(gradle_args):
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
         raise Unrunnable("detekt 를 못 돌렸다 (%s)\n%s%s" % (" ".join(cmd), tail, detekt_hint(r.stdout + r.stderr, "--offline" in gradle_args)))
     found = [f for report in DETEKT_REPORTS for f in report_findings(report)]
-    found += [f for report in tests for f in report_findings(report) if f.source == TEST_ONLY]
-    found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES]
+    found += [f for report in tests for f in report_findings(report) if f.source == TEST_ONLY or f.source in NAME_RULES]
+    found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
     check_no_stray_seeds(found)
-    seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES]
+    seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
     check_seeds(seed_expectations(), seeded)
     return found
 
@@ -208,7 +210,7 @@ def report_findings(report):
         path = os.path.relpath(name if os.path.isabs(name) else os.path.join(PLUGIN, name))
         for e in file_el.iter("error"):
             name = e.get("source", "").split(".")[-1]
-            rule = BASELINED.get(name) or KOTLIN_SOURCE_RULES.get(name) or layer_rule(name) or DETEKT_GROUPS.get(name, "detekt/" + name)
+            rule = BASELINED.get(name) or NAME_RULES.get(name) or KOTLIN_SOURCE_RULES.get(name) or layer_rule(name) or DETEKT_GROUPS.get(name, "detekt/" + name)
             line = int(e.get("line", "1"))
             advice = e.get("message", "").strip()
             if rule in DETEKT_ADVICE:
@@ -220,7 +222,7 @@ def report_findings(report):
 def check_seeds(expected, seeded):
     """판 올리기로 규칙이 죽거나 과잉 검출하면 종료 2로 멈춘다."""
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
-        bare = (layer_branches(f.read()) | set(KOTLIN_SOURCE_RULES)) - {rule for _, _, rule in expected}
+        bare = (layer_branches(f.read()) | set(KOTLIN_SOURCE_RULES) | set(NAME_RULES)) - {rule for _, _, rule in expected}
     if bare:
         raise Unrunnable("심은 위반이 없는 규칙 — %s 에 `// 잡는다 <규칙 이름/갈래>` 줄을 함께 둔다: %s" % (LAYER_SEEDS, ", ".join(sorted(bare))))
     if expected and not seeded:
@@ -303,23 +305,24 @@ def empty_includes(config, paths, test_paths=()):
     return found
 
 
-def read_baseline(text):
+def read_baseline(text, baseline_path=BASELINE, rules=None):
     """기준선 본문에서 {(경로, 규칙): (개수, 줄)} — 한 줄이 `<경로>  <규칙>  <개수>` 다. # 줄과 빈 줄은 건너뛴다."""
+    rules = sorted(rules or BASELINED.values())
     out = {}
     for n, line in enumerate(text.split("\n"), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         parts = line.split()
-        if len(parts) != 3 or parts[1] not in BASELINED.values() or not parts[2].isdigit() or int(parts[2]) < 1:
-            raise Unrunnable("%s:%d 를 못 읽는다 — `<경로>  <%s>  <1 이상의 개수>` 로 쓴다" % (BASELINE, n, "|".join(BASELINED.values())))
+        if len(parts) != 3 or parts[1] not in rules or not parts[2].isdigit() or int(parts[2]) < 1:
+            raise Unrunnable("%s:%d 를 못 읽는다 — `<경로>  <%s>  <1 이상의 개수>` 로 쓴다" % (baseline_path, n, "|".join(rules)))
         if (parts[0], parts[1]) in out:
-            raise Unrunnable("%s:%d — %s %s 가 두 번 있다" % (BASELINE, n, parts[0], parts[1]))
+            raise Unrunnable("%s:%d — %s %s 가 두 번 있다" % (baseline_path, n, parts[0], parts[1]))
         out[(parts[0], parts[1])] = (int(parts[2]), n)
     return out
 
 
-def apply_baseline(findings, baseline):
-    kept = set(BASELINED.values())
+def apply_baseline(findings, baseline, baseline_path=BASELINE, rules=None):
+    kept = set(rules or BASELINED.values())
     found = Counter((f.path, f.rule) for f in findings if f.rule in kept)
     out = [f for f in findings if f.rule not in kept]
     for f in findings:
@@ -328,7 +331,7 @@ def apply_baseline(findings, baseline):
             out.append(Finding(f.path, f.line, f.rule, "%s (기준선 %d곳, 지금 %d곳)" % (f.advice, baseline.get(key, (0, 0))[0], found[key]), f.source))
     for (path, rule), (count, line) in sorted(baseline.items()):
         if found[(path, rule)] < count:
-            out.append(Finding(BASELINE, line, rule, "기준선보다 줄었다 — %s 를 %d 로 고친다(0 이면 줄을 지운다)" % (path, found[(path, rule)])))
+            out.append(Finding(baseline_path, line, rule, "기준선보다 줄었다 — %s 를 %d 로 고친다(0 이면 줄을 지운다)" % (path, found[(path, rule)])))
     return out
 
 
@@ -443,7 +446,11 @@ def main(argv):
         findings.extend(empty_includes(f.read(), list(srcs), test_sources()))
     with open(BASELINE, encoding="utf-8") as f:
         baseline = read_baseline(f.read())
-    findings.extend(apply_baseline(detekt_findings((["--no-daemon"] if ci else []) + ([] if args.online or ci else ["--offline"])), baseline))
+    names = set(NAME_RULES.values())
+    with open(NAME_BASELINE, encoding="utf-8") as f:
+        name_baseline = read_baseline(f.read(), NAME_BASELINE, names)
+    detekt = apply_baseline(detekt_findings((["--no-daemon"] if ci else []) + ([] if args.online or ci else ["--offline"])), baseline)
+    findings.extend(apply_baseline(detekt, name_baseline, NAME_BASELINE, names))
 
     changed = changed_lines(base)
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *(ROOTS + OLD_ROOTS)))
@@ -452,7 +459,7 @@ def main(argv):
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))
     groups = Counter(f.rule.split("/")[0] for f in findings)
-    order = ["kotlin", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer", "doc"]
+    order = ["kotlin", "name", "metric", "dead", "layer", "clock", "coroutine", "test", "comment", "viewer", "doc"]
     parts = " · ".join("%s %d" % (g, groups[g]) for g in sorted(groups, key=lambda g: (order.index(g) if g in order else len(order), g)))
     print("──")
     print("위반 %d%s (기준 %s)" % (len(findings), " (%s)" % parts if parts else "", args.base))

@@ -44,6 +44,17 @@ class Baseline(unittest.TestCase):
             with self.assertRaises(lint.Unrunnable):
                 lint.read_baseline(bad)
 
+    def test_이름_기준선은_이름_갈래만_받고_따로_견준다(self):
+        name, names = "name/meaningless", {"name/meaningless"}
+        text = "%s  %s  1\n" % (LIVE, name)
+        judged_names = lint.apply_baseline(found(LIVE, name, 4, 8) + found(LIVE, CLOCK, 2), lint.read_baseline(text, lint.NAME_BASELINE, names),
+                                           lint.NAME_BASELINE, names)
+        self.assertEqual([(LIVE, 2, CLOCK), (LIVE, 4, name), (LIVE, 8, name)], sorted((f.path, f.line, f.rule) for f in judged_names))
+        shrunk = lint.apply_baseline([], lint.read_baseline(text, lint.NAME_BASELINE, names), lint.NAME_BASELINE, names)
+        self.assertEqual([(lint.NAME_BASELINE, 1, name)], [(f.path, f.line, f.rule) for f in shrunk])
+        with self.assertRaises(lint.Unrunnable):
+            lint.read_baseline("%s  %s  1\n" % (LIVE, CLOCK), lint.NAME_BASELINE, names)
+
 
 if __name__ == "__main__":
     unittest.main()
