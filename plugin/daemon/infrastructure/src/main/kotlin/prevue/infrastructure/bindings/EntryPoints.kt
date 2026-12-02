@@ -23,7 +23,6 @@ public class TargetRepo(
     internal val app: () -> Pair<String?, ByteArray?> = { null to null },
     internal val branch: (() -> String?)? = null,
     internal val reveal: (() -> Unit)? = null,
-    internal val root: File? = null,
 )
 
 public class EntryHooks(

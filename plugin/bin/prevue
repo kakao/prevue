@@ -7,8 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$ROOT/daemon/daemon/build/prevue-env"
 # 로그와 pid 는 플러그인 밖에 둔다. 플러그인 경로에는 버전이 박혀 있어, 안에 두면 판올림한 순간
 # 떠 있는 데몬의 흔적을 잃는다 — prevue log 도 못 찾고, 어느 데몬이 살아 있는지도 모르게 된다.
-STATE_HOME="${PREVUE_HOME:-$HOME/.prevue}"
-DAEMON_DIR="$STATE_HOME/daemons"
+DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
 
 # PREVUE_PORT_BASE 는 테스트가 이 머신에 떠 있는 데몬의 대역을 피하려고 준다.
 PORT_BASE="${PREVUE_PORT_BASE:-8791}"
@@ -166,17 +165,6 @@ usage() {
 
 post() {  # post <path> <json> [409 에 낼 종료 코드 — 겨냥한 줄의 노드가 여럿이면 2(D-69)]
   local res code
-  if [ -n "${AGY_TICKET:-}" ]; then
-    agy_request send "$AGY_TICKET" "${1#/}" "$2"
-    code=$?
-    [ "$code" != 3 ] && return "$code"
-    if [ "${AGY_SHOW_SENT:-0}" = 1 ]; then
-      echo '{"ok":false,"error":"The preview opened but the sandbox could not confirm the render. Run prevue status to check it."}'
-    else
-      agy_escalation
-    fi
-    return 1
-  fi
   res=$(curl -sS -m 120 -w '\n%{http_code}' -H 'Content-Type: application/json' -d "$2" "$BASE$1" 2>/dev/null) || { unreached_json; return 3; }
   code="${res##*$'\n'}"; echo "${res%$'\n'*}"
   case "$code" in 200) return 0 ;; 409) return "${3:-1}" ;; *) return 1 ;; esac
@@ -192,15 +180,6 @@ jstr() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1],ensure_ascii=
 # 무엇이 있는지 보고 무엇을 할지 정하는 일(모듈 · 변형 · 덤프 · 리소스 제공자 · doctor · Gradle 오류)은 전부 prevue_plan.py 가 한다.
 # 여기는 인자를 모아 넘기고, 자리 계산·curl·Gradle 실행만 한다 — 판정이 두 곳이면 서로 다른 답을 낸다.
 PLAN_PY="$ROOT/cli/prevue_plan.py"
-
-agy_request() {
-  local action="$1"; shift
-  python3 "$ROOT/cli/agy_requests.py" "$action" "$STATE_HOME" "$AGY_REPO" "$@"
-}
-
-agy_escalation() {
-  printf '{"ok":false,"needsEscalation":true,"error":"The agy sandbox cannot reach the preview server — run %s outside the sandbox"}\n' "$cmd"
-}
 
 # 경로는 dirname · basename · tr 을 띄우지 않고 셸 문자열로 자른다 — 저장소를 찾아 올라가는 한 단계마다 4ms 라
 # 깊은 소스 파일 하나에 60ms, warmup 한 번에 0.1초를 넘었다(실측).
@@ -632,11 +611,9 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
 fi
 
 # agy 샌드박스는 ~/.prevue · ~/.gradle · localhost 를 막아, 판정까지 가면 막힌 것을 "준비 안 됨"으로 읽고 필요 없는 승인을 묻는다.
-AGY_TICKET=""
-AGY_SHOW_SENT=0
-AGY_FILE_COMMAND=0
 if [ "${ANTIGRAVITY_AGENT:-}" = 1 ] && python3 "$ROOT/cli/prevue_plan.py" agy-sandboxed; then
-  case "$cmd" in show|wait|status) AGY_FILE_COMMAND=1 ;; *) agy_escalation; exit 1 ;; esac
+  echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the agy sandbox — run the same command again outside the sandbox\"}"
+  exit 1
 fi
 
 # setup·warmup 은 Gradle 이 ~/.gradle 에 써서 Codex 샌드박스 안에서는 늘 실패한다(~/.gradle 락 Operation not permitted, 실측).
@@ -691,25 +668,7 @@ case "$cmd" in
   stop) case "${1:-}" in --all|--mine) ;; *) RESOLVE_SEAT=1 ;; esac ;;   # --all·--mine 은 저장소를 안 가리킨다
   *) RESOLVE_SEAT=1 ;;
 esac
-if [ "${AGY_FILE_COMMAND:-0}" = 1 ]; then
-    AGY_REPO=""
-    for arg in "$@"; do
-      [ -e "$arg" ] || continue
-      AGY_REPO="$(repo_root "$arg" 2>/dev/null)" && break
-    done
-    AGY_REPO="${AGY_REPO:-$(repo_root "$PWD" 2>/dev/null)}"
-    if [ -z "$AGY_REPO" ]; then agy_escalation; exit 1; fi
-    AGY_MODULE=""
-    if [ "$cmd" = show ] && [ -f "${1:-}" ]; then
-      AGY_MODULE="$(python3 "$PLAN_PY" module "$AGY_REPO" "$1" plan 2>/dev/null)"
-    elif [ "$cmd" = wait ]; then
-      read -r AGY_MODULE _ <<<"$(target_of_args "$@")"
-    fi
-    AGY_EXPLICIT_PORT=""; [ "$PORT_GIVEN" = 1 ] && AGY_EXPLICIT_PORT="$PORT"
-    AGY_SEAT="$(agy_request discover "$ROOT" "$AGY_MODULE" "$AGY_EXPLICIT_PORT")" || { agy_escalation; exit 1; }
-    use_port "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["port"])' <<<"$AGY_SEAT")"
-    AGY_TICKET="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["ticket"])' <<<"$AGY_SEAT")"
-elif [ "${RESOLVE_SEAT:-0}" = 1 ]; then
+if [ "${RESOLVE_SEAT:-0}" = 1 ]; then
     if [ "$PORT_GIVEN" = 0 ]; then
       # 인자가 가리킨 저장소는 그대로 따른다. cwd 는 약한 단서라, 거기 데몬이 실제로 살 때만 쓴다 —
       # 에이전트의 작업 디렉터리가 대상 저장소가 아닌 경우가 흔하고(이 도구의 plugin/ · 픽스처에도 gradlew 가 있다),
@@ -1149,20 +1108,19 @@ except OSError:
     # 거기 데몬이 없으면 post 가 3으로 떨어지고, 아래에서 무엇이 없는지를 돌려준다 — next 의 start 가 새 자리에 띄운다(D-50).
     # --port 로 다른 앱의 데몬을 직접 가리켰을 때도 같은 길이다 — 데몬에게 물으면 "감시하지 않는 파일"로 1을 내는데,
     # 그건 고칠 수 없는 실패처럼 읽힌다.
-    if [ -z "${AGY_TICKET:-}" ] && [ -f "$T" ] && R="$(repo_root "$T" 2>/dev/null)" && M="$(python3 "$PLAN_PY" module "$R" "$T" plan 2>/dev/null)"; then
+    if [ -f "$T" ] && R="$(repo_root "$T" 2>/dev/null)" && M="$(python3 "$PLAN_PY" module "$R" "$T" plan 2>/dev/null)"; then
       ST="$(daemon_status "$PORT")"
       if [ -n "$ST" ] && ! python3 "$PLAN_PY" hosts "$ST" "$M"; then show_unready "$T"; fi
     fi
     P="{}"; [ ${#PARAMS[@]} -gt 0 ] && P=$(json_kv "${PARAMS[@]}")
     RES=$(post /show "{\"target\":\"$T\",\"index\":$IDX,\"params\":$P,\"by\":\"${PREVUE_BY:-cli}\"}"); RC=$?
-    [ "$RC" = 0 ] && [ -z "${AGY_TICKET:-}" ] && mark_recent
+    [ "$RC" = 0 ] && mark_recent
     if [ "$RC" = 3 ] && [ -f "$T" ]; then show_unready "$T"; fi
     [ -n "${PREVUE_AUTOSTARTED:-}" ] && RES=$(printf '%s' "$RES" | python3 -c "$WITH_STARTED")
     # 데몬은 첫 카드만 그리고 답하고 나머지는 뒤에서 채운다(뷰어가 먼저 보이게). 그 중간 모습을 에이전트가 해석하느라
     # 초 단위로 멈췄다 — 나머지는 장당 수십 ms라, 보드를 다 그릴 때까지 기다려 wait 와 같은 모양으로 답한다(start --show 와 같다).
     if [ "$RC" != 3 ] && printf '%s' "$RES" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("board") else 1)' 2>/dev/null; then
       SHOWN="$RES"
-      AGY_SHOW_SENT=1
       RES=$(post /wait "{\"files\":[$(jstr "$T")],\"timeoutMs\":30000}"); RC=$?
       [ "$RC" = 3 ] && { echo "$RES"; exit 3; }
       # 탭을 열었나 옮겼나 · 상한으로 닫은 탭은 show 의 답에만 있다 — wait 모양에 옮겨 싣는다(D-54).
@@ -1278,11 +1236,6 @@ except OSError:
     if [ "$REF" = 1 ]; then python3 -c 'import json,sys; print(json.load(sys.stdin)["ref"])' <<<"$BODY"; else echo "$BODY"; fi
     ;;
   paths)
-    if [ "${1:-}" = --agy ]; then
-      AGY_REPO="$(repo_root "$PWD")" || { echo "$NO_GRADLEW" >&2; exit 2; }
-      agy_request directory
-      exit $?
-    fi
     # 툴체인은 플러그인 버전과 무관해 홈에 둔다 — 지울 때 어디를 지워야 하는지 여기서 보인다.
     . "$ENV_FILE" 2>/dev/null || true
     python3 - "$ROOT" "${PREVUE_LAYOUTLIB:-}" "${PREVUE_COMPILER:-}" "${PREVUE_LIB:-}" "$HOME/.prevue" <<'PY'
@@ -1321,10 +1274,6 @@ print(json.dumps(out, ensure_ascii=False))
 PY
     ;;
   status)
-    if [ -n "${AGY_TICKET:-}" ]; then
-      python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])' <<<"$AGY_SEAT"
-      exit $?
-    fi
     ST="$(curl -sf -m 5 "$BASE/status")" || { unreached_json; exit 3; }
     # 같은 저장소에 앱의 데몬이 여럿이면 함께 싣는다 — 뷰어 탭이 왜 둘인지 보이게(D-50).
     if [ -n "${KEY:-}" ]; then repo_daemons "$KEY" | python3 "$PLAN_PY" with-daemons "$ST"; else echo "$ST"; fi ;;

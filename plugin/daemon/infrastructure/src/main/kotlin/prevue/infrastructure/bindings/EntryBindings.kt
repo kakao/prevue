@@ -8,9 +8,6 @@ import dev.zacsweers.metro.SingleIn
 import prevue.infrastructure.controller.browser.FrameStreamer
 import prevue.infrastructure.controller.browser.ViewerFeed
 import prevue.infrastructure.controller.browser.ViewerTarget
-import java.nio.file.Path
-import prevue.infrastructure.controller.cli.CliEndpoint
-import prevue.infrastructure.controller.cli.FileCommands
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.HttpSeat
@@ -20,7 +17,6 @@ import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.Server
 import prevue.application.service.Live
 import prevue.application.port.PrevueDispatchers
-import prevue.application.port.Clock
 import prevue.application.port.MonotonicClock
 
 @ContributesTo(AppScope::class)
@@ -60,10 +56,5 @@ public object EntryBindings {
     @Provides @SingleIn(AppScope::class)
     internal fun server(
         endpoints: Set<HttpEndpoint>, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
-        target: TargetRepo, cli: CliEndpoint, clock: Clock,
-    ): Server {
-        val home = Path.of(System.getenv("PREVUE_HOME")?.takeUnless(String::isEmpty) ?: "${System.getProperty("user.home")}/.prevue")
-        val files = target.root?.let { FileCommands(it, home, seat.port, cli, clock) }
-        return Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, files, shutdown)
-    }
+    ): Server = Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
 }

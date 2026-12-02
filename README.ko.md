@@ -148,9 +148,7 @@ agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
 설치한 뒤에는 에이전트에게 파일 이름만 말하면 됩니다. 스킬을 직접 부르면 더 확실합니다(Claude Code는 `/prevue`, Codex는 `$prevue:prevue`, agy는 `/prevue:agy:prevue`).
-agy 샌드박스에서 `show`·`wait`·`status`를 실행하려면 대상 저장소에서 설치된 Prevue 실행 파일에 `paths --agy`를 붙여 실행하세요. 터미널에서 `mkdir -m 700 -p "<출력된 경로>"`로 폴더를 만들고, 프로젝트의 [Antigravity 권한 허용 목록](https://antigravity.google/docs/permissions)에 `write_file(<출력된 절대 경로>)`를 추가하세요. 미리보기 서버가 이미 실행 중이면 중지한 뒤 프리뷰를 다시 열면 됩니다.
-
-빌드 준비와 미리보기 서버 기동은 샌드박스 밖에서 실행합니다. 폴더 권한을 설정하지 않아도 agy의 기존 승인 흐름으로 샌드박스 밖에서 실행할 수 있습니다.
+agy에서는 에이전트가 Prevue 명령을 agy 샌드박스 밖에서 실행합니다. 샌드박스가 Prevue에 필요한 파일과 로컬 미리보기 서버를 막기 때문입니다. 권한 모드에 따라 agy가 실행 승인을 물을 수 있습니다.
 
 ```
 ForYouScreen.kt Preview 실행해줘

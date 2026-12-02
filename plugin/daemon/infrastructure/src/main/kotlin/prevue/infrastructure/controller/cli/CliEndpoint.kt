@@ -52,7 +52,7 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun routePost(ex: HttpExchange, path: String): Boolean {
         when {
-            path == "/show" -> ex.reply(show(ex.body()))
+            path == "/show" -> show(ex)
             path == "/close" -> close(ex)
             path == "/card" -> card(ex)
             path == "/focus" -> focus(ex)
@@ -60,7 +60,7 @@ public class CliEndpoint @Inject internal constructor(
             path == "/previews" -> previews(ex)
             path == "/render" -> renderNow(ex)
             path == "/reload" -> reload(ex)
-            path == "/wait" -> ex.reply(await(ex.body()))
+            path == "/wait" -> await(ex)
             path == "/touch" -> touch(ex)
             path == "/scroll" -> scroll(ex)
             path == "/type" -> type(ex)
@@ -71,7 +71,7 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun routeAnyMethod(ex: HttpExchange, path: String): Boolean {
         when {
-            path == "/status" -> ex.reply(readStatus())
+            path == "/status" -> readStatus(ex)
             path == "/identity" -> ex.json(200, mapOf("root" to root))
             path == "/board" -> board(ex)
             path == "/selection" -> selection(ex)
@@ -80,24 +80,18 @@ public class CliEndpoint @Inject internal constructor(
         return true
     }
 
-    internal suspend fun repositoryCommand(operation: String, body: Map<String, Any?>): CliReply = when (operation) {
-        "show" -> show(body)
-        "wait" -> await(body)
-        "status" -> readStatus()
-        else -> CliReply(404, mapOf("ok" to false, "error" to "Unknown preview command"))
-    }
-
-    private suspend fun readStatus(): CliReply {
+    private suspend fun readStatus(ex: HttpExchange) {
         val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
         tabs.catchUp("status")
-        return CliReply(200, status.read().toJson() + observed.observed() + where)
+        ex.json(200, status.read().toJson() + observed.observed() + where)
     }
 
-    private suspend fun show(b: Map<String, Any?>): CliReply {
+    private suspend fun show(ex: HttpExchange) {
+        val b = ex.body()
         val target = b.string("target") ?: b.string("file") ?: b.string("fqn") ?: error("target(파일 경로 또는 FQN)이 필요하다")
         val (r, board) = openWithBoard(target, (b["index"] as? Number)?.toInt(), b.map("params"), b.string("by") ?: "http")
         val previews = board?.previews?.map { it.toJson() } ?: emptyList()
-        return CliReply(okOr422(r.ok), r.toJson() + mapOf("board" to board?.toJson(), "previews" to previews))
+        ex.json(okOr422(r.ok), r.toJson() + mapOf("board" to board?.toJson(), "previews" to previews))
     }
 
     private suspend fun openWithBoard(target: String, index: Int?, params: Map<String, String>, by: String): Pair<ShowResult, BoardView?> =
@@ -180,9 +174,10 @@ public class CliEndpoint @Inject internal constructor(
         ex.json(okOr422(r.ok), r.toJson())
     }
 
-    private suspend fun await(b: Map<String, Any?>): CliReply {
+    private suspend fun await(ex: HttpExchange) {
+        val b = ex.body()
         val r = status.awaitRender(b.strings("files").map { File(it) }, (b["timeoutMs"] as? Number)?.toLong() ?: 30_000)
-        return CliReply(okOr422(r.ok), r.toJson() + mapOf("tab" to status.activeTab()?.file?.absolutePath))
+        ex.json(okOr422(r.ok), r.toJson() + mapOf("tab" to status.activeTab()?.file?.absolutePath))
     }
 
     private suspend fun touch(ex: HttpExchange) {
@@ -219,7 +214,3 @@ public class CliEndpoint @Inject internal constructor(
 
     private fun okOr422(ok: Boolean) = if (ok) 200 else 422
 }
-
-internal data class CliReply(val code: Int, val body: Map<String, Any?>)
-
-private fun HttpExchange.reply(reply: CliReply) = json(reply.code, reply.body)
