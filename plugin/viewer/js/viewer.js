@@ -4183,9 +4183,10 @@ function No(e = document.body) {
 		t.length ? e.setAttribute("aria-describedby", t.join(" ")) : e.removeAttribute("aria-describedby");
 	}, v = (e, t) => !(t instanceof Node && e.contains(t)), y = [
 		["pointerover", (e) => {
-			if (e.pointerType === "touch") return;
-			let t = Mo(e.target);
-			t && h.hover(t, jo(t));
+			let t = e;
+			if (t.pointerType === "touch" || t.buttons !== 0) return;
+			let n = Mo(e.target);
+			n && h.hover(n, jo(n));
 		}],
 		["pointerout", (e) => {
 			let n = Mo(e.target);
@@ -4213,7 +4214,9 @@ function No(e = document.body) {
 		[
 			"keydown",
 			(e) => {
-				l = null, e.key === "Escape" && h.open && h.dismiss();
+				l = null;
+				let n = h.open;
+				n && (e.key === "Escape" || !n.contains(t.activeElement)) && h.dismiss();
 			},
 			{ capture: !0 }
 		],

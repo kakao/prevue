@@ -113,7 +113,8 @@ export function installTooltips(mount: HTMLElement = document.body) {
   const leaves = (el: HTMLElement, to: EventTarget | null) => !(to instanceof Node && el.contains(to));
   const listeners: [string, (e: Event) => void, AddEventListenerOptions?][] = [
     ['pointerover', e => {
-      if ((e as PointerEvent).pointerType === 'touch') return;
+      const pointer = e as PointerEvent;
+      if (pointer.pointerType === 'touch' || pointer.buttons !== 0) return;
       const el = targetOf(e.target);
       if (el) clock.hover(el, kindOf(el));
     }],
@@ -144,7 +145,8 @@ export function installTooltips(mount: HTMLElement = document.body) {
     }, { capture: true }],
     ['keydown', e => {
       pressed = null;
-      if ((e as KeyboardEvent).key === 'Escape' && clock.open) clock.dismiss();
+      const open = clock.open;
+      if (open && ((e as KeyboardEvent).key === 'Escape' || !open.contains(doc.activeElement))) clock.dismiss();
     }, { capture: true }],
     ['scroll', () => { if (clock.open) clock.dismiss(); }, { capture: true, passive: true }],
   ];

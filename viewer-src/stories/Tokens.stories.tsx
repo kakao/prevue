@@ -18,7 +18,7 @@ const colors = ['surface', 'surface-container', 'surface-container-high', 'state
 const types = ['display', 'title-large', 'title-medium', 'title-small', 'body-large', 'body-medium', 'body-small', 'label-large', 'label-medium', 'label-small', 'code', 'code-small'];
 const spaces = [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64];
 const icons = ['small', 'medium', 'large', 'xlarge'];
-const layers = ['notice-band', 'morph', 'stale-band', 'rail', 'dock', 'capsule', 'curtain', 'bar', 'sheet', 'popover', 'modal', 'preparation'];
+const layers = ['notice-band', 'morph', 'stale-band', 'rail', 'dock', 'capsule', 'curtain', 'bar', 'sheet', 'popover', 'modal', 'tooltip', 'preparation'];
 const motions: [string, string, number?][] = [['short1', 'standard'], ['short2', 'standard'], ['short3', 'standard'], ['short4', 'standard'], ['medium1', 'standard'],
   ['medium2', 'standard'], ['medium2', 'decelerate'], ['medium2', 'accelerate'], ['long1', 'standard'], ['long3', 'standard'], ['long4', 'standard'], ['long4', 'spring'],
   ['extra-long2', 'decelerate'], ['extra-long3', 'standard'], ['extra-long4', 'standard'],
