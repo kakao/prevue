@@ -26,7 +26,7 @@ class MeaninglessName(config: Config) :
 
     override fun visitProperty(property: KtProperty) {
         super.visitProperty(property)
-        if (!property.isOverriding()) check(property, Place.ELSEWHERE)
+        if (!property.isOverriding()) check(property, if (property.isLocal && property.isVar) Place.INDEXED else Place.ELSEWHERE)
     }
 
     override fun visitParameter(parameter: KtParameter) {

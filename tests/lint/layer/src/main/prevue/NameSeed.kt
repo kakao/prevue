@@ -19,6 +19,10 @@ class NameSeed(
         val changed = mutableSetOf<File>()
         for (f in hot) if (files[f] != f.lastModified()) changed += f // 잡는다 MeaninglessName
         for (i in hot.indices) changed += hot[i]
+        var j = 0
+        while (j < hot.size) changed += hot[j++]
+        var m = 0 // 잡는다 MeaninglessName
+        m += changed.size
         for ((k, v) in files) if (v == 0L) changed += k // 잡는다 MeaninglessName
         return changed
     }

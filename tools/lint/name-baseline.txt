@@ -16,7 +16,7 @@ plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/Compile
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/DeviceChrome.kt  name/meaningless  15
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/FilePolicy.kt  name/meaningless  1
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/FreshnessPolicy.kt  name/meaningless  1
-plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/KotlinLiterals.kt  name/meaningless  20
+plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/KotlinLiterals.kt  name/meaningless  19
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/LiteralPolicy.kt  name/meaningless  9
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/NodeTarget.kt  name/meaningless  36
 plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/Pacing.kt  name/meaningless  2
@@ -30,7 +30,7 @@ plugin/daemon/application/src/main/kotlin/prevue/application/domain/rule/ScrollU
 plugin/daemon/application/src/main/kotlin/prevue/application/port/LiveSession.kt  name/meaningless  1
 plugin/daemon/application/src/main/kotlin/prevue/application/port/PreviewRenderer.kt  name/meaningless  3
 plugin/daemon/application/src/main/kotlin/prevue/application/port/WorkspaceStore.kt  name/meaningless  1
-plugin/daemon/application/src/main/kotlin/prevue/application/service/Boards.kt  name/meaningless  25
+plugin/daemon/application/src/main/kotlin/prevue/application/service/Boards.kt  name/meaningless  24
 plugin/daemon/application/src/main/kotlin/prevue/application/service/Engine.kt  name/meaningless  8
 plugin/daemon/application/src/main/kotlin/prevue/application/service/ExternalBuilds.kt  name/meaningless  2
 plugin/daemon/application/src/main/kotlin/prevue/application/service/GalleryCards.kt  name/meaningless  3
@@ -57,10 +57,10 @@ plugin/daemon/daemon/src/integrationTest/kotlin/prevue/daemon/KmpRenderIntegrati
 plugin/daemon/daemon/src/integrationTest/kotlin/prevue/daemon/LegacyWindowIntegrationTest.kt  name/meaningless  2
 plugin/daemon/daemon/src/integrationTest/kotlin/prevue/daemon/PearlFixture.kt  name/meaningless  2
 plugin/daemon/daemon/src/integrationTest/kotlin/prevue/daemon/RenderIntegrationTest.kt  name/meaningless  60
-plugin/daemon/daemon/src/main/kotlin/prevue/daemon/DaemonArgs.kt  name/meaningless  6
+plugin/daemon/daemon/src/main/kotlin/prevue/daemon/DaemonArgs.kt  name/meaningless  5
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/Main.kt  name/meaningless  6
 plugin/daemon/daemon/src/main/kotlin/prevue/daemon/PrevueDaemon.kt  name/meaningless  1
-plugin/daemon/daemon/src/main/kotlin/prevue/daemon/Respawn.kt  name/meaningless  3
+plugin/daemon/daemon/src/main/kotlin/prevue/daemon/Respawn.kt  name/meaningless  2
 plugin/daemon/daemon/src/test/kotlin/prevue/application/domain/model/BoardTest.kt  name/meaningless  4
 plugin/daemon/daemon/src/test/kotlin/prevue/application/domain/model/DeviceInsetsTest.kt  name/meaningless  6
 plugin/daemon/daemon/src/test/kotlin/prevue/application/domain/model/DeviceSpecTest.kt  name/meaningless  11
@@ -204,9 +204,9 @@ plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/Toolin
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/TouchModeWindow.kt  name/meaningless  2
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/ViewInfoJson.kt  name/meaningless  7
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/WarnOnce.kt  name/meaningless  1
-plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/ComposableCalls.kt  name/meaningless  18
-plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/MultiPreview.kt  name/meaningless  17
-plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/PreviewLocator.kt  name/meaningless  20
+plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/ComposableCalls.kt  name/meaningless  13
+plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/MultiPreview.kt  name/meaningless  16
+plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/PreviewLocator.kt  name/meaningless  18
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/ProjectFiles.kt  name/meaningless  13
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/source/ValueDirs.kt  name/meaningless  1
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/store/FileGalleryShots.kt  name/meaningless  12
