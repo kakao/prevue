@@ -232,9 +232,7 @@ val layoutlibRel = ".prevue/toolchain/layoutlib-${libs.versions.layoutlib.data.g
 val compilerDir: Provider<Directory> = layout.dir(provider { File(home, compilerRel) })
 val layoutlibDir: Provider<Directory> = layout.dir(provider { File(home, layoutlibRel) })
 
-// 공유 툴체인은 다른 워크트리의 데몬이 연 채로 다시 굽는다. Gradle 복사는 내용이 같아도 같은 inode 에 다시 써서
-// 그 jar · dylib 를 읽던 JVM 이 죽고(AOT 학습 중이면 SIGBUS) 시각이 바뀌어 AOT 캐시도 버려진다.
-// 그래서 같은 내용은 두고, 다른 것만 임시 파일 → rename 으로 바꾼다. 임시 이름이 .jar 로 끝나면 컴파일러 폴더를 훑는 데몬이 줍는다.
+// 다른 워크트리의 데몬이 연 공유 툴체인을 제자리에 다시 쓰면 그 JVM 이 죽고(AOT 학습 중 SIGBUS) AOT 캐시도 시각이 바뀌어 버려진다
 val tempPrefix = ".prevue-"
 val staleTempMillis = Duration.ofHours(1).toMillis()
 
@@ -254,12 +252,12 @@ fun sameContent(details: FileCopyDetails, dest: File): Boolean {
 fun Copy.publishInPlaceSafely(target: Provider<Directory>) {
     into(target)
     val published = mutableSetOf<String>()
-    doFirst { published.clear() }
     eachFile {
         val dest = target.get().file(path).asFile
         published += path
         if (!sameContent(this, dest)) {
             dest.parentFile.mkdirs()
+            // .jar 로 끝나면 컴파일러 폴더를 확장자로 훑는 데몬이 줍는다
             val tmp = File.createTempFile(tempPrefix, ".part", dest.parentFile)
             copyTo(tmp)
             Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
