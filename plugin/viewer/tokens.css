@@ -18,7 +18,6 @@
   --gray-55: #848484;
   --gray-60: #919191;
   --gray-70: #ababab;
-  --gray-85: #d4d4d4;
   --gray-95: #f1f1f1;
   --gray-100: #ffffff;
   --gray-black-5: #0000000d;
@@ -87,7 +86,7 @@
   --on-surface: light-dark(var(--gray-0), var(--gray-100));
   --on-surface-variant: light-dark(var(--gray-30), var(--gray-70));
   --on-surface-disabled: light-dark(var(--gray-60), var(--gray-35));
-  /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다 구분선은 outline-variant(장식이라 대비 면제). */
+  /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
   --outline: light-dark(var(--gray-55), var(--gray-50));
   --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
@@ -140,8 +139,8 @@
   --corner-full: 9999px;
   --elevation-1: 0 1px 1px 0 light-dark(#0000000a, #00000099), 0 1px 2px 0 light-dark(#00000008, #00000099);
   --elevation-2: 0 1px 1px 0 light-dark(#0000001a, #00000066), 0 3px 6px 0 light-dark(#0000001f, #000000cc);
-  --elevation-3: 0 0 0 1px light-dark(#d4d4d440, #3b3b3b), 0 6px 12px -3px light-dark(#0000000a, #00000066), 0 6px 18px 0 light-dark(#0000001f, #00000066);
-  --elevation-4: 0 0 0 1px light-dark(#d4d4d400, #3b3b3b), 0 24px 48px 0 light-dark(#0000003d, #000000);
+  --elevation-3: 0 0 0 1px light-dark(#d4d4d440, var(--gray-25)), 0 6px 12px -3px light-dark(#0000000a, #00000066), 0 6px 18px 0 light-dark(#0000001f, #00000066);
+  --elevation-4: 0 0 0 1px light-dark(#d4d4d400, var(--gray-25)), 0 24px 48px 0 light-dark(#0000003d, #000000);
   /* SVG처럼 box-shadow가 안 닿는 그림에 같은 높이를 준다. */
   --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#0000001a, #00000066)) drop-shadow(0 3px 6px light-dark(#0000001f, #000000cc));
 
