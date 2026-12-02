@@ -14,8 +14,8 @@ const preview: Preview = {
     language: { toolbar: { title: 'Language', items: ['en', 'ko'] } },
   },
   initialGlobals: { theme: 'system', language: 'en' },
-  decorators: [(Story, context) => <MessagesContext.Provider value={messages[context.globals.language as 'en' | 'ko'] ?? messages.en}>
+  decorators: [(Story, context) => (document.documentElement.dataset.theme = context.globals.theme, <MessagesContext.Provider value={messages[context.globals.language as 'en' | 'ko'] ?? messages.en}>
     <div className="story-surface" lang={context.globals.language} data-theme={context.globals.theme}><Story /></div>
-  </MessagesContext.Provider>],
+  </MessagesContext.Provider>)],
 };
 export default preview;

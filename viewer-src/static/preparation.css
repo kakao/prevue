@@ -25,7 +25,6 @@
 #preparation #detail { overflow-wrap: anywhere; }
 #preparation .now { margin: var(--space-8) 0 0; color: var(--on-surface-variant); font: var(--type-body-small); }
 #preparation .now .clock { font: var(--type-code-small); }
-/* 네 칸 — 준비 · 환경 · 그리기 · 완료. 지금 칸은 단계 안에서 차오르고, 실패하면 그 칸이 빨개진다 */
 #preparation .prep-progress { display: flex; gap: var(--space-6); justify-content: center; margin-top: var(--space-16); }
 #preparation .prep-progress i { position: relative; width: 56px; height: 4px; border-radius: var(--corner-full); background: var(--outline-variant); overflow: hidden; }
 #preparation .prep-progress i::after { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--fill, 0)); background: var(--on-surface-variant);

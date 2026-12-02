@@ -54,7 +54,6 @@
   --weight-medium: 500;
   --weight-semibold: 600;
 
-  /* 원시값 — 간격. 2px 단위에서 시작해 4px 단위로 큰다. */
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
@@ -118,7 +117,6 @@
   --type-code: var(--weight-regular) var(--size-13)/1.5 var(--font-mono);
   --type-code-small: var(--weight-regular) var(--size-12)/1.25 var(--font-mono);
 
-  /* 역할 — 조작 높이 · 모서리 · 그림자 */
   --control-small: 24px;
   --control-medium: 28px;
   --control-large: 32px;
@@ -138,7 +136,6 @@
   /* SVG처럼 box-shadow가 안 닿는 그림에 같은 높이를 준다. */
   --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#25292e1a, #01040966)) drop-shadow(0 3px 6px light-dark(#25292e1f, #010409cc));
 
-  /* 역할 — 쌓임. 본문(main)은 자기 판으로 격리돼 이 순서 밖이다. 아래에서 위 순서이고, 부품 안 형제 올림은 숫자로 둔다. */
   --layer-notice-band: 9;
   --layer-morph: 14;
   --layer-stale-band: 15;
@@ -172,11 +169,9 @@
   --easing-spring: linear(0, 0.056, 0.177, 0.316, 0.450, 0.567, 0.666, 0.745, 0.808, 0.856, 0.893, 0.921, 0.942, 0.958, 0.969, 0.978, 0.984, 0.988, 0.992, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 0.999, 0.999, 1);
   --motion-enter-scale: .96;
   --motion-enter-shift: 8px;
-  /* 줄이 차례로 떠오를 때의 한 칸. n번째는 n칸 늦게 온다. */
   --motion-stagger: 20ms;
 
   /* 그림용 — 크롬이 아니라 그림이라 색을 갖는다. 화면 CSS가 크롬에 쓰지 않는다. */
-  /* 앱 아이콘이 없을 때의 이니셜 타일. 이름에서 하나를 고른다(ProjectHeader). */
   --avatar-1: #5b8def;
   --avatar-2: #7a6ff0;
   --avatar-3: #e4699a;
@@ -233,7 +228,6 @@
   --art-tag-surface: var(--surface-container-high);
 }
 
-/* 시스템 설정을 따른다. 뷰어 · Storybook이 한 영역만 고정할 때 data-theme를 단다. */
 [data-theme="light"] { color-scheme: light; }
 [data-theme="dark"] { color-scheme: dark; }
 

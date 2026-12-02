@@ -141,7 +141,6 @@ body.resizing-ui main { padding-bottom: 0; }
 .im-dim:is([data-side="bottom"], [data-side="top"])::before, .im-dim:is([data-side="bottom"], [data-side="top"])::after { top: calc(var(--im-cap) / -2); height: var(--im-cap); width: var(--im-hair); }
 .im-dim:is([data-side="bottom"], [data-side="top"])::before { left: 0; }
 .im-dim:is([data-side="bottom"], [data-side="top"])::after { right: 0; }
-/* 끝에서 화면 가장자리까지의 점선 — 치수가 띠의 어디서 어디까지인지 잇는다 */
 .im-ext { position: absolute; color: var(--outline-variant); }
 .im-dim[data-side="right"] .im-ext { right: 0; width: calc(var(--im-bezel, 0px) + var(--im-off-x) / var(--z, 1)); border-top: var(--im-hair) dashed currentColor; }
 .im-dim[data-side="left"] .im-ext { left: 0; width: calc(var(--im-bezel, 0px) + var(--im-off-left) / var(--z, 1)); border-top: var(--im-hair) dashed currentColor; }
