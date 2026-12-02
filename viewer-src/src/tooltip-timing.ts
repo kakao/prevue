@@ -1,4 +1,4 @@
-export const TIP_DELAY = 500;
+export const TIP_DELAY = 200;
 export const TIP_WARM = 300;
 export const CARD_GRACE = 150;
 

@@ -4113,7 +4113,7 @@ function Do(e, t) {
 					target: t,
 					handle: e.set(() => {
 						r = null, c(t, i, !1);
-					}, 500)
+					}, 200)
 				};
 			}
 		},
