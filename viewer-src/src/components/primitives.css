@@ -1,6 +1,6 @@
 .pv-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6); height: var(--control-large); padding: 0 var(--space-12); border: 1px solid var(--outline); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); font: var(--type-label-large); cursor: pointer; transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .pv-button:hover { background: var(--state-hover); }
-.pv-button:focus-visible, .pv-field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.pv-button:focus-visible, .pv-field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .pv-button-primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
 .pv-button-primary:hover { background: var(--primary); }
 .pv-button-quiet { background: transparent; border-color: transparent; }

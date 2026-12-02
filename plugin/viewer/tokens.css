@@ -1,46 +1,50 @@
 /* Prevue 디자인 시스템 — 값은 여기 한 곳에만 둔다.
    두 층이다. 원시값(--gray-* · --blue-* · --size-* …)은 단계일 뿐이고, 화면 CSS는 역할 이름만 쓴다.
-   단계는 GitHub Primer의 공개 토큰에서 가져왔다. 로고 · 브랜드 색 · 서체 · 컴포넌트 모양은 가져오지 않는다.
+   값은 Astryx neutral 테마(0.7.17)에서, 단계 · 역할의 짜임은 GitHub Primer에서 가져왔다. 서체 · 컴포넌트 모양은 가져오지 않는다.
+   원시 색 이름은 Astryx 팔레트 참조(neutral → gray, <색>.<light|dark>[단계])를 따른다.
    라이트 · 다크는 역할 이름 안의 light-dark() 한 줄이 가른다 — 다크 값을 두 번 적지 않으려고.
    light-dark()는 쓰이는 자리에서 풀리므로 JS가 getComputedStyle로 역할 이름을 읽으면 풀리지 않은 글자가 온다. */
 
 :root {
-  /* 원시값 — 회색. 라이트와 다크는 단계가 따로다(다크는 라이트를 뒤집은 것이 아니다). */
-  --gray-light-0: #ffffff;
-  --gray-light-1: #f6f8fa;
-  --gray-light-6: #d1d9e0;
-  --gray-light-8: #818b98;
-  --gray-light-9: #59636e;
-  --gray-light-11: #25292e;
-  --gray-light-12: #1f2328;
-  --gray-light-alpha-10: #818b981a;
-  --gray-light-alpha-12: #818b981f;
-  --gray-light-alpha-15: #818b9826;
-  --gray-light-alpha-22: #818b9838;
-  --gray-dark-0: #010409;
-  --gray-dark-1: #0d1117;
-  --gray-dark-2: #151b23;
-  --gray-dark-7: #3d444d;
-  --gray-dark-8: #656c76;
-  --gray-dark-9: #9198a1;
-  --gray-dark-12: #f0f6fc;
-  --gray-dark-alpha-20: #656c7633;
-  --gray-dark-alpha-25: #656c7640;
-  --gray-dark-alpha-35: #656c7659;
+  /* 원시값 — 회색. 색기 없는 한 줄이라 라이트 · 다크가 같은 단계를 나눠 쓴다. */
+  --gray-0: #000000;
+  --gray-5: #111111;
+  --gray-10: #1b1b1b;
+  --gray-15: #262626;
+  --gray-25: #3b3b3b;
+  --gray-30: #474747;
+  --gray-35: #525252;
+  --gray-50: #777777;
+  --gray-55: #848484;
+  --gray-60: #919191;
+  --gray-70: #ababab;
+  --gray-85: #d4d4d4;
+  --gray-95: #f1f1f1;
+  --gray-100: #ffffff;
+  --gray-black-5: #0000000d;
+  --gray-black-6: #0000000f;
+  --gray-black-8: #00000014;
+  --gray-black-10: #0000001a;
+  --gray-black-50: #00000080;
+  --gray-black-80: #000000cc;
+  --gray-white-5: #ffffff0d;
+  --gray-white-10: #ffffff1a;
+  --gray-white-15: #ffffff26;
 
   /* 원시값 — 의미 색. 파랑은 가리키기 · 조작 중에만 쓴다(D-93). */
-  --blue-light: #0969da;
-  --blue-light-muted: #0969da1a;
-  --blue-dark: #1f6feb;
-  --blue-dark-muted: #388bfd1a;
-  --red-light: #d1242f;
-  --red-light-muted: #ffebe9;
-  --red-dark: #f85149;
-  --red-dark-muted: #f851491a;
-  --yellow-light: #9a6700;
-  --yellow-dark: #d29922;
-  --green-light: #1a7f37;
-  --green-dark: #3fb950;
+  --blue-light-50: #0074e2;
+  --blue-light-50-alpha-10: #0074e21a;
+  --blue-info-dark: #6d9cfe;
+  --blue-dark-75-alpha-24: #88bcff3d;
+  --red-light-45: #c0262c;
+  --red-light-95: #ffece9;
+  --red-dark-80: #ffaea7;
+  --red-dark-75-alpha-24: #ff98903d;
+  --yellow-light-45: #836700;
+  --yellow-light-80: #eec448;
+  --green-light-45: #2f7d33;
+  --green-light-60: #59a55b;
+  --green-light-75: #90ca90;
 
   /* 원시값 — 글자. 서체 파일은 싣지 않는다(D-95). */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", "Noto Sans KR", "Noto Sans", sans-serif;
@@ -55,6 +59,8 @@
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
+  --leading-16: 16px;
+  --leading-20: 20px;
 
   --space-2: 2px;
   --space-4: 4px;
@@ -71,26 +77,26 @@
 
   /* 역할 — 색. 이름은 Material 3를 잇는다(D-93). */
   color-scheme: light dark;
-  --surface: light-dark(var(--gray-light-1), var(--gray-dark-1));
-  --surface-container: light-dark(var(--gray-light-0), var(--gray-dark-2));
-  --surface-container-high: light-dark(var(--gray-light-alpha-12), var(--gray-dark-alpha-20));
-  --state-hover: light-dark(var(--gray-light-alpha-10), var(--gray-dark-alpha-20));
-  --state-pressed: light-dark(var(--gray-light-alpha-22), var(--gray-dark-alpha-35));
-  --skeleton-sheen: light-dark(var(--gray-light-alpha-10), var(--gray-dark-alpha-20));
-  --primary-container: light-dark(var(--gray-light-alpha-15), var(--gray-dark-alpha-25));
-  --on-surface: light-dark(var(--gray-light-12), var(--gray-dark-12));
-  --on-surface-variant: light-dark(var(--gray-light-9), var(--gray-dark-9));
-  --on-surface-disabled: light-dark(var(--gray-light-8), var(--gray-dark-8));
-  /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
-  --outline: light-dark(var(--gray-light-8), var(--gray-dark-8));
-  --outline-variant: light-dark(var(--gray-light-6), var(--gray-dark-7));
+  --surface: light-dark(var(--gray-95), var(--gray-10));
+  --surface-container: light-dark(var(--gray-100), var(--gray-15));
+  --surface-container-high: light-dark(var(--gray-black-6), var(--gray-white-10));
+  --state-hover: light-dark(var(--gray-black-5), var(--gray-white-5));
+  --state-pressed: light-dark(var(--gray-black-10), var(--gray-white-15));
+  --skeleton-sheen: light-dark(var(--gray-black-5), var(--gray-white-5));
+  --primary-container: light-dark(var(--gray-black-8), var(--gray-white-10));
+  --on-surface: light-dark(var(--gray-0), var(--gray-100));
+  --on-surface-variant: light-dark(var(--gray-30), var(--gray-70));
+  --on-surface-disabled: light-dark(var(--gray-60), var(--gray-35));
+  /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다 구분선은 outline-variant(장식이라 대비 면제). */
+  --outline: light-dark(var(--gray-55), var(--gray-50));
+  --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
-  --primary: light-dark(var(--gray-light-11), var(--gray-dark-7));
-  --on-primary: var(--gray-light-0);
-  --focus-ring: var(--on-surface);
-  --pick: light-dark(var(--blue-light), var(--blue-dark));
-  --pick-container: light-dark(var(--blue-light-muted), var(--blue-dark-muted));
-  --on-pick: var(--gray-light-0);
+  --primary: light-dark(var(--gray-10), var(--gray-95));
+  --on-primary: light-dark(var(--gray-100), var(--gray-5));
+  --focus-ring: var(--primary);
+  --pick: light-dark(var(--blue-light-50), var(--blue-info-dark));
+  --pick-container: light-dark(var(--blue-light-50-alpha-10), var(--blue-dark-75-alpha-24));
+  --on-pick: light-dark(var(--gray-100), var(--gray-5));
   /* 그림 위 표시(D-162) — 구조 테두리 · 손 아래 바탕과 선 · 고른 바탕(그림 위에 손이 있을 때 · 떠났을 때). --pick 하나를 섞는다.
      그림 색은 앱이 정해 대비 쌍에 넣지 않는다 — 짙은 그림 위에서는 3:1 아래다(고른 2px --pick 박스도 같다, 가리키기 카드 연결 2026-11-09). */
   --pick-outline: color-mix(in srgb, var(--pick) 35%, transparent);
@@ -99,12 +105,12 @@
   --pick-chosen: color-mix(in srgb, var(--pick) 30%, transparent);
   --pick-rest: color-mix(in srgb, var(--pick) 22%, transparent);
   --live: var(--pick);
-  --error: light-dark(var(--red-light), var(--red-dark));
-  --error-container: light-dark(var(--red-light-muted), var(--red-dark-muted));
-  --on-error: var(--gray-light-0);
-  --warning: light-dark(var(--yellow-light), var(--yellow-dark));
-  --success: light-dark(var(--green-light), var(--green-dark));
-  --scrim: light-dark(#c8d1da66, #262c3666);
+  --error: light-dark(var(--red-light-45), var(--red-dark-80));
+  --error-container: light-dark(var(--red-light-95), var(--red-dark-75-alpha-24));
+  --on-error: light-dark(var(--gray-100), var(--gray-5));
+  --warning: light-dark(var(--yellow-light-45), var(--yellow-light-80));
+  --success: light-dark(var(--green-light-45), var(--green-light-75));
+  --scrim: light-dark(var(--gray-black-50), var(--gray-black-80));
 
   /* 역할 — 글자. font 한 줄로 쓴다. 12px 아래는 없다. */
   --type-display: var(--weight-medium) var(--size-40)/1.375 var(--font-sans);
@@ -112,13 +118,13 @@
   --type-title-medium: var(--weight-semibold) var(--size-20)/1.625 var(--font-sans);
   --type-title-small: var(--weight-semibold) var(--size-16)/1.5 var(--font-sans);
   --type-body-large: var(--weight-regular) var(--size-16)/1.5 var(--font-sans);
-  --type-body-medium: var(--weight-regular) var(--size-14)/1.5 var(--font-sans);
-  --type-body-small: var(--weight-regular) var(--size-12)/1.625 var(--font-sans);
-  --type-label-large: var(--weight-medium) var(--size-14)/1.25 var(--font-sans);
-  --type-label-medium: var(--weight-semibold) var(--size-12)/1.25 var(--font-sans);
-  --type-label-small: var(--weight-medium) var(--size-12)/1.25 var(--font-sans);
+  --type-body-medium: var(--weight-regular) var(--size-14)/var(--leading-20) var(--font-sans);
+  --type-body-small: var(--weight-regular) var(--size-12)/var(--leading-20) var(--font-sans);
+  --type-label-large: var(--weight-medium) var(--size-14)/var(--leading-20) var(--font-sans);
+  --type-label-medium: var(--weight-semibold) var(--size-12)/var(--leading-16) var(--font-sans);
+  --type-label-small: var(--weight-medium) var(--size-12)/var(--leading-16) var(--font-sans);
   --type-code: var(--weight-regular) var(--size-13)/1.5 var(--font-mono);
-  --type-code-small: var(--weight-regular) var(--size-12)/1.25 var(--font-mono);
+  --type-code-small: var(--weight-regular) var(--size-12)/var(--leading-16) var(--font-mono);
 
   --control-small: 24px;
   --control-medium: 28px;
@@ -128,16 +134,16 @@
   --icon-medium: 14px;
   --icon-large: 16px;
   --icon-xlarge: 18px;
-  --corner-small: 3px;
-  --corner-medium: 6px;
+  --corner-small: 6px;
+  --corner-medium: 10px;
   --corner-large: 12px;
   --corner-full: 9999px;
-  --elevation-1: 0 1px 1px 0 light-dark(#1f23280a, #01040999), 0 1px 2px 0 light-dark(#1f232808, #01040999);
-  --elevation-2: 0 1px 1px 0 light-dark(#25292e1a, #01040966), 0 3px 6px 0 light-dark(#25292e1f, #010409cc);
-  --elevation-3: 0 0 0 1px light-dark(#d1d9e040, #3d444d), 0 6px 12px -3px light-dark(#25292e0a, #01040966), 0 6px 18px 0 light-dark(#25292e1f, #01040966);
-  --elevation-4: 0 0 0 1px light-dark(#d1d9e000, #3d444d), 0 24px 48px 0 light-dark(#25292e3d, #010409);
+  --elevation-1: 0 1px 1px 0 light-dark(#0000000a, #00000099), 0 1px 2px 0 light-dark(#00000008, #00000099);
+  --elevation-2: 0 1px 1px 0 light-dark(#0000001a, #00000066), 0 3px 6px 0 light-dark(#0000001f, #000000cc);
+  --elevation-3: 0 0 0 1px light-dark(#d4d4d440, #3b3b3b), 0 6px 12px -3px light-dark(#0000000a, #00000066), 0 6px 18px 0 light-dark(#0000001f, #00000066);
+  --elevation-4: 0 0 0 1px light-dark(#d4d4d400, #3b3b3b), 0 24px 48px 0 light-dark(#0000003d, #000000);
   /* SVG처럼 box-shadow가 안 닿는 그림에 같은 높이를 준다. */
-  --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#25292e1a, #01040966)) drop-shadow(0 3px 6px light-dark(#25292e1f, #010409cc));
+  --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#0000001a, #00000066)) drop-shadow(0 3px 6px light-dark(#0000001f, #000000cc));
 
   --layer-notice-band: 9;
   --layer-morph: 14;
@@ -154,21 +160,23 @@
   --layer-preparation: 100;
 
   /* 역할 — 시간 · 이징. 이름은 Material 3의 단계를 따른다. */
-  --duration-short1: 50ms;
-  --duration-short2: 100ms;
-  --duration-short3: 150ms;
-  --duration-short4: 200ms;
-  --duration-medium1: 250ms;
+  --duration-short1: 95ms;
+  --duration-short2: 95ms;
+  --duration-short3: 125ms;
+  --duration-short4: 165ms;
+  --duration-medium1: 225ms;
   --duration-medium2: 300ms;
-  --duration-long1: 450ms;
-  --duration-long3: 550ms;
-  --duration-long4: 600ms;
-  --duration-extra-long2: 800ms;
-  --duration-extra-long3: 900ms;
-  --duration-extra-long4: 1000ms;
-  --easing-standard: cubic-bezier(.6, 0, .2, 1);
-  --easing-decelerate: cubic-bezier(.3, .8, .6, 1);
-  --easing-accelerate: cubic-bezier(.7, .1, .75, .9);
+  --duration-long1: 400ms;
+  --duration-long3: 525ms;
+  --duration-long4: 700ms;
+  --duration-extra-long2: 700ms;
+  --duration-extra-long3: 935ms;
+  --duration-extra-long4: 935ms;
+  --tooltip-delay: 200ms;
+  --easing-standard: cubic-bezier(.24, 1, .4, 1);
+  --easing-decelerate: cubic-bezier(.24, 1, .4, 1);
+  --easing-accelerate: cubic-bezier(.3, 0, .6, .6);
+  --easing-loop: cubic-bezier(.6, 0, .2, 1);
   /* 넘침 없는 임계 감쇠 스프링(ζ=1) — 떠 있는 카드가 자리와 높이를 한 덩어리로 옮긴다. cubic-bezier 로는 꼬리가 길게 끌리는 모양이 안 나와 linear() 로 적는다. */
   --easing-spring: linear(0, 0.056, 0.177, 0.316, 0.450, 0.567, 0.666, 0.745, 0.808, 0.856, 0.893, 0.921, 0.942, 0.958, 0.969, 0.978, 0.984, 0.988, 0.992, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 0.999, 0.999, 1);
   --motion-enter-scale: .96;
@@ -177,15 +185,15 @@
   --motion-stagger: 20ms;
 
   /* 그림용 — 크롬이 아니라 그림이라 색을 갖는다. 화면 CSS가 크롬에 쓰지 않는다. */
-  --avatar-1: #5b8def;
-  --avatar-2: #7a6ff0;
-  --avatar-3: #e4699a;
-  --avatar-4: #e8875b;
-  --avatar-5: #d4a72c;
-  --avatar-6: #4fae7b;
-  --avatar-7: #3ea6b5;
-  --avatar-8: #8e8e93;
-  --on-avatar: var(--gray-light-0);
+  --avatar-1: #348ffd;
+  --avatar-2: #bb5fd1;
+  --avatar-3: #e25796;
+  --avatar-4: #d97000;
+  --avatar-5: #b18c00;
+  --avatar-6: #59a55b;
+  --avatar-7: #00a2be;
+  --avatar-8: #919191;
+  --on-avatar: var(--gray-100);
   /* 레일의 KMP 표식. Kotlin 브랜드 가이드가 로고를 다른 색 · 투명도로 바꾸지 못하게 해서
      공식 단색판(kotlin_logos.zip, Kotlin Multiplatform/Secondary)의 검정 · 흰색만 쓴다(D-134). */
   --art-kmp: light-dark(#000, #fff);
@@ -203,13 +211,13 @@
   --device-shade: #000000;
   /* 인셋 영역 보기 — 화면 안에 덧그리는 종류별 띠와 SAFE AREA 면. 앱 그림 위에 서므로 라이트 · 다크가 같고, 가리키기의 파랑 · 상태의 빨강 · 노랑을 피한다.
      초록은 SAFE AREA(safeDrawing) 면 하나에만 쓴다 — 사용자가 더한 예외. 몸체 밖 배지 · 치수선은 크롬이라 무채색 역할을 쓰고, 종류 색은 배지의 점으로만 잇는다. */
-  --inset-status: #f0883e;
-  --inset-nav: #8957e5;
-  --inset-caption: #1b9aaa;
-  --inset-cutout: #db61a2;
+  --inset-status: #e97e1d;
+  --inset-nav: #9f3cb5;
+  --inset-caption: #0093ad;
+  --inset-cutout: #e25796;
   --inset-overlays: #8a8f2a;
   --inset-band: .22;
-  --inset-safe: var(--green-dark);
+  --inset-safe: var(--green-light-60);
   --inset-safe-band: .16;
 }
 

@@ -46,7 +46,7 @@ body { margin: 0; background: var(--surface); color: var(--on-surface);
 button { font: inherit; color: inherit; }
 .mono { font-family: var(--font-mono); }
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
 .bar { position: sticky; top: 0; z-index: var(--layer-bar); background: var(--surface); border-bottom: 1px solid var(--outline-variant); }
 .bar-row { height: var(--bar-h); display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-16); }
@@ -178,7 +178,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .panel > .dock-seg, .panel > .pn-sl { transition: opacity var(--duration-short4) var(--easing-decelerate); }
 @starting-style { .panel > .dock-seg, .panel > .pn-sl { opacity: 0; } }
 .tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6); height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8);
-          border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-label-large); white-space: nowrap; cursor: pointer;
+          border: 0; border-radius: var(--corner-small); background: transparent; color: var(--on-surface); font: var(--type-label-large); white-space: nowrap; cursor: pointer;
           transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .tb-btn:hover { background: var(--state-hover); }
 .tb-btn[aria-pressed="true"] { background: var(--primary-container); }
@@ -306,7 +306,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .bar .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; pointer-events: none;
             opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
 .bar .progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; left: -30%;
-                   background: linear-gradient(90deg, transparent, var(--outline), transparent); animation: sweep var(--duration-extra-long4) var(--easing-standard) infinite; }
+                   background: linear-gradient(90deg, transparent, var(--outline), transparent); animation: sweep var(--duration-extra-long4) var(--easing-loop) infinite; }
 .bar.busy .progress { opacity: .85; }
 @keyframes sweep { to { left: 100%; } }
 
@@ -461,7 +461,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .card.stale .cstage img { opacity: .4; }
 .ph { max-width: 100%; display: flex; align-items: center; justify-content: center; padding: var(--space-16);
       color: var(--on-surface-variant); font: var(--type-body-small); text-align: center; background: var(--surface-container-high);
-      animation: wait var(--duration-extra-long2) var(--easing-standard) infinite alternate; }
+      animation: wait var(--duration-extra-long2) var(--easing-loop) infinite alternate; }
 @keyframes wait { to { opacity: .55; } }
 .ph.bad { animation: none; align-items: flex-start; justify-content: flex-start; flex-direction: column; gap: var(--space-6); text-align: left;
           color: var(--on-surface); background: var(--error-container); overflow: hidden; font: var(--type-code-small); }
@@ -806,7 +806,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .gveil { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; background: var(--surface-container-high); }
 .gveil::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
                 background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
-                animation: gveil-sheen var(--duration-extra-long4) var(--easing-standard) infinite; }
+                animation: gveil-sheen var(--duration-extra-long4) var(--easing-loop) infinite; }
 .gveil[data-phase="clear"] { animation: gveil-out var(--duration-long1) var(--easing-standard) both; }
 .gcard-cover:has(> .gveil[data-phase="wait"]) > :not(.gveil),
 .gsheet:has(> .gsheet-veil[data-phase="wait"]) > :is(.gsheet-stage, .gsheet-failed) { visibility: hidden; }
