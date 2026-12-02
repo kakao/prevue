@@ -147,6 +147,7 @@
   --layer-sheet: 21;
   --layer-popover: 22;
   --layer-modal: 30;
+  --layer-tooltip: 40;
   --layer-preparation: 100;
 
   /* 역할 — 시간 · 이징. 이름은 Material 3의 단계를 따른다. */

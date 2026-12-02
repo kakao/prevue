@@ -153,14 +153,14 @@ try {
     for (const k of ['verified','issue']) assert(!(k in state.size.insetProfile), `${name} ${k}`);
     assert(state.deviceInsets.basisPosture && state.deviceInsets.evidence?.sourceUrl, name);
     assert(Object.values(state.deviceInsets.values).some(e=>Object.values(e).some(v=>v>0)) || (device==='ipse3' && orientation!=='portrait'), `${name} 기기 인셋은 늘 전달(인셋이 실제로 0인 SE 가로만 비어 있다)`);
-    const dock = await evaluate(`({button:!!document.querySelector('#sysUiBtn'),hidden:document.querySelector('#sysUiCtl').hidden,inset:document.querySelector('#insetBtn')?.getAttribute('aria-pressed'),title:document.querySelector('#insetBtn')?.title})`);
+    const dock = await evaluate(`({button:!!document.querySelector('#sysUiBtn'),hidden:document.querySelector('#sysUiCtl').hidden,inset:document.querySelector('#insetBtn')?.getAttribute('aria-pressed'),title:document.querySelector('#insetBtn')?.dataset.tip})`);
     assert(!dock.button && !dock.hidden, `${name} 독에 시스템 UI 켬끔 대신 인셋 영역 보기: ${JSON.stringify(dock)}`);
     if (!results.length) {
       assert.equal(dock.inset, 'false', `${name} 인셋 영역 보기는 처음엔 꺼짐`);
       assert(await evaluate(`document.querySelector('#insetOverlay').hidden && document.querySelector('#insetMarks').hidden`), `${name} 끈 동안 오버레이 · 표지 없음`);
       await evaluate(`document.querySelector('#insetBtn').click()`);
       await until(`document.querySelector('#insetBtn').getAttribute('aria-pressed')==='true' && !document.querySelector('#insetOverlay').hidden`);
-      const named = await evaluate(`(b=>({title:b.title,label:b.getAttribute('aria-label'),text:b.textContent.trim()}))(document.querySelector('#insetBtn'))`);
+      const named = await evaluate(`(b=>({title:b.dataset.tip,label:b.getAttribute('aria-label'),text:b.textContent.trim()}))(document.querySelector('#insetBtn'))`);
       assert(named.title !== dock.title && named.title === named.label && !named.text, `${name} 아이콘만 · 켜면 title · aria-label 이 켬으로: ${JSON.stringify({ before: dock.title, ...named })}`);
     } else assert.equal(dock.inset, 'true', `${name} 기기 변경 · 접기 · 회전에도 켜 둔 채 유지`);
     const insetMiss = await evaluate(insetGeometry);

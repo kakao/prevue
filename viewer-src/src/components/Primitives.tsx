@@ -6,8 +6,8 @@ export function Button({ variant = 'default', className = '', type = 'button', .
   return <button {...props} type={type} className={`pv-button pv-button-${variant} ${className}`} />;
 }
 
-export function IconButton({ label, children, ...props }: Omit<ButtonProps, 'variant'> & { label: string }) {
-  return <Button {...props} className={`pv-icon-button ${props.className || ''}`} aria-label={label} title={props.title ?? label}>{children}</Button>;
+export function IconButton({ label, children, title, ...props }: Omit<ButtonProps, 'variant'> & { label: string }) {
+  return <Button {...props} className={`pv-icon-button ${props.className || ''}`} aria-label={label} data-tip={title ?? label}>{children}</Button>;
 }
 
 export function Pill({ children, tone = 'default' }: { children: ReactNode; tone?: 'default' | 'success' | 'warning' | 'error' }) {

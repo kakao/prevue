@@ -57,5 +57,5 @@ export function StatusPill({ state, connection = null, host, bar }: {
       <div className="where" id="where">{state ? location.host : ''}</div>
     </div>
   </>;
-  return place(body, (ref, children) => <div className="status" id="status" ref={ref} tabIndex={0} data-state="none">{children}</div>);
+  return place(body, (ref, children) => <div className="status" id="status" ref={ref} tabIndex={0} data-state="none" data-tip-card>{children}</div>);
 }

@@ -146,10 +146,10 @@ try {
   await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(데몬이 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
   await check(`[...${card}.querySelectorAll('.pc-mods li')].map(l=>l.querySelector('.pc-mod-name').textContent).join()==='padding,background' && !!${card}.querySelector('.pc-shape.padded') && !!${card}.querySelector('.pc-swatch')`,
     'Modifier 체인은 같은 자리의 레이아웃 노드에서 읽고, 여백이 있으면 크기 그림에 점선 상자');
-  await check(`${card}.querySelector('.pc-id').title.startsWith('@${FILE}#L12') && ${card}.querySelector('.pc-id').title.includes('PearlScreen › Text')`, '카드 머리 툴팁에 멘션 전체와 조상 사슬');
+  await check(`${card}.querySelector('.pc-id').dataset.tip.startsWith('@${FILE}#L12') && ${card}.querySelector('.pc-id').dataset.tip.includes('PearlScreen › Text')`, '카드 머리 툴팁에 멘션 전체와 조상 사슬');
   await check(`[...${card}.querySelectorAll('.pc-pick')].map(b=>b.textContent+(b.getAttribute('aria-current')?'*':'')).join()==='PearlScreen,Title,Text*,Label,DrinkCard'`,
     '트리는 조상 · 형제 · 가리킨 노드를 그림에서 고를 수 있는 노드로 잇는다(Compose 안 노드는 건너뛴다)');
-  await check(`!${card}.querySelector('.pc-rescue') && ${card}.querySelector('.pc-jump').title==='Go to Preview — Card1'`, '복사됐으면 글자 버튼이 없고, 지금 보는 Preview 를 뺀 점프가 머리에 선다');
+  await check(`!${card}.querySelector('.pc-rescue') && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — Card1'`, '복사됐으면 글자 버튼이 없고, 지금 보는 Preview 를 뺀 점프가 머리에 선다');
 
   const row = name => `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='${name}')`;
   await mouse(await evaluate(`(()=>{const r=${row('Title')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
@@ -172,7 +172,7 @@ try {
   console.log(`통과 ${++checked}: 트리 줄을 누르면 데몬에 그 노드를 가리키고 멘션이 클립보드에 간다`);
   await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.top)-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');
-  await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').title==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
+  await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
 
   // 3. 다른 파일의 Preview 로 — 그 파일과 함수를 데몬에 연다
   await click('.pc-jump');
@@ -293,7 +293,7 @@ try {
   await pause(300);
   await click('#chooser .opt');
   await until(`__copied.at(-1)==='@${CARD}#L31'`);
-  await check(`${head}==='DrinkCard' && ${ref}==='DrinkCard.kt:31' && ${card}.querySelector('.pc-id').title.startsWith('@${CARD}#L31')`, '후보를 고르면 카드가 고른 경로의 멘션을 말한다');
+  await check(`${head}==='DrinkCard' && ${ref}==='DrinkCard.kt:31' && ${card}.querySelector('.pc-id').dataset.tip.startsWith('@${CARD}#L31')`, '후보를 고르면 카드가 고른 경로의 멘션을 말한다');
   await until(`!document.querySelector('#chooser').classList.contains('on')`);
 
   // 10. 오류는 캡슐이 말하고 카드도 성공인 척하지 않는다

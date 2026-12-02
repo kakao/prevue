@@ -44,7 +44,7 @@ function Fitted({ text, className }: { text: string; className: string }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [text]);
-  return <span ref={ref} className={className} title={shownText === text ? undefined : text}>{shownText}</span>;
+  return <span ref={ref} className={className} data-tip={shownText === text ? undefined : text}>{shownText}</span>;
 }
 
 export type CardText = { name: string; pkg: string; mod: string };
@@ -65,7 +65,7 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
     <button className="gcard-hit" type="button" aria-haspopup="dialog" onClick={onOpen}>
       <span className="gcard-cover">
         {view.status === 'error'
-          ? <span className="gcard-failed" title={daemonText(view.failure) || undefined}>{phrase('gallery.failed')}</span>
+          ? <span className="gcard-failed" data-tip={daemonText(view.failure) || undefined}>{phrase('gallery.failed')}</span>
           : view.status === 'done' && <span className="gcard-stack" data-o={tall ? 'tall' : 'wide'}>
               {(['r', 'l'] as const).slice(0, ghosts.filter(Boolean).length).map(g => {
                 const img = shown ? ghosts[g === 'r' ? 0 : 1] : null;
@@ -75,7 +75,7 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
                 onLoad={e => { e.currentTarget.classList.add('in'); setSettled(true); }}
                 onError={() => { setSettled(true); onLost?.(); }} />}</span>
             </span>}
-        {stale && <span className="gcard-old" title={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
+        {stale && <span className="gcard-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
         {sheets > 1 && <span className="gcard-count" aria-label={phrase('board.count', { n: sheets })}><Stack />{sheets}</span>}
         <Veil shown={shown} ready={ready} />
       </span>

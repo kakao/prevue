@@ -116,7 +116,7 @@ function CopyRescue({ say }: { say: PointSay }) {
   const { phrase } = useMessages();
   if (say.copied !== false) return null;
   if (!say.again) return <span className="pc-rescue off">{phrase('point.card.blocked')}</span>;
-  return <button type="button" className="pc-rescue" title={phrase('point.card.retry.title', { ref: say.ref ?? '' })} onClick={say.again}>{phrase('point.card.retry')}</button>;
+  return <button type="button" className="pc-rescue" data-tip={phrase('point.card.retry.title', { ref: say.ref ?? '' })} onClick={say.again}>{phrase('point.card.retry')}</button>;
 }
 
 const COMPOSE_MARK = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.135.003a2.577 2.577 0 0 0-1.42.344L2.55 5.06a2.577 2.577 0 0 0-.953.967l3.957 2.17a1.765 1.765 0 0 1 .603-.588l4.951-2.86a1.761 1.761 0 0 1 1.76 0l4.951 2.86a1.753 1.753 0 0 1 .526.46l3.921-2.265a2.577 2.577 0 0 0-.816-.744L13.291.347a2.577 2.577 0 0 0-1.152-.34Zm-.145 4.912a1.36 1.36 0 0 0-.68.182L6.36 7.953a1.345 1.345 0 0 0-.454.435l1.92 1.055a1.05 1.05 0 0 1 .31-.275l3.34-1.928a1.054 1.054 0 0 1 1.051 0l3.336 1.928a1.066 1.066 0 0 1 .238.199l.018-.01-.002-.002 1.877-1.08a1.353 1.353 0 0 0-.373-.322l-4.95-2.86a1.357 1.357 0 0 0-.68-.178Zm10.432 1.149-3.92 2.26a1.757 1.757 0 0 1 .2.812v5.715c0 .627-.332 1.21-.88 1.528l-4.95 2.86a1.761 1.761 0 0 1-.64.214v4.524a2.577 2.577 0 0 0 1.059-.313l8.162-4.713a2.577 2.577 0 0 0 1.289-2.23V7.297a2.577 2.577 0 0 0-.318-1.228Zm-20.937.238a2.577 2.577 0 0 0-.227.99v9.43c0 .918.491 1.767 1.293 2.229l8.162 4.713a2.57 2.57 0 0 0 1.225.336v-4.531a1.761 1.761 0 0 1-.833-.235L6.156 16.38a1.765 1.765 0 0 1-.877-1.528V9.136a1.776 1.776 0 0 1 .131-.676Zm16.67 2.223-1.89 1.092a1.058 1.058 0 0 1 .124.46v3.856c0 .378-.2.72-.526.907l-3.336 1.93a1.04 1.04 0 0 1-.295.107v2.17c.152-.027.304-.078.44-.157l4.949-2.859a1.36 1.36 0 0 0 .68-1.18V9.136a1.36 1.36 0 0 0-.147-.607Zm-12.387.13a1.36 1.36 0 0 0-.088.481v5.715a1.36 1.36 0 0 0 .68 1.18l4.95 2.86c.194.112.412.166.627.177v-2.174a1.054 1.054 0 0 1-.46-.123L8.14 14.843a1.054 1.054 0 0 1-.532-.908v-3.853a.99.99 0 0 1 .077-.38l-.034-.013z" /></svg>;
@@ -125,9 +125,9 @@ const LIBRARY_MARK = icon(<><path d="M8 4.5C6.6 3.4 4.6 3 2.5 3.2v9.1c2.1-.2 4.1
 function OriginChip({ origin }: { origin: CardOrigin }) {
   const { phrase } = useMessages();
   if (!origin) return null;
-  if (origin === 'compose') return <span className="pc-chip compose" title={phrase('point.card.compose.title')}>{COMPOSE_MARK}{phrase('point.card.compose')}</span>;
-  if (origin === 'library') return <span className="pc-chip library" title={phrase('point.card.library.title')}>{LIBRARY_MARK}{phrase('point.card.library')}</span>;
-  return <span className="pc-chip module" title={phrase('point.card.module.title', { module: origin.module })}>{origin.module}</span>;
+  if (origin === 'compose') return <span className="pc-chip compose" data-tip={phrase('point.card.compose.title')}>{COMPOSE_MARK}{phrase('point.card.compose')}</span>;
+  if (origin === 'library') return <span className="pc-chip library" data-tip={phrase('point.card.library.title')}>{LIBRARY_MARK}{phrase('point.card.library')}</span>;
+  return <span className="pc-chip module" data-tip={phrase('point.card.module.title', { module: origin.module })}>{origin.module}</span>;
 }
 
 /** 크기 한 줄 — 56px 칸에 비율 그림(여백이 있으면 안쪽 점선 상자)과 `너비 × 높이 dp`. 출처 · 여백 값은 체인이 말한다. */
@@ -150,9 +150,9 @@ function modifierKind(m: CardModifier): keyof typeof KIND | null {
 function ModifierRows({ modifiers }: { modifiers: CardModifier[] }) {
   const { phrase } = useMessages();
   return <div className="pc-mods"><ol className="pc-scroll" tabIndex={0} aria-label={phrase('point.card.modifiers')}>{modifiers.map((m, i) => { const kind = modifierKind(m); return <li key={`${i}-${m.name}`}>
-    {kind ? <span className="pc-kind" title={phrase(`point.card.kind.${kind}`)} aria-label={phrase(`point.card.kind.${kind}`)}>{KIND[kind]}</span> : <span className="pc-kind" />}
+    {kind ? <span className="pc-kind" data-tip={phrase(`point.card.kind.${kind}`)} aria-label={phrase(`point.card.kind.${kind}`)}>{KIND[kind]}</span> : <span className="pc-kind" />}
     <span className="pc-mod-name">{m.name}</span>
-    {(m.value || m.color) && <span className="pc-mod-value" title={m.value}>{m.color && <i className="pc-swatch" style={{ background: m.color }} />}<span>{m.value}</span></span>}
+    {(m.value || m.color) && <span className="pc-mod-value" data-tip={m.value}>{m.color && <i className="pc-swatch" style={{ background: m.color }} />}<span>{m.value}</span></span>}
   </li>; })}</ol></div>;
 }
 
@@ -183,16 +183,16 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
   return <section className="point-card" aria-label={phrase('point.card.label')} onMouseDown={keepFocus}>
     <div className="pc-body">
       <header className="pc-head">
-        <div className="pc-id pc-swap" key={`id-${swap}`} title={pointTitle(node, say)}>
+        <div className="pc-id pc-swap" key={`id-${swap}`} data-tip={pointTitle(node, say)}>
           <span className="pc-nameline"><span className="pc-name">{node.name || node.fileName}</span><OriginChip origin={origin} /></span>
           {say.ref && <span className="pc-refline"><span className="pc-ref">{where}</span><CopyRescue say={say} /></span>}
         </div>
-        {jumpLabel && <button type="button" className="pc-jump" title={jumpLabel} aria-label={jumpLabel} aria-expanded={many ? listOpen : undefined}
+        {jumpLabel && <button type="button" className="pc-jump" data-tip={jumpLabel} aria-label={jumpLabel} aria-expanded={many ? listOpen : undefined}
           onClick={() => many ? setListOpen(o => !o) : actions.jump(previews[0])}>{JUMP}{many && <span>{previews.length}</span>}</button>}
-        <button type="button" className="pc-close" title={phrase('point.card.close')} aria-label={phrase('point.card.close')} onClick={actions.close}>{CLOSE}</button>
+        <button type="button" className="pc-close" data-tip={phrase('point.card.close')} aria-label={phrase('point.card.close')} onClick={actions.close}>{CLOSE}</button>
       </header>
       {many && <div className="pc-fold" data-open={listOpen || undefined} inert={!listOpen}><ul className="pc-previews">{previews.map(p => <li key={`${p.file}#${p.fn}`}>
-        <button type="button" className="pc-preview" title={`${p.fn} — ${p.rel}`} onClick={() => actions.jump(p)}>{JUMP}<span>{p.fn}</span></button>
+        <button type="button" className="pc-preview" data-tip={`${p.fn} — ${p.rel}`} onClick={() => actions.jump(p)}>{JUMP}<span>{p.fn}</span></button>
       </li>)}</ul></div>}
       {!say.ref && <p className="pc-msg">{say.msg}</p>}
       {tree && <div className="pc-panel pc-tree-panel"><div className="pc-scroll" ref={panel}><Tree tree={tree} actions={actions} settled={() => center(true)} /></div></div>}
@@ -335,7 +335,7 @@ export function ChoicePopover({ choice, repo, host, actions = NO_ACTIONS }: { ch
   const body = shown && <>
     <h2>{phrase('choose.title', { file: shown.fileName, n: shown.candidates.length })}</h2>
     <p>{phrase('choose.sub')}</p>
-    {shown.candidates.map(p => <button type="button" className="opt" title={p} key={p} onClick={() => actions.choose(p)}>
+    {shown.candidates.map(p => <button type="button" className="opt" data-tip={p} key={p} onClick={() => actions.choose(p)}>
       {shortPath(p.startsWith(shown.repoRoot + '/') ? p.slice(shown.repoRoot.length + 1) : p, repo)}
     </button>)}
     <button type="button" className="cancel" onClick={actions.cancel}>{phrase('choose.cancel')}</button>

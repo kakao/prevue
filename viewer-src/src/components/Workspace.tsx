@@ -46,7 +46,7 @@ function ZoomPct({ real, menu, disabled, actions }: { real: boolean; menu: boole
   const { phrase } = useMessages();
   const pct = useZoom('pct');
   return <button type="button" id="zoomPct" className="z-pct" aria-haspopup="menu" aria-expanded={menu} disabled={disabled}
-    title={phrase(real ? 'zoom.tip.real' : 'zoom.tip.fit')} onClick={e => actions.toggleZoomMenu(e.detail === 0)}>{pct}%</button>;
+    data-tip={phrase(real ? 'zoom.tip.real' : 'zoom.tip.fit')} onClick={e => actions.toggleZoomMenu(e.detail === 0)}>{pct}%</button>;
 }
 
 export const ZoomControls = memo(function ZoomControls({ host, actions = NO_ACTIONS }: { host?: HTMLElement; actions?: WorkspaceActions }) {
@@ -55,10 +55,10 @@ export const ZoomControls = memo(function ZoomControls({ host, actions = NO_ACTI
   const real = useZoom('real'), atFit = useZoom('atFit'), menu = useZoom('menu'), disabled = useZoom('disabled');
   useLayoutEffect(() => { element?.classList.toggle('at-fit', atFit); }, [element, atFit]);
   const body = <>
-    <button type="button" id="zoomOutBtn" aria-label={phrase('zoom.out')} title={phrase('zoom.out.tip')} disabled={disabled} onClick={actions.zoomOut}>{MINUS}</button>
+    <button type="button" id="zoomOutBtn" aria-label={phrase('zoom.out')} data-tip={phrase('zoom.out.tip')} disabled={disabled} onClick={actions.zoomOut}>{MINUS}</button>
     <ZoomPct real={real} menu={menu} disabled={disabled} actions={actions} />
-    <button type="button" id="zoomInBtn" aria-label={phrase('zoom.in')} title={phrase('zoom.in.tip')} disabled={disabled} onClick={actions.zoomIn}>{PLUS}</button>
-    <button type="button" id="zoomFitBtn" className="z-fit" title={phrase('zoom.fit.tip')} disabled={disabled}
+    <button type="button" id="zoomInBtn" aria-label={phrase('zoom.in')} data-tip={phrase('zoom.in.tip')} disabled={disabled} onClick={actions.zoomIn}>{PLUS}</button>
+    <button type="button" id="zoomFitBtn" className="z-fit" data-tip={phrase('zoom.fit.tip')} disabled={disabled}
       tabIndex={atFit ? -1 : 0} aria-hidden={atFit} onClick={actions.zoomFit}>{phrase('zoom.fit')}</button>
     <div className={menu ? 'zoom-menu on' : 'zoom-menu'} id="zoomMenu" role="menu">
       <button type="button" role="menuitem" data-z="fit" disabled={disabled} onClick={() => actions.zoomMenuPick('fit')}><span>{phrase('zoom.fit')}</span><kbd>0</kbd></button>
@@ -85,7 +85,7 @@ export function SystemUiControl({ systemUi, deviceInsets = null, host, actions =
   const tip = [now, insets && phrase('systemUi.tip.device', { status: insets.statusDp, nav: insets.navDp, source: `${insets.source} (${insets.kind})` }), phrase('systemUi.tip')]
     .filter(Boolean).join('\n');
   const flip = () => { if (systemUi) actions.pickSystemUi(!shown === systemUi.annotated ? 'annotated' : !shown ? 'on' : 'off'); };
-  const body = <button type="button" id="sysUiBtn" className="tb-btn" aria-pressed={shown} aria-label={label} disabled={waiting} title={tip} onClick={flip}>{BARS}</button>;
+  const body = <button type="button" id="sysUiBtn" className="tb-btn" aria-pressed={shown} aria-label={label} disabled={waiting} data-tip={tip} onClick={flip}>{BARS}</button>;
   return place(body, systemUiHost);
 }
 
@@ -130,7 +130,7 @@ export function WorkspaceHeader({ state, hosts, actions = NO_ACTIONS }: { state:
   useLayoutEffect(() => {
     document.body.classList.toggle('ws', !!f);
     if (back.element) back.element.hidden = !f;
-    if (title.element) { title.element.hidden = !f; title.element.title = f ? (card ? card.title : tab ? tab.title : f.previewId) : ''; }
+    if (title.element) { title.element.hidden = !f; title.element.dataset.tip = f ? (card ? card.title : tab ? tab.title : f.previewId) : ''; }
     if (back.element && title.element) fitTitle(back.element, title.element);
   });
   // 내비게이션 바는 이 컴포넌트가 있는 동안만이다 — Storybook 에서 다음 스토리로 body.ws 가 새지 않게 걷는다.
