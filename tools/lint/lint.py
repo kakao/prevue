@@ -162,6 +162,33 @@ class Source:
         _, self.comment_lines = kotlin_source.mask(self.text)
 
 
+def run_gradle_diag(cmd):
+    import threading
+    cmd = [c for c in cmd if c != "-q"] + ["--console=plain", "--info"]
+    env = gradle_jdk.gradle_env(os.environ)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=PLUGIN, env=env)
+
+    def dump():
+        jstack = os.path.join(env.get("JAVA_HOME", ""), "bin", "jstack")
+        pids = subprocess.run(["pgrep", "java"], capture_output=True, text=True).stdout.split()
+        for pid in pids:
+            sys.stderr.write("==== DIAG jstack %s\n" % pid)
+            sys.stderr.write(subprocess.run(["ps", "-o", "pid,etime,args", "-p", pid], capture_output=True, text=True).stdout)
+            sys.stderr.write(subprocess.run([jstack, pid], capture_output=True, text=True).stdout)
+        sys.stderr.flush()
+
+    timer = threading.Timer(540, dump)
+    timer.start()
+    out = []
+    for line in p.stdout:
+        out.append(line)
+        sys.stderr.write("[gradle] " + line)
+        sys.stderr.flush()
+    p.wait()
+    timer.cancel()
+    return subprocess.CompletedProcess(cmd, p.returncode, "".join(out), "")
+
+
 def detekt_findings(gradle_args):
     tests = test_reports()
     reports = DETEKT_REPORTS + tests + (SEED_REPORT, BUILD_LOGIC_REPORT)
@@ -173,7 +200,7 @@ def detekt_findings(gradle_args):
            "-Pprevue.layerSeeds=" + os.path.abspath(LAYER_SEEDS),
            "--project-cache-dir", LINT_BUILD + "/.gradle"] + gradle_args + [
                "detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK, BUILD_LOGIC_TASK]
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=PLUGIN, env=gradle_jdk.gradle_env(os.environ))
+    r = run_gradle_diag(cmd) if os.environ.get("CI") else subprocess.run(cmd, capture_output=True, text=True, cwd=PLUGIN, env=gradle_jdk.gradle_env(os.environ))
     if r.returncode != 0 or not all(os.path.exists(p) for p in reports):
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
         raise Unrunnable("detekt 를 못 돌렸다 (%s)\n%s%s" % (" ".join(cmd), tail, detekt_hint(r.stdout + r.stderr, "--offline" in gradle_args)))
