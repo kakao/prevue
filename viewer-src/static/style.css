@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; }
 /* 워드마크(D-60) — 메뉴 막대의 앱 이름처럼 맨 왼쪽. 단색이고 앱 이름(title-small --on-surface)보다 작고 옅다 — 주인공은 대상 앱이다.
    글리프는 소형판(큐브를 키우고 괄호를 짧고 굵게)이라 18px 에서도 큐브가 남는다. */
 .brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-6); color: var(--on-surface-variant); cursor: default; user-select: none; }
-.brand svg { width: var(--icon-xlarge); height: var(--icon-xlarge); }
+.brand svg { width: var(--icon-medium); height: var(--icon-medium); }
 .brand-name { font: var(--type-label-large); }
 .brand-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 var(--space-4); background: var(--outline-variant); }
 /* 앱 록업(B1 · B4) — 아이콘 32px 하나에 제목 · 부제 두 줄. 이 줄에서 색이 있는 것은 이 아이콘뿐이다.
@@ -103,7 +103,7 @@ body.ws .app { flex-shrink: 0; }
         transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
                     opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .back:hover { color: var(--on-surface); background: var(--state-hover); }
-.back svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); }
+.back svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 /* 이 장의 이름 두 줄(D-63) — 위 프리뷰 이름 14 굵게, 아래 함수 이름 12 회색(창 제목 + 부제). 이름이 없으면 함수 이름 한 줄.
    줄마다 따로 줄인다 — 한 줄로 이으면 34% 칸에서 긴 함수 이름이 이름을 밀어냈다. 바 높이(44)는 그대로다.
@@ -130,8 +130,8 @@ body.ws .app { flex-shrink: 0; }
 .status { position: relative; display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-medium); padding: 0 var(--space-12); border-radius: var(--corner-full);
           border: 1px solid var(--outline-variant); color: var(--on-surface-variant); font: var(--type-label-medium); font-variant-numeric: tabular-nums; cursor: default; max-width: 340px; }
 .status[data-state="none"] { display: none; }
-.st-ic { flex: 0 0 auto; display: grid; width: var(--icon-large); height: var(--icon-large); }
-.st-ic svg { grid-area: 1 / 1; width: var(--icon-large); height: var(--icon-large); display: none; }
+.st-ic { flex: 0 0 auto; display: grid; width: var(--icon-medium); height: var(--icon-medium); }
+.st-ic svg { grid-area: 1 / 1; width: var(--icon-medium); height: var(--icon-medium); display: none; }
 .status[data-state="idle"] .i-ok { display: block; color: var(--on-surface-variant); }
 .status[data-state="over"] .i-ok { display: block; color: var(--warning); }
 .status[data-state="busy"] .i-busy { display: block; color: var(--on-surface-variant); animation: spin var(--duration-extra-long3) linear infinite; }
@@ -207,7 +207,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .pn-sum.mono .nm { font: var(--type-code); }
 .pn-sum-sil { display: inline-flex; }
 .pn-sum-sil:empty { display: none; }
-.tb-chev { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); color: var(--on-surface-variant); transition: rotate var(--duration-short4) var(--easing-standard); }
+.tb-chev { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); transition: rotate var(--duration-short4) var(--easing-standard); }
 .pn-fold.open .tb-chev { rotate: 180deg; }
 .pn-body { position: absolute; bottom: calc(100% + var(--space-12)); left: calc(var(--space-6) * -1); z-index: 2; width: var(--dock-menu-w); max-height: calc(100vh - var(--bar-h) - var(--dock-bottom) - var(--control-xlarge) - var(--space-40) - var(--space-4)); overflow-y: auto;
            padding: var(--space-8); border-radius: var(--corner-large); background: var(--surface-container); box-shadow: var(--elevation-3);
@@ -327,7 +327,7 @@ body.rail-on { --rail-w: var(--rail-size); }
 .rt:hover { background: var(--state-hover); }
 .rt:hover, .rt.active { color: var(--on-surface); }
 /* 18px — 문서 모서리의 소스 세트 표식(FileIcon)이 16px 에서는 덩어리로 읽혔다. */
-.rt-ic { flex: 0 0 auto; width: var(--icon-xlarge); height: var(--icon-xlarge); color: var(--on-surface-variant); }
+.rt-ic { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); }
 .rt-ic .mk-android { color: var(--on-surface); }
 /* 그림 시작 — KMP 표식. 공식 단색판의 색 그대로라 크롬 역할 색으로 칠하지 않는다(D-134) */
 .rt-ic .mk-kmp { color: var(--art-kmp); }
@@ -352,14 +352,14 @@ body.rail-on { --rail-w: var(--rail-size); }
              border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); white-space: nowrap; text-align: left; cursor: pointer;
              transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .rail-open:hover, .rail-open[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
-.rail-open svg { flex: 0 0 auto; width: var(--icon-xlarge); height: var(--icon-xlarge); }
+.rail-open svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .rail-open-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rail-all { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-6); width: 100%; height: var(--control-medium); margin-bottom: var(--space-12); padding: 0 var(--space-8);
             border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); white-space: nowrap; text-align: left; cursor: pointer;
             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .rail-all:hover { background: var(--state-hover); color: var(--on-surface); }
 .rail-all.on { background: var(--primary-container); color: var(--on-surface); }
-.rail-all svg { flex: 0 0 auto; width: var(--icon-xlarge); height: var(--icon-xlarge); }
+.rail-all svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .rail-all-n { color: var(--on-surface-variant); font: var(--type-label-small); }
 .rail-all:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .rail-open kbd { display: inline; min-width: 0; height: auto; background: transparent; box-shadow: none; padding: 0 var(--space-4); border: 1px solid var(--outline-variant); border-radius: var(--corner-small); color: var(--on-surface-variant); font: var(--type-code-small); }
@@ -493,7 +493,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .go { flex: 0 0 auto; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--space-4); border: 0; border-radius: var(--corner-full);
       background: transparent; color: var(--on-surface-variant); font: var(--type-label-medium); cursor: pointer; white-space: nowrap;
       transition: background var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.go svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); }
+.go svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .go-t { display: inline-block; max-width: 0; overflow: hidden; opacity: 0;
         transition: max-width var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard), margin var(--duration-short4) var(--easing-standard); }
 .card:hover .go, .go:focus-visible { padding: 0 var(--space-8) 0 var(--space-6); background: var(--surface-container-high); color: var(--on-surface-variant); }
@@ -853,7 +853,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .gsheet-go { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-small); margin-right: calc(var(--space-8) * -1); padding: 0 var(--space-8);
              border: 0; border-radius: var(--corner-medium); background: none; color: var(--on-surface); font: var(--type-label-large); font-weight: var(--weight-semibold); cursor: pointer;
              transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.gsheet-go svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); color: var(--on-surface-variant); transition: transform var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
+.gsheet-go svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); transition: transform var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
 .gsheet-go:hover { background: var(--state-hover); }
 .gsheet-go:hover svg { color: var(--on-surface); transform: translateX(var(--space-4)); }
 .gsheet-go:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -886,7 +886,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .qo-sheet .qo-col { box-shadow: var(--elevation-4); }
 .qo-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: var(--corner-large); background: var(--surface-container); }
 .qo-field { flex: none; display: flex; align-items: center; gap: var(--space-12); height: 56px; padding: 0 var(--space-16); border-bottom: 1px solid var(--outline-variant); cursor: text; color: var(--on-surface-variant); }
-.qo-field svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); }
+.qo-field svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .qo-field input { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent;
                   color: var(--on-surface); font: var(--type-title-medium); }
 .qo-field input::placeholder { color: var(--on-surface-variant); }

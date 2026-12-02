@@ -10,7 +10,7 @@
 :root { --prep-bar-h: 52px; }
 #preparation .prep-bar { position: fixed; top: 0; left: 0; right: 0; height: var(--prep-bar-h); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-16);
   border-bottom: 1px solid var(--outline-variant); background: var(--surface); color: var(--on-surface-variant); font: var(--type-label-large); user-select: none; }
-#preparation .prep-bar svg { width: var(--icon-xlarge); height: var(--icon-xlarge); }
+#preparation .prep-bar svg { width: var(--icon-medium); height: var(--icon-medium); }
 /* 그림 시작 — 준비 화면 일러스트(장면 · 바닥). 시간 · 모서리 · 글자 배율 · 간격은 그림 안무라 날값 린트가 색만 본다(D-97) */
 #preparation .scene { position: absolute; inset: 0 0 auto; width: 100%; height: var(--scene-h); perspective-origin: 50% 44%; }
 #preparation .assembly { position: absolute; inset: 0; transform-style: preserve-3d; }
