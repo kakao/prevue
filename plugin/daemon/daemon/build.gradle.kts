@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.time.Duration
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
@@ -230,20 +232,68 @@ val layoutlibRel = ".prevue/toolchain/layoutlib-${libs.versions.layoutlib.data.g
 val compilerDir: Provider<Directory> = layout.dir(provider { File(home, compilerRel) })
 val layoutlibDir: Provider<Directory> = layout.dir(provider { File(home, layoutlibRel) })
 
-val syncCompilerJars = tasks.register<Sync>("syncCompilerJars") {
-    description = "격리 로더가 읽을 컴파일러 jar들을 한 디렉터리에 모은다"
-    from(compilerToolchain)
-    into(compilerDir)
+// 공유 툴체인은 다른 워크트리의 데몬이 연 채로 다시 굽는다. Gradle 복사는 내용이 같아도 같은 inode 에 다시 써서
+// 그 jar · dylib 를 읽던 JVM 이 죽고(AOT 학습 중이면 SIGBUS) 시각이 바뀌어 AOT 캐시도 버려진다.
+// 그래서 같은 내용은 두고, 다른 것만 임시 파일 → rename 으로 바꾼다. 임시 이름이 .jar 로 끝나면 컴파일러 폴더를 훑는 데몬이 줍는다.
+val tempPrefix = ".prevue-"
+val staleTempMillis = Duration.ofHours(1).toMillis()
+
+fun sameContent(details: FileCopyDetails, dest: File): Boolean {
+    if (!dest.isFile || dest.length() != details.size) return false
+    details.open().use { a ->
+        dest.inputStream().use { b ->
+            while (true) {
+                val x = a.readNBytes(1 shl 16)
+                if (!x.contentEquals(b.readNBytes(1 shl 16))) return false
+                if (x.isEmpty()) return true
+            }
+        }
+    }
 }
 
-val assembleLayoutlibData = tasks.register<Sync>("assembleLayoutlibData") {
+fun Copy.publishInPlaceSafely(target: Provider<Directory>) {
+    into(target)
+    val published = mutableSetOf<String>()
+    doFirst { published.clear() }
+    eachFile {
+        val dest = target.get().file(path).asFile
+        published += path
+        if (!sameContent(this, dest)) {
+            dest.parentFile.mkdirs()
+            val tmp = File.createTempFile(tempPrefix, ".part", dest.parentFile)
+            copyTo(tmp)
+            Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        }
+        exclude()
+    }
+    doLast {
+        val root = target.get().asFile
+        val now = System.currentTimeMillis()
+        root.walkBottomUp().filter { it != root }.forEach { f ->
+            val rel = f.relativeTo(root).invariantSeparatorsPath
+            when {
+                f.isDirectory -> if (f.list().isNullOrEmpty()) f.delete()
+                rel in published -> Unit
+                f.name.startsWith(tempPrefix) && now - f.lastModified() < staleTempMillis -> Unit
+                else -> f.delete()
+            }
+        }
+    }
+}
+
+val syncCompilerJars = tasks.register<Copy>("syncCompilerJars") {
+    description = "격리 로더가 읽을 컴파일러 jar들을 한 디렉터리에 모은다"
+    from(compilerToolchain)
+    publishInPlaceSafely(compilerDir)
+}
+
+val assembleLayoutlibData = tasks.register<Copy>("assembleLayoutlibData") {
     description = "layoutlib 설치 디렉터리를 조립한다 — runtime jar가 루트고 resources jar가 framework_res.jar다"
     from({ zipTree(layoutlibDist.singleFile) })
-    from(layoutlibResources) {
-        into("data")
-        rename { "framework_res.jar" }
-    }
-    into(layoutlibDir)
+    from(layoutlibResources) { into("data") }
+    // 하위 스펙의 rename 은 바깥 eachFile 보다 늦게 돌아, 공개할 때 바뀌기 전 이름을 본다
+    rename { name -> if (name == layoutlibResources.singleFile.name) "framework_res.jar" else null }
+    publishInPlaceSafely(layoutlibDir)
 }
 
 // 브리지는 우리 소스다. 공유 툴체인에 두면 플러그인 버전이 다른 둘이 서로를 덮어쓴다.
@@ -284,10 +334,10 @@ val depsRel: Provider<String> = provider {
 }
 val depsDir: Provider<Directory> = layout.dir(depsRel.map { File(home, it) })
 
-val syncRuntimeLibs = tasks.register<Sync>("syncRuntimeLibs") {
+val syncRuntimeLibs = tasks.register<Copy>("syncRuntimeLibs") {
     description = "데몬이 읽을 서드파티 jar 를 공유 툴체인에 모은다"
     from(externalRuntime)
-    into(depsDir)
+    publishInPlaceSafely(depsDir)
 }
 
 val prevueEnv = tasks.register("prevueEnv") {
