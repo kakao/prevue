@@ -622,7 +622,7 @@ function Jt(e, t, n) {
 	return e[0] + "…";
 }
 // src/components/FileRail.tsx
-var Yt = "prevue.sharedOnce", Xt = (e) => e ? e.startsWith("android") ? "android" : "kmp" : "file", Zt = [], Qt = matchMedia("(max-width: 640px)"), $t = (e) => {}, en = () => document.body.classList.contains("rail-drawer"), tn = () => en() ? ($t(!1), !0) : !1, nn = [];
+var Yt = "prevue.sharedOnce", Xt = (e) => !(!e || e.startsWith("android")), Zt = [], Qt = matchMedia("(max-width: 640px)"), $t = (e) => {}, en = () => document.body.classList.contains("rail-drawer"), tn = () => en() ? ($t(!1), !0) : !1, nn = [];
 function rn(e) {
 	let t = nn.findIndex((e) => e.active), n = nn[Math.max(0, Math.min(nn.length - 1, t + e))];
 	n && (n.active ? Ye() : N("/viewer/tab", { key: n.key }));
@@ -689,7 +689,7 @@ function ln({ tab: e, leaving: t, enter: n, onGone: r, observe: i }) {
 			l && "entering",
 			t && "leaving"
 		].filter(Boolean).join(" "),
-		"data-tip": d === "kmp" ? e.title + "\n" + a("tabs.sharedTip") : e.title,
+		"data-tip": d ? e.title + "\n" + a("tabs.sharedTip") : e.title,
 		onClick: () => {
 			e.active ? (tn(), Ye()) : N("/viewer/tab", { key: e.key });
 		},
@@ -767,7 +767,7 @@ function un({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 		if (!e || !p || !a) return;
 		p.hidden = !_, _ || tn(), r && document.body.classList.toggle("rail-on", _), m && (m.hidden = e.length > 0), cn(p, a), nn = e;
 		let t = e.find((e) => e.active);
-		t && Xt(t.sourceSet) === "kmp" ? le(Yt, () => i("capsule.sharedOnce", { sourceSet: t.sourceSet })) : ae(Yt);
+		t && Xt(t.sourceSet) ? le(Yt, () => i("capsule.sharedOnce", { sourceSet: t.sourceSet })) : ae(Yt);
 		let n = t?.key ?? null, o = S.current && _ && n !== C.current && C.current !== null;
 		o && tn(), C.current = n, S.current = _, E(o);
 	}, [
