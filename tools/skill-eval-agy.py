@@ -39,15 +39,37 @@ def assemble(src=ROOT):
         for skills in json.load(f)["skills"]:
             shutil.copytree(os.path.join(product, skills), os.path.join(PLUGIN, os.path.normpath(skills)))
     shutil.copytree(os.path.join(product, "cli", "help"), os.path.join(PLUGIN, "cli", "help"))
+    shutil.copy(os.path.join(product, "cli", "prevue_mcp.py"), os.path.join(PLUGIN, "cli", "prevue_mcp.py"))
+    shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(PLUGIN, "bin", "prevue"))
     os.chmod(os.path.join(PLUGIN, "bin", "prevue"), 0o755)
     png(os.path.join(PLUGIN, "fixtures", "card.png"))
 
 
+def shadowing_plugin(listing):
+    """전역 prevue 플러그인이 MCP 서버를 실었으면 그 경로. agy 는 이름이 같은 MCP 서버를 전역 것으로 불러 평가가 가짜 CLI 대신 진짜 CLI 를 친다(2026-12-02 실측)."""
+    for plugin in listing:
+        carries_mcp = any("mcp" in key.lower() and value for key, value in plugin.items())
+        if plugin.get("name") == "prevue" and plugin.get("enabled", True) and carries_mcp:
+            return plugin.get("path") or "prevue"
+    return None
+
+
+def installed_plugins():
+    p = subprocess.run([AGY, "plugin", "list", "--json"], capture_output=True, text=True, timeout=60)
+    try:
+        listing = json.loads(p.stdout)
+    except ValueError:
+        raise SystemExit("agy plugin list --json 을 읽지 못했다: %s" % (p.stderr.strip() or p.stdout.strip())[:200])
+    return listing if isinstance(listing, list) else []
+
+
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 
-def agy_cmd(prompt, timeout, args):
+def agy_cmd(prompt, timeout, args, allow=None):
     cmd = [AGY, "-p", prompt, "--output-format", "stream-json", "--print-timeout", "%ds" % timeout]
+    if allow:
+        cmd += ["--settings", json.dumps({"permissions": {"allow": [allow]}})]
     if args.model:
         cmd += ["--model", args.model]
     if args.effort:
@@ -75,7 +97,7 @@ def run_one(case, i, args):
         t0 = time.time()
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
-            p = subprocess.run(agy_cmd(case["prompt"], timeout, args), cwd=ws, env=env, capture_output=True, text=True,
+            p = subprocess.run(agy_cmd(case["prompt"], timeout, args, case["head"].get("agy_allow")), cwd=ws, env=env, capture_output=True, text=True,
                                timeout=timeout + 60)
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
@@ -218,6 +240,9 @@ def parse(jsonl):
             o = COMMAND_OUTPUT.search(out)
             events.append({"tool": "Bash", "input": params.get("CommandLine", ""), "exit": int(m.group(1)) if m else None,
                            "output": o.group(1) if o else out})
+        elif name == "call_mcp_tool":
+            events.append({"tool": "Mcp", "input": "%s/%s %s" % (params.get("ServerName", ""), params.get("ToolName", ""),
+                                                                 json.dumps(params.get("Arguments") or {}, ensure_ascii=False))})
         elif name in ("read_file", "view_file"):
             path = params.get("Path") or params.get("AbsolutePath") or ""
             for s in SKILL_READ.findall(path):
@@ -276,6 +301,10 @@ def main(argv):
             r["pass"] = all(g["pass"] for g in r["grades"])
         summary(results)
         return 0 if all(r["pass"] for r in results) else 1
+    shadow = shadowing_plugin(installed_plugins())
+    if shadow:
+        raise SystemExit("전역 prevue 플러그인(%s)의 MCP 서버가 평가용 가짜 CLI 대신 진짜 CLI 를 부른다 — "
+                         "`agy plugin uninstall prevue` 뒤 다시 돌리고, 끝나면 다시 설치한다" % shadow)
     names = args.case or case_names(CASE_DIRS)
     cases = [load_case(n, CASE_DIRS) for n in names]
     os.makedirs(OUT, exist_ok=True)

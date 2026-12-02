@@ -127,6 +127,19 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const abs = new Set([...keep].map(u => new URL(u, location.href).href));
     for (const url of edges.keys()) if (!abs.has(url)) edges.delete(url);
   }
+  function measure(img: HTMLImageElement, f: Focus) {
+    const k = f.pxPerDp || 2.625;
+    const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, null) };
+    const changed = original?.w !== measured.w || original.h !== measured.h;
+    original = measured;
+    scene.setOriginal(original.w, original.h, original.img);
+    return changed;
+  }
+  function adopt(img: HTMLImageElement, f: Focus, next: string, instant: boolean) {
+    if (!f.size && (measure(img, f) || instant)) scene.update(target(f), instant);
+    scene.image(next, spec(img, f.size));
+    dimensions(img.naturalWidth, img.naturalHeight);
+  }
   function target(f: Focus) {
     const s = f.size;
     return { sel: sizeKey(s), w: s?.widthDp || original?.w || 411, h: s?.heightDp || original?.h || 891 };
@@ -157,9 +170,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
     if (previous && !sized && f.imageUrl !== previous.imageUrl) {
       scene.clearImages();
-      // 비운 보관에는 지금 크기의 그림도 없다 — 장면이 아직 그 그림을 기다리는 중이면 다시 넘기지 않는 한 멈춘다
       const gen = epoch, url = f.imageUrl;
-      load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) scene.image(next, spec(img, f.size)); }).catch(() => {});
+      load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) adopt(img, f, next, false); }).catch(() => {});
     }
     for (const p of f.postures || []) {
       const gen = epoch;
@@ -184,18 +196,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
         const gen = epoch;
         load(f.imageUrl).then(img => {
           if (!active || document.hidden || gen !== epoch || loading !== token || key !== next) return;
-          const st = f.size;
-          if (!st) {
-            const k = f.pxPerDp || 2.625;
-            const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, st) };
-            const changed = original?.w !== measured.w || original.h !== measured.h;
-            original = measured;
-            scene.setOriginal(original.w, original.h, original.img);
-            if (preparing || changed) scene.update(target(f), preparing);
-          }
-          scene.image(next, spec(img, st));
+          adopt(img, f, next, preparing);
           stream = f.streamUrl; pending = false;
-          dimensions(img.naturalWidth, img.naturalHeight);
           // MJPEG를 복제하지 않는다. 정지 그림을 디코드한 뒤 같은 img를 새 스트림에 붙인다.
           shot.onload = () => {
             shot.onload = null;

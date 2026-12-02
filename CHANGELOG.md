@@ -8,7 +8,7 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
-- **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:agy:prevue`. The agent runs Prevue's commands outside the agy sandbox, which blocks the files and the local preview server Prevue needs.
+- **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:agy:prevue`. The plugin installs an MCP server for opening previews, waiting for a save and reading status; allow it with `mcp(prevue_cli/*)` so those run without agy's slow review of commands that leave the sandbox. A non-interactive run (`agy -p`) needs that rule.
 - After an agy update replaces the installed copy, Prevue starts a fresh preview server instead of reusing the one the old version started.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
@@ -21,6 +21,7 @@ Only changes users can see go here.
 - **Popovers and menus now close in 125 ms instead of 200 ms**, and open on a curve that starts fast — the status and folder popovers, the zoom and size menus, and the candidate chooser.
 - **The viewer's chrome is now a neutral gray** instead of GitHub's blue-tinted gray, so your previews' colors read true. Buttons and menus have rounder corners, the keyboard focus ring sits a little further out, tooltips appear after 200 ms instead of 450 ms, and in dark mode the primary button and tooltips turn light.
 - **The viewer's small text now reads in three steps** — headings and button labels are bolder than names and sizes, which are bolder than sentences. Buttons darken and shrink slightly while pressed, and the group headings in the size and device menu no longer look disabled.
+- **Clicks in an interactive preview keep landing where you click after the picture changes size** — when a tap grows or shrinks the content, the viewer's frame now follows the new size once the picture settles, instead of squeezing it and missing the next tap.
 
 ## [0.24.1] — 2026-11-27
 

@@ -57,17 +57,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     reportViewport();
   }
 
-  /*
-   * 원래 크기. 조작 중의 스트림은 데몬이 보이는 화소 폭으로 줄여 보내므로(움직이는 동안만 — 멈추면 원래 크기 PNG),
-   * 받은 그림의 크기로 자리를 잡으면 그림이 작아지고 좌표 · 박스 · 배율이 어긋난다. 원래 크기는 스트림 전에 뜨는 카드 PNG에서 잰다 —
-   * 그 전에 스트림이 먼저 오면 데몬이 폭을 듣기 전이라 첫 장이 원래 크기다(켤 때마다 데몬이 폭을 잊는다). 그래서 원래 크기를 재기 전에는
-   * 폭을 알리지 않는다(reportViewport).
-   */
   let fullW = 0, fullH = 0;
   const streaming = () => (shot.getAttribute('src') || '').startsWith('/stream');
   function noteFull() {
-    if ((shot.getAttribute('src') || '').startsWith('data:')) return;
-    if (!shot.naturalWidth || (streaming() && fullW)) return;
+    if (wrap.classList.contains('resize-wrap') || streaming() || (shot.getAttribute('src') || '').startsWith('data:')) return;
+    if (!shot.naturalWidth) return;
     fullW = shot.naturalWidth; fullH = shot.naturalHeight;
     shot.dataset.fullW = String(fullW); shot.dataset.fullH = String(fullH);
   }

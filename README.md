@@ -148,7 +148,7 @@ agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
 Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code, `$prevue:prevue` in Codex, `/prevue:agy:prevue` in agy.
-In agy, the agent runs Prevue's commands outside the agy sandbox, because the sandbox blocks the files and the local preview server Prevue needs. Depending on your permission mode, agy asks you to approve that.
+In agy, the plugin installs an MCP server that opens previews, waits for a save, and reads status. Add `mcp(prevue_cli/*)` to agy's [Permissions Allow list](https://antigravity.google/docs/permissions) so the agent can call it without asking — a non-interactive run (`agy -p`) can't ask, so it needs the rule. Setup commands still run outside the agy sandbox, which blocks the files and the local preview server Prevue needs.
 
 ```
 Show the Previews in ForYouScreen.kt
