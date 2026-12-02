@@ -148,7 +148,7 @@ agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
 설치한 뒤에는 에이전트에게 파일 이름만 말하면 됩니다. 스킬을 직접 부르면 더 확실합니다(Claude Code는 `/prevue`, Codex는 `$prevue:prevue`, agy는 `/prevue:agy:prevue`).
-agy에서는 에이전트가 Prevue 명령을 agy 샌드박스 밖에서 실행합니다. 샌드박스가 Prevue에 필요한 파일과 로컬 미리보기 서버를 막기 때문입니다. 권한 모드에 따라 agy가 실행 승인을 물을 수 있습니다.
+agy에서는 플러그인이 MCP 서버를 함께 설치합니다. 이 서버가 프리뷰 열기 · 저장 뒤 기다리기 · 상태 보기를 맡습니다. agy의 [권한 허용 목록](https://antigravity.google/docs/permissions)에 `mcp(prevue_cli/*)`를 추가하면 에이전트가 묻지 않고 부를 수 있습니다. 이 규칙이 없을 때와 준비 명령은 에이전트가 Prevue 명령을 agy 샌드박스 밖에서 실행하며, 더 느립니다. 샌드박스가 Prevue에 필요한 파일과 로컬 미리보기 서버를 막고, agy가 샌드박스를 벗어나는 명령을 매번 검토하기 때문입니다.
 
 ```
 ForYouScreen.kt Preview 실행해줘

@@ -16,7 +16,11 @@ The executable is `${CLAUDE_PLUGIN_ROOT}/bin/prevue`.
 The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this `SKILL.md` (`../../..`).
 <!-- /only -->
 <!-- only:agy -->
-**Run every `prevue` command outside the sandbox from the start** (bypass the sandbox). The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
+**For `show`, `wait` and `status`, call the MCP tools of the `prevue_cli` server instead of the shell.** They take the same inputs and answer exactly like the CLI commands, without agy's slow review of a sandbox bypass. Pass absolute paths. `status`, a `wait` without files, and a `show` of an FQN also need `project` — the absolute path of the project directory.
+
+**Run every other `prevue` command in the shell, outside the sandbox from the start** (bypass the sandbox) — `setup`, `warmup`, `start` and the rest. The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
+
+If the MCP tools are missing or a call is denied, run that command in the shell outside the sandbox instead. Then tell the person once that adding `mcp(prevue_cli/*)` to agy's Permissions Allow list makes previews faster.
 <!-- /only -->
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
