@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; }
 body.ws .app-t, body.ws .brand-name { display: none; }
 /* 여기서 .app 은 아이콘 하나뿐이다 — 줄어들면 아이콘이 칸 밖으로 넘쳐 뒤로 버튼을 덮는다. 줄이는 것은 뒤로 버튼의 파일 이름이다. */
 body.ws .app { flex-shrink: 0; }
-.back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-12) 0 var(--space-6); border: 0; border-radius: var(--corner-medium);
+.back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-large); padding: 0 var(--space-12) 0 var(--space-6); border: 0; border-radius: var(--corner-medium);
         background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
         transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
                     opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
@@ -176,13 +176,15 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 /* 가운데 칸은 바뀔 때(자세 ↔ 슬라이더) 제자리에서 페이드로 들어온다 — 움직임 줄이기에서도 페이드는 남는다. */
 .panel > .dock-seg, .panel > .pn-sl { transition: opacity var(--duration-short4) var(--easing-decelerate); }
 @starting-style { .panel > .dock-seg, .panel > .pn-sl { opacity: 0; } }
-.tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6); height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8);
+.tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8);
           border: 0; border-radius: var(--corner-small); background: transparent; color: var(--on-surface); font: var(--type-label-large); white-space: nowrap; cursor: pointer;
-          transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+          transition: background var(--duration-short4) var(--easing-standard), box-shadow var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .tb-btn:hover { background: var(--state-hover); }
 .tb-btn[aria-pressed="true"] { background: var(--primary-container); }
+.tb-btn[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover); }
+.tb-btn[aria-pressed="true"]:active:not(:disabled) { background: var(--primary-container); box-shadow: inset 0 0 0 100vmax var(--state-pressed); }
 .tb-ic { flex: 0 0 auto; width: var(--dock-icon); height: var(--dock-icon); }
-.panel button:disabled { color: var(--on-surface-disabled); background: transparent; cursor: default; pointer-events: none; }
+.panel button:disabled { opacity: .5; cursor: default; pointer-events: none; }
 .dock-seg { display: flex; align-items: center; gap: var(--space-2); }
 /* 자세 버튼은 아이콘만이다 — 그림이 상태를 보인다. 돌리기는 폰 하나를 지금 방향으로 눕히고(가로 왼쪽은 위가 왼쪽, resize-scene.js 의 각도와 같다),
    접기는 접힘에 따라 모으기 · 벌리기 화살표를 바꾼다. ▾ 는 메뉴가 열린다는 표시라 남는다. */
@@ -248,16 +250,20 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .sl-track .tick em { margin-top: var(--space-2); color: var(--on-surface-variant); font: var(--type-code-small); font-style: normal; }
 .pn-sl.off .thumb { border-color: var(--on-surface-variant); }
 
-.zoom { position: relative; display: flex; align-items: center; gap: var(--space-2); }
-.zoom > button { display: inline-grid; place-items: center; height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium);
+.zoom { position: relative; display: flex; align-items: center; }
+.zoom > button { display: inline-grid; place-items: center; height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-12); border: 0; border-radius: 0;
                  background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
                  cursor: pointer; transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard),
                  max-width var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .zoom > button:hover { color: var(--on-surface); background: var(--state-hover); }
 .zoom > button svg { width: var(--icon-large); height: var(--icon-large); }
+.zoom > button:not(:first-child) { border-left: 1px solid var(--outline-variant); }
+#zoomOutBtn, #zoomInBtn { padding: 0; }
+#zoomOutBtn { border-start-start-radius: var(--corner-small); border-end-start-radius: var(--corner-small); }
+.zoom .z-fit, .zoom.at-fit #zoomInBtn { border-start-end-radius: var(--corner-small); border-end-end-radius: var(--corner-small); }
 .zoom .z-pct { min-width: calc(var(--control-xlarge) + var(--space-16)); color: var(--on-surface); }
 .zoom .z-fit { max-width: 96px; overflow: hidden; }
-.zoom.at-fit .z-fit { max-width: 0; min-width: 0; margin-left: calc(var(--space-2) * -1); padding: 0; opacity: 0; pointer-events: none; }
+.zoom.at-fit .z-fit { max-width: 0; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .zoom-menu { position: absolute; bottom: calc(100% + var(--space-12)); right: calc(var(--space-6) * -1); z-index: 2; min-width: 150px; padding: var(--space-4); border-radius: var(--corner-large);
              background: var(--surface-container); box-shadow: var(--elevation-3);
              opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: bottom right;
@@ -275,6 +281,8 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   .pn-sum:has(.pn-sum-sil:not(:empty)) .nm { display: none; }
   .pn-sum { padding: 0 var(--space-6) 0 var(--space-8); }
   #zoomOutBtn, #zoomInBtn { display: none; }
+  #zoomPct { border-start-start-radius: var(--corner-small); border-end-start-radius: var(--corner-small); border-left: 0; }
+  .zoom.at-fit #zoomPct { border-start-end-radius: var(--corner-small); border-end-end-radius: var(--corner-small); }
   .panel > .dock-seg, .panel > .pn-sl, .panel > .sys-ui, .panel > .zoom { margin-left: var(--space-2); padding-left: var(--space-4); }
 }
 @media (max-width: 400px) {
