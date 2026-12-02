@@ -127,6 +127,14 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const abs = new Set([...keep].map(u => new URL(u, location.href).href));
     for (const url of edges.keys()) if (!abs.has(url)) edges.delete(url);
   }
+  function measure(img: HTMLImageElement, f: Focus) {
+    const k = f.pxPerDp || 2.625;
+    const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, null) };
+    const changed = original?.w !== measured.w || original.h !== measured.h;
+    original = measured;
+    scene.setOriginal(original.w, original.h, original.img);
+    return changed;
+  }
   function target(f: Focus) {
     const s = f.size;
     return { sel: sizeKey(s), w: s?.widthDp || original?.w || 411, h: s?.heightDp || original?.h || 891 };
@@ -159,7 +167,15 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       scene.clearImages();
       // 비운 보관에는 지금 크기의 그림도 없다 — 장면이 아직 그 그림을 기다리는 중이면 다시 넘기지 않는 한 멈춘다
       const gen = epoch, url = f.imageUrl;
-      load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) scene.image(next, spec(img, f.size)); }).catch(() => {});
+      load(url).then(img => {
+        if (!active || gen !== epoch || key !== next || current?.imageUrl !== url) return;
+        const d = dimensions();
+        if (img.naturalWidth !== d.w || img.naturalHeight !== d.h) {
+          dimensions(img.naturalWidth, img.naturalHeight);
+          if (!f.size && measure(img, f)) scene.update(target(f), false);
+        }
+        scene.image(next, spec(img, f.size));
+      }).catch(() => {});
     }
     for (const p of f.postures || []) {
       const gen = epoch;
@@ -185,14 +201,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
         load(f.imageUrl).then(img => {
           if (!active || document.hidden || gen !== epoch || loading !== token || key !== next) return;
           const st = f.size;
-          if (!st) {
-            const k = f.pxPerDp || 2.625;
-            const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, st) };
-            const changed = original?.w !== measured.w || original.h !== measured.h;
-            original = measured;
-            scene.setOriginal(original.w, original.h, original.img);
-            if (preparing || changed) scene.update(target(f), preparing);
-          }
+          if (!st && (measure(img, f) || preparing)) scene.update(target(f), preparing);
           scene.image(next, spec(img, st));
           stream = f.streamUrl; pending = false;
           dimensions(img.naturalWidth, img.naturalHeight);
