@@ -62,6 +62,7 @@ export function installTooltips(mount: HTMLElement = document.body) {
     frame = 0;
     bubble.classList.toggle('instant', instant);
     delete bubble.dataset.open;
+    if (bubble.parentElement !== mount) mount.append(bubble);
   };
 
   const token = (name: string) => parseFloat(win.getComputedStyle(root).getPropertyValue(name)) || 0;
@@ -80,6 +81,8 @@ export function installTooltips(mount: HTMLElement = document.body) {
       }
       closeCard();
       shown = el;
+      const host = el.closest('dialog') ?? mount;
+      if (bubble.parentElement !== host) host.append(bubble);
       bubble.textContent = el.dataset.tip ?? '';
       bubble.classList.toggle('instant', instant);
       if (!instant) {
