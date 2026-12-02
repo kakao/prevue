@@ -1,0 +1,47 @@
+.ts-why { margin: 0 0 var(--space-16); color: var(--on-surface-variant); font: var(--type-body-medium); }
+.ts-why b { color: var(--on-surface); font-weight: var(--weight-semibold); }
+.ts-spec { padding: var(--space-16) var(--space-24) 0; }
+.ts-roles { display: grid; gap: var(--space-8); padding: var(--space-12) var(--space-16); border: 1px solid var(--outline-variant); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); }
+.ts-roles > div { display: grid; grid-template-columns: 120px 1fr; align-items: baseline; gap: var(--space-16); }
+.ts-roles code { color: var(--on-surface-variant); font: var(--type-code-small); }
+
+.ts-state { display: grid; gap: var(--space-24); padding: var(--space-24) var(--space-24) 96px; }
+.ts-state-row h3 { margin: 0 0 var(--space-8); color: var(--on-surface-variant); font: var(--type-label-medium); }
+.ts-state-parts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-24); }
+.ts-buttons { display: flex; align-items: center; gap: var(--space-8); }
+
+:root {
+  --proto-pressed: light-dark(#818b9838, #656c7659);
+}
+
+[data-proto-state]:not([data-proto-state="now"]) .tb-btn,
+[data-proto-state]:not([data-proto-state="now"]) .zoom > button,
+[data-proto-state]:not([data-proto-state="now"]) .pv-button {
+  transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), border-color var(--duration-short4) var(--easing-standard),
+              transform var(--duration-short2) var(--easing-decelerate);
+}
+
+[data-proto-state="deep"] .tb-btn:active, [data-proto-state="deep"] .zoom > button:active, [data-proto-state="deep"] .pv-button:not(.pv-button-primary):active { background: var(--proto-pressed); transition-duration: 0s; }
+[data-proto-state="deep"] .pv-button-primary:active { background: color-mix(in srgb, var(--primary) 85%, var(--on-primary)); transition-duration: 0s; }
+
+[data-proto-state="sink"] .tb-btn:active, [data-proto-state="sink"] .zoom > button:active, [data-proto-state="sink"] .pv-button:active { transform: scale(var(--motion-enter-scale)); }
+
+[data-proto-state="both"] .tb-btn:active, [data-proto-state="both"] .zoom > button:active, [data-proto-state="both"] .pv-button:not(.pv-button-primary):active { background: var(--proto-pressed); transform: scale(.98); }
+[data-proto-state="both"] .pv-button-primary:active { background: color-mix(in srgb, var(--primary) 85%, var(--on-primary)); transform: scale(.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-proto-state] .tb-btn:active, [data-proto-state] .zoom > button:active, [data-proto-state] .pv-button:active { transform: none; }
+}
+
+[data-proto-state]:not([data-proto-state="now"]) .zoom > button:disabled { color: var(--on-surface-disabled); background: transparent; cursor: default; pointer-events: none; }
+[data-proto-state]:not([data-proto-state="now"]) .pv-button:disabled { opacity: 1; color: var(--on-surface-disabled); cursor: default; pointer-events: none; }
+
+[data-proto-state="deep"] .pv-button:disabled { background: transparent; border-color: var(--outline-variant); }
+[data-proto-state="deep"] .pv-button-quiet:disabled { border-color: transparent; }
+
+[data-proto-state="sink"] .pv-button:disabled { background: var(--surface-container-high); border-color: transparent; }
+[data-proto-state="sink"] .pv-button-quiet:disabled { background: transparent; }
+
+[data-proto-state="both"] .pv-button:disabled { background: transparent; border-color: var(--outline-faint); }
+[data-proto-state="both"] .pv-button-quiet:disabled { border-color: transparent; }
+html[data-proto-state="both"] .pv-button:disabled, html[data-proto-state="both"] .panel button:disabled, html[data-proto-state="both"] .panel .zoom > button:disabled { color: color-mix(in srgb, var(--on-surface-disabled) 70%, transparent); }
