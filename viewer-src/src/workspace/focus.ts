@@ -60,8 +60,8 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   let fullW = 0, fullH = 0;
   const streaming = () => (shot.getAttribute('src') || '').startsWith('/stream');
   function noteFull() {
-    if ((shot.getAttribute('src') || '').startsWith('data:')) return;
-    if (!shot.naturalWidth || (streaming() && fullW)) return;
+    if (wrap.classList.contains('resize-wrap') || streaming() || (shot.getAttribute('src') || '').startsWith('data:')) return;
+    if (!shot.naturalWidth) return;
     fullW = shot.naturalWidth; fullH = shot.naturalHeight;
     shot.dataset.fullW = String(fullW); shot.dataset.fullH = String(fullH);
   }
