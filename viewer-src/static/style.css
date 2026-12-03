@@ -601,7 +601,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-group .pc-group { --pc-in: calc(var(--space-16) * 2); }
 .pc-group .pc-group .pc-group { --pc-in: calc(var(--space-16) * 3); }
 .pc-group::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--pc-in); width: 1px; background: var(--outline-emphasized); pointer-events: none; }
-.pc-row { display: flex; align-items: center; height: var(--control-medium); margin: calc(var(--space-2) / 2) 0; border-radius: var(--corner-medium); color: var(--on-surface);
+.pc-row { display: flex; align-items: center; height: var(--control-medium); margin-bottom: var(--space-2); border-radius: var(--corner-medium); color: var(--on-surface);
           transition: background var(--duration-short3) var(--easing-standard); }
 .pc-row:hover { background: var(--state-hover); }
 /* 가리킨 노드는 그림 위 박스와 같은 파랑 바탕이라 "지금 고른 그것"으로 이어 읽힌다. */
