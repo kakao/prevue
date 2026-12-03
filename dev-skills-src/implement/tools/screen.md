@@ -1,6 +1,6 @@
 # 화면으로 확인하기
 
-사람이 PR 뒤에 하던 화면 확인을 에이전트가 먼저 한다. 할지는 `implement`의 도구 표대로 판단하고, 할 때는 확인하는 때의 커밋을 깨끗한 작업 트리에서 빌드해, 짠 에이전트가 계획 맥락을 쥔 채 직접 하고 서브에이전트로 떼지 않는다. 통합 테스트는 CI가 맡으므로 여기서 돌리지 않는다 — 로컬에서 또 돌리면 CI와 자원이 겹친다.
+사람이 PR 뒤에 하던 화면 확인을 에이전트가 먼저 한다. 확인하는 때의 커밋을 깨끗한 작업 트리에서 빌드해, 짠 에이전트가 계획 맥락을 쥔 채 직접 하고 서브에이전트로 떼지 않는다.
 
 ## 해당 없음
 
@@ -16,9 +16,7 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 
 이 워크트리를 `plugin/bin/prevue setup --offline`으로 빌드하고 그 `plugin/bin/prevue`를 쓴다 — 받아 둔 것만으로 `installPrevue`를 돌리고, Gradle을 띄울 JDK 21+(Metro)를 셸의 `JAVA_HOME`과 상관없이 스스로 찾는다. 뷰어 검사용 `fixtures/pearl` 데몬은 `python3 tools/viewer-up.py`가 빌드 · 덤프 · 띄우기를 한 번에 하고 뷰어 URL을 낸다. 모자라다고 `prevue setup`을 권하면 새로 받는 일이다. CLI는 자기 체크아웃이 띄운 데몬만 쓴다(status의 `root`) — 다른 체크아웃의 `plugin/bin/prevue`를 부르면 그 체크아웃의 데몬과 코드로 그린다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/pearl-demo`)다 — 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)이다. 파일 인자가 없는 명령(`focus` · `touch` · `scroll` · `log` · `status` 등)은 대상 픽스처 디렉터리 안에서 친다 — 데몬이 둘 이상 떠 있으면 워크트리 루트에서는 "Can't tell which repository"가 나고, `focus` · `type` · `scroll` · `log`는 오류가 권하는 `--project`를 옵션으로 받지 않는다.
 
-개발 위생이다 — 제품 제약이 아니다.
-
-- 검증장은 저장소 안 픽스처 `fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/pearl-demo`와, `tools/`의 측정 · 촬영 스크립트가 쓰는 저장소 밖 공개 앱 체크아웃(nowinandroid · kotlinconf-app 등)이다. 검증장에 실험 산출물을 남기지 않는다 — 소스를 고쳐 봐야 하면 `.cache/spike/src/` 복사본을 `--watch`로 감시한다. 저장소 밖 체크아웃은 고쳤다 되돌린다.
+- 픽스처 소스를 고쳐 봐야 하면 `.cache/spike/src/` 복사본을 `--watch`로 감시하고, 픽스처에 실험 산출물을 남기지 않는다.
 - 같은 대상 체크아웃을 다른 워크트리의 데몬이 이미 보고 있으면(`prevue status`의 `daemons`) `--no-watch`로 띄우고 `reload`로 잰다. 산출물 디렉터리가 대상 경로마다 하나라 저장 한 번에 두 데몬이 같은 PNG를 쓰다 깨진다 — 남의 세션 데몬도 깨운다.
 
 ## 본다
