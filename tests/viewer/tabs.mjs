@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { openFile, requireDaemon } from "./daemon.mjs";
 import { openChrome, pause } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/tabs.mjs <전용 프리뷰 서버 URL>");
@@ -24,7 +25,7 @@ try {
   await prepare(first);
   await first.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await first.send("Page.navigate", { url: viewer });
-  await first.until(`document.querySelector('#shot')?.getAttribute('src')?.startsWith('/stream') && document.querySelector('#rlW').value.length>0`);
+  await untilOperable(first.until, `document.querySelector('#rlW').value.length>0`);
   const tabs = [first];
   for (let i = 0; i < 3; i++) {
     const { targetId } = await first.send("Target.createTarget", { url: "about:blank" });
@@ -56,7 +57,7 @@ try {
   await post("/focus", { index: 0, interactive: true, size: "foldable" });
   const last = tabs.at(-1);
   await last.send("Page.bringToFront");
-  await last.until(`document.querySelector('#rlW')?.value==='673' && document.querySelector('#shot').getAttribute('src')?.startsWith('/stream') && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(last.until, `document.querySelector('#rlW')?.value==='673'`);
   await check(last, `document.querySelector('#rlH').value==='841' && __errors.length===0`, "숨겨진 동안 CLI로 바꾼 크기를 복귀 즉시 반영");
   await first.until(`document.hidden && !document.querySelector('#shot').getAttribute('src').startsWith('/stream')`);
   await last.evaluate(`window.__retained=42`);

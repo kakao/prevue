@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { openFile, requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/grow.mjs <전용 프리뷰 서버 URL>");
@@ -22,8 +23,7 @@ try {
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st?.board`);
   await post("/viewer/focus", { index: 0 });
-  const settled = `(i=>__store.st.focus?.interactive && i.getAttribute('src')?.startsWith('/stream') && !document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#focusView').classList.contains('morph-hold'))(document.querySelector('#shot'))`;
-  await until(settled);
+  await untilOperable(until);
   await evaluate(`window.__minFullW=Infinity;(function watch(){const w=Number(document.querySelector('#shot').dataset.fullW);if(w)__minFullW=Math.min(__minFullW,w);requestAnimationFrame(watch)})()`);
   const truth = () => evaluate(`(async()=>{const url=__store.st.focus.imageUrl,img=new Image();img.src=url;await img.decode();return {url,w:img.naturalWidth,h:img.naturalHeight,k:__store.st.focus.pxPerDp}})()`);
   let png = await truth();
@@ -37,7 +37,7 @@ try {
     png = await truth();
     assert(png.h > before.h, `클릭 ${n} 이 버튼을 눌러 그림이 커진다 (${before.h} → ${png.h})`);
     console.log(`통과 ${++checked}: 클릭 ${n} 이 버튼을 눌렀다`);
-    await until(`${settled} && Number(document.querySelector('#shot').dataset.fullH)===${png.h}`).catch(() => {});
+    await untilOperable(until, `Number(document.querySelector('#shot').dataset.fullH)===${png.h}`);
     await check(`(i=>Number(i.dataset.fullW)===${png.w} && Number(i.dataset.fullH)===${png.h})(document.querySelector('#shot'))`, `클릭 ${n} 뒤 원래 크기가 정착 그림 ${png.w}×${png.h}`);
     await check(`(r=>Math.abs(r.height-r.width*${png.h}/${png.w})<=1)(document.querySelector('#stage').getBoundingClientRect())`, `클릭 ${n} 뒤 틀 비율이 그림 비율과 같다`);
   }

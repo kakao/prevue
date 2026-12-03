@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
@@ -22,7 +23,7 @@ try {
       if(!rig.hidden)__foldFrames.push(rig.querySelector('.leaf').style.transform);
       requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`);
   const endFoldProbe = async name => {
-    await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`);
+    await untilOperable(until);
     const frames=await evaluate(`__foldProbe=false;__foldFrames`);
     assert(new Set(frames).size>=10, name+' 실제 모션 프레임: '+frames.length);
     console.log(`통과 ${++checked}: ${name} 실제 버튼 → 서버 응답 → 접기 모션`);
@@ -42,13 +43,12 @@ try {
     await until(`document.querySelector('#dcRot').getAttribute('aria-expanded')==='true'`);
     await pause(250);
     await click(`#dcOrientMenu [data-orientation="${orientation}"]`);
-    await until(`__store.st.focus.size?.orientation===${JSON.stringify(orientation)} && !document.querySelector('#stage').classList.contains('resize-hidden')`);
-    await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`);
+    await untilOperable(until, `__store.st.focus.size?.orientation===${JSON.stringify(orientation)}`);
   };
   const pick = async (sel, expected) => {
     await choose(sel);
     await until(`__store.st.focus.size?.${expected}`);
-    await until(`!document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#shot').getAttribute('src').startsWith('/stream') && Number(document.querySelector('#rlW').value)===Math.round(__store.st.focus.size.widthDp) && Number(document.querySelector('#rlH').value)===Math.round(__store.st.focus.size.heightDp)`);
+    await untilOperable(until, `Number(document.querySelector('#rlW').value)===Math.round(__store.st.focus.size.widthDp) && Number(document.querySelector('#rlH').value)===Math.round(__store.st.focus.size.heightDp)`);
   };
   const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   await toBoard(viewer);
@@ -60,10 +60,10 @@ try {
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
   await post("/viewer/focus", { index: 0 });
-  await until(`__store.st.focus?.interactive && document.querySelector('#shot').naturalWidth > 0`);
+  await untilOperable(until, `document.querySelector('#shot').naturalWidth > 0`);
   await check(`!document.querySelector('#resizeScene').hidden`, "인터랙티브에서 피커 표시");
   await post("/viewer/resize", { size: "original" });
-  await until(`!__store.st.focus.size && !document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#resizeScene').classList.contains('at-rest')`);
+  await untilOperable(until, `!__store.st.focus.size`);
   // 조작 독(D-167) — 헤더는 한 줄이고, 무대 아래 가운데 독에 크기 · 기기 메뉴와 확대가 있다. @Preview 는 가운데 칸이 없다.
   // 기기 독의 폭 상한 — 독의 조작 버튼이 아이콘만이라 가장 넓은 독(펼친 접는 기기, 영어)이 인셋 영역 보기 칸까지 522px 안팎이다(1000 창 실측). 버튼에 글자가 돌아오면 넘는다.
   const DOCK_MAX = 536;
@@ -124,19 +124,19 @@ try {
   await check(`document.querySelector('#pnPick [data-sel="custom"]').getAttribute('aria-checked')==='true' && document.querySelector('#ruler').classList.contains('custom')`, "커스텀 칸은 지금 크기로 커스텀 · 폭 숫자에 커서");
   await key("Escape"); await pause(100);
   await click("#rlW"); await evaluate(`document.querySelector('#rlW').value='500'`); await key("Enter");
-  await until(`__store.st.focus.size?.widthDp===500 && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until, `__store.st.focus.size?.widthDp===500`);
   await check(`document.querySelector('#ruler').classList.contains('custom') && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom'`, "치수 입력으로 커스텀 전환 · 고른 칸은 커스텀");
   await click("#rlW"); await evaluate(`document.querySelector('#rlW').value='777'`); await key("Escape"); await pause(100);
   await check(`__store.st.focus.size.widthDp===500 && document.querySelector('#rlW').value==='500' && __store.st.screen==='focus'`, "Escape는 입력만 취소");
   await click("#rlW"); await evaluate(`document.querySelector('#rlW').value='320'`); await key("Enter");
-  await until(`__store.st.focus.size?.widthDp===320 && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until, `__store.st.focus.size?.widthDp===320`);
   await check(`__store.st.focus.size.preset==='narrow' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='narrow'`, "프리셋과 같은 치수를 입력하면 그 프리셋");
   await click("#rlH"); await until(`!__store.st.focus.size?.preset && __store.st.focus.size?.widthDp===320 && document.activeElement===document.querySelector('#rlH')`);
   await check(`document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom'`, "프리셋에서 숫자를 누르면 바로 커스텀");
   await check(`document.querySelector('#resizeScene').classList.contains('at-rest') && ![...document.querySelectorAll('#resizeScene .ly')].some(e=>Number(e.style.opacity)>0 && /blur\\([1-9]/.test(e.style.filter))`, "같은 크기 커스텀은 전환 · 흐림 없이");
   await evaluate(`document.querySelector('#rlH').value='999'`);
   await choose("foldable");
-  await until(`__store.st.focus.size?.preset==='foldable' && !document.querySelector('#stage').classList.contains('resize-hidden')`); await pause(300);
+  await untilOperable(until, `__store.st.focus.size?.preset==='foldable'`); await pause(300);
   await check(`__store.st.focus.size.preset==='foldable' && document.querySelector('#rlW').value==='673' && document.querySelector('#rlH').value==='841'`, "고치던 숫자는 버리고 고른 프리셋으로");
   await pick("fold8", "device==='fold8'");
   await until(`__store.st.focus.postures.filter(p=>p.size.device==='fold8').length===5`);
@@ -151,7 +151,7 @@ try {
   await check(`!('choice' in __store.st.focus.deviceInsets) && !('applied' in __store.st.focus.deviceInsets) && !('supported' in __store.st.focus.deviceInsets) && __store.st.focus.deviceInsets.values.statusBars.top>0`, "켬끔 필드 없이 인셋을 늘 전달");
   await orient('portrait');
   await beginFoldProbe();
-  await click("#dcFold"); await until(`__store.st.focus.size.folded && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await click("#dcFold"); await untilOperable(until, `__store.st.focus.size.folded`);
   await endFoldProbe("Fold8 portrait");
   // 장면이 쉬어도 치수 숫자는 잠시 굴러간다 — 다 굴러간 값을 읽는다
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
@@ -179,7 +179,6 @@ try {
       (${mutate})(state.focus);
       __events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'state', state }) }));
     })()`;
-    const settled = `document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden')`;
     const replaceDuringSpin = async imageUrl => {
       await evaluate(`window.__stable=structuredClone(__store.st);window.__replaying=true`);
       await evaluate(replayFocus(`f=>{f.imageUrl+='&r=1';f.postures=[]}`));
@@ -201,11 +200,11 @@ try {
         replace();
       })`);
       assert(spinning, "첫 그림이 도착한 뒤 회전 중에 같은 크기 주소를 재생");
-      await until(settled, 5_000);
+      await untilOperable(until, undefined, 5_000);
     };
     const restoreDaemonState = async () => {
       await evaluate(`{const back=structuredClone(__stable);back.version=__store.st.version+1;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:back})}));__store.st.version=__stable.version;window.__replaying=false}`);
-      await until(`__store.st.focus.size.orientation==='landscape-left' && ${settled}`);
+      await untilOperable(until, `__store.st.focus.size.orientation==='landscape-left'`);
     };
 
     // 읽을 수 없는 주소를 보내도 앞서 도착한 그림으로 회전을 끝낼 수 있어야 한다.
@@ -223,7 +222,7 @@ try {
   await check(`document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom' && document.querySelector('#devCtl').hidden`, "기기에서 숫자를 누르면 그 크기로 커스텀 · 자세 칸은 걷힘");
   await check(`!!document.querySelector('#sysUiBtn') && !document.querySelector('#insetBtn') && document.querySelector('#insetOverlay').hidden && document.querySelector('#insetMarks').hidden`, "비기기 크기는 시스템 UI 토글 그대로 · 인셋 오버레이는 켜 둔 채여도 숨는다");
   await evaluate(`document.querySelector('#rlH').value='500'`); await key("Enter");
-  await until(`__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500 && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until, `__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500`);
   await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="custom"] .d').textContent==='751×500'`, "기기에서 들어간 커스텀 숫자를 바로 고친다");
   // 커스텀 슬라이더(D-99) — 끄는 동안은 틀만 따라오고 요청은 놓을 때 한 번이다. fetch 를 감싸 /viewer/resize 를 센다
   await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] .v b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "커스텀이면 커스텀 행 아래 폭 · 높이 슬라이더와 지금 값");
@@ -235,7 +234,7 @@ try {
   await pause(200);
   await check(`__resizes===0 && Math.abs(Number(document.querySelector('#rlW').value)-1200)<=2 && document.querySelector('#ua .stage').offsetWidth>${w0} && !document.querySelector('#resizeScene').classList.contains('at-rest') && ![...document.querySelectorAll('#ua .ly')].some(e=>Number(e.style.opacity)>0 && /blur\\([1-9]/.test(e.style.filter))`, "끄는 동안 요청 0 · 틀과 치수선 숫자만 따라온다(흐림 없음)");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await trackAt("w", 1200)), button: "left", buttons: 0, clickCount: 1 });
-  await until(`Math.abs(__store.st.focus.size?.widthDp-1200)<=2 && __store.st.focus.size?.heightDp===500 && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until, `Math.abs(__store.st.focus.size?.widthDp-1200)<=2 && __store.st.focus.size?.heightDp===500`);
   await pause(300);
   await check(`__resizes===1 && document.querySelector('#rlW').value===String(__store.st.focus.size.widthDp)`, "놓을 때 요청 1");
   await evaluate(`window.__resizes=0;document.querySelector('#pnSl [data-axis="h"] [role="slider"]').focus()`);
@@ -243,12 +242,12 @@ try {
   for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", modifiers: 8 });
   await pause(100);
   await check(`__resizes===0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] .v b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누르는 동안 요청 0");
-  await until(`__store.st.focus.size?.heightDp===513 && !document.querySelector('#stage').classList.contains('resize-hidden')`); await pause(300);
+  await untilOperable(until, `__store.st.focus.size?.heightDp===513`); await pause(300);
   await check(`__resizes===1`, "키 입력이 멈추면 요청 1");
   await key("End");
-  await until(`__store.st.focus.size?.heightDp===1600 && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until, `__store.st.focus.size?.heightDp===1600`);
   await key("Home");
-  await until(`__store.st.focus.size?.heightDp===240 && !document.querySelector('#stage').classList.contains('resize-hidden')`); await pause(300);
+  await untilOperable(until, `__store.st.focus.size?.heightDp===240`); await pause(300);
   await check(`__resizes===3 && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='240'`, "Home · End 는 240 · 1600");
   await evaluate(`document.querySelector('#pnSl [data-axis="h"] [role="slider"]').blur()`);
   // 요청이 실패하면 끌던 틀과 숫자가 지금 크기로 돌아온다
@@ -257,7 +256,7 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", wNow)), button: "left", buttons: 1, clickCount: 1 });
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", 700)), button: "left", buttons: 1 }); await pause(100);
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await trackAt("w", 700)), button: "left", buttons: 0, clickCount: 1 });
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until);
   await check(`document.querySelector('#rlW').value===String(${wNow}) && document.querySelector('#pnSl [data-axis="w"] .v b').textContent===String(${wNow})`, "요청이 실패하면 틀 · 숫자 · 슬라이더가 지금 크기로 돌아온다");
   await evaluate(`window.fetch=__realFetch;document.activeElement.blur()`);
   await pick("duo", "device==='duo'");
@@ -266,7 +265,7 @@ try {
   await until(`__store.st.focus.postures.filter(p=>p.size.device==='duo').length===5`);
   await beginFoldProbe();
   await click("#dcFold");
-  await until(`__store.st.focus.size.folded && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  await untilOperable(until, `__store.st.focus.size.folded`);
   await endFoldProbe('Duo landscape-left');
   await until(`document.querySelector('#rlW').value==='466'`);
   await check(`__store.st.focus.size.orientation==='portrait' && document.querySelector('#rlH').value==='678'`, "Duo 펼친 가로(기본)를 접으면 커버 세로");
@@ -335,18 +334,18 @@ try {
   await pick("narrow", "preset==='narrow'");
   await check(`document.querySelector('#rig').hidden && document.querySelector('#ua').style.transform===''`, "움직임 줄이기에서 공간 모션 없음");
   // 커서는 장면이 멈춘 다음 프레임에 폭 숫자로 온다 — 그 전에 Esc 를 누르면 작업 공간에서 나간다
-  await choose("custom"); await until(`__store.st.focus.size?.kind==='custom' && document.querySelector('#resizeScene').classList.contains('at-rest') && document.activeElement?.id==='rlW'`);
+  await choose("custom"); await untilOperable(until, `__store.st.focus.size?.kind==='custom' && document.activeElement?.id==='rlW'`);
   await key("Escape"); await pause(100);
   await evaluate(`window.__widths=[];window.__recordWidths=true;(function rec(){if(!__recordWidths)return;__widths.push(Math.round(document.querySelector('#ua .stage').getBoundingClientRect().width));requestAnimationFrame(rec)})()`);
   const from = await trackAt("w", 320), to = await trackAt("w", 500);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...from, button: "left", buttons: 1, clickCount: 1 });
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...to, button: "left", buttons: 1 }); await pause(150);
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...to, button: "left", buttons: 0, clickCount: 1 });
-  await until(`Math.abs(__store.st.focus.size?.widthDp-500)<=2 && !document.querySelector('#stage').classList.contains('resize-hidden')`); await pause(300);
+  await untilOperable(until, `Math.abs(__store.st.focus.size?.widthDp-500)<=2`); await pause(300);
   await evaluate(`window.__recordWidths=false`);
   await check(`new Set(__widths).size<=2 && document.querySelector('#ua').style.transform===''`, "움직임 줄이기에서 슬라이더 틀은 이동 · 확대 없이 바뀐다");
   await send("Emulation.setDeviceMetricsOverride", { width: 480, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(200);
-  await choose("fold8"); await until(`__store.st.focus.size?.device==='fold8' && !document.querySelector('#stage').classList.contains('resize-hidden')`); await pause(300);
+  await choose("fold8"); await untilOperable(until, `__store.st.focus.size?.device==='fold8'`); await pause(300);
   await check(`document.querySelector('#pnPick [data-sel="fold8"]').getAttribute('aria-checked')==='true' && ${dockAt} && (r=>r.left>=0&&r.right<=innerWidth)(document.querySelector('#pnBody').getBoundingClientRect())`, "좁은 창(480)에서도 독은 한 줄로 창 안 · 메뉴로 고른다");
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
@@ -354,7 +353,7 @@ try {
   // 데몬은 크기 요청을 병렬로 처리해 끝난 순서대로 넣는다 — 연타가 겹쳐 나가면 늦게 끝난 앞 요청에 멈춘다(부하 평균 8~13에서 7회 중 2회)
   await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','narrow','ultra','foldable'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
-  await until(`__store.st.focus.size?.preset==='foldable' && !document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#rlW').value==='673' && document.querySelector('#rlH').value==='841'`);
+  await untilOperable(until, `__store.st.focus.size?.preset==='foldable' && document.querySelector('#rlW').value==='673' && document.querySelector('#rlH').value==='841'`);
   await check(`document.querySelector('#rlW').value==='673' && document.querySelector('#rlH').value==='841'`, "연타의 마지막 크기 적용");
   await check(`__resizeFlight.max===1 && __resizeFlight.sent.at(-1)==='foldable'`, `연타의 크기 요청은 하나씩 나가고 마지막이 foldable(${await evaluate(`JSON.stringify(__resizeFlight)`)})`);
   await openMenu(); await key("Escape"); await pause(250);
@@ -368,7 +367,7 @@ try {
   // 커스텀 한계 1600dp 를 넘는 기기 — Tab S11 Ultra 는 1691dp 라 숫자를 눌러 커스텀으로 넘어갈 때 1600 으로 잘린다
   await pick("s11ultra", "device==='s11ultra'");
   await check(`document.querySelector('#rlW').value==='1056' && document.querySelector('#rlH').value==='1691'`, "Tab S11 Ultra 는 1056×1691dp 로 그려진다");
-  await click("#rlH"); await until(`!__store.st.focus.size?.device && __store.st.focus.size?.widthDp===1056 && __store.st.focus.size?.heightDp===1600 && !document.querySelector('#stage').classList.contains('resize-hidden')`); await pause(400);
+  await click("#rlH"); await untilOperable(until, `!__store.st.focus.size?.device && __store.st.focus.size?.widthDp===1056 && __store.st.focus.size?.heightDp===1600`); await pause(400);
   await check(`document.querySelector('#rlH').value==='1600' && document.querySelector('#pnPick [data-sel="custom"] .d').textContent==='1056×1600'`, `기기에서 커스텀으로 넘어가면 1691dp 가 한계 1600 으로 잘린다(${await evaluate(`document.querySelector('#rlH').value+' '+document.querySelector('#pnPick [data-sel="custom"] .d').textContent`)})`);
   // 기기를 고른 채 칸에 Tab 으로 들어가 치면 친 글자가 남는다 — 커스텀 전환이 칸을 덮어쓰지 않는다
   await pick("s26", "device==='s26'");

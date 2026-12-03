@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause, recordPageErrors } from "./browser.mjs";
-import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay } from "./interaction.mjs";
+import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay, untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/system-bars.mjs <전용 프리뷰 서버 URL>");
@@ -30,7 +30,7 @@ try {
     const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     assert(r.ok, path); return r.json();
   };
-  const ready = () => until(`__store.st.focus?.interactive && !__store.st.busy && !__store.st.error && !document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#resizeScene').classList.contains('at-rest') && document.querySelector('#shot').getAttribute('src')?.startsWith('/stream')`, 30_000);
+  const ready = () => untilOperable(until, `!__store.st.busy && !__store.st.error`, 30_000);
   const nodes = async () => {
     const url = await evaluate(`__store.st.focus.treeUrl`);
     const d = await fetch(new URL(url,viewer)).then(r=>r.json());
@@ -337,7 +337,7 @@ try {
   // 좁은 창 — 컷아웃 배지가 눈금 바깥에서 창 안에 들고, 오버레이를 끄면 배지 자리를 비우려던 축소가 풀린다(켠 쪽이 더 작거나 같다).
   const stageW = () => evaluate(`document.querySelector('#stage').getBoundingClientRect().width`);
   await send('Emulation.setDeviceMetricsOverride', { width: 520, height: 1100, deviceScaleFactor: 1, mobile: false });
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`);
+  await untilOperable(until);
   await pause(600);
   const narrowOn = await stageW();
   const narrowMiss = await evaluate(insetGeometry);
