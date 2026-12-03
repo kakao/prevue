@@ -32,7 +32,6 @@
   --dock-slider-min: 120px;
   --dock-icon: 20px;
 }
-/* 움직임을 줄여 달라면 페이드만 남긴다 — 이동 · 확대는 tokens.css 가 없애고, 도는 표시와 탭 바탕의 미끄러짐은 여기서 멈춘다. */
 @media (prefers-reduced-motion: reduce) {
   .bar .progress::after, .status[data-state="busy"] .st-dot { animation: none !important; }
   .rt, .rail-glider { transition: opacity var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard) !important; }
@@ -124,8 +123,6 @@ body.ws .app { flex-shrink: 0; }
 :is(.back, .ws-title).deco-off { opacity: 0 !important; }
 @keyframes fade { from { opacity: 0; } }
 
-/* 상태 — Astryx Badge(중립) + StatusDot. 점 색이 뜻이다: 끝 초록 · 그리는 중 회색이 깜빡임 · 기준을 넘은 시간 노랑 · 실패 빨강.
-   시간 내역 · 누가 · 언제는 호버해야 보인다. */
 .status { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); height: var(--space-20); padding: 0 var(--space-8); border-radius: var(--corner-full);
           background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-small); font-variant-numeric: tabular-nums; cursor: default; max-width: 340px; }
 .status[data-state="none"] { display: none; }
