@@ -43,7 +43,7 @@ develop이 앞서 충돌하면 `git merge origin/develop`으로 따라가고 "�
 
 ## CI
 
-- **기다린다** — `python3 tools/ci_wait.py <N>`. 충돌 확인 → head의 run 찾기 → run이 끝날 때까지 대기 → 필수 체크(`CI result`) 판정을 한 번에 하고, 종료 코드로 갈린다. 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 덧붙이면 끝 명령의 종료 코드가 찍힌다. `gh pr checks --watch`로 직접 기다리지 않는다 — `CI result`가 생기기 전이면 "no required checks reported"로 곧바로 끝난다.
+- **기다린다** — `python3 tools/ci_wait.py <N>`. 충돌 확인 → PR head와 브랜치 head 대조 → head의 run 찾기 → run이 끝날 때까지 대기 → 필수 체크(`CI result`) 판정을 한 번에 하고, 종료 코드로 갈린다. 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 덧붙이면 끝 명령의 종료 코드가 찍힌다. `gh pr checks --watch`로 직접 기다리지 않는다 — `CI result`가 생기기 전이면 "no required checks reported"로 곧바로 끝난다.
 <!-- only:claude -->
   기다림은 `run_in_background`로 돌리고 끝났다는 알림에 이어 간다.
 <!-- /only -->
@@ -52,4 +52,5 @@ develop이 앞서 충돌하면 `git merge origin/develop`으로 따라가고 "�
 - **1 실패면** 스크립트가 찍은 실패 job · 스텝 · 오류 앞 로그를 읽는다. 실패한 job은 run을 취소하므로 원인 job도 결론이 `cancelled`일 수 있다 — 스크립트가 처음 실패한 스텝의 job을 원인으로 먼저 찍고, "취소만 당함" 줄의 job은 원인이 아니다.
   - **외부 다운로드 일시 실패이고 attempt가 1이면 한 번 다시 돌린다** — 의존성 · 툴체인을 받다가 난 HTTP 429 · 5xx · 연결 타임아웃이다. `gh run rerun <run id>`(전체 — fail-fast가 취소한 job까지 다시 돌아야 한다) 뒤 다시 기다리고, PR 본문 "확인한 것"에 재실행했다고 적는다. attempt가 2 이상이면 다시 돌리지 않는다. 워크플로의 Gradle 스텝은 이미 같은 실패를 한 번 스스로 다시 돌므로(`tools/ci-retry.sh`), 여기까지 온 것은 그 재시도도 실패한 경우다.
   - **그 밖에는 멈춰** 어느 job · 스텝이 무엇으로 실패했는지 요지를 보고한다 — 테스트 · 빌드 자체의 실패는 불안정해 보여도 다시 돌리지 않는다. 다시 불려 고쳤으면 수정 확인을 맡길지 고친 것에 따라 정한다(`SKILL.md` "리뷰 맡기기"의 "고칠 것"). 맡기면 분류기에 `--range <실패한 head>..HEAD --recheck`, 직전 결과 자리에 CI 실패 요지를 넘긴다.
+- **9 헤드 불일치면** PR head가 브랜치 head(PR 브랜치를 체크아웃했으면 로컬 HEAD도)와 끝내 다른 것이다 — 찍힌 사유대로 아직 밀지 않았으면 밀고, 브랜치는 올라갔는데 PR head가 멈췄으면 빈 커밋(`git commit --allow-empty`)을 밀어 맞춘 뒤 다시 기다린다. 그래도 같으면 멈춰 보고한다.
 - **3 · 4면** 상한 안에 run이 생기지 않았거나(3) `gh`가 실패했다(4) — 찍힌 사유를 보고 한 번 더 부르고, 같으면 멈춰 보고한다. GitHub API 한도는 스크립트가 재설정 시각까지 기다렸다 이어 가므로, "API 한도" 사유의 4는 그 기다림을 넘겨도 막힌 것이다.

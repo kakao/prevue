@@ -6,6 +6,7 @@
 
 종료 코드: 0 초록 · 1 CI 실패(실패 job 과 로그 요지를 찍는다) · 2 develop 과 충돌(CI 가 뜨지 않는다)
           · 3 상한 안에 run 이 생기지 않았다 · 4 도구 오류(gh 실패 · PR 이 열려 있지 않다 · API 한도가 풀리지 않는다)
+          · 9 PR head 가 브랜치 head(또는 그 브랜치를 체크아웃한 로컬 HEAD)와 끝내 다르다
           --until-approved 이면 0 대신: 5 head 에 approve 가 있다 · 6 머지됐다 · 7 닫혔다 · 8 변경 요청이 있다
 
 왜 스크립트인가: `gh pr checks --required --watch` 는 CI result 가 생기기 전이면 "no required checks reported"로
@@ -22,6 +23,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 WORKFLOW = "ci.yml"
 REQUIRED = "CI result"
@@ -31,6 +33,9 @@ LOG_LINES = 40
 RATE_LIMIT = re.compile(r"API rate limit exceeded|secondary rate limit", re.IGNORECASE)
 RATE_LIMIT_RETRIES = 3
 SECONDARY_WAIT = 60
+UNKNOWN_READS = 10
+CONFLICT_READS = 4
+HEAD_READS = 8
 
 
 class GhError(Exception):
@@ -63,6 +68,10 @@ def wait_rate_limit():
     time.sleep(delay + 5 if delay else 0)
 
 
+class HeadMismatch(Exception):
+    pass
+
+
 def gh(*args, check=True):
     for attempt in range(RATE_LIMIT_RETRIES + 1):
         p = run_gh(args)
@@ -81,17 +90,58 @@ def gh_json(*args):
 
 
 def pr_state(pr, poll):
-    # mergeable 은 민 직후 UNKNOWN 이다 — GitHub 가 계산을 마칠 때까지 몇 번 다시 묻는다
-    for _ in range(10):
-        st = gh_json("pr", "view", str(pr), "--json", "state,mergeable,headRefOid")
+    conflicts = unknowns = 0
+    while True:
+        st = gh_json("pr", "view", str(pr), "--json", "state,mergeable,headRefOid,headRefName")
         if st["state"] != "OPEN":
             raise GhError(f"PR #{pr} 이 열려 있지 않다({st['state']})")
         if st["mergeable"] == "CONFLICTING":
-            raise Conflict
-        if st["mergeable"] != "UNKNOWN":
+            conflicts += 1
+            if conflicts >= CONFLICT_READS:
+                raise Conflict
+        elif st["mergeable"] == "UNKNOWN":
+            conflicts = 0
+            unknowns += 1
+            if unknowns >= UNKNOWN_READS:
+                return st
+        else:
             return st
         time.sleep(poll)
-    return st
+
+
+def git(*args):
+    try:
+        p = subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError:
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def branch_heads(st):
+    name = st["headRefName"]
+    remote = gh("api", "--jq", ".object.sha", f"repos/{{owner}}/{{repo}}/git/ref/heads/{quote(name, safe='/')}").stdout
+    heads = {"브랜치": remote.strip()}
+    if git("symbolic-ref", "--short", "-q", "HEAD") == name:
+        local = git("rev-parse", "HEAD")
+        if local:
+            heads["로컬"] = local
+    return heads
+
+
+def settled_head(pr, poll):
+    for i in range(HEAD_READS):
+        st = pr_state(pr, poll)
+        heads = branch_heads(st)
+        if all(h == st["headRefOid"] for h in heads.values()):
+            return st["headRefOid"]
+        if i < HEAD_READS - 1:
+            time.sleep(poll)
+    shas = " · ".join(f"{k} {v[:8]}" for k, v in heads.items())
+    if heads["브랜치"] != st["headRefOid"]:
+        why = "브랜치는 올라갔는데 PR head 가 따라오지 않았다 — 빈 커밋을 밀어 PR head 를 맞추고 다시 기다린다."
+    else:
+        why = "로컬 HEAD 가 브랜치와 다르다 — 아직 밀지 않았으면 밀고 다시 기다린다."
+    raise HeadMismatch(f"헤드 불일치 — PR #{pr} head {st['headRefOid'][:8]} · {shas}. {why}")
 
 
 def conflict(pr):
@@ -145,31 +195,51 @@ def report_failure(run):
     return 1
 
 
+def required_check(pr):
+    out = gh("pr", "checks", str(pr), "--json", "name,bucket,link", check=False).stdout
+    checks = json.loads(out) if out.strip() else []
+    return next((c for c in checks if c["name"] == REQUIRED), None)
+
+
+def watch_run(run, poll):
+    while True:
+        gh("run", "watch", str(run), "--compact", "--exit-status", "--interval", str(max(3, round(poll))), check=False)
+        if gh_json("run", "view", str(run), "--json", "status")["status"] == "completed":
+            return
+        print(f"run {run} 이 아직 돈다 — 다시 기다린다.", flush=True)
+        time.sleep(poll)
+
+
+def await_verdict(pr, sha, run, timeout, poll):
+    deadline = time.monotonic() + timeout
+    while True:
+        if gh_json("pr", "view", str(pr), "--json", "headRefOid")["headRefOid"] != sha:
+            return None
+        verdict = required_check(pr)
+        bucket = verdict["bucket"] if verdict else None
+        if bucket not in (None, "pending"):
+            return verdict
+        if time.monotonic() >= deadline:
+            raise GhError(f"run {run} 은 끝났지만 {timeout}초 안에 {REQUIRED} 판정이 아직 없다({bucket or '체크 없음'})")
+        time.sleep(poll)
+
+
 def wait(pr, timeout, poll):
     while True:
-        sha = pr_state(pr, poll)["headRefOid"]
+        sha = settled_head(pr, poll)
         run = find_run(pr, sha, timeout, poll)
         if run is None:
             print(f"run 없음 — {timeout}초 안에 head {sha[:8]} 의 {WORKFLOW} run 이 생기지 않았다.")
             return 3
         print(f"기다림 — head {sha[:8]} · run {run}", flush=True)
-        # 진행 화면은 버린다. 비 TTY 에서는 새로 고칠 때마다 다시 찍혀 기록만 길어진다. 판정은 아래 checks 가 한다
-        gh("run", "watch", str(run), "--compact", "--exit-status", "--interval", str(max(3, round(poll))), check=False)
-        if gh_json("pr", "view", str(pr), "--json", "headRefOid")["headRefOid"] != sha:
+        watch_run(run, poll)
+        verdict = await_verdict(pr, sha, run, timeout, poll)
+        if verdict is None or settled_head(pr, poll) != sha:
             print("head 가 바뀌었다 — 새 head 의 run 을 다시 기다린다.", flush=True)
             continue
-        # 판정은 이름으로 찾는다 — --required 는 ruleset 이 그 이름을 필수로 등록하기 전이면 빈 출력이다.
-        # 실패 · 대기 중이면 종료 코드가 0 이 아니어도 JSON 은 찍힌다
-        out = gh("pr", "checks", str(pr), "--json", "name,bucket,link", check=False).stdout
-        checks = json.loads(out) if out.strip() else []
-        verdict = next((c for c in checks if c["name"] == REQUIRED), None)
-        bucket = verdict["bucket"] if verdict else None
-        if bucket == "pass":
-            print(f"초록 — {REQUIRED} 통과 · run {run} · {verdict['link']}")
+        if verdict["bucket"] == "pass":
+            print(f"초록 — {REQUIRED} 통과 · head {sha[:8]} · run {run} · {verdict['link']}")
             return 0
-        if bucket in (None, "pending"):
-            # watch 가 run 이 끝나기 전에 비정상 종료했다 — 도는 CI 를 실패로 보고하지 않는다
-            raise GhError(f"run {run} 을 기다렸지만 {REQUIRED} 판정이 아직 없다({bucket or '체크 없음'})")
         return report_failure(run)
 
 
@@ -228,6 +298,9 @@ def main(argv=None):
         return wait(a.pr, a.appear_timeout, a.poll)
     except Conflict:
         return conflict(a.pr)
+    except HeadMismatch as e:
+        print(e)
+        return 9
     except (GhError, OSError, json.JSONDecodeError, KeyError) as e:
         print(f"도구 오류 — {e}", file=sys.stderr)
         return 4
