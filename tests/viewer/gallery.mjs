@@ -331,10 +331,10 @@ try {
   const top = await evaluate(visible);
   await evaluate(`scrollTo(0, document.documentElement.scrollHeight)`);
   const fromScroll = asked.length;
+  delay = 120;
   await until(`(${visible}).every(p=>document.querySelector('#galleryView .gcard-slot[data-path="'+CSS.escape(p)+'"] .gcard').dataset.state!=='loading')`);
   const bottomNow = await evaluate(visible);
   ok(asked.slice(fromScroll).every(p => bottomNow.includes(p) || !top.includes(p)) && asked.length > fromScroll, '화면을 벗어난 대기 카드는 줄에서 빠진다');
-  delay = 120;
   await evaluate(`scrollTo(0, 0)`);
 
   brokenImage = files[3].path;
