@@ -30,6 +30,7 @@
   "focus.tree.failed": "트리를 불러오지 못했어요: {why}",
   "focus.tree.http": "트리 (HTTP {status})",
   "gallery.failed": "그리지 못했어요",
+  "gallery.other": "기타",
   "gallery.sheet.close": "닫기",
   "gallery.sheet.open": "보드에서 보기",
   "gallery.sort": "최근 바뀐 순",

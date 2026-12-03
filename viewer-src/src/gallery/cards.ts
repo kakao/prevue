@@ -24,3 +24,46 @@ export const cardKey = (f: Pick<PreviewFile, 'path' | 'mtime'>) => `${f.mtime} $
 export const cachedView = (f: Pick<PreviewFile, 'shots'>): CardView | null => (f.shots ? viewOf(f.shots) : null);
 
 export const stale = (f: Pick<PreviewFile, 'mtime'>, image: { at?: number } | null | undefined) => image?.at != null && f.mtime > image.at;
+
+export const titleOf = (stem: string) => stem.replace(/(?<=.)Previews?$/, '');
+
+export function shortName(fn: string, stem: string) {
+  const bare = fn.replace(/Preview$/, '');
+  const rest = bare.startsWith(stem) ? bare.slice(stem.length) : bare;
+  return rest || bare || fn;
+}
+
+export function previewNames(functions: string[], stem: string): string[] {
+  const title = titleOf(stem);
+  return [...new Set(functions.map(fn => shortName(fn, stem)))].filter(n => n !== title && n !== stem);
+}
+
+export function majorityModule(modules: string[]): string | null {
+  const n = new Map<string, number>();
+  for (const m of modules) n.set(m, (n.get(m) ?? 0) + 1);
+  for (const [m, c] of n) if (c > modules.length / 2) return m;
+  return null;
+}
+
+export function moduleShown(mod: string, module: string, pkg: string, major: string | null) {
+  if (!mod || module === major) return '';
+  return pkg.replace(/\./g, '/').startsWith(mod) ? '' : mod;
+}
+
+export type Group<T> = { name: string | null; items: T[] };
+
+export function groupsOf<T extends { pkg: string }>(list: T[]): Group<T>[] {
+  const key = (t: T, depth: number) => t.pkg.split('.').slice(0, depth).join('.');
+  const first = new Map<string, T[]>();
+  for (const t of list) first.set(key(t, 1), [...(first.get(key(t, 1)) ?? []), t]);
+  const out = new Map<string, T[]>();
+  for (const [k, ts] of first) {
+    const split = ts.length > list.length / 2 && ts.some(t => t.pkg.split('.').length > 1);
+    for (const t of ts) { const g = split ? key(t, 2) : k; out.set(g, [...(out.get(g) ?? []), t]); }
+  }
+  const named: Group<T>[] = [], other: T[] = [];
+  for (const [k, ts] of out) (k && ts.length > 1 ? named.push({ name: k, items: ts }) : other.push(...ts));
+  const rest = new Set(other);
+  if (rest.size) named.push({ name: null, items: list.filter(t => rest.has(t)) });
+  return named;
+}

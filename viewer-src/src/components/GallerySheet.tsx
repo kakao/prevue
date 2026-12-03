@@ -5,7 +5,7 @@ import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
 import { stale, stemOf } from '../gallery/cards';
 import type { CardImage, CardView } from '../gallery/queue';
-import type { CardText } from './Gallery';
+type SheetText = { name: string; pkg: string; mod: string };
 import { Veil } from './Veil';
 
 const SCALE = 1.5, MIN_W = 420, MAX_W = 640, EDGE = 16, STAGE_RATIO = 10 / 16, STAGE_INSET = 40, WIDE = 1.2;
@@ -96,7 +96,7 @@ function cycleFocus(e: KeyboardEvent<HTMLElement>) {
 const cardOf = (path: string) => document.querySelector<HTMLElement>(`#galleryView .gcard-slot[data-path="${CSS.escape(path)}"] .gcard`);
 
 export function GallerySheet({ file, text, view, closing, onClose, onClosed, onOpen }: {
-  file: PreviewFile; text: CardText; view: CardView; closing: boolean; onClose(): void; onClosed(): void; onOpen(): void;
+  file: PreviewFile; text: SheetText; view: CardView; closing: boolean; onClose(): void; onClosed(): void; onOpen(): void;
 }) {
   const { phrase } = useMessages();
   const layer = useRef<HTMLDialogElement>(null);
