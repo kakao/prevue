@@ -9,7 +9,7 @@ export function capOf(heights: number[]) {
 
 export const clipped = (heightDp: number, s: number) => heightDp * s > HEIGHT_CAP + .5;
 
-export function fitScale(ws: number[], W: number, gap: number, cap = CAP) {
+export function fitScale(ws: number[], W: number, gap: number, cap: number) {
   const row = (s: number) => ws.reduce((a, w) => a + Math.max(w * s, COL_MIN), 0) + gap * (ws.length - 1);
   if (row(cap) <= W) return { s: cap, w: row(cap), wrap: false };
   if (row(FLOOR) > W) return { s: Math.min(cap, ...ws.map(w => w * FLOOR >= COL_MIN ? FLOOR : COL_MIN / w)), w: W, wrap: true };

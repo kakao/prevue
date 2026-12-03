@@ -3823,7 +3823,7 @@ function vo(e) {
 	return t < 120 ? 1 : Math.min(ho, Math.max(_o, 480 / t));
 }
 var yo = (e, t) => e * t > 480.5;
-function bo(e, t, n, r = ho) {
+function bo(e, t, n, r) {
 	let i = (t) => e.reduce((e, n) => e + Math.max(n * t, 100), 0) + n * (e.length - 1);
 	if (i(r) <= t) return {
 		s: r,
