@@ -14,7 +14,6 @@ import { closeGallery } from '../gallery/layer';
 import { OpenIcon } from './FileIcon';
 
 // 빠른 열기(D-56 · D-100) — 이 데몬이 열 수 있는 프리뷰 파일을 찾아 탭으로 연다.
-// 레일 맨 아래 "파일 열기"(D-98) · / · ⌘K 로 열면 창 위 가운데에 팔레트가 뜨고, 그 맨 위 입력에 바로 칠 수 있다. 뒤에는 막이 깔린다.
 // 목록은 데몬이 갖고(`/preview-files.json`), 매칭 · 순위 · 최근 연 파일은 브라우저의 일이다.
 
 const ROWS = 8, CHANGED = 5;          // 빈 상태 = 최근 바뀐 5 + 최근 연 3 — 결과와 줄 수가 같아 치기 시작해도 팔레트 높이가 거의 그대로다
@@ -303,7 +302,6 @@ const escape = () => closeQuickOpen(false, true);
 // 키보드로 팔레트 밖에 나가도 닫는다 — 막이 레일 · 헤더를 덮지 않아 Tab 으로 닿는다. 입구 단추로 가는 것은 그 단추가 닫는다.
 const leave = (to: Element | null) => { if (search.open && parts && to && !parts.sheet.contains(to) && to !== button) closeQuickOpen(); };
 
-/** 레일 맨 아래 "파일 열기"(D-98) — 빠른 열기의 눈에 보이는 입구. */
 export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: HTMLElement | null }) {
   const { phrase } = useMessages();
   const { element, place } = useHost(host);

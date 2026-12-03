@@ -942,7 +942,11 @@ function pn({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 // src/components/ProjectHeader.tsx
 var mn = n(), hn = 8, gn = (e) => [...e].reduce((e, t) => e * 31 + t.codePointAt(0) >>> 0, 7) % hn + 1, _n = () => !1, vn = () => _n();
 function yn({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i, brand: a }) {
-	let { phrase: c } = s(), { element: l, place: u } = o(i), [d, f] = (0, B.useState)(!1), [p, m] = (0, B.useState)(null), h = (0, B.useRef)({
+	let { phrase: c } = s(), { element: l, place: u } = o(i), [d, f] = (0, B.useState)(!1), [p, m] = (0, B.useState)({
+		open: !1,
+		left: 0,
+		top: 0
+	}), h = (0, B.useRef)({
 		open: !1,
 		byKey: !1
 	}), g = (0, B.useRef)(null), _ = (0, B.useRef)(null), v = (0, B.useRef)(null), y = e ? n?.name || e.repoLeaf : "";
@@ -964,7 +968,10 @@ function yn({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i,
 			if (!h.current.open) return !1;
 			h.current.open = !1;
 			let e = document.activeElement;
-			return e && _.current?.contains(e) && (h.current.byKey ? g.current?.focus({ preventScroll: !0 }) : e.blur()), m(null), !0;
+			return e && _.current?.contains(e) && (h.current.byKey ? g.current?.focus({ preventScroll: !0 }) : e.blur()), m((e) => ({
+				...e,
+				open: !1
+			})), !0;
 		};
 		let e = (e) => {
 			!_.current?.contains(e.target) && e.target !== g.current && _n();
@@ -972,7 +979,9 @@ function yn({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i,
 		return addEventListener("pointerdown", e), () => {
 			removeEventListener("pointerdown", e), _n = () => !1;
 		};
-	}, []);
+	}, []), (0, B.useEffect)(() => {
+		p.open && h.current.byKey && _.current?.querySelector("button:not([hidden])")?.focus({ preventScroll: !0 });
+	}, [p.open]);
 	let b = (e, t) => {
 		navigator.clipboard.writeText(e).then(() => F(c("header.copied", {
 			what: t,
@@ -986,6 +995,7 @@ function yn({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i,
 		};
 		let t = e.currentTarget.getBoundingClientRect();
 		m({
+			open: !0,
 			left: Math.round(t.left - 6),
 			top: Math.round(t.bottom + 6)
 		});
@@ -1029,7 +1039,7 @@ function yn({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i,
 						ref: g,
 						type: "button",
 						"aria-haspopup": "dialog",
-						"aria-expanded": p ? "true" : "false",
+						"aria-expanded": p.open ? "true" : "false",
 						"aria-controls": "dirPop",
 						onClick: x,
 						children: e?.repoLeaf
@@ -1080,15 +1090,15 @@ function yn({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i,
 			})]
 		})
 	] }), w = /* @__PURE__ */ (0, G.jsx)(G.Fragment, { children: /* @__PURE__ */ (0, G.jsxs)("div", {
-		className: `pop dir-pop${p ? " on" : ""}`,
+		className: `pop dir-pop${p.open ? " on" : ""}`,
 		id: "dirPop",
 		ref: _,
 		role: "dialog",
 		"aria-label": c("header.dir"),
-		style: p ? {
+		style: {
 			left: `${p.left}px`,
 			top: `${p.top}px`
-		} : void 0,
+		},
 		children: [/* @__PURE__ */ (0, G.jsx)("div", {
 			className: "dir-path",
 			id: "dirPath",

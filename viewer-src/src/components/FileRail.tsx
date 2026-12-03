@@ -22,7 +22,6 @@ let lastInput: 'key' | 'pointer' = 'pointer';
 addEventListener('keydown', () => { lastInput = 'key'; }, true);
 addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
 
-// 좁은 창(≤640px)의 서랍 — 레일이 보드를 밀지 않고 왼쪽 위 떠 있는 단추로 떠오른다. 폭은 넓은 창과 같아 아래 줄임 규칙이 그대로다.
 // 지금 파일이 바뀌면(줄 · 빠른 열기 · 단축키 어느 길이든) · 파일 열기 · 덮개 · Esc · 창을 넓히면 닫힌다.
 const narrow = matchMedia('(max-width: 640px)');
 let setDrawer = (_open: boolean) => {};
@@ -134,10 +133,8 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const listRef = useRef<HTMLElement | null>(null);
   listRef.current = list;
   const current = tabs ?? NONE;
-  // 작업 공간(D-57 · D-99)에서는 레일이 접힌다 — 헤더가 한 줄 내비게이션 바가 되고, 돌아갈 탭은 뒤로 버튼이 이름으로 갖는다.
   const on = screen !== 'focus';
 
-  // 닫힌 줄은 제자리에서 접히는 동안 남는다.
   // 상태마다 새 배열이 오므로 줄이 실제로 빠지거나 돌아왔을 때만 다시 그린다.
   const seen = useRef(current);
   const [leaving, setLeaving] = useState<Tab[]>([]);
@@ -174,7 +171,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
       collapsing = true;
     }
     if (lastInput === 'key' && !pending.current) slide = false;
-    // 위 줄이 접히면 지금 줄과 같은 곡선으로 함께 올라간다(.rt.leaving 의 전환).
     if ((slide || collapsing) && !reduced.matches && y !== state.y) {
       const from = state.stretch ? new DOMMatrix(getComputedStyle(g).transform).m42 : state.y;
       state.stretch?.cancel();
@@ -198,7 +194,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     pending.current = null;
     if (back) moveRef.current(true);
   };
-  // 밖에서 떼거나 데몬이 답하지 않으면 바탕을 지금 줄로 되돌린다.
   const onPress = (key: string, row: HTMLElement) => {
     if (row.classList.contains('active')) return;
     clearPending(false);
@@ -214,7 +209,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
   };
   useEffect(() => () => clearPending(false), []);
-  // 줄이 열리는 동안 바탕이 따라간다. 접히는 줄이 있으면 따라가지 않는다 — 최종 자리를 이미 겨눴다.
   const [observer] = useState(() => new ResizeObserver(() => { if (!listRef.current?.querySelector('.rt.leaving')) moveRef.current(glide.current.sliding); }));
   const observe = (el: HTMLElement | null, on: boolean) => { if (el) { if (on) observer.observe(el); else observer.unobserve(el); } };
   useEffect(() => () => observer.disconnect(), [observer]);

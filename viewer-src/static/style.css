@@ -48,7 +48,10 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
-.bar { position: fixed; top: 0; left: var(--rail-w); right: 0; z-index: var(--layer-bar); pointer-events: none; background: linear-gradient(var(--surface) 75%, transparent); }
+.bar { position: fixed; top: 0; left: var(--rail-w); right: 0; z-index: var(--layer-bar); pointer-events: none; background: linear-gradient(var(--surface) 75%, transparent);
+       --capsule-bg: var(--material-capsule); }
+/* 서랍 · 빠른 열기 막은 띠보다 아래 층이라 띠가 그 위에 밝게 남는다. */
+body:is(.rail-drawer, :has(#qoCurtain.on)) .bar { background: none; }
 .bar-row { height: var(--chrome-top); display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-12); }
 .bar-l { display: flex; align-items: center; gap: var(--space-8); min-width: 0; flex: 1 1 auto; }
 .bar-r { display: flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6); }
@@ -84,8 +87,8 @@ button { font: inherit; color: inherit; }
 .pj-br svg { flex: 0 0 auto; width: var(--icon-small); height: var(--icon-small); }
 .pj-br span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pj-rest { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.dir-pop { position: fixed; z-index: var(--layer-popover); right: auto; max-width: min(460px, calc(100vw - 32px)); transform-origin: top left; }
-.dir-pop.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
+.pop.dir-pop { position: fixed; z-index: var(--layer-popover); right: auto; max-width: min(460px, calc(100vw - 32px)); transform-origin: top left; }
+.pop.dir-pop.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 .dir-path { font: var(--type-code-small); color: var(--on-surface); user-select: text; }
 .dir-act { display: flex; gap: var(--space-8); margin-top: var(--space-8); }
 .dir-act button { height: var(--control-medium); padding: 0 var(--space-12); border: 0; border-radius: var(--corner-medium); background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-medium); cursor: pointer;
@@ -122,9 +125,9 @@ button { font: inherit; color: inherit; }
 .ws-title { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
 :is(.back, .ws-title).deco-off { opacity: 0 !important; }
 /* 떠 있는 캡슐(D-228) — 뒤로 보드 · 무대가 지나가므로 블러를 쓴다(D-227). 틀(.bar)은 누름을 받지 않고 캡슐만 받는다. */
-:is(.bar-r, .rail-toggle, .back, .ws-title) { pointer-events: auto; border-radius: var(--corner-full); background: var(--material-capsule);
+.bar :is(.bar-r, .rail-toggle, .back, .ws-title) { pointer-events: auto; border-radius: var(--corner-full); background: var(--capsule-bg);
   -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-2); }
-:is(.rail-toggle, .back):is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0), var(--material-capsule); }
+.bar :is(.rail-toggle, .back):is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0), var(--capsule-bg); }
 @keyframes fade { from { opacity: 0; } }
 
 .status { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); height: var(--space-20); padding: 0 var(--space-8); border-radius: var(--corner-full);
@@ -300,7 +303,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   .ws-title { position: static; transform: none; max-width: none; flex: 1 1 auto; min-width: 0; align-items: flex-start; }
   body.ws .back span { display: none; }
   body.ws .back { width: var(--control-xlarge); padding: 0; justify-content: center; }
-  body.ws .bar-l { flex: 0 0 auto; }   /* 아이콘 · ‹ 만 남아 줄 것이 없다 — 긴 제목이 칸을 다투면 제목이 말줄임으로 준다 */
+  body.ws .bar-l { flex: 0 0 auto; }
   :root { --board-pad: var(--space-12); }
 }
 
@@ -392,7 +395,6 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 @media (max-width: 640px) {
   body.rail-on { --rail-w: 0px; }
   body.rail-on .rail-toggle { display: inline-grid; }
-  body.rail-drawer .bar { background: none; }
   .rail { z-index: var(--layer-dock); padding-top: var(--chrome-top); visibility: hidden; transform: translateX(calc(-100% - var(--space-16))); box-shadow: var(--elevation-3);
           -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur);
           transition: transform var(--duration-medium1) var(--easing-drawer), visibility 0s linear var(--duration-medium1); }
@@ -411,12 +413,13 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 }
 /* 투명도 줄이기 · 대비 높이기 — 재질을 불투명한 면으로. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .rail, :is(.bar-r, .rail-toggle, .back, .ws-title) { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  :is(.rail-toggle, .back):is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0), var(--surface); }
+  .bar { --capsule-bg: var(--surface); }
+  .rail { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
   .rail { border-color: var(--outline); }
-  :is(.bar-r, .rail-toggle, .back, .ws-title) { box-shadow: 0 0 0 1px var(--outline), var(--elevation-2); }
+  .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { box-shadow: 0 0 0 1px var(--outline), var(--elevation-2); }
 }
 /* 탭을 옮기면 보드는 엇갈려 바뀌고, 레일은 찍지 않고 살아 있는 채로 둔다 — 바탕이 미끄러지는 것이 보여야 한다. */
 ::view-transition-old(rail) { display: none; }
@@ -435,7 +438,6 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 }
 
 /* 그림이 소스보다 옛것일 때. 띠는 이유를 말하고, 그림 자체가 달라져야 문구를 안 읽는 사람도 속지 않는다.
-   헤더 바로 아래에 붙는 평평한 띠다 — 보드 위에 뜬 카드가 아니다(구조 시안 보드 안 A). 글자는 보드 여백과 같은 선에서 시작한다.
    이유는 시안처럼 한 줄로 자르지 않고 줄을 바꾼다 — 컴파일 오류의 줄 · 이유가 뒤에 와서 잘리면 손쓸 곳이 안 보인다. */
 .stalebar { position: sticky; top: var(--chrome-top); z-index: var(--layer-stale-band); width: calc(100% - var(--rail-w)); margin-left: auto; display: grid; grid-template-rows: 0fr;
             transition: grid-template-rows var(--duration-medium2) var(--easing-standard); }
@@ -989,3 +991,4 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 :is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {
   background: var(--state-pressed); scale: var(--motion-press-scale);
 }
+.bar :is(.rail-toggle, .back):active:not(:disabled) { background: linear-gradient(var(--state-pressed) 0 0), var(--capsule-bg); }
