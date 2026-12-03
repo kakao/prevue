@@ -167,19 +167,23 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     g.hidden = !el;
     if (!el) return;
     // 접히는 줄 위의 자리는 접힌 뒤의 자리로 한 번 겨눈다 — 접히는 동안 매 프레임 따라가며 레이아웃을 읽지 않는다.
-    let y = el.offsetTop;
+    let y = el.offsetTop, collapsing = false;
     for (const l of list.querySelectorAll<HTMLElement>('.rt.leaving')) {
-      if (l.offsetTop < el.offsetTop) y -= l.offsetHeight + (parseFloat(getComputedStyle(list).rowGap) || 0) + (parseFloat(getComputedStyle(l).marginBottom) || 0);
+      if (l.offsetTop >= el.offsetTop) continue;
+      y -= l.offsetHeight + (parseFloat(getComputedStyle(list).rowGap) || 0) + (parseFloat(getComputedStyle(l).marginBottom) || 0);
+      collapsing = true;
     }
     if (lastInput === 'key' && !pending.current) slide = false;
-    if (slide && !reduced.matches && y !== state.y) {
+    // 위 줄이 접히면 지금 줄과 같은 곡선으로 함께 올라간다(.rt.leaving 의 전환).
+    if ((slide || collapsing) && !reduced.matches && y !== state.y) {
       const from = state.stretch ? new DOMMatrix(getComputedStyle(g).transform).m42 : state.y;
       state.stretch?.cancel();
       state.sliding = true;
       const stretch = state.stretch = g.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${y}px)` }],
-        { duration: motionMs('--duration-medium1'), easing: motionToken('--easing-spring') });
+        collapsing && !slide ? { duration: motionMs('--duration-medium1'), easing: motionToken('--easing-standard') }
+          : { duration: motionMs('--duration-medium1'), easing: motionToken('--easing-spring') });
       stretch.finished.then(() => { state.stretch = null; state.sliding = false; }, () => {});
-    } else if (state.stretch && !slide) { state.stretch.cancel(); state.stretch = null; state.sliding = false; }
+    } else if (state.stretch && !slide && !collapsing) { state.stretch.cancel(); state.stretch = null; state.sliding = false; }
     state.y = y;
     g.style.transform = `translateY(${y}px)`;
   };
@@ -266,7 +270,9 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     const prev = order.current.slice(0, Math.max(0, order.current.indexOf(t.key))).reverse().find(k => rows.some(r => r.tab.key === k));
     rows.splice(prev ? rows.findIndex(r => r.tab.key === prev) + 1 : 0, 0, { tab: t, leaving: true });
   }
-  order.current = rows.map(r => r.tab.key);
+  const drawn = rows.map(r => r.tab.key);
+  // 그리다 버린 렌더(위의 setLeaving)의 순서로 덮지 않게 커밋한 뒤에 적는다 — 덮으면 떠나는 줄이 맨 위로 옮겨 접힌다.
+  useLayoutEffect(() => { order.current = drawn; });
   const body = <>
     <div className="rail-glider instant" id="railGlider" ref={glider} hidden />
     {/* enter 는 처음 그려지는 줄만 읽는다 — 이미 있는 줄은 그대로다. */}
