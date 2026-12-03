@@ -18,6 +18,9 @@
   --gray-55: #848484;
   --gray-60: #919191;
   --gray-70: #ababab;
+  --gray-85: #d4d4d4;
+  --gray-75: #bfbfbf;
+  --gray-40: #505050;
   --gray-95: #f1f1f1;
   --gray-100: #ffffff;
   --gray-black-5: #0000000d;
@@ -26,7 +29,11 @@
   --gray-black-10: #0000001a;
   --gray-black-50: #00000080;
   --gray-black-80: #000000cc;
+  --gray-black-8-on-white: #11111114;
+  --gray-black-14-on-white: #11111124;
   --gray-white-5: #ffffff0d;
+  --gray-white-8: #ffffff14;
+  --gray-white-14: #ffffff24;
   --gray-white-10: #ffffff1a;
   --gray-white-15: #ffffff26;
 
@@ -37,6 +44,10 @@
   --blue-dark-75-alpha-24: #88bcff3d;
   --red-light-45: #c0262c;
   --red-light-95: #ffece9;
+  --red-light-85: #ffc4be;
+  --red-light-20: #76000c;
+  --red-light-30: #aa071e;
+  --red-dark-55: #e3193b;
   --red-dark-80: #ffaea7;
   --red-dark-75-alpha-24: #ff98903d;
   --yellow-light-45: #836700;
@@ -82,17 +93,17 @@
   --surface-container-high: light-dark(var(--gray-black-6), var(--gray-white-10));
   --state-hover: light-dark(var(--gray-black-5), var(--gray-white-5));
   --state-pressed: light-dark(var(--gray-black-10), var(--gray-white-15));
-  --skeleton: light-dark(#d4d4d4, var(--gray-35));
+  --skeleton: light-dark(var(--gray-85), var(--gray-35));
   --primary-container: light-dark(var(--gray-black-8), var(--gray-white-10));
   --on-surface: light-dark(var(--gray-0), var(--gray-100));
-  --on-primary-variant: light-dark(#bfbfbf, #505050);
-  --state-hover-on-primary: light-dark(#ffffff14, #11111114);
-  --state-pressed-on-primary: light-dark(#ffffff24, #11111124);
+  --on-primary-variant: light-dark(var(--gray-75), var(--gray-40));
+  --state-hover-on-primary: light-dark(var(--gray-white-8), var(--gray-black-8-on-white));
+  --state-pressed-on-primary: light-dark(var(--gray-white-14), var(--gray-black-14-on-white));
   --on-surface-variant: light-dark(var(--gray-30), var(--gray-70));
   /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
   --outline: light-dark(var(--gray-55), var(--gray-50));
   --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));
-  --outline-emphasized: light-dark(#d4d4d4, var(--gray-35));
+  --outline-emphasized: light-dark(var(--gray-85), var(--gray-35));
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
   --primary: light-dark(var(--gray-10), var(--gray-95));
   --on-primary: light-dark(var(--gray-100), var(--gray-5));
@@ -110,10 +121,10 @@
   --live: var(--pick);
   --error: light-dark(var(--red-light-45), var(--red-dark-80));
   --error-container: light-dark(var(--red-light-95), var(--red-dark-75-alpha-24));
-  --error-muted: light-dark(#ffc4be, var(--red-dark-75-alpha-24));
-  --on-error-muted: light-dark(#76000c, var(--red-dark-80));
-  --error-solid: light-dark(#aa071e, #e3193b);
-  --on-error-solid: #ffffff;
+  --error-muted: light-dark(var(--red-light-85), var(--red-dark-75-alpha-24));
+  --on-error-muted: light-dark(var(--red-light-20), var(--red-dark-80));
+  --error-solid: light-dark(var(--red-light-30), var(--red-dark-55));
+  --on-error-solid: var(--gray-100);
   --on-error: light-dark(var(--gray-100), var(--gray-5));
   --warning: light-dark(var(--yellow-light-45), var(--yellow-light-80));
   --success: light-dark(var(--green-light-45), var(--green-light-75));
