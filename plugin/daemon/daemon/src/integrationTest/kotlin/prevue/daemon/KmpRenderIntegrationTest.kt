@@ -43,7 +43,6 @@ import prevue.daemon.fake.realDispatchers
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
 /**
- * 진짜 layoutlib으로 `fixtures/pearl-kmp`의 commonMain 프리뷰를 그린다(`./gradlew integrationTest`, 로컬만).
  * 데몬과 같은 조립이다 — KMP 모듈은 앱 덤프로 그리고(D-38), 리소스 APK에 CMP 리소스를 합친 사본을 렌더러에 준다.
  * 덤프 Gradle이 iOS 타깃 때문에 Kotlin/Native를 받지 않는지도 본다. 픽스처는 읽기만 한다 — 저장은 복사본에 한다.
  */

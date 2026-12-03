@@ -18,7 +18,7 @@
   --gray-55: #848484;
   --gray-60: #919191;
   --gray-70: #ababab;
-  --gray-85: #d4d4d4;
+  --gray-83: #d4d4d4;
   --gray-95: #f1f1f1;
   --gray-100: #ffffff;
   --gray-black-5: #0000000d;
@@ -89,9 +89,10 @@
   /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
   --outline: light-dark(var(--gray-55), var(--gray-50));
   --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));
+  --outline-emphasized: light-dark(var(--gray-83), var(--gray-35));
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
-  --control-border: light-dark(var(--gray-85), var(--gray-35));
-  --control-ring: light-dark(var(--gray-85), var(--gray-30));
+  --control-border: light-dark(var(--gray-83), var(--gray-35));
+  --control-ring: light-dark(var(--gray-83), var(--gray-30));
   --control-hover-ring: color-mix(in srgb, var(--control-border) 30%, transparent);
   --state-hover-strong: color-mix(in srgb, var(--on-surface) 15%, transparent);
   --primary: light-dark(var(--gray-10), var(--gray-95));
