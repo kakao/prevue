@@ -98,10 +98,10 @@ body.ws .app-t, body.ws .brand-name { display: none; }
 /* 여기서 .app 은 아이콘 하나뿐이다 — 줄어들면 아이콘이 칸 밖으로 넘쳐 뒤로 버튼을 덮는다. 줄이는 것은 뒤로 버튼의 파일 이름이다. */
 body.ws .app { flex-shrink: 0; }
 .back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-large); padding: 0 var(--space-12) 0 var(--space-6); border: 0; border-radius: var(--corner-medium);
-        background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
+        background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
         transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
                     opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.back:hover { color: var(--on-surface); background: var(--state-hover); }
+.back:hover { background: var(--state-hover); }
 .back svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 /* 이 장의 이름 두 줄(D-63) — 위 프리뷰 이름 14 굵게, 아래 함수 이름 12 회색(창 제목 + 부제). 이름이 없으면 함수 이름 한 줄.
@@ -253,10 +253,10 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 .zoom { position: relative; display: flex; align-items: center; }
 .zoom > button { display: inline-grid; place-items: center; height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-12); border: 0; border-radius: 0;
-                 background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
+                 background: transparent; color: var(--on-surface); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
                  cursor: pointer; transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard),
                  max-width var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.zoom > button:hover { color: var(--on-surface); background: var(--state-hover); }
+.zoom > button:hover { background: var(--state-hover); }
 .zoom > button svg { width: var(--icon-large); height: var(--icon-large); }
 .zoom > button:not(:first-child) { border-left: 1px solid var(--outline-variant); }
 #zoomOutBtn, #zoomInBtn { padding: 0; }
@@ -307,9 +307,9 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 
 .icon-btn { display: inline-grid; place-items: center; width: var(--control-large); height: var(--control-large); padding: 0; border: 0; border-radius: var(--corner-medium);
-            background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
+            background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.icon-btn:hover, .icon-btn[aria-expanded="true"] { color: var(--on-surface); background: var(--state-hover); }
+.icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--state-hover); }
 .icon-btn svg { width: var(--icon-medium); height: var(--icon-medium); }
 .bar .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; pointer-events: none;
             opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
