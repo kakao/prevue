@@ -47,10 +47,7 @@ function queueDrag(x: number, y: number) {
   touchChain = touchChain.then(() => { dragQueued = false; const p = latestDrag; latestDrag = null; return p ? send('drag', p[0], p[1]) : null; }).catch(() => {});
 }
 
-/*
- * 휠(그림 px)을 모은다. 같은 정수 좌표의 연속 델타만 합치고, 좌표가 바뀌면 새 묶음으로 나누어 순서대로 보낸다.
- * 터치와 같은 체인이라 누름 · 끌기 · 휠의 순서가 뒤집히지 않는다.
- */
+// 터치와 같은 체인이라 누름 · 끌기 · 휠의 순서가 뒤집히지 않는다.
 const wheelQueue = createWheelQueue(take => {
   touchChain = touchChain.then(() => {
     const payload = take();
