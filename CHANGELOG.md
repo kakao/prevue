@@ -13,10 +13,13 @@ Only changes users can see go here.
 - After an agy update replaces the installed copy, Prevue starts a fresh preview server instead of reusing the one the old version started.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
+- **Viewer menus and popovers follow Astryx's menu shapes.** The size and device menu, the orientation and zoom menus, the folder popover and the candidate chooser use tighter padding, rounder rows and a divider between sections, and the chosen row in the size, device and orientation menus is marked by a radio dot instead of a filled background. The size and device button looks pressed while its menu is open.
 - The device view no longer overflows sideways in narrow windows.
 - **Viewer icons follow Astryx's 12 · 16 · 20 · 24px sizes.** Most icons in buttons and rows are now 16px (the wordmark was 18px, small buttons 14px), and the zoom buttons' icons are 20px.
 - **The open-files rail is text only.** Its file icons (with the Kotlin Multiplatform and Android marks), the All Previews grid and the Open file plus are gone. A shared source set's file still says so in its tab tooltip and subtitle.
 - **Viewer buttons follow Astryx's button shapes.** The workspace dock is shorter (36px buttons instead of 40px), the zoom buttons sit together as one group with dividers, disabled buttons fade to half opacity, and hovering or pressing a button that is switched on now darkens it instead of lightening it.
+- **The quick-open palette, shortcut help and gallery sheet follow Astryx's palette, dialog and key shapes.** The search box is shorter with 14px text, rows have 6px corners and a light gray highlight, key caps lose their outline for a gray fill with a thicker bottom edge, the help sheet's padding is tighter, and the "View on board" button is a little taller.
+- **The open-files rail rows follow Astryx's tree-list rows.** Every file name is now full-strength regular text (the current file is marked only by its background), rows have even 8px padding, and a file row darkens while you press it.
 - Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.
 - **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
 - `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
@@ -26,6 +29,7 @@ Only changes users can see go here.
 - **The viewer's chrome is now a neutral gray** instead of GitHub's blue-tinted gray, so your previews' colors read true. Buttons and menus have rounder corners, the keyboard focus ring sits a little further out, tooltips appear after 200 ms instead of 450 ms, and in dark mode the primary button and tooltips turn light.
 - **The viewer's small text now reads in three steps** — headings and button labels are bolder than names and sizes, which are bolder than sentences. Buttons darken and shrink slightly while pressed, and the group headings in the size and device menu no longer look disabled.
 - **Clicks in an interactive preview keep landing where you click after the picture changes size** — when a tap grows or shrinks the content, the viewer's frame now follows the new size once the picture settles, instead of squeezing it and missing the next tap.
+- A running preview server no longer crashes, and its warm-start cache is no longer thrown away, when another checkout or a plugin update rebuilds the shared toolchain with the same files.
 
 ## [0.24.1] — 2026-11-27
 
