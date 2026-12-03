@@ -17,7 +17,6 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "lint"))
 import gradle_jdk  # noqa: E402
 
 TASKS = [":daemon:syncRuntimeLibs", ":daemon:syncCompilerJars", ":daemon:assembleLayoutlibData"]
-TEMP_PREFIX = ".prevue-"
 
 
 def bake(env, *extra):
@@ -53,7 +52,7 @@ def first_file(root, folder_prefix, suffix):
 
 
 def main():
-    real_home = os.environ.get("HOME") or os.path.expanduser("~")
+    real_home = os.path.expanduser("~")
     failures = []
     with tempfile.TemporaryDirectory() as home:
         env = gradle_jdk.gradle_env(os.environ)
@@ -88,11 +87,9 @@ def main():
             failures.append("내용이 다른 파일이 원본으로 돌아오지 않았다: %s" % changed_rel)
         elif after[changed_rel][2] != before[changed_rel][2]:
             failures.append("바꿔 쓴 파일의 권한이 달라졌다: %s" % changed_rel)
-        if os.path.exists(stray):
-            failures.append("목록에 없는 파일이 남았다: %s" % os.path.relpath(stray, toolchain))
-        leftovers = sorted(p for p in after if os.path.basename(p).startswith(TEMP_PREFIX))
-        if leftovers:
-            failures.append("임시 파일이 남았다: %s" % leftovers[0])
+        extra = sorted(p for p in after if p not in before)
+        if extra:
+            failures.append("목록에 없는 파일이나 임시 파일이 남았다: %s" % extra[0])
 
         count = len(before)
 
