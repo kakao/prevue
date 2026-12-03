@@ -1,6 +1,6 @@
 # Pearl 픽스처
 
-Prevue 통합 테스트(`plugin/daemon/`에서 `./gradlew integrationTest`)가 그리는 대상이자 README 그림을 찍는 버블티 주문 앱이다. 멀티 모듈로 나눠, 테스트가 보는 갈래를 한 저장소 안에서 덮는다.
+Prevue 통합 테스트(`plugin/daemon/daemon/src/integrationTest`)가 그리는 대상이자 README 그림을 찍는 버블티 주문 앱이다. 멀티 모듈로 나눠, 테스트가 보는 갈래를 한 저장소 안에서 덮는다.
 
 - **도구 빌드와 떨어진 독립 Gradle 프로젝트다.** 도구의 `plugin/daemon/gradlew`는 여기를 모른다. 통합 테스트가 `plugin/bin/prevue warmup`으로 이 프로젝트에 Gradle을 한 번 돌려 클래스패스 덤프를 뜬다(공개 Maven만 쓴다 — 승인 없음).
 - **버전은 고정한다**(`gradle/libs.versions.toml`). 올리는 PR이 곧 Prevue의 호환성 확인이다. 의존성은 Compose · Material3 · AndroidX core뿐이다 — 새 라이브러리는 공개 저장소의 라이선스 확인을 다시 받는다.
