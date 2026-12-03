@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type AnimationEvent } from 'react';
 
-export function useVeil(shown: boolean, ready: boolean): ['wait' | 'clear' | undefined, (e: { animationName: string }) => void] {
+export function useVeil(shown: boolean, ready: boolean): ['wait' | 'clear' | undefined, (e: AnimationEvent) => void, () => void] {
   const [on, setOn] = useState(false);
   if (shown && !ready && !on) setOn(true);
   if (!shown && on) setOn(false);
-  const settle = (e: { animationName: string }) => { if (ready && e.animationName === 'gveil-in') setOn(false); };
-  return [on ? (ready ? 'clear' : 'wait') : undefined, settle];
+  const clear = () => { if (ready && on) setOn(false); };
+  const settle = (e: AnimationEvent) => { if (e.animationName === 'gveil-in') clear(); };
+  return [on ? (ready ? 'clear' : 'wait') : undefined, settle, clear];
 }

@@ -151,15 +151,15 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
   const [drawn, setDrawn] = useState(view.status === 'done');
   const ready = view.status === 'error' || (view.status === 'done' && drawn);
   const count = view.status === 'done' ? view.sheets : 0;
-  const [veil, settle] = useVeil(true, ready);
+  const [veil, settle, clearVeil] = useVeil(true, ready);
   const [pointer, setPointer] = useState(!byKey);
   const runs = useRef<Animation[]>([]);
   const span = useRef({ from: 0, to: 1 });
   const hidden = useRef<HTMLElement[]>([]);
   const started = useRef(false);
   const live = useRef(true);
-  const settled = useRef(() => {});
-  settled.current = () => { if (veil === 'clear') settle({ animationName: 'gveil-in' }); };
+  const settled = useRef(clearVeil);
+  settled.current = clearVeil;
 
   const tidy = () => {
     fly.current?.replaceChildren();
