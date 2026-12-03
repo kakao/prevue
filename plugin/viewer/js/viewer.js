@@ -3017,7 +3017,7 @@ function Pa(e, t) {
 		kf: [{}, {}],
 		fade: !0
 	}));
-	let d = t.querySelector(".gcard-count"), f = e.querySelector(".gcard-count");
+	let d = t.querySelector(".gcard-count"), f = e.querySelector(".gcard-n");
 	d && s.push(f ? {
 		el: d,
 		kf: Ma(Z(f).left - Z(d).left, Z(f).top - Z(d).top)

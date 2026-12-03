@@ -71,7 +71,7 @@ function plan(card: HTMLElement, sheet: HTMLElement): Step[] {
   dropGhosts(sheet);
   cross('.gsheet-file', '.gcard-file');
   sheet.querySelectorAll('.gsheet-cap').forEach(c => steps.push({ el: c, kf: [{}, {}], fade: true }));
-  const to = sheet.querySelector('.gcard-count'), from = card.querySelector('.gcard-count');
+  const to = sheet.querySelector('.gcard-count'), from = card.querySelector('.gcard-n');
   if (to) steps.push(from ? { el: to, kf: shift(box(from)!.left - box(to)!.left, box(from)!.top - box(to)!.top) } : { el: to, kf: [{}, {}], fade: true });
   cross('.gsheet-pkgrow', '.gcard-head');
   const mod = sheet.querySelector('.gsheet-mod');
