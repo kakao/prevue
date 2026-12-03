@@ -6,7 +6,6 @@ import { packageOf, previewNames, stemOf, titleOf } from '../src/gallery/cards';
 import { viewOf, type CardView } from '../src/gallery/queue';
 import { pearlBoard, pearlFiles } from './pearl';
 
-// 갤러리 카드를 눌러 연 시트 — 카드가 없는 자리라 모프 없이 페이드로 뜬다.
 const meta = { title: '파일/GallerySheet' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
