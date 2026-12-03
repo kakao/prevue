@@ -20,6 +20,8 @@ const focus = { ...example.focus, imageUrl: '/shot.jpg', streamUrl: '/shot.jpg',
 let state = { ...example, focus, boot: 'input-fixture' };
 const streams = new Set();
 const touches = [];
+const wheels = [];
+let wheelHold = null;
 let online = true;
 
 const push = (screen, focus) => {
@@ -48,6 +50,15 @@ const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(roo
       let body = '';
       for await (const chunk of request) body += chunk;
       touches.push(JSON.parse(body));
+      json(response, { ok: true });
+      break;
+    }
+    case '/viewer/wheel': {
+      assert.equal(request.method, 'POST');
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      wheels.push(JSON.parse(body));
+      if (wheelHold) await wheelHold.promise;
       json(response, { ok: true });
       break;
     }
@@ -134,6 +145,61 @@ try {
   await mouse.click(reopened);
   await expect(esc, ['press', 'press', 'release'], 'Esc 뒤 mouseup은 추가 터치를 보내지 않는다');
 
+  const releaseHold = () => {
+    const hold = wheelHold;
+    wheelHold = null;
+    hold?.resolve();
+  };
+  const armHold = () => {
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    wheelHold = { promise, resolve };
+  };
+  const waitWheels = async (count) => {
+    const end = Date.now() + 5000;
+    while (wheels.length < count && Date.now() < end) await pause(20);
+  };
+
+  armHold();
+  await mouse.wheel(reopened, 0, 20);
+  await waitWheels(1);
+  await mouse.wheel(reopened, 0, 30);
+  await mouse.wheel(reopened, 0, 40);
+  releaseHold();
+  await waitWheels(2);
+  assert.equal(wheels.length, 2, '한 자리에서 대기 중 연속 휠은 하나로 합친다');
+  const scale = wheels[0].dy / 20;
+  assert.ok(Math.abs(wheels[1].dy - 70 * scale) < 1e-6, '한 자리에서 합쳐진 휠 델타');
+  assert.deepEqual([wheels[0].x, wheels[0].y], [wheels[1].x, wheels[1].y], '한 자리 휠 좌표');
+
+  const other = { x: reopened.x + 20, y: reopened.y + 40 };
+  const moveStart = wheels.length;
+  armHold();
+  await mouse.wheel(reopened, 0, 10);
+  await waitWheels(moveStart + 1);
+  await mouse.wheel(reopened, 0, 15);
+  await mouse.wheel(other, 0, 25);
+  await mouse.wheel(reopened, 0, 35);
+  releaseHold();
+  await waitWheels(moveStart + 4);
+  const movedWheels = wheels.slice(moveStart);
+  assert.equal(movedWheels.length, 4, '좌표가 바뀐 휠은 순서대로 나누어 전송한다');
+  assert.ok(movedWheels[2].x > movedWheels[1].x && movedWheels[2].y > movedWheels[1].y, '이동한 자리의 휠 좌표가 앞선 자리와 다르다');
+  assert.deepEqual(
+    movedWheels.map(w => [w.x, w.y]),
+    [
+      [wheels[0].x, wheels[0].y],
+      [wheels[0].x, wheels[0].y],
+      [movedWheels[2].x, movedWheels[2].y],
+      [wheels[0].x, wheels[0].y],
+    ],
+    '이동하며 굴린 휠의 좌표 순서'
+  );
+  [10, 15, 25, 35].forEach((delta, i) => {
+    assert.ok(Math.abs(movedWheels[i].dy - delta * scale) < 1e-6, `이동 중 휠 ${i} 델타`);
+  });
+  assert.deepEqual(wheels, await evaluate('window.__wheels'), '브라우저가 보낸 휠 POST 순서와 서버가 받은 순서가 같다');
+
   const disconnected = touches.length;
   online = false;
   for (const stream of streams) stream.end();
@@ -142,7 +208,7 @@ try {
   assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
   assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
   assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
-  console.log('완료: blur · 연속 누름 · Esc · 데몬 연결 종료');
+  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 데몬 연결 종료');
 } finally {
   try { await browser?.close(); }
   finally { await server.close(); }

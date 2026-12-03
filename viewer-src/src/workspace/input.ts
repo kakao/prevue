@@ -2,6 +2,7 @@
 import { post } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { phrase } from '../runtime/strings';
+import { createWheelQueue } from './wheel-queue';
 
 type Point = [number, number];
 
@@ -11,7 +12,10 @@ async function send(type: string, x: number, y: number) {
   const r = await post('/viewer/touch', { x, y, type });
   if (!r.ok) flash(phrase('input.touch.failed', { status: r.status }));
 }
-function touch(type: string, x: number, y: number) { touchChain = touchChain.then(() => send(type, x, y)).catch(() => {}); }
+function touch(type: string, x: number, y: number) {
+  wheelQueue.seal();
+  touchChain = touchChain.then(() => send(type, x, y)).catch(() => {});
+}
 
 // 누름부터 뗌까지. 드래그는 창 전체에서 받아야 한다 — 이미지 밖에서 손을 떼면 릴리즈가 영영 오지 않고
 // 데몬은 손가락이 닿은 채로 남아 다음 제스처가 통째로 어긋난다. 창의 이벤트를 그림 px 로 바꿔 넘기는 것은 focus.ts 다.
@@ -39,19 +43,20 @@ function queueDrag(x: number, y: number) {
   latestDrag = [x, y];
   if (dragQueued) return;
   dragQueued = true;
+  wheelQueue.seal();
   touchChain = touchChain.then(() => { dragQueued = false; const p = latestDrag; latestDrag = null; return p ? send('drag', p[0], p[1]) : null; }).catch(() => {});
 }
 
 /*
- * 휠(그림 px)을 모은다. 드래그처럼 체인에 하나만 대기시키고 그 차례에 모인 것을 한 번에 보낸다 — 트랙패드는 휠을 초당 백 번 넘게 쏜다.
+ * 휠(그림 px)을 모은다. 같은 정수 좌표의 연속 델타만 합치고, 좌표가 바뀌면 새 묶음으로 나누어 순서대로 보낸다.
  * 터치와 같은 체인이라 누름 · 끌기 · 휠의 순서가 뒤집히지 않는다.
  */
-let wheelAcc: { x: number; y: number; dx: number; dy: number } | null = null;
-export function wheel(x: number, y: number, dx: number, dy: number) {
-  if (wheelAcc) { wheelAcc.dx += dx; wheelAcc.dy += dy; wheelAcc.x = x; wheelAcc.y = y; return; }
-  wheelAcc = { x, y, dx, dy };
+const wheelQueue = createWheelQueue(take => {
   touchChain = touchChain.then(() => {
-    const a = wheelAcc!; wheelAcc = null;
-    return post('/viewer/wheel', { x: Math.round(a.x), y: Math.round(a.y), dx: a.dx, dy: a.dy });
+    const payload = take();
+    return payload ? post('/viewer/wheel', payload) : null;
   }).catch(() => {});
+});
+export function wheel(x: number, y: number, dx: number, dy: number) {
+  wheelQueue.push(x, y, dx, dy);
 }
