@@ -75,7 +75,6 @@ import prevue.daemon.fake.testGraph
 import prevue.daemon.fake.realDispatchers
 
 /**
- * 진짜 layoutlib으로 저장소 안 픽스처 `fixtures/pearl`를 그린다(`./gradlew integrationTest`, 로컬만).
  * 가짜 렌더러로는 못 잡는 것을 본다 — 조용히 되돌아가도 기능은 멀쩡해 눈으로는 못 잡는 종류다.
  * 1~10은 `PearlPreviews.kt`(30장)로 렌더러의 성질 하나씩을, 11~는 목록 ↔ 상세 앱으로 조작을 잇댄 결과(엣지)를 본다 — 데몬과 같은 결선
  * (진짜 컴파일러 · 감시 · 프레임 루프)에서 기대 화면과 생존만 판정하고, 앞의 성질은 다시 단언하지 않는다.

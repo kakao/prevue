@@ -2,7 +2,7 @@
 """뷰어 검사용 fixtures/pearl 데몬을 이 체크아웃으로 띄우고 뷰어 URL 한 줄을 stdout 에 낸다.
 
 이미 준비된 단계는 건너뛰어, 다시 부르면 warmup 없이 같은 URL 을 준다.
-픽스처 소스가 데몬보다 새로우면(브랜치 병합) 그 데몬만 내리고 다시 띄운다 — viewer-check 가 그 데몬을 쥐고 있으면 멈춘다. 진행과 다음에 칠 명령은 stderr 로 낸다.
+픽스처 소스가 데몬보다 새로우면(브랜치 병합) 그 데몬만 내리고 다시 띄운다 — viewer-check 가 그 데몬을 쥐고 있으면 멈춘다. 진행은 stderr 로 낸다.
 종료 0 URL 을 냈다 · 1 준비하지 못했다(그 응답을 stderr 에 싣는다).
 툴체인이 없으면 내려받지 않고 멈춘다 — prevue setup 은 내려받기라 사람의 승인이 든다.
 """
@@ -128,13 +128,7 @@ def main():
         fail("준비가 끝나지 않았다", out)
 
     viewer = answer["viewer"]
-    say("준비됨. 다음 명령:")
-    for line in (
-        f"node tools/viewer-check.mjs {viewer} --ref origin/develop",
-        f"node tests/viewer/baseline.mjs {viewer} --check tests/viewer/baseline.json",
-        f"node tests/viewer/restart.mjs {viewer} {os.path.relpath(BOARD, ROOT)} --resources-from :app",
-    ):
-        print("  " + line, file=sys.stderr)
+    say("준비됨")
     print(viewer)
 
 
