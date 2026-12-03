@@ -1,4 +1,3 @@
-// KMP 표식은 JetBrains 공식 아이콘의 모양 그대로이고 색은 공식 단색판(--art-kmp)만 쓴다(D-134).
 const glyph = {
   file: <path d="M4 2h5.5L12 4.5V14H4z" />,
   kmp: <><path d="M7 13H2.5V1.5h5L10 4V7" /><path className="mk-kmp" fill="currentColor" stroke="none" transform="translate(7.2 7.2) scale(.18333)"

@@ -17,7 +17,6 @@ const SHARED_ONCE = 'prevue.sharedOnce';
 const isShared = (sourceSet: string | null | undefined) => Boolean(sourceSet && !sourceSet.startsWith('android'));
 const NONE: Tab[] = [];
 
-// 바탕은 키보드로 옮기면 바로 가고 손으로 옮기면 미끄러진다 — 키를 연타하는 동안 바탕이 뒤따라오면 눈이 지금 줄을 놓친다.
 let lastInput: 'key' | 'pointer' = 'pointer';
 addEventListener('keydown', () => { lastInput = 'key'; }, true);
 addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
@@ -98,7 +97,6 @@ function RailRow({ tab, leaving, enter, onGone, observe, onPress }: {
     if (reduced.matches || document.hidden) { onGone(tab.key); return; }
     const drop = (e?: TransitionEvent) => { if (!e || (e.target === el && e.propertyName === 'height')) onGone(tab.key); };
     el.addEventListener('transitionend', drop);
-    // 탭이 뒤에 있으면 전환이 멈춘다
     const timer = setTimeout(drop, motionMs('--duration-medium1') + 200);
     return () => { el.removeEventListener('transitionend', drop); clearTimeout(timer); };
   }, [leaving]);
@@ -151,8 +149,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const shown = useRef(false), activeKey = useRef<string | null>(null);
   const enter = shown.current && on && !reduced.matches && !document.hidden;
 
-  // 바탕은 화면에 보이는 자리에서 다시 겨눈다 — 직전 목표에서 출발하면 미끄러지는 중에 다시 겨눌 때마다 건너뛴다.
-  // 누르는 순간(pending) 먼저 그 줄로 가고, 데몬 왕복은 기다리지 않는다.
   const glide = useRef({ y: 0, stretch: null as Animation | null, sliding: false });
   const pending = useRef<{ key: string; timer: ReturnType<typeof setTimeout> | 0 } | null>(null);
   const move = (slide: boolean) => {
@@ -163,7 +159,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
       : (key && list.querySelector<HTMLElement>(`.rt[data-key="${CSS.escape(key)}"]:not(.leaving)`)) || list.querySelector<HTMLElement>('.rt.active:not(.leaving)');
     g.hidden = !el;
     if (!el) return;
-    // 접히는 줄 위의 자리는 접힌 뒤의 자리로 한 번 겨눈다 — 접히는 동안 매 프레임 따라가며 레이아웃을 읽지 않는다.
     let y = el.offsetTop, collapsing = false;
     for (const l of list.querySelectorAll<HTMLElement>('.rt.leaving')) {
       if (l.offsetTop >= el.offsetTop) continue;

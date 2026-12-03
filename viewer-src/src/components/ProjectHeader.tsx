@@ -66,7 +66,6 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
     return () => { removeEventListener('pointerdown', outside); closeDir = () => false; };
   }, []);
 
-  // 팝오버는 body 끝에 있어 Tab 순서로는 닿지 않는다 — 키보드로 열면 그 안으로 포커스를 옮긴다.
   useEffect(() => { if (dir.open && dirRef.current.byKey) dirPop.current?.querySelector<HTMLElement>('button:not([hidden])')?.focus({ preventScroll: true }); }, [dir.open]);
   const copy = (text: string, what: string) => {
     navigator.clipboard.writeText(text).then(() => flash(phrase('header.copied', { what, text })), () => flash(text));
@@ -100,7 +99,6 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
       </div>
     </div>
   </>;
-  // 레일은 스크롤되는 판이라 팝오버를 그 안에 두면 잘린다 — 창 위 층에 띄우고 자리는 폴더 칸에서 잰다.
   const popover = <>
     <div className={`pop dir-pop${dir.open ? ' on' : ''}`} id="dirPop" ref={dirPop} role="dialog" aria-label={phrase('header.dir')} style={{ left: `${dir.left}px`, top: `${dir.top}px` }}>
       {/* 줄은 `/` 뒤에서만 바꾼다 — 폴더 이름 중간에서 끊기지 않게. */}
