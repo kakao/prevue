@@ -262,7 +262,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 #zoomOutBtn, #zoomInBtn { padding: 0; }
 #zoomOutBtn { border-start-start-radius: var(--corner-small); border-end-start-radius: var(--corner-small); }
 .zoom .z-fit, .zoom.at-fit #zoomInBtn { border-start-end-radius: var(--corner-small); border-end-end-radius: var(--corner-small); }
-.zoom .z-pct { min-width: calc(var(--control-xlarge) + var(--space-16)); color: var(--on-surface); }
+.zoom .z-pct { min-width: calc(var(--control-xlarge) + var(--space-16)); }
 .zoom .z-fit { max-width: 96px; overflow: hidden; }
 .zoom.at-fit .z-fit { max-width: 0; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .zoom-menu { position: absolute; bottom: calc(100% + var(--space-12)); right: calc(var(--space-6) * -1); z-index: 2; display: flex; flex-direction: column; gap: var(--space-2); min-width: 150px; padding: var(--space-4); border-radius: var(--corner-large);
