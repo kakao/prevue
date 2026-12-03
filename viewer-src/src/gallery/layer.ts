@@ -5,7 +5,7 @@ import type { PreviewFile } from '../match';
 import type { Connection } from '../session';
 import { activeKey, type ViewerState } from '../state';
 
-export type Sheet = { path: string; closing: boolean };
+export type Sheet = { path: string; closing: boolean; byKey: boolean };
 export type Layer = { open: boolean; openedOver: string | null; files: PreviewFile[] | null; ready: boolean; sheet: Sheet | null };
 let layer: Layer = { open: false, openedOver: null, files: null, ready: false, sheet: null };
 const listeners = new Set<() => void>();
@@ -26,7 +26,7 @@ export function markShown(on: boolean) { shown = on; }
 export function openGallery() { update({ open: true, openedOver: activeKey(store.st) }); }
 export function closeGallery() { update({ open: false, sheet: null }); }
 
-export function openSheet(path: string) { update({ sheet: { path, closing: false } }); }
+export function openSheet(path: string, byKey: boolean) { update({ sheet: { path, closing: false, byKey } }); }
 export function closeSheet() {
   const s = layer.sheet;
   if (!s || !shown) return false;

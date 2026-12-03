@@ -846,22 +846,15 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .gsheet-old { position: absolute; left: var(--space-8); top: var(--space-8); z-index: 1; display: inline-flex; align-items: center;
                padding: 0 var(--space-6); border-radius: var(--corner-full); background: var(--surface); box-shadow: 0 0 0 1px var(--outline-faint);
                color: var(--on-surface-variant); font: var(--type-label-small); }
-.gcard-count { position: absolute; right: var(--space-8); top: var(--space-8); z-index: 1; display: inline-flex; align-items: center; gap: var(--space-4);
-               padding: 0 var(--space-6); border-radius: var(--corner-full); background: var(--surface); box-shadow: 0 0 0 1px var(--outline-faint);
-               color: var(--on-surface-variant); font: var(--type-label-small); }
-.gcard-count svg { width: var(--icon-small); height: var(--icon-small); }
 .gcard-fail { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-20); text-align: center; }
 .gcard-fail svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); margin-bottom: var(--space-4); color: var(--error); }
 .gcard-fail-t { color: var(--on-surface); font: var(--type-label-large); }
 .gcard-fail-why { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
                   color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
-.gveil { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; background: var(--surface-container); }
-.gveil::after { content: ""; position: absolute; inset: 0; background: var(--skeleton);
-                animation: skeleton-pulse var(--duration-long1) var(--easing-skeleton) infinite alternate; }
-.gveil[data-phase="clear"] { animation: gveil-out var(--duration-long1) var(--easing-standard) both; }
-.gsheet:has(> .gsheet-veil[data-phase="wait"]) > :is(.gsheet-stage, .gsheet-failed) { visibility: hidden; }
-.gsheet:has(> .gsheet-veil[data-phase="clear"]) > :is(.gsheet-stage, .gsheet-failed) { animation: gveil-in var(--duration-long1) var(--easing-decelerate) both; }
-@keyframes gveil-out { to { opacity: 0; } }
+.gsheet-mediabg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--state-hover); opacity: 0; }
+.gsheet[data-veil="wait"] > .gsheet-mediabg::before { animation: gcard-breathe var(--duration-long1) var(--easing-skeleton) infinite alternate; }
+.gsheet[data-veil="wait"] > :is(.gsheet-stage, .gsheet-failed) { visibility: hidden; }
+.gsheet[data-veil="clear"] > :is(.gsheet-stage, .gsheet-failed) { animation: gveil-in var(--duration-long1) var(--easing-decelerate) both; }
 @keyframes gveil-in { from { opacity: 0; scale: var(--motion-enter-scale); } }
 .gcard-body { display: flex; flex-direction: column; min-width: 0; padding: var(--space-8) var(--space-2) 0; }
 .gcard-head { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
@@ -876,28 +869,32 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .gsheet-scrim { position: absolute; inset: 0; background: var(--scrim); }
 .gsheet { --cap-h: 0px; position: absolute; display: flex; flex-direction: column; color: var(--on-surface); }
 .gsheet[data-cap] { --cap-h: calc(var(--space-16) + var(--space-6)); }
-.gsheet-shell { position: absolute; inset: 0; border-radius: var(--corner-large); background: var(--surface); box-shadow: 0 0 0 1px var(--outline-faint), var(--elevation-4); }
-.gsheet-mediabg, .gsheet-failed, .gsheet-veil { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--stage-h) + var(--space-20) * 2); border-radius: var(--corner-large) var(--corner-large) 0 0; }
+.gsheet-shell { position: absolute; inset: 0; border-radius: var(--corner-large); background: var(--surface); box-shadow: var(--elevation-4); }
+.gsheet-mediabg, .gsheet-failed { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--stage-h) + var(--space-20) * 2); border-radius: var(--corner-large) var(--corner-large) 0 0; }
 .gsheet-mediabg { background: var(--surface-container-high); }
 .gsheet-stage { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-12); height: calc(var(--stage-h) + var(--space-20) * 2); padding: var(--space-20); }
 .gsheet-stage[data-flow="col"] { flex-direction: column; }
 .gsheet-fig { position: relative; flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-6); min-width: 0;
               max-width: calc((100% - var(--space-12) * (var(--k) - 1)) / var(--k)); }
 .gsheet-stage[data-flow="col"] .gsheet-fig { max-width: 100%; }
-.gsheet-shot { position: relative; max-width: 100%; overflow: hidden; border-radius: var(--corner-medium); background: var(--surface); box-shadow: 0 0 0 1px var(--outline-faint), var(--elevation-1); }
+.gsheet-shot { position: relative; max-width: 100%; overflow: hidden; border-radius: var(--corner-medium); background: var(--surface); box-shadow: var(--elevation-2); }
 .gsheet-shot img { display: block; max-width: 100%; width: auto; height: auto; max-height: calc(var(--stage-h) - var(--cap-h)); }
 .gsheet-stage[data-flow="col"] .gsheet-shot img { max-height: calc((var(--stage-h) - var(--space-12) * (var(--k) - 1)) / var(--k) - var(--cap-h)); }
-.gsheet-failed { display: grid; place-items: center; padding: var(--space-8); background: var(--surface-container); color: var(--on-surface-variant); font: var(--type-body-small); text-align: center; }
+.gsheet-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-20); text-align: center; }
+.gsheet-failed svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); margin-bottom: var(--space-4); color: var(--error); }
+.gsheet-failed-t { color: var(--on-surface); font: var(--type-label-large); }
+.gsheet-failed-why { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+                     color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
 .gsheet-cap { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface-variant); font: var(--type-label-small); }
-.gsheet-body { position: relative; display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-16); }
-.gsheet-file { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-title-medium); }
-.gsheet-pkgrow { display: flex; align-items: flex-start; gap: var(--space-4); min-width: 0; color: var(--on-surface-variant); }
-.gsheet-pkgrow svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); margin-top: var(--space-2); }
-.gsheet-pkg { min-width: 0; color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
-.gsheet-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-4); }
-.gsheet-meta { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.gsheet-mod { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--space-6);
-              border-radius: var(--corner-small); box-shadow: inset 0 0 0 1px var(--outline-variant); color: var(--on-surface-variant); font: var(--type-label-small); }
+.gsheet-body { position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-20); }
+.gsheet-head { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
+.gsheet-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-title-medium); }
+.gsheet-n { flex: 0 0 auto; color: var(--on-surface-variant); font: var(--type-label-medium); }
+.gsheet-fns { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
+              color: var(--on-surface-variant); font: var(--type-body-medium); overflow-wrap: anywhere; }
+.gsheet-loc { margin-top: var(--space-6); color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
+.gsheet-mod { color: var(--on-surface); font-weight: var(--weight-medium); }
+.gsheet-foot { display: flex; justify-content: flex-end; margin-top: var(--space-8); }
 .gsheet-go { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-8); height: var(--control-medium); margin-right: calc(var(--space-12) * -1); padding: 0 var(--space-12);
              border: 0; border-radius: var(--corner-medium); background: none; color: var(--on-surface); font: var(--type-label-large); font-weight: var(--weight-semibold); cursor: pointer;
              transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
@@ -905,14 +902,14 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .gsheet-go:hover { background: var(--state-hover); }
 .gsheet-go:hover svg { color: var(--on-surface); transform: translateX(var(--space-4)); }
 .gsheet-go:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.gsheet[data-pointer] .gsheet-go:focus-visible { outline: none; }
 .gsheet.closing { pointer-events: none; }
 .gsheet.closing .gsheet-go { background: none; }
-.gsheet-close { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
-.gsheet-close:focus-visible { top: var(--space-8); right: var(--space-8); width: auto; height: auto; clip-path: none; padding: 0 var(--space-8); border-radius: var(--corner-medium);
-                              background: var(--surface); color: var(--on-surface); font: var(--type-label-medium); outline: 2px solid var(--focus-ring); }
+.gsheet-x { position: absolute; top: var(--space-12); right: var(--space-12); z-index: 3; border-radius: var(--corner-full);
+            background: var(--surface); box-shadow: var(--elevation-1); color: var(--on-surface-variant); }
+.gsheet-x:hover { background: var(--surface); box-shadow: var(--elevation-2); color: var(--on-surface); }
 @media (prefers-reduced-motion: reduce) {
-  .gveil::after { display: none; }
-  .gcard-cover[data-veil="wait"]::before { animation: none; opacity: 1; }
+  .gcard-cover[data-veil="wait"]::before, .gsheet[data-veil="wait"] > .gsheet-mediabg::before { animation: none; opacity: 1; }
   .gcard-ghost { transition: none; }
   .gcard-hit:hover .gcard-ghost { transform: none; }
   .gsheet-go:hover svg { transform: none; }

@@ -5,11 +5,17 @@ import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
 import { stale, stemOf } from '../gallery/cards';
 import type { CardImage, CardView } from '../gallery/queue';
-import { Veil } from './Veil';
+import { Alert, FileName, Names } from './GalleryParts';
+import { useVeil } from './Veil';
 
-type SheetText = { name: string; pkg: string; mod: string };
+export type SheetText = { title: string; file: string; names: string[]; pkg: string; mod: string };
 
-const SCALE = 1.5, MIN_W = 420, MAX_W = 640, EDGE = 16, STAGE_RATIO = 10 / 16, STAGE_INSET = 40, WIDE = 1.2;
+const SCALE = 1.5, MIN_W = 420, EDGE = 16, STAGE_RATIO = 10 / 16, STAGE_INSET = 40, STAGE_MAX = .6, WIDE = 1.2, NAME_LINES = 3;
+
+function sheetWidth(card: number) {
+  const cap = Math.min(innerWidth - EDGE * 2, (innerHeight * STAGE_MAX + STAGE_INSET) / STAGE_RATIO);
+  return Math.max(Math.min(MIN_W, cap), Math.min(cap, card * SCALE));
+}
 
 function shortLabel(name: string, stem: string) {
   const r = name.startsWith(stem) ? name.slice(stem.length) : name;
@@ -22,8 +28,7 @@ function sheetSlots(view: CardView, f: Pick<PreviewFile, 'rel'>): Array<{ shot: 
 }
 
 const Arrow = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const Folder = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5V12.5h12V5.5H8L6.5 4H2z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>;
-const Stack = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h7.5V12M3.5 4.5h7v9.5h-7z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>;
+const Close = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 
 const onScreen = (r: DOMRect) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width > 0;
 const box = (el: Element | null) => el?.getBoundingClientRect() ?? null;
@@ -51,7 +56,7 @@ function plan(card: HTMLElement, sheet: HTMLElement): Step[] {
   const hit = box(card.querySelector('.gcard-hit'))!, cover = box(card.querySelector('.gcard-cover'))!;
   const shell = box(q('.gsheet-shell'))!, media = box(q('.gsheet-mediabg'))!;
   const steps: Step[] = [{ el: q('.gsheet-shell'), kf: morph(hit, shell) }, { el: q('.gsheet-mediabg'), kf: morph(cover, media) }];
-  sheet.querySelectorAll('.gsheet-failed, .gsheet-veil').forEach(t => steps.push({ el: t, kf: morph(cover, box(t)!) }));
+  sheet.querySelectorAll('.gsheet-failed').forEach(t => steps.push({ el: t, kf: morph(cover, box(t)!) }));
   const inside = (t: Element): Step => {
     const tr = box(t)!, cutR = Math.max(0, tr.width - hit.width), cutB = Math.max(0, tr.height - hit.height);
     return { el: t, kf: [{ transform: `translate(${hit.left - tr.left}px, ${hit.top - tr.top}px)`, clipPath: `inset(0 ${cutR}px ${cutB}px 0)` },
@@ -74,9 +79,8 @@ function plan(card: HTMLElement, sheet: HTMLElement): Step[] {
   const shot = card.querySelector('.gcard-shot');
   sheet.querySelectorAll('.gsheet-shot').forEach(t => from(t, shot, (t, f) => steps.push({ el: t, kf: reveal(box(f)!, box(t)!) })));
   from(q('.gsheet-file'), card.querySelector('.gcard-file'), cross);
-  from(sheet.querySelector('.gcard-count'), card.querySelector('.gcard-n'), slide);
-  from(sheet.querySelector('.gsheet-mod'), card.querySelector('.gcard-mod'), slide);
-  sheet.querySelectorAll('.gsheet-cap, .gsheet-pkgrow').forEach(t => steps.push(inside(t)));
+  from(sheet.querySelector('.gsheet-n'), card.querySelector('.gcard-n'), slide);
+  sheet.querySelectorAll('.gsheet-cap, .gsheet-fns, .gsheet-loc, .gsheet-x').forEach(t => steps.push(inside(t)));
   steps.push({ el: q('.gsheet-go'), kf: shift(hit.right - shell.right, hit.bottom - shell.bottom), fade: true });
   return steps;
 }
@@ -97,10 +101,10 @@ function cycleFocus(e: KeyboardEvent<HTMLElement>) {
 
 const cardOf = (path: string) => document.querySelector<HTMLElement>(`#galleryView .gcard-slot[data-path="${CSS.escape(path)}"] .gcard`);
 
-export function GallerySheet({ file, text, view, closing, onClose, onClosed, onOpen }: {
-  file: PreviewFile; text: SheetText; view: CardView; closing: boolean; onClose(): void; onClosed(): void; onOpen(): void;
+export function GallerySheet({ file, text, view, closing, byKey = false, onClose, onClosed, onOpen }: {
+  file: PreviewFile; text: SheetText; view: CardView; closing: boolean; byKey?: boolean; onClose(): void; onClosed(): void; onOpen(): void;
 }) {
-  const { phrase } = useMessages();
+  const { phrase, daemonText } = useMessages();
   const layer = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
@@ -109,6 +113,8 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
   const [drawn, setDrawn] = useState(view.status === 'done');
   const ready = view.status === 'error' || (view.status === 'done' && drawn);
   const count = view.status === 'done' ? view.sheets : 0;
+  const [veil, settle] = useVeil(true, ready);
+  const [pointer, setPointer] = useState(!byKey);
 
   useLayoutEffect(() => {
     const root = document.documentElement, body = document.body;
@@ -117,7 +123,7 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
     root.style.overflow = body.style.overflow = 'hidden';
     if (!layer.current!.open) layer.current!.showModal();
     const c = cardOf(file.path), r = c?.getBoundingClientRect(), el = sheet.current!;
-    const w = Math.min(MAX_W, Math.max(MIN_W, (r?.width ?? MIN_W) * SCALE), innerWidth - EDGE * 2);
+    const w = sheetWidth(r?.width ?? 0);
     const stage = `${Math.round(w * STAGE_RATIO - STAGE_INSET)}px`;
     el.style.width = `${w}px`;
     el.style.setProperty('--stage-h', stage);
@@ -183,29 +189,32 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
     return () => { live = false; };
   }, [closing]);
 
-  return createPortal(<dialog ref={layer} className="gsheet-layer" aria-label={text.name} onCancel={e => { e.preventDefault(); onClose(); }}>
+  const why = view.status === 'error' ? daemonText(view.failure) : '';
+  return createPortal(<dialog ref={layer} className="gsheet-layer" aria-label={text.file} onCancel={e => { e.preventDefault(); onClose(); }}>
     <div className="gsheet-scrim" onClick={onClose} />
-    <section ref={sheet} className="gsheet" data-cap={slots.some(s => s.label) || undefined}
-      style={place ?? { visibility: 'hidden' }} onKeyDown={cycleFocus}>
+    <section ref={sheet} className="gsheet" data-cap={slots.some(s => s.label) || undefined} data-veil={veil} data-pointer={pointer || undefined} onAnimationEnd={settle}
+      style={place ?? { visibility: 'hidden' }} onKeyDown={e => { setPointer(false); cycleFocus(e); }}>
       <span className="gsheet-shell" />
       <span className="gsheet-mediabg" />
-      {view.status === 'error' && <span className="gsheet-failed">{phrase('gallery.failed')}</span>}
-      <Veil className="gsheet-veil" ready={ready} />
+      {view.status === 'error' && <span className="gsheet-failed"><Alert /><span className="gsheet-failed-t">{phrase('gallery.failed')}</span>
+        {why && <span className="gsheet-failed-why">{why}</span>}</span>}
       <div className="gsheet-stage" data-flow={flow} style={{ ['--k' as string]: slots.length }}>
         {slots.map((s, i) => { const old = stale(file, s.shot); return <span key={i} className="gsheet-fig" data-stale={old || undefined} style={{ zIndex: slots.length - i }}>
           <span className="gsheet-shot">
             {old && <span className="gsheet-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
             <img src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
           {s.label && <span className="gsheet-cap">{s.label}</span>}</span>; })}
-        {count > 1 && <span className="gcard-count" aria-label={phrase('board.count', { n: count })}><Stack />{count}</span>}
       </div>
       <div className="gsheet-body">
-        <span className="gsheet-file">{text.name}</span>
-        <span className="gsheet-pkgrow"><Folder /><span className="gsheet-pkg">{text.pkg}</span></span>
-        <span className="gsheet-foot"><span className="gsheet-meta">{text.mod && <span className="gsheet-mod">{text.mod}</span>}</span>
-          <button className="gsheet-go" type="button" onClick={onOpen}><span>{phrase('gallery.sheet.open')}</span><Arrow /></button></span>
+        <span className="gsheet-head">
+          <FileName className="gsheet-file" title={text.title} file={text.file} />
+          {count > 1 && <span className="gsheet-n">{phrase('board.count', { n: count })}</span>}
+        </span>
+        {text.names.length > 0 && <Names className="gsheet-fns" names={text.names} lines={NAME_LINES} />}
+        {text.pkg && <span className="gsheet-loc">{text.mod && <><b className="gsheet-mod">{text.mod}</b>{' '}</>}{text.pkg}</span>}
+        <span className="gsheet-foot"><button className="gsheet-go" type="button" onClick={onOpen}><span>{phrase('gallery.sheet.open')}</span><Arrow /></button></span>
       </div>
-      <button className="gsheet-close" type="button" onClick={onClose}>{phrase('gallery.sheet.close')}</button>
+      <button className="icon-btn gsheet-x" type="button" onClick={onClose} aria-label={phrase('gallery.sheet.close')} data-tip={phrase('gallery.sheet.close')}><Close /></button>
     </section>
   </dialog>, document.body);
 }
