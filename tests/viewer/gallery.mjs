@@ -226,7 +226,7 @@ try {
   await until(`!document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
   await evaluate(`(()=>{window.__w=[];const f=()=>{const s=document.querySelector('.gsheet');if(s){__w.push(s.getBoundingClientRect().width);requestAnimationFrame(f)}};requestAnimationFrame(f)})()`);
   await key('Escape');
-  await until(`document.querySelector('.gsheet').classList.contains('closing') && __w.length>4`);
+  await until(`document.querySelector('.gsheet').classList.contains('closing') && __w.at(-1) < __w[0] - 2`);
   await click('.gsheet-mediabg');
   await until(`!document.querySelector('.gsheet').classList.contains('closing') && !document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
   const widths = await evaluate('__w');

@@ -1,11 +1,11 @@
 export type Rect = { left: number; top: number; width: number; height: number };
 export type Look = (p: number) => Keyframe;
 
-export const SAMPLES = 12;
-export const SWAP = { out: .5, inFrom: .4, inTo: .9, backFrom: .15, backTo: .5 };
+const SAMPLES = 12;
+const SWAP = { out: .5, inFrom: .4, inTo: .9, backFrom: .15, backTo: .5 };
 
-export const clamp = (v: number) => Math.min(1, Math.max(0, v));
-export const mix = (a: number, z: number, p: number) => a + (z - a) * p;
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const mix = (a: number, z: number, p: number) => a + (z - a) * p;
 
 export const frames = (from: number, to: number, look: Look, samples = SAMPLES): Keyframe[] =>
   Array.from({ length: samples + 1 }, (_, k) => ({ ...look(mix(from, to, k / samples)), offset: k / samples }));
@@ -29,7 +29,7 @@ export function plate(cover: Rect, sheet: Rect, media: number, radius: number) {
     const [x, y] = scale(p), h = y * shown(p) / sheet.height;
     return { transform: `${move(p)} scale(${x}, ${h})`, borderRadius: `${radius / x}px / ${radius / h}px`, opacity: p };
   };
-  return { box, shade, sx };
+  return { box, shade };
 }
 
 export function shot(src: Rect, dst: Rect, radii: { top: [number, number]; bottom: [number, number] }) {
@@ -52,7 +52,7 @@ export function words(src: Rect, dst: Rect, fontRatio: number, clipped: boolean)
   const width = clipped ? (p: number) => mix(src.width / s, dst.width, p) : null;
   const move: Look = p => ({ transform: `translate(${(src.left - dst.left) * (1 - p)}px, ${dy * (1 - p)}px) scale(${at(p)})`,
     ...(width ? { width: `${width(p)}px` } : {}) });
-  return { move, scale: s };
+  return { move };
 }
 
 export function leave(src: Rect, to: { x: number; y: number }): Look {
