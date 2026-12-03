@@ -52,12 +52,13 @@ function plan(card: HTMLElement, sheet: HTMLElement): Step[] {
   const shell = box(q('.gsheet-shell'))!, media = box(q('.gsheet-mediabg'))!;
   const steps: Step[] = [{ el: q('.gsheet-shell'), kf: morph(hit, shell) }, { el: q('.gsheet-mediabg'), kf: morph(cover, media) }];
   sheet.querySelectorAll('.gsheet-failed, .gsheet-veil').forEach(t => steps.push({ el: t, kf: morph(cover, box(t)!) }));
-  const shot = box(card.querySelector('.gcard-shot'));
-  if (shot) sheet.querySelectorAll('.gsheet-shot').forEach(t => steps.push({ el: t, kf: reveal(shot, box(t)!) }));
-  const offset = (a: string, b: string) => { const f = box(card.querySelector(b)), t = box(q(a)); return f && t ? [f.left - t.left, f.top - t.top] : [0, 0]; };
-  const cross = (a: string, b: string) => {
-    const t = q(a) as HTMLElement, f = card.querySelector<HTMLElement>(b);
-    if (!f) return;
+  const inside = (t: Element): Step => {
+    const tr = box(t)!, cutR = Math.max(0, tr.width - hit.width), cutB = Math.max(0, tr.height - hit.height);
+    return { el: t, kf: [{ transform: `translate(${hit.left - tr.left}px, ${hit.top - tr.top}px)`, clipPath: `inset(0 ${cutR}px ${cutB}px 0)` },
+      { transform: 'none', clipPath: 'inset(0 0 0 0)' }], fade: true };
+  };
+  const from = (t: Element | null, f: Element | null, move: (t: Element, f: Element) => void) => { if (t) (f ? move(t, f) : steps.push(inside(t))); };
+  const cross = (t: Element, f: Element) => {
     const fr = box(f)!, tr = box(t)!;
     const ghost = f.cloneNode(true) as HTMLElement;
     ghost.classList.add('gsheet-ghost');
@@ -68,14 +69,14 @@ function plan(card: HTMLElement, sheet: HTMLElement): Step[] {
       { transform: 'none', clipPath: 'inset(0 0 0 0)' }], op: [0, 1, .3, .8] });
     steps.push({ el: ghost, kf: [{ transform: 'none' }, { transform: `translate(${tr.left - fr.left}px, ${tr.top - fr.top}px)` }], op: [1, 0, 0, .5] });
   };
+  const slide = (t: Element, f: Element) => { const fr = box(f)!, tr = box(t)!; steps.push({ el: t, kf: shift(fr.left - tr.left, fr.top - tr.top) }); };
   dropGhosts(sheet);
-  cross('.gsheet-file', '.gcard-file');
-  sheet.querySelectorAll('.gsheet-cap').forEach(c => steps.push({ el: c, kf: [{}, {}], fade: true }));
-  const to = sheet.querySelector('.gcard-count'), from = card.querySelector('.gcard-n');
-  if (to) steps.push(from ? { el: to, kf: shift(box(from)!.left - box(to)!.left, box(from)!.top - box(to)!.top) } : { el: to, kf: [{}, {}], fade: true });
-  cross('.gsheet-pkgrow', '.gcard-head');
-  const mod = sheet.querySelector('.gsheet-mod');
-  if (mod) { const [mx, my] = offset('.gsheet-mod', card.querySelector('.gcard-mod') ? '.gcard-mod' : '.gcard-head'); steps.push({ el: mod, kf: shift(mx, my) }); }
+  const shot = card.querySelector('.gcard-shot');
+  sheet.querySelectorAll('.gsheet-shot').forEach(t => from(t, shot, (t, f) => steps.push({ el: t, kf: reveal(box(f)!, box(t)!) })));
+  from(q('.gsheet-file'), card.querySelector('.gcard-file'), cross);
+  from(sheet.querySelector('.gcard-count'), card.querySelector('.gcard-n'), slide);
+  from(sheet.querySelector('.gsheet-mod'), card.querySelector('.gcard-mod'), slide);
+  sheet.querySelectorAll('.gsheet-cap, .gsheet-pkgrow').forEach(t => steps.push(inside(t)));
   steps.push({ el: q('.gsheet-go'), kf: shift(hit.right - shell.right, hit.bottom - shell.bottom), fade: true });
   return steps;
 }

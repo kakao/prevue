@@ -2964,33 +2964,38 @@ function Pa(e, t) {
 		el: e,
 		kf: ja(i, Z(e))
 	}));
-	let c = Z(e.querySelector(".gcard-shot"));
-	c && t.querySelectorAll(".gsheet-shot").forEach((e) => s.push({
-		el: e,
-		kf: Na(c, Z(e))
-	}));
-	let l = (t, r) => {
-		let i = Z(e.querySelector(r)), a = Z(n(t));
-		return i && a ? [i.left - a.left, i.top - a.top] : [0, 0];
-	}, u = (r, i) => {
-		let a = n(r), o = e.querySelector(i);
-		if (!o) return;
-		let c = Z(o), l = Z(a), u = o.cloneNode(!0);
-		u.classList.add("gsheet-ghost"), Object.assign(u.style, {
+	let c = (e) => {
+		let t = Z(e), n = Math.max(0, t.width - r.width), i = Math.max(0, t.height - r.height);
+		return {
+			el: e,
+			kf: [{
+				transform: `translate(${r.left - t.left}px, ${r.top - t.top}px)`,
+				clipPath: `inset(0 ${n}px ${i}px 0)`
+			}, {
+				transform: "none",
+				clipPath: "inset(0 0 0 0)"
+			}],
+			fade: !0
+		};
+	}, l = (e, t, n) => {
+		e && (t ? n(e, t) : s.push(c(e)));
+	}, u = (e, n) => {
+		let r = Z(n), i = Z(e), a = n.cloneNode(!0);
+		a.classList.add("gsheet-ghost"), Object.assign(a.style, {
 			position: "fixed",
-			left: `${c.left}px`,
-			top: `${c.top}px`,
-			width: `${c.width}px`,
-			height: `${c.height}px`,
+			left: `${r.left}px`,
+			top: `${r.top}px`,
+			width: `${r.width}px`,
+			height: `${r.height}px`,
 			margin: "0",
 			pointerEvents: "none"
-		}), t.parentElement.appendChild(u);
-		let d = Math.max(0, l.width - c.width), f = Math.max(0, l.height - c.height);
+		}), t.parentElement.appendChild(a);
+		let o = Math.max(0, i.width - r.width), c = Math.max(0, i.height - r.height);
 		s.push({
-			el: a,
+			el: e,
 			kf: [{
-				transform: `translate(${c.left - l.left}px, ${c.top - l.top}px)`,
-				clipPath: `inset(0 ${d}px ${f}px 0)`
+				transform: `translate(${r.left - i.left}px, ${r.top - i.top}px)`,
+				clipPath: `inset(0 ${o}px ${c}px 0)`
 			}, {
 				transform: "none",
 				clipPath: "inset(0 0 0 0)"
@@ -3002,8 +3007,8 @@ function Pa(e, t) {
 				.8
 			]
 		}), s.push({
-			el: u,
-			kf: [{ transform: "none" }, { transform: `translate(${l.left - c.left}px, ${l.top - c.top}px)` }],
+			el: a,
+			kf: [{ transform: "none" }, { transform: `translate(${i.left - r.left}px, ${i.top - r.top}px)` }],
 			op: [
 				1,
 				0,
@@ -3011,30 +3016,19 @@ function Pa(e, t) {
 				.5
 			]
 		});
-	};
-	Ia(t), u(".gsheet-file", ".gcard-file"), t.querySelectorAll(".gsheet-cap").forEach((e) => s.push({
-		el: e,
-		kf: [{}, {}],
-		fade: !0
-	}));
-	let d = t.querySelector(".gcard-count"), f = e.querySelector(".gcard-n");
-	d && s.push(f ? {
-		el: d,
-		kf: Ma(Z(f).left - Z(d).left, Z(f).top - Z(d).top)
-	} : {
-		el: d,
-		kf: [{}, {}],
-		fade: !0
-	}), u(".gsheet-pkgrow", ".gcard-head");
-	let p = t.querySelector(".gsheet-mod");
-	if (p) {
-		let [t, n] = l(".gsheet-mod", e.querySelector(".gcard-mod") ? ".gcard-mod" : ".gcard-head");
+	}, d = (e, t) => {
+		let n = Z(t), r = Z(e);
 		s.push({
-			el: p,
-			kf: Ma(t, n)
+			el: e,
+			kf: Ma(n.left - r.left, n.top - r.top)
 		});
-	}
-	return s.push({
+	};
+	Ia(t);
+	let f = e.querySelector(".gcard-shot");
+	return t.querySelectorAll(".gsheet-shot").forEach((e) => l(e, f, (e, t) => s.push({
+		el: e,
+		kf: Na(Z(t), Z(e))
+	}))), l(n(".gsheet-file"), e.querySelector(".gcard-file"), u), l(t.querySelector(".gcard-count"), e.querySelector(".gcard-n"), d), l(t.querySelector(".gsheet-mod"), e.querySelector(".gcard-mod"), d), t.querySelectorAll(".gsheet-cap, .gsheet-pkgrow").forEach((e) => s.push(c(e))), s.push({
 		el: n(".gsheet-go"),
 		kf: Ma(r.right - a.right, r.bottom - a.bottom),
 		fade: !0
