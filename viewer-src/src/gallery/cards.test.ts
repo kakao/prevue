@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldNames, groupsOf, majorityModule, moduleShown, previewNames, shortName, titleOf } from './cards';
+import { foldNames, groupsOf, linesOf, majorityModule, moduleShown, previewNames, shortName, titleOf } from './cards';
 
 const rows = (...pkgs: string[]) => pkgs.map((pkg, i) => ({ pkg, i }));
 const shape = <T extends { i: number }>(gs: Array<{ name: string | null; items: T[] }>) => gs.map(g => [g.name, g.items.map(t => t.i)]);
@@ -80,20 +80,21 @@ describe('위치 줄의 모듈', () => {
 
 describe('foldNames', () => {
   const width = (s: string) => s.length * 10;
+  const within = (lines: number, room: number) => (s: string) => linesOf(s, room, width) <= lines;
 
   it('줄 수 안에 들면 다 보인다', () => {
-    expect(foldNames(['Aa', 'Bb', 'Cc'], 1, 100, width)).toBe('Aa, Bb, Cc');
+    expect(foldNames(['Aa', 'Bb', 'Cc'], within(1, 100))).toBe('Aa, Bb, Cc');
   });
 
   it('넘치면 뒤를 떼고 뗀 수를 +N 으로 붙인다', () => {
-    expect(foldNames(['Aaaa', 'Bbbb', 'Cccc', 'Dddd', 'Eeee'], 2, 120, width)).toBe('Aaaa, Bbbb, Cccc +2');
+    expect(foldNames(['Aaaa', 'Bbbb', 'Cccc', 'Dddd', 'Eeee'], within(2, 120))).toBe('Aaaa, Bbbb, Cccc +2');
   });
 
   it('한 낱말이 줄보다 길면 그 낱말이 줄을 여럿 먹는다', () => {
-    expect(foldNames(['Aaaaaaaaaaaaaaaaaaaaaaaaa', 'Bb'], 2, 100, width)).toBe('Aaaaaaaaaaaaaaaaaaaaaaaaa +1');
+    expect(foldNames(['Aaaaaaaaaaaaaaaaa', 'Bb'], within(2, 100))).toBe('Aaaaaaaaaaaaaaaaa +1');
   });
 
-  it('첫 이름도 들지 않으면 첫 이름과 +N 을 둔다', () => {
-    expect(foldNames(['Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Bb', 'Cc'], 1, 100, width)).toBe('Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa +2');
+  it('첫 이름도 들지 않으면 없다', () => {
+    expect(foldNames(['Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Bb', 'Cc'], within(1, 100))).toBeNull();
   });
 });
