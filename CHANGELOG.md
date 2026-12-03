@@ -12,6 +12,7 @@ Only changes users can see go here.
 - **Smoother file rail** — the highlight follows your click the moment you press, moves instantly with the keyboard, and rows open and close in place without a jump at the end. Closing the file you're looking at now moves to the one just below it instead of the one you viewed before.
 - **Gallery cards are picture tiles grouped by package** — files sharing a package sit under one heading (one-file packages gather in Other at the end), each card names its previews under the file name, the preview count and Outdated are written after the name instead of sitting on the picture, and a card that couldn't draw shows why.
 - **The opened gallery sheet matches the cards and has a visible close button** — a × sits in its top-right corner, the preview count follows the name, every preview name is listed (folded after three lines), the sheet stays one and a half times the card on wide windows, and opening it with the mouse no longer rings View on board.
+- **Menus feel more physical** — size, device, zoom and orientation menu rows darken the moment you press them, the size and device menu has larger selection dots, menus are a frosted panel that lets the previews behind show through (solid when you reduce transparency), and the long device list scrolls inside the panel with a scrollbar that appears only when you point at it.
 
 ## [0.25.0] — 2026-12-03
 
