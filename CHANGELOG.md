@@ -3,7 +3,7 @@
 Only changes users can see go here.
 
 > **A release is merging `develop` into `main`.** Each change goes under `[Unreleased]` in the PR that makes it (parallel PRs don't conflict — the file uses `merge=union`). Don't edit `plugin.json` by hand.
-> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the three `plugin.json` files (Claude Code · Codex · agy), the badges in both READMEs (English · Korean), and the heading in this file. Then one `develop` → `main` PR runs the `CI` workflow.
+> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the `plugin.json` files, the badges in both READMEs (English · Korean), and the heading in this file. Then one `develop` → `main` PR runs the `CI` workflow.
 > The marketplace reads the plugin from `main`, so merging is shipping, and `version` in `plugin.json` is the switch ([docs](https://code.claude.com/docs/en/plugins-reference): *"users only receive updates when you bump it"*). Tags and GitHub Releases are created afterwards by running the release workflow by hand.
 
 ## [Unreleased]
@@ -11,8 +11,6 @@ Only changes users can see go here.
 - **Saving a file over 640 lines now says so.** The status popover's First row reads "First · large file, N lines" (or "Total · …" when compilation fails), which is why it turns yellow only after 2 seconds instead of 1. Saves that only change literals keep the 1-second budget whatever the file size.
 - **The layer tree in the pointing card follows Astryx's tree rows.** Rows are taller with regular-weight text in the main colour, each level is indented 16px with a guide line, and hover and the chosen row fill the full row width. The card's tree area grows by 36px. The "All Previews" and "Open file" rows in the file rail no longer shrink when pressed.
 - The header status pill now follows the Astryx badge: a 20px light-grey pill with a small colored dot (green done, pulsing grey drawing, yellow over the time budget, red failed) instead of an outlined pill with ✓ / spinner / ! icons.
-- **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:agy:prevue`. The plugin installs an MCP server for opening previews, waiting for a save and reading status; allow it with `mcp(prevue_cli/*)` so those run without agy's slow review of commands that leave the sandbox. A non-interactive run (`agy -p`) needs that rule.
-- After an agy update replaces the installed copy, Prevue starts a fresh preview server instead of reusing the one the old version started.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
 - **Viewer menus and popovers follow Astryx's menu shapes.** The size and device menu, the orientation and zoom menus, the folder popover and the candidate chooser use tighter padding, rounder rows and a divider between sections, and the chosen row in the size, device and orientation menus is marked by a radio dot instead of a filled background. The size and device button looks pressed while its menu is open.
