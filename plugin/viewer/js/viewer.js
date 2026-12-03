@@ -3926,54 +3926,9 @@ function xo({ state: e, connection: t = null, host: n, bar: r }) {
 		t,
 		h
 	]), l(/* @__PURE__ */ (0, W.jsxs)(W.Fragment, { children: [
-		/* @__PURE__ */ (0, W.jsxs)("span", {
-			className: "st-ic",
-			"aria-hidden": "true",
-			children: [
-				/* @__PURE__ */ (0, W.jsx)("svg", {
-					className: "i-ok",
-					viewBox: "0 0 16 16",
-					fill: "none",
-					stroke: "currentColor",
-					strokeWidth: "1.8",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					children: /* @__PURE__ */ (0, W.jsx)("path", { d: "m3.5 8.5 3 3 6-7" })
-				}),
-				/* @__PURE__ */ (0, W.jsx)("svg", {
-					className: "i-busy",
-					viewBox: "0 0 16 16",
-					fill: "none",
-					stroke: "currentColor",
-					strokeWidth: "1.8",
-					strokeLinecap: "round",
-					children: /* @__PURE__ */ (0, W.jsx)("path", { d: "M8 2.5a5.5 5.5 0 1 1-5.5 5.5" })
-				}),
-				/* @__PURE__ */ (0, W.jsxs)("svg", {
-					className: "i-bad",
-					viewBox: "0 0 16 16",
-					children: [
-						/* @__PURE__ */ (0, W.jsx)("circle", {
-							cx: "8",
-							cy: "8",
-							r: "6.5",
-							fill: "currentColor"
-						}),
-						/* @__PURE__ */ (0, W.jsx)("path", {
-							className: "mark",
-							d: "M8 4.8v3.8",
-							strokeWidth: "1.7",
-							strokeLinecap: "round"
-						}),
-						/* @__PURE__ */ (0, W.jsx)("circle", {
-							className: "mark",
-							cx: "8",
-							cy: "11.2",
-							r: ".95"
-						})
-					]
-				})
-			]
+		/* @__PURE__ */ (0, W.jsx)("span", {
+			className: "st-dot",
+			"aria-hidden": "true"
 		}),
 		/* @__PURE__ */ (0, W.jsx)("span", {
 			className: "st-text",

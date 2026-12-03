@@ -7,10 +7,11 @@
 .pv-button:disabled { box-shadow: none; opacity: .5; cursor: default; }
 .pv-icon-button { width: var(--control-large); padding: 0; background: transparent; }
 .pv-icon-button[aria-pressed="true"] { background: var(--primary-container); }
-.pv-pill { display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-small); padding: 0 var(--space-8); border: 1px solid var(--outline-variant); border-radius: var(--corner-full); color: var(--on-surface); font: var(--type-label-medium); }
-.pv-pill-success { color: var(--success); }
-.pv-pill-warning { color: var(--warning); }
-.pv-pill-error { color: var(--error); }
+.pv-pill { display: inline-flex; align-items: center; gap: var(--space-4); height: var(--space-20); padding: 0 var(--space-8); border-radius: var(--corner-full); background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-small); }
+.pv-pill-success::before, .pv-pill-warning::before, .pv-pill-error::before { content: ""; flex: 0 0 auto; width: var(--space-8); height: var(--space-8); border-radius: var(--corner-full); }
+.pv-pill-success::before { background: var(--success); }
+.pv-pill-warning::before { background: var(--warning); }
+.pv-pill-error::before { background: var(--error); }
 .pv-field { display: grid; gap: var(--space-6); color: var(--on-surface); font: var(--type-body-medium); }
 .pv-field-label { color: var(--on-surface-variant); font: var(--type-label-medium); }
 .pv-field input { height: var(--control-large); padding: var(--space-4) var(--space-8); border: 1px solid var(--control-border); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); font: var(--type-body-medium); outline: 0;
