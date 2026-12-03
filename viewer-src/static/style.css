@@ -809,13 +809,12 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .gcard-failed { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-8); background: var(--surface-container); color: var(--on-surface-variant); font: var(--type-body-small); text-align: center; }
 .gveil { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; background: var(--surface-container); }
 .gveil::after { content: ""; position: absolute; inset: 0; background: var(--skeleton);
-                animation: gveil-sheen var(--duration-long1) var(--easing-skeleton) infinite alternate; }
+                animation: skeleton-pulse var(--duration-long1) var(--easing-skeleton) infinite alternate; }
 .gveil[data-phase="clear"] { animation: gveil-out var(--duration-long1) var(--easing-standard) both; }
 .gcard-cover:has(> .gveil[data-phase="wait"]) > :not(.gveil),
 .gsheet:has(> .gsheet-veil[data-phase="wait"]) > :is(.gsheet-stage, .gsheet-failed) { visibility: hidden; }
 .gcard-cover:has(> .gveil[data-phase="clear"]) > :not(.gveil),
 .gsheet:has(> .gsheet-veil[data-phase="clear"]) > :is(.gsheet-stage, .gsheet-failed) { animation: gveil-in var(--duration-long1) var(--easing-decelerate) both; }
-@keyframes gveil-sheen { from { opacity: .25; } to { opacity: .925; } }
 @keyframes gveil-out { to { opacity: 0; } }
 @keyframes gveil-in { from { opacity: 0; scale: var(--motion-enter-scale); } }
 .gcard-body { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-16) var(--space-20); }

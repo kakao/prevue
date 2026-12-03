@@ -459,12 +459,12 @@ try {
   await until(sheetGone);
   await evaluate(`(()=>{const c=document.createElement('span');c.className='gcard-cover';c.id='veilProbe';c.innerHTML='<span class="gveil" data-phase="wait"></span><span class="gcard-stack"></span>';document.querySelector('#galleryView').append(c)})()`);
   const probe = `document.querySelector('#veilProbe .gveil')`;
-  await check(`getComputedStyle(${probe},'::after').animationName==='gveil-sheen' && getComputedStyle(document.querySelector('#veilProbe .gcard-stack')).visibility==='hidden'`, '로딩 판은 빛줄기가 지나가고, 그 아래 그림은 숨긴다');
+  await check(`getComputedStyle(${probe},'::after').animationName==='skeleton-pulse' && getComputedStyle(document.querySelector('#veilProbe .gcard-stack')).visibility==='hidden'`, '로딩 판은 맥박치고, 그 아래 그림은 숨긴다');
   await evaluate(`${probe}.dataset.phase='clear'`);
   await check(`getComputedStyle(${probe}).animationName==='gveil-out' && getComputedStyle(document.querySelector('#veilProbe .gcard-stack')).animationName==='gveil-in'`, '그림이 오면 판은 페이드아웃, 그림은 자리 잡으며 페이드인');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await evaluate(`${probe}.dataset.phase='wait'`);
-  await check(`getComputedStyle(${probe},'::after').display==='none'`, '움직임 줄이기에서는 빛줄기 없는 멈춘 판');
+  await check(`getComputedStyle(${probe},'::after').display==='none'`, '움직임 줄이기에서는 맥박 없는 멈춘 판');
   await evaluate(`${probe}.dataset.phase='clear'`);
   await check(`getComputedStyle(${probe}).animationName==='gveil-out' && parseFloat(getComputedStyle(${probe}).animationDuration)>0`, '움직임 줄이기에서도 시간이 있는 페이드');
   await send('Emulation.setEmulatedMedia', { features: [] });
