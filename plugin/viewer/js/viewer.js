@@ -3025,7 +3025,7 @@ function Pa(e, t) {
 		el: d,
 		kf: [{}, {}],
 		fade: !0
-	}), u(".gsheet-pkgrow", ".gcard-loc, .gcard-fns, .gcard-head");
+	}), u(".gsheet-pkgrow", ".gcard-head");
 	let p = t.querySelector(".gsheet-mod");
 	if (p) {
 		let [t, n] = l(".gsheet-mod", e.querySelector(".gcard-mod") ? ".gcard-mod" : ".gcard-head");
