@@ -158,9 +158,9 @@ try {
   const sheetUp = `document.querySelector('.gsheet')?.style.visibility!=='hidden' && !!document.querySelector('.gsheet')`;
   const sheetGone = `!document.querySelector('.gsheet-layer')`;
   const sheetReady = `!!document.querySelector('.gsheet[data-ready]')`;
-  const watchFrames = `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard'),L=document.querySelector('.gsheet-layer'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);const s=document.querySelector('.gsheet');if(up&&s&&!s.dataset.ready&&(!s.querySelector('.gsheet-body').inert||s.contains(document.activeElement)))__out.push('early '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
+  const watchFrames = (slot = '#galleryView .gcard-slot:nth-child(1)') => `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('${slot} .gcard'),L=document.querySelector('.gsheet-layer'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);const s=document.querySelector('.gsheet');if(up&&s&&!s.dataset.ready&&(!s.querySelector('.gsheet-body').inert||s.contains(document.activeElement)))__out.push('early '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
   const openedBefore = opened.length;
-  await evaluate(watchFrames);
+  await evaluate(watchFrames());
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
   await until(sheetUp);
   await until(sheetReady);
@@ -194,7 +194,7 @@ try {
   await pause(200);
   ok(await evaluate('scrollY') === 0, '시트가 열린 동안 휠로 뒤가 스크롤되지 않는다');
 
-  await evaluate(watchFrames);
+  await evaluate(watchFrames());
   await key('Escape');
   await until(sheetGone);
   ok((await evaluate('__out')).length === 0, `닫는 동안 둘로 보이는 프레임이 없고, 카드가 되살아나는 프레임에 시트가 걷힌다 ${(await evaluate('__out')).slice(0, 3)}`);
@@ -486,18 +486,18 @@ try {
   const sheetsBefore = sheetAsked.length;
   await evaluate(`document.querySelector('${slot(fresh)}').scrollIntoView({block:'center'})`);
   await pause(200);
-  await evaluate(watchFrames);
+  await evaluate(watchFrames(slot(fresh)));
   await click(`${slot(fresh)} .gcard-hit`);
   await until(sheetReady);
   await until(`document.querySelectorAll('.gsheet-shot img').length===3`);
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
-  ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 여는 동안 시트 내용이 틀 밖으로 나가지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
+  ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 여는 동안 카드와 시트가 함께 보이는 프레임이 없다 ${(await evaluate('__out')).slice(0, 3)}`);
   ok(sheetAsked.length === sheetsBefore && count(fresh.path) === asksBefore[0], '앞 장이 모두 캐시에 있으면 시트도 카드도 그리라고 묻지 않는다');
   await check(`[...document.querySelectorAll('.gsheet-cap')].map(c=>c.textContent).join()==='Dark,Long'`, '캐시 장의 이름표도 함수 이름에서 짓는다');
-  await evaluate(watchFrames);
+  await evaluate(watchFrames(slot(fresh)));
   await key('Escape');
   await until(sheetGone);
-  ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 닫는 동안 시트 내용이 틀 밖으로 나가지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
+  ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 닫는 동안 카드와 시트가 함께 보이는 프레임이 없다 ${(await evaluate('__out')).slice(0, 3)}`);
   await evaluate(`document.querySelector('${slot(old)}').scrollIntoView({block:'center'})`);
   await click(`${slot(old)} .gcard-hit`);
   await until(sheetReady);
