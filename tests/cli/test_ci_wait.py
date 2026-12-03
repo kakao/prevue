@@ -50,6 +50,23 @@ JOBS = {"status": "completed", "attempt": 1, "url": "https://run/77", "jobs": [
     {"name": "Every PR / Unit tests", "databaseId": 6, "conclusion": "cancelled", "steps": []},
     {"name": "CI result", "databaseId": 7, "conclusion": "failure", "steps": []},
 ]}
+CANCELLED_JOBS = {"status": "completed", "attempt": 1, "url": "https://run/46579927029", "jobs": [
+    {"name": "Every PR / Unit tests", "databaseId": 11, "conclusion": "cancelled",
+     "steps": [{"name": "Set up job", "conclusion": "success"}, {"name": "Daemon unit tests", "conclusion": "failure"},
+               {"name": "Cancel the run, this job failed", "conclusion": "success"}]},
+    {"name": "Every PR / Integration · render", "databaseId": 12, "conclusion": "cancelled",
+     "steps": [{"name": "Integration tests", "conclusion": "cancelled"},
+               {"name": "Check that the tests actually ran", "conclusion": "failure"}]},
+    {"name": "Every PR / Static checks", "databaseId": 13, "conclusion": "cancelled",
+     "steps": [{"name": "Kotlin lint", "conclusion": "cancelled"}]},
+    {"name": "Every PR / Integration · viewer UI", "databaseId": 14, "conclusion": "success", "steps": []},
+    {"name": "CI result", "databaseId": 15, "conclusion": "failure",
+     "steps": [{"name": "Check that every job that had to run passed", "conclusion": "failure"}]},
+]}
+UNIT_LOG = ("BrowserPresenterTest > 프리뷰 파일 목록이 바뀐 알림은 상태를 다시 짓지 않는다() FAILED\n"
+            "##[error]Process completed with exit code 1.\n")
+RATE_LIMITED = {"code": 1, "err": "HTTP 403: API rate limit exceeded for user ID 1."}
+SPENT = {"out": {"resources": {"core": {"remaining": 0, "reset": 1}, "graphql": {"remaining": 4000, "reset": 1}}}}
 LOG = ("2026-11-18T03:45:36.1Z \x1b[31mReceived status code 429 from server: Too Many Requests\x1b[0m\n"
        "2026-11-18T03:45:36.2Z ##[error]Process completed with exit code 2.\n"
        "2026-11-18T03:45:36.5Z Cleaning up orphan processes\n")
@@ -158,6 +175,59 @@ class CiWait(unittest.TestCase):
         # CI result 는 다른 job 의 실패를 옮길 뿐이라 로그를 읽지 않는다
         self.assertEqual([c for c in self.calls() if c.startswith("api --allow")],
                          ["api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/5/logs"])
+
+    def test_스스로_취소된_run_은_처음_실패한_스텝의_job_을_원인으로_먼저_보이고_피해_job_은_이름만(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}],
+                                   "run watch": [{"code": 1}], "pr checks": [{"out": FAIL}],
+                                   "run view": [{"out": CANCELLED_JOBS}],
+                                   "api --allow-escape-sequences": [{"out": UNIT_LOG}]})
+        self.assertEqual(code, 1)
+        self.assertIn("Every PR / Unit tests — 실패 스텝: Daemon unit tests", out)
+        self.assertIn("BrowserPresenterTest", out)
+        self.assertIn("취소만 당함: Every PR / Integration · render, Every PR / Static checks", out)
+        self.assertLess(out.index("BrowserPresenterTest"), out.index("취소만 당함"))
+        self.assertEqual([c for c in self.calls() if c.startswith("api --allow")],
+                         ["api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/11/logs"])
+
+    def test_결론이_failure_인_job_은_스텝을_몰라도_원인으로_로그를_받는다(self):
+        jobs = dict(CANCELLED_JOBS, jobs=[dict(j, conclusion="failure", steps=[]) if j["databaseId"] == 13 else j
+                                          for j in CANCELLED_JOBS["jobs"]])
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}],
+                                   "run watch": [{"code": 1}], "pr checks": [{"out": FAIL}], "run view": [{"out": jobs}],
+                                   "api --allow-escape-sequences": [{"out": UNIT_LOG}]})
+        self.assertEqual(code, 1)
+        self.assertIn("## Every PR / Static checks — 실패 스텝: (모름)", out)
+        self.assertIn("취소만 당함: Every PR / Integration · render\n", out + "\n")
+        self.assertEqual(len([c for c in self.calls() if c.startswith("api --allow")]), 2)
+
+    def test_API_한도면_재설정_시각을_찍고_기다렸다_이어_간다(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [RATE_LIMITED, {"out": RUN}],
+                                   "api rate_limit": [SPENT], "run watch": [{}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
+        self.assertIn("API 한도 — core 재설정", out)
+
+    def test_watch_가_API_한도로_죽으면_체크_없음이_아니라_다시_지켜본다(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}], "api rate_limit": [SPENT],
+                                   "run watch": [RATE_LIMITED, {}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
+        self.assertNotIn("체크 없음", out)
+        self.assertEqual(len([c for c in self.calls() if c.startswith("run watch")]), 2)
+
+    def test_API_한도가_계속되면_한도_사유로_4(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [RATE_LIMITED], "api rate_limit": [SPENT]})
+        self.assertEqual(code, 4)
+        self.assertIn("API 한도", out)
+        self.assertEqual(len([c for c in self.calls() if c.startswith("run list")]), ci_wait.RATE_LIMIT_RETRIES + 1)
+
+    def test_재설정_시각이_없는_2차_한도면_정해진_만큼_쉬고_다시_한다(self):
+        self.addCleanup(setattr, ci_wait, "SECONDARY_WAIT", ci_wait.SECONDARY_WAIT)
+        ci_wait.SECONDARY_WAIT = 0
+        secondary = {"code": 1, "err": "HTTP 403: You have exceeded a secondary rate limit."}
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [secondary, {"out": RUN}],
+                                   "api rate_limit": [{"out": {"resources": {"core": {"remaining": 10, "reset": 1}}}}],
+                                   "run watch": [{}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
+        self.assertIn("2차 한도", out)
 
     # 지킬 것: watch 가 run 이 끝나기 전에 비정상 종료해도 도는 CI 를 "실패"(1)로 보고하지 않는다
     def test_run_이_끝나도_필수_체크가_상한까지_없거나_대기_중이면_실패가_아니라_4(self):

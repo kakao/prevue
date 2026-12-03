@@ -5,7 +5,7 @@
     python3 tools/ci_wait.py <PR 번호> --until-approved     초록 뒤에도 머지 · approve 까지 기다린다(implement 의 승인)
 
 종료 코드: 0 초록 · 1 CI 실패(실패 job 과 로그 요지를 찍는다) · 2 develop 과 충돌(CI 가 뜨지 않는다)
-          · 3 상한 안에 run 이 생기지 않았다 · 4 도구 오류(gh 실패 · PR 이 열려 있지 않다)
+          · 3 상한 안에 run 이 생기지 않았다 · 4 도구 오류(gh 실패 · PR 이 열려 있지 않다 · API 한도가 풀리지 않는다)
           · 9 PR head 가 브랜치 head(또는 그 브랜치를 체크아웃한 로컬 HEAD)와 끝내 다르다
           --until-approved 이면 0 대신: 5 head 에 approve 가 있다 · 6 머지됐다 · 7 닫혔다 · 8 변경 요청이 있다
 
@@ -13,7 +13,8 @@
 곧바로 끝나고, 충돌한 PR 은 pull_request CI 가 아예 뜨지 않는다. 그래서 충돌 확인 → head 의 run 찾기 → run 이
 끝날 때까지 watch → 필수 체크 판정 → 실패 로그 요지를 여기서 묶는다. 로그는 jobs 로그 API 로 원인 job 만 받아 첫
 ##[error] 앞부분을 자른다 — `--log-failed` 는 실패 job 전부(실패를 옮기기만 하는 CI result 포함)를 한 덩어리로
-쏟아 원인 job 이 섞인다. 일시 실패인지 · 다시 돌릴지는 부른 쪽이 판단한다 — 여기서 재실행하지 않는다.
+쏟아 원인 job 이 섞인다. 실패한 job 은 run 을 취소하므로 결론이 cancelled 여도 처음 막힌 스텝이 failure 인 job 을
+원인으로 본다. GitHub API 한도(403)는 재설정 시각까지 기다렸다 같은 호출을 다시 한다. 일시 실패인지 · 다시 돌릴지는 부른 쪽이 판단한다 — 여기서 재실행하지 않는다.
 """
 
 import argparse
@@ -29,6 +30,9 @@ REQUIRED = "CI result"
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
 LOG_LINES = 40
+RATE_LIMIT = re.compile(r"API rate limit exceeded|secondary rate limit", re.IGNORECASE)
+RATE_LIMIT_RETRIES = 3
+SECONDARY_WAIT = 60
 UNKNOWN_READS = 10
 CONFLICT_READS = 4
 HEAD_READS = 8
@@ -42,12 +46,40 @@ class Conflict(Exception):
     pass
 
 
+def run_gh(args):
+    return subprocess.run(["gh", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def wait_rate_limit():
+    p = run_gh(["api", "rate_limit"])
+    try:
+        resources = json.loads(p.stdout)["resources"] if p.returncode == 0 else {}
+    except (json.JSONDecodeError, KeyError, TypeError):
+        resources = {}
+    spent = {k: r["reset"] for k, r in resources.items() if k in ("core", "graphql") and r.get("remaining") == 0}
+    if not spent:
+        print(f"API 한도 — 2차 한도로 보인다. {SECONDARY_WAIT}초 기다린다.", flush=True)
+        time.sleep(SECONDARY_WAIT)
+        return
+    reset = max(spent.values())
+    delay = max(0, reset - time.time())
+    print(f"API 한도 — {', '.join(sorted(spent))} 재설정 {time.strftime('%H:%M:%S', time.localtime(reset))}"
+          f"({int(delay)}초 뒤)까지 기다린다.", flush=True)
+    time.sleep(delay + 5 if delay else 0)
+
+
 class HeadMismatch(Exception):
     pass
 
 
 def gh(*args, check=True):
-    p = subprocess.run(["gh", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        p = run_gh(args)
+        if p.returncode == 0 or not RATE_LIMIT.search(p.stderr):
+            break
+        if attempt == RATE_LIMIT_RETRIES:
+            raise GhError(f"API 한도 — gh {' '.join(args)} 가 {RATE_LIMIT_RETRIES}번 기다린 뒤에도 막혔다: {p.stderr.strip()}")
+        wait_rate_limit()
     if check and p.returncode != 0:
         raise GhError(f"gh {' '.join(args)} — 종료 {p.returncode}: {p.stderr.strip()}")
     return p
@@ -137,12 +169,17 @@ def failure_excerpt(log):
     return lines[max(0, end - LOG_LINES + 1):end + 1]
 
 
+def first_trouble(job):
+    return next((st for st in job.get("steps") or [] if st.get("conclusion") not in ("success", "skipped", "", None)), None)
+
+
 def report_failure(run):
     view = gh_json("run", "view", str(run), "--json", "attempt,url,jobs")
     print(f"CI 실패 — run {run} attempt {view['attempt']} · {view['url']}")
-    failed = [j for j in view["jobs"] if j.get("conclusion") == "failure"]
-    # CI result 는 다른 job 의 실패를 옮길 뿐이라 원인 로그가 아니다
-    causes = [j for j in failed if j["name"] != REQUIRED] or failed
+    jobs = [j for j in view["jobs"] if j["name"] != REQUIRED]
+    causes = [j for j in jobs if j.get("conclusion") == "failure" or (first_trouble(j) or {}).get("conclusion") == "failure"]
+    causes = causes or [j for j in view["jobs"] if j.get("conclusion") == "failure"]
+    victims = [j["name"] for j in jobs if j.get("conclusion") == "cancelled" and j not in causes]
     for job in causes:
         steps = [s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure"]
         print(f"\n## {job['name']} — 실패 스텝: {', '.join(steps) or '(모름)'}")
@@ -153,6 +190,8 @@ def report_failure(run):
             print(f"(로그를 못 읽었다: {log.stderr.strip()})")
             continue
         print("\n".join(failure_excerpt(log.stdout)))
+    if victims:
+        print(f"\n취소만 당함: {', '.join(victims)}")
     return 1
 
 
@@ -164,7 +203,7 @@ def required_check(pr):
 
 def watch_run(run, poll):
     while True:
-        gh("run", "watch", str(run), "--compact", "--exit-status", check=False)
+        gh("run", "watch", str(run), "--compact", "--exit-status", "--interval", str(max(3, round(poll))), check=False)
         if gh_json("run", "view", str(run), "--json", "status")["status"] == "completed":
             return
         print(f"run {run} 이 아직 돈다 — 다시 기다린다.", flush=True)
