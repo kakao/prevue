@@ -99,8 +99,8 @@ internal class Server(
     }
 }
 
-internal fun unsentLine(method: String, path: String, e: Throwable): String? =
-    if (e is IOException) "[prevue] 응답을 못 보냈다 $method $path: $e" else null
+internal fun unsentLine(method: String, path: String, failure: Throwable): String? =
+    if (failure is IOException) "[prevue] 응답을 못 보냈다 $method $path: $failure" else null
 
 private val CONTENT_TYPES = mapOf(
     "html" to "text/html; charset=utf-8", "png" to "image/png", "json" to "application/json",
