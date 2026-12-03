@@ -222,10 +222,8 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .pn-list { display: flex; flex-direction: column; gap: var(--space-2); }
 .pn-it { display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-large); padding: 0 var(--space-8); border: 0; border-radius: calc(var(--corner-large) - var(--space-4));
          background: transparent; color: var(--on-surface); font: var(--type-body-medium); white-space: nowrap; text-align: left; cursor: pointer;
-         transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), box-shadow var(--duration-short4) var(--easing-standard); }
+         transition: background var(--duration-short4) var(--easing-standard); }
 .pn-it:hover { background: var(--state-hover); }
-.pn-it:disabled, .zoom-menu button:disabled { opacity: .5; cursor: default; }
-/* 고른 줄은 바탕이 아니라 앞의 라디오 점이 말한다(Astryx DropdownMenuRadioItem) */
 .pn-it::before, .orientation-pick [role="menuitemradio"]::before { content: ""; flex: 0 0 auto; box-sizing: border-box; width: var(--icon-large); height: var(--icon-large); border: 1px solid var(--outline); border-radius: var(--corner-full);
                                   background: transparent; transition: background-color var(--duration-short4) var(--easing-standard), border-color var(--duration-short4) var(--easing-standard); }
 .pn-it[aria-checked="true"]::before, .orientation-pick [aria-checked="true"]::before { border-color: var(--primary); background: radial-gradient(circle, var(--on-primary) 4px, transparent 4.5px) var(--primary); }
