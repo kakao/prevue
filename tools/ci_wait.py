@@ -14,10 +14,6 @@
 끝날 때까지 watch → 필수 체크 판정 → 실패 로그 요지를 여기서 묶는다. 로그는 jobs 로그 API 로 원인 job 만 받아 첫
 ##[error] 앞부분을 자른다 — `--log-failed` 는 실패 job 전부(실패를 옮기기만 하는 CI result 포함)를 한 덩어리로
 쏟아 원인 job 이 섞인다. 일시 실패인지 · 다시 돌릴지는 부른 쪽이 판단한다 — 여기서 재실행하지 않는다.
-
-GitHub 가 잠시 내놓는 값으로 끝내지 않는다: CONFLICTING 은 연달아 나올 때만 충돌로 본다(민 직후 다시 계산하기 전
-값이 CONFLICTING 일 때가 있다). PR head(refs/pull/N/head)가 푸시를 따라오지 못하고 멈추면 옛 head 의 초록을 내게
-되므로 브랜치 head 와 대조한다. watch 가 run 이 끝나기 전에 빠져나오거나 CI result 가 늦게 붙으면 다시 기다린다.
 """
 
 import argparse
@@ -166,15 +162,20 @@ def required_check(pr):
     return next((c for c in checks if c["name"] == REQUIRED), None)
 
 
-def watch_verdict(pr, run, timeout, poll):
+def watch_run(run, poll):
     while True:
         gh("run", "watch", str(run), "--compact", "--exit-status", check=False)
         if gh_json("run", "view", str(run), "--json", "status")["status"] == "completed":
-            break
+            return
         print(f"run {run} 이 아직 돈다 — 다시 기다린다.", flush=True)
         time.sleep(poll)
+
+
+def await_verdict(pr, sha, run, timeout, poll):
     deadline = time.monotonic() + timeout
     while True:
+        if gh_json("pr", "view", str(pr), "--json", "headRefOid")["headRefOid"] != sha:
+            return None
         verdict = required_check(pr)
         bucket = verdict["bucket"] if verdict else None
         if bucket not in (None, "pending"):
@@ -192,8 +193,9 @@ def wait(pr, timeout, poll):
             print(f"run 없음 — {timeout}초 안에 head {sha[:8]} 의 {WORKFLOW} run 이 생기지 않았다.")
             return 3
         print(f"기다림 — head {sha[:8]} · run {run}", flush=True)
-        verdict = watch_verdict(pr, run, timeout, poll)
-        if settled_head(pr, poll) != sha:
+        watch_run(run, poll)
+        verdict = await_verdict(pr, sha, run, timeout, poll)
+        if verdict is None or settled_head(pr, poll) != sha:
             print("head 가 바뀌었다 — 새 head 의 run 을 다시 기다린다.", flush=True)
             continue
         if verdict["bucket"] == "pass":

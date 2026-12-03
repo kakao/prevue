@@ -224,6 +224,18 @@ class CiWait(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len([c for c in self.calls() if c.startswith("run watch")]), 2)
 
+    def test_판정을_기다리는_사이_head_가_바뀌면_상한까지_기다리지_않고_새_head_를_기다린다(self):
+        new = dict(OPEN, headRefOid="b" * 40)
+        code, _ = self.run_with({"pr view": [{"out": OPEN}, {"out": OPEN}, {"out": new}],
+                                 "api --jq": [{"out": SHA}, {"out": "b" * 40}], "run list": [{"out": RUN}],
+                                 "run watch": [{}], "pr checks": [{"out": [dict(PASS[0], bucket="pending")]}] * 3 + [{"out": PASS}]},
+                                "--appear-timeout", "60")
+        self.assertEqual(code, 0)
+        calls = self.calls()
+        watches = [i for i, c in enumerate(calls) if c.startswith("run watch")]
+        self.assertEqual(len(watches), 2)
+        self.assertEqual(len([c for c in calls[watches[0]:watches[1]] if c.startswith("pr checks")]), 1)
+
     def test_gh_가_실패하면_4(self):
         code, out = self.run_with({"pr view": [{"code": 1, "err": "HTTP 502"}]})
         self.assertEqual(code, 4)
@@ -240,7 +252,7 @@ class CiWait(unittest.TestCase):
         return {"author": {"login": login}, "state": state, "submittedAt": at, "commit": {"oid": oid}}
 
     def test_until_approved_는_초록_뒤_head_에_approve_가_생기면_5(self):
-        code, out = self.run_with({"pr view": [self.review_view(), {"out": OPEN}, {"out": OPEN}, self.review_view(),
+        code, out = self.run_with({"pr view": [self.review_view(), {"out": OPEN}, {"out": OPEN}, {"out": OPEN}, self.review_view(),
                                                self.review_view(reviews=[self.review("me", "APPROVED")])],
                                    "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]},
                                   "--until-approved")
