@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { fetchGalleryCard, post } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
@@ -7,13 +7,11 @@ import { useMessages, type Messages } from '../messages';
 import type { PreviewFile } from '../match';
 import { activeKey, type ViewerState } from '../state';
 import { moduleOf } from '../module-name';
-import { byChanged, cachedView, cardKey, commonHead, packageOf, stale as isStale, stemOf } from '../gallery/cards';
+import { byChanged, cachedView, cardKey, commonHead, groupsOf, majorityModule, moduleShown, packageOf, previewNames, stale as isStale, stemOf, titleOf } from '../gallery/cards';
 import { createCardQueue, type CardImage, type CardQueue, type CardView } from '../gallery/queue';
 import { closeGallery, closeSheet, currentLayer, galleryShown, loadFiles, markShown, openGallery, openSheet, sheetClosed, useLayer } from '../gallery/layer';
 import { GallerySheet } from './GallerySheet';
-import { Veil } from './Veil';
-import { fit, fontOf } from './fit';
-
+import { fit, fontOf, measure } from './fit';
 
 const queue = createCardQueue(fetchGalleryCard);
 
@@ -29,25 +27,44 @@ function watcher(rootMargin: string): () => Watch {
 const inView = watcher('0px');
 const nearView = watcher('200% 0px');
 
-const Stack = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h7.5V12M3.5 4.5h7v9.5h-7z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>;
-const Folder = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5V12.5h12V5.5H8L6.5 4H2z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>;
+const Alert = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.5H2z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /><path d="M8 6.5v3M8 11.2v.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 
-function Fitted({ text, className }: { text: string; className: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [shownText, setShown] = useState(text);
+function useRemeasure(ref: RefObject<HTMLElement | null>, apply: (el: HTMLElement) => void, deps: unknown[]) {
   useLayoutEffect(() => {
     const el = ref.current!;
-    const apply = () => { if (el.clientWidth) setShown(fit(text, el.clientWidth, fontOf(el))); };
-    apply();
-    const ro = new ResizeObserver(apply);
+    const run = () => { if (el.clientWidth) apply(el); };
+    run();
+    const ro = new ResizeObserver(run);
     ro.observe(el);
-    document.fonts?.addEventListener('loadingdone', apply);
-    return () => { ro.disconnect(); document.fonts?.removeEventListener('loadingdone', apply); };
-  }, [text]);
-  return <span ref={ref} className={className} data-tip={shownText === text ? undefined : text}>{shownText}</span>;
+    document.fonts?.addEventListener('loadingdone', run);
+    return () => { ro.disconnect(); document.fonts?.removeEventListener('loadingdone', run); };
+  }, deps);
 }
 
-export type CardText = { name: string; pkg: string; mod: string };
+function FileName({ title, file }: { title: string; file: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [clipped, setClipped] = useState(false);
+  useRemeasure(ref, el => setClipped(el.scrollWidth > el.clientWidth), [title]);
+  return <span ref={ref} className="gcard-file" data-tip={clipped || title !== file ? file : undefined}>{title}</span>;
+}
+
+function Names({ names }: { names: string[] }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const all = names.join(', ');
+  const [shownText, setShown] = useState(all);
+  useRemeasure(ref, el => {
+    const room = el.clientWidth, font = fontOf(el);
+    for (let k = names.length; k >= 1; k--) {
+      const s = names.slice(0, k).join(', ') + (k < names.length ? ` +${names.length - k}` : '');
+      if (measure(s, font) <= room) { setShown(s); return; }
+    }
+    const more = names.length > 1 ? ` +${names.length - 1}` : '';
+    setShown(fit(names[0], room - measure(more, font), font) + more);
+  }, [all]);
+  return <span ref={ref} className="gcard-fns" data-tip={shownText === all ? undefined : all}>{shownText}</span>;
+}
+
+export type CardText = { title: string; file: string; names: string[]; mod: string; pkg: string | null };
 
 const NO_GHOSTS: Array<CardImage | null> = [];
 
@@ -59,13 +76,19 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
   const state = view.status === 'done' ? 'done' : view.status === 'error' ? 'failed' : 'loading';
   const [settled, setSettled] = useState(false);
   const ready = view.status === 'error' || (view.status === 'done' && settled);
+  const [waited, setWaited] = useState(false);
+  if (shown && !ready && !waited) setWaited(true);
+  if (!shown && waited) setWaited(false);
   const tall = view.status !== 'done' || view.image.w <= view.image.h;
   const sheets = view.status === 'done' ? view.sheets : 0;
+  const why = view.status === 'error' ? daemonText(view.failure) : '';
   return <article className="gcard" data-state={state} data-stale={stale || undefined} aria-busy={state === 'loading'}>
     <button className="gcard-hit" type="button" aria-haspopup="dialog" onClick={onOpen}>
-      <span className="gcard-cover">
+      <span className="gcard-cover" data-veil={waited ? (ready ? 'clear' : 'wait') : undefined}
+        onAnimationEnd={e => { if (ready && e.animationName === 'gveil-in') setWaited(false); }}>
         {view.status === 'error'
-          ? <span className="gcard-failed" data-tip={daemonText(view.failure) || undefined}>{phrase('gallery.failed')}</span>
+          ? <span className="gcard-fail"><Alert /><span className="gcard-fail-t">{phrase('gallery.failed')}</span>
+              {why && <span className="gcard-fail-why">{why}</span>}</span>
           : view.status === 'done' && <span className="gcard-stack" data-o={tall ? 'tall' : 'wide'}>
               {(['r', 'l'] as const).slice(0, ghosts.filter(Boolean).length).map(g => {
                 const img = shown ? ghosts[g === 'r' ? 0 : 1] : null;
@@ -75,21 +98,24 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
                 onLoad={e => { e.currentTarget.classList.add('in'); setSettled(true); }}
                 onError={() => { setSettled(true); onLost?.(); }} />}</span>
             </span>}
-        {stale && <span className="gcard-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
-        {sheets > 1 && <span className="gcard-count" aria-label={phrase('board.count', { n: sheets })}><Stack />{sheets}</span>}
-        <Veil shown={shown} ready={ready} />
       </span>
       <span className="gcard-body">
-        <Fitted className="gcard-file" text={text.name} />
-        <span className="gcard-pkgrow"><Folder /><Fitted className="gcard-pkg" text={text.pkg} /></span>
-        <span className="gcard-foot">{text.mod && <span className="gcard-mod">{text.mod}</span>}</span>
+        <span className="gcard-head">
+          <FileName title={text.title} file={text.file} />
+          {sheets > 1 && <span className="gcard-n">{phrase('board.count', { n: sheets })}</span>}
+          {stale && <span className="gcard-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
+        </span>
+        {text.names.length > 0 && <Names names={text.names} />}
+        {text.pkg != null && <span className="gcard-loc">{text.mod && <><b className="gcard-mod">{text.mod}</b>{' '}</>}<span className="gcard-pkg">{text.pkg}</span></span>}
       </span>
     </button>
   </article>;
 });
 
-const LiveCard = memo(function LiveCard({ f, order, name, pkg, mod, cards, onOpen }: {
-  f: PreviewFile; order: number; name: string; pkg: string; mod: string; cards: CardQueue; onOpen: (f: PreviewFile) => void;
+type Row = { f: PreviewFile; order: number; text: CardText };
+
+const LiveCard = memo(function LiveCard({ f, order, text, cards, onOpen }: {
+  f: PreviewFile; order: number; text: CardText; cards: CardQueue; onOpen: (f: PreviewFile) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const key = cardKey(f);
@@ -106,7 +132,6 @@ const LiveCard = memo(function LiveCard({ f, order, name, pkg, mod, cards, onOpe
     const offNear = nearView().add(el, setNear);
     return () => { off(); offNear(); cards.drop(key); };
   }, [key, order, cards, cached]);
-  const text = useMemo(() => ({ name, pkg, mod }), [name, pkg, mod]);
   const open = useCallback(() => onOpen(f), [onOpen, f]);
   const lost = useCallback(() => (cached ? setBroken(true) : cards.lost(key, f.path, order)), [cached, cards, key, f, order]);
   const stale = view.status === 'done' && isStale(f, view.image);
@@ -114,6 +139,18 @@ const LiveCard = memo(function LiveCard({ f, order, name, pkg, mod, cards, onOpe
     <GalleryCard text={text} view={view} stale={stale} near={near} shown={shown} onOpen={open} onLost={lost} />
   </div>;
 });
+
+function sections(files: PreviewFile[]) {
+  const head = commonHead(files);
+  const major = majorityModule(files.map(f => f.module));
+  const groups = groupsOf(byChanged(files).map(f => ({ f, pkg: packageOf(f, head) })));
+  let order = 0;
+  return groups.map(g => ({ name: g.name, rows: g.items.map(({ f, pkg }): Row => {
+    const file = stemOf(f), mod = moduleOf(f.module);
+    return { f, order: order++, text: { title: titleOf(file), file, names: previewNames(f.functions, file),
+      mod: g.name == null ? moduleShown(mod, f.module, pkg, major) : '', pkg: g.name == null ? pkg : null } };
+  }) }));
+}
 
 async function openFile(f: PreviewFile, { phrase, daemonText }: Messages) {
   if (f.path === activeKey(store.st)) { closeGallery(); return; }
@@ -125,18 +162,19 @@ export const GalleryGrid = memo(function GalleryGrid({ files, ready, cards, onOp
   files: PreviewFile[] | null; ready: boolean; cards: CardQueue; onOpen: (f: PreviewFile) => void;
 }) {
   const { phrase } = useMessages();
-  const sorted = useMemo(() => (files ? byChanged(files) : null), [files]);
-  const head = useMemo(() => (files ? commonHead(files) : []), [files]);
+  const groups = useMemo(() => (files ? sections(files) : null), [files]);
   return <div className="gallery-in">
     <div className="gallery-head">
       <h1 className="gallery-title">{phrase('gallery.title')}</h1>
-      {sorted && <span className="gallery-n">{sorted.length}</span>}
+      {files && <span className="gallery-n">{files.length}</span>}
       <span className="gallery-sort">{phrase('gallery.sort')}</span>
     </div>
-    {!sorted || (!ready && !sorted.length) ? <p className="gallery-note">{phrase('quickopen.loading')}</p>
-      : !sorted.length ? <p className="gallery-note">{phrase('quickopen.none')}</p>
-      : <div className="gallery-grid">{sorted.map((f, i) => <LiveCard key={f.path} f={f} order={i} cards={cards} onOpen={onOpen}
-          name={stemOf(f)} pkg={packageOf(f, head)} mod={moduleOf(f.module)} />)}</div>}
+    {!groups || (!ready && !groups.length) ? <p className="gallery-note">{phrase('quickopen.loading')}</p>
+      : !groups.length ? <p className="gallery-note">{phrase('quickopen.none')}</p>
+      : groups.map(g => <section key={g.name ?? ''} className="gallery-group">
+          <h2 className="gallery-ghead">{g.name ?? phrase('gallery.other')}<span>{g.rows.length}</span></h2>
+          <div className="gallery-grid">{g.rows.map(r => <LiveCard key={r.f.path} f={r.f} order={r.order} text={r.text} cards={cards} onOpen={onOpen} />)}</div>
+        </section>)}
   </div>;
 });
 

@@ -8,6 +8,8 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+- **Gallery cards are picture tiles grouped by package** — files sharing a package sit under one heading (one-file packages gather in Other at the end), each card names its previews under the file name, the preview count and Outdated are written after the name instead of sitting on the picture, and a card that couldn't draw shows why.
+
 ## [0.25.0] — 2026-12-03
 
 **A new look and a new typeface.** The viewer is redesigned and now uses Pretendard, and this release fixes a batch of bugs and makes the preview server steadier.

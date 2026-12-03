@@ -31,6 +31,7 @@
   "focus.tree.failed": "Couldn't load the tree: {why}",
   "focus.tree.http": "Tree (HTTP {status})",
   "gallery.failed": "Couldn't draw",
+  "gallery.other": "Other",
   "gallery.sheet.close": "Close",
   "gallery.sheet.open": "View on board",
   "gallery.sort": "Recently changed",
