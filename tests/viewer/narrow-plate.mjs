@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 // 좁은 판(400px)에서 기기 회전 · 접기의 모든 프레임이 판 안에 드는지, 높이 자 숫자가 잘리지 않는지, 틀이 캡슐과 가운데가 맞는지 잰다.
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
@@ -21,7 +22,6 @@ try {
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
   };
   const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
-  const atRest = `document.querySelector('#resizeScene').classList.contains('at-rest')`;
   const openMenu = async () => {
     if (await evaluate(`document.querySelector('#pnSum').getAttribute('aria-expanded')!=='true'`)) await click("#pnSum");
     await until(`getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && !document.querySelector('#pnBody').inert`); await pause(250);
@@ -39,7 +39,7 @@ try {
         const own=el.closest('#ua,#ub,#rig');if(own.hidden||+getComputedStyle(own).opacity<.01||getComputedStyle(el).display==='none')continue;
         const r=el.getBoundingClientRect();if(!r.width)continue;out=Math.max(out,s.left-r.left,r.right-s.right)}
       __out.push(out);requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`);
-  const end = async () => { await pause(200); await until(atRest, 15_000); return evaluate(`__probe=false;({frames:__out.length,out:Math.max(...__out)})`); };
+  const end = async () => { await pause(200); await untilOperable(until, undefined, 15_000); return evaluate(`__probe=false;({frames:__out.length,out:Math.max(...__out)})`); };
 
   await toBoard(viewer);
   await send("Page.enable"); await send("Runtime.enable");
@@ -49,13 +49,13 @@ try {
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
   await post("/viewer/focus", { index: 0 });
-  await until(`__store.st.focus?.interactive && document.querySelector('#shot').naturalWidth > 0`);
+  await untilOperable(until, `document.querySelector('#shot').naturalWidth > 0`);
   await post("/viewer/resize", { size: "original" });
-  await until(`!__store.st.focus.size && ${atRest}`);
+  await untilOperable(until, `!__store.st.focus.size`);
 
   for (const [dev, label] of [["tablet", "태블릿"], ["s11ultra", "Tab S11 Ultra"], ["ipair", "iPad Air"], ["duo", "iPhone Duo"]]) {
     await choose(dev);
-    await until(`__store.st.focus.size?.device==='${dev}' && ${atRest}`); await pause(400);
+    await untilOperable(until, `__store.st.focus.size?.device==='${dev}'`); await pause(400);
     for (const o of ["portrait", "landscape-left"]) {
       if (await evaluate(`__store.st.focus.size.orientation==='${o}'`)) continue;
       await begin(); await orientBy(o);
@@ -66,10 +66,10 @@ try {
 
   for (const [dev, label] of [["fold8", "Fold8"], ["pixelfold", "Pixel Fold"]]) {
     await choose(dev);
-    await until(`__store.st.focus.size?.device==='${dev}' && ${atRest}`); await pause(400);
+    await untilOperable(until, `__store.st.focus.size?.device==='${dev}'`); await pause(400);
     await until(`!document.querySelector('#dcFold').hidden`);
     for (const o of ["portrait", "landscape-left"]) {
-      await orientBy(o); await until(`__store.st.focus.size?.orientation==='${o}' && ${atRest}`);
+      await orientBy(o); await untilOperable(until, `__store.st.focus.size?.orientation==='${o}'`);
       await begin(); await click("#dcFold"); await until(`__store.st.focus.size.folded`);
       const fold = await end();
       check(fold.frames > 10 && fold.out <= 0, `400px 판에서 ${label} ${o} 접기의 모든 프레임이 판 안`, fold);
@@ -81,7 +81,7 @@ try {
 
   // 정지 자세 — 높이 자 숫자(배지)가 판 왼쪽에서 잘리지 않고, 틀이 아래 캡슐과 가운데가 맞는다.
   await choose("tablet");
-  await until(`__store.st.focus.size?.device==='tablet' && ${atRest}`); await pause(400);
+  await untilOperable(until, `__store.st.focus.size?.device==='tablet'`); await pause(400);
   const still = await evaluate(`(()=>{const s=document.querySelector('#resizeScene').getBoundingClientRect(),b=document.querySelector('#rlH').getBoundingClientRect(),f=document.querySelector('#ua .stage').getBoundingClientRect();
     return {badgeLeft:Math.round(b.left-s.left),frameMid:Math.round((f.left+f.right)/2-(s.left+s.right)/2)}})()`);
   check(still.badgeLeft >= 0, "높이 자 배지가 판 왼쪽에서 잘리지 않는다", still);

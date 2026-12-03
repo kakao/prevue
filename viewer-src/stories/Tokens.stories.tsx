@@ -11,7 +11,7 @@ const meta = { title: '재료/Tokens' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 const colors = ['surface', 'surface-container', 'surface-container-high', 'state-hover', 'state-pressed', 'skeleton', 'primary-container', 'on-surface', 'on-surface-variant',
-  'outline', 'outline-variant', 'outline-faint', 'outline-emphasized', 'primary', 'on-primary', 'on-primary-variant', 'focus-ring', 'pick', 'pick-container', 'on-pick', 'pick-outline', 'pick-hover', 'pick-hover-line', 'pick-chosen', 'pick-rest', 'live', 'error', 'error-container', 'error-muted', 'on-error-muted', 'error-solid', 'on-error-solid', 'on-error', 'warning', 'success', 'scrim',
+  'outline', 'outline-variant', 'outline-faint', 'outline-emphasized', 'control-border', 'control-ring', 'control-hover-ring', 'state-hover-strong', 'primary', 'on-primary', 'on-primary-variant', 'focus-ring', 'pick', 'pick-container', 'on-pick', 'pick-outline', 'pick-hover', 'pick-hover-line', 'pick-chosen', 'pick-rest', 'live', 'error', 'error-container', 'error-muted', 'on-error-muted', 'error-solid', 'on-error-solid', 'on-error', 'warning', 'success', 'scrim',
   'device-body',
   'inset-status', 'inset-nav', 'inset-caption', 'inset-cutout', 'inset-overlays', 'inset-safe',
   'avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6', 'avatar-7', 'avatar-8', 'on-avatar'];

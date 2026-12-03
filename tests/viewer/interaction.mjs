@@ -2,13 +2,25 @@ export function attachStore(evaluate) {
   return evaluate("import('/js/store.js').then(({ store }) => { window.__store = store; })");
 }
 
+export const operable = `(q => !!q('#shot')?.getAttribute('src')?.startsWith('/stream')
+  && !q('#stage').classList.contains('resize-hidden')
+  && q('#resizeScene').classList.contains('at-rest')
+  && !q('#focusView').classList.contains('morph-hold'))(s => document.querySelector(s))`;
+
+export function untilOperable(until, also, ms) {
+  return until(also ? `(${operable}) && (${also})` : operable, ms);
+}
+
 export const recordTouchPosts = `
   window.__touches = [];
+  window.__wheels = [];
   {
     const fetch = window.fetch;
     window.fetch = (url, options) => {
-      if (options?.method === 'POST' && new URL(url, location.href).pathname === '/viewer/touch') {
-        window.__touches.push(JSON.parse(options.body));
+      if (options?.method === 'POST') {
+        const pathname = new URL(url, location.href).pathname;
+        if (pathname === '/viewer/touch') window.__touches.push(JSON.parse(options.body));
+        if (pathname === '/viewer/wheel') window.__wheels.push(JSON.parse(options.body));
       }
       return fetch(url, options);
     };
@@ -27,7 +39,9 @@ export function mouseInput(send) {
     await press(at, modifiers);
     await release(at, modifiers);
   };
-  return { move, press, release, click: at => click(at), optionClick: at => click(at, 1) };
+  const wheel = (at, deltaX = 0, deltaY = 0) =>
+    send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX, deltaY });
+  return { move, press, release, wheel, click: at => click(at), optionClick: at => click(at, 1) };
 }
 
 export const captureViewerEvents = `

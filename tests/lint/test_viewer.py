@@ -323,6 +323,7 @@ class Js(unittest.TestCase):
         self.assertEqual(js("const m = `<rect fill=\"#000\"/>`;"), ["viewer/raw-color"])
         self.assertEqual(js("el.style.cssText = 'color: white; padding: 0';"), ["viewer/raw-color"])
         self.assertEqual(js("el.style.setProperty('--arrival-color', 'tomato');"), ["viewer/raw-color"])
+        self.assertEqual(js("const body = { tone: '#23262c' };"), ["viewer/raw-color"])
 
     def test_계산한_색_토큰_이름은_둔다(self):
         for ok in ("return `rgb(${r},${g},${b})`;", "const m = `color-mix(in srgb, var(--device-shade) ${a}%, transparent)`;",

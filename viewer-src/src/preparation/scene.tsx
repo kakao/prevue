@@ -2,17 +2,12 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { hideReactKeys } from '../host';
 import { MessagesContext, type Messages } from '../messages';
+import { motionMs, motionToken } from '../runtime/motion';
 import { PreparationProgress } from './PreparationProgress';
 import { PreparationBar, PreparationScene } from './PreparationScene';
 
-// 준비 서버는 motion.js 를 내주지 않는다 — 같은 도우미(motionToken · motionMs)를 여기 둔다.
-export const sceneEasing = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease';
-export const sceneMs = (name: string) => {
-  const m = /^([\d.]+)(ms|s)$/.exec(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-  return m ? parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1) : 0;
-};
 // 다 그린 장면이 자리를 잡는 전환과 표시 단계로 넘어가는 타이머가 같은 길이를 쓴다.
-export const handoffMs = (fast: boolean) => sceneMs(fast ? '--duration-long4' : '--duration-extra-long4');
+export const handoffMs = (fast: boolean) => motionMs(fast ? '--duration-long4' : '--duration-extra-long4');
 
 const PHASES = ['project', 'environment', 'render', 'drawn'];
 const PHASE_TAU = 6000;
@@ -62,7 +57,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
       const animation = line.element.animate([
         { opacity: 0, transform: index === 0 ? 'translateY(4px)' : 'none' },
         { opacity: 1, transform: 'none' },
-      ], { duration: sceneMs(index === 0 ? '--duration-medium2' : '--duration-short4'), easing: sceneEasing('--easing-decelerate') });
+      ], { duration: motionMs(index === 0 ? '--duration-medium2' : '--duration-short4'), easing: motionToken('--easing-decelerate') || 'ease' });
       line.animations.push(animation);
     }
   }

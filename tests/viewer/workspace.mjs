@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireDaemon } from "./daemon.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 // 실제 픽스처의 첫 프레임을 지연시켜 준비 전후 배치와 입력을 검사한다.
 const viewer = process.argv[2];
@@ -41,7 +42,7 @@ try {
     hold = false;
     await Promise.all(held.splice(0).map(requestId => send("Fetch.continueRequest", { requestId })));
   };
-  const ready = () => until(`!document.querySelector('#resizeScene').classList.contains('preparing') && document.querySelector('#shot').getAttribute('src')?.startsWith('/stream') && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  const ready = () => untilOperable(until, `!document.querySelector('#resizeScene').classList.contains('preparing')`);
   const exit = async () => {
     const before = await evaluate(`__exits`);
     await click("#back");
@@ -119,7 +120,6 @@ try {
   const walk = xs => xs.forEach(n => { if (n.name === "DrinkCard") cards++; walk(n.children || []); }); walk(tree.composeViewInfo);
   assert.equal(cards, 3, "준비 완료 뒤 실제 터치가 필터를 바꾼다"); console.log(`통과 ${++checked}: 준비 완료 뒤 실제 필터 터치`);
   await post("/viewer/resize", { size: "narrow" }); await ready();
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`); await pause(300);
   await until(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, 3000);
   await check(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, "크기를 바꾼 뒤 스트림 폭은 멈춘 캔버스 폭으로 알린다");
   await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(b).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
@@ -226,8 +226,6 @@ try {
   await ready();
   await post("/viewer/resize", { size: "original" });
   await until(`__store.st.focus && !__store.st.focus.size`); await ready();
-  // ready 는 장면이 쉬는지 보지 않는다 — 틀이 원래 크기로 옮겨 가는 중에 재면 비율이 어긋난다
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`);
   await check(`(()=>{const shot=document.querySelector('#shot'),r=shot.getBoundingClientRect();return !__store.st.focus.size && Math.abs(r.width/r.height-shot.naturalWidth/shot.naturalHeight)<.002})()`, "크기를 바꾼 상태로 새로 열어도 원래 프리뷰의 비율 복원");
   await exit();
   // D-155 — FQN 딥링크도 그 파일 보드 위의 한 장이다. 늘 조작이고 뒤로 버튼이 있으며, esc 가 그 파일 보드의 그 카드 자리로 돌아간다.
@@ -277,8 +275,7 @@ try {
   await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !!document.querySelector('.card[data-i="0"] .go')`);
   await evaluate(`document.querySelector('.card[data-i="0"] .go').scrollIntoView({block:"nearest"})`); await pause(300);
   await click('.card[data-i="0"] .go'); await ready();
-  await post("/viewer/resize", { device: "flip8", folded: true, orientation: "portrait" }); await ready();
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`); await pause(400);
+  await post("/viewer/resize", { device: "flip8", folded: true, orientation: "portrait" }); await ready(); await pause(400);
   const radii = `(e=>{const c=getComputedStyle(e);return [c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].map(v=>parseFloat(v)||0)})`;
   const corners = async run => {
     await evaluate(`window.__rad=[];window.__radRec=true;requestAnimationFrame(function f(){if(!__radRec)return;const m=document.querySelector('.morph');if(m)__rad.push(${radii}(m));requestAnimationFrame(f)})`);
