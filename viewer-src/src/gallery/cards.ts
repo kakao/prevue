@@ -29,7 +29,8 @@ export const titleOf = (stem: string) => stem.replace(/(?<=.)Previews?$/, '');
 
 export function shortName(fn: string, stem: string) {
   const bare = fn.replace(/Preview$/, '');
-  const rest = bare.startsWith(stem) ? bare.slice(stem.length) : bare;
+  const head = [stem, titleOf(stem)].find(h => bare.startsWith(h));
+  const rest = head ? bare.slice(head.length) : bare;
   return rest || bare || fn;
 }
 

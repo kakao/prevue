@@ -2841,8 +2841,8 @@ function oa(e, t) {
 }
 var sa = (e) => [...e].sort((e, t) => t.mtime - e.mtime || e.rel.localeCompare(t.rel)), ca = (e) => `${e.mtime} ${e.path}`, la = (e) => e.shots ? ta(e.shots) : null, ua = (e, t) => t?.at != null && e.mtime > t.at, da = (e) => e.replace(/(?<=.)Previews?$/, "");
 function fa(e, t) {
-	let n = e.replace(/Preview$/, "");
-	return (n.startsWith(t) ? n.slice(t.length) : n) || n || e;
+	let n = e.replace(/Preview$/, ""), r = [t, da(t)].find((e) => n.startsWith(e));
+	return (r ? n.slice(r.length) : n) || n || e;
 }
 function pa(e, t) {
 	let n = da(t);

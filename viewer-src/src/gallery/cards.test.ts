@@ -42,6 +42,7 @@ describe('이름', () => {
     expect(shortName('SearchBarEmptyPreview', 'SearchBar')).toBe('Empty');
     expect(shortName('ButtonPreview', 'ComponentPreviews')).toBe('Button');
     expect(shortName('SearchBarPreview', 'SearchBar')).toBe('SearchBar');
+    expect(shortName('ScrollColumnPreview', 'ScrollPreviews')).toBe('Column');
   });
 
   it('카드 이름과 같은 프리뷰 이름은 빼고 겹친 이름은 하나로', () => {
