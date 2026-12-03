@@ -205,7 +205,7 @@ try {
   await until(`!document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
   await key('Escape');
   await evaluate(`document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)).forEach(a=>{a.pause();a.currentTime=a.effect.getComputedTiming().endTime-1})`);
-  const ending = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),card=document.querySelector('${first}'),cover=R(card.querySelector('.gcard-cover')),s=document.querySelector('.gsheet'),r=R(s);
+  const ending = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),card=document.querySelector('${first}'),c0=R(card.querySelector('.gcard-cover')),cover={left:c0.left,top:c0.top,width:c0.width,height:c0.height,bottom:c0.bottom},s=document.querySelector('.gsheet'),r=R(s);
     const cut=+(/inset\\(0px 0px ([\\d.]+)px/.exec(getComputedStyle(s).clipPath)?.[1]??0),plate={left:r.left,top:r.top,width:r.width,height:r.height*(1-cut/s.offsetHeight)};
     const t=document.querySelector('.gsheet-fly-item[data-kind="text"]'),tm=new DOMMatrix(getComputedStyle(t).transform),tr=R(t),file=card.querySelector('.gcard-file'),fr=R(file);
     const frame=[...document.querySelectorAll('.gsheet-fly-item[data-kind="shot"] .gsheet-fly-frame')].at(-1),fm=new DOMMatrix(getComputedStyle(frame.parentElement).transform),sr=R(frame),shot=R(card.querySelector('.gcard-shot'));
