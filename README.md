@@ -142,13 +142,9 @@ claude plugin install prevue@prevue
 # Codex
 codex plugin marketplace add https://github.com/kakao/prevue.git
 codex plugin add prevue@prevue
-
-# Antigravity CLI (agy)
-agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
-Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code, `$prevue:prevue` in Codex, `/prevue:agy:prevue` in agy.
-In agy, the plugin installs an MCP server that opens previews, waits for a save, and reads status. Add `mcp(prevue_cli/*)` to agy's [Permissions Allow list](https://antigravity.google/docs/permissions) so the agent can call it without asking — a non-interactive run (`agy -p`) can't ask, so it needs the rule. Setup commands still run outside the agy sandbox, which blocks the files and the local preview server Prevue needs.
+Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code and `$prevue:prevue` in Codex.
 
 ```
 Show the Previews in ForYouScreen.kt
@@ -171,9 +167,6 @@ claude plugin update prevue@prevue
 # Codex — there is no update, so run add again
 codex plugin marketplace upgrade
 codex plugin add prevue@prevue
-
-# agy — install again; it replaces the installed copy
-agy plugin install https://github.com/kakao/prevue/tree/main/plugin
 ```
 
 Changes are in [CHANGELOG.md](CHANGELOG.md).

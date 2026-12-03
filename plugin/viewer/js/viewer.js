@@ -5611,9 +5611,21 @@ function Ks({ host: e }) {
 		n,
 		i,
 		a
-	]), r(/* @__PURE__ */ (0, W.jsxs)(W.Fragment, { children: [/* @__PURE__ */ (0, W.jsx)("span", {
+	]), r(/* @__PURE__ */ (0, W.jsxs)(W.Fragment, { children: [/* @__PURE__ */ (0, W.jsxs)("svg", {
 		className: "workspace-spinner",
-		"aria-hidden": "true"
+		viewBox: "0 0 14 14",
+		"aria-hidden": "true",
+		children: [/* @__PURE__ */ (0, W.jsx)("circle", {
+			className: "track",
+			cx: "7",
+			cy: "7",
+			r: "5"
+		}), /* @__PURE__ */ (0, W.jsx)("circle", {
+			className: "arc",
+			cx: "7",
+			cy: "7",
+			r: "5"
+		})]
 	}), /* @__PURE__ */ (0, W.jsx)("span", {
 		id: "workspaceLoadingText",
 		children: t(a ? "workspace.loading.failed" : "workspace.loading")

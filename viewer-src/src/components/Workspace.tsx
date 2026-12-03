@@ -33,7 +33,7 @@ export function WorkspaceLoading({ host }: { host?: HTMLElement }) {
     element.hidden = !on;
     element.classList.toggle('failed', failed);
   }, [element, on, failed]);
-  const body = <><span className="workspace-spinner" aria-hidden="true" /><span id="workspaceLoadingText">{phrase(failed ? 'workspace.loading.failed' : 'workspace.loading')}</span></>;
+  const body = <><svg className="workspace-spinner" viewBox="0 0 14 14" aria-hidden="true"><circle className="track" cx="7" cy="7" r="5" /><circle className="arc" cx="7" cy="7" r="5" /></svg><span id="workspaceLoadingText">{phrase(failed ? 'workspace.loading.failed' : 'workspace.loading')}</span></>;
   return place(body, loadingHost);
 }
 
