@@ -471,6 +471,9 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
           transition: box-shadow var(--duration-medium2) var(--easing-standard), outline-color var(--duration-short4) var(--easing-standard);
           outline: 2px solid transparent; outline-offset: 2px; }
 .card:hover .cstage { box-shadow: 0 0 0 1px var(--outline-emphasized); }
+.cstage.clip { max-height: 480px; }
+.cstage.clip::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-48); pointer-events: none;
+                      background: linear-gradient(transparent, var(--surface)); }
 .card { scroll-margin: calc(var(--chrome-top) + var(--space-48) + var(--space-8)) 0 calc(var(--cap-room) + var(--space-16)); }
 /* 고른 장(키보드 커서 · 다음에 열 카드) — 그림 둘레에 포커스 테와 같은 무채색 선(D-93). 커서는 데몬 focus(라이브 태스크가 걸린 장)에서
    시작하므로 보통 둘이 같다. 커서가 다른 데 가 있는 동안만 focus 가 옅은 점선으로 남는다. */
