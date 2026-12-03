@@ -104,7 +104,8 @@ function fitTitle(back: HTMLElement, title: HTMLElement) {
   if (title.hidden || !(title.offsetParent instanceof HTMLElement)) return;
   if (getComputedStyle(title).position !== 'absolute') { title.style.removeProperty('--ws-left'); title.style.removeProperty('--ws-max'); return; }
   const rowW = title.offsetParent.clientWidth, right = barR.offsetLeft - TITLE_GAP;
-  const want = Math.min(Math.max(wsName.scrollWidth, wsFn.hidden ? 0 : wsFn.scrollWidth) + 1, rowW * 0.34);
+  const cs = getComputedStyle(title), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const want = Math.min(Math.max(wsName.scrollWidth, wsFn.hidden ? 0 : wsFn.scrollWidth) + 1 + pad, rowW * 0.34);
   const at = Math.min(rowW / 2 - want / 2, right - want);
   const edge = () => { let r = 0; for (const el of barL.children) if (el instanceof HTMLElement && el.offsetParent) r = Math.max(r, barL.offsetLeft + el.offsetLeft + el.offsetWidth); return r + TITLE_GAP; };
   let left = edge();

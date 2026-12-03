@@ -77,12 +77,11 @@ export function applyReveal() {
   revealed = marks.cursor; revealedAt = performance.now();
   // 작업 공간에서 막 돌아왔으면 PreviewBoard 가 잰 폭은 작업 공간의 것이다(body.ws 를 걷기 전) — 먼저 다시 재야 잰 자리가 맞는다.
   relayout();
-  // 묶음 머리가 헤더 아래 붙는다(sticky) — 머리째 보이게 그만큼 띄운다.
   pin(d);
 }
 
 /**
- * 묶음 머리를 헤더 바로 아래에 붙여 둔다 — 보드가 자리를 잡는 동안(최대 2초). 한 번 재고 스크롤하면 어긋난다:
+ * 묶음 머리를 캡슐 줄 바로 아래에 붙여 둔다 — 보드가 자리를 잡는 동안(최대 2초). 한 번 재고 스크롤하면 어긋난다:
  * 탭을 옮겨 막 지은 보드는 그림이 아직 안 와 짧아서 스크롤이 위에서 잘리고, 그림이 오며 아래로 늘어난다.
  * 그래서 보드의 크기가 바뀔 때마다 다시 건다. 사람이 스크롤하면 그 순간 놓는다.
  */
@@ -91,7 +90,7 @@ function pin(el: HTMLElement) {
   unpin();
   const go = () => {
     const cs = getComputedStyle(document.body);
-    const off = parseFloat(cs.getPropertyValue("--bar-h")) + 8;
+    const off = parseFloat(cs.getPropertyValue("--chrome-top")) + 8;
     scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - off));
   };
   const ro = new ResizeObserver(() => requestAnimationFrame(go));
@@ -118,7 +117,7 @@ export function cardStage(el: HTMLElement | null) {
   if (!s) return null;
   const r = s.getBoundingClientRect(), cs = getComputedStyle(document.body);
   // 붙은 묶음 머리 밑에만 걸친 카드는 보이지 않는다 — 돌아오는 틀이 머리 밑으로 다 사라진다
-  const top = stuckHead(s)?.bottom ?? parseFloat(cs.getPropertyValue("--bar-h"));
+  const top = stuckHead(s)?.bottom ?? parseFloat(cs.getPropertyValue("--chrome-top"));
   return r.width && r.bottom > top && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? s : null;
 }
 /**

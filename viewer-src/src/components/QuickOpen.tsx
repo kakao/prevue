@@ -11,6 +11,7 @@ import { moduleOf } from '../module-name';
 import { useMessages, type Messages } from '../messages';
 import { activeKey, type ViewerState } from '../state';
 import { closeGallery } from '../gallery/layer';
+import { OpenIcon } from './FileIcon';
 
 // 빠른 열기(D-56 · D-100) — 이 데몬이 열 수 있는 프리뷰 파일을 찾아 탭으로 연다.
 // 레일 맨 아래 "파일 열기"(D-98) · / · ⌘K 로 열면 창 위 가운데에 팔레트가 뜨고, 그 맨 위 입력에 바로 칠 수 있다. 뒤에는 막이 깔린다.
@@ -317,7 +318,7 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
     return () => { element.removeEventListener('click', click); button = null; };
   }, [element, phrase]);
   const body = <>
-    <span className="rail-open-t">{phrase('rail.open')}</span><kbd>⌘K</kbd>
+    <OpenIcon /><span className="rail-open-t">{phrase('rail.open')}</span><kbd>⌘K</kbd>
   </>;
   return place(body, (ref, children) => <button className="rail-open" id="railOpen" ref={ref} type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet">{children}</button>);
 });
