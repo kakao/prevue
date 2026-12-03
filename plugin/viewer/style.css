@@ -1,5 +1,3 @@
-/* 값은 tokens.css 한 곳에 있고 여기는 역할 이름만 쓴다. 크롬은 무채색이고 색은 사건(pick · live)과 문제(error · warning · success)에만 둔다(D-93). */
-/* 캡슐 자리는 토큰의 합이다 — 등록해 두면 계산된 값이 px 로 풀려 workspace/focus.ts 가 읽는다. */
 @property --cap-room { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --chrome-top { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
@@ -14,17 +12,14 @@
   --gallery-stale: .45;
   --gallery-tilt: 2deg;
   --rail-w: 0px;
-  --rail-size: 200px;   /* 레일 자체의 폭 — 좁은 창에서는 본문을 밀지 않고(--rail-w 0) 이 폭 그대로 서랍으로 뜬다 */
-  /* 본문 좌우 여백. 낡음 띠 글자도 이 선에서 시작한다 — 둘이 따로 값을 가지면 좁은 창에서 어긋난다. */
+  --rail-size: 200px;
   --board-pad: var(--space-24);
   --stage-min-h: 260px;
-  /* 떠 있는 캡슐 자리 = 캡슐 바닥 여백 + 한 줄 캡슐 높이 + 간격. 그림이 캡슐 밑으로 들어가지 않게 늘 비워 둔다 — 캡슐이 뜰 때마다 그림이 줄면 출렁인다. */
   --cap-room: calc(var(--space-20) + var(--control-xlarge) + var(--space-16));
   --tip-max-w: 320px;
-  --point-card-w: 320px;  /* 가리킨 결과 카드 폭 — 이름 · 출처 칩 · 버튼 둘과 modifier 한 줄이 들어가는 폭 */
-  --point-glyph: 56px;    /* 카드의 크기 그림 칸 — 비율이 읽히는 가장 작은 정사각형 */
+  --point-card-w: 320px;
+  --point-glyph: 56px;
   --chooser-w: 420px;
-  /* 조작 독(D-167)의 치수 — 메뉴 폭은 기기 이름 · dp 두 열이 한 줄에 드는 폭, 버튼은 긴 기기 이름(17 Pro Max)까지, 슬라이더는 눈금 숫자 둘이 겹치지 않는 폭 */
   --dock-menu-w: 280px;
   --dock-pick-max: 240px;
   --dock-slider-w: 200px;
@@ -61,23 +56,18 @@ body:is(.rail-drawer, :has(#qoCurtain.on)) .bar { background: none; }
 .brand svg { width: var(--icon-medium); height: var(--icon-medium); }
 .brand-name { font: var(--type-label-medium); }
 .app { position: relative; flex: 0 0 auto; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-4) var(--space-4) var(--space-12); }
-/* 런처 아이콘 · 이니셜 타일은 같은 squircle(반경 22.5%) — Prevue 아이콘과 같은 문법이다. 원본은 마스크 전의 정사각형이다. */
 /* 그림 시작 — 앱 아이콘 · 이니셜 타일. 반경이 아이콘 문법이라 날값 린트가 색만 본다(D-97) */
 .app-icon, .app-tile { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 6.3px; box-shadow: 0 0 0 1px var(--outline-variant), var(--elevation-1); }
 .app-tile { display: grid; place-items: center; color: var(--on-avatar); font: var(--type-title-small); }
 /* 그림 끝 */
 .app-t { min-width: 0; display: flex; flex-direction: column; }
 .app-name { font: var(--type-title-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 부제 — 어느 폴더 · 브랜치 · 모듈 · (KMP 면 소스 세트) · 변형인지. 워크트리를 나란히 띄우면 앱 이름이 같아 이 줄이 구분점이다.
-   칩이 아니라 글자다(D-60) — 툴바 오른쪽이 이미 알약이라 왼쪽까지 알약이면 누를 것과 읽을 것이 안 갈린다.
-   누를 수 있는 칸(폴더 · 브랜치)만 올리면 옅은 바탕이 생긴다(Xcode 스킴 선택기). 모듈 · 변형은 바꿀 수 없어 반응하지 않는다. */
 .proj { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); font: var(--type-label-small); color: var(--on-surface-variant); white-space: nowrap; overflow: hidden;
         font-variant-numeric: tabular-nums; }
 .pj { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: 16px; margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-4); border: 0; border-radius: var(--corner-small);
       background: transparent; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
       transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .pj:hover, .pj[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
-/* 바탕은 글자 바깥으로 나온다(음수 여백) — 글자는 제목과 한 세로선에 선다. */
 .pj-br svg { flex: 0 0 auto; width: var(--icon-small); height: var(--icon-small); }
 .pj-br span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pj-rest { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -100,10 +90,6 @@ body:is(.rail-drawer, :has(#qoCurtain.on)) .bar { background: none; }
 
 .back svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
-/* 이 장의 이름 두 줄(D-63) — 위 프리뷰 이름 14 굵게, 아래 함수 이름 12 회색(창 제목 + 부제). 이름이 없으면 함수 이름 한 줄.
-   줄마다 따로 줄인다 — 한 줄로 이으면 34% 칸에서 긴 함수 이름이 이름을 밀어냈다. 바 높이(44)는 그대로다.
-   자리와 폭은 WorkspaceHeader 의 fitTitle 이 양옆을 재서 준다(--ws-left · --ws-max) — 뒤로 버튼 · 알약을 덮지 않는다.
-   .bar-l(z 1) 위에 둔다 — 아래에 깔리면 바의 빈 칸이 호버를 먹어 툴팁(FQN)이 뜨지 않았다. */
 .ws-title { position: absolute; left: var(--ws-left, 50%); top: var(--space-6); z-index: 1; height: var(--control-xlarge); max-width: var(--ws-max, 34%); padding: 0 var(--space-16); transform: translateX(-50%);
             display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0;
             pointer-events: auto; cursor: default; }
@@ -113,9 +99,6 @@ body:is(.rail-drawer, :has(#qoCurtain.on)) .bar { background: none; }
 .ws-title, body.ws .back { animation: push var(--duration-medium2) var(--easing-standard); }
 @keyframes push { from { opacity: 0; translate: var(--motion-enter-shift) 0; } }
 @media (prefers-reduced-motion: reduce) { .ws-title, body.ws .back { animation-name: fade; } }
-/* 틀 모프로 여닫을 때는 패널과 한 묶음이다(workspace/focus.ts decorations, D-153 ⑧) — 들어갈 때 그림 먼저 도구 뒤, 나갈 때 도구 먼저.
-   !important 라야 도는 push 가 투명을 덮지 못한다. push(medium2)가 모프 70%(MORPH_LEAD)보다 길어지면 남은 미끄러짐이 페이드와 함께 보일 뿐 튀지는 않는다.
-   누름은 막지 않는다 — 헤더 칸은 자리가 바뀌지 않아, 보이기 전에 그 자리를 누르면 그 칸을 누른 것이다(패널은 칸이 들어오며 바뀐다). */
 .ws-title { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
 :is(.back, .ws-title).deco-off { opacity: 0 !important; }
 .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { pointer-events: auto; border-radius: var(--corner-full); background: var(--capsule-bg);
@@ -166,7 +149,6 @@ body:has(#strip.on) .panel { --dock-bottom: calc(var(--cap-room) + var(--space-4
 body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resizing-ui) #pnSl, body:not(.resizing-ui) #sysUiCtl { display: none; }
 .panel > .dock-seg, .panel > .pn-sl, .panel > .sys-ui, .panel > .zoom { position: relative; margin-left: var(--space-4); padding-left: var(--space-8); }
 .panel > .dock-seg::before, .panel > .pn-sl::before, .panel > .sys-ui::before, .panel > .zoom::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: var(--control-small); translate: 0 -50%; background: var(--outline-variant); }
-/* 가운데 칸은 바뀔 때(자세 ↔ 슬라이더) 제자리에서 페이드로 들어온다 — 움직임 줄이기에서도 페이드는 남는다. */
 .panel > .dock-seg, .panel > .pn-sl { transition: opacity var(--duration-short4) var(--easing-decelerate); }
 @starting-style { .panel > .dock-seg, .panel > .pn-sl { opacity: 0; } }
 .tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-8);
@@ -179,8 +161,6 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .tb-ic { flex: 0 0 auto; width: var(--dock-icon); height: var(--dock-icon); }
 .panel button:disabled { opacity: .5; cursor: default; pointer-events: none; }
 .dock-seg { display: flex; align-items: center; gap: var(--space-2); }
-/* 자세 버튼은 아이콘만이다 — 그림이 상태를 보인다. 돌리기는 폰 하나를 지금 방향으로 눕히고(가로 왼쪽은 위가 왼쪽, resize-scene.js 의 각도와 같다),
-   접기는 접힘에 따라 모으기 · 벌리기 화살표를 바꾼다. ▾ 는 메뉴가 열린다는 표시라 남는다. */
 .dock-seg .tb-btn { padding: 0 var(--space-8); }
 .orientation-pick .tb-btn { gap: var(--space-2); padding: 0 var(--space-6) 0 var(--space-8); }
 #dcRot .turn { transform-box: view-box; transform-origin: center; transition: rotate var(--duration-short4) var(--easing-standard); }
@@ -190,10 +170,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .panel > .pn-sl { display: flex; gap: var(--space-24); padding-top: var(--space-6); padding-right: var(--space-8); }
 .panel .sl { width: clamp(var(--dock-slider-min), 14vw, var(--dock-slider-w)); }
 
-/* 크기 · 기기 메뉴 — 버튼은 지금 고른 것의 윤곽 · 이름, 메뉴는 그 위로 열리는 팝오버(--elevation-3). 고른 칸은 옅은 바탕(--primary-container)이다:
-   --primary 위 흰 글자는 다크에서 옅었다. 접힌 동안 몸통은 inert(resize-scene.js)다. */
 .pn-fold { position: relative; }
-/* 누르면 열리는 것이 보이게 — 고르는 상자처럼 경계 테두리(--outline)와 진한 ▾ 를 갖는다. 연 동안은 호버 바탕이 남는다. */
 .pn-sum { max-width: var(--dock-pick-max); padding: 0 var(--space-8) 0 var(--space-12); box-shadow: inset 0 0 0 1px var(--outline); }
 .pn-fold.open .pn-sum { background: var(--state-pressed); }
 .pn-sum .tb-chev { color: var(--on-surface); }
@@ -234,7 +211,6 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .sl-h small { margin-left: var(--space-2); color: var(--on-surface-variant); }
 .sl-track { position: relative; height: 4px; margin: var(--space-8) var(--space-12) var(--space-24); border-radius: var(--corner-full); background: var(--control-border);
             cursor: pointer; touch-action: none; }
-/* 막대가 4px 이라 누를 자리를 위아래로 넓힌다 */
 .sl-track::before { content: ""; position: absolute; inset: -10px 0; }
 .sl-track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--corner-full); background: var(--primary); }
 .sl-track .thumb { position: absolute; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); border-radius: var(--corner-full); background: var(--primary);
@@ -272,8 +248,6 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .zoom-menu kbd { min-width: 18px; height: 18px; font: var(--type-code-small); background: transparent; border-bottom: 0; color: inherit; opacity: .7; }
 .sys-ui { display: flex; align-items: center; }
 
-/* 조작 독이 좁은 창에 한 줄로 들게(D-167) — 독의 조작 버튼은 아이콘만이다(폭 상한은 tests/viewer/resize.mjs 의 DOCK_MAX).
-   독은 창 − 32px 까지라 560 아래는 기기면 메뉴 버튼이 윤곽만, 확대는 배율만 남는다(− · + 는 키 · 배율 메뉴 · 핀치에 있다). */
 @media (max-width: 560px) {
   .pn-sum:has(.pn-sum-sil:not(:empty)) .nm { display: none; }
   .pn-sum { padding: 0 var(--space-6) 0 var(--space-8); }
@@ -287,7 +261,6 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   .panel > .dock-seg, .panel > .sys-ui, .panel > .zoom { margin-left: 0; padding-left: var(--space-2); }
 }
 
-/* 좁은 창(폭 640 아래) — 파일명이 밀려 사라지지 않게 오른쪽을 줄인다. 상태는 점만 남는다(시간은 호버 팝오버에 있다). */
 @media (max-width: 640px) {
   .bar-row { gap: var(--space-8); padding: 0 var(--space-8) 0 var(--space-12); }
   .status { padding: 0 var(--space-6); }
@@ -340,11 +313,9 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 /* 그림 시작 — KMP 표식. 공식 단색판의 색 그대로라 크롬 역할 색으로 칠하지 않는다(D-134) */
 .rt-ic .mk-kmp { color: var(--art-kmp); }
 /* 그림 끝 */
-/* 이름은 남은 칸을 다 갖고(바탕 폭 0 에서 시작) 그 칸에서 FileRail 이 꼬리를 남기고 가운데를 줄인다. 모듈 폭은 FileRail 이 이름이 남긴 만큼 준다. */
 .rt-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
 .rt-mod { flex: 0 0 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--on-surface-variant); font: var(--type-label-small); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .rt-mod:empty { display: none; }
-/* 오른쪽 한 칸을 낡음 점과 × 가 나눠 쓴다. 칸은 늘 있어 올려도 이름 칸이 안 바뀐다. 낡음은 오류가 아니라 회색이다. */
 .rt-x { position: relative; flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center; padding: 0;
         border: 0; border-radius: var(--corner-small); background: none; color: var(--on-surface-variant); cursor: default; transition: scale var(--duration-short2) var(--easing-decelerate); }
 .rt-x svg { width: var(--icon-small); height: var(--icon-small); opacity: 0; transition: opacity var(--duration-short4) var(--easing-standard); }
@@ -404,10 +375,8 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
   .rail { border-color: var(--outline); }
   .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { box-shadow: 0 0 0 1px var(--outline), var(--elevation-2); }
 }
-/* 탭을 옮기면 보드는 엇갈려 바뀌고, 레일은 찍지 않고 살아 있는 채로 둔다 — 바탕이 미끄러지는 것이 보여야 한다. */
 ::view-transition-old(rail) { display: none; }
 ::view-transition-new(rail) { animation: none; }
-/* 탭 이동 중에도 툴바·캡슐은 제자리에서 바뀐다. 늘 이름을 달면 작업 공간 전환이 툴바를 찍힌 그림으로 바꾼다. */
 :root.vt-tab .bar { view-transition-name: bar; }
 ::view-transition-group(bar), ::view-transition-group(rail), ::view-transition-group(capsule) { z-index: 1; }
 :root.vt-tab .capsule { view-transition-name: capsule; }
@@ -420,8 +389,6 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
   @keyframes tab-in { from { opacity: 0; } }
 }
 
-/* 그림이 소스보다 옛것일 때. 띠는 이유를 말하고, 그림 자체가 달라져야 문구를 안 읽는 사람도 속지 않는다.
-   이유는 시안처럼 한 줄로 자르지 않고 줄을 바꾼다 — 컴파일 오류의 줄 · 이유가 뒤에 와서 잘리면 손쓸 곳이 안 보인다. */
 .stalebar { position: sticky; top: var(--chrome-top); z-index: var(--layer-stale-band); width: calc(100% - var(--rail-w)); margin-left: auto; display: grid; grid-template-rows: 0fr;
             transition: grid-template-rows var(--duration-medium2) var(--easing-standard); }
 .stalebar.on { grid-template-rows: 1fr; }
@@ -435,16 +402,10 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 .stalebar .why { overflow-wrap: anywhere; }
 body.stale .stage img, body.stale .card .cstage img { opacity: .4; filter: grayscale(.6); }
 
-/* 레일 몫만 왼쪽에서 비킨다 — 오른쪽 끝에 붙인다. 한 장의 조작은 무대 위에 뜨는 독이라 본문 폭을 빼지 않는다(D-167) */
 main { position: relative; isolation: isolate; width: calc(100% - var(--rail-w)); margin-left: auto; padding: var(--chrome-top) var(--board-pad) calc(var(--cap-room) + var(--space-16)); }
-/* 묶음 배율은 보드 폭에서 나온다(board.js) — 일반 스크롤바가 생겼다 사라지며 폭이 15px 흔들리면 배율이 따라 출렁인다(배율이 줄어
-   보드가 짧아지면 스크롤바가 사라지고, 그러면 다시 넓어진다). 뿌리의 scrollbar-gutter 는 브라우저마다 잡히지 않아 스크롤 막대를 늘 둔다. */
 html { overflow-y: scroll; scrollbar-gutter: stable; }
-/* 묶음(함수)이 가로로 흐른다(D-62). 묶음마다 배율이 하나이고 폭은 그 배율로 놓은 한 줄의 폭이다 — 한 장뿐인 함수가 여럿인 파일도
-   오른쪽이 비지 않는다. 한 장짜리도 묶음이라 나란히 놓인 묶음끼리 머리 줄이 맞는다 — 이름표가 한 줄인 묶음은 카드 윗선이 그만큼 위에 온다. */
 #cards { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-32) var(--space-40); }
 .group { flex: 0 0 auto; min-width: 0; max-width: 100%; }
-/* 묶음 안은 한 줄 — 같은 축척으로 나란히 놓여야 비교가 된다. 하한(0.25)에서도 넘치는 묶음만 줄을 바꾼다. */
 .group .board { display: flex; align-items: flex-start; gap: var(--space-24); }
 .group .board.spill { flex-wrap: wrap; }
 .ghead { position: sticky; top: var(--chrome-top); z-index: 5; display: flex; align-items: baseline; gap: var(--space-8);
@@ -452,8 +413,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
          --fade: 70%; background: linear-gradient(var(--surface) var(--fade), transparent); }
 .ghead .gn { flex: 0 1 auto; font: var(--type-title-small); min-width: 0;
              overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 이름 바로 옆 — 장 수 · 배율(줄였을 때만) · 실패 수. 오른쪽 끝으로 떨어지면 넓은 묶음에서 이름과 멀어져 어느 묶음의 숫자인지 안 읽혔다.
-   배율의 100% 는 1dp = 1px 로 작업 공간과 같은 단위다. */
 .ghead .m { flex: 0 0 auto; color: var(--on-surface-variant); font: var(--type-label-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ghead .sc::before { content: " · "; white-space: pre; }
 .ghead .bad { color: var(--error); }
@@ -461,28 +420,18 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .ghead .bad:empty { display: none; }
 .gbody { display: grid; grid-template-columns: minmax(0, 1fr); }
 
-/* 칸 폭 = 그림 폭(dp × 묶음 배율)이되 이름표가 놓일 최소 폭(100px) 아래로는 줄지 않는다 — 폭은 board.js 가 준다. */
 .card { flex: 0 0 auto; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-6); }
-/* 카드는 바닥이라 반경 · 그림자 없이 그림 바깥 헤어라인만 둔다(D-153) — 흰 · 검은 앱 그림이 면에 녹지 않게.
-   선은 고리 그림자라 자리를 차지하지 않아 칸 폭 · 가리키기 배율이 그대로다. outline 은 키보드 커서 테가 쓴다.
-   그림 폭에 맞춰 줄어 납작하거나 좁은 프리뷰에 흰 여백이 붙지 않는다. */
 .cstage { position: relative; width: fit-content; max-width: 100%; overflow: hidden; line-height: 0;
           background: var(--surface-container); box-shadow: 0 0 0 1px var(--outline-variant); border-radius: var(--corner-large);
           transition: box-shadow var(--duration-medium2) var(--easing-standard), outline-color var(--duration-short4) var(--easing-standard);
           outline: 2px solid transparent; outline-offset: 2px; }
 .card:hover .cstage { box-shadow: 0 0 0 1px var(--outline-emphasized); }
 .card { scroll-margin: calc(var(--chrome-top) + var(--space-48) + var(--space-8)) 0 calc(var(--cap-room) + var(--space-16)); }
-/* 고른 장(키보드 커서 · 다음에 열 카드) — 그림 둘레에 포커스 테와 같은 무채색 선(D-93). 커서는 데몬 focus(라이브 태스크가 걸린 장)에서
-   시작하므로 보통 둘이 같다. 커서가 다른 데 가 있는 동안만 focus 가 옅은 점선으로 남는다. */
 .card.cursor .cstage { outline-color: var(--focus-ring); }
-/* 커서가 다른 장에 가 있는 동안 데몬의 focus(라이브 태스크가 걸린 장)는 이름표 첫 칸 앞 점 하나 — 테두리가 둘이면 어느 것이 고른 장인지 안 읽혔다.
-   이름이 없는 장은 크기 칸이 첫 칸이다. */
 .card.focus:not(.cursor) .label .fn::before, .card.noname.focus:not(.cursor) .specs::before {
   content: ""; flex: 0 0 auto; display: inline-block; width: 6px; height: 6px; margin: 0 var(--space-6) 0 0; border-radius: var(--corner-full);
   background: var(--live); vertical-align: 2px; }
-/* 칸 사이(10px)에서 덜어 이름 앞 점과 같은 6px. 칸이 없으면 덜지 않는다 — 덜면 칸 줄이 점보다 좁아져 점이 반쯤 잘린다. */
 .card.noname.focus:not(.cursor) .specs:not(:empty)::before { margin-right: calc(var(--space-4) * -1); }
-/* 폭은 dp × 묶음 배율(board.js), 높이는 그림의 비를 따른다 — 가리키기 배율(workspace/point.ts scaleOf)이 두 축에서 같다. */
 .cstage img { display: block; max-width: 100%; height: auto; cursor: crosshair; }
 .cstage img.ghost, .stage img.ghost { position: absolute; pointer-events: none; transition: opacity var(--duration-medium2) var(--easing-standard); }
 .card.stale .cstage img { opacity: .4; }
@@ -496,28 +445,18 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .ph.bad::before { content: "렌더 실패"; color: var(--error); font: var(--type-label-medium); }
 .ph.bad .why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 4); overflow: hidden; overflow-wrap: anywhere; }
 
-/* 이름표 두 줄은 그림 위에 온다(D-151) — 위 줄 name= · 인터랙티브 버튼, 아래 줄 크기 · 다크 · 글자 배율 칸. 이름 > 칸.
-   이름은 name= 뿐이고(함수 이름은 묶음 머리가 갖는다, D-62) 칸이 비어도 줄 자리를 지킨다 — 이름표 높이가 장마다 다르면
-   이름 있는 장 · 없는 장이 섞인 묶음에서 그림 윗선이 어긋나고, 그림이 와서 크기 칸이 생길 때 그림이 밀려 내려간다.
-   렌더 픽셀 크기 · 시간은 싣지 않는다 — 픽셀 크기는 dp 칸과 겹치고, 시간은 툴바가 갖는다. */
 .label { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--control-small) auto; align-items: center; column-gap: var(--space-4); min-width: 0; padding: 0 var(--space-2); }
 .label .fn { grid-area: 1 / 1; min-width: 0; font: var(--type-label-large); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label .go { grid-area: 1 / 2; }
 .label .sub { grid-area: 2 / 1 / 3 / 3; }
 .card.noname .label .fn { display: none; }
-/* 이름이 없는 장은 ▶가 크기 칸 줄에 선다 — 첫 줄에 혼자 뜨지 않게. 버튼이 두 줄에 걸쳐 둘째 줄을 키우지 않고, 아래로 4px 내려 칸 줄 가운데에 온다. */
 .card.noname .label .sub { grid-area: 2 / 1 / 3 / 2; }
 .card.noname .label .go { grid-area: 1 / 2 / 3 / 3; align-self: end; margin-bottom: calc(var(--space-4) * -1); }
-/* 묶음 전체가 이름이 없으면 빈 첫 줄은 맞출 상대가 없어 이름표가 한 줄이다. */
 .group.nameless .label { grid-template-rows: auto; }
 .group.nameless .label .sub { grid-area: 1 / 1; margin-top: 0; }
 .group.nameless .label .go { grid-area: 1 / 2; align-self: center; margin-bottom: 0; }
-/* ▶와 한 줄이라 호버에 칸이 좁아진다 — 긴 기기 이름도 첫 칸은 둘째 줄로 못 넘어가니 글자 중간에서 잘리지 않게 말줄임한다. */
 .card.noname .spec:first-child { flex-shrink: 1; min-width: 0; }
 .card.noname .spec:first-child > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* 들어가기(인터랙티브). 아이콘은 늘 보이고, 카드에 호버하면 글자가 펼쳐진다 —
-   25장에 글자가 늘 있으면 프리뷰와 시선을 다투고, 아이콘만이면 처음 온 사람이 뜻을 못 읽는다.
-   진한 표시는 고른 것 · 가리킨 것에만 둔다 — 카드마다 진한 버튼이면 커서 테두리 · 가리킨 박스와 섞여 지금 고른 장이 안 읽힌다. */
 .go { flex: 0 0 auto; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--space-4); border: 0; border-radius: var(--corner-full);
       background: transparent; color: var(--on-surface-variant); font: var(--type-label-medium); cursor: pointer; white-space: nowrap;
       transition: background var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
@@ -527,30 +466,22 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .card:hover .go, .go:focus-visible { padding: 0 var(--space-8) 0 var(--space-6); background: var(--surface-container-high); color: var(--on-surface-variant); }
 .card:hover .go-t, .go:focus-visible .go-t { max-width: 80px; opacity: 1; margin-left: var(--space-4); }
 .go:hover { background: var(--state-hover); color: var(--on-surface); }
-/* 움직임을 줄여 달라면 펼침은 바로 끝나고 바탕 · 글자의 페이드만 남는다 — 시간은 두어야 transitionend가 온다(tokens.css). */
 @media (prefers-reduced-motion: reduce) {
   .go { transition-property: background; }
   .go-t { transition-property: opacity; }
 }
-/* 좁은 칸(작은 컴포넌트 · 줄인 폰 · 폴더블)에서는 호버해도 글자를 펼치지 않는다 — 펼친 버튼이 이름 · 크기 칸을 몇 px 로 눌렀다
-   (이름 > 칸). 180px 부터는 흔한 이름(`Light theme` 14px 로 79px)이 펼친 버튼(85px) 옆에 다 든다 — 셈으로는 172px 에 들고, 남은 8px 는 더 긴 이름의 여유다. 뜻은 버튼의 툴팁이 갖는다. */
 @container (max-width: 179px) {
   .card:hover .go, .go:focus-visible { padding: 0 var(--space-4); }
   .card:hover .go-t, .go:focus-visible .go-t { max-width: 0; margin-left: 0; opacity: 0; }
 }
-/* 이름 없는 장은 ▶가 크기 칸과 한 줄이라 펼친 버튼(영어 95px)이 첫 칸을 민다 — 첫 칸은 둘째 줄로 못 넘어가 글자 중간에서 잘린다. 200px 부터는 `1280×800dp`까지 다 들고, 더 긴 첫 칸은 말줄임한다. */
 @container (max-width: 199px) {
   .card.noname:hover .go, .card.noname .go:focus-visible { padding: 0 var(--space-4); }
   .card.noname:hover .go-t, .card.noname .go:focus-visible .go-t { max-width: 0; margin-left: 0; opacity: 0; }
 }
-/* 인자 칸 — 소스 표기(`device=spec:…`) 대신 뜻 하나에 아이콘 하나와 짧은 값. 원래 인자는 툴팁에 있다. 칸 폭이 100px 까지 좁아진다. */
 .sub { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin-top: calc(var(--space-4) * -1); }
-/* 다 안 드는 칸은 보이지 않는 둘째 줄로 넘어간다 — 반쯤 잘린 아이콘이 남지 않게, 칸은 통째로 들거나 빠진다. */
 .specs { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); height: 1.45em; overflow: hidden; white-space: nowrap;
          color: var(--on-surface-variant); font: var(--type-label-small); font-variant-numeric: tabular-nums; }
 .spec { display: inline-flex; align-items: center; gap: var(--space-4); flex: 0 0 auto; }
-/* 좁은 칸(작은 컴포넌트 · 하한 배율의 폰, 100px 부터) — 칸 아이콘을 먼저 뺀다.
-   첫 칸만은 둘째 줄로 못 넘어가(flex 줄은 첫 항목을 늘 담는다) 줄보다 길면 글자 중간에서 잘린다 — 말줄임한다. */
 .card { container-type: inline-size; }
 @container (max-width: 139px) {
   .spec svg { display: none; }
@@ -564,27 +495,22 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .marks { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity var(--duration-short4) var(--easing-standard); }
 .marks.over, .marks.peek { opacity: 1; }
 .marks .ol { position: absolute; border-radius: var(--corner-small); box-shadow: inset 0 0 0 1px var(--pick-outline); }
-/* 손 아래 노드 — 옅은 바탕 하나가 자리와 크기를 미끄러지듯 옮기며 따라온다. 붙였다 떼면 깜빡여서 늘 그려 두고 투명도(on)만 바꾼다. */
 .box { position: absolute; pointer-events: none; border: 1px solid var(--pick-hover-line); background: var(--pick-hover); border-radius: var(--corner-small); opacity: 0;
        transition: opacity var(--duration-short3) var(--easing-standard), left var(--duration-short3) var(--easing-decelerate), top var(--duration-short3) var(--easing-decelerate),
                    width var(--duration-short3) var(--easing-decelerate), height var(--duration-short3) var(--easing-decelerate); }
 .box.on { opacity: 1; }
-/* 고른 노드 — 사건이라 색(pick)을 쓴다. 빨강은 오류 전용이다. 더 진한 바탕 + 2px 선, 그림에서 손이 떠나면 바탕이 한 단 옅어진다. 카드는 그림 밖에 뜬다. */
 .box.pick { z-index: 2; opacity: 1; border: 2px solid var(--pick); background: var(--pick-rest); transition: background var(--duration-short3) var(--easing-standard);
             animation: pick-press var(--duration-short4) var(--easing-decelerate); }
 .cstage:hover .box.pick, .stage:hover .box.pick { background: var(--pick-chosen); }
 @keyframes pick-press { from { background: var(--pick-hover); } }
 
-/* 보드 · 한 장 위에 뜨는 층이라 반경과 그림자를 갖는다. 트리와 설명은 한 단 낮은 패널(--surface)에 담고, 파랑은 그림 위의 박스 · 가리킨 줄 · 크기 그림에만 둔다. */
 #boardView { position: relative; }
 .pc-float { position: absolute; z-index: 6; width: var(--point-card-w); transform-origin: top left;
             transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate); }
-/* 나타남 · 걷힘 — 그림 쪽 위 모서리에서 커지며 짙어지고, 걷힐 때는 더 짧게 그쪽으로 줄며 흐려진다. 걷히는 카드는 누름을 받지 않는다(이웃 그림 위에 서 있을 수 있다). */
 .pc-float[data-side="left"] { transform-origin: top right; }
 .pc-float:not([data-placed]), .pc-float[data-leaving] { opacity: 0; transform: scale(var(--motion-enter-scale)); }
 .pc-float[data-leaving] { pointer-events: none; transition-duration: var(--duration-short3); transition-timing-function: var(--easing-accelerate); }
 .point-card { display: block; width: min(var(--point-card-w), calc(100vw - var(--space-32))); padding: var(--space-8); border-radius: var(--corner-large); background: var(--surface-container); box-shadow: var(--elevation-3); color: var(--on-surface); cursor: default; }
-/* 내용이 바뀌면 높이만 감쇠 곡선으로 옮긴다. 처음 뜰 때는 바로 선다(data-placed 전에는 전환 없음). */
 .pc-float .point-card { height: calc(var(--h, auto) + var(--space-8) * 2); overflow: hidden; }
 .pc-float[data-placed] .point-card { transition: height var(--duration-long4) var(--easing-spring); }
 .pc-body { display: grid; gap: var(--space-8); }
@@ -610,7 +536,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-jump { padding: 0 var(--space-4); font: var(--type-code-small); font-variant-numeric: tabular-nums; }
 .pc-close svg, .pc-jump svg, .pc-preview svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .pc-close:hover, .pc-jump:hover, .pc-jump[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
-/* Preview 여럿 — 머리 아래 목록. 높이를 모르는 목록을 펼치려고 줄 높이를 0fr → 1fr 로 옮긴다. */
 .pc-fold { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: calc(var(--space-8) * -1); transition: grid-template-rows var(--duration-short4) var(--easing-accelerate), opacity var(--duration-short3) var(--easing-accelerate); }
 .pc-fold[data-open] { grid-template-rows: 1fr; opacity: 1; margin-top: 0; transition: grid-template-rows var(--duration-medium1) var(--easing-decelerate), opacity var(--duration-short4) var(--easing-decelerate); }
 .pc-previews { min-height: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; }
@@ -631,7 +556,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-row { display: flex; align-items: center; height: var(--control-medium); margin-bottom: var(--space-2); border-radius: var(--corner-medium); color: var(--on-surface);
           transition: background var(--duration-short3) var(--easing-standard); }
 .pc-row:hover { background: var(--state-hover); }
-/* 가리킨 노드는 그림 위 박스와 같은 파랑 바탕이라 "지금 고른 그것"으로 이어 읽힌다. */
 .pc-node.here > .pc-row { background: var(--pick-container); }
 .pc-node.here > .pc-row:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover); }
 .pc-pick { flex: 1; min-width: 0; height: var(--control-medium); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium); background: transparent; color: inherit; font: var(--type-body-medium); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -643,7 +567,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 @keyframes pc-unfold { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
 @keyframes pc-foldout { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
 
-/* 설명 패널 — 크기 한 줄과 modifier 체인. 둘 다 "이 노드" 이야기라 한 패널에 담고 가는 선 하나로만 나눈다. */
 .pc-detail-in { display: grid; gap: var(--space-4); }
 .pc-size { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-4); }
 .pc-glyph { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: var(--point-glyph); height: var(--point-glyph); }
@@ -652,8 +575,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-dims { color: var(--on-surface); font: var(--type-code); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pc-dims i { margin: 0 var(--space-4); color: var(--on-surface-variant); font-style: normal; font-weight: var(--weight-regular); }
 .pc-unit { margin-left: var(--space-4); color: var(--on-surface-variant); font: var(--type-code-small); }
-/* modifier 는 위에서 아래로 적용되는 순서다 — 하는 일(아이콘) · 이름은 왼쪽, 값은 오른쪽 끝. 상한 4줄, 넘치면 안에서 스크롤한다. 크기를 정한 줄도 강조하지 않는다.
-   가는 선은 바깥 묶음이 갖고, 흐린 끝(마스크)은 안쪽 목록만 받는다 — 선과 패널 바탕이 흐려지지 않게. */
 .pc-mods { padding-top: var(--space-4); border-top: 1px solid var(--outline-variant); }
 .pc-mods > ol { max-height: calc(var(--control-medium) * 4); margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
 .pc-mods li { display: flex; align-items: center; gap: var(--space-8); min-height: var(--control-medium); padding: 0 var(--space-8) 0 var(--space-4); border-radius: var(--corner-small);
@@ -666,8 +587,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-mod-value span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-swatch { flex: 0 0 auto; width: var(--space-12); height: var(--space-12); border-radius: var(--corner-small); box-shadow: 0 0 0 1px var(--outline-variant); }
 
-/* 스크롤바 — 평소엔 숨기고, 올리거나 포커스가 오면 얇은 무채색 막대. 위아래 끝 8px 는 옅어져 더 있다는 것을 알린다.
-   마스크는 바탕 · 테두리를 그리지 않는 안쪽 스크롤러에만 단다. 마스크는 알파만 보므로 색 자리의 --on-surface 는 색이 아니라 "불투명"이다. */
 .pc-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; scrollbar-gutter: stable;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--on-surface) var(--space-8), var(--on-surface) calc(100% - var(--space-8)), transparent 100%);
           mask-image: linear-gradient(to bottom, transparent 0, var(--on-surface) var(--space-8), var(--on-surface) calc(100% - var(--space-8)), transparent 100%); }
@@ -677,7 +596,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-swap { animation: pc-fade var(--duration-medium1) var(--easing-decelerate); }
 @keyframes pc-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pc-fadeout { from { opacity: 1; } to { opacity: 0; } }
-/* 움직임 줄이기 — 높이 · 미끄러짐은 즉시, 나타남 · 걷힘과 펼침 · 접힘은 크기 없이 페이드만 남긴다. 페이드 시간은 tokens.css 규칙대로 그대로다. */
 @media (prefers-reduced-motion: reduce) {
   .pc-float { transition-property: opacity; }
   .pc-float[data-placed] .point-card { transition: none; }
@@ -688,30 +606,22 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 }
 
 #focusView { position: relative; }
-/* 한 장의 틀. 확대된 그림은 이 안에서만 움직인다 — 안쪽 여백은 맞춤일 때 헤어라인 · 조작 링이 잘리지 않을 자리다. */
 .wrap { position: relative; display: flex; flex-direction: column; align-items: center; height: var(--view-h, auto);
         padding: var(--space-16); overflow: hidden;
-        /* 좌우는 main 의 여백(--board-pad)까지만 넓힌다 — 좁은 창(12px)에서 16px 를 넘기면 창 밖으로 나가 가로 스크롤이 생긴다 */
         margin: calc(var(--space-16) * -1) calc(min(var(--space-16), var(--board-pad)) * -1); }
-/* 무대도 바닥이다 — 반경 · 그림자 없이 카드와 같은 헤어라인(D-153). 확대해도 가늘게 --z 로 되돌린다. */
 .stage { position: relative; line-height: 0; background: var(--surface-container);
          box-shadow: 0 0 0 calc(1px / var(--z, 1)) var(--outline-variant); max-width: 100%; min-width: 120px; min-height: 60px;
          transition: background-color var(--duration-medium2) var(--easing-standard); }
-/* 화면급 프리뷰는 창 높이에 맞춰 줄인다 — 클릭 좌표는 scaleOf()가 표시 크기/원래 크기로 배율을 내므로 축소해도 그대로 맞는다.
-   min-height 를 이미지에 걸면 945x184 같은 납작한 프리뷰가 세로로 늘어난다. 하한은 --stage-max-h 를 계산할 때 둔다. */
 .stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(var(--stage-max-h, 70vh) - 2px); }
 .stage { transform-origin: 0 0; }
-/* 선 · 링은 --z 를 따라 바로 바뀐다 — 전이를 걸면 확대보다 늦게 굵어졌다 가늘어진다. */
 .stage.zoom-anim { transition: transform var(--duration-medium1) var(--easing-standard), background-color var(--duration-medium2) var(--easing-standard); }
 .stage.grab { cursor: grab !important; }
 .stage.panning { cursor: grabbing !important; }
 .stage.grab img, .stage.panning img { pointer-events: none; }
-/* 확대해도 그림 위 표시의 선은 그대로의 굵기로 — --z 로 되돌린다. */
 .stage .box { border-width: calc(1px / var(--z, 1)); }
 .stage .box.pick { border-width: calc(2px / var(--z, 1)); }
 .stage .marks .ol { box-shadow: inset 0 0 0 calc(1px / var(--z, 1)) var(--pick-outline); }
 .stage { z-index: 1; }
-/* 조작 중 — 얇은 링 하나(헤어라인을 갈음한다). 작업 공간 자체가 조작하는 곳이라 툴바의 `조작 중` 알약은 뺐다. */
 .stage.live { box-shadow: 0 0 0 calc(2px / var(--z, 1)) var(--live); }
 
 .capsule { position: fixed; left: calc(50% + var(--rail-w) / 2); bottom: var(--space-20); z-index: var(--layer-capsule); max-width: min(760px, calc(100vw - var(--rail-w) - 32px));
@@ -721,15 +631,12 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
            transition: opacity var(--duration-medium2) var(--easing-standard), transform var(--duration-medium2) var(--easing-standard), visibility 0s linear var(--duration-medium2); }
 .capsule:has(#sel.error) { background: var(--error-solid); color: var(--on-error-solid); }
 .capsule.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
-/* 흐려지는 동안(visibility 가 늦게 꺼진다) 투명한 층이 누름을 가로채지 않게 — 후보 고르기 · 도움말도 같다. */
 .capsule:not(.on), .chooser:not(.on), .scrim:not(.on) { pointer-events: none; }
 .cap-main { display: flex; align-items: baseline; gap: var(--space-12); min-width: 0; }
 .cap-main > :empty { display: none; }
 #sel { min-width: 0; overflow-wrap: anywhere; }
 .log { color: var(--on-primary-variant); white-space: pre-wrap; }
 .capsule:has(#sel.error) .log { color: inherit; }
-/* 처음 한 번 안내 — 닫을 때까지 남는다(capsule.js showOnce · NotificationCapsule). 앞 문장이 요점이라 진하다.
-   오류 줄(.cap-main)과 한 줄에 서지 않고 그 위에 따로 선다 — 오류가 안내에 밀려 좁아지지 않게. */
 .cap-once { display: flex; align-items: flex-start; gap: var(--space-12); }
 .cap-once:not([hidden]) + .cap-main:has(> :not(:empty)) { margin-top: var(--space-6); }
 .cap-once b { font-weight: var(--weight-semibold); }
@@ -765,7 +672,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--duration-medium1); animation-timing-function: var(--easing-standard); }
 :root.vt-workspace::view-transition-group(*),
 :root.vt-workspace::view-transition-old(root), :root.vt-workspace::view-transition-new(root) { animation-duration: var(--duration-short3); }
-/* 캔버스를 먼저 배치하므로 탭 줄의 접힘이 뒤늦게 높이를 바꾸지 않는다. */
 :root.vt-workspace::view-transition-group(rail) { animation: none; }
 :root.vt-workspace::view-transition-old(rail) { display: block; animation: fade-out var(--duration-short3) var(--easing-standard) both; }
 :root.vt-workspace::view-transition-new(rail) { animation: fade var(--duration-short3) var(--easing-standard) both; }
@@ -788,8 +694,8 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .scrim.on .sheet { transform: none; }
 .sheet h2 { margin: 0 0 var(--space-4); font: var(--type-title-medium); }
 .sheet h3 { margin: var(--space-16) 0 var(--space-6); color: var(--on-surface-variant); font: var(--type-label-medium); }
-.sheet dl { display: grid; grid-template-columns: 108px 1fr;   /* 섹션마다 같은 폭 — 가장 넓은 키 `Space + 드래그` 가 들어간다 */ gap: var(--space-8) var(--space-12); margin: 0; align-items: center; }
-.sheet dt { display: flex; align-items: center; gap: var(--space-4); white-space: nowrap; }   /* `Space + 드래그`가 낱말 중간에서 접혔다 */
+.sheet dl { display: grid; grid-template-columns: 108px 1fr; gap: var(--space-8) var(--space-12); margin: 0; align-items: center; }
+.sheet dt { display: flex; align-items: center; gap: var(--space-4); white-space: nowrap; }
 .sheet dt .plus { color: var(--on-surface-variant); font: var(--type-label-small); }
 .sheet dd { margin: 0; font: var(--type-body-medium); }
 kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--space-4); border-radius: var(--corner-small);
@@ -927,7 +833,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
             opacity: 0; transform: scale(var(--motion-enter-scale));
             transition: opacity var(--duration-medium2) var(--easing-standard), transform var(--duration-medium2) var(--easing-standard); }
 .qo-sheet.on { opacity: 1; transform: none; }
-.qo-sheet.closing { transition-duration: var(--duration-short4); pointer-events: none; }   /* 흐려지는 동안 아래 카드를 누를 수 있다 */
+.qo-sheet.closing { transition-duration: var(--duration-short4); pointer-events: none; }
 .qo-sheet .qo-col { box-shadow: var(--elevation-4); }
 .qo-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: var(--corner-large); background: var(--surface-container); }
 .qo-field { flex: none; display: flex; align-items: center; gap: var(--space-8); height: 44px; padding: 0 var(--space-16); border-bottom: 1px solid var(--outline-variant); cursor: text; color: var(--on-surface-variant); }
@@ -939,8 +845,6 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .qo-in { min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: var(--space-4); }
 .qo-in::-webkit-scrollbar { display: none; }
 .qo-h { padding: var(--space-4) var(--space-12); font: var(--type-body-small); color: var(--on-surface-variant); }
-/* 줄 — 한 줄짜리 `→ 파일명 › 맞은 함수  모듈`(디자인 리뷰 2차: 쉬고 있을 때는 조용하게). 썸네일 · 칩 · 시각 · 열림은 없다.
-   맞은 글자만 굵다. 고른 줄에서만 판이 깔리고 화살표가 진해진다(R5, D-93). 좁아지면 함수부터 줄어든다. */
 .qo-row { display: flex; align-items: center; gap: var(--space-8); height: 36px; padding: 0 var(--space-12); border-radius: var(--corner-small);
           cursor: pointer; white-space: nowrap; color: var(--on-surface); }
 .qo-row.sel { background: var(--state-hover); }
@@ -958,7 +862,6 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .qo-foot { padding: var(--space-8) var(--space-12) var(--space-4); font: var(--type-body-small); color: var(--on-surface-variant); }
 .qo-hint { flex: none; display: flex; gap: var(--space-16); padding: var(--space-8) var(--space-16); border-top: 1px solid var(--outline-variant); color: var(--on-surface-variant); font: var(--type-body-small); }
 .qo-keys { display: flex; gap: var(--space-16); }
-/* 열 때만 줄이 계단으로 떠오른다(apple.com 빠른 링크). 치는 동안 바뀌는 결과는 바로 바꾼다 — 타이핑마다 계단이 돌면 멀미가 난다. */
 .qo-sheet.enter .qo-field { animation: qo-rise var(--duration-medium2) var(--easing-standard) both; animation-delay: calc(var(--motion-stagger) * 2); }
 .qo-sheet.enter .qo-row, .qo-sheet.enter .qo-h { animation: qo-rise var(--duration-medium2) var(--easing-standard) both; animation-delay: calc(var(--motion-stagger) * (4 + var(--i, 0))); }
 @keyframes qo-rise { from { opacity: 0; translate: 0 calc(var(--motion-enter-shift) / 2); } }
