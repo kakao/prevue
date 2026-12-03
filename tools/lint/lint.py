@@ -78,7 +78,7 @@ def test_reports():
 
 BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep",
              "ForbiddenMethodCall/blocking": "coroutine/run-blocking"}
-TEST_ONLY = "ForbiddenMethodCall/test-sleep"
+TEST_RULES = {"ForbiddenMethodCall/test-sleep", "ForbiddenMethodCall/test-collect", "ForbiddenMethodCall/test-delay"}
 KOTLIN_SOURCE_RULES = {
     "ForbiddenMethodCall/domain-blocking": "kotlin/domain-blocking",
     "BlockingFuture": "kotlin/domain-blocking",
@@ -90,6 +90,8 @@ KOTLIN_SOURCE_RULES = {
     "StringWhenDefault": "kotlin/when-else-default",
     "InjectedDefault": "kotlin/inject-default",
     "FileLength": "kotlin/file-length",
+    "DirectDispatchers": "kotlin/direct-dispatchers",
+    "ThreadDevice": "kotlin/thread-device",
 }
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
 NAME_RULES = {"MeaninglessName": "name/meaningless"}
@@ -180,7 +182,7 @@ def detekt_findings(gradle_args):
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
         raise Unrunnable("detekt 를 못 돌렸다 (%s)\n%s%s" % (" ".join(cmd), tail, detekt_hint(r.stdout + r.stderr, "--offline" in gradle_args)))
     found = [f for report in DETEKT_REPORTS for f in report_findings(report)]
-    found += [f for report in tests for f in report_findings(report) if f.source == TEST_ONLY or f.source in NAME_RULES]
+    found += [f for report in tests for f in report_findings(report) if f.source in TEST_RULES or f.source in NAME_RULES]
     found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
     check_no_stray_seeds(found)
     seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
