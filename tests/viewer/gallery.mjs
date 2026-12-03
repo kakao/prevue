@@ -157,7 +157,7 @@ try {
   const count0 = () => asked.filter(x => x === files[0].path).length;
   const sheetUp = `document.querySelector('.gsheet')?.style.visibility!=='hidden' && !!document.querySelector('.gsheet')`;
   const sheetGone = `!document.querySelector('.gsheet-layer')`;
-  const watchFrames = `(()=>{window.__out=[];window.__frames=0;const cut=(el,r)=>{const m=/inset\\(([^)]*)\\)/.exec(getComputedStyle(el).clipPath);if(!m)return r;const v=m[1].trim().split(/\\s+/);while(v.length<4)v.push(v[v.length===3?1:v.length===2?0:0]);const n=(x,len)=>x.endsWith('%')?len*parseFloat(x)/100:parseFloat(x)||0;return{left:r.left+n(v[3],r.width),top:r.top+n(v[0],r.height),right:r.right-n(v[1],r.width),bottom:r.bottom-n(v[2],r.height)}};const f=()=>{const s=document.querySelector('.gsheet-shell');if(s){const b=s.getBoundingClientRect();for(const el of document.querySelectorAll('.gsheet-shot,.gsheet-cap,.gsheet-file,.gsheet-n,.gsheet-fns,.gsheet-loc,.gsheet-go,.gsheet-x')){if(+getComputedStyle(el).opacity<.05)continue;const r=cut(el,el.getBoundingClientRect());if(r.right-r.left<1)continue;if(r.left<b.left-1.5||r.top<b.top-1.5||r.right>b.right+1.5||r.bottom>b.bottom+1.5)__out.push(el.className+' '+__frames)}__frames++}if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
+  const watchFrames = `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard'),L=document.querySelector('.gsheet-layer'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
   const openedBefore = opened.length;
   await evaluate(watchFrames);
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
@@ -182,7 +182,7 @@ try {
   await pause(200);
   await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
-  ok((await evaluate('__out')).length === 0, `여는 동안 시트 내용이 틀 밖으로 나가지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
+  ok((await evaluate('__out')).length === 0, `여는 동안 원래 카드와 시트가 함께 보이는 프레임이 없다 ${(await evaluate('__out')).slice(0, 3)}`);
   await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),x=document.querySelector('.gsheet-x').getBoundingClientRect();return Math.abs(s.right-x.right-12)<1.5&&Math.abs(x.top-s.top-12)<1.5})()`, '닫기 ×는 시트 오른쪽 위 모서리');
   await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard-hit').getBoundingClientRect();return Math.abs(s.width-Math.max(420,c.width*1.5))<1.5})()`, '시트 폭은 카드의 1.5배(420 바닥)');
   await key('/', 'Slash');
@@ -195,9 +195,47 @@ try {
   await evaluate(watchFrames);
   await key('Escape');
   await until(sheetGone);
-  ok((await evaluate('__out')).length === 0, `닫는 동안 시트 내용이 틀 밖으로 나가지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
+  ok((await evaluate('__out')).length === 0, `닫는 동안 둘로 보이는 프레임이 없고, 카드가 되살아나는 프레임에 시트가 걷힌다 ${(await evaluate('__out')).slice(0, 3)}`);
   await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard').style.visibility===''`, 'Esc 로 시트를 닫으면 카드가 제자리에 돌아온다');
   await pause(200);
+
+  const first = '#galleryView .gcard-slot:nth-child(1)';
+  await click(`${first} .gcard-hit`);
+  await until(sheetUp);
+  await until(`!document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
+  await key('Escape');
+  await evaluate(`document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)).forEach(a=>{a.pause();a.currentTime=a.effect.getComputedTiming().endTime-1})`);
+  const ending = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),card=document.querySelector('${first}'),cover=R(card.querySelector('.gcard-cover')),s=document.querySelector('.gsheet'),r=R(s);
+    const cut=+(/inset\\(0px 0px ([\\d.]+)px/.exec(getComputedStyle(s).clipPath)?.[1]??0),plate={left:r.left,top:r.top,width:r.width,height:r.height*(1-cut/s.offsetHeight)};
+    const t=document.querySelector('.gsheet-fly-item[data-kind="text"]'),tm=new DOMMatrix(getComputedStyle(t).transform),tr=R(t),file=card.querySelector('.gcard-file'),fr=R(file);
+    const frame=[...document.querySelectorAll('.gsheet-fly-item[data-kind="shot"] .gsheet-fly-frame')].at(-1),fm=new DOMMatrix(getComputedStyle(frame.parentElement).transform),sr=R(frame),shot=R(card.querySelector('.gcard-shot'));
+    return {cover,plate,font:[parseFloat(getComputedStyle(t.firstChild).fontSize)*tm.a,parseFloat(getComputedStyle(file).fontSize)],mid:[tr.top+tr.height/2,fr.top+fr.height/2],
+      shot:[sr.left,sr.top,sr.width,sr.height],card:[shot.left,shot.top,shot.width,Math.min(shot.bottom,cover.bottom)-shot.top],
+      radius:[parseFloat(getComputedStyle(frame).borderTopLeftRadius)*fm.a,parseFloat(getComputedStyle(card.querySelector('.gcard-shot')).borderTopLeftRadius)],
+      shade:+getComputedStyle(document.querySelector('.gsheet-shade')).opacity}})()`);
+  const near = (a, z, d = 1.5) => Math.abs(a - z) < d;
+  ok(['left', 'top', 'width', 'height'].every(k => near(ending.plate[k], ending.cover[k])), `닫기 끝 판은 카드 그림 칸과 같은 자리 · 크기 ${JSON.stringify(ending.plate)} ${JSON.stringify(ending.cover)}`);
+  ok(near(ending.font[0], ending.font[1], .1) && near(ending.mid[0], ending.mid[1]), `닫기 끝 타이틀은 카드 타이틀의 글자 크기 · 줄 가운데 ${JSON.stringify(ending.font)} ${JSON.stringify(ending.mid)}`);
+  ok(ending.shot.every((v, i) => near(v, ending.card[i])) && near(ending.radius[0], ending.radius[1], .5), `닫기 끝 앞장 그림은 카드 그림의 보이는 칸 · 모서리 ${JSON.stringify(ending)}`);
+  ok(ending.shade < .05, '닫기 끝에는 시트 판 그림자가 없다');
+  await evaluate(`document.getAnimations().forEach(a=>a.play())`);
+  await until(sheetGone);
+
+  await click(`${first} .gcard-hit`);
+  await until(sheetUp);
+  await until(`!document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
+  await evaluate(`(()=>{window.__w=[];const f=()=>{const s=document.querySelector('.gsheet');if(s){__w.push(s.getBoundingClientRect().width);requestAnimationFrame(f)}};requestAnimationFrame(f)})()`);
+  await key('Escape');
+  await until(`document.querySelector('.gsheet').classList.contains('closing') && __w.length>4`);
+  await click('.gsheet-mediabg');
+  await until(`!document.querySelector('.gsheet').classList.contains('closing') && !document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
+  const widths = await evaluate('__w');
+  const steps = widths.slice(1).map((w, i) => Math.abs(w - widths[i])), turn = widths.indexOf(Math.min(...widths));
+  const closingStep = Math.max(...steps.slice(0, turn));
+  ok(turn > 0 && widths.at(-1) > widths[turn] && Math.max(...steps) <= closingStep * 2 + 2, `닫히는 중 시트를 누르면 보이는 폭에서 되돌아 열린다 ${widths.map(Math.round)}`);
+  await check(`document.activeElement?.classList.contains('gsheet-go') && document.querySelector('${first} .gcard').style.visibility==='hidden'`, '되돌아 열면 포커스는 「보드에서 보기」, 카드 자리는 비어 있다');
+  await key('Escape');
+  await until(sheetGone);
   await key(' ', 'Space');
   await until(sheetUp);
   await check(`document.activeElement?.classList.contains('gsheet-go') && getComputedStyle(document.activeElement).outlineStyle!=='none'`, '키보드로 열면 「보드에서 보기」에 포커스 테가 있다');

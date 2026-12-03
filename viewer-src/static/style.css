@@ -874,7 +874,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .gsheet-fly-item { position: absolute; display: flex; transform-origin: 0 0; }
 .gsheet-fly-item[data-kind="shot"] { align-items: flex-start; }
 .gsheet-fly-item > * { flex: 1 1 auto; min-width: 0; max-width: none; margin: 0; }
-.gsheet-fly-frame { overflow: hidden; box-shadow: var(--elevation-2); }
+.gsheet-fly-frame { overflow: hidden; background: var(--surface); box-shadow: var(--elevation-2); }
 .gsheet-fly-frame > .gsheet-shot { display: block; width: 100%; max-width: none; border-radius: 0; box-shadow: none; }
 .gsheet-fly .gsheet-shot img { width: 100%; height: 100%; max-width: none; max-height: none; }
 .gsheet-fly-item[data-stale] .gsheet-shot img { opacity: var(--gallery-stale); }

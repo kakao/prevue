@@ -249,7 +249,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
   return createPortal(<dialog ref={layer} className="gsheet-layer" aria-label={text.file} onCancel={e => { e.preventDefault(); onClose(); }}>
     <div ref={scrim} className="gsheet-scrim" onClick={onClose} />
     <span ref={shadow} className="gsheet-shade" />
-    <section ref={sheet} className={closing ? 'gsheet closing' : 'gsheet'} onPointerDown={closing ? onReopen : undefined} data-cap={slots.some(s => s.label) || undefined} data-veil={veil} data-pointer={pointer || undefined} onAnimationEnd={settle}
+    <section ref={sheet} className={closing ? 'gsheet closing' : 'gsheet'} onPointerDown={closing ? e => { e.preventDefault(); onReopen?.(); } : undefined} data-cap={slots.some(s => s.label) || undefined} data-veil={veil} data-pointer={pointer || undefined} onAnimationEnd={settle}
       style={place ?? { visibility: 'hidden' }} onKeyDown={e => { setPointer(false); cycleFocus(e); }}>
       <span className="gsheet-shell" />
       <span className="gsheet-mediabg" />

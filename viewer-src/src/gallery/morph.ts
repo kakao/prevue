@@ -34,7 +34,7 @@ export function plate(cover: Rect, sheet: Rect, media: number, radius: number) {
 
 export function shot(src: Rect, dst: Rect, radii: { top: [number, number]; bottom: [number, number] }) {
   const s = src.width / dst.width, at = (p: number) => mix(s, 1, p);
-  const cut = Math.max(0, dst.height - src.height / s);
+  const cut = dst.height - src.height / s;
   const height = (p: number) => dst.height - cut * (1 - p);
   const move: Look = p => ({ transform: `translate(${(src.left - dst.left) * (1 - p)}px, ${(src.top - dst.top) * (1 - p)}px) scale(${at(p)})` });
   const frame: Look = p => {

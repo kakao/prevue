@@ -3063,7 +3063,7 @@ function Na(e, t, n, r) {
 	};
 }
 function Pa(e, t, n) {
-	let r = e.width / t.width, i = (e) => Da(r, 1, e), a = Math.max(0, t.height - e.height / r), o = (e) => t.height - a * (1 - e);
+	let r = e.width / t.width, i = (e) => Da(r, 1, e), a = t.height - e.height / r, o = (e) => t.height - a * (1 - e);
 	return {
 		move: (n) => ({ transform: `translate(${(e.left - t.left) * (1 - n)}px, ${(e.top - t.top) * (1 - n)}px) scale(${i(n)})` }),
 		frame: (e) => {
@@ -3385,7 +3385,9 @@ function po({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 			/* @__PURE__ */ (0, K.jsxs)("section", {
 				ref: p,
 				className: r ? "gsheet closing" : "gsheet",
-				onPointerDown: r ? l : void 0,
+				onPointerDown: r ? (e) => {
+					e.preventDefault(), l?.();
+				} : void 0,
 				"data-cap": y.some((e) => e.label) || void 0,
 				"data-veil": T,
 				"data-pointer": D || void 0,

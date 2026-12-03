@@ -67,6 +67,12 @@ describe('shot', () => {
     expect(m.height(1)).toBe(dst.height);
   });
 
+  it('카드 그림 칸이 그림보다 길면 판도 그림 아래로 이어진 데서 출발한다', () => {
+    const long = shot({ ...src, height: 260 }, dst, { top: [10, 10], bottom: [0, 10] });
+    expect(long.height(0) * long.scale).toBeCloseTo(260);
+    expect(long.height(1)).toBe(dst.height);
+  });
+
   it('줄인 만큼 둥글기를 되돌리고 아래 모서리는 카드의 각진 모양에서 출발한다', () => {
     expect(String(m.frame(0).borderRadius)).toBe('20px 20px 0px 0px');
     expect(String(m.frame(1).borderRadius)).toBe('10px 10px 10px 10px');
