@@ -5,6 +5,7 @@ import prevue.application.domain.model.PhraseException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
+import java.io.IOException
 import java.net.InetSocketAddress
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -17,9 +18,6 @@ import kotlinx.coroutines.launch
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 
-/**
- * HTTP 껍데기 — 소켓 · 입구 고르기 · 정적 파일 · 활동 시각만 갖는다. 무엇을 할지는 입구([CliEndpoint] · [BrowserEndpoint])가 정한다.
- */
 internal class Server(
     private val monotonic: MonotonicClock,
     private val seat: HttpSeat,
@@ -47,7 +45,7 @@ internal class Server(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             if (stopped.value) { ex.close(); return }
-            e.printStackTrace()
+            if (e is IOException) System.err.println("[prevue] 응답을 못 보냈다 ${ex.requestMethod} ${ex.requestURI.path}: $e") else e.printStackTrace()
             val error = if (e is PhraseException) e.phrase.text else e.toString()
             runCatchingCancellable { ex.json(500, mapOf("ok" to false, "error" to error)) }.onFailure { ex.close() }
         }
@@ -68,13 +66,11 @@ internal class Server(
     suspend fun stop() { stopAccepting(); awaitStopped() }
 
     private val activity = MutableStateFlow(monotonic.nowNs())
-    /** NFR-6. 마지막으로 사람·에이전트가 만진 시각. 유휴 종료의 근거다. */
     val lastActivityNs: Long get() = activity.value
 
     private suspend fun route(ex: HttpExchange) {
         val path = ex.requestURI.path
         val method = ex.requestMethod
-        // /daemon(살아 있나 확인)은 활동이 아니다 — prevue가 폴링하므로 이것까지 세면 유휴가 영영 안 온다.
         if (path == "/daemon") { ex.sendResponseHeaders(200, -1); ex.close(); return }
         activity.value = monotonic.nowNs()
         if (path == "/shutdown" && method == "POST") {
