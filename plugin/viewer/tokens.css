@@ -29,8 +29,8 @@
   --gray-black-10: #0000001a;
   --gray-black-50: #00000080;
   --gray-black-80: #000000cc;
-  --gray-black-8-on-white: #11111114;
-  --gray-black-14-on-white: #11111124;
+  --gray-5-alpha-8: #11111114;
+  --gray-5-alpha-14: #11111124;
   --gray-white-5: #ffffff0d;
   --gray-white-8: #ffffff14;
   --gray-white-14: #ffffff24;
@@ -97,8 +97,8 @@
   --primary-container: light-dark(var(--gray-black-8), var(--gray-white-10));
   --on-surface: light-dark(var(--gray-0), var(--gray-100));
   --on-primary-variant: light-dark(var(--gray-75), var(--gray-40));
-  --state-hover-on-primary: light-dark(var(--gray-white-8), var(--gray-black-8-on-white));
-  --state-pressed-on-primary: light-dark(var(--gray-white-14), var(--gray-black-14-on-white));
+  --state-hover-on-primary: light-dark(var(--gray-white-8), var(--gray-5-alpha-8));
+  --state-pressed-on-primary: light-dark(var(--gray-white-14), var(--gray-5-alpha-14));
   --on-surface-variant: light-dark(var(--gray-30), var(--gray-70));
   /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
   --outline: light-dark(var(--gray-55), var(--gray-50));

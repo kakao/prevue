@@ -871,7 +871,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .gsheet-close:focus-visible { top: var(--space-8); right: var(--space-8); width: auto; height: auto; clip-path: none; padding: 0 var(--space-8); border-radius: var(--corner-medium);
                               background: var(--surface); color: var(--on-surface); font: var(--type-label-medium); outline: 2px solid var(--focus-ring); }
 @media (prefers-reduced-motion: reduce) {
-  .gveil::after { animation: none; opacity: .25; }
+  .gveil::after { display: none; }
   .gcard-ghost { transition: none; }
   .gcard-hit:hover .gcard-ghost { transform: none; }
   .gsheet-go:hover svg { transform: none; }
