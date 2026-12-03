@@ -17,8 +17,10 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene input:disabled { cursor: default; }
 .workspace-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-8);
   padding: var(--space-8); color: var(--on-surface-variant); font: var(--type-body-small); pointer-events: none; }
-.workspace-spinner { flex: 0 0 auto; width: 12px; height: 12px; border: 1.5px solid var(--outline-variant); border-top-color: var(--outline);
-  border-radius: var(--corner-full); animation: workspace-wait var(--duration-extra-long2) linear infinite; }
+.workspace-spinner { flex: 0 0 auto; display: block; width: 14px; height: 14px; animation: workspace-wait var(--duration-long3) linear infinite; }
+.workspace-spinner circle { fill: none; stroke-width: 2px; stroke-linecap: round; transform-origin: center; }
+.workspace-spinner .track { stroke: var(--skeleton); }
+.workspace-spinner .arc { stroke: var(--on-surface-variant); stroke-dasharray: 11.781 19.635; transform: rotate(-90deg); }
 .workspace-loading.failed .workspace-spinner { display: none; }
 /* 처음부터 단건 조작으로 열면 크기를 알기 전까지 임의의 기기 틀을 보이지 않는다. */
 .resize-scene.preparing.measuring #stage { background: transparent; box-shadow: none; }
