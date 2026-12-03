@@ -133,7 +133,7 @@ python3 ~/.codex/skills/review/scripts/review_tier.py --range <merge-base SHA>..
 - **6 머지됐으면** 정리로 간다.
 - **7 닫혔으면** 멈추고 보고한다.
 - **8 변경 요청이면** 리뷰를 읽고 만들기로 돌아간다.
-- **1 · 2 · 3 · 4면** [tools/pr.md](tools/pr.md) "CI"의 같은 코드대로 한다.
+- **1 · 2 · 3 · 4 · 9면** [tools/pr.md](tools/pr.md) "CI"의 같은 코드대로 한다.
 
 기다리는 사이 사용자 피드백(코드 리뷰, 직접 찾은 버그)이 오면 만들기로 돌아간다.
 

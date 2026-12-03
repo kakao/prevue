@@ -1,6 +1,6 @@
 """tools/ci_wait.py — 작업 PR 의 CI 를 한 번에 기다려 판정한다. 실행: python3 -m unittest discover -s tests/cli
 
-PATH 앞에 가짜 gh 를 끼워 응답을 차례로 돌려준다. 응답은 "<첫 두 인자>"마다 목록이고, 다 쓰면 마지막 것을 되풀이한다.
+PATH 앞에 가짜 gh · git 을 끼워 응답을 차례로 돌려준다. 응답은 "<첫 두 인자>"마다 목록이고, 다 쓰면 마지막 것을 되풀이한다.
 """
 
 import io
@@ -40,11 +40,11 @@ sys.exit(r.get("code", 0))
 """
 
 SHA = "a" * 40
-OPEN = {"state": "OPEN", "mergeable": "MERGEABLE", "headRefOid": SHA}
+OPEN = {"state": "OPEN", "mergeable": "MERGEABLE", "headRefOid": SHA, "headRefName": "work"}
 RUN = [{"databaseId": 77}]
 PASS = [{"name": "CI result", "bucket": "pass", "link": "https://ci/77"}]
 FAIL = [{"name": "CI result", "bucket": "fail", "link": "https://ci/77"}]
-JOBS = {"attempt": 1, "url": "https://run/77", "jobs": [
+JOBS = {"status": "completed", "attempt": 1, "url": "https://run/77", "jobs": [
     {"name": "Every PR / Static checks", "databaseId": 5, "conclusion": "failure",
      "steps": [{"name": "Kotlin lint", "conclusion": "failure"}]},
     {"name": "Every PR / Unit tests", "databaseId": 6, "conclusion": "cancelled", "steps": []},
@@ -59,10 +59,11 @@ class CiWait(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        gh = os.path.join(self.tmp.name, "gh")
-        with open(gh, "w") as f:
-            f.write(FAKE_GH)
-        os.chmod(gh, 0o755)
+        for name in ("gh", "git"):
+            path = os.path.join(self.tmp.name, name)
+            with open(path, "w") as f:
+                f.write(FAKE_GH)
+            os.chmod(path, 0o755)
         env = {"PATH": self.tmp.name + os.pathsep + os.environ["PATH"], "FAKE_GH_DIR": self.tmp.name}
         self.old = {k: os.environ.get(k) for k in env}
         os.environ.update(env)
@@ -79,6 +80,7 @@ class CiWait(unittest.TestCase):
         for stale in ("seen.json", "calls"):
             if os.path.exists(os.path.join(self.tmp.name, stale)):
                 os.remove(os.path.join(self.tmp.name, stale))
+        script = {"api --jq": [{"out": SHA}], "run view": [{"out": {"status": "completed"}}], **script}
         with open(os.path.join(self.tmp.name, "script.json"), "w") as f:
             json.dump(script, f)
         out, err = io.StringIO(), io.StringIO()
@@ -109,11 +111,17 @@ class CiWait(unittest.TestCase):
         self.assertLess(watch, checks)
         self.assertIn("--exit-status", calls[watch])
 
-    def test_충돌이면_run_을_찾지_않고_2(self):
+    def test_충돌이_네_번_연달아_나오면_run_을_찾지_않고_2(self):
         code, out = self.run_with({"pr view": [{"out": dict(OPEN, mergeable="CONFLICTING")}]})
         self.assertEqual(code, 2)
         self.assertIn("CONFLICTING", out)
+        self.assertEqual(len([c for c in self.calls() if c.startswith("pr view")]), 4)
         self.assertFalse([c for c in self.calls() if c.startswith("run ")])
+
+    def test_충돌을_한_번_읽은_뒤_MERGEABLE_이면_충돌로_보지_않고_기다린다(self):
+        code, _ = self.run_with({"pr view": [{"out": dict(OPEN, mergeable="CONFLICTING")}, {"out": OPEN}],
+                                 "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
 
     def test_mergeable_이_UNKNOWN_이면_다시_묻고_정해진_값으로_간다(self):
         code, _ = self.run_with({"pr view": [{"out": dict(OPEN, mergeable="UNKNOWN")},
@@ -148,25 +156,85 @@ class CiWait(unittest.TestCase):
         self.assertNotIn("\x1b", out)
         self.assertNotIn("Cleaning up", out)
         # CI result 는 다른 job 의 실패를 옮길 뿐이라 로그를 읽지 않는다
-        self.assertEqual([c for c in self.calls() if c.startswith("api ")],
+        self.assertEqual([c for c in self.calls() if c.startswith("api --allow")],
                          ["api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/5/logs"])
 
     # 지킬 것: watch 가 run 이 끝나기 전에 비정상 종료해도 도는 CI 를 "실패"(1)로 보고하지 않는다
-    def test_필수_체크가_아직_없거나_대기_중이면_실패가_아니라_4(self):
+    def test_run_이_끝나도_필수_체크가_상한까지_없거나_대기_중이면_실패가_아니라_4(self):
         for checks in ({"code": 1, "err": "no required checks reported"},
                        {"code": 8, "out": [dict(FAIL[0], bucket="pending")]}):
             with self.subTest(checks=checks):
                 code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}],
-                                           "run watch": [{"code": 1}], "pr checks": [checks]})
+                                           "run watch": [{"code": 1}], "pr checks": [checks]},
+                                          "--appear-timeout", "0")
                 self.assertEqual(code, 4)
                 self.assertIn("판정이 아직 없다", out)
 
+    def test_run_이_끝난_뒤_필수_체크가_없거나_대기_중이다가_붙으면_그_판정을_낸다(self):
+        for checks in ({"code": 1, "err": "no required checks reported"},
+                       {"code": 8, "out": [dict(FAIL[0], bucket="pending")]}):
+            with self.subTest(checks=checks):
+                code, _ = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}], "run watch": [{}],
+                                         "pr checks": [checks, {"out": PASS}]}, "--appear-timeout", "60")
+                self.assertEqual(code, 0)
+
+    def test_watch_가_일찍_끝나도_run_이_돌고_있으면_다시_watch_한다(self):
+        code, _ = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}], "run watch": [{"code": 1}, {}],
+                                 "run view": [{"out": {"status": "in_progress"}}, {"out": {"status": "completed"}}],
+                                 "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
+        self.assertEqual(len([c for c in self.calls() if c.startswith("run watch")]), 2)
+
+    def test_PR_head_가_브랜치_head_에_끝내_못_따라오면_run_을_찾지_않고_9(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "api --jq": [{"out": "b" * 40}]})
+        self.assertEqual(code, 9)
+        self.assertIn("head aaaaaaaa", out)
+        self.assertIn("브랜치 bbbbbbbb", out)
+        self.assertIn("빈 커밋", out)
+        self.assertFalse([c for c in self.calls() if c.startswith("run ")])
+
+    def test_PR_head_가_잠시_뒤_브랜치_head_를_따라오면_기다린다(self):
+        code, _ = self.run_with({"pr view": [{"out": OPEN}], "api --jq": [{"out": "b" * 40}, {"out": SHA}],
+                                 "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
+
+    def test_초록_직전에_PR_head_가_브랜치_head_와_다르면_초록을_내지_않고_9(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "api --jq": [{"out": SHA}, {"out": "b" * 40}],
+                                   "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 9)
+        self.assertNotIn("초록", out)
+
+    def test_PR_브랜치를_체크아웃한_로컬_HEAD_가_다르면_9(self):
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "symbolic-ref --short": [{"out": "work\n"}],
+                                   "rev-parse HEAD": [{"out": "c" * 40 + "\n"}]})
+        self.assertEqual(code, 9)
+        self.assertIn("로컬 cccccccc", out)
+        self.assertIn("밀지 않았으면", out)
+
+    def test_다른_브랜치를_체크아웃했으면_로컬_HEAD_를_대조하지_않는다(self):
+        code, _ = self.run_with({"pr view": [{"out": OPEN}], "symbolic-ref --short": [{"out": "other\n"}],
+                                 "rev-parse HEAD": [{"out": "c" * 40 + "\n"}], "run list": [{"out": RUN}],
+                                 "run watch": [{}], "pr checks": [{"out": PASS}]})
+        self.assertEqual(code, 0)
+
     def test_기다리는_사이_head_가_바뀌면_새_head_를_다시_기다린다(self):
         new = dict(OPEN, headRefOid="b" * 40)
-        code, _ = self.run_with({"pr view": [{"out": OPEN}, {"out": {"headRefOid": "b" * 40}}, {"out": new}],
+        code, _ = self.run_with({"pr view": [{"out": OPEN}, {"out": new}], "api --jq": [{"out": SHA}, {"out": "b" * 40}],
                                  "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]})
         self.assertEqual(code, 0)
         self.assertEqual(len([c for c in self.calls() if c.startswith("run watch")]), 2)
+
+    def test_판정을_기다리는_사이_head_가_바뀌면_상한까지_기다리지_않고_새_head_를_기다린다(self):
+        new = dict(OPEN, headRefOid="b" * 40)
+        code, _ = self.run_with({"pr view": [{"out": OPEN}, {"out": OPEN}, {"out": new}],
+                                 "api --jq": [{"out": SHA}, {"out": "b" * 40}], "run list": [{"out": RUN}],
+                                 "run watch": [{}], "pr checks": [{"out": [dict(PASS[0], bucket="pending")]}] * 3 + [{"out": PASS}]},
+                                "--appear-timeout", "60")
+        self.assertEqual(code, 0)
+        calls = self.calls()
+        watches = [i for i, c in enumerate(calls) if c.startswith("run watch")]
+        self.assertEqual(len(watches), 2)
+        self.assertEqual(len([c for c in calls[watches[0]:watches[1]] if c.startswith("pr checks")]), 1)
 
     def test_gh_가_실패하면_4(self):
         code, out = self.run_with({"pr view": [{"code": 1, "err": "HTTP 502"}]})
@@ -184,7 +252,7 @@ class CiWait(unittest.TestCase):
         return {"author": {"login": login}, "state": state, "submittedAt": at, "commit": {"oid": oid}}
 
     def test_until_approved_는_초록_뒤_head_에_approve_가_생기면_5(self):
-        code, out = self.run_with({"pr view": [self.review_view(), {"out": OPEN}, {"out": OPEN}, self.review_view(),
+        code, out = self.run_with({"pr view": [self.review_view(), {"out": OPEN}, {"out": OPEN}, {"out": OPEN}, self.review_view(),
                                                self.review_view(reviews=[self.review("me", "APPROVED")])],
                                    "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]},
                                   "--until-approved")
