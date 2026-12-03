@@ -181,13 +181,23 @@ class CiWait(unittest.TestCase):
         self.assertEqual([c for c in self.calls() if c.startswith("api --allow")],
                          ["api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/11/logs"])
 
+    def test_결론이_failure_인_job_은_스텝을_몰라도_원인으로_로그를_받는다(self):
+        jobs = dict(CANCELLED_JOBS, jobs=[dict(j, conclusion="failure", steps=[]) if j["databaseId"] == 13 else j
+                                          for j in CANCELLED_JOBS["jobs"]])
+        code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}],
+                                   "run watch": [{"code": 1}], "pr checks": [{"out": FAIL}], "run view": [{"out": jobs}],
+                                   "api --allow-escape-sequences": [{"out": UNIT_LOG}]})
+        self.assertEqual(code, 1)
+        self.assertIn("## Every PR / Static checks — 실패 스텝: (모름)", out)
+        self.assertIn("취소만 당함: Every PR / Integration · render\n", out + "\n")
+        self.assertEqual(len([c for c in self.calls() if c.startswith("api --allow")]), 2)
+
     def test_API_한도면_재설정_시각을_찍고_기다렸다_이어_간다(self):
         code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [RATE_LIMITED, {"out": RUN}],
                                    "api rate_limit": [SPENT], "run watch": [{}], "pr checks": [{"out": PASS}]})
         self.assertEqual(code, 0)
         self.assertIn("API 한도 — core 재설정", out)
 
-    # 지킬 것: watch 가 한도로 죽으면 CI result 가 생기기 전에 판정해 "체크 없음"으로 끝났다
     def test_watch_가_API_한도로_죽으면_체크_없음이_아니라_다시_지켜본다(self):
         code, out = self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}], "api rate_limit": [SPENT],
                                    "run watch": [RATE_LIMITED, {}], "pr checks": [{"out": PASS}]})

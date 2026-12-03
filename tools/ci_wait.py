@@ -127,11 +127,9 @@ def report_failure(run):
     view = gh_json("run", "view", str(run), "--json", "attempt,url,jobs")
     print(f"CI 실패 — run {run} attempt {view['attempt']} · {view['url']}")
     jobs = [j for j in view["jobs"] if j["name"] != REQUIRED]
-    causes = [j for j in jobs if (first_trouble(j) or {}).get("conclusion") == "failure"]
-    if not causes:
-        failed = [j for j in view["jobs"] if j.get("conclusion") == "failure"]
-        causes = [j for j in failed if j["name"] != REQUIRED] or failed
-    victims = [j["name"] for j in jobs if j.get("conclusion") in ("cancelled", "failure") and j not in causes]
+    causes = [j for j in jobs if j.get("conclusion") == "failure" or (first_trouble(j) or {}).get("conclusion") == "failure"]
+    causes = causes or [j for j in view["jobs"] if j.get("conclusion") == "failure"]
+    victims = [j["name"] for j in jobs if j.get("conclusion") == "cancelled" and j not in causes]
     for job in causes:
         steps = [s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure"]
         print(f"\n## {job['name']} — 실패 스텝: {', '.join(steps) or '(모름)'}")
