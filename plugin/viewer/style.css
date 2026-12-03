@@ -5,7 +5,7 @@
 @property --chrome-top { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 :root {
-  /* 떠 있는 캡슐 줄(D-228) — 머리 막대는 없고, 붙는 머리 · 띠는 이 줄 아래에 서며 그 위로는 보드가 캡슐 밑을 지나간다. runtime/board.ts 가 읽는다. */
+  /* 떠 있는 캡슐 줄(D-228) — 붙는 머리 · 띠는 이 줄 아래에 서고, 줄 자리는 흐려지는 띠(.bar)가 덮어 캡슐이 내용과 겹치지 않는다. runtime/board.ts 가 읽는다. */
   --chrome-top: calc(var(--control-xlarge) + var(--space-12));
   --qo-w: 640px;
   --gallery-card-min: 300px;
@@ -124,9 +124,9 @@ body:is(.rail-drawer, :has(#qoCurtain.on)) .bar { background: none; }
    누름은 막지 않는다 — 헤더 칸은 자리가 바뀌지 않아, 보이기 전에 그 자리를 누르면 그 칸을 누른 것이다(패널은 칸이 들어오며 바뀐다). */
 .ws-title { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
 :is(.back, .ws-title).deco-off { opacity: 0 !important; }
-/* 떠 있는 캡슐(D-228) — 뒤로 보드 · 무대가 지나가므로 블러를 쓴다(D-227). 틀(.bar)은 누름을 받지 않고 캡슐만 받는다. */
+/* 떠 있는 캡슐(D-228) — 뒤는 띠가 덮어 지나가는 것이 없으니 블러 없이 반투명 바탕만 둔다(D-227). 틀(.bar)은 누름을 받지 않고 캡슐만 받는다. */
 .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { pointer-events: auto; border-radius: var(--corner-full); background: var(--capsule-bg);
-  -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-2); }
+  box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-2); }
 .bar :is(.rail-toggle, .back):is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0), var(--capsule-bg); }
 @keyframes fade { from { opacity: 0; } }
 
@@ -381,7 +381,7 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 .rail-all.on { background: var(--primary-container); }
 /* 터치 기기에는 호버가 없다 — 누르고 뗀 줄에 호버 바탕이 남지 않게 끈다. */
 @media not ((hover: hover) and (pointer: fine)) {
-  :is(.rt, .rail-open, .rail-all:not(.on)):hover { background: transparent; }
+  .rt:hover, .rail-open:hover, .rail-all:where(:not(.on)):hover { background: transparent; }
 }
 .rail-open:active, .rail-all:active { background: var(--state-pressed); }
 .rail-all.on:active { background: var(--primary-container); box-shadow: inset 0 0 0 100vmax var(--state-pressed); }
@@ -415,7 +415,6 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .bar { --capsule-bg: var(--surface); }
   .rail { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
   .rail { border-color: var(--outline); }

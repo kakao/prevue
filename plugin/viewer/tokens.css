@@ -175,7 +175,7 @@
   --elevation-4: 0 0 0 1px light-dark(#d4d4d400, var(--gray-25)), 0 24px 48px 0 light-dark(#0000003d, #000000);
   /* SVG처럼 box-shadow가 안 닿는 그림에 같은 높이를 준다. */
   --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#0000001a, #00000066)) drop-shadow(0 3px 6px light-dark(#0000001f, #000000cc));
-  /* 떠 있는 크롬(레일 판 · 캡슐 · 서랍)의 반투명 재질(D-227). 블러는 뒤로 콘텐츠가 지나가는 곳에만 쓴다 — 지나가는 것이 없으면 보이지 않고 비용만 든다. */
+  /* 떠 있는 크롬(레일 판 · 캡슐 · 서랍)의 반투명 재질(D-227). 블러는 뒤로 콘텐츠가 지나가는 서랍에만 쓴다 — 지나가는 것이 없으면 보이지 않고 비용만 든다. */
   --material-blur: blur(16px) saturate(180%);
   --material-panel: color-mix(in srgb, var(--surface) 62%, transparent);
   --material-capsule: color-mix(in srgb, var(--surface) 70%, transparent);
