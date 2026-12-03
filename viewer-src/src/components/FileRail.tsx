@@ -10,8 +10,6 @@ import { FileIcon } from './FileIcon';
 import { fit, fontOf, measure } from './fit';
 import { closeGallery } from '../gallery/layer';
 
-// 뷰어 탭(D-54) — 왼쪽 레일의 열린 파일 줄(D-98). 파일 보드가 있으면 하나여도 이 줄이 파일명을 말한다(H4). 열기 · 옮기기 · 닫기는 데몬이 정하고 여기는 그리고 의도만 보낸다.
-// 지금 파일은 글자가 아니라 그 아래 떠 있는 바탕(glider)이 가리키고, 옮기면 바탕이 미끄러진다.
 type Tab = ViewerState['tabs'][number];
 const SHARED_ONCE = 'prevue.sharedOnce';
 const isShared = (sourceSet: string | null | undefined) => Boolean(sourceSet && !sourceSet.startsWith('android'));
@@ -21,30 +19,23 @@ let lastInput: 'key' | 'pointer' = 'pointer';
 addEventListener('keydown', () => { lastInput = 'key'; }, true);
 addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
 
-// 지금 파일이 바뀌면(줄 · 빠른 열기 · 단축키 어느 길이든) · 파일 열기 · 덮개 · Esc · 창을 넓히면 닫힌다.
 const narrow = matchMedia('(max-width: 640px)');
 let setDrawer = (_open: boolean) => {};
 const drawerOpen = () => document.body.classList.contains('rail-drawer');
 export const closeRailDrawer = () => { if (!drawerOpen()) return false; setDrawer(false); return true; };
 
-// 단축키(⇧← ⇧→ · 1~9)가 보는 것은 마지막으로 그린 레일이다.
 let railTabs: Tab[] = [];
-/** `⇧←` `⇧→` — 이웃 탭. 끝에서 멈춘다(돌지 않는다). */
 export function stepTab(d: number) {
   const i = railTabs.findIndex(t => t.active);
   const t = railTabs[Math.max(0, Math.min(railTabs.length - 1, i + d))];
   if (t) { if (t.active) closeGallery(); else post('/viewer/tab', { key: t.key }); }
 }
-/** `1`~`9` — 그 번째 탭. */
 export function jumpTab(n: number) {
   const t = railTabs[n - 1];
   if (t) { if (t.active) closeGallery(); else post('/viewer/tab', { key: t.key }); }
 }
 export const tabCount = () => railTabs.length;
 
-// 레일의 줄임 — 폭은 레일이 정하고(--rail-size, 좁은 창의 서랍도 같다) 줄마다 같다. 이름이 먼저다: 모듈 · 함수 표시는 이름이 남긴 칸을 갖되 MOD_MIN 까지는 지키고
-// 끝을 자른다. 이름은 남은 칸에서 꼬리를 남기고 가운데를 줄인다. 이름 · 표시 · 칸이 그대로인 줄은 건너뛴다.
-// 이름 칸(.rt-name)의 글자와 표시 칸의 max-width 는 잰 뒤에만 정해지므로 React 가 아니라 여기서 쓴다.
 const MOD_MIN = 56;
 function layout(rail: HTMLElement, list: HTMLElement, force = false) {
   const els = [...list.querySelectorAll<HTMLElement>('.rt:not(.leaving)')];
@@ -55,7 +46,6 @@ function layout(rail: HTMLElement, list: HTMLElement, force = false) {
   const key = (el: HTMLElement) => el.dataset.name + '|' + part(el, '.rt-mod').textContent + '|' + rail.clientWidth;
   const dirty = els.filter(el => force || el.dataset.fitted !== key(el));
   if (!dirty.length) return;
-  // 모듈 칸을 0 으로 접고 재면 이름 칸 + 간격이 둘이 나눌 폭이다 — 읽기를 한 번에 몰아 줄마다 레이아웃을 다시 하지 않는다.
   for (const el of dirty) part(el, '.rt-mod').style.maxWidth = '0px';
   const totals = dirty.map(el => part(el, '.rt-name').clientWidth + (part(el, '.rt-mod').textContent ? gap : 0));
   dirty.forEach((el, i) => {
@@ -84,7 +74,6 @@ function RailRow({ tab, leaving, enter, onGone, observe, onPress }: {
   const [entering, setEntering] = useState(enter);
   useLayoutEffect(() => {
     const el = row.current!;
-    // 브라우저 검사가 레일 줄을 값으로 읽는다(tests/viewer/quickopen.mjs).
     hideReactKeys(el);
     observe(el, true);
     let frame = 0;
@@ -108,7 +97,6 @@ function RailRow({ tab, leaving, enter, onGone, observe, onPress }: {
     data-tip={shared ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
     onPointerDown={e => { if (e.button === 0 && !(e.target as Element).closest('.rt-x')) onPress(tab.key, e.currentTarget); }}
     onClick={() => { if (tab.active) { closeRailDrawer(); closeGallery(); } else post('/viewer/tab', { key: tab.key }); }}
-    // 가운데 단추로 닫기 — 브라우저 탭과 같은 손버릇
     onAuxClick={e => { if (e.button === 1) { e.preventDefault(); close(); } }}>
     <FileIcon shared={shared} />
     <span className="rt-name" />
@@ -133,7 +121,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const current = tabs ?? NONE;
   const on = screen !== 'focus';
 
-  // 상태마다 새 배열이 오므로 줄이 실제로 빠지거나 돌아왔을 때만 다시 그린다.
   const seen = useRef(current);
   const [leaving, setLeaving] = useState<Tab[]>([]);
   if (seen.current !== current) {
@@ -145,7 +132,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const gone = (key: string) => setLeaving(rows => rows.filter(t => t.key !== key));
   const order = useRef<string[]>([]);
 
-  // 접고 펴는 것은 단번에 한다 — 화면 전환이 새 화면을 찍는 순간 레이아웃이 끝나 있어야 커지는 그림의 목적지가 움직이지 않는다.
   const shown = useRef(false), activeKey = useRef<string | null>(null);
   const enter = shown.current && on && !reduced.matches && !document.hidden;
 
@@ -239,7 +225,6 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     layout(railEl, list);
     railTabs = tabs;
     const active = tabs.find(t => t.active);
-    // 다른 파일로 옮기면 걷는다 — 안내가 지금 보지 않는 소스 세트를 말하지 않게.
     if (active && isShared(active.sourceSet)) showOnce(SHARED_ONCE, () => phrase('capsule.sharedOnce', { sourceSet: active.sourceSet }));
     else hideOnce(SHARED_ONCE);
     const key = active?.key ?? null;
@@ -260,11 +245,9 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     rows.splice(prev ? rows.findIndex(r => r.tab.key === prev) + 1 : 0, 0, { tab: t, leaving: true });
   }
   const drawn = rows.map(r => r.tab.key);
-  // 그리다 버린 렌더(위의 setLeaving)의 순서로 덮지 않게 커밋한 뒤에 적는다 — 덮으면 떠나는 줄이 맨 위로 옮겨 접힌다.
   useLayoutEffect(() => { order.current = drawn; });
   const body = <>
     <div className="rail-glider instant" id="railGlider" ref={glider} hidden />
-    {/* enter 는 처음 그려지는 줄만 읽는다 — 이미 있는 줄은 그대로다. */}
     {rows.map(({ tab, leaving }) => <RailRow key={tab.key} tab={tab} leaving={leaving} enter={enter} onGone={gone} observe={observe} onPress={onPress} />)}
   </>;
   if (hosts) return <>{place(body, () => null)}<QuickOpenButton host={hosts.open} /></>;

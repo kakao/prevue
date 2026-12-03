@@ -13,12 +13,9 @@ import { activeKey, type ViewerState } from '../state';
 import { closeGallery } from '../gallery/layer';
 import { OpenIcon } from './FileIcon';
 
-// 빠른 열기(D-56 · D-100) — 이 데몬이 열 수 있는 프리뷰 파일을 찾아 탭으로 연다.
-// 목록은 데몬이 갖고(`/preview-files.json`), 매칭 · 순위 · 최근 연 파일은 브라우저의 일이다.
 
-const ROWS = 8, CHANGED = 5;          // 빈 상태 = 최근 바뀐 5 + 최근 연 3 — 결과와 줄 수가 같아 치기 시작해도 팔레트 높이가 거의 그대로다
+const ROWS = 8, CHANGED = 5;
 
-/* ---------- 목록 — 화면을 모르는 셈 ---------- */
 type BestFn = { fn: string; idx: Set<number>; more: number };
 export type SearchRow = { f: FileEntry; m?: FileMatch; fn: BestFn | null };
 type Section = { title?: string; rows: SearchRow[] };
@@ -26,7 +23,6 @@ type Section = { title?: string; rows: SearchRow[] };
 const NO_RECENT: string[] = [];
 const named = (files: PreviewFile[]): FileEntry[] => files.map(f => ({ ...f, name: f.rel.split('/').pop()! }));
 
-/** 검색어가 맞은 함수 중 가장 많이 맞은 것 — 줄에는 이것 하나만 글자로 붙는다(R1). 파일명으로 맞았으면 없다. */
 function bestFn(m?: FileMatch): BestFn | null {
   if (!m || !m.fns.size) return null;
   let best: [string, Set<number>] | null = null;
@@ -34,7 +30,6 @@ function bestFn(m?: FileMatch): BestFn | null {
   return { fn: best![0], idx: best![1], more: m.fns.size - 1 };
 }
 
-/** 지금 보일 줄들 — 빈 상태면 두 섹션(섹션 제목은 사전 키), 치면 점수 순 상위 8줄. */
 function compute(files: FileEntry[] | null, query: string, recent: string[]) {
   const w = query.trim().split(/\s+/).filter(Boolean);
   if (!files) return { sections: [] as Section[], more: 0, empty: !w.length, loading: true };
@@ -43,7 +38,6 @@ function compute(files: FileEntry[] | null, query: string, recent: string[]) {
     const changed = files.slice(0, CHANGED);
     const seen = new Set(changed.map(f => f.path));
     const opened = recent.map(p => byPath.get(p)).filter((f): f is FileEntry => !!f && !seen.has(f.path));
-    // 연 파일이 모자라면 바뀐 파일로 채운다 — 8줄 높이를 지킨다.
     const room = ROWS - changed.length;
     const more = opened.length < room ? files.slice(CHANGED).filter(f => !opened.includes(f)).slice(0, room - opened.length) : [];
     const sections: Section[] = [{ title: 'quickopen.changed', rows: [...changed, ...more].map(f => ({ f, fn: null })) }];
@@ -57,7 +51,6 @@ function compute(files: FileEntry[] | null, query: string, recent: string[]) {
   return { sections: rows.length ? [{ rows }] : [], more: Math.max(0, hits.length - ROWS), empty: false, loading: false };
 }
 
-/** 맞은 글자만 굵게 — 색을 쓰면 줄마다 색이 흩어진다(D6). */
 function Marked({ text, idx }: { text: string; idx?: Set<number> }) {
   if (!idx?.size) return text;
   const runs: Array<[string, boolean]> = [];
@@ -68,34 +61,22 @@ function Marked({ text, idx }: { text: string; idx?: Set<number> }) {
   return runs.map(([run, on], k) => on ? <b key={k}>{run}</b> : run);
 }
 
-// 줄의 시작 — apple.com 빠른 링크의 화살표. 고른 줄에서만 진해진다(R5).
 const ARROW = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4" /></svg>;
 
-// 줄이 다시 그려지면 가만히 있는 포인터 밑에서도 mousemove 가 온다 — 그걸 받으면 치는 동안 고른 줄을 마우스가 빼앗는다. 실제로 움직였을 때만.
-// 좌표는 페이지 어디서든 늘 적어 둔다 — 그래야 패널을 연 직후의 가짜 mousemove 도 "안 움직였다"로 읽힌다.
 let px = -1, py = -1, real = false;
 addEventListener('mousemove', e => { real = e.screenX !== px || e.screenY !== py; px = e.screenX; py = e.screenY; }, true);
 
-/**
- * 검색 상자 — 입력 · 목록 · 안내 줄.
- * 입력은 React 가 값을 갖지 않는다 — 사람이 친 글자도, 브라우저 검사가 넣은 값도 같은 input 이벤트로 온다.
- * 고른 줄(sel)은 쉬는 동안(막 열었고 아무것도 안 했다) -1 이다. ↓ · 입력 · 포인터가 움직이면 생긴다(R5). 그래도 Enter 의 기본값은 첫 줄이다.
- */
-// 뷰어는 상태마다 다시 그린다 — 상자는 받은 것이 바뀔 때만 다시 센다.
 export const FileSearch = memo(function FileSearch({ files, ready, query, sel, recent = NO_RECENT, fieldRef, onQuery, onSelect, onPick, onEscape, onLeave }: {
   files: PreviewFile[] | null;
   ready: boolean;
   query: string;
   sel: number;
-  /** 최근 연 파일의 경로 — 저장소별로 브라우저에만 남는다. */
   recent?: string[];
   fieldRef?: (field: HTMLInputElement | null) => void;
   onQuery(query: string, sel: number): void;
   onSelect(sel: number): void;
   onPick?(row: SearchRow): void;
-  /** 빈 입력에서 Esc. */
   onEscape?(): void;
-  /** 입력이 포커스를 잃었다 — 가는 곳. */
   onLeave?(to: Element | null): void;
 }) {
   const { phrase } = useMessages();
@@ -108,24 +89,20 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   const { sections, more, empty, loading } = useMemo(() => compute(entries, query, recent), [entries, query, recent]);
   const items = useMemo(() => sections.flatMap(s => s.rows), [sections]);
   const at = Math.min(sel, items.length - 1);
-  // 목록이 줄면 고른 줄도 끝으로 당긴다 — 다시 늘어도 옛 자리로 튀지 않는다.
   useLayoutEffect(() => { if (sel > at) onSelect(at); }, [sel, at]);
 
-  // 브라우저 검사에서 값을 직접 넣고 보낸 input 이벤트도 받도록 입력 값은 DOM 이 관리한다.
   useLayoutEffect(() => {
     if (!field) return;
     const input = () => latest.current.onQuery(field.value, field.value.trim() ? 0 : -1);
     field.addEventListener('input', input);
     return () => field.removeEventListener('input', input);
   }, [field]);
-  // 브라우저 검사가 상자의 요소(줄 · 입력 칸)를 값으로 돌려받는다(tests/viewer/quickopen.mjs · preparation.mjs). 줄은 칠 때마다 새로 생긴다.
   useLayoutEffect(() => {
     hideReactKeys(col.current!);
     col.current!.querySelectorAll('*').forEach(hideReactKeys);
     if (at >= 0) list.current!.querySelector(`.qo-row[data-i="${at}"]`)?.scrollIntoView({ block: 'nearest' });
   });
 
-  // 입력 중에는 단축키가 죽으므로(shortcuts.ts) 상자의 키는 여기서 받는다.
   const keydown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -139,15 +116,13 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
       if (row) onPick?.(row);
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      // 지우고, 빈 필드면 물러난다.
       if (e.currentTarget.value) { e.currentTarget.value = ''; onQuery('', -1); } else onEscape?.();
     }
   };
 
-  /** 한 줄 — `→ 파일명 › 맞은 함수  모듈`. 썸네일 · 칩 · 시각 · 열림은 없다(디자인 리뷰 2차: 쉬고 있을 때는 조용하게). */
   const row = (it: SearchRow, i: number) => <div key={it.f.path} className={i === at ? 'qo-row sel' : 'qo-row'} role="option" aria-selected={i === at}
     data-i={i} style={{ '--i': i } as CSSProperties} data-tip={it.f.rel}
-    onMouseDown={e => e.preventDefault()}       // 필드의 포커스를 지킨다
+    onMouseDown={e => e.preventDefault()}
     onMouseMove={() => { if (real && at !== i) onSelect(i); }}
     onClick={() => onPick?.(it)}>
     <span className="qo-arrow">{ARROW}</span>
@@ -161,7 +136,6 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   else if (!items.length) note = empty ? <div className="qo-none">{phrase('quickopen.none')}</div>
     : <div className="qo-none">{phrase('quickopen.noMatch', { q: query.trim() })}<div className="qo-why">{phrase('quickopen.noMatch.why')}</div></div>;
   let i = 0;
-  // 상자의 빈 곳(머리말 · 안내 줄)을 눌러도 입력이 포커스를 지킨다 — 그래야 Esc 가 닫는다.
   return <div className="qo-col" ref={col} onMouseDown={e => { if (e.target !== field) e.preventDefault(); }}>
     <label className="qo-field">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
@@ -183,19 +157,16 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   </div>;
 });
 
-/** 팔레트 — 창 위 가운데에 뜨고, 막은 레일 오른쪽 본문을 가린다(D-100). 여닫는 움직임은 openQuickOpen · closeQuickOpen 이 바깥 요소에 건다. */
 export function QuickOpenPalette({ hosts, children }: { hosts?: { sheet: HTMLElement; curtain: HTMLElement }; children?: ReactNode }) {
   const { place } = useHost(hosts?.sheet);
   return place(children, (ref, body) => <><div className="qo-curtain on" id="qoCurtain" /><div className="qo-sheet on" id="qoSheet" ref={ref}>{body}</div></>);
 }
 
 
-/* ---------- 열림 — 화면에 하나뿐이라 모듈이 갖는다 ---------- */
 export type QuickOpenHosts = { sheet: HTMLElement; curtain: HTMLElement };
 type Search = { open: boolean; files: PreviewFile[] | null; ready: boolean; query: string; sel: number; recent: string[] };
 let search: Search = { open: false, files: null, ready: false, query: '', sel: -1, recent: [] };
 const listeners = new Set<() => void>();
-/** quiet 면 다시 그리지 않는다 — 고르는 동안 최근 연 파일을 적어도 팔레트의 줄이 바뀌지 않는다. */
 function update(next: Partial<Search>, quiet = false) {
   if ((Object.keys(next) as Array<keyof Search>).every(k => search[k] === next[k])) return;
   search = { ...search, ...next };
@@ -208,24 +179,21 @@ let parts: QuickOpenHosts | null = null, field: HTMLInputElement | null = null, 
 let returnTo: HTMLElement | null = null, closeOnDraw = 0, entering = false, settling = false, lastActive: string | null = null;
 let asked = 0;
 
-/* 최근 연 파일 — 저장소별로 브라우저에만 남는다(표시 취향, 데몬은 모른다). */
 const recentSlot = () => 'prevue.recent:' + (store.st?.header.repo || '');
 function readRecent(): string[] { try { return JSON.parse(localStorage.getItem(recentSlot()) || '[]'); } catch { return []; } }
 function remember(path: string | null | undefined, quiet = false) {
   if (!path) return;
   const l = [path, ...readRecent().filter(p => p !== path)].slice(0, 20);
-  try { localStorage.setItem(recentSlot(), JSON.stringify(l)); } catch { /* 기억 못 해도 열기는 된다 */ }
+  try { localStorage.setItem(recentSlot(), JSON.stringify(l)); } catch {}
   update({ recent: l }, quiet);
 }
 
-// 겹친 요청은 마지막 것만 받는다 — 늦게 온 옛 응답이 새 목록을 덮지 않게.
 async function load() {
   const n = ++asked;
   const next = await fetchPreviewFiles().then(d => ({ ready: d.ready, files: d.files }), () => ({ files: [], ready: true }));
   if (n === asked) update(next);
 }
 
-/** opener 는 키보드로 연 자리다 — 그냥 닫으면(Esc · 커튼) 그리로 포커스가 돌아간다. 마우스로 열었으면 null 이다(D-63). */
 export function openQuickOpen(opener: Element | null = null) {
   if (!parts) return;
   if (!search.open) {
@@ -233,7 +201,7 @@ export function openQuickOpen(opener: Element | null = null) {
     entering = true;
     returnTo = opener && opener !== document.body ? opener as HTMLElement : null;
     button?.setAttribute('aria-expanded', 'true');
-    sheet.hidden = false; curtain.hidden = false; sheet.classList.remove('closing');   // 닫히는 중에 다시 열면 흐려 둔 팔레트를 되살린다
+    sheet.hidden = false; curtain.hidden = false; sheet.classList.remove('closing');
     update({ open: true, query: '', sel: -1, recent: readRecent() });
     requestAnimationFrame(() => { if (search.open) { curtain.classList.add('on'); sheet.classList.add('on'); } });
     load();
@@ -241,11 +209,6 @@ export function openQuickOpen(opener: Element | null = null) {
   field?.focus({ preventScroll: true }); field?.select();
 }
 
-/**
- * 닫는다. instant 면 움직임 없이 — 화면 전환(탭 · 작업 공간 나가기)이 같은 프레임에 걷어 간다(D8).
- * back 이면 아무것도 고르지 않고 물러난 것이라 키보드로 연 자리에 포커스를 돌려준다 — 골라서 화면이 바뀌었으면 돌려주지 않는다
- * (돌려주면 다음 Enter 를 그 버튼이 가져가 패널이 다시 열린다).
- */
 export function closeQuickOpen(instant = false, back = false) {
   closeOnDraw = 0;
   if (!search.open || !parts) return;
@@ -253,30 +216,21 @@ export function closeQuickOpen(instant = false, back = false) {
   if (field) { field.value = ''; field.blur(); }
   if (back && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
   returnTo = null;
-  // 검색어는 다음에 열 때 비운다 — 닫히는 팔레트는 흐려지는 동안 보던 줄을 그대로 둔다.
   update({ open: false });
   button?.setAttribute('aria-expanded', 'false');
   curtain.classList.remove('on'); sheet.classList.remove('on');
   if (instant) { sheet.hidden = true; curtain.hidden = true; return; }
-  // 움직임 줄이기에서도 흐려지며 닫힌다 — 줄어드는 움직임만 없다(style.css).
   sheet.classList.add('closing');
   setTimeout(() => { if (!search.open) { sheet.hidden = true; curtain.hidden = true; sheet.classList.remove('closing'); } }, motionMs('--duration-short4'));
 }
 
-/** 목록이 바뀌었다(데몬의 `previewFiles`). 펼쳐져 있으면 다시 받는다 — 닫혀 있으면 다음에 열 때 받는다. */
 export function previewFilesChanged() { if (search.open) load(); }
 
-/** 다음 화면 전환이 팔레트를 걷어 가게 한다. 전환이 오지 않으면(데몬이 답만 하고 끝) 잠시 뒤 스스로 닫는다. */
 function arm() {
   const t = closeOnDraw = performance.now();
   setTimeout(() => { if (closeOnDraw === t) closeQuickOpen(); }, 1500);
 }
 
-/**
- * 연다. 검색어가 함수에 맞은 줄이면 그 함수 묶음의 첫 카드로 간다(R2 — Tab 은 없다, 다른 함수는 더 쳐서 찾는다).
- * 지금 보는 파일이면 그 자리에서 가고(작업 공간이면 나가며 그 카드로 줄어든다), 다른 파일이면 탭으로 연다 —
- * 팔레트는 새 화면을 그리는 그 프레임에 걷힌다(D8).
- */
 async function pick(it: SearchRow, { phrase, daemonText }: Messages) {
   const f = it.f, st = store.st, fn = it.fn ? it.fn.fn : null;
   remember(f.path, true);
@@ -299,7 +253,6 @@ const bindField = (el: HTMLInputElement | null) => { if (el) field = el; else if
 const setQuery = (query: string, sel: number) => update({ query, sel });
 const setSel = (sel: number) => update({ sel });
 const escape = () => closeQuickOpen(false, true);
-// 키보드로 팔레트 밖에 나가도 닫는다 — 막이 레일 · 헤더를 덮지 않아 Tab 으로 닿는다. 입구 단추로 가는 것은 그 단추가 닫는다.
 const leave = (to: Element | null) => { if (search.open && parts && to && !parts.sheet.contains(to) && to !== button) closeQuickOpen(); };
 
 export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: HTMLElement | null }) {
@@ -310,7 +263,6 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
     button = element;
     element.dataset.tip = phrase('rail.open.tip');
     element.setAttribute('aria-label', phrase('rail.open.label'));
-    // e.detail 이 0 이면 키보드로 누른 것이다(Enter · Space) — 그때만 닫을 때 그 버튼으로 돌아온다.
     const click = (e: MouseEvent) => (search.open ? closeQuickOpen(false, true) : openQuickOpen(e.detail === 0 ? element : null));
     element.addEventListener('click', click);
     return () => { element.removeEventListener('click', click); button = null; };
@@ -327,7 +279,6 @@ export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerSta
 
   useLayoutEffect(() => {
     parts = hosts;
-    // 막이 덮지 않는 헤더 · 레일을 눌러도 닫는다 — 바깥 누름이다. 누른 것(레일 탭 등)은 그대로 제 일을 한다.
     const outside = (e: PointerEvent) => {
       const t = e.target as Node;
       if (search.open && !hosts.sheet.contains(t) && !hosts.curtain.contains(t) && !button?.contains(t)) closeQuickOpen();
@@ -348,8 +299,6 @@ export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerSta
     if (closeOnDraw && state.screen !== 'empty') closeQuickOpen(true);
   }, [draw]);
   useLayoutEffect(() => { if (connection === 'lost') closeQuickOpen(true); }, [connection]);
-  // 펼친 뒤 처음 그릴 때만 줄이 계단으로 떠오른다. 움직임 줄이기면 계단 대신 페이드다(style.css).
-  // 펼친 커밋 뒤 같은 틀의 커밋(입력 비우기 · 최근 연 파일)은 걷지 않는다 — 한 프레임이 지난 뒤의 다음 그리기에서 걷는다.
   useLayoutEffect(() => {
     if (entering) {
       hosts.sheet.classList.add('enter');
