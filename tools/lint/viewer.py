@@ -11,6 +11,7 @@ SOURCES = "viewer-src"
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PACKAGES = ("typescript", "stylelint", "eslint", "typescript-eslint", "postcss", "postcss-html")
 RUNNER = SOURCES + "/lint/run.mjs"
+COMMENTS = SOURCES + "/lint/comments.mjs"
 
 
 def _entry(package):
@@ -51,6 +52,18 @@ def check(root=".", deps_problem=node_deps_problem, node="node"):
         return [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
     except (ValueError, KeyError, TypeError) as error:
         raise RuntimeError("뷰어 날값 린트의 출력을 읽지 못했다 — %s" % error)
+
+
+def stale_comments(root, files, node="node"):
+    if not files:
+        return []
+    result = subprocess.run([node, os.path.join(REPO, COMMENTS)] + [os.path.abspath(root)] + list(files), text=True, capture_output=True)
+    if result.returncode:
+        raise RuntimeError("뷰어 주석 린트를 돌리지 못했다\n" + result.stderr.strip())
+    try:
+        return [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError("뷰어 주석 린트의 출력을 읽지 못했다 — %s" % error)
 
 
 if __name__ == "__main__":

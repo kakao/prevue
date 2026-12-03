@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comments  # noqa: E402
 import gradle_jdk  # noqa: E402
 import kotlin_source  # noqa: E402
 import viewer  # noqa: E402
@@ -357,11 +358,9 @@ def repo_files():
     return [p for p in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0") if p and os.path.exists(p)]
 
 
-def changed_lines(base):
-    """기준점(merge-base)에서 작업 트리까지 더하거나 바꾼 줄 {경로: {줄}}. 커밋 안 한 변경 · 새 파일도 넣는다."""
+def diff_lines(base, pathspecs, keep):
     out = {}
-    # 옛 자리도 넣는다 — 새 자리만 주면 옮겨 온 파일이 이름 바뀜이 아니라 새 파일로 잡힌다
-    diff = git("diff", "-M", "-U0", "--no-color", "--no-ext-diff", base, "--", *(ROOTS + OLD_ROOTS))
+    diff = git("diff", "-M", "-U0", "--no-color", "--no-ext-diff", base, "--", *pathspecs)
     path = None
     for ln in diff.splitlines():
         if ln.startswith("+++ "):
@@ -370,11 +369,75 @@ def changed_lines(base):
             m = re.search(r"\+(\d+)(?:,(\d+))?", ln)
             start, count = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
             out.setdefault(path, set()).update(range(start, start + count))
-    for path in git("ls-files", "--others", "--exclude-standard", "--", *ROOTS).splitlines():
-        if in_scope(path):
+    for path in git("ls-files", "--others", "--exclude-standard", "--", *pathspecs).splitlines():
+        if keep(path):
             with open(path, encoding="utf-8") as f:
                 out[path] = set(range(1, f.read().count("\n") + 2))
-    return {p: ls for p, ls in out.items() if in_scope(p)}
+    return {p: ls for p, ls in out.items() if keep(p)}
+
+
+def changed_lines(base):
+    """기준점(merge-base)에서 작업 트리까지 더하거나 바꾼 줄 {경로: {줄}}. 커밋 안 한 변경 · 새 파일도 넣는다."""
+    # 옛 자리도 넣는다 — 새 자리만 주면 옮겨 온 파일이 이름 바뀜이 아니라 새 파일로 잡힌다
+    return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
+
+
+SCRIPT_PATHS = ("plugin/bin", "plugin/cli")
+VIEWER_PATH = "viewer-src"
+VIEWER_SKIPPED = ("viewer-src/node_modules/", "viewer-src/storybook-static/")
+
+
+def script_file(path):
+    return re.fullmatch(r"plugin/bin/[^/]+|plugin/cli/[^/]+\.py", path) is not None
+
+
+def viewer_file(path):
+    return (path.startswith(VIEWER_PATH + "/") and not path.startswith(VIEWER_SKIPPED)
+            and path.endswith((".ts", ".tsx", ".mjs", ".js", ".css")) and not path.endswith(".d.ts"))
+
+
+def kotlin_file(path):
+    return path.endswith(".kt") and path.startswith(ROOTS + TEST_ROOTS)
+
+
+def touched_files(base):
+    pathspecs = ROOTS + TEST_ROOTS + (VIEWER_PATH,)
+    out = set()
+    for ln in git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
+        parts = ln.split("\t")
+        if parts[0] in ("A", "M", "T") or parts[0].startswith("R") and parts[0] != "R100":
+            out.add(parts[-1])
+    out.update(git("ls-files", "--others", "--exclude-standard", "--", *pathspecs).splitlines())
+    return sorted(p for p in out if os.path.exists(p) and (kotlin_file(p) or viewer_file(p)))
+
+
+def stale_comments(touched, new):
+    found = []
+    for path in (p for p in touched if kotlin_file(p)):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        skip = {f.line for f in new if f.path == path}
+        found.extend(Finding(path, line, "comment/stale", comments.STALE_ADVICE) for line in comments.kotlin_stale(text, skip))
+    try:
+        found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p)]))
+    except RuntimeError as error:
+        raise Unrunnable(str(error)) from error
+    return found
+
+
+def new_script_comments(base):
+    found = []
+    for path, lines in sorted(diff_lines(base, SCRIPT_PATHS, script_file).items()):
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        try:
+            hits = comments.new_script_comments(path, text, lines, git("show", "%s:%s" % (base, path), check=False))
+        except ValueError as error:
+            raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
+        found.extend(Finding(path, line, "comment/new", comments.NEW_ADVICE) for line in hits)
+    return found
 
 
 def comment_texts(text):
@@ -455,7 +518,10 @@ def main(argv):
 
     changed = changed_lines(base)
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *(ROOTS + OLD_ROOTS)))
-    findings.extend(new_comments(srcs, changed, lambda path: git("show", "%s:%s" % (base, moved.get(path, path)), check=False)))
+    new = new_comments(srcs, changed, lambda path: git("show", "%s:%s" % (base, moved.get(path, path)), check=False))
+    findings.extend(new)
+    findings.extend(stale_comments(touched_files(base), new))
+    findings.extend(new_script_comments(base))
 
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))
