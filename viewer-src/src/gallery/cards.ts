@@ -39,6 +39,26 @@ export function previewNames(functions: string[], stem: string): string[] {
   return [...new Set(functions.map(fn => shortName(fn, stem)))].filter(n => n !== title && n !== stem);
 }
 
+function linesOf(text: string, room: number, width: (s: string) => number) {
+  let lines = 1, used = 0;
+  for (const word of text.split(' ')) {
+    const w = width(word), gap = used ? width(' ') : 0;
+    if (used && used + gap + w <= room) { used += gap + w; continue; }
+    if (used) lines++;
+    lines += Math.max(0, Math.ceil(w / room) - 1);
+    used = w > room ? w % room || room : w;
+  }
+  return lines;
+}
+
+export function foldNames(names: string[], lines: number, room: number, width: (s: string) => number): string {
+  for (let k = names.length; k >= 1; k--) {
+    const s = names.slice(0, k).join(', ') + (k < names.length ? ` +${names.length - k}` : '');
+    if (linesOf(s, room, width) <= lines) return s;
+  }
+  return names[0] + (names.length > 1 ? ` +${names.length - 1}` : '');
+}
+
 export function majorityModule(modules: string[]): string | null {
   const n = new Map<string, number>();
   for (const m of modules) n.set(m, (n.get(m) ?? 0) + 1);

@@ -9,6 +9,7 @@ Only changes users can see go here.
 ## [Unreleased]
 
 - **Gallery cards are picture tiles grouped by package** — files sharing a package sit under one heading (one-file packages gather in Other at the end), each card names its previews under the file name, the preview count and Outdated are written after the name instead of sitting on the picture, and a card that couldn't draw shows why.
+- **The opened gallery sheet matches the cards and has a visible close button** — a × sits in its top-right corner, the preview count follows the name, every preview name is listed (folded after three lines), the sheet stays one and a half times the card on wide windows, and opening it with the mouse no longer rings View on board.
 
 ## [0.25.0] — 2026-12-03
 
