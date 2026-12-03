@@ -24,12 +24,12 @@ internal class BrowserPointing(
     private val chosen = HashMap<String, String>()
 
     suspend fun point(fileName: String, line: Int, at: Pointed): PointResult {
-        val r = status.resolveFile(fileName)
-        val path = core.onLine { remembered(fileName, r) } ?: when (r) {
-            is FileMatch.Path -> r.path
+        val match = status.resolveFile(fileName)
+        val path = core.onLine { remembered(fileName, match) } ?: when (match) {
+            is FileMatch.Path -> match.path
             is FileMatch.Ambiguous -> return core.onLine {
                 pending = at
-                core.showChoice(PathChoice(fileName, line, r.candidates, status.module().repo))
+                core.showChoice(PathChoice(fileName, line, match.candidates, status.module().repo))
                 PointResult.NeedChoice
             }
             FileMatch.Unknown -> return PointResult.Unknown(phrase("point.unindexed", "file" to fileName, "line" to line))
@@ -54,9 +54,9 @@ internal class BrowserPointing(
         return core.treeUrl()
     }
 
-    private fun remembered(fileName: String, r: FileMatch): String? {
+    private fun remembered(fileName: String, match: FileMatch): String? {
         val path = chosen[fileName] ?: return null
-        if (r is FileMatch.Ambiguous && path in r.candidates) return path
+        if (match is FileMatch.Ambiguous && path in match.candidates) return path
         chosen.remove(fileName)
         return null
     }
