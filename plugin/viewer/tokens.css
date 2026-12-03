@@ -52,6 +52,7 @@
   --size-13: 13px;
   --size-14: 14px;
   --size-16: 16px;
+  --size-18: 18px;
   --size-20: 20px;
   --size-32: 32px;
   --size-40: 40px;
@@ -81,13 +82,17 @@
   --surface-container-high: light-dark(var(--gray-black-6), var(--gray-white-10));
   --state-hover: light-dark(var(--gray-black-5), var(--gray-white-5));
   --state-pressed: light-dark(var(--gray-black-10), var(--gray-white-15));
-  --skeleton-sheen: light-dark(var(--gray-black-5), var(--gray-white-5));
+  --skeleton: light-dark(#d4d4d4, var(--gray-35));
   --primary-container: light-dark(var(--gray-black-8), var(--gray-white-10));
   --on-surface: light-dark(var(--gray-0), var(--gray-100));
+  --on-primary-variant: light-dark(#bfbfbf, #505050);
+  --state-hover-on-primary: light-dark(#ffffff14, #11111114);
+  --state-pressed-on-primary: light-dark(#ffffff24, #11111124);
   --on-surface-variant: light-dark(var(--gray-30), var(--gray-70));
   /* outline은 입력 · 버튼처럼 경계가 보여야 하는 테두리라 3:1을 넘긴다. 구분선은 outline-variant(장식이라 대비 면제). */
   --outline: light-dark(var(--gray-55), var(--gray-50));
   --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));
+  --outline-emphasized: light-dark(#d4d4d4, var(--gray-35));
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
   --primary: light-dark(var(--gray-10), var(--gray-95));
   --on-primary: light-dark(var(--gray-100), var(--gray-5));
@@ -105,6 +110,10 @@
   --live: var(--pick);
   --error: light-dark(var(--red-light-45), var(--red-dark-80));
   --error-container: light-dark(var(--red-light-95), var(--red-dark-75-alpha-24));
+  --error-muted: light-dark(#ffc4be, var(--red-dark-75-alpha-24));
+  --on-error-muted: light-dark(#76000c, var(--red-dark-80));
+  --error-solid: light-dark(#aa071e, #e3193b);
+  --on-error-solid: #ffffff;
   --on-error: light-dark(var(--gray-100), var(--gray-5));
   --warning: light-dark(var(--yellow-light-45), var(--yellow-light-80));
   --success: light-dark(var(--green-light-45), var(--green-light-75));
@@ -114,6 +123,7 @@
   --type-display: var(--weight-medium) var(--size-40)/1.375 var(--font-sans);
   --type-title-large: var(--weight-semibold) var(--size-32)/1.5 var(--font-sans);
   --type-title-medium: var(--weight-semibold) var(--size-20)/1.625 var(--font-sans);
+  --type-heading: var(--weight-semibold) var(--size-18)/1.4118 var(--font-sans);
   --type-title-small: var(--weight-semibold) var(--size-16)/1.5 var(--font-sans);
   --type-body-large: var(--weight-regular) var(--size-16)/1.5 var(--font-sans);
   --type-body-medium: var(--weight-regular) var(--size-14)/var(--leading-20) var(--font-sans);
@@ -173,6 +183,7 @@
   --easing-standard: cubic-bezier(.24, 1, .4, 1);
   --easing-decelerate: cubic-bezier(.24, 1, .4, 1);
   --easing-accelerate: cubic-bezier(.3, 0, .6, .6);
+  --easing-skeleton: steps(10, jump-none);
   --easing-loop: cubic-bezier(.6, 0, .2, 1);
   /* 넘침 없는 임계 감쇠 스프링(ζ=1) — 떠 있는 카드가 자리와 높이를 한 덩어리로 옮긴다. cubic-bezier 로는 꼬리가 길게 끌리는 모양이 안 나와 linear() 로 적는다. */
   --easing-spring: linear(0, 0.056, 0.177, 0.316, 0.450, 0.567, 0.666, 0.745, 0.808, 0.856, 0.893, 0.921, 0.942, 0.958, 0.969, 0.978, 0.984, 0.988, 0.992, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 0.999, 0.999, 1);
