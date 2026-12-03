@@ -153,7 +153,7 @@ body.ws .app { flex-shrink: 0; }
 .pop .settle:empty { display: none; }
 .pop .timing { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-16); margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--outline-variant); }
 .pop .timing:empty { display: none; }
-.pop .timing span { color: var(--on-surface-variant); }
+.pop .timing span { color: var(--on-surface-variant); white-space: nowrap; }
 .pop .timing b { font-weight: var(--weight-medium); text-align: right; }
 .pop .timing .over { color: var(--warning); }
 .pop .where { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--outline-variant); color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
