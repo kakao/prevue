@@ -598,8 +598,8 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-tree-panel > .pc-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .pc-tree { margin: 0; padding: 0; list-style: none; }
 .pc-group { position: relative; margin: 0; padding: 0; list-style: none; --pc-in: var(--space-16); }
-.pc-group .pc-group { --pc-in: calc(var(--space-16) * 2); }
-.pc-group .pc-group .pc-group { --pc-in: calc(var(--space-16) * 3); }
+.pc-group .pc-group { --pc-in: var(--space-32); }
+.pc-group .pc-group .pc-group { --pc-in: var(--space-48); }
 .pc-group::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--pc-in); width: 1px; background: var(--outline-emphasized); pointer-events: none; }
 .pc-row { display: flex; align-items: center; height: var(--control-medium); margin-bottom: var(--space-2); border-radius: var(--corner-medium); color: var(--on-surface);
           transition: background var(--duration-short3) var(--easing-standard); }
