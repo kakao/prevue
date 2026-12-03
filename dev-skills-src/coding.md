@@ -15,18 +15,16 @@
 
 ## 검증
 
-저장소 루트에서 각 명령을 따로 실행한다.
+저장소 루트에서 아래 네 스크립트를 하나씩 실행한다. 로컬 검증은 이것뿐이다.
 
 - `sh tools/lint.sh` (릴리즈 PR은 `--base origin/main`)
 - `sh tools/unit-test.sh`
 - `sh tools/gen-agents.sh --check`
 - `sh tools/gen-viewer.sh --check`
 
-`plugin/viewer` · `viewer-src` · `tests/viewer`가 바뀌면 브라우저 검사도 실행한다.
+통합 테스트(`:daemon:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다.
 
-`viewer_url=$(python3 tools/viewer-up.py) && node tools/viewer-check.mjs "$viewer_url" --ref origin/develop`
-
-실패 원인을 고치고 해당 명령을 다시 실행한다. 브라우저 검사가 develop에서도 실패하면 원인을 기록 파일과 PR에 남긴다. 리뷰 전에는 해당 명령을 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
+실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 네 스크립트를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
 
 ### 린트
 
