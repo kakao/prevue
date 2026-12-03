@@ -1,4 +1,4 @@
-"""뷰어 날값 린트(D-96 · D-97)를 부르는 입구 — 판정은 viewer-src 의 Stylelint · ESLint(viewer-src/lint)가 한다."""
+"""뷰어 날값 린트(D-96 · D-97)의 입구 — node 의존을 판정하고 린트를 불러 위반을 돌려준다."""
 
 import json
 import os

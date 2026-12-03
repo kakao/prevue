@@ -5,6 +5,7 @@ import stylelint from 'stylelint';
 import { ESLint } from 'eslint';
 import { stylelintConfig } from '../stylelint.config.mjs';
 import { sources } from './files.mjs';
+import { directiveProblems } from './eslint-plugin.mjs';
 
 const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NEW_VALUE = '새 값이 필요하면 tokens.css 와 Storybook 재료/Tokens(viewer-src/stories/Tokens.stories.tsx)를 같은 PR 에서 고친다. 색 역할이면 tests/viewer/contrast-pairs.json 도';
@@ -22,7 +23,8 @@ const ADVICE = {
   'viewer/image-src': ['JSX의 이미지 src', '#shot 은 작업 공간에서 갱신하고, 보드 카드 그림은 swapImage 로 교체한다'],
   'viewer/art-token': ['크롬의 그림 토큰', '크롬은 역할 이름만 쓴다. 그림이면 /* 그림 시작 … */ ~ /* 그림 끝 */ 안에 둔다'],
   'viewer/needless-disable': ['쓰이지 않는 예외 주석', '가리키는 위반이 없다 — 지운다'],
-  'viewer/disable-reason': ['이유 없는 예외 주석', '-- 뒤에 이유를 적는다'],
+  'viewer/disable-reason': ['이유 없는 예외 주석', '규칙 이름과 -- 뒤에 이유를 적는다'],
+  'viewer/inline-config': ['인라인 ESLint 설정', '규칙을 주석으로 끄거나 바꾸지 않는다 — 그 줄에 eslint-disable-next-line <규칙> -- <이유>'],
 };
 const STOCK = {
   'color-no-hex': 'viewer/raw-color',
@@ -72,8 +74,15 @@ async function styleFindings(dir, files) {
   return out;
 }
 
+const UNUSED_DIRECTIVE = /^Unused eslint-(?:disable|enable) directive/;
+
 export function scriptFinding(message) {
+  if (message.ruleId === null && !UNUSED_DIRECTIVE.test(message.message)) return null;
   return [message.line, message.ruleId ?? 'viewer/needless-disable', message.message];
+}
+
+export function directiveFindings(file) {
+  return directiveProblems(fs.readFileSync(file, 'utf8'), file).map(p => [file, p.line, p.rule, p.evidence]);
 }
 
 export function scriptLinter(dir = HERE) {
@@ -86,11 +95,11 @@ async function scriptFindings(dir, files) {
   const out = [];
   for (const result of await eslint.lintFiles(files)) {
     for (const message of result.messages) {
-      if (message.fatal || (message.ruleId === null && !/^Unused eslint-disable/.test(message.message))) {
-        throw new Unrunnable(`ESLint 가 ${result.filePath} 를 읽지 못했다 — ${message.line}행 ${message.message}`);
-      }
-      out.push([result.filePath, ...scriptFinding(message)]);
+      const finding = !message.fatal && scriptFinding(message);
+      if (!finding) throw new Unrunnable(`ESLint 가 ${result.filePath} 를 읽지 못했다 — ${message.line}행 ${message.message}`);
+      out.push([result.filePath, ...finding]);
     }
+    out.push(...directiveFindings(result.filePath));
   }
   return out;
 }
@@ -109,7 +118,7 @@ export async function check(root) {
     .sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line || a.rule.localeCompare(b.rule));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   try {
     process.stdout.write(JSON.stringify(await check(path.resolve(process.argv[2] ?? path.dirname(HERE)))));
   } catch (error) {

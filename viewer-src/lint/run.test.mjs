@@ -18,8 +18,8 @@ function tree(files) {
   return root;
 }
 
-function run(root) {
-  const result = spawnSync(process.execPath, [RUN, root], { encoding: 'utf8' });
+function run(root, runner = RUN) {
+  const result = spawnSync(process.execPath, [runner, root], { encoding: 'utf8' });
   return { code: result.status, findings: result.status === 0 ? JSON.parse(result.stdout) : null, stderr: result.stderr };
 }
 
@@ -65,4 +65,18 @@ test('읽지 못하면 위반이 아니라 검사를 못 한 것이다', () => {
     assert.ok(stderr.trim(), JSON.stringify(files));
   }
   assert.equal(run(tree({ 'other/a.css': '' })).code, 2);
+});
+
+test('심링크 경로로 불러도 돈다', () => {
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'viewer-lint-')), 'lint');
+  fs.symlinkSync(path.dirname(RUN), link);
+  const { code, findings } = run(tree({ 'viewer-src/static/a.css': '.a { padding: 12px; }\n' }), path.join(link, 'run.mjs'));
+  assert.equal(code, 0);
+  assert.deepEqual(findings.map(f => f.rule), ['viewer/raw-space']);
+});
+
+test('주석으로 끈 규칙도 위반이다', () => {
+  const { code, findings } = run(tree({ 'viewer-src/src/a.ts': '/* eslint viewer/raw-color: "off" */\nel.style.color = "red";\n' }));
+  assert.equal(code, 0);
+  assert.deepEqual(findings.map(f => [f.line, f.rule]), [[1, 'viewer/inline-config']]);
 });

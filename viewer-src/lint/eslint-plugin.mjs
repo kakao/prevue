@@ -281,26 +281,27 @@ function rule(name) {
   };
 }
 
-const disableReason = {
-  meta: { type: 'problem', schema: [], messages: { missing: 'eslint-disable 주석에 이유(-- 이유)가 없다' } },
-  create(context) {
-    return {
-      Program() {
-        for (const comment of context.sourceCode.getAllComments()) {
-          if (/^\s*eslint-disable(?:-next-line|-line)?(?:\s|$)/.test(comment.value) && !/\s--\s*\S/.test(comment.value)) {
-            context.report({ loc: comment.loc, messageId: 'missing' });
-          }
-        }
-      },
-    };
-  },
-};
+export function directiveProblems(text, filename) {
+  const html = filename.endsWith('.html');
+  const { ast } = tseslint.parser.parseForESLint(html ? scriptsOnly(text) : text, { filePath: html ? filename + '.js' : filename, comment: true, range: true, loc: true });
+  return ast.comments.flatMap(comment => {
+    const body = comment.value.trim();
+    const directive = /^eslint-(?:disable|enable)(?:-next-line|-line)?(?:\s|$)/.exec(body);
+    if (/^eslint(?:-env)?\s/.test(body) || /^(?:global|globals|exported)\s/.test(body)) {
+      return [{ line: comment.loc.start.line, rule: 'viewer/inline-config', evidence: body }];
+    }
+    if (!directive || directive[0].startsWith('eslint-enable')) return [];
+    const [rules, reason] = body.slice(directive[0].length).split(/\s--\s*/);
+    if (!rules.trim() || !reason?.trim()) return [{ line: comment.loc.start.line, rule: 'viewer/disable-reason', evidence: body }];
+    return [];
+  });
+}
 
 export const RULES = ['raw-color', 'raw-type', 'raw-corner', 'raw-shadow', 'raw-motion', 'raw-space', 'primitive', 'art-token',
   'scene-import', 'preparation-css-import', 'strings-import', 'image-src'];
 
 export default {
   meta: { name: 'viewer' },
-  rules: { ...Object.fromEntries(RULES.map(name => [name, rule(name)])), 'disable-reason': disableReason },
+  rules: Object.fromEntries(RULES.map(name => [name, rule(name)])),
   htmlParser,
 };

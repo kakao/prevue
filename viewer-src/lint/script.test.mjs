@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { directiveProblems } from './eslint-plugin.mjs';
 import { scriptFinding, scriptLinter } from './run.mjs';
 
 const eslint = scriptLinter();
@@ -143,6 +144,19 @@ describe('예외 주석', () => {
 
   test('쓰이지 않거나 이유가 없는 예외는 실패다', async () => {
     assert.deepEqual(await js('// eslint-disable-next-line viewer/raw-color -- 데이터\nconst a = 1;'), ['viewer/needless-disable']);
-    assert.deepEqual(await js("// eslint-disable-next-line viewer/raw-color\nel.style.color = 'red';"), ['viewer/disable-reason']);
+    assert.deepEqual(await js('/* eslint-disable viewer/raw-color -- 데이터 */\nconst a = 1;\n/* eslint-enable viewer/raw-color */\n/* eslint-enable viewer/raw-color */'),
+      ['viewer/needless-disable', 'viewer/needless-disable']);
+    const rules = text => directiveProblems(text, 'a.ts').map(p => p.rule);
+    assert.deepEqual(rules("// eslint-disable-next-line viewer/raw-color\nel.style.color = 'red';"), ['viewer/disable-reason']);
+    assert.deepEqual(rules("// eslint-disable-next-line -- 다 끈다\nel.style.color = 'red';"), ['viewer/disable-reason']);
+    assert.deepEqual(rules("// eslint-disable-next-line viewer/raw-color -- 데이터\nel.style.color = 'red';"), []);
+  });
+
+  test('주석으로 규칙을 끄거나 바꾸지 못한다', async () => {
+    const rules = (text, file = 'a.ts') => directiveProblems(text, file).map(p => p.rule);
+    assert.deepEqual(rules('/* eslint viewer/raw-color: "off" */\nel.style.color = "red";'), ['viewer/inline-config']);
+    assert.deepEqual(rules('<script>\n/* eslint viewer/raw-color: "off" */\n</script>', 'a.html'), ['viewer/inline-config']);
+    assert.deepEqual(rules("/* eslint-disable viewer/disable-reason */\n// eslint-disable-line viewer/raw-color\nconst a = 1;"), ['viewer/disable-reason', 'viewer/disable-reason']);
+    assert.deepEqual(rules("const s = '/* eslint viewer/raw-color: off */';"), []);
   });
 });

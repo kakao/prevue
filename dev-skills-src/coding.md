@@ -32,7 +32,7 @@
 - **1 위반.** 출력의 조언대로 고친다. 거짓 양성으로 보이거나 변경 범위 밖에서 위반이 나면 사용자에게 묻는다.
 - **2 실행 실패.** 출력에 나온 원인을 해결한 뒤 다시 실행한다.
 
-린트 규칙을 추가하거나 바꿀 때는 심은 위반도 함께 갱신한다 — Kotlin · 입구는 `tests/lint`, 뷰어 날값(Stylelint · ESLint 로컬 플러그인)은 `viewer-src/lint/*.test.mjs`다. 뷰어 날값을 데이터라서 그대로 둘 때는 그 줄에 `stylelint-disable-next-line` · `eslint-disable-next-line <규칙> -- <이유>`를 단다. 이유가 없거나 가리키는 위반이 사라진 예외는 린트가 실패시킨다.
+린트 규칙을 추가하거나 바꿀 때는 심은 위반도 함께 갱신한다 — Kotlin · 입구는 `tests/lint`, 뷰어 날값(Stylelint · ESLint 로컬 플러그인)은 `viewer-src/lint/*.test.mjs`다. 뷰어 날값을 데이터라서 그대로 둘 때는 그 줄에 `stylelint-disable-next-line <규칙> -- <이유>` · `eslint-disable-next-line <규칙> -- <이유>`를 단다.
 
 ## 코멘트 컨벤션
 
