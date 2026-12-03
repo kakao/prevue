@@ -96,10 +96,10 @@ body.ws .app-t, body.ws .brand-name { display: none; }
 /* 여기서 .app 은 아이콘 하나뿐이다 — 줄어들면 아이콘이 칸 밖으로 넘쳐 뒤로 버튼을 덮는다. 줄이는 것은 뒤로 버튼의 파일 이름이다. */
 body.ws .app { flex-shrink: 0; }
 .back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-large); padding: 0 var(--space-12) 0 var(--space-6); border: 0; border-radius: var(--corner-medium);
-        background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
+        background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
         transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
                     opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.back:hover { color: var(--on-surface); background: var(--state-hover); }
+.back:hover { background: var(--state-hover); }
 .back svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 /* 이 장의 이름 두 줄(D-63) — 위 프리뷰 이름 14 굵게, 아래 함수 이름 12 회색(창 제목 + 부제). 이름이 없으면 함수 이름 한 줄.
@@ -248,16 +248,16 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 .zoom { position: relative; display: flex; align-items: center; }
 .zoom > button { display: inline-grid; place-items: center; height: var(--control-xlarge); min-width: var(--control-xlarge); padding: 0 var(--space-12); border: 0; border-radius: 0;
-                 background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
+                 background: transparent; color: var(--on-surface); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
                  cursor: pointer; transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard),
                  max-width var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.zoom > button:hover { color: var(--on-surface); background: var(--state-hover); }
+.zoom > button:hover { background: var(--state-hover); }
 .zoom > button svg { width: var(--icon-large); height: var(--icon-large); }
 .zoom > button:not(:first-child) { border-left: 1px solid var(--outline-variant); }
 #zoomOutBtn, #zoomInBtn { padding: 0; }
 #zoomOutBtn { border-start-start-radius: var(--corner-small); border-end-start-radius: var(--corner-small); }
 .zoom .z-fit, .zoom.at-fit #zoomInBtn { border-start-end-radius: var(--corner-small); border-end-end-radius: var(--corner-small); }
-.zoom .z-pct { min-width: calc(var(--control-xlarge) + var(--space-16)); color: var(--on-surface); }
+.zoom .z-pct { min-width: calc(var(--control-xlarge) + var(--space-16)); }
 .zoom .z-fit { max-width: 96px; overflow: hidden; }
 .zoom.at-fit .z-fit { max-width: 0; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .zoom-menu { position: absolute; bottom: calc(100% + var(--space-12)); right: calc(var(--space-6) * -1); z-index: 2; display: flex; flex-direction: column; gap: var(--space-2); min-width: 150px; padding: var(--space-4); border-radius: var(--corner-large);
@@ -302,9 +302,9 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 
 .icon-btn { display: inline-grid; place-items: center; width: var(--control-large); height: var(--control-large); padding: 0; border: 0; border-radius: var(--corner-medium);
-            background: transparent; color: var(--on-surface-variant); font: var(--type-label-large); cursor: pointer;
+            background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.icon-btn:hover, .icon-btn[aria-expanded="true"] { color: var(--on-surface); background: var(--state-hover); }
+.icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--state-hover); }
 .icon-btn svg { width: var(--icon-medium); height: var(--icon-medium); }
 .bar .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; pointer-events: none;
             opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
@@ -346,14 +346,16 @@ body.rail-on { --rail-w: var(--rail-size); }
 .rt.leaving { pointer-events: none; }
 .rail-open { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-medium); margin-top: var(--space-4); padding: 0 var(--space-8);
              border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-body-medium); white-space: nowrap; text-align: left; cursor: pointer;
-             transition: background var(--duration-short3) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+             transition: background var(--duration-short3) var(--easing-standard); }
 .rail-open:hover, .rail-open[aria-expanded="true"] { background: var(--state-hover); }
 .rail-open-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rail-all { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-medium); margin-bottom: var(--space-12); padding: 0 var(--space-8);
             border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-body-medium); white-space: nowrap; text-align: left; cursor: pointer;
-            transition: background var(--duration-short3) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+            transition: background var(--duration-short3) var(--easing-standard); }
 .rail-all:hover { background: var(--state-hover); }
 .rail-all.on { background: var(--primary-container); }
+.rail-open:active, .rail-all:active { background: var(--state-pressed); }
+.rail-all.on:active { background: var(--primary-container); box-shadow: inset 0 0 0 100vmax var(--state-pressed); }
 .rail-all-n { color: var(--on-surface-variant); font: var(--type-label-small); }
 .rail-all:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .rail-open kbd { display: inline; min-width: 0; height: auto; background: transparent; padding: 0 var(--space-4); border: 1px solid var(--outline-variant); border-radius: var(--corner-small); color: var(--on-surface-variant); font: var(--type-code-small); }
@@ -588,18 +590,21 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-preview:hover { background: var(--state-hover); color: var(--on-surface); }
 
 .pc-panel { margin: 0; padding: var(--space-4); border-radius: var(--corner-medium); background: var(--surface); }
-/* 트리 — 6줄 × 24px 고정. 노드를 옮겨도 트리 칸과 그 아래 설명 패널이 제자리에 있고, 넘치면 안에서 스크롤한다. */
-.pc-tree-panel { height: calc(var(--control-small) * 6 + var(--space-8)); }
+.pc-tree-panel { height: calc((var(--control-medium) + var(--space-2)) * 6 + var(--space-8)); }
 .pc-tree-panel > .pc-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .pc-tree { margin: 0; padding: 0; list-style: none; }
-.pc-group { margin: 0 0 0 var(--space-12); padding: 0 0 0 var(--space-8); border-left: 1px solid var(--outline-variant); list-style: none; }
-.pc-row { display: flex; align-items: center; height: var(--control-small); border-radius: var(--corner-medium); color: var(--on-surface-variant);
-          transition: background var(--duration-short3) var(--easing-standard), color var(--duration-short3) var(--easing-standard); }
-.pc-row:hover { background: var(--state-hover); color: var(--on-surface); }
+.pc-group { position: relative; margin: 0; padding: 0; list-style: none; --pc-in: var(--space-16); }
+.pc-group .pc-group { --pc-in: var(--space-32); }
+.pc-group .pc-group .pc-group { --pc-in: var(--space-48); }
+.pc-group::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--pc-in); width: 1px; background: var(--outline-emphasized); pointer-events: none; }
+.pc-row { display: flex; align-items: center; height: var(--control-medium); margin-bottom: var(--space-2); border-radius: var(--corner-medium); color: var(--on-surface);
+          transition: background var(--duration-short3) var(--easing-standard); }
+.pc-row:hover { background: var(--state-hover); }
 /* 가리킨 노드는 그림 위 박스와 같은 파랑 바탕이라 "지금 고른 그것"으로 이어 읽힌다. */
-.pc-node.here > .pc-row { background: var(--pick-container); color: var(--on-surface); }
-.pc-pick { flex: 1; min-width: 0; height: var(--control-small); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium); background: transparent; color: inherit; font: var(--type-label-small); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-node.here > .pc-row .pc-pick { font: var(--type-label-medium); }
+.pc-node.here > .pc-row { background: var(--pick-container); }
+.pc-node.here > .pc-row:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover); }
+.pc-pick { flex: 1; min-width: 0; height: var(--control-medium); padding: 0 var(--space-8); border: 0; border-radius: var(--corner-medium); background: transparent; color: inherit; font: var(--type-body-medium); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-group .pc-pick { padding-left: calc(var(--space-8) + var(--pc-in)); }
 .pc-unfold, .pc-foldout { display: grid; }
 .pc-unfold > ul, .pc-foldout > ul { min-height: 0; overflow: hidden; }
 .pc-unfold { animation: pc-unfold var(--duration-medium2) var(--easing-decelerate); }
@@ -933,6 +938,6 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .orientation-pick .zoom-menu { min-width: var(--dock-slider-w); }
 .orientation-pick .zoom-menu button { justify-content: flex-start; gap: var(--space-8); }
 
-:is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .rail-open, .rail-all, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {
+:is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {
   background: var(--state-pressed); scale: var(--motion-press-scale);
 }
