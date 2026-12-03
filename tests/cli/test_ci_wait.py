@@ -177,6 +177,45 @@ class CiWait(unittest.TestCase):
         code, _ = self.run_with({"pr view": [{"out": dict(OPEN, state="MERGED")}]})
         self.assertEqual(code, 4)
 
+    def review_view(self, state="OPEN", reviews=()):
+        return {"out": {"state": state, "headRefOid": SHA, "mergeable": "MERGEABLE", "reviews": list(reviews)}}
+
+    def review(self, login, state, oid=SHA, at="2026-12-03T01:00:00Z"):
+        return {"author": {"login": login}, "state": state, "submittedAt": at, "commit": {"oid": oid}}
+
+    def test_until_approved_는_초록_뒤_head_에_approve_가_생기면_5(self):
+        code, out = self.run_with({"pr view": [self.review_view(), {"out": OPEN}, {"out": OPEN}, self.review_view(),
+                                               self.review_view(reviews=[self.review("me", "APPROVED")])],
+                                   "run list": [{"out": RUN}], "run watch": [{}], "pr checks": [{"out": PASS}]},
+                                  "--until-approved")
+        self.assertEqual(code, 5)
+        self.assertIn("https://ci/77", out)
+
+    def test_until_approved_는_예전_head_의_approve_로_끝나지_않는다(self):
+        self.assertIsNone(ci_wait.review_verdict(self.review_view(reviews=[self.review("me", "APPROVED", oid="b" * 40)])["out"]))
+
+    def test_until_approved_는_나중_변경_요청이_앞선_approve_를_덮으면_8(self):
+        reviews = [self.review("me", "APPROVED"), self.review("me", "CHANGES_REQUESTED", at="2026-12-03T02:00:00Z")]
+        self.assertEqual(ci_wait.review_verdict(self.review_view(reviews=reviews)["out"]), 8)
+
+    def test_until_approved_는_코멘트만으로는_끝나지_않는다(self):
+        self.assertIsNone(ci_wait.review_verdict(self.review_view(reviews=[self.review("me", "COMMENTED")])["out"]))
+
+    def test_until_approved_는_이미_머지됐으면_CI_를_보지_않고_6(self):
+        code, _ = self.run_with({"pr view": [self.review_view(state="MERGED")]}, "--until-approved")
+        self.assertEqual(code, 6)
+        self.assertFalse(any(c.startswith("run ") for c in self.calls()))
+
+    def test_until_approved_는_닫혔으면_7(self):
+        code, _ = self.run_with({"pr view": [self.review_view(state="CLOSED")]}, "--until-approved")
+        self.assertEqual(code, 7)
+
+    def test_until_approved_는_CI_가_실패하면_그_코드를_낸다(self):
+        code, _ = self.run_with({"pr view": [self.review_view(), {"out": OPEN}], "run list": [{"out": RUN}],
+                                 "run watch": [{"code": 1}], "pr checks": [{"out": FAIL}], "run view": [{"out": JOBS}],
+                                 "api --allow-escape-sequences": [{"out": LOG}]}, "--until-approved")
+        self.assertEqual(code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
