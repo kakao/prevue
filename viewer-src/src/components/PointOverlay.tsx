@@ -92,7 +92,7 @@ function Tree({ tree, actions, settled }: { tree: CardTree; actions: PointAction
       setGhost(rows.length && level.some(r => r.id === p.here) ? { at: p.here, rows } : null);
     }
     prev.current = { here: here.id, downs };
-  }, [here.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [here.id]);
   const leaving = (r: CardRow) => ghost?.at === r.id
     ? <div key={`fold-${r.id}`} className="pc-foldout" inert onAnimationEnd={e => { if (e.target === e.currentTarget) { setGhost(null); settled(); } }}>
         <ul className="pc-group">{ghost.rows.map(g => <TreeRow key={g.id} row={g} actions={actions} />)}</ul>
@@ -172,7 +172,7 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
     p.scrollTo({ top, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
   };
   const hereId = tree?.here.id;
-  useLayoutEffect(() => { center(drawn.current); drawn.current = true; }, [hereId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { center(drawn.current); drawn.current = true; }, [hereId]);
   const [listOpen, setListOpen] = useState(false);
   useEffect(() => setListOpen(false), [hereId, node.lineNumber]);
   const where = say.file ? `${say.file.slice(say.file.lastIndexOf('/') + 1)}:${node.lineNumber}` : say.ref ? refText(say.ref) : '';
