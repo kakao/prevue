@@ -7,6 +7,7 @@
 - 계산식의 단위 없는 배수도 날값이다(토큰에 곱해 새 값을 만든다). 둘 것은 부호 바꾸기(* -1)와 --motion-stagger 의 칸 수뿐이다
 - 그림 블록(/* 그림 시작 … */ ~ /* 그림 끝 */)은 그림 안무라 색 · 원시값만 본다(D-97)
 - JS 는 색과 모션 시간(animate() 옵션 · CSS 시간 문자열 · cubic-bezier)만 본다. 타이머 · 스프링 상수는 동작이라 두고, 변수에 담은 숫자는 못 본다
+- 기기 몸체 색은 기기 스펙(plugin/devices/*.json → runtime/devices.ts look.tone)이 가지므로 색 토큰 대상에서 둔다
 """
 
 import os
@@ -428,7 +429,7 @@ _JS_NUM = re.compile(r"(?<![\w.$])((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?![\w.]
 _EASE_FN = re.compile(r"(?<![\w-])(?:cubic-bezier|steps|linear)\(")
 # 'blue' 같은 이름 하나짜리 문자열은 팔레트 이름일 수도 있어, 스타일에 들어가는 자리일 때만 색으로 본다
 _COLOR_CONTEXT = re.compile(r"(?:\.style\.[\w$]+\s*=|setProperty\(\s*[^,()]*,|(?<![\w$])(?:color|background\w*|border\w*|outline\w*"
-                            r"|fill|stroke|stopColor|floodColor|caretColor|accentColor)\s*:)\s*$")
+                            r"|fill|stroke|stopColor|floodColor|caretColor|accentColor|tone)\s*:)\s*$")
 
 
 def _is_color(s):

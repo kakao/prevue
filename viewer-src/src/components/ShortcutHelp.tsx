@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { useHost } from '../host';
+import { motionMs } from '../runtime/motion';
 import { useMessages } from '../messages';
 import type { ShortcutGroup } from '../shortcuts';
 
@@ -37,7 +38,7 @@ export function toggleHelp(on = !helpIsOpen, byKey = false) {
       if (!returnFocus && document.activeElement !== active && document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-    }, 220);
+    }, motionMs('--duration-medium2'));
   }
   button?.setAttribute('aria-expanded', String(on));
 }
