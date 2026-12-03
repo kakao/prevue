@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { openFile, requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/tooltip.mjs <전용 프리뷰 서버 URL>");
@@ -84,9 +85,7 @@ try {
   await rest();
 
   await evaluate(`document.querySelector('.card .go').click()`);
-  await until(`!document.querySelector('#focusView').hidden && !!document.querySelector('#zoomInBtn')`);
-  await until(`!document.querySelector('#zoomInBtn').disabled`);
-  await pause(800);
+  await untilOperable(until, `!document.querySelector('#focusView').hidden && !document.querySelector('#zoomInBtn')?.disabled`);
   const zoom = await at("#zoomInBtn");
   await move(zoom.x, zoom.y);
   await pause(ms.delay + 200);

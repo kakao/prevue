@@ -1,6 +1,7 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { fetchPreviewFiles, post } from '../runtime/api';
 import { applyReveal, cancelReveal, reveal } from '../runtime/board';
+import { motionMs } from '../runtime/motion';
 import { flash } from '../runtime/capsule';
 import type { Connection } from '../session';
 import { store } from '../runtime/store';
@@ -259,7 +260,7 @@ export function closeQuickOpen(instant = false, back = false) {
   if (instant) { sheet.hidden = true; curtain.hidden = true; return; }
   // 움직임 줄이기에서도 흐려지며 닫힌다 — 줄어드는 움직임만 없다(style.css).
   sheet.classList.add('closing');
-  setTimeout(() => { if (!search.open) { sheet.hidden = true; curtain.hidden = true; sheet.classList.remove('closing'); } }, 220);
+  setTimeout(() => { if (!search.open) { sheet.hidden = true; curtain.hidden = true; sheet.classList.remove('closing'); } }, motionMs('--duration-short4'));
 }
 
 /** 목록이 바뀌었다(데몬의 `previewFiles`). 펼쳐져 있으면 다시 받는다 — 닫혀 있으면 다음에 열 때 받는다. */

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Gradle JUnit 결과 XML을 클래스마다 한 줄로 요약한다.
+"""Gradle JUnit 결과 XML을 클래스마다 한 줄로 요약한다 — CI 통합 테스트 job의 요약 스텝이 부른다.
 
-`./gradlew -q :daemon:integrationTest --tests …`는 통과해도 실패해도 출력이 거의 비어,
-결과를 보려면 XML을 열어야 했다. 이 스크립트가 그 일을 한다.
+Gradle 테스트 태스크는 통과해도 실패해도 출력이 거의 비어, 결과를 보려면 XML을 열어야 한다.
 
     python3 tools/test-summary.py [결과 폴더]
 

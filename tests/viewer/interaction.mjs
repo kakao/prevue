@@ -2,6 +2,15 @@ export function attachStore(evaluate) {
   return evaluate("import('/js/store.js').then(({ store }) => { window.__store = store; })");
 }
 
+export const operable = `(q => !!q('#shot')?.getAttribute('src')?.startsWith('/stream')
+  && !q('#stage').classList.contains('resize-hidden')
+  && q('#resizeScene').classList.contains('at-rest')
+  && !q('#focusView').classList.contains('morph-hold'))(s => document.querySelector(s))`;
+
+export function untilOperable(until, also, ms) {
+  return until(also ? `(${operable}) && (${also})` : operable, ms);
+}
+
 export const recordTouchPosts = `
   window.__touches = [];
   {
