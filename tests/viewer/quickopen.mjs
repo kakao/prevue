@@ -8,7 +8,7 @@ import { openChrome, pause } from './browser.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const state = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 state.selection = null;
-const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app:impl', mtime: 1, previews: [] }];
+const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app:impl', mtime: 1, functions: [] }];
 const streams = new Set();
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;

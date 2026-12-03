@@ -10,6 +10,7 @@ Only changes users can see go here.
 
 - **A lighter viewer frame** — the header bar is gone: the app name and branch sit at the top of a floating, translucent file rail, the status and help float as a small capsule at the top right, and previews get the room the header used. All Previews and Open file stay at the top of the rail, and the rail's files have icons again.
 - **Smoother file rail** — the highlight follows your click the moment you press, moves instantly with the keyboard, and rows open and close in place without a jump at the end. Closing the file you're looking at now moves to the one just below it instead of the one you viewed before.
+- **Gallery cards are picture tiles grouped by package** — files sharing a package sit under one heading (one-file packages gather in Other at the end), each card names its previews under the file name, the preview count and Outdated are written after the name instead of sitting on the picture, and a card that couldn't draw shows why.
 
 ## [0.25.0] — 2026-12-03
 
