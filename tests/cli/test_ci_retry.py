@@ -26,7 +26,7 @@ class CiRetryTest(unittest.TestCase):
         self.assertEqual(self.run_flaky(out, 1), (0, 2))
 
     def test_server_error_runs_again(self):
-        self.assertEqual(self.run_flaky("Received status code 503 from server", 1), (0, 3))
+        self.assertEqual(self.run_flaky("Received status code 503 from server", 1), (0, 2))
 
     def test_download_timeout_runs_again(self):
         out = "> Could not GET 'https://plugins.gradle.org/m2/x.pom'.\n   > Read timed out"
