@@ -3,7 +3,7 @@ import { createMessages as e } from "./messages.js";
 var t = ["en", "ko"], n = (new URL(location.href).searchParams.get("lang") || "").split("-")[0].toLowerCase(), r = t.includes(n) ? n : "en";
 document.documentElement.lang = r;
 var i = import.meta.url, a = await fetch(new URL(`../strings/${r}.json`, i)).then((e) => e.ok ? e.json() : {}).catch(() => ({})), { phrase: o, daemonText: s } = e(a), c = [
-	"title",
+	"data-tip",
 	"aria-label",
 	"placeholder",
 	"alt"

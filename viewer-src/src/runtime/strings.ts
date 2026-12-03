@@ -18,7 +18,7 @@ const dict: Record<string, string> = await fetch(new URL(`../strings/${language}
 
 export const { phrase, daemonText } = createMessages(dict);
 
-const ATTRS = ["title", "aria-label", "placeholder", "alt"];
+const ATTRS = ["data-tip", "aria-label", "placeholder", "alt"];
 
 // 마크업의 data-t(글) · data-t-<속성>을 사전 문장으로 채운다.
 function applyStrings(root: ParentNode) {

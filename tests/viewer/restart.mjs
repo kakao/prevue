@@ -2,55 +2,23 @@
 // node tests/viewer/restart.mjs <뷰어 URL> <프리뷰 파일> [warmup 추가 인자…]
 // 데몬은 그 파일의 보드로 미리 떠 있어야 한다. warmup 은 대상 저장소에 Gradle 을 부르므로 픽스처에만 쓴다.
 import assert from 'node:assert/strict';
-import { spawn, execFile } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireDaemon } from './daemon.mjs';
+import { openChrome, pause } from './browser.mjs';
 
 const [viewer, file, ...extra] = process.argv.slice(2);
 assert(viewer && file, 'node tests/viewer/restart.mjs <뷰어 URL> <프리뷰 파일> [warmup 추가 인자…]');
 await requireDaemon(viewer);
 const prevue = join(dirname(fileURLToPath(import.meta.url)), '../../plugin/bin/prevue');
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const lastJson = out => JSON.parse(out.trim().split('\n').at(-1));
 const run = async args => lastJson((await promisify(execFile)(prevue, args, { encoding: 'utf8', env: { ...process.env, NO_OPEN: '1' } })).stdout);
-const profile = await mkdtemp(join(tmpdir(), 'prevue-restart-chrome-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
-  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
-  let id = 0;
-  const pending = new Map();
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) { pending.get(message.id)?.(message); pending.delete(message.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { pending.delete(n); reject(Error(`${method} 시간 초과`)); }, 15000);
-    pending.set(n, message => { clearTimeout(timer); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-    return result.result.value;
-  };
-  const until = async (expression, ms = 60000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(100)) if (await evaluate(expression).catch(() => false)) return;
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome({ timeout: 15_000, wait: 60_000, poll: 100, diagnostics: null, retryEvaluation: true });
+  const { send, evaluate, until } = browser;
   const check = async (expression, label) => { assert(await evaluate(expression), label); console.log(`통과 ${++checked}: ${label}`); };
   const rendered = `(()=>{const c=[...document.querySelectorAll('#boardView .card')];return !document.querySelector('#boardView').hidden&&c.length>0&&c.every(e=>e.querySelector('img')?.complete)})()`;
   const pill = `(document.querySelector('#status').dataset.state+'|'+document.querySelector('#statusText').textContent+'|'+document.querySelector('#strip').classList.contains('on'))`;
@@ -111,7 +79,5 @@ try {
   await until(`window.__before && document.querySelector('#statusText').textContent === 'Disconnected'`, 10000);
   console.log(`통과 ${++checked}: 그냥 내린 데몬은 바로 끊김이다`);
 } finally {
-  ws?.close();
-  chrome.kill();
-  await pause(300); await rm(profile, { recursive: true, force: true }).catch(() => {});
+  await browser?.close();
 }

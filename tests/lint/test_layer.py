@@ -29,6 +29,12 @@ CONFIG = """style:
 
 
 class EmptyIncludes(unittest.TestCase):
+    def test_테스트_소스는_테스트_glob_만_고른다(self):
+        config = "style:\n  ForbiddenImport/a:\n    includes: ['**/prevue/application/**']\n  ForbiddenMethodCall/b:\n    includes: ['**/src/test/**']\n"
+        tests = ["plugin/daemon/daemon/src/test/kotlin/prevue/application/service/TabsTest.kt"]
+        self.assertEqual([3], [f.line for f in lint.empty_includes(config, [], tests)])
+        self.assertEqual([5], [f.line for f in lint.empty_includes(config, PATHS)])
+
     def test_파일을_못_고르는_glob_만_잡는다(self):
         found = lint.empty_includes(CONFIG, PATHS)
         self.assertEqual([f.line for f in found], [6, 7, 11, 14, 14])
@@ -48,7 +54,7 @@ class EmptyIncludes(unittest.TestCase):
             with open(lint.DETEKT_CONFIG, encoding="utf-8") as f:
                 config = f.read()
             self.assertGreater(len(lint.path_globs(config)), 10)
-            self.assertEqual([], [(f.line, f.advice) for f in lint.empty_includes(config, lint.sources())])
+            self.assertEqual([], [(f.line, f.advice) for f in lint.empty_includes(config, lint.sources(), lint.test_sources())])
         finally:
             os.chdir(cwd)
 

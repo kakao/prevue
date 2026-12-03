@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.application.port.MonotonicClock
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import prevue.application.domain.model.LiveFrame
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 
 internal data class StreamStats(
@@ -32,6 +34,7 @@ internal data class StreamStats(
 }
 
 internal class FrameStreamer(
+    private val monotonic: MonotonicClock,
     screen: StateFlow<LiveFrame?>,
     watching: StateFlow<Boolean>,
     parent: CoroutineScope,
@@ -84,7 +87,7 @@ internal class FrameStreamer(
         writers = this
         launch { screen.collect { cmds.trySend(Show(it)) } }
         launch { watching.collect { cmds.trySend(Watch(it)) } }
-        val encoder = FrameEncoder(this, encode, log) { cmds.trySend(Encoded(it)) }
+        val encoder = FrameEncoder(monotonic, this, encode, log) { cmds.trySend(Encoded(it)) }
         try {
             for (c in cmds) {
                 handle(c, encoder)
@@ -188,7 +191,7 @@ internal class FrameStreamer(
     }
 
     private fun closeQuietly(out: OutputStream) {
-        runCatching { out.close() }.onFailure { if (it !is IOException) log("구독 연결을 닫지 못했다: $it") }
+        runCatchingCancellable { out.close() }.onFailure { if (it !is IOException) log("구독 연결을 닫지 못했다: $it") }
     }
 
     companion object {

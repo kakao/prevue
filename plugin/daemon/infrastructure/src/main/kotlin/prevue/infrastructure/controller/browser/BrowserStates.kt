@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.controller.http.artifactUrl
 import prevue.application.domain.model.StaleReason
 import prevue.application.domain.model.Keyed
@@ -245,35 +246,43 @@ internal object BrowserStates {
             is ReloadResult.CompileFailed -> shown.lines
             else -> null
         }
-        val saveLimit = if ((lines ?: 0) > BIG_FILE_LINES) BIG_SAVE_MS else FIRST_MS
+        val bigLines = lines?.takeIf { it > BIG_FILE_LINES }
         when (shown) {
-            is ShowResult -> parts.show(shown, fill?.takeIf { it.since == shown.startedAtMs }, saveLimit)
-            is ReloadResult.CompileFailed -> parts.compileFailed(shown, saveLimit)
+            is ShowResult -> parts.show(shown, fill?.takeIf { it.since == shown.startedAtMs }, bigLines)
+            is ReloadResult.CompileFailed -> parts.compileFailed(shown, bigLines)
             is Settled, null -> {}
         }
         return parts.result()
     }
 
-    private fun TimingParts.show(shown: ShowResult, fill: BoardFill?, saveLimit: Long) {
+    private fun TimingParts.show(shown: ShowResult, fill: BoardFill?, bigLines: Int?) {
         val compile = shown.shot.compile
+        val literals = compile?.exitCode == CompileResult.LITERALS
         detect(shown.timing)
-        add(phrase(if (compile?.exitCode == CompileResult.LITERALS) "timing.literals" else "timing.compile"), compile?.ms)
+        add(phrase(if (literals) "timing.literals" else "timing.compile"), compile?.ms)
         add(phrase("timing.task"), shown.shot.out.taskMs)
         add(phrase(if (shown.shot.out.freshLoader) "timing.loaderRender" else "timing.render"), shown.shot.out.renderMs)
         val cold = shown.coldMs
         when {
             cold != null -> add(phrase("timing.cold"), cold, COLD_MS, head = true)
-            compile != null -> add(phrase("timing.first"), shown.saveToScreenMs ?: shown.shot.totalMs, saveLimit, head = true)
+            compile != null -> {
+                val big = bigLines.takeUnless { literals }
+                val label = big?.let { phrase("timing.firstBig", "lines" to it) } ?: phrase("timing.first")
+                add(label, shown.saveToScreenMs ?: shown.shot.totalMs, saveLimit(big), head = true)
+            }
             else -> add(phrase("timing.first"), shown.shot.totalMs, FIRST_MS, head = true)
         }
         fill?.let { add(phrase("timing.board", "n" to it.cards), it.ms, if (cold != null) null else BOARD_MS) }
     }
 
-    private fun TimingParts.compileFailed(shown: ReloadResult.CompileFailed, saveLimit: Long) {
+    private fun TimingParts.compileFailed(shown: ReloadResult.CompileFailed, bigLines: Int?) {
         detect(shown.timing)
         add(phrase("timing.compile"), shown.compile.ms)
-        add(phrase("timing.total"), shown.totalMs + (shown.timing?.let { it.detectMs + it.waitMs } ?: 0), saveLimit, head = true)
+        val label = bigLines?.let { phrase("timing.totalBig", "lines" to it) } ?: phrase("timing.total")
+        add(label, shown.totalMs + (shown.timing?.let { it.detectMs + it.waitMs } ?: 0), saveLimit(bigLines), head = true)
     }
+
+    private fun saveLimit(bigLines: Int?) = if (bigLines != null) BIG_SAVE_MS else FIRST_MS
 
     private fun took(ms: Long): String {
         if (ms < 1_000) return "${ms}ms"
@@ -324,7 +333,7 @@ internal object BrowserStates {
 
     private fun plainOr(v: Any?, f: (String) -> String): Any? = if (v == null || v is Number || v is Boolean) v else f(v.toString())
 
-    private fun clock(at: String?, zone: ZoneId): String = runCatching {
+    private fun clock(at: String?, zone: ZoneId): String = runCatchingCancellable {
         DateTimeFormatter.ofPattern("HH:mm:ss").withZone(zone).format(Instant.parse(at))
     }.getOrDefault(at.orEmpty())
 

@@ -9,12 +9,11 @@
 // raster 는 RasterTask, main 은 ProxyMain::BeginMainFrame, draw 는 Display::DrawAndSwap 의 합 — 흐림이 합성 단계로 옮겨 가면
 // raster 가 줄어도 draw 가 늘 수 있어 셋을 함께 낸다. 첫 회는 데우기로 버리고 나머지의 중앙값을 낸다.
 // --layers 는 둘째 회의 층별 래스터(층 id · 타일 수 · ms · 요소)를 찍는다 — 어느 층이 매 프레임 다시 그려지는지 볼 때 쓴다.
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openChrome, pause } from '../tests/viewer/browser.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; }));
 const root = resolve(args.root || join(dirname(fileURLToPath(import.meta.url)), '..'));
@@ -58,35 +57,10 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const profile = await mkdtemp(join(tmpdir(), 'prevue-fold-raster-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(r => setTimeout(r, ms));
-let ws;
+let browser;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) { try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); } }
-  if (!port) throw Error('Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener('open', r, { once: true }));
-  let id = 0;
-  const waiting = new Map(), listeners = new Set();
-  ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } else listeners.forEach(f => f(m));
-  });
-  const send = (method, params = {}) => new Promise((ok, no) => {
-    const n = ++id;
-    waiting.set(n, m => m.error ? no(Error(`${method}: ${m.error.message}`)) : ok(m.result));
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
+  browser = await openChrome({ timeout: 30_000, shared: false });
+  const { send, evaluate, on, screenshot } = browser;
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
@@ -100,13 +74,15 @@ try {
   };
   const layerNames = async () => {
     let layers;
-    const grab = m => { if (m.method === 'LayerTree.layerTreeDidChange' && m.params.layers) layers = m.params.layers; };
-    listeners.add(grab);
-    await send('DOM.getDocument', { depth: -1 });
-    await send('LayerTree.enable');
-    await evaluate('frame()');
-    await pause(200);
-    listeners.delete(grab);
+    on('LayerTree.layerTreeDidChange', event => { if (event.layers) layers = event.layers; });
+    try {
+      await send('DOM.getDocument', { depth: -1 });
+      await send('LayerTree.enable');
+      await evaluate('frame()');
+      await pause(200);
+    } finally {
+      on('LayerTree.layerTreeDidChange');
+    }
     const names = {};
     for (const l of layers || []) {
       let name = '';
@@ -131,11 +107,8 @@ try {
       const events = [];
       let complete;
       const done = new Promise(r => { complete = r; });
-      const collect = m => {
-        if (m.method === 'Tracing.dataCollected') events.push(...m.params.value);
-        if (m.method === 'Tracing.tracingComplete') complete();
-      };
-      listeners.add(collect);
+      on('Tracing.dataCollected', ({ value }) => events.push(...value));
+      on('Tracing.tracingComplete', complete);
       await send('Tracing.start', { categories: 'cc,viz,blink,toplevel,disabled-by-default-devtools.timeline', transferMode: 'ReportEvents' });
       await evaluate(`window.t0=time;scene.update(${JSON.stringify(to)});frame()`);
       let names = null;
@@ -143,11 +116,12 @@ try {
       for (let i = 0; i < 31; i++) {
         await evaluate(`step(t0+${i * 33});frame()`);
         if (args.layers && run === 1 && i === 15) names = await layerNames();
-        if (shots && run === 1 && i % 5 === 0 && i > 0) pictures.push([i, (await send('Page.captureScreenshot', { format: 'png' })).data]);
+        if (shots && run === 1 && i % 5 === 0 && i > 0) pictures.push([i, await screenshot()]);
       }
       await send('Tracing.end');
       await done;
-      listeners.delete(collect);
+      on('Tracing.dataCollected');
+      on('Tracing.tracingComplete');
       if (run === 0) continue;
       const sum = { raster: 0, main: 0, draw: 0 }, perLayer = {};
       for (const e of events) {
@@ -174,9 +148,6 @@ try {
     console.log(`${device} ${arrival}  raster ${median('raster')}ms  main ${median('main')}ms  draw ${median('draw')}ms  (raster ${sums.map(s => Math.round(s.raster / 1000)).join('/')})`);
   }
 } finally {
-  ws?.close();
-  chrome.kill();
   server.close();
-  await pause(200);
-  await rm(profile, { recursive: true, force: true }).catch(() => {});
+  await browser?.close();
 }

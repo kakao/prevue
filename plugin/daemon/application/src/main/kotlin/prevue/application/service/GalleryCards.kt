@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -16,6 +17,7 @@ import prevue.application.port.SourceFileRepository
 @SingleIn(AppScope::class)
 @Inject
 class GalleryCards(
+    private val monotonic: MonotonicClock,
     private val engine: Engine,
     private val previews: PreviewRepository,
     private val sources: SourceFileRepository,
@@ -68,7 +70,7 @@ class GalleryCards(
     private suspend fun shoot(file: File, specs: List<PreviewSpec>, index: Int): Sheet {
         val spec = specs[index]
         gallery.fail(file, specs.size, index)
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val out = engine.showAside(spec.copy(previewId = spec.previewId + SUFFIX))
         val why = try {
             val shot = live.shot(out, null, t, BY)

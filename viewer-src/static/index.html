@@ -18,12 +18,12 @@
   <div class="bar-row">
     <div class="bar-l">
       <!-- 좁은 창(≤640px)에서 레일은 보드를 밀지 않는 서랍이다 — 이 단추가 띄운다. 넓은 창 · 작업 공간에서는 숨는다. -->
-      <button class="icon-btn rail-toggle" id="railToggle" type="button" aria-controls="rail" aria-expanded="false" data-t-aria-label="rail.toggle" data-t-title="rail.toggle">
+      <button class="icon-btn rail-toggle" id="railToggle" type="button" aria-controls="rail" aria-expanded="false" data-t-aria-label="rail.toggle" data-t-data-tip="rail.toggle">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
       </button>
       <!-- 워드마크(D-60) — 메뉴 막대의 앱 이름 자리. 브라우저에는 메뉴 막대가 없어 Prevue 가 말할 곳이 여기다.
            단색 · 앱 이름보다 작고 옅게 — 주인공은 여전히 대상 앱이고 색은 그 아이콘에만 둔다. 누르는 것이 아니다. -->
-      <span class="brand" id="brand" title="Prevue">
+      <span class="brand" id="brand" data-tip="Prevue">
         <svg viewBox="0 0 240 240" aria-hidden="true"><polygon points="120,40 189.3,80 120,120 50.7,80" fill="currentColor"/><polygon points="189.3,80 189.3,160 120,200 120,120" fill="currentColor" opacity=".62"/><polygon points="50.7,80 120,120 120,200 50.7,160" fill="currentColor" opacity=".34"/><path d="M14 44V14H44M14 196V226H44M226 44V14H196M226 196V226H196" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="brand-name">Prevue</span>
       </span>
@@ -38,7 +38,7 @@
     <div class="ws-title" id="wsTitle" hidden></div>
     <div class="bar-r" id="barR">
       <!-- 상태 알약의 안은 React 의 StatusPill 이 그린다. -->
-      <div class="status" id="status" tabindex="0" data-state="none"></div>
+      <div class="status" id="status" tabindex="0" data-state="none" data-tip-card></div>
       <button class="icon-btn" id="helpBtn" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
     </div>
   </div>
@@ -90,7 +90,7 @@
 <div class="qo-sheet" id="qoSheet" hidden></div>
 
 <!-- 단축키 도움말. 안은 React 의 ShortcutHelp 가 단축키 표에서 그린다 — 디스패치와 같은 표라 둘이 어긋나지 않는다. -->
-<div class="scrim" id="help" hidden></div>
+<dialog class="scrim" id="help"></dialog>
 
 <script type="module" src="js/viewer.js"></script>
 </body>

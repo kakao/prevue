@@ -5,10 +5,11 @@ import { createResizeScene, type SceneImage, type SceneRect } from '../runtime/r
 import { phrase } from '../runtime/strings';
 import type { Focus, Size } from '../state';
 import { marksBelow } from './insets';
+import { createResizeQueue, resizeBody, type ResizeSelection } from './resize-request';
 import { insetOverlayView, loadingView } from './view';
+import { frameOrigin, zoomTransform, type Zoom } from './zoom';
 
 type AnySize = Focus['postures'][number]['size'] | Size | null;
-type Zoom = { z: number; x: number; y: number };
 
 export const sizeKey = (size: AnySize) => {
   if (!size) return 'original';
@@ -35,12 +36,12 @@ function edgeOf(src: CanvasImageSource, w: number, h: number) {
 
 export type ResizeController = ReturnType<typeof createResizeController>;
 
-export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, zoomState, preparation, firstFrame }: {
+export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame }: {
   root: HTMLElement; geometry: HTMLElement; shot: HTMLImageElement; stage: HTMLElement; wrap: HTMLElement;
-  layout(rect: SceneRect): void;
+  layout(rect: SceneRect, previous: SceneRect | null): void;
   dimensions(w?: number, h?: number): { w: number; h: number };
   originalSize(): { w: number | null; h: number | null } | null;
-  zoomState(): Zoom;
+  getZoom(): Zoom;
   preparation(on: boolean, failed: boolean): void;
   firstFrame(): boolean;
 }) {
@@ -50,45 +51,39 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
   let preparing = false, arrival: Animation | null = null;
   const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>();
-  // 데몬은 크기 요청을 병렬로 받아 처리를 끝낸 순서대로 넣는다 — 연타의 앞 요청이 늦게 끝나면 그 크기에 멈춘다.
-  // 그래서 한 번에 하나만 보내고, 기다리는 동안 온 것은 가장 최근 것만 남긴다. 밀려난 요청은 실패가 아니다(true).
-  let sending = false, queued: { body: object; settle(ok: boolean): void } | null = null;
-  const requestSize = (body: object) => new Promise<boolean>(settle => {
-    if (sending) { queued?.settle(true); queued = { body, settle }; } else sendSize(body, settle);
+  const requestSize = createResizeQueue(async body => {
+    try {
+      const response = await post('/viewer/resize', body);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (e) {
+      flash(phrase('resize.failed', { why: (e as Error).message }));
+      throw e;
+    }
   });
-  function sendSize(body: object, settle: (ok: boolean) => void) {
-    sending = true;
-    // 장면이 실패를 알아야 끌던 틀을 지금 크기로 되돌린다 — 성공 여부로 답한다
-    post('/viewer/resize', body).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return true; })
-      .catch(e => { flash(phrase('resize.failed', { why: (e as Error).message })); return false; })
-      .then(ok => {
-        settle(ok);
-        const next = queued; queued = null; sending = false;
-        if (next) sendSize(next.body, next.settle);
-      });
-  }
   const edgeOfUrl = (img: HTMLImageElement) => { if (!edges.has(img.src)) edges.set(img.src, edgeOf(img, img.naturalWidth, img.naturalHeight)); return edges.get(img.src)!; };
   const scene = createResizeScene(root, {
     request: sel => {
       if (preparing) return Promise.resolve(false);
-      const [dev, state, ...turns] = sel.split(':'), device = scene.devices.has(dev);
-      const body = device ? { device: dev, folded: state === 'cover', orientation: turns.includes('right') ? 'landscape-right' : (scene.sizeOf(sel)!.w > scene.sizeOf(sel)!.h ? 'landscape-left' : 'portrait') }
-        : { size: sel.startsWith('custom:') ? sel.slice(7) : sel };
-      return requestSize(body);
+      const [device, , ...turns] = sel.split(':');
+      let selection: ResizeSelection;
+      if (!scene.devices.has(device)) {
+        selection = { kind: 'size', sel };
+      } else if (turns.includes('right')) {
+        selection = { kind: 'device-right', sel };
+      } else {
+        const dimensions = scene.sizeOf(sel);
+        if (!dimensions) throw new Error(`Invalid device selection: ${sel}`);
+        selection = { kind: 'device', sel, dimensions };
+      }
+      return requestSize(resizeBody(selection)).then(result => result !== 'failed');
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: () => marksBelow(current?.deviceInsets),
     layout: (rect, moving) => {
       if (!active) return;
-      // 확대의 기준점은 틀의 왼쪽 위다. 접기 · 돌리기 · 크기로 틀이 옮겨 가면 기준점이 따라 뛰어 화면이 튀었다 —
-      // 옮겨 간 만큼 이동값을 되돌려 geometry 변환을 그대로 두면, 보는 자리는 가만있고 기기만 그 안에서 바뀐다.
-      const zoom = zoomState();
-      if (frameRect && zoom.z !== 1) {
-        zoom.x += (1 - zoom.z) * ((frameRect.cx - frameRect.w / 2) - (rect.cx - rect.w / 2));
-        zoom.y += (1 - zoom.z) * (frameRect.y - rect.y);
-      }
+      const previous = frameRect;
       frameRect = rect;
-      layout(rect);
+      layout(rect, previous);
       transform();
       stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
       root.classList.toggle('await-live', !shown);
@@ -132,6 +127,19 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const abs = new Set([...keep].map(u => new URL(u, location.href).href));
     for (const url of edges.keys()) if (!abs.has(url)) edges.delete(url);
   }
+  function measure(img: HTMLImageElement, f: Focus) {
+    const k = f.pxPerDp || 2.625;
+    const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, null) };
+    const changed = original?.w !== measured.w || original.h !== measured.h;
+    original = measured;
+    scene.setOriginal(original.w, original.h, original.img);
+    return changed;
+  }
+  function adopt(img: HTMLImageElement, f: Focus, next: string, instant: boolean) {
+    if (!f.size && (measure(img, f) || instant)) scene.update(target(f), instant);
+    scene.image(next, spec(img, f.size));
+    dimensions(img.naturalWidth, img.naturalHeight);
+  }
   function target(f: Focus) {
     const s = f.size;
     return { sel: sizeKey(s), w: s?.widthDp || original?.w || 411, h: s?.heightDp || original?.h || 891 };
@@ -160,7 +168,11 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     current = f; key = next;
     // 같은 크기에서 인셋 값만 바뀌어 몸체 아래 배지 줄이 생기거나 사라지면 장면이 자리를 다시 맞춘다.
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
-    if (previous && !sized && f.imageUrl !== previous.imageUrl) scene.clearImages();
+    if (previous && !sized && f.imageUrl !== previous.imageUrl) {
+      scene.clearImages();
+      const gen = epoch, url = f.imageUrl;
+      load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) adopt(img, f, next, false); }).catch(() => {});
+    }
     for (const p of f.postures || []) {
       const gen = epoch;
       load(p.imageUrl).then(img => { if (active && gen === epoch && current?.postures?.some(x => x.imageUrl === p.imageUrl)) scene.image(sizeKey(p.size), spec(img, p.size)); }).catch(() => {});
@@ -184,18 +196,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
         const gen = epoch;
         load(f.imageUrl).then(img => {
           if (!active || document.hidden || gen !== epoch || loading !== token || key !== next) return;
-          const st = f.size;
-          if (!st) {
-            const k = f.pxPerDp || 2.625;
-            const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, st) };
-            const changed = original?.w !== measured.w || original.h !== measured.h;
-            original = measured;
-            scene.setOriginal(original.w, original.h, original.img);
-            if (preparing || changed) scene.update(target(f), preparing);
-          }
-          scene.image(next, spec(img, st));
+          adopt(img, f, next, preparing);
           stream = f.streamUrl; pending = false;
-          dimensions(img.naturalWidth, img.naturalHeight);
           // MJPEG를 복제하지 않는다. 정지 그림을 디코드한 뒤 같은 img를 새 스트림에 붙인다.
           shot.onload = () => {
             shot.onload = null;
@@ -232,9 +234,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function transform() {
     if (!frameRect) return;
-    const zoom = zoomState();
-    const left = frameRect.cx - frameRect.w / 2, top = frameRect.y;
-    geometry.style.transform = `translate(${zoom.x + (1 - zoom.z) * left}px, ${zoom.y + (1 - zoom.z) * top}px) scale(${zoom.z})`;
+    geometry.style.transform = zoomTransform(getZoom(), frameOrigin(frameRect));
   }
   return {
     update, disable,

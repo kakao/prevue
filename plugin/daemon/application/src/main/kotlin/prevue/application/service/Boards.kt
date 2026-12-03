@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -7,6 +8,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import prevue.application.domain.model.Board
@@ -25,6 +29,7 @@ import prevue.application.domain.rule.CardPolicy.Decision
 @SingleIn(AppScope::class)
 @Inject
 class Boards(
+    private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
@@ -34,18 +39,23 @@ class Boards(
 ) {
     private class Filled(val drawn: Int, val renderNs: Long)
 
+    private val filling = MutableStateFlow(0)
+
     fun fill(by: String, since: Long? = null) {
         val b = ws.now.board ?: return
-        val t0 = System.nanoTime()
+        val t0 = monotonic.nowNs()
+        filling.update { it + 1 }
         scope.launch {
             val filled = drawStale(b, by) ?: return@launch
             engine.awaitWrites()
-            val ms = (System.nanoTime() - t0) / 1_000_000
+            val ms = monotonic.elapsedMs(t0)
             println("[prevue] 보드 ${b.cards.size}장 채움(새로 ${filled.drawn}장) ${ms}ms(렌더 ${filled.renderNs / 1_000_000}ms) gen=${b.gen}")
             if (since != null && sameRound(b) != null)
-                ws.recordFill(BoardFill(since, System.currentTimeMillis() - since, b.cards.size))
-        }
+                ws.recordFill(BoardFill(since, ws.nowMs() - since, b.cards.size))
+        }.invokeOnCompletion { filling.update { it - 1 } }
     }
+
+    suspend fun awaitFills() { filling.first { it == 0 } }
 
     private suspend fun drawStale(b: Board, by: String): Filled? {
         var drawn = 0
@@ -55,10 +65,10 @@ class Boards(
             val now = sameRound(b)?.takeUnless { ws.now.interactive } ?: return null
             val idx = i++
             if (now.cards[idx].fresh(b.gen)) continue
-            val tc = System.nanoTime()
+            val tc = monotonic.nowNs()
             val r = try { drawCard(idx, false, by, await = false) } catch (e: CancellationException) { throw e }
                     catch (e: Throwable) { System.err.println("[prevue] 보드 카드 $idx 그리기 실패: $e"); null }
-            renderNs += System.nanoTime() - tc
+            renderNs += monotonic.nowNs() - tc
             if (r is CardResult.Skipped && r.reason == SkipReason.RELOAD) { i = idx; yield(); continue }
             if (r !is CardResult.Skipped) drawn++
         }
@@ -81,9 +91,9 @@ class Boards(
         val b = ws.now.board ?: return null
         val idx = (from until b.cards.size).firstOrNull { it != b.focus && !b.cards[it].fresh(b.gen) && b.cards[it].writing(b.gen) == null }
             ?: return null
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         startCard(ed, b, idx, force = false, by)
-        println("[prevue] 조작 중 카드 $idx 옆 그림 ${(System.nanoTime() - t) / 1_000_000}ms gen=${b.gen}")
+        println("[prevue] 조작 중 카드 $idx 옆 그림 ${monotonic.elapsedMs(t)}ms gen=${b.gen}")
         return idx
     }
 
@@ -106,7 +116,7 @@ class Boards(
     private suspend fun draw(ed: WorkspaceEditor, b: Board, index: Int, aside: Boolean, by: String): Deferred<CardResult> {
         val c = b.cards[index]
         val gen = b.gen
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val out = if (aside) engine.showAside(c.spec, tree = true)
                   else callers.repair(ed, engine.show(c.spec, ws.now.interactive), c.spec, emptyList())
         if (aside && callers.ours(out)) {

@@ -15,7 +15,7 @@ import prevue.infrastructure.controller.browser.BrowserPresenter
 import prevue.infrastructure.controller.hotswap.HotSwapRunner
 
 public class PrevueCheckout(internal val viewer: File, internal val root: String? = null) {
-    internal fun version(): String? = File(viewer.absoluteFile.parentFile, "VERSION").takeIf { it.isFile }?.readText()?.trim()
+    internal val version: String? = File(viewer.absoluteFile.parentFile, "VERSION").takeIf { it.isFile }?.readText()?.trim()
 }
 
 public class TargetRepo(
@@ -47,7 +47,7 @@ public class EntryPoints @Inject internal constructor(
         relay.scope.launch { hotSwap.logs.collect(log::invoke) }
     }
 
-    public val lastActivityMs: Long get() = server.lastActivityMs
+    public val lastActivityNs: Long get() = server.lastActivityNs
 
     public fun start(): Unit { server.start(); startWatching() }
     internal fun startWatching() = hotSwap.start(relay.scope)

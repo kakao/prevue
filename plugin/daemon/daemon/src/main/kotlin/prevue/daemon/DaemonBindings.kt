@@ -8,6 +8,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import prevue.application.service.Workspace
 import prevue.infrastructure.bindings.EntryHooks
+import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.bindings.TargetRepo
 import prevue.infrastructure.bindings.InfraLog
 import prevue.infrastructure.bindings.TargetCheckout
@@ -29,11 +30,14 @@ internal object DaemonBindings {
     fun engineLog(hooks: EntryHooks): EngineLog = EngineLog { hooks.log(it) }
 
     @Provides
-    fun monotonicClock(): MonotonicClock = MonotonicClock.SYSTEM
+    fun monotonicClock(): MonotonicClock = SystemClocks.monotonic
+
+    @Provides
+    fun clock(): Clock = SystemClocks.wall
 
     @Provides @SingleIn(AppScope::class)
-    fun workspace(module: ModuleInfo, graph: ModuleGraph, @WatchRoots roots: List<File>): Workspace =
-        Workspace(module, Clock(System::currentTimeMillis), graph, roots, InMemoryWorkspaceStore())
+    fun workspace(module: ModuleInfo, graph: ModuleGraph, @WatchRoots roots: List<File>, clock: Clock, monotonic: MonotonicClock): Workspace =
+        Workspace(module, clock, graph, roots, InMemoryWorkspaceStore(), monotonic)
 
     @Provides
     fun targetRepo(target: TargetCheckout): TargetRepo =

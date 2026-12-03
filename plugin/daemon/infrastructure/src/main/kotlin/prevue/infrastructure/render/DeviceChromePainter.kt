@@ -23,6 +23,7 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
 import prevue.application.domain.rule.DeviceChrome
+import prevue.application.lang.runCatchingCancellable
 
 internal class DeviceChromePainter(private val android: TimeGlyphs) {
     companion object {
@@ -40,7 +41,7 @@ internal class DeviceChromePainter(private val android: TimeGlyphs) {
         private val INK_LIGHT = Color.WHITE
 
         fun of(fonts: File): DeviceChromePainter = DeviceChromePainter(
-            runCatching { TimeGlyphs.medium(fonts) }
+            runCatchingCancellable { TimeGlyphs.medium(fonts) }
                 .onFailure { System.err.println("[prevue] 기기 바 시각에 쓸 Roboto를 읽지 못해 iOS 글자로 그린다: $it") }
                 .getOrDefault(TimeGlyphs.ios),
         )
@@ -57,7 +58,7 @@ internal class DeviceChromePainter(private val android: TimeGlyphs) {
     }
 
     fun paint(image: BufferedImage, layout: ChromeLayout, clearCorners: Boolean) {
-        runCatching { draw(image, layout, clearCorners) }
+        runCatchingCancellable { draw(image, layout, clearCorners) }
             .onFailure { System.err.println("[prevue] 기기 바 · 카메라를 굽지 못해 바 없이 낸다: $it") }
     }
 

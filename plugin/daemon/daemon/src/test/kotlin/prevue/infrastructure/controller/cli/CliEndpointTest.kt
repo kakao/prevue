@@ -1,7 +1,6 @@
 package prevue.infrastructure.controller.cli
 
 import java.net.HttpURLConnection
-import java.net.ServerSocket
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 import kotlinx.coroutines.runBlocking
@@ -16,17 +15,16 @@ import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.ViewNode
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
-import prevue.infrastructure.bindings.EntryHooks
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CliEndpointTest {
     private val fx = Fixture(previews = 2)
-    private val port = ServerSocket(0).use { it.localPort }
-    private val uc = fx.graph(hooks = EntryHooks(port))
-    private val server = fx.entryPoints(uc)
+    private val served = fx.served()
+    private val port = served.port
+    private val uc = served.graph
+    private val server = uc.entryPoints
 
     @BeforeAll fun up() {
-        server.start()
         post("/show", mapOf("target" to fx.file.path, "by" to "cli"))
         uc.workspace.awaitBoardFilled()
     }
@@ -60,6 +58,7 @@ class CliEndpointTest {
         assertEquals(port, (body["port"] as Number).toInt())
         assertEquals("http://127.0.0.1:$port/", body["viewer"])
         assertTrue("root" in body)
+        assertTrue("version" in body)
         assertEquals(200, request("POST", "/board", emptyMap()).first)
     }
 

@@ -9,7 +9,9 @@ ENV_FILE="$ROOT/daemon/daemon/build/prevue-env"
 # 떠 있는 데몬의 흔적을 잃는다 — prevue log 도 못 찾고, 어느 데몬이 살아 있는지도 모르게 된다.
 DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
 
-PORT_BASE=8791
+# PREVUE_PORT_BASE 는 테스트가 이 머신에 떠 있는 데몬의 대역을 피하려고 준다.
+PORT_BASE="${PREVUE_PORT_BASE:-8791}"
+case "$PORT_BASE" in 0*|*[!0-9]*) echo "{\"ok\":false,\"error\":\"PREVUE_PORT_BASE takes a port number\"}"; exit 2 ;; esac
 PORT_SPAN=100
 # 기본 포트는 없다. 저장소가 정해지면 자리도 정해지고, 안 정해지면 거부한다 —
 # "일단 8791" 이 남의 저장소 데몬에게 말하게 만든 길이었다.
@@ -303,9 +305,15 @@ seat_of() {  # <저장소 키> [모듈] [변형] -> 포트
   home="$(port_of "$1")"
   for i in $(seq 0 9); do
     p=$(( PORT_BASE + (home - PORT_BASE + i) % PORT_SPAN ))
-    [ -z "$(daemon_key "$p")" ] && { printf '%s' "$p"; return 0; }
+    seat_free "$p" && { printf '%s' "$p"; return 0; }
   done
   return 1
+}
+# 렌더 · 기동 중인 남의 데몬은 status 가 상한을 넘겨 키가 비므로, 시간 초과(curl 28)는 빈자리가 아니다.
+seat_free() {  # <포트>
+  local st rc=0
+  st="$(curl -sf -m "${STATUS_WAIT:-2}" "http://127.0.0.1:$1/status" 2>/dev/null)" || rc=$?
+  [ "$rc" != 28 ] && [ -z "$(printf '%s' "$st" | tr -d '\n' | key_of_status)" ]
 }
 
 # 인자가 가리키는 모듈과 변형("모듈 변형" 한 줄). 덤프면 그 project·variant(--classpath 가 먼저다 — --resources-from 은 리소스 제공자다),
@@ -600,6 +608,12 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
   ASK="$(sed 's/\\/\\\\/g; s/"/\\"/g' "$ROOT/cli/help/ask/python3.txt" | tr -d '\n')"
   echo '{"ok":false,"missing":["python3"],"error":"No python3 — macOS Command Line Tools are needed","next":"xcode-select --install","ask":"'"$ASK"'"}'
   [ "$cmd" = doctor ] && exit 1 || exit 3
+fi
+
+# agy 샌드박스는 ~/.prevue · ~/.gradle · localhost 를 막아, 판정까지 가면 막힌 것을 "준비 안 됨"으로 읽고 필요 없는 승인을 묻는다.
+if [ "${ANTIGRAVITY_AGENT:-}" = 1 ] && python3 "$ROOT/cli/prevue_plan.py" agy-sandboxed; then
+  echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the agy sandbox — run the same command again outside the sandbox\"}"
+  exit 1
 fi
 
 # setup·warmup 은 Gradle 이 ~/.gradle 에 써서 Codex 샌드박스 안에서는 늘 실패한다(~/.gradle 락 Operation not permitted, 실측).
@@ -1249,7 +1263,7 @@ out["toolchainRoot"] = os.path.join(prevuehome, "toolchain")
 # 판올림마다 lib 사본이 하나씩 남는다 — 이 체크아웃 것만 보이면 나머지는 지울 길을 모른다.
 cmdlines = toolchain_libs.running_cmdlines()
 home = os.environ.get("HOME", os.path.expanduser("~"))
-installed = toolchain_libs.installed_libs(home, toolchain_libs.plugin_caches(home))
+installed = toolchain_libs.installed_libs(home, toolchain_libs.plugin_installs(home))
 out["libCopies"] = toolchain_libs.copies(out["toolchainRoot"], lib, installed, cmdlines)
 out["libCopiesNote"] = ("Each plugin update that changes dependencies leaves an older lib copy behind. Copies with deletable true are used by "
                         "no installed plugin, this plugin or a running daemon, so they can be deleted"
@@ -1269,7 +1283,7 @@ PY
       python3 "$ROOT/cli/prevue_prepare.py" stop
       # --mine 은 이 체크아웃이 띄운 데몬만이다 — 워크트리를 치울 때 다른 워크트리의 데몬은 그대로 둔다.
       MINE="$( [ "$1" = "--mine" ] && for lp in $(live_daemons | cut -f1); do printf '%s\t%s\n' "$lp" "$(daemon_status "$lp")"; done \
-        | python3 "$PLAN_PY" own "$ROOT" | cut -f1 )"
+        | python3 "$PLAN_PY" own "$ROOT" --any-version | cut -f1 )"
       # 저장소마다 데몬이 따로 뜨므로 한 번에 쓸어 낼 길이 필요하다. 하나씩 포트를 찾아 치게 두면
       # 그걸 하느니 그냥 켜 두게 된다 — 켜 둔 데몬이 곧 NFR-6 위반이다.
       SENT=""
@@ -1295,7 +1309,7 @@ EOF
       echo "{\"ok\":true,\"stopped\":$N,\"daemons\":[$LIST]}"
     else
       # 앱마다 데몬이 따로라(D-50) 저장소를 가리키면 그 저장소의 데몬을 전부 내린다. 저장소를 못 정했으면 고른 자리 하나다.
-      PORTS="$PORT"; [ -n "${KEY:-}" ] && PORTS="$(repo_daemons "$KEY" | cut -f1 | tr '\n' ' ')"
+      PORTS="$PORT"; [ -n "${KEY:-}" ] && PORTS="$(any_repo_daemons "$KEY" | python3 "$PLAN_PY" own "$ROOT" --any-version | sed '/^$/d' | cut -f1 | tr '\n' ' ')"
       [ -n "${PORTS// /}" ] || PORTS="$PORT"
       SENT=""
       for lp in $PORTS; do use_port "$lp"; post /shutdown '{}' >/dev/null; SENT="$SENT$lp $? "; done

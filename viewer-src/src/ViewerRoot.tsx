@@ -13,6 +13,7 @@ import { PreviewBoard, type BoardActions, type BoardHosts } from './components/P
 import { QuickOpen, type QuickOpenHosts } from './components/QuickOpen';
 import { StaleBanner } from './components/StaleBanner';
 import { StatusPill } from './components/StatusPill';
+import { TooltipLayer } from './components/Tooltip';
 import { ChoicePopover, PointOverlay, type PointActions } from './components/PointOverlay';
 import { VacantTab } from './components/VacantTab';
 import { Workspace, WorkspaceHeader, type WorkspaceActions, type WorkspaceHeaderHosts, type WorkspaceHosts } from './components/Workspace';
@@ -77,6 +78,7 @@ export function ViewerRoot({ state, draw = 0, statusState = state, connection = 
     <ChoicePopover choice={state?.choice ?? null} repo={state?.header?.repo} host={hosts.chooser} actions={point} />
     <NotificationCapsule host={hosts.capsule} />
     <ShortcutHelp table={shortcuts} host={hosts.help} />
+    <TooltipLayer />
   </>;
 }
 

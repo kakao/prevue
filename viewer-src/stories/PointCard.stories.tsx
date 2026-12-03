@@ -14,7 +14,7 @@ const NO: PointActions = { choose() {}, cancel() {}, follow() {}, pick() {}, pee
 
 function Height({ of, deps }: { of: () => HTMLElement | null | undefined; deps: unknown }) {
   const [h, setH] = useState(0);
-  useEffect(() => { const t = setTimeout(() => setH(Math.round(of()?.getBoundingClientRect().height ?? 0)), 700); return () => clearTimeout(t); }, [deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(() => setH(Math.round(of()?.getBoundingClientRect().height ?? 0)), 700); return () => clearTimeout(t); }, [deps]);
   return <span className="story-meta story-height" data-height={h}>{h ? `${h}px` : ''}</span>;
 }
 

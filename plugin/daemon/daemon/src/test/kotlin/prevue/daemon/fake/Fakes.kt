@@ -1,5 +1,7 @@
 package prevue.daemon.fake
 
+import prevue.infrastructure.bindings.SystemClocks
+import prevue.application.port.MonotonicClock
 import prevue.application.domain.model.Verbatim
 import java.io.File
 import java.nio.file.Files
@@ -51,6 +53,8 @@ import prevue.application.port.ResourceKey
 import prevue.application.port.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.application.port.Clock
+import java.net.BindException
+import java.net.ServerSocket
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.PrevueCheckout
@@ -189,7 +193,7 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     /** [typeError]를 걸면 넣지 못한 이유로 돌려준다 — 포커스된 필드가 없는 자리다. */
     @Volatile var typeError: String? = null
 
-    override fun codeChanged() {
+    override suspend fun codeChanged() {
         codeChanges++
         counted.clear()
         codeEntered.release()
@@ -199,14 +203,14 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     val patched = CopyOnWriteArrayList<Pair<String, Map<String, Any>>>()
     val dropped = CopyOnWriteArrayList<String>()
     @Volatile var refuses: Set<String> = emptySet()
-    override fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
+    override suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean {
         val ok = owner !in refuses
         if (ok) patched += owner to values
         return ok
     }
     override fun dropLiterals(owners: Collection<String>) { dropped += owners }
     @Volatile var buildChanges = 0
-    override fun buildChanged() { buildChanges++ }
+    override suspend fun buildChanged() { buildChanges++ }
     override fun forgetShapes() {}
     /** 제공자마다 내는 값의 개수. 엔진처럼 다음 [codeChanged]까지 처음 센 값을 쥔다. */
     val providerValues = java.util.concurrent.ConcurrentHashMap<String, Int>()
@@ -308,15 +312,15 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
     override val warm = true
 }
 
-/**
- * 부를 때마다 [step]씩 오르는 시계. 기다림의 마감(`waited() > timeoutMs`)이 실제 시간을 안 쓰고 오고,
- * 판정이 보는 순서(연 시각 < 컴파일 시각 < 요청 시각)는 부른 순서 그대로 선다.
- */
 class FakeSourceWatcher : SourceWatcher {
     private val changes = MutableSharedFlow<SourceChange>()
     private val hotFiles = MutableStateFlow<() -> List<File>> { emptyList() }
+    private val shownBy = MutableStateFlow<(File, Long) -> Boolean> { _, _ -> false }
     val hot: () -> List<File> get() = hotFiles.value
-    override fun changes(hot: () -> List<File>): Flow<SourceChange> { hotFiles.value = hot; return changes }
+    val alreadyShown: (File, Long) -> Boolean get() = shownBy.value
+    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> {
+        hotFiles.value = hot; shownBy.value = alreadyShown; return changes
+    }
     override val stats: Map<String, Any?> = mapOf("files" to 1)
     fun fire(vararg files: File) = send(SourceChange(files.toList(), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     /** 생성 · 삭제만 있는 묶음 — 저장 → 화면은 돌지 않는다. */
@@ -368,6 +372,8 @@ class FakeClock(start: Long = 10_000_000L, private val step: Long = 1) : Clock {
     private val now = AtomicLong(start)
     override fun nowMs(): Long = now.addAndGet(step)
 }
+
+internal data class Served(val port: Int, val graph: TestGraph)
 
 /**
  * 가짜 저장소 하나 — `:app` 모듈과 프리뷰 [previews]장짜리 소스 파일. [ClasspathSpec]이 모듈 디렉터리·모듈명을
@@ -424,15 +430,29 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         clock: Clock = FakeClock(), sources: SourceWatcher? = null, builds: BuildWatcher? = null, scope: CoroutineScope = this.scope,
         resources: ResourceValues? = null, watchRoots: Boolean = true, quietMs: Long = prevue.application.service.QuietFill.QUIET_MS,
         hooks: EntryHooks = EntryHooks(0), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
+        monotonic: MonotonicClock = SystemClocks.monotonic,
     ): TestGraph {
-        val ws = Workspace(module, clock, graph, if (watchRoots) graph.roots + ValueDirs.of(graph.resRoots) else emptyList(), store)
+        val ws = Workspace(module, clock, graph, if (watchRoots) graph.roots + ValueDirs.of(graph.resRoots) else emptyList(), store, monotonic)
         val ports = TestPorts(renderer, renderer, compiler, SourcePreviewRepository(spec.classPath),
             root, realDispatchers, resources = resources, sources = sources, builds = builds)
-        return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs)
+        return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)
     }
 
     /** 입구 한 벌을 띄울 그래프. 감시 포트는 주지 않는다 — 저장은 테스트가 유스케이스를 직접 부른다. */
     internal fun entryPoints(g: TestGraph): EntryPoints = g.entryPoints.also { openedEntryPoints += it }
+
+    /** 빈 포트에 입구 한 벌을 띄운다. 고른 포트를 bind 전에 남이 가져가면 새 포트로 다시 한다. */
+    internal fun served(make: (EntryHooks) -> TestGraph = { graph(hooks = it) }): Served {
+        var lost: BindException? = null
+        repeat(5) {
+            val port = ServerSocket(0).use { it.localPort }
+            val g = make(EntryHooks(port))
+            try { g.entryPoints.start() } catch (e: BindException) { lost = e; return@repeat }
+            entryPoints(g)
+            return Served(port, g)
+        }
+        throw checkNotNull(lost)
+    }
 
     override fun close() {
         runBlocking {

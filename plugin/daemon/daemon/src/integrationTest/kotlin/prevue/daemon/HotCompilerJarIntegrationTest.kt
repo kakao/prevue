@@ -162,7 +162,7 @@ class HotCompilerJarIntegrationTest {
 
     @AfterAll fun down() {
         runCatching { compiler.close() }; runCatching { libCompiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle()
+        out.deleteRecursively()
     }
 
     companion object {

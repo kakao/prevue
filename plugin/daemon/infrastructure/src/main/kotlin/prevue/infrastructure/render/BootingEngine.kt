@@ -25,7 +25,7 @@ internal class BootingEngine(
     override val outDir: File,
     dispatchers: PrevueDispatchers,
     boot: () -> RenderEngine,
-) : PreviewRenderer, LiveSessionFactory, AutoCloseable {
+) : PreviewRenderer, LiveSessionFactory {
     private class Booted(val engine: RenderEngine, val overlay: ResourceOverlay?)
 
     private val booted: Deferred<Booted> = scope.async(dispatchers.io + NonCancellable + CoroutineName("prevue-renderer-boot")) {
@@ -42,18 +42,22 @@ internal class BootingEngine(
 
     override suspend fun ready() { booted.await() }
 
-    override fun close() {
-        booted.invokeOnCompletion { bootedNow?.close() }
+    suspend fun close() {
+        if (booted.isCompleted) bootedNow?.close() else abandon()
+    }
+
+    fun abandon() {
+        booted.invokeOnCompletion { bootedNow?.closeUnstarted() }
     }
 
     override suspend fun show(p: PreviewSpec, ownLoader: Boolean): RenderOutput = await().show(p, ownLoader)
     override suspend fun showAside(p: PreviewSpec, tree: Boolean): RenderOutput = await().showAside(p, tree)
     override suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean): LiveSession = await().open(p, interactive, ownLoader)
     override fun copyImage(out: RenderOutput, previewId: String): RenderOutput = ready.copyImage(out, previewId)
-    override fun codeChanged() = ready.codeChanged()
-    override fun patchLiterals(owner: String, values: Map<String, Any>): Boolean = ready.patchLiterals(owner, values)
+    override suspend fun codeChanged() = ready.codeChanged()
+    override suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean = ready.patchLiterals(owner, values)
     override fun dropLiterals(owners: Collection<String>) = ready.dropLiterals(owners)
-    override fun buildChanged() = ready.buildChanged()
+    override suspend fun buildChanged() = ready.buildChanged()
     override fun forgetShapes() = ready.forgetShapes()
     override fun instances(p: PreviewSpec): List<String?> = ready.instances(p)
     override fun protect(keep: () -> Set<String>) { scope.launch { await().protect(keep) } }

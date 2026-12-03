@@ -17,12 +17,6 @@ export function packageOf(f: Pick<PreviewFile, 'rel'>, head: string[]): string {
   return s.slice(head.length).join('.') || s.join('.');
 }
 
-export function moduleOf(m: string | null | undefined): string {
-  const parts = (m || '').split(':').filter(Boolean);
-  while (parts.length > 1 && (parts.at(-1) === 'impl' || parts.at(-1) === 'api')) parts.pop();
-  return parts.join('/');
-}
-
 export const byChanged = (files: PreviewFile[]) => [...files].sort((a, b) => b.mtime - a.mtime || a.rel.localeCompare(b.rel));
 
 export const cardKey = (f: Pick<PreviewFile, 'path' | 'mtime'>) => `${f.mtime} ${f.path}`;

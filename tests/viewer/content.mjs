@@ -1,49 +1,16 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { requireDaemon, toBoard } from "./daemon.mjs";
+import { openChrome, pause } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 // 크기 전환 동안 틀 안 내용을 프레임마다 잰다. 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/content.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
-const pause = ms => new Promise(r => setTimeout(r, ms));
-const profile = await mkdtemp(join(tmpdir(), "prevue-content-check-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { await pause(100); }
-  }
-  assert(port, "Chrome 실행");
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener("open", r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 15_000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 15_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return;
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome({ timeout: 15_000, wait: 15_000, poll: 80, diagnostics: null });
+  const { send, evaluate, until } = browser;
   const check = (ok, name, detail) => { assert(ok, `${name} — ${JSON.stringify(detail)}`); checked++; console.log(`통과 ${checked}: ${name}`, detail ?? ""); };
   const click = async selector => {
     const at = await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -53,7 +20,6 @@ try {
     for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: name, code: name });
   };
   const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
-  const settled = `!document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#shot').getAttribute('src')?.startsWith('/stream') && document.querySelector('#resizeScene').classList.contains('at-rest')`;
   // 그 칸의 미리 그린 그림이 뷰어에 디코드돼 있을 때까지 기다린다 — 캐시가 있는 전환을 재려는 것이다.
   const cached = async match => {
     await until(`__store.st.focus.postures?.some(p=>${match})`, 20_000);
@@ -106,9 +72,9 @@ try {
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
   await post("/viewer/focus", { index: 0 });
-  await until(`__store.st.focus?.interactive && document.querySelector('#shot').naturalWidth > 0`);
+  await untilOperable(until, `document.querySelector('#shot').naturalWidth > 0`);
   await post("/viewer/resize", { size: "original" });
-  await until(`!__store.st.focus.size && ${settled}`);
+  await untilOperable(until, `!__store.st.focus.size`);
 
   // 작아지기(@Preview → 320×640) — 캐시가 있다.
   await cached(`p.size.preset==='narrow'`);
@@ -117,7 +83,7 @@ try {
   await openMenu();
   await record();
   await click(`#pnPick [data-sel="narrow"]`);
-  await until(`__store.st.focus.size?.preset==='narrow' && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.preset==='narrow'`);
   let frames = await stop();
   check(gaps(frames).length === 0, "작아질 때 틀 안 빈칸 없음", { frames: frames.length, gaps: gaps(frames).length });
   const shrinkSwap = frames.findIndex(f => f.moving && f.l1.op > .01);
@@ -131,7 +97,7 @@ try {
   await openMenu();
   await record();
   await click(`#pnPick [data-sel="fold8"]`);
-  await until(`__store.st.focus.size?.device==='fold8' && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.device==='fold8'`);
   frames = await stop();
   check(gaps(frames).length === 0, "커질 때 틀 안 빈칸 없음", { frames: frames.length, gaps: gaps(frames).length });
   const growSwap = frames.findIndex(f => f.moving && f.l1.op > .01), growStart = frames.findIndex(f => f.moving);
@@ -145,7 +111,7 @@ try {
   await record();
   await click("#dcRot"); await pause(250);
   await click('#dcOrientMenu [data-orientation="portrait"]');
-  await until(`__store.st.focus.size?.landscape && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.landscape`);
   frames = await stop();
   const turning = frames.filter(f => /rotate\((-?[\d.]+)deg\)/.test(f.uaTf) && Math.abs(Number(/rotate\((-?[\d.]+)deg\)/.exec(f.uaTf)[1])) > 5);
   const tilt = l => l.op > .01 && l.ow > 0 ? Math.abs(l.w / l.h - l.ow / l.oh) / (l.ow / l.oh) : 0;
@@ -159,11 +125,11 @@ try {
 
   // 기존 CLI의 자연 방향 접기 — UI 접기 버튼의 손에 든 회전과 별도로 접는 장의 기하를 검사한다.
   await post("/viewer/resize", { device: "duo", folded: false, landscape: false });
-  await until(`__store.st.focus.size?.device==='duo' && !__store.st.focus.size.folded && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.device==='duo' && !__store.st.focus.size.folded`);
   await cached(`p.size.device==='duo' && p.size.folded && !p.size.landscape`);
   await record();
   await post("/viewer/resize", { device: "duo", folded: true, landscape: false });
-  await until(`__store.st.focus.size?.folded && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.folded`);
   frames = await stop();
   // 접는 장은 두께 있는 두 판이다 — 접히는 판이 실제로 돌고, 접기가 끝나 멈춘 기기로 바뀌는 프레임에서 옆 단추가 제자리다.
   check(new Set(frames.filter(f => f.rig).map(f => f.leaf)).size >= 5, "Duo 접는 동안 판이 돈다");
@@ -173,11 +139,11 @@ try {
 
   // 캐시 없는 크기(커스텀) — 옛 화면을 틀에 채워 24px까지 흐리고, 표시 없이 새 그림이 드러난다.
   await post("/viewer/resize", { size: "foldable" });
-  await until(`__store.st.focus.size?.preset==='foldable' && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.preset==='foldable'`);
   await record();
   // 숫자를 누르면 먼저 같은 치수 커스텀으로 흐림 없이 바뀐다 — 캐시 없는 전환은 크기 요청으로 직접 일으켜 잰다
   await post("/viewer/resize", { size: "517x841" });
-  await until(`__store.st.focus.size?.widthDp===517 && ${settled}`);
+  await untilOperable(until, `__store.st.focus.size?.widthDp===517`);
   frames = await stop();
   const held = frames.filter(f => f.moving && !f.uaHidden && f.l1.op < .01 && f.l0.op > .5);
   check(held.length > 0 && Math.max(...held.map(f => f.l0.blur)) >= 20, "캐시가 없으면 옛 화면을 24px로 흐린다", { frames: held.length, blur: Math.max(0, ...held.map(f => f.l0.blur)) });
@@ -192,7 +158,5 @@ try {
   await until(`__store.st.screen==='board'`);
   console.log(`총 ${checked}개 통과`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once("exit", r));
-  await rm(profile, { recursive: true, force: true });
+  await browser?.close();
 }

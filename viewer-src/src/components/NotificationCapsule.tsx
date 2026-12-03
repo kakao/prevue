@@ -19,7 +19,7 @@ export const NotificationCapsule = memo(function NotificationCapsule({ content, 
   const body = <>
     <div className="cap-once" id="capOnce" hidden={!once}>
       <span id="capOnceText">{once && <><b>{head}</b>{rest.length ? ' ' + rest.join(' ') : null}</>}</span>
-      <button className="cap-x" id="capOnceX" type="button" title={phrase('capsule.dismiss')} aria-label={phrase('capsule.dismiss')} onClick={dismissOnce}>
+      <button className="cap-x" id="capOnceX" type="button" data-tip={phrase('capsule.dismiss')} aria-label={phrase('capsule.dismiss')} onClick={dismissOnce}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="m5 5 6 6M11 5l-6 6" /></svg>
       </button>
     </div>

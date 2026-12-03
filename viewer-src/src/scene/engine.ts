@@ -1,6 +1,7 @@
 import { DEVICES } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
-import { BELOW_H, CAPSULE_ROOM, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, reducedOn, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
+import { reduced } from "../runtime/motion";
+import { BELOW_H, CAPSULE_ROOM, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
 import { paintBar } from "./dock";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
@@ -110,8 +111,8 @@ export function go(S: Scene, sel: string) {
   if (!to || !S.cur || to.sel === S.cur.sel) return;
   if (S.rig.on || S.spin.on) { S.queued = to.sel; return; }
   const from = S.cur, same = from.kind === "device" && to.kind === "device" && from.dev === to.dev;
-  const folding = !reducedOn() && same && from.folded !== to.folded;
-  const spinning = !reducedOn() && same && from.angle !== to.angle && from.folded === to.folded;
+  const folding = !reduced.matches && same && from.folded !== to.folded;
+  const spinning = !reduced.matches && same && from.angle !== to.angle && from.folded === to.folded;
   if ((folding || spinning) && !atRest(S, now)) { S.queued = to.sel; return; }
   S.queued = null;
 
@@ -126,7 +127,7 @@ export function go(S: Scene, sel: string) {
   S.cur = to;
   paintBar(S, to);
 
-  if (reducedOn()) startFade(S, from, to, now);
+  if (reduced.matches) startFade(S, from, to, now);
   else if (folding) startFold(S, from, to, now, cached);
   else if (spinning) startSpin(S, from, to, now, cached);
   else startSize(S, from, to, now, cached);
@@ -306,7 +307,8 @@ function endSpin(S: Scene, now: number) {
   S.creaseOp.snap(isOpen(st) ? P.crease : 0);
   S.rulerOp.to(1, 200, now);
   if (cached) { settle(S, st.img); if (S.tr?.kind === "spin") S.tr = null; return; }
-  if (S.tr?.kind === "spin") Object.assign(S.tr, { kind: "size", cached: false, arrived: false, arriveAt: S.images.has(st.sel) ? now : Infinity });
+  // 회전 중에 온 그림은 보관이 비워져도(그림 주소만 바뀜) tr.to.img 에 남는다 — 도착을 보관에서만 다시 찾으면 영영 기다린다
+  if (S.tr?.kind === "spin") Object.assign(S.tr, { kind: "size", cached: false, arrived: false, arriveAt: S.tr.arrived || S.images.has(st.sel) ? now : Infinity });
 }
 export function tick(S: Scene) {
   const now = S.clock.t;

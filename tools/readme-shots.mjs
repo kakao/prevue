@@ -24,16 +24,16 @@
 // 의존성 없음: Node 22+ 내장 WebSocket · fetch, macOS Chrome(CHROME 으로 바꾼다).
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openChrome } from "../tests/viewer/browser.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PREVUE = join(ROOT, "plugin/bin/prevue");
 const OUT = join(ROOT, "assets");
 const FAVICON = `data:image/svg+xml;base64,${readFileSync(join(ROOT, "assets/icon.svg")).toString("base64")}`;
-const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SCALE = 2;   // 1x 는 레티나에서 글자가 뭉개진다
 const BAR = 78;    // 크롬 창 머리 — 탭 줄 40 · 주소 줄 38(README 를 보는 사람이 브라우저로 알아보게)
 const GAP = 28;    // 창 둘을 나란히 둘 때 사이
@@ -122,40 +122,11 @@ const post = (base, path, body = {}) =>
 // ── Chrome ───────────────────────────────────────────────────────────────
 
 async function chrome() {
-  const prof = mkdtempSync(join(tmpdir(), "readme-shots-"));
-  const ch = spawn(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-color-profile=srgb",
-    `--user-data-dir=${prof}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  let port = null;
-  for (let i = 0; i < 100 && !port; i++) {
-    const f = join(prof, "DevToolsActivePort");
-    if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0]; else await sleep(100);
-  }
-  if (!port) throw new Error(`Chrome 이 뜨지 않았다: ${CHROME}`);
-  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === "page");
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener("open", r, { once: true }));
-  let id = 0;
-  const wait = new Map(), events = new Map();
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); }
-    else if (m.method && events.has(m.method)) events.get(m.method)(m.params);
+  const browser = await openChrome({
+    args: ["--hide-scrollbars", "--force-color-profile=srgb"],
+    timeout: 30_000, wait: 30_000, poll: 150, diagnostics: null, retryEvaluation: true,
   });
-  const on = (method, fn) => (fn ? events.set(method, fn) : events.delete(method));
-  const send = (method, params = {}) => new Promise((ok, no) => {
-    const i = ++id;
-    wait.set(i, m => (m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result)));
-    ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  const evaluate = async expr => {
-    const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expr, ms = 30_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await evaluate(expr).catch(() => false)) return;
-    throw new Error(`기다림 시간 초과: ${expr.slice(0, 120)}`);
-  };
+  const { send, evaluate } = browser;
   const rect = sel => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null;
     const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
   // 사람 입력을 흉내 낸다. modifiers: 1 Alt · 2 Ctrl · 4 Meta · 8 Shift
@@ -168,19 +139,16 @@ async function chrome() {
     await send("Input.dispatchKeyEvent", { type: "keyDown", key, code, text });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key, code });
   };
-  await send("Page.enable");
-  await send("Runtime.enable");
-  // 움직임 줄이기 — 모션이 도는 중간을 찍지 않는다. 멈춘 모양은 같다.
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] });
-  return {
-    send, on, evaluate, until, rect, move, click, key,
-    async close() {
-      ws.close();
-      ch.kill();
-      await new Promise(r => ch.once("exit", r));
-      rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
-    },
-  };
+  try {
+    await send("Page.enable");
+    await send("Runtime.enable");
+    // 움직임 줄이기 — 모션이 도는 중간을 찍지 않는다. 멈춘 모양은 같다.
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] });
+    return { ...browser, rect, move, click, key };
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
 }
 
 // 보드가 다 찼다 — 알약이 그리는 중이 아니고 카드 그림이 전부 디코드됐다
@@ -622,7 +590,7 @@ const SCENES = {
     await frame(c, "hero", [await window_(c, url, +(opt.bw || 680), +(opt.bh || 760))]);   // board 와 같은 크기 — README 한 줄에 나란히 놓인다
   },
   // 보드 둘째 — KotlinConf 앱의 commonMain 세션 카드. hero 의 Android 앱 옆에서 Compose Multiplatform 도 같은 보드로 그려진다는 것을 보인다.
-  // 레일의 탭 넷이 KMP 표식을 단다. 공유 세트를 처음 열면 뜨는 안내 캡슐은 걷고 찍는다
+  // 공유 세트를 처음 열면 뜨는 안내 캡슐은 걷고 찍는다
   async board(c) {
     const url = await viewer(opt.kotlinconf, [KC.speaker, KC.header, KC.kodee, KC.talk]);
     const dismiss = async c => {

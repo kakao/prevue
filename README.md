@@ -144,7 +144,7 @@ codex plugin marketplace add https://github.com/kakao/prevue.git
 codex plugin add prevue@prevue
 ```
 
-Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code, `$prevue:prevue` in Codex.
+Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code and `$prevue:prevue` in Codex.
 
 ```
 Show the Previews in ForYouScreen.kt

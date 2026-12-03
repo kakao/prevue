@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -7,6 +8,9 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -21,6 +25,7 @@ import prevue.application.port.RenderOutput
 @SingleIn(AppScope::class)
 @Inject
 class QuietFill(
+    private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
@@ -28,6 +33,10 @@ class QuietFill(
     private val scope: CoroutineScope,
     @Named(QUIET) private val quietMs: Long = QUIET_MS,
 ) {
+    private val waiting = MutableStateFlow<Int?>(null)
+
+    val quietWaitGen: StateFlow<Int?> = waiting.asStateFlow()
+
     fun start() {
         scope.launch {
             ws.state.map(::roundOf).distinctUntilChanged().collectLatest { round ->
@@ -57,10 +66,10 @@ class QuietFill(
         var from = 0
         while (true) {
             val wait = quietMs - quietFor()
-            if (wait > 0) { delay(wait); continue }
+            if (wait > 0) { waitQuiet(round, wait); continue }
             when (val s = step(round, from)) {
                 Step.Done -> return
-                Step.Later -> delay(quietMs)
+                Step.Later -> waitQuiet(round, quietMs)
                 is Step.Posture -> ws.recordPosture(s.round, s.d, postureShot(s))
                 is Step.Missed -> {
                     System.err.println("[prevue] 자세 ${s.d.key} 그림을 그리지 못했다: ${s.why}")
@@ -69,6 +78,11 @@ class QuietFill(
                 is Step.Card -> from = s.next
             }
         }
+    }
+
+    private suspend fun waitQuiet(round: Round, ms: Long) {
+        waiting.value = round.gen
+        try { delay(ms) } finally { waiting.value = null }
     }
 
     private suspend fun step(round: Round, from: Int): Step = ws.exclusive { ed ->
@@ -82,13 +96,13 @@ class QuietFill(
         val ps = ws.now.livePostures() ?: return null
         val (_, shown) = ws.now.shownTarget() ?: return null
         val d = ps.next(shown) ?: return null
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val out = try { engine.showAside(ps.specOf(d)) } catch (e: Exception) {
             if (e is CancellationException) throw e
             return Step.Missed(ps.round, d, e.toString())
         }
         if (!out.ok) return Step.Missed(ps.round, d, out.message?.text)
-        println("[prevue] 자세 ${d.key} 미리 그림 ${(System.nanoTime() - t) / 1_000_000}ms ${out.width}x${out.height}")
+        println("[prevue] 자세 ${d.key} 미리 그림 ${monotonic.elapsedMs(t)}ms ${out.width}x${out.height}")
         return Step.Posture(ps.round, d, out, t)
     }
 
@@ -99,7 +113,7 @@ class QuietFill(
         Shot(s.out.copy(ok = false, message = phrase("render.writeFailed", "why" to e)), null, 0, LiveShot.POSTURE, 0)
     }
 
-    private fun quietFor(): Long = minOf(engine.msSinceInput(), ws.nowMs() - ws.now.lastRenderMs)
+    private fun quietFor(): Long = minOf(engine.msSinceInput(), monotonic.elapsedMs(ws.now.lastRenderNs))
 
     companion object {
         const val QUIET_MS = 1_000L

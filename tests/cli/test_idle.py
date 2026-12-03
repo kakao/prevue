@@ -8,7 +8,9 @@ import subprocess
 import tempfile
 import unittest
 
-PREVUE = Path(__file__).resolve().parents[2] / "plugin/bin/prevue"
+from test_plan import P
+
+PREVUE = Path(P.SELF)
 
 
 class IdleTest(unittest.TestCase):

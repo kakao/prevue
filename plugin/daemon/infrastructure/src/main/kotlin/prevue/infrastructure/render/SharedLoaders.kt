@@ -7,17 +7,19 @@ import java.util.zip.ZipFile
 import kotlin.concurrent.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.application.domain.model.PreviewSpec
 
-internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: RendererSurfaces, dispatchers: PrevueDispatchers) : AutoCloseable {
+internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: RendererSurfaces, dispatchers: PrevueDispatchers) {
     data class Preloaded(val held: Int, val used: Int, val projectHeld: List<String>)
 
     var currentEmpty = true
@@ -48,14 +50,14 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
     private fun isProjectClass(name: String): Boolean =
         name in projectClasses() || projectDirs.any { File(it, name.replace('.', '/') + ".class").exists() }
 
-    private fun armNext() {
+    private suspend fun armNext() {
         stopTopUps()
         next?.dispose()
         next = createLoader.invoke(manager, null) as ModuleClassLoader
         preload(learned.toList())
     }
 
-    fun claimedForNewGeneration() {
+    suspend fun claimedForNewGeneration() {
         armNext()
         currentEmpty = false
     }
@@ -72,7 +74,7 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
         topUps += preloads.launch {
             for (name in names) {
                 ensureActive()
-                runCatching { Class.forName(name, false, waiting) }
+                runCatchingCancellable { Class.forName(name, false, waiting) }
                     .onFailure { System.err.println("[prevue] 라이브러리 선로딩 실패: $name — $it") }
             }
         }
@@ -127,7 +129,7 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
         else -> "no"
     }
 
-    fun codeChanged() {
+    suspend fun codeChanged() {
         stopTopUps()
         sharedLock.withLock {
             (sharedLoader.get(manager) as? ModuleClassLoader)?.let { retired += it }
@@ -139,7 +141,7 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
         disposeRetired()
     }
 
-    fun buildChanged() {
+    suspend fun buildChanged() {
         stopTopUps()
         next?.dispose()
         next = null
@@ -155,13 +157,17 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
         retired.removeAll(unused.toSet())
     }
 
-    private fun stopTopUps() {
+    private suspend fun stopTopUps() {
         topUps.forEach { it.cancel() }
-        runBlocking { topUps.joinAll() }
+        withContext(NonCancellable) { topUps.joinAll() }
         topUps.clear()
     }
 
-    override fun close() {
+    fun closeUnstarted() {
+        preloads.cancel()
+    }
+
+    suspend fun close() {
         stopTopUps()
         preloads.cancel()
         next?.dispose()

@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,6 @@ import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.Pointed
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.rule.StaleReasons
-import prevue.application.port.Clock
 import prevue.application.domain.model.ModuleGraph
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.TestGraph
@@ -43,7 +43,6 @@ import prevue.daemon.fake.realDispatchers
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
 /**
- * 진짜 layoutlib으로 `fixtures/pearl-kmp`의 commonMain 프리뷰를 그린다(`./gradlew integrationTest`, 로컬만).
  * 데몬과 같은 조립이다 — KMP 모듈은 앱 덤프로 그리고(D-38), 리소스 APK에 CMP 리소스를 합친 사본을 렌더러에 준다.
  * 덤프 Gradle이 iOS 타깃 때문에 Kotlin/Native를 받지 않는지도 본다. 픽스처는 읽기만 한다 — 저장은 복사본에 한다.
  */
@@ -74,18 +73,18 @@ class KmpRenderIntegrationTest {
         assertTrue(onApp, "앱 덤프가 :feature:pearl를 담지 않는다")
         val original = File(spec.resourceApkPath)
         resourceApk = original to ApkWithAssets.of(original, spec.assetsDirs.map(::File), File(out, "apk"))
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk.second)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk.second)
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay"))
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
-        ws = Workspace(module, Clock(System::currentTimeMillis), ModuleGraph.single(home.project, home.sourceRoots, emptyList()), listOf(copies), InMemoryWorkspaceStore())
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), listOf(copies), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot, realDispatchers), ws, scope,
             PrevueCheckout(File(out, "viewer")), TargetRepo(out))
     }
 
     @AfterAll fun down() {
         scope.cancel()
-        runCatching { engine.close() }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle(PearlKmpFixture.dir)
+        runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
+        out.deleteRecursively()
     }
 
     // 옛 KGP(2.2.0, DroidKaigi 2025)는 설정 단계에서 K/N을 받았다 — 새 KGP는 iOS 타깃이 있어도 덤프가 받지 않는다.
@@ -179,7 +178,7 @@ class KmpRenderIntegrationTest {
 
     private fun appDump(env: Map<String, String>): ClasspathSpec {
         val json = PearlFixture.warmupJson(PearlKmpFixture.app, "--variant", "debug", env = env)
-        return ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: error("앱 덤프를 뜨지 못했다: $json")))
+        return PearlFixture.dumpOf(json)
     }
 
     private fun open(file: File) {

@@ -45,6 +45,7 @@ public class CliEndpoint @Inject internal constructor(
 ) : HttpEndpoint {
     private val port = seat.port
     private val root = seat.root
+    private val version = seat.version
 
     override suspend fun route(ex: HttpExchange, path: String, method: String): Boolean =
         (method == "POST" && routePost(ex, path)) || routeAnyMethod(ex, path)
@@ -80,7 +81,7 @@ public class CliEndpoint @Inject internal constructor(
     }
 
     private suspend fun readStatus(ex: HttpExchange) {
-        val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root)
+        val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
         tabs.catchUp("status")
         ex.json(200, status.read().toJson() + observed.observed() + where)
     }

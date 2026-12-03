@@ -5,7 +5,10 @@
 
 import json
 import os
+from pathlib import Path
+import random
 import re
+import socket
 import sys
 import tempfile
 import time
@@ -16,6 +19,31 @@ import prevue_plan as P  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 GJ = "/jdk\t테스트"
+PORT_SPAN = int(re.search(r"^PORT_SPAN=(\d+)", Path(P.SELF).read_text(), re.M)[1])
+
+
+def quiet_port_base():
+    """아무도 듣지 않는 100칸의 시작. 두 OS 의 임시 포트 대역(32768~) 아래에서 고른다."""
+    for _ in range(50):
+        base = random.randrange(20000, 32000, PORT_SPAN)
+        held = []
+        try:
+            for port in range(base, base + PORT_SPAN):
+                s = socket.socket()
+                held.append(s)
+                s.bind(("127.0.0.1", port))
+            return base
+        except OSError:
+            continue
+        finally:
+            for s in held:
+                s.close()
+    return 20000
+
+
+# 진짜 대역(8791~)을 쓰면 이 머신에 떠 있는 데몬에 따라 결과가 갈린다 — bin/prevue 를 치는 테스트는 모두 이 모듈을 거친다.
+os.environ.setdefault("PREVUE_PORT_BASE", str(quiet_port_base()))
+PORT_BASE = int(os.environ["PREVUE_PORT_BASE"])
 
 
 def search_path(*first):
@@ -997,6 +1025,67 @@ class Own(unittest.TestCase):
     def test_릴리즈_판은_플러그인_캐시_경로에서만_읽는다(self):
         self.assertEqual((P.release_of(self.CODEX + "0.10.0"), P.release_of("/w/prevue/0.10.0"), P.release_of(self.CODEX + "0.10.0/bin")),
                          ("0.10.0", None, None))
+
+    def agy(self, folder, version=None):
+        d = os.path.join(self.home.name, ".gemini", "config", "plugins", folder)
+        os.makedirs(d)
+        if version:
+            with open(os.path.join(d, "installed_version.json"), "w") as f:
+                json.dump({"version": version}, f)
+        return d
+
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+
+    def test_agy_마켓플레이스_설치는_같은_판의_다른_에이전트와_데몬을_함께_쓴다(self):
+        agy = self.agy("-1870732469773246571", "0.10.0")
+        codex = self.line(8816, self.CODEX + "0.10.0")
+        self.assertEqual(P.release_of(agy), "0.10.0")
+        self.assertEqual(P.own([codex], agy), [codex])
+        self.assertEqual(P.own([self.line(8818, agy)], self.CLAUDE + "0.10.0"), [self.line(8818, agy)])
+        self.assertEqual(P.own([codex], self.agy("prevue", "0.9.0")), [])
+
+    def test_agy_로컬_설치는_판_기록이_없어_경로로만_같다(self):
+        # agy plugin install <폴더> 는 installed_version.json 을 남기지 않는다 — 고치는 중인 체크아웃일 수 있다
+        agy = self.agy("prevue")
+        self.assertIsNone(P.release_of(agy))
+        self.assertEqual(P.own([self.line(8816, self.CODEX + "0.10.0")], agy), [])
+        self.assertEqual(P.own([self.line(8818, agy)], agy), [self.line(8818, agy)])
+
+    def test_agy_가_폴더를_갈아_끼우면_옛_판으로_뜬_데몬은_남이다(self):
+        agy = self.agy("prevue")
+        with open(os.path.join(agy, "VERSION"), "w") as f:
+            f.write("0.25.0\n")
+        old = "8818\t" + json.dumps({"module": ":app", "root": agy, "version": "0.24.1"})
+        same = "8819\t" + json.dumps({"module": ":app", "root": agy, "version": "0.25.0"})
+        unknown = "8820\t" + json.dumps({"module": ":app", "root": agy})
+        self.assertEqual(P.own([old, same, unknown], agy), [same])
+        self.assertEqual(P.own([old, same, unknown], agy, any_version=True), [old, same, unknown])
+
+    def test_판_기록이_있는_agy_설치도_같은_경로의_옛_판_데몬은_남이다(self):
+        agy = self.agy("prevue", "0.25.0")
+        with open(os.path.join(agy, "VERSION"), "w") as f:
+            f.write("0.25.0\n")
+        old = "8818\t" + json.dumps({"module": ":app", "root": agy, "version": "0.24.1"})
+        self.assertEqual(P.own([old], agy), [])
+
+    def test_내리는_쪽은_갈아_끼우기_전에_뜬_이_설치의_데몬도_내_것으로_본다(self):
+        agy = self.agy("prevue")
+        with open(os.path.join(agy, "VERSION"), "w") as f:
+            f.write("0.25.0\n")
+        old = "8818\t" + json.dumps({"module": ":app", "modules": [":app"], "variant": "debug", "root": agy, "version": "0.24.1"})
+        self.assertEqual(P.warmup_daemons([old], ":app", "debug", agy), (["8818"], []))
+
+
+class AgySandbox(unittest.TestCase):
+    def test_agy_세션이고_localhost_가_막혔을_때만_샌드박스다(self):
+        self.assertTrue(P.agy_sandboxed({"ANTIGRAVITY_AGENT": "1"}, blocked=lambda: True))
+        self.assertFalse(P.agy_sandboxed({"ANTIGRAVITY_AGENT": "1"}, blocked=lambda: False))
+        self.assertFalse(P.agy_sandboxed({}, blocked=lambda: True))
+
+    def test_막히지_않은_곳에서는_localhost_에_닿는다(self):
+        self.assertFalse(P.loopback_blocked())
 
 
 class GradleFailure(Case):

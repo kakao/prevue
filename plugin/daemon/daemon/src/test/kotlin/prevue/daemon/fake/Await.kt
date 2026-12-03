@@ -7,7 +7,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 테스트의 기다리기는 여기서 한다 — `Thread.sleep`으로 틈을 두지 않는다(`ThreadDeviceRuleTest`의 테스트 sleep 허용 목록).
+ * 테스트의 기다리기는 여기서 한다 — `Thread.sleep`으로 틈을 두지 않는다(린트 `test/sleep`).
  * 실제 스레드에서 Flow의 방출을 기다릴 때만 Turbine(`test {}`)을 쓴다. 가상 시계 테스트는 `advanceTimeBy` 뒤 모은 리스트로 본다 —
  * `runTest` 안의 `awaitItem()`은 다음 방출까지 시계를 밀어 늦게 온 것도 통과시킨다(`ThreadDeviceRuleTest`의 수집 허용 목록).
  * 상태가 `StateFlow`면 [awaitState]로 바뀜을 기다리고, 아니면 [awaitValue] · [awaitUntil]이 [pollMs]마다 다시 본다.

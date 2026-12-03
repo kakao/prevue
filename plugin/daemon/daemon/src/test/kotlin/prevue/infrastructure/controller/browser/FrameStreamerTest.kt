@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.awt.image.BufferedImage
 import prevue.application.domain.model.Bitmap
 import java.io.ByteArrayInputStream
@@ -41,6 +42,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 @Timeout(20)
 class FrameStreamerTest {
     private val screen = MutableStateFlow<LiveFrame?>(null)
+    private val animating = MutableStateFlow(true)
     private val watching = MutableStateFlow(false)
     private var seq = 0L
 
@@ -50,7 +52,7 @@ class FrameStreamerTest {
 
     private fun TestScope.streamer(io: CoroutineDispatcher? = null): FrameStreamer {
         val d = StandardTestDispatcher(testScheduler)
-        return FrameStreamer(screen, watching, backgroundScope, {}, dispatchersOn(d, io = io ?: d))
+        return FrameStreamer(SystemClocks.monotonic, screen, watching, backgroundScope, {}, dispatchersOn(d, io = io ?: d))
     }
 
     private class Socket : OutputStream() {
@@ -97,7 +99,7 @@ class FrameStreamerTest {
     @Test fun `상태는 default 의 한 줄 뷰, 인코딩은 default 의 두 줄 뷰에서 돈다`() = runTest {
         val default = LaneSpy(StandardTestDispatcher(testScheduler))
         val io = LaneSpy(StandardTestDispatcher(testScheduler))
-        val stream = FrameStreamer(screen, watching, backgroundScope, {}, PrevueDispatchers(io, default))
+        val stream = FrameStreamer(SystemClocks.monotonic, screen, watching, backgroundScope, {}, PrevueDispatchers(io, default))
         watching.value = true
         val socket = Socket()
         stream.subscribe(socket)
@@ -236,13 +238,16 @@ class FrameStreamerTest {
     // 구독자를 목록에 먼저 넣으면 첫 경계·마지막 그림을 쓰는 사이에 다른 파트가 끼어든다 — 끝나지 않는 애니메이션 화면에서 첫 화면이 안 떴다.
     @Test fun `그림이 쉼 없이 바뀌어도 느린 구독자의 MJPEG가 깨지지 않는다`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val stream = FrameStreamer(screen, watching, scope, {}, realDispatchers)
+        val stream = FrameStreamer(SystemClocks.monotonic, screen, watching, scope, {}, realDispatchers)
         watching.value = true
         val warm = ByteArrayOutputStream().also(stream::subscribe)
         val busy = Thread {
             var n = 0
-            // 실제 시간 — 끝나지 않는 애니메이션의 프레임 간격이다
-            while (!Thread.currentThread().isInterrupted) { emit(n++); try { Thread.sleep(5) } catch (_: InterruptedException) { break } }
+            while (!Thread.currentThread().isInterrupted) {
+                val sent = warm.size()
+                emit(n++)
+                while (warm.size() == sent && !Thread.currentThread().isInterrupted) Thread.onSpinWait()
+            }
         }.apply { isDaemon = true; start() }
         try {
             awaitUntil("애니메이션이 스트림에 흐르기") { parts(warm.toByteArray()).size >= 3 }
@@ -253,15 +258,19 @@ class FrameStreamerTest {
                 val broken = mjpegError(slow.bytes())
                 assertTrue(broken == null, "구독 ${it + 1}번째: $broken")
             }
-        } finally { busy.interrupt(); busy.join(); stream.stop(); runBlocking { stream.awaitStopped() }; scope.cancel() }
+        } finally { animating.value = false; busy.interrupt(); busy.join(); stream.stop(); runBlocking { stream.awaitStopped() }; scope.cancel() }
     }
 
-    /** 쓰기마다 잠깐 멈추는 느린 연결. 받은 바이트를 그대로 모은다. */
-    private class SlowSocket : OutputStream() {
+    /** 쓰기마다 다음 그림이 나올 때까지 멈추는 느린 연결. 받은 바이트를 그대로 모은다. */
+    private inner class SlowSocket : OutputStream() {
         private val buf = ByteArrayOutputStream()
         fun bytes(): ByteArray = synchronized(buf) { buf.toByteArray() }
         override fun write(b: Int) { synchronized(buf) { buf.write(b) } }
-        override fun write(b: ByteArray, off: Int, len: Int) { synchronized(buf) { buf.write(b, off, len) }; Thread.sleep(15) }   // 실제 시간 — 느린 연결 흉내
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            synchronized(buf) { buf.write(b, off, len) }
+            val at = screen.value?.seq
+            awaitUntil("느린 연결이 쓰는 사이 다음 그림") { screen.value?.seq != at || !animating.value }
+        }
     }
 
     private fun parts(bytes: ByteArray): List<String> {

@@ -1,4 +1,4 @@
-name: CI — integration tests
+name: CI — integration tests (daemon)
 
 on:
   workflow_call:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   integration:
-    name: ${{ matrix.shard }}
+    name: Integration · ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -87,6 +87,54 @@ jobs:
         env:
           PREVUE_JDK: ${{ env.JAVA_HOME }}
         run: sh ../../tools/ci-retry.sh ./gradlew :daemon:integrationTest ${{ steps.shard.outputs.tests }} --no-daemon
+
+      - name: Check that the artifact was produced
+        if: matrix.shard == 'kmp'
+        working-directory: plugin
+        run: |
+          set -eu
+          test -s daemon/daemon/build/libs/prevue.jar || { echo "::error::prevue.jar is missing"; exit 1; }
+
+      - name: Check the build output
+        if: matrix.shard == 'kmp'
+        working-directory: plugin
+        run: |
+          set -eu
+          test -s daemon/daemon/build/prevue-env || { echo "::error::prevue-env is missing"; exit 1; }
+
+          # Absolute paths would only be right on the machine that built it.
+          grep -qE '=\"/|:/[A-Za-z]' daemon/daemon/build/prevue-env \
+            && { echo "::error file=daemon/daemon/build/prevue-env::an absolute path got in"; sed -n '4,9p' daemon/daemon/build/prevue-env; exit 1; } || true
+          ROOT="$PWD"
+          . daemon/daemon/build/prevue-env
+          for NAME in PREVUE_CP PREVUE_BRIDGE PREVUE_LAYOUTLIB PREVUE_COMPILER PREVUE_VIEWER; do
+            eval "VAL=\${$NAME:-}"
+            test -n "$VAL" || { echo "::error::$NAME is empty in prevue-env"; exit 1; }
+          done
+          echo "HOME=$HOME · ROOT=$ROOT"
+          echo "layoutlib=$PREVUE_LAYOUTLIB"; ls -d "$PREVUE_LAYOUTLIB" 2>/dev/null || echo "  (that path does not exist)"
+          ls -d "$HOME"/.prevue/toolchain/* 2>/dev/null || echo "  (no toolchain under HOME)"
+          test -d "$PREVUE_LAYOUTLIB/data" || { echo "::error::layoutlib is not fully assembled"; exit 1; }
+          test -s "$PREVUE_BRIDGE" || { echo "::error::the bridge jar is missing"; exit 1; }
+          ls "$PREVUE_COMPILER"/*.jar >/dev/null || { echo "::error::the compiler jars are missing"; exit 1; }
+
+          # Checking only the order let through a build with no prevue.jar at all.
+          for P in $(echo "$PREVUE_CP" | tr ':' ' '); do
+            test -e "$P" || { echo "::error::the classpath points at something missing: $P"; exit 1; }
+          done
+          echo "every classpath entry exists"
+
+          # The renderer jar bundles an old unshaded kotlin-reflect; behind it, @PreviewParameter dies at runtime.
+          R=$(echo "$PREVUE_CP" | tr ':' '\n' | grep -n 'kotlin-reflect' | head -1 | cut -d: -f1 || true)
+          N=$(echo "$PREVUE_CP" | tr ':' '\n' | grep -n 'compose-preview-renderer' | head -1 | cut -d: -f1 || true)
+          test -n "$R" -a -n "$N" || { echo "::error::reflect or renderer not found on the classpath"; exit 1; }
+          test "$R" -lt "$N" || { echo "::error::kotlin-reflect($R) comes after renderer($N)"; exit 1; }
+          echo "classpath order OK — reflect $R < renderer $N"
+
+      # Rewriting a shared toolchain file in place kills a daemon of another checkout that has it open.
+      - name: Check that rebuilding leaves the shared toolchain files in place
+        if: matrix.shard == 'kmp'
+        run: python3 tools/toolchain-publish-check.py
 
       # Without the toolchain or the SDK the tests skip and go green.
       - name: Check that the tests actually ran

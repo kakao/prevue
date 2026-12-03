@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.Board
@@ -190,7 +191,7 @@ class Tabs @Inject internal constructor(
         val opening = if (due) modules.holdExpectActual(ed, listOf(f)) else listOf(f).filterNot(modules::declaresExpectActual)
         if ((!due || opening.isEmpty()) && !modules.newWaiting(listOf(f))) return null
         val warm = f.path !in ws.now.newFiles || modules.drawnByGradle(f) { previewClasses(f) }
-        val t = System.nanoTime()
+        val t = ws.monotonic.nowNs()
         live.compiling(ed, listOf(f), by)
         val batch = coroutineScope {
             if (warm) launch { warmRenderer(f) }
@@ -202,7 +203,7 @@ class Tabs @Inject internal constructor(
     }
 
     private suspend fun warmRenderer(f: File) {
-        val p = runCatching { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
+        val p = runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
         try {
             val out = engine.warmIfCold(p.copy(previewId = p.previewId + WARM_SUFFIX)) ?: return
             engine.discard(engine.written(out))
@@ -211,7 +212,7 @@ class Tabs @Inject internal constructor(
     }
 
     private fun previewClasses(f: File): List<String> =
-        runCatching { previews.inFile(f) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
+        runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
 
     private fun recordOpenCompile(ed: WorkspaceEditor, batch: StaleCallers.Batch, t: Long, p: PreviewSpec, by: String) {
         val c = batch.result
@@ -223,8 +224,8 @@ class Tabs @Inject internal constructor(
                 ed.update { it.copy(lastCompileFailure = null, stale = it.stale - StaleReasons.COMPILE) }
             return
         }
-        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(batch.files, c.messages, c.hint))
-        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, (System.nanoTime() - t) / 1_000_000, by, null, Lines.of(batch.files, sources::read))
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files, c.messages, c.hint))
+        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read))
         live.failed(ed, failed, recordLast = false)
     }
 

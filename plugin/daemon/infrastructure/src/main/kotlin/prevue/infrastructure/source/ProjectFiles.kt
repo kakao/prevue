@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import prevue.application.domain.model.SourceIndex
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.SourceFileRepository
 import prevue.application.port.PrevueDispatchers
 
@@ -34,7 +35,7 @@ internal class ProjectFiles(
     override val sourceRoots: List<String> = roots.map { it.absolutePath }
 
     private suspend fun build() {
-        runCatching { withContext(dispatchers.io) { walk() } }
+        runCatchingCancellable { withContext(dispatchers.io) { walk() } }
             .onSuccess { walked -> state.update { s -> State.Ready(s.pendingOrEmpty().fold(walked) { m, changes -> m.applied(changes) ?: m }) } }
             .onFailure { state.value = State.Failed(IllegalStateException("소스 색인을 짓지 못했다", it)) }
     }

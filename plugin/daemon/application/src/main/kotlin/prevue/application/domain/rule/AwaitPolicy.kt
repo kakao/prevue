@@ -17,6 +17,8 @@ object AwaitPolicy {
         return seen == mtime || (seen > mtime && at >= requestedAtMs)
     }
 
+    fun shows(mtime: Long, seen: Long?, openedAtMs: Long): Boolean = seen == mtime || mtime <= openedAtMs
+
     /**
      * 남아 있는 컴파일 실패가 이 기다림의 결과인가. 기다리는 파일을 담았거나 지금 보드를 연 **뒤에** 났으면 그렇다 —
      * 공용 컴포넌트를 저장하고 파일 없이 `wait`해도(보드의 파일을 기다린다) 실패를 받는다.

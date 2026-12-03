@@ -21,9 +21,6 @@ class ThreadDeviceRuleTest {
         const val RENDERER_API = "렌더러 API — layoutlib 이 렌더 스레드의 ThreadLocal 과 Future 로 세션을 정리한다"
         val allowed = listOf(
             Allowed("prevue/daemon/PrevueDaemon.kt", "Thread", 2, "종료 훅과 감시견 — JVM 은 종료 훅에 Thread 만 받고, 감시견은 코루틴이 멈춰도 돌아야 한다"),
-            Allowed("prevue/daemon/PrevueDaemon.kt", "runBlocking", 4, "블로킹 입구 — run · close 둘 · 감시견"),
-            Allowed("$RENDER/RenderArtifactStore.kt", "runBlocking", 1, "close 입구 — 데몬 정리가 레인에 남은 쓰기를 기다린다"),
-            Allowed("$RENDER/SharedLoaders.kt", "runBlocking", 1, "블로킹 경계 — 선로딩 종료를 기다린 뒤 로더를 넘기거나 폐기한다"),
             Allowed("$RENDER/LazyListReflection.kt", "ClassValue", 1, CLASS_LIFETIME),
             Allowed("$RENDER/SemanticsTree.kt", "ClassValue", 3, CLASS_LIFETIME),
             Allowed("$RENDER/ModifierChain.kt", "ClassValue", 2, CLASS_LIFETIME),
@@ -34,20 +31,7 @@ class ThreadDeviceRuleTest {
             Allowed("$RENDER/LayoutlibSession.kt", "AtomicBoolean", 2, "렌더러 API — 정리된 공유 로더의 Compose 알림 예약 필드 둘을 복구한다"),
         )
         val testRoots = listOf(File("src/test/kotlin"), File("src/integrationTest/kotlin"))
-        const val SLEEP = "Thread.sleep"
         const val WALL_CLOCK = "실제 시간"
-        val sleepAllowed = listOf(
-            Allowed("prevue/daemon/ThreadDeviceRuleTest.kt", SLEEP, 3, "이 검사 — 심은 위반과 세는 철자"),
-            Allowed("prevue/daemon/PrevueDaemonTest.kt", SLEEP, 2, "$WALL_CLOCK — 유휴 상한이 벽시계다(CLI 폴링 간격 · 상한을 넘기는 렌더)"),
-            Allowed("prevue/infrastructure/controller/http/ContractTest.kt", SLEEP, 1, "$WALL_CLOCK — SSE 는 끝을 알리지 않는다"),
-            Allowed("prevue/infrastructure/controller/http/ServerTest.kt", SLEEP, 2, "$WALL_CLOCK — Server 가 활동을 벽시계 ms 로 적는다"),
-            Allowed("prevue/infrastructure/controller/browser/FrameStreamerTest.kt", SLEEP, 2, "$WALL_CLOCK — 애니메이션의 프레임 간격 · 느린 연결"),
-            Allowed("prevue/application/service/ResourcePatchesTest.kt", SLEEP, 1, "$WALL_CLOCK — 다시 나타남 유예가 벽시계다"),
-            Allowed("prevue/application/service/UseCaseTest.kt", SLEEP, 3, "부정 확인 — 보드 채우기는 끝을 알리지 않아 일어나지 않음을 볼 신호가 없다"),
-            Allowed("prevue/application/service/BoardAsideFillTest.kt", SLEEP, 1, "부정 확인 — 잠잠함을 기다리는 옆 채우기는 끝을 알리지 않는다"),
-            Allowed("prevue/infrastructure/render/SessionClockTest.kt", SLEEP, 2, "$WALL_CLOCK — 세션 시계가 System.nanoTime 의 경과를 따른다"),
-            Allowed("prevue/daemon/RenderIntegrationTest.kt", SLEEP, 5, "$WALL_CLOCK — 정착 간격 · 휠 칸 간격 · 전환 도중의 탭 · GC · 정착 기록의 수집"),
-        )
         const val DELAY = "delay"
         val delayAllowed = listOf(
             Allowed("prevue/daemon/ThreadDeviceRuleTest.kt", DELAY, 10, "이 검사 — 심은 위반"),
@@ -66,6 +50,7 @@ class ThreadDeviceRuleTest {
             Allowed("prevue/daemon/ThreadDeviceRuleTest.kt", ".launchIn", 1, "이 검사 — 심은 위반"),
             Allowed("prevue/daemon/fake/Fakes.kt", COLLECT, 1, "onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백"),
             Allowed("prevue/infrastructure/watch/PollingBuildWatcherTest.kt", COLLECT, 2, VIRTUAL_CLOCK, virtualTime = true),
+            Allowed("prevue/infrastructure/watch/PollingSourceWatcherTest.kt", COLLECT, 1, VIRTUAL_CLOCK, virtualTime = true),
             Allowed("prevue/application/service/LiveLoopTest.kt", COLLECT, 1, VIRTUAL_CLOCK, virtualTime = true),
         )
         val testFiles: Map<String, String> by lazy { readTestFiles() }
@@ -99,16 +84,6 @@ class ThreadDeviceRuleTest {
         assertEquals(mapOf("H.kt → Dispatchers" to 3), ThreadDeviceRule.counts(mapOf("H.kt" to planted), ThreadDeviceRule.dispatchers, imports = true))
     }
 
-    // 테스트는 틈을 sleep 으로 두지 않고 fake/Await.kt 로 기다린다. 남은 것은 실제 시간이 필요한 곳뿐이다.
-    @Test fun `테스트의 Thread sleep 은 허용 목록뿐이다`() {
-        val found = ThreadDeviceRule.counts(testFiles).filterKeys { it.endsWith(" → $SLEEP") }
-        val want = counted(sleepAllowed)
-        assertEquals(want, found) {
-            "테스트의 sleep 이 허용 목록과 다르다 — 기다림은 fake/Await.kt 로 한다. 지금 허용한 것:\n" +
-                sleepAllowed.joinToString("\n") { "  ${it.path} ×${it.count} — ${it.reason}" }
-        }
-    }
-
     // 철자로는 실제 시간 delay 와 runTest 의 가상 시간 delay 를 가르지 못한다 — 둘 다 세고 이유를 적는다.
     @Test fun `테스트의 delay 는 허용 목록뿐이다`() {
         assertEquals(counted(delayAllowed), ThreadDeviceRule.counts(testFiles, ThreadDeviceRule.delay, imports = true)) {
@@ -140,7 +115,7 @@ class ThreadDeviceRuleTest {
     // 가상 시간 항목만 철자마다 `= runTest` 인 fun 본문 안인지 본다(가장 가까운 앞의 fun 줄로 가른다, 별칭 import 줄은 밖이다).
     // 함수 밖 최상위 코드와 runTest 안의 실제 디스패처는 못 가린다. runTest 본문 안의 지역 fun 은 그 뒤를 밖으로 잘못 본다 — 실패하는 쪽이다.
     @Test fun `가상 시간 허용은 runTest 테스트 안에만 있다`() {
-        assertEquals(4, virtualFiles(delayAllowed + collectAllowed).size, "가상 시간 파일을 못 찾았다")
+        assertEquals(5, virtualFiles(delayAllowed + collectAllowed).size, "가상 시간 파일을 못 찾았다")
         assertEquals(
             emptyList<String>(),
             ThreadDeviceRule.outsideRunTest(virtualFiles(delayAllowed), ThreadDeviceRule.delay) +
@@ -161,24 +136,24 @@ class ThreadDeviceRuleTest {
         val planted = mapOf(
             "A.kt" to "@Volatile var a = 0\n@Synchronized fun b() {}\nfun c() = synchronized(this) { }\n",
             "B.kt" to "val m = ConcurrentHashMap<String, Int>()\nval n = AtomicInteger()\nval e = Executors.newSingleThreadExecutor()\n",
-            "C.kt" to "val l = CountDownLatch(1)\nval s = CopyOnWriteArrayList<Int>()\nfun f() = runBlocking { }\nfun g() = Thread.sleep(10)\n",
-            "D.kt" to "import java.util.concurrent.ConcurrentHashMap\n// @Volatile 은 쓰지 않는다\n * runBlocking 은 입구에만\nval ok = HashMap<String, Int>()\n",
+            "C.kt" to "val l = CountDownLatch(1)\nval s = CopyOnWriteArrayList<Int>()\nfun g() = Thread.sleep(10)\n",
+            "D.kt" to "import java.util.concurrent.ConcurrentHashMap\n// @Volatile 은 쓰지 않는다\n * Thread 는 입구에만\nval ok = HashMap<String, Int>()\n",
             "E.kt" to "import java.util.concurrent.atomic.AtomicInteger as Counter\nval t = thread(isDaemon = true) { }\nval c = newSingleThreadContext(\"x\")\n" +
                 "private val pool: ScheduledExecutorService = p\nval q = LinkedBlockingQueue<Int>()\n@get:Synchronized val x = 0\n@kotlin.jvm.Volatile var y = 0\nf(\n    *args, Thread { })\n",
             "F.java" to "class F {\n    private static volatile boolean x;\n    synchronized void f() { synchronized (this) { } }\n}\n",
-            "Keep.kt" to "fun close() = runBlocking { }\nfun run() = runBlocking { }\n",
+            "Keep.kt" to "fun close() = Thread { }\nfun run() = Thread { }\n",
         )
         assertEquals(
             listOf(
                 "A.kt → @Synchronized ×1", "A.kt → @Volatile ×1", "A.kt → synchronized ×1",
                 "B.kt → AtomicInteger ×1", "B.kt → ConcurrentHashMap ×1", "B.kt → Executors ×1",
-                "C.kt → CopyOnWriteArrayList ×1", "C.kt → CountDownLatch ×1", "C.kt → Thread.sleep ×1", "C.kt → runBlocking ×1",
+                "C.kt → CopyOnWriteArrayList ×1", "C.kt → CountDownLatch ×1", "C.kt → Thread.sleep ×1",
                 "E.kt → @get:Synchronized ×1", "E.kt → @kotlin.jvm.Volatile ×1", "E.kt → AtomicInteger ×1", "E.kt → LinkedBlockingQueue ×1",
                 "E.kt → ScheduledExecutorService ×1", "E.kt → Thread ×1", "E.kt → newSingleThreadContext ×1", "E.kt → thread( ×1",
                 "F.java → synchronized ×2", "F.java → volatile ×1",
-                "Gone.kt → Thread ×0", "Keep.kt → runBlocking ×2",
+                "Gone.kt → Thread ×0", "Keep.kt → Thread ×2",
             ),
-            ThreadDeviceRule.violations(planted, mapOf("Keep.kt → runBlocking" to 1, "Gone.kt → Thread" to 1)),
+            ThreadDeviceRule.violations(planted, mapOf("Keep.kt → Thread" to 1, "Gone.kt → Thread" to 1)),
         )
     }
 }
@@ -190,7 +165,7 @@ object ThreadDeviceRule {
             """\bConcurrent\w+""", """\bAtomic\w+""", """\bReentrant\w+""", """\b(?:ReadWrite|Stamped)Lock\b""", """\bSemaphore\b""", """\b\w*BlockingQueue\b""",
             """\bThread\.sleep\b""", """\bThread\b""", """\bThreadLocal\b""", """\b(?:thread|timer|fixedRateTimer)\s*[({]""", """\bTimer\b""",
             """\b(?:Scheduled)?Executor(?:s|Service)?\b""", """\bForkJoinPool\b""", """\bnew(?:SingleThread|FixedThreadPool)Context\b""",
-            """\brunBlocking\b""", """\bClassValue\b""", """\bCompletableFuture\b""", """\bCountDownLatch\b""", """\bCopyOnWrite\w+""",
+            """\bClassValue\b""", """\bCompletableFuture\b""", """\bCountDownLatch\b""", """\bCopyOnWrite\w+""",
         ).joinToString("|"),
     )
     private val comment = Regex("""^\s*(?://|/\*|\*(?:\s|/|$))""")

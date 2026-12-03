@@ -23,8 +23,11 @@ internal class SessionDisposal(private val surfaces: SessionSurfaces) {
             val inflated = session.rootViews != null
             surfaces.renderSession.value.set(task, null)
             session.releaseRender()
-            runCatching { Shim.disposeSession(session, loader).get(CLEAN_SEC, TimeUnit.SECONDS) }
-                .onFailure { if (inflated || generateSequence(it) { e -> e.cause }.none { e -> e is NullPointerException }) throw it }
+            try {
+                Shim.disposeSession(session, loader).get(CLEAN_SEC, TimeUnit.SECONDS)
+            } catch (e: Throwable) {
+                if (inflated || generateSequence(e) { it.cause }.none { it is NullPointerException }) throw e
+            }
             onRenderThread { dropThreadLocals(loader); dropComposeViews(loader) }
         } finally {
             RendererLease.releaseCallback(surfaces.layoutlibCallback.value.get(task))

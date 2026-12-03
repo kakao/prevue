@@ -1,16 +1,17 @@
 package prevue.application.service
 
+import prevue.application.port.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.File
-import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import prevue.application.domain.model.Postures
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.Work
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.rule.buildPending
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.CompileResult
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.port.RenderOutput
@@ -27,7 +28,7 @@ import prevue.application.domain.rule.StaleReasons
  */
 @SingleIn(AppScope::class)
 @Inject
-class LiveShot(private val ws: Workspace, private val engine: Engine) {
+class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine) {
     suspend fun show(ed: WorkspaceEditor, spec: PreviewSpec, by: String, draw: Draw = Draw(), save: SaveDraw? = null): ShowResult = try {
         paint(ed, spec, by, draw, save)
     } finally {
@@ -38,8 +39,8 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
     }
 
     private suspend fun paint(ed: WorkspaceEditor, spec: PreviewSpec, by: String, draw: Draw, save: SaveDraw?): ShowResult {
-        val t = save?.t0 ?: System.nanoTime()
-        val at = draw.since ?: System.currentTimeMillis()
+        val t = save?.t0 ?: monotonic.nowNs()
+        val at = draw.since ?: ws.nowMs()
         val p = ws.now.sized(spec)
         rendering(ed, p, by)
         if (!draw.keepPostures) dropPostures(ed)
@@ -74,7 +75,7 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
         val (base, d) = ws.now.shownTarget() ?: return dropPostures(ed)
         if (!liveOk && !keep) return dropPostures(ed)
         val shot = kept?.let { k ->
-            try { shot(k, null, System.nanoTime(), POSTURE) } catch (e: Exception) { if (e is CancellationException) throw e; null }
+            try { shot(k, null, monotonic.nowNs(), POSTURE) } catch (e: Exception) { if (e is CancellationException) throw e; null }
         }
         ed.update { s ->
             val prev = s.postures?.takeIf { keep && it.spec.previewId == base.previewId }?.carriedTo(d)
@@ -88,8 +89,8 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
      * D-11. 새 태스크로 처음 화면을 다시 그린다 — 인터랙티브에서 나갈 때. 보여 준 것이 아니라 되돌린 것이라 렌더 알림 · 마지막 결과를 건드리지 않는다.
      * 못 그렸으면 null — 부른 쪽은 카드를 그대로 둔다(나가기만 했는데 카드가 실패로 바뀌면 안 된다).
      */
-    suspend fun fresh(ed: WorkspaceEditor, p: PreviewSpec, by: String): Shot? = runCatching {
-        val t = System.nanoTime()
+    suspend fun fresh(ed: WorkspaceEditor, p: PreviewSpec, by: String): Shot? = runCatchingCancellable {
+        val t = monotonic.nowNs()
         val out = engine.show(p, ws.now.interactive)
         ed.update { it.copy(current = p) }
         shot(out, null, t, by).takeIf { out.ok }
@@ -101,8 +102,8 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
      */
     suspend fun shot(out: RenderOutput, compile: CompileResult?, t0: Long, by: String): Shot {
         val written = engine.written(out)
-        val t = System.currentTimeMillis()
-        return Shot(written, compile, (System.nanoTime() - t0) / 1_000_000, by, artifactRevision = t)
+        val t = ws.nowMs()
+        return Shot(written, compile, monotonic.elapsedMs(t0), by, artifactRevision = t)
     }
 
     /** [extra]는 그 자리에서만 실리는 덧붙임(atMs · frames · 저장 구간)이다. 알리기 전에 붙여야 이벤트와 응답이 같다. */
@@ -110,17 +111,21 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
         ed: WorkspaceEditor, out: RenderOutput, compile: CompileResult?, t0: Long, by: String, extra: (ShowResult) -> ShowResult = { it },
     ): ShowResult {
         val at = ws.nowMs()
+        val renderedNs = monotonic.nowNs()
         if (compile?.ok == true && ws.now.buildPending) ed.markStale(StaleReasons.BUILD, null)
         dumpOutdated(ed, out)
         val drawn = extra(ShowResult(shot(out, compile, t0, by), ws.now.stale))
         val r = if (ws.now.warm) drawn else drawn.copy(coldMs = drawn.startedAtMs?.let { drawn.shot.artifactRevision - it } ?: drawn.shot.totalMs)
-        val stamp = Instant.now().toString()
-        ed.update { it.copy(lastRenderMs = at, lastResult = r, lastShown = r, boardFill = null, work = null, shownBy = by, shownAt = stamp, warm = true) }
+        val stamp = ws.nowInstant().toString()
+        ed.update {
+            it.copy(lastRenderMs = at, lastRenderNs = renderedNs, lastResult = r, lastShown = r,
+                boardFill = null, work = null, shownBy = by, shownAt = stamp, warm = true)
+        }
         return r
     }
 
     fun dumpOutdated(ed: WorkspaceEditor, out: RenderOutput) {
-        StaleReasons.missingRClass(out)?.let { ed.markStaleOnce(StaleReasons.BUILD_FILES, it) }
+        StaleReasons.missingRClass(ws.nowInstant(), out)?.let { ed.markStaleOnce(StaleReasons.BUILD_FILES, it) }
     }
 
     fun rendering(ed: WorkspaceEditor, p: PreviewSpec, by: String) {
@@ -133,7 +138,7 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
     }
 
     fun failed(ed: WorkspaceEditor, failed: ReloadResult.CompileFailed, recordLast: Boolean) {
-        val stamp = Instant.now().toString()
+        val stamp = ws.nowInstant().toString()
         val at = ws.nowMs()
         ed.update { s ->
             s.copy(
@@ -150,7 +155,7 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
     suspend fun catchUp(ed: WorkspaceEditor, by: String): ShowResult? {
         val p = ws.now.current ?: return null
         if (!engine.changed()) return null
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         return finish(ed, engine.rerender(p), null, t, by)
     }
 
@@ -169,7 +174,7 @@ class LiveShot(private val ws: Workspace, private val engine: Engine) {
     }
 
     /** 같은 경로의 산출물이 갱신됐음을 소비자에게 알린다. */
-    fun restamped(shot: Shot): Shot = shot.copy(artifactRevision = System.currentTimeMillis())
+    fun restamped(shot: Shot): Shot = shot.copy(artifactRevision = ws.nowMs())
 
     data class Draw(
         val since: Long? = null, val keepPostures: Boolean = false, val deferMissing: Boolean = false, val attach: Boolean = false,

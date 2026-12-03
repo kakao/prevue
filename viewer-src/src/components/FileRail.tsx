@@ -5,7 +5,6 @@ import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { hideReactKeys, useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
-import { FileIcon, kindOf } from './FileIcon';
 import { QuickOpenButton } from './QuickOpen';
 import { fit, fontOf, measure } from './fit';
 import { closeGallery } from '../gallery/layer';
@@ -14,6 +13,7 @@ import { closeGallery } from '../gallery/layer';
 // 지금 파일은 글자가 아니라 그 아래 떠 있는 바탕(glider)이 가리키고, 옮기면 바탕이 미끄러진다.
 type Tab = ViewerState['tabs'][number];
 const SHARED_ONCE = 'prevue.sharedOnce';
+const isShared = (sourceSet: string | null | undefined) => Boolean(sourceSet && !sourceSet.startsWith('android'));
 const NONE: Tab[] = [];
 
 // 좁은 창(≤640px)의 서랍 — 레일이 보드를 밀지 않고 헤더 단추로 떠오른다. 폭은 넓은 창과 같아 아래 줄임 규칙이 그대로다.
@@ -97,16 +97,14 @@ function RailRow({ tab, leaving, enter, onGone, observe }: {
     return () => { el.removeEventListener('transitionend', drop); clearTimeout(timer); };
   }, [leaving]);
 
-  const kind = kindOf(tab.sourceSet);
+  const shared = isShared(tab.sourceSet);
   const close = () => post('/viewer/close', { key: tab.key });
-  return <div ref={row} role="tab" data-key={tab.key} data-name={tab.name} data-ic={kind} aria-selected={tab.active}
+  return <div ref={row} role="tab" data-key={tab.key} data-name={tab.name} aria-selected={tab.active}
     className={['rt', tab.active && 'active', tab.stale && 'stale', entering && 'entering', leaving && 'leaving'].filter(Boolean).join(' ')}
-    // 공유 세트는 그림이 Android 빌드라는 것을 툴팁에서도 말한다 — 표식만으로는 뜻을 모른다.
-    title={kind === 'kmp' ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
+    data-tip={shared ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
     onClick={() => { if (tab.active) { closeRailDrawer(); closeGallery(); } else post('/viewer/tab', { key: tab.key }); }}
     // 가운데 단추로 닫기 — 브라우저 탭과 같은 손버릇
     onAuxClick={e => { if (e.button === 1) { e.preventDefault(); close(); } }}>
-    <FileIcon kind={kind} />
     <span className="rt-name" />
     <span className="rt-mod">{((tab.dim || '') + (tab.module ? ' · ' + tab.module : '')).replace(/^\s*·\s*/, '')}</span>
     <button type="button" className="rt-x" tabIndex={-1} aria-label={phrase('tabs.close')} onClick={e => { e.stopPropagation(); close(); }}>
@@ -175,7 +173,11 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const observe = (el: HTMLElement | null, on: boolean) => { if (el) { if (on) observer.observe(el); else observer.unobserve(el); } };
   useEffect(() => () => observer.disconnect(), [observer]);
   useEffect(() => {
-    if (railEl && list) document.fonts?.ready.then(() => layout(railEl, list, true));
+    if (!railEl || !list || !document.fonts) return;
+    const relayout = () => layout(railEl, list, true);
+    document.fonts.ready.then(relayout);
+    document.fonts.addEventListener('loadingdone', relayout);
+    return () => document.fonts.removeEventListener('loadingdone', relayout);
   }, [railEl, list]);
   useEffect(() => {
     if (!hosts) return;
@@ -202,9 +204,8 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     layout(railEl, list);
     railTabs = tabs;
     const active = tabs.find(t => t.active);
-    // "공유 세트도 Android 로 그린다"는 도구의 고정 사실이라 처음 한 번만 가르친다 — 뒤로는 표식과 툴팁이 떠올리게 한다.
     // 다른 파일로 옮기면 걷는다 — 안내가 지금 보지 않는 소스 세트를 말하지 않게.
-    if (active && kindOf(active.sourceSet) === 'kmp') showOnce(SHARED_ONCE, () => phrase('capsule.sharedOnce', { sourceSet: active.sourceSet }));
+    if (active && isShared(active.sourceSet)) showOnce(SHARED_ONCE, () => phrase('capsule.sharedOnce', { sourceSet: active.sourceSet }));
     else hideOnce(SHARED_ONCE);
     const key = active?.key ?? null;
     const moved = shown.current && on && key !== activeKey.current && activeKey.current !== null;

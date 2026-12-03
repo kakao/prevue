@@ -1,6 +1,7 @@
 package prevue.application.service
 
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -22,6 +23,7 @@ import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.isUnder
 import prevue.application.port.Clock
+import prevue.application.port.MonotonicClock
 import prevue.application.port.WorkspaceStore
 
 class Workspace(
@@ -30,16 +32,19 @@ class Workspace(
     val graph: ModuleGraph,
     roots: List<File>,
     private val store: WorkspaceStore,
+    internal val monotonic: MonotonicClock,
 ) {
     val watchRoots: List<File> = roots.map { it.canonicalFile }.distinct()
 
-    init { store.edit { it.copy(lastRenderMs = clock.nowMs()) } }
+    init { store.edit { it.copy(lastRenderMs = clock.nowMs(), lastRenderNs = monotonic.nowNs()) } }
 
     val state: StateFlow<WorkspaceState> get() = store.state
     val now: WorkspaceState get() = store.state.value
     val events: SharedFlow<WorkspaceEvent> get() = store.events
 
     fun nowMs(): Long = clock.nowMs()
+
+    internal fun nowInstant(): Instant = clock.nowInstant()
 
     fun hosts(f: File): Boolean {
         val c = f.canonicalFile

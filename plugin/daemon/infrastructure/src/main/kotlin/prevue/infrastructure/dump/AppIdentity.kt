@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import javax.imageio.ImageIO
+import prevue.application.lang.runCatchingCancellable
 
 /**
  * 대상 앱이 폰에서 보이는 모습 — 런처 아이콘(PNG)과 이름. 뷰어 헤더의 닻 · 파비콘이다. 두 앱을 나란히 띄워도 아이콘과 이름으로 가른다.
@@ -77,7 +78,7 @@ internal class AppIdentity(private val manifests: List<File>, resDirs: List<File
         for (density in DENSITY) for (d in dirs) {
             val hit = d.listFiles { f -> f.isDirectory && f.name.startsWith("$type-$density") }.orEmpty()
                 .map { File(it, "$name.png") }.firstOrNull { it.isFile } ?: continue
-            return runCatching { ImageIO.read(hit) }.getOrNull() ?: continue
+            return runCatchingCancellable { ImageIO.read(hit) }.getOrNull() ?: continue
         }
         return null
     }

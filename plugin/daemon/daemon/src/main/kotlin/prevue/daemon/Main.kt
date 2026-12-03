@@ -1,12 +1,18 @@
 package prevue.daemon
 
 import java.io.File
+import java.time.LocalTime
+import java.time.ZoneId
 import java.lang.management.ManagementFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import dev.zacsweers.metro.createGraphFactory
+import prevue.application.lang.runCatchingCancellable
+import prevue.application.port.Clock
+import prevue.application.port.MonotonicClock
+import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.PrevueCheckout
@@ -27,18 +33,24 @@ private fun usage(): Nothing {
     System.exit(2); throw IllegalStateException()
 }
 
-private class Boot(val argv: List<String>, val args: DaemonArgs, val startedNs: Long) {
+private class Boot(val argv: List<String>, val args: DaemonArgs, val clock: Clock, val monotonic: MonotonicClock) {
+    val startedNs = monotonic.nowNs()
     val infra = InfraConfig(args.classpath, args.layoutlib, args.compiler, args.bridge, args.port,
         resourcesFrom = args.resourcesFrom, out = args.out, overlay = args.overlay, androidJar = args.androidJar,
         watching = args.watching, extraWatch = args.extraWatch, preload = args.preload)
+
+    fun log(s: String) {
+        val time = LocalTime.ofInstant(clock.nowInstant(), ZoneId.systemDefault()).withNano(0)
+        println("[prevue $time] $s")
+    }
 }
 
 fun main(argv: Array<String>) {
     val args = try { DaemonArgs.parse(argv) } catch (e: UsageException) { usage() }
     Respawn.writePid()
-    val daemon = PrevueDaemon(idleTimeoutMs = args.idleMinutes * 60_000, log = ::log)
-    val boot = Boot(argv.toList(), args, System.nanoTime())
-    runDaemon(daemon, boot)?.let { respawn(it) }
+    val boot = Boot(argv.toList(), args, SystemClocks.wall, SystemClocks.monotonic)
+    val daemon = PrevueDaemon(idleTimeoutMs = args.idleMinutes * 60_000, log = boot::log, monotonic = boot.monotonic)
+    runDaemon(daemon, boot)?.let { boot.respawn(it) }
     kotlin.system.exitProcess(0)
 }
 
@@ -46,36 +58,36 @@ private fun runDaemon(daemon: PrevueDaemon, boot: Boot): List<String>? {
     try {
         return daemon.run { assemble(boot) }
     } catch (e: java.net.BindException) {
-        log("포트를 열지 못했다 — 이미 데몬이 있거나 자리가 물려 있다: $e")
+        boot.log("포트를 열지 못했다 — 이미 데몬이 있거나 자리가 물려 있다: $e")
         kotlin.system.exitProcess(3)
     } catch (e: java.io.IOException) {
-        log("데몬 시작·실행 실패 — 경로·포트·입출력을 확인한다: $e")
+        boot.log("데몬 시작·실행 실패 — 경로·포트·입출력을 확인한다: $e")
         kotlin.system.exitProcess(3)
     } catch (e: Throwable) {
-        log("데몬 실패: $e"); e.printStackTrace()
+        boot.log("데몬 실패: $e"); e.printStackTrace()
         kotlin.system.exitProcess(1)
     }
 }
 
-private fun respawn(args: List<String>) {
+private fun Boot.respawn(args: List<String>) {
     log("같은 자리에 다시 띄운다: ${args.windowed(2).firstOrNull { it[0] == "--show" }?.get(1) ?: "보드 없이"}")
-    runCatching { Respawn.start("prevue.daemon.MainKt", args) }.onFailure { log("다시 띄우지 못했다: $it") }
+    runCatchingCancellable { Respawn.start("prevue.daemon.MainKt", args, clock) }.onFailure { log("다시 띄우지 못했다: $it") }
 }
 
 private fun PrevueDaemon.assemble(boot: Boot) {
-    val hooks = EntryHooks(boot.infra.port, ::log) { requestStop("HTTP /shutdown") }
+    val hooks = EntryHooks(boot.infra.port, boot::log) { requestStop("HTTP /shutdown") }
     val graph = createGraphFactory<PrevueGraph.Factory>()
         .create(boot.infra, scope, PrevueCheckout(boot.args.viewer, root = boot.args.root), hooks, closer, dispatchers)
     val renderer = graph.rendererLoss
     graph.startDaemon()
-    log("values XML ${graph.resourcePatches.rememberValues()}개")
-    indexPreviewFiles(graph)
+    boot.log("values XML ${graph.resourcePatches.rememberValues()}개")
+    indexPreviewFiles(boot, graph)
     val ui = graph.entryPoints
     watchRenderer(renderer, boot, graph, ui)
     val status = graph.status
-    serve(ui) { status.lastRenderMs() }
-    log("http://127.0.0.1:${boot.args.port}/  (${(System.nanoTime() - boot.startedNs) / 1_000_000}ms)")
-    val initial = boot.args.show?.let { showInitial(it, graph) }
+    serve(ui) { status.lastRenderNs() }
+    boot.log("http://127.0.0.1:${boot.args.port}/  (${boot.monotonic.elapsedMs(boot.startedNs)}ms)")
+    val initial = boot.args.show?.let { showInitial(it, graph, boot::log) }
     graph.compilerWarmUp.start(boot.args.show, after = initial)
 }
 
@@ -84,37 +96,37 @@ private fun PrevueDaemon.watchRenderer(loss: RendererLoss, boot: Boot, graph: Pr
         val lost = try { loss.await() }
             catch (e: CancellationException) { throw e }
             catch (e: Throwable) { requestFailure("렌더러를 띄우지 못했다", e); return@launch }
-        respawnLater(boot.argv, graph, ui, lost.first, lost.second)
+        respawnLater(boot, graph, ui, lost.first, lost.second)
     }
 }
 
-private fun PrevueDaemon.indexPreviewFiles(graph: PrevueGraph) {
+private fun PrevueDaemon.indexPreviewFiles(boot: Boot, graph: PrevueGraph) {
     scope.launch(dispatchers.io + CoroutineName("prevue-preview-files")) {
-        val t = System.nanoTime()
-        runCatching { graph.watchers.indexPreviewFiles() }.onSuccess {
-            log("프리뷰 파일 ${graph.status.readPreviewFiles()?.size ?: 0}개 (${(System.nanoTime() - t) / 1_000_000}ms)")
-        }.onFailure { if (it is CancellationException) throw it else log("프리뷰 파일 색인 실패: $it") }
+        val t = boot.monotonic.nowNs()
+        runCatchingCancellable { graph.watchers.indexPreviewFiles() }.onSuccess {
+            boot.log("프리뷰 파일 ${graph.status.readPreviewFiles()?.size ?: 0}개 (${boot.monotonic.elapsedMs(t)}ms)")
+        }.onFailure { boot.log("프리뷰 파일 색인 실패: $it") }
     }
 }
 
 private fun PrevueDaemon.respawnLater(
-    argv: List<String>,
+    boot: Boot,
     graph: PrevueGraph,
     ui: EntryPoints,
     reason: String,
     hung: File?,
 ) {
-    log(reason)
+    boot.log(reason)
     scope.launch(CoroutineName("prevue-respawn")) {
         kotlinx.coroutines.delay(500)
-        val board = runCatching { graph.status.board()?.file }.getOrNull()
-        val respawn = if (Respawn.allowed()) Respawn.args(argv, board, hung) else null
+        val board = runCatchingCancellable { graph.status.board()?.file }.getOrNull()
+        val respawn = if (Respawn.allowed(now = boot.clock.nowMs())) Respawn.args(boot.argv, board, hung) else null
         if (respawn != null) { ui.announceRestart(); requestRestart(reason, respawn) }
         else requestStop("1분 안에 또 렌더 스레드를 잃었다 — 다시 띄우지 않는다. 루프를 고치고 prevue start")
     }
 }
 
-private fun PrevueDaemon.showInitial(target: String, graph: PrevueGraph): Job =
+private fun PrevueDaemon.showInitial(target: String, graph: PrevueGraph, log: (String) -> Unit): Job =
     scope.launch(CoroutineName("prevue-initial-preview")) {
         val (t, idx) = target.substringBefore('#') to target.substringAfter('#', "").toIntOrNull()
         try {
@@ -125,5 +137,3 @@ private fun PrevueDaemon.showInitial(target: String, graph: PrevueGraph): Job =
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { log("show 실패: $e"); e.printStackTrace() }
     }
-
-private fun log(s: String) = println("[prevue ${java.time.LocalTime.now().withNano(0)}] $s")

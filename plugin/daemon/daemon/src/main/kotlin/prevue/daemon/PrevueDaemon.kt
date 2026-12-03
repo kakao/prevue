@@ -13,9 +13,11 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.Closer
 import prevue.application.port.PrevueDispatchers
+import prevue.application.port.MonotonicClock
 
 /** 데몬 하나의 작업·입구·자원을 소유하고 모든 종료 요청을 한 정리 경로로 모은다. */
 class PrevueDaemon(
@@ -25,6 +27,7 @@ class PrevueDaemon(
     private val log: (String) -> Unit = {},
     private val forceExit: (Int) -> Unit = { Runtime.getRuntime().halt(it) },
     val dispatchers: PrevueDispatchers = realDispatchers,
+    private val monotonic: MonotonicClock,
 ) : AutoCloseable {
     private enum class Phase { READY, RUNNING, CLOSING }
     private data class Life(val phase: Phase = Phase.READY, val inputs: EntryPoints? = null)
@@ -50,20 +53,21 @@ class PrevueDaemon(
 
     fun requestRestart(reason: String, respawn: List<String>) { requested.complete(StopRequest("다시 띄운다 — $reason", respawn)) }
 
-    fun serve(ui: EntryPoints, lastRenderMs: () -> Long) {
+    fun serve(ui: EntryPoints, lastRenderNs: () -> Long) {
         val before = life.getAndUpdate { if (it.phase == Phase.CLOSING || it.inputs != null) it else it.copy(inputs = ui) }
         check(before.phase != Phase.CLOSING && before.inputs == null) { "데몬 입구는 한 번만 시작한다" }
         try { ui.start() } catch (e: IllegalStateException) {
             if (life.value.phase == Phase.CLOSING) return
             throw e
         }
-        if (idleTimeoutMs > 0) scope.launch(CoroutineName("prevue-idle")) { stopWhenIdle(ui, lastRenderMs) }
+        if (idleTimeoutMs > 0) scope.launch(CoroutineName("prevue-idle")) { stopWhenIdle(ui, lastRenderNs) }
     }
 
-    private suspend fun stopWhenIdle(ui: EntryPoints, lastRenderMs: () -> Long) {
+    private suspend fun stopWhenIdle(ui: EntryPoints, lastRenderNs: () -> Long) {
         while (true) {
             delay(idleCheckMs)
-            val idle = System.currentTimeMillis() - maxOf(ui.lastActivityMs, lastRenderMs())
+            val nowNs = monotonic.nowNs()
+            val idle = minOf(nowNs - ui.lastActivityNs, nowNs - lastRenderNs()) / 1_000_000
             if (idle >= idleTimeoutMs) return requestStop("${idle / 60_000}분 유휴 — 다시 쓰려면 prevue start")
         }
     }
@@ -82,7 +86,7 @@ class PrevueDaemon(
         } finally {
             try { close() } finally {
                 // 외부: JVM 종료가 시작된 뒤의 removeShutdownHook 은 IllegalStateException 을 던진다
-                runCatching { Runtime.getRuntime().removeShutdownHook(hook) }
+                runCatchingCancellable { Runtime.getRuntime().removeShutdownHook(hook) }
                     .onFailure { if (it !is IllegalStateException) System.err.println("[prevue] 종료 hook 을 못 지웠다: $it") }
             }
         }
@@ -101,7 +105,7 @@ class PrevueDaemon(
             clean("입구") { ui?.stopInputs() }
             scope.cancel()
             clean("데몬 작업·프레임·HTTP") { runBlocking { job.join(); ui?.awaitStopped() } }
-            closer.close()
+            clean("자원") { runBlocking { closer.close() } }
         } finally {
             closed.complete(Unit)
         }

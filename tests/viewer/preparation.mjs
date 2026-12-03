@@ -1,49 +1,21 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { requireDaemon, toBoard } from './daemon.mjs';
+import { openChrome, pause } from './browser.mjs';
 
 const viewer = process.argv[2];
 let bootstrap = process.argv[3];
 assert(viewer, 'node tests/viewer/preparation.mjs <전용 픽스처 뷰어 URL> [준비 화면 URL]');
 await requireDaemon(viewer);
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-const profile = await mkdtemp(join(tmpdir(), 'prevue-preparation-chrome-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
-  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
-  let id = 0;
-  const pending = new Map();
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) { pending.get(message.id)?.(message); pending.delete(message.id); }
+  browser = await openChrome({
+    timeout: 15_000, wait: 12_000, poll: 40,
+    diagnostics: '({url:location.href,errors:window.__errors,scene:document.querySelector("#preparation")?.outerHTML.slice(0,500)})',
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { pending.delete(n); reject(Error(`${method} 시간 초과`)); }, 15000);
-    pending.set(n, message => { clearTimeout(timer); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-    return result.result.value;
-  };
-  const until = async (expression, ms = 12000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(40)) if (await evaluate(expression)) return;
-    throw Error(`시간 초과: ${expression}\n${JSON.stringify(await evaluate('({url:location.href,errors:window.__errors,scene:document.querySelector("#preparation")?.outerHTML.slice(0,500)})'))}`);
-  };
+  const { send, evaluate, until, on } = browser;
   const check = async (expression, label) => { assert(await evaluate(expression), label); console.log(`통과 ${++checked}: ${label}`); };
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -59,8 +31,8 @@ try {
     await send('Page.navigate', { url: bootstrap || viewer });
     await until(`!document.querySelector('#preparation') && document.querySelector('#galleryView')?.hidden===false && !!document.querySelector('#galleryView .gcard')`);
     await check(`!document.querySelector('body>main').inert`, '파일 미지정 준비는 실제 갤러리로 연결');
-    await until(`[...document.querySelectorAll('#galleryView .gcard-file')].some(el=>el.title==='PearlPreviews'||el.textContent==='PearlPreviews')`);
-    await evaluate(`[...document.querySelectorAll('#galleryView .gcard-file')].find(el=>el.title==='PearlPreviews'||el.textContent==='PearlPreviews').closest('.gcard-hit').click()`);
+    await until(`[...document.querySelectorAll('#galleryView .gcard-file')].some(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews')`);
+    await evaluate(`[...document.querySelectorAll('#galleryView .gcard-file')].find(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews').closest('.gcard-hit').click()`);
     await until(`!!document.querySelector('.gsheet-go')`);
     await evaluate(`document.querySelector('.gsheet-go').click()`);
     await until(`import('/js/store.js').then(m=>m.store.st?.screen==='board' && !m.store.st.busy)`);
@@ -89,11 +61,9 @@ try {
 
   // 실제 PNG 응답을 막아 디코드 전에는 완료 화면이 나올 수 없게 한다.
   let hold = true, held = [];
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.method !== 'Fetch.requestPaused') return;
-    if (hold) held.push(message.params.requestId);
-    else send('Fetch.continueRequest', { requestId: message.params.requestId }).catch(() => {});
+  on('Fetch.requestPaused', ({ requestId }) => {
+    if (hold) held.push(requestId);
+    else send('Fetch.continueRequest', { requestId }).catch(() => {});
   });
   await send('Fetch.enable', { patterns: [{ urlPattern: '*/*.png?*', requestStage: 'Response' }] });
   await navigate();
@@ -184,7 +154,5 @@ try {
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사. 스크린숏 ${join(tmpdir(), 'prevue-preparation-drawn.png')}`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(resolve => chrome.once('exit', resolve));
-  await rm(profile, { recursive: true, force: true });
+  await browser?.close();
 }

@@ -3,10 +3,18 @@
 Only changes users can see go here.
 
 > **A release is merging `develop` into `main`.** Each change goes under `[Unreleased]` in the PR that makes it (parallel PRs don't conflict — the file uses `merge=union`). Don't edit `plugin.json` by hand.
-> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to both `plugin.json` files, the badges in both READMEs (English · Korean), and the heading in this file. Then one `develop` → `main` PR runs the `CI` workflow.
+> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the `plugin.json` files, the badges in both READMEs (English · Korean), and the heading in this file. Then one `develop` → `main` PR runs the `CI` workflow.
 > The marketplace reads the plugin from `main`, so merging is shipping, and `version` in `plugin.json` is the switch ([docs](https://code.claude.com/docs/en/plugins-reference): *"users only receive updates when you bump it"*). Tags and GitHub Releases are created afterwards by running the release workflow by hand.
 
 ## [Unreleased]
+
+## [0.25.0] — 2026-12-03
+
+**A new look and a new typeface.** The viewer is redesigned and now uses Pretendard, and this release fixes a batch of bugs and makes the preview server steadier.
+
+- **Pretendard typeface** — bundled with the plugin, so the viewer's text looks the same on macOS, Windows and Linux, even offline; code stays in the system monospace font.
+- **A cleaner, more consistent viewer** — a neutral gray chrome so your previews' colors read true, with menus, buttons, icons, tooltips, text fields, notifications and the file rail reshaped into one quieter look.
+- **Steadier rendering and fixes** — turning a device, clicking an interactive preview after it resizes, pointing after a file moves and narrow windows now behave, saving values XML no longer fails with "Couldn't read the XML", and the preview server no longer crashes when another checkout or a plugin update rebuilds the shared toolchain.
 
 ## [0.24.1] — 2026-11-27
 

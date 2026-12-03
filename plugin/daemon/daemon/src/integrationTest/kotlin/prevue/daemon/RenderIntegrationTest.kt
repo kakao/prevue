@@ -1,10 +1,13 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import prevue.application.service.Workspace
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.render.toBitmap
 import java.io.File
+import java.lang.management.ManagementFactory
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +46,6 @@ import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
 import prevue.application.domain.model.Semantics
 import prevue.application.domain.model.ModuleInfo
-import prevue.application.port.Clock
 import prevue.application.port.FailureKind
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.render.ViewInfoJson
@@ -65,6 +67,7 @@ import prevue.daemon.fake.eventually
 import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitSettled
 import prevue.daemon.fake.frames
+import prevue.daemon.fake.screen
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.TargetRepo
 import prevue.daemon.fake.TestPorts
@@ -72,7 +75,6 @@ import prevue.daemon.fake.testGraph
 import prevue.daemon.fake.realDispatchers
 
 /**
- * 진짜 layoutlib으로 저장소 안 픽스처 `fixtures/pearl`를 그린다(`./gradlew integrationTest`, 로컬만).
  * 가짜 렌더러로는 못 잡는 것을 본다 — 조용히 되돌아가도 기능은 멀쩡해 눈으로는 못 잡는 종류다.
  * 1~10은 `PearlPreviews.kt`(30장)로 렌더러의 성질 하나씩을, 11~는 목록 ↔ 상세 앱으로 조작을 잇댄 결과(엣지)를 본다 — 데몬과 같은 결선
  * (진짜 컴파일러 · 감시 · 프레임 루프)에서 기대 화면과 생존만 판정하고, 앞의 성질은 다시 단언하지 않는다.
@@ -104,14 +106,14 @@ class RenderIntegrationTest {
         val (spec, onApp) = ClasspathSpec.forRender(home, app, File(out, "overlay"))
         assertTrue(onApp, "앱 덤프가 :feature:pearl를 담지 않는다")
         renderSpec = spec
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers)
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay"))
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         appFile = PearlFixture.appCopy(appRoot)
         screenFile = File(appFile.parentFile, "PearlScreen.kt")
         val watched = listOf(appRoot)
-        watcher = PollingSourceWatcher(watched, realDispatchers)
-        ws = Workspace(module, Clock(System::currentTimeMillis), ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore())
+        watcher = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, sources = watcher), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, log = { logs += it }))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
@@ -129,6 +131,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(32) fun `외부 빌드의 클래스 누락은 정상 산출물을 보존하고 새 렌더로 복구된다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
         val initial = engine.written(engine.show(preview))
         assertTrue(initial.ok, initial.message?.text)
@@ -154,6 +157,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(33) fun `showSystemUi 프리뷰는 같은 크기에 상태바 · 내비바를 실제로 그린다`() = runBlocking {
+        awaitDirectEngine()
         val phone = ws.now.board!!.cards.first { it.spec.previewId == "PearlPhonePreview" }.spec
         val bars = engine.written(engine.show(phone))
         val bare = engine.written(engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")))
@@ -167,6 +171,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(34) fun `기기를 고르면 위쪽 안전 영역 머리가 그 기기의 출처 값만큼 밀린다 — 바 뷰가 숨는지는 InsetsIntegrationTest 가 본다`() = runBlocking {
+        awaitDirectEngine()
         val phone = ws.now.board!!.cards.first { it.spec.previewId == "PearlPhonePreview" }.spec
         for (device in listOf(ScreenSize.Device(DeviceModel.GALAXY_S26), ScreenSize.Device(DeviceModel.IPHONE_17))) {
             val spec = device.applyTo(phone).copy(previewId = "PearlPhonePreview@${device.key}")
@@ -181,9 +186,9 @@ class RenderIntegrationTest {
         }
     }
 
-    // 옆 인셋이 있는 자세는 인셋을 넣으면 격자 폭이 줄어 animateItem 이 칸을 옮긴다. 미리 그린 자세 · 켠 첫 그림은 그 이동의 중간이 아니라 정착한 그림과 같아야 한다.
     @Test @Order(35) fun `옆 인셋 자세의 미리 그린 그림과 켠 첫 그림은 정착한 그림과 같다`() {
         val file = File(PearlFixture.board!!.parentFile, "AdaptivePreviews.kt")
+        val before = logs.size
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 120_000)
         val index = ws.now.board!!.cards.indexOfFirst { it.spec.fqn.endsWith("AdaptivePearlPreview") }
@@ -203,6 +208,7 @@ class RenderIntegrationTest {
         } finally {
             runBlocking { uc.boards.exitInteractive(index, "test") }
         }
+        assertEquals(emptyList<String>(), logs.drop(before).filter { it.startsWith("reload [${file.name}]") }, "고치지 않은 파일을 열었을 뿐인데 감시가 저장으로 봤다")
         assertAlive()
     }
 
@@ -228,8 +234,8 @@ class RenderIntegrationTest {
     @AfterAll fun down() {
         runCatching { runBlocking { app?.stop() } }
         scope.cancel()
-        runCatching { engine.close() }; runCatching { compiler.close() }
-        out.deleteRecursively(); PearlFixture.stopGradle()
+        runCatching { runBlocking { engine.close() } }; runCatching { compiler.close() }
+        out.deleteRecursively()
     }
 
     /** 켜진 카드의 화면 안 목록 카드 하나의 가운데 — 그림 좌표를 박지 않는다. */
@@ -331,6 +337,7 @@ class RenderIntegrationTest {
     // D-68. values 값을 렌더러 리소스에 얹으면 같은 로더로 그 값을 그리고, 되돌리면 원래 그림과 바이트까지 같다.
     // 판정의 전제(저장 전 XML 값 == 렌더러가 그리는 값)도 본다 — 렌더러 판올림으로 리소스 APK 값의 모양이나 저장소 관리자가 바뀌면 여기서 잡힌다.
     @Test @Order(6) fun `values 값을 얹으면 같은 로더로 그 값을 그린다`() {
+        runBlocking { awaitDirectEngine() }
         val xml = PearlFixture.strings
         val old = xml.readText()                       // 읽기만 한다 — 고친 내용은 파서에 문자열로 준다
         val entries = overlay.parse(xml, old)!!
@@ -404,7 +411,10 @@ class RenderIntegrationTest {
     // 목록 카드들은 켜자마자 포커스를 받지 않아(게으른 그리드) 디자인 시스템의 버튼 프리뷰로 본다.
     @Test @Order(9) fun `인터랙티브를 켜자마자 포커스가 없다`() {
         val button = PreviewSpec("com.example.pearl.core.designsystem.PearlButtonKt.PearlButtonPreview", "PearlButtonPreview", emptyMap(), null, 0)
-        val session = runBlocking { engine.open(button, interactive = true, ownLoader = false) }
+        val session = runBlocking {
+            awaitDirectEngine()
+            engine.open(button, interactive = true, ownLoader = false)
+        }
         try {
             assertTrue(session.opened.ok)
             repeat(20) { session.tick() }
@@ -497,19 +507,15 @@ class RenderIntegrationTest {
      * 트리가 두 번 잇달아 같을 때의 화면. 정착했어도 [want]가 아니면 입력이 아직 안 먹었을 수 있어 기한까지 더 본다 — null 이면 목록 · 상세 어느 쪽이든.
      */
     private fun settled(want: String?, why: String): Screen {
-        val until = System.currentTimeMillis() + 15_000
         var last: Screen? = null
         var calm: Screen? = null
-        while (System.currentTimeMillis() < until) {
-            Thread.sleep(300)                                // 실제 시간 — 300ms 사이로 두 번 같으면 정착으로 본다
-            val s = runCatching { screen() }.getOrNull() ?: continue
-            if (s.key == last?.key) {
-                calm = s
-                if (if (want == null) s.name == "list" || s.name == "detail" else s.name == want) return s
-            }
+        return awaitValue({ "$why — ${want ?: "목록 · 상세"}로 정착하지 않았다. 마지막 정착 ${calm?.name} · 마지막 ${last?.name}" }, timeoutMs = 15_000, pollMs = 300) {
+            val s = runCatching { screen() }.getOrNull() ?: return@awaitValue null
+            val same = s.key == last?.key
             last = s
+            if (same) calm = s
+            s.takeIf { same && (if (want == null) s.name == "list" || s.name == "detail" else s.name == want) }
         }
-        error("$why — 15초 안에 ${want ?: "목록 · 상세"}로 정착하지 않았다. 마지막 정착 ${calm?.name} · 마지막 ${last?.name}")
     }
 
     private fun center(n: ViewNode) = (n.left + n.right) / 2 to (n.top + n.bottom) / 2
@@ -520,7 +526,7 @@ class RenderIntegrationTest {
     /** 뷰어의 휠 — 그리드 가운데에 네 칸으로 나눠 넣는다. */
     private fun wheel(s: Screen, dy: Float) {
         val (x, y) = center(s.grid ?: error("목록에 그리드 노드가 없다"))
-        runBlocking { repeat(4) { assertTrue(uc.live.wheel(x, y, 0f, dy / 4, "viewer"), "휠을 넣지 못했다"); Thread.sleep(30) } }   // 실제 시간 — 사람 휠의 칸 간격
+        runBlocking { repeat(4) { assertTrue(uc.live.wheel(x, y, 0f, dy / 4, "viewer"), "휠을 넣지 못했다") } }
     }
 
     private fun backToList(s: Screen, why: String): Screen = if (s.name == "list") s else { click(s.back(why)); settled("list", "$why ←") }
@@ -624,8 +630,10 @@ class RenderIntegrationTest {
         val card = settled("list", "시작").card(0, "카드")
         repeat(3) { i ->
             click(card)
-            click(settled("detail", "${i + 1}회 카드 클릭").back("${i + 1}회"))
-            Thread.sleep(100)                                // 실제 시간 — 나가는 상세가 아직 덮고 있는 동안에 누른다
+            val back = settled("detail", "${i + 1}회 카드 클릭").back("${i + 1}회")
+            val before = uc.screen.value?.seq ?: 0
+            click(back)
+            awaitUntil("${i + 1}회 ← 뒤 나가는 전환의 프레임") { (uc.screen.value?.seq ?: 0) >= before + 2 }
             click(card)
             backToList(settled(null, "${i + 1}회 ← 직후 탭"), "${i + 1}회")
         }
@@ -633,7 +641,7 @@ class RenderIntegrationTest {
     }
 
     // 인터랙티브 세션은 저장 · 다시 켬마다 사설 로더(클래스 ~3천 개)를 새로 받는다. 앞 세션을 놓은 뒤 무엇이든 그 로더의 클래스를
-    // 쥐면 저장할 때마다 Metaspace가 쌓인다(스트레스 300번에 184 → 573MB). 저장 · 다시 켬을 번갈아 여섯 번 한 뒤 GC로 돌아오는 클래스 수로 본다.
+    // 쥐면 저장할 때마다 Metaspace가 쌓인다(스트레스 300번에 184 → 573MB).
     @Test @Order(17) fun `인터랙티브를 다시 켜도 앞 세션의 로더가 남지 않는다`() {
         openApp()
         var weight = if ("FontWeight.ExtraBold" in screenFile.readText()) "ExtraBold" else "Bold"
@@ -646,15 +654,23 @@ class RenderIntegrationTest {
             click(settled("list", "다시 시작 $i").card(0, "카드 클릭"))
             backToList(settled("detail", "카드 클릭 $i"), "카드 클릭 $i")
         }
-        fun loadedAfterGc(): Int {
-            repeat(3) { System.gc(); Thread.sleep(200) }   // 실제 시간 — GC 는 끝을 알리지 않는다
-            return java.lang.management.ManagementFactory.getClassLoadingMXBean().loadedClassCount
+        val retiredLoaders = List(6) { i ->
+            session(i)
+            WeakReference(checkNotNull(engine.shownAdapter()?.javaClass?.classLoader) { "세션 $i 의 로더가 없다" })
         }
-        session(0)
-        val before = loadedAfterGc()
-        repeat(6) { session(it + 1) }
-        val grown = loadedAfterGc() - before
-        assertTrue(grown < 2_000, "세션 여섯 번(저장 셋 · 다시 켬 셋) 뒤 GC에도 클래스가 ${grown}개 늘었다 — 앞 세션의 로더가 남는다")
+        session(retiredLoaders.size)
+        val classLoading = ManagementFactory.getClassLoadingMXBean()
+        val loadedClasses = mutableListOf<Int>()
+        var retainedSessions = retiredLoaders.indices.toList()
+        val allCollected = eventually(timeoutMs = 10_000, pollMs = 200) {
+            System.gc()
+            loadedClasses += classLoading.loadedClassCount
+            retainedSessions = retiredLoaders.indices.filterNot { retiredLoaders[it].refersTo(null) }
+            retainedSessions.isEmpty()
+        }
+        assertTrue(allCollected) {
+            "앞 세션의 로더가 남는다 — 세션 $retainedSessions · GC ${loadedClasses.size}회 · 시도별 클래스 수 $loadedClasses"
+        }
         assertAlive()
     }
 
@@ -821,6 +837,7 @@ class RenderIntegrationTest {
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
         val ball = PearlFixture.lineOf(file, "Box(")
+        val detail = PearlFixture.lineOf(file, "Text(\"detail\", Modifier.padding(8.dp))")
         fun tap(viewer: Boolean): Pair<ByteArray, List<ViewNode>> {
             val on = runBlocking { uc.boards.focus(0, by = "test") }
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
@@ -829,12 +846,12 @@ class RenderIntegrationTest {
                 val n = PearlFixture.tree(on.result.shot.out.tree!!).nodes.first { it.file == file.name && it.line == ball && it.right > it.left }
                 val (x, y) = center(n)
                 runBlocking { uc.awaitSettled() }
-                Thread.sleep(300)                            // 실제 시간 — 정착의 기록은 따로 도는 수집이 적는다. 그 기록이 prior 로 잡혀야 다음 정착과 갈린다
-                val prior = ws.now.lastResult
                 val out = if (viewer) {
                     runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) }
-                    val settled = ws.state.awaitState("뷰어 경로의 정착", 10_000) { it.lastResult.let { r -> r !== prior && r is prevue.application.domain.model.Settled } }
-                    (settled.lastResult as prevue.application.domain.model.Settled).shot.out
+                    awaitValue("뷰어 경로의 상세 정착", 10_000) {
+                        (ws.now.lastResult as? prevue.application.domain.model.Settled)?.shot?.out
+                            ?.takeIf { o -> runCatching { PearlFixture.tree(o.tree!!).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
+                    }
                 } else {
                     val t = runBlocking { uc.live.touch("tap", x, y, "test", settle = true) } as TouchResult.Settled
                     assertEquals(true, t.result.settled, "CLI 경로가 정착하지 않았다")
@@ -849,7 +866,7 @@ class RenderIntegrationTest {
         }
         val (viewerPng, viewerTree) = tap(viewer = true)
         val (cliPng, cliTree) = tap(viewer = false)
-        assertTrue(viewerTree.any { it.file == file.name && it.line == PearlFixture.lineOf(file, "Text(\"detail\", Modifier.padding(8.dp))") }, "눌렀는데 상세가 아니다")
+        assertTrue(viewerTree.any { it.file == file.name && it.line == detail }, "눌렀는데 상세가 아니다")
         assertEquals(viewerTree, cliTree, "정착 트리가 경로마다 다르다")
         assertTrue(viewerPng.contentEquals(cliPng), "정착 그림이 경로마다 다르다")
         assertAlive()
@@ -937,11 +954,15 @@ class RenderIntegrationTest {
 
     private fun forDirectEngine(fqn: String): prevue.application.domain.model.PreviewSpec {
         val p = single(fqn)
-        runBlocking { uc.boards.exitInteractiveCurrent("test") }
+        runBlocking { awaitDirectEngine() }
+        return p
+    }
+
+    private suspend fun awaitDirectEngine() {
+        if (ws.now.interactive) uc.boards.exitInteractiveCurrent("test")
         assertFalse(ws.now.interactive, "포커스를 풀어도 인터랙티브다 — QuietFill 이 엔진을 같이 쓴다")
         ws.awaitBoardFilled(timeoutMs = 60_000)
-        runBlocking { engine.awaitWrites() }
-        return p
+        engine.awaitWrites()
     }
 
     private fun redShare(img: prevue.application.domain.model.Bitmap): Double {
@@ -1111,6 +1132,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(39) fun `세대를 교체해도 살아 있는 공유 세션은 해제할 때까지 로더를 쥔다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         assertTrue(engine.show(preview).ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
@@ -1132,6 +1154,7 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(40) fun `렌더에 쓴 프로젝트 클래스 경로는 라이브러리 바이트 캐시 의존에서 빠진다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         assertTrue(engine.show(preview).ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
@@ -1146,9 +1169,11 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(41) fun `만들다 실패한 태스크는 공유 로더를 쥐지 않아 세대를 바꾸면 그 로더가 폐기된다`() = runBlocking {
+        awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         val owner = preview.fqn.substringBeforeLast('.')
-        assertTrue(engine.show(preview).ok)
+        val initial = engine.show(preview)
+        assertTrue(initial.ok, initial.message?.text)
         engine.preloadNext = false
         try { engine.patchLiterals(owner, mapOf("Int\$seed" to 1)) } finally { engine.preloadNext = true }
         engine.codeChanged()
@@ -1176,7 +1201,7 @@ class RenderIntegrationTest {
     // 게으른 목록 카드라 서브컴포지션 이어 붙이기까지 같아야 한다. -PpearlComposeBom 으로 판을 바꿔 돈다
     @Test @Order(42) fun `직접 지은 가리키기 트리는 어댑터의 viewInfos 와 노드 · 파일 줄 · 영역이 같다`() = runBlocking {
         assertTrue(uc.tabs.openPreview(PearlFixture.until.path, null, emptyMap(), "test").ok)
-        ws.awaitBoardFilled(timeoutMs = 60_000)
+        awaitDirectEngine()
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
         val out = engine.written(engine.show(preview))
         assertTrue(out.ok, out.message?.text)

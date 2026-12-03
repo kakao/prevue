@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
@@ -81,18 +82,6 @@ function plan(card: HTMLElement, sheet: HTMLElement): Step[] {
 const scripted = (el: Element) => el.getAnimations({ subtree: true }).filter(a => !(a instanceof CSSAnimation || a instanceof CSSTransition));
 const dropGhosts = (sheet: HTMLElement) => sheet.parentElement?.querySelectorAll('.gsheet-ghost').forEach(g => g.remove());
 const backwards = (kf: Keyframe[]) => kf.slice().reverse().map((k, i, all) => ({ ...k, offset: k.offset == null ? (all.length === 1 ? 1 : i / (all.length - 1)) : 1 - (k.offset as number) }));
-function shutOutside(layer: HTMLElement) {
-  const shut: Element[] = [];
-  for (let at: HTMLElement | null = layer; at && at !== document.body; at = at.parentElement) {
-    for (const e of at.parentElement?.children ?? []) {
-      if (e === at || e.hasAttribute('inert') || e.tagName === 'SCRIPT') continue;
-      e.setAttribute('inert', '');
-      e.setAttribute('data-sheet-inert', '');
-      shut.push(e);
-    }
-  }
-  return shut;
-}
 
 function cycleFocus(e: KeyboardEvent<HTMLElement>) {
   if (e.key !== 'Tab') return;
@@ -110,6 +99,7 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
   file: PreviewFile; text: CardText; view: CardView; closing: boolean; onClose(): void; onClosed(): void; onOpen(): void;
 }) {
   const { phrase } = useMessages();
+  const layer = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const slots = sheetSlots(view, file);
@@ -123,7 +113,7 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
     const keep = [root.style.overflow, body.style.overflow, root.style.scrollbarGutter];
     root.style.scrollbarGutter = 'stable';
     root.style.overflow = body.style.overflow = 'hidden';
-    const shut = shutOutside(sheet.current!.parentElement!);
+    if (!layer.current!.open) layer.current!.showModal();
     const c = cardOf(file.path), r = c?.getBoundingClientRect(), el = sheet.current!;
     const w = Math.min(MAX_W, Math.max(MIN_W, (r?.width ?? MIN_W) * SCALE), innerWidth - EDGE * 2);
     const stage = `${Math.round(w * STAGE_RATIO - STAGE_INSET)}px`;
@@ -135,7 +125,6 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
       ['--stage-h' as string]: stage });
     return () => {
       root.style.overflow = keep[0]; body.style.overflow = keep[1]; root.style.scrollbarGutter = keep[2];
-      shut.forEach(e => { e.removeAttribute('inert'); e.removeAttribute('data-sheet-inert'); });
       const card = cardOf(file.path);
       if (card) card.style.visibility = '';
       if (sheet.current) dropGhosts(sheet.current);
@@ -169,7 +158,7 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
     const finish = () => {
       if (!live) return;
       el.parentElement!.style.visibility = 'hidden';
-      document.querySelectorAll('[data-sheet-inert]').forEach(e => { e.removeAttribute('inert'); e.removeAttribute('data-sheet-inert'); });
+      if (layer.current?.open) layer.current.close();
       if (c) { c.style.visibility = ''; c.querySelector<HTMLElement>('.gcard-hit')?.focus({ preventScroll: true }); }
       onClosed();
     };
@@ -192,9 +181,9 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
     return () => { live = false; };
   }, [closing]);
 
-  return <div className="gsheet-layer">
+  return createPortal(<dialog ref={layer} className="gsheet-layer" aria-label={text.name} onCancel={e => { e.preventDefault(); onClose(); }}>
     <div className="gsheet-scrim" onClick={onClose} />
-    <section ref={sheet} className="gsheet" role="dialog" aria-modal="true" aria-label={text.name} data-cap={slots.some(s => s.label) || undefined}
+    <section ref={sheet} className="gsheet" data-cap={slots.some(s => s.label) || undefined}
       style={place ?? { visibility: 'hidden' }} onKeyDown={cycleFocus}>
       <span className="gsheet-shell" />
       <span className="gsheet-mediabg" />
@@ -203,7 +192,7 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
       <div className="gsheet-stage" data-flow={flow} style={{ ['--k' as string]: slots.length }}>
         {slots.map((s, i) => { const old = stale(file, s.shot); return <span key={i} className="gsheet-fig" data-stale={old || undefined} style={{ zIndex: slots.length - i }}>
           <span className="gsheet-shot">
-            {old && <span className="gsheet-old" title={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
+            {old && <span className="gsheet-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
             <img src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
           {s.label && <span className="gsheet-cap">{s.label}</span>}</span>; })}
         {count > 1 && <span className="gcard-count" aria-label={phrase('board.count', { n: count })}><Stack />{count}</span>}
@@ -216,5 +205,5 @@ export function GallerySheet({ file, text, view, closing, onClose, onClosed, onO
       </div>
       <button className="gsheet-close" type="button" onClick={onClose}>{phrase('gallery.sheet.close')}</button>
     </section>
-  </div>;
+  </dialog>, document.body);
 }

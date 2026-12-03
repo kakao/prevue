@@ -1,12 +1,29 @@
+// 뷰어 설치본의 크기와 상태가 DOM에 반영되는 시간을 잰다. Node 22 이상과 Chrome(CHROME으로 경로 지정)이 필요하다.
+// 기존 Pearl 데몬을 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
+// viewer_url=$(python3 tools/viewer-up.py)
+// node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-1.json
+// node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-2.json
+// node tests/viewer/baseline.mjs "$viewer_url" --check tests/viewer/baseline.json
+//
+// 크기는 plugin/viewer 아래 모든 JS·CSS의 합계이며 gzip은 파일별 level 9 크기를 합한다.
+// DOM 시간은 전용 Pearl 데몬의 상태를 EventSource에 재생한 시점부터 새 #who·활성 화면·카드나 한 장의 DOM이 맞을 때까지다.
+// 상태 파싱과 DOM 확인 비용을 포함한다. 데몬 렌더·전송·paint·이미지 디코드·스트림 첫 프레임·모션 대기는 측정 범위 밖이다.
+// board는 Pearl 30장, focus는 첫 카드의 인터랙티브 한 장, tab은 Pearl과 Adaptive 보드를 번갈아 재생한다.
+// 라이트·영어·1440×900·DPR 1·일반 모션에서 예열 5회 뒤 각 30회 측정한다(--samples로 조정).
+// 중앙값과 p90은 정렬한 표본에서 ceil(N × 비율)번째다. 60Hz 기준 board·focus 한 프레임, tab 세 프레임을 시간 상한으로 쓴다.
+// 기본 출력은 .cache/viewer-baseline/<시각>.json이다. 원값·환경·ResizeObserver 통지를 남기며 --check가 상한을 넘으면 종료 1이다.
+// 기준을 다시 잡을 때는 같은 머신·Chrome·조건에서 두 회차를 비교한다. React 이전 원값과 변동 기록은 baseline.json에 있다.
+
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir, platform, arch, cpus } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
+import { platform, arch, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { requireDaemon, toBoard } from './daemon.mjs';
+import { openChrome } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -19,7 +36,6 @@ await requireDaemon(viewer);
 const samples = Number(option('--samples', 30));
 assert(Number.isInteger(samples) && samples >= 10, '--samples는 10 이상의 정수');
 const output = resolve(option('--output', join(root, '.cache/viewer-baseline', `${Date.now()}.json`)));
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const files = async dir => (await Promise.all((await readdir(dir, { withFileTypes: true })).map(entry => {
   const path = join(dir, entry.name);
   return entry.isDirectory() ? files(path) : /\.(js|css)$/.test(entry.name) ? [path] : [];
@@ -108,13 +124,7 @@ function instrument() {
   });
 }
 
-const profile = await mkdtemp(join(tmpdir(), 'prevue-baseline-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-let chromeError;
-chrome.on('error', error => { chromeError = error; });
-let ws, initial, openedKey;
+let browser, initial, openedKey;
 const post = async (path, body = {}) => {
   const response = await fetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert(response.ok, `${path}: HTTP ${response.status}`);
@@ -123,34 +133,8 @@ const post = async (path, body = {}) => {
   return result;
 };
 try {
-  let port;
-  for (let i = 0; i < 100 && !port && !chromeError && chrome.exitCode === null && chrome.signalCode === null; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, `Chrome 실행: ${chromeError?.message || chrome.signalCode || chrome.exitCode || 'DevTools 포트 시간 초과'}`);
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
-  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 시간 초과`)); }, 30000);
-    waiting.set(n, message => { clearTimeout(timer); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const response = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
-    return response.result.value;
-  };
-  const until = async expression => {
-    for (const end = Date.now() + 30000; Date.now() < end; await pause(50)) if (await evaluate(expression)) return;
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome({ timeout: 30_000, wait: 30_000, diagnostics: null, shared: false });
+  const { send, evaluate, until } = browser;
   const stateOf = async file => {
     await until(`__bench.states.some(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);
     return evaluate(`__bench.states.findLast(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);
@@ -228,14 +212,8 @@ try {
     console.error('기준선 상한 통과');
   }
 } finally {
-  ws?.close();
-  if (!chromeError && chrome.exitCode === null && chrome.signalCode === null) {
-    const exited = new Promise(resolve => chrome.once('exit', resolve));
-    chrome.kill();
-    await exited;
-  }
   try {
-    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await browser?.close();
   } finally {
     if (initial) {
       await post('/viewer/exit');

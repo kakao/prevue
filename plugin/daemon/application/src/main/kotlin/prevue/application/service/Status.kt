@@ -82,7 +82,7 @@ class Status @Inject internal constructor(
 
     fun module(): ModuleInfo = shownModule(ws.now)
 
-    fun lastRenderMs(): Long = ws.now.lastRenderMs
+    fun lastRenderNs(): Long = ws.now.lastRenderNs
 
     fun hosts(f: File): Boolean = ws.hosts(f)
 
@@ -104,11 +104,11 @@ class Status @Inject internal constructor(
 
     suspend fun awaitRender(files: List<File>, timeoutMs: Long): WaitResult {
         val t0 = ws.nowMs()
-        val started = System.nanoTime()
+        val started = ws.monotonic.nowNs()
         val want = targets(files)
         val mtimes = want.associate { it.path to (sourceFiles.modifiedAt(it) ?: 0L) }
-        fun waited() = ws.nowMs() - t0
-        fun left() = timeoutMs - (System.nanoTime() - started) / 1_000_000
+        fun waited() = ws.monotonic.elapsedMs(started)
+        fun left() = timeoutMs - waited()
         fun compiled(s: WorkspaceState) = mtimes.all { (p, m) -> AwaitPolicy.compiled(m, s.compiledMtime[p], s.openedAtMs, t0) }
 
         if (withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { compiled(it) || failed(it, want) } } == null)

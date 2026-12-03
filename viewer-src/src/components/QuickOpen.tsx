@@ -1,11 +1,13 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { fetchPreviewFiles, post } from '../runtime/api';
 import { applyReveal, cancelReveal, reveal } from '../runtime/board';
+import { motionMs } from '../runtime/motion';
 import { flash } from '../runtime/capsule';
 import type { Connection } from '../session';
 import { store } from '../runtime/store';
 import { hideReactKeys, useHost } from '../host';
 import { matchFile, type FileEntry, type FileMatch, type PreviewFile } from '../match';
+import { moduleOf } from '../module-name';
 import { useMessages, type Messages } from '../messages';
 import { activeKey, type ViewerState } from '../state';
 import { closeGallery } from '../gallery/layer';
@@ -68,7 +70,6 @@ function Marked({ text, idx }: { text: string; idx?: Set<number> }) {
 
 // 줄의 시작 — apple.com 빠른 링크의 화살표. 고른 줄에서만 진해진다(R5).
 const ARROW = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4" /></svg>;
-const moduleOf = (m: string | null) => (m || '').replace(/^:/, '').replace(/:/g, '/');
 
 // 줄이 다시 그려지면 가만히 있는 포인터 밑에서도 mousemove 가 온다 — 그걸 받으면 치는 동안 고른 줄을 마우스가 빼앗는다. 실제로 움직였을 때만.
 // 좌표는 페이지 어디서든 늘 적어 둔다 — 그래야 패널을 연 직후의 가짜 mousemove 도 "안 움직였다"로 읽힌다.
@@ -110,6 +111,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   // 목록이 줄면 고른 줄도 끝으로 당긴다 — 다시 늘어도 옛 자리로 튀지 않는다.
   useLayoutEffect(() => { if (sel > at) onSelect(at); }, [sel, at]);
 
+  // 브라우저 검사에서 값을 직접 넣고 보낸 input 이벤트도 받도록 입력 값은 DOM 이 관리한다.
   useLayoutEffect(() => {
     if (!field) return;
     const input = () => latest.current.onQuery(field.value, field.value.trim() ? 0 : -1);
@@ -144,7 +146,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
 
   /** 한 줄 — `→ 파일명 › 맞은 함수  모듈`. 썸네일 · 칩 · 시각 · 열림은 없다(디자인 리뷰 2차: 쉬고 있을 때는 조용하게). */
   const row = (it: SearchRow, i: number) => <div key={it.f.path} className={i === at ? 'qo-row sel' : 'qo-row'} role="option" aria-selected={i === at}
-    data-i={i} style={{ '--i': i } as CSSProperties} title={it.f.rel}
+    data-i={i} style={{ '--i': i } as CSSProperties} data-tip={it.f.rel}
     onMouseDown={e => e.preventDefault()}       // 필드의 포커스를 지킨다
     onMouseMove={() => { if (real && at !== i) onSelect(i); }}
     onClick={() => onPick?.(it)}>
@@ -258,7 +260,7 @@ export function closeQuickOpen(instant = false, back = false) {
   if (instant) { sheet.hidden = true; curtain.hidden = true; return; }
   // 움직임 줄이기에서도 흐려지며 닫힌다 — 줄어드는 움직임만 없다(style.css).
   sheet.classList.add('closing');
-  setTimeout(() => { if (!search.open) { sheet.hidden = true; curtain.hidden = true; sheet.classList.remove('closing'); } }, 220);
+  setTimeout(() => { if (!search.open) { sheet.hidden = true; curtain.hidden = true; sheet.classList.remove('closing'); } }, motionMs('--duration-short4'));
 }
 
 /** 목록이 바뀌었다(데몬의 `previewFiles`). 펼쳐져 있으면 다시 받는다 — 닫혀 있으면 다음에 열 때 받는다. */
@@ -307,7 +309,7 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
   useLayoutEffect(() => {
     if (!element) return;
     button = element;
-    element.title = phrase('rail.open.tip');
+    element.dataset.tip = phrase('rail.open.tip');
     element.setAttribute('aria-label', phrase('rail.open.label'));
     // e.detail 이 0 이면 키보드로 누른 것이다(Enter · Space) — 그때만 닫을 때 그 버튼으로 돌아온다.
     const click = (e: MouseEvent) => (search.open ? closeQuickOpen(false, true) : openQuickOpen(e.detail === 0 ? element : null));
@@ -315,7 +317,6 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
     return () => { element.removeEventListener('click', click); button = null; };
   }, [element, phrase]);
   const body = <>
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
     <span className="rail-open-t">{phrase('rail.open')}</span><kbd>⌘K</kbd>
   </>;
   return place(body, (ref, children) => <button className="rail-open" id="railOpen" ref={ref} type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet">{children}</button>);

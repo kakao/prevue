@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.port.MonotonicClock
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -21,10 +22,12 @@ import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.Frame
 import prevue.application.port.RenderOutput
 
 internal class LayoutlibSession(
+    private val monotonic: MonotonicClock,
     val preview: PreviewSpec,
     val task: RenderTask,
     val lease: RendererLease,
@@ -33,7 +36,7 @@ internal class LayoutlibSession(
     private val painter: DeviceChromePainter,
     private val timeoutSec: () -> Long,
 ) {
-    val clock = SessionClock()
+    val clock = SessionClock(monotonic)
     private val chrome = DeviceChromePainter.layoutOf(preview)
     private var barsPlaced = false
     private var placedWarning: String? = null
@@ -41,6 +44,10 @@ internal class LayoutlibSession(
     private var anchored = false
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
+
+    init {
+        System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
+    }
 
     fun anchor() {
         if (anchored) return
@@ -106,13 +113,17 @@ internal class LayoutlibSession(
     }
 
     private fun placeBars(bars: SystemBars.Shown) {
-        val unprepared = runCatching { task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS) }
-            .exceptionOrNull()?.let { "컴포지션을 다시 만들 준비를 하지 못했다: $it" }
+        val unprepared = try {
+            task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS)
+            null
+        } catch (e: Throwable) {
+            "컴포지션을 다시 만들 준비를 하지 못했다: $e"
+        }
         task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
         val root = viewRoot()
         var placed: Result<Unit> = Result.failure(IllegalStateException("세션의 루트 뷰를 찾지 못했다"))
         if (root != null) onSession {
-            placed = runCatching { LayoutlibBars.place(root, bars, fitContent = !task.context.configuration.isEdgeToEdge) }
+            placed = runCatchingCancellable { LayoutlibBars.place(root, bars, fitContent = !task.context.configuration.isEdgeToEdge) }
         }
         if (root != null && placed.isSuccess) {
             if (LayoutlibBars.fitsContent(task, preview)) task.layout().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
@@ -138,7 +149,7 @@ internal class LayoutlibSession(
 
     fun frame(forceImage: Boolean, ripples: RippleCalmer, stepMs: Long? = null): Frame {
         anchor()
-        val t0 = System.nanoTime()
+        val t0 = monotonic.nowNs()
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
         ripples.calm(task) { viewRoot() }
@@ -150,11 +161,11 @@ internal class LayoutlibSession(
         val changed = h != lastHash
         lastHash = h
         val (hq, cq) = queueSizes()
-        return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, RenderOutputs.msSince(t0))
+        return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
     }
 
     // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
-    fun realClockWarning(): String? = runCatching {
+    fun realClockWarning(): String? = runCatchingCancellable {
         val executor = task.classLoader!!.loadClass("kotlinx.coroutines.DefaultExecutor")
         val nextTime = executor.superclass.getDeclaredMethod("getNextTime").apply { isAccessible = true }
         REAL_CLOCK_DELAY.takeIf { nextTime.invoke(executor.getField("INSTANCE").get(null)) as Long != Long.MAX_VALUE }
@@ -171,11 +182,14 @@ internal class LayoutlibSession(
     }
 
     fun readTree(result: RenderResult): TreeRead {
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         var read: TreeRead = TreeRead.NotCompose
-        runCatching { onSession(TREE_REFRESH_SEC) { read = runCatching { ViewInfoJson.read(result.rootViews) }.getOrElse(::failedRead) } }
-            .onFailure { read = failedRead(it) }
-        val ms = (System.nanoTime() - t) / 1_000_000
+        try {
+            onSession(TREE_REFRESH_SEC) { read = runCatchingCancellable { ViewInfoJson.read(result.rootViews) }.getOrElse(::failedRead) }
+        } catch (e: Throwable) {
+            read = failedRead(e)
+        }
+        val ms = monotonic.elapsedMs(t)
         if (ms > SLOW_TREE_MS) println("[prevue] 트리 짓기 ${ms}ms")
         return read
     }
@@ -222,8 +236,8 @@ internal class LayoutlibSession(
 
     private suspend fun longPress(x: Int, y: Int) {
         fire(RenderSession.TouchEventType.PRESS, x, y)
-        val until = System.nanoTime() + (ViewConfiguration.getLongPressTimeout() + LONG_PRESS_MARGIN_MS) * 1_000_000L
-        while (System.nanoTime() < until) {
+        val until = monotonic.nowNs() + (ViewConfiguration.getLongPressTimeout() + LONG_PRESS_MARGIN_MS) * 1_000_000L
+        while (monotonic.nowNs() < until) {
             advanceCallbacks()
             delay(FRAME_MS)
         }

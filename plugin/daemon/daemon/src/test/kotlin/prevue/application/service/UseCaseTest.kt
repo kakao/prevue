@@ -8,6 +8,10 @@ import prevue.application.domain.model.PhraseException
 import prevue.application.domain.model.TabMove
 import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -48,7 +52,7 @@ import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitSettled
 import prevue.daemon.fake.awaitState
 
-/** 개발 문서 "되돌리지 말 것" 중 논리인 것들. 조용히 되돌아가도 화면은 대개 멀쩡해 눈으로는 못 잡는다. */
+/** 조용히 되돌아가도 화면은 대개 멀쩡해 눈으로는 못 잡는 핵심 논리 회귀 테스트. */
 class UseCaseTest {
     private val fx = Fixture()
 
@@ -189,7 +193,7 @@ class UseCaseTest {
 
         fx.renderer.shown.clear()
         uc.save()
-        Thread.sleep(200)                                    // 부정 확인 — 채우기는 끝을 알리지 않는다. 돌았다면 이 사이에 카드 1·2를 그린다
+        runBlocking { uc.boards.awaitFills() }
         assertEquals(listOf(ws.now.board!!.cards[0].spec), fx.renderer.shown.toList())
         assertFalse(ws.now.board!!.cards[1].fresh(ws.now.board!!.gen))
     }
@@ -400,6 +404,24 @@ class UseCaseTest {
         fx.file.setLastModified(60_000_000)
         uc.save()
         assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
+    }
+
+    @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
+        var wallMs = 10_000_000L
+        val uc = fx.graph(clock = { wallMs }, monotonic = { testScheduler.currentTime * 1_000_000 })
+        val waiting = async { uc.status.awaitRender(listOf(fx.file), timeoutMs = 50) }
+        runCurrent()
+
+        wallMs += 10_000
+        advanceTimeBy(49)
+        runCurrent()
+        assertFalse(waiting.isCompleted)
+        wallMs -= 20_000
+        advanceTimeBy(1)
+        runCurrent()
+
+        val result = waiting.await() as WaitResult.TimedOut
+        assertEquals(50L, result.waitedMs)
     }
 
     // FR-22. 오지 않을 저장을 시간이 다 갈 때까지 기다리지 않는다 — 기다릴 수 없는 것은 바로 거절한다.
@@ -830,7 +852,7 @@ class UseCaseTest {
                 val shown = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test")
                 uc.workspace.awaitBoardFilled()
                 val fill = awaitItem()
-                Thread.sleep(100)                            // 부정 확인 — 두 번째 알림이 오지 않는다. 채우기는 끝을 알리지 않는다
+                uc.boards.awaitFills()
                 expectNoEvents()
                 assertEquals(shown.startedAtMs to uc.workspace.now.board!!.cards.size, fill.since to fill.cards)
             }
@@ -852,7 +874,7 @@ class UseCaseTest {
                 gate.countDown()
                 assertTrue(first.startedAtMs != again.startedAtMs)
                 assertEquals(again.startedAtMs, awaitItem().since, "옛 채우기가 새 보드에 보드 시간을 알렸다")
-                Thread.sleep(100)                            // 부정 확인 — 옛 채우기가 관문을 지나 알리지 않는다. 채우기는 끝을 알리지 않는다
+                uc.boards.awaitFills()
                 expectNoEvents()
             }
         }

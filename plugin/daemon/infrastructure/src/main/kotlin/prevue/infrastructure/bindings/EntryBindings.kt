@@ -11,29 +11,31 @@ import prevue.infrastructure.controller.browser.ViewerTarget
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.HttpSeat
+import prevue.infrastructure.controller.http.HttpShutdown
 import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.Server
 import prevue.application.service.Live
 import prevue.application.port.PrevueDispatchers
+import prevue.application.port.MonotonicClock
 
 @ContributesTo(AppScope::class)
 @BindingContainer
 public object EntryBindings {
     @Provides
     internal fun seat(hooks: EntryHooks, checkout: PrevueCheckout, target: TargetRepo): HttpSeat =
-        HttpSeat(hooks.port, checkout.root, checkout.viewer, target.outDir)
+        HttpSeat(hooks.port, checkout.root, checkout.viewer, target.outDir, checkout.version)
 
     @Provides
     internal fun log(hooks: EntryHooks): EntryLog = EntryLog(hooks.log)
 
     @Provides @SingleIn(AppScope::class)
     internal fun viewerTarget(target: TargetRepo, checkout: PrevueCheckout): ViewerTarget =
-        ViewerTarget(target.app, checkout.version(), target.branch, target.reveal)
+        ViewerTarget(target.app, checkout.version, target.branch, target.reveal)
 
     @Provides @SingleIn(AppScope::class)
-    internal fun frames(live: Live, relay: Relay, log: EntryLog, dispatchers: PrevueDispatchers): FrameStreamer =
-        FrameStreamer(live.screen, live.watching, relay.scope, log::invoke, dispatchers)
+    internal fun frames(live: Live, relay: Relay, log: EntryLog, dispatchers: PrevueDispatchers, monotonic: MonotonicClock): FrameStreamer =
+        FrameStreamer(monotonic, live.screen, live.watching, relay.scope, log::invoke, dispatchers)
 
     @Provides
     internal fun liveStats(live: Live, frames: FrameStreamer, feed: ViewerFeed): LiveStats = LiveStats {
@@ -45,12 +47,14 @@ public object EntryBindings {
         )
     }
 
+    @Provides
+    internal fun shutdown(hooks: EntryHooks, feed: ViewerFeed): HttpShutdown = HttpShutdown { restart ->
+        if (restart) feed.announceRestart()
+        hooks.onShutdown()
+    }
+
     @Provides @SingleIn(AppScope::class)
     internal fun server(
-        endpoints: Set<HttpEndpoint>, seat: HttpSeat, hooks: EntryHooks, relay: Relay, dispatchers: PrevueDispatchers, feed: ViewerFeed,
-    ): Server =
-        Server(seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers) { restart ->
-            if (restart) feed.announceRestart()
-            hooks.onShutdown()
-        }
+        endpoints: Set<HttpEndpoint>, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
+    ): Server = Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
 }

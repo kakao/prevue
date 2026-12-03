@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openChrome, pause } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const board = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
@@ -77,39 +76,13 @@ const server = createServer(async (request, response) => {
   }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const profile = await mkdtemp(join(tmpdir(), 'prevue-gallery-check-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(r => setTimeout(r, ms));
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener('open', r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } });
-  const send = (method, params = {}) => new Promise((ok, fail) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); fail(Error(`${method} 응답 시간 초과`)); }, 8000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? fail(Error(m.error.message)) : ok(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
+  browser = await openChrome({
+    diagnostics: `({errors:__errors,gallery:document.querySelector('#galleryView').hidden,board:document.querySelector('#boardView').hidden})`,
   });
-  const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async expression => {
-    for (const end = Date.now() + 5000; Date.now() < end; await pause(50)) if (await evaluate(`!!(${expression})`)) return;
-    console.error(await evaluate(`({errors:__errors,gallery:document.querySelector('#galleryView').hidden,board:document.querySelector('#boardView').hidden})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate } = browser;
+  const until = expression => browser.until(`!!(${expression})`);
   const check = async (expression, name) => { assert(await evaluate(`!!(${expression})`), name); console.log(`통과 ${++checked}: ${name}`); };
   const ok = (value, name) => { assert(value, name); console.log(`통과 ${++checked}: ${name}`); };
   const click = async selector => {
@@ -127,7 +100,7 @@ try {
   await until(`document.querySelector('#galleryView')?.hidden===false && document.querySelectorAll('#galleryView .gcard').length===${files.length}`);
   await check(`document.querySelector('#boardView').hidden && !document.querySelector('#startView')`, '탭 0개면 갤러리가 시작 화면');
   await check(`document.querySelector('#railAll').classList.contains('on') && document.querySelector('#railAll').getAttribute('aria-current')==='page'`, '갤러리에 있는 동안 레일 「모든 Preview」가 고른 줄');
-  await check(`[...document.querySelectorAll('#galleryView .gcard-file')].map(el=>el.title||el.textContent).slice(0,3).join()==='Screen0,Screen1,Screen2'`, '최근 바뀐 순, .kt 를 뗀 이름');
+  await check(`[...document.querySelectorAll('#galleryView .gcard-file')].map(el=>el.dataset.tip||el.textContent).slice(0,3).join()==='Screen0,Screen1,Screen2'`, '최근 바뀐 순, .kt 를 뗀 이름');
   await check(`document.querySelector('#galleryView .gcard-pkg').textContent==='f0' && document.querySelector('#galleryView .gcard-mod').textContent==='feature/f0'`, '패키지는 공통 머리를 떼고, 모듈은 impl 을 뗀다');
   await check(`!document.querySelector('#galleryView .gcard-info') && document.querySelector('#galleryView .gcard-foot').textContent==='feature/f0'`, '카드 마지막 줄은 모듈 칩만, 바뀐 시각 없음');
   await check(`document.querySelector('#railAll .rail-all-n')?.textContent==='${files.length}'`, '레일 「모든 Preview」 옆 숫자는 파일 수');
@@ -187,7 +160,7 @@ try {
   await evaluate(watchFrames);
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
   await until(sheetUp);
-  await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('.gsheet[role=dialog][aria-modal=true]').getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
+  await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('dialog.gsheet-layer:modal')?.getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
   ok(opened.length === openedBefore, '시트를 여는 것만으로는 파일을 열지 않는다');
   await check(`getComputedStyle(document.documentElement).overflow==='hidden' && document.documentElement.style.scrollbarGutter==='stable'`, '시트가 열린 동안 뒤 스크롤을 잠근다');
   await check(`document.activeElement?.classList.contains('gsheet-go')`, '포커스는 「보드에서 보기」');
@@ -201,7 +174,7 @@ try {
   const stayed = [];
   for (let i = 0; i < 6; i++) { await key('Tab'); stayed.push(await evaluate(`!!document.activeElement?.closest('.gsheet')`)); }
   ok(stayed.every(x => x === true), 'Tab 이 시트 밖으로 나가지 않는다');
-  await check(`!!document.querySelector('#rail').closest('[inert]') && !!document.querySelector('#bar').closest('[inert]') && !document.querySelector('.gsheet').closest('[inert]')`, '시트가 떠 있는 동안 헤더 · 레일은 막힌다');
+  await check(`document.querySelector('dialog.gsheet-layer')?.matches(':modal') && document.elementFromPoint(20, 20)?.closest('dialog')===document.querySelector('dialog.gsheet-layer')`, '시트가 떠 있는 동안 바깥 헤더 · 레일은 최상위 모달 뒤로 막힌다');
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
   await pause(200);
   await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
@@ -267,7 +240,7 @@ try {
   await until(sheetGone);
   await pause(300);
   ok(opened.length === openedBeforeClosing && await evaluate(`document.querySelector('#galleryView').hidden===false`), '닫히는 중에 누른 Enter 는 보드를 열지 않는다');
-  await check(`!document.querySelector('[data-sheet-inert]') && !document.querySelector('#rail').closest('[inert]')`, '닫으면 바깥 막음이 풀린다');
+  await check(`!document.querySelector('dialog.gsheet-layer:modal') && document.elementFromPoint(20, 20)?.closest('#bar')===document.querySelector('#bar')`, '닫으면 바깥 막음이 풀린다');
 
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
   await until(sheetUp);
@@ -286,9 +259,12 @@ try {
   ok(true, '레일의 지금 탭을 누르면 보드로');
 
   await key('?', 'Slash');
-  await until(`document.querySelector('#help').hidden===false`);
+  await until(`document.querySelector('#help').open`);
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
+  await pause(150);
+  await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '도움말이 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   await key('Escape');
-  await until(`document.querySelector('#help').hidden`);
+  await until(`!document.querySelector('#help').open`);
   await check(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false`, 'Esc 는 떠 있는 층(도움말)을 먼저 닫는다');
   await key('Escape');
   await until(`document.querySelector('#galleryView').hidden===false`);
@@ -440,7 +416,7 @@ try {
   await check(`(()=>{const r=document.querySelector('${slot(fresh)}').getBoundingClientRect();return (r.top>innerHeight||r.bottom<0) && !!document.querySelector('${slot(fresh)} .gcard-shot img') && !document.querySelector('${slot(fresh)} .gcard-ghost img')})()`, '화면 밖 카드는 대표 그림만 준비하고 뒤 판 그림은 떼어 둔다');
   await evaluate(`document.querySelector('${slot(fresh)}').scrollIntoView({block:'center'})`);
   await pause(300);
-  await check(`document.querySelector('${slot(old)} .gcard').dataset.stale==='true' && document.querySelector('${slot(old)} .gcard-old')?.textContent==='Outdated' && !!document.querySelector('${slot(old)} .gcard-old').title`, '그린 뒤 파일이 바뀌면 흐리게 + 「Outdated」');
+  await check(`document.querySelector('${slot(old)} .gcard').dataset.stale==='true' && document.querySelector('${slot(old)} .gcard-old')?.textContent==='Outdated' && !!document.querySelector('${slot(old)} .gcard-old').dataset.tip`, '그린 뒤 파일이 바뀌면 흐리게 + 「Outdated」');
   await check(`+getComputedStyle(document.querySelector('${slot(old)} .gcard-shot img')).opacity<1`, '낡은 그림은 흐리다');
   const oldShots = old.shots;
   old.shots = { sheets: 1, front: [kept(old, 0, old.mtime + 1000, '/prevue.svg?new')], failure: null };
@@ -483,12 +459,12 @@ try {
   await until(sheetGone);
   await evaluate(`(()=>{const c=document.createElement('span');c.className='gcard-cover';c.id='veilProbe';c.innerHTML='<span class="gveil" data-phase="wait"></span><span class="gcard-stack"></span>';document.querySelector('#galleryView').append(c)})()`);
   const probe = `document.querySelector('#veilProbe .gveil')`;
-  await check(`getComputedStyle(${probe},'::after').animationName==='gveil-sheen' && getComputedStyle(document.querySelector('#veilProbe .gcard-stack')).visibility==='hidden'`, '로딩 판은 빛줄기가 지나가고, 그 아래 그림은 숨긴다');
+  await check(`getComputedStyle(${probe},'::after').animationName==='skeleton-pulse' && getComputedStyle(document.querySelector('#veilProbe .gcard-stack')).visibility==='hidden'`, '로딩 판은 맥박치고, 그 아래 그림은 숨긴다');
   await evaluate(`${probe}.dataset.phase='clear'`);
   await check(`getComputedStyle(${probe}).animationName==='gveil-out' && getComputedStyle(document.querySelector('#veilProbe .gcard-stack')).animationName==='gveil-in'`, '그림이 오면 판은 페이드아웃, 그림은 자리 잡으며 페이드인');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await evaluate(`${probe}.dataset.phase='wait'`);
-  await check(`getComputedStyle(${probe},'::after').display==='none'`, '움직임 줄이기에서는 빛줄기 없는 멈춘 판');
+  await check(`getComputedStyle(${probe},'::after').display==='none'`, '움직임 줄이기에서는 맥박 없는 멈춘 판');
   await evaluate(`${probe}.dataset.phase='clear'`);
   await check(`getComputedStyle(${probe}).animationName==='gveil-out' && parseFloat(getComputedStyle(${probe}).animationDuration)>0`, '움직임 줄이기에서도 시간이 있는 페이드');
   await send('Emulation.setEmulatedMedia', { features: [] });
@@ -519,9 +495,7 @@ try {
   await check(`__errors.length===0`, '다시 띄운 뷰어에서도 브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once('exit', r));
-  await rm(profile, { recursive: true, force: true });
+  await browser?.close();
   for (const r of streams) r.end();
   server.closeAllConnections();
   await new Promise(r => server.close(r));

@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.port.MonotonicClock
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
@@ -17,7 +18,6 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.json.Json
 
@@ -44,7 +44,7 @@ internal const val DEFAULT_OUT_MAX_MB = 64L
 internal fun outMaxMb(env: String?): Long = env?.toLongOrNull() ?: DEFAULT_OUT_MAX_MB
 
 /** 렌더 태스크에서 분리된 이미지·트리를 기록하고 프리뷰별 쓰기 순서와 산출물 상한을 지킨다. */
-internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispatchers) : AutoCloseable {
+internal class RenderArtifactStore(private val monotonic: MonotonicClock, val directory: File, dispatchers: PrevueDispatchers) {
     private val limit = MutableStateFlow(outMaxMb(System.getenv("PREVUE_OUT_MAX_MB")) * 1024 * 1024)
     var maxBytes: Long
         get() = limit.value
@@ -65,32 +65,32 @@ internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispa
     fun protect(keep: () -> Set<String>) { keepIds.value = keep }
 
     fun write(previewId: String, image: BufferedImage?, tree: Map<String, Any?>, failed: Boolean): Deferred<Map<String, Long>> {
-        val queued = System.nanoTime()
+        val queued = monotonic.nowNs()
         val png = imageFile(previewId)
         return laneOf(previewId).enqueue {
             buildMap {
-                put("writeQueueMs", ms(queued))
-                var t = System.nanoTime()
+                put("writeQueueMs", monotonic.elapsedMs(queued))
+                var t = monotonic.nowNs()
                 if (image != null && !failed) writePng(image, png) else if (failed) png.delete()
-                put("pngMs", ms(t)); t = System.nanoTime()
+                put("pngMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
                 writeAtomic(treeFile(previewId), Json.str(tree).toByteArray())
-                put("jsonMs", ms(t)); t = System.nanoTime()
+                put("jsonMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
                 pruneOut(directory, maxBytes, keepIds.value)
-                put("pruneMs", ms(t))
+                put("pruneMs", monotonic.elapsedMs(t))
             }
         }
     }
 
     fun copyImage(fromId: String, toId: String): Deferred<Map<String, Long>> {
-        val queued = System.nanoTime()
+        val queued = monotonic.nowNs()
         return laneOf(fromId).enqueue {
             buildMap {
-                put("writeQueueMs", ms(queued))
-                val t = System.nanoTime()
+                put("writeQueueMs", monotonic.elapsedMs(queued))
+                val t = monotonic.nowNs()
                 val tmp = File(directory, ".${imageFile(toId).name}.copy.tmp")
                 Files.copy(imageFile(fromId).toPath(), tmp.toPath(), REPLACE_EXISTING)
                 Files.move(tmp.toPath(), imageFile(toId).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                put("copyMs", ms(t))
+                put("copyMs", monotonic.elapsedMs(t))
                 pruneOut(directory, maxBytes, keepIds.value)
             }
         }
@@ -102,7 +102,7 @@ internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispa
 
     private class Write(val done: CompletableDeferred<Map<String, Long>>, val work: () -> Map<String, Long>) {
         fun run() {
-            runCatching(work).fold(done::complete, done::completeExceptionally)
+            try { done.complete(work()) } catch (e: Throwable) { done.completeExceptionally(e) }
         }
     }
 
@@ -125,11 +125,10 @@ internal class RenderArtifactStore(val directory: File, dispatchers: PrevueDispa
         Files.move(tmp.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
     }
 
-    override fun close() {
-        lanes.forEach { it.close() }
-        // 데몬 전체의 30초 제한은 PrevueDaemon이 지킨다. 여기서는 쓰기 완료를 정확히 기다린다.
-        runBlocking { drains.joinAll() }
-    }
+    fun closeUnstarted() = lanes.forEach { it.close() }
 
-    private fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000
+    suspend fun close() {
+        closeUnstarted()
+        drains.joinAll()
+    }
 }

@@ -89,7 +89,7 @@ function layoutGroups(cards: HTMLElement, b: Board, phrase: Messages['phrase']) 
     const sc = d.querySelector<HTMLElement>('.sc')!, cut = s < CAP - 1e-6, guess = g.cards.some(c => c.dpGuess);
     sc.hidden = !cut;
     sc.textContent = cut ? (guess ? '≈' : '') + Math.round(s * 100) + '%' : '';
-    sc.title = phrase('zoom.tip.real') + (guess ? ' · ' + phrase('board.scale.guess') : '');
+    sc.dataset.tip = phrase('zoom.tip.real') + (guess ? ' · ' + phrase('board.scale.guess') : '');
     g.cards.forEach((c, i) => {
       const el = cards.querySelector<HTMLElement>(`.card[data-i="${c.index}"]`);
       if (!el) return;
@@ -126,7 +126,7 @@ const GO = <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3.6v8.8a.8
 /** 인자 칸. 원래 인자(소스 표기)는 툴팁에만 둔다. */
 function Specs({ card }: { card: Card }) {
   const { daemonText } = useMessages();
-  return <span className="specs" title={card.args}>{card.specs.map((sp, i) => {
+  return <span className="specs" data-tip={card.args}>{card.specs.map((sp, i) => {
     const text = daemonText(sp.text);
     const [w, h] = sp.kind === 'size' ? text.split('×').map(Number) : [];
     const g = sp.kind === 'size' ? (w > h ? 'landscape' : 'portrait') : sp.kind;
@@ -172,14 +172,14 @@ export const PreviewCard = memo(function PreviewCard({ card: c, fn, cursor = fal
     {/* 이름표가 그림 위에 온다(D-151) — 큰 카드의 윗부분만 보여도 어느 변형인지 읽히고 ▶ 를 누를 수 있다. */}
     <div className="label">
       {/* 좁은 칸에서 이름이 말줄임되므로 툴팁 첫 줄에 이름 전체를 둔다. */}
-      <span className="fn" title={c.label ? c.label + '\n' + c.title : c.title}>{c.label}</span>
-      <button className="go" type="button" title={phrase('card.go.tip')} onClick={() => { setCursor(c.index); actions?.open(c.index); }}>{GO}<span className="go-t">{phrase('card.go')}</span></button>
+      <span className="fn" data-tip={c.label ? c.label + '\n' + c.title : c.title}>{c.label}</span>
+      <button className="go" type="button" data-tip={phrase('card.go.tip')} onClick={() => { setCursor(c.index); actions?.open(c.index); }}>{GO}<span className="go-t">{phrase('card.go')}</span></button>
       <div className="sub"><Specs card={c} /></div>
     </div>
     <div className="cstage" ref={stage}>
       {/* 그림 위 표시(구조 테두리 · 손 아래 · 고른 노드)는 workspace/point.ts 가 그린다 — React 는 자리만 한 번 만들고 속성을 다시 쓰지 않는다. */}
       <img alt="" hidden ref={img} /><div className="marks" aria-hidden="true" ref={marks} /><div className="box" ref={box} /><div className="box pick" hidden ref={pick} />
-      <div className={failure ? 'ph bad' : 'ph'} hidden={ok} title={failure ?? ''}>{failure ? <span className="why">{failure}</span> : phrase('card.waiting')}</div>
+      <div className={failure ? 'ph bad' : 'ph'} hidden={ok} data-tip={failure ?? ''}>{failure ? <span className="why">{failure}</span> : phrase('card.waiting')}</div>
     </div>
   </article>;
 });
@@ -190,7 +190,7 @@ export function PreviewGroup({ group, marks = NO_MARKS, actions }: { group: Grou
   // 이름 있는 장이 하나도 없으면 맞출 상대가 없어 이름표가 한 줄이다.
   const nameless = group.cards.every(c => !c.label);
   return <section className={nameless ? 'group nameless' : 'group'} data-fn={group.name}>
-    <div className="ghead"><span className="gn" title={group.name}>{group.name}</span><span className="m">
+    <div className="ghead"><span className="gn" data-tip={group.name}>{group.name}</span><span className="m">
       <span className="n">{phrase('board.count', { n: group.cards.length })}</span><span className="sc" hidden />
       <span className="bad">{group.failed ? `· ${phrase('board.failed', { n: group.failed })}` : ''}</span>
     </span></div>

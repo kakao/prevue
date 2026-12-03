@@ -1,16 +1,21 @@
 package prevue.infrastructure.compile
 
+import prevue.application.port.MonotonicClock
+import prevue.application.port.Clock
 import java.io.File
 import java.net.URLClassLoader
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
+import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.application.port.CompileResult
 import prevue.application.port.Compiler
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.json.map
+
+internal class CompilerClasspath(val loader: List<File>, val composePlugin: File, val androidJar: File)
 
 /**
  * 상주 Kotlin 컴파일러. 바뀐 파일만 Gradle과 같은 인자로 컴파일한다 — 모듈마다 그 모듈의 인자(모듈명 · friend · 클래스패스)로.
@@ -23,18 +28,17 @@ import prevue.infrastructure.json.map
  * 하나 — [keepModuleIndex])은 모듈 사이에 이름이 겹친다(nowinandroid의 `feature:foryou:impl`·`feature:bookmarks:impl`은 둘 다 `impl`).
  */
 internal class HotCompiler(
+    private val monotonic: MonotonicClock,
+    private val clock: Clock,
     /** 모듈 경로 → 그 모듈의 컴파일 인자. 처음 컴파일할 때 한 번 부른다. */
     private val specOf: (String) -> ClasspathSpec,
-    compilerJars: List<File>,
-    bridgeClasses: File,
-    private val composePlugin: File,
-    private val androidJar: File,
+    private val classpath: CompilerClasspath,
     override val overlayDir: File,
     private val stagingDir: File,
     dispatchers: PrevueDispatchers,
 ) : Compiler, AutoCloseable {
     private val loader = URLClassLoader(
-        (compilerJars + bridgeClasses).map { it.toURI().toURL() }.toTypedArray(),
+        classpath.loader.map { it.toURI().toURL() }.toTypedArray(),
         ClassLoader.getPlatformClassLoader(),
     )
     private val compileMethod = Class.forName("prevue.compiler.CompilerBridge", true, loader)
@@ -75,7 +79,7 @@ internal class HotCompiler(
     // 자기 모듈 디렉터리가 맨 앞이고 다른 모듈의 것이 뒤따른다 — 앞서 오버레이에 놓인 클래스(자기 것이든 의존 모듈의 새 시그니처든)를 이 파일이 봐야 한다.
     private fun classpath(u: Module): String =
         (listOf(u.dir) + units.values.filter { it !== u }.map { it.dir }.filter { it.isDirectory }).map { it.absolutePath }
-            .plus(androidJar.absolutePath).plus(u.spec.ownClassPath).plus(u.spec.compileClassPath).plus(u.spec.compileFill)
+            .plus(classpath.androidJar.absolutePath).plus(u.spec.ownClassPath).plus(u.spec.compileClassPath).plus(u.spec.compileFill)
             .joinToString(File.pathSeparator)
 
     private fun args(u: Module, files: List<File>, dest: File): Array<String> = buildList {
@@ -84,7 +88,7 @@ internal class HotCompiler(
         add("-module-name"); add(u.spec.kotlinModuleName)
         // 모듈 디렉터리도 friend다 — 앞서 핫 컴파일한 파일의 `internal` 선언을 이 파일이 쓴다
         add("-Xfriend-paths=" + (listOf(u.dir.absolutePath) + u.spec.ownClassPath).joinToString(","))
-        add("-Xplugin=" + composePlugin.absolutePath)
+        add("-Xplugin=" + classpath.composePlugin.absolutePath)
         // AGP debug 빌드와 같게 켠다 — 없으면 오버레이 클래스에 소스 위치가 안 실려 가리키기가 그 파일을 못 짚고 Gradle이 구운 조상으로 잡힌다.
         add("-P"); add("plugin:androidx.compose.compiler.plugins.kotlin:sourceInformation=true")
         u.spec.composeStabilityConfig?.let {
@@ -104,14 +108,14 @@ internal class HotCompiler(
         // 끌어낸 인자로 실패한 뒤 그 모듈의 덤프를 떴으면 다음 저장부터 그것을 쓴다 — 데몬을 다시 띄우지 않고
         if (u.derived) u.spec = specOf(module).also { if (it.derivedFrom != u.spec.derivedFrom) u.liveLiterals = null }
         // 파일 mtime은 파일 시스템에 따라 초 단위로 잘린다 — 넉넉히 앞에서 끊고, 맞는 표는 소스 경로로 고른다.
-        val startedAt = System.currentTimeMillis()
+        val startedAt = clock.nowMs()
         val since = startedAt - 2_000
         val seen = files.associate { it.canonicalPath to it.lastModified() }
         val first = compile(u, files, u.dir)
         if (!first.ok) return@withContext first
         val r = recompileIfShadowed(u, files, since, first)
         if (!r.ok) return@withContext r
-        val literals = if (liveLiterals(u)) runCatching { LiveLiteralTables.read(u.dir, files, since) }
+        val literals = if (liveLiterals(u)) runCatchingCancellable { LiveLiteralTables.read(u.dir, files, since) }
             .onFailure { System.err.println("[prevue] live literal 표를 읽지 못했다 — 이 저장들은 컴파일로 간다: $it") }.getOrDefault(emptyList()) else emptyList()
         publish(u)
         u.sources += seen
@@ -143,7 +147,7 @@ internal class HotCompiler(
 
     private fun hasLiveLiteralRuntime(f: File): Boolean = when {
         f.isDirectory -> File(f, LIVE_LITERAL_RUNTIME).isFile
-        f.isFile && f.name.endsWith(".jar") -> runCatching { ZipFile(f).use { it.getEntry(LIVE_LITERAL_RUNTIME) != null } }.getOrDefault(false)
+        f.isFile && f.name.endsWith(".jar") -> runCatchingCancellable { ZipFile(f).use { it.getEntry(LIVE_LITERAL_RUNTIME) != null } }.getOrDefault(false)
         else -> false
     }
 
@@ -157,9 +161,9 @@ internal class HotCompiler(
     private fun compile(u: Module, files: List<File>, dest: File): CompileResult {
         require(files.isNotEmpty()) { "컴파일할 파일이 없다" }
         dest.mkdirs()
-        val t = System.nanoTime()
+        val t = monotonic.nowNs()
         val out = compileMethod.invoke(null, args(u, files, dest)) as String
-        val ms = (System.nanoTime() - t) / 1_000_000
+        val ms = monotonic.elapsedMs(t)
         val exit = out.substringBefore('\n')
         val messages = out.substringAfter('\n', "").lines()
             .filterNot { it.isBlank() || it.startsWith("warning:") || it.contains("jansi") || it.contains("native-access") }
@@ -170,7 +174,7 @@ internal class HotCompiler(
     }
 
     suspend fun warmUp(module: String, file: File, scratch: File, passes: Int = WARMUP_PASSES, shouldContinue: () -> Boolean = { true }): List<CompileResult> {
-        val deadline = System.nanoTime() + WARMUP_BUDGET_MS * 1_000_000
+        val deadline = monotonic.nowNs() + WARMUP_BUDGET_MS * 1_000_000
         val done = ArrayList<CompileResult>(passes)
         val since = withContext(confined) { asked }
         scratch.deleteRecursively()
@@ -179,7 +183,7 @@ internal class HotCompiler(
                 if (!shouldContinue()) return done
                 val r = withContext(confined) { if (asked != since) null else compile(unit(module), listOf(file), scratch) } ?: return done
                 done += r
-                if (!r.ok || System.nanoTime() > deadline) return done
+                if (!r.ok || monotonic.nowNs() > deadline) return done
             }
         } finally { scratch.deleteRecursively() }
         return done
@@ -189,7 +193,7 @@ internal class HotCompiler(
 
     override suspend fun builtAt(module: String): Long? = withContext(confined) {
         asked++
-        markers.getOrPut(module) { runCatching { specOf(module).kotlinBuildMarkers() }.getOrDefault(emptyList()) }
+        markers.getOrPut(module) { runCatchingCancellable { specOf(module).kotlinBuildMarkers() }.getOrDefault(emptyList()) }
             .filter { it.exists() }.maxOfOrNull { it.lastModified() }
     }
 
@@ -222,7 +226,7 @@ internal class HotCompiler(
 
     private fun membersOf(f: File): Set<String>? = readMembers(f.path) { f.readBytes() }
 
-    private fun readMembers(what: String, bytes: () -> ByteArray): Set<String>? = runCatching { LostMembers.members(bytes()) }
+    private fun readMembers(what: String, bytes: () -> ByteArray): Set<String>? = runCatchingCancellable { LostMembers.members(bytes()) }
         .onFailure { System.err.println("[prevue] 클래스 멤버를 읽지 못했다($what) — 옛 클래스 가림을 이 클래스는 보지 않는다: $it") }.getOrNull()
 
     private fun writtenSince(dir: File, since: Long): List<String> =
@@ -230,7 +234,7 @@ internal class HotCompiler(
             .map { it.relativeTo(dir).invariantSeparatorsPath }.toList()
 
     private fun ownOutputs(module: String): List<File> =
-        ownOutputs.getOrPut(module) { runCatching { specOf(module).kotlinOutputs() }.getOrDefault(emptyList()) }
+        ownOutputs.getOrPut(module) { runCatchingCancellable { specOf(module).kotlinOutputs() }.getOrDefault(emptyList()) }
 
     private fun inOwnOutputs(module: String, entry: String): Boolean =
         ownOutputs(module).any { f -> if (f.isDirectory) File(f, entry).isFile else jarHas(f, entry) }
@@ -238,14 +242,14 @@ internal class HotCompiler(
     private fun ownBytes(module: String, entry: String): ByteArray? = ownOutputs(module).firstNotNullOfOrNull { f ->
         when {
             f.isDirectory -> File(f, entry).takeIf { it.isFile }?.readBytes()
-            f.isFile -> runCatching { ZipFile(f).use { z -> z.getEntry(entry)?.let { z.getInputStream(it).readBytes() } } }.getOrNull()
+            f.isFile -> runCatchingCancellable { ZipFile(f).use { z -> z.getEntry(entry)?.let { z.getInputStream(it).readBytes() } } }.getOrNull()
             else -> null
         }
     }
 
 
     private fun jarHas(jar: File, entry: String): Boolean =
-        jar.isFile && runCatching { ZipFile(jar).use { it.getEntry(entry) != null } }.getOrDefault(false)
+        jar.isFile && runCatchingCancellable { ZipFile(jar).use { it.getEntry(entry) != null } }.getOrDefault(false)
 
     /** `com.foo.BarKt`가 우리가 오버레이에 넣은 클래스인가. 앱 자신의 `NoSuchMethodError`와 가르는 선이다. */
     override fun inOverlay(fqcn: String): Boolean =
@@ -266,7 +270,7 @@ internal class HotCompiler(
         return roots.asSequence()
             .flatMap { it.walkTopDown() }
             .filter { it.isFile && it.extension == "kt" && it.canonicalPath !in skip && it.name !in sameName }
-            .filter { f -> runCatching { f.readBytes().contains(needle) }.getOrDefault(false) }
+            .filter { f -> runCatchingCancellable { f.readBytes().contains(needle) }.getOrDefault(false) }
             .take(MAX_CALLERS)
             .toList()
     }
@@ -304,7 +308,7 @@ internal class HotCompiler(
 
     private val keptFile = File(stagingDir, "kept.json")
 
-    private val toolchain: String = digest((compilerJars + bridgeClasses + composePlugin + androidJar)
+    private val toolchain: String = digest((classpath.loader + classpath.composePlugin + classpath.androidJar)
         .joinToString("\n") { "${it.absolutePath} ${it.length()} ${it.lastModified()}" })
 
     private fun argsKey(s: ClasspathSpec): String = digest(listOf(
@@ -319,11 +323,11 @@ internal class HotCompiler(
         val modules = units.filterValues { it.sources.isNotEmpty() }.mapValues { (_, u) ->
             KeptModule(u.sources.toMap(), u.at, u.nextIndex, u.indexes.entries.associate { (f, srcs) -> f.name to srcs.toList() }, argsKey(u.spec))
         }
-        runCatching { KeptOverlay(toolchain, modules).save(keptFile) }
+        runCatchingCancellable { KeptOverlay(toolchain, modules).save(keptFile) }
             .onFailure { System.err.println("[prevue] 오버레이 기록을 남기지 못했다 — 다음 시작은 오버레이를 버리고 시작한다: $it"); keptFile.delete() }
     }
 
-    private fun now(module: String): KeptOverlay.Now? = runCatching {
+    private fun now(module: String): KeptOverlay.Now? = runCatchingCancellable {
         val s = specOf(module)
         KeptOverlay.Now(s.kotlinBuildMarkers().filter { it.exists() }.maxOfOrNull { it.lastModified() }, argsKey(s), s.sourceRoots.map(File::getCanonicalFile))
     }.getOrNull()

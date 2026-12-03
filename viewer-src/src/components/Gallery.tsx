@@ -6,7 +6,8 @@ import { useHost } from '../host';
 import { useMessages, type Messages } from '../messages';
 import type { PreviewFile } from '../match';
 import { activeKey, type ViewerState } from '../state';
-import { byChanged, cachedView, cardKey, commonHead, moduleOf, packageOf, stale as isStale, stemOf } from '../gallery/cards';
+import { moduleOf } from '../module-name';
+import { byChanged, cachedView, cardKey, commonHead, packageOf, stale as isStale, stemOf } from '../gallery/cards';
 import { createCardQueue, type CardImage, type CardQueue, type CardView } from '../gallery/queue';
 import { closeGallery, closeSheet, currentLayer, galleryShown, loadFiles, markShown, openGallery, openSheet, sheetClosed, useLayer } from '../gallery/layer';
 import { GallerySheet } from './GallerySheet';
@@ -30,7 +31,6 @@ const nearView = watcher('200% 0px');
 
 const Stack = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h7.5V12M3.5 4.5h7v9.5h-7z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>;
 const Folder = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5V12.5h12V5.5H8L6.5 4H2z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>;
-const Grid = () => <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h5v5H3zM10 3h5v5h-5zM3 10h5v5H3zM10 10h5v5h-5z" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>;
 
 function Fitted({ text, className }: { text: string; className: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -41,9 +41,10 @@ function Fitted({ text, className }: { text: string; className: string }) {
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(el);
-    return () => ro.disconnect();
+    document.fonts?.addEventListener('loadingdone', apply);
+    return () => { ro.disconnect(); document.fonts?.removeEventListener('loadingdone', apply); };
   }, [text]);
-  return <span ref={ref} className={className} title={shownText === text ? undefined : text}>{shownText}</span>;
+  return <span ref={ref} className={className} data-tip={shownText === text ? undefined : text}>{shownText}</span>;
 }
 
 export type CardText = { name: string; pkg: string; mod: string };
@@ -64,7 +65,7 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
     <button className="gcard-hit" type="button" aria-haspopup="dialog" onClick={onOpen}>
       <span className="gcard-cover">
         {view.status === 'error'
-          ? <span className="gcard-failed" title={daemonText(view.failure) || undefined}>{phrase('gallery.failed')}</span>
+          ? <span className="gcard-failed" data-tip={daemonText(view.failure) || undefined}>{phrase('gallery.failed')}</span>
           : view.status === 'done' && <span className="gcard-stack" data-o={tall ? 'tall' : 'wide'}>
               {(['r', 'l'] as const).slice(0, ghosts.filter(Boolean).length).map(g => {
                 const img = shown ? ghosts[g === 'r' ? 0 : 1] : null;
@@ -74,7 +75,7 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
                 onLoad={e => { e.currentTarget.classList.add('in'); setSettled(true); }}
                 onError={() => { setSettled(true); onLost?.(); }} />}</span>
             </span>}
-        {stale && <span className="gcard-old" title={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
+        {stale && <span className="gcard-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
         {sheets > 1 && <span className="gcard-count" aria-label={phrase('board.count', { n: sheets })}><Stack />{sheets}</span>}
         <Veil shown={shown} ready={ready} />
       </span>
@@ -209,6 +210,6 @@ export function GalleryEntry({ on, count, host }: { on: boolean; count: number |
     element.addEventListener('click', click);
     return () => element.removeEventListener('click', click);
   }, [element, on]);
-  const body = <><Grid /><span className="rail-open-t">{phrase('rail.all')}</span>{count != null && <span className="rail-all-n">{count}</span>}</>;
+  const body = <><span className="rail-open-t">{phrase('rail.all')}</span>{count != null && <span className="rail-all-n">{count}</span>}</>;
   return place(body, (ref, children) => <button className={on ? 'rail-all on' : 'rail-all'} id="railAll" ref={ref} type="button">{children}</button>);
 }

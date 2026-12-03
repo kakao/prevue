@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import android.graphics.Insets
 import android.graphics.Rect
 import android.view.DisplayCutout
@@ -54,7 +55,6 @@ internal abstract class InsetsRenderChecks {
     )
 
     protected abstract fun warmup(): Pair<ClasspathSpec, ClasspathSpec>
-    protected abstract val fixtureDir: File?
 
     @BeforeAll fun up() = runBlocking {
         val (home, app) = warmup()
@@ -65,16 +65,15 @@ internal abstract class InsetsRenderChecks {
         val compiled = compiler.compile(home.project, listOf(source))
         assertTrue(compiled.ok, compiled.messages)
         val resourceApk = ApkWithAssets.of(File(spec.resourceApkPath), spec.assetsDirs.map(::File), File(out, "apk"))
-        engine = RenderEngine(spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk)
+        engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk)
         val base = PreviewSpec("com.example.pearl.feature.pearl.InsetProbeKt.InsetProbe", "InsetProbe", mapOf("showSystemUi" to "true"), source, 0)
         preview = ScreenSize.Device(DeviceModel.GALAXY_S26).applyTo(base)
     }
 
     @AfterAll fun down() {
-        runCatching { engine.close() }
+        runCatching { runBlocking { engine.close() } }
         runCatching { compiler.close() }
         out.deleteRecursively()
-        PearlFixture.stopGradle(fixtureDir)
     }
 
     @Test fun `기기 없는 showSystemUi 카드는 첫 정지 그림과 첫 라이브 그림에서 컴포지션 읽기가 상태바 높이이고 inset 패딩과 같다`() = runBlocking {
@@ -468,7 +467,6 @@ internal abstract class InsetsRenderChecks {
 @EnabledIf("prevue.daemon.InsetsIntegrationTest#available")
 internal class InsetsIntegrationTest : InsetsRenderChecks() {
     override fun warmup(): Pair<ClasspathSpec, ClasspathSpec> = PearlFixture.warmup()
-    override val fixtureDir: File? get() = PearlFixture.dir
 
     companion object {
         @JvmStatic fun available() = PearlFixture.available()
@@ -479,8 +477,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks() {
 internal class KmpInsetsIntegrationTest : InsetsRenderChecks() {
     override fun warmup(): Pair<ClasspathSpec, ClasspathSpec> {
         val json = PearlFixture.warmupJson(PearlKmpFixture.app, "--variant", "debug")
-        val app = ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)!!.groupValues[1]))
+        val app = PearlFixture.dumpOf(json)
         return app.dependency(":feature:pearl") to app
     }
-    override val fixtureDir: File? get() = PearlKmpFixture.dir
 }

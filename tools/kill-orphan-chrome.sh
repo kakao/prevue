@@ -8,6 +8,7 @@
 # 끄는 것은 셋을 모두 만족하는 Chrome 본체(--type= 이 없는 프로세스)뿐이다 — 이름이나 포트만으로는 끄지 않는다.
 #   ① 명령줄에 --headless  ② --user-data-dir 가 $TMPDIR 아래  ③ 부모가 launchd(PPID 1) — 띄운 스크립트가 이미 죽었다
 # 그래서 창이 있는 사용자 Chrome, 사용자 프로필, 부모가 살아 있는 다른 세션의 테스트 Chrome 은 남는다.
+# 테스트가 CHROME 으로 고른 실행 파일로 띄운 것도 Chrome 으로 본다.
 # 끈 줄마다 `PID 프로필` 한 줄을 찍는다. 도우미 프로세스는 본체를 따라 내려간다.
 set -eu
 
@@ -24,6 +25,9 @@ TMP="${TMP%/}"
 # macOS 의 /var 는 /private/var 의 링크라 명령줄에는 어느 쪽으로도 적힐 수 있다.
 REAL="$(cd "$TMP" && pwd -P)"
 
+CHROME_PATH="${CHROME:-}"
+CHROME_NAME="$(basename "$CHROME_PATH" | cut -c1-15)"
+
 # 조건 셋을 만족하는 줄만 `PID 프로필` 로 찍는다.
 orphans() {
   ps -axww -o pid= -o ppid= -o command= | awk -v tmp="$TMP/" -v real="$REAL/" '
@@ -39,10 +43,14 @@ orphans() {
       print $1, dir
     }' | while read -r PID DIR; do
     # 실행 파일로 가린다 — 명령줄은 Chrome 을 띄운 셸(`sh -c "…/Google Chrome" --headless …`)에도 같은 글자가 있다.
-    case "$(ps -o comm= -p "$PID" 2>/dev/null)" in
-      # macOS 는 전체 경로, Linux 는 이름만 찍는다.
-      */"Google Chrome"|*/"Google Chrome for Testing"|*/Chromium|*/chromium|*/chrome|*/headless_shell|chrome|chromium|headless_shell) echo "$PID $DIR" ;;
+    COMM="$(ps -o comm= -p "$PID" 2>/dev/null)"
+    # macOS 는 전체 경로, Linux 는 이름 앞 15글자만 찍는다.
+    case "$COMM" in
+      */"Google Chrome"|*/"Google Chrome for Testing"|*/Chromium|*/chromium|*/chrome|*/headless_shell|chrome|chromium|headless_shell) echo "$PID $DIR"; continue ;;
     esac
+    if [ -n "$CHROME_PATH" ] && { [ "$COMM" = "$CHROME_PATH" ] || [ "$COMM" = "$CHROME_NAME" ]; }; then
+      echo "$PID $DIR"
+    fi
   done
 }
 

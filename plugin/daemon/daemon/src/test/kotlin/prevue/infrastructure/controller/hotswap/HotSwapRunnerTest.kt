@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.hotswap
 
+import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -22,7 +23,7 @@ class HotSwapRunnerTest {
     private val fx = Fixture()
     private val sources = FakeSourceWatcher()
     private val builds = FakeBuildWatcher()
-    private val uc = fx.graph(sources = sources, builds = builds)
+    private val uc = fx.graph(clock = SystemClocks.wall, sources = sources, builds = builds)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val vm = uc.hotSwap
 
@@ -38,8 +39,21 @@ class HotSwapRunnerTest {
 
     @Test fun `저장 로그 줄은 실측이 읽는 모양이고 핫셋은 보여 주는 파일이다`() {
         assertEquals(listOf(fx.file.canonicalFile), sources.hot().map(File::getCanonicalFile))
+        val opened = uc.workspace.now.openedAtMs
+        assertTrue(sources.alreadyShown(fx.file.canonicalFile, opened))
+        assertTrue(!sources.alreadyShown(fx.file.canonicalFile, opened + 60_000))
         val line = firstLog { sources.fire(fx.file) }
         assertTrue(Regex("""^reload \[${fx.file.name}]: ok=true detect=-?\d+ms wait=\d+ms compile=(\d+)ms task=\d+ms render=(\d+)ms total=\d+ms saveToScreen=(\d+)ms""").containsMatchIn(line), line)
+    }
+
+    @Test fun `컴파일 실패 줄은 실패 표지 뒤에 첫 컴파일 오류를 싣는다`() {
+        val other = fx.previewFile("AlsoBroken")
+        fx.compiler.broken = setOf(fx.file, other)
+        val line = firstLog { sources.fire(fx.file, other) }
+        assertTrue(line.startsWith("reload [${fx.file.name}, ${other.name}]: ok=false detect="), line)
+        val error = line.substringAfter(" COMPILE ")
+        assertTrue(error.matches(Regex(""".+\.kt:1:1: error: 가짜 오류""")), line)
+        assertEquals(1, Regex("error:").findAll(line).count(), line)
     }
 
     @Test fun `밖의 빌드는 다 쓰인 뒤에만 남기고 status에 감시 비용이 실린다`() {

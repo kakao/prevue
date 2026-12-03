@@ -192,7 +192,7 @@ def last_built(module_dir_, name):
     코틀린 플러그인이 컴파일을 돌 때마다 cacheable/last-build.bin 을 갱신한다(UP-TO-DATE 면 안 건드린다) — 파일 하나라 싸다.
     산출물 폴더의 mtime 은 바로 아래 항목이 바뀔 때만 움직여 증분 빌드를 못 따라가고(실측: 폴더 09-22 · 안의 최신 09-28),
     안을 다 뒤지면 대형 앱 모듈에서 3초라 doctor 마다 치를 수 없다. 코틀린 플러그인 내부 경로라 바뀔 수 있다 — 바뀌면 None 이 되어
-    다음 순위로 넘어갈 뿐이다(개발 문서 버전 핀).
+    다음 순위로 넘어갈 뿐이다.
     """
     # KMP 는 태스크 이름이 다르다 — 새 플러그인 compileAndroidMain, 옛 조합 compile<변형>KotlinAndroid
     # 둘이 함께 있으면(KMP 로 옮긴 모듈의 옛 기록) 새것을 본다
@@ -333,7 +333,7 @@ def dump_ok(path):
 
 
 # ── 리소스 제공자 ─────────────────────────────────────────────────────────────
-# 관찰로만 좁힌다 — 틀린 테마는 화면이 뜨긴 뜨는데 다르게 떠서 알아채기 어렵다(개발 문서). 앱 덤프가 이 모듈을 담지 않으면
+# 관찰로만 좁힌다 — 틀린 테마는 화면이 뜨긴 뜨는데 다르게 떠서 알아채기 어렵다. 앱 덤프가 이 모듈을 담지 않으면
 # 그 앱의 테마는 이 화면의 것이 아니므로 뺀다. 그래도 둘 이상이면(core:ui 처럼 두 앱이 함께 담는 모듈) 사람이 고르고, 그 답을 기억한다.
 # 변형 이름이 맞는 앱을 고르는 식의 짐작은 하지 않는다.
 
@@ -635,6 +635,30 @@ def with_ask(out, missing, home):
 
 # ── doctor ──────────────────────────────────────────────────────────────────
 
+def loopback_blocked():
+    import socket
+    server = socket.socket()
+    client = socket.socket()
+    try:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        client.settimeout(1)
+        client.connect(server.getsockname())
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    finally:
+        client.close()
+        server.close()
+
+
+# agy 는 샌드박스 표지 변수를 주지 않고(1.5.20) 홈 아래 파일은 첫 설치에 아직 없을 수 있어 localhost 접속 거부로 가린다.
+def agy_sandboxed(env, blocked=loopback_blocked):
+    return env.get("ANTIGRAVITY_AGENT") == "1" and blocked()
+
+
 def codex_sandbox(env):
     """Codex 샌드박스를 첫 판정에서 알아챈다. 데몬이 막히고 나서야 말하면 작업 도중에 설정 질문이 끼어든다.
 
@@ -699,25 +723,54 @@ def hosts(status_text, module, variant=""):
 
 def release_of(root):
     """플러그인으로 깐 릴리즈의 판, 아니면 None. 에이전트마다 캐시 위치가 달라도(~/.claude/plugins/cache · ~/.codex/plugins/cache)
-    판이 같으면 같은 태그에서 받은 같은 코드다. 개발 체크아웃 · 워크트리 · --plugin-dir 은 이 모양이 아니라 경로로만 같다."""
-    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", os.path.realpath(root))
-    return m.group(1) if m else None
+    판이 같으면 같은 태그에서 받은 같은 코드다. 개발 체크아웃 · 워크트리 · --plugin-dir 은 이 모양이 아니라 경로로만 같다.
+    agy 는 판 없는 폴더(~/.gemini/config/plugins/<폴더>)에 깔고 마켓플레이스 설치에만 installed_version.json 을 남긴다 —
+    로컬 폴더에서 깐 것은 개발본일 수 있어 경로로만 같다."""
+    real = os.path.realpath(root)
+    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", real)
+    if m:
+        return m.group(1)
+    if not re.search(r"/\.gemini/config/plugins/[^/]+$", real):
+        return None
+    try:
+        with open(os.path.join(real, "installed_version.json"), encoding="utf-8") as f:
+            v = json.load(f).get("version")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return v if isinstance(v, str) and v else None
 
 
-def own(lines, root):
+def checkout_version(root):
+    try:
+        with open(os.path.join(root, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def own(lines, root, any_version=False):
     """데몬들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
     남이 띄운 데몬을 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 데몬도 남이다.
-    같은 릴리즈를 깐 다른 에이전트의 데몬은 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 데몬 · 뷰어가 둘이 된다."""
+    같은 릴리즈를 깐 다른 에이전트의 데몬은 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 데몬 · 뷰어가 둘이 된다.
+    같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
+    any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 데몬까지 이 설치의 것으로 본다."""
     mine = os.path.realpath(root)
     rel = release_of(root)
+    ver = None if any_version else checkout_version(root)
     out = []
     for line in lines:
         _, _, st = line.partition("\t")
         try:
-            r = json.loads(st).get("root") if st else None
+            d = json.loads(st) if st else {}
+            r, v = d.get("root"), d.get("version")
         except (ValueError, AttributeError):
-            r = None
-        if r and (os.path.realpath(r) == mine or (rel is not None and release_of(r) == rel)):
+            r = v = None
+        if not r:
+            continue
+        if os.path.realpath(r) == mine:
+            if ver is None or v == ver:
+                out.append(line)
+        elif rel is not None and release_of(r) == rel:
             out.append(line)
     return out
 
@@ -1090,7 +1143,7 @@ def warmup_daemons(lines, module, variant, root):
     """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 데몬 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
     남의 것은 알리기만 한다. 다른 변형의 데몬은 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 데몬은
     변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 데몬이 라이브러리 debug 를 그리는 경우)."""
-    mine = set(own(lines, root))
+    mine = set(own(lines, root, any_version=True))
     stop, others = [], []
     for line in lines:
         port, _, st = line.partition("\t")
@@ -1298,8 +1351,10 @@ def main(argv):
         print(resource_variant(a[0], a[1], a[2]))
     elif cmd == "seat":                      # <모듈|""> <변형|""> <최근 포트|""> + stdin: 포트\tstatus 줄 — 말할 포트, 없으면 빈 줄
         print(seat(sys.stdin.read().splitlines(), a[0], a[1], a[2]))
-    elif cmd == "own":                       # <prevue 체크아웃> + stdin: 포트\tstatus 줄 — 그 체크아웃이 띄운 줄만
-        print("\n".join(own(sys.stdin.read().splitlines(), a[0])))
+    elif cmd == "own":                       # <prevue 체크아웃> [--any-version] + stdin: 포트\tstatus 줄 — 그 체크아웃이 띄운 줄만
+        print("\n".join(own(sys.stdin.read().splitlines(), a[0], "--any-version" in a[1:])))
+    elif cmd == "agy-sandboxed":             # 종료 0 이 agy 샌드박스 안이다
+        sys.exit(0 if agy_sandboxed(os.environ) else 1)
     elif cmd == "with-daemons":              # <status> + stdin: 포트\tstatus 줄
         print(with_daemons(a[0], sys.stdin.read().splitlines()))
     elif cmd == "daemon-module":             # <데몬 status> — 지금 그리는 모듈

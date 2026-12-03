@@ -12,8 +12,15 @@ Save → a new image in about a second with no build, so you can run **the loop 
 <!-- only:claude -->
 The executable is `${CLAUDE_PLUGIN_ROOT}/bin/prevue`.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex agy -->
 The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this `SKILL.md` (`../../..`).
+<!-- /only -->
+<!-- only:agy -->
+**For `show`, `wait` and `status`, call the MCP tools of the `prevue_cli` server instead of the shell.** They take the same inputs and answer exactly like the CLI commands, without agy's slow review of a sandbox bypass. Pass absolute paths. `status`, a `wait` without files, and a `show` of an FQN also need `project` — the absolute path of the project directory.
+
+**Run every other `prevue` command in the shell, outside the sandbox from the start** (bypass the sandbox) — `setup`, `warmup`, `start` and the rest. The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
+
+If this session has no `prevue_cli` tools, run those three commands in the shell outside the sandbox too. If a call is denied, don't work around it with the shell — tell the person to add `mcp(prevue_cli/*)` to agy's Permissions Allow list, and stop.
 <!-- /only -->
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
@@ -33,7 +40,7 @@ if the sentence is already in that language, use it word for word; if not, trans
 The sentences this skill quotes for you to say (the questions and replies below) are what to say, not the words — say them in the user's language too.
 
 A response's `error` · `why` are sentences for you, the agent (the one exception is a failed prepare command — below). Never use the words **"dump" · "classpath" · "daemon" · "toolchain"** with the user, nor their equivalents in the user's language —
-<!-- only:claude -->
+<!-- only:claude agy -->
 say "preview server", "read the build settings", "download components" instead. Don't mention exit codes, skill names, response fields such as `missing`, or download sizes either.
 Tell the user only **what is ready and what is left**. Never mention this skill, its rules, or Prevue's procedure as a reason — just say what you'll do and ask what you need.
 <!-- /only -->
@@ -79,7 +86,7 @@ The response has the same shape as `prevue doctor <file>`. `missing` lists every
  "ask":"This is the first time opening this module, so the project's build settings need to be read once. It may take a few minutes, and no project files are changed. Shall I go ahead?"}
 ```
 
-<!-- only:claude -->
+<!-- only:claude agy -->
 - **If there is an `ask`, put that question to the user (in their language, per "Talking to the user"). That question is your whole message, starting from its first clause.** Each clause of the `ask` stays as its own claim — nothing replaced, nothing added before or after it; end your turn with that question. The choices are the `options` if there are any, otherwise **"Proceed (required)"**, and either way add **"Stop — the preview can't be used"** — both labels in the user's language. Don't mark any as Recommended — it is a required condition, not a preference
 <!-- /only -->
 <!-- only:codex -->

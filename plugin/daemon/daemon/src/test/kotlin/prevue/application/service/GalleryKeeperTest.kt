@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -63,7 +64,7 @@ class GalleryKeeperTest {
         val s = opened().workspace.now
         val focus = s.board!!.focus
         assertEquals(listOf(0, 1, 2), GalleryKeeper.picks(s).map { it.index })
-        assertEquals(emptyList<Int>(), GalleryKeeper.picks(s.copy(stale = mapOf("compile" to StaleReasons.compileFailed(listOf(fx.file), "x")))).map { it.index })
+        assertEquals(emptyList<Int>(), GalleryKeeper.picks(s.copy(stale = mapOf("compile" to StaleReasons.compileFailed(Instant.EPOCH, listOf(fx.file), "x")))).map { it.index })
         val first = s.board!!.cards[0].spec
         assertEquals(emptyList<Int>(), GalleryKeeper.picks(s.copy(cardOverride = CardOverride(first.previewId, ScreenSize.BAR[1]))).map { it.index })
         assertEquals((0 until focus).toList(), GalleryKeeper.picks(s.copy(interactive = true)).map { it.index })

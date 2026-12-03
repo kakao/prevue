@@ -3,6 +3,7 @@ import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkChunkNames, servedDuringPreparation } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
@@ -15,7 +16,7 @@ const runtimeDir = join(source, 'src/runtime/');
 const runtime = ['api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices'];
 const separate = id => id.startsWith(runtimeDir);
 const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
-const handWritten = name => name === 'tokens.css' || name === 'prevue.svg' || name.startsWith('strings/');
+const handWritten = name => name === 'tokens.css' || name === 'prevue.svg' || name.startsWith('strings/') || name.startsWith('fonts/');
 
 async function files(directory, prefix = '') {
   return (await Promise.all((await readdir(directory, { withFileTypes: true })).map(async entry => {
@@ -99,17 +100,17 @@ try {
     }
     await writeFile(join(temporary, name), body);
   }
-  const served = name => /^js\/preparation[^/]*\.js$/.test(name) || ['js/strings.js', 'js/messages.js', 'js/react.js'].includes(name);
+  const expected = await files(temporary);
+  checkChunkNames(expected, runtime);
   const reached = new Set(), pending = ['js/preparation-start.js'];
   while (pending.length) {
     const name = pending.pop();
     if (reached.has(name)) continue;
     reached.add(name);
-    if (!served(name)) throw Error(`준비 페이지가 준비 서버가 내주지 않는 ${name} 을 부른다`);
+    if (!servedDuringPreparation(name)) throw Error(`준비 페이지가 준비 서버가 내주지 않는 ${name} 을 부른다`);
     const code = await readFile(join(temporary, name), 'utf8');
     for (const [, path] of code.matchAll(/(?:from|import)\s*["'](\.\/[^"']+)["']/g)) pending.push(join(dirname(name), path));
   }
-  const expected = await files(temporary);
   const actual = (await files(destination)).filter(name => !handWritten(name));
   const changed = [];
   for (const name of new Set([...expected, ...actual])) {

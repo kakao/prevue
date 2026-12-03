@@ -1,50 +1,16 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { openFile, requireDaemon, toBoard } from "./daemon.mjs";
+import { openChrome, pause } from "./browser.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/narrow.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
 await openFile(viewer, "PearlPreviews.kt");
 await toBoard(viewer);
-const pause = ms => new Promise(r => setTimeout(r, ms));
-const profile = await mkdtemp(join(tmpdir(), "prevue-narrow-check-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { await pause(100); }
-  }
-  assert(port, "Chrome 실행");
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener("open", r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 15_000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 15_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return;
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome({ timeout: 15_000, wait: 15_000, poll: 80, diagnostics: null });
+  const { send, evaluate, until } = browser;
   const check = (ok, name, detail) => { assert(ok, `${name} — ${JSON.stringify(detail)}`); checked++; console.log(`통과 ${checked}: ${name}`, detail ?? ""); };
   const click = async selector => {
     const at = await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -58,6 +24,25 @@ try {
   };
   const drawer = `document.body.classList.contains('rail-drawer')`;
   const railShown = `(() => { const r = document.getElementById('rail').getBoundingClientRect(); return getComputedStyle(document.getElementById('rail')).visibility === 'visible' && r.right > 0 && r.left >= 0; })()`;
+  const drinkCards = '#cards .card[data-fn="DrinkByKindPreview"]';
+  const drinkNames = ['FRUIT_TEA', 'MILK_TEA', 'MATCHA', 'COFFEE', 'SMOOTHIE', 'YOGURT'];
+  const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  const checkDrinkName = async (card, name, lang, state) => {
+    const measured = await evaluate(`(() => {
+      const card = ${card}, label = card.querySelector('.label .fn'), button = card.querySelector('.go');
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const text = range.getBoundingClientRect(), slot = label.getBoundingClientRect();
+      return {
+        name: label.textContent, cardWidth: card.getBoundingClientRect().width,
+        textWidth: text.width, slotWidth: slot.width, overflow: text.right - slot.right,
+        buttonWidth: button.getBoundingClientRect().width, visible: label.checkVisibility(),
+      };
+    })()`);
+    check(measured.name === name && measured.visible && measured.textWidth > 0 && measured.buttonWidth > 0
+      && Math.abs(measured.cardWidth - 166.7) < 0.1 && measured.overflow <= 0.02,
+    `${lang} · ${name} · ${state}에서 이름 전체가 보인다`, measured);
+  };
 
   await send("Page.enable");
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -110,11 +95,13 @@ try {
     const shiftArrow = async k => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, modifiers: 8, windowsVirtualKeyCode: k === "ArrowLeft" ? 37 : 39 }); };
     await click("#railToggle");
     await until(drawer);
-    await shiftArrow("ArrowRight");
+    const last = await evaluate(`[...document.querySelectorAll('#railList .rt:not(.leaving)')].at(-1).classList.contains('active')`);
+    const [away, back] = last ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+    await shiftArrow(away);
     await until(`document.querySelector('#railList .rt.active')?.dataset.key !== ${JSON.stringify(before)}`);
     await until(`!${drawer}`);
     check(true, "단축키로 탭을 옮기면 닫힌다");
-    await shiftArrow("ArrowLeft");
+    await shiftArrow(back);
     await until(`document.querySelector('#railList .rt.active')?.dataset.key === ${JSON.stringify(before)}`);
     await pause(800);   // 탭 전환의 view transition 동안은 클릭이 페이지에 닿지 않는다
   }
@@ -125,9 +112,42 @@ try {
   const wide = await evaluate(`({ rail: getComputedStyle(document.body).getPropertyValue('--rail-w').trim(), main: document.querySelector('main').getBoundingClientRect().left,
     toggle: getComputedStyle(document.getElementById('railToggle')).display, pad: getComputedStyle(document.querySelector('main')).paddingLeft })`);
   check(wide.rail === "200px" && wide.main === 200 && wide.toggle === "none" && wide.pad === "24px", "넓히면 서랍이 풀리고 원래 레일 · 여백으로 돌아간다", wide);
+
+  await size(1440);
+  for (const lang of ['en', 'ko']) {
+    const url = new URL(viewer);
+    url.searchParams.set('lang', lang);
+    await move(1, 1);
+    await send("Page.navigate", { url: url.href });
+    await until(`location.href === ${JSON.stringify(url.href)} && document.documentElement.lang === '${lang}'
+      && document.querySelector(${JSON.stringify(drinkCards)})?.style.width`, 30_000);
+    await evaluate('document.fonts.ready.then(() => true)');
+    const cards = `document.querySelectorAll(${JSON.stringify(drinkCards)})`;
+    assert.equal(await evaluate(`${cards}.length`), drinkNames.length, `${lang} · DrinkByKindPreview 카드 수`);
+    for (const [index, name] of drinkNames.entries()) {
+      const card = `${cards}[${index}]`;
+      const button = `${card}.querySelector('.go')`;
+      await checkDrinkName(card, name, lang, '기본 상태');
+      const { x, y } = await evaluate(`(() => {
+        ${card}.scrollIntoView({ block: 'center' });
+        const r = ${button}.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      await move(x, y);
+      await until(`${card}.matches(':hover')`);
+      await checkDrinkName(card, name, lang, '호버');
+      await move(1, 1);
+      await until(`!${card}.matches(':hover')`);
+      for (const type of ['keyDown', 'keyUp']) {
+        await send("Input.dispatchKeyEvent", { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      }
+      await evaluate(`${button}.focus()`);
+      await until(`${button}.matches(':focus-visible')`);
+      await checkDrinkName(card, name, lang, '키보드 포커스');
+      await evaluate(`${button}.blur()`);
+    }
+  }
   console.log(`좁은 창 검사 ${checked}개 통과`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once("exit", r));
-  await rm(profile, { recursive: true, force: true });
+  await browser?.close();
 }

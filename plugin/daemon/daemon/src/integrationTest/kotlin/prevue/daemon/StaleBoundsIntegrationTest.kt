@@ -1,5 +1,6 @@
 package prevue.daemon
 
+import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
@@ -13,7 +14,6 @@ import prevue.application.domain.model.EdgeToEdge
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
 import prevue.daemon.fake.realDispatchers
-import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.render.ApkManifest
 import prevue.infrastructure.render.RenderEngine
@@ -24,14 +24,14 @@ internal class StaleBoundsIntegrationTest {
     @Test fun `첫 배치 뒤 onGloballyPositioned로 높이를 바꾸는 화면도 첫 PNG와 트리 좌표가 맞는다`() = runBlocking {
         val source = File(PearlFixture.dir, "app/src/main/kotlin/com/example/pearl/StaleBounds.kt")
         val json = PearlFixture.warmupJson(source, "--variant", "debug")
-        val home = ClasspathSpec.load(File(Regex("\"classpath\": \"([^\"]+)\"").find(json)!!.groupValues[1]))
+        val home = PearlFixture.dumpOf(json)
         assertTrue(
             ApkManifest.targetSdk(File(home.resourceApkPath)) >= 35,
             "fixture app must be edge-to-edge (targetSdk 35+) — below 35 fitsContent rebuilds the first tree and the new-adapter refresh goes unchecked",
         )
         val out = Files.createTempDirectory("prevue-stale-bounds").toFile()
         try {
-            RenderEngine(home, PearlFixture.layoutlib()!!, out, realDispatchers).use { engine ->
+            RenderEngine(SystemClocks.monotonic, home, PearlFixture.layoutlib()!!, out, realDispatchers).closing { engine ->
                 val base = PreviewSpec(
                     "com.example.pearl.StaleBoundsKt.StaleBoundsTopBar",
                     "stale-bounds-top-bar",

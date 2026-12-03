@@ -1,50 +1,22 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireDaemon } from "./daemon.mjs";
+import { openChrome, pause, tokenValue } from "./browser.mjs";
+import { untilOperable } from "./interaction.mjs";
 
 // 실제 픽스처의 첫 프레임을 지연시켜 준비 전후 배치와 입력을 검사한다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/workspace.mjs <전용 프리뷰 서버 URL>");
 await requireDaemon(viewer);
-const pause = ms => new Promise(r => setTimeout(r, ms));
-const profile = await mkdtemp(join(tmpdir(), "prevue-workspace-check-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { await pause(100); }
-  }
-  assert(port, "Chrome 실행");
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener("open", r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
+  browser = await openChrome({
+    timeout: 15_000, wait: 12_000, poll: 80,
+    diagnostics: `({errors:window.__errors,screen:window.__store?.st?.screen,stage:document.querySelector("#stage")?.outerHTML,body:document.body.className})`,
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 15_000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? reject(Error(m.error.message)) : resolve(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 12_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(80)) if (await evaluate(expression)) return;
-    console.error(await evaluate(`({errors:window.__errors,screen:window.__store?.st?.screen,stage:document.querySelector("#stage")?.outerHTML,body:document.body.className})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate, until, on } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); checked++; console.log(`통과 ${checked}: ${name}`); };
   const click = async (selector, modifiers = 0) => {
     const at = await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -58,11 +30,9 @@ try {
     assert(r.ok, path); return r.json();
   };
   let held = [], hold = false;
-  ws.addEventListener("message", e => {
-    const m = JSON.parse(e.data);
-    if (m.method !== "Fetch.requestPaused") return;
-    if (hold) held.push(m.params.requestId);
-    else send("Fetch.continueRequest", { requestId: m.params.requestId }).catch(() => {});
+  on("Fetch.requestPaused", ({ requestId }) => {
+    if (hold) held.push(requestId);
+    else send("Fetch.continueRequest", { requestId }).catch(() => {});
   });
   const pending = async () => {
     for (let i = 0; i < 100 && !held.length; i++) await pause(50);
@@ -72,7 +42,7 @@ try {
     hold = false;
     await Promise.all(held.splice(0).map(requestId => send("Fetch.continueRequest", { requestId })));
   };
-  const ready = () => until(`!document.querySelector('#resizeScene').classList.contains('preparing') && document.querySelector('#shot').getAttribute('src')?.startsWith('/stream') && !document.querySelector('#stage').classList.contains('resize-hidden')`);
+  const ready = () => untilOperable(until, `!document.querySelector('#resizeScene').classList.contains('preparing')`);
   const exit = async () => {
     const before = await evaluate(`__exits`);
     await click("#back");
@@ -138,7 +108,9 @@ try {
   await check(`!document.querySelector('.morph') && getComputedStyle(document.querySelector('#stage')).visibility==='visible'`, "첫 프레임이 오면 자리 표시가 걷히고 실제 스트림");
   await check(`__frames.length>10 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5))`, "모프가 닿은 뒤 캔버스와 피커의 위치·크기 고정");
   await check(`document.querySelector('#workspaceLoading').hidden && !document.querySelector('#rlW').disabled && __arrivals.length===0`, "준비 완료 시 자리 표시 틀만 흐려지고 조작 활성화");
-  await check(`__transitions.length>0 && __transitions.every(t=>!t.hero && t.workspace && t.duration==='0.15s')`, "이미지 Hero 없이 바탕은 150ms 페이드");
+  const fade = await evaluate(tokenValue("animation-duration", "--duration-short3"));
+  assert(parseFloat(fade) > 0, `--duration-short3 를 읽지 못했다: ${fade}`);
+  await check(`__transitions.length>0 && __transitions.every(t=>!t.hero && t.workspace && t.duration===${JSON.stringify(fade)})`, "이미지 Hero 없이 바탕은 --duration-short3 페이드");
   const point = await evaluate(`fetch('/viewer/catchup',{method:'POST'}).then(r=>r.json()).then(d=>fetch(d.treeUrl)).then(r=>r.json()).then(d=>{const ns=[];const walk=xs=>xs.forEach(n=>{if(n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52)ns.push(n);walk(n.children||[])});walk(d.composeViewInfo);const n=ns.sort((a,b)=>a.bounds[0]-b.bounds[0])[1].bounds,img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})`);
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
   await pause(650);
@@ -148,7 +120,6 @@ try {
   const walk = xs => xs.forEach(n => { if (n.name === "DrinkCard") cards++; walk(n.children || []); }); walk(tree.composeViewInfo);
   assert.equal(cards, 3, "준비 완료 뒤 실제 터치가 필터를 바꾼다"); console.log(`통과 ${++checked}: 준비 완료 뒤 실제 필터 터치`);
   await post("/viewer/resize", { size: "narrow" }); await ready();
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`); await pause(300);
   await until(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, 3000);
   await check(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, "크기를 바꾼 뒤 스트림 폭은 멈춘 캔버스 폭으로 알린다");
   await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(b).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
@@ -161,7 +132,7 @@ try {
   assert(flying.length > 5 && near(flying[0].m, out.out[firstFly - 1].st, 1.5) && near(flying.at(-1).m, out.card), `캔버스 틀이 카드 틀로 줄어듦 ${flying.length} ${flying[0]?.m} ${out.out[firstFly - 1]?.st} ${flying.at(-1)?.m} ${out.card}`);
   console.log(`통과 ${++checked}: 장식이 먼저 물러나고 틀이 카드로 줄어듦`);
   await check(`!document.querySelector('.card[data-i="0"].returned') && !document.querySelector('.morph') && getComputedStyle(document.querySelector('.card[data-i="0"] .cstage')).visibility==='visible' && Math.abs(scrollY-__boardScroll)<2 && __store.st.focus===null`, "화면 안 카드로는 링 없이 모프만 하고 보드·스크롤 유지");
-  await check(`__transitions.every(t=>!t.hero && t.duration==='0.15s') && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
+  await check(`__transitions.every(t=>!t.hero && t.duration===${JSON.stringify(fade)}) && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
   // 에이전트가 CLI로 켠 카드가 화면 밖이면 날아갈 곳이 안 보인다 — 페이드와 링으로 대신한다.
   const far = await evaluate(`(()=>{const cs=[...document.querySelectorAll('.card')];const off=c=>{const r=c.querySelector('.cstage').getBoundingClientRect();return r.bottom<0||r.top>innerHeight};
     let c=cs.find(off);if(!c){const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('#boardView').prepend(sp);scrollTo(0,0);c=cs.find(off)}window.__farScroll=scrollY;return c?Number(c.dataset.i):-1})()`);
@@ -229,7 +200,7 @@ try {
   await check(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failed)}) && !document.querySelector('#back').disabled`, "첫 프레임 실패를 표시하고 복귀 가능");
   await exit();
   // 헤더가 아직 들어오지 않은 동안(모프 70% 전)에도 esc · 브라우저 뒤로 가기는 바로 나간다.
-  // 창이 385ms 라 CDP 왕복으로 겨누지 않고 페이지 안에서 기다렸다 바로 누르며, 누른 순간 헤더가 숨어 있었는지 적는다.
+  // 창이 짧아 CDP 왕복으로 겨누지 않고 페이지 안에서 기다렸다 바로 누르며, 누른 순간 헤더가 숨어 있었는지 적는다.
   for (const [name, leave] of [["esc", `dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}))`], ["브라우저 뒤로 가기", `history.back()`]]) {
     const before = await evaluate(`__exits`);
     const hidden = await evaluate(`new Promise(done=>{document.querySelector('.card .go').click();const t0=performance.now();
@@ -304,8 +275,7 @@ try {
   await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !!document.querySelector('.card[data-i="0"] .go')`);
   await evaluate(`document.querySelector('.card[data-i="0"] .go').scrollIntoView({block:"nearest"})`); await pause(300);
   await click('.card[data-i="0"] .go'); await ready();
-  await post("/viewer/resize", { device: "flip8", folded: true, orientation: "portrait" }); await ready();
-  await until(`document.querySelector('#resizeScene').classList.contains('at-rest')`); await pause(400);
+  await post("/viewer/resize", { device: "flip8", folded: true, orientation: "portrait" }); await ready(); await pause(400);
   const radii = `(e=>{const c=getComputedStyle(e);return [c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].map(v=>parseFloat(v)||0)})`;
   const corners = async run => {
     await evaluate(`window.__rad=[];window.__radRec=true;requestAnimationFrame(function f(){if(!__radRec)return;const m=document.querySelector('.morph');if(m)__rad.push(${radii}(m));requestAnimationFrame(f)})`);
@@ -315,10 +285,12 @@ try {
     return evaluate(`__rad`);
   };
   const coverRadii = await evaluate(`${radii}(document.querySelector('#stage'))`), cardRadii = await evaluate(`${radii}(document.querySelector('.card[data-i="0"] .cstage'))`);
-  assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 0), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
+  assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 12), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
   // 각 모서리가 출발값에서 도착값까지 한 방향으로만 움직이고 끝 프레임이 도착값이다
   const along = (fs, from, to) => fs.length > 5 && fs[0].every((v, i) => Math.abs(v - from[i]) < 1) && fs.at(-1).every((v, i) => Math.abs(v - to[i]) < .5)
     && fs.every((f, n) => !n || f.every((v, i) => (v - fs[n - 1][i]) * Math.sign(to[i] - from[i]) > -.01));
+  // 들어갈 때의 틀은 장면이 쉰 뒤에 착지해 흐려진다 — 부하로 프레임이 느리면 쉰 뒤에도 남아 있어 나가는 틀의 첫 프레임으로 섞인다
+  await until(`!document.querySelector('.morph')`);
   const shrink = await corners(exit);
   assert(along(shrink, coverRadii, cardRadii), `나갈 때 틀의 네 모서리가 커버 반경에서 카드 반경으로 ${JSON.stringify(shrink.map(f => f.map(v => +v.toFixed(1))))}`);
   console.log(`통과 ${++checked}: Flip8 커버에서 나갈 때 틀이 네 모서리를 따로 옮긴다(${shrink.length}프레임)`);
@@ -331,7 +303,5 @@ try {
   await check(`__errors.length===0`, "브라우저 오류 0");
   console.log(`총 ${checked}개 통과`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(r => chrome.exitCode !== null ? r() : chrome.once("exit", r));
-  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  await browser?.close();
 }

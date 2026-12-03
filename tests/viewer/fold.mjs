@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm, mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve } from 'node:path';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { frameClock, openChrome, recordPageErrors } from './browser.mjs';
+import { serveViewer } from './server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const markup = (await readFile(join(root, 'plugin/viewer/index.html'), 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
@@ -18,11 +17,7 @@ document.querySelector('#panel').hidden=false;
 document.querySelector('#focusView').hidden=false;
 document.querySelector('#focusView').style.cssText='position:absolute;inset:0';
 document.querySelector('#focusView .wrap').style.cssText='position:absolute;inset:0;height:100%;margin:0;padding:0';
-window.time=0;window.rafs=new Map();let serial=0;
-performance.now=()=>time;
-window.requestAnimationFrame=fn=>{rafs.set(++serial,fn);return serial};
-window.cancelAnimationFrame=id=>rafs.delete(id);
-window.step=t=>{time=t;const batch=[...rafs.values()];rafs.clear();batch.forEach(fn=>fn(t))};
+${frameClock}
 window.requests=[];
 window.scene=createResizeScene(document.querySelector('#resizeScene'), {request(sel){requests.push(sel);scene.update(states[sel])},layout(rect,moving){window.layout={...rect,moving}}});
 window.spec=(w,h)=>({url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="white"/><path d="M0 0H80V160H0Z" fill="tomato"/><path d="M'+(w/2-60)+' '+(h/2)+'h120l-40 -40m40 40l-40 40" fill="none" stroke="teal" stroke-width="20"/><circle cx="'+(w-50)+'" cy="'+(h-50)+'" r="40" fill="teal"/></svg>'),dpW:w,dpH:h,edge:'rgb(255,255,255)'});
@@ -32,61 +27,28 @@ window.ready=true;
 </script>`;
 const SYNTH = { fold8e: ['fold8', 16], flip8e: ['flip8', 14] };
 const synth = `\nfor (const [id, [from, ends]] of Object.entries(${JSON.stringify(SYNTH)})) { const d = structuredClone(DEVICES[from]); for (const k of ['open', 'cover']) Object.assign(d.look[k], { ends, home: true }); DEVICES[id] = d; }\n`;
-const server = createServer(async (request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname;
-  if (path === '/') { response.setHeader('Content-Type','text/html'); response.end(markup+harness); return; }
-  if (path === '/js/devices.js') { response.setHeader('Content-Type','text/javascript'); response.end(`import { DEVICES, DEVICE_MENU } from './devices-real.js';${synth}export { DEVICES, DEVICE_MENU };\n`); return; }
-  if (path === '/js/devices-real.js') { response.setHeader('Content-Type','text/javascript'); response.end(await readFile(join(root, 'plugin/viewer/js/devices.js'), 'utf8')); return; }
-  const file = resolve(root, 'plugin/viewer', '.' + path);
-  if (!file.startsWith(join(root, 'plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
-  try {
-    const body = await readFile(file);
-    response.setHeader('Content-Type', ({'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'})[extname(file)] || 'application/octet-stream');
-    response.end(body);
-  } catch { response.writeHead(404).end(); }
+const server = await serveViewer(join(root, 'plugin/viewer'), async (path, _request, response) => {
+  if (path === '/') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end(markup + harness);
+  } else if (path === '/js/devices.js') {
+    response.setHeader('Content-Type', 'text/javascript');
+    response.end(`import { DEVICES, DEVICE_MENU } from './devices-real.js';${synth}export { DEVICES, DEVICE_MENU };\n`);
+  } else if (path === '/js/devices-real.js') {
+    response.setHeader('Content-Type', 'text/javascript');
+    response.end(await readFile(join(root, 'plugin/viewer/js/devices.js'), 'utf8'));
+  } else return false;
+  return true;
 });
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const profile = await mkdtemp(join(tmpdir(), 'prevue-fold-check-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(Error(`${method} 응답 시간 초과`)); }, 8000);
-    waiting.set(n, message => { clearTimeout(timer); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-    return result.result.value;
-  };
-  const until = async expression => {
-    for (const end = Date.now() + 5000; Date.now() < end; await pause(50)) if (await evaluate(expression)) return;
-    console.error(await evaluate('window.__errors'));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  browser = await openChrome();
+  const { send, evaluate, until, screenshot: shoot, inject } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
-  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+  await inject(recordPageErrors);
+  await send('Page.navigate', { url: server.url });
   await until('window.ready');
   await check("document.querySelector('#resizeScene').clientHeight>=800",'실제 창 크기의 검사 장면');
   const devices = [
@@ -150,7 +112,6 @@ try {
       for(const g of Object.values(out))g.mean=g.sum/g.n;
       return out;
     };`);
-  const shoot = async clip => (await send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data;
   const near = (actual, expected, name, tolerance = .2) => {
     for (const key of ['x','y','w','h']) assert(Math.abs(actual[key]-expected[key])<=tolerance, `${name} ${key}: ${actual[key]} / ${expected[key]}`);
   };
@@ -393,8 +354,7 @@ try {
     await evaluate(`states=${JSON.stringify({[from.sel]:from,[to.sel]:to})};reset(${JSON.stringify(from)});scene.image(${JSON.stringify(to.sel)},spec(${to.w},${to.h}));Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode().catch(()=>{})))`);
     await evaluate('scene.dock.fold()');
     await evaluate(`step(time+350);Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode().catch(()=>{})))`);
-    const shot=await send('Page.captureScreenshot',{format:'png'});
-    await writeFile(join(root,'.cache/fold',device+'-motion.png'),Buffer.from(shot.data,'base64'));
+    await writeFile(join(root,'.cache/fold',device+'-motion.png'),Buffer.from(await shoot(),'base64'));
   }
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   for (const [device,...size] of devices) {
@@ -419,9 +379,6 @@ try {
   await check('__errors.length===0','브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(resolve => (chrome.exitCode !== null || chrome.signalCode !== null) ? resolve() : chrome.once('exit', resolve));
-  await rm(profile, { recursive: true, force: true });
-  server.closeAllConnections();
-  await new Promise(resolve => server.close(resolve));
+  try { await browser?.close(); }
+  finally { await server.close(); }
 }

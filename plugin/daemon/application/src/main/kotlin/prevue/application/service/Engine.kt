@@ -18,6 +18,7 @@ import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.EngineLog
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
@@ -75,7 +76,7 @@ class Engine(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             log("프레임 루프가 멈췄다 — 세션을 닫는다: $e")
-            runCatching { loop.close() }.onFailure { log("세션을 닫지 못했다: $it") }
+            runCatchingCancellable { loop.close() }.onFailure { log("세션을 닫지 못했다: $it") }
         }
     }
 

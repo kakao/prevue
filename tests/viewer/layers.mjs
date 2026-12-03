@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openChrome, pause, tokenValue } from './browser.mjs';
 
 // 떠 있는 층(D-162) — 가리킨 결과는 그림 밖 옆의 카드가, 후보 고르기는 카드 머리에서 내려오는 팝오버가, 캡슐은 오류 · 알림만.
 // 카드의 트리 줄은 그림 클릭과 같고, 가리킨 컴포저블을 부르는 Preview 로 건너가며, Esc · 닫기 · 빈 곳 · 새 그림이면 걷힌다.
@@ -76,42 +75,12 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const profile = await mkdtemp(join(tmpdir(), 'prevue-layers-check-'));
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: 'ignore' });
-const pause = ms => new Promise(ok => setTimeout(ok, ms));
-let ws, checked = 0;
+let browser, checked = 0;
 try {
-  let port;
-  for (let i = 0; i < 100 && !port; i++) {
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await pause(100); }
-  }
-  assert(port, 'Chrome 실행');
-  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
-  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
-  await new Promise(ok => ws.addEventListener('open', ok, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
+  browser = await openChrome({
+    diagnostics: `({errors:__errors,card:document.querySelector('.point-card')?.textContent,cap:document.querySelector('#strip').textContent,chooser:document.querySelector('#chooser').className})`,
   });
-  const send = (method, params = {}) => new Promise((ok, fail) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); fail(Error(`${method} 응답 시간 초과`)); }, 8000);
-    waiting.set(n, m => { clearTimeout(timer); m.error ? fail(Error(m.error.message)) : ok(m.result); });
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-  const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const until = async (expression, ms = 5000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await pause(50)) if (await evaluate(expression)) return;
-    console.error(await evaluate(`({errors:__errors,card:document.querySelector('.point-card')?.textContent,cap:document.querySelector('#strip').textContent,chooser:document.querySelector('#chooser').className})`));
-    throw Error(`시간 초과: ${expression}`);
-  };
+  const { send, evaluate, until } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
   const mouse = async at => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }); };
   const moveTo = at => send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
@@ -122,6 +91,9 @@ try {
   // 카드 c 의 그림에서 노드 줄 line 의 가운데
   const nodeAt = (c, line) => evaluate(`(()=>{const img=document.querySelectorAll('#cards .card img')[${c}],r=img.getBoundingClientRect(),k=r.width/img.naturalWidth,n=${JSON.stringify(all)}.find(n=>n.lineNumber===${line}).bounds;return {x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})()`);
   const pointAt = async (c, line) => mouse(await nodeAt(c, line));
+  const settledCopies = async () => {
+    for (let last = -1; ; await pause(300)) { const now = await evaluate('__copied.length'); if (now === last) return now; last = now; }
+  };
   const key = async k => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k }); };
   const pick = c => `document.querySelectorAll('#cards .card .box.pick')[${c}]`;
   const card = `document.querySelector('.pc-float:not([data-leaving]) .point-card')`;
@@ -174,10 +146,10 @@ try {
   await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(데몬이 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
   await check(`[...${card}.querySelectorAll('.pc-mods li')].map(l=>l.querySelector('.pc-mod-name').textContent).join()==='padding,background' && !!${card}.querySelector('.pc-shape.padded') && !!${card}.querySelector('.pc-swatch')`,
     'Modifier 체인은 같은 자리의 레이아웃 노드에서 읽고, 여백이 있으면 크기 그림에 점선 상자');
-  await check(`${card}.querySelector('.pc-id').title.startsWith('@${FILE}#L12') && ${card}.querySelector('.pc-id').title.includes('PearlScreen › Text')`, '카드 머리 툴팁에 멘션 전체와 조상 사슬');
+  await check(`${card}.querySelector('.pc-id').dataset.tip.startsWith('@${FILE}#L12') && ${card}.querySelector('.pc-id').dataset.tip.includes('PearlScreen › Text')`, '카드 머리 툴팁에 멘션 전체와 조상 사슬');
   await check(`[...${card}.querySelectorAll('.pc-pick')].map(b=>b.textContent+(b.getAttribute('aria-current')?'*':'')).join()==='PearlScreen,Title,Text*,Label,DrinkCard'`,
     '트리는 조상 · 형제 · 가리킨 노드를 그림에서 고를 수 있는 노드로 잇는다(Compose 안 노드는 건너뛴다)');
-  await check(`!${card}.querySelector('.pc-rescue') && ${card}.querySelector('.pc-jump').title==='Go to Preview — Card1'`, '복사됐으면 글자 버튼이 없고, 지금 보는 Preview 를 뺀 점프가 머리에 선다');
+  await check(`!${card}.querySelector('.pc-rescue') && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — Card1'`, '복사됐으면 글자 버튼이 없고, 지금 보는 Preview 를 뺀 점프가 머리에 선다');
 
   const row = name => `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='${name}')`;
   await mouse(await evaluate(`(()=>{const r=${row('Title')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
@@ -200,7 +172,7 @@ try {
   console.log(`통과 ${++checked}: 트리 줄을 누르면 데몬에 그 노드를 가리키고 멘션이 클립보드에 간다`);
   await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.top)-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');
-  await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').title==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
+  await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
 
   // 3. 다른 파일의 Preview 로 — 그 파일과 함수를 데몬에 연다
   await click('.pc-jump');
@@ -221,7 +193,7 @@ try {
   // 5. Esc · 닫기 · 빈 곳 · 새 그림이면 카드와 박스가 걷히고, 선택과 클립보드는 남는다
   await pointAt(0, 12);
   await until(`${head}==='Text'`);
-  let pointed = calls.point.length, copied = await evaluate('__copied.length');
+  let pointed = calls.point.length, copied = await settledCopies();
   let left = await evaluate(leaves);
   await sample();
   await key('Escape');
@@ -321,7 +293,7 @@ try {
   await pause(300);
   await click('#chooser .opt');
   await until(`__copied.at(-1)==='@${CARD}#L31'`);
-  await check(`${head}==='DrinkCard' && ${ref}==='DrinkCard.kt:31' && ${card}.querySelector('.pc-id').title.startsWith('@${CARD}#L31')`, '후보를 고르면 카드가 고른 경로의 멘션을 말한다');
+  await check(`${head}==='DrinkCard' && ${ref}==='DrinkCard.kt:31' && ${card}.querySelector('.pc-id').dataset.tip.startsWith('@${CARD}#L31')`, '후보를 고르면 카드가 고른 경로의 멘션을 말한다');
   await until(`!document.querySelector('#chooser').classList.contains('on')`);
 
   // 10. 오류는 캡슐이 말하고 카드도 성공인 척하지 않는다
@@ -364,13 +336,12 @@ try {
   await key('Escape');
   await until(`document.querySelector('#galleryView').hidden===false`);
   console.log(`통과 ${++checked}: 걷을 것이 없으면 보드의 Esc 가 갤러리로`);
-  await check(`getComputedStyle(document.documentElement).getPropertyValue('--cap-room')==='76px'`, '캡슐 자리(토큰의 합)가 px 로 풀려 읽힌다');
+  const capRoom = ['--space-20', '--control-xlarge', '--space-16'].map(token => `parseFloat(${tokenValue('width', token)})`).join('+');
+  await check(`getComputedStyle(document.documentElement).getPropertyValue('--cap-room')===(${capRoom})+'px'`, '캡슐 자리(토큰의 합)가 px 로 풀려 읽힌다');
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
-  ws?.close(); chrome.kill();
-  await new Promise(ok => chrome.exitCode !== null ? ok() : chrome.once('exit', ok));
-  await rm(profile, { recursive: true, force: true });
+  await browser?.close();
   for (const r of streams) r.end();
   server.closeAllConnections();
   await new Promise(ok => server.close(ok));

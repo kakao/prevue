@@ -10,6 +10,8 @@ import prevue.infrastructure.render.BootingEngine
 import prevue.infrastructure.watch.PollingBuildWatcher
 import prevue.infrastructure.watch.PollingSourceWatcher
 import prevue.application.port.BuildWatcher
+import prevue.application.port.MonotonicClock
+import prevue.application.port.Clock
 import prevue.application.port.Compiler
 import prevue.application.port.GalleryShots
 import prevue.infrastructure.store.FileGalleryShots
@@ -36,17 +38,18 @@ public object PortBindings {
     internal fun resources(engine: BootingEngine): ResourceValues? = engine.resources
 
     @Provides @SingleIn(AppScope::class)
-    internal fun galleryShots(paths: DaemonPaths, dispatchers: PrevueDispatchers): GalleryShots = FileGalleryShots(paths.gallery, dispatchers)
+    internal fun galleryShots(paths: DaemonPaths, dispatchers: PrevueDispatchers, clock: Clock): GalleryShots =
+        FileGalleryShots(paths.gallery, dispatchers, clock = clock)
 
     @Provides @SingleIn(AppScope::class)
-    internal fun sources(watches: Watches, dispatchers: PrevueDispatchers): SourceWatcher? =
-        if (watches.watching) PollingSourceWatcher(watches.roots, dispatchers) else null
+    internal fun sources(watches: Watches, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, clock: Clock): SourceWatcher? =
+        if (watches.watching) PollingSourceWatcher(monotonic, clock, watches.roots, dispatchers) else null
 
     @Provides @SingleIn(AppScope::class)
-    internal fun builds(watches: Watches, dispatchers: PrevueDispatchers): BuildWatcher? =
-        if (watches.watching) PollingBuildWatcher(watches.buildGroups(), dispatchers) else null
+    internal fun builds(watches: Watches, dispatchers: PrevueDispatchers, clock: Clock): BuildWatcher? =
+        if (watches.watching) PollingBuildWatcher(clock, watches.buildGroups(), dispatchers) else null
 
     @Provides @SingleIn(AppScope::class) @ValueFiles
-    internal fun values(watches: Watches, dispatchers: PrevueDispatchers): SourceWatcher? =
-        if (watches.watching) PollingSourceWatcher(watches.valueDirs, dispatchers, extension = "xml").apply { statSliceTicks = 1 } else null
+    internal fun values(watches: Watches, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, clock: Clock): SourceWatcher? =
+        if (watches.watching) PollingSourceWatcher(monotonic, clock, watches.valueDirs, dispatchers, extension = "xml").apply { statSliceTicks = 1 } else null
 }

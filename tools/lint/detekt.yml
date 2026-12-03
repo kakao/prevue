@@ -1,6 +1,36 @@
 config:
   validation: true
 
+prevue:
+  active: true
+  includes: ['**/src/main/**', '**/src/bridge/**']
+  BlockingFuture:
+    active: true
+    includes: ['**/prevue/application/**']
+  IgnoredRename:
+    active: true
+  DiscardedCatchingResult:
+    active: true
+  SynchronizedThis:
+    active: true
+  FormatWithoutLocale:
+    active: true
+  UndocumentedEmptyCatch:
+    active: true
+  StringWhenDefault:
+    active: true
+  InjectedDefault:
+    active: true
+  FileLength:
+    active: true
+
+prevue-naming:
+  active: true
+  includes: ['**/src/main/**', '**/src/bridge/**', '**/src/test/**', '**/src/integrationTest/**']
+  MeaninglessName:
+    active: true
+    forbiddenNames: [data, info, tmp, temp, obj, stuff, thing, foo, bar, baz, cnt, idx, num, ctx, mgr, buf, ret, res, str, arr, lst]
+
 complexity:
   active: true
   LongMethod:
@@ -118,13 +148,19 @@ style:
     includes: ['**/prevue/application/domain/model/**', '**/prevue/application/port/**']
     forbiddenImports:
       - { value: 'prevue.application.*', reason: '값 · 포트는 규칙 · 서비스를 모른다 — 그쪽이 값 · 포트를 안다' }
-    allowedImports: ['prevue.application.domain.model.*', 'prevue.application.port.*']
+    allowedImports: ['prevue.application.domain.model.*', 'prevue.application.port.*', 'prevue.application.lang.*']
   ForbiddenImport/rule:
     active: true
     includes: ['**/prevue/application/domain/rule/**']
     forbiddenImports:
       - { value: 'prevue.application.*', reason: '규칙은 서비스를 모른다 — 서비스가 규칙을 부른다' }
-    allowedImports: ['prevue.application.domain.*', 'prevue.application.port.*']
+    allowedImports: ['prevue.application.domain.*', 'prevue.application.port.*', 'prevue.application.lang.*']
+  ForbiddenImport/lang:
+    active: true
+    includes: ['**/prevue/application/lang/**']
+    forbiddenImports:
+      - { value: 'prevue.application.*', reason: 'lang 은 어느 층이나 쓰는 언어 보조라 다른 층을 모른다(D-211)' }
+    allowedImports: ['prevue.application.lang.*']
   # controller 는 서비스를 부르고 코덱 json 만 함께 쓴다 — 기술 폴더 · 조립을 모른다.
   ForbiddenImport/controller:
     active: true
@@ -186,6 +222,40 @@ style:
     forbiddenImports:
       - { value: 'prevue.infrastructure.*', reason: '조립은 :infrastructure 를 bindings 로 안다' }
     allowedImports: ['prevue.infrastructure.bindings.*', 'prevue.infrastructure.store.InMemoryWorkspaceStore']
+  # 시계 · sleep · runBlocking 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ · coroutine/ 으로 묶고 기준선과 개수로 견준다.
+  ForbiddenMethodCall/clock:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    excludes: ['**/prevue/infrastructure/bindings/SystemClocks.kt']
+    methods:
+      - { value: 'java.lang.System.nanoTime', reason: &clock '시계를 직접 읽었다 — 구간은 MonotonicClock, 시각은 Clock 을 주입받는다' }
+      - { value: 'java.lang.System.currentTimeMillis', reason: *clock }
+      - { value: 'java.time.Instant.now', reason: *clock }
+      - { value: 'java.time.LocalTime.now', reason: *clock }
+  ForbiddenMethodCall/catching:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    methods:
+      - { value: 'kotlin.runCatching', reason: &catching '코루틴 취소까지 실패로 삼킨다 — runCatchingCancellable 을 쓰고, 남의 취소(Future · Deferred)를 실패로 받을 자리는 try/catch 로 풀어 쓴다' }
+      - { value: 'kotlin.recoverCatching', reason: *catching }
+      - { value: 'kotlin.mapCatching', reason: *catching }
+  ForbiddenMethodCall/test-sleep:
+    active: true
+    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    methods:
+      - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
+  ForbiddenMethodCall/domain-blocking:
+    active: true
+    includes: ['**/prevue/application/**']
+    excludes: ['**/src/test/**', '**/src/integrationTest/**']
+    methods:
+      - { value: 'java.lang.Thread.sleep', reason: &domainBlocking 'application에서 스레드를 막는다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다' }
+      - { value: 'java.lang.Thread.<init>', reason: *domainBlocking }
+  ForbiddenMethodCall/blocking:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    methods:
+      - { value: 'kotlinx.coroutines.runBlocking', reason: '스레드를 막고 코루틴을 기다린다 — suspend 로 잇는다. 막는 대기는 데몬 입구(PrevueDaemon)에만 둔다(D-89)' }
 
 potential-bugs:
   active: true

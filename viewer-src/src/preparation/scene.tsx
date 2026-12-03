@@ -2,17 +2,12 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { hideReactKeys } from '../host';
 import { MessagesContext, type Messages } from '../messages';
+import { motionMs, motionToken } from '../runtime/motion';
 import { PreparationProgress } from './PreparationProgress';
 import { PreparationBar, PreparationScene } from './PreparationScene';
 
-// 준비 서버는 motion.js 를 내주지 않는다 — 같은 도우미(motionToken · motionMs)를 여기 둔다.
-export const sceneEasing = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease';
-export const sceneMs = (name: string) => {
-  const m = /^([\d.]+)(ms|s)$/.exec(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-  return m ? parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1) : 0;
-};
 // 다 그린 장면이 자리를 잡는 전환과 표시 단계로 넘어가는 타이머가 같은 길이를 쓴다.
-export const handoffMs = (fast: boolean) => sceneMs(fast ? '--duration-long4' : '--duration-extra-long4');
+export const handoffMs = (fast: boolean) => motionMs(fast ? '--duration-long4' : '--duration-extra-long4');
 
 const PHASES = ['project', 'environment', 'render', 'drawn'];
 const PHASE_TAU = 6000;
@@ -20,9 +15,6 @@ const PHASE_TAU = 6000;
 export type SceneRequest = { phase?: string; started?: string | number; phaseStarted?: string | number; file?: string | null };
 export type Scene = ReturnType<typeof mountScene>;
 
-// 마크업은 React 가 한 번 그리고 다시 그리지 않는다. 단계 글 · 막대 · 매 프레임의 부유 값 · Web Animations 는
-// 이 컨트롤러가 요소에 직접 쓴다 — 뷰어에서는 ViewerRoot 의 레이아웃 효과 안에서 불려 React 갱신이 그 자리에서 반영되지 않는데,
-// 단계를 바꾼 바로 뒤의 fit() 이 바뀐 글의 높이를 잰다.
 export function mountScene(messages: Messages, initial: SceneRequest, parent: HTMLElement = document.body) {
   const { phrase } = messages;
   const host = document.createElement('section');
@@ -32,6 +24,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   host.dataset.boardArrival = 'idle';
   const root = createRoot(host);
   hideReactKeys(host);
+  // 바로 뒤에 요소를 찾아 배치하므로 flushSync 가 반영되는 React 커밋 밖에서 띄운다.
   flushSync(() => root.render(<MessagesContext.Provider value={messages}>
     <PreparationBar />
     <PreparationScene />
@@ -64,11 +57,12 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
       const animation = line.element.animate([
         { opacity: 0, transform: index === 0 ? 'translateY(4px)' : 'none' },
         { opacity: 1, transform: 'none' },
-      ], { duration: sceneMs(index === 0 ? '--duration-medium2' : '--duration-short4'), easing: sceneEasing('--easing-decelerate') });
+      ], { duration: motionMs(index === 0 ? '--duration-medium2' : '--duration-short4'), easing: motionToken('--easing-decelerate') || 'ease' });
       line.animations.push(animation);
     }
   }
 
+  // 단계를 바꾼 직후 fit() 이 새 문장의 높이를 재므로 글을 DOM 에 바로 쓴다.
   function setPhase(next: string) {
     if (phase === next || disposed) return;
     if (phase !== null) phaseAt = Date.now();

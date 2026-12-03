@@ -3,10 +3,11 @@ package prevue.infrastructure.render
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import java.lang.reflect.Method
+import prevue.application.lang.runCatchingCancellable
 
 internal object TextInput {
     fun insert(view: View, text: String): String? {
-        val field = runCatching { focusedField(view) }
+        val field = runCatchingCancellable { focusedField(view) }
             .getOrElse { return "글자를 넣지 못했다 — 포커스된 필드를 확인하지 못했다(렌더러 · Compose의 모양이 다르다): $it" }
             ?: return "포커스된 텍스트 필드가 없다"
         val ic = try {
