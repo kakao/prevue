@@ -2,9 +2,11 @@
 """작업 PR 의 필수 CI(CI 의 CI result)를 한 번에 기다려 판정한다 — implement 의 PR 올리기 도구가 부른다.
 
     python3 tools/ci_wait.py <PR 번호> [--appear-timeout 600] [--poll 15]
+    python3 tools/ci_wait.py <PR 번호> --until-approved     초록 뒤에도 머지 · approve 까지 기다린다(implement 의 승인)
 
 종료 코드: 0 초록 · 1 CI 실패(실패 job 과 로그 요지를 찍는다) · 2 develop 과 충돌(CI 가 뜨지 않는다)
           · 3 상한 안에 run 이 생기지 않았다 · 4 도구 오류(gh 실패 · PR 이 열려 있지 않다)
+          --until-approved 이면 0 대신: 5 head 에 approve 가 있다 · 6 머지됐다 · 7 닫혔다 · 8 변경 요청이 있다
 
 왜 스크립트인가: `gh pr checks --required --watch` 는 CI result 가 생기기 전이면 "no required checks reported"로
 곧바로 끝나고, 충돌한 PR 은 pull_request CI 가 아예 뜨지 않는다. 그래서 충돌 확인 → head 의 run 찾기 → run 이
@@ -132,13 +134,58 @@ def wait(pr, timeout, poll):
         return report_failure(run)
 
 
+def review_verdict(view):
+    if view["state"] == "MERGED":
+        return 6
+    if view["state"] == "CLOSED":
+        return 7
+    latest = {}
+    for r in sorted(view.get("reviews") or [], key=lambda r: r.get("submittedAt") or ""):
+        if r["state"] in ("APPROVED", "CHANGES_REQUESTED"):
+            latest[(r.get("author") or {}).get("login")] = r
+    if any(r["state"] == "CHANGES_REQUESTED" for r in latest.values()):
+        return 8
+    head = view["headRefOid"]
+    if any(r["state"] == "APPROVED" and (r.get("commit") or {}).get("oid", head) == head for r in latest.values()):
+        return 5
+    return None
+
+
+REVIEW_MESSAGES = {5: "approve — head 에 approve 가 있다. 머지한다.", 6: "머지됨", 7: "닫힘 — 머지되지 않고 닫혔다.",
+                   8: "변경 요청 — 리뷰를 읽고 만들기로 돌아간다."}
+
+
+def pr_review_view(pr):
+    return gh_json("pr", "view", str(pr), "--json", "state,headRefOid,reviews")
+
+
+def until_approved(pr, timeout, poll):
+    verdict = review_verdict(pr_review_view(pr))
+    if verdict in (6, 7):
+        print(REVIEW_MESSAGES[verdict])
+        return verdict
+    code = wait(pr, timeout, poll)
+    if code != 0:
+        return code
+    print("머지 · approve 를 기다린다", flush=True)
+    while True:
+        verdict = review_verdict(pr_review_view(pr))
+        if verdict is not None:
+            print(REVIEW_MESSAGES[verdict])
+            return verdict
+        time.sleep(poll)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("pr", type=int)
     ap.add_argument("--appear-timeout", type=int, default=600, help="run 이 생기기를 기다리는 상한(초)")
     ap.add_argument("--poll", type=float, default=15, help="다시 묻는 간격(초)")
+    ap.add_argument("--until-approved", action="store_true", help="초록 뒤에도 머지 · approve · 닫힘 · 변경 요청까지 기다린다")
     a = ap.parse_args(argv)
     try:
+        if a.until_approved:
+            return until_approved(a.pr, a.appear_timeout, a.poll)
         return wait(a.pr, a.appear_timeout, a.poll)
     except Conflict:
         return conflict(a.pr)
