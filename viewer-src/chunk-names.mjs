@@ -1,5 +1,5 @@
 export function servedDuringPreparation(name) {
-  return /^js\/preparation[^/]*\.js$/.test(name) || ['js/strings.js', 'js/messages.js', 'js/react.js'].includes(name);
+  return /^js\/preparation[^/]*\.js$/.test(name) || ['js/strings.js', 'js/messages.js', 'js/react.js', 'js/motion.js'].includes(name);
 }
 
 export function checkChunkNames(files, runtime) {
