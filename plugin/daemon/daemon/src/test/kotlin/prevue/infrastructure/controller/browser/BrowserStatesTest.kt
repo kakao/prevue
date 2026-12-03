@@ -214,7 +214,9 @@ class BrowserStatesTest {
         assertEquals(listOf(TimingPart("Compile", 90, false), TimingPart("Total", 300, false, head = true)), c.timing.plain())
         // 컴파일 실패의 합계도 저장 기준이다 — 640줄을 넘는 파일이면 2초.
         assertTrue(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 1500))).timing.plain().last().over)
-        assertFalse(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 1500, lines = 700))).timing.plain().last().over)
+        assertEquals(TimingPart("Total · large file, 700 lines", 1500, false, "1.5s", head = true),
+            build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 1500, lines = 700))).timing.plain().last())
+        assertTrue(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 2100, lines = 700))).timing.plain().last().over)
         // 감시 저장이면 합계는 성공의 첫 장과 같은 저장 → 화면이다 — 줄에 든 뒤의 시간만이면 위의 감지 · 대기 줄보다 작았다.
         val watched = build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 369, timing = SaveTiming(95, 5)))).timing.plain()
         assertEquals(listOf("Detect", "Wait", "Compile", "Total"), watched.map { it.label.text })
@@ -260,12 +262,20 @@ class BrowserStatesTest {
         assertTrue(build(st.copy(boardFill = BoardFill(SINCE + 1, 2900, 25))).timing.plain().none { it.label.text == "Board of 25" })
     }
 
-    @Test fun `저장의 첫 장 기준은 640줄에서 갈린다`() {
+    @Test fun `저장의 첫 장 기준은 640줄에서 갈리고 큰 파일이면 첫 장 줄이 알린다`() {
         val save = ShowResult(Shot(out(spec("A"), ok = true), compile(900), 1400, "watch", 1), emptyMap(), saveToScreenMs = 1500)
         val st = status(board = board(card(0, "A")), last = save)
-        assertTrue(build(shownAs(st, save.copy(lines = 640))).timing.plain().single { it.head }.over)
-        assertFalse(build(shownAs(st, save.copy(lines = 641))).timing.plain().single { it.head }.over)
-        assertTrue(build(shownAs(st, save.copy(saveToScreenMs = 2100, lines = 1801))).timing.plain().single { it.head }.over)
+        fun head(shown: ShowResult) = build(shownAs(st, shown)).timing.plain().single { it.head }
+        assertEquals(TimingPart("First", 1500, true, "1.5s", head = true), head(save.copy(lines = 640)))
+        assertEquals(TimingPart("First · large file, 641 lines", 1500, false, "1.5s", head = true), head(save.copy(lines = 641)))
+        assertTrue(head(save.copy(saveToScreenMs = 2100, lines = 1801)).over)
+    }
+
+    @Test fun `리터럴 저장은 큰 파일이어도 1초 기준이고 알리지 않는다`() {
+        val literal = CompileResult(true, CompileResult.LITERALS, "", 5, emptyList())
+        val save = ShowResult(Shot(out(spec("A"), ok = true), literal, 1400, "watch", 1), emptyMap(), saveToScreenMs = 1500, lines = 946)
+        val head = build(shownAs(status(board = board(card(0, "A")), last = save), save)).timing.plain().single { it.head }
+        assertEquals(TimingPart("First", 1500, true, "1.5s", head = true), head)
     }
 
     @Test fun `열기 · 탭 옮기기의 첫 장은 1초, 보드는 3초`() {
