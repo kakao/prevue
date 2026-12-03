@@ -1,6 +1,6 @@
 .pv-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); height: var(--control-large); padding: 0 var(--space-12); border: 0; border-radius: var(--corner-medium); background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-large); cursor: pointer; transition: background var(--duration-short4) var(--easing-standard), box-shadow var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .pv-button:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover); }
-.pv-button:focus-visible, .pv-field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.pv-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .pv-button-primary { background: var(--primary); color: var(--on-primary); }
 .pv-button-quiet { background: transparent; }
 .pv-button:active:not(:disabled) { box-shadow: inset 0 0 0 100vmax var(--state-pressed); scale: var(--motion-press-scale); }
@@ -13,5 +13,9 @@
 .pv-pill-error { color: var(--error); }
 .pv-field { display: grid; gap: var(--space-6); color: var(--on-surface); font: var(--type-body-medium); }
 .pv-field-label { color: var(--on-surface-variant); font: var(--type-label-medium); }
-.pv-field input { height: var(--control-large); padding: 0 var(--space-8); border: 1px solid var(--outline); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); font: var(--type-body-medium); }
+.pv-field input { height: var(--control-large); padding: var(--space-4) var(--space-8); border: 1px solid var(--control-border); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); font: var(--type-body-medium); outline: 0;
+                  transition: border-color var(--duration-short4) var(--easing-standard), box-shadow var(--duration-short4) var(--easing-standard); }
+@media (hover: hover) { .pv-field input:hover:not(:focus):not(:disabled) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--control-border) 30%, transparent); } }
+.pv-field input:focus { border-color: var(--primary); box-shadow: inset 0 0 0 2px var(--control-ring); }
+.pv-field input:disabled { opacity: .5; cursor: default; }
 .pv-field input::placeholder { color: var(--on-surface-variant); }

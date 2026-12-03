@@ -18,6 +18,7 @@
   --gray-55: #848484;
   --gray-60: #919191;
   --gray-70: #ababab;
+  --gray-85: #d4d4d4;
   --gray-95: #f1f1f1;
   --gray-100: #ffffff;
   --gray-black-5: #0000000d;
@@ -89,6 +90,8 @@
   --outline: light-dark(var(--gray-55), var(--gray-50));
   --outline-variant: light-dark(var(--gray-black-8), var(--gray-white-10));
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
+  --control-border: light-dark(var(--gray-85), var(--gray-35));
+  --control-ring: light-dark(var(--gray-85), var(--gray-30));
   --primary: light-dark(var(--gray-10), var(--gray-95));
   --on-primary: light-dark(var(--gray-100), var(--gray-5));
   --focus-ring: var(--primary);
