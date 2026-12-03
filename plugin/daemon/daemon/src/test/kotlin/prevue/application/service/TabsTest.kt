@@ -139,16 +139,21 @@ class TabsTest {
         assertFalse(ws.now.tabs.any { it.key == files[1].canonicalPath })
     }
 
-    @Test fun `지금 탭을 닫으면 직전에 보던 탭으로 가고 마지막 탭을 닫으면 빈 화면이다`() {
+    @Test fun `지금 탭을 닫으면 바로 아래 탭으로 가고 맨 아래면 위 탭이며 마지막 탭을 닫으면 빈 화면이다`() {
         val a = fx.file
         val b = fx.previewFile("B")
         val c = fx.previewFile("C")
         show(a); show(b); show(c); show(a)
 
         val r = runBlocking { uc.tabs.closeTab(a.path, "test") }
-        assertEquals(c.canonicalPath, r.active)                               // 직전에 보던 탭
-        assertEquals(c.canonicalFile, ws.now.board!!.file)
-        runBlocking { uc.tabs.closeTab(b.path, "test") }                      // 숨은 탭은 닫아도 화면이 그대로다
+        assertEquals(b.canonicalPath, r.active)
+        assertEquals(b.canonicalFile, ws.now.board!!.file)
+        show(c)
+        runBlocking { uc.tabs.closeTab(c.path, "test") }
+        assertEquals(b.canonicalPath, ws.now.activeTab)
+        assertEquals(b.canonicalFile, ws.now.board!!.file)
+        show(c)
+        runBlocking { uc.tabs.closeTab(b.path, "test") }
         assertEquals(c.canonicalFile, ws.now.board!!.file)
         runBlocking { uc.tabs.closeTab(c.path, "test") }
         assertNull(ws.now.board); assertNull(ws.now.current); assertNull(ws.now.activeTab)
