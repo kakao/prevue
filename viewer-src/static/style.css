@@ -35,7 +35,7 @@
 /* 움직임을 줄여 달라면 페이드만 남긴다 — 이동 · 확대는 tokens.css 가 없애고, 도는 표시와 탭 바탕의 미끄러짐은 여기서 멈춘다. */
 @media (prefers-reduced-motion: reduce) {
   .bar .progress::after, .status[data-state="busy"] .i-busy { animation: none !important; }
-  .rt, .rail-glider { transition: opacity var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard) !important; }
+  .rt, .rail-glider { transition: opacity var(--duration-short4) var(--easing-standard) !important; }
 }
 
 * { box-sizing: border-box; }
