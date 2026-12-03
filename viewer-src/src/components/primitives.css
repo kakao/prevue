@@ -15,7 +15,7 @@
 .pv-field-label { color: var(--on-surface-variant); font: var(--type-label-medium); }
 .pv-field input { height: var(--control-large); padding: var(--space-4) var(--space-8); border: 1px solid var(--control-border); border-radius: var(--corner-medium); background: var(--surface-container); color: var(--on-surface); font: var(--type-body-medium); outline: 0;
                   transition: border-color var(--duration-short4) var(--easing-standard), box-shadow var(--duration-short4) var(--easing-standard); }
-@media (hover: hover) { .pv-field input:hover:not(:focus):not(:disabled) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--control-border) 30%, transparent); } }
+@media (hover: hover) { .pv-field input:hover:not(:focus):not(:disabled) { box-shadow: inset 0 0 0 2px var(--control-hover-ring); } }
 .pv-field input:focus { border-color: var(--primary); box-shadow: inset 0 0 0 2px var(--control-ring); }
 .pv-field input:disabled { opacity: .5; cursor: default; }
 .pv-field input::placeholder { color: var(--on-surface-variant); }

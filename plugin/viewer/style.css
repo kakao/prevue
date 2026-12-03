@@ -245,8 +245,8 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .sl-track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--corner-full); background: var(--primary); }
 .sl-track .thumb { position: absolute; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); border-radius: var(--corner-full); background: var(--primary);
                    transition: box-shadow var(--duration-short4) var(--easing-standard); }
-@media (hover: hover) { .sl-track .thumb:hover { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--on-surface) 15%, transparent); } }
-.sl-track:active .thumb { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--on-surface) 15%, transparent), inset 0 0 0 100vmax var(--state-pressed); }
+@media (hover: hover) { .sl-track .thumb:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover-strong); } }
+.sl-track:active .thumb { box-shadow: inset 0 0 0 100vmax var(--state-hover-strong), inset 0 0 0 100vmax var(--state-pressed); }
 .sl-track .tick { position: absolute; top: -2px; transform: translateX(-50%); display: grid; justify-items: center; pointer-events: none; }
 .sl-track .tick i { width: 2px; height: 8px; border-radius: var(--corner-full); background: var(--control-border); }
 .sl-track .tick.on i { background: var(--primary); }

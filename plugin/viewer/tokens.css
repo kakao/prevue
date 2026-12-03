@@ -92,6 +92,8 @@
   --outline-faint: color-mix(in srgb, var(--outline-variant) 55%, transparent);
   --control-border: light-dark(var(--gray-85), var(--gray-35));
   --control-ring: light-dark(var(--gray-85), var(--gray-30));
+  --control-hover-ring: color-mix(in srgb, var(--control-border) 30%, transparent);
+  --state-hover-strong: color-mix(in srgb, var(--on-surface) 15%, transparent);
   --primary: light-dark(var(--gray-10), var(--gray-95));
   --on-primary: light-dark(var(--gray-100), var(--gray-5));
   --focus-ring: var(--primary);
