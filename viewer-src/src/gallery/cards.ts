@@ -29,7 +29,7 @@ export const titleOf = (stem: string) => stem.replace(/(?<=.)Previews?$/, '');
 
 export function shortName(fn: string, stem: string) {
   const bare = fn.replace(/Preview$/, '');
-  const head = [stem, titleOf(stem)].find(h => bare.startsWith(h));
+  const head = [stem, titleOf(stem)].find(h => bare.startsWith(h) && (bare.length === h.length || /^[A-Z0-9]/.test(bare[h.length])));
   const rest = head ? bare.slice(head.length) : bare;
   return rest || bare || fn;
 }
@@ -48,20 +48,19 @@ export function majorityModule(modules: string[]): string | null {
 
 export function moduleShown(mod: string, module: string, pkg: string, major: string | null) {
   if (!mod || module === major) return '';
-  return pkg.replace(/\./g, '/').startsWith(mod) ? '' : mod;
+  const path = pkg.replace(/\./g, '/');
+  return path === mod || path.startsWith(`${mod}/`) ? '' : mod;
 }
 
 export type Group<T> = { name: string | null; items: T[] };
 
 export function groupsOf<T extends { pkg: string }>(list: T[]): Group<T>[] {
   const key = (t: T, depth: number) => t.pkg.split('.').slice(0, depth).join('.');
-  const first = new Map<string, T[]>();
-  for (const t of list) first.set(key(t, 1), [...(first.get(key(t, 1)) ?? []), t]);
+  const sizes = new Map<string, number>();
+  for (const t of list) sizes.set(key(t, 1), (sizes.get(key(t, 1)) ?? 0) + 1);
+  const split = new Set([...sizes].filter(([k, n]) => n > list.length / 2 && list.some(t => key(t, 1) === k && t.pkg.split('.').length > 1)).map(([k]) => k));
   const out = new Map<string, T[]>();
-  for (const [k, ts] of first) {
-    const split = ts.length > list.length / 2 && ts.some(t => t.pkg.split('.').length > 1);
-    for (const t of ts) { const g = split ? key(t, 2) : k; out.set(g, [...(out.get(g) ?? []), t]); }
-  }
+  for (const t of list) { const g = split.has(key(t, 1)) ? key(t, 2) : key(t, 1); out.set(g, [...(out.get(g) ?? []), t]); }
   const named: Group<T>[] = [], other: T[] = [];
   for (const [k, ts] of out) (k && ts.length > 1 ? named.push({ name: k, items: ts }) : other.push(...ts));
   const rest = new Set(other);

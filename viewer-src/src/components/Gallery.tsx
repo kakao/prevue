@@ -60,7 +60,7 @@ function Names({ names }: { names: string[] }) {
     }
     const more = names.length > 1 ? ` +${names.length - 1}` : '';
     setShown(fit(names[0], room - measure(more, font), font) + more);
-  }, [names]);
+  }, [all]);
   return <span ref={ref} className="gcard-fns" data-tip={shownText === all ? undefined : all}>{shownText}</span>;
 }
 

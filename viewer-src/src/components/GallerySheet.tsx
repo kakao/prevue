@@ -5,8 +5,9 @@ import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
 import { stale, stemOf } from '../gallery/cards';
 import type { CardImage, CardView } from '../gallery/queue';
-type SheetText = { name: string; pkg: string; mod: string };
 import { Veil } from './Veil';
+
+type SheetText = { name: string; pkg: string; mod: string };
 
 const SCALE = 1.5, MIN_W = 420, MAX_W = 640, EDGE = 16, STAGE_RATIO = 10 / 16, STAGE_INSET = 40, WIDE = 1.2;
 

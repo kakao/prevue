@@ -2841,7 +2841,7 @@ function oa(e, t) {
 }
 var sa = (e) => [...e].sort((e, t) => t.mtime - e.mtime || e.rel.localeCompare(t.rel)), ca = (e) => `${e.mtime} ${e.path}`, la = (e) => e.shots ? ta(e.shots) : null, ua = (e, t) => t?.at != null && e.mtime > t.at, da = (e) => e.replace(/(?<=.)Previews?$/, "");
 function fa(e, t) {
-	let n = e.replace(/Preview$/, ""), r = [t, da(t)].find((e) => n.startsWith(e));
+	let n = e.replace(/Preview$/, ""), r = [t, da(t)].find((e) => n.startsWith(e) && (n.length === e.length || /^[A-Z0-9]/.test(n[e.length])));
 	return (r ? n.slice(r.length) : n) || n || e;
 }
 function pa(e, t) {
@@ -2855,29 +2855,28 @@ function ma(e) {
 	return null;
 }
 function ha(e, t, n, r) {
-	return !e || t === r || n.replace(/\./g, "/").startsWith(e) ? "" : e;
+	if (!e || t === r) return "";
+	let i = n.replace(/\./g, "/");
+	return i === e || i.startsWith(`${e}/`) ? "" : e;
 }
 function ga(e) {
 	let t = (e, t) => e.pkg.split(".").slice(0, t).join("."), n = /* @__PURE__ */ new Map();
-	for (let r of e) n.set(t(r, 1), [...n.get(t(r, 1)) ?? [], r]);
-	let r = /* @__PURE__ */ new Map();
-	for (let [i, a] of n) {
-		let n = a.length > e.length / 2 && a.some((e) => e.pkg.split(".").length > 1);
-		for (let e of a) {
-			let a = n ? t(e, 2) : i;
-			r.set(a, [...r.get(a) ?? [], e]);
-		}
+	for (let r of e) n.set(t(r, 1), (n.get(t(r, 1)) ?? 0) + 1);
+	let r = new Set([...n].filter(([n, r]) => r > e.length / 2 && e.some((e) => t(e, 1) === n && e.pkg.split(".").length > 1)).map(([e]) => e)), i = /* @__PURE__ */ new Map();
+	for (let n of e) {
+		let e = r.has(t(n, 1)) ? t(n, 2) : t(n, 1);
+		i.set(e, [...i.get(e) ?? [], n]);
 	}
-	let i = [], a = [];
-	for (let [e, t] of r) e && t.length > 1 ? i.push({
+	let a = [], o = [];
+	for (let [e, t] of i) e && t.length > 1 ? a.push({
 		name: e,
 		items: t
-	}) : a.push(...t);
-	let o = new Set(a);
-	return o.size && i.push({
+	}) : o.push(...t);
+	let s = new Set(o);
+	return s.size && a.push({
 		name: null,
-		items: e.filter((e) => o.has(e))
-	}), i;
+		items: e.filter((e) => s.has(e))
+	}), a;
 }
 // src/components/Veil.tsx
 function _a({ shown: e = !0, ready: t, className: n }) {
@@ -3298,7 +3297,7 @@ function Ja({ names: e }) {
 		}
 		let a = e.length > 1 ? ` +${e.length - 1}` : "";
 		i(qt(e[0], n - Gt(a, r), r) + a);
-	}, [e]), /* @__PURE__ */ (0, U.jsx)("span", {
+	}, [n]), /* @__PURE__ */ (0, U.jsx)("span", {
 		ref: t,
 		className: "gcard-fns",
 		"data-tip": r === n ? void 0 : n,

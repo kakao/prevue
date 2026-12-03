@@ -17,6 +17,12 @@ describe('groupsOf', () => {
     ]);
   });
 
+  it('쪼갠 묶음도 처음 나온 자리를 따른다', () => {
+    expect(shape(groupsOf(rows('core.ui', 'map', 'map', 'core.data', 'core.ui', 'core.data', 'core.ui')))).toEqual([
+      ['core.ui', [0, 4, 6]], ['map', [1, 2]], ['core.data', [3, 5]],
+    ]);
+  });
+
   it('한 장짜리 묶음은 이름 없는 묶음으로 모여 최근 순서 그대로 늘 끝에 온다', () => {
     expect(shape(groupsOf(rows('solo', 'map', 'other', 'map', 'last')))).toEqual([
       ['map', [1, 3]], [null, [0, 2, 4]],
@@ -43,6 +49,8 @@ describe('이름', () => {
     expect(shortName('ButtonPreview', 'ComponentPreviews')).toBe('Button');
     expect(shortName('SearchBarPreview', 'SearchBar')).toBe('SearchBar');
     expect(shortName('ScrollColumnPreview', 'ScrollPreviews')).toBe('Column');
+    expect(shortName('CupcakePreview', 'Cup')).toBe('Cupcake');
+    expect(shortName('Cup2Preview', 'Cup')).toBe('2');
   });
 
   it('카드 이름과 같은 프리뷰 이름은 빼고 겹친 이름은 하나로', () => {
@@ -65,5 +73,7 @@ describe('위치 줄의 모듈', () => {
     expect(moduleShown('feature/search', ':feature:search:impl', 'feature.search.ui', null)).toBe('');
     expect(moduleShown('feature/f0', ':feature:f0:impl', 'f0', null)).toBe('feature/f0');
     expect(moduleShown('', '', 'f0', null)).toBe('');
+    expect(moduleShown('map', ':map', 'mapper.ui', null)).toBe('map');
+    expect(moduleShown('map', ':map', 'map', null)).toBe('');
   });
 });
