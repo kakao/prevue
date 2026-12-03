@@ -33,6 +33,7 @@ Only changes users can see go here.
 - **The viewer's small text now reads in three steps** — headings and button labels are bolder than names and sizes, which are bolder than sentences. Buttons darken and shrink slightly while pressed, and the group headings in the size and device menu no longer look disabled.
 - **Clicks in an interactive preview keep landing where you click after the picture changes size** — when a tap grows or shrinks the content, the viewer's frame now follows the new size once the picture settles, instead of squeezing it and missing the next tap.
 - A running preview server no longer crashes, and its warm-start cache is no longer thrown away, when another checkout or a plugin update rebuilds the shared toolchain with the same files.
+- After you pick one of several files with the same name, pointing no longer keeps copying that path once the file is deleted or moved; Prevue looks the name up again and asks if it is still ambiguous.
 
 ## [0.24.1] — 2026-11-27
 

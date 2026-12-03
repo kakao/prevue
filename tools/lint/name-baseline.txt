@@ -148,7 +148,7 @@ plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/br
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserGallery.kt  name/meaningless  1
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserInput.kt  name/meaningless  2
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserMapper.kt  name/meaningless  7
-plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserPointing.kt  name/meaningless  4
+plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserPointing.kt  name/meaningless  3
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserPresenter.kt  name/meaningless  1
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserStates.kt  name/meaningless  16
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserTabs.kt  name/meaningless  2
