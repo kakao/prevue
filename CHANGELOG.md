@@ -8,32 +8,13 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
-- **The viewer now uses the Pretendard typeface**, bundled with the plugin, so text looks the same on macOS, Windows and Linux and works offline. Code stays in the system monospace font.
-- Notifications, banners, loading, empty tabs and gallery and board cards now follow the Astryx look: the notification capsule is inverted (red for errors), banners lose their borders, the spinner is a rounded arc, placeholders pulse in steps, and gallery cards no longer lift on hover.
-- **Saving a file over 640 lines now says so.** The status popover's First row reads "First · large file, N lines" (or "Total · …" when compilation fails), which is why it turns yellow only after 2 seconds instead of 1. Saves that only change literals keep the 1-second budget whatever the file size.
-- **The layer tree in the pointing card follows Astryx's tree rows.** Rows are taller with regular-weight text in the main colour, each level is indented 16px with a guide line, and hover and the chosen row fill the full row width. The card's tree area grows by 36px. The "All Previews" and "Open file" rows in the file rail no longer shrink when pressed.
-- The header status pill now follows the Astryx badge: a 20px light-grey pill with a small colored dot (green done, pulsing grey drawing, yellow over the time budget, red failed) instead of an outlined pill with ✓ / spinner / ! icons.
-- If the daemon crashes while drawing, its log now names the preview it was drawing.
-- **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
-- **Viewer menus and popovers follow Astryx's menu shapes.** The size and device menu, the orientation and zoom menus, the folder popover and the candidate chooser use tighter padding, rounder rows and a divider between sections, and the chosen row in the size, device and orientation menus is marked by a radio dot instead of a filled background. The size and device button looks pressed while its menu is open.
-- The device view no longer overflows sideways in narrow windows.
-- **Viewer icons follow Astryx's 12 · 16 · 20 · 24px sizes.** Most icons in buttons and rows are now 16px (the wordmark was 18px, small buttons 14px), and the zoom buttons' icons are 20px.
-- **The open-files rail is text only.** Its file icons (with the Kotlin Multiplatform and Android marks), the All Previews grid and the Open file plus are gone. A shared source set's file still says so in its tab tooltip and subtitle.
-- **Viewer buttons follow Astryx's button shapes.** The workspace dock is shorter (36px buttons instead of 40px), the zoom buttons sit together as one group with dividers, disabled buttons fade to half opacity, the zoom, header icon and back buttons show full-strength text before you hover them, and hovering or pressing a button that is switched on now darkens it instead of lightening it.
-- **The quick-open palette, shortcut help and gallery sheet follow Astryx's palette, dialog and key shapes.** The search box is shorter with 14px text, rows have 6px corners and a light gray highlight, key caps lose their outline for a gray fill with a thicker bottom edge, the help sheet's padding is tighter, and the "View on board" button is a little taller.
-- **The open-files rail rows follow Astryx's tree-list rows.** Every file name is now full-strength regular text (the current file is marked only by its background), rows have even 8px padding, and a file row darkens while you press it.
-- Opening a preview file outside the watched source folders no longer recompiles and redraws it as if it had been saved, and a failed hot reload now logs its first compile error.
-- **Saving a values XML from an editor that rewrites the file instead of renaming it** no longer marks resources out of date with "Couldn't read the XML".
-- `show` no longer sends a preview to another checkout's daemon that is too busy rendering or starting to answer quickly; it takes the next free seat instead.
-- Quick open now shows module names the way the gallery does, without a trailing `impl` or `api`.
-- **Viewer tooltips match the viewer's look** — hovering or tabbing to a button shows Prevue's own label next to it instead of the browser's tooltip, and moving to the next button shows its label at once.
-- **Viewer text fields and size sliders follow Astryx's input shapes.** Fields have a lighter border that gains a ring on hover and a dark border and ring on focus, and the size sliders use a solid 20px handle, a darker filled track and round tick marks.
-- **Popovers and menus now close in 125 ms instead of 200 ms**, and open on a curve that starts fast — the status and folder popovers, the zoom and size menus, and the candidate chooser.
-- **The viewer's chrome is now a neutral gray** instead of GitHub's blue-tinted gray, so your previews' colors read true. Buttons and menus have rounder corners, the keyboard focus ring sits a little further out, tooltips appear after 200 ms instead of 450 ms, and in dark mode the primary button and tooltips turn light.
-- **The viewer's small text now reads in three steps** — headings and button labels are bolder than names and sizes, which are bolder than sentences. Buttons darken and shrink slightly while pressed, and the group headings in the size and device menu no longer look disabled.
-- **Clicks in an interactive preview keep landing where you click after the picture changes size** — when a tap grows or shrinks the content, the viewer's frame now follows the new size once the picture settles, instead of squeezing it and missing the next tap.
-- A running preview server no longer crashes, and its warm-start cache is no longer thrown away, when another checkout or a plugin update rebuilds the shared toolchain with the same files.
-- After you pick one of several files with the same name, pointing no longer keeps copying that path once the file is deleted or moved; Prevue looks the name up again and asks if it is still ambiguous.
+## [0.25.0] — 2026-12-03
+
+**A new look and a new typeface.** The viewer is redesigned and now uses Pretendard, and this release fixes a batch of bugs and makes the preview server steadier.
+
+- **Pretendard typeface** — bundled with the plugin, so the viewer's text looks the same on macOS, Windows and Linux, even offline; code stays in the system monospace font.
+- **A cleaner, more consistent viewer** — a neutral gray chrome so your previews' colors read true, with menus, buttons, icons, tooltips, text fields, notifications and the file rail reshaped into one quieter look.
+- **Steadier rendering and fixes** — turning a device, clicking an interactive preview after it resizes, pointing after a file moves and narrow windows now behave, saving values XML no longer fails with "Couldn't read the XML", and the preview server no longer crashes when another checkout or a plugin update rebuilds the shared toolchain.
 
 ## [0.24.1] — 2026-11-27
 
