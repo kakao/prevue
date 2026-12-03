@@ -752,7 +752,9 @@ function cn({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 		e && (t ? k.observe(e) : k.unobserve(e));
 	};
 	(0, z.useEffect)(() => () => k.disconnect(), [k]), (0, z.useEffect)(() => {
-		p && a && document.fonts?.ready.then(() => on(p, a, !0));
+		if (!p || !a || !document.fonts) return;
+		let e = () => on(p, a, !0);
+		return document.fonts.ready.then(e), document.fonts.addEventListener("loadingdone", e), () => document.fonts.removeEventListener("loadingdone", e);
 	}, [p, a]), (0, z.useEffect)(() => {
 		if (!r) return;
 		let { toggle: e, scrim: t, open: n, all: i } = r;
@@ -3235,7 +3237,9 @@ function Va({ text: e, className: t }) {
 		};
 		r();
 		let a = new ResizeObserver(r);
-		return a.observe(t), () => a.disconnect();
+		return a.observe(t), document.fonts?.addEventListener("loadingdone", r), () => {
+			a.disconnect(), document.fonts?.removeEventListener("loadingdone", r);
+		};
 	}, [e]), /* @__PURE__ */ (0, W.jsx)("span", {
 		ref: n,
 		className: t,
