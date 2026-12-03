@@ -5295,7 +5295,7 @@ function Ms({ dock: e, axis: t, label: n, ticks: r }) {
 					style: { width: u }
 				}),
 				r.map((e) => /* @__PURE__ */ (0, W.jsxs)("span", {
-					className: "tick",
+					className: e <= a ? "tick on" : "tick",
 					"data-v": e,
 					style: { left: Te(e) },
 					children: [/* @__PURE__ */ (0, W.jsx)("i", {}), /* @__PURE__ */ (0, W.jsx)("em", { children: e })]

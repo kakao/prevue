@@ -141,7 +141,7 @@ function Slider({ dock, axis, label, ticks }: { dock: SceneDock; axis: Axis; lab
       onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) dock.drag(axis, valueAt(e.currentTarget, e.clientX)); }}
       onPointerUp={() => dock.release(axis)} onLostPointerCapture={() => dock.release(axis)}>
       <span className="fill" style={{ width: at }} />
-      {ticks.map(t => <span className="tick" data-v={t} key={t} style={{ left: slAt(t) }}><i /><em>{t}</em></span>)}
+      {ticks.map(t => <span className={t <= v ? 'tick on' : 'tick'} data-v={t} key={t} style={{ left: slAt(t) }}><i /><em>{t}</em></span>)}
       <span className="thumb" role="slider" tabIndex={locked ? -1 : 0} aria-labelledby={id} aria-valuemin={DP_MIN} aria-valuemax={DP_MAX} aria-valuenow={v} aria-valuetext={`${v}dp`}
         aria-disabled={locked} style={{ left: at }} ref={thumb}
         onKeyDown={e => {
