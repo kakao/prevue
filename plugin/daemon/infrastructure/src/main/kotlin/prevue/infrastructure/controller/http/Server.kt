@@ -5,6 +5,7 @@ import prevue.application.domain.model.PhraseException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
+import java.io.IOException
 import java.net.InetSocketAddress
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -47,7 +48,8 @@ internal class Server(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             if (stopped.value) { ex.close(); return }
-            e.printStackTrace()
+            val line = unsentLine(ex.requestMethod, ex.requestURI.path, e)
+            if (line != null) System.err.println(line) else e.printStackTrace()
             val error = if (e is PhraseException) e.phrase.text else e.toString()
             runCatchingCancellable { ex.json(500, mapOf("ok" to false, "error" to error)) }.onFailure { ex.close() }
         }
@@ -96,6 +98,9 @@ internal class Server(
         ex.responseBody.use { it.write(bytes) }
     }
 }
+
+internal fun unsentLine(method: String, path: String, e: Throwable): String? =
+    if (e is IOException) "[prevue] 응답을 못 보냈다 $method $path: $e" else null
 
 private val CONTENT_TYPES = mapOf(
     "html" to "text/html; charset=utf-8", "png" to "image/png", "json" to "application/json",

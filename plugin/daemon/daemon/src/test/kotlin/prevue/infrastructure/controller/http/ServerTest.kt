@@ -10,6 +10,8 @@ import java.nio.file.Files
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import java.io.IOException
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.coroutines.EmptyCoroutineContext
@@ -51,6 +53,14 @@ class ServerTest {
             assertEquals(200, get("/status"))
             assertEquals(nowNs.get(), server.lastActivityNs)
         } finally { runBlocking { ui.stop() } }
+    }
+
+    @Test fun `응답을 못 보낸 입출력 실패는 한 줄이고 그 밖의 실패는 한 줄로 줄이지 않는다`() {
+        assertEquals(
+            "[prevue] 응답을 못 보냈다 GET /a.png: java.io.IOException: Broken pipe",
+            unsentLine("GET", "/a.png", IOException("Broken pipe")),
+        )
+        assertNull(unsentLine("GET", "/a.png", IllegalStateException("boom")))
     }
 
     @Test fun `정적 파일은 확장자로 Content-Type 을 고르고 산출물이 뷰어보다 먼저다`() {

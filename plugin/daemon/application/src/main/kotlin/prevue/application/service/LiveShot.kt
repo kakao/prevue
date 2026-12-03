@@ -56,6 +56,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         val r = finish(ed, out, save?.compile, t, by) { drawn ->
             drawn.copy(startedAtMs = at).let { save?.extra?.invoke(it) ?: it }
         }
+        if (draw.attach) println("[prevue] 인터랙티브 그림 ${p.previewId} ${monotonic.elapsedMs(t)}ms ${out.width}x${out.height} ($by)")
         if (ws.now.board?.focusCard?.spec?.previewId == p.previewId) recordFocus(ed, r.shot)
         seedPostures(ed, out.ok, kept, draw.keepPostures)
         return r
