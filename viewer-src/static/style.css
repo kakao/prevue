@@ -223,6 +223,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .pn-it::before { width: var(--icon-xlarge); height: var(--icon-xlarge); }
 .pn-it[aria-checked="true"]::before, .orientation-pick [aria-checked="true"]::before { border-color: var(--primary); background: radial-gradient(circle, var(--on-primary) 4px, transparent 4.5px) var(--primary); }
 .pn-it[aria-checked="true"]::before { background: radial-gradient(circle, var(--on-primary) 5px, transparent 5.5px) var(--primary); }
+.pn-it:focus-visible { outline-offset: -2px; }
 .pn-it .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pn-it.mono .nm { font: var(--type-code); }
 .pn-it .d { flex: 0 0 auto; color: var(--on-surface-variant); font: var(--type-code-small); font-variant-numeric: tabular-nums; }
