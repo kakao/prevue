@@ -417,7 +417,7 @@ try {
   ok(count(fresh.path) === asksBefore[0] && count(old.path) === asksBefore[1], '앞 장이 모두 캐시에 있는 카드는 그리라고 묻지 않는다');
   await check(`document.querySelector('${slot(fresh)} .gcard-shot img')?.getAttribute('src')==='/prevue.svg' && !document.querySelector('${slot(fresh)} .gcard').dataset.stale`, '캐시가 있는 카드는 로딩 없이 그림부터');
   await check(`document.querySelectorAll('${slot(fresh)} .gcard-ghost img').length===2`, '캐시가 있는 카드의 뒤 판에는 2 · 3번째 장');
-  await evaluate(`scrollBy(0, document.querySelector('${slot(fresh)}').getBoundingClientRect().top - innerHeight - 100)`);
+  await evaluate(`scrollBy(0, document.querySelector('${slot(fresh)}').getBoundingClientRect().bottom + 100)`);
   await pause(300);
   await check(`(()=>{const r=document.querySelector('${slot(fresh)}').getBoundingClientRect();return (r.top>innerHeight||r.bottom<0) && !!document.querySelector('${slot(fresh)} .gcard-shot img') && !document.querySelector('${slot(fresh)} .gcard-ghost img')})()`, '화면 밖 카드는 대표 그림만 준비하고 뒤 판 그림은 떼어 둔다');
   await evaluate(`document.querySelector('${slot(fresh)}').scrollIntoView({block:'center'})`);
