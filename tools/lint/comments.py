@@ -8,7 +8,8 @@ import kotlin_source
 GENERATED = re.compile(r"^\s*(?://|/\*|#)\s*생성물이다")
 EXTERNAL = re.compile(r"^(?://|#)\s*외부:")
 KOTLIN_DIRECTIVE = re.compile(r"^//\s*(?:noinspection\b|language=|@formatter:)")
-SCRIPT_DIRECTIVE = re.compile(r"^#(?:!|\s*(?:noqa\b|type:|pragma\b|shellcheck\b|-\*-))")
+SCRIPT_DIRECTIVE = re.compile(r"^#\s*(?:noqa\b|type:|pragma\b|shellcheck\b)")
+ENCODING = re.compile(r"^#.*coding[:=]")
 STALE_ADVICE = "고친 파일에 남은 주석 — 지운다. 이유는 이름 · 테스트로 옮긴다. 코드 밖 사실(라이브러리 · 플랫폼)이면 `// 외부:` 한 줄"
 NEW_ADVICE = "새 주석 — 이유는 이름 · 테스트로 옮긴다. 코드 밖 사실(라이브러리 · 플랫폼)이면 `# 외부:` 한 줄"
 
@@ -46,7 +47,7 @@ WORD_BREAK = set(" \t;|&()`")
 
 def shell_comments(text):
     out = {}
-    quote = None
+    stack = [["code", 0]]
     pending, heredoc = [], None
     for n, line in enumerate(text.split("\n"), 1):
         if heredoc:
@@ -57,16 +58,28 @@ def shell_comments(text):
         i = 0
         while i < len(line):
             c = line[i]
-            if quote == "'":
+            top = stack[-1]
+            if top[0] == "'":
                 if c == "'":
-                    quote = None
+                    stack.pop()
             elif c == "\\":
                 i += 1
-            elif quote == '"':
+            elif line.startswith("$(", i):
+                stack.append(["code", 0])
+                i += 2
+                continue
+            elif top[0] == '"':
                 if c == '"':
-                    quote = None
+                    stack.pop()
             elif c in "'\"":
-                quote = c
+                stack.append([c, 0])
+            elif c == "(":
+                top[1] += 1
+            elif c == ")" and len(stack) > 1:
+                if top[1]:
+                    top[1] -= 1
+                else:
+                    stack.pop()
             elif c == "#" and (i == 0 or line[i - 1] in WORD_BREAK):
                 out[n] = line[i:].strip()
                 break
@@ -77,7 +90,7 @@ def shell_comments(text):
                     i = m.end()
                     continue
             i += 1
-        if pending and quote is None:
+        if pending and len(stack) == 1:
             heredoc = pending.pop(0)
     return out
 
@@ -106,7 +119,7 @@ def new_script_comments(path, text, changed, old_text):
         if old[said] > 0:
             old[said] -= 1
             continue
-        if line == 1 and said.startswith("#!") or SCRIPT_DIRECTIVE.match(said):
+        if line == 1 and said.startswith("#!") or line <= 2 and ENCODING.match(said) or SCRIPT_DIRECTIVE.match(said):
             continue
         if EXTERNAL.match(said) and line - 1 not in said_at and line + 1 not in said_at:
             continue

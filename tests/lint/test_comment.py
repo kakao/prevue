@@ -51,6 +51,10 @@ class ShellComments(unittest.TestCase):
         ])
         self.assertEqual(sorted(comments.shell_comments(text)), [1, 10, 11])
 
+    def test_큰따옴표_안의_명령_치환은_새_따옴표_문맥이다(self):
+        text = "x=\"$(sed 's/\"a\"/b/' f)\"\n# 밖\ny=\"$(( 1 + (2) ))\" # 끝\nz=\"#아님\"\n"
+        self.assertEqual(sorted(comments.shell_comments(text)), [2, 3])
+
     def test_여러_줄_따옴표_안의_샵은_주석이_아니다(self):
         self.assertEqual(comments.shell_comments('x="a\n# 안\nb"\n# 밖\n'), {4: "# 밖"})
 
@@ -71,6 +75,14 @@ class ScriptNewComments(unittest.TestCase):
     def test_파이썬은_토큰으로_읽어_문자열_안의_샵을_건너뛴다(self):
         text = 's = "# 아님"\nx = 1  # 끝\n# 홀로\ny = 2  # noqa: E402\n'
         self.assertEqual(self.new("plugin/cli/a.py", text, {1, 2, 3, 4}), [2, 3])
+
+    def test_첫_줄이_아닌_샵느낌표는_새_주석이다(self):
+        self.assertEqual(self.new("plugin/bin/prevue", "#!/bin/bash\nset -u\n#! 주의\n", {1, 2, 3}), [3])
+
+    def test_파이썬_인코딩_선언은_첫_두_줄에서만_놓아준다(self):
+        text = "#!/usr/bin/env python3\n# coding=utf-8\nx = 1\n# coding: utf-8\n"
+        self.assertEqual(self.new("plugin/cli/a.py", text, {1, 2, 3, 4}), [4])
+        self.assertEqual(self.new("plugin/cli/a.py", "# -*- coding: utf-8 -*-\nx = 1\n", {1, 2}), [])
 
     def test_외부_한_줄은_놓아준다(self):
         self.assertEqual(self.new("plugin/cli/a.py", "# 외부: macOS 기본 python 은 3.9 다\nx = 1\n", {1, 2}), [])
