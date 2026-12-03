@@ -8,8 +8,6 @@ import { CustomSizeSliders, DeviceMenu, DevicePosture } from './Dock';
 import { InsetMarks, InsetOverlay, InsetOverlayButton } from './InsetOverlay';
 import { loadingHost, systemUiHost, WorkspacePanel, WorkspaceStage, zoomHost } from './WorkspaceShell';
 
-// 한 장 — 기기를 손에 쥔 작업 공간(D-57). 이름 · 출구는 헤더가, 크기 · 기기 · 자세 · 확대는 무대 아래 가운데의 조작 독이 갖고(D-167)
-// 무대는 창을 다 쓴다.
 export type WorkspaceActions = {
   exit(): void;
   zoomIn(): void;
@@ -40,7 +38,6 @@ export function WorkspaceLoading({ host }: { host?: HTMLElement }) {
 const MINUS = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 8h8" /></svg>;
 const PLUS = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 8h8M8 4v8" /></svg>;
 
-// 크기 전환은 프레임마다 배율을 쓴다 — 숫자는 배율 단추만 구독하고, 컨트롤은 부모가 상태마다 다시 그려도 따라 그리지 않는다(memo).
 const useZoom = <K extends keyof ZoomView>(key: K) => useSyncExternalStore(zoomView.subscribe, () => zoomView.get()[key]);
 function ZoomPct({ real, menu, disabled, actions }: { real: boolean; menu: boolean; disabled: boolean; actions: WorkspaceActions }) {
   const { phrase } = useMessages();
@@ -89,12 +86,6 @@ export function SystemUiControl({ systemUi, deviceInsets = null, host, actions =
   return place(body, systemUiHost);
 }
 
-/*
- * 제목 칸의 자리(D-63) — 가운데에 34%까지 서고, 모자라면 뒤로 버튼의 탭 이름부터 줄이고(iOS 내비게이션 바, 48px 아래면 이름을 뺀다),
- * 오른쪽 도구에 닿으면 왼쪽으로 비켜 선다. 34% 하나로 두면 1100px 아래에서 함수 이름 줄이 뒤로 버튼 밑으로, 긴 한 줄 제목이 알약 밑으로
- * 들어갔고, 가운데만 고집하면 반쪽 창(720px)에서 제목이 사라졌다. 좁은 창(줄에 흘러 놓임)은 재지 않는다.
- * offset* 로 잰다 — 들어올 때의 push(translate)는 크기를 안 바꿔 다시 재지 않으니, 그 사이에 재면 12px 이 남는다.
- */
 const TITLE_GAP = 12, BACK_MIN = 48;
 function fitTitle(back: HTMLElement, title: HTMLElement) {
   const backName = back.querySelector<HTMLElement>('#backName'), wsName = title.querySelector<HTMLElement>('#wsName'), wsFn = title.querySelector<HTMLElement>('#wsFn');
@@ -134,9 +125,7 @@ export function WorkspaceHeader({ state, hosts, actions = NO_ACTIONS }: { state:
     if (title.element) { title.element.hidden = !f; title.element.dataset.tip = f ? (card ? card.title : tab ? tab.title : f.previewId) : ''; }
     if (back.element && title.element) fitTitle(back.element, title.element);
   });
-  // 내비게이션 바는 이 컴포넌트가 있는 동안만이다 — Storybook 에서 다음 스토리로 body.ws 가 새지 않게 걷는다.
   useLayoutEffect(() => () => document.body.classList.remove('ws'), []);
-  // 창 폭 · 알약 글자가 바뀌면 자리가 움직인다. 뒤로 버튼은 보지 않는다 — 여기서 줄이므로 보면 줄일 때마다 다시 불린다.
   useLayoutEffect(() => {
     const b = back.element, t = title.element, row = b?.parentElement?.parentElement, right = document.getElementById('barR');
     if (!b || !t) return;
@@ -147,7 +136,6 @@ export function WorkspaceHeader({ state, hosts, actions = NO_ACTIONS }: { state:
 
   const backBody = <>{BACK}<span id="backName">{tab ? tab.name : phrase('nav.board')}</span></>;
   const titleBody = <><span className="ws-name" id="wsName">{f ? f.name || f.fn || f.previewId : ''}</span><span className="ws-fn" id="wsFn" hidden={!f?.name}>{f?.name ? f.fn : ''}</span></>;
-  // 바깥 요소(#back)의 누름은 여기서 단다 — 마크업이 가진 버튼이라 안만 그리는 포털로는 onClick 을 달 수 없다.
   useLayoutEffect(() => {
     const b = back.element;
     if (!b) return;
