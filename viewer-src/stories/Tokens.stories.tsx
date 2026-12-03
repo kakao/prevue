@@ -10,7 +10,7 @@ import { type ContrastRow, measureContrast } from '../../tests/viewer/contrast-m
 const meta = { title: '재료/Tokens' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const colors = ['surface', 'surface-container', 'surface-container-high', 'state-hover', 'state-pressed', 'skeleton-sheen', 'primary-container', 'on-surface', 'on-surface-variant', 'on-surface-disabled',
+const colors = ['surface', 'surface-container', 'surface-container-high', 'state-hover', 'state-pressed', 'skeleton-sheen', 'primary-container', 'on-surface', 'on-surface-variant',
   'outline', 'outline-variant', 'outline-faint', 'primary', 'on-primary', 'focus-ring', 'pick', 'pick-container', 'on-pick', 'pick-outline', 'pick-hover', 'pick-hover-line', 'pick-chosen', 'pick-rest', 'live', 'error', 'error-container', 'on-error', 'warning', 'success', 'scrim',
   'device-body',
   'inset-status', 'inset-nav', 'inset-caption', 'inset-cutout', 'inset-overlays', 'inset-safe',
@@ -18,6 +18,7 @@ const colors = ['surface', 'surface-container', 'surface-container-high', 'state
 const types = ['display', 'title-large', 'title-medium', 'title-small', 'body-large', 'body-medium', 'body-small', 'label-large', 'label-medium', 'label-small', 'code', 'code-small'];
 const spaces = [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64];
 const icons = ['small', 'medium', 'large', 'xlarge'];
+const controls = ['small', 'medium', 'large', 'xlarge'];
 const layers = ['notice-band', 'morph', 'stale-band', 'rail', 'dock', 'capsule', 'curtain', 'bar', 'sheet', 'popover', 'tooltip', 'preparation'];
 const motions: [string, string, number?][] = [['short1', 'standard'], ['short2', 'standard'], ['short3', 'standard'], ['short4', 'standard'], ['medium1', 'standard'],
   ['medium2', 'standard'], ['medium2', 'decelerate'], ['medium2', 'accelerate'], ['long1', 'standard'], ['long3', 'standard'], ['long4', 'standard'], ['long4', 'spring'],
@@ -65,6 +66,7 @@ export const Contrast: Story = { render: () => <Sheets>{sheet => sheet && <Contr
 export const Typography: Story = { render: () => <div className="story-stack">{types.map(role => <div key={role} className="story-scale"><code>--type-{role}</code><div style={{ font: `var(--type-${role})` }}>Prevue · Compose Preview · 프리뷰</div></div>)}</div> };
 export const Spacing: Story = { render: () => <div className="story-stack">{spaces.map(space => <div key={space} className="story-scale"><code>--space-{space}</code><i className="story-bar" style={{ width: `var(--space-${space})` }} /></div>)}</div> };
 export const IconSize: Story = { render: () => <div className="story-stack">{icons.map(size => <div key={size} className="story-scale"><code>--icon-{size}</code><svg style={{ width: `var(--icon-${size})`, height: `var(--icon-${size})` }} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" /><path d="M5 8h6M8 5v6" /></svg></div>)}</div> };
+export const ControlSize: Story = { render: () => <div className="story-stack">{controls.map(size => <div key={size} className="story-scale"><code>--control-{size}</code><i className="story-bar" style={{ width: `var(--control-${size})`, height: `var(--control-${size})` }} /></div>)}</div> };
 export const Layers: Story = { render: () => <div className="story-stack">{layers.map(layer => <div key={layer} className="story-scale"><code>--layer-{layer}</code><span className="story-meta">{getComputedStyle(document.documentElement).getPropertyValue(`--layer-${layer}`).trim()}</span></div>)}</div> };
 // 그림자는 light-dark() 라 두 면을 나란히 본다.
 export const ShapeAndElevation: Story = { render: () => <Sheets>{() => <div className="story-grid">{['small', 'medium', 'large', 'full'].map(role => <div key={role} className="story-swatch" style={{ borderRadius: `var(--corner-${role})` }}>--corner-{role}</div>)}{[1, 2, 3, 4].map(level => <div key={level} className="story-swatch" style={{ boxShadow: `var(--elevation-${level})` }}>--elevation-{level}</div>)}</div>}</Sheets> };
