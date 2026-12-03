@@ -24,7 +24,8 @@ internal class BrowserPointing(
     private val chosen = HashMap<String, String>()
 
     suspend fun point(fileName: String, line: Int, at: Pointed): PointResult {
-        val path = core.onLine { chosen[fileName] } ?: when (val r = status.resolveFile(fileName)) {
+        val r = status.resolveFile(fileName)
+        val path = core.onLine { remembered(fileName, r) } ?: when (r) {
             is FileMatch.Path -> r.path
             is FileMatch.Ambiguous -> return core.onLine {
                 pending = at
@@ -51,6 +52,13 @@ internal class BrowserPointing(
     suspend fun catchUp(): String? {
         tabs.catchUp("viewer")
         return core.treeUrl()
+    }
+
+    private fun remembered(fileName: String, r: FileMatch): String? {
+        val path = chosen[fileName] ?: return null
+        if (r is FileMatch.Ambiguous && path in r.candidates) return path
+        chosen.remove(fileName)
+        return null
     }
 
     private suspend fun selected(path: String, line: Int, at: Pointed): Selection = live.select(path, line, at, "viewer")

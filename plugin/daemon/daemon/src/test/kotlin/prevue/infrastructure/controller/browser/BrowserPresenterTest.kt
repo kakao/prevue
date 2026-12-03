@@ -154,6 +154,20 @@ class BrowserPresenterTest {
         assertEquals("@$picked#L7", again.selection.ref)
     }
 
+    @Test fun `고른 파일이 사라지면 기억을 버리고 남은 경로로 간다`() {
+        opened(); awaitIndex()
+        runBlocking { pointing.point("Dup.kt", 1, Pointed(null, emptyList(), null, "Card0")) }
+        val candidates = now().choice!!.candidates
+        val picked = candidates.last()
+        runBlocking { pointing.choose(picked) }
+
+        java.io.File(picked).delete()
+        uc.sourceFiles.update(emptyList(), listOf(java.io.File(picked)))
+
+        val after = runBlocking { pointing.point("Dup.kt", 4, Pointed(null, emptyList(), null, "Card0")) } as BrowserPresenter.PointResult.Selected
+        assertEquals("@${candidates.first()}#L4", after.selection.ref)
+    }
+
     @Test fun `컴파일이 실패하면 낡음 줄과 보드 한 줄이 그것을 말한다`() {
         opened()
         fx.compiler.ok = false
