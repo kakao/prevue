@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { post } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
 
-// 헤더 왼쪽 — 대상 앱 록업 · 부제(폴더 ⑂ 브랜치 · 모듈 · (소스 세트) · 변형). 부제에서 누를 수 있는 칸은 폴더 · 브랜치뿐이다(D-60).
 // 워드마크(#brand)는 index.html 의 마크업이고 여기서는 Prevue 판을 툴팁에 단다.
 export type AppInfo = { name?: string; icon?: boolean; reveal?: boolean; prevue?: string };
 
@@ -28,7 +28,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
   const { phrase } = useMessages();
   const { element, place } = useHost(host);
   const [iconLoaded, setIconLoaded] = useState(false);
-  const [dir, setDir] = useState<{ left: number } | null>(null);
+  const [dir, setDir] = useState({ open: false, left: 0, top: 0 });
   const dirRef = useRef({ open: false, byKey: false });
   const pjDir = useRef<HTMLButtonElement>(null);
   const dirPop = useRef<HTMLDivElement>(null);
@@ -58,7 +58,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
       // 팝오버 안에 남은 포커스는 키보드로 열었으면 폴더 칸으로 돌려주고, 아니면 놓는다(D-63).
       const active = document.activeElement as HTMLElement | null;
       if (active && dirPop.current?.contains(active)) { if (dirRef.current.byKey) pjDir.current?.focus({ preventScroll: true }); else active.blur(); }
-      setDir(null);
+      setDir(d => ({ ...d, open: false }));
       return true;
     };
     const outside = (e: PointerEvent) => { if (!dirPop.current?.contains(e.target as Node) && e.target !== pjDir.current) closeDir(); };
@@ -66,13 +66,15 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
     return () => { removeEventListener('pointerdown', outside); closeDir = () => false; };
   }, []);
 
+  useEffect(() => { if (dir.open && dirRef.current.byKey) dirPop.current?.querySelector<HTMLElement>('button:not([hidden])')?.focus({ preventScroll: true }); }, [dir.open]);
   const copy = (text: string, what: string) => {
     navigator.clipboard.writeText(text).then(() => flash(phrase('header.copied', { what, text })), () => flash(text));
   };
   const openDir = (e: MouseEvent<HTMLButtonElement>) => {
     if (closeDir()) return;
     dirRef.current = { open: true, byKey: e.detail === 0 };   // 0 이면 키보드로 누른 것이다
-    setDir({ left: Math.round(e.currentTarget.getBoundingClientRect().left - (element?.getBoundingClientRect().left ?? 0) - 6) });
+    const r = e.currentTarget.getBoundingClientRect();
+    setDir({ open: true, left: Math.round(r.left - 6), top: Math.round(r.bottom + 6) });
   };
 
   const rest = header ? [
@@ -80,7 +82,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
     // 소스 세트는 KMP 모듈의 파일일 때만 — 툴팁이 "Android 빌드로 그렸다"를 말한다.
     header.sourceSet && <span key="ss" data-tip={phrase('header.sourceSet', { variant: header.variant })}>{header.sourceSet}</span>,
     header.variant,
-  ].filter(Boolean).flatMap((part, i) => [' · ', <Fragment key={i}>{part}</Fragment>]) : [];
+  ].filter(Boolean).flatMap((part, i) => [i ? ' · ' : '', <Fragment key={i}>{part}</Fragment>]) : [];
 
   const body = <>
     <span className="app-tile" id="appTile" ref={tile} aria-hidden="true" hidden={iconLoaded}>{[...title][0] || ''}</span>
@@ -88,7 +90,7 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
     <div className="app-t">
       <div className="app-name" id="appName">{title}</div>
       <div className="proj" id="proj">
-        <button className="pj" id="pjDir" ref={pjDir} type="button" aria-haspopup="dialog" aria-expanded={dir ? 'true' : 'false'} aria-controls="dirPop" onClick={openDir}>{header?.repoLeaf}</button>
+        <button className="pj" id="pjDir" ref={pjDir} type="button" aria-haspopup="dialog" aria-expanded={dir.open ? 'true' : 'false'} aria-controls="dirPop" onClick={openDir}>{header?.repoLeaf}</button>
         <button className="pj pj-br" id="pjBr" type="button" data-tip={phrase('brand.copyBranch')} hidden={!header?.branch} onClick={() => copy(header?.branch || '', phrase('header.copy.branch'))}>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="5" cy="3.5" r="1.5" /><circle cx="5" cy="12.5" r="1.5" /><circle cx="11" cy="5.5" r="1.5" /><path d="M5 5v6M11 7c0 2.5-6 2-6 4" /></svg>
           <span id="pjBrName">{header?.branch || ''}</span>
@@ -96,8 +98,9 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
         <span className="pj-rest" id="pjRest">{rest}</span>
       </div>
     </div>
-    {/* 부제는 말줄임(overflow: hidden)이라 팝오버를 그 밖에 둔다. 가로 자리는 폴더 칸에 맞춘다. */}
-    <div className={`pop dir-pop${dir ? ' on' : ''}`} id="dirPop" ref={dirPop} role="dialog" aria-label={phrase('header.dir')} style={dir ? { left: `${dir.left}px` } : undefined}>
+  </>;
+  const popover = <>
+    <div className={`pop dir-pop${dir.open ? ' on' : ''}`} id="dirPop" ref={dirPop} role="dialog" aria-label={phrase('header.dir')} style={{ left: `${dir.left}px`, top: `${dir.top}px` }}>
       {/* 줄은 `/` 뒤에서만 바꾼다 — 폴더 이름 중간에서 끊기지 않게. */}
       <div className="dir-path" id="dirPath">{(header?.repo || '').split(/(?<=\/)/).flatMap((part, i) => [part, <wbr key={i} />])}</div>
       <div className="dir-act">
@@ -106,5 +109,5 @@ export function ProjectHeader({ header, tabs, app, iconUrl = '/app-icon.png', ho
       </div>
     </div>
   </>;
-  return place(body, (ref, children) => <div className="app" id="app" ref={ref}>{children}</div>);
+  return <>{place(body, (ref, children) => <div className="app" id="app" ref={ref}>{children}</div>)}{typeof document !== 'undefined' && createPortal(popover, document.body)}</>;
 }

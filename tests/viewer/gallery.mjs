@@ -251,7 +251,7 @@ try {
   await until(sheetGone);
   await pause(300);
   ok(opened.length === openedBeforeClosing && await evaluate(`document.querySelector('#galleryView').hidden===false`), '닫히는 중에 누른 Enter 는 보드를 열지 않는다');
-  await check(`!document.querySelector('dialog.gsheet-layer:modal') && document.elementFromPoint(20, 20)?.closest('#bar')===document.querySelector('#bar')`, '닫으면 바깥 막음이 풀린다');
+  await check(`!document.querySelector('dialog.gsheet-layer:modal') && (()=>{const r=document.querySelector('#helpBtn').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#barR')===document.querySelector('#barR')})()`, '닫으면 바깥 막음이 풀린다');
 
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
   await until(sheetUp);

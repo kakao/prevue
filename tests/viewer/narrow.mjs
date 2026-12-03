@@ -111,7 +111,7 @@ try {
   await until(`!${drawer}`);
   const wide = await evaluate(`({ rail: getComputedStyle(document.body).getPropertyValue('--rail-w').trim(), main: document.querySelector('main').getBoundingClientRect().left,
     toggle: getComputedStyle(document.getElementById('railToggle')).display, pad: getComputedStyle(document.querySelector('main')).paddingLeft })`);
-  check(wide.rail === "200px" && wide.main === 200 && wide.toggle === "none" && wide.pad === "24px", "넓히면 서랍이 풀리고 원래 레일 · 여백으로 돌아간다", wide);
+  check(wide.rail === "208px" && wide.main === 208 && wide.toggle === "none" && wide.pad === "24px", "넓히면 서랍이 풀리고 원래 레일 · 여백으로 돌아간다", wide);
 
   await size(1440);
   for (const lang of ['en', 'ko']) {

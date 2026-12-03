@@ -173,7 +173,6 @@ class ContractTest {
         fx.file.setLastModified(System.currentTimeMillis() + 3_600_000)   // 감시에 안 잡힌 저장 — 컴파일이 이 내용을 읽은 적이 없다
         check("wait.timeout", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 50)))
 
-        // D-54. 다른 파일을 show 하면 새 탭이 열리고 앞 탭은 남는다. 닫으면 직전에 보던 탭으로 돌아간다.
         val other = fx.previewFile("Other")
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1

@@ -3,6 +3,7 @@ import { fetchGalleryCard, post } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { useHost } from '../host';
+import { AllIcon } from './FileIcon';
 import { useMessages, type Messages } from '../messages';
 import type { PreviewFile } from '../match';
 import { activeKey, type ViewerState } from '../state';
@@ -215,6 +216,6 @@ export function GalleryEntry({ on, count, host }: { on: boolean; count: number |
     element.addEventListener('click', click);
     return () => element.removeEventListener('click', click);
   }, [element, on]);
-  const body = <><span className="rail-open-t">{phrase('rail.all')}</span>{count != null && <span className="rail-all-n">{count}</span>}</>;
+  const body = <><AllIcon /><span className="rail-open-t">{phrase('rail.all')}</span>{count != null && <span className="rail-all-n">{count}</span>}</>;
   return place(body, (ref, children) => <button className={on ? 'rail-all on' : 'rail-all'} id="railAll" ref={ref} type="button">{children}</button>);
 }

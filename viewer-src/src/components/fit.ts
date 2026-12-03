@@ -10,12 +10,21 @@ function tailOf(name: string) {
   return tail.length >= name.length - 2 ? '' : tail;
 }
 
+export type Font = { font: string; spacing: string };
 let context: CanvasRenderingContext2D | null = null;
-export const measure = (s: string, font: string) => { context ??= document.createElement('canvas').getContext('2d')!; context.font = font; return context.measureText(s).width; };
-export const fontOf = (el: Element) => { const cs = getComputedStyle(el); return `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; };
+export const measure = (s: string, f: Font) => {
+  context ??= document.createElement('canvas').getContext('2d')!;
+  context.font = f.font;
+  context.letterSpacing = f.spacing;
+  return context.measureText(s).width;
+};
+export const fontOf = (el: Element): Font => {
+  const cs = getComputedStyle(el);
+  return { font: `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, spacing: cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing };
+};
 
 /** room 안에 드는 이름 — 넘치면 머리를 줄이고 꼬리는 남긴다(`Drink…OptionsHeader`). CSS 줄임은 끝만 자르고 글자 사이에 빈칸을 남긴다. */
-export function fit(name: string, room: number, font: string) {
+export function fit(name: string, room: number, font: Font) {
   if (measure(name, font) <= room) return name;
   // 좁으면 꼬리를 낱말 단위로 줄인다(`Dri…DetailScreen` → `Drink…Screen`) — 글자 단위로 깎으면 `P…ilScreen`가 된다.
   const full = tailOf(name);

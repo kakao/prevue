@@ -145,13 +145,13 @@ try {
   const tuckRun = async () => {
     await evaluate(`window.__tuck=[];window.__ring=false;window.__tuckRec=true;requestAnimationFrame(function f(){if(!__tuckRec)return;__ring||=!!document.querySelector('.card[data-i="0"].returned');const m=document.querySelector('.morph'),g=document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead'),h=g.getBoundingClientRect();
       if(m){const r=m.getBoundingClientRect(),k=/transparent (-?[\\d.]+)px, rgb\\(0, 0, 0\\) (-?[\\d.]+)px/.exec(m.style.maskImage);__tuck.push({hide:r.y+(k?Number(k[1]):0),clear:r.y+(k?Number(k[2]):0),masked:!!m.style.maskImage,fade:h.top+h.height*parseFloat(getComputedStyle(g).getPropertyValue('--fade'))/100,head:h.bottom,
-        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--bar-h'))+.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
+        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))+.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
     await exit(); await pause(1000);
     await evaluate(`__tuckRec=false`);
     return evaluate(`({f:__tuck,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect()),ring:__ring})`);
   };
   const enter0 = async () => { await post("/focus", { index: 0, interactive: true }); await ready(); await pause(600); };
-  const barH = await evaluate(`parseFloat(getComputedStyle(document.body).getPropertyValue('--bar-h'))`);
+  const barH = await evaluate(`parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))`);
   await evaluate(`scrollBy(0,document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect().top-${barH}+120)`); await pause(200);
   await enter0();
   const tuck = await tuckRun();

@@ -11,6 +11,9 @@ object TabPolicy {
     fun evict(tabs: List<Tab>, active: String?): Tab? =
         if (tabs.size <= LIMIT) null else tabs.filter { it.key != active }.minByOrNull { it.seenAtMs }
 
-    /** 지금 보던 탭을 닫으면 직전에 보던 탭으로 간다. */
-    fun next(tabs: List<Tab>, closing: String): Tab? = tabs.filter { it.key != closing }.maxByOrNull { it.seenAtMs }
+    fun next(tabs: List<Tab>, closing: String): Tab? {
+        val at = tabs.indexOfFirst { it.key == closing }
+        if (at < 0) return null
+        return tabs.getOrNull(at + 1) ?: tabs.getOrNull(at - 1)
+    }
 }

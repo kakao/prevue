@@ -71,7 +71,7 @@ var T = () => {};
 function E(e) {
 	T();
 	let t = () => {
-		let t = getComputedStyle(document.body), n = parseFloat(t.getPropertyValue("--bar-h")) + 8;
+		let t = getComputedStyle(document.body), n = parseFloat(t.getPropertyValue("--chrome-top")) + 8;
 		scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - n));
 	}, r = new ResizeObserver(() => requestAnimationFrame(t)), i = () => {
 		r.disconnect();
@@ -103,7 +103,7 @@ function O(e) {
 function k(e) {
 	let t = e && e.querySelector(".cstage");
 	if (!t) return null;
-	let n = t.getBoundingClientRect(), r = getComputedStyle(document.body), i = A(t)?.bottom ?? parseFloat(r.getPropertyValue("--bar-h"));
+	let n = t.getBoundingClientRect(), r = getComputedStyle(document.body), i = A(t)?.bottom ?? parseFloat(r.getPropertyValue("--chrome-top"));
 	return n.width && n.bottom > i && n.top < innerHeight && n.right > 0 && n.left < innerWidth ? t : null;
 }
 function A(e) {
