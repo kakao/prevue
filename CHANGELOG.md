@@ -8,6 +8,7 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+- **The viewer now uses the Pretendard typeface**, bundled with the plugin, so text looks the same on macOS, Windows and Linux and works offline. Code stays in the system monospace font.
 - Notifications, banners, loading, empty tabs and gallery and board cards now follow the Astryx look: the notification capsule is inverted (red for errors), banners lose their borders, the spinner is a rounded arc, placeholders pulse in steps, and gallery cards no longer lift on hover.
 - **Saving a file over 640 lines now says so.** The status popover's First row reads "First · large file, N lines" (or "Total · …" when compilation fails), which is why it turns yellow only after 2 seconds instead of 1. Saves that only change literals keep the 1-second budget whatever the file size.
 - **The layer tree in the pointing card follows Astryx's tree rows.** Rows are taller with regular-weight text in the main colour, each level is indented 16px with a guide line, and hover and the chosen row fill the full row width. The card's tree area grows by 36px. The "All Previews" and "Open file" rows in the file rail no longer shrink when pressed.

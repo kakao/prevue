@@ -41,7 +41,8 @@ function Fitted({ text, className }: { text: string; className: string }) {
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(el);
-    return () => ro.disconnect();
+    document.fonts?.addEventListener('loadingdone', apply);
+    return () => { ro.disconnect(); document.fonts?.removeEventListener('loadingdone', apply); };
   }, [text]);
   return <span ref={ref} className={className} data-tip={shownText === text ? undefined : text}>{shownText}</span>;
 }

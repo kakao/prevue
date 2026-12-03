@@ -173,7 +173,11 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const observe = (el: HTMLElement | null, on: boolean) => { if (el) { if (on) observer.observe(el); else observer.unobserve(el); } };
   useEffect(() => () => observer.disconnect(), [observer]);
   useEffect(() => {
-    if (railEl && list) document.fonts?.ready.then(() => layout(railEl, list, true));
+    if (!railEl || !list || !document.fonts) return;
+    const relayout = () => layout(railEl, list, true);
+    document.fonts.ready.then(relayout);
+    document.fonts.addEventListener('loadingdone', relayout);
+    return () => document.fonts.removeEventListener('loadingdone', relayout);
   }, [railEl, list]);
   useEffect(() => {
     if (!hosts) return;

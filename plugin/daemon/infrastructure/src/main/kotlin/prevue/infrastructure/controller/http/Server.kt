@@ -99,7 +99,7 @@ internal class Server(
 
 private val CONTENT_TYPES = mapOf(
     "html" to "text/html; charset=utf-8", "png" to "image/png", "json" to "application/json",
-    "js" to "text/javascript", "css" to "text/css", "svg" to "image/svg+xml",
+    "js" to "text/javascript", "css" to "text/css", "svg" to "image/svg+xml", "woff2" to "font/woff2",
 )
 
 internal fun interface HttpShutdown {
