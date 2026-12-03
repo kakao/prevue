@@ -92,15 +92,15 @@ try {
     const onHover = await hoverAt(on), offHover = await hoverAt(off);
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
     const rest = await shadeOf(on), restAlpha = rest.a;
-    const picked = alpha(await evaluate(tokenValue("background-color", "--primary-container")));
     const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
     const near = (a, b) => Math.abs(a - b) < 0.01;
-    assert(hover > 0 && picked > 0, `호버 · 고른 칸 토큰을 읽었다: ${hover} · ${picked}`);
+    assert(hover > 0, `호버 토큰을 읽었다: ${hover}`);
     assert(onHover.hover && offHover.hover && !rest.hover, "호버 이동이 칸에 닿고 떠난다");
-    assert(near(restAlpha, picked), `고른 칸은 --primary-container: ${restAlpha} · ${picked}`);
-    assert(near(offHover.a, hover), `고르지 않은 칸 호버는 --state-hover: ${offHover.a} · ${hover}`);
-    assert(near(onHover.a, 1 - (1 - picked) * (1 - hover)), `고른 칸 호버는 --primary-container 위에 --state-hover: 쉼 ${restAlpha} → 호버 ${onHover.a}`);
-    console.log(`통과 ${++checked}: 고른 칸도 호버에 반응한다(쉼 ${restAlpha.toFixed(3)} → 호버 ${onHover.a.toFixed(3)}, 고르지 않은 칸 호버 ${offHover.a.toFixed(3)})`);
+    assert(near(restAlpha, 0), `고른 칸은 바탕이 없고 라디오 점이 말한다: ${restAlpha}`);
+    assert(near(offHover.a, hover) && near(onHover.a, hover), `두 칸 호버는 --state-hover: ${offHover.a} · ${onHover.a} · ${hover}`);
+    const dot = await evaluate(`(()=>{const c=s=>getComputedStyle(document.querySelector(s),'::before').backgroundImage;return {on:c(${JSON.stringify(on)}),off:c(${JSON.stringify(off)})}})()`);
+    assert(dot.on.includes("radial-gradient") && dot.off === "none", "고른 칸만 라디오 점을 가진다");
+    console.log(`통과 ${++checked}: 고른 칸은 라디오 점으로 보이고 두 칸 모두 호버에 반응한다(호버 ${onHover.a.toFixed(3)})`);
   }
   // 기기 묶음은 제품 라인(label 첫 단어)이고, 칸 이름은 그 묶음 이름을 되풀이하지 않는다 — 전체 이름은 툴팁이다.
   await check(`(()=>{let g=null,ok=true;const seen=new Set();for(const el of document.querySelectorAll('#pnPick .pn-sec:last-child :is(.pn-g,.pn-it)')){if(el.matches('.pn-g')){g=el.textContent;ok&&=!seen.has(g);seen.add(g)}else ok&&=!!g&&el.dataset.tip.startsWith(g+' ')&&!el.querySelector('.nm').textContent.startsWith(g)}return ok&&[...seen].join()==='Galaxy,Pixel,iPhone'})()`, "기기 메뉴는 Galaxy · Pixel · iPhone 묶음 · 칸 이름에 묶음 이름이 없다");

@@ -12,6 +12,7 @@ Only changes users can see go here.
 - After an agy update replaces the installed copy, Prevue starts a fresh preview server instead of reusing the one the old version started.
 - If the daemon crashes while drawing, its log now names the preview it was drawing.
 - **Turning a device no longer leaves the picture blurred and stuck** when the preview redraws mid-turn.
+- **Viewer menus and popovers follow Astryx's menu shapes.** The size and device menu, the orientation and zoom menus, the folder popover and the candidate chooser use tighter padding, rounder rows and a divider between sections, and the chosen row in the size, device and orientation menus is marked by a radio dot instead of a filled background.
 - The device view no longer overflows sideways in narrow windows.
 - **Viewer icons follow Astryx's 12 · 16 · 20 · 24px sizes.** Most icons in buttons and rows are now 16px (the wordmark was 18px, small buttons 14px), and the zoom buttons' icons are 20px.
 - **The open-files rail is text only.** Its file icons (with the Kotlin Multiplatform and Android marks), the All Previews grid and the Open file plus are gone. A shared source set's file still says so in its tab tooltip and subtitle.
