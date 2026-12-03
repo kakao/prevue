@@ -916,6 +916,7 @@ function pn({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 		ref: u,
 		"aria-label": i("rail.title"),
 		children: [
+			/* @__PURE__ */ (0, G.jsx)(Ut, {}),
 			/* @__PURE__ */ (0, G.jsx)("h4", {
 				className: "rail-h",
 				children: i("rail.title")
@@ -934,8 +935,7 @@ function pn({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 				ref: f,
 				hidden: !0,
 				children: i("rail.empty")
-			}),
-			/* @__PURE__ */ (0, G.jsx)(Ut, {})
+			})
 		]
 	});
 }

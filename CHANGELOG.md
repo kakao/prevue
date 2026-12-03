@@ -8,6 +8,9 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+- **A lighter viewer frame** — the header bar is gone: the app name and branch sit at the top of a floating, translucent file rail, the status and help float as a small capsule at the top right, and previews start at the top of the window. All Previews and Open file stay at the top of the rail, and the rail's files have icons again.
+- **Smoother file rail** — the highlight follows your click the moment you press, moves instantly with the keyboard, and rows open and close in place without a jump at the end. Closing the file you're looking at now moves to the one just below it instead of the one you viewed before.
+
 ## [0.25.0] — 2026-12-03
 
 **A new look and a new typeface.** The viewer is redesigned and now uses Pretendard, and this release fixes a batch of bugs and makes the preview server steadier.

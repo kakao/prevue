@@ -82,9 +82,9 @@ try {
   await key('/');
   await until(`document.querySelector('#qoSheet').classList.contains('on') && document.querySelector('#qoIn .qo-row')`);
   await pause(400);
-  await check(`(()=>{const r=document.querySelector('#qoSheet .qo-col').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 헤더 아래에 뜬다');
-  await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet .qo-col').getBoundingClientRect();
-    return getComputedStyle(c).opacity==='1' && Math.round(r.top)===Math.round(bar.bottom) && Math.round(r.left)===Math.round(rail.right) && r.right===document.documentElement.clientWidth && r.bottom===document.documentElement.clientHeight
+  await check(`(()=>{const r=document.querySelector('#qoSheet .qo-col').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 캡슐 줄 아래에 뜬다');
+  await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet .qo-col').getBoundingClientRect();
+    return getComputedStyle(c).opacity==='1' && Math.round(r.top)===0 && Math.round(r.left)===Math.round(rail.right) && r.right===document.documentElement.clientWidth && r.bottom===document.documentElement.clientHeight
       && document.elementFromPoint(document.documentElement.clientWidth-20,document.documentElement.clientHeight-20)===c && document.querySelector('#qoSheet').contains(document.elementFromPoint(p.left+p.width/2,p.top+p.height/2))})()`, '막이 레일 오른쪽 본문을 덮고 팔레트는 막 위에 있다');
   await click('#qoCurtain');
   await until(`document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden`);

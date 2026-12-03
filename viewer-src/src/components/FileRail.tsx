@@ -280,9 +280,9 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   </>;
   if (hosts) return <>{place(body, () => null)}<QuickOpenButton host={hosts.open} /></>;
   return <nav className="rail" id="rail" ref={setRail} aria-label={phrase('rail.title')}>
+    <QuickOpenButton />
     <h4 className="rail-h">{phrase('rail.title')}</h4>
     {place(body, (ref, children) => <div className="rail-list" id="railList" ref={ref} role="tablist" aria-orientation="vertical">{children}</div>)}
     <p className="rail-empty" id="railEmpty" ref={setEmpty} hidden>{phrase('rail.empty')}</p>
-    <QuickOpenButton />
   </nav>;
 }

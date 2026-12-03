@@ -48,14 +48,14 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
-.bar { position: fixed; top: 0; left: var(--rail-w); right: 0; z-index: var(--layer-bar); pointer-events: none; background: linear-gradient(var(--surface) 40%, transparent); }
+.bar { position: fixed; top: 0; left: var(--rail-w); right: 0; z-index: var(--layer-bar); pointer-events: none; background: linear-gradient(var(--surface) 75%, transparent); }
 .bar-row { height: var(--chrome-top); display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-12); }
 .bar-l { display: flex; align-items: center; gap: var(--space-8); min-width: 0; flex: 1 1 auto; }
 .bar-r { display: flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6); }
 .bar-r > * { position: relative; z-index: 1; }
 .bar-r .status { background: transparent; }
 .bar-r .icon-btn { border-radius: var(--corner-full); }
-.rail-toggle { width: var(--control-xlarge); height: var(--control-xlarge); }
+
 /* 워드마크(D-60) — 레일 맨 아래에 단색으로 작고 옅게. 주인공은 대상 앱이다. */
 .brand { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-6); margin: auto var(--space-8) var(--space-4); padding-top: var(--space-12);
          color: var(--on-surface-variant); cursor: default; user-select: none; }
@@ -309,6 +309,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
             background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--state-hover); }
+.bar .rail-toggle { width: var(--control-xlarge); height: var(--control-xlarge); }
 .icon-btn svg { width: var(--icon-medium); height: var(--icon-medium); }
 .bar .progress { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; pointer-events: none;
             opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
