@@ -121,7 +121,7 @@ python3 ~/.gemini/antigravity-cli/skills/review/scripts/review_tier.py --range <
 1. **사용자가 볼 것** — 조건 6의 기록을 옮긴 것(예: "리뷰 · `a1b2c3d`까지 high로 받음. 그 뒤 주석 제거 한 커밋은 맡기지 않음"), 리뷰가 diff만으로 확정하지 못한 위험, 확신이 낮은 판단, 확인하지 못한 것. 확인하지 못한 것이 있을 때만 이 워크트리 빌드로 띄우는 명령을 붙인다.
 2. PR 링크, 끝 커밋, 조건별 결과.
 
-보고한 뒤 `python3 tools/ci_wait.py <N> --until-approved`로 사람의 approve나 머지를 기다린다. approve는 끝 커밋(PR head)에 받은 것만 센다.
+보고한 뒤 `python3 tools/ci_wait.py <N> --until-approved`로 사람의 approve나 머지를 기다린다. approve는 끝 커밋(PR head)에 받은 것만 센다. 대기 명령은 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 다음 행동은 이 명령의 종료 코드로 가른다.
 보고에 "approve하거나 머지한 뒤 `/implement`로 다시 부르면 이어 간다"를 싣는다. 다시 불리면 같은 명령부터 돌린다.
 
 - **5 approve면** `gh pr merge <N> --squash`로 머지하고 정리로 간다.
