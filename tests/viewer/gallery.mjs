@@ -157,11 +157,13 @@ try {
   const count0 = () => asked.filter(x => x === files[0].path).length;
   const sheetUp = `document.querySelector('.gsheet')?.style.visibility!=='hidden' && !!document.querySelector('.gsheet')`;
   const sheetGone = `!document.querySelector('.gsheet-layer')`;
-  const watchFrames = `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard'),L=document.querySelector('.gsheet-layer'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
+  const sheetReady = `!!document.querySelector('.gsheet[data-ready]')`;
+  const watchFrames = `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard'),L=document.querySelector('.gsheet-layer'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);const s=document.querySelector('.gsheet');if(up&&s&&!s.dataset.ready&&(!s.querySelector('.gsheet-body').inert||s.contains(document.activeElement)))__out.push('early '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
   const openedBefore = opened.length;
   await evaluate(watchFrames);
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
   await until(sheetUp);
+  await until(sheetReady);
   await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('dialog.gsheet-layer:modal')?.getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
   ok(opened.length === openedBefore, '시트를 여는 것만으로는 파일을 열지 않는다');
   await check(`getComputedStyle(document.documentElement).overflow==='hidden' && document.documentElement.style.scrollbarGutter==='stable'`, '시트가 열린 동안 뒤 스크롤을 잠근다');
@@ -182,7 +184,7 @@ try {
   await pause(200);
   await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
-  ok((await evaluate('__out')).length === 0, `여는 동안 원래 카드와 시트가 함께 보이는 프레임이 없다 ${(await evaluate('__out')).slice(0, 3)}`);
+  ok((await evaluate('__out')).length === 0, `여는 동안 원래 카드와 시트가 함께 보이는 프레임이 없고, 다 열리기 전에는 단추가 손 · 포커스를 받지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
   await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),x=document.querySelector('.gsheet-x').getBoundingClientRect();return Math.abs(s.right-x.right-12)<1.5&&Math.abs(x.top-s.top-12)<1.5})()`, '닫기 ×는 시트 오른쪽 위 모서리');
   await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard-hit').getBoundingClientRect();return Math.abs(s.width-Math.max(420,c.width*1.5))<1.5})()`, '시트 폭은 카드의 1.5배(420 바닥)');
   await key('/', 'Slash');
@@ -201,8 +203,8 @@ try {
 
   const first = '#galleryView .gcard-slot:nth-child(1)';
   await click(`${first} .gcard-hit`);
-  await until(sheetUp);
-  await until(`!document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
+  await until(sheetReady);
+  await until(`!document.querySelector('.gsheet-fly-item')`);
   await key('Escape');
   await evaluate(`document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)).forEach(a=>{a.pause();a.currentTime=a.effect.getComputedTiming().endTime-1})`);
   const ending = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),card=document.querySelector('${first}'),c0=R(card.querySelector('.gcard-cover')),cover={left:c0.left,top:c0.top,width:c0.width,height:c0.height,bottom:c0.bottom},s=document.querySelector('.gsheet'),r=R(s);
@@ -222,13 +224,13 @@ try {
   await until(sheetGone);
 
   await click(`${first} .gcard-hit`);
-  await until(sheetUp);
-  await until(`!document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
+  await until(sheetReady);
+  await until(`!document.querySelector('.gsheet-fly-item')`);
   await evaluate(`(()=>{window.__w=[];const f=()=>{const s=document.querySelector('.gsheet');if(s){__w.push(s.getBoundingClientRect().width);requestAnimationFrame(f)}};requestAnimationFrame(f)})()`);
   await key('Escape');
   await until(`document.querySelector('.gsheet').classList.contains('closing') && __w.at(-1) < __w[0] - 2`);
   await click('.gsheet-mediabg');
-  await until(`!document.querySelector('.gsheet').classList.contains('closing') && !document.querySelector('.gsheet-fly-item') && !document.querySelector('.gsheet').dataset.morph`);
+  await until(`!document.querySelector('.gsheet').classList.contains('closing') && !document.querySelector('.gsheet-fly-item') && ${sheetReady}`);
   const widths = await evaluate('__w');
   const steps = widths.slice(1).map((w, i) => Math.abs(w - widths[i])), turn = widths.indexOf(Math.min(...widths));
   const closingStep = Math.max(...steps.slice(0, turn));
@@ -237,7 +239,7 @@ try {
   await key('Escape');
   await until(sheetGone);
   await key(' ', 'Space');
-  await until(sheetUp);
+  await until(sheetReady);
   await check(`document.activeElement?.classList.contains('gsheet-go') && getComputedStyle(document.activeElement).outlineStyle!=='none'`, '키보드로 열면 「보드에서 보기」에 포커스 테가 있다');
   await key('Escape');
   await until(sheetGone);
@@ -249,7 +251,7 @@ try {
   await evaluate(`document.querySelector('#galleryView .gcard-slot[data-path="${drawing.path}"]').scrollIntoView({block:'center'})`);
   await until(`document.querySelector('#galleryView .gcard-slot[data-path="${drawing.path}"] [data-veil="wait"]')`);
   await click(`#galleryView .gcard-slot[data-path="${drawing.path}"] .gcard-hit`);
-  await until(sheetUp);
+  await until(sheetReady);
   await check(`document.querySelector('.gsheet').dataset.veil==='wait' && !document.querySelector('.gsheet-fig') && getComputedStyle(document.querySelector('.gsheet-mediabg'),'::before').animationName==='gcard-breathe'`, '그리는 중인 시트는 그림 칸이 숨쉬고 자리 · 이름표가 없다');
   await until(`!document.querySelector('.gsheet').dataset.veil && document.querySelector('.gsheet-fig img')`);
   ok(true, '시트도 그림이 오면 숨쉬기를 멈추고 그림이 맺힌다');
@@ -261,13 +263,13 @@ try {
   await pause(300);
 
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await click('.gsheet-scrim');
   await until(sheetGone);
   ok(true, '바깥을 누르면 시트가 닫힌다');
 
   await click('#galleryView .gcard-slot:nth-child(2) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await evaluate(`document.documentElement.scrollTop=document.documentElement.scrollHeight`);
   await key('Escape');
   await until(sheetGone);
@@ -275,7 +277,7 @@ try {
   await check(`document.querySelector('#galleryView .gcard-slot:nth-child(2) .gcard').style.visibility==='' && document.querySelector('#galleryView .gcard-slot:nth-child(2) .gcard-hit').getBoundingClientRect().height>0`, '카드가 화면 밖일 때 닫아도 카드가 돌아온다');
 
   await click('#galleryView .gcard-slot:nth-child(5) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await until(`document.querySelectorAll('.gsheet-shot img').length===3`);
   await check(`document.querySelector('.gsheet-stage').dataset.flow==='col'`, '모든 그림이 가로면 세로로 쌓는다');
   await key('Escape');
@@ -283,7 +285,7 @@ try {
 
   const openedBeforeClosing = opened.length;
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await key('Escape');
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
   await until(sheetGone);
@@ -292,7 +294,7 @@ try {
   await check(`!document.querySelector('dialog.gsheet-layer:modal') && (()=>{const r=document.querySelector('#helpBtn').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#barR')===document.querySelector('#barR')})()`, '닫으면 바깥 막음이 풀린다');
 
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await evaluate(`document.activeElement.blur()`);
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
   await until(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false && ${sheetGone}`);
@@ -320,14 +322,14 @@ try {
   ok(true, '층이 없으면 보드의 Esc 가 갤러리로');
   await check(sheetGone, '보드에서 물러난 갤러리에는 시트가 없다');
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await click('.gsheet-go');
   await until(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false && ${sheetGone}`);
   ok(true, '「보드에서 보기」를 누르면 보드로');
   await key('Escape');
   await until(`document.querySelector('#galleryView').hidden===false`);
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await key('Escape');
   await until(sheetGone);
   await check(`document.querySelector('#galleryView').hidden===false`, 'Esc 층 — 시트가 먼저 닫히고 갤러리는 남는다');
@@ -417,7 +419,7 @@ try {
   notifyFiles();
   for (let i = 0; i < 100 && !inFlight; i++) await pause(20);
   await click('#galleryView .gcard-slot:nth-child(2) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   await until(`!['loading'].includes(document.querySelector('#galleryView .gcard-slot:nth-child(2) .gcard').dataset.state)`);
   for (let i = 0; i < 100 && inFlight; i++) await pause(20);
   await pause(100);
@@ -439,7 +441,7 @@ try {
   await until(sheetGone);
   await send('Emulation.setEmulatedMedia', { features: [] });
   await click('#galleryView .gcard-slot:nth-child(1) .gcard-hit');
-  await until(sheetUp);
+  await until(sheetReady);
   const gone = await evaluate(`document.querySelector('#galleryView .gcard-slot:nth-child(1)').dataset.path`);
   files.splice(files.findIndex(f => f.path === gone), 1);
   notifyFiles();
@@ -486,7 +488,7 @@ try {
   await pause(200);
   await evaluate(watchFrames);
   await click(`${slot(fresh)} .gcard-hit`);
-  await until(sheetUp);
+  await until(sheetReady);
   await until(`document.querySelectorAll('.gsheet-shot img').length===3`);
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
   ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 여는 동안 시트 내용이 틀 밖으로 나가지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
@@ -498,7 +500,7 @@ try {
   ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 닫는 동안 시트 내용이 틀 밖으로 나가지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
   await evaluate(`document.querySelector('${slot(old)}').scrollIntoView({block:'center'})`);
   await click(`${slot(old)} .gcard-hit`);
-  await until(sheetUp);
+  await until(sheetReady);
   await check(`document.querySelector('.gsheet-fig').dataset.stale==='true' && document.querySelector('.gsheet-old')?.textContent==='Outdated'`, '시트에서도 낡은 장은 흐리게 + 「Outdated」');
   await key('Escape');
   await until(sheetGone);
@@ -506,7 +508,7 @@ try {
   await evaluate(`document.querySelector('${slot({ path: FAILED })}').scrollIntoView({block:'center'})`);
   await until(`document.querySelector('${slot({ path: FAILED })} .gcard').dataset.state==='failed'`);
   await click(`${slot({ path: FAILED })} .gcard-hit`);
-  await until(sheetUp);
+  await until(sheetReady);
   await check(`!document.querySelector('.gsheet-fig') && (()=>{const f=document.querySelector('.gsheet-failed').getBoundingClientRect(),m=document.querySelector('.gsheet-mediabg').getBoundingClientRect();return f.width===m.width&&f.height===m.height})() && document.querySelector('.gsheet-failed svg') && document.querySelector('.gsheet-failed-t').textContent==="Couldn't draw"`, '그리지 못한 파일의 시트는 그림 칸 위에 경고 아이콘 · 「Couldn\'t draw」');
   await key('Escape');
   await until(sheetGone);

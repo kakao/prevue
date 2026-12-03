@@ -3306,39 +3306,39 @@ function po(e, t) {
 	};
 }
 function mo({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, onClosed: o, onOpen: c, onReopen: l }) {
-	let { phrase: u, daemonText: d } = s(), f = (0, V.useRef)(null), p = (0, V.useRef)(null), m = (0, V.useRef)(null), h = (0, V.useRef)(null), g = (0, V.useRef)(null), [_, v] = (0, V.useState)(null), y = $a(n, e), b = y.length && y.every((e) => e.shot.w > e.shot.h * Ya) ? "col" : "row", [x, S] = (0, V.useState)(n.status === "done"), C = n.status === "error" || n.status === "done" && x, w = n.status === "done" ? n.sheets : 0, [T, E, D] = Ha(!0, C), [O, k] = (0, V.useState)(!i), A = (0, V.useRef)([]), j = (0, V.useRef)({
+	let { phrase: u, daemonText: d } = s(), f = (0, V.useRef)(null), p = (0, V.useRef)(null), m = (0, V.useRef)(null), h = (0, V.useRef)(null), g = (0, V.useRef)(null), [_, v] = (0, V.useState)(null), y = $a(n, e), b = y.length && y.every((e) => e.shot.w > e.shot.h * Ya) ? "col" : "row", [x, S] = (0, V.useState)(n.status === "done"), C = n.status === "error" || n.status === "done" && x, w = n.status === "done" ? n.sheets : 0, [T, E, D] = Ha(!0, C), [O, k] = (0, V.useState)(!i), [A, j] = (0, V.useState)(!1), M = (0, V.useRef)([]), N = (0, V.useRef)({
 		from: 0,
 		to: 1
-	}), M = (0, V.useRef)([]), N = (0, V.useRef)(!1), P = (0, V.useRef)(!0), ee = (0, V.useRef)(D);
-	ee.current = D;
-	let F = () => {
-		g.current?.replaceChildren(), M.current.forEach((e) => {
+	}), P = (0, V.useRef)([]), ee = (0, V.useRef)(!1), F = (0, V.useRef)(!0), te = (0, V.useRef)(D);
+	te.current = D;
+	let I = () => {
+		g.current?.replaceChildren(), P.current.forEach((e) => {
 			e.style.visibility = "";
-		}), M.current = [];
-	}, te = () => {
-		let e = A.current[0]?.effect?.getComputedTiming();
-		return e ? Aa(j.current.from, j.current.to, e.progress) : j.current.to;
-	}, I = () => {
-		if (!P.current) return;
+		}), P.current = [];
+	}, L = () => {
+		let e = M.current[0]?.effect?.getComputedTiming();
+		return e ? Aa(N.current.from, N.current.to, e.progress) : N.current.to;
+	}, ne = () => {
+		if (!F.current) return;
 		let t = fo(e.path);
 		f.current.style.visibility = "hidden", f.current.open && f.current.close(), t && (t.style.visibility = "", t.querySelector(".gcard-hit")?.focus({ preventScroll: !0 })), o();
-	}, L = (t) => {
-		let n = p.current, r = fo(e.path), i = A.current.length ? te() : 1 - t;
-		A.current.forEach((e) => e.cancel()), A.current = [], F(), j.current = {
+	}, re = (t) => {
+		let n = p.current, r = fo(e.path), i = M.current.length ? L() : 1 - t;
+		M.current.forEach((e) => e.cancel()), M.current = [], I(), N.current = {
 			from: i,
 			to: t
-		};
+		}, j(!1);
 		let a = !!r && !pe.matches && no(r.getBoundingClientRect());
 		a && (r.style.visibility = "hidden"), n.dataset.morph = "";
-		let o = a ? co(r, n, g.current, h.current, M.current) : [[n, lo]];
+		let o = a ? co(r, n, g.current, h.current, P.current) : [[n, lo]];
 		o.push([m.current, lo]);
 		let s = {
 			duration: R("--duration-long3"),
 			easing: de("--easing-spring"),
 			fill: "both"
-		}, c = A.current = o.map(([e, n]) => e.animate(ka(i, t, n), s));
+		}, c = M.current = o.map(([e, n]) => e.animate(ka(i, t, n), s));
 		c[0].finished.then(() => {
-			A.current === c && (t ? (c.forEach((e) => e.cancel()), A.current = [], F(), delete n.dataset.morph, ee.current()) : I());
+			M.current === c && (t ? (c.forEach((e) => e.cancel()), M.current = [], I(), delete n.dataset.morph, te.current(), j(!0)) : ne());
 		}, () => void 0);
 	};
 	(0, V.useLayoutEffect)(() => {
@@ -3354,20 +3354,20 @@ function mo({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 			});
 		};
 		return addEventListener("resize", a), () => {
-			P.current = !1, removeEventListener("resize", a), cancelAnimationFrame(i), t.style.overflow = r[0], n.style.overflow = r[1], t.style.scrollbarGutter = r[2];
+			F.current = !1, removeEventListener("resize", a), cancelAnimationFrame(i), t.style.overflow = r[0], n.style.overflow = r[1], t.style.scrollbarGutter = r[2];
 			let o = fo(e.path);
-			o && (o.style.visibility = ""), F();
+			o && (o.style.visibility = ""), I();
 		};
 	}, []), (0, V.useLayoutEffect)(() => {
-		_ && (N.current ? A.current.length && L(j.current.to) : (N.current = !0, p.current.querySelector(".gsheet-go")?.focus({ preventScroll: !0 }), L(1)));
+		_ && (ee.current ? M.current.length && re(N.current.to) : (ee.current = !0, re(1)));
 	}, [_]), (0, V.useLayoutEffect)(() => {
-		A.current.length && L(j.current.to);
+		A && p.current?.querySelector(".gsheet-go")?.focus({ preventScroll: !0 });
+	}, [A]), (0, V.useLayoutEffect)(() => {
+		M.current.length && re(N.current.to);
 	}, [C, y.length]), (0, V.useLayoutEffect)(() => {
-		if (!N.current) return;
-		let e = p.current;
-		r ? e.contains(document.activeElement) && document.activeElement.blur() : e.querySelector(".gsheet-go")?.focus({ preventScroll: !0 }), L(+!r);
+		ee.current && (r && p.current.contains(document.activeElement) && document.activeElement.blur(), re(+!r));
 	}, [r]);
-	let ne = n.status === "error" ? d(n.failure) : "";
+	let ie = n.status === "error" ? d(n.failure) : "";
 	return (0, hn.createPortal)(/* @__PURE__ */ (0, K.jsxs)("dialog", {
 		ref: f,
 		className: "gsheet-layer",
@@ -3392,6 +3392,7 @@ function mo({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 					e.preventDefault(), l();
 				} : void 0,
 				"data-cap": y.some((e) => e.label) || void 0,
+				"data-ready": A || void 0,
 				"data-veil": T,
 				"data-pointer": O || void 0,
 				onAnimationEnd: E,
@@ -3410,9 +3411,9 @@ function mo({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 								className: "gsheet-failed-t",
 								children: u("gallery.failed")
 							}),
-							ne && /* @__PURE__ */ (0, K.jsx)("span", {
+							ie && /* @__PURE__ */ (0, K.jsx)("span", {
 								className: "gsheet-failed-why",
-								children: ne
+								children: ie
 							})
 						]
 					}),
@@ -3449,6 +3450,7 @@ function mo({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 					}),
 					/* @__PURE__ */ (0, K.jsxs)("div", {
 						className: "gsheet-body",
+						inert: !A,
 						children: [
 							/* @__PURE__ */ (0, K.jsxs)("span", {
 								className: "gsheet-head",
@@ -3487,6 +3489,7 @@ function mo({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 					/* @__PURE__ */ (0, K.jsx)("button", {
 						className: "icon-btn gsheet-x",
 						type: "button",
+						inert: !A,
 						onClick: a,
 						"aria-label": u("gallery.sheet.close"),
 						"data-tip": u("gallery.sheet.close"),
@@ -6476,7 +6479,7 @@ ra(Xc, Yc, {
 	closeSheet: qe,
 	sheetOpen: Xe,
 	openSheetFile: () => {
-		Be().sheet?.closing || document.querySelector(".gsheet-go")?.click();
+		document.querySelector(".gsheet[data-ready] .gsheet-go")?.click();
 	}
 });
 var Zc = Hc({

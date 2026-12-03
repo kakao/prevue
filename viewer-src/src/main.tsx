@@ -6,7 +6,7 @@ import { closeDirPop } from './components/ProjectHeader';
 import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
 import { openQuickOpen, previewFilesChanged } from './components/QuickOpen';
-import { closeSheet, currentLayer, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen } from './gallery/layer';
+import { closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen } from './gallery/layer';
 import { helpOpen, toggleHelp } from './components/ShortcutHelp';
 import { drawScreens, startViewer } from './session';
 import { installShortcuts, shortcutTable, type ShortcutActions } from './shortcuts';
@@ -44,7 +44,7 @@ installShortcuts(shortcuts, actions, {
   closeCard,
   closeSheet,
   sheetOpen,
-  openSheetFile: () => { if (!currentLayer().sheet?.closing) document.querySelector<HTMLElement>('.gsheet-go')?.click(); },
+  openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
 });
 const viewer = createViewerRoot({ afterCommit: renderScreens, messages: { phrase, daemonText }, hosts: findHosts(), shortcuts,
   board: { open: enterFocus, point: pointCard }, workspace: workspaceActions, dock: workspace.dock, point: pointActions });

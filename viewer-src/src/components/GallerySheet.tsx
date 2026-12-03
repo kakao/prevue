@@ -153,6 +153,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
   const count = view.status === 'done' ? view.sheets : 0;
   const [veil, settle, clearVeil] = useVeil(true, ready);
   const [pointer, setPointer] = useState(!byKey);
+  const [active, setActive] = useState(false);
   const runs = useRef<Animation[]>([]);
   const span = useRef({ from: 0, to: 1 });
   const hidden = useRef<HTMLElement[]>([]);
@@ -185,6 +186,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
     runs.current = [];
     tidy();
     span.current = { from, to };
+    setActive(false);
     const morph = !!c && !reduced.matches && onScreen(c.getBoundingClientRect());
     if (morph) c.style.visibility = 'hidden';
     el.dataset.morph = '';
@@ -200,6 +202,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
       tidy();
       delete el.dataset.morph;
       settled.current();
+      setActive(true);
     }, () => undefined);
   };
 
@@ -228,20 +231,16 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
     if (!place) return;
     if (started.current) { if (runs.current.length) run(span.current.to); return; }
     started.current = true;
-    sheet.current!.querySelector<HTMLElement>('.gsheet-go')?.focus({ preventScroll: true });
     run(1);
   }, [place]);
+
+  useLayoutEffect(() => { if (active) sheet.current?.querySelector<HTMLElement>('.gsheet-go')?.focus({ preventScroll: true }); }, [active]);
 
   useLayoutEffect(() => { if (runs.current.length) run(span.current.to); }, [ready, slots.length]);
 
   useLayoutEffect(() => {
     if (!started.current) return;
-    const el = sheet.current!;
-    if (closing) {
-      if (el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    } else {
-      el.querySelector<HTMLElement>('.gsheet-go')?.focus({ preventScroll: true });
-    }
+    if (closing && sheet.current!.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     run(closing ? 0 : 1);
   }, [closing]);
 
@@ -249,7 +248,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
   return createPortal(<dialog ref={layer} className="gsheet-layer" aria-label={text.file} onCancel={e => { e.preventDefault(); onClose(); }}>
     <div ref={scrim} className="gsheet-scrim" onClick={onClose} />
     <span ref={shadow} className="gsheet-shade" />
-    <section ref={sheet} className={closing ? 'gsheet closing' : 'gsheet'} onPointerDown={closing ? e => { e.preventDefault(); onReopen(); } : undefined} data-cap={slots.some(s => s.label) || undefined} data-veil={veil} data-pointer={pointer || undefined} onAnimationEnd={settle}
+    <section ref={sheet} className={closing ? 'gsheet closing' : 'gsheet'} onPointerDown={closing ? e => { e.preventDefault(); onReopen(); } : undefined} data-cap={slots.some(s => s.label) || undefined} data-ready={active || undefined} data-veil={veil} data-pointer={pointer || undefined} onAnimationEnd={settle}
       style={place ?? { visibility: 'hidden' }} onKeyDown={e => { setPointer(false); cycleFocus(e); }}>
       <span className="gsheet-shell" />
       <span className="gsheet-mediabg" />
@@ -262,7 +261,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
             <img src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
           {s.label && <span className="gsheet-cap">{s.label}</span>}</span>; })}
       </div>
-      <div className="gsheet-body">
+      <div className="gsheet-body" inert={!active}>
         <span className="gsheet-head">
           <FileName className="gsheet-file" title={text.title} file={text.file} />
           {count > 1 && <span className="gsheet-n">{phrase('board.count', { n: count })}</span>}
@@ -271,7 +270,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
         {text.pkg && <span className="gsheet-loc">{text.mod && <><b className="gsheet-mod">{text.mod}</b>{' '}</>}{text.pkg}</span>}
         <span className="gsheet-foot"><button className="gsheet-go" type="button" onClick={onOpen}><span>{phrase('gallery.sheet.open')}</span><Arrow /></button></span>
       </div>
-      <button className="icon-btn gsheet-x" type="button" onClick={onClose} aria-label={phrase('gallery.sheet.close')} data-tip={phrase('gallery.sheet.close')}><Close /></button>
+      <button className="icon-btn gsheet-x" type="button" inert={!active} onClick={onClose} aria-label={phrase('gallery.sheet.close')} data-tip={phrase('gallery.sheet.close')}><Close /></button>
     </section>
     <div ref={fly} className="gsheet-fly" aria-hidden="true" />
   </dialog>, document.body);
