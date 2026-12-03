@@ -6,6 +6,7 @@ import { hideReactKeys, useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
 import { QuickOpenButton } from './QuickOpen';
+import { FileIcon } from './FileIcon';
 import { fit, fontOf, measure } from './fit';
 import { closeGallery } from '../gallery/layer';
 
@@ -16,7 +17,10 @@ const SHARED_ONCE = 'prevue.sharedOnce';
 const isShared = (sourceSet: string | null | undefined) => Boolean(sourceSet && !sourceSet.startsWith('android'));
 const NONE: Tab[] = [];
 
-// 좁은 창(≤640px)의 서랍 — 레일이 보드를 밀지 않고 헤더 단추로 떠오른다. 폭은 넓은 창과 같아 아래 줄임 규칙이 그대로다.
+let lastInput: 'key' | 'pointer' = 'pointer';
+addEventListener('keydown', () => { lastInput = 'key'; }, true);
+addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
+
 // 지금 파일이 바뀌면(줄 · 빠른 열기 · 단축키 어느 길이든) · 파일 열기 · 덮개 · Esc · 창을 넓히면 닫힌다.
 const narrow = matchMedia('(max-width: 640px)');
 let setDrawer = (_open: boolean) => {};
@@ -67,16 +71,16 @@ function layout(rail: HTMLElement, list: HTMLElement, force = false) {
   });
 }
 
-function RailRow({ tab, leaving, enter, onGone, observe }: {
+function RailRow({ tab, leaving, enter, onGone, observe, onPress }: {
   tab: Tab;
   leaving: boolean;
   enter: boolean;
   onGone: (key: string) => void;
   observe: (el: HTMLElement | null, on: boolean) => void;
+  onPress: (key: string, row: HTMLElement) => void;
 }) {
   const { phrase } = useMessages();
   const row = useRef<HTMLDivElement>(null);
-  // 새 줄은 높이 0에서 자란다. 아래 줄은 그만큼 밀린다 — 둘 다 같은 전환이라 따로 FLIP 할 것이 없다.
   const [entering, setEntering] = useState(enter);
   useLayoutEffect(() => {
     const el = row.current!;
@@ -91,9 +95,9 @@ function RailRow({ tab, leaving, enter, onGone, observe }: {
     if (!leaving) return;
     const el = row.current!;
     if (reduced.matches || document.hidden) { onGone(tab.key); return; }
-    const drop = (e?: TransitionEvent) => { if (!e || e.target === el) onGone(tab.key); };
+    const drop = (e?: TransitionEvent) => { if (!e || (e.target === el && e.propertyName === 'height')) onGone(tab.key); };
     el.addEventListener('transitionend', drop);
-    const timer = setTimeout(drop, 500);   // 탭이 뒤에 있으면 전환이 멈춘다
+    const timer = setTimeout(drop, motionMs('--duration-medium1') + 200);
     return () => { el.removeEventListener('transitionend', drop); clearTimeout(timer); };
   }, [leaving]);
 
@@ -102,9 +106,11 @@ function RailRow({ tab, leaving, enter, onGone, observe }: {
   return <div ref={row} role="tab" data-key={tab.key} data-name={tab.name} aria-selected={tab.active}
     className={['rt', tab.active && 'active', tab.stale && 'stale', entering && 'entering', leaving && 'leaving'].filter(Boolean).join(' ')}
     data-tip={shared ? tab.title + '\n' + phrase('tabs.sharedTip') : tab.title}
+    onPointerDown={e => { if (e.button === 0 && !(e.target as Element).closest('.rt-x')) onPress(tab.key, e.currentTarget); }}
     onClick={() => { if (tab.active) { closeRailDrawer(); closeGallery(); } else post('/viewer/tab', { key: tab.key }); }}
     // 가운데 단추로 닫기 — 브라우저 탭과 같은 손버릇
     onAuxClick={e => { if (e.button === 1) { e.preventDefault(); close(); } }}>
+    <FileIcon shared={shared} />
     <span className="rt-name" />
     <span className="rt-mod">{((tab.dim || '') + (tab.module ? ' · ' + tab.module : '')).replace(/^\s*·\s*/, '')}</span>
     <button type="button" className="rt-x" tabIndex={-1} aria-label={phrase('tabs.close')} onClick={e => { e.stopPropagation(); close(); }}>
@@ -122,11 +128,11 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   const [empty, setEmpty] = useState<HTMLElement | null>(null);
   const railEl = hosts?.rail ?? rail, emptyEl = hosts?.empty ?? empty;
   const glider = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement | null>(null);
+  listRef.current = list;
   const current = tabs ?? NONE;
-  // 작업 공간(D-57 · D-99)에서는 레일이 접힌다 — 헤더가 한 줄 내비게이션 바가 되고, 돌아갈 탭은 뒤로 버튼이 이름으로 갖는다.
   const on = screen !== 'focus';
 
-  // 닫힌 줄은 접히는 동안 남는다. 옮겨 놓인 줄 뒤에 선다.
   // 상태마다 새 배열이 오므로 줄이 실제로 빠지거나 돌아왔을 때만 다시 그린다.
   const seen = useRef(current);
   const [leaving, setLeaving] = useState<Tab[]>([]);
@@ -137,30 +143,38 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     seen.current = current;
   }
   const gone = (key: string) => setLeaving(rows => rows.filter(t => t.key !== key));
+  const order = useRef<string[]>([]);
 
   // 접고 펴는 것은 단번에 한다 — 화면 전환이 새 화면을 찍는 순간 레이아웃이 끝나 있어야 커지는 그림의 목적지가 움직이지 않는다.
   const shown = useRef(false), activeKey = useRef<string | null>(null);
   const enter = shown.current && on && !reduced.matches && !document.hidden;
 
-  /**
-   * 바탕을 지금 줄 밑으로. 줄을 옮긴 때만 미끄러지고, 높이가 바뀌는 동안(열고 닫기)은 그대로 따라간다.
-   * 늘어나거나 출렁이지 않는다 — 시간 · 이징은 tokens.css 의 것을 읽는다.
-   */
   const glide = useRef({ y: 0, stretch: null as Animation | null, sliding: false });
+  const pending = useRef<{ key: string; timer: ReturnType<typeof setTimeout> | 0 } | null>(null);
   const move = (slide: boolean) => {
     const g = glider.current, state = glide.current;
     if (!g || !list) return;
-    const el = galleryRef.current ? null : list.querySelector<HTMLElement>('.rt.active:not(.leaving)');
+    const key = pending.current?.key;
+    const el = galleryRef.current ? null
+      : (key && list.querySelector<HTMLElement>(`.rt[data-key="${CSS.escape(key)}"]:not(.leaving)`)) || list.querySelector<HTMLElement>('.rt.active:not(.leaving)');
     g.hidden = !el;
     if (!el) return;
-    const y = el.offsetTop;
-    if (slide && !reduced.matches && y !== state.y) {
+    let y = el.offsetTop, collapsing = false;
+    for (const l of list.querySelectorAll<HTMLElement>('.rt.leaving')) {
+      if (l.offsetTop >= el.offsetTop) continue;
+      y -= l.offsetHeight + (parseFloat(getComputedStyle(list).rowGap) || 0) + (parseFloat(getComputedStyle(l).marginBottom) || 0);
+      collapsing = true;
+    }
+    if (lastInput === 'key' && !pending.current) slide = false;
+    if ((slide || collapsing) && !reduced.matches && y !== state.y) {
+      const from = state.stretch ? new DOMMatrix(getComputedStyle(g).transform).m42 : state.y;
       state.stretch?.cancel();
       state.sliding = true;
-      const stretch = state.stretch = g.animate([{ transform: `translateY(${state.y}px)` }, { transform: `translateY(${y}px)` }],
-        { duration: motionMs('--duration-medium2'), easing: motionToken('--easing-standard') });
+      const stretch = state.stretch = g.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${y}px)` }],
+        collapsing && !slide ? { duration: motionMs('--duration-medium1'), easing: motionToken('--easing-standard') }
+          : { duration: motionMs('--duration-medium1'), easing: motionToken('--easing-spring') });
       stretch.finished.then(() => { state.stretch = null; state.sliding = false; }, () => {});
-    } else if (state.stretch && !slide) { state.stretch.cancel(); state.stretch = null; state.sliding = false; }
+    } else if (state.stretch && !slide && !collapsing) { state.stretch.cancel(); state.stretch = null; state.sliding = false; }
     state.y = y;
     g.style.transform = `translateY(${y}px)`;
   };
@@ -168,8 +182,29 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
   galleryRef.current = gallery;
   const moveRef = useRef(move);
   moveRef.current = move;
-  // 줄 높이가 움직이는 동안(열고 닫기) 바탕이 따라간다. 미끄러지는 중이면 그 전환을 끊지 않고 새 자리로 다시 겨눈다.
-  const [observer] = useState(() => new ResizeObserver(() => moveRef.current(glide.current.sliding)));
+  const clearPending = (back: boolean) => {
+    const p = pending.current;
+    if (!p) return;
+    if (p.timer) clearTimeout(p.timer);
+    pending.current = null;
+    if (back) moveRef.current(true);
+  };
+  const onPress = (key: string, row: HTMLElement) => {
+    if (row.classList.contains('active')) return;
+    clearPending(false);
+    pending.current = { key, timer: 0 };
+    moveRef.current(true);
+    const up = (e: PointerEvent) => {
+      removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      const p = pending.current;
+      if (!p || p.key !== key) return;
+      if (e.type === 'pointercancel' || !row.contains(e.target as Node)) { clearPending(true); return; }
+      p.timer = setTimeout(() => clearPending(true), 2000);
+    };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  };
+  useEffect(() => () => clearPending(false), []);
+  const [observer] = useState(() => new ResizeObserver(() => { if (!listRef.current?.querySelector('.rt.leaving')) moveRef.current(glide.current.sliding); }));
   const observe = (el: HTMLElement | null, on: boolean) => { if (el) { if (on) observer.observe(el); else observer.unobserve(el); } };
   useEffect(() => () => observer.disconnect(), [observer]);
   useEffect(() => {
@@ -210,22 +245,33 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     const key = active?.key ?? null;
     const moved = shown.current && on && key !== activeKey.current && activeKey.current !== null;
     if (moved) closeRailDrawer();
+    const p = pending.current;
+    const settled = !!p && (p.key === key || moved || !tabs.some(t => t.key === p.key));
+    if (settled) clearPending(false);
     activeKey.current = key;
     shown.current = on;
-    move(moved);
+    move(moved || settled);
   }, [tabs, screen, gallery, railEl, list, emptyEl]);
+  useLayoutEffect(() => { moveRef.current(glide.current.sliding); }, [leaving.length]);
 
-  const rows = [...current.map(t => ({ tab: t, leaving: false })), ...leaving.map(t => ({ tab: t, leaving: true }))];
+  const rows = current.map(t => ({ tab: t, leaving: false }));
+  for (const t of leaving) {
+    const prev = order.current.slice(0, Math.max(0, order.current.indexOf(t.key))).reverse().find(k => rows.some(r => r.tab.key === k));
+    rows.splice(prev ? rows.findIndex(r => r.tab.key === prev) + 1 : 0, 0, { tab: t, leaving: true });
+  }
+  const drawn = rows.map(r => r.tab.key);
+  // 그리다 버린 렌더(위의 setLeaving)의 순서로 덮지 않게 커밋한 뒤에 적는다 — 덮으면 떠나는 줄이 맨 위로 옮겨 접힌다.
+  useLayoutEffect(() => { order.current = drawn; });
   const body = <>
     <div className="rail-glider instant" id="railGlider" ref={glider} hidden />
     {/* enter 는 처음 그려지는 줄만 읽는다 — 이미 있는 줄은 그대로다. */}
-    {rows.map(({ tab, leaving }) => <RailRow key={tab.key} tab={tab} leaving={leaving} enter={enter} onGone={gone} observe={observe} />)}
+    {rows.map(({ tab, leaving }) => <RailRow key={tab.key} tab={tab} leaving={leaving} enter={enter} onGone={gone} observe={observe} onPress={onPress} />)}
   </>;
   if (hosts) return <>{place(body, () => null)}<QuickOpenButton host={hosts.open} /></>;
   return <nav className="rail" id="rail" ref={setRail} aria-label={phrase('rail.title')}>
+    <QuickOpenButton />
     <h4 className="rail-h">{phrase('rail.title')}</h4>
     {place(body, (ref, children) => <div className="rail-list" id="railList" ref={ref} role="tablist" aria-orientation="vertical">{children}</div>)}
     <p className="rail-empty" id="railEmpty" ref={setEmpty} hidden>{phrase('rail.empty')}</p>
-    <QuickOpenButton />
   </nav>;
 }

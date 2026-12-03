@@ -1,10 +1,10 @@
-/* 값은 tokens.css 한 곳에 있고 여기는 역할 이름만 쓴다. 크롬은 무채색이고 색은 사건(pick · live)과 문제(error · warning · success)에만 둔다(D-93).
-   프리뷰 그림이 주인공이라 크롬은 블러 · 유리 없이 불투명한 면 · 선 · 그림자 단계로 가른다. */
+/* 값은 tokens.css 한 곳에 있고 여기는 역할 이름만 쓴다. 크롬은 무채색이고 색은 사건(pick · live)과 문제(error · warning · success)에만 둔다(D-93). */
 /* 캡슐 자리는 토큰의 합이다 — 등록해 두면 계산된 값이 px 로 풀려 workspace/focus.ts 가 읽는다. */
 @property --cap-room { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --chrome-top { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 :root {
-  /* 아래 구분선 1px 를 더해 52 — 헤더 시안(layout/header.html 안 C)과 같은 높이다. */
-  --bar-h: 51px;
+  --chrome-top: calc(var(--control-xlarge) + var(--space-12));
   --qo-w: 640px;
   --gallery-card-min: 240px;
   --gallery-cols-max: 4;
@@ -13,7 +13,6 @@
   --gallery-wide-w: 86%;
   --gallery-stale: .45;
   --gallery-tilt: 2deg;
-  /* 열린 파일 레일(D-98). 펴지면 본문 · 낡음 띠 · 캡슐이 그만큼 비킨다. 작업 공간에서는 접혀 0 이다. */
   --rail-w: 0px;
   --rail-size: 200px;   /* 레일 자체의 폭 — 좁은 창에서는 본문을 밀지 않고(--rail-w 0) 이 폭 그대로 서랍으로 뜬다 */
   /* 본문 좌우 여백. 낡음 띠 글자도 이 선에서 시작한다 — 둘이 따로 값을 가지면 좁은 창에서 어긋난다. */
@@ -47,22 +46,24 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
-.bar { position: sticky; top: 0; z-index: var(--layer-bar); background: var(--surface); border-bottom: 1px solid var(--outline-variant); }
-.bar-row { height: var(--bar-h); display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-16); }
+.bar { position: fixed; top: 0; left: var(--rail-w); right: 0; z-index: var(--layer-bar); pointer-events: none; background: linear-gradient(var(--surface) 75%, transparent);
+       --capsule-bg: var(--material-capsule); }
+body:is(.rail-drawer, :has(#qoCurtain.on)) .bar { background: none; }
+.bar-row { height: var(--chrome-top); display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-12); }
 .bar-l { display: flex; align-items: center; gap: var(--space-8); min-width: 0; flex: 1 1 auto; }
-.bar-r { display: flex; align-items: center; gap: var(--space-4); flex: 0 0 auto; }
+.bar-r { display: flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6); }
 .bar-r > * { position: relative; z-index: 1; }
-/* 워드마크(D-60) — 메뉴 막대의 앱 이름처럼 맨 왼쪽. 단색이고 앱 이름(title-small --on-surface)보다 작고 옅다 — 주인공은 대상 앱이다. */
-.brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-6); color: var(--on-surface-variant); cursor: default; user-select: none; }
+.bar-r .status { background: transparent; }
+.bar-r .icon-btn { border-radius: var(--corner-full); }
+
+.brand { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-6); margin: auto var(--space-8) var(--space-4); padding-top: var(--space-12);
+         color: var(--on-surface-variant); cursor: default; user-select: none; }
 .brand svg { width: var(--icon-medium); height: var(--icon-medium); }
-.brand-name { font: var(--type-label-large); }
-.brand-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 var(--space-4); background: var(--outline-variant); }
-/* 앱 록업(B1 · B4) — 아이콘 32px 하나에 제목 · 부제 두 줄. 이 줄에서 색이 있는 것은 이 아이콘뿐이다.
-   프로젝트가 Android 인지 KMP 인지는 배지로 말하지 않는다(D-133) — 개발자에게 새 정보가 아니다. */
-.app { position: relative; min-width: 0; display: flex; align-items: center; gap: var(--space-12); }
+.brand-name { font: var(--type-label-medium); }
+.app { position: relative; flex: 0 0 auto; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-4) var(--space-4) var(--space-12); }
 /* 런처 아이콘 · 이니셜 타일은 같은 squircle(반경 22.5%) — Prevue 아이콘과 같은 문법이다. 원본은 마스크 전의 정사각형이다. */
 /* 그림 시작 — 앱 아이콘 · 이니셜 타일. 반경이 아이콘 문법이라 날값 린트가 색만 본다(D-97) */
-.app-icon, .app-tile { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 7.2px; box-shadow: 0 0 0 1px var(--outline-variant), var(--elevation-1); }
+.app-icon, .app-tile { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 6.3px; box-shadow: 0 0 0 1px var(--outline-variant), var(--elevation-1); }
 .app-tile { display: grid; place-items: center; color: var(--on-avatar); font: var(--type-title-small); }
 /* 그림 끝 */
 .app-t { min-width: 0; display: flex; flex-direction: column; }
@@ -70,7 +71,7 @@ button { font: inherit; color: inherit; }
 /* 부제 — 어느 폴더 · 브랜치 · 모듈 · (KMP 면 소스 세트) · 변형인지. 워크트리를 나란히 띄우면 앱 이름이 같아 이 줄이 구분점이다.
    칩이 아니라 글자다(D-60) — 툴바 오른쪽이 이미 알약이라 왼쪽까지 알약이면 누를 것과 읽을 것이 안 갈린다.
    누를 수 있는 칸(폴더 · 브랜치)만 올리면 옅은 바탕이 생긴다(Xcode 스킴 선택기). 모듈 · 변형은 바꿀 수 없어 반응하지 않는다. */
-.proj { min-width: 0; display: flex; align-items: center; gap: var(--space-2); font: var(--type-label-small); color: var(--on-surface-variant); white-space: nowrap; overflow: hidden;
+.proj { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); font: var(--type-label-small); color: var(--on-surface-variant); white-space: nowrap; overflow: hidden;
         font-variant-numeric: tabular-nums; }
 .pj { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: 16px; margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-4); border: 0; border-radius: var(--corner-small);
       background: transparent; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
@@ -79,9 +80,9 @@ button { font: inherit; color: inherit; }
 /* 바탕은 글자 바깥으로 나온다(음수 여백) — 글자는 제목과 한 세로선에 선다. */
 .pj-br svg { flex: 0 0 auto; width: var(--icon-small); height: var(--icon-small); }
 .pj-br span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pj-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.dir-pop { top: calc(100% + 6px); right: auto; max-width: min(460px, calc(100vw - 32px)); transform-origin: top left; }
-.dir-pop.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
+.pj-rest { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pop.dir-pop { position: fixed; z-index: var(--layer-popover); right: auto; max-width: min(460px, calc(100vw - 32px)); transform-origin: top left; }
+.pop.dir-pop.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 .dir-path { font: var(--type-code-small); color: var(--on-surface); user-select: text; }
 .dir-act { display: flex; gap: var(--space-8); margin-top: var(--space-8); }
 .dir-act button { height: var(--control-medium); padding: 0 var(--space-12); border: 0; border-radius: var(--corner-medium); background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-medium); cursor: pointer;
@@ -93,21 +94,17 @@ button { font: inherit; color: inherit; }
 
 .bar-row { position: relative; }
 .bar-l { position: relative; z-index: 1; }
-body.ws .app-t, body.ws .brand-name { display: none; }
-/* 여기서 .app 은 아이콘 하나뿐이다 — 줄어들면 아이콘이 칸 밖으로 넘쳐 뒤로 버튼을 덮는다. 줄이는 것은 뒤로 버튼의 파일 이름이다. */
-body.ws .app { flex-shrink: 0; }
-.back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-large); padding: 0 var(--space-12) 0 var(--space-6); border: 0; border-radius: var(--corner-medium);
-        background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
+.back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-xlarge); padding: 0 var(--space-12) 0 var(--space-8); border: 0; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
         transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
                     opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.back:hover { background: var(--state-hover); }
+
 .back svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 /* 이 장의 이름 두 줄(D-63) — 위 프리뷰 이름 14 굵게, 아래 함수 이름 12 회색(창 제목 + 부제). 이름이 없으면 함수 이름 한 줄.
    줄마다 따로 줄인다 — 한 줄로 이으면 34% 칸에서 긴 함수 이름이 이름을 밀어냈다. 바 높이(44)는 그대로다.
    자리와 폭은 WorkspaceHeader 의 fitTitle 이 양옆을 재서 준다(--ws-left · --ws-max) — 뒤로 버튼 · 알약을 덮지 않는다.
    .bar-l(z 1) 위에 둔다 — 아래에 깔리면 바의 빈 칸이 호버를 먹어 툴팁(FQN)이 뜨지 않았다. */
-.ws-title { position: absolute; left: var(--ws-left, 50%); top: 0; z-index: 1; height: var(--bar-h); max-width: var(--ws-max, 34%); transform: translateX(-50%);
+.ws-title { position: absolute; left: var(--ws-left, 50%); top: var(--space-6); z-index: 1; height: var(--control-xlarge); max-width: var(--ws-max, 34%); padding: 0 var(--space-16); transform: translateX(-50%);
             display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0;
             pointer-events: auto; cursor: default; }
 .ws-title > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -121,6 +118,9 @@ body.ws .app { flex-shrink: 0; }
    누름은 막지 않는다 — 헤더 칸은 자리가 바뀌지 않아, 보이기 전에 그 자리를 누르면 그 칸을 누른 것이다(패널은 칸이 들어오며 바뀐다). */
 .ws-title { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
 :is(.back, .ws-title).deco-off { opacity: 0 !important; }
+.bar :is(.bar-r, .rail-toggle, .back, .ws-title) { pointer-events: auto; border-radius: var(--corner-full); background: var(--capsule-bg);
+  box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-2); }
+.bar :is(.rail-toggle, .back):is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0), var(--capsule-bg); }
 @keyframes fade { from { opacity: 0; } }
 
 .status { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); height: var(--space-20); padding: 0 var(--space-8); border-radius: var(--corner-full);
@@ -203,7 +203,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .pn-sum-sil:empty { display: none; }
 .tb-chev { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); transition: rotate var(--duration-short4) var(--easing-standard); }
 .pn-fold.open .tb-chev { rotate: 180deg; }
-.pn-body { position: absolute; bottom: calc(100% + var(--space-12)); left: calc(var(--space-6) * -1); z-index: 2; width: var(--dock-menu-w); max-height: calc(100vh - var(--bar-h) - var(--dock-bottom) - var(--control-xlarge) - var(--space-40) - var(--space-4)); overflow-y: auto;
+.pn-body { position: absolute; bottom: calc(100% + var(--space-12)); left: calc(var(--space-6) * -1); z-index: 2; width: var(--dock-menu-w); max-height: calc(100vh - var(--chrome-top) - var(--dock-bottom) - var(--control-xlarge) - var(--space-40) - var(--space-4)); overflow-y: auto;
            padding: var(--space-4); border-radius: var(--corner-large); background: var(--surface-container); box-shadow: var(--elevation-3);
            opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: bottom left;
            transition: opacity var(--duration-short3) var(--easing-accelerate), transform var(--duration-short3) var(--easing-accelerate), visibility 0s linear var(--duration-short3); }
@@ -290,14 +290,13 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 /* 좁은 창(폭 640 아래) — 파일명이 밀려 사라지지 않게 오른쪽을 줄인다. 상태는 점만 남는다(시간은 호버 팝오버에 있다). */
 @media (max-width: 640px) {
   .bar-row { gap: var(--space-8); padding: 0 var(--space-8) 0 var(--space-12); }
-  .brand-name, .pj-rest { display: none; }   /* 워드마크 글자 · 모듈 · 변형보다 앱 이름 · 폴더 · 브랜치에 자리를 준다 */
   .status { padding: 0 var(--space-6); }
   .status .st-text { display: none; }
   .status .pop { right: -40px; }
-  .ws-title { position: static; transform: none; max-width: none; flex: 1 1 auto; min-width: 0; height: auto; align-items: flex-start; }
+  .ws-title { position: static; transform: none; max-width: none; flex: 1 1 auto; min-width: 0; align-items: flex-start; }
   body.ws .back span { display: none; }
-  body.ws .bar-l { flex: 0 0 auto; }   /* 아이콘 · ‹ 만 남아 줄 것이 없다 — 긴 제목이 칸을 다투면 제목이 말줄임으로 준다 */
-  body.ws .brand, body.ws .brand-sep { display: none; }   /* 워드마크 글리프보다 이 장의 이름 — 360 에서 제목이 0 이 되지 않게 */
+  body.ws .back { width: var(--control-xlarge); padding: 0; justify-content: center; }
+  body.ws .bar-l { flex: 0 0 auto; }
   :root { --board-pad: var(--space-12); }
 }
 
@@ -306,32 +305,44 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
             background: transparent; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
             transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--state-hover); }
+.bar .rail-toggle { width: var(--control-xlarge); height: var(--control-xlarge); }
 .icon-btn svg { width: var(--icon-medium); height: var(--icon-medium); }
-.bar .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; pointer-events: none;
+.bar .progress { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; pointer-events: none;
             opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
 .bar .progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; left: -30%;
                    background: linear-gradient(90deg, transparent, var(--outline), transparent); animation: sweep var(--duration-extra-long4) var(--easing-loop) infinite; }
 .bar.busy .progress { opacity: .85; }
 @keyframes sweep { to { left: 100%; } }
 
-body.rail-on { --rail-w: var(--rail-size); }
-.rail { position: fixed; top: calc(var(--bar-h) + 1px); left: 0; bottom: 0; z-index: var(--layer-rail); width: var(--rail-size); display: flex; flex-direction: column; gap: var(--space-2);
-        padding: var(--space-12) var(--space-8); overflow: hidden auto; scrollbar-width: none; background: var(--surface); border-right: 1px solid var(--outline-variant);
+body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
+.rail { position: fixed; top: var(--space-8); left: var(--space-8); bottom: var(--space-8); z-index: var(--layer-rail); width: var(--rail-size); display: flex; flex-direction: column; gap: var(--space-2);
+        padding: var(--space-12) var(--space-8); overflow: hidden auto; scrollbar-width: none;
+        background: var(--material-panel); border: 1px solid var(--material-edge); border-radius: var(--corner-large); box-shadow: var(--elevation-2);
         view-transition-name: rail; }
-.rail-h { margin: 0 var(--space-8) var(--space-6); color: var(--on-surface-variant); font: var(--type-label-medium); }
+.rail-h { margin: var(--space-8) var(--space-8) var(--space-4); color: var(--on-surface-variant); font: var(--type-label-medium); }
 .rail-list { position: relative; display: flex; flex-direction: column; gap: var(--space-2); }
 .rail-empty { margin: 0; padding: 0 var(--space-8); color: var(--on-surface-variant); font: var(--type-body-small); }
 .rail-glider { position: absolute; left: 0; right: 0; top: 0; height: var(--control-medium); border-radius: var(--corner-medium); pointer-events: none;
                background: var(--primary-container); transition: transform var(--duration-medium2) var(--easing-standard); }
 .rail-glider.instant { transition: none; }
 .rt { position: relative; z-index: 1; flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); height: var(--control-medium); padding: 0 var(--space-8);
-      border-radius: var(--corner-medium); overflow: hidden; color: var(--on-surface); font: var(--type-body-medium); white-space: nowrap; cursor: default; user-select: none;
-      transition: height var(--duration-medium2) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard), background var(--duration-short3) var(--easing-standard); }
+      border-radius: var(--corner-medium); overflow: hidden; color: var(--on-surface); font: var(--type-body-medium); letter-spacing: var(--tracking-tight); white-space: nowrap; cursor: default; user-select: none;
+      transition: height var(--duration-medium2) var(--easing-spring), margin-bottom var(--duration-medium2) var(--easing-spring),
+                  opacity var(--duration-short4) var(--easing-standard) var(--duration-short2), translate var(--duration-short4) var(--easing-decelerate) var(--duration-short2),
+                  background var(--duration-short3) var(--easing-standard); }
 .rt:hover { background: var(--state-hover); }
-.rt:active:not(:has(.rt-x:active)) { background: var(--state-pressed); }
+.rt:active:not(:has(.rt-x:active)) { background: var(--state-pressed);
+  transition: height var(--duration-medium2) var(--easing-spring), margin-bottom var(--duration-medium2) var(--easing-spring), opacity var(--duration-short4) var(--easing-standard),
+              translate var(--duration-short4) var(--easing-decelerate); }
+.rail-list:has(.rt.leaving) .rt:not(.leaving):hover { background: transparent; }
+.rt-ic { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); }
+:is(.rt.active, .rail-all.on) .rt-ic { color: var(--on-surface); }
+/* 그림 시작 — KMP 표식. 공식 단색판의 색 그대로라 크롬 역할 색으로 칠하지 않는다(D-134) */
+.rt-ic .mk-kmp { color: var(--art-kmp); }
+/* 그림 끝 */
 /* 이름은 남은 칸을 다 갖고(바탕 폭 0 에서 시작) 그 칸에서 FileRail 이 꼬리를 남기고 가운데를 줄인다. 모듈 폭은 FileRail 이 이름이 남긴 만큼 준다. */
 .rt-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
-.rt-mod { flex: 0 0 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--on-surface-variant); font: var(--type-label-small); }
+.rt-mod { flex: 0 0 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--on-surface-variant); font: var(--type-label-small); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .rt-mod:empty { display: none; }
 /* 오른쪽 한 칸을 낡음 점과 × 가 나눠 쓴다. 칸은 늘 있어 올려도 이름 칸이 안 바뀐다. 낡음은 오류가 아니라 회색이다. */
 .rt-x { position: relative; flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center; padding: 0;
@@ -343,33 +354,55 @@ body.rail-on { --rail-w: var(--rail-size); }
 .rt:hover .rt-x::before { opacity: 0; }
 .rt:hover .rt-x svg, .rt-x:focus-visible svg { opacity: 1; }
 .rt-x:hover { background: var(--state-hover); color: var(--on-surface); }
-.rt.entering, .rt.leaving { height: 0; opacity: 0; }
-.rt.leaving { pointer-events: none; }
-.rail-open { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-medium); margin-top: var(--space-4); padding: 0 var(--space-8);
-             border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-body-medium); white-space: nowrap; text-align: left; cursor: pointer;
+.rt.entering, .rt.leaving { height: 0; opacity: 0; margin-bottom: calc(var(--space-2) * -1); }
+.rt.entering { translate: 0 calc(var(--space-4) * -1); }
+.rt.leaving { pointer-events: none;
+  transition: height var(--duration-medium1) var(--easing-standard), margin-bottom var(--duration-medium1) var(--easing-standard), opacity var(--duration-short3) var(--easing-standard),
+              background var(--duration-short3) var(--easing-standard); }
+.rail-open { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-medium); margin-bottom: var(--space-12); padding: 0 var(--space-8);
+             border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-body-medium); letter-spacing: var(--tracking-tight); white-space: nowrap; text-align: left; cursor: pointer;
              transition: background var(--duration-short3) var(--easing-standard); }
 .rail-open:hover, .rail-open[aria-expanded="true"] { background: var(--state-hover); }
 .rail-open-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rail-all { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-medium); margin-bottom: var(--space-12); padding: 0 var(--space-8);
-            border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-body-medium); white-space: nowrap; text-align: left; cursor: pointer;
+.rail-all { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: var(--control-medium); padding: 0 var(--space-8);
+            border: 0; border-radius: var(--corner-medium); background: transparent; color: var(--on-surface); font: var(--type-body-medium); letter-spacing: var(--tracking-tight); white-space: nowrap; text-align: left; cursor: pointer;
             transition: background var(--duration-short3) var(--easing-standard); }
 .rail-all:hover { background: var(--state-hover); }
 .rail-all.on { background: var(--primary-container); }
+@media not ((hover: hover) and (pointer: fine)) {
+  .rt:hover, .rail-open:hover, .rail-all:where(:not(.on)):hover { background: transparent; }
+}
 .rail-open:active, .rail-all:active { background: var(--state-pressed); }
 .rail-all.on:active { background: var(--primary-container); box-shadow: inset 0 0 0 100vmax var(--state-pressed); }
-.rail-all-n { color: var(--on-surface-variant); font: var(--type-label-small); }
+.rail-all-n { color: var(--on-surface-variant); font: var(--type-label-small); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .rail-all:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.rail-open kbd { display: inline; min-width: 0; height: auto; background: transparent; padding: 0 var(--space-4); border: 1px solid var(--outline-variant); border-radius: var(--corner-small); color: var(--on-surface-variant); font: var(--type-code-small); }
-/* 좁은 창(≤640px)에서는 레일이 보드를 밀지 않는다 — 360px 창에서 200px 를 먹으면 보드가 100px 남짓으로 줄어 묶음이 한 칸씩 쌓였다.
-   헤더 맨 왼쪽 단추가 같은 폭의 레일을 덮개와 함께 보드 위에 띄운다(서랍). 폭이 그대로라 줄임 규칙(FileRail layout, D-103)도 그대로다. */
+.rail-open kbd { display: inline; min-width: 0; height: auto; background: transparent; padding: 0 var(--space-4); border: 1px solid var(--outline-variant); border-radius: var(--corner-small); color: var(--on-surface-variant); font: var(--type-code-small); letter-spacing: 0; }
 .rail-toggle, .rail-scrim { display: none; }
 @media (max-width: 640px) {
   body.rail-on { --rail-w: 0px; }
   body.rail-on .rail-toggle { display: inline-grid; }
-  .rail { z-index: var(--layer-dock); visibility: hidden; transform: translateX(-100%); box-shadow: var(--elevation-3);
-          transition: transform var(--duration-medium2) var(--easing-standard), visibility 0s linear var(--duration-medium2); }
-  body.rail-drawer .rail { visibility: visible; transform: none; transition: transform var(--duration-medium2) var(--easing-standard); }
-  body.rail-drawer .rail-scrim { display: block; position: fixed; inset: calc(var(--bar-h) + 1px) 0 0 0; z-index: var(--layer-rail); background: var(--scrim); }
+  .rail { z-index: var(--layer-dock); padding-top: var(--chrome-top); visibility: hidden; transform: translateX(calc(-100% - var(--space-16))); box-shadow: var(--elevation-3);
+          -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur);
+          transition: transform var(--duration-medium1) var(--easing-drawer), visibility 0s linear var(--duration-medium1); }
+  body.rail-drawer .rail { visibility: visible; transform: none; transition: transform var(--duration-long1) var(--easing-drawer); }
+  body.rail-on .rail-scrim { display: block; position: fixed; inset: 0; z-index: var(--layer-rail); background: var(--scrim); opacity: 0; visibility: hidden; pointer-events: none;
+                             transition: opacity var(--duration-short4) var(--easing-standard), visibility 0s linear var(--duration-short4); }
+  body.rail-drawer .rail-scrim { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--duration-medium1) var(--easing-standard); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .rail { transform: none; opacity: 0; transition: opacity var(--duration-medium1) var(--easing-standard), visibility 0s linear var(--duration-medium1); }
+  body.rail-drawer .rail { opacity: 1; transition: opacity var(--duration-medium1) var(--easing-standard); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt.entering { translate: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .bar { --capsule-bg: var(--surface); }
+  .rail { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .rail { border-color: var(--outline); }
+  .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { box-shadow: 0 0 0 1px var(--outline), var(--elevation-2); }
 }
 /* 탭을 옮기면 보드는 엇갈려 바뀌고, 레일은 찍지 않고 살아 있는 채로 둔다 — 바탕이 미끄러지는 것이 보여야 한다. */
 ::view-transition-old(rail) { display: none; }
@@ -388,9 +421,8 @@ body.rail-on { --rail-w: var(--rail-size); }
 }
 
 /* 그림이 소스보다 옛것일 때. 띠는 이유를 말하고, 그림 자체가 달라져야 문구를 안 읽는 사람도 속지 않는다.
-   헤더 바로 아래에 붙는 평평한 띠다 — 보드 위에 뜬 카드가 아니다(구조 시안 보드 안 A). 글자는 보드 여백과 같은 선에서 시작한다.
    이유는 시안처럼 한 줄로 자르지 않고 줄을 바꾼다 — 컴파일 오류의 줄 · 이유가 뒤에 와서 잘리면 손쓸 곳이 안 보인다. */
-.stalebar { position: sticky; top: var(--bar-h); z-index: var(--layer-stale-band); width: calc(100% - var(--rail-w)); margin-left: auto; display: grid; grid-template-rows: 0fr;
+.stalebar { position: sticky; top: var(--chrome-top); z-index: var(--layer-stale-band); width: calc(100% - var(--rail-w)); margin-left: auto; display: grid; grid-template-rows: 0fr;
             transition: grid-template-rows var(--duration-medium2) var(--easing-standard); }
 .stalebar.on { grid-template-rows: 1fr; }
 .stalebar > .in { overflow: hidden; }
@@ -404,7 +436,7 @@ body.rail-on { --rail-w: var(--rail-size); }
 body.stale .stage img, body.stale .card .cstage img { opacity: .4; filter: grayscale(.6); }
 
 /* 레일 몫만 왼쪽에서 비킨다 — 오른쪽 끝에 붙인다. 한 장의 조작은 무대 위에 뜨는 독이라 본문 폭을 빼지 않는다(D-167) */
-main { position: relative; isolation: isolate; width: calc(100% - var(--rail-w)); margin-left: auto; padding: var(--space-20) var(--board-pad) calc(var(--cap-room) + var(--space-16)); }
+main { position: relative; isolation: isolate; width: calc(100% - var(--rail-w)); margin-left: auto; padding: var(--chrome-top) var(--board-pad) calc(var(--cap-room) + var(--space-16)); }
 /* 묶음 배율은 보드 폭에서 나온다(board.js) — 일반 스크롤바가 생겼다 사라지며 폭이 15px 흔들리면 배율이 따라 출렁인다(배율이 줄어
    보드가 짧아지면 스크롤바가 사라지고, 그러면 다시 넓어진다). 뿌리의 scrollbar-gutter 는 브라우저마다 잡히지 않아 스크롤 막대를 늘 둔다. */
 html { overflow-y: scroll; scrollbar-gutter: stable; }
@@ -415,8 +447,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 /* 묶음 안은 한 줄 — 같은 축척으로 나란히 놓여야 비교가 된다. 하한(0.25)에서도 넘치는 묶음만 줄을 바꾼다. */
 .group .board { display: flex; align-items: flex-start; gap: var(--space-24); }
 .group .board.spill { flex-wrap: wrap; }
-/* 묶음 머리는 상자가 아니라 섹션 제목이다. 툴바 아래에 붙어 있어 아래로 내려가도 어느 함수인지 잃지 않는다. */
-.ghead { position: sticky; top: var(--bar-h); z-index: 5; display: flex; align-items: baseline; gap: var(--space-8);
+.ghead { position: sticky; top: var(--chrome-top); z-index: 5; display: flex; align-items: baseline; gap: var(--space-8);
          margin: 0 calc(var(--space-8) * -1) var(--space-8); padding: var(--space-8); border-radius: var(--corner-medium);
          --fade: 70%; background: linear-gradient(var(--surface) var(--fade), transparent); }
 .ghead .gn { flex: 0 1 auto; font: var(--type-title-small); min-width: 0;
@@ -440,8 +471,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
           transition: box-shadow var(--duration-medium2) var(--easing-standard), outline-color var(--duration-short4) var(--easing-standard);
           outline: 2px solid transparent; outline-offset: 2px; }
 .card:hover .cstage { box-shadow: 0 0 0 1px var(--outline-emphasized); }
-/* 위 여백 = 헤더 + 붙어 있는 묶음 머리(머리 윗선에서 첫 카드까지 48px) — 키로 고른 카드가 머리 밑에 숨지 않는다. 모든 함수가 머리를 가진다(D-62). */
-.card { scroll-margin: calc(var(--bar-h) + var(--space-48) + var(--space-8)) 0 calc(var(--cap-room) + var(--space-16)); }
+.card { scroll-margin: calc(var(--chrome-top) + var(--space-48) + var(--space-8)) 0 calc(var(--cap-room) + var(--space-16)); }
 /* 고른 장(키보드 커서 · 다음에 열 카드) — 그림 둘레에 포커스 테와 같은 무채색 선(D-93). 커서는 데몬 focus(라이브 태스크가 걸린 장)에서
    시작하므로 보통 둘이 같다. 커서가 다른 데 가 있는 동안만 focus 가 옅은 점선으로 남는다. */
 .card.cursor .cstage { outline-color: var(--focus-ring); }
@@ -891,7 +921,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
   .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }
 }
 
-.qo-curtain { position: fixed; inset: calc(var(--bar-h) + 1px) 0 0 var(--rail-w); z-index: var(--layer-curtain); background: var(--scrim);
+.qo-curtain { position: fixed; inset: 0 0 0 var(--rail-w); z-index: var(--layer-curtain); background: var(--scrim);
               opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
 .qo-curtain.on { opacity: 1; }
 .qo-curtain:not(.on) { transition-duration: var(--duration-short4); pointer-events: none; }
@@ -943,7 +973,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
   .qo-mod { display: none; }
 }
 
-.build-notice { position: sticky; z-index: var(--layer-notice-band); top: var(--bar-h); translate: calc(var(--rail-w) / 2) 0; margin: var(--space-12) auto; width: fit-content; max-width: calc(100% - var(--rail-w) - 32px); padding: var(--space-12) var(--space-16); border-radius: var(--corner-large); background: var(--surface-container-high); color: var(--on-surface-variant); font: var(--type-body-small); text-align: center; }
+.build-notice { position: sticky; z-index: var(--layer-notice-band); top: var(--chrome-top); translate: calc(var(--rail-w) / 2) 0; margin: var(--space-12) auto; width: fit-content; max-width: calc(100% - var(--rail-w) - 32px); padding: var(--space-12) var(--space-16); border-radius: var(--corner-large); background: var(--surface-container-high); color: var(--on-surface-variant); font: var(--type-body-small); text-align: center; }
 
 .orientation-pick { position: relative; }
 .orientation-pick .zoom-menu { min-width: var(--dock-slider-w); }
@@ -952,3 +982,4 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 :is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {
   background: var(--state-pressed); scale: var(--motion-press-scale);
 }
+.bar :is(.rail-toggle, .back):active:not(:disabled) { background: linear-gradient(var(--state-pressed) 0 0), var(--capsule-bg); }
