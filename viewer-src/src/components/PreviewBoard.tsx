@@ -5,6 +5,7 @@ import { useHost } from '../host';
 import { useMessages, type Messages } from '../messages';
 import type { Board, Card } from '../state';
 import type { CardParts } from '../workspace/point';
+import { capOf, clipped, COL_MIN, fitScale, HEIGHT_CAP } from './board-scale';
 
 // 보드(FR-17) — 파일 하나의 프리뷰를 함수별로 묶은 카드. 카드는 정적 이미지이고 인터랙티브는 한 장에만 걸린다.
 // 함수 하나가 묶음 하나다(D-62) — 한 장뿐인 함수도 머리를 가져, 배율 · 장 수가 늘 같은 자리에 온다. 접지 않는다.
@@ -20,32 +21,10 @@ export type BoardHosts = { view: HTMLElement; cards: HTMLElement };
 const NO_MARKS: BoardMarks = { cursor: null, returned: null };
 const cardIn = (b: Board, i: number | null) => b.groups.flatMap(g => g.cards).find(c => c.index === i);
 
-/*
- * 묶음마다 배율 하나(D-62). 상한은 300/360 — 360dp 카드가 300px, 48dp 버튼이 40px 다. 그 배율로 한 줄에 안 들어가는 묶음만
- * 한 줄에 맞게 줄이되 0.25 아래로는 내리지 않고, 거기서도 넘치면 줄을 바꾼다. 한 함수의 변형 · 기기 세트는 같은 축척으로
- * 나란히 놓여야 비교가 된다 — 카드마다 칸에 맞추면 폰은 0.73배 · 버튼은 2.6배로 한 보드 안에서 축척이 16배 넘게 갈렸다(리뷰 5).
- * 묶음끼리는 배율이 다를 수 있어 줄인 묶음만 머리에 적는다. 창 폭으로 여기서 정한다 — 데몬 상태 · CLI 에는 없다(D-22).
- */
-const CAP = 300 / 360, FLOOR = .25;
-// 칸의 최소 폭 — 이름표(name= · 인터랙티브 버튼)가 놓일 자리. 100 을 넘기면 ForYouScreen 기기 다섯 장이 1440 창에서
-// 한 줄을 넘는다(0.25 × 411dp = 103px).
-const COL_MIN = 100;
 // 묶음의 최소 폭 — 머리(이름 · 배율 · 장 수)가 읽히는 폭. 이름은 말줄임이고 전체는 툴팁에 있다.
 const GROUP_MIN = 160;
 // 크기를 모르는 카드(그리기 전의 내용 크기 프리뷰)는 폰 한 장 자리다. 그림이 오면 데몬이 실은 크기로 다시 잰다.
 const PH_W = 360, PH_H = 640, PH_MIN_H = 120;
-
-/** 한 줄에 들어가는 가장 큰 배율. 줄 폭은 배율에 대해 단조 증가라 이분 탐색으로 찾는다. */
-export function fitScale(ws: number[], W: number, gap: number) {
-  const row = (s: number) => ws.reduce((a, w) => a + Math.max(w * s, COL_MIN), 0) + gap * (ws.length - 1);
-  if (row(CAP) <= W) return { s: CAP, w: row(CAP), wrap: false };
-  // 하한에서도 넘치면 줄을 바꾼다. 칸 최소 폭에 걸린 작은 장은 더 줄여도 칸이 그대로라 하한까지 줄일 까닭이 없다 —
-  // 줄 폭이 하한일 때와 같은 데까지만 줄인다(좁은 창에서 48dp 버튼 다섯이 12px 이 되지 않게).
-  if (row(FLOOR) > W) return { s: Math.min(CAP, ...ws.map(w => w * FLOOR >= COL_MIN ? FLOOR : COL_MIN / w)), w: W, wrap: true };
-  let lo = FLOOR, hi = CAP;
-  for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (row(m) <= W) lo = m; else hi = m; }
-  return { s: lo, w: row(lo), wrap: false };
-}
 
 // 이 뷰어가 본 카드의 dp 크기 — 파일 · previewId 마다(previewId 는 함수 이름이라 파일끼리 겹친다).
 const seenDp = new Map<string, [number, number]>();
@@ -82,23 +61,23 @@ function layoutGroups(cards: HTMLElement, b: Board, phrase: Messages['phrase']) 
     const d = els[gi];
     if (!d) return;
     const dims = dimsOf(b.file, g);
-    const { s, w, wrap } = fitScale(dims.map(x => x[0]), W, gap);
+    const cap = capOf(dims.map(x => x[1]));
+    const { s, w, wrap } = fitScale(dims.map(x => x[0]), W, gap, cap);
     d.style.width = wrap ? '100%' : Math.max(GROUP_MIN, w) + 'px';
     d.querySelector('.board')!.classList.toggle('spill', wrap);
-    // 줄였을 때만 적는다 — 상한 그대로면 숫자가 읽을 것을 늘리지 않는다. 밀도를 모르는 기기가 섞이면 짐작이라 ≈.
-    const sc = d.querySelector<HTMLElement>('.sc')!, cut = s < CAP - 1e-6, guess = g.cards.some(c => c.dpGuess);
+    const sc = d.querySelector<HTMLElement>('.sc')!, cut = s < cap - 1e-6, guess = g.cards.some(c => c.dpGuess);
     sc.hidden = !cut;
     sc.textContent = cut ? (guess ? '≈' : '') + Math.round(s * 100) + '%' : '';
     sc.dataset.tip = phrase('zoom.tip.real') + (guess ? ' · ' + phrase('board.scale.guess') : '');
     g.cards.forEach((c, i) => {
       const el = cards.querySelector<HTMLElement>(`.card[data-i="${c.index}"]`);
       if (!el) return;
-      const [dw, dh] = dims[i], col = Math.max(dw * s, COL_MIN);
+      const [dw, dh] = dims[i], col = Math.max(dw * s, COL_MIN), clip = clipped(dh, s);
       el.style.width = col + 'px';
-      // 폭만 준다 — 높이는 그림의 비로 따라와야 가리키기의 배율(scaleOf)이 가로세로 하나다. 비는 그림이 오기 전의 자리용.
+      el.querySelector('.cstage')!.classList.toggle('clip', clip);
       const img = el.querySelector<HTMLElement>('.cstage img')!;
       img.style.width = dw * s + 'px'; img.style.aspectRatio = `auto ${dw} / ${dh}`;
-      const ph = el.querySelector<HTMLElement>('.ph')!, h = Math.max(PH_MIN_H, dh * s);
+      const ph = el.querySelector<HTMLElement>('.ph')!, h = clip ? HEIGHT_CAP : Math.max(PH_MIN_H, dh * s);
       ph.style.width = col + 'px'; ph.style.height = h + 'px';
       // 실패 문장은 판에 드는 줄까지만 — 머리 "렌더 실패" 한 줄과 안쪽 여백을 뺀 높이를 줄 높이로 나눈다. 전체는 툴팁에 있다.
       ph.style.setProperty('--lines', String(Math.max(1, Math.floor((h - 55) / 16.7))));
