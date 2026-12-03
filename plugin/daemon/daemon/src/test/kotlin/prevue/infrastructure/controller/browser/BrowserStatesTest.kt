@@ -265,7 +265,7 @@ class BrowserStatesTest {
     @Test fun `저장의 첫 장 기준은 640줄에서 갈리고 큰 파일이면 첫 장 줄이 알린다`() {
         val save = ShowResult(Shot(out(spec("A"), ok = true), compile(900), 1400, "watch", 1), emptyMap(), saveToScreenMs = 1500)
         val st = status(board = board(card(0, "A")), last = save)
-        fun head(r: ShowResult) = build(shownAs(st, r)).timing.plain().single { it.head }
+        fun head(shown: ShowResult) = build(shownAs(st, shown)).timing.plain().single { it.head }
         assertEquals(TimingPart("First", 1500, true, "1.5s", head = true), head(save.copy(lines = 640)))
         assertEquals(TimingPart("First · large file, 641 lines", 1500, false, "1.5s", head = true), head(save.copy(lines = 641)))
         assertTrue(head(save.copy(saveToScreenMs = 2100, lines = 1801)).over)
