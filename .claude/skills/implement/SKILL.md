@@ -23,7 +23,7 @@ description: Prevue 저장소의 변경 작업 하나를 작업 워크트리에�
 - 합의한 성공 기준을 맞출 수 없거나, 범위를 바꿔야 할 때
 - `review` 스킬이 있는데 리뷰어를 띄울 수 없을 때
 - 대상 저장소의 Gradle을 돌려야 할 때(클래스패스 덤프) — 남의 빌드를 돌리는 일이라 알리고 승인받는다. 저장소 안 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/pearl-demo`, 공개 Maven만)는 도구의 일부라 승인 없이 돌린다
-- PR의 CI가 실패했을 때 — 외부 다운로드 일시 실패를 한 번 다시 돌리는 것은 빼고([tools/pr.md](tools/pr.md) "CI")
+- PR의 CI 실패가 이 PR 탓이라고 가려지지 않을 때(PR 밖 원인 · 판정 불가), 이 PR에서 CI 실패를 이미 한 번 고쳤는데 다시 실패했을 때 — 원인 판정과 근거를 보고한다. 외부 다운로드 일시 실패를 한 번 다시 돌리는 것과, 이 PR 탓인 실패를 한 번 고치는 것은 멈추지 않는다([tools/pr.md](tools/pr.md) "CI")
 
 ## 시작
 
@@ -128,7 +128,8 @@ python3 ~/.claude/skills/review/scripts/review_tier.py --range <merge-base SHA>.
 - **6 머지됐으면** 정리로 간다.
 - **7 닫혔으면** 멈추고 보고한다.
 - **8 변경 요청이면** 리뷰를 읽고 만들기로 돌아간다.
-- **1 · 2 · 3 · 4 · 9면** [tools/pr.md](tools/pr.md) "CI"의 같은 코드대로 한다.
+- **1 · 2면** 만들기로 돌아가 [tools/pr.md](tools/pr.md) "CI"의 같은 코드대로 한다 — 고치는 일은 만들기에서 하고 승인 진입 조건을 다시 거친다.
+- **3 · 4 · 9면** [tools/pr.md](tools/pr.md) "CI"의 같은 코드대로 한다.
 
 기다리는 사이 사용자 피드백(코드 리뷰, 직접 찾은 버그)이 오면 만들기로 돌아간다.
 
