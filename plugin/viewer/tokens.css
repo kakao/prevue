@@ -5,6 +5,13 @@
    라이트 · 다크는 역할 이름 안의 light-dark() 한 줄이 가른다 — 다크 값을 두 번 적지 않으려고.
    light-dark()는 쓰이는 자리에서 풀리므로 JS가 getComputedStyle로 역할 이름을 읽으면 풀리지 않은 글자가 온다. */
 
+@font-face {
+  font-family: "Pretendard";
+  src: url("fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 930;
+  font-display: block;
+}
+
 :root {
   /* 원시값 — 회색. 색기 없는 한 줄이라 라이트 · 다크가 같은 단계를 나눠 쓴다. */
   --gray-0: #000000;
@@ -46,8 +53,8 @@
   --green-light-60: #59a55b;
   --green-light-75: #90ca90;
 
-  /* 원시값 — 글자. 서체 파일은 싣지 않는다(D-95). */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", "Noto Sans KR", "Noto Sans", sans-serif;
+  /* 원시값 — 글자. */
+  --font-sans: "Pretendard", system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", "Noto Sans KR", "Noto Sans", sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --size-12: 12px;
   --size-13: 13px;

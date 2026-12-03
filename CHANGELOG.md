@@ -8,6 +8,7 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+- **The viewer now uses the Pretendard typeface**, bundled with the plugin, so text looks the same on macOS, Windows and Linux and works offline. Code stays in the system monospace font.
 - **The layer tree in the pointing card follows Astryx's tree rows.** Rows are taller with regular-weight text in the main colour, each level is indented 16px with a guide line, and hover and the chosen row fill the full row width. The card's tree area grows by 36px. The "All Previews" and "Open file" rows in the file rail no longer shrink when pressed.
 - The header status pill now follows the Astryx badge: a 20px light-grey pill with a small colored dot (green done, pulsing grey drawing, yellow over the time budget, red failed) instead of an outlined pill with ✓ / spinner / ! icons.
 - **Prevue now works in the Antigravity CLI (agy)** — install it with `agy plugin install https://github.com/kakao/prevue/tree/main/plugin` and call `/prevue:agy:prevue`. The plugin installs an MCP server for opening previews, waiting for a save and reading status; allow it with `mcp(prevue_cli/*)` so those run without agy's slow review of commands that leave the sandbox. A non-interactive run (`agy -p`) needs that rule.

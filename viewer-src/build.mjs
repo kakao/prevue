@@ -16,7 +16,7 @@ const runtimeDir = join(source, 'src/runtime/');
 const runtime = ['api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices'];
 const separate = id => id.startsWith(runtimeDir);
 const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
-const handWritten = name => name === 'tokens.css' || name === 'prevue.svg' || name.startsWith('strings/');
+const handWritten = name => name === 'tokens.css' || name === 'prevue.svg' || name.startsWith('strings/') || name.startsWith('fonts/');
 
 async function files(directory, prefix = '') {
   return (await Promise.all((await readdir(directory, { withFileTypes: true })).map(async entry => {

@@ -56,7 +56,7 @@ class ServerTest {
     @Test fun `정적 파일은 확장자로 Content-Type 을 고르고 산출물이 뷰어보다 먼저다`() {
         val viewer = File(fx.root, "viewer-static").apply { mkdirs() }
         val out = File(fx.root, "out-static").apply { mkdirs() }
-        for (n in listOf("index.html", "a.png", "a.json", "a.js", "a.css", "a.svg", "a.bin")) File(viewer, n).writeText(n)
+        for (n in listOf("index.html", "a.png", "a.json", "a.js", "a.css", "a.svg", "a.woff2", "a.bin")) File(viewer, n).writeText(n)
         File(out, "a.json").writeText("from out")
         val server = Server(SystemClocks.monotonic, HttpSeat(0, null, viewer, out), emptyList(), EmptyCoroutineContext, realDispatchers) {}
         server.start()
@@ -72,6 +72,7 @@ class ServerTest {
             assertEquals("text/javascript", get("/a.js").second)
             assertEquals("text/css", get("/a.css").second)
             assertEquals("image/svg+xml", get("/a.svg").second)
+            assertEquals("font/woff2", get("/a.woff2").second)
             assertEquals("application/octet-stream", get("/a.bin").second)
             assertEquals(404, get("/nope.html").first)
         } finally { runBlocking { server.stop() } }
