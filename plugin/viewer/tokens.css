@@ -179,6 +179,8 @@
   --material-panel: color-mix(in srgb, var(--surface) 62%, transparent);
   --material-capsule: color-mix(in srgb, var(--surface) 70%, transparent);
   --material-edge: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .1));
+  --material-menu: color-mix(in srgb, var(--surface-container) 88%, transparent);
+  --material-blur-thick: blur(20px) saturate(140%);
 
   --layer-notice-band: 9;
   --layer-morph: 14;

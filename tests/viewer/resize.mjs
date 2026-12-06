@@ -100,6 +100,20 @@ try {
     assert(near(offHover.a, hover) && near(onHover.a, hover), `두 칸 호버는 --state-hover: ${offHover.a} · ${onHover.a} · ${hover}`);
     const dot = await evaluate(`(()=>{const c=s=>getComputedStyle(document.querySelector(s),'::before').backgroundImage;return {on:c(${JSON.stringify(on)}),off:c(${JSON.stringify(off)})}})()`);
     assert(dot.on.includes("radial-gradient") && dot.off === "none", "고른 칸만 라디오 점을 가진다");
+    const dotSize = await evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(on)}),'::before').width`);
+    assert.equal(dotSize, await evaluate(tokenValue("width", "--icon-xlarge")), "크기 · 기기 메뉴의 라디오 점은 32px 줄에 맞춘 md 크기다");
+    const scroller = await evaluate(`(()=>{const b=getComputedStyle(document.querySelector('#pnBody')),p=getComputedStyle(document.querySelector('#pnPick'));return {body:b.overflowY,pick:p.overflowY,mask:p.maskImage||p.webkitMaskImage}})()`);
+    assert(scroller.body === "hidden" && scroller.pick === "auto" && scroller.mask.includes("gradient"), `목록이 판 안에서 스크롤되고 끝이 흐려진다: ${JSON.stringify(scroller)}`);
+    {
+      const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(off)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await settled(off, true);
+      await send("Input.dispatchMouseEvent", { type: "mousePressed", ...at, button: "left", clickCount: 1 });
+      const pressed = await shadeOf(off), pressedToken = alpha(await evaluate(tokenValue("background-color", "--state-pressed")));
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1, buttons: 1 });
+      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1, y: 1, button: "left", clickCount: 1 });
+      assert(near(pressed.a, pressedToken), `누르는 동안 줄은 --state-pressed 바탕이다: ${pressed.a} · ${pressedToken}`);
+      await openMenu();
+    }
     console.log(`통과 ${++checked}: 고른 칸은 라디오 점으로 보이고 두 칸 모두 호버에 반응한다(호버 ${onHover.a.toFixed(3)})`);
   }
   // 기기 묶음은 제품 라인(label 첫 단어)이고, 칸 이름은 그 묶음 이름을 되풀이하지 않는다 — 전체 이름은 툴팁이다.
