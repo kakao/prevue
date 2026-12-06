@@ -2,7 +2,7 @@ export type Rect = { left: number; top: number; width: number; height: number };
 export type Look = (p: number) => Keyframe;
 
 const SAMPLES = 12;
-const SWAP = { out: .5, inFrom: .4, inTo: .9, backFrom: .15, backTo: .5 };
+const SWAP = { out: .5, inFrom: .4, inTo: .9, backFrom: .15, backTo: .5, capFrom: .93, capTo: .99 };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const mix = (a: number, z: number, p: number) => a + (z - a) * p;
@@ -13,6 +13,7 @@ export const frames = (from: number, to: number, look: Look, samples = SAMPLES):
 export const shownAt = (from: number, to: number, eased: number | null | undefined) => clamp(mix(from, to, eased ?? 1));
 
 export const lit = (p: number) => clamp((p - SWAP.inFrom) / (SWAP.inTo - SWAP.inFrom));
+export const capLit = (p: number) => clamp((p - SWAP.capFrom) / (SWAP.capTo - SWAP.capFrom));
 export const gone = (p: number) => 1 - clamp(p / SWAP.out);
 export const backLit = (p: number) => clamp((p - SWAP.backFrom) / (SWAP.backTo - SWAP.backFrom));
 

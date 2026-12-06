@@ -283,6 +283,18 @@ try {
   await key('Escape');
   await until(sheetGone);
 
+  await click('#galleryView .gcard-slot:nth-child(5) .gcard-hit');
+  await until(`document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]').length===3`);
+  const capsOver = await evaluate(`(()=>{const as=document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)),end=as[0].effect.getComputedTiming().endTime,R=e=>e.getBoundingClientRect(),out=[];as.forEach(a=>a.pause());
+    const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+    for(let k=0;k<=40;k++){as.forEach(a=>{a.currentTime=end*k/40});const shots=[...document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]')].filter(b=>+getComputedStyle(b).opacity>.02).map(b=>R(b.querySelector('.gsheet-fly-frame')));
+      for(const c of document.querySelectorAll('.gsheet .gsheet-cap'))if(+getComputedStyle(c).opacity>.02&&shots.some(r=>hit(R(c),r)))out.push(k)}
+    as.forEach(a=>a.play());return [document.querySelectorAll('.gsheet .gsheet-cap').length,out]})()`);
+  ok(capsOver[0] === 2 && capsOver[1].length === 0, `가로 그림 시트가 열리는 동안 보이는 이름표가 날아오는 그림 밑에 깔리지 않는다 ${JSON.stringify(capsOver)}`);
+  await until(sheetReady);
+  await key('Escape');
+  await until(sheetGone);
+
   const openedBeforeClosing = opened.length;
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
   await until(sheetReady);

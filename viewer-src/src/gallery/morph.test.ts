@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backLit, frames, gone, leave, lit, plate, shot, shownAt, words } from './morph';
+import { backLit, capLit, frames, gone, leave, lit, plate, shot, shownAt, words } from './morph';
 
 const scaleOf = (transform: unknown) => (/scale\(([^,)]+)(?:,\s*([^)]+))?\)/.exec(String(transform)) ?? []).slice(1).filter(Boolean).map(Number);
 const translateOf = (transform: unknown) => (/translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(String(transform)) ?? []).slice(1).map(Number);
@@ -111,6 +111,11 @@ describe('걷힘 · 나타남', () => {
     expect([gone(0), gone(.5), gone(1)]).toEqual([1, 0, 0]);
     expect([lit(.4), lit(.9)]).toEqual([0, 1]);
     expect([backLit(.15), backLit(.5)]).toEqual([0, 1]);
+  });
+
+  it('그림 아래 이름표는 그림이 거의 자리 잡은 뒤에 나타난다', () => {
+    expect([capLit(.9), capLit(.93), capLit(.99), capLit(1)]).toEqual([0, 0, 1, 1]);
+    expect(capLit(.96)).toBeCloseTo(.5);
   });
 
   it('걷히는 것은 도착할 자리 쪽으로 옮겨 간다', () => {

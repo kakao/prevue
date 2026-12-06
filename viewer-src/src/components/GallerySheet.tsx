@@ -4,7 +4,7 @@ import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
 import { stale, stemOf } from '../gallery/cards';
-import { backLit, frames, leave, lit, plate, shot, shownAt, words, type Look, type Rect } from '../gallery/morph';
+import { backLit, capLit, frames, leave, lit, plate, shot, shownAt, words, type Look, type Rect } from '../gallery/morph';
 import type { CardImage, CardView } from '../gallery/queue';
 import { Alert, FileName, Names } from './GalleryParts';
 import { useVeil } from './Veil';
@@ -106,7 +106,8 @@ function build(card: HTMLElement, sheet: HTMLElement, layer: HTMLElement, shadow
     const r = rect(fail);
     out.push(away(layer, fail, { x: media.left + media.width / 2 - r.width / 2, y: media.top + media.height / 2 - r.height / 2 }));
   }
-  for (const el of sheet.querySelectorAll('.gsheet-cap, .gsheet-fns, .gsheet-loc, .gsheet-foot, .gsheet-x, .gsheet-failed')) out.push([el, p => ({ opacity: lit(p) })]);
+  for (const el of sheet.querySelectorAll('.gsheet-fns, .gsheet-loc, .gsheet-foot, .gsheet-x, .gsheet-failed')) out.push([el, p => ({ opacity: lit(p) })]);
+  for (const el of sheet.querySelectorAll('.gsheet-cap')) out.push([el, p => ({ opacity: capLit(p) })]);
   return out;
 }
 
