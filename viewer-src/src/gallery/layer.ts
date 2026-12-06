@@ -33,6 +33,10 @@ export function closeSheet() {
   if (!s.closing) update({ sheet: { ...s, closing: true } });
   return true;
 }
+export function reopenSheet() {
+  const s = layer.sheet;
+  if (s?.closing && shown) update({ sheet: { ...s, closing: false } });
+}
 export function sheetClosed() { update({ sheet: null }); }
 export const sheetOpen = () => shown && !!layer.sheet;
 

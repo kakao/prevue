@@ -10,7 +10,7 @@ import { activeKey, type ViewerState } from '../state';
 import { moduleOf } from '../module-name';
 import { byChanged, cachedView, cardKey, commonHead, groupsOf, majorityModule, moduleShown, packageOf, previewNames, stale as isStale, stemOf, titleOf } from '../gallery/cards';
 import { createCardQueue, type CardImage, type CardQueue, type CardView } from '../gallery/queue';
-import { closeGallery, closeSheet, currentLayer, galleryShown, loadFiles, markShown, openGallery, openSheet, sheetClosed, useLayer } from '../gallery/layer';
+import { closeGallery, closeSheet, currentLayer, galleryShown, loadFiles, markShown, openGallery, openSheet, reopenSheet, sheetClosed, useLayer } from '../gallery/layer';
 import { GallerySheet, type SheetText } from './GallerySheet';
 import { Alert, FileName, Names } from './GalleryParts';
 import { useVeil } from './Veil';
@@ -199,7 +199,7 @@ function SheetHost({ f, files, closing, byKey, onOpen }: { f: PreviewFile; files
   const view = cachedCard ?? queued;
   useEffect(() => { if (!cachedCard) queue.urgent(key, f.path); }, [key]);
   const text = useMemo(() => sheetText(f, files), [f, files]);
-  return <GallerySheet file={f} text={text} view={view} closing={closing} byKey={byKey} onClose={closeSheet} onClosed={sheetClosed} onOpen={onOpen} />;
+  return <GallerySheet file={f} text={text} view={view} closing={closing} byKey={byKey} onClose={closeSheet} onClosed={sheetClosed} onOpen={onOpen} onReopen={reopenSheet} />;
 }
 
 export function GalleryEntry({ on, count, host }: { on: boolean; count: number | null; host?: HTMLElement | null }) {
