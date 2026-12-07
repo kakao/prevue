@@ -1718,7 +1718,7 @@ function Sr(e, t) {
 }
 function Cr(e, t, n) {
 	let [r, i, a, o] = t.bounds;
-	e.style.left = r * n + "px", e.style.top = i * n + "px", e.style.width = (a - r) * n + "px", e.style.height = (o - i) * n + "px";
+	e.style.translate = `${r * n}px ${i * n}px`, e.style.width = (a - r) * n + "px", e.style.height = (o - i) * n + "px";
 }
 function wr(e, t, n) {
 	e.hidden = !1, Cr(e, t, n);

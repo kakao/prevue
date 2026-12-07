@@ -502,7 +502,6 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .go:active { background: var(--state-pressed); color: var(--on-surface); scale: var(--motion-press-scale); transition-duration: 0ms; }
 @media (prefers-reduced-motion: reduce) {
   .go { transition-property: background-color, color, opacity; }
-  .go-t { transition-property: opacity; }
   .copy { transition-property: background-color, box-shadow; }
 }
 @container (max-width: 179px) {
@@ -512,9 +511,9 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 
 .marks { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity var(--duration-short4) var(--easing-standard); }
 .marks.over, .marks.peek { opacity: 1; }
-.marks .ol { position: absolute; border-radius: var(--corner-small); box-shadow: inset 0 0 0 1px var(--pick-outline); }
-.box { position: absolute; pointer-events: none; border: 1px solid var(--pick-hover-line); background: var(--pick-hover); border-radius: var(--corner-small); opacity: 0;
-       transition: opacity var(--duration-short3) var(--easing-standard), left var(--duration-short3) var(--easing-decelerate), top var(--duration-short3) var(--easing-decelerate),
+.marks .ol { position: absolute; left: 0; top: 0; border-radius: var(--corner-small); box-shadow: inset 0 0 0 1px var(--pick-outline); }
+.box { position: absolute; left: 0; top: 0; pointer-events: none; border: 1px solid var(--pick-hover-line); background: var(--pick-hover); border-radius: var(--corner-small); opacity: 0;
+       transition: opacity var(--duration-short3) var(--easing-standard), translate var(--duration-short3) var(--easing-decelerate),
                    width var(--duration-short3) var(--easing-decelerate), height var(--duration-short3) var(--easing-decelerate); }
 .box.on { opacity: 1; }
 .box.pick { z-index: 2; opacity: 1; border: 2px solid var(--pick); background: var(--pick-rest); transition: background var(--duration-short3) var(--easing-standard);
