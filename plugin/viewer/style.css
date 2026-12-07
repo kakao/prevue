@@ -290,6 +290,11 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   body.ws.resizing-ui .pn-fold { position: fixed; top: var(--space-8); left: var(--space-8); bottom: var(--space-8); z-index: var(--layer-rail); width: var(--rail-size); box-sizing: border-box;
                                  display: flex; flex-direction: column; padding: var(--panel-head) var(--space-4) var(--space-4);
                                  border: 1px solid var(--material-edge); border-radius: var(--corner-large); background: var(--material-panel); box-shadow: var(--elevation-2); }
+  body.ws.resizing-ui .panel { transition: border-color var(--deco-dur, var(--duration-short4)) var(--easing-standard), box-shadow var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
+  body.ws.resizing-ui .panel > :not(.pn-fold), body.ws.resizing-ui .panel .pn-fold > *, body.ws.resizing-ui .panel::before { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
+  body.ws.resizing-ui .panel.deco-off { opacity: 1; border-color: transparent; box-shadow: none; }
+  body.ws.resizing-ui .panel.deco-off .pn-fold { view-transition-name: rail; }
+  body.ws.resizing-ui .panel.deco-off > :not(.pn-fold), body.ws.resizing-ui .panel.deco-off .pn-fold > *, body.ws.resizing-ui .panel.deco-off::before { opacity: 0; }
   body.ws.resizing-ui .pn-sec + .pn-sec { padding-top: var(--space-8); border-top: 0; }
   body.ws.resizing-ui .panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
   body.ws.resizing-ui .pn-sum { display: none; }
