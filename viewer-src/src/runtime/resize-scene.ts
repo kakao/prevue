@@ -1,7 +1,7 @@
 import { DEVICES } from "./devices";
 import { P, springOf } from "../scene/calc";
 import { dropDraft, installDock, menuOpen, orientationOpen, outside, paintPick, setOpen, setOrientationOpen } from "../scene/dock";
-import { animate, fit, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
+import { animate, fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
 import { createState } from "../scene/state";
 import type { ResizeScene, SceneHooks } from "../scene/types";
 
@@ -39,14 +39,15 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
         else if (!S.tr) { S.layer.old.r = img; }
       }
     },
-    update(st, instant = false) {
+    update(st, instant = false, inPlace = false) {
       S.target = st;
       S.below = sceneBelow(root);
-      const to = S.draft && S.cur && !instant && S.cur.kind !== "device" ? resolve(S, st.sel) : null;
-      const follow = !!to && to.kind !== "device";
-      if (follow) { S.cur = to; paintPick(S); }
+      const to = (S.draft || inPlace) && S.cur && !instant && S.cur.kind !== "device" && !S.tr && !S.rig.on && !S.spin.on ? resolve(S, st.sel) : null;
+      const following = !!to && to.kind !== "device";
+      if (following && S.draft) { S.cur = to; paintPick(S); }
+      else if (following) follow(S, to);
       if (S.draft && !S.dragging && !S.grip && Math.round(st.w) === S.draft.w && Math.round(st.h) === S.draft.h) dropDraft(S);
-      if (!follow) { if (!S.cur || instant) snapTo(S, st.sel); else go(S, st.sel); }
+      if (!following) { if (!S.cur || instant) snapTo(S, st.sel); else go(S, st.sel); }
       if (instant) { S.clock.t = performance.now(); tick(S); }
       if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts));
     },
@@ -60,7 +61,6 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     },
     relayout: (force?: boolean) => relayout(S, force),
     moving: () => !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft,
-    drafting: () => !!S.draft,
     clearImages() { S.images.clear(); },
     closeMenu() {
       if (orientationOpen(S)) { setOrientationOpen(S, false); return true; }

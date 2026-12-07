@@ -1028,7 +1028,7 @@ function J(t, n) {
 }
 function We(e, t) {
 	let n = W(e, t), r = K(e, n);
-	e.cur = n, e.tr = null, e.queued = null, e.rig.on = !1, e.spin.on = !1, e.fadeB = null, e.UA.el.style.transform = "", e.UA.el.style.removeProperty("--spin-s"), q(e, r), e.rulerOp.snap(1), Ge(e, n.img), e.outlineOp.snap(+!!A(n)), e.shellOp.snap(+!!j(n)), e.creaseOp.snap(N(n) ? E.crease : 0), e.unitOp.a.snap(1), e.unitOp.b.snap(0), Nt(e, n, !0);
+	e.cur = n, e.tr = null, e.queued = null, e.rig.on = !1, e.spin.on = !1, e.fadeB = null, e.UA.el.style.transform = "", e.UA.el.style.removeProperty("--spin-s"), q(e, r), e.rulerOp.snap(1), Ge(e, n.img), e.outlineOp.snap(+!!A(n)), e.shellOp.snap(+!!j(n)), e.creaseOp.snap(N(n) ? E.crease : 0), e.unitOp.a.snap(1), e.unitOp.b.snap(0), Pt(e, n, !0);
 }
 function Ge(e, t) {
 	let n = e.layer.old, r = e.layer.neu;
@@ -1063,11 +1063,11 @@ function Ze(e, t) {
 		return;
 	}
 	if (e.queued = null, !e.tr && !j(a) && !j(i) && Math.round(a.w) === Math.round(i.w) && Math.round(a.h) === Math.round(i.h) && a.img) {
-		e.images.has(i.sel) || e.images.set(i.sel, a.img), i.img = e.images.get(i.sel), e.cur = i, Nt(e, i), Y(e);
+		e.images.has(i.sel) || e.images.set(i.sel, a.img), i.img = e.images.get(i.sel), e.cur = i, Pt(e, i), Y(e);
 		return;
 	}
 	let l = e.images.has(i.sel);
-	e.cur = i, Nt(e, i), r.matches ? tt(e, a, i, n) : s ? at(e, a, i, n, l) : c ? pt(e, a, i, n, l) : Qe(e, a, i, n, l), l && e.tr.kind !== "size" && (e.tr.arriveAt = n);
+	e.cur = i, Pt(e, i), r.matches ? tt(e, a, i, n) : s ? at(e, a, i, n, l) : c ? pt(e, a, i, n, l) : Qe(e, a, i, n, l), l && e.tr.kind !== "size" && (e.tr.arriveAt = n);
 }
 function Qe(e, t, n, r, i) {
 	e.tr && e.tr.kind === "fade" && nt(e, r), Ke(e, r);
@@ -1351,7 +1351,7 @@ function gt(e) {
 		cx: G(e).cx,
 		radius: h(J(e, t).radius, +!!e.cur?.rot + (e.cur?.mirrored ? 2 : 0)).map((n) => n * e.V.s.at(t) * e.shellOp.at(t)),
 		bezel: F(J(e, t)) * e.V.s.at(t) * e.shellOp.at(t)
-	}, !!e.tr || !!e.queued || e.rig.on || e.spin.on);
+	}, !!e.tr || !!e.queued || e.rig.on || e.spin.on || !!e.draft && !e.hooks.inPlace?.());
 }
 function _t(e, t) {
 	if (e.raf = 0, !e.enabled || !e.cur) return;
@@ -1395,45 +1395,49 @@ function yt(e, t, n) {
 function bt(e) {
 	let t = e.draft, n = vt(e, t.w, t.h);
 	n !== e.liveSent && (e.liveSent = e.slSent = n, X(e, n).then((r) => {
-		r || (e.liveSent === n && (e.liveSent = null), !e.dragging && !e.grip && e.draft === t && Ut(e));
+		r || (e.liveSent === n && (e.liveSent = null), !e.dragging && !e.grip && e.draft === t && Wt(e));
 	}));
 }
 function xt(e) {
-	e.draft && e.cur && e.cur.kind !== "device" && (e.dragging || e.grip) && bt(e);
+	e.draft && e.cur && e.cur.kind !== "device" && (e.dragging || e.grip) && e.hooks.inPlace?.() && bt(e);
 }
-function St(e, t = !1) {
+function St(e, t) {
+	let n = performance.now();
+	e.cur = t, q(e, K(e, t), n, u(E.frameDur, E.frameBounce), u(E.frameDur, E.outlineBounce)), Pt(e, t), Y(e);
+}
+function Ct(e, t = !1) {
 	e.below = Be(e.root);
 	let n = `${e.root.clientWidth}:${e.root.clientHeight}:${e.badge.w}:${e.below}`;
 	(n !== e.roomSize || t) && (e.roomSize = n, e.cur && !e.rig.on && !e.spin.on && q(e, K(e, e.cur), performance.now(), e.tr?.kind === "size" ? u(E.frameDur, E.frameBounce) : null), Y(e), e.cur && (e.clock.t = performance.now(), gt(e)));
 }
 // src/scene/dock.ts
-var Ct = [
+var wt = [
 	"original",
 	"narrow",
 	"foldable",
 	"custom",
 	...t.flatMap((e) => e.ids)
-], wt = {
+], Tt = {
 	original: "@Preview",
 	narrow: "320×640",
 	foldable: "673×841"
-}, Tt = (t) => e[t] ? e[t].short : t === "custom" ? n("size.custom") : wt[t] ?? t, Et = (e) => e.dock.get().orientMenu;
+}, Et = (t) => e[t] ? e[t].short : t === "custom" ? n("size.custom") : Tt[t] ?? t, Dt = (e) => e.dock.get().orientMenu;
 function Z(e, t) {
-	t && Ot(e, !1), e.dock.set({ orientMenu: t });
+	t && kt(e, !1), e.dock.set({ orientMenu: t });
 }
-var Dt = (e) => e.dock.get().menu;
-function Ot(e, t) {
+var Ot = (e) => e.dock.get().menu;
+function kt(e, t) {
 	t && Z(e, !1), e.dock.set({ menu: t });
 }
-var kt = (e, t) => {
+var At = (e, t) => {
 	let n = t.target instanceof Element ? t.target : null;
-	Dt(e) && !n?.closest("#pnFold") && Ot(e, !1), Et(e) && !n?.closest("#dcOrientation") && Z(e, !1);
+	Ot(e) && !n?.closest("#pnFold") && kt(e, !1), Dt(e) && !n?.closest("#dcOrientation") && Z(e, !1);
 };
-function At(t, n) {
-	t.dock.set({ sumTitle: `${e[n] ? e[n].name : Tt(n)} · ${L(t.cur)}` });
+function jt(t, n) {
+	t.dock.set({ sumTitle: `${e[n] ? e[n].name : Et(n)} · ${L(t.cur)}` });
 }
-function jt(t, n, r) {
-	if (t.focusW = !1, Ut(t), t.slFocus = !1, Mt(t), n === "custom") {
+function Mt(t, n, r) {
+	if (t.focusW = !1, Wt(t), t.slFocus = !1, Nt(t), n === "custom") {
 		let e = o(Math.round(t.cur.w), 240, O), n = o(Math.round(t.cur.h), 240, O);
 		t.cur.kind !== "custom" && X(t, `custom:${e}x${n}`), r || (t.focusW = !0, Y(t));
 	} else {
@@ -1441,10 +1445,10 @@ function jt(t, n, r) {
 		X(t, n);
 	}
 }
-function Mt(e) {
+function Nt(e) {
 	for (let t of [e.RL.w, e.RL.h]) document.activeElement === t && (t.dataset.cancel = "1", t.blur());
 }
-function Nt(t, n, r) {
+function Pt(t, n, r) {
 	let i = t.clock.t;
 	if (r ? (t.roll.w.snap(n.w), t.roll.h.snap(n.h)) : (t.roll.w.to(n.w, 420, i), t.roll.h.to(n.h, 420, i)), n.kind === "device") {
 		Ue(t, ee(n), r);
@@ -1460,23 +1464,23 @@ function Nt(t, n, r) {
 }
 function Q(t) {
 	let n = t.cur, r = t.editing || !!t.grip || t.slFocus && n.sel === t.slSent || n.kind === "custom", i = r ? "custom" : ve(n), a = {};
-	for (let o of Ct) {
+	for (let o of wt) {
 		let s = t.PRESETS.find((e) => e.sel === o);
 		a[o] = o === "custom" ? r ? L(n) : `240–${O}` : o === "original" ? L(t.ORIGINAL) : s ? L(s) : o === i ? L(n) : ye(e[o]);
 	}
-	let o = t.dock.get().rows, s = Ct.every((e) => o[e] === a[e]), c = !r && n.kind === "device";
+	let o = t.dock.get().rows, s = wt.every((e) => o[e] === a[e]), c = !r && n.kind === "device";
 	t.RL.el.classList.toggle("custom", r), t.RL.el.classList.toggle("device", c), t.dock.set({
 		checked: i,
 		rows: s ? o : a,
 		posture: c,
 		sliders: r
-	}), c || Z(t, !1), At(t, i), Bt(t);
+	}), c || Z(t, !1), jt(t, i), Vt(t);
 }
-function Pt(t) {
+function Ft(t) {
 	let n = t.cur;
 	n.kind === "device" && e[n.dev].fold && (t.hingeLine = !t.hingeLine, t.dock.set({ hinge: t.hingeLine }), t.hingeOp.to(+!!t.hingeLine, 200, performance.now()), Y(t));
 }
-var Ft = (e, t) => [
+var It = (e, t) => [
 	"portrait",
 	"landscape-left",
 	"landscape-right"
@@ -1484,17 +1488,17 @@ var Ft = (e, t) => [
 	let r = W(e, n);
 	return r?.kind === "device" && r.angle === t.angle;
 }) ?? M(t, !t.folded, "portrait");
-function It(t) {
+function Lt(t) {
 	let n = t.cur;
-	n.kind === "device" && e[n.dev].fold && X(t, Ft(t, n));
+	n.kind === "device" && e[n.dev].fold && X(t, It(t, n));
 }
-function Lt(e, t, n) {
+function Rt(e, t, n) {
 	let r = /^\d+$/.test(n.trim()) ? Number(n) : NaN;
 	if (!(r > 0)) return;
 	let i = o(r, 240, O), a = Math.round(e.cur.w), s = Math.round(e.cur.h), c = t === "w" ? i : a, l = t === "h" ? i : s;
 	(c !== a || l !== s) && (e.roll[t].snap(i), X(e, vt(e, c, l)));
 }
-function Rt(e, t = !1) {
+function zt(e, t = !1) {
 	if (!e.editing) {
 		if (e.cur.kind !== "custom") {
 			let n = o(Math.round(e.cur.w), 240, O), r = o(Math.round(e.cur.h), 240, O);
@@ -1511,30 +1515,30 @@ function Rt(e, t = !1) {
 		e.editing = !0, Q(e);
 	}
 }
-var zt = (e, t) => e.draft ? e.draft[t] : o(Math.round(e.cur[t]), 240, O);
-function Bt(e) {
+var Bt = (e, t) => e.draft ? e.draft[t] : o(Math.round(e.cur[t]), 240, O);
+function Vt(e) {
 	e.dock.set({
-		slW: zt(e, "w"),
-		slH: zt(e, "h")
+		slW: Bt(e, "w"),
+		slH: Bt(e, "h")
 	});
 }
-function Vt(e, t, n) {
+function Ht(e, t, n) {
 	let r = o(Math.round(n), 240, O);
 	e.draft = {
-		w: zt(e, "w"),
-		h: zt(e, "h"),
+		w: Bt(e, "w"),
+		h: Bt(e, "h"),
 		[t]: r
-	}, Bt(e), Y(e);
-}
-function Ht(e) {
-	if (!e.draft || e.dragging || e.grip) return;
-	let { w: t, h: n } = e.draft;
-	t === Math.round(e.cur.w) && n === Math.round(e.cur.h) ? Ut(e) : bt(e);
+	}, Vt(e), Y(e);
 }
 function Ut(e) {
-	e.dragging = null, e.grip = null, e.liveSent = null, e.draft && (e.draft = null, e.dragScale = null, e.cur && !e.rig.on && !e.spin.on && q(e, K(e, e.cur), performance.now(), u(E.frameDur, E.frameBounce)), e.cur && (e.roll.w.snap(e.cur.w), e.roll.h.snap(e.cur.h), Bt(e)), Y(e));
+	if (!e.draft || e.dragging || e.grip) return;
+	let { w: t, h: n } = e.draft;
+	t === Math.round(e.cur.w) && n === Math.round(e.cur.h) ? Wt(e) : bt(e);
 }
-function Wt(e, t) {
+function Wt(e) {
+	e.dragging = null, e.grip = null, e.liveSent = null, e.draft && (e.draft = null, e.dragScale = null, e.cur && !e.rig.on && !e.spin.on && q(e, K(e, e.cur), performance.now(), u(E.frameDur, E.frameBounce)), e.cur && (e.roll.w.snap(e.cur.w), e.roll.h.snap(e.cur.h), Vt(e)), Y(e));
+}
+function Gt(e, t) {
 	let n = e.RL.grip;
 	n.addEventListener("pointerdown", (r) => {
 		if (r.button !== 0 || !t()) return;
@@ -1550,7 +1554,7 @@ function Wt(e, t) {
 		}, e.dragScale = s, e.draft = {
 			w: i,
 			h: a
-		}, e.cur.kind !== "custom" && (e.liveSent = `custom:${i}x${a}`, X(e, e.liveSent)), Q(e), Y(e);
+		}, e.cur.kind !== "custom" && e.hooks.inPlace?.() && (e.liveSent = `custom:${i}x${a}`, X(e, e.liveSent)), Q(e), Y(e);
 	}), n.addEventListener("pointermove", (t) => {
 		let n = e.grip;
 		if (!n) return;
@@ -1558,104 +1562,104 @@ function Wt(e, t) {
 		(e.draft?.w !== a || e.draft.h !== s) && (e.draft = {
 			w: a,
 			h: s
-		}, Bt(e), Y(e));
+		}, Vt(e), Y(e));
 	});
 	let r = (t) => {
-		e.grip && (n.hasPointerCapture(t.pointerId) && n.releasePointerCapture(t.pointerId), e.grip = null, Ht(e), Q(e), Y(e));
+		e.grip && (n.hasPointerCapture(t.pointerId) && n.releasePointerCapture(t.pointerId), e.grip = null, Ut(e), Q(e), Y(e));
 	};
 	n.addEventListener("pointerup", r), n.addEventListener("pointercancel", r);
 }
-function Gt(e) {
+function Kt(e) {
 	for (let [t, n] of [["w", e.RL.w], ["h", e.RL.h]]) n.addEventListener("focus", () => {
-		n.select(), e.cur.kind !== "device" && Rt(e);
-	}), n.addEventListener("pointerdown", () => Rt(e)), n.addEventListener("input", () => Rt(e, !0)), n.addEventListener("keydown", (t) => {
+		n.select(), e.cur.kind !== "device" && zt(e);
+	}), n.addEventListener("pointerdown", () => zt(e)), n.addEventListener("input", () => zt(e, !0)), n.addEventListener("keydown", (t) => {
 		if (t.key === "Enter") t.preventDefault(), n.blur();
 		else if (t.key === "Escape") t.preventDefault(), t.stopPropagation(), n.dataset.cancel = "1", n.blur();
 		else if (t.key === "ArrowUp" || t.key === "ArrowDown") {
-			t.preventDefault(), Rt(e);
+			t.preventDefault(), zt(e);
 			let r = (t.key === "ArrowUp" ? 1 : -1) * k(t);
 			n.value = String(o((parseInt(n.value, 10) || 0) + r, 240, O));
 		}
 	}), n.addEventListener("blur", (r) => {
-		n.dataset.cancel ? delete n.dataset.cancel : Lt(e, t, n.value), e.RL.shown[t] = "", r.relatedTarget !== e.RL.w && r.relatedTarget !== e.RL.h && (e.editing = !1, Q(e), Y(e));
+		n.dataset.cancel ? delete n.dataset.cancel : Rt(e, t, n.value), e.RL.shown[t] = "", r.relatedTarget !== e.RL.w && r.relatedTarget !== e.RL.h && (e.editing = !1, Q(e), Y(e));
 	});
-	Wt(e, () => !!e.cur && !e.dock.get().locked && e.cur.kind !== "device"), new ResizeObserver(() => {
+	Gt(e, () => !!e.cur && !e.dock.get().locked && e.cur.kind !== "device"), new ResizeObserver(() => {
 		let t = e.RL.h.offsetWidth;
-		t && t !== e.badge.w && (e.badge.w = t, St(e));
+		t && t !== e.badge.w && (e.badge.w = t, Ct(e));
 	}).observe(e.RL.h, { box: "border-box" });
 	let t = () => !!e.cur && !e.dock.get().locked;
 	return {
 		view: e.dock,
-		setMenu: (t) => Ot(e, t),
+		setMenu: (t) => kt(e, t),
 		setOrientMenu: (t) => Z(e, t),
 		pick: (t, n) => {
-			e.cur && jt(e, t, n);
+			e.cur && Mt(e, t, n);
 		},
 		orient(t) {
 			let n = e.cur;
 			n?.kind === "device" && X(e, M(n, n.folded, t)), Z(e, !1);
 		},
 		fold: () => {
-			e.cur && It(e);
+			e.cur && Lt(e);
 		},
 		hinge: () => {
-			e.cur && Pt(e);
+			e.cur && Ft(e);
 		},
 		cancelRuler() {
 			for (let t of [e.RL.w, e.RL.h]) document.activeElement === t && (t.dataset.cancel = "1");
 		},
 		grab(n, r) {
-			t() && (e.dragging = n, Vt(e, n, r));
+			t() && (e.dragging = n, Ht(e, n, r));
 		},
 		drag(t, n) {
-			e.dragging === t && Vt(e, t, n);
+			e.dragging === t && Ht(e, t, n);
 		},
 		release(t) {
-			e.dragging === t && (e.dragging = null, Ht(e));
+			e.dragging === t && (e.dragging = null, Ut(e));
 		},
 		step(n, r) {
-			t() && (Vt(e, n, r), Ht(e));
+			t() && (Ht(e, n, r), Ut(e));
 		},
 		sliderFocus(t) {
 			t ? e.slFocus = !0 : (e.slFocus = !1, e.cur && Q(e));
 		},
 		lock(t) {
-			e.dock.set({ locked: t }), t && Ut(e);
+			e.dock.set({ locked: t }), t && Wt(e);
 		}
 	};
 }
 // src/scene/state.ts
-var Kt = (e) => ({
+var qt = (e) => ({
 	el: e,
 	cam: $(e, ".cam"),
-	cams: Xt(e),
+	cams: Zt(e),
 	old: $(e, ".old"),
 	veil: $(e, ".veil"),
 	neu: $(e, ".neu"),
 	cast: $(e, ".cast"),
 	blurs: [],
 	dark: null
-}), qt = (e) => {
+}), Jt = (e) => {
 	let t = document.createElement("div"), n = document.createElement("div"), r = document.createElement("div");
 	return t.className = "gloss", n.className = "rim", r.className = "home", e.prepend(t, n), e.append(r), {
 		body: e,
 		gloss: t,
 		home: r,
-		clip: Zt(e, ".clip"),
-		ring: Zt(e, ".ring"),
-		lit: Zt(e, ".lit"),
+		clip: Qt(e, ".clip"),
+		ring: Qt(e, ".ring"),
+		lit: Qt(e, ".lit"),
 		fit: []
 	};
-}, Jt = (e) => ({
+}, Yt = (e) => ({
 	el: e,
-	front: qt($(e, ".front")),
-	back: qt($(e, ".rear")),
+	front: Jt($(e, ".front")),
+	back: Jt($(e, ".rear")),
 	strips: []
-}), Yt = (e) => ({
+}), Xt = (e) => ({
 	el: e,
 	shell: $(e, ".shell"),
 	btns: [...e.querySelectorAll(".btn")],
-	cams: Xt(e),
+	cams: Zt(e),
 	home: $(e, ".home"),
 	outline: $(e, ".outline"),
 	stage: $(e, ".stage"),
@@ -1665,15 +1669,15 @@ var Kt = (e) => ({
 	crease: $(e, ".crease"),
 	tTop: $(e, ".t-top"),
 	tBot: $(e, ".t-bot")
-}), Xt = (e) => {
+}), Zt = (e) => {
 	let t = e.querySelector(".cam"), n = [t];
 	for (; n.length < w;) {
 		let e = t.cloneNode();
 		n[n.length - 1].after(e), n.push(e);
 	}
 	return n;
-}, $ = (e, t) => e.querySelector(t), Zt = (e, t) => e.querySelector(t);
-function Qt(e, t) {
+}, $ = (e, t) => e.querySelector(t), Qt = (e, t) => e.querySelector(t);
+function $t(e, t) {
 	let r = (t) => e.querySelector(`#${t}`), a = {
 		sel: "original",
 		kind: "original",
@@ -1707,7 +1711,7 @@ function Qt(e, t) {
 		b: null,
 		t0: 0,
 		dur: 460
-	}, S = { on: !1 }, C = r("rig"), w = $(C, ".space"), T = Jt($(C, ".slab.base")), E = Jt($(C, ".slab.leaf")), D = {
+	}, S = { on: !1 }, C = r("rig"), w = $(C, ".space"), T = Yt($(C, ".slab.base")), E = Yt($(C, ".slab.leaf")), D = {
 		lift: $(C, ".lift"),
 		space: w,
 		plate: $(C, ".plate"),
@@ -1722,9 +1726,9 @@ function Qt(e, t) {
 			return e.className = "btn", w.append(e), e;
 		}),
 		F: {
-			inner: Kt(E.front.clip),
-			outer: Kt(E.back.clip),
-			base: Kt(T.front.clip)
+			inner: qt(E.front.clip),
+			outer: qt(E.back.clip),
+			base: qt(T.front.clip)
 		}
 	};
 	for (let [e, t] of [[D.leaf.front, D.F.inner], [D.leaf.back, D.F.outer]]) t.blurs = Array.from({ length: 4 }, () => {
@@ -1736,7 +1740,7 @@ function Qt(e, t) {
 		};
 	}), t.dark = document.createElement("div"), t.dark.className = "smear", t.el.insertBefore(t.dark, t.cam), e.fit.push(...t.blurs.map((e) => e.el), t.dark);
 	D.base.front.fit.push(D.F.base.cast);
-	let O = /* @__PURE__ */ new Map(), k = { on: !1 }, A = Yt(r("ua")), j = Yt(r("ub")), M = {
+	let O = /* @__PURE__ */ new Map(), k = { on: !1 }, A = Xt(r("ua")), j = Xt(r("ub")), M = {
 		w: new m(411),
 		h: new m(891)
 	}, N = {
@@ -1807,8 +1811,8 @@ function Qt(e, t) {
 	};
 }
 // src/runtime/resize-scene.ts
-function $t(t, n) {
-	let r = Qt(t, n), i = Gt(r), a = (e) => kt(r, e);
+function en(t, n) {
+	let r = $t(t, n), i = Kt(r), a = (e) => At(r, e);
 	return {
 		devices: new Set(Object.keys(e)),
 		dock: i,
@@ -1828,22 +1832,21 @@ function $t(t, n) {
 		image(e, t) {
 			r.images.set(e, t), Y(r), r.cur?.sel === e && (r.cur.img = t, r.tr?.to.sel === e ? (r.tr.to.img = t, r.tr.arriveAt = performance.now(), r.tr.kind === "size" && r.tr.swapped && (r.layer.neu.r ? r.layer.neu.r = t : r.layer.old.r = t)) : r.tr || (r.layer.old.r = t));
 		},
-		update(e, n = !1) {
+		update(e, n = !1, i = !1) {
 			r.target = e, r.below = Be(t);
-			let i = r.draft && r.cur && !n && r.cur.kind !== "device" ? W(r, e.sel) : null, a = !!i && i.kind !== "device";
-			a && (r.cur = i, Q(r)), r.draft && !r.dragging && !r.grip && Math.round(e.w) === r.draft.w && Math.round(e.h) === r.draft.h && Ut(r), a || (!r.cur || n ? We(r, e.sel) : Ze(r, e.sel)), n && (r.clock.t = performance.now(), gt(r)), r.enabled && !r.raf && (r.raf = requestAnimationFrame((e) => _t(r, e)));
+			let a = (r.draft || i) && r.cur && !n && r.cur.kind !== "device" && !r.tr && !r.rig.on && !r.spin.on ? W(r, e.sel) : null, o = !!a && a.kind !== "device";
+			o && r.draft ? (r.cur = a, Q(r)) : o && St(r, a), r.draft && !r.dragging && !r.grip && Math.round(e.w) === r.draft.w && Math.round(e.h) === r.draft.h && Wt(r), o || (!r.cur || n ? We(r, e.sel) : Ze(r, e.sel)), n && (r.clock.t = performance.now(), gt(r)), r.enabled && !r.raf && (r.raf = requestAnimationFrame((e) => _t(r, e)));
 		},
 		enable(e) {
-			r.enabled = e, r.root.hidden = !e, e && addEventListener("pointerdown", a, !0), e || (r.dock.set({ posture: !1 }), Ot(r, !1), Z(r, !1), removeEventListener("pointerdown", a, !0)), e || (r.roomSize = ""), e ? r.raf ||= requestAnimationFrame((e) => _t(r, e)) : (cancelAnimationFrame(r.raf), r.raf = 0, r.images.clear(), r.cur = null, r.tr = null, r.queued = null, Ut(r), r.slFocus = !1);
+			r.enabled = e, r.root.hidden = !e, e && addEventListener("pointerdown", a, !0), e || (r.dock.set({ posture: !1 }), kt(r, !1), Z(r, !1), removeEventListener("pointerdown", a, !0)), e || (r.roomSize = ""), e ? r.raf ||= requestAnimationFrame((e) => _t(r, e)) : (cancelAnimationFrame(r.raf), r.raf = 0, r.images.clear(), r.cur = null, r.tr = null, r.queued = null, Wt(r), r.slFocus = !1);
 		},
-		relayout: (e) => St(r, e),
+		relayout: (e) => Ct(r, e),
 		moving: () => !!r.tr || !!r.queued || r.rig.on || r.spin.on || !!r.draft,
-		drafting: () => !!r.draft,
 		clearImages() {
 			r.images.clear();
 		},
 		closeMenu() {
-			return Et(r) ? (Z(r, !1), !0) : Dt(r) ? (Ot(r, !1), !0) : !1;
+			return Dt(r) ? (Z(r, !1), !0) : Ot(r) ? (kt(r, !1), !0) : !1;
 		},
 		sizeOf(e) {
 			let t = W(r, e);
@@ -1854,4 +1857,4 @@ function $t(t, n) {
 		}
 	};
 }
-export { be as DOCK_START, O as DP_MAX, D as DP_MIN, $t as createResizeScene, Tt as itemName, _e as silhouette, xe as slAt, k as stepOf };
+export { be as DOCK_START, O as DP_MAX, D as DP_MIN, en as createResizeScene, Et as itemName, _e as silhouette, xe as slAt, k as stepOf };

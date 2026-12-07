@@ -77,6 +77,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: () => marksBelow(current?.deviceInsets),
+    inPlace: () => !!current?.inPlace,
     layout: (rect, moving) => {
       if (!active) return;
       const previous = frameRect;
@@ -160,7 +161,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       scene.enable(true);
     }
     const next = sizeKey(f.size);
-    const following = !!current && next !== key && scene.drafting() && shown && f.streamUrl === stream;
+    const following = !!current?.inPlace && next !== key && !!f.size && f.size.kind !== 'device' && shown && f.streamUrl === stream;
     const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
     if (following && f.size) { const k = f.pxPerDp || 2.625; dimensions(Math.ceil(f.size.widthDp * k), Math.ceil(f.size.heightDp * k)); }
@@ -176,7 +177,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const gen = epoch;
       load(p.imageUrl).then(img => { if (active && gen === epoch && current?.postures?.some(x => x.imageUrl === p.imageUrl)) scene.image(sizeKey(p.size), spec(img, p.size)); }).catch(() => {});
     }
-    if (original) scene.update(target(f), !previous);
+    if (original) scene.update(target(f), !previous, following);
     if (relayout && insetOverlayView.get().on) scene.relayout(true);
     if (error) {
       shown = false; loading = stream = null;

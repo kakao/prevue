@@ -19,6 +19,8 @@ object SessionResize {
         return if (from == to) Change.Same else to
     }
 
+    fun inPlace(spec: PreviewSpec): Boolean = fixedDp(spec) != null
+
     private fun fixedDp(spec: PreviewSpec): Change.InPlace? {
         if (spec.appInsets != null || spec.systemBars is SystemBars.Shown || "device" in spec.params) return null
         val width = spec.params["widthDp"]?.toIntOrNull() ?: return null

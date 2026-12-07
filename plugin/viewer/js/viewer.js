@@ -2129,6 +2129,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		},
 		insetOn: () => dr.get().on,
 		insetBelow: () => si(m?.deviceInsets),
+		inPlace: () => !!m?.inPlace,
 		layout: (t, n) => {
 			if (!f) return;
 			let i = d;
@@ -2216,7 +2217,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				img: null
 			}, e.classList.toggle("measuring", !a.size && !c), k.setOriginal(y.w, y.h, null), k.enable(!0);
 		}
-		let d = bi(a.size), w = !!m && d !== h && k.drafting() && b && a.streamUrl === g, T = !!m && d !== h && !w;
+		let d = bi(a.size), w = !!m?.inPlace && d !== h && !!a.size && a.size.kind !== "device" && b && a.streamUrl === g, T = !!m && d !== h && !w;
 		if (T && (ee(), x = !0, b = !1, r.classList.add("resize-hidden")), w && a.size) {
 			let e = a.pxPerDp || 2.625;
 			o(Math.ceil(a.size.widthDp * e), Math.ceil(a.size.heightDp * e));
@@ -2237,7 +2238,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				f && t === v && m?.postures?.some((t) => t.imageUrl === e.imageUrl) && k.image(bi(e.size), j(n, e.size));
 			}).catch(() => {});
 		}
-		if (y && k.update(re(a), !D), O && dr.get().on && k.relayout(!0), c) return b = !1, _ = g = null, n.onload = null, n.removeAttribute("src"), A(!0, !0), r.classList.remove("resize-hidden"), !0;
+		if (y && k.update(re(a), !D, w), O && dr.get().on && k.relayout(!0), c) return b = !1, _ = g = null, n.onload = null, n.removeAttribute("src"), A(!0, !0), r.classList.remove("resize-hidden"), !0;
 		if (S && A(!0, !!c), !c && !document.hidden && a.streamUrl && (!x || a.streamUrl !== g || a.imageUrl !== D?.imageUrl) && (a.streamUrl !== g || !b || T)) {
 			let t = `${v}:${d}:${a.streamUrl}:${a.imageUrl}`;
 			if (_ !== t) {

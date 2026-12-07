@@ -346,7 +346,7 @@ export function tick(S: Scene) {
   draw(S, now);
   S.root.classList.toggle("at-rest", !S.tr && !S.queued && !S.draft);
   drawRuler(S, now);
-  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on);
+  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()));
 }
 export function animate(S: Scene, ts: number) {
   S.raf = 0;
@@ -370,7 +370,14 @@ export function sendDraft(S: Scene) {
   request(S, sel).then(ok => { if (ok) return; if (S.liveSent === sel) S.liveSent = null; if (!S.dragging && !S.grip && S.draft === sent) dropDraft(S); });
 }
 function sendLive(S: Scene) {
-  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip)) sendDraft(S);
+  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.()) sendDraft(S);
+}
+export function follow(S: Scene, to: St) {
+  const now = performance.now();
+  S.cur = to;
+  setFrame(S, fit(S, to), now, springOf(P.frameDur, P.frameBounce), springOf(P.frameDur, P.outlineBounce));
+  paintBar(S, to);
+  wake(S);
 }
 export function relayout(S: Scene, force = false) {
   S.below = sceneBelow(S.root);

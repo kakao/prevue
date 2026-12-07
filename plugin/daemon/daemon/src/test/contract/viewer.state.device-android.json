@@ -92,6 +92,7 @@
       },
       "fn": "string",
       "imageUrl": "string",
+      "inPlace": "boolean",
       "interactive": "boolean",
       "name": "null",
       "postures": [
@@ -763,7 +764,8 @@
           },
           "imageUrl": "/Card0@s26ultra-0.png?t=<t>"
         }
-      ]
+      ],
+      "inPlace": false
     },
     "stale": [],
     "busy": false,

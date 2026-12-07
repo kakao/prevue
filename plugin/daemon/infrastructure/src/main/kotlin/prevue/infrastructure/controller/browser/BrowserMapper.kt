@@ -1,4 +1,3 @@
-// 뷰어 상태 → SSE·HTTP JSON(D-41·D-42). 브라우저가 읽는 키는 여기서만 정한다.
 package prevue.infrastructure.controller.browser
 
 import java.io.File
@@ -25,7 +24,7 @@ internal fun BrowserState.toJson(): Map<String, Any?> = mapOf(
         mapOf("previewId" to f.previewId, "interactive" to f.interactive,
             "imageUrl" to f.imageUrl, "treeUrl" to f.treeUrl, "streamUrl" to f.streamUrl, "pxPerDp" to f.pxPerDp,
             "name" to f.name, "fn" to f.fn, "size" to f.size?.toJson(), "systemUi" to f.systemUi?.toJson(), "deviceInsets" to f.deviceInsets?.toJson(),
-            "postures" to f.postures.map { mapOf("size" to it.sizeJson(), "imageUrl" to it.imageUrl) })
+            "postures" to f.postures.map { mapOf("size" to it.sizeJson(), "imageUrl" to it.imageUrl) }, "inPlace" to f.inPlace)
     },
     "stale" to stale.map { mapOf("head" to it.head.toJson(), "why" to it.why.map { w -> w.toJson() }) },
     "busy" to busy,
