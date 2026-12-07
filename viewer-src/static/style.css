@@ -274,7 +274,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 @media (min-width: 1180px) {
   :root { --dock-side: 1; }
-  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); --panel-head: calc(var(--space-4) + var(--control-medium) * 2 + var(--space-8)); }
+  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); --panel-head: calc(var(--space-4) + var(--control-medium) + var(--control-medium) + var(--space-8)); }
   body.ws.resizing-ui .back { position: fixed; top: calc(var(--space-8) + var(--space-4)); left: calc(var(--space-8) + var(--space-4)); height: var(--control-medium); max-width: calc(var(--rail-size) - var(--space-8) - 2px);
                   padding: 0 var(--space-8) 0 var(--space-6); border-radius: var(--corner-small); background: transparent; box-shadow: none; color: var(--on-surface-variant); font: var(--type-label-small); }
   body.ws.resizing-ui .back span { max-width: none; }
