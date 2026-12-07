@@ -1,7 +1,7 @@
 import { DEVICES } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
-import { BELOW_H, CAPSULE_ROOM, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
+import { BELOW_H, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
 import { paintBar } from "./dock";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
@@ -30,10 +30,11 @@ const foldEase = (S: Scene) => {
   if (k !== S.foldEaseKey) { S.foldEaseKey = k; S.foldEaseFn = bezier(P.foldLift, 0, P.foldLand, 1); }
   return S.foldEaseFn!;
 };
+export const sceneBelow = (root: HTMLElement) => parseFloat(getComputedStyle(root).getPropertyValue("--scene-below")) || 0;
 export function room(S: Scene, st?: St) {
   const W = S.root.clientWidth, k = clamp((W - NARROW) / (WIDE - NARROW), 0, 1);
   const side = Math.max(lerp(P.gap + RULER_RAIL + Math.ceil(S.badge.w / 2) + PLATE_EDGE, RULER_SIDE, k), st && shelled(st) && S.hooks.insetOn?.() ? RIGHT_NEED : 0);
-  return { W, side, cx: W / 2, top: FRAME_TOP, maxW: Math.max(60, W - 2 * side), maxH: Math.max(60, S.root.clientHeight - FRAME_TOP - CAPSULE_ROOM) };
+  return { W, side, cx: W / 2, top: FRAME_TOP, maxW: Math.max(60, W - 2 * side), maxH: Math.max(60, S.root.clientHeight - FRAME_TOP - S.below) };
 }
 const belowOf = (S: Scene, st: St) => shelled(st) && S.hooks.insetOn?.() && S.hooks.insetBelow?.() ? BELOW_H : 0;
 const cutLaneOf = (S: Scene, st: St, side: number) => {
@@ -307,7 +308,6 @@ function endSpin(S: Scene, now: number) {
   S.creaseOp.snap(isOpen(st) ? P.crease : 0);
   S.rulerOp.to(1, 200, now);
   if (cached) { settle(S, st.img); if (S.tr?.kind === "spin") S.tr = null; return; }
-  // 회전 중에 온 그림은 보관이 비워져도(그림 주소만 바뀜) tr.to.img 에 남는다 — 도착을 보관에서만 다시 찾으면 영영 기다린다
   if (S.tr?.kind === "spin") Object.assign(S.tr, { kind: "size", cached: false, arrived: false, arriveAt: S.tr.arrived || S.images.has(st.sel) ? now : Infinity });
 }
 export function tick(S: Scene) {
@@ -355,7 +355,8 @@ export function animate(S: Scene, ts: number) {
 export function wake(S: Scene) { if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts)); }
 export function request(S: Scene, sel: string) { return Promise.resolve(S.hooks.request(sel)); }
 export function relayout(S: Scene, force = false) {
-  const size = `${S.root.clientWidth}:${S.root.clientHeight}:${S.badge.w}`;
+  S.below = sceneBelow(S.root);
+  const size = `${S.root.clientWidth}:${S.root.clientHeight}:${S.badge.w}:${S.below}`;
   if (size === S.roomSize && !force) return;
   S.roomSize = size;
   if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur), performance.now(), S.tr?.kind === "size" ? springOf(P.frameDur, P.frameBounce) : null);
