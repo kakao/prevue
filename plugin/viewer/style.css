@@ -120,13 +120,13 @@ body:is(.rail-drawer, :has(#qoCurtain:not([hidden]))) .bar { background: none; }
 .pop { position: absolute; top: calc(100% + var(--space-8)); right: 0; min-width: 220px; max-width: 420px; padding: var(--space-12); border-radius: var(--corner-large);
        background: var(--surface-container); box-shadow: var(--elevation-3); color: var(--on-surface); font: var(--type-body-small); font-variant-numeric: tabular-nums; cursor: auto;
        opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: top right;
-       transition: opacity var(--duration-short3) var(--easing-accelerate), transform var(--duration-short3) var(--easing-accelerate), visibility 0s linear var(--duration-short3); }
+       transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate), visibility 0s linear var(--duration-short3); }
 .status[data-tip-open] .pop { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 
 .tip { position: fixed; z-index: var(--layer-tooltip); top: 0; left: 0; max-width: min(var(--tip-max-w), calc(100vw - var(--space-16))); padding: var(--space-4) var(--space-8); border-radius: var(--corner-medium);
        background: var(--primary); color: var(--on-primary); font: var(--type-body-small); white-space: pre-line; overflow-wrap: anywhere; pointer-events: none;
        opacity: 0; visibility: hidden;
-       transition: opacity var(--duration-short2) var(--easing-accelerate), visibility 0s linear var(--duration-short2); }
+       transition: opacity var(--duration-short2) var(--easing-decelerate), visibility 0s linear var(--duration-short2); }
 .tip[data-open] { opacity: 1; visibility: visible; transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate); }
 .tip.from { transform: scale(var(--motion-enter-scale)); transition: none; }
 .tip.instant { transition: none; }
@@ -183,7 +183,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .pn-body { position: absolute; bottom: calc(100% + var(--space-12)); left: calc(var(--space-6) * -1); z-index: 2; width: var(--dock-menu-w); max-height: calc(100vh - var(--chrome-top) - var(--dock-bottom) - var(--control-xlarge) - var(--space-40) - var(--space-4)); display: flex; flex-direction: column; overflow: hidden;
            padding: var(--space-4); border-radius: var(--corner-large); background: var(--material-menu); -webkit-backdrop-filter: var(--material-blur-thick); backdrop-filter: var(--material-blur-thick); box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-3);
            opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: bottom left;
-           transition: opacity var(--duration-short3) var(--easing-accelerate), transform var(--duration-short3) var(--easing-accelerate), visibility 0s linear var(--duration-short3); }
+           transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate), visibility 0s linear var(--duration-short3); }
 .pn-fold.open .pn-body { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 .pn-pick { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .pn-sec + .pn-sec { padding-top: var(--space-4); border-top: 1px solid var(--outline-variant); }
@@ -246,7 +246,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 .zoom-menu { position: absolute; bottom: calc(100% + var(--space-12)); right: calc(var(--space-6) * -1); z-index: 2; display: flex; flex-direction: column; gap: var(--space-2); min-width: 150px; padding: var(--space-4); border-radius: var(--corner-large);
              background: var(--material-menu); -webkit-backdrop-filter: var(--material-blur-thick); backdrop-filter: var(--material-blur-thick); box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-3);
              opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: bottom right;
-             transition: opacity var(--duration-short3) var(--easing-accelerate), transform var(--duration-short3) var(--easing-accelerate), visibility 0s linear var(--duration-short3); }
+             transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate), visibility 0s linear var(--duration-short3); }
 .zoom-menu.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 .zoom-menu button { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); width: 100%; height: var(--control-medium); padding: 0 var(--space-8);
                     border: 0; border-radius: calc(var(--corner-large) - var(--space-4)); background: transparent; color: var(--on-surface); font: var(--type-body-medium); text-align: left; cursor: pointer;
@@ -527,10 +527,10 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
             transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate); }
 .pc-float[data-side="left"] { transform-origin: top right; }
 .pc-float:not([data-placed]), .pc-float[data-leaving] { opacity: 0; transform: scale(var(--motion-enter-scale)); }
-.pc-float[data-leaving] { pointer-events: none; transition-duration: var(--duration-short3); transition-timing-function: var(--easing-accelerate); }
+.pc-float[data-leaving] { pointer-events: none; transition-duration: var(--duration-short3); transition-timing-function: var(--easing-decelerate); }
 .point-card { display: block; width: min(var(--point-card-w), calc(100vw - var(--space-32))); padding: var(--space-8); border-radius: var(--corner-large); background: var(--surface-container); box-shadow: var(--elevation-3); color: var(--on-surface); cursor: default; }
 .pc-float .point-card { height: calc(var(--h, auto) + var(--space-8) * 2); overflow: hidden; }
-.pc-float[data-placed] .point-card { transition: height var(--duration-long4) var(--easing-spring); }
+.pc-float[data-placed] .point-card { transition: height var(--duration-medium2) var(--easing-spring); }
 .pc-body { display: grid; gap: var(--space-8); }
 
 .pc-head { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; padding: var(--space-6) var(--space-4) var(--space-4) var(--space-8); margin-bottom: var(--space-4); }
@@ -554,7 +554,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-jump { padding: 0 var(--space-4); font: var(--type-code-small); font-variant-numeric: tabular-nums; }
 .pc-close svg, .pc-jump svg, .pc-preview svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
 .pc-close:hover, .pc-jump:hover, .pc-jump[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
-.pc-fold { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: calc(var(--space-8) * -1); transition: grid-template-rows var(--duration-short4) var(--easing-accelerate), opacity var(--duration-short3) var(--easing-accelerate); }
+.pc-fold { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: calc(var(--space-8) * -1); transition: grid-template-rows var(--duration-short4) var(--easing-decelerate), opacity var(--duration-short3) var(--easing-decelerate); }
 .pc-fold[data-open] { grid-template-rows: 1fr; opacity: 1; margin-top: 0; transition: grid-template-rows var(--duration-medium1) var(--easing-decelerate), opacity var(--duration-short4) var(--easing-decelerate); }
 .pc-previews { min-height: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; }
 .pc-fold[data-open] .pc-previews { padding: var(--space-2); border-radius: var(--corner-medium); background: var(--surface); }
@@ -581,7 +581,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .pc-unfold, .pc-foldout { display: grid; }
 .pc-unfold > ul, .pc-foldout > ul { min-height: 0; overflow: hidden; }
 .pc-unfold { animation: pc-unfold var(--duration-medium2) var(--easing-decelerate); }
-.pc-foldout { grid-template-rows: 0fr; opacity: 0; animation: pc-foldout var(--duration-medium2) var(--easing-accelerate); }
+.pc-foldout { grid-template-rows: 0fr; opacity: 0; animation: pc-foldout var(--duration-medium2) var(--easing-decelerate); }
 @keyframes pc-unfold { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
 @keyframes pc-foldout { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
 
@@ -671,7 +671,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .chooser { position: fixed; left: 0; top: 0; z-index: var(--layer-popover); width: min(var(--chooser-w), calc(100vw - 32px)); padding: var(--space-12);
            border-radius: var(--corner-large); background: var(--surface-container); box-shadow: var(--elevation-3); color: var(--on-surface);
            opacity: 0; visibility: hidden; transform: translateY(calc(var(--motion-enter-shift) * -1)) scale(var(--motion-enter-scale)); transform-origin: top left;
-           transition: opacity var(--duration-short3) var(--easing-accelerate), transform var(--duration-short3) var(--easing-accelerate), visibility 0s linear var(--duration-short3); }
+           transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate), visibility 0s linear var(--duration-short3); }
 .chooser.up { transform: translateY(var(--motion-enter-shift)) scale(var(--motion-enter-scale)); transform-origin: bottom left; }
 .chooser.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
 .chooser h2 { margin: 0 0 var(--space-8); font: var(--type-title-small); }
