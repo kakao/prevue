@@ -121,7 +121,6 @@ describe('걷힘 · 나타남', () => {
     expect([backLit(.15), backLit(.5)]).toEqual([0, 1]);
   });
 
-
   it('걷히는 것은 도착할 자리 쪽으로 옮겨 간다', () => {
     const k = leave({ left: 10, top: 20, width: 5, height: 5 }, { x: 110, y: 70 })(1);
     expect(translateOf(k.transform)).toEqual([100, 50]);
