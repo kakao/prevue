@@ -17,6 +17,7 @@ Only changes users can see go here.
 - The daemon log shows a request the browser cut off as one line instead of a stack trace, and notes how long each interactive redraw (entering focus, switching device, size or system UI) took.
 - **A phone row fits on one screen** — board cards are sized by height now: a phone preview is at most 480 px tall instead of 650, a long scrolling screen stays readable at half size and shows its top with a faded bottom edge instead of becoming a thin strip, and previews under 120 dp (chips, buttons) show at their real size.
 - **The preparation screen shows your preview taking shape** — the app mark grows into a sheet with a faint skeleton, the skeleton settles into the preview's shape (phone, component, tablet or landscape) once its size is known with a light sweeping across, and the picture comes into focus in place; progress is one capsule with a spinner, what's happening, the elapsed time and four dots, the header bar is gone, and the title stays put through every step, replacing the floating pieces and the four-cell bar.
+- **Quick open appears at once** — `/` and ⌘K show the search box fully drawn the moment you press them and Esc closes it instantly, with no fade, zoom or rows sliding in.
 - Warm up picks the JDK that built your module even when the Gradle daemon runs in a different time zone than your shell, instead of choosing another JDK and recompiling everything.
 
 ## [0.25.0] — 2026-12-03

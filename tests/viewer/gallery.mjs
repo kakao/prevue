@@ -182,14 +182,14 @@ try {
   await check(`document.querySelector('dialog.gsheet-layer')?.matches(':modal') && document.elementFromPoint(20, 20)?.closest('dialog')===document.querySelector('dialog.gsheet-layer')`, '시트가 떠 있는 동안 바깥 헤더 · 레일은 최상위 모달 뒤로 막힌다');
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
   await pause(200);
-  await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
+  await check(`document.querySelector('#qoSheet').hidden`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
   ok((await evaluate('__out')).length === 0, `여는 동안 원래 카드와 시트가 함께 보이는 프레임이 없고, 다 열리기 전에는 단추가 손 · 포커스를 받지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
   await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),x=document.querySelector('.gsheet-x').getBoundingClientRect();return Math.abs(s.right-x.right-12)<1.5&&Math.abs(x.top-s.top-12)<1.5})()`, '닫기 ×는 시트 오른쪽 위 모서리');
   await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),c=document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard-hit').getBoundingClientRect();return Math.abs(s.width-Math.max(420,c.width*1.5))<1.5})()`, '시트 폭은 카드의 1.5배(420 바닥)');
   await key('/', 'Slash');
   await pause(200);
-  await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '시트가 열린 동안 갤러리 키는 먹지 않는다');
+  await check(`document.querySelector('#qoSheet').hidden`, '시트가 열린 동안 갤러리 키는 먹지 않는다');
   await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 700, y: 450, deltaX: 0, deltaY: 600 });
   await pause(200);
   ok(await evaluate('scrollY') === 0, '시트가 열린 동안 휠로 뒤가 스크롤되지 않는다');
@@ -283,6 +283,20 @@ try {
   await key('Escape');
   await until(sheetGone);
 
+  await click('#galleryView .gcard-slot:nth-child(5) .gcard-hit');
+  await until(`document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]').length===3`);
+  const capsRide = await evaluate(`(()=>{const as=document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)),end=as[0].effect.getComputedTiming().endTime,R=e=>e.getBoundingClientRect(),out=[];as.forEach(a=>a.pause());
+    const fly=[...document.querySelector('.gsheet-fly').children],shots=fly.filter(e=>e.dataset.kind==='shot'),caps=fly.filter(e=>e.dataset.kind==='cap');
+    const above=caps.every(c=>fly.indexOf(c)>Math.max(...shots.map(s=>fly.indexOf(s))));
+    const at=k=>{as.forEach(a=>{a.currentTime=end*k/40});return caps.map((c,i)=>{const r=R(c),f=R(shots[i].querySelector('.gsheet-fly-frame'));return {o:+getComputedStyle(c).opacity,gap:r.top-f.bottom,z:new DOMMatrix(getComputedStyle(c).transform).a,mid:r.left+r.width/2,f}})};
+    const rest=at(40);
+    for(let k=0;k<40;k++)at(k).forEach((c,i)=>{if(c.o>.02&&(Math.abs(c.gap-rest[i].gap*c.z)>1.5||c.mid<c.f.left||c.mid>c.f.right))out.push([k,i,Math.round(c.gap),+c.z.toFixed(2)])});
+    as.forEach(a=>a.play());return [caps.length,shots.length,document.querySelectorAll('.gsheet .gsheet-cap').length,above,out]})()`);
+  ok(capsRide[0] > 0 && capsRide[0] === capsRide[1] && capsRide[0] === capsRide[2] && capsRide[3] && capsRide[4].length === 0, `가로 그림 시트가 열리는 동안 이름표는 날아오는 자기 그림 바로 아래를 그림과 같은 배율로 따라가고, 그림 복사본 위에 놓인다 ${JSON.stringify(capsRide)}`);
+  await until(sheetReady);
+  await key('Escape');
+  await until(sheetGone);
+
   const openedBeforeClosing = opened.length;
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
   await until(sheetReady);
@@ -313,7 +327,7 @@ try {
   await until(`document.querySelector('#help').open`);
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
   await pause(150);
-  await check(`!document.querySelector('#qoSheet').classList.contains('on')`, '도움말이 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
+  await check(`document.querySelector('#qoSheet').hidden`, '도움말이 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   await key('Escape');
   await until(`!document.querySelector('#help').open`);
   await check(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false`, 'Esc 는 떠 있는 층(도움말)을 먼저 닫는다');
@@ -337,7 +351,7 @@ try {
   await pause(200);
   await check(`document.querySelector('#galleryView').hidden===false`, '갤러리의 Esc 는 아무 데도 가지 않는다');
   await key('/', 'Slash');
-  await until(`document.querySelector('#qoSheet').classList.contains('on')`);
+  await until(`!document.querySelector('#qoSheet').hidden`);
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
   await check(`document.querySelector('#galleryView').hidden===false`, '갤러리 위의 팔레트를 닫아도 갤러리');
@@ -448,7 +462,7 @@ try {
   await until(`${sheetGone} && !document.querySelector('#galleryView .gcard-slot[data-path="${gone}"]')`);
   await check(`getComputedStyle(document.documentElement).overflow!=='hidden' && !document.querySelector('#galleryView .gallery-in').inert`, '연 파일이 목록에서 빠지면 시트가 닫히고 잠금이 풀린다');
   await key('/', 'Slash');
-  await until(`document.querySelector('#qoSheet').classList.contains('on')`);
+  await until(`!document.querySelector('#qoSheet').hidden`);
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
   ok(true, '시트가 닫힌 뒤에는 갤러리 키가 다시 먹는다');
