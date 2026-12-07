@@ -17,7 +17,7 @@ async function i() {
 		}
 		if (r.setPhase(o.phase), o.viewer) {
 			let e = new URL(o.viewer);
-			e.searchParams.set("phase", o.phase), e.searchParams.set("phaseStarted", String(r.phaseStarted)), location.replace(e.href);
+			e.searchParams.set("phase", o.phase), location.replace(e.href);
 			return;
 		}
 		setTimeout(i, 200);

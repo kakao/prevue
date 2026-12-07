@@ -1151,7 +1151,7 @@ function yn() {
 	}
 	function S() {
 		if (!o) return;
-		o = !1, p++, g.abort(), f.forEach(clearTimeout), _.forEach((e) => e()), _.clear(), n.destroy(), x(!1), document.documentElement.classList.remove("preparation-cover"), document.removeEventListener("keydown", w, !0), document.removeEventListener("pointerdown", T, !0), document.removeEventListener("wheel", T, !0), removeEventListener("resize", O);
+		o = !1, p++, g.abort(), f.forEach(clearTimeout), _.forEach((e) => e()), _.clear(), n.destroy(), x(!1), document.documentElement.classList.remove("preparation-cover"), document.removeEventListener("keydown", w, !0), document.removeEventListener("pointerdown", T, !0), document.removeEventListener("wheel", T, !0);
 		let e = new URL(location.href);
 		[
 			"prepare",
@@ -1159,7 +1159,6 @@ function yn() {
 			"id",
 			"file",
 			"phase",
-			"phaseStarted",
 			"preparationStatus"
 		].forEach((t) => e.searchParams.delete(t)), history.replaceState(null, "", e);
 	}
@@ -1201,29 +1200,26 @@ function yn() {
 	function T() {
 		s && !d && C(!0);
 	}
-	function O() {
-		u && !d && n.fit(u.card.widthDp || n.image.naturalWidth, u.card.heightDp || n.image.naturalHeight);
-	}
-	function k(e) {
+	function O(e) {
 		o && !s && (m = !0, h = l?.board?.gen ?? 0, p++, c = null, n.fail(e));
 	}
-	async function A() {
+	async function k() {
 		if (o && !s && /^http:\/\/127\.0\.0\.1:\d+\/preparation\/[a-f0-9]{32}$/.test(t.preparationStatus || "")) {
 			try {
 				let e = await (await fetch(t.preparationStatus, { signal: g.signal })).json();
 				if (e.id !== t.id) return;
 				if (e.phase === "failure") {
-					k(e.errorKey ? D(e.errorKey) : e.error);
+					O(e.errorKey ? D(e.errorKey) : e.error);
 					return;
 				}
 				if (e.finished) return;
 			} catch {
 				if (!o || s) return;
 			}
-			b(A, 300);
+			b(k, 300);
 		}
 	}
-	function j(e, t) {
+	function A(e, t) {
 		let n = (e.board?.groups.flatMap((e) => e.cards) || []).map((e) => ({
 			card: e,
 			stage: document.querySelector(`.card[data-i="${e.index}"] .cstage`)
@@ -1238,11 +1234,11 @@ function yn() {
 			} : e;
 		}, null);
 	}
-	async function M(e, r) {
+	async function j(e, r) {
 		if (await v(), await v(), !o || r !== p) return;
-		let i = j(e, !0);
+		let i = A(e, !0);
 		if (!i) {
-			k(D("prep.image.missing"));
+			O(D("prep.image.missing"));
 			return;
 		}
 		let c = new Image();
@@ -1250,11 +1246,19 @@ function yn() {
 		try {
 			await c.decode();
 		} catch {
-			o && r === p && k(D("prep.image.unreadable"));
+			o && r === p && O(D("prep.image.unreadable"));
 			return;
 		}
 		if (!o || r !== p || y(l) !== y(e)) return;
-		u = i, n.image.src = c.src, n.image.dataset.index = String(i.card.index), n.image.alt = i.card.title, n.fit(i.card.widthDp || c.naturalWidth, i.card.heightDp || c.naturalHeight);
+		u = i, n.image.src = c.src, n.image.dataset.index = String(i.card.index), n.image.alt = i.card.title, n.fit(i.card.widthDp && i.card.heightDp ? {
+			width: i.card.widthDp,
+			height: i.card.heightDp,
+			unit: "dp"
+		} : {
+			width: c.naturalWidth,
+			height: c.naturalHeight,
+			unit: "px"
+		});
 		let d = Date.now() - Number(t.started) < 1500;
 		n.host.dataset.tempo = d ? "fast" : "normal", n.reveal(d), s = !0, x(!1), b(() => {
 			o && (n.host.dataset.boardArrival = "presenting", b(() => C(), d ? 800 : 2500));
@@ -1263,7 +1267,7 @@ function yn() {
 	return x(!0), document.documentElement.classList.add("preparation-cover"), document.addEventListener("keydown", w, !0), document.addEventListener("pointerdown", T, !0), document.addEventListener("wheel", T, {
 		capture: !0,
 		passive: !0
-	}), addEventListener("resize", O), A(), {
+	}), k(), {
 		update(e) {
 			if (!o) return;
 			if (l = e, t.file && e.board && e.board.file !== t.file || m && e.board && e.board.gen !== h) {
@@ -1278,7 +1282,7 @@ function yn() {
 			}
 			if (s) return;
 			if (e.error) {
-				k(E(e.error));
+				O(E(e.error));
 				return;
 			}
 			if (!t.file && e.header.repo && e.screen === "empty" || e.screen === "focus" && e.focus?.imageUrl && !e.busy) {
@@ -1287,23 +1291,27 @@ function yn() {
 			}
 			if (!e.board) return;
 			n.setPhase("render");
-			let i = j(e, !1);
-			i?.card.widthDp && i.card.heightDp && !s && n.fit(i.card.widthDp, i.card.heightDp);
+			let i = A(e, !1);
+			i?.card.widthDp && i.card.heightDp && !s && n.fit({
+				width: i.card.widthDp,
+				height: i.card.heightDp,
+				unit: "dp"
+			});
 			let a = e.board.groups.flatMap((e) => e.cards);
 			if (e.busy || !a.length || a.some((e) => !e.rendered || e.stale)) return;
 			let u = a.find((e) => e.ok === !1);
 			if (u) {
-				k(E(u.failure) || D("prep.render.failed"));
+				O(E(u.failure) || D("prep.render.failed"));
 				return;
 			}
 			if (r === c) return;
 			c = r;
 			let d = ++p;
-			M(e, d).catch((e) => {
-				o && d === p && k(e.message);
+			j(e, d).catch((e) => {
+				o && d === p && O(e.message);
 			});
 		},
-		fail: k
+		fail: O
 	};
 }
 // src/components/ShortcutHelp.tsx

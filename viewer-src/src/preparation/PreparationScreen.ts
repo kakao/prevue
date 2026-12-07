@@ -5,9 +5,6 @@ import { createScene, handoffMs } from './entry-scene';
 
 export type Preparation = { update(state: ViewerState): void; fail(reason: string): void };
 type Chosen = { card: Card; stage: HTMLElement; distance: number };
-
-// 준비 서버가 넘긴 요청(?prepare=…)을 뷰어가 이어받는다. 보드는 처음부터 이 장면 아래에 있고, 실제 PNG를 디코드한 뒤 보이며,
-// 회차(요청 식별자 · 파일 · 렌더 세대)로 중단 뒤 늦은 결과를 거른다.
 export function prepareViewer(): Preparation | null {
   const query = new URL(location.href).searchParams;
   if (!query.has('prepare')) return null;
@@ -47,13 +44,10 @@ export function prepareViewer(): Preparation | null {
     document.removeEventListener('keydown', keyboard, true);
     document.removeEventListener('pointerdown', pointer, true);
     document.removeEventListener('wheel', pointer, true);
-    removeEventListener('resize', resize);
     const url = new URL(location.href);
-    ['prepare', 'started', 'id', 'file', 'phase', 'phaseStarted', 'preparationStatus'].forEach(name => url.searchParams.delete(name));
+    ['prepare', 'started', 'id', 'file', 'phase', 'preparationStatus'].forEach(name => url.searchParams.delete(name));
     history.replaceState(null, '', url);
   }
-
-  // 준비 화면이 걷히며 화면 안 카드가 차례로 떠오른다(D-102)
   function finish(immediate = false) {
     if (!active || !ready) return;
     if (immediate || !selection) { dispose(); return; }
@@ -83,9 +77,6 @@ export function prepareViewer(): Preparation | null {
     }
   }
   function pointer() { if (ready && !leaving) finish(true); }
-  function resize() {
-    if (selection && !leaving) scene.fit(selection.card.widthDp || scene.image.naturalWidth, selection.card.heightDp || scene.image.naturalHeight);
-  }
 
   function fail(reason: string) {
     if (!active || ready) return;
@@ -135,7 +126,9 @@ export function prepareViewer(): Preparation | null {
     scene.image.src = decoded.src;
     scene.image.dataset.index = String(chosen.card.index);
     scene.image.alt = chosen.card.title;
-    scene.fit(chosen.card.widthDp || decoded.naturalWidth, chosen.card.heightDp || decoded.naturalHeight);
+    scene.fit(chosen.card.widthDp && chosen.card.heightDp
+      ? { width: chosen.card.widthDp, height: chosen.card.heightDp, unit: 'dp' }
+      : { width: decoded.naturalWidth, height: decoded.naturalHeight, unit: 'px' });
     const fast = Date.now() - Number(request.started) < 1500;
     scene.host.dataset.tempo = fast ? 'fast' : 'normal';
     scene.reveal(fast);
@@ -152,7 +145,6 @@ export function prepareViewer(): Preparation | null {
   document.addEventListener('keydown', keyboard, true);
   document.addEventListener('pointerdown', pointer, true);
   document.addEventListener('wheel', pointer, { capture: true, passive: true });
-  addEventListener('resize', resize);
   watchFailure();
   return {
     update(s) {
@@ -170,7 +162,7 @@ export function prepareViewer(): Preparation | null {
       if (!s.board) return;
       scene.setPhase('render');
       const model = center(s, false);
-      if (model?.card.widthDp && model.card.heightDp && !ready) scene.fit(model.card.widthDp, model.card.heightDp);
+      if (model?.card.widthDp && model.card.heightDp && !ready) scene.fit({ width: model.card.widthDp, height: model.card.heightDp, unit: 'dp' });
       const cards = s.board.groups.flatMap(group => group.cards);
       if (s.busy || !cards.length || cards.some(card => !card.rendered || card.stale)) return;
       const broken = cards.find(card => card.ok === false);
