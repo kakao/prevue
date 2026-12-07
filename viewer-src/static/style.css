@@ -285,8 +285,8 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   body.ws.resizing-ui .panel { --dock-bottom: var(--space-8); left: auto; right: var(--space-8); margin: 0; isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.ws.resizing-ui .panel::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
                                       background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
-  body.ws.resizing-ui .pn-fold + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden]) { margin-left: 0; padding-left: 0; }
-  body.ws.resizing-ui .pn-fold + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden])::before { display: none; }
+  body.ws.resizing-ui .pn-fold + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + [hidden] + :not([hidden]) { margin-left: 0; padding-left: 0; }
+  body.ws.resizing-ui .pn-fold + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + [hidden] + :not([hidden])::before { display: none; }
   body.ws.resizing-ui .pn-fold { position: fixed; top: var(--space-8); left: var(--space-8); bottom: var(--space-8); z-index: var(--layer-rail); width: var(--rail-size); box-sizing: border-box;
                                  display: flex; flex-direction: column; padding: var(--panel-head) var(--space-4) var(--space-4);
                                  border: 1px solid var(--material-edge); border-radius: var(--corner-large); background: var(--material-panel); box-shadow: var(--elevation-2); }
@@ -416,10 +416,10 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
   .rail { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .pn-body, .zoom-menu { background: var(--surface-container); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .panel { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  body.ws.resizing-ui .panel::before { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.ws.resizing-ui .panel::before, body.ws.resizing-ui .pn-fold { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .rail, .panel { border-color: var(--outline); }
+  .rail, .panel, body.ws.resizing-ui .pn-fold { border-color: var(--outline); }
   .bar :is(.bar-r, .rail-toggle, .back, .ws-title) { box-shadow: 0 0 0 1px var(--outline), var(--elevation-2); }
 }
 ::view-transition-old(rail) { display: none; }
