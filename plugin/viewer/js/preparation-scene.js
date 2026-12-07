@@ -448,15 +448,15 @@ function M() {
 	});
 }
 // src/preparation/scene.tsx
-var N = (e) => o(e ? "--duration-long4" : "--duration-extra-long4"), P = [
+var N = [
 	"project",
 	"environment",
 	"render",
 	"drawn"
 ];
-function F(e, t, n = document.body) {
+function P(e, t, n = document.body) {
 	let { phrase: r } = e, i = document.createElement("section");
-	i.id = "preparation", i.dataset.screen = "loading", i.dataset.phase = t.phase || "environment", i.dataset.boardArrival = "idle", i.dataset.still = "true";
+	i.id = "preparation", i.dataset.screen = "loading", i.dataset.phase = t.phase || "environment", i.dataset.still = "true";
 	let a = (0, h.createRoot)(i);
 	if (f(i), (0, u.flushSync)(() => a.render(/* @__PURE__ */ (0, O.jsxs)(p.Provider, {
 		value: e,
@@ -470,12 +470,12 @@ function F(e, t, n = document.body) {
 		element: c(e),
 		text: "",
 		animations: []
-	})), _ = [...i.querySelectorAll(".prep-bones i")], v = [...i.querySelectorAll(".prep-dots i")], y = Number(t.started || Date.now()), b = null, E = !1, A = 0, F = null, I = /* @__PURE__ */ new Set(), L = requestAnimationFrame(() => {
-		L = requestAnimationFrame(() => {
+	})), _ = [...i.querySelectorAll(".prep-bones i")], v = [...i.querySelectorAll(".prep-dots i")], y = Number(t.started || Date.now()), b = null, E = !1, A = 0, P = null, F = /* @__PURE__ */ new Set(), I = requestAnimationFrame(() => {
+		I = requestAnimationFrame(() => {
 			delete i.dataset.still;
 		});
 	});
-	function R(e, t) {
+	function L(e, t) {
 		let n = g[e];
 		if (n.text === t) return;
 		n.animations.forEach((e) => e.cancel()), n.animations = [];
@@ -494,8 +494,8 @@ function F(e, t, n = document.body) {
 			n.animations.push(t);
 		}
 	}
-	function z() {
-		let e = b === "render" || b === "drawn" ? F : null, t = b === "project" ? x : T(e?.size ?? S, w({
+	function R() {
+		let e = b === "render" || b === "drawn" ? P : null, t = b === "project" ? x : T(e?.size ?? S, w({
 			width: innerWidth,
 			height: innerHeight
 		}));
@@ -511,78 +511,106 @@ function F(e, t, n = document.body) {
 			s.dataset.off = String(a);
 		});
 	}
-	function B(e) {
-		b === e || E || (b = e, i.dataset.phase = e === "drawn" ? "render" : e, R(0, {
+	function z(e) {
+		b === e || E || (b = e, i.dataset.phase = e === "drawn" ? "render" : e, L(0, {
 			project: r("prep.phase.project"),
 			environment: r("prep.phase.environment"),
 			render: r("prep.phase.render"),
 			drawn: r("prep.phase.drawn")
-		}[e] || e), R(1, t.file ? r("prep.next.file", { file: t.file.split("/").pop() }) : r("prep.next.pick")), c("#now").textContent = {
+		}[e] || e), L(1, t.file ? r("prep.next.file", { file: t.file.split("/").pop() }) : r("prep.next.pick")), c("#now").textContent = {
 			project: r("prep.now.project"),
 			environment: r("prep.now.environment"),
 			render: r("prep.now.render")
-		}[e] || "", z(), V(), H());
+		}[e] || "", R(), B(), V());
 	}
-	function V() {
-		let e = P.indexOf(b ?? "");
+	function B() {
+		let e = N.indexOf(b ?? "");
 		v.forEach((t, n) => {
 			t.dataset.on = String(n <= e);
 		}), c(".prep-pill").hidden = i.dataset.screen === "failure", c("#clock").textContent = r("prep.clock", { s: Math.max(0, Math.floor((Date.now() - y) / 1e3)) });
 	}
-	function H() {
+	function V() {
 		let e = !E && !document.hidden && i.dataset.screen === "loading";
-		e && !A ? A = window.setInterval(V, 250) : !e && A && (clearInterval(A), A = 0);
+		e && !A ? A = window.setInterval(B, 250) : !e && A && (clearInterval(A), A = 0);
 	}
-	function U() {
-		i.dataset.theme = document.documentElement.dataset.theme || (m.matches ? "dark" : "light"), i.dataset.reduced = String(d.matches), d.matches && (g.forEach((e) => e.animations.forEach((e) => e.cancel())), I.forEach((e) => e.finish()));
+	function H() {
+		i.dataset.theme = document.documentElement.dataset.theme || (m.matches ? "dark" : "light"), i.dataset.reduced = String(d.matches), d.matches && (g.forEach((e) => e.animations.forEach((e) => e.cancel())), F.forEach((e) => e.finish()));
 	}
-	function W(e) {
-		F = {
+	function U(e) {
+		P = {
 			size: {
 				width: e.width,
 				height: e.height
 			},
 			shape: C(e)
-		}, z();
+		}, R();
 	}
-	function G(e) {
-		i.dataset.screen = "failure", i.dataset.interactive = "false", R(0, r("prep.failed")), R(1, e), c(".failure-help").hidden = !1, V(), H();
+	function W(e) {
+		i.dataset.screen = "failure", i.dataset.interactive = "false", L(0, r("prep.failed")), L(1, e), c(".failure-help").hidden = !1, B(), V();
 	}
-	let K = new MutationObserver(U);
+	function G(e, t, n) {
+		let r = e.animate(t, n);
+		return F.add(r), r.finished.catch(() => {}).finally(() => F.delete(r)), r;
+	}
+	let K = new MutationObserver(H);
 	return K.observe(document.documentElement, {
 		attributes: !0,
 		attributeFilter: ["data-theme"]
-	}), d.addEventListener("change", U), m.addEventListener("change", U), document.addEventListener("visibilitychange", H), addEventListener("resize", z), U(), B(t.phase || "environment"), {
+	}), d.addEventListener("change", H), m.addEventListener("change", H), document.addEventListener("visibilitychange", V), addEventListener("resize", R), H(), z(t.phase || "environment"), {
 		host: i,
 		image: l,
-		setPhase: B,
-		fit: W,
-		fail: G,
+		setPhase: z,
+		fit: U,
+		fail: W,
 		reduced: d,
-		reveal(e) {
-			B("drawn"), i.dataset.screen = "drawn", i.dataset.interactive = "true", i.dataset.boardArrival = "revealing";
-			let t = N(e);
-			for (let [e, n] of Object.entries({
-				"handoff-duration": t,
-				"image-opacity-duration": t * .68,
-				"image-opacity-delay": t * .1,
-				"image-filter-duration": t * .82,
-				"mock-fade-duration": t * .47
-			})) i.style.setProperty(`--${e}`, `${Math.round(n)}ms`);
-			l.tabIndex = 0, l.setAttribute("role", "button"), l.setAttribute("aria-label", r("prep.openBoard")), V(), H();
+		reveal(e, t = d.matches) {
+			z("drawn"), i.dataset.screen = "drawn", i.dataset.interactive = "true";
+			let n = !e && !t;
+			i.dataset.reveal = n ? "bloom" : "fade";
+			let a = o(n ? "--duration-long4" : "--duration-medium1"), u = s("--easing-standard") || "ease";
+			return G(c(".prep-bones"), [{ opacity: 1 }, { opacity: 0 }], {
+				duration: a * .8,
+				delay: a * .15,
+				easing: u,
+				fill: "backwards"
+			}), G(c(".prep-panel"), [{ opacity: 1 }, { opacity: 0 }], {
+				duration: a * .8,
+				delay: a * .15,
+				easing: u,
+				fill: "backwards"
+			}), n ? G(l, [{
+				"--bloom": "0%",
+				filter: "blur(14px)",
+				scale: ".985"
+			}, {
+				"--bloom": "160%",
+				filter: "blur(0px)",
+				scale: "1"
+			}], {
+				duration: a,
+				easing: u,
+				fill: "backwards"
+			}) : G(l, [{
+				opacity: 0,
+				filter: "blur(4px)"
+			}, {
+				opacity: 1,
+				filter: "blur(0px)"
+			}], {
+				duration: a,
+				easing: u,
+				fill: "backwards"
+			}), l.tabIndex = 0, l.setAttribute("role", "button"), l.setAttribute("aria-label", r("prep.openBoard")), B(), V(), a;
 		},
-		animate(e, t, n) {
-			let r = e.animate(t, n);
-			return I.add(r), r.finished.catch(() => {}).finally(() => I.delete(r)), r;
-		},
+		animate: G,
 		destroy() {
-			E = !0, cancelAnimationFrame(L), clearInterval(A), K.disconnect(), g.forEach((e) => e.animations.forEach((e) => e.cancel())), I.forEach((e) => e.cancel()), document.removeEventListener("visibilitychange", H), removeEventListener("resize", z), d.removeEventListener("change", U), m.removeEventListener("change", U), i.remove(), queueMicrotask(() => a.unmount());
+			E = !0, cancelAnimationFrame(I), clearInterval(A), K.disconnect(), g.forEach((e) => e.animations.forEach((e) => e.cancel())), F.forEach((e) => e.cancel()), document.removeEventListener("visibilitychange", V), removeEventListener("resize", R), d.removeEventListener("change", H), m.removeEventListener("change", H), i.remove(), queueMicrotask(() => a.unmount());
 		}
 	};
 }
 // src/preparation/entry-scene.ts
-var I = (e) => F({
+var F = (e) => P({
 	phrase: a,
 	daemonText: i
 }, e);
-export { I as createScene, N as handoffMs, d as i, m as n, f as r, p as t };
+export { F as createScene, d as i, m as n, f as r, p as t };

@@ -7,8 +7,6 @@ import { bonesOf, CHIP, frameSize, NEUTRAL, roomOf, shapeOf, type Measure, type 
 import { PreparationProgress } from './PreparationProgress';
 import { PreparationMark, PreparationScene } from './PreparationScene';
 
-export const handoffMs = (fast: boolean) => motionMs(fast ? '--duration-long4' : '--duration-extra-long4');
-
 const PHASES = ['project', 'environment', 'render', 'drawn'];
 
 export type SceneRequest = { phase?: string; started?: string | number; file?: string | null };
@@ -20,7 +18,6 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   host.id = 'preparation';
   host.dataset.screen = 'loading';
   host.dataset.phase = initial.phase || 'environment';
-  host.dataset.boardArrival = 'idle';
   host.dataset.still = 'true';
   const root = createRoot(host);
   hideReactKeys(host);
@@ -128,6 +125,13 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
     syncClock();
   }
 
+  function animate(element: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
+    const animation = element.animate(frames, options);
+    animations.add(animation);
+    animation.finished.catch(() => {}).finally(() => animations.delete(animation));
+    return animation;
+  }
+
   const observer = new MutationObserver(appearance);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   reduced.addEventListener('change', appearance);
@@ -136,25 +140,24 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   addEventListener('resize', layout);
   appearance(); setPhase(initial.phase || 'environment');
   return { host, image, setPhase, fit, fail, reduced,
-    reveal(fast: boolean) {
+    reveal(fast: boolean, still = reduced.matches) {
       setPhase('drawn');
       host.dataset.screen = 'drawn';
       host.dataset.interactive = 'true';
-      host.dataset.boardArrival = 'revealing';
-      const duration = handoffMs(fast);
-      for (const [key, value] of Object.entries({ 'handoff-duration': duration, 'image-opacity-duration': duration * .68,
-        'image-opacity-delay': duration * .1, 'image-filter-duration': duration * .82, 'mock-fade-duration': duration * .47 }))
-        host.style.setProperty(`--${key}`, `${Math.round(value)}ms`);
+      const bloom = !fast && !still;
+      host.dataset.reveal = bloom ? 'bloom' : 'fade';
+      const duration = motionMs(bloom ? '--duration-long4' : '--duration-medium1');
+      const ease = motionToken('--easing-standard') || 'ease';
+      animate(find('.prep-bones'), [{ opacity: 1 }, { opacity: 0 }], { duration: duration * .8, delay: duration * .15, easing: ease, fill: 'backwards' });
+      animate(find('.prep-panel'), [{ opacity: 1 }, { opacity: 0 }], { duration: duration * .8, delay: duration * .15, easing: ease, fill: 'backwards' });
+      if (bloom) animate(image, [{ '--bloom': '0%', filter: 'blur(14px)', scale: '.985' }, { '--bloom': '160%', filter: 'blur(0px)', scale: '1' }], { duration, easing: ease, fill: 'backwards' });
+      else animate(image, [{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration, easing: ease, fill: 'backwards' });
       image.tabIndex = 0; image.setAttribute('role', 'button'); image.setAttribute('aria-label', phrase('prep.openBoard'));
       progress();
       syncClock();
+      return duration;
     },
-    animate(element: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
-      const animation = element.animate(frames, options);
-      animations.add(animation);
-      animation.finished.catch(() => {}).finally(() => animations.delete(animation));
-      return animation;
-    },
+    animate,
     destroy() {
       disposed = true;
       cancelAnimationFrame(settle); clearInterval(clock); observer.disconnect();

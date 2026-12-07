@@ -1,7 +1,8 @@
-import { motionMs, motionToken } from '../runtime/motion';
+import { motionMs } from '../runtime/motion';
 import { daemonText, phrase } from '../runtime/strings';
 import type { Card, ViewerState } from '../state';
-import { createScene, handoffMs } from './entry-scene';
+import { createScene } from './entry-scene';
+import { land } from './landing';
 
 export type Preparation = { update(state: ViewerState): void; fail(reason: string): void };
 type Chosen = { card: Card; stage: HTMLElement; distance: number };
@@ -15,6 +16,8 @@ export function prepareViewer(): Preparation | null {
   let timers: number[] = [], revision = 0;
   let failed = false;
   let failedGen = 0;
+  let fast = false;
+  let landing: Animation[] = [];
   const failureRequest = new AbortController();
   const waiting = new Set<() => void>();
   const nextFrame = () => new Promise<void>(resolve => {
@@ -38,6 +41,7 @@ export function prepareViewer(): Preparation | null {
     active = false; revision++;
     failureRequest.abort();
     timers.forEach(clearTimeout);
+    landing.forEach(animation => animation.cancel()); landing = [];
     waiting.forEach(resolve => resolve()); waiting.clear();
     scene.destroy(); block(false);
     document.documentElement.classList.remove('preparation-cover');
@@ -55,28 +59,17 @@ export function prepareViewer(): Preparation | null {
     leaving = true;
     timers.forEach(clearTimeout); timers = [];
     document.documentElement.classList.remove('preparation-cover');
-    selection.stage.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const duration = motionMs('--duration-extra-long2'), stagger = motionMs('--motion-stagger');
-    const shift = getComputedStyle(document.documentElement).getPropertyValue('--motion-enter-shift').trim() || '0px';
-    const cards = [...document.querySelectorAll('.card')].filter(card => {
-      const r = card.getBoundingClientRect();
-      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
-    });
-    cards.forEach((card, i) => card.animate([
-      { opacity: 0, transform: `translateY(${shift})` },
-      { opacity: 1, transform: 'none' },
-    ], { duration, delay: stagger * i, easing: motionToken('--easing-decelerate') || 'ease', fill: 'backwards' }));
-    scene.host.style.pointerEvents = 'none';
-    scene.animate(scene.host, [{ opacity: 1 }, { opacity: 0 }], { duration, easing: motionToken('--easing-standard') || 'ease', fill: 'forwards' })
-      .finished.then(dispose, dispose);
+    const flight = land(scene, selection.stage, { fast, reduced: scene.reduced.matches });
+    landing = flight.board;
+    flight.finished.then(dispose, dispose);
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (ready && !leaving && ['Enter', ' '].includes(event.key)) {
+    if (ready && ['Enter', ' '].includes(event.key)) {
       event.preventDefault(); event.stopImmediatePropagation(); finish(true);
     }
   }
-  function pointer() { if (ready && !leaving) finish(true); }
+  function pointer() { if (ready) finish(true); }
 
   function fail(reason: string) {
     if (!active || ready) return;
@@ -129,15 +122,12 @@ export function prepareViewer(): Preparation | null {
     scene.fit(chosen.card.widthDp && chosen.card.heightDp
       ? { width: chosen.card.widthDp, height: chosen.card.heightDp, unit: 'dp' }
       : { width: decoded.naturalWidth, height: decoded.naturalHeight, unit: 'px' });
-    const fast = Date.now() - Number(request.started) < 1500;
+    fast = Date.now() - Number(request.started) < 1500;
     scene.host.dataset.tempo = fast ? 'fast' : 'normal';
-    scene.reveal(fast);
+    const still = scene.reduced.matches;
+    const shown = scene.reveal(fast, still);
     ready = true; block(false);
-    schedule(() => {
-      if (!active) return;
-      scene.host.dataset.boardArrival = 'presenting';
-      schedule(() => finish(), fast ? 800 : 2500);
-    }, scene.reduced.matches ? 0 : handoffMs(fast));
+    schedule(() => finish(), shown + (fast || still ? 0 : motionMs('--duration-medium1')));
   }
 
   block(true);

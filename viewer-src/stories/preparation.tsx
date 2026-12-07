@@ -1,22 +1,25 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import '../static/preparation.css';
+import { PreviewBoard } from '../src/components/PreviewBoard';
 import { useMessages } from '../src/messages';
 import type { Form as Kind } from '../src/preparation/form';
+import { land } from '../src/preparation/landing';
+import { motionMs } from '../src/runtime/motion';
 import { mountScene } from '../src/preparation/scene';
 import type { Card } from '../src/state';
 import { pearlBoard } from './pearl';
 
 export type Phase = 'project' | 'environment' | 'render' | 'drawn';
 export type Form = Kind | 'flat';
-export type SceneArgs = { phase?: Phase; form?: Form; failure?: string; file?: string; tempo?: 'slow' | 'fast' };
+export type SceneArgs = { phase?: Phase; form?: Form; failure?: string; file?: string; tempo?: 'slow' | 'demo' | 'fast'; reduced?: boolean; landed?: () => void; run?: number };
 
 const PICK: Record<Exclude<Form, 'flat'>, [number, number]> = { phone: [0, 0], component: [5, 0], tablet: [11, 0], landscape: [13, 0] };
-const TEMPO = { slow: [0, 8000, 18000, 30000], fast: [0, 250, 550, 1100] };
+const TEMPO = { slow: [0, 8000, 18000, 30000], demo: [0, 900, 2400, 4600], fast: [0, 250, 550, 1100] };
 const STEPS: Phase[] = ['project', 'environment', 'render', 'drawn'];
 
 const cardOf = (form: Form): Card | null => form === 'flat' ? null : pearlBoard.groups[PICK[form][0]].cards[PICK[form][1]];
 
-export function SceneStory({ phase = 'environment', form = 'phone', failure, file, tempo }: SceneArgs) {
+export function SceneStory({ phase = 'environment', form = 'phone', failure, file, tempo, reduced, landed, run }: SceneArgs) {
   const messages = useMessages();
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,7 +44,20 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
       if (next !== 'drawn' || !card?.imageUrl) return;
       shown.image.src = card.imageUrl;
       shown.image.alt = card.title;
-      shown.image.decode().then(() => { if (scene === shown) shown.reveal(tempo === 'fast'); }, () => {});
+      shown.image.decode().then(() => {
+        if (scene !== shown) return;
+        const fast = tempo === 'fast', still = reduced ?? shown.reduced.matches;
+        const ms = shown.reveal(fast, still);
+        const stage = landed && document.querySelector<HTMLElement>(`.card[data-i="${card.index}"] .cstage`);
+        if (!stage) return;
+        timers.push(window.setTimeout(() => {
+          if (scene !== shown) return;
+          land(shown, stage, { fast, reduced: still }).finished.then(() => {
+            if (scene !== shown) return;
+            shown.destroy(); scene = null; landed();
+          });
+        }, ms + (fast || still ? 0 : motionMs('--duration-medium1'))));
+      }, () => {});
     };
     queueMicrotask(() => {
       if (gone) return;
@@ -57,6 +73,17 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
       scene?.destroy(); scene = null;
       if (before === undefined) delete root.dataset.theme; else root.dataset.theme = before;
     };
-  }, [messages, phase, form, failure, file, tempo]);
+  }, [messages, phase, form, failure, file, tempo, reduced, landed, run]);
   return <div ref={place} />;
+}
+
+export function LandingStory({ tempo, form = 'phone', reduced }: SceneArgs) {
+  const [run, setRun] = useState(0);
+  const [done, setDone] = useState(false);
+  const landed = useRef(() => setDone(true)).current;
+  return <>
+    <PreviewBoard board={pearlBoard} screen="board" />
+    <SceneStory key={run} tempo={tempo} form={form} reduced={reduced} file={pearlBoard.file} landed={landed} run={run} />
+    {done && <button className="story-replay" onClick={() => { setDone(false); setRun(n => n + 1); }}>Replay</button>}
+  </>;
 }
