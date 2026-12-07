@@ -196,7 +196,10 @@ internal class LayoutlibSession(
         val cfg = pendingConfig ?: return
         pendingConfig = null
         val content = contentView() ?: return
-        onSession { content.dispatchConfigurationChanged(cfg) }
+        onSession {
+            content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
+            content.dispatchConfigurationChanged(cfg)
+        }
     }
 
     private fun contentView(): View? {
