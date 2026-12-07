@@ -1363,7 +1363,9 @@ def drawn(out):
 
 def addressed(slot, repo):
     args = slot["arguments"]
-    if repo and not any(args.get(k) for k in ("file", "files", "target", "show")):
+    if any(args.get(k) for k in ("file", "files", "target", "show")):
+        args.pop("project", None)
+    elif repo:
         args.setdefault("project", repo)
     return slot
 
@@ -1380,7 +1382,14 @@ def runnable(resp):
         if lang():
             slot["arguments"]["lang"] = lang()
         resp[key] = shell(slot, head)
-    return resp
+    ordered = {}
+    for key, value in resp.items():
+        if key in ("nextCall", "thenCall") and key[:-len("Call")] in resp:
+            continue
+        ordered[key] = value
+        if key in ("next", "then") and key + "Call" in resp:
+            ordered[key + "Call"] = resp[key + "Call"]
+    return ordered
 
 
 LOOP = ("show", "wait", "reload", "render", "card", "warmup", "setup")

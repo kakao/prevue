@@ -1,0 +1,41 @@
+{
+  "exit": 1,
+  "stdout": {
+    "ok": false,
+    "outcome": "CompileFailed",
+    "exitCode": 1,
+    "failure": "COMPILE",
+    "message": "e: 가짜 실패",
+    "stale": {
+      "compile": {
+        "files": [
+          "<repo>/app/src/main/kotlin/demo/Cards.kt"
+        ],
+        "what": "The compile failed, so the image you see is from before this save",
+        "message": "e: 가짜 실패",
+        "remedy": "Fix the source and save again",
+        "since": "<at>"
+      }
+    },
+    "compile": {
+      "ok": false,
+      "exitCode": "COMPILATION_ERROR",
+      "messages": "e: 가짜 실패",
+      "ms": 0,
+      "files": [
+        "<repo>/app/src/main/kotlin/demo/Cards.kt"
+      ]
+    },
+    "totalMs": 0,
+    "by": "http",
+    "preview": {
+      "fqn": "demo.CardsKt.Card0",
+      "previewId": "Card0",
+      "params": {},
+      "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
+      "index": 0,
+      "methodParams": []
+    },
+    "lines": 6
+  }
+}
