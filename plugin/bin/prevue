@@ -473,7 +473,7 @@ raw = sys.stdin.read()
 try: d = json.loads(raw)
 except ValueError: sys.stdout.write(raw); sys.exit(0)
 if d.get("missing") == ["daemon"]:
-    d = {k: d[k] for k in ("ok", "missing", "next", "startNeedsEscalation", "viewer") if k in d}
+    d = {k: d[k] for k in ("ok", "missing", "next", "nextCall", "startNeedsEscalation", "viewer") if k in d}
 print(json.dumps(d, ensure_ascii=False))
 '
 # start --show 의 준비 판정. status 를 읽어 다 그려졌으면 prevue wait 와 같은 모양을 찍고 0, 아니면 1.
@@ -739,8 +739,7 @@ case "$cmd" in
     # 대상 저장소의 Gradle 은 다른 승인이라 한 명령이 인자 유무로 둘을 갈아타게 두지 않는다.
     OFFLINE=0; [ "${1:-}" = --offline ] && { OFFLINE=1; shift; }
     if [ $# -gt 0 ]; then
-      python3 -c 'import json,sys; print(json.dumps({"ok":False,"error":"setup only downloads the toolchain — the dump is warmup","next":"prevue warmup " + " ".join(sys.argv[1:])},ensure_ascii=False))' "$@" \
-        | python3 "$PLAN_PY" runnable
+      python3 "$PLAN_PY" setup-refused "$@"
       exit 2
     fi
     HAD=false; baked && HAD=true
@@ -751,7 +750,7 @@ case "$cmd" in
     if [ "$OFFLINE" = 1 ]; then
       bake_offline || BAKE_RC=$?
       if [ "$BAKE_RC" = 2 ]; then
-        echo '{"ok":false,"missing":["toolchain"],"error":"Cannot build from the downloaded components — they need to be downloaded again","next":"prevue setup"}' | python3 "$PLAN_PY" runnable; exit 1
+        echo '{"ok":false,"missing":["toolchain"],"error":"Cannot build from the downloaded components — they need to be downloaded again","nextCall":{"tool":"setup","arguments":{}}}' | python3 "$PLAN_PY" runnable; exit 1
       fi
     else
       bake_toolchain >&2 || BAKE_RC=$?
@@ -959,7 +958,7 @@ case "$cmd" in
       BAKE_RC=0; bake_offline || BAKE_RC=$?
       [ "$BAKE_RC" = 1 ] && { echo "{\"ok\":false,\"error\":\"Couldn't build this version's executable — the cause is in the Gradle output above\"}"; exit 1; }
     fi
-    baked || { echo "{\"ok\":false,\"missing\":[\"toolchain\"],\"error\":\"No toolchain — prevue setup\",\"next\":\"prevue setup\"}" | python3 "$PLAN_PY" runnable; exit 3; }
+    baked || { echo "{\"ok\":false,\"missing\":[\"toolchain\"],\"error\":\"No toolchain — prevue setup\",\"nextCall\":{\"tool\":\"setup\",\"arguments\":{}}}" | python3 "$PLAN_PY" runnable; exit 3; }
     . "$ENV_FILE"
 
     # 자리는 전역에서 정했다(--classpath 의 덤프 경로에 저장소 키가, 덤프에 모듈이 들어 있다).
