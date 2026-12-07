@@ -1,5 +1,6 @@
 // 보드와 카드 → JSON. `/board` · `prevue wait` · status 가 같은 모양을 싣는다.
 package prevue.infrastructure.controller.http.mapper
+import prevue.application.domain.rule.Thumbnails
 import prevue.infrastructure.controller.http.artifactUrl
 
 import prevue.application.domain.model.BoardView
@@ -17,7 +18,7 @@ internal fun CardView.toJson(): Map<String, Any?> = mapOf(
     "paramIndex" to paramIndex, "paramCount" to paramCount, "paramLabel" to paramLabel,
     "ok" to ok, "failure" to failure?.name, "message" to message?.text,
     "width" to width, "height" to height, "imageUrl" to artifactUrl(image, artifactRevision), "treeUrl" to artifactUrl(tree, artifactRevision),
-    "image" to image?.absolutePath, "tree" to tree?.absolutePath,
+    "image" to image?.absolutePath, "thumb" to Thumbnails.of(image, width ?: 0)?.absolutePath, "tree" to tree?.absolutePath,
     "taskMs" to taskMs, "renderMs" to renderMs, "phases" to phases?.toSortedMap(),
 )
 

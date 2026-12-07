@@ -1,6 +1,7 @@
 // 프리뷰 · 렌더 산출물 · 컴파일 · 소스 색인 · 선택 → JSON. domain은 키를 모른다.
 package prevue.infrastructure.controller.http.mapper
 
+import prevue.application.domain.rule.Thumbnails
 import prevue.application.port.CompileResult
 import java.io.File
 import prevue.application.domain.model.ComposableDefinition
@@ -33,8 +34,8 @@ internal fun composablePreviewsJson(of: String, found: ComposablePreviews?, repo
 )
 
 internal fun RenderOutput.toJson(): Map<String, Any?> = mapOf(
-    "ok" to ok, "warnings" to warnings, "preview" to preview.toJson(), "image" to image?.absolutePath, "tree" to tree?.absolutePath,
-    "width" to width, "height" to height, "taskMs" to taskMs, "renderMs" to renderMs, "status" to status,
+    "ok" to ok, "warnings" to warnings, "preview" to preview.toJson(), "image" to image?.absolutePath, "thumb" to Thumbnails.of(image, width)?.absolutePath,
+    "tree" to tree?.absolutePath, "width" to width, "height" to height, "taskMs" to taskMs, "renderMs" to renderMs, "status" to status,
     "failure" to failure?.name, "message" to message?.text, "freshLoader" to freshLoader, "phases" to phases.toSortedMap(),
 )
 

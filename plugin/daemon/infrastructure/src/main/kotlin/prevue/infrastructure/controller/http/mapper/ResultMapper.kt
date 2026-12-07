@@ -157,7 +157,7 @@ internal fun TouchResult.toJson(): Map<String, Any?> = when (this) {
 
 internal fun WaitResult.toJson(): Map<String, Any?> = when (this) {
     is WaitResult.BoardDone -> mapOf(
-        "ok" to ok, "file" to file.absolutePath, "gen" to gen, "complete" to complete,
+        "ok" to ok, "outcome" to "BoardDone", "file" to file.absolutePath, "gen" to gen, "complete" to complete,
         "waitedMs" to waitedMs, "stale" to stale.staleJson(), "cards" to cards.map { it.toJson() },
     ) + (interactiveCard?.takeIf { !complete }?.let { i ->
         mapOf(
@@ -166,10 +166,10 @@ internal fun WaitResult.toJson(): Map<String, Any?> = when (this) {
                 "카드 $i 말고는 저장 전 그림이 남아 있을 수 있다. 잠시 뒤 다시 wait 해 complete:true 면 전부 새 그림이고, 조작이 끝나면(prevue focus $i --off) 남은 것을 그린다",
         )
     } ?: emptyMap())
-    is WaitResult.Single -> (last?.toJson() ?: emptyMap()) + mapOf("waitedMs" to waitedMs)
-    is WaitResult.CompileFailed -> failure.toJson() + mapOf("waitedMs" to waitedMs, "stale" to stale.staleJson())
+    is WaitResult.Single -> (last?.toJson() ?: emptyMap()) + mapOf("outcome" to "Single", "waitedMs" to waitedMs)
+    is WaitResult.CompileFailed -> failure.toJson() + mapOf("outcome" to "CompileFailed", "waitedMs" to waitedMs, "stale" to stale.staleJson())
     is WaitResult.TimedOut -> mapOf(
-        "ok" to false, "failure" to FailureKind.TIMEOUT.name, "message" to message, "waitedMs" to waitedMs, "stale" to stale.staleJson(),
+        "ok" to false, "outcome" to "TimedOut", "failure" to FailureKind.TIMEOUT.name, "message" to message, "waitedMs" to waitedMs, "stale" to stale.staleJson(),
     ) + (board?.let { mapOf("board" to it.toJson()) } ?: emptyMap())
 }
 

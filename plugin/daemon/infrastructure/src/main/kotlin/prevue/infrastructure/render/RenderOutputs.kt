@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.domain.rule.Thumbnails
 import prevue.application.port.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
@@ -148,7 +149,7 @@ internal class RenderOutputs(
     }
 
     companion object {
-        fun discard(out: RenderOutput) = listOfNotNull(out.image, out.tree).forEach { it.delete() }
+        fun discard(out: RenderOutput) = listOfNotNull(out.image, out.image?.let(Thumbnails::file), out.tree).forEach { it.delete() }
 
         fun lost(out: RenderOutput): Boolean = out.image?.isFile == false
 

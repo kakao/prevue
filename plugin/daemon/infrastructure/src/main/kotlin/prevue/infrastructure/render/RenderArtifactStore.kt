@@ -1,6 +1,8 @@
 package prevue.infrastructure.render
 
+import prevue.application.domain.rule.Thumbnails
 import prevue.application.port.MonotonicClock
+import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
@@ -30,7 +32,7 @@ internal fun pruneOut(dir: File, maxBytes: Long, keep: () -> Set<String>) {
     if (total <= maxBytes) return
     val kept = keep()
     dir.listFiles().orEmpty().filter { it.isFile }
-        .groupBy { it.name.removeSuffix(".png").removeSuffix(".viewinfo.json").removeSuffix("-0") }
+        .groupBy { it.name.removeSuffix(".png").removeSuffix(".thumb").removeSuffix(".viewinfo.json").removeSuffix("-0") }
         .filterKeys { it !in kept }
         .entries.sortedBy { (_, fs) -> fs.maxOf { it.lastModified() } }   // 오래 쓴 것부터
         .forEach { (_, fs) ->
@@ -62,6 +64,7 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
 
     fun imageFile(previewId: String) = File(directory, "$previewId-0.png")
     fun treeFile(previewId: String) = File(directory, "$previewId-0.viewinfo.json")
+    fun thumbFile(previewId: String) = Thumbnails.file(imageFile(previewId))
     fun protect(keep: () -> Set<String>) { keepIds.value = keep }
 
     fun write(previewId: String, image: BufferedImage?, tree: Map<String, Any?>, failed: Boolean): Deferred<Map<String, Long>> {
@@ -73,6 +76,9 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
                 var t = monotonic.nowNs()
                 if (image != null && !failed) writePng(image, png) else if (failed) png.delete()
                 put("pngMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
+                if (image != null && !failed && image.width > Thumbnails.WIDTH) writePng(scaled(image), thumbFile(previewId))
+                else if (image != null || failed) thumbFile(previewId).delete()
+                put("thumbMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
                 writeAtomic(treeFile(previewId), Json.str(tree).toByteArray())
                 put("jsonMs", monotonic.elapsedMs(t)); t = monotonic.nowNs()
                 pruneOut(directory, maxBytes, keepIds.value)
@@ -90,6 +96,7 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
                 val tmp = File(directory, ".${imageFile(toId).name}.copy.tmp")
                 Files.copy(imageFile(fromId).toPath(), tmp.toPath(), REPLACE_EXISTING)
                 Files.move(tmp.toPath(), imageFile(toId).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                copyThumb(fromId, toId)
                 put("copyMs", monotonic.elapsedMs(t))
                 pruneOut(directory, maxBytes, keepIds.value)
             }
@@ -117,6 +124,30 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         val tmp = File(file.parentFile, ".${file.name}.tmp")
         ImageIO.write(image, "PNG", tmp)
         Files.move(tmp.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+    }
+
+    private fun copyThumb(fromId: String, toId: String) {
+        val from = thumbFile(fromId)
+        if (!from.isFile) {
+            thumbFile(toId).delete()
+            return
+        }
+        val tmp = File(directory, ".${thumbFile(toId).name}.copy.tmp")
+        Files.copy(from.toPath(), tmp.toPath(), REPLACE_EXISTING)
+        Files.move(tmp.toPath(), thumbFile(toId).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+    }
+
+    private fun scaled(image: BufferedImage): BufferedImage {
+        val out = BufferedImage(Thumbnails.WIDTH, Thumbnails.height(image.width, image.height), BufferedImage.TYPE_INT_ARGB)
+        val g = out.createGraphics()
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            g.drawImage(image, 0, 0, out.width, out.height, null)
+        } finally {
+            g.dispose()
+        }
+        return out
     }
 
     private fun writeAtomic(file: File, bytes: ByteArray) {
