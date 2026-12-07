@@ -5,7 +5,7 @@ import { useHost } from '../host';
 import { useMessages, type Messages } from '../messages';
 import type { Board, Card } from '../state';
 import type { CardParts } from '../workspace/point';
-import { capOf, clipped, COL_MIN, commonSize, fitScale, HEIGHT_CAP, specKey, trimGroupName } from './board-scale';
+import { capOf, clipped, COL_MIN, commonSize, HEIGHT_CAP, layoutRows, specKey, trimGroupName } from './board-scale';
 import { Alert } from './GalleryParts';
 
 type Group = Board['groups'][number];
@@ -19,7 +19,6 @@ export type BoardHosts = { view: HTMLElement; cards: HTMLElement };
 const NO_MARKS: BoardMarks = { cursor: null, returned: null };
 const cardIn = (b: Board, i: number | null) => b.groups.flatMap(g => g.cards).find(c => c.index === i);
 
-const GROUP_MIN = 160;
 const PH_W = 360, PH_H = 640, PH_MIN_H = 120;
 
 const seenDp = new Map<string, [number, number]>();
@@ -37,18 +36,25 @@ function dimsOf(file: string, g: Group): Array<[number, number]> {
 }
 
 function layoutGroups(cards: HTMLElement, b: Board, phrase: Messages['phrase']) {
-  const W = cards.clientWidth;
+  const W = Math.floor(cards.getBoundingClientRect().width) || cards.clientWidth;
   if (!W) return 0;
   const els = cards.querySelectorAll<HTMLElement>(':scope > .group');
   const inner = els[0]?.querySelector('.board');
+  const rowGap = parseFloat(getComputedStyle(cards).columnGap) || 40;
   const gap = (inner && parseFloat(getComputedStyle(inner).columnGap)) || 24;
+  const allDims = b.groups.map(g => dimsOf(b.file, g));
+  const layouts = layoutRows(
+    allDims.map(dims => ({ ws: dims.map(x => x[0]), cap: capOf(dims.map(x => x[1])) })),
+    W,
+    rowGap,
+    gap,
+  );
   b.groups.forEach((g, gi) => {
     const d = els[gi];
     if (!d) return;
-    const dims = dimsOf(b.file, g);
-    const cap = capOf(dims.map(x => x[1]));
-    const { s, w, wrap } = fitScale(dims.map(x => x[0]), W, gap, cap);
-    d.style.width = wrap ? '100%' : Math.max(GROUP_MIN, w) + 'px';
+    const dims = allDims[gi];
+    const { s, w, wrap } = layouts[gi];
+    d.style.width = wrap ? '100%' : w + 'px';
     d.querySelector('.board')!.classList.toggle('spill', wrap);
     const gn = d.querySelector<HTMLElement>('.gn')!, guess = g.cards.some(c => c.dpGuess);
     gn.dataset.tip = g.name + '\n' + (guess ? '≈' : '') + Math.round(s * 100) + '% — ' + phrase('zoom.tip.real')
@@ -246,7 +252,10 @@ export function PreviewBoard({ board, screen, hosts, actions }: {
   useEffect(() => {
     if (!cards) return;
     const relayout = () => { if (latest.current) laid.current = layoutGroups(cards, latest.current, words.current) || laid.current; };
-    const observer = new ResizeObserver(() => { const W = cards.clientWidth; if (W && W !== laid.current) relayout(); });
+    const observer = new ResizeObserver(() => {
+      const W = Math.floor(cards.getBoundingClientRect().width) || cards.clientWidth;
+      if (W && W !== laid.current) relayout();
+    });
     observer.observe(cards);
     onRelayout(relayout);
     return () => { observer.disconnect(); onRelayout(() => {}); };
