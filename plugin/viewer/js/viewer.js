@@ -3074,6 +3074,13 @@ function Fa(e, t, n) {
 			};
 		},
 		shade: (e, n) => (r) => ({ clipPath: `inset(${-n}px ${-n}px ${e ? t.height - o(r) - n * r : -n}px ${-n}px)` }),
+		under: (n) => (r) => {
+			let a = i(r);
+			return {
+				transform: `translate(${(e.left - t.left) * (1 - r) + (n.left - t.left) * (a - 1)}px, ${(e.top - t.top) * (1 - r) + (o(r) - t.height) * a + (n.top - t.top) * (a - 1)}px) scale(${a})`,
+				opacity: ja(r)
+			};
+		},
 		height: o,
 		scale: r
 	};
@@ -3204,18 +3211,24 @@ function io(e, t, n) {
 		height: `${t.height}px`
 	}), e.append(r), r;
 }
-function ao(e, t, n, r, i, a, o) {
-	let s = Z(t), c = Z(n), l = io(e, c, "shot"), u = document.createElement("div"), d = n.cloneNode(!0);
-	n.closest("[data-stale]") && (l.dataset.stale = ""), u.className = "gsheet-fly-frame", d.style.height = `${c.height}px`, u.append(d), l.append(u), n.style.visibility = "hidden", o.push(n);
-	let f = getComputedStyle(t), p = getComputedStyle(n), m = Fa(s, c, {
-		top: [ro(f.borderTopLeftRadius), ro(p.borderTopLeftRadius)],
-		bottom: [ro(f.borderBottomLeftRadius), ro(p.borderBottomLeftRadius)]
-	}), h = m.shade(s.top + s.height >= i - 1, a), g = [[l, (e) => ({
-		...m.move(e),
-		...h(e),
+function ao(e, t, n, r, i, a, o, s) {
+	let c = Z(t), l = Z(n), u = io(e, l, "shot"), d = document.createElement("div"), f = n.cloneNode(!0);
+	n.closest("[data-stale]") && (u.dataset.stale = ""), d.className = "gsheet-fly-frame", f.style.height = `${l.height}px`, d.append(f), u.append(d), n.style.visibility = "hidden", o.push(n);
+	let p = getComputedStyle(t), m = getComputedStyle(n), h = Fa(c, l, {
+		top: [ro(p.borderTopLeftRadius), ro(m.borderTopLeftRadius)],
+		bottom: [ro(p.borderBottomLeftRadius), ro(m.borderBottomLeftRadius)]
+	}), g = h.shade(c.top + c.height >= i - 1, a), _ = [[u, (e) => ({
+		...h.move(e),
+		...g(e),
 		...r ? { opacity: Na(e) } : {}
-	})], [u, m.frame]], _ = d.querySelector(".gsheet-old");
-	return _ && g.push([_, (e) => ({ opacity: ja(e) })]), g;
+	})], [d, h.frame]], v = f.querySelector(".gsheet-old");
+	v && _.push([v, (e) => ({ opacity: ja(e) })]);
+	let y = n.parentElement?.querySelector(".gsheet-cap");
+	if (y) {
+		let t = Z(y), n = io(e, t, "cap");
+		n.append(y.cloneNode(!0)), y.style.visibility = "hidden", o.push(y), s.push([n, h.under(t)]);
+	}
+	return _;
 }
 function oo(e, t, n, r) {
 	let i = Z(t), a = Z(n), o = io(e, a, "text");
@@ -3238,28 +3251,28 @@ function co(e, t, n, r, i) {
 		width: `${l.width}px`,
 		height: `${l.height}px`
 	});
-	let { box: u, shade: d } = Pa(s, l, c.height, a), f = [[t, u], [r, d]], p = [...t.querySelectorAll(".gsheet-shot")], m = [
+	let { box: u, shade: d } = Pa(s, l, c.height, a), f = [[t, u], [r, d]], p = [...t.querySelectorAll(".gsheet-shot")], m = [], h = [
 		".gcard-ghost[data-g=\"l\"]",
 		".gcard-ghost[data-g=\"r\"]",
 		".gcard-shot"
 	].map((t) => e.querySelector(t));
 	[
-		[m[0], p[2]],
-		[m[1], p[1]],
-		[m[2], p[0]]
+		[h[0], p[2]],
+		[h[1], p[1]],
+		[h[2], p[0]]
 	].forEach(([e, t], r) => {
-		e && t && f.push(...ao(n, e, t, r < 2, s.top + s.height, o, i));
+		e && t && f.push(...ao(n, e, t, r < 2, s.top + s.height, o, i, m));
 	});
-	let h = e.querySelector(".gcard-file"), g = t.querySelector(".gsheet-file"), _ = h ? {
-		x: Z(g).left - Z(h).left,
-		y: Z(g).top - Z(h).top
+	let g = e.querySelector(".gcard-file"), _ = t.querySelector(".gsheet-file"), v = g ? {
+		x: Z(_).left - Z(g).left,
+		y: Z(_).top - Z(g).top
 	} : {
 		x: 0,
 		y: 0
 	};
-	h && f.push(oo(n, h, g, i));
-	let v = e.querySelector(".gcard-n"), y = t.querySelector(".gsheet-n");
-	v && y && f.push(oo(n, v, y, i));
+	g && f.push(oo(n, g, _, i));
+	let y = e.querySelector(".gcard-n"), b = t.querySelector(".gsheet-n");
+	y && b && f.push(oo(n, y, b, i));
 	for (let [r, i] of [
 		[".gcard-fns", ".gsheet-fns"],
 		[".gcard-loc", ".gsheet-loc"],
@@ -3272,20 +3285,21 @@ function co(e, t, n, r, i) {
 			x: Z(o).left,
 			y: Z(o).top
 		} : {
-			x: s.left + _.x,
-			y: s.top + _.y
+			x: s.left + v.x,
+			y: s.top + v.y
 		}));
 	}
-	let b = e.querySelector(".gcard-fail");
-	if (b) {
-		let e = Z(b);
-		f.push(so(n, b, {
+	let x = e.querySelector(".gcard-fail");
+	if (x) {
+		let e = Z(x);
+		f.push(so(n, x, {
 			x: c.left + c.width / 2 - e.width / 2,
 			y: c.top + c.height / 2 - e.height / 2
 		}));
 	}
-	for (let e of t.querySelectorAll(".gsheet-cap, .gsheet-fns, .gsheet-loc, .gsheet-foot, .gsheet-x, .gsheet-failed")) f.push([e, (e) => ({ opacity: ja(e) })]);
-	return f;
+	for (let e of t.querySelectorAll(".gsheet-fns, .gsheet-loc, .gsheet-foot, .gsheet-x, .gsheet-failed")) f.push([e, (e) => ({ opacity: ja(e) })]);
+	for (let e of t.querySelectorAll(".gsheet-cap")) i.includes(e) || f.push([e, (e) => ({ opacity: ja(e) })]);
+	return m.forEach(([e]) => n.append(e)), [...f, ...m];
 }
 var lo = (e) => ({ opacity: e });
 function uo(e) {
