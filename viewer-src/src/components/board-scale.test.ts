@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAP, capOf, clipped, commonSize, FLOOR, fitScale, trimGroupName } from './board-scale';
+import { CAP, capOf, clipped, commonSize, FLOOR, fitScale, groupWidth, layoutRows, trimGroupName } from './board-scale';
 
 describe('capOf', () => {
   it('폰 한 장은 높이 480px 이 되는 배율이다', () => {
@@ -79,5 +79,59 @@ describe('trimGroupName', () => {
     expect(trimGroupName('PearlListPreview')).toBe('PearlList');
     expect(trimGroupName('PearlPreviews')).toBe('Pearl');
     expect(trimGroupName('Preview')).toBe('Preview');
+  });
+});
+
+describe('layoutRows', () => {
+  it('다음 묶음을 담을 때 15% 이하로 줄어들면 담고 같은 비율로 줄여 창 폭에 맞춘다', () => {
+    const groups = [
+      { ws: [600], cap: 1 },
+      { ws: [500], cap: .8 },
+    ];
+    const r = layoutRows(groups, 1000, 40, 24);
+    expect(r[0].wrap).toBe(false);
+    expect(r[1].wrap).toBe(false);
+    const k0 = r[0].s / 1;
+    const k1 = r[1].s / .8;
+    expect(k0).toBeCloseTo(k1, 5);
+    expect(k0).toBeGreaterThanOrEqual(.85);
+    expect(r[0].w + 40 + r[1].w).toBeCloseTo(1000, 1);
+  });
+
+  it('15% 넘게 줄어야 하면 담지 않고 줄을 바꾸며 앞 줄과 마지막 줄은 키우지 않는다', () => {
+    const groups = [
+      { ws: [500], cap: 1 },
+      { ws: [600], cap: 1 },
+      { ws: [300], cap: 1 },
+    ];
+    const r = layoutRows(groups, 1000, 40, 24);
+    expect(r[0].s).toBe(1);
+    expect(r[0].w).toBe(500);
+    expect(r[1].s).toBe(1);
+    expect(r[2].s).toBe(1);
+    expect(r[1].w + 40 + r[2].w).toBe(940);
+  });
+
+  it('최소 폭에 걸린 묶음이 섞여도 실제 줄 폭이 창 폭을 넘지 않는다', () => {
+    const groups = [
+      { ws: [64], cap: 1 },
+      { ws: [900], cap: 1 },
+    ];
+    const r = layoutRows(groups, 1000, 40, 24);
+    expect(groupWidth(groups[0].ws, r[0].s, 24)).toBe(160);
+    expect(r[0].w + 40 + r[1].w).toBeLessThanOrEqual(1000.01);
+    expect(r[1].s).toBeGreaterThanOrEqual(.85);
+  });
+
+  it('하한에서도 넘치는 묶음은 혼자 한 줄에서 줄을 바꾼다', () => {
+    const groups = [
+      { ws: [360, 360, 360, 360, 360], cap: CAP },
+      { ws: [300], cap: 1 },
+    ];
+    const r = layoutRows(groups, 400, 40, 24);
+    expect(r[0].wrap).toBe(true);
+    expect(r[0].s).toBeGreaterThanOrEqual(FLOOR);
+    expect(r[1].wrap).toBe(false);
+    expect(r[1].s).toBe(1);
   });
 });
