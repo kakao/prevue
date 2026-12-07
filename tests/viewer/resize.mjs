@@ -53,7 +53,7 @@ try {
   const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   await toBoard(viewer);
   await send("Page.enable"); await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errors=[];window.__replaying=false;const ES=EventSource;window.EventSource=class extends ES{constructor(...a){super(...a);window.__events=this;this.addEventListener('message',e=>{if(__replaying&&e.isTrusted)e.stopImmediatePropagation()})}};addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
   await send("Page.navigate", { url: viewer });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
@@ -68,6 +68,7 @@ try {
   // 기기 독의 폭 상한 — 독의 조작 버튼이 아이콘만이라 가장 넓은 독(펼친 접는 기기, 영어)이 인셋 영역 보기 칸까지 522px 안팎이다(1000 창 실측). 버튼에 글자가 돌아오면 넘는다.
   const DOCK_MAX = 536;
   const dockAt = `(()=>{const p=document.querySelector('#panel'),d=p.getBoundingClientRect();const w=document.documentElement.clientWidth;return Math.abs(d.left+d.width/2-w/2)<=1 && innerHeight-d.bottom>=8 && innerHeight-d.bottom<=24 && d.left>=0 && d.right<=w && d.height<64 && [...p.children].every(c=>{const r=c.getBoundingClientRect();return !r.width||(r.left>=d.left&&r.right<=d.right)})})()`;
+  const panelAt = `(()=>{const p=document.querySelector('#panel'),d=p.getBoundingClientRect(),b=document.querySelector('#back').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect();return Math.abs(d.left-8)<=1 && Math.abs(d.top-8)<=1 && Math.abs(d.width-200)<=1 && Math.abs(innerHeight-d.bottom-8)<=1 && b.left>=d.left && b.right<=d.right && b.top>=d.top && b.bottom<=d.top+48 && s.left>=d.right && [...p.children].every(c=>{const r=c.getBoundingClientRect();return !r.width||(r.left>=d.left&&r.right<=d.right&&r.top>=d.top&&r.bottom<=d.bottom)})})()`;
   const dockClear = `(()=>{const d=document.querySelector('#panel').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect();return s.bottom+8<=d.top})()`;
   await check(`${dockAt} && document.querySelector('#panel').contains(document.querySelector('#zoomCtl')) && !document.querySelector('#pnSum').hidden && document.querySelector('#devCtl').hidden && document.querySelector('#pnSl').hidden && ${dockClear}`, "독은 무대 아래 가운데 · 메뉴와 확대만 · 기기를 가리지 않는다");
   await check(`document.querySelector('#bar').getBoundingClientRect().bottom+40>document.querySelector('#focusView').getBoundingClientRect().top`, "캡슐 줄 밑에 다른 줄이 없다");
@@ -339,9 +340,9 @@ try {
   for (const [width, height] of [[1440, 1000], [1000, 640]]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await pause(400);
     await pointAt(); await pause(400);
-    await check(`${apart} && ${dockAt}`, `가리킨 결과 카드와 독이 겹치지 않는다 ${width}×${height}`);
+    await check(`${apart} && ${width >= 1180 ? panelAt : dockAt}`, `가리킨 결과 카드와 ${width >= 1180 ? '패널' : '독'}이 겹치지 않는다 ${width}×${height}`);
   }
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await click("#zoomInBtn"); await pause(300);
   await click("#zoomPct"); await click('#zoomMenu [data-z="fit"]');
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -363,7 +364,7 @@ try {
   await check(`document.querySelector('#pnPick [data-sel="fold8"]').getAttribute('aria-checked')==='true' && ${dockAt} && (r=>r.left>=0&&r.right<=innerWidth)(document.querySelector('#pnBody').getBoundingClientRect())`, "좁은 창(480)에서도 독은 한 줄로 창 안 · 메뉴로 고른다");
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
   // 데몬은 크기 요청을 병렬로 처리해 끝난 순서대로 넣는다 — 연타가 겹쳐 나가면 늦게 끝난 앞 요청에 멈춘다(부하 평균 8~13에서 7회 중 2회)
   await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','narrow','ultra','foldable'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
@@ -397,6 +398,13 @@ try {
     await check(dockAt, `펼친 Duo 의 독이 ${width} 창에서 한 줄로 창 안`);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
+  await check(`${panelAt} && !document.querySelector('#pnSum').checkVisibility() && !document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && !document.querySelector('#devCtl').hidden`, "넓은 창(1440)에서 조작은 왼쪽 패널 · 뒤로 단추가 맨 위 · 목록은 늘 펼쳐져 있다");
+  await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').scrollIntoView({ block: 'nearest' })`); await pause(100);
+  await click('#pnPick [data-sel="s26"]');
+  await untilOperable(until, `__store.st.focus.size?.device==='s26'`); await pause(300);
+  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom<64`, `넓은 창에서는 메뉴를 열지 않고 고르고, 목록은 열린 채 · 아래 독 자리를 무대가 쓴다(${await evaluate(`innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom`)}px)`);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1179, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
+  await check(`${dockAt} && document.querySelector('#pnSum').checkVisibility()`, "전환 폭(1180) 바로 아래 창은 아래 독");
   await check(`__errors.length===0`, "브라우저 오류 0");
   const screenshot = process.env.RESIZE_SCREENSHOT;
   if (screenshot) { const r = await send("Page.captureScreenshot", { format: "png" }); await writeFile(screenshot, Buffer.from(r.data, "base64")); }

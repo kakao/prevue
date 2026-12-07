@@ -17,6 +17,7 @@ Only changes users can see go here.
 - The daemon log shows a request the browser cut off as one line instead of a stack trace, and notes how long each interactive redraw (entering focus, switching device, size or system UI) took.
 - **A phone row fits on one screen** — board cards are sized by height now: a phone preview is at most 480 px tall instead of 650, a long scrolling screen stays readable at half size and shows its top with a faded bottom edge instead of becoming a thin strip, and previews under 120 dp (chips, buttons) show at their real size.
 - **Quick open appears at once** — `/` and ⌘K show the search box fully drawn the moment you press them and Esc closes it instantly, with no fade, zoom or rows sliding in.
+- **Focus controls move to a side panel on wide windows** — at 1180 px and wider, the back button, size and device list, posture, custom size sliders, system UI and zoom sit in a floating panel where the file rail is on the board. The device list is always open, so you pick with one click, and the room the bottom dock used goes to the preview, which is about 12% larger for tall screens. Narrower windows keep the bottom dock.
 - Warm up picks the JDK that built your module even when the Gradle daemon runs in a different time zone than your shell, instead of choosing another JDK and recompiling everything.
 
 ## [0.25.0] — 2026-12-03

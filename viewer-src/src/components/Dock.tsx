@@ -5,6 +5,9 @@ import { useMessages } from '../messages';
 import { DP_MAX, DP_MIN, itemName, silhouette, slAt, stepOf, type Axis, type DockView, type SceneDock } from '../runtime/resize-scene';
 import { menuHost, postureHost, slidersHost } from './WorkspaceShell';
 
+const onResize = (on: () => void) => { addEventListener('resize', on); return () => removeEventListener('resize', on); };
+const sideDock = () => getComputedStyle(document.documentElement).getPropertyValue('--dock-side').trim() === '1';
+const useSideDock = () => useSyncExternalStore(onResize, sideDock, () => false);
 const useDock = <K extends keyof DockView>(dock: SceneDock, key: K) => useSyncExternalStore(dock.view.subscribe, () => dock.view.get()[key]);
 
 const icon = (d: ReactNode) => <svg className="tb-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -34,7 +37,7 @@ export function SizePicker({ dock }: { dock: SceneDock }) {
   const row = (sel: string, tip?: string, mono = false) => {
     const d = DEVICES[sel];
     return <button className={mono ? 'pn-it mono' : 'pn-it'} type="button" role="radio" data-sel={sel} key={sel} aria-checked={sel === checked}
-      data-tip={d ? d.name : tip && phrase(tip)} disabled={locked} onClick={() => { choose(sel); dock.setMenu(false); }}>
+      data-tip={[d ? d.name : tip && phrase(tip), rows[sel]].filter(Boolean).join(' · ')} disabled={locked} onClick={() => { choose(sel); dock.setMenu(false); }}>
       {d && <Silhouette dev={sel} />}<span className="nm">{itemName(sel)}</span><span className="d">{rows[sel] ?? ''}</span>
     </button>;
   };
@@ -69,7 +72,7 @@ export function DeviceMenu({ dock, host }: { dock: SceneDock; host?: HTMLElement
   const { phrase } = useMessages();
   const { element, place } = useHost(host);
   const menu = useDock(dock, 'menu'), locked = useDock(dock, 'locked');
-  const checked = useDock(dock, 'checked'), sumTitle = useDock(dock, 'sumTitle');
+  const checked = useDock(dock, 'checked'), sumTitle = useDock(dock, 'sumTitle'), side = useSideDock();
   const sum = useRef<HTMLButtonElement>(null), body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     element?.classList.toggle('open', menu);
@@ -80,7 +83,7 @@ export function DeviceMenu({ dock, host }: { dock: SceneDock; host?: HTMLElement
       data-tip={sumTitle || phrase('panel.pick')} disabled={locked} ref={sum} onClick={() => dock.setMenu(!menu)}>
       <span className="pn-sum-sil">{DEVICES[checked] && <Silhouette dev={checked} />}</span><span className="nm">{checked && itemName(checked)}</span>{CHEVRON}
     </button>
-    <div className="pn-body" id="pnBody" inert={!menu} ref={body}><SizePicker dock={dock} /></div>
+    <div className="pn-body" id="pnBody" inert={!menu && !side} ref={body}><SizePicker dock={dock} /></div>
   </>, menuHost);
 }
 

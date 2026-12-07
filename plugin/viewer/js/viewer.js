@@ -2208,7 +2208,7 @@ function yi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 	}
 	function g() {
 		if (e.hidden) return;
-		let n = getComputedStyle(document.documentElement), r = parseInt(n.getPropertyValue("--cap-room")) || 76, i = document.body.classList.contains("resizing-ui"), a = window.innerHeight - t.getBoundingClientRect().top - (i ? 0 : r + 16), o = parseInt(n.getPropertyValue("--stage-min-h")) || 260, s = Math.max(o, Math.round(a));
+		let n = getComputedStyle(document.documentElement), r = parseFloat(getComputedStyle(document.body).getPropertyValue("--scene-below")) || 0, i = document.body.classList.contains("resizing-ui"), a = window.innerHeight - t.getBoundingClientRect().top - (i ? 0 : r), o = parseInt(n.getPropertyValue("--stage-min-h")) || 260, s = Math.max(o, Math.round(a));
 		document.documentElement.style.setProperty("--view-h", s + "px");
 		let c = getComputedStyle(t), l = s - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom);
 		document.documentElement.style.setProperty("--stage-max-h", l + "px"), G.relayout(), t.classList.contains("resize-wrap") || x(l - 2), Me(), T();
@@ -5336,7 +5336,7 @@ function Zs({ menu: e = Js(), posture: t = Ys(), sliders: n = Xs(), systemUi: r 
 	] });
 }
 // src/components/Dock.tsx
-var $ = (e, t) => (0, V.useSyncExternalStore)(e.view.subscribe, () => e.view.get()[t]), Qs = (e) => /* @__PURE__ */ (0, K.jsx)("svg", {
+var Qs = (e) => (addEventListener("resize", e), () => removeEventListener("resize", e)), $s = () => getComputedStyle(document.documentElement).getPropertyValue("--dock-side").trim() === "1", ec = () => (0, V.useSyncExternalStore)(Qs, $s, () => !1), $ = (e, t) => (0, V.useSyncExternalStore)(e.view.subscribe, () => e.view.get()[t]), tc = (e) => /* @__PURE__ */ (0, K.jsx)("svg", {
 	className: "tb-ic",
 	viewBox: "0 0 20 20",
 	fill: "none",
@@ -5346,7 +5346,7 @@ var $ = (e, t) => (0, V.useSyncExternalStore)(e.view.subscribe, () => e.view.get
 	strokeLinejoin: "round",
 	"aria-hidden": "true",
 	children: e
-}), $s = Qs(/* @__PURE__ */ (0, K.jsxs)("g", {
+}), nc = tc(/* @__PURE__ */ (0, K.jsxs)("g", {
 	className: "turn",
 	children: [/* @__PURE__ */ (0, K.jsx)("rect", {
 		x: "6.5",
@@ -5360,13 +5360,13 @@ var $ = (e, t) => (0, V.useSyncExternalStore)(e.view.subscribe, () => e.view.get
 		r: ".6",
 		fill: "currentColor"
 	})]
-})), ec = Qs(/* @__PURE__ */ (0, K.jsxs)("g", {
+})), rc = tc(/* @__PURE__ */ (0, K.jsxs)("g", {
 	className: "fold-ic",
 	children: [/* @__PURE__ */ (0, K.jsx)("path", { d: "M10 3.5v13" }), /* @__PURE__ */ (0, K.jsx)("path", { d: "M3 10h4.5M5.5 7.8 7.7 10l-2.2 2.2M17 10h-4.5M14.5 7.8 12.3 10l2.2 2.2" })]
-})), tc = Qs(/* @__PURE__ */ (0, K.jsxs)("g", {
+})), ic = tc(/* @__PURE__ */ (0, K.jsxs)("g", {
 	className: "unfold-ic",
 	children: [/* @__PURE__ */ (0, K.jsx)("path", { d: "M10 3.5v13" }), /* @__PURE__ */ (0, K.jsx)("path", { d: "M7.5 10H3M5.2 7.8 3 10l2.2 2.2M12.5 10H17M14.8 7.8 17 10l-2.2 2.2" })]
-})), nc = Qs(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)("rect", {
+})), ac = tc(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)("rect", {
 	x: "3.5",
 	y: "4",
 	width: "13",
@@ -5375,7 +5375,7 @@ var $ = (e, t) => (0, V.useSyncExternalStore)(e.view.subscribe, () => e.view.get
 }), /* @__PURE__ */ (0, K.jsx)("path", {
 	d: "M10 4v12",
 	strokeDasharray: "1.6 1.6"
-})] })), rc = /* @__PURE__ */ (0, K.jsx)("svg", {
+})] })), oc = /* @__PURE__ */ (0, K.jsx)("svg", {
 	className: "tb-chev",
 	viewBox: "0 0 16 16",
 	fill: "none",
@@ -5385,17 +5385,17 @@ var $ = (e, t) => (0, V.useSyncExternalStore)(e.view.subscribe, () => e.view.get
 	strokeLinejoin: "round",
 	"aria-hidden": "true",
 	children: /* @__PURE__ */ (0, K.jsx)("path", { d: "m4.5 6.5 3.5 3.5 3.5-3.5" })
-}), ic = ({ dev: e }) => /* @__PURE__ */ (0, K.jsx)("svg", {
+}), sc = ({ dev: e }) => /* @__PURE__ */ (0, K.jsx)("svg", {
 	className: "pn-sil",
 	viewBox: "0 0 20 20",
 	"aria-hidden": "true",
 	dangerouslySetInnerHTML: { __html: Se(B[e]) }
-}), ac = [
+}), cc = [
 	"portrait",
 	"landscape-left",
 	"landscape-right"
 ];
-function oc(e, t, n) {
+function lc(e, t, n) {
 	return [
 		"ArrowDown",
 		"ArrowUp",
@@ -5403,7 +5403,7 @@ function oc(e, t, n) {
 		"End"
 	].includes(e.key) ? (e.preventDefault(), e.stopPropagation(), e.key === "Home" ? 0 : e.key === "End" ? t.length - 1 : (n + (e.key === "ArrowUp" ? -1 : 1) + t.length) % t.length) : -1;
 }
-function sc({ dock: e }) {
+function uc({ dock: e }) {
 	let { phrase: t } = s(), n = $(e, "checked"), r = $(e, "rows"), i = $(e, "locked"), a = (0, V.useRef)(null), o = (t, n = !1) => {
 		e.pick(t, n);
 		let r = document.activeElement;
@@ -5416,13 +5416,13 @@ function sc({ dock: e }) {
 			role: "radio",
 			"data-sel": a,
 			"aria-checked": a === n,
-			"data-tip": l ? l.name : s && t(s),
+			"data-tip": [l ? l.name : s && t(s), r[a]].filter(Boolean).join(" · "),
 			disabled: i,
 			onClick: () => {
 				o(a), e.setMenu(!1);
 			},
 			children: [
-				l && /* @__PURE__ */ (0, K.jsx)(ic, { dev: a }),
+				l && /* @__PURE__ */ (0, K.jsx)(sc, { dev: a }),
 				/* @__PURE__ */ (0, K.jsx)("span", {
 					className: "nm",
 					children: xe(a)
@@ -5443,7 +5443,7 @@ function sc({ dock: e }) {
 		onKeyDown: (e) => {
 			let t = [...a.current.querySelectorAll("[data-sel]")], n = t.indexOf(e.target);
 			if (n < 0) return;
-			let r = oc(e, t, n);
+			let r = lc(e, t, n);
 			r < 0 || (t[r].focus(), o(t[r].dataset.sel, !0));
 		},
 		onPointerDown: e.cancelRuler,
@@ -5476,10 +5476,10 @@ function sc({ dock: e }) {
 		})]
 	});
 }
-function cc({ dock: e, host: t }) {
-	let { phrase: n } = s(), { element: r, place: i } = o(t), a = $(e, "menu"), c = $(e, "locked"), l = $(e, "checked"), u = $(e, "sumTitle"), d = (0, V.useRef)(null), f = (0, V.useRef)(null);
+function dc({ dock: e, host: t }) {
+	let { phrase: n } = s(), { element: r, place: i } = o(t), a = $(e, "menu"), c = $(e, "locked"), l = $(e, "checked"), u = $(e, "sumTitle"), d = ec(), f = (0, V.useRef)(null), p = (0, V.useRef)(null);
 	return (0, V.useLayoutEffect)(() => {
-		r?.classList.toggle("open", a), !a && f.current?.contains(document.activeElement) && d.current?.focus({ preventScroll: !0 });
+		r?.classList.toggle("open", a), !a && p.current?.contains(document.activeElement) && f.current?.focus({ preventScroll: !0 });
 	}, [r, a]), i(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsxs)("button", {
 		className: l === "original" ? "tb-btn pn-sum mono" : "tb-btn pn-sum",
 		id: "pnSum",
@@ -5489,28 +5489,28 @@ function cc({ dock: e, host: t }) {
 		"aria-controls": "pnBody",
 		"data-tip": u || n("panel.pick"),
 		disabled: c,
-		ref: d,
+		ref: f,
 		onClick: () => e.setMenu(!a),
 		children: [
 			/* @__PURE__ */ (0, K.jsx)("span", {
 				className: "pn-sum-sil",
-				children: B[l] && /* @__PURE__ */ (0, K.jsx)(ic, { dev: l })
+				children: B[l] && /* @__PURE__ */ (0, K.jsx)(sc, { dev: l })
 			}),
 			/* @__PURE__ */ (0, K.jsx)("span", {
 				className: "nm",
 				children: l && xe(l)
 			}),
-			rc
+			oc
 		]
 	}), /* @__PURE__ */ (0, K.jsx)("div", {
 		className: "pn-body",
 		id: "pnBody",
-		inert: !a,
-		ref: f,
-		children: /* @__PURE__ */ (0, K.jsx)(sc, { dock: e })
+		inert: !a && !d,
+		ref: p,
+		children: /* @__PURE__ */ (0, K.jsx)(uc, { dock: e })
 	})] }), Js);
 }
-function lc({ dock: e, host: t }) {
+function fc({ dock: e, host: t }) {
 	let { phrase: n } = s(), { element: r, place: i } = o(t), a = $(e, "posture"), c = $(e, "locked"), l = $(e, "orientMenu"), u = $(e, "foldable"), d = $(e, "folded"), f = $(e, "orientFixed"), p = $(e, "orientation"), m = $(e, "hinge"), h = (0, V.useRef)(null), g = (0, V.useRef)(null);
 	(0, V.useLayoutEffect)(() => {
 		r && (r.hidden = !a);
@@ -5523,7 +5523,7 @@ function lc({ dock: e, host: t }) {
 			e.setOrientMenu(!1);
 			return;
 		}
-		let n = [...g.current.querySelectorAll("[data-orientation]")], r = oc(t, n, n.indexOf(document.activeElement));
+		let n = [...g.current.querySelectorAll("[data-orientation]")], r = lc(t, n, n.indexOf(document.activeElement));
 		r >= 0 && n[r].focus();
 	}, v = n("posture.orientation.tip", { orientation: n(`posture.${p}`) }), y = n(d ? "posture.unfold" : "posture.fold");
 	return i(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
@@ -5547,7 +5547,7 @@ function lc({ dock: e, host: t }) {
 				onKeyDown: (t) => {
 					(t.key === "ArrowDown" || t.key === "ArrowUp") && (t.preventDefault(), t.stopPropagation(), e.setOrientMenu(!0));
 				},
-				children: [$s, rc]
+				children: [nc, oc]
 			}), /* @__PURE__ */ (0, K.jsx)("div", {
 				className: l ? "zoom-menu on" : "zoom-menu",
 				id: "dcOrientMenu",
@@ -5556,7 +5556,7 @@ function lc({ dock: e, host: t }) {
 				inert: !l,
 				ref: g,
 				onKeyDown: _,
-				children: ac.map((t) => /* @__PURE__ */ (0, K.jsx)("button", {
+				children: cc.map((t) => /* @__PURE__ */ (0, K.jsx)("button", {
 					type: "button",
 					role: "menuitemradio",
 					tabIndex: -1,
@@ -5578,7 +5578,7 @@ function lc({ dock: e, host: t }) {
 			hidden: !u,
 			disabled: c,
 			onClick: e.fold,
-			children: [ec, tc]
+			children: [rc, ic]
 		}),
 		/* @__PURE__ */ (0, K.jsx)("button", {
 			className: "tb-btn",
@@ -5590,11 +5590,11 @@ function lc({ dock: e, host: t }) {
 			hidden: !u,
 			disabled: c,
 			onClick: e.hinge,
-			children: nc
+			children: ac
 		})
 	] }), Ys);
 }
-var uc = {
+var pc = {
 	ArrowRight: (e, t) => e + t,
 	ArrowUp: (e, t) => e + t,
 	ArrowLeft: (e, t) => e - t,
@@ -5602,7 +5602,7 @@ var uc = {
 	Home: () => ye,
 	End: () => ve
 };
-function dc({ dock: e, axis: t, label: n, ticks: r }) {
+function mc({ dock: e, axis: t, label: n, ticks: r }) {
 	let { phrase: i } = s(), a = $(e, t === "w" ? "slW" : "slH"), o = $(e, "locked"), c = (0, V.useRef)(null), l = t === "w" ? "slWLb" : "slHLb", u = Ce(a), d = (e, t) => {
 		let n = e.getBoundingClientRect();
 		return ye + Math.min(1, Math.max(0, (t - n.left) / n.width)) * (ve - ye);
@@ -5656,7 +5656,7 @@ function dc({ dock: e, axis: t, label: n, ticks: r }) {
 					style: { left: u },
 					ref: c,
 					onKeyDown: (n) => {
-						let r = uc[n.key]?.(a, we(n.nativeEvent));
+						let r = pc[n.key]?.(a, we(n.nativeEvent));
 						r === void 0 || o || (n.preventDefault(), n.stopPropagation(), e.step(t, r));
 					},
 					onFocus: () => e.sliderFocus(!0),
@@ -5668,7 +5668,7 @@ function dc({ dock: e, axis: t, label: n, ticks: r }) {
 		})]
 	});
 }
-function fc({ dock: e, host: t }) {
+function hc({ dock: e, host: t }) {
 	let { element: n, place: r } = o(t), i = $(e, "sliders"), a = $(e, "locked");
 	return (0, V.useLayoutEffect)(() => {
 		n && (n.hidden = !i, n.classList.toggle("off", a));
@@ -5676,12 +5676,12 @@ function fc({ dock: e, host: t }) {
 		n,
 		i,
 		a
-	]), r(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)(dc, {
+	]), r(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)(mc, {
 		dock: e,
 		axis: "w",
 		label: "size.w",
 		ticks: [600, 840]
-	}), /* @__PURE__ */ (0, K.jsx)(dc, {
+	}), /* @__PURE__ */ (0, K.jsx)(mc, {
 		dock: e,
 		axis: "h",
 		label: "size.h",
@@ -5689,7 +5689,7 @@ function fc({ dock: e, host: t }) {
 	})] }), Xs);
 }
 // src/components/InsetOverlay.tsx
-function pc(e, t, n) {
+function gc(e, t, n) {
 	if (!e || !t || n?.kind !== "device") return null;
 	let r = n.widthDp, i = n.heightDp, a = Object.fromEntries(ei.map((e) => [e, Math.max(0, ...$r.map((n) => t.values[n][e]))]));
 	return {
@@ -5705,11 +5705,11 @@ function pc(e, t, n) {
 		}
 	};
 }
-function mc(e, t) {
+function _c(e, t) {
 	let { on: n } = (0, V.useSyncExternalStore)(or.subscribe, or.get);
-	return pc(n, e, t);
+	return gc(n, e, t);
 }
-function hc(e, t, n, r) {
+function vc(e, t, n, r) {
 	switch (e) {
 		case "top": return {
 			fill: {
@@ -5769,8 +5769,8 @@ function hc(e, t, n, r) {
 		};
 	}
 }
-function gc({ deviceInsets: e, size: t, host: n }) {
-	let { element: r, place: i } = o(n), a = mc(e, t);
+function yc({ deviceInsets: e, size: t, host: n }) {
+	let { element: r, place: i } = o(n), a = _c(e, t);
 	if ((0, V.useLayoutEffect)(() => {
 		r && (r.hidden = !a);
 	}, [r, a]), !a) return i(null, Hs);
@@ -5790,7 +5790,7 @@ function gc({ deviceInsets: e, size: t, host: n }) {
 			className: "io-band",
 			"data-kind": e,
 			children: ei.filter((t) => a.insets.values[e][t] > 0).map((t) => {
-				let { fill: n, line: r } = hc(t, a.insets.values[e][t], s, c);
+				let { fill: n, line: r } = vc(t, a.insets.values[e][t], s, c);
 				return /* @__PURE__ */ (0, K.jsxs)("g", {
 					"data-edge": t,
 					children: [/* @__PURE__ */ (0, K.jsx)("rect", {
@@ -5812,8 +5812,8 @@ function gc({ deviceInsets: e, size: t, host: n }) {
 		}, e))]
 	}), Hs);
 }
-var _c = (e) => String(Math.round(e * 100) / 100);
-function vc({ w: e, h: t, insets: n, widest: r }) {
+var bc = (e) => String(Math.round(e * 100) / 100);
+function xc({ w: e, h: t, insets: n, widest: r }) {
 	return ei.flatMap((i) => {
 		let a = i === "top" || i === "bottom" ? t : e, o = $r.filter((e) => e !== "displayCutout").reduce((e, t) => n.values[t][i] > n.values[e][i] ? t : e);
 		return [[o, ti(o, i)], ["displayCutout", ti("displayCutout", i)]].flatMap(([e, t]) => {
@@ -5832,20 +5832,20 @@ function vc({ w: e, h: t, insets: n, widest: r }) {
 		});
 	});
 }
-var yc = (e) => `${e * 100}%`;
-function bc({ deviceInsets: e, size: t, host: n }) {
-	let { phrase: r } = s(), { element: i, place: a } = o(n), c = mc(e, t);
+var Sc = (e) => `${e * 100}%`;
+function Cc({ deviceInsets: e, size: t, host: n }) {
+	let { phrase: r } = s(), { element: i, place: a } = o(n), c = _c(e, t);
 	if ((0, V.useLayoutEffect)(() => {
 		i && (i.hidden = !c);
 	}, [i, c]), !c) return a(null, Us);
 	let { w: l, h: u, safe: d } = c;
-	return a(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [vc(c).map((e) => {
+	return a(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [xc(c).map((e) => {
 		let t = e.side === "right" || e.side === "left" ? {
-			top: yc(e.from),
-			height: yc(e.to - e.from)
+			top: Sc(e.from),
+			height: Sc(e.to - e.from)
 		} : {
-			left: yc(e.from),
-			width: yc(e.to - e.from)
+			left: Sc(e.from),
+			width: Sc(e.to - e.from)
 		};
 		return /* @__PURE__ */ (0, K.jsxs)("div", {
 			className: "im-dim",
@@ -5864,7 +5864,7 @@ function bc({ deviceInsets: e, size: t, host: n }) {
 						children: r(`insetOverlay.kind.${e.kind}`)
 					}), /* @__PURE__ */ (0, K.jsx)("span", {
 						className: "im-val",
-						children: _c(e.value)
+						children: bc(e.value)
 					})]
 				})
 			]
@@ -5873,17 +5873,17 @@ function bc({ deviceInsets: e, size: t, host: n }) {
 		className: "im-safe",
 		"data-kind": "safeDrawing",
 		style: {
-			left: yc((d.x + d.w / 2) / l),
-			top: yc((d.y + d.h / 2) / u)
+			left: Sc((d.x + d.w / 2) / l),
+			top: Sc((d.y + d.h / 2) / u)
 		},
 		children: [/* @__PURE__ */ (0, K.jsx)("b", { children: r("insetOverlay.safeArea") }), /* @__PURE__ */ (0, K.jsxs)("span", { children: [
-			_c(d.w),
+			bc(d.w),
 			" × ",
-			_c(d.h)
+			bc(d.h)
 		] })]
 	})] }), Us);
 }
-var xc = /* @__PURE__ */ (0, K.jsxs)("svg", {
+var wc = /* @__PURE__ */ (0, K.jsxs)("svg", {
 	className: "tb-ic",
 	viewBox: "0 0 20 20",
 	fill: "none",
@@ -5906,7 +5906,7 @@ var xc = /* @__PURE__ */ (0, K.jsxs)("svg", {
 		strokeDasharray: "1.6 1.6"
 	})]
 });
-function Sc() {
+function Tc() {
 	let { phrase: e } = s(), { on: t } = (0, V.useSyncExternalStore)(or.subscribe, or.get), { on: n } = (0, V.useSyncExternalStore)(ir.subscribe, ir.get), r = e("insetOverlay.now", { value: e(t ? "systemUi.on" : "systemUi.off") });
 	return /* @__PURE__ */ (0, K.jsx)("button", {
 		type: "button",
@@ -5917,11 +5917,11 @@ function Sc() {
 		"data-tip": r,
 		disabled: n,
 		onClick: () => or.set({ on: !t }),
-		children: xc
+		children: wc
 	});
 }
 // src/components/Workspace.tsx
-var Cc = {
+var Ec = {
 	exit() {},
 	zoomIn() {},
 	zoomOut() {},
@@ -5930,7 +5930,7 @@ var Cc = {
 	toggleZoomMenu() {},
 	pickSystemUi() {}
 };
-function wc({ host: e }) {
+function Dc({ host: e }) {
 	let { phrase: t } = s(), { element: n, place: r } = o(e), { on: i, failed: a } = (0, V.useSyncExternalStore)(ir.subscribe, ir.get);
 	return (0, V.useLayoutEffect)(() => {
 		n && (n.hidden = !i, n.classList.toggle("failed", a));
@@ -5958,23 +5958,23 @@ function wc({ host: e }) {
 		children: t(a ? "workspace.loading.failed" : "workspace.loading")
 	})] }), Vs);
 }
-var Tc = /* @__PURE__ */ (0, K.jsx)("svg", {
+var Oc = /* @__PURE__ */ (0, K.jsx)("svg", {
 	viewBox: "0 0 16 16",
 	fill: "none",
 	stroke: "currentColor",
 	strokeWidth: "1.7",
 	strokeLinecap: "round",
 	children: /* @__PURE__ */ (0, K.jsx)("path", { d: "M4 8h8" })
-}), Ec = /* @__PURE__ */ (0, K.jsx)("svg", {
+}), kc = /* @__PURE__ */ (0, K.jsx)("svg", {
 	viewBox: "0 0 16 16",
 	fill: "none",
 	stroke: "currentColor",
 	strokeWidth: "1.7",
 	strokeLinecap: "round",
 	children: /* @__PURE__ */ (0, K.jsx)("path", { d: "M4 8h8M8 4v8" })
-}), Dc = (e) => (0, V.useSyncExternalStore)(rr.subscribe, () => rr.get()[e]);
-function Oc({ real: e, menu: t, disabled: n, actions: r }) {
-	let { phrase: i } = s(), a = Dc("pct");
+}), Ac = (e) => (0, V.useSyncExternalStore)(rr.subscribe, () => rr.get()[e]);
+function jc({ real: e, menu: t, disabled: n, actions: r }) {
+	let { phrase: i } = s(), a = Ac("pct");
 	return /* @__PURE__ */ (0, K.jsxs)("button", {
 		type: "button",
 		id: "zoomPct",
@@ -5987,8 +5987,8 @@ function Oc({ real: e, menu: t, disabled: n, actions: r }) {
 		children: [a, "%"]
 	});
 }
-var kc = (0, V.memo)(function({ host: e, actions: t = Cc }) {
-	let { phrase: n } = s(), { element: r, place: i } = o(e), a = Dc("real"), c = Dc("atFit"), l = Dc("menu"), u = Dc("disabled");
+var Mc = (0, V.memo)(function({ host: e, actions: t = Ec }) {
+	let { phrase: n } = s(), { element: r, place: i } = o(e), a = Ac("real"), c = Ac("atFit"), l = Ac("menu"), u = Ac("disabled");
 	return (0, V.useLayoutEffect)(() => {
 		r?.classList.toggle("at-fit", c);
 	}, [r, c]), i(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
@@ -5999,9 +5999,9 @@ var kc = (0, V.memo)(function({ host: e, actions: t = Cc }) {
 			"data-tip": n("zoom.out.tip"),
 			disabled: u,
 			onClick: t.zoomOut,
-			children: Tc
+			children: Oc
 		}),
-		/* @__PURE__ */ (0, K.jsx)(Oc, {
+		/* @__PURE__ */ (0, K.jsx)(jc, {
 			real: a,
 			menu: l,
 			disabled: u,
@@ -6014,7 +6014,7 @@ var kc = (0, V.memo)(function({ host: e, actions: t = Cc }) {
 			"data-tip": n("zoom.in.tip"),
 			disabled: u,
 			onClick: t.zoomIn,
-			children: Ec
+			children: kc
 		}),
 		/* @__PURE__ */ (0, K.jsx)("button", {
 			type: "button",
@@ -6060,7 +6060,7 @@ var kc = (0, V.memo)(function({ host: e, actions: t = Cc }) {
 			]
 		})
 	] }), Gs);
-}), Ac = /* @__PURE__ */ (0, K.jsxs)("svg", {
+}), Nc = /* @__PURE__ */ (0, K.jsxs)("svg", {
 	className: "tb-ic",
 	viewBox: "0 0 20 20",
 	fill: "none",
@@ -6077,7 +6077,7 @@ var kc = (0, V.memo)(function({ host: e, actions: t = Cc }) {
 		rx: "1.8"
 	}), /* @__PURE__ */ (0, K.jsx)("path", { d: "M5.5 5.5h9M8.5 15h3" })]
 });
-function jc({ systemUi: e, deviceInsets: t = null, host: n, actions: r = Cc }) {
+function Pc({ systemUi: e, deviceInsets: t = null, host: n, actions: r = Ec }) {
 	let { phrase: i } = s(), { element: a, place: c } = o(n), { on: l } = (0, V.useSyncExternalStore)(ir.subscribe, ir.get), u = !e && !t;
 	(0, V.useLayoutEffect)(() => {
 		a && (a.hidden = u);
@@ -6085,7 +6085,7 @@ function jc({ systemUi: e, deviceInsets: t = null, host: n, actions: r = Cc }) {
 	let d = !!e?.shown, f = i(t ? "insetOverlay.label" : "systemUi.label");
 	if ((0, V.useLayoutEffect)(() => {
 		a?.setAttribute("aria-label", f);
-	}, [a, f]), t) return c(/* @__PURE__ */ (0, K.jsx)(Sc, {}), Ws);
+	}, [a, f]), t) return c(/* @__PURE__ */ (0, K.jsx)(Tc, {}), Ws);
 	let p = d ? e?.bars?.insets : null, m = [
 		i("systemUi.now", { value: i(d ? "systemUi.on" : "systemUi.off") }),
 		p && i("systemUi.tip.device", {
@@ -6106,30 +6106,30 @@ function jc({ systemUi: e, deviceInsets: t = null, host: n, actions: r = Cc }) {
 		onClick: () => {
 			e && r.pickSystemUi(!d === e.annotated ? "annotated" : d ? "off" : "on");
 		},
-		children: Ac
+		children: Nc
 	}), Ws);
 }
-var Mc = 12, Nc = 48;
-function Pc(e, t) {
+var Fc = 12, Ic = 48;
+function Lc(e, t) {
 	let n = e.querySelector("#backName"), r = t.querySelector("#wsName"), i = t.querySelector("#wsFn"), a = e.parentElement, o = document.getElementById("barR");
 	if (!n || !r || !i || !a || !o || (n.style.maxWidth = "", n.style.display = "", t.hidden || !(t.offsetParent instanceof HTMLElement))) return;
 	if (getComputedStyle(t).position !== "absolute") {
 		t.style.removeProperty("--ws-left"), t.style.removeProperty("--ws-max");
 		return;
 	}
-	let s = t.offsetParent.clientWidth, c = o.offsetLeft - Mc, l = getComputedStyle(t), u = parseFloat(l.paddingLeft) + parseFloat(l.paddingRight), d = Math.min(Math.max(r.scrollWidth, i.hidden ? 0 : i.scrollWidth) + 1 + u, s * .34), f = Math.min(s / 2 - d / 2, c - d), p = () => {
+	let s = t.offsetParent.clientWidth, c = o.offsetLeft - Fc, l = getComputedStyle(t), u = parseFloat(l.paddingLeft) + parseFloat(l.paddingRight), d = Math.min(Math.max(r.scrollWidth, i.hidden ? 0 : i.scrollWidth) + 1 + u, s * .34), f = Math.min(s / 2 - d / 2, c - d), p = () => {
 		let e = 0;
 		for (let t of a.children) t instanceof HTMLElement && t.offsetParent && (e = Math.max(e, a.offsetLeft + t.offsetLeft + t.offsetWidth));
-		return e + Mc;
+		return e + Fc;
 	}, m = p();
 	if (m > f && !e.hidden) {
 		let e = n.offsetWidth - (m - f);
-		e < Nc ? n.style.display = "none" : n.style.maxWidth = `${e}px`, m = p();
+		e < Ic ? n.style.display = "none" : n.style.maxWidth = `${e}px`, m = p();
 	}
 	let h = Math.max(f, m), g = Math.max(0, Math.min(d, c - h));
 	t.style.setProperty("--ws-left", `${h + g / 2}px`), t.style.setProperty("--ws-max", `${g}px`);
 }
-var Fc = /* @__PURE__ */ (0, K.jsx)("svg", {
+var Rc = /* @__PURE__ */ (0, K.jsx)("svg", {
 	viewBox: "0 0 16 16",
 	fill: "none",
 	stroke: "currentColor",
@@ -6138,18 +6138,18 @@ var Fc = /* @__PURE__ */ (0, K.jsx)("svg", {
 	strokeLinejoin: "round",
 	children: /* @__PURE__ */ (0, K.jsx)("path", { d: "M10 3.5 5.5 8l4.5 4.5" })
 });
-function Ic({ state: e, hosts: t, actions: n = Cc }) {
+function zc({ state: e, hosts: t, actions: n = Ec }) {
 	let { phrase: r } = s(), i = o(t?.back), a = o(t?.title), c = e?.screen === "focus" ? e.focus : null, l = c ? (e.tabs || []).find((e) => e.active) : void 0, u = c ? Pe(e?.board, e?.board?.focus) : null;
 	(0, V.useLayoutEffect)(() => {
-		document.body.classList.toggle("ws", !!c), i.element && (i.element.hidden = !c), a.element && (a.element.hidden = !c, a.element.dataset.tip = c ? u ? u.title : l ? l.title : c.previewId : ""), i.element && a.element && Pc(i.element, a.element);
+		document.body.classList.toggle("ws", !!c), i.element && (i.element.hidden = !c), a.element && (a.element.hidden = !c, a.element.dataset.tip = c ? u ? u.title : l ? l.title : c.previewId : ""), i.element && a.element && Lc(i.element, a.element);
 	}), (0, V.useLayoutEffect)(() => () => document.body.classList.remove("ws"), []), (0, V.useLayoutEffect)(() => {
 		let e = i.element, t = a.element, n = e?.parentElement?.parentElement, r = document.getElementById("barR");
 		if (!e || !t) return;
-		let o = new ResizeObserver(() => Pc(e, t));
+		let o = new ResizeObserver(() => Lc(e, t));
 		for (let e of [n, r]) e && o.observe(e);
 		return () => o.disconnect();
 	}, [i.element, a.element]);
-	let d = /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [Fc, /* @__PURE__ */ (0, K.jsx)("span", {
+	let d = /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [Rc, /* @__PURE__ */ (0, K.jsx)("span", {
 		id: "backName",
 		children: l ? l.name : r("nav.board")
 	})] }), f = /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)("span", {
@@ -6180,43 +6180,43 @@ function Ic({ state: e, hosts: t, actions: n = Cc }) {
 		children: t
 	}))] });
 }
-function Lc({ screen: e, systemUi: t = null, deviceInsets: n = null, size: r = null, hosts: i, actions: a = Cc, dock: o }) {
+function Bc({ screen: e, systemUi: t = null, deviceInsets: n = null, size: r = null, hosts: i, actions: a = Ec, dock: o }) {
 	let { phrase: c } = s(), [l, u] = (0, V.useState)(null), d = i?.view ?? l;
 	return (0, V.useLayoutEffect)(() => {
 		d && e !== null && (d.hidden = e !== "focus");
 	}, [e, d]), i ? /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
 		o && /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
-			/* @__PURE__ */ (0, K.jsx)(cc, {
+			/* @__PURE__ */ (0, K.jsx)(dc, {
 				dock: o,
 				host: i.menu
 			}),
-			/* @__PURE__ */ (0, K.jsx)(lc, {
+			/* @__PURE__ */ (0, K.jsx)(fc, {
 				dock: o,
 				host: i.posture
 			}),
-			/* @__PURE__ */ (0, K.jsx)(fc, {
+			/* @__PURE__ */ (0, K.jsx)(hc, {
 				dock: o,
 				host: i.sliders
 			})
 		] }),
-		/* @__PURE__ */ (0, K.jsx)(wc, { host: i.loading }),
-		/* @__PURE__ */ (0, K.jsx)(gc, {
+		/* @__PURE__ */ (0, K.jsx)(Dc, { host: i.loading }),
+		/* @__PURE__ */ (0, K.jsx)(yc, {
 			deviceInsets: n,
 			size: r,
 			host: i.inset
 		}),
-		/* @__PURE__ */ (0, K.jsx)(bc, {
+		/* @__PURE__ */ (0, K.jsx)(Cc, {
 			deviceInsets: n,
 			size: r,
 			host: i.insetMarks
 		}),
-		/* @__PURE__ */ (0, K.jsx)(jc, {
+		/* @__PURE__ */ (0, K.jsx)(Pc, {
 			systemUi: t,
 			deviceInsets: n,
 			host: i.systemUi,
 			actions: a
 		}),
-		/* @__PURE__ */ (0, K.jsx)(kc, {
+		/* @__PURE__ */ (0, K.jsx)(Mc, {
 			host: i.zoom,
 			actions: a
 		})
@@ -6224,12 +6224,12 @@ function Lc({ screen: e, systemUi: t = null, deviceInsets: n = null, size: r = n
 		id: "focusView",
 		ref: u,
 		children: /* @__PURE__ */ (0, K.jsx)(qs, {
-			loading: /* @__PURE__ */ (0, K.jsx)(wc, {}),
-			inset: /* @__PURE__ */ (0, K.jsx)(gc, {
+			loading: /* @__PURE__ */ (0, K.jsx)(Dc, {}),
+			inset: /* @__PURE__ */ (0, K.jsx)(yc, {
 				deviceInsets: n,
 				size: r
 			}),
-			marks: /* @__PURE__ */ (0, K.jsx)(bc, {
+			marks: /* @__PURE__ */ (0, K.jsx)(Cc, {
 				deviceInsets: n,
 				size: r
 			})
@@ -6241,21 +6241,21 @@ function Lc({ screen: e, systemUi: t = null, deviceInsets: n = null, size: r = n
 		"aria-label": c("panel.label"),
 		children: /* @__PURE__ */ (0, K.jsx)(Zs, {
 			...o && {
-				menu: /* @__PURE__ */ (0, K.jsx)(cc, { dock: o }),
-				posture: /* @__PURE__ */ (0, K.jsx)(lc, { dock: o }),
-				sliders: /* @__PURE__ */ (0, K.jsx)(fc, { dock: o })
+				menu: /* @__PURE__ */ (0, K.jsx)(dc, { dock: o }),
+				posture: /* @__PURE__ */ (0, K.jsx)(fc, { dock: o }),
+				sliders: /* @__PURE__ */ (0, K.jsx)(hc, { dock: o })
 			},
-			systemUi: /* @__PURE__ */ (0, K.jsx)(jc, {
+			systemUi: /* @__PURE__ */ (0, K.jsx)(Pc, {
 				systemUi: t,
 				deviceInsets: n,
 				actions: a
 			}),
-			zoom: /* @__PURE__ */ (0, K.jsx)(kc, { actions: a })
+			zoom: /* @__PURE__ */ (0, K.jsx)(Mc, { actions: a })
 		})
 	})] });
 }
 // src/ViewerRoot.tsx
-function Rc() {
+function Vc() {
 	let e = (e) => document.getElementById(e);
 	return {
 		bar: e("bar"),
@@ -6306,7 +6306,7 @@ function Rc() {
 		chooser: e("chooser")
 	};
 }
-function zc({ state: e, draw: t = 0, statusState: n = e, connection: r = null, app: i = null, shortcuts: a = [], hosts: o, board: s, workspace: c, dock: l, point: u, afterCommit: d }) {
+function Hc({ state: e, draw: t = 0, statusState: n = e, connection: r = null, app: i = null, shortcuts: a = [], hosts: o, board: s, workspace: c, dock: l, point: u, afterCommit: d }) {
 	(0, V.useLayoutEffect)(() => {
 		e && d(e);
 	}, [t]);
@@ -6368,7 +6368,7 @@ function zc({ state: e, draw: t = 0, statusState: n = e, connection: r = null, a
 			vacant: e?.vacant ?? null,
 			host: o.vacant
 		}),
-		/* @__PURE__ */ (0, K.jsx)(Lc, {
+		/* @__PURE__ */ (0, K.jsx)(Bc, {
 			screen: e?.screen ?? null,
 			systemUi: e?.focus?.systemUi ?? null,
 			deviceInsets: e?.focus?.deviceInsets ?? null,
@@ -6377,7 +6377,7 @@ function zc({ state: e, draw: t = 0, statusState: n = e, connection: r = null, a
 			actions: c,
 			dock: l
 		}),
-		/* @__PURE__ */ (0, K.jsx)(Ic, {
+		/* @__PURE__ */ (0, K.jsx)(zc, {
 			state: e,
 			hosts: o.workspaceHeader,
 			actions: c
@@ -6397,12 +6397,12 @@ function zc({ state: e, draw: t = 0, statusState: n = e, connection: r = null, a
 		/* @__PURE__ */ (0, K.jsx)(os, {})
 	] }) : null;
 }
-function Bc({ afterCommit: e, messages: t, hosts: n, shortcuts: r, board: i, workspace: a, dock: o, point: s }) {
+function Uc({ afterCommit: e, messages: t, hosts: n, shortcuts: r, board: i, workspace: a, dock: o, point: s }) {
 	let c = document.createElement("div");
 	c.hidden = !0, document.body.append(c);
 	let u = (0, na.createRoot)(c), d = null, f = null, p = null, m = null, h = 0, g = () => u.render(/* @__PURE__ */ (0, K.jsx)(l.Provider, {
 		value: t,
-		children: /* @__PURE__ */ (0, K.jsx)(zc, {
+		children: /* @__PURE__ */ (0, K.jsx)(Hc, {
 			state: d,
 			draw: h,
 			statusState: f,
@@ -6434,20 +6434,20 @@ function Bc({ afterCommit: e, messages: t, hosts: n, shortcuts: r, board: i, wor
 	};
 }
 // src/main.tsx
-var Vc = yn(), Hc = yi(vi()), Uc = (e) => {
-	Pi(e), Vc?.update(e);
-}, Wc = () => {
+var Wc = yn(), Gc = yi(vi()), Kc = (e) => {
+	Pi(e), Wc?.update(e);
+}, qc = () => {
 	let { cursor: e } = d();
 	e != null && wi(e);
-}, Gc = {
+}, Jc = {
 	exit: Ti,
-	zoomIn: Hc.zoomIn,
-	zoomOut: Hc.zoomOut,
-	zoomFit: Hc.zoomFit,
-	zoomMenuPick: Hc.zoomMenuPick,
-	toggleZoomMenu: Hc.toggleZoomMenu,
+	zoomIn: Gc.zoomIn,
+	zoomOut: Gc.zoomOut,
+	zoomFit: Gc.zoomFit,
+	zoomMenuPick: Gc.zoomMenuPick,
+	toggleZoomMenu: Gc.toggleZoomMenu,
 	pickSystemUi: Ei
-}, Kc = {
+}, Yc = {
 	choose: Gr,
 	cancel: Kr,
 	follow: Zr,
@@ -6457,11 +6457,11 @@ var Vc = yn(), Hc = yi(vi()), Uc = (e) => {
 	close: X
 };
 Wr();
-var qc = {
+var Xc = {
 	screen: () => z.st ? Ue() ? "gallery" : z.st.screen : "offline",
 	tabCount: cn,
 	moveCursor: g,
-	openCursor: Wc,
+	openCursor: qc,
 	exitFocus: Ti,
 	openGallery: G,
 	stepTab: on,
@@ -6469,15 +6469,15 @@ var qc = {
 	openQuickOpen: Mt,
 	helpOpen: wn,
 	toggleHelp: Tn,
-	zoomIn: Gc.zoomIn,
-	zoomOut: Gc.zoomOut,
-	zoomFit: Gc.zoomFit
-}, Jc = Qi(D, qc);
-ta(Jc, qc, {
+	zoomIn: Jc.zoomIn,
+	zoomOut: Jc.zoomOut,
+	zoomFit: Jc.zoomFit
+}, Zc = Qi(D, Xc);
+ta(Zc, Xc, {
 	chooserOpen: () => !!document.getElementById("chooser")?.classList.contains("on"),
 	cancelChoice: Kr,
-	closeZoomMenu: Hc.closeZoomMenu,
-	closeDeviceMenu: Hc.closeDeviceMenu,
+	closeZoomMenu: Gc.closeZoomMenu,
+	closeDeviceMenu: Gc.closeDeviceMenu,
 	closeDirPop: _n,
 	closeRailDrawer: rn,
 	closeCard: Ur,
@@ -6487,32 +6487,32 @@ ta(Jc, qc, {
 		document.querySelector(".gsheet[data-ready] .gsheet-go")?.click();
 	}
 });
-var Yc = Bc({
-	afterCommit: Uc,
+var Qc = Uc({
+	afterCommit: Kc,
 	messages: {
 		phrase: D,
 		daemonText: E
 	},
-	hosts: Rc(),
-	shortcuts: Jc,
+	hosts: Vc(),
+	shortcuts: Zc,
 	board: {
 		open: wi,
 		point: Qr
 	},
-	workspace: Gc,
-	dock: Hc.dock,
-	point: Kc
+	workspace: Jc,
+	dock: Gc.dock,
+	point: Yc
 });
 Zi({
-	workspace: Hc,
-	render: Yc.apply,
-	onConnection: Yc.connection,
+	workspace: Gc,
+	render: Qc.apply,
+	onConnection: Qc.connection,
 	onPreviewFiles: () => {
 		Pt(), Ze(), Nr();
 	},
 	onGalleryShots: Qe,
 	onStreamOpen: Ze,
-	prepared: Vc
+	prepared: Wc
 });
 for (let e of [
 	"bar",
