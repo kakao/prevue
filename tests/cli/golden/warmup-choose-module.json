@@ -1,0 +1,34 @@
+{
+  "exit": 2,
+  "stdout": {
+    "ok": false,
+    "outcome": "NeedsChoice",
+    "exitCode": 2,
+    "need": "choose",
+    "choose": [
+      "module"
+    ],
+    "error": "can't decide the module — give a file path or --module",
+    "modules": [
+      ":app",
+      ":wear"
+    ],
+    "next": "prevue warmup --project <tmp>/<case>/repo --module <:app|:wear>",
+    "nextCall": {
+      "tool": "warmup",
+      "arguments": {
+        "project": "<tmp>/<case>/repo"
+      },
+      "choose": "module",
+      "options": [
+        ":app",
+        ":wear"
+      ]
+    },
+    "options": [
+      ":app",
+      ":wear"
+    ],
+    "ask": "I can't tell which module this file belongs to. Which module should I draw it with?"
+  }
+}

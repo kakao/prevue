@@ -24,23 +24,33 @@ class Runnable(unittest.TestCase):
             return P.runnable(resp)
 
     def test_PATH_의_prevue_가_남이면_이_바이너리_경로다(self):
-        out = self.runnable("/elsewhere/bin/prevue", {"next": "prevue start --classpath /a.json", "then": "prevue show /B.kt"})
-        self.assertEqual(out, {"next": shlex.quote(SELF) + " start --classpath /a.json", "then": shlex.quote(SELF) + " show /B.kt"})
+        out = self.runnable("/elsewhere/bin/prevue", {"nextCall": P.call("start", classpath="/a.json"), "thenCall": P.call("show", target="/B.kt")})
+        self.assertEqual((out["next"], out["then"]), (shlex.quote(SELF) + " start --classpath /a.json", shlex.quote(SELF) + " show /B.kt"))
 
     def test_두_번_거쳐도_한_번만_바뀐다(self):
-        once = self.runnable(None, {"next": "prevue warmup /a/B.kt   # note"})
-        self.assertEqual(self.runnable(None, dict(once)), once)
-        self.assertEqual(P.bare_commands(dict(once)), {"next": "prevue warmup /a/B.kt   # note"})
+        once = self.runnable(None, {"nextCall": P.call("warmup", file="/a/B.kt", note="note")})
+        self.assertEqual(self.runnable(None, json.loads(json.dumps(once))), once)
+        self.assertEqual(once["next"], shlex.quote(SELF) + " warmup /a/B.kt   # note")
 
+
+
+class SetupRefused(unittest.TestCase):
+    def test_받은_덤프_인자를_절대경로로_모두_잇는다(self):
+        slot = P.warmup_call(["--module", ":app", "--project", "x", "--variant", "debug", "--out", "o.json"])
+        self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("x"), "variant": "debug", "out": os.path.abspath("o.json")})
+        self.assertEqual(P.shell(slot), "prevue warmup --module :app --project %s --variant debug --out %s"
+                         % (shlex.quote(os.path.abspath("x")), shlex.quote(os.path.abspath("o.json"))))
+
+    def test_불리언_show_는_파일이_아니라_project_를_남긴다(self):
+        slot = P.addressed(P.call("warmup", module=":app", show=True), "/r")
+        self.assertEqual(slot["arguments"]["project"], "/r")
 
 
 class Reread(unittest.TestCase):
-    """bin/prevue 가 plan 응답을 doctor 인자로 되넘긴다 — 경로가 붙은 next 도 "prevue …" 로 판정해야 한다."""
-
     def test_낡은_데몬의_warmup_은_plan_이_준_리소스_제공자를_지킨다(self):
         f = "/r/app/src/main/kotlin/A.kt"
         plan = {"ok": True, "module": ":app", "toolchain": True, "classpath": "/x.json",
-                "next": shlex.quote(SELF) + " warmup " + f + " --resources-from :wear"}
+                "nextCall": {"tool": "warmup", "arguments": {"file": f, "resourcesFrom": ":wear"}}}
         status = {"module": ":app", "stale": {"resources": ["strings.xml"]}}
         env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX")}
         env.update(PATH=search_path(), PREVUE_LANG="")

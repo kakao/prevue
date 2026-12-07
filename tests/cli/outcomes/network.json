@@ -1,0 +1,1 @@
+{"ok":false,"missing":["network"],"networkBlocked":true,"tell":"Run it in a shell with network access","nextCall":{"tool":"show","arguments":{"target":"/r/app/src/main/kotlin/A.kt"},"note":"in a shell with network access"}}

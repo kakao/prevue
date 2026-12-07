@@ -140,7 +140,8 @@ class Live(
                 val i = b.cards.indexOfFirst { it.spec.previewId == current.previewId }
                 if (i < 0) b else {
                     val shot = (b.cards[i].result as? CardResult.Drawn)?.shot ?: body.shot
-                    b.record(i, b.gen, CardResult.Drawn(i, live.restamped(shot)))
+                    val redrawn = live.restamped(shot).let { it.copy(out = it.out.copy(pixels = out.pixels)) }
+                    b.record(i, b.gen, CardResult.Drawn(i, redrawn))
                 }
             }
         }

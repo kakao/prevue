@@ -1,0 +1,41 @@
+{
+  "exit": 3,
+  "stdout": {
+    "ok": false,
+    "outcome": "NeedsApproval",
+    "exitCode": 3,
+    "repo": "<tmp>/<case>/repo",
+    "module": ":app",
+    "toolchain": false,
+    "variant": "debug",
+    "variantChosenBy": "rule",
+    "variantsObserved": [
+      "debug"
+    ],
+    "classpath": null,
+    "gradleJdk": "<jdk>",
+    "gradleJdkFrom": "<jdk>",
+    "next": "prevue setup",
+    "nextCall": {
+      "tool": "setup",
+      "arguments": {
+        "project": "<tmp>/<case>/repo"
+      }
+    },
+    "daemon": false,
+    "missing": [
+      "toolchain",
+      "dump",
+      "daemon"
+    ],
+    "then": "prevue warmup <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt --show",
+    "thenCall": {
+      "tool": "warmup",
+      "arguments": {
+        "file": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
+        "show": true
+      }
+    },
+    "ask": "Previewing needs two things the first time: downloading the components (about a minute, once on this computer) and reading this project's build settings (a few minutes, once per module). No project files are changed. Shall I go ahead?"
+  }
+}

@@ -47,7 +47,7 @@ class AgentView(unittest.TestCase):
         self.assertEqual("http://127.0.0.1:8791/", v["viewer"])
         self.assertNotIn("gen", v)
         ok, bad = v["cards"]
-        self.assertEqual({"index", "name", "ok", "label", "paramIndex", "paramCount", "paramLabel", "image", "tree"}, set(ok))
+        self.assertEqual({"index", "name", "ok", "label", "paramIndex", "paramCount", "paramLabel", "image", "thumb", "tree", "changed"}, set(ok))
         self.assertEqual("EXCEPTION", bad["failure"])
         self.assertNotIn("image", bad)
 

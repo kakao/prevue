@@ -1,0 +1,17 @@
+{
+  "exit": 2,
+  "stdout": {
+    "ok": false,
+    "outcome": "Failed",
+    "exitCode": 2,
+    "error": "setup only downloads the toolchain — the dump is warmup",
+    "next": "prevue warmup <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt --module :app",
+    "nextCall": {
+      "tool": "warmup",
+      "arguments": {
+        "file": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
+        "module": ":app"
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import unittest
+
+from test_lang import CliCase
+from test_plan import P, installed_path
+from test_seat import DaemonSeat, SlowDaemon
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "plugin"
+CONTRACT = PLUGIN / "daemon/daemon/src/test/contract"
+GOLDEN = Path(__file__).resolve().parent / "golden"
+UPDATE = os.environ.get("PREVUE_GOLDEN_UPDATE") == "1"
+
+
+def contract(name):
+    with open(CONTRACT / (name + ".json"), encoding="utf-8") as f:
+        recorded = json.load(f)
+    return recorded["status"], recorded["example"]
+
+
+class Golden:
+    def normalized(self, value):
+        if isinstance(value, dict):
+            return {k: "<jdk>" if k in ("gradleJdk", "gradleJdkFrom") and v else self.normalized(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.normalized(v) for v in value]
+        if isinstance(value, str):
+            for real, mark in ((os.path.realpath(self.tmp.name), "<tmp>"), (self.tmp.name, "<tmp>"), (str(PLUGIN), "<plugin>")):
+                value = value.replace(real, mark)
+            value = re.sub(r"<tmp>/tmp[^/]+", "<tmp>/<case>", value)
+            return re.sub(r"127\.0\.0\.1:\d+", "127.0.0.1:<port>", value)
+        return value
+
+    def check(self, scenario, out, code):
+        got = {"exit": code, "stdout": self.normalized(out)}
+        path = GOLDEN / (scenario + ".json")
+        if UPDATE:
+            GOLDEN.mkdir(exist_ok=True)
+            path.write_text(json.dumps(got, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        self.assertTrue(path.exists(), "골든이 없다 — PREVUE_GOLDEN_UPDATE=1 로 뜬다: " + scenario)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), got, scenario)
+        self.assertEqual(out.get("exitCode"), code, scenario)
+
+
+class ContractDaemon(SlowDaemon):
+    replies = {}
+    bodies = []
+
+    def do_GET(self):
+        if self.path != "/status":
+            self.send_error(404)
+            return
+        self.reply(type(self).status)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        type(self).bodies.append((self.path, json.loads(body or b"{}")))
+        status, example = type(self).replies.get(self.path, (404, {"ok": False}))
+        data = json.dumps(example, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class DaemonGolden(Golden, DaemonSeat):
+    handler = ContractDaemon
+
+    def setUp(self):
+        ContractDaemon.replies, ContractDaemon.bodies = {}, []
+        super().setUp()
+
+    def run_cli(self, *args):
+        env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PATH=installed_path())
+        env.pop("PREVUE_LANG", None)
+        p = subprocess.run([str(PLUGIN / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
+        return json.loads(p.stdout), p.returncode
+
+    def scenario(self, name, replies, *args):
+        ContractDaemon.replies = {path: contract(c) for path, c in replies.items()}
+        out, code = self.run_cli(*args)
+        self.check(name, out, code)
+        return out
+
+    def test_wait_의_네_갈래(self):
+        for name, c in (("wait-done", "wait"), ("wait-interactive", "wait.interactive"),
+                        ("wait-compile", "wait.compile-failure"), ("wait-timeout", "wait.timeout")):
+            with self.subTest(name):
+                self.scenario(name, {"/wait": c}, "wait", self.file)
+
+    def test_show_는_보드를_다_그린_wait_모양이고_한도를_넘긴다(self):
+        out = self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file, "--timeout", "7")
+        self.assertEqual(out["outcome"], "BoardDone")
+        self.assertIn(("/wait", 7000), [(p, b.get("timeoutMs")) for p, b in ContractDaemon.bodies])
+        self.assertIn("thumb", out["cards"][0])
+        self.assertIn("changed", out["cards"][0])
+
+    def test_show_의_기본_한도는_30초다(self):
+        self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file)
+        self.assertIn(("/wait", 30000), [(p, b.get("timeoutMs")) for p, b in ContractDaemon.bodies])
+
+    def test_reload_render_card(self):
+        for name, path, c, args in (("reload-done", "/reload", "reload", ("reload", self.file)),
+                                    ("reload-compile", "/reload", "reload.compile-failure", ("reload", self.file)),
+                                    ("render-done", "/render", "render", ("render",)),
+                                    ("card-redrawn", "/card", "card.force", ("card", "1", "--force"))):
+            with self.subTest(name):
+                self.scenario(name, {path: c}, *args)
+
+
+class PrepareGolden(Golden, CliCase):
+    def test_준비가_안_됐으면_show_가_승인을_묻는다(self):
+        out, code = self.run_cli("show", self.file)
+        self.check("show-approve", out, code)
+        self.assertEqual(out["nextCall"]["tool"], "setup")
+        self.assertEqual(out["nextCall"]["arguments"]["project"], os.path.abspath(self.r.root))
+
+    def test_doctor_는_다음과_그다음을_구조로_싣는다(self):
+        out, code = self.run_cli("doctor", self.file)
+        self.check("doctor-approve", out, code)
+
+    def test_setup_에_덤프_인자가_오면_warmup_호출을_싣는다(self):
+        out, code = self.run_cli("setup", self.file, "--module", ":app")
+        self.check("setup-refused", out, code)
+        self.assertEqual(out["nextCall"], {"tool": "warmup", "arguments": {"file": os.path.abspath(self.file), "module": ":app"}})
+
+    def test_모듈을_못_정하면_고를_칸을_비운다(self):
+        self.r = self.repo(":app", ":wear")
+        os.chmod(os.path.join(self.r.root, "gradlew"), 0o755)
+        p = subprocess.run([str(PLUGIN / "bin/prevue"), "warmup"], capture_output=True, text=True, cwd=self.r.root,
+                           env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=self.jdk,
+                                    ANDROID_HOME=self.sdk, PATH=installed_path()))
+        out = json.loads(p.stdout)
+        self.check("warmup-choose-module", out, p.returncode)
+        self.assertEqual(out["outcome"], "NeedsChoice")
+        self.assertEqual(out["nextCall"]["choose"], "module")
+        self.assertNotIn("module", out["nextCall"]["arguments"])
+
+
+if __name__ == "__main__":
+    unittest.main()
