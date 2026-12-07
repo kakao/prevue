@@ -290,8 +290,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   body.ws.resizing-ui .pn-fold { position: fixed; top: var(--space-8); left: var(--space-8); bottom: var(--space-8); z-index: var(--layer-rail); width: var(--rail-size); box-sizing: border-box;
                                  display: flex; flex-direction: column; padding: var(--panel-head) var(--space-4) var(--space-4);
                                  border: 1px solid var(--material-edge); border-radius: var(--corner-large); background: var(--material-panel); box-shadow: var(--elevation-2); }
-  body.ws.resizing-ui .pn-fold { pointer-events: none; }
-  body.ws.resizing-ui .panel:not(.deco-off) .pn-fold > * { pointer-events: auto; }
+  body.ws.resizing-ui .bar { z-index: var(--layer-sheet); background: none; }
   body.ws.resizing-ui .panel { transition: border-color var(--deco-dur, var(--duration-short4)) var(--easing-standard), box-shadow var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
   body.ws.resizing-ui .panel > :not(.pn-fold), body.ws.resizing-ui .panel::before { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
   body.ws.resizing-ui .panel.deco-off { opacity: 1; border-color: transparent; box-shadow: none; }
