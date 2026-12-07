@@ -101,10 +101,10 @@ H=$(gh pr view <N> --json headRefOid -q .headRefOid)     # 평가할 커밋 — 
 R=kakao/prevue
 st() { gh api repos/$R/statuses/$H -f context="스킬 평가" -f state="$1" -f description="$2"; }
 st pending "Claude · Codex 평가 중"
-sh tools/skill-eval.sh                       # Claude — tests/evals/cases
-python3 tools/skill-eval-codex.py            # Codex — tests/evals/cases + codex-cases. 터미널이 codex 를 감싸면 PREVUE_EVAL_CODEX 로 감싸지 않은 실행 파일을 준다
+sh tools/skill-eval.sh --mcp on; sh tools/skill-eval.sh --mcp off      # Claude — tests/evals/cases, 도구 길과 셸 대비책 길
+python3 tools/skill-eval-codex.py --mcp on && python3 tools/skill-eval-codex.py --mcp off   # Codex — + codex-cases(끔에서만). 설치 자리가 하나라 차례로. 터미널이 codex 를 감싸면 PREVUE_EVAL_CODEX 로 감싸지 않은 실행 파일을 준다
 python3 tools/skill-eval-codex.py --clean    # 끝나면 Codex 캐시에 둔 평가 플러그인을 지운다
-st success "Claude 6/6 · Codex 24/24"        # 결과대로 — 실패면 failure
+st success "Claude 켬 12/12 · 끔 12/12 · Codex 켬 36/36 · 끔 54/54"   # 결과대로 — 실패면 failure
 gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 채점기와 이유 · 비용>"
 ```
 

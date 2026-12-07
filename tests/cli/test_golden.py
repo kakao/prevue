@@ -77,7 +77,8 @@ class DaemonGolden(Golden, DaemonSeat):
 
     def run_cli(self, *args):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PATH=installed_path())
-        env.pop("PREVUE_LANG", None)
+        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP"):
+            env.pop(name, None)
         p = subprocess.run([str(PLUGIN / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
         return json.loads(p.stdout), p.returncode
 
@@ -123,6 +124,13 @@ class PrepareGolden(Golden, CliCase):
     def test_doctor_는_다음과_그다음을_구조로_싣는다(self):
         out, code = self.run_cli("doctor", self.file)
         self.check("doctor-approve", out, code)
+
+    def test_agy_셸의_doctor_는_도구_허용_규칙을_싣는다(self):
+        self.agent_env = {"ANTIGRAVITY_AGENT": "1"}
+        out, code = self.run_cli("doctor", self.file)
+        self.check("doctor-agy-shell", out, code)
+        self.assertEqual(out["mcpAllow"]["rule"], "mcp(prevue_prevue/*)")
+        self.assertNotIn("tell", out)
 
     def test_setup_에_덤프_인자가_오면_warmup_호출을_싣는다(self):
         out, code = self.run_cli("setup", self.file, "--module", ":app")
