@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "prevue": {
-      "command": "python3",
-      "args": ["./cli/prevue_mcp.py"]
+      "command": "sh",
+      "args": [
+        "./bin/prevue-mcp"
+      ]
     }
   }
 }

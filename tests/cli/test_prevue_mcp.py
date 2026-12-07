@@ -197,7 +197,8 @@ class ErrorRuleTest(unittest.TestCase):
         run = Recorder(Ran("{}"))
         file = os.path.join(self.project, "A.kt")
         for name, arguments, seconds in (("setup", {}, 600), ("warmup", {"file": file}, 600), ("wait", {"files": [file]}, 70),
-                                         ("show", {"target": file, "timeout": 100}, 120), ("board", {"project": self.project}, 120)):
+                                         ("show", {"target": file}, 120), ("show", {"target": file, "timeout": 110}, 130),
+                                         ("start", {"classpath": file}, 300), ("board", {"project": self.project}, 120)):
             M.call(name, arguments, run=run)
             self.assertEqual(run.calls[-1][2], seconds, name)
 
@@ -414,15 +415,27 @@ class ManifestTest(unittest.TestCase):
             return json.load(stream)
 
     def test_every_agent_carries_the_prevue_server(self):
-        script = "cli/prevue_mcp.py"
+        script = "bin/prevue-mcp"
         claude = self.load(".claude-plugin", "plugin.json")["mcpServers"]["prevue"]
-        self.assertEqual(claude["args"], ["${CLAUDE_PLUGIN_ROOT}/" + script])
+        self.assertEqual((claude["command"], claude["args"]), ("sh", ["${CLAUDE_PLUGIN_ROOT}/" + script]))
         codex_file = self.load(".codex-plugin", "plugin.json")["mcpServers"]
         codex = self.load(codex_file)["mcpServers"]["prevue"]
-        self.assertEqual((codex["args"], codex["cwd"]), (["./" + script], "."))
+        self.assertEqual((codex["command"], codex["args"], codex["cwd"]), ("sh", ["./" + script], "."))
         agy = self.load("mcp_config.json")["mcpServers"]
         self.assertEqual(list(agy), ["prevue"])
-        self.assertEqual(agy["prevue"]["args"], ["./" + script])
+        self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
+
+    def test_launcher_starts_the_server_or_stops_without_python(self):
+        launcher = os.path.join(PLUGIN, "bin", "prevue-mcp")
+        request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
+        done = subprocess.run(["sh", launcher], input=request, stdout=subprocess.PIPE, universal_newlines=True, timeout=30)
+        self.assertEqual(json.loads(done.stdout)["result"], {})
+        empty = tempfile.mkdtemp()
+        os.symlink("/usr/bin/dirname", os.path.join(empty, "dirname"))
+        bare = subprocess.run(["/bin/sh", launcher], input=request, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True, timeout=30, env={"PATH": empty})
+        self.assertEqual((bare.returncode, bare.stdout), (1, ""))
+        self.assertIn("python3", bare.stderr)
 
 
 if __name__ == "__main__":

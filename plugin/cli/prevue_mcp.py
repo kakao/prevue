@@ -15,6 +15,7 @@ PREVUE = os.path.join(ROOT, "bin", "prevue")
 HELP = os.path.join(ROOT, "cli", "help")
 RUN_SECONDS = 120
 LONG_SECONDS = 600
+START_SECONDS = 300
 WAIT_SECONDS = 50
 WAIT_MARGIN = 20
 DRAIN_SECONDS = 5
@@ -236,8 +237,11 @@ def where(name, args):
 def seconds(name, arguments):
     if name in ("setup", "warmup"):
         return LONG_SECONDS
+    if name == "start":
+        return START_SECONDS
     if name in ("wait", "show"):
-        return arguments.get("timeout", WAIT_SECONDS) + WAIT_MARGIN
+        wait = arguments.get("timeout", WAIT_SECONDS) + WAIT_MARGIN
+        return wait if name == "wait" else max(RUN_SECONDS, wait)
     return RUN_SECONDS
 
 

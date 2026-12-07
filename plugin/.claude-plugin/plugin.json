@@ -16,9 +16,9 @@
   ],
   "mcpServers": {
     "prevue": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/cli/prevue_mcp.py"
+        "${CLAUDE_PLUGIN_ROOT}/bin/prevue-mcp"
       ]
     }
   }

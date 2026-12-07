@@ -43,6 +43,7 @@ def assemble(src=ROOT):
     for name in glob.glob(os.path.join(product, "cli", "*.py")):
         shutil.copy(name, os.path.join(PLUGIN, "cli", os.path.basename(name)))
     shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
+    shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(PLUGIN, "bin", "prevue-mcp"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(PLUGIN, "bin", "prevue"))
     os.chmod(os.path.join(PLUGIN, "bin", "prevue"), 0o755)
     png(os.path.join(PLUGIN, "fixtures", "card.png"))
