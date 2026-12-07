@@ -16,7 +16,8 @@
 /* 그림 시작 — 자라는 골격: 칩 → 중립 한 장 → 형태별 골격과 쉬머 → 그림. 시간 · 모서리 · 간격은 그림 안무다(D-97) */
 #preparation { --slot-h: min(50vh, 440px); }
 #preparation .prep-stage { position: absolute; left: 0; right: 0; top: max(24px, calc((100vh - var(--slot-h) - 150px) / 2));
-  display: flex; flex-direction: column; align-items: center; gap: 32px; }
+  display: flex; flex-direction: column; align-items: center; gap: 32px; transition: translate var(--grow-dur) var(--grow-ease); }
+#preparation[data-phase="project"] .prep-stage { translate: 0 calc(40px - var(--slot-h) / 2); }
 #preparation .prep-slot { height: var(--slot-h); display: flex; align-items: flex-end; justify-content: center; }
 #preparation .prep-frame { position: relative; width: var(--frame-w); height: var(--frame-h); border-radius: 22px;
   transition: width var(--grow-dur) var(--grow-ease), height var(--grow-dur) var(--grow-ease), border-radius var(--grow-dur) var(--grow-ease); }
@@ -56,6 +57,7 @@
 #preparation[data-interactive="true"] .preview:active { scale: .985; transition: scale 100ms ease-out; }
 #preparation[data-reduced="true"] { --grow-ease: var(--easing-standard); }
 #preparation[data-reduced="true"] .prep-frame { transition-property: border-radius; }
+#preparation[data-reduced="true"] .prep-stage { transition-property: none; }
 #preparation[data-reduced="true"] .prep-bones i { transition-property: opacity; }
 #preparation[data-reduced="true"] .prep-glyph { scale: 1; }
 #preparation[data-reduced="true"][data-phase="render"][data-screen="loading"] .prep-bones i:not([data-off="true"]) { animation: prep-pulse var(--duration-long1) var(--easing-skeleton) infinite alternate; }

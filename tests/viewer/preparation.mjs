@@ -104,13 +104,13 @@ try {
   await evaluate(`document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`); await done();
   console.log(`통과 ${++checked}: 클릭 즉시 보드 진입`);
   await evaluate(`import('/js/preparation-scene.js').then(m=>{window.scene=m.createScene({file:'Geometry.kt',started:Date.now(),phase:'project'})})`);
-  await evaluate(`window.tops=[];window.top_=()=>{const e=scene.host.querySelector('#headline');e.getAnimations().forEach(a=>a.finish());return tops.push(e.getBoundingClientRect().top)};top_();scene.setPhase('environment');top_()`);
+  await evaluate(`window.tops=[];window.top_=()=>{const e=scene.host.querySelector('#headline');[e,scene.host.querySelector('.prep-stage')].forEach(n=>n.getAnimations().forEach(a=>a.finish()));return tops.push(e.getBoundingClientRect().top)};top_();scene.setPhase('environment');top_()`);
   await check(`(()=>{const h=scene.host;return !('form' in h.dataset) && [...h.querySelectorAll('.prep-bones i')].filter(i=>i.dataset.off==='false').length===4})()`, '환경 단계는 형태를 모르는 중립 골격');
   for (const [width, height, form, flat] of [[360, 780, 'phone', false], [1280, 800, 'tablet', false], [891, 411, 'landscape', false], [200, 230, 'component', false], [150, 48, 'component', true], [400, 56, 'component', true]]) {
     await evaluate(`scene.setPhase('render');scene.fit({width:${width},height:${height},unit:'dp'});top_()`);
     await check(`(()=>{const h=scene.host,w=parseFloat(h.style.getPropertyValue('--frame-w')),ht=parseFloat(h.style.getPropertyValue('--frame-h')),slot=h.querySelector('.prep-slot').getBoundingClientRect().height;return h.dataset.form===${JSON.stringify(form)} && h.dataset.flat===${JSON.stringify(String(flat))} && w<=520 && ht<=slot+1 && Math.abs(w/ht-${width / height})<.02})()`, `${width}×${height} 는 ${form}${flat ? '(납작)' : ''} 골격 · 비율 · 크기 상한`);
   }
-  await check(`tops.every(t=>Math.abs(t-tops[0])<1)`, '단계 · 형태가 바뀌어도 제목 자리가 그대로');
+  await check(`tops[0]<tops[1]-40 && tops.slice(1).every(t=>Math.abs(t-tops[1])<1)`, '칩일 때만 묶음이 가운데로 올라가고, 한 장으로 자란 뒤로는 단계 · 형태가 바뀌어도 제목 자리가 그대로');
   await check(`getComputedStyle(scene.host.querySelector('.prep-shine')).animationName==='prep-shimmer' && scene.host.querySelectorAll('.prep-spinner').length===1`, '그리기 단계는 쉬머가 지나가고 스피너는 캡슐의 하나');
   await evaluate(`scene.setPhase('environment');window.title=scene.host.querySelector('#headline');window.detail=scene.host.querySelector('#detail');detail.getAnimations().forEach(a=>a.finish());scene.setPhase('render')`);
   await check(`title.getAnimations().length>0 && detail.getAnimations().length===0`, '단계 변경은 바뀐 제목만 전환');
@@ -119,7 +119,7 @@ try {
   await until(`scene.host.dataset.reduced==='true'`);
   await check(`(()=>{const h=scene.host,bone=[...h.querySelectorAll('.prep-bones i')].find(i=>i.dataset.off==='false');return h.dataset.reduced==='true' && getComputedStyle(h.querySelector('.prep-shine')).animationName==='none' && getComputedStyle(bone).animationName==='prep-pulse' && getComputedStyle(h.querySelector('.prep-frame')).transitionProperty==='border-radius' && !h.querySelector('#headline').getAnimations().length})()`, '모션 줄이기는 쉬머 대신 제자리 맥박 · 자람과 제목 이동 생략');
   await evaluate(`scene.fail('프로젝트 빌드 실패')`);
-  await check(`scene.host.dataset.screen==='failure' && scene.host.querySelector('#detail').textContent.includes('빌드 실패') && !scene.host.querySelector('.failure-help').hidden && !scene.host.querySelector('button') && scene.host.querySelector('.prep-pill').hidden && top_() && Math.abs(tops.at(-1)-tops[0])<1`, '실패 원인과 요청 문구만 표시하고 재시도 버튼 없음 · 캡슐이 걷히고 제목 자리는 그대로');
+  await check(`scene.host.dataset.screen==='failure' && scene.host.querySelector('#detail').textContent.includes('빌드 실패') && !scene.host.querySelector('.failure-help').hidden && !scene.host.querySelector('button') && scene.host.querySelector('.prep-pill').hidden && top_() && Math.abs(tops.at(-1)-tops[1])<1`, '실패 원인과 요청 문구만 표시하고 재시도 버튼 없음 · 캡슐이 걷히고 제목 자리는 그대로');
   await evaluate(`scene.destroy()`);
   await navigate(); await drawn();
   await check(`document.querySelector('#preparation').dataset.reduced==='true'`, '실제 렌더 전환도 모션 줄이기 적용');
