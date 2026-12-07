@@ -1,7 +1,6 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { fetchPreviewFiles, post } from '../runtime/api';
 import { applyReveal, cancelReveal, reveal } from '../runtime/board';
-import { motionMs } from '../runtime/motion';
 import { flash } from '../runtime/capsule';
 import type { Connection } from '../session';
 import { store } from '../runtime/store';
@@ -121,7 +120,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   };
 
   const row = (it: SearchRow, i: number) => <div key={it.f.path} className={i === at ? 'qo-row sel' : 'qo-row'} role="option" aria-selected={i === at}
-    data-i={i} style={{ '--i': i } as CSSProperties} data-tip={it.f.rel}
+    data-i={i} data-tip={it.f.rel}
     onMouseDown={e => e.preventDefault()}
     onMouseMove={() => { if (real && at !== i) onSelect(i); }}
     onClick={() => onPick?.(it)}>
@@ -159,7 +158,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
 
 export function QuickOpenPalette({ hosts, children }: { hosts?: { sheet: HTMLElement; curtain: HTMLElement }; children?: ReactNode }) {
   const { place } = useHost(hosts?.sheet);
-  return place(children, (ref, body) => <><div className="qo-curtain on" id="qoCurtain" /><div className="qo-sheet on" id="qoSheet" ref={ref}>{body}</div></>);
+  return place(children, (ref, body) => <><div className="qo-curtain" id="qoCurtain" /><div className="qo-sheet" id="qoSheet" ref={ref}>{body}</div></>);
 }
 
 
@@ -176,7 +175,7 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 const snapshot = () => search;
 
 let parts: QuickOpenHosts | null = null, field: HTMLInputElement | null = null, button: HTMLElement | null = null;
-let returnTo: HTMLElement | null = null, closeOnDraw = 0, entering = false, settling = false, lastActive: string | null = null;
+let returnTo: HTMLElement | null = null, closeOnDraw = 0, lastActive: string | null = null;
 let asked = 0;
 
 const recentSlot = () => 'prevue.recent:' + (store.st?.header.repo || '');
@@ -198,18 +197,16 @@ export function openQuickOpen(opener: Element | null = null) {
   if (!parts) return;
   if (!search.open) {
     const { sheet, curtain } = parts;
-    entering = true;
     returnTo = opener && opener !== document.body ? opener as HTMLElement : null;
     button?.setAttribute('aria-expanded', 'true');
-    sheet.hidden = false; curtain.hidden = false; sheet.classList.remove('closing');
+    sheet.hidden = false; curtain.hidden = false;
     update({ open: true, query: '', sel: -1, recent: readRecent() });
-    requestAnimationFrame(() => { if (search.open) { curtain.classList.add('on'); sheet.classList.add('on'); } });
     load();
   }
   field?.focus({ preventScroll: true }); field?.select();
 }
 
-export function closeQuickOpen(instant = false, back = false) {
+export function closeQuickOpen(back = false) {
   closeOnDraw = 0;
   if (!search.open || !parts) return;
   const { sheet, curtain } = parts;
@@ -218,10 +215,7 @@ export function closeQuickOpen(instant = false, back = false) {
   returnTo = null;
   update({ open: false });
   button?.setAttribute('aria-expanded', 'false');
-  curtain.classList.remove('on'); sheet.classList.remove('on');
-  if (instant) { sheet.hidden = true; curtain.hidden = true; return; }
-  sheet.classList.add('closing');
-  setTimeout(() => { if (!search.open) { sheet.hidden = true; curtain.hidden = true; sheet.classList.remove('closing'); } }, motionMs('--duration-short4'));
+  sheet.hidden = true; curtain.hidden = true;
 }
 
 export function previewFilesChanged() { if (search.open) load(); }
@@ -252,7 +246,7 @@ async function pick(it: SearchRow, { phrase, daemonText }: Messages) {
 const bindField = (el: HTMLInputElement | null) => { if (el) field = el; else if (field && !field.isConnected) field = null; };
 const setQuery = (query: string, sel: number) => update({ query, sel });
 const setSel = (sel: number) => update({ sel });
-const escape = () => closeQuickOpen(false, true);
+const escape = () => closeQuickOpen(true);
 const leave = (to: Element | null) => { if (search.open && parts && to && !parts.sheet.contains(to) && to !== button) closeQuickOpen(); };
 
 export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: HTMLElement | null }) {
@@ -263,7 +257,7 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
     button = element;
     element.dataset.tip = phrase('rail.open.tip');
     element.setAttribute('aria-label', phrase('rail.open.label'));
-    const click = (e: MouseEvent) => (search.open ? closeQuickOpen(false, true) : openQuickOpen(e.detail === 0 ? element : null));
+    const click = (e: MouseEvent) => (search.open ? closeQuickOpen(true) : openQuickOpen(e.detail === 0 ? element : null));
     element.addEventListener('click', click);
     return () => { element.removeEventListener('click', click); button = null; };
   }, [element, phrase]);
@@ -283,7 +277,7 @@ export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerSta
       const t = e.target as Node;
       if (search.open && !hosts.sheet.contains(t) && !hosts.curtain.contains(t) && !button?.contains(t)) closeQuickOpen();
     };
-    const curtain = () => closeQuickOpen(false, true);
+    const curtain = () => closeQuickOpen(true);
     document.addEventListener('pointerdown', outside, true);
     hosts.curtain.addEventListener('click', curtain);
     return () => {
@@ -296,16 +290,9 @@ export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerSta
     if (!state) return;
     const a = activeKey(state);
     if (a && a !== lastActive) { lastActive = a; remember(a); }
-    if (closeOnDraw && state.screen !== 'empty') closeQuickOpen(true);
+    if (closeOnDraw && state.screen !== 'empty') closeQuickOpen();
   }, [draw]);
-  useLayoutEffect(() => { if (connection === 'lost') closeQuickOpen(true); }, [connection]);
-  useLayoutEffect(() => {
-    if (entering) {
-      hosts.sheet.classList.add('enter');
-      entering = false; settling = true;
-      requestAnimationFrame(() => { settling = false; });
-    } else if (!settling) hosts.sheet.classList.remove('enter');
-  });
+  useLayoutEffect(() => { if (connection === 'lost') closeQuickOpen(); }, [connection]);
 
   const onPick = useCallback((it: SearchRow) => pick(it, messages), [messages]);
   const box = <FileSearch files={s.files} ready={s.ready} query={s.query} sel={s.sel} recent={s.recent}

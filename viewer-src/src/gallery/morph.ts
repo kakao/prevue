@@ -43,7 +43,12 @@ export function shot(src: Rect, dst: Rect, radii: { top: [number, number]; botto
   };
   const shade = (flush: boolean, spill: number): Look => p =>
     ({ clipPath: `inset(${-spill}px ${-spill}px ${flush ? dst.height - height(p) - spill * p : -spill}px ${-spill}px)` });
-  return { move, frame, shade, height, scale: s };
+  const under = (el: Rect): Look => p => {
+    const k = at(p), x = (src.left - dst.left) * (1 - p) + (el.left - dst.left) * (k - 1);
+    const y = (src.top - dst.top) * (1 - p) + (height(p) - dst.height) * k + (el.top - dst.top) * (k - 1);
+    return { transform: `translate(${x}px, ${y}px) scale(${k})`, opacity: lit(p) };
+  };
+  return { move, frame, shade, under, height, scale: s };
 }
 
 export function words(src: Rect, dst: Rect, fontRatio: number, clipped: boolean) {
