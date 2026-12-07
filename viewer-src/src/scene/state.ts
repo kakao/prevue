@@ -60,7 +60,7 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
   const UA = unitOf($("ua"));
   const UB = unitOf($("ub"));
   const roll = { w: new Tw(411), h: new Tw(891) };
-  const RL = { el: $("ruler"), ext: $<SVGPathElement>("rlExt"), dim: $<SVGPathElement>("rlDim"), w: $<HTMLInputElement>("rlW"), h: $<HTMLInputElement>("rlH"), shown: { w: "", h: "" } };
+  const RL = { el: $("ruler"), ext: $<SVGPathElement>("rlExt"), dim: $<SVGPathElement>("rlDim"), w: $<HTMLInputElement>("rlW"), h: $<HTMLInputElement>("rlH"), grip: $("rlGrip"), shown: { w: "", h: "" } };
   const dock = createStore<DockView>(DOCK_START);
   return {
     root,
@@ -106,8 +106,10 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
     editing: false,
     draft: null as { w: number; h: number } | null,
     dragging: null as Axis | null,
+    grip: null as { x: number; y: number; w: number; h: number; s: number; zoom: number } | null,
+    dragScale: null as number | null,
+    liveSent: null as string | null,
     slFocus: false,
-    keyTimer: 0,
     slSent: null as string | null,
     enabled: false,
     raf: 0,

@@ -21,11 +21,11 @@ class SessionResizeTest {
     }
 
     @Test fun `기기 · 시스템 바 · 앱 인셋이 있거나 크기 밖의 인자가 바뀌면 세션을 유지하지 않는다`() {
-        val a = spec("widthDp" to "360", "heightDp" to "780")
-        assertNull(SessionResize.between(a, spec("widthDp" to "700", "heightDp" to "780", "device" to "spec:width=1080px,height=2340px,dpi=480")))
-        assertNull(SessionResize.between(a, spec("widthDp" to "700", "heightDp" to "780", "showSystemUi" to "true")))
-        assertNull(SessionResize.between(a, spec("widthDp" to "700", "heightDp" to "780", "uiMode" to "32")))
-        assertNull(SessionResize.between(a, spec("widthDp" to "700", "heightDp" to "780").copy(appInsets = AppInsets.NONE)))
+        val narrow = spec("widthDp" to "360", "heightDp" to "780")
+        assertNull(SessionResize.between(narrow, spec("widthDp" to "700", "heightDp" to "780", "device" to "spec:width=1080px,height=2340px,dpi=480")))
+        assertNull(SessionResize.between(narrow, spec("widthDp" to "700", "heightDp" to "780", "showSystemUi" to "true")))
+        assertNull(SessionResize.between(narrow, spec("widthDp" to "700", "heightDp" to "780", "uiMode" to "32")))
+        assertNull(SessionResize.between(narrow, spec("widthDp" to "700", "heightDp" to "780").copy(appInsets = AppInsets.NONE)))
     }
 
     @Test fun `같은 크기면 낼 것이 없다`() {

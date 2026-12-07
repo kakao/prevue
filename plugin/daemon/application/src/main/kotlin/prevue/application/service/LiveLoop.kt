@@ -142,9 +142,9 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         }
     }
 
-    fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
-        val s = session ?: return false
-        if (!s.resize(p, widthDp, heightDp)) return false
+    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        val live = session ?: return false
+        if (!live.resize(next, widthDp, heightDp)) return false
         input("resize")
         return true
     }

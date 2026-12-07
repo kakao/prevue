@@ -170,10 +170,10 @@ internal class LayoutlibSession(
         return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
     }
 
-    fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
         val content = contentView() ?: return false
-        val res = content.resources
-        val density = res.configuration.densityDpi / DENSITY_BASE
+        val resources = content.resources
+        val density = resources.configuration.densityDpi / DENSITY_BASE
         val wPx = ceil(widthDp * density).toInt()
         val hPx = ceil(heightDp * density).toInt()
         task.setOverrideRenderSize(wPx, hPx)
@@ -181,13 +181,13 @@ internal class LayoutlibSession(
             content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
             content.requestLayout()
         }
-        pendingConfig = Configuration(res.configuration).apply {
+        pendingConfig = Configuration(resources.configuration).apply {
             screenWidthDp = widthDp
             screenHeightDp = heightDp
             smallestScreenWidthDp = minOf(widthDp, heightDp)
             orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         }
-        preview = p
+        preview = next
         return true
     }
 

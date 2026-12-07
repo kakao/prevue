@@ -134,7 +134,7 @@ class Engine(
         if (found.none { it.methodParams.isNotEmpty() }) found.associateWith { listOf(null) } else call { found.associateWith(renderer::instances) }
 
     suspend fun ensure(p: PreviewSpec, interactive: Boolean): RenderOutput? = call { drewOnce = true; loop.ensure(p, interactive) }
-    suspend fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = call { loop.resize(p, widthDp, heightDp) }
+    suspend fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = call { loop.resize(next, widthDp, heightDp) }
     suspend fun changed(): Boolean = call { loop.changed }
     suspend fun look(semantics: Boolean = false): LiveSession.Look = call { loop.look(semantics) }
     suspend fun touch(type: String, x: Int, y: Int): Long = call { loop.touch(type, x, y) }

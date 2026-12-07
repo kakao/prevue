@@ -43,8 +43,8 @@ class SessionResizeIntegrationTest {
         out.deleteRecursively()
     }
 
-    private fun preview(fqn: String, id: String, w: Int = 360, h: Int = 780, file: File? = board) =
-        PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0).let { ScreenSize.Dp(w, h).applyTo(it) }
+    private fun preview(fqn: String, id: String, file: File? = board) =
+        PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0).let { ScreenSize.Dp(360, 780).applyTo(it) }
 
     private fun px(dp: Int) = ceil(dp * density).toInt()
 
@@ -56,83 +56,83 @@ class SessionResizeIntegrationTest {
         }
     }
 
-    private fun LiveSession.resizeTo(base: PreviewSpec, w: Int, h: Int): PreviewSpec {
-        val next = ScreenSize.Dp(w, h).applyTo(base)
-        assertTrue(resize(next, w, h), "세션이 크기 바꾸기를 거절했다")
+    private fun LiveSession.resizeTo(base: PreviewSpec, widthDp: Int, heightDp: Int): PreviewSpec {
+        val next = ScreenSize.Dp(widthDp, heightDp).applyTo(base)
+        assertTrue(resize(next, widthDp, heightDp), "세션이 크기 바꾸기를 거절했다")
         settle()
         return next
     }
 
-    private fun cards(t: LiveTree): List<ViewNode> = t.nodes.filter { it.name == "DrinkCard" }
+    private fun cards(tree: LiveTree): List<ViewNode> = tree.nodes.filter { it.name == "DrinkCard" }
 
-    private fun columns(t: LiveTree): Int {
-        val row = cards(t).filter { NodeTarget.shown(it, t) }.minOf { it.top }
-        return cards(t).count { it.top == row }
+    private fun columns(tree: LiveTree): Int {
+        val row = cards(tree).filter { NodeTarget.shown(it, tree) }.minOf { it.top }
+        return cards(tree).count { it.top == row }
     }
 
-    private fun firstShown(t: LiveTree): Int = t.states.single { it.vertical }.items.minOf { it.index }
+    private fun firstShown(tree: LiveTree): Int = tree.states.single { it.vertical }.items.minOf { it.index }
 
-    private fun wide(t: LiveTree): Boolean {
-        val chips = t.nodes.filter { it.name == "PearlChip" }
-        assertTrue(chips.isNotEmpty(), "상세가 열려 있지 않다 — ${t.nodes.map { it.name }.distinct()}")
-        return chips.minOf { it.left } > t.width * 2 / 5
+    private fun wide(tree: LiveTree): Boolean {
+        val chips = tree.nodes.filter { it.name == "PearlChip" }
+        assertTrue(chips.isNotEmpty(), "상세가 열려 있지 않다 — ${tree.nodes.map { it.name }.distinct()}")
+        return chips.minOf { it.left } > tree.width * 2 / 5
     }
 
     @Test fun `세션을 다시 열지 않고 넓히면 그리드 열 수가 바뀌고 굴린 위치가 남고 그림은 새 크기다`() = runBlocking {
         val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeList")
-        val s = engine.open(base, interactive = true, ownLoader = false)
+        val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(s.opened.ok, s.opened.message?.text)
-            s.settle()
-            val before = s.look().tree
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            session.settle()
+            val before = session.look().tree
             assertEquals(2, columns(before))
             val grid = cards(before).first()
-            repeat(SCROLL_STEPS) { s.scroll((grid.left + grid.right) / 2, (grid.top + grid.bottom) / 2, 0f, SCROLL_PX); s.settle() }
-            assertTrue(firstShown(s.look().tree) > 0, "그리드를 굴리지 못했다")
+            repeat(SCROLL_STEPS) { session.scroll((grid.left + grid.right) / 2, (grid.top + grid.bottom) / 2, 0f, SCROLL_PX); session.settle() }
+            assertTrue(firstShown(session.look().tree) > 0, "그리드를 굴리지 못했다")
 
-            s.resizeTo(base, 700, 780)
-            val look = s.look()
+            session.resizeTo(base, 700, 780)
+            val look = session.look()
             assertEquals(px(700) to px(780), look.out.width to look.out.height)
             assertEquals(3, columns(look.tree))
             assertTrue(firstShown(look.tree) > 0, "굴린 위치가 처음으로 돌아갔다")
             assertTrue(cards(look.tree).any { NodeTarget.shown(it, look.tree) }, "넓힌 뒤 보이는 카드가 없다")
-            val frame = s.tick(forceImage = true).image!!
+            val frame = session.tick(forceImage = true).image!!
             assertEquals(px(700) to px(780), frame.width to frame.height)
             assertEquals(px(700), engine.written(look.out).let { javax.imageio.ImageIO.read(it.image!!).width })
 
-            s.resizeTo(base, 360, 780)
-            assertEquals(2, columns(s.look().tree))
+            session.resizeTo(base, 360, 780)
+            assertEquals(2, columns(session.look().tree))
         } finally {
-            s.close()
+            session.close()
         }
     }
 
     @Test fun `열어 둔 상세는 넓혀도 남고 600dp를 넘으면 두 칸 배치가 되며 넓힌 뒤 터치 좌표가 맞는다`() = runBlocking {
         val app = PearlFixture.appCopy(File(out, "app"))
         val base = preview("com.example.pearl.MainActivityKt.MainActivityPreview", "ResizeApp", file = app)
-        val s = engine.open(base, interactive = true, ownLoader = false)
+        val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(s.opened.ok, s.opened.message?.text)
-            s.settle()
-            val list = s.look().tree
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            session.settle()
+            val list = session.look().tree
             val card = cards(list).first { NodeTarget.shown(it, list) }
             val (x, y) = NodeTarget.point(card, list)
-            s.touch("tap", x, y)
-            s.settle()
-            assertTrue(!wide(s.look().tree), "360dp 상세가 두 칸이다")
+            session.touch("tap", x, y)
+            session.settle()
+            assertTrue(!wide(session.look().tree), "360dp 상세가 두 칸이다")
 
-            s.resizeTo(base, 700, 780)
-            assertTrue(wide(s.look().tree), "700dp 상세가 두 칸이 아니다")
+            session.resizeTo(base, 700, 780)
+            assertTrue(wide(session.look().tree), "700dp 상세가 두 칸이 아니다")
 
-            val back = s.look().tree.nodes.single { it.name == "BackButton" }
-            val (bx, by) = NodeTarget.point(back, s.look().tree)
-            s.touch("tap", bx, by)
-            s.settle()
-            val after = s.look().tree
+            val back = session.look().tree.nodes.single { it.name == "BackButton" }
+            val (bx, by) = NodeTarget.point(back, session.look().tree)
+            session.touch("tap", bx, by)
+            session.settle()
+            val after = session.look().tree
             assertTrue(after.nodes.none { it.name == "BackButton" }, "넓힌 뒤 뒤로 단추를 눌러도 상세가 닫히지 않았다")
             assertEquals(3, columns(after))
         } finally {
-            s.close()
+            session.close()
         }
     }
 

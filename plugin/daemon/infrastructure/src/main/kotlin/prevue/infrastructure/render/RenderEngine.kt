@@ -278,7 +278,6 @@ internal class RenderEngine(
         }
 
         private var held: List<Any> = emptyList()
-
         override fun lists(): List<ListState> = LazyListPlacement.unplaced(lazyListReader.rereadIn(l(), held))
 
         override fun semantics(): List<SemanticNode> = semanticsReader.readIn(l())
@@ -312,8 +311,7 @@ internal class RenderEngine(
         }
 
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame = l().frame(forceImage, ripples, stepMs)
-
-        override fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(p, widthDp, heightDp)
+        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(next, widthDp, heightDp)
 
         override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput {
             val l = l()

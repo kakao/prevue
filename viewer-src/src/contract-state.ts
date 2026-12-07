@@ -168,7 +168,6 @@ export type ContractState = {
 "landscape": boolean;
 "name": string;
 "orientation": string;
-"preset": string;
 "widthDp": number;
 "widthPx": number;
 };

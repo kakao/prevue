@@ -239,7 +239,6 @@ try {
   await evaluate(`document.querySelector('#rlH').value='500'`); await key("Enter");
   await untilOperable(until, `__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500`);
   await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="custom"] .d').textContent==='751×500'`, "기기에서 들어간 커스텀 숫자를 바로 고친다");
-  // 커스텀 슬라이더(D-99) — 끄는 동안은 틀만 따라오고 요청은 놓을 때 한 번이다. fetch 를 감싸 /viewer/resize 를 센다
   await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] .v b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "커스텀이면 커스텀 행 아래 폭 · 높이 슬라이더와 지금 값");
   await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__resizes++;return __f(u,o)}`);
   const trackAt = async (axis, v) => evaluate(`(()=>{const r=document.querySelector('#pnSl [data-axis="${axis}"] .sl-track').getBoundingClientRect();return {x:r.left+(${v}-240)/1360*r.width,y:r.top+r.height/2}})()`);
@@ -247,24 +246,34 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", 751)), button: "left", buttons: 1, clickCount: 1 });
   for (const v of [800, 900, 1000, 1100, 1200]) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", v)), button: "left", buttons: 1 }); await pause(60); }
   await pause(200);
-  await check(`__resizes===0 && Math.abs(Number(document.querySelector('#rlW').value)-1200)<=2 && document.querySelector('#ua .stage').offsetWidth>${w0} && !document.querySelector('#resizeScene').classList.contains('at-rest') && ![...document.querySelectorAll('#ua .ly')].some(e=>Number(e.style.opacity)>0 && /blur\\([1-9]/.test(e.style.filter))`, "끄는 동안 요청 0 · 틀과 치수선 숫자만 따라온다(흐림 없음)");
+  await check(`__resizes>0 && Math.abs(Number(document.querySelector('#rlW').value)-1200)<=2 && document.querySelector('#ua .stage').offsetWidth>${w0} && !document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden') && ![...document.querySelectorAll('#ua .ly')].some(e=>Number(e.style.opacity)>0 && /blur\\([1-9]/.test(e.style.filter))`, "끄는 동안 크기를 보내고 틀 · 숫자 · 라이브 그림이 따라온다(흐림 없음)");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await trackAt("w", 1200)), button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `Math.abs(__store.st.focus.size?.widthDp-1200)<=2 && __store.st.focus.size?.heightDp===500`);
   await pause(300);
-  await check(`__resizes===1 && document.querySelector('#rlW').value===String(__store.st.focus.size.widthDp)`, "놓을 때 요청 1");
+  await check(`__resizes<=6 && document.querySelector('#rlW').value===String(__store.st.focus.size.widthDp)`, "끄는 동안 보낸 요청은 크기마다 하나를 넘지 않고 놓으면 그 크기로 정착한다");
   await evaluate(`window.__resizes=0;document.querySelector('#pnSl [data-axis="h"] [role="slider"]').focus()`);
   for (let i = 0; i < 3; i++) await key("ArrowRight");
   for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", modifiers: 8 });
   await pause(100);
-  await check(`__resizes===0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] .v b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누르는 동안 요청 0");
-  await untilOperable(until, `__store.st.focus.size?.heightDp===513`); await pause(300);
-  await check(`__resizes===1`, "키 입력이 멈추면 요청 1");
+  await check(`__resizes>0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] .v b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누를 때마다 바로 보낸다");
+  await untilOperable(until, `__store.st.focus.size?.heightDp===513`);
   await key("End");
   await untilOperable(until, `__store.st.focus.size?.heightDp===1600`);
   await key("Home");
   await untilOperable(until, `__store.st.focus.size?.heightDp===240`); await pause(300);
-  await check(`__resizes===3 && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='240'`, "Home · End 는 240 · 1600");
+  await check(`document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='240'`, "Home · End 는 240 · 1600");
   await evaluate(`document.querySelector('#pnSl [data-axis="h"] [role="slider"]').blur()`);
+  const gripAt = async (dx = 0, dy = 0) => evaluate(`(()=>{const r=document.querySelector('#rlGrip').getBoundingClientRect();return {x:r.left+r.width/2+${dx},y:r.top+r.height/2+${dy}}})()`);
+  await check(`getComputedStyle(document.querySelector('#rlGrip')).display!=='none'`, "커스텀 크기에는 오른쪽 아래 손잡이가 있다");
+  const gripFrom = await gripAt(), gripW = await evaluate(`__store.st.focus.size.widthDp`), gripH = await evaluate(`__store.st.focus.size.heightDp`);
+  await evaluate(`window.__resizes=0`);
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripFrom, button: "left", buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 5; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gripFrom.x - 12 * i, y: gripFrom.y + 16 * i, button: "left", buttons: 1 }); await pause(80); }
+  await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
+  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끄는 동안 크기가 데몬까지 가고 라이브 그림이 그대로 보인다");
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: gripFrom.x - 60, y: gripFrom.y + 80, button: "left", buttons: 0, clickCount: 1 });
+  await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value && String(__store.st.focus.size.heightDp)===document.querySelector('#rlH').value`);
+  await check(`__store.st.focus.size.kind!=='device' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom'`, "손잡이를 놓으면 커스텀 크기로 정착한다");
   // 요청이 실패하면 끌던 틀과 숫자가 지금 크기로 돌아온다
   await evaluate(`window.__realFetch=window.fetch;window.fetch=(u,o)=>String(u).includes('/viewer/resize')?Promise.resolve(new Response('',{status:500})):__realFetch(u,o)`);
   const wNow = await evaluate(`__store.st.focus.size.widthDp`);

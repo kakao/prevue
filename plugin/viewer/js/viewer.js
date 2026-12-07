@@ -2166,7 +2166,9 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				dpH: m.size?.heightDp || t.h / r,
 				edge: xi(e, e.width, e.height)
 			});
-		} catch {}
+		} catch {
+			return;
+		}
 	}
 	function N(e) {
 		if (!w.has(e)) {
@@ -2214,12 +2216,15 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				img: null
 			}, e.classList.toggle("measuring", !a.size && !c), k.setOriginal(y.w, y.h, null), k.enable(!0);
 		}
-		let d = bi(a.size), w = !!m && d !== h;
-		w && (ee(), x = !0, b = !1, r.classList.add("resize-hidden"));
-		let T = m;
+		let d = bi(a.size), w = !!m && d !== h && k.drafting() && b && a.streamUrl === g, T = !!m && d !== h && !w;
+		if (T && (ee(), x = !0, b = !1, r.classList.add("resize-hidden")), w && a.size) {
+			let e = a.pxPerDp || 2.625;
+			o(Math.ceil(a.size.widthDp * e), Math.ceil(a.size.heightDp * e));
+		}
+		let D = m;
 		m = a, h = d;
-		let D = !w && !!T && si(T.deviceInsets) !== si(a.deviceInsets);
-		if (T && !w && a.imageUrl !== T.imageUrl) {
+		let O = !T && !!D && si(D.deviceInsets) !== si(a.deviceInsets);
+		if (D && !T && a.imageUrl !== D.imageUrl) {
 			k.clearImages();
 			let e = v, t = a.imageUrl;
 			N(t).then((n) => {
@@ -2232,8 +2237,8 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				f && t === v && m?.postures?.some((t) => t.imageUrl === e.imageUrl) && k.image(bi(e.size), j(n, e.size));
 			}).catch(() => {});
 		}
-		if (y && k.update(re(a), !T), D && dr.get().on && k.relayout(!0), c) return b = !1, _ = g = null, n.onload = null, n.removeAttribute("src"), A(!0, !0), r.classList.remove("resize-hidden"), !0;
-		if (S && A(!0, !!c), !c && !document.hidden && a.streamUrl && (!x || a.streamUrl !== g || a.imageUrl !== T?.imageUrl) && (a.streamUrl !== g || !b || w)) {
+		if (y && k.update(re(a), !D), O && dr.get().on && k.relayout(!0), c) return b = !1, _ = g = null, n.onload = null, n.removeAttribute("src"), A(!0, !0), r.classList.remove("resize-hidden"), !0;
+		if (S && A(!0, !!c), !c && !document.hidden && a.streamUrl && (!x || a.streamUrl !== g || a.imageUrl !== D?.imageUrl) && (a.streamUrl !== g || !b || T)) {
 			let t = `${v}:${d}:${a.streamUrl}:${a.imageUrl}`;
 			if (_ !== t) {
 				_ = t;
@@ -5343,6 +5348,12 @@ function Xs() {
 				maxLength: 4,
 				...e.label("size.h.label"),
 				...e.tip("size.h.tip")
+			}),
+			/* @__PURE__ */ (0, K.jsx)("div", {
+				className: "rl-grip",
+				id: "rlGrip",
+				...e.label("size.grip.label"),
+				...e.tip("size.grip.tip")
 			})
 		]
 	});

@@ -220,6 +220,8 @@
   "size.w": "Width",
   "size.w.label": "Width (dp) — click to type, Enter to apply",
   "size.w.tip": "Width (dp) · 240–1600 · click to type",
+  "size.grip.label": "Resize handle",
+  "size.grip.tip": "Drag to resize · the layout follows",
   "spec.dark": "Dark",
   "spec.systemUi": "System UI",
   "stale.buildFiles": "Build files changed, so the classpath dump may be stale",

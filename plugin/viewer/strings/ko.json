@@ -219,6 +219,8 @@
   "size.w": "폭",
   "size.w.label": "폭(dp) — 눌러서 직접 입력, Enter 로 적용",
   "size.w.tip": "폭(dp) · 240–1600 · 눌러서 직접 입력",
+  "size.grip.label": "크기 손잡이",
+  "size.grip.tip": "끌어서 크기 바꾸기 · 레이아웃이 따라온다",
   "spec.dark": "다크",
   "spec.systemUi": "시스템 UI",
   "stale.buildFiles": "빌드 파일이 바뀌어서 클래스패스 덤프가 낡았을 수 있어요",

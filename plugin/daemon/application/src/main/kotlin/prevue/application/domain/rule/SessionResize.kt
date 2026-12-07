@@ -16,11 +16,11 @@ object SessionResize {
         return to
     }
 
-    private fun fixedDp(p: PreviewSpec): Dp? {
-        if (p.appInsets != null || p.systemBars is SystemBars.Shown || "device" in p.params) return null
-        val w = p.params["widthDp"]?.toIntOrNull() ?: return null
-        val h = p.params["heightDp"]?.toIntOrNull() ?: return null
-        return Dp(w, h).takeIf { w > 0 && h > 0 }
+    private fun fixedDp(spec: PreviewSpec): Dp? {
+        if (spec.appInsets != null || spec.systemBars is SystemBars.Shown || "device" in spec.params) return null
+        val width = spec.params["widthDp"]?.toIntOrNull() ?: return null
+        val height = spec.params["heightDp"]?.toIntOrNull() ?: return null
+        return Dp(width, height).takeIf { width > 0 && height > 0 }
     }
 
     private val SIZE_KEYS = setOf("widthDp", "heightDp")

@@ -76,6 +76,12 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene .ruler.custom .rl-badge { background: var(--primary-container); color: var(--on-surface); font-weight: var(--weight-semibold); box-shadow: var(--elevation-1); }
 .resize-scene .ruler.custom .rl-badge:hover { box-shadow: 0 0 0 3px var(--outline), var(--elevation-1); }
 .resize-scene .ruler .rl-badge:focus, .resize-scene .ruler.custom .rl-badge:focus { outline: none; background: var(--surface-container); color: var(--on-surface); box-shadow: 0 0 0 2px var(--focus-ring), var(--elevation-2); }
+.resize-scene .rl-grip { position: absolute; left: 0; top: 0; z-index: 2; width: var(--space-24); height: var(--space-24); transform: translate(-50%, -50%); border-radius: var(--corner-small); pointer-events: auto; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 52%, var(--on-surface-variant) 52%, var(--on-surface-variant) calc(52% + 1.5px), transparent calc(52% + 1.5px), transparent 70%, var(--on-surface-variant) 70%, var(--on-surface-variant) calc(70% + 1.5px), transparent calc(70% + 1.5px));
+  transition: background-color var(--duration-short3) var(--easing-standard); }
+.resize-scene .rl-grip:hover { background-color: var(--state-hover); }
+.resize-scene .rl-grip:active { background-color: var(--state-pressed); }
+.resize-scene .ruler.device .rl-grip, .resize-scene.preparing .rl-grip { display: none; }
 .resize-scene .stage { min-width: 0; min-height: 0; max-width: none; transition: none; }
 .resize-scene .stage img { border-radius: 0; max-width: none; max-height: none; }
 .resize-scene .ly { display: block; }

@@ -677,55 +677,6 @@ class UseCaseTest {
         assertEquals(null, uc.status.read().size)
     }
 
-    @Test fun `정해진 dp 크기끼리는 세션을 다시 열지 않고 그 자리에서 바꾼다`() {
-        val uc = opened()
-        val ws = uc.workspace
-        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
-        val opens = fx.renderer.opened.size
-        val r = runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(700, 640)) }
-        assertEquals(opens, fx.renderer.opened.size)
-        assertEquals("700", fx.renderer.resized.last().params["widthDp"])
-        assertEquals("700", ws.now.current!!.params["widthDp"])
-        assertEquals(ScreenSize.Dp(700, 640), uc.status.read().size)
-        assertTrue(r.result.shot.out.ok)
-        runBlocking { uc.live.resize(ScreenSize.PRESETS[1], "viewer", settle = false) }
-        assertEquals(opens, fx.renderer.opened.size)
-        assertEquals("673", ws.now.current!!.params["widthDp"])
-    }
-
-    @Test fun `세션 유지 크기 바꾸기는 스트림 주소를 새로 찍지 않는다`() {
-        val uc = opened()
-        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
-        val attached = uc.workspace.now.focusAttachedAt
-        runBlocking { uc.live.resize(ScreenSize.Dp(400, 640), "viewer", settle = false) }
-        assertEquals(attached, uc.workspace.now.focusAttachedAt)
-    }
-
-    @Test fun `크기 인자 없는 원래 크기 · 기기로 오가는 크기는 세션을 다시 연다`() {
-        val uc = opened()
-        runBlocking { uc.boards.focus(0, by = "test") }
-        val opens = fx.renderer.opened.size
-        runBlocking { uc.live.resize(ScreenSize.Dp(320, 640), "viewer") }
-        assertEquals(opens + 1, fx.renderer.opened.size)
-        runBlocking { uc.live.resize(ScreenSize.Device(DeviceModel.GALAXY_S26), "viewer") }
-        assertEquals(opens + 2, fx.renderer.opened.size)
-        runBlocking { uc.live.resize(ScreenSize.Dp(320, 640), "viewer") }
-        assertEquals(opens + 3, fx.renderer.opened.size)
-        runBlocking { uc.live.resize(ScreenSize.Original, "viewer") }
-        assertEquals(opens + 4, fx.renderer.opened.size)
-        assertEquals(emptyList<Any>(), fx.renderer.resized)
-    }
-
-    @Test fun `세션이 크기 바꾸기를 거절하면 다시 열어 그린다`() {
-        val uc = opened()
-        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
-        fx.renderer.resizeRefused = true
-        val opens = fx.renderer.opened.size
-        runBlocking { uc.live.resize(ScreenSize.Dp(400, 640), "viewer") }
-        assertEquals(opens + 1, fx.renderer.opened.size)
-        assertEquals("400", fx.renderer.opened.last().params["widthDp"])
-    }
-
     @Test fun `켜진 카드의 크기를 바꿔도 인터랙티브는 켜져 있고 저장해도 크기가 남는다`() {
         val uc = opened()
         val ws = uc.workspace

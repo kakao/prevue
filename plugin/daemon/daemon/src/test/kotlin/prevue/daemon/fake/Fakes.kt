@@ -138,10 +138,10 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     inner class Session(preview: PreviewSpec, override val opened: RenderOutput) : LiveSession {
         override var preview: PreviewSpec = preview
             private set
-        override fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
             if (resizeRefused) return false
-            resized += p
-            preview = p
+            resized += next
+            preview = next
             return true
         }
         override suspend fun touch(type: String, x: Int, y: Int) { touches += Triple(type, x, y); onTouch(type, x, y) }
