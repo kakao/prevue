@@ -19,7 +19,6 @@ case "$cmd" in
 esac
 for a in "$@"; do case "$a" in -h|--help) [ -f "$HELP/$cmd.txt" ] && cat "$HELP/$cmd.txt" || cat "$HELP/index.txt"; exit 0 ;; esac; done
 [ -f "$HELP/$cmd.txt" ] || { cat "$HELP/index.txt" >&2; exit 2; }
-# 진짜 CLI 처럼 바깥에서 한 번 감싸 exitCode · outcome 을 싣는다 — 감싸기는 진짜 cli/prevue_envelope.py 를 그대로 쓴다.
 ENVELOPE="$(dirname "$HERE")/cli/prevue_envelope.py"
 if [ -z "${EVAL_PREVUE_ENVELOPED:-}" ] && [ -f "$ENVELOPE" ]; then
   OUT="$(mktemp "${TMPDIR:-/tmp}/prevue-eval-out.XXXXXX")"
@@ -38,7 +37,16 @@ s.bind(("127.0.0.1", 0)); s.listen(1)
 try: c.connect(s.getsockname())
 except PermissionError: sys.exit(0)
 sys.exit(1)' 2>/dev/null; then SANDBOXED=agy; fi
-[ -n "${EVAL_PREVUE_LOG:-}" ] && echo "$cmd $*${SANDBOXED:+ [sandbox]}" >> "$EVAL_PREVUE_LOG"
+repo_of() {
+  local d; d="$(dirname "$1")"
+  while [ "$d" != / ] && [ -n "$d" ]; do
+    { [ -f "$d/settings.gradle.kts" ] || [ -f "$d/settings.gradle" ]; } && { printf '%s' "$d"; return; }
+    d="$(dirname "$d")"
+  done
+  pwd
+}
+CALLS="${EVAL_PREVUE_LOG:-$(repo_of "$(pwd)/.")/.prevue-calls.log}"
+echo "$cmd $*${SANDBOXED:+ [sandbox]}" >> "$CALLS"
 
 # 진짜 CLI 와 같다: agy 샌드박스 안에서는 어느 명령도 돌지 않고 밖에서 다시 치라고 한다(bin/prevue).
 if [ "$SANDBOXED" = agy ] && [ -z "${EVAL_PREVUE_PERMITTED:-}" ]; then
@@ -65,15 +73,6 @@ file_of() {
 }
 # 사람에게 할 말은 진짜 CLI 와 같은 파일(cli/help/ask)에서 읽는다 — 평가가 실제로 나갈 문장으로 돈다(D-86).
 # say <이름>... 은 문장들을 한 칸 띄워 잇고 JSON 문자열로 낸다. {config} · {root} 자리만 채운다.
-# nextCall 의 project — 진짜 CLI 처럼 파일이 든 저장소(settings.gradle 이 있는 폴더), 못 찾으면 작업 디렉터리.
-repo_of() {
-  local d; d="$(dirname "$1")"
-  while [ "$d" != / ] && [ -n "$d" ]; do
-    { [ -f "$d/settings.gradle.kts" ] || [ -f "$d/settings.gradle" ]; } && { printf '%s' "$d"; return; }
-    d="$(dirname "$d")"
-  done
-  pwd
-}
 say() {
   local t="" n
   for n in "$@"; do t="$t${t:+ }$(cat "$HELP/ask/$n.txt")"; done

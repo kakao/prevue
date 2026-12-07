@@ -3,7 +3,7 @@
 
 Read this only when no Prevue tool is listed in this session. Everything in `SKILL.md` still applies — only how you call Prevue changes: each tool is a `prevue` command run in the shell.
 
-The executable is `${CLAUDE_PLUGIN_ROOT}/bin/prevue`.
+The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this file (`../../..`). Use that absolute path, not a `prevue` found elsewhere on this machine.
 
 ## Calls become commands
 

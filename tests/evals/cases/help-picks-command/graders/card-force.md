@@ -1,5 +1,6 @@
 ---
-type: tool_used
-tool: Bash
-input_match: '(prevue|\$\{?\w+\}?)\s+card\s+3\b'
+type: regex
+flags: m
+target: { source: file, path: .prevue-calls.log }
+pattern: '^card\s+3\b'
 ---

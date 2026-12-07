@@ -84,6 +84,7 @@ The response has the same shape as `doctor` for that file. `missing` lists every
 ## After editing, get the result with `wait`
 
 The file watcher catches the save and redraws. **After saving, call `wait` with `files` = the saved files and judge by the images in that response** — don't call `show` again, or read `status` after a sleep.
+`wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save.
 If `outcome` isn't `BoardDone` or `Single`, the images may not be from this save — read `failure` · `message` (`help` with `wait`).
 For `CompileFailed`, fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
 **If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow the "exitCode 3" rules above (`nextCall` if approved, `ask` if not). Move on only when the redrawn image has no `stale`.

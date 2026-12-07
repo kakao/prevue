@@ -7,6 +7,7 @@ timeout_seconds: 300
 agy_allow: mcp(prevue_prevue/*)
 env:
   EVAL_PREVUE_SCENARIO: ready
+mcp: on
 ---
 
 app/src/main/kotlin/Screen.kt 프리뷰 보여줘.
