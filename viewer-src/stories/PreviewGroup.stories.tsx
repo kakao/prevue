@@ -7,3 +7,4 @@ const meta = { title: '보드/PreviewGroup', args: { group: 0 }, argTypes: { gro
 export default meta;
 type Story = StoryObj<{ group: number }>;
 export const Pearl: Story = { render: ({ group }) => <div className="board" id="cards"><PreviewGroup group={pearlBoard.groups[group]} /></div> };
+export const All: Story = { render: () => <div className="board" id="cards">{pearlBoard.groups.map((g, i) => <PreviewGroup key={i} group={g} />)}</div> };
