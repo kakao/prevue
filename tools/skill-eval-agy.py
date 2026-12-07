@@ -314,7 +314,7 @@ def main(argv):
         return 0 if all(r["pass"] for r in results) else 1
     shadow = shadowing_plugin(installed_plugins())
     if shadow:
-        raise SystemExit("전역 prevue 플러그인(%s)의 MCP 서버가 평가용 가짜 CLI 대신 진짜 CLI 를 부른다 — "
+        raise SystemExit("전역 prevue 플러그인(%s)이 평가를 가린다 — MCP 서버를 실었으면 가짜 CLI 대신 진짜 CLI 를 부르고, 꺼져 있으면 같은 이름의 평가 플러그인까지 꺼진다. "
                          "`agy plugin uninstall prevue` 뒤 다시 돌리고, 끝나면 다시 설치한다" % shadow)
     names = args.case or case_names(CASE_DIRS)
     cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
