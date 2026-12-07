@@ -44,7 +44,7 @@
 #preparation .prep-bones i[data-off="true"] { opacity: 0; }
 #preparation .prep-shine { position: absolute; inset: 0 -40%; opacity: 0; transform: translateX(-100%);
   background: linear-gradient(105deg, transparent 35%, var(--art-shine) 50%, transparent 65%); }
-#preparation[data-phase="render"][data-screen="loading"] .prep-shine { opacity: 1; animation: prep-shimmer 2200ms var(--easing-loop) infinite; }
+#preparation[data-phase="render"][data-screen="loading"]:not([data-reduced="true"]) .prep-shine { opacity: 1; animation: prep-shimmer 2200ms var(--easing-loop) infinite; }
 @keyframes prep-shimmer { 60%, 100% { transform: translateX(100%); } }
 @keyframes prep-pulse { from { opacity: .25; } to { opacity: .925; } }
 #preparation .preview { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; opacity: 0; filter: blur(14px); scale: .97;
@@ -58,7 +58,6 @@
 #preparation[data-reduced="true"] .prep-frame { transition-property: border-radius; }
 #preparation[data-reduced="true"] .prep-bones i { transition-property: opacity; }
 #preparation[data-reduced="true"] .prep-glyph { scale: 1; }
-#preparation[data-reduced="true"] .prep-shine { animation: none; opacity: 0; }
 #preparation[data-reduced="true"][data-phase="render"][data-screen="loading"] .prep-bones i:not([data-off="true"]) { animation: prep-pulse var(--duration-long1) var(--easing-skeleton) infinite alternate; }
 #preparation[data-reduced="true"] .preview { filter: none; scale: 1; }
 /* 그림 끝 */
