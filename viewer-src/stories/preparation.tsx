@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import '../static/preparation.css';
 import { useMessages } from '../src/messages';
+import type { Form as Kind } from '../src/preparation/form';
 import { mountScene } from '../src/preparation/scene';
 import type { Card } from '../src/state';
 import { pearlBoard } from './pearl';
 
 export type Phase = 'project' | 'environment' | 'render' | 'drawn';
-export type Form = 'phone' | 'component' | 'tablet' | 'landscape' | 'flat';
+export type Form = Kind | 'flat';
 export type SceneArgs = { phase?: Phase; form?: Form; failure?: string; file?: string; tempo?: 'slow' | 'fast' };
 
 const PICK: Record<Exclude<Form, 'flat'>, [number, number]> = { phone: [0, 0], component: [5, 0], tablet: [11, 0], landscape: [13, 0] };
@@ -36,7 +37,7 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
     const show = (shown: ReturnType<typeof mountScene>, next: Phase) => {
       if (next === 'project' || next === 'environment') { shown.setPhase(next); return; }
       shown.setPhase('render');
-      if (card) shown.fit(card.widthDp!, card.heightDp!); else shown.fit(150, 48);
+      shown.fit(card ? { width: card.widthDp!, height: card.heightDp!, unit: 'dp' } : { width: 150, height: 48, unit: 'dp' });
       if (next !== 'drawn' || !card?.imageUrl) return;
       shown.image.src = card.imageUrl;
       shown.image.alt = card.title;

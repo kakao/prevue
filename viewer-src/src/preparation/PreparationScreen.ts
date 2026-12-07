@@ -126,7 +126,9 @@ export function prepareViewer(): Preparation | null {
     scene.image.src = decoded.src;
     scene.image.dataset.index = String(chosen.card.index);
     scene.image.alt = chosen.card.title;
-    scene.fit(chosen.card.widthDp || decoded.naturalWidth, chosen.card.heightDp || decoded.naturalHeight, !!(chosen.card.widthDp && chosen.card.heightDp));
+    scene.fit(chosen.card.widthDp && chosen.card.heightDp
+      ? { width: chosen.card.widthDp, height: chosen.card.heightDp, unit: 'dp' }
+      : { width: decoded.naturalWidth, height: decoded.naturalHeight, unit: 'px' });
     const fast = Date.now() - Number(request.started) < 1500;
     scene.host.dataset.tempo = fast ? 'fast' : 'normal';
     scene.reveal(fast);
@@ -160,7 +162,7 @@ export function prepareViewer(): Preparation | null {
       if (!s.board) return;
       scene.setPhase('render');
       const model = center(s, false);
-      if (model?.card.widthDp && model.card.heightDp && !ready) scene.fit(model.card.widthDp, model.card.heightDp);
+      if (model?.card.widthDp && model.card.heightDp && !ready) scene.fit({ width: model.card.widthDp, height: model.card.heightDp, unit: 'dp' });
       const cards = s.board.groups.flatMap(group => group.cards);
       if (s.busy || !cards.length || cards.some(card => !card.rendered || card.stale)) return;
       const broken = cards.find(card => card.ok === false);

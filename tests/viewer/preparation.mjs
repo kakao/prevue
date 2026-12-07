@@ -107,7 +107,7 @@ try {
   await evaluate(`window.tops=[];window.top_=()=>{const e=scene.host.querySelector('#headline');e.getAnimations().forEach(a=>a.finish());return tops.push(e.getBoundingClientRect().top)};top_();scene.setPhase('environment');top_()`);
   await check(`(()=>{const h=scene.host;return !('form' in h.dataset) && [...h.querySelectorAll('.prep-bones i')].filter(i=>i.dataset.off==='false').length===4})()`, '환경 단계는 형태를 모르는 중립 골격');
   for (const [width, height, form, flat] of [[360, 780, 'phone', false], [1280, 800, 'tablet', false], [891, 411, 'landscape', false], [200, 230, 'component', false], [150, 48, 'component', true], [400, 56, 'component', true]]) {
-    await evaluate(`scene.setPhase('render');scene.fit(${width},${height});top_()`);
+    await evaluate(`scene.setPhase('render');scene.fit({width:${width},height:${height},unit:'dp'});top_()`);
     await check(`(()=>{const h=scene.host,w=parseFloat(h.style.getPropertyValue('--frame-w')),ht=parseFloat(h.style.getPropertyValue('--frame-h')),slot=h.querySelector('.prep-slot').getBoundingClientRect().height;return h.dataset.form===${JSON.stringify(form)} && h.dataset.flat===${JSON.stringify(String(flat))} && w<=520 && ht<=slot+1 && Math.abs(w/ht-${width / height})<.02})()`, `${width}×${height} 는 ${form}${flat ? '(납작)' : ''} 골격 · 비율 · 크기 상한`);
   }
   await check(`tops.every(t=>Math.abs(t-tops[0])<1)`, '단계 · 형태가 바뀌어도 제목 자리가 그대로');

@@ -1259,7 +1259,15 @@ function xn() {
 			return;
 		}
 		if (!o || r !== p || y(l) !== y(e)) return;
-		u = i, n.image.src = c.src, n.image.dataset.index = String(i.card.index), n.image.alt = i.card.title, n.fit(i.card.widthDp || c.naturalWidth, i.card.heightDp || c.naturalHeight, !!(i.card.widthDp && i.card.heightDp));
+		u = i, n.image.src = c.src, n.image.dataset.index = String(i.card.index), n.image.alt = i.card.title, n.fit(i.card.widthDp && i.card.heightDp ? {
+			width: i.card.widthDp,
+			height: i.card.heightDp,
+			unit: "dp"
+		} : {
+			width: c.naturalWidth,
+			height: c.naturalHeight,
+			unit: "px"
+		});
 		let d = Date.now() - Number(t.started) < 1500;
 		n.host.dataset.tempo = d ? "fast" : "normal", n.reveal(d), s = !0, x(!1), b(() => {
 			o && (n.host.dataset.boardArrival = "presenting", b(() => C(), d ? 800 : 2500));
@@ -1293,7 +1301,11 @@ function xn() {
 			if (!e.board) return;
 			n.setPhase("render");
 			let i = A(e, !1);
-			i?.card.widthDp && i.card.heightDp && !s && n.fit(i.card.widthDp, i.card.heightDp);
+			i?.card.widthDp && i.card.heightDp && !s && n.fit({
+				width: i.card.widthDp,
+				height: i.card.heightDp,
+				unit: "dp"
+			});
 			let a = e.board.groups.flatMap((e) => e.cards);
 			if (e.busy || !a.length || a.some((e) => !e.rendered || e.stale)) return;
 			let u = a.find((e) => e.ok === !1);

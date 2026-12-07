@@ -2,6 +2,7 @@ export type Form = 'phone' | 'component' | 'tablet' | 'landscape';
 export type Shape = { form: Form; flat: boolean };
 export type Box = readonly [left: number, top: number, width: number, height: number, radius: number] | null;
 export type Size = { width: number; height: number };
+export type Measure = Size & { unit: 'dp' | 'px' };
 
 const TABLET_SIDE = 600;
 const LONG_SIDE = 480;
@@ -12,9 +13,9 @@ const MAX_GROW = 2;
 export const CHIP: Size = { width: 64, height: 64 };
 export const NEUTRAL: Size = { width: 360, height: 450 };
 
-export function shapeOf(width: number, height: number, dp = true): Shape {
+export function shapeOf({ width, height, unit }: Measure): Shape {
   const ratio = width / height;
-  if (!dp) return { form: ratio >= ELONGATED ? 'landscape' : 1 / ratio >= ELONGATED ? 'phone' : 'component', flat: false };
+  if (unit === 'px') return { form: ratio >= ELONGATED ? 'landscape' : 1 / ratio >= ELONGATED ? 'phone' : 'component', flat: false };
   if (Math.min(width, height) >= TABLET_SIDE) return { form: 'tablet', flat: false };
   if (width >= LONG_SIDE && ratio >= ELONGATED) return { form: 'landscape', flat: false };
   if (height >= LONG_SIDE && 1 / ratio >= ELONGATED) return { form: 'phone', flat: false };

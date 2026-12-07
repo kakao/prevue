@@ -14,14 +14,14 @@ describe('shapeOf', () => {
     [150, 48, 'component', true],
     [400, 56, 'component', true],
   ])('%s×%s dp 는 %s', (width, height, form, flat) => {
-    expect(shapeOf(width, height)).toEqual({ form, flat });
+    expect(shapeOf({ width, height, unit: 'dp' })).toEqual({ form, flat });
   });
 
   it('dp 를 모르면 비율로만 폰 · 가로 · 부품을 가른다', () => {
-    expect(shapeOf(2560, 1600, false)).toEqual({ form: 'landscape', flat: false });
-    expect(shapeOf(720, 1560, false)).toEqual({ form: 'phone', flat: false });
-    expect(shapeOf(300, 96, false)).toEqual({ form: 'landscape', flat: false });
-    expect(shapeOf(400, 460, false)).toEqual({ form: 'component', flat: false });
+    expect(shapeOf({ width: 2560, height: 1600, unit: 'px' })).toEqual({ form: 'landscape', flat: false });
+    expect(shapeOf({ width: 720, height: 1560, unit: 'px' })).toEqual({ form: 'phone', flat: false });
+    expect(shapeOf({ width: 300, height: 96, unit: 'px' })).toEqual({ form: 'landscape', flat: false });
+    expect(shapeOf({ width: 400, height: 460, unit: 'px' })).toEqual({ form: 'component', flat: false });
   });
 });
 

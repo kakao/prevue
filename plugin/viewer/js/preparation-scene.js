@@ -22,9 +22,12 @@ var p = (0, l.createContext)(c({})), m = () => (0, l.useContext)(p), h = r(), g 
 	width: 360,
 	height: 450
 };
-function C(e, t, n = !0) {
+function C({ width: e, height: t, unit: n }) {
 	let r = e / t;
-	return n ? Math.min(e, t) >= g ? {
+	return n === "px" ? {
+		form: r >= v ? "landscape" : 1 / r >= v ? "phone" : "component",
+		flat: !1
+	} : Math.min(e, t) >= g ? {
 		form: "tablet",
 		flat: !1
 	} : e >= _ && r >= v ? {
@@ -36,9 +39,6 @@ function C(e, t, n = !0) {
 	} : {
 		form: "component",
 		flat: t < y
-	} : {
-		form: r >= v ? "landscape" : 1 / r >= v ? "phone" : "component",
-		flat: !1
 	};
 }
 function w(e) {
@@ -536,13 +536,13 @@ function F(e, t, n = document.body) {
 	function U() {
 		i.dataset.theme = document.documentElement.dataset.theme || (m.matches ? "dark" : "light"), i.dataset.reduced = String(d.matches), d.matches && (g.forEach((e) => e.animations.forEach((e) => e.cancel())), I.forEach((e) => e.finish()));
 	}
-	function W(e, t, n = !0) {
+	function W(e) {
 		F = {
 			size: {
-				width: e,
-				height: t
+				width: e.width,
+				height: e.height
 			},
-			shape: C(e, t, n)
+			shape: C(e)
 		}, z();
 	}
 	function G(e) {

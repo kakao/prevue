@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { hideReactKeys } from '../host';
 import { MessagesContext, type Messages } from '../messages';
 import { motionMs, motionToken } from '../runtime/motion';
-import { bonesOf, CHIP, frameSize, NEUTRAL, roomOf, shapeOf, type Shape, type Size } from './form';
+import { bonesOf, CHIP, frameSize, NEUTRAL, roomOf, shapeOf, type Measure, type Shape, type Size } from './form';
 import { PreparationProgress } from './PreparationProgress';
 import { PreparationMark, PreparationScene } from './PreparationScene';
 
@@ -113,8 +113,8 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
     }
   }
 
-  function fit(width: number, height: number, dp = true) {
-    picture = { size: { width, height }, shape: shapeOf(width, height, dp) };
+  function fit(measure: Measure) {
+    picture = { size: { width: measure.width, height: measure.height }, shape: shapeOf(measure) };
     layout();
   }
 
