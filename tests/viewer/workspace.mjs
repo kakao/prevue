@@ -92,12 +92,8 @@ try {
   console.log(`통과 ${++checked}: 카드 틀이 캔버스 틀로 이어져 모프(${entry.length}프레임, 그림 늘림 없음)`);
   assert(entry.filter(f => f.deco === "0").length > 3, "모프 초반에는 장식이 없다"); console.log(`통과 ${++checked}: 장식은 모프 뒤에 들어옴`);
   assert(entry.every(f => f.plate === "1/1"), `넓은 창 왼쪽 판은 모프 내내 보인다 ${[...new Set(entry.map(f => f.plate))]}`); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 들어갈 때 꺼지지 않음`);
-  // 헤더도 패널과 한 묶음이다(D-153 ⑧) — push 가 도는 동안 비치지 않고, 한 번 들어오면 다시 사라지지 않는다
-  const heads = entry.map(f => [Number(f.head), Number(f.title)]);
-  const rises = heads.every(([b, t], i) => !i || (b >= heads[i - 1][0] - .001 && t >= heads[i - 1][1] - .001));
-  assert(entry.filter(f => f.deco === "0").every(f => f.head === "0" && f.title === "0") && heads.at(-1).every(v => v === 1) && rises,
-    `헤더가 패널과 함께 모프 뒤에 들어옴 ${JSON.stringify(heads.map(h => h.map(v => v.toFixed(2)).join("/")))}`);
-  console.log(`통과 ${++checked}: 헤더(뒤로 · 이름)는 패널과 함께 모프 뒤에 들어옴`);
+  assert(entry.every(f => f.head === "1" && f.title === "1"), `넓은 창 뒤로 · 이름은 목록과 함께 곧바로 ${[...new Set(entry.map(f => f.head + "/" + f.title))]}`);
+  console.log(`통과 ${++checked}: 넓은 창 뒤로 · 이름은 장식을 기다리지 않음`);
   await check(`(()=>{const m=document.querySelector('.morph');return m&&m.querySelector('img').src===${JSON.stringify(cardRect.src)}&&getComputedStyle(document.querySelector('#stage')).visibility==='hidden'})()`, "첫 프레임 전에는 카드 그림이 캔버스 자리의 자리 표시");
   await check(`[...document.querySelectorAll('#resizeScene input,#panel button')].every(b=>b.disabled) && !document.querySelector('#back').disabled`, "준비 중 조작 도구만 비활성화하고 출구 유지");
   await click("#stage"); await evaluate(`document.querySelector('#pnPick [data-sel="narrow"]').click()`); await key("+");
@@ -129,7 +125,7 @@ try {
   const out = await evaluate(`({out:__out,stage:__stageAt,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect())})`);
   const flying = out.out.filter(f => f.m);
   const firstFly = out.out.findIndex(f => f.m);
-  assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2 && Number(f.head) < .2), "장식 · 헤더가 틀보다 먼저 물러남");
+  assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2), "장식이 틀보다 먼저 물러남");
   assert(flying.length > 5 && near(flying[0].m, out.out[firstFly - 1].st, 1.5) && near(flying.at(-1).m, out.card), `캔버스 틀이 카드 틀로 줄어듦 ${flying.length} ${flying[0]?.m} ${out.out[firstFly - 1]?.st} ${flying.at(-1)?.m} ${out.card}`);
   console.log(`통과 ${++checked}: 장식이 먼저 물러나고 틀이 카드로 줄어듦`);
   assert(out.out.filter(f => f.ws).every(f => f.plate === "1/1"), "넓은 창 왼쪽 판은 나갈 때도 보인다"); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 나갈 때 꺼지지 않음`);
