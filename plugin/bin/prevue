@@ -611,11 +611,10 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
 fi
 
 if [ -z "${PREVUE_ENVELOPED:-}" ]; then
-  ENVELOPE_OUT="$(mktemp "${TMPDIR:-/tmp}/prevue-out.XXXXXX")"
+  ENVELOPE_OUT="${TMPDIR:-/tmp}/prevue-out.$$.$RANDOM"
   PREVUE_ENVELOPED=1 "$0" ${LANG_GIVEN:+--lang "$LANG_GIVEN"} "$cmd" "$@" >"$ENVELOPE_OUT"
   ENVELOPE_RC=$?
-  python3 "$ROOT/cli/prevue_plan.py" envelope "$cmd" "$ENVELOPE_RC" "$ENVELOPE_OUT" || cat "$ENVELOPE_OUT"
-  rm -f "$ENVELOPE_OUT"
+  python3 "$ROOT/cli/prevue_envelope.py" "$cmd" "$ENVELOPE_RC" "$ENVELOPE_OUT" || { [ -f "$ENVELOPE_OUT" ] && cat "$ENVELOPE_OUT"; }
   exit "$ENVELOPE_RC"
 fi
 

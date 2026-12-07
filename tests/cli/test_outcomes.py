@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import prevue_plan as P
+import prevue_envelope as P
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "plugin/daemon/daemon/src/test/contract"

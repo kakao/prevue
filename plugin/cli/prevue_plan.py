@@ -1392,51 +1392,6 @@ def runnable(resp):
     return ordered
 
 
-LOOP = ("show", "wait", "reload", "render", "card", "warmup", "setup")
-
-
-def outcome(cmd, d, rc):
-    if d.get("outcome"):
-        return d["outcome"]
-    slot = d.get("nextCall") if isinstance(d.get("nextCall"), dict) else {}
-    if d.get("needsEscalation"):
-        return "NeedsEscalation"
-    if slot.get("choose") or d.get("need") == "choose":
-        return "NeedsChoice"
-    if d.get("ask"):
-        return "NeedsApproval"
-    if d.get("tell") or d.get("networkBlocked"):
-        return "Blocked"
-    if rc == 3:
-        return "NoDaemon"
-    if d.get("failure") == "COMPILE" or (d.get("compile") or {}).get("ok") is False:
-        return "CompileFailed"
-    if d.get("pending"):
-        return "Pending"
-    if d.get("skipped"):
-        return "Skipped"
-    return "Done" if rc == 0 and d.get("ok") is not False else "Failed"
-
-
-def envelope(cmd, rc, text):
-    body = text.strip()
-    lead, _, last = body.rpartition("\n")
-    for before, part in (("", body), (lead, last)):
-        try:
-            d = json.loads(part)
-        except ValueError:
-            continue
-        if not isinstance(d, dict):
-            break
-        head = {"ok": d.pop("ok")} if "ok" in d else {}
-        if cmd in LOOP:
-            head["outcome"] = outcome(cmd, dict(d, **head), rc)
-            d.pop("outcome", None)
-        head["exitCode"] = rc
-        return (before + "\n" if before else "") + json.dumps(dict(head, **d), ensure_ascii=False) + "\n"
-    return text
-
-
 def _emit(resp, code=0):
     print(json.dumps(runnable(resp), ensure_ascii=False))
     sys.exit(code)
@@ -1516,9 +1471,6 @@ def main(argv):
         sys.exit(code)
     elif cmd == "setup-refused":
         _emit({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup", "nextCall": warmup_call(a)}, 2)
-    elif cmd == "envelope":
-        with open(a[2], encoding="utf-8", errors="replace") as f:
-            sys.stdout.write(envelope(a[0], int(a[1]), f.read()))
     elif cmd == "runnable":                  # stdin: 셸이 지은 응답 — next · then 을 이 체크아웃의 prevue 로 · --lang
         _emit(json.load(sys.stdin))
     elif cmd == "prepare-request":
