@@ -402,7 +402,7 @@ try {
   await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').scrollIntoView({ block: 'nearest' })`); await pause(100);
   await click('#pnPick [data-sel="s26"]');
   await untilOperable(until, `__store.st.focus.size?.device==='s26'`); await pause(300);
-  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom<64`, `넓은 창에서는 메뉴를 열지 않고 고르고, 목록은 열린 채 · 아래 독 자리를 무대가 쓴다(${await evaluate(`innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom`)}px)`);
+  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]'),'::before').display==='none' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]')).backgroundColor!=='rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom<64`, `넓은 창에서는 메뉴를 열지 않고 고르고, 고른 줄은 라디오 점 없이 바탕으로, 목록은 열린 채 · 아래 독 자리를 무대가 쓴다(${await evaluate(`innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1179, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#pnSum').checkVisibility()`, "전환 폭(1180) 바로 아래 창은 아래 독");
   await check(`__errors.length===0`, "브라우저 오류 0");
