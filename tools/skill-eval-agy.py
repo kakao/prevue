@@ -3,6 +3,7 @@
 
 import argparse
 import concurrent.futures as cf
+import glob
 import json
 import os
 import re
@@ -39,8 +40,8 @@ def assemble(src=ROOT):
         for skills in json.load(f)["skills"]:
             shutil.copytree(os.path.join(product, skills), os.path.join(PLUGIN, os.path.normpath(skills)))
     shutil.copytree(os.path.join(product, "cli", "help"), os.path.join(PLUGIN, "cli", "help"))
-    for name in ("prevue_mcp.py", "prevue_plan.py", "jdk_rule.py"):
-        shutil.copy(os.path.join(product, "cli", name), os.path.join(PLUGIN, "cli", name))
+    for name in glob.glob(os.path.join(product, "cli", "*.py")):
+        shutil.copy(name, os.path.join(PLUGIN, "cli", os.path.basename(name)))
     shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(PLUGIN, "bin", "prevue"))
     os.chmod(os.path.join(PLUGIN, "bin", "prevue"), 0o755)

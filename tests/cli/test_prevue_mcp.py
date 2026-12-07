@@ -117,6 +117,23 @@ class NextCallTest(unittest.TestCase):
         self.assertEqual(M.command("focus", {"index": 2, "off": True, "project": self.tmp})[0], ["focus", "2", "--off"])
         self.assertEqual(M.command("stop", {"mine": True}), (["stop", "--mine"], os.path.expanduser("~")))
 
+    def test_every_command_takes_lang_like_the_next_calls_carry(self):
+        file = os.path.join(self.tmp, "A.kt")
+        for tool in M.TOOLS:
+            self.assertEqual("lang" in tool["inputSchema"]["properties"], tool["name"] != "help", tool["name"])
+        self.assertEqual(M.command("doctor", {"file": file, "lang": "ko"})[0], ["doctor", file, "--lang", "ko"])
+        self.assertEqual(M.command("setup", {"project": self.tmp, "lang": "ko"})[0], ["setup", "--lang", "ko"])
+
+    def test_focus_false_switches_mean_the_other_way(self):
+        self.assertEqual(M.command("focus", {"index": 0, "on": False, "project": self.tmp})[0], ["focus", "0", "--off"])
+        self.assertEqual(M.command("focus", {"index": 0, "off": False, "project": self.tmp})[0], ["focus", "0", "--on"])
+
+    def test_typed_text_may_look_like_a_flag_but_not_like_a_global_one(self):
+        self.assertEqual(M.command("type", {"text": "--timeout", "project": self.tmp})[0], ["type", "--timeout"])
+        for text in ("-h", "--help", "--port", "--lang"):
+            with self.assertRaises(M.Refused):
+                M.command("type", {"text": text, "project": self.tmp})
+
     def test_refuses_what_the_cli_must_not_receive(self):
         file = os.path.join(self.tmp, "Screen.kt")
         refused = [
@@ -184,6 +201,13 @@ class ErrorRuleTest(unittest.TestCase):
             M.call(name, arguments, run=run)
             self.assertEqual(run.calls[-1][2], seconds, name)
 
+    def test_a_failure_carries_the_end_of_stderr(self):
+        result = M.call("setup", {}, run=Recorder(Ran('{"ok":false,"exitCode":1}', "gradle\nFAILURE: boom", returncode=1)))
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["content"][1]["text"], "stderr (end):\ngradle\nFAILURE: boom")
+        quiet = M.call("setup", {}, run=Recorder(Ran('{"ok":true}', "progress", returncode=0)))
+        self.assertEqual(len(quiet["content"]), 1)
+
     def test_long_output_is_cut(self):
         result = M.call("status", {"project": self.project}, run=Recorder(Ran("x" * (M.OUTPUT_LIMIT + 5))))
         self.assertTrue(result["content"][0]["text"].startswith("x" * M.OUTPUT_LIMIT + "\n[truncated: 5 more characters"))
@@ -216,6 +240,10 @@ class PictureTest(unittest.TestCase):
 
     def test_cached_cards_without_changed_are_not_redrawn(self):
         self.assertEqual(self.images("wait", {"files": [self.file]}, {"cards": self.cards(2, None)}), [])
+
+    def test_start_with_a_board_carries_images_like_show(self):
+        cp = os.path.join(self.dir, "cp.json")
+        self.assertEqual(len(self.images("start", {"classpath": cp}, {"cards": self.cards(2, None)})), 2)
 
     def test_show_carries_the_first_four(self):
         self.assertEqual(len(self.images("show", {"target": self.file}, {"cards": self.cards(6, None)})), 4)
@@ -297,6 +325,17 @@ class CancelTest(unittest.TestCase):
         time.sleep(0.2)
         self.assertFalse(alive(pid))
 
+    def test_cancel_asks_politely_first(self):
+        marker = os.path.join(self.dir, "term")
+        M.PREVUE = fake_cli(self.dir, "import signal\nsignal.signal(signal.SIGTERM, lambda *a: (open(%r, 'w').close(), sys.exit(0)))\n"
+                                      "open(%r, 'w').write(str(os.getpid()))\ntime.sleep(30)" % (marker, self.pidfile))
+        server = M.Server(io.StringIO())
+        server.handle(self.call(1))
+        self.started()
+        server.handle({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1}})
+        server.close()
+        self.assertTrue(os.path.exists(marker))
+
     def test_end_of_input_stops_running_calls(self):
         def lines():
             yield json.dumps(self.call(1))
@@ -337,6 +376,14 @@ class ServeTest(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 3, "method": "tools/list"},
         )
         self.assertEqual([reply.get("error", {}).get("code") for reply in replies], [-32602, -32602, None])
+
+    def test_an_id_that_is_not_plain_is_refused_and_reading_goes_on(self):
+        out = io.StringIO()
+        M.serve([json.dumps({"jsonrpc": "2.0", "id": [1], "method": "tools/call", "params": {"name": "help"}}),
+                 json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": {"a": 1}}}),
+                 json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"})], out)
+        replies = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([(reply["id"], reply.get("error", {}).get("code")) for reply in replies], [(None, -32600), (2, None)])
 
     def test_an_unexpected_failure_is_an_internal_error(self):
         original = M.call

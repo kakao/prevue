@@ -18,11 +18,14 @@ LONG_SECONDS = 600
 WAIT_SECONDS = 50
 WAIT_MARGIN = 20
 DRAIN_SECONDS = 5
+GRACE_SECONDS = 3
+STDERR_TAIL = 4000
 OUTPUT_LIMIT = 60000
 IMAGES = 4
 FQN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+(#[0-9]+)?")
 LANG = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
 PARAM_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+TEXT_TAKEN = ("-h", "--help", "--port", "--lang")
 AMOUNT = re.compile(r"-?((0|[1-9][0-9]*)(\.[0-9]*)?|\.[0-9]+)")
 
 PATH = {"type": "string", "description": "Absolute path."}
@@ -38,7 +41,8 @@ def topics():
 
 
 def tool(name, description, properties=None, required=(), read_only=False, open_world=False):
-    schema = {"type": "object", "properties": dict(properties or {}), "additionalProperties": False}
+    schema = {"type": "object", "properties": dict(properties or {}, **({"lang": LANG_ARG} if name != "help" else {})),
+              "additionalProperties": False}
     if required:
         schema["required"] = list(required)
     return {"name": name, "description": description, "inputSchema": schema,
@@ -47,7 +51,8 @@ def tool(name, description, properties=None, required=(), read_only=False, open_
 
 
 STOPPED = ("If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person "
-           "(ask · options), set that argument to their pick, and call. Pass ask and tell to the person in their language.")
+           "(ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. "
+           "Pass ask and tell to the person in their language.")
 
 TOOLS = [
     tool("show", "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first "
@@ -104,7 +109,7 @@ TOOLS = [
     tool("start", "Start the daemon. Don't assemble it — call it only from a nextCall.",
          {"classpath": PATH, "resourcesFrom": PATH, "show": {"type": "string"}, "noWatch": SWITCH,
           "idle": {"type": "string"}, "noOpen": SWITCH, "project": PROJECT}, ["classpath"]),
-    tool("setup", "Download the toolchain (about 435MB, external network). Needs the person's approval — ask with the ask of a "
+    tool("setup", "Download the toolchain (external network). Needs the person's approval — ask with the ask of a "
          "doctor or show response first.", {"offline": SWITCH, "project": PROJECT}, open_world=True),
     tool("warmup", "Run Gradle once in the target repository for a module's classpath dump. Needs the person's approval — ask "
          "with the ask of a doctor or show response first. " + STOPPED,
@@ -174,8 +179,8 @@ def checked(key, value, spec):
     if key == "lang" and not (isinstance(value, str) and LANG.fullmatch(value)):
         raise Refused("lang must be a language code")
     if key == "text":
-        if not isinstance(value, str):
-            raise Refused("text must be a string")
+        if not isinstance(value, str) or value in TEXT_TAKEN:
+            raise Refused("text must be a string other than " + ", ".join(TEXT_TAKEN))
         return value
     return string(value, key)
 
@@ -193,8 +198,15 @@ def command(name, arguments):
     if missing:
         raise Refused(f"{name} needs " + ", ".join(missing))
     args = {key: checked(key, value, spec["properties"][key]) for key, value in arguments.items()}
-    if name == "focus" and args.get("on") and args.get("off"):
-        raise Refused("on and off can't both be set")
+    if name == "focus":
+        if args.get("on") is False:
+            args.pop("on")
+            args["off"] = args.get("off", True)
+        if args.get("off") is False:
+            args.pop("off")
+            args["on"] = True
+        if args.get("on") and args.get("off"):
+            raise Refused("on and off can't both be set")
     if name == "touch" and ("at" in args) == ("x" in args and "y" in args) or ("x" in args) != ("y" in args):
         raise Refused("touch takes at, or x and y")
     project = args.get("project")
@@ -221,11 +233,11 @@ def where(name, args):
     raise Refused(f"{name} needs project — the absolute path of the repository folder")
 
 
-def seconds(name, args):
+def seconds(name, arguments):
     if name in ("setup", "warmup"):
         return LONG_SECONDS
-    if "--timeout" in args:
-        return int(args[args.index("--timeout") + 1]) + WAIT_MARGIN
+    if name in ("wait", "show"):
+        return arguments.get("timeout", WAIT_SECONDS) + WAIT_MARGIN
     return RUN_SECONDS
 
 
@@ -238,14 +250,20 @@ class Stopped(Exception):
     pass
 
 
-def kill(child):
+def signal_group(child, number):
+    if child.poll() is not None:
+        return
     try:
-        os.killpg(child.pid, signal.SIGKILL)
+        os.killpg(child.pid, number)
     except OSError:
-        try:
-            child.kill()
-        except OSError:
-            pass
+        pass
+
+
+def kill(child, grace=GRACE_SECONDS):
+    signal_group(child, signal.SIGTERM)
+    timer = threading.Timer(grace, signal_group, (child, signal.SIGKILL))
+    timer.daemon = True
+    timer.start()
 
 
 def execute(argv, where, seconds=RUN_SECONDS, track=None, drain=DRAIN_SECONDS):
@@ -288,8 +306,8 @@ def parsed(output):
 def pictures(name, response):
     if response is None or response.get("outcome") == "CompileFailed":
         return []
-    if name in ("show", "wait") and isinstance(response.get("cards"), list):
-        cards = [c for c in response["cards"] if isinstance(c, dict) and (name == "show" or c.get("changed") is True)]
+    if name in ("show", "start", "warmup", "wait") and isinstance(response.get("cards"), list):
+        cards = [c for c in response["cards"] if isinstance(c, dict) and (name != "wait" or c.get("changed") is True)]
         return [c.get("thumb") or c.get("image") for c in cards if c.get("thumb") or c.get("image")][:IMAGES]
     if name in ("touch", "scroll", "type", "render", "focus", "card"):
         picture = response.get("thumb") or response.get("image")
@@ -327,7 +345,7 @@ def call(name, arguments, run=execute, track=None):
         return refusal(str(refused))
     if not os.path.isdir(cwd):
         return refusal(f"{cwd} is not a directory")
-    limit = seconds(name, argv)
+    limit = seconds(name, arguments)
     try:
         done = run([PREVUE] + argv, cwd, limit, track)
     except subprocess.TimeoutExpired:
@@ -336,11 +354,14 @@ def call(name, arguments, run=execute, track=None):
         return refusal(f"could not run prevue: {error}")
     output = done.stdout.strip() or done.stderr.strip()
     response = parsed(output)
+    cause = done.stderr.strip()[-STDERR_TAIL:] if done.returncode != 0 and done.stdout.strip() else ""
     if len(output) > OUTPUT_LIMIT:
         output = output[:OUTPUT_LIMIT] + f"\n[truncated: {len(output) - OUTPUT_LIMIT} more characters]"
     result = text_result(output)
     if response is None and done.returncode != 0:
         result["content"].append({"type": "text", "text": f"exit {done.returncode}"})
+    if cause:
+        result["content"].append({"type": "text", "text": "stderr (end):\n" + cause})
     for path in pictures(name, response):
         result["content"].append(image(path) or {"type": "text", "text": f"image not readable: {path}"})
     return result
@@ -369,6 +390,10 @@ def answer(method, params):
     if method == "tools/list":
         return {"tools": TOOLS}
     return None
+
+
+def plain_id(ident):
+    return isinstance(ident, (str, int, float)) and not isinstance(ident, bool)
 
 
 class Server:
@@ -422,10 +447,13 @@ class Server:
     def handle(self, request):
         method, params = request.get("method"), request.get("params", {})
         if "id" not in request:
-            if method == "notifications/cancelled" and isinstance(params, dict):
+            if method == "notifications/cancelled" and isinstance(params, dict) and plain_id(params.get("requestId")):
                 self.cancel(params.get("requestId"))
             return
         ident = request["id"]
+        if not plain_id(ident):
+            self.reply(None, error={"code": -32600, "message": "id must be a string or a number"})
+            return
         if method == "tools/call" and isinstance(params, dict):
             with self.lock:
                 self.running[ident] = {"child": None, "cancelled": False}
