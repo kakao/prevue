@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { post } from '../runtime/api';
 import { hideOnce, showOnce } from '../runtime/capsule';
+import { lastInputWasKey } from '../runtime/input';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { hideReactKeys, useHost } from '../host';
 import { useMessages } from '../messages';
@@ -14,10 +15,6 @@ type Tab = ViewerState['tabs'][number];
 const SHARED_ONCE = 'prevue.sharedOnce';
 const isShared = (sourceSet: string | null | undefined) => Boolean(sourceSet && !sourceSet.startsWith('android'));
 const NONE: Tab[] = [];
-
-let lastInput: 'key' | 'pointer' = 'pointer';
-addEventListener('keydown', () => { lastInput = 'key'; }, true);
-addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
 
 const narrow = matchMedia('(max-width: 640px)');
 let setDrawer = (_open: boolean) => {};
@@ -151,7 +148,7 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
       y -= l.offsetHeight + (parseFloat(getComputedStyle(list).rowGap) || 0) + (parseFloat(getComputedStyle(l).marginBottom) || 0);
       collapsing = true;
     }
-    if (lastInput === 'key' && !pending.current) slide = false;
+    if (lastInputWasKey() && !pending.current) slide = false;
     if ((slide || collapsing) && !reduced.matches && y !== state.y) {
       const from = state.stretch ? new DOMMatrix(getComputedStyle(g).transform).m42 : state.y;
       state.stretch?.cancel();

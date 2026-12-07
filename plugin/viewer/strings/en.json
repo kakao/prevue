@@ -7,6 +7,8 @@
   "build.notice": "Waiting for the build outputs to update. It redraws on its own when they're ready",
   "capsule.dismiss": "Got it",
   "capsule.sharedOnce": "{sourceSet} renders with the app's Android build too. expect calls run the Android actual.",
+  "card.copied": "Copied",
+  "card.copyError": "Copy error",
   "card.go": "Interactive",
   "card.go.tip": "Open in interactive mode to touch it",
   "card.waiting": "Waiting",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAP, capOf, clipped, FLOOR, fitScale } from './board-scale';
+import { CAP, capOf, clipped, commonSize, FLOOR, fitScale, trimGroupName } from './board-scale';
 
 describe('capOf', () => {
   it('폰 한 장은 높이 480px 이 되는 배율이다', () => {
@@ -53,5 +53,31 @@ describe('fitScale', () => {
     expect(r.wrap).toBe(true);
     expect(r.s).toBeLessThanOrEqual(1);
     expect(48 * r.s).toBeGreaterThanOrEqual(48 * FLOOR);
+  });
+});
+
+describe('commonSize', () => {
+  const size = (text: string) => ({ kind: 'size', text });
+
+  it('2장 이상에서 되풀이된 최빈 크기만 고른다', () => {
+    expect(commonSize([
+      { cards: [{ specs: [size('360×780')] }, { specs: [size('360×780')] }] },
+      { cards: [{ specs: [size('412×915')] }] },
+    ])).toBe('size|"360×780"');
+  });
+
+  it('한 번씩만 나오는 크기는 고르지 않는다', () => {
+    expect(commonSize([
+      { cards: [{ specs: [size('360×780')] }] },
+      { cards: [{ specs: [size('412×915')] }] },
+    ])).toBeNull();
+  });
+});
+
+describe('trimGroupName', () => {
+  it('끝의 Preview 또는 Previews 만 떼고, 전부 지워지면 원래 이름을 남긴다', () => {
+    expect(trimGroupName('PearlListPreview')).toBe('PearlList');
+    expect(trimGroupName('PearlPreviews')).toBe('Pearl');
+    expect(trimGroupName('Preview')).toBe('Preview');
   });
 });

@@ -49,8 +49,17 @@ try {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await pause(100);
   const normal = await hover();
-  check(normal.first.hovered && normal.first.textW < normal.end.textW && normal.first.padLeft < normal.end.padLeft, "기본 설정에서는 펼침 전환이 그대로 돈다", normal);
+  check(normal.first.hovered && normal.end.textW > 0, "기본 설정에서도 호버가 잡히고 글자가 보인다", normal);
+  check(["padLeft", "marginLeft", "textW"].every(k => normal.first[k] === normal.end[k]), "기본 설정에서도 폭과 여백은 첫 프레임부터 고정된다", normal);
+  check(normal.first.opacity < 1 && normal.end.opacity === 1, "기본 설정에서는 글자 투명도만 페이드한다", normal);
   await move(1, 1);
+  await until(settled);
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await evaluate(`document.querySelector('#cards .card .go').focus()`);
+  await until(`document.querySelector('#cards .card .go').matches(':focus-visible')`);
+  const focused = await evaluate(`new Promise(done => requestAnimationFrame(() => done(${measure})))`);
+  check(focused.textW > 0 && focused.opacity === 1, "키보드 포커스로 펼칠 때는 전환 0ms로 즉시 보인다", focused);
+  await evaluate(`document.querySelector('#cards .card .go').blur()`);
   console.log(`▶ 펼침 움직임 검사 ${checked}개 통과`);
 } finally {
   await browser?.close();
