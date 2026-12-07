@@ -1,4 +1,4 @@
-prevue show <file|FQN> [--index N] [--param k=v]... [--lang <code>]
+prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--lang <code>]
 
 Opens every @Preview in the file as a board in a viewer tab — a new tab the first time (tab:"opened"), that tab if already open (tab:"switched").
 Showing another file keeps the previous screen as a tab. Up to 10 tabs; beyond that the least recently viewed tab closes (closedTab).
@@ -6,10 +6,12 @@ For a file it answers after the whole board is drawn, in the same shape as wait.
 For an FQN it opens that function's file as a board too and enters that card interactive (as focus --on) — it answers with that one card,
 and the other cards are drawn on a separate task once input is quiet (prevue focus --help). focus --off goes back to the board.
 --index picks which of that function's cards (0 first) when it makes several. An FQN whose source file isn't found is refused — show the file path.
+--timeout caps how long it waits for the whole board (default 30, at most 110 seconds) — past it the response is wait's TimedOut.
 --lang is the viewer language — pass the conversation's language (ko, en, …). It goes on viewer, and on next · then if it isn't ready.
 
 Response
   cards[]   index · name · ok · label (device name) · image (absolute PNG path) · tree (ViewInfo tree path)
+            thumb (the image at most 720 px wide — the same path when it is no wider) · changed (false when the image is the same as before)
             failure · message when not ok. paramIndex · paramCount when one function makes several cards,
             paramLabel when that value has a short name (an enum · number · short string)
   viewer    the viewer address — show doesn't open the browser. Give the person this address as a link

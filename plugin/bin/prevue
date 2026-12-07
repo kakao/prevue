@@ -610,6 +610,15 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
   [ "$cmd" = doctor ] && exit 1 || exit 3
 fi
 
+if [ -z "${PREVUE_ENVELOPED:-}" ]; then
+  ENVELOPE_OUT="$(mktemp "${TMPDIR:-/tmp}/prevue-out.XXXXXX")"
+  PREVUE_ENVELOPED=1 "$0" ${LANG_GIVEN:+--lang "$LANG_GIVEN"} "$cmd" "$@" >"$ENVELOPE_OUT"
+  ENVELOPE_RC=$?
+  python3 "$ROOT/cli/prevue_plan.py" envelope "$cmd" "$ENVELOPE_RC" "$ENVELOPE_OUT" || cat "$ENVELOPE_OUT"
+  rm -f "$ENVELOPE_OUT"
+  exit "$ENVELOPE_RC"
+fi
+
 # agy 샌드박스는 ~/.prevue · ~/.gradle · localhost 를 막아, 판정까지 가면 막힌 것을 "준비 안 됨"으로 읽고 필요 없는 승인을 묻는다.
 if [ "${ANTIGRAVITY_AGENT:-}" = 1 ] && python3 "$ROOT/cli/prevue_plan.py" agy-sandboxed; then
   echo "{\"ok\":false,\"needsEscalation\":true,\"error\":\"$cmd doesn't run inside the agy sandbox — run the same command again outside the sandbox\"}"
@@ -1099,8 +1108,10 @@ except OSError:
   show)
     SHOW_ARGS=("$@")
     T="${1:-}"; [ -n "$T" ] || usage; shift
-    IDX=null; PARAMS=()
-    while [ $# -gt 0 ]; do case "$1" in --index) IDX="$2"; shift 2;; --param) PARAMS+=("$2"); shift 2;; *) usage;; esac; done
+    IDX=null; PARAMS=(); TMO=30
+    while [ $# -gt 0 ]; do case "$1" in --index) IDX="$2"; shift 2;; --param) PARAMS+=("$2"); shift 2;; --timeout) TMO="${2%s}"; shift 2;; *) usage;; esac; done
+    printf '%s' "$TMO" | grep -Eq '^[1-9][0-9]*$' || usage
+    [ "$TMO" -gt 110 ] && TMO=110
     [ "$T" = "${T#/}" ] && [ -e "$T" ] && T="$(cd "$(dirname "$T")" && pwd)/$(basename "$T")"
 
     # 어느 데몬에게 말할지는 전역에서 이미 정했다 — 이 파일의 모듈을 그리는 데몬, 없으면 빈자리다.
@@ -1120,7 +1131,7 @@ except OSError:
     # 초 단위로 멈췄다 — 나머지는 장당 수십 ms라, 보드를 다 그릴 때까지 기다려 wait 와 같은 모양으로 답한다(start --show 와 같다).
     if [ "$RC" != 3 ] && printf '%s' "$RES" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("board") else 1)' 2>/dev/null; then
       SHOWN="$RES"
-      RES=$(post /wait "{\"files\":[$(jstr "$T")],\"timeoutMs\":30000}"); RC=$?
+      RES=$(post /wait "{\"files\":[$(jstr "$T")],\"timeoutMs\":$((TMO * 1000))}"); RC=$?
       [ "$RC" = 3 ] && { echo "$RES"; exit 3; }
       # 탭을 열었나 옮겼나 · 상한으로 닫은 탭은 show 의 답에만 있다 — wait 모양에 옮겨 싣는다(D-54).
       RES=$(printf '%s' "$RES" | python3 "$PLAN_PY" agent-view "$(viewer_url)" "$SHOWN"); AV=$?
