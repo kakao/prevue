@@ -1,0 +1,1 @@
+{"ok":false,"need":"choose","choose":["resourcesFrom"],"ask":"Which app?","options":[":app",":wear"],"nextCall":{"tool":"warmup","arguments":{"file":"/r/core/src/main/kotlin/A.kt"},"choose":"resourcesFrom","options":[":app",":wear"]}}
