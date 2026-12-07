@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "prevue": {
+      "command": "sh",
+      "args": [
+        "./bin/prevue-mcp"
+      ],
+      "cwd": "."
+    }
+  }
+}

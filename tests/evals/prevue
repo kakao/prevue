@@ -46,7 +46,14 @@ case "$cmd" in setup|warmup)
   fi ;;
 esac
 
-file_of() { for a in "$@"; do case "$a" in -*) ;; *) printf '%s' "$a"; return ;; esac; done; printf '/work/app/src/main/kotlin/Screen.kt'; }
+file_of() {
+  local skip=0 a
+  for a in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$a" in --timeout|--index|--param|--lang) skip=1 ;; -*) ;; *) printf '%s' "$a"; return ;; esac
+  done
+  printf '/work/app/src/main/kotlin/Screen.kt'
+}
 # 사람에게 할 말은 진짜 CLI 와 같은 파일(cli/help/ask)에서 읽는다 — 평가가 실제로 나갈 문장으로 돈다(D-86).
 # say <이름>... 은 문장들을 한 칸 띄워 잇고 JSON 문자열로 낸다. {config} · {root} 자리만 채운다.
 say() {

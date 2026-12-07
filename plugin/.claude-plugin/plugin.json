@@ -13,5 +13,13 @@
     "preview",
     "hot-reload",
     "layoutlib"
-  ]
+  ],
+  "mcpServers": {
+    "prevue": {
+      "command": "sh",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/prevue-mcp"
+      ]
+    }
+  }
 }

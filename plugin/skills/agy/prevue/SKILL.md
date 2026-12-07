@@ -11,11 +11,11 @@ The point is for **the person and the agent to fix the UI while looking at the s
 Save → a new image in about a second with no build, so you can run **the loop of looking and fixing yourself** several times before showing it to the person.
 
 The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this `SKILL.md` (`../../..`).
-**For `show`, `wait` and `status`, call the MCP tools of the `prevue_cli` server instead of the shell.** They take the same inputs and answer exactly like the CLI commands, without agy's slow review of a sandbox bypass. Pass absolute paths. `status`, a `wait` without files, and a `show` of an FQN also need `project` — the absolute path of the project directory.
+**For `show`, `wait` and `status`, call the MCP tools of the `prevue_prevue` server instead of the shell.** They take the same inputs and answer exactly like the CLI commands, without agy's slow review of a sandbox bypass. Pass absolute paths. `status`, a `wait` without files, and a `show` of an FQN also need `project` — the absolute path of the project directory.
 
 **Run every other `prevue` command in the shell, outside the sandbox from the start** (bypass the sandbox) — `setup`, `warmup`, `start` and the rest. The agy sandbox blocks `~/.prevue`, `~/.gradle` and localhost, so no `prevue` command works inside it. If a response has `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts.
 
-If this session has no `prevue_cli` tools, run those three commands in the shell outside the sandbox too. If a call is denied, don't work around it with the shell — tell the person to add `mcp(prevue_cli/*)` to agy's Permissions Allow list, and stop.
+If this session has no `prevue_prevue` tools, run those three commands in the shell outside the sandbox too. If a call is denied, don't work around it with the shell — tell the person to add `mcp(prevue_prevue/*)` to agy's Permissions Allow list, and stop.
 
 **The CLI explains its commands and response fields** — `prevue --help` gives the command list and exit codes, `prevue <command> --help` gives that command's arguments and response.
 It answers right away without the daemon, so when you don't know something, run it first. This skill only holds the order of steps and the rules for asking the person.

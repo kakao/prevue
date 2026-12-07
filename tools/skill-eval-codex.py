@@ -60,7 +60,11 @@ def assemble(src=ROOT):
                                 "category": "Developer Tools"}]}, f, ensure_ascii=False, indent=1)
     # 플러그인은 plugin/ 에 있다(D-123). 그 전 판의 체크아웃은 루트가 곧 플러그인이다
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
-    shutil.copy(os.path.join(product, ".codex-plugin", "plugin.json"), os.path.join(plugin, ".codex-plugin", "plugin.json"))
+    with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
+        manifest = json.load(f)
+    manifest.pop("mcpServers", None)
+    with open(os.path.join(plugin, ".codex-plugin", "plugin.json"), "w") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
     # 스킬은 복사한 매니페스트의 skills 경로에서 그 자리로 옮긴다 — 판마다 자리가 다르다(D-138 전은 codex/skills/)
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:
         skills = os.path.normpath(json.load(f)["skills"])
