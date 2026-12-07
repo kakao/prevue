@@ -440,7 +440,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .cstage.clip::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-48); pointer-events: none;
                       background: linear-gradient(transparent, var(--surface)); }
 .card.cursor .cstage { outline-color: var(--focus-ring); }
-.cstage img { display: block; max-width: 100%; height: auto; cursor: crosshair; opacity: 0; transition: opacity var(--duration-medium1) var(--easing-decelerate); }
+.cstage img { display: block; max-width: 100%; height: auto; cursor: crosshair; opacity: 0; transition: opacity var(--duration-medium1) var(--easing-decelerate), filter var(--duration-medium2) var(--easing-standard); }
 .cstage img.in { opacity: 1; }
 .cstage img.ghost, .stage img.ghost { position: absolute; pointer-events: none; transition: opacity var(--duration-medium2) var(--easing-standard); }
 .card.stale .cstage img.in { opacity: .4; }
@@ -630,7 +630,7 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .stage { position: relative; line-height: 0; background: var(--surface-container);
          box-shadow: 0 0 0 calc(1px / var(--z, 1)) var(--outline-variant); max-width: 100%; min-width: 120px; min-height: 60px;
          transition: background-color var(--duration-medium2) var(--easing-standard); }
-.stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(var(--stage-max-h, 70vh) - 2px); }
+.stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(var(--stage-max-h, 70vh) - 2px); transition: opacity var(--duration-medium2) var(--easing-standard), filter var(--duration-medium2) var(--easing-standard); }
 .stage { transform-origin: 0 0; }
 .stage.zoom-anim { transition: transform var(--duration-medium1) var(--easing-standard), background-color var(--duration-medium2) var(--easing-standard); }
 .stage.grab { cursor: grab !important; }
