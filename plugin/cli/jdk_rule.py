@@ -55,11 +55,13 @@ def parse_daemons(ps_text, gradle_version=None):
 
 # 빌드 줄은 고정 문구로 먼저 찾고 그 줄 머리의 시각을 읽는다 — 줄마다 정규식을 걸면 수 MB 로그 하나에 수십 ms 다(실측 8배).
 BUILD_COMMAND = re.compile(r"Received command: Build\{[^\n]*?currentDir=([^,}\n]+)")
-LINE_TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\S*[^\S\n]")
+LINE_TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d{4}|Z)?\S*[^\S\n]")
 CONTEXT_HOME = re.compile(r"DefaultDaemonContext\[[^\]]*?javaHome=([^,\]]+)")
 
 
-def _epoch(stamp):
+def _epoch(stamp, offset=None):
+    if offset:
+        return datetime.datetime.strptime(stamp + offset, "%Y-%m-%dT%H:%M:%S%z").timestamp()
     return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S").timestamp()
 
 
@@ -73,7 +75,7 @@ def repo_build_times(log_text, repo):
             continue
         t = LINE_TIME.match(log_text, log_text.rfind("\n", 0, m.start()) + 1)
         if t and t.end() <= m.start():
-            out.append(_epoch(t.group(1)))
+            out.append(_epoch(*t.groups()))
     return out
 
 
@@ -84,7 +86,7 @@ def started_after(path, when):
             t = LINE_TIME.match(f.read(64))
     except OSError:
         return False
-    return bool(t) and _epoch(t.group(1)) > when
+    return bool(t) and _epoch(*t.groups()) > when
 
 
 def last_repo_build(log_text, repo, before=None):

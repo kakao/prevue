@@ -83,6 +83,14 @@ describe('shot', () => {
     expect(String(m.shade(true, 12)(1).clipPath)).toBe('inset(-12px -12px -12px -12px)');
     expect(String(m.shade(false, 12)(0).clipPath)).toBe('inset(-12px -12px -12px -12px)');
   });
+
+  it('그림 아래 이름표는 날아오는 그림의 아래 모서리를 따라간다', () => {
+    const cap = { left: 450, top: 490, width: 100, height: 16 };
+    expect(translateOf(m.under(cap)(0).transform)).toEqual([-305, -145]);
+    expect(cap.left - 305).toBe(src.left + 50 * m.scale);
+    expect(cap.top - 145).toBe(src.top + src.height + 10 * m.scale);
+    expect(String(m.under(cap)(1).transform)).toBe('translate(0px, 0px) scale(1)');
+  });
 });
 
 describe('words', () => {

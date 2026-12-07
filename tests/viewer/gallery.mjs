@@ -283,6 +283,20 @@ try {
   await key('Escape');
   await until(sheetGone);
 
+  await click('#galleryView .gcard-slot:nth-child(5) .gcard-hit');
+  await until(`document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]').length===3`);
+  const capsRide = await evaluate(`(()=>{const as=document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)),end=as[0].effect.getComputedTiming().endTime,R=e=>e.getBoundingClientRect(),out=[];as.forEach(a=>a.pause());
+    const fly=[...document.querySelector('.gsheet-fly').children],shots=fly.filter(e=>e.dataset.kind==='shot'),caps=fly.filter(e=>e.dataset.kind==='cap');
+    const above=caps.every(c=>fly.indexOf(c)>Math.max(...shots.map(s=>fly.indexOf(s))));
+    const at=k=>{as.forEach(a=>{a.currentTime=end*k/40});return caps.map((c,i)=>{const r=R(c),f=R(shots[i].querySelector('.gsheet-fly-frame'));return {o:+getComputedStyle(c).opacity,gap:r.top-f.bottom,z:new DOMMatrix(getComputedStyle(c).transform).a,mid:r.left+r.width/2,f}})};
+    const rest=at(40);
+    for(let k=0;k<40;k++)at(k).forEach((c,i)=>{if(c.o>.02&&(Math.abs(c.gap-rest[i].gap*c.z)>1.5||c.mid<c.f.left||c.mid>c.f.right))out.push([k,i,Math.round(c.gap),+c.z.toFixed(2)])});
+    as.forEach(a=>a.play());return [caps.length,shots.length,document.querySelectorAll('.gsheet .gsheet-cap').length,above,out]})()`);
+  ok(capsRide[0] > 0 && capsRide[0] === capsRide[1] && capsRide[0] === capsRide[2] && capsRide[3] && capsRide[4].length === 0, `가로 그림 시트가 열리는 동안 이름표는 날아오는 자기 그림 바로 아래를 그림과 같은 배율로 따라가고, 그림 복사본 위에 놓인다 ${JSON.stringify(capsRide)}`);
+  await until(sheetReady);
+  await key('Escape');
+  await until(sheetGone);
+
   const openedBeforeClosing = opened.length;
   await click('#galleryView .gcard-slot:nth-child(3) .gcard-hit');
   await until(sheetReady);
