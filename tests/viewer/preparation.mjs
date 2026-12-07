@@ -70,14 +70,14 @@ try {
   await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);
   await pause(250);
   await check(`document.querySelector('#preparation').dataset.screen==='loading'`, '이미지 디코드 전에는 첫 렌더 단계 유지');
-  await evaluate(`window.headlineTop=document.querySelector('#headline').getBoundingClientRect().top`);
+  await evaluate(`window.headlineAt=()=>{const e=document.querySelector('#headline');e.getAnimations().forEach(a=>a.finish());return e.getBoundingClientRect().top};window.headlineTop=headlineAt()`);
   hold = false;
   await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
   await drawn();
   await check(`!document.body.classList.contains('preparing') && !document.querySelector('body>main').inert`, '렌더가 준비되면 보드 조작은 연출 대기 없이 활성화');
   await check(`(()=>{const i=document.querySelector('#preparation .preview');return i.src===document.querySelector('.card[data-i="'+i.dataset.index+'"] .cstage img').src})()`, '완료 이미지와 도착 카드가 같은 실제 PNG');
   await check(`(()=>{const cards=[...document.querySelectorAll('.card .cstage')].map(stage=>({stage,r:stage.getBoundingClientRect()}));const x=(Math.min(...cards.map(c=>c.r.left))+Math.max(...cards.map(c=>c.r.right)))/2,y=(Math.min(...cards.map(c=>c.r.top))+Math.max(...cards.map(c=>c.r.bottom)))/2;cards.sort((a,b)=>Math.hypot(a.r.x+a.r.width/2-x,a.r.y+a.r.height/2-y)-Math.hypot(b.r.x+b.r.width/2-x,b.r.y+b.r.height/2-y));return cards[0].stage.closest('.card').dataset.i===document.querySelector('#preparation .preview').dataset.index})()`, '화면 아래까지 포함한 보드 전체의 중앙 카드 선택');
-  await check(`Math.abs(document.querySelector('#headline').getBoundingClientRect().top-headlineTop)<1`, '그림이 맺혀도 제목 자리가 그대로');
+  await check(`Math.abs(headlineAt()-headlineTop)<1`, '그림이 맺혀도 제목 자리가 그대로');
   await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 680, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await until(`document.querySelector('#preparation')?.dataset.theme==='dark'`);
@@ -104,7 +104,7 @@ try {
   await evaluate(`document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`); await done();
   console.log(`통과 ${++checked}: 클릭 즉시 보드 진입`);
   await evaluate(`import('/js/preparation-scene.js').then(m=>{window.scene=m.createScene({file:'Geometry.kt',started:Date.now(),phase:'project'})})`);
-  await evaluate(`window.tops=[];window.top_=()=>tops.push(scene.host.querySelector('#headline').getBoundingClientRect().top);top_();scene.setPhase('environment');top_()`);
+  await evaluate(`window.tops=[];window.top_=()=>{const e=scene.host.querySelector('#headline');e.getAnimations().forEach(a=>a.finish());return tops.push(e.getBoundingClientRect().top)};top_();scene.setPhase('environment');top_()`);
   await check(`(()=>{const h=scene.host;return !('form' in h.dataset) && [...h.querySelectorAll('.prep-bones i')].filter(i=>i.dataset.off==='false').length===4})()`, '환경 단계는 형태를 모르는 중립 골격');
   for (const [width, height, form, flat] of [[360, 780, 'phone', false], [1280, 800, 'tablet', false], [891, 411, 'landscape', false], [200, 230, 'component', false], [150, 48, 'component', true], [400, 56, 'component', true]]) {
     await evaluate(`scene.setPhase('render');scene.fit(${width},${height});top_()`);
@@ -119,7 +119,7 @@ try {
   await until(`scene.host.dataset.reduced==='true'`);
   await check(`(()=>{const h=scene.host,bone=[...h.querySelectorAll('.prep-bones i')].find(i=>i.dataset.off==='false');return h.dataset.reduced==='true' && getComputedStyle(h.querySelector('.prep-shine')).animationName==='none' && getComputedStyle(bone).animationName==='prep-pulse' && getComputedStyle(h.querySelector('.prep-frame')).transitionProperty==='border-radius' && !h.querySelector('#headline').getAnimations().length})()`, '모션 줄이기는 쉬머 대신 제자리 맥박 · 자람과 제목 이동 생략');
   await evaluate(`scene.fail('프로젝트 빌드 실패')`);
-  await check(`scene.host.dataset.screen==='failure' && scene.host.querySelector('#detail').textContent.includes('빌드 실패') && !scene.host.querySelector('.failure-help').hidden && !scene.host.querySelector('button') && scene.host.querySelector('.prep-pill').hidden && Math.abs(scene.host.querySelector('#headline').getBoundingClientRect().top-tops[0])<1`, '실패 원인과 요청 문구만 표시하고 재시도 버튼 없음 · 캡슐이 걷히고 제목 자리는 그대로');
+  await check(`scene.host.dataset.screen==='failure' && scene.host.querySelector('#detail').textContent.includes('빌드 실패') && !scene.host.querySelector('.failure-help').hidden && !scene.host.querySelector('button') && scene.host.querySelector('.prep-pill').hidden && top_() && Math.abs(tops.at(-1)-tops[0])<1`, '실패 원인과 요청 문구만 표시하고 재시도 버튼 없음 · 캡슐이 걷히고 제목 자리는 그대로');
   await evaluate(`scene.destroy()`);
   await navigate(); await drawn();
   await check(`document.querySelector('#preparation').dataset.reduced==='true'`, '실제 렌더 전환도 모션 줄이기 적용');
