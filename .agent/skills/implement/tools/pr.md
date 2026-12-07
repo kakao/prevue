@@ -42,9 +42,9 @@ develop이 앞서 충돌하면 `git merge origin/develop`으로 따라가고 "�
 
 ## CI
 
-- **기다린다** — `python3 tools/ci_wait.py <N>`. 충돌 확인 → PR head와 브랜치 head 대조 → head의 run 찾기 → run이 끝날 때까지 대기 → 필수 체크(`CI result`) 판정을 한 번에 하고, 종료 코드로 갈린다. 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 덧붙이면 끝 명령의 종료 코드가 찍힌다. `gh pr checks --watch`로 직접 기다리지 않는다 — `CI result`가 생기기 전이면 "no required checks reported"로 곧바로 끝난다.
+- **기다린다** — `python3 tools/ci_wait.py <N>`. PR head와 브랜치 head 대조 → head의 run 찾기 → run이 끝날 때까지 대기 → 필수 체크(`CI result`) 판정을 한 번에 하고, 기다리는 내내(run 대기 · `--until-approved`의 approve 대기 포함) develop과의 충돌을 본다. 종료 코드로 갈린다. 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 덧붙이면 끝 명령의 종료 코드가 찍힌다. `gh pr checks --watch`로 직접 기다리지 않는다 — `CI result`가 생기기 전이면 "no required checks reported"로 곧바로 끝난다.
 - **0 초록이면** PR 본문의 "확인한 것"에 스크립트가 찍은 CI 링크를 채운다. 머지는 `SKILL.md` "승인"대로 사람의 approve를 받은 뒤에만 한다.
-- **2 충돌이면** develop과 충돌해 `pull_request` CI가 아예 뜨지 않은 것이다 — 위 "develop 따라가기"대로 병합 · 검증 · 푸시하고 다시 기다린다. 병합으로 충돌을 풀 수 없으면 멈춰 보고한다.
+- **2 충돌이면** develop과 충돌해 `pull_request` CI가 뜨지 않는다(기다리기 전이든 run · approve를 기다리는 중이든 같다) — 위 "develop 따라가기"대로 병합 · 검증 · 푸시하고 다시 기다린다. 병합으로 충돌을 풀 수 없으면 멈춰 보고한다.
 - **1 실패면** 스크립트가 찍은 실패 job · 스텝 · 오류 앞 로그를 읽는다. 실패한 job은 run을 취소하므로 원인 job도 결론이 `cancelled`일 수 있다 — 스크립트가 처음 실패한 스텝의 job을 원인으로 먼저 찍고, "취소만 당함" 줄의 job은 원인이 아니다.
   - **외부 다운로드 일시 실패이고 attempt가 1이면 한 번 다시 돌린다** — 의존성 · 툴체인을 받다가 난 HTTP 429 · 5xx · 연결 타임아웃이다. `gh run rerun <run id>`(전체 — fail-fast가 취소한 job까지 다시 돌아야 한다) 뒤 다시 기다리고, PR 본문 "확인한 것"에 재실행했다고 적는다. attempt가 2 이상이면 다시 돌리지 않는다. 워크플로의 Gradle 스텝은 이미 같은 실패를 한 번 스스로 다시 돌므로(`tools/ci-retry.sh`), 여기까지 온 것은 그 재시도도 실패한 경우다.
   - **그 밖에는 원인을 분석해 이 PR 탓인지 PR 밖인지 가른다** — 테스트 · 빌드 자체의 실패는 불안정해 보여도 다시 돌리지 않는다. 근거는 둘이다. 같은 job · 스텝이 같은 오류로 develop을 향한 다른 PR의 최근 run에서도 실패하는지(`gh run list --workflow ci.yml --event pull_request`에서 이 PR 브랜치의 run은 빼고 본다 — CI는 develop 푸시로 돌지 않는다. 로컬에서 도는 스텝이면 `origin/develop`에서 재현해 봐도 된다), 실패 지점(오류가 가리키는 파일 · 테스트 · 동작)이 이 PR이 바꾼 것인지(`git diff --name-only $(git merge-base origin/develop HEAD)..HEAD`). 로그가 더 필요하면 `gh run view <run id> --log-failed`를 읽는다. 다른 PR · develop에서도 같게 실패하거나 실패 지점이 이 PR과 닿지 않으면 PR 밖이다(develop이 이미 깨짐 · 불안정한 테스트 · 러너 환경). 근거가 서로 어긋나거나 모자라 가려지지 않으면 PR 밖으로 본다.

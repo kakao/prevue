@@ -10,8 +10,8 @@
           --until-approved 이면 0 대신: 5 head 에 approve 가 있다 · 6 머지됐다 · 7 닫혔다 · 8 변경 요청이 있다
 
 왜 스크립트인가: `gh pr checks --required --watch` 는 CI result 가 생기기 전이면 "no required checks reported"로
-곧바로 끝나고, 충돌한 PR 은 pull_request CI 가 아예 뜨지 않는다. 그래서 충돌 확인 → head 의 run 찾기 → run 이
-끝날 때까지 watch → 필수 체크 판정 → 실패 로그 요지를 여기서 묶는다. 로그는 jobs 로그 API 로 원인 job 만 받아 첫
+곧바로 끝나고, 충돌한 PR 은 pull_request CI 가 아예 뜨지 않는다. 그래서 head 의 run 찾기 → run 이 끝날 때까지
+폴링 → 필수 체크 판정 → 실패 로그 요지를 여기서 묶고, 기다리는 내내(run 대기 · approve 대기 포함) 충돌을 본다. 로그는 jobs 로그 API 로 원인 job 만 받아 첫
 ##[error] 앞부분을 자른다 — `--log-failed` 는 실패 job 전부(실패를 옮기기만 하는 CI result 포함)를 한 덩어리로
 쏟아 원인 job 이 섞인다. 실패한 job 은 run 을 취소하므로 결론이 cancelled 여도 처음 막힌 스텝이 failure 인 job 을
 원인으로 본다. GitHub API 한도(403)는 재설정 시각까지 기다렸다 같은 호출을 다시 한다. 일시 실패인지 · 다시 돌릴지는 부른 쪽이 판단한다 — 여기서 재실행하지 않는다.
@@ -201,12 +201,9 @@ def required_check(pr):
     return next((c for c in checks if c["name"] == REQUIRED), None)
 
 
-def watch_run(run, poll):
-    while True:
-        gh("run", "watch", str(run), "--compact", "--exit-status", "--interval", str(max(3, round(poll))), check=False)
-        if gh_json("run", "view", str(run), "--json", "status")["status"] == "completed":
-            return
-        print(f"run {run} 이 아직 돈다 — 다시 기다린다.", flush=True)
+def watch_run(pr, run, poll):
+    while gh_json("run", "view", str(run), "--json", "status")["status"] != "completed":
+        pr_state(pr, poll)
         time.sleep(poll)
 
 
@@ -232,7 +229,7 @@ def wait(pr, timeout, poll):
             print(f"run 없음 — {timeout}초 안에 head {sha[:8]} 의 {WORKFLOW} run 이 생기지 않았다.")
             return 3
         print(f"기다림 — head {sha[:8]} · run {run}", flush=True)
-        watch_run(run, poll)
+        watch_run(pr, run, poll)
         verdict = await_verdict(pr, sha, run, timeout, poll)
         if verdict is None or settled_head(pr, poll) != sha:
             print("head 가 바뀌었다 — 새 head 의 run 을 다시 기다린다.", flush=True)
@@ -265,7 +262,7 @@ REVIEW_MESSAGES = {5: "approve — head 에 approve 가 있다. 머지한다.", 
 
 
 def pr_review_view(pr):
-    return gh_json("pr", "view", str(pr), "--json", "state,headRefOid,reviews")
+    return gh_json("pr", "view", str(pr), "--json", "state,mergeable,headRefOid,reviews")
 
 
 def until_approved(pr, timeout, poll):
@@ -277,11 +274,16 @@ def until_approved(pr, timeout, poll):
     if code != 0:
         return code
     print("머지 · approve 를 기다린다", flush=True)
+    conflicts = 0
     while True:
-        verdict = review_verdict(pr_review_view(pr))
+        view = pr_review_view(pr)
+        verdict = review_verdict(view)
         if verdict is not None:
             print(REVIEW_MESSAGES[verdict])
             return verdict
+        conflicts = conflicts + 1 if view.get("mergeable") == "CONFLICTING" else 0
+        if conflicts >= CONFLICT_READS:
+            raise Conflict
         time.sleep(poll)
 
 
