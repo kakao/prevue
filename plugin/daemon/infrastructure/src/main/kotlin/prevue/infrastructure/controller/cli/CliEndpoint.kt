@@ -105,8 +105,10 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun card(ex: HttpExchange) {
         val b = ex.body()
-        val r = boards.drawCard((b["index"] as Number).toInt(), b["force"] == true, b.string("by") ?: "viewer")
-        ex.json(cardCode(r), r.toJson())
+        val index = (b["index"] as Number).toInt()
+        val r = boards.drawCard(index, b["force"] == true, b.string("by") ?: "viewer")
+        val changed = (r as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
+        ex.json(cardCode(r), r.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
     }
 
     private fun cardCode(r: CardResult) = when (r) {

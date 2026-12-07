@@ -4,6 +4,7 @@
     "board": {
       "cards": [
         {
+          "changed": "boolean",
           "failure": "null",
           "fqn": "string",
           "gen": "number",
@@ -26,6 +27,7 @@
           "rendered": "boolean",
           "stale": "boolean",
           "taskMs": "null|number",
+          "thumb": "null|string",
           "tree": "null|string",
           "treeUrl": "null|string",
           "width": "null|number"
@@ -73,6 +75,7 @@
     "status": "string",
     "tab": "string",
     "taskMs": "number",
+    "thumb": "string",
     "totalMs": "number",
     "tree": "string",
     "treeUrl": "string",
@@ -93,6 +96,7 @@
       "methodParams": []
     },
     "image": "<repo>/out/Card0-0.png",
+    "thumb": "<repo>/out/Card0-0.png",
     "tree": "<repo>/out/Card0-0.viewinfo.json",
     "width": 100,
     "height": 100,
@@ -136,10 +140,12 @@
           "imageUrl": "/Card0-0.png?t=<t>",
           "treeUrl": "/Card0-0.viewinfo.json?t=<t>",
           "image": "<repo>/out/Card0-0.png",
+          "thumb": "<repo>/out/Card0-0.png",
           "tree": "<repo>/out/Card0-0.viewinfo.json",
           "taskMs": 0,
           "renderMs": 0,
-          "phases": {}
+          "phases": {},
+          "changed": true
         },
         {
           "index": 1,
@@ -161,10 +167,12 @@
           "imageUrl": null,
           "treeUrl": null,
           "image": null,
+          "thumb": null,
           "tree": null,
           "taskMs": null,
           "renderMs": null,
-          "phases": null
+          "phases": null,
+          "changed": true
         }
       ]
     },

@@ -1,0 +1,1 @@
+{"ok":false,"missing":["toolchain","dump","daemon"],"ask":"Shall I go ahead?","nextCall":{"tool":"setup","arguments":{"project":"/r"}},"thenCall":{"tool":"warmup","arguments":{"file":"/r/app/src/main/kotlin/A.kt"}}}

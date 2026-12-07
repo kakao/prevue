@@ -4,12 +4,14 @@
     "failure": "string",
     "message": "string",
     "ok": "boolean",
+    "outcome": "string",
     "stale": {},
     "tab": "string",
     "waitedMs": "number"
   },
   "example": {
     "ok": false,
+    "outcome": "TimedOut",
     "failure": "TIMEOUT",
     "message": "<took> 안에 컴파일이 이 저장을 읽지 않았다 — 저장이 감시에 안 잡혔으면 reload 한다",
     "waitedMs": 0,

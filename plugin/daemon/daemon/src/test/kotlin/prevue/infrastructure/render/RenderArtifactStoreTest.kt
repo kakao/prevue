@@ -15,7 +15,7 @@ import prevue.daemon.fake.realDispatchers
 class RenderArtifactStoreTest {
     @TempDir lateinit var directory: Path
 
-    private fun image(color: Color) = BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB).apply {
+    private fun image(color: Color, width: Int = 8, height: Int = 8) = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB).apply {
         createGraphics().let { g -> try { g.color = color; g.fillRect(0, 0, width, height) } finally { g.dispose() } }
     }
 
@@ -64,7 +64,7 @@ class RenderArtifactStoreTest {
     @Test fun `쓰기 단계를 쓰기의 결과로 돌려준다`() = runBlocking {
         RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
             val phases = store.write("card", image(Color.RED), emptyMap(), false).await()
-            assertEquals(setOf("writeQueueMs", "pngMs", "jsonMs", "pruneMs"), phases.keys)
+            assertEquals(setOf("writeQueueMs", "pngMs", "thumbMs", "jsonMs", "pruneMs"), phases.keys)
         }
     }
 
@@ -77,9 +77,50 @@ class RenderArtifactStoreTest {
         assertThrows(Exception::class.java) { store.write("late", image(Color.RED), emptyMap(), false) }
     }
 
-    // NFR-10.
     @Test fun `산출물 상한 기본은 64MB다`() {
         assertEquals(64, outMaxMb(null))
         assertEquals(8, outMaxMb("8"))
+    }
+
+    @Test fun `720px보다 넓은 그림은 폭 720 축소 그림을 함께 쓰고 좁아지면 지운다`() = runBlocking {
+        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
+            store.write("card", image(Color.RED, 1440, 3000), emptyMap(), false).await()
+            val thumb = ImageIO.read(store.thumbFile("card"))
+            assertEquals(720, thumb.width)
+            assertEquals(1500, thumb.height)
+            assertEquals(Color.RED.rgb, thumb.getRGB(360, 750))
+            store.write("card", image(Color.BLUE, 600, 900), emptyMap(), false).await()
+            assertFalse(store.thumbFile("card").exists())
+        }
+    }
+
+    @Test fun `실패하면 축소 그림도 지운다`() = runBlocking {
+        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
+            store.write("card", image(Color.RED, 1000, 1000), emptyMap(), false).await()
+            store.write("card", null, mapOf("failure" to "EXCEPTION"), true).await()
+            assertFalse(store.thumbFile("card").exists())
+        }
+    }
+
+    @Test fun `그림을 옮겨 쓰면 축소 그림도 옮긴다`() = runBlocking {
+        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
+            store.write("from", image(Color.RED, 1000, 1000), emptyMap(), false).await()
+            store.copyImage("from", "to").await()
+            assertEquals(720, ImageIO.read(store.thumbFile("to")).width)
+            store.write("small", image(Color.BLUE), emptyMap(), false).await()
+            store.copyImage("small", "to").await()
+            assertFalse(store.thumbFile("to").exists())
+        }
+    }
+
+    @Test fun `보호한 프리뷰의 축소 그림은 원본과 함께 남는다`() = runBlocking {
+        RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
+            store.maxBytes = 0
+            store.protect { setOf("keep") }
+            store.write("keep", image(Color.RED, 1000, 1000), emptyMap(), false).await()
+            store.write("drop", image(Color.BLUE, 1000, 1000), emptyMap(), false).await()
+            assertTrue(store.thumbFile("keep").isFile)
+            assertFalse(store.thumbFile("drop").exists())
+        }
     }
 }

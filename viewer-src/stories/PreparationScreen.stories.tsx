@@ -3,7 +3,7 @@ import '../static/style.css';
 import { PreviewBoard } from '../src/components/PreviewBoard';
 import { useMessages } from '../src/messages';
 import { pearlBoard } from './pearl';
-import { SceneStory, type SceneArgs } from './preparation';
+import { LandingStory, SceneStory, type SceneArgs } from './preparation';
 
 const meta = {
   title: '준비/PreparationScreen',
@@ -12,8 +12,11 @@ const meta = {
 } satisfies Meta<SceneArgs>;
 export default meta;
 type Story = StoryObj<SceneArgs>;
-export const Slow: Story = { render: ({ form }) => <SceneStory tempo="slow" form={form} file={pearlBoard.file} /> };
-export const Fast: Story = { render: ({ form }) => <SceneStory tempo="fast" form={form} file={pearlBoard.file} /> };
+export const Slow: Story = { parameters: { layout: 'fullscreen' }, render: ({ form }) => <LandingStory tempo="slow" form={form} /> };
+export const Fast: Story = { parameters: { layout: 'fullscreen' }, render: ({ form }) => <LandingStory tempo="fast" form={form} /> };
+export const Demo: Story = { parameters: { layout: 'fullscreen' }, render: ({ form }) => <LandingStory tempo="demo" form={form} /> };
+export const Tablet: Story = { parameters: { layout: 'fullscreen' }, args: { form: 'tablet' }, render: ({ form }) => <LandingStory tempo="demo" form={form} /> };
+export const ReducedMotion: Story = { parameters: { layout: 'fullscreen' }, render: ({ form }) => <LandingStory tempo="demo" form={form} reduced /> };
 export const NoFile: Story = { render: () => <SceneStory phase="environment" /> };
 export const Arrived: Story = { render: ({ form }) => <><PreviewBoard board={pearlBoard} screen="board" /><SceneStory phase="drawn" form={form} file={pearlBoard.file} /></> };
 function Stopped() { const { phrase } = useMessages(); return <SceneStory phase="environment" file={pearlBoard.file} failure={phrase('prep.stopped')} />; }

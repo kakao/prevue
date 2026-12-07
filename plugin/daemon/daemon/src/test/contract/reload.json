@@ -34,6 +34,7 @@
     "stale": {},
     "status": "string",
     "taskMs": "number",
+    "thumb": "string",
     "totalMs": "number",
     "tree": "string",
     "treeUrl": "string",
@@ -54,6 +55,7 @@
       "methodParams": []
     },
     "image": "<repo>/out/Card0-0.png",
+    "thumb": "<repo>/out/Card0-0.png",
     "tree": "<repo>/out/Card0-0.viewinfo.json",
     "width": 100,
     "height": 100,
