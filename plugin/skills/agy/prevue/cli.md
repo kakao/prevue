@@ -14,7 +14,7 @@ The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is
 - **Don't pass a port, and leave out `project`.** `prevue` finds the repository and preview server from the file path in its arguments. If a command that takes no file (`status` · `board` · `touch`) refuses because it can't tell which repository you mean, run a command that takes a file (`prevue show <file>`) once, or run it from inside that repository.
 - **Images aren't inline here.** If you need to see one, read the card's `image` PNG — only the relevant cards.
 - If `next` is `xcode-select --install` (there is no `nextCall`), an install window opens and **the person finishes the install in that window** — say "tell me when the install is done" and wait. If the command fails, don't work around it; ask them to run it in a terminal themselves
-- **If a response has `mcpAllow`, carry on — and at the end of your reply, pass its `say` on once** (in the user's language, per "Talking to the user"). It tells the person how to let the next session use the Prevue tools.
+- **If a response has `mcpAllow`, carry on — and at the end of your reply, pass its `say` on once** (in the user's language, per "Talking to the user"). It tells the person how to get the Prevue tools back.
 
 ## agy sandbox
 

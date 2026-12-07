@@ -22,7 +22,7 @@ Prevue comes with the MCP server `prevue_prevue`; its tools are named after the 
 - **When you don't know an argument or a response field, call `help`** (`topic` is the command; `failures` explains failure values). Don't guess, and don't dig through scripts or logs.
 - **If a call is denied or waits for permission, ask the person to allow the Prevue tools, and stop.** Don't work around it with the shell or another tool.
   The person adds `mcp(prevue_prevue/*)` to the Allow list in Antigravity's Permissions settings.
-- **If a tool call fails to run (an error result instead of a response), show the person its `error` and stop.** Don't retry it as a shell command — once the tools are listed, Prevue doesn't run in the shell in this session.
+- **If a call comes back as an error result instead of a response, read its `error`.** If it is about the arguments (a missing `project`, a path that isn't absolute, an unknown argument), fix them and call again. Otherwise — it couldn't run, or ran out of time — show the person the `error` and stop. Don't retry it as a shell command — once the tools are there, Prevue doesn't run in the shell in this session.
 
 ## Talking to the user
 
