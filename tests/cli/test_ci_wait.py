@@ -118,7 +118,6 @@ class CiWait(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("https://ci/77", out)
 
-    # 지킬 것: CI result 가 생기기 전 "no required checks reported"로 끝나던 대기 — run 이 끝날 때까지 기다린 뒤에 판정한다
     def test_run_이_끝날_때까지_기다린_뒤에_필수_체크를_본다(self):
         self.run_with({"pr view": [{"out": OPEN}], "run list": [{"out": RUN}],
                        "run view": [{"out": {"status": "in_progress"}}, {"out": {"status": "completed"}}],
@@ -239,7 +238,6 @@ class CiWait(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("2차 한도", out)
 
-    # 지킬 것: watch 가 run 이 끝나기 전에 비정상 종료해도 도는 CI 를 "실패"(1)로 보고하지 않는다
     def test_run_이_끝나도_필수_체크가_상한까지_없거나_대기_중이면_실패가_아니라_4(self):
         for checks in ({"code": 1, "err": "no required checks reported"},
                        {"code": 8, "out": [dict(FAIL[0], bucket="pending")]}):
