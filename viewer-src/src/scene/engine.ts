@@ -2,7 +2,7 @@ import { DEVICES } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
 import { BELOW_H, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
-import { paintBar } from "./dock";
+import { dropDraft, paintBar } from "./dock";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
 import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spring, St } from "./types";
@@ -368,7 +368,8 @@ function sendLive(S: Scene) {
   const sel = sizeSel(S, S.draft.w, S.draft.h);
   if (sel === S.liveSent) return;
   S.liveSent = S.slSent = sel;
-  request(S, sel);
+  const sent = S.draft;
+  request(S, sel).then(ok => { if (ok) return; if (S.liveSent === sel) S.liveSent = null; if (!S.dragging && !S.grip && S.draft === sent) dropDraft(S); });
 }
 export function relayout(S: Scene, force = false) {
   S.below = sceneBelow(S.root);

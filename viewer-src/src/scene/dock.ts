@@ -112,6 +112,7 @@ function commit(S: Scene) {
   const { w, h } = S.draft;
   if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h)) { dropDraft(S); return; }
   const sent = S.draft, sel = sizeSel(S, w, h);
+  if (sel === S.liveSent) return;
   S.slSent = S.liveSent = sel;
   request(S, sel).then(ok => { if (!ok && S.draft === sent) dropDraft(S); });
 }
