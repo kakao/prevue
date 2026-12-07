@@ -61,6 +61,13 @@ any_repo_daemons() {  # <저장소 키>
   done
   return 0
 }
+set_log_aside() {
+  [ -s "$LOG" ] || return 0
+  local to f; to="$DAEMON_DIR/daemon-$PORT.$(date -r "$LOG" +%Y%m%d-%H%M%S).log"
+  [ -e "$to" ] && to="${to%.log}-$$.log"
+  mv -f "$LOG" "$to" 2>/dev/null || return 0
+  ls -t "$DAEMON_DIR/daemon-$PORT".*.log 2>/dev/null | tail -n +4 | while IFS= read -r f; do rm -f "$f"; done
+}
 # 데몬이 끝나며 남기는 줄(Main.kt). 로그는 시작마다 새로 쓰고, 자기를 다시 띄우는 데몬(NFR-4)은 이 줄 없이 끝난다 —
 # 그래서 이 줄이 있으면 죽은 것이고, pid 를 보면 새 JVM 이 pid 파일을 고쳐 쓰기 전의 틈을 죽음으로 읽는다.
 log_failure() { grep -E '^\[prevue [0-9:]+\] (데몬 실패|데몬 시작·실행 실패|포트를 열지 못했다)' "$LOG" 2>/dev/null | tail -1; }
@@ -1054,6 +1061,7 @@ except OSError:
     # 렌더 스레드를 잃은 데몬은 같은 자리에 자기를 다시 띄운다(NFR-4) — 새 JVM 이 자기 pid 를 여기 고쳐 쓴다.
     export PREVUE_PID_FILE="$DAEMON_DIR/daemon-$PORT.pid"
     if [ "$FG" = 1 ]; then exec "${RUN[@]}"; fi
+    set_log_aside
     # 에이전트의 셸 도구는 명령이 끝나면 그 프로세스 그룹을 통째로 죽인다 — Codex 에서 `nohup … &` 데몬이
     # 첫 렌더 직후 로그 한 줄 없이 사라졌다(실측 2026-09-23). 새 세션으로 떼어 내 그룹 밖으로 나간다.
     # macOS 에 setsid 가 없어 python 이 setsid 뒤 exec 한다 — 그래서 $! 가 그대로 java 의 pid 다.

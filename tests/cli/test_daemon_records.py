@@ -561,6 +561,75 @@ class Launch(unittest.TestCase):
         self.launched(port)
         self.assertEqual(R.scan(self.daemons, {port}, R.boot_time()), [(port, "daemon")])
 
+    def start_at(self, port, cwd):
+        start = subprocess.Popen([self.cli, "start", "--port", port], cwd=cwd, env=self.env,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(start.wait)
+        self.addCleanup(start.kill)
+        return start, self.launched(port)
+
+    def set_aside(self, port):
+        return sorted(n for n in os.listdir(self.daemons) if n.startswith("daemon-%s." % port) and n.endswith(".log")
+                      and n != "daemon-%s.log" % port)
+
+    def read(self, name):
+        with open(os.path.join(self.daemons, name)) as f:
+            return f.read()
+
+    def test_같은_포트를_다른_저장소가_다시_써도_앞_데몬의_로그가_남는다(self):
+        if R.command_of(os.getpid()) is None:
+            self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
+        with open(self.java, "w") as f:
+            f.write("#!/bin/sh\necho \"띄운 곳 $PWD\"\nexec '%s' -c '%s' \"$0\" \"$@\"\n" % (sys.executable, self.SLEEP))
+        repos = [os.path.realpath(os.path.join(self.home, n)) for n in ("repo-a", "repo-b")]
+        for r in repos:
+            os.makedirs(r)
+        port = str(free_port())
+        start, pid = self.start_at(port, repos[0])
+        os.kill(pid, signal.SIGKILL)
+        start.kill()
+        start.wait()
+        self.start_at(port, repos[1])
+        aside = self.set_aside(port)
+        self.assertEqual(len(aside), 1, aside)
+        self.assertIn("띄운 곳 %s" % repos[0], self.read(aside[0]))
+        self.assertIn("띄운 곳 %s" % repos[1], self.read("daemon-%s.log" % port))
+
+    def test_앞_로그의_실패_줄을_새_데몬의_실패로_읽지_않는다(self):
+        if R.command_of(os.getpid()) is None:
+            self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
+        port = str(free_port())
+        with open(os.path.join(self.daemons, "daemon-%s.log" % port), "w") as f:
+            f.write("[prevue 1:00:00] 데몬 실패: 앞 데몬\n")
+        start, _ = self.start_at(port, self.home)
+        time.sleep(1.5)
+        self.assertIsNone(start.poll(), "뜨는 중인 데몬을 기다린다")
+        self.assertNotIn("데몬 실패", self.read("daemon-%s.log" % port))
+        self.assertIn("데몬 실패: 앞 데몬", self.read(self.set_aside(port)[0]))
+
+    def test_옮긴_로그는_포트마다_최근_셋만_남고_다른_포트의_것은_그대로다(self):
+        if R.command_of(os.getpid()) is None:
+            self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
+        port = str(free_port())
+        other = port + "1"
+        now = time.time()
+
+        def put(name, age):
+            path = os.path.join(self.daemons, name)
+            with open(path, "w") as f:
+                f.write(name)
+            os.utime(path, (now - age, now - age))
+
+        for i, age in enumerate((400, 300, 200, 100)):
+            put("daemon-%s.2026010%d-000000.log" % (port, i + 1), age)
+            put("daemon-%s.2026010%d-000000.log" % (other, i + 1), age)
+        put("daemon-%s.log" % port, 50)
+        self.start_at(port, self.home)
+        aside = self.set_aside(port)
+        self.assertEqual(sorted(self.read(n) for n in aside),
+                         sorted(["daemon-%s.log" % port, "daemon-%s.20260104-000000.log" % port, "daemon-%s.20260103-000000.log" % port]))
+        self.assertEqual(len(self.set_aside(other)), 4)
+
     def test_java_가_없으면_start_는_데몬을_띄우지_않고_JDK_를_말한다(self):
         port = str(free_port())
         env = dict(self.env, PREVUE_JDK=os.path.join(self.home, "no-jdk"))
