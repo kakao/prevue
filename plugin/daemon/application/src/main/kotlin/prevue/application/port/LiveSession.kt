@@ -18,6 +18,7 @@ interface LiveSession {
     fun type(text: String): String?
     fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean
     fun tick(forceImage: Boolean = false, stepMs: Long? = null): Frame
+    fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean
     suspend fun look(semantics: Boolean = false): Look
     fun lists(): List<ListState>
     fun semantics(): List<SemanticNode>

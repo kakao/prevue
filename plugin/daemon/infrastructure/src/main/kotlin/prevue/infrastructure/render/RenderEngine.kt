@@ -262,7 +262,7 @@ internal class RenderEngine(
     }
 
     private inner class Handle(private val session: LayoutlibSession?, override val opened: RenderOutput) : SessionPort {
-        override val preview: PreviewSpec get() = opened.preview
+        override val preview: PreviewSpec get() = session?.preview ?: opened.preview
 
         private fun l(): LayoutlibSession = session?.takeIf { it === live } ?: error(lostThread?.text ?: CLOSED)
 
@@ -312,6 +312,8 @@ internal class RenderEngine(
         }
 
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame = l().frame(forceImage, ripples, stepMs)
+
+        override fun resize(p: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(p, widthDp, heightDp)
 
         override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput {
             val l = l()

@@ -31,6 +31,7 @@ import prevue.application.domain.rule.ScrollPassed
 import prevue.application.domain.rule.ScrollReport
 import prevue.application.domain.rule.ScrollUntil
 import prevue.application.domain.rule.Scrolling
+import prevue.application.domain.rule.SessionResize
 import prevue.application.port.LiveSession
 import prevue.application.port.SourceFileRepository
 
@@ -161,19 +162,25 @@ class Live(
         live.finish(ed, engine.rerender(p), null, t, by).also { ed.update { it.copy(current = p) } }
     }
 
-    suspend fun resize(size: ScreenSize, by: String): ShowResult? = ws.exclusive { ed -> overrideWithin(ed, by, size = size) }
+    suspend fun resize(size: ScreenSize, by: String, settle: Boolean = true): ShowResult? =
+        ws.exclusive { ed -> overrideWithin(ed, by, size = size, settle = settle) }
 
     suspend fun setSystemUi(systemUi: SystemUi, by: String): ShowResult? = ws.exclusive { ed -> overrideWithin(ed, by, systemUi = systemUi) }
 
     suspend fun overrideWithin(
         ed: WorkspaceEditor, by: String, size: ScreenSize? = null, systemUi: SystemUi? = null, edgeToEdge: EdgeToEdge? = null,
+        settle: Boolean = true,
     ): ShowResult? {
         val now = ws.now.cardOverride
         if (now == null && CardOverride.isDefault(size, systemUi, edgeToEdge)) return null
         val target = overrideTarget()
         val next = ws.now.adjustedOverride(target.previewId, size, systemUi, edgeToEdge)
         if (next == now) return null
+        val before = ws.now.sized(target)
         ed.update { it.copy(cardOverride = next) }
+        val after = ws.now.sized(target)
+        val dp = SessionResize.between(before, after)
+        if (dp != null && ws.now.current == before && engine.resize(after, dp.widthDp, dp.heightDp)) return live.resized(ed, after, by, settle)
         val sameBars = (next?.edgeToEdge ?: EdgeToEdge.AUTO) == (now?.edgeToEdge ?: EdgeToEdge.AUTO) &&
             (next?.systemUi ?: SystemUi.ANNOTATED) == (now?.systemUi ?: SystemUi.ANNOTATED)
         return live.show(ed, target, by, LiveShot.Draw(keepPostures = sameBars, attach = true))

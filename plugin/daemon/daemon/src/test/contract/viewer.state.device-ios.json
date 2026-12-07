@@ -172,7 +172,6 @@
             "landscape": "boolean",
             "name": "string",
             "orientation": "string",
-            "preset": "string",
             "widthDp": "number",
             "widthPx": "number"
           }
@@ -517,137 +516,206 @@
         {
           "size": {
             "kind": "device",
-            "device": "duo",
-            "name": "iPhone Duo",
+            "device": "s26",
+            "name": "Galaxy S26",
             "folded": false,
             "landscape": false,
-            "widthDp": 951,
-            "heightDp": 669,
-            "hingeDp": 475.5,
+            "widthDp": 360,
+            "heightDp": 780,
+            "hingeDp": null,
             "dpi": 480,
-            "orientation": "landscape-left",
-            "widthPx": 2853,
-            "heightPx": 2007,
+            "orientation": "portrait",
+            "widthPx": 1080,
+            "heightPx": 2340,
             "insetProfile": {
               "safeArea": {
                 "left": 0,
-                "top": 0,
-                "right": 84,
-                "bottom": 34
-              },
-              "measured": null,
-              "evidence": {
-                "source": "safearea.info",
-                "kind": "site",
-                "sourceUrl": "https://safearea.info/iphone-duo.md",
-                "capturedAt": null,
-                "conditions": {
-                  "sdk": "Xcode 27.1",
-                  "scale": "3",
-                  "unit": "pt",
-                  "resolutionPx": "2853x2007",
-                  "orientation": "landscape-left",
-                  "sourceSha256": "c7dcd3399163cc376f9e18212d1c712ca8beda700fc55e7772b82df299ade7a6",
-                  "checkedAt": "2026-11-10",
-                  "splitView": "off",
-                  "innerCamera": "off",
-                  "horizontalToolbar": "off",
-                  "pose": "fully-open"
-                }
-              }
-            }
-          },
-          "imageUrl": "/Card0@duo-0.png?t=<t>"
-        },
-        {
-          "size": {
-            "kind": "device",
-            "device": "duo",
-            "name": "iPhone Duo",
-            "folded": true,
-            "landscape": true,
-            "widthDp": 678,
-            "heightDp": 466,
-            "hingeDp": null,
-            "dpi": 480,
-            "orientation": "landscape-left",
-            "widthPx": 2034,
-            "heightPx": 1398,
-            "insetProfile": {
-              "safeArea": {
-                "left": 0,
-                "top": 0,
-                "right": 84,
-                "bottom": 34
-              },
-              "measured": null,
-              "evidence": {
-                "source": "safearea.info",
-                "kind": "site",
-                "sourceUrl": "https://safearea.info/iphone-duo.md",
-                "capturedAt": null,
-                "conditions": {
-                  "sdk": "Xcode 27.1",
-                  "scale": "3",
-                  "unit": "pt",
-                  "resolutionPx": "2034x1398",
-                  "orientation": "landscape-left",
-                  "sourceSha256": "c7dcd3399163cc376f9e18212d1c712ca8beda700fc55e7772b82df299ade7a6",
-                  "checkedAt": "2026-11-10",
-                  "splitView": "off",
-                  "innerCamera": "off",
-                  "horizontalToolbar": "off",
-                  "pose": "closed"
-                }
-              }
-            }
-          },
-          "imageUrl": "/Card0@duo-folded-land-0.png?t=<t>"
-        },
-        {
-          "size": {
-            "kind": "device",
-            "device": "duo",
-            "name": "iPhone Duo",
-            "folded": true,
-            "landscape": true,
-            "widthDp": 678,
-            "heightDp": 466,
-            "hingeDp": null,
-            "dpi": 480,
-            "orientation": "landscape-right",
-            "widthPx": 2034,
-            "heightPx": 1398,
-            "insetProfile": {
-              "safeArea": {
-                "left": 84,
-                "top": 0,
+                "top": 37,
                 "right": 0,
-                "bottom": 34
+                "bottom": 15
               },
-              "measured": null,
+              "measured": {
+                "statusBars": {
+                  "left": 0,
+                  "top": 37,
+                  "right": 0,
+                  "bottom": 0
+                },
+                "navigationBars": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 15
+                },
+                "captionBar": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 0
+                },
+                "displayCutout": {
+                  "left": 0,
+                  "top": 37,
+                  "right": 0,
+                  "bottom": 0
+                }
+              },
               "evidence": {
-                "source": "safearea.info",
-                "kind": "site",
-                "sourceUrl": "https://safearea.info/iphone-duo.md",
-                "capturedAt": null,
+                "source": "windowinsets.info",
+                "kind": "samsung-rtl",
+                "sourceUrl": "https://github.com/easyhooon/windowinsets.info/blob/3884efc51ee56798d139ae64d730719b1083573c/measurements/galaxy-s/galaxy-s26/recapture-2026-09-28-rotation/main-gesture.json",
+                "capturedAt": "<at>",
                 "conditions": {
-                  "sdk": "Xcode 27.1",
-                  "scale": "3",
-                  "unit": "pt",
-                  "resolutionPx": "2034x1398",
-                  "orientation": "landscape-right",
-                  "sourceSha256": "c7dcd3399163cc376f9e18212d1c712ca8beda700fc55e7772b82df299ade7a6",
-                  "checkedAt": "2026-11-10",
-                  "splitView": "off",
-                  "innerCamera": "off",
-                  "horizontalToolbar": "off",
-                  "pose": "closed"
+                  "android": "16",
+                  "buildId": "BP4A.251205.006.S942NKSS4AZHA",
+                  "densityDpi": "480",
+                  "resolutionPx": "1080x2340",
+                  "rotation": "0",
+                  "navigation": "gesture",
+                  "multiWindow": "false",
+                  "fontScale": "1",
+                  "oneUi": "8.5"
                 }
               }
             }
           },
-          "imageUrl": "/Card0@duo-folded-land-right-0.png?t=<t>"
+          "imageUrl": "/Card0@s26-0.png?t=<t>"
+        },
+        {
+          "size": {
+            "kind": "device",
+            "device": "s26ultra",
+            "name": "Galaxy S26 Ultra",
+            "folded": false,
+            "landscape": false,
+            "widthDp": 384,
+            "heightDp": 832,
+            "hingeDp": null,
+            "dpi": 450,
+            "orientation": "portrait",
+            "widthPx": 1080,
+            "heightPx": 2340,
+            "insetProfile": {
+              "safeArea": {
+                "left": 0,
+                "top": 37.33,
+                "right": 0,
+                "bottom": 14.93
+              },
+              "measured": {
+                "statusBars": {
+                  "left": 0,
+                  "top": 37.33,
+                  "right": 0,
+                  "bottom": 0
+                },
+                "navigationBars": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 14.93
+                },
+                "captionBar": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 0
+                },
+                "displayCutout": {
+                  "left": 0,
+                  "top": 36.98,
+                  "right": 0,
+                  "bottom": 0
+                }
+              },
+              "evidence": {
+                "source": "windowinsets.info",
+                "kind": "samsung-rtl",
+                "sourceUrl": "https://github.com/easyhooon/windowinsets.info/blob/3884efc51ee56798d139ae64d730719b1083573c/measurements/galaxy-s/galaxy-s26-ultra/main-gesture.json",
+                "capturedAt": "<at>",
+                "conditions": {
+                  "android": "16",
+                  "buildId": "BP4A.251205.006.S948USQS4AZG3",
+                  "densityDpi": "450",
+                  "resolutionPx": "1080x2340",
+                  "rotation": "0",
+                  "navigation": "gesture",
+                  "multiWindow": "false",
+                  "fontScale": "1",
+                  "oneUi": "8.5"
+                }
+              }
+            }
+          },
+          "imageUrl": "/Card0@s26ultra-0.png?t=<t>"
+        },
+        {
+          "size": {
+            "kind": "device",
+            "device": "a07",
+            "name": "Galaxy A07 5G",
+            "folded": false,
+            "landscape": false,
+            "widthDp": 384,
+            "heightDp": 853.33,
+            "hingeDp": null,
+            "dpi": 300,
+            "orientation": "portrait",
+            "widthPx": 720,
+            "heightPx": 1600,
+            "insetProfile": {
+              "safeArea": {
+                "left": 0,
+                "top": 34.13,
+                "right": 0,
+                "bottom": 14.93
+              },
+              "measured": {
+                "statusBars": {
+                  "left": 0,
+                  "top": 34.13,
+                  "right": 0,
+                  "bottom": 0
+                },
+                "navigationBars": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 14.93
+                },
+                "captionBar": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 0
+                },
+                "displayCutout": {
+                  "left": 0,
+                  "top": 34.13,
+                  "right": 0,
+                  "bottom": 0
+                }
+              },
+              "evidence": {
+                "source": "windowinsets.info",
+                "kind": "samsung-rtl",
+                "sourceUrl": "https://github.com/easyhooon/windowinsets.info/blob/3884efc51ee56798d139ae64d730719b1083573c/measurements/galaxy-a/galaxy-a07/recapture-2026-09-30-rotation/main-gesture.json",
+                "capturedAt": "<at>",
+                "conditions": {
+                  "android": "16",
+                  "buildId": "BP2A.250605.031.A3.A076MXXS4AZD2",
+                  "densityDpi": "300",
+                  "resolutionPx": "720x1600",
+                  "rotation": "0",
+                  "navigation": "gesture",
+                  "multiWindow": "false",
+                  "fontScale": "1",
+                  "oneUi": "8.0"
+                }
+              }
+            }
+          },
+          "imageUrl": "/Card0@a07-0.png?t=<t>"
         }
       ]
     },

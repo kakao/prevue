@@ -68,6 +68,14 @@ class PosturesTest {
     }
 
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
+
+    @Test fun `원래 크기와 프리셋은 미리 그리지 않고 기기만 그린다`() {
+        for (shown in listOf(ScreenSize.Original, ScreenSize.PRESETS[0], ScreenSize.Dp(400, 800), fold8)) {
+            assertTrue(Postures.plan(shown).all { it is ScreenSize.Device }, shown.key)
+        }
+        assertTrue(!Postures.planned(ScreenSize.Original) && !Postures.planned(ScreenSize.PRESETS[1]))
+    }
+
     private val blank = Postures(PreviewSpec("demo.Card", "demo.Card", emptyMap(), null, 0), round = 1)
 
     @Test fun `한 번 실패한 칸은 안 그린 칸을 다 고른 뒤에 다시 고르고 두 번 실패하면 고르지 않는다`() {
@@ -83,8 +91,9 @@ class PosturesTest {
     @Test fun `실패 수는 크기를 바꿔도 닿는 칸만 이어 간다`() {
         val folded = fold8.copy(folded = true)
         val s26 = ScreenSize.Device(DeviceModel.GALAXY_S26)
-        val ps = blank.missed(fold8, folded).missed(fold8, ScreenSize.Original).carriedTo(s26)
-        assertEquals(mapOf<ScreenSize, Int>(ScreenSize.Original to 1), ps.misses)
+        val duo = ScreenSize.Device(DeviceModel.IPHONE_DUO)
+        val ps = blank.missed(fold8, folded).missed(fold8, duo).carriedTo(s26)
+        assertEquals(mapOf<ScreenSize, Int>(duo to 1), ps.misses)
         assertEquals(ps.misses, ps.missed(s26, folded).misses, "닿지 않는 칸의 실패는 세지 않는다")
     }
 }
