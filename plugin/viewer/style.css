@@ -282,7 +282,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
                       width: calc(var(--rail-size) - var(--space-8) - 2px); max-width: none; height: var(--control-medium); transform: none; align-items: flex-start;
                       padding: 0 var(--space-8); border-radius: 0; background: transparent; box-shadow: none; }
   body.ws.resizing-ui .ws-fn { display: none; }
-  body.ws.resizing-ui .panel { --dock-bottom: var(--space-8); left: auto; right: var(--space-8); margin: 0; isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.ws.resizing-ui .panel { z-index: var(--layer-bar); top: calc(var(--space-6) - var(--space-4) - 1px); bottom: auto; left: var(--rail-w); right: 0; padding: var(--space-4); border-radius: var(--corner-medium); isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.ws.resizing-ui .panel::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
                                       background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
   body.ws.resizing-ui .pn-fold + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + [hidden] + :not([hidden]) { margin-left: 0; padding-left: 0; }
@@ -291,6 +291,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
                                  display: flex; flex-direction: column; padding: var(--panel-head) var(--space-4) var(--space-4);
                                  border: 1px solid var(--material-edge); border-radius: var(--corner-large); background: var(--material-panel); box-shadow: var(--elevation-2); }
   body.ws.resizing-ui .pn-sec + .pn-sec { padding-top: var(--space-8); border-top: 0; }
+  body.ws.resizing-ui .panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
   body.ws.resizing-ui .pn-sum { display: none; }
   body.ws.resizing-ui .pn-body { position: static; flex: 1 1 auto; width: auto; max-height: none; min-height: 0; padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
                      opacity: 1; visibility: visible; transform: none; transition: none; }
