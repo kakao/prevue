@@ -1,9 +1,9 @@
-.lcp { --lcp-w: var(--dock-menu-w); --lcp-gap: var(--space-8); --view-h: 100vh; position: relative; height: 100vh; overflow: hidden; }
-.lcp .wrap { box-sizing: border-box; margin: 0; }
+html:has(.lcp) { overflow: hidden; scrollbar-gutter: auto; }
+.lcp { --lcp-w: var(--dock-menu-w); --lcp-gap: var(--space-8); --view-h: calc(100vh - var(--chrome-top) + var(--space-16)); position: relative; height: 100vh; overflow: hidden; }
 .lcp.lcp-w200 { --lcp-w: var(--rail-size); }
-.lcp.lcp-reclaim { --view-h: calc(100vh + 88px); }
-.lcp-body { box-sizing: border-box; padding-left: calc(var(--lcp-w) + var(--lcp-gap)); }
-.lcp-dock .lcp-body { padding-left: 0; }
+.lcp.lcp-reclaim { --view-h: calc(100vh - var(--chrome-top) + var(--space-16) + 88px); }
+.lcp-body { box-sizing: border-box; margin-left: calc(var(--lcp-w) + var(--lcp-gap)); padding: var(--chrome-top) var(--board-pad) 0; }
+.lcp-dock .lcp-body { margin-left: 0; }
 
 .lcp-cap { position: fixed; top: var(--space-6); left: var(--space-8); z-index: var(--layer-capsule); display: flex; align-items: center;
            background: var(--material-panel); border: 1px solid var(--material-edge); border-radius: var(--corner-full); box-shadow: var(--elevation-2); }

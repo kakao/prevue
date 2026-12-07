@@ -1,15 +1,15 @@
 import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import '../static/style.css';
-import '../static/resize.css';
+import '../../viewer-src/static/style.css';
+import '../../viewer-src/static/resize.css';
 import './left-control-panel.css';
-import { CustomSizeSliders, DevicePosture, SizePicker } from '../src/components/Dock';
-import { SystemUiControl, Workspace, WorkspaceLoading, ZoomControls } from '../src/components/Workspace';
-import { WorkspaceStage } from '../src/components/WorkspaceShell';
-import { createResizeScene, type SceneDock } from '../src/runtime/resize-scene';
-import { createStore } from '../src/runtime/store';
-import { examples } from './examples';
-import { pearlCard } from './workspace';
+import { CustomSizeSliders, DevicePosture, SizePicker } from '../../viewer-src/src/components/Dock';
+import { SystemUiControl, Workspace, WorkspaceLoading, ZoomControls } from '../../viewer-src/src/components/Workspace';
+import { WorkspaceStage } from '../../viewer-src/src/components/WorkspaceShell';
+import { createResizeScene, type SceneDock } from '../../viewer-src/src/runtime/resize-scene';
+import { createStore } from '../../viewer-src/src/runtime/store';
+import { examples } from '../../viewer-src/stories/examples';
+import { pearlCard } from '../../viewer-src/stories/workspace';
 
 type Layout = 'all' | 'split' | 'dock';
 type Back = 'below' | 'inside';
@@ -52,10 +52,10 @@ function useScene() {
   return dock;
 }
 
-function Readout({ layout, narrow, reclaim }: { layout: Layout; narrow: boolean; reclaim: boolean }) {
+function Readout({ shown, reclaim }: { shown: Layout; reclaim: boolean }) {
   const r = useSyncExternalStore(readout.subscribe, readout.get);
   return <output className="lcp-readout" data-scale={r.s} data-sel={r.sel}>
-    <b>×{r.s.toFixed(3)}</b> {r.sel} · {narrow ? 'dock' : layout}{reclaim ? ' · +88' : ''} · {innerWidth}×{innerHeight} · plate {r.w}×{r.h}
+    <b>×{r.s.toFixed(3)}</b> {r.sel} · {shown}{reclaim ? ' · +88' : ''} · {innerWidth}×{innerHeight} · plate {r.w}×{r.h}
   </output>;
 }
 
@@ -71,7 +71,7 @@ function Mockup({ layout, back, width, breakpoint, reclaim }: Args) {
   const shown: Layout = narrow ? 'dock' : layout;
   return <div className={`story-viewer lcp lcp-${shown} lcp-back-${back} lcp-w${width}${reclaim ? ' lcp-reclaim' : ''}`} key={`${shown}-${back}-${width}-${reclaim}`}>
     <Live layout={shown} back={back} />
-    <Readout layout={layout} narrow={narrow} reclaim={reclaim} />
+    <Readout shown={shown} reclaim={reclaim} />
   </div>;
 }
 
