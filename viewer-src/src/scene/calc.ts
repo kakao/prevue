@@ -121,7 +121,6 @@ const TOP = 14;
 const RULER_TOP = 34;
 export const RULER_SIDE = 90;
 export const FRAME_TOP = TOP + RULER_TOP;
-export const CAPSULE_ROOM = 88;
 export const NARROW = 400;
 export const WIDE = 800;
 export const RULER_RAIL = 22;

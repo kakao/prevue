@@ -78,8 +78,7 @@ try {
 
   // 작아지기(@Preview → 320×640) — 캐시가 있다.
   await cached(`p.size.preset==='narrow'`);
-  // 크기 · 기기 목록은 조작 독의 메뉴 안에 있다(D-167) — 열고 고른다. 고르면 메뉴는 닫힌다.
-  const openMenu = async () => { await click("#pnSum"); await until(`getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`); await pause(250); };
+  const openMenu = async () => { if (await evaluate(`document.querySelector('#pnSum').checkVisibility()`)) await click("#pnSum"); await until(`getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`); await pause(250); };
   await openMenu();
   await record();
   await click(`#pnPick [data-sel="narrow"]`);

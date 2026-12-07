@@ -373,7 +373,7 @@ function Se(e) {
 }
 function Ce(e, t, n, r, i, a, o, s, c = 0, l = 1) {
 	let u = _(e.rig.d, i ? "cover" : "open");
-	W(t, n, (u.w - r.w) * o / 2 - a * o, r.w * o, r.h * o, l, c, (u.h - r.h) * o / 2), t.style.transform = `rotate(${-ct(e, s).angle}deg)`;
+	W(t, n, (u.w - r.w) * o / 2 - a * o, r.w * o, r.h * o, l, c, (u.h - r.h) * o / 2), t.style.transform = `rotate(${-lt(e, s).angle}deg)`;
 }
 function we(e, t, n, r, i, a) {
 	let o = e.layer.old, s = e.layer.neu, c = e.rig.oldSpec, l = n === e.rig.plan.outer, u = (t, o, s, c, u = 1) => Ce(e, t, o, s, l, n.du, r, i, c * a, u);
@@ -395,7 +395,7 @@ function we(e, t, n, r, i, a) {
 	}, s.blur.at(i), s.op.at(i)) : t.neu.style.opacity = "0", t.el.style.background = (s.r && s.op.at(i) > .5 && n.neu ? s.r : c).edge;
 }
 function Te(e, t, n) {
-	let { angle: r, cy: i } = ct(e, n);
+	let { angle: r, cy: i } = lt(e, n);
 	t.style.transformOrigin = `${K(e).cx}px ${i}px`, t.style.transform = `rotate(${r}deg)`;
 }
 function Ee(e, t, { body: n, span: r, bodyR: i, scr: a, scrR: s, backScrR: c, T: l, normal: u, tone: d, hk: f, hingeLeft: p, u: m }) {
@@ -512,7 +512,7 @@ var ke = (e) => e.elevationOf ??= pe(getComputedStyle(e.rigEl).getPropertyValue(
 	] : null;
 }).filter((e) => e !== null);
 function Ae(e, t) {
-	let { th: n, s: r, hx: i, top: o, cy: c, angle: u } = ct(e, t), d = e.rig.sRef, f = r / d, p = 1 / f, m = c - (c - o) * d / r, _ = n / 180, v = n * Math.PI / 180, y = Math.sin(v), b = Math.cos(v), x = e.rig.d, S = Y(e, t), C = S.bezel * E.shellK * d, [w, T] = at(e, S).map((e) => e * d), D = le(S.tone), O = a(e.rig.half.u, e.rig.cover.u, _) * d, k = a(e.rig.half.v, e.rig.cover.v, _) * d, A = a(e.rig.half.u, Math.min(e.rig.half.u, e.rig.cover.u), s(E.shrinkFrom, 180, n)) * d, j = k, M = x.plate.thickness * d, N = x.plate.gap * d / 2, P = (M + 2 * N) * (1 - b) / 2, F = s(20, 160, n), I = w * F, L = g(x) ? 3 : 0, R = h(x.look.open.radius, L).map((e) => e * d), z = h(x.look.cover.radius, L).map((e) => e * d), ee = s(60, 120, n), B = (e, t) => a(e, t, ee) + C, te = [
+	let { th: n, s: r, hx: i, top: o, cy: c, angle: u } = lt(e, t), d = e.rig.sRef, f = r / d, p = 1 / f, m = c - (c - o) * d / r, _ = n / 180, v = n * Math.PI / 180, y = Math.sin(v), b = Math.cos(v), x = e.rig.d, S = Y(e, t), C = S.bezel * E.shellK * d, [w, T] = ot(e, S).map((e) => e * d), D = le(S.tone), O = a(e.rig.half.u, e.rig.cover.u, _) * d, k = a(e.rig.half.v, e.rig.cover.v, _) * d, A = a(e.rig.half.u, Math.min(e.rig.half.u, e.rig.cover.u), s(E.shrinkFrom, 180, n)) * d, j = k, M = x.plate.thickness * d, N = x.plate.gap * d / 2, P = (M + 2 * N) * (1 - b) / 2, F = s(20, 160, n), I = w * F, L = g(x) ? 3 : 0, R = h(x.look.open.radius, L).map((e) => e * d), z = h(x.look.cover.radius, L).map((e) => e * d), ee = s(60, 120, n), B = (e, t) => a(e, t, ee) + C, te = [
 		B(R[0], z[0]) * F,
 		B(R[1], z[1]),
 		B(R[2], z[2]),
@@ -606,8 +606,8 @@ function Ae(e, t) {
 		hingeLeft: !1,
 		u: p
 	}), we(e, e.RG.F.base, e.rig.plan.base, d, t, p), we(e, e.RG.F.inner, e.rig.plan.inner, d, t, p), we(e, e.RG.F.outer, e.rig.plan.outer, d, t, p), De(e, e.RG.F.inner, n <= 90 ? y : 0, p), De(e, e.RG.F.outer, n > 90 ? y : 0, p);
-	let _e = nt(e, !1, d), ve = x.open.hinge * d;
-	Le(e.RG.F.outer.cams, nt(e, !0, d), 0, 0, 1, u), Le(e.RG.F.inner.cams, _e, 0, 0, 1, u), Le(e.RG.F.base.cams, _e, -ve, 0, 1, u);
+	let _e = rt(e, !1, d), ve = x.open.hinge * d;
+	Le(e.RG.F.outer.cams, rt(e, !0, d), 0, 0, 1, u), Le(e.RG.F.inner.cams, _e, 0, 0, 1, u), Le(e.RG.F.base.cams, _e, -ve, 0, 1, u);
 	let ye = (e) => {
 		let t = x[e ? "cover" : "open"], n = Number(x.look[e ? "cover" : "open"].home) || 0;
 		return [ae(S, t.w, t.h, g(x), d, g(x), n), n];
@@ -630,11 +630,11 @@ function Ae(e, t) {
 		0,
 		Math.cos(W)
 	])));
-	let Re = i - O * b, K = Math.min(i - I, Re - w), ze = Math.max(i + A + w, Re + w);
+	let Re = i - O * b, ze = Math.min(i - I, Re - w), K = Math.max(i + A + w, Re + w);
 	Object.assign(e.RG.plate.style, {
-		left: H(K),
+		left: H(ze),
 		top: H(m - T),
-		width: H(ze - K),
+		width: H(K - ze),
 		height: H(j + 2 * T),
 		borderRadius: H(re),
 		transform: `translateZ(${H(-M - p)})`,
@@ -668,24 +668,24 @@ function Ae(e, t) {
 			transform: `translateZ(${H(P)})`
 		});
 	});
-	let Be = oe(n), q = E.crease * Be;
+	let Be = oe(n), Ve = E.crease * Be;
 	Object.assign(e.RG.crease.style, {
 		left: H(i),
 		top: H(m),
 		width: H(14 * p),
 		marginLeft: H(-7 * p),
 		height: H(j),
-		opacity: q * e.hingeOp.at(t)
+		opacity: Ve * e.hingeOp.at(t)
 	});
-	let J = i - (fe + pe > 0 ? 0 : p);
+	let q = i - (fe + pe > 0 ? 0 : p);
 	Object.assign(e.RG.tTop.style, {
-		left: H(J),
+		left: H(q),
 		top: H(m - T),
 		width: H(p),
 		height: H(T),
 		opacity: Be
 	}), Object.assign(e.RG.tBot.style, {
-		left: H(J),
+		left: H(q),
 		top: H(m + j),
 		width: H(p),
 		height: H(T),
@@ -706,7 +706,7 @@ function je(e, t, n, r, i) {
 	return m > 0 && m < 1 && (e.l0.style.transformOrigin = e.l1.style.transformOrigin = "50% 50%", e.l0.style.transform = `scale(${(1 + E.swapZoom * m).toFixed(4)})`, e.l1.style.transform = `scale(${(1 - E.swapZoom * (1 - m)).toFixed(4)})`), c.r && d > .5 ? c.r : o.r;
 }
 function Me(e, t, n, r, i) {
-	let { p: o } = ft(e, i), c = e.spin.dir * 90 * o, l = c * Math.PI / 180, u = e.layer.old, d = (e, t, r, i, a, o = 0, s = 0) => {
+	let { p: o } = pt(e, i), c = e.spin.dir * 90 * o, l = c * Math.PI / 180, u = e.layer.old, d = (e, t, r, i, a, o = 0, s = 0) => {
 		W(e, t, (n.w - r.w) / 2 + o, r.w, r.h, i, a, (n.h - r.h) / 2 + s), e.style.transform = `rotate(${(-c).toFixed(3)}deg)`;
 	};
 	if (t.veil.style.opacity = String(u.veil.at(i)), !u.r) return t.l0.style.opacity = t.l1.style.opacity = "0", null;
@@ -827,7 +827,7 @@ function Pe(t, n) {
 	t.rigEl.hidden = !0, t.UA.el.hidden = !1;
 	let r = t.V.s.at(n), i = t.spin.on ? t.spin.from : t.cur;
 	if (t.spin.on) {
-		let { p: e } = ft(t, n), { f0: r, f1: i } = t.spin, o = r.y + r.h / 2, s = i.y + i.h / 2;
+		let { p: e } = pt(t, n), { f0: r, f1: i } = t.spin, o = r.y + r.h / 2, s = i.y + i.h / 2;
 		t.UA.el.style.transformOrigin = `${r.cx}px ${o}px`;
 		let c = (a(1, i.s / r.s, e) * (1 - E.rotDip * Math.sin(Math.PI * e))).toFixed(4);
 		t.UA.el.style.transform = `translate(${((i.cx - r.cx) * e).toFixed(2)}px, ${((s - o) * e).toFixed(2)}px) rotate(${(t.spin.dir * 90 * e).toFixed(3)}deg) scale(${c})`, t.UA.el.style.setProperty("--spin-s", c);
@@ -945,7 +945,7 @@ function G(t, r) {
 var Re = (e) => {
 	let t = `${E.foldLift},${E.foldLand}`;
 	return t !== e.foldEaseKey && (e.foldEaseKey = t, e.foldEaseFn = f(E.foldLift, 0, E.foldLand, 1)), e.foldEaseFn;
-};
+}, ze = (e) => parseFloat(getComputedStyle(e).getPropertyValue("--scene-below")) || 0;
 function K(e, t) {
 	let n = e.root.clientWidth, r = o((n - 400) / 400, 0, 1), i = Math.max(a(E.gap + 22 + Math.ceil(e.badge.w / 2) + 10, 90, r), t && j(t) && e.hooks.insetOn?.() ? 114 : 0);
 	return {
@@ -954,10 +954,10 @@ function K(e, t) {
 		cx: n / 2,
 		top: 48,
 		maxW: Math.max(60, n - 2 * i),
-		maxH: Math.max(60, e.root.clientHeight - 48 - 88)
+		maxH: Math.max(60, e.root.clientHeight - 48 - e.below)
 	};
 }
-var ze = (e, t) => j(t) && e.hooks.insetOn?.() && e.hooks.insetBelow?.() ? 40 : 0, Be = (e, t, n) => {
+var Be = (e, t) => j(t) && e.hooks.insetOn?.() && e.hooks.insetBelow?.() ? 40 : 0, Ve = (e, t, n) => {
 	if (!j(t) || !e.hooks.insetOn?.()) return {
 		w: 0,
 		h: 0
@@ -969,10 +969,10 @@ var ze = (e, t) => j(t) && e.hooks.insetOn?.() && e.hooks.insetBelow?.() ? 40 : 
 	};
 };
 function q(e, t) {
-	let n = K(e, t), r = Be(e, t, n.side), i = (e, t, n) => {
+	let n = K(e, t), r = Ve(e, t, n.side), i = (e, t, n) => {
 		let [r, i] = L(e);
 		return Math.min(t / (e.w + r), n / (e.h + i), 2);
-	}, a = (n, r) => Math.min(i(e.ORIGINAL, n, r), i(t, n, r)), o = n.maxW, s = n.maxH, c = 0, l = a(o, s), u = (s - (t.h + L(t)[1]) * l) / 2, d = ze(e, t), f = u < Math.max(r.h, d);
+	}, a = (n, r) => Math.min(i(e.ORIGINAL, n, r), i(t, n, r)), o = n.maxW, s = n.maxH, c = 0, l = a(o, s), u = (s - (t.h + L(t)[1]) * l) / 2, d = Be(e, t), f = u < Math.max(r.h, d);
 	r.w && (o - (t.w + L(t)[0]) * l) / 2 < r.w && (o -= 2 * r.w), r.h && f && (s -= r.h, c = r.h), d && f && (s -= d), l = a(o, s);
 	let p = t.h * l, m = L(t)[1] * l;
 	return {
@@ -993,7 +993,7 @@ function J(e, t, n = 0, r, i = r, a = 0) {
 	]) r ? i.set(o, r, n, a) : i.snap(o);
 	for (let [r, a] of [[e.O.w, t.w + 2 * o], [e.O.h, t.h + 2 * o]]) i ? r.set(a, i, n) : r.snap(a);
 }
-function Ve(e, t, n) {
+function He(e, t, n) {
 	let r = e.clock.t;
 	e.look.a = n || !e.look.b ? t : Y(e, r), e.look.b = t, e.look.t0 = n ? -1e9 : r;
 }
@@ -1026,31 +1026,31 @@ function Y(t, n) {
 		})
 	};
 }
-function He(e, t) {
-	let n = G(e, t), r = q(e, n);
-	e.cur = n, e.tr = null, e.queued = null, e.rig.on = !1, e.spin.on = !1, e.fadeB = null, e.UA.el.style.transform = "", e.UA.el.style.removeProperty("--spin-s"), J(e, r), e.rulerOp.snap(1), Ue(e, n.img), e.outlineOp.snap(+!!A(n)), e.shellOp.snap(+!!j(n)), e.creaseOp.snap(N(n) ? E.crease : 0), e.unitOp.a.snap(1), e.unitOp.b.snap(0), Dt(e, n, !0);
-}
 function Ue(e, t) {
+	let n = G(e, t), r = q(e, n);
+	e.cur = n, e.tr = null, e.queued = null, e.rig.on = !1, e.spin.on = !1, e.fadeB = null, e.UA.el.style.transform = "", e.UA.el.style.removeProperty("--spin-s"), J(e, r), e.rulerOp.snap(1), We(e, n.img), e.outlineOp.snap(+!!A(n)), e.shellOp.snap(+!!j(n)), e.creaseOp.snap(N(n) ? E.crease : 0), e.unitOp.a.snap(1), e.unitOp.b.snap(0), Ot(e, n, !0);
+}
+function We(e, t) {
 	let n = e.layer.old, r = e.layer.neu;
 	n.r = t, n.held = !1, n.grow.snap(0), n.blur.snap(0), n.veil.snap(0), n.op.snap(1), r.r = null, r.op.snap(0), r.blur.snap(0), e.layer.swap = null;
 }
-function We(e, t) {
+function Ge(e, t) {
 	let n = e.layer.neu, r = e.layer.old, i = e.layer.swap, a = i ? ne(B(i, t)) : n.blur.at(t), o = i ? s(0, 1, B(i, t)) : n.op.at(t);
 	n.r && o > .5 ? (r.r = n.r, r.grow.snap(0), r.blur.snap(a), r.veil.snap(0), r.op.snap(1)) : i && r.blur.snap(a), r.held = !0, n.r = null, n.op.snap(0), n.blur.snap(0), e.layer.swap = null;
 }
-function Ge(e, t, n = !1) {
+function Ke(e, t, n = !1) {
 	let r = e.layer.old;
 	r.grow.to(1, E.holdRise, t), r.blur.to(Math.max(n ? E.holdLight : E.holdBlur, r.blur.at(t)), E.holdRise, t), r.veil.to(E.veil, E.holdRise, t);
 }
-function Ke(e, t) {
+function qe(e, t) {
 	let n = e.layer.old;
 	n.grow.to(0, 120, t), n.blur.to(0, 120, t), n.veil.to(0, 120, t);
 }
-var qe = (e, t) => e.V.w.done(t) && e.V.h.done(t) && e.V.y.done(t) && e.V.s.done(t, .002), Je = (e, t) => {
+var Je = (e, t) => e.V.w.done(t) && e.V.h.done(t) && e.V.y.done(t) && e.V.s.done(t, .002), Ye = (e, t) => {
 	let n = q(e, e.cur);
 	return Math.abs(e.V.w.at(t) - n.w) < 3 && Math.abs(e.V.h.at(t) - n.h) < 3 && Math.abs(e.V.y.at(t) - n.y) < 3;
 };
-function Ye(e, t) {
+function Xe(e, t) {
 	let n = performance.now(), i = G(e, t);
 	if (e.clock.t = n, !i || !e.cur || i.sel === e.cur.sel) return;
 	if (e.rig.on || e.spin.on) {
@@ -1058,24 +1058,24 @@ function Ye(e, t) {
 		return;
 	}
 	let a = e.cur, o = a.kind === "device" && i.kind === "device" && a.dev === i.dev, s = !r.matches && o && a.folded !== i.folded, c = !r.matches && o && a.angle !== i.angle && a.folded === i.folded;
-	if ((s || c) && !qe(e, n)) {
+	if ((s || c) && !Je(e, n)) {
 		e.queued = i.sel;
 		return;
 	}
 	if (e.queued = null, !e.tr && !j(a) && !j(i) && Math.round(a.w) === Math.round(i.w) && Math.round(a.h) === Math.round(i.h) && a.img) {
-		e.images.has(i.sel) || e.images.set(i.sel, a.img), i.img = e.images.get(i.sel), e.cur = i, Dt(e, i), X(e);
+		e.images.has(i.sel) || e.images.set(i.sel, a.img), i.img = e.images.get(i.sel), e.cur = i, Ot(e, i), X(e);
 		return;
 	}
 	let l = e.images.has(i.sel);
-	e.cur = i, Dt(e, i), r.matches ? $e(e, a, i, n) : s ? rt(e, a, i, n, l) : c ? dt(e, a, i, n, l) : Xe(e, a, i, n, l), l && e.tr.kind !== "size" && (e.tr.arriveAt = n);
+	e.cur = i, Ot(e, i), r.matches ? et(e, a, i, n) : s ? it(e, a, i, n, l) : c ? ft(e, a, i, n, l) : Ze(e, a, i, n, l), l && e.tr.kind !== "size" && (e.tr.arriveAt = n);
 }
-function Xe(e, t, n, r, i) {
-	e.tr && e.tr.kind === "fade" && et(e, r), We(e, r);
+function Ze(e, t, n, r, i) {
+	e.tr && e.tr.kind === "fade" && tt(e, r), Ge(e, r);
 	let a = {
 		w: e.V.w.at(r),
 		h: e.V.h.at(r)
 	}, o = q(e, n);
-	J(e, o, r, u(E.frameDur, E.frameBounce), u(E.frameDur, E.outlineBounce), E.outlineLead), e.outlineOp.to(j(n) ? 0 : A(t) || A(n) ? 1 : e.outlineOp.b, 140, r), e.shellOp.to(+!!j(n), 220, r), e.creaseOp.to(N(n) ? E.crease : 0, 220, r), i ? Ke(e, r) : Ge(e, r, !0), e.tr = {
+	J(e, o, r, u(E.frameDur, E.frameBounce), u(E.frameDur, E.outlineBounce), E.outlineLead), e.outlineOp.to(j(n) ? 0 : A(t) || A(n) ? 1 : e.outlineOp.b, 140, r), e.shellOp.to(+!!j(n), 220, r), e.creaseOp.to(N(n) ? E.crease : 0, 220, r), i ? qe(e, r) : Ke(e, r, !0), e.tr = {
 		kind: "size",
 		from: t,
 		to: n,
@@ -1090,19 +1090,19 @@ function Xe(e, t, n, r, i) {
 		f1: o
 	};
 }
-function Ze(e, t) {
+function Qe(e, t) {
 	let { f0: n, f1: r } = e.tr, i = (e, t, n) => Math.abs(t - n) < 1 ? 0 : Math.abs(e - n) / Math.abs(t - n);
 	return Math.max(i(e.V.w.at(t), n.w, r.w), i(e.V.h.at(t), n.h, r.h)) < E.swapNear;
 }
-function Qe(e, t) {
+function $e(e, t) {
 	let n = e.layer.neu, r = e.tr;
 	r.swapped = r.arrived = !0, n.r = r.to.img, n.op.snap(0), n.blur.snap(0), e.layer.swap = {
 		t0: t,
 		dur: E.swapDur
 	};
 }
-function $e(e, t, n, r) {
-	e.tr && e.tr.kind === "fade" && et(e, r), e.rig.on && lt(e, r), e.spin.on && pt(e, r), We(e, r), e.layer.old.grow.to(0, 120, r), e.layer.old.blur.to(0, 120, r), e.layer.old.veil.to(0, 120, r);
+function et(e, t, n, r) {
+	e.tr && e.tr.kind === "fade" && tt(e, r), e.rig.on && ut(e, r), e.spin.on && mt(e, r), Ge(e, r), e.layer.old.grow.to(0, 120, r), e.layer.old.blur.to(0, 120, r), e.layer.old.veil.to(0, 120, r);
 	for (let t of [
 		e.V.w,
 		e.V.h,
@@ -1120,11 +1120,11 @@ function $e(e, t, n, r) {
 		arrived: !1
 	};
 }
-function et(e, t) {
+function tt(e, t) {
 	let n = e.tr;
-	e.tr = null, e.fadeB = null, J(e, q(e, n.to)), Ue(e, n.to.img), e.outlineOp.snap(+!!A(n.to)), e.shellOp.snap(+!!j(n.to)), e.creaseOp.snap(N(n.to) ? E.crease : 0), e.unitOp.a.snap(1), e.unitOp.b.snap(0), e.rulerOp.to(1, 200, t);
+	e.tr = null, e.fadeB = null, J(e, q(e, n.to)), We(e, n.to.img), e.outlineOp.snap(+!!A(n.to)), e.shellOp.snap(+!!j(n.to)), e.creaseOp.snap(N(n.to) ? E.crease : 0), e.unitOp.a.snap(1), e.unitOp.b.snap(0), e.rulerOp.to(1, 200, t);
 }
-function tt(e) {
+function nt(e) {
 	if (!e.tr) return;
 	let t = e.tr.arriveAt;
 	e.tr.arrived = !0;
@@ -1139,15 +1139,15 @@ function tt(e) {
 		return;
 	}
 	let r = e.layer.neu;
-	e.tr.deepAt ? (e.tr.deepAt = 0, r.r = e.tr.to.img, r.op.snap(0), r.op.to(1, E.fastReveal, t), r.blur.snap(e.layer.old.blur.at(t)), r.blur.to(0, E.fastReveal, t)) : (r.r = e.tr.to.img, r.op.snap(0), r.op.to(1, E.revealFade, t), r.blur.snap(Math.max(e.layer.old.blur.at(t), e.layer.old.blur.b)), r.blur.to(e.tr.kind === "size" && !Je(e, t) ? E.moveBlur : 0, E.revealDur, t));
+	e.tr.deepAt ? (e.tr.deepAt = 0, r.r = e.tr.to.img, r.op.snap(0), r.op.to(1, E.fastReveal, t), r.blur.snap(e.layer.old.blur.at(t)), r.blur.to(0, E.fastReveal, t)) : (r.r = e.tr.to.img, r.op.snap(0), r.op.to(1, E.revealFade, t), r.blur.snap(Math.max(e.layer.old.blur.at(t), e.layer.old.blur.b)), r.blur.to(e.tr.kind === "size" && !Ye(e, t) ? E.moveBlur : 0, E.revealDur, t));
 }
-function nt(e, t, n) {
+function rt(e, t, n) {
 	let r = e.rig.d[t ? "cover" : "open"], i = g(e.rig.d);
 	return e.rig.d.look[t ? "cover" : "open"].cams.map((e) => x(r.w, r.h, i, e, n, i));
 }
-function rt(t, n, r, i, a) {
+function it(t, n, r, i, a) {
 	let o = e[r.dev], s = r.folded ? "fold" : "unfold", c = o.open.hinge, l = q(t, n), u = q(t, r);
-	if (We(t, i), a) {
+	if (Ge(t, i), a) {
 		let e = t.layer.old;
 		e.grow.snap(0), e.blur.snap(0), e.veil.snap(0);
 	}
@@ -1217,16 +1217,16 @@ function rt(t, n, r, i, a) {
 				frame: v
 			}
 		}
-	}), t.rig.dip = st(t), t.stretchOf.clear(), Se(t);
+	}), t.rig.dip = ct(t), t.stretchOf.clear(), Se(t);
 	let x = s === "fold" ? 0 : 1, S = /* @__PURE__ */ new Map([
 		[t.RG.base.front, x],
 		[t.RG.leaf.front, x],
 		[t.RG.base.back, x],
 		[t.RG.leaf.back, 1 - x]
 	]);
-	for (let [e, n] of S) e.gloss.style.setProperty("--turn", it(t, n) + "deg");
+	for (let [e, n] of S) e.gloss.style.setProperty("--turn", at(t, n) + "deg");
 	let C = [...S].filter(([, e]) => e === 1).map(([e]) => e);
-	t.seeding = new Set(C.flatMap((e) => [e.gloss, ...e.fit])), Ae(t, i + t.rig.dur * 1e3), t.seeding = null, a || Ge(t, i), t.creaseOp.snap(0), t.roll.w.snap(n.w), t.roll.h.snap(n.h), t.rulerOp.to(0, 120, i), t.tr = {
+	t.seeding = new Set(C.flatMap((e) => [e.gloss, ...e.fit])), Ae(t, i + t.rig.dur * 1e3), t.seeding = null, a || Ke(t, i), t.creaseOp.snap(0), t.roll.w.snap(n.w), t.roll.h.snap(n.h), t.rulerOp.to(0, 120, i), t.tr = {
 		kind: s,
 		from: n,
 		to: r,
@@ -1235,12 +1235,12 @@ function rt(t, n, r, i, a) {
 		arrived: !1
 	};
 }
-var it = (e, t) => e.rig.from.angle + e.rig.turn * t + e.rig.q, at = (e, t) => {
+var at = (e, t) => e.rig.from.angle + e.rig.turn * t + e.rig.q, ot = (e, t) => {
 	let n = t.bezel * E.shellK, r = F(t) * E.shellK;
 	return g(e.rig.d) ? [r, n] : [n, r];
 };
-function ot(e, t, [n, r]) {
-	let i = (e.rig.dir === "fold" ? t : 1 - t) * 180, o = a(e.rig.s0, e.rig.s1, t), c = a(e.rig.f0.y + e.rig.f0.h / 2, e.rig.f1.y + e.rig.f1.h / 2, t), l = it(e, t), u = i * Math.PI / 180, d = l * Math.PI / 180, f = i / 180, p = a(e.rig.half.u, e.rig.cover.u, f), m = a(e.rig.half.v, e.rig.cover.v, f), h = a(e.rig.hx0, e.rig.hx1, t), g = K(e), _ = (h - g.cx) / o, v = E.perspective / (E.perspective - (p + e.rig.d.plate.thickness) * Math.sin(u) * o), y = -p * Math.cos(u) * v, b = a(e.rig.half.u, Math.min(e.rig.half.u, e.rig.cover.u), s(E.shrinkFrom, 180, i)), x = [_ + Math.min(0, y) - n, _ + Math.max(b, y) + n], S = [-m * v / 2 - r, m * v / 2 + r], C = x.flatMap((e) => S.map((t) => [e * Math.cos(d) - t * Math.sin(d), e * Math.sin(d) + t * Math.cos(d)])), w = (e) => Math.max(...C.map((t) => Math.abs(t[e])));
+function st(e, t, [n, r]) {
+	let i = (e.rig.dir === "fold" ? t : 1 - t) * 180, o = a(e.rig.s0, e.rig.s1, t), c = a(e.rig.f0.y + e.rig.f0.h / 2, e.rig.f1.y + e.rig.f1.h / 2, t), l = at(e, t), u = i * Math.PI / 180, d = l * Math.PI / 180, f = i / 180, p = a(e.rig.half.u, e.rig.cover.u, f), m = a(e.rig.half.v, e.rig.cover.v, f), h = a(e.rig.hx0, e.rig.hx1, t), g = K(e), _ = (h - g.cx) / o, v = E.perspective / (E.perspective - (p + e.rig.d.plate.thickness) * Math.sin(u) * o), y = -p * Math.cos(u) * v, b = a(e.rig.half.u, Math.min(e.rig.half.u, e.rig.cover.u), s(E.shrinkFrom, 180, i)), x = [_ + Math.min(0, y) - n, _ + Math.max(b, y) + n], S = [-m * v / 2 - r, m * v / 2 + r], C = x.flatMap((e) => S.map((t) => [e * Math.cos(d) - t * Math.sin(d), e * Math.sin(d) + t * Math.cos(d)])), w = (e) => Math.max(...C.map((t) => Math.abs(t[e])));
 	return {
 		th: i,
 		baseS: o,
@@ -1252,17 +1252,17 @@ function ot(e, t, [n, r]) {
 		need: Math.min(1, g.maxW / (2 * w(0) * o), g.maxH / (2 * w(1) * o))
 	};
 }
-function st(e) {
-	let [t, n] = at(e, e.rig.d.look.open), [r, i] = at(e, e.rig.d.look.cover), a = [Math.max(t, r), Math.max(n, i)], o = [];
+function ct(e) {
+	let [t, n] = ot(e, e.rig.d.look.open), [r, i] = ot(e, e.rig.d.look.cover), a = [Math.max(t, r), Math.max(n, i)], o = [];
 	for (let t = 1; t < 48; t++) {
-		let n = t / 48, r = 1 - ot(e, n, a).need;
+		let n = t / 48, r = 1 - st(e, n, a).need;
 		r > 0 && o.push([n, r + .004]);
 	}
 	let c = (e, t) => e <= t ? s(0, t, e) : 1 - s(t, 1, e);
 	return (e) => o.reduce((t, [n, r]) => Math.max(t, r * c(e, n)), 0);
 }
-function ct(e, t) {
-	let n = (t - e.rig.t0) / 1e3, r = Math.max(.05, e.rig.dur), i = Re(e)(o(n / r, 0, 1)), { th: a, baseS: s, cy: c, angle: l, v: u, hx: d, r: f } = ot(e, i, at(e, Y(e, t))), p = s * (1 - e.rig.dip(i));
+function lt(e, t) {
+	let n = (t - e.rig.t0) / 1e3, r = Math.max(.05, e.rig.dur), i = Re(e)(o(n / r, 0, 1)), { th: a, baseS: s, cy: c, angle: l, v: u, hx: d, r: f } = st(e, i, ot(e, Y(e, t))), p = s * (1 - e.rig.dip(i));
 	return {
 		t: n,
 		th: a,
@@ -1275,16 +1275,16 @@ function ct(e, t) {
 		settled: n >= r
 	};
 }
-function lt(e, t) {
-	let n = E.crease * oe(ct(e, t).th);
-	e.rig.on = !1, e.rig.cached && Ue(e, e.cur.img), J(e, q(e, e.cur)), e.outlineOp.snap(+!!A(e.cur)), e.shellOp.snap(+!!j(e.cur)), e.creaseOp.snap(N(e.cur) ? n : 0), N(e.cur) && e.creaseOp.to(E.crease, 240, t), e.rulerOp.to(1, 200, t);
+function ut(e, t) {
+	let n = E.crease * oe(lt(e, t).th);
+	e.rig.on = !1, e.rig.cached && We(e, e.cur.img), J(e, q(e, e.cur)), e.outlineOp.snap(+!!A(e.cur)), e.shellOp.snap(+!!j(e.cur)), e.creaseOp.snap(N(e.cur) ? n : 0), N(e.cur) && e.creaseOp.to(E.crease, 240, t), e.rulerOp.to(1, 200, t);
 }
-var ut = (e) => {
+var dt = (e) => {
 	let t = `${E.rotLift},${E.rotLand}`;
 	return t !== e.spinEaseKey && (e.spinEaseKey = t, e.spinEaseFn = f(E.rotLift, 0, E.rotLand, 1)), e.spinEaseFn;
 };
-function dt(e, t, n, r, i) {
-	We(e, r), i ? Ke(e, r) : Ge(e, r);
+function ft(e, t, n, r, i) {
+	Ge(e, r), i ? qe(e, r) : Ke(e, r);
 	let a = (n.angle - t.angle + 540) % 360 - 180;
 	Object.assign(e.spin, {
 		on: !0,
@@ -1305,35 +1305,35 @@ function dt(e, t, n, r, i) {
 		arrived: !1
 	};
 }
-function ft(e, t) {
+function pt(e, t) {
 	let n = (t - e.spin.t0) / 1e3, r = Math.max(.05, e.spin.dur);
 	return {
-		p: ut(e)(o(n / r, 0, 1)),
+		p: dt(e)(o(n / r, 0, 1)),
 		done: n >= r
 	};
 }
-function pt(e, t) {
+function mt(e, t) {
 	let n = e.spin.to, r = e.spin.cached;
 	e.spin.on = !1, e.UA.el.style.transform = "", e.UA.el.style.removeProperty("--spin-s");
 	for (let t of [e.UA.l0, e.UA.l1]) t.style.transform = "";
-	J(e, q(e, n)), e.creaseOp.snap(N(n) ? E.crease : 0), e.rulerOp.to(1, 200, t), r ? (Ue(e, n.img), e.tr?.kind === "spin" && (e.tr = null)) : e.tr?.kind === "spin" && Object.assign(e.tr, {
+	J(e, q(e, n)), e.creaseOp.snap(N(n) ? E.crease : 0), e.rulerOp.to(1, 200, t), r ? (We(e, n.img), e.tr?.kind === "spin" && (e.tr = null)) : e.tr?.kind === "spin" && Object.assign(e.tr, {
 		kind: "size",
 		cached: !1,
 		arrived: !1,
 		arriveAt: e.tr.arrived || e.images.has(n.sel) ? t : Infinity
 	});
 }
-function mt(e) {
+function ht(e) {
 	let t = e.clock.t;
-	e.tr && !e.tr.arrived && t >= e.tr.arriveAt && tt(e), e.tr?.deepAt && t >= e.tr.deepAt && (e.tr.deepAt = 0, e.layer.old.blur.to(Math.max(E.holdBlur, e.layer.old.blur.at(t)), E.holdDeepen, t)), e.tr && e.tr.kind === "size" && e.tr.cached && !e.tr.swapped && (e.tr.grow || Ze(e, t) || t - e.tr.t0 > E.frameDur * 800) && Qe(e, t), e.rig.on && ct(e, t).settled && lt(e, t), e.spin.on && ft(e, t).done && pt(e, t);
+	e.tr && !e.tr.arrived && t >= e.tr.arriveAt && nt(e), e.tr?.deepAt && t >= e.tr.deepAt && (e.tr.deepAt = 0, e.layer.old.blur.to(Math.max(E.holdBlur, e.layer.old.blur.at(t)), E.holdDeepen, t)), e.tr && e.tr.kind === "size" && e.tr.cached && !e.tr.swapped && (e.tr.grow || Qe(e, t) || t - e.tr.t0 > E.frameDur * 800) && $e(e, t), e.rig.on && lt(e, t).settled && ut(e, t), e.spin.on && pt(e, t).done && mt(e, t);
 	let n = e.layer.neu, r = e.layer.swap ? B(e.layer.swap, t) >= 1 : n.op.done(t) && n.op.b === 1 && n.blur.done(t);
 	if (!e.rig.on && n.r && r) {
 		let t = e.layer.swap ? 0 : n.blur.b;
-		Ue(e, n.r), e.tr?.kind === "size" && t && e.layer.old.blur.snap(t);
+		We(e, n.r), e.tr?.kind === "size" && t && e.layer.old.blur.snap(t);
 	}
-	if (e.tr?.kind === "size" && e.tr.arrived && !e.layer.neu.r && Je(e, t) && e.layer.old.blur.b > 0 && !(e.layer.old.grow.b > 0) && e.layer.old.blur.to(0, E.settleSharp, t), e.tr && (e.tr.kind === "fade" ? e.tr.arrived && e.unitOp.b.done(t) && et(e, t) : e.tr.kind !== "spin" && e.tr.arrived && !e.rig.on && !e.layer.neu.r && qe(e, t) && e.O.w.done(t) && e.O.h.done(t) && e.layer.old.blur.b === 0 && e.layer.old.blur.done(t) && (e.tr = null, e.outlineOp.to(+!!A(e.cur), 220, t))), e.queued && !e.rig.on && !e.spin.on && (!e.tr || e.tr.kind === "size")) {
+	if (e.tr?.kind === "size" && e.tr.arrived && !e.layer.neu.r && Ye(e, t) && e.layer.old.blur.b > 0 && !(e.layer.old.grow.b > 0) && e.layer.old.blur.to(0, E.settleSharp, t), e.tr && (e.tr.kind === "fade" ? e.tr.arrived && e.unitOp.b.done(t) && tt(e, t) : e.tr.kind !== "spin" && e.tr.arrived && !e.rig.on && !e.layer.neu.r && Je(e, t) && e.O.w.done(t) && e.O.h.done(t) && e.layer.old.blur.b === 0 && e.layer.old.blur.done(t) && (e.tr = null, e.outlineOp.to(+!!A(e.cur), 220, t))), e.queued && !e.rig.on && !e.spin.on && (!e.tr || e.tr.kind === "size")) {
 		let n = e.queued, r = G(e, n), i = e.cur;
-		(i.kind !== "device" || r.kind !== "device" || i.dev !== r.dev || qe(e, t)) && (e.queued = null, Ye(e, n));
+		(i.kind !== "device" || r.kind !== "device" || i.dev !== r.dev || Je(e, t)) && (e.queued = null, Xe(e, n));
 	}
 	e.draft && e.cur && (J(e, q(e, {
 		...e.cur,
@@ -1349,9 +1349,9 @@ function mt(e) {
 		bezel: I(Y(e, t)) * e.V.s.at(t) * e.shellOp.at(t)
 	}, !!e.tr || !!e.queued || e.rig.on || e.spin.on || !!e.draft);
 }
-function ht(e, t) {
+function gt(e, t) {
 	if (e.raf = 0, !e.enabled || !e.cur) return;
-	e.clock.t = t, mt(e);
+	e.clock.t = t, ht(e);
 	let n = [
 		e.outlineOp,
 		e.creaseOp,
@@ -1369,46 +1369,47 @@ function ht(e, t) {
 		e.roll.w,
 		e.roll.h
 	];
-	(e.tr || e.queued || e.rig.on || e.spin.on || !qe(e, t) || t < e.look.t0 + e.look.dur || n.some((e) => !e.done(t))) && X(e);
+	(e.tr || e.queued || e.rig.on || e.spin.on || !Je(e, t) || t < e.look.t0 + e.look.dur || n.some((e) => !e.done(t))) && X(e);
 }
 function X(e) {
-	e.enabled && !e.raf && (e.raf = requestAnimationFrame((t) => ht(e, t)));
+	e.enabled && !e.raf && (e.raf = requestAnimationFrame((t) => gt(e, t)));
 }
 function Z(e, t) {
 	return Promise.resolve(e.hooks.request(t));
 }
-function gt(e, t = !1) {
-	let n = `${e.root.clientWidth}:${e.root.clientHeight}:${e.badge.w}`;
-	(n !== e.roomSize || t) && (e.roomSize = n, e.cur && !e.rig.on && !e.spin.on && J(e, q(e, e.cur), performance.now(), e.tr?.kind === "size" ? u(E.frameDur, E.frameBounce) : null), X(e), e.cur && (e.clock.t = performance.now(), mt(e)));
+function _t(e, t = !1) {
+	e.below = ze(e.root);
+	let n = `${e.root.clientWidth}:${e.root.clientHeight}:${e.badge.w}:${e.below}`;
+	(n !== e.roomSize || t) && (e.roomSize = n, e.cur && !e.rig.on && !e.spin.on && J(e, q(e, e.cur), performance.now(), e.tr?.kind === "size" ? u(E.frameDur, E.frameBounce) : null), X(e), e.cur && (e.clock.t = performance.now(), ht(e)));
 }
 // src/scene/dock.ts
-var _t = [
+var vt = [
 	"original",
 	"narrow",
 	"foldable",
 	"custom",
 	...t.flatMap((e) => e.ids)
-], vt = {
+], yt = {
 	original: "@Preview",
 	narrow: "320×640",
 	foldable: "673×841"
-}, yt = (t) => e[t] ? e[t].short : t === "custom" ? n("size.custom") : vt[t] ?? t, bt = (e) => e.dock.get().orientMenu;
+}, bt = (t) => e[t] ? e[t].short : t === "custom" ? n("size.custom") : yt[t] ?? t, xt = (e) => e.dock.get().orientMenu;
 function Q(e, t) {
-	t && St(e, !1), e.dock.set({ orientMenu: t });
+	t && Ct(e, !1), e.dock.set({ orientMenu: t });
 }
-var xt = (e) => e.dock.get().menu;
-function St(e, t) {
+var St = (e) => e.dock.get().menu;
+function Ct(e, t) {
 	t && Q(e, !1), e.dock.set({ menu: t });
 }
-var Ct = (e, t) => {
+var wt = (e, t) => {
 	let n = t.target instanceof Element ? t.target : null;
-	xt(e) && !n?.closest("#pnFold") && St(e, !1), bt(e) && !n?.closest("#dcOrientation") && Q(e, !1);
+	St(e) && !n?.closest("#pnFold") && Ct(e, !1), xt(e) && !n?.closest("#dcOrientation") && Q(e, !1);
 };
-function wt(t, n) {
-	t.dock.set({ sumTitle: `${e[n] ? e[n].name : yt(n)} · ${R(t.cur)}` });
+function Tt(t, n) {
+	t.dock.set({ sumTitle: `${e[n] ? e[n].name : bt(n)} · ${R(t.cur)}` });
 }
-function Tt(t, n, r) {
-	if (t.focusW = !1, zt(t), t.slFocus = !1, Et(t), n === "custom") {
+function Et(t, n, r) {
+	if (t.focusW = !1, Bt(t), t.slFocus = !1, Dt(t), n === "custom") {
 		let e = o(Math.round(t.cur.w), 240, O), n = o(Math.round(t.cur.h), 240, O);
 		t.cur.kind !== "custom" && Z(t, `custom:${e}x${n}`), r || (t.focusW = !0, X(t));
 	} else {
@@ -1416,13 +1417,13 @@ function Tt(t, n, r) {
 		Z(t, n);
 	}
 }
-function Et(e) {
+function Dt(e) {
 	for (let t of [e.RL.w, e.RL.h]) document.activeElement === t && (t.dataset.cancel = "1", t.blur());
 }
-function Dt(t, n, r) {
+function Ot(t, n, r) {
 	let i = t.clock.t;
 	if (r ? (t.roll.w.snap(n.w), t.roll.h.snap(n.h)) : (t.roll.w.to(n.w, 420, i), t.roll.h.to(n.h, 420, i)), n.kind === "device") {
-		Ve(t, P(n), r);
+		He(t, P(n), r);
 		let i = !!e[n.dev][n.folded ? "cover" : "open"].fixed;
 		t.dock.set({
 			foldable: !!e[n.dev].fold,
@@ -1431,27 +1432,27 @@ function Dt(t, n, r) {
 			orientation: n.orientation
 		}), i && Q(t, !1);
 	}
-	Ot(t);
+	kt(t);
 }
-function Ot(t) {
+function kt(t) {
 	let n = t.cur, r = t.editing || t.slFocus && n.sel === t.slSent || n.kind === "custom", i = r ? "custom" : _e(n), a = {};
-	for (let o of _t) {
+	for (let o of vt) {
 		let s = t.PRESETS.find((e) => e.sel === o);
 		a[o] = o === "custom" ? r ? R(n) : `240–${O}` : o === "original" ? R(t.ORIGINAL) : s ? R(s) : o === i ? R(n) : ve(e[o]);
 	}
-	let o = t.dock.get().rows, s = _t.every((e) => o[e] === a[e]), c = !r && n.kind === "device";
+	let o = t.dock.get().rows, s = vt.every((e) => o[e] === a[e]), c = !r && n.kind === "device";
 	t.RL.el.classList.toggle("custom", r), t.RL.el.classList.toggle("device", c), t.dock.set({
 		checked: i,
 		rows: s ? o : a,
 		posture: c,
 		sliders: r
-	}), c || Q(t, !1), wt(t, i), It(t);
+	}), c || Q(t, !1), Tt(t, i), Lt(t);
 }
-function kt(t) {
+function At(t) {
 	let n = t.cur;
 	n.kind === "device" && e[n.dev].fold && (t.hingeLine = !t.hingeLine, t.dock.set({ hinge: t.hingeLine }), t.hingeOp.to(+!!t.hingeLine, 200, performance.now()), X(t));
 }
-var At = (e, t) => [
+var jt = (e, t) => [
 	"portrait",
 	"landscape-left",
 	"landscape-right"
@@ -1459,18 +1460,18 @@ var At = (e, t) => [
 	let r = G(e, n);
 	return r?.kind === "device" && r.angle === t.angle;
 }) ?? M(t, !t.folded, "portrait");
-function jt(t) {
+function Mt(t) {
 	let n = t.cur;
-	n.kind === "device" && e[n.dev].fold && Z(t, At(t, n));
+	n.kind === "device" && e[n.dev].fold && Z(t, jt(t, n));
 }
-function Mt(e, t, n) {
+function Nt(e, t, n) {
 	let r = /^\d+$/.test(n.trim()) ? Number(n) : NaN;
 	if (!(r > 0)) return;
 	let i = o(r, 240, O), a = Math.round(e.cur.w), s = Math.round(e.cur.h), c = t === "w" ? i : a, l = t === "h" ? i : s;
-	(c !== a || l !== s) && (e.roll[t].snap(i), Z(e, Nt(e, c, l)));
+	(c !== a || l !== s) && (e.roll[t].snap(i), Z(e, Pt(e, c, l)));
 }
-var Nt = (e, t, n) => e.PRESETS.find((e) => e.w === t && e.h === n)?.sel || `custom:${t}x${n}`;
-function Pt(e, t = !1) {
+var Pt = (e, t, n) => e.PRESETS.find((e) => e.w === t && e.h === n)?.sel || `custom:${t}x${n}`;
+function Ft(e, t = !1) {
 	if (!e.editing) {
 		if (e.cur.kind !== "custom") {
 			let n = o(Math.round(e.cur.w), 240, O), r = o(Math.round(e.cur.h), 240, O);
@@ -1484,130 +1485,130 @@ function Pt(e, t = !1) {
 				r
 			]]) i.value = String(a), e.RL.shown[t] = String(a);
 		}
-		e.editing = !0, Ot(e);
+		e.editing = !0, kt(e);
 	}
 }
-var Ft = (e, t) => e.draft ? e.draft[t] : o(Math.round(e.cur[t]), 240, O);
-function It(e) {
+var It = (e, t) => e.draft ? e.draft[t] : o(Math.round(e.cur[t]), 240, O);
+function Lt(e) {
 	e.dock.set({
-		slW: Ft(e, "w"),
-		slH: Ft(e, "h")
+		slW: It(e, "w"),
+		slH: It(e, "h")
 	});
 }
-function Lt(e, t, n) {
+function Rt(e, t, n) {
 	let r = o(Math.round(n), 240, O);
 	e.draft = {
-		w: Ft(e, "w"),
-		h: Ft(e, "h"),
+		w: It(e, "w"),
+		h: It(e, "h"),
 		[t]: r
-	}, It(e), X(e);
+	}, Lt(e), X(e);
 }
-function Rt(e) {
+function zt(e) {
 	if (clearTimeout(e.keyTimer), e.keyTimer = 0, !e.draft || e.dragging) return;
 	let { w: t, h: n } = e.draft;
 	if (t === Math.round(e.cur.w) && n === Math.round(e.cur.h)) {
-		zt(e);
+		Bt(e);
 		return;
 	}
-	let r = e.draft, i = Nt(e, t, n);
+	let r = e.draft, i = Pt(e, t, n);
 	e.slSent = i, Z(e, i).then((t) => {
-		!t && e.draft === r && zt(e);
+		!t && e.draft === r && Bt(e);
 	});
 }
-function zt(e) {
-	clearTimeout(e.keyTimer), e.keyTimer = 0, e.dragging = null, e.draft && (e.draft = null, e.cur && !e.rig.on && !e.spin.on && J(e, q(e, e.cur)), e.cur && (e.roll.w.snap(e.cur.w), e.roll.h.snap(e.cur.h), It(e)), X(e));
-}
 function Bt(e) {
+	clearTimeout(e.keyTimer), e.keyTimer = 0, e.dragging = null, e.draft && (e.draft = null, e.cur && !e.rig.on && !e.spin.on && J(e, q(e, e.cur)), e.cur && (e.roll.w.snap(e.cur.w), e.roll.h.snap(e.cur.h), Lt(e)), X(e));
+}
+function Vt(e) {
 	for (let [t, n] of [["w", e.RL.w], ["h", e.RL.h]]) n.addEventListener("focus", () => {
-		n.select(), e.cur.kind !== "device" && Pt(e);
-	}), n.addEventListener("pointerdown", () => Pt(e)), n.addEventListener("input", () => Pt(e, !0)), n.addEventListener("keydown", (t) => {
+		n.select(), e.cur.kind !== "device" && Ft(e);
+	}), n.addEventListener("pointerdown", () => Ft(e)), n.addEventListener("input", () => Ft(e, !0)), n.addEventListener("keydown", (t) => {
 		if (t.key === "Enter") t.preventDefault(), n.blur();
 		else if (t.key === "Escape") t.preventDefault(), t.stopPropagation(), n.dataset.cancel = "1", n.blur();
 		else if (t.key === "ArrowUp" || t.key === "ArrowDown") {
-			t.preventDefault(), Pt(e);
+			t.preventDefault(), Ft(e);
 			let r = (t.key === "ArrowUp" ? 1 : -1) * k(t);
 			n.value = String(o((parseInt(n.value, 10) || 0) + r, 240, O));
 		}
 	}), n.addEventListener("blur", (r) => {
-		n.dataset.cancel ? delete n.dataset.cancel : Mt(e, t, n.value), e.RL.shown[t] = "", r.relatedTarget !== e.RL.w && r.relatedTarget !== e.RL.h && (e.editing = !1, Ot(e), X(e));
+		n.dataset.cancel ? delete n.dataset.cancel : Nt(e, t, n.value), e.RL.shown[t] = "", r.relatedTarget !== e.RL.w && r.relatedTarget !== e.RL.h && (e.editing = !1, kt(e), X(e));
 	});
 	new ResizeObserver(() => {
 		let t = e.RL.h.offsetWidth;
-		t && t !== e.badge.w && (e.badge.w = t, gt(e));
+		t && t !== e.badge.w && (e.badge.w = t, _t(e));
 	}).observe(e.RL.h, { box: "border-box" });
 	let t = () => !!e.cur && !e.dock.get().locked;
 	return {
 		view: e.dock,
-		setMenu: (t) => St(e, t),
+		setMenu: (t) => Ct(e, t),
 		setOrientMenu: (t) => Q(e, t),
 		pick: (t, n) => {
-			e.cur && Tt(e, t, n);
+			e.cur && Et(e, t, n);
 		},
 		orient(t) {
 			let n = e.cur;
 			n?.kind === "device" && Z(e, M(n, n.folded, t)), Q(e, !1);
 		},
 		fold: () => {
-			e.cur && jt(e);
+			e.cur && Mt(e);
 		},
 		hinge: () => {
-			e.cur && kt(e);
+			e.cur && At(e);
 		},
 		cancelRuler() {
 			for (let t of [e.RL.w, e.RL.h]) document.activeElement === t && (t.dataset.cancel = "1");
 		},
 		grab(n, r) {
-			t() && (e.dragging = n, Lt(e, n, r));
+			t() && (e.dragging = n, Rt(e, n, r));
 		},
 		drag(t, n) {
-			e.dragging === t && Lt(e, t, n);
+			e.dragging === t && Rt(e, t, n);
 		},
 		release(t) {
-			e.dragging === t && (e.dragging = null, Rt(e));
+			e.dragging === t && (e.dragging = null, zt(e));
 		},
 		step(n, r) {
-			t() && (Lt(e, n, r), clearTimeout(e.keyTimer), e.keyTimer = window.setTimeout(() => Rt(e), 350));
+			t() && (Rt(e, n, r), clearTimeout(e.keyTimer), e.keyTimer = window.setTimeout(() => zt(e), 350));
 		},
 		sliderFocus(t) {
-			t ? e.slFocus = !0 : (e.keyTimer && Rt(e), e.slFocus = !1, e.cur && Ot(e));
+			t ? e.slFocus = !0 : (e.keyTimer && zt(e), e.slFocus = !1, e.cur && kt(e));
 		},
 		lock(t) {
-			e.dock.set({ locked: t }), t && zt(e);
+			e.dock.set({ locked: t }), t && Bt(e);
 		}
 	};
 }
 // src/scene/state.ts
-var Vt = (e) => ({
+var Ht = (e) => ({
 	el: e,
 	cam: $(e, ".cam"),
-	cams: Gt(e),
+	cams: Kt(e),
 	old: $(e, ".old"),
 	veil: $(e, ".veil"),
 	neu: $(e, ".neu"),
 	cast: $(e, ".cast"),
 	blurs: [],
 	dark: null
-}), Ht = (e) => {
+}), Ut = (e) => {
 	let t = document.createElement("div"), n = document.createElement("div"), r = document.createElement("div");
 	return t.className = "gloss", n.className = "rim", r.className = "home", e.prepend(t, n), e.append(r), {
 		body: e,
 		gloss: t,
 		home: r,
-		clip: Kt(e, ".clip"),
-		ring: Kt(e, ".ring"),
-		lit: Kt(e, ".lit"),
+		clip: qt(e, ".clip"),
+		ring: qt(e, ".ring"),
+		lit: qt(e, ".lit"),
 		fit: []
 	};
-}, Ut = (e) => ({
+}, Wt = (e) => ({
 	el: e,
-	front: Ht($(e, ".front")),
-	back: Ht($(e, ".rear")),
+	front: Ut($(e, ".front")),
+	back: Ut($(e, ".rear")),
 	strips: []
-}), Wt = (e) => ({
+}), Gt = (e) => ({
 	el: e,
 	shell: $(e, ".shell"),
 	btns: [...e.querySelectorAll(".btn")],
-	cams: Gt(e),
+	cams: Kt(e),
 	home: $(e, ".home"),
 	outline: $(e, ".outline"),
 	stage: $(e, ".stage"),
@@ -1617,15 +1618,15 @@ var Vt = (e) => ({
 	crease: $(e, ".crease"),
 	tTop: $(e, ".t-top"),
 	tBot: $(e, ".t-bot")
-}), Gt = (e) => {
+}), Kt = (e) => {
 	let t = e.querySelector(".cam"), n = [t];
 	for (; n.length < w;) {
 		let e = t.cloneNode();
 		n[n.length - 1].after(e), n.push(e);
 	}
 	return n;
-}, $ = (e, t) => e.querySelector(t), Kt = (e, t) => e.querySelector(t);
-function qt(e, t) {
+}, $ = (e, t) => e.querySelector(t), qt = (e, t) => e.querySelector(t);
+function Jt(e, t) {
 	let r = (t) => e.querySelector(`#${t}`), a = {
 		sel: "original",
 		kind: "original",
@@ -1659,7 +1660,7 @@ function qt(e, t) {
 		b: null,
 		t0: 0,
 		dur: 460
-	}, S = { on: !1 }, C = r("rig"), w = $(C, ".space"), T = Ut($(C, ".slab.base")), E = Ut($(C, ".slab.leaf")), D = {
+	}, S = { on: !1 }, C = r("rig"), w = $(C, ".space"), T = Wt($(C, ".slab.base")), E = Wt($(C, ".slab.leaf")), D = {
 		lift: $(C, ".lift"),
 		space: w,
 		plate: $(C, ".plate"),
@@ -1674,9 +1675,9 @@ function qt(e, t) {
 			return e.className = "btn", w.append(e), e;
 		}),
 		F: {
-			inner: Vt(E.front.clip),
-			outer: Vt(E.back.clip),
-			base: Vt(T.front.clip)
+			inner: Ht(E.front.clip),
+			outer: Ht(E.back.clip),
+			base: Ht(T.front.clip)
 		}
 	};
 	for (let [e, t] of [[D.leaf.front, D.F.inner], [D.leaf.back, D.F.outer]]) t.blurs = Array.from({ length: 4 }, () => {
@@ -1688,7 +1689,7 @@ function qt(e, t) {
 		};
 	}), t.dark = document.createElement("div"), t.dark.className = "smear", t.el.insertBefore(t.dark, t.cam), e.fit.push(...t.blurs.map((e) => e.el), t.dark);
 	D.base.front.fit.push(D.F.base.cast);
-	let O = /* @__PURE__ */ new Map(), k = { on: !1 }, A = Wt(r("ua")), j = Wt(r("ub")), M = {
+	let O = /* @__PURE__ */ new Map(), k = { on: !1 }, A = Gt(r("ua")), j = Gt(r("ub")), M = {
 		w: new m(411),
 		h: new m(891)
 	}, N = {
@@ -1751,12 +1752,13 @@ function qt(e, t) {
 		slSent: null,
 		enabled: !1,
 		raf: 0,
-		roomSize: ""
+		roomSize: "",
+		below: 0
 	};
 }
 // src/runtime/resize-scene.ts
-function Jt(t, n) {
-	let r = qt(t, n), i = Bt(r), a = (e) => Ct(r, e);
+function Yt(t, n) {
+	let r = Jt(t, n), i = Vt(r), a = (e) => wt(r, e);
 	return {
 		devices: new Set(Object.keys(e)),
 		dock: i,
@@ -1768,7 +1770,7 @@ function Jt(t, n) {
 			}), r.target?.sel === "original" && Object.assign(r.target, {
 				w: e,
 				h: t
-			}), r.cur && Ot(r), r.cur?.sel === "original" && (Object.assign(r.cur, {
+			}), r.cur && kt(r), r.cur?.sel === "original" && (Object.assign(r.cur, {
 				w: e,
 				h: t
 			}), r.tr?.kind !== "fade" && J(r, q(r, r.cur), performance.now(), r.tr ? u(E.frameDur, E.frameBounce) : null), r.roll.w.to(e, 420, performance.now()), r.roll.h.to(t, 420, performance.now()), X(r));
@@ -1776,19 +1778,19 @@ function Jt(t, n) {
 		image(e, t) {
 			r.images.set(e, t), X(r), r.cur?.sel === e && (r.cur.img = t, r.tr?.to.sel === e ? (r.tr.to.img = t, r.tr.arriveAt = performance.now(), r.tr.kind === "size" && r.tr.swapped && (r.layer.neu.r ? r.layer.neu.r = t : r.layer.old.r = t)) : r.tr || (r.layer.old.r = t));
 		},
-		update(e, t = !1) {
-			r.target = e, r.draft && !r.dragging && !r.keyTimer && Math.round(e.w) === r.draft.w && Math.round(e.h) === r.draft.h && (r.draft = null), !r.cur || t ? He(r, e.sel) : Ye(r, e.sel), t && (r.clock.t = performance.now(), mt(r)), r.enabled && !r.raf && (r.raf = requestAnimationFrame((e) => ht(r, e)));
+		update(e, n = !1) {
+			r.target = e, r.below = ze(t), r.draft && !r.dragging && !r.keyTimer && Math.round(e.w) === r.draft.w && Math.round(e.h) === r.draft.h && (r.draft = null), !r.cur || n ? Ue(r, e.sel) : Xe(r, e.sel), n && (r.clock.t = performance.now(), ht(r)), r.enabled && !r.raf && (r.raf = requestAnimationFrame((e) => gt(r, e)));
 		},
 		enable(e) {
-			r.enabled = e, r.root.hidden = !e, e && addEventListener("pointerdown", a, !0), e || (r.dock.set({ posture: !1 }), St(r, !1), Q(r, !1), removeEventListener("pointerdown", a, !0)), e || (r.roomSize = ""), e ? r.raf ||= requestAnimationFrame((e) => ht(r, e)) : (cancelAnimationFrame(r.raf), r.raf = 0, r.images.clear(), r.cur = null, r.tr = null, r.queued = null, zt(r), r.slFocus = !1);
+			r.enabled = e, r.root.hidden = !e, e && addEventListener("pointerdown", a, !0), e || (r.dock.set({ posture: !1 }), Ct(r, !1), Q(r, !1), removeEventListener("pointerdown", a, !0)), e || (r.roomSize = ""), e ? r.raf ||= requestAnimationFrame((e) => gt(r, e)) : (cancelAnimationFrame(r.raf), r.raf = 0, r.images.clear(), r.cur = null, r.tr = null, r.queued = null, Bt(r), r.slFocus = !1);
 		},
-		relayout: (e) => gt(r, e),
+		relayout: (e) => _t(r, e),
 		moving: () => !!r.tr || !!r.queued || r.rig.on || r.spin.on || !!r.draft,
 		clearImages() {
 			r.images.clear();
 		},
 		closeMenu() {
-			return bt(r) ? (Q(r, !1), !0) : xt(r) ? (St(r, !1), !0) : !1;
+			return xt(r) ? (Q(r, !1), !0) : St(r) ? (Ct(r, !1), !0) : !1;
 		},
 		sizeOf(e) {
 			let t = G(r, e);
@@ -1799,4 +1801,4 @@ function Jt(t, n) {
 		}
 	};
 }
-export { ye as DOCK_START, O as DP_MAX, D as DP_MIN, Jt as createResizeScene, yt as itemName, ge as silhouette, be as slAt, k as stepOf };
+export { ye as DOCK_START, O as DP_MAX, D as DP_MIN, Yt as createResizeScene, bt as itemName, ge as silhouette, be as slAt, k as stepOf };

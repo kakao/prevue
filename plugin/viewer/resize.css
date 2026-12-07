@@ -76,23 +76,19 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene .ruler.custom .rl-badge { background: var(--primary-container); color: var(--on-surface); font-weight: var(--weight-semibold); box-shadow: var(--elevation-1); }
 .resize-scene .ruler.custom .rl-badge:hover { box-shadow: 0 0 0 3px var(--outline), var(--elevation-1); }
 .resize-scene .ruler .rl-badge:focus, .resize-scene .ruler.custom .rl-badge:focus { outline: none; background: var(--surface-container); color: var(--on-surface); box-shadow: 0 0 0 2px var(--focus-ring), var(--elevation-2); }
-
 .resize-scene .stage { min-width: 0; min-height: 0; max-width: none; transition: none; }
 .resize-scene .stage img { border-radius: 0; max-width: none; max-height: none; }
 .resize-scene .ly { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .resize-scene *, .resize-scene *::after { transition: opacity var(--duration-short4) var(--easing-standard) !important; }
 }
-
 .resize-wrap #stage { z-index: 3; pointer-events: auto; }
 .resize-scene .unit .stage { z-index: 4; }
 .resize-scene .ruler { z-index: 5; }
 .resize-scene.at-rest .unit .stage { background: transparent !important; box-shadow: none; }
 .resize-scene.at-rest .unit .stage > img, .resize-scene.at-rest .unit .stage > .veil { visibility: hidden; }
-
 .resize-geometry { position: absolute; inset: 0; transform-origin: 0 0; }
 .resize-geometry.zoom-anim { transition: transform var(--duration-medium1) var(--easing-standard); }
-
 .resize-scene.at-rest.await-live .unit .stage > img { visibility: visible; }
 
 #focusView.morph-hold #stage, #focusView.morph-hold .unit .stage, .morph-target { visibility: hidden !important; }

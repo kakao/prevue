@@ -1,7 +1,7 @@
 import { DEVICES } from "./devices";
 import { P, springOf } from "../scene/calc";
 import { dropDraft, installDock, menuOpen, orientationOpen, outside, paintPick, setOpen, setOrientationOpen } from "../scene/dock";
-import { animate, fit, go, relayout, resolve, setFrame, snapTo, tick, wake } from "../scene/engine";
+import { animate, fit, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
 import { createState } from "../scene/state";
 import type { ResizeScene, SceneHooks } from "../scene/types";
 
@@ -41,6 +41,7 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     },
     update(st, instant = false) {
       S.target = st;
+      S.below = sceneBelow(root);
       if (S.draft && !S.dragging && !S.keyTimer && Math.round(st.w) === S.draft.w && Math.round(st.h) === S.draft.h) S.draft = null;
       if (!S.cur || instant) snapTo(S, st.sel); else go(S, st.sel);
       if (instant) { S.clock.t = performance.now(); tick(S); }
