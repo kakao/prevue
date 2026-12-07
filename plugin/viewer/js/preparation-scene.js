@@ -563,7 +563,7 @@ function P(e, t, n = document.body) {
 		fit: U,
 		fail: W,
 		reduced: d,
-		reveal(e, t = d.matches) {
+		reveal(e, t) {
 			z("drawn"), i.dataset.screen = "drawn", i.dataset.interactive = "true";
 			let n = !e && !t;
 			i.dataset.reveal = n ? "bloom" : "fade";

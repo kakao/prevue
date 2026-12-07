@@ -11,7 +11,7 @@ import { pearlBoard } from './pearl';
 
 export type Phase = 'project' | 'environment' | 'render' | 'drawn';
 export type Form = Kind | 'flat';
-export type SceneArgs = { phase?: Phase; form?: Form; failure?: string; file?: string; tempo?: 'slow' | 'demo' | 'fast'; reduced?: boolean; landed?: () => void; run?: number };
+export type SceneArgs = { phase?: Phase; form?: Form; failure?: string; file?: string; tempo?: 'slow' | 'demo' | 'fast'; reduced?: boolean; landed?: () => void };
 
 const PICK: Record<Exclude<Form, 'flat'>, [number, number]> = { phone: [0, 0], component: [5, 0], tablet: [11, 0], landscape: [13, 0] };
 const TEMPO = { slow: [0, 8000, 18000, 30000], demo: [0, 900, 2400, 4600], fast: [0, 250, 550, 1100] };
@@ -19,7 +19,7 @@ const STEPS: Phase[] = ['project', 'environment', 'render', 'drawn'];
 
 const cardOf = (form: Form): Card | null => form === 'flat' ? null : pearlBoard.groups[PICK[form][0]].cards[PICK[form][1]];
 
-export function SceneStory({ phase = 'environment', form = 'phone', failure, file, tempo, reduced, landed, run }: SceneArgs) {
+export function SceneStory({ phase = 'environment', form = 'phone', failure, file, tempo, reduced, landed }: SceneArgs) {
   const messages = useMessages();
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -73,7 +73,7 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
       scene?.destroy(); scene = null;
       if (before === undefined) delete root.dataset.theme; else root.dataset.theme = before;
     };
-  }, [messages, phase, form, failure, file, tempo, reduced, landed, run]);
+  }, [messages, phase, form, failure, file, tempo, reduced, landed]);
   return <div ref={place} />;
 }
 
@@ -83,7 +83,7 @@ export function LandingStory({ tempo, form = 'phone', reduced }: SceneArgs) {
   const landed = useRef(() => setDone(true)).current;
   return <>
     <PreviewBoard board={pearlBoard} screen="board" />
-    <SceneStory key={run} tempo={tempo} form={form} reduced={reduced} file={pearlBoard.file} landed={landed} run={run} />
+    <SceneStory key={run} tempo={tempo} form={form} reduced={reduced} file={pearlBoard.file} landed={landed} />
     {done && <button className="story-replay" onClick={() => { setDone(false); setRun(n => n + 1); }}>Replay</button>}
   </>;
 }

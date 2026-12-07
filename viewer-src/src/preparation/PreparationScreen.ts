@@ -17,7 +17,7 @@ export function prepareViewer(): Preparation | null {
   let failed = false;
   let failedGen = 0;
   let fast = false;
-  let landing: Animation[] = [];
+  let landing: (() => void) | null = null;
   const failureRequest = new AbortController();
   const waiting = new Set<() => void>();
   const nextFrame = () => new Promise<void>(resolve => {
@@ -41,7 +41,7 @@ export function prepareViewer(): Preparation | null {
     active = false; revision++;
     failureRequest.abort();
     timers.forEach(clearTimeout);
-    landing.forEach(animation => animation.cancel()); landing = [];
+    landing?.(); landing = null;
     waiting.forEach(resolve => resolve()); waiting.clear();
     scene.destroy(); block(false);
     document.documentElement.classList.remove('preparation-cover');
@@ -60,7 +60,7 @@ export function prepareViewer(): Preparation | null {
     timers.forEach(clearTimeout); timers = [];
     document.documentElement.classList.remove('preparation-cover');
     const flight = land(scene, selection.stage, { fast, reduced: scene.reduced.matches });
-    landing = flight.board;
+    landing = flight.cancel;
     flight.finished.then(dispose, dispose);
   }
 

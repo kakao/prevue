@@ -140,7 +140,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   addEventListener('resize', layout);
   appearance(); setPhase(initial.phase || 'environment');
   return { host, image, setPhase, fit, fail, reduced,
-    reveal(fast: boolean, still = reduced.matches) {
+    reveal(fast: boolean, still: boolean) {
       setPhase('drawn');
       host.dataset.screen = 'drawn';
       host.dataset.interactive = 'true';

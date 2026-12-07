@@ -1243,15 +1243,15 @@ function Cn(e, t, { fast: n, reduced: r }) {
 		});
 	}
 	return {
-		board: v,
-		finished: Promise.all([...v, ...y].map((e) => e.finished.catch(() => {}))).then(() => {})
+		finished: Promise.all([...v, ...y].map((e) => e.finished.catch(() => {}))).then(() => {}),
+		cancel: () => v.forEach((e) => e.cancel())
 	};
 }
 // src/preparation/PreparationScreen.ts
 function wn() {
 	let e = new URL(location.href).searchParams;
 	if (!e.has("prepare")) return null;
-	let t = Object.fromEntries(e), n = i(t), r = [...document.querySelectorAll("body > header, #rail, body > main, #staleBar")], a = !0, o = !1, s = null, c = null, l = null, u = !1, d = [], f = 0, p = !1, m = 0, h = !1, g = [], _ = new AbortController(), v = /* @__PURE__ */ new Set(), y = () => new Promise((e) => {
+	let t = Object.fromEntries(e), n = i(t), r = [...document.querySelectorAll("body > header, #rail, body > main, #staleBar")], a = !0, o = !1, s = null, c = null, l = null, u = !1, d = [], f = 0, p = !1, m = 0, h = !1, g = null, _ = new AbortController(), v = /* @__PURE__ */ new Set(), y = () => new Promise((e) => {
 		v.add(e), requestAnimationFrame(() => {
 			v.delete(e), e();
 		});
@@ -1269,7 +1269,7 @@ function wn() {
 	}
 	function C() {
 		if (!a) return;
-		a = !1, f++, _.abort(), d.forEach(clearTimeout), g.forEach((e) => e.cancel()), g = [], v.forEach((e) => e()), v.clear(), n.destroy(), S(!1), document.documentElement.classList.remove("preparation-cover"), document.removeEventListener("keydown", D, !0), document.removeEventListener("pointerdown", O, !0), document.removeEventListener("wheel", O, !0);
+		a = !1, f++, _.abort(), d.forEach(clearTimeout), g?.(), g = null, v.forEach((e) => e()), v.clear(), n.destroy(), S(!1), document.documentElement.classList.remove("preparation-cover"), document.removeEventListener("keydown", D, !0), document.removeEventListener("pointerdown", O, !0), document.removeEventListener("wheel", O, !0);
 		let e = new URL(location.href);
 		[
 			"prepare",
@@ -1292,7 +1292,7 @@ function wn() {
 			fast: h,
 			reduced: n.reduced.matches
 		});
-		g = t.board, t.finished.then(C, C);
+		g = t.cancel, t.finished.then(C, C);
 	}
 	function D(e) {
 		o && ["Enter", " "].includes(e.key) && (e.preventDefault(), e.stopImmediatePropagation(), w(!0));

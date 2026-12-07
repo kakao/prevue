@@ -2,7 +2,7 @@ import { motionMs, motionToken } from '../runtime/motion';
 import { flightFrames, parseCurve, rippleSteps } from './landing-math';
 import type { Scene } from './scene';
 
-export type Landing = { board: Animation[]; finished: Promise<void> };
+export type Landing = { finished: Promise<void>; cancel(): void };
 
 const DRAWER: readonly [number, number, number, number] = [.32, .72, 0, 1];
 
@@ -17,7 +17,7 @@ export function land(scene: Scene, stage: HTMLElement, { fast, reduced }: { fast
   const fade = motionMs('--duration-medium1');
   const handoff = fly * .2;
   const stagger = motionMs('--motion-stagger');
-  const exitEase = motionToken('--easing-standard') || 'ease';
+  const ease = motionToken('--easing-standard') || 'ease';
   const shift = motionToken('--motion-enter-shift') || '0px';
   const board: Animation[] = [];
   const mine: Animation[] = [];
@@ -37,7 +37,7 @@ export function land(scene: Scene, stage: HTMLElement, { fast, reduced }: { fast
   const enter = (el: Element, delay: number) => play(board, el, [
     { opacity: 0, transform: reduced ? 'none' : `translateY(${shift}) scale(.97)` },
     { opacity: 1, transform: 'none' },
-  ], { duration: reduced ? fade : motionMs('--duration-medium2'), delay: reduced ? 0 : delay, easing: exitEase, fill: 'backwards' });
+  ], { duration: reduced ? fade : motionMs('--duration-medium2'), delay: reduced ? 0 : delay, easing: ease, fill: 'backwards' });
   const cards = [...document.querySelectorAll<HTMLElement>('.card')].filter(visible);
   cards.filter(el => el !== own).forEach(el => enter(el, delayOf(el)));
   document.querySelectorAll<HTMLElement>('.group').forEach(group => {
@@ -47,20 +47,20 @@ export function land(scene: Scene, stage: HTMLElement, { fast, reduced }: { fast
   });
   if (reduced) enter(own, 0);
   else play(board, own, [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }],
-    { duration: Math.max(1, handoff), delay: delayOf(own), easing: exitEase, fill: 'backwards' });
+    { duration: Math.max(1, handoff), delay: delayOf(own), easing: ease, fill: 'backwards' });
 
-  const exit = { duration: fade, easing: exitEase, fill: 'forwards' as const };
+  const exit = { duration: fade, easing: ease, fill: 'forwards' as const };
   host.querySelectorAll('.loading-copy, .prep-pill, .prep-mark').forEach(el => play(mine, el, [{ opacity: 1 }, { opacity: 0 }], exit));
   play(mine, host, [{ backgroundColor: getComputedStyle(host).backgroundColor }, { backgroundColor: 'transparent' }], exit);
   if (reduced) play(mine, frame, [{ opacity: 1 }, { opacity: 0 }], exit);
   else {
-    play(mine, image, [{ boxShadow: getComputedStyle(image).boxShadow }, { boxShadow: '0 0 0 0 transparent, 0 0 0 0 transparent' }], { duration: fly, easing: exitEase, fill: 'forwards' });
+    play(mine, image, [{ boxShadow: getComputedStyle(image).boxShadow }, { boxShadow: '0 0 0 0 transparent, 0 0 0 0 transparent' }], { duration: fly, easing: ease, fill: 'forwards' });
     const radius: [number, number] = [parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0, parseFloat(getComputedStyle(stage).borderTopLeftRadius) || 0];
     const frames = flightFrames({ from, to, visible: box.height, radius, spread: from.height }, parseCurve(motionToken('--easing-drawer')) ?? DRAWER);
     frame.style.transformOrigin = '0 0';
     play(mine, frame, frames, { duration: fly, easing: 'linear', fill: 'forwards' });
-    play(mine, frame, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(2px)' }], { duration: Math.max(1, handoff), delay: fly - handoff, easing: exitEase, fill: 'forwards' });
+    play(mine, frame, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(2px)' }], { duration: Math.max(1, handoff), delay: fly - handoff, easing: ease, fill: 'forwards' });
   }
   const finished = Promise.all([...board, ...mine].map(animation => animation.finished.catch(() => {}))).then(() => {});
-  return { board, finished };
+  return { finished, cancel: () => board.forEach(animation => animation.cancel()) };
 }
