@@ -69,8 +69,8 @@ try {
   await evaluate(`document.querySelector(".card .go").scrollIntoView({block:"nearest"});window.__boardScroll=scrollY;window.__frames=[];window.__morphs=[];window.__record=true;
     const R=r=>[r.x,r.y,r.width,r.height];
     function sample(){if(!__record)return;const stage=document.querySelector('#stage'),bar=document.querySelector('#panel'),m=document.querySelector('.morph');
-      if(m){const i=m.querySelector('img');__morphs.push({r:R(m.getBoundingClientRect()),fit:getComputedStyle(i).objectFit,ratio:i.naturalWidth/i.naturalHeight,src:i.getAttribute('src'),stage:R(stage.getBoundingClientRect()),deco:getComputedStyle(bar).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,title:getComputedStyle(document.querySelector('#wsTitle')).opacity});}
-      if(!document.querySelector('#focusView').hidden&&stage.offsetWidth&&getComputedStyle(bar).opacity==='1'&&getComputedStyle(bar).translate==='none')__frames.push([...R(stage.getBoundingClientRect()),...R(bar.getBoundingClientRect()).slice(0,2)]);
+      if(m){const i=m.querySelector('img');__morphs.push({r:R(m.getBoundingClientRect()),fit:getComputedStyle(i).objectFit,ratio:i.naturalWidth/i.naturalHeight,src:i.getAttribute('src'),stage:R(stage.getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(bar).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,title:getComputedStyle(document.querySelector('#wsTitle')).opacity});}
+      if(!document.querySelector('#focusView').hidden&&stage.offsetWidth&&getComputedStyle(document.querySelector('#zoomCtl')).opacity==='1'&&getComputedStyle(bar).translate==='none')__frames.push([...R(stage.getBoundingClientRect()),...R(bar.getBoundingClientRect()).slice(0,2)]);
       requestAnimationFrame(sample)}requestAnimationFrame(sample)`);
   const cardRect = await evaluate(`(()=>{const c=document.querySelector('.card[data-i="0"] .cstage'),r=c.getBoundingClientRect(),i=c.querySelector('img');return {r:[r.x,r.y,r.width,r.height],src:i.src,ratio:i.naturalWidth/i.naturalHeight}})()`);
   await send("Fetch.enable", { patterns: [{ urlPattern: "*/*.png?*", requestStage: "Response" }] });
@@ -91,12 +91,9 @@ try {
   assert(entry.every(f => f.fit === "cover" && Math.abs(f.r[2] / f.r[3] / cardRect.ratio - 1) < .01), "모프 중 그림 비율 유지");
   console.log(`통과 ${++checked}: 카드 틀이 캔버스 틀로 이어져 모프(${entry.length}프레임, 그림 늘림 없음)`);
   assert(entry.filter(f => f.deco === "0").length > 3, "모프 초반에는 장식이 없다"); console.log(`통과 ${++checked}: 장식은 모프 뒤에 들어옴`);
-  // 헤더도 패널과 한 묶음이다(D-153 ⑧) — push 가 도는 동안 비치지 않고, 한 번 들어오면 다시 사라지지 않는다
-  const heads = entry.map(f => [Number(f.head), Number(f.title)]);
-  const rises = heads.every(([b, t], i) => !i || (b >= heads[i - 1][0] - .001 && t >= heads[i - 1][1] - .001));
-  assert(entry.filter(f => f.deco === "0").every(f => f.head === "0" && f.title === "0") && heads.at(-1).every(v => v === 1) && rises,
-    `헤더가 패널과 함께 모프 뒤에 들어옴 ${JSON.stringify(heads.map(h => h.map(v => v.toFixed(2)).join("/")))}`);
-  console.log(`통과 ${++checked}: 헤더(뒤로 · 이름)는 패널과 함께 모프 뒤에 들어옴`);
+  assert(entry.every(f => f.plate === "1/1"), `넓은 창 왼쪽 판은 모프 내내 보인다 ${[...new Set(entry.map(f => f.plate))]}`); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 들어갈 때 꺼지지 않음`);
+  assert(entry.every(f => f.head === "1" && f.title === "1"), `넓은 창 뒤로 · 이름은 목록과 함께 곧바로 ${[...new Set(entry.map(f => f.head + "/" + f.title))]}`);
+  console.log(`통과 ${++checked}: 넓은 창 뒤로 · 이름은 장식을 기다리지 않음`);
   await check(`(()=>{const m=document.querySelector('.morph');return m&&m.querySelector('img').src===${JSON.stringify(cardRect.src)}&&getComputedStyle(document.querySelector('#stage')).visibility==='hidden'})()`, "첫 프레임 전에는 카드 그림이 캔버스 자리의 자리 표시");
   await check(`[...document.querySelectorAll('#resizeScene input,#panel button')].every(b=>b.disabled) && !document.querySelector('#back').disabled`, "준비 중 조작 도구만 비활성화하고 출구 유지");
   await click("#stage"); await evaluate(`document.querySelector('#pnPick [data-sel="narrow"]').click()`); await key("+");
@@ -122,15 +119,16 @@ try {
   await post("/viewer/resize", { size: "narrow" }); await ready();
   await until(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, 3000);
   await check(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, "크기를 바꾼 뒤 스트림 폭은 멈춘 캔버스 폭으로 알린다");
-  await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(b).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
+  await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(b).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
   await exit(); await pause(1000);
   await evaluate(`__outRec=false`);
   const out = await evaluate(`({out:__out,stage:__stageAt,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect())})`);
   const flying = out.out.filter(f => f.m);
   const firstFly = out.out.findIndex(f => f.m);
-  assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2 && Number(f.head) < .2), "장식 · 헤더가 틀보다 먼저 물러남");
+  assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2), "장식이 틀보다 먼저 물러남");
   assert(flying.length > 5 && near(flying[0].m, out.out[firstFly - 1].st, 1.5) && near(flying.at(-1).m, out.card), `캔버스 틀이 카드 틀로 줄어듦 ${flying.length} ${flying[0]?.m} ${out.out[firstFly - 1]?.st} ${flying.at(-1)?.m} ${out.card}`);
   console.log(`통과 ${++checked}: 장식이 먼저 물러나고 틀이 카드로 줄어듦`);
+  assert(out.out.filter(f => f.ws).every(f => f.plate === "1/1"), "넓은 창 왼쪽 판은 나갈 때도 보인다"); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 나갈 때 꺼지지 않음`);
   await check(`!document.querySelector('.card[data-i="0"].returned') && !document.querySelector('.morph') && getComputedStyle(document.querySelector('.card[data-i="0"] .cstage')).visibility==='visible' && Math.abs(scrollY-__boardScroll)<2 && __store.st.focus===null`, "화면 안 카드로는 링 없이 모프만 하고 보드·스크롤 유지");
   await check(`__transitions.every(t=>!t.hero && t.duration===${JSON.stringify(fade)}) && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
   // 에이전트가 CLI로 켠 카드가 화면 밖이면 날아갈 곳이 안 보인다 — 페이드와 링으로 대신한다.
