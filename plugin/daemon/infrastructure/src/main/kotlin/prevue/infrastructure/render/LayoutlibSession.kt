@@ -18,7 +18,7 @@ import com.android.tools.rendering.RenderTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Callable
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.PreviewSpec
@@ -174,31 +174,32 @@ internal class LayoutlibSession(
         val content = contentView() ?: return false
         val resources = content.resources
         val density = resources.configuration.densityDpi / DENSITY_BASE
-        val wPx = ceil(widthDp * density).toInt()
-        val hPx = ceil(heightDp * density).toInt()
+        val wPx = (widthDp * density).roundToInt()
+        val hPx = (heightDp * density).roundToInt()
         task.setOverrideRenderSize(wPx, hPx)
         onSession {
             content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
             content.requestLayout()
         }
-        pendingConfig = Configuration(resources.configuration).apply {
+        val config = Configuration(resources.configuration).apply {
             screenWidthDp = widthDp
             screenHeightDp = heightDp
             smallestScreenWidthDp = minOf(widthDp, heightDp)
             orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         }
+        pendingConfig = config
         preview = next
         return true
     }
 
     // 외부: 루트를 다시 배치하면 AndroidComposeView 의 Configuration 이 처음 값으로 돌아가, 새 크기를 그린 틱 뒤에 넘겨야 남는다
     private fun dispatchPendingConfig() {
-        val cfg = pendingConfig ?: return
+        val config = pendingConfig ?: return
         pendingConfig = null
         val content = contentView() ?: return
         onSession {
-            content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
-            content.dispatchConfigurationChanged(cfg)
+            content.resources.updateConfiguration(config, content.resources.displayMetrics)
+            content.dispatchConfigurationChanged(config)
         }
     }
 

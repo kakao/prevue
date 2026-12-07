@@ -2,7 +2,7 @@ package prevue.daemon
 
 import java.io.File
 import java.nio.file.Files
-import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -46,7 +46,7 @@ class SessionResizeIntegrationTest {
     private fun preview(fqn: String, id: String, file: File? = board) =
         PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0).let { ScreenSize.Dp(360, 780).applyTo(it) }
 
-    private fun px(dp: Int) = ceil(dp * density).toInt()
+    private fun px(dp: Int) = (dp * density).roundToInt()
 
     private fun LiveSession.settle() {
         var still = 0
