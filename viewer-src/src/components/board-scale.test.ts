@@ -101,8 +101,8 @@ describe('layoutRows', () => {
   it('15% 넘게 줄어야 하면 담지 않고 줄을 바꾸며 앞 줄과 마지막 줄은 키우지 않는다', () => {
     const groups = [
       { ws: [500], cap: 1 },
-      { ws: [600], cap: 1 },
-      { ws: [300], cap: 1 },
+      { ws: [700], cap: 1 },
+      { ws: [200], cap: 1 },
     ];
     const r = layoutRows(groups, 1000, 40, 24);
     expect(r[0].s).toBe(1);
