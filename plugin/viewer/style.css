@@ -293,10 +293,14 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   body.ws.resizing-ui .pn-fold { pointer-events: none; }
   body.ws.resizing-ui .panel:not(.deco-off) .pn-fold > * { pointer-events: auto; }
   body.ws.resizing-ui .panel { transition: border-color var(--deco-dur, var(--duration-short4)) var(--easing-standard), box-shadow var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
-  body.ws.resizing-ui .panel > :not(.pn-fold), body.ws.resizing-ui .panel .pn-fold > *, body.ws.resizing-ui .panel::before { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
+  body.ws.resizing-ui .panel > :not(.pn-fold), body.ws.resizing-ui .panel::before { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
   body.ws.resizing-ui .panel.deco-off { opacity: 1; border-color: transparent; box-shadow: none; }
   body.ws.resizing-ui .panel.deco-off .pn-fold { view-transition-name: rail; }
-  body.ws.resizing-ui .panel.deco-off > :not(.pn-fold), body.ws.resizing-ui .panel.deco-off .pn-fold > *, body.ws.resizing-ui .panel.deco-off::before { opacity: 0; }
+  body.ws.resizing-ui .panel.deco-off > :not(.pn-fold), body.ws.resizing-ui .panel.deco-off::before { opacity: 0; }
+  body.ws.resizing-ui :is(.back, .ws-title) { animation: none; }
+  body.ws.resizing-ui :is(.back, .ws-title).deco-off { opacity: 1 !important; }
+  :root.vt-workspace .rail > * { view-transition-name: match-element; view-transition-class: rail-item; }
+  :root.vt-workspace body.ws.resizing-ui :is(.pn-fold > *, .back, .ws-title) { view-transition-name: match-element; view-transition-class: panel-item; }
   body.ws.resizing-ui .pn-sec + .pn-sec { padding-top: var(--space-8); border-top: 0; }
   body.ws.resizing-ui .panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
   body.ws.resizing-ui .pn-sum { display: none; }
@@ -740,6 +744,15 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 :root.vt-workspace::view-transition-group(rail) { animation: none; }
 :root.vt-workspace::view-transition-old(rail) { display: block; animation: fade-out var(--duration-short3) var(--easing-standard) both; }
 :root.vt-workspace::view-transition-new(rail) { animation: fade var(--duration-short3) var(--easing-standard) both; }
+:root.vt-workspace::view-transition-group(.rail-item), :root.vt-workspace::view-transition-group(.panel-item) { z-index: 2; animation: none; }
+:root.vt-workspace::view-transition-old(.rail-item) { animation: axis-out-start var(--duration-short4) var(--easing-standard) both; }
+:root.vt-workspace::view-transition-new(.rail-item) { animation: axis-in-start var(--duration-medium1) var(--easing-decelerate) both; }
+:root.vt-workspace::view-transition-old(.panel-item) { animation: axis-out-end var(--duration-short4) var(--easing-standard) both; }
+:root.vt-workspace::view-transition-new(.panel-item) { animation: axis-in-end var(--duration-medium1) var(--easing-decelerate) both; }
+@keyframes axis-out-start { to { opacity: 0; translate: calc(var(--motion-enter-shift) * -3) 0; } }
+@keyframes axis-in-start { from { opacity: 0; translate: calc(var(--motion-enter-shift) * -3) 0; } }
+@keyframes axis-out-end { to { opacity: 0; translate: calc(var(--motion-enter-shift) * 3) 0; } }
+@keyframes axis-in-end { from { opacity: 0; translate: calc(var(--motion-enter-shift) * 3) 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 .card.returned .cstage { animation: return-card var(--duration-extra-long2) var(--easing-decelerate); }
 @keyframes return-card { from { box-shadow: 0 0 0 4px var(--outline); } }
