@@ -16,6 +16,7 @@ Codex 에는 plugin eval 이 없어 여기서 조립 · 실행 · 채점을 한�
 
 import argparse
 import concurrent.futures as cf
+import glob
 import json
 import os
 import re
@@ -25,7 +26,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, load_case, png, summary
+from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, load_case, mcp_event, png, runs_in, summary
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
 CODEX_CASES = os.path.join(ROOT, "tests", "evals", "codex-cases")
@@ -33,6 +34,7 @@ CASE_DIRS = (CASES, CODEX_CASES)
 OUT = os.path.join(ROOT, "build", "eval-codex")
 MARKET = os.path.join(OUT, "market")
 PLUGIN = "prevue@prevue-eval"
+EVAL_ENV = ["EVAL_PREVUE_SCENARIO", "EVAL_PREVUE_LOG", "EVAL_PREVUE_PERMITTED", "TMPDIR"]
 CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
 
 
@@ -42,7 +44,7 @@ CODEX = os.environ.get("PREVUE_EVAL_CODEX") or "codex"
 
 # ── 조립 ─────────────────────────────────────────────────────────────────────
 
-def assemble(src=ROOT):
+def assemble(src=ROOT, mcp=True):
     """로컬 마켓플레이스. 심볼릭 링크가 아니라 사본이다 — 플러그인 트리 밖을 가리키는 링크는 실리지 않는다(Claude 평가에서 실측).
     src 는 스킬 · 도움말을 가져올 체크아웃이다(--skills-from). 가짜 prevue · 케이스 · 채점기는 늘 이 체크아웃의 것이라
     두 판을 견주면 차이가 스킬 · 도움말 몫만 남는다."""
@@ -62,7 +64,16 @@ def assemble(src=ROOT):
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
     with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
         manifest = json.load(f)
-    manifest.pop("mcpServers", None)
+    if mcp and os.path.exists(os.path.join(product, ".mcp.json")):
+        with open(os.path.join(product, ".mcp.json")) as f:
+            servers = json.load(f)
+        for server in servers["mcpServers"].values():
+            server["env_vars"] = EVAL_ENV
+        with open(os.path.join(plugin, ".mcp.json"), "w") as f:
+            json.dump(servers, f, indent=2)
+        shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))
+    else:
+        manifest.pop("mcpServers", None)
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json"), "w") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     # 스킬은 복사한 매니페스트의 skills 경로에서 그 자리로 옮긴다 — 판마다 자리가 다르다(D-138 전은 codex/skills/)
@@ -72,6 +83,8 @@ def assemble(src=ROOT):
     # 도움말은 cli/ 에 있다(D-137). 그 전 판은 bin/help 다
     helps = os.path.join(product, "cli", "help")
     shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(plugin, "cli", "help"))
+    for name in glob.glob(os.path.join(product, "cli", "*.py")):
+        shutil.copy(name, os.path.join(plugin, "cli", os.path.basename(name)))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(plugin, "bin", "prevue"))
     os.chmod(os.path.join(plugin, "bin", "prevue"), 0o755)
     png(os.path.join(plugin, "fixtures", "card.png"))
@@ -129,7 +142,8 @@ def run_one(case, i, args):
         t0 = time.time()
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
-            p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                               timeout=timeout)
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -196,7 +210,7 @@ def parse(jsonl):
             last = it.get("text", "")
             events.append({"tool": "message", "input": last})
         elif kind == "mcp_tool_call":
-            events.append({"tool": "mcp", "input": json.dumps(it, ensure_ascii=False)[:500]})
+            events.append(mcp_event(it.get("server", ""), it.get("tool", ""), it.get("arguments"), it.get("result")))
     return {"events": events, "last_message": last, "usage": usage, "errors": errors}
 
 
@@ -213,7 +227,7 @@ def judge(g, trace, args):
         subprocess.run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
                         "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
                         "-c", 'model_reasoning_effort="medium"', "--output-schema", schema, "-o", out, prompt],
-                       capture_output=True, text=True, timeout=180)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
         with open(out) as f:
             v = json.load(f)
         return {"grader": g["name"], "pass": bool(v.get("pass")), "why": v.get("reason", "")[:200]}
@@ -246,6 +260,8 @@ def main(argv):
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
     ap.add_argument("--clean", action="store_true", help="Codex 캐시에 둔 평가용 플러그인(plugins/cache/prevue-eval)을 지우고 끝낸다")
+    ap.add_argument("--mcp", choices=("on", "off"), default="on",
+                    help="on: 플러그인의 MCP 서버를 싣고 도구로 부르는 길을 잰다. off: 서버 없이 셸 대비책(cli.md) 길을 잰다")
     ap.add_argument("--skills-from", metavar="CHECKOUT", default=ROOT,
                     help="스킬(skills/codex/) · 도움말(cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때. 가짜 CLI · 케이스는 이 체크아웃 것."
                          " 설치 자리(Codex 캐시)가 하나라 두 판은 차례로 돌린다")
@@ -267,11 +283,12 @@ def main(argv):
         summary(results)
         return 0 if all(r["pass"] for r in results) else 1
     names = args.case or case_names(CASE_DIRS)
-    cases = [load_case(n, CASE_DIRS) for n in names]
+    cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
+    names = [c["name"] for c in cases]
     os.makedirs(OUT, exist_ok=True)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
-    assemble(os.path.abspath(args.skills_from))
+    assemble(os.path.abspath(args.skills_from), args.mcp == "on")
     config = os.path.join(CODEX_HOME, "config.toml")
     traces_before = config_traces(config)
     jobs = [(c, i) for c in cases for i in range(1, args.runs + 1)]

@@ -1,0 +1,1 @@
+The Prevue tools aren't in this session, so the preview runs through shell commands. Check that the Prevue plugin is installed and enabled in Antigravity, and that {rule} is in the Allow list of its Permissions settings.

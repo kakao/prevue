@@ -81,6 +81,19 @@ def load_case(name, case_dirs):
     return {"name": name, "dir": d, "head": head, "prompt": prompt.strip(), "graders": graders}
 
 
+CALLS_LOG = ".prevue-calls.log"
+
+
+def runs_in(case, mcp):
+    return case["head"].get("mcp") in (None, mcp)
+
+
+def mcp_event(server, tool, arguments, output=""):
+    out = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False)
+    return {"tool": "Mcp", "input": "%s/%s %s" % (server, tool, json.dumps(arguments or {}, ensure_ascii=False)),
+            "output": (out or "")[:4000]}
+
+
 # ── 채점 ─────────────────────────────────────────────────────────────────────
 
 def _hits(trace, tool, match):
@@ -114,9 +127,13 @@ def grade(g, trace, judge):
         return {"grader": g["name"], "pass": ok, "why": "before %s · after %s" % (hb[:3], ha[:3])}
     if t == "regex":
         # match: contains(기본) · not_contains · count:N — claude plugin eval 과 같은 이름
-        # target: last_message(기본) · events · prevue_log(가짜 CLI 호출 기록) · codex_config(평가용 Codex 설정 사본, 실행 뒤)
         target = g.get("target", "last_message")
-        text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)
+        if isinstance(target, dict) and target.get("path") != CALLS_LOG:
+            return {"grader": g["name"], "pass": False, "why": "모르는 파일 채점 %s" % target.get("path")}
+        if isinstance(target, dict):
+            text = trace.get("prevue_log", "")
+        else:
+            text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)
         found = re.findall(g.get("pattern", ""), text, re.M)   # ^ · $ 는 줄 단위(호출 기록 · 설정 파일)
         how = str(g.get("match", "contains"))
         if how == "not_contains":

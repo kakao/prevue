@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, load_case, png, summary
+from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, load_case, mcp_event, png, runs_in, summary
 
 # agy 에만 있는 길(샌드박스 밖 실행)의 케이스. 공통 케이스는 샌드박스 권한이 이미 있다고 보고 돈다.
 AGY_CASES = os.path.join(ROOT, "tests", "evals", "agy-cases")
@@ -22,11 +22,12 @@ CASE_DIRS = (CASES, AGY_CASES)
 OUT = os.path.join(ROOT, "build", "eval-agy")
 PLUGIN = os.path.join(OUT, "plugin")
 AGY = os.environ.get("PREVUE_EVAL_AGY") or "agy"
+MCP_ALLOW = "mcp(prevue_prevue/*)"
 
 
 # ── 조립 ─────────────────────────────────────────────────────────────────────
 
-def assemble(src=ROOT):
+def assemble(src=ROOT, mcp=True):
     """심볼릭 링크가 아니라 사본이다 — 플러그인 트리 밖을 가리키는 링크는 실리지 않는다(Claude 평가에서 실측)."""
     if os.path.isdir(PLUGIN):
         shutil.rmtree(PLUGIN)
@@ -42,18 +43,18 @@ def assemble(src=ROOT):
     shutil.copytree(os.path.join(product, "cli", "help"), os.path.join(PLUGIN, "cli", "help"))
     for name in glob.glob(os.path.join(product, "cli", "*.py")):
         shutil.copy(name, os.path.join(PLUGIN, "cli", os.path.basename(name)))
-    shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
-    shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(PLUGIN, "bin", "prevue-mcp"))
+    if mcp:
+        shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
+        shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(PLUGIN, "bin", "prevue-mcp"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(PLUGIN, "bin", "prevue"))
     os.chmod(os.path.join(PLUGIN, "bin", "prevue"), 0o755)
     png(os.path.join(PLUGIN, "fixtures", "card.png"))
 
 
 def shadowing_plugin(listing):
-    """전역 prevue 플러그인이 MCP 서버를 실었으면 그 경로. agy 는 이름이 같은 MCP 서버를 전역 것으로 불러 평가가 가짜 CLI 대신 진짜 CLI 를 친다(2026-12-02 실측)."""
     for plugin in listing:
         carries_mcp = any("mcp" in key.lower() and value for key, value in plugin.items())
-        if plugin.get("name") == "prevue" and plugin.get("enabled", True) and carries_mcp:
+        if plugin.get("name") == "prevue" and (carries_mcp or not plugin.get("enabled", True)):
             return plugin.get("path") or "prevue"
     return None
 
@@ -69,10 +70,16 @@ def installed_plugins():
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 
-def agy_cmd(prompt, timeout, args, allow=None):
+def allowed(case, mcp):
+    rules = case["head"].get("agy_allow") or []
+    rules = [rules] if isinstance(rules, str) else list(rules)
+    return rules + [MCP_ALLOW] if mcp and MCP_ALLOW not in rules else rules
+
+
+def agy_cmd(prompt, timeout, args, allow=()):
     cmd = [AGY, "-p", prompt, "--output-format", "stream-json", "--print-timeout", "%ds" % timeout]
     if allow:
-        cmd += ["--settings", json.dumps({"permissions": {"allow": [allow]}})]
+        cmd += ["--settings", json.dumps({"permissions": {"allow": list(allow)}})]
     if args.model:
         cmd += ["--model", args.model]
     if args.effort:
@@ -100,7 +107,7 @@ def run_one(case, i, args):
         t0 = time.time()
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
-            p = subprocess.run(agy_cmd(case["prompt"], timeout, args, case["head"].get("agy_allow")), cwd=ws, env=env, capture_output=True, text=True,
+            p = subprocess.run(agy_cmd(case["prompt"], timeout, args, allowed(case, args.mcp == "on")), cwd=ws, env=env, capture_output=True, text=True,
                                timeout=timeout + 60)
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
@@ -244,8 +251,7 @@ def parse(jsonl):
             events.append({"tool": "Bash", "input": params.get("CommandLine", ""), "exit": int(m.group(1)) if m else None,
                            "output": o.group(1) if o else out})
         elif name == "call_mcp_tool":
-            events.append({"tool": "Mcp", "input": "%s/%s %s" % (params.get("ServerName", ""), params.get("ToolName", ""),
-                                                                 json.dumps(params.get("Arguments") or {}, ensure_ascii=False))})
+            events.append(mcp_event(params.get("ServerName", ""), params.get("ToolName", ""), params.get("Arguments"), out))
         elif name in ("read_file", "view_file"):
             path = params.get("Path") or params.get("AbsolutePath") or ""
             for s in SKILL_READ.findall(path):
@@ -289,6 +295,8 @@ def main(argv):
     ap.add_argument("--effort", default=os.environ.get("PREVUE_EVAL_AGY_EFFORT"))
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
+    ap.add_argument("--mcp", choices=("on", "off"), default="on",
+                    help="on: 플러그인의 MCP 서버를 싣고 도구 허용 규칙을 준다. off: 서버 없이 셸 대비책(cli.md) 길을 잰다")
     ap.add_argument("--skills-from", metavar="CHECKOUT", default=ROOT,
                     help="스킬(plugin/skills/agy) · 도움말(plugin/cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때")
     args = ap.parse_args(argv)
@@ -306,14 +314,15 @@ def main(argv):
         return 0 if all(r["pass"] for r in results) else 1
     shadow = shadowing_plugin(installed_plugins())
     if shadow:
-        raise SystemExit("전역 prevue 플러그인(%s)의 MCP 서버가 평가용 가짜 CLI 대신 진짜 CLI 를 부른다 — "
+        raise SystemExit("전역 prevue 플러그인(%s)이 평가를 가린다 — MCP 서버를 실었으면 가짜 CLI 대신 진짜 CLI 를 부르고, 꺼져 있으면 같은 이름의 평가 플러그인까지 꺼진다. "
                          "`agy plugin uninstall prevue` 뒤 다시 돌리고, 끝나면 다시 설치한다" % shadow)
     names = args.case or case_names(CASE_DIRS)
-    cases = [load_case(n, CASE_DIRS) for n in names]
+    cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
+    names = [c["name"] for c in cases]
     os.makedirs(OUT, exist_ok=True)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
-    assemble(os.path.abspath(args.skills_from))
+    assemble(os.path.abspath(args.skills_from), args.mcp == "on")
     jobs = [(c, i) for c in cases for i in range(1, args.runs + 1)]
     results = []
     with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:

@@ -59,6 +59,7 @@ class CliCase(Case):
     PATH 는 고정한다(installed_path) — 바꿀 테스트는 path 에 PATH 문자열을 둔다."""
 
     path = None
+    agent_env = {}
 
     def setUp(self):
         super().setUp()
@@ -78,7 +79,9 @@ class CliCase(Case):
     def run_cli(self, *args):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=self.jdk,
                    ANDROID_HOME=self.sdk, PATH=self.path or installed_path())
-        env.pop("PREVUE_LANG", None)
+        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP"):
+            env.pop(name, None)
+        env.update(self.agent_env)
         p = subprocess.run([str(ROOT / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         return json.loads(p.stdout), p.returncode
 

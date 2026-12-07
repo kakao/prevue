@@ -17,11 +17,14 @@ class ShadowingPluginTest(unittest.TestCase):
         listing = [{"name": "prevue", "enabled": True, "path": "/g/prevue", "skills": ["prevue"], "mcpServers": ["cli"]}]
         self.assertEqual(E.shadowing_plugin(listing), "/g/prevue")
 
+    def test_a_disabled_global_prevue_turns_off_the_eval_plugin_of_the_same_name(self):
+        listing = [{"name": "prevue", "enabled": False, "path": "/g/prevue", "skills": ["prevue"]}]
+        self.assertEqual(E.shadowing_plugin(listing), "/g/prevue")
+
     def test_other_installs_do_not(self):
         for listing in (
             [],
             [{"name": "prevue", "enabled": True, "path": "/g/prevue", "skills": ["prevue"]}],
-            [{"name": "prevue", "enabled": False, "path": "/g/prevue", "mcpServers": ["cli"]}],
             [{"name": "other", "enabled": True, "path": "/g/other", "mcpServers": ["cli"]}],
             [{"name": "prevue", "enabled": True, "path": "/g/prevue", "mcpServers": []}],
         ):

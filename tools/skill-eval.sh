@@ -7,15 +7,24 @@
 #   sh tools/skill-eval.sh --case approval-first --runs 1
 set -e
 cd "$(dirname "$0")/.."
+MCP=on
+if [ "${1:-}" = --mcp ]; then MCP="${2:-}"; shift 2; fi
+case "$MCP" in on|off) ;; *) echo "--mcp 는 on 이나 off" >&2; exit 2 ;; esac
 P=build/eval-plugin
 rm -rf "$P"
 mkdir -p "$P/.claude-plugin" "$P/bin" "$P/cli" "$P/fixtures" "$P/evals"
 # 스킬 자리는 설치본과 같게 매니페스트의 skills 경로로 가리킨다(D-138) — 기본 skills/ 스캔만으로 도는 평가는 그 경로를 안 본다
-printf '{"name":"prevue","description":"Prevue 스킬 평가용 — 가짜 prevue","skills":"./skills/claude/"}\n' > "$P/.claude-plugin/plugin.json"
+SERVERS=""
+[ "$MCP" = on ] && SERVERS=',"mcpServers":{"prevue":{"command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/bin/prevue-mcp"]}}'
+printf '{"name":"prevue","description":"Prevue 스킬 평가용 — 가짜 prevue","skills":"./skills/claude/"%s}\n' "$SERVERS" > "$P/.claude-plugin/plugin.json"
 mkdir -p "$P/skills"
 cp -R plugin/skills/claude "$P/skills/claude"
 cp -R plugin/cli/help "$P/cli/help"
+cp plugin/cli/*.py "$P/cli/"
+cp plugin/bin/prevue-mcp "$P/bin/prevue-mcp"
 cp tests/evals/prevue "$P/bin/prevue" && chmod +x "$P/bin/prevue"
+SERVED=""
+[ "$MCP" = on ] && SERVED="--mocks off"
 # 응답의 image 가 가리킬 카드 그림. 저장소는 *.png 를 무시해 사본을 두지 않고 여기서 만든다(회색 412×915, PIL 없이).
 python3 - "$P/fixtures/card.png" <<'PY'
 import struct, sys, zlib
@@ -29,6 +38,6 @@ cp -R tests/evals/cases/. "$P/evals/"
 exec claude plugin eval "$P" \
   --scaffold --trust-plugin --no-publish \
   --ablation none \
-  --allow-tools Bash Edit Write \
+  --allow-tools Bash Edit Write "mcp__plugin_prevue_prevue__*" $SERVED \
   --max-cost-usd "${PREVUE_EVAL_MAX_USD:-15}" \
   "$@"
