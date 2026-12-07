@@ -274,27 +274,27 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 @media (min-width: 1180px) {
   :root { --dock-side: 1; }
-  body.ws { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); }
-  body.ws .back { position: fixed; top: calc(var(--space-8) + var(--space-4)); left: calc(var(--space-8) + var(--space-4)); width: calc(var(--rail-size) - var(--space-8) - 2px);
+  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); }
+  body.ws.resizing-ui .back { position: fixed; top: calc(var(--space-8) + var(--space-4)); left: calc(var(--space-8) + var(--space-4)); width: calc(var(--rail-size) - var(--space-8) - 2px);
                   border-radius: var(--corner-small); background: transparent; box-shadow: none; }
-  body.ws .back span { max-width: none; }
-  body.ws .panel { top: var(--space-8); left: var(--space-8); right: auto; bottom: var(--space-8); width: var(--rail-size); max-width: none; margin: 0; box-sizing: border-box;
+  body.ws.resizing-ui .back span { max-width: none; }
+  body.ws.resizing-ui .panel { top: var(--space-8); left: var(--space-8); right: auto; bottom: var(--space-8); width: var(--rail-size); max-width: none; margin: 0; box-sizing: border-box;
                    display: grid; grid-template: "pick pick" minmax(0, 1fr) "pose pose" auto "sl sl" auto "zoom sys" auto / auto 1fr; align-items: center;
                    padding: var(--panel-head) var(--space-4) var(--space-4); border: 1px solid var(--material-edge); background: var(--material-panel); box-shadow: var(--elevation-2); transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
-  body.ws .panel::before { content: ""; position: absolute; top: calc(var(--panel-head) - var(--space-4)); left: var(--space-4); right: var(--space-4); height: 1px; background: var(--outline-variant); }
-  body.ws .panel > :is(.dock-seg, .pn-sl, .sys-ui, .zoom) { margin: var(--space-8) 0 0; padding: 0; }
-  body.ws .panel > :is(.dock-seg, .pn-sl, .sys-ui, .zoom)::before { display: none; }
-  body.ws .pn-fold { grid-area: pick; align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
-  body.ws #devCtl { grid-area: pose; padding-top: var(--space-8); border-top: 1px solid var(--outline-variant); }
-  body.ws .panel > .pn-sl { grid-area: sl; flex-direction: column; gap: 0; padding: var(--space-8) var(--space-4) 0; border-top: 1px solid var(--outline-variant); }
-  body.ws .panel .sl { width: auto; }
-  body.ws .zoom { grid-area: zoom; justify-self: start; }
-  body.ws .sys-ui { grid-area: sys; justify-self: end; }
-  body.ws .pn-sum { display: none; }
-  body.ws .pn-body { position: static; flex: 1 1 auto; width: auto; max-height: none; min-height: 0; padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  body.ws.resizing-ui .panel::before { content: ""; position: absolute; top: calc(var(--panel-head) - var(--space-4)); left: var(--space-4); right: var(--space-4); height: 1px; background: var(--outline-variant); }
+  body.ws.resizing-ui .panel > :is(.dock-seg, .pn-sl, .sys-ui, .zoom) { margin: var(--space-8) 0 0; padding: 0; }
+  body.ws.resizing-ui .panel > :is(.dock-seg, .pn-sl, .sys-ui, .zoom)::before { display: none; }
+  body.ws.resizing-ui .pn-fold { grid-area: pick; align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
+  body.ws.resizing-ui #devCtl { grid-area: pose; padding-top: var(--space-8); border-top: 1px solid var(--outline-variant); }
+  body.ws.resizing-ui .panel > .pn-sl { grid-area: sl; flex-direction: column; gap: 0; padding: var(--space-8) var(--space-4) 0; border-top: 1px solid var(--outline-variant); }
+  body.ws.resizing-ui .panel .sl { width: auto; }
+  body.ws.resizing-ui .zoom { grid-area: zoom; justify-self: start; }
+  body.ws.resizing-ui .sys-ui { grid-area: sys; justify-self: end; }
+  body.ws.resizing-ui .pn-sum { display: none; }
+  body.ws.resizing-ui .pn-body { position: static; flex: 1 1 auto; width: auto; max-height: none; min-height: 0; padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
                      opacity: 1; visibility: visible; transform: none; transition: none; }
-  body.ws .pn-it .d { display: none; }
-  body.ws .zoom-menu { right: auto; left: calc(var(--space-6) * -1); transform-origin: bottom left; }
+  body.ws.resizing-ui .pn-it .d { display: none; }
+  body.ws.resizing-ui .zoom-menu { right: auto; left: calc(var(--space-6) * -1); transform-origin: bottom left; }
 }
 @media (max-width: 640px) {
   .bar-row { gap: var(--space-8); padding: 0 var(--space-8) 0 var(--space-12); }
