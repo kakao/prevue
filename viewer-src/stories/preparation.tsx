@@ -3,10 +3,19 @@ import '../static/preparation.css';
 import { useMessages } from '../src/messages';
 import { mountScene } from '../src/preparation/scene';
 import type { Card } from '../src/state';
+import { pearlBoard } from './pearl';
 
-export type SceneArgs = { phase?: 'project' | 'environment' | 'render'; failure?: string; drawn?: Card; file?: string };
+export type Phase = 'project' | 'environment' | 'render' | 'drawn';
+export type Form = 'phone' | 'component' | 'tablet' | 'landscape' | 'flat';
+export type SceneArgs = { phase?: Phase; form?: Form; failure?: string; file?: string; tempo?: 'slow' | 'fast' };
 
-export function SceneStory({ phase = 'environment', failure, drawn, file }: SceneArgs) {
+const PICK: Record<Exclude<Form, 'flat'>, [number, number]> = { phone: [0, 0], component: [5, 0], tablet: [11, 0], landscape: [13, 0] };
+const TEMPO = { slow: [0, 8000, 18000, 30000], fast: [0, 250, 550, 1100] };
+const STEPS: Phase[] = ['project', 'environment', 'render', 'drawn'];
+
+const cardOf = (form: Form): Card | null => form === 'flat' ? null : pearlBoard.groups[PICK[form][0]].cards[PICK[form][1]];
+
+export function SceneStory({ phase = 'environment', form = 'phone', failure, file, tempo }: SceneArgs) {
   const messages = useMessages();
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -21,23 +30,32 @@ export function SceneStory({ phase = 'environment', failure, drawn, file }: Scen
     follow();
     const toolbar = new MutationObserver(follow);
     if (surface) toolbar.observe(surface, { attributes: true, attributeFilter: ['data-theme'] });
+    const card = cardOf(form);
     let scene: ReturnType<typeof mountScene> | null = null, gone = false;
+    const timers: number[] = [];
+    const show = (shown: ReturnType<typeof mountScene>, next: Phase) => {
+      if (next === 'project' || next === 'environment') { shown.setPhase(next); return; }
+      shown.setPhase('render');
+      if (card) shown.fit(card.widthDp!, card.heightDp!); else shown.fit(150, 48);
+      if (next !== 'drawn' || !card?.imageUrl) return;
+      shown.image.src = card.imageUrl;
+      shown.image.alt = card.title;
+      shown.image.decode().then(() => { if (scene === shown) shown.reveal(tempo === 'fast'); }, () => {});
+    };
     queueMicrotask(() => {
       if (gone) return;
-      const shown = scene = mountScene(messages, { phase, file, started: Date.now() - 12000 }, parent);
+      const shown = scene = mountScene(messages, { phase: tempo ? 'project' : phase === 'drawn' ? 'render' : phase, file, started: Date.now() - (tempo ? 0 : 12000) }, parent);
+      if (tempo) TEMPO[tempo].forEach((ms, i) => timers.push(window.setTimeout(() => show(shown, STEPS[i]), ms)));
+      else show(shown, phase);
       if (failure) shown.fail(failure);
-      if (drawn?.imageUrl) {
-        shown.image.src = drawn.imageUrl;
-        shown.image.alt = drawn.title;
-        shown.image.decode().then(() => { if (scene !== shown) return; shown.fit(drawn.widthDp || shown.image.naturalWidth, drawn.heightDp || shown.image.naturalHeight); shown.reveal(false); }, () => {});
-      }
     });
     return () => {
       gone = true;
+      timers.forEach(clearTimeout);
       toolbar.disconnect();
       scene?.destroy(); scene = null;
       if (before === undefined) delete root.dataset.theme; else root.dataset.theme = before;
     };
-  }, [messages, phase, failure, drawn, file]);
+  }, [messages, phase, form, failure, file, tempo]);
   return <div ref={place} />;
 }

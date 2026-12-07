@@ -259,24 +259,11 @@
   --inset-safe-band: .16;
 }
 
-/* 그림용 — 준비 화면 일러스트. 조각이 모이는 움직임만 두고 색은 크롬과 같은 무채색 역할에 잇는다(D-102). */
 :root {
   --art-shape-edge: var(--outline-variant);
   --art-panel: var(--surface-container);
-  --art-ink: var(--on-surface-variant);
-  --art-line: var(--outline-variant);
-  --art-solid-top: var(--surface-container);
-  --art-solid-bottom: var(--surface-container-high);
-  --art-solid-shade: var(--state-hover);
-  --art-shape-shadow: var(--state-hover);
   --art-outline-shade: var(--state-hover);
-  --art-floor: var(--state-hover);
-  --art-action-a: var(--surface-container-high); --art-action-b: var(--outline-variant);
-  --art-tag-a: var(--surface-container-high); --art-tag-b: var(--outline-variant);
-  --art-bg: var(--surface-container-high);
-  --art-fill-a: var(--outline-variant); --art-fill-b: var(--surface-container-high);
-  --art-accent: var(--outline); --art-dot: var(--outline); --art-pill: var(--outline-variant);
-  --art-tag-surface: var(--surface-container-high);
+  --art-shine: color-mix(in srgb, var(--art-panel) 80%, transparent);
 }
 
 [data-theme="light"] { color-scheme: light; }

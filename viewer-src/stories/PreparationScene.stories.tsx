@@ -1,12 +1,23 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pearlBoard } from './pearl';
-import { SceneStory } from './preparation';
+import { SceneStory, type SceneArgs } from './preparation';
 
-// 준비 중에는 조각 모형이 떠다니고, 다 그리면 그 자리에 실제 PNG가 선다. 틀의 모양(data-form)은 그림의 비율로 정한다.
-const meta = { title: '준비/PreparationScene' } satisfies Meta;
+const meta = {
+  title: '준비/PreparationScene',
+  args: { phase: 'render', form: 'phone', file: pearlBoard.file },
+  argTypes: {
+    phase: { control: { type: 'select' }, options: ['project', 'environment', 'render', 'drawn'] },
+    form: { control: { type: 'select' }, options: ['phone', 'component', 'tablet', 'landscape', 'flat'] },
+  },
+} satisfies Meta<SceneArgs>;
 export default meta;
-type Story = StoryObj<typeof meta>;
-const cards = pearlBoard.groups.flatMap(g => g.cards);
-export const Model: Story = { render: () => <SceneStory phase="render" /> };
-export const DrawnScreen: Story = { render: () => <SceneStory phase="render" drawn={cards[0]} /> };
-export const DrawnComponent: Story = { render: () => <SceneStory phase="render" drawn={cards[5]} /> };
+type Story = StoryObj<SceneArgs>;
+const render = (args: SceneArgs) => <SceneStory {...args} />;
+export const Chip: Story = { args: { phase: 'project' }, render };
+export const Neutral: Story = { args: { phase: 'environment' }, render };
+export const Phone: Story = { args: { form: 'phone' }, render };
+export const Component: Story = { args: { form: 'component' }, render };
+export const Tablet: Story = { args: { form: 'tablet' }, render };
+export const Landscape: Story = { args: { form: 'landscape' }, render };
+export const Flat: Story = { args: { form: 'flat' }, render };
+export const Drawn: Story = { args: { phase: 'drawn' }, render };
