@@ -30,7 +30,7 @@ class SessionResizeServiceTest {
         assertEquals("700", ws.now.current!!.params["widthDp"])
         assertEquals(ScreenSize.Dp(700, 640), uc.status.read().size)
         assertTrue(focused.result.shot.out.ok)
-        runBlocking { uc.live.resize(ScreenSize.PRESETS[1], "viewer", settle = false) }
+        runBlocking { uc.live.sendSize(ScreenSize.PRESETS[1], "viewer") }
         assertEquals(opens, fx.renderer.opened.size)
         assertEquals("673", ws.now.current!!.params["widthDp"])
     }
@@ -39,7 +39,7 @@ class SessionResizeServiceTest {
         val uc = opened()
         runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
         val attached = uc.workspace.now.focusAttachedAt
-        runBlocking { uc.live.resize(ScreenSize.Dp(400, 640), "viewer", settle = false) }
+        runBlocking { uc.live.sendSize(ScreenSize.Dp(400, 640), "viewer") }
         assertEquals(attached, uc.workspace.now.focusAttachedAt)
     }
 
@@ -66,5 +66,16 @@ class SessionResizeServiceTest {
         runBlocking { uc.live.resize(ScreenSize.Dp(400, 640), "viewer") }
         assertEquals(opens + 1, fx.renderer.opened.size)
         assertEquals("400", fx.renderer.opened.last().params["widthDp"])
+    }
+
+    @Test fun `같은 dp로 이름만 바뀌는 크기는 세션을 다시 열지 않는다`() {
+        val uc = opened()
+        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.PRESETS[0]) }
+        val opens = fx.renderer.opened.size
+        runBlocking { uc.live.sendSize(ScreenSize.Dp(320, 640), "viewer") }
+        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.PRESETS[0]) }
+        assertEquals(opens, fx.renderer.opened.size)
+        assertEquals(emptyList<Any>(), fx.renderer.resized)
+        assertEquals(ScreenSize.PRESETS[0], uc.status.read().size)
     }
 }

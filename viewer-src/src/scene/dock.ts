@@ -1,7 +1,7 @@
 import { DEVICES, DEVICE_MENU } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
 import { DP_MAX, DP_MIN, P, clamp, devSel, dims, itemOf, lookOf, openDims, springOf, stepOf } from "./calc";
-import { fit, relayout, request, resolve, room, setFrame, setLook, sizeSel, wake } from "./engine";
+import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, sizeSel, wake } from "./engine";
 import type { Scene } from "./state";
 import type { Axis, Dev, SceneDock, St } from "./types";
 
@@ -111,10 +111,7 @@ function commit(S: Scene) {
   if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
   if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h)) { dropDraft(S); return; }
-  const sent = S.draft, sel = sizeSel(S, w, h);
-  if (sel === S.liveSent) return;
-  S.slSent = S.liveSent = sel;
-  request(S, sel).then(ok => { if (!ok && S.draft === sent) dropDraft(S); });
+  sendDraft(S);
 }
 export function dropDraft(S: Scene) {
   S.dragging = null; S.grip = null; S.liveSent = null;

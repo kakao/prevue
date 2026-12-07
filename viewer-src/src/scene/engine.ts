@@ -363,13 +363,14 @@ function fitAt(S: Scene, st: St, s: number): Frame {
   const r = room(S, st), [, ph] = padsOf(st), h = st.h * s;
   return { s, w: st.w * s, h, cx: r.cx, y: r.top + ph * s / 2 + Math.max(0, (r.maxH - h - ph * s) / 2) };
 }
-function sendLive(S: Scene) {
-  if (!S.draft || !S.cur || S.cur.kind === "device" || (!S.dragging && !S.grip)) return;
-  const sel = sizeSel(S, S.draft.w, S.draft.h);
+export function sendDraft(S: Scene) {
+  const sent = S.draft!, sel = sizeSel(S, sent.w, sent.h);
   if (sel === S.liveSent) return;
   S.liveSent = S.slSent = sel;
-  const sent = S.draft;
   request(S, sel).then(ok => { if (ok) return; if (S.liveSent === sel) S.liveSent = null; if (!S.dragging && !S.grip && S.draft === sent) dropDraft(S); });
+}
+function sendLive(S: Scene) {
+  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip)) sendDraft(S);
 }
 export function relayout(S: Scene, force = false) {
   S.below = sceneBelow(S.root);
