@@ -2,9 +2,9 @@
 
 Only changes users can see go here.
 
-> **A release is merging `develop` into `main`.** Each change goes under `[Unreleased]` in the PR that makes it (parallel PRs don't conflict — the file uses `merge=union`). Don't edit `plugin.json` by hand.
-> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the `plugin.json` files, the badges in both READMEs (English · Korean), and the heading in this file. Then one `develop` → `main` PR runs the `CI` workflow.
-> The marketplace reads the plugin from `main`, so merging is shipping, and `version` in `plugin.json` is the switch ([docs](https://code.claude.com/docs/en/plugins-reference): *"users only receive updates when you bump it"*). Tags and GitHub Releases are created afterwards by running the release workflow by hand.
+> **A release is merging `develop` into `main`.** Work PRs don't edit this file — each release's notes are written when it is cut, in the version commit. Don't edit `plugin.json` by hand.
+> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the `plugin.json` files, the heading in this file, and the license and notice copies under `plugin/`. The version badges in both READMEs read the latest GitHub Release, so they need no edit. Then one `develop` → `main` PR runs the `CI` workflow.
+> The marketplace reads the plugin from `main`, so merging is shipping, and `version` in `plugin.json` is the switch ([docs](https://code.claude.com/docs/en/plugins-reference): *"users only receive updates when you bump it"*). The release workflow runs on that merge and creates the tag and the GitHub Release.
 
 ## [Unreleased]
 
