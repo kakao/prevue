@@ -181,25 +181,24 @@ internal class LayoutlibSession(
             content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
             content.requestLayout()
         }
-        val config = Configuration(resources.configuration).apply {
+        pendingConfig = Configuration(resources.configuration).apply {
             screenWidthDp = widthDp
             screenHeightDp = heightDp
             smallestScreenWidthDp = minOf(widthDp, heightDp)
             orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         }
-        pendingConfig = config
         preview = next
         return true
     }
 
     // 외부: 루트를 다시 배치하면 AndroidComposeView 의 Configuration 이 처음 값으로 돌아가, 새 크기를 그린 틱 뒤에 넘겨야 남는다
     private fun dispatchPendingConfig() {
-        val config = pendingConfig ?: return
+        val cfg = pendingConfig ?: return
         pendingConfig = null
         val content = contentView() ?: return
         onSession {
-            content.resources.updateConfiguration(config, content.resources.displayMetrics)
-            content.dispatchConfigurationChanged(config)
+            content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
+            content.dispatchConfigurationChanged(cfg)
         }
     }
 

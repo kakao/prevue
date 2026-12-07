@@ -2220,7 +2220,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		let d = bi(a.size), w = !!m?.inPlace && d !== h && !!a.size && a.size.kind !== "device" && b && a.streamUrl === g, T = !!m && d !== h && !w;
 		if (T && (ee(), x = !0, b = !1, r.classList.add("resize-hidden")), w && a.size) {
 			let e = a.pxPerDp || 2.625;
-			o(Math.ceil(a.size.widthDp * e), Math.ceil(a.size.heightDp * e));
+			o(Math.round(a.size.widthDp * e), Math.round(a.size.heightDp * e));
 		}
 		let D = m;
 		m = a, h = d;

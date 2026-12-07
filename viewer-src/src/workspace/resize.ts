@@ -164,7 +164,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const following = !!current?.inPlace && next !== key && !!f.size && f.size.kind !== 'device' && shown && f.streamUrl === stream;
     const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
-    if (following && f.size) { const k = f.pxPerDp || 2.625; dimensions(Math.ceil(f.size.widthDp * k), Math.ceil(f.size.heightDp * k)); }
+    if (following && f.size) { const k = f.pxPerDp || 2.625; dimensions(Math.round(f.size.widthDp * k), Math.round(f.size.heightDp * k)); }
     const previous = current;
     current = f; key = next;
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
