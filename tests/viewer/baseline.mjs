@@ -85,7 +85,7 @@ function instrument() {
       if (!board || board.hidden || !focus?.hidden || document.querySelectorAll('#cards .card').length !== cards.length) return false;
       return cards.every(card => {
         const node = document.querySelector('#cards .card[data-i="' + card.index + '"]');
-        return node && node.querySelector('.fn')?.textContent === card.label &&
+        return node && (node.querySelector('.fn')?.textContent ?? '') === card.label &&
           (!card.ok || node.querySelector('.cstage img')?.getAttribute('src') === card.imageUrl);
       });
     }

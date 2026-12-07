@@ -29,7 +29,7 @@ try {
   const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   const checkDrinkName = async (card, name, lang, state) => {
     const measured = await evaluate(`(() => {
-      const card = ${card}, label = card.querySelector('.label .fn'), button = card.querySelector('.go');
+      const card = ${card}, label = card.querySelector('.cap .fn'), button = card.querySelector('.go');
       const range = document.createRange();
       range.selectNodeContents(label);
       const text = range.getBoundingClientRect(), slot = label.getBoundingClientRect();
