@@ -1061,10 +1061,10 @@ except OSError:
     # 렌더 스레드를 잃은 데몬은 같은 자리에 자기를 다시 띄운다(NFR-4) — 새 JVM 이 자기 pid 를 여기 고쳐 쓴다.
     export PREVUE_PID_FILE="$DAEMON_DIR/daemon-$PORT.pid"
     if [ "$FG" = 1 ]; then exec "${RUN[@]}"; fi
+    set_log_aside
     # 에이전트의 셸 도구는 명령이 끝나면 그 프로세스 그룹을 통째로 죽인다 — Codex 에서 `nohup … &` 데몬이
     # 첫 렌더 직후 로그 한 줄 없이 사라졌다(실측 2026-09-23). 새 세션으로 떼어 내 그룹 밖으로 나간다.
     # macOS 에 setsid 가 없어 python 이 setsid 뒤 exec 한다 — 그래서 $! 가 그대로 java 의 pid 다.
-    set_log_aside
     python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "${RUN[@]}" >"$LOG" 2>&1 </dev/null &
     echo $! > "$DAEMON_DIR/daemon-$PORT.pid"
     [ -n "$AOT_LOCK" ] && echo $! > "$AOT_LOCK/pid"

@@ -15,6 +15,7 @@ Only changes users can see go here.
 - **The gallery sheet grows out of its card** — the card's pictures, name and preview count travel into the sheet and back instead of fading over a second copy of the card. Opening and closing share one smooth motion, and clicking the sheet while it closes, resizing the window, or a picture arriving mid-motion picks up from where it is.
 - The daemon log shows a request the browser cut off as one line instead of a stack trace, and notes how long each interactive redraw (entering focus, switching device, size or system UI) took.
 - **A phone row fits on one screen** — board cards are sized by height now: a phone preview is at most 480 px tall instead of 650, a long scrolling screen stays readable at half size and shows its top with a faded bottom edge instead of becoming a thin strip, and previews under 120 dp (chips, buttons) show at their real size.
+- **Starting a daemon keeps the previous log** — another repository or a restart reusing the same port no longer overwrites it: the old log is set aside as `daemon-<port>.<time>.log` in `~/.prevue/daemons`, the last three per port.
 
 ## [0.25.0] — 2026-12-03
 
