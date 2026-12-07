@@ -49,3 +49,4 @@ body { margin: 0; background: var(--surface); color: var(--on-surface); font: va
 .story-surface .pn-body.story-menu { position: static; opacity: 1; visibility: visible; transform: none; }
 .story-surface:has(> .story-viewer) { padding: 0; }
 .story-inset > .inset-marks { inset: 0; }
+.story-replay { position: fixed; right: var(--space-16); bottom: var(--space-16); z-index: var(--layer-preparation); padding: var(--space-8) var(--space-12); border: 0; border-radius: var(--corner-full); background: var(--on-surface); color: var(--surface); font: var(--type-label-medium); cursor: pointer; }

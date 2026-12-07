@@ -3,7 +3,6 @@
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   --grow-ease: var(--easing-spring); --grow-dur: var(--duration-extra-long2);
-  --handoff-ease: var(--easing-standard); --handoff-duration: var(--duration-extra-long4);
 }
 #preparation * { box-sizing: border-box; }
 #preparation [hidden] { display: none !important; }
@@ -24,13 +23,12 @@
 #preparation[data-phase="project"] .prep-frame { border-radius: 18px; }
 #preparation[data-form="component"] .prep-frame { border-radius: 14px; }
 #preparation .prep-panel { position: absolute; inset: 0; border-radius: inherit; background: var(--surface-container-high); box-shadow: 0 0 0 1px transparent, 0 0 0 0 transparent;
-  transition: background var(--duration-long1) var(--easing-standard), box-shadow var(--grow-dur) var(--easing-standard), opacity var(--mock-fade-duration, 440ms) var(--handoff-ease); }
+  transition: background var(--duration-long1) var(--easing-standard), box-shadow var(--grow-dur) var(--easing-standard); }
 #preparation:not([data-phase="project"]) .prep-panel { background: var(--art-panel); box-shadow: 0 0 0 1px var(--art-shape-edge), 0 28px 56px -28px var(--art-outline-shade); }
 #preparation .prep-glyph { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; color: var(--on-surface-variant); opacity: 0; scale: .8;
   transition: opacity var(--duration-medium1) var(--easing-standard), scale var(--duration-long1) var(--easing-spring); }
 #preparation[data-phase="project"] .prep-glyph { opacity: 1; scale: 1; }
-#preparation .prep-bones { position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
-  transition: opacity var(--mock-fade-duration, 440ms) var(--handoff-ease); }
+#preparation .prep-bones { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 #preparation .prep-bones i { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: calc(var(--w) * 1%); height: calc(var(--h) * 1%);
   border-radius: calc(var(--r) * 1px); background: var(--skeleton); opacity: 0;
   transition: left var(--grow-dur) var(--grow-ease), top var(--grow-dur) var(--grow-ease), width var(--grow-dur) var(--grow-ease), height var(--grow-dur) var(--grow-ease),
@@ -48,11 +46,11 @@
 #preparation[data-phase="render"][data-screen="loading"]:not([data-reduced="true"]) .prep-shine { opacity: 1; animation: prep-shimmer 2200ms var(--easing-loop) infinite; }
 @keyframes prep-shimmer { 60%, 100% { transform: translateX(100%); } }
 @keyframes prep-pulse { from { opacity: .25; } to { opacity: .925; } }
-#preparation .preview { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; opacity: 0; filter: blur(14px); scale: .97;
-  pointer-events: none;
-  transition: opacity var(--image-opacity-duration, 640ms) var(--handoff-ease) var(--image-opacity-delay, 90ms), filter var(--image-filter-duration, 770ms) var(--handoff-ease), scale var(--handoff-duration) var(--grow-ease); }
-#preparation:not([data-board-arrival="idle"]) .preview { opacity: 1; filter: none; scale: 1; box-shadow: 0 0 0 1px var(--art-shape-edge), 0 28px 56px -28px var(--art-outline-shade); }
-#preparation:not([data-board-arrival="idle"]) :is(.prep-panel, .prep-bones) { opacity: 0; }
+@property --bloom { syntax: '<percentage>'; inherits: false; initial-value: 160%; }
+#preparation .preview { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; opacity: 0; pointer-events: none; }
+#preparation[data-screen="drawn"] .preview { opacity: 1; box-shadow: 0 0 0 1px var(--art-shape-edge), 0 28px 56px -28px var(--art-outline-shade); }
+#preparation[data-screen="drawn"] :is(.prep-panel, .prep-bones) { opacity: 0; }
+#preparation[data-reveal="bloom"] .preview { mask-image: radial-gradient(ellipse 80% 70% at 50% 42%, var(--on-surface) calc(var(--bloom) - 45%), transparent var(--bloom)); }
 #preparation[data-interactive="true"] .preview { pointer-events: auto; cursor: pointer; }
 #preparation[data-interactive="true"] .preview:active { scale: .985; transition: scale 100ms ease-out; }
 #preparation[data-reduced="true"] { --grow-ease: var(--easing-standard); }
@@ -61,7 +59,6 @@
 #preparation[data-reduced="true"] .prep-bones i { transition-property: opacity; }
 #preparation[data-reduced="true"] .prep-glyph { scale: 1; }
 #preparation[data-reduced="true"][data-phase="render"][data-screen="loading"] .prep-bones i:not([data-off="true"]) { animation: prep-pulse var(--duration-long1) var(--easing-skeleton) infinite alternate; }
-#preparation[data-reduced="true"] .preview { filter: none; scale: 1; }
 /* 그림 끝 */
 
 #preparation .loading-copy { width: min(520px, calc(100% - 40px)); text-align: center; }
