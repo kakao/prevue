@@ -898,7 +898,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, en
         out["nextCall"] = call("show", target=file)
     with_ask(out, missing, env.get("HOME") or os.path.expanduser("~"))
     if env.get("ANTIGRAVITY_AGENT") == "1" and not env.get("PREVUE_MCP"):
-        out["mcpAllow"] = {"rule": AGY_MCP_RULE, "say": say("agy-mcp-allow")}
+        out["mcpAllow"] = {"rule": AGY_MCP_RULE, "say": say("agy-mcp-allow", rule=AGY_MCP_RULE)}
     out["ok"] = not missing and "error" not in out
     return out, (2 if (rc == 2 or ("error" in out and not blocked)) else (1 if missing else 0))
 

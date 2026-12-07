@@ -52,10 +52,9 @@ def assemble(src=ROOT, mcp=True):
 
 
 def shadowing_plugin(listing):
-    """전역 prevue 플러그인이 MCP 서버를 실었으면 그 경로. agy 는 이름이 같은 MCP 서버를 전역 것으로 불러 평가가 가짜 CLI 대신 진짜 CLI 를 친다(2026-12-02 실측)."""
     for plugin in listing:
         carries_mcp = any("mcp" in key.lower() and value for key, value in plugin.items())
-        if plugin.get("name") == "prevue" and plugin.get("enabled", True) and carries_mcp:
+        if plugin.get("name") == "prevue" and (carries_mcp or not plugin.get("enabled", True)):
             return plugin.get("path") or "prevue"
     return None
 

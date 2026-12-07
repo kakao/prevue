@@ -34,6 +34,7 @@ CASE_DIRS = (CASES, CODEX_CASES)
 OUT = os.path.join(ROOT, "build", "eval-codex")
 MARKET = os.path.join(OUT, "market")
 PLUGIN = "prevue@prevue-eval"
+EVAL_ENV = ["EVAL_PREVUE_SCENARIO", "EVAL_PREVUE_LOG", "EVAL_PREVUE_PERMITTED", "TMPDIR"]
 CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
 
 
@@ -64,7 +65,12 @@ def assemble(src=ROOT, mcp=True):
     with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
         manifest = json.load(f)
     if mcp and os.path.exists(os.path.join(product, ".mcp.json")):
-        shutil.copy(os.path.join(product, ".mcp.json"), os.path.join(plugin, ".mcp.json"))
+        with open(os.path.join(product, ".mcp.json")) as f:
+            servers = json.load(f)
+        for server in servers["mcpServers"].values():
+            server["env_vars"] = EVAL_ENV
+        with open(os.path.join(plugin, ".mcp.json"), "w") as f:
+            json.dump(servers, f, indent=2)
         shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))
     else:
         manifest.pop("mcpServers", None)
@@ -136,7 +142,8 @@ def run_one(case, i, args):
         t0 = time.time()
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
-            p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                               timeout=timeout)
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -220,7 +227,7 @@ def judge(g, trace, args):
         subprocess.run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
                         "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
                         "-c", 'model_reasoning_effort="medium"', "--output-schema", schema, "-o", out, prompt],
-                       capture_output=True, text=True, timeout=180)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
         with open(out) as f:
             v = json.load(f)
         return {"grader": g["name"], "pass": bool(v.get("pass")), "why": v.get("reason", "")[:200]}

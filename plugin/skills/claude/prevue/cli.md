@@ -7,7 +7,7 @@ The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is
 
 ## Calls become commands
 
-- **A tool is the command of the same name; its arguments are the command's arguments.** The file (`target` · `file` · `files`) or index comes first, the rest become flags — `resourcesFrom` is `--resources-from`, `lang` is `--lang`. For example `show` with `target` `/abs/Screen.kt` and `lang` `ko` is `prevue show /abs/Screen.kt --lang ko`.
+- **A tool is the command of the same name; its arguments are the command's arguments.** These come first, bare and in this order: `target` · `file` · `files` · `index`, `scroll`'s `amount`, `type`'s `text`, `touch`'s `x` `y` `action`, `log`'s `lines`. The rest become flags — `resourcesFrom` is `--resources-from`, `lang` is `--lang`, a `true` switch is the flag alone. For example `show` with `target` `/abs/Screen.kt` and `lang` `ko` is `prevue show /abs/Screen.kt --lang ko`.
 - **Don't turn `nextCall` into a command yourself — run the response's `next` as is** (and `then` after it). Where `nextCall` has `choose`, `next` has a `<…>` slot: put the chosen `options` value there. Keep going until the last response's `next` (`prevue start … --show <file>`) — that response is the image.
 - **`help` is `prevue --help`** (the command list and exit codes) **and `prevue <command> --help`** (that command's arguments and response). It answers right away without the preview server, so when you don't know something, run it first.
 - **`exitCode` is the command's exit code** — judge by it the same way.

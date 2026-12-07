@@ -5,7 +5,6 @@
 # 손으로 돌려 결과를 PR 에 적는다.
 #   sh tools/skill-eval.sh                                   # 전부, 3회씩
 #   sh tools/skill-eval.sh --case approval-first --runs 1
-#   sh tools/skill-eval.sh --mcp off                         # MCP 서버 없이 셸 대비책(cli.md) 길. 기본은 on
 set -e
 cd "$(dirname "$0")/.."
 MCP=on

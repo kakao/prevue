@@ -12,11 +12,11 @@ Save → a new image in about a second with no build, so you can run **the loop 
 
 ## Call Prevue through its tools
 
-Prevue comes with the MCP server `prevue_prevue`; its tools are named after the CLI commands — `show`, `wait`, `doctor` and the rest.
-**If these tools are listed in this session, they are how you use Prevue — every step, for the whole session.** A tool listed by name only (to be loaded when used) counts as listed: load it and call it.
-**If no Prevue tool is listed at all, read `cli.md` in the folder of this `SKILL.md` before doing anything else** — it says how to run the same steps in the shell. The rest of this skill still applies.
+Prevue comes with the MCP server `prevue_prevue`; its tools are named after the CLI commands — `show`, `wait`, `doctor` and the rest. Call them with your MCP tool call: server `prevue_prevue`, tool `show` and so on. You don't see them as separate tools — they are there unless a call answers that the server doesn't exist.
+**These tools are how you use Prevue — every step, for the whole session.**
+**Only if a call answers that the server `prevue_prevue` doesn't exist, read `cli.md` in the folder of this `SKILL.md`** — it says how to run the same steps in the shell. The rest of this skill still applies.
 
-- **Pass absolute paths.** A tool with no file argument (`status` · `board` · `touch` · `selection` …) takes `project` — the absolute path of the repository folder. Don't pass a module name; Prevue finds the module from the path.
+- **Pass absolute paths.** A call with no file path in it (`status` · `board` · `touch` · `selection` …, and a `show` or `close` of an FQN) takes `project` — the absolute path of the repository folder. Don't pass a module name; Prevue finds the module from the path.
 - **When a response has `nextCall`, call that tool with its arguments as they are.** Don't assemble arguments yourself. If it has `choose`, that argument is left for the person: ask with the response's `ask` and `options` (below), put the pick into that argument, then call. A `thenCall` comes after `nextCall` is done.
 - **Judge by the response, not by whether the call errored.** `exitCode` and `outcome` are in it — compile failures, timeouts and "not ready" are normal answers.
 - **When you don't know an argument or a response field, call `help`** (`topic` is the command; `failures` explains failure values). Don't guess, and don't dig through scripts or logs.
@@ -45,7 +45,7 @@ don't search the repository or guess from `status`. **Ask right away**, in the u
 
 > Which screen should I show? Tell me the path of a Kotlin file with `@Preview`, or a composable name.
 
-If you get only a composable name, **find its previews with `previews` (`of` = the name, `project` = the repository)** and `show` one by its `fqn` —
+If you get only a composable name, **find its previews with `previews` (`of` = the name, `project` = the repository)** and `show` one by its `fqn` (with `project`) —
 pick the `previews` entry that fits the request, or the first. If its `message` says several composables share the name, show the person the definition paths and let them choose.
 If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by that name and `show` it — call it once more first if the response has `ready:false`. If there are several candidate files, show their paths and let the person choose.
 
@@ -86,7 +86,7 @@ The response has the same shape as `doctor` for that file. `missing` lists every
 
 The file watcher catches the save and redraws. **After saving, call `wait` with `files` = the saved files and judge by the images in that response** — don't call `show` again, or read `status` after a sleep.
 `wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save.
-If `outcome` isn't `BoardDone` or `Single`, the images may not be from this save — read `failure` · `message` (`help` with `wait`).
+If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
 For `CompileFailed`, fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
 **If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow the "exitCode 3" rules above (`nextCall` if approved, `ask` if not). Move on only when the redrawn image has no `stale`.
 

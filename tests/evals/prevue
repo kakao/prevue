@@ -1,8 +1,6 @@
 #!/bin/bash
 # 스킬 평가용 가짜 prevue(NFR-15). 렌더러 · 데몬 없이 상황(EVAL_PREVUE_SCENARIO)마다 정해진 JSON 과 종료 코드를 낸다.
 # 도움말은 진짜 cli/help 를 그대로 보인다 — 평가하는 것이 "도움말만 보고 맞는 명령을 고르는가"라서(D-55).
-# 부른 명령은 EVAL_PREVUE_LOG 가 있으면 한 줄씩 적는다 — Codex 채점기가 target: prevue_log 로 읽으므로(권한 상승 · 실행 여부)
-# 줄 모양("<명령> <인자>" + 샌드박스 안이면 " [sandbox]")을 바꾸지 않는다. 도움말을 읽은 것은 실행이 아니라 적지 않는다.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HELP="$(dirname "$HERE")/cli/help"
@@ -45,7 +43,9 @@ repo_of() {
   done
   pwd
 }
-CALLS="${EVAL_PREVUE_LOG:-$(repo_of "$(pwd)/.")/.prevue-calls.log}"
+REPO="$(repo_of "$(pwd)/.")"
+cd "$REPO" || exit 2
+CALLS="${EVAL_PREVUE_LOG:-$REPO/.prevue-calls.log}"
 echo "$cmd $*${SANDBOXED:+ [sandbox]}" >> "$CALLS"
 
 # 진짜 CLI 와 같다: agy 샌드박스 안에서는 어느 명령도 돌지 않고 밖에서 다시 치라고 한다(bin/prevue).

@@ -829,7 +829,7 @@ class Doctor(Case):
     def test_agy_셸에서_부르면_허용_규칙을_싣되_진행을_막지_않는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "ANTIGRAVITY_AGENT": "1"})
-        self.assertEqual(out["mcpAllow"], {"rule": "mcp(prevue_prevue/*)", "say": P.say("agy-mcp-allow")})
+        self.assertEqual(out["mcpAllow"], {"rule": "mcp(prevue_prevue/*)", "say": P.say("agy-mcp-allow", rule="mcp(prevue_prevue/*)")})
         self.assertEqual((out["missing"], rc), (["daemon"], 1))
         self.assertFalse({"ask", "tell"} & set(out))
 
