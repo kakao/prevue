@@ -42,4 +42,27 @@ class BoardTest {
         assertNull(settled.cards[0].pending); assertNull(settled.cards[0].result)
         assertNull(settled.cards[1].pending); assertTrue(settled.cards[1].fresh(0))
     }
+
+    private fun shot(i: Int, pixels: Long?) = CardResult.Drawn(i, Shot(
+        prevue.application.port.RenderOutput(
+            ok = true, preview = specs[i], image = File("P$i-0.png"), tree = null, width = 1, height = 1, taskMs = 1, renderMs = 1,
+            status = "SUCCESS", failure = null, message = null, freshLoader = false, pixels = pixels,
+        ), null, 1, "cli", 0,
+    ))
+
+    @Test fun `직전 그림과 픽셀이 같으면 바뀌지 않은 카드다`() {
+        val b = Board.open(File("A.kt"), specs, 0)
+        val first = b.record(0, 0, shot(0, 7))
+        assertTrue(first.view().cards[0].changed)
+        val same = first.advance().let { it.record(0, it.gen, shot(0, 7)) }
+        assertFalse(same.view().cards[0].changed)
+        val other = same.advance().let { it.record(0, it.gen, shot(0, 8)) }
+        assertTrue(other.view().cards[0].changed)
+    }
+
+    @Test fun `픽셀을 모르면 바뀐 것으로 친다`() {
+        val b = Board.open(File("A.kt"), specs, 0).record(0, 0, shot(0, null))
+        assertTrue(b.record(0, 0, shot(0, null)).view().cards[0].changed)
+        assertTrue(b.record(0, 0, drawn(0)).view().cards[0].changed)
+    }
 }

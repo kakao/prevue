@@ -19,7 +19,7 @@ internal fun CardView.toJson(): Map<String, Any?> = mapOf(
     "ok" to ok, "failure" to failure?.name, "message" to message?.text,
     "width" to width, "height" to height, "imageUrl" to artifactUrl(image, artifactRevision), "treeUrl" to artifactUrl(tree, artifactRevision),
     "image" to image?.absolutePath, "thumb" to Thumbnails.of(image, width ?: 0)?.absolutePath, "tree" to tree?.absolutePath,
-    "taskMs" to taskMs, "renderMs" to renderMs, "phases" to phases?.toSortedMap(),
+    "taskMs" to taskMs, "renderMs" to renderMs, "phases" to phases?.toSortedMap(), "changed" to changed,
 )
 
 internal fun CardResult.toJson(): Map<String, Any?> = when (this) {

@@ -260,9 +260,12 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     override val touchModeError: String? = null
 
     // 빈 파일이라도 둔다 — 숨은 탭을 되살릴 때 산출물 상한이 지운 그림인지를 파일로 본다.
+    @Volatile var pixels: (PreviewSpec) -> Long? = { it.previewId.hashCode().toLong() }
+
     private fun output(p: PreviewSpec) = RenderOutput(
         ok = true, preview = p, image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }, tree = File(outDir, "${p.previewId}-0.viewinfo.json"),
         width = 100, height = 100, taskMs = 1, renderMs = 1, status = "SUCCESS", failure = null, message = null, freshLoader = false,
+        pixels = pixels(p),
     )
 }
 

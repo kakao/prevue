@@ -86,6 +86,7 @@ data class Card(
      */
     val pending: CompletableDeferred<CardResult>? = null,
     val pendingGen: Int = -1,
+    val changed: Boolean = true,
 ) {
     /** 이 카드의 그림이 지금 세대의 코드로 그려졌는가. */
     fun fresh(boardGen: Int): Boolean = gen == boardGen && result != null
@@ -97,7 +98,13 @@ data class Card(
 
     /** 결과와 세대를 한 번에 바꾼다 — 새 gen을 본 쪽이 옛 result를 새 그림으로 믿는 틈이 없다. */
     fun record(boardGen: Int, r: CardResult): Card =
-        copy(result = r, gen = boardGen, pending = if (pendingGen == boardGen) null else pending)
+        copy(result = r, gen = boardGen, pending = if (pendingGen == boardGen) null else pending, changed = differs(result, r))
+
+    private fun differs(before: CardResult?, after: CardResult): Boolean {
+        val old = (before as? CardResult.Drawn)?.shot?.out?.pixels
+        val new = (after as? CardResult.Drawn)?.shot?.out?.pixels
+        return old == null || new == null || old != new
+    }
 
     fun view(index: Int, boardGen: Int): CardView {
         val r = result
@@ -112,6 +119,7 @@ data class Card(
             message = out?.message ?: failed?.message,
             width = out?.width, height = out?.height, artifactRevision = shot?.artifactRevision,
             image = out?.image, tree = out?.tree, taskMs = out?.taskMs, renderMs = out?.renderMs, phases = out?.phases,
+            changed = changed,
         )
     }
 }

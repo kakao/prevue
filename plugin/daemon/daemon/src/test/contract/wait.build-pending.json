@@ -4,6 +4,7 @@
     "board": {
       "cards": [
         {
+          "changed": "boolean",
           "failure": "null",
           "fqn": "string",
           "gen": "number",
@@ -24,6 +25,7 @@
           "rendered": "boolean",
           "stale": "boolean",
           "taskMs": "number",
+          "thumb": "string",
           "tree": "string",
           "treeUrl": "string",
           "width": "number"
@@ -36,6 +38,7 @@
     "failure": "string",
     "message": "string",
     "ok": "boolean",
+    "outcome": "string",
     "stale": {
       "build": {
         "files": [
@@ -52,6 +55,7 @@
   },
   "example": {
     "ok": false,
+    "outcome": "TimedOut",
     "failure": "TIMEOUT",
     "message": "<took> 동안 빌드 산출물 갱신을 기다렸다 — 빌드가 끝났는지 확인하고 wait를 다시 호출한다. 계속되면 stale.build의 message · remedy를 확인한다",
     "waitedMs": 0,
@@ -91,10 +95,12 @@
           "imageUrl": "/Card0-0.png?t=<t>",
           "treeUrl": "/Card0-0.viewinfo.json?t=<t>",
           "image": "<repo>/out/Card0-0.png",
+          "thumb": "<repo>/out/Card0-0.png",
           "tree": "<repo>/out/Card0-0.viewinfo.json",
           "taskMs": 0,
           "renderMs": 0,
-          "phases": {}
+          "phases": {},
+          "changed": false
         },
         {
           "index": 1,
@@ -116,10 +122,12 @@
           "imageUrl": "/Card1-0.png?t=<t>",
           "treeUrl": "/Card1-0.viewinfo.json?t=<t>",
           "image": "<repo>/out/Card1-0.png",
+          "thumb": "<repo>/out/Card1-0.png",
           "tree": "<repo>/out/Card1-0.viewinfo.json",
           "taskMs": 0,
           "renderMs": 0,
-          "phases": {}
+          "phases": {},
+          "changed": false
         }
       ]
     },

@@ -34,4 +34,5 @@ data class CardView(
     val taskMs: Long?,
     val renderMs: Long?,
     val phases: Map<String, Long>?,
+    val changed: Boolean = true,
 )
