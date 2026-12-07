@@ -1514,9 +1514,9 @@ def main(argv):
         out, code = previews_of(d, a[0], int(a[1]))
         print(json.dumps(out, ensure_ascii=False))
         sys.exit(code)
-    elif cmd == "setup-refused":             # <setup 에 붙어 온 덤프 인자>...
+    elif cmd == "setup-refused":
         _emit({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup", "nextCall": warmup_call(a)}, 2)
-    elif cmd == "envelope":                  # <명령> <종료 코드> <출력 파일> — 에이전트가 받는 최종 출력
+    elif cmd == "envelope":
         with open(a[2], encoding="utf-8", errors="replace") as f:
             sys.stdout.write(envelope(a[0], int(a[1]), f.read()))
     elif cmd == "runnable":                  # stdin: 셸이 지은 응답 — next · then 을 이 체크아웃의 prevue 로 · --lang
