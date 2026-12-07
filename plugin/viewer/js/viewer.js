@@ -4091,7 +4091,7 @@ var Qo = (0, V.memo)(function({ card: e, fn: t, specs: n = e.specs, common: r = 
 				me(t, e.imageUrl), f.current.classList.remove("on"), p.current.hidden = !0, n || (t.complete && t.naturalWidth ? (t.style.transition = "none", g(!0), requestAnimationFrame(() => {
 					t.style.transition = "";
 				})) : g(!1));
-			}
+			} else t.complete && t.naturalWidth && g(!0);
 			t.hidden = !1;
 		} else t.hidden = !0, g(!1);
 	}, [_, e.imageUrl]);

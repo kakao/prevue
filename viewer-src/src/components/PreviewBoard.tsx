@@ -150,6 +150,8 @@ export const PreviewCard = memo(function PreviewCard({ card: c, fn, specs = c.sp
             setShown(false);
           }
         }
+      } else if (image.complete && image.naturalWidth) {
+        setShown(true);
       }
       image.hidden = false;
     } else {
