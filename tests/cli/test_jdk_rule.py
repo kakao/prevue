@@ -1,11 +1,11 @@
 """cli/jdk_rule.py — warmup 이 Gradle 을 부를 JDK. 실행: python3 -m unittest discover -s tests/cli"""
 
+import datetime
 import json
 import os
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -38,8 +38,7 @@ class GradleJdk(unittest.TestCase):
         log = (LOG_LINE % ("2026-09-28T15:08:30", "/w/repo")
                + LOG_LINE % ("2026-09-28T15:20:00", "/w/other")
                + LOG_LINE % ("2026-09-28T15:30:00", "/w/repo/app"))   # 저장소 아래 디렉터리도 그 저장소다
-        when = jdk_rule.last_repo_build(log, "/w/repo")
-        self.assertEqual(time.strftime("%H:%M:%S", time.localtime(when)), "15:30:00")
+        self.assertEqual(jdk_rule.last_repo_build(log, "/w/repo"), kst("2026-09-28 15:30:00"))
 
     def test_줄머리에_시각이_없는_빌드는_세지_않는다(self):
         log = "  " + LOG_LINE % ("2026-09-28T15:08:30", "/w/repo") + "Received command: Build{id=1, currentDir=/w/repo}.\n"
@@ -71,14 +70,14 @@ class RepoBuilds(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.dir)
 
-    def log(self, pid, home, builds, mtime, started="2026-09-28T09:35:00"):
+    def log(self, pid, home, builds, mtime, started="2026-09-28T09:35:00", offset="+0900"):
         p = os.path.join(self.dir, "daemon-%d.out.log" % pid)
         with open(p, "w") as f:
-            f.write(context_line(home, started) + "".join(LOG_LINE % b for b in builds))
+            f.write((context_line(home, started) + "".join(LOG_LINE % b for b in builds)).replace("+0900", offset))
         os.utime(p, (mtime, mtime))
 
     def at(self, hms):
-        return time.mktime(time.strptime("2026-09-28 " + hms, "%Y-%m-%d %H:%M:%S"))
+        return kst("2026-09-28 " + hms)
 
     def test_마지막_컴파일을_구운_데몬(self):
         self.log(76560, HOMEBREW, [("2026-09-28T09:35:00", "/w/repo")], self.at("12:54:00"))   # 개발자, 내려감
@@ -99,6 +98,16 @@ class RepoBuilds(unittest.TestCase):
         self.log(51004, JBR, [("2026-09-28T09:40:00", "/w/repo")], self.at("14:55:00"), started="2026-09-28T14:00:00")
         ds = jdk_rule.repo_builds(self.dir, "/w/repo", before=self.at("09:50:12"))
         self.assertEqual([d[0] for d in ds], [76560])
+
+    def test_시간대가_다른_데몬_로그는_실제_시각으로_견준다(self):
+        self.log(76560, HOMEBREW, [("2026-09-28T09:35:00", "/w/repo")], self.at("23:00:00"))
+        self.log(51004, JBR, [("2026-09-28T01:00:00", "/w/repo")], self.at("23:00:00"), started="2026-09-28T00:50:00", offset="+0000")
+        ds = jdk_rule.repo_builds(self.dir, "/w/repo")
+        self.assertEqual(jdk_rule.choose(ds, None)[0], JBR)
+        ds = jdk_rule.repo_builds(self.dir, "/w/repo", before=self.at("10:05:00"))
+        self.assertEqual(jdk_rule.choose(ds, None)[0], JBR)
+        ds = jdk_rule.repo_builds(self.dir, "/w/repo", before=self.at("09:40:00"))
+        self.assertEqual(jdk_rule.choose(ds, None)[0], HOMEBREW)
 
     def test_기준_시각이_없으면_가장_최근_빌드(self):
         self.log(76560, HOMEBREW, [("2026-09-28T09:35:00", "/w/repo")], self.at("12:54:00"))
@@ -196,6 +205,10 @@ class FailedJdk(unittest.TestCase):
             f.write(self.jbr25)
         self.assertEqual(jdk_rule.main(["", last, self.repo, self.dir], "", self.env),
                          ("%s\tthe JDK Prevue used last time" % self.jbr25, 0))
+
+
+def kst(stamp):
+    return datetime.datetime.strptime(stamp + " +0900", "%Y-%m-%d %H:%M:%S %z").timestamp()
 
 
 def context_line(home, at="2026-09-28T09:35:00"):
