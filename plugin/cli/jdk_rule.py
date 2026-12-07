@@ -61,7 +61,7 @@ CONTEXT_HOME = re.compile(r"DefaultDaemonContext\[[^\]]*?javaHome=([^,\]]+)")
 
 def _epoch(stamp, offset=None):
     if offset:
-        return datetime.datetime.strptime(stamp + offset.replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S%z").timestamp()
+        return datetime.datetime.strptime(stamp + offset, "%Y-%m-%dT%H:%M:%S%z").timestamp()
     return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S").timestamp()
 
 
