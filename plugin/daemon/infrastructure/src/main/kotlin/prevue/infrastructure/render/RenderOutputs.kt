@@ -91,7 +91,7 @@ internal class RenderOutputs(
         ph["treeMs"] = monotonic.elapsedMs(t)
         val ok = verdict.failure == null
         val written = artifacts.write(p.previewId, copy, treeJson, !ok)
-        val pixels = copy?.takeIf { ok }?.let { pixelHash(it.getRGB(0, 0, it.width, it.height, null, 0, it.width)) }
+        val pixels = copy?.takeIf { ok }?.let { pixelHash(it.toBitmap().pixels) }
         return RenderOutput(
             ok, p, png.takeIf { ok }, artifacts.treeFile(p.previewId), img.width, img.height, timing.taskMs, timing.renderMs,
             status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, written, ph.toMap(), pixels,

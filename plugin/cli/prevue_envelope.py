@@ -5,7 +5,7 @@ import sys
 LOOP = ("show", "wait", "reload", "render", "card", "warmup", "setup")
 
 
-def outcome(cmd, d, rc):
+def outcome(d, rc):
     if d.get("outcome"):
         return d["outcome"]
     slot = d.get("nextCall") if isinstance(d.get("nextCall"), dict) else {}
@@ -40,7 +40,7 @@ def envelope(cmd, rc, text):
             break
         head = {"ok": d.pop("ok")} if "ok" in d else {}
         if cmd in LOOP:
-            head["outcome"] = outcome(cmd, dict(d, **head), rc)
+            head["outcome"] = outcome(dict(d, **head), rc)
             d.pop("outcome", None)
         head["exitCode"] = rc
         return (before + "\n" if before else "") + json.dumps(dict(head, **d), ensure_ascii=False) + "\n"
@@ -49,9 +49,11 @@ def envelope(cmd, rc, text):
 
 if __name__ == "__main__":
     command, code, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            text = f.read()
-    finally:
-        os.unlink(path)
-    sys.stdout.write(envelope(command, code, text))
+        wrapped = envelope(command, code, text)
+    except Exception:
+        wrapped = text
+    sys.stdout.write(wrapped)
+    os.unlink(path)

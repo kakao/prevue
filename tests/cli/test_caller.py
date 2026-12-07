@@ -34,9 +34,19 @@ class Runnable(unittest.TestCase):
 
 
 
-class Reread(unittest.TestCase):
-    """bin/prevue 가 plan 응답을 doctor 인자로 되넘긴다 — doctor 는 next 문자열이 아니라 nextCall 로 판정한다."""
+class SetupRefused(unittest.TestCase):
+    def test_받은_덤프_인자를_절대경로로_모두_잇는다(self):
+        slot = P.warmup_call(["--module", ":app", "--project", "x", "--variant", "debug", "--out", "o.json"])
+        self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("x"), "variant": "debug", "out": os.path.abspath("o.json")})
+        self.assertEqual(P.shell(slot), "prevue warmup --module :app --project %s --variant debug --out %s"
+                         % (shlex.quote(os.path.abspath("x")), shlex.quote(os.path.abspath("o.json"))))
 
+    def test_불리언_show_는_파일이_아니라_project_를_남긴다(self):
+        slot = P.addressed(P.call("warmup", module=":app", show=True), "/r")
+        self.assertEqual(slot["arguments"]["project"], "/r")
+
+
+class Reread(unittest.TestCase):
     def test_낡은_데몬의_warmup_은_plan_이_준_리소스_제공자를_지킨다(self):
         f = "/r/app/src/main/kotlin/A.kt"
         plan = {"ok": True, "module": ":app", "toolchain": True, "classpath": "/x.json",

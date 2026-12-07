@@ -450,7 +450,7 @@ class Plan(Case):
         self.app_dump(r, ":app")
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["need"], out["classpath"]), (1, "setup", None))
-        self.assertEqual(out["next"], "prevue warmup --module :core:ui --resources-from :app")
+        self.assertEqual(out["next"], "prevue warmup --module :core:ui --resources-from :app --project " + r.root)
 
     def test_담은_산출물이_사라졌으면_warmup(self):
         # 그 모듈만 clean 했다 — 앱 덤프가 가리키는 jar 가 없으면 첫 렌더가 ClassNotFound 로 죽는다
@@ -585,7 +585,7 @@ class Plan(Case):
         err = P.locate_module(r.root, "", for_warmup=True)[1]
         self.assertEqual(err["choose"], ["module"])
         self.assertEqual((err["ask"], err["options"]), (P.say("choose-module"), err["modules"]))
-        self.assertEqual(err["next"], "prevue warmup --module <%s>" % "|".join(err["modules"]))
+        self.assertEqual(err["next"], "prevue warmup --project %s --module <%s>" % (r.root, "|".join(err["modules"])))
 
 
 # ── doctor ──────────────────────────────────────────────────────────────────

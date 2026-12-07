@@ -1301,7 +1301,8 @@ def caller():
 
 
 POSITIONAL = {"show": "target", "doctor": "file", "warmup": "file", "reload": "files", "wait": "files"}
-SHELL_ONLY = ("project",)
+PROJECT_FLAG = ("warmup", "resolve")
+PATH_VALUES = ("project", "out")
 
 
 def call(tool, choose=None, options=None, note=None, **arguments):
@@ -1326,7 +1327,7 @@ def shell(slot, head="prevue"):
     words += [shlex.quote(v) for v in value] if isinstance(value, list) else [shlex.quote(str(value))] if value is not None else []
     language = args.pop("lang", None)
     for key, value in args.items():
-        if key not in SHELL_ONLY and value is not True:
+        if (key != "project" or slot["tool"] in PROJECT_FLAG) and value is not True:
             words += [flag(key), shlex.quote(str(value))]
     if slot.get("choose"):
         words += [flag(slot["choose"]), "<%s>" % "|".join(slot.get("options") or [])]
@@ -1344,7 +1345,9 @@ def warmup_call(argv):
     args, rest = {}, iter(argv)
     for word in rest:
         if word in WARMUP_VALUES:
-            args[re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])] = next(rest, "")
+            name = re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])
+            value = next(rest, "")
+            args[name] = os.path.abspath(value) if name in PATH_VALUES and value else value
         elif word.startswith("--"):
             args[re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])] = True
         else:
@@ -1355,15 +1358,13 @@ def warmup_call(argv):
 def drawn(out):
     for key, slot_key in (("next", "nextCall"), ("then", "thenCall")):
         if isinstance(out.get(slot_key), dict):
-            out[key] = shell(out[slot_key])
-        elif slot_key in out or key in out and "nextCall" in out:
-            out.pop(key, None)
+            out[key] = shell(addressed(out[slot_key], out.get("repo")))
     return out
 
 
 def addressed(slot, repo):
     args = slot["arguments"]
-    if any(args.get(k) for k in ("file", "files", "target", "show")):
+    if any(isinstance(args.get(k), (str, list)) and args.get(k) for k in ("file", "files", "target", "show")):
         args.pop("project", None)
     elif repo:
         args.setdefault("project", repo)

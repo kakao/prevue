@@ -1,5 +1,4 @@
 #!/bin/bash
-# 비대화형 CLI(FR-10). 데몬을 띄우고, HTTP로 명령을 보내고, JSON을 그대로 돌려준다(FR-11).
 # 종료 코드: 0 성공 · 1 렌더/컴파일 실패(ok=false) · 2 사용법 · 3 데몬에 닿지 못함 (FR-13)
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +10,7 @@ DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
 
 # PREVUE_PORT_BASE 는 테스트가 이 머신에 떠 있는 데몬의 대역을 피하려고 준다.
 PORT_BASE="${PREVUE_PORT_BASE:-8791}"
-case "$PORT_BASE" in 0*|*[!0-9]*) echo "{\"ok\":false,\"error\":\"PREVUE_PORT_BASE takes a port number\"}"; exit 2 ;; esac
+case "$PORT_BASE" in 0*|*[!0-9]*) echo "{\"ok\":false,\"exitCode\":2,\"error\":\"PREVUE_PORT_BASE takes a port number\"}"; exit 2 ;; esac
 PORT_SPAN=100
 # 기본 포트는 없다. 저장소가 정해지면 자리도 정해지고, 안 정해지면 거부한다 —
 # "일단 8791" 이 남의 저장소 데몬에게 말하게 만든 길이었다.
@@ -606,15 +605,19 @@ if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] &
   # doctor 와 같은 모양으로 답하고 물을 문장(ask)도 싣는다 — python 없이 JSON 문자열로 옮기므로 \ 와 " 만 이스케이프한다.
   # 종료 코드도 doctor 규칙(빠진 것 있음 1)과 show 규칙(준비 안 됨 3)을 따른다.
   ASK="$(sed 's/\\/\\\\/g; s/"/\\"/g' "$ROOT/cli/help/ask/python3.txt" | tr -d '\n')"
-  echo '{"ok":false,"missing":["python3"],"error":"No python3 — macOS Command Line Tools are needed","next":"xcode-select --install","ask":"'"$ASK"'"}'
-  [ "$cmd" = doctor ] && exit 1 || exit 3
+  PY3_RC=3; [ "$cmd" = doctor ] && PY3_RC=1
+  echo '{"ok":false,"exitCode":'"$PY3_RC"',"missing":["python3"],"error":"No python3 — macOS Command Line Tools are needed","next":"xcode-select --install","ask":"'"$ASK"'"}'
+  exit "$PY3_RC"
 fi
 
-if [ -z "${PREVUE_ENVELOPED:-}" ]; then
-  ENVELOPE_OUT="${TMPDIR:-/tmp}/prevue-out.$$.$RANDOM"
-  PREVUE_ENVELOPED=1 "$0" ${LANG_GIVEN:+--lang "$LANG_GIVEN"} "$cmd" "$@" >"$ENVELOPE_OUT"
+FOREGROUND=0
+[ "$cmd" = start ] && for a in "$@"; do [ "$a" = --fg ] && FOREGROUND=1; done
+ENVELOPE_OUT="${TMPDIR:-/tmp}/prevue-out.$$.$RANDOM"
+if [ -z "${PREVUE_ENVELOPED:-}" ] && [ "$FOREGROUND" = 0 ] && (set -C; : >"$ENVELOPE_OUT") 2>/dev/null; then
+  trap 'rm -f "$ENVELOPE_OUT"; exit 130' INT TERM
+  PREVUE_ENVELOPED=1 "$ROOT/bin/prevue" ${LANG_GIVEN:+--lang "$LANG_GIVEN"} "$cmd" "$@" >>"$ENVELOPE_OUT"
   ENVELOPE_RC=$?
-  python3 "$ROOT/cli/prevue_envelope.py" "$cmd" "$ENVELOPE_RC" "$ENVELOPE_OUT" || { [ -f "$ENVELOPE_OUT" ] && cat "$ENVELOPE_OUT"; }
+  python3 "$ROOT/cli/prevue_envelope.py" "$cmd" "$ENVELOPE_RC" "$ENVELOPE_OUT" || { [ -f "$ENVELOPE_OUT" ] && cat "$ENVELOPE_OUT" && rm -f "$ENVELOPE_OUT"; }
   exit "$ENVELOPE_RC"
 fi
 
