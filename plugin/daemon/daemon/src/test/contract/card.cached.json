@@ -3,7 +3,6 @@
   "schema": {
     "by": "string",
     "cached": "boolean",
-    "changed": "boolean",
     "compile": "null",
     "failure": "null",
     "freshLoader": "boolean",
@@ -65,7 +64,6 @@
     "imageUrl": "/Card1-0.png?t=<t>",
     "treeUrl": "/Card1-0.viewinfo.json?t=<t>",
     "index": 1,
-    "cached": true,
-    "changed": true
+    "cached": true
   }
 }

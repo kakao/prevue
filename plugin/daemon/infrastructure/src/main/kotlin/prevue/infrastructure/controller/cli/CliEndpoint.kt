@@ -107,7 +107,7 @@ public class CliEndpoint @Inject internal constructor(
         val b = ex.body()
         val index = (b["index"] as Number).toInt()
         val r = boards.drawCard(index, b["force"] == true, b.string("by") ?: "viewer")
-        val changed = (r as? CardResult.Drawn)?.let { status.board()?.cards?.getOrNull(index)?.changed }
+        val changed = (r as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
         ex.json(cardCode(r), r.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
     }
 

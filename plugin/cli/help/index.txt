@@ -6,8 +6,9 @@ Every response
   outcome                    show · wait · reload · render · card · warmup · setup name what happened —
                              BoardDone · Single · CompileFailed · TimedOut (the board answers of show and wait) ·
                              Done · Failed · NeedsApproval · NeedsChoice · Blocked · NeedsEscalation · NoDaemon · Pending · Skipped
-  nextCall · thenCall        next · then as a call: tool (the command) and arguments (file · files · target, flags in camelCase,
-                             project for a call without a file). Paths are absolute.
+  nextCall · thenCall        next · then as a call: tool (the command) and arguments (file · files · target, flags in camelCase).
+                             A call without a file carries project — the repository folder to run it in (for warmup it is also --project).
+                             Paths are absolute.
                              choose names the one argument left empty — don't make that call as is: put the ask to the person,
                              set that argument to the option they pick (options), then call
 
