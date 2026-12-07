@@ -282,20 +282,15 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
                       width: calc(var(--rail-size) - var(--space-8) - 2px); max-width: none; height: var(--control-medium); transform: none; align-items: flex-start;
                       padding: 0 var(--space-8); border-radius: 0; background: transparent; box-shadow: none; }
   body.ws.resizing-ui .ws-fn { display: none; }
-  body.ws.resizing-ui .panel { top: var(--space-8); left: var(--space-8); right: auto; bottom: var(--space-8); width: var(--rail-size); max-width: none; margin: 0; box-sizing: border-box;
-                   display: grid; grid-template: "pick pick" minmax(0, 1fr) "pose sys" auto "sl sl" auto "zoom zoom" auto / auto 1fr; align-items: center;
-                   padding: var(--panel-head) var(--space-4) var(--space-4); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--elevation-2); transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
-  body.ws.resizing-ui .panel > :is(.dock-seg, .pn-sl, .sys-ui, .zoom) { margin: var(--space-8) 0 0; padding: 0; }
-  body.ws.resizing-ui .panel > :is(.dock-seg, .pn-sl, .sys-ui, .zoom)::before { display: none; }
-  body.ws.resizing-ui .pn-fold { grid-area: pick; align-self: stretch; display: flex; flex-direction: column; min-height: 0; padding-bottom: var(--space-4); border-bottom: 1px solid var(--outline-variant); }
+  body.ws.resizing-ui .panel { --dock-bottom: var(--space-8); left: auto; right: var(--space-8); margin: 0; isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.ws.resizing-ui .panel::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
+                                      background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
+  body.ws.resizing-ui .pn-fold + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden]) { margin-left: 0; padding-left: 0; }
+  body.ws.resizing-ui .pn-fold + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden])::before, body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden])::before { display: none; }
+  body.ws.resizing-ui .pn-fold { position: fixed; top: var(--space-8); left: var(--space-8); bottom: var(--space-8); z-index: var(--layer-rail); width: var(--rail-size); box-sizing: border-box;
+                                 display: flex; flex-direction: column; padding: var(--panel-head) var(--space-4) var(--space-4);
+                                 border: 1px solid var(--material-edge); border-radius: var(--corner-large); background: var(--material-panel); box-shadow: var(--elevation-2); }
   body.ws.resizing-ui .pn-sec + .pn-sec { padding-top: var(--space-8); border-top: 0; }
-  body.ws.resizing-ui #devCtl { grid-area: pose; }
-  body.ws.resizing-ui .panel > .pn-sl { grid-area: sl; flex-direction: column; gap: 0; padding: var(--space-8) var(--space-4) 0; }
-  body.ws.resizing-ui .panel .sl { width: auto; }
-  body.ws.resizing-ui .zoom { grid-area: zoom; }
-  body.ws.resizing-ui .zoom > button { flex: 1 1 0; }
-  body.ws.resizing-ui .sys-ui { grid-area: sys; justify-self: start; }
-  body.ws.resizing-ui #devCtl:not([hidden]) ~ .sys-ui { margin-left: var(--space-4); }
   body.ws.resizing-ui .pn-sum { display: none; }
   body.ws.resizing-ui .pn-body { position: static; flex: 1 1 auto; width: auto; max-height: none; min-height: 0; padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
                      opacity: 1; visibility: visible; transform: none; transition: none; }
@@ -309,7 +304,6 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
     body.ws.resizing-ui .pn-it[aria-checked="true"]:hover { background: var(--primary-container); box-shadow: inset 0 0 0 100vmax var(--state-hover); }
     body.ws.resizing-ui .pn-it[aria-checked="true"]:active:not(:disabled) { background: var(--primary-container); box-shadow: inset 0 0 0 100vmax var(--state-pressed); }
   }
-  body.ws.resizing-ui .zoom-menu { right: auto; left: calc(var(--space-6) * -1); transform-origin: bottom left; }
 }
 @media (max-width: 640px) {
   .bar-row { gap: var(--space-8); padding: 0 var(--space-8) 0 var(--space-12); }
@@ -422,6 +416,7 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
   .rail { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .pn-body, .zoom-menu { background: var(--surface-container); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .panel { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.ws.resizing-ui .panel::before { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
   .rail, .panel { border-color: var(--outline); }
