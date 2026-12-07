@@ -2,7 +2,7 @@ export type Rect = { left: number; top: number; width: number; height: number };
 export type Look = (p: number) => Keyframe;
 
 const SAMPLES = 12;
-const SWAP = { out: .5, inFrom: .4, inTo: .9, backFrom: .15, backTo: .5, capFrom: .93, capTo: .99 };
+const SWAP = { out: .5, inFrom: .4, inTo: .9, backFrom: .15, backTo: .5 };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const mix = (a: number, z: number, p: number) => a + (z - a) * p;
@@ -13,7 +13,6 @@ export const frames = (from: number, to: number, look: Look, samples = SAMPLES):
 export const shownAt = (from: number, to: number, eased: number | null | undefined) => clamp(mix(from, to, eased ?? 1));
 
 export const lit = (p: number) => clamp((p - SWAP.inFrom) / (SWAP.inTo - SWAP.inFrom));
-export const capLit = (p: number) => clamp((p - SWAP.capFrom) / (SWAP.capTo - SWAP.capFrom));
 export const gone = (p: number) => 1 - clamp(p / SWAP.out);
 export const backLit = (p: number) => clamp((p - SWAP.backFrom) / (SWAP.backTo - SWAP.backFrom));
 
@@ -44,7 +43,12 @@ export function shot(src: Rect, dst: Rect, radii: { top: [number, number]; botto
   };
   const shade = (flush: boolean, spill: number): Look => p =>
     ({ clipPath: `inset(${-spill}px ${-spill}px ${flush ? dst.height - height(p) - spill * p : -spill}px ${-spill}px)` });
-  return { move, frame, shade, height, scale: s };
+  const under = (el: Rect): Look => p => {
+    const k = at(p), x = (src.left - dst.left) * (1 - p) + (el.left - dst.left) * (k - 1);
+    const y = (src.top - dst.top) * (1 - p) + (height(p) - dst.height) * k + (el.top - dst.top) * (k - 1);
+    return { transform: `translate(${x}px, ${y}px) scale(${k})`, opacity: lit(p) };
+  };
+  return { move, frame, shade, under, height, scale: s };
 }
 
 export function words(src: Rect, dst: Rect, fontRatio: number, clipped: boolean) {

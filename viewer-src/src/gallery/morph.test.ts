@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backLit, capLit, frames, gone, leave, lit, plate, shot, shownAt, words } from './morph';
+import { backLit, frames, gone, leave, lit, plate, shot, shownAt, words } from './morph';
 
 const scaleOf = (transform: unknown) => (/scale\(([^,)]+)(?:,\s*([^)]+))?\)/.exec(String(transform)) ?? []).slice(1).filter(Boolean).map(Number);
 const translateOf = (transform: unknown) => (/translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(String(transform)) ?? []).slice(1).map(Number);
@@ -83,6 +83,14 @@ describe('shot', () => {
     expect(String(m.shade(true, 12)(1).clipPath)).toBe('inset(-12px -12px -12px -12px)');
     expect(String(m.shade(false, 12)(0).clipPath)).toBe('inset(-12px -12px -12px -12px)');
   });
+
+  it('그림 아래 이름표는 날아오는 그림의 아래 모서리를 따라간다', () => {
+    const cap = { left: 450, top: 490, width: 100, height: 16 };
+    expect(translateOf(m.under(cap)(0).transform)).toEqual([-305, -145]);
+    expect(cap.left - 305).toBe(src.left + 50 * m.scale);
+    expect(cap.top - 145).toBe(src.top + src.height + 10 * m.scale);
+    expect(String(m.under(cap)(1).transform)).toBe('translate(0px, 0px) scale(1)');
+  });
 });
 
 describe('words', () => {
@@ -113,10 +121,6 @@ describe('걷힘 · 나타남', () => {
     expect([backLit(.15), backLit(.5)]).toEqual([0, 1]);
   });
 
-  it('그림 아래 이름표는 그림이 거의 자리 잡은 뒤에 나타난다', () => {
-    expect([capLit(.9), capLit(.93), capLit(.99), capLit(1)]).toEqual([0, 0, 1, 1]);
-    expect(capLit(.96)).toBeCloseTo(.5);
-  });
 
   it('걷히는 것은 도착할 자리 쪽으로 옮겨 간다', () => {
     const k = leave({ left: 10, top: 20, width: 5, height: 5 }, { x: 110, y: 70 })(1);

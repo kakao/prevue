@@ -4,7 +4,7 @@ import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { useMessages } from '../messages';
 import type { PreviewFile } from '../match';
 import { stale, stemOf } from '../gallery/cards';
-import { backLit, capLit, frames, leave, lit, plate, shot, shownAt, words, type Look, type Rect } from '../gallery/morph';
+import { backLit, frames, leave, lit, plate, shot, shownAt, words, type Look, type Rect } from '../gallery/morph';
 import type { CardImage, CardView } from '../gallery/queue';
 import { Alert, FileName, Names } from './GalleryParts';
 import { useVeil } from './Veil';
@@ -45,7 +45,7 @@ function item(layer: HTMLElement, at: Rect, kind: string) {
   return el;
 }
 
-function flyShot(layer: HTMLElement, from: HTMLElement, dst: HTMLElement, back: boolean, edge: number, spill: number, hide: HTMLElement[]): Pair[] {
+function flyShot(layer: HTMLElement, from: HTMLElement, dst: HTMLElement, back: boolean, edge: number, spill: number, hide: HTMLElement[], caps: Pair[]): Pair[] {
   const s = rect(from), d = rect(dst), box = item(layer, d, 'shot'), frame = document.createElement('div'), copy = dst.cloneNode(true) as HTMLElement;
   if (dst.closest('[data-stale]')) box.dataset.stale = '';
   frame.className = 'gsheet-fly-frame';
@@ -60,6 +60,14 @@ function flyShot(layer: HTMLElement, from: HTMLElement, dst: HTMLElement, back: 
   const out: Pair[] = [[box, p => ({ ...m.move(p), ...shade(p), ...(back ? { opacity: backLit(p) } : {}) })], [frame, m.frame]];
   const old = copy.querySelector('.gsheet-old');
   if (old) out.push([old, p => ({ opacity: lit(p) })]);
+  const cap = dst.parentElement?.querySelector<HTMLElement>('.gsheet-cap');
+  if (cap) {
+    const c = rect(cap), tag = item(layer, c, 'cap');
+    tag.append(cap.cloneNode(true));
+    cap.style.visibility = 'hidden';
+    hide.push(cap);
+    caps.push([tag, m.under(c)]);
+  }
   return out;
 }
 
@@ -86,9 +94,10 @@ function build(card: HTMLElement, sheet: HTMLElement, layer: HTMLElement, shadow
   const { box, shade } = plate(cover, area, media.height, R);
   const out: Pair[] = [[sheet, box], [shadow, shade]];
   const shots = [...sheet.querySelectorAll<HTMLElement>('.gsheet-shot')];
+  const caps: Pair[] = [];
   const from = ['.gcard-ghost[data-g="l"]', '.gcard-ghost[data-g="r"]', '.gcard-shot'].map(q => card.querySelector<HTMLElement>(q));
   ([[from[0], shots[2]], [from[1], shots[1]], [from[2], shots[0]]] as const).forEach(([a, z], k) => {
-    if (a && z) out.push(...flyShot(layer, a, z, k < 2, cover.top + cover.height, spill, hide));
+    if (a && z) out.push(...flyShot(layer, a, z, k < 2, cover.top + cover.height, spill, hide, caps));
   });
   const file = card.querySelector<HTMLElement>('.gcard-file'), dfile = sheet.querySelector<HTMLElement>('.gsheet-file')!;
   const shift = file ? { x: rect(dfile).left - rect(file).left, y: rect(dfile).top - rect(file).top } : { x: 0, y: 0 };
@@ -107,8 +116,9 @@ function build(card: HTMLElement, sheet: HTMLElement, layer: HTMLElement, shadow
     out.push(away(layer, fail, { x: media.left + media.width / 2 - r.width / 2, y: media.top + media.height / 2 - r.height / 2 }));
   }
   for (const el of sheet.querySelectorAll('.gsheet-fns, .gsheet-loc, .gsheet-foot, .gsheet-x, .gsheet-failed')) out.push([el, p => ({ opacity: lit(p) })]);
-  for (const el of sheet.querySelectorAll('.gsheet-cap')) out.push([el, p => ({ opacity: capLit(p) })]);
-  return out;
+  for (const el of sheet.querySelectorAll<HTMLElement>('.gsheet-cap')) if (!hide.includes(el)) out.push([el, p => ({ opacity: lit(p) })]);
+  caps.forEach(([el]) => layer.append(el));
+  return [...out, ...caps];
 }
 
 const fade: Look = p => ({ opacity: p });

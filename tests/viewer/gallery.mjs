@@ -285,12 +285,13 @@ try {
 
   await click('#galleryView .gcard-slot:nth-child(5) .gcard-hit');
   await until(`document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]').length===3`);
-  const capsOver = await evaluate(`(()=>{const as=document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)),end=as[0].effect.getComputedTiming().endTime,R=e=>e.getBoundingClientRect(),out=[];as.forEach(a=>a.pause());
-    const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
-    for(let k=0;k<=40;k++){as.forEach(a=>{a.currentTime=end*k/40});const shots=[...document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]')].filter(b=>+getComputedStyle(b).opacity>.02).map(b=>R(b.querySelector('.gsheet-fly-frame')));
-      for(const c of document.querySelectorAll('.gsheet .gsheet-cap'))if(+getComputedStyle(c).opacity>.02&&shots.some(r=>hit(R(c),r)))out.push(k)}
-    as.forEach(a=>a.play());return [document.querySelectorAll('.gsheet .gsheet-cap').length,out]})()`);
-  ok(capsOver[0] === 2 && capsOver[1].length === 0, `가로 그림 시트가 열리는 동안 보이는 이름표가 날아오는 그림 밑에 깔리지 않는다 ${JSON.stringify(capsOver)}`);
+  const capsRide = await evaluate(`(()=>{const as=document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)),end=as[0].effect.getComputedTiming().endTime,R=e=>e.getBoundingClientRect(),out=[];as.forEach(a=>a.pause());
+    const fly=[...document.querySelector('.gsheet-fly').children],shots=fly.filter(e=>e.dataset.kind==='shot'),caps=fly.filter(e=>e.dataset.kind==='cap');
+    const above=caps.every(c=>fly.indexOf(c)>Math.max(...shots.map(s=>fly.indexOf(s))));
+    for(let k=0;k<=40;k++){as.forEach(a=>{a.currentTime=end*k/40});caps.forEach((c,i)=>{if(+getComputedStyle(c).opacity<=.02)return;const r=R(c),f=R(shots[i].querySelector('.gsheet-fly-frame')),gap=r.top-f.bottom,mid=r.left+r.width/2;
+      if(gap<-.5||gap>12||mid<f.left||mid>f.right)out.push([k,i,Math.round(gap)])})}
+    as.forEach(a=>a.play());return [caps.length,shots.length,document.querySelectorAll('.gsheet .gsheet-cap').length,above,out]})()`);
+  ok(capsRide[0] > 0 && capsRide[0] === capsRide[1] && capsRide[0] === capsRide[2] && capsRide[3] && capsRide[4].length === 0, `가로 그림 시트가 열리는 동안 이름표는 날아오는 자기 그림 바로 아래를 따라가고, 그림 복사본 위에 놓인다 ${JSON.stringify(capsRide)}`);
   await until(sheetReady);
   await key('Escape');
   await until(sheetGone);
