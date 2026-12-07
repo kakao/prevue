@@ -826,6 +826,19 @@ class Doctor(Case):
         self.assertEqual(rc, 2)
         self.assertEqual(out["need"], "choose")
 
+    def test_agy_셸에서_부르면_허용_규칙을_싣되_진행을_막지_않는다(self):
+        plan, f = self.ready_plan()
+        out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "ANTIGRAVITY_AGENT": "1"})
+        self.assertEqual(out["mcpAllow"], {"rule": "mcp(prevue_prevue/*)", "say": P.say("agy-mcp-allow")})
+        self.assertEqual((out["missing"], rc), (["daemon"], 1))
+        self.assertFalse({"ask", "tell"} & set(out))
+
+    def test_MCP_서버가_부르거나_agy가_아니면_허용_규칙이_없다(self):
+        plan, f = self.ready_plan()
+        for env in ({"ANTIGRAVITY_AGENT": "1", "PREVUE_MCP": "1"}, {}, {"CODEX_SANDBOX": "seatbelt"}):
+            out, _ = self.doctor(plan, f, env=dict(env, HOME=self.tmp.name))
+            self.assertNotIn("mcpAllow", out, env)
+
     # D-86. 준비가 덜 되면 응답이 사람에게 물을 문장(ask)을 싣는다 — 상황마다 문장이 하나로 정해지고, 승인 둘을 섞지 않는다.
     def test_데몬만_없으면_묻지_않는다(self):
         plan, f = self.ready_plan()

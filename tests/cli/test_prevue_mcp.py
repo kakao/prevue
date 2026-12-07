@@ -213,6 +213,11 @@ class ErrorRuleTest(unittest.TestCase):
         result = M.call("status", {"project": self.project}, run=Recorder(Ran("x" * (M.OUTPUT_LIMIT + 5))))
         self.assertTrue(result["content"][0]["text"].startswith("x" * M.OUTPUT_LIMIT + "\n[truncated: 5 more characters"))
 
+    def test_the_cli_knows_the_mcp_server_called_it(self):
+        directory = tempfile.mkdtemp()
+        done = M.execute([fake_cli(directory, "print(os.environ.get('PREVUE_MCP', ''))")], directory)
+        self.assertEqual(done.stdout.strip(), "1")
+
     def test_help_reads_the_help_file(self):
         result = M.call("help", {"topic": "failures"})
         self.assertFalse(result["isError"])

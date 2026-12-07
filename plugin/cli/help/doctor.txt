@@ -18,4 +18,6 @@ The response carries what to say to the person — written for the person; pass 
   ask      the question to put. It folds approval and choosing into one question. If approved, run next → then, up to the last response's next (start … --show). If declined, stop
   options  the choices — put the chosen one in the <…> slot of next (or then). Choosing one is the approval
   tell     a message to pass on before stopping (network blocked · restart Codex · no Java · no Android SDK). For sandbox, pass this on after adding the ask's settings
+  mcpAllow an agy shell call (the Prevue tools are missing or were denied): rule is the Allow entry, say is the sentence for the person.
+           Don't stop for it — carry on, and pass say on once, at the end of your reply
 Exit codes: 0 ready · 1 something is missing · 2 something is left to choose.

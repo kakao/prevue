@@ -271,7 +271,7 @@ def kill(child, grace=GRACE_SECONDS):
 
 
 def execute(argv, where, seconds=RUN_SECONDS, track=None, drain=DRAIN_SECONDS):
-    child = subprocess.Popen(argv, cwd=where, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    child = subprocess.Popen(argv, cwd=where, env=dict(os.environ, PREVUE_MCP="1"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              universal_newlines=True, start_new_session=True)
     if track is not None and not track(child):
         kill(child)
