@@ -274,10 +274,14 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 @media (min-width: 1180px) {
   :root { --dock-side: 1; }
-  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); }
+  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); --panel-head: calc(var(--space-4) + var(--control-xlarge) + var(--control-medium) + var(--space-8)); }
   body.ws.resizing-ui .back { position: fixed; top: calc(var(--space-8) + var(--space-4)); left: calc(var(--space-8) + var(--space-4)); width: calc(var(--rail-size) - var(--space-8) - 2px);
                   border-radius: var(--corner-small); background: transparent; box-shadow: none; }
   body.ws.resizing-ui .back span { max-width: none; }
+  body.ws.resizing-ui .ws-title { position: fixed; top: calc(var(--space-8) + var(--space-4) + var(--control-xlarge)); left: calc(var(--space-8) + var(--space-4)); box-sizing: border-box;
+                      width: calc(var(--rail-size) - var(--space-8) - 2px); max-width: none; height: var(--control-medium); transform: none; align-items: flex-start;
+                      padding: 0 var(--space-8) 0 calc(var(--space-8) + var(--icon-medium) + var(--space-2)); border-radius: 0; background: transparent; box-shadow: none; }
+  body.ws.resizing-ui .ws-fn { display: none; }
   body.ws.resizing-ui .panel { top: var(--space-8); left: var(--space-8); right: auto; bottom: var(--space-8); width: var(--rail-size); max-width: none; margin: 0; box-sizing: border-box;
                    display: grid; grid-template: "pick pick" minmax(0, 1fr) "pose pose" auto "sl sl" auto "zoom sys" auto / auto 1fr; align-items: center;
                    padding: var(--panel-head) var(--space-4) var(--space-4); border: 1px solid var(--material-edge); background: var(--material-panel); box-shadow: var(--elevation-2); transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }

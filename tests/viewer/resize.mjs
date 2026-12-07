@@ -398,7 +398,7 @@ try {
     await check(dockAt, `펼친 Duo 의 독이 ${width} 창에서 한 줄로 창 안`);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
-  await check(`${panelAt} && !document.querySelector('#pnSum').checkVisibility() && !document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && !document.querySelector('#devCtl').hidden`, "넓은 창(1440)에서 조작은 왼쪽 패널 · 뒤로 단추가 맨 위 · 목록은 늘 펼쳐져 있다");
+  await check(`${panelAt} && !document.querySelector('#pnSum').checkVisibility() && !document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && !document.querySelector('#devCtl').hidden && (()=>{const p=document.querySelector('#panel').getBoundingClientRect(),b=document.querySelector('#back').getBoundingClientRect(),t=document.querySelector('#wsName').getBoundingClientRect(),k=document.querySelector('#pnPick').getBoundingClientRect();return t.width>0&&t.left>=p.left&&t.right<=p.right&&t.top>=b.bottom&&t.bottom<=k.top})()`, "넓은 창(1440)에서 조작은 왼쪽 패널 · 뒤로 단추와 프리뷰 이름이 맨 위 · 목록은 늘 펼쳐져 있다");
   await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').scrollIntoView({ block: 'nearest' })`); await pause(100);
   await click('#pnPick [data-sel="s26"]');
   await untilOperable(until, `__store.st.focus.size?.device==='s26'`); await pause(300);
