@@ -1,4 +1,3 @@
-// 보드와 카드 → JSON. `/board` · `prevue wait` · status 가 같은 모양을 싣는다.
 package prevue.infrastructure.controller.http.mapper
 import prevue.application.domain.rule.Thumbnails
 import prevue.infrastructure.controller.http.artifactUrl

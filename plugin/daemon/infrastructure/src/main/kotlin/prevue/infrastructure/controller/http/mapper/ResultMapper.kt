@@ -31,7 +31,6 @@ internal fun Shot.toJson(): Map<String, Any?> = out.toJson() + mapOf(
 
 internal fun SaveTiming.toJson(): Map<String, Any?> = mapOf("detectMs" to detectMs, "waitMs" to waitMs)
 
-/** 덧붙임은 그 자리에서만 싣는다 — FR-5 렌더에만 `atMs`, 터치에만 `frames`, 감시가 부른 저장에만 감지·대기. */
 internal fun ShowResult.toJson(): Map<String, Any?> = shot.toJson() +
     present("atMs" to atMs, "frames" to frames, "settled" to settled) +
     (timing?.toJson() ?: emptyMap()) +
@@ -43,7 +42,6 @@ internal fun ShowResult.toJson(): Map<String, Any?> = shot.toJson() +
 
 private fun present(vararg pairs: Pair<String, Any?>): Map<String, Any?> = pairs.filter { it.second != null }.toMap()
 
-// 정착은 컴파일과 무관해 `compile` 키가 없다.
 internal fun Settled.toJson(): Map<String, Any?> = shot.out.toJson() + mapOf(
     "totalMs" to shot.totalMs, "by" to shot.by, "stale" to stale.staleJson(),
     "imageUrl" to artifactUrl(shot.out.image, shot.artifactRevision), "treeUrl" to artifactUrl(shot.out.tree, shot.artifactRevision), "frames" to frameStats,
@@ -60,9 +58,7 @@ internal fun ReloadResult.toJson(): Map<String, Any?> = when (this) {
     is ReloadResult.Rendered -> result.toJson()
     is ReloadResult.CompileFailed -> toJson()
     ReloadResult.NothingShown -> mapOf("ok" to false, "error" to "보여 주는 프리뷰가 없다 — 먼저 show")
-    // 감시가 부른 저장만 받는다 — `reload`는 늘 컴파일해 여기 오지 않는다.
     is ReloadResult.Unchanged -> mapOf("ok" to true, "unchanged" to true, "files" to files.map { it.absolutePath })
-    // D-68. 그리지 않았다 — 그림은 저장 전 것이고 이유는 stale.resources.message에 있다.
     is ReloadResult.ResourcesStale -> mapOf("ok" to false, "files" to files.map { it.absolutePath }, "message" to why.text, "stale" to stale.staleJson())
     is ReloadResult.NeedsGradleBuild -> mapOf("ok" to false, "files" to files.map { it.absolutePath }, "message" to why.text, "stale" to stale.staleJson())
 }
@@ -139,7 +135,6 @@ private fun Miss.NoSuch.noSuch() = if (total != null) "$at — 목록은 ${total
 private fun total(n: Int?): Array<Pair<String, Any?>> = if (n != null) arrayOf("total" to n) else emptyArray()
 private const val NOT_IN_TREE = "의 노드가 지금 화면의 트리에 없다"
 
-/** HTTP 상태 — 고를 것은 409(CLI 종료 2), 나머지 실패는 422(종료 1). */
 internal fun Miss.status() = if (this is Miss.Choose) 409 else 422
 
 internal fun TypeResult.toJson(): Map<String, Any?> = when (this) {
@@ -169,7 +164,8 @@ internal fun WaitResult.toJson(): Map<String, Any?> = when (this) {
     is WaitResult.Single -> (last?.toJson() ?: emptyMap()) + mapOf("outcome" to "Single", "waitedMs" to waitedMs)
     is WaitResult.CompileFailed -> failure.toJson() + mapOf("outcome" to "CompileFailed", "waitedMs" to waitedMs, "stale" to stale.staleJson())
     is WaitResult.TimedOut -> mapOf(
-        "ok" to false, "outcome" to "TimedOut", "failure" to FailureKind.TIMEOUT.name, "message" to message, "waitedMs" to waitedMs, "stale" to stale.staleJson(),
+        "ok" to false, "outcome" to "TimedOut", "failure" to FailureKind.TIMEOUT.name, "message" to message,
+        "waitedMs" to waitedMs, "stale" to stale.staleJson(),
     ) + (board?.let { mapOf("board" to it.toJson()) } ?: emptyMap())
 }
 

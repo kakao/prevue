@@ -77,7 +77,6 @@ class RenderArtifactStoreTest {
         assertThrows(Exception::class.java) { store.write("late", image(Color.RED), emptyMap(), false) }
     }
 
-    // NFR-10.
     @Test fun `산출물 상한 기본은 64MB다`() {
         assertEquals(64, outMaxMb(null))
         assertEquals(8, outMaxMb("8"))

@@ -1,4 +1,3 @@
-// 프리뷰 · 렌더 산출물 · 컴파일 · 소스 색인 · 선택 → JSON. domain은 키를 모른다.
 package prevue.infrastructure.controller.http.mapper
 
 import prevue.application.domain.rule.Thumbnails

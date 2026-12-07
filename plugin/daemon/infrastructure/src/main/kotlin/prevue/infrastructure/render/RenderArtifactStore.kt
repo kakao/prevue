@@ -23,10 +23,6 @@ import kotlinx.coroutines.launch
 import prevue.application.port.PrevueDispatchers
 import prevue.infrastructure.json.Json
 
-/**
- * NFR-10. [dir]이 [maxBytes]를 넘으면 오래 쓴 프리뷰부터 지운다. 한 프리뷰의 png·json은 한 짝이다 — 짝으로 지워야 반쪽만 남지 않는다.
- * [keep]은 넘었을 때만 묻는다 — 쓰기 스레드가 부르고, 대개는 넘지 않는다.
- */
 internal fun pruneOut(dir: File, maxBytes: Long, keep: () -> Set<String>) {
     var total = dir.listFiles().orEmpty().sumOf { it.length() }
     if (total <= maxBytes) return
@@ -34,18 +30,16 @@ internal fun pruneOut(dir: File, maxBytes: Long, keep: () -> Set<String>) {
     dir.listFiles().orEmpty().filter { it.isFile }
         .groupBy { it.name.removeSuffix(".png").removeSuffix(".thumb").removeSuffix(".viewinfo.json").removeSuffix("-0") }
         .filterKeys { it !in kept }
-        .entries.sortedBy { (_, fs) -> fs.maxOf { it.lastModified() } }   // 오래 쓴 것부터
+        .entries.sortedBy { (_, fs) -> fs.maxOf { it.lastModified() } }
         .forEach { (_, fs) ->
             if (total <= maxBytes) return
             fs.forEach { total -= it.length(); it.delete() }
         }
 }
 
-/** NFR-10. 화면급 트리 JSON이 한 장에 8.6MB라 상한이 없으면 세션 하나가 수십 MB를 남긴다. */
 internal const val DEFAULT_OUT_MAX_MB = 64L
 internal fun outMaxMb(env: String?): Long = env?.toLongOrNull() ?: DEFAULT_OUT_MAX_MB
 
-/** 렌더 태스크에서 분리된 이미지·트리를 기록하고 프리뷰별 쓰기 순서와 산출물 상한을 지킨다. */
 internal class RenderArtifactStore(private val monotonic: MonotonicClock, val directory: File, dispatchers: PrevueDispatchers) {
     private val limit = MutableStateFlow(outMaxMb(System.getenv("PREVUE_OUT_MAX_MB")) * 1024 * 1024)
     var maxBytes: Long
@@ -54,7 +48,6 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
     private val keepIds = MutableStateFlow<() -> Set<String>> { emptySet() }
     val bytes: Long get() = directory.listFiles().orEmpty().sumOf { it.length() }
 
-    // 같은 프리뷰는 같은 줄에 보낸다 — 이전 그림의 느린 인코딩이 최신 파일을 덮지 않게 한다.
     private val lanes = List(3) { Channel<Write>(Channel.UNLIMITED) }
     private val drains = CoroutineScope(SupervisorJob() + dispatchers.io).let { scope ->
         lanes.mapIndexed { i, lane -> scope.launch(CoroutineName("prevue-writer-$i")) { for (w in lane) w.run() } }
@@ -119,7 +112,6 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         return w.done
     }
 
-    // 옛 주소를 가진 읽기에도 반쯤 기록한 PNG·JSON을 보여 주지 않는다.
     private fun writePng(image: BufferedImage, file: File) {
         val tmp = File(file.parentFile, ".${file.name}.tmp")
         ImageIO.write(image, "PNG", tmp)
@@ -132,20 +124,20 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
             thumbFile(toId).delete()
             return
         }
-        val tmp = File(directory, ".${thumbFile(toId).name}.copy.tmp")
-        Files.copy(from.toPath(), tmp.toPath(), REPLACE_EXISTING)
-        Files.move(tmp.toPath(), thumbFile(toId).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        val staging = File(directory, ".${thumbFile(toId).name}.copy.tmp")
+        Files.copy(from.toPath(), staging.toPath(), REPLACE_EXISTING)
+        Files.move(staging.toPath(), thumbFile(toId).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
     }
 
     private fun scaled(image: BufferedImage): BufferedImage {
         val out = BufferedImage(Thumbnails.WIDTH, Thumbnails.height(image.width, image.height), BufferedImage.TYPE_INT_ARGB)
-        val g = out.createGraphics()
+        val painter = out.createGraphics()
         try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-            g.drawImage(image, 0, 0, out.width, out.height, null)
+            painter.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            painter.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            painter.drawImage(image, 0, 0, out.width, out.height, null)
         } finally {
-            g.dispose()
+            painter.dispose()
         }
         return out
     }
