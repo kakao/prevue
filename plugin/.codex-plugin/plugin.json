@@ -27,5 +27,6 @@
     "defaultPrompt": [
       "Show the Previews for this Compose screen"
     ]
-  }
+  },
+  "mcpServers": "./.mcp.json"
 }

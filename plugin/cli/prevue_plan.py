@@ -1300,7 +1300,9 @@ def caller():
     return "prevue" if found and os.path.realpath(found) == SELF else shlex.quote(SELF)
 
 
-POSITIONAL = {"show": "target", "doctor": "file", "warmup": "file", "reload": "files", "wait": "files"}
+POSITIONAL = {"show": ("target",), "doctor": ("file",), "warmup": ("file",), "reload": ("files",), "wait": ("files",),
+              "close": ("target",), "previews": ("file",), "card": ("index",), "focus": ("index",), "touch": ("x", "y", "action"),
+              "scroll": ("amount",), "type": ("text",), "log": ("lines",)}
 PROJECT_FLAG = ("warmup", "resolve")
 PATH_VALUES = ("project", "out")
 
@@ -1319,22 +1321,32 @@ def flag(name):
     return "--" + re.sub(r"[A-Z]", lambda m: "-" + m.group(0).lower(), name)
 
 
-def shell(slot, head="prevue"):
+def words(slot):
     args = dict(slot["arguments"])
-    words = [head, slot["tool"]]
-    where = POSITIONAL.get(slot["tool"])
-    value = args.pop(where, None) if where else None
-    words += [shlex.quote(v) for v in value] if isinstance(value, list) else [shlex.quote(str(value))] if value is not None else []
+    first = [slot["tool"]]
+    for where in POSITIONAL.get(slot["tool"], ()):
+        value = args.pop(where, None)
+        first += [str(v) for v in value] if isinstance(value, list) else [str(value)] if value is not None else []
     language = args.pop("lang", None)
+    pairs = []
     for key, value in args.items():
         if (key != "project" or slot["tool"] in PROJECT_FLAG) and value is not True:
-            words += [flag(key), shlex.quote(str(value))]
+            pairs += [flag(key), str(value)]
+    switches = [flag(key) for key, value in args.items() if value is True]
+    return first, pairs, switches, ["--lang", language] if language else []
+
+
+def argv(slot):
+    first, pairs, switches, language = words(slot)
+    return first + pairs + switches + language
+
+
+def shell(slot, head="prevue"):
+    first, pairs, switches, language = words(slot)
+    parts = [head] + first[:1] + [shlex.quote(w) for w in first[1:] + pairs]
     if slot.get("choose"):
-        words += [flag(slot["choose"]), "<%s>" % "|".join(slot.get("options") or [])]
-    words += [flag(key) for key, value in args.items() if value is True]
-    if language:
-        words += ["--lang", language]
-    text = " ".join(words)
+        parts += [flag(slot["choose"]), "<%s>" % "|".join(slot.get("options") or [])]
+    text = " ".join(parts + switches + language)
     return text + "   # " + slot["note"] if slot.get("note") else text
 
 

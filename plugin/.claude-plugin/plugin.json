@@ -13,5 +13,13 @@
     "preview",
     "hot-reload",
     "layoutlib"
-  ]
+  ],
+  "mcpServers": {
+    "prevue": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/cli/prevue_mcp.py"
+      ]
+    }
+  }
 }
