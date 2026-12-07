@@ -274,6 +274,11 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: gripFrom.x - 60, y: gripFrom.y + 80, button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value && String(__store.st.focus.size.heightDp)===document.querySelector('#rlH').value`);
   await check(`__store.st.focus.size.kind!=='device' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom'`, "손잡이를 놓으면 커스텀 크기로 정착한다");
+  await check(`__store.st.focus.inPlace===true`, "정해진 dp 크기에서는 세션 유지로 바꿀 수 있다고 싣는다");
+  await evaluate(`window.__hidden=0;window.__watch=setInterval(()=>{if(document.querySelector('#stage').classList.contains('resize-hidden'))__hidden++},16)`);
+  await pick("narrow", "preset==='narrow'");
+  await pause(300);
+  await check(`(clearInterval(__watch),__hidden===0)`, "세션 유지로 프리셋을 고르면 무대를 숨기지 않고 라이브 그림이 그대로 따라온다");
   // 요청이 실패하면 끌던 틀과 숫자가 지금 크기로 돌아온다
   await evaluate(`window.__realFetch=window.fetch;window.fetch=(u,o)=>String(u).includes('/viewer/resize')?Promise.resolve(new Response('',{status:500})):__realFetch(u,o)`);
   const wNow = await evaluate(`__store.st.focus.size.widthDp`);
