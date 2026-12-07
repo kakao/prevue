@@ -50,7 +50,7 @@ develop이 앞서 충돌하면 `git merge origin/develop`으로 따라가고 "�
   - **외부 다운로드 일시 실패이고 attempt가 1이면 한 번 다시 돌린다** — 의존성 · 툴체인을 받다가 난 HTTP 429 · 5xx · 연결 타임아웃이다. `gh run rerun <run id>`(전체 — fail-fast가 취소한 job까지 다시 돌아야 한다) 뒤 다시 기다리고, PR 본문 "확인한 것"에 재실행했다고 적는다. attempt가 2 이상이면 다시 돌리지 않는다. 워크플로의 Gradle 스텝은 이미 같은 실패를 한 번 스스로 다시 돌므로(`tools/ci-retry.sh`), 여기까지 온 것은 그 재시도도 실패한 경우다.
   - **그 밖에는 원인을 분석해 이 PR 탓인지 PR 밖인지 가른다** — 테스트 · 빌드 자체의 실패는 불안정해 보여도 다시 돌리지 않는다. 근거는 둘이다. 같은 job · 스텝이 같은 오류로 develop을 향한 다른 PR의 최근 run에서도 실패하는지(`gh run list --workflow ci.yml --event pull_request`에서 이 PR 브랜치의 run은 빼고 본다 — CI는 develop 푸시로 돌지 않는다. 로컬에서 도는 스텝이면 `origin/develop`에서 재현해 봐도 된다), 실패 지점(오류가 가리키는 파일 · 테스트 · 동작)이 이 PR이 바꾼 것인지(`git diff --name-only $(git merge-base origin/develop HEAD)..HEAD`). 로그가 더 필요하면 `gh run view <run id> --log-failed`를 읽는다. 다른 PR · develop에서도 같게 실패하거나 실패 지점이 이 PR과 닿지 않으면 PR 밖이다(develop이 이미 깨짐 · 불안정한 테스트 · 러너 환경). 근거가 서로 어긋나거나 모자라 가려지지 않으면 PR 밖으로 본다.
   - **이 PR 탓이면 PR 전체에서 한 번만 고친다.** 기록 파일이나 PR 본문 "확인한 것"에 `CI 실패 수정:` 줄이 이미 있으면 고치지 않고 멈춘다 — develop 병합 같은 커밋이 끼어도 같다. 외부 다운로드 재실행은 이 한 번에 세지 않는다. 고칠 때는:
-    1. 실패한 스텝을 로컬에서 재현한다. 로컬에서 돌리지 않는 스텝(통합 테스트 · 뷰어 브라우저 검사, `dev-skills-src/coding.md` "검증")이면 재현 없이 로그 근거로 고치고 그렇다고 적는다.
+    1. 실패한 스텝을 로컬에서 재현한다. 뷰어 브라우저 검사는 `dev-skills-src/coding.md` "뷰어 브라우저 검사"의 `--only`로 재현한다. 로컬에서 돌리지 않는 스텝(통합 테스트, `dev-skills-src/coding.md` "검증")이면 재현 없이 로그 근거로 고치고 그렇다고 적는다.
     2. 실패한 head 위에서 원인만 고치고 `dev-skills-src/coding.md` "검증"을 통과시킨 뒤 커밋한다 — 실패한 head가 수정 확인의 기준점이다.
     3. 수정 확인을 맡길지 고친 것에 따라 정한다(`SKILL.md` "리뷰 맡기기"의 "고칠 것"). 맡기면 분류기에 `--range <실패한 head>..HEAD --recheck`, 직전 결과 자리에 CI 실패 요지를 넘긴다.
     4. 기록 파일에 한 줄을 남긴다 — "CI 실패 수정: 실패한 head `<SHA>` · 원인 · 판정 근거 · 고친 커밋 `<SHA>`".

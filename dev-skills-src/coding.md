@@ -15,16 +15,25 @@
 
 ## 검증
 
-저장소 루트에서 아래 네 스크립트를 하나씩 실행한다. 로컬 검증은 이것뿐이다.
+저장소 루트에서 아래 네 스크립트를 하나씩 실행한다. 뷰어를 바꿨으면 아래 "뷰어 브라우저 검사"도 돌린다. 로컬 검증은 이것뿐이다.
 
 - `sh tools/lint.sh` (릴리즈 PR은 `--base origin/main`)
 - `sh tools/unit-test.sh`
 - `sh tools/gen-agents.sh --check`
 - `sh tools/gen-viewer.sh --check`
 
-통합 테스트(`:daemon:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다.
+통합 테스트(`:daemon:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다. 예외는 아래 "뷰어 브라우저 검사" 하나다.
 
-실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 네 스크립트를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
+실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 네 스크립트(뷰어를 바꿨으면 뷰어 브라우저 검사까지)를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
+
+### 뷰어 브라우저 검사
+
+CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 데몬이 필요한 검사(`DAEMON`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
+
+- **뷰어(`viewer-src` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 데몬이 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 데몬이 죽는다.
+- **종료 3(데몬이 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
+- **`viewer-up.py`가 1로 끝나면(툴체인 없음)** 내려받지 않는다 — PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다.
+- **CI에서 실패한 뷰어 검사는** 같은 명령으로 로컬 재현부터 한다.
 
 ### 린트
 
