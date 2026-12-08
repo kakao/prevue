@@ -192,7 +192,7 @@ class Live(
         val before = ws.now.sized(target)
         ed.update { it.copy(cardOverride = next) }
         val after = ws.now.sized(target)
-        if (ws.now.current == before) inPlace(ed, by, before, after, settle)?.let { return it }
+        if (ws.now.current == before && ws.now.windowSized != after.previewId) inPlace(ed, by, before, after, settle)?.let { return it }
         val sameBars = (next?.edgeToEdge ?: EdgeToEdge.AUTO) == (now?.edgeToEdge ?: EdgeToEdge.AUTO) &&
             (next?.systemUi ?: SystemUi.ANNOTATED) == (now?.systemUi ?: SystemUi.ANNOTATED)
         return Adjusted.Shown(live.show(ed, target, by, LiveShot.Draw(keepPostures = sameBars, attach = true)))

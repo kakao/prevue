@@ -181,6 +181,22 @@ class SessionResizeIntegrationTest {
         }
     }
 
+    @Test fun `창 크기 클래스를 읽는 프리뷰는 그 사실을 첫 그림에 싣고 그렇지 않은 프리뷰는 싣지 않는다`() = runBlocking {
+        val scaffold = engine.open(preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.AdaptiveScaffoldPearlPreview", "ResizeScaffold"), interactive = true, ownLoader = false)
+        try {
+            assertTrue(scaffold.opened.ok, scaffold.opened.message?.text)
+            assertTrue(scaffold.opened.windowSized, "두 칸 틀 프리뷰가 창 크기를 읽는다고 알리지 않았다")
+        } finally {
+            scaffold.close()
+        }
+        val list = engine.open(preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizePlain"), interactive = true, ownLoader = false)
+        try {
+            assertTrue(!list.opened.windowSized, "목록 프리뷰가 창 크기를 읽는다고 알렸다")
+        } finally {
+            list.close()
+        }
+    }
+
     companion object {
         private const val MAX_TICKS = 240
         private const val SCROLL_STEPS = 3

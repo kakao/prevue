@@ -51,6 +51,21 @@ class SessionResizeServiceTest {
         assertEquals(listOf(true, false), fx.renderer.drafts)
     }
 
+    @Test fun `창 크기를 직접 읽는 프리뷰는 정해진 dp끼리도 세션을 다시 열고 세션 유지를 알리지 않는다`() {
+        val uc = opened()
+        fx.renderer.windowSized = true
+        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
+        assertEquals(false, uc.status.read().inPlace)
+        val opens = fx.renderer.opened.size
+        runBlocking { uc.live.sendSize(ScreenSize.Dp(400, 640), "viewer") }
+        assertEquals(opens + 1, fx.renderer.opened.size)
+        assertEquals(emptyList<Any>(), fx.renderer.resized)
+
+        fx.renderer.windowSized = false
+        runBlocking { uc.live.resize(ScreenSize.Dp(420, 640), "viewer") }
+        assertEquals(true, uc.status.read().inPlace)
+    }
+
     @Test fun `크기 인자 없는 원래 크기 · 기기로 오가는 크기는 세션을 다시 연다`() {
         val uc = opened()
         runBlocking { uc.boards.focus(0, by = "test") }
