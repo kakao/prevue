@@ -1,7 +1,7 @@
 export type Sample = { t: number; w: number; h: number };
 export type Reach = { w: [number, number]; h: [number, number] };
 
-export const AHEAD_MS = 45;
+export const AHEAD_MS = 28;
 const WINDOW_MS = 80;
 export const STILL_MS = 40;
 const MIN_SPAN_MS = 12;

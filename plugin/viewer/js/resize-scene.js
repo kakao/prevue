@@ -352,7 +352,7 @@ function Te(e, t) {
 }
 function Ee(e, t, n, [r, i]) {
 	let a = (t - e) / n;
-	return Math.abs(a) < we ? t : Math.min(i, Math.max(r, Math.round(t + a * 45)));
+	return Math.abs(a) < we ? t : Math.min(i, Math.max(r, Math.round(t + a * 28)));
 }
 function De(e, t, n) {
 	let r = e[e.length - 1];
