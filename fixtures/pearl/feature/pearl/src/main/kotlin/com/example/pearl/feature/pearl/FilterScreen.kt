@@ -3,6 +3,7 @@ package com.example.pearl.feature.pearl
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.pearl.core.designsystem.PearlColors
 import com.example.pearl.core.designsystem.PearlTheme
@@ -60,6 +62,9 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+private const val CardDamping = 0.72f
+private const val CardStiffness = 100f
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -92,8 +97,8 @@ fun DrinkFilterScreen(
                 val ring by animateColorAsState(if (drink.id == selected?.id) drink.colors.card else Color.Transparent, tween(200), label = "ring")
                 Box(
                     Modifier
-                        .animateItem(fadeInSpec = tween(350), placementSpec = null, fadeOutSpec = tween(250))
-                        .animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> spring(dampingRatio = 0.86f, stiffness = 420f) })
+                        .animateItem(fadeInSpec = tween(350), placementSpec = spring(CardDamping, CardStiffness, IntOffset.VisibilityThreshold), fadeOutSpec = tween(250))
+                        .animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> spring(CardDamping, CardStiffness) })
                         .clip(RoundedCornerShape(19.dp))
                         .background(ring)
                         .padding(3.dp),
