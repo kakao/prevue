@@ -55,5 +55,5 @@ data class RenderOutput(
     val written: Deferred<Map<String, Long>> = CompletableDeferred(emptyMap()),
     val phases: Map<String, Long> = emptyMap(),
     val pixels: Long? = null,
-    val windowSized: Boolean = false,
+    val reopensToResize: Boolean = false,
 )

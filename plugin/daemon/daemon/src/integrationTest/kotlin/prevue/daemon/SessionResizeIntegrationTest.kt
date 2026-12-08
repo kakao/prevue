@@ -70,6 +70,8 @@ class SessionResizeIntegrationTest {
         return cards(tree).count { it.top == row }
     }
 
+    private fun chips(tree: LiveTree): Int = tree.nodes.count { it.name == "PearlChip" }
+
     private fun firstShown(tree: LiveTree): Int = tree.states.single { it.vertical }.items.minOf { it.index }
 
     private fun wide(tree: LiveTree): Boolean {
@@ -181,24 +183,39 @@ class SessionResizeIntegrationTest {
         }
     }
 
-    @Test fun `창 크기 클래스를 읽는 프리뷰는 그 사실을 첫 그림에 싣고 그렇지 않은 프리뷰는 싣지 않는다`() = runBlocking {
-        val scaffold = engine.open(preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.AdaptiveScaffoldPearlPreview", "ResizeScaffold"), interactive = true, ownLoader = false)
+    @Test fun `창 크기 클래스로 갈리는 두 칸 틀은 세션을 유지한 채 넓혀도 새로 연 것처럼 두 칸이 된다`() = runBlocking {
+        val base = preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.AdaptiveScaffoldPearlPreview", "ResizeScaffold")
+        val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(scaffold.opened.ok, scaffold.opened.message?.text)
-            assertTrue(scaffold.opened.windowSized, "두 칸 틀 프리뷰가 창 크기를 읽는다고 알리지 않았다")
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(!session.opened.reopensToResize, "값으로 칸을 정하는 틀이 다시 열어야 한다고 알렸다")
+            session.settle()
+            assertEquals(0, chips(session.look().tree))
+            session.resizeTo(base, 900, 780)
+            repeat(PANE_TICKS) { session.tick(stepMs = PANE_STEP_MS) }
+            assertTrue(chips(session.look().tree) > 0, "900dp로 넓혀도 상세 칸이 열리지 않았다")
+            session.resizeTo(base, 500, 780)
+            repeat(PANE_TICKS) { session.tick(stepMs = PANE_STEP_MS) }
+            assertEquals(0, chips(session.look().tree))
         } finally {
-            scaffold.close()
+            session.close()
         }
-        val list = engine.open(preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizePlain"), interactive = true, ownLoader = false)
+    }
+
+    @Test fun `내비게이터가 칸 상태를 쥔 두 칸 틀은 크기를 바꿀 때 다시 열어야 한다고 첫 그림에 싣는다`() = runBlocking {
+        val session = engine.open(preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.NavigableScaffoldPearlPreview", "ResizeNavigable"), interactive = true, ownLoader = false)
         try {
-            assertTrue(!list.opened.windowSized, "목록 프리뷰가 창 크기를 읽는다고 알렸다")
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.reopensToResize, "내비게이터 틀이 다시 열어야 한다고 알리지 않았다")
         } finally {
-            list.close()
+            session.close()
         }
     }
 
     companion object {
         private const val MAX_TICKS = 240
+        private const val PANE_TICKS = 60
+        private const val PANE_STEP_MS = 16L
         private const val SCROLL_STEPS = 3
         private const val SCROLL_PX = 600f
 

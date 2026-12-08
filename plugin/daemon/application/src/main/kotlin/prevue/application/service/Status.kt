@@ -70,7 +70,7 @@ class Status @Inject internal constructor(
             deviceInsets = s.shownDeviceInsets(),
             postures = s.livePostures()?.drawn(s.shownTarget()?.second).orEmpty(),
             kmp = ws.graph.kmp,
-            inPlace = s.interactive && s.current?.let { SessionResize.inPlace(it) && s.windowSized != it.previewId } == true,
+            inPlace = s.interactive && s.current?.let { SessionResize.inPlace(it) && s.reopensToResize != it.previewId } == true,
         )
     }
 

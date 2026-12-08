@@ -28,7 +28,7 @@ data class WorkspaceState(
     val cardOverride: CardOverride? = null,
     val postures: Postures? = null,
     val postureRound: Long = 0,
-    val windowSized: String? = null,
+    val reopensToResize: String? = null,
 ) {
     fun sized(p: PreviewSpec): PreviewSpec = overrideOf(p)?.applyTo(p) ?: p
 

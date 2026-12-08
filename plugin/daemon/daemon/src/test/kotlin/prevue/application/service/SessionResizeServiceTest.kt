@@ -51,9 +51,9 @@ class SessionResizeServiceTest {
         assertEquals(listOf(true, false), fx.renderer.drafts)
     }
 
-    @Test fun `창 크기를 직접 읽는 프리뷰는 정해진 dp끼리도 세션을 다시 열고 세션 유지를 알리지 않는다`() {
+    @Test fun `다시 열어야 크기를 따르는 프리뷰는 정해진 dp끼리도 세션을 다시 열고 세션 유지를 알리지 않는다`() {
         val uc = opened()
-        fx.renderer.windowSized = true
+        fx.renderer.reopensToResize = true
         runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
         assertEquals(false, uc.status.read().inPlace)
         val opens = fx.renderer.opened.size
@@ -61,7 +61,7 @@ class SessionResizeServiceTest {
         assertEquals(opens + 1, fx.renderer.opened.size)
         assertEquals(emptyList<Any>(), fx.renderer.resized)
 
-        fx.renderer.windowSized = false
+        fx.renderer.reopensToResize = false
         runBlocking { uc.live.resize(ScreenSize.Dp(420, 640), "viewer") }
         assertEquals(true, uc.status.read().inPlace)
     }
