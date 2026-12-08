@@ -157,7 +157,7 @@ internal class LayoutlibSession(
     fun frame(forceImage: Boolean, ripples: RippleCalmer, stepMs: Long? = null): Frame {
         anchor()
         val t0 = monotonic.nowNs()
-        if (pendingConfig != null) { advanceCallbacks(); advanceCallbacks(clock.advance(CONFIG_FRAME_NS)) }
+        if (pendingConfig != null && stepMs == null) { advanceCallbacks(); advanceCallbacks(clock.lend(CONFIG_FRAME_NS)) }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
         ripples.calm(task) { viewRoot() }
