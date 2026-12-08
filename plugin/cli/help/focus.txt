@@ -9,7 +9,9 @@ once input has been quiet for a second — until they all are, wait answers comp
 The person may have turned it on in the viewer — before turning it off, consider whether the person is using it.
 
 --size · --device change the interactive card's screen size. They don't edit the source — the size survives saves, and goes back when turned off or when the tab changes.
-Given to a card already on, they redraw at that size without turning interactive off (the interaction state starts over). It is the same setting as the size the person picks in the viewer.
+Given to a card already on, they redraw at that size without turning interactive off. It is the same setting as the size the person picks in the viewer.
+  Between two fixed dp sizes with the system UI hidden, the size changes in place and the interaction state stays (scroll, opened screens).
+  A device (--device or @Preview(device = ...)), a shown system UI, or a preview without size arguments going to or from original redraws from the start, so the interaction state starts over.
   --size narrow 320x640dp · foldable 673x841dp · <W>x<H> is 240~1600dp · original removes the override
   --device changes size and density together. The foldable devices are duo · fold8 · ultra · flip8 · pixelfold
     Android  s26(Galaxy S26) · s26ultra(Galaxy S26 Ultra) · a07(Galaxy A07 5G) · pixel9(Pixel 9) · pixel10xl(Pixel 10 Pro XL)

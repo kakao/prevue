@@ -132,7 +132,18 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     val ticks = java.util.concurrent.atomic.AtomicInteger()
     val tickSteps = CopyOnWriteArrayList<Long?>()
 
-    inner class Session(override val preview: PreviewSpec, override val opened: RenderOutput) : LiveSession {
+    val resized = CopyOnWriteArrayList<PreviewSpec>()
+    @Volatile var resizeRefused = false
+
+    inner class Session(preview: PreviewSpec, override val opened: RenderOutput) : LiveSession {
+        override var preview: PreviewSpec = preview
+            private set
+        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+            if (resizeRefused) return false
+            resized += next
+            preview = next
+            return true
+        }
         override suspend fun touch(type: String, x: Int, y: Int) { touches += Triple(type, x, y); onTouch(type, x, y) }
         override fun type(text: String): String? = typeError
         override fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean { scrolls += listOf(x.toFloat(), y.toFloat(), dx, dy); onScroll(dx, dy); return true }

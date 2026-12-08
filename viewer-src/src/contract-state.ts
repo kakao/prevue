@@ -90,6 +90,7 @@ export type ContractState = {
 };
 "fn": string;
 "imageUrl": string;
+"inPlace": boolean;
 "interactive": boolean;
 "name": null;
 "postures": Array<{
@@ -168,7 +169,6 @@ export type ContractState = {
 "landscape": boolean;
 "name": string;
 "orientation": string;
-"preset": string;
 "widthDp": number;
 "widthPx": number;
 };

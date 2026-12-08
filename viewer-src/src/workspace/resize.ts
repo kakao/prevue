@@ -17,14 +17,12 @@ export const sizeKey = (size: AnySize) => {
   return size.preset || `custom:${size.widthDp}x${size.heightDp}`;
 };
 
-// 가장자리 색 — 틀에서 그림이 덮지 못한 띠를 빈칸이 아니라 앱의 바탕으로 잇는다. 오른쪽 끝 세로줄과 아래 끝 가로줄의 가장 흔한 색.
 function edgeOf(src: CanvasImageSource, w: number, h: number) {
   try {
     const c = document.createElement('canvas'); c.width = 132; c.height = 132;
     const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(src, w - 3, 0, 3, h, 0, 0, 4, 128);
     g.drawImage(src, 0, h - 3, w, 3, 4, 128, 128, 4);
-    // JPEG · 그러데이션의 잡음에 흔들리지 않게 4단위로 묶어 세고, 가장 많은 묶음의 평균을 쓴다.
     const count = new Map<string, number[]>(), take = (d: Uint8ClampedArray) => { for (let i = 0; i < d.length; i += 4) {
       const k = `${d[i] >> 2},${d[i + 1] >> 2},${d[i + 2] >> 2}`, c = count.get(k) || [0, 0, 0, 0];
       c[0]++; c[1] += d[i]; c[2] += d[i + 1]; c[3] += d[i + 2]; count.set(k, c); } };
@@ -79,6 +77,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: () => marksBelow(current?.deviceInsets),
+    inPlace: () => !!current?.inPlace,
     layout: (rect, moving) => {
       if (!active) return;
       const previous = frameRect;
@@ -111,7 +110,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       c.getContext('2d')!.drawImage(shot, 0, 0);
       const d = dimensions(), k = current.pxPerDp || 2.625;
       scene.image(key!, { url: c.toDataURL('image/jpeg', .92), dpW: current.size?.widthDp || d.w / k, dpH: current.size?.heightDp || d.h / k, edge: edgeOf(c, c.width, c.height) });
-    } catch { /* 스트림이 이미 바뀌었으면 마지막 PNG를 쓴다 */ }
+    } catch { return; }
   }
   function load(url: string) {
     if (!decoded.has(url)) {
@@ -120,7 +119,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     }
     return decoded.get(url)!;
   }
-  // 디코드한 그림은 지금 상태가 가리키는 것(라이브 첫 장 + 데몬이 지금 칸에 싣는 미리 그린 그림 — 막대 칸과 지금 기기의 다른 자세)만 붙든다. 장 수는 막대 칸 수를 따라가므로 개수로 밀어내지 않는다 — 밀어내면 쓰는 그림이 빠진다.
   function prune(f: Focus) {
     const keep = new Set([f.imageUrl, ...(f.postures || []).map(p => p.imageUrl)]);
     for (const url of decoded.keys()) if (!keep.has(url)) decoded.delete(url);
@@ -162,11 +160,13 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       scene.setOriginal(original.w, original.h, null);
       scene.enable(true);
     }
-    const next = sizeKey(f.size), sized = !!current && next !== key;
+    const next = sizeKey(f.size);
+    const following = !!current?.inPlace && next !== key && !!f.size && f.size.kind !== 'device' && shown && f.streamUrl === stream;
+    const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
+    if (following && f.size) { const k = f.pxPerDp || 2.625; dimensions(Math.round(f.size.widthDp * k), Math.round(f.size.heightDp * k)); }
     const previous = current;
     current = f; key = next;
-    // 같은 크기에서 인셋 값만 바뀌어 몸체 아래 배지 줄이 생기거나 사라지면 장면이 자리를 다시 맞춘다.
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
     if (previous && !sized && f.imageUrl !== previous.imageUrl) {
       scene.clearImages();
@@ -177,7 +177,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const gen = epoch;
       load(p.imageUrl).then(img => { if (active && gen === epoch && current?.postures?.some(x => x.imageUrl === p.imageUrl)) scene.image(sizeKey(p.size), spec(img, p.size)); }).catch(() => {});
     }
-    if (original) scene.update(target(f), !previous);
+    if (original) scene.update(target(f), !previous, following);
     if (relayout && insetOverlayView.get().on) scene.relayout(true);
     if (error) {
       shown = false; loading = stream = null;
@@ -187,7 +187,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       return true;
     }
     if (preparing) prepare(true, !!error);
-    // 렌더가 끝난 상태만 읽어 옛 PNG를 새 크기의 첫 장으로 쓰지 않는다.
     const attached = !error && !document.hidden && !!f.streamUrl && (!pending || f.streamUrl !== stream || f.imageUrl !== previous?.imageUrl);
     if (attached && (f.streamUrl !== stream || !shown || sized)) {
       const token = `${epoch}:${next}:${f.streamUrl}:${f.imageUrl}`;
@@ -198,7 +197,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
           if (!active || document.hidden || gen !== epoch || loading !== token || key !== next) return;
           adopt(img, f, next, preparing);
           stream = f.streamUrl; pending = false;
-          // MJPEG를 복제하지 않는다. 정지 그림을 디코드한 뒤 같은 img를 새 스트림에 붙인다.
           shot.onload = () => {
             shot.onload = null;
             if (!active || document.hidden || gen !== epoch || key !== next || stream !== f.streamUrl) return;
@@ -207,9 +205,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
             prepare(false);
             root.classList.remove('await-live', 'measuring');
             stage.classList.toggle('resize-hidden', scene.moving());
-            shot.dataset.still = f.imageUrl;   // 스트림의 첫 프레임이 아직이면 나가는 모프가 이 그림을 담는다
+            shot.dataset.still = f.imageUrl;
             shot.src = shot.dataset.url = viewerStream(f.streamUrl!);
-            // 진입 모프가 카드 그림을 자리 표시로 들고 있으면 그 틀이 위에서 흐려진다 — 둘 다 페이드하면 가운데서 바탕이 비친다.
             if (first && !firstFrame() && !reduced.matches) arrival = shot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--duration-short3'), easing: motionToken('--easing-decelerate') });
           };
           shot.src = f.imageUrl; shot.dataset.url = f.imageUrl;
@@ -244,7 +241,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     zoom(animate: boolean) { if (!active) return false; geometry.classList.toggle('zoom-anim', !!animate); transform(); return true; },
     relayout: () => { if (active) scene.relayout(); },
     closeMenu: () => scene.closeMenu(),
-    // 장면이 그린 1dp 의 CSS px — 배율 숫자의 기준. 스트림 그림의 해상도 · 밀도와 무관하다
     pxPerDp: () => active && frameRect ? frameRect.s : null,
     moving: () => active && (!shown || scene.moving()),
   };

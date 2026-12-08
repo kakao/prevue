@@ -31,6 +31,7 @@ import prevue.application.domain.rule.ScrollPassed
 import prevue.application.domain.rule.ScrollReport
 import prevue.application.domain.rule.ScrollUntil
 import prevue.application.domain.rule.Scrolling
+import prevue.application.domain.rule.SessionResize
 import prevue.application.port.LiveSession
 import prevue.application.port.SourceFileRepository
 
@@ -163,21 +164,50 @@ class Live(
 
     suspend fun resize(size: ScreenSize, by: String): ShowResult? = ws.exclusive { ed -> overrideWithin(ed, by, size = size) }
 
+    suspend fun sendSize(size: ScreenSize, by: String): Unit = ws.exclusive { ed -> adjust(ed, by, size, null, null, settle = false) }
+
     suspend fun setSystemUi(systemUi: SystemUi, by: String): ShowResult? = ws.exclusive { ed -> overrideWithin(ed, by, systemUi = systemUi) }
 
     suspend fun overrideWithin(
         ed: WorkspaceEditor, by: String, size: ScreenSize? = null, systemUi: SystemUi? = null, edgeToEdge: EdgeToEdge? = null,
-    ): ShowResult? {
+    ): ShowResult? = when (val adjusted = adjust(ed, by, size, systemUi, edgeToEdge, settle = true)) {
+        Adjusted.Unchanged, Adjusted.Sent -> null
+        is Adjusted.Shown -> adjusted.result
+    }
+
+    private sealed interface Adjusted {
+        data object Unchanged : Adjusted
+        data object Sent : Adjusted
+        data class Shown(val result: ShowResult) : Adjusted
+    }
+
+    private suspend fun adjust(
+        ed: WorkspaceEditor, by: String, size: ScreenSize?, systemUi: SystemUi?, edgeToEdge: EdgeToEdge?, settle: Boolean,
+    ): Adjusted {
         val now = ws.now.cardOverride
-        if (now == null && CardOverride.isDefault(size, systemUi, edgeToEdge)) return null
+        if (now == null && CardOverride.isDefault(size, systemUi, edgeToEdge)) return Adjusted.Unchanged
         val target = overrideTarget()
         val next = ws.now.adjustedOverride(target.previewId, size, systemUi, edgeToEdge)
-        if (next == now) return null
+        if (next == now) return Adjusted.Unchanged
+        val before = ws.now.sized(target)
         ed.update { it.copy(cardOverride = next) }
+        val after = ws.now.sized(target)
+        if (ws.now.current == before) inPlace(ed, by, before, after, settle)?.let { return it }
         val sameBars = (next?.edgeToEdge ?: EdgeToEdge.AUTO) == (now?.edgeToEdge ?: EdgeToEdge.AUTO) &&
             (next?.systemUi ?: SystemUi.ANNOTATED) == (now?.systemUi ?: SystemUi.ANNOTATED)
-        return live.show(ed, target, by, LiveShot.Draw(keepPostures = sameBars, attach = true))
+        return Adjusted.Shown(live.show(ed, target, by, LiveShot.Draw(keepPostures = sameBars, attach = true)))
     }
+
+    private suspend fun inPlace(ed: WorkspaceEditor, by: String, before: PreviewSpec, after: PreviewSpec, settle: Boolean): Adjusted? =
+        when (val change = SessionResize.between(before, after)) {
+            SessionResize.Change.Same -> Adjusted.Unchanged
+            SessionResize.Change.Reopen -> null
+            is SessionResize.Change.InPlace -> when {
+                !engine.resize(after, change.widthDp, change.heightDp) -> null
+                settle -> Adjusted.Shown(live.resizedSettled(ed, after, by))
+                else -> Adjusted.Sent.also { live.resized(ed, after) }
+            }
+        }
 
     private fun overrideTarget(): PreviewSpec {
         val s = ws.now

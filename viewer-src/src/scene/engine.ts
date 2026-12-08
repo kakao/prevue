@@ -2,7 +2,7 @@ import { DEVICES } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
 import { BELOW_H, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
-import { paintBar } from "./dock";
+import { dropDraft, paintBar } from "./dock";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
 import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spring, St } from "./types";
@@ -338,11 +338,15 @@ export function tick(S: Scene) {
     const here = S.cur!, posing = here.kind === "device" && st.kind === "device" && here.dev === st.dev;
     if (!posing || atRest(S, now)) { S.queued = null; go(S, qs); }
   }
-  if (S.draft && S.cur) { setFrame(S, fit(S, { ...S.cur, w: S.draft.w, h: S.draft.h })); S.roll.w.snap(S.draft.w); S.roll.h.snap(S.draft.h); }
+  if (S.draft && S.cur) {
+    const st = { ...S.cur, w: S.draft.w, h: S.draft.h };
+    setFrame(S, S.dragScale ? fitAt(S, st, S.dragScale) : fit(S, st)); S.roll.w.snap(S.draft.w); S.roll.h.snap(S.draft.h);
+    sendLive(S);
+  }
   draw(S, now);
   S.root.classList.toggle("at-rest", !S.tr && !S.queued && !S.draft);
   drawRuler(S, now);
-  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft);
+  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()));
 }
 export function animate(S: Scene, ts: number) {
   S.raf = 0;
@@ -354,6 +358,27 @@ export function animate(S: Scene, ts: number) {
 }
 export function wake(S: Scene) { if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts)); }
 export function request(S: Scene, sel: string) { return Promise.resolve(S.hooks.request(sel)); }
+export const sizeSel = (S: Scene, w: number, h: number) => S.PRESETS.find(x => x.w === w && x.h === h)?.sel || `custom:${w}x${h}`;
+function fitAt(S: Scene, st: St, s: number): Frame {
+  const r = room(S, st), [, ph] = padsOf(st), h = st.h * s;
+  return { s, w: st.w * s, h, cx: r.cx, y: r.top + ph * s / 2 + Math.max(0, (r.maxH - h - ph * s) / 2) };
+}
+export function sendDraft(S: Scene) {
+  const sent = S.draft!, sel = sizeSel(S, sent.w, sent.h);
+  if (sel === S.liveSent) return;
+  S.liveSent = S.slSent = sel;
+  request(S, sel).then(ok => { if (ok) return; if (S.liveSent === sel) S.liveSent = null; if (!S.dragging && !S.grip && S.draft === sent) dropDraft(S); });
+}
+function sendLive(S: Scene) {
+  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.()) sendDraft(S);
+}
+export function follow(S: Scene, to: St) {
+  const now = performance.now();
+  S.cur = to;
+  setFrame(S, fit(S, to), now, springOf(P.frameDur, P.frameBounce), springOf(P.frameDur, P.outlineBounce));
+  paintBar(S, to);
+  wake(S);
+}
 export function relayout(S: Scene, force = false) {
   S.below = sceneBelow(S.root);
   const size = `${S.root.clientWidth}:${S.root.clientHeight}:${S.badge.w}:${S.below}`;

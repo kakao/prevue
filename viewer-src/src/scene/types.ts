@@ -9,7 +9,7 @@ export type ResizeScene = {
   devices: Set<string>;
   setOriginal(w: number, h: number, img: SceneImage | null): void;
   image(sel: string, img: SceneImage): void;
-  update(target: SceneTarget, instant?: boolean): void;
+  update(target: SceneTarget, instant?: boolean, inPlace?: boolean): void;
   enable(on: boolean): void;
   clearImages(): void;
   closeMenu(): boolean;
@@ -47,6 +47,7 @@ export type SceneHooks = {
   layout(rect: SceneRect, moving: boolean): void;
   insetOn?(): boolean;
   insetBelow?(): boolean;
+  inPlace?(): boolean;
 };
 export type Radii = [number, number, number, number];
 export type Shape = { w: number; h: number; y: number; x?: number; notch?: number; rad?: number; flat?: number; edge?: "right" | "bottom"; lens?: true };

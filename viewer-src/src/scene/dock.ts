@@ -1,7 +1,7 @@
 import { DEVICES, DEVICE_MENU } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
-import { DP_MAX, DP_MIN, SL_KEY_SETTLE, clamp, devSel, dims, itemOf, lookOf, openDims, stepOf } from "./calc";
-import { fit, relayout, request, resolve, setFrame, setLook, wake } from "./engine";
+import { DP_MAX, DP_MIN, P, clamp, devSel, dims, itemOf, lookOf, openDims, springOf, stepOf } from "./calc";
+import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, sizeSel, wake } from "./engine";
 import type { Scene } from "./state";
 import type { Axis, Dev, SceneDock, St } from "./types";
 
@@ -56,7 +56,7 @@ export function paintBar(S: Scene, st: St, instant?: boolean) {
   paintPick(S);
 }
 export function paintPick(S: Scene) {
-  const here = S.cur!, custom = S.editing || (S.slFocus && here.sel === S.slSent) || here.kind === "custom", key = custom ? "custom" : itemOf(here);
+  const here = S.cur!, custom = S.editing || !!S.grip || (S.slFocus && here.sel === S.slSent) || here.kind === "custom", key = custom ? "custom" : itemOf(here);
   const rows: Record<string, string> = {};
   for (const sel of ROW_SELS) {
     const preset = S.PRESETS.find(x => x.sel === sel);
@@ -91,7 +91,6 @@ function applyRuler(S: Scene, axis: Axis, raw: string) {
   S.roll[axis].snap(n);
   request(S, sizeSel(S, w, h));
 }
-const sizeSel = (S: Scene, w: number, h: number) => S.PRESETS.find(x => x.w === w && x.h === h)?.sel || `custom:${w}x${h}`;
 function toCustom(S: Scene, typing = false) {
   if (S.editing) return;
   if (S.cur!.kind !== "custom") {
@@ -109,21 +108,53 @@ function slide(S: Scene, axis: Axis, v: number) {
   paintSlider(S); wake(S);
 }
 function commit(S: Scene) {
-  clearTimeout(S.keyTimer); S.keyTimer = 0;
-  if (!S.draft || S.dragging) return;
+  if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
   if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h)) { dropDraft(S); return; }
-  const sent = S.draft, sel = sizeSel(S, w, h);
-  S.slSent = sel;
-  request(S, sel).then(ok => { if (!ok && S.draft === sent) dropDraft(S); });
+  sendDraft(S);
 }
 export function dropDraft(S: Scene) {
-  clearTimeout(S.keyTimer); S.keyTimer = 0; S.dragging = null;
+  S.dragging = null; S.grip = null; S.liveSent = null;
   if (!S.draft) return;
-  S.draft = null;
-  if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur));
+  S.draft = null; S.dragScale = null;
+  if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur), performance.now(), springOf(P.frameDur, P.frameBounce));
   if (S.cur) { S.roll.w.snap(S.cur.w); S.roll.h.snap(S.cur.h); paintSlider(S); }
   wake(S);
+}
+
+function installGrip(S: Scene, live: () => boolean) {
+  const el = S.RL.grip;
+  el.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || !live()) return;
+    e.preventDefault(); e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    const w = clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), h = clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX), s = S.V.s.at(performance.now());
+    const zoom = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
+    S.grip = { x: e.clientX, y: e.clientY, w, h, s, zoom };
+    S.dragScale = s;
+    S.draft = { w, h };
+    if (S.cur!.kind !== "custom" && S.hooks.inPlace?.()) { S.liveSent = `custom:${w}x${h}`; request(S, S.liveSent); }
+    paintPick(S); wake(S);
+  });
+  el.addEventListener("pointermove", e => {
+    const g = S.grip;
+    if (!g) return;
+    const r = room(S, S.cur!), k = g.s * g.zoom;
+    const w = clamp(Math.round(g.w + 2 * (e.clientX - g.x) / k), DP_MIN, Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxW / g.s))));
+    const h = clamp(Math.round(g.h + 2 * (e.clientY - g.y) / k), DP_MIN, Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxH / g.s))));
+    if (S.draft?.w === w && S.draft.h === h) return;
+    S.draft = { w, h };
+    paintSlider(S); wake(S);
+  });
+  const end = (e: PointerEvent) => {
+    if (!S.grip) return;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    S.grip = null;
+    commit(S);
+    paintPick(S); wake(S);
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
 }
 
 export function installDock(S: Scene): SceneDock {
@@ -150,6 +181,7 @@ export function installDock(S: Scene): SceneDock {
       wake(S);
     });
   }
+  installGrip(S, () => !!S.cur && !S.dock.get().locked && S.cur.kind !== "device");
   new ResizeObserver(() => { const w = S.RL.h.offsetWidth; if (w && w !== S.badge.w) { S.badge.w = w; relayout(S); } }).observe(S.RL.h, { box: "border-box" });
   const live = () => !!S.cur && !S.dock.get().locked;
   return {
@@ -171,11 +203,10 @@ export function installDock(S: Scene): SceneDock {
     step(axis, v) {
       if (!live()) return;
       slide(S, axis, v);
-      clearTimeout(S.keyTimer); S.keyTimer = window.setTimeout(() => commit(S), SL_KEY_SETTLE);
+      commit(S);
     },
     sliderFocus(on) {
       if (on) { S.slFocus = true; return; }
-      if (S.keyTimer) commit(S);
       S.slFocus = false;
       if (S.cur) paintPick(S);
     },

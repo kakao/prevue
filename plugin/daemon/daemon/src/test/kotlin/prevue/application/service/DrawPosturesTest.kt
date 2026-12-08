@@ -18,14 +18,13 @@ import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.TestGraph
 
-/** 자세별 그림 미리 그리기 — 지금 기기의 다른 자세와 크기 막대의 칸을 라이브 옆 태스크로 그려 뷰어 상태에 싣는다. */
 class DrawPosturesTest {
     private val fx = Fixture()
 
     @AfterEach fun tearDown() = fx.close()
 
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
-    private val bar = listOf("original", "narrow", "foldable") + DeviceModel.entries.map { it.id }
+    private val bar = DeviceModel.entries.map { it.id }
     private val cells = bar.size - 1
     private val phone = cells + 2
     private val fold = cells + 5
@@ -61,14 +60,12 @@ class DrawPosturesTest {
         assertTrue(uc.workspace.now.keepIds().containsAll((listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right") + bar).map { "$id@$it" }))
     }
 
-    @Test fun `막대 칸은 원래 크기 · 프리셋 · 기기의 펼친 세로 자세로 그린다`() {
+    @Test fun `막대 칸은 기기의 펼친 세로 자세로만 그리고 원래 크기 · 프리셋은 그리지 않는다`() {
         val uc = opened()
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         val byKey = postureAsides().associateBy { it.previewId.substringAfter('@') }
-        val base = uc.workspace.now.board!!.focusCard.spec
-        assertEquals(base.params, byKey.getValue("original").params)
-        assertEquals("320" to "640", byKey.getValue("narrow").params["widthDp"] to byKey.getValue("narrow").params["heightDp"])
+        assertTrue(byKey.keys.none { it in setOf("original", "narrow", "foldable") }, "${byKey.keys}")
         assertEquals("spec:width=1080px,height=2340px,dpi=480", byKey.getValue("s26").params["device"])
         assertEquals("spec:width=2853px,height=2007px,dpi=480,orientation=landscape", byKey.getValue("duo").params["device"])
     }
@@ -80,13 +77,12 @@ class DrawPosturesTest {
         assertEquals(listOf("s26-land", "s26-land-right") + (bar - "s26"), asideKeys())
     }
 
-    @Test fun `인터랙티브를 켜기만 해도 원래 크기를 빼고 막대 칸을 그린다`() {
+    @Test fun `인터랙티브를 켜기만 해도 기기 칸을 모두 그리고 원래 크기는 복사하지 않는다`() {
         val uc = opened()
         uc.pick(null)
-        uc.awaitDrawn(cells)
-        val id = uc.id()
-        assertEquals(bar - "original", asideKeys())
-        assertEquals(listOf(id to "$id@original"), fx.renderer.copies)
+        uc.awaitDrawn(bar.size)
+        assertEquals(bar, asideKeys())
+        assertEquals(emptyList<Any>(), fx.renderer.copies)
         assertTrue(ScreenSize.Original !in uc.drawn())
     }
 
@@ -116,8 +112,8 @@ class DrawPosturesTest {
         val round = uc.workspace.now.postures!!.round
         runBlocking { uc.live.resize(ScreenSize.PRESETS[1], "viewer") }
         assertEquals(round, uc.workspace.now.postures!!.round)
-        uc.awaitDrawn(cells)
-        assertEquals((bar - "foldable").toSet(), uc.drawn().keys.map { it.key }.toSet())
+        uc.awaitDrawn(bar.size)
+        assertEquals(bar.toSet(), uc.drawn().keys.map { it.key }.toSet())
         assertEquals(fold, postureAsides().size)
     }
 
@@ -184,9 +180,9 @@ class DrawPosturesTest {
         gate.countDown()
         fx.renderer.asideGate = null
         runBlocking { resized.await() }
-        uc.awaitDrawn(cells)
-        assertEquals((bar - "original").toSet(), uc.drawn().keys.map { it.key }.toSet())
-        assertEquals(listOf("fold8-folded") + (bar - "original" - "fold8"), asideKeys())
+        uc.awaitDrawn(bar.size)
+        assertEquals(bar.toSet(), uc.drawn().keys.map { it.key }.toSet())
+        assertEquals(listOf("fold8-folded") + (bar - "fold8"), asideKeys())
     }
 
     @Test fun `기기를 고른 뒤 잠잠해지기 전에는 그리지 않는다`() {

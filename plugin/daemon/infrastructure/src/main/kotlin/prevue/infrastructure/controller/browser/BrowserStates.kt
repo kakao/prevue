@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.application.domain.rule.SessionResize
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -119,6 +120,7 @@ internal object BrowserStates {
             pxPerDp = CardSpecs.pxPerDp((if (now.size != null) current?.params else card?.params) ?: current?.params.orEmpty()),
             name = name, fn = fn, size = now.size, systemUi = now.systemUi, deviceInsets = now.deviceInsets,
             postures = now.postures.mapNotNull { (size, shot) -> postureImage(size, shot) },
+            inPlace = now.interactive && current != null && SessionResize.inPlace(current),
         )
     }
 

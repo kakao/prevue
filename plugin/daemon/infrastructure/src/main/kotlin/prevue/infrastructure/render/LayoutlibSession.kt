@@ -1,6 +1,7 @@
 package prevue.infrastructure.render
 
 import prevue.application.port.MonotonicClock
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -17,6 +18,7 @@ import com.android.tools.rendering.RenderTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Callable
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.PreviewSpec
@@ -28,7 +30,7 @@ import prevue.application.port.RenderOutput
 
 internal class LayoutlibSession(
     private val monotonic: MonotonicClock,
-    val preview: PreviewSpec,
+    preview: PreviewSpec,
     val task: RenderTask,
     val lease: RendererLease,
     val logger: RenderLogger,
@@ -36,6 +38,8 @@ internal class LayoutlibSession(
     private val painter: DeviceChromePainter,
     private val timeoutSec: () -> Long,
 ) {
+    var preview: PreviewSpec = preview
+        private set
     val clock = SessionClock(monotonic)
     private val chrome = DeviceChromePainter.layoutOf(preview)
     private var barsPlaced = false
@@ -44,6 +48,7 @@ internal class LayoutlibSession(
     private var anchored = false
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
+    private var pendingConfig: Configuration? = null
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -78,7 +83,7 @@ internal class LayoutlibSession(
             }
             barsPlaced = true
         }
-        return task.render().get(timeoutSec(), TimeUnit.SECONDS)
+        return task.render().get(timeoutSec(), TimeUnit.SECONDS).also { dispatchPendingConfig() }
     }
 
     private fun placeInsets(insets: AppInsets) {
@@ -155,6 +160,7 @@ internal class LayoutlibSession(
         ripples.calm(task) { viewRoot() }
         val result = task.render().get(timeoutSec(), TimeUnit.SECONDS)
         val img = try { result.renderedImage.copy } finally { result.dispose() }
+        dispatchPendingConfig()
         chrome?.let { layout -> img?.let { painter.paint(it, layout, clearCorners = false) } }
         val bitmap = img?.toBitmap()
         val h = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
@@ -162,6 +168,43 @@ internal class LayoutlibSession(
         lastHash = h
         val (hq, cq) = queueSizes()
         return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
+    }
+
+    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        val content = contentView() ?: return false
+        val resources = content.resources
+        val density = resources.configuration.densityDpi / DENSITY_BASE
+        val wPx = (widthDp * density).roundToInt()
+        val hPx = (heightDp * density).roundToInt()
+        task.setOverrideRenderSize(wPx, hPx)
+        onSession {
+            content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
+            content.requestLayout()
+        }
+        pendingConfig = Configuration(resources.configuration).apply {
+            screenWidthDp = widthDp
+            screenHeightDp = heightDp
+            smallestScreenWidthDp = minOf(widthDp, heightDp)
+            orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        }
+        preview = next
+        return true
+    }
+
+    // 외부: 루트를 다시 배치하면 AndroidComposeView 의 Configuration 이 처음 값으로 돌아가, 새 크기를 그린 틱 뒤에 넘겨야 남는다
+    private fun dispatchPendingConfig() {
+        val cfg = pendingConfig ?: return
+        pendingConfig = null
+        val content = contentView() ?: return
+        onSession {
+            content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
+            content.dispatchConfigurationChanged(cfg)
+        }
+    }
+
+    private fun contentView(): View? {
+        val session = surfaces.renderSession.value.get(task) as? RenderSession ?: return null
+        return session.rootViews?.firstOrNull()?.viewObject as? View
     }
 
     // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
@@ -175,11 +218,7 @@ internal class LayoutlibSession(
         task.runAsyncRenderActionWithSession(block, seconds, TimeUnit.SECONDS).get(seconds, TimeUnit.SECONDS)
     }
 
-    fun viewRoot(): ViewGroup? {
-        val session = surfaces.renderSession.value.get(task) as? RenderSession ?: return null
-        val content = session.rootViews?.firstOrNull()?.viewObject as? View ?: return null
-        return content.rootView as? ViewGroup
-    }
+    fun viewRoot(): ViewGroup? = contentView()?.rootView as? ViewGroup
 
     fun readTree(result: RenderResult): TreeRead {
         val t = monotonic.nowNs()
@@ -331,6 +370,7 @@ internal class LayoutlibSession(
         const val FIRST_FRAME_NS = 1_000_000L
         const val PRESS_PUMP_GAP_MS = 8L
         const val MAX_PRESS_PUMPS = 4
+        const val DENSITY_BASE = 160f
 
         val choreographerCallbacks by lazy {
             Class.forName("com.android.layoutlib.bridge.util.ChoreographerCallbacks").getDeclaredField("mCallbacks").apply { isAccessible = true }

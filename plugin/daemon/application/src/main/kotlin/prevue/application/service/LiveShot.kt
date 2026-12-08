@@ -58,6 +58,19 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         return r
     }
 
+    suspend fun resized(ed: WorkspaceEditor, next: PreviewSpec) {
+        ed.update { it.copy(current = next) }
+        seedPostures(ed, liveOk = true, kept = null, keep = true)
+    }
+
+    suspend fun resizedSettled(ed: WorkspaceEditor, next: PreviewSpec, by: String): ShowResult {
+        val startNs = monotonic.nowNs()
+        resized(ed, next)
+        val shown = settled(ed, engine.settledLatest(), startNs, by)
+        if (ws.now.board?.focusCard?.spec?.previewId == next.previewId) recordFocus(ed, shown.shot)
+        return shown
+    }
+
     private fun keepPosture(out: RenderOutput): RenderOutput? {
         if (!out.ok) return null
         val (base, d) = ws.now.shownTarget()?.takeIf { Postures.planned(it.second) } ?: return null

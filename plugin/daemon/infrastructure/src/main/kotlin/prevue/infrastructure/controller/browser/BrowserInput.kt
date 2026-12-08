@@ -48,7 +48,7 @@ internal class BrowserInput(
 
     private suspend fun resized(s: ScreenSize) {
         if (status.board() == null) return
-        live.resize(s, by = "viewer")
+        live.sendSize(s, by = "viewer")
     }
 
     fun touch(type: String, x: Int, y: Int) {

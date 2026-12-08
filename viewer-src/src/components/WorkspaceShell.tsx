@@ -1,7 +1,6 @@
 import { type ReactNode, type Ref } from 'react';
 import { useMessages } from '../messages';
 
-// 글은 data-t · data-t-<속성>으로도 단다 — 미리 그릴 때는 언어를 몰라 비워 두고, 페이지에서 strings.js 가 사전 문장으로 채운다.
 function useT() {
   const { phrase } = useMessages();
   return {
@@ -24,6 +23,7 @@ export function Ruler() {
     <svg aria-hidden="true"><path className="ext" id="rlExt" /><path className="dim" id="rlDim" /></svg>
     <input className="rl-badge" id="rlW" type="text" inputMode="numeric" maxLength={4} {...t.label('size.w.label')} {...t.tip('size.w.tip')} />
     <input className="rl-badge" id="rlH" type="text" inputMode="numeric" maxLength={4} {...t.label('size.h.label')} {...t.tip('size.h.tip')} />
+    <div className="rl-grip" id="rlGrip" {...t.label('size.grip.label')} {...t.tip('size.grip.tip')} />
   </div>;
 }
 
@@ -63,12 +63,11 @@ export const systemUiHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
 export const zoomHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
   <div className="zoom at-fit" id="zoomCtl" role="group" data-t-aria-label="zoom.label" ref={ref}>{children}</div>;
 
-// #shot 은 늘 붙어 있다 — 다시 붙이면 MJPEG 연결이 새로 열리고, WebKit 은 옛 연결을 닫지 않는다.
+// 외부: WebKit 은 다시 붙인 img 의 옛 MJPEG 연결을 닫지 않는다
 export function PreviewStage({ loading = loadingHost(), inset = insetOverlayHost() }: { loading?: ReactNode; inset?: ReactNode }) {
   return <div className="stage" id="stage">
     <img id="shot" alt="preview" />
     {loading}
-    {/* 그림 위 표시 — 구조 테두리(#marks) · 손 아래 옅은 바탕(#box) · 고른 노드(#pickBox). workspace/point.ts 가 그린다. 카드는 그림 밖 #focusView 에 뜬다. */}
     {inset}
     <div className="marks" id="marks" aria-hidden="true" /><div className="box" id="box" /><div className="box pick" id="pickBox" hidden />
   </div>;
