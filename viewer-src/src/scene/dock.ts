@@ -2,6 +2,8 @@ import { DEVICES, DEVICE_MENU } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
 import { DP_MAX, DP_MIN, P, clamp, devSel, dims, itemOf, lookOf, openDims, springOf, stepOf } from "./calc";
 import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, sizeSel, wake } from "./engine";
+import { STILL_MS, track } from "./predict";
+import type { Reach } from "./predict";
 import type { Scene } from "./state";
 import type { Axis, Dev, SceneDock, St } from "./types";
 
@@ -100,13 +102,22 @@ function toCustom(S: Scene, typing = false) {
   }
   S.editing = true; paintPick(S);
 }
+const SLIDER_REACH: Reach = { w: [DP_MIN, DP_MAX], h: [DP_MIN, DP_MAX] };
 const slValue = (S: Scene, axis: Axis) => S.draft ? S.draft[axis] : clamp(Math.round(S.cur![axis]), DP_MIN, DP_MAX);
 function paintSlider(S: Scene) { S.dock.set({ slW: slValue(S, "w"), slH: slValue(S, "h") }); }
 function slide(S: Scene, axis: Axis, v: number) {
   const n = clamp(Math.round(v), DP_MIN, DP_MAX);
   S.draft = { w: slValue(S, "w"), h: slValue(S, "h"), [axis]: n };
+  if (S.dragging) trace(S, SLIDER_REACH);
   paintSlider(S); wake(S);
 }
+function trace(S: Scene, reach: Reach) {
+  S.reach = reach;
+  S.trail = track(S.trail, { t: performance.now(), ...S.draft! });
+  clearTimeout(S.stillTimer);
+  S.stillTimer = window.setTimeout(() => wake(S), STILL_MS + 1);
+}
+function settle(S: Scene) { clearTimeout(S.stillTimer); S.stillTimer = 0; S.trail = []; S.reach = null; }
 function commit(S: Scene) {
   if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
@@ -114,7 +125,7 @@ function commit(S: Scene) {
   sendDraft(S);
 }
 export function dropDraft(S: Scene) {
-  S.dragging = null; S.grip = null; S.liveSent = null;
+  S.dragging = null; S.grip = null; S.liveSent = null; settle(S);
   if (!S.draft) return;
   S.draft = null; S.dragScale = null;
   if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur), performance.now(), springOf(P.frameDur, P.frameBounce));
@@ -140,16 +151,18 @@ function installGrip(S: Scene, live: () => boolean) {
     const g = S.grip;
     if (!g) return;
     const r = room(S, S.cur!), k = g.s * g.zoom;
-    const w = clamp(Math.round(g.w + 2 * (e.clientX - g.x) / k), DP_MIN, Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxW / g.s))));
-    const h = clamp(Math.round(g.h + 2 * (e.clientY - g.y) / k), DP_MIN, Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxH / g.s))));
+    const maxW = Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxW / g.s))), maxH = Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxH / g.s)));
+    const w = clamp(Math.round(g.w + 2 * (e.clientX - g.x) / k), DP_MIN, maxW);
+    const h = clamp(Math.round(g.h + 2 * (e.clientY - g.y) / k), DP_MIN, maxH);
     if (S.draft?.w === w && S.draft.h === h) return;
     S.draft = { w, h };
+    trace(S, { w: [DP_MIN, maxW], h: [DP_MIN, maxH] });
     paintSlider(S); wake(S);
   });
   const end = (e: PointerEvent) => {
     if (!S.grip) return;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    S.grip = null;
+    S.grip = null; settle(S);
     commit(S);
     paintPick(S); wake(S);
   };
@@ -199,7 +212,7 @@ export function installDock(S: Scene): SceneDock {
     cancelRuler() { for (const el of [S.RL.w, S.RL.h]) if (document.activeElement === el) el.dataset.cancel = "1"; },
     grab(axis, v) { if (!live()) return; S.dragging = axis; slide(S, axis, v); },
     drag(axis, v) { if (S.dragging === axis) slide(S, axis, v); },
-    release(axis) { if (S.dragging !== axis) return; S.dragging = null; commit(S); },
+    release(axis) { if (S.dragging !== axis) return; S.dragging = null; settle(S); commit(S); },
     step(axis, v) {
       if (!live()) return;
       slide(S, axis, v);
