@@ -44,7 +44,7 @@ export type SceneDock = {
 };
 export type SceneHooks = {
   request(sel: string): Promise<boolean>;
-  layout(rect: SceneRect, moving: boolean, drafting: boolean): void;
+  layout(rect: SceneRect, moving: boolean): void;
   insetOn?(): boolean;
   insetBelow?(): boolean;
   inPlace?(): boolean;

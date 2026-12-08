@@ -4,7 +4,6 @@ import prevue.application.port.MonotonicClock
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets.UTF_8
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -47,12 +46,11 @@ internal class FrameStreamer(
     private class Watch(val on: Boolean) : Cmd
     private class Subscribe(val out: OutputStream, val viewer: String?) : Cmd
     private class Unsubscribe(val sub: Subscriber) : Cmd
-    private class Viewport(val viewer: String?, val width: Int?, val full: Int?) : Cmd
+    private class Viewport(val viewer: String?, val width: Int?) : Cmd
     private class Encoded(val e: FrameEncoder.Encoded) : Cmd
 
     private class Subscriber(val out: OutputStream, val viewer: String?) {
         var width: Int? = null
-        var full: Int? = null
         val parts = Channel<FrameEncoder.Part>(Channel.CONFLATED)
         lateinit var job: Job
     }
@@ -67,8 +65,7 @@ internal class FrameStreamer(
     private var lastPart: FrameEncoder.Part? = null
     private var lastSeq = 0L
     private var watched = false
-    private val widest: Subscriber? get() = subscribers.filter { it.width != null }.maxByOrNull { it.width!! }
-    private val fit: Pair<Int?, Int?> get() = widest.let { it?.width to it?.full }
+    private val width: Int? get() = subscribers.mapNotNull { it.width }.maxOrNull()
     private var conflated = 0L
     private var sent = 0L
     private lateinit var writers: CoroutineScope
@@ -80,9 +77,7 @@ internal class FrameStreamer(
 
     fun subscribe(out: OutputStream, viewer: String? = null) { if (cmds.trySend(Subscribe(out, viewer)).isFailure) closeQuietly(out) }
 
-    fun viewport(width: Int?, viewer: String? = null, full: Int? = null) {
-        cmds.trySend(Viewport(viewer, width?.takeIf { it > 0 }, full?.takeIf { it > 0 }))
-    }
+    fun viewport(width: Int?, viewer: String? = null) { cmds.trySend(Viewport(viewer, width?.takeIf { it > 0 })) }
 
     fun stop() { cmds.close(); job.cancel() }
 
@@ -121,9 +116,7 @@ internal class FrameStreamer(
             }
             is Subscribe -> subscribe(c, encoder)
             is Unsubscribe -> resizingAfter(encoder) { if (subscribers.remove(c.sub)) drop(c.sub) }
-            is Viewport -> resizingAfter(encoder) {
-                subscribers.filter { it.viewer != null && it.viewer == c.viewer }.forEach { it.width = c.width; it.full = c.full }
-            }
+            is Viewport -> resizingAfter(encoder) { subscribers.filter { it.viewer != null && it.viewer == c.viewer }.forEach { it.width = c.width } }
             is Encoded -> encoder.finished(c.e)?.let { part ->
                 lastPart = part
                 sent++
@@ -133,9 +126,9 @@ internal class FrameStreamer(
     }
 
     private fun subscribe(c: Subscribe, encoder: FrameEncoder) {
-        val kept = subscribers.firstOrNull { c.viewer != null && it.viewer == c.viewer }
+        val kept = subscribers.firstOrNull { c.viewer != null && it.viewer == c.viewer }?.width
         replaceStreamOf(c.viewer)
-        val sub = Subscriber(c.out, c.viewer).apply { width = kept?.width; full = kept?.full }
+        val sub = Subscriber(c.out, c.viewer).apply { width = kept }
         lastPart?.let { sub.parts.trySend(it) }
         sub.job = writers.launch(write + CoroutineName("prevue-stream-out")) { pump(sub) }
         subscribers += sub
@@ -143,9 +136,9 @@ internal class FrameStreamer(
     }
 
     private inline fun resizingAfter(encoder: FrameEncoder, change: () -> Unit) {
-        val before = fit
+        val before = width
         change()
-        if (fit != before) submitLast(encoder)
+        if (width != before) submitLast(encoder)
     }
 
     private fun show(f: LiveFrame?, encoder: FrameEncoder) {
@@ -155,21 +148,11 @@ internal class FrameStreamer(
         last = f
         if (!watched || subscribers.isEmpty()) return
         if (gap > 0) conflated += gap
-        submit(encoder, f, png = f.rest)
+        encoder.submit(f.image.toImage(), png = f.rest, width)
     }
 
     private fun submitLast(encoder: FrameEncoder) {
-        if (watched && subscribers.isNotEmpty()) last?.let { submit(encoder, it, png = true) }
-    }
-
-    private fun submit(encoder: FrameEncoder, frame: LiveFrame, png: Boolean) {
-        val (width, full) = fit
-        val ratio = if (width != null && full != null) width.toDouble() / full else null
-        when {
-            ratio == null -> encoder.submit(frame.image.toImage(), png, width)
-            ratio >= FrameEncoder.FULL_RATIO -> encoder.submit(frame.image.toImage(), png, frame.image.fullWidth, exact = true)
-            else -> encoder.submit(frame.image.toImage(), png, (frame.image.fullWidth * ratio).roundToInt(), exact = true)
-        }
+        if (watched && subscribers.isNotEmpty()) last?.let { encoder.submit(it.image.toImage(), png = true, width) }
     }
 
     private suspend fun pump(sub: Subscriber) {

@@ -6,7 +6,6 @@ import { phrase } from '../runtime/strings';
 import type { Focus, Size } from '../state';
 import { marksBelow } from './insets';
 import { createResizeQueue, resizeBody, type ResizeSelection } from './resize-request';
-import { fullStill, shotScale } from './stream-scale';
 import { insetOverlayView, loadingView } from './view';
 import { frameOrigin, zoomTransform, type Zoom } from './zoom';
 
@@ -35,7 +34,7 @@ function edgeOf(src: CanvasImageSource, w: number, h: number) {
 
 export type ResizeController = ReturnType<typeof createResizeController>;
 
-export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame, holdStreamScale }: {
+export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame }: {
   root: HTMLElement; geometry: HTMLElement; shot: HTMLImageElement; stage: HTMLElement; wrap: HTMLElement;
   layout(rect: SceneRect, previous: SceneRect | null): void;
   dimensions(w?: number, h?: number): { w: number; h: number };
@@ -43,27 +42,12 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   getZoom(): Zoom;
   preparation(on: boolean, failed: boolean): void;
   firstFrame(): boolean;
-  holdStreamScale(on: boolean): number | null;
 }) {
   let frameRect: SceneRect | null = null;
   let active = false, preview: string | null = null, current: Focus | null = null, key: string | null = null;
   let stream: string | null = null, loading: string | null = null, epoch = 0;
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
-  let preparing = false, arrival: Animation | null = null, held: number | null = null;
-  function holdScale(rect: SceneRect, drafting: boolean) {
-    if (drafting && held === null) {
-      held = holdStreamScale(true);
-      if (held !== null && shot.naturalWidth) stage.style.backgroundColor = edgeOf(shot, shot.naturalWidth, shot.naturalHeight);
-    } else if (!drafting && held !== null) {
-      holdStreamScale(false);
-      held = null;
-      stage.style.backgroundColor = '';
-    }
-    const d = dimensions();
-    const on = held !== null && !!current && !fullStill({ w: shot.naturalWidth, h: shot.naturalHeight }, d, held);
-    stage.classList.toggle('true-scale', on);
-    if (on) stage.style.setProperty('--shot-k', String(shotScale(rect.s, current!.pxPerDp || 2.625, held!)));
-  }
+  let preparing = false, arrival: Animation | null = null;
   const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>();
   const requestSize = createResizeQueue(async body => {
     try {
@@ -94,9 +78,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     insetOn: () => insetOverlayView.get().on,
     insetBelow: () => marksBelow(current?.deviceInsets),
     inPlace: () => !!current?.inPlace,
-    layout: (rect, moving, drafting) => {
+    layout: (rect, moving) => {
       if (!active) return;
-      holdScale(rect, drafting);
       const previous = frameRect;
       frameRect = rect;
       layout(rect, previous);

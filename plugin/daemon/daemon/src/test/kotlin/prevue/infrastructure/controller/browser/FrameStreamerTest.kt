@@ -34,6 +34,10 @@ import prevue.daemon.fake.LaneSpy
 import prevue.application.port.PrevueDispatchers
 import kotlinx.coroutines.CoroutineDispatcher
 
+/**
+ * 스트림은 루프가 낸 화면을 인코딩만 한다 — 성질 넷: 마지막 프레임 · 정착 PNG는 나간다, 보는 사람이 없으면 인코딩하지 않는다,
+ * 느린 구독자가 다른 구독자를 막지 않는다, 쉼 없이 바뀌어도 MJPEG가 깨지지 않는다.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Timeout(20)
 class FrameStreamerTest {
@@ -91,6 +95,7 @@ class FrameStreamerTest {
         assertTrue(stream.stats.value.conflated > 0, "StateFlow가 덮은 프레임을 세지 않았다")
     }
 
+    // 구독자 쓰기는 설계상 io 에 바로 올린다 — io 는 뷰를 청하지 않는지만 본다.
     @Test fun `상태는 default 의 한 줄 뷰, 인코딩은 default 의 두 줄 뷰에서 돈다`() = runTest {
         val default = LaneSpy(StandardTestDispatcher(testScheduler))
         val io = LaneSpy(StandardTestDispatcher(testScheduler))
@@ -198,29 +203,6 @@ class FrameStreamerTest {
         assertEquals(200, lastPicture(seen.bytes())?.width)
     }
 
-    @Test fun `온전한 폭을 함께 알리면 크기가 바뀌는 그림도 같은 배율로 보내고 정착 그림도 그 배율이다`() = runTest {
-        val stream = streamer()
-        watching.value = true
-        val seen = Socket()
-        stream.subscribe(seen, "a")
-        stream.viewport(200, "a", full = 400)
-        runCurrent()
-        screen.value = LiveFrame(++seq, Bitmap(600, 400, IntArray(600 * 400)), false)
-        runCurrent()
-        assertEquals(300, lastPicture(seen.bytes())?.width)
-        screen.value = LiveFrame(++seq, Bitmap(250, 200, IntArray(250 * 200), fullWidth = 500), false)
-        runCurrent()
-        assertEquals(250 to 200, lastPicture(seen.bytes())?.let { it.width to it.height }, "줄여 그린 그림을 온전한 폭 기준으로 맞추지 않았다")
-        screen.value = LiveFrame(++seq, Bitmap(500, 400, IntArray(500 * 400)), true)
-        runCurrent()
-        assertEquals("PNG", lastType(seen.bytes()))
-        assertEquals(250, lastPicture(seen.bytes())?.width)
-
-        stream.viewport(200, "a")
-        runCurrent()
-        assertEquals(500, lastPicture(seen.bytes())?.width, "온전한 폭을 빼고 알렸는데 정착 그림이 원래 크기로 돌아오지 않았다")
-    }
-
     @Test fun `멈춘 뒤에 온 구독은 바로 닫는다`() = runTest {
         val stream = streamer()
         stream.stop()
@@ -230,6 +212,8 @@ class FrameStreamerTest {
         assertTrue(socket.closed)
     }
 
+    // 기대는 것은 하나 — 구독자 쓰기(io)가 진짜 스레드라 막힌 쓰기가 테스트 스레드를 잡지 않는다.
+    // 상태 · 인코딩이 어느 디스패처에서 돌든 기다리는 동안 테스트 스케줄러를 함께 돌려 결과가 그에 기대지 않는다.
     @Test fun `느린 구독자가 다른 구독자를 막지 않는다`() = runTest {
         val subscriberWritesOnRealThreads = Dispatchers.IO
         val stream = streamer(io = subscriberWritesOnRealThreads)
@@ -251,6 +235,7 @@ class FrameStreamerTest {
         } finally { gate.countDown() }
     }
 
+    // 구독자를 목록에 먼저 넣으면 첫 경계·마지막 그림을 쓰는 사이에 다른 파트가 끼어든다 — 끝나지 않는 애니메이션 화면에서 첫 화면이 안 떴다.
     @Test fun `그림이 쉼 없이 바뀌어도 느린 구독자의 MJPEG가 깨지지 않는다`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val stream = FrameStreamer(SystemClocks.monotonic, screen, watching, scope, {}, realDispatchers)
@@ -276,6 +261,7 @@ class FrameStreamerTest {
         } finally { animating.value = false; busy.interrupt(); busy.join(); stream.stop(); runBlocking { stream.awaitStopped() }; scope.cancel() }
     }
 
+    /** 쓰기마다 다음 그림이 나올 때까지 멈추는 느린 연결. 받은 바이트를 그대로 모은다. */
     private inner class SlowSocket : OutputStream() {
         private val buf = ByteArrayOutputStream()
         fun bytes(): ByteArray = synchronized(buf) { buf.toByteArray() }
@@ -302,6 +288,10 @@ class FrameStreamerTest {
     private fun lastPicture(bytes: ByteArray): BufferedImage? =
         lastBody(bytes)?.let { ImageIO.read(ByteArrayInputStream(it.toByteArray(Charsets.ISO_8859_1))) }
 
+    /**
+     * 경계 → (머리 · 온전한 JPEG/PNG 몸 · 경계)의 반복인가. 머리는 앞 파트 끝에 미리 붙어 오고 길이가 없다 — 몸은 다음 경계까지다.
+     * 끝의 덜 온 파트는 괜찮다.
+     */
     private fun mjpegError(bytes: ByteArray): String? {
         val s = String(bytes, Charsets.ISO_8859_1)
         val b = "--${FrameStreamer.BOUNDARY}\r\n"

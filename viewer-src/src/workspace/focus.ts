@@ -1,5 +1,4 @@
 import { get, post, reportStreamWidth, viewerStream } from '../runtime/api';
-import { streamRatio } from './stream-scale';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, hold, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../runtime/board';
@@ -65,14 +64,14 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     shot.style.width = fullW ? Math.min(fullW, maxH * fullW / fullH) + 'px' : '';
   }
 
-  let sentW = 0, viewportTimer = 0, streamFit: { w: number; full: number } | null = null;
+  let sentW = 0, viewportTimer = 0;
   function reportViewport() {
     if (document.hidden || !streaming() || focusView.hidden || !fullW) return;
     clearTimeout(viewportTimer);
     viewportTimer = window.setTimeout(() => {
       if (resizeUI.moving()) { reportViewport(); return; }
       const w = Math.round(shot.offsetWidth * devicePixelRatio * zoom.z);
-      if (w && w !== sentW) { sentW = w; streamFit = { w, full: fullW }; reportStreamWidth(w).catch(() => {}); }
+      if (w && w !== sentW) { sentW = w; reportStreamWidth(w).catch(() => {}); }
     }, 120);
   }
 
@@ -375,11 +374,6 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       if (on) closeZoomMenu();
     },
     firstFrame,
-    holdStreamScale(on) {
-      if (!streamFit) return null;
-      reportStreamWidth(streamFit.w, on ? streamFit.full : undefined).catch(() => {});
-      return streamRatio(streamFit.w, streamFit.full);
-    },
     originalSize() { const c = findCard(store.st?.board, store.st?.board?.focus); return c ? { w: c.widthDp, h: c.heightDp } : null; },
     dimensions(w, h) {
       if (w && h) { fullW = w; fullH = h; shot.dataset.fullW = String(w); shot.dataset.fullH = String(h); sentW = 0; reportViewport(); }
