@@ -136,6 +136,24 @@ class SessionResizeIntegrationTest {
         }
     }
 
+    @Test fun `넓힌 크기의 첫 틱이 이미 새 열 수라 다음 틱은 그림을 바꾸지 않는다`() = runBlocking {
+        val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeFirstTick")
+        val session = engine.open(base, interactive = true, ownLoader = false)
+        try {
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            session.settle()
+            for ((widthDp, expected) in listOf(700 to 3, 360 to 2, 720 to 3)) {
+                assertTrue(session.resize(ScreenSize.Dp(widthDp, 780).applyTo(base), widthDp, 780), "세션이 크기 바꾸기를 거절했다")
+                assertTrue(session.tick().changed, "${widthDp}dp 첫 틱이 그림을 바꾸지 않았다")
+                assertTrue(!session.tick().changed, "${widthDp}dp 둘째 틱이 그림을 또 바꿨다")
+                assertEquals(expected, columns(session.look().tree))
+                session.settle()
+            }
+        } finally {
+            session.close()
+        }
+    }
+
     companion object {
         private const val MAX_TICKS = 240
         private const val SCROLL_STEPS = 3

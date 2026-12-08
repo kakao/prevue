@@ -181,12 +181,14 @@ internal class LayoutlibSession(
             content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
             content.requestLayout()
         }
-        pendingConfig = Configuration(resources.configuration).apply {
+        val cfg = Configuration(resources.configuration).apply {
             screenWidthDp = widthDp
             screenHeightDp = heightDp
             smallestScreenWidthDp = minOf(widthDp, heightDp)
             orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         }
+        pendingConfig = cfg
+        configure(content, cfg)
         preview = next
         return true
     }
@@ -195,11 +197,12 @@ internal class LayoutlibSession(
     private fun dispatchPendingConfig() {
         val cfg = pendingConfig ?: return
         pendingConfig = null
-        val content = contentView() ?: return
-        onSession {
-            content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
-            content.dispatchConfigurationChanged(cfg)
-        }
+        configure(contentView() ?: return, cfg)
+    }
+
+    private fun configure(content: View, cfg: Configuration) = onSession {
+        content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
+        content.dispatchConfigurationChanged(cfg)
     }
 
     private fun contentView(): View? {

@@ -275,6 +275,16 @@ try {
   await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value && String(__store.st.focus.size.heightDp)===document.querySelector('#rlH').value`);
   await check(`__store.st.focus.size.kind!=='device' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom'`, "손잡이를 놓으면 커스텀 크기로 정착한다");
   await check(`__store.st.focus.inPlace===true`, "정해진 dp 크기에서는 세션 유지로 바꿀 수 있다고 싣는다");
+  const fastFrom = await gripAt();
+  await evaluate(`window.__asked=[];{const f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__asked.push(Number(String(JSON.parse(o.body).size).split('x')[0]));return f(u,o)}}`);
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", ...fastFrom, button: "left", buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 12; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: fastFrom.x - 5 * i, y: fastFrom.y, button: "left", buttons: 1 }); await pause(16); }
+  await until(`__store.st.focus.size.widthDp===Number(document.querySelector('#rlW').value)`);
+  await check(`__asked.some(w=>w<Number(document.querySelector('#rlW').value))`, "빠르게 끄는 동안에는 손보다 앞선 크기를 요청한다");
+  await check(`__asked.at(-1)===Number(document.querySelector('#rlW').value) && !!document.querySelector('#resizeScene:not(.at-rest)')`, "쥔 채 멈추면 손 위치의 크기를 다시 요청한다");
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: fastFrom.x - 60, y: fastFrom.y, button: "left", buttons: 0, clickCount: 1 });
+  await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value`);
+  await check(`__asked.at(-1)===__store.st.focus.size.widthDp`, "놓으면 손잡이 위치의 크기 그대로 남는다");
   await evaluate(`window.__hidden=0;window.__watch=setInterval(()=>{if(document.querySelector('#stage').classList.contains('resize-hidden'))__hidden++},16)`);
   await pick("narrow", "preset==='narrow'");
   await pause(300);
