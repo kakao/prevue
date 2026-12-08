@@ -68,7 +68,7 @@ def assemble(src=ROOT, mcp=True):
         with open(os.path.join(product, ".mcp.json")) as f:
             servers = json.load(f)
         for server in servers["mcpServers"].values():
-            server["env_vars"] = EVAL_ENV
+            server["env_vars"] = server.get("env_vars", []) + EVAL_ENV
         with open(os.path.join(plugin, ".mcp.json"), "w") as f:
             json.dump(servers, f, indent=2)
         shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))

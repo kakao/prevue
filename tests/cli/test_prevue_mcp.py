@@ -426,6 +426,8 @@ class ManifestTest(unittest.TestCase):
         codex_file = self.load(".codex-plugin", "plugin.json")["mcpServers"]
         codex = self.load(codex_file)["mcpServers"]["prevue"]
         self.assertEqual((codex["command"], codex["args"], codex["cwd"]), ("sh", ["./" + script], "."))
+        self.assertTrue({"ANDROID_HOME", "ANDROID_SDK_ROOT", "JAVA_HOME", "PREVUE_JDK", "PREVUE_HOME", "GRADLE_USER_HOME",
+                         "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"} <= set(codex["env_vars"]))
         agy = self.load("mcp_config.json")["mcpServers"]
         self.assertEqual(list(agy), ["prevue"])
         self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
