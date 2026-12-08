@@ -133,14 +133,17 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     val tickSteps = CopyOnWriteArrayList<Long?>()
 
     val resized = CopyOnWriteArrayList<PreviewSpec>()
+    val drafts = CopyOnWriteArrayList<Boolean>()
     @Volatile var resizeRefused = false
+    @Volatile var reopensToResize = false
 
     inner class Session(preview: PreviewSpec, override val opened: RenderOutput) : LiveSession {
         override var preview: PreviewSpec = preview
             private set
-        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int, draft: Boolean): Boolean {
             if (resizeRefused) return false
             resized += next
+            drafts += draft
             preview = next
             return true
         }
@@ -247,7 +250,7 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     private fun output(p: PreviewSpec) = RenderOutput(
         ok = true, preview = p, image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }, tree = File(outDir, "${p.previewId}-0.viewinfo.json"),
         width = 100, height = 100, taskMs = 1, renderMs = 1, status = "SUCCESS", failure = null, message = null, freshLoader = false,
-        pixels = pixels(p),
+        pixels = pixels(p), reopensToResize = reopensToResize,
     )
 }
 

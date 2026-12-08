@@ -95,6 +95,7 @@ internal class RenderOutputs(
         return RenderOutput(
             ok, p, png.takeIf { ok }, artifacts.treeFile(p.previewId), img.width, img.height, timing.taskMs, timing.renderMs,
             status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, written, ph.toMap(), pixels,
+            reopensToResize = StickyScaffolds.among(nodes),
         )
     }
 

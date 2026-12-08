@@ -311,7 +311,7 @@ internal class RenderEngine(
         }
 
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame = l().frame(forceImage, ripples, stepMs)
-        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(next, widthDp, heightDp)
+        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int, draft: Boolean): Boolean = l().resize(next, widthDp, heightDp, draft)
 
         override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput {
             val l = l()

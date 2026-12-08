@@ -48,7 +48,10 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         }
         if (draw.newRound) ed.updateBoard { it.advance() }
         val kept = keepPosture(out)
-        ed.update { it.copy(current = p) }
+        ed.update { state ->
+            val reopens = if (out.reopensToResize) p.previewId else state.reopensToResize.takeUnless { it == p.previewId }
+            state.copy(current = p, reopensToResize = reopens)
+        }
         val r = finish(ed, out, save?.compile, t, by) { drawn ->
             drawn.copy(startedAtMs = at).let { save?.extra?.invoke(it) ?: it }
         }

@@ -3,6 +3,7 @@ import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
 import { BELOW_H, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
 import { dropDraft, paintBar } from "./dock";
+import { ahead } from "./predict";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
 import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spring, St } from "./types";
@@ -363,14 +364,19 @@ function fitAt(S: Scene, st: St, s: number): Frame {
   const r = room(S, st), [, ph] = padsOf(st), h = st.h * s;
   return { s, w: st.w * s, h, cx: r.cx, y: r.top + ph * s / 2 + Math.max(0, (r.maxH - h - ph * s) / 2) };
 }
-export function sendDraft(S: Scene) {
-  const sent = S.draft!, sel = sizeSel(S, sent.w, sent.h);
+export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
+  const sent = S.draft!, sel = sizeSel(S, to.w, to.h);
   if (sel === S.liveSent) return;
   S.liveSent = S.slSent = sel;
-  request(S, sel).then(ok => { if (ok) return; if (S.liveSent === sel) S.liveSent = null; if (!S.dragging && !S.grip && S.draft === sent) dropDraft(S); });
+  request(S, sel).then(ok => {
+    const held = S.dragging || S.grip || S.draft !== sent;
+    if (ok) { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
+    if (S.liveSent === sel) S.liveSent = null;
+    if (!held) dropDraft(S);
+  });
 }
 function sendLive(S: Scene) {
-  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.()) sendDraft(S);
+  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.()) sendDraft(S, (S.reach && ahead(S.trail, performance.now(), S.reach)) || S.draft);
 }
 export function follow(S: Scene, to: St) {
   const now = performance.now();
