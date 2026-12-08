@@ -1,5 +1,6 @@
 prevue render [--fresh] [--at <ms>]
 
-Redraws the current card. --fresh uses a new task, --at is the animation frame at t=ms.
+Redraws the interactive card (the one focus turned on). --fresh uses a new task, --at is the animation frame at t=ms.
+To redraw one card of the board, use prevue card <index> --force instead — don't turn a card interactive just to redraw it.
 --at advances the new task's clock by ms, moving Animatable · Transition · animate*AsState to that point.
 delay() · withTimeout inside LaunchedEffect use the real clock and can't be advanced — if a coroutine waits that way, warnings says so.

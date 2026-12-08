@@ -81,7 +81,8 @@ TOOLS = [
          {"index": INDEX, "force": SWITCH, "project": PROJECT}, ["index"]),
     tool("reload", "Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so.",
          {"files": {"type": "array", "items": PATH}, "project": PROJECT}),
-    tool("render", "Redraw the current card; fresh uses a new task, at is the animation frame at that many ms. Its image comes inline.",
+    tool("render", "Redraw the interactive card (the one focus turned on); fresh uses a new task, at is the animation frame at that many ms. "
+         "To redraw one card of the board, use card with force instead. Its image comes inline.",
          {"fresh": SWITCH, "at": {"type": "integer", "minimum": 0}, "project": PROJECT}),
     tool("selection", "Where the person last pointed in the viewer — file:line and ancestor chain. Read it when they say \"this\" or "
          "\"here\". exitCode 1 means nothing was pointed at: ask them to point, don't guess.",

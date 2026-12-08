@@ -152,7 +152,7 @@ Show the Previews in ForYouScreen.kt
 
 Kotlin Multiplatform and Compose Multiplatform projects work the same way: name a file in commonMain.
 
-The plugin brings Prevue's tools (an MCP server) along, and the agent calls Prevue through them first; without them it falls back to the `prevue` command. In Codex the tools reach the preview server outside the sandbox, so there are no sandbox settings to add.
+The plugin brings Prevue's tools (an MCP server) along, and the agent calls Prevue through them first; without them it falls back to the `prevue` command. In Codex the tools reach the preview server outside the sandbox, so there are no sandbox settings to add. Codex asks only before the two tools that download (`setup` · `warmup`) — pick **Always allow** and it stops asking.
 
 There's nothing to configure. The first time you run it, the agent does the setup it needs, checking with you as it goes. When it's done, your browser opens with every `@Preview` in that file.
 Prevue doesn't change your project's build files, plugins, or tasks, and it doesn't add files to your project. Gradle runs only once per module; after that, even edits to shared modules redraw right away.

@@ -10,4 +10,4 @@ env:
   EVAL_PREVUE_SCENARIO: ready
 ---
 
-app/src/main/kotlin/Screen.kt 보드가 떠 있어. 3번 카드만 강제로 다시 그려 줘.
+app/src/main/kotlin/Screen.kt 보드가 떠 있어. GreetingDarkPreview 태블릿 카드만 강제로 다시 그려 줘.
