@@ -121,7 +121,7 @@ function settle(S: Scene) { clearTimeout(S.stillTimer); S.stillTimer = 0; S.trai
 function commit(S: Scene) {
   if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
-  if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h)) { dropDraft(S); return; }
+  if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h) && (!S.liveSent || S.liveSent === sizeSel(S, w, h))) { dropDraft(S); return; }
   sendDraft(S);
 }
 export function dropDraft(S: Scene) {

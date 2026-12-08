@@ -368,7 +368,12 @@ export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
   const sent = S.draft!, sel = sizeSel(S, to.w, to.h);
   if (sel === S.liveSent) return;
   S.liveSent = S.slSent = sel;
-  request(S, sel).then(ok => { if (ok) return; if (S.liveSent === sel) S.liveSent = null; if (!S.dragging && !S.grip && S.draft === sent) dropDraft(S); });
+  request(S, sel).then(ok => {
+    const held = S.dragging || S.grip || S.draft !== sent;
+    if (ok) { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
+    if (S.liveSent === sel) S.liveSent = null;
+    if (!held) dropDraft(S);
+  });
 }
 function sendLive(S: Scene) {
   if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.()) sendDraft(S, (S.reach && ahead(S.trail, performance.now(), S.reach)) || S.draft);

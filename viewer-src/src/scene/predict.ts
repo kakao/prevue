@@ -2,10 +2,10 @@ export type Sample = { t: number; w: number; h: number };
 export type Reach = { w: [number, number]; h: [number, number] };
 
 export const AHEAD_MS = 45;
-export const WINDOW_MS = 80;
+const WINDOW_MS = 80;
 export const STILL_MS = 40;
-export const MIN_SPAN_MS = 12;
-export const MIN_SPEED = 0.05;
+const MIN_SPAN_MS = 12;
+const MIN_SPEED = 0.05;
 
 export function track(trail: Sample[], sample: Sample): Sample[] {
   const kept = trail.filter(s => sample.t - s.t <= WINDOW_MS && s.t <= sample.t);
