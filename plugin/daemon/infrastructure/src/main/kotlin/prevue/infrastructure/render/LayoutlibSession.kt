@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import prevue.application.domain.model.AppInsets
+import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
@@ -50,6 +51,7 @@ internal class LayoutlibSession(
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
     private val draft = DraftQuality(monotonic, task)
+    private var fullWidthPx: Int? = null
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -161,12 +163,12 @@ internal class LayoutlibSession(
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
         ripples.calm(task) { viewRoot() }
-        draft.forFrame()
+        val drafted = draft.forFrame()
         val result = task.render().get(timeoutSec(), TimeUnit.SECONDS)
         val img = try { result.renderedImage.copy } finally { result.dispose() }
         dispatchPendingConfig()
         chrome?.let { layout -> img?.let { painter.paint(it, layout, clearCorners = false) } }
-        val bitmap = img?.toBitmap()
+        val bitmap = img?.toBitmap()?.let { drawn -> fullWidthPx?.takeIf { drafted }?.let { Bitmap(drawn.width, drawn.height, drawn.pixels, drawn.premultiplied, it) } ?: drawn }
         val h = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
         val changed = h != lastHash
         lastHash = h
@@ -182,6 +184,7 @@ internal class LayoutlibSession(
         val wPx = (widthDp * density).roundToInt()
         val hPx = (heightDp * density).roundToInt()
         task.setOverrideRenderSize(wPx, hPx)
+        fullWidthPx = wPx
         onSession {
             content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
             content.requestLayout()

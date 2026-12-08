@@ -93,7 +93,7 @@ public class BrowserEndpoint @Inject internal constructor(
 
     private fun viewport(ex: HttpExchange) {
         val body = ex.body()
-        frames.viewport((body["width"] as? Number)?.toInt(), body["viewer"] as? String)
+        frames.viewport((body["width"] as? Number)?.toInt(), body["viewer"] as? String, (body["full"] as? Number)?.toInt())
         ex.json(200, ACCEPTED)
     }
 

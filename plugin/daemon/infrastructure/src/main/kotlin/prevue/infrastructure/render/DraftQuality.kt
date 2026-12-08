@@ -11,7 +11,10 @@ internal class DraftQuality(private val monotonic: MonotonicClock, private val t
 
     fun sharpen() { untilNs = Long.MIN_VALUE }
 
-    fun forFrame() = set(if (monotonic.nowNs() < untilNs) DRAFT else FULL)
+    fun forFrame(): Boolean {
+        set(if (monotonic.nowNs() < untilNs) DRAFT else FULL)
+        return quality != FULL
+    }
 
     fun full() { sharpen(); set(FULL) }
 

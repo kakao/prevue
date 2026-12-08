@@ -13,7 +13,7 @@ export const get = (url: string) => fetch(url);
 const viewerId = Math.random().toString(36).slice(2, 10);
 export const viewerStream = (url: string) => `${url}${url.includes("?") ? "&" : "?"}v=${viewerId}`;
 // 폭은 같은 이름표로 알린다 — 데몬이 붙은 뷰어 중 가장 큰 폭으로 줄여, 작은 창 하나가 다른 창의 스트림을 흐리게 하지 않는다.
-export const reportStreamWidth = (width: number) => post("/stream/viewport", { width, viewer: viewerId });
+export const reportStreamWidth = (width: number, full?: number) => post("/stream/viewport", { width, viewer: viewerId, ...(full ? { full } : {}) });
 
 export const fetchProjectFiles = (): Promise<{ files?: Record<string, string[]> }> => fetch("/project-files.json").then(r => r.json());
 

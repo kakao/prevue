@@ -203,6 +203,29 @@ class FrameStreamerTest {
         assertEquals(200, lastPicture(seen.bytes())?.width)
     }
 
+    @Test fun `온전한 폭을 함께 알리면 크기가 바뀌는 그림도 같은 배율로 보내고 정착 그림도 그 배율이다`() = runTest {
+        val stream = streamer()
+        watching.value = true
+        val seen = Socket()
+        stream.subscribe(seen, "a")
+        stream.viewport(200, "a", full = 400)
+        runCurrent()
+        screen.value = LiveFrame(++seq, Bitmap(600, 400, IntArray(600 * 400)), false)
+        runCurrent()
+        assertEquals(300, lastPicture(seen.bytes())?.width)
+        screen.value = LiveFrame(++seq, Bitmap(250, 200, IntArray(250 * 200), fullWidth = 500), false)
+        runCurrent()
+        assertEquals(250 to 200, lastPicture(seen.bytes())?.let { it.width to it.height }, "줄여 그린 그림을 온전한 폭 기준으로 맞추지 않았다")
+        screen.value = LiveFrame(++seq, Bitmap(500, 400, IntArray(500 * 400)), true)
+        runCurrent()
+        assertEquals("PNG", lastType(seen.bytes()))
+        assertEquals(250, lastPicture(seen.bytes())?.width)
+
+        stream.viewport(200, "a")
+        runCurrent()
+        assertEquals(500, lastPicture(seen.bytes())?.width, "온전한 폭을 빼고 알렸는데 정착 그림이 원래 크기로 돌아오지 않았다")
+    }
+
     @Test fun `멈춘 뒤에 온 구독은 바로 닫는다`() = runTest {
         val stream = streamer()
         stream.stop()

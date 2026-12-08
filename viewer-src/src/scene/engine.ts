@@ -347,7 +347,7 @@ export function tick(S: Scene) {
   draw(S, now);
   S.root.classList.toggle("at-rest", !S.tr && !S.queued && !S.draft);
   drawRuler(S, now);
-  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()));
+  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()), !!S.draft && !!S.hooks.inPlace?.() && S.cur?.kind !== "device");
 }
 export function animate(S: Scene, ts: number) {
   S.raf = 0;

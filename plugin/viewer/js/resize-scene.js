@@ -1371,7 +1371,7 @@ function Ct(e) {
 		cx: W(e).cx,
 		radius: h(q(e, t).radius, +!!e.cur?.rot + (e.cur?.mirrored ? 2 : 0)).map((n) => n * e.V.s.at(t) * e.shellOp.at(t)),
 		bezel: F(q(e, t)) * e.V.s.at(t) * e.shellOp.at(t)
-	}, !!e.tr || !!e.queued || e.rig.on || e.spin.on || !!e.draft && !e.hooks.inPlace?.());
+	}, !!e.tr || !!e.queued || e.rig.on || e.spin.on || !!e.draft && !e.hooks.inPlace?.(), !!e.draft && !!e.hooks.inPlace?.() && e.cur?.kind !== "device");
 }
 function wt(e, t) {
 	if (e.raf = 0, !e.enabled || !e.cur) return;
