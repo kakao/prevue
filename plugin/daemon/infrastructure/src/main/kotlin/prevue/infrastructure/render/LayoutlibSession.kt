@@ -49,6 +49,7 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
+    private val draft = DraftQuality(monotonic, task)
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -70,6 +71,7 @@ internal class LayoutlibSession(
     }
 
     fun renderPlaced(): RenderResult {
+        draft.full()
         if (!barsPlaced) {
             val insets = preview.appInsets
             val bars = preview.systemBars as? SystemBars.Shown
@@ -155,9 +157,11 @@ internal class LayoutlibSession(
     fun frame(forceImage: Boolean, ripples: RippleCalmer, stepMs: Long? = null): Frame {
         anchor()
         val t0 = monotonic.nowNs()
+        if (pendingConfig != null) { advanceCallbacks(); advanceCallbacks(clock.advance(CONFIG_FRAME_NS)) }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
         ripples.calm(task) { viewRoot() }
+        draft.forFrame()
         val result = task.render().get(timeoutSec(), TimeUnit.SECONDS)
         val img = try { result.renderedImage.copy } finally { result.dispose() }
         dispatchPendingConfig()
@@ -170,8 +174,9 @@ internal class LayoutlibSession(
         return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
     }
 
-    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int, asDraft: Boolean): Boolean {
         val content = contentView() ?: return false
+        if (asDraft) draft.hold() else draft.sharpen()
         val resources = content.resources
         val density = resources.configuration.densityDpi / DENSITY_BASE
         val wPx = (widthDp * density).roundToInt()
@@ -248,6 +253,7 @@ internal class LayoutlibSession(
     }
 
     suspend fun touch(type: String, x: Int, y: Int) {
+        draft.sharpen()
         anchor()
         when (type.lowercase()) {
             "press" -> { fire(RenderSession.TouchEventType.PRESS, x, y); pressUnseen = true }
@@ -296,6 +302,7 @@ internal class LayoutlibSession(
     }
 
     fun wheel(root: ViewGroup, x: Int, y: Int, dx: Float, dy: Float) {
+        draft.sharpen()
         onSession {
             val ms = maxOf(SystemClock.uptimeMillis(), lastWheelMs + 1).also { lastWheelMs = it }
             val cfg = ViewConfiguration.get(root.context)
@@ -321,6 +328,7 @@ internal class LayoutlibSession(
     }
 
     fun type(root: ViewGroup, text: String): String? {
+        draft.sharpen()
         var why: String? = null
         onSession {
             val focused = root.findFocus()
@@ -374,6 +382,7 @@ internal class LayoutlibSession(
         const val PRESS_PUMP_GAP_MS = 8L
         const val MAX_PRESS_PUMPS = 4
         const val DENSITY_BASE = 160f
+        const val CONFIG_FRAME_NS = 17_000_000L
 
         val choreographerCallbacks by lazy {
             Class.forName("com.android.layoutlib.bridge.util.ChoreographerCallbacks").getDeclaredField("mCallbacks").apply { isAccessible = true }

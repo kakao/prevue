@@ -43,6 +43,14 @@ class SessionResizeServiceTest {
         assertEquals(attached, uc.workspace.now.focusAttachedAt)
     }
 
+    @Test fun `뷰어가 끄는 동안 보낸 크기만 초안으로 그리고 정착을 기다리는 크기는 온전히 그린다`() {
+        val uc = opened()
+        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
+        runBlocking { uc.live.sendSize(ScreenSize.Dp(400, 640), "viewer") }
+        runBlocking { uc.live.resize(ScreenSize.Dp(420, 640), "cli") }
+        assertEquals(listOf(true, false), fx.renderer.drafts)
+    }
+
     @Test fun `크기 인자 없는 원래 크기 · 기기로 오가는 크기는 세션을 다시 연다`() {
         val uc = opened()
         runBlocking { uc.boards.focus(0, by = "test") }

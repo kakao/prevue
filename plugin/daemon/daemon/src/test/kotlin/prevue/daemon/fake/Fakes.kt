@@ -133,14 +133,16 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     val tickSteps = CopyOnWriteArrayList<Long?>()
 
     val resized = CopyOnWriteArrayList<PreviewSpec>()
+    val drafts = CopyOnWriteArrayList<Boolean>()
     @Volatile var resizeRefused = false
 
     inner class Session(preview: PreviewSpec, override val opened: RenderOutput) : LiveSession {
         override var preview: PreviewSpec = preview
             private set
-        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int, draft: Boolean): Boolean {
             if (resizeRefused) return false
             resized += next
+            drafts += draft
             preview = next
             return true
         }
