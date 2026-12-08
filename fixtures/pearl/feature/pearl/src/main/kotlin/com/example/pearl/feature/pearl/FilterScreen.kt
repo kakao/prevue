@@ -1,7 +1,9 @@
 package com.example.pearl.feature.pearl
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -58,6 +61,7 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DrinkFilterScreen(
     drinks: List<Drink> = menu.take(20),
@@ -76,6 +80,7 @@ fun DrinkFilterScreen(
                 FilterChip(if (k == null) stringResource(R.string.pearl_all) else stringResource(k.label), selected = kind == k) { kind = k }
             }
         }
+        LookaheadScope {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -87,7 +92,8 @@ fun DrinkFilterScreen(
                 val ring by animateColorAsState(if (drink.id == selected?.id) drink.colors.card else Color.Transparent, tween(200), label = "ring")
                 Box(
                     Modifier
-                        .animateItem(fadeInSpec = tween(350), placementSpec = tween(450, easing = FastOutSlowInEasing), fadeOutSpec = tween(250))
+                        .animateItem(fadeInSpec = tween(350), placementSpec = null, fadeOutSpec = tween(250))
+                        .animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> spring(dampingRatio = 0.86f, stiffness = 420f) })
                         .clip(RoundedCornerShape(19.dp))
                         .background(ring)
                         .padding(3.dp),
@@ -95,6 +101,7 @@ fun DrinkFilterScreen(
                     DrinkCard(drink, ambient = ambient, onClick = { onSelect(drink) })
                 }
             }
+        }
         }
     }
 }

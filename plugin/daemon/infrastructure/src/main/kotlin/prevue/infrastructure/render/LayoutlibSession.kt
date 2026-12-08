@@ -168,7 +168,8 @@ internal class LayoutlibSession(
         val img = try { result.renderedImage.copy } finally { result.dispose() }
         dispatchPendingConfig()
         chrome?.let { layout -> img?.let { painter.paint(it, layout, clearCorners = false) } }
-        val bitmap = img?.toBitmap()?.let { drawn -> fullWidthPx?.takeIf { drafted }?.let { Bitmap(drawn.width, drawn.height, drawn.pixels, drawn.premultiplied, it) } ?: drawn }
+        val fullWidth = fullWidthPx?.takeIf { drafted }
+        val bitmap = img?.toBitmap()?.let { drawn -> fullWidth?.let { Bitmap(drawn.width, drawn.height, drawn.pixels, drawn.premultiplied, it) } ?: drawn }
         val h = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
         val changed = h != lastHash
         lastHash = h

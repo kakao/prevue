@@ -162,13 +162,13 @@ internal class FrameStreamer(
         if (watched && subscribers.isNotEmpty()) last?.let { submit(encoder, it, png = true) }
     }
 
-    private fun submit(encoder: FrameEncoder, f: LiveFrame, png: Boolean) {
+    private fun submit(encoder: FrameEncoder, frame: LiveFrame, png: Boolean) {
         val (width, full) = fit
         val ratio = if (width != null && full != null) width.toDouble() / full else null
         when {
-            ratio == null -> encoder.submit(f.image.toImage(), png, width)
-            ratio >= FrameEncoder.FULL_RATIO -> encoder.submit(f.image.toImage(), png, f.image.fullWidth, exact = true)
-            else -> encoder.submit(f.image.toImage(), png, (f.image.fullWidth * ratio).roundToInt(), exact = true)
+            ratio == null -> encoder.submit(frame.image.toImage(), png, width)
+            ratio >= FrameEncoder.FULL_RATIO -> encoder.submit(frame.image.toImage(), png, frame.image.fullWidth, exact = true)
+            else -> encoder.submit(frame.image.toImage(), png, (frame.image.fullWidth * ratio).roundToInt(), exact = true)
         }
     }
 

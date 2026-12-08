@@ -1,5 +1,10 @@
 package com.example.pearl.feature.pearl
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -272,9 +277,16 @@ fun DrinkDetailScreen(
     BoxWithConstraints(modifier.fillMaxSize().background(PearlColors.sheet).onGloballyPositioned { rootBox = it.boundsInRoot() }) {
         val wide = maxWidth >= 600.dp
         val scroll = rememberScrollState()
-        if (wide) {
+        val boxWidth = maxWidth
+        val boxHeight = maxHeight
+        AnimatedContent(
+            wide,
+            transitionSpec = { (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(260, delayMillis = 90), initialScale = 0.97f)) togetherWith fadeOut(tween(90)) },
+            label = "layout",
+        ) { isWide -> Box(Modifier.fillMaxSize()) {
+        if (isWide) {
             // 펼친 폴더블 · 태블릿 — 왼쪽 무대에 컵, 오른쪽 패널에 고르기. 폴더블은 힌지가 가운데라 무대를 딱 반으로 두고, 패널 글자는 힌지에서 24dp 떨어진다
-            val stageW = if (maxWidth < 1000.dp) maxWidth / 2 else maxWidth * 0.56f
+            val stageW = if (boxWidth < 1000.dp) boxWidth / 2 else boxWidth * 0.56f
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(stageW).fillMaxHeight()) {
                     stage(Modifier.fillMaxSize(), 0.5f)
@@ -292,7 +304,7 @@ fun DrinkDetailScreen(
                 }
             }
         } else {
-            val headerH = minOf(300.dp, maxHeight * 0.38f)
+            val headerH = minOf(300.dp, boxHeight * 0.38f)
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 stage(Modifier.fillMaxWidth().height(headerH), 0.64f)
                 Column(
@@ -314,6 +326,7 @@ fun DrinkDetailScreen(
             }
             AddBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
         }
+        } }
         // 담은 컵이 가방으로 — 컵 자리에서 출발해 포물선을 그리며 작아진다
         if (fly.value > 0f && cupBox != Rect.Zero && bagBox != Rect.Zero) {
             Canvas(Modifier.fillMaxSize()) {
