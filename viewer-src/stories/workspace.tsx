@@ -31,7 +31,7 @@ export function WithView<T extends object>({ store, value, children }: { store: 
 export function idleDock(view: Partial<DockView> = {}): SceneDock {
   const store = createStore<DockView>({ ...DOCK_START, ...view }), none = () => {};
   return { view: store, setMenu: menu => store.set({ menu }), setOrientMenu: orientMenu => store.set({ orientMenu }),
-    pick: none, orient: none, fold: none, hinge: none, cancelRuler: none, grab: none, drag: none, release: none, step: none, sliderFocus: none, lock: none };
+    pick: none, orient: none, fold: none, hinge: none, cancelRuler: none, grab: none, drag: none, release: none, step: none, lock: none };
 }
 
 export function useLiveScene() {

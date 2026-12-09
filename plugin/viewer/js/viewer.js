@@ -5891,10 +5891,6 @@ function Ec({ dock: e, axis: t, label: n, ticks: r }) {
 					onKeyDown: (n) => {
 						let r = Tc[n.key]?.(a, V(n.nativeEvent));
 						r === void 0 || s || (n.preventDefault(), n.stopPropagation(), e.step(t, r));
-					},
-					onFocus: () => e.sliderFocus(!0),
-					onBlur: (t) => {
-						t.relatedTarget instanceof Element && t.relatedTarget.matches("#pnSl [role=\"slider\"]") || e.sliderFocus(!1);
 					}
 				})
 			]

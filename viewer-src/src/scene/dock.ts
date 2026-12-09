@@ -30,7 +30,6 @@ function paintSum(S: Scene, key: string) {
 function pick(S: Scene, sel: string, byKey?: boolean) {
   S.focusW = false;
   dropDraft(S);
-  S.slFocus = false;
   dropRuler(S);
   if (sel === "size") {
     if (S.cur!.kind !== "device") return;
@@ -38,7 +37,7 @@ function pick(S: Scene, sel: string, byKey?: boolean) {
     if (!byKey) { S.focusW = true; wake(S); }
     return;
   }
-  if (sel !== S.cur!.sel) request(S, sel);
+  request(S, sel);
 }
 function dropRuler(S: Scene) {
   for (const el of [S.RL.w, S.RL.h]) if (document.activeElement === el) { el.dataset.cancel = "1"; el.blur(); }
@@ -62,6 +61,7 @@ export function paintPick(S: Scene) {
   S.RL.el.classList.toggle("dp", here.kind === "dp" || S.editing || !!S.grip);
   S.RL.el.classList.toggle("device", posture);
   S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, jump: here.kind === "device" ? null : here.sel });
+  if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); relayout(S); }
   if (!posture) setOrientationOpen(S, false);
   paintSum(S, key);
   paintSlider(S);
@@ -208,11 +208,6 @@ export function installDock(S: Scene): SceneDock {
       if (!live()) return;
       slide(S, axis, v);
       commit(S);
-    },
-    sliderFocus(on) {
-      if (on) { S.slFocus = true; return; }
-      S.slFocus = false;
-      if (S.cur) paintPick(S);
     },
     lock(on) { S.dock.set({ locked: on }); if (on) dropDraft(S); },
   };

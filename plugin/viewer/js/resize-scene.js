@@ -1427,10 +1427,10 @@ function Mt(t, n) {
 	t.dock.set({ sumTitle: `${e[n] ? e[n].name : Dt(n)} · ${re(t.cur)}` });
 }
 function Nt(e, t, n) {
-	if (e.focusW = !1, Q(e), e.slFocus = !1, Pt(e), t === "size") {
+	if (e.focusW = !1, Q(e), Pt(e), t === "size") {
 		if (e.cur.kind !== "device") return;
 		Y(e, Bt(e)), n || (e.focusW = !0, J(e));
-	} else t !== e.cur.sel && Y(e, t);
+	} else Y(e, t);
 }
 function Pt(e) {
 	for (let t of [e.RL.w, e.RL.h]) document.activeElement === t && (t.dataset.cancel = "1", t.blur());
@@ -1459,7 +1459,7 @@ function Z(t) {
 		posture: r,
 		sliders: !r,
 		jump: n.kind === "device" ? null : n.sel
-	}), r || X(t, !1), Mt(t, i), Ut(t);
+	}), document.body.classList.contains("size-sliders") === r && (document.body.classList.toggle("size-sliders", !r), Tt(t)), r || X(t, !1), Mt(t, i), Ut(t);
 }
 function It(t) {
 	let n = t.cur;
@@ -1611,9 +1611,6 @@ function Yt(e) {
 		},
 		step(n, r) {
 			t() && (Wt(e, n, r), qt(e));
-		},
-		sliderFocus(t) {
-			t ? e.slFocus = !0 : (e.slFocus = !1, e.cur && Z(e));
 		},
 		lock(t) {
 			e.dock.set({ locked: t }), t && Q(e);
@@ -1797,7 +1794,6 @@ function rn(e, t) {
 		liveSent: null,
 		movedAt: 0,
 		stillTimer: 0,
-		slFocus: !1,
 		enabled: !1,
 		raf: 0,
 		roomSize: "",
@@ -1831,7 +1827,11 @@ function an(e, t) {
 			o && n.draft ? (n.cur = a, Z(n)) : o && wt(n, a), n.draft && !n.dragging && !n.grip && Math.round(t.w) === n.draft.w && Math.round(t.h) === n.draft.h && Q(n), o || (!n.cur || r ? qe(n, t.sel) : et(n, t.sel)), r && (n.clock.t = performance.now(), yt(n)), n.enabled && !n.raf && (n.raf = requestAnimationFrame((e) => bt(n, e)));
 		},
 		enable(e) {
-			n.enabled = e, n.root.hidden = !e, e && addEventListener("pointerdown", i, !0), e || (n.dock.set({ posture: !1 }), At(n, !1), X(n, !1), removeEventListener("pointerdown", i, !0)), e || (n.roomSize = ""), e ? n.raf ||= requestAnimationFrame((e) => bt(n, e)) : (cancelAnimationFrame(n.raf), n.raf = 0, n.images.clear(), n.cur = null, n.tr = null, n.queued = null, Q(n), n.slFocus = !1);
+			n.enabled = e, n.root.hidden = !e, e && addEventListener("pointerdown", i, !0), e || (n.dock.set({
+				posture: !1,
+				sliders: !1,
+				jump: null
+			}), document.body.classList.remove("size-sliders"), At(n, !1), X(n, !1), removeEventListener("pointerdown", i, !0)), e || (n.roomSize = ""), e ? n.raf ||= requestAnimationFrame((e) => bt(n, e)) : (cancelAnimationFrame(n.raf), n.raf = 0, n.images.clear(), n.cur = null, n.tr = null, n.queued = null, Q(n));
 		},
 		relayout: (e) => Tt(n, e),
 		moving: () => !!n.tr || !!n.queued || n.rig.on || n.spin.on || !!n.draft,

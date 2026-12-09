@@ -146,9 +146,7 @@ function Slider({ dock, axis, label, ticks }: { dock: SceneDock; axis: Axis; lab
           const next = KEYS[e.key]?.(v, stepOf(e.nativeEvent));
           if (next === undefined || locked) return;
           e.preventDefault(); e.stopPropagation(); dock.step(axis, next);
-        }}
-        onFocus={() => dock.sliderFocus(true)}
-        onBlur={e => { if (!(e.relatedTarget instanceof Element && e.relatedTarget.matches('#pnSl [role="slider"]'))) dock.sliderFocus(false); }} />
+        }} />
     </div>
   </div>;
 }

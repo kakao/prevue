@@ -53,9 +53,9 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     enable(on) {
       S.enabled = on; S.root.hidden = !on;
       if (on) addEventListener("pointerdown", onOutside, true);
-      if (!on) { S.dock.set({ posture: false }); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
+      if (!on) { S.dock.set({ posture: false, sliders: false, jump: null }); document.body.classList.remove("size-sliders"); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
       if (!on) S.roomSize = "";
-      if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); S.slFocus=false; }
+      if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); }
       else if (!S.raf) S.raf=requestAnimationFrame((ts: number) => animate(S, ts));
     },
     relayout: (force?: boolean) => relayout(S, force),

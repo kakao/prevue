@@ -109,7 +109,6 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
     liveSent: null as string | null,
     movedAt: 0,
     stillTimer: 0,
-    slFocus: false,
     enabled: false,
     raf: 0,
     roomSize: "",

@@ -39,7 +39,6 @@ export type SceneDock = {
   drag(axis: Axis, v: number): void;
   release(axis: Axis): void;
   step(axis: Axis, v: number): void;
-  sliderFocus(on: boolean): void;
   lock(on: boolean): void;
 };
 export type SceneHooks = {
