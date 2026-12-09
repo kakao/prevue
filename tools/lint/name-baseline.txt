@@ -82,13 +82,13 @@ plugin/daemon/daemon/src/test/kotlin/prevue/application/service/AgentActionsTest
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/BoardAsideFillTest.kt  name/meaningless  4
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/BoardCancellationTest.kt  name/meaningless  3
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/DeviceInsetDeliveryTest.kt  name/meaningless  3
-plugin/daemon/daemon/src/test/kotlin/prevue/application/service/DrawPosturesTest.kt  name/meaningless  3
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/EngineAccessRuleTest.kt  name/meaningless  1
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/EngineTest.kt  name/meaningless  6
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/GalleryKeeperTest.kt  name/meaningless  1
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/LiteralPatchesTest.kt  name/meaningless  10
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/LiveLoopTest.kt  name/meaningless  20
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/LiveShotOrderTest.kt  name/meaningless  2
+plugin/daemon/daemon/src/test/kotlin/prevue/application/service/QuietFillPosturesTest.kt  name/meaningless  3
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/ResourcePatchesTest.kt  name/meaningless  31
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/ServiceScopeRuleTest.kt  name/meaningless  1
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/TabsTest.kt  name/meaningless  14

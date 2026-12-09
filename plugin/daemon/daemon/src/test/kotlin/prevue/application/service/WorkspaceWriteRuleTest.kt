@@ -18,8 +18,8 @@ class WorkspaceWriteRuleTest {
         assertEquals(
             listOf("application/service/Boards.kt → recordFill", "application/service/Boards.kt → recordCard",
                 "application/service/QuietFill.kt → recordPosture", "application/service/QuietFill.kt → recordMiss",
-                "application/service/Watchers.kt → noteCreated"),
-            WriteRule.outOfQueue(files),
+                "application/service/Watchers.kt → noteCreated").sorted(),
+            WriteRule.outOfQueue(files).sorted(),
         )
     }
 

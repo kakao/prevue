@@ -18,7 +18,7 @@ import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.TestGraph
 
-class DrawPosturesTest {
+class QuietFillPosturesTest {
     private val fx = Fixture()
 
     @AfterEach fun tearDown() = fx.close()
