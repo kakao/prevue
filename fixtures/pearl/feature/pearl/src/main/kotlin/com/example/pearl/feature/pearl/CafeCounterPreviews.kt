@@ -100,8 +100,8 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     val scope = rememberCoroutineScope()
     var awake by remember { mutableIntStateOf(0) }
     val cups = remember(drinks) { drinks.map { CupMotion(it, scope) { awake++ } } }
-    val shelf = remember { Animatable(0f) }
-    val bar = remember { Animatable(0f) }
+    val shelf = remember { Animatable(if (counter == Counter.Shelf) 1f else 0f) }
+    val bar = remember { Animatable(if (counter == Counter.Bar) 1f else 0f) }
     var tick by remember { mutableIntStateOf(0) }
     var lastWidth by remember { mutableIntStateOf(widthDp) }
     var placed by remember { mutableIntStateOf(0) }
@@ -179,7 +179,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
         Canvas(
             Modifier.fillMaxSize().pointerInput(cups) {
                 detectTapGestures { at ->
-                    cups.lastOrNull { it.place.value.contains(at) }?.let { choose(it.drink.id) }
+                    cups.lastOrNull { (it.place.value.takeIf { r -> r.width > 0f } ?: targets.getValue(it.drink.id)).contains(at) }?.let { choose(it.drink.id) }
                 }
             },
         ) {
@@ -195,12 +195,11 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
                 drawRoundRect(Wood.copy(alpha = b), Offset(w * 0.28f, backShelfY), Size(w * 0.38f, px(12f)), CornerRadius(px(6f)))
                 drawRect(Wood.copy(alpha = b), Offset(0f, counterTop + rise), Size(w, h - counterTop))
                 drawRect(WoodEdge.copy(alpha = b), Offset(0f, counterTop + rise), Size(w, px(10f)))
-                val pad = hero.place.value
+                val pad = hero.place.value.takeIf { it.width > 0f } ?: targets.getValue(hero.drink.id)
                 drawOval(Color.Black.copy(alpha = 0.10f * b), Offset(pad.left - px(12f), counterTop - px(4f)), Size(pad.width + px(24f), px(14f)))
             }
             for (c in cups.sortedBy { if (it === hero) 1 else 0 }) {
-                val r = c.place.value
-                if (r.width <= 0f) continue
+                val r = c.place.value.takeIf { it.width > 0f } ?: targets.getValue(c.drink.id)
                 c.world.tilt = c.tilt.value
                 c.world.wave = c.wave.value
                 c.world.phase = c.phase.value
@@ -214,7 +213,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
         }
 
         val boardW = with(density) { (w * 0.24f).toDp() }
-        Column(
+        if (counter == Counter.Bar || bar.value > 0.01f) Column(
             Modifier
                 .offset(x = 24.dp, y = 104.dp)
                 .size(boardW, with(density) { (counterTop * 0.78f).toDp() })
@@ -227,7 +226,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
             Text("Menu", style = PearlType.label, color = Color.White.copy(alpha = 0.6f))
             drinks.forEach { d ->
                 val on = d.id == selected
-                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { choose(d.id) }.background(if (on) PearlColors.orange else Color.Transparent).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = counter == Counter.Bar) { choose(d.id) }.background(if (on) PearlColors.orange else Color.Transparent).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
                     Text(d.name, style = if (on) PearlType.label else PearlType.body, color = Color.White, maxLines = 1)
                 }
             }
