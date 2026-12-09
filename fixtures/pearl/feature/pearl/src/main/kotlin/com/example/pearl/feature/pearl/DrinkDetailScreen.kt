@@ -281,7 +281,7 @@ fun DrinkDetailScreen(
         val boxHeight = maxHeight
         AnimatedContent(
             wide,
-            transitionSpec = { (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(260, delayMillis = 90), initialScale = 0.97f)) togetherWith fadeOut(tween(90)) },
+            transitionSpec = { (fadeIn(tween(CardFadeMs, delayMillis = CardFadeMs / 3)) + scaleIn(tween(CardFadeMs, delayMillis = CardFadeMs / 3), initialScale = 0.97f)) togetherWith fadeOut(tween(CardFadeMs / 3)) },
             label = "layout",
         ) { isWide -> Box(Modifier.fillMaxSize()) {
         if (isWide) {

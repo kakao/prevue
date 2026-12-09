@@ -63,8 +63,9 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private const val CardDamping = 0.72f
-private const val CardStiffness = 100f
+internal const val CardDamping = 0.95f
+internal const val CardStiffness = 380f
+internal const val CardFadeMs = 300
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -97,7 +98,7 @@ fun DrinkFilterScreen(
                 val ring by animateColorAsState(if (drink.id == selected?.id) drink.colors.card else Color.Transparent, tween(200), label = "ring")
                 Box(
                     Modifier
-                        .animateItem(fadeInSpec = tween(350), placementSpec = spring(CardDamping, CardStiffness, IntOffset.VisibilityThreshold), fadeOutSpec = tween(250))
+                        .animateItem(fadeInSpec = tween(CardFadeMs), placementSpec = spring(CardDamping, CardStiffness, IntOffset.VisibilityThreshold), fadeOutSpec = tween(CardFadeMs / 2))
                         .animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> spring(CardDamping, CardStiffness) })
                         .clip(RoundedCornerShape(19.dp))
                         .background(ring)

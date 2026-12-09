@@ -15,7 +15,7 @@ Prevue 통합 테스트(`plugin/daemon/daemon/src/integrationTest`)가 그리는
 | `:core:model` | 음료 · 갈래 · 맛 데이터(순수 Kotlin) | 프리뷰 없는 모듈이 섞인 그래프 |
 | `:core:designsystem` | 테마(레퍼런스 토큰) · 맛별 색 · 버튼 · 칩 · 아이콘(벡터) · 음수 치수 | 첫 포커스(버튼) · 리소스 APK의 음수 치수 |
 | `:core:ui` | 컵(`Cup` — 출렁임 · 펄 · 얼음) · 음료 카드 · 가방 배지 · 바텀 네비(`PillNavBar`) | 목록 안 다른 모듈 컴포넌트로 겨냥(`touch --at`) |
-| `:feature:pearl` | 앱(`PearlApp` — 탭 넷, 카드가 상세로 커지며 컵이 따로 날아가는 전환) · 메뉴(`PearlScreen` — 칩마다 바뀌는 머리) · 상세(600dp부터 왼쪽 컵 · 오른쪽 패널, 펼친 폴더블은 힌지에서 반반) · 탭 화면 셋 · 보드 30장(`PearlPreviews.kt`) · 칩 필터(`FilterScreen.kt`) · 창 폭으로 갈리는 화면(`AdaptivePreviews.kt` — 메뉴는 폭 220dp마다 한 열, 고르면 상세가 화면을 채운다) · 테스트 전용 프리뷰(스크롤 · `scroll --until` · 공유 요소) · README 장면(`showcase/`) | 보드 카드 수 · 로더 공유 · 프리로더 · 끌기 · values 오버레이 · 휠 |
+| `:feature:pearl` | 앱(`PearlApp` — 탭 넷, 카드가 상세로 커지며 컵이 따로 날아가는 전환) · 메뉴(`PearlScreen` — 칩마다 바뀌는 머리) · 상세(600dp부터 왼쪽 컵 · 오른쪽 패널, 펼친 폴더블은 힌지에서 반반) · 탭 화면 셋 · 보드 30장(`PearlPreviews.kt`) · 칩 필터(`FilterScreen.kt`) · 창 폭으로 갈리는 화면(`AdaptivePreviews.kt` — 메뉴는 폭 220dp마다 한 열, 고르면 상세가 화면을 채운다) · 크기를 바꾸면 출렁이는 카페 카운터(`CafeCounterPreviews.kt` — 600dp 선반 · 840dp 카운터, 컵이 새 자리로 날아가고 바뀐 폭만큼 음료가 출렁인다) · 테스트 전용 프리뷰(스크롤 · `scroll --until` · 공유 요소) · README 장면(`showcase/`) | 보드 카드 수 · 로더 공유 · 프리로더 · 끌기 · values 오버레이 · 휠 |
 | `:feature:search` | 검색(TextField) | 아직 없음 — 글자 넣기(`type`)를 덮을 자리 |
 | `:app` | 앱 진입점 | 라이브러리 모듈이 리소스를 빌리는 앱(D-38) |
 
