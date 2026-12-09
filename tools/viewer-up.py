@@ -8,7 +8,6 @@
 """
 import json
 import os
-import shlex
 import subprocess
 import sys
 from urllib.parse import urlparse
@@ -48,12 +47,14 @@ def doctor():
     return answer, out
 
 
-def own_start(next_command):
-    # PATH 의 prevue 나 다른 체크아웃의 prevue 로 띄우면 그 체크아웃의 데몬 · 코드로 그린다
-    argv = shlex.split(next_command)
-    if not argv or os.path.basename(argv[0]) != "prevue" or argv[1:2] != ["start"]:
-        fail("doctor 의 next 가 start 가 아니다: " + next_command)
-    return argv[1:] + ["--no-watch", "--no-open"]
+def start_args(answer):
+    classpath = answer.get("classpath")
+    if not classpath:
+        fail("doctor 응답에 클래스패스가 없다")
+    argv = ["start", "--classpath", classpath]
+    if resources := answer.get("resourcesClasspath"):
+        argv += ["--resources-from", resources]
+    return argv + ["--show", BOARD, "--no-watch", "--no-open"]
 
 
 def newest_source(fixture):
@@ -120,7 +121,7 @@ def main():
             answer, out = doctor()
     if answer["missing"] == ["daemon"]:
         say("데몬이 없다 — start --no-watch --no-open")
-        rc, _, sout = prevue(*own_start(answer.get("next", "")))
+        rc, _, sout = prevue(*start_args(answer))
         if rc != 0:
             fail("start 가 실패했다", sout)
         answer, out = doctor()

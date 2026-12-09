@@ -6,12 +6,39 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location("viewer_up", os.path.join(os.path.dirname(__file__), "..", "..", "tools", "viewer-up.py"))
 viewer_up = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(viewer_up)
 
 PORT = 8878
+
+
+class StartTest(unittest.TestCase):
+    def test_starts_from_doctor_classpaths_when_next_is_show(self):
+        board = viewer_up.BOARD
+        viewer = f"http://127.0.0.1:{PORT}/"
+        cold = {
+            "missing": ["daemon"],
+            "classpath": "/tmp/feature pearl.json",
+            "resourcesClasspath": "/tmp/app resources.json",
+            "nextCall": {"tool": "show", "arguments": {"target": board}},
+            "next": f"prevue show {board}",
+        }
+        with patch.object(viewer_up, "prevue", side_effect=[
+            (0, {}, ""),
+            (1, cold, ""),
+            (0, {}, ""),
+            (0, {"missing": [], "viewer": viewer}, ""),
+        ]) as prevue, patch("builtins.print") as output:
+            viewer_up.main()
+
+        self.assertEqual(prevue.call_args_list[2].args, (
+            "start", "--classpath", cold["classpath"], "--resources-from", cold["resourcesClasspath"],
+            "--show", board, "--no-watch", "--no-open",
+        ))
+        output.assert_called_with(viewer)
 
 
 def touch(path, mtime):

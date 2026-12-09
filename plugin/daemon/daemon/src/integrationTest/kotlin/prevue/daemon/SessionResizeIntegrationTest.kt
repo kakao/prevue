@@ -21,6 +21,7 @@ import prevue.daemon.fake.realDispatchers
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine
+import prevue.infrastructure.render.RenderOutputs
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIf("prevue.daemon.SessionResizeIntegrationTest#available")
@@ -146,9 +147,14 @@ class SessionResizeIntegrationTest {
             session.settle()
             for ((widthDp, expected) in listOf(700 to 3, 360 to 2, 720 to 3)) {
                 assertTrue(session.resize(ScreenSize.Dp(widthDp, 780).applyTo(base), widthDp, 780), "세션이 크기 바꾸기를 거절했다")
-                assertTrue(session.tick().changed, "${widthDp}dp 첫 틱이 그림을 바꾸지 않았다")
-                assertTrue(!session.tick().changed, "${widthDp}dp 둘째 틱이 그림을 또 바꿨다")
-                assertEquals(expected, columns(session.look().tree))
+                val first = session.tick(forceImage = true)
+                val second = session.tick()
+                assertTrue(first.changed, "${widthDp}dp 첫 틱이 그림을 바꾸지 않았다")
+                val look = session.look()
+                assertEquals(expected, columns(look.tree))
+                val firstPixels = RenderOutputs.pixelHash(checkNotNull(first.image).pixels)
+                assertEquals(look.out.pixels, firstPixels, "${widthDp}dp 첫 틱의 그림이 새 열로 배치한 그림과 다르다")
+                assertTrue(!second.changed, "${widthDp}dp 둘째 틱이 그림을 또 바꿨다")
                 session.settle()
             }
         } finally {
