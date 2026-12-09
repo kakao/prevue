@@ -1343,7 +1343,7 @@ function vt(e) {
 		};
 		K(e, e.dragScale ? xt(e, t, e.dragScale) : G(e, t)), e.roll.w.snap(e.draft.w), e.roll.h.snap(e.draft.h), Ct(e);
 	}
-	Ie(e, t), e.root.classList.toggle("at-rest", !e.tr && !e.queued && !e.draft), Le(e, t), e.hooks.layout({
+	Ie(e, t), e.root.classList.toggle("at-rest", !e.tr && !e.queued && !e.draft), e.root.classList.toggle("live-held", !!e.draft && !e.tr && !e.queued && !e.rig.on && !e.spin.on && !!e.hooks.inPlace?.()), Le(e, t), e.hooks.layout({
 		w: e.V.w.at(t),
 		h: e.V.h.at(t),
 		s: e.V.s.at(t),

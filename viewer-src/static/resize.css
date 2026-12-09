@@ -93,11 +93,11 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-wrap #stage { z-index: 3; pointer-events: auto; }
 .resize-scene .unit .stage { z-index: 4; }
 .resize-scene .ruler { z-index: 5; }
-.resize-scene.at-rest .unit .stage { background: transparent !important; box-shadow: none; }
-.resize-scene.at-rest .unit .stage > img, .resize-scene.at-rest .unit .stage > .veil { visibility: hidden; }
+.resize-scene:is(.at-rest, .live-held) .unit .stage { background: transparent !important; box-shadow: none; }
+.resize-scene:is(.at-rest, .live-held) .unit .stage > img, .resize-scene:is(.at-rest, .live-held) .unit .stage > .veil { visibility: hidden; }
 .resize-geometry { position: absolute; inset: 0; transform-origin: 0 0; }
 .resize-geometry.zoom-anim { transition: transform var(--duration-medium1) var(--easing-standard); }
-.resize-scene.at-rest.await-live .unit .stage > img { visibility: visible; }
+.resize-scene:is(.at-rest, .live-held).await-live .unit .stage > img { visibility: visible; }
 
 #focusView.morph-hold #stage, #focusView.morph-hold .unit .stage, .morph-target { visibility: hidden !important; }
 .resize-scene { --deco-dur: var(--duration-short4); }

@@ -282,6 +282,7 @@ try {
   await until(`__store.st.focus.size.widthDp===Number(document.querySelector('#rlW').value)`);
   await check(`__moves.length>=10 && __asked.length>0 && __asked.every(a=>{const m=__moves.filter(t=>t<=a.t).at(-1);return m===undefined||a.t-m>=40})`, "움직이는 동안에는 크기를 요청하지 않는다");
   await check(`(()=>{const moving=__shots.filter(s=>s.asked===0);return moving.length>=5 && new Set(moving.map(s=>Math.round(s.stage))).size>=5 && new Set(moving.map(s=>Math.round(s.w))).size===1})()`, "끄는 동안 틀만 움직이고 그림의 화면 크기는 그대로다");
+  await check(`[...document.querySelectorAll('#ua .stage > img')].every(i=>getComputedStyle(i).visibility==='hidden') && !document.querySelector('#stage').classList.contains('resize-hidden')`, "쥐고 있는 동안 장면의 정지 그림이 라이브 그림을 덮지 않는다");
   await check(`__asked.at(-1).w===Number(document.querySelector('#rlW').value) && !!document.querySelector('#resizeScene:not(.at-rest)')`, "쥔 채 멈추면 손 위치의 크기를 요청한다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: fastFrom.x - 60, y: fastFrom.y, button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value`);
