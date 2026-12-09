@@ -90,11 +90,11 @@ try {
   let h = handoff(frames);
   check(h && h.stage <= .5 && h.shot <= .5, "작아진 뒤 장면 → 스트림 0.5px 안", h);
 
-  await cached(`p.size.key==='fold8'`);
+  await cached(`p.size.key==='tablet'`);
   await openMenu();
   await record();
-  await click(`#pnPick [data-sel="fold8"]`);
-  await untilOperable(until, `__store.st.focus.size?.device==='fold8'`);
+  await click(`#pnPick [data-sel="tablet"]`);
+  await untilOperable(until, `__store.st.focus.size?.key==='tablet'`);
   frames = await stop();
   check(gaps(frames).length === 0, "커질 때 틀 안 빈칸 없음", { frames: frames.length, gaps: gaps(frames).length });
   const growSwap = frames.findIndex(f => f.moving && f.l1.op > .01), growStart = frames.findIndex(f => f.moving);
@@ -104,7 +104,9 @@ try {
   check(h && h.stage <= .5 && h.shot <= .5, "커진 뒤 장면 → 스트림 0.5px 안", h);
 
   // 돌리기 — 몸체만 돌고 내용은 화면 기준 0°.
-  await cached(`p.size.device==='fold8' && !p.size.folded && p.size.landscape`);
+  await post("/viewer/resize", { size: "fold8" });
+  await untilOperable(until, `__store.st.focus.size?.key==='fold8'`);
+  await cached(`p.size.key==='fold8-land'`);
   await record();
   await click("#dcRot"); await pause(250);
   await click('#dcOrientMenu [data-orientation="portrait"]');
