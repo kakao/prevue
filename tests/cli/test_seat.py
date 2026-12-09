@@ -149,13 +149,13 @@ class FocusDaemon(SlowDaemon):
 class FocusOptions(DaemonSeat):
     handler = FocusDaemon
 
-    def test_절대_방향은_가로_인자와_시스템_UI와_구별되고_인셋_필드는_보내지_않는다(self):
+    def test_절대_방향은_시스템_UI와_구별되고_가로_인자와_인셋_필드는_보내지_않는다(self):
         FocusDaemon.waited = []
         env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         cases = [
             (["--device", "duo", "--folded", "--orientation", "landscape-right"],
-             {"device": "duo", "folded": True, "orientation": "landscape-right", "systemUi": None, "landscape": False}),
-            (["--device", "tablet", "--landscape"], {"landscape": True, "orientation": None}),
+             {"device": "duo", "folded": True, "orientation": "landscape-right", "systemUi": None}),
+            (["--size", "fold8-folded-land"], {"size": "fold8-folded-land", "device": None}),
             (["--system-ui", "off"], {"systemUi": "off"}),
             (["--edge-to-edge", "on"], {"edgeToEdge": "on"}),
             (["--edge-to-edge", "auto"], {"edgeToEdge": "auto"}),
@@ -170,6 +170,7 @@ class FocusOptions(DaemonSeat):
                 for key, value in expected.items():
                     self.assertEqual(value, body[key], body)
                 self.assertNotIn("deviceInsets", body)
+                self.assertNotIn("landscape", body)
 
     def test_기기_인셋_켬끔_옵션은_없어_사용법_오류다(self):
         FocusDaemon.waited = []
@@ -180,4 +181,12 @@ class FocusOptions(DaemonSeat):
                                         cwd=self.r.root, env=env, capture_output=True, text=True)
                 self.assertEqual(2, result.returncode, result.stdout + result.stderr)
                 self.assertNotIn("--device-insets", result.stderr)
+        self.assertEqual([], FocusDaemon.waited)
+
+    def test_상대_가로_옵션은_없어_사용법_오류다(self):
+        FocusDaemon.waited = []
+        env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
+        result = subprocess.run([str(ROOT / "bin/prevue"), "focus", "0", "--device", "tablet", "--landscape"],
+                                cwd=self.r.root, env=env, capture_output=True, text=True)
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
         self.assertEqual([], FocusDaemon.waited)

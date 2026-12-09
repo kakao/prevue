@@ -42,7 +42,7 @@ data class Postures(
 
         fun plan(shown: ScreenSize): List<ScreenSize> {
             val own = (shown as? ScreenSize.Device)?.let { d -> d.model.postures.sortedBy { steps(d, it) } }.orEmpty()
-            return (own + ScreenSize.BAR.filterIsInstance<ScreenSize.Device>()).distinct().filter { it != shown }
+            return (own + ScreenSize.BAR).distinct().filter { it != shown }
         }
 
         fun planned(s: ScreenSize): Boolean = s is ScreenSize.Device

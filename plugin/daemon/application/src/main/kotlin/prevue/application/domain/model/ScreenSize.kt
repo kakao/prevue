@@ -14,12 +14,12 @@ sealed interface ScreenSize {
         override fun applyTo(p: PreviewSpec): PreviewSpec = p
     }
 
-    data class Dp(val widthDp: Int, val heightDp: Int, val preset: String? = null) : ScreenSize {
+    data class Dp(val widthDp: Int, val heightDp: Int) : ScreenSize {
         init {
             require(widthDp in DP_RANGE && heightDp in DP_RANGE) { "크기는 ${DP_RANGE.first}~${DP_RANGE.last}dp — ${widthDp}x$heightDp" }
         }
 
-        override val key: String get() = preset ?: "${widthDp}x$heightDp"
+        override val key: String get() = "${widthDp}x$heightDp"
 
         override fun applyTo(p: PreviewSpec): PreviewSpec {
             if (p.systemBars is SystemBars.Shown) return deviceOfDp(p, widthDp, heightDp)
@@ -32,9 +32,6 @@ sealed interface ScreenSize {
         val folded: Boolean = false,
         val orientation: DeviceOrientation = model.panel(folded).orientation,
     ) : ScreenSize {
-        constructor(model: DeviceModel, folded: Boolean = false, landscape: Boolean) :
-            this(model, folded, model.panel(folded).orientation(landscape))
-
         init {
             require(!folded || model.cover != null) { "${model.label}은 접히지 않는다" }
             require(!model.panel(folded).fixed || orientation == model.panel(folded).orientation) {
@@ -71,26 +68,24 @@ sealed interface ScreenSize {
     }
 
     companion object {
-        val PRESETS = listOf(Dp(320, 640, "narrow"), Dp(673, 841, "foldable"))
-        val BAR: List<ScreenSize> = listOf(Original) + PRESETS + DeviceModel.entries.map { Device(it) }
+        val BAR: List<Device> = DeviceModel.entries.map { Device(it) }
         private const val DEFAULT_DPI = 420
 
         fun postureOf(key: String): Device? = DeviceModel.entries.asSequence().flatMap { it.postures }.firstOrNull { it.key == key }
 
-        fun parse(size: String?, device: String?, folded: Boolean, landscape: Boolean, orientation: String? = null): ScreenSize? {
+        fun parse(size: String?, device: String?, folded: Boolean, orientation: String? = null): ScreenSize? {
             if (device != null) {
                 require(size == null) { "size와 device는 하나만 준다" }
                 val m = DeviceModel.entries.firstOrNull { it.id == device }
                     ?: throw IllegalArgumentException("기기는 ${DeviceModel.entries.joinToString(" · ") { it.id }} 중 하나 — $device")
-                require(orientation == null || !landscape) { "orientation과 landscape는 하나만 준다" }
-                return if (orientation == null) Device(m, folded, landscape) else Device(m, folded, DeviceOrientation.parse(orientation))
+                return if (orientation == null) Device(m, folded) else Device(m, folded, DeviceOrientation.parse(orientation))
             }
-            require(!folded && !landscape && orientation == null) { "접기 · 가로는 기기(device)에만 있다" }
+            require(!folded && orientation == null) { "접기 · 방향은 기기(device)에만 있다" }
             if (size == null) return null
             if (size == "original") return Original
-            PRESETS.firstOrNull { it.preset == size }?.let { return it }
+            postureOf(size)?.let { return it }
             val m = Regex("""(\d+)\s*[x×]\s*(\d+)""").matchEntire(size)
-                ?: throw IllegalArgumentException("크기는 original · ${PRESETS.joinToString(" · ") { it.preset!! }} · <W>x<H> 중 하나 — $size")
+                ?: throw IllegalArgumentException("크기는 original · <W>x<H> · 상태의 size.key 중 하나 — $size")
             return Dp(m.groupValues[1].toInt(), m.groupValues[2].toInt())
         }
 
@@ -141,12 +136,6 @@ data class Panel(
 ) {
     val orientation: DeviceOrientation
         get() = if (widthPx > heightPx) DeviceOrientation.LANDSCAPE_LEFT else DeviceOrientation.PORTRAIT
-
-    fun orientation(rotated: Boolean): DeviceOrientation = when {
-        !rotated -> orientation
-        orientation == DeviceOrientation.PORTRAIT -> DeviceOrientation.LANDSCAPE_LEFT
-        else -> DeviceOrientation.PORTRAIT
-    }
 }
 
 internal fun DeviceModel.panelOf(folded: Boolean): Panel = if (folded) requireNotNull(cover) { "${label}은 접히지 않는다" } else open

@@ -270,6 +270,7 @@
           "top": "number"
         }
       },
+      "key": "string",
       "kind": "string",
       "landscape": "boolean",
       "name": "string",
@@ -500,6 +501,7 @@
     "work": null,
     "size": {
       "kind": "device",
+      "key": "s26-land",
       "device": "s26",
       "name": "Galaxy S26",
       "folded": false,

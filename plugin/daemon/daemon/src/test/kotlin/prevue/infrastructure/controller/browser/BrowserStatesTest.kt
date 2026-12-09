@@ -124,13 +124,13 @@ class BrowserStatesTest {
         val st = status(board = board(card(0, "A"), card(1, "B"), focus = 1), interactive = true, focusAttachedAt = 22).copy(
             postures = mapOf(
                 ScreenSize.Original to posture("original", emptyMap(), 1050, 2100),
-                ScreenSize.PRESETS[0] to posture("narrow", mapOf("widthDp" to "320", "heightDp" to "640"), 840, 1680),
+                ScreenSize.Dp(320, 640) to posture("320x640", mapOf("widthDp" to "320", "heightDp" to "640"), 840, 1680),
             ),
         )
         val json = build(st).toJson()["focus"] as Map<*, *>
         val sizes = (json["postures"] as List<*>).map { (it as Map<*, *>)["size"] }
-        assertEquals(mapOf("kind" to "original", "preset" to "original", "widthDp" to 400.0, "heightDp" to 800.0), sizes[0])
-        assertEquals(mapOf("kind" to "preset", "preset" to "narrow", "widthDp" to 320, "heightDp" to 640), sizes[1])
+        assertEquals(mapOf("kind" to "original", "key" to "original", "widthDp" to 400.0, "heightDp" to 800.0), sizes[0])
+        assertEquals(mapOf("kind" to "dp", "key" to "320x640", "widthDp" to 320, "heightDp" to 640), sizes[1])
     }
 
     @Test fun `한 장의 밀도는 포커스 카드의 기기에서 — 이름 붙은 기기는 모른다`() {

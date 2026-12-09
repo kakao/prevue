@@ -1,5 +1,5 @@
 prevue focus <index> --on|--off
-prevue focus <index> --size original|narrow|foldable|<W>x<H>
+prevue focus <index> --size original|<W>x<H>|<status size.key>
 prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right]
 prevue focus <index> --system-ui annotated|on|off
 prevue focus <index> --edge-to-edge auto|on
@@ -12,16 +12,14 @@ The person may have turned it on in the viewer — before turning it off, consid
 Given to a card already on, they redraw at that size without turning interactive off. It is the same setting as the size the person picks in the viewer.
   Between two fixed dp sizes with the system UI hidden, the size changes in place and the interaction state stays (scroll, opened screens).
   A device (--device or @Preview(device = ...)), a shown system UI, or a preview without size arguments going to or from original redraws from the start, so the interaction state starts over.
-  --size narrow 320x640dp · foldable 673x841dp · <W>x<H> is 240~1600dp · original removes the override
+  --size <W>x<H> is 240~1600dp · original removes the override · status's size.key names the current size and --size accepts it back
   --device changes size and density together. The foldable devices are duo · fold8 · ultra · flip8 · pixelfold
     Android  s26(Galaxy S26) · s26ultra(Galaxy S26 Ultra) · a07(Galaxy A07 5G) · pixel9(Pixel 9) · pixel10xl(Pixel 10 Pro XL)
              · fold8(Galaxy Z Fold8) · ultra(Galaxy Z Fold8 Ultra) · flip8(Galaxy Z Flip8) · pixelfold(Pixel 9 Pro Fold) · tablet(Pixel Tablet) · s11ultra(Galaxy Tab S11 Ultra)
     iPhone   ip17(iPhone 17) · ip17e(iPhone 17e) · ipair(iPhone Air) · ip17pm(iPhone 17 Pro Max) · ip18pro(iPhone 18 Pro) · ipse3(iPhone SE 3rd gen) · duo(iPhone Duo)
-  --folded the folded screen (cover) · --landscape the device rotated from its natural orientation — devices only. Without them it is unfolded in its natural orientation
-    A phone rotated is landscape; a screen that is naturally landscape (tablet · unfolded fold8) rotated is portrait. status's widthDp · heightDp give the actual orientation
+  --folded the folded screen (cover) — devices only. Without --folded · --orientation it is unfolded in its natural orientation. status's widthDp · heightDp give the actual orientation
 --orientation selects an absolute direction on any device, including both foldable screens. The viewer uses the same three-direction menu.
   A screen measured in one direction only keeps it — the flip8 cover is portrait only, so turning it is an error.
-  --landscape keeps its legacy meaning above; do not combine it with --orientation.
   On a screen that is naturally portrait (phones, folded covers, unfolded pixelfold), landscape-left means its top points left (the camera goes left),
   as windowinsets.info names it. On a naturally landscape screen (tablet, unfolded fold8 · duo) landscape-left is its natural orientation.
   safearea.info uses Apple's names, which are the other way round: its Landscape Left is landscape-right here. evidence.conditions.orientation keeps the site's name.
@@ -33,7 +31,7 @@ A device always shows its system UI and supplies its system bar and cutout value
   Galaxy Z Fold8 unfolded Landscape right, which the site does not list, mirrors Landscape left.
   status.deviceInsets gives the window inputs before fitting (four edges per type) with posture, basisPosture (the posture whose data was used) and evidence.
   status.size.insetProfile keeps the source record: safeArea (iOS: the site's value; Android: systemBars and displayCutout combined), measured (Android's four types) and evidence; null means the site has no entry.
---system-ui draws or hides the status and navigation bars for original, preset and custom sizes; annotated follows @Preview(showSystemUi).
+--system-ui draws or hides the status and navigation bars for original and <W>x<H> sizes; annotated follows @Preview(showSystemUi).
   It survives saves and resets on exit or tab change. --size original removes only the size; --system-ui annotated removes only the system UI override.
   With a device selected, --system-ui is rejected with an explanation. A prior system UI choice is restored when returning to a non-device size.
   status.systemUi.choice records that choice, annotated records the source annotation, and shown reports whether bars are actually displayed.

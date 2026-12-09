@@ -14,9 +14,9 @@ class ScreenSizeTest {
     }
 
     @Test fun `기기는 px 와 밀도에 화면 dp 를 반올림해 함께 넣는다 — 가로는 폭과 높이를 바꾼다`() {
-        val open = ScreenSize.parse(null, "fold8", folded = false, landscape = false)!!.applyTo(spec("widthDp" to "411", "heightDp" to "891"))
+        val open = ScreenSize.parse(null, "fold8", folded = false)!!.applyTo(spec("widthDp" to "411", "heightDp" to "891"))
         assertEquals(mapOf("device" to "spec:width=2448px,height=1848px,dpi=420,orientation=landscape", "prevueDevice" to "fold8", "widthDp" to "933", "heightDp" to "704"), open.params)
-        val turned = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8_ULTRA, folded = true, landscape = true)
+        val turned = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8_ULTRA, folded = true, orientation = DeviceOrientation.LANDSCAPE_LEFT)
         assertEquals("spec:width=2520px,height=1080px,dpi=480,orientation=landscape", turned.applyTo(spec()).params["device"])
         assertEquals(840.0, turned.widthDp)
         assertNull(turned.hingeDp)
@@ -47,7 +47,7 @@ class ScreenSizeTest {
     }
 
     @Test fun `새 기기의 dp 크기는 공개 스펙의 px 과 밀도로 나온다`() {
-        fun dp(id: String, folded: Boolean = false) = ScreenSize.parse(null, id, folded, landscape = false) as ScreenSize.Device
+        fun dp(id: String, folded: Boolean = false) = ScreenSize.parse(null, id, folded) as ScreenSize.Device
         assertEquals(listOf(411.43, 923.43), dp("pixel9").let { listOf(it.widthDp, it.heightDp) })
         assertEquals(listOf(851.69, 882.87, 425.85), dp("pixelfold").let { listOf(it.widthDp, it.heightDp, it.hingeDp) })
         assertEquals(listOf(443.08, 994.46), dp("pixelfold", folded = true).let { listOf(it.widthDp, it.heightDp) })
@@ -71,18 +71,27 @@ class ScreenSizeTest {
     }
 
     @Test fun `읽을 수 없는 크기는 거절한다`() {
-        assertEquals(ScreenSize.Dp(600, 960), ScreenSize.parse("600x960", null, folded = false, landscape = false))
-        assertEquals(ScreenSize.Original, ScreenSize.parse("original", null, folded = false, landscape = false))
-        assertNull(ScreenSize.parse(null, null, folded = false, landscape = false))
-        assertThrows<IllegalArgumentException> { ScreenSize.parse("100x100", null, folded = false, landscape = false) }
-        assertThrows<IllegalArgumentException> { ScreenSize.parse("huge", null, folded = false, landscape = false) }
-        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, "pixel", folded = false, landscape = false) }
-        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, "s26", folded = true, landscape = false) }
-        assertThrows<IllegalArgumentException> { ScreenSize.parse("narrow", null, folded = true, landscape = false) }
+        assertEquals(ScreenSize.Dp(600, 960), ScreenSize.parse("600x960", null, folded = false))
+        assertEquals(ScreenSize.Original, ScreenSize.parse("original", null, folded = false))
+        assertNull(ScreenSize.parse(null, null, folded = false))
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("100x100", null, folded = false) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("huge", null, folded = false) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, "pixel", folded = false) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, "s26", folded = true) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("narrow", null, folded = false) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("foldable", null, folded = false) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("320x640", null, folded = true) }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("flip8-folded-land", null, folded = false) }
+    }
+
+    @Test fun `상태의 size key 는 parse 로 같은 크기가 된다`() {
+        val all = listOf(ScreenSize.Original, ScreenSize.Dp(320, 640)) + DeviceModel.entries.flatMap { it.postures }
+        for (s in all) assertEquals(s, ScreenSize.parse(s.key, null, folded = false), s.key)
+        assertEquals("320x640", ScreenSize.Dp(320, 640).key)
     }
 
     @Test fun `한계 1600dp는 그대로다 — Tab S11 Ultra의 1691dp는 커스텀으로 못 가고 1600까지만 간다`() {
-        assertThrows<IllegalArgumentException> { ScreenSize.parse("1056x1691", null, folded = false, landscape = false) }
-        assertEquals(ScreenSize.Dp(1056, 1600), ScreenSize.parse("1056x1600", null, folded = false, landscape = false))
+        assertThrows<IllegalArgumentException> { ScreenSize.parse("1056x1691", null, folded = false) }
+        assertEquals(ScreenSize.Dp(1056, 1600), ScreenSize.parse("1056x1600", null, folded = false))
     }
 }

@@ -23,17 +23,11 @@ class DeviceInsetsTest {
         }
     }
 
-    @Test fun `기존 가로 요청은 원래 패널에서 돌린 크기를 유지한다`() {
-        DeviceModel.entries.forEach { model ->
-            listOf(false, true).filter { !it || model.cover != null }.filter { !model.panel(it).fixed }.forEach { folded ->
-                val panel = model.panel(folded)
-                val native = ScreenSize.parse(null, model.id, folded, false) as ScreenSize.Device
-                val rotated = ScreenSize.parse(null, model.id, folded, true) as ScreenSize.Device
-                assertEquals(panel.widthPx to panel.heightPx, native.widthPx to native.heightPx)
-                assertEquals(panel.heightPx to panel.widthPx, rotated.widthPx to rotated.heightPx)
-                assertFalse(native.landscape)
-                assertTrue(rotated.landscape)
-            }
+    @Test fun `패널 기본 방향에서 돌린 자세만 landscape 이고 폭과 높이가 바뀐다`() {
+        all.forEach { d ->
+            val panel = d.panel
+            assertEquals(if (d.landscape) panel.heightPx to panel.widthPx else panel.widthPx to panel.heightPx, d.widthPx to d.heightPx, d.key)
+            assertFalse(ScreenSize.Device(d.model, d.folded).landscape, d.key)
         }
     }
 
