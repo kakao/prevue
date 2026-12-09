@@ -139,8 +139,8 @@ try {
   await post("/viewer/resize", { size: "original" });
   await untilOperable(until, `!__store.st.focus.size`);
   await record();
-  await post("/viewer/resize", { size: "517x841" });
-  await untilOperable(until, `__store.st.focus.size?.widthDp===517`);
+  await post("/viewer/resize", { size: "320x640" });
+  await untilOperable(until, `__store.st.focus.size?.key==='320x640'`);
   frames = await stop();
   const held = frames.filter(f => f.moving && !f.uaHidden && f.l1.op < .01 && f.l0.op > .5);
   check(held.length > 0 && Math.max(...held.map(f => f.l0.blur)) >= 20, "캐시가 없으면 옛 화면을 24px로 흐린다", { frames: held.length, blur: Math.max(0, ...held.map(f => f.l0.blur)) });
