@@ -26,7 +26,7 @@ const opt = {}, pos = [];
 for (let a = process.argv.slice(2), i = 0; i < a.length; i++) a[i].startsWith("--") ? (opt[a[i].slice(2)] = a[++i]) : pos.push(a[i]);
 const [version, l1, l2] = pos;
 if (!version || !l1 || !l2 || !opt.kotlinconf === !opt.shot) {
-  console.error("usage: node tools/release-hero/shoot.mjs <버전> <제목 1줄> <제목 2줄> (--kotlinconf <kotlinconf-app> | --shot <창 그림.png>)");
+  console.error("usage: node tools/release-hero/shoot.mjs <버전> <제목 1줄> <제목 2줄> (--kotlinconf <kotlinconf-app> | --shot <창 그림.png>) [--frame none]");
   process.exit(2);
 }
 
@@ -51,7 +51,7 @@ try {
     }
   }
   if (!existsSync(shot)) throw new Error(`${shot}: 창 그림이 없다`);
-  const q = new URLSearchParams({ kick: "Release", ver: version.replace(/\.0$/, ""), l1, l2, shot: pathToFileURL(shot).href });
+  const q = new URLSearchParams({ kick: "Release", ver: version.replace(/\.0$/, ""), l1, l2, shot: pathToFileURL(shot).href, ...(opt.frame && { frame: opt.frame }) });
   rmSync(out, { force: true });
   run(CHROME, ["--headless=new", "--hide-scrollbars", "--window-size=1280,820", "--force-device-scale-factor=2",
     "--virtual-time-budget=8000", "--allow-file-access-from-files", `--user-data-dir=${join(tmp, "chrome")}`,
