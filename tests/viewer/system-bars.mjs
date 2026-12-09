@@ -245,11 +245,11 @@ try {
     const png = { w: state.size.widthPx, h: state.size.heightPx };
     assert(grid.bounds[0]>=safe('left')-1 && grid.bounds[1]>=safe('top')-1 && grid.bounds[2]<=png.w-safe('right')+2 && grid.bounds[3]<=png.h-safe('bottom')+2,
       `${name} Pearl 메뉴는 전달한 인셋 안에 놓인다: ${JSON.stringify({grid:grid.bounds,png,v,k})}`);
-    const chips = tree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52);
+    const chips = tree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57);
     assert(chips.length>=2, name);
     const bounds = chips[1].bounds;
     await optionClick(await atNode(bounds));
-    await until(`__store.st.selection?.line===52 && !document.querySelector('#pickBox').hidden`);
+    await until(`__store.st.selection?.line===57 && !document.querySelector('#pickBox').hidden`);
     await check(`(()=>{const p=document.querySelector('#pickBox').getBoundingClientRect(),img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW),b=${JSON.stringify(bounds)};return Math.abs(p.left-r.left-b[0]*k)<2&&Math.abs(p.top-r.top-b[1]*k)<2&&Math.abs(p.width-(b[2]-b[0])*k)<2})()`, `${name} 가리키기 박스`);
     await mouse({x:12,y:100});
     const allAt=await atNode(chips[0].bounds);
@@ -260,7 +260,7 @@ try {
     await ready();
     await pause(150);
     const touchTree=await nodes();
-    const touchBounds=touchTree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52)[1].bounds;
+    const touchBounds=touchTree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57)[1].bounds;
     const imageBefore=Buffer.from(await fetch(new URL(await evaluate('__store.st.focus.imageUrl'),viewer)).then(r=>r.arrayBuffer()));
     await evaluate(`window.__touches=[]`);
     await mouse(await atNode(touchBounds));
