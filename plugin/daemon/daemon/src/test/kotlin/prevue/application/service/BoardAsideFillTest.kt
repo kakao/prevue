@@ -24,7 +24,7 @@ import prevue.daemon.fake.awaitUntil
 class BoardAsideFillTest {
     private val fx = Fixture()
     private val cells = DeviceModel.entries.size
-    private val fold = cells - 1 + 5
+    private val fold = cells - 1 + 6
 
     @AfterEach fun tearDown() = fx.close()
 
