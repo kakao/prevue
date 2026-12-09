@@ -158,7 +158,7 @@ internal class LayoutlibSession(
         if (pendingConfig != null && stepMs == null) { advanceCallbacks(); advanceCallbacks(clock.lend(CONFIG_FRAME_NS)) }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
-        ripples.calm(task) { readViewRoot() }
+        if (hasSession()) ripples.calm(task) { readViewRoot() }
         val result = task.render().get(timeoutSec(), TimeUnit.SECONDS)
         val img = try { result.renderedImage.copy } finally { result.dispose() }
         dispatchPendingConfig()
@@ -216,8 +216,10 @@ internal class LayoutlibSession(
 
     private fun readViewRoot(): ViewGroup? = readContentView()?.rootView as? ViewGroup
 
+    private fun hasSession() = surfaces.renderSession.value.get(task) != null
+
     private fun <T> onRenderSession(read: () -> T?): T? {
-        if (surfaces.renderSession.value.get(task) == null) return null
+        if (!hasSession()) return null
         var out: T? = null
         onSession { out = read() }
         return out
