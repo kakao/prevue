@@ -17,9 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 
-// 쉬지 않고 움직여 라이브 세션이 정착하지 않는 고정 dp 프리뷰 — 뷰어가 정착 그림 없이 크기 바꾸기를 마치는지 본다.
-// 보드(PearlPreviews.kt · AdaptivePreviews.kt)와 따로 둬 보드 카드 수를 건드리지 않는다.
-
 @Preview(widthDp = 360, heightDp = 200, showBackground = true)
 @Composable
 fun RestlessBarPreview() {

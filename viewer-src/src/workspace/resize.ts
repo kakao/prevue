@@ -166,7 +166,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       scene.enable(true);
     }
     const next = sizeKey(f.size);
-    const following = !!current?.inPlace && next !== key && (f.size ? f.size.kind !== 'device' : f.inPlace && !!original) && shown && f.streamUrl === stream;
+    const following = !!current?.inPlace && next !== key && (f.size ? f.size.kind !== 'device' : f.inPlace) && shown && f.streamUrl === stream;
     const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
     if (following) {

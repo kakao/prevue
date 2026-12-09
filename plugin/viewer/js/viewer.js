@@ -2220,7 +2220,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				img: null
 			}, e.classList.toggle("measuring", !a.size && !c), N.setOriginal(y.w, y.h, null), N.enable(!0);
 		}
-		let d = yi(a.size), D = !!m?.inPlace && d !== h && (a.size ? a.size.kind !== "device" : a.inPlace && !!y) && b && a.streamUrl === g, O = !!m && d !== h && !D;
+		let d = yi(a.size), D = !!m?.inPlace && d !== h && (a.size ? a.size.kind !== "device" : a.inPlace) && b && a.streamUrl === g, O = !!m && d !== h && !D;
 		if (O && (te(), x = !0, b = !1, r.classList.add("resize-hidden")), D) {
 			let e = a.pxPerDp || 2.625, t = R(a);
 			o(Math.round(t.w * e), Math.round(t.h * e)), w ??= m && y ? R(m) : null, T.push({
