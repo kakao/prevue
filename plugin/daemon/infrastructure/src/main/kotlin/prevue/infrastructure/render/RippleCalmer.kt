@@ -24,8 +24,7 @@ internal class RippleCalmer(private val log: (String) -> Unit) {
     fun calm(task: RenderTask, root: () -> View?) {
         if (broken) return
         try {
-            val r = root() ?: return
-            task.runAsyncRenderActionWithSession({ walk(r) }, 2, TimeUnit.SECONDS).get(2, TimeUnit.SECONDS)
+            task.runAsyncRenderActionWithSession({ root()?.let(::walk) }, 2, TimeUnit.SECONDS).get(2, TimeUnit.SECONDS)
         } catch (e: Exception) {
             broken = true
             log("리플을 단색으로 바꾸지 못했다 — 원래 리플로 그린다(느릴 수 있다): $e")

@@ -158,7 +158,7 @@ internal class LayoutlibSession(
         if (pendingConfig != null && stepMs == null) { advanceCallbacks(); advanceCallbacks(clock.lend(CONFIG_FRAME_NS)) }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
-        ripples.calm(task) { viewRoot() }
+        ripples.calm(task) { readViewRoot() }
         val result = task.render().get(timeoutSec(), TimeUnit.SECONDS)
         val img = try { result.renderedImage.copy } finally { result.dispose() }
         dispatchPendingConfig()
@@ -207,9 +207,20 @@ internal class LayoutlibSession(
         content.dispatchConfigurationChanged(cfg)
     }
 
-    private fun contentView(): View? {
+    private fun contentView(): View? = onRenderSession(::readContentView)
+
+    private fun readContentView(): View? {
         val session = surfaces.renderSession.value.get(task) as? RenderSession ?: return null
         return session.rootViews?.firstOrNull()?.viewObject as? View
+    }
+
+    private fun readViewRoot(): ViewGroup? = readContentView()?.rootView as? ViewGroup
+
+    private fun <T> onRenderSession(read: () -> T?): T? {
+        if (surfaces.renderSession.value.get(task) == null) return null
+        var out: T? = null
+        onSession { out = read() }
+        return out
     }
 
     // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
@@ -223,7 +234,7 @@ internal class LayoutlibSession(
         task.runAsyncRenderActionWithSession(block, seconds, TimeUnit.SECONDS).get(seconds, TimeUnit.SECONDS)
     }
 
-    fun viewRoot(): ViewGroup? = contentView()?.rootView as? ViewGroup
+    fun viewRoot(): ViewGroup? = onRenderSession(::readViewRoot)
 
     fun readTree(result: RenderResult): TreeRead {
         val t = monotonic.nowNs()
