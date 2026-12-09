@@ -41,7 +41,7 @@ data class Postures(
         fun idOf(spec: PreviewSpec, s: ScreenSize): String = "${spec.previewId}@${s.key}"
 
         fun plan(shown: ScreenSize): List<ScreenSize> {
-            val own = (shown as? ScreenSize.Device)?.let { d -> d.model.postures.sortedBy { steps(d, it) } }.orEmpty()
+            val own = (shown as? ScreenSize.Device)?.let { d -> d.model.postures.sortedBy { steps(d, it) } + ScreenSize.Original }.orEmpty()
             return (own + ScreenSize.BAR).distinct().filter { it != shown }
         }
 

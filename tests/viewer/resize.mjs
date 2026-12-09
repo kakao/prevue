@@ -163,6 +163,13 @@ try {
   await pick("fold8", "device==='fold8'");
   await until(`__store.st.focus.postures.filter(p=>p.size.device==='fold8').length===5`);
   await check(`!document.querySelector('#dcFold').hidden && document.querySelector('#rlW').value==='933'`, "Fold8 펼침과 자세 캐시");
+  await until(`__store.st.focus.postures.some(p=>p.size.kind==='original')`, 20_000);
+  await evaluate(`window.__devOriginal={blur:0};window.__devOriginalRec=true;(function f(){if(!__devOriginalRec)return;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__devOriginal.blur=Math.max(__devOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
+  await post("/viewer/resize", { size: "original" });
+  await untilOperable(until, `(__store.st.focus.size?.key??'original')==='original'`);
+  await check(`(__devOriginalRec=false,__devOriginal.blur<=8)`, "기기에서 원래 크기로 가면 미리 그린 원본 그림으로 바꿔 흐림이 8px 를 넘지 않는다");
+  await pick("fold8", "device==='fold8'");
+  await until(`__store.st.focus.postures.filter(p=>p.size.device==='fold8').length===5`);
   await check(`document.querySelector('#ruler').classList.contains('device') && !document.querySelector('#rlW').readOnly && document.querySelector('#pnPick [data-sel="fold8"]').dataset.tip==='Galaxy Z Fold8 · 933×704'`, "기기 치수도 누를 수 있고 기기 칸 툴팁은 전체 이름 · 치수");
   await evaluate(`document.querySelector('#rlW').focus()`); await pause(300);
   await check(`__store.st.focus.size?.device==='fold8' && !document.querySelector('#devCtl').hidden`, "Tab 으로 숫자에 초점만 와서는 기기를 잃지 않는다");

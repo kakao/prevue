@@ -69,11 +69,22 @@ class PosturesTest {
 
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
 
-    @Test fun `원래 크기와 dp 크기는 미리 그리지 않고 기기만 그린다`() {
-        for (shown in listOf(ScreenSize.Original, ScreenSize.Dp(320, 640), ScreenSize.Dp(400, 800), fold8)) {
+    @Test fun `원래 크기와 dp 크기에서는 기기만 그리고 dp 크기는 어디서도 그리지 않는다`() {
+        for (shown in listOf(ScreenSize.Original, ScreenSize.Dp(320, 640), ScreenSize.Dp(400, 800))) {
             assertTrue(Postures.plan(shown).all { it is ScreenSize.Device }, shown.key)
         }
+        assertTrue(Postures.plan(fold8).none { it is ScreenSize.Dp })
         assertTrue(!Postures.planned(ScreenSize.Original) && !Postures.planned(ScreenSize.Dp(673, 841)))
+    }
+
+    @Test fun `기기에서는 그 기기의 다른 자세 바로 뒤 다른 기기 칸 앞에 원래 크기를 그린다`() {
+        DeviceModel.entries.flatMap { it.postures }.forEach { shown ->
+            val plan = Postures.plan(shown)
+            val own = shown.model.postures.size - 1
+            assertEquals(ScreenSize.Original, plan[own], shown.key)
+            assertTrue(plan.take(own).all { it is ScreenSize.Device && it.model == shown.model }, shown.key)
+            assertTrue(plan.drop(own + 1).none { it is ScreenSize.Device && it.model == shown.model && it != ScreenSize.Device(shown.model) }, shown.key)
+        }
     }
 
     private val blank = Postures(PreviewSpec("demo.Card", "demo.Card", emptyMap(), null, 0), round = 1)

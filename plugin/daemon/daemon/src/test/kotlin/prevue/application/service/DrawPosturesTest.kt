@@ -26,8 +26,8 @@ class DrawPosturesTest {
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
     private val bar = DeviceModel.entries.map { it.id }
     private val cells = bar.size - 1
-    private val phone = cells + 2
-    private val fold = cells + 5
+    private val phone = cells + 3
+    private val fold = cells + 6
 
     private fun opened(quietMs: Long = 0): TestGraph =
         fx.graph(Clock(System::currentTimeMillis), quietMs = quietMs).also {
@@ -47,34 +47,35 @@ class DrawPosturesTest {
 
     private fun asideKeys(): List<String> = postureAsides().map { it.previewId.substringAfter('@') }
 
-    @Test fun `폴더블을 고르면 접기 버튼이 갈 자세부터 다른 자세를 먼저, 그다음 막대 칸을 왼쪽부터 옆 태스크에 그린다`() {
+    @Test fun `폴더블을 고르면 접기 버튼이 갈 자세부터 다른 자세, 원래 크기, 그다음 막대 칸을 왼쪽부터 옆 태스크에 그린다`() {
         val uc = opened()
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         val id = uc.id()
-        assertEquals(listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right") + (bar - "fold8"), asideKeys())
+        assertEquals(listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + (bar - "fold8"), asideKeys())
         assertEquals("spec:width=1248px,height=1972px,dpi=420", postureAsides()[0].params["device"])
         assertEquals("spec:width=1848px,height=2448px,dpi=420", postureAsides()[1].params["device"])
         assertEquals(listOf(id to "$id@fold8"), fx.renderer.copies)
         assertTrue(fold8 !in uc.drawn(), "지금 자세는 싣지 않는다 — ${uc.drawn()}")
-        assertTrue(uc.workspace.now.keepIds().containsAll((listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right") + bar).map { "$id@$it" }))
+        assertTrue(uc.workspace.now.keepIds().containsAll((listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + bar).map { "$id@$it" }))
     }
 
-    @Test fun `막대 칸은 기기의 펼친 세로 자세로만 그리고 원래 크기 · dp 크기는 그리지 않는다`() {
+    @Test fun `기기에서는 막대 칸을 기기의 펼친 세로 자세로 그리고 원래 크기는 소스 그대로 그리며 dp 크기는 그리지 않는다`() {
         val uc = opened()
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         val byKey = postureAsides().associateBy { it.previewId.substringAfter('@') }
-        assertTrue(byKey.keys.none { it in setOf("original", "320x640", "673x841") }, "${byKey.keys}")
+        assertTrue(byKey.keys.none { it in setOf("320x640", "673x841") }, "${byKey.keys}")
+        assertEquals(uc.workspace.now.board!!.focusCard.spec.params, byKey.getValue("original").params)
         assertEquals("spec:width=1080px,height=2340px,dpi=480", byKey.getValue("s26").params["device"])
         assertEquals("spec:width=2853px,height=2007px,dpi=480,orientation=landscape", byKey.getValue("duo").params["device"])
     }
 
-    @Test fun `폰은 돌린 자세 하나 뒤에 막대 칸을 그린다`() {
+    @Test fun `폰은 돌린 자세 다음 원래 크기, 그 뒤에 막대 칸을 그린다`() {
         val uc = opened()
         uc.pick(ScreenSize.Device(DeviceModel.GALAXY_S26))
         uc.awaitDrawn(phone)
-        assertEquals(listOf("s26-land", "s26-land-right") + (bar - "s26"), asideKeys())
+        assertEquals(listOf("s26-land", "s26-land-right", "original") + (bar - "s26"), asideKeys())
     }
 
     @Test fun `인터랙티브를 켜기만 해도 기기 칸을 모두 그리고 원래 크기는 복사하지 않는다`() {
@@ -200,7 +201,7 @@ class DrawPosturesTest {
         fx.renderer.asideFailsIf = firstTry("fold8-folded")
         uc.pick(fold8)
         uc.awaitDrawn(fold)
-        val plan = listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right") + (bar - "fold8")
+        val plan = listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + (bar - "fold8")
         assertEquals(plan + "fold8-folded", asideKeys())
     }
 
