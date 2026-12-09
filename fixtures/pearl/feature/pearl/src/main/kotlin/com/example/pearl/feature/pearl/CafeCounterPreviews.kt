@@ -300,7 +300,7 @@ private fun Stage(cafe: Cafe, modifier: Modifier) {
     val c = cafe.hero.drink.colors
     val bg by animateColorAsState(c.card, tween(220), label = "stage")
     Box(modifier.clip(RoundedCornerShape(28.dp)).background(bg)) {
-        Box(Modifier.fillMaxSize().padding(top = 44.dp, bottom = 20.dp).then(cafe.slot(cafe.selected)))
+        Box(Modifier.fillMaxSize().padding(top = 12.dp, bottom = 6.dp).then(cafe.slot(cafe.selected)))
     }
 }
 
