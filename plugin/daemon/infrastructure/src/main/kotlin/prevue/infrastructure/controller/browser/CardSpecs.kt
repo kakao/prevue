@@ -74,7 +74,7 @@ internal object CardSpecs {
         val named = device.startsWith("id:")
         val spec = specOf(device)
         val dpi = spec["dpi"]?.toDoubleOrNull() ?: DEFAULT_DPI
-        if (widthPx != null && heightPx != null && widthPx > 0 && heightPx > 0) {
+        if (widthPx != null && heightPx != null) {
             val k = dpi / 160.0
             return DpSize(round2(widthPx / k), round2(heightPx / k), named)
         }
