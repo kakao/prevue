@@ -4,7 +4,7 @@ import { useMessages } from '../messages';
 import { findCard, type DeviceInsets, type Focus, type Size, type SystemUi, type ViewerState } from '../state';
 import type { SceneDock } from '../runtime/resize-scene';
 import { loadingView, zoomView, type ZoomView } from '../workspace/view';
-import { CustomSizeSliders, DeviceMenu, DevicePosture } from './Dock';
+import { DeviceMenu, DevicePosture, SizeSliders } from './Dock';
 import { InsetMarks, InsetOverlay, InsetOverlayButton } from './InsetOverlay';
 import { loadingHost, systemUiHost, WorkspacePanel, WorkspaceStage, zoomHost } from './WorkspaceShell';
 
@@ -157,10 +157,10 @@ export function Workspace({ screen, systemUi = null, deviceInsets = null, size =
   const [view, setView] = useState<HTMLElement | null>(null);
   const viewEl = hosts?.view ?? view;
   useLayoutEffect(() => { if (viewEl && screen !== null) viewEl.hidden = screen !== 'focus'; }, [screen, viewEl]);
-  if (hosts) return <>{dock && <><DeviceMenu dock={dock} host={hosts.menu} /><DevicePosture dock={dock} host={hosts.posture} /><CustomSizeSliders dock={dock} host={hosts.sliders} /></>}<WorkspaceLoading host={hosts.loading} /><InsetOverlay deviceInsets={deviceInsets} size={size} host={hosts.inset} /><InsetMarks deviceInsets={deviceInsets} size={size} host={hosts.insetMarks} /><SystemUiControl systemUi={systemUi} deviceInsets={deviceInsets} host={hosts.systemUi} actions={actions} /><ZoomControls host={hosts.zoom} actions={actions} /></>;
+  if (hosts) return <>{dock && <><DeviceMenu dock={dock} host={hosts.menu} /><DevicePosture dock={dock} host={hosts.posture} /><SizeSliders dock={dock} host={hosts.sliders} /></>}<WorkspaceLoading host={hosts.loading} /><InsetOverlay deviceInsets={deviceInsets} size={size} host={hosts.inset} /><InsetMarks deviceInsets={deviceInsets} size={size} host={hosts.insetMarks} /><SystemUiControl systemUi={systemUi} deviceInsets={deviceInsets} host={hosts.systemUi} actions={actions} /><ZoomControls host={hosts.zoom} actions={actions} /></>;
   return <>
     <section id="focusView" ref={setView}><WorkspaceStage loading={<WorkspaceLoading />}
       inset={<InsetOverlay deviceInsets={deviceInsets} size={size} />} marks={<InsetMarks deviceInsets={deviceInsets} size={size} />} /></section>
-    <div className="panel" id="panel" role="toolbar" aria-label={phrase('panel.label')}><WorkspacePanel {...dock && { menu: <DeviceMenu dock={dock} />, posture: <DevicePosture dock={dock} />, sliders: <CustomSizeSliders dock={dock} /> }} systemUi={<SystemUiControl systemUi={systemUi} deviceInsets={deviceInsets} actions={actions} />} zoom={<ZoomControls actions={actions} />} /></div>
+    <div className="panel" id="panel" role="toolbar" aria-label={phrase('panel.label')}><WorkspacePanel {...dock && { menu: <DeviceMenu dock={dock} />, posture: <DevicePosture dock={dock} />, sliders: <SizeSliders dock={dock} /> }} systemUi={<SystemUiControl systemUi={systemUi} deviceInsets={deviceInsets} actions={actions} />} zoom={<ZoomControls actions={actions} />} /></div>
   </>;
 }

@@ -5,17 +5,13 @@ import { createResizeScene, type SceneImage, type SceneRect } from '../runtime/r
 import { phrase } from '../runtime/strings';
 import type { Focus, Size } from '../state';
 import { marksBelow } from './insets';
-import { createResizeQueue, resizeBody, type ResizeSelection } from './resize-request';
+import { createResizeQueue } from './resize-request';
 import { insetOverlayView, loadingView } from './view';
 import { frameOrigin, zoomTransform, type Zoom } from './zoom';
 
 type AnySize = Focus['postures'][number]['size'] | Size | null;
 
-export const sizeKey = (size: AnySize) => {
-  if (!size) return 'original';
-  if (size.kind === 'device') return `${size.device}:${size.folded ? 'cover' : 'open'}${size.landscape ? ':rot' : ''}${size.orientation === 'landscape-right' ? ':right' : ''}`;
-  return size.preset || `custom:${size.widthDp}x${size.heightDp}`;
-};
+export const sizeKey = (size: AnySize) => size?.key ?? 'original';
 
 function edgeOf(src: CanvasImageSource, w: number, h: number) {
   try {
@@ -65,18 +61,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   const scene = createResizeScene(root, {
     request: sel => {
       if (preparing) return Promise.resolve(false);
-      const [device, , ...turns] = sel.split(':');
-      let selection: ResizeSelection;
-      if (!scene.devices.has(device)) {
-        selection = { kind: 'size', sel };
-      } else if (turns.includes('right')) {
-        selection = { kind: 'device-right', sel };
-      } else {
-        const dimensions = scene.sizeOf(sel);
-        if (!dimensions) throw new Error(`Invalid device selection: ${sel}`);
-        selection = { kind: 'device', sel, dimensions };
-      }
-      return requestSize(resizeBody(selection)).then(result => result !== 'failed');
+      return requestSize({ size: sel }).then(result => result !== 'failed');
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: () => marksBelow(current?.deviceInsets),

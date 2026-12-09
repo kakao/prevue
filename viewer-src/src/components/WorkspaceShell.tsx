@@ -82,7 +82,7 @@ export const menuHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
 export const postureHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
   <div className="dock-seg" id="devCtl" role="group" data-t-aria-label="posture.label" hidden ref={ref}>{children}</div>;
 export const slidersHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="pn-sl" id="pnSl" role="group" data-t-aria-label="size.custom.label" hidden ref={ref}>{children}</div>;
+  <div className="pn-sl" id="pnSl" role="group" data-t-aria-label="size.label" hidden ref={ref}>{children}</div>;
 
 export function WorkspacePanel({ menu = menuHost(), posture = postureHost(), sliders = slidersHost(), systemUi = systemUiHost(), zoom = zoomHost() }:
   { menu?: ReactNode; posture?: ReactNode; sliders?: ReactNode; systemUi?: ReactNode; zoom?: ReactNode }) {

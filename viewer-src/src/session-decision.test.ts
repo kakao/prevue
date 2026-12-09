@@ -10,7 +10,7 @@ const second = first.map((tab, index) => ({ ...tab, active: index === 1 }));
 const board: ViewerState = { ...tabsContract.example, screen: 'board', boot: 'old', busy: false };
 const focused: ViewerState = { ...board, screen: 'focus', focus };
 const nextCard: ViewerState = { ...focused, board: { ...board.board!, focus: 1 } };
-const resized = { ...focus, size: { kind: 'custom' as const, preset: null, widthDp: 400, heightDp: 500 } };
+const resized = { ...focus, size: { kind: 'dp' as const, key: '400x500', widthDp: 400, heightDp: 500 } };
 
 describe('screen transition', () => {
   it('moves along the previous tab order before considering a workspace morph', () => {

@@ -86,7 +86,7 @@ class ScreenSizeTest {
 
     @Test fun `상태의 size key 는 parse 로 같은 크기가 된다`() {
         val all = listOf(ScreenSize.Original, ScreenSize.Dp(320, 640)) + DeviceModel.entries.flatMap { it.postures }
-        for (s in all) assertEquals(s, ScreenSize.parse(s.key, null, folded = false), s.key)
+        for (size in all) assertEquals(size, ScreenSize.parse(size.key, null, folded = false), size.key)
         assertEquals("320x640", ScreenSize.Dp(320, 640).key)
     }
 

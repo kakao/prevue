@@ -6,7 +6,6 @@ export type SceneRect = { cx: number; y: number; w: number; h: number; s: number
 export type SceneImage = { url: string; dpW: number; dpH: number; edge: string };
 export type SceneTarget = { sel: string; w: number; h: number };
 export type ResizeScene = {
-  devices: Set<string>;
   setOriginal(w: number, h: number, img: SceneImage | null): void;
   image(sel: string, img: SceneImage): void;
   update(target: SceneTarget, instant?: boolean, inPlace?: boolean): void;
@@ -23,7 +22,7 @@ export type DockView = {
   menu: boolean; orientMenu: boolean; locked: boolean;
   checked: string; rows: Readonly<Record<string, string>>;
   sumTitle: string;
-  posture: boolean; sliders: boolean;
+  posture: boolean; sliders: boolean; jump: string | null;
   foldable: boolean; folded: boolean; orientFixed: boolean; orientation: Orientation; hinge: boolean;
   slW: number; slH: number;
 };
@@ -56,7 +55,7 @@ type Btn = { side: number; at: number; len: number };
 export type Body = { tone: string; bezel: number; ends?: number; home?: boolean | number; radius: Radii; cams: Shape[]; btn: Btn[] };
 export type Box = { left: number; top: number; width: number; height: number; corners: string; on: boolean; lens: number };
 export type Orientation = "portrait" | "landscape-left" | "landscape-right";
-export type Plain = { sel: string; kind: "original" | "preset" | "custom"; name: string; w: number; h: number; img: SceneImage | null; rot?: undefined; mirrored?: undefined };
+export type Plain = { sel: string; kind: "original" | "dp"; w: number; h: number; img: SceneImage | null; rot?: undefined; mirrored?: undefined };
 export type Dev = { sel: string; kind: "device"; dev: string; folded: boolean; rot: boolean; right: boolean; orientation: Orientation; angle: number; mirrored: boolean; name: string; short: string; w: number; h: number; hinge?: number; img: SceneImage | null };
 export type St = Plain | Dev;
 export type Frame = { s: number; w: number; h: number; cx: number; y: number };

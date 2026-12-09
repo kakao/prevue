@@ -54,7 +54,7 @@ try {
     await pause(100);
   }
   assert.equal(cards, 3, "과일티 칩이 실제 레이아웃을 세 잔으로 바꾼다"); console.log(`통과 ${++checked}: 실제 필터 결과가 세 잔으로 변경`);
-  await post("/focus", { index: 0, interactive: true, size: "foldable" });
+  await post("/focus", { index: 0, interactive: true, size: "673x841" });
   const last = tabs.at(-1);
   await last.send("Page.bringToFront");
   await untilOperable(last.until, `document.querySelector('#rlW')?.value==='673'`);

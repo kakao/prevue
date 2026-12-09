@@ -117,7 +117,7 @@ try {
   };
   const pose = (device, folded, orientation, [ow, oh, cw, ch]) => {
     const [w,h]=folded?[cw,ch]:[ow,oh],rot=(orientation!=='portrait')!==(w>h);
-    return {sel:device+':'+(folded?'cover':'open')+(rot?':rot':'')+(orientation==='landscape-right'?':right':''),w:rot?h:w,h:rot?w:h};
+    return {sel:device+(folded?'-folded':'')+(rot?'-land':'')+(orientation==='landscape-right'?'-right':''),w:rot?h:w,h:rot?w:h};
   };
   const HAND = {
     'cover:portrait':['landscape-left'], 'cover:landscape-right':['portrait'], 'cover:landscape-left':['portrait',true],
@@ -260,16 +260,16 @@ try {
       console.log(`통과 ${++checked}: ${name}`);
     }
   }
-  for (const [sel, w, h, fixed] of [['flip8:cover',399.16,441.26,true], ['flip8:open',360,840,false], ['fold8:cover',475.43,751.24,false]]) {
+  for (const [sel, w, h, fixed] of [['flip8-folded',399.16,441.26,true], ['flip8',360,840,false], ['fold8-folded',475.43,751.24,false]]) {
     await evaluate(`states={};reset(${JSON.stringify({sel,w,h})})`);
     await check(`scene.dock.view.get().orientFixed===${fixed}`, `${sel} 돌리기 ${fixed?'꺼짐':'켜짐'}`);
   }
-  await check("scene.sizeOf('flip8:cover:rot')===null&&scene.sizeOf('flip8:cover')!==null", 'flip8 커버의 돌린 자세는 없다');
-  const A = {sel:'custom:400x700',w:400,h:700}, B = {sel:'custom:600x500',w:600,h:500}, C = {sel:'custom:300x300',w:300,h:300};
+  await check("scene.sizeOf('flip8-folded-land')===null&&scene.sizeOf('flip8-folded')!==null", 'flip8 커버의 돌린 자세는 없다');
+  const A = {sel:'400x700',w:400,h:700}, B = {sel:'600x500',w:600,h:500}, C = {sel:'300x300',w:300,h:300};
   const holds = [
     ['캐시 있는 전환 도중', A, [400,700], `scene.image('${B.sel}',spec(600,500));scene.update(${JSON.stringify(B)});for(let k=16;k<=160;k+=16)step(time+16);`, C],
     ['그림이 틀보다 작다', A, [400,520], '', B],
-    ['돌리기 · 그림이 틀보다 작다', {sel:'ip17:open',w:402,h:874}, [402,600], '', {sel:'ip17:open:rot',w:874,h:402}],
+    ['돌리기 · 그림이 틀보다 작다', {sel:'ip17',w:402,h:874}, [402,600], '', {sel:'ip17-land',w:874,h:402}],
   ];
   for (const [name, from, [w, h], before, to] of holds) {
     await evaluate(`states=${JSON.stringify({[from.sel]:from,[to.sel]:to,[B.sel]:B})};scene.enable(false);scene.setOriginal(360,740,spec(360,740));scene.enable(true);scene.image('${from.sel}',spec(${w},${h}));scene.update(${JSON.stringify(from)},true);step(time+2000);${before}`);
@@ -288,10 +288,10 @@ try {
       for(let t=0;t<=3000;t+=4){if(!sent&&delay>=0&&t>=delay){sent=true;atArrival=blurOf();time=t0+t;scene.image(to.sel,spec(to.w,to.h))}step(t0+t);out.push(blurOf())}
       let sharpAt=0;out.forEach((b,i)=>{if(b>.5)sharpAt=i*4});
       return {blurred:out.filter(b=>b>.5).length*4,peak:Math.max(...out),atArrival,sharpAt,rest:document.querySelector('#resizeScene').classList.contains('at-rest')}}`);
-  const phone = {sel:'s26:open',w:360,h:780}, tabletSt = {sel:'tablet:open',w:1280,h:800};
+  const phone = {sel:'s26',w:360,h:780}, tabletSt = {sel:'tablet',w:1280,h:800};
   const switches = [
     ['폰 → 태블릿', phone, tabletSt, 656], ['태블릿 → 폰', tabletSt, phone, 656],
-    ['폰 → 폴드', phone, {sel:'fold8:open',w:932.57,h:704}, 656], ['폰 → 큰 폰', phone, {sel:'ip17pm:open',w:440,h:956}, 0],
+    ['폰 → 폴드', phone, {sel:'fold8',w:932.57,h:704}, 656], ['폰 → 큰 폰', phone, {sel:'ip17pm',w:440,h:956}, 0],
   ];
   for (const [name, from, to, before] of switches) {
     const fast = [];

@@ -24,10 +24,11 @@ class DeviceInsetsTest {
     }
 
     @Test fun `패널 기본 방향에서 돌린 자세만 landscape 이고 폭과 높이가 바뀐다`() {
-        all.forEach { d ->
-            val panel = d.panel
-            assertEquals(if (d.landscape) panel.heightPx to panel.widthPx else panel.widthPx to panel.heightPx, d.widthPx to d.heightPx, d.key)
-            assertFalse(ScreenSize.Device(d.model, d.folded).landscape, d.key)
+        all.forEach { posture ->
+            val panel = posture.panel
+            val turned = panel.heightPx to panel.widthPx
+            assertEquals(if (posture.landscape) turned else panel.widthPx to panel.heightPx, posture.widthPx to posture.heightPx, posture.key)
+            assertFalse(ScreenSize.Device(posture.model, posture.folded).landscape, posture.key)
         }
     }
 

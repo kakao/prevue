@@ -1,4 +1,3 @@
-// status → JSON. 마지막 결과와 낡음의 이유도 여기서 정한다 — 여러 응답이 같이 싣는다.
 package prevue.infrastructure.controller.http.mapper
 
 import prevue.application.domain.model.LastResult
@@ -18,7 +17,6 @@ import prevue.infrastructure.json.string
 internal fun Status.toJson(): Map<String, Any?> = mapOf(
     "repo" to module.repo, "module" to module.module, "variant" to module.variant, "kotlinModule" to module.kotlinModule,
     "borrowedFrom" to module.borrowedFrom, "borrowedCount" to module.borrowedCount,
-    // CLI가 이것으로 어느 데몬에게 보낼지, 새 자리에 띄울지 정한다(D-50) — 여기 있는 모듈은 `show`만 보낸다(기준 3)
     "modules" to module.modules, "renderModules" to renderModules,
     "preview" to preview?.toJson(), "shownBy" to shownBy, "shownAt" to shownAt,
     "board" to board?.toJson(), "interactive" to interactive, "reloadPending" to reloadPending,
@@ -31,7 +29,7 @@ internal fun Status.toJson(): Map<String, Any?> = mapOf(
     "last" to (last?.toJson() ?: emptyMap<String, Any?>()),
     "work" to work?.toJson(), "size" to size?.toJson(), "systemUi" to systemUi?.toJson(), "deviceInsets" to deviceInsets?.toJson(), "kmp" to kmp,
 ) + (module.sourceSet?.let { mapOf("sourceSet" to it) } ?: emptyMap()) +
-    (watch?.let { mapOf("watch" to it.source, "staleWatch" to it.build, "valuesWatch" to it.values) } ?: emptyMap())   // "stale"로 두면 낡음의 이유들을 덮는다
+    (watch?.let { mapOf("watch" to it.source, "staleWatch" to it.build, "valuesWatch" to it.values) } ?: emptyMap())
 
 internal fun ScreenSize.toJson(): Map<String, Any?>? = when (this) {
     ScreenSize.Original -> null

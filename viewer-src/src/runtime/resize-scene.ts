@@ -1,4 +1,3 @@
-import { DEVICES } from "./devices";
 import { P, springOf } from "../scene/calc";
 import { dropDraft, installDock, menuOpen, orientationOpen, outside, paintPick, setOpen, setOrientationOpen } from "../scene/dock";
 import { animate, fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
@@ -8,13 +7,13 @@ import type { ResizeScene, SceneHooks } from "../scene/types";
 export type { Axis, DockView, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
 export { DOCK_START, DP_MAX, DP_MIN, silhouette, slAt, stepOf } from "../scene/calc";
 export { itemName } from "../scene/dock";
+export { JUMPS } from "../scene/state";
 
 export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeScene {
   const S = createState(root, hooks);
   const dock = installDock(S);
   const onOutside = (e: PointerEvent) => outside(S, e);
   return {
-    devices: new Set(Object.keys(DEVICES)),
     dock,
     setOriginal(w,h,img) {
       Object.assign(S.ORIGINAL,{w,h,img});
