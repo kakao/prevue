@@ -313,6 +313,11 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   :root.vt-workspace body.ws.resizing-ui :is(.pn-fold > *, .back, .ws-title) { view-transition-name: match-element; view-transition-class: panel-item; }
   body.ws.resizing-ui .pn-sec + .pn-sec { padding-top: var(--space-8); border-top: 0; }
   body.ws.resizing-ui .panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
+  body.ws.resizing-ui .panel > .pn-sl { align-items: center; gap: var(--space-12); padding-top: 0; }
+  body.ws.resizing-ui .panel .sl { display: block; width: auto; }
+  body.ws.resizing-ui .panel .sl-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.ws.resizing-ui .panel .sl-track { width: calc(var(--dock-slider-min) - var(--space-16)); margin: 0 var(--space-8); }
+  body.ws.resizing-ui .panel .sl-track .tick em { display: none; }
   body.ws.resizing-ui .pn-sum { display: none; }
   body.ws.resizing-ui .pn-body { position: static; flex: 1 1 auto; width: auto; max-height: none; min-height: 0; padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
                      opacity: 1; visibility: visible; transform: none; transition: none; }
