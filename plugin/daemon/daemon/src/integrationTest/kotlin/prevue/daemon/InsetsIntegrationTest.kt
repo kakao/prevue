@@ -142,8 +142,8 @@ internal abstract class InsetsRenderChecks {
                 assertTrue(adjusted.opened.ok, adjusted.opened.message?.text)
                 val session = session()
                 var native: Insets? = null
+                val root = session.viewRoot()!!
                 session.onSession {
-                    val root = session.viewRoot()!!
                     val layout = layout(root)!!
                     val probe = View(layout.context).apply {
                         setOnApplyWindowInsetsListener { _, delivered ->
@@ -314,8 +314,8 @@ internal abstract class InsetsRenderChecks {
         val handle = engine.open(preview, interactive = true, ownLoader = false)
         assertTrue(handle.opened.ok, handle.opened.message?.text)
         val session = session()
+        val root = session.viewRoot()!!
         session.onSession {
-            val root = session.viewRoot()!!
             assertTrue(root.viewRootImpl != null)
             assertFalse(root.parent is View)
             assertTrue(layout(root) != null)
@@ -328,8 +328,9 @@ internal abstract class InsetsRenderChecks {
         val handle = engine.open(card.applyTo(preview), interactive = true, ownLoader = false)
         assertTrue(handle.opened.ok)
         val session = session()
+        val root = session.viewRoot()!!
         session.onSession {
-            val empty = android.widget.FrameLayout(session.viewRoot()!!.context)
+            val empty = android.widget.FrameLayout(root.context)
             assertThrows<IllegalStateException> { LayoutlibInsets.apply(empty, AppInsets.NONE) }
         }
         handle.close()
@@ -458,7 +459,8 @@ internal abstract class InsetsRenderChecks {
             }
             else if (v is ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
         }
-        session.onSession { visit(session.viewRoot()!!) }
+        val root = session.viewRoot()!!
+        session.onSession { visit(root) }
         assertTrue(result.isNotEmpty())
         return result
     }
