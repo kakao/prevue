@@ -84,6 +84,7 @@ try {
   await evaluate(`document.activeElement.blur()`);
   await rest();
 
+  await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false }); await pause(200);
   await evaluate(`document.querySelector('.card .go').click()`);
   await untilOperable(until, `!document.querySelector('#focusView').hidden && !document.querySelector('#zoomInBtn')?.disabled`);
   const zoom = await at("#zoomInBtn");
