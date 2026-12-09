@@ -19,3 +19,7 @@ warmup-failed	cli	warmup	warmup-failed	-	1	Failed	-	-
 setup-done	cli	setup	setup-done	-	0	Done	-	-
 card-pending	cli	card	card-pending	-	0	Pending	-	-
 card-skipped	cli	card	card-skipped	-	1	Skipped	-	-
+show-preparing	cli	show	show-preparing	-	3	Preparing	show	-
+warmup-started	cli	warmup	warmup-started	-	0	Started	show	-
+warmup-preparing	cli	warmup	warmup-preparing	-	1	Preparing	show	-
+setup-started	cli	setup	setup-started	-	0	Started	-	-

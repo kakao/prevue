@@ -1,0 +1,1 @@
+{"ok":false,"outcome":"Preparing","module":":app","toolchain":true,"classpath":null,"daemon":false,"missing":["preparing","daemon"],"preparing":[{"command":"warmup","elapsedSeconds":3,"log":"/home/.prevue/warmup-background.log"}],"nextCall":{"tool":"show","arguments":{"target":"/r/app/src/main/kotlin/A.kt"}}}

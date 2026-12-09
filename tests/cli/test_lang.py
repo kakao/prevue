@@ -25,7 +25,7 @@ class Helpers(unittest.TestCase):
     def test_다음_명령에_언어를_한_번만_싣는다(self):
         with mock.patch.dict(os.environ, {"PREVUE_LANG": "ko"}):
             out = P.runnable({"nextCall": P.call("setup"), "thenCall": P.call("warmup", file="/a/B.kt", show=True)})
-            self.assertEqual((out["next"], out["then"]), ("prevue setup --lang ko", "prevue warmup /a/B.kt --show --lang ko"))
+            self.assertEqual((out["next"], out["then"]), ("prevue setup --background --lang ko", "prevue warmup /a/B.kt --show --background --lang ko"))
             self.assertEqual(out["thenCall"]["arguments"]["lang"], "ko")
             self.assertEqual(P.runnable(json.loads(json.dumps(out))), out)
 
@@ -37,7 +37,7 @@ class Helpers(unittest.TestCase):
 
     def test_언어가_없으면_건드리지_않는다(self):
         with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(P.runnable({"nextCall": P.call("setup")})["next"], "prevue setup")
+            self.assertEqual(P.runnable({"nextCall": P.call("setup")})["next"], "prevue setup --background")
             self.assertEqual(P.viewer_at(8801), "http://127.0.0.1:8801/")
         with mock.patch.dict(os.environ, {"PREVUE_LANG": "en"}):
             self.assertEqual(P.viewer_at(8801), "http://127.0.0.1:8801/?lang=en")
@@ -106,7 +106,7 @@ class Cli(CliCase):
         self.assertIn("ask", out)
         for key in ("next", "then"):
             if out.get(key, "").startswith("prevue warmup "):
-                self.assertEqual(out[key].split()[-3:].count("--show") + out[key].split()[-3:].count("--lang"), 2, out[key])
+                self.assertEqual(out[key].split()[-3:].count("--background") + out[key].split()[-3:].count("--lang"), 2, out[key])
                 self.assertIn(" --lang ko", out[key])
                 break
         else:
@@ -132,7 +132,7 @@ class Cli(CliCase):
 
     def test_셸이_지은_next_에도_언어가_실린다(self):
         out, code = self.run_cli("setup", self.file, "--lang", "ko")
-        self.assertEqual((code, out["next"]), (2, "prevue warmup %s --lang ko" % self.file))
+        self.assertEqual((code, out["next"]), (2, "prevue warmup %s --background --lang ko" % self.file))
 
 if __name__ == "__main__":
     unittest.main()

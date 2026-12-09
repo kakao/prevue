@@ -1,4 +1,6 @@
 prevue stop [--mine|--all]
 
 Stops daemons. Without arguments, every daemon this install started for that repository · --mine is every one this install started, whatever the repository · --all is every running one.
+A background warmup is stopped with them — that repository's (even with no daemon) · the ones this install started · all; a background setup only by --all.
+What was stopped is in stoppedPreparing ({command, file}).
 Don't restart the daemon by hand — only when stale's remedy says so.

@@ -1,0 +1,42 @@
+{
+  "exit": 1,
+  "stdout": {
+    "ok": false,
+    "exitCode": 1,
+    "repo": "<tmp>/<case>/repo",
+    "module": ":app",
+    "toolchain": false,
+    "variant": "debug",
+    "variantChosenBy": "rule",
+    "variantsObserved": [
+      "debug"
+    ],
+    "classpath": null,
+    "gradleJdk": "<jdk>",
+    "gradleJdkFrom": "<jdk>",
+    "next": "prevue show <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
+    "nextCall": {
+      "tool": "show",
+      "arguments": {
+        "target": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt"
+      }
+    },
+    "preparing": [
+      {
+        "command": "setup",
+        "elapsedSeconds": "<s>",
+        "log": "<tmp>/home/.prevue/setup-background.log"
+      },
+      {
+        "command": "warmup",
+        "elapsedSeconds": "<s>",
+        "log": "<tmp>/home/.prevue/projects/<key>/warmup-background.log"
+      }
+    ],
+    "daemon": false,
+    "missing": [
+      "preparing",
+      "daemon"
+    ]
+  }
+}

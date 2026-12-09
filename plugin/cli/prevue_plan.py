@@ -14,6 +14,7 @@ import sys
 import time
 
 from jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
+import prevue_background as background
 
 # 덤프 규약 번호. 덤프에 적히는 경로 규칙이 바뀌면 여기와 init 스크립트를 함께 올린다.
 # 도구 버전이 아니라 이 숫자로 판정하므로, 규약이 그대로인 패치에서는 아무도 다시 뜨지 않는다.
@@ -810,7 +811,7 @@ def with_daemons(status_text, lines):
 
 
 def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, env, dmods=(), dstale=(), nojdk="", jdkver="",
-           nosdk="", jdkfrom=""):
+           nosdk="", jdkfrom="", preparing=(), last_runs=()):
     """(응답, 종료 코드). plan 의 판정에 데몬 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
     하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
     종료 0 준비됨(데몬까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
@@ -858,6 +859,25 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, en
         out["daemonStale"] = stale
         if "dump" not in missing:
             missing.append("dump")
+    running = {p.get("command") for p in preparing}
+    held = [m for m in missing if (m == "toolchain" and "setup" in running) or (m == "dump" and "warmup" in running)]
+    if held or ("warmup" in running and not hosted):
+        at = missing.index(held[0]) if held else len(missing)
+        missing = [m for m in missing if m not in held]
+        missing.insert(at, "preparing")
+        out["preparing"] = list(preparing)
+    if "dump" in held:
+        for k in ("need", "choose", "hint"):
+            out.pop(k, None)
+        rc = 1 if rc == 2 else rc
+    left = [r for r in last_runs if r.get("command") == "warmup" and r.get("command") not in running
+            and isinstance(r.get("nextCall"), dict) and r["nextCall"].get("choose")]
+    if left and not hosted and "dump" not in missing and "error" not in out:
+        missing.insert(missing.index("daemon") if "daemon" in missing else len(missing), "dump")
+    last = next((r for r in last_runs if r.get("command") not in running
+                 and ("toolchain" if r.get("command") == "setup" else "dump") in missing), None)
+    if last:
+        out["lastRun"] = last
     if blocked:
         missing.append("network")       # 데몬은 있다. 이 셸이 못 닿는 것이다 — start 가 아니라 셸을 바꿔야 한다
         out["networkBlocked"] = True
@@ -876,6 +896,9 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, en
     plan_next = out.pop("nextCall", None)
     out.pop("thenCall", None)
     dump_next = plan_next if not stale or (plan_next or {}).get("tool") == "warmup" else warmup_cmd(file, out)
+    chosen = (last or {}).get("nextCall")
+    if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
+        dump_next = chosen
     if "network" in missing:
         out["nextCall"] = call("show", target=file, note="in a shell with network access")
     elif runtime:
@@ -884,16 +907,20 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, en
         out["nextCall"] = call("setup", project=out.get("repo"))
         if "dump" in missing and dump_next:
             out["thenCall"] = dump_next
+        elif file:
+            out["thenCall"] = call("show", target=file)
     elif "dump" in missing:
         if dump_next:
             out["nextCall"] = dump_next
+    elif "preparing" in missing:
+        out["nextCall"] = call("show", target=file)
     elif "daemon" in missing:
-        if plan_next:
-            out["nextCall"] = plan_next
-        # 판올림 뒤 첫 start 는 실행 파일을 굽느라 Gradle 을 부른다 — 샌드박스 안에서 치면 needsEscalation 으로 한 번 헛돈다.
-        # 여기서 미리 알려 처음부터 권한 상승으로 치게 한다(모델 호출 하나).
         if unbaked and env.get("CODEX_SANDBOX") == "seatbelt":
             out["startNeedsEscalation"] = True
+            if plan_next:
+                out["nextCall"] = plan_next
+        elif plan_next:
+            out["nextCall"] = call("show", target=file)
     else:
         out["nextCall"] = call("show", target=file)
     with_ask(out, missing, env.get("HOME") or os.path.expanduser("~"))
@@ -1159,14 +1186,6 @@ def warmup_daemons(lines, module, variant, root):
     return stop, others
 
 
-def prepare_request(result):
-    for key in ("nextCall", "thenCall"):
-        slot = result.get(key)
-        if isinstance(slot, dict) and slot.get("tool") == "warmup":
-            slot["arguments"]["show"] = True
-    return drawn(result)
-
-
 def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stopped="", others="", repo=""):
     with open(out, encoding="utf-8") as f:
         d = json.load(f)
@@ -1268,10 +1287,12 @@ def previews_of(d, name, rc):
     return dict({"ok": False, "message": msg, "of": of}, **lists), 1
 
 
-def autostart(h):
-    """show 가 데몬을 스스로 띄울 start 인자, 아니면 None. 빠진 것이 데몬 하나뿐일 때만이다 — 툴체인 · 덤프 · 고를 것은
-    승인이나 사람의 답이 들어 응답의 ask 로 묻는다. 샌드박스에서 굽기가 권한 상승을 부를 때도 띄우지 않는다."""
-    if not isinstance(h, dict) or h.get("missing") != ["daemon"] or h.get("startNeedsEscalation") or not h.get("classpath"):
+def autostart(h, runs="", file=""):
+    if not isinstance(h, dict) or h.get("startNeedsEscalation"):
+        return None
+    if h.get("missing") == ["dump", "daemon"] and runs and not h.get("dumpOutdated") and not h.get("daemonStale"):
+        return background.handoff(runs, file) or None
+    if h.get("missing") != ["daemon"] or not h.get("classpath"):
         return None
     args = ["--classpath", h["classpath"]]
     if h.get("resourcesFrom"):
@@ -1311,6 +1332,8 @@ PATH_VALUES = ("project", "out")
 
 
 def call(tool, choose=None, options=None, note=None, **arguments):
+    if tool in ("setup", "warmup"):
+        arguments["background"] = True
     slot = {"tool": tool, "arguments": {k: v for k, v in arguments.items() if v not in (None, "", False, [])}}
     if choose:
         slot["choose"] = choose
@@ -1422,14 +1445,19 @@ def main(argv):
         print(m)
     elif cmd == "plan":                      # <repo> <module> <variant> <파일> <toolchain> <gradle jdk> <projects>
         _emit(*plan(a[0], a[1], a[2], a[3], a[4] == "true", a[5], a[6]))
-    elif cmd == "doctor":                    # <plan 응답> <plan 종료 코드> <alive> <viewer> <파일> <데몬 status> <blocked> <막힘 문구> <unbaked> <쓸 수 없는 JDK|""> <찾은 주 버전|""> <없는 SDK|""> [JDK 출처]
+    elif cmd == "doctor":
         try:
             out = json.loads(a[0])
         except ValueError:
             out = {"ok": False, "error": a[0].strip()}
         dmod, dmods, _ = daemon_status(a[5])
+        prevue = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), ".prevue")
+        project = a[13] if len(a) > 13 else ""
+        records = [os.path.join(prevue, "setup-preparing.json")] + ([os.path.join(project, "preparing.json")] if project else [])
+        runs = [os.path.join(prevue, "setup-runs.jsonl")] + ([os.path.join(project, "warmup-runs.jsonl")] if project else [])
+        last_runs = [r for r in (background.last_run(x, a[4]) for x in runs) if r]
         _emit(*doctor(out, int(a[1]), a[2] == "true", a[3], a[4], dmod, a[6] == "true", a[7], a[8] == "true", os.environ, dmods,
-                      restart_stale(a[5]), a[9], a[10], a[11], a[12] if len(a) > 12 else ""))
+                      restart_stale(a[5]), a[9], a[10], a[11], a[12] if len(a) > 12 else "", background.preparing(records), last_runs))
     elif cmd == "runtime-missing":           # <쓸 수 없는 JDK|""> <찾은 주 버전|""> <없는 SDK|""> [JDK 출처] — start 가 데몬을 띄우기 전에 멈출 때
         _emit(runtime_missing(a[0], a[1], a[2], a[3] if len(a) > 3 else ""))
     elif cmd == "hosts":                     # <데몬 status> <모듈> [변형] — 종료 0 이 데몬이 그린다 · 1 다른 앱의 모듈이거나 데몬 없음
@@ -1489,11 +1517,15 @@ def main(argv):
         _emit({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup", "nextCall": warmup_call(a)}, 2)
     elif cmd == "runnable":                  # stdin: 셸이 지은 응답 — next · then 을 이 체크아웃의 prevue 로 · --lang
         _emit(json.load(sys.stdin))
-    elif cmd == "prepare-request":
-        _emit(prepare_request(json.load(sys.stdin)))
+    elif cmd == "preparing-only":
+        try:
+            missing = json.loads(sys.stdin.read()).get("missing") or []
+        except (ValueError, AttributeError):
+            missing = []
+        sys.exit(0 if "preparing" in missing and set(missing) <= {"preparing", "daemon"} else 1)
     elif cmd == "autostart":                 # stdin: doctor 응답 — start 인자를 한 줄에 하나, 띄우지 않을 것이면 종료 1
         try:
-            args = autostart(json.loads(sys.stdin.read()))
+            args = autostart(json.loads(sys.stdin.read()), *a[:2])
         except ValueError:
             args = None
         if not args:

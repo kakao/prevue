@@ -1,4 +1,3 @@
-import copy
 import json
 import os
 from pathlib import Path
@@ -48,7 +47,7 @@ class EvalResponses(Case):
                 response, _ = P.doctor(*repo.plan(module, file, toolchain=scenario != "first-install"),
                                        False, "", file, "", False, "", False, os.environ)
                 for command in ("show", "doctor", "wait"):
-                    expected = P.prepare_request(copy.deepcopy(response)) if command == "show" else response
+                    expected = response
                     actual, code = self.invoke(scenario, command, file)
                     self.assertEqual(code, 3)
                     for key in ("ask", "next", "then", "options", "nextCall", "thenCall"):
@@ -72,6 +71,20 @@ class EvalResponses(Case):
                 self.assertFalse(response["opened"])
                 self.assertEqual(response["preparation"]["module"], ":app")
                 self.assertNotIn("next", response)
+                ready, code = self.invoke(scenario, "show", file)
+                self.assertEqual(code, 0)
+                self.assertTrue(ready["complete"])
+
+    def test_background_preparation_starts_and_show_draws_after_it(self):
+        for scenario in ("unready", "first-install", "choose-app"):
+            with self.subTest(scenario=scenario):
+                file = str(Path(self.tmp.name) / ("bg-" + scenario + ".kt"))
+                if scenario == "first-install":
+                    started, code = self.invoke(scenario, "setup", "--background")
+                    self.assertEqual((code, started["outcome"], started["preparing"][0]["command"]), (0, "Started", "setup"))
+                    self.assertNotIn("nextCall", started)
+                response, code = self.invoke(scenario, "warmup", file, "--background")
+                self.assertEqual((code, response["outcome"], response["nextCall"]), (0, "Started", {"tool": "show", "arguments": {"target": file}}))
                 ready, code = self.invoke(scenario, "show", file)
                 self.assertEqual(code, 0)
                 self.assertTrue(ready["complete"])
