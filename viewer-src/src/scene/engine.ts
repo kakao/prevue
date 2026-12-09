@@ -1,7 +1,6 @@
 import { DEVICES } from "../runtime/devices";
-import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
-import { BELOW_H, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
+import { BELOW_H, FRAME_TOP, dpSel, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
 import { dropDraft, paintBar } from "./dock";
 import { still } from "./still";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
@@ -11,15 +10,13 @@ import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spr
 export function resolve(S: Scene, sel: string): St | null {
   let st: St;
   if (sel === "original") st = { ...S.ORIGINAL };
-  else if (S.PRESETS.some(p => p.sel === sel)) st = { ...S.PRESETS.find(p => p.sel === sel)!, kind: "preset", img: null };
-  else if (/^custom:\d+x\d+$/.test(sel)) { const [w,h] = sel.slice(7).split("x").map(Number); st = { sel, kind: "custom", name: phrase("size.custom"), w, h, img: null }; }
+  else if (/^\d+x\d+$/.test(sel)) { const [w, h] = sel.split("x").map(Number); st = { sel, kind: "dp", w, h, img: null }; }
   else {
-    const [dev, state, ...turns] = sel.split(":"), d = DEVICES[dev];
-    const s = state === "open" || state === "cover" ? d?.[state] : undefined;
-    if (!d || !s) return null;
-    const rot = turns.includes("rot"), right = turns.includes("right");
-    if (s.fixed && (rot || right)) return null;
-    st = { sel, kind: "device", dev, folded: state === "cover", rot, right, ...turnOf(s, rot, right), name: d.name, short: d.short,
+    const [dev, ...flags] = sel.split("-"), d = DEVICES[dev];
+    if (!d || flags.some(f => f !== "folded" && f !== "land" && f !== "right")) return null;
+    const folded = flags.includes("folded"), rot = flags.includes("land"), right = flags.includes("right"), s = d[folded ? "cover" : "open"];
+    if (!s || (s.fixed && (rot || right))) return null;
+    st = { sel, kind: "device", dev, folded, rot, right, ...turnOf(s, rot, right), name: d.name, short: d.short,
       w: rot ? s.h : s.w, h: rot ? s.w : s.h, hinge: s.hinge, img: null };
   }
   if (S.target?.sel === sel) { st.w = S.target.w; st.h = S.target.h; }
@@ -360,15 +357,14 @@ export function animate(S: Scene, ts: number) {
 }
 export function wake(S: Scene) { if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts)); }
 export function request(S: Scene, sel: string) { return Promise.resolve(S.hooks.request(sel)); }
-export const sizeSel = (S: Scene, w: number, h: number) => S.PRESETS.find(x => x.w === w && x.h === h)?.sel || `custom:${w}x${h}`;
 function fitAt(S: Scene, st: St, s: number): Frame {
   const r = room(S, st), [, ph] = padsOf(st), h = st.h * s;
   return { s, w: st.w * s, h, cx: r.cx, y: r.top + ph * s / 2 + Math.max(0, (r.maxH - h - ph * s) / 2) };
 }
 export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
-  const sent = S.draft!, sel = sizeSel(S, to.w, to.h);
+  const sent = S.draft!, sel = dpSel(to.w, to.h);
   if (sel === S.liveSent) return;
-  S.liveSent = S.slSent = sel;
+  S.liveSent = sel;
   request(S, sel).then(ok => {
     const held = S.dragging || S.grip || S.draft !== sent;
     if (ok) { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }

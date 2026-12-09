@@ -1,4 +1,3 @@
-import { phrase } from "../runtime/strings";
 import { createStore } from "../runtime/store";
 import { BADGE_W, CAM_MAX, DOCK_START, FRAME_TOP, Tw, Val, layersOf } from "./calc";
 import type { Axis, Body, DockView, Face, Frame, Layers, Panel, Plain, Rig, SceneHooks, SceneImage, SceneTarget, Shadow, Side, Spin, St, Tr } from "./types";
@@ -19,11 +18,11 @@ const camsIn = (el: ParentNode) => {
 const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, s: string) => root.querySelector<T>(s)!;
 const maybe = (root: ParentNode, s: string) => root.querySelector<HTMLElement>(s);
 export type Unit = ReturnType<typeof unitOf>;
+export const JUMPS = [{ sel: "original", name: "@Preview" }, { sel: "320x640", name: "320×640" }, { sel: "673x841", name: "673×841" }] as const;
 
 export function createState(root: HTMLElement, hooks: SceneHooks) {
   const $ = <T extends Element = HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
-  const ORIGINAL: Plain = { sel: "original", kind: "original", name: "@Preview", w: 411, h: 891, img: null };
-  const PRESETS = [{ sel: "narrow", name: phrase("size.narrow"), w: 320, h: 640 }, { sel: "foldable", name: phrase("size.foldable"), w: 673, h: 841 }];
+  const ORIGINAL: Plain = { sel: "original", kind: "original", w: 411, h: 891, img: null };
   const images = new Map<string, SceneImage>();
   const clock = { t: 0 };
   const badge = { w: BADGE_W };
@@ -67,7 +66,7 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
     hooks,
     hingeLine: true,
     ORIGINAL,
-    PRESETS,
+    originalKnown: false,
     target: null as SceneTarget | null,
     images,
     foldEaseKey: "",
@@ -111,8 +110,6 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
     liveSent: null as string | null,
     movedAt: 0,
     stillTimer: 0,
-    slFocus: false,
-    slSent: null as string | null,
     enabled: false,
     raf: 0,
     roomSize: "",

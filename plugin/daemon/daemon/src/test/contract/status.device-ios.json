@@ -247,6 +247,7 @@
           "top": "number"
         }
       },
+      "key": "string",
       "kind": "string",
       "landscape": "boolean",
       "name": "string",
@@ -477,6 +478,7 @@
     "work": null,
     "size": {
       "kind": "device",
+      "key": "duo-folded",
       "device": "duo",
       "name": "iPhone Duo",
       "folded": true,

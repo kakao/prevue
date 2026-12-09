@@ -36,13 +36,12 @@ class DeviceInsetInputTest {
         assertEquals(InsetEdges(top = 40.0), mirrored.values.statusBars)
     }
 
-    @Test fun `절대 방향과 이전 가로 옵션은 구분하고 충돌은 거절한다`() {
+    @Test fun `절대 방향은 기기에만 받는다`() {
         for (model in DeviceModel.entries) for (direction in DeviceOrientation.entries) {
-            val device = ScreenSize.parse(null, model.id, false, false, direction.key) as ScreenSize.Device
+            val device = ScreenSize.parse(null, model.id, false, direction.key) as ScreenSize.Device
             assertEquals(direction, device.orientation)
         }
-        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, "s26", false, true, "portrait") }
-        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, null, false, false, "portrait") }
+        assertThrows<IllegalArgumentException> { ScreenSize.parse(null, null, false, "portrait") }
         assertThrows<IllegalArgumentException> { DeviceOrientation.parse("upside-down") }
     }
 }

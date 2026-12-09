@@ -27,6 +27,7 @@ import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.ChromeMark
 import prevue.application.domain.model.DeviceModel
+import prevue.application.domain.model.DeviceOrientation
 import prevue.application.domain.model.InsetEdges
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
@@ -175,7 +176,7 @@ internal abstract class InsetsRenderChecks {
     @Test fun `기기 PNG와 라이브 프레임에 그 기기의 바와 카메라를 굽고 크기는 화면 그대로다`() = runBlocking {
         val postures = listOf(
             ScreenSize.Device(DeviceModel.IPHONE_17), ScreenSize.Device(DeviceModel.IPHONE_DUO), ScreenSize.Device(DeviceModel.PIXEL_9),
-            ScreenSize.Device(DeviceModel.GALAXY_Z_FLIP8, folded = true), ScreenSize.Device(DeviceModel.GALAXY_S26, landscape = true),
+            ScreenSize.Device(DeviceModel.GALAXY_Z_FLIP8, folded = true), ScreenSize.Device(DeviceModel.GALAXY_S26, orientation = DeviceOrientation.LANDSCAPE_LEFT),
         )
         for (device in postures) {
             val chrome = DeviceChrome.of(device)

@@ -44,7 +44,7 @@ internal fun BrowserState.toJson(): Map<String, Any?> = mapOf(
 )
 
 private fun PostureImage.sizeJson(): Map<String, Any?> =
-    size.toJson() ?: mapOf("kind" to "original", "preset" to size.key, "widthDp" to dp.width, "heightDp" to dp.height)
+    size.toJson() ?: mapOf("kind" to "original", "key" to size.key, "widthDp" to dp.width, "heightDp" to dp.height)
 
 internal fun CardState.toJson(): Map<String, Any?> = mapOf(
     "index" to index, "previewId" to previewId, "label" to label, "title" to title, "args" to args,

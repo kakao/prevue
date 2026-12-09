@@ -31,7 +31,7 @@ export function WithView<T extends object>({ store, value, children }: { store: 
 export function idleDock(view: Partial<DockView> = {}): SceneDock {
   const store = createStore<DockView>({ ...DOCK_START, ...view }), none = () => {};
   return { view: store, setMenu: menu => store.set({ menu }), setOrientMenu: orientMenu => store.set({ orientMenu }),
-    pick: none, orient: none, fold: none, hinge: none, cancelRuler: none, grab: none, drag: none, release: none, step: none, sliderFocus: none, lock: none };
+    pick: none, orient: none, fold: none, hinge: none, cancelRuler: none, grab: none, drag: none, release: none, step: none, lock: none };
 }
 
 export function useLiveScene() {
@@ -43,7 +43,7 @@ export function useLiveScene() {
     root.classList.add('await-live');
     const scene = createResizeScene(root, { request: sel => { const size = scene.sizeOf(sel); if (size) scene.update({ sel, ...size }); return Promise.resolve(true); }, layout() {} });
     const image = { url: pearlCard.imageUrl!, dpW: pearlCard.widthDp!, dpH: pearlCard.heightDp!, edge: 'var(--surface-container)' };
-    scene.setOriginal(image.dpW, image.dpH, image);
+    scene.setOriginal(image.dpW, image.dpH, image, true);
     scene.image('original', image);
     scene.enable(true);
     scene.update({ sel: 'original', w: image.dpW, h: image.dpH }, true);

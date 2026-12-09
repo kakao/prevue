@@ -165,6 +165,7 @@ export type ContractState = {
 "top": number;
 };
 };
+"key": string;
 "kind": string;
 "landscape": boolean;
 "name": string;
@@ -243,6 +244,7 @@ export type ContractState = {
 "top": number;
 };
 };
+"key": string;
 "kind": string;
 "landscape": boolean;
 "name": string;

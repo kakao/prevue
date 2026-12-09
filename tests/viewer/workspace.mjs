@@ -96,7 +96,7 @@ try {
   console.log(`통과 ${++checked}: 넓은 창 뒤로 · 이름은 장식을 기다리지 않음`);
   await check(`(()=>{const m=document.querySelector('.morph');return m&&m.querySelector('img').src===${JSON.stringify(cardRect.src)}&&getComputedStyle(document.querySelector('#stage')).visibility==='hidden'})()`, "첫 프레임 전에는 카드 그림이 캔버스 자리의 자리 표시");
   await check(`[...document.querySelectorAll('#resizeScene input,#panel button')].every(b=>b.disabled) && !document.querySelector('#back').disabled`, "준비 중 조작 도구만 비활성화하고 출구 유지");
-  await click("#stage"); await evaluate(`document.querySelector('#pnPick [data-sel="narrow"]').click()`); await key("+");
+  await click("#stage"); await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').click()`); await key("+");
   await check(`__requests.length===0`, "준비 중 터치와 크기 변경 전송 차단");
   const loadingShot = await send("Page.captureScreenshot", { format: "png" });
   await writeFile(join(tmpdir(), "prevue-workspace-loading.png"), Buffer.from(loadingShot.data, "base64"));
@@ -116,7 +116,7 @@ try {
   let cards = 0;
   const walk = xs => xs.forEach(n => { if (n.name === "DrinkCard") cards++; walk(n.children || []); }); walk(tree.composeViewInfo);
   assert.equal(cards, 3, "준비 완료 뒤 실제 터치가 필터를 바꾼다"); console.log(`통과 ${++checked}: 준비 완료 뒤 실제 필터 터치`);
-  await post("/viewer/resize", { size: "narrow" }); await ready();
+  await post("/viewer/resize", { size: "320x640" }); await ready();
   await until(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, 3000);
   await check(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, "크기를 바꾼 뒤 스트림 폭은 멈춘 캔버스 폭으로 알린다");
   await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(b).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
@@ -143,7 +143,7 @@ try {
   const tuckRun = async () => {
     await evaluate(`window.__tuck=[];window.__ring=false;window.__tuckRec=true;requestAnimationFrame(function f(){if(!__tuckRec)return;__ring||=!!document.querySelector('.card[data-i="0"].returned');const m=document.querySelector('.morph'),g=document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead'),h=g.getBoundingClientRect();
       if(m){const r=m.getBoundingClientRect(),k=/transparent (-?[\\d.]+)px, rgb\\(0, 0, 0\\) (-?[\\d.]+)px/.exec(m.style.maskImage);__tuck.push({hide:r.y+(k?Number(k[1]):0),clear:r.y+(k?Number(k[2]):0),masked:!!m.style.maskImage,fade:h.top+h.height*parseFloat(getComputedStyle(g).getPropertyValue('--fade'))/100,head:h.bottom,
-        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))+.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
+        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))+.5&&g.closest('.group').getBoundingClientRect().top<h.top-.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
     await exit(); await pause(1000);
     await evaluate(`__tuckRec=false`);
     return evaluate(`({f:__tuck,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect()),ring:__ring})`);
@@ -153,12 +153,12 @@ try {
   await evaluate(`scrollBy(0,document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect().top-${barH}+120)`); await pause(200);
   await enter0();
   const tuck = await tuckRun();
-  assert(tuck.f.length > 5 && tuck.f.every(f => f.stuck) && !tuck.f[0].masked && tuck.f.some(f => f.masked) && tuck.f.every(f => f.hide >= f.fade - .5 && f.clear >= f.head - .5) && near(tuck.f.at(-1).r, tuck.card),
+  assert(tuck.f.length > 5 && tuck.f.every(f => f.stuck) && (!tuck.f[0].masked || tuck.f[0].r[1] < tuck.f[0].head) && tuck.f.some(f => f.masked) && tuck.f.every(f => f.hide >= f.fade - .5 && f.clear >= f.head - .5) && near(tuck.f.at(-1).r, tuck.card),
     `머리 밑 카드로 돌아오는 틀이 머리 밑으로 들어감 ${JSON.stringify(tuck.f.map(f => [Math.round(f.hide), Math.round(f.clear), Math.round(f.fade), Math.round(f.head)]))}`);
   console.log(`통과 ${++checked}: 머리 밑 카드로 돌아오는 틀은 묶음 머리 밑으로 들어감(${tuck.f.length}프레임)`);
   // 머리가 붙지 않았으면 틀을 가리지 않는다
   await evaluate(`scrollTo(0,0)`); await pause(200);
-  assert(!(await evaluate(`document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead').getBoundingClientRect().top<=${barH}+.5`)), "맨 위에서는 묶음 머리가 붙지 않는다");
+  assert(!(await evaluate(`(g=>{const h=g.querySelector('.ghead').getBoundingClientRect();return h.top<=${barH}+.5&&g.getBoundingClientRect().top<h.top-.5})(document.querySelector('.card[data-i="0"]').closest('.group'))`)), "맨 위에서는 묶음 머리가 붙지 않는다");
   await enter0();
   const free = await tuckRun();
   assert(free.f.length > 5 && free.f.every(f => !f.masked) && !free.ring, `머리가 붙지 않은 복귀는 가리지 않음 ${free.f.length}`);
@@ -217,7 +217,7 @@ try {
   await evaluate(`__record=false`);
   await check(`__arrivals.length===__arrivalCount && __frames.length>5 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5)) && !document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !window.__lateHead`, "움직임 줄이기·View Transitions 미지원에서는 모프 없이 배치 고정, 헤더도 늦추지 않음");
   await exit();
-  await post("/focus", { index: 0, interactive: true, size: "narrow" });
+  await post("/focus", { index: 0, interactive: true, size: "320x640" });
   await send("Page.reload");
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);

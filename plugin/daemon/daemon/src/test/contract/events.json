@@ -191,11 +191,11 @@
                     "top": "string"
                   }
                 },
+                "key": "string",
                 "kind": "string",
                 "landscape": "string",
                 "name": "string",
                 "orientation": "string",
-                "preset": "string",
                 "widthDp": "string",
                 "widthPx": "string"
               },
@@ -273,6 +273,7 @@
                 "top": "string"
               }
             },
+            "key": "string",
             "kind": "string",
             "landscape": "string",
             "name": "string",
@@ -630,11 +631,11 @@
                     "top": "number"
                   }
                 },
+                "key": "string",
                 "kind": "string",
                 "landscape": "boolean",
                 "name": "string",
                 "orientation": "string",
-                "preset": "string",
                 "widthDp": "number",
                 "widthPx": "number"
               },
@@ -712,6 +713,7 @@
                 "top": "number"
               }
             },
+            "key": "string",
             "kind": "string",
             "landscape": "boolean",
             "name": "string",
