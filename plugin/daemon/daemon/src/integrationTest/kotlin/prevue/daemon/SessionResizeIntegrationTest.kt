@@ -143,7 +143,7 @@ class SessionResizeIntegrationTest {
 
     @Test fun `넓힌 크기의 첫 틱이 이미 새 열 수라 다음 틱은 그림을 바꾸지 않는다`() = runBlocking {
         val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeFirstTick")
-        repeat(12) { attempt ->
+        repeat(60) { attempt ->
             val session = engine.open(base, interactive = true, ownLoader = false)
             try {
                 assertTrue(session.opened.ok, session.opened.message?.text)
