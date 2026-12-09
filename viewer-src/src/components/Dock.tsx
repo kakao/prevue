@@ -154,7 +154,7 @@ function Slider({ dock, axis, label, ticks }: { dock: SceneDock; axis: Axis; lab
 export function SizeSliders({ dock, host }: { dock: SceneDock; host?: HTMLElement }) {
   const { phrase } = useMessages();
   const { element, place } = useHost(host);
-  const shown = useDock(dock, 'sliders'), locked = useDock(dock, 'locked'), jump = useDock(dock, 'jump');
+  const shown = useDock(dock, 'sliders'), locked = useDock(dock, 'locked'), pressed = useDock(dock, 'pressed');
   useLayoutEffect(() => {
     if (!element) return;
     element.hidden = !shown;
@@ -164,7 +164,7 @@ export function SizeSliders({ dock, host }: { dock: SceneDock; host?: HTMLElemen
     <Slider dock={dock} axis="w" label="size.w" ticks={[600, 840]} />
     <Slider dock={dock} axis="h" label="size.h" ticks={[480, 900]} />
     <div className="sl-jump" role="group" aria-label={phrase('size.jump')} onPointerDown={dock.cancelRuler}>
-      {JUMPS.map(j => <button className={j.sel === 'original' ? 'tb-btn' : 'tb-btn mono'} type="button" key={j.sel} data-jump={j.sel} aria-pressed={j.sel === jump}
+      {JUMPS.map(j => <button className={j.sel === 'original' ? 'tb-btn' : 'tb-btn mono'} type="button" key={j.sel} data-jump={j.sel} aria-pressed={pressed.includes(j.sel)}
         data-tip={j.sel === 'original' ? phrase('size.original.tip') : undefined} disabled={locked} onClick={() => dock.pick(j.sel)}>{j.name}</button>)}
     </div>
   </>, slidersHost);

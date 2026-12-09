@@ -66,6 +66,7 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
     hooks,
     hingeLine: true,
     ORIGINAL,
+    originalKnown: false,
     target: null as SceneTarget | null,
     images,
     foldEaseKey: "",

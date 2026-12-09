@@ -133,6 +133,11 @@ try {
   await check(`document.querySelector('#zoomPct').textContent===Math.round(document.querySelector('#stage').getBoundingClientRect().width/320*100)+'%'`, "배율 숫자는 그린 크기(1dp당 px)와 같다");
   await check(`__signals.busy===0 && __signals.liveOff===0`, "크기 변경 중 진행 표시와 LIVE 깜박임 없음");
   await check(`JSON.stringify(__store.st.focus.size)==='{"kind":"dp","key":"320x640","widthDp":320,"heightDp":640}' && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='320x640' && document.querySelector('#pnSum .nm').textContent==='Size' && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "320×640 을 누르면 그 크기 · 그 버튼만 눌림 · 슬라이더 그대로");
+  await evaluate(`window.__toOriginal={hidden:0,blur:0};window.__toOriginalRec=true;(function f(){if(!__toOriginalRec)return;if(document.querySelector('#stage').classList.contains('resize-hidden'))__toOriginal.hidden++;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__toOriginal.blur=Math.max(__toOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
+  await click(`#pnSl [data-jump="original"]`);
+  await until(`__store.st.focus.size?.kind==='dp' && __store.st.focus.size.key!=='320x640'`); await settledRuler(); await pause(300);
+  await check(`(__toOriginalRec=false,__toOriginal.hidden===0 && __toOriginal.blur<1) && __store.st.focus.size.key===Math.round(Number(document.querySelector('#rlW').value))+'x'+Math.round(Number(document.querySelector('#rlH').value)) && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original'`, "dp 에서 @Preview 를 누르면 원본 치수 dp 로 세션을 유지해 흐림 없이 바뀌고 @Preview 가 눌린다");
+  await jump("320x640");
   const sysUi = `(b=>!!b && !b.querySelector('span') && b.getAttribute('aria-label')==='System UI' && b.getAttribute('aria-pressed')===String(__store.st.focus.systemUi.shown) && b.dataset.tip.startsWith('System UI — '+(__store.st.focus.systemUi.shown?'On':'Off')+'\\n') && !document.querySelector('#sysUiCtl').hidden)(document.querySelector('#sysUiBtn'))`;
   await check(sysUi, "비기기의 시스템 UI 토글은 아이콘만 · 켬끔은 눌린 모양 · 이름과 값은 툴팁 · aria-label");
   const sysWas = await evaluate(`__store.st.focus.systemUi.shown`);

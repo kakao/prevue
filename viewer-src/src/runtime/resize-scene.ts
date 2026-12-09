@@ -15,8 +15,8 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
   const onOutside = (e: PointerEvent) => outside(S, e);
   return {
     dock,
-    setOriginal(w,h,img) {
-      Object.assign(S.ORIGINAL,{w,h,img});
+    setOriginal(w,h,img,known) {
+      Object.assign(S.ORIGINAL,{w,h,img}); S.originalKnown = known;
       if (S.target?.sel === "original") Object.assign(S.target,{w,h});
       if (S.cur) paintPick(S);
       if (S.cur?.sel === "original") {
@@ -53,7 +53,7 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     enable(on) {
       S.enabled = on; S.root.hidden = !on;
       if (on) addEventListener("pointerdown", onOutside, true);
-      if (!on) { S.dock.set({ posture: false, sliders: false, jump: null }); document.body.classList.remove("size-sliders"); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
+      if (!on) { S.dock.set({ posture: false, sliders: false, pressed: [] }); document.body.classList.remove("size-sliders"); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
       if (!on) S.roomSize = "";
       if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); }
       else if (!S.raf) S.raf=requestAnimationFrame((ts: number) => animate(S, ts));

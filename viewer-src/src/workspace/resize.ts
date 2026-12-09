@@ -120,7 +120,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, null) };
     const changed = original?.w !== measured.w || original.h !== measured.h;
     original = measured;
-    scene.setOriginal(original.w, original.h, original.img);
+    scene.setOriginal(original.w, original.h, original.img, true);
     return changed;
   }
   function adopt(img: HTMLImageElement, f: Focus, next: string, instant: boolean) {
@@ -147,7 +147,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const originalKnown = !!((base?.w && base?.h) || (d.w && d.h));
       original = { w: base?.w || d.w / k || 411, h: base?.h || d.h / k || 891, img: null };
       root.classList.toggle('measuring', !f.size && !originalKnown);
-      scene.setOriginal(original.w, original.h, null);
+      scene.setOriginal(original.w, original.h, null, originalKnown);
       scene.enable(true);
     }
     const next = sizeKey(f.size);

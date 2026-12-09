@@ -2164,7 +2164,7 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 			h: e.naturalHeight / n,
 			img: F(e, null)
 		}, i = y?.w !== r.w || y.h !== r.h;
-		return y = r, N.setOriginal(y.w, y.h, y.img), i;
+		return y = r, N.setOriginal(y.w, y.h, y.img, !0), i;
 	}
 	function ie(e, t, n, r) {
 		!t.size && (re(e, t) || r) && N.update(ae(t), r), N.image(n, F(e, t.size)), o(e.naturalWidth, e.naturalHeight);
@@ -2187,7 +2187,7 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				w: t?.w || r.w / i || 411,
 				h: t?.h || r.h / i || 891,
 				img: null
-			}, e.classList.toggle("measuring", !a.size && !c), N.setOriginal(y.w, y.h, null), N.enable(!0);
+			}, e.classList.toggle("measuring", !a.size && !c), N.setOriginal(y.w, y.h, null, c), N.enable(!0);
 		}
 		let d = bi(a.size), D = !!m?.inPlace && d !== h && !!a.size && a.size.kind !== "device" && b && a.streamUrl === g, O = !!m && d !== h && !D;
 		if (O && (te(), x = !0, b = !1, r.classList.add("resize-hidden")), D && a.size) {
@@ -5898,7 +5898,7 @@ function Ec({ dock: e, axis: t, label: n, ticks: r }) {
 	});
 }
 function Dc({ dock: e, host: t }) {
-	let { phrase: n } = o(), { element: r, place: i } = a(t), s = $(e, "sliders"), c = $(e, "locked"), l = $(e, "jump");
+	let { phrase: n } = o(), { element: r, place: i } = a(t), s = $(e, "sliders"), c = $(e, "locked"), l = $(e, "pressed");
 	return (0, H.useLayoutEffect)(() => {
 		r && (r.hidden = !s, r.classList.toggle("off", c));
 	}, [
@@ -5927,7 +5927,7 @@ function Dc({ dock: e, host: t }) {
 				className: t.sel === "original" ? "tb-btn" : "tb-btn mono",
 				type: "button",
 				"data-jump": t.sel,
-				"aria-pressed": t.sel === l,
+				"aria-pressed": l.includes(t.sel),
 				"data-tip": t.sel === "original" ? n("size.original.tip") : void 0,
 				disabled: c,
 				onClick: () => e.pick(t.sel),

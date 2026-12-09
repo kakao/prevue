@@ -6,7 +6,7 @@ export type SceneRect = { cx: number; y: number; w: number; h: number; s: number
 export type SceneImage = { url: string; dpW: number; dpH: number; edge: string };
 export type SceneTarget = { sel: string; w: number; h: number };
 export type ResizeScene = {
-  setOriginal(w: number, h: number, img: SceneImage | null): void;
+  setOriginal(w: number, h: number, img: SceneImage | null, known: boolean): void;
   image(sel: string, img: SceneImage): void;
   update(target: SceneTarget, instant?: boolean, inPlace?: boolean): void;
   enable(on: boolean): void;
@@ -22,7 +22,7 @@ export type DockView = {
   menu: boolean; orientMenu: boolean; locked: boolean;
   checked: string; rows: Readonly<Record<string, string>>;
   sumTitle: string;
-  posture: boolean; sliders: boolean; jump: string | null;
+  posture: boolean; sliders: boolean; pressed: readonly string[];
   foldable: boolean; folded: boolean; orientFixed: boolean; orientation: Orientation; hinge: boolean;
   slW: number; slH: number;
 };
