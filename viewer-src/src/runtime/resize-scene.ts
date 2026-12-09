@@ -61,6 +61,7 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     },
     relayout: (force?: boolean) => relayout(S, force),
     moving: () => !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft,
+    drafting: () => !!S.draft,
     clearImages() { S.images.clear(); },
     closeMenu() {
       if (orientationOpen(S)) { setOrientationOpen(S, false); return true; }

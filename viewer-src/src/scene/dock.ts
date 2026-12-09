@@ -2,8 +2,7 @@ import { DEVICES, DEVICE_MENU } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
 import { DP_MAX, DP_MIN, P, clamp, devSel, dims, itemOf, lookOf, openDims, springOf, stepOf } from "./calc";
 import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, sizeSel, wake } from "./engine";
-import { STILL_MS, track } from "./predict";
-import type { Reach } from "./predict";
+import { STILL_MS } from "./still";
 import type { Scene } from "./state";
 import type { Axis, Dev, SceneDock, St } from "./types";
 
@@ -102,22 +101,20 @@ function toCustom(S: Scene, typing = false) {
   }
   S.editing = true; paintPick(S);
 }
-const SLIDER_REACH: Reach = { w: [DP_MIN, DP_MAX], h: [DP_MIN, DP_MAX] };
 const slValue = (S: Scene, axis: Axis) => S.draft ? S.draft[axis] : clamp(Math.round(S.cur![axis]), DP_MIN, DP_MAX);
 function paintSlider(S: Scene) { S.dock.set({ slW: slValue(S, "w"), slH: slValue(S, "h") }); }
 function slide(S: Scene, axis: Axis, v: number) {
   const n = clamp(Math.round(v), DP_MIN, DP_MAX);
   S.draft = { w: slValue(S, "w"), h: slValue(S, "h"), [axis]: n };
-  if (S.dragging) trace(S, SLIDER_REACH);
+  if (S.dragging) trace(S);
   paintSlider(S); wake(S);
 }
-function trace(S: Scene, reach: Reach) {
-  S.reach = reach;
-  S.trail = track(S.trail, { t: performance.now(), ...S.draft! });
+function trace(S: Scene) {
+  S.movedAt = performance.now();
   clearTimeout(S.stillTimer);
   S.stillTimer = window.setTimeout(() => wake(S), STILL_MS + 1);
 }
-function settle(S: Scene) { clearTimeout(S.stillTimer); S.stillTimer = 0; S.trail = []; S.reach = null; }
+function settle(S: Scene) { clearTimeout(S.stillTimer); S.stillTimer = 0; S.movedAt = 0; }
 function commit(S: Scene) {
   if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
@@ -156,7 +153,7 @@ function installGrip(S: Scene, live: () => boolean) {
     const h = clamp(Math.round(g.h + 2 * (e.clientY - g.y) / k), DP_MIN, maxH);
     if (S.draft?.w === w && S.draft.h === h) return;
     S.draft = { w, h };
-    trace(S, { w: [DP_MIN, maxW], h: [DP_MIN, maxH] });
+    trace(S);
     paintSlider(S); wake(S);
   });
   const end = (e: PointerEvent) => {

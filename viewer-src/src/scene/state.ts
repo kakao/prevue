@@ -1,7 +1,6 @@
 import { phrase } from "../runtime/strings";
 import { createStore } from "../runtime/store";
 import { BADGE_W, CAM_MAX, DOCK_START, FRAME_TOP, Tw, Val, layersOf } from "./calc";
-import type { Reach, Sample } from "./predict";
 import type { Axis, Body, DockView, Face, Frame, Layers, Panel, Plain, Rig, SceneHooks, SceneImage, SceneTarget, Shadow, Side, Spin, St, Tr } from "./types";
 
 const faceOf = (el: HTMLElement): Face => ({ el, cam: q(el, ".cam"), cams: camsIn(el), old: q<HTMLImageElement>(el, ".old"), veil: q(el, ".veil"), neu: q<HTMLImageElement>(el, ".neu"), cast: q(el, ".cast"), blurs: [], dark: null });
@@ -110,8 +109,7 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
     grip: null as { x: number; y: number; w: number; h: number; s: number; zoom: number } | null,
     dragScale: null as number | null,
     liveSent: null as string | null,
-    trail: [] as Sample[],
-    reach: null as Reach | null,
+    movedAt: 0,
     stillTimer: 0,
     slFocus: false,
     slSent: null as string | null,

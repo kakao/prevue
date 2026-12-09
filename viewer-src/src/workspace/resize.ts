@@ -32,6 +32,8 @@ function edgeOf(src: CanvasImageSource, w: number, h: number) {
   } catch { return 'var(--surface-container)'; }
 }
 
+const LAND_MS = 300;
+
 export type ResizeController = ReturnType<typeof createResizeController>;
 
 export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame }: {
@@ -48,6 +50,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let stream: string | null = null, loading: string | null = null, epoch = 0;
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
   let preparing = false, arrival: Animation | null = null;
+  let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number } | null = null, watching = 0;
   const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>();
   const requestSize = createResizeQueue(async body => {
     try {
@@ -83,6 +86,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const previous = frameRect;
       frameRect = rect;
       layout(rect, previous);
+      pin();
       transform();
       stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
       root.classList.toggle('await-live', !shown);
@@ -164,7 +168,14 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const following = !!current?.inPlace && next !== key && !!f.size && f.size.kind !== 'device' && shown && f.streamUrl === stream;
     const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
-    if (following && f.size) { const k = f.pxPerDp || 2.625; dimensions(Math.round(f.size.widthDp * k), Math.round(f.size.heightDp * k)); }
+    if (following && f.size) {
+      const k = f.pxPerDp || 2.625;
+      dimensions(Math.round(f.size.widthDp * k), Math.round(f.size.heightDp * k));
+      pictured ??= current?.size ? { w: current.size.widthDp, h: current.size.heightDp } : null;
+      due = { w: f.size.widthDp, h: f.size.heightDp, at: performance.now() };
+    } else if (sized) {
+      pictured = due = null;
+    }
     const previous = current;
     current = f; key = next;
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
@@ -178,6 +189,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       load(p.imageUrl).then(img => { if (active && gen === epoch && current?.postures?.some(x => x.imageUrl === p.imageUrl)) scene.image(sizeKey(p.size), spec(img, p.size)); }).catch(() => {});
     }
     if (original) scene.update(target(f), !previous, following);
+    pin();
     if (relayout && insetOverlayView.get().on) scene.relayout(true);
     if (error) {
       shown = false; loading = stream = null;
@@ -220,6 +232,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (!active && !preview) return;
     epoch++; active = false; preview = key = stream = loading = null; current = null; original = null; shown = pending = false;
     arrival?.cancel(); arrival = null;
+    pictured = due = null; cancelAnimationFrame(watching); watching = 0; stage.classList.remove('pinned');
     prepare(false);
     wrap.append(stage);
     scene.enable(false); decoded.clear(); edges.clear();
@@ -228,6 +241,22 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     document.body.classList.remove('resizing-ui'); wrap.classList.remove('resize-wrap'); stage.classList.remove('resize-hidden');
     shot.onload = null;
     for (const name of ['left', 'top', 'width', 'height', 'border-radius']) stage.style.removeProperty(name);
+  }
+  function landed() {
+    if (!due || !pictured) return true;
+    const got = shot.naturalWidth / shot.naturalHeight, want = due.w / due.h, was = pictured.w / pictured.h;
+    return performance.now() - due.at > LAND_MS || Math.abs(got - want) <= Math.abs(got - was);
+  }
+  function pin() {
+    if (due && landed()) { pictured = { w: due.w, h: due.h }; due = null; }
+    if (!pictured && current?.size) pictured = { w: current.size.widthDp, h: current.size.heightDp };
+    const on = active && shown && !!pictured && !!frameRect && !!current?.inPlace && (scene.drafting() || !!due);
+    stage.classList.toggle('pinned', on);
+    if (on) {
+      stage.style.setProperty('--pin-w', `${pictured!.w * frameRect!.s}px`);
+      stage.style.setProperty('--pin-h', `${pictured!.h * frameRect!.s}px`);
+    }
+    if (due && !watching) watching = requestAnimationFrame(() => { watching = 0; pin(); });
   }
   function transform() {
     if (!frameRect) return;
@@ -242,6 +271,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     relayout: () => { if (active) scene.relayout(); },
     closeMenu: () => scene.closeMenu(),
     pxPerDp: () => active && frameRect ? frameRect.s : null,
-    moving: () => active && (!shown || scene.moving()),
+    moving: () => active && (!shown || scene.moving() || !!due),
   };
 }

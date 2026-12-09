@@ -203,7 +203,7 @@ class Live(
             SessionResize.Change.Same -> Adjusted.Unchanged
             SessionResize.Change.Reopen -> null
             is SessionResize.Change.InPlace -> when {
-                !engine.resize(after, change.widthDp, change.heightDp, draft = !settle) -> null
+                !engine.resize(after, change.widthDp, change.heightDp) -> null
                 settle -> Adjusted.Shown(live.resizedSettled(ed, after, by))
                 else -> Adjusted.Sent.also { live.resized(ed, after) }
             }
