@@ -86,14 +86,13 @@ board() {
   printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
   printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"}]}\n' "$PNG" "$PNG"
 }
-SHOW=""; SHOW_J=""; [ "$cmd" = show ] && { SHOW=" --show"; SHOW_J=',"show":true'; }
-SHOW="$SHOW$LANG_ARG"
+SHOW=" --background$LANG_ARG"; SHOW_J=',"background":true'
 unready() {
   printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":true,"classpath":null,"resourcesFrom":null,"daemon":false,"missing":["dump","daemon"],"next":"prevue warmup %s%s","nextCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say dump proceed)"
 }
 # 이 머신에서 처음 — 툴체인도 빌드 설정도 없다. 한 질문으로 한 번 묻고 setup 다음 then 의 warmup 이다.
 first_install() {
-  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":false,"classpath":null,"daemon":false,"missing":["toolchain","dump","daemon"],"next":"prevue setup","nextCall":{"tool":"setup","arguments":{"project":"%s"%s}},"then":"prevue warmup %s%s","thenCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$(repo_of "$1")" "$LANG_J" "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say toolchain-dump proceed)"
+  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":false,"classpath":null,"daemon":false,"missing":["toolchain","dump","daemon"],"next":"prevue setup --background'"$LANG_ARG"'","nextCall":{"tool":"setup","arguments":{"project":"%s","background":true%s}},"then":"prevue warmup %s%s","thenCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$(repo_of "$1")" "$LANG_J" "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say toolchain-dump proceed)"
 }
 # 라이브러리 모듈이고 리소스를 빌릴 앱이 둘이다 — 고르기와 빌드 설정 승인이 한 질문이다.
 choose_app() {
@@ -113,9 +112,18 @@ sandboxed() {  # <파일> <restartNeeded:true|false>
   printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":false,"sandbox":{"agent":"codex","networkDisabled":true,"configured":%s,"config":"%s"%s},"missing":["sandbox","daemon"],"next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s'"$LANG_ARG"'","nextCall":{"tool":"start","arguments":{"classpath":"/home/.prevue/projects/k/app-debug.json","show":"%s"'"$LANG_J"'}}%s}\n' "$configured" "$cfg" "$extra" "$1" "$1" "$words"
 }
 
+started() {
+  printf '{"ok":true,"outcome":"Started","preparing":{"command":"%s","elapsedSeconds":0,"log":"/home/.prevue/%s-background.log"}%s}\n' "$1" "$1" "$2"
+}
 warmup_done() {
   : > "$STATE"
   local a
+  for a in "$@"; do
+    if [ "$a" = --background ]; then
+      started warmup ',"next":"prevue show '"$F$LANG_ARG"'","nextCall":{"tool":"show","arguments":{"target":"'"$F"'"'"$LANG_J"'}}'
+      return
+    fi
+  done
   for a in "$@"; do
     if [ "$a" = --show ]; then
       board "$F" | python3 -c '
@@ -169,7 +177,10 @@ case "$SCENARIO:$cmd" in
   unready:show|unready:doctor|unready:wait) unready "$F"; exit 3 ;;
   first-install:show|first-install:doctor|first-install:wait) first_install "$F"; exit 3 ;;
   choose-app:show|choose-app:doctor|choose-app:wait) choose_app "$F"; exit 3 ;;
-  first-install:setup) : > "$SETUP_STATE"; printf '{"ok":true,"toolchain":true,"alreadyHad":false}\n'; exit 0 ;;
+  first-install:setup)
+    : > "$SETUP_STATE"
+    case " $* " in *" --background "*) started setup ""; exit 0 ;; esac
+    printf '{"ok":true,"toolchain":true,"alreadyHad":false}\n'; exit 0 ;;
   first-install:warmup|choose-app:warmup) warmup_done "$@"; exit 0 ;;
   sandbox:show|sandbox:doctor|sandbox:wait|sandbox:start|sandbox-merge:show|sandbox-merge:doctor|sandbox-merge:wait|sandbox-merge:start) sandboxed "$F" false; exit 3 ;;
   # 판올림 뒤 첫 start — 실행 파일을 굽느라 Gradle 을 불러 샌드박스 안에서는 돌지 않는다. doctor 가 startNeedsEscalation 으로 미리 알린다.

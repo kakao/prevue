@@ -377,7 +377,7 @@ class Plan(Case):
         r.built(":app", "debug")
         out, rc = r.plan(":app", f)
         self.assertEqual((rc, out["need"], out["classpath"]), (1, "setup", None))
-        self.assertEqual(out["next"], "prevue warmup " + f)
+        self.assertEqual(out["next"], "prevue warmup " + f + " --background")
 
     def test_툴체인이_없으면_준비되지_않았다(self):
         r = self.repo(":app")
@@ -450,7 +450,7 @@ class Plan(Case):
         self.app_dump(r, ":app")
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["need"], out["classpath"]), (1, "setup", None))
-        self.assertEqual(out["next"], "prevue warmup --module :core:ui --resources-from :app --project " + r.root)
+        self.assertEqual(out["next"], "prevue warmup --module :core:ui --resources-from :app --project " + r.root + " --background")
 
     def test_담은_산출물이_사라졌으면_warmup(self):
         # 그 모듈만 clean 했다 — 앱 덤프가 가리키는 jar 가 없으면 첫 렌더가 ClassNotFound 로 죽는다
@@ -585,7 +585,7 @@ class Plan(Case):
         err = P.locate_module(r.root, "", for_warmup=True)[1]
         self.assertEqual(err["choose"], ["module"])
         self.assertEqual((err["ask"], err["options"]), (P.say("choose-module"), err["modules"]))
-        self.assertEqual(err["next"], "prevue warmup --project %s --module <%s>" % (r.root, "|".join(err["modules"])))
+        self.assertEqual(err["next"], "prevue warmup --project %s --module <%s> --background" % (r.root, "|".join(err["modules"])))
 
 
 # ── doctor ──────────────────────────────────────────────────────────────────
@@ -607,7 +607,7 @@ class Doctor(Case):
     def test_리소스가_낡은_데몬이면_다시_뜨라고_묻는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app", dstale=["resources"])
-        self.assertEqual((rc, out["ok"], out["missing"], out["next"]), (1, False, ["dump"], "prevue warmup " + f))
+        self.assertEqual((rc, out["ok"], out["missing"], out["next"]), (1, False, ["dump"], "prevue warmup " + f + " --background"))
         self.assertEqual(out["ask"], P.say("dump-resources") + " " + P.say("proceed"))
 
     def test_앱_데몬이_그리는_모듈도_리소스가_낡으면_제공자와_함께_뜬다(self):
@@ -616,7 +616,7 @@ class Doctor(Case):
         r.built(":core:ui", "debug")
         r.apk(":app", "debug")
         out, _ = self.doctor(r.plan(":core:ui", f), f, alive=True, dmod=":app", dmods=(":core:ui", ":app"), dstale=["resources"])
-        self.assertEqual((out["missing"], out["next"]), (["dump"], "prevue warmup %s --resources-from :app" % f))
+        self.assertEqual((out["missing"], out["next"]), (["dump"], "prevue warmup %s --resources-from :app --background" % f))
 
     def test_빌드_파일이_낡은_데몬은_설정이_바뀌었다고_묻는다(self):
         plan, f = self.ready_plan()
@@ -631,7 +631,7 @@ class Doctor(Case):
     def test_툴체인도_없으면_then_이_다시_뜨기다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor((dict(plan[0], toolchain=False), plan[1]), f, alive=True, dmod=":app", dstale=["resources"])
-        self.assertEqual((out["missing"], out["next"], out["then"]), (["toolchain", "dump"], "prevue setup", "prevue warmup " + f))
+        self.assertEqual((out["missing"], out["next"], out["then"]), (["toolchain", "dump"], "prevue setup --background", "prevue warmup " + f + " --background"))
 
     def test_낡음을_쥔_데몬은_변형이_달라도_warmup_이_내린다(self):
         st = json.dumps({"module": ":app", "modules": [":core:ui", ":app"], "variant": "demoDebug", "root": "/r",
@@ -645,11 +645,10 @@ class Doctor(Case):
         out, rc = self.doctor(plan, f, alive=True, dmod=":app")
         self.assertEqual((rc, out["missing"], out["next"]), (0, [], "prevue show " + f))
 
-    def test_데몬만_없으면_start(self):
+    def test_데몬만_없으면_show(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f)
-        self.assertEqual((rc, out["missing"]), (1, ["daemon"]))
-        self.assertTrue(out["next"].startswith("prevue start "))
+        self.assertEqual((rc, out["missing"], out["next"]), (1, ["daemon"], "prevue show " + f))
 
     def test_java_가_없으면_띄우지_않고_JDK_를_말한다(self):
         plan, f = self.ready_plan()
@@ -771,8 +770,7 @@ class Doctor(Case):
     def test_앱에_없는_모듈은_새_자리에_띄운다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, alive=True, dmod=":feature:x", dmods=(":feature:x", ":demo"))
-        self.assertEqual(out["missing"], ["daemon"])
-        self.assertTrue(out["next"].startswith("prevue start "))
+        self.assertEqual((out["missing"], out["next"]), (["daemon"], "prevue show " + f))
         self.assertNotIn("daemonModule", out)
 
     def test_툴체인과_덤프가_없으면_한_번에(self):
@@ -781,7 +779,7 @@ class Doctor(Case):
         r.built(":app", "debug")
         out, rc = self.doctor(r.plan(":app", f, toolchain=False), f)
         self.assertEqual((rc, out["missing"]), (1, ["toolchain", "dump", "daemon"]))
-        self.assertEqual((out["next"], out["then"]), ("prevue setup", "prevue warmup " + f))
+        self.assertEqual((out["next"], out["then"]), ("prevue setup --background", "prevue warmup " + f + " --background"))
 
     def test_닿지_못하면_셸을_바꾼다(self):
         plan, f = self.ready_plan()
@@ -813,11 +811,13 @@ class Doctor(Case):
     # doctor·setup·warmup 을 거치거나 start 뒤에 show 를 또 쳐야 하면 3회가 된다.
     def test_판올림_뒤에도_첫_프리뷰는_두_번(self):
         plan, f = self.ready_plan()
-        for env in ({"HOME": self.tmp.name}, {"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"}):
-            out, rc = self.doctor(plan, f, unbaked=True, env=env)
-            self.assertEqual((rc, out["missing"]), (1, ["daemon"]))
-            self.assertRegex(out["next"], r"^prevue start .* --show " + re.escape(f) + "$")
-            self.assertNotIn("then", out)
+        out, rc = self.doctor(plan, f, unbaked=True, env={"HOME": self.tmp.name})
+        self.assertEqual((rc, out["missing"], out["next"]), (1, ["daemon"], "prevue show " + f))
+        self.assertNotIn("then", out)
+        out, rc = self.doctor(plan, f, unbaked=True, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
+        self.assertEqual((rc, out["missing"], out["startNeedsEscalation"]), (1, ["daemon"], True))
+        self.assertRegex(out["next"], r"^prevue start .* --show " + re.escape(f) + "$")
+        self.assertNotIn("then", out)
 
     def test_고를_것이_남으면_2(self):
         r = self.repo(":app")
@@ -911,7 +911,7 @@ class Doctor(Case):
         r.apk(":app", "debug")
         r.apk(":wear", "debug")
         out, _ = self.doctor(r.plan(":core:ui", f, toolchain=False), f)
-        self.assertEqual((out["next"], out["options"]), ("prevue setup", [":app", ":wear"]))
+        self.assertEqual((out["next"], out["options"]), ("prevue setup --background", [":app", ":wear"]))
         self.assertEqual(out["ask"], P.say("choose-app") + " " + P.say("toolchain-dump"))
 
     def test_닿지_못하면_전하고_멈춘다(self):
@@ -952,7 +952,7 @@ class Doctor(Case):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, unbaked=True)
         self.assertEqual(P.autostart(out), ["--classpath", out["classpath"]])
-        self.assertIn("prevue start --classpath " + out["classpath"], out["next"])     # 손으로 칠 next 와 같은 인자다
+        self.assertEqual(out["next"], "prevue show " + f)
 
     def test_승인이_드는_것이_남으면_띄우지_않는다(self):
         r = self.repo(":app")
@@ -1135,7 +1135,7 @@ class GradleFailure(Case):
     def test_KMP_모듈을_담은_앱이_여럿이면_고르게_한다(self):
         retry, host, resp = self.kmp(":k9 [debug]; :tb [debug]")
         self.assertEqual((retry, host, resp["need"], resp["choose"]), ("", "", "choose", ["resourcesFrom"]))
-        self.assertEqual(resp["next"], "prevue warmup /r/app/ui/src/commonMain/kotlin/A.kt --resources-from <:k9|:tb>")
+        self.assertEqual(resp["next"], "prevue warmup /r/app/ui/src/commonMain/kotlin/A.kt --resources-from <:k9|:tb> --background")
         self.assertIn("ask", resp)
 
     def test_KMP_모듈의_앱을_사람이_골랐으면_그것을_뜬다(self):
@@ -1175,13 +1175,13 @@ class WarmupResources(Case):
         r.apk(":wear", "debug")
         out = P.warmup_resources(r.root, ":core:ui", "debug", dump, "", "/abs/Screen.kt")[1]
         self.assertEqual((out["ask"], out["options"]), (P.say("choose-app"), [":app", ":wear"]))   # 승인은 이미 받았다
-        self.assertEqual(out["next"], "prevue warmup /abs/Screen.kt --resources-from <:app|:wear>")
+        self.assertEqual(out["next"], "prevue warmup /abs/Screen.kt --resources-from <:app|:wear> --background")
 
     def test_빌드된_APK가_하나도_없으면_include_목록에서_고른다(self):
         r = self.repo(":app", ":wear", ":core:ui")
         out = P.warmup_resources(r.root, ":core:ui", "debug", r.dump(":core:ui", "debug"), "", "/abs/Screen.kt")[1]
         self.assertEqual(out["options"], [":app", ":wear"])
-        self.assertEqual(out["next"], "prevue warmup /abs/Screen.kt --resources-from <:app|:wear>")
+        self.assertEqual(out["next"], "prevue warmup /abs/Screen.kt --resources-from <:app|:wear> --background")
 
     def test_리소스_모듈의_변형은_그_모듈의_것(self):
         r = self.repo(":app", ":core:ui")

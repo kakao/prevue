@@ -30,15 +30,15 @@ class Runnable(unittest.TestCase):
     def test_두_번_거쳐도_한_번만_바뀐다(self):
         once = self.runnable(None, {"nextCall": P.call("warmup", file="/a/B.kt", note="note")})
         self.assertEqual(self.runnable(None, json.loads(json.dumps(once))), once)
-        self.assertEqual(once["next"], shlex.quote(SELF) + " warmup /a/B.kt   # note")
+        self.assertEqual(once["next"], shlex.quote(SELF) + " warmup /a/B.kt --background   # note")
 
 
 
 class SetupRefused(unittest.TestCase):
     def test_받은_덤프_인자를_절대경로로_모두_잇는다(self):
         slot = P.warmup_call(["--module", ":app", "--project", "x", "--variant", "debug", "--out", "o.json"])
-        self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("x"), "variant": "debug", "out": os.path.abspath("o.json")})
-        self.assertEqual(P.shell(slot), "prevue warmup --module :app --project %s --variant debug --out %s"
+        self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("x"), "variant": "debug", "out": os.path.abspath("o.json"), "background": True})
+        self.assertEqual(P.shell(slot), "prevue warmup --module :app --project %s --variant debug --out %s --background"
                          % (shlex.quote(os.path.abspath("x")), shlex.quote(os.path.abspath("o.json"))))
 
     def test_불리언_show_는_파일이_아니라_project_를_남긴다(self):
@@ -95,18 +95,18 @@ class CallerCli(test_lang.CliCase):
         for command in commands:
             self.assertTrue(command.startswith("prevue "), out)
 
-    def test_show_가_되읽은_warmup_도_이_체크아웃의_것이고_show_는_한_번이다(self):
+    def test_show_가_되읽은_warmup_도_이_체크아웃의_것이고_background_는_한_번이다(self):
         out, code = self.run_on(search_path(self.decoy()), "show", self.file)
         self.assertEqual(code, 3, out)
         warmups = [out[k] for k in ("next", "then") if " warmup " in out.get(k, "")]
         self.assertTrue(warmups, out)
         for command in warmups:
             self.assertEqual(self.program(command), SELF, command)
-            self.assertEqual(shlex.split(command).count("--show"), 1, command)
+            self.assertEqual(shlex.split(command).count("--background"), 1, command)
 
     def test_셸이_지은_next_도_이_체크아웃의_것이다(self):
         out, _ = self.run_on(search_path(self.decoy()), "setup", self.file)
-        self.assertEqual(shlex.split(out["next"]), [SELF, "warmup", self.file])
+        self.assertEqual(shlex.split(out["next"]), [SELF, "warmup", self.file, "--background"])
 
 
 if __name__ == "__main__":

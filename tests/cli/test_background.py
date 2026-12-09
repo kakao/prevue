@@ -1,0 +1,200 @@
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
+import prevue_plan as P  # noqa: E402
+import prevue_background as B  # noqa: E402
+import prevue_mcp as M  # noqa: E402
+from test_plan import Repo, fake_jdk, fake_sdk  # noqa: E402
+from test_warmup import FAKE  # noqa: E402
+
+PLUGIN = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
+PREVUE = os.path.join(PLUGIN, "bin", "prevue")
+SLOW = FAKE.replace("import json, os, sys, time\n", """import json, os, sys, time
+time.sleep(float(os.environ.get("FAKE_SLEEP") or 0))
+if os.environ.get("FAKE_BROKEN"):
+    sys.stderr.write("FAILURE: Build failed with an exception.\\n> Could not resolve com.example:lib:1.0\\n"); sys.exit(1)
+""", 1)
+
+
+class Background(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.path.realpath(os.path.join(self.tmp.name, "home"))
+        os.makedirs(self.home)
+        self.repo = Repo(os.path.realpath(self.tmp.name), [":core:ui", ":app"])
+        self.repo.built(":core:ui", "debug", when=time.time())
+        self.repo.built(":app", "debug", when=time.time())
+        self.apk = self.repo.apk(":app", "debug")
+        gradlew = os.path.join(self.repo.root, "gradlew")
+        with open(gradlew, "w") as f:
+            f.write(SLOW)
+        os.chmod(gradlew, 0o755)
+        self.file = self.repo.src(":core:ui")
+        with open(os.path.join(PLUGIN, "daemon", "gradle", "libs.versions.toml")) as f:
+            v = dict(re.findall(r'^(kotlin|layoutlib-data|metro) *= *"([^"]+)"', f.read(), re.M))
+        for rel in (".prevue/toolchain/compiler-" + v["kotlin"], ".prevue/toolchain/layoutlib-" + v["layoutlib-data"],
+                    ".gradle/caches/modules-2/files-2.1/dev.zacsweers.metro/compiler/" + v["metro"]):
+            os.makedirs(os.path.join(self.home, rel))
+        self.jdk = fake_jdk(os.path.join(self.tmp.name, "jdk"), "25.0.2")
+        self.sdk = fake_sdk(os.path.join(self.tmp.name, "sdk"))
+        self.project = os.path.join(self.home, ".prevue", "projects", P.repo_key(self.repo.root))
+        self.record = os.path.join(self.project, "preparing.json")
+        self.runs = os.path.join(self.project, "warmup-runs.jsonl")
+
+    def tearDown(self):
+        B.stop([self.record, os.path.join(self.home, ".prevue", "setup-preparing.json")])
+        self.tmp.cleanup()
+
+    def env(self, **extra):
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("CODEX", "PREVUE_PORT", "PREVUE_PREPARATION", "PREVUE_JDK", "PREVUE_BACKGROUND", "ANTIGRAVITY"))}
+        env.update(HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), GRADLE_USER_HOME=os.path.join(self.home, ".gradle"),
+                   PREVUE_JDK=self.jdk, ANDROID_HOME=self.sdk, NO_OPEN="1", FAKE_LOG=os.path.join(self.tmp.name, "gradle.log"),
+                   FAKE_APKS=json.dumps({":app": self.apk}), PREVUE_PORT_BASE=os.environ["PREVUE_PORT_BASE"])
+        env.update(extra)
+        return env
+
+    def prevue(self, *args, cwd=None, **extra):
+        t0 = time.time()
+        p = subprocess.run([PREVUE, *args], capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
+        lines = p.stdout.strip().splitlines()
+        out = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {"stdout": p.stdout, "stderr": p.stderr}
+        return p.returncode, out, time.time() - t0
+
+    def begin(self, sleep="20", **extra):
+        code, out, took = self.prevue("warmup", self.file, "--resources-from", ":app", "--background", FAKE_SLEEP=sleep, **extra)
+        self.assertEqual((code, out.get("outcome")), (0, "Started"), out)
+        return out, took
+
+    def finished(self, seconds=30):
+        deadline = time.time() + seconds
+        while os.path.exists(self.record):
+            self.assertLess(time.time(), deadline, "the background warmup didn't finish")
+            time.sleep(0.2)
+        with open(self.runs) as f:
+            return json.loads(f.read().strip().splitlines()[-1])
+
+    def test_백그라운드_warmup_은_바로_Started_로_돌아오고_다음은_show_다(self):
+        out, took = self.begin()
+        self.assertLess(took, 5)
+        self.assertEqual(out["nextCall"], {"tool": "show", "arguments": {"target": self.file}})
+        self.assertEqual(out["preparing"]["command"], "warmup")
+        self.assertEqual(out["preparing"]["log"], os.path.join(self.project, "warmup-background.log"))
+        self.assertTrue(os.path.exists(self.record))
+
+    def test_도는_동안_두_번째_warmup_은_백그라운드든_아니든_Preparing_으로_거절한다(self):
+        self.begin()
+        for extra in ((), ("--background",)):
+            code, out, _ = self.prevue("warmup", self.file, *extra)
+            self.assertEqual((code, out["outcome"], out["preparing"]["command"]), (1, "Preparing", "warmup"), out)
+            self.assertEqual(out["nextCall"]["tool"], "show")
+
+    def test_도는_동안_doctor_는_바로_준비_중과_경과_초를_답하고_묻지_않는다(self):
+        self.begin()
+        time.sleep(1.2)
+        code, out, took = self.prevue("doctor", self.file)
+        self.assertLess(took, 5)
+        self.assertEqual((code, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "daemon"], "show"), out)
+        self.assertGreaterEqual(out["preparing"][0]["elapsedSeconds"], 1)
+        self.assertNotIn("ask", out)
+
+    def test_도는_동안_show_는_기다렸다가_아직이면_Preparing_으로_답한다(self):
+        self.begin()
+        code, out, took = self.prevue("show", self.file, "--timeout", "1")
+        self.assertEqual((code, out["outcome"]), (3, "Preparing"), out)
+        self.assertIn("preparing", out["missing"])
+        self.assertNotIn("ask", out)
+        self.assertGreaterEqual(took, 1)
+
+    def test_끝나면_기록을_지우고_요약_한_줄에_start_인자를_남긴다(self):
+        self.begin(sleep="0.5")
+        line = self.finished()
+        self.assertEqual((line["background"], line["command"], line["outcome"], line["exitCode"]), (True, "warmup", "Done", 0))
+        self.assertTrue(os.path.isfile(line["start"]["classpath"]))
+        self.assertEqual(B.handoff(self.runs), ["--classpath", line["start"]["classpath"], "--resources-from", line["start"]["resourcesFrom"]])
+        code, out, _ = self.prevue("doctor", self.file)
+        self.assertEqual((out["missing"], out["nextCall"]["tool"]), (["daemon"], "show"), out)
+        self.assertNotIn("lastRun", out)
+
+    def test_실패하면_다음_doctor_가_lastRun_과_다시_묻는_질문을_싣는다(self):
+        self.begin(sleep="0", FAKE_BROKEN="1")
+        self.assertEqual(self.finished()["outcome"], "Failed")
+        code, out, _ = self.prevue("doctor", self.file)
+        self.assertIn("dump", out["missing"])
+        self.assertEqual((out["lastRun"]["command"], out["lastRun"]["outcome"]), ("warmup", "Failed"))
+        self.assertTrue(out["lastRun"]["error"])
+        with open(out["lastRun"]["log"]) as f:
+            self.assertIn("Could not resolve com.example:lib:1.0", f.read())
+        self.assertIn("ask", out)
+
+    def test_상한을_넘기면_멈추고_TimedOut_을_남긴다(self):
+        self.begin(sleep="30", PREVUE_BACKGROUND_LIMIT="1")
+        self.assertEqual(self.finished(seconds=15)["outcome"], "TimedOut")
+        code, out, _ = self.prevue("doctor", self.file)
+        self.assertEqual(out["lastRun"]["outcome"], "TimedOut")
+
+    def test_프로세스가_죽어_남은_기록은_다음_호출이_치운다(self):
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        os.makedirs(self.project, exist_ok=True)
+        with open(self.record, "w") as f:
+            json.dump({"command": "warmup", "started": time.time(), "pid": gone.pid, "log": "x", "root": PLUGIN}, f)
+        code, out, _ = self.prevue("doctor", self.file)
+        self.assertNotIn("preparing", out["missing"])
+        self.assertFalse(os.path.exists(self.record))
+
+    def test_저장소_stop_은_데몬이_없어도_그_저장소의_warmup_을_멈춘다(self):
+        self.begin()
+        code, out, took = self.prevue("stop", cwd=self.repo.root)
+        self.assertEqual((code, out["stoppedPreparing"]), (0, ["warmup"]), out)
+        self.assertLess(took, 15)
+        self.assertEqual(self.finished(seconds=5)["outcome"], "Stopped")
+
+    def setup_running(self):
+        record = os.path.join(self.home, ".prevue", "setup-preparing.json")
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+        self.addCleanup(lambda: sleeper.poll() is None and os.killpg(sleeper.pid, signal.SIGKILL))
+        with open(record, "w") as f:
+            json.dump({"command": "setup", "started": time.time(), "pid": sleeper.pid, "log": "x", "root": PLUGIN}, f)
+        return record, sleeper
+
+    def test_stop_mine_은_이_체크아웃의_warmup_만_setup_은_all_만_멈춘다(self):
+        record, sleeper = self.setup_running()
+        self.begin()
+        code, out, _ = self.prevue("stop", "--mine")
+        self.assertEqual(out["stoppedPreparing"], ["warmup"], out)
+        self.assertTrue(os.path.exists(record))
+        self.assertIsNone(sleeper.poll())
+        code, out, _ = self.prevue("stop", "--all")
+        self.assertEqual(out["stoppedPreparing"], ["setup"], out)
+        sleeper.wait(10)
+        self.assertFalse(os.path.exists(record))
+
+    def test_도는_동안_두_번째_setup_은_Preparing_으로_거절한다(self):
+        self.setup_running()
+        code, out, _ = self.prevue("setup")
+        self.assertEqual((code, out["outcome"], out["preparing"]["command"]), (1, "Preparing", "setup"), out)
+        self.assertNotIn("nextCall", out)
+
+    def test_MCP_warmup_은_인자_없이도_백그라운드로_바로_돌아온다(self):
+        with mock.patch.dict(os.environ, self.env(FAKE_SLEEP="20"), clear=True):
+            t0 = time.time()
+            result = M.call("warmup", {"file": self.file, "resourcesFrom": ":app"})
+            took = time.time() - t0
+        self.assertFalse(result["isError"], result)
+        self.assertEqual(json.loads(result["content"][0]["text"])["outcome"], "Started")
+        self.assertLess(took, 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

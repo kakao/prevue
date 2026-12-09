@@ -1,0 +1,21 @@
+{
+  "exit": 1,
+  "stdout": {
+    "ok": false,
+    "outcome": "Preparing",
+    "exitCode": 1,
+    "preparing": {
+      "command": "warmup",
+      "elapsedSeconds": "<s>",
+      "log": "<tmp>/home/.prevue/projects/<key>/warmup-background.log"
+    },
+    "error": "warmup is already running in the background — wait for it with show, or stop it with stop",
+    "next": "prevue show <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
+    "nextCall": {
+      "tool": "show",
+      "arguments": {
+        "target": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt"
+      }
+    }
+  }
+}

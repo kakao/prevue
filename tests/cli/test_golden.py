@@ -2,12 +2,16 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
+import sys
+import time
 import unittest
 
 from test_lang import CliCase
 from test_plan import P, installed_path
 from test_seat import DaemonSeat, SlowDaemon
+import prevue_background as B
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugin"
@@ -25,13 +29,15 @@ def contract(name):
 class Golden:
     def normalized(self, value):
         if isinstance(value, dict):
-            return {k: "<jdk>" if k in ("gradleJdk", "gradleJdkFrom") and v else self.normalized(v) for k, v in value.items()}
+            return {k: "<jdk>" if k in ("gradleJdk", "gradleJdkFrom") and v else "<s>" if k == "elapsedSeconds" else self.normalized(v)
+                    for k, v in value.items()}
         if isinstance(value, list):
             return [self.normalized(v) for v in value]
         if isinstance(value, str):
             for real, mark in ((os.path.realpath(self.tmp.name), "<tmp>"), (self.tmp.name, "<tmp>"), (str(PLUGIN), "<plugin>")):
                 value = value.replace(real, mark)
             value = re.sub(r"<tmp>/tmp[^/]+", "<tmp>/<case>", value)
+            value = re.sub(r"/\.prevue/projects/[^/]+/", "/.prevue/projects/<key>/", value)
             return re.sub(r"127\.0\.0\.1:\d+", "127.0.0.1:<port>", value)
         return value
 
@@ -135,7 +141,38 @@ class PrepareGolden(Golden, CliCase):
     def test_setup_에_덤프_인자가_오면_warmup_호출을_싣는다(self):
         out, code = self.run_cli("setup", self.file, "--module", ":app")
         self.check("setup-refused", out, code)
-        self.assertEqual(out["nextCall"], {"tool": "warmup", "arguments": {"file": os.path.abspath(self.file), "module": ":app"}})
+        self.assertEqual(out["nextCall"], {"tool": "warmup", "arguments": {"file": os.path.abspath(self.file), "module": ":app", "background": True}})
+
+    def running(self, command):
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+        self.addCleanup(lambda: sleeper.poll() is None and os.killpg(sleeper.pid, signal.SIGKILL))
+        prevue = os.path.join(self.home, ".prevue")
+        record = os.path.join(prevue, "setup-preparing.json") if command == "setup" else \
+            os.path.join(prevue, "projects", P.repo_key(self.r.root), "preparing.json")
+        os.makedirs(os.path.dirname(record), exist_ok=True)
+        with open(record, "w") as f:
+            json.dump({"command": command, "started": time.time(), "pid": sleeper.pid,
+                       "log": os.path.join(os.path.dirname(record), command + "-background.log"), "root": str(PLUGIN)}, f)
+
+    def test_준비가_도는_동안의_doctor_show_warmup(self):
+        self.running("setup")
+        self.running("warmup")
+        out, code = self.run_cli("doctor", self.file)
+        self.check("doctor-preparing", out, code)
+        self.assertEqual(out["missing"], ["preparing", "daemon"])
+        out, code = self.run_cli("show", self.file, "--timeout", "1")
+        self.check("show-preparing", out, code)
+        self.assertEqual(out["outcome"], "Preparing")
+        out, code = self.run_cli("warmup", self.file)
+        self.check("warmup-preparing", out, code)
+        self.assertEqual(out["outcome"], "Preparing")
+
+    def test_백그라운드_warmup_은_Started_로_돌아온다(self):
+        record = os.path.join(self.home, ".prevue", "projects", P.repo_key(self.r.root), "preparing.json")
+        self.addCleanup(B.stop, [record])
+        out, code = self.run_cli("warmup", self.file, "--background")
+        self.check("warmup-started", out, code)
+        self.assertEqual((out["outcome"], out["nextCall"]["tool"]), ("Started", "show"))
 
     def test_모듈을_못_정하면_고를_칸을_비운다(self):
         self.r = self.repo(":app", ":wear")

@@ -15,11 +15,12 @@
     "classpath": null,
     "gradleJdk": "<jdk>",
     "gradleJdkFrom": "<jdk>",
-    "next": "prevue setup",
+    "next": "prevue setup --background",
     "nextCall": {
       "tool": "setup",
       "arguments": {
-        "project": "<tmp>/<case>/repo"
+        "project": "<tmp>/<case>/repo",
+        "background": true
       }
     },
     "daemon": false,
@@ -28,12 +29,12 @@
       "dump",
       "daemon"
     ],
-    "then": "prevue warmup <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt --show",
+    "then": "prevue warmup <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt --background",
     "thenCall": {
       "tool": "warmup",
       "arguments": {
         "file": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
-        "show": true
+        "background": true
       }
     },
     "ask": "Previewing needs two things the first time: downloading the components (about a minute, once on this computer) and reading this project's build settings (a few minutes, once per module). No project files are changed. Shall I go ahead?"

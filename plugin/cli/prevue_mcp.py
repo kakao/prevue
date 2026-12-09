@@ -14,7 +14,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVUE = os.path.join(ROOT, "bin", "prevue")
 HELP = os.path.join(ROOT, "cli", "help")
 RUN_SECONDS = 120
-LONG_SECONDS = 600
 START_SECONDS = 300
 WAIT_SECONDS = 50
 WAIT_MARGIN = 20
@@ -111,12 +110,13 @@ TOOLS = [
     tool("start", "Start the daemon. Don't assemble it — call it only from a nextCall.",
          {"classpath": PATH, "resourcesFrom": PATH, "show": {"type": "string"}, "noWatch": SWITCH,
           "idle": {"type": "string"}, "noOpen": SWITCH, "project": PROJECT}, ["classpath"]),
-    tool("setup", "Download the toolchain (external network). Needs the person's approval — ask with the ask of a "
-         "doctor or show response first.", {"offline": SWITCH, "project": PROJECT}, open_world=True),
-    tool("warmup", "Run Gradle once in the target repository for a module's classpath dump. Needs the person's approval — ask "
-         "with the ask of a doctor or show response first. " + STOPPED,
+    tool("setup", "Download the toolchain (external network) in the background — answers Started right away. Needs the person's "
+         "approval — ask with the ask of a doctor or show response first. Then call the thenCall of that response.",
+         {"offline": SWITCH, "background": SWITCH, "project": PROJECT}, open_world=True),
+    tool("warmup", "Run Gradle once in the target repository for a module's classpath dump, in the background — answers Started "
+         "right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first. " + STOPPED,
          {"file": PATH, "variant": {"type": "string"}, "resourcesFrom": {"type": "string"}, "module": {"type": "string"},
-          "project": PROJECT, "out": PATH, "show": SWITCH, "noOpen": SWITCH}, open_world=True),
+          "project": PROJECT, "out": PATH, "show": SWITCH, "noOpen": SWITCH, "background": SWITCH}, open_world=True),
     tool("status", "The daemon's state — module, board, tabs, last render, stale (reason and remedy), viewer.",
          {"project": PROJECT}, ["project"], read_only=True),
     tool("log", "The end of the daemon log.", {"lines": {"type": "integer", "minimum": 1, "maximum": 2000}, "project": PROJECT},
@@ -217,6 +217,8 @@ def command(name, arguments):
     params = args.pop("params", {})
     if name in ("wait", "show") and "timeout" not in args:
         args["timeout"] = WAIT_SECONDS
+    if name in ("setup", "warmup"):
+        args["background"] = True
     words = cli_argv({"tool": name, "arguments": {k: v for k, v in args.items() if v is not False}})
     given = [word for key, value in params.items() for word in ("--param", f"{key}={value}")]
     return words[:2] + given + words[2:], where(name, args)
@@ -236,8 +238,6 @@ def where(name, args):
 
 
 def seconds(name, arguments):
-    if name in ("setup", "warmup"):
-        return LONG_SECONDS
     if name == "start":
         return START_SECONDS
     if name in ("wait", "show"):
@@ -311,7 +311,7 @@ def parsed(output):
 def pictures(name, response):
     if response is None or response.get("outcome") == "CompileFailed":
         return []
-    if name in ("show", "start", "warmup", "wait") and isinstance(response.get("cards"), list):
+    if name in ("show", "start", "wait") and isinstance(response.get("cards"), list):
         cards = [c for c in response["cards"] if isinstance(c, dict) and (name != "wait" or c.get("changed") is True)]
         return [c.get("thumb") or c.get("image") for c in cards if c.get("thumb") or c.get("image")][:IMAGES]
     if name in ("touch", "scroll", "type", "render", "focus", "card"):

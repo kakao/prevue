@@ -1,4 +1,10 @@
-prevue setup [--offline]
+prevue setup [--offline] [--background]
+
+--background (what next carries) downloads in a new session and answers right away: outcome Started and preparing (command ·
+elapsedSeconds · log ~/.prevue/setup-background.log). It carries no next — go on with the thenCall of the response that asked
+(warmup, or show when only the toolchain was missing). A second setup while one runs is refused with outcome Preparing (exit 1).
+When it ends it leaves one background line in ~/.prevue/setup-runs.jsonl — a failure shows up as lastRun in doctor and show.
+Only prevue stop --all stops it (other repositories may be waiting on the same download).
 
 Downloads and assembles the toolchain (renderer · layoutlib · Kotlin compiler). Once per machine. Needs the user's approval — the question to put is the ask in the doctor response.
 --offline builds only from what was already downloaded (start does the build after a plugin update itself). With a file or --variant it doesn't run and

@@ -122,7 +122,12 @@ class NextCallTest(unittest.TestCase):
         for tool in M.TOOLS:
             self.assertEqual("lang" in tool["inputSchema"]["properties"], tool["name"] != "help", tool["name"])
         self.assertEqual(M.command("doctor", {"file": file, "lang": "ko"})[0], ["doctor", file, "--lang", "ko"])
-        self.assertEqual(M.command("setup", {"project": self.tmp, "lang": "ko"})[0], ["setup", "--lang", "ko"])
+        self.assertEqual(M.command("setup", {"project": self.tmp, "lang": "ko"})[0], ["setup", "--background", "--lang", "ko"])
+
+    def test_setup_and_warmup_always_run_in_the_background(self):
+        file = os.path.join(self.tmp, "A.kt")
+        self.assertEqual(M.command("warmup", {"file": file, "background": False})[0], ["warmup", file, "--background"])
+        self.assertEqual(M.command("setup", {"offline": True})[0], ["setup", "--offline", "--background"])
 
     def test_focus_false_switches_mean_the_other_way(self):
         self.assertEqual(M.command("focus", {"index": 0, "on": False, "project": self.tmp})[0], ["focus", "0", "--off"])
@@ -196,7 +201,7 @@ class ErrorRuleTest(unittest.TestCase):
     def test_limits(self):
         run = Recorder(Ran("{}"))
         file = os.path.join(self.project, "A.kt")
-        for name, arguments, seconds in (("setup", {}, 600), ("warmup", {"file": file}, 600), ("wait", {"files": [file]}, 70),
+        for name, arguments, seconds in (("setup", {}, 120), ("warmup", {"file": file}, 120), ("wait", {"files": [file]}, 70),
                                          ("show", {"target": file}, 120), ("show", {"target": file, "timeout": 110}, 130),
                                          ("start", {"classpath": file}, 300), ("board", {"project": self.project}, 120)):
             M.call(name, arguments, run=run)

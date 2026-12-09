@@ -10,9 +10,13 @@ What is missing to draw this file. missing lists everything missing in order, an
   toolchain  the renderer · compiler aren't on this machine — prevue setup (external network, user's approval)
   dump       this module's build settings (classpath) are missing or stale (why — e.g. a build file changed after the dump) — prevue warmup (Gradle once, user's approval).
              Also here when the daemon drawing this file holds what was there before resources · build files changed (daemonStale: resources · build-files)
+  preparing  a background setup · warmup is still running in place of toolchain · dump (preparing: command · elapsedSeconds · log) — next is
+             show, which waits for it
   network    the daemon is alive but this shell can't reach it (networkBlocked) — don't run start
   daemon     only the daemon is missing — prevue show <file> starts it itself (if startNeedsEscalation, run next's prevue start … with escalation)
 need:"choose" means something is left to choose (choose: variant · resourcesFrom · module).
+lastRun is the last background setup · warmup when it failed, left a choice or was stopped and its toolchain · dump is still missing —
+outcome · error · log, and ask · options when something is left to choose (next is then that choice).
 
 The response carries what to say to the person — written for the person; pass it on in the person's language without changing its meaning or adding to it.
   ask      the question to put. It folds approval and choosing into one question. If approved, run next → then, up to the last response's next (start … --show). If declined, stop

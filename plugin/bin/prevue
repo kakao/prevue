@@ -186,6 +186,23 @@ jstr() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1],ensure_ascii=
 # 무엇이 있는지 보고 무엇을 할지 정하는 일(모듈 · 변형 · 덤프 · 리소스 제공자 · doctor · Gradle 오류)은 전부 prevue_plan.py 가 한다.
 # 여기는 인자를 모아 넘기고, 자리 계산·curl·Gradle 실행만 한다 — 판정이 두 곳이면 서로 다른 답을 낸다.
 PLAN_PY="$ROOT/cli/prevue_plan.py"
+BG_PY="$ROOT/cli/prevue_background.py"
+SETUP_RECORD="$HOME/.prevue/setup-preparing.json"
+warmup_record() { printf '%s/.prevue/projects/%s/preparing.json' "$HOME" "$(repo_key "$1")"; }
+prep_field() { [ -n "${PREP:-}" ] && [ "$PREP" != "[]" ] && printf ',"stoppedPreparing":%s' "$PREP"; }
+in_background() {
+  local command="$1" record="$2" log="$3" runs="$4" file="$5" out rc
+  shift 5
+  [ "${PREVUE_BACKGROUND_CHILD:-}" = "$record" ] && return 0
+  if [ "${BACKGROUND:-0}" = 1 ]; then
+    out="$(python3 "$BG_PY" start "$record" "$log" "$runs" "$command" "$ROOT" "$file" -- "$ROOT/bin/prevue" "$@")"; rc=$?
+  else
+    out="$(python3 "$BG_PY" refuse "$record" "$file")" && return 0
+    rc=1
+  fi
+  printf '%s' "$out" | python3 "$PLAN_PY" runnable
+  exit "$rc"
+}
 
 # 경로는 dirname · basename · tr 을 띄우지 않고 셸 문자열로 자른다 — 저장소를 찾아 올라가는 한 단계마다 4ms 라
 # 깊은 소스 파일 하나에 60ms, warmup 한 번에 0.1초를 넘었다(실측).
@@ -480,6 +497,8 @@ try: d = json.loads(raw)
 except ValueError: sys.stdout.write(raw); sys.exit(0)
 if d.get("missing") == ["daemon"]:
     d = {k: d[k] for k in ("ok", "missing", "next", "nextCall", "startNeedsEscalation", "viewer") if k in d}
+if "preparing" in (d.get("missing") or []):
+    d["outcome"] = "Preparing"
 print(json.dumps(d, ensure_ascii=False))
 '
 # start --show 의 준비 판정. status 를 읽어 다 그려졌으면 prevue wait 와 같은 모양을 찍고 0, 아니면 1.
@@ -554,7 +573,8 @@ doctor_json() {  # <파일>
   fi
   local unbaked=false; baked || unbaked=true
   local nojdk="" nosdk=""; have_java || nojdk="$JDK"; have_sdk || nosdk="$SDK"
-  python3 "$PLAN_PY" doctor "$plan" "$rc" "$alive" "$viewer" "$file" "$dst" "$blocked" "$NET_BLOCKED_MSG" "$unbaked" "$nojdk" "$JDK_FOUND" "$nosdk" "$JDK_FROM"
+  python3 "$PLAN_PY" doctor "$plan" "$rc" "$alive" "$viewer" "$file" "$dst" "$blocked" "$NET_BLOCKED_MSG" "$unbaked" "$nojdk" "$JDK_FOUND" "$nosdk" "$JDK_FROM" \
+    "${key:+$HOME/.prevue/projects/$key}"
 }
 
 # show 가 이 파일을 그릴 데몬을 못 찾았을 때. 빠진 것이 데몬 하나뿐이면 next 의 start 를 여기서 치고 show 를 한 번 다시 부른다 —
@@ -563,9 +583,17 @@ doctor_json() {  # <파일>
 show_unready() {  # <파일> — 돌아오지 않는다
   local h start=() line out rc
   if [ -n "${PREVUE_START_ANSWER:-}" ]; then printf '%s\n' "$PREVUE_START_ANSWER"; exit "${PREVUE_START_CODE:-3}"; fi
-  h="$(doctor_json "$1" | python3 "$PLAN_PY" prepare-request)"
+  h="$(doctor_json "$1")"
+  SHOW_RECORD="$(warmup_record "$(repo_root "$1")")"
+  if printf '%s' "$h" | python3 "$PLAN_PY" preparing-only; then
+    python3 "$BG_PY" wait "${TMO:-30}" "$SETUP_RECORD" "$SHOW_RECORD"
+    h="$(doctor_json "$1")"
+  fi
   if [ -z "${PREVUE_AUTOSTARTED:-}" ]; then
     while IFS= read -r line; do start+=("$line"); done < <(printf '%s' "$h" | python3 "$PLAN_PY" autostart)
+    if [ ${#start[@]} = 0 ] && printf '%s' "$h" | grep -q '"dump"'; then
+      while IFS= read -r line; do start+=("$line"); done < <(python3 "$BG_PY" handoff "${SHOW_RECORD%/*}/warmup-runs.jsonl")
+    fi
     if [ ${#start[@]} -gt 0 ]; then
       out="$("$ROOT/bin/prevue" start "${start[@]}" --show "$1")"; rc=$?
       # 브라우저를 못 열었으면(샌드박스) 그 사실은 start 의 답에만 있다 — 버리면 에이전트가 "열렸다"고 말하고 사람은 빈 화면을 본다
@@ -696,6 +724,7 @@ if [ "${RESOLVE_SEAT:-0}" = 1 ]; then
         C="$(repo_key "$R")"; S="$(seat_of "$C")" && [ -n "$(daemon_key "$S")" ] && KEY="$C"
         # previews --of 는 찾을 색인이 저장소마다 다르다 — 그 저장소에 데몬이 없을 때 남의 데몬에게 물으면 틀린 답을 낸다.
         [ -z "$KEY" ] && [ "$cmd" = previews ] && KEY="$C"
+        [ -z "$KEY" ] && [ "$cmd" = stop ] && [ -e "$HOME/.prevue/projects/$C/preparing.json" ] && KEY="$C"
       fi
       if [ -n "$KEY" ]; then
         # 같은 저장소에도 앱마다 데몬이 따로다 — 인자가 가리킨 모듈을 그리는 데몬, 없으면 새 자리(D-50).
@@ -755,15 +784,18 @@ case "$cmd" in
   setup)
     # 툴체인만 받는다. 덤프 인자가 붙어 오면 돌리지 않고 warmup 으로 보낸다 — 외부망 435MB 와
     # 대상 저장소의 Gradle 은 다른 승인이라 한 명령이 인자 유무로 둘을 갈아타게 두지 않는다.
-    OFFLINE=0; [ "${1:-}" = --offline ] && { OFFLINE=1; shift; }
-    if [ $# -gt 0 ]; then
-      python3 "$PLAN_PY" setup-refused "$@"
+    OFFLINE=0; BACKGROUND=0; REST=()
+    for a in "$@"; do case "$a" in --offline) OFFLINE=1;; --background) BACKGROUND=1;; *) REST+=("$a");; esac; done
+    if [ ${#REST[@]} -gt 0 ]; then
+      python3 "$PLAN_PY" setup-refused "${REST[@]}"
       exit 2
     fi
     HAD=false; baked && HAD=true
     # 래퍼는 JAVA_HOME 을 따른다. 데몬이 쓰는 JDK(21+)를 준다 — 셸의 JAVA_HOME 이 17 인 것이 AGP 세계의 기본값인데, Metro 의 Gradle 플러그인은 Gradle 자체가 21+ 여야 풀린다.
     require_java
     export JAVA_HOME="$JDK"
+    AGAIN=(setup); [ "$OFFLINE" = 1 ] && AGAIN+=(--offline)
+    in_background setup "$SETUP_RECORD" "$HOME/.prevue/setup-background.log" "$HOME/.prevue/setup-runs.jsonl" "" "${AGAIN[@]}"
     BAKE_RC=0
     if [ "$OFFLINE" = 1 ]; then
       bake_offline || BAKE_RC=$?
@@ -778,7 +810,9 @@ case "$cmd" in
     echo "{\"ok\":true,\"toolchain\":true,\"alreadyHad\":$HAD}"
     ;;
   warmup)
-    if [ -z "${PREVUE_PREPARATION:-}" ]; then
+    BACKGROUND=0; AGAIN=(warmup)
+    for arg in "$@"; do case "$arg" in --background) BACKGROUND=1;; --show) ;; *) AGAIN+=("$arg");; esac; done
+    if [ -z "${PREVUE_PREPARATION:-}" ] && [ "$BACKGROUND" = 0 ]; then
       for arg in "$@"; do
         if [ "$arg" = --show ]; then exec python3 "$ROOT/cli/prevue_prepare.py" run warmup "$PORT" "$@"; fi
       done
@@ -792,6 +826,7 @@ case "$cmd" in
       --resources-from) RESFROM="$2"; shift 2;;
       --out) OUT="$2"; shift 2;;
       --no-open) NO_OPEN=1; shift;;
+      --background|--show) shift;;
       -*) usage;;
       *) FILE="$(abspath "$1" 2>/dev/null)" || { echo "{\"ok\":false,\"error\":\"No such file: $1\"}"; exit 2; }; shift;;
     esac; done
@@ -817,6 +852,8 @@ case "$cmd" in
     { IFS= read -r VARIANT; IFS= read -r VARIANT_BY; IFS= read -r GRADLE_JDK; IFS= read -r GRADLE_JDK_FROM; IFS= read -r RESV1
       IFS= read -r HOST; IFS= read -r HOSTV; } <<< "$TARGET"
     VARIANT_GIVEN=0; [ "$VARIANT_BY" = given ] && VARIANT_GIVEN=1
+    PREP_RECORD="$(warmup_record "$ROOTDIR")"
+    in_background warmup "$PREP_RECORD" "${PREP_RECORD%/*}/warmup-background.log" "${PREP_RECORD%/*}/warmup-runs.jsonl" "$FILE" "${AGAIN[@]}"
     echo "prevue: Gradle JDK = ${GRADLE_JDK:-<none>} ($GRADLE_JDK_FROM)" >&2
 
     # Gradle 호출마다 회차 기록 한 줄 — 벽시계와 init 스크립트의 단계 시각(기동 · settings · 설정 · 그래프 · 실행)과 태스크 결과 수.
@@ -1301,6 +1338,8 @@ PY
   stop)
     if [ "${1:-}" = "--all" ] || [ "${1:-}" = "--mine" ]; then
       python3 "$ROOT/cli/prevue_prepare.py" stop
+      if [ "$1" = --all ]; then PREP="$(python3 "$BG_PY" stop "$SETUP_RECORD" "$HOME"/.prevue/projects/*/preparing.json)"
+      else PREP="$(python3 "$BG_PY" stop --root "$ROOT" "$HOME"/.prevue/projects/*/preparing.json)"; fi
       # --mine 은 이 체크아웃이 띄운 데몬만이다 — 워크트리를 치울 때 다른 워크트리의 데몬은 그대로 둔다.
       MINE="$( [ "$1" = "--mine" ] && for lp in $(live_daemons | cut -f1); do printf '%s\t%s\n' "$lp" "$(daemon_status "$lp")"; done \
         | python3 "$PLAN_PY" own "$ROOT" --any-version | cut -f1 )"
@@ -1324,13 +1363,14 @@ EOF
 $SENT
 EOF
       if [ -n "$FAILED" ]; then
-        echo "{\"ok\":false,\"stopped\":$N,\"daemons\":[$LIST],\"failed\":[$FAILED],\"error\":\"Couldn't stop the daemons in failed — they're still running\"}"; exit 1
+        echo "{\"ok\":false,\"stopped\":$N,\"daemons\":[$LIST]$(prep_field),\"failed\":[$FAILED],\"error\":\"Couldn't stop the daemons in failed — they're still running\"}"; exit 1
       fi
-      echo "{\"ok\":true,\"stopped\":$N,\"daemons\":[$LIST]}"
+      echo "{\"ok\":true,\"stopped\":$N,\"daemons\":[$LIST]$(prep_field)}"
     else
       # 앱마다 데몬이 따로라(D-50) 저장소를 가리키면 그 저장소의 데몬을 전부 내린다. 저장소를 못 정했으면 고른 자리 하나다.
+      PREP="[]"; [ -n "${KEY:-}" ] && PREP="$(python3 "$BG_PY" stop "$HOME/.prevue/projects/$KEY/preparing.json")"
       PORTS="$PORT"; [ -n "${KEY:-}" ] && PORTS="$(any_repo_daemons "$KEY" | python3 "$PLAN_PY" own "$ROOT" --any-version | sed '/^$/d' | cut -f1 | tr '\n' ' ')"
-      [ -n "${PORTS// /}" ] || PORTS="$PORT"
+      [ -n "${PORTS// /}" ] || { [ "$PREP" = "[]" ] && PORTS="$PORT"; }
       SENT=""
       for lp in $PORTS; do use_port "$lp"; post /shutdown '{}' >/dev/null; SENT="$SENT$lp $? "; done
       DOWN=""; FAILED=""
@@ -1340,9 +1380,9 @@ EOF
         shift 2
       done
       if [ -n "$FAILED" ]; then
-        echo "{\"ok\":false,\"ports\":[$DOWN],\"failed\":[$FAILED],\"error\":\"Couldn't stop the daemons in failed — they're still running\"}"; exit 1
+        echo "{\"ok\":false,\"ports\":[$DOWN]$(prep_field),\"failed\":[$FAILED],\"error\":\"Couldn't stop the daemons in failed — they're still running\"}"; exit 1
       fi
-      echo "{\"ok\":true,\"ports\":[$DOWN]}"
+      echo "{\"ok\":true,\"ports\":[$DOWN]$(prep_field)}"
     fi ;;
   *) usage ;;
 esac
