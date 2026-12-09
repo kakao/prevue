@@ -5093,7 +5093,7 @@ function Vs({ room: e, shot: t, card: n, space: r }) {
 	let i = t.left + t.width + r.gap;
 	return {
 		left: i + n.width <= e.right - r.edge ? i : Math.max(e.left + r.edge, t.left - r.gap - n.width),
-		top: Math.max(r.edge, t.top)
+		top: Math.max(r.edge, Math.min(t.top, e.bottom - r.edge - n.height))
 	};
 }
 var Hs = (e, t) => parseFloat(getComputedStyle(e).getPropertyValue(t)) || 0, Us = (e) => {
@@ -5125,10 +5125,11 @@ function Ws({ host: e, shot: t, leaving: n = !1, onLeft: r, children: i }) {
 		}, i = 0, o = "", s = () => {
 			let a = t(), c = e.getBoundingClientRect(), l = "hidden";
 			if (a && a.width) {
-				let t = Us("rail"), i = Vs({
+				let t = Us("rail"), i = Us("panel"), o = i && i.top > innerHeight / 2 ? i.top : Infinity, s = Vs({
 					room: {
 						left: Math.max(0, (t?.right ?? 0) - c.left),
-						right: Math.min(e.clientWidth, innerWidth - c.left)
+						right: Math.min(e.clientWidth, innerWidth - c.left),
+						bottom: o - c.top
 					},
 					shot: {
 						left: a.left - c.left,
@@ -5136,10 +5137,13 @@ function Ws({ host: e, shot: t, leaving: n = !1, onLeft: r, children: i }) {
 						width: a.width,
 						height: a.height
 					},
-					card: { width: n.offsetWidth },
+					card: {
+						width: n.offsetWidth,
+						height: n.offsetHeight
+					},
 					space: r
 				});
-				l = `${Math.round(i.left)},${Math.round(i.top)},${i.left < a.left - c.left ? "left" : "right"}`;
+				l = `${Math.round(s.left)},${Math.round(s.top)},${s.left < a.left - c.left ? "left" : "right"}`;
 			}
 			if (l !== o) {
 				if (o = l, l === "hidden") n.style.visibility = "hidden";

@@ -5,18 +5,11 @@ import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
 import { pointView, type CardBox, type CardModifier, type CardOrigin, type CardPreview, type CardRow, type CardTree, type PointCardData, type PointNode, type PointSay } from '../workspace/view';
 
-// 가리킨 결과(FR-20 · D-162) — 그림 밖 옆에 뜬 카드가 이름 · 출처 · 파일:라인 · 크기 · 위아래 노드 · Modifier 체인을 말하고,
-// 트리 줄로 다시 가리키며, 가리킨 컴포저블을 부르는 Preview 로 건너간다. 같은 이름의 파일이 여럿이면 카드 머리에서 팝오버가 내려온다.
-// 그림 위 표시는 workspace/point.ts 가 그리고, 카드의 내용 · 자리(host · shot)는 그곳이 view.ts 의 pointView 에 쓴다.
 export type PointActions = {
-  /** 후보 하나를 고른다 — 데몬이 기억해 한 데몬에서 두 번 묻지 않는다. */
   choose(path: string): void;
   cancel(): void;
-  /** 떠 있는 동안 팝오버를 카드 머리 아래에 붙여 둔다. */
   follow(chooser: HTMLElement): void;
-  /** 트리 줄을 누르면 그 노드를 그림에서 누른 것과 같다. */
   pick(row: CardRow): void;
-  /** 트리 줄에 올린 노드(벗어나면 null) — 그림 위에 옅은 바탕으로 짚는다. */
   peek(row: CardRow | null): void;
   jump(preview: CardPreview): void;
   close(): void;
@@ -26,7 +19,6 @@ const NO_ACTIONS: PointActions = { choose() {}, cancel() {}, follow() {}, pick()
 const icon = (d: ReactNode) => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const CLOSE = icon(<path d="M4 4l8 8M12 4l-8 8" />);
 const JUMP = icon(<><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2.5 11.5L6 8l2.5 2.5 2-2 3 3" /><circle cx="10.5" cy="6" r="0.75" fill="currentColor" stroke="none" /></>);
-/** Modifier 줄 앞의 하는 일 — 글은 title · aria-label 이 갖는다. */
 const KIND = {
   width: icon(<path d="M2 8h12M4.5 5.5 2 8l2.5 2.5M11.5 5.5 14 8l-2.5 2.5" />),
   height: icon(<path d="M8 2v12M5.5 4.5 8 2l2.5 2.5M5.5 11.5 8 14l2.5-2.5" />),
@@ -37,32 +29,25 @@ const KIND = {
   color: icon(<path d="M8 2.5S4 7 4 9.75a4 4 0 0 0 8 0C12 7 8 2.5 8 2.5z" />),
 };
 
-/** 멘션(`@절대경로#L라인`)이나 미리 보인 `파일명:라인`에서 보일 글자를. */
 function refText(ref: string) {
   const m = /#L(\d+)$/.exec(ref);
   const path = ref.replace(/^@/, '').replace(/#L\d+$/, '');
   return m ? `${path.slice(path.lastIndexOf('/') + 1)}:${m[1]}` : path;
 }
-/** 저장소 기준 경로 — `src/main/kotlin/<패키지>` 는 파일명이 이미 말하는 것이라 …로 접는다. */
 function shortPath(path: string, repo: string | null | undefined) {
   const rel = repo && path.startsWith(repo + '/') ? path.slice(repo.length + 1) : path;
   const cut = rel.lastIndexOf('/') + 1, src = rel.indexOf('/src/');
   return (src > 0 && src < cut ? rel.slice(0, src) + '/…/' : rel.slice(0, cut)) + rel.slice(cut);
 }
-/** 카드 머리의 툴팁 — 클립보드에 간 모양(`@절대경로#L라인`) 그대로 · 노드 이름 · 조상 사슬. 에이전트가 읽는 모양은 바꾸지 않는다. */
 export function pointTitle(node: PointNode, say: PointSay) {
   const where = (node.uchain || node.chain || []).slice(-6).join(' › ');
   return (say.ref ? [say.ref, node.name, where] : [say.msg, where]).filter(Boolean).join('\n');
 }
 
-/** 크기 그림의 비율을 이 안에서만 따른다 — 띠나 기둥처럼 긴 노드도 56px 칸에서 모양이 읽히게. */
 const GLYPH_RATIO: readonly [number, number] = [0.5, 3.2];
-/** 위 두 칸만 파일 트리처럼 들여 쓴다 — 깊이 22를 다 들이면 카드 폭을 먹는다. 그 위의 조상은 왼쪽에 나란히 선다. */
 const NESTED_UPS = 2;
-/** dp 는 px 를 밀도로 나눈 값이라 정수로 떨어지지 않는다 — 소수 한 자리까지, 정수면 소수점 없이. */
 const size = (n: number) => String(Math.round(n * 10) / 10);
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** 마우스로 누른 카드 단추는 포커스를 쥐지 않는다(D-63) — 쥐면 다음 Enter(고른 카드 열기)를 단추가 가져간다. 키보드(Tab → Enter)는 그대로다. */
 const keepFocus = (e: MouseEvent) => { if (e.button === 0 && (e.target as Element).closest('button')) e.preventDefault(); };
 
 function TreeRow({ row, here, actions, children }: { row: CardRow; here?: boolean; actions: PointActions; children?: ReactNode }) {
@@ -74,10 +59,6 @@ function TreeRow({ row, here, actions, children }: { row: CardRow; here?: boolea
   </li>;
 }
 
-/**
- * 가리킨 노드가 바뀌면 새 자식 묶음은 펼치고, 옛 노드가 형제나 자식으로 남으면 그 아래의 옛 자식 묶음을 같은 시간에 접어 걷는다.
- * 처음 그릴 때와 부모로 올라갈 때(새 자식이 곧 이미 보이던 형제다)는 펼치지 않는다. 줄의 id 는 트리 순서라 다시 가리켜도 같다.
- */
 function Tree({ tree, actions, settled }: { tree: CardTree; actions: PointActions; settled(): void }) {
   const { ups, here, before, after, downs } = tree;
   const [ghost, setGhost] = useState<{ at: string; rows: CardRow[] } | null>(null);
@@ -108,10 +89,6 @@ function Tree({ tree, actions, settled }: { tree: CardTree; actions: PointAction
   return <ul className="pc-tree">{ups.slice(0, cut).map(r => <TreeRow key={r.id} row={r} actions={actions} />)}{nested}</ul>;
 }
 
-/**
- * 자동 복사가 막혔을 때만 파일 줄 끝에 선다. 누르는 순간(사용자 제스처) 다시 넣는다(point.ts copy 의 again).
- * 다시 넣기도 막히면 point.ts 가 again 없이 copied=false 를 다시 보내므로 `복사할 수 없음`으로 남는다.
- */
 function CopyRescue({ say }: { say: PointSay }) {
   const { phrase } = useMessages();
   if (say.copied !== false) return null;
@@ -130,7 +107,6 @@ function OriginChip({ origin }: { origin: CardOrigin }) {
   return <span className="pc-chip module" data-tip={phrase('point.card.module.title', { module: origin.module })}>{origin.module}</span>;
 }
 
-/** 크기 한 줄 — 56px 칸에 비율 그림(여백이 있으면 안쪽 점선 상자)과 `너비 × 높이 dp`. 출처 · 여백 값은 체인이 말한다. */
 function SizeRow({ box }: { box: CardBox }) {
   const raw = box.width > 0 && box.height > 0 ? box.width / box.height : 1;
   const ratio = Math.min(GLYPH_RATIO[1], Math.max(GLYPH_RATIO[0], raw));
@@ -140,7 +116,6 @@ function SizeRow({ box }: { box: CardBox }) {
   </div>;
 }
 
-/** modifier 가 하는 일 — 줄 앞 아이콘 열이 말하고 뜻은 툴팁이 갖는다. 모르는 modifier 는 비워 둔다. */
 function modifierKind(m: CardModifier): keyof typeof KIND | null {
   if (m.sizes?.length) return m.sizes.length === 2 ? 'size' : m.sizes[0];
   if (m.color) return 'color';
@@ -156,15 +131,10 @@ function ModifierRows({ modifiers }: { modifiers: CardModifier[] }) {
   </li>; })}</ol></div>;
 }
 
-/**
- * 가리킨 결과의 카드(D-162) — 머리(이름 · 출처 · 파일:라인) → 트리 → 설명 패널(크기 · Modifier 체인)을 탭 없이 쌓는다.
- * 트리 칸 높이는 고정이라 노드를 옮겨도 그 아래 설명 패널이 제자리에 있다. previews 는 머리의 버튼 하나가 갖는다(여럿이면 개수와 목록).
- */
 export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData; actions?: PointActions }) {
   const { phrase } = useMessages();
   const { node, say, box, tree, modifiers, previews, origin } = card;
   const panel = useRef<HTMLDivElement>(null), drawn = useRef(false);
-  /** 가리킨 줄을 트리 칸 가운데로 — 스크롤하는 것은 칸(div)이지 그 안의 ul 이 아니다. 처음은 바로, 그 뒤는 부드럽게. */
   const center = (smooth: boolean) => {
     const p = panel.current, row = p?.querySelector<HTMLElement>('.pc-node.here > .pc-row');
     if (!p || !row) return;
@@ -178,7 +148,6 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
   const where = say.file ? `${say.file.slice(say.file.lastIndexOf('/') + 1)}:${node.lineNumber}` : say.ref ? refText(say.ref) : '';
   const many = previews.length > 1;
   const jumpLabel = many ? phrase('point.card.previews', { n: previews.length }) : previews[0] && phrase('point.card.jump', { name: previews[0].fn });
-  // 노드가 바뀌면 머리 글자와 설명을 새로 붙여 페이드로 갈아든다.
   const swap = hereId ?? `${node.name}:${node.lineNumber}`;
   return <section className="point-card" aria-label={phrase('point.card.label')} onMouseDown={keepFocus}>
     <div className="pc-body">
@@ -208,29 +177,17 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
 
 export type Rect = { left: number; top: number; width: number; height: number };
 export type Spot = { left: number; top: number };
-/** 간격은 tokens.css 에서 읽는다 — gap 그림과 카드 사이, edge 쓸 수 있는 폭의 가장자리와 카드 사이. */
 export type Spacing = { gap: number; edge: number };
 
-/**
- * 카드 자리 — 가리킨 그림 밖 오른쪽(쓸 수 있는 폭이 모자라면 왼쪽)에, 위쪽은 그림 위쪽에 맞춰 고정한다. 어느 노드를 가리켜도 카드는 움직이지 않는다.
- * 이웃 그림 위에 서는 것은 허용한다. room 은 레일 · 패널에 가리지 않는 가로 범위다. 좌표는 모두 카드가 선 영역(host) 기준이다.
- */
-export function placeCard({ room, shot, card, space }: { room: { left: number; right: number }; shot: Rect; card: { width: number }; space: Spacing }): Spot {
+export function placeCard({ room, shot, card, space }: { room: { left: number; right: number; bottom: number }; shot: Rect; card: { width: number; height: number }; space: Spacing }): Spot {
   const right = shot.left + shot.width + space.gap;
   const left = right + card.width <= room.right - space.edge ? right : Math.max(room.left + space.edge, shot.left - space.gap - card.width);
-  return { left, top: Math.max(space.edge, shot.top) };
+  return { left, top: Math.max(space.edge, Math.min(shot.top, room.bottom - space.edge - card.height)) };
 }
 
 const px = (el: Element, name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
 const visibleRect = (id: string) => { const el = document.getElementById(id); return el && !el.hidden && el.offsetWidth ? el.getBoundingClientRect() : null; };
 
-/**
- * 떠 있는 카드 — 그림 위쪽 옆에 서고, 내용이 바뀔 때 높이만 감쇠 곡선(--easing-spring)으로 옮긴다.
- * 그림은 보드 스크롤 · 창 크기 · 한 장의 확대 · 이동으로 움직이므로 떠 있는 동안 프레임마다 그림을 재어 따라간다(후보 고르기 팝오버와 같다) — 바뀔 때만 쓴다.
- * 높이는 카드 몸통(.pc-body)을 재어 --h 로 준다. 몸통 안에서 Preview 목록이 펼쳐지는 중이면 끝난 뒤 한 번만 잰다 — 프레임마다 재면 곡선이 매번 다시 시작해 내용을 쫓아간다.
- * 처음 뜰 때는 자리로 바로 서고(data-placed 전에는 높이 전환 없음), 그다음 프레임에 흐려짐 · 확대로 나타난다. 그림 쪽 위 모서리(data-side)에서 커진다.
- * 걷힐 때(leaving)는 누름을 받지 않고 흐려지며, 다 흐려지면 onLeft 를 부른다. 숨은 화면이라 전환이 돌지 않으면 바로 부른다 — transitionend 만 기다리면 카드가 남는다. 밖에서는 PointCardLayer 로만 띄운다.
- */
 function PointCardFloat({ host, shot, leaving = false, onLeft, children }: { host: HTMLElement; shot: () => DOMRect | Rect | null; leaving?: boolean; onLeft?: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const left = useRef(onLeft);
@@ -260,9 +217,10 @@ function PointCardFloat({ host, shot, leaving = false, onLeft, children }: { hos
       const s = shot(), h = host.getBoundingClientRect();
       let next = 'hidden';
       if (s && s.width) {
-        const rail = visibleRect('rail');
-        const room = { left: Math.max(0, (rail?.right ?? 0) - h.left), right: Math.min(host.clientWidth, innerWidth - h.left) };
-        const spot = placeCard({ room, shot: { left: s.left - h.left, top: s.top - h.top, width: s.width, height: s.height }, card: { width: el.offsetWidth }, space });
+        const rail = visibleRect('rail'), dock = visibleRect('panel');
+        const bottom = dock && dock.top > innerHeight / 2 ? dock.top : Infinity;
+        const room = { left: Math.max(0, (rail?.right ?? 0) - h.left), right: Math.min(host.clientWidth, innerWidth - h.left), bottom: bottom - h.top };
+        const spot = placeCard({ room, shot: { left: s.left - h.left, top: s.top - h.top, width: s.width, height: s.height }, card: { width: el.offsetWidth, height: el.offsetHeight }, space });
         next = `${Math.round(spot.left)},${Math.round(spot.top)},${spot.left < s.left - h.left ? 'left' : 'right'}`;
       }
       if (next !== last) {
@@ -280,7 +238,6 @@ function PointCardFloat({ host, shot, leaving = false, onLeft, children }: { hos
     const el = ref.current;
     if (!leaving || !el) return;
     let on = true;
-    // 지금 도는 흐려짐 하나만 기다린다 — 취소되면 finished 가 거절되어 끝난 것과 같다. 숨은 화면이면 전환이 없어 바로 뺀다.
     const fade = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'opacity');
     (fade?.finished ?? Promise.resolve()).catch(() => {}).then(() => { if (on) left.current?.(); });
     return () => { on = false; };
@@ -291,10 +248,6 @@ function PointCardFloat({ host, shot, leaving = false, onLeft, children }: { hos
 
 type Shown = { host: HTMLElement; shot: () => DOMRect | Rect | null; card: PointCardData };
 
-/**
- * 카드 층 — 닫히면(host · shot · card 중 하나가 없다) 마지막 카드를 그대로 붙잡아 걷히는 모습을 보인다.
- * 걷히는 중에 같은 그림(같은 shot)을 다시 가리키면 그 카드가 그 자리에서 되살아나고, 다른 그림이면 옛 카드는 바로 빠지고 새 카드가 나타난다 — 카드는 늘 한 장이다.
- */
 export function PointCardLayer({ host, shot, card, actions }: { host: HTMLElement | null; shot: Shown['shot'] | null; card: PointCardData | null; actions?: PointActions }) {
   const keys = useRef(new WeakMap<object, number>()), seq = useRef(0);
   const last = useRef<Shown | null>(null);
@@ -309,16 +262,11 @@ export function PointCardLayer({ host, shot, card, actions }: { host: HTMLElemen
   </PointCardFloat>, shown.host);
 }
 
-/** 마지막으로 가리킨 그림의 카드 — 보드는 #boardView, 한 장은 #focusView 에 선다. */
 export function PointOverlay({ actions }: { actions?: PointActions }) {
   const { host, shot, card } = useSyncExternalStore(pointView.subscribe, pointView.get);
   return <PointCardLayer host={host} shot={shot} card={card} actions={actions} />;
 }
 
-/**
- * 후보 고르기 — 같은 베이스네임이 여러 곳에 있다(state.choice). 카드 머리에서 내려오는 팝오버이고, 카드가 없으면 헤더 아래 가운데.
- * 닫히는 동안에도 마지막 후보를 그대로 두어 사라지는 모습이 비지 않는다 — 닫힌 팝오버는 누름을 가로채지 않는다(style.css).
- */
 export function ChoicePopover({ choice, repo, host, actions = NO_ACTIONS }: { choice: ViewerState['choice'] | null; repo?: string | null; host?: HTMLElement; actions?: PointActions }) {
   const { phrase } = useMessages();
   const { element, place } = useHost(host);
