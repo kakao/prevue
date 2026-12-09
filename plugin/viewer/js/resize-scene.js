@@ -1459,7 +1459,7 @@ function Z(t) {
 		posture: r,
 		sliders: !r,
 		jump: n.kind === "device" ? null : n.sel
-	}), document.body.classList.contains("size-sliders") === r && (document.body.classList.toggle("size-sliders", !r), Tt(t)), r || X(t, !1), Mt(t, i), Ut(t);
+	}), document.body.classList.contains("size-sliders") === r && (document.body.classList.toggle("size-sliders", !r), requestAnimationFrame(() => Tt(t))), r || X(t, !1), Mt(t, i), Ut(t);
 }
 function It(t) {
 	let n = t.cur;

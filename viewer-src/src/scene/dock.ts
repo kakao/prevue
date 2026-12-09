@@ -61,7 +61,7 @@ export function paintPick(S: Scene) {
   S.RL.el.classList.toggle("dp", here.kind === "dp" || S.editing || !!S.grip);
   S.RL.el.classList.toggle("device", posture);
   S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, jump: here.kind === "device" ? null : here.sel });
-  if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); relayout(S); }
+  if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); requestAnimationFrame(() => relayout(S)); }
   if (!posture) setOrientationOpen(S, false);
   paintSum(S, key);
   paintSlider(S);
