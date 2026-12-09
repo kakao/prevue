@@ -4713,8 +4713,16 @@ function _s(e = document.body) {
 function vs() {
 	return (0, H.useEffect)(() => _s(), []), null;
 }
+// src/workspace/card-place.ts
+function ys({ room: e, shot: t, card: n, space: r }) {
+	let i = t.left + t.width + r.gap, a = t.left - r.gap - n.width, o = i + n.width - (e.right - r.edge), s = e.left + r.edge - a;
+	return {
+		left: o <= 0 ? i : s <= 0 ? a : o <= s ? e.right - r.edge - n.width : e.left + r.edge,
+		top: Math.max(r.edge, Math.min(t.top, e.bottom - r.edge - n.height))
+	};
+}
 // src/components/PointOverlay.tsx
-var ys = {
+var bs = {
 	choose() {},
 	cancel() {},
 	follow() {},
@@ -4731,7 +4739,7 @@ var ys = {
 	strokeLinejoin: "round",
 	"aria-hidden": "true",
 	children: e
-}), bs = Q(/* @__PURE__ */ (0, K.jsx)("path", { d: "M4 4l8 8M12 4l-8 8" })), xs = Q(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
+}), xs = Q(/* @__PURE__ */ (0, K.jsx)("path", { d: "M4 4l8 8M12 4l-8 8" })), Ss = Q(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
 	/* @__PURE__ */ (0, K.jsx)("rect", {
 		x: "2",
 		y: "3",
@@ -4747,7 +4755,7 @@ var ys = {
 		fill: "currentColor",
 		stroke: "none"
 	})
-] })), Ss = {
+] })), Cs = {
 	width: Q(/* @__PURE__ */ (0, K.jsx)("path", { d: "M2 8h12M4.5 5.5 2 8l2.5 2.5M11.5 5.5 14 8l-2.5 2.5" })),
 	height: Q(/* @__PURE__ */ (0, K.jsx)("path", { d: "M8 2v12M5.5 4.5 8 2l2.5 2.5M5.5 11.5 8 14l2.5-2.5" })),
 	size: Q(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)("path", { d: "M2.5 6V2.5H6M10 13.5h3.5V10" }), /* @__PURE__ */ (0, K.jsx)("path", { d: "M2.5 2.5l11 11" })] })),
@@ -4769,15 +4777,15 @@ var ys = {
 	text: Q(/* @__PURE__ */ (0, K.jsx)("path", { d: "M3.5 3.5h9M8 3.5v9M6 12.5h4" })),
 	color: Q(/* @__PURE__ */ (0, K.jsx)("path", { d: "M8 2.5S4 7 4 9.75a4 4 0 0 0 8 0C12 7 8 2.5 8 2.5z" }))
 };
-function Cs(e) {
+function ws(e) {
 	let t = /#L(\d+)$/.exec(e), n = e.replace(/^@/, "").replace(/#L\d+$/, "");
 	return t ? `${n.slice(n.lastIndexOf("/") + 1)}:${t[1]}` : n;
 }
-function ws(e, t) {
+function Ts(e, t) {
 	let n = t && e.startsWith(t + "/") ? e.slice(t.length + 1) : e, r = n.lastIndexOf("/") + 1, i = n.indexOf("/src/");
 	return (i > 0 && i < r ? n.slice(0, i) + "/…/" : n.slice(0, r)) + n.slice(r);
 }
-function Ts(e, t) {
+function Es(e, t) {
 	let n = (e.uchain || e.chain || []).slice(-6).join(" › ");
 	return (t.ref ? [
 		t.ref,
@@ -4785,10 +4793,10 @@ function Ts(e, t) {
 		n
 	] : [t.msg, n]).filter(Boolean).join("\n");
 }
-var Es = [.5, 3.2], Ds = 2, Os = (e) => String(Math.round(e * 10) / 10), ks = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, As = (e) => {
+var Ds = [.5, 3.2], Os = 2, ks = (e) => String(Math.round(e * 10) / 10), As = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, js = (e) => {
 	e.button === 0 && e.target.closest("button") && e.preventDefault();
 };
-function js({ row: e, here: t, actions: n, children: r }) {
+function Ms({ row: e, here: t, actions: n, children: r }) {
 	return /* @__PURE__ */ (0, K.jsxs)("li", {
 		className: `pc-node${t ? " here" : ""}`,
 		"data-id": e.id,
@@ -4808,7 +4816,7 @@ function js({ row: e, here: t, actions: n, children: r }) {
 		}), r]
 	});
 }
-function Ms({ tree: e, actions: t, settled: n }) {
+function Ns({ tree: e, actions: t, settled: n }) {
 	let { ups: r, here: i, before: a, after: o, downs: s } = e, [c, l] = (0, H.useState)(null), [u, d] = (0, H.useState)(!1), f = (0, H.useRef)(null);
 	(0, H.useLayoutEffect)(() => {
 		let e = f.current;
@@ -4841,12 +4849,12 @@ function Ms({ tree: e, actions: t, settled: n }) {
 		},
 		children: /* @__PURE__ */ (0, K.jsx)("ul", {
 			className: "pc-group",
-			children: c.rows.map((e) => /* @__PURE__ */ (0, K.jsx)(js, {
+			children: c.rows.map((e) => /* @__PURE__ */ (0, K.jsx)(Ms, {
 				row: e,
 				actions: t
 			}, e.id))
 		})
-	}, `fold-${e.id}`) : void 0, m = (e) => /* @__PURE__ */ (0, K.jsx)(js, {
+	}, `fold-${e.id}`) : void 0, m = (e) => /* @__PURE__ */ (0, K.jsx)(Ms, {
 		row: e,
 		actions: t,
 		children: p(e)
@@ -4861,14 +4869,14 @@ function Ms({ tree: e, actions: t, settled: n }) {
 		})
 	}, `unfold-${i.id}`) : null, g = /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
 		a.map(m),
-		/* @__PURE__ */ (0, K.jsx)(js, {
+		/* @__PURE__ */ (0, K.jsx)(Ms, {
 			row: i,
 			here: !0,
 			actions: t,
 			children: h
 		}, i.id),
 		o.map(m)
-	] }), _ = Math.max(0, r.length - Ds), v = r.slice(_).reduceRight((e, n) => /* @__PURE__ */ (0, K.jsx)(js, {
+	] }), _ = Math.max(0, r.length - Os), v = r.slice(_).reduceRight((e, n) => /* @__PURE__ */ (0, K.jsx)(Ms, {
 		row: n,
 		actions: t,
 		children: /* @__PURE__ */ (0, K.jsx)("ul", {
@@ -4878,13 +4886,13 @@ function Ms({ tree: e, actions: t, settled: n }) {
 	}, n.id), g);
 	return /* @__PURE__ */ (0, K.jsxs)("ul", {
 		className: "pc-tree",
-		children: [r.slice(0, _).map((e) => /* @__PURE__ */ (0, K.jsx)(js, {
+		children: [r.slice(0, _).map((e) => /* @__PURE__ */ (0, K.jsx)(Ms, {
 			row: e,
 			actions: t
 		}, e.id)), v]
 	});
 }
-function Ns({ say: e }) {
+function Ps({ say: e }) {
 	let { phrase: t } = o();
 	return e.copied === !1 ? e.again ? /* @__PURE__ */ (0, K.jsx)("button", {
 		type: "button",
@@ -4897,30 +4905,30 @@ function Ns({ say: e }) {
 		children: t("point.card.blocked")
 	}) : null;
 }
-var Ps = /* @__PURE__ */ (0, K.jsx)("svg", {
+var Fs = /* @__PURE__ */ (0, K.jsx)("svg", {
 	viewBox: "0 0 24 24",
 	fill: "currentColor",
 	"aria-hidden": "true",
 	children: /* @__PURE__ */ (0, K.jsx)("path", { d: "M12.135.003a2.577 2.577 0 0 0-1.42.344L2.55 5.06a2.577 2.577 0 0 0-.953.967l3.957 2.17a1.765 1.765 0 0 1 .603-.588l4.951-2.86a1.761 1.761 0 0 1 1.76 0l4.951 2.86a1.753 1.753 0 0 1 .526.46l3.921-2.265a2.577 2.577 0 0 0-.816-.744L13.291.347a2.577 2.577 0 0 0-1.152-.34Zm-.145 4.912a1.36 1.36 0 0 0-.68.182L6.36 7.953a1.345 1.345 0 0 0-.454.435l1.92 1.055a1.05 1.05 0 0 1 .31-.275l3.34-1.928a1.054 1.054 0 0 1 1.051 0l3.336 1.928a1.066 1.066 0 0 1 .238.199l.018-.01-.002-.002 1.877-1.08a1.353 1.353 0 0 0-.373-.322l-4.95-2.86a1.357 1.357 0 0 0-.68-.178Zm10.432 1.149-3.92 2.26a1.757 1.757 0 0 1 .2.812v5.715c0 .627-.332 1.21-.88 1.528l-4.95 2.86a1.761 1.761 0 0 1-.64.214v4.524a2.577 2.577 0 0 0 1.059-.313l8.162-4.713a2.577 2.577 0 0 0 1.289-2.23V7.297a2.577 2.577 0 0 0-.318-1.228Zm-20.937.238a2.577 2.577 0 0 0-.227.99v9.43c0 .918.491 1.767 1.293 2.229l8.162 4.713a2.57 2.57 0 0 0 1.225.336v-4.531a1.761 1.761 0 0 1-.833-.235L6.156 16.38a1.765 1.765 0 0 1-.877-1.528V9.136a1.776 1.776 0 0 1 .131-.676Zm16.67 2.223-1.89 1.092a1.058 1.058 0 0 1 .124.46v3.856c0 .378-.2.72-.526.907l-3.336 1.93a1.04 1.04 0 0 1-.295.107v2.17c.152-.027.304-.078.44-.157l4.949-2.859a1.36 1.36 0 0 0 .68-1.18V9.136a1.36 1.36 0 0 0-.147-.607Zm-12.387.13a1.36 1.36 0 0 0-.088.481v5.715a1.36 1.36 0 0 0 .68 1.18l4.95 2.86c.194.112.412.166.627.177v-2.174a1.054 1.054 0 0 1-.46-.123L8.14 14.843a1.054 1.054 0 0 1-.532-.908v-3.853a.99.99 0 0 1 .077-.38l-.034-.013z" })
-}), Fs = Q(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)("path", { d: "M8 4.5C6.6 3.4 4.6 3 2.5 3.2v9.1c2.1-.2 4.1.2 5.5 1.3 1.4-1.1 3.4-1.5 5.5-1.3V3.2C11.4 3 9.4 3.4 8 4.5z" }), /* @__PURE__ */ (0, K.jsx)("path", { d: "M8 4.5v9" })] }));
-function Is({ origin: e }) {
+}), Is = Q(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [/* @__PURE__ */ (0, K.jsx)("path", { d: "M8 4.5C6.6 3.4 4.6 3 2.5 3.2v9.1c2.1-.2 4.1.2 5.5 1.3 1.4-1.1 3.4-1.5 5.5-1.3V3.2C11.4 3 9.4 3.4 8 4.5z" }), /* @__PURE__ */ (0, K.jsx)("path", { d: "M8 4.5v9" })] }));
+function Ls({ origin: e }) {
 	let { phrase: t } = o();
 	return e ? e === "compose" ? /* @__PURE__ */ (0, K.jsxs)("span", {
 		className: "pc-chip compose",
 		"data-tip": t("point.card.compose.title"),
-		children: [Ps, t("point.card.compose")]
+		children: [Fs, t("point.card.compose")]
 	}) : e === "library" ? /* @__PURE__ */ (0, K.jsxs)("span", {
 		className: "pc-chip library",
 		"data-tip": t("point.card.library.title"),
-		children: [Fs, t("point.card.library")]
+		children: [Is, t("point.card.library")]
 	}) : /* @__PURE__ */ (0, K.jsx)("span", {
 		className: "pc-chip module",
 		"data-tip": t("point.card.module.title", { module: e.module }),
 		children: e.module
 	}) : null;
 }
-function Ls({ box: e }) {
-	let t = e.width > 0 && e.height > 0 ? e.width / e.height : 1, n = Math.min(Es[1], Math.max(Es[0], t));
+function Rs({ box: e }) {
+	let t = e.width > 0 && e.height > 0 ? e.width / e.height : 1, n = Math.min(Ds[1], Math.max(Ds[0], t));
 	return /* @__PURE__ */ (0, K.jsxs)("div", {
 		className: "pc-size",
 		children: [/* @__PURE__ */ (0, K.jsx)("div", {
@@ -4933,9 +4941,9 @@ function Ls({ box: e }) {
 		}), /* @__PURE__ */ (0, K.jsxs)("div", {
 			className: "pc-dims",
 			children: [
-				Os(e.width),
+				ks(e.width),
 				/* @__PURE__ */ (0, K.jsx)("i", { children: "×" }),
-				Os(e.height),
+				ks(e.height),
 				/* @__PURE__ */ (0, K.jsx)("span", {
 					className: "pc-unit",
 					children: e.unit
@@ -4944,14 +4952,14 @@ function Ls({ box: e }) {
 		})]
 	});
 }
-function Rs(e) {
+function zs(e) {
 	return e.sizes?.length ? e.sizes.length === 2 ? "size" : e.sizes[0] : e.color ? "color" : {
 		padding: "padding",
 		clickable: "click",
 		text: "text"
 	}[e.name] ?? null;
 }
-function zs({ modifiers: e }) {
+function Bs({ modifiers: e }) {
 	let { phrase: t } = o();
 	return /* @__PURE__ */ (0, K.jsx)("div", {
 		className: "pc-mods",
@@ -4960,13 +4968,13 @@ function zs({ modifiers: e }) {
 			tabIndex: 0,
 			"aria-label": t("point.card.modifiers"),
 			children: e.map((e, n) => {
-				let r = Rs(e);
+				let r = zs(e);
 				return /* @__PURE__ */ (0, K.jsxs)("li", { children: [
 					r ? /* @__PURE__ */ (0, K.jsx)("span", {
 						className: "pc-kind",
 						"data-tip": t(`point.card.kind.${r}`),
 						"aria-label": t(`point.card.kind.${r}`),
-						children: Ss[r]
+						children: Cs[r]
 					}) : /* @__PURE__ */ (0, K.jsx)("span", { className: "pc-kind" }),
 					/* @__PURE__ */ (0, K.jsx)("span", {
 						className: "pc-mod-name",
@@ -4985,14 +4993,14 @@ function zs({ modifiers: e }) {
 		})
 	});
 }
-function Bs({ card: e, actions: t = ys }) {
+function Vs({ card: e, actions: t = bs }) {
 	let { phrase: n } = o(), { node: r, say: i, box: a, tree: s, modifiers: c, previews: l, origin: u } = e, d = (0, H.useRef)(null), f = (0, H.useRef)(!1), p = (e) => {
 		let t = d.current, n = t?.querySelector(".pc-node.here > .pc-row");
 		if (!t || !n) return;
 		let r = t.scrollTop + n.getBoundingClientRect().top - t.getBoundingClientRect().top - (t.clientHeight - n.offsetHeight) / 2;
 		t.scrollTo({
 			top: r,
-			behavior: e && !ks() ? "smooth" : "auto"
+			behavior: e && !As() ? "smooth" : "auto"
 		});
 	}, m = s?.here.id;
 	(0, H.useLayoutEffect)(() => {
@@ -5000,11 +5008,11 @@ function Bs({ card: e, actions: t = ys }) {
 	}, [m]);
 	let [h, g] = (0, H.useState)(!1);
 	(0, H.useEffect)(() => g(!1), [m, r.lineNumber]);
-	let _ = i.file ? `${i.file.slice(i.file.lastIndexOf("/") + 1)}:${r.lineNumber}` : i.ref ? Cs(i.ref) : "", v = l.length > 1, y = v ? n("point.card.previews", { n: l.length }) : l[0] && n("point.card.jump", { name: l[0].fn }), b = m ?? `${r.name}:${r.lineNumber}`;
+	let _ = i.file ? `${i.file.slice(i.file.lastIndexOf("/") + 1)}:${r.lineNumber}` : i.ref ? ws(i.ref) : "", v = l.length > 1, y = v ? n("point.card.previews", { n: l.length }) : l[0] && n("point.card.jump", { name: l[0].fn }), b = m ?? `${r.name}:${r.lineNumber}`;
 	return /* @__PURE__ */ (0, K.jsx)("section", {
 		className: "point-card",
 		"aria-label": n("point.card.label"),
-		onMouseDown: As,
+		onMouseDown: js,
 		children: /* @__PURE__ */ (0, K.jsxs)("div", {
 			className: "pc-body",
 			children: [
@@ -5013,19 +5021,19 @@ function Bs({ card: e, actions: t = ys }) {
 					children: [
 						/* @__PURE__ */ (0, K.jsxs)("div", {
 							className: "pc-id pc-swap",
-							"data-tip": Ts(r, i),
+							"data-tip": Es(r, i),
 							children: [/* @__PURE__ */ (0, K.jsxs)("span", {
 								className: "pc-nameline",
 								children: [/* @__PURE__ */ (0, K.jsx)("span", {
 									className: "pc-name",
 									children: r.name || r.fileName
-								}), /* @__PURE__ */ (0, K.jsx)(Is, { origin: u })]
+								}), /* @__PURE__ */ (0, K.jsx)(Ls, { origin: u })]
 							}), i.ref && /* @__PURE__ */ (0, K.jsxs)("span", {
 								className: "pc-refline",
 								children: [/* @__PURE__ */ (0, K.jsx)("span", {
 									className: "pc-ref",
 									children: _
-								}), /* @__PURE__ */ (0, K.jsx)(Ns, { say: i })]
+								}), /* @__PURE__ */ (0, K.jsx)(Ps, { say: i })]
 							})]
 						}, `id-${b}`),
 						y && /* @__PURE__ */ (0, K.jsxs)("button", {
@@ -5035,7 +5043,7 @@ function Bs({ card: e, actions: t = ys }) {
 							"aria-label": y,
 							"aria-expanded": v ? h : void 0,
 							onClick: () => v ? g((e) => !e) : t.jump(l[0]),
-							children: [xs, v && /* @__PURE__ */ (0, K.jsx)("span", { children: l.length })]
+							children: [Ss, v && /* @__PURE__ */ (0, K.jsx)("span", { children: l.length })]
 						}),
 						/* @__PURE__ */ (0, K.jsx)("button", {
 							type: "button",
@@ -5043,7 +5051,7 @@ function Bs({ card: e, actions: t = ys }) {
 							"data-tip": n("point.card.close"),
 							"aria-label": n("point.card.close"),
 							onClick: t.close,
-							children: bs
+							children: xs
 						})
 					]
 				}),
@@ -5058,7 +5066,7 @@ function Bs({ card: e, actions: t = ys }) {
 							className: "pc-preview",
 							"data-tip": `${e.fn} — ${e.rel}`,
 							onClick: () => t.jump(e),
-							children: [xs, /* @__PURE__ */ (0, K.jsx)("span", { children: e.fn })]
+							children: [Ss, /* @__PURE__ */ (0, K.jsx)("span", { children: e.fn })]
 						}) }, `${e.file}#${e.fn}`))
 					})
 				}),
@@ -5071,7 +5079,7 @@ function Bs({ card: e, actions: t = ys }) {
 					children: /* @__PURE__ */ (0, K.jsx)("div", {
 						className: "pc-scroll",
 						ref: d,
-						children: /* @__PURE__ */ (0, K.jsx)(Ms, {
+						children: /* @__PURE__ */ (0, K.jsx)(Ns, {
 							tree: s,
 							actions: t,
 							settled: () => p(!0)
@@ -5082,19 +5090,12 @@ function Bs({ card: e, actions: t = ys }) {
 					className: "pc-panel pc-detail",
 					children: /* @__PURE__ */ (0, K.jsxs)("div", {
 						className: "pc-detail-in pc-swap",
-						children: [/* @__PURE__ */ (0, K.jsx)(Ls, { box: a }), c && c.length > 0 && /* @__PURE__ */ (0, K.jsx)(zs, { modifiers: c })]
+						children: [/* @__PURE__ */ (0, K.jsx)(Rs, { box: a }), c && c.length > 0 && /* @__PURE__ */ (0, K.jsx)(Bs, { modifiers: c })]
 					}, `detail-${b}`)
 				})
 			]
 		})
 	});
-}
-function Vs({ room: e, shot: t, card: n, space: r }) {
-	let i = t.left + t.width + r.gap;
-	return {
-		left: i + n.width <= e.right - r.edge ? i : Math.max(e.left + r.edge, t.left - r.gap - n.width),
-		top: Math.max(r.edge, Math.min(t.top, e.bottom - r.edge - n.height))
-	};
 }
 var Hs = (e, t) => parseFloat(getComputedStyle(e).getPropertyValue(t)) || 0, Us = (e) => {
 	let t = document.getElementById(e);
@@ -5125,7 +5126,7 @@ function Ws({ host: e, shot: t, leaving: n = !1, onLeft: r, children: i }) {
 		}, i = 0, o = "", s = () => {
 			let a = t(), c = e.getBoundingClientRect(), l = "hidden";
 			if (a && a.width) {
-				let t = Us("rail"), i = Us("panel"), o = i && i.top > innerHeight / 2 ? i.top : Infinity, s = Vs({
+				let t = Us("rail"), i = Us("panel"), o = i && i.top > innerHeight / 2 ? i.top : Infinity, s = ys({
 					room: {
 						left: Math.max(0, (t?.right ?? 0) - c.left),
 						right: Math.min(e.clientWidth, innerWidth - c.left),
@@ -5194,7 +5195,7 @@ function Gs({ host: e, shot: t, card: n, actions: r }) {
 		shot: u.shot,
 		leaving: !l,
 		onLeft: () => c(!0),
-		children: /* @__PURE__ */ (0, K.jsx)(Bs, {
+		children: /* @__PURE__ */ (0, K.jsx)(Vs, {
 			card: u.card,
 			actions: r
 		})
@@ -5209,7 +5210,7 @@ function Ks({ actions: e }) {
 		actions: e
 	});
 }
-function qs({ choice: e, repo: t, host: n, actions: r = ys }) {
+function qs({ choice: e, repo: t, host: n, actions: r = bs }) {
 	let { phrase: i } = o(), { element: s, place: c } = a(n), l = (0, H.useRef)(e);
 	e && (l.current = e);
 	let u = l.current;
@@ -5226,7 +5227,7 @@ function qs({ choice: e, repo: t, host: n, actions: r = ys }) {
 			className: "opt",
 			"data-tip": e,
 			onClick: () => r.choose(e),
-			children: ws(e.startsWith(u.repoRoot + "/") ? e.slice(u.repoRoot.length + 1) : e, t)
+			children: Ts(e.startsWith(u.repoRoot + "/") ? e.slice(u.repoRoot.length + 1) : e, t)
 		}, e)),
 		/* @__PURE__ */ (0, K.jsx)("button", {
 			type: "button",

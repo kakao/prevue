@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
+import { placeCard, type Rect } from '../workspace/card-place';
 import { pointView, type CardBox, type CardModifier, type CardOrigin, type CardPreview, type CardRow, type CardTree, type PointCardData, type PointNode, type PointSay } from '../workspace/view';
 
 export type PointActions = {
@@ -173,16 +174,6 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
       </div>
     </div>
   </section>;
-}
-
-export type Rect = { left: number; top: number; width: number; height: number };
-export type Spot = { left: number; top: number };
-export type Spacing = { gap: number; edge: number };
-
-export function placeCard({ room, shot, card, space }: { room: { left: number; right: number; bottom: number }; shot: Rect; card: { width: number; height: number }; space: Spacing }): Spot {
-  const right = shot.left + shot.width + space.gap;
-  const left = right + card.width <= room.right - space.edge ? right : Math.max(room.left + space.edge, shot.left - space.gap - card.width);
-  return { left, top: Math.max(space.edge, Math.min(shot.top, room.bottom - space.edge - card.height)) };
 }
 
 const px = (el: Element, name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
