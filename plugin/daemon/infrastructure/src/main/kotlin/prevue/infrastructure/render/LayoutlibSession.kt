@@ -178,8 +178,9 @@ internal class LayoutlibSession(
         val wPx = (widthDp * density).roundToInt()
         val hPx = (heightDp * density).roundToInt()
         task.setOverrideRenderSize(wPx, hPx)
+        val windowSized = next.systemBars !is SystemBars.Shown
         onSession {
-            content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
+            if (windowSized) content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
             content.requestLayout()
         }
         val cfg = Configuration(resources.configuration).apply {

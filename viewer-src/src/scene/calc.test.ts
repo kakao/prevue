@@ -7,7 +7,7 @@ const dev = (id: string, over: Partial<Dev> = {}): Dev => ({
   sel: id, kind: 'device', dev: id, folded: false, rot: false, right: false, orientation: 'portrait', angle: 0, mirrored: false,
   name: DEVICES[id].name, short: DEVICES[id].short, w: DEVICES[id].open.w, h: DEVICES[id].open.h, img: null, ...over,
 });
-const plain: Plain = { sel: 'phone', kind: 'preset', name: 'Phone', w: 411, h: 891, img: null };
+const plain: Plain = { sel: '411x891', kind: 'dp', w: 411, h: 891, img: null };
 
 describe('turnOf', () => {
   it('keeps a tall panel upright and turns it a quarter left when rotated', () => {
@@ -28,17 +28,22 @@ describe('devSel', () => {
     for (const [id, folded] of [['pixel9', false], ['fold8', false], ['fold8', true]] as const) {
       const panel = DEVICES[id][folded ? 'cover' : 'open']!;
       for (const orientation of ['portrait', 'landscape-left', 'landscape-right']) {
-        const sel = devSel(dev(id), folded, orientation);
-        const [, state, ...turns] = sel.split(':');
-        expect(state).toBe(folded ? 'cover' : 'open');
-        expect(turnOf(panel, turns.includes('rot'), turns.includes('right')).orientation).toBe(orientation);
+        const [name, ...flags] = devSel(dev(id), folded, orientation).split('-');
+        expect(name).toBe(id);
+        expect(flags.includes('folded')).toBe(folded);
+        expect(turnOf(panel, flags.includes('land'), flags.includes('right')).orientation).toBe(orientation);
       }
     }
   });
 
   it('adds no turn for the natural orientation of the panel', () => {
-    expect(devSel(dev('pixel9'), false, 'portrait')).toBe('pixel9:open');
-    expect(devSel(dev('fold8'), false, 'landscape-left')).toBe('fold8:open');
+    expect(devSel(dev('pixel9'), false, 'portrait')).toBe('pixel9');
+    expect(devSel(dev('fold8'), false, 'landscape-left')).toBe('fold8');
+  });
+
+  it('spells the posture as the daemon size key', () => {
+    expect(devSel(dev('fold8'), true, 'landscape-right')).toBe('fold8-folded-land-right');
+    expect(devSel(dev('pixel9'), false, 'landscape-left')).toBe('pixel9-land');
   });
 });
 

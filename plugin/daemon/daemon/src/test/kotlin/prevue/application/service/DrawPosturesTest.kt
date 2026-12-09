@@ -60,12 +60,12 @@ class DrawPosturesTest {
         assertTrue(uc.workspace.now.keepIds().containsAll((listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right") + bar).map { "$id@$it" }))
     }
 
-    @Test fun `막대 칸은 기기의 펼친 세로 자세로만 그리고 원래 크기 · 프리셋은 그리지 않는다`() {
+    @Test fun `막대 칸은 기기의 펼친 세로 자세로만 그리고 원래 크기 · dp 크기는 그리지 않는다`() {
         val uc = opened()
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         val byKey = postureAsides().associateBy { it.previewId.substringAfter('@') }
-        assertTrue(byKey.keys.none { it in setOf("original", "narrow", "foldable") }, "${byKey.keys}")
+        assertTrue(byKey.keys.none { it in setOf("original", "320x640", "673x841") }, "${byKey.keys}")
         assertEquals("spec:width=1080px,height=2340px,dpi=480", byKey.getValue("s26").params["device"])
         assertEquals("spec:width=2853px,height=2007px,dpi=480,orientation=landscape", byKey.getValue("duo").params["device"])
     }
@@ -110,7 +110,7 @@ class DrawPosturesTest {
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         val round = uc.workspace.now.postures!!.round
-        runBlocking { uc.live.resize(ScreenSize.PRESETS[1], "viewer") }
+        runBlocking { uc.live.resize(ScreenSize.Dp(673, 841), "viewer") }
         assertEquals(round, uc.workspace.now.postures!!.round)
         uc.awaitDrawn(bar.size)
         assertEquals(bar.toSet(), uc.drawn().keys.map { it.key }.toSet())

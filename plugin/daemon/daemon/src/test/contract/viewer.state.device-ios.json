@@ -169,6 +169,7 @@
                 "top": "number"
               }
             },
+            "key": "string",
             "kind": "string",
             "landscape": "boolean",
             "name": "string",
@@ -215,6 +216,7 @@
             "top": "number"
           }
         },
+        "key": "string",
         "kind": "string",
         "landscape": "boolean",
         "name": "string",
@@ -416,6 +418,7 @@
       "fn": "Card0",
       "size": {
         "kind": "device",
+        "key": "duo-folded",
         "device": "duo",
         "name": "iPhone Duo",
         "folded": true,
@@ -517,6 +520,7 @@
         {
           "size": {
             "kind": "device",
+            "key": "s26",
             "device": "s26",
             "name": "Galaxy S26",
             "folded": false,
@@ -585,6 +589,7 @@
         {
           "size": {
             "kind": "device",
+            "key": "s26ultra",
             "device": "s26ultra",
             "name": "Galaxy S26 Ultra",
             "folded": false,
@@ -653,6 +658,7 @@
         {
           "size": {
             "kind": "device",
+            "key": "a07",
             "device": "a07",
             "name": "Galaxy A07 5G",
             "folded": false,

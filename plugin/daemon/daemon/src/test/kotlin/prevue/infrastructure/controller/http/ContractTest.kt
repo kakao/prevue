@@ -114,7 +114,7 @@ class ContractTest {
         check("viewer.focus", post("/viewer/focus", mapOf("index" to 0)))
         runBlocking { viewer.drain() }
         check("viewer.state.focus", get("/viewer/state"))
-        post("/viewer/resize", mapOf("device" to "s26", "landscape" to true))
+        post("/viewer/resize", mapOf("size" to "s26-land"))
         runBlocking { viewer.drain() }
         awaitDevice("s26")
         check("viewer.state.device-android", get("/viewer/state"))

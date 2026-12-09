@@ -1,4 +1,3 @@
-// status → JSON. 마지막 결과와 낡음의 이유도 여기서 정한다 — 여러 응답이 같이 싣는다.
 package prevue.infrastructure.controller.http.mapper
 
 import prevue.application.domain.model.LastResult
@@ -18,7 +17,6 @@ import prevue.infrastructure.json.string
 internal fun Status.toJson(): Map<String, Any?> = mapOf(
     "repo" to module.repo, "module" to module.module, "variant" to module.variant, "kotlinModule" to module.kotlinModule,
     "borrowedFrom" to module.borrowedFrom, "borrowedCount" to module.borrowedCount,
-    // CLI가 이것으로 어느 데몬에게 보낼지, 새 자리에 띄울지 정한다(D-50) — 여기 있는 모듈은 `show`만 보낸다(기준 3)
     "modules" to module.modules, "renderModules" to renderModules,
     "preview" to preview?.toJson(), "shownBy" to shownBy, "shownAt" to shownAt,
     "board" to board?.toJson(), "interactive" to interactive, "reloadPending" to reloadPending,
@@ -31,13 +29,13 @@ internal fun Status.toJson(): Map<String, Any?> = mapOf(
     "last" to (last?.toJson() ?: emptyMap<String, Any?>()),
     "work" to work?.toJson(), "size" to size?.toJson(), "systemUi" to systemUi?.toJson(), "deviceInsets" to deviceInsets?.toJson(), "kmp" to kmp,
 ) + (module.sourceSet?.let { mapOf("sourceSet" to it) } ?: emptyMap()) +
-    (watch?.let { mapOf("watch" to it.source, "staleWatch" to it.build, "valuesWatch" to it.values) } ?: emptyMap())   // "stale"로 두면 낡음의 이유들을 덮는다
+    (watch?.let { mapOf("watch" to it.source, "staleWatch" to it.build, "valuesWatch" to it.values) } ?: emptyMap())
 
 internal fun ScreenSize.toJson(): Map<String, Any?>? = when (this) {
     ScreenSize.Original -> null
-    is ScreenSize.Dp -> mapOf("kind" to if (preset != null) "preset" else "custom", "preset" to preset, "widthDp" to widthDp, "heightDp" to heightDp)
+    is ScreenSize.Dp -> mapOf("kind" to "dp", "key" to key, "widthDp" to widthDp, "heightDp" to heightDp)
     is ScreenSize.Device -> mapOf(
-        "kind" to "device", "device" to model.id, "name" to model.label, "folded" to folded, "landscape" to landscape,
+        "kind" to "device", "key" to key, "device" to model.id, "name" to model.label, "folded" to folded, "landscape" to landscape,
         "widthDp" to widthDp, "heightDp" to heightDp, "hingeDp" to hingeDp, "dpi" to dpi,
         "orientation" to orientation.key, "widthPx" to widthPx, "heightPx" to heightPx,
         "insetProfile" to insetProfile.toJson(),
@@ -55,7 +53,7 @@ private fun BarInsets.toJson(): Map<String, Any?> =
 internal fun Map<String, Any?>.toSystemUi(): SystemUi? = SystemUi.parse(string("systemUi"))
 
 internal fun Map<String, Any?>.toScreenSize(): ScreenSize? =
-    ScreenSize.parse(string("size"), string("device"), this["folded"] == true, this["landscape"] == true, string("orientation"))
+    ScreenSize.parse(string("size"), string("device"), this["folded"] == true, string("orientation"))
 
 internal fun LastResult.toJson(): Map<String, Any?> = when (this) {
     is ShowResult -> toJson()

@@ -1,14 +1,13 @@
 import { DEVICES, DEVICE_MENU } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
-import { DP_MAX, DP_MIN, P, clamp, devSel, dims, itemOf, lookOf, openDims, springOf, stepOf } from "./calc";
-import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, sizeSel, wake } from "./engine";
+import { DP_MAX, DP_MIN, P, clamp, devSel, dims, dpSel, lookOf, openDims, springOf, stepOf } from "./calc";
+import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, wake } from "./engine";
 import { STILL_MS } from "./still";
 import type { Scene } from "./state";
 import type { Axis, Dev, SceneDock, St } from "./types";
 
-const ROW_SELS = ["original", "narrow", "foldable", "custom", ...DEVICE_MENU.flatMap(g => g.ids)];
-const ROW_NAMES: Record<string, string> = { original: "@Preview", narrow: "320×640", foldable: "673×841" };
-export const itemName = (sel: string) => DEVICES[sel] ? DEVICES[sel].short : sel === "custom" ? phrase("size.custom") : ROW_NAMES[sel] ?? sel;
+const ROW_SELS = ["size", ...DEVICE_MENU.flatMap(g => g.ids)];
+export const itemName = (sel: string) => DEVICES[sel] ? DEVICES[sel].short : phrase("panel.size");
 
 export const orientationOpen = (S: Scene) => S.dock.get().orientMenu;
 export function setOrientationOpen(S: Scene, on: boolean) {
@@ -31,15 +30,17 @@ function paintSum(S: Scene, key: string) {
 function pick(S: Scene, sel: string, byKey?: boolean) {
   S.focusW = false;
   dropDraft(S);
-  S.slFocus = false;
   dropRuler(S);
-  if (sel === "custom") {
-    const w = clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), h = clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX);
-    if (S.cur!.kind !== "custom") request(S, `custom:${w}x${h}`);
+  if (sel === "original" && S.cur!.kind === "dp") {
+    const dp = originalDp(S);
+    if (dp) return request(S, dp);
+  }
+  if (sel === "size") {
+    if (S.cur!.kind !== "device") return;
+    request(S, curDp(S));
     if (!byKey) { S.focusW = true; wake(S); }
     return;
   }
-  if (DEVICES[sel]) return request(S, `${sel}:open`);
   request(S, sel);
 }
 function dropRuler(S: Scene) {
@@ -57,18 +58,14 @@ export function paintBar(S: Scene, st: St, instant?: boolean) {
   paintPick(S);
 }
 export function paintPick(S: Scene) {
-  const here = S.cur!, custom = S.editing || !!S.grip || (S.slFocus && here.sel === S.slSent) || here.kind === "custom", key = custom ? "custom" : itemOf(here);
+  const here = S.cur!, posture = here.kind === "device" && !S.editing && !S.grip, key = posture ? here.dev : "size";
   const rows: Record<string, string> = {};
-  for (const sel of ROW_SELS) {
-    const preset = S.PRESETS.find(x => x.sel === sel);
-    rows[sel] = sel === "custom" ? (custom ? dims(here) : `${DP_MIN}–${DP_MAX}`) : sel === "original" ? dims(S.ORIGINAL)
-      : preset ? dims(preset) : sel === key ? dims(here) : openDims(DEVICES[sel]);
-  }
+  for (const sel of ROW_SELS) rows[sel] = sel === "size" || sel === key ? dims(here) : openDims(DEVICES[sel]);
   const before = S.dock.get().rows, same = ROW_SELS.every(sel => before[sel] === rows[sel]);
-  const posture = !custom && here.kind === "device";
-  S.RL.el.classList.toggle("custom", custom);
+  S.RL.el.classList.toggle("dp", here.kind === "dp" || S.editing || !!S.grip);
   S.RL.el.classList.toggle("device", posture);
-  S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: custom });
+  S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, pressed: keep(S.dock.get().pressed, pressedOf(S, here)) });
+  if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); requestAnimationFrame(() => relayout(S)); }
   if (!posture) setOrientationOpen(S, false);
   paintSum(S, key);
   paintSlider(S);
@@ -90,14 +87,21 @@ function applyRuler(S: Scene, axis: Axis, raw: string) {
   const w = axis === "w" ? n : w0, h = axis === "h" ? n : h0;
   if (w === w0 && h === h0) return;
   S.roll[axis].snap(n);
-  request(S, sizeSel(S, w, h));
+  request(S, dpSel(w, h));
 }
-function toCustom(S: Scene, typing = false) {
+const originalDp = (S: Scene) => {
+  const w = Math.round(S.ORIGINAL.w), h = Math.round(S.ORIGINAL.h);
+  return S.originalKnown && w >= DP_MIN && w <= DP_MAX && h >= DP_MIN && h <= DP_MAX ? dpSel(w, h) : null;
+};
+const pressedOf = (S: Scene, st: St) => st.kind === "device" ? [] : st.kind === "original" ? ["original"] : st.sel === originalDp(S) ? [st.sel, "original"] : [st.sel];
+const keep = (a: readonly string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]) ? a : b;
+const curDp = (S: Scene) => dpSel(clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX));
+function editSize(S: Scene, typing = false) {
   if (S.editing) return;
-  if (S.cur!.kind !== "custom") {
-    const w = clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), h = clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX);
-    request(S, `custom:${w}x${h}`);
-    if (!typing) for (const [axis, el, v] of [["w", S.RL.w, w], ["h", S.RL.h, h]] as [Axis, HTMLInputElement, number][]) { el.value = String(v); S.RL.shown[axis] = String(v); }
+  if (S.cur!.kind === "device") {
+    const sel = curDp(S), [w, h] = sel.split("x");
+    request(S, sel);
+    if (!typing) for (const [axis, el, v] of [["w", S.RL.w, w], ["h", S.RL.h, h]] as [Axis, HTMLInputElement, string][]) { el.value = v; S.RL.shown[axis] = v; }
   }
   S.editing = true; paintPick(S);
 }
@@ -118,7 +122,7 @@ function settle(S: Scene) { clearTimeout(S.stillTimer); S.stillTimer = 0; S.move
 function commit(S: Scene) {
   if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
-  if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h) && (!S.liveSent || S.liveSent === sizeSel(S, w, h))) { dropDraft(S); return; }
+  if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h) && (!S.liveSent || S.liveSent === dpSel(w, h))) { dropDraft(S); return; }
   sendDraft(S);
 }
 export function dropDraft(S: Scene) {
@@ -141,7 +145,7 @@ function installGrip(S: Scene, live: () => boolean) {
     S.grip = { x: e.clientX, y: e.clientY, w, h, s, zoom };
     S.dragScale = s;
     S.draft = { w, h };
-    if (S.cur!.kind !== "custom" && S.hooks.inPlace?.()) { S.liveSent = `custom:${w}x${h}`; request(S, S.liveSent); }
+    if (S.cur!.kind === "original" && S.hooks.inPlace?.()) { S.liveSent = dpSel(w, h); request(S, S.liveSent); }
     paintPick(S); wake(S);
   });
   el.addEventListener("pointermove", e => {
@@ -169,14 +173,14 @@ function installGrip(S: Scene, live: () => boolean) {
 
 export function installDock(S: Scene): SceneDock {
   for (const [axis, el] of [["w", S.RL.w], ["h", S.RL.h]] as [Axis, HTMLInputElement][]) {
-    el.addEventListener("focus", () => { el.select(); if (S.cur!.kind !== "device") toCustom(S); });
-    el.addEventListener("pointerdown", () => toCustom(S));
-    el.addEventListener("input", () => toCustom(S, true));
+    el.addEventListener("focus", () => { el.select(); if (S.cur!.kind !== "device") editSize(S); });
+    el.addEventListener("pointerdown", () => editSize(S));
+    el.addEventListener("input", () => editSize(S, true));
     el.addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); el.blur(); }
       else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); el.dataset.cancel = "1"; el.blur(); }
       else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        e.preventDefault(); toCustom(S);
+        e.preventDefault(); editSize(S);
         const d = (e.key === "ArrowUp" ? 1 : -1) * stepOf(e);
         el.value = String(clamp((parseInt(el.value, 10) || 0) + d, DP_MIN, DP_MAX));
       }
@@ -214,11 +218,6 @@ export function installDock(S: Scene): SceneDock {
       if (!live()) return;
       slide(S, axis, v);
       commit(S);
-    },
-    sliderFocus(on) {
-      if (on) { S.slFocus = true; return; }
-      S.slFocus = false;
-      if (S.cur) paintPick(S);
     },
     lock(on) { S.dock.set({ locked: on }); if (on) dropDraft(S); },
   };

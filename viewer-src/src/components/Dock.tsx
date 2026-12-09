@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useSyncExternalStore, type KeyboardE
 import { DEVICES, DEVICE_MENU } from '../runtime/devices';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
-import { DP_MAX, DP_MIN, itemName, silhouette, slAt, stepOf, type Axis, type DockView, type SceneDock } from '../runtime/resize-scene';
+import { DP_MAX, DP_MIN, JUMPS, itemName, silhouette, slAt, stepOf, type Axis, type DockView, type SceneDock } from '../runtime/resize-scene';
 import { menuHost, postureHost, slidersHost } from './WorkspaceShell';
 
 const onResize = (on: () => void) => { addEventListener('resize', on); return () => removeEventListener('resize', on); };
@@ -34,9 +34,9 @@ export function SizePicker({ dock }: { dock: SceneDock }) {
     const thumb = document.activeElement;
     if (thumb instanceof HTMLElement && thumb.matches('#pnSl [role="slider"]')) thumb.blur();
   };
-  const row = (sel: string, tip?: string, mono = false) => {
+  const row = (sel: string, tip?: string) => {
     const d = DEVICES[sel];
-    return <button className={mono ? 'pn-it mono' : 'pn-it'} type="button" role="radio" data-sel={sel} key={sel} aria-checked={sel === checked}
+    return <button className="pn-it" type="button" role="radio" data-sel={sel} key={sel} aria-checked={sel === checked}
       data-tip={[d ? d.name : tip && phrase(tip), rows[sel]].filter(Boolean).join(' · ')} disabled={locked} onClick={() => { choose(sel); dock.setMenu(false); }}>
       {d && <Silhouette dev={sel} />}<span className="nm">{itemName(sel)}</span><span className="d">{rows[sel] ?? ''}</span>
     </button>;
@@ -49,13 +49,8 @@ export function SizePicker({ dock }: { dock: SceneDock }) {
     all[next].focus(); choose(all[next].dataset.sel!, true);
   };
   return <div className="pn-pick" id="pnPick" role="radiogroup" aria-label={phrase('panel.pick')} ref={list} onKeyDown={onKeyDown} onPointerDown={dock.cancelRuler}>
-    <section className="pn-sec"><h4 className="pn-h">{phrase('panel.size')}</h4>
-      <div className="pn-list">
-        {row('original', 'size.original.tip', true)}
-        {row('narrow', 'size.narrow.tip')}
-        {row('foldable', 'size.foldable.tip')}
-        {row('custom', 'size.custom.tip')}
-      </div>
+    <section className="pn-sec">
+      <div className="pn-list">{row('size', 'size.tip')}</div>
     </section>
     <section className="pn-sec"><h4 className="pn-h">{phrase('panel.device')}</h4>
       <div className="pn-list">
@@ -79,7 +74,7 @@ export function DeviceMenu({ dock, host }: { dock: SceneDock; host?: HTMLElement
     if (!menu && body.current?.contains(document.activeElement)) sum.current?.focus({ preventScroll: true });
   }, [element, menu]);
   return place(<>
-    <button className={checked === 'original' ? 'tb-btn pn-sum mono' : 'tb-btn pn-sum'} id="pnSum" type="button" aria-haspopup="true" aria-expanded={menu} aria-controls="pnBody"
+    <button className="tb-btn pn-sum" id="pnSum" type="button" aria-haspopup="true" aria-expanded={menu} aria-controls="pnBody"
       data-tip={sumTitle || phrase('panel.pick')} disabled={locked} ref={sum} onClick={() => dock.setMenu(!menu)}>
       <span className="pn-sum-sil">{DEVICES[checked] && <Silhouette dev={checked} />}</span><span className="nm">{checked && itemName(checked)}</span>{CHEVRON}
     </button>
@@ -151,16 +146,15 @@ function Slider({ dock, axis, label, ticks }: { dock: SceneDock; axis: Axis; lab
           const next = KEYS[e.key]?.(v, stepOf(e.nativeEvent));
           if (next === undefined || locked) return;
           e.preventDefault(); e.stopPropagation(); dock.step(axis, next);
-        }}
-        onFocus={() => dock.sliderFocus(true)}
-        onBlur={e => { if (!(e.relatedTarget instanceof Element && e.relatedTarget.matches('#pnSl [role="slider"]'))) dock.sliderFocus(false); }} />
+        }} />
     </div>
   </div>;
 }
 
-export function CustomSizeSliders({ dock, host }: { dock: SceneDock; host?: HTMLElement }) {
+export function SizeSliders({ dock, host }: { dock: SceneDock; host?: HTMLElement }) {
+  const { phrase } = useMessages();
   const { element, place } = useHost(host);
-  const shown = useDock(dock, 'sliders'), locked = useDock(dock, 'locked');
+  const shown = useDock(dock, 'sliders'), locked = useDock(dock, 'locked'), pressed = useDock(dock, 'pressed');
   useLayoutEffect(() => {
     if (!element) return;
     element.hidden = !shown;
@@ -169,5 +163,9 @@ export function CustomSizeSliders({ dock, host }: { dock: SceneDock; host?: HTML
   return place(<>
     <Slider dock={dock} axis="w" label="size.w" ticks={[600, 840]} />
     <Slider dock={dock} axis="h" label="size.h" ticks={[480, 900]} />
+    <div className="sl-jump" role="group" aria-label={phrase('size.jump')} onPointerDown={dock.cancelRuler}>
+      {JUMPS.map(j => <button className={j.sel === 'original' ? 'tb-btn' : 'tb-btn mono'} type="button" key={j.sel} data-jump={j.sel} aria-pressed={pressed.includes(j.sel)}
+        data-tip={j.sel === 'original' ? phrase('size.original.tip') : undefined} disabled={locked} onClick={() => dock.pick(j.sel)}>{j.name}</button>)}
+    </div>
   </>, slidersHost);
 }

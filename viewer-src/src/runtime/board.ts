@@ -92,10 +92,10 @@ export function cardStage(el: HTMLElement | null) {
   return r.width && r.bottom > top && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? s : null;
 }
 export function stuckHead(el: HTMLElement | null): { top: number; bottom: number } | null {
-  const h = el && el.isConnected ? el.closest(".group")?.querySelector(".ghead") : null;
-  if (!h) return null;
+  const group = el && el.isConnected ? el.closest(".group") : null, h = group?.querySelector(".ghead");
+  if (!group || !h) return null;
   const r = h.getBoundingClientRect(), cs = getComputedStyle(h);
-  if (r.top > parseFloat(cs.top) + .5) return null;
+  if (r.top > parseFloat(cs.top) + .5 || group.getBoundingClientRect().top >= r.top - .5) return null;
   const fade = parseFloat(cs.getPropertyValue("--fade"));
   return { top: r.top + r.height * (Number.isFinite(fade) ? fade / 100 : 1), bottom: r.bottom };
 }

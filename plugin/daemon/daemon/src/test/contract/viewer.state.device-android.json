@@ -169,6 +169,7 @@
                 "top": "number"
               }
             },
+            "key": "string",
             "kind": "string",
             "landscape": "boolean",
             "name": "string",
@@ -238,6 +239,7 @@
             "top": "number"
           }
         },
+        "key": "string",
         "kind": "string",
         "landscape": "boolean",
         "name": "string",
@@ -439,6 +441,7 @@
       "fn": "Card0",
       "size": {
         "kind": "device",
+        "key": "s26-land",
         "device": "s26",
         "name": "Galaxy S26",
         "folded": false,
@@ -563,6 +566,7 @@
         {
           "size": {
             "kind": "device",
+            "key": "s26",
             "device": "s26",
             "name": "Galaxy S26",
             "folded": false,
@@ -631,6 +635,7 @@
         {
           "size": {
             "kind": "device",
+            "key": "s26-land-right",
             "device": "s26",
             "name": "Galaxy S26",
             "folded": false,
@@ -699,6 +704,7 @@
         {
           "size": {
             "kind": "device",
+            "key": "s26ultra",
             "device": "s26ultra",
             "name": "Galaxy S26 Ultra",
             "folded": false,

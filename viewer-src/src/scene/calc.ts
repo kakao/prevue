@@ -101,11 +101,14 @@ export const P = { rotDur: .6, rotLift: .42, rotLand: .18, rotDip: .12, shellK: 
 export const DP_MIN = 240;
 export const DP_MAX = 1600;
 export const stepOf = (e: KeyboardEvent) => e.shiftKey ? 10 : 1;
-export const lined = (st: St) => st.kind === "preset" || st.kind === "custom";
+export const lined = (st: St) => st.kind === "dp";
 export const shelled = (st: St): st is Dev => st.kind === "device";
+export const dpSel = (w: number, h: number) => `${w}x${h}`;
+export const postureSel = (dev: string, folded: boolean, rot: boolean, right: boolean) =>
+  [dev, folded && "folded", rot && "land", right && "right"].filter(Boolean).join("-");
 export const devSel = (st: Dev, folded: boolean, orientation: string) => {
   const s = DEVICES[st.dev][folded ? "cover" : "open"]!, landscape = orientation !== "portrait";
-  return `${st.dev}:${folded ? "cover" : "open"}${landscape !== (s.w > s.h) ? ":rot" : ""}${orientation === "landscape-right" ? ":right" : ""}`;
+  return postureSel(st.dev, folded, landscape !== (s.w > s.h), orientation === "landscape-right");
 };
 export const isOpen = (st: St) => st.kind === "device" && DEVICES[st.dev].fold && !st.folded;
 export const lookOf = (st: Dev): Body => DEVICES[st.dev].look[st.folded ? "cover" : "open"]!;
@@ -206,8 +209,7 @@ export const silhouette = (d: DeviceEntry) => {
   const hinge = !d.fold ? "" : `<path d="${tall ? `M${f(x)} ${f(y + H / 2)}H${f(x + W)}` : `M${f(x + W / 2)} ${f(y)}V${f(y + H)}`}" stroke="currentColor" stroke-width=".8"/>`;
   return `${glass}<rect x="${f(x + sw / 2)}" y="${f(y + sw / 2)}" width="${f(W - sw)}" height="${f(H - sw)}" rx="${f(r)}" fill="none" stroke="currentColor" stroke-width="${sw}"/>${hinge}${cam}`;
 };
-export const itemOf = (st: St) => st.kind === "device" ? st.dev : st.sel;
 export const openDims = (d: DeviceEntry) => `${Math.round(d.open.w)}×${Math.round(d.open.h)}`;
 export const DOCK_START: DockView = { menu: false, orientMenu: false, locked: false, checked: "", rows: {}, sumTitle: "",
-  posture: false, sliders: false, foldable: false, folded: false, orientFixed: false, orientation: "portrait", hinge: true, slW: DP_MIN, slH: DP_MIN };
+  posture: false, sliders: false, pressed: [], foldable: false, folded: false, orientFixed: false, orientation: "portrait", hinge: true, slW: DP_MIN, slH: DP_MIN };
 export const slAt = (v: number) => `${((v - DP_MIN) / (DP_MAX - DP_MIN) * 100).toFixed(3)}%`;

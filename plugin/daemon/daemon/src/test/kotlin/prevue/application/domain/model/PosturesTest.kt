@@ -63,17 +63,17 @@ class PosturesTest {
         val flip = DeviceModel.GALAXY_Z_FLIP8
         assertEquals(listOf(PORTRAIT), flip.postures.filter { it.folded }.map { it.orientation })
         assertEquals(3, flip.postures.count { !it.folded })
-        assertThrows(IllegalArgumentException::class.java) { ScreenSize.parse(null, "flip8", folded = true, landscape = true) }
+        assertThrows(IllegalArgumentException::class.java) { ScreenSize.parse(null, "flip8", folded = true, orientation = "landscape-left") }
         assertEquals(ScreenSize.Device(flip, true, PORTRAIT), ScreenSize.Device(flip, false, LANDSCAPE_LEFT).folding)
     }
 
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
 
-    @Test fun `원래 크기와 프리셋은 미리 그리지 않고 기기만 그린다`() {
-        for (shown in listOf(ScreenSize.Original, ScreenSize.PRESETS[0], ScreenSize.Dp(400, 800), fold8)) {
+    @Test fun `원래 크기와 dp 크기는 미리 그리지 않고 기기만 그린다`() {
+        for (shown in listOf(ScreenSize.Original, ScreenSize.Dp(320, 640), ScreenSize.Dp(400, 800), fold8)) {
             assertTrue(Postures.plan(shown).all { it is ScreenSize.Device }, shown.key)
         }
-        assertTrue(!Postures.planned(ScreenSize.Original) && !Postures.planned(ScreenSize.PRESETS[1]))
+        assertTrue(!Postures.planned(ScreenSize.Original) && !Postures.planned(ScreenSize.Dp(673, 841)))
     }
 
     private val blank = Postures(PreviewSpec("demo.Card", "demo.Card", emptyMap(), null, 0), round = 1)
