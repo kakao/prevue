@@ -93,6 +93,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     },
   });
   insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
+  new ResizeObserver(() => { if (active) pin(); }).observe(shot);
   function prepare(on: boolean, failed = false) {
     preparing = on;
     root.classList.toggle('preparing', on);
@@ -250,11 +251,11 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   function pin() {
     if (due && landed()) { pictured = { w: due.w, h: due.h }; due = null; }
     if (!pictured && current?.size) pictured = { w: current.size.widthDp, h: current.size.heightDp };
-    const on = active && shown && !!pictured && !!frameRect && !!current?.inPlace && (scene.drafting() || !!due);
+    const on = active && shown && !!pictured && !!frameRect && !!current?.inPlace && !!shot.naturalWidth && (scene.drafting() || !!due);
     stage.classList.toggle('pinned', on);
     if (on) {
-      stage.style.setProperty('--pin-w', `${pictured!.w * frameRect!.s}px`);
-      stage.style.setProperty('--pin-h', `${pictured!.h * frameRect!.s}px`);
+      stage.style.setProperty('--pin-x', String(pictured!.w * frameRect!.s / shot.naturalWidth));
+      stage.style.setProperty('--pin-y', String(pictured!.h * frameRect!.s / shot.naturalHeight));
     }
     if (due && !watching) watching = requestAnimationFrame(() => { watching = 0; pin(); });
   }

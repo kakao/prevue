@@ -2139,7 +2139,9 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 	});
 	dr.subscribe(() => {
 		f && N.relayout(!0);
-	});
+	}), new ResizeObserver(() => {
+		f && le();
+	}).observe(n);
 	function P(t, r = !1) {
 		S = t, e.classList.toggle("preparing", t), n.setAttribute("aria-busy", String(t && !r)), lr.set({
 			on: t,
@@ -2294,8 +2296,8 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 			w: m.size.widthDp,
 			h: m.size.heightDp
 		});
-		let e = f && b && !!w && !!d && !!m?.inPlace && (N.drafting() || !!T);
-		r.classList.toggle("pinned", e), e && (r.style.setProperty("--pin-w", `${w.w * d.s}px`), r.style.setProperty("--pin-h", `${w.h * d.s}px`)), T && !D && (D = requestAnimationFrame(() => {
+		let e = f && b && !!w && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || !!T);
+		r.classList.toggle("pinned", e), e && (r.style.setProperty("--pin-x", String(w.w * d.s / n.naturalWidth)), r.style.setProperty("--pin-y", String(w.h * d.s / n.naturalHeight))), T && !D && (D = requestAnimationFrame(() => {
 			D = 0, le();
 		}));
 	}
