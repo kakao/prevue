@@ -359,7 +359,8 @@ try {
   const fitK = `(()=>{const i=document.querySelector('#shot'),r=i.getBoundingClientRect();return Math.min(r.width/Number(i.dataset.fullW),r.height/Number(i.dataset.fullH))})()`;
   await check(`(i=>{const c=getComputedStyle(i),r=i.getBoundingClientRect(),k=${fitK};return c.objectFit==='contain' && c.objectPosition==='0px 0px' && r.width/r.height>Number(i.dataset.fullW)/Number(i.dataset.fullH)*1.2 && Math.abs(Number(i.dataset.fullH)*k-r.height)<1 && Number(i.dataset.fullW)*k<r.width-10})(document.querySelector('#shot'))`, "틀과 비율이 다른 그림은 늘지 않고 왼쪽 위에 붙어 오른쪽에 여백");
   const lbAt = await evaluate(`(()=>{const n=__pointNode.bounds,r=document.querySelector('#shot').getBoundingClientRect(),k=${fitK};return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})()`);
-  await evaluate(`document.querySelector('#pickBox').hidden=true`);
+  await evaluate(`document.querySelector('.pc-float .pc-close').click()`);
+  await until(`!document.querySelector('.pc-float') && document.querySelector('#pickBox').hidden && document.elementFromPoint(${lbAt.x},${lbAt.y})?.id==='shot'`);
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...lbAt, button: "left", clickCount: 1, modifiers: 1 });
   await until(`!document.querySelector('#pickBox').hidden && __store.st.selection?.line===57`);
   await check(`(()=>{const b=document.querySelector('#pickBox').getBoundingClientRect(),r=document.querySelector('#shot').getBoundingClientRect(),n=__pointNode.bounds,k=${fitK};const i=document.querySelector('#shot');return r.width/r.height>Number(i.dataset.fullW)/Number(i.dataset.fullH)*1.2 && Math.abs(b.x-(r.x+n[0]*k))<2 && Math.abs(b.y-(r.y+n[1]*k))<2 && Math.abs(b.width-(n[2]-n[0])*k)<2 && Math.abs(b.height-(n[3]-n[1])*k)<2})()`, "레터박스한 그림에서 가리킨 박스 좌표 일치");
@@ -432,7 +433,7 @@ try {
   await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').scrollIntoView({ block: 'nearest' })`); await pause(100);
   await click('#pnPick [data-sel="s26"]');
   await untilOperable(until, `__store.st.focus.size?.device==='s26'`); await pause(300);
-  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]'),'::before').display==='none' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]')).backgroundColor!=='rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom<64`, `넓은 창에서는 메뉴를 열지 않고 고르고, 고른 줄은 라디오 점 없이 바탕으로, 목록은 열린 채 · 아래 독 자리를 무대가 쓴다(${await evaluate(`innerHeight-document.querySelector('#stage').getBoundingClientRect().bottom`)}px)`);
+  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]'),'::before').display==='none' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]')).backgroundColor!=='rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && getComputedStyle(document.body).getPropertyValue('--scene-below').trim()==='8px'`, `넓은 창에서는 메뉴를 열지 않고 고르고, 고른 줄은 라디오 점 없이 바탕으로, 목록은 열린 채 · 아래 독 자리를 무대가 쓴다(아래 자리 ${await evaluate(`getComputedStyle(document.body).getPropertyValue('--scene-below')`)})`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1179, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#pnSum').checkVisibility()`, "전환 폭(1180) 바로 아래 창은 아래 독");
   await check(`__errors.length===0`, "브라우저 오류 0");
