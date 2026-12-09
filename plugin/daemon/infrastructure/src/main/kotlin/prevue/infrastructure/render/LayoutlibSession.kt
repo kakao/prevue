@@ -190,8 +190,9 @@ internal class LayoutlibSession(
             smallestScreenWidthDp = minOf(widthDp, heightDp)
             orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         }
+        task.layout().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
         pendingConfig = cfg
-        configure(content, cfg)
+        configure(contentView() ?: content, cfg)
         preview = next
         return true
     }

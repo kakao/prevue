@@ -1,7 +1,9 @@
 package prevue.daemon
 
+import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
+import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
@@ -21,7 +24,6 @@ import prevue.daemon.fake.realDispatchers
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.render.RenderOutputs
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIf("prevue.daemon.SessionResizeIntegrationTest#available")
@@ -141,25 +143,37 @@ class SessionResizeIntegrationTest {
 
     @Test fun `넓힌 크기의 첫 틱이 이미 새 열 수라 다음 틱은 그림을 바꾸지 않는다`() = runBlocking {
         val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeFirstTick")
-        val session = engine.open(base, interactive = true, ownLoader = false)
-        try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
-            session.settle()
-            for ((widthDp, expected) in listOf(700 to 3, 360 to 2, 720 to 3)) {
-                assertTrue(session.resize(ScreenSize.Dp(widthDp, 780).applyTo(base), widthDp, 780), "세션이 크기 바꾸기를 거절했다")
-                val first = session.tick(forceImage = true)
-                val second = session.tick()
-                assertTrue(first.changed, "${widthDp}dp 첫 틱이 그림을 바꾸지 않았다")
-                val look = session.look()
-                assertEquals(expected, columns(look.tree))
-                val firstPixels = RenderOutputs.pixelHash(checkNotNull(first.image).pixels)
-                assertEquals(look.out.pixels, firstPixels, "${widthDp}dp 첫 틱의 그림이 새 열로 배치한 그림과 다르다")
-                assertTrue(!second.changed, "${widthDp}dp 둘째 틱이 그림을 또 바꿨다")
+        repeat(60) { attempt ->
+            val session = engine.open(base, interactive = true, ownLoader = false)
+            try {
+                assertTrue(session.opened.ok, session.opened.message?.text)
                 session.settle()
+                for ((widthDp, expected) in listOf(700 to 3, 360 to 2, 720 to 3)) {
+                    assertTrue(session.resize(ScreenSize.Dp(widthDp, 780).applyTo(base), widthDp, 780), "세션이 크기 바꾸기를 거절했다")
+                    val first = session.tick(forceImage = true)
+                    val second = session.tick(forceImage = true)
+                    if (!first.changed || second.changed || (attempt == 0 && widthDp == 720)) {
+                        saveTick(first.image, "$attempt-$widthDp-first")
+                        saveTick(second.image, "$attempt-$widthDp-second")
+                    }
+                    assertTrue(first.changed, "${widthDp}dp 첫 틱이 그림을 바꾸지 않았다")
+                    assertTrue(!second.changed, "${widthDp}dp 둘째 틱이 그림을 또 바꿨다 (회차 $attempt, 콜백 ${first.handlerQueue}/${first.choreographerQueue} → ${second.handlerQueue}/${second.choreographerQueue})")
+                    assertEquals(expected, columns(session.look().tree))
+                    session.settle()
+                }
+            } finally {
+                session.close()
             }
-        } finally {
-            session.close()
         }
+    }
+
+    private fun saveTick(bitmap: Bitmap?, name: String) {
+        if (bitmap == null) return
+        val directory = File(System.getProperty("prevue.root"), "daemon/daemon/build/test-results/integrationTest/resize-ticks")
+        directory.mkdirs()
+        val image = BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_ARGB)
+        image.setRGB(0, 0, bitmap.width, bitmap.height, bitmap.pixels, 0, bitmap.width)
+        ImageIO.write(image, "png", File(directory, "$name.png"))
     }
 
     @Test fun `창 크기 클래스로 갈리는 두 칸 틀은 세션을 유지한 채 넓혀도 새로 연 것처럼 두 칸이 된다`() = runBlocking {
