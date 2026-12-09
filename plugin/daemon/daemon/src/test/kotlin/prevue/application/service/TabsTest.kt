@@ -556,4 +556,13 @@ class TabsTest {
         assertFalse(StaleReasons.COMPILE in ws.now.stale)
         assertNull(ws.now.tabViews(ws.graph).single().vacant)
     }
+
+    @Test fun `파라미터를 주고 탭을 열면 그 탭의 카드 전부에 적용되어 그려진다`() {
+        show(fx.file, params = mapOf("uiMode" to "night"))
+        val cards = ws.now.board!!.cards
+        assertTrue(cards.size >= 2)
+        assertTrue(cards.all { it.spec.params["uiMode"] == "night" })
+        assertEquals(cards.map { it.spec.previewId }.toSet(), fx.renderer.shown.map { it.previewId }.toSet())
+        assertTrue(fx.renderer.shown.all { it.params["uiMode"] == "night" })
+    }
 }
