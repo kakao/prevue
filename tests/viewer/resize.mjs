@@ -279,16 +279,44 @@ try {
   await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
   await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 데몬까지 가고 라이브 그림이 그대로 보인다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: gripFrom.x - 60, y: gripFrom.y + 80, button: "left", buttons: 0, clickCount: 1 });
-  await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value && String(__store.st.focus.size.heightDp)===document.querySelector('#rlH').value`);
+  await untilOperable(until, `(()=>{
+    const {widthDp,heightDp}=__store.st.focus.size, shot=document.querySelector('#shot');
+    const {fullW,fullH}=shot.dataset;
+    return String(widthDp)===document.querySelector('#rlW').value && String(heightDp)===document.querySelector('#rlH').value
+      && !document.querySelector('#stage').classList.contains('pinned') && shot.naturalWidth>0
+      && Math.abs(shot.naturalHeight-shot.naturalWidth*Number(fullH)/Number(fullW))<=1;
+  })()`);
   await check(`__store.st.focus.size.kind!=='device' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size'`, "손잡이를 놓으면 dp 크기로 정착한다");
   await check(`__store.st.focus.inPlace===true`, "정해진 dp 크기에서는 세션 유지로 바꿀 수 있다고 싣는다");
   const fastFrom = await gripAt();
-  await evaluate(`window.__asked=[];window.__moves=[];window.__shots=[];window.__sampling=true;{const f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__asked.push({w:Number(String(JSON.parse(o.body).size).split('x')[0]),t:performance.now()});return f(u,o)};addEventListener('pointermove',()=>__moves.push(performance.now()),true);const shot=document.querySelector('#shot'),stage=document.querySelector('#stage');const tick=()=>{if(!__sampling)return;setTimeout(()=>{const r=shot.getBoundingClientRect();__shots.push({w:r.width,h:r.height,stage:stage.getBoundingClientRect().width,nw:shot.naturalWidth,nh:shot.naturalHeight,asked:__asked.length});});requestAnimationFrame(tick)};requestAnimationFrame(tick)}`);
+  await evaluate(`(()=>{
+    window.__asked=[]; window.__moves=[]; window.__shots=[]; window.__sampling=true;
+    const fetchBefore=window.fetch;
+    window.fetch=(url,options)=>{
+      if(String(url).includes('/viewer/resize')) {
+        const [width]=String(JSON.parse(options.body).size).split('x');
+        __asked.push({w:Number(width),t:performance.now()});
+      }
+      return fetchBefore(url,options);
+    };
+    addEventListener('pointermove',()=>__moves.push(performance.now()),true);
+    const shot=document.querySelector('#shot'), stage=document.querySelector('#stage');
+    const tick=()=>{
+      if(!__sampling) return;
+      setTimeout(()=>{
+        const {width:w,height:h}=shot.getBoundingClientRect();
+        __shots.push({w,h,stage:stage.getBoundingClientRect().width,nw:shot.naturalWidth,nh:shot.naturalHeight,
+          asked:__asked.length,moved:__moves.length>0});
+      });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })()`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...fastFrom, button: "left", buttons: 1, clickCount: 1 });
   for (let i = 1; i <= 12; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: fastFrom.x - 5 * i, y: fastFrom.y, button: "left", buttons: 1 }); await pause(16); }
   await until(`__store.st.focus.size.widthDp===Number(document.querySelector('#rlW').value)`);
   await check(`__moves.length>=10 && __asked.length>0 && __asked.every(a=>{const m=__moves.filter(t=>t<=a.t).at(-1);return m===undefined||a.t-m>=40})`, "움직이는 동안에는 크기를 요청하지 않는다");
-  await check(`(()=>{const moving=__shots.filter(s=>s.asked===0);return moving.length>=3 && new Set(moving.map(s=>Math.round(s.stage))).size>=3 && new Set(moving.map(s=>Math.round(s.w))).size===1})()`, "끄는 동안 틀만 움직이고 그림의 화면 크기는 그대로다");
+  await check(`(()=>{const moving=__shots.filter(s=>s.moved&&s.asked===0);return moving.length>=3 && new Set(moving.map(s=>Math.round(s.stage))).size>=3 && new Set(moving.map(s=>Math.round(s.w))).size===1})()`, "끄는 동안 틀만 움직이고 그림의 화면 크기는 그대로다");
   await check(`[...document.querySelectorAll('#ua .stage > img')].every(i=>getComputedStyle(i).visibility==='hidden') && !document.querySelector('#stage').classList.contains('resize-hidden')`, "쥐고 있는 동안 장면의 정지 그림이 라이브 그림을 덮지 않는다");
   await check(`__asked.at(-1).w===Number(document.querySelector('#rlW').value) && !!document.querySelector('#resizeScene:not(.at-rest)')`, "쥔 채 멈추면 손 위치의 크기를 요청한다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: fastFrom.x - 60, y: fastFrom.y, button: "left", buttons: 0, clickCount: 1 });
