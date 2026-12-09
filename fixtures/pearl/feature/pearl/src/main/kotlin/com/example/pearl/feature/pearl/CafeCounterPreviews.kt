@@ -139,7 +139,7 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     var bagSpot by mutableStateOf(Rect.Zero)
     var origin by mutableStateOf(Rect.Zero)
     var selected by mutableIntStateOf(drinks[0].id)
-    var previous by mutableIntStateOf(-1)
+    var previous = -1
     val info = Animatable(1f)
     var flying by mutableStateOf<Pair<CupMotion, Rect>?>(null)
     val flight = Animatable(0f)
@@ -240,7 +240,11 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
         key(cup.drink.id) {
             val target = cafe.slots[cup.drink.id]
             LaunchedEffect(target) {
-                target?.let { if (cup === cafe.hero) cup.fly(it) else cup.appear(it, leaving = cup.drink.id == cafe.previous) }
+                target?.let {
+                    val leaving = cup.drink.id == cafe.previous
+                    if (leaving) cafe.previous = -1
+                    if (cup === cafe.hero) cup.fly(it) else cup.appear(it, leaving)
+                }
             }
         }
     }
@@ -262,7 +266,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
                 c.world.phase = c.phase.value
                 val a = c.alpha.value
                 if (a <= 0.01f) continue
-                if (a < 0.99f) drawContext.canvas.saveLayer(r, Paint().apply { alpha = a })
+                if (a < 0.99f) drawContext.canvas.saveLayer(Rect(r.left - r.width * 0.2f, r.top - r.height * 0.3f, r.right + r.width * 0.2f, r.bottom), Paint().apply { alpha = a })
                 translate(r.left, r.top) { drawCupScene(c.drink.colors, c.world, area = Size(r.width, r.height), lid = 0f) }
                 if (a < 0.99f) drawContext.canvas.restore()
             }
