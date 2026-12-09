@@ -50,7 +50,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let stream: string | null = null, loading: string | null = null, epoch = 0;
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
   let preparing = false, arrival: Animation | null = null;
-  let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number } | null = null, watching = 0;
+  let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number }[] = [], watching = 0;
   const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>();
   const requestSize = createResizeQueue(async body => {
     try {
@@ -172,10 +172,9 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (following && f.size) {
       const k = f.pxPerDp || 2.625;
       dimensions(Math.round(f.size.widthDp * k), Math.round(f.size.heightDp * k));
-      pictured ??= current?.size ? { w: current.size.widthDp, h: current.size.heightDp } : null;
-      due = { w: f.size.widthDp, h: f.size.heightDp, at: performance.now() };
+      due.push({ w: f.size.widthDp, h: f.size.heightDp, at: performance.now() });
     } else if (sized) {
-      pictured = due = null;
+      pictured = null; due = [];
     }
     const previous = current;
     current = f; key = next;
@@ -233,7 +232,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (!active && !preview) return;
     epoch++; active = false; preview = key = stream = loading = null; current = null; original = null; shown = pending = false;
     arrival?.cancel(); arrival = null;
-    pictured = due = null; cancelAnimationFrame(watching); watching = 0; stage.classList.remove('pinned');
+    pictured = null; due = []; cancelAnimationFrame(watching); watching = 0; stage.classList.remove('pinned');
     prepare(false);
     wrap.append(stage);
     scene.enable(false); decoded.clear(); edges.clear();
@@ -243,21 +242,27 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     shot.onload = null;
     for (const name of ['left', 'top', 'width', 'height', 'border-radius']) stage.style.removeProperty(name);
   }
-  function landed() {
-    if (!due || !pictured) return true;
-    const got = shot.naturalWidth / shot.naturalHeight, want = due.w / due.h, was = pictured.w / pictured.h;
-    return performance.now() - due.at > LAND_MS || Math.abs(got - want) <= Math.abs(got - was);
+  function land() {
+    const last = due.at(-1);
+    if (!last || !pictured) return;
+    if (performance.now() - last.at > LAND_MS) { pictured = last; due = []; return; }
+    const got = shot.naturalWidth / shot.naturalHeight, off = (d: { w: number; h: number }) => Math.abs(got - d.w / d.h);
+    let nearest = -1, least = off(pictured);
+    due.forEach((d, i) => { if (off(d) <= least) { nearest = i; least = off(d); } });
+    if (nearest < 0) return;
+    pictured = due[nearest];
+    due = due.slice(nearest + 1);
   }
   function pin() {
-    if (due && landed()) { pictured = { w: due.w, h: due.h }; due = null; }
-    if (!pictured && current?.size) pictured = { w: current.size.widthDp, h: current.size.heightDp };
-    const on = active && shown && !!pictured && !!frameRect && !!current?.inPlace && !!shot.naturalWidth && (scene.drafting() || !!due);
+    if (!pictured && !due.length && current && original) pictured = target(current);
+    land();
+    const on = active && shown && !!pictured && !!frameRect && !!current?.inPlace && !!shot.naturalWidth && (scene.drafting() || due.length > 0);
     stage.classList.toggle('pinned', on);
     if (on) {
       stage.style.setProperty('--pin-x', String(pictured!.w * frameRect!.s / shot.naturalWidth));
       stage.style.setProperty('--pin-y', String(pictured!.h * frameRect!.s / shot.naturalHeight));
     }
-    if (due && !watching) watching = requestAnimationFrame(() => { watching = 0; pin(); });
+    if (due.length && !watching) watching = requestAnimationFrame(() => { watching = 0; pin(); });
   }
   function transform() {
     if (!frameRect) return;
@@ -272,6 +277,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     relayout: () => { if (active) scene.relayout(); },
     closeMenu: () => scene.closeMenu(),
     pxPerDp: () => active && frameRect ? frameRect.s : null,
-    moving: () => active && (!shown || scene.moving() || !!due),
+    moving: () => active && (!shown || scene.moving() || due.length > 0),
   };
 }

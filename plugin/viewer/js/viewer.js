@@ -2098,7 +2098,7 @@ function xi(e, t, n) {
 }
 var Si = 300;
 function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimensions: o, originalSize: s, getZoom: c, preparation: l, firstFrame: u }) {
-	let d = null, f = !1, p = null, m = null, h = null, g = null, _ = null, v = 0, y = null, b = !1, x = !1, S = !1, C = null, w = null, T = null, D = 0, O = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), A = li(async (e) => {
+	let d = null, f = !1, p = null, m = null, h = null, g = null, _ = null, v = 0, y = null, b = !1, x = !1, S = !1, C = null, w = null, T = [], D = 0, O = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), A = li(async (e) => {
 		try {
 			let t = await M("/viewer/resize", e);
 			if (!t.ok) throw Error(`HTTP ${t.status}`);
@@ -2223,15 +2223,12 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		let d = bi(a.size), D = !!m?.inPlace && d !== h && !!a.size && a.size.kind !== "device" && b && a.streamUrl === g, O = !!m && d !== h && !D;
 		if (O && (te(), x = !0, b = !1, r.classList.add("resize-hidden")), D && a.size) {
 			let e = a.pxPerDp || 2.625;
-			o(Math.round(a.size.widthDp * e), Math.round(a.size.heightDp * e)), w ??= m?.size ? {
-				w: m.size.widthDp,
-				h: m.size.heightDp
-			} : null, T = {
+			o(Math.round(a.size.widthDp * e), Math.round(a.size.heightDp * e)), T.push({
 				w: a.size.widthDp,
 				h: a.size.heightDp,
 				at: performance.now()
-			};
-		} else O && (w = T = null);
+			});
+		} else O && (w = null, T = []);
 		let k = m;
 		m = a, h = d;
 		let A = !O && !!k && si(k.deviceInsets) !== si(a.deviceInsets);
@@ -2273,7 +2270,7 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 	}
 	function se() {
 		if (f || p) {
-			v++, f = !1, p = h = g = _ = null, m = null, y = null, b = x = !1, C?.cancel(), C = null, w = T = null, cancelAnimationFrame(D), D = 0, r.classList.remove("pinned"), P(!1), i.append(r), N.enable(!1), O.clear(), k.clear(), e.classList.remove("measuring"), t.style.transform = "", document.body.classList.remove("resizing-ui"), i.classList.remove("resize-wrap"), r.classList.remove("resize-hidden"), n.onload = null;
+			v++, f = !1, p = h = g = _ = null, m = null, y = null, b = x = !1, C?.cancel(), C = null, w = null, T = [], cancelAnimationFrame(D), D = 0, r.classList.remove("pinned"), P(!1), i.append(r), N.enable(!1), O.clear(), k.clear(), e.classList.remove("measuring"), t.style.transform = "", document.body.classList.remove("resizing-ui"), i.classList.remove("resize-wrap"), r.classList.remove("resize-hidden"), n.onload = null;
 			for (let e of [
 				"left",
 				"top",
@@ -2284,20 +2281,21 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		}
 	}
 	function ce() {
-		if (!T || !w) return !0;
-		let e = n.naturalWidth / n.naturalHeight, t = T.w / T.h, r = w.w / w.h;
-		return performance.now() - T.at > Si || Math.abs(e - t) <= Math.abs(e - r);
+		let e = T.at(-1);
+		if (!e || !w) return;
+		if (performance.now() - e.at > Si) {
+			w = e, T = [];
+			return;
+		}
+		let t = n.naturalWidth / n.naturalHeight, r = (e) => Math.abs(t - e.w / e.h), i = -1, a = r(w);
+		T.forEach((e, t) => {
+			r(e) <= a && (i = t, a = r(e));
+		}), i < 0 || (w = T[i], T = T.slice(i + 1));
 	}
 	function le() {
-		T && ce() && (w = {
-			w: T.w,
-			h: T.h
-		}, T = null), !w && m?.size && (w = {
-			w: m.size.widthDp,
-			h: m.size.heightDp
-		});
-		let e = f && b && !!w && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || !!T);
-		r.classList.toggle("pinned", e), e && (r.style.setProperty("--pin-x", String(w.w * d.s / n.naturalWidth)), r.style.setProperty("--pin-y", String(w.h * d.s / n.naturalHeight))), T && !D && (D = requestAnimationFrame(() => {
+		!w && !T.length && m && y && (w = ae(m)), ce();
+		let e = f && b && !!w && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || T.length > 0);
+		r.classList.toggle("pinned", e), e && (r.style.setProperty("--pin-x", String(w.w * d.s / n.naturalWidth)), r.style.setProperty("--pin-y", String(w.h * d.s / n.naturalHeight))), T.length && !D && (D = requestAnimationFrame(() => {
 			D = 0, le();
 		}));
 	}
@@ -2320,7 +2318,7 @@ function Ci({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		},
 		closeMenu: () => N.closeMenu(),
 		pxPerDp: () => f && d ? d.s : null,
-		moving: () => f && (!b || N.moving() || !!T)
+		moving: () => f && (!b || N.moving() || T.length > 0)
 	};
 }
 // src/workspace/focus.ts
