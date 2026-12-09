@@ -84,6 +84,22 @@ class ScreenSizeTest {
         assertThrows<IllegalArgumentException> { ScreenSize.parse("flip8-folded-land", null, folded = false) }
     }
 
+    @Test fun `dp 크기를 spec 에 쓰고 다시 읽으면 시스템 UI 와 상관없이 같은 dp 다`() {
+        for (size in listOf(ScreenSize.Dp(320, 640), ScreenSize.Dp(673, 841), ScreenSize.Dp(900, 700), ScreenSize.Dp(1600, 240))) {
+            for (base in listOf(spec(), spec("showSystemUi" to "true"), spec("showSystemUi" to "true", "device" to "spec:width=1080px,height=2400px,dpi=480,cutout=punch_hole"))) {
+                val screen = ScreenSize.fixedScreen(size.applyTo(base))
+                assertEquals(size.widthDp to size.heightDp, screen?.let { it.widthDp to it.heightDp }, "$size $base")
+            }
+        }
+    }
+
+    @Test fun `기기 · 크기 없는 원래 크기는 정해진 dp 화면이 아니다`() {
+        assertNull(ScreenSize.fixedScreen(spec()))
+        assertNull(ScreenSize.fixedScreen(spec("showSystemUi" to "true")))
+        assertNull(ScreenSize.fixedScreen(ScreenSize.Device(DeviceModel.GALAXY_S26).applyTo(spec())))
+        assertNull(ScreenSize.fixedScreen(ScreenSize.Device(DeviceModel.GALAXY_S26).applyTo(spec("showSystemUi" to "true"))))
+    }
+
     @Test fun `상태의 size key 는 parse 로 같은 크기가 된다`() {
         val all = listOf(ScreenSize.Original, ScreenSize.Dp(320, 640)) + DeviceModel.entries.flatMap { it.postures }
         for (size in all) assertEquals(size, ScreenSize.parse(size.key, null, folded = false), size.key)

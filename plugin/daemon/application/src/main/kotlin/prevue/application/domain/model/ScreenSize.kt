@@ -89,6 +89,27 @@ sealed interface ScreenSize {
             return Dp(m.groupValues[1].toInt(), m.groupValues[2].toInt())
         }
 
+        fun fixedScreen(spec: PreviewSpec): FixedScreen? {
+            val (widthDp, heightDp) = if (spec.systemBars is SystemBars.Shown) barsDp(spec) ?: return null else plainDp(spec) ?: return null
+            if (widthDp <= 0 || heightDp <= 0) return null
+            val device = spec.params["device"]?.let { specKeys(it).filterKeys { key -> key !in SCREEN_KEYS }.toSortedMap().toString() }
+            val rest = spec.params - "widthDp" - "heightDp" - "device" + listOfNotNull(device?.let { "device" to it })
+            return FixedScreen(widthDp, heightDp, spec.copy(params = rest))
+        }
+
+        private fun plainDp(spec: PreviewSpec): Pair<Int, Int>? {
+            if ("device" in spec.params) return null
+            return (spec.params["widthDp"]?.toIntOrNull() ?: return null) to (spec.params["heightDp"]?.toIntOrNull() ?: return null)
+        }
+
+        private fun barsDp(spec: PreviewSpec): Pair<Int, Int>? {
+            if (SystemBars.DEVICE_POSTURE in spec.params) return null
+            val keys = specKeys(spec.params["device"]).takeIf { it.isNotEmpty() } ?: return null
+            val density = (keys["dpi"]?.toIntOrNull() ?: return null) / 160.0
+            fun dp(key: String) = keys[key]?.removeSuffix("px")?.toIntOrNull()?.let { (it / density).roundToInt() }
+            return (dp("width") ?: return null) to (dp("height") ?: return null)
+        }
+
         fun annotatedDpAsDevice(p: PreviewSpec): PreviewSpec {
             val w = p.params["widthDp"]?.toIntOrNull() ?: return p
             val h = p.params["heightDp"]?.toIntOrNull() ?: return p
@@ -105,6 +126,7 @@ sealed interface ScreenSize {
         }
 
         private val SIZED_KEYS = setOf("width", "height", "dpi", "orientation")
+        private val SCREEN_KEYS = setOf("width", "height", "orientation")
 
         private fun deviceSpec(widthPx: Int, heightPx: Int, dpi: Int, kept: Map<String, String> = emptyMap()): String {
             val turn = if (widthPx > heightPx) listOf("orientation=landscape") else emptyList()
@@ -116,6 +138,8 @@ sealed interface ScreenSize {
             ?.map { it.split('=', limit = 2) }?.filter { it.size == 2 }?.associate { it[0].trim() to it[1].trim() }.orEmpty()
     }
 }
+
+data class FixedScreen(val widthDp: Int, val heightDp: Int, val rest: PreviewSpec)
 
 enum class DeviceOrientation(val key: String, val degrees: Int) {
     PORTRAIT("portrait", 0), LANDSCAPE_LEFT("landscape-left", -90), LANDSCAPE_RIGHT("landscape-right", 90);
