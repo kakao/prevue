@@ -47,6 +47,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -103,8 +105,21 @@ private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: (
         scope.launch { phase.animateTo(phase.value + 12f, tween(2000, easing = LinearOutSlowInEasing)) }
     }
 
-    fun moveTo(target: Rect) {
+    val alpha = Animatable(1f)
+
+    fun fly(target: Rect) {
+        scope.launch { alpha.animateTo(1f, tween(120)) }
         scope.launch { if (place.value.width <= 0f) place.snapTo(target) else place.animateTo(target, spring(0.8f, 320f)) }
+    }
+
+    fun appear(target: Rect, leaving: Boolean) {
+        scope.launch {
+            if (place.value.width > 0f) {
+                if (leaving) alpha.animateTo(0f, tween(120)) else alpha.snapTo(0f)
+                place.snapTo(target)
+                alpha.animateTo(1f, tween(220))
+            } else place.snapTo(target)
+        }
     }
 
     fun drawn(slot: Rect?): Rect = place.value.takeIf { it.width > 0f } ?: slot ?: Rect.Zero
@@ -124,6 +139,8 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     var bagSpot by mutableStateOf(Rect.Zero)
     var origin by mutableStateOf(Rect.Zero)
     var selected by mutableIntStateOf(drinks[0].id)
+    var previous by mutableIntStateOf(-1)
+    val info = Animatable(1f)
     var flying by mutableStateOf<Pair<CupMotion, Rect>?>(null)
     val flight = Animatable(0f)
     val bounce = Animatable(1f)
@@ -137,7 +154,9 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     fun choose(id: Int) {
         val cup = cups.first { it.drink.id == id }
         if (id == selected) { cup.slosh(0.8f); return }
+        previous = selected
         selected = id
+        scope.launch { info.snapTo(0f); delay(120); info.animateTo(1f, tween(240)) }
         scope.launch { delay(260); cup.slosh(1.2f) }
     }
 
@@ -220,7 +239,9 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     cafe.cups.forEach { cup ->
         key(cup.drink.id) {
             val target = cafe.slots[cup.drink.id]
-            LaunchedEffect(target) { target?.let { cup.moveTo(it) } }
+            LaunchedEffect(target) {
+                target?.let { if (cup === cafe.hero) cup.fly(it) else cup.appear(it, leaving = cup.drink.id == cafe.previous) }
+            }
         }
     }
 
@@ -239,7 +260,11 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
                 c.world.tilt = c.tilt.value
                 c.world.wave = c.wave.value
                 c.world.phase = c.phase.value
+                val a = c.alpha.value
+                if (a <= 0.01f) continue
+                if (a < 0.99f) drawContext.canvas.saveLayer(r, Paint().apply { alpha = a })
                 translate(r.left, r.top) { drawCupScene(c.drink.colors, c.world, area = Size(r.width, r.height), lid = 0f) }
+                if (a < 0.99f) drawContext.canvas.restore()
             }
             cafe.flying?.let { (c, from) ->
                 val p = cafe.flight.value
@@ -267,7 +292,7 @@ private fun AppBar(cafe: Cafe, showBag: Boolean = true) {
 @Composable
 private fun Stage(cafe: Cafe, modifier: Modifier) {
     val c = cafe.hero.drink.colors
-    val bg by animateColorAsState(c.card, spring(CardDamping, CardStiffness), label = "stage")
+    val bg by animateColorAsState(c.card, tween(220), label = "stage")
     Box(modifier.clip(RoundedCornerShape(28.dp)).background(bg)) {
         Box(Modifier.fillMaxSize().padding(top = 44.dp, bottom = 20.dp).then(cafe.slot(cafe.selected)))
     }
@@ -276,7 +301,7 @@ private fun Stage(cafe: Cafe, modifier: Modifier) {
 @Composable
 private fun Info(cafe: Cafe) {
     val d = cafe.hero.drink
-    Row(verticalAlignment = Alignment.Top) {
+    Row(Modifier.graphicsLayer { alpha = cafe.info.value; translationY = (1f - cafe.info.value) * 8.dp.toPx() }, verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(d.name, style = PearlType.title, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(d.kind.label), style = PearlType.body, color = PearlColors.subtle, maxLines = 1)
@@ -323,9 +348,11 @@ private fun ProductPage(cafe: Cafe) {
             AddButton(cafe, Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            cafe.drinks.filter { it.id != cafe.selected }.forEach { d ->
-                Box(Modifier.weight(1f).aspectRatio(0.82f).clip(Tile).background(d.colors.card).pressable({ cafe.choose(d.id) }, Tile, d.name)) {
-                    Box(Modifier.fillMaxSize().padding(8.dp).then(cafe.slot(d.id)))
+            cafe.drinks.forEach { d ->
+                val on = d.id == cafe.selected
+                val edge by animateColorAsState(if (on) PearlColors.ink else Color.Transparent, tween(200), label = "tile")
+                Box(Modifier.weight(1f).aspectRatio(0.82f).border(2.dp, edge, Tile).padding(3.dp).clip(Tile).background(d.colors.card).pressable({ cafe.choose(d.id) }, Tile, d.name)) {
+                    Box(Modifier.fillMaxSize().padding(6.dp).then(if (on) Modifier else cafe.slot(d.id)))
                 }
             }
         }
