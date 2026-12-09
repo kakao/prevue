@@ -186,6 +186,15 @@ class Background(unittest.TestCase):
         self.assertEqual((code, out["outcome"], out["preparing"]["command"]), (1, "Preparing", "setup"), out)
         self.assertNotIn("nextCall", out)
 
+    def test_고를_것을_남기고_끝났으면_doctor_가_그_고르기를_묻는다(self):
+        choice = P.call("warmup", file=self.file, choose="resourcesFrom", options=[":app", ":wear"])
+        last = {"command": "warmup", "outcome": "NeedsChoice", "log": "x", "ask": P.say("choose-app"), "nextCall": choice}
+        out, rc = P.doctor(*self.repo.plan(":core:ui", self.file), False, "", self.file, "", False, "", False, {"HOME": self.home},
+                           last_runs=[last])
+        self.assertEqual(out["lastRun"]["outcome"], "NeedsChoice")
+        self.assertEqual((out["nextCall"]["choose"], out["options"]), ("resourcesFrom", [":app", ":wear"]))
+        self.assertTrue(out["ask"].startswith(P.say("choose-app")))
+
     def test_MCP_warmup_은_인자_없이도_백그라운드로_바로_돌아온다(self):
         with mock.patch.dict(os.environ, self.env(FAKE_SLEEP="20"), clear=True):
             t0 = time.time()
