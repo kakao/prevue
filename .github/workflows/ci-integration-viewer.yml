@@ -2,6 +2,11 @@ name: CI — integration tests (viewer UI)
 
 on:
   workflow_call:
+    inputs:
+      daemon:
+        description: Run the viewer tests that require a rendering daemon.
+        type: boolean
+        default: false
 
 defaults:
   run:
@@ -12,9 +17,9 @@ permissions:
 
 jobs:
   viewer:
-    name: Integration · viewer UI
+    name: Integration · viewer UI${{ inputs.daemon && ' with daemon' || '' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ inputs.daemon && 45 || 15 }}
 
     steps:
       - name: Check out
@@ -25,16 +30,17 @@ jobs:
         with:
           node-version-file: viewer-src/.node-version
 
-      - name: Install Chrome Headless Shell
+      - name: Install Chrome for Testing
         env:
           CHROME_VERSION: 158.0.8127.36
+          CHROME_BUILD: ${{ inputs.daemon && 'chrome' || 'chrome-headless-shell' }}
         run: |
           set -eu
-          browser_dir=$(mktemp -d "$RUNNER_TEMP/chrome-headless-shell.XXXXXX")
-          curl -fsSL -o "$browser_dir/chrome-headless-shell.zip" \
-            "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/chrome-headless-shell-linux64.zip"
-          unzip -q "$browser_dir/chrome-headless-shell.zip" -d "$browser_dir"
-          printf 'CHROME=%s\n' "$browser_dir/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+          browser_dir=$(mktemp -d "$RUNNER_TEMP/prevue-chrome.XXXXXX")
+          curl -fsSL -o "$browser_dir/chrome.zip" \
+            "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/$CHROME_BUILD-linux64.zip"
+          unzip -q "$browser_dir/chrome.zip" -d "$browser_dir"
+          printf 'CHROME=%s\n' "$browser_dir/$CHROME_BUILD-linux64/$CHROME_BUILD" >> "$GITHUB_ENV"
 
       - name: Allow the browser sandbox on Ubuntu
         run: |
@@ -48,18 +54,100 @@ jobs:
           }
           EOF
 
-      # Only the tests that need no daemon: the ones that do need a built toolchain and a warmed-up fixture, and run locally.
       - name: Run the viewer browser tests
+        if: ${{ !inputs.daemon }}
         run: |
           set -eu
           "$CHROME" --version
           node tools/viewer-check.mjs
+
+      - name: Set up the JDK
+        if: ${{ inputs.daemon }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Restore the Gradle home cache from daemon integration CI
+        if: ${{ inputs.daemon }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: integration-gradle-render-${{ runner.os }}-
+          restore-keys: integration-gradle-render-${{ runner.os }}-
+
+      - name: Set up the Android platform
+        if: ${{ inputs.daemon }}
+        run: |
+          set -eu
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" >/dev/null
+          fi
+
+      - name: Build the Prevue toolchain
+        if: ${{ inputs.daemon }}
+        id: toolchain
+        env:
+          PREVUE_JDK: ${{ env.JAVA_HOME }}
+        run: sh tools/ci-retry.sh plugin/bin/prevue setup
+
+      - name: Start the Pearl viewer
+        if: ${{ inputs.daemon }}
+        id: pearl
+        env:
+          PREVUE_JDK: ${{ env.JAVA_HOME }}
+        run: |
+          set -eu
+          viewer_url=$(python3 tools/viewer-up.py)
+          printf 'url=%s\n' "$viewer_url" >> "$GITHUB_OUTPUT"
+
+      - name: Run the viewer browser tests with a daemon
+        if: ${{ inputs.daemon }}
+        id: suite
+        shell: bash
+        env:
+          VIEWER_URL: ${{ steps.pearl.outputs.url }}
+        run: |
+          "$CHROME" --version
+          mkdir -p .cache/viewer-check
+          export PREVUE_DESKTOP_CHROME="$CHROME"
+          export CHROME="$RUNNER_TEMP/prevue-desktop-chrome"
+          cat > "$CHROME" <<'SH'
+          #!/bin/sh
+          if [ "$1" = --headless=new ]; then shift; fi
+          exec "$PREVUE_DESKTOP_CHROME" "$@"
+          SH
+          chmod +x "$CHROME"
+          xvfb-run -a -s "-screen 0 1920x1200x24" \
+            node tools/viewer-check.mjs "$VIEWER_URL" --daemon-only 2>&1 | tee .cache/viewer-check/suite.log
+
+      - name: Summarize the daemon run
+        if: ${{ inputs.daemon && !cancelled() }}
+        env:
+          TOOLCHAIN: ${{ steps.toolchain.outcome }}
+          PEARL: ${{ steps.pearl.outcome }}
+          SUITE: ${{ steps.suite.outcome }}
+        run: |
+          set -eu
+          {
+            printf '### Viewer integration with daemon\n\n'
+            printf 'Commit [%s](%s/%s/commit/%s)\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            printf -- '- Build the Prevue toolchain — %s\n- Start the Pearl viewer — %s\n- Run the viewer browser tests — %s\n' "$TOOLCHAIN" "$PEARL" "$SUITE"
+            if [ -f .cache/viewer-check/suite.log ]; then
+              printf '\n'
+              sed 's/^/    /' .cache/viewer-check/suite.log
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
           name: viewer-check-logs
-          path: .cache/
+          path: |
+            .cache/
+            ~/.prevue/daemons/*.log
           include-hidden-files: true
           retention-days: 7

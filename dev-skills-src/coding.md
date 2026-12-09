@@ -28,7 +28,7 @@
 
 ### 뷰어 브라우저 검사
 
-CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 데몬이 필요한 검사(`DAEMON`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
+PR CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)를 돌린다. `develop`에 머지될 때는 `Viewer integration on develop`이 해당 커밋에서 데몬이 필요한 검사(`DAEMON`)를 돌린다. 실패한 실행의 요약에는 커밋과 실패 단계 및 검사 결과가 있고 로그는 `viewer-check-logs`에 남는다.
 
 - **뷰어(`viewer-src` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 데몬이 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 데몬이 죽는다.
 - **종료 3(데몬이 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.

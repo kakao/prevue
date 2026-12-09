@@ -1,0 +1,14 @@
+name: Viewer integration on develop
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    uses: ./.github/workflows/ci-integration-viewer.yml
+    with:
+      daemon: true

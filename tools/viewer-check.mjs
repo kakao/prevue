@@ -24,7 +24,7 @@ const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'
 const OWN_CHECKOUT_ONLY = ['system-bars'];
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
 
-const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
+const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--daemon-only] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
 const args = process.argv.slice(2);
 const option = name => {
   const i = args.indexOf(name);
@@ -35,15 +35,21 @@ const option = name => {
 const ref = option('--ref');
 const runs = Number(option('--runs') ?? 1);
 const only = option('--only')?.split(',');
+const daemonFlag = args.indexOf('--daemon-only');
+const daemonOnly = daemonFlag >= 0;
+if (daemonOnly) args.splice(daemonFlag, 1);
 if (!Number.isInteger(runs) || runs < 1) usage('--runs 는 1 이상의 정수');
 if (args.some(a => a.startsWith('--')) || args.length > 1) usage(`모르는 인자: ${args.join(' ')}`);
 const viewer = args[0];
-if (viewer) await requireDaemon(viewer);
+if (daemonOnly && !viewer) usage('--daemon-only 는 뷰어 URL 이 필요하다');
 
-const tests = [...DAEMONLESS, ...(viewer ? DAEMON : [])].filter(([name]) => !only || only.includes(name));
+const available = daemonOnly ? DAEMON : [...DAEMONLESS, ...(viewer ? DAEMON : [])];
+const tests = available.filter(([name]) => !only || only.includes(name));
 const unknown = only?.filter(name => ![...DAEMONLESS, ...DAEMON].some(([n]) => n === name));
 if (unknown?.length) usage(`모르는 테스트: ${unknown.join(', ')}`);
+if (daemonOnly && only?.some(name => DAEMONLESS.some(([n]) => n === name))) usage('--daemon-only 에는 데몬이 필요한 검사 이름을 준다');
 if (!tests.length) usage(viewer ? '돌릴 테스트가 없다' : `${only.join(', ')} 은 데몬이 필요하다 — 뷰어 URL 을 준다`);
+if (viewer) await requireDaemon(viewer);
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
 const out = join(root, '.cache/viewer-check');
