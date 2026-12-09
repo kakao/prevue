@@ -12,6 +12,7 @@ import android.view.ViewRootImpl
 import com.android.ide.common.rendering.api.RenderSession
 import com.android.internal.lang.System_Delegate
 import com.android.layoutlib.bridge.impl.RenderAction
+import com.android.tools.rendering.classloading.ModuleClassLoader
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
 import com.android.tools.rendering.RenderTask
@@ -100,7 +101,7 @@ internal class LayoutlibSession(
     }
 
     private fun prepareInsetRuntime() {
-        val loader = task.classLoader as com.android.tools.rendering.classloading.ModuleClassLoader
+        val loader = task.classLoader as ModuleClassLoader
         val name = "androidx.compose.ui.platform.GlobalSnapshotManager"
         if (!loader.hasLoadedClass(name)) return
         val manager = loader.loadClass(name)
@@ -205,6 +206,12 @@ internal class LayoutlibSession(
     private fun configure(content: View, cfg: Configuration) = onSession {
         content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
         content.dispatchConfigurationChanged(cfg)
+        val loader = task.classLoader as? ModuleClassLoader ?: return@onSession
+        val snapshotName = "androidx.compose.runtime.snapshots.Snapshot"
+        if (loader.hasLoadedClass(snapshotName)) {
+            val snapshot = loader.loadClass(snapshotName).getField("Companion").get(null)
+            snapshot.javaClass.getMethod("sendApplyNotifications").invoke(snapshot)
+        }
     }
 
     private fun contentView(): View? {
