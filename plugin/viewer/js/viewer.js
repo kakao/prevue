@@ -4482,23 +4482,24 @@ function ls({ rows: e, host: t }) {
 }
 // src/components/StatusPill.tsx
 function us({ state: e, connection: t = null, host: n, bar: r }) {
-	let { phrase: i, daemonText: s } = o(), { element: c, place: l } = a(n), u = e?.timing.find((e) => e.head), d = !!e?.timing.some((e) => e.over), f = !!e && (!!e.error || e.stale.length > 0 || !!e.board?.groups.some((e) => e.failed)), p = e ? e.busy ? "busy" : f ? "error" : d ? "over" : u ? "idle" : "none" : "none", m = e ? e.busy ? s(e.boardNote) : u ? u.text : "" : "";
-	t === "restarting" && (p = "busy", m = i("status.restarting")), t === "lost" && (p = "error", m = i("status.lost.short"));
-	let h = t === "restarting" || t !== "lost" && !!e?.busy;
+	let { phrase: i, daemonText: s } = o(), { element: c, place: l } = a(n), u = e?.timing.find((e) => e.head), d = !!e?.timing.some((e) => e.over), f = !!e && (!!e.error || e.stale.length > 0 || !!e.board?.groups.some((e) => e.failed)), p = e ? e.busy ? "busy" : f ? "error" : d ? "over" : u ? "idle" : "none" : "none", m = e ? e.busy ? s(e.boardNote) : f ? u ? i("status.failed", { time: u.text }) : i("status.state.error") : u ? u.text : "" : "", h = p === "none" || p === "error" ? m : m ? `${i(`status.state.${p}`)} · ${m}` : i(`status.state.${p}`);
+	t === "restarting" && (p = "busy", m = h = i("status.restarting")), t === "lost" && (p = "error", m = h = i("status.lost.short"));
+	let g = t === "restarting" || t !== "lost" && !!e?.busy;
 	return (0, H.useLayoutEffect)(() => {
-		c && (e || t) && (c.dataset.state = p);
+		c && (e || t) && (c.dataset.state = p, c.setAttribute("role", "group"), c.setAttribute("aria-label", h));
 	}, [
 		c,
 		e,
 		t,
-		p
+		p,
+		h
 	]), (0, H.useLayoutEffect)(() => {
-		r && (e || t) && r.classList.toggle("busy", h);
+		r && (e || t) && r.classList.toggle("busy", g);
 	}, [
 		r,
 		e,
 		t,
-		h
+		g
 	]), l(/* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
 		/* @__PURE__ */ (0, K.jsx)("span", {
 			className: "st-dot",
@@ -4550,6 +4551,7 @@ function us({ state: e, connection: t = null, host: n, bar: r }) {
 		className: "status",
 		id: "status",
 		ref: e,
+		role: "group",
 		tabIndex: 0,
 		"data-state": "none",
 		"data-tip-card": !0,
