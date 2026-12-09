@@ -293,7 +293,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
                       width: calc(var(--rail-size) - var(--space-8) - 2px); max-width: none; height: var(--control-medium); transform: none; align-items: flex-start;
                       padding: 0 var(--space-8); border-radius: 0; background: transparent; box-shadow: none; }
   body.ws.resizing-ui .ws-fn { display: none; }
-  body.ws.resizing-ui .panel { z-index: var(--layer-bar); top: var(--space-6); bottom: auto; left: var(--rail-w); right: 0; padding: calc(var(--space-6) / 2); border-radius: var(--corner-medium); isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.ws.resizing-ui .panel { z-index: var(--layer-bar); top: 0; bottom: calc(100% - var(--chrome-top)); height: fit-content; margin-block: auto; left: var(--rail-w); right: 0; padding: var(--space-4); border-radius: var(--corner-medium); isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.ws.resizing-ui .panel::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
                                       background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
   body.ws.resizing-ui .pn-fold + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + [hidden] + :not([hidden]) { margin-left: 0; padding-left: 0; }
