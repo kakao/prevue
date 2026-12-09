@@ -246,11 +246,11 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", 751)), button: "left", buttons: 1, clickCount: 1 });
   for (const v of [800, 900, 1000, 1100, 1200]) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", v)), button: "left", buttons: 1 }); await pause(60); }
   await pause(200);
-  await check(`__resizes>0 && Math.abs(Number(document.querySelector('#rlW').value)-1200)<=2 && document.querySelector('#ua .stage').offsetWidth>${w0} && !document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden') && ![...document.querySelectorAll('#ua .ly')].some(e=>Number(e.style.opacity)>0 && /blur\\([1-9]/.test(e.style.filter))`, "끄는 동안 크기를 보내고 틀 · 숫자 · 라이브 그림이 따라온다(흐림 없음)");
+  await check(`__resizes>0 && Math.abs(Number(document.querySelector('#rlW').value)-1200)<=2 && document.querySelector('#ua .stage').offsetWidth>${w0} && !document.querySelector('#resizeScene').classList.contains('at-rest') && !document.querySelector('#stage').classList.contains('resize-hidden') && ![...document.querySelectorAll('#ua .ly')].some(e=>Number(e.style.opacity)>0 && /blur\\([1-9]/.test(e.style.filter))`, "끌다 멈추면 크기를 보내고 틀 · 숫자 · 라이브 그림이 따라온다(흐림 없음)");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await trackAt("w", 1200)), button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `Math.abs(__store.st.focus.size?.widthDp-1200)<=2 && __store.st.focus.size?.heightDp===500`);
   await pause(300);
-  await check(`__resizes<=6 && document.querySelector('#rlW').value===String(__store.st.focus.size.widthDp)`, "끄는 동안 보낸 요청은 크기마다 하나를 넘지 않고 놓으면 그 크기로 정착한다");
+  await check(`__resizes<=6 && document.querySelector('#rlW').value===String(__store.st.focus.size.widthDp)`, "멈출 때 보낸 요청은 크기마다 하나를 넘지 않고 놓으면 그 크기로 정착한다");
   await evaluate(`window.__resizes=0;document.querySelector('#pnSl [data-axis="h"] [role="slider"]').focus()`);
   for (let i = 0; i < 3; i++) await key("ArrowRight");
   for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", modifiers: 8 });
@@ -270,21 +270,25 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripFrom, button: "left", buttons: 1, clickCount: 1 });
   for (let i = 1; i <= 5; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gripFrom.x - 12 * i, y: gripFrom.y + 16 * i, button: "left", buttons: 1 }); await pause(80); }
   await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
-  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끄는 동안 크기가 데몬까지 가고 라이브 그림이 그대로 보인다");
+  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 데몬까지 가고 라이브 그림이 그대로 보인다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: gripFrom.x - 60, y: gripFrom.y + 80, button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value && String(__store.st.focus.size.heightDp)===document.querySelector('#rlH').value`);
   await check(`__store.st.focus.size.kind!=='device' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='custom'`, "손잡이를 놓으면 커스텀 크기로 정착한다");
   await check(`__store.st.focus.inPlace===true`, "정해진 dp 크기에서는 세션 유지로 바꿀 수 있다고 싣는다");
   const fastFrom = await gripAt();
-  await evaluate(`window.__asked=[];{const f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__asked.push(Number(String(JSON.parse(o.body).size).split('x')[0]));return f(u,o)}}`);
+  await evaluate(`window.__asked=[];window.__moves=[];window.__shots=[];window.__sampling=true;{const f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__asked.push({w:Number(String(JSON.parse(o.body).size).split('x')[0]),t:performance.now()});return f(u,o)};addEventListener('pointermove',()=>__moves.push(performance.now()),true);const shot=document.querySelector('#shot'),stage=document.querySelector('#stage');const tick=()=>{if(!__sampling)return;setTimeout(()=>{const r=shot.getBoundingClientRect();__shots.push({w:r.width,h:r.height,stage:stage.getBoundingClientRect().width,nw:shot.naturalWidth,nh:shot.naturalHeight,asked:__asked.length});});requestAnimationFrame(tick)};requestAnimationFrame(tick)}`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...fastFrom, button: "left", buttons: 1, clickCount: 1 });
   for (let i = 1; i <= 12; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: fastFrom.x - 5 * i, y: fastFrom.y, button: "left", buttons: 1 }); await pause(16); }
   await until(`__store.st.focus.size.widthDp===Number(document.querySelector('#rlW').value)`);
-  await check(`__asked.some(w=>w<Number(document.querySelector('#rlW').value))`, "빠르게 끄는 동안에는 손보다 앞선 크기를 요청한다");
-  await check(`__asked.at(-1)===Number(document.querySelector('#rlW').value) && !!document.querySelector('#resizeScene:not(.at-rest)')`, "쥔 채 멈추면 손 위치의 크기를 다시 요청한다");
+  await check(`__moves.length>=10 && __asked.length>0 && __asked.every(a=>{const m=__moves.filter(t=>t<=a.t).at(-1);return m===undefined||a.t-m>=40})`, "움직이는 동안에는 크기를 요청하지 않는다");
+  await check(`(()=>{const moving=__shots.filter(s=>s.asked===0);return moving.length>=5 && new Set(moving.map(s=>Math.round(s.stage))).size>=5 && new Set(moving.map(s=>Math.round(s.w))).size===1})()`, "끄는 동안 틀만 움직이고 그림의 화면 크기는 그대로다");
+  await check(`[...document.querySelectorAll('#ua .stage > img')].every(i=>getComputedStyle(i).visibility==='hidden') && !document.querySelector('#stage').classList.contains('resize-hidden')`, "쥐고 있는 동안 장면의 정지 그림이 라이브 그림을 덮지 않는다");
+  await check(`__asked.at(-1).w===Number(document.querySelector('#rlW').value) && !!document.querySelector('#resizeScene:not(.at-rest)')`, "쥔 채 멈추면 손 위치의 크기를 요청한다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: fastFrom.x - 60, y: fastFrom.y, button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `String(__store.st.focus.size.widthDp)===document.querySelector('#rlW').value`);
-  await check(`__asked.at(-1)===__store.st.focus.size.widthDp`, "놓으면 손잡이 위치의 크기 그대로 남는다");
+  await check(`__asked.at(-1).w===__store.st.focus.size.widthDp`, "놓으면 손잡이 위치의 크기 그대로 남는다");
+  await pause(400);
+  await check(`(()=>{__sampling=false;const seen=__shots.filter(s=>s.nw&&s.nh&&s.w&&s.h);return seen.length>=10 && seen.every(s=>Math.abs(s.w/s.h-s.nw/s.nh)<.02) && !document.querySelector('#stage').classList.contains('pinned')})()`, "새 그림이 오기 전에 옛 그림을 늘리지 않고 온 뒤에는 틀에 맞춘다");
   await evaluate(`window.__hidden=0;window.__watch=setInterval(()=>{if(document.querySelector('#stage').classList.contains('resize-hidden'))__hidden++},16)`);
   await pick("narrow", "preset==='narrow'");
   await pause(300);

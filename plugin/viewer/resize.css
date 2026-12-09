@@ -4,6 +4,8 @@ body.resizing-ui main { padding-bottom: 0; }
 .wrap.resize-wrap { padding: 0; }
 .resize-wrap #stage { position: absolute; max-width: none; min-width: 0; min-height: 0; border-radius: 0; }
 .resize-wrap #stage > #shot { width: 100% !important; height: 100%; max-width: none; max-height: none; border-radius: inherit; object-fit: contain; object-position: 0 0; }
+.resize-wrap #stage.pinned { overflow: hidden; }
+.resize-wrap #stage.pinned > #shot { width: auto !important; height: auto; transform-origin: 0 0; transform: scale(var(--pin-x), var(--pin-y)); }
 .resize-wrap #stage.resize-hidden { opacity: 0; pointer-events: none; }
 .resize-scene.preparing #stage { cursor: default !important; }
 .resize-scene.preparing #shot, .resize-scene.preparing .unit .stage > img { visibility: hidden; }
@@ -91,11 +93,11 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-wrap #stage { z-index: 3; pointer-events: auto; }
 .resize-scene .unit .stage { z-index: 4; }
 .resize-scene .ruler { z-index: 5; }
-.resize-scene.at-rest .unit .stage { background: transparent !important; box-shadow: none; }
-.resize-scene.at-rest .unit .stage > img, .resize-scene.at-rest .unit .stage > .veil { visibility: hidden; }
+.resize-scene:is(.at-rest, .live-held) .unit .stage { background: transparent !important; box-shadow: none; }
+.resize-scene:is(.at-rest, .live-held) .unit .stage > img, .resize-scene:is(.at-rest, .live-held) .unit .stage > .veil { visibility: hidden; }
 .resize-geometry { position: absolute; inset: 0; transform-origin: 0 0; }
 .resize-geometry.zoom-anim { transition: transform var(--duration-medium1) var(--easing-standard); }
-.resize-scene.at-rest.await-live .unit .stage > img { visibility: visible; }
+.resize-scene:is(.at-rest, .live-held).await-live .unit .stage > img { visibility: visible; }
 
 #focusView.morph-hold #stage, #focusView.morph-hold .unit .stage, .morph-target { visibility: hidden !important; }
 .resize-scene { --deco-dur: var(--duration-short4); }

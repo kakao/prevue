@@ -3,7 +3,7 @@ import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
 import { BELOW_H, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
 import { dropDraft, paintBar } from "./dock";
-import { ahead } from "./predict";
+import { still } from "./still";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
 import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spring, St } from "./types";
@@ -346,6 +346,7 @@ export function tick(S: Scene) {
   }
   draw(S, now);
   S.root.classList.toggle("at-rest", !S.tr && !S.queued && !S.draft);
+  S.root.classList.toggle("live-held", !!S.draft && !S.tr && !S.queued && !S.rig.on && !S.spin.on && !!S.hooks.inPlace?.());
   drawRuler(S, now);
   S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()));
 }
@@ -376,7 +377,7 @@ export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
   });
 }
 function sendLive(S: Scene) {
-  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.()) sendDraft(S, (S.reach && ahead(S.trail, performance.now(), S.reach)) || S.draft);
+  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.() && still(S.movedAt, performance.now())) sendDraft(S);
 }
 export function follow(S: Scene, to: St) {
   const now = performance.now();

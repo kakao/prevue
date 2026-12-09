@@ -156,33 +156,6 @@ class SessionResizeIntegrationTest {
         }
     }
 
-    @Test fun `초안 크기는 줄인 그림으로 그리고 잠잠해지거나 누르면 온전한 그림으로 돌아온다`() = runBlocking {
-        val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeDraft")
-        val session = engine.open(base, interactive = true, ownLoader = false)
-        try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
-            session.settle()
-            assertTrue(session.resize(ScreenSize.Dp(700, 780).applyTo(base), 700, 780, draft = true), "세션이 크기 바꾸기를 거절했다")
-            val draft = session.tick(forceImage = true).image!!
-            assertTrue(draft.width < px(700), "초안 그림이 줄지 않았다 — ${draft.width}")
-            assertEquals(px(700).toDouble() / px(780), draft.width.toDouble() / draft.height, 0.01)
-            val sharp = (1..MAX_TICKS).firstNotNullOf { session.tick(forceImage = true).image!!.takeIf { it.width == px(700) } }
-            assertEquals(px(700) to px(780), sharp.width to sharp.height)
-
-            assertTrue(session.resize(ScreenSize.Dp(500, 780).applyTo(base), 500, 780, draft = true), "세션이 크기 바꾸기를 거절했다")
-            session.touch("press", 10, 10)
-            val pressed = session.tick(forceImage = true).image!!
-            assertEquals(px(500) to px(780), pressed.width to pressed.height)
-            session.touch("release", 10, 10)
-            session.settle()
-            val look = session.look()
-            assertEquals(px(500) to px(780), look.out.width to look.out.height)
-            assertEquals(2, columns(look.tree))
-        } finally {
-            session.close()
-        }
-    }
-
     @Test fun `창 크기 클래스로 갈리는 두 칸 틀은 세션을 유지한 채 넓혀도 새로 연 것처럼 두 칸이 된다`() = runBlocking {
         val base = preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.AdaptiveScaffoldPearlPreview", "ResizeScaffold")
         val session = engine.open(base, interactive = true, ownLoader = false)

@@ -43,14 +43,6 @@ class SessionResizeServiceTest {
         assertEquals(attached, uc.workspace.now.focusAttachedAt)
     }
 
-    @Test fun `뷰어가 끄는 동안 보낸 크기만 초안으로 그리고 정착을 기다리는 크기는 온전히 그린다`() {
-        val uc = opened()
-        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
-        runBlocking { uc.live.sendSize(ScreenSize.Dp(400, 640), "viewer") }
-        runBlocking { uc.live.resize(ScreenSize.Dp(420, 640), "cli") }
-        assertEquals(listOf(true, false), fx.renderer.drafts)
-    }
-
     @Test fun `다시 열어야 크기를 따르는 프리뷰는 정해진 dp끼리도 세션을 다시 열고 세션 유지를 알리지 않는다`() {
         val uc = opened()
         fx.renderer.reopensToResize = true
