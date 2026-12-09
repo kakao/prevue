@@ -285,7 +285,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
 
 @media (min-width: 1180px) {
   :root { --dock-side: 1; }
-  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-8); --panel-head: calc(var(--space-4) + var(--control-medium) + var(--control-medium) + var(--space-8)); }
+  body.ws.resizing-ui { --rail-w: calc(var(--rail-size) + var(--space-8)); --scene-below: var(--space-24); --dock-icon: var(--icon-medium); --panel-head: calc(var(--space-4) + var(--control-medium) + var(--control-medium) + var(--space-8)); }
   body.ws.resizing-ui .back { position: fixed; top: calc(var(--space-8) + var(--space-4)); left: calc(var(--space-8) + var(--space-4)); height: var(--control-medium); max-width: calc(var(--rail-size) - var(--space-8) - 2px);
                   padding: 0 var(--space-8) 0 var(--space-6); border-radius: var(--corner-small); background: transparent; box-shadow: none; color: var(--on-surface-variant); font: var(--type-label-small); }
   body.ws.resizing-ui .back span { max-width: none; }
@@ -293,7 +293,7 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
                       width: calc(var(--rail-size) - var(--space-8) - 2px); max-width: none; height: var(--control-medium); transform: none; align-items: flex-start;
                       padding: 0 var(--space-8); border-radius: 0; background: transparent; box-shadow: none; }
   body.ws.resizing-ui .ws-fn { display: none; }
-  body.ws.resizing-ui .panel { z-index: var(--layer-bar); top: calc(var(--space-6) - var(--space-4) - 1px); bottom: auto; left: var(--rail-w); right: 0; padding: var(--space-4); border-radius: var(--corner-medium); isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.ws.resizing-ui .panel { z-index: var(--layer-bar); top: var(--space-6); bottom: auto; left: var(--rail-w); right: 0; padding: calc(var(--space-6) / 2); border-radius: var(--corner-medium); isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.ws.resizing-ui .panel::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
                                       background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
   body.ws.resizing-ui .pn-fold + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + :not([hidden]), body.ws.resizing-ui .pn-fold + [hidden] + [hidden] + [hidden] + :not([hidden]) { margin-left: 0; padding-left: 0; }
@@ -312,6 +312,8 @@ body:not(.resizing-ui) .pn-fold, body:not(.resizing-ui) #devCtl, body:not(.resiz
   :root.vt-workspace .rail > * { view-transition-name: match-element; view-transition-class: rail-item; }
   :root.vt-workspace body.ws.resizing-ui :is(.pn-fold > *, .back, .ws-title) { view-transition-name: match-element; view-transition-class: panel-item; }
   body.ws.resizing-ui .pn-sec + .pn-sec { padding-top: var(--space-8); border-top: 0; }
+  body.ws.resizing-ui .panel :is(.tb-btn, .zoom > button) { height: var(--control-medium); min-width: var(--control-medium); }
+  body.ws.resizing-ui .panel .zoom > button svg { width: var(--icon-medium); height: var(--icon-medium); }
   body.ws.resizing-ui .panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
   body.ws.resizing-ui .panel > .pn-sl { align-items: center; gap: var(--space-12); padding-top: 0; }
   body.ws.resizing-ui .panel .sl { display: block; width: auto; }
