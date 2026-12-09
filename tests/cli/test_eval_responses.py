@@ -81,7 +81,7 @@ class EvalResponses(Case):
                 file = str(Path(self.tmp.name) / ("bg-" + scenario + ".kt"))
                 if scenario == "first-install":
                     started, code = self.invoke(scenario, "setup", "--background")
-                    self.assertEqual((code, started["outcome"], started["preparing"]["command"]), (0, "Started", "setup"))
+                    self.assertEqual((code, started["outcome"], started["preparing"][0]["command"]), (0, "Started", "setup"))
                     self.assertNotIn("nextCall", started)
                 response, code = self.invoke(scenario, "warmup", file, "--background")
                 self.assertEqual((code, response["outcome"], response["nextCall"]), (0, "Started", {"tool": "show", "arguments": {"target": file}}))

@@ -1,1 +1,1 @@
-{"ok":true,"outcome":"Started","preparing":{"command":"setup","elapsedSeconds":3,"log":"/home/.prevue/setup-background.log"}}
+{"ok":true,"outcome":"Started","preparing":[{"command":"setup","elapsedSeconds":3,"log":"/home/.prevue/setup-background.log"}]}

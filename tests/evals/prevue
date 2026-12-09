@@ -113,7 +113,7 @@ sandboxed() {  # <파일> <restartNeeded:true|false>
 }
 
 started() {
-  printf '{"ok":true,"outcome":"Started","preparing":{"command":"%s","elapsedSeconds":0,"log":"/home/.prevue/%s-background.log"}%s}\n' "$1" "$1" "$2"
+  printf '{"ok":true,"outcome":"Started","preparing":[{"command":"%s","elapsedSeconds":0,"log":"/home/.prevue/%s-background.log"}]%s}\n' "$1" "$1" "$2"
 }
 warmup_done() {
   : > "$STATE"

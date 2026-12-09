@@ -8,7 +8,6 @@ import time
 
 from daemon_records import signal0
 
-LIMIT = float(os.environ.get("PREVUE_BACKGROUND_LIMIT") or 1800)
 FRESH = 10
 HANDOFF = 600
 GRACE = 10
@@ -64,7 +63,7 @@ def show_call(file):
 
 def answer(outcome, d, file, ok):
     command = d.get("command") or "preparation"
-    r = {"ok": ok, "outcome": outcome, "preparing": body(d)}
+    r = {"ok": ok, "outcome": outcome, "preparing": [body(d)]}
     if outcome == "Preparing":
         r["error"] = "%s is already running in the background — wait for it with show, or stop it with stop" % command
     nxt = show_call(file)
@@ -132,8 +131,16 @@ def append(runs, line):
         pass
 
 
+def limit():
+    try:
+        return float(os.environ.get("PREVUE_BACKGROUND_LIMIT") or 1800)
+    except ValueError:
+        return 1800.0
+
+
 def run(record, log, runs, command, argv):
     why = []
+    cap = limit()
     signal.signal(signal.SIGTERM, lambda *_: why.append("Stopped"))
     signal.signal(signal.SIGINT, lambda *_: why.append("Stopped"))
     t0 = time.time()
@@ -144,7 +151,7 @@ def run(record, log, runs, command, argv):
     reader = threading.Thread(target=lambda: chunks.append(child.stdout.read().decode("utf-8", "replace")), daemon=True)
     reader.start()
     while child.poll() is None:
-        if not why and time.time() - t0 > LIMIT:
+        if not why and time.time() - t0 > cap:
             why.append("TimedOut")
             try:
                 os.killpg(os.getpgrp(), signal.SIGTERM)
@@ -158,47 +165,49 @@ def run(record, log, runs, command, argv):
     result = last_json(text)
     rc = child.returncode
     outcome = why[0] if why else result.get("outcome") or ("Done" if rc == 0 else "Failed")
+    d = read(record) or {}
     line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)), "background": True, "command": command,
             "outcome": outcome, "ok": outcome == "Done", "exitCode": rc, "ms": int((time.time() - t0) * 1000), "log": log}
+    if d.get("file"):
+        line["file"] = d["file"]
     if outcome != "Done":
         line["result"] = {k: result[k] for k in KEPT if k in result}
     elif isinstance(result.get("nextCall"), dict) and result["nextCall"].get("tool") == "start":
         line["start"] = result["nextCall"].get("arguments") or {}
     append(runs, line)
-    d = read(record)
-    if d is not None and d.get("pid") in (os.getpid(), None):
+    if os.path.exists(record) and d.get("pid") in (os.getpid(), None):
         drop(record)
     return 0
 
 
-def last_run(runs):
+def last_line(runs, file=""):
     try:
         with open(runs, encoding="utf-8") as f:
-            lines = f.read().strip().splitlines()
-    except OSError:
+            d = json.loads(f.read().strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError):
         return None
-    if not lines:
+    if not isinstance(d, dict) or not d.get("background") or d.get("file", file) != file:
         return None
-    try:
-        d = json.loads(lines[-1])
-    except ValueError:
-        return None
-    if not isinstance(d, dict) or not d.get("background") or d.get("outcome") == "Done":
+    return d
+
+
+def last_run(runs, file=""):
+    d = last_line(runs, file)
+    if d is None or d.get("outcome") == "Done":
         return None
     r = {k: d[k] for k in ("command", "outcome", "at", "log") if k in d}
     r.update(d.get("result") or {})
     return r
 
 
-def handoff(runs):
+def handoff(runs, file):
+    d = last_line(runs, file)
+    args = d.get("start") if d and file and d.get("file") == file and d.get("outcome") == "Done" else None
     try:
-        with open(runs, encoding="utf-8") as f:
-            d = json.loads(f.read().strip().splitlines()[-1])
-        ended = os.path.getmtime(runs)
-    except (OSError, ValueError, IndexError):
-        return []
-    args = d.get("start") if isinstance(d, dict) and d.get("background") and d.get("outcome") == "Done" else None
-    if not isinstance(args, dict) or time.time() - ended > HANDOFF or not os.path.isfile(args.get("classpath") or ""):
+        recent = time.time() - os.path.getmtime(runs) <= HANDOFF
+    except OSError:
+        recent = False
+    if not isinstance(args, dict) or not recent or not os.path.isfile(args.get("classpath") or ""):
         return []
     words = ["--classpath", args["classpath"]]
     if args.get("resourcesFrom"):
@@ -225,7 +234,7 @@ def stop(records, root=""):
             except OSError:
                 pass
             pids.append((record, pid))
-        stopped.append(d.get("command"))
+        stopped.append({k: d[k] for k in ("command", "file") if d.get(k)})
     deadline = time.time() + GRACE
     while pids and time.time() < deadline:
         pids = [(r, p) for r, p in pids if signal0(p) != "esrch"]
@@ -266,12 +275,6 @@ def main(argv):
         return 0
     if cmd == "wait":
         return wait(float(a[0]), a[1:])
-    if cmd == "handoff":
-        words = handoff(a[0])
-        if not words:
-            return 1
-        print("\n".join(words))
-        return 0
     raise SystemExit("unknown command: " + cmd)
 
 

@@ -487,9 +487,6 @@ unreached_json() {
     echo "{\"ok\":false,\"error\":\"No daemon ($BASE) — see what is missing with prevue doctor <file>\",\"daemon\":false}"
   fi
 }
-# 에이전트가 읽는 응답(show·start --show·wait)은 prevue_plan.py agent-view 가 추린다(NFR-18).
-# 데몬만 없을 때의 show 응답. 할 일은 next 의 start 하나라 나머지 판정 필드는 싣지 않는다 — 다른 것이 빠졌으면
-# 사람이 더 물을 때 답할 재료(variant · resourcesFrom 등)라 ask 와 함께 전부 싣는다.
 UNREADY_VIEW='
 import json, sys
 raw = sys.stdin.read()
@@ -497,7 +494,7 @@ try: d = json.loads(raw)
 except ValueError: sys.stdout.write(raw); sys.exit(0)
 if d.get("missing") == ["daemon"]:
     d = {k: d[k] for k in ("ok", "missing", "next", "nextCall", "startNeedsEscalation", "viewer") if k in d}
-if "preparing" in (d.get("missing") or []):
+if "preparing" in (d.get("missing") or []) and set(d["missing"]) <= {"preparing", "daemon"}:
     d["outcome"] = "Preparing"
 print(json.dumps(d, ensure_ascii=False))
 '
@@ -577,9 +574,6 @@ doctor_json() {  # <파일>
     "${key:+$HOME/.prevue/projects/$key}"
 }
 
-# show 가 이 파일을 그릴 데몬을 못 찾았을 때. 빠진 것이 데몬 하나뿐이면 next 의 start 를 여기서 치고 show 를 한 번 다시 부른다 —
-# 에이전트가 종료 3 을 받아 그 start 를 그대로 치던 한 호출이다(재실측 10회차 모두, NFR-17). 툴체인 · 덤프 · 고를 것이 남았으면
-# 승인이나 사람의 답이 들어 doctor 모양으로 3 — 에이전트가 ask 를 묻는다. 다시 부른 show 는 또 띄우지 않는다.
 show_unready() {  # <파일> — 돌아오지 않는다
   local h start=() line out rc
   if [ -n "${PREVUE_START_ANSWER:-}" ]; then printf '%s\n' "$PREVUE_START_ANSWER"; exit "${PREVUE_START_CODE:-3}"; fi
@@ -590,10 +584,7 @@ show_unready() {  # <파일> — 돌아오지 않는다
     h="$(doctor_json "$1")"
   fi
   if [ -z "${PREVUE_AUTOSTARTED:-}" ]; then
-    while IFS= read -r line; do start+=("$line"); done < <(printf '%s' "$h" | python3 "$PLAN_PY" autostart)
-    if [ ${#start[@]} = 0 ] && printf '%s' "$h" | grep -q '"dump"'; then
-      while IFS= read -r line; do start+=("$line"); done < <(python3 "$BG_PY" handoff "${SHOW_RECORD%/*}/warmup-runs.jsonl")
-    fi
+    while IFS= read -r line; do start+=("$line"); done < <(printf '%s' "$h" | python3 "$PLAN_PY" autostart "${SHOW_RECORD%/*}/warmup-runs.jsonl" "$1")
     if [ ${#start[@]} -gt 0 ]; then
       out="$("$ROOT/bin/prevue" start "${start[@]}" --show "$1")"; rc=$?
       # 브라우저를 못 열었으면(샌드박스) 그 사실은 start 의 답에만 있다 — 버리면 에이전트가 "열렸다"고 말하고 사람은 빈 화면을 본다
@@ -800,7 +791,7 @@ case "$cmd" in
     if [ "$OFFLINE" = 1 ]; then
       bake_offline || BAKE_RC=$?
       if [ "$BAKE_RC" = 2 ]; then
-        echo '{"ok":false,"missing":["toolchain"],"error":"Cannot build from the downloaded components — they need to be downloaded again","nextCall":{"tool":"setup","arguments":{}}}' | python3 "$PLAN_PY" runnable; exit 1
+        echo '{"ok":false,"missing":["toolchain"],"error":"Cannot build from the downloaded components — they need to be downloaded again","nextCall":{"tool":"setup","arguments":{"background":true}}}' | python3 "$PLAN_PY" runnable; exit 1
       fi
     else
       bake_toolchain >&2 || BAKE_RC=$?
@@ -1013,7 +1004,7 @@ case "$cmd" in
       BAKE_RC=0; bake_offline || BAKE_RC=$?
       [ "$BAKE_RC" = 1 ] && { echo "{\"ok\":false,\"error\":\"Couldn't build this version's executable — the cause is in the Gradle output above\"}"; exit 1; }
     fi
-    baked || { echo "{\"ok\":false,\"missing\":[\"toolchain\"],\"error\":\"No toolchain — prevue setup\",\"nextCall\":{\"tool\":\"setup\",\"arguments\":{}}}" | python3 "$PLAN_PY" runnable; exit 3; }
+    baked || { echo "{\"ok\":false,\"missing\":[\"toolchain\"],\"error\":\"No toolchain — prevue setup\",\"nextCall\":{\"tool\":\"setup\",\"arguments\":{\"background\":true}}}" | python3 "$PLAN_PY" runnable; exit 3; }
     . "$ENV_FILE"
 
     # 자리는 전역에서 정했다(--classpath 의 덤프 경로에 저장소 키가, 덤프에 모듈이 들어 있다).
