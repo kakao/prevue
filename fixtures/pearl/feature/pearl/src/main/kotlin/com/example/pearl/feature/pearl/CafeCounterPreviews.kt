@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -126,7 +127,7 @@ private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: (
 }
 
 private fun cupIn(slot: Rect, scale: Float = 1f): Rect {
-    val h = minOf(slot.height, slot.width * 1.4f) * scale
+    val h = minOf(slot.height / 1.08f, slot.width * 1.4f) * scale
     val w = h / 1.4f
     return Rect(slot.center.x - w / 2f, slot.bottom - h, slot.center.x + w / 2f, slot.bottom)
 }
@@ -251,7 +252,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(PearlColors.canvas).onGloballyPositioned { cafe.origin = it.boundsInRoot() }) {
+    Box(Modifier.fillMaxSize().background(PearlColors.canvas).safeDrawingPadding().onGloballyPositioned { cafe.origin = it.boundsInRoot() }) {
         when (counter) {
             Counter.Compact -> ProductPage(cafe)
             Counter.Grid -> GridPage(cafe)
