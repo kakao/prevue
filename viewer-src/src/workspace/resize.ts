@@ -172,6 +172,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (following && f.size) {
       const k = f.pxPerDp || 2.625;
       dimensions(Math.round(f.size.widthDp * k), Math.round(f.size.heightDp * k));
+      pictured ??= current && original ? target(current) : null;
       due.push({ w: f.size.widthDp, h: f.size.heightDp, at: performance.now() });
     } else if (sized) {
       pictured = null; due = [];
@@ -244,23 +245,23 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function land() {
     const last = due.at(-1);
-    if (!last || !pictured) return;
-    if (performance.now() - last.at > LAND_MS) { pictured = last; due = []; return; }
+    if (!last) return;
+    if (!pictured || performance.now() - last.at > LAND_MS) { pictured = null; due = []; return; }
     const got = shot.naturalWidth / shot.naturalHeight, off = (d: { w: number; h: number }) => Math.abs(got - d.w / d.h);
     let nearest = -1, least = off(pictured);
     due.forEach((d, i) => { if (off(d) <= least) { nearest = i; least = off(d); } });
     if (nearest < 0) return;
-    pictured = due[nearest];
+    pictured = nearest < due.length - 1 ? due[nearest] : null;
     due = due.slice(nearest + 1);
   }
   function pin() {
-    if (!pictured && !due.length && current && original) pictured = target(current);
     land();
-    const on = active && shown && !!pictured && !!frameRect && !!current?.inPlace && !!shot.naturalWidth && (scene.drafting() || due.length > 0);
+    const picture = pictured ?? (current && original ? target(current) : null);
+    const on = active && shown && !!picture && !!frameRect && !!current?.inPlace && !!shot.naturalWidth && (scene.drafting() || due.length > 0);
     stage.classList.toggle('pinned', on);
     if (on) {
-      stage.style.setProperty('--pin-x', String(pictured!.w * frameRect!.s / shot.naturalWidth));
-      stage.style.setProperty('--pin-y', String(pictured!.h * frameRect!.s / shot.naturalHeight));
+      stage.style.setProperty('--pin-x', String(picture!.w * frameRect!.s / shot.naturalWidth));
+      stage.style.setProperty('--pin-y', String(picture!.h * frameRect!.s / shot.naturalHeight));
     }
     if (due.length && !watching) watching = requestAnimationFrame(() => { watching = 0; pin(); });
   }
