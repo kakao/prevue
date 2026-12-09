@@ -6,21 +6,13 @@ import prevue.application.domain.model.Verbatim
 import prevue.application.domain.model.phrase
 import kotlin.math.roundToInt
 
-/** 카드 이름표의 한 칸(이름 아래, 이름이 없으면 그 자리) — 뷰어는 [kind]를 아이콘으로 바꾸고 [text]를 옆에 둔다. */
 internal data class CardSpec(val kind: String, val text: Phrase) {
     constructor(kind: String, text: String) : this(kind, Verbatim(text))
 }
 
-/** 그림의 dp 크기 — 보드의 묶음 배율(D-62)을 재는 입력. [guess]면 밀도를 몰라 렌더러 기본 420 으로 짐작한 크기다. */
 internal data class DpSize(val width: Double?, val height: Double?, val guess: Boolean)
 
-/**
- * `@Preview` 인자를 사람이 읽을 칸으로 옮긴다. `device=spec:width=1280dp,…` 같은 소스 표기는 그대로 두면 읽히지 않는다.
- * 뜻이 있는 것만 칸이 되고(크기 · 다크 · 글자 배율 · 로케일 · API · 시스템 UI), 나머지(`showBackground` 같은)는 인자 툴팁에만 남는다.
- * 순서는 고정이다 — 카드마다 칸 순서가 바뀌면 줄을 맞춰 읽을 수 없다.
- */
 internal object CardSpecs {
-    /** 렌더러가 dpi 를 받지 않았을 때 쓰는 밀도. 411×891dp 가 1079×2339px 로 나온다(×2.625). */
     private const val DEFAULT_DPI = 420.0
     private const val UI_MODE_NIGHT_MASK = 0x30
     private const val UI_MODE_NIGHT_YES = 0x20
@@ -29,7 +21,6 @@ internal object CardSpecs {
         val out = ArrayList<CardSpec>()
         val device = params["device"].orEmpty()
         size(params, device, widthPx, heightPx)?.let { out += CardSpec("size", it) }
-        // 이름 붙은 기기(id:pixel_5)는 밀도를 몰라 px 에서 dp 를 못 낸다. 크기 대신 기기 이름을 보인다.
         if (device.startsWith("id:")) out += CardSpec("device", device.removePrefix("id:"))
         params["uiMode"]?.toIntOrNull()?.let { if (it and UI_MODE_NIGHT_MASK == UI_MODE_NIGHT_YES) out += CardSpec("dark", phrase("spec.dark")) }
         params["fontScale"]?.toDoubleOrNull()?.takeIf { it != 1.0 }?.let { out += CardSpec("font", "${trim(it)}×") }
@@ -54,21 +45,12 @@ internal object CardSpecs {
         return "${(widthPx / k).roundToInt()}×${(heightPx / k).roundToInt()}"
     }
 
-    /**
-     * 그림 1dp 가 PNG 몇 px 인가 — 한 장의 `100%`(1dp = 1 CSS px)가 이것으로 정해진다.
-     * 이름 붙은 기기는 밀도를 몰라 null 이다 — 기본 420 으로 짐작하면 실제 크기가 조용히 틀린다.
-     */
     fun pxPerDp(params: Map<String, String>): Double? {
         val device = params["device"].orEmpty()
         if (device.startsWith("id:")) return null
         return (specOf(device)["dpi"]?.toDoubleOrNull() ?: DEFAULT_DPI) / 160.0
     }
 
-    /**
-     * 그림의 dp 크기. 그렸으면 PNG ÷ 밀도 — 화면에 놓이는 것은 PNG 이고 인자는 그리기 전의 예상이라, 둘이 어긋나면 PNG 가 맞다.
-     * 그리기 전이면 인자가 말하는 크기(widthDp · heightDp, 없으면 device spec)이고, 말하지 않는 내용 크기 프리뷰는 모른다(null).
-     * 이름 붙은 기기는 PNG 를 기본 420 으로 나눠 짐작한다 — 배치에만 쓰고 한 장의 [pxPerDp]는 여전히 모른다.
-     */
     fun dpSize(params: Map<String, String>, widthPx: Int?, heightPx: Int?): DpSize {
         val device = params["device"].orEmpty()
         val named = device.startsWith("id:")

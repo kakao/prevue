@@ -18,11 +18,11 @@ import java.lang.reflect.Proxy
 class RenderVerdictEmptyImageTest {
     private inline fun <reified T> stub(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, _ -> null } as T
 
-    private fun verdict(w: Int, h: Int): RenderVerdict {
+    private fun verdict(width: Int, height: Int): RenderVerdict {
         val logger = RenderLogger()
         val result = RenderResult(
             { null }, stub(), stub(), logger, null, false, Result.Status.SUCCESS.createResult(), ImmutableList.of(), ImmutableList.of(),
-            RecyclableImage.create(BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)), emptyMap(), emptyMap(), null, Dimension(w, h),
+            RecyclableImage.create(BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)), emptyMap(), emptyMap(), null, Dimension(width, height),
             RenderResultStats(0, 0, 0, 0, 0, 0),
         )
         return RenderVerdict.of(PreviewSpec("com.x.AKt.A", "A", emptyMap(), null, 0), result, logger, PreviewProbe(null), treeEmpty = false)
