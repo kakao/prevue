@@ -244,6 +244,19 @@ class Background(unittest.TestCase):
         code, out, _ = self.prevue("doctor", self.file, PREVUE_BACKGROUND_LIMIT="30m")
         self.assertIn("missing", out)
 
+    def test_덤프는_떴지만_고를_것이_남았으면_데몬을_띄우지_않고_고르기를_묻는다(self):
+        r = Repo(os.path.realpath(self.tmp.name), [":core:ui", ":app", ":legacy"])
+        f = r.src(":core:ui")
+        r.dump(":core:ui", "debug")
+        plan = P.plan(r.root, ":core:ui", "", f, True, "/jdk\t테스트", r.projects)
+        self.assertEqual(P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home})[0]["missing"], ["daemon"])
+        choice = P.call("warmup", file=f, choose="resourcesFrom", options=[":app", ":legacy"])
+        last = {"command": "warmup", "outcome": "NeedsChoice", "log": "x", "ask": P.say("choose-app"), "nextCall": choice}
+        out, rc = P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home}, last_runs=[last])
+        self.assertEqual(out["missing"], ["dump", "daemon"])
+        self.assertEqual((out["nextCall"]["choose"], out["options"]), ("resourcesFrom", [":app", ":legacy"]))
+        self.assertIsNone(P.autostart(out))
+
     def test_MCP_warmup_은_인자_없이도_백그라운드로_바로_돌아온다(self):
         with mock.patch.dict(os.environ, self.env(FAKE_SLEEP="20"), clear=True):
             t0 = time.time()

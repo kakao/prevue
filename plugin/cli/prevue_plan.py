@@ -870,6 +870,10 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, en
         for k in ("need", "choose", "hint"):
             out.pop(k, None)
         rc = 1 if rc == 2 else rc
+    left = [r for r in last_runs if r.get("command") == "warmup" and r.get("command") not in running
+            and isinstance(r.get("nextCall"), dict) and r["nextCall"].get("choose")]
+    if left and not hosted and "dump" not in missing and "error" not in out:
+        missing.insert(missing.index("daemon") if "daemon" in missing else len(missing), "dump")
     last = next((r for r in last_runs if r.get("command") not in running
                  and ("toolchain" if r.get("command") == "setup" else "dump") in missing), None)
     if last:
