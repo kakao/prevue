@@ -16,7 +16,7 @@ object SessionResize {
         val from = fixed(before) ?: return Change.Reopen
         val to = fixed(after) ?: return Change.Reopen
         if (from.rest != to.rest) return Change.Reopen
-        return if (from.widthDp == to.widthDp && from.heightDp == to.heightDp) Change.Same else Change.InPlace(to.widthDp, to.heightDp)
+        return Change.InPlace(to.widthDp, to.heightDp)
     }
 
     fun inPlace(spec: PreviewSpec): Boolean = fixed(spec) != null

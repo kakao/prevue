@@ -90,24 +90,24 @@ sealed interface ScreenSize {
         }
 
         fun fixedScreen(spec: PreviewSpec): FixedScreen? {
-            val (widthDp, heightDp) = if (spec.systemBars is SystemBars.Shown) barsDp(spec) ?: return null else plainDp(spec) ?: return null
-            if (widthDp <= 0 || heightDp <= 0) return null
-            val device = spec.params["device"]?.let { specKeys(it).filterKeys { key -> key !in SCREEN_KEYS }.toSortedMap().toString() }
-            val rest = spec.params - "widthDp" - "heightDp" - "device" + listOfNotNull(device?.let { "device" to it })
-            return FixedScreen(widthDp, heightDp, spec.copy(params = rest))
-        }
-
-        private fun plainDp(spec: PreviewSpec): Pair<Int, Int>? {
+            if (spec.systemBars is SystemBars.Shown) return barsScreen(spec)
             if ("device" in spec.params) return null
-            return (spec.params["widthDp"]?.toIntOrNull() ?: return null) to (spec.params["heightDp"]?.toIntOrNull() ?: return null)
+            val widthDp = spec.params["widthDp"]?.toIntOrNull() ?: return null
+            val heightDp = spec.params["heightDp"]?.toIntOrNull() ?: return null
+            return FixedScreen(widthDp, heightDp, spec.copy(params = spec.params - "widthDp" - "heightDp")).takeIf { widthDp > 0 && heightDp > 0 }
         }
 
-        private fun barsDp(spec: PreviewSpec): Pair<Int, Int>? {
+        private fun barsScreen(spec: PreviewSpec): FixedScreen? {
             if (SystemBars.DEVICE_POSTURE in spec.params) return null
-            val keys = specKeys(spec.params["device"]).takeIf { it.isNotEmpty() } ?: return null
-            val density = (keys["dpi"]?.toIntOrNull() ?: return null) / 160.0
+            val device = spec.params["device"] ?: return null
+            val keys = specKeys(device)
+            val dpi = keys["dpi"]?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val density = dpi / 160.0
             fun dp(key: String) = keys[key]?.removeSuffix("px")?.toIntOrNull()?.let { (it / density).roundToInt() }
-            return (dp("width") ?: return null) to (dp("height") ?: return null)
+            val widthDp = dp("width") ?: return null
+            val heightDp = dp("height") ?: return null
+            if (deviceSpec((widthDp * density).roundToInt(), (heightDp * density).roundToInt(), dpi) != device) return null
+            return FixedScreen(widthDp, heightDp, spec.copy(params = spec.params - "device" + ("device" to "dpi=$dpi")))
         }
 
         fun annotatedDpAsDevice(p: PreviewSpec): PreviewSpec {
@@ -126,7 +126,6 @@ sealed interface ScreenSize {
         }
 
         private val SIZED_KEYS = setOf("width", "height", "dpi", "orientation")
-        private val SCREEN_KEYS = setOf("width", "height", "orientation")
 
         private fun deviceSpec(widthPx: Int, heightPx: Int, dpi: Int, kept: Map<String, String> = emptyMap()): String {
             val turn = if (widthPx > heightPx) listOf("orientation=landscape") else emptyList()
