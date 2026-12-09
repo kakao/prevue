@@ -170,13 +170,14 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     fun add() {
         val cup = hero
         val line = Line(cup.drink, choice().size)
+        val mine = cup to cup.drawn(slots[cup.drink.id])
         scope.launch {
             try {
-                flying = cup to cup.drawn(slots[cup.drink.id])
+                flying = mine
                 flight.snapTo(0f)
                 flight.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
             } finally {
-                flying = null
+                if (flying === mine) flying = null
                 bag += line
             }
             bounce.snapTo(1.45f)
@@ -233,7 +234,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
             tick
             val hero = cafe.hero
             for (c in cafe.cups.sortedBy { if (it === hero) 1 else 0 }) {
-                val r = cupIn(c.drawn(cafe.slots[c.drink.id]), c.scale.value)
+                val r = cupIn(c.drawn(cafe.slots[c.drink.id]), if (c === hero) c.scale.value else 1f)
                 if (r.width <= 0f) continue
                 c.world.tilt = c.tilt.value
                 c.world.wave = c.wave.value
