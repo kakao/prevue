@@ -28,7 +28,6 @@ export function StatusPill({ state, connection = null, host, bar }: {
   useLayoutEffect(() => {
     if (!element || (!state && !connection)) return;
     element.dataset.state = pill;
-    element.setAttribute('role', 'group');
     element.setAttribute('aria-label', label);
   }, [element, state, connection, pill, label]);
   useLayoutEffect(() => {

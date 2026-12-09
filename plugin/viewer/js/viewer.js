@@ -4486,7 +4486,7 @@ function us({ state: e, connection: t = null, host: n, bar: r }) {
 	t === "restarting" && (p = "busy", m = h = i("status.restarting")), t === "lost" && (p = "error", m = h = i("status.lost.short"));
 	let g = t === "restarting" || t !== "lost" && !!e?.busy;
 	return (0, H.useLayoutEffect)(() => {
-		c && (e || t) && (c.dataset.state = p, c.setAttribute("role", "group"), c.setAttribute("aria-label", h));
+		c && (e || t) && (c.dataset.state = p, c.setAttribute("aria-label", h));
 	}, [
 		c,
 		e,
