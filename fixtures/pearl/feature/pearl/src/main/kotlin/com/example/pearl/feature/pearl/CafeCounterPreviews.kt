@@ -154,8 +154,10 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     fun choose(id: Int) {
         val cup = cups.first { it.drink.id == id }
         if (id == selected) { cup.slosh(0.8f); return }
-        previous = selected
+        val left = selected
+        previous = left
         selected = id
+        scope.launch { delay(400); if (previous == left) previous = -1 }
         scope.launch { info.snapTo(0f); delay(120); info.animateTo(1f, tween(240)) }
         scope.launch { delay(260); cup.slosh(1.2f) }
     }
