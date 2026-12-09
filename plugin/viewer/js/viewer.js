@@ -3,9 +3,9 @@ import { createScene as i, i as a, n as o, r as s, t as c } from "./preparation-
 import { applyReveal as l, boardMarks as u, cancelReveal as d, cardAt as f, cardStage as p, clearTrees as m, moveCursor as h, onRelayout as g, returnCard as _, reveal as v, ringCard as y, setCursor as b, stuckHead as x, subscribeBoard as S, syncBoard as C, trees as w } from "./board.js";
 import { daemonText as T, phrase as E } from "./strings.js";
 import { connect as D, fetchGalleryCard as O, fetchPreviewFiles as k, fetchProjectFiles as A, get as j, post as M, reportStreamWidth as N, viewerStream as ee } from "./api.js";
-import { capsuleContent as P, dismissOnce as F, flash as I, hideOnce as te, renderError as L, setStatus as ne, setSummary as re, showOnce as ie, subscribeCapsule as ae } from "./capsule.js";
-import { lastInputWasKey as oe } from "./input.js";
-import { MORPH_LEAD as se, frameMorph as ce, freeze as le, hold as ue, motionMs as R, motionToken as z, radiiOf as de, reduced as fe, swapImage as pe, transition as me, transitioning as he } from "./motion.js";
+import { capsuleContent as P, dismissOnce as F, flash as I, hideOnce as te, renderError as L, setStatus as ne, setSummary as re, showOnce as ie, subscribeCapsule as R } from "./capsule.js";
+import { lastInputWasKey as ae } from "./input.js";
+import { MORPH_LEAD as oe, frameMorph as se, freeze as ce, hold as le, motionMs as z, motionToken as ue, radiiOf as de, reduced as fe, swapImage as pe, transition as me, transitioning as he } from "./motion.js";
 import { createStore as ge, store as B } from "./store.js";
 import { DP_MAX as _e, DP_MIN as ve, createResizeScene as ye, itemName as be, silhouette as xe, slAt as Se, stepOf as Ce } from "./resize-scene.js";
 import { DEVICES as V, DEVICE_MENU as we } from "./devices.js";
@@ -729,7 +729,7 @@ function ln({ tab: e, leaving: t, enter: n, onGone: r, observe: i, onPress: a })
 			(!t || t.target === n && t.propertyName === "height") && r(e.key);
 		};
 		n.addEventListener("transitionend", i);
-		let a = setTimeout(i, R("--duration-medium1") + 200);
+		let a = setTimeout(i, z("--duration-medium1") + 200);
 		return () => {
 			n.removeEventListener("transitionend", i), clearTimeout(a);
 		};
@@ -804,14 +804,14 @@ function un({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 		if (t.hidden = !i, !i) return;
 		let a = i.offsetTop, o = !1;
 		for (let e of s.querySelectorAll(".rt.leaving")) e.offsetTop >= i.offsetTop || (a -= e.offsetHeight + (parseFloat(getComputedStyle(s).rowGap) || 0) + (parseFloat(getComputedStyle(e).marginBottom) || 0), o = !0);
-		if (oe() && !O.current && (e = !1), (e || o) && !fe.matches && a !== n.y) {
+		if (ae() && !O.current && (e = !1), (e || o) && !fe.matches && a !== n.y) {
 			let r = n.stretch ? new DOMMatrix(getComputedStyle(t).transform).m42 : n.y;
 			n.stretch?.cancel(), n.sliding = !0, (n.stretch = t.animate([{ transform: `translateY(${r}px)` }, { transform: `translateY(${a}px)` }], o && !e ? {
-				duration: R("--duration-medium1"),
-				easing: z("--easing-standard")
+				duration: z("--duration-medium1"),
+				easing: ue("--easing-standard")
 			} : {
-				duration: R("--duration-medium1"),
-				easing: z("--easing-spring")
+				duration: z("--duration-medium1"),
+				easing: ue("--easing-spring")
 			})).finished.then(() => {
 				n.stretch = null, n.sliding = !1;
 			}, () => {});
@@ -1169,7 +1169,7 @@ function Sn(e, t, { fast: n, reduced: r }) {
 		block: "center",
 		behavior: "instant"
 	});
-	let c = t.querySelector("img:not([hidden]):not(.ghost)") ?? t, l = o.getBoundingClientRect(), u = c.getBoundingClientRect(), d = t.getBoundingClientRect(), f = r ? 0 : R(n ? "--duration-medium2" : "--duration-long3"), p = R("--duration-medium1"), m = f * .2, h = R("--motion-stagger"), g = z("--easing-standard") || "ease", _ = z("--motion-enter-shift") || "0px", v = [], y = [], b = (t, n, r, i) => {
+	let c = t.querySelector("img:not([hidden]):not(.ghost)") ?? t, l = o.getBoundingClientRect(), u = c.getBoundingClientRect(), d = t.getBoundingClientRect(), f = r ? 0 : z(n ? "--duration-medium2" : "--duration-long3"), p = z("--duration-medium1"), m = f * .2, h = z("--motion-stagger"), g = ue("--easing-standard") || "ease", _ = ue("--motion-enter-shift") || "0px", v = [], y = [], b = (t, n, r, i) => {
 		let a = t === y ? e.animate(n, r, i) : n.animate(r, i);
 		return t.push(a), a;
 	}, x = (e) => {
@@ -1186,7 +1186,7 @@ function Sn(e, t, { fast: n, reduced: r }) {
 		opacity: 1,
 		transform: "none"
 	}], {
-		duration: r ? p : R("--duration-medium2"),
+		duration: r ? p : z("--duration-medium2"),
 		delay: r ? 0 : t,
 		easing: g,
 		fill: "backwards"
@@ -1224,7 +1224,7 @@ function Sn(e, t, { fast: n, reduced: r }) {
 			visible: d.height,
 			radius: e,
 			spread: l.height
-		}, _n(z("--easing-drawer")) ?? xn);
+		}, _n(ue("--easing-drawer")) ?? xn);
 		o.style.transformOrigin = "0 0", b(y, o, n, {
 			duration: f,
 			easing: "linear",
@@ -1360,7 +1360,7 @@ function Cn() {
 			unit: "px"
 		}), h = Date.now() - Number(t.started) < 1500, n.host.dataset.tempo = h ? "fast" : "normal";
 		let u = n.reduced.matches, d = n.reveal(h, u);
-		o = !0, S(!1), x(() => w(), d + (h || u ? 0 : R("--duration-medium1")));
+		o = !0, S(!1), x(() => w(), d + (h || u ? 0 : z("--duration-medium1")));
 	}
 	return S(!0), document.documentElement.classList.add("preparation-cover"), document.addEventListener("keydown", D, !0), document.addEventListener("pointerdown", O, !0), document.addEventListener("wheel", O, {
 		capture: !0,
@@ -1427,7 +1427,7 @@ function kn(e = !wn, t = !1) {
 			if (wn || !n.open) return;
 			let t = document.activeElement;
 			n.close(), !e && document.activeElement !== t && document.activeElement instanceof HTMLElement && document.activeElement.blur();
-		}, R("--duration-medium2"));
+		}, z("--duration-medium2"));
 	}
 	Dn?.setAttribute("aria-expanded", String(e));
 }
@@ -2134,13 +2134,13 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		layout: (t, n) => {
 			if (!f) return;
 			let i = d;
-			d = t, a(t, i), le(), ue(), r.classList.toggle("resize-hidden", n || !b && !S), e.classList.toggle("await-live", !b);
+			d = t, a(t, i), ce(), le(), r.classList.toggle("resize-hidden", n || !b && !S), e.classList.toggle("await-live", !b);
 		}
 	});
 	ur.subscribe(() => {
 		f && N.relayout(!0);
 	}), new ResizeObserver(() => {
-		f && le();
+		f && ce();
 	}).observe(n);
 	function P(t, r = !1) {
 		S = t, e.classList.toggle("preparing", t), n.setAttribute("aria-busy", String(t && !r)), cr.set({
@@ -2198,9 +2198,9 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		return y = r, N.setOriginal(y.w, y.h, y.img), i;
 	}
 	function ie(e, t, n, r) {
-		!t.size && (re(e, t) || r) && N.update(ae(t), r), N.image(n, F(e, t.size)), o(e.naturalWidth, e.naturalHeight);
+		!t.size && (re(e, t) || r) && N.update(R(t), r), N.image(n, F(e, t.size)), o(e.naturalWidth, e.naturalHeight);
 	}
-	function ae(e) {
+	function R(e) {
 		let t = e.size;
 		return {
 			sel: yi(t),
@@ -2208,10 +2208,10 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 			h: t?.heightDp || y?.h || 891
 		};
 	}
-	function oe(a, c) {
-		if (!a?.interactive) return se(), !1;
+	function ae(a, c) {
+		if (!a?.interactive) return oe(), !1;
 		let l = p !== a.previewId;
-		if (l && se(), f = !0, r.parentElement !== t && t.append(r), document.body.classList.add("resizing-ui"), i.classList.add("resize-wrap"), l || !p) {
+		if (l && oe(), f = !0, r.parentElement !== t && t.append(r), document.body.classList.add("resizing-ui"), i.classList.add("resize-wrap"), l || !p) {
 			p = a.previewId, P(!0), n.removeAttribute("src"), n.dataset.url = "";
 			let t = s(), r = o(), i = a.pxPerDp || 2.625, c = !!(t?.w && t?.h || r.w && r.h);
 			y = {
@@ -2220,12 +2220,12 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				img: null
 			}, e.classList.toggle("measuring", !a.size && !c), N.setOriginal(y.w, y.h, null), N.enable(!0);
 		}
-		let d = yi(a.size), D = !!m?.inPlace && d !== h && !!a.size && a.size.kind !== "device" && b && a.streamUrl === g, O = !!m && d !== h && !D;
-		if (O && (te(), x = !0, b = !1, r.classList.add("resize-hidden")), D && a.size) {
-			let e = a.pxPerDp || 2.625;
-			o(Math.round(a.size.widthDp * e), Math.round(a.size.heightDp * e)), w ??= m && y ? ae(m) : null, T.push({
-				w: a.size.widthDp,
-				h: a.size.heightDp,
+		let d = yi(a.size), D = !!m?.inPlace && d !== h && (a.size ? a.size.kind !== "device" : a.inPlace && !!y) && b && a.streamUrl === g, O = !!m && d !== h && !D;
+		if (O && (te(), x = !0, b = !1, r.classList.add("resize-hidden")), D) {
+			let e = a.pxPerDp || 2.625, t = R(a);
+			o(Math.round(t.w * e), Math.round(t.h * e)), w ??= m && y ? R(m) : null, T.push({
+				w: t.w,
+				h: t.h,
 				at: performance.now()
 			});
 		} else O && (w = null, T = []);
@@ -2245,7 +2245,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				f && t === v && m?.postures?.some((t) => t.imageUrl === e.imageUrl) && N.image(yi(e.size), F(n, e.size));
 			}).catch(() => {});
 		}
-		if (y && N.update(ae(a), !k, D), le(), A && ur.get().on && N.relayout(!0), c) return b = !1, _ = g = null, n.onload = null, n.removeAttribute("src"), P(!0, !0), r.classList.remove("resize-hidden"), !0;
+		if (y && N.update(R(a), !k, D), ce(), A && ur.get().on && N.relayout(!0), c) return b = !1, _ = g = null, n.onload = null, n.removeAttribute("src"), P(!0, !0), r.classList.remove("resize-hidden"), !0;
 		if (S && P(!0, !!c), !c && !document.hidden && a.streamUrl && (!x || a.streamUrl !== g || a.imageUrl !== k?.imageUrl) && (a.streamUrl !== g || !b || O)) {
 			let t = `${v}:${d}:${a.streamUrl}:${a.imageUrl}`;
 			if (_ !== t) {
@@ -2257,8 +2257,8 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 						b = !0;
 						let t = S;
 						P(!1), e.classList.remove("await-live", "measuring"), r.classList.toggle("resize-hidden", N.moving()), n.dataset.still = a.imageUrl, n.src = n.dataset.url = ee(a.streamUrl), t && !u() && !fe.matches && (C = n.animate([{ opacity: 0 }, { opacity: 1 }], {
-							duration: R("--duration-short3"),
-							easing: z("--easing-decelerate")
+							duration: z("--duration-short3"),
+							easing: ue("--easing-decelerate")
 						}));
 					}, n.src = a.imageUrl, n.dataset.url = a.imageUrl);
 				}).catch((e) => {
@@ -2268,7 +2268,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		}
 		return ne(a), !0;
 	}
-	function se() {
+	function oe() {
 		if (f || p) {
 			v++, f = !1, p = h = g = _ = null, m = null, y = null, b = x = !1, C?.cancel(), C = null, w = null, T = [], cancelAnimationFrame(D), D = 0, r.classList.remove("pinned"), P(!1), i.append(r), N.enable(!1), O.clear(), k.clear(), e.classList.remove("measuring"), t.style.transform = "", document.body.classList.remove("resizing-ui"), i.classList.remove("resize-wrap"), r.classList.remove("resize-hidden"), n.onload = null;
 			for (let e of [
@@ -2280,7 +2280,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 			]) r.style.removeProperty(e);
 		}
 	}
-	function ce() {
+	function se() {
 		let e = T.at(-1);
 		if (!e) return;
 		if (!w || performance.now() - e.at > xi) {
@@ -2292,26 +2292,26 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 			r(e) <= a && (i = t, a = r(e));
 		}), i < 0 || (w = i < T.length - 1 ? T[i] : null, T = T.slice(i + 1));
 	}
-	function le() {
-		ce();
-		let e = w ?? (m && y ? ae(m) : null), t = f && b && !!e && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || T.length > 0);
+	function ce() {
+		se();
+		let e = w ?? (m && y ? R(m) : null), t = f && b && !!e && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || T.length > 0);
 		r.classList.toggle("pinned", t), t && (r.style.setProperty("--pin-x", String(e.w * d.s / n.naturalWidth)), r.style.setProperty("--pin-y", String(e.h * d.s / n.naturalHeight))), T.length && !D && (D = requestAnimationFrame(() => {
-			D = 0, le();
+			D = 0, ce();
 		}));
 	}
-	function ue() {
+	function le() {
 		d && (t.style.transform = _i(c(), hi(d)));
 	}
 	return {
-		update: oe,
-		disable: se,
+		update: ae,
+		disable: oe,
 		dock: N.dock,
 		preparing: () => S,
 		suspend() {
 			v++, g = _ = null, n.onload = null;
 		},
 		zoom(e) {
-			return f ? (t.classList.toggle("zoom-anim", !!e), ue(), !0) : !1;
+			return f ? (t.classList.toggle("zoom-anim", !!e), le(), !0) : !1;
 		},
 		relayout: () => {
 			f && N.relayout();
@@ -2416,16 +2416,16 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 		for (let e of t.hidden) e.classList.remove("morph-target");
 		e.classList.remove("morph-hold"), L(!0, 0);
 	}
-	function ae(t) {
-		F === t && (F = null, clearTimeout(t.lead), clearTimeout(t.giveUp), e.classList.remove("morph-hold"), L(!0, R("--duration-short4")), t.m.finish(t.same ? 150 : 0));
+	function R(t) {
+		F === t && (F = null, clearTimeout(t.lead), clearTimeout(t.giveUp), e.classList.remove("morph-hold"), L(!0, z("--duration-short4")), t.m.finish(t.same ? 150 : 0));
 	}
-	function oe(r) {
+	function ae(r) {
 		if (ie(), !r || fe.matches || document.hidden || e.hidden || !t.classList.contains("resize-wrap")) return;
 		let i = n.getBoundingClientRect();
 		if (!i.width || !i.height) return;
 		let a = te(r.ratio, i.width / i.height), o = getComputedStyle(n);
 		e.classList.add("morph-hold"), L(!1, 0);
-		let s = ce({
+		let s = se({
 			from: r.rect,
 			to: () => n.getBoundingClientRect(),
 			radius: [r.radius, de(o)],
@@ -2443,17 +2443,17 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 			landed: !1
 		};
 		c.lead = window.setTimeout(() => {
-			F === c && L(!0, R("--duration-short4"));
-		}, se), s.landed.then(() => requestAnimationFrame(() => {
-			F === c && (c.landed = !0, !c.same || c.ready ? ae(c) : c.giveUp = window.setTimeout(() => ae(c), 5e3));
+			F === c && L(!0, z("--duration-short4"));
+		}, oe), s.landed.then(() => requestAnimationFrame(() => {
+			F === c && (c.landed = !0, !c.same || c.ready ? R(c) : c.giveUp = window.setTimeout(() => R(c), 5e3));
 		}));
 	}
-	function z() {
-		F?.entering && ae(F);
+	function ue() {
+		F?.entering && R(F);
 	}
 	function he() {
 		let e = F;
-		return !e || !e.entering || !e.same ? !1 : (e.ready = !0, e.landed && ae(e), !0);
+		return !e || !e.entering || !e.same ? !1 : (e.ready = !0, e.landed && R(e), !0);
 	}
 	function ge(t, i, a, o = () => {}, s = () => !0) {
 		ie();
@@ -2467,10 +2467,10 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 			c();
 			return;
 		}
-		let l = ue();
-		K.suspend(), L(!1, R("--duration-short2"));
-		let u = y() && r.naturalWidth ? le(r) : null;
-		Promise.all([u, new Promise((e) => setTimeout(e, R("--duration-short2")))]).then(() => {
+		let l = le();
+		K.suspend(), L(!1, z("--duration-short2"));
+		let u = y() && r.naturalWidth ? ce(r) : null;
+		Promise.all([u, new Promise((e) => setTimeout(e, z("--duration-short2")))]).then(() => {
 			n.style.setProperty("--z", "1");
 			let e = Oi(n);
 			n.style.removeProperty("--z"), l(), s() ? me(() => {
@@ -2482,7 +2482,7 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 				}
 				let i = te(e.ratio, r.ratio);
 				n.classList.add("morph-target");
-				let s = r.rect, c = ce({
+				let s = r.rect, c = se({
 					from: e.rect,
 					to: () => {
 						if (!n.isConnected) {
@@ -2682,7 +2682,7 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 		wrap: t,
 		getZoom: () => V,
 		preparation(e, t) {
-			t && z(), sr.set({ disabled: e }), e && Re();
+			t && ue(), sr.set({ disabled: e }), e && Re();
 		},
 		firstFrame: he,
 		originalSize() {
@@ -2713,14 +2713,14 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 		if (document.hidden) {
 			if (clearTimeout(w), K.suspend(), !y()) return;
 			let e = r.getAttribute("src");
-			le(r), r.getAttribute("src") === e && r.removeAttribute("src"), r.dataset.url = "";
+			ce(r), r.getAttribute("src") === e && r.removeAttribute("src"), r.dataset.url = "";
 		} else B.st?.screen === "focus" && P(B.st.focus);
 	}), {
 		render: P,
 		fitStage: g,
 		renarrow: h,
 		syncHistory: ye,
-		morphIn: oe,
+		morphIn: ae,
 		morphOut: ge,
 		image: () => r,
 		zoomIn: Pe,
@@ -2796,7 +2796,7 @@ function Hi(e) {
 		Vi && (Vi = !1, Bi(B.st));
 	}, a = () => B.st;
 	if (n.kind === "tab") {
-		if (oe()) Bi(a()), i();
+		if (ae()) Bi(a()), i();
 		else {
 			let e = document.documentElement;
 			e.style.setProperty("--tab-dir", String(n.direction)), e.classList.add("vt-tab"), me(() => Bi(a()), i), setTimeout(() => e.classList.remove("vt-tab"), 500);
@@ -3371,7 +3371,7 @@ function uo(e, t, n) {
 	return i.append(t.cloneNode(!0)), [i, Ba(r, n)];
 }
 function fo(e, t, n, r, i) {
-	let a = oo(z("--corner-large")), o = oo(z("--space-12")), s = Q(e.querySelector(".gcard-cover")), c = Q(t.querySelector(".gsheet-mediabg")), l = {
+	let a = oo(ue("--corner-large")), o = oo(ue("--space-12")), s = Q(e.querySelector(".gcard-cover")), c = Q(t.querySelector(".gsheet-mediabg")), l = {
 		left: t.offsetLeft,
 		top: t.offsetTop,
 		width: t.offsetWidth,
@@ -3479,8 +3479,8 @@ function _o({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 		let o = a ? fo(r, n, g.current, h.current, ee.current) : [[n, po]];
 		o.push([m.current, po]);
 		let s = {
-			duration: R("--duration-long3"),
-			easing: z("--easing-spring"),
+			duration: z("--duration-long3"),
+			easing: ue("--easing-spring"),
 			fill: "both"
 		}, c = M.current = o.map(([e, n]) => e.animate(Ma(i, t, n), s));
 		c[0].finished.then(() => {
@@ -3994,7 +3994,7 @@ function jo({ on: e, count: t, host: n }) {
 }
 // src/components/NotificationCapsule.tsx
 var Mo = (0, H.memo)(function({ content: e, host: t }) {
-	let { phrase: n } = o(), { element: r, place: i } = a(t), s = (0, H.useSyncExternalStore)(ae, P), { error: c, log: l, once: u } = e ?? s, d = !!(c.trim() || l.trim()) || !!u;
+	let { phrase: n } = o(), { element: r, place: i } = a(t), s = (0, H.useSyncExternalStore)(R, P), { error: c, log: l, once: u } = e ?? s, d = !!(c.trim() || l.trim()) || !!u;
 	(0, H.useLayoutEffect)(() => {
 		r?.classList.toggle("on", d);
 	}, [r, d]);
