@@ -1,28 +1,40 @@
 package com.example.pearl.feature.pearl
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,41 +43,54 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.pearl.core.designsystem.PearlButton
+import com.example.pearl.core.designsystem.PearlChip
 import com.example.pearl.core.designsystem.PearlColors
 import com.example.pearl.core.designsystem.PearlTheme
 import com.example.pearl.core.designsystem.PearlType
 import com.example.pearl.core.designsystem.colors
+import com.example.pearl.core.designsystem.label
+import com.example.pearl.core.designsystem.pressable
 import com.example.pearl.core.designsystem.price
 import com.example.pearl.core.model.Drink
 import com.example.pearl.core.model.menu
+import com.example.pearl.core.ui.BagButton
+import com.example.pearl.core.ui.BodyKind
 import com.example.pearl.core.ui.CupWorld
 import com.example.pearl.core.ui.drawCupScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.pearl.core.designsystem.R as DS
 
-private enum class Counter { Compact, Shelf, Bar }
+private enum class Counter { Compact, Grid, Kiosk }
 
-private val Wood = Color(0xFFD9B48F)
-private val WoodEdge = Color(0xFFB98D63)
-private val Board = Color(0xFF2F3B35)
+private val cupSizes = listOf("S" to 0.86f, "M" to 1f, "L" to 1.12f)
+private const val LargeCents = 70
+private val Tile = RoundedCornerShape(18.dp)
+
+private data class Choice(val size: Int = 1, val ice: Int = 1, val pearls: Int = 2)
+
+private class Line(val drink: Drink, val size: Int) {
+    val cents: Int get() = drink.cents + if (size == 2) LargeCents else 0
+}
 
 private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: () -> Unit) {
     val world = CupWorld(drink.id).settled(pearls = pearlLevels[2].second, ice = iceLevels[1].second)
     val place = Animatable(Rect.Zero, Rect.VectorConverter)
+    val scale = Animatable(1f)
     val tilt = Animatable(0f)
     val wave = Animatable(0f)
     val phase = Animatable(0f)
@@ -78,157 +103,318 @@ private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: (
         scope.launch { phase.animateTo(phase.value + 12f, tween(2000, easing = LinearOutSlowInEasing)) }
     }
 
-    fun moveTo(target: Rect, first: Boolean) {
-        scope.launch { if (first) place.snapTo(target) else place.animateTo(target, spring(0.8f, 320f)) }
+    fun moveTo(target: Rect) {
+        scope.launch { if (place.value.width <= 0f) place.snapTo(target) else place.animateTo(target, spring(0.8f, 320f)) }
     }
+
+    fun drawn(slot: Rect?): Rect = place.value.takeIf { it.width > 0f } ?: slot ?: Rect.Zero
 }
 
-private fun cupIn(slot: Rect, height: Float): Rect {
-    val w = height / 1.4f
-    return Rect(slot.center.x - w / 2f, slot.bottom - height, slot.center.x + w / 2f, slot.bottom)
+private fun cupIn(slot: Rect, scale: Float = 1f): Rect {
+    val h = minOf(slot.height, slot.width * 1.4f) * scale
+    val w = h / 1.4f
+    return Rect(slot.center.x - w / 2f, slot.bottom - h, slot.center.x + w / 2f, slot.bottom)
+}
+
+private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () -> Unit) {
+    val cups = drinks.map { CupMotion(it, scope, wake) }
+    val choices = mutableStateMapOf<Int, Choice>()
+    val bag = mutableStateListOf<Line>()
+    val slots = mutableStateMapOf<Int, Rect>()
+    var bagSpot by mutableStateOf(Rect.Zero)
+    var origin by mutableStateOf(Rect.Zero)
+    var selected by mutableIntStateOf(drinks[0].id)
+    var flying by mutableStateOf<Pair<CupMotion, Rect>?>(null)
+    val flight = Animatable(0f)
+    val bounce = Animatable(1f)
+
+    val hero: CupMotion get() = cups.first { it.drink.id == selected }
+    fun choice(id: Int = selected) = choices[id] ?: Choice()
+
+    fun slot(id: Int): Modifier = Modifier.onGloballyPositioned { slots[id] = it.boundsInRoot().translate(-origin.topLeft) }
+    fun bagTarget(): Modifier = Modifier.onGloballyPositioned { bagSpot = it.boundsInRoot().translate(-origin.topLeft) }
+
+    fun choose(id: Int) {
+        val cup = cups.first { it.drink.id == id }
+        if (id == selected) { cup.slosh(0.8f); return }
+        selected = id
+        scope.launch { delay(260); cup.slosh(1.2f) }
+    }
+
+    fun size(i: Int) {
+        val now = choice()
+        if (now.size == i) return
+        choices[selected] = now.copy(size = i)
+        val cup = hero
+        scope.launch { cup.scale.animateTo(cupSizes[i].second, spring(dampingRatio = 0.32f, stiffness = 260f)) }
+        cup.slosh(if (i > now.size) 0.9f else -0.7f)
+    }
+
+    fun ice(i: Int) {
+        choices[selected] = choice().copy(ice = i)
+        refill(BodyKind.ICE, iceLevels[i].second)
+    }
+
+    fun pearls(i: Int) {
+        choices[selected] = choice().copy(pearls = i)
+        refill(BodyKind.PEARL, pearlLevels[i].second)
+    }
+
+    private fun refill(kind: BodyKind, n: Int) {
+        val cup = hero
+        val now = cup.world.count(kind)
+        if (n > now) cup.world.add(kind, n - now) else cup.world.remove(kind, now - n)
+        cup.slosh(0.4f)
+    }
+
+    fun add() {
+        val cup = hero
+        val line = Line(cup.drink, choice().size)
+        scope.launch {
+            try {
+                flying = cup to cup.drawn(slots[cup.drink.id])
+                flight.snapTo(0f)
+                flight.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+            } finally {
+                flying = null
+                bag += line
+            }
+            bounce.snapTo(1.45f)
+            bounce.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = 420f))
+        }
+    }
 }
 
 @Composable
 fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
-    var selected by rememberSaveable { mutableIntStateOf(drinks[0].id) }
+    var kept by rememberSaveable { mutableIntStateOf(drinks[0].id) }
     val widthDp = LocalConfiguration.current.screenWidthDp
     val counter = when {
-        widthDp >= 840 -> Counter.Bar
-        widthDp >= 600 -> Counter.Shelf
+        widthDp >= 840 -> Counter.Kiosk
+        widthDp >= 600 -> Counter.Grid
         else -> Counter.Compact
     }
     val scope = rememberCoroutineScope()
     var awake by remember { mutableIntStateOf(0) }
-    val cups = remember(drinks) { drinks.map { CupMotion(it, scope) { awake++ } } }
-    val shelf = remember { Animatable(if (counter == Counter.Shelf) 1f else 0f) }
-    val bar = remember { Animatable(if (counter == Counter.Bar) 1f else 0f) }
     var tick by remember { mutableIntStateOf(0) }
+    val cafe = remember(drinks) { Cafe(drinks, scope) { awake++ }.also { it.selected = kept } }
+    kept = cafe.selected
     var lastWidth by remember { mutableIntStateOf(widthDp) }
-    var placed by remember { mutableIntStateOf(0) }
-    fun choose(id: Int) {
-        val hit = cups.first { it.drink.id == id }
-        if (id == selected) { hit.slosh(0.8f); return }
-        selected = id
-        scope.launch { delay(260); hit.slosh(1.2f) }
-    }
 
-    LaunchedEffect(cups, awake) {
+    LaunchedEffect(cafe, awake) {
         var last = -1L
-        while (cups.any { !it.world.asleep }) {
+        while (cafe.cups.any { !it.world.asleep }) {
             withFrameNanos { now ->
-                cups.forEach { it.world.advance(if (last < 0) 1f / 60f else (now - last) / 1e9f) }
+                cafe.cups.forEach { it.world.advance(if (last < 0) 1f / 60f else (now - last) / 1e9f) }
                 last = now
                 tick++
             }
         }
     }
-    LaunchedEffect(counter) {
-        launch { shelf.animateTo(if (counter == Counter.Shelf) 1f else 0f, spring(CardDamping, CardStiffness)) }
-        launch { bar.animateTo(if (counter == Counter.Bar) 1f else 0f, spring(CardDamping, CardStiffness)) }
-    }
     LaunchedEffect(widthDp) {
         val delta = widthDp - lastWidth
         lastWidth = widthDp
-        if (delta != 0) cups.forEach { it.slosh((delta / 240f).coerceIn(-1.6f, 1.6f)) }
+        if (delta != 0) cafe.cups.forEach { it.slosh((delta / 240f).coerceIn(-1.6f, 1.6f)) }
+    }
+    cafe.cups.forEach { cup ->
+        key(cup.drink.id) {
+            val target = cafe.slots[cup.drink.id]
+            LaunchedEffect(target) { target?.let { cup.moveTo(it) } }
+        }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(PearlColors.canvas)) {
-        val density = LocalDensity.current
-        val w = constraints.maxWidth.toFloat()
-        val h = constraints.maxHeight.toFloat()
-        val px = { dp: Float -> dp * density.density }
-        val drink = drinks.first { it.id == selected }
-        val rest = cups.filter { it.drink.id != selected }
-        val hero = cups.first { it.drink.id == selected }
-        val shelfY = h * 0.62f
-        val backShelfY = h * 0.44f
-        val counterTop = h * 0.8f
-
-        val targets: Map<Int, Rect> = when (counter) {
-            Counter.Compact -> {
-                val heroH = minOf(h * 0.46f, (w - px(96f)) * 1.4f)
-                val slotW = (w - px(48f)) / rest.size
-                val smallH = minOf(slotW * 1.1f, px(120f))
-                mapOf(hero.drink.id to cupIn(Rect(0f, 0f, w, px(120f) + heroH), heroH)) +
-                    rest.mapIndexed { i, c -> c.drink.id to cupIn(Rect(px(24f) + i * slotW, 0f, px(24f) + (i + 1) * slotW, h - px(40f)), smallH) }
-            }
-            Counter.Shelf -> {
-                val slotW = (w - px(64f)) / cups.size
-                val cupH = minOf(slotW * 1.15f, h * 0.3f)
-                cups.mapIndexed { i, c ->
-                    val slot = Rect(px(32f) + i * slotW, 0f, px(32f) + (i + 1) * slotW, shelfY)
-                    c.drink.id to if (c === hero) cupIn(slot.translate(0f, -px(44f)), cupH * 1.3f) else cupIn(slot, cupH)
-                }.toMap()
-            }
-            Counter.Bar -> {
-                val left = w * 0.3f
-                val right = w * 0.64f
-                val slotW = (right - left) / rest.size
-                val cupH = minOf(slotW * 1.2f, h * 0.2f)
-                val stationH = minOf(h * 0.5f, (w - right - px(48f)) * 1.4f)
-                mapOf(hero.drink.id to cupIn(Rect(right, 0f, w - px(24f), counterTop + px(6f)), stationH)) +
-                    rest.mapIndexed { i, c -> c.drink.id to cupIn(Rect(left + i * slotW, 0f, left + (i + 1) * slotW, backShelfY), cupH) }
-            }
+    Box(Modifier.fillMaxSize().background(PearlColors.canvas).onGloballyPositioned { cafe.origin = it.boundsInRoot() }) {
+        when (counter) {
+            Counter.Compact -> ProductPage(cafe)
+            Counter.Grid -> GridPage(cafe)
+            Counter.Kiosk -> KioskPage(cafe)
         }
-        LaunchedEffect(targets) {
-            val first = placed == 0
-            cups.forEach { c -> c.moveTo(targets.getValue(c.drink.id), first) }
-            placed++
-        }
-
-        Canvas(
-            Modifier.fillMaxSize().pointerInput(cups) {
-                detectTapGestures { at ->
-                    cups.lastOrNull { (it.place.value.takeIf { r -> r.width > 0f } ?: targets.getValue(it.drink.id)).contains(at) }?.let { choose(it.drink.id) }
-                }
-            },
-        ) {
+        Canvas(Modifier.fillMaxSize()) {
             tick
-            val s = shelf.value.coerceIn(0f, 1f)
-            val b = bar.value.coerceIn(0f, 1f)
-            if (s > 0f) {
-                drawRoundRect(Wood.copy(alpha = s), Offset(px(16f), shelfY), Size(w - px(32f), px(14f)), CornerRadius(px(7f)))
-                drawRoundRect(WoodEdge.copy(alpha = s), Offset(px(24f), shelfY + px(14f)), Size(w - px(48f), px(6f)), CornerRadius(px(3f)))
-            }
-            if (b > 0f) {
-                val rise = (1f - b) * px(60f)
-                drawRoundRect(Wood.copy(alpha = b), Offset(w * 0.28f, backShelfY), Size(w * 0.38f, px(12f)), CornerRadius(px(6f)))
-                drawRect(Wood.copy(alpha = b), Offset(0f, counterTop + rise), Size(w, h - counterTop))
-                drawRect(WoodEdge.copy(alpha = b), Offset(0f, counterTop + rise), Size(w, px(10f)))
-                val pad = hero.place.value.takeIf { it.width > 0f } ?: targets.getValue(hero.drink.id)
-                drawOval(Color.Black.copy(alpha = 0.10f * b), Offset(pad.left - px(12f), counterTop - px(4f)), Size(pad.width + px(24f), px(14f)))
-            }
-            for (c in cups.sortedBy { if (it === hero) 1 else 0 }) {
-                val r = c.place.value.takeIf { it.width > 0f } ?: targets.getValue(c.drink.id)
+            val hero = cafe.hero
+            for (c in cafe.cups.sortedBy { if (it === hero) 1 else 0 }) {
+                val r = cupIn(c.drawn(cafe.slots[c.drink.id]), c.scale.value)
+                if (r.width <= 0f) continue
                 c.world.tilt = c.tilt.value
                 c.world.wave = c.wave.value
                 c.world.phase = c.phase.value
                 translate(r.left, r.top) { drawCupScene(c.drink.colors, c.world, area = Size(r.width, r.height), lid = 0f) }
             }
+            cafe.flying?.let { (c, from) ->
+                val p = cafe.flight.value
+                val to = cafe.bagSpot
+                val start = cupIn(from, c.scale.value)
+                val end = Rect(to.center.x - to.height * 0.2f, to.center.y - to.height * 0.28f, to.center.x + to.height * 0.2f, to.center.y + to.height * 0.28f)
+                val r = lerp(start, end, p).translate(0f, -kotlin.math.sin(p * Math.PI).toFloat() * 48.dp.toPx())
+                translate(r.left, r.top) { drawCupScene(c.drink.colors, c.world, area = Size(r.width, r.height), lid = 0f) }
+            }
         }
+    }
+}
 
-        Column(Modifier.padding(start = 24.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+@Composable
+private fun AppBar(cafe: Cafe, showBag: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.pearl_title), style = PearlType.title, color = PearlColors.ink)
-            Text("${drink.name} · ${price(drink.cents)}", style = PearlType.body, color = PearlColors.subtle)
+            Text(stringResource(R.string.pearl_count, cafe.drinks.size), style = PearlType.meta, color = PearlColors.subtle)
         }
+        if (showBag) BagButton(cafe.bag.size, stringResource(R.string.pearl_bag, cafe.bag.size), cafe.bagTarget(), onDark = false, ring = PearlColors.canvas, bounce = cafe.bounce.value)
+    }
+}
 
-        val boardW = with(density) { (w * 0.24f).toDp() }
-        if (counter == Counter.Bar || bar.value > 0.01f) Column(
-            Modifier
-                .offset(x = 24.dp, y = 104.dp)
-                .size(boardW, with(density) { (counterTop * 0.78f).toDp() })
-                .graphicsLayer { alpha = bar.value.coerceIn(0f, 1f); translationX = (1f - bar.value) * -60.dp.toPx() }
-                .clip(RoundedCornerShape(14.dp))
-                .background(Board)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Menu", style = PearlType.label, color = Color.White.copy(alpha = 0.6f))
-            drinks.forEach { d ->
-                val on = d.id == selected
-                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = counter == Counter.Bar) { choose(d.id) }.background(if (on) PearlColors.orange else Color.Transparent).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(d.name, style = if (on) PearlType.label else PearlType.body, color = Color.White, maxLines = 1)
+@Composable
+private fun Stage(cafe: Cafe, modifier: Modifier) {
+    val c = cafe.hero.drink.colors
+    val bg by animateColorAsState(c.card, spring(CardDamping, CardStiffness), label = "stage")
+    Box(modifier.clip(RoundedCornerShape(28.dp)).background(bg)) {
+        Box(Modifier.fillMaxSize().padding(top = 44.dp, bottom = 20.dp).then(cafe.slot(cafe.selected)))
+    }
+}
+
+@Composable
+private fun Info(cafe: Cafe) {
+    val d = cafe.hero.drink
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(d.name, style = PearlType.title, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(d.kind.label), style = PearlType.body, color = PearlColors.subtle, maxLines = 1)
+        }
+        Text(price(Line(d, cafe.choice().size).cents), style = PearlType.price, color = PearlColors.ink, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+    }
+}
+
+@Composable
+private fun ColumnScope.Options(cafe: Cafe) {
+    val now = cafe.choice()
+    Option(stringResource(R.string.pearl_size)) {
+        cupSizes.forEachIndexed { i, (label, _) -> PearlChip(if (i == 2) "$label +${price(LargeCents)}" else label, selected = now.size == i, modifier = Modifier.weight(1f)) { cafe.size(i) } }
+    }
+    Option(stringResource(R.string.pearl_ice)) {
+        iceLevels.forEachIndexed { i, (label, _) -> PearlChip(stringResource(label), selected = now.ice == i, modifier = Modifier.weight(1f), accent = PearlColors.ink) { cafe.ice(i) } }
+    }
+    Option(stringResource(R.string.pearl_pearls)) {
+        pearlLevels.forEachIndexed { i, (label, _) -> PearlChip(stringResource(label), selected = now.pearls == i, modifier = Modifier.weight(1f), accent = PearlColors.ink, padding = 2.dp) { cafe.pearls(i) } }
+    }
+}
+
+@Composable
+private fun Option(title: String, content: @Composable RowScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = PearlType.label, color = PearlColors.ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+private fun AddButton(cafe: Cafe, modifier: Modifier = Modifier) {
+    PearlButton(stringResource(R.string.pearl_add, price(Line(cafe.hero.drink, cafe.choice().size).cents)), modifier, icon = DS.drawable.ic_bag) { cafe.add() }
+}
+
+@Composable
+private fun ProductPage(cafe: Cafe) {
+    Column(Modifier.fillMaxSize()) {
+        AppBar(cafe)
+        Column(Modifier.weight(1f).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Stage(cafe, Modifier.fillMaxWidth().weight(1f))
+            Info(cafe)
+            Options(cafe)
+            AddButton(cafe, Modifier.fillMaxWidth())
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            cafe.drinks.filter { it.id != cafe.selected }.forEach { d ->
+                Box(Modifier.weight(1f).aspectRatio(0.82f).clip(Tile).background(d.colors.card).pressable({ cafe.choose(d.id) }, Tile, d.name)) {
+                    Box(Modifier.fillMaxSize().padding(8.dp).then(cafe.slot(d.id)))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridPage(cafe: Cafe) {
+    val d = cafe.hero.drink
+    Column(Modifier.fillMaxSize()) {
+        AppBar(cafe)
+        Row(
+            Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().clip(Tile).background(PearlColors.sheet).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(d.name, style = PearlType.label, color = PearlColors.ink, maxLines = 1)
+                Text(price(Line(d, cafe.choice().size).cents), style = PearlType.body, color = PearlColors.subtle)
+            }
+            AddButton(cafe)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            cafe.drinks.chunked(3).forEach { row ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    row.forEach { drink ->
+                        val on = drink.id == cafe.selected
+                        val edge by animateColorAsState(if (on) drink.colors.card else Color.Transparent, tween(200), label = "edge")
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().border(3.dp, edge, Tile).padding(3.dp).clip(Tile).background(PearlColors.sheet)
+                                .pressable({ cafe.choose(drink.id) }, Tile, drink.name),
+                        ) {
+                            Box(Modifier.fillMaxWidth().weight(1f).background(drink.colors.card).padding(top = 12.dp, bottom = 8.dp).then(cafe.slot(drink.id)))
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(drink.name, style = PearlType.label, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(price(drink.cents), style = PearlType.meta, color = PearlColors.subtle)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KioskPage(cafe: Cafe) {
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.width(280.dp).fillMaxHeight().background(PearlColors.sheet)) {
+            AppBar(cafe, showBag = false)
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                cafe.drinks.forEach { d ->
+                    val on = d.id == cafe.selected
+                    val bg by animateColorAsState(if (on) PearlColors.orangeSoft else Color.Transparent, tween(200), label = "row")
+                    Row(
+                        Modifier.fillMaxWidth().clip(Tile).background(bg).pressable({ cafe.choose(d.id) }, Tile, d.name).padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(d.colors.card).padding(4.dp).then(if (on) Modifier else cafe.slot(d.id)))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(d.name, style = PearlType.label, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(price(d.cents), style = PearlType.meta, color = PearlColors.subtle)
+                        }
+                    }
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Stage(cafe, Modifier.fillMaxWidth().weight(1f))
+            Info(cafe)
+            Options(cafe)
+            AddButton(cafe, Modifier.fillMaxWidth())
+        }
+        Column(Modifier.width(260.dp).fillMaxHeight().background(PearlColors.sheet).padding(20.dp)) {
+            Text(stringResource(R.string.pearl_bag_title), style = PearlType.title, color = PearlColors.ink)
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(56.dp).then(cafe.bagTarget()))
+            if (cafe.bag.isEmpty()) Text(stringResource(R.string.pearl_bag_empty), style = PearlType.body, color = PearlColors.subtle)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                cafe.bag.groupBy { it.drink.id to it.size }.forEach { (_, lines) ->
+                    val line = lines.first()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(line.drink.colors.card))
+                        Text("${lines.size} × ${line.drink.name} (${cupSizes[line.size].first})", style = PearlType.body, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        Text(price(lines.sumOf { it.cents }), style = PearlType.body, color = PearlColors.subtle)
+                    }
+                }
+            }
+            Row {
+                Text(stringResource(R.string.pearl_total), style = PearlType.label, color = PearlColors.ink, modifier = Modifier.weight(1f))
+                Text(price(cafe.bag.sumOf { it.cents }), style = PearlType.price, color = PearlColors.ink)
             }
         }
     }
