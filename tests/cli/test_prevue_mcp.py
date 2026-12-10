@@ -413,6 +413,21 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "prevue")
         self.assertEqual(len(replies[1]["result"]["tools"]), 22)
 
+    def initialize(self, client):
+        params = {"protocolVersion": "2025-06-18", **({"clientInfo": client} if client is not None else {})}
+        return self.exchange({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params})[0]["result"]
+
+    def test_codex_is_told_where_the_skill_is_and_how_to_name_the_tools(self):
+        guide = self.initialize({"name": "codex-mcp-client", "title": "Codex", "version": "0.172.0"})["instructions"]
+        skill = guide.split(" is at ", 1)[1].split(". ", 1)[0]
+        self.assertTrue(os.path.isfile(skill), skill)
+        self.assertEqual(os.path.realpath(skill), os.path.realpath(os.path.join(PLUGIN, "skills", "codex", "prevue", "SKILL.md")))
+        self.assertIn("tools.mcp__prevue__<command>", guide)
+
+    def test_other_clients_get_no_instructions(self):
+        for client in ({"name": "claude-code", "version": "2.1.337"}, {"name": "antigravity"}, {}, "codex-mcp-client", None):
+            self.assertNotIn("instructions", self.initialize(client), client)
+
     def test_unknown_method_is_an_error_and_noise_is_skipped(self):
         out = io.StringIO()
         M.serve(["not json", "", json.dumps({"jsonrpc": "2.0", "id": 7, "method": "resources/list"})], out)
