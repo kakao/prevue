@@ -1490,7 +1490,7 @@ function zt(e, t, n) {
 var Bt = (e) => {
 	let t = Math.round(e.ORIGINAL.w), n = Math.round(e.ORIGINAL.h);
 	return e.originalKnown && t >= 240 && t <= 1600 && n >= 240 && n <= 1600 ? j(t, n) : null;
-}, Vt = (e, t) => t.kind === "device" ? [] : t.kind === "original" ? ["original"] : t.sel === Bt(e) ? [t.sel, "original"] : [t.sel], Ht = (e, t) => e.length === t.length && e.every((e, n) => e === t[n]) ? e : t, Ut = (e) => j(o(Math.round(e.cur.w), 240, O), o(Math.round(e.cur.h), 240, O));
+}, Vt = (e, t) => t.kind === "original" || t.kind !== "device" && t.sel === Bt(e) ? ["original"] : [], Ht = (e, t) => e.length === t.length && e.every((e, n) => e === t[n]) ? e : t, Ut = (e) => j(o(Math.round(e.cur.w), 240, O), o(Math.round(e.cur.h), 240, O));
 function Wt(e, t = !1) {
 	if (!e.editing) {
 		if (e.cur.kind === "device") {
@@ -1678,8 +1678,8 @@ var $t = (e) => ({
 		name: "@Preview"
 	},
 	{
-		sel: "320x640",
-		name: "320×640"
+		sel: "360x800",
+		name: "360×800"
 	},
 	{
 		sel: "673x841",

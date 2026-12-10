@@ -5930,7 +5930,7 @@ function Dc({ dock: e, host: t }) {
 				className: t.sel === "original" ? "tb-btn" : "tb-btn mono",
 				type: "button",
 				"data-jump": t.sel,
-				"aria-pressed": l.includes(t.sel),
+				"aria-pressed": t.sel === "original" ? l.includes(t.sel) : void 0,
 				"data-tip": t.sel === "original" ? n("size.original.tip") : void 0,
 				disabled: c,
 				onClick: () => e.pick(t.sel),

@@ -93,7 +93,7 @@ const originalDp = (S: Scene) => {
   const w = Math.round(S.ORIGINAL.w), h = Math.round(S.ORIGINAL.h);
   return S.originalKnown && w >= DP_MIN && w <= DP_MAX && h >= DP_MIN && h <= DP_MAX ? dpSel(w, h) : null;
 };
-const pressedOf = (S: Scene, st: St) => st.kind === "device" ? [] : st.kind === "original" ? ["original"] : st.sel === originalDp(S) ? [st.sel, "original"] : [st.sel];
+const pressedOf = (S: Scene, st: St) => st.kind === "original" || (st.kind !== "device" && st.sel === originalDp(S)) ? ["original"] : [];
 const keep = (a: readonly string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]) ? a : b;
 const curDp = (S: Scene) => dpSel(clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX));
 function editSize(S: Scene, typing = false) {
