@@ -15,12 +15,13 @@ object SessionResize {
 
     fun between(before: PreviewSpec, after: PreviewSpec): Change {
         if (before == after) return Change.Same
-        val to = fixed(after) ?: return Change.Reopen
-        if (unsized(before) != to.rest) return Change.Reopen
+        val to = reached(before, after) ?: return Change.Reopen
         return Change.InPlace(to.widthDp, to.heightDp)
     }
 
-    fun inPlace(spec: PreviewSpec): Boolean = fixed(PROBE.applyTo(spec))?.rest == unsized(spec)
+    fun inPlace(spec: PreviewSpec): Boolean = reached(spec, PROBE.applyTo(spec)) != null
+
+    private fun reached(before: PreviewSpec, after: PreviewSpec): FixedScreen? = fixed(after)?.takeIf { it.rest == unsized(before) }
 
     private fun unsized(spec: PreviewSpec): PreviewSpec = fixed(spec)?.rest ?: spec
 

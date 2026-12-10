@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { requireDaemon, toBoard } from "./daemon.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
-import { untilOperable } from "./interaction.mjs";
+import { untilOperable, untilStageStill } from "./interaction.mjs";
 
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
@@ -55,6 +55,7 @@ try {
     await click(`#pnSl [data-jump="${key}"]`);
     await until(`__store.st.focus.size?.key===${JSON.stringify(key)}`);
     await settledRuler();
+    await untilStageStill(evaluate);
   };
   const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   await toBoard(viewer);

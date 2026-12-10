@@ -1403,7 +1403,7 @@ function Ct(e) {
 }
 function wt(e, t) {
 	let n = performance.now();
-	e.cur = t, K(e, G(e, t), n, u(E.frameDur, E.frameBounce), u(E.frameDur, E.outlineBounce)), Ft(e, t), J(e);
+	e.cur = t, r.matches ? K(e, G(e, t), n) : K(e, G(e, t), n, u(E.frameDur, E.frameBounce), u(E.frameDur, E.outlineBounce)), Ft(e, t), J(e);
 }
 function Tt(e, t = !1) {
 	e.below = Ue(e.root);
@@ -1560,7 +1560,7 @@ function Xt(e, t) {
 		}, e.dragScale = s, e.draft = {
 			w: i,
 			h: a
-		}, e.cur.kind === "original" && e.hooks.inPlace?.() && (e.liveSent = j(i, a), Y(e, e.liveSent)), Z(e), J(e);
+		}, Z(e), J(e);
 	}), n.addEventListener("pointermove", (t) => {
 		let n = e.grip;
 		if (!n) return;
