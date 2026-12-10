@@ -99,11 +99,13 @@ Preview 파일이 많아지면 이름이 기억나지 않아 찾기 어렵습니
 보드의 카드에서 `▶`를 누르면 Preview가 크게 열립니다. Android Studio의 Interactive Mode처럼 클릭하고 드래그하며 모션과 애니메이션을 확인할 수 있습니다.
 소스를 고치지 않아도 화면 크기와 기기(Galaxy · Pixel · iPhone 18종)를 바꿀 수 있습니다. 화면을 가로로 돌리거나 폴더블을 접었다 펴 볼 수도 있습니다.
 
+- **틀의 모서리를 끌어 크기를 바꿉니다** — 끌다 멈추거나 놓으면 그 크기로 다시 그려, 창 크기 클래스와 칸 배치가 바뀌는 것을 바로 봅니다.
 - **실제 기기의 인셋이 컴포저블에 그대로 들어갑니다** — 값은 [windowinsets.info](https://windowinsets.info/) · [safearea.info](https://safearea.info/)에서 가져왔습니다.
 - **인셋 영역 보기**를 켜면 인셋 띠와 안전 영역이 그림 위에 색으로 표시됩니다.
 - **기기별 시스템 UI까지 그립니다** — Android · iOS · iPhone Duo의 상태 표시줄과 카메라가 브라우저 화면뿐 아니라 에이전트가 읽는 PNG에도 들어갑니다.
 
 <p align="center">
+  <img src="assets/resize.gif" width="100%" alt="틀의 모서리를 끌어 카페 화면을 휴대폰 배치에서 그리드 · 키오스크 배치로 넓혔다가 다시 좁히는 장면"><br>
   <img src="assets/devices.gif" width="49.2%" alt="인셋 영역을 켠 채 기기를 바꾸는 장면"><img src="assets/interactive-detail.gif" width="25.4%" alt="카드에서 상세 화면으로 넘어가는 애니메이션"><img src="assets/interactive-cup.gif" width="25.4%" alt="옵션을 누를 때마다 컵이 바뀌는 인터랙티브 Preview">
 </p>
 
@@ -153,10 +155,19 @@ ForYouScreen.kt Preview 실행해줘
 
 Kotlin Multiplatform · Compose Multiplatform 프로젝트라면 commonMain의 파일 이름을 똑같이 말하면 됩니다.
 
-플러그인이 Prevue 도구(MCP 서버)를 함께 싣고, 에이전트는 Prevue를 이 도구로 먼저 부릅니다. 도구가 없을 때만 `prevue` 명령으로 돕니다. Codex에서는 도구가 샌드박스 밖에서 미리보기 서버에 닿으므로 샌드박스 설정을 따로 넣지 않아도 됩니다. Codex는 내려받는 도구 두 개(`setup` · `warmup`)를 부를 때만 묻고, **Always allow**를 고르면 다음부터 묻지 않습니다.
-
 따로 설정할 것은 없습니다. 처음 실행할 때 필요한 준비는 에이전트가 진행하고, 단계마다 확인을 받습니다. 준비가 끝나면 브라우저가 열리고 그 파일의 `@Preview`가 모두 뜹니다.
 Prevue는 프로젝트의 빌드 파일 · 플러그인 · 태스크를 바꾸지 않고, 프로젝트 안에 파일도 만들지 않습니다. Gradle은 모듈마다 처음 한 번만 돌고, 그 뒤로는 공용 모듈을 고쳐도 바로 다시 그립니다.
+
+### 에이전트는 MCP로 Prevue를 씁니다
+
+플러그인이 Prevue 도구(MCP 서버)를 함께 싣고, 에이전트는 Prevue를 이 도구로 먼저 부릅니다. 도구가 없을 때만 `prevue` 명령으로 돕니다.
+
+- **응답에 그림이 실립니다** — `show`는 처음 두 장, `wait`는 그림이 바뀐 카드를 480px 폭으로 붙여, 에이전트가 파일을 열지 않고 결과를 봅니다.
+- **응답마다 무슨 일이 있었고 다음에 무엇을 부를지 알려 줍니다** — `outcome`과, 에이전트가 그대로 넘기면 되는 `nextCall`입니다.
+- **컴파일 실패도 정상 응답입니다** — 에이전트가 멈추지 않고 코드를 고쳐 다시 부릅니다.
+- **Codex에 샌드박스 설정이 필요 없습니다** — 도구가 샌드박스 밖에서 미리보기 서버에 닿습니다. Codex는 내려받는 도구 두 개(`setup` · `warmup`)를 부를 때만 묻고, **Always allow**를 고르면 다음부터 묻지 않습니다.
+
+스킬 평가에서 긴 편집 루프의 입력 토큰이 `prevue` 명령으로 할 때보다 약 29% 줄었습니다.
 
 ### 업데이트
 

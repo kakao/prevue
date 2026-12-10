@@ -99,11 +99,13 @@ A card opens beside the picture with what you pointed at: its name, its file:lin
 Press a card's `▶` to open it large. Like Android Studio's Interactive Mode, click and drag to check motion and animations.
 Without touching the source, change the screen size or the device (18 Galaxy, Pixel and iPhone models), turn it to Portrait, Landscape left or Landscape right, and fold or unfold foldables.
 
+- **Drag the frame's corner to resize** — pause or let go and the screen redraws at that size, so you watch window size classes and pane layouts switch.
 - **Real device insets reach your Composable**, from [windowinsets.info](https://windowinsets.info/) and [safearea.info](https://safearea.info/).
 - **Show inset areas** draws each inset band and the safe area over the picture.
 - **Each device draws its own system UI** — Android, iOS and iPhone Duo status bars and cameras, in the PNG your agent reads as well as in the browser.
 
 <p align="center">
+  <img src="assets/resize.gif" width="100%" alt="Dragging the frame's corner widens a café screen from a phone layout to a grid and a kiosk layout, then narrows it back"><br>
   <img src="assets/devices.gif" width="49.2%" alt="Changing devices with inset areas shown"><img src="assets/interactive-detail.gif" width="25.4%" alt="The animation from a card to its detail screen"><img src="assets/interactive-cup.gif" width="25.4%" alt="An interactive Preview whose cup changes with each option">
 </p>
 
@@ -153,10 +155,19 @@ Show the Previews in ForYouScreen.kt
 
 Kotlin Multiplatform and Compose Multiplatform projects work the same way: name a file in commonMain.
 
-The plugin brings Prevue's tools (an MCP server) along, and the agent calls Prevue through them first; without them it falls back to the `prevue` command. In Codex the tools reach the preview server outside the sandbox, so there are no sandbox settings to add. Codex asks only before the two tools that download (`setup` · `warmup`) — pick **Always allow** and it stops asking.
-
 There's nothing to configure. The first time you run it, the agent does the setup it needs, checking with you as it goes. When it's done, your browser opens with every `@Preview` in that file.
 Prevue doesn't change your project's build files, plugins, or tasks, and it doesn't add files to your project. Gradle runs only once per module; after that, even edits to shared modules redraw right away.
+
+### Agents use Prevue through MCP
+
+The plugin brings Prevue's tools (an MCP server) along, and the agent calls Prevue through them first; without them it falls back to the `prevue` command.
+
+- **Responses carry the pictures** — `show` attaches the first two renders and `wait` the card whose picture changed, 480 px wide, so the agent sees the result without opening files.
+- **Every response says what happened and what to call next** — an `outcome` and a `nextCall` the agent passes straight to the tool.
+- **A compile failure is a normal answer**, so the agent fixes the code and calls again instead of stopping.
+- **Codex needs no sandbox settings** — the tools reach the preview server outside the sandbox. Codex asks only before the two tools that download (`setup` · `warmup`); pick **Always allow** and it stops asking.
+
+In our skill evals, a long edit loop used about 29% fewer input tokens through the tools than through the `prevue` command.
 
 ### Update
 
