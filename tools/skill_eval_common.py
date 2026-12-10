@@ -151,8 +151,12 @@ def grade(g, trace, judge):
         # match: contains(기본) · not_contains · count:N — claude plugin eval 과 같은 이름
         target = g.get("target", "last_message")
         if isinstance(target, dict) and target.get("path") != CALLS_LOG:
-            return {"grader": g["name"], "pass": False, "why": "모르는 파일 채점 %s" % target.get("path")}
-        if isinstance(target, dict):
+            path = os.path.join(trace.get("workspace") or "", str(target.get("path")))
+            if not trace.get("workspace") or not os.path.isfile(path):
+                return {"grader": g["name"], "pass": False, "why": "모르는 파일 채점 %s" % target.get("path")}
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        elif isinstance(target, dict):
             text = trace.get("prevue_log", "")
         else:
             text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)

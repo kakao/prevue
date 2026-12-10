@@ -117,6 +117,20 @@ class CodexTest(unittest.TestCase):
         self.assertEqual((m["requests"], m["input"]), (0, 5))
 
 
+class WorkspaceFileGradeTest(unittest.TestCase):
+    def test_a_file_target_reads_the_run_workspace(self):
+        import tempfile
+        import skill_eval_common as C
+        with tempfile.TemporaryDirectory() as ws:
+            os.makedirs(os.path.join(ws, "app"))
+            with open(os.path.join(ws, "app", "S.kt"), "w") as f:
+                f.write("Modifier.padding(8.dp)")
+            g = {"name": "fixed", "type": "regex", "target": {"source": "file", "path": "app/S.kt"}, "match": "not_contains", "pattern": "paddingg"}
+            self.assertTrue(C.grade(g, {"events": [], "workspace": ws}, None)["pass"])
+            self.assertFalse(C.grade(dict(g, match="contains"), {"events": [], "workspace": ws}, None)["pass"])
+            self.assertFalse(C.grade(g, {"events": []}, None)["pass"])
+
+
 class TableTest(unittest.TestCase):
     def test_runs_without_detail_print_nothing(self):
         out = io.StringIO()

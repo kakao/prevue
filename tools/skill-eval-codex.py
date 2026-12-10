@@ -26,7 +26,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, ROOT, case_names, fixtures, grade, judge_prompt, limit_images, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CALLS_LOG, CASES, ROOT, case_names, fixtures, grade, judge_prompt, limit_images, load_case, mcp_event, runs_in, summary
 from skill_eval_usage import codex as usage_of
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
@@ -267,6 +267,11 @@ def judge(g, trace, args):
 
 # ── 보고 ─────────────────────────────────────────────────────────────────────
 
+def workspace_file(g):
+    target = g.get("target")
+    return isinstance(target, dict) and target.get("path") != CALLS_LOG
+
+
 def config_traces(path):
     """사용자 Codex 설정에 남은 평가 흔적 수. 평가가 사용자 설정을 건드리지 않는지 실행 앞뒤로 견준다."""
     try:
@@ -306,7 +311,7 @@ def main(argv):
             c = cases.setdefault(r["case"], load_case(r["case"], CASE_DIRS))
             old = {g["grader"]: g for g in r["grades"]}
             r["grades"] = [old.get(g["name"], {"grader": g["name"], "pass": False, "why": "llm — 다시 돌려야 한다"})
-                           if g.get("type") == "llm" else grade(g, r["trace"], None) for g in c["graders"]]
+                           if g.get("type") == "llm" or workspace_file(g) else grade(g, r["trace"], None) for g in c["graders"]]
             r["pass"] = all(g["pass"] for g in r["grades"])
         summary(results)
         return 0 if all(r["pass"] for r in results) else 1
