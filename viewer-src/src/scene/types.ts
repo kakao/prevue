@@ -22,7 +22,7 @@ export type DockView = {
   menu: boolean; orientMenu: boolean; locked: boolean;
   checked: string; rows: Readonly<Record<string, string>>;
   sumTitle: string;
-  posture: boolean; sliders: boolean; pressed: readonly string[];
+  posture: boolean; sliders: boolean; atOriginal: boolean;
   foldable: boolean; folded: boolean; orientFixed: boolean; orientation: Orientation; hinge: boolean;
   slW: number; slH: number;
 };

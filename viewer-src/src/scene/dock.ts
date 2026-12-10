@@ -64,7 +64,7 @@ export function paintPick(S: Scene) {
   const before = S.dock.get().rows, same = ROW_SELS.every(sel => before[sel] === rows[sel]);
   S.RL.el.classList.toggle("dp", here.kind === "dp" || S.editing || !!S.grip);
   S.RL.el.classList.toggle("device", posture);
-  S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, pressed: keep(S.dock.get().pressed, pressedOf(S, here)) });
+  S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, atOriginal: atOriginal(S, here) });
   if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); requestAnimationFrame(() => relayout(S)); }
   if (!posture) setOrientationOpen(S, false);
   paintSum(S, key);
@@ -93,8 +93,7 @@ const originalDp = (S: Scene) => {
   const w = Math.round(S.ORIGINAL.w), h = Math.round(S.ORIGINAL.h);
   return S.originalKnown && w >= DP_MIN && w <= DP_MAX && h >= DP_MIN && h <= DP_MAX ? dpSel(w, h) : null;
 };
-const pressedOf = (S: Scene, st: St) => st.kind === "original" || (st.kind !== "device" && st.sel === originalDp(S)) ? ["original"] : [];
-const keep = (a: readonly string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]) ? a : b;
+const atOriginal = (S: Scene, st: St) => st.kind === "original" || (st.kind !== "device" && st.sel === originalDp(S));
 const curDp = (S: Scene) => dpSel(clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX));
 function editSize(S: Scene, typing = false) {
   if (S.editing) return;
