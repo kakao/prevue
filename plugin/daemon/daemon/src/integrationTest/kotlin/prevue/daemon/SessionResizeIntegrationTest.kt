@@ -47,6 +47,8 @@ class SessionResizeIntegrationTest {
     private fun preview(fqn: String, id: String, file: File? = board) =
         PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0).let { ScreenSize.Dp(360, 780).applyTo(it) }
 
+    private fun unsized(fqn: String, id: String, file: File? = board) = PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0)
+
     private fun px(dp: Int) = (dp * density).roundToInt()
 
     private fun LiveSession.settle() {
@@ -191,12 +193,79 @@ class SessionResizeIntegrationTest {
         }
     }
 
+    @Test fun `크기 인자 없는 원래 크기에서 그 자리에서 dp로 바꾼 그림은 그 크기로 새로 연 그림과 같다`() = runBlocking {
+        val cases = listOf(
+            unsized("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "UnsizedList") to (700 to 780),
+            unsized("com.example.pearl.feature.pearl.showcase.ComponentPreviewsKt.MenuCardsPreview", "UnsizedCards") to (420 to 900),
+        )
+        for ((base, size) in cases) {
+            val (widthDp, heightDp) = size
+            val session = engine.open(base, interactive = true, ownLoader = false)
+            val kept = try {
+                assertTrue(session.opened.ok, session.opened.message?.text)
+                session.settle()
+                session.resizeTo(base, widthDp, heightDp)
+                session.look().out
+            } finally {
+                session.close()
+            }
+            val fresh = engine.open(ScreenSize.Dp(widthDp, heightDp).applyTo(base), interactive = true, ownLoader = false)
+            try {
+                assertTrue(fresh.opened.ok, fresh.opened.message?.text)
+                fresh.settle()
+                val opened = fresh.look().out
+                assertEquals(px(widthDp) to px(heightDp), kept.width to kept.height, "${base.previewId} 크기가 다르다")
+                assertEquals(opened.width to opened.height, kept.width to kept.height, "${base.previewId} 새로 연 그림과 크기가 다르다")
+                assertEquals(opened.pixels, kept.pixels, "${base.previewId} 그 자리에서 바꾼 그림이 새로 연 그림과 다르다")
+            } finally {
+                fresh.close()
+            }
+        }
+    }
+
+    @Test fun `크기 인자 없는 원래 크기에서 dp로 넓혀도 굴린 위치가 남는다`() = runBlocking {
+        val base = unsized("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "UnsizedScroll")
+        val session = engine.open(base, interactive = true, ownLoader = false)
+        try {
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            session.settle()
+            val grid = cards(session.look().tree).first()
+            repeat(SCROLL_STEPS) { session.scroll((grid.left + grid.right) / 2, (grid.top + grid.bottom) / 2, 0f, SCROLL_PX); session.settle() }
+            assertTrue(firstShown(session.look().tree) > 0, "그리드를 굴리지 못했다")
+            session.resizeTo(base, 700, 780)
+            assertEquals(3, columns(session.look().tree))
+            assertTrue(firstShown(session.look().tree) > 0, "굴린 위치가 처음으로 돌아갔다")
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test fun `크기 인자 없는 원래 크기에서 처음 넓힐 때도 화면이 여러 프레임에 걸쳐 움직인다`() = runBlocking {
+        val base = unsized("com.example.pearl.feature.pearl.CafeCounterPreviewsKt.CafeCounterPreview", "UnsizedCafe")
+        val session = engine.open(base, interactive = true, ownLoader = false)
+        try {
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            session.settle()
+            val next = ScreenSize.Dp(700, 780).applyTo(base)
+            assertTrue(session.resize(next, 700, 780), "세션이 크기 바꾸기를 거절했다")
+            val frames = List(MOTION_FRAMES) { RenderOutputs.pixelHash(checkNotNull(session.tick(forceImage = true, stepMs = MOTION_STEP_MS).image).pixels) }
+            session.settle()
+            val last = RenderOutputs.pixelHash(checkNotNull(session.tick(forceImage = true).image).pixels)
+            val between = frames.drop(1).filter { it != frames.first() && it != last }
+            assertTrue(between.distinct().size >= 2, "넓힌 뒤 처음과 끝 사이의 그림이 ${between.distinct().size}장뿐이다")
+        } finally {
+            session.close()
+        }
+    }
+
     companion object {
         private const val MAX_TICKS = 240
         private const val PANE_TICKS = 60
         private const val PANE_STEP_MS = 16L
         private const val SCROLL_STEPS = 3
         private const val SCROLL_PX = 600f
+        private const val MOTION_FRAMES = 30
+        private const val MOTION_STEP_MS = 16L
 
         @JvmStatic fun available() = PearlFixture.available()
     }

@@ -94,6 +94,8 @@
       "imageUrl": "string",
       "inPlace": "boolean",
       "interactive": "boolean",
+      "liveHeight": "null",
+      "liveWidth": "null",
       "name": "null",
       "postures": [
         {
@@ -588,6 +590,15 @@
         },
         {
           "size": {
+            "kind": "original",
+            "key": "original",
+            "widthDp": 38.1,
+            "heightDp": 38.1
+          },
+          "imageUrl": "/Card0@original-0.png?t=<t>"
+        },
+        {
+          "size": {
             "kind": "device",
             "key": "s26ultra",
             "device": "s26ultra",
@@ -654,78 +665,11 @@
             }
           },
           "imageUrl": "/Card0@s26ultra-0.png?t=<t>"
-        },
-        {
-          "size": {
-            "kind": "device",
-            "key": "a07",
-            "device": "a07",
-            "name": "Galaxy A07 5G",
-            "folded": false,
-            "landscape": false,
-            "widthDp": 384,
-            "heightDp": 853.33,
-            "hingeDp": null,
-            "dpi": 300,
-            "orientation": "portrait",
-            "widthPx": 720,
-            "heightPx": 1600,
-            "insetProfile": {
-              "safeArea": {
-                "left": 0,
-                "top": 34.13,
-                "right": 0,
-                "bottom": 14.93
-              },
-              "measured": {
-                "statusBars": {
-                  "left": 0,
-                  "top": 34.13,
-                  "right": 0,
-                  "bottom": 0
-                },
-                "navigationBars": {
-                  "left": 0,
-                  "top": 0,
-                  "right": 0,
-                  "bottom": 14.93
-                },
-                "captionBar": {
-                  "left": 0,
-                  "top": 0,
-                  "right": 0,
-                  "bottom": 0
-                },
-                "displayCutout": {
-                  "left": 0,
-                  "top": 34.13,
-                  "right": 0,
-                  "bottom": 0
-                }
-              },
-              "evidence": {
-                "source": "windowinsets.info",
-                "kind": "samsung-rtl",
-                "sourceUrl": "https://github.com/easyhooon/windowinsets.info/blob/3884efc51ee56798d139ae64d730719b1083573c/measurements/galaxy-a/galaxy-a07/recapture-2026-09-30-rotation/main-gesture.json",
-                "capturedAt": "<at>",
-                "conditions": {
-                  "android": "16",
-                  "buildId": "BP2A.250605.031.A3.A076MXXS4AZD2",
-                  "densityDpi": "300",
-                  "resolutionPx": "720x1600",
-                  "rotation": "0",
-                  "navigation": "gesture",
-                  "multiWindow": "false",
-                  "fontScale": "1",
-                  "oneUi": "8.0"
-                }
-              }
-            }
-          },
-          "imageUrl": "/Card0@a07-0.png?t=<t>"
         }
       ],
-      "inPlace": false
+      "inPlace": false,
+      "liveWidth": null,
+      "liveHeight": null
     },
     "stale": [],
     "busy": false,

@@ -409,12 +409,25 @@ def server_version():
         return "0"
 
 
+CODEX_SKILL = os.path.join(ROOT, "skills", "codex", "prevue", "SKILL.md")
+
+
+def codex_guide(client):
+    if not isinstance(client, dict) or client.get("name") != "codex-mcp-client" or not os.path.isfile(CODEX_SKILL):
+        return None
+    return f"Prevue's skill is at {CODEX_SKILL}. Its tools are tools.mcp__prevue__<command>; call them directly."
+
+
 def answer(method, params):
     if not isinstance(params, dict):
         raise InvalidParams("params must be an object")
     if method == "initialize":
         version = params.get("protocolVersion", "2024-11-05")
-        return {"protocolVersion": version, "capabilities": {"tools": {}}, "serverInfo": {"name": "prevue", "version": server_version()}}
+        result = {"protocolVersion": version, "capabilities": {"tools": {}}, "serverInfo": {"name": "prevue", "version": server_version()}}
+        guide = codex_guide(params.get("clientInfo"))
+        if guide:
+            result["instructions"] = guide
+        return result
     if method == "ping":
         return {}
     if method == "tools/list":

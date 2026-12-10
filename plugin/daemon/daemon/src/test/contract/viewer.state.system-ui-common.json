@@ -54,6 +54,8 @@
       "imageUrl": "string",
       "inPlace": "boolean",
       "interactive": "boolean",
+      "liveHeight": "null",
+      "liveWidth": "null",
       "name": "null",
       "postures": [
         "empty"
@@ -254,7 +256,9 @@
       },
       "deviceInsets": null,
       "postures": [],
-      "inPlace": false
+      "inPlace": false,
+      "liveWidth": null,
+      "liveHeight": null
     },
     "stale": [],
     "busy": false,

@@ -12,7 +12,7 @@ Save → a new image in about a second with no build, so you can run **the loop 
 
 ## Call Prevue through its tools
 
-Prevue comes with the MCP server `prevue`; its tools are named after the CLI commands — `show`, `wait`, `doctor` and the rest.
+Prevue comes with the MCP server `prevue`; its tools are `tools.mcp__prevue__<command>` — `show`, `wait`, `doctor` and the rest. When `mcp__prevue` is in your tools list, call them directly with the arguments this skill names; don't look them up in `ALL_TOOLS` first.
 **If these tools are listed in this session, they are how you use Prevue — every step, for the whole session.** A tool listed by name only (to be loaded when used) counts as listed: load it and call it.
 **If no Prevue tool is listed at all, read `cli.md` in the folder of this `SKILL.md` before doing anything else** — it says how to run the same steps in the shell. The rest of this skill still applies.
 

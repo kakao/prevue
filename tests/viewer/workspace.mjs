@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireDaemon } from "./daemon.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
-import { untilOperable } from "./interaction.mjs";
+import { untilOperable, untilStageStill } from "./interaction.mjs";
 
 // 실제 픽스처의 첫 프레임을 지연시켜 준비 전후 배치와 입력을 검사한다.
 const viewer = process.argv[2];
@@ -116,7 +116,7 @@ try {
   let cards = 0;
   const walk = xs => xs.forEach(n => { if (n.name === "DrinkCard") cards++; walk(n.children || []); }); walk(tree.composeViewInfo);
   assert.equal(cards, 3, "준비 완료 뒤 실제 터치가 필터를 바꾼다"); console.log(`통과 ${++checked}: 준비 완료 뒤 실제 필터 터치`);
-  await post("/viewer/resize", { size: "320x640" }); await ready();
+  await post("/viewer/resize", { size: "320x640" }); await until(`__store.st.focus.size?.key==='320x640'`); await ready(); await untilStageStill(evaluate);
   await until(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, 3000);
   await check(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, "크기를 바꾼 뒤 스트림 폭은 멈춘 캔버스 폭으로 알린다");
   await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(b).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);

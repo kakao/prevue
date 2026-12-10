@@ -12,7 +12,9 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
+import prevue.application.domain.model.Bitmap
 import prevue.application.port.Clock
+import prevue.application.port.Frame
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitState
 import prevue.daemon.fake.awaitUntil
@@ -111,8 +113,10 @@ class ContractTest {
         val pick = ((runBlocking { viewer.current() }.choice ?: error("후보 고르기가 안 섰다")).candidates.first())
         check("viewer.choose", post("/viewer/choose", mapOf("path" to pick)))
         check("viewer.point.unknown", post("/viewer/point", mapOf("fileName" to "Nope.kt", "line" to 1)))
+        fx.renderer.frames.add(Frame(false, true, Bitmap(100, 100, IntArray(100 * 100)), 0, 0, 0))
         check("viewer.focus", post("/viewer/focus", mapOf("index" to 0)))
         runBlocking { viewer.drain() }
+        awaitUntil("라이브 화면 크기") { runBlocking { viewer.current() }.focus?.liveWidth == 100 }
         check("viewer.state.focus", get("/viewer/state"))
         post("/viewer/resize", mapOf("size" to "s26-land"))
         runBlocking { viewer.drain() }

@@ -11,6 +11,10 @@ export function untilOperable(until, also, ms) {
   return until(also ? `(${operable}) && (${also})` : operable, ms);
 }
 
+export function untilStageStill(evaluate) {
+  return evaluate(`new Promise(done => { let last = '', same = 0; (function frame() { const r = document.querySelector('#stage').getBoundingClientRect(), now = [r.x, r.y, r.width, r.height].join(); same = now === last ? same + 1 : 0; last = now; if (same >= 3) done(true); else requestAnimationFrame(frame); })(); })`);
+}
+
 export const recordTouchPosts = `
   window.__touches = [];
   window.__wheels = [];

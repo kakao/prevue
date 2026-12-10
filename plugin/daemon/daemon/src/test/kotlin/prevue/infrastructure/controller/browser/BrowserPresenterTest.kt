@@ -75,14 +75,14 @@ class BrowserPresenterTest {
         val gate = CountDownLatch(1)
         fx.renderer.showGate = gate
         fx.renderer.showEntered.drainPermits()
-        input.resize(ScreenSize.Dp(320, 640))
+        input.resize(ScreenSize.Device(DeviceModel.GALAXY_S26))
         assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
         input.resize(ScreenSize.Dp(400, 700))
         input.resize(ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8))
         gate.countDown(); fx.renderer.showGate = null
         awaitUntil("마지막 크기로 다시 연다") { fx.renderer.opened.size == before + 2 && now().focus?.streamUrl != null }
         assertEquals(ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8), now().focus?.size)
-        assertEquals(listOf(null, "spec:width=2448px,height=1848px,dpi=420,orientation=landscape"), fx.renderer.opened.drop(before).map { it.params["device"] })
+        assertEquals("spec:width=2448px,height=1848px,dpi=420,orientation=landscape", fx.renderer.opened.last().params["device"])
         assertTrue(now().focus!!.interactive)
         assertEquals(420.0 / 160, now().focus!!.pxPerDp)
     }
@@ -123,6 +123,16 @@ class BrowserPresenterTest {
         val url = now().focus!!.streamUrl
         runBlocking { uc.live.rerender("test") }
         assertEquals(url, now().focus!!.streamUrl)
+    }
+
+    @Test fun `라이브 프레임 크기가 바뀌면 정착 전에도 상태에 새 크기가 실린다`() {
+        opened()
+        input.enterFocus(0); runBlocking { presenter.drain() }
+        fx.renderer.frames.add(prevue.application.port.Frame(true, false, prevue.application.domain.model.Bitmap(630, 520, IntArray(630 * 520)), 0, 0, 0))
+        runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
+        val updated = awaitState { it.focus?.liveWidth == 630 && it.focus?.liveHeight == 520 }
+        assertEquals(630, updated.focus!!.liveWidth)
+        assertEquals(520, updated.focus!!.liveHeight)
     }
 
 
