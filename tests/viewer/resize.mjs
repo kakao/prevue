@@ -72,14 +72,15 @@ try {
   await untilOperable(until, `!__store.st.focus.size`);
   // 기기 독의 폭 상한 — 독의 조작 버튼이 아이콘만이라 가장 넓은 독(펼친 접는 기기, 영어)이 인셋 영역 보기 칸까지 522px 안팎이다(1000 창 실측). 버튼에 글자가 돌아오면 넘는다.
   const DOCK_MAX = 536;
-  const dockAt = `(()=>{const p=document.querySelector('#panel'),d=p.getBoundingClientRect();const w=document.documentElement.clientWidth;return Math.abs(d.left+d.width/2-w/2)<=1 && innerHeight-d.bottom>=8 && innerHeight-d.bottom<=24 && d.left>=0 && d.right<=w && d.height<96 && [...p.children].every(c=>{const r=c.getBoundingClientRect();return !r.width||(r.left>=d.left&&r.right<=d.right)})})()`;
+  const dockAt = `(()=>{const p=document.querySelector('#panel'),t=p.getBoundingClientRect(),w=document.documentElement.clientWidth,b=document.querySelector('#back').getBoundingClientRect(),r=document.querySelector('#barR').getBoundingClientRect(),low=document.body.classList.contains('panel-low');return t.left>=0 && t.right<=w && t.height<48 && (low ? t.top>=48 && t.bottom<=104 : t.top>=0 && t.bottom<=48 && t.left>=b.right && t.right<=r.left) && document.elementFromPoint(t.left+t.width/2,t.top+t.height/2)?.closest('#panel') && [...p.children].every(c=>{const q=c.getBoundingClientRect();return !q.width||getComputedStyle(c).position==='fixed'||(q.left>=t.left&&q.right<=t.right)})})()`;
+  const zoomAt = `(()=>{const z=document.querySelector('#zoomCtl'),q=z.getBoundingClientRect(),w=document.documentElement.clientWidth;return !document.querySelector('#panel').contains(z) && w-q.right>=8 && w-q.right<=16 && innerHeight-q.bottom>=8 && innerHeight-q.bottom<=16 && q.height<=40 && document.elementFromPoint(q.left+q.width/2,q.top+q.height/2)?.closest('#zoomCtl')})()`;
   const panelAt = `(()=>{const f=document.querySelector('#pnFold'),d=f.getBoundingClientRect(),p=document.querySelector('#panel'),t=p.getBoundingClientRect(),b=document.querySelector('#back').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect(),w=document.documentElement.clientWidth;return Math.abs(d.left-8)<=1 && Math.abs(d.top-8)<=1 && Math.abs(d.width-200)<=1 && Math.abs(innerHeight-d.bottom-8)<=1 && b.left>=d.left && b.right<=d.right && b.top>=d.top && b.bottom<=d.top+48 && s.left>=d.right && Math.abs((t.left+t.right)/2-(d.right+w)/2)<=1 && t.top>=0 && t.bottom<=48 && t.bottom<=s.top && t.left>=d.right && document.elementFromPoint(t.left+t.width/2,t.top+t.height/2)?.closest('#panel') && [...p.children].every(c=>{const r=c.getBoundingClientRect();return c===f||!r.width||(r.left>=t.left&&r.right<=t.right&&r.top>=t.top&&r.bottom<=t.bottom)})})()`;
-  const dockClear = `(()=>{const d=document.querySelector('#panel').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect();return s.bottom+8<=d.top})()`;
-  await check(`${dockAt} && document.querySelector('#panel').contains(document.querySelector('#zoomCtl')) && !document.querySelector('#pnSum').hidden && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && ${dockClear}`, "독은 무대 아래 가운데 · @Preview 는 슬라이더와 점프 버튼이 있고 @Preview 만 눌림 · 기기를 가리지 않는다");
+  const dockClear = `(()=>{const d=document.querySelector('#panel').getBoundingClientRect(),z=document.querySelector('#zoomCtl').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect();return d.bottom<=s.top && (s.right+12<=z.left||s.bottom+12<=z.top)})()`;
+  await check(`${dockAt} && ${zoomAt} && !document.querySelector('#pnSum').hidden && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && ${dockClear}`, "독은 머리 줄 · 확대는 오른쪽 아래 캡슐 · @Preview 는 슬라이더와 점프 버튼이 있고 @Preview 만 눌림 · 둘 다 그림을 가리지 않는다");
   await check(`document.querySelector('#bar').getBoundingClientRect().bottom+40>document.querySelector('#focusView').getBoundingClientRect().top`, "캡슐 줄 밑에 다른 줄이 없다");
   await check(`document.querySelector('#pnSum .nm').textContent==='Size' && [...document.querySelectorAll('#pnPick .pn-sec:first-child .pn-it')].map(b=>b.dataset.sel).join()==='size' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "기기가 아니면 메뉴 버튼은 크기 · 메뉴의 크기 칸은 한 줄 · 메뉴는 닫혀 있다");
   await openMenu();
-  await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().bottom<=document.querySelector('#pnSum').getBoundingClientRect().top`, "메뉴는 독 위로 열린다");
+  await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().top>=document.querySelector('#pnSum').getBoundingClientRect().bottom && document.querySelector('#pnBody').getBoundingClientRect().bottom<=innerHeight`, "메뉴는 독 아래로 창 안에 열린다");
   {
     const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
     const shadeOf = async selector => {
@@ -384,7 +385,7 @@ try {
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1, modifiers: 1 });
   await until(`!document.querySelector('#pickBox').hidden && __store.st.selection?.line===57`);
   await check(`(()=>{const b=document.querySelector('#pickBox').getBoundingClientRect(),r=document.querySelector('#shot').getBoundingClientRect(),n=__pointNode.bounds,k=r.width/Number(document.querySelector('#shot').dataset.fullW);return Math.abs(b.x-(r.x+n[0]*k))<2 && Math.abs(b.y-(r.y+n[1]*k))<2 && Math.abs(b.width-(n[2]-n[0])*k)<2})()`, "확대한 그림에서 가리킨 박스 좌표 일치");
-  await check(`!document.querySelector('#zoomCtl').classList.contains('at-fit') && document.querySelector('#panel').contains(document.querySelector('#zoomCtl')) && ${dockAt} && document.elementFromPoint(...(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('#zoomInBtn').getBoundingClientRect()))?.closest('#zoomCtl')`, "확대는 독 오른쪽 끝 · 확대한 그림 위에 뜬다 · 확대 중 맞춤 단추");
+  await check(`!document.querySelector('#zoomCtl').classList.contains('at-fit') && ${zoomAt} && ${dockAt} && document.elementFromPoint(...(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('#zoomInBtn').getBoundingClientRect()))?.closest('#zoomCtl')`, "확대는 오른쪽 아래 캡슐 · 확대한 그림 위에 뜬다 · 확대 중 맞춤 단추");
   await click("#zoomFitBtn"); await pause(300);
   await check(`document.querySelector('#zoomCtl').classList.contains('at-fit') && document.querySelector('#zoomPct').textContent!=='' && document.querySelector('#zoomFitBtn').getBoundingClientRect().width<1`, "맞춤 단추로 처음 화면 · 단추는 접힌다");
   // 레터박스 — 틀(#stage)을 그림보다 30% 넓게 늘여 비율을 어긋나게 한다. 그림은 늘지 않고 왼쪽 위에 붙고, 가리키기는 두 축 중 작은(높이) 배율을 쓴다 — 폭 배율만 쓰면 상자가 어긋난다.
@@ -401,17 +402,16 @@ try {
   await check(`(()=>{const b=document.querySelector('#pickBox').getBoundingClientRect(),r=document.querySelector('#shot').getBoundingClientRect(),n=__pointNode.bounds,k=${fitK};const i=document.querySelector('#shot');return r.width/r.height>Number(i.dataset.fullW)/Number(i.dataset.fullH)*1.2 && Math.abs(b.x-(r.x+n[0]*k))<2 && Math.abs(b.y-(r.y+n[1]*k))<2 && Math.abs(b.width-(n[2]-n[0])*k)<2 && Math.abs(b.height-(n[3]-n[1])*k)<2})()`, "레터박스한 그림에서 가리킨 박스 좌표 일치");
   if (process.env.LETTERBOX_SCREENSHOT) { const r = await send("Page.captureScreenshot", { format: "png" }); await writeFile(process.env.LETTERBOX_SCREENSHOT, Buffer.from(r.data, "base64")); }
   await evaluate(`document.querySelector('#lbTest').remove()`); await pause(100);
-  // 가리킨 결과 카드(D-162)는 그림 오른쪽 위에 먼저 선다 — 낮은 창에서도 아래 가운데 독과 겹치지 않는다.
   const pointAt = async () => {
     const at = await evaluate(`(()=>{const n=__pointNode.bounds,r=document.querySelector('#shot').getBoundingClientRect(),k=r.width/Number(document.querySelector('#shot').dataset.fullW);return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})()`);
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1, modifiers: 1 });
     await until(`!!document.querySelector('.pc-float') && getComputedStyle(document.querySelector('.pc-float')).visibility!=='hidden'`);
   };
-  const apart = `(()=>{const c=document.querySelector('.pc-float')?.getBoundingClientRect(),z=document.querySelector('#panel').getBoundingClientRect();return !!c&&c.width>0&&(c.right<=z.left||c.left>=z.right||c.bottom<=z.top||c.top>=z.bottom)})()`;
+  const apart = `(()=>{const c=document.querySelector('.pc-float')?.getBoundingClientRect();return !!c&&c.width>0&&['#panel','#zoomCtl'].every(id=>{const z=document.querySelector(id).getBoundingClientRect();return c.right<=z.left||c.left>=z.right||c.bottom<=z.top||c.top>=z.bottom})})()`;
   for (const [width, height] of [[1440, 1000], [1000, 640]]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await pause(400);
     await pointAt(); await pause(400);
-    await check(`${apart} && ${width >= 1180 ? panelAt : dockAt}`, `가리킨 결과 카드와 ${width >= 1180 ? '패널' : '독'}이 겹치지 않는다 ${width}×${height}`);
+    await check(`${apart} && ${zoomAt} && ${width >= 1180 ? panelAt : dockAt}`, `가리킨 결과 카드가 ${width >= 1180 ? '패널' : '독'} · 확대 캡슐과 겹치지 않는다 ${width}×${height}`);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await click("#zoomInBtn"); await pause(300);
@@ -429,9 +429,9 @@ try {
   await check(`new Set(__widths).size<=2 && document.querySelector('#ua').style.transform===''`, "움직임 줄이기에서 슬라이더 틀은 이동 · 확대 없이 바뀐다");
   await send("Emulation.setDeviceMetricsOverride", { width: 480, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(200);
   await choose("fold8"); await untilOperable(until, `__store.st.focus.size?.device==='fold8'`); await pause(300);
-  await check(`document.querySelector('#pnPick [data-sel="fold8"]').getAttribute('aria-checked')==='true' && ${dockAt} && (r=>r.left>=0&&r.right<=innerWidth)(document.querySelector('#pnBody').getBoundingClientRect())`, "좁은 창(480)에서도 독은 한 줄로 창 안 · 메뉴로 고른다");
+  await check(`document.querySelector('#pnPick [data-sel="fold8"]').getAttribute('aria-checked')==='true' && ${dockAt} && (r=>r.left>=0&&r.right<=innerWidth)(document.querySelector('#pnBody').getBoundingClientRect())`, "좁은 창(480)에서도 독은 머리 줄 한 줄 · 메뉴로 고른다");
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
-  await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
+  await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
   // 데몬은 크기 요청을 병렬로 처리해 끝난 순서대로 넣는다 — 연타가 겹쳐 나가면 늦게 끝난 앞 요청에 멈춘다(부하 평균 8~13에서 7회 중 2회)
   await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
@@ -456,21 +456,21 @@ try {
   await check(`document.querySelector('#rlW').value==='5'`, `기기에서 숫자를 치면 친 글자가 남는다(${await evaluate(`document.querySelector('#rlW').value`)})`);
   await key("Escape"); await pause(300);
   await pick("duo", "device==='duo'");
-  // 가장 넓은 독(펼친 Duo — 자세 버튼 셋)도 창 폭마다 한 줄로 든다 — 560 아래 메뉴 버튼은 윤곽만, 확대는 배율만
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX}`, `펼친 Duo 의 독 폭이 ${DOCK_MAX}px 이하(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   for (const width of [1000, 760, 700, 480, 360]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
-    await check(dockAt, `펼친 Duo 의 독이 ${width} 창에서 한 줄로 창 안`);
+    await check(`${dockAt} && ${zoomAt}`, `펼친 Duo 의 독이 ${width} 창에서 한 줄로 창 안 · 확대는 오른쪽 아래`);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
-  await check(`${panelAt} && !document.querySelector('#pnSum').checkVisibility() && !document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && !document.querySelector('#devCtl').hidden && (()=>{const p=document.querySelector('#pnFold').getBoundingClientRect(),b=document.querySelector('#back').getBoundingClientRect(),t=document.querySelector('#wsName').getBoundingClientRect(),k=document.querySelector('#pnPick').getBoundingClientRect();return t.width>0&&t.left>=p.left&&t.right<=p.right&&t.top>=b.bottom&&t.bottom<=k.top})()`, "넓은 창(1440)에서 목록은 왼쪽 패널(뒤로 단추와 프리뷰 이름이 맨 위 · 늘 펼침), 기기 모양 · 배율은 무대 위 가운데 도구 묶음");
+  await check(`${panelAt} && !document.querySelector('#pnSum').checkVisibility() && !document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && !document.querySelector('#devCtl').hidden && (()=>{const p=document.querySelector('#pnFold').getBoundingClientRect(),b=document.querySelector('#back').getBoundingClientRect(),t=document.querySelector('#wsName').getBoundingClientRect(),k=document.querySelector('#pnPick').getBoundingClientRect();return t.width>0&&t.left>=p.left&&t.right<=p.right&&t.top>=b.bottom&&t.bottom<=k.top})()`, "넓은 창(1440)에서 목록은 왼쪽 패널(뒤로 단추와 프리뷰 이름이 맨 위 · 늘 펼침), 기기 모양은 무대 위 가운데 도구 묶음 · 배율은 오른쪽 아래 캡슐");
   await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').scrollIntoView({ block: 'nearest' })`); await pause(100);
   await click('#pnPick [data-sel="s26"]');
   await untilOperable(until, `__store.st.focus.size?.device==='s26'`); await pause(300);
   await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]'),'::before').display==='none' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]')).backgroundColor!=='rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && getComputedStyle(document.body).getPropertyValue('--scene-below').trim()==='24px' && (()=>{const t=document.querySelector('#panel').getBoundingClientRect(),c=document.querySelector('.status').getBoundingClientRect(),w=document.querySelector('#rlW').getBoundingClientRect();return Math.abs(t.height-38)<=1 && Math.abs((t.top+t.bottom)/2-(c.top+c.bottom)/2)<=1 && w.top-t.bottom>=4})()`, `넓은 창에서는 메뉴를 열지 않고 고르고, 고른 줄은 라디오 점 없이 바탕으로, 목록은 열린 채 · 독은 헤더 띠에서 상태 캡슐과 같은 높이 · 아래 자리는 핸들 몫(아래 자리 ${await evaluate(`getComputedStyle(document.body).getPropertyValue('--scene-below')`)})`);
+  const wideTop = await evaluate(`document.querySelector('#panel').getBoundingClientRect().top`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1179, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
-  await check(`${dockAt} && document.querySelector('#pnSum').checkVisibility()`, "전환 폭(1180) 바로 아래 창은 아래 독");
+  await check(`${dockAt} && ${zoomAt} && document.querySelector('#pnSum').checkVisibility() && Math.abs(document.querySelector('#panel').getBoundingClientRect().top-${wideTop})<=1`, "전환 폭(1180) 바로 아래 창도 독은 머리 줄 같은 높이 · 확대는 오른쪽 아래");
   await check(`__errors.length===0`, "브라우저 오류 0");
   const screenshot = process.env.RESIZE_SCREENSHOT;
   if (screenshot) { const r = await send("Page.captureScreenshot", { format: "png" }); await writeFile(screenshot, Buffer.from(r.data, "base64")); }

@@ -977,6 +977,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 
 .orientation-pick { position: relative; }
 .orientation-pick .zoom-menu { min-width: var(--dock-slider-w); }
+.panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
 .orientation-pick .zoom-menu button { justify-content: flex-start; gap: var(--space-8); }
 
 :is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {

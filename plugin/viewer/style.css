@@ -289,11 +289,11 @@ body:has(#strip.on) .zoom { bottom: calc(var(--cap-room) + var(--space-4)); }
   body.ws.resizing-ui .ws-title { position: absolute; transform: translateX(-50%); max-width: var(--ws-max, 0px); align-items: flex-start; }
   body.ws.resizing-ui .bar-r { margin-left: auto; }
   body.panel-low .panel { top: var(--chrome-top); bottom: auto; margin-block: 0; }
-  body.ws.resizing-ui.panel-low { --panel-row: calc(var(--control-medium) + var(--space-8) + 2px + var(--space-8)); }
+  body.ws.resizing-ui.panel-low { --panel-row: calc(var(--control-medium) + var(--space-8) + var(--space-2) + var(--space-8)); }
   body.ws.resizing-ui.panel-low main { padding-top: calc(var(--chrome-top) + var(--panel-row)); }
 }
 @media (max-width: 959px) {
-  body.ws.resizing-ui.size-sliders { --sl-row: calc(var(--space-8) + var(--control-medium) + var(--space-8) + 2px + var(--space-8)); }
+  body.ws.resizing-ui.size-sliders { --sl-row: calc(var(--space-8) + var(--control-medium) + var(--space-8) + var(--space-2) + var(--space-8)); }
   body.ws.resizing-ui.size-sliders main { padding-top: calc(var(--chrome-top) + var(--panel-row, 0px) + var(--sl-row)); }
   .panel > .pn-sl { position: fixed; top: calc(var(--chrome-top) + var(--panel-row, 0px)); left: 50%; width: max-content; max-width: calc(100vw - var(--space-16)); translate: -50% 0; padding: var(--space-4) var(--space-8);
                     flex-wrap: wrap; justify-content: center; row-gap: var(--space-4);
@@ -303,7 +303,7 @@ body:has(#strip.on) .zoom { bottom: calc(var(--cap-room) + var(--space-4)); }
   @media (prefers-contrast: more) { .panel > .pn-sl { border-color: var(--outline); } }
 }
 @media (max-width: 599px) {
-  body.ws.resizing-ui.size-sliders { --sl-row: calc(var(--space-8) + var(--control-medium) * 2 + var(--space-4) + var(--space-8) + 2px + var(--space-8)); }
+  body.ws.resizing-ui.size-sliders { --sl-row: calc(var(--space-8) + var(--control-medium) + var(--control-medium) + var(--space-4) + var(--space-8) + var(--space-2) + var(--space-8)); }
 }
 
 @media (min-width: 1180px) {
@@ -977,6 +977,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 
 .orientation-pick { position: relative; }
 .orientation-pick .zoom-menu { min-width: var(--dock-slider-w); }
+.panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
 .orientation-pick .zoom-menu button { justify-content: flex-start; gap: var(--space-8); }
 
 :is(.pj, .dir-act button, .back, .tb-btn, .zoom > button, .icon-btn, .rt-x, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go, .go):active:not(:disabled) {

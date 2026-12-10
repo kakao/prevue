@@ -78,8 +78,8 @@ try {
     if(!safe||safe.querySelector('b').textContent!=='SAFE AREA'||safe.querySelector('span').textContent!==dp(sw)+' × '+dp(sh))out.push({tag:'SAFE AREA',got:safe?.textContent,want:dp(sw)+' × '+dp(sh)});
     else{const c=safe.getBoundingClientRect(),cx=r.left+(m.left*s+r.width-m.right*s)/2,cy=r.top+(m.top*s+r.height-m.bottom*s)/2;if(Math.abs(c.left+c.width/2-cx)>1||Math.abs(c.top+c.height/2-cy)>1)out.push({tag:'SAFE AREA 자리',got:[c.left+c.width/2,c.top+c.height/2],exp:[cx,cy]})}
     const badges=[...document.querySelectorAll('#insetMarks .im-badge')].map(x=>{const b=x.getBoundingClientRect();return {text:x.textContent,left:b.left,top:b.top,right:b.right,bottom:b.bottom}});
-    const dock=document.querySelector('#panel').getBoundingClientRect();
-    const rulerBoxes=shown?[rh,rw]:[];badges.forEach((a,i)=>{rulerBoxes.forEach(q=>{if(a.left<q.right&&q.left<a.right&&a.top<q.bottom&&q.top<a.bottom)out.push({tag:'배지가 눈금과 겹침',a})});if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)out.push({tag:'배지가 창 밖',a});if(a.left<dock.right&&dock.left<a.right&&a.top<dock.bottom&&dock.top<a.bottom)out.push({tag:'배지가 조작 독 아래',a});badges.slice(i+1).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)out.push({tag:'배지 겹침',a,b})})});
+    const docks=['#panel','#zoomCtl'].map(id=>document.querySelector(id).getBoundingClientRect());
+    const rulerBoxes=shown?[rh,rw]:[];badges.forEach((a,i)=>{rulerBoxes.forEach(q=>{if(a.left<q.right&&q.left<a.right&&a.top<q.bottom&&q.top<a.bottom)out.push({tag:'배지가 눈금과 겹침',a})});if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)out.push({tag:'배지가 창 밖',a});if(docks.some(dock=>a.left<dock.right&&dock.left<a.right&&a.top<dock.bottom&&dock.top<a.bottom))out.push({tag:'배지가 조작 독 아래',a});badges.slice(i+1).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)out.push({tag:'배지 겹침',a,b})})});
     return out})()`;
   const evidence = '.cache/system-bars';
   await mkdir(evidence, { recursive: true });
