@@ -58,18 +58,29 @@ class SessionResizeServiceTest {
         assertEquals(true, uc.status.read().inPlace)
     }
 
-    @Test fun `크기 인자 없는 원래 크기 · 기기로 오가는 크기는 세션을 다시 연다`() {
+    @Test fun `크기 인자 없는 원래 크기에서 dp로 가는 첫 크기는 세션을 다시 열지 않고 세션 유지를 알린다`() {
         val uc = opened()
         runBlocking { uc.boards.focus(0, by = "test") }
+        assertEquals(true, uc.status.read().inPlace)
         val opens = fx.renderer.opened.size
+        val attached = uc.workspace.now.focusAttachedAt
         runBlocking { uc.live.resize(ScreenSize.Dp(320, 640), "viewer") }
-        assertEquals(opens + 1, fx.renderer.opened.size)
+        assertEquals(opens, fx.renderer.opened.size)
+        assertEquals("320", fx.renderer.resized.single().params["widthDp"])
+        assertEquals(attached, uc.workspace.now.focusAttachedAt)
+        assertEquals(ScreenSize.Dp(320, 640), uc.status.read().size)
+    }
+
+    @Test fun `기기 · 원래 크기로 오가는 크기는 세션을 다시 연다`() {
+        val uc = opened()
+        runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(320, 640)) }
+        val opens = fx.renderer.opened.size
         runBlocking { uc.live.resize(ScreenSize.Device(DeviceModel.GALAXY_S26), "viewer") }
-        assertEquals(opens + 2, fx.renderer.opened.size)
+        assertEquals(opens + 1, fx.renderer.opened.size)
         runBlocking { uc.live.resize(ScreenSize.Dp(320, 640), "viewer") }
-        assertEquals(opens + 3, fx.renderer.opened.size)
+        assertEquals(opens + 2, fx.renderer.opened.size)
         runBlocking { uc.live.resize(ScreenSize.Original, "viewer") }
-        assertEquals(opens + 4, fx.renderer.opened.size)
+        assertEquals(opens + 3, fx.renderer.opened.size)
         assertEquals(emptyList<Any>(), fx.renderer.resized)
     }
 
