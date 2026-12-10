@@ -13,7 +13,7 @@ import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomL
 
 export type WorkspaceParts = {
   focusView: HTMLElement; wrap: HTMLElement; stage: HTMLElement; shot: HTMLImageElement; box: HTMLElement; pickBox: HTMLElement; marks: HTMLElement;
-  scene: HTMLElement; insetMarks: HTMLElement; geometry: HTMLElement; panel: HTMLElement; header: HTMLElement[];
+  scene: HTMLElement; insetMarks: HTMLElement; geometry: HTMLElement; panel: HTMLElement; zoomCtl: HTMLElement; header: HTMLElement[];
 };
 
 export function findWorkspaceParts(): WorkspaceParts {
@@ -21,7 +21,7 @@ export function findWorkspaceParts(): WorkspaceParts {
   const stage = $('stage');
   return {
     focusView: $('focusView'), wrap: stage.parentElement!, stage, shot: $<HTMLImageElement>('shot'), box: $('box'), pickBox: $('pickBox'), marks: $('marks'),
-    scene: $('resizeScene'), insetMarks: $('insetMarks'), geometry: $('resizeGeometry'), panel: $('panel'), header: [$('back'), $('wsTitle')],
+    scene: $('resizeScene'), insetMarks: $('insetMarks'), geometry: $('resizeGeometry'), panel: $('panel'), zoomCtl: $('zoomCtl'), header: [$('back'), $('wsTitle')],
   };
 }
 
@@ -30,7 +30,7 @@ type Flight = { m: ReturnType<typeof frameMorph>; same: boolean; hidden: HTMLEle
 
 export type Workspace = ReturnType<typeof createWorkspace>;
 
-export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, marks, scene, insetMarks, geometry, panel, header }: WorkspaceParts) {
+export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, marks, scene, insetMarks, geometry, panel, zoomCtl, header }: WorkspaceParts) {
   let all: Hit[] = [], nodes: Hit[] = [], ready = false;
 
   function renarrow() { if (ready) nodes = narrow(all); }
@@ -97,7 +97,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   function render(f: Focus | null) {
     const interactive = !!(f && f.interactive);
     if (!interactive) dropPress();
-    panel.hidden = !f;
+    panel.hidden = !f; zoomCtl.hidden = !f;
     if (!f) closeZoomMenu();
     stage.classList.toggle('live', interactive);
     ppd = f ? f.pxPerDp || null : null;
@@ -121,7 +121,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   let flight: Flight | null = null;
   const sameRatio = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a / b - 1) < .01;
   const decorations = (on: boolean, ms: number) => {
-    for (const el of [scene, panel, ...header]) { el.style.setProperty('--deco-dur', ms + 'ms'); el.classList.toggle('deco-off', !on); }
+    for (const el of [scene, panel, zoomCtl, ...header]) { el.style.setProperty('--deco-dur', ms + 'ms'); el.classList.toggle('deco-off', !on); }
   };
   function stopFlight() {
     if (!flight) return;

@@ -60,8 +60,8 @@ export const insetMarksHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) 
 
 export const systemUiHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
   <div className="sys-ui" id="sysUiCtl" role="group" data-t-aria-label="systemUi.label" hidden ref={ref}>{children}</div>;
-export const zoomHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="zoom at-fit" id="zoomCtl" role="group" data-t-aria-label="zoom.label" ref={ref}>{children}</div>;
+export const zoomHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode, hidden?: boolean) =>
+  <div className="zoom at-fit" id="zoomCtl" role="group" data-t-aria-label="zoom.label" hidden={hidden} ref={ref}>{children}</div>;
 
 // 외부: WebKit 은 다시 붙인 img 의 옛 MJPEG 연결을 닫지 않는다
 export function PreviewStage({ loading = loadingHost(), inset = insetOverlayHost() }: { loading?: ReactNode; inset?: ReactNode }) {
@@ -84,7 +84,7 @@ export const postureHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
 export const slidersHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
   <div className="pn-sl" id="pnSl" role="group" data-t-aria-label="size.label" hidden ref={ref}>{children}</div>;
 
-export function WorkspacePanel({ menu = menuHost(), posture = postureHost(), sliders = slidersHost(), systemUi = systemUiHost(), zoom = zoomHost() }:
-  { menu?: ReactNode; posture?: ReactNode; sliders?: ReactNode; systemUi?: ReactNode; zoom?: ReactNode }) {
-  return <>{menu}{posture}{sliders}{systemUi}{zoom}</>;
+export function WorkspacePanel({ menu = menuHost(), posture = postureHost(), sliders = slidersHost(), systemUi = systemUiHost() }:
+  { menu?: ReactNode; posture?: ReactNode; sliders?: ReactNode; systemUi?: ReactNode }) {
+  return <>{menu}{posture}{sliders}{systemUi}</>;
 }

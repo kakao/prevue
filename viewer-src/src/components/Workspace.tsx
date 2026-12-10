@@ -86,24 +86,53 @@ export function SystemUiControl({ systemUi, deviceInsets = null, host, actions =
   return place(body, systemUiHost);
 }
 
-const TITLE_GAP = 12, BACK_MIN = 48;
+const TITLE_GAP = 12, BACK_MIN = 48, TITLE_MIN = 56;
+function placePanel(panel: HTMLElement, left: number, right: number) {
+  panel.style.removeProperty('--panel-x');
+  const r = panel.getBoundingClientRect(), low = r.width > right - left;
+  document.body.classList.toggle('panel-low', low);
+  if (low) return null;
+  const x = r.left < left ? left - r.left : r.right > right ? right - r.right : 0;
+  if (x) panel.style.setProperty('--panel-x', `${x}px`);
+  return r.left + x;
+}
 function fitTitle(back: HTMLElement, title: HTMLElement) {
   const backName = back.querySelector<HTMLElement>('#backName'), wsName = title.querySelector<HTMLElement>('#wsName'), wsFn = title.querySelector<HTMLElement>('#wsFn');
-  const barL = back.parentElement, barR = document.getElementById('barR');
+  const barL = back.parentElement, barR = document.getElementById('barR'), panel = document.getElementById('panel');
   if (!backName || !wsName || !wsFn || !barL || !barR) return;
-  backName.style.maxWidth = ''; backName.style.display = '';
+  backName.style.maxWidth = ''; backName.style.display = ''; title.style.visibility = '';
+  const edge = () => { let r = 0; for (const el of barL.children) if (el instanceof HTMLElement && el.offsetParent) r = Math.max(r, el.getBoundingClientRect().right); return r + TITLE_GAP; };
+  const head = !!panel && !panel.hidden && !!panel.offsetWidth && document.body.classList.contains('resizing-ui');
+  let dock: number | null = null;
+  if (head) {
+    dock = placePanel(panel, back.getBoundingClientRect().left + BACK_MIN + TITLE_GAP, barR.getBoundingClientRect().left - TITLE_GAP);
+    if (dock !== null && !back.hidden && edge() > dock - TITLE_GAP) {
+      const cut = backName.offsetWidth - (edge() - dock + TITLE_GAP);
+      if (cut < BACK_MIN) backName.style.display = 'none'; else backName.style.maxWidth = `${cut}px`;
+    }
+  } else {
+    panel?.style.removeProperty('--panel-x');
+    document.body.classList.remove('panel-low');
+  }
   if (title.hidden || !(title.offsetParent instanceof HTMLElement)) return;
   if (getComputedStyle(title).position !== 'absolute') { title.style.removeProperty('--ws-left'); title.style.removeProperty('--ws-max'); return; }
-  const rowW = title.offsetParent.clientWidth, right = barR.offsetLeft - TITLE_GAP;
+  const origin = title.offsetParent.getBoundingClientRect().left, rowW = title.offsetParent.clientWidth;
   const cs = getComputedStyle(title), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
   const want = Math.min(Math.max(wsName.scrollWidth, wsFn.hidden ? 0 : wsFn.scrollWidth) + 1 + pad, rowW * 0.34);
+  if (head) {
+    const left = edge() - origin, right = (dock ?? barR.getBoundingClientRect().left) - TITLE_GAP - origin, w = Math.min(want, right - left);
+    if (w < TITLE_MIN) { title.style.visibility = 'hidden'; return; }
+    title.style.setProperty('--ws-left', `${left + w / 2}px`);
+    title.style.setProperty('--ws-max', `${w}px`);
+    return;
+  }
+  const right = barR.offsetLeft - TITLE_GAP;
   const at = Math.min(rowW / 2 - want / 2, right - want);
-  const edge = () => { let r = 0; for (const el of barL.children) if (el instanceof HTMLElement && el.offsetParent) r = Math.max(r, barL.offsetLeft + el.offsetLeft + el.offsetWidth); return r + TITLE_GAP; };
-  let left = edge();
+  let left = edge() - origin;
   if (left > at && !back.hidden) {
     const keep = backName.offsetWidth - (left - at);
     if (keep < BACK_MIN) backName.style.display = 'none'; else backName.style.maxWidth = `${keep}px`;
-    left = edge();
+    left = edge() - origin;
   }
   const x = Math.max(at, left), w = Math.max(0, Math.min(want, right - x));
   title.style.setProperty('--ws-left', `${x + w / 2}px`);
@@ -130,7 +159,7 @@ export function WorkspaceHeader({ state, hosts, actions = NO_ACTIONS }: { state:
     const b = back.element, t = title.element, row = b?.parentElement?.parentElement, right = document.getElementById('barR');
     if (!b || !t) return;
     const observer = new ResizeObserver(() => fitTitle(b, t));
-    for (const el of [row, right]) if (el) observer.observe(el);
+    for (const el of [row, right, document.getElementById('panel')]) if (el) observer.observe(el);
     return () => observer.disconnect();
   }, [back.element, title.element]);
 
@@ -161,6 +190,7 @@ export function Workspace({ screen, systemUi = null, deviceInsets = null, size =
   return <>
     <section id="focusView" ref={setView}><WorkspaceStage loading={<WorkspaceLoading />}
       inset={<InsetOverlay deviceInsets={deviceInsets} size={size} />} marks={<InsetMarks deviceInsets={deviceInsets} size={size} />} /></section>
-    <div className="panel" id="panel" role="toolbar" aria-label={phrase('panel.label')}><WorkspacePanel {...dock && { menu: <DeviceMenu dock={dock} />, posture: <DevicePosture dock={dock} />, sliders: <SizeSliders dock={dock} /> }} systemUi={<SystemUiControl systemUi={systemUi} deviceInsets={deviceInsets} actions={actions} />} zoom={<ZoomControls actions={actions} />} /></div>
+    <div className="panel" id="panel" role="toolbar" aria-label={phrase('panel.label')}><WorkspacePanel {...dock && { menu: <DeviceMenu dock={dock} />, posture: <DevicePosture dock={dock} />, sliders: <SizeSliders dock={dock} /> }} systemUi={<SystemUiControl systemUi={systemUi} deviceInsets={deviceInsets} actions={actions} />} /></div>
+    <ZoomControls actions={actions} />
   </>;
 }

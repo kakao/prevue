@@ -50,7 +50,7 @@ const viewer = createViewerRoot({ afterCommit: renderScreens, messages: { phrase
   board: { open: enterFocus, point: pointCard }, workspace: workspaceActions, dock: workspace.dock, point: pointActions });
 startViewer({ workspace, render: viewer.apply, onConnection: viewer.connection, onPreviewFiles: () => { previewFilesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
 
-for (const id of ['bar', 'rail', 'panel', 'strip', 'chooser']) {
+for (const id of ['bar', 'rail', 'panel', 'zoomCtl', 'strip', 'chooser']) {
   document.getElementById(id)?.addEventListener('mousedown', e => { if (e.button === 0 && (e.target as Element).closest('button, [role=button]')) e.preventDefault(); });
 }
 

@@ -208,7 +208,7 @@ function PointCardFloat({ host, shot, leaving = false, onLeft, children }: { hos
       const s = shot(), h = host.getBoundingClientRect();
       let next = 'hidden';
       if (s && s.width) {
-        const rail = visibleRect('rail'), dock = visibleRect('panel');
+        const rail = visibleRect('rail'), dock = visibleRect('zoomCtl');
         const bottom = dock && dock.top > innerHeight / 2 ? dock.top : Infinity;
         const room = { left: Math.max(0, (rail?.right ?? 0) - h.left), right: Math.min(host.clientWidth, innerWidth - h.left), bottom: bottom - h.top };
         const spot = placeCard({ room, shot: { left: s.left - h.left, top: s.top - h.top, width: s.width, height: s.height }, card: { width: el.offsetWidth, height: el.offsetHeight }, space });
