@@ -10,6 +10,7 @@
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 
 flags = [a for a in sys.argv[1:] if a.startswith('--')]
@@ -24,7 +25,10 @@ count = int(plain[1]) if len(plain) > 1 else 30
 
 def post(path, body):
     request = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-    return json.load(urllib.request.urlopen(request, timeout=10))
+    try:
+        return json.load(urllib.request.urlopen(request, timeout=10))
+    except urllib.error.HTTPError as error:
+        sys.exit(f'{path} 응답 {error.code}: {error.read().decode(errors="replace")}')
 
 
 def touch(kind, x, y):
