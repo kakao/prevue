@@ -29,7 +29,11 @@ python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as
 python3 -c 'import shutil, sys; sys.path.insert(0, "tools"); import skill_eval_common as c
 for name in c.case_names([c.CASES]):
     case = c.load_case(name, [c.CASES])
-    if c.runs_in(case, sys.argv[2]): shutil.copytree(case["dir"], sys.argv[1] + "/" + name)' "$P/evals" "$MCP"
+    if not c.runs_in(case, sys.argv[2]): continue
+    shutil.copytree(case["dir"], sys.argv[1] + "/" + name)
+    prompt = sys.argv[1] + "/" + name + "/prompt.md"
+    text = open(prompt, encoding="utf-8").read()
+    open(prompt, "w", encoding="utf-8").write("".join(l for l in text.splitlines(True) if not l.startswith("mcp:")))' "$P/evals" "$MCP"
 set +e
 claude plugin eval "$P" \
   --scaffold --trust-plugin --no-publish \
