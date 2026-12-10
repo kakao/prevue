@@ -14,7 +14,7 @@ Every response
                              set that argument to the option they pick (options), then call
 
 Viewing
-  show <file|FQN>            opens every @Preview in that file as a viewer tab, draws the whole board, then answers with each card's PNG and tree path
+  show <file|FQN>            opens every @Preview in that file as a viewer tab, draws the whole board, then answers with each card's PNG path
   wait [file...]             waits until saved files compile and the board is redrawn — after an edit, get the result with this
   close <file|FQN>           closes a viewer tab
   previews <file>            the file's @Preview list

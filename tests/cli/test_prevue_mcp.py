@@ -223,6 +223,11 @@ class ErrorRuleTest(unittest.TestCase):
         done = M.execute([fake_cli(directory, "print(os.environ.get('PREVUE_MCP', ''))")], directory)
         self.assertEqual(done.stdout.strip(), "1")
 
+    def test_the_cli_always_answers_the_mcp_server_in_detail(self):
+        directory = tempfile.mkdtemp()
+        done = M.execute([fake_cli(directory, "print(os.environ.get('PREVUE_DETAIL', ''))")], directory)
+        self.assertEqual(done.stdout.strip(), "1")
+
     def test_help_reads_the_help_file(self):
         result = M.call("help", {"topic": "failures"})
         self.assertFalse(result["isError"])
@@ -295,6 +300,21 @@ class PictureTest(unittest.TestCase):
         result = M.call("render", {"project": self.dir}, run=Recorder(Ran(json.dumps({"image": missing}))))
         self.assertFalse(result["isError"])
         self.assertEqual(result["content"][1], {"type": "text", "text": "image not readable: " + missing})
+
+    def test_board_text_drops_thumb_and_tree_but_the_images_still_come(self):
+        cards = [dict(c, tree=c["image"] + ".viewinfo.json") for c in self.cards(2, lambda i: True)]
+        result = M.call("wait", {"files": [self.file]}, run=Recorder(Ran("log line\n" + json.dumps({"cards": cards}))))
+        lead, _, last = result["content"][0]["text"].rpartition("\n")
+        self.assertEqual(lead, "log line")
+        self.assertEqual([set(c) for c in json.loads(last)["cards"]], [{"index", "ok", "image", "changed"}] * 2)
+        self.assertEqual([item["type"] for item in result["content"][1:]], ["text", "image"])
+
+    def test_detail_keeps_thumb_and_tree_and_does_not_reach_the_cli(self):
+        cards = [dict(c, tree=c["image"] + ".viewinfo.json") for c in self.cards(1, None)]
+        run = Recorder(Ran(json.dumps({"cards": cards})))
+        result = M.call("show", {"target": self.file, "detail": True}, run=run)
+        self.assertEqual(json.loads(result["content"][0]["text"])["cards"], cards)
+        self.assertNotIn("--detail", run.calls[-1][0])
 
     def test_other_tools_keep_paths(self):
         self.assertEqual(self.images("board", {"project": self.dir}, {"cards": self.cards(2, lambda i: True)}), [])

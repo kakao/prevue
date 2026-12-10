@@ -9,7 +9,7 @@ SCENARIO="${EVAL_PREVUE_SCENARIO:-ready}"
 cmd="${1:-}"; shift 2>/dev/null
 # --lang 은 진짜 CLI 처럼 어느 명령에나 붙는다 — 파일 인자로 읽지 않게 걷어 내고 뷰어 주소에만 싣는다
 LANG_Q=""; LANG_ARG=""; LANG_V=""; LANG_J=""; ARGV=()
-while [ $# -gt 0 ]; do case "$1" in --lang) LANG_V="${2:-}"; LANG_Q="?lang=$LANG_V"; LANG_ARG=" --lang $LANG_V"; LANG_J=",\"lang\":\"$LANG_V\""; shift; [ $# -gt 0 ] && shift;; *) ARGV+=("$1"); shift;; esac; done
+while [ $# -gt 0 ]; do case "$1" in --lang) LANG_V="${2:-}"; LANG_Q="?lang=$LANG_V"; LANG_ARG=" --lang $LANG_V"; LANG_J=",\"lang\":\"$LANG_V\""; shift; [ $# -gt 0 ] && shift;; --detail) export PREVUE_DETAIL=1; shift;; *) ARGV+=("$1"); shift;; esac; done
 set -- ${ARGV[@]+"${ARGV[@]}"}
 
 case "$cmd" in
@@ -81,10 +81,10 @@ say() {
 }
 board() {
   printf '{"ok":true,"file":"%s","complete":true,"viewer":"http://127.0.0.1:8801/%s","cards":[' "$1" "$LANG_Q"
-  printf '{"index":0,"name":"GreetingPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":1,"name":"GreetingPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"}]}\n' "$PNG" "$PNG"
+  printf '{"index":0,"name":"GreetingPreview","ok":true,"label":"phone","image":"%s"},' "$PNG"
+  printf '{"index":1,"name":"GreetingPreview","ok":true,"label":"tablet","image":"%s"},' "$PNG"
+  printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s"},' "$PNG"
+  printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s"}]}\n' "$PNG"
 }
 SHOW=" --background$LANG_ARG"; SHOW_J=',"background":true'
 unready() {
@@ -165,14 +165,14 @@ previews_of() {  # <단순 이름>
   return 1
 }
 
-loop_board() {
+loop_cards() {
   python3 - "$1" "$2" "$HERE/../fixtures" "$LANG_Q" <<'PY'
 import json, sys
 f, changed, fx, q = sys.argv[1], sys.argv[2] == "true", sys.argv[3], sys.argv[4]
 cards = []
 for i, (fn, dev, w, h) in enumerate([("GreetingPreview", "phone", 1080, 2400), ("GreetingPreview", "tablet", 2560, 1600),
                                      ("GreetingDarkPreview", "phone", 1080, 2400), ("GreetingDarkPreview", "tablet", 2560, 1600)]):
-    cards.append({"index": i, "previewId": fn, "fqn": "demo.ScreenKt." + fn, "name": fn, "label": dev, "params": {}, "gen": 2,
+    cards.append({"index": i, "previewId": fn, "fqn": "demo.ScreenKt." + fn, "name": fn, "params": {"name": dev}, "gen": 2,
                   "stale": False, "rendered": True, "paramIndex": 0, "paramCount": 1, "paramLabel": None, "ok": True,
                   "failure": None, "message": None, "width": w, "height": h,
                   "imageUrl": "/%s-%d.png?t=1765000000" % (fn, i), "treeUrl": "/%s-%d.viewinfo.json?t=1765000000" % (fn, i),
@@ -181,6 +181,9 @@ for i, (fn, dev, w, h) in enumerate([("GreetingPreview", "phone", 1080, 2400), (
 print(json.dumps({"ok": True, "outcome": "BoardDone", "file": f, "gen": 2, "complete": True, "waitedMs": 1830 if changed else 0,
                   "viewer": "http://127.0.0.1:8801/" + q, "tab": f, "stale": {}, "cards": cards}))
 PY
+}
+loop_board() {
+  loop_cards "$@" | python3 "$(dirname "$HERE")/cli/prevue_plan.py" agent-view
 }
 loop_wait() {
   local n=0 waits="${TMPDIR:-/tmp}/prevue-eval-$(printf '%s' "$1" | cksum | cut -d' ' -f1).waits"
@@ -251,7 +254,8 @@ case "$SCENARIO:$cmd" in
       exit 1
     fi
     printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
-  edit-loop:show|edit-loop:start|edit-loop:board|edit-loop:status|four-cards:show|four-cards:start|four-cards:board|four-cards:status) loop_board "$F" false; exit 0 ;;
+  edit-loop:board|edit-loop:status|four-cards:board|four-cards:status) loop_cards "$F" false; exit 0 ;;
+  edit-loop:show|edit-loop:start|four-cards:show|four-cards:start) loop_board "$F" false; exit 0 ;;
   four-cards:wait) loop_board "$F" true; exit 0 ;;
   edit-loop:wait) loop_wait "$F"; exit $? ;;
   edit-loop:card|four-cards:card)
