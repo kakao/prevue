@@ -8,17 +8,52 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
-- **A lighter viewer frame** — the header bar is gone: the app name and branch sit at the top of a floating, translucent file rail, the status and help float as a small capsule at the top right, and previews get the room the header used. All Previews and Open file stay at the top of the rail, and the rail's files have icons again.
-- **Smoother file rail** — the highlight follows your click the moment you press, moves instantly with the keyboard, and rows open and close in place without a jump at the end. Closing the file you're looking at now moves to the one just below it instead of the one you viewed before.
-- **Gallery cards are picture tiles grouped by package** — files sharing a package sit under one heading (one-file packages gather in Other at the end), each card names its previews under the file name, the preview count and Outdated are written after the name instead of sitting on the picture, and a card that couldn't draw shows why.
-- **The opened gallery sheet matches the cards and has a visible close button** — a × sits in its top-right corner, the preview count follows the name, every preview name is listed (folded after three lines), the sheet stays one and a half times the card on wide windows, and opening it with the mouse no longer rings View on board.
-- **Menus feel more physical** — size, device, zoom and orientation menu rows darken the moment you press them, the size and device menu has larger selection dots, menus are a frosted panel that lets the previews behind show through (solid when you reduce transparency), and the long device list scrolls inside the panel with a scrollbar that appears only when you point at it.
-- **The gallery sheet grows out of its card** — the card's pictures, name and preview count travel into the sheet and back instead of fading over a second copy of the card. Opening and closing share one smooth motion, and clicking the sheet while it closes, resizing the window, or a picture arriving mid-motion picks up from where it is.
-- The daemon log shows a request the browser cut off as one line instead of a stack trace, and notes how long each interactive redraw (entering focus, switching device, size or system UI) took.
-- **A phone row fits on one screen** — board cards are sized by height now: a phone preview is at most 480 px tall instead of 650, a long scrolling screen stays readable at half size and shows its top with a faded bottom edge instead of becoming a thin strip, and previews under 120 dp (chips, buttons) show at their real size.
-- **Starting a daemon keeps the previous log** — another repository or a restart reusing the same port no longer overwrites it: the old log is set aside as `daemon-<port>.<time>.log` in `~/.prevue/daemons`, the last three per port.
-- **Quick open appears at once** — `/` and ⌘K show the search box fully drawn the moment you press them and Esc closes it instantly, with no fade, zoom or rows sliding in.
-- Warm up picks the JDK that built your module even when the Gradle daemon runs in a different time zone than your shell, instead of choosing another JDK and recompiling everything.
+## [0.26.0] — 2026-12-10
+
+![Prevue 0.26 — Resize it. Watch it adapt.](https://raw.githubusercontent.com/kakao/prevue/v0.26.0/assets/release-0.26.0.png)
+
+**Resize it. Watch it adapt.** Drag an interactive preview's corner and the screen redraws at each size with the app's own motion, so you see where window size classes and pane layouts switch. Agents in Claude Code and Codex now call Prevue through MCP tools that return the pictures and the next call, in fewer turns and tokens than the `prevue` command. The viewer gets a lighter frame and many smaller fixes.
+
+### Check adaptive Compose layouts
+
+![Dragging the bottom-right handle widens a café screen from a phone layout to a grid and a kiosk layout, then narrows it back](https://raw.githubusercontent.com/kakao/prevue/v0.26.0/assets/resize.gif)
+
+- **Drag the frame's corner to resize an interactive preview** — the frame and its numbers follow your hand while the picture stays pinned, and when you pause for 40 ms or let go the screen redraws at that size with the app's own motion, so window size classes and pane layouts switch as you watch; the size sliders work the same way, and arrow keys change the size on each press.
+- **Resizing keeps the preview's state** between fixed dp sizes with system UI off — scroll position and open screens stay and the size changes in place, while devices, cards with system UI and `NavigableListDetailPaneScaffold` or `NavigableSupportingPaneScaffold` screens (which keep their panes until you navigate) reopen once at the new size.
+
+### Agents use Prevue through MCP
+
+- **The plugin now brings Prevue's tools (an MCP server), and agents in Claude Code and Codex call Prevue through them first** — every CLI command except `paths` and `resolve` is a tool under its own name, plus `help` for per-command help (22 tools), and without the tools the agent falls back to the `prevue` command as before.
+- **Codex no longer needs sandbox settings** — the tools reach the preview server from outside the sandbox, so there is no global network access, writable root or restart to add; Codex asks only before the two tools that download (`setup` and `warmup`), so pick **Always allow** once.
+- **Responses carry the pictures** — `show` attaches the first 2 renders and `wait` the first card whose picture changed, 480 px wide, so the agent sees the result without opening files; the response names the cards left out, and the agent fetches them with `card`.
+- **Every response says what happened and what to call next** — `outcome` (such as `BoardDone`, `CompileFailed` or `TimedOut`), `exitCode` and a `nextCall` the agent can pass straight to the tool; a compile failure comes back as a normal answer, so the agent fixes the code and calls again instead of stopping.
+- **`show` and `wait` answer in a compact form by default** — add `--detail` (or `detail: true` in MCP) to get the `thumb` and `tree` paths as before.
+- **Agents get through an edit loop in fewer turns, tokens and seconds than with the `prevue` command** — about 29% fewer input tokens on a long edit loop for both Claude Code and Codex in our skill evals (median of 5 runs, input tokens include cached ones).
+
+**Long edit loop** (edits with three `wait`s and one compile failure)
+
+| Agent | Measure | `prevue` command | MCP | Change |
+|---|---|---|---|---|
+| Claude Code | Turns | 14 | 11 | −21% |
+| Claude Code | Input tokens | 447k | 317k | −29% |
+| Claude Code | Cost | $0.41 | $0.34 | −17% |
+| Codex | Turns | 20 | 15 | −25% |
+| Codex | Input tokens | 660k | 468k | −29% |
+| Codex | Time | 88 s | 77 s | −13% |
+
+**Short edit** (one edit, one `wait`)
+
+| Agent | Measure | `prevue` command | MCP | Change |
+|---|---|---|---|---|
+| Claude Code | Turns | 7 | 6 | −14% |
+| Claude Code | Cost | $0.236 | $0.204 | −14% |
+| Codex | Turns | 10 | 7 | −30% |
+| Codex | Input tokens | 284k | 198k | −30% |
+| Codex | Time | 56 s | 44 s | −21% |
+
+### UI, UX and fixes
+
+- **A cleaner viewer and bug fixes** — the header bar gives way to a floating file rail, board cards become caption tiles that fill each row, the gallery and the preparation screen are reworked, wide windows get a floating control panel, and many smaller UI and UX fixes land.
 
 ## [0.25.0] — 2026-12-03
 
