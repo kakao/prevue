@@ -15,7 +15,7 @@ Save → a new image in about a second with no build, so you can run **the loop 
 Prevue comes with the MCP server `prevue`; its tools are `mcp__plugin_prevue_prevue__<name>` — `show`, `wait`, `doctor` and the rest.
 <!-- /only -->
 <!-- only:codex -->
-Prevue comes with the MCP server `prevue`; its tools are `tools.mcp__prevue__<command>` — `show`, `wait`, `doctor` and the rest. Call them directly with the arguments this skill names; don't look them up in `ALL_TOOLS` first.
+Prevue comes with the MCP server `prevue`; its tools are `tools.mcp__prevue__<command>` — `show`, `wait`, `doctor` and the rest. When `mcp__prevue` is in your tools list, call them directly with the arguments this skill names; don't look them up in `ALL_TOOLS` first.
 <!-- /only -->
 <!-- only:agy -->
 Prevue comes with the MCP server `prevue_prevue`; its tools are named after the CLI commands — `show`, `wait`, `doctor` and the rest. Call them with your MCP tool call: server `prevue_prevue`, tool `show` and so on. You don't see them as separate tools — they are there unless a call answers that the server doesn't exist.
