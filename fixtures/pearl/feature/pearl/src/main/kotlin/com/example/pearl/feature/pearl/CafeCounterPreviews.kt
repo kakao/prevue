@@ -244,6 +244,16 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     var lastWidth by remember { mutableIntStateOf(widthDp) }
     var lastHeight by remember { mutableIntStateOf(heightDp) }
     var lastCounter by remember { mutableStateOf(counter) }
+    val pendingOrigins = remember(cafe) { mutableMapOf<Int, Rect>() }
+
+    if (counter != lastCounter) {
+        lastCounter = counter
+        pendingOrigins.clear()
+        cafe.cups.forEach { cup ->
+            val origin = cup.drawn(cafe.slots[cup.drink.id])
+            if (origin.width > 0f) pendingOrigins[cup.drink.id] = origin
+        }
+    }
 
     LaunchedEffect(cafe, awake) {
         var last = -1L
@@ -256,12 +266,8 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
         }
     }
     LaunchedEffect(counter) {
-        if (counter != lastCounter) {
-            lastCounter = counter
-            cafe.cups.forEach { cup ->
-                val origin = cup.drawn(cafe.slots[cup.drink.id])
-                if (origin.width > 0f) cup.flyFrom(origin)
-            }
+        if (pendingOrigins.isNotEmpty()) {
+            cafe.cups.forEach { cup -> pendingOrigins.remove(cup.drink.id)?.let(cup::flyFrom) }
         }
     }
     LaunchedEffect(widthDp, heightDp) {
