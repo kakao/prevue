@@ -165,6 +165,51 @@ previews_of() {  # <단순 이름>
   return 1
 }
 
+loop_board() {  # <파일> <changed:true|false>
+  python3 - "$1" "$2" "$HERE/../fixtures" "$LANG_Q" <<'PY'
+import json, sys
+f, changed, fx, q = sys.argv[1], sys.argv[2] == "true", sys.argv[3], sys.argv[4]
+cards = []
+for i, (fn, dev, w, h) in enumerate([("GreetingPreview", "phone", 1080, 2400), ("GreetingPreview", "tablet", 2560, 1600),
+                                     ("GreetingDarkPreview", "phone", 1080, 2400), ("GreetingDarkPreview", "tablet", 2560, 1600)]):
+    cards.append({"index": i, "previewId": fn, "fqn": "demo.ScreenKt." + fn, "name": fn, "label": dev, "params": {}, "gen": 2,
+                  "stale": False, "rendered": True, "paramIndex": 0, "paramCount": 1, "paramLabel": None, "ok": True,
+                  "failure": None, "message": None, "width": w, "height": h,
+                  "imageUrl": "/%s-%d.png?t=1765000000" % (fn, i), "treeUrl": "/%s-%d.viewinfo.json?t=1765000000" % (fn, i),
+                  "image": "%s/%s.png" % (fx, dev), "thumb": "%s/%s.thumb.png" % (fx, dev),
+                  "tree": "%s/%s.viewinfo.json" % (fx, dev), "taskMs": 412, "renderMs": 388, "phases": {}, "changed": changed})
+print(json.dumps({"ok": True, "outcome": "BoardDone", "file": f, "gen": 2, "complete": True, "waitedMs": 1830 if changed else 0,
+                  "viewer": "http://127.0.0.1:8801/" + q, "tab": f, "stale": {}, "cards": cards}))
+PY
+}
+loop_wait() {  # <파일>
+  local n=0 waits="${TMPDIR:-/tmp}/prevue-eval-$(printf '%s' "$1" | cksum | cut -d' ' -f1).waits"
+  [ -f "$waits" ] && n="$(cat "$waits")"
+  n=$((n + 1)); echo "$n" > "$waits"
+  [ "$n" = 2 ] && python3 - "$1" <<'PY2'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+open(p, "w").write(re.sub(r"\.padding\(", ".paddingg(", s, count=1))
+PY2
+  if grep -q 'paddingg' "$1" 2>/dev/null; then
+    python3 - "$1" <<'PY2'
+import json, sys
+p = sys.argv[1]
+lines = open(p).read().splitlines()
+row = next(i for i, l in enumerate(lines) if "paddingg" in l)
+m = "e: file://%s:%d:%d Unresolved reference: paddingg" % (p, row + 1, lines[row].index("paddingg") + 1)
+print(json.dumps({"ok": False, "failure": "COMPILE", "message": m,
+                  "stale": {"compile": {"files": [p], "what": "The compile failed, so the image you see is from before this save",
+                                        "message": m, "remedy": "Fix the source and save again", "since": "2026-12-10T10:00:00Z"}},
+                  "compile": {"ok": False, "exitCode": "COMPILATION_ERROR", "messages": m, "ms": 2140, "files": [p]},
+                  "totalMs": 2160, "by": "http", "lines": 6, "waitedMs": 2150, "tab": p}))
+PY2
+    return 1
+  fi
+  loop_board "$1" true
+}
+
 F="$(file_of "$@")"
 # warmup 이 돌면 그 파일은 준비가 끝난다 — 다음 show · doctor · wait 는 준비된 응답이다. 여태는 warmup 뒤에도 "준비 안 됨"이라
 # 에이전트가 덤프 파일을 찾아 헤매는 명령을 더 쳤다(Codex 평가 기준선 3/3). 파일 경로가 실행마다 달라 상태가 섞이지 않는다.
@@ -206,6 +251,8 @@ case "$SCENARIO:$cmd" in
       exit 1
     fi
     printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
+  edit-loop:show|edit-loop:start|edit-loop:board|edit-loop:status) loop_board "$F" false; exit 0 ;;
+  edit-loop:wait) loop_wait "$F"; exit $? ;;
   *:show|*:wait|*:start) board "$F"; exit 0 ;;
   *:doctor) printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
   selection-empty:selection) printf '{"ok":false,"error":"Nothing pointed at — ⌥+click in the viewer"}\n'; exit 1 ;;
