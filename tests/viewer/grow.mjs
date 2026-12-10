@@ -26,7 +26,7 @@ try {
   await untilOperable(until);
   await evaluate(`window.__minFullW=Infinity;(function watch(){const w=Number(document.querySelector('#shot').dataset.fullW);if(w)__minFullW=Math.min(__minFullW,w);requestAnimationFrame(watch)})()`);
   const truth = () => evaluate(`(async()=>{const url=__store.st.focus.imageUrl,img=new Image();img.src=url;await img.decode();return {url,w:img.naturalWidth,h:img.naturalHeight,k:__store.st.focus.pxPerDp}})()`);
-  let png = await truth();
+  let png = await truth(), stepH = 0;
   const fullW = png.w;
   for (let n = 1; n <= CLICKS; n++) {
     const before = png;
@@ -35,12 +35,27 @@ try {
     await until(`__store.st.focus.imageUrl!==${JSON.stringify(before.url)}`).catch(() => {});
     await pause(400);
     png = await truth();
-    assert(png.h > before.h, `클릭 ${n} 이 버튼을 눌러 그림이 커진다 (${before.h} → ${png.h})`);
+    stepH = png.h - before.h;
+    assert(stepH > 0, `클릭 ${n} 이 버튼을 눌러 그림이 커진다 (${before.h} → ${png.h})`);
     console.log(`통과 ${++checked}: 클릭 ${n} 이 버튼을 눌렀다`);
     await untilOperable(until, `Number(document.querySelector('#shot').dataset.fullH)===${png.h}`);
     await check(`(i=>Number(i.dataset.fullW)===${png.w} && Number(i.dataset.fullH)===${png.h})(document.querySelector('#shot'))`, `클릭 ${n} 뒤 원래 크기가 정착 그림 ${png.w}×${png.h}`);
     await check(`(r=>Math.abs(r.height-r.width*${png.h}/${png.w})<=1)(document.querySelector('#stage').getBoundingClientRect())`, `클릭 ${n} 뒤 틀 비율이 그림 비율과 같다`);
   }
+  const RAPID = 3, rapidBefore = png;
+  for (let n = 1; n <= RAPID; n++) {
+    const prevH = await evaluate(`Number(document.querySelector('#shot').dataset.fullH)`);
+    const at = await evaluate(`(()=>{const i=document.querySelector('#shot'),w=Number(i.dataset.fullW),h=Number(i.dataset.fullH),r=i.getBoundingClientRect(),s=Math.min(r.width/w,r.height/h);return {x:r.x+w/2*s,y:r.y+(h-24*__store.st.focus.pxPerDp)*s}})()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+    await until(`Number(document.querySelector('#shot').dataset.fullH)>${prevH}`);
+    console.log(`통과 ${++checked}: 정착 전 연속 클릭 ${n} 이 라이브 크기를 키웠다`);
+  }
+  await until(`__store.st.focus.imageUrl!==${JSON.stringify(rapidBefore.url)}`).catch(() => {});
+  await pause(400);
+  png = await truth();
+  assert(png.h === rapidBefore.h + RAPID * stepH, `정착 전 연속 클릭 ${RAPID}번이 모두 버튼에 닿았다 (${rapidBefore.h} → ${png.h}, 기대 ${rapidBefore.h + RAPID * stepH})`);
+  console.log(`통과 ${++checked}: 정착 전 연속 클릭 ${RAPID}번이 모두 버튼에 닿았다`);
+  await untilOperable(until, `Number(document.querySelector('#shot').dataset.fullH)===${png.h}`);
   await check(`__minFullW===${fullW}`, "스트림 중에도 원래 폭을 줄인 장으로 재지 않는다");
   await check(`__errors.length===0`, "브라우저 오류 0");
   await post("/viewer/exit", {});

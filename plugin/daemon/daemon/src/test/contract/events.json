@@ -116,6 +116,8 @@
           "imageUrl": "string",
           "inPlace": "string",
           "interactive": "string",
+          "liveHeight": "string",
+          "liveWidth": "string",
           "name": "string",
           "postures": [
             {
@@ -556,6 +558,8 @@
           "imageUrl": "string",
           "inPlace": "boolean",
           "interactive": "boolean",
+          "liveHeight": "null|number",
+          "liveWidth": "null|number",
           "name": "null",
           "postures": [
             {
