@@ -378,7 +378,8 @@ function sendLive(S: Scene) {
 export function follow(S: Scene, to: St) {
   const now = performance.now();
   S.cur = to;
-  setFrame(S, fit(S, to), now, springOf(P.frameDur, P.frameBounce), springOf(P.frameDur, P.outlineBounce));
+  if (reduced.matches) setFrame(S, fit(S, to), now);
+  else setFrame(S, fit(S, to), now, springOf(P.frameDur, P.frameBounce), springOf(P.frameDur, P.outlineBounce));
   paintBar(S, to);
   wake(S);
 }

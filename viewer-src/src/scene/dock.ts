@@ -150,7 +150,6 @@ function installGrip(S: Scene, live: () => boolean) {
     S.grip = { x: e.clientX, y: e.clientY, w, h, s, zoom };
     S.dragScale = s;
     S.draft = { w, h };
-    if (S.cur!.kind === "original" && S.hooks.inPlace?.()) { S.liveSent = dpSel(w, h); request(S, S.liveSent); }
     paintPick(S); wake(S);
   });
   el.addEventListener("pointermove", e => {
