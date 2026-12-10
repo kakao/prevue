@@ -49,6 +49,7 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
+    private val frameCallbacks = FrameCallbacks()
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -126,6 +127,7 @@ internal class LayoutlibSession(
     }
 
     fun advanceCallbacks(at: Long = clock.next()) {
+        frameCallbacks.beforeExecute { block -> onSession(block = block) }
         task.executeCallbacks(at).get(timeoutSec(), TimeUnit.SECONDS)
     }
 
@@ -142,7 +144,11 @@ internal class LayoutlibSession(
     fun frame(forceImage: Boolean, ripples: RippleCalmer, stepMs: Long? = null): Frame {
         anchor()
         val t0 = monotonic.nowNs()
-        if (pendingConfig != null && stepMs == null) { advanceCallbacks(); advanceCallbacks(clock.lend(CONFIG_FRAME_NS)) }
+        if (pendingConfig != null && stepMs == null) {
+            advanceCallbacks()
+            task.render().get(timeoutSec(), TimeUnit.SECONDS).dispose()
+            advanceCallbacks(clock.lend(CONFIG_FRAME_NS))
+        }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
         if (hasSession()) ripples.calm(task) { readViewRoot() }
