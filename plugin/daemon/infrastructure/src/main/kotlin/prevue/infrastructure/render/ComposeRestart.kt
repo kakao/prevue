@@ -2,8 +2,10 @@ package prevue.infrastructure.render
 
 import android.view.View
 import android.view.ViewGroup
+import com.android.tools.rendering.classloading.ModuleClassLoader
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
+import java.util.concurrent.atomic.AtomicBoolean
 import prevue.application.lang.runCatchingCancellable
 
 internal object ComposeRestart {
@@ -18,6 +20,23 @@ internal object ComposeRestart {
             views.forEach { (v, m) -> m.create.invoke(v) }
             null
         }.getOrElse(::failed)
+    }
+
+    fun prepare(loader: ModuleClassLoader) {
+        val name = "androidx.compose.ui.platform.GlobalSnapshotManager"
+        if (!loader.hasLoadedClass(name)) return
+        val manager = loader.loadClass(name)
+        val started = manager.getDeclaredField("started").apply { isAccessible = true }.get(null) as AtomicBoolean
+        if (!started.get()) return
+        val dispatcherClass = loader.loadClass("androidx.compose.ui.platform.AndroidUiDispatcher")
+        val companion = dispatcherClass.getField("Companion").get(null)
+        val context = companion.javaClass.getMethod("getMain").invoke(companion)
+        val dispatcher = context.javaClass.getDeclaredField("element").apply { isAccessible = true }.get(context)
+        for (flag in listOf("scheduledTrampolineDispatch", "scheduledFrameDispatch")) {
+            dispatcherClass.getDeclaredField(flag).apply { isAccessible = true }.setBoolean(dispatcher, false)
+        }
+        started.set(false)
+        (manager.getDeclaredField("sent").apply { isAccessible = true }.get(null) as AtomicBoolean).set(false)
     }
 
     fun warning(why: String) = "$FAILED: $why"
