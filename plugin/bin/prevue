@@ -1147,7 +1147,7 @@ except OSError:
     SHOW_ARGS=("$@")
     T="${1:-}"; [ -n "$T" ] || usage; shift
     IDX=null; PARAMS=(); TMO=30
-    while [ $# -gt 0 ]; do case "$1" in --index) IDX="$2"; shift 2;; --param) PARAMS+=("$2"); shift 2;; --timeout) TMO="${2%s}"; shift 2;; *) usage;; esac; done
+    while [ $# -gt 0 ]; do case "$1" in --index) IDX="$2"; shift 2;; --param) PARAMS+=("$2"); shift 2;; --timeout) TMO="${2%s}"; shift 2;; --detail) export PREVUE_DETAIL=1; shift;; *) usage;; esac; done
     printf '%s' "$TMO" | grep -Eq '^[1-9][0-9]*$' || usage
     [ "$TMO" -gt 110 ] && TMO=110
     [ "$T" = "${T#/}" ] && [ -e "$T" ] && T="$(cd "$(dirname "$T")" && pwd)/$(basename "$T")"
@@ -1230,6 +1230,7 @@ except OSError:
     FILES=(); TMO=30
     while [ $# -gt 0 ]; do case "$1" in
       --timeout) TMO="${2%s}"; shift 2;;
+      --detail) export PREVUE_DETAIL=1; shift;;
       -*) usage;;
       *) f="$1"; [ "$f" = "${f#/}" ] && f="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"; FILES+=("$f"); shift;;
     esac; done

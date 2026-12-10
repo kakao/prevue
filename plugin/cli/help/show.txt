@@ -1,4 +1,4 @@
-prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--lang <code>]
+prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>]
 
 Opens every @Preview in the file as a board in a viewer tab — a new tab the first time (tab:"opened"), that tab if already open (tab:"switched").
 Showing another file keeps the previous screen as a tab. Up to 10 tabs; beyond that the least recently viewed tab closes (closedTab).
@@ -10,11 +10,12 @@ and the other cards are drawn on a separate task once input is quiet (prevue foc
 --lang is the viewer language — pass the conversation's language (ko, en, …). It goes on viewer, and on next · then if it isn't ready.
 
 Response
-  cards[]   index · name · ok · label (device name) · image (absolute PNG path) · tree (ViewInfo tree path)
-            thumb (the image at most 480 px wide — the same path when it is no wider) · changed (false when this drawing came out
+  cards[]   index · name · ok · label (device name) · image (absolute PNG path) · changed (false when this drawing came out
             the same as the previous drawing of that card — two saves before one wait compare only the last two)
             failure · message when not ok. paramIndex · paramCount when one function makes several cards,
             paramLabel when that value has a short name (an enum · number · short string)
+  --detail  each card also carries thumb (the image at most 480 px wide — the same path when it is no wider) and tree
+            (ViewInfo tree path)
   viewer    the viewer address — show doesn't open the browser. Give the person this address as a link
   complete  false means a card is interactive and some other cards are still old images (prevue wait --help)
   started   true means there was no daemon and this show started it — the viewer opened in the browser

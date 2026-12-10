@@ -83,7 +83,7 @@ class DaemonGolden(Golden, DaemonSeat):
 
     def run_cli(self, *args):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PATH=installed_path())
-        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP"):
+        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP", "PREVUE_DETAIL"):
             env.pop(name, None)
         p = subprocess.run([str(PLUGIN / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
         return json.loads(p.stdout), p.returncode
@@ -104,8 +104,17 @@ class DaemonGolden(Golden, DaemonSeat):
         out = self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file, "--timeout", "7")
         self.assertEqual(out["outcome"], "BoardDone")
         self.assertIn(("/wait", 7000), [(p, b.get("timeoutMs")) for p, b in ContractDaemon.bodies])
-        self.assertIn("thumb", out["cards"][0])
+        self.assertNotIn("thumb", out["cards"][0])
+        self.assertNotIn("tree", out["cards"][0])
         self.assertIn("changed", out["cards"][0])
+
+    def test_detail_를_주면_show_와_wait_가_썸네일과_트리_경로를_싣는다(self):
+        for args in (("show", self.file, "--detail"), ("wait", self.file, "--detail")):
+            with self.subTest(args[0]):
+                ContractDaemon.replies = {path: contract(c) for path, c in (("/show", "show.file"), ("/wait", "wait"))}
+                out, code = self.run_cli(*args)
+                self.assertEqual(code, 0)
+                self.assertLessEqual({"image", "thumb", "tree", "changed"}, set(out["cards"][0]))
 
     def test_show_의_기본_한도는_30초다(self):
         self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file)

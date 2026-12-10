@@ -15,8 +15,6 @@
         "name": "Card0",
         "ok": true,
         "image": "<repo>/out/Card0-0.png",
-        "thumb": "<repo>/out/Card0-0.png",
-        "tree": "<repo>/out/Card0-0.viewinfo.json",
         "changed": false
       },
       {
@@ -24,8 +22,6 @@
         "name": "Card1",
         "ok": true,
         "image": "<repo>/out/Card1-0.png",
-        "thumb": "<repo>/out/Card1-0.png",
-        "tree": "<repo>/out/Card1-0.viewinfo.json",
         "changed": false
       }
     ]

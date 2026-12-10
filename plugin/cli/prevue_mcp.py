@@ -8,7 +8,7 @@ import subprocess
 import sys
 import threading
 
-from prevue_plan import argv as cli_argv
+from prevue_plan import argv as cli_argv, concise
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVUE = os.path.join(ROOT, "bin", "prevue")
@@ -34,6 +34,7 @@ LANG_ARG = {"type": "string", "description": "Viewer language — the conversati
 INDEX = {"type": "integer", "minimum": 0, "description": "Card index on the board."}
 SWITCH = {"type": "boolean"}
 AT = {"type": "string", "description": "<file>:<line>[#N] — the node that line drew."}
+DETAIL = {"type": "boolean", "description": "Also each card's thumb and tree paths."}
 
 
 def topics():
@@ -62,14 +63,14 @@ TOOLS = [
           "index": {"type": "integer", "minimum": 0, "description": "Which card of an FQN that makes several."},
           "params": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Preview parameters as key/value."},
           "timeout": {"type": "integer", "minimum": 1, "maximum": 110, "description": "Seconds to wait for the board. Default 50."},
-          "lang": LANG_ARG, "project": PROJECT}, ["target"]),
+          "detail": DETAIL, "lang": LANG_ARG, "project": PROJECT}, ["target"]),
     tool("wait", "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one "
          "redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome "
          "CompileFailed: fix the code, the images are from before the save. TimedOut: read message. complete:false: a card is "
          "interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
          {"files": {"type": "array", "items": PATH, "description": "Absolute paths of the files that were saved."},
           "timeout": {"type": "integer", "minimum": 1, "maximum": 110, "description": "Seconds to wait. Default 50."},
-          "project": PROJECT}, read_only=True),
+          "detail": DETAIL, "project": PROJECT}, read_only=True),
     tool("close", "Close a viewer tab (for an FQN, its file's tab).",
          {"target": {"type": "string", "description": "Absolute path of the Kotlin file, or an FQN."}, "project": PROJECT}, ["target"]),
     tool("previews", "List a file's @Previews, or with of the @Preview functions that call a composable directly — show one of "
@@ -216,6 +217,7 @@ def command(name, arguments):
     if project is not None and not os.path.isdir(project):
         raise Refused("project must be the absolute path of an existing directory")
     params = args.pop("params", {})
+    args.pop("detail", None)
     if name in ("wait", "show") and "timeout" not in args:
         args["timeout"] = WAIT_SECONDS
     if name in ("setup", "warmup"):
@@ -273,7 +275,7 @@ def kill(child, grace=GRACE_SECONDS):
 
 
 def execute(argv, where, seconds=RUN_SECONDS, track=None, drain=DRAIN_SECONDS):
-    child = subprocess.Popen(argv, cwd=where, env=dict(os.environ, PREVUE_MCP="1"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    child = subprocess.Popen(argv, cwd=where, env=dict(os.environ, PREVUE_MCP="1", PREVUE_DETAIL="1"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              universal_newlines=True, start_new_session=True)
     if track is not None and not track(child):
         kill(child)
@@ -376,6 +378,9 @@ def call(name, arguments, run=execute, track=None):
         return refusal(f"could not run prevue: {error}")
     output = done.stdout.strip() or done.stderr.strip()
     response = parsed(output)
+    if name in IMAGES and isinstance((response or {}).get("cards"), list) and arguments.get("detail") is not True:
+        lead = output.rpartition("\n")[0]
+        output = (lead + "\n" if lead else "") + json.dumps(concise(response), ensure_ascii=False)
     cause = done.stderr.strip()[-STDERR_TAIL:] if done.returncode != 0 and done.stdout.strip() else ""
     if len(output) > OUTPUT_LIMIT:
         output = output[:OUTPUT_LIMIT] + f"\n[truncated: {len(output) - OUTPUT_LIMIT} more characters]"

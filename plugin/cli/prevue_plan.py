@@ -1210,7 +1210,16 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
 
 # ── 에이전트가 읽는 응답 ──────────────────────────────────────────────────────
 
-def agent_view(d, viewer="", shown=None):
+DETAIL_ONLY = ("thumb", "tree")
+
+
+def concise(d):
+    if isinstance(d, dict) and isinstance(d.get("cards"), list):
+        d = dict(d, cards=[{k: v for k, v in c.items() if k not in DETAIL_ONLY} if isinstance(c, dict) else c for c in d["cards"]])
+    return d
+
+
+def agent_view(d, viewer="", shown=None, detail=False):
     """show · start --show · wait 응답을 스킬이 쓰는 것만으로 추린다(NFR-18 카드당 1KB). 카드마다 phases·URL·fqn 까지 실으면
     5장 보드가 6.7KB라 모델이 그걸 읽느라 차례가 길어졌다(Codex 실측: 응답 1초 뒤 판단 49초). 전부는 board·status 가 준다."""
     if viewer and isinstance(d, dict):
@@ -1252,7 +1261,7 @@ def agent_view(d, viewer="", shown=None):
         # 카드 배열은 맨 끝이다 — 에이전트는 긴 응답을 앞에서 잘라 읽는데(실측 wait 48번 중 47번), 그 뒤에 오던
         # complete:false 의 이유(message · interactive)가 잘려 옛 그림을 재다가 다시 띄웠다.
         d["cards"] = [card(c) for c in d.pop("cards")]
-    return d
+    return d if detail else concise(d)
 
 
 def previews_of(d, name, rc):
@@ -1499,7 +1508,7 @@ def main(argv):
             shown = json.loads(a[1]) if len(a) > 1 else None
         except ValueError:
             shown = None
-        print(json.dumps(agent_view(d, a[0] if a else "", shown), ensure_ascii=False))
+        print(json.dumps(agent_view(d, a[0] if a else "", shown, os.environ.get("PREVUE_DETAIL") == "1"), ensure_ascii=False))
         # complete:false 는 인터랙티브 중이라 다른 카드에 저장 전 그림이 남았다 — 0 으로 끝내면 에이전트가 옛 그림을 새 그림으로 믿는다
         if isinstance(d, dict) and d.get("complete") is False:
             sys.exit(1)
