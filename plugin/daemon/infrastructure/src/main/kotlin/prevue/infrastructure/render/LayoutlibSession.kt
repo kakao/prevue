@@ -18,7 +18,6 @@ import com.android.tools.rendering.RenderResult
 import com.android.tools.rendering.RenderTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Callable
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import prevue.application.domain.model.AppInsets
@@ -88,7 +87,7 @@ internal class LayoutlibSession(
     }
 
     private fun placeInsets(insets: AppInsets) {
-        task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS)
+        task.runAsyncRenderAction(Callable { ComposeRestart.prepare(task.classLoader as ModuleClassLoader) }).get(timeoutSec(), TimeUnit.SECONDS)
         task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
         val root = viewRoot() ?: return
         onSession {
@@ -100,27 +99,9 @@ internal class LayoutlibSession(
         anchor()
     }
 
-    private fun prepareInsetRuntime() {
-        val loader = task.classLoader as ModuleClassLoader
-        val name = "androidx.compose.ui.platform.GlobalSnapshotManager"
-        if (!loader.hasLoadedClass(name)) return
-        val manager = loader.loadClass(name)
-        val started = manager.getDeclaredField("started").apply { isAccessible = true }.get(null) as AtomicBoolean
-        if (!started.get()) return
-        val dispatcherClass = loader.loadClass("androidx.compose.ui.platform.AndroidUiDispatcher")
-        val companion = dispatcherClass.getField("Companion").get(null)
-        val context = companion.javaClass.getMethod("getMain").invoke(companion)
-        val dispatcher = context.javaClass.getDeclaredField("element").apply { isAccessible = true }.get(context)
-        for (flag in listOf("scheduledTrampolineDispatch", "scheduledFrameDispatch")) {
-            dispatcherClass.getDeclaredField(flag).apply { isAccessible = true }.setBoolean(dispatcher, false)
-        }
-        started.set(false)
-        (manager.getDeclaredField("sent").apply { isAccessible = true }.get(null) as AtomicBoolean).set(false)
-    }
-
     private fun placeBars(bars: SystemBars.Shown) {
         val unprepared = try {
-            task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS)
+            task.runAsyncRenderAction(Callable { ComposeRestart.prepare(task.classLoader as ModuleClassLoader) }).get(timeoutSec(), TimeUnit.SECONDS)
             null
         } catch (e: Throwable) {
             "컴포지션을 다시 만들 준비를 하지 못했다: $e"
