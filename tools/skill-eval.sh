@@ -25,19 +25,16 @@ cp plugin/bin/prevue-mcp "$P/bin/prevue-mcp"
 cp tests/evals/prevue "$P/bin/prevue" && chmod +x "$P/bin/prevue"
 SERVED=""
 [ "$MCP" = on ] && SERVED="--mocks off"
-# 응답의 image 가 가리킬 카드 그림. 저장소는 *.png 를 무시해 사본을 두지 않고 여기서 만든다(회색 412×915, PIL 없이).
-python3 - "$P/fixtures/card.png" <<'PY'
-import struct, sys, zlib
-w, h = 412, 915
-raw = b"".join(b"\x00" + b"\xee\xee\xee" * w for _ in range(h))
-chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-                              + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
-PY
+python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as c; c.fixtures(sys.argv[1]); c.limit_images(sys.argv[2])' "$P/fixtures" "$P/cli"
 cp -R tests/evals/cases/. "$P/evals/"
-exec claude plugin eval "$P" \
+set +e
+claude plugin eval "$P" \
   --scaffold --trust-plugin --no-publish \
   --ablation none \
   --allow-tools Bash Edit Write "mcp__plugin_prevue_prevue__*" $SERVED \
   --max-cost-usd "${PREVUE_EVAL_MAX_USD:-15}" \
+  --keep-temp --json "$P/result.json" \
   "$@"
+RC=$?
+[ -f "$P/result.json" ] && python3 tools/skill_eval_usage.py claude "$P/result.json" "$P/traces"
+exit "$RC"

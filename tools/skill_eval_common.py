@@ -11,13 +11,35 @@ CASES = os.path.join(ROOT, "tests", "evals", "cases")
 
 
 def png(path, w=412, h=915):
-    """응답의 image 가 가리킬 카드 그림(회색). skill-eval.sh 와 같은 것."""
     raw = b"".join(b"\x00" + b"\xee\xee\xee" * w for _ in range(h))
     chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
+
+DEVICES = {"phone": (1080, 2400), "tablet": (2560, 1600)}
+
+
+def fixtures(d):
+    png(os.path.join(d, "card.png"))
+    width = int(os.environ.get("PREVUE_EVAL_THUMB") or 720)
+    for name, (w, h) in DEVICES.items():
+        png(os.path.join(d, name + ".png"), w, h)
+        png(os.path.join(d, name + ".thumb.png"), width, max(1, round(h * width / w)))
+
+
+def limit_images(cli):
+    n = os.environ.get("PREVUE_EVAL_IMAGES")
+    if not n:
+        return
+    path = os.path.join(cli, "prevue_mcp.py")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if "\nIMAGES = 4\n" not in text:
+        raise SystemExit("prevue_mcp.py 에 IMAGES = 4 가 없다 — PREVUE_EVAL_IMAGES 를 적용할 수 없다")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.replace("\nIMAGES = 4\n", "\nIMAGES = %d\n" % int(n)))
 
 
 # ── 케이스 · 채점기 읽기 ──────────────────────────────────────────────────────
@@ -129,8 +151,12 @@ def grade(g, trace, judge):
         # match: contains(기본) · not_contains · count:N — claude plugin eval 과 같은 이름
         target = g.get("target", "last_message")
         if isinstance(target, dict) and target.get("path") != CALLS_LOG:
-            return {"grader": g["name"], "pass": False, "why": "모르는 파일 채점 %s" % target.get("path")}
-        if isinstance(target, dict):
+            path = os.path.join(trace.get("workspace") or "", str(target.get("path")))
+            if not trace.get("workspace") or not os.path.isfile(path):
+                return {"grader": g["name"], "pass": False, "why": "모르는 파일 채점 %s" % target.get("path")}
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        elif isinstance(target, dict):
             text = trace.get("prevue_log", "")
         else:
             text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)
@@ -193,4 +219,6 @@ def summary(results):
             for g in r["grades"]:
                 if not g["pass"]:
                     print("|  ↳ %d회차 %s | 실패 | %s |||||| " % (r["run"], g["grader"], g["why"].replace("|", "/")))
+    from skill_eval_usage import table
+    table([{"case": r["case"], "seconds": r["trace"].get("seconds", 0), "detail": r["trace"].get("detail")} for r in results])
     print("\n합계 %d/%d" % tuple(tot))
