@@ -3,6 +3,8 @@ package prevue.infrastructure.render
 import prevue.application.port.MonotonicClock
 import android.content.res.Configuration
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -319,8 +321,26 @@ internal class LayoutlibSession(
     fun wheel(root: ViewGroup, x: Int, y: Int, dx: Float, dy: Float) {
         onSession {
             val ms = maxOf(SystemClock.uptimeMillis(), lastWheelMs + 1).also { lastWheelMs = it }
-            MouseWheel.dispatch(root, ms, x, y, dx, dy)
+            val cfg = ViewConfiguration.get(root.context)
+            val wheel = mouseEvent(ms, MotionEvent.ACTION_SCROLL, x, y) {
+                setAxisValue(MotionEvent.AXIS_VSCROLL, -dy / cfg.scaledVerticalScrollFactor)
+                setAxisValue(MotionEvent.AXIS_HSCROLL, dx / cfg.scaledHorizontalScrollFactor)
+            }
+            dispatch(root, wheel)
+            for (action in intArrayOf(MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT)) {
+                dispatch(root, mouseEvent(ms, action, x, y))
+            }
         }
+    }
+
+    private fun mouseEvent(ms: Long, action: Int, x: Int, y: Int, axes: MotionEvent.PointerCoords.() -> Unit = {}): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = x.toFloat(); this.y = y.toFloat(); axes() })
+        return MotionEvent.obtain(ms, ms, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+    }
+
+    private fun dispatch(root: ViewGroup, ev: MotionEvent) {
+        try { root.dispatchGenericMotionEvent(ev) } finally { ev.recycle() }
     }
 
     fun type(root: ViewGroup, text: String): String? {
