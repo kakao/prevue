@@ -83,6 +83,8 @@ internal class RenderEngine(
 
     private val ripples = RippleCalmer { System.err.println("[prevue] $it") }
     val calmedRipples: Int get() = ripples.calmed
+    private val stretch = StretchCalmer(log = { System.err.println("[prevue] $it") })
+    val stilledStretches: Int get() = stretch.stilled
 
     init {
         val t = monotonic.nowNs()
@@ -288,7 +290,7 @@ internal class RenderEngine(
             l.anchor()
             return try {
                 val root = l.viewRoot() ?: error(NO_ROOT)
-                l.wheel(root, x, y, dx, dy)
+                stretch.still { l.wheel(root, x, y, dx, dy) }
                 true
             } catch (e: Exception) {
                 scrollBroken = e.toString()
@@ -300,17 +302,17 @@ internal class RenderEngine(
         override suspend fun touch(type: String, x: Int, y: Int) {
             val l = l()
             l.anchor()
-            l.touch(type, x, y)
+            stretch.still { l.touch(type, x, y) }
         }
 
         override fun type(text: String): String? {
             val l = l()
             l.anchor()
             val root = l.viewRoot() ?: return NO_ROOT
-            return l.type(root, text)
+            return stretch.still { l.type(root, text) }
         }
 
-        override fun tick(forceImage: Boolean, stepMs: Long?): Frame = l().frame(forceImage, ripples, stepMs)
+        override fun tick(forceImage: Boolean, stepMs: Long?): Frame = stretch.still { l().frame(forceImage, ripples, stepMs) }
         override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(next, widthDp, heightDp)
 
         override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput {

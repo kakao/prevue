@@ -317,6 +317,30 @@ class RenderIntegrationTest {
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
+    @Test @Order(4) fun `인터랙티브에서 목록 끝을 끌어도 늘어나지 않고 끈 채 그림이 그대로다`() {
+        val on = runBlocking { uc.boards.focus(0, by = "test") }
+        assertTrue(on.result.ok, on.result.shot.out.message?.text)
+        runBlocking { engine.awaitWrites() }
+        val before = on.result.shot.out.image!!.readBytes()
+        val stilled = engine.stilledStretches
+        val top = PearlFixture.visibleCards(on.result.shot.out.tree!!).minBy { it.top }
+        val x = (top.left + top.right) / 2
+        val y = (top.top + top.bottom) / 2
+        val held = runBlocking {
+            uc.live.touch("press", x, y, "test", settle = false); delay(50)
+            for (i in 1..8) { uc.live.touch("drag", x, y + i * 40, "test", settle = false); delay(50) }
+            uc.awaitSettled()
+        }
+        runBlocking { engine.awaitWrites() }
+        assertTrue(engine.stilledStretches > stilled, "애니메이터를 끄지 못했다 — 렌더러의 ValueAnimator 배율 표면이 바뀌었다")
+        assertTrue(before.contentEquals(held.out.image!!.readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
+        runBlocking {
+            uc.live.touch("release", x, y + 8 * 40, "test", settle = false)
+            uc.awaitSettled()
+            uc.boards.exitInteractive(0, "test")
+        }
+    }
+
     // D-58. 휠은 마우스 ACTION_SCROLL로 들어가 스크롤만 한다 — 누름이 아니라 리플이 켜지지 않는다.
     // 렌더러 판올림으로 루트 · 이벤트 경로가 바뀌면 scroll()이 false이거나 그림이 그대로라 여기서 잡힌다.
     @Test @Order(5) fun `인터랙티브에서 휠을 넣으면 스크롤되고 누름은 없다`() {
