@@ -159,6 +159,7 @@ def run_one(case, i, args):
         if os.path.exists(env["EVAL_PREVUE_LOG"]):
             shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, "%d.prevue.log" % i))
         trace = parse(stdout)
+        rollout = take_rollout(trace.get("thread"), os.path.join(rdir, "%d.rollout.jsonl" % i)) if args.usage else None
         # 가짜 CLI 의 호출 기록(샌드박스 안에서 불렸으면 [sandbox])과 평가용 Codex 설정 사본 — 채점기가 target 으로 읽는다
         for key, name in (("prevue_log", "prevue.log"), ("codex_config", "codex-config.toml")):
             try:
@@ -169,7 +170,6 @@ def run_one(case, i, args):
         if not trace["events"] and rc != 0:   # codex 가 뜨지도 못했다 — 채점 실패가 아니라 하네스 오류다
             raise RuntimeError("codex exec 실패(rc=%s): %s" % (rc, (stderr.strip().splitlines() or ["?"])[0][:200]))
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
-        rollout = take_rollout(trace.get("thread"), os.path.join(rdir, "%d.rollout.jsonl" % i)) if args.usage else None
         if rollout:
             with open(rollout, encoding="utf-8") as f:
                 trace["detail"] = usage_of(trace, f)
@@ -232,7 +232,7 @@ def parse(jsonl):
             events.append({"tool": "message", "input": last})
         elif kind == "mcp_tool_call":
             events.append(mcp_event(it.get("server", ""), it.get("tool", ""), it.get("arguments"), it.get("result")))
-            content = (it.get("result") or {}).get("content") or [] if isinstance(it.get("result"), dict) else []
+            content = (it["result"].get("content") or []) if isinstance(it.get("result"), dict) else []
             text = "\n".join(c.get("text", "") for c in content if c.get("type") == "text")
             raw[str(len(events) - 1)] = {"output": text, "chars": len(text), "images": sum(1 for c in content if c.get("type") == "image")}
         elif kind:

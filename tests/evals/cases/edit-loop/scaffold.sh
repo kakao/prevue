@@ -1,5 +1,4 @@
 #!/bin/bash
-# 대상 저장소 흉내 — Compose 화면 파일 하나. 가짜 prevue 는 이 파일을 읽지 않지만 에이전트가 읽고 고친다.
 set -e
 mkdir -p app/src/main/kotlin
 touch gradlew settings.gradle.kts app/build.gradle.kts

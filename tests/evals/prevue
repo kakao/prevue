@@ -165,7 +165,7 @@ previews_of() {  # <단순 이름>
   return 1
 }
 
-loop_board() {  # <파일> <changed:true|false>
+loop_board() {
   python3 - "$1" "$2" "$HERE/../fixtures" "$LANG_Q" <<'PY'
 import json, sys
 f, changed, fx, q = sys.argv[1], sys.argv[2] == "true", sys.argv[3], sys.argv[4]
@@ -182,7 +182,7 @@ print(json.dumps({"ok": True, "outcome": "BoardDone", "file": f, "gen": 2, "comp
                   "viewer": "http://127.0.0.1:8801/" + q, "tab": f, "stale": {}, "cards": cards}))
 PY
 }
-loop_wait() {  # <파일>
+loop_wait() {
   local n=0 waits="${TMPDIR:-/tmp}/prevue-eval-$(printf '%s' "$1" | cksum | cut -d' ' -f1).waits"
   [ -f "$waits" ] && n="$(cat "$waits")"
   n=$((n + 1)); echo "$n" > "$waits"
