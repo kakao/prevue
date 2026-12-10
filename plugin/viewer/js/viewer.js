@@ -2208,7 +2208,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				f && e === v && h === d && m?.imageUrl === t && R(n, a, d, !1);
 			}).catch(() => {});
 		}
-		if (b && !c && !O && a.liveWidth && a.liveHeight) {
+		if (b && !c && !O && !D && !T.length && a.liveWidth && a.liveHeight) {
 			let e = o();
 			if ((e.w !== a.liveWidth || e.h !== a.liveHeight) && (o(a.liveWidth, a.liveHeight), !a.size)) {
 				let e = a.pxPerDp || 2.625, t = a.liveWidth / e, n = a.liveHeight / e;

@@ -170,7 +170,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const gen = epoch, url = f.imageUrl;
       load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) adopt(img, f, next, false); }).catch(() => {});
     }
-    if (shown && !error && !sized && f.liveWidth && f.liveHeight) {
+    if (shown && !error && !sized && !following && !due.length && f.liveWidth && f.liveHeight) {
       const d = dimensions();
       if (d.w !== f.liveWidth || d.h !== f.liveHeight) {
         dimensions(f.liveWidth, f.liveHeight);
