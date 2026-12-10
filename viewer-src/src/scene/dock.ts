@@ -6,8 +6,8 @@ import { STILL_MS } from "./still";
 import type { Scene } from "./state";
 import type { Axis, Dev, SceneDock, St } from "./types";
 
-const ROW_SELS = ["size", ...DEVICE_MENU.flatMap(g => g.ids)];
-export const itemName = (sel: string) => DEVICES[sel] ? DEVICES[sel].short : phrase("panel.size");
+const ROW_SELS = ["original", "size", ...DEVICE_MENU.flatMap(g => g.ids)];
+export const itemName = (sel: string) => sel === "original" ? "@Preview" : DEVICES[sel] ? DEVICES[sel].short : phrase("panel.size");
 
 export const orientationOpen = (S: Scene) => S.dock.get().orientMenu;
 export function setOrientationOpen(S: Scene, on: boolean) {
@@ -31,9 +31,12 @@ function pick(S: Scene, sel: string, byKey?: boolean) {
   S.focusW = false;
   dropDraft(S);
   dropRuler(S);
-  if (sel === "original" && S.cur!.kind === "dp") {
-    const dp = originalDp(S);
-    if (dp) return request(S, dp);
+  if (sel === "original") {
+    if (atOriginal(S, S.cur!)) return;
+    if (S.cur!.kind === "dp") {
+      const dp = originalDp(S);
+      if (dp) return request(S, dp);
+    }
   }
   if (sel === "size") {
     if (S.cur!.kind !== "device") return;
@@ -58,9 +61,12 @@ export function paintBar(S: Scene, st: St, instant?: boolean) {
   paintPick(S);
 }
 export function paintPick(S: Scene) {
-  const here = S.cur!, posture = here.kind === "device" && !S.editing && !S.grip, key = posture ? here.dev : "size";
+  const here = S.cur!, posture = here.kind === "device" && !S.editing && !S.grip, key = posture ? here.dev : atOriginal(S, here) ? "original" : "size";
   const rows: Record<string, string> = {};
-  for (const sel of ROW_SELS) rows[sel] = sel === "size" || sel === key ? dims(here) : openDims(DEVICES[sel]);
+  for (const sel of ROW_SELS) {
+    if (sel === "original") rows[sel] = S.originalKnown ? dims(S.ORIGINAL) : "";
+    else rows[sel] = sel === "size" || sel === key ? dims(here) : openDims(DEVICES[sel]);
+  }
   const before = S.dock.get().rows, same = ROW_SELS.every(sel => before[sel] === rows[sel]);
   S.RL.el.classList.toggle("dp", here.kind === "dp" || S.editing || !!S.grip);
   S.RL.el.classList.toggle("device", posture);

@@ -1411,7 +1411,11 @@ function Tt(e, t = !1) {
 	(n !== e.roomSize || t) && (e.roomSize = n, e.cur && !e.rig.on && !e.spin.on && K(e, G(e, e.cur), performance.now(), e.tr?.kind === "size" ? u(E.frameDur, E.frameBounce) : null), J(e), e.cur && (e.clock.t = performance.now(), yt(e)));
 }
 // src/scene/dock.ts
-var Et = ["size", ...t.flatMap((e) => e.ids)], Dt = (t) => e[t] ? e[t].short : n("panel.size"), Ot = (e) => e.dock.get().orientMenu;
+var Et = [
+	"original",
+	"size",
+	...t.flatMap((e) => e.ids)
+], Dt = (t) => t === "original" ? "@Preview" : e[t] ? e[t].short : n("panel.size"), Ot = (e) => e.dock.get().orientMenu;
 function X(e, t) {
 	t && At(e, !1), e.dock.set({ orientMenu: t });
 }
@@ -1427,9 +1431,12 @@ function Mt(t, n) {
 	t.dock.set({ sumTitle: `${e[n] ? e[n].name : Dt(n)} · ${re(t.cur)}` });
 }
 function Nt(e, t, n) {
-	if (e.focusW = !1, Q(e), Pt(e), t === "original" && e.cur.kind === "dp") {
-		let t = Bt(e);
-		if (t) return Y(e, t);
+	if (e.focusW = !1, Q(e), Pt(e), t === "original") {
+		if (Vt(e, e.cur)) return;
+		if (e.cur.kind === "dp") {
+			let t = Bt(e);
+			if (t) return Y(e, t);
+		}
 	}
 	if (t === "size") {
 		if (e.cur.kind !== "device") return;
@@ -1454,8 +1461,8 @@ function Ft(t, n, r) {
 	Z(t);
 }
 function Z(t) {
-	let n = t.cur, r = n.kind === "device" && !t.editing && !t.grip, i = r ? n.dev : "size", a = {};
-	for (let t of Et) a[t] = t === "size" || t === i ? re(n) : xe(e[t]);
+	let n = t.cur, r = n.kind === "device" && !t.editing && !t.grip, i = r ? n.dev : Vt(t, n) ? "original" : "size", a = {};
+	for (let r of Et) a[r] = r === "original" ? t.originalKnown ? re(t.ORIGINAL) : "" : r === "size" || r === i ? re(n) : xe(e[r]);
 	let o = t.dock.get().rows, s = Et.every((e) => o[e] === a[e]);
 	t.RL.el.classList.toggle("dp", n.kind === "dp" || t.editing || !!t.grip), t.RL.el.classList.toggle("device", r), t.dock.set({
 		checked: i,
