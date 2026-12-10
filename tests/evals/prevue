@@ -81,10 +81,10 @@ say() {
 }
 board() {
   printf '{"ok":true,"file":"%s","complete":true,"viewer":"http://127.0.0.1:8801/%s","cards":[' "$1" "$LANG_Q"
-  printf '{"index":0,"name":"GreetingPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":1,"name":"GreetingPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"}]}\n' "$PNG" "$PNG"
+  printf '{"index":0,"name":"GreetingPreview","ok":true,"label":"phone","image":"%s"},' "$PNG"
+  printf '{"index":1,"name":"GreetingPreview","ok":true,"label":"tablet","image":"%s"},' "$PNG"
+  printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s"},' "$PNG"
+  printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s"}]}\n' "$PNG"
 }
 SHOW=" --background$LANG_ARG"; SHOW_J=',"background":true'
 unready() {
