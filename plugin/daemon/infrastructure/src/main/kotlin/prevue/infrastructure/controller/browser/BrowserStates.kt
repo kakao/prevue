@@ -112,6 +112,7 @@ internal object BrowserStates {
         val stamp = maxOf(drawnAt(now), side.stillStamp)
         val card = board?.cards?.getOrNull(board.focus)
         val (name, fn) = card?.let { titleLines(it.name, it.params, it.paramIndex, it.paramCount, it.paramLabel) } ?: (null to id)
+        val liveSize = side.liveSize.takeIf { now.interactive && now.focusAttachedAt != null }
         return FocusScreen(
             previewId = id, interactive = now.interactive,
             imageUrl = "/$id-0.png?t=$stamp", treeUrl = "/$id-0.viewinfo.json?t=$stamp",
@@ -120,6 +121,8 @@ internal object BrowserStates {
             name = name, fn = fn, size = now.size, systemUi = now.systemUi, deviceInsets = now.deviceInsets,
             postures = now.postures.mapNotNull { (size, shot) -> postureImage(size, shot) },
             inPlace = now.inPlace,
+            liveWidth = liveSize?.first,
+            liveHeight = liveSize?.second,
         )
     }
 
@@ -345,4 +348,5 @@ internal data class ViewerSide(
     val stillStamp: Long = 0,
     val choice: PathChoice? = null,
     val branch: String? = null,
+    val liveSize: Pair<Int, Int>? = null,
 )

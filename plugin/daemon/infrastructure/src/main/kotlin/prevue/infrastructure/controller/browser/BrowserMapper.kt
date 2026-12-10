@@ -24,7 +24,8 @@ internal fun BrowserState.toJson(): Map<String, Any?> = mapOf(
         mapOf("previewId" to f.previewId, "interactive" to f.interactive,
             "imageUrl" to f.imageUrl, "treeUrl" to f.treeUrl, "streamUrl" to f.streamUrl, "pxPerDp" to f.pxPerDp,
             "name" to f.name, "fn" to f.fn, "size" to f.size?.toJson(), "systemUi" to f.systemUi?.toJson(), "deviceInsets" to f.deviceInsets?.toJson(),
-            "postures" to f.postures.map { mapOf("size" to it.sizeJson(), "imageUrl" to it.imageUrl) }, "inPlace" to f.inPlace)
+            "postures" to f.postures.map { mapOf("size" to it.sizeJson(), "imageUrl" to it.imageUrl) }, "inPlace" to f.inPlace,
+            "liveWidth" to f.liveWidth, "liveHeight" to f.liveHeight)
     },
     "stale" to stale.map { mapOf("head" to it.head.toJson(), "why" to it.why.map { w -> w.toJson() }) },
     "busy" to busy,

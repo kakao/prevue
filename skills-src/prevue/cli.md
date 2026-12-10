@@ -1,6 +1,6 @@
 # Prevue in the shell
 
-Read this only when no Prevue tool is listed in this session. Everything in `SKILL.md` still applies — only how you call Prevue changes: each tool is a `prevue` command run in the shell.
+Read this only when no Prevue tool is listed in this session. Everything in `SKILL.md` (and `prepare.md` · `interact.md` when it sends you there) still applies — only how you call Prevue changes: each tool is a `prevue` command run in the shell.
 
 The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is installed in — three levels above this file (`../../..`). Use that absolute path, not a `prevue` found elsewhere on this machine.
 

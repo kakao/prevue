@@ -125,6 +125,16 @@ class BrowserPresenterTest {
         assertEquals(url, now().focus!!.streamUrl)
     }
 
+    @Test fun `라이브 프레임 크기가 바뀌면 정착 전에도 상태에 새 크기가 실린다`() {
+        opened()
+        input.enterFocus(0); runBlocking { presenter.drain() }
+        fx.renderer.frames.add(prevue.application.port.Frame(true, false, prevue.application.domain.model.Bitmap(630, 520, IntArray(630 * 520)), 0, 0, 0))
+        runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
+        val updated = awaitState { it.focus?.liveWidth == 630 && it.focus?.liveHeight == 520 }
+        assertEquals(630, updated.focus!!.liveWidth)
+        assertEquals(520, updated.focus!!.liveHeight)
+    }
+
 
     @Test fun `이름이 하나뿐인 파일은 바로 풀패스로 남는다`() {
         opened(); awaitIndex()

@@ -1,12 +1,22 @@
 package com.example.pearl.feature.pearl
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateBounds
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -92,11 +101,13 @@ private class Line(val drink: Drink, val size: Int) {
 
 private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: () -> Unit) {
     val world = CupWorld(drink.id).settled(pearls = pearlLevels[2].second, ice = iceLevels[1].second)
-    val place = Animatable(Rect.Zero, Rect.VectorConverter)
     val scale = Animatable(1f)
     val tilt = Animatable(0f)
     val wave = Animatable(0f)
     val phase = Animatable(0f)
+    val alpha = Animatable(1f)
+    val fly = Animatable(1f)
+    var from = Rect.Zero
 
     fun slosh(strength: Float) {
         world.stir()
@@ -106,24 +117,25 @@ private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: (
         scope.launch { phase.animateTo(phase.value + 12f, tween(2000, easing = LinearOutSlowInEasing)) }
     }
 
-    val alpha = Animatable(1f)
-
-    fun fly(target: Rect) {
+    fun flyFrom(origin: Rect) {
+        from = origin
         scope.launch { alpha.animateTo(1f, tween(120)) }
-        scope.launch { if (place.value.width <= 0f) place.snapTo(target) else place.animateTo(target, spring(0.8f, 320f)) }
-    }
-
-    fun appear(target: Rect, leaving: Boolean) {
         scope.launch {
-            if (place.value.width > 0f) {
-                if (leaving) alpha.animateTo(0f, tween(120)) else alpha.snapTo(0f)
-                place.snapTo(target)
-                alpha.animateTo(1f, tween(220))
-            } else place.snapTo(target)
+            fly.snapTo(0f)
+            fly.animateTo(1f, spring(0.8f, 320f))
         }
     }
 
-    fun drawn(slot: Rect?): Rect = place.value.takeIf { it.width > 0f } ?: slot ?: Rect.Zero
+    fun fadeBack() {
+        scope.launch {
+            alpha.animateTo(0f, tween(120))
+            alpha.animateTo(1f, tween(220))
+        }
+    }
+
+    fun drawn(slot: Rect?): Rect = slot?.let {
+        if (fly.value >= 1f || from == Rect.Zero) it else lerp(from, it, fly.value)
+    } ?: Rect.Zero
 }
 
 private fun cupIn(slot: Rect, scale: Float = 1f): Rect {
@@ -140,7 +152,6 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     var bagSpot by mutableStateOf(Rect.Zero)
     var origin by mutableStateOf(Rect.Zero)
     var selected by mutableIntStateOf(drinks[0].id)
-    var previous = -1
     val info = Animatable(1f)
     var flying by mutableStateOf<Pair<CupMotion, Rect>?>(null)
     val flight = Animatable(0f)
@@ -149,16 +160,21 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     val hero: CupMotion get() = cups.first { it.drink.id == selected }
     fun choice(id: Int = selected) = choices[id] ?: Choice()
 
-    fun slot(id: Int): Modifier = Modifier.onGloballyPositioned { slots[id] = it.boundsInRoot().translate(-origin.topLeft) }
-    fun bagTarget(): Modifier = Modifier.onGloballyPositioned { bagSpot = it.boundsInRoot().translate(-origin.topLeft) }
+    fun slot(id: Int, active: Boolean = true): Modifier =
+        if (active) Modifier.onGloballyPositioned { slots[id] = it.boundsInRoot().translate(-origin.topLeft) } else Modifier
+    fun bagTarget(active: Boolean = true): Modifier =
+        if (active) Modifier.onGloballyPositioned { bagSpot = it.boundsInRoot().translate(-origin.topLeft) } else Modifier
 
-    fun choose(id: Int) {
+    fun choose(id: Int, moveCup: Boolean = true) {
         val cup = cups.first { it.drink.id == id }
         if (id == selected) { cup.slosh(0.8f); return }
         val left = selected
-        previous = left
         selected = id
-        scope.launch { delay(400); if (previous == left) previous = -1 }
+        if (moveCup) {
+            val origin = cup.drawn(slots[id])
+            if (origin.width > 0f) cup.flyFrom(origin)
+            cups.first { it.drink.id == left }.fadeBack()
+        }
         scope.launch { info.snapTo(0f); delay(120); info.animateTo(1f, tween(240)) }
         scope.launch { delay(260); cup.slosh(1.2f) }
     }
@@ -208,10 +224,13 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     var kept by rememberSaveable { mutableIntStateOf(drinks[0].id) }
-    val widthDp = LocalConfiguration.current.screenWidthDp
+    val config = LocalConfiguration.current
+    val widthDp = config.screenWidthDp
+    val heightDp = config.screenHeightDp
     val counter = when {
         widthDp >= 840 -> Counter.Kiosk
         widthDp >= 600 -> Counter.Grid
@@ -223,6 +242,18 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     val cafe = remember(drinks) { Cafe(drinks, scope) { awake++ }.also { it.selected = kept } }
     kept = cafe.selected
     var lastWidth by remember { mutableIntStateOf(widthDp) }
+    var lastHeight by remember { mutableIntStateOf(heightDp) }
+    var lastCounter by remember { mutableStateOf(counter) }
+    val pendingOrigins = remember(cafe) { mutableMapOf<Int, Rect>() }
+
+    if (counter != lastCounter) {
+        lastCounter = counter
+        pendingOrigins.clear()
+        cafe.cups.forEach { cup ->
+            val origin = cup.drawn(cafe.slots[cup.drink.id])
+            if (origin.width > 0f) pendingOrigins[cup.drink.id] = origin
+        }
+    }
 
     LaunchedEffect(cafe, awake) {
         var last = -1L
@@ -234,29 +265,34 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
             }
         }
     }
-    LaunchedEffect(widthDp) {
-        val delta = widthDp - lastWidth
-        lastWidth = widthDp
-        if (delta != 0) cafe.cups.forEach { it.slosh((delta / 240f).coerceIn(-1.6f, 1.6f)) }
-    }
-    cafe.cups.forEach { cup ->
-        key(cup.drink.id) {
-            val target = cafe.slots[cup.drink.id]
-            LaunchedEffect(target) {
-                target?.let {
-                    val leaving = cup.drink.id == cafe.previous
-                    if (leaving) cafe.previous = -1
-                    if (cup === cafe.hero) cup.fly(it) else cup.appear(it, leaving)
-                }
-            }
+    LaunchedEffect(counter) {
+        if (pendingOrigins.isNotEmpty()) {
+            cafe.cups.forEach { cup -> pendingOrigins.remove(cup.drink.id)?.let(cup::flyFrom) }
         }
+    }
+    LaunchedEffect(widthDp, heightDp) {
+        val dw = widthDp - lastWidth
+        val dh = heightDp - lastHeight
+        lastWidth = widthDp
+        lastHeight = heightDp
+        val delta = if (kotlin.math.abs(dw) >= kotlin.math.abs(dh)) dw else dh
+        if (delta != 0) cafe.cups.forEach { it.slosh((delta / 240f).coerceIn(-1.6f, 1.6f)) }
     }
 
     Box(Modifier.fillMaxSize().background(PearlColors.canvas).safeDrawingPadding().onGloballyPositioned { cafe.origin = it.boundsInRoot() }) {
-        when (counter) {
-            Counter.Compact -> ProductPage(cafe)
-            Counter.Grid -> GridPage(cafe)
-            Counter.Kiosk -> KioskPage(cafe)
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = counter,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                label = "counter",
+            ) { mode ->
+                val active = mode == counter
+                when (mode) {
+                    Counter.Compact -> ProductPage(cafe, this@SharedTransitionLayout, this@AnimatedContent, active)
+                    Counter.Grid -> GridPage(cafe, this@SharedTransitionLayout, this@AnimatedContent, active)
+                    Counter.Kiosk -> KioskPage(cafe, this@SharedTransitionLayout, this@AnimatedContent, active)
+                }
+            }
         }
         Canvas(Modifier.fillMaxSize()) {
             tick
@@ -285,30 +321,83 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun AppBar(cafe: Cafe, showBag: Boolean = true) {
-    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Modifier.counterBounds(
+    key: Any,
+    shared: SharedTransitionScope,
+    visibility: AnimatedVisibilityScope,
+): Modifier = with(shared) {
+    this@counterBounds
+        .sharedBounds(
+            rememberSharedContentState(key),
+            visibility,
+            boundsTransform = { _, _ -> spring(0.8f, 320f) },
+        )
+        .animateBounds(shared)
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.counterItemBounds(
+    id: Int,
+    selected: Boolean,
+    shared: SharedTransitionScope,
+    visibility: AnimatedVisibilityScope,
+): Modifier = if (selected) {
+    with(visibility) {
+        this@counterItemBounds.animateEnterExit(
+            fadeIn() + scaleIn(initialScale = 0.85f),
+            fadeOut() + scaleOut(targetScale = 0.85f),
+        )
+    }.let { with(shared) { it.animateBounds(shared) } }
+} else {
+    counterBounds("drink-$id", shared, visibility)
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun AppBar(
+    cafe: Cafe,
+    shared: SharedTransitionScope,
+    visibility: AnimatedVisibilityScope,
+    active: Boolean,
+    showBag: Boolean = true,
+) {
+    Row(
+        Modifier.fillMaxWidth().counterBounds("app-bar", shared, visibility).padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.pearl_title), style = PearlType.title, color = PearlColors.ink)
             Text(stringResource(R.string.pearl_count, cafe.drinks.size), style = PearlType.meta, color = PearlColors.subtle)
         }
-        if (showBag) BagButton(cafe.bag.size, stringResource(R.string.pearl_bag, cafe.bag.size), cafe.bagTarget(), onDark = false, ring = PearlColors.canvas, bounce = cafe.bounce.value)
+        if (showBag) {
+            BagButton(
+                cafe.bag.size,
+                stringResource(R.string.pearl_bag, cafe.bag.size),
+                cafe.bagTarget(active).counterBounds("bag", shared, visibility),
+                onDark = false,
+                ring = PearlColors.canvas,
+                bounce = cafe.bounce.value,
+            )
+        }
     }
 }
 
 @Composable
-private fun Stage(cafe: Cafe, modifier: Modifier) {
+private fun Stage(cafe: Cafe, modifier: Modifier, active: Boolean) {
     val c = cafe.hero.drink.colors
     val bg by animateColorAsState(c.card, tween(220), label = "stage")
     Box(modifier.clip(RoundedCornerShape(28.dp)).background(bg)) {
-        Box(Modifier.fillMaxSize().padding(top = 12.dp, bottom = 6.dp).then(cafe.slot(cafe.selected)))
+        Box(Modifier.fillMaxSize().padding(top = 12.dp, bottom = 6.dp).then(cafe.slot(cafe.selected, active)))
     }
 }
 
 @Composable
-private fun Info(cafe: Cafe) {
+private fun Info(cafe: Cafe, modifier: Modifier = Modifier) {
     val d = cafe.hero.drink
-    Row(Modifier.graphicsLayer { alpha = cafe.info.value; translationY = (1f - cafe.info.value) * 8.dp.toPx() }, verticalAlignment = Alignment.Top) {
+    Row(modifier.graphicsLayer { alpha = cafe.info.value; translationY = (1f - cafe.info.value) * 8.dp.toPx() }, verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(d.name, style = PearlType.title, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(d.kind.label), style = PearlType.body, color = PearlColors.subtle, maxLines = 1)
@@ -344,42 +433,47 @@ private fun AddButton(cafe: Cafe, modifier: Modifier = Modifier) {
     PearlButton(stringResource(R.string.pearl_add, price(Line(cafe.hero.drink, cafe.choice().size).cents)), modifier, icon = DS.drawable.ic_bag) { cafe.add() }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun ProductPage(cafe: Cafe) {
+private fun ProductPage(cafe: Cafe, shared: SharedTransitionScope, visibility: AnimatedVisibilityScope, active: Boolean) {
     Column(Modifier.fillMaxSize()) {
-        AppBar(cafe)
+        AppBar(cafe, shared, visibility, active)
         Column(Modifier.weight(1f).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Stage(cafe, Modifier.fillMaxWidth().weight(1f))
-            Info(cafe)
-            Options(cafe)
-            AddButton(cafe, Modifier.fillMaxWidth())
+            Stage(cafe, Modifier.fillMaxWidth().weight(1f).counterBounds("drink-${cafe.selected}", shared, visibility), active)
+            Info(cafe, Modifier.counterBounds("info", shared, visibility))
+            Column(Modifier.counterBounds("options", shared, visibility), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Options(cafe)
+            }
+            AddButton(cafe, Modifier.fillMaxWidth().counterBounds("add-button", shared, visibility))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             cafe.drinks.forEach { d ->
                 val on = d.id == cafe.selected
                 val edge by animateColorAsState(if (on) PearlColors.ink else Color.Transparent, tween(200), label = "tile")
-                Box(Modifier.weight(1f).aspectRatio(0.82f).border(2.dp, edge, Tile).padding(3.dp).clip(Tile).background(d.colors.card).pressable({ cafe.choose(d.id) }, Tile, d.name)) {
-                    Box(Modifier.fillMaxSize().padding(6.dp).then(if (on) Modifier else cafe.slot(d.id)))
+                val itemModifier = Modifier.counterItemBounds(d.id, on, shared, visibility)
+                Box(Modifier.weight(1f).aspectRatio(0.82f).then(itemModifier).border(2.dp, edge, Tile).padding(3.dp).clip(Tile).background(d.colors.card).pressable({ cafe.choose(d.id) }, Tile, d.name)) {
+                    Box(Modifier.fillMaxSize().padding(6.dp).then(if (on) Modifier else cafe.slot(d.id, active)))
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun GridPage(cafe: Cafe) {
+private fun GridPage(cafe: Cafe, shared: SharedTransitionScope, visibility: AnimatedVisibilityScope, active: Boolean) {
     val d = cafe.hero.drink
     Column(Modifier.fillMaxSize()) {
-        AppBar(cafe)
+        AppBar(cafe, shared, visibility, active)
         Row(
             Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().clip(Tile).background(PearlColors.sheet).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).counterBounds("info", shared, visibility)) {
                 Text(d.name, style = PearlType.label, color = PearlColors.ink, maxLines = 1)
                 Text(price(Line(d, cafe.choice().size).cents), style = PearlType.body, color = PearlColors.subtle)
             }
-            AddButton(cafe)
+            AddButton(cafe, Modifier.counterBounds("add-button", shared, visibility))
         }
         Column(Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             cafe.drinks.chunked(3).forEach { row ->
@@ -388,10 +482,10 @@ private fun GridPage(cafe: Cafe) {
                         val on = drink.id == cafe.selected
                         val edge by animateColorAsState(if (on) drink.colors.card else Color.Transparent, tween(200), label = "edge")
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().border(3.dp, edge, Tile).padding(3.dp).clip(Tile).background(PearlColors.sheet)
-                                .pressable({ cafe.choose(drink.id) }, Tile, drink.name),
+                            Modifier.weight(1f).fillMaxHeight().counterBounds("drink-${drink.id}", shared, visibility).border(3.dp, edge, Tile).padding(3.dp).clip(Tile).background(PearlColors.sheet)
+                                .pressable({ cafe.choose(drink.id, moveCup = false) }, Tile, drink.name),
                         ) {
-                            Box(Modifier.fillMaxWidth().weight(1f).background(drink.colors.card).padding(top = 12.dp, bottom = 8.dp).then(cafe.slot(drink.id)))
+                            Box(Modifier.fillMaxWidth().weight(1f).background(drink.colors.card).padding(top = 12.dp, bottom = 8.dp).then(cafe.slot(drink.id, active)))
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(drink.name, style = PearlType.label, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(price(drink.cents), style = PearlType.meta, color = PearlColors.subtle)
@@ -404,20 +498,22 @@ private fun GridPage(cafe: Cafe) {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun KioskPage(cafe: Cafe) {
+private fun KioskPage(cafe: Cafe, shared: SharedTransitionScope, visibility: AnimatedVisibilityScope, active: Boolean) {
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(280.dp).fillMaxHeight().background(PearlColors.sheet)) {
-            AppBar(cafe, showBag = false)
+            AppBar(cafe, shared, visibility, active, showBag = false)
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 cafe.drinks.forEach { d ->
                     val on = d.id == cafe.selected
                     val bg by animateColorAsState(if (on) PearlColors.orangeSoft else Color.Transparent, tween(200), label = "row")
+                    val itemModifier = Modifier.counterItemBounds(d.id, on, shared, visibility)
                     Row(
-                        Modifier.fillMaxWidth().clip(Tile).background(bg).pressable({ cafe.choose(d.id) }, Tile, d.name).padding(8.dp),
+                        Modifier.fillMaxWidth().then(itemModifier).clip(Tile).background(bg).pressable({ cafe.choose(d.id) }, Tile, d.name).padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(d.colors.card).padding(4.dp).then(if (on) Modifier else cafe.slot(d.id)))
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(d.colors.card).padding(4.dp).then(if (on) Modifier else cafe.slot(d.id, active)))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(d.name, style = PearlType.label, color = PearlColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(price(d.cents), style = PearlType.meta, color = PearlColors.subtle)
@@ -427,15 +523,17 @@ private fun KioskPage(cafe: Cafe) {
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Stage(cafe, Modifier.fillMaxWidth().weight(1f))
-            Info(cafe)
-            Options(cafe)
-            AddButton(cafe, Modifier.fillMaxWidth())
+            Stage(cafe, Modifier.fillMaxWidth().weight(1f).counterBounds("drink-${cafe.selected}", shared, visibility), active)
+            Info(cafe, Modifier.counterBounds("info", shared, visibility))
+            Column(Modifier.counterBounds("options", shared, visibility), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Options(cafe)
+            }
+            AddButton(cafe, Modifier.fillMaxWidth().counterBounds("add-button", shared, visibility))
         }
-        Column(Modifier.width(260.dp).fillMaxHeight().background(PearlColors.sheet).padding(20.dp)) {
+        Column(Modifier.width(260.dp).fillMaxHeight().counterBounds("bag", shared, visibility).background(PearlColors.sheet).padding(20.dp)) {
             Text(stringResource(R.string.pearl_bag_title), style = PearlType.title, color = PearlColors.ink)
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(56.dp).then(cafe.bagTarget()))
+            Box(Modifier.fillMaxWidth().height(56.dp).then(cafe.bagTarget(active)))
             if (cafe.bag.isEmpty()) Text(stringResource(R.string.pearl_bag_empty), style = PearlType.body, color = PearlColors.subtle)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 cafe.bag.groupBy { it.drink.id to it.size }.forEach { (_, lines) ->

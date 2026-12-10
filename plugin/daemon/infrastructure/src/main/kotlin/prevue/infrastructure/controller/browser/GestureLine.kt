@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
@@ -18,12 +19,23 @@ internal class GestureLine {
 
     suspend fun drain(each: suspend (Step) -> Unit) {
         var finished = false
+        var failure: Throwable? = null
         try {
-            while (true) each(takeOrFinish() ?: break)
+            while (true) {
+                val step = takeOrFinish() ?: break
+                try {
+                    each(step)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (error: Throwable) {
+                    if (failure == null) failure = error
+                }
+            }
             finished = true
         } finally {
             if (!finished) line.update { Line(it.waiting, draining = false) }
         }
+        failure?.let { throw it }
     }
 
     private fun takeOrFinish(): Step? =
