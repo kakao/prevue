@@ -166,13 +166,13 @@ previews_of() {  # <단순 이름>
 }
 
 loop_board() {
-  python3 - "$1" "$2" "$HERE/../fixtures" "$LANG_Q" <<'PY'
+  (python3 - "$1" "$2" "$HERE/../fixtures" "$LANG_Q" <<'PY'
 import json, sys
 f, changed, fx, q = sys.argv[1], sys.argv[2] == "true", sys.argv[3], sys.argv[4]
 cards = []
 for i, (fn, dev, w, h) in enumerate([("GreetingPreview", "phone", 1080, 2400), ("GreetingPreview", "tablet", 2560, 1600),
                                      ("GreetingDarkPreview", "phone", 1080, 2400), ("GreetingDarkPreview", "tablet", 2560, 1600)]):
-    cards.append({"index": i, "previewId": fn, "fqn": "demo.ScreenKt." + fn, "name": fn, "label": dev, "params": {}, "gen": 2,
+    cards.append({"index": i, "previewId": fn, "fqn": "demo.ScreenKt." + fn, "name": fn, "params": {"name": dev}, "gen": 2,
                   "stale": False, "rendered": True, "paramIndex": 0, "paramCount": 1, "paramLabel": None, "ok": True,
                   "failure": None, "message": None, "width": w, "height": h,
                   "imageUrl": "/%s-%d.png?t=1765000000" % (fn, i), "treeUrl": "/%s-%d.viewinfo.json?t=1765000000" % (fn, i),
@@ -181,6 +181,7 @@ for i, (fn, dev, w, h) in enumerate([("GreetingPreview", "phone", 1080, 2400), (
 print(json.dumps({"ok": True, "outcome": "BoardDone", "file": f, "gen": 2, "complete": True, "waitedMs": 1830 if changed else 0,
                   "viewer": "http://127.0.0.1:8801/" + q, "tab": f, "stale": {}, "cards": cards}))
 PY
+  ) | python3 "$(dirname "$HERE")/cli/prevue_plan.py" agent-view
 }
 loop_wait() {
   local n=0 waits="${TMPDIR:-/tmp}/prevue-eval-$(printf '%s' "$1" | cksum | cut -d' ' -f1).waits"
