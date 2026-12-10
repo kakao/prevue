@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import '../static/style.css';
-import { GalleryCard, GalleryGrid } from '../src/components/Gallery';
+import { GalleryCard, GalleryGrid, type CardText } from '../src/components/Gallery';
 import { createCardQueue, viewOf, type CardAnswer, type CardView } from '../src/gallery/queue';
 import { pearlBoard, pearlFiles } from './pearl';
 
@@ -38,16 +38,20 @@ export const Loading: Story = { render: () => {
   return <div className="story-shell gallery"><GalleryGrid files={null} ready={false} cards={cards} onOpen={() => {}} /></div>;
 } };
 
-const text = { name: 'SearchScreenWithAVeryLongNameThatNeedsAMiddleCut', pkg: 'feature.search.ui.components', mod: 'feature/search' };
-const views: Array<[string, CardView]> = [
-  ['done', viewOf(answer(1, 0, 360, 780))],
+const text: CardText = { title: 'SearchScreenWithAVeryLongNameThatNeedsCutting', file: 'SearchScreenWithAVeryLongNameThatNeedsCuttingPreviews',
+  names: ['Empty', 'Loading', 'Results', 'NoNetwork', 'Dark'], mod: '', pkg: null };
+const views: Array<[string, CardView, Partial<CardText>?, boolean?]> = [
+  ['done', viewOf(answer(1, 0, 360, 780)), { title: 'Cup', file: 'Cup', names: [] }],
   ['sheets', viewOf(answer(4, 1, 360, 780))],
-  ['wide', viewOf(wideAnswer(2))],
+  ['wide', viewOf(wideAnswer(2)), { title: 'Component', file: 'ComponentPreviews', names: ['Button', 'Chip'] }],
   ['loading', { status: 'loading' }],
+  ['failed-why', { status: 'error', sheets: 0, failure: "Unresolved reference 'LocalWindowSizeClass'" }],
   ['failed', viewOf(null)],
+  ['other', viewOf(answer(2, 2, 360, 780)), { title: 'MainActivity', file: 'MainActivity', names: ['Main', 'Splash'], mod: 'app', pkg: 'app.main' }],
+  ['stale', viewOf(answer(3, 3, 360, 780)), { title: 'Pearl', file: 'PearlPreviews', names: ['Ring', 'Drop'] }, true],
 ];
 export const Cards: Story = { render: () => <div className="story-shell gallery"><div className="gallery-grid">
-  {views.map(([k, v]) => <GalleryCard key={k} text={text} view={v} />)}
+  {views.map(([k, v, t, stale]) => <GalleryCard key={k} text={{ ...text, ...t }} view={v} stale={stale} />)}
 </div></div> };
 
 type VeilArgs = { outcome: 'done' | 'failed' };
@@ -59,7 +63,7 @@ function VeilDemo({ outcome }: VeilArgs) {
   return <div className="story-shell gallery">
     <p><button type="button" onClick={() => setArrived(true)} disabled={arrived}>그림 도착</button>{' '}
       <button type="button" onClick={() => { setArrived(false); setRound(r => r + 1); }}>다시</button></p>
-    <div className="gallery-grid">{[0, 1, 2].map(i => <GalleryCard key={`${round}-${i}`} text={{ ...text, name: `${text.name}${i}` }} view={view} />)}</div>
+    <div className="gallery-grid">{[0, 1, 2].map(i => <GalleryCard key={`${round}-${i}`} text={{ ...text, title: `${text.title}${i}` }} view={view} />)}</div>
   </div>;
 }
 

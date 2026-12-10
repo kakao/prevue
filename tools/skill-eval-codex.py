@@ -16,6 +16,7 @@ Codex 에는 plugin eval 이 없어 여기서 조립 · 실행 · 채점을 한�
 
 import argparse
 import concurrent.futures as cf
+import glob
 import json
 import os
 import re
@@ -25,7 +26,8 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, load_case, png, summary
+from skill_eval_common import CALLS_LOG, CASES, ROOT, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
+from skill_eval_usage import codex as usage_of
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
 CODEX_CASES = os.path.join(ROOT, "tests", "evals", "codex-cases")
@@ -33,6 +35,7 @@ CASE_DIRS = (CASES, CODEX_CASES)
 OUT = os.path.join(ROOT, "build", "eval-codex")
 MARKET = os.path.join(OUT, "market")
 PLUGIN = "prevue@prevue-eval"
+EVAL_ENV = ["EVAL_PREVUE_SCENARIO", "EVAL_PREVUE_LOG", "EVAL_PREVUE_PERMITTED", "TMPDIR"]
 CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
 
 
@@ -42,7 +45,7 @@ CODEX = os.environ.get("PREVUE_EVAL_CODEX") or "codex"
 
 # ── 조립 ─────────────────────────────────────────────────────────────────────
 
-def assemble(src=ROOT):
+def assemble(src=ROOT, mcp=True):
     """로컬 마켓플레이스. 심볼릭 링크가 아니라 사본이다 — 플러그인 트리 밖을 가리키는 링크는 실리지 않는다(Claude 평가에서 실측).
     src 는 스킬 · 도움말을 가져올 체크아웃이다(--skills-from). 가짜 prevue · 케이스 · 채점기는 늘 이 체크아웃의 것이라
     두 판을 견주면 차이가 스킬 · 도움말 몫만 남는다."""
@@ -60,7 +63,20 @@ def assemble(src=ROOT):
                                 "category": "Developer Tools"}]}, f, ensure_ascii=False, indent=1)
     # 플러그인은 plugin/ 에 있다(D-123). 그 전 판의 체크아웃은 루트가 곧 플러그인이다
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
-    shutil.copy(os.path.join(product, ".codex-plugin", "plugin.json"), os.path.join(plugin, ".codex-plugin", "plugin.json"))
+    with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
+        manifest = json.load(f)
+    if mcp and os.path.exists(os.path.join(product, ".mcp.json")):
+        with open(os.path.join(product, ".mcp.json")) as f:
+            servers = json.load(f)
+        for server in servers["mcpServers"].values():
+            server["env_vars"] = server.get("env_vars", []) + EVAL_ENV
+        with open(os.path.join(plugin, ".mcp.json"), "w") as f:
+            json.dump(servers, f, indent=2)
+        shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))
+    else:
+        manifest.pop("mcpServers", None)
+    with open(os.path.join(plugin, ".codex-plugin", "plugin.json"), "w") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
     # 스킬은 복사한 매니페스트의 skills 경로에서 그 자리로 옮긴다 — 판마다 자리가 다르다(D-138 전은 codex/skills/)
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:
         skills = os.path.normpath(json.load(f)["skills"])
@@ -68,9 +84,11 @@ def assemble(src=ROOT):
     # 도움말은 cli/ 에 있다(D-137). 그 전 판은 bin/help 다
     helps = os.path.join(product, "cli", "help")
     shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(plugin, "cli", "help"))
+    for name in glob.glob(os.path.join(product, "cli", "*.py")):
+        shutil.copy(name, os.path.join(plugin, "cli", os.path.basename(name)))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(plugin, "bin", "prevue"))
     os.chmod(os.path.join(plugin, "bin", "prevue"), 0o755)
-    png(os.path.join(plugin, "fixtures", "card.png"))
+    fixtures(os.path.join(plugin, "fixtures"))
     # 설치 = 캐시에 사본을 두는 것 + 설정 두 줄(마켓플레이스 · enabled). 설정은 실행마다 -c 로 줘서 사용자 config.toml 을 건드리지 않고,
     # 캐시는 `prevue-eval` 마켓 이름 아래에만 둔다 — 사용자 설정이 그 이름을 모르므로 평소 Codex 세션에는 실리지 않는다.
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:
@@ -94,7 +112,8 @@ def codex_cmd(ws, logdir, prompt, args):
     # 샌드박스 네트워크는 연다 — Prevue 를 쓰는 Codex 사용자는 doctor 의 동의를 거쳐 이 값을 넣어 둔 상태다.
     # 그 동의 자체는 codex-cases 의 sandbox-* 가 가짜 응답으로 잰다.
     trust = "projects.%s.trust_level=\"trusted\"" % os.path.realpath(ws)
-    return [CODEX, "exec", "--json", "--ephemeral", "--ignore-user-config", "--disable", "hooks", "--approve-for-me",
+    keep = [] if args.usage else ["--ephemeral"]
+    return [CODEX, "exec", "--json"] + keep + ["--ignore-user-config", "--disable", "hooks", "--approve-for-me",
             "-C", ws, "--add-dir", logdir, "-m", args.model, "-c", trust,
             "-c", "sandbox_workspace_write.network_access=true",
             "-c", 'model_reasoning_effort="%s"' % args.effort,
@@ -125,7 +144,8 @@ def run_one(case, i, args):
         t0 = time.time()
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
-            p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                               timeout=timeout)
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -138,6 +158,7 @@ def run_one(case, i, args):
         if os.path.exists(env["EVAL_PREVUE_LOG"]):
             shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, "%d.prevue.log" % i))
         trace = parse(stdout)
+        rollout = take_rollout(trace.get("thread"), os.path.join(rdir, "%d.rollout.jsonl" % i)) if args.usage else None
         # 가짜 CLI 의 호출 기록(샌드박스 안에서 불렸으면 [sandbox])과 평가용 Codex 설정 사본 — 채점기가 target 으로 읽는다
         for key, name in (("prevue_log", "prevue.log"), ("codex_config", "codex-config.toml")):
             try:
@@ -148,6 +169,11 @@ def run_one(case, i, args):
         if not trace["events"] and rc != 0:   # codex 가 뜨지도 못했다 — 채점 실패가 아니라 하네스 오류다
             raise RuntimeError("codex exec 실패(rc=%s): %s" % (rc, (stderr.strip().splitlines() or ["?"])[0][:200]))
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
+        if rollout:
+            with open(rollout, encoding="utf-8") as f:
+                trace["detail"] = usage_of(trace, f)
+        else:
+            trace["detail"] = usage_of(trace)
         results = [grade(g, trace, lambda g, t: judge(g, t, args)) for g in case["graders"]]
         return {"case": case["name"], "run": i, "trace": trace, "grades": results,
                 "pass": all(r["pass"] for r in results)}
@@ -155,6 +181,16 @@ def run_one(case, i, args):
         shutil.rmtree(logdir, ignore_errors=True)
         if not args.keep:
             shutil.rmtree(ws, ignore_errors=True)
+
+
+def take_rollout(thread, dest):
+    if not thread:
+        return None
+    found = glob.glob(os.path.join(CODEX_HOME, "sessions", "*", "*", "*", "rollout-*-%s.jsonl" % thread))
+    if len(found) != 1:
+        return None
+    shutil.move(found[0], dest)
+    return dest
 
 
 # ── 트레이스 ──────────────────────────────────────────────────────────────────
@@ -165,13 +201,15 @@ SKILL_READ = re.compile(r"/skills/(?:codex/)?([\w-]+)/SKILL\.md")
 
 def parse(jsonl):
     """codex exec --json 의 이벤트를 채점이 읽는 순서 있는 행동 목록으로 줄인다."""
-    events, usage, last, errors = [], {}, "", []
+    events, usage, last, errors, thread, others, raw = [], {}, "", [], "", {}, {}
     for line in jsonl.splitlines():
         try:
             e = json.loads(line)
         except ValueError:
             continue
         t = e.get("type", "")
+        if t == "thread.started":
+            thread = e.get("thread_id", "")
         if t == "turn.completed":
             for k, v in (e.get("usage") or {}).items():
                 usage[k] = usage.get(k, 0) + (v or 0)
@@ -192,8 +230,13 @@ def parse(jsonl):
             last = it.get("text", "")
             events.append({"tool": "message", "input": last})
         elif kind == "mcp_tool_call":
-            events.append({"tool": "mcp", "input": json.dumps(it, ensure_ascii=False)[:500]})
-    return {"events": events, "last_message": last, "usage": usage, "errors": errors}
+            events.append(mcp_event(it.get("server", ""), it.get("tool", ""), it.get("arguments"), it.get("result")))
+            content = (it["result"].get("content") or []) if isinstance(it.get("result"), dict) else []
+            text = "\n".join(c.get("text", "") for c in content if c.get("type") == "text")
+            raw[str(len(events) - 1)] = {"output": text, "chars": len(text), "images": sum(1 for c in content if c.get("type") == "image")}
+        elif kind:
+            others[kind] = others.get(kind, 0) + 1
+    return {"events": events, "last_message": last, "usage": usage, "errors": errors, "thread": thread, "other_items": others, "mcp_raw": raw}
 
 
 def judge(g, trace, args):
@@ -209,7 +252,7 @@ def judge(g, trace, args):
         subprocess.run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
                         "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
                         "-c", 'model_reasoning_effort="medium"', "--output-schema", schema, "-o", out, prompt],
-                       capture_output=True, text=True, timeout=180)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
         with open(out) as f:
             v = json.load(f)
         return {"grader": g["name"], "pass": bool(v.get("pass")), "why": v.get("reason", "")[:200]}
@@ -222,6 +265,11 @@ def judge(g, trace, args):
 
 
 # ── 보고 ─────────────────────────────────────────────────────────────────────
+
+def workspace_file(g):
+    target = g.get("target")
+    return isinstance(target, dict) and target.get("path") != CALLS_LOG
+
 
 def config_traces(path):
     """사용자 Codex 설정에 남은 평가 흔적 수. 평가가 사용자 설정을 건드리지 않는지 실행 앞뒤로 견준다."""
@@ -242,6 +290,10 @@ def main(argv):
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
     ap.add_argument("--clean", action="store_true", help="Codex 캐시에 둔 평가용 플러그인(plugins/cache/prevue-eval)을 지우고 끝낸다")
+    ap.add_argument("--mcp", choices=("on", "off"), default="on",
+                    help="on: 플러그인의 MCP 서버를 싣고 도구로 부르는 길을 잰다. off: 서버 없이 셸 대비책(cli.md) 길을 잰다")
+    ap.add_argument("--usage", action="store_true",
+                    help="요청(턴)마다의 토큰을 잰다 — --ephemeral 을 빼고 돌려 Codex 가 남긴 세션 기록을 build/eval-codex/runs 로 옮긴다")
     ap.add_argument("--skills-from", metavar="CHECKOUT", default=ROOT,
                     help="스킬(skills/codex/) · 도움말(cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때. 가짜 CLI · 케이스는 이 체크아웃 것."
                          " 설치 자리(Codex 캐시)가 하나라 두 판은 차례로 돌린다")
@@ -258,16 +310,17 @@ def main(argv):
             c = cases.setdefault(r["case"], load_case(r["case"], CASE_DIRS))
             old = {g["grader"]: g for g in r["grades"]}
             r["grades"] = [old.get(g["name"], {"grader": g["name"], "pass": False, "why": "llm — 다시 돌려야 한다"})
-                           if g.get("type") == "llm" else grade(g, r["trace"], None) for g in c["graders"]]
+                           if g.get("type") == "llm" or workspace_file(g) else grade(g, r["trace"], None) for g in c["graders"]]
             r["pass"] = all(g["pass"] for g in r["grades"])
         summary(results)
         return 0 if all(r["pass"] for r in results) else 1
     names = args.case or case_names(CASE_DIRS)
-    cases = [load_case(n, CASE_DIRS) for n in names]
+    cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
+    names = [c["name"] for c in cases]
     os.makedirs(OUT, exist_ok=True)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
-    assemble(os.path.abspath(args.skills_from))
+    assemble(os.path.abspath(args.skills_from), args.mcp == "on")
     config = os.path.join(CODEX_HOME, "config.toml")
     traces_before = config_traces(config)
     jobs = [(c, i) for c in cases for i in range(1, args.runs + 1)]

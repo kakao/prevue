@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireDaemon } from "./daemon.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
-import { untilOperable } from "./interaction.mjs";
+import { untilOperable, untilStageStill } from "./interaction.mjs";
 
 // 실제 픽스처의 첫 프레임을 지연시켜 준비 전후 배치와 입력을 검사한다.
 const viewer = process.argv[2];
@@ -69,8 +69,8 @@ try {
   await evaluate(`document.querySelector(".card .go").scrollIntoView({block:"nearest"});window.__boardScroll=scrollY;window.__frames=[];window.__morphs=[];window.__record=true;
     const R=r=>[r.x,r.y,r.width,r.height];
     function sample(){if(!__record)return;const stage=document.querySelector('#stage'),bar=document.querySelector('#panel'),m=document.querySelector('.morph');
-      if(m){const i=m.querySelector('img');__morphs.push({r:R(m.getBoundingClientRect()),fit:getComputedStyle(i).objectFit,ratio:i.naturalWidth/i.naturalHeight,src:i.getAttribute('src'),stage:R(stage.getBoundingClientRect()),deco:getComputedStyle(bar).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,title:getComputedStyle(document.querySelector('#wsTitle')).opacity});}
-      if(!document.querySelector('#focusView').hidden&&stage.offsetWidth&&getComputedStyle(bar).opacity==='1'&&getComputedStyle(bar).translate==='none')__frames.push([...R(stage.getBoundingClientRect()),...R(bar.getBoundingClientRect()).slice(0,2)]);
+      if(m){const i=m.querySelector('img');__morphs.push({r:R(m.getBoundingClientRect()),fit:getComputedStyle(i).objectFit,ratio:i.naturalWidth/i.naturalHeight,src:i.getAttribute('src'),stage:R(stage.getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(bar).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,title:getComputedStyle(document.querySelector('#wsTitle')).opacity});}
+      if(!document.querySelector('#focusView').hidden&&stage.offsetWidth&&getComputedStyle(document.querySelector('#zoomCtl')).opacity==='1'&&getComputedStyle(bar).translate==='none')__frames.push([...R(stage.getBoundingClientRect()),...R(bar.getBoundingClientRect()).slice(0,2)]);
       requestAnimationFrame(sample)}requestAnimationFrame(sample)`);
   const cardRect = await evaluate(`(()=>{const c=document.querySelector('.card[data-i="0"] .cstage'),r=c.getBoundingClientRect(),i=c.querySelector('img');return {r:[r.x,r.y,r.width,r.height],src:i.src,ratio:i.naturalWidth/i.naturalHeight}})()`);
   await send("Fetch.enable", { patterns: [{ urlPattern: "*/*.png?*", requestStage: "Response" }] });
@@ -91,15 +91,12 @@ try {
   assert(entry.every(f => f.fit === "cover" && Math.abs(f.r[2] / f.r[3] / cardRect.ratio - 1) < .01), "모프 중 그림 비율 유지");
   console.log(`통과 ${++checked}: 카드 틀이 캔버스 틀로 이어져 모프(${entry.length}프레임, 그림 늘림 없음)`);
   assert(entry.filter(f => f.deco === "0").length > 3, "모프 초반에는 장식이 없다"); console.log(`통과 ${++checked}: 장식은 모프 뒤에 들어옴`);
-  // 헤더도 패널과 한 묶음이다(D-153 ⑧) — push 가 도는 동안 비치지 않고, 한 번 들어오면 다시 사라지지 않는다
-  const heads = entry.map(f => [Number(f.head), Number(f.title)]);
-  const rises = heads.every(([b, t], i) => !i || (b >= heads[i - 1][0] - .001 && t >= heads[i - 1][1] - .001));
-  assert(entry.filter(f => f.deco === "0").every(f => f.head === "0" && f.title === "0") && heads.at(-1).every(v => v === 1) && rises,
-    `헤더가 패널과 함께 모프 뒤에 들어옴 ${JSON.stringify(heads.map(h => h.map(v => v.toFixed(2)).join("/")))}`);
-  console.log(`통과 ${++checked}: 헤더(뒤로 · 이름)는 패널과 함께 모프 뒤에 들어옴`);
+  assert(entry.every(f => f.plate === "1/1"), `넓은 창 왼쪽 판은 모프 내내 보인다 ${[...new Set(entry.map(f => f.plate))]}`); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 들어갈 때 꺼지지 않음`);
+  assert(entry.every(f => f.head === "1" && f.title === "1"), `넓은 창 뒤로 · 이름은 목록과 함께 곧바로 ${[...new Set(entry.map(f => f.head + "/" + f.title))]}`);
+  console.log(`통과 ${++checked}: 넓은 창 뒤로 · 이름은 장식을 기다리지 않음`);
   await check(`(()=>{const m=document.querySelector('.morph');return m&&m.querySelector('img').src===${JSON.stringify(cardRect.src)}&&getComputedStyle(document.querySelector('#stage')).visibility==='hidden'})()`, "첫 프레임 전에는 카드 그림이 캔버스 자리의 자리 표시");
-  await check(`[...document.querySelectorAll('#resizeScene input,#panel button')].every(b=>b.disabled) && !document.querySelector('#back').disabled`, "준비 중 조작 도구만 비활성화하고 출구 유지");
-  await click("#stage"); await click("#pnSum"); await evaluate(`document.querySelector('#pnPick [data-sel="narrow"]').click()`); await key("+");
+  await check(`[...document.querySelectorAll('#resizeScene input,#panel button,#zoomCtl button')].every(b=>b.disabled) && !document.querySelector('#back').disabled`, "준비 중 조작 도구만 비활성화하고 출구 유지");
+  await click("#stage"); await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').click()`); await key("+");
   await check(`__requests.length===0`, "준비 중 터치와 크기 변경 전송 차단");
   const loadingShot = await send("Page.captureScreenshot", { format: "png" });
   await writeFile(join(tmpdir(), "prevue-workspace-loading.png"), Buffer.from(loadingShot.data, "base64"));
@@ -111,7 +108,7 @@ try {
   const fade = await evaluate(tokenValue("animation-duration", "--duration-short3"));
   assert(parseFloat(fade) > 0, `--duration-short3 를 읽지 못했다: ${fade}`);
   await check(`__transitions.length>0 && __transitions.every(t=>!t.hero && t.workspace && t.duration===${JSON.stringify(fade)})`, "이미지 Hero 없이 바탕은 --duration-short3 페이드");
-  const point = await evaluate(`fetch('/viewer/catchup',{method:'POST'}).then(r=>r.json()).then(d=>fetch(d.treeUrl)).then(r=>r.json()).then(d=>{const ns=[];const walk=xs=>xs.forEach(n=>{if(n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52)ns.push(n);walk(n.children||[])});walk(d.composeViewInfo);const n=ns.sort((a,b)=>a.bounds[0]-b.bounds[0])[1].bounds,img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})`);
+  const point = await evaluate(`fetch('/viewer/catchup',{method:'POST'}).then(r=>r.json()).then(d=>fetch(d.treeUrl)).then(r=>r.json()).then(d=>{const ns=[];const walk=xs=>xs.forEach(n=>{if(n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57)ns.push(n);walk(n.children||[])});walk(d.composeViewInfo);const n=ns.sort((a,b)=>a.bounds[0]-b.bounds[0])[1].bounds,img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})`);
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
   await pause(650);
   const caught = await post("/viewer/catchup");
@@ -119,18 +116,19 @@ try {
   let cards = 0;
   const walk = xs => xs.forEach(n => { if (n.name === "DrinkCard") cards++; walk(n.children || []); }); walk(tree.composeViewInfo);
   assert.equal(cards, 3, "준비 완료 뒤 실제 터치가 필터를 바꾼다"); console.log(`통과 ${++checked}: 준비 완료 뒤 실제 필터 터치`);
-  await post("/viewer/resize", { size: "narrow" }); await ready();
+  await post("/viewer/resize", { size: "320x640" }); await until(`__store.st.focus.size?.key==='320x640'`); await ready(); await untilStageStill(evaluate);
   await until(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, 3000);
   await check(`__vp===Math.round(document.querySelector('#shot').offsetWidth*devicePixelRatio)`, "크기를 바꾼 뒤 스트림 폭은 멈춘 캔버스 폭으로 알린다");
-  await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(b).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
+  await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(b).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
   await exit(); await pause(1000);
   await evaluate(`__outRec=false`);
   const out = await evaluate(`({out:__out,stage:__stageAt,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect())})`);
   const flying = out.out.filter(f => f.m);
   const firstFly = out.out.findIndex(f => f.m);
-  assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2 && Number(f.head) < .2), "장식 · 헤더가 틀보다 먼저 물러남");
+  assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2), "장식이 틀보다 먼저 물러남");
   assert(flying.length > 5 && near(flying[0].m, out.out[firstFly - 1].st, 1.5) && near(flying.at(-1).m, out.card), `캔버스 틀이 카드 틀로 줄어듦 ${flying.length} ${flying[0]?.m} ${out.out[firstFly - 1]?.st} ${flying.at(-1)?.m} ${out.card}`);
   console.log(`통과 ${++checked}: 장식이 먼저 물러나고 틀이 카드로 줄어듦`);
+  assert(out.out.filter(f => f.ws).every(f => f.plate === "1/1"), "넓은 창 왼쪽 판은 나갈 때도 보인다"); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 나갈 때 꺼지지 않음`);
   await check(`!document.querySelector('.card[data-i="0"].returned') && !document.querySelector('.morph') && getComputedStyle(document.querySelector('.card[data-i="0"] .cstage')).visibility==='visible' && Math.abs(scrollY-__boardScroll)<2 && __store.st.focus===null`, "화면 안 카드로는 링 없이 모프만 하고 보드·스크롤 유지");
   await check(`__transitions.every(t=>!t.hero && t.duration===${JSON.stringify(fade)}) && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
   // 에이전트가 CLI로 켠 카드가 화면 밖이면 날아갈 곳이 안 보인다 — 페이드와 링으로 대신한다.
@@ -145,22 +143,22 @@ try {
   const tuckRun = async () => {
     await evaluate(`window.__tuck=[];window.__ring=false;window.__tuckRec=true;requestAnimationFrame(function f(){if(!__tuckRec)return;__ring||=!!document.querySelector('.card[data-i="0"].returned');const m=document.querySelector('.morph'),g=document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead'),h=g.getBoundingClientRect();
       if(m){const r=m.getBoundingClientRect(),k=/transparent (-?[\\d.]+)px, rgb\\(0, 0, 0\\) (-?[\\d.]+)px/.exec(m.style.maskImage);__tuck.push({hide:r.y+(k?Number(k[1]):0),clear:r.y+(k?Number(k[2]):0),masked:!!m.style.maskImage,fade:h.top+h.height*parseFloat(getComputedStyle(g).getPropertyValue('--fade'))/100,head:h.bottom,
-        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--bar-h'))+.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
+        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))+.5&&g.closest('.group').getBoundingClientRect().top<h.top-.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
     await exit(); await pause(1000);
     await evaluate(`__tuckRec=false`);
     return evaluate(`({f:__tuck,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect()),ring:__ring})`);
   };
   const enter0 = async () => { await post("/focus", { index: 0, interactive: true }); await ready(); await pause(600); };
-  const barH = await evaluate(`parseFloat(getComputedStyle(document.body).getPropertyValue('--bar-h'))`);
+  const barH = await evaluate(`parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))`);
   await evaluate(`scrollBy(0,document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect().top-${barH}+120)`); await pause(200);
   await enter0();
   const tuck = await tuckRun();
-  assert(tuck.f.length > 5 && tuck.f.every(f => f.stuck) && !tuck.f[0].masked && tuck.f.some(f => f.masked) && tuck.f.every(f => f.hide >= f.fade - .5 && f.clear >= f.head - .5) && near(tuck.f.at(-1).r, tuck.card),
+  assert(tuck.f.length > 5 && tuck.f.every(f => f.stuck) && (!tuck.f[0].masked || tuck.f[0].r[1] < tuck.f[0].head) && tuck.f.some(f => f.masked) && tuck.f.every(f => f.hide >= f.fade - .5 && f.clear >= f.head - .5) && near(tuck.f.at(-1).r, tuck.card),
     `머리 밑 카드로 돌아오는 틀이 머리 밑으로 들어감 ${JSON.stringify(tuck.f.map(f => [Math.round(f.hide), Math.round(f.clear), Math.round(f.fade), Math.round(f.head)]))}`);
   console.log(`통과 ${++checked}: 머리 밑 카드로 돌아오는 틀은 묶음 머리 밑으로 들어감(${tuck.f.length}프레임)`);
   // 머리가 붙지 않았으면 틀을 가리지 않는다
   await evaluate(`scrollTo(0,0)`); await pause(200);
-  assert(!(await evaluate(`document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead').getBoundingClientRect().top<=${barH}+.5`)), "맨 위에서는 묶음 머리가 붙지 않는다");
+  assert(!(await evaluate(`(g=>{const h=g.querySelector('.ghead').getBoundingClientRect();return h.top<=${barH}+.5&&g.getBoundingClientRect().top<h.top-.5})(document.querySelector('.card[data-i="0"]').closest('.group'))`)), "맨 위에서는 묶음 머리가 붙지 않는다");
   await enter0();
   const free = await tuckRun();
   assert(free.f.length > 5 && free.f.every(f => !f.masked) && !free.ring, `머리가 붙지 않은 복귀는 가리지 않음 ${free.f.length}`);
@@ -219,7 +217,7 @@ try {
   await evaluate(`__record=false`);
   await check(`__arrivals.length===__arrivalCount && __frames.length>5 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5)) && !document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !window.__lateHead`, "움직임 줄이기·View Transitions 미지원에서는 모프 없이 배치 고정, 헤더도 늦추지 않음");
   await exit();
-  await post("/focus", { index: 0, interactive: true, size: "narrow" });
+  await post("/focus", { index: 0, interactive: true, size: "320x640" });
   await send("Page.reload");
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
@@ -285,7 +283,7 @@ try {
     return evaluate(`__rad`);
   };
   const coverRadii = await evaluate(`${radii}(document.querySelector('#stage'))`), cardRadii = await evaluate(`${radii}(document.querySelector('.card[data-i="0"] .cstage'))`);
-  assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 12), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
+  assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 0), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
   // 각 모서리가 출발값에서 도착값까지 한 방향으로만 움직이고 끝 프레임이 도착값이다
   const along = (fs, from, to) => fs.length > 5 && fs[0].every((v, i) => Math.abs(v - from[i]) < 1) && fs.at(-1).every((v, i) => Math.abs(v - to[i]) < .5)
     && fs.every((f, n) => !n || f.every((v, i) => (v - fs[n - 1][i]) * Math.sign(to[i] - from[i]) > -.01));

@@ -27,6 +27,7 @@ import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.ChromeMark
 import prevue.application.domain.model.DeviceModel
+import prevue.application.domain.model.DeviceOrientation
 import prevue.application.domain.model.InsetEdges
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
@@ -141,8 +142,8 @@ internal abstract class InsetsRenderChecks {
                 assertTrue(adjusted.opened.ok, adjusted.opened.message?.text)
                 val session = session()
                 var native: Insets? = null
+                val root = session.viewRoot()!!
                 session.onSession {
-                    val root = session.viewRoot()!!
                     val layout = layout(root)!!
                     val probe = View(layout.context).apply {
                         setOnApplyWindowInsetsListener { _, delivered ->
@@ -175,7 +176,7 @@ internal abstract class InsetsRenderChecks {
     @Test fun `기기 PNG와 라이브 프레임에 그 기기의 바와 카메라를 굽고 크기는 화면 그대로다`() = runBlocking {
         val postures = listOf(
             ScreenSize.Device(DeviceModel.IPHONE_17), ScreenSize.Device(DeviceModel.IPHONE_DUO), ScreenSize.Device(DeviceModel.PIXEL_9),
-            ScreenSize.Device(DeviceModel.GALAXY_Z_FLIP8, folded = true), ScreenSize.Device(DeviceModel.GALAXY_S26, landscape = true),
+            ScreenSize.Device(DeviceModel.GALAXY_Z_FLIP8, folded = true), ScreenSize.Device(DeviceModel.GALAXY_S26, orientation = DeviceOrientation.LANDSCAPE_LEFT),
         )
         for (device in postures) {
             val chrome = DeviceChrome.of(device)
@@ -313,8 +314,8 @@ internal abstract class InsetsRenderChecks {
         val handle = engine.open(preview, interactive = true, ownLoader = false)
         assertTrue(handle.opened.ok, handle.opened.message?.text)
         val session = session()
+        val root = session.viewRoot()!!
         session.onSession {
-            val root = session.viewRoot()!!
             assertTrue(root.viewRootImpl != null)
             assertFalse(root.parent is View)
             assertTrue(layout(root) != null)
@@ -327,8 +328,9 @@ internal abstract class InsetsRenderChecks {
         val handle = engine.open(card.applyTo(preview), interactive = true, ownLoader = false)
         assertTrue(handle.opened.ok)
         val session = session()
+        val root = session.viewRoot()!!
         session.onSession {
-            val empty = android.widget.FrameLayout(session.viewRoot()!!.context)
+            val empty = android.widget.FrameLayout(root.context)
             assertThrows<IllegalStateException> { LayoutlibInsets.apply(empty, AppInsets.NONE) }
         }
         handle.close()
@@ -457,7 +459,8 @@ internal abstract class InsetsRenderChecks {
             }
             else if (v is ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
         }
-        session.onSession { visit(session.viewRoot()!!) }
+        val root = session.viewRoot()!!
+        session.onSession { visit(root) }
         assertTrue(result.isNotEmpty())
         return result
     }

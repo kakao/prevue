@@ -1,7 +1,10 @@
 package com.example.pearl.feature.pearl
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,10 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.pearl.core.designsystem.PearlColors
 import com.example.pearl.core.designsystem.PearlTheme
@@ -58,6 +63,11 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+internal const val CardDamping = 0.95f
+internal const val CardStiffness = 380f
+internal const val CardFadeMs = 300
+
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DrinkFilterScreen(
     drinks: List<Drink> = menu.take(20),
@@ -76,6 +86,7 @@ fun DrinkFilterScreen(
                 FilterChip(if (k == null) stringResource(R.string.pearl_all) else stringResource(k.label), selected = kind == k) { kind = k }
             }
         }
+        LookaheadScope {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -87,7 +98,8 @@ fun DrinkFilterScreen(
                 val ring by animateColorAsState(if (drink.id == selected?.id) drink.colors.card else Color.Transparent, tween(200), label = "ring")
                 Box(
                     Modifier
-                        .animateItem(fadeInSpec = tween(350), placementSpec = tween(450, easing = FastOutSlowInEasing), fadeOutSpec = tween(250))
+                        .animateItem(fadeInSpec = tween(CardFadeMs), placementSpec = spring(CardDamping, CardStiffness, IntOffset.VisibilityThreshold), fadeOutSpec = tween(CardFadeMs / 2))
+                        .animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> spring(CardDamping, CardStiffness) })
                         .clip(RoundedCornerShape(19.dp))
                         .background(ring)
                         .padding(3.dp),
@@ -95,6 +107,7 @@ fun DrinkFilterScreen(
                     DrinkCard(drink, ambient = ambient, onClick = { onSelect(drink) })
                 }
             }
+        }
         }
     }
 }

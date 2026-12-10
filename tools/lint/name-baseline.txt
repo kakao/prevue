@@ -82,7 +82,6 @@ plugin/daemon/daemon/src/test/kotlin/prevue/application/service/AgentActionsTest
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/BoardAsideFillTest.kt  name/meaningless  4
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/BoardCancellationTest.kt  name/meaningless  3
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/DeviceInsetDeliveryTest.kt  name/meaningless  3
-plugin/daemon/daemon/src/test/kotlin/prevue/application/service/DrawPosturesTest.kt  name/meaningless  3
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/EngineAccessRuleTest.kt  name/meaningless  1
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/EngineTest.kt  name/meaningless  6
 plugin/daemon/daemon/src/test/kotlin/prevue/application/service/GalleryKeeperTest.kt  name/meaningless  1
@@ -194,7 +193,7 @@ plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/Render
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/RenderThreadWatch.kt  name/meaningless  1
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/RenderVerdict.kt  name/meaningless  8
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/ResourceOverlay.kt  name/meaningless  17
-plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/RippleCalmer.kt  name/meaningless  4
+plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/RippleCalmer.kt  name/meaningless  3
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/SemanticsTree.kt  name/meaningless  14
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/SessionDisposal.kt  name/meaningless  2
 plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/render/SharedLoaders.kt  name/meaningless  2

@@ -4,6 +4,7 @@ import prevue.infrastructure.bindings.SystemClocks
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import prevue.daemon.fake.LaneSpy
 
-/** 인코딩을 틱과 뗀 뒤에도 지켜야 할 셋 — 보이는 폭으로 줄이기, 멈춘 그림은 원래 크기 PNG, 그림이 뒤로 가지 않기. 장부는 부르는 쪽 하나가 쥔다. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Timeout(20)
 class FrameEncoderTest {
@@ -106,6 +106,46 @@ class FrameEncoderTest {
             enc.reset()
             settle()
             assertTrue(parts.isEmpty(), "끈 뒤에 ${parts.size}장이 나갔다")
+        }
+    }
+
+    @Test fun `어두운 그라데이션 JPEG의 8px 블록 경계 단차가 낮게 유지된다`() = runTest {
+        val rig = Rig(this)
+        val width = 320
+        val height = 320
+        val grad = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB).apply {
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    val ratio = (x + y).toDouble() / (width + height)
+                    val red = (14 + ratio * 54).toInt()
+                    val green = (12 + ratio * 30).toInt()
+                    val blue = (22 + ratio * 106).toInt()
+                    setRGB(x, y, (0xff shl 24) or (red shl 16) or (green shl 8) or blue)
+                }
+            }
+        }
+        with(rig) {
+            enc.submit(grad, png = false, width = null)
+            settle()
+            val part = parts.single()
+            assertEquals("image/jpeg", part.type)
+            val decoded = ImageIO.read(ByteArrayInputStream(part.bytes))
+            var boundarySum = 0L
+            var interiorSum = 0L
+            var boundaryCount = 0
+            var interiorCount = 0
+            for (y in 0 until height) {
+                for (x in 1 until width) {
+                    val cur = decoded.getRGB(x, y)
+                    val prev = decoded.getRGB(x - 1, y)
+                    val step = abs(((cur shr 16) and 0xff) - ((prev shr 16) and 0xff)) +
+                        abs(((cur shr 8) and 0xff) - ((prev shr 8) and 0xff)) +
+                        abs((cur and 0xff) - (prev and 0xff))
+                    if (x % 8 == 0) { boundarySum += step; boundaryCount++ } else { interiorSum += step; interiorCount++ }
+                }
+            }
+            val blockRatio = (boundarySum.toDouble() / boundaryCount) / (interiorSum.toDouble() / interiorCount)
+            assertTrue(blockRatio < 5.0, "8px 블록 경계 단차 비율이 높다: $blockRatio")
         }
     }
 }

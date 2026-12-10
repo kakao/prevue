@@ -1,59 +1,111 @@
 // src/runtime/capsule.ts
-var e = {
+var e = "", t = "", n = "", r = null, i = [], a = 0, o = 5, s = 2500, c = {
 	error: "",
 	log: "",
-	once: null
-}, t = "", n, r = /* @__PURE__ */ new Set();
-function i(t) {
-	if (!Object.keys(t).every((n) => e[n] === t[n])) {
-		e = {
-			...e,
-			...t
-		};
-		for (let e of r) e();
-	}
+	once: null,
+	toasts: []
+}, l = /* @__PURE__ */ new Set();
+function u() {
+	let a = [];
+	r && a.push({
+		id: "once",
+		kind: "once",
+		text: r.text
+	}), e.trim() && e !== t && a.push({
+		id: "error",
+		kind: "error",
+		text: e
+	}), n.trim() && a.push({
+		id: "summary",
+		kind: "summary",
+		text: n
+	});
+	for (let e of i) a.push({
+		id: e.id,
+		kind: "flash",
+		text: e.text
+	});
+	return a;
 }
-var a = () => e;
-function o(e) {
-	return r.add(e), () => r.delete(e);
+function d() {
+	let a = i.length ? i[i.length - 1].text : n;
+	c = {
+		error: e === t ? "" : e,
+		log: a,
+		once: r,
+		toasts: u()
+	};
+	for (let e of l) e();
 }
-var s = /* @__PURE__ */ new Set(), c = (e) => {
-	if (s.has(e)) return !0;
+var f = () => c;
+function p(e) {
+	return l.add(e), () => l.delete(e);
+}
+var m = /* @__PURE__ */ new Set(), h = (e) => {
+	if (m.has(e)) return !0;
 	try {
-		if (localStorage.getItem(e)) return s.add(e), !0;
+		if (localStorage.getItem(e)) return m.add(e), !0;
 	} catch {}
 	return !1;
 };
-function l(t, n) {
-	if (c(t)) return;
-	let r = n();
-	e.once && e.once.key === t && e.once.text === r || i({ once: {
-		key: t,
-		text: r
-	} });
+function g(e, t) {
+	if (h(e)) return;
+	let n = t();
+	r && r.key === e && r.text === n || (r = {
+		key: e,
+		text: n
+	}, d());
 }
-function u(t) {
-	e.once && e.once.key === t && i({ once: null });
+function _(e) {
+	r && r.key === e && (r = null, d());
 }
-function d() {
-	if (e.once) {
-		s.add(e.once.key);
+function v() {
+	if (r) {
+		m.add(r.key);
 		try {
-			localStorage.setItem(e.once.key, "1");
+			localStorage.setItem(r.key, "1");
 		} catch {}
-		i({ once: null });
+		r = null, d();
 	}
 }
-function f(e, t) {
-	i({ error: t === "error" ? e : "" });
+function y(n, r) {
+	let i = r === "error" ? n : "";
+	i !== e && (e = i, i ? i !== t && (t = "") : t = "", d());
 }
-function p(e) {
-	clearTimeout(n), i({ log: e }), n = setTimeout(() => i({ log: t }), 2500);
+function b(e) {
+	let t = `flash-${++a}`, n = setTimeout(() => S(t), s);
+	if (i = [...i, {
+		id: t,
+		text: e,
+		timer: n
+	}], i.length > o) {
+		let [e, ...t] = i;
+		clearTimeout(e.timer), i = t;
+	}
+	d();
 }
-function m(e) {
-	t = e, i({ log: e });
+function x(e) {
+	n !== e && (n = e, d());
 }
-function h(t) {
-	t ? f(t, "error") : e.error && f("");
+function S(r) {
+	if (r === "once") {
+		v();
+		return;
+	}
+	if (r === "error") {
+		if (!e || t === e) return;
+		t = e, d();
+		return;
+	}
+	if (r === "summary") {
+		if (!n) return;
+		n = "", d();
+		return;
+	}
+	let a = i.findIndex((e) => e.id === r);
+	a !== -1 && (clearTimeout(i[a].timer), i = [...i.slice(0, a), ...i.slice(a + 1)], d());
 }
-export { a as capsuleContent, d as dismissOnce, p as flash, u as hideOnce, h as renderError, f as setStatus, m as setSummary, l as showOnce, o as subscribeCapsule };
+function C(t) {
+	t ? y(t, "error") : e && y("");
+}
+export { f as capsuleContent, v as dismissOnce, S as dismissToast, b as flash, _ as hideOnce, C as renderError, y as setStatus, x as setSummary, g as showOnce, p as subscribeCapsule };

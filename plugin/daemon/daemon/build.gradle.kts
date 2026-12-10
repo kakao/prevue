@@ -102,6 +102,7 @@ tasks.test {
     }
     // 계약(src/test/contract/*.json)을 다시 쓴다. 의도한 변화일 때만 — diff 가 커밋에 실린다.
     systemProperty("prevue.contract.update", providers.gradleProperty("contractUpdate").getOrElse("false"))
+    inputs.dir(layout.projectDirectory.dir("src/test/contract")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contract")
 }
 
 // 기기 스펙의 원 측정 읽음(Android 의 px 인셋 · iOS 사이트의 safe area 크기)을 테스트 표로 옮긴다 — 데몬 본체는 쓰지 않고 검산(DeviceSpecTest)만 읽는다.

@@ -1,23 +1,22 @@
-import { DEVICES } from "./devices";
 import { P, springOf } from "../scene/calc";
 import { dropDraft, installDock, menuOpen, orientationOpen, outside, paintPick, setOpen, setOrientationOpen } from "../scene/dock";
-import { animate, fit, go, relayout, resolve, setFrame, snapTo, tick, wake } from "../scene/engine";
+import { animate, fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
 import { createState } from "../scene/state";
 import type { ResizeScene, SceneHooks } from "../scene/types";
 
 export type { Axis, DockView, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
 export { DOCK_START, DP_MAX, DP_MIN, silhouette, slAt, stepOf } from "../scene/calc";
 export { itemName } from "../scene/dock";
+export { JUMPS } from "../scene/state";
 
 export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeScene {
   const S = createState(root, hooks);
   const dock = installDock(S);
   const onOutside = (e: PointerEvent) => outside(S, e);
   return {
-    devices: new Set(Object.keys(DEVICES)),
     dock,
-    setOriginal(w,h,img) {
-      Object.assign(S.ORIGINAL,{w,h,img});
+    setOriginal(w,h,img,known) {
+      Object.assign(S.ORIGINAL,{w,h,img}); S.originalKnown = known;
       if (S.target?.sel === "original") Object.assign(S.target,{w,h});
       if (S.cur) paintPick(S);
       if (S.cur?.sel === "original") {
@@ -39,23 +38,29 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
         else if (!S.tr) { S.layer.old.r = img; }
       }
     },
-    update(st, instant = false) {
+    update(st, instant = false, inPlace = false) {
       S.target = st;
-      if (S.draft && !S.dragging && !S.keyTimer && Math.round(st.w) === S.draft.w && Math.round(st.h) === S.draft.h) S.draft = null;
-      if (!S.cur || instant) snapTo(S, st.sel); else go(S, st.sel);
+      S.below = sceneBelow(root);
+      const to = (S.draft || inPlace) && S.cur && !instant && S.cur.kind !== "device" && !S.tr && !S.rig.on && !S.spin.on ? resolve(S, st.sel) : null;
+      const following = !!to && to.kind !== "device";
+      if (following && S.draft) { S.cur = to; paintPick(S); }
+      else if (following) follow(S, to);
+      if (S.draft && !S.dragging && !S.grip && Math.round(st.w) === S.draft.w && Math.round(st.h) === S.draft.h) dropDraft(S);
+      if (!following) { if (!S.cur || instant) snapTo(S, st.sel); else go(S, st.sel); }
       if (instant) { S.clock.t = performance.now(); tick(S); }
       if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts));
     },
     enable(on) {
       S.enabled = on; S.root.hidden = !on;
       if (on) addEventListener("pointerdown", onOutside, true);
-      if (!on) { S.dock.set({ posture: false }); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
+      if (!on) { S.dock.set({ posture: false, sliders: false, atOriginal: false }); document.body.classList.remove("size-sliders"); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
       if (!on) S.roomSize = "";
-      if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); S.slFocus=false; }
+      if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); }
       else if (!S.raf) S.raf=requestAnimationFrame((ts: number) => animate(S, ts));
     },
     relayout: (force?: boolean) => relayout(S, force),
     moving: () => !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft,
+    drafting: () => !!S.draft,
     clearImages() { S.images.clear(); },
     closeMenu() {
       if (orientationOpen(S)) { setOrientationOpen(S, false); return true; }

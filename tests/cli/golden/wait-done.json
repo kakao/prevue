@@ -1,0 +1,27 @@
+{
+  "exit": 0,
+  "stdout": {
+    "ok": true,
+    "outcome": "BoardDone",
+    "exitCode": 0,
+    "complete": true,
+    "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
+    "tab": "<repo>/app/src/main/kotlin/demo/Cards.kt",
+    "cards": [
+      {
+        "index": 0,
+        "name": "Card0",
+        "ok": true,
+        "image": "<repo>/out/Card0-0.png",
+        "changed": false
+      },
+      {
+        "index": 1,
+        "name": "Card1",
+        "ok": true,
+        "image": "<repo>/out/Card1-0.png",
+        "changed": false
+      }
+    ]
+  }
+}

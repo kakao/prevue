@@ -41,20 +41,22 @@ gh pr list --base main --head develop --state open --json number,url
 | `D` > `M`, PR이 없다 | 3단계의 PR 열기부터 |
 | `D` = `M` | 2. 새 릴리즈 |
 
-이어 가는 경우(`D` > `M`)는 2단계에서 이미 승인받은 버전이라 다시 묻지 않는다. 단, 그 사이 `[Unreleased]`에 새 항목이 들어왔으면 이 버전의 절로 옮길지 **한 번** 묻는다 — 옮기면 그 항목도 `release-notes.md`의 멘션 점검과 "이어 가는 릴리즈에 늦게 들어온 줄"(어느 절에 넣고 요약을 고치나)을 거치고, 그 커밋을 develop에 밀고(3단계와 같은 방식) 이어 간다.
+이어 가는 경우(`D` > `M`)는 2단계에서 이미 승인받은 버전이라 다시 묻지 않는다. 단, 그 사이 원문(아래 2단계)이나 `[Unreleased]`에 새 항목이 들어왔으면 이 버전의 절로 옮길지 **한 번** 묻는다 — 옮기면 그 항목도 `release-notes.md`의 멘션 점검과 "이어 가는 릴리즈에 늦게 들어온 줄"(어느 절에 넣고 요약을 고치나)을 거치고, 그 커밋을 develop에 밀고(3단계와 같은 방식) 이어 간다.
 
 ## 2. 새 릴리즈 — 확인 한 번
 
-실을 것이 없으면 멈춘다: `git log --oneline origin/main..origin/develop`이 비었거나 `CHANGELOG.md`의 `## [Unreleased]` 아래에 `- ` 줄이 없다.
+**원문.** 릴리즈 노트의 원문은 세션 규칙이 주는 곳이다 — 작업 PR은 `CHANGELOG.md`를 적지 않는다(`dev-skills-src/release-notes.md`). 세션 규칙이 원문을 주지 않으면 `CHANGELOG.md`의 `## [Unreleased]`가 원문이다. 원문이 따로 있어도 `[Unreleased]`에 남은 `- ` 줄은 정리에서 합친다.
 
-**버전.** 인자가 있으면 그것. 없으면 `[Unreleased]`를 읽고 제안한다 — 새 기능·동작 변화가 하나라도 있으면 마이너(`0.10.0 → 0.11.0`), 고친 것뿐이면 패치(`0.10.0 → 0.10.1`). 메이저는 사람이 적을 때만 올린다. `M`보다 높아야 하고 `v<버전>` 태그가 없어야 한다 — 머지(=배포) 전에 이것을 보는 곳은 여기뿐이다.
+실을 것이 없으면 멈춘다: `git log --oneline origin/main..origin/develop`이 비었거나, 원문과 `[Unreleased]` 어디에도 `- ` 줄이 없다.
 
-**CHANGELOG 정리.** `dev-skills-src/release-notes.md`의 "릴리즈 정리"대로 한다 — **외부 기여자 · 제보자 멘션 점검**과 **판의 모양**(히어로 그림 · 요약 문단 · 주제별 절)까지. 이 절이 그대로 GitHub Release 본문이 되므로 여기서 빠지면 끝이다. 아직 파일에 쓰지 않는다.
+**버전.** 인자가 있으면 그것. 없으면 원문(과 `[Unreleased]`에 남은 줄)을 읽고 제안한다 — 새 기능·동작 변화가 하나라도 있으면 마이너(`0.10.0 → 0.11.0`), 고친 것뿐이면 패치(`0.10.0 → 0.10.1`). 메이저는 사람이 적을 때만 올린다. `M`보다 높아야 하고 `v<버전>` 태그가 없어야 한다 — 머지(=배포) 전에 이것을 보는 곳은 여기뿐이다.
+
+**CHANGELOG 정리.** 원문을 출발점으로 `dev-skills-src/release-notes.md`의 "릴리즈 정리"대로 한다 — **외부 기여자 · 제보자 멘션 점검**과 **판의 모양**(히어로 그림 · 요약 문단 · 주제별 절)까지. 이 절이 그대로 GitHub Release 본문이 되므로 여기서 빠지면 끝이다. 아직 파일에 쓰지 않는다.
 히어로 그림은 `git cat-file -e origin/develop:assets/release-<버전>.png`로 있는지만 본다 — 없으면 그림 없이 가고, 확인 화면에 그렇다고 한 줄 적는다.
 
 **실린 작업.** `git log --first-parent --format='%s' v$M..origin/develop` — squash 커밋 제목의 `(#N)`이 PR이다. 확인 화면의 "실리는 PR"이 된다.
 
-**스킬 평가.** `git diff --name-only v$M origin/develop -- skills-src plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py`가 비어 있지 않으면 스킬 · 도움말이 바뀐 판이다 — 3단계에서 **PR을 연 뒤 CI와 나란히 두 스킬 평가를 돌린다.** 평가는 모델 호출이라 CI에 없다 — 배포 전에 여기서 한 번 잰다. 확인 화면에 한 줄로 싣고, 사용자가 빼라고 하면 뺀다. 바뀐 것이 없으면 평가를 돌리지 않는다 — 그래도 `스킬 평가` 상태는 3단계에서 올린다. main ruleset이 모든 릴리즈 PR에 `CI result`와 `스킬 평가` 둘 다를 요구한다.
+**스킬 평가.** `git diff --name-only v$M origin/develop -- skills-src plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/cli/prevue_mcp.py plugin/cli/prevue_envelope.py plugin/bin/prevue-mcp`가 비어 있지 않으면 스킬 · 도움말이 바뀐 판이다 — 3단계에서 **PR을 연 뒤 CI와 나란히 두 스킬 평가를 돌린다.** 평가는 모델 호출이라 CI에 없다 — 배포 전에 여기서 한 번 잰다. 확인 화면에 한 줄로 싣고, 사용자가 빼라고 하면 뺀다. 바뀐 것이 없으면 평가를 돌리지 않는다 — 그래도 `스킬 평가` 상태는 3단계에서 올린다. main ruleset이 모든 릴리즈 PR에 `CI result`와 `스킬 평가` 둘 다를 요구한다.
 
 이것을 한 화면으로 보이고 승인을 받는다.
 
@@ -67,7 +69,7 @@ gh pr list --base main --head develop --state open --json number,url
 ### Fixes — …
 ── 외부 기여 ──  @Dwite #29 수정 · @sergei-lapin #30 제보 · #31 수정 (정리본에 멘션함) | 없음
 ── 실리는 PR ──  #44 … · #45 … · #47 …
-── 스킬 평가 ──  스킬 · 도움말이 바뀌었다(skills-src 3 · cli/help 1) → PR을 연 뒤 CI와 나란히 Claude · Codex 평가를 돌린다(Claude 약 $4 · 5~10분, 빼려면 말씀)
+── 스킬 평가 ──  스킬 · 도움말이 바뀌었다(skills-src 3 · cli/help 1) → PR을 연 뒤 CI와 나란히 Claude · Codex 평가를 돌린다(MCP 켬 · 끔 두 길이라 Claude 약 $8 · 10~20분, 빼려면 말씀)
 진행할까요? 버전 커밋 → develop에 밀고 PR → CI ∥ 스킬 평가 → 모두 초록이면 main 머지(배포) → 태그 · Release 순서로 끝까지 갑니다.
 ```
 
@@ -99,10 +101,10 @@ H=$(gh pr view <N> --json headRefOid -q .headRefOid)     # 평가할 커밋 — 
 R=kakao/prevue
 st() { gh api repos/$R/statuses/$H -f context="스킬 평가" -f state="$1" -f description="$2"; }
 st pending "Claude · Codex 평가 중"
-sh tools/skill-eval.sh                       # Claude — tests/evals/cases
-python3 tools/skill-eval-codex.py            # Codex — tests/evals/cases + codex-cases. 터미널이 codex 를 감싸면 PREVUE_EVAL_CODEX 로 감싸지 않은 실행 파일을 준다
+sh tools/skill-eval.sh --mcp on; sh tools/skill-eval.sh --mcp off      # Claude — tests/evals/cases, 도구 길과 셸 대비책 길
+python3 tools/skill-eval-codex.py --mcp on && python3 tools/skill-eval-codex.py --mcp off   # Codex — + codex-cases(끔에서만). 설치 자리가 하나라 차례로. 터미널이 codex 를 감싸면 PREVUE_EVAL_CODEX 로 감싸지 않은 실행 파일을 준다
 python3 tools/skill-eval-codex.py --clean    # 끝나면 Codex 캐시에 둔 평가 플러그인을 지운다
-st success "Claude 6/6 · Codex 24/24"        # 결과대로 — 실패면 failure
+st success "Claude 켬 12/12 · 끔 12/12 · Codex 켬 36/36 · 끔 54/54"   # 결과대로 — 실패면 failure
 gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 채점기와 이유 · 비용>"
 ```
 
@@ -115,7 +117,7 @@ gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 
 **상태가 없는 head.** 평가 도중이나 실패 뒤 고침으로 PR head가 바뀌면(develop이 움직였다) 새 head에는 상태가 없다. 1단계 · 4단계 모두 같은 규칙이다:
 
 ```sh
-git diff --name-only <상태가 있는 앞 head> <새 head> -- skills-src plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py
+git diff --name-only <상태가 있는 앞 head> <새 head> -- skills-src plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/cli/prevue_mcp.py plugin/cli/prevue_envelope.py plugin/bin/prevue-mcp
 ```
 
 비었으면 앞 결과를 새 head에 그대로 올리고(설명 끝에 "· 앞 커밋 <짧은 sha> 결과"), 아니면 새 head에서 평가를 다시 돌린다. 앞 head는 PR 코멘트의 평가 결과나 `gh api repos/$R/commits/<sha>/status`로 찾는다.

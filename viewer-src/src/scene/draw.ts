@@ -299,6 +299,7 @@ export function drawRuler(S: Scene, now: number) {
     `M${f(xr - a)} ${f(T + a)}L${f(xr)} ${f(T)}L${f(xr + a)} ${f(T + a)}M${f(xr - a)} ${f(B - a)}L${f(xr)} ${f(B)}L${f(xr + a)} ${f(B - a)}`);
   S.RL.w.style.left = cx + "px"; S.RL.w.style.top = yr + "px";
   S.RL.h.style.left = xr + "px"; S.RL.h.style.top = M + "px";
+  S.RL.grip.style.left = R + g + "px"; S.RL.grip.style.top = B + g + "px";
 }
 
 function place(img: HTMLImageElement, spec: SceneImage | null, x: number, w: number, h: number, op: number, blur: number, y = 0) {

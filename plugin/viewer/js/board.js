@@ -71,7 +71,7 @@ var T = () => {};
 function E(e) {
 	T();
 	let t = () => {
-		let t = getComputedStyle(document.body), n = parseFloat(t.getPropertyValue("--bar-h")) + 8;
+		let t = getComputedStyle(document.body), n = parseFloat(t.getPropertyValue("--chrome-top")) + 8;
 		scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - n));
 	}, r = new ResizeObserver(() => requestAnimationFrame(t)), i = () => {
 		r.disconnect();
@@ -103,18 +103,18 @@ function O(e) {
 function k(e) {
 	let t = e && e.querySelector(".cstage");
 	if (!t) return null;
-	let n = t.getBoundingClientRect(), r = getComputedStyle(document.body), i = A(t)?.bottom ?? parseFloat(r.getPropertyValue("--bar-h"));
+	let n = t.getBoundingClientRect(), r = getComputedStyle(document.body), i = A(t)?.bottom ?? parseFloat(r.getPropertyValue("--chrome-top"));
 	return n.width && n.bottom > i && n.top < innerHeight && n.right > 0 && n.left < innerWidth ? t : null;
 }
 function A(e) {
-	let t = e && e.isConnected ? e.closest(".group")?.querySelector(".ghead") : null;
-	if (!t) return null;
-	let n = t.getBoundingClientRect(), r = getComputedStyle(t);
-	if (n.top > parseFloat(r.top) + .5) return null;
-	let i = parseFloat(r.getPropertyValue("--fade"));
+	let t = e && e.isConnected ? e.closest(".group") : null, n = t?.querySelector(".ghead");
+	if (!t || !n) return null;
+	let r = n.getBoundingClientRect(), i = getComputedStyle(n);
+	if (r.top > parseFloat(i.top) + .5 || t.getBoundingClientRect().top >= r.top - .5) return null;
+	let a = parseFloat(i.getPropertyValue("--fade"));
 	return {
-		top: n.top + n.height * (Number.isFinite(i) ? i / 100 : 1),
-		bottom: n.bottom
+		top: r.top + r.height * (Number.isFinite(a) ? a / 100 : 1),
+		bottom: r.bottom
 	};
 }
 var j;

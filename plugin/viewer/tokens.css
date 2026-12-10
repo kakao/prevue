@@ -155,6 +155,7 @@
   --type-label-small: var(--weight-medium) var(--size-12)/var(--leading-16) var(--font-sans);
   --type-code: var(--weight-regular) var(--size-13)/1.5 var(--font-mono);
   --type-code-small: var(--weight-regular) var(--size-12)/var(--leading-16) var(--font-mono);
+  --tracking-tight: -0.01em;
 
   --control-small: 24px;
   --control-medium: 28px;
@@ -174,6 +175,12 @@
   --elevation-4: 0 0 0 1px light-dark(#d4d4d400, var(--gray-25)), 0 24px 48px 0 light-dark(#0000003d, #000000);
   /* SVG처럼 box-shadow가 안 닿는 그림에 같은 높이를 준다. */
   --elevation-2-filter: drop-shadow(0 1px 1px light-dark(#0000001a, #00000066)) drop-shadow(0 3px 6px light-dark(#0000001f, #000000cc));
+  --material-blur: blur(16px) saturate(180%);
+  --material-panel: color-mix(in srgb, var(--surface) 62%, transparent);
+  --material-capsule: color-mix(in srgb, var(--surface) 70%, transparent);
+  --material-edge: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .1));
+  --material-menu: color-mix(in srgb, var(--surface-container) 88%, transparent);
+  --material-blur-thick: blur(20px) saturate(140%);
 
   --layer-notice-band: 9;
   --layer-morph: 14;
@@ -207,6 +214,7 @@
   --easing-accelerate: cubic-bezier(.3, 0, .6, .6);
   --easing-skeleton: steps(10, jump-none);
   --easing-loop: cubic-bezier(.6, 0, .2, 1);
+  --easing-drawer: cubic-bezier(.32, .72, 0, 1);
   /* 넘침 없는 임계 감쇠 스프링(ζ=1) — 떠 있는 카드가 자리와 높이를 한 덩어리로 옮긴다. cubic-bezier 로는 꼬리가 길게 끌리는 모양이 안 나와 linear() 로 적는다. */
   --easing-spring: linear(0, 0.056, 0.177, 0.316, 0.450, 0.567, 0.666, 0.745, 0.808, 0.856, 0.893, 0.921, 0.942, 0.958, 0.969, 0.978, 0.984, 0.988, 0.992, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 0.999, 0.999, 1);
   --motion-enter-scale: .96;
@@ -224,6 +232,9 @@
   --avatar-7: #00a2be;
   --avatar-8: #919191;
   --on-avatar: var(--gray-100);
+  /* 레일의 KMP 표식. Kotlin 브랜드 가이드가 로고를 다른 색 · 투명도로 바꾸지 못하게 해서
+     공식 단색판(kotlin_logos.zip, Kotlin Multiplatform/Secondary)의 검정 · 흰색만 쓴다(D-134). */
+  --art-kmp: light-dark(#000, #fff);
   /* 작업 공간의 기기 몸체. 실제 기기 색이라 라이트 · 다크가 같다. */
   --device-body: #1d1d1f;
   --device-camera: #050505;
@@ -248,24 +259,11 @@
   --inset-safe-band: .16;
 }
 
-/* 그림용 — 준비 화면 일러스트. 조각이 모이는 움직임만 두고 색은 크롬과 같은 무채색 역할에 잇는다(D-102). */
 :root {
   --art-shape-edge: var(--outline-variant);
   --art-panel: var(--surface-container);
-  --art-ink: var(--on-surface-variant);
-  --art-line: var(--outline-variant);
-  --art-solid-top: var(--surface-container);
-  --art-solid-bottom: var(--surface-container-high);
-  --art-solid-shade: var(--state-hover);
-  --art-shape-shadow: var(--state-hover);
   --art-outline-shade: var(--state-hover);
-  --art-floor: var(--state-hover);
-  --art-action-a: var(--surface-container-high); --art-action-b: var(--outline-variant);
-  --art-tag-a: var(--surface-container-high); --art-tag-b: var(--outline-variant);
-  --art-bg: var(--surface-container-high);
-  --art-fill-a: var(--outline-variant); --art-fill-b: var(--surface-container-high);
-  --art-accent: var(--outline); --art-dot: var(--outline); --art-pill: var(--outline-variant);
-  --art-tag-surface: var(--surface-container-high);
+  --art-shine: color-mix(in srgb, var(--art-panel) 80%, transparent);
 }
 
 [data-theme="light"] { color-scheme: light; }

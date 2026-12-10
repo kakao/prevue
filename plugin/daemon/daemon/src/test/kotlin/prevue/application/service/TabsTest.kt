@@ -26,7 +26,6 @@ import prevue.application.domain.model.WaitResult
 import prevue.application.domain.rule.StaleReasons
 import prevue.application.domain.rule.TabPolicy
 
-/** 뷰어 탭(D-54) — `show`는 탭을 열고 바꿔 끼우지 않는다 · 저장은 지금 보는 탭만 그린다 · 상한 10. */
 class TabsTest {
     private val fx = Fixture()
     private val uc = fx.graph()
@@ -97,7 +96,7 @@ class TabsTest {
         show(screen)
         assertEquals(epoch, ws.now.board!!.epoch, "되살린 보드가 아니라 새로 연 보드다")
         assertEquals(1, ws.now.board!!.focus, "보던 자리가 남아야 한다")
-        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())   // 라이브 한 장뿐 — 나머지는 그림이 있다
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
     }
 
     @Test fun `저장은 지금 보는 탭만 그리고 숨은 탭은 낡음 점을 찍는다`() {
@@ -110,7 +109,6 @@ class TabsTest {
         assertEquals(setOf("NewsCard0", "NewsCard1"), fx.renderer.shown.map { it.functionName }.toSet())
         assertEquals(listOf(true, false), ws.now.tabViews(ws.graph).map { it.stale })
 
-        // 옮기면 다시 읽고 전부 다시 그린다 — 숨은 사이에 프리뷰가 늘었을 수 있다
         screen.appendText("@Preview\nfun Card3() {}\n")
         fx.renderer.shown.clear()
         show(screen)
@@ -132,23 +130,28 @@ class TabsTest {
     @Test fun `상한을 넘으면 가장 오래 안 본 탭을 닫는다`() {
         val files = (0 until TabPolicy.LIMIT).map { fx.previewFile("F$it", 1) }
         files.forEach { show(it) }
-        show(files[0])                                        // F0을 다시 봤다 — 가장 오래 안 본 것은 F1
+        show(files[0])
         val r = show(fx.previewFile("F10", 1))
         assertEquals(files[1].canonicalPath, r.closedTab)
         assertEquals(TabPolicy.LIMIT, ws.now.tabs.size)
         assertFalse(ws.now.tabs.any { it.key == files[1].canonicalPath })
     }
 
-    @Test fun `지금 탭을 닫으면 직전에 보던 탭으로 가고 마지막 탭을 닫으면 빈 화면이다`() {
+    @Test fun `지금 탭을 닫으면 바로 아래 탭으로 가고 맨 아래면 위 탭이며 마지막 탭을 닫으면 빈 화면이다`() {
         val a = fx.file
         val b = fx.previewFile("B")
         val c = fx.previewFile("C")
         show(a); show(b); show(c); show(a)
 
         val r = runBlocking { uc.tabs.closeTab(a.path, "test") }
-        assertEquals(c.canonicalPath, r.active)                               // 직전에 보던 탭
-        assertEquals(c.canonicalFile, ws.now.board!!.file)
-        runBlocking { uc.tabs.closeTab(b.path, "test") }                      // 숨은 탭은 닫아도 화면이 그대로다
+        assertEquals(b.canonicalPath, r.active)
+        assertEquals(b.canonicalFile, ws.now.board!!.file)
+        show(c)
+        runBlocking { uc.tabs.closeTab(c.path, "test") }
+        assertEquals(b.canonicalPath, ws.now.activeTab)
+        assertEquals(b.canonicalFile, ws.now.board!!.file)
+        show(c)
+        runBlocking { uc.tabs.closeTab(b.path, "test") }
         assertEquals(c.canonicalFile, ws.now.board!!.file)
         runBlocking { uc.tabs.closeTab(c.path, "test") }
         assertNull(ws.now.board); assertNull(ws.now.current); assertNull(ws.now.activeTab)
@@ -203,7 +206,6 @@ class TabsTest {
         assertFalse(ws.now.interactive)
     }
 
-    // 숨은 사이에 끝난 쓰기는 회차가 안 맞아 못 적었다. 되살릴 때 적지 않으면 카드가 영영 "쓰는 중"이라 기다림이 안 끝난다.
     @Test fun `숨은 사이에 끝난 쓰기는 되살릴 때 적는다`() {
         val a = fx.file
         show(a)
@@ -220,7 +222,6 @@ class TabsTest {
         assertNull(ws.now.board!!.cards[1].pending)
     }
 
-    // 산출물 보호(keepIds)는 지금 탭만이다 — 숨은 탭의 그림이 상한에 지워졌으면 옮길 때 그 장만 다시 그린다.
     @Test fun `숨은 사이에 지워진 그림만 다시 그린다`() {
         val a = fx.file
         show(a)
@@ -234,7 +235,6 @@ class TabsTest {
         assertEquals(listOf(ws.now.board!!.focusCard.spec, gone.spec), fx.renderer.shown.toList())
     }
 
-    // 감시는 생성을 저장으로 보지 않고(D-56) 시작 전의 변경은 못 본다 — 그대로 열면 새 파일은 빈 그림, 시작 전에 고친 파일은 옛 그림이었다.
     @Test fun `Gradle 산출물보다 새 파일은 그리기 전에 컴파일한다 — 숨은 탭은 낡고 같은 내용은 다시 안 한다`() {
         val screen = fx.file.apply { setLastModified(1_000_000) }
         val card = fx.previewFile("NewsCard").apply { setLastModified(3_000_000) }
@@ -250,7 +250,6 @@ class TabsTest {
         assertEquals(1, fx.compiler.compiled.size, "같은 내용은 다시 컴파일하지 않는다")
     }
 
-    // 데모 녹화: 소스를 git으로 되돌리고 시각을 빌드 전으로 돌렸더니 산출물은 다른 내용의 것이라 `MainActivityKt`가 없었다 — 빈 이미지로 끝났다.
     @Test fun `Gradle 산출물이 소스보다 새로워도 프리뷰 클래스가 거기 없으면 그리기 전에 컴파일한다`() {
         val card = fx.previewFile("NewsCard").apply { setLastModified(1_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
@@ -271,8 +270,6 @@ class TabsTest {
         assertTrue(ws.now.newFiles.isEmpty())
     }
 
-    // 2026-11-11 pearl: 데몬이 꺼진 사이 FilterScreen.kt에 safeDrawingPadding을 넣었는데, 여는 AdaptivePreviews.kt는 빌드보다 옛것이라
-    // 컴파일 없이 열려 옛 산출물로 그렸다 — 기기 인셋이 0으로 들어간 것처럼 보였다
     @Test fun `여는 파일이 최신이어도 빌드 뒤에 바뀐 소스가 있으면 첫 그림 전에 함께 컴파일한다`() {
         val screen = fx.file.apply { setLastModified(1_000_000) }
         val callee = java.io.File(fx.srcRoot, "demo/Callee.kt").apply { writeText("package demo\nval inset = 1\n"); setLastModified(3_000_000) }
@@ -308,7 +305,6 @@ class TabsTest {
         assertTrue(fx.compiler.compiled.isEmpty())
     }
 
-    // D-126 — 렌더러는 컴파일하는 동안 옛 산출물로 데우되 그 그림은 내보내지 않는다
     @Test fun `콜드 렌더러는 열기 전 컴파일 동안 따로 한 장 그려 데우고 첫 그림은 컴파일 뒤에 그린다`() {
         val card = fx.previewFile("NewsCard").apply { setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
@@ -332,7 +328,6 @@ class TabsTest {
         assertTrue(fx.renderer.asides.isEmpty())
     }
 
-    // 2026-11-12: 데몬이 꺼진 사이 고친 파일을 열면 시드로 잡혀 새 파일처럼 데우기를 건너뛰었다 — 콜드 첫 PNG가 렌더러 부트스트랩을 기다렸다
     @Test fun `빌드 뒤에 바뀐 여는 파일은 옛 산출물에 클래스가 있어 컴파일하는 동안 데운다`() {
         val card = fx.previewFile("NewsCard").apply { setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
@@ -352,7 +347,6 @@ class TabsTest {
         assertTrue(fx.renderer.asides.isEmpty())
     }
 
-    // 시드 적재는 감시 코루틴이, 첫 열기는 다른 코루틴이 한다 — 열기가 먼저 시드를 읽으면 옛 산출물로 그렸다
     @Test fun `시드 적재가 끝나기 전에 열면 적재를 기다려 시드와 함께 컴파일한다`() {
         val screen = fx.file.apply { setLastModified(1_000_000) }
         val callee = java.io.File(fx.srcRoot, "demo/Callee.kt").apply { writeText("package demo\nval inset = 1\n"); setLastModified(3_000_000) }
@@ -394,7 +388,6 @@ class TabsTest {
         assertEquals(1, fx.compiler.compiled.size)
     }
 
-    // 첫 PNG가 옛 산출물이면 안 된다 — 여는 파일만 먼저 컴파일하던 때는 함께 실을 파일이 다음 저장까지 남아 그 사이 그림이 옛 코드였다
     @Test fun `여는 파일이 부르는 새 파일은 처음부터 함께 실어 한 번에 성공한다`() {
         show(fx.file)
         val card = fx.previewFile("NewsCard")
@@ -418,13 +411,11 @@ class TabsTest {
         assertTrue(r is WaitResult.CompileFailed, "$r")
         assertEquals(setOf(card.canonicalPath), ws.now.newFiles, "남의 탓일 수 있는 실패면 다음 컴파일이 다시 싣는다")
 
-        // 다시 열어 컴파일이 성공하면 그 파일의 실패는 풀렸다 — 저장의 성공이 지우는 것과 같다
         fx.compiler.ok = true
         show(card)
         assertNull(ws.now.lastCompileFailure)
         assertFalse("compile" in ws.now.stale)
     }
-    // 빈 탭 — 파일이 프리뷰를 잃거나 지워지면 옛 카드를 두지 않고 빈 화면 · 알림 한 번. 돌아오면 그 저장이 다시 연다.
     @Test fun `지금 탭의 파일이 프리뷰를 잃으면 빈 탭이 되고 되살리면 다시 연다`() {
         val card = fx.previewFile("NewsCard")
         show(card)
@@ -437,7 +428,7 @@ class TabsTest {
                 assertEquals(Vacancy.NO_PREVIEWS, ws.now.tabViews(ws.graph).single().vacant)
                 assertTrue(fx.renderer.shown.isEmpty(), "옛 함수로 그리지 않는다")
                 awaitItem()
-                uc.hotReload.applySave(listOf(card), "test")                         // 다시 저장해도 알림은 한 번
+                uc.hotReload.applySave(listOf(card), "test")
                 expectNoEvents()
             }
         }
@@ -464,19 +455,18 @@ class TabsTest {
         assertNull(ws.now.tabViews(ws.graph).single().vacant)
     }
 
-    // 숨은 탭의 파일이 지워진 뒤 옮기면 옛 보드를 되살리지 않는다 — 낡았으면 지운 경로가 FQN으로 읽혀 `kt` 탭이 됐다.
     @Test fun `숨은 탭의 파일이 지워진 뒤 옮기면 빈 탭이다`() {
         val screen = fx.file
         val card = fx.previewFile("NewsCard")
         show(screen); show(card)
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }; ws.awaitBoardFilled()   // 숨은 screen 이 낡는다
+        runBlocking { uc.hotReload.applySave(listOf(card), "test") }; ws.awaitBoardFilled()
         screen.delete()
         val e = runCatching { runBlocking { uc.tabs.openPreview(screen.path, null, emptyMap(), "viewer") } }.exceptionOrNull()
         assertTrue(e is VacantTab, "빈 탭은 VacantTab 으로 답한다: $e")
         assertEquals(screen.canonicalPath, ws.now.activeTab)
         assertNull(ws.now.board); assertNull(ws.now.current)
         assertEquals(Vacancy.DELETED, ws.now.tabViews(ws.graph).first { it.active }.vacant)
-        assertEquals(listOf(screen.canonicalPath, card.canonicalPath), ws.now.tabs.map { it.key })   // 닫지도 바꿔 끼우지도 않는다
+        assertEquals(listOf(screen.canonicalPath, card.canonicalPath), ws.now.tabs.map { it.key })
     }
 
     @Test fun `빈 탭으로 옮겨 가며 닫으면 빈 화면으로 끝난다`() {
@@ -488,14 +478,13 @@ class TabsTest {
         assertEquals(screen.canonicalPath, ws.now.activeTab)
         assertEquals(Vacancy.DELETED, ws.now.tabViews(ws.graph).single().vacant)
     }
-    // 리뷰 — 되살리면 보던 카드로 · `reload`(파일 없이)도 되살린다 · 빈 탭의 컴파일 실패는 낡음으로 · wait 는 지난 그림으로 답하지 않는다
     @Test fun `빈 탭을 되살리면 보던 카드로 가고 파일 없는 reload 도 되살린다`() {
         val card = fx.previewFile("NewsCard", n = 3)
         show(card, index = 2)
         card.writeText("package demo\nfun NewsCard0() {}\n")
         runBlocking { uc.hotReload.applySave(listOf(card), "test") }
         assertNull(ws.now.board)
-        fx.previewFile("NewsCard", n = 3)                                   // @Preview 를 되살렸다
+        fx.previewFile("NewsCard", n = 3)
         assertTrue(runBlocking { uc.hotReload.applySave(emptyList(), "reload") } is ReloadResult.Rendered)
         ws.awaitBoardFilled()
         assertEquals(2, ws.now.board!!.focus, "보던 카드로 돌아와야 한다")
@@ -518,7 +507,6 @@ class TabsTest {
         assertTrue(failed != null && failed !is VacantTab, "컴파일 실패로 답한다: $failed")
     }
 
-    // PR 28 리뷰 — 저장만 붙잡으면 열기 · 되살리기가 expect/actual 파일을 핫 컴파일로 보내 "only in multiplatform projects"로 실패했다
     @Test fun `Gradle 빌드보다 새 expect actual 파일을 열면 컴파일하지 않고 Gradle 빌드 필요로 세운다`() {
         val file = java.io.File(fx.srcRoot, "demo/Platform.kt").apply {
             parentFile.mkdirs()
@@ -567,5 +555,14 @@ class TabsTest {
         assertEquals(listOf(card.absolutePath), ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.files)
         assertFalse(StaleReasons.COMPILE in ws.now.stale)
         assertNull(ws.now.tabViews(ws.graph).single().vacant)
+    }
+
+    @Test fun `파라미터를 주고 탭을 열면 그 탭의 카드 전부에 적용되어 그려진다`() {
+        show(fx.file, params = mapOf("uiMode" to "night"))
+        val cards = ws.now.board!!.cards
+        assertTrue(cards.size >= 2)
+        assertTrue(cards.all { it.spec.params["uiMode"] == "night" })
+        assertEquals(cards.map { it.spec.previewId }.toSet(), fx.renderer.shown.map { it.previewId }.toSet())
+        assertTrue(fx.renderer.shown.all { it.params["uiMode"] == "night" })
     }
 }

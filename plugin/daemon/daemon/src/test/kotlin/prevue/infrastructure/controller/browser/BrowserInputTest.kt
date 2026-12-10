@@ -1,8 +1,14 @@
 package prevue.infrastructure.controller.browser
 
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -11,10 +17,6 @@ import org.junit.jupiter.api.Test
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
 
-/**
- * 끌기 입력의 줄. 그리기가 느린 구간(실측: 목록 끝의 오버스크롤에서 틱이 ~90ms)에 끌기가 줄에 쌓이면
- * 1.5초짜리 손동작을 6초에 걸쳐 따라갔다 — 기다리는 끌기는 마지막 좌표 하나로 합친다. 누름 · 뗌은 합치지 않는다.
- */
 class BrowserInputTest {
     private val fx = Fixture()
     private val uc = fx.graph()
@@ -29,7 +31,6 @@ class BrowserInputTest {
         fx.renderer.touches.clear()
     }
 
-    /** 첫 끌기 안에서 세션을 붙잡아 그 뒤의 입력이 줄에 쌓이게 한다. */
     private fun holdFirstDrag(): Pair<CountDownLatch, CompletableDeferred<Unit>> {
         val entered = CountDownLatch(1)
         val gate = CompletableDeferred<Unit>()
@@ -89,6 +90,40 @@ class BrowserInputTest {
         input.touch("release", 5, 1)
         runBlocking { presenter.drain() }
         assertEquals(listOf("press", "drag", "release"), fx.renderer.touches.map { it.first })
+    }
+
+    @Test fun `끌기가 Error로 끊겨도 뒤에 쌓인 뗌은 다음 입력 없이 세션에 닿는다`() {
+        val caught = CopyOnWriteArrayList<Throwable>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error -> caught += error })
+        try {
+            val isolatedUc = fx.graph(scope = scope)
+            val isolatedPresenter = fx.entryPoints(isolatedUc).let { isolatedUc.presenter }
+            val isolatedInput = isolatedUc.browserInput
+            runBlocking { isolatedUc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }; isolatedUc.workspace.awaitBoardFilled()
+            isolatedInput.enterFocus(0); runBlocking { isolatedPresenter.drain() }
+            fx.renderer.touches.clear()
+
+            val (entered, gate) = holdFirstDrag()
+            val hold = fx.renderer.onTouch
+            fx.renderer.onTouch = { type, x, y ->
+                hold(type, x, y)
+                if (type == "drag" && x == 5 && y == 2) throw LinkageError("링크 오류")
+            }
+            isolatedInput.touch("press", 5, 0)
+            isolatedInput.touch("drag", 5, 1)
+            assertTrue(entered.await(5, TimeUnit.SECONDS), "첫 끌기가 세션에 닿지 않았다")
+            isolatedInput.touch("drag", 5, 2)
+            isolatedInput.touch("release", 5, 2)
+            gate.complete(Unit)
+            runBlocking { isolatedPresenter.drain() }
+            assertEquals(
+                listOf(Triple("press", 5, 0), Triple("drag", 5, 1), Triple("drag", 5, 2), Triple("release", 5, 2)),
+                fx.renderer.touches.toList(),
+            )
+            assertTrue(caught.singleOrNull() is LinkageError, "LinkageError가 전파되지 않았다: $caught")
+        } finally {
+            scope.coroutineContext[Job]?.cancel()
+        }
     }
 
     @Test fun `휠은 먼저 온 터치를 앞지르지 않는다`() {

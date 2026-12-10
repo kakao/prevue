@@ -32,13 +32,11 @@ import prevue.application.domain.model.Vacancy
 import prevue.application.domain.model.TabView
 import prevue.application.domain.model.Work
 
-/** `Status` → 화면 상태. 스레드도 가짜 포트도 없이 값 하나로 판정한다. */
 class BrowserStatesTest {
     private val side = ViewerSide(stillStamp = 11)
 
     private fun build(s: Status, v: ViewerSide = side, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): BrowserState = BrowserStates.build(s, v, 7, zone)
 
-    // U8 · H7 — 확장자는 싣지 않고, 모듈은 이름이 겹칠 때만. 툴팁은 저장소 기준 경로.
     @Test fun `탭 이름 — 겹칠 때만 모듈을 붙인다`() {
         val r = "/r/wt-a"
         val tabs = listOf(
@@ -54,7 +52,6 @@ class BrowserStatesTest {
         assertTrue(chips[1].stale)
     }
 
-    // D-62 — 한 장뿐인 함수도 묶음이고, 함수 이름은 머리가 한 번만 갖는다. 이름표는 name= 뿐이다.
     @Test fun `보드 화면 — 함수마다 묶음 하나, 이름표는 name= 만`() {
         val s = build(status(board = board(
             card(0, "A", params = mapOf("name" to "Light")), card(1, "A", params = mapOf("name" to "Dark", "fontScale" to "1.5")),
@@ -71,7 +68,6 @@ class BrowserStatesTest {
         assertNull(s.error?.text)
     }
 
-    // D-151 ④ — 제공자 값이 짧으면 번호 대신 값 이름이다. 이름을 못 지은 값(긴 값 · 데이터 클래스)은 `#n` 그대로다.
     @Test fun `파라미터 카드 — 값 이름이 있으면 그 이름, 없으면 #n`() {
         val groups = build(status(board = board(
             card(0, "Drink", paramIndex = 0, paramCount = 3, paramLabel = "FRUIT_TEA"), card(1, "Drink", paramIndex = 1, paramCount = 3),
@@ -116,6 +112,12 @@ class BrowserStatesTest {
         assertEquals(FocusScreen("B", interactive = true, imageUrl = "/B-0.png?t=11", treeUrl = "/B-0.viewinfo.json?t=11", streamUrl = "/stream?t=22",
             pxPerDp = 420.0 / 160, name = null, fn = "B"), s.focus)
         assertNull(build(st.copy(focusAttachedAt = null)).focus!!.streamUrl)
+        val withLive = BrowserStates.build(st, side.copy(liveSize = 630 to 420), 1L)
+        assertEquals(630, withLive.focus!!.liveWidth)
+        assertEquals(420, withLive.focus.liveHeight)
+        val unattached = BrowserStates.build(st.copy(focusAttachedAt = null), side.copy(liveSize = 630 to 420), 1L)
+        assertNull(unattached.focus!!.liveWidth)
+        assertNull(unattached.focus.liveHeight)
     }
 
     @Test fun `미리 그린 칸 — 원래 크기도 뷰어 열쇠와 dp를 싣는다`() {
@@ -124,13 +126,13 @@ class BrowserStatesTest {
         val st = status(board = board(card(0, "A"), card(1, "B"), focus = 1), interactive = true, focusAttachedAt = 22).copy(
             postures = mapOf(
                 ScreenSize.Original to posture("original", emptyMap(), 1050, 2100),
-                ScreenSize.PRESETS[0] to posture("narrow", mapOf("widthDp" to "320", "heightDp" to "640"), 840, 1680),
+                ScreenSize.Dp(320, 640) to posture("320x640", mapOf("widthDp" to "320", "heightDp" to "640"), 840, 1680),
             ),
         )
         val json = build(st).toJson()["focus"] as Map<*, *>
         val sizes = (json["postures"] as List<*>).map { (it as Map<*, *>)["size"] }
-        assertEquals(mapOf("kind" to "original", "preset" to "original", "widthDp" to 400.0, "heightDp" to 800.0), sizes[0])
-        assertEquals(mapOf("kind" to "preset", "preset" to "narrow", "widthDp" to 320, "heightDp" to 640), sizes[1])
+        assertEquals(mapOf("kind" to "original", "key" to "original", "widthDp" to 400.0, "heightDp" to 800.0), sizes[0])
+        assertEquals(mapOf("kind" to "dp", "key" to "320x640", "widthDp" to 320, "heightDp" to 640), sizes[1])
     }
 
     @Test fun `한 장의 밀도는 포커스 카드의 기기에서 — 이름 붙은 기기는 모른다`() {
@@ -140,7 +142,6 @@ class BrowserStatesTest {
         assertNull(build(named).focus!!.pxPerDp)
     }
 
-    // D-63. 탭 0개는 오류가 아니라 시작 화면이다 — 마지막 탭을 닫아도 데몬의 기록(status.last · 낡음)은 남지만 화면에는 싣지 않는다.
     @Test fun `빈 화면 — 오류가 아니고 지난 렌더의 알약 재료를 싣지 않는다`() {
         val last = ShowResult(Shot(out(spec("A"), ok = false, failure = FailureKind.TIMEOUT), compile(80), 1200, "agent", 1), emptyMap())
         val stale = mapOf("compile" to StaleReason(emptyList(), "컴파일이 실패했다", "고친다", "t"))
@@ -155,7 +156,6 @@ class BrowserStatesTest {
         assertFalse(s.busy)
     }
 
-    // 탭은 있는데 그 파일이 지워졌거나 프리뷰를 잃었다 — 시작 화면(탭 0개)과 가르고, 지난 렌더의 알약 재료는 싣지 않는다.
     @Test fun `빈 탭 — 그 파일의 까닭을 한 줄로 싣는다`() {
         val f = java.io.File("/r/wt-a/app/src/main/kotlin/MainActivity.kt")
         fun tab(why: Vacancy) = TabView(f.path, f, ":app", active = true, stale = false, vacant = why)
@@ -195,7 +195,7 @@ class BrowserStatesTest {
             "build" to StaleReason(listOf("/r/a/X.kt", "/r/b/X.kt", "/r/Y.kt"), "밖에서 빌드됐다", "", "t"),
             "compile" to StaleReason(emptyList(), "컴파일 실패", "고친다", "t", message = "e: 오류"),
         )))
-        assertEquals(listOf("⚠ 밖에서 빌드됐다" to "X.kt, Y.kt", "⚠ 컴파일 실패" to "e: 오류 · 고친다"),
+        assertEquals(listOf("밖에서 빌드됐다" to "X.kt, Y.kt", "컴파일 실패" to "e: 오류 · 고친다"),
             s.stale.map { r -> r.head.text to r.why.joinToString(" · ") { it.text } })
     }
 
@@ -205,42 +205,35 @@ class BrowserStatesTest {
         assertEquals("Render timed out\n느리다", s.error?.text)
         assertEquals(listOf(TimingPart("Compile", 80, false), TimingPart("Task", 10, false), TimingPart("Render", 20, false),
             TimingPart("First", 1200, true, "1.2s", head = true)), s.timing.plain())
-        // 다른 프리뷰의 실패는 이 화면의 것이 아니다.
         assertNull(build(status(board = board(card(0, "B")), interactive = true, last = failed)).error?.text)
 
         val cf = ReloadResult.CompileFailed(spec("A"), compile(90, ok = false, messages = "e: x"), emptyMap(), totalMs = 300, by = "watch", timing = null)
         val c = build(status(board = board(card(0, "A")), interactive = true, last = cf))
         assertEquals("Compile failed\ne: x", c.error?.text)
         assertEquals(listOf(TimingPart("Compile", 90, false), TimingPart("Total", 300, false, head = true)), c.timing.plain())
-        // 컴파일 실패의 합계도 저장 기준이다 — 640줄을 넘는 파일이면 2초.
         assertTrue(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 1500))).timing.plain().last().over)
         assertEquals(TimingPart("Total · large file, 700 lines", 1500, false, "1.5s", head = true),
             build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 1500, lines = 700))).timing.plain().last())
         assertTrue(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 2100, lines = 700))).timing.plain().last().over)
-        // 감시 저장이면 합계는 성공의 첫 장과 같은 저장 → 화면이다 — 줄에 든 뒤의 시간만이면 위의 감지 · 대기 줄보다 작았다.
         val watched = build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 369, timing = SaveTiming(95, 5)))).timing.plain()
         assertEquals(listOf("Detect", "Wait", "Compile", "Total"), watched.map { it.label.text })
         assertEquals(TimingPart("Total", 469, false, head = true), watched.last())
         assertTrue(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 950, timing = SaveTiming(95, 0)))).timing.plain().last().over)
     }
 
-    // ---------- D-63 알약 — 보드가 다 찰 때까지 n/N, ✓ 는 첫 장, 주황은 이벤트별 ----------
 
     @Test fun `보드가 다 찰 때까지 바쁘고 알약은 채운 장 수를 말한다`() {
         val filling = status(board = board(card(0, "A"), card(1, "B", stale = true), card(2, "C", rendered = false)))
         val s = build(filling)
         assertTrue(s.busy)
         assertEquals("1/3", s.boardNote?.text)
-        // 실패한 장도 이번 세대의 결과다 — 센다.
         val done = build(status(board = board(card(0, "A"), card(1, "B", ok = false, failure = FailureKind.DI))))
         assertFalse(done.busy)
         assertEquals("2 previews · Screen.kt", done.boardNote?.text)
-        // 그리는 중이면 첫 장부터 장 수가 말하고, 컴파일은 무엇을 하는지가 앞선다.
         assertEquals("1/3", build(filling.copy(work = rendering())).boardNote?.text)
         assertEquals("Compiling… X.kt", build(filling.copy(work = Work.Compiling(listOf(File("X.kt")), "agent"))).boardNote?.text)
     }
 
-    // 인터랙티브면 채우기가 멈춘다(사람이 만지는 동안 다른 카드를 그리지 않는다) — 그때 돌면 스피너가 영영 남는다.
     @Test fun `인터랙티브 중에는 덜 찬 보드로 바쁘지 않다`() {
         val st = status(board = board(card(0, "A"), card(1, "B", stale = true)), interactive = true)
         assertFalse(build(st).busy)
@@ -256,9 +249,7 @@ class BrowserStatesTest {
         assertFalse(head.over)
         assertEquals(TimingPart("Board of 25", 3060, true, "3.06s"), s.timing.plain().last())
         assertFalse(build(st.copy(boardFill = fill(25, 2900))).timing.plain().any { it.over })
-        // 대기가 있었으면 그것도 한 줄이다.
         assertEquals("Wait", build(shownAs(st, save.copy(timing = SaveTiming(100, 40)))).timing.plain()[1].label.text)
-        // 보드 시간은 그 렌더를 부른 일의 것만이다 — 기점이 다르면 지난 일의 채우기다.
         assertTrue(build(st.copy(boardFill = BoardFill(SINCE + 1, 2900, 25))).timing.plain().none { it.label.text == "Board of 25" })
     }
 
@@ -285,7 +276,6 @@ class BrowserStatesTest {
         assertFalse(s.timing.plain().last().over)
     }
 
-    // NFR-11 — 데몬이 뜬 뒤 첫 렌더는 5초가 기준이다. 1초 하나로 두면 콜드 첫 열기가 늘 주황이었다.
     @Test fun `콜드는 5초가 기준이고 그 보드에는 기준이 없다`() {
         val open = ShowResult(Shot(out(spec("A"), ok = true), null, 2266, "cli", 1), emptyMap(), startedAtMs = SINCE)
         val st = status(board = board(card(0, "A")), last = open)
@@ -300,30 +290,24 @@ class BrowserStatesTest {
         fun text(ms: Long) = build(status(board = board(card(0, "A")), interactive = true, last = ShowResult(Shot(out(spec("A"), ok = true), null, ms, "cli", 1), emptyMap())))
             .timing.plain().single { it.head }.text
         assertEquals(listOf("999ms", "1s", "1.05s", "3.06s", "12.5s"), listOf(999L, 1000L, 1050L, 3060L, 12500L).map(::text))
-        // 초는 10ms 단위로 올린다 — 기준을 조금 넘은 값이 기준 숫자로 찍혀 주황인데 `1s`로 읽히지 않게.
         assertEquals(listOf("1.01s", "1.01s", "1.02s", "2.01s", "3.01s"), listOf(1001L, 1004L, 1011L, 2001L, 3005L).map(::text))
     }
 
-    // 새 일이 첫 장을 내기 전에 남은 시간 줄은 지난 일의 것이다 — 새 보드의 `0/14` 옆에 지난 보드의 `보드 15장`이 섰다.
     @Test fun `새 일이 첫 장을 내기 전에는 시간 줄을 싣지 않는다`() {
         val open = ShowResult(Shot(out(spec("A"), ok = true), null, 300, "viewer", 1), emptyMap(), startedAtMs = SINCE, coldMs = 2160)
         val done = status(board = board(card(0, "A"), card(1, "B")), last = open, fill = fill(15, 2700))
         assertEquals(listOf("Task", "Render", "Cold", "Board of 15"), build(done).timing.plain().map { it.label.text })
-        // 컴파일 · 렌더 중 — 알약은 진행 문장이다.
         val compiling = build(done.copy(work = Work.Compiling(listOf(File("A.kt")), "agent")))
         assertTrue(compiling.busy)
         assertEquals(emptyList<TimingPart>(), compiling.timing.plain())
-        // 다른 파일을 막 열었다 — 이번 세대의 장이 아직 없다.
         val opened = build(status(board = board(card(0, "X", rendered = false), card(1, "Y", rendered = false)), last = open, fill = fill(15, 2700)))
         assertEquals("0/2", opened.boardNote?.text)
         assertEquals(emptyList<TimingPart>(), opened.timing.plain())
-        // 첫 장이 오면 채우는 동안에도 이번 일의 시간이다.
         val first = build(status(board = board(card(0, "X"), card(1, "Y", rendered = false)), last = open))
         assertEquals("1/2", first.boardNote?.text)
         assertEquals(listOf("Task", "Render", "Cold"), first.timing.plain().map { it.label.text })
     }
 
-    // 정착은 알약 시간을 덮지 않는다 — 덮으면 알약이 숨어 팝오버에 닿을 길이 없었다. 계측은 조작 중에만 팝오버 한 줄이다.
     @Test fun `정착 뒤에도 직전 시간이 남고 계측은 조작 중에만 싣는다`() {
         val shown = ShowResult(Shot(out(spec("B"), ok = true), null, 400, "viewer", 1), emptyMap())
         val stats = mapOf<String, Any?>("frames" to 42, "tickMs" to 310)
@@ -333,11 +317,9 @@ class BrowserStatesTest {
         assertEquals("400ms", s.timing.plain().single { it.head }.text)
         assertEquals("Settled · frames 42 · tick 310ms", s.settle?.text)
         assertNull(build(focus.copy(interactive = false)).settle?.text)
-        // 데몬의 마지막이 정착이고 그 앞에 보여 준 것이 없으면 비운다.
         assertEquals(emptyList<TimingPart>(), build(focus.copy(lastShown = null)).timing.plain())
     }
 
-    // D-63. 제목은 구조 칸이다 — 이름표에서 잘라 쓰면 제공자 묶음에서 번호 `0`만 남았다.
     @Test fun `작업 공간 제목 — 위 name=, 아래 함수 이름과 제공자 번호`() {
         val st = status(board = board(card(0, "A"), card(1, "ForYouScreen", params = mapOf("name" to "foldable"), paramIndex = 2, paramCount = 3), focus = 1), interactive = true)
         val f = build(st).focus!!
@@ -382,7 +364,6 @@ class BrowserStatesTest {
         assertEquals(30, (message["a"] as Map<*, *>)["sec"])
     }
 
-    // ---------- 값 짓기 ----------
 
     private fun spec(id: String) = PreviewSpec("com.x.$id", id, emptyMap(), null, 0)
 

@@ -90,7 +90,10 @@ export type ContractState = {
 };
 "fn": string;
 "imageUrl": string;
+"inPlace": boolean;
 "interactive": boolean;
+"liveHeight": null | number;
+"liveWidth": null | number;
 "name": null;
 "postures": Array<{
 "imageUrl": string;
@@ -164,11 +167,11 @@ export type ContractState = {
 "top": number;
 };
 };
+"key": string;
 "kind": string;
 "landscape": boolean;
 "name": string;
 "orientation": string;
-"preset": string;
 "widthDp": number;
 "widthPx": number;
 };
@@ -243,6 +246,7 @@ export type ContractState = {
 "top": number;
 };
 };
+"key": string;
 "kind": string;
 "landscape": boolean;
 "name": string;

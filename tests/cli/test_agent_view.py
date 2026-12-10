@@ -47,9 +47,18 @@ class AgentView(unittest.TestCase):
         self.assertEqual("http://127.0.0.1:8791/", v["viewer"])
         self.assertNotIn("gen", v)
         ok, bad = v["cards"]
-        self.assertEqual({"index", "name", "ok", "label", "paramIndex", "paramCount", "paramLabel", "image", "tree"}, set(ok))
+        self.assertEqual({"index", "name", "ok", "label", "paramIndex", "paramCount", "paramLabel", "image", "changed"}, set(ok))
         self.assertEqual("EXCEPTION", bad["failure"])
         self.assertNotIn("image", bad)
+
+    def test_detail_adds_thumb_and_tree(self):
+        ok = P.agent_view(board(1), "", detail=True)["cards"][0]
+        self.assertEqual({"index", "name", "ok", "label", "paramIndex", "paramCount", "paramLabel", "image", "thumb", "tree", "changed"}, set(ok))
+        self.assertEqual(ok["tree"], board(1)["cards"][0]["tree"])
+
+    def test_concise_is_detail_without_thumb_and_tree(self):
+        full = P.agent_view(board(2), "http://127.0.0.1:8791/", detail=True)
+        self.assertEqual(P.concise(full), P.agent_view(board(2), "http://127.0.0.1:8791/"))
 
     def test_param_label_only_when_named(self):
         d = board(2)

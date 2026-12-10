@@ -78,8 +78,8 @@ try {
     if(!safe||safe.querySelector('b').textContent!=='SAFE AREA'||safe.querySelector('span').textContent!==dp(sw)+' × '+dp(sh))out.push({tag:'SAFE AREA',got:safe?.textContent,want:dp(sw)+' × '+dp(sh)});
     else{const c=safe.getBoundingClientRect(),cx=r.left+(m.left*s+r.width-m.right*s)/2,cy=r.top+(m.top*s+r.height-m.bottom*s)/2;if(Math.abs(c.left+c.width/2-cx)>1||Math.abs(c.top+c.height/2-cy)>1)out.push({tag:'SAFE AREA 자리',got:[c.left+c.width/2,c.top+c.height/2],exp:[cx,cy]})}
     const badges=[...document.querySelectorAll('#insetMarks .im-badge')].map(x=>{const b=x.getBoundingClientRect();return {text:x.textContent,left:b.left,top:b.top,right:b.right,bottom:b.bottom}});
-    const dock=document.querySelector('#panel').getBoundingClientRect();
-    const rulerBoxes=shown?[rh,rw]:[];badges.forEach((a,i)=>{rulerBoxes.forEach(q=>{if(a.left<q.right&&q.left<a.right&&a.top<q.bottom&&q.top<a.bottom)out.push({tag:'배지가 눈금과 겹침',a})});if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)out.push({tag:'배지가 창 밖',a});if(a.left<dock.right&&dock.left<a.right&&a.top<dock.bottom&&dock.top<a.bottom)out.push({tag:'배지가 조작 독 아래',a});badges.slice(i+1).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)out.push({tag:'배지 겹침',a,b})})});
+    const docks=['#panel','#zoomCtl'].map(id=>document.querySelector(id).getBoundingClientRect());
+    const rulerBoxes=shown?[rh,rw]:[];badges.forEach((a,i)=>{rulerBoxes.forEach(q=>{if(a.left<q.right&&q.left<a.right&&a.top<q.bottom&&q.top<a.bottom)out.push({tag:'배지가 눈금과 겹침',a})});if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)out.push({tag:'배지가 창 밖',a});if(docks.some(dock=>a.left<dock.right&&dock.left<a.right&&a.top<dock.bottom&&dock.top<a.bottom))out.push({tag:'배지가 조작 독 아래',a});badges.slice(i+1).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)out.push({tag:'배지 겹침',a,b})})});
     return out})()`;
   const evidence = '.cache/system-bars';
   await mkdir(evidence, { recursive: true });
@@ -245,11 +245,11 @@ try {
     const png = { w: state.size.widthPx, h: state.size.heightPx };
     assert(grid.bounds[0]>=safe('left')-1 && grid.bounds[1]>=safe('top')-1 && grid.bounds[2]<=png.w-safe('right')+2 && grid.bounds[3]<=png.h-safe('bottom')+2,
       `${name} Pearl 메뉴는 전달한 인셋 안에 놓인다: ${JSON.stringify({grid:grid.bounds,png,v,k})}`);
-    const chips = tree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52);
+    const chips = tree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57);
     assert(chips.length>=2, name);
     const bounds = chips[1].bounds;
     await optionClick(await atNode(bounds));
-    await until(`__store.st.selection?.line===52 && !document.querySelector('#pickBox').hidden`);
+    await until(`__store.st.selection?.line===57 && !document.querySelector('#pickBox').hidden`);
     await check(`(()=>{const p=document.querySelector('#pickBox').getBoundingClientRect(),img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW),b=${JSON.stringify(bounds)};return Math.abs(p.left-r.left-b[0]*k)<2&&Math.abs(p.top-r.top-b[1]*k)<2&&Math.abs(p.width-(b[2]-b[0])*k)<2})()`, `${name} 가리키기 박스`);
     await mouse({x:12,y:100});
     const allAt=await atNode(chips[0].bounds);
@@ -260,7 +260,7 @@ try {
     await ready();
     await pause(150);
     const touchTree=await nodes();
-    const touchBounds=touchTree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===52)[1].bounds;
+    const touchBounds=touchTree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57)[1].bounds;
     const imageBefore=Buffer.from(await fetch(new URL(await evaluate('__store.st.focus.imageUrl'),viewer)).then(r=>r.arrayBuffer()));
     await evaluate(`window.__touches=[]`);
     await mouse(await atNode(touchBounds));

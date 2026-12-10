@@ -29,6 +29,8 @@
 
 - **컴파일러 브리지** — `plugin/daemon/daemon/src/bridge/`는 `kotlin-compiler-embeddable`에 `compileOnly`로 묶인다. 실행 때 데몬은 격리 클래스로더에서 브리지를 리플렉션으로 부른다. 브리지의 이름이나 시그니처가 바뀌면 선언과 `HotCompiler`의 호출부를 대조한다.
 - **대상 앱 클래스패스 · Compose 판** — 렌더 결과는 대상 앱의 클래스패스 덤프와 Compose 판에 의존한다. 이 경계를 바꾼 diff는 덤프에서 고른 입력이 렌더러까지 어떻게 전달되는지 추적한다.
+- **뷰어 CSS 끄는 규칙의 우선순위** — 움직임 줄이기 · 상태로 끄는 규칙(`[data-reduced]` 등)이 켜는 규칙보다 선택자 우선순위가 낮으면 진다. 정적 빌드도 린트도 잡지 못한다. 켜는 쪽이 끄는 상태를 `:not()`으로 빼는지 본다(`preparation.css`의 쉬머).
+- **뷰어 모양과 계산 스타일 단언** — `tests/viewer/*.mjs`는 선택자의 계산 스타일(`getComputedStyle`)을 단언한다. 제품 CSS의 모양 규칙을 바꾸라는 지적은 그 선택자를 단언하는 검사를 찾아 함께 적는다 — 단언과 어긋나는 지적은 틀린 지적일 수 있다.
 - **CLI** — `plugin/bin/prevue`에서 Python으로 넘기는 인자와 JSON 키가 바뀌면 값을 만드는 쪽과 읽는 쪽을 대조한다.
 - **버전 핀** — 데몬의 버전 카탈로그를 바꾸면 layoutlib 본체·런타임·리소스와 Kotlin 컴파일러에 연결된 의존성을 확인한다. `tools/lint/detekt.init.gradle.kts`의 detekt 판은 Gradle 플러그인과 `tools/lint/rules`의 `compileOnly` API 의존성이 함께 쓴다. 알파 버전을 올릴 때는 커스텀 규칙에서 쓰는 규칙 API와 Kotlin 분석 API의 변경을 확인한다.
 

@@ -70,7 +70,7 @@ try {
   const COVER = { fold8: 'portrait', duo: 'landscape-right' };
   const pose = (device, folded, orientation, [ow, oh, cw, ch]) => {
     const [w, h] = folded ? [cw, ch] : [ow, oh], rot = (orientation !== 'portrait') !== (w > h);
-    return { sel: device + ':' + (folded ? 'cover' : 'open') + (rot ? ':rot' : '') + (orientation === 'landscape-right' ? ':right' : ''), w: rot ? h : w, h: rot ? w : h };
+    return { sel: device + (folded ? '-folded' : '') + (rot ? '-land' : '') + (orientation === 'landscape-right' ? '-right' : ''), w: rot ? h : w, h: rot ? w : h };
   };
   const layerNames = async () => {
     let layers;

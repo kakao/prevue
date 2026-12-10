@@ -16,6 +16,8 @@ import java.net.URLEncoder
 import java.io.File
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -252,6 +254,37 @@ class BrowserEndpointTest {
             feed.close()
             assertTrue(live.next()?.contains("\"kind\":\"restart\"") == true, "닫기 전에 보낸 다시 시작 알림이 뷰어에 닿지 않았다")
         } finally { feed.close(); scope.cancel() }
+    }
+
+    @Test fun `attach 와 pushState 가 겹쳐도 연결이 마지막에 받는 상태는 최신이다`() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            repeat(100) { round ->
+                val nextVersion = round + 1L
+                val feed = ViewerFeed(g.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
+                val live = Lines()
+                val gate = CyclicBarrier(2)
+                try {
+                    val f1 = pool.submit { gate.await(); feed.attach(live) }
+                    val f2 = pool.submit { gate.await(); feed.pushState(BrowserState.EMPTY.copy(version = nextVersion)) }
+                    f1.get()
+                    f2.get()
+                    var lastVersion = -1L
+                    while (lastVersion != nextVersion) {
+                        val raw = live.next() ?: break
+                        val state = (Json.parse(raw.removePrefix("data: ").trim()) as Map<*, *>)["state"] as Map<*, *>
+                        lastVersion = (state["version"] as Number).toLong()
+                    }
+                    assertEquals(nextVersion, lastVersion, "${round}번째 경합에서 최신 상태를 받지 못했다")
+                } finally {
+                    feed.close()
+                }
+            }
+        } finally {
+            pool.shutdownNow()
+            scope.cancel()
+        }
     }
 
     private class Side(val endpoint: BrowserEndpoint, val feed: ViewerFeed)

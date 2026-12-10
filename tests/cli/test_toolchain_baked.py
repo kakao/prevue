@@ -107,7 +107,7 @@ class Baked(Case):
             with self.subTest(says=says):
                 code, out = self.failing_bake_start(says)
                 self.assertEqual((code, out.get("missing")), (3, ["toolchain"]), out)
-                self.assertTrue(out["next"].endswith("prevue setup"), out)
+                self.assertTrue(out["next"].endswith("prevue setup --background"), out)
 
     def test_start_bake_points_at_the_gradle_output_when_the_build_fails_for_another_reason(self):
         code, out = self.failing_bake_start("e: UnsupportedClassVersionError: class file version 65")
@@ -194,7 +194,7 @@ class Baked(Case):
             with self.subTest(says=says):
                 code, out = self.offline_setup(says)
                 self.assertEqual((code, out["missing"]), (1, ["toolchain"]), out)
-                self.assertTrue(out["next"].endswith("prevue setup"), out)
+                self.assertTrue(out["next"].endswith("prevue setup --background"), out)
 
     def test_offline_setup_points_at_the_gradle_output_when_the_build_fails_for_another_reason(self):
         code, out = self.offline_setup("e: UnsupportedClassVersionError: class file version 65")

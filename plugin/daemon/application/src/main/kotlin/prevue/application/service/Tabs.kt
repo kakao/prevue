@@ -63,9 +63,9 @@ class Tabs @Inject internal constructor(
     suspend fun closeTab(target: String, by: String): CloseResult = ws.exclusive { ed ->
         val key = if (isPath(target)) keyOf(target) else fqnFile(target)?.canonicalPath ?: target
         val tab = find(key) ?: error("열린 탭이 아니다: $target")
-        val wasActive = key == ws.now.activeTab
+        val next = if (key == ws.now.activeTab) TabPolicy.next(ws.now.tabs, key) else null
         drop(ed, tab)
-        if (wasActive) TabPolicy.next(ws.now.tabs, key)?.let { activateOrVacant(ed, it.key, by) }
+        next?.let { activateOrVacant(ed, it.key, by) }
         CloseResult(key, ws.now.activeTab, ws.now.tabViews(ws.graph))
     }
 

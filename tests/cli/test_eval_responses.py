@@ -17,6 +17,7 @@ class EvalResponses(Case):
         self.cli = self.plugin / "bin/prevue"
         shutil.copy(ROOT / "tests/evals/prevue", self.cli)
         shutil.copytree(ROOT / "plugin/cli/help", self.plugin / "cli/help")
+        shutil.copy(ROOT / "plugin/cli/prevue_envelope.py", self.plugin / "cli/prevue_envelope.py")
 
     def invoke(self, scenario, command, file, *args):
         result = subprocess.run(
@@ -28,6 +29,7 @@ class EvalResponses(Case):
 
     def test_previews_of_matches_the_real_judgement(self):
         actual, code = self.invoke("ready", "previews", "--of", "Nope")
+        self.assertEqual(actual.pop("exitCode"), code)
         expected, expected_code = P.previews_of({"ready": True, "of": "Nope", "definitions": [], "previews": []}, "Nope", 0)
         self.assertEqual((actual, code), (expected, expected_code))
 
@@ -45,11 +47,14 @@ class EvalResponses(Case):
                 response, _ = P.doctor(*repo.plan(module, file, toolchain=scenario != "first-install"),
                                        False, "", file, "", False, "", False, os.environ)
                 for command in ("show", "doctor", "wait"):
-                    expected = P.prepare_request(dict(response)) if command == "show" else response
+                    expected = response
                     actual, code = self.invoke(scenario, command, file)
                     self.assertEqual(code, 3)
-                    for key in ("ask", "next", "then", "options"):
+                    for key in ("ask", "next", "then", "options", "nextCall", "thenCall"):
                         self.assertEqual(actual.get(key), expected.get(key), (scenario, command, key))
+                    self.assertEqual(actual["exitCode"], 3)
+                    self.assertEqual(actual.get("outcome"),
+                                     None if command == "doctor" else "NeedsChoice" if choosing else "NeedsApproval")
 
     def test_warmup_show_completes_the_preview_without_another_start(self):
         for scenario in ("unready", "first-install", "choose-app"):
@@ -66,6 +71,20 @@ class EvalResponses(Case):
                 self.assertFalse(response["opened"])
                 self.assertEqual(response["preparation"]["module"], ":app")
                 self.assertNotIn("next", response)
+                ready, code = self.invoke(scenario, "show", file)
+                self.assertEqual(code, 0)
+                self.assertTrue(ready["complete"])
+
+    def test_background_preparation_starts_and_show_draws_after_it(self):
+        for scenario in ("unready", "first-install", "choose-app"):
+            with self.subTest(scenario=scenario):
+                file = str(Path(self.tmp.name) / ("bg-" + scenario + ".kt"))
+                if scenario == "first-install":
+                    started, code = self.invoke(scenario, "setup", "--background")
+                    self.assertEqual((code, started["outcome"], started["preparing"][0]["command"]), (0, "Started", "setup"))
+                    self.assertNotIn("nextCall", started)
+                response, code = self.invoke(scenario, "warmup", file, "--background")
+                self.assertEqual((code, response["outcome"], response["nextCall"]), (0, "Started", {"tool": "show", "arguments": {"target": file}}))
                 ready, code = self.invoke(scenario, "show", file)
                 self.assertEqual(code, 0)
                 self.assertTrue(ready["complete"])

@@ -23,5 +23,8 @@ android {
 dependencies {
     implementation(project(":core:ui"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3.adaptive)
+    implementation(libs.androidx.compose.material3.adaptive.layout)
+    implementation(libs.androidx.compose.material3.adaptive.navigation)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

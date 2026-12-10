@@ -33,7 +33,7 @@ try {
     await check(`!document.querySelector('body>main').inert`, '파일 미지정 준비는 실제 갤러리로 연결');
     await until(`[...document.querySelectorAll('#galleryView .gcard-file')].some(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews')`);
     await evaluate(`[...document.querySelectorAll('#galleryView .gcard-file')].find(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews').closest('.gcard-hit').click()`);
-    await until(`!!document.querySelector('.gsheet-go')`);
+    await until(`!!document.querySelector('.gsheet[data-ready] .gsheet-go')`);
     await evaluate(`document.querySelector('.gsheet-go').click()`);
     await until(`import('/js/store.js').then(m=>m.store.st?.screen==='board' && !m.store.st.busy)`);
     await check(`!document.querySelector('#boardView').hidden && document.querySelector('#galleryView').hidden && document.querySelector('.card img').naturalWidth>0`, '갤러리에서 고른 파일이 보드로 열림');
@@ -48,8 +48,9 @@ try {
   };
   const drawn = () => until(`document.querySelector('#preparation')?.dataset.screen==='drawn' && document.querySelector('#preparation .preview').naturalWidth>0`);
   const done = () => until(`!document.querySelector('#preparation')`);
-  // 떠오르기는 1초도 안 걸려 나타나기를 기다리는 일과 읽는 일을 페이지 안 한 번에 한다
-  const riseShift = () => evaluate(`new Promise(done=>{const end=performance.now()+9000;(function look(){const k=[...document.querySelectorAll('.card')].flatMap(card=>card.getAnimations()).map(a=>[a.effect.getKeyframes()[0].transform,a.effect.getTiming().duration]);if(k.length||performance.now()>end)done(k);else setTimeout(look,5)})()})`);
+  const ripple = () => evaluate(`new Promise(done=>{const end=performance.now()+9000;(function look(){const k=[...document.querySelectorAll('.card,.ghead')].flatMap(el=>el.getAnimations()).map(a=>[a.effect.getKeyframes()[0].transform??null,a.effect.getTiming().duration]);if(k.length||performance.now()>end)done(k);else setTimeout(look,5)})()})`);
+  const settled = `[...document.querySelectorAll('.card,.ghead')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth}).every(el=>getComputedStyle(el).opacity==='1'&&getComputedStyle(el).filter==='none'&&!el.getAnimations().length)`;
+  const flying = () => until(`!!document.querySelector('#preparation .prep-frame')?.getAnimations().some(a=>a.effect.getKeyframes().some(k=>k.transform))`);
   const key = async value => {
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: value, code: value === ' ' ? 'Space' : value });
   };
@@ -70,58 +71,66 @@ try {
   await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);
   await pause(250);
   await check(`document.querySelector('#preparation').dataset.screen==='loading'`, '이미지 디코드 전에는 첫 렌더 단계 유지');
-  hold = false;
-  await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
-  await drawn();
-  await check(`!document.body.classList.contains('preparing') && !document.querySelector('body>main').inert`, '렌더가 준비되면 보드 조작은 연출 대기 없이 활성화');
-  await check(`(()=>{const i=document.querySelector('#preparation .preview');return i.src===document.querySelector('.card[data-i="'+i.dataset.index+'"] .cstage img').src})()`, '완료 이미지와 도착 카드가 같은 실제 PNG');
-  await check(`(()=>{const cards=[...document.querySelectorAll('.card .cstage')].map(stage=>({stage,r:stage.getBoundingClientRect()}));const x=(Math.min(...cards.map(c=>c.r.left))+Math.max(...cards.map(c=>c.r.right)))/2,y=(Math.min(...cards.map(c=>c.r.top))+Math.max(...cards.map(c=>c.r.bottom)))/2;cards.sort((a,b)=>Math.hypot(a.r.x+a.r.width/2-x,a.r.y+a.r.height/2-y)-Math.hypot(b.r.x+b.r.width/2-x,b.r.y+b.r.height/2-y));return cards[0].stage.closest('.card').dataset.i===document.querySelector('#preparation .preview').dataset.index})()`, '화면 아래까지 포함한 보드 전체의 중앙 카드 선택');
   await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 680, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await until(`document.querySelector('#preparation')?.dataset.theme==='dark'`);
-  await check(`(()=>{const h=document.querySelector('#preparation');return !('palette' in h.dataset) && h.querySelector('.prep-bar').textContent.trim()==='Prevue' && [...h.querySelectorAll('.prep-progress i')].every(i=>i.style.getPropertyValue('--fill')==='1')})()`, '무채색 그림 하나 · 워드마크 줄 · 완료하면 네 칸이 다 참');
-  await until(`document.querySelector('#preparation')?.dataset.boardArrival==='presenting'`);
-  await check(`getComputedStyle(document.querySelector('#preparation .preview')).opacity==='1' && getComputedStyle(document.querySelector('#preparation .blueprint')).opacity==='0'`, '표시 단계는 모형 대신 선명한 실제 PNG');
-  await until(`Math.abs(document.querySelector('#preparation .loading-copy').getBoundingClientRect().top-document.querySelector('#preparation .preview').getBoundingClientRect().bottom-48)<2`);
-  console.log(`통과 ${++checked}: 실제 이미지와 두 줄 안내 간격 48px`);
+  await check(`(()=>{const h=document.querySelector('#preparation'),m=h.querySelector('.prep-mark').getBoundingClientRect();return !('palette' in h.dataset) && !h.querySelector('.prep-bar') && h.getBoundingClientRect().top===0 && h.querySelector('.prep-mark').textContent.trim()==='Prevue' && m.left<innerWidth/2 && m.top>innerHeight/2})()`, '머리 막대 없이 왼쪽 아래 워드마크');
+  await evaluate(`window.headlineAt=()=>{const e=document.querySelector('#headline');e.getAnimations().forEach(a=>a.finish());return e.getBoundingClientRect().top};window.headlineTop=headlineAt()`);
+  hold = false;
+  await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
+  await drawn();
+  const bloom = await evaluate(`(()=>{const h=document.querySelector('#preparation'),i=h.querySelector('.preview'),picked=document.querySelector('.card[data-i="'+i.dataset.index+'"] .cstage img');const cards=[...document.querySelectorAll('.card .cstage')].map(stage=>({stage,r:stage.getBoundingClientRect()}));const x=(Math.min(...cards.map(c=>c.r.left))+Math.max(...cards.map(c=>c.r.right)))/2,y=(Math.min(...cards.map(c=>c.r.top))+Math.max(...cards.map(c=>c.r.bottom)))/2;cards.sort((a,b)=>Math.hypot(a.r.x+a.r.width/2-x,a.r.y+a.r.height/2-y)-Math.hypot(b.r.x+b.r.width/2-x,b.r.y+b.r.height/2-y));const masked=getComputedStyle(i).maskImage.includes('radial-gradient'),blooming=i.getAnimations().some(a=>a.effect.getKeyframes()[0].filter==='blur(14px)');h.querySelectorAll('.prep-frame,.preview,.prep-bones,.prep-panel').forEach(e=>e.getAnimations().forEach(a=>a.finish()));const p=i.getBoundingClientRect(),s=h.querySelector('.prep-slot').getBoundingClientRect();return {open:!document.body.classList.contains('preparing')&&!document.querySelector('body>main').inert,same:i.src===picked.src,center:cards[0].stage.closest('.card').dataset.i===i.dataset.index,still:Math.abs(headlineAt()-headlineTop)<1,bloom:masked&&blooming&&h.dataset.reveal==='bloom',sharp:getComputedStyle(i).opacity==='1'&&getComputedStyle(h.querySelector('.prep-bones')).opacity==='0',floor:Math.abs(p.bottom-s.bottom)<1&&p.height<=s.height+1,dots:[...h.querySelectorAll('.prep-dots i')].every(d=>d.dataset.on==='true')}})()`);
+  for (const [key, label] of Object.entries({ open: '렌더가 준비되면 보드 조작은 연출 대기 없이 활성화', same: '완료 이미지와 도착 카드가 같은 실제 PNG', center: '화면 아래까지 포함한 보드 전체의 중앙 카드 선택', still: '그림이 맺혀도 제목 자리가 그대로', bloom: '일반 준비는 가운데서 번지며 흐림이 걷히는 블룸으로 맺힘', sharp: '맺힌 뒤에는 골격 대신 선명한 실제 PNG', floor: '실제 그림은 그림 자리 바닥에 붙어 위로 선다', dots: '완료하면 점 넷이 다 참' })) {
+    assert(bloom[key], `${label} ${JSON.stringify(bloom)}`);
+    console.log(`통과 ${++checked}: ${label}`);
+  }
   await send('Page.captureScreenshot', { format: 'png' }).then(result => writeFile(join(tmpdir(), 'prevue-preparation-drawn.png'), Buffer.from(result.data, 'base64')));
-  const fadeMs = await evaluate(`parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--duration-extra-long2'))`);
-  const rise = await riseShift();
-  assert(rise.length > 0 && rise.every(([t, d]) => t === 'translateY(8px)' && d === fadeMs), JSON.stringify(rise));
-  console.log(`통과 ${++checked}: 일반 준비는 자동으로 걷히며 화면 안 카드가 떠오름`);
+  const [enterMs, fadeMs] = await evaluate(`['--duration-medium2','--duration-medium1'].map(n=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)))`);
+  const wave = await ripple();
+  assert(wave.length > 0 && wave.every(([t, d]) => t === null || /^translateY\(8px\) scale\(0?\.97\)$/.test(t) && d === enterMs) && wave.some(([t]) => t === null), JSON.stringify(wave));
+  console.log(`통과 ${++checked}: 일반 준비는 자기 카드로 날아가 앉고 나머지 카드 · 그룹 이름이 물결로 들어옴`);
   await done();
-  console.log(`통과 ${++checked}: 떠오른 뒤 준비 화면을 걷음`);
+  await check(settled, '착지 뒤 장면이 걷히고 화면 안 카드 · 그룹 이름이 모두 불투명 · 남은 애니메이션 없음');
 
   for (const [age, tempo] of [[0, 'fast'], [5000, 'normal']]) {
     await navigate(age); await drawn();
     await check(`document.querySelector('#preparation').dataset.tempo===${JSON.stringify(tempo)}`, `${tempo} 준비 리듬 선택`);
     await key(tempo === 'fast' ? ' ' : 'Enter'); await done();
-    await check(`!document.querySelector('body>main').inert`, `${tempo} 준비에서 키보드 즉시 진입`);
+    await check(`!document.querySelector('body>main').inert && ${settled}`, `${tempo} 준비에서 맺힘 중 키보드 즉시 진입`);
   }
 
-  await navigate(); await drawn();
+  await navigate(); await drawn(); await flying();
   await evaluate(`document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`); await done();
-  console.log(`통과 ${++checked}: 클릭 즉시 보드 진입`);
+  await check(settled, '비행 중 클릭은 남은 연출 없이 바로 보드');
+  await navigate(); await drawn(); await flying();
+  await key('Enter'); await done();
+  await check(settled, '비행 중 Enter는 남은 연출 없이 바로 보드');
   await evaluate(`import('/js/preparation-scene.js').then(m=>{window.scene=m.createScene({file:'Geometry.kt',started:Date.now(),phase:'project'})})`);
-  for (const [width, height, form, limit] of [[320, 640, 'screen', 500], [640, 320, 'landscape', 500], [150, 48, 'button', 225], [400, 56, 'strip', 420]]) {
-    await evaluate(`scene.setPhase('environment');scene.fit(${width},${height})`);
-    await check(`(()=>{const h=scene.host;return h.dataset.form===${JSON.stringify(form)} && parseFloat(h.style.getPropertyValue('--model-w'))<=${limit} && Math.abs(parseFloat(h.style.getPropertyValue('--model-w'))/parseFloat(h.style.getPropertyValue('--model-h'))-${width / height})<.01})()`, `좁은 데스크톱의 ${form} 비율과 크기 상한`);
+  await evaluate(`window.tops=[];window.top_=()=>{const e=scene.host.querySelector('#headline');[e,scene.host.querySelector('.prep-stage')].forEach(n=>n.getAnimations().forEach(a=>a.finish()));return tops.push(e.getBoundingClientRect().top)};top_();scene.setPhase('environment');top_()`);
+  await check(`(()=>{const h=scene.host;return !('form' in h.dataset) && [...h.querySelectorAll('.prep-bones i')].filter(i=>i.dataset.off==='false').length===4})()`, '환경 단계는 형태를 모르는 중립 골격');
+  for (const [width, height, form, flat] of [[360, 780, 'phone', false], [1280, 800, 'tablet', false], [891, 411, 'landscape', false], [200, 230, 'component', false], [150, 48, 'component', true], [400, 56, 'component', true]]) {
+    await evaluate(`scene.setPhase('render');scene.fit({width:${width},height:${height},unit:'dp'});top_()`);
+    await check(`(()=>{const h=scene.host,w=parseFloat(h.style.getPropertyValue('--frame-w')),ht=parseFloat(h.style.getPropertyValue('--frame-h')),slot=h.querySelector('.prep-slot').getBoundingClientRect().height;return h.dataset.form===${JSON.stringify(form)} && h.dataset.flat===${JSON.stringify(String(flat))} && w<=520 && ht<=slot+1 && Math.abs(w/ht-${width / height})<.02})()`, `${width}×${height} 는 ${form}${flat ? '(납작)' : ''} 골격 · 비율 · 크기 상한`);
   }
-  await evaluate(`window.title=scene.host.querySelector('#headline');window.detail=scene.host.querySelector('#detail');detail.getAnimations().forEach(a=>a.finish());scene.setPhase('render')`);
+  await check(`tops[0]<tops[1]-40 && tops.slice(1).every(t=>Math.abs(t-tops[1])<1)`, '칩일 때만 묶음이 가운데로 올라가고, 한 장으로 자란 뒤로는 단계 · 형태가 바뀌어도 제목 자리가 그대로');
+  await check(`getComputedStyle(scene.host.querySelector('.prep-shine')).animationName==='prep-shimmer' && scene.host.querySelectorAll('.prep-spinner').length===1`, '그리기 단계는 쉬머가 지나가고 스피너는 캡슐의 하나');
+  await evaluate(`scene.setPhase('environment');window.title=scene.host.querySelector('#headline');window.detail=scene.host.querySelector('#detail');detail.getAnimations().forEach(a=>a.finish());scene.setPhase('render')`);
   await check(`title.getAnimations().length>0 && detail.getAnimations().length===0`, '단계 변경은 바뀐 제목만 전환');
-  await check(`(()=>{const f=()=>[...scene.host.querySelectorAll('.prep-progress i')].map(i=>Number(i.style.getPropertyValue('--fill')));const r=f();scene.setPhase('drawn');const d=f();scene.setPhase('render');return r[0]===1&&r[1]===1&&r[2]<.9&&r[3]===0&&d.every(v=>v===1)&&/^\\d+(초|s)$/.test(scene.host.querySelector('#clock').textContent)})()`, '네 칸 막대 — 지난 칸은 차고 지금 칸은 끝에 닿지 않음');
+  await check(`(()=>{const f=()=>[...scene.host.querySelectorAll('.prep-dots i')].map(i=>i.dataset.on);const r=f();scene.setPhase('drawn');const d=f();scene.setPhase('render');return r.join()==='true,true,true,false'&&d.every(v=>v==='true')&&/^\\d+(초|s)$/.test(scene.host.querySelector('#clock').textContent)})()`, '캡슐 점 넷 — 지난 단계와 지금 단계까지 켜짐');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'light' }] });
   await until(`scene.host.dataset.reduced==='true'`);
-  await check(`scene.host.dataset.reduced==='true' && getComputedStyle(scene.host.querySelector('.layer-front')).transform==='none' && !scene.host.querySelector('#headline').getAnimations().length`, '모션 줄이기는 부유·이동·제목 모션 생략');
+  await check(`(()=>{const h=scene.host,bone=[...h.querySelectorAll('.prep-bones i')].find(i=>i.dataset.off==='false');return h.dataset.reduced==='true' && getComputedStyle(h.querySelector('.prep-shine')).animationName==='none' && getComputedStyle(bone).animationName==='prep-pulse' && getComputedStyle(h.querySelector('.prep-frame')).transitionProperty==='border-radius' && !h.querySelector('#headline').getAnimations().length})()`, '모션 줄이기는 쉬머 대신 제자리 맥박 · 자람과 제목 이동 생략');
   await evaluate(`scene.fail('프로젝트 빌드 실패')`);
-  await check(`scene.host.dataset.screen==='failure' && scene.host.querySelector('#detail').textContent.includes('빌드 실패') && !scene.host.querySelector('.failure-help').hidden && !scene.host.querySelector('button') && scene.host.querySelector('.prep-progress i.bad')===scene.host.querySelectorAll('.prep-progress i')[2] && scene.host.querySelector('.now').hidden`, '실패 원인과 요청 문구만 표시하고 재시도 버튼 없음 · 멈춘 칸이 빨강');
+  await check(`scene.host.dataset.screen==='failure' && scene.host.querySelector('#detail').textContent.includes('빌드 실패') && !scene.host.querySelector('.failure-help').hidden && !scene.host.querySelector('button') && scene.host.querySelector('.prep-pill').hidden && top_() && Math.abs(tops.at(-1)-tops[1])<1`, '실패 원인과 요청 문구만 표시하고 재시도 버튼 없음 · 캡슐이 걷히고 제목 자리는 그대로');
   await evaluate(`scene.destroy()`);
   await navigate(); await drawn();
   await check(`document.querySelector('#preparation').dataset.reduced==='true'`, '실제 렌더 전환도 모션 줄이기 적용');
-  const fade = await riseShift();
-  assert(fade.length > 0 && fade.every(([t, d]) => t === 'translateY(0px)' && d === fadeMs), JSON.stringify(fade));
+  await check(`document.querySelector('#preparation').dataset.reveal==='fade'`, '모션 줄이기의 맺힘은 블룸 대신 페이드');
+  const fade = await ripple();
+  assert(fade.length > 0 && fade.every(([t, d]) => t === 'none' && d === fadeMs), JSON.stringify(fade));
   console.log(`통과 ${++checked}: 모션 줄이기에서는 이동 없이 페이드만`);
   await done();
+  await check(settled, '모션 줄이기 착지 뒤 카드가 모두 불투명');
 
   // 실제 상태를 SSE 입구에 넣어 마지막 정상 이미지와 대기 안내를 함께 확인한다.
   await evaluate(`(async()=>{window.real=await fetch('/viewer/state').then(r=>r.json());window.beforeImage=document.querySelector('.card .cstage img').src;__inject({...real,version:real.version+1000,busy:true,buildPending:true,stale:[]})})()`);

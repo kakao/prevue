@@ -1,10 +1,10 @@
 import { useState, type AnimationEvent } from 'react';
 
-export function Veil({ shown = true, ready, className }: { shown?: boolean; ready: boolean; className?: string }) {
+export function useVeil(shown: boolean, ready: boolean): ['wait' | 'clear' | undefined, (e: AnimationEvent) => void, () => void] {
   const [on, setOn] = useState(false);
   if (shown && !ready && !on) setOn(true);
   if (!shown && on) setOn(false);
-  if (!on) return null;
-  const end = (e: AnimationEvent<HTMLSpanElement>) => { if (ready && e.animationName === 'gveil-out') setOn(false); };
-  return <span className={className ? `gveil ${className}` : 'gveil'} data-phase={ready ? 'clear' : 'wait'} aria-hidden="true" onAnimationEnd={end} />;
+  const clear = () => { if (ready && on) setOn(false); };
+  const settle = (e: AnimationEvent) => { if (e.animationName === 'gveil-in') clear(); };
+  return [on ? (ready ? 'clear' : 'wait') : undefined, settle, clear];
 }

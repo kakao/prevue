@@ -3,6 +3,7 @@
   "schema": {
     "cards": [
       {
+        "changed": "boolean",
         "failure": "null",
         "fqn": "string",
         "gen": "number",
@@ -23,6 +24,7 @@
         "rendered": "boolean",
         "stale": "boolean",
         "taskMs": "number",
+        "thumb": "string",
         "tree": "string",
         "treeUrl": "string",
         "width": "number"
@@ -34,12 +36,14 @@
     "interactive": "number",
     "message": "string",
     "ok": "boolean",
+    "outcome": "string",
     "stale": {},
     "tab": "string",
     "waitedMs": "number"
   },
   "example": {
     "ok": true,
+    "outcome": "BoardDone",
     "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
     "gen": 2,
     "complete": false,
@@ -66,10 +70,12 @@
         "imageUrl": "/Card0-0.png?t=<t>",
         "treeUrl": "/Card0-0.viewinfo.json?t=<t>",
         "image": "<repo>/out/Card0-0.png",
+        "thumb": "<repo>/out/Card0-0.png",
         "tree": "<repo>/out/Card0-0.viewinfo.json",
         "taskMs": 0,
         "renderMs": 0,
-        "phases": {}
+        "phases": {},
+        "changed": false
       },
       {
         "index": 1,
@@ -91,10 +97,12 @@
         "imageUrl": "/Card1-0.png?t=<t>",
         "treeUrl": "/Card1-0.viewinfo.json?t=<t>",
         "image": "<repo>/out/Card1-0.png",
+        "thumb": "<repo>/out/Card1-0.png",
         "tree": "<repo>/out/Card1-0.viewinfo.json",
         "taskMs": 0,
         "renderMs": 0,
-        "phases": {}
+        "phases": {},
+        "changed": false
       }
     ],
     "interactive": 0,

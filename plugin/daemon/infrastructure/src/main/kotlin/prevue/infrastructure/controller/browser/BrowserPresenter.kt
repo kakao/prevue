@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.runningFold
@@ -55,10 +56,13 @@ internal class BrowserPresenter(
     private var version = 0L
 
     private val statuses = status.observeChanges().onStart { emit(Unit) }.map { status.read() }
+    private val liveSizes = live.screen.map { it?.image?.let { img -> img.width to img.height } }.distinctUntilChanged()
 
     private class Frame(val state: BrowserState, val now: StatusView)
 
-    val state: StateFlow<BrowserState> = combine(statuses, side) { now, viewer -> Frame(BrowserStates.build(now, viewer, ++version), now) }
+    val state: StateFlow<BrowserState> = combine(statuses, side, liveSizes) { now, viewer, liveSize ->
+        Frame(BrowserStates.build(now, viewer.copy(liveSize = liveSize), ++version), now)
+    }
         .runningFold(null as Frame?) { before, frame -> frame.also { published(before, it) } }
         .filterNotNull()
         .map { it.state }
@@ -86,7 +90,10 @@ internal class BrowserPresenter(
         }
     }
 
-    suspend fun current(): BrowserState = onLine { BrowserStates.build(status.read(), side.value, ++version) }
+    suspend fun current(): BrowserState = onLine {
+        val liveSize = live.screen.value?.image?.let { it.width to it.height }
+        BrowserStates.build(status.read(), side.value.copy(liveSize = liveSize), ++version)
+    }
 
     suspend fun treeUrl(): String? = onLine { BrowserStates.build(status.read(), side.value, version).focus?.treeUrl }
 

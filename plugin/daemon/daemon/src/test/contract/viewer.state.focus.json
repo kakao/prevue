@@ -52,7 +52,10 @@
       "deviceInsets": "null",
       "fn": "string",
       "imageUrl": "string",
+      "inPlace": "boolean",
       "interactive": "boolean",
+      "liveHeight": "number",
+      "liveWidth": "number",
       "name": "null",
       "postures": [
         "empty"
@@ -246,7 +249,10 @@
         "bars": null
       },
       "deviceInsets": null,
-      "postures": []
+      "postures": [],
+      "inPlace": false,
+      "liveWidth": 100,
+      "liveHeight": 100
     },
     "stale": [],
     "busy": false,

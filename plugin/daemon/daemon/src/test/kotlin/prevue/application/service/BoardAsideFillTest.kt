@@ -21,11 +21,10 @@ import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.awaitState
 import prevue.daemon.fake.awaitUntil
 
-/** 조작 중 잠잠할 때 보드의 다른 카드를 라이브 옆 태스크로 그린다(D-155 ③) — 돌아가면 보드가 이미 새것이다. */
 class BoardAsideFillTest {
     private val fx = Fixture()
-    private val cells = ScreenSize.BAR.size - 1
-    private val fold = cells + 5
+    private val cells = DeviceModel.entries.size
+    private val fold = cells - 1 + 6
 
     @AfterEach fun tearDown() = fx.close()
 
@@ -102,7 +101,6 @@ class BoardAsideFillTest {
         assertEquals(fold * 4, fx.renderer.asides.count { '@' in it.previewId })
     }
 
-    /** [gate]에 선 옆 태스크부터 하나씩 들여보내다 보드 카드가 들어오면 그 자리에 세운다. 돌려준 빗장을 풀면 이어 간다. */
     private fun holdAtFirstCard(gate: CountDownLatch): CountDownLatch {
         var held = gate
         while ('@' in fx.renderer.asides.last().previewId) {
@@ -120,7 +118,7 @@ class BoardAsideFillTest {
         val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
         uc.focus()
         assertTrue(fx.renderer.asideEntered.tryAcquire(cells, 5, TimeUnit.SECONDS), "원래 크기 회차의 막대 칸 — ${fx.renderer.asides.size}")
-        awaitUntil("원래 크기 회차를 다 적었다") { uc.workspace.now.postures!!.shots.size == cells + 1 }
+        awaitUntil("원래 크기 회차를 다 적었다") { uc.workspace.now.postures!!.shots.size == cells }
 
         val gate = CountDownLatch(1)
         fx.renderer.asideGate = gate

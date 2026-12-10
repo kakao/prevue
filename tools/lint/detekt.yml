@@ -23,6 +23,36 @@ prevue:
     active: true
   FileLength:
     active: true
+  DirectDispatchers:
+    active: true
+    includes: ['**/src/main/**']
+    excludes: [
+      # 데몬 입구 한 곳에서만 PrevueDispatchers를 만든다
+      '**/prevue/daemon/PrevueDaemon.kt',
+    ]
+  ThreadDevice:
+    active: true
+    includes: ['**/src/main/**', '**/src/bridge/**']
+    excludes: [
+      # 종료 훅과 감시견 — JVM은 종료 훅에 Thread만 받고, 감시견은 코루틴이 멈춰도 돌아야 한다
+      '**/prevue/daemon/PrevueDaemon.kt',
+      # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
+      '**/prevue/infrastructure/render/LazyListReflection.kt',
+      # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
+      '**/prevue/infrastructure/render/SemanticsTree.kt',
+      # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
+      '**/prevue/infrastructure/render/ModifierChain.kt',
+      # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
+      '**/prevue/infrastructure/render/ToolingTree.kt',
+      # 렌더러 API — layoutlib이 렌더 스레드의 ThreadLocal과 Future로 세션을 정리한다
+      '**/prevue/infrastructure/render/SessionDisposal.kt',
+      # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
+      '**/prevue/infrastructure/render/LayoutlibSession.kt',
+      # 렌더러 API — layoutlib의 RenderService가 CompletableFuture를 돌려준다
+      '**/prevue/infrastructure/render/RendererLease.kt',
+      # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
+      '**/prevue/infrastructure/render/RippleCalmer.kt',
+    ]
 
 prevue-naming:
   active: true
@@ -244,6 +274,42 @@ style:
     includes: ['**/src/test/**', '**/src/integrationTest/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
+  ForbiddenMethodCall/test-collect:
+    active: true
+    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    excludes: [
+      # onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백
+      '**/src/test/**/prevue/daemon/fake/Fakes.kt',
+      # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
+      '**/src/test/**/prevue/infrastructure/watch/PollingBuildWatcherTest.kt',
+      # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
+      '**/src/test/**/prevue/infrastructure/watch/PollingSourceWatcherTest.kt',
+      # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
+      '**/src/test/**/prevue/application/service/LiveLoopTest.kt',
+    ]
+    methods:
+      - { value: 'kotlinx.coroutines.flow.Flow.collect', reason: &collect '테스트 Flow 수집은 Turbine(test {})으로 기다린다' }
+      - { value: 'kotlinx.coroutines.flow.collectLatest', reason: *collect }
+      - { value: 'kotlinx.coroutines.flow.launchIn', reason: *collect }
+  ForbiddenMethodCall/test-delay:
+    active: true
+    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    excludes: [
+      # 실제 시간 — 기다림 도우미의 폴링 간격
+      '**/src/test/**/prevue/daemon/fake/Await.kt',
+      # 부정 확인 — 멈춘 서버가 진행 중인 요청을 기다리는 동안 끝나지 않음을 볼 신호가 없다
+      '**/src/test/**/prevue/infrastructure/controller/http/ServerTest.kt',
+      # 실제 시간 — 라이브 루프의 틱이 입력 사이에 돈다(끌기 간격 · 누름 유지 · 휠 칸 간격)
+      '**/src/integrationTest/**/prevue/daemon/RenderIntegrationTest.kt',
+      # 가상 시간 — runTest의 시계 위에서 대기 중인 명령 · 세션 닫기를 붙잡아 둔다
+      '**/src/test/**/prevue/application/service/EngineTest.kt',
+      # 가상 시간 — runTest의 시계 위에서 세션 닫기를 붙잡아 둔다
+      '**/src/test/**/prevue/application/service/LiveLoopTest.kt',
+      # 가상 시간 — 스파이가 가상 시계의 Delay를 넘기는지 본다
+      '**/src/test/**/prevue/daemon/fake/LaneSpyTest.kt',
+    ]
+    methods:
+      - { value: 'kotlinx.coroutines.delay', reason: '테스트의 delay — 기다림은 fake/Await.kt로 하고, 가상 시간이면 runTest 시계를 쓴다' }
   ForbiddenMethodCall/domain-blocking:
     active: true
     includes: ['**/prevue/application/**']

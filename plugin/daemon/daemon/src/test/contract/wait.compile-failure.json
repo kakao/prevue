@@ -15,6 +15,7 @@
     "lines": "number",
     "message": "string",
     "ok": "boolean",
+    "outcome": "string",
     "preview": {
       "file": "string",
       "fqn": "string",
@@ -75,6 +76,7 @@
       "methodParams": []
     },
     "lines": 6,
+    "outcome": "CompileFailed",
     "waitedMs": 0,
     "tab": "<repo>/app/src/main/kotlin/demo/Cards.kt"
   }

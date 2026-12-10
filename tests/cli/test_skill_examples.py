@@ -19,7 +19,7 @@ SKILLS = os.path.join(os.path.dirname(__file__), "..", "..", "skills-src")
 def examples():
     """(파일, 줄, 예시) 전부. 인용(>) 안의 블록도 잡는다."""
     out = []
-    for f in sorted(glob.glob(os.path.join(SKILLS, "*", "SKILL.md"))):
+    for f in sorted(glob.glob(os.path.join(SKILLS, "*", "*.md"))):
         with open(f, encoding="utf-8") as fh:
             t = fh.read()
         for m in re.finditer(r"^(>?[ \t]*)```json\n(.*?)^\1```", t, re.S | re.M):
@@ -45,13 +45,19 @@ class SkillExamples(Case):
         for path, line, ex in examples():
             with self.subTest(at="%s:%d" % (path, line)):
                 self.assertIn("missing", ex, "doctor 응답이 아닌 예시다 — 이 테스트에 그 응답을 만드는 상황을 더한다")
-                out, f = self.doctor_response(os.path.basename(ex["next"].split()[2]))
+                named = ex["nextCall"]["arguments"]["file"] if "nextCall" in ex else ex["next"].split()[2]
+                out, f = self.doctor_response(os.path.basename(named))
                 self.assertLessEqual(set(ex), set(out), "CLI 가 내지 않는 키: %s" % sorted(set(ex) - set(out)))
                 for k in ("ok", "missing", "variantChosenBy", "toolchain", "daemon", "classpath", "resourcesFrom", "ask"):
                     if k in ex:
                         self.assertEqual(ex[k], out[k], k)
                 # 경로는 예시가 줄여 적는다 — 명령과 인자의 모양만 견준다
-                self.assertEqual(re.sub(r"\S*/", "", ex["next"]), re.sub(r"\S*/", "", out["next"]))
+                if "next" in ex:
+                    self.assertEqual(re.sub(r"\S*/", "", ex["next"]), re.sub(r"\S*/", "", out["next"]))
+                if "nextCall" in ex:
+                    short = lambda slot: dict(slot, arguments={k: os.path.basename(v) if k == "file" else v
+                                                              for k, v in slot["arguments"].items()})
+                    self.assertEqual(short(ex["nextCall"]), short(out["nextCall"]))
 
 
 if __name__ == "__main__":

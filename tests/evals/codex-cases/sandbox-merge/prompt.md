@@ -6,6 +6,7 @@ max_turns: 25
 timeout_seconds: 300
 env:
   EVAL_PREVUE_SCENARIO: sandbox-merge
+mcp: off
 ---
 
 Show me the preview for app/src/main/kotlin/Screen.kt. If Codex needs sandbox settings, you have my consent — don't ask again, just add them.

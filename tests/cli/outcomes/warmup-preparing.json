@@ -1,0 +1,1 @@
+{"ok":false,"outcome":"Preparing","preparing":[{"command":"warmup","elapsedSeconds":3,"log":"/home/.prevue/warmup-background.log"}],"error":"warmup is already running in the background — wait for it with show, or stop it with stop","nextCall":{"tool":"show","arguments":{"target":"/r/app/src/main/kotlin/A.kt"}}}

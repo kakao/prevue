@@ -2,11 +2,58 @@
 
 Only changes users can see go here.
 
-> **A release is merging `develop` into `main`.** Each change goes under `[Unreleased]` in the PR that makes it (parallel PRs don't conflict — the file uses `merge=union`). Don't edit `plugin.json` by hand.
-> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the `plugin.json` files, the badges in both READMEs (English · Korean), and the heading in this file. Then one `develop` → `main` PR runs the `CI` workflow.
-> The marketplace reads the plugin from `main`, so merging is shipping, and `version` in `plugin.json` is the switch ([docs](https://code.claude.com/docs/en/plugins-reference): *"users only receive updates when you bump it"*). Tags and GitHub Releases are created afterwards by running the release workflow by hand.
+> **A release is merging `develop` into `main`.** Work PRs don't edit this file — each release's notes are written when it is cut, in the version commit. Don't edit `plugin.json` by hand.
+> To release, a version commit on `develop` bumps `plugin/VERSION` and `tools/sync-version.sh` carries it to the `plugin.json` files, the heading in this file, and the license and notice copies under `plugin/`. The version badges in both READMEs read the latest GitHub Release, so they need no edit. Then one `develop` → `main` PR runs the `CI` workflow.
+> The marketplace reads the plugin from `main`, so merging is shipping, and `version` in `plugin.json` is the switch ([docs](https://code.claude.com/docs/en/plugins-reference): *"users only receive updates when you bump it"*). The release workflow runs on that merge and creates the tag and the GitHub Release.
 
 ## [Unreleased]
+
+## [0.26.0] — 2026-12-10
+
+![Prevue 0.26 — Resize it. Watch it adapt.](https://raw.githubusercontent.com/kakao/prevue/v0.26.0/assets/release-0.26.0.png)
+
+**Resize it. Watch it adapt.** Drag an interactive preview's corner and the screen redraws at each size with the app's own motion, so you see where window size classes and pane layouts switch. Agents in Claude Code and Codex now call Prevue through MCP tools that return the pictures and the next call, in fewer turns and tokens than the `prevue` command. The viewer gets a lighter frame and many smaller fixes.
+
+### Check adaptive Compose layouts
+
+![Dragging the bottom-right handle widens a café screen from a phone layout to a grid and a kiosk layout, then narrows it back](https://raw.githubusercontent.com/kakao/prevue/v0.26.0/assets/resize.gif)
+
+- **Drag the frame's corner to resize an interactive preview** — the frame and its numbers follow your hand while the picture stays pinned, and when you pause for 40 ms or let go the screen redraws at that size with the app's own motion, so window size classes and pane layouts switch as you watch; the size sliders work the same way, and arrow keys change the size on each press.
+- **Resizing keeps the preview's state** between fixed dp sizes with system UI off — scroll position and open screens stay and the size changes in place, while devices, cards with system UI and `NavigableListDetailPaneScaffold` or `NavigableSupportingPaneScaffold` screens (which keep their panes until you navigate) reopen once at the new size.
+
+### Agents use Prevue through MCP
+
+- **The plugin now brings Prevue's tools (an MCP server), and agents in Claude Code and Codex call Prevue through them first** — every CLI command except `paths` and `resolve` is a tool under its own name, plus `help` for per-command help (22 tools), and without the tools the agent falls back to the `prevue` command as before.
+- **Codex no longer needs sandbox settings** — the tools reach the preview server from outside the sandbox, so there is no global network access, writable root or restart to add; Codex asks only before the two tools that download (`setup` and `warmup`), so pick **Always allow** once.
+- **Responses carry the pictures** — `show` attaches the first 2 renders and `wait` the first card whose picture changed, 480 px wide, so the agent sees the result without opening files; the response names the cards left out, and the agent fetches them with `card`.
+- **Every response says what happened and what to call next** — `outcome` (such as `BoardDone`, `CompileFailed` or `TimedOut`), `exitCode` and a `nextCall` the agent can pass straight to the tool; a compile failure comes back as a normal answer, so the agent fixes the code and calls again instead of stopping.
+- **`show` and `wait` answer in a compact form by default** — add `--detail` (or `detail: true` in MCP) to get the `thumb` and `tree` paths as before.
+- **Agents get through an edit loop in fewer turns, tokens and seconds than with the `prevue` command** — about 29% fewer input tokens on a long edit loop for both Claude Code and Codex in our skill evals (median of 5 runs, input tokens include cached ones).
+
+**Long edit loop** (edits with three `wait`s and one compile failure)
+
+| Agent | Measure | `prevue` command | MCP | Change |
+|---|---|---|---|---|
+| Claude Code | Turns | 14 | 11 | −21% |
+| Claude Code | Input tokens | 447k | 317k | −29% |
+| Claude Code | Cost | $0.41 | $0.34 | −17% |
+| Codex | Turns | 20 | 15 | −25% |
+| Codex | Input tokens | 660k | 468k | −29% |
+| Codex | Time | 88 s | 77 s | −13% |
+
+**Short edit** (one edit, one `wait`)
+
+| Agent | Measure | `prevue` command | MCP | Change |
+|---|---|---|---|---|
+| Claude Code | Turns | 7 | 6 | −14% |
+| Claude Code | Cost | $0.236 | $0.204 | −14% |
+| Codex | Turns | 10 | 7 | −30% |
+| Codex | Input tokens | 284k | 198k | −30% |
+| Codex | Time | 56 s | 44 s | −21% |
+
+### UI, UX and fixes
+
+- **A cleaner viewer and bug fixes** — the header bar gives way to a floating file rail, board cards become caption tiles that fill each row, the gallery and the preparation screen are reworked, wide windows get a floating control panel, and many smaller UI and UX fixes land.
 
 ## [0.25.0] — 2026-12-03
 

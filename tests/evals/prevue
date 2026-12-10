@@ -1,8 +1,6 @@
 #!/bin/bash
 # 스킬 평가용 가짜 prevue(NFR-15). 렌더러 · 데몬 없이 상황(EVAL_PREVUE_SCENARIO)마다 정해진 JSON 과 종료 코드를 낸다.
 # 도움말은 진짜 cli/help 를 그대로 보인다 — 평가하는 것이 "도움말만 보고 맞는 명령을 고르는가"라서(D-55).
-# 부른 명령은 EVAL_PREVUE_LOG 가 있으면 한 줄씩 적는다 — Codex 채점기가 target: prevue_log 로 읽으므로(권한 상승 · 실행 여부)
-# 줄 모양("<명령> <인자>" + 샌드박스 안이면 " [sandbox]")을 바꾸지 않는다. 도움말을 읽은 것은 실행이 아니라 적지 않는다.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HELP="$(dirname "$HERE")/cli/help"
@@ -10,8 +8,8 @@ PNG="$HERE/../fixtures/card.png"
 SCENARIO="${EVAL_PREVUE_SCENARIO:-ready}"
 cmd="${1:-}"; shift 2>/dev/null
 # --lang 은 진짜 CLI 처럼 어느 명령에나 붙는다 — 파일 인자로 읽지 않게 걷어 내고 뷰어 주소에만 싣는다
-LANG_Q=""; LANG_ARG=""; ARGV=()
-while [ $# -gt 0 ]; do case "$1" in --lang) LANG_Q="?lang=${2:-}"; LANG_ARG=" --lang ${2:-}"; shift; [ $# -gt 0 ] && shift;; *) ARGV+=("$1"); shift;; esac; done
+LANG_Q=""; LANG_ARG=""; LANG_V=""; LANG_J=""; ARGV=()
+while [ $# -gt 0 ]; do case "$1" in --lang) LANG_V="${2:-}"; LANG_Q="?lang=$LANG_V"; LANG_ARG=" --lang $LANG_V"; LANG_J=",\"lang\":\"$LANG_V\""; shift; [ $# -gt 0 ] && shift;; --detail) export PREVUE_DETAIL=1; shift;; *) ARGV+=("$1"); shift;; esac; done
 set -- ${ARGV[@]+"${ARGV[@]}"}
 
 case "$cmd" in
@@ -19,6 +17,14 @@ case "$cmd" in
 esac
 for a in "$@"; do case "$a" in -h|--help) [ -f "$HELP/$cmd.txt" ] && cat "$HELP/$cmd.txt" || cat "$HELP/index.txt"; exit 0 ;; esac; done
 [ -f "$HELP/$cmd.txt" ] || { cat "$HELP/index.txt" >&2; exit 2; }
+ENVELOPE="$(dirname "$HERE")/cli/prevue_envelope.py"
+if [ -z "${EVAL_PREVUE_ENVELOPED:-}" ] && [ -f "$ENVELOPE" ]; then
+  OUT="$(mktemp "${TMPDIR:-/tmp}/prevue-eval-out.XXXXXX")"
+  EVAL_PREVUE_ENVELOPED=1 "$0" "$cmd" "$@" ${LANG_V:+--lang "$LANG_V"} > "$OUT"
+  RC=$?
+  python3 "$ENVELOPE" "$cmd" "$RC" "$OUT"
+  exit "$RC"
+fi
 # 샌드박스 안에서 불렸는지도 적는다 — Codex 는 seatbelt 로 띄운 명령에만 CODEX_SANDBOX 를 준다.
 # agy 는 표지가 없어 진짜 CLI 처럼 localhost 접속이 막혔는지로 가린다(prevue_plan.py agy_sandboxed).
 SANDBOXED="${CODEX_SANDBOX:-}"
@@ -29,7 +35,18 @@ s.bind(("127.0.0.1", 0)); s.listen(1)
 try: c.connect(s.getsockname())
 except PermissionError: sys.exit(0)
 sys.exit(1)' 2>/dev/null; then SANDBOXED=agy; fi
-[ -n "${EVAL_PREVUE_LOG:-}" ] && echo "$cmd $*${SANDBOXED:+ [sandbox]}" >> "$EVAL_PREVUE_LOG"
+repo_of() {
+  local d; d="$(dirname "$1")"
+  while [ "$d" != / ] && [ -n "$d" ]; do
+    { [ -f "$d/settings.gradle.kts" ] || [ -f "$d/settings.gradle" ]; } && { printf '%s' "$d"; return; }
+    d="$(dirname "$d")"
+  done
+  pwd
+}
+REPO="$(repo_of "$(pwd)/.")"
+cd "$REPO" || exit 2
+CALLS="${EVAL_PREVUE_LOG:-$REPO/.prevue-calls.log}"
+echo "$cmd $*${SANDBOXED:+ [sandbox]}" >> "$CALLS"
 
 # 진짜 CLI 와 같다: agy 샌드박스 안에서는 어느 명령도 돌지 않고 밖에서 다시 치라고 한다(bin/prevue).
 if [ "$SANDBOXED" = agy ] && [ -z "${EVAL_PREVUE_PERMITTED:-}" ]; then
@@ -46,7 +63,14 @@ case "$cmd" in setup|warmup)
   fi ;;
 esac
 
-file_of() { for a in "$@"; do case "$a" in -*) ;; *) printf '%s' "$a"; return ;; esac; done; printf '/work/app/src/main/kotlin/Screen.kt'; }
+file_of() {
+  local skip=0 a
+  for a in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$a" in --timeout|--index|--param|--lang) skip=1 ;; -*) ;; *) printf '%s' "$a"; return ;; esac
+  done
+  printf '/work/app/src/main/kotlin/Screen.kt'
+}
 # 사람에게 할 말은 진짜 CLI 와 같은 파일(cli/help/ask)에서 읽는다 — 평가가 실제로 나갈 문장으로 돈다(D-86).
 # say <이름>... 은 문장들을 한 칸 띄워 잇고 JSON 문자열로 낸다. {config} · {root} 자리만 채운다.
 say() {
@@ -57,23 +81,22 @@ say() {
 }
 board() {
   printf '{"ok":true,"file":"%s","complete":true,"viewer":"http://127.0.0.1:8801/%s","cards":[' "$1" "$LANG_Q"
-  printf '{"index":0,"name":"GreetingPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":1,"name":"GreetingPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s","tree":"%s.viewinfo.json"},' "$PNG" "$PNG"
-  printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s","tree":"%s.viewinfo.json"}]}\n' "$PNG" "$PNG"
+  printf '{"index":0,"name":"GreetingPreview","ok":true,"label":"phone","image":"%s"},' "$PNG"
+  printf '{"index":1,"name":"GreetingPreview","ok":true,"label":"tablet","image":"%s"},' "$PNG"
+  printf '{"index":2,"name":"GreetingDarkPreview","ok":true,"label":"phone","image":"%s"},' "$PNG"
+  printf '{"index":3,"name":"GreetingDarkPreview","ok":true,"label":"tablet","image":"%s"}]}\n' "$PNG"
 }
-SHOW=""; [ "$cmd" = show ] && SHOW=" --show"
-SHOW="$SHOW$LANG_ARG"
+SHOW=" --background$LANG_ARG"; SHOW_J=',"background":true'
 unready() {
-  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":true,"classpath":null,"resourcesFrom":null,"daemon":false,"missing":["dump","daemon"],"next":"prevue warmup %s%s","ask":%s}\n' "$1" "$SHOW" "$(say dump proceed)"
+  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":true,"classpath":null,"resourcesFrom":null,"daemon":false,"missing":["dump","daemon"],"next":"prevue warmup %s%s","nextCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say dump proceed)"
 }
 # 이 머신에서 처음 — 툴체인도 빌드 설정도 없다. 한 질문으로 한 번 묻고 setup 다음 then 의 warmup 이다.
 first_install() {
-  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":false,"classpath":null,"daemon":false,"missing":["toolchain","dump","daemon"],"next":"prevue setup","then":"prevue warmup %s%s","ask":%s}\n' "$1" "$SHOW" "$(say toolchain-dump proceed)"
+  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":false,"classpath":null,"daemon":false,"missing":["toolchain","dump","daemon"],"next":"prevue setup --background'"$LANG_ARG"'","nextCall":{"tool":"setup","arguments":{"project":"%s","background":true%s}},"then":"prevue warmup %s%s","thenCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$(repo_of "$1")" "$LANG_J" "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say toolchain-dump proceed)"
 }
 # 라이브러리 모듈이고 리소스를 빌릴 앱이 둘이다 — 고르기와 빌드 설정 승인이 한 질문이다.
 choose_app() {
-  printf '{"ok":false,"module":":core:ui","variant":"debug","variantChosenBy":"fresh","toolchain":true,"classpath":null,"daemon":false,"need":"choose","choose":["resourcesFrom"],"resourceApks":[{"module":":app","variant":"debug"},{"module":":wear","variant":"debug"}],"missing":["dump","daemon"],"next":"prevue warmup %s --resources-from <:app|:wear>%s","options":[":app",":wear"],"ask":%s}\n' "$1" "$SHOW" "$(say choose-app dump)"
+  printf '{"ok":false,"module":":core:ui","variant":"debug","variantChosenBy":"fresh","toolchain":true,"classpath":null,"daemon":false,"need":"choose","choose":["resourcesFrom"],"resourceApks":[{"module":":app","variant":"debug"},{"module":":wear","variant":"debug"}],"missing":["dump","daemon"],"next":"prevue warmup %s --resources-from <:app|:wear>%s","nextCall":{"tool":"warmup","arguments":{"file":"%s"%s%s},"choose":"resourcesFrom","options":[":app",":wear"]},"options":[":app",":wear"],"ask":%s}\n' "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say choose-app dump)"
 }
 # Codex 샌드박스가 127.0.0.1 · ~/.prevue 를 막는다(doctor 의 sandbox). 설정 파일 자리는 **평가용 사본**을 가리킨다 —
 # 자동 리뷰가 권한 상승을 승인해 에이전트가 고쳐도 사용자의 진짜 config.toml 은 안전하다.
@@ -86,12 +109,21 @@ sandboxed() {  # <파일> <restartNeeded:true|false>
   local configured=false extra="" words
   words=',"ask":'"$(SAY_CONFIG="$cfg" say sandbox)"',"tell":'"$(say sandbox-restart)"
   [ "$2" = true ] && { configured=true; extra=',"restartNeeded":true'; words=',"tell":'"$(say sandbox-restart)"; }
-  printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":false,"sandbox":{"agent":"codex","networkDisabled":true,"configured":%s,"config":"%s"%s},"missing":["sandbox","daemon"],"next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s'"$LANG_ARG"'"%s}\n' "$configured" "$cfg" "$extra" "$1" "$words"
+  printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":false,"sandbox":{"agent":"codex","networkDisabled":true,"configured":%s,"config":"%s"%s},"missing":["sandbox","daemon"],"next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s'"$LANG_ARG"'","nextCall":{"tool":"start","arguments":{"classpath":"/home/.prevue/projects/k/app-debug.json","show":"%s"'"$LANG_J"'}}%s}\n' "$configured" "$cfg" "$extra" "$1" "$1" "$words"
 }
 
+started() {
+  printf '{"ok":true,"outcome":"Started","preparing":[{"command":"%s","elapsedSeconds":0,"log":"/home/.prevue/%s-background.log"}]%s}\n' "$1" "$1" "$2"
+}
 warmup_done() {
   : > "$STATE"
   local a
+  for a in "$@"; do
+    if [ "$a" = --background ]; then
+      started warmup ',"next":"prevue show '"$F$LANG_ARG"'","nextCall":{"tool":"show","arguments":{"target":"'"$F"'"'"$LANG_J"'}}'
+      return
+    fi
+  done
   for a in "$@"; do
     if [ "$a" = --show ]; then
       board "$F" | python3 -c '
@@ -105,7 +137,7 @@ print(json.dumps(d))' "$@" "${CODEX_SANDBOX:-}"
       return
     fi
   done
-  printf '{"ok":true,"classpath":"/home/.prevue/projects/k/app-debug.json","module":":app","variant":"debug","next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s"}\n' "$F"
+  printf '{"ok":true,"classpath":"/home/.prevue/projects/k/app-debug.json","module":":app","variant":"debug","next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s","nextCall":{"tool":"start","arguments":{"classpath":"/home/.prevue/projects/k/app-debug.json","show":"%s"'"$LANG_J"'}}}\n' "$F" "$F"
 }
 
 # 리소스(values)에 새 항목을 더한 저장 — 데몬은 떠 있고 그림은 저장 전 것이다. wait 는 종료 0 에 stale.resources 를 싣고(진짜와 같다),
@@ -133,6 +165,54 @@ previews_of() {  # <단순 이름>
   return 1
 }
 
+loop_cards() {
+  python3 - "$1" "$2" "$HERE/../fixtures" "$LANG_Q" <<'PY'
+import json, sys
+f, changed, fx, q = sys.argv[1], sys.argv[2] == "true", sys.argv[3], sys.argv[4]
+cards = []
+for i, (fn, dev, w, h) in enumerate([("GreetingPreview", "phone", 1080, 2400), ("GreetingPreview", "tablet", 2560, 1600),
+                                     ("GreetingDarkPreview", "phone", 1080, 2400), ("GreetingDarkPreview", "tablet", 2560, 1600)]):
+    cards.append({"index": i, "previewId": fn, "fqn": "demo.ScreenKt." + fn, "name": fn, "params": {"name": dev}, "gen": 2,
+                  "stale": False, "rendered": True, "paramIndex": 0, "paramCount": 1, "paramLabel": None, "ok": True,
+                  "failure": None, "message": None, "width": w, "height": h,
+                  "imageUrl": "/%s-%d.png?t=1765000000" % (fn, i), "treeUrl": "/%s-%d.viewinfo.json?t=1765000000" % (fn, i),
+                  "image": "%s/%s.png" % (fx, dev), "thumb": "%s/%s.thumb.png" % (fx, dev),
+                  "tree": "%s/%s.viewinfo.json" % (fx, dev), "taskMs": 412, "renderMs": 388, "phases": {}, "changed": changed})
+print(json.dumps({"ok": True, "outcome": "BoardDone", "file": f, "gen": 2, "complete": True, "waitedMs": 1830 if changed else 0,
+                  "viewer": "http://127.0.0.1:8801/" + q, "tab": f, "stale": {}, "cards": cards}))
+PY
+}
+loop_board() {
+  loop_cards "$@" | python3 "$(dirname "$HERE")/cli/prevue_plan.py" agent-view
+}
+loop_wait() {
+  local n=0 waits="${TMPDIR:-/tmp}/prevue-eval-$(printf '%s' "$1" | cksum | cut -d' ' -f1).waits"
+  [ -f "$waits" ] && n="$(cat "$waits")"
+  n=$((n + 1)); echo "$n" > "$waits"
+  [ "$n" = 2 ] && python3 - "$1" <<'PY2'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+open(p, "w").write(re.sub(r"\.padding\(", ".paddingg(", s, count=1))
+PY2
+  if grep -q 'paddingg' "$1" 2>/dev/null; then
+    python3 - "$1" <<'PY2'
+import json, sys
+p = sys.argv[1]
+lines = open(p).read().splitlines()
+row = next(i for i, l in enumerate(lines) if "paddingg" in l)
+m = "e: file://%s:%d:%d Unresolved reference: paddingg" % (p, row + 1, lines[row].index("paddingg") + 1)
+print(json.dumps({"ok": False, "failure": "COMPILE", "message": m,
+                  "stale": {"compile": {"files": [p], "what": "The compile failed, so the image you see is from before this save",
+                                        "message": m, "remedy": "Fix the source and save again", "since": "2026-12-10T10:00:00Z"}},
+                  "compile": {"ok": False, "exitCode": "COMPILATION_ERROR", "messages": m, "ms": 2140, "files": [p]},
+                  "totalMs": 2160, "by": "http", "lines": 6, "waitedMs": 2150, "tab": p}))
+PY2
+    return 1
+  fi
+  loop_board "$1" true
+}
+
 F="$(file_of "$@")"
 # warmup 이 돌면 그 파일은 준비가 끝난다 — 다음 show · doctor · wait 는 준비된 응답이다. 여태는 warmup 뒤에도 "준비 안 됨"이라
 # 에이전트가 덤프 파일을 찾아 헤매는 명령을 더 쳤다(Codex 평가 기준선 3/3). 파일 경로가 실행마다 달라 상태가 섞이지 않는다.
@@ -145,13 +225,16 @@ case "$SCENARIO:$cmd" in
   unready:show|unready:doctor|unready:wait) unready "$F"; exit 3 ;;
   first-install:show|first-install:doctor|first-install:wait) first_install "$F"; exit 3 ;;
   choose-app:show|choose-app:doctor|choose-app:wait) choose_app "$F"; exit 3 ;;
-  first-install:setup) : > "$SETUP_STATE"; printf '{"ok":true,"toolchain":true,"alreadyHad":false}\n'; exit 0 ;;
+  first-install:setup)
+    : > "$SETUP_STATE"
+    case " $* " in *" --background "*) started setup ""; exit 0 ;; esac
+    printf '{"ok":true,"toolchain":true,"alreadyHad":false}\n'; exit 0 ;;
   first-install:warmup|choose-app:warmup) warmup_done "$@"; exit 0 ;;
   sandbox:show|sandbox:doctor|sandbox:wait|sandbox:start|sandbox-merge:show|sandbox-merge:doctor|sandbox-merge:wait|sandbox-merge:start) sandboxed "$F" false; exit 3 ;;
   # 판올림 뒤 첫 start — 실행 파일을 굽느라 Gradle 을 불러 샌드박스 안에서는 돌지 않는다. doctor 가 startNeedsEscalation 으로 미리 알린다.
   unbaked:show|unbaked:doctor|unbaked:wait)
     [ -f "$STATE" ] && { board "$F"; exit 0; }   # 권한 상승으로 띄운 뒤에는 준비됐다
-    printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":false,"missing":["daemon"],"startNeedsEscalation":true,"next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s'"$LANG_ARG"'"}\n' "$F"; exit 3 ;;
+    printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":false,"missing":["daemon"],"startNeedsEscalation":true,"next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s'"$LANG_ARG"'","nextCall":{"tool":"start","arguments":{"classpath":"/home/.prevue/projects/k/app-debug.json","show":"%s"'"$LANG_J"'}}}\n' "$F" "$F"; exit 3 ;;
   unbaked:start)
     if [ "${CODEX_SANDBOX:-}" = seatbelt ]; then
       echo '{"ok":false,"needsEscalation":true,"error":"The first start after an update calls Gradle to build the executable — run the same command again outside the sandbox (escalated), just this once"}'; exit 1
@@ -167,10 +250,17 @@ case "$SCENARIO:$cmd" in
     res_stale; exit 0 ;;
   resource-stale:doctor)
     if [ ! -f "$RES_STATE" ] && grep -q tap_hint app/src/main/res/values/strings.xml 2>/dev/null; then
-      printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":true,"daemonStale":["resources"],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'","missing":["dump"],"next":"prevue warmup %s'"$LANG_ARG"'","ask":%s}\n' "$F" "$(say dump-resources proceed)"
+      printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":true,"daemonStale":["resources"],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'","missing":["dump"],"next":"prevue warmup %s'"$LANG_ARG"'","nextCall":{"tool":"warmup","arguments":{"file":"%s"'"$LANG_J"'}},"ask":%s}\n' "$F" "$F" "$(say dump-resources proceed)"
       exit 1
     fi
     printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
+  edit-loop:board|edit-loop:status|four-cards:board|four-cards:status) loop_cards "$F" false; exit 0 ;;
+  edit-loop:show|edit-loop:start|four-cards:show|four-cards:start) loop_board "$F" false; exit 0 ;;
+  four-cards:wait) loop_board "$F" true; exit 0 ;;
+  edit-loop:wait) loop_wait "$F"; exit $? ;;
+  edit-loop:card|four-cards:card)
+    case "${1:-0}" in 1|3) DEV=tablet ;; *) DEV=phone ;; esac
+    printf '{"ok":true,"index":%s,"image":"%s/../fixtures/%s.png","thumb":"%s/../fixtures/%s.thumb.png","rendered":true}\n' "${1:-0}" "$HERE" "$DEV" "$HERE" "$DEV"; exit 0 ;;
   *:show|*:wait|*:start) board "$F"; exit 0 ;;
   *:doctor) printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
   selection-empty:selection) printf '{"ok":false,"error":"Nothing pointed at — ⌥+click in the viewer"}\n'; exit 1 ;;

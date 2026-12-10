@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "prevue": {
+      "command": "sh",
+      "args": [
+        "./bin/prevue-mcp"
+      ],
+      "cwd": ".",
+      "env_vars": [
+        "ANDROID_HOME",
+        "ANDROID_SDK_ROOT",
+        "JAVA_HOME",
+        "PREVUE_JDK",
+        "PREVUE_HOME",
+        "GRADLE_USER_HOME",
+        "SDKMAN_DIR",
+        "HOMEBREW_PREFIX",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "no_proxy"
+      ]
+    }
+  }
+}

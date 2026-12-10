@@ -25,6 +25,7 @@ import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.rule.AwaitPolicy
 import prevue.application.domain.rule.FilePolicy
+import prevue.application.domain.rule.SessionResize
 import prevue.application.domain.rule.StaleReasons
 import prevue.application.domain.rule.buildPending
 import prevue.application.port.Compiler
@@ -69,6 +70,7 @@ class Status @Inject internal constructor(
             deviceInsets = s.shownDeviceInsets(),
             postures = s.livePostures()?.drawn(s.shownTarget()?.second).orEmpty(),
             kmp = ws.graph.kmp,
+            inPlace = s.interactive && s.current?.let { SessionResize.inPlace(it) && s.reopensToResize != it.previewId } == true,
         )
     }
 

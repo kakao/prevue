@@ -20,9 +20,12 @@ internal class SessionDisposal(private val surfaces: SessionSurfaces) {
         try {
             val session = surfaces.renderSession.value.get(task) as? RenderSession ?: return
             val loader = (surfaces.loaderReference.value.get(task) as ModuleClassLoaderManager.Reference<*>).classLoader
-            val inflated = session.rootViews != null
             surfaces.renderSession.value.set(task, null)
-            session.releaseRender()
+            var inflated = false
+            onRenderThread {
+                inflated = session.rootViews != null
+                session.releaseRender()
+            }
             try {
                 Shim.disposeSession(session, loader).get(CLEAN_SEC, TimeUnit.SECONDS)
             } catch (e: Throwable) {

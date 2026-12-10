@@ -1,7 +1,7 @@
 package com.example.pearl.feature.pearl
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -60,6 +60,10 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+private const val CardDamping = 0.95f
+private const val CardStiffness = 380f
+private const val CardFadeMs = 300
+
 @Composable
 fun DrinkFilterScreen(
     drinks: List<Drink> = menu.take(20),
@@ -89,7 +93,7 @@ fun DrinkFilterScreen(
                 val ring by animateColorAsState(if (drink.id == selected?.id) drink.colors.card else Color.Transparent, tween(200), label = "ring")
                 Box(
                     Modifier
-                        .animateItem(fadeInSpec = tween(350), placementSpec = tween(450, easing = FastOutSlowInEasing), fadeOutSpec = tween(250))
+                        .animateItem(fadeInSpec = tween(CardFadeMs), placementSpec = spring(CardDamping, CardStiffness), fadeOutSpec = tween(CardFadeMs / 2))
                         .clip(RoundedCornerShape(19.dp))
                         .background(ring)
                         .padding(3.dp),

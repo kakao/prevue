@@ -11,7 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -32,39 +34,45 @@ internal class ViewerFeed(
     private val log: EntryLog,
 ) {
     private class Viewer(val out: OutputStream) {
-        val state = Channel<ByteArray>(Channel.CONFLATED)
+        val state = MutableStateFlow<ByteArray?>(null)
         val ui = Channel<ByteArray>(UI_BACKLOG)
-        fun hangUp() { state.close(); ui.close() }
+        fun hangUp() { ui.close() }
     }
 
-    private val viewers = MutableStateFlow<List<Viewer>?>(emptyList())
+    private class Snapshot(val viewers: List<Viewer>?, val latest: ByteArray?)
+
+    private val feed = MutableStateFlow(Snapshot(emptyList(), null))
     private val boot = UUID.randomUUID().toString()
 
-    val viewerCount get() = viewers.value.orEmpty().size
+    val viewerCount get() = feed.value.viewers.orEmpty().size
 
     fun announceRestart() {
         val line = line(mapOf("type" to "ui", "event" to mapOf("kind" to "restart")))
-        for (v in viewers.value.orEmpty()) v.ui.trySend(line)
+        for (v in feed.value.viewers.orEmpty()) v.ui.trySend(line)
     }
 
     fun close() {
-        viewers.getAndUpdate { null }?.forEach(Viewer::hangUp)
+        feed.getAndUpdate { Snapshot(null, it.latest) }.viewers?.forEach(Viewer::hangUp)
     }
 
     fun pushState(st: BrowserState) {
         val line = stateLine(st)
-        for (v in viewers.value.orEmpty()) v.state.trySend(line)
+        val snapshot = feed.updateAndGet { Snapshot(it.viewers, line) }
+        for (v in snapshot.viewers.orEmpty()) v.state.value = line
     }
 
     fun pushUi(ev: UiEvent) {
         val line = line(mapOf("type" to "ui", "event" to ev.toJson()))
-        for (v in viewers.value.orEmpty()) if (v.ui.trySend(line).isFailure) drop(v)
+        for (v in feed.value.viewers.orEmpty()) if (v.ui.trySend(line).isFailure) drop(v)
     }
 
     fun attach(out: OutputStream) {
         val v = Viewer(out)
-        if (viewers.updateAndGet { it?.plus(v) } == null) v.hangUp()
-        else v.state.trySend(stateLine(presenter.state.value))
+        val snapshot = feed.updateAndGet { cur ->
+            if (cur.viewers == null) cur else Snapshot(cur.viewers + v, cur.latest)
+        }
+        if (snapshot.viewers == null) v.hangUp()
+        else v.state.compareAndSet(null, snapshot.latest ?: stateLine(presenter.state.value))
         relay.scope.launch(dispatchers.io + CoroutineName("prevue-sse-out"), CoroutineStart.ATOMIC) { pump(v) }
     }
 
@@ -74,16 +82,27 @@ internal class ViewerFeed(
 
     private suspend fun pump(v: Viewer) {
         try {
-            while (true) {
-                val line = select<ByteArray?> {
-                    v.state.onReceiveCatching { it.getOrNull() }
-                    v.ui.onReceiveCatching { it.getOrNull() }
-                } ?: break
-                v.out.write(line)
-                v.out.flush()
+            coroutineScope {
+                val stateLines = Channel<ByteArray>(Channel.CONFLATED)
+                val forward = launch(start = CoroutineStart.UNDISPATCHED) {
+                    v.state.filterNotNull().collect { stateLines.trySend(it) }
+                }
+                try {
+                    while (true) {
+                        val line = select<ByteArray?> {
+                            stateLines.onReceiveCatching { it.getOrNull() }
+                            v.ui.onReceiveCatching { it.getOrNull() }
+                        } ?: break
+                        v.out.write(line)
+                        v.out.flush()
+                    }
+                    while (true) v.out.write(v.ui.tryReceive().getOrNull() ?: break)
+                    v.out.flush()
+                } finally {
+                    forward.cancel()
+                    stateLines.close()
+                }
             }
-            while (true) v.out.write(v.ui.tryReceive().getOrNull() ?: break)
-            v.out.flush()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             if (e !is IOException) log("뷰어 연결에 쓰지 못했다: $e")
@@ -94,7 +113,7 @@ internal class ViewerFeed(
     }
 
     private fun drop(v: Viewer) {
-        viewers.update { it?.minus(v) }
+        feed.update { if (it.viewers == null) it else Snapshot(it.viewers - v, it.latest) }
         v.hangUp()
     }
 

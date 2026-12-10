@@ -1,8 +1,14 @@
-prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--project <directory>] [--show] [--no-open]
+prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--project <directory>] [--background] [--show] [--no-open]
+
+--background (what next · then carry) runs the same warmup in a new session and answers right away: outcome Started, preparing
+([{command · elapsedSeconds · log}]) and next prevue show <file> — show waits for it and starts the preview. It stops at the dump; the
+log is ~/.prevue/projects/<key>/warmup-background.log. While one runs, another warmup of that repository (background or not) is
+refused with outcome Preparing (exit 1). When it ends it leaves one background line in warmup-runs.jsonl (outcome · error · log) —
+if it failed or left a choice, doctor and show carry it as lastRun. It is stopped after 30 minutes (TimedOut) or by prevue stop.
 
 Runs Gradle once in the target repository to take that module's classpath dump (once per module). Requests for company dependencies may go out, so it needs the user's approval —
 the question to put is the ask in the doctor response. Add only the flags the person chose (doctor's next is already that command).
-When --show is on the next of a show request, it opens the preparation screen first and, after the dump, goes on to bring up the preview. A plain warmup only takes the dump in the terminal.
+--show (given by a person; next · then carry --background instead) opens the preparation screen first and, after the dump, goes on to bring up the preview. A plain warmup only takes the dump in the terminal.
 With --show and no file, it goes to file search after preparing. --no-open doesn't open the browser automatically.
 If a viewer tab was viewing this daemon, --show opens no new preparation screen either — that tab shows "restarting" and then reattaches to the new daemon (reattached:true).
 It doesn't change the target repository's build files (the script is injected from outside). The variant is the debug variant compiled most recently in that module —

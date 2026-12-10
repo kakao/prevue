@@ -76,14 +76,12 @@ try {
   await post("/viewer/resize", { size: "original" });
   await untilOperable(until, `!__store.st.focus.size`);
 
-  // 작아지기(@Preview → 320×640) — 캐시가 있다.
-  await cached(`p.size.preset==='narrow'`);
-  // 크기 · 기기 목록은 조작 독의 메뉴 안에 있다(D-167) — 열고 고른다. 고르면 메뉴는 닫힌다.
-  const openMenu = async () => { await click("#pnSum"); await until(`getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`); await pause(250); };
+  await cached(`p.size.key==='s26'`);
+  const openMenu = async () => { if (await evaluate(`document.querySelector('#pnSum').checkVisibility()`)) await click("#pnSum"); await until(`getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`); await pause(250); };
   await openMenu();
   await record();
-  await click(`#pnPick [data-sel="narrow"]`);
-  await untilOperable(until, `__store.st.focus.size?.preset==='narrow'`);
+  await click(`#pnPick [data-sel="s26"]`);
+  await untilOperable(until, `__store.st.focus.size?.key==='s26'`);
   let frames = await stop();
   check(gaps(frames).length === 0, "작아질 때 틀 안 빈칸 없음", { frames: frames.length, gaps: gaps(frames).length });
   const shrinkSwap = frames.findIndex(f => f.moving && f.l1.op > .01);
@@ -92,12 +90,11 @@ try {
   let h = handoff(frames);
   check(h && h.stage <= .5 && h.shot <= .5, "작아진 뒤 장면 → 스트림 0.5px 안", h);
 
-  // 커지기(320×640 → Fold8 펼침) — 캐시가 있다.
-  await cached(`p.size.device==='fold8' && !p.size.folded && !p.size.landscape`);
+  await cached(`p.size.key==='tablet'`);
   await openMenu();
   await record();
-  await click(`#pnPick [data-sel="fold8"]`);
-  await untilOperable(until, `__store.st.focus.size?.device==='fold8'`);
+  await click(`#pnPick [data-sel="tablet"]`);
+  await untilOperable(until, `__store.st.focus.size?.key==='tablet'`);
   frames = await stop();
   check(gaps(frames).length === 0, "커질 때 틀 안 빈칸 없음", { frames: frames.length, gaps: gaps(frames).length });
   const growSwap = frames.findIndex(f => f.moving && f.l1.op > .01), growStart = frames.findIndex(f => f.moving);
@@ -107,7 +104,9 @@ try {
   check(h && h.stage <= .5 && h.shot <= .5, "커진 뒤 장면 → 스트림 0.5px 안", h);
 
   // 돌리기 — 몸체만 돌고 내용은 화면 기준 0°.
-  await cached(`p.size.device==='fold8' && !p.size.folded && p.size.landscape`);
+  await post("/viewer/resize", { size: "fold8" });
+  await untilOperable(until, `__store.st.focus.size?.key==='fold8'`);
+  await cached(`p.size.key==='fold8-land'`);
   await record();
   await click("#dcRot"); await pause(250);
   await click('#dcOrientMenu [data-orientation="portrait"]');
@@ -124,11 +123,11 @@ try {
   check(h && h.stage <= .5 && h.shot <= .5, "돌린 뒤 장면 → 스트림 0.5px 안", h);
 
   // 기존 CLI의 자연 방향 접기 — UI 접기 버튼의 손에 든 회전과 별도로 접는 장의 기하를 검사한다.
-  await post("/viewer/resize", { device: "duo", folded: false, landscape: false });
+  await post("/viewer/resize", { size: "duo" });
   await untilOperable(until, `__store.st.focus.size?.device==='duo' && !__store.st.focus.size.folded`);
   await cached(`p.size.device==='duo' && p.size.folded && !p.size.landscape`);
   await record();
-  await post("/viewer/resize", { device: "duo", folded: true, landscape: false });
+  await post("/viewer/resize", { size: "duo-folded" });
   await untilOperable(until, `__store.st.focus.size?.folded`);
   frames = await stop();
   // 접는 장은 두께 있는 두 판이다 — 접히는 판이 실제로 돌고, 접기가 끝나 멈춘 기기로 바뀌는 프레임에서 옆 단추가 제자리다.
@@ -137,13 +136,11 @@ try {
   const btnJump = end > 0 ? Math.max(Math.abs(frames[end - 1].rigBtn.x - frames[end].uaBtn.x), Math.abs(frames[end - 1].rigBtn.y - frames[end].uaBtn.y)) : null;
   check(btnJump !== null && btnJump < 1, "Duo 접기가 끝날 때 옆 단추가 제자리", { jump: btnJump?.toFixed(2) });
 
-  // 캐시 없는 크기(커스텀) — 옛 화면을 틀에 채워 24px까지 흐리고, 표시 없이 새 그림이 드러난다.
-  await post("/viewer/resize", { size: "foldable" });
-  await untilOperable(until, `__store.st.focus.size?.preset==='foldable'`);
+  await post("/viewer/resize", { size: "original" });
+  await untilOperable(until, `!__store.st.focus.size`);
   await record();
-  // 숫자를 누르면 먼저 같은 치수 커스텀으로 흐림 없이 바뀐다 — 캐시 없는 전환은 크기 요청으로 직접 일으켜 잰다
-  await post("/viewer/resize", { size: "517x841" });
-  await untilOperable(until, `__store.st.focus.size?.widthDp===517`);
+  await post("/viewer/resize", { size: "320x640" });
+  await untilOperable(until, `__store.st.focus.size?.key==='320x640'`);
   frames = await stop();
   const held = frames.filter(f => f.moving && !f.uaHidden && f.l1.op < .01 && f.l0.op > .5);
   check(held.length > 0 && Math.max(...held.map(f => f.l0.blur)) >= 20, "캐시가 없으면 옛 화면을 24px로 흐린다", { frames: held.length, blur: Math.max(0, ...held.map(f => f.l0.blur)) });
@@ -151,7 +148,7 @@ try {
   check(frames.every(f => !f.loading), "흐린 자리에 준비 표시 없음");
   const reveal = frames.filter(f => f.moving && f.l1.op > .05);
   check(reveal.length > 0 && reveal[0].l1.blur > 10, "새 그림은 흐림이 걷히며 드러난다", { first: reveal[0]?.l1.blur });
-  check(gaps(frames).length === 0, "커스텀 전환 중 틀 안 빈칸 없음");
+  check(gaps(frames).length === 0, "캐시 없는 dp 전환 중 틀 안 빈칸 없음");
 
   check(await evaluate(`__errors.length===0`), "브라우저 오류 0", await evaluate(`__errors`));
   await post("/viewer/exit", {});

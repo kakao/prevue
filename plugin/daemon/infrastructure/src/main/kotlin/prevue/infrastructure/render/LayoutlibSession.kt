@@ -1,6 +1,7 @@
 package prevue.infrastructure.render
 
 import prevue.application.port.MonotonicClock
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -11,12 +12,13 @@ import android.view.ViewRootImpl
 import com.android.ide.common.rendering.api.RenderSession
 import com.android.internal.lang.System_Delegate
 import com.android.layoutlib.bridge.impl.RenderAction
+import com.android.tools.rendering.classloading.ModuleClassLoader
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
 import com.android.tools.rendering.RenderTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Callable
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import prevue.application.domain.model.AppInsets
 import prevue.application.domain.model.PreviewSpec
@@ -28,7 +30,7 @@ import prevue.application.port.RenderOutput
 
 internal class LayoutlibSession(
     private val monotonic: MonotonicClock,
-    val preview: PreviewSpec,
+    preview: PreviewSpec,
     val task: RenderTask,
     val lease: RendererLease,
     val logger: RenderLogger,
@@ -36,6 +38,8 @@ internal class LayoutlibSession(
     private val painter: DeviceChromePainter,
     private val timeoutSec: () -> Long,
 ) {
+    var preview: PreviewSpec = preview
+        private set
     val clock = SessionClock(monotonic)
     private val chrome = DeviceChromePainter.layoutOf(preview)
     private var barsPlaced = false
@@ -44,6 +48,8 @@ internal class LayoutlibSession(
     private var anchored = false
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
+    private var pendingConfig: Configuration? = null
+    private val frameCallbacks = FrameCallbacks()
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -72,17 +78,22 @@ internal class LayoutlibSession(
                 insets != null -> placeInsets(insets)
                 bars != null -> placeBars(bars)
                 else -> {
+                    prepareComposeRestart()
                     task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
                     anchor()
                 }
             }
             barsPlaced = true
         }
-        return task.render().get(timeoutSec(), TimeUnit.SECONDS)
+        return task.render().get(timeoutSec(), TimeUnit.SECONDS).also { dispatchPendingConfig() }
+    }
+
+    private fun prepareComposeRestart() {
+        task.runAsyncRenderAction(Callable { ComposeRestart.prepare(task.classLoader as ModuleClassLoader) }).get(timeoutSec(), TimeUnit.SECONDS)
     }
 
     private fun placeInsets(insets: AppInsets) {
-        task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS)
+        prepareComposeRestart()
         task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
         val root = viewRoot() ?: return
         onSession {
@@ -94,27 +105,9 @@ internal class LayoutlibSession(
         anchor()
     }
 
-    private fun prepareInsetRuntime() {
-        val loader = task.classLoader as com.android.tools.rendering.classloading.ModuleClassLoader
-        val name = "androidx.compose.ui.platform.GlobalSnapshotManager"
-        if (!loader.hasLoadedClass(name)) return
-        val manager = loader.loadClass(name)
-        val started = manager.getDeclaredField("started").apply { isAccessible = true }.get(null) as AtomicBoolean
-        if (!started.get()) return
-        val dispatcherClass = loader.loadClass("androidx.compose.ui.platform.AndroidUiDispatcher")
-        val companion = dispatcherClass.getField("Companion").get(null)
-        val context = companion.javaClass.getMethod("getMain").invoke(companion)
-        val dispatcher = context.javaClass.getDeclaredField("element").apply { isAccessible = true }.get(context)
-        for (flag in listOf("scheduledTrampolineDispatch", "scheduledFrameDispatch")) {
-            dispatcherClass.getDeclaredField(flag).apply { isAccessible = true }.setBoolean(dispatcher, false)
-        }
-        started.set(false)
-        (manager.getDeclaredField("sent").apply { isAccessible = true }.get(null) as AtomicBoolean).set(false)
-    }
-
     private fun placeBars(bars: SystemBars.Shown) {
         val unprepared = try {
-            task.runAsyncRenderAction(Callable { prepareInsetRuntime() }).get(timeoutSec(), TimeUnit.SECONDS)
+            prepareComposeRestart()
             null
         } catch (e: Throwable) {
             "컴포지션을 다시 만들 준비를 하지 못했다: $e"
@@ -134,6 +127,7 @@ internal class LayoutlibSession(
     }
 
     fun advanceCallbacks(at: Long = clock.next()) {
+        frameCallbacks.beforeExecute { block -> onSession(block = block) }
         task.executeCallbacks(at).get(timeoutSec(), TimeUnit.SECONDS)
     }
 
@@ -150,11 +144,17 @@ internal class LayoutlibSession(
     fun frame(forceImage: Boolean, ripples: RippleCalmer, stepMs: Long? = null): Frame {
         anchor()
         val t0 = monotonic.nowNs()
+        if (pendingConfig != null && stepMs == null) {
+            advanceCallbacks()
+            task.render().get(timeoutSec(), TimeUnit.SECONDS).dispose()
+            advanceCallbacks(clock.lend(CONFIG_FRAME_NS))
+        }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
         pressUnseen = false
-        ripples.calm(task) { viewRoot() }
+        if (hasSession()) ripples.calm(task) { readViewRoot() }
         val result = task.render().get(timeoutSec(), TimeUnit.SECONDS)
         val img = try { result.renderedImage.copy } finally { result.dispose() }
+        dispatchPendingConfig()
         chrome?.let { layout -> img?.let { painter.paint(it, layout, clearCorners = false) } }
         val bitmap = img?.toBitmap()
         val h = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
@@ -162,6 +162,67 @@ internal class LayoutlibSession(
         lastHash = h
         val (hq, cq) = queueSizes()
         return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
+    }
+
+    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        val content = contentView() ?: return false
+        val resources = content.resources
+        val density = resources.configuration.densityDpi / DENSITY_BASE
+        val wPx = (widthDp * density).roundToInt()
+        val hPx = (heightDp * density).roundToInt()
+        task.setOverrideRenderSize(wPx, hPx)
+        val windowSized = next.systemBars !is SystemBars.Shown
+        onSession {
+            if (windowSized) content.layoutParams = (content.layoutParams ?: ViewGroup.LayoutParams(wPx, hPx)).apply { width = wPx; height = hPx }
+            content.requestLayout()
+        }
+        val cfg = Configuration(resources.configuration).apply {
+            screenWidthDp = widthDp
+            screenHeightDp = heightDp
+            smallestScreenWidthDp = minOf(widthDp, heightDp)
+            orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        }
+        task.layout().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
+        pendingConfig = cfg
+        configure(contentView() ?: content, cfg)
+        preview = next
+        return true
+    }
+
+    // 외부: 루트를 다시 배치하면 AndroidComposeView 의 Configuration 이 처음 값으로 돌아가, 새 크기를 그린 틱 뒤에 넘겨야 남는다
+    private fun dispatchPendingConfig() {
+        val cfg = pendingConfig ?: return
+        pendingConfig = null
+        configure(contentView() ?: return, cfg)
+    }
+
+    private fun configure(content: View, cfg: Configuration) = onSession {
+        content.resources.updateConfiguration(cfg, content.resources.displayMetrics)
+        content.dispatchConfigurationChanged(cfg)
+        val loader = task.classLoader as? ModuleClassLoader ?: return@onSession
+        val snapshotName = "androidx.compose.runtime.snapshots.Snapshot"
+        if (loader.hasLoadedClass(snapshotName)) {
+            val snapshot = loader.loadClass(snapshotName).getField("Companion").get(null)
+            snapshot.javaClass.getMethod("sendApplyNotifications").invoke(snapshot)
+        }
+    }
+
+    private fun contentView(): View? = onRenderSession(::readContentView)
+
+    private fun readContentView(): View? {
+        val session = surfaces.renderSession.value.get(task) as? RenderSession ?: return null
+        return session.rootViews?.firstOrNull()?.viewObject as? View
+    }
+
+    private fun readViewRoot(): ViewGroup? = readContentView()?.rootView as? ViewGroup
+
+    private fun hasSession() = surfaces.renderSession.value.get(task) != null
+
+    private fun <T> onRenderSession(read: () -> T?): T? {
+        if (!hasSession()) return null
+        var out: T? = null
+        onSession { out = read() }
+        return out
     }
 
     // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
@@ -175,11 +236,7 @@ internal class LayoutlibSession(
         task.runAsyncRenderActionWithSession(block, seconds, TimeUnit.SECONDS).get(seconds, TimeUnit.SECONDS)
     }
 
-    fun viewRoot(): ViewGroup? {
-        val session = surfaces.renderSession.value.get(task) as? RenderSession ?: return null
-        val content = session.rootViews?.firstOrNull()?.viewObject as? View ?: return null
-        return content.rootView as? ViewGroup
-    }
+    fun viewRoot(): ViewGroup? = onRenderSession(::readViewRoot)
 
     fun readTree(result: RenderResult): TreeRead {
         val t = monotonic.nowNs()
@@ -331,6 +388,8 @@ internal class LayoutlibSession(
         const val FIRST_FRAME_NS = 1_000_000L
         const val PRESS_PUMP_GAP_MS = 8L
         const val MAX_PRESS_PUMPS = 4
+        const val DENSITY_BASE = 160f
+        const val CONFIG_FRAME_NS = 17_000_000L
 
         val choreographerCallbacks by lazy {
             Class.forName("com.android.layoutlib.bridge.util.ChoreographerCallbacks").getDeclaredField("mCallbacks").apply { isAccessible = true }

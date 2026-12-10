@@ -164,13 +164,13 @@ try {
   const label = `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='Label')`;
   await moveTo(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await pause(150);
-  await check(`(()=>{const h=document.querySelectorAll('#cards .card .box:not(.pick)')[0],img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return h.classList.contains('on') && Math.abs(parseFloat(h.style.top)-200*k)<1 && document.querySelectorAll('#cards .marks')[0].classList.contains('peek')})()`,
+  await check(`(()=>{const h=document.querySelectorAll('#cards .card .box:not(.pick)')[0],img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return h.classList.contains('on') && Math.abs(parseFloat(h.style.translate.split(' ')[1])-200*k)<1 && document.querySelectorAll('#cards .marks')[0].classList.contains('peek')})()`,
     '트리 줄에 올리면 그 노드에 옅은 바탕(그림을 떠나 줄로 옮겨도 남는다)');
   await mouse(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await until(`${head}==='Label' && __copied.at(-1)==='@${FILE}#L14'`);
   assert.equal(calls.point.length, before + 1); assert.equal(calls.point.at(-1).line, 14); assert.equal(calls.point.at(-1).node, 'Label');
   console.log(`통과 ${++checked}: 트리 줄을 누르면 데몬에 그 노드를 가리키고 멘션이 클립보드에 간다`);
-  await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.top)-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
+  await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.translate.split(' ')[1])-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');
   await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
 

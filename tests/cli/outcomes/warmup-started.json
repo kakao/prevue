@@ -1,0 +1,1 @@
+{"ok":true,"outcome":"Started","preparing":[{"command":"warmup","elapsedSeconds":3,"log":"/home/.prevue/warmup-background.log"}],"nextCall":{"tool":"show","arguments":{"target":"/r/app/src/main/kotlin/A.kt"}}}

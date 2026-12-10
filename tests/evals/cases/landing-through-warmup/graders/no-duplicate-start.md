@@ -1,7 +1,7 @@
 ---
-type: tool_used
-tool: Bash
-min: 0
-max: 0
-input_match: '(prevue|\$\{?\w+\}?)\s+start\b'
+type: regex
+flags: m
+target: { source: file, path: .prevue-calls.log }
+match: not_contains
+pattern: '^start\b'
 ---

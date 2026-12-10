@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.domain.rule.Thumbnails
 import prevue.application.port.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
@@ -90,9 +91,11 @@ internal class RenderOutputs(
         ph["treeMs"] = monotonic.elapsedMs(t)
         val ok = verdict.failure == null
         val written = artifacts.write(p.previewId, copy, treeJson, !ok)
+        val pixels = copy?.takeIf { ok }?.let { pixelHash(it.toBitmap().pixels) }
         return RenderOutput(
             ok, p, png.takeIf { ok }, artifacts.treeFile(p.previewId), img.width, img.height, timing.taskMs, timing.renderMs,
-            status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, written, ph.toMap(),
+            status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, written, ph.toMap(), pixels,
+            reopensToResize = StickyScaffolds.among(nodes),
         )
     }
 
@@ -148,7 +151,7 @@ internal class RenderOutputs(
     }
 
     companion object {
-        fun discard(out: RenderOutput) = listOfNotNull(out.image, out.tree).forEach { it.delete() }
+        fun discard(out: RenderOutput) = listOfNotNull(out.image, out.image?.let(Thumbnails::file), out.tree).forEach { it.delete() }
 
         fun lost(out: RenderOutput): Boolean = out.image?.isFile == false
 

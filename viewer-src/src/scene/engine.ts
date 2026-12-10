@@ -1,8 +1,8 @@
 import { DEVICES } from "../runtime/devices";
-import { phrase } from "../runtime/strings";
 import { reduced } from "../runtime/motion";
-import { BELOW_H, CAPSULE_ROOM, FRAME_TOP, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
-import { paintBar } from "./dock";
+import { BELOW_H, FRAME_TOP, dpSel, LANE_H, LANE_W, NARROW, P, PLATE_EDGE, RIGHT_NEED, RULER_RAIL, RULER_SIDE, Val, WIDE, bezier, camBox, camsLook, clamp, cutEdgesOf, easeOut, edgeOf, endsOf, isOpen, layersOf, lerp, lined, padsOf, plateOf, rigCrease, shelled, smooth, springOf, swapAt, swapBlurAt, tallOf, turnOf, turnR } from "./calc";
+import { dropDraft, paintBar } from "./dock";
+import { still } from "./still";
 import { draw, drawRig, drawRuler, paintShades } from "./draw";
 import type { Scene } from "./state";
 import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spring, St } from "./types";
@@ -10,15 +10,13 @@ import type { Body, Dev, FoldDevice, Frame, Radii, SceneImage, Side, SizeTr, Spr
 export function resolve(S: Scene, sel: string): St | null {
   let st: St;
   if (sel === "original") st = { ...S.ORIGINAL };
-  else if (S.PRESETS.some(p => p.sel === sel)) st = { ...S.PRESETS.find(p => p.sel === sel)!, kind: "preset", img: null };
-  else if (/^custom:\d+x\d+$/.test(sel)) { const [w,h] = sel.slice(7).split("x").map(Number); st = { sel, kind: "custom", name: phrase("size.custom"), w, h, img: null }; }
+  else if (/^\d+x\d+$/.test(sel)) { const [w, h] = sel.split("x").map(Number); st = { sel, kind: "dp", w, h, img: null }; }
   else {
-    const [dev, state, ...turns] = sel.split(":"), d = DEVICES[dev];
-    const s = state === "open" || state === "cover" ? d?.[state] : undefined;
-    if (!d || !s) return null;
-    const rot = turns.includes("rot"), right = turns.includes("right");
-    if (s.fixed && (rot || right)) return null;
-    st = { sel, kind: "device", dev, folded: state === "cover", rot, right, ...turnOf(s, rot, right), name: d.name, short: d.short,
+    const [dev, ...flags] = sel.split("-"), d = DEVICES[dev];
+    if (!d || flags.some(f => f !== "folded" && f !== "land" && f !== "right")) return null;
+    const folded = flags.includes("folded"), rot = flags.includes("land"), right = flags.includes("right"), s = d[folded ? "cover" : "open"];
+    if (!s || (s.fixed && (rot || right))) return null;
+    st = { sel, kind: "device", dev, folded, rot, right, ...turnOf(s, rot, right), name: d.name, short: d.short,
       w: rot ? s.h : s.w, h: rot ? s.w : s.h, hinge: s.hinge, img: null };
   }
   if (S.target?.sel === sel) { st.w = S.target.w; st.h = S.target.h; }
@@ -30,10 +28,11 @@ const foldEase = (S: Scene) => {
   if (k !== S.foldEaseKey) { S.foldEaseKey = k; S.foldEaseFn = bezier(P.foldLift, 0, P.foldLand, 1); }
   return S.foldEaseFn!;
 };
+export const sceneBelow = (root: HTMLElement) => parseFloat(getComputedStyle(root).getPropertyValue("--scene-below")) || 0;
 export function room(S: Scene, st?: St) {
   const W = S.root.clientWidth, k = clamp((W - NARROW) / (WIDE - NARROW), 0, 1);
   const side = Math.max(lerp(P.gap + RULER_RAIL + Math.ceil(S.badge.w / 2) + PLATE_EDGE, RULER_SIDE, k), st && shelled(st) && S.hooks.insetOn?.() ? RIGHT_NEED : 0);
-  return { W, side, cx: W / 2, top: FRAME_TOP, maxW: Math.max(60, W - 2 * side), maxH: Math.max(60, S.root.clientHeight - FRAME_TOP - CAPSULE_ROOM) };
+  return { W, side, cx: W / 2, top: FRAME_TOP, maxW: Math.max(60, W - 2 * side), maxH: Math.max(60, S.root.clientHeight - FRAME_TOP - S.below) };
 }
 const belowOf = (S: Scene, st: St) => shelled(st) && S.hooks.insetOn?.() && S.hooks.insetBelow?.() ? BELOW_H : 0;
 const cutLaneOf = (S: Scene, st: St, side: number) => {
@@ -307,7 +306,6 @@ function endSpin(S: Scene, now: number) {
   S.creaseOp.snap(isOpen(st) ? P.crease : 0);
   S.rulerOp.to(1, 200, now);
   if (cached) { settle(S, st.img); if (S.tr?.kind === "spin") S.tr = null; return; }
-  // 회전 중에 온 그림은 보관이 비워져도(그림 주소만 바뀜) tr.to.img 에 남는다 — 도착을 보관에서만 다시 찾으면 영영 기다린다
   if (S.tr?.kind === "spin") Object.assign(S.tr, { kind: "size", cached: false, arrived: false, arriveAt: S.tr.arrived || S.images.has(st.sel) ? now : Infinity });
 }
 export function tick(S: Scene) {
@@ -338,11 +336,16 @@ export function tick(S: Scene) {
     const here = S.cur!, posing = here.kind === "device" && st.kind === "device" && here.dev === st.dev;
     if (!posing || atRest(S, now)) { S.queued = null; go(S, qs); }
   }
-  if (S.draft && S.cur) { setFrame(S, fit(S, { ...S.cur, w: S.draft.w, h: S.draft.h })); S.roll.w.snap(S.draft.w); S.roll.h.snap(S.draft.h); }
+  if (S.draft && S.cur) {
+    const st = { ...S.cur, w: S.draft.w, h: S.draft.h };
+    setFrame(S, S.dragScale ? fitAt(S, st, S.dragScale) : fit(S, st)); S.roll.w.snap(S.draft.w); S.roll.h.snap(S.draft.h);
+    sendLive(S);
+  }
   draw(S, now);
   S.root.classList.toggle("at-rest", !S.tr && !S.queued && !S.draft);
+  S.root.classList.toggle("live-held", !!S.draft && !S.tr && !S.queued && !S.rig.on && !S.spin.on && !!S.hooks.inPlace?.());
   drawRuler(S, now);
-  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft);
+  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()));
 }
 export function animate(S: Scene, ts: number) {
   S.raf = 0;
@@ -354,8 +357,35 @@ export function animate(S: Scene, ts: number) {
 }
 export function wake(S: Scene) { if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts)); }
 export function request(S: Scene, sel: string) { return Promise.resolve(S.hooks.request(sel)); }
+function fitAt(S: Scene, st: St, s: number): Frame {
+  const r = room(S, st), [, ph] = padsOf(st), h = st.h * s;
+  return { s, w: st.w * s, h, cx: r.cx, y: r.top + ph * s / 2 + Math.max(0, (r.maxH - h - ph * s) / 2) };
+}
+export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
+  const sent = S.draft!, sel = dpSel(to.w, to.h);
+  if (sel === S.liveSent) return;
+  S.liveSent = sel;
+  request(S, sel).then(ok => {
+    const held = S.dragging || S.grip || S.draft !== sent;
+    if (ok) { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
+    if (S.liveSent === sel) S.liveSent = null;
+    if (!held) dropDraft(S);
+  });
+}
+function sendLive(S: Scene) {
+  if (S.draft && S.cur && S.cur.kind !== "device" && (S.dragging || S.grip) && S.hooks.inPlace?.() && still(S.movedAt, performance.now())) sendDraft(S);
+}
+export function follow(S: Scene, to: St) {
+  const now = performance.now();
+  S.cur = to;
+  if (reduced.matches) setFrame(S, fit(S, to), now);
+  else setFrame(S, fit(S, to), now, springOf(P.frameDur, P.frameBounce), springOf(P.frameDur, P.outlineBounce));
+  paintBar(S, to);
+  wake(S);
+}
 export function relayout(S: Scene, force = false) {
-  const size = `${S.root.clientWidth}:${S.root.clientHeight}:${S.badge.w}`;
+  S.below = sceneBelow(S.root);
+  const size = `${S.root.clientWidth}:${S.root.clientHeight}:${S.badge.w}:${S.below}`;
   if (size === S.roomSize && !force) return;
   S.roomSize = size;
   if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur), performance.now(), S.tr?.kind === "size" ? springOf(P.frameDur, P.frameBounce) : null);

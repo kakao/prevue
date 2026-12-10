@@ -63,11 +63,30 @@ class PosturesTest {
         val flip = DeviceModel.GALAXY_Z_FLIP8
         assertEquals(listOf(PORTRAIT), flip.postures.filter { it.folded }.map { it.orientation })
         assertEquals(3, flip.postures.count { !it.folded })
-        assertThrows(IllegalArgumentException::class.java) { ScreenSize.parse(null, "flip8", folded = true, landscape = true) }
+        assertThrows(IllegalArgumentException::class.java) { ScreenSize.parse(null, "flip8", folded = true, orientation = "landscape-left") }
         assertEquals(ScreenSize.Device(flip, true, PORTRAIT), ScreenSize.Device(flip, false, LANDSCAPE_LEFT).folding)
     }
 
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
+
+    @Test fun `원래 크기와 dp 크기에서는 기기만 그리고 dp 크기는 어디서도 그리지 않는다`() {
+        for (shown in listOf(ScreenSize.Original, ScreenSize.Dp(320, 640), ScreenSize.Dp(400, 800))) {
+            assertTrue(Postures.plan(shown).all { it is ScreenSize.Device }, shown.key)
+        }
+        assertTrue(Postures.plan(fold8).none { it is ScreenSize.Dp })
+        assertTrue(!Postures.planned(ScreenSize.Original) && !Postures.planned(ScreenSize.Dp(673, 841)))
+    }
+
+    @Test fun `기기에서는 그 기기의 다른 자세 바로 뒤 다른 기기 칸 앞에 원래 크기를 그린다`() {
+        DeviceModel.entries.flatMap { it.postures }.forEach { shown ->
+            val plan = Postures.plan(shown)
+            val own = shown.model.postures.size - 1
+            assertEquals(ScreenSize.Original, plan[own], shown.key)
+            assertTrue(plan.take(own).all { it is ScreenSize.Device && it.model == shown.model }, shown.key)
+            assertTrue(plan.drop(own + 1).none { it is ScreenSize.Device && it.model == shown.model && it != ScreenSize.Device(shown.model) }, shown.key)
+        }
+    }
+
     private val blank = Postures(PreviewSpec("demo.Card", "demo.Card", emptyMap(), null, 0), round = 1)
 
     @Test fun `한 번 실패한 칸은 안 그린 칸을 다 고른 뒤에 다시 고르고 두 번 실패하면 고르지 않는다`() {
@@ -83,8 +102,9 @@ class PosturesTest {
     @Test fun `실패 수는 크기를 바꿔도 닿는 칸만 이어 간다`() {
         val folded = fold8.copy(folded = true)
         val s26 = ScreenSize.Device(DeviceModel.GALAXY_S26)
-        val ps = blank.missed(fold8, folded).missed(fold8, ScreenSize.Original).carriedTo(s26)
-        assertEquals(mapOf<ScreenSize, Int>(ScreenSize.Original to 1), ps.misses)
+        val duo = ScreenSize.Device(DeviceModel.IPHONE_DUO)
+        val ps = blank.missed(fold8, folded).missed(fold8, duo).carriedTo(s26)
+        assertEquals(mapOf<ScreenSize, Int>(duo to 1), ps.misses)
         assertEquals(ps.misses, ps.missed(s26, folded).misses, "닿지 않는 칸의 실패는 세지 않는다")
     }
 }

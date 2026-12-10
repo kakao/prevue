@@ -10,15 +10,25 @@
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 
-base = sys.argv[1].rstrip('/')
-count = int(sys.argv[2]) if len(sys.argv) > 2 else 30
+flags = [a for a in sys.argv[1:] if a.startswith('--')]
+plain = [a for a in sys.argv[1:] if not a.startswith('--')]
+device = next((f.split('=', 1)[1] for f in flags if f.startswith('--device=')), None)
+folded = '--folded' in flags
+if not plain or any(f != '--folded' and not f.startswith('--device=') for f in flags) or (folded and not device):
+    sys.exit('python3 tools/drag-lag.py <URL> [끌기 개수=30] [--device=<id> [--folded]]')
+base = plain[0].rstrip('/')
+count = int(plain[1]) if len(plain) > 1 else 30
 
 
 def post(path, body):
     request = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-    urllib.request.urlopen(request, timeout=10).read()
+    try:
+        return json.load(urllib.request.urlopen(request, timeout=10))
+    except urllib.error.HTTPError as error:
+        sys.exit(f'{path} 응답 {error.code}: {error.read().decode(errors="replace")}')
 
 
 def touch(kind, x, y):
@@ -28,10 +38,10 @@ def touch(kind, x, y):
 # 새로 들어가 목록을 맨 위에 두고, 기기 사전 렌더(입력이 1초 잠잠하면 돈다)가 끝나길 기다린다.
 post('/viewer/exit', {})
 time.sleep(2)
-post('/focus', {'index': 0, 'interactive': True})
+focused = post('/focus', {'index': 0, 'interactive': True, **({'device': device, 'folded': folded} if device else {})})
 time.sleep(11)
 
-x, top = 540, 800
+x, top = focused['width'] // 2, focused['height'] // 3
 touch('press', x, top)
 pressed = time.time()
 time.sleep(0.2)

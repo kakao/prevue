@@ -6,10 +6,9 @@ export type SceneRect = { cx: number; y: number; w: number; h: number; s: number
 export type SceneImage = { url: string; dpW: number; dpH: number; edge: string };
 export type SceneTarget = { sel: string; w: number; h: number };
 export type ResizeScene = {
-  devices: Set<string>;
-  setOriginal(w: number, h: number, img: SceneImage | null): void;
+  setOriginal(w: number, h: number, img: SceneImage | null, known: boolean): void;
   image(sel: string, img: SceneImage): void;
-  update(target: SceneTarget, instant?: boolean): void;
+  update(target: SceneTarget, instant?: boolean, inPlace?: boolean): void;
   enable(on: boolean): void;
   clearImages(): void;
   closeMenu(): boolean;
@@ -17,12 +16,13 @@ export type ResizeScene = {
   dock: SceneDock;
   relayout(force?: boolean): void;
   moving(): boolean;
+  drafting(): boolean;
 };
 export type DockView = {
   menu: boolean; orientMenu: boolean; locked: boolean;
   checked: string; rows: Readonly<Record<string, string>>;
   sumTitle: string;
-  posture: boolean; sliders: boolean;
+  posture: boolean; sliders: boolean; atOriginal: boolean;
   foldable: boolean; folded: boolean; orientFixed: boolean; orientation: Orientation; hinge: boolean;
   slW: number; slH: number;
 };
@@ -39,7 +39,6 @@ export type SceneDock = {
   drag(axis: Axis, v: number): void;
   release(axis: Axis): void;
   step(axis: Axis, v: number): void;
-  sliderFocus(on: boolean): void;
   lock(on: boolean): void;
 };
 export type SceneHooks = {
@@ -47,6 +46,7 @@ export type SceneHooks = {
   layout(rect: SceneRect, moving: boolean): void;
   insetOn?(): boolean;
   insetBelow?(): boolean;
+  inPlace?(): boolean;
 };
 export type Radii = [number, number, number, number];
 export type Shape = { w: number; h: number; y: number; x?: number; notch?: number; rad?: number; flat?: number; edge?: "right" | "bottom"; lens?: true };
@@ -54,7 +54,7 @@ type Btn = { side: number; at: number; len: number };
 export type Body = { tone: string; bezel: number; ends?: number; home?: boolean | number; radius: Radii; cams: Shape[]; btn: Btn[] };
 export type Box = { left: number; top: number; width: number; height: number; corners: string; on: boolean; lens: number };
 export type Orientation = "portrait" | "landscape-left" | "landscape-right";
-export type Plain = { sel: string; kind: "original" | "preset" | "custom"; name: string; w: number; h: number; img: SceneImage | null; rot?: undefined; mirrored?: undefined };
+export type Plain = { sel: string; kind: "original" | "dp"; w: number; h: number; img: SceneImage | null; rot?: undefined; mirrored?: undefined };
 export type Dev = { sel: string; kind: "device"; dev: string; folded: boolean; rot: boolean; right: boolean; orientation: Orientation; angle: number; mirrored: boolean; name: string; short: string; w: number; h: number; hinge?: number; img: SceneImage | null };
 export type St = Plain | Dev;
 export type Frame = { s: number; w: number; h: number; cx: number; y: number };

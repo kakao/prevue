@@ -15,16 +15,25 @@
 
 ## 검증
 
-저장소 루트에서 아래 네 스크립트를 하나씩 실행한다. 로컬 검증은 이것뿐이다.
+저장소 루트에서 아래 네 스크립트를 하나씩 실행한다. 뷰어를 바꿨으면 아래 "뷰어 브라우저 검사"도 돌린다. 로컬 검증은 이것뿐이다.
 
 - `sh tools/lint.sh` (릴리즈 PR은 `--base origin/main`)
 - `sh tools/unit-test.sh`
 - `sh tools/gen-agents.sh --check`
 - `sh tools/gen-viewer.sh --check`
 
-통합 테스트(`:daemon:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다.
+통합 테스트(`:daemon:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다. 예외는 아래 "뷰어 브라우저 검사" 하나다.
 
-실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 네 스크립트를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
+실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 네 스크립트(뷰어를 바꿨으면 뷰어 브라우저 검사까지)를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
+
+### 뷰어 브라우저 검사
+
+CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 데몬이 필요한 검사(`DAEMON`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
+
+- **뷰어(`viewer-src` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 데몬이 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 데몬이 죽는다.
+- **종료 3(데몬이 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
+- **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "setup --offline 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때 뷰어 브라우저 검사는 `implement` 승인 진입 조건 2에서 빠지고 그 기록이 대신한다. 다른 viewer-check가 데몬을 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
+- **CI에서 실패한 뷰어 검사는** 같은 명령으로 로컬 재현부터 한다.
 
 ### 린트
 
@@ -36,11 +45,11 @@
 
 ## 코멘트 컨벤션
 
-- **Kotlin(`plugin/daemon/`의 모듈 `application` · `infrastructure` · `daemon` · `build-logic`의 `src/main`과 `daemon`의 `src/bridge`)에는 새 주석을 달지 않는다**(D-70) — KDoc 포함. 이유는 이름 · 테스트로 옮긴다. 코드 밖 세계의 사실(라이브러리 버그 · 플랫폼 제약)만 `// 외부:` 한 줄로 둔다. 기존 주석은 고치지 말고 지운다 — 문구를 고쳐도 새 주석이다.
-- 다른 파일(뷰어 TS · 셸 · 파이썬 · 빌드 스크립트)도 기본은 주석 없음이다. 쓰고 싶으면 먼저 이름으로 말할 수 있는지 보고, 되면 이름을 고친다.
-  - 남기는 것은 코드로 못 담는 이유 · 제약(why)뿐이고, 그 줄 위 한 줄로 한국어로 쓴다. what은 쓰지 않는다.
-  - 문서 주석(JSDoc · TSDoc · docstring)은 이름으로 역할이 안 읽히는 모듈 · 클래스 머리에만 역할 한 줄로 둔다. 예외로 public 함수의 호출 계약(순서 · 스레드 · null의 의미)은 적는다. 다른 파일 이름이나 남의 책임은 적지 않는다(낡는다).
-  - 고친 코드와 어긋난 주석은 지운다. 고쳐 쓰지 않는다 — 문구를 고쳐도 새 주석이다.
-- 테스트 · 픽스처 · 검증 스크립트에도 새 주석을 달지 않는다. 무엇을 확인하는지는 테스트 이름이 말한다.
+- **주석은 린트가 판정한다**(D-70) — `sh tools/lint.sh`의 `comment/*`가 위반으로 내면 지운다. 이유는 이름 · 테스트로 옮긴다.
+  - `comment/new` — Kotlin(`plugin/daemon/`의 모듈 `application` · `infrastructure` · `daemon` · `build-logic`의 `src/main`과 `daemon`의 `src/bridge`)과 셸(`plugin/bin/*`) · 파이썬(`plugin/cli/*.py`)에 새로 단 주석. KDoc · 한 줄 이유도 새 주석이다.
+  - `comment/stale` — PR이 닿은 Kotlin(위 본체와 `src/test` · `src/integrationTest`) · 뷰어(`viewer-src`의 TS · TSX · MJS · JS · CSS, 스토리 포함) 파일에 남은 주석. 파일에 닿으면 그 파일의 주석을 다 걷는다(이름만 옮긴 파일은 닿은 것이 아니다).
+  - 남는 것은 셋뿐이다 — 코드 밖 세계의 사실(라이브러리 버그 · 플랫폼 제약)을 적은 `// 외부:`(셸 · 파이썬은 `# 외부:`) 한 줄, 머리의 생성물 표지(`생성물이다`), 도구 지시문(`eslint-disable…` · `stylelint-disable…` · `@ts-expect-error` · `/* 그림 시작 … */` · `/* 그림 끝 */` · `# noqa` · shebang 따위).
+  - 기존 주석은 고치지 말고 지운다 — 문구를 고쳐도 새 주석이다.
+- 린트가 보지 않는 자리(셸 · 파이썬의 기존 주석, 도구 · 테스트 · 검증 스크립트)에도 새 주석을 달지 않는다. 무엇을 확인하는지는 테스트 이름이 말한다.
 - 디버그 출력(`console.log` · `print` 따위)과 그것을 찍으려고 넣은 계측(요청 가로채기 · 임시 카운터)은 커밋에 남기지 않는다. 테스트 · 스크립트도 같다. 검사 · 도구가 결과를 알리는 출력(`통과 N: …` · CLI의 결과 줄)은 해당하지 않는다 — 원인을 찾으려고 잠깐 넣은 출력만이다.
 - 워크플로(`.github/workflows/`)는 이름 · 스텝 이름 · 주석 · 메시지를 영어로 쓴다.

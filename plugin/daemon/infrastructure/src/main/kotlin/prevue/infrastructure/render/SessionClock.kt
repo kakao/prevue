@@ -7,12 +7,21 @@ internal class SessionClock(private val monotonic: MonotonicClock) {
     private var lastReal = monotonic.nowNs()
     private var last = START
     private var stepped = false
+    private var lent = 0L
 
     fun next(): Long {
         val now = monotonic.nowNs()
         val dt = if (stepped) MIN_STEP else (now - lastReal).coerceIn(MIN_STEP, MAX_SLEEP_JUMP)
         lastReal = now
-        last += dt
+        val repaid = minOf(lent, dt - MIN_STEP)
+        lent -= repaid
+        last += dt - repaid
+        return last
+    }
+
+    fun lend(nanos: Long): Long {
+        lent += nanos
+        last += nanos
         return last
     }
 

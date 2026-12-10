@@ -114,7 +114,10 @@
           },
           "fn": "string",
           "imageUrl": "string",
+          "inPlace": "string",
           "interactive": "string",
+          "liveHeight": "string",
+          "liveWidth": "string",
           "name": "string",
           "postures": [
             {
@@ -190,11 +193,11 @@
                     "top": "string"
                   }
                 },
+                "key": "string",
                 "kind": "string",
                 "landscape": "string",
                 "name": "string",
                 "orientation": "string",
-                "preset": "string",
                 "widthDp": "string",
                 "widthPx": "string"
               },
@@ -272,6 +275,7 @@
                 "top": "string"
               }
             },
+            "key": "string",
             "kind": "string",
             "landscape": "string",
             "name": "string",
@@ -552,7 +556,10 @@
           },
           "fn": "string",
           "imageUrl": "string",
+          "inPlace": "boolean",
           "interactive": "boolean",
+          "liveHeight": "null|number",
+          "liveWidth": "null|number",
           "name": "null",
           "postures": [
             {
@@ -628,11 +635,11 @@
                     "top": "number"
                   }
                 },
+                "key": "string",
                 "kind": "string",
                 "landscape": "boolean",
                 "name": "string",
                 "orientation": "string",
-                "preset": "string",
                 "widthDp": "number",
                 "widthPx": "number"
               },
@@ -710,6 +717,7 @@
                 "top": "number"
               }
             },
+            "key": "string",
             "kind": "string",
             "landscape": "boolean",
             "name": "string",

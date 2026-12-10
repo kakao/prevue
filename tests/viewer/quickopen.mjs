@@ -8,7 +8,7 @@ import { openChrome, pause } from './browser.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const state = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 state.selection = null;
-const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app:impl', mtime: 1, previews: [] }];
+const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app:impl', mtime: 1, functions: [] }];
 const streams = new Set();
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -80,22 +80,22 @@ try {
   await check(`['chooser','qoSheet','qoCurtain','help'].every(id=>document.getElementById(id).parentElement===document.body)`, '공용 패널이 확대 조절과 독립된 본문에 위치');
 
   await key('/');
-  await until(`document.querySelector('#qoSheet').classList.contains('on') && document.querySelector('#qoIn .qo-row')`);
+  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn .qo-row')`);
   await pause(400);
-  await check(`(()=>{const r=document.querySelector('#qoSheet .qo-col').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 헤더 아래에 뜬다');
-  await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet .qo-col').getBoundingClientRect();
-    return getComputedStyle(c).opacity==='1' && Math.round(r.top)===Math.round(bar.bottom) && Math.round(r.left)===Math.round(rail.right) && r.right===document.documentElement.clientWidth && r.bottom===document.documentElement.clientHeight
+  await check(`(()=>{const r=document.querySelector('#qoSheet .qo-col').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 캡슐 줄 아래에 뜬다');
+  await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet .qo-col').getBoundingClientRect();
+    return getComputedStyle(c).opacity==='1' && Math.round(r.top)===0 && Math.round(r.left)===Math.round(rail.right) && r.right===document.documentElement.clientWidth && r.bottom===document.documentElement.clientHeight
       && document.elementFromPoint(document.documentElement.clientWidth-20,document.documentElement.clientHeight-20)===c && document.querySelector('#qoSheet').contains(document.elementFromPoint(p.left+p.width/2,p.top+p.height/2))})()`, '막이 레일 오른쪽 본문을 덮고 팔레트는 막 위에 있다');
   await click('#qoCurtain');
   await until(`document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden`);
   await check(`document.activeElement.id!=='q'`, '막을 누르면 팔레트가 닫힌다');
   await key('/');
-  await until(`document.querySelector('#qoSheet').classList.contains('on')`);
+  await until(`!document.querySelector('#qoSheet').hidden`);
   await click('#railList .rt');
   await until(`document.querySelector('#qoSheet').hidden`);
   await check(`(()=>{const c=__clicks.at(-1);return c && c.trusted && document.querySelector('#rail').contains(document.getElementById(c.id))})()`, '막이 덮지 않는 레일을 눌러도 팔레트가 닫히고 누름은 레일에 닿는다');
   await key('/');
-  await until(`document.querySelector('#qoSheet').classList.contains('on')`);
+  await until(`!document.querySelector('#qoSheet').hidden`);
   await click('#qoSheet .qo-hint');
   await check(`document.activeElement.id==='q'`, '상자의 빈 곳을 눌러도 입력이 포커스를 지킨다');
   await key('Escape');
@@ -106,7 +106,7 @@ try {
   await until(`document.querySelector('#galleryView').hidden===false && !!document.querySelector('#galleryView .gcard')`);
   await check(`!document.querySelector('#galleryView .qo-col') && document.querySelector('#qoSheet').hidden`, '탭 0개의 시작 화면은 검색 상자가 아니라 갤러리(D-198)');
   await key('/');
-  await until(`document.querySelector('#qoSheet').classList.contains('on') && document.querySelector('#qoIn .qo-row')`);
+  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn .qo-row')`);
   await check(`document.activeElement.id==='q' && document.querySelector('#galleryView').hidden===false`, '갤러리 위에서도 / 는 같은 팔레트');
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);

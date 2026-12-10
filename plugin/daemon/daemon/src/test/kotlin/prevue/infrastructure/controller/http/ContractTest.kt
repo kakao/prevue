@@ -12,7 +12,9 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
+import prevue.application.domain.model.Bitmap
 import prevue.application.port.Clock
+import prevue.application.port.Frame
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitState
 import prevue.daemon.fake.awaitUntil
@@ -54,7 +56,6 @@ class ContractTest {
         fun check(name: String, r: Pair<Int, Any?>) { misses += compare(name, r.first, r.second) }
 
         check("board.none", get("/board"))
-        // 채우기는 따로 도는 스레드라 응답 순간에 몇 장이 그려졌는지가 경합이다. 첫 장 뒤에 세워 "포커스만 그려진 보드"로 고정한다.
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
         check("show.file", post("/show", mapOf("target" to f, "by" to "cli")))
@@ -65,7 +66,6 @@ class ContractTest {
         check("board", get("/board"))
         check("previews", post("/previews", mapOf("file" to f)))
         check("project-files", awaitIndex())
-        // D-56. 빠른 열기 — 띄울 때 한 번 훑는다(Main).
         check("preview-files.pending", get("/preview-files.json"))
         check("previews.of.pending", post("/previews", mapOf("of" to "Badge")))
         runBlocking { uc.watchers.indexPreviewFiles() }
@@ -86,7 +86,6 @@ class ContractTest {
         check("render.at", post("/render", mapOf("at" to 100)))
         check("touch", post("/touch", mapOf("x" to 10, "y" to 10)))
         check("touch.no-settle", post("/touch", mapOf("x" to 10, "y" to 10, "settle" to false)))
-        // D-69. 노드로 겨냥 — 가짜 렌더러의 지금 화면에 같은 줄 둘(목록 아이템) · 하나 · 화면 밖 하나
         fun n(line: Int, top: Int) = prevue.application.domain.model.ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
         fx.renderer.liveTree = prevue.application.domain.model.LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300), n(4, 500), n(5, 3000)))
         check("touch.at", post("/touch", mapOf("at" to "Cards.kt:4")))
@@ -99,7 +98,6 @@ class ContractTest {
         fx.renderer.typeError = "포커스된 텍스트 필드가 없다"
         check("type.no-field", post("/type", mapOf("text" to "x")))
         fx.renderer.typeError = null
-        // 정착은 라이브 세션 루프가 기록한다 — 기다리지 않는 터치 하나를 넣고 루프가 정착시키기를 기다린다.
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
         check("status.settled", get("/status"))
@@ -108,7 +106,6 @@ class ContractTest {
         check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to mapOf("x" to 0, "y" to 0, "w" to 10, "h" to 10))))
         check("selection", get("/selection"))
 
-        // 뷰어의 의도(D-41). 화면은 state가 그리고 응답은 결과만 짧게 돌려준다.
         check("viewer.state.board", get("/viewer/state"))
         check("viewer.point", post("/viewer/point", mapOf("fileName" to "Cards.kt", "line" to 3, "node" to "Text", "chain" to listOf("Box", "Layout", "Text"), "userChain" to listOf("Box", "Text"), "previewId" to "Card1")))
         check("viewer.point.ambiguous", post("/viewer/point", mapOf("fileName" to "Dup.kt", "line" to 1, "previewId" to "Card0")))
@@ -116,11 +113,12 @@ class ContractTest {
         val pick = ((runBlocking { viewer.current() }.choice ?: error("후보 고르기가 안 섰다")).candidates.first())
         check("viewer.choose", post("/viewer/choose", mapOf("path" to pick)))
         check("viewer.point.unknown", post("/viewer/point", mapOf("fileName" to "Nope.kt", "line" to 1)))
-        // 답이 없는 의도는 받았다고만 답한다 — 상태를 읽기 전에 Presenter가 다 처리하길 기다린다.
+        fx.renderer.frames.add(Frame(false, true, Bitmap(100, 100, IntArray(100 * 100)), 0, 0, 0))
         check("viewer.focus", post("/viewer/focus", mapOf("index" to 0)))
         runBlocking { viewer.drain() }
+        awaitUntil("라이브 화면 크기") { runBlocking { viewer.current() }.focus?.liveWidth == 100 }
         check("viewer.state.focus", get("/viewer/state"))
-        post("/viewer/resize", mapOf("device" to "s26", "landscape" to true))
+        post("/viewer/resize", mapOf("size" to "s26-land"))
         runBlocking { viewer.drain() }
         awaitDevice("s26")
         check("viewer.state.device-android", get("/viewer/state"))
@@ -141,7 +139,6 @@ class ContractTest {
         runBlocking { viewer.drain() }
 
         check("focus.on", post("/focus", mapOf("index" to 0, "interactive" to true)))
-        // 정착 줄(객체 settle)은 인터랙티브가 켜진 사이의 state 에만 실린다. state 는 최신 값만 내보내 바로 끄면 덮일 수 있다 — 도착을 보고 끈다
         awaitUntil("SSE 의 정착 줄") { events.any { e -> e["type"] == "state" && (e["state"] as? Map<*, *>)?.get("settle") is Map<*, *> } }
         check("card.aside", post("/card", mapOf("index" to 1, "force" to true)))
         check("focus.off", post("/focus", mapOf("index" to 0, "interactive" to false)))
@@ -150,8 +147,6 @@ class ContractTest {
         ws.awaitBoardFilled()
         check("wait", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 5_000)))
 
-        // 인터랙티브 중의 저장은 포커스 카드만 그린다 — wait 는 어느 카드인지와 함께 complete:false 로 답한다(나머지는 저장 전 그림).
-        // 나올 때 나머지를 이어 그린다 — 여태 안 그려 다음 저장까지 wait 가 TIMEOUT 이었다.
         post("/focus", mapOf("index" to 0, "interactive" to true))
         post("/reload", mapOf("files" to listOf(f)))
         check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 5_000)))
@@ -170,10 +165,9 @@ class ContractTest {
         runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
         ws.awaitBoardFilled()
 
-        fx.file.setLastModified(System.currentTimeMillis() + 3_600_000)   // 감시에 안 잡힌 저장 — 컴파일이 이 내용을 읽은 적이 없다
+        fx.file.setLastModified(System.currentTimeMillis() + 3_600_000)
         check("wait.timeout", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 50)))
 
-        // D-54. 다른 파일을 show 하면 새 탭이 열리고 앞 탭은 남는다. 닫으면 직전에 보던 탭으로 돌아간다.
         val other = fx.previewFile("Other")
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
@@ -181,7 +175,7 @@ class ContractTest {
         fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()
         check("status.tabs", get("/status"))
-        check("viewer.tab", post("/viewer/tab", mapOf("key" to fx.file.canonicalPath)))   // 뷰어의 탭 줄 — 답은 받았다는 것뿐이다
+        check("viewer.tab", post("/viewer/tab", mapOf("key" to fx.file.canonicalPath)))
         runBlocking { viewer.drain() }
         check("viewer.state.tabs", get("/viewer/state"))
         check("close", post("/close", mapOf("target" to other.path)))
@@ -189,11 +183,10 @@ class ContractTest {
         check("close.unknown", post("/close", mapOf("target" to other.path)))
         check("viewer.close", post("/viewer/close", mapOf("key" to other.canonicalPath)))
         runBlocking { viewer.drain() }
-        // U7. 가리킨 파일을 탭으로 — 열 수 없으면 까닭(프리뷰 없음 · 다른 앱의 파일과 그 앱을 띄울 명령)만 답한다.
         check("viewer.open", post("/viewer/open", mapOf("file" to other.path)))
         runBlocking { viewer.drain() }
         ws.awaitBoardFilled()
-        check("viewer.open.current", post("/viewer/open", mapOf("file" to other.path, "fn" to "Other1")))   // 지금 탭 — 다시 그리지 않는다
+        check("viewer.open.current", post("/viewer/open", mapOf("file" to other.path, "fn" to "Other1")))
         check("viewer.open.fn", post("/viewer/open", mapOf("file" to f, "fn" to "Card1")))
         runBlocking { viewer.drain() }
         ws.awaitBoardFilled()
@@ -231,7 +224,6 @@ class ContractTest {
         return get("/project-files.json")
     }
 
-    // --- 대조 ---
 
     private fun compare(name: String, code: Int, body: Any?): List<String> {
         val actual = mapOf("status" to code, "schema" to schema(body))
@@ -252,7 +244,6 @@ class ContractTest {
         val file = File(dir, "events.json")
         @Suppress("UNCHECKED_CAST")
         val want = if (file.isFile) Json.parse(file.readText()) as Map<String, Map<String, Any?>> else null
-        // 이 파일의 schema 는 종류별 스키마를 한 번 더 스키마로 만든 것이고, 종류별 스키마 자체는 example 에 있다
         val known = want?.get("example")
         if (update) {
             val state = listOfNotNull(known?.get("state"), byType["state"]).reduce(::union)
@@ -343,7 +334,6 @@ class ContractTest {
         else -> Json.str(v)
     }
 
-    // --- HTTP ---
 
     private fun get(path: String) = request("GET", path, null)
     private fun post(path: String, body: Map<String, Any?>) = request("POST", path, Json.str(body))

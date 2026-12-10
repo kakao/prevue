@@ -74,12 +74,6 @@ import prevue.daemon.fake.TestPorts
 import prevue.daemon.fake.testGraph
 import prevue.daemon.fake.realDispatchers
 
-/**
- * 가짜 렌더러로는 못 잡는 것을 본다 — 조용히 되돌아가도 기능은 멀쩡해 눈으로는 못 잡는 종류다.
- * 1~10은 `PearlPreviews.kt`(30장)로 렌더러의 성질 하나씩을, 11~는 목록 ↔ 상세 앱으로 조작을 잇댄 결과(엣지)를 본다 — 데몬과 같은 결선
- * (진짜 컴파일러 · 감시 · 프레임 루프)에서 기대 화면과 생존만 판정하고, 앞의 성질은 다시 단언하지 않는다.
- * 덤프는 [PearlFixture.warmup]이 뜬다. 툴체인 · Android SDK가 없으면 건너뛴다. 픽스처는 읽기만 한다 — 저장은 앱 소스의 복사본에 한다.
- */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 @EnabledIf("prevue.daemon.RenderIntegrationTest#available")
@@ -100,7 +94,6 @@ class RenderIntegrationTest {
     private val overlay by lazy { ResourceOverlay.install(engine.renderer) ?: error("렌더러의 리소스 저장소를 감싸지 못했다") }
 
     @BeforeAll fun up() {
-        // 데몬과 같은 조립이다 — 라이브러리 모듈도 앱 클래스패스로 그린다(D-38).
         val (home, app) = PearlFixture.warmup()
         repo = home.repoRoot
         val (spec, onApp) = ClasspathSpec.forRender(home, app, File(out, "overlay"))
@@ -121,7 +114,6 @@ class RenderIntegrationTest {
         ws.awaitBoardFilled(timeoutMs = 120_000)
     }
 
-    // NFR-5. 렌더러 · ui-tooling 판을 올리면 여기가 먼저 깨진다 — 렌더러 쪽이 어긋나면 엔진이 뜨지 않아 up()이 표면 이름과 함께 실패한다
     @Test @Order(0) fun `고정한 렌더러와 pearl의 ui-tooling은 판이 짝이다`() {
         assertEquals(emptyList<String>(), RendererSurfaces.unopened(RendererSurfaces(engine.renderer).all()))
         val shown = ws.now.lastResult!!
@@ -238,35 +230,26 @@ class RenderIntegrationTest {
         out.deleteRecursively()
     }
 
-    /** 켜진 카드의 화면 안 목록 카드 하나의 가운데 — 그림 좌표를 박지 않는다. */
     private fun cardCenter(on: FocusResult.On): Pair<Int, Int> {
         val o = on.result.shot.out
         val c = PearlFixture.visibleCards(o.tree!!).maxBy { it.bottom }
         return (c.left + c.right) / 2 to (c.top + c.bottom) / 2
     }
 
-    // 로더를 세대마다 한 번만 받는다. 깨지면 카드마다 로더를 새로 받아 보드가 몇 배 느려진다.
-    // `tasksOnLoader`는 장부라 로더를 새로 받아도 오른다 — 카드마다의 새 로더 표시와 태스크 짓는 시간을 본다.
     @Test @Order(1) fun `한 세대의 카드는 로더 하나를 같이 쓴다`() {
         assertEquals(PearlFixture.BOARD_CARDS, ws.now.board!!.cards.size, "보드 카드 수 — 멀티 프리뷰 · @PreviewParameter 펼치기가 바뀌었다")
         val outs = ws.now.board!!.cards.mapNotNull { (it.result as? CardResult.Drawn)?.shot?.out }
         assertEquals(PearlFixture.BOARD_CARDS, outs.size, "그린 카드가 ${outs.size}장")
         val fresh = outs.count { it.freshLoader }
         assertTrue(fresh <= 1, "로더를 새로 받은 카드가 $fresh/${outs.size}장")
-        // 표시만 믿지 않는다 — 클래스는 첫 렌더에 올라오므로 로더를 같이 쓰면 둘째 장부터 짓기+그리기가 수십 ms다
-        // (실측 첫 장 ~1.9초, 나머지 중앙값 ~100ms. 장마다 새 로더면 ~700ms). 여유를 크게 둔다.
         val ms = outs.map { it.taskMs + it.renderMs }
         val median = ms.sorted()[ms.size / 2]
         assertTrue(median * 5 < ms.max(), "짓기+그리기 중앙값 ${median}ms · 가장 긴 것 ${ms.max()}ms")
-        // NFR-9. 카드의 단계에는 렌더 단계와 쓰기 레인의 단계가 함께 있다 — 쓰기 단계는 쓰기가 끝난 뒤 합친다.
         val stages = listOf("buildMs", "treeMs", "writeQueueMs", "pngMs", "jsonMs", "pruneMs")
         val partial = outs.filterNot { it.phases.keys.containsAll(stages) }
         assertTrue(partial.isEmpty(), "단계가 빠진 카드 ${partial.size}장 — ${partial.firstOrNull()?.phases}")
     }
 
-    // 다음 세대 로더가 이 세대가 쓴 라이브러리 클래스를 미리 쥐되 프로젝트 클래스는 쥐지 않는다.
-    // 비면 저장 직후 첫 카드가 클래스 2천여 개를 그 자리에서 정의하고, 프로젝트 클래스를 쥐면 그림이 저장 한 번씩 늦는다(옛 오버레이).
-    // 렌더러 판올림으로 `nonProjectLoadedClasses`의 뜻이나 프리로더가 바뀌면 여기서 잡힌다.
     @Test @Order(2) fun `다음 로더가 이 세대의 라이브러리 클래스를 미리 쥔다`() {
         var c = engine.preloaded()
         eventually(20_000, pollMs = 200) { c = engine.preloaded(); c.held * 10 >= c.used * 9 }
@@ -275,7 +258,6 @@ class RenderIntegrationTest {
         assertTrue(c.projectHeld.isEmpty(), "다음 로더가 프로젝트 클래스 ${c.projectHeld.size}개를 쥐었다 — ${c.projectHeld.take(3)}")
     }
 
-    // 0.7.3 회귀. 인터랙티브로 들어가 조작하면 그림이 바뀌어야 한다 — 가짜 렌더러는 그림이 없어 못 잡는다.
     @Test @Order(3) fun `인터랙티브에서 끌면 그림이 바뀐다`() {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
@@ -284,7 +266,6 @@ class RenderIntegrationTest {
         val before = png.readBytes()
         val (x, y) = cardCenter(on)
 
-        // 터치 사이에 라이브 세션 루프가 틱을 돌린다 — 그 틱이 입력을 소비해 스크롤이 일어난다.
         val now = runBlocking {
             uc.live.touch("press", x, y, "test", settle = false); delay(50)
             for (i in 1..8) { uc.live.touch("drag", x, y - i * 150, "test", settle = false); delay(50) }
@@ -297,8 +278,6 @@ class RenderIntegrationTest {
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
-    // D-59. 카드를 누르면 리플이 단색으로 바뀌어 틱이 가볍다. 반짝이 리플이면 한 틱 ~250ms(CPU가 셰이더를 해석한다).
-    // 렌더러 판올림으로 리플 내부가 바뀌면 바꿔 끼운 수가 0이 되어 여기서 잡힌다.
     @Test @Order(4) fun `인터랙티브에서 누른 리플은 단색이라 틱이 가볍다`() {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
@@ -317,8 +296,30 @@ class RenderIntegrationTest {
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
-    // D-58. 휠은 마우스 ACTION_SCROLL로 들어가 스크롤만 한다 — 누름이 아니라 리플이 켜지지 않는다.
-    // 렌더러 판올림으로 루트 · 이벤트 경로가 바뀌면 scroll()이 false이거나 그림이 그대로라 여기서 잡힌다.
+    @Test @Order(4) fun `인터랙티브에서 목록 끝을 끌어도 늘어나지 않고 끈 채 그림이 그대로다`() {
+        val on = runBlocking { uc.boards.focus(0, by = "test") }
+        assertTrue(on.result.ok, on.result.shot.out.message?.text)
+        runBlocking { engine.awaitWrites() }
+        val before = on.result.shot.out.image!!.readBytes()
+        val stilled = engine.stilledStretches
+        val top = PearlFixture.visibleCards(on.result.shot.out.tree!!).minBy { it.top }
+        val x = (top.left + top.right) / 2
+        val y = (top.top + top.bottom) / 2
+        val held = runBlocking {
+            uc.live.touch("press", x, y, "test", settle = false); delay(50)
+            for (i in 1..8) { uc.live.touch("drag", x, y + i * 40, "test", settle = false); delay(50) }
+            uc.awaitSettled()
+        }
+        runBlocking { engine.awaitWrites() }
+        assertTrue(engine.stilledStretches > stilled, "애니메이터를 끄지 못했다 — 렌더러의 ValueAnimator 배율 표면이 바뀌었다")
+        assertTrue(before.contentEquals(held.out.image!!.readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
+        runBlocking {
+            uc.live.touch("release", x, y + 8 * 40, "test", settle = false)
+            uc.awaitSettled()
+            uc.boards.exitInteractive(0, "test")
+        }
+    }
+
     @Test @Order(5) fun `인터랙티브에서 휠을 넣으면 스크롤되고 누름은 없다`() {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
@@ -334,12 +335,10 @@ class RenderIntegrationTest {
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
-    // D-68. values 값을 렌더러 리소스에 얹으면 같은 로더로 그 값을 그리고, 되돌리면 원래 그림과 바이트까지 같다.
-    // 판정의 전제(저장 전 XML 값 == 렌더러가 그리는 값)도 본다 — 렌더러 판올림으로 리소스 APK 값의 모양이나 저장소 관리자가 바뀌면 여기서 잡힌다.
     @Test @Order(6) fun `values 값을 얹으면 같은 로더로 그 값을 그린다`() {
         runBlocking { awaitDirectEngine() }
         val xml = PearlFixture.strings
-        val old = xml.readText()                       // 읽기만 한다 — 고친 내용은 파서에 문자열로 준다
+        val old = xml.readText()
         val entries = overlay.parse(xml, old)!!
         assertTrue(entries.size >= 5, "$entries")
         entries.forEach { assertEquals(ResourceLookup.Value(it.value), overlay.lookup(it.key), "${it.key}") }
@@ -360,8 +359,6 @@ class RenderIntegrationTest {
         assertTrue(before.contentEquals(draw()), "되돌린 값의 그림이 원래 그림과 다르다")
     }
 
-    // 렌더러는 리소스 APK의 음수 치수를 부호 없이 읽는다(`-3dp` → `16777213dp`). 데몬이 부트스트랩 뒤에 바로잡아 판정(저장 전 XML 값 == 렌더러 값)이 선다.
-    // 렌더러 판올림으로 그 모양이 바뀌면 `negatives`가 null이고, 렌더러가 고쳐졌으면 고친 수가 0이다 — 둘 다 여기서 잡힌다.
     @Test @Order(7) fun `리소스 APK의 음수 치수를 기기처럼 읽는다`() {
         val fixed = engine.negatives ?: error("음수 치수를 바로잡지 못했다 — APK를 못 읽었거나 렌더러의 모양이 바뀌었다(테스트 로그의 [prevue] 줄)")
         assertTrue(fixed.count >= 1, "고친 것이 없다 — 렌더러가 고쳐졌으면 ApkNegatives를 걷어낸다")
@@ -373,8 +370,6 @@ class RenderIntegrationTest {
         assertEquals(overlay.lookup(key), ResourceLookup.Value(entry.value), "저장 전 XML 값과 렌더러 값이 갈린다 — 47 판정이 낡음으로 간다")
     }
 
-    // D-69. 겨냥은 지금 화면의 트리를 본다 — ComposeViewAdapter는 제 onLayout에서만 트리를 지어, 다시 짓게 하지 않으면 굴린 뒤에도 처음 트리다
-    // (그림은 움직였는데 박스는 그대로였다). 렌더러 판올림으로 그 private 경로가 바뀌면 여기서 잡힌다.
     @Test @Order(8) fun `굴린 뒤의 트리로 겨냥한다`() {
         runBlocking { uc.boards.focus(0, by = "test") }
         val line = "DrinkCard.kt:" + PearlFixture.lineOf(PearlFixture.card, "DrinkName(drink)")
@@ -406,9 +401,6 @@ class RenderIntegrationTest {
         error("20화면 안에 #$n 이 안 보인다")
     }
 
-    // layoutlib의 창 세션은 터치 모드를 주지 않아, 켜자마자 첫 포커서블(여기선 버튼)이 포커스를 쥐고 스크롤 컨테이너는 그리로 굴렀다.
-    // 창을 터치 모드로 붙이면 기기처럼 아무것도 포커스가 없다 — 깨지면 누르지 않은 TextField에 `type`이 들어간다.
-    // 목록 카드들은 켜자마자 포커스를 받지 않아(게으른 그리드) 디자인 시스템의 버튼 프리뷰로 본다.
     @Test @Order(9) fun `인터랙티브를 켜자마자 포커스가 없다`() {
         val button = PreviewSpec("com.example.pearl.core.designsystem.PearlButtonKt.PearlButtonPreview", "PearlButtonPreview", emptyMap(), null, 0)
         val session = runBlocking {
@@ -423,8 +415,6 @@ class RenderIntegrationTest {
         } finally { runBlocking { session.close() } }
     }
 
-    // 굴리면 게으른 그리드가 화면 밖 아이템을 미리 짓는다(prefetch) — 배치되지 않은 그 노드가 원점 bounds로 트리에 실리면
-    // touch --at 후보가 화면에 없는 카드를 내놓아 엉뚱한 곳을 누른다. 휠이 아니라 끌기로 굴린다(휠은 이 조립에서 목록을 못 굴린다).
     @Test @Order(10) fun `굴린 뒤의 트리에 배치되지 않은 목록 아이템이 없다`() {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
@@ -448,8 +438,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // ── 엣지 — 목록 ↔ 상세 앱(`PearlApp`)을 데몬과 같은 결선으로 조작한다 ──
-    // 판정 · 조준은 정착한 트리로만 한다(두 번 잇달아 같을 때). 전환 도중의 트리로 좌표를 고르면 기기에서도 빗나가는 탭을 버그로 잡는다.
 
     private data class Screen(val name: String, val cards: List<ViewNode>, val shown: List<ViewNode>, val back: ViewNode?, val grid: ViewNode?) {
         val key get() = Triple(name, cards.map { it.sameBox }, back?.sameBox)
@@ -461,7 +449,6 @@ class RenderIntegrationTest {
     private lateinit var first: Screen
     private var logMark = 0
 
-    /** 뷰어가 앱 카드를 켜고 스트림을 보는 상태 — 프레임 루프가 실제로 돌고, 감시가 복사본의 저장을 받는다. 엣지마다 부르고, 그 엣지의 로그는 여기서부터 본다. */
     private fun openApp() {
         if (app == null) {
             val ui = uc.entryPoints
@@ -478,7 +465,6 @@ class RenderIntegrationTest {
         logMark = logs.size
     }
 
-    /** 스트림을 끄면 구독이 끊긴다 — 켤 때마다 다시 구독한다. */
     private fun focus(on: Boolean) {
         if (on) {
             val r = runBlocking { uc.boards.focus(0, "test") }
@@ -503,9 +489,6 @@ class RenderIntegrationTest {
         return Screen(name, cards, cards.filter { NodeTarget.shown(it, tree.live) }, back, grid)
     }
 
-    /**
-     * 트리가 두 번 잇달아 같을 때의 화면. 정착했어도 [want]가 아니면 입력이 아직 안 먹었을 수 있어 기한까지 더 본다 — null 이면 목록 · 상세 어느 쪽이든.
-     */
     private fun settled(want: String?, why: String): Screen {
         var last: Screen? = null
         var calm: Screen? = null
@@ -520,10 +503,8 @@ class RenderIntegrationTest {
 
     private fun center(n: ViewNode) = (n.left + n.right) / 2 to (n.top + n.bottom) / 2
 
-    /** 뷰어의 클릭 — 정착을 기다리지 않고, 그림은 프레임 루프가 민다. */
     private fun click(n: ViewNode) { val (x, y) = center(n); runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) } }
 
-    /** 뷰어의 휠 — 그리드 가운데에 네 칸으로 나눠 넣는다. */
     private fun wheel(s: Screen, dy: Float) {
         val (x, y) = center(s.grid ?: error("목록에 그리드 노드가 없다"))
         runBlocking { repeat(4) { assertTrue(uc.live.wheel(x, y, 0f, dy / 4, "viewer"), "휠을 넣지 못했다") } }
@@ -537,13 +518,11 @@ class RenderIntegrationTest {
         assertTrue(bad.isEmpty(), "감시 · 프레임 루프 로그 — $bad")
     }
 
-    /** 처음 화면 — 저장한 글자 크기 · 굵기만큼 카드가 몇 px 움직일 수 있어 카드 한 줄 높이의 1/4 안이면 맨 위다. */
     private fun assertAtTop(s: Screen) {
         val (want, got) = first.shown.first() to (s.shown.firstOrNull() ?: error("처음 화면이 아니다 — 다 보이는 카드가 없다"))
         assertTrue(kotlin.math.abs(got.top - want.top) < (want.bottom - want.top) / 4, "처음 화면이 아니다 — 맨 위 카드 ${got.sameBox} / 처음 ${want.sameBox}")
     }
 
-    /** [file]의 [from]을 [to]로 저장하고 감시가 그린 결과를 기다린다. 그 저장의 감시 로그 줄. */
     private fun save(file: File, from: String, to: String): String {
         val before = logs.size
         val text = file.readText()
@@ -565,7 +544,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 굴린 직후의 트리로 겨냥한다 — 화면 밖 카드가 원점 박스로 섞이거나(유령 카드) 그리드에 잘린 카드의 머리글 자리를 누르면 `#N`이 빗나간다.
     @Test @Order(12) fun `굴린 직후 touch --at 의 번호마다 그 카드를 눌러 상세로 간다`() {
         openApp()
         val at = "PearlScreen.kt:" + PearlFixture.lineOf(screenFile, "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })")
@@ -595,7 +573,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // D-11. 저장하면 상태를 버리고 처음 화면에서 다시 시작한다.
     @Test @Order(14) fun `상세에서 컴파일이 필요한 저장을 해도 처음 화면이다`() {
         openApp()
         wheel(settled("list", "시작"), 600f)
@@ -607,8 +584,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // D-67 · D-11. 인터랙티브 밖에서는 리터럴만 바꾼 저장이 값만 갈아 끼우는 길로 간다(그 내용으로 한 번 그린 뒤부터). 인터랙티브 중에는 그 길을 막는다 —
-    // 값만 넣으면 상세에 머문 채 남아 "저장하면 처음부터"가 깨진다. 길이 열려 있음을 먼저 보여야 막힌 것이 의미가 있다.
     @Test @Order(15) fun `상세에서 리터럴만 바꿔 저장해도 값만 갈아 끼우지 않고 처음 화면이다`() {
         openApp()
         focus(false)
@@ -624,7 +599,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 나가는 상세가 아직 덮고 있는 동안의 탭은 기기에서도 어디 맞을지 모른다 — 어느 화면이든 정착하고 살아 있기만 하면 된다.
     @Test @Order(16) fun `전환 도중의 탭도 정착하고 렌더 스레드를 잃지 않는다`() {
         openApp()
         val card = settled("list", "시작").card(0, "카드")
@@ -640,8 +614,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 인터랙티브 세션은 저장 · 다시 켬마다 사설 로더(클래스 ~3천 개)를 새로 받는다. 앞 세션을 놓은 뒤 무엇이든 그 로더의 클래스를
-    // 쥐면 저장할 때마다 Metaspace가 쌓인다(스트레스 300번에 184 → 573MB).
     @Test @Order(17) fun `인터랙티브를 다시 켜도 앞 세션의 로더가 남지 않는다`() {
         openApp()
         var weight = if ("FontWeight.ExtraBold" in screenFile.readText()) "ExtraBold" else "Bold"
@@ -674,7 +646,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 카드는 모두 같은 줄이라 줄만으로는 화면 밖 카드에 이름이 없었다(데모 take7). D-76 — 에이전트가 화면 단위로 굴리고 보고 누른다.
     @Test @Order(18) fun `게으른 목록의 #N 은 목록 전체에서 N번째라 화면 단위로 굴려 그 카드를 누른다`() {
         openApp()
         val at = "PearlScreen.kt:" + PearlFixture.lineOf(screenFile, "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })")
@@ -715,8 +686,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 데모 take8: 목록 맨 위의 전폭 머리글은 패딩 수정자 때문에 트리 노드가 칸보다 작다. 첫 칸만 대 보던 배치가 맨 위에서 목록을 못 놓아
-    // #N 이 화면의 읽는 순서로 떨어졌다("후보는 10개다") — 한 번 굴려 머리글이 빠진 뒤에야 통했다.
     @Test @Order(20) fun `맨 위에 패딩 있는 전폭 머리글이 있어도 #N 은 목록 순번이다`() {
         openApp()
         val items = "items(state.drinks, key = { it.id }) { drink ->"
@@ -736,7 +705,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // 트리 노드는 Modifier.padding 을 뺀 크기라, 아이템 루트마다 패딩이 있으면 어느 칸에도 크기가 같은 노드가 없어 #N 이 읽는 순서로 떨어졌다.
     @Test @Order(20) fun `아이템 루트마다 패딩이 있어도 #N 은 목록 순번이다`() {
         openApp()
         val card = "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })"
@@ -754,8 +722,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // FR-5. 공유 로더에서는 Compose 디스패처가 앞 태스크가 버린 세션에 걸려 시계를 밀어도 막대가 0 그대로였다(데모 take8, API 셋 모두).
-    // delay는 실제 시계라 밀지 못한다 — 그림 대신 경고로 알린다.
     @Test @Order(21) fun `render --at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 는 경고한다`() {
         fun fill(fn: String, ms: Long): Pair<Double, List<String>> {
             val fqn = "com.example.pearl.feature.pearl.AnimationPreviewsKt.$fn"
@@ -780,7 +746,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // SharedTransitionLayout 안의 LookaheadScope 가상 노드는 늘 배치 안 됨이라, 그 아래 화면이 트리에서 통째로 빠졌다(데모 리허설 2026-10-08).
     @Test @Order(22) fun `공유 요소 전환으로 감싼 프리뷰도 트리에 화면이 실리고 touch --at 으로 누른다`() {
         val file = PearlFixture.sharedTransition
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
@@ -831,7 +796,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // 성공 기준 2(D-75). 사람과 에이전트가 같은 루프가 정착시킨 같은 화면을 본다 — 뷰어 경로와 CLI 경로의 정착 그림 · 트리가 같다.
     @Test @Order(24) fun `뷰어로 누른 정착과 CLI 로 누른 정착이 같은 그림 · 트리다`() {
         val file = PearlFixture.sharedTransition
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
@@ -872,7 +836,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 「Prevue 스크롤로 찾기」 성공 기준 3. 네 모양 × 텍스트 · 소스 줄 대상 — 멈춘 화면에서 대상이 다 보이고, found.at 으로 누른 칸이 그 칸이다.
     @Test @Order(25) fun `scroll --until 은 네 모양에서 대상이 다 보일 때 멈추고 found 의 at 으로 그 칸을 누른다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
@@ -903,7 +866,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // 성공 기준 1 · 2의 바닥. 못 찾으면 상한까지 굴린 채 found 가 비고, 응답에 found 키가 남는다.
     @Test @Order(26) fun `scroll --until 이 못 찾으면 상한만큼 굴리고 found 가 비며 더 굴릴 수 있는지 싣는다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
@@ -924,7 +886,6 @@ class RenderIntegrationTest {
         }
     }
 
-    // 「Prevue 스크롤로 찾기」 성공 기준 6. 맨 앞에서 5화면 굴리면 직전 화면(= disappeared) · passed · 지금 화면(= appeared)이 겹치지 않고 1번부터 빈틈없이 잇는다.
     @Test @Order(27) fun `scroll 의 passed 는 네 모양에서 굴린 범위의 빈틈을 겹치지 않게 메운다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
@@ -976,8 +937,6 @@ class RenderIntegrationTest {
         return out
     }
 
-    // 자세별 그림은 라이브 옆의 태스크로 그린다. 옆 태스크도 System_Delegate.setNanosTime 으로 시계를 옮기지만, layoutlib 17 의 시각은 세션마다
-    // 따로라(직전 setNanosTime 과의 델타 + 그 세션의 코레오그래퍼 시각) 라이브의 애니메이션은 건너뛰지 않아야 한다.
     @Test @Order(28) fun `옆 태스크로 한 장 그려도 라이브의 애니메이션 시각이 건너뛰지 않는다`() {
         val bar = forDirectEngine("com.example.pearl.feature.pearl.AnimationPreviewsKt.AnimatableBarPreview")
         val other = forDirectEngine("com.example.pearl.feature.pearl.AnimationPreviewsKt.TransitionBarPreview")
@@ -1025,7 +984,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 자세별 그림 미리 그리기 — 기기를 고르면 잠잠해진 뒤 다른 자세 셋을 그 자세의 픽셀 크기로 그리고, 그 뒤에도 라이브는 끌면 바뀐다.
     @Test @Order(30) fun `기기를 고르면 다른 자세를 그 크기로 미리 그리고 라이브는 그대로 조작된다`() {
         assertTrue(runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 120_000)
@@ -1035,8 +993,6 @@ class RenderIntegrationTest {
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
             awaitUntil("자세별 그림 세 장 — ${uc.status.read().postures.keys}", 30_000, pollMs = 50) { uc.status.read().postures.keys.count { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 } == 5 }
             runBlocking { engine.awaitWrites() }
-            // 기기 자세 셋 뒤에 원래 크기(@Preview)도 미리 그린다 — 그 장은 기기 크기가 아니라 비교에서 뺀다.
-            // 기기는 늘 시스템 UI 를 켜 device 스펙의 패널 px 그대로 그린다 — 반올림한 dp 로 1px 어긋나지 않는다
             val sizes = uc.status.read().postures.filterKeys { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 }.map { (d, shot) -> d to javax.imageio.ImageIO.read(shot.out.image!!).let { it.width to it.height } }.toMap()
             assertEquals(
                 mapOf(
@@ -1065,7 +1021,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // render --at 은 버리는 세션에서 걸음 시계(1µs 틱)로 그린다. 그 뒤의 조작이 같은 시계를 물려받으면 애니메이션이 멈춘 채로 정착한다.
     @Test @Order(37) fun `render --at 뒤 조작은 실제 시계로 애니메이션을 끝까지 돌린다`() {
         single("com.example.pearl.feature.pearl.AnimationPreviewsKt.AnimatableBarPreview")
         val at = runBlocking { uc.live.renderAt(300, "test") }
@@ -1113,7 +1068,6 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    // 내용 크기로 감싸는 컴포넌트도 기기를 고르면 그 기기 화면 크기로 그린다 — 작게 그리면 뷰어가 틀에 맞춰 늘려 글자가 찌그러졌다.
     @Test @Order(31) fun `내용 크기 컴포넌트도 기기를 고르면 기기 화면 크기로 그린다`() {
         assertTrue(runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 120_000)
@@ -1197,8 +1151,6 @@ class RenderIntegrationTest {
     private fun samePixels(a: prevue.application.domain.model.Bitmap, b: prevue.application.domain.model.Bitmap): Boolean =
         a.width == b.width && a.height == b.height && (0 until a.height step 4).all { y -> (0 until a.width step 4).all { x -> a.pixels[y * a.width + x] == b.pixels[y * b.width + x] } }
 
-    // 성공 기준 1(ui-tooling 1.13 트리 getter). 어댑터가 지은 viewInfos 가 기준값이다 — 맹글링 이름은 판마다 달라 테스트만 접두사로 찾는다.
-    // 게으른 목록 카드라 서브컴포지션 이어 붙이기까지 같아야 한다. -PpearlComposeBom 으로 판을 바꿔 돈다
     @Test @Order(42) fun `직접 지은 가리키기 트리는 어댑터의 viewInfos 와 노드 · 파일 줄 · 영역이 같다`() = runBlocking {
         assertTrue(uc.tabs.openPreview(PearlFixture.until.path, null, emptyMap(), "test").ok)
         awaitDirectEngine()

@@ -74,6 +74,9 @@ internal data class FocusScreen(
     val systemUi: SystemUiState? = null,
     val deviceInsets: DeviceInsetState? = null,
     val postures: List<PostureImage> = emptyList(),
+    val inPlace: Boolean = false,
+    val liveWidth: Int? = null,
+    val liveHeight: Int? = null,
 )
 
 internal data class PostureImage(val size: ScreenSize, val imageUrl: String, val dp: DpSize)

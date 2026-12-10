@@ -71,13 +71,17 @@ class ModuleEntries(unittest.TestCase):
                 self.assertFalse(any("import(" in code for code in scripts.inline))
 
 
-class PreparationDepth(unittest.TestCase):
-    # 준비 장면의 3D 맥락은 기기 틀을 기울이는 .assembly · .layer 까지만이다. 그 아래(.drift · .pane · 조각)가 preserve-3d 면
-    # WebKit 이 틀 안의 같은 평면 층을 깊이로 다시 정렬해 단계가 바뀔 때 조각이 깜빡였다(#235 · 이 검사).
-    def test_preserve_3d_stops_at_layer(self):
-        css = (Path(__file__).resolve().parents[2] / "plugin/viewer/preparation.css").read_text()
-        rules = re.findall(r"([^{}]+)\{[^{}]*preserve-3d[^{}]*\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
-        self.assertEqual(sorted(r.strip() for r in rules), ["#preparation .assembly", "#preparation .layer"])
+class PreparationWordmark(unittest.TestCase):
+    def test_preparation_wordmark_matches_rail_brand(self):
+        root = Path(__file__).resolve().parents[2]
+        scene = (root / "viewer-src/src/preparation/PreparationScene.tsx").read_text()
+        page = (root / "plugin/viewer/index.html").read_text()
+        brand = re.search(r'<span class="brand".*?</svg>', page, re.S).group(0)
+        glyph = re.search(r"function Glyph.*?</svg>", scene, re.S).group(0)
+        shape = lambda svg: (re.findall(r'viewBox="([^"]+)"', svg), re.findall(r'points="([^"]+)"', svg),
+                             re.findall(r' d="([^"]+)"', svg), re.findall(r'opacity="([^"]+)"', svg),
+                             re.findall(r'(?:stroke-width|strokeWidth)="([^"]+)"', svg))
+        self.assertEqual(shape(glyph), shape(brand))
 
 
 class PreparationNames(unittest.TestCase):

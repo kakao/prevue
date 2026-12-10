@@ -142,6 +142,13 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         }
     }
 
+    fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
+        val live = session ?: return false
+        if (!live.resize(next, widthDp, heightDp)) return false
+        input("resize")
+        return true
+    }
+
     fun watch(on: Boolean) {
         _watching.value = on
         if (on && session != null) wake("watch")
