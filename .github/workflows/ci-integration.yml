@@ -29,7 +29,7 @@ jobs:
       # Balanced by per-class duration; the slowest shard sets the wall-clock time, so render holds RenderIntegrationTest alone.
       SHARDS: |
         render: RenderIntegrationTest
-        insets: StaleBoundsIntegrationTest LoadingIndicatorIntegrationTest InsetsIntegrationTest LegacyWindowIntegrationTest InfraIntegrationTest BlankRenderIntegrationTest NoPreloadRenderIntegrationTest TimeGlyphsIntegrationTest HotCompilerJarIntegrationTest ShadowedOverloadRenderIntegrationTest SessionResizeIntegrationTest FirstFrameIntegrationTest
+        insets: StaleBoundsIntegrationTest LoadingIndicatorIntegrationTest InsetsIntegrationTest LegacyWindowIntegrationTest InfraIntegrationTest BlankRenderIntegrationTest NoPreloadRenderIntegrationTest TimeGlyphsIntegrationTest HotCompilerJarIntegrationTest ShadowedOverloadRenderIntegrationTest SessionResizeIntegrationTest FirstFrameIntegrationTest AnimatedContentIntegrationTest
         kmp: KmpInsetsIntegrationTest KmpRenderIntegrationTest
 
     steps:
