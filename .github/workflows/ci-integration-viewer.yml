@@ -23,14 +23,17 @@ jobs:
 
     steps:
       - name: Check out
+        id: checkout
         uses: actions/checkout@v4
 
       - name: Set up Node
+        id: node
         uses: actions/setup-node@v4
         with:
           node-version-file: viewer-src/.node-version
 
       - name: Install Chrome for Testing
+        id: chrome
         env:
           CHROME_VERSION: 158.0.8127.36
           CHROME_BUILD: ${{ inputs.daemon && 'chrome' || 'chrome-headless-shell' }}
@@ -43,6 +46,7 @@ jobs:
           printf 'CHROME=%s\n' "$browser_dir/$CHROME_BUILD-linux64/$CHROME_BUILD" >> "$GITHUB_ENV"
 
       - name: Allow the browser sandbox on Ubuntu
+        id: sandbox
         run: |
           set -eu
           sudo apparmor_parser --add <<EOF
@@ -63,6 +67,7 @@ jobs:
 
       - name: Set up the JDK
         if: ${{ inputs.daemon }}
+        id: jdk
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -70,6 +75,7 @@ jobs:
 
       - name: Restore the Gradle home cache from daemon integration CI
         if: ${{ inputs.daemon }}
+        id: cache
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -80,6 +86,7 @@ jobs:
 
       - name: Set up the Android platform
         if: ${{ inputs.daemon }}
+        id: sdk
         run: |
           set -eu
           if [ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]; then
@@ -126,6 +133,14 @@ jobs:
       - name: Summarize the daemon run
         if: ${{ inputs.daemon && !cancelled() }}
         env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          NODE: ${{ steps.node.outcome }}
+          CHROME_SETUP: ${{ steps.chrome.outcome }}
+          SANDBOX: ${{ steps.sandbox.outcome }}
+          JDK: ${{ steps.jdk.outcome }}
+          CACHE: ${{ steps.cache.outcome }}
+          SDK: ${{ steps.sdk.outcome }}
           TOOLCHAIN: ${{ steps.toolchain.outcome }}
           PEARL: ${{ steps.pearl.outcome }}
           SUITE: ${{ steps.suite.outcome }}
@@ -134,7 +149,18 @@ jobs:
           {
             printf '### Viewer integration with daemon\n\n'
             printf 'Commit [%s](%s/%s/commit/%s)\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-            printf -- '- Build the Prevue toolchain — %s\n- Start the Pearl viewer — %s\n- Run the viewer browser tests — %s\n' "$TOOLCHAIN" "$PEARL" "$SUITE"
+            printf '[View job logs](%s/%s/actions/runs/%s/job/%s)\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$CHECK_RUN_ID"
+            printf -- '- %s — %s\n' \
+              'Check out' "$CHECKOUT" \
+              'Set up Node' "$NODE" \
+              'Install Chrome for Testing' "$CHROME_SETUP" \
+              'Allow the browser sandbox on Ubuntu' "$SANDBOX" \
+              'Set up the JDK' "$JDK" \
+              'Restore the Gradle home cache' "$CACHE" \
+              'Set up the Android platform' "$SDK" \
+              'Build the Prevue toolchain' "$TOOLCHAIN" \
+              'Start the Pearl viewer' "$PEARL" \
+              'Run the viewer browser tests' "$SUITE"
             if [ -f .cache/viewer-check/suite.log ]; then
               printf '\n'
               sed 's/^/    /' .cache/viewer-check/suite.log
