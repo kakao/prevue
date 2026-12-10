@@ -77,6 +77,7 @@ internal class LayoutlibSession(
                 insets != null -> placeInsets(insets)
                 bars != null -> placeBars(bars)
                 else -> {
+                    prepareComposeRestart()
                     task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
                     anchor()
                 }
@@ -86,8 +87,12 @@ internal class LayoutlibSession(
         return task.render().get(timeoutSec(), TimeUnit.SECONDS).also { dispatchPendingConfig() }
     }
 
-    private fun placeInsets(insets: AppInsets) {
+    private fun prepareComposeRestart() {
         task.runAsyncRenderAction(Callable { ComposeRestart.prepare(task.classLoader as ModuleClassLoader) }).get(timeoutSec(), TimeUnit.SECONDS)
+    }
+
+    private fun placeInsets(insets: AppInsets) {
+        prepareComposeRestart()
         task.inflate().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
         val root = viewRoot() ?: return
         onSession {
@@ -101,7 +106,7 @@ internal class LayoutlibSession(
 
     private fun placeBars(bars: SystemBars.Shown) {
         val unprepared = try {
-            task.runAsyncRenderAction(Callable { ComposeRestart.prepare(task.classLoader as ModuleClassLoader) }).get(timeoutSec(), TimeUnit.SECONDS)
+            prepareComposeRestart()
             null
         } catch (e: Throwable) {
             "컴포지션을 다시 만들 준비를 하지 못했다: $e"
