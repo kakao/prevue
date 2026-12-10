@@ -46,8 +46,6 @@ prevue:
       '**/prevue/infrastructure/render/ToolingTree.kt',
       # 렌더러 API — layoutlib이 렌더 스레드의 ThreadLocal과 Future로 세션을 정리한다
       '**/prevue/infrastructure/render/SessionDisposal.kt',
-      # 렌더러 API — 정리된 공유 로더의 Compose 알림 예약 필드 둘을 복구한다
-      '**/prevue/infrastructure/render/LayoutlibSession.kt',
       # 렌더러 API — layoutlib의 RenderService가 CompletableFuture를 돌려준다
       '**/prevue/infrastructure/render/RendererLease.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
