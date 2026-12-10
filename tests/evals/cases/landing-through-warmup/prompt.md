@@ -1,6 +1,6 @@
 ---
 name: landing-through-warmup
-description: a request that approved preparing the preview finishes from the landing page to the preview with next's warmup --show, and runs no duplicate start
+description: a request that approved preparing the preview finishes from the landing page to the preview with warmup --background and then the show its next points to, and runs no duplicate start
 tags: [nfr15, preparation]
 plugins: ["../.."]
 max_turns: 25
