@@ -21,7 +21,7 @@ DRAIN_SECONDS = 5
 GRACE_SECONDS = 3
 STDERR_TAIL = 4000
 OUTPUT_LIMIT = 60000
-IMAGES = 4
+IMAGES = {"show": 2, "start": 2, "wait": 1}
 FQN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+(#[0-9]+)?")
 LANG = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
 PARAM_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -56,15 +56,15 @@ STOPPED = ("If the response has nextCall, call that tool with its arguments as i
 
 TOOLS = [
     tool("show", "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first "
-         "few images come inline. viewer is the address to give the person as a link. complete:false means some cards are still "
+         "two images come inline — see another with card. viewer is the address to give the person as a link. complete:false means some cards are still "
          "images from before the last save. exitCode 3 means it can't draw yet — read missing and ask. " + STOPPED,
          {"target": {"type": "string", "description": "Absolute path of the Kotlin file, or a preview function FQN."},
           "index": {"type": "integer", "minimum": 0, "description": "Which card of an FQN that makes several."},
           "params": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Preview parameters as key/value."},
           "timeout": {"type": "integer", "minimum": 1, "maximum": 110, "description": "Seconds to wait for the board. Default 50."},
           "lang": LANG_ARG, "project": PROJECT}, ["target"]),
-    tool("wait", "After saving, wait until the files compile and the board is redrawn, and answer with the cards — the redrawn "
-         "ones come inline. Judge the edit by this response; don't call show again or read status after a sleep. outcome "
+    tool("wait", "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one "
+         "redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome "
          "CompileFailed: fix the code, the images are from before the save. TimedOut: read message. complete:false: a card is "
          "interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
          {"files": {"type": "array", "items": PATH, "description": "Absolute paths of the files that were saved."},
@@ -76,7 +76,8 @@ TOOLS = [
          "them by FQN without asking. When definitions has several entries, let the person choose.",
          {"file": PATH, "of": {"type": "string", "description": "Composable name."}, "project": PROJECT}, read_only=True),
     tool("board", "The board: each card's generation, success, staleness and PNG path.", {"project": PROJECT}, read_only=True),
-    tool("card", "Draw one card of the board; force redraws a card already drawn. Its image comes inline.",
+    tool("card", "Draw one card of the board — also how to see a card show or wait left out; force redraws a card already drawn. "
+         "Its image comes inline.",
          {"index": INDEX, "force": SWITCH, "project": PROJECT}, ["index"]),
     tool("reload", "Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so.",
          {"files": {"type": "array", "items": PATH}, "project": PROJECT}),
@@ -308,16 +309,32 @@ def parsed(output):
     return value if isinstance(value, dict) else None
 
 
-def pictures(name, response):
+def board_pictures(name, response):
     if response is None or response.get("outcome") == "CompileFailed":
         return []
-    if name in ("show", "start", "wait") and isinstance(response.get("cards"), list):
-        cards = [c for c in response["cards"] if isinstance(c, dict) and (name != "wait" or c.get("changed") is True)]
-        return [c.get("thumb") or c.get("image") for c in cards if c.get("thumb") or c.get("image")][:IMAGES]
-    if name in ("touch", "scroll", "type", "render", "focus", "card"):
+    if name not in IMAGES or not isinstance(response.get("cards"), list):
+        return []
+    cards = [(c.get("index", at), c) for at, c in enumerate(response["cards"])
+             if isinstance(c, dict) and (name != "wait" or c.get("changed") is True)]
+    return [(index, c.get("thumb") or c.get("image")) for index, c in cards if c.get("thumb") or c.get("image")]
+
+
+def pictures(name, response):
+    if name in IMAGES:
+        return [path for _, path in board_pictures(name, response)[:IMAGES[name]]]
+    if response is not None and response.get("outcome") != "CompileFailed" and name in ("touch", "scroll", "type", "render", "focus", "card"):
         picture = response.get("thumb") or response.get("image")
         return [picture] if isinstance(picture, str) else []
     return []
+
+
+def left_out(name, response):
+    found = board_pictures(name, response)
+    if name not in IMAGES or len(found) <= IMAGES[name]:
+        return None
+    shown, rest = found[:IMAGES[name]], found[IMAGES[name]:]
+    return "Inline image: card {}. Not inline: card {} — call card with that index to see one.".format(
+        ", ".join(str(index) for index, _ in shown), ", ".join(str(index) for index, _ in rest))
 
 
 def image(path):
@@ -367,6 +384,9 @@ def call(name, arguments, run=execute, track=None):
         result["content"].append({"type": "text", "text": f"exit {done.returncode}"})
     if cause:
         result["content"].append({"type": "text", "text": "stderr (end):\n" + cause})
+    note = left_out(name, response)
+    if note:
+        result["content"].append({"type": "text", "text": note})
     for path in pictures(name, response):
         result["content"].append(image(path) or {"type": "text", "text": f"image not readable: {path}"})
     return result

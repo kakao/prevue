@@ -78,7 +78,7 @@ Call `show` with `target` = the absolute path of the file and **`lang` = the use
 **Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message`.
 If you were asked to show it, say how many rendered and give **the viewer address (`viewer`) as a link** — don't describe the images. Never end with "check it in your browser" without the address.
 If the person says they can't see it or shows a connection error, the preview server has gone down. `show` the file again.
-Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. The first few come inline in the response; for others, open only the relevant cards' `image`.
+Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 
 ### exitCode 3 — not ready yet

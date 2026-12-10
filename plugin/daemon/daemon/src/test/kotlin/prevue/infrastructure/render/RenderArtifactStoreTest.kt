@@ -82,14 +82,14 @@ class RenderArtifactStoreTest {
         assertEquals(8, outMaxMb("8"))
     }
 
-    @Test fun `720px보다 넓은 그림은 폭 720 축소 그림을 함께 쓰고 좁아지면 지운다`() = runBlocking {
+    @Test fun `480px보다 넓은 그림은 폭 480 축소 그림을 함께 쓰고 좁아지면 지운다`() = runBlocking {
         RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
             store.write("card", image(Color.RED, 1440, 3000), emptyMap(), false).await()
             val thumb = ImageIO.read(store.thumbFile("card"))
-            assertEquals(720, thumb.width)
-            assertEquals(1500, thumb.height)
-            assertEquals(Color.RED.rgb, thumb.getRGB(360, 750))
-            store.write("card", image(Color.BLUE, 600, 900), emptyMap(), false).await()
+            assertEquals(480, thumb.width)
+            assertEquals(1000, thumb.height)
+            assertEquals(Color.RED.rgb, thumb.getRGB(240, 500))
+            store.write("card", image(Color.BLUE, 480, 900), emptyMap(), false).await()
             assertFalse(store.thumbFile("card").exists())
         }
     }
@@ -106,7 +106,7 @@ class RenderArtifactStoreTest {
         RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
             store.write("from", image(Color.RED, 1000, 1000), emptyMap(), false).await()
             store.copyImage("from", "to").await()
-            assertEquals(720, ImageIO.read(store.thumbFile("to")).width)
+            assertEquals(480, ImageIO.read(store.thumbFile("to")).width)
             store.write("small", image(Color.BLUE), emptyMap(), false).await()
             store.copyImage("small", "to").await()
             assertFalse(store.thumbFile("to").exists())

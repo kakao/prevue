@@ -3,7 +3,7 @@ package prevue.application.domain.rule
 import java.io.File
 
 object Thumbnails {
-    const val WIDTH = 720
+    const val WIDTH = 480
 
     fun file(image: File): File = File(image.parent, image.name.removeSuffix(".png") + ".thumb.png")
 

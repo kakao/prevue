@@ -25,8 +25,15 @@ cp plugin/bin/prevue-mcp "$P/bin/prevue-mcp"
 cp tests/evals/prevue "$P/bin/prevue" && chmod +x "$P/bin/prevue"
 SERVED=""
 [ "$MCP" = on ] && SERVED="--mocks off"
-python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as c; c.fixtures(sys.argv[1]); c.limit_images(sys.argv[2])' "$P/fixtures" "$P/cli"
-cp -R tests/evals/cases/. "$P/evals/"
+python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as c; c.fixtures(sys.argv[1])' "$P/fixtures"
+python3 -c 'import shutil, sys; sys.path.insert(0, "tools"); import skill_eval_common as c
+for name in c.case_names([c.CASES]):
+    case = c.load_case(name, [c.CASES])
+    if not c.runs_in(case, sys.argv[2]): continue
+    shutil.copytree(case["dir"], sys.argv[1] + "/" + name)
+    prompt = sys.argv[1] + "/" + name + "/prompt.md"
+    text = open(prompt, encoding="utf-8").read()
+    open(prompt, "w", encoding="utf-8").write("".join(l for l in text.splitlines(True) if not l.startswith("mcp:")))' "$P/evals" "$MCP"
 set +e
 claude plugin eval "$P" \
   --scaffold --trust-plugin --no-publish \
