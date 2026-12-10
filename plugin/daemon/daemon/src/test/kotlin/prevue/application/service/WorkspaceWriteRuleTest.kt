@@ -5,11 +5,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * 작업 공간의 상태를 쓰는 길(D-74) — 줄 안은 `exclusive`가 건네는 편집기뿐이고, 줄 밖은 이름 붙은 넷뿐이다.
- * 줄(공정 Mutex · `work` 지우기 · 저장 기다림)은 서비스 `Workspace`가 갖고, 저장소 포트(`WorkspaceStore`)는 그 한 곳만 쥔다 — 저장소를 바꿔 끼워도 줄이 빠지지 않는다.
- * 카드 쓰기 완료(`recordCard`) · 채우기 완료(`recordFill`) · 자세 한 장 · 자세 실패(`recordPosture` · `recordMiss`)는 줄을 서면 채우기에 밀려 굶고, 감시 스레드의 새 파일(`noteCreated`)은 같은 묶음의 저장보다 먼저 적혀야 한다.
- */
 class WorkspaceWriteRuleTest {
     private val files = prevue.daemon.Sources.daemon()
 
@@ -18,8 +13,8 @@ class WorkspaceWriteRuleTest {
         assertEquals(
             listOf("application/service/Boards.kt → recordFill", "application/service/Boards.kt → recordCard",
                 "application/service/QuietFill.kt → recordPosture", "application/service/QuietFill.kt → recordMiss",
-                "application/service/Watchers.kt → noteCreated"),
-            WriteRule.outOfQueue(files),
+                "application/service/Watchers.kt → noteCreated").sorted(),
+            WriteRule.outOfQueue(files).sorted(),
         )
     }
 
