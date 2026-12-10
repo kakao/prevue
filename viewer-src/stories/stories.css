@@ -41,7 +41,8 @@ body { margin: 0; background: var(--surface); color: var(--on-surface); font: va
 }
 .story-surface .story-panel .pn-fold { display: block; }
 .story-surface .story-panel #devCtl:not([hidden]), .story-surface .story-panel #pnSl:not([hidden]) { display: flex; }
-.story-surface .panel.story-dock { position: static; margin-inline: 0; }
+.story-surface .panel.story-dock { position: static; margin: 0; }
+.story-surface .story-zoom .zoom { position: static; }
 .story-stage { --view-h: 100vh; display: flex; }
 .story-stage > .story-panel { display: contents; }
 .story-stage #focusView { flex: 1; min-width: 0; }
