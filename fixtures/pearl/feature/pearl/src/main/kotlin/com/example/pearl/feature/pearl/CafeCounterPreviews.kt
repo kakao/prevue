@@ -243,6 +243,7 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
     kept = cafe.selected
     var lastWidth by remember { mutableIntStateOf(widthDp) }
     var lastHeight by remember { mutableIntStateOf(heightDp) }
+    var lastCounter by remember { mutableStateOf(counter) }
 
     LaunchedEffect(cafe, awake) {
         var last = -1L
@@ -251,6 +252,15 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
                 cafe.cups.forEach { it.world.advance(if (last < 0) 1f / 60f else (now - last) / 1e9f) }
                 last = now
                 tick++
+            }
+        }
+    }
+    LaunchedEffect(counter) {
+        if (counter != lastCounter) {
+            lastCounter = counter
+            cafe.cups.forEach { cup ->
+                val origin = cup.drawn(cafe.slots[cup.drink.id])
+                if (origin.width > 0f) cup.flyFrom(origin)
             }
         }
     }
@@ -313,7 +323,11 @@ private fun Modifier.counterBounds(
     visibility: AnimatedVisibilityScope,
 ): Modifier = with(shared) {
     this@counterBounds
-        .sharedBounds(rememberSharedContentState(key), visibility)
+        .sharedBounds(
+            rememberSharedContentState(key),
+            visibility,
+            boundsTransform = { _, _ -> spring(0.8f, 320f) },
+        )
         .animateBounds(shared)
 }
 
