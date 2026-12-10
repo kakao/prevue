@@ -232,7 +232,7 @@
   "stale.expectActual": "This file has expect/actual declarations, which only a Gradle build can compile. The image you see is from before this save",
   "stale.expectActual.remedy": "Build the app with Gradle. It redraws on its own when the build outputs change",
   "stale.filePlaceholder": "<file>",
-  "stale.head": "⚠ {what}",
+  "stale.head": "{what}",
   "stale.outputsGone": "The compile outputs are missing. A build is running or they were cleaned",
   "stale.outputsGone.remedy": "It draws on its own once an external build makes the outputs again",
   "stale.rClass": "The render couldn't find the R class ({name}). The classpath dump is stale",
