@@ -10,7 +10,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -42,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -85,7 +83,6 @@ import com.example.pearl.core.ui.BodyKind
 import com.example.pearl.core.ui.CupWorld
 import com.example.pearl.core.ui.drawCupScene
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.pearl.core.designsystem.R as DS
@@ -104,11 +101,13 @@ private class Line(val drink: Drink, val size: Int) {
 
 private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: () -> Unit) {
     val world = CupWorld(drink.id).settled(pearls = pearlLevels[2].second, ice = iceLevels[1].second)
-    val place = Animatable(Rect.Zero, Rect.VectorConverter)
     val scale = Animatable(1f)
     val tilt = Animatable(0f)
     val wave = Animatable(0f)
     val phase = Animatable(0f)
+    val alpha = Animatable(1f)
+    val fly = Animatable(1f)
+    var from = Rect.Zero
 
     fun slosh(strength: Float) {
         world.stir()
@@ -118,37 +117,25 @@ private class CupMotion(val drink: Drink, val scope: CoroutineScope, val wake: (
         scope.launch { phase.animateTo(phase.value + 12f, tween(2000, easing = LinearOutSlowInEasing)) }
     }
 
-    val alpha = Animatable(1f)
-    var pendingFly = false
-    var pendingAppear = false
-    private var flyJob: Job? = null
-
-    fun fly(target: Rect) {
+    fun flyFrom(origin: Rect) {
+        from = origin
         scope.launch { alpha.animateTo(1f, tween(120)) }
-        flyJob?.cancel()
-        flyJob = scope.launch { if (place.value.width <= 0f) place.snapTo(target) else place.animateTo(target, spring(0.8f, 320f)) }
-    }
-
-    fun appear(target: Rect, leaving: Boolean) {
-        flyJob?.cancel()
         scope.launch {
-            if (place.value.width > 0f) {
-                if (leaving) alpha.animateTo(0f, tween(120)) else alpha.snapTo(0f)
-                place.snapTo(target)
-                alpha.animateTo(1f, tween(220))
-            } else place.snapTo(target)
+            fly.snapTo(0f)
+            fly.animateTo(1f, spring(0.8f, 320f))
         }
     }
 
-    fun follow(target: Rect) {
-        if (flyJob?.isActive == true) return
+    fun fadeBack() {
         scope.launch {
-            if (alpha.value < 1f) alpha.snapTo(1f)
-            place.snapTo(target)
+            alpha.animateTo(0f, tween(120))
+            alpha.animateTo(1f, tween(220))
         }
     }
 
-    fun drawn(slot: Rect?): Rect = place.value.takeIf { it.width > 0f } ?: slot ?: Rect.Zero
+    fun drawn(slot: Rect?): Rect = slot?.let {
+        if (fly.value >= 1f || from == Rect.Zero) it else lerp(from, it, fly.value)
+    } ?: Rect.Zero
 }
 
 private fun cupIn(slot: Rect, scale: Float = 1f): Rect {
@@ -165,7 +152,6 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
     var bagSpot by mutableStateOf(Rect.Zero)
     var origin by mutableStateOf(Rect.Zero)
     var selected by mutableIntStateOf(drinks[0].id)
-    var previous = -1
     val info = Animatable(1f)
     var flying by mutableStateOf<Pair<CupMotion, Rect>?>(null)
     val flight = Animatable(0f)
@@ -183,17 +169,12 @@ private class Cafe(val drinks: List<Drink>, val scope: CoroutineScope, wake: () 
         val cup = cups.first { it.drink.id == id }
         if (id == selected) { cup.slosh(0.8f); return }
         val left = selected
-        previous = left
-        cups.forEach {
-            it.pendingFly = false
-            it.pendingAppear = false
-        }
-        if (moveCup) {
-            cups.first { it.drink.id == left }.pendingAppear = true
-            cup.pendingFly = true
-        }
         selected = id
-        scope.launch { delay(400); if (previous == left) previous = -1 }
+        if (moveCup) {
+            val origin = cup.drawn(slots[id])
+            if (origin.width > 0f) cup.flyFrom(origin)
+            cups.first { it.drink.id == left }.fadeBack()
+        }
         scope.launch { info.snapTo(0f); delay(120); info.animateTo(1f, tween(240)) }
         scope.launch { delay(260); cup.slosh(1.2f) }
     }
@@ -280,28 +261,6 @@ fun CafeCounter(drinks: List<Drink> = menu.take(6)) {
         lastHeight = heightDp
         val delta = if (kotlin.math.abs(dw) >= kotlin.math.abs(dh)) dw else dh
         if (delta != 0) cafe.cups.forEach { it.slosh((delta / 240f).coerceIn(-1.6f, 1.6f)) }
-    }
-    cafe.cups.forEach { cup ->
-        key(cup.drink.id) {
-            val target = cafe.slots[cup.drink.id]
-            LaunchedEffect(target) {
-                target?.let {
-                    when {
-                        cup.pendingFly -> {
-                            cup.pendingFly = false
-                            cup.fly(it)
-                        }
-                        cup.pendingAppear -> {
-                            cup.pendingAppear = false
-                            val leaving = cup.drink.id == cafe.previous
-                            if (leaving) cafe.previous = -1
-                            cup.appear(it, leaving)
-                        }
-                        else -> cup.follow(it)
-                    }
-                }
-            }
-        }
     }
 
     Box(Modifier.fillMaxSize().background(PearlColors.canvas).safeDrawingPadding().onGloballyPositioned { cafe.origin = it.boundsInRoot() }) {
