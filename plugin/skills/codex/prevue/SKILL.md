@@ -59,7 +59,7 @@ If the person says they can't see it or shows a connection error, the preview se
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 
-**If `exitCode` is 3, or a response carries an `ask` or a `tell`, read `prepare.md` in the folder of this `SKILL.md` before you reply or call anything else** — it says what to ask, what to call, and when to stop.
+**If `show` or `doctor` answers `exitCode` 3, or any response carries an `ask` or a `tell`, read `prepare.md` in the folder of this `SKILL.md` before you reply or call anything else** — it says what to ask, what to call, and when to stop.
 **Don't call `setup` · `warmup` without approval.** If the person asks "is it ready?", call `doctor` for the file and answer from it.
 
 ## After editing, get the result with `wait`
@@ -76,7 +76,7 @@ What to compare against and when to stop is up to the task and the user. When do
 
 ## Trying the screen out
 
-To see the screen pressed · scrolled · typed into, or at another screen size or device, **read `interact.md` in the folder of this `SKILL.md` first** — it says how to aim at a line of code instead of coordinates.
+To see the screen pressed · scrolled · typed into, at another screen size or device, or how it sits under the status bar · navigation bar, **read `interact.md` in the folder of this `SKILL.md` first** — it says how to aim at a line of code instead of coordinates.
 
 ## Reading what the person points at
 

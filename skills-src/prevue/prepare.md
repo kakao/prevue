@@ -1,6 +1,6 @@
 # Preparing the preview
 
-Read this when a response has `exitCode` 3 or carries an `ask` or a `tell`. Everything in `SKILL.md` still applies.
+Read this when `show` or `doctor` answers `exitCode` 3, or a response carries an `ask` or a `tell`. Everything in `SKILL.md` still applies.
 
 The response has the same shape as `doctor` for that file. `missing` lists everything missing, `nextCall` (and `thenCall`) are the calls to make, and **the response also carries what to say to the person** — `ask` (the question to put) · `options` (the choices) · `tell` (the message to pass on, then stop).
 
