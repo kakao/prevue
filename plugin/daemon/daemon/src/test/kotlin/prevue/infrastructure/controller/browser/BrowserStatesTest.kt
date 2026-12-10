@@ -112,6 +112,12 @@ class BrowserStatesTest {
         assertEquals(FocusScreen("B", interactive = true, imageUrl = "/B-0.png?t=11", treeUrl = "/B-0.viewinfo.json?t=11", streamUrl = "/stream?t=22",
             pxPerDp = 420.0 / 160, name = null, fn = "B"), s.focus)
         assertNull(build(st.copy(focusAttachedAt = null)).focus!!.streamUrl)
+        val withLive = BrowserStates.build(st, side.copy(liveSize = 630 to 420), 1L)
+        assertEquals(630, withLive.focus!!.liveWidth)
+        assertEquals(420, withLive.focus.liveHeight)
+        val unattached = BrowserStates.build(st.copy(focusAttachedAt = null), side.copy(liveSize = 630 to 420), 1L)
+        assertNull(unattached.focus!!.liveWidth)
+        assertNull(unattached.focus.liveHeight)
     }
 
     @Test fun `미리 그린 칸 — 원래 크기도 뷰어 열쇠와 dp를 싣는다`() {

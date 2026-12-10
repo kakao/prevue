@@ -170,6 +170,19 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const gen = epoch, url = f.imageUrl;
       load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) adopt(img, f, next, false); }).catch(() => {});
     }
+    if (shown && !error && !sized && f.liveWidth && f.liveHeight) {
+      const d = dimensions();
+      if (d.w !== f.liveWidth || d.h !== f.liveHeight) {
+        dimensions(f.liveWidth, f.liveHeight);
+        if (!f.size) {
+          const k = f.pxPerDp || 2.625, w = f.liveWidth / k, h = f.liveHeight / k;
+          if (original?.w !== w || original.h !== h) {
+            original = { w, h, img: original?.img ?? null };
+            scene.setOriginal(w, h, original.img, true);
+          }
+        }
+      }
+    }
     for (const p of f.postures || []) {
       const gen = epoch;
       load(p.imageUrl).then(img => { if (active && gen === epoch && current?.postures?.some(x => x.imageUrl === p.imageUrl)) scene.image(sizeKey(p.size), spec(img, p.size)); }).catch(() => {});
