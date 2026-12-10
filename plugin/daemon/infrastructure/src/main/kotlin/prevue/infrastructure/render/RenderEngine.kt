@@ -80,10 +80,10 @@ internal class RenderEngine(
 
     private val lazyListReader = LazyListReader()
     private val semanticsReader = SemanticsReader()
-
     private val ripples = RippleCalmer { System.err.println("[prevue] $it") }
     val calmedRipples: Int get() = ripples.calmed
-    internal val stretch = StretchCalmer(log = { System.err.println("[prevue] $it") })
+    private val stretch = StretchCalmer(log = { System.err.println("[prevue] $it") })
+    val stilledStretches: Int get() = stretch.stilled
 
     init {
         val t = monotonic.nowNs()

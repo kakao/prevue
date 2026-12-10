@@ -301,7 +301,7 @@ class RenderIntegrationTest {
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
         runBlocking { engine.awaitWrites() }
         val before = on.result.shot.out.image!!.readBytes()
-        val stilled = engine.stretch.stilled
+        val stilled = engine.stilledStretches
         val top = PearlFixture.visibleCards(on.result.shot.out.tree!!).minBy { it.top }
         val x = (top.left + top.right) / 2
         val y = (top.top + top.bottom) / 2
@@ -311,7 +311,7 @@ class RenderIntegrationTest {
             uc.awaitSettled()
         }
         runBlocking { engine.awaitWrites() }
-        assertTrue(engine.stretch.stilled > stilled, "애니메이터를 끄지 못했다 — 렌더러의 ValueAnimator 배율 표면이 바뀌었다")
+        assertTrue(engine.stilledStretches > stilled, "애니메이터를 끄지 못했다 — 렌더러의 ValueAnimator 배율 표면이 바뀌었다")
         assertTrue(before.contentEquals(held.out.image!!.readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
         runBlocking {
             uc.live.touch("release", x, y + 8 * 40, "test", settle = false)
