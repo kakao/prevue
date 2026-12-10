@@ -237,17 +237,33 @@ class PictureTest(unittest.TestCase):
 
     def images(self, name, arguments, response):
         result = M.call(name, arguments, run=Recorder(Ran(json.dumps(response))))
-        return [item for item in result["content"][1:]]
+        return [item for item in result["content"][1:] if item["type"] != "text" or not item["text"].startswith("Inline image")]
+
+    def note(self, name, arguments, response):
+        result = M.call(name, arguments, run=Recorder(Ran(json.dumps(response))))
+        return [item["text"] for item in result["content"][1:] if item["type"] == "text"]
 
     def cards(self, count, changed):
         return [{"index": i, "ok": True, "image": picture(self.dir, f"{i}.png"), "thumb": picture(self.dir, f"{i}.thumb.png"),
                  **({"changed": changed(i)} if changed else {})} for i in range(count)]
 
-    def test_wait_carries_only_redrawn_cards_up_to_four(self):
-        response = {"outcome": "BoardDone", "cards": self.cards(7, lambda i: i != 1)}
+    def test_wait_carries_one_redrawn_card_and_names_the_others(self):
+        response = {"outcome": "BoardDone", "cards": self.cards(4, lambda i: i != 0)}
         images = self.images("wait", {"files": [self.file]}, response)
-        self.assertEqual(len(images), 4)
-        self.assertTrue(all(item["type"] == "image" and base64.b64decode(item["data"]) == PNG for item in images))
+        self.assertEqual(len(images), 1)
+        self.assertTrue(images[0]["type"] == "image" and base64.b64decode(images[0]["data"]) == PNG)
+        self.assertEqual(self.note("wait", {"files": [self.file]}, response),
+                         ["Inline image: card 1. Not inline: card 2, 3 — call card with that index to see one."])
+
+    def test_the_note_comes_before_the_images(self):
+        response = {"outcome": "BoardDone", "cards": self.cards(3, lambda i: True)}
+        result = M.call("wait", {"files": [self.file]}, run=Recorder(Ran(json.dumps(response))))
+        self.assertEqual([item["type"] for item in result["content"]], ["text", "text", "image"])
+
+    def test_nothing_left_out_carries_no_note(self):
+        self.assertEqual(self.note("wait", {"files": [self.file]}, {"outcome": "BoardDone", "cards": self.cards(3, lambda i: i == 2)}), [])
+        self.assertEqual(self.note("show", {"target": self.file}, {"cards": self.cards(2, None)}), [])
+        self.assertEqual(self.note("wait", {"files": [self.file]}, {"outcome": "CompileFailed", "cards": self.cards(3, lambda i: True)}), [])
 
     def test_cached_cards_without_changed_are_not_redrawn(self):
         self.assertEqual(self.images("wait", {"files": [self.file]}, {"cards": self.cards(2, None)}), [])
@@ -256,8 +272,11 @@ class PictureTest(unittest.TestCase):
         cp = os.path.join(self.dir, "cp.json")
         self.assertEqual(len(self.images("start", {"classpath": cp}, {"cards": self.cards(2, None)})), 2)
 
-    def test_show_carries_the_first_four(self):
-        self.assertEqual(len(self.images("show", {"target": self.file}, {"cards": self.cards(6, None)})), 4)
+    def test_show_carries_the_first_two_and_names_the_others(self):
+        response = {"cards": self.cards(5, None)}
+        self.assertEqual(len(self.images("show", {"target": self.file}, response)), 2)
+        self.assertEqual(self.note("show", {"target": self.file}, response),
+                         ["Inline image: card 0, 1. Not inline: card 2, 3, 4 — call card with that index to see one."])
 
     def test_compile_failure_carries_no_images(self):
         response = {"outcome": "CompileFailed", "cards": self.cards(2, lambda i: True)}

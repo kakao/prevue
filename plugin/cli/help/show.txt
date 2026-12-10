@@ -11,7 +11,7 @@ and the other cards are drawn on a separate task once input is quiet (prevue foc
 
 Response
   cards[]   index · name · ok · label (device name) · image (absolute PNG path) · tree (ViewInfo tree path)
-            thumb (the image at most 720 px wide — the same path when it is no wider) · changed (false when this drawing came out
+            thumb (the image at most 480 px wide — the same path when it is no wider) · changed (false when this drawing came out
             the same as the previous drawing of that card — two saves before one wait compare only the last two)
             failure · message when not ok. paramIndex · paramCount when one function makes several cards,
             paramLabel when that value has a short name (an enum · number · short string)

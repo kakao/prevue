@@ -26,7 +26,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CALLS_LOG, CASES, ROOT, case_names, fixtures, grade, judge_prompt, limit_images, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CALLS_LOG, CASES, ROOT, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
 from skill_eval_usage import codex as usage_of
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
@@ -89,7 +89,6 @@ def assemble(src=ROOT, mcp=True):
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(plugin, "bin", "prevue"))
     os.chmod(os.path.join(plugin, "bin", "prevue"), 0o755)
     fixtures(os.path.join(plugin, "fixtures"))
-    limit_images(os.path.join(plugin, "cli"))
     # 설치 = 캐시에 사본을 두는 것 + 설정 두 줄(마켓플레이스 · enabled). 설정은 실행마다 -c 로 줘서 사용자 config.toml 을 건드리지 않고,
     # 캐시는 `prevue-eval` 마켓 이름 아래에만 둔다 — 사용자 설정이 그 이름을 모르므로 평소 Codex 세션에는 실리지 않는다.
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:

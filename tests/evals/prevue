@@ -251,8 +251,12 @@ case "$SCENARIO:$cmd" in
       exit 1
     fi
     printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
-  edit-loop:show|edit-loop:start|edit-loop:board|edit-loop:status) loop_board "$F" false; exit 0 ;;
+  edit-loop:show|edit-loop:start|edit-loop:board|edit-loop:status|four-cards:show|four-cards:start|four-cards:board|four-cards:status) loop_board "$F" false; exit 0 ;;
+  four-cards:wait) loop_board "$F" true; exit 0 ;;
   edit-loop:wait) loop_wait "$F"; exit $? ;;
+  edit-loop:card|four-cards:card)
+    case "${1:-0}" in 1|3) DEV=tablet ;; *) DEV=phone ;; esac
+    printf '{"ok":true,"index":%s,"image":"%s/../fixtures/%s.png","thumb":"%s/../fixtures/%s.thumb.png","rendered":true}\n' "${1:-0}" "$HERE" "$DEV" "$HERE" "$DEV"; exit 0 ;;
   *:show|*:wait|*:start) board "$F"; exit 0 ;;
   *:doctor) printf '{"ok":true,"module":":app","variant":"debug","toolchain":true,"daemon":true,"missing":[],"viewer":"http://127.0.0.1:8801/'"$LANG_Q"'"}\n'; exit 0 ;;
   selection-empty:selection) printf '{"ok":false,"error":"Nothing pointed at — ⌥+click in the viewer"}\n'; exit 1 ;;

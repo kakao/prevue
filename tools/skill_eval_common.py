@@ -23,23 +23,10 @@ DEVICES = {"phone": (1080, 2400), "tablet": (2560, 1600)}
 
 def fixtures(d):
     png(os.path.join(d, "card.png"))
-    width = int(os.environ.get("PREVUE_EVAL_THUMB") or 720)
+    width = int(os.environ.get("PREVUE_EVAL_THUMB") or 480)
     for name, (w, h) in DEVICES.items():
         png(os.path.join(d, name + ".png"), w, h)
         png(os.path.join(d, name + ".thumb.png"), width, max(1, round(h * width / w)))
-
-
-def limit_images(cli):
-    n = os.environ.get("PREVUE_EVAL_IMAGES")
-    if not n:
-        return
-    path = os.path.join(cli, "prevue_mcp.py")
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    if "\nIMAGES = 4\n" not in text:
-        raise SystemExit("prevue_mcp.py 에 IMAGES = 4 가 없다 — PREVUE_EVAL_IMAGES 를 적용할 수 없다")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace("\nIMAGES = 4\n", "\nIMAGES = %d\n" % int(n)))
 
 
 # ── 케이스 · 채점기 읽기 ──────────────────────────────────────────────────────
