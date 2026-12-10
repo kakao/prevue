@@ -48,14 +48,13 @@ class BrowserPresenterTest {
         return now()
     }
 
-    // 먼저 열면 구독 순간의 마지막 프레임이 직전 프리뷰의 것이고, 그것을 바로잡을 첫 틱이 이미 지나가 남의 그림에 눌러앉는다(실측).
     @Test fun `스트림 주소는 태스크가 걸린 뒤에만 낸다`() {
         opened()
         val gate = CountDownLatch(1)
         fx.renderer.showGate = gate
-        fx.renderer.showEntered.drainPermits()                                   // 보드를 여는 동안 쌓인 것 — 이번 태스크의 신호만 기다린다
+        fx.renderer.showEntered.drainPermits()
         input.enterFocus(1)
-        assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))   // 포커스 카드의 태스크를 거는 중
+        assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
         assertNull(now().focus?.streamUrl, "태스크가 걸리기 전에 스트림 주소가 나왔다")
 
         gate.countDown(); fx.renderer.showGate = null
@@ -88,7 +87,6 @@ class BrowserPresenterTest {
         assertEquals(420.0 / 160, now().focus!!.pxPerDp)
     }
 
-    // 뷰어가 이 사이에 한 장 화면으로 날아 들어간다. 도착 그림이 첫 프레임 없는 MJPEG면 WebKit 은 작은 빈 사각형으로 날렸다(take7).
     @Test fun `에이전트가 켜도 태스크가 걸리기 전에는 스트림 주소를 내지 않는다`() {
         opened()
         val gate = CountDownLatch(1)
@@ -104,7 +102,6 @@ class BrowserPresenterTest {
         awaitState { it.focus?.streamUrl != null }
     }
 
-    // 진입 렌더가 결과 없이 죽어도 한 장 화면에 갇히지 않는다 — 스트림은 열리고 다음 틱이 화면을 맞춘다.
     @Test fun `진입 렌더가 예외로 끝나도 스트림 주소는 나온다`() {
         opened()
         fx.renderer.showThrows = IllegalStateException("렌더러가 죽었다")
@@ -112,7 +109,6 @@ class BrowserPresenterTest {
         awaitState { it.screen == BrowserState.Screen.FOCUS && it.focus?.streamUrl != null }
     }
 
-    // 다른 장으로 옮겨 켜면 새 태스크다 — 같은 주소면 뷰어가 MJPEG 를 다시 열지 않고 앞 장의 마지막 프레임에 머문다.
     @Test fun `켠 채 다른 장으로 옮기면 스트림 주소가 바뀐다`() {
         opened()
         runBlocking { uc.boards.focus(0, by = "cli") }
@@ -121,7 +117,6 @@ class BrowserPresenterTest {
         awaitState { it.focus?.previewId == "Card2" && it.focus?.streamUrl != null && it.focus?.streamUrl != first }
     }
 
-    // 정착할 때마다 렌더 도장이 바뀐다. 스트림 주소까지 따라 바뀌면 그때마다 MJPEG를 다시 연다.
     @Test fun `인터랙티브 중 다시 그려도 스트림 주소는 그대로다`() {
         opened()
         input.enterFocus(0); runBlocking { presenter.drain() }
@@ -138,7 +133,6 @@ class BrowserPresenterTest {
         assertEquals("@${fx.file.path}#L3", (r as BrowserPresenter.PointResult.Selected).selection.ref)
     }
 
-    // 조용히 하나 찍지 않는다. 사람이 한 번 고르면 같은 데몬에서는 다시 묻지 않는다.
     @Test fun `이름이 갈리면 고르게 하고 고른 것은 기억한다`() {
         opened(); awaitIndex()
         assertEquals(BrowserPresenter.PointResult.NeedChoice, runBlocking { pointing.point("Dup.kt", 1, Pointed(null, emptyList(), null, "Card0")) })
@@ -173,12 +167,11 @@ class BrowserPresenterTest {
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.file), "watch") }
         val s = now()
-        assertEquals(listOf("⚠ The compile failed, so the image you see is from before this save"), s.stale.map { it.head.text })
+        assertEquals(listOf("The compile failed, so the image you see is from before this save"), s.stale.map { it.head.text })
         assertTrue(s.boardNote!!.text.startsWith("Compile failed"), s.boardNote?.text)
         assertEquals(listOf("Compile", "Total"), s.timing.map { it.label.text })
     }
 
-    // 스트림은 주소를 낸 동안만 돈다 — 나오면 꺼서 보이지 않는 무한 애니메이션이 있어도 루프가 멈춘다.
     @Test fun `인터랙티브에 들어가면 스트림을 켜고 나오면 끈다`() {
         opened()
         runBlocking {
@@ -192,12 +185,11 @@ class BrowserPresenterTest {
         }
     }
 
-    // 답이 없는 의도는 던지고 잊는다. 응답이 바로 가니 순서는 던지는 순간 선 코어의 줄이 지키고, 하나가 실패해도 뒤의 것은 받아야 한다.
     @Test fun `던진 의도는 순서대로 처리하고 실패는 알림으로 남긴다`() {
         opened()
         runBlocking {
             presenter.events.filterIsInstance<UiEvent.Flash>().test {
-                input.enterFocus(99)                                                   // 없는 카드
+                input.enterFocus(99)
                 input.enterFocus(1)
                 presenter.drain()
                 assertEquals("Card1", presenter.current().focus!!.previewId)
@@ -207,7 +199,6 @@ class BrowserPresenterTest {
         }
     }
 
-    // 에이전트가 줄을 쥔 동안 사람이 카드를 누르고 곧바로 나가도, 나가기는 들어가기 뒤에 선다 — 나간 사람이 포커스에 갇히지 않는다.
     @Test fun `줄이 막힌 동안 던진 의도는 던진 순서대로 에이전트 뒤에 선다`() {
         opened()
         val gate = CountDownLatch(1)
@@ -215,7 +206,7 @@ class BrowserPresenterTest {
         fx.renderer.showEntered.drainPermits()
         val agent = CoroutineScope(Dispatchers.Default).launch { uc.live.rerender("cli") }
         try {
-            assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))   // 에이전트가 줄을 쥐고 그리는 중
+            assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
             input.enterFocus(1)
             input.exitFocus()
             input.enterFocus(2)
@@ -244,7 +235,6 @@ class BrowserPresenterTest {
         assertEquals((0 until 20).toList(), fx.renderer.touches.map { it.second })
     }
 
-    // 줄이 비어 있으면 던진 쪽 스레드에서 줄을 잡는다 — 일까지 거기서 돌면 탭 전환의 컴파일만큼 뷰어의 HTTP 응답이 늦는다.
     @Test fun `줄을 잡은 뒤의 일은 줄을 선 스레드에서 돌지 않는다`() {
         val caller = Thread.currentThread()
         var ran: Thread? = null
@@ -253,7 +243,6 @@ class BrowserPresenterTest {
         assertTrue(ran != null && ran !== caller, "줄을 선 스레드에서 일을 했다")
     }
 
-    // D-63. 진행은 상태(알약 · 진행 빛)만 말한다 — 캡슐에도 띄우면 일이 끝난 뒤 2.5초 남았다. 정착 계측도 캡슐이 아니라 팝오버 한 줄이다.
     @Test fun `진행과 정착은 알림을 내지 않고 정착 뒤에도 알약 시간이 남는다`() {
         opened()
         runBlocking {
@@ -270,11 +259,10 @@ class BrowserPresenterTest {
         assertNotNull(s.timing.singleOrNull { it.head }, s.timing.toString())
     }
 
-    // D-63. ✓ 는 보드가 다 찬 뒤다 — 첫 장에서 끄면 나머지가 흐린 채 바뀌는 동안 다 됐다고 읽혔다. 보드 시간은 채우기가 알린다.
     @Test fun `보드가 다 찰 때까지 바쁘고 다 차면 보드 시간이 선다`() {
         opened()
         fx.renderer.hold = CountDownLatch(1)
-        fx.renderer.holdAfter = fx.renderer.shown.size + 1                     // 저장의 첫 장만 그리고 채우기를 세운다
+        fx.renderer.holdAfter = fx.renderer.shown.size + 1
         try {
             runBlocking { uc.hotReload.applySave(listOf(fx.file), "watch") }
             val mid = awaitState { it.boardNote?.text == "1/3" }
@@ -285,7 +273,6 @@ class BrowserPresenterTest {
         assertEquals("3 previews · Cards.kt", done.boardNote?.text)
     }
 
-    // 다음 일이 첫 장을 내기 전에 남은 시간 줄은 지난 일의 것이다 — 진행 문장 옆에 지난 보드의 `보드 3장 · 콜드`가 섰다.
     @Test fun `다음 일이 첫 장을 그리는 동안에는 지난 일의 시간 줄을 싣지 않는다`() {
         opened()
         awaitState { it.timing.any { p -> p.label.text == "Board of 3" } }
@@ -294,7 +281,7 @@ class BrowserPresenterTest {
         fx.renderer.showEntered.drainPermits()
         val save = CoroutineScope(Dispatchers.Default).launch { uc.hotReload.applySave(listOf(fx.file), "watch") }
         try {
-            assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))   // 저장의 첫 장을 그리는 중
+            assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
             awaitState { it.busy && it.timing.isEmpty() }
         } finally { gate.countDown(); fx.renderer.showGate = null }
         runBlocking { save.join() }
@@ -302,14 +289,12 @@ class BrowserPresenterTest {
         assertEquals("First", done.timing.single { it.head }.label.text)
     }
 
-    // NFR-11. 데몬이 뜬 뒤 첫 렌더는 콜드(5초)다 — 기준 하나(1초)로 두면 콜드 첫 열기가 늘 주황이었다. 그 뒤의 열기는 첫 장이다.
     @Test fun `첫 렌더는 콜드이고 다음 렌더부터 첫 장이다`() {
         assertEquals("Cold", opened().timing.single { it.head }.label.text)
         runBlocking { uc.live.rerender("test") }
         assertEquals("First", now().timing.single { it.head }.label.text)
     }
 
-    // D-63. 탭 0개는 오류가 아니라 시작 화면이다 — 데몬을 파일 없이 띄웠을 때와 같다.
     @Test fun `마지막 탭을 닫으면 빈 화면이고 오류도 알약 재료도 없다`() {
         opened()
         runBlocking { uc.tabs.closeTab(fx.file.path, "test") }
@@ -321,7 +306,6 @@ class BrowserPresenterTest {
         assertFalse(s.busy)
     }
 
-    // 보드 카드의 옛 호출자 고치기는 컴파일을 알리지만 `Rendered`를 내지 않는다 — 카드가 그려지면 걷어야 알약이 영영 돌지 않는다.
     @Test fun `카드의 옛 호출자 고치기가 끝나면 진행을 걷는다`() {
         opened()
         fx.compiler.overlay = setOf("lib.ThemeKt")
@@ -344,7 +328,7 @@ class BrowserPresenterTest {
 
     @Test fun `프리뷰 파일 목록이 바뀐 알림은 상태를 다시 짓지 않는다`() {
         opened()
-        uc.workspace.state.awaitState("보드 시간") { it.boardFill != null }   // 채우기의 마지막 바뀜 — 그 뒤로는 상태가 조용하다
+        uc.workspace.state.awaitState("보드 시간") { it.boardFill != null }
         presenter.state.awaitState("뷰어 상태가 보드 시간까지") { it.timing == now().timing }
         val before = presenter.state.value.version
         runBlocking {
@@ -366,7 +350,6 @@ class BrowserPresenterTest {
         }
     }
 
-    // 서비스 호출 · 감시 켜기는 설계상 줄 밖(default · io)에서 돈다(D-44) — 뷰만 본다. Relay 는 진짜 디스패처라 스파이에 섞이지 않는다.
     @Test fun `화면 상태는 default 의 한 줄 뷰에서 짓는다`() {
         val default = LaneSpy(realDispatchers.default)
         val io = LaneSpy(realDispatchers.io)
@@ -384,5 +367,5 @@ class BrowserPresenterTest {
     private fun awaitState(timeoutMs: Long = 5_000, ok: (BrowserState) -> Boolean): BrowserState =
         awaitValue({ now().let { s -> "상태: busy=${s.busy} note=${s.boardNote} timing=${s.timing}" } }, timeoutMs) { now().takeIf(ok) }
 
-    private fun awaitIndex() = awaitUntil("색인이 서기") { uc.status.readSourceIndex() != null }   // 색인은 따로 스레드에서 짓는다
+    private fun awaitIndex() = awaitUntil("색인이 서기") { uc.status.readSourceIndex() != null }
 }

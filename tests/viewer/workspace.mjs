@@ -283,7 +283,7 @@ try {
     return evaluate(`__rad`);
   };
   const coverRadii = await evaluate(`${radii}(document.querySelector('#stage'))`), cardRadii = await evaluate(`${radii}(document.querySelector('.card[data-i="0"] .cstage'))`);
-  assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 12), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
+  assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 0), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
   // 각 모서리가 출발값에서 도착값까지 한 방향으로만 움직이고 끝 프레임이 도착값이다
   const along = (fs, from, to) => fs.length > 5 && fs[0].every((v, i) => Math.abs(v - from[i]) < 1) && fs.at(-1).every((v, i) => Math.abs(v - to[i]) < .5)
     && fs.every((f, n) => !n || f.every((v, i) => (v - fs[n - 1][i]) * Math.sign(to[i] - from[i]) > -.01));

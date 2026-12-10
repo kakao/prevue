@@ -1,62 +1,138 @@
-// 아래에 떠 있는 캡슐의 내용 — 오류 · 잠깐의 알림 · 처음 한 번 안내. 그리는 것은 React 의 NotificationCapsule 이다.
-// 보드 · 한 장 · 빠른 열기 · 가리키기가 모두 여기로 알리므로 DOM 없는 저장소로 둔다. 가리킨 결과는 그림 밖 카드가 말한다(D-162).
-export type CapsuleContent = { error: string; log: string; once: { key: string; text: string } | null };
-let content: CapsuleContent = { error: "", log: "", once: null };
-let summary = "", flashTimer: ReturnType<typeof setTimeout> | undefined;
+export type ToastKind = 'once' | 'error' | 'flash' | 'summary';
+export type ToastItem = { id: string; kind: ToastKind; text: string };
+export type CapsuleContent = {
+  error: string;
+  log: string;
+  once: { key: string; text: string } | null;
+  toasts: ToastItem[];
+};
+
+let errorText = '';
+let dismissedError = '';
+let summary = '';
+let onceItem: { key: string; text: string } | null = null;
+let flashes: Array<{ id: string; text: string; timer: ReturnType<typeof setTimeout> }> = [];
+let flashSeq = 0;
+
+const MAX_FLASHES = 5;
+const FLASH_MS = 2500;
+
+let content: CapsuleContent = { error: '', log: '', once: null, toasts: [] };
 const listeners = new Set<() => void>();
 
-function set(next: Partial<CapsuleContent>) {
-  if ((Object.keys(next) as (keyof CapsuleContent)[]).every(key => content[key] === next[key])) return;
-  content = { ...content, ...next };
+function buildToasts(): ToastItem[] {
+  const list: ToastItem[] = [];
+  if (onceItem) list.push({ id: 'once', kind: 'once', text: onceItem.text });
+  if (errorText.trim() && errorText !== dismissedError) list.push({ id: 'error', kind: 'error', text: errorText });
+  if (summary.trim()) list.push({ id: 'summary', kind: 'summary', text: summary });
+  for (const f of flashes) list.push({ id: f.id, kind: 'flash', text: f.text });
+  return list;
+}
+
+function emit() {
+  const latestFlash = flashes.length ? flashes[flashes.length - 1].text : summary;
+  content = {
+    error: errorText !== dismissedError ? errorText : '',
+    log: latestFlash,
+    once: onceItem,
+    toasts: buildToasts(),
+  };
   for (const listener of listeners) listener();
 }
 
 export const capsuleContent = () => content;
+
 export function subscribeCapsule(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-// 처음 한 번 안내 — 닫기(×)를 눌러야 걷히고, 걷은 것은 브라우저에 남겨 다시 띄우지 않는다.
-// 저장소를 못 쓰면(사생활 보호 창) 이 화면에서만 기억한다 — 열 때마다 다시 뜨는 것보다 낫다.
 const dismissed = new Set<string>();
-// 상태가 올 때마다 불리므로 저장소에서 한 번 읽은 것은 메모리에 둔다.
 const seen = (key: string) => {
   if (dismissed.has(key)) return true;
-  try { if (localStorage.getItem(key)) { dismissed.add(key); return true; } } catch { /* 못 읽으면 아직 안 본 것이다 */ }
+  try {
+    if (localStorage.getItem(key)) {
+      dismissed.add(key);
+      return true;
+    }
+  } catch {}
   return false;
 };
-/** 글은 닫기 전에만 만든다(text 는 함수). 같은 글이 떠 있으면 그대로 둔다. */
+
 export function showOnce(key: string, text: () => string) {
   if (seen(key)) return;
   const t = text();
-  if (content.once && content.once.key === key && content.once.text === t) return;
-  set({ once: { key, text: t } });
+  if (onceItem && onceItem.key === key && onceItem.text === t) return;
+  onceItem = { key, text: t };
+  emit();
 }
-/** 안내가 말하던 것에서 벗어나면 걷는다 — 닫은 것으로 치지 않아 다시 돌아오면 또 뜬다. */
-export function hideOnce(key: string) {
-  if (!content.once || content.once.key !== key) return;
-  set({ once: null });
-}
-export function dismissOnce() {
-  if (!content.once) return;
-  dismissed.add(content.once.key);
-  try { localStorage.setItem(content.once.key, "1"); } catch { /* 이 화면에서만 기억한다 */ }
-  set({ once: null });
-}
-/** 오류만 남긴다 — 렌더 실패·트리 실패·데몬 끊김은 조용히 사라지면 안 되는 것들이다. */
-export function setStatus(msg: string, kind?: "error") {
-  set({ error: kind === "error" ? msg : "" });
-}
-export function flash(msg: string) {
-  clearTimeout(flashTimer);
-  set({ log: msg });
-  flashTimer = setTimeout(() => set({ log: summary }), 2500);
-}
-/** 알림이 사라진 뒤에도 남는 한 줄(소스 색인 없음 같은 것). */
-export function setSummary(t: string) { summary = t; set({ log: t }); }
 
-/** state.error 를 맞춘다. 오류가 걷히면 지운다. */
+export function hideOnce(key: string) {
+  if (!onceItem || onceItem.key !== key) return;
+  onceItem = null;
+  emit();
+}
+
+export function dismissOnce() {
+  if (!onceItem) return;
+  dismissed.add(onceItem.key);
+  try { localStorage.setItem(onceItem.key, '1'); } catch {}
+  onceItem = null;
+  emit();
+}
+
+export function setStatus(msg: string, kind?: 'error') {
+  const next = kind === 'error' ? msg : '';
+  if (next === errorText) return;
+  errorText = next;
+  if (!next) dismissedError = '';
+  else if (next !== dismissedError) dismissedError = '';
+  emit();
+}
+
+export function flash(msg: string) {
+  const id = `flash-${++flashSeq}`;
+  const timer = setTimeout(() => dismissToast(id), FLASH_MS);
+  flashes = [...flashes, { id, text: msg, timer }];
+  if (flashes.length > MAX_FLASHES) {
+    const [dropped, ...rest] = flashes;
+    clearTimeout(dropped.timer);
+    flashes = rest;
+  }
+  emit();
+}
+
+export function setSummary(t: string) {
+  if (summary === t) return;
+  summary = t;
+  emit();
+}
+
+export function dismissToast(id: string) {
+  if (id === 'once') {
+    dismissOnce();
+    return;
+  }
+  if (id === 'error') {
+    if (!errorText || dismissedError === errorText) return;
+    dismissedError = errorText;
+    emit();
+    return;
+  }
+  if (id === 'summary') {
+    if (!summary) return;
+    summary = '';
+    emit();
+    return;
+  }
+  const idx = flashes.findIndex(f => f.id === id);
+  if (idx === -1) return;
+  clearTimeout(flashes[idx].timer);
+  flashes = [...flashes.slice(0, idx), ...flashes.slice(idx + 1)];
+  emit();
+}
+
 export function renderError(error: string) {
-  if (error) setStatus(error, "error"); else if (content.error) setStatus("");
+  if (error) setStatus(error, 'error');
+  else if (errorText) setStatus('');
 }

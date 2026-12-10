@@ -189,7 +189,7 @@ class BrowserStatesTest {
             "build" to StaleReason(listOf("/r/a/X.kt", "/r/b/X.kt", "/r/Y.kt"), "밖에서 빌드됐다", "", "t"),
             "compile" to StaleReason(emptyList(), "컴파일 실패", "고친다", "t", message = "e: 오류"),
         )))
-        assertEquals(listOf("⚠ 밖에서 빌드됐다" to "X.kt, Y.kt", "⚠ 컴파일 실패" to "e: 오류 · 고친다"),
+        assertEquals(listOf("밖에서 빌드됐다" to "X.kt, Y.kt", "컴파일 실패" to "e: 오류 · 고친다"),
             s.stale.map { r -> r.head.text to r.why.joinToString(" · ") { it.text } })
     }
 

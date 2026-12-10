@@ -231,7 +231,7 @@
   "stale.expectActual": "이 파일에는 expect/actual 선언이 있어 Gradle 빌드로만 컴파일돼요. 지금 보는 그림은 이 저장 전의 것이에요",
   "stale.expectActual.remedy": "Gradle로 앱을 빌드하세요. 빌드 산출물이 바뀌면 자동으로 다시 그려요",
   "stale.filePlaceholder": "<파일>",
-  "stale.head": "⚠ {what}",
+  "stale.head": "{what}",
   "stale.outputsGone": "컴파일 산출물이 없어요. 빌드 중이거나 clean된 상태예요",
   "stale.outputsGone.remedy": "외부 빌드가 산출물을 다시 만들면 자동으로 그려요",
   "stale.rClass": "렌더가 R 클래스를 찾지 못했어요({name}). 클래스패스 덤프가 낡았어요",
