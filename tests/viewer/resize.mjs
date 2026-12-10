@@ -78,7 +78,7 @@ try {
   const dockClear = `(()=>{const d=document.querySelector('#panel').getBoundingClientRect(),z=document.querySelector('#zoomCtl').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect();return d.bottom<=s.top && (s.right+12<=z.left||s.bottom+12<=z.top)})()`;
   await check(`${dockAt} && ${zoomAt} && !document.querySelector('#pnSum').hidden && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && ${dockClear}`, "독은 머리 줄 · 확대는 오른쪽 아래 캡슐 · @Preview 는 슬라이더와 점프 버튼이 있고 @Preview 만 눌림 · 둘 다 그림을 가리지 않는다");
   await check(`document.querySelector('#bar').getBoundingClientRect().bottom+40>document.querySelector('#focusView').getBoundingClientRect().top`, "캡슐 줄 밑에 다른 줄이 없다");
-  await check(`document.querySelector('#pnSum .nm').textContent==='Size' && [...document.querySelectorAll('#pnPick .pn-sec:first-child .pn-it')].map(b=>b.dataset.sel).join()==='size' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "기기가 아니면 메뉴 버튼은 크기 · 메뉴의 크기 칸은 한 줄 · 메뉴는 닫혀 있다");
+  await check(`document.querySelector('#pnSum .nm').textContent==='@Preview' && [...document.querySelectorAll('#pnPick .pn-sec:first-child .pn-it')].map(b=>b.dataset.sel).join()==='original,size' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "@Preview 면 메뉴 버튼은 @Preview · 메뉴 첫 구역은 @Preview 와 Size 두 줄 · @Preview 선택 · 메뉴는 닫혀 있다");
   await openMenu();
   await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().top>=document.querySelector('#pnSum').getBoundingClientRect().bottom && document.querySelector('#pnBody').getBoundingClientRect().bottom<=innerHeight`, "메뉴는 독 아래로 창 안에 열린다");
   {
@@ -137,7 +137,7 @@ try {
   await evaluate(`window.__toOriginal={hidden:0,blur:0};window.__toOriginalRec=true;(function f(){if(!__toOriginalRec)return;if(document.querySelector('#stage').classList.contains('resize-hidden'))__toOriginal.hidden++;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__toOriginal.blur=Math.max(__toOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
   await click(`#pnSl [data-jump="original"]`);
   await until(`__store.st.focus.size?.kind==='dp' && __store.st.focus.size.key!=='360x800'`); await settledRuler(); await pause(300);
-  await check(`(__toOriginalRec=false,__toOriginal.hidden===0 && __toOriginal.blur<1) && __store.st.focus.size.key===Math.round(Number(document.querySelector('#rlW').value))+'x'+Math.round(Number(document.querySelector('#rlH').value)) && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original'`, "dp 에서 @Preview 를 누르면 원본 치수 dp 로 세션을 유지해 흐림 없이 바뀌고 @Preview 가 눌린다");
+  await check(`(__toOriginalRec=false,__toOriginal.hidden===0 && __toOriginal.blur<1) && __store.st.focus.size.key===Math.round(Number(document.querySelector('#rlW').value))+'x'+Math.round(Number(document.querySelector('#rlH').value)) && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && document.querySelector('#pnSum .nm').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "dp 에서 @Preview 를 누르면 원본 치수 dp 로 세션을 유지해 흐림 없이 바뀌고 @Preview 와 메뉴 선택 · 요약 버튼이 @Preview 다");
   await jump("360x800");
   const sysUi = `(b=>!!b && !b.querySelector('span') && b.getAttribute('aria-label')==='System UI' && b.getAttribute('aria-pressed')===String(__store.st.focus.systemUi.shown) && b.dataset.tip.startsWith('System UI — '+(__store.st.focus.systemUi.shown?'On':'Off')+'\\n') && !document.querySelector('#sysUiCtl').hidden)(document.querySelector('#sysUiBtn'))`;
   await check(sysUi, "비기기의 시스템 UI 토글은 아이콘만 · 켬끔은 눌린 모양 · 이름과 값은 툴팁 · aria-label");
@@ -166,9 +166,13 @@ try {
   await check(`!document.querySelector('#dcFold').hidden && document.querySelector('#rlW').value==='933'`, "Fold8 펼침과 자세 캐시");
   await until(`__store.st.focus.postures.some(p=>p.size.kind==='original')`, 20_000);
   await evaluate(`window.__devOriginal={blur:0};window.__devOriginalRec=true;(function f(){if(!__devOriginalRec)return;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__devOriginal.blur=Math.max(__devOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
-  await post("/viewer/resize", { size: "original" });
+  await choose("original");
   await untilOperable(until, `(__store.st.focus.size?.key??'original')==='original'`);
-  await check(`(__devOriginalRec=false,__devOriginal.blur<=8)`, "기기에서 원래 크기로 가면 미리 그린 원본 그림으로 바꿔 흐림이 8px 를 넘지 않는다");
+  await check(`(__devOriginalRec=false,__devOriginal.blur<=8) && !__store.st.focus.size && document.querySelector('#pnSum .nm').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "기기에서 메뉴의 @Preview 를 누르면 dp 를 거치지 않고 원래 크기로 곧장 가며 미리 그린 원본 그림으로 바꿔 흐림이 8px 를 넘지 않는다");
+  await pick("fold8", "device==='fold8'");
+  await choose("size");
+  await untilOperable(until, `__store.st.focus.size?.key==='933x704'`);
+  await check(`__store.st.focus.size?.kind==='dp' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#pnSum .nm').textContent==='Size' && !document.querySelector('#pnSl').hidden`, "기기에서 메뉴의 Size 칸을 누르면 기존처럼 기기 치수 dp 로 넘어간다");
   await pick("fold8", "device==='fold8'");
   await until(`__store.st.focus.postures.filter(p=>p.size.device==='fold8').length===5`);
   await check(`document.querySelector('#ruler').classList.contains('device') && !document.querySelector('#rlW').readOnly && document.querySelector('#pnPick [data-sel="fold8"]').dataset.tip==='Galaxy Z Fold8 · 933×704'`, "기기 치수도 누를 수 있고 기기 칸 툴팁은 전체 이름 · 치수");

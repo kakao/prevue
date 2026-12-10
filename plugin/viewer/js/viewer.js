@@ -5695,9 +5695,9 @@ function Sc({ dock: e }) {
 		onPointerDown: e.cancelRuler,
 		children: [/* @__PURE__ */ (0, q.jsx)("section", {
 			className: "pn-sec",
-			children: /* @__PURE__ */ (0, q.jsx)("div", {
+			children: /* @__PURE__ */ (0, q.jsxs)("div", {
 				className: "pn-list",
-				children: c("size", "size.tip")
+				children: [c("original", "size.original.tip"), c("size", "size.tip")]
 			})
 		}), /* @__PURE__ */ (0, q.jsxs)("section", {
 			className: "pn-sec",

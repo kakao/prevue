@@ -50,7 +50,7 @@ export function SizePicker({ dock }: { dock: SceneDock }) {
   };
   return <div className="pn-pick" id="pnPick" role="radiogroup" aria-label={phrase('panel.pick')} ref={list} onKeyDown={onKeyDown} onPointerDown={dock.cancelRuler}>
     <section className="pn-sec">
-      <div className="pn-list">{row('size', 'size.tip')}</div>
+      <div className="pn-list">{row('original', 'size.original.tip')}{row('size', 'size.tip')}</div>
     </section>
     <section className="pn-sec"><h4 className="pn-h">{phrase('panel.device')}</h4>
       <div className="pn-list">
