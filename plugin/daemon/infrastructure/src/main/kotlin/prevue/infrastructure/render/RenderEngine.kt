@@ -83,8 +83,7 @@ internal class RenderEngine(
 
     private val ripples = RippleCalmer { System.err.println("[prevue] $it") }
     val calmedRipples: Int get() = ripples.calmed
-    private val stretch = StretchCalmer(log = { System.err.println("[prevue] $it") })
-    val stilledStretches: Int get() = stretch.stilled
+    internal val stretch = StretchCalmer(log = { System.err.println("[prevue] $it") })
 
     init {
         val t = monotonic.nowNs()
@@ -289,8 +288,7 @@ internal class RenderEngine(
             if (scrollBroken != null) return false
             l.anchor()
             return try {
-                val root = l.viewRoot() ?: error(NO_ROOT)
-                stretch.still { l.wheel(root, x, y, dx, dy) }
+                stretch.still { l.wheel(l.viewRoot() ?: error(NO_ROOT), x, y, dx, dy) }
                 true
             } catch (e: Exception) {
                 scrollBroken = e.toString()

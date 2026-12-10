@@ -27,16 +27,16 @@ internal class StretchCalmer(
                 write(to)
                 if (to == 0f) stilled++
             }
-        } catch (e: Exception) {
-            fail(e)
-        } catch (e: LinkageError) {
-            fail(e)
+        } catch (failure: Exception) {
+            fail(failure)
+        } catch (failure: LinkageError) {
+            fail(failure)
         }
     }
 
-    private fun fail(e: Throwable): Float? {
+    private fun fail(cause: Throwable): Float? {
         broken = true
-        log("오버스크롤 늘어남을 끄지 못했다 — 원래대로 늘어나게 그린다(느릴 수 있다): $e")
+        log("오버스크롤 늘어남을 끄지 못했다 — 원래대로 늘어나게 그린다(느릴 수 있다): $cause")
         return null
     }
 
