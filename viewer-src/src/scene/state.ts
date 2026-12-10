@@ -18,7 +18,7 @@ const camsIn = (el: ParentNode) => {
 const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, s: string) => root.querySelector<T>(s)!;
 const maybe = (root: ParentNode, s: string) => root.querySelector<HTMLElement>(s);
 export type Unit = ReturnType<typeof unitOf>;
-export const JUMPS = [{ sel: "original", name: "@Preview" }, { sel: "320x640", name: "320×640" }, { sel: "673x841", name: "673×841" }] as const;
+export const JUMPS = [{ sel: "original", name: "@Preview" }, { sel: "360x800", name: "360×800" }, { sel: "673x841", name: "673×841" }] as const;
 
 export function createState(root: HTMLElement, hooks: SceneHooks) {
   const $ = <T extends Element = HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;

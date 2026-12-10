@@ -5901,7 +5901,7 @@ function Ec({ dock: e, axis: t, label: n, ticks: r }) {
 	});
 }
 function Dc({ dock: e, host: t }) {
-	let { phrase: n } = o(), { element: r, place: i } = a(t), s = $(e, "sliders"), c = $(e, "locked"), l = $(e, "pressed");
+	let { phrase: n } = o(), { element: r, place: i } = a(t), s = $(e, "sliders"), c = $(e, "locked"), l = $(e, "atOriginal");
 	return (0, H.useLayoutEffect)(() => {
 		r && (r.hidden = !s, r.classList.toggle("off", c));
 	}, [
@@ -5930,7 +5930,7 @@ function Dc({ dock: e, host: t }) {
 				className: t.sel === "original" ? "tb-btn" : "tb-btn mono",
 				type: "button",
 				"data-jump": t.sel,
-				"aria-pressed": l.includes(t.sel),
+				"aria-pressed": t.sel === "original" ? l : void 0,
 				"data-tip": t.sel === "original" ? n("size.original.tip") : void 0,
 				disabled: c,
 				onClick: () => e.pick(t.sel),
