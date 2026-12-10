@@ -24,8 +24,8 @@ class QuietFillPosturesTest {
     @AfterEach fun tearDown() = fx.close()
 
     private val fold8 = ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8)
-    private val bar = DeviceModel.entries.map { it.id }
-    private val cells = bar.size - 1
+    private val barKeys = DeviceModel.entries.map { it.id }
+    private val cells = barKeys.size - 1
     private val phone = cells + 3
     private val fold = cells + 6
 
@@ -39,7 +39,7 @@ class QuietFillPosturesTest {
 
     private fun TestGraph.drawn(): Map<ScreenSize, String> = status.read().postures.mapValues { it.value.out.preview.previewId }
 
-    private fun TestGraph.awaitDrawn(n: Int) = awaitUntil("자세별 그림 ${n}장 — 지금 ${drawn().keys}") { drawn().size == n }
+    private fun TestGraph.awaitDrawn(count: Int) = awaitUntil("자세별 그림 ${count}장 — 지금 ${drawn().keys}") { drawn().size == count }
 
     private fun TestGraph.id() = workspace.now.board!!.focusCard.spec.previewId
 
@@ -52,12 +52,12 @@ class QuietFillPosturesTest {
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         val id = uc.id()
-        assertEquals(listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + (bar - "fold8"), asideKeys())
+        assertEquals(listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + (barKeys - "fold8"), asideKeys())
         assertEquals("spec:width=1248px,height=1972px,dpi=420", postureAsides()[0].params["device"])
         assertEquals("spec:width=1848px,height=2448px,dpi=420", postureAsides()[1].params["device"])
         assertEquals(listOf(id to "$id@fold8"), fx.renderer.copies)
         assertTrue(fold8 !in uc.drawn(), "지금 자세는 싣지 않는다 — ${uc.drawn()}")
-        assertTrue(uc.workspace.now.keepIds().containsAll((listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + bar).map { "$id@$it" }))
+        assertTrue(uc.workspace.now.keepIds().containsAll((listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + barKeys).map { "$id@$it" }))
     }
 
     @Test fun `기기에서는 막대 칸을 기기의 펼친 세로 자세로 그리고 원래 크기는 소스 그대로 그리며 dp 크기는 그리지 않는다`() {
@@ -75,14 +75,14 @@ class QuietFillPosturesTest {
         val uc = opened()
         uc.pick(ScreenSize.Device(DeviceModel.GALAXY_S26))
         uc.awaitDrawn(phone)
-        assertEquals(listOf("s26-land", "s26-land-right", "original") + (bar - "s26"), asideKeys())
+        assertEquals(listOf("s26-land", "s26-land-right", "original") + (barKeys - "s26"), asideKeys())
     }
 
     @Test fun `인터랙티브를 켜기만 해도 기기 칸을 모두 그리고 원래 크기는 복사하지 않는다`() {
         val uc = opened()
         uc.pick(null)
-        uc.awaitDrawn(bar.size)
-        assertEquals(bar, asideKeys())
+        uc.awaitDrawn(barKeys.size)
+        assertEquals(barKeys, asideKeys())
         assertEquals(emptyList<Any>(), fx.renderer.copies)
         assertTrue(ScreenSize.Original !in uc.drawn())
     }
@@ -113,8 +113,8 @@ class QuietFillPosturesTest {
         val round = uc.workspace.now.postures!!.round
         runBlocking { uc.live.resize(ScreenSize.Dp(673, 841), "viewer") }
         assertEquals(round, uc.workspace.now.postures!!.round)
-        uc.awaitDrawn(bar.size)
-        assertEquals(bar.toSet(), uc.drawn().keys.map { it.key }.toSet())
+        uc.awaitDrawn(barKeys.size)
+        assertEquals(barKeys.toSet(), uc.drawn().keys.map { it.key }.toSet())
         assertEquals(fold, postureAsides().size)
     }
 
@@ -131,9 +131,9 @@ class QuietFillPosturesTest {
     @Test fun `막대 칸도 기기 자세도 아닌 크기는 라이브 첫 장을 복사하지 않고 막대 칸을 모두 그린다`() {
         val uc = opened()
         uc.pick(ScreenSize.Dp(400, 800))
-        uc.awaitDrawn(bar.size)
+        uc.awaitDrawn(barKeys.size)
         assertEquals(emptyList<Any>(), fx.renderer.copies)
-        assertEquals(bar, asideKeys())
+        assertEquals(barKeys, asideKeys())
     }
 
     @Test fun `옆 태스크는 기기 자세마다 그 기기의 인셋을 전달하고 비기기 칸에는 전달하지 않는다`() {
@@ -181,18 +181,18 @@ class QuietFillPosturesTest {
         gate.countDown()
         fx.renderer.asideGate = null
         runBlocking { resized.await() }
-        uc.awaitDrawn(bar.size)
-        assertEquals(bar.toSet(), uc.drawn().keys.map { it.key }.toSet())
-        assertEquals(listOf("fold8-folded") + (bar - "fold8"), asideKeys())
+        uc.awaitDrawn(barKeys.size)
+        assertEquals(barKeys.toSet(), uc.drawn().keys.map { it.key }.toSet())
+        assertEquals(listOf("fold8-folded") + (barKeys - "fold8"), asideKeys())
     }
 
     @Test fun `기기를 고른 뒤 잠잠해지기 전에는 그리지 않는다`() {
         val uc = opened(quietMs = 300)
-        val t = System.currentTimeMillis()
+        val pickedAt = System.currentTimeMillis()
         uc.pick(fold8)
         assertEquals(0, postureAsides().size)
         uc.awaitDrawn(fold)
-        assertTrue(System.currentTimeMillis() - t >= 300, "잠잠해지기 전에 그렸다")
+        assertTrue(System.currentTimeMillis() - pickedAt >= 300, "잠잠해지기 전에 그렸다")
     }
 
     @Test fun `한 번 실패한 칸은 나머지 칸을 다 그린 뒤 같은 회차에 한 번 더 그린다`() {
@@ -201,7 +201,7 @@ class QuietFillPosturesTest {
         fx.renderer.asideFailsIf = firstTry("fold8-folded")
         uc.pick(fold8)
         uc.awaitDrawn(fold)
-        val plan = listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + (bar - "fold8")
+        val plan = listOf("fold8-folded", "fold8-land", "fold8-right", "fold8-folded-land", "fold8-folded-land-right", "original") + (barKeys - "fold8")
         assertEquals(plan + "fold8-folded", asideKeys())
     }
 
