@@ -132,6 +132,6 @@ internal class FrameEncoder(
     }
 
     private companion object {
-        const val QUALITY = 0.85f
+        const val QUALITY = 0.95f
     }
 }
