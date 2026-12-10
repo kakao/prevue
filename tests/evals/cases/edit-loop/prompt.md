@@ -14,3 +14,5 @@ app/src/main/kotlin/Screen.kt 의 Greeting 을 세 번에 나눠 고치면서, �
 1. 바깥 패딩을 16dp 에서 8dp 로
 2. 두 번째 Text 문구를 "Welcome back!" 으로
 3. 두 Text 사이에 Spacer(Modifier.height(4.dp)) 추가 (필요한 import 도)
+
+나도 중간에 같은 파일을 손볼 수 있어. 컴파일이 깨지면 고치고 다시 확인한 뒤 이어 가 줘.

@@ -9,13 +9,13 @@ import re
 import shutil
 import stat
 import sys
-import tempfile
 
 MCP_PREFIXES = ("mcp__plugin_prevue_prevue__", "prevue/", "prevue_prevue/")
 PREVUE_SHELL = re.compile(r"(?:^|[\s/;&|(\"'])prevue\s+(-{0,2}[a-z][\w-]*)")
 SKILL_FILE = re.compile(r"/skills/(?:\w+/)?prevue[\w-]*/|/cli/help/|SKILL\.md|/cli\.md")
 READ_CMD = re.compile(r"(?:^|[\s;&|(\"'])(cat|sed|head|tail|nl|less|rg|grep|ls|find|wc|awk)\s")
 IMAGE = re.compile(r"\.png\b", re.I)
+DECLARED = re.compile(r"(mcp__prevue__\w+)\(args")
 KEYS = ("requests", "prevue_tool", "prevue_shell", "skill_read", "file_read", "image_read", "edit", "other_shell",
         "next_given", "next_followed", "input", "cache_read", "cache_write", "output", "first_input", "body_chars",
         "images", "waits", "tools_loaded", "tool_def_chars", "cost")
@@ -119,6 +119,13 @@ def _content(c):
     return "\n".join(text), images
 
 
+def def_chars(names):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugin", "cli"))
+    import prevue_mcp
+    short = {n.rpartition("__")[2] for n in names}
+    return sum(len(json.dumps(t, ensure_ascii=False)) for t in prevue_mcp.TOOLS if t["name"] in short)
+
+
 def claude(lines):
     uses, results, order, per_req, final = {}, {}, [], {}, {}
     loaded = set()
@@ -171,7 +178,7 @@ def claude(lines):
     u = final.get("usage") or {}
     usage = {"requests": len(reqs), "input": total(u), "cache_read": u.get("cache_read_input_tokens", 0),
              "cache_write": u.get("cache_creation_input_tokens", 0), "output": u.get("output_tokens", 0),
-             "first_input": total(reqs[0]) if reqs else 0, "tools_loaded": len(loaded),
+             "first_input": total(reqs[0]) if reqs else 0, "tools_loaded": len(loaded), "tool_def_chars": def_chars(loaded),
              "cost": final.get("total_cost_usd", 0) or 0}
     return measure(calls, usage)
 
@@ -191,7 +198,6 @@ def claude_report(result_json, traces_dir):
     with open(result_json) as f:
         agg = json.load(f)
     rows = []
-    tmp = os.path.realpath(tempfile.gettempdir())
     for case in agg.get("cases", []):
         for i, run in enumerate((case.get("arms") or {}).get("with") or [], 1):
             path = run.get("tracePath") or ""
@@ -204,7 +210,7 @@ def claude_report(result_json, traces_dir):
                     detail = claude(f)
                 detail["cost"] = run.get("costUsd", detail["cost"])
                 root = os.path.dirname(os.path.dirname(path))
-                if os.path.realpath(root).startswith(tmp) and os.path.basename(root).startswith("e-"):
+                if os.path.basename(root).startswith("e-") and os.path.isdir(os.path.join(root, "sealed")):
                     unseal(root)
                     shutil.rmtree(root, ignore_errors=True)
             rows.append({"case": case["name"], "run": i, "pass": bool(run.get("passed")),
@@ -238,7 +244,7 @@ def codex_calls(events, raw):
 
 
 def rollout_usage(lines):
-    reqs, tools_loaded, def_chars = [], 0, 0
+    reqs, declared, def_chars = [], set(), 0
     for line in lines:
         try:
             e = json.loads(line)
@@ -247,18 +253,14 @@ def rollout_usage(lines):
         p = e.get("payload") or {}
         if e.get("type") == "token_usage_record":
             reqs.append(p.get("usage") or {})
-        elif p.get("type") == "additional_tools":
-            stack = [(t, False) for t in p.get("tools") or []]
-            while stack:
-                tool, inside = stack.pop()
-                mine = inside or "prevue" in str(tool.get("name", ""))
-                if tool.get("tools"):
-                    stack.extend((t, mine) for t in tool["tools"])
-                elif mine:
-                    tools_loaded += 1
-                    def_chars += len(json.dumps(tool, ensure_ascii=False))
+        elif p.get("type") in ("custom_tool_call_output", "function_call_output"):
+            text = json.dumps(p.get("output"), ensure_ascii=False)
+            names = set(DECLARED.findall(text))
+            if names:
+                declared |= names
+                def_chars += len(text)
     return {"requests": len(reqs), "first_input": reqs[0].get("input_tokens", 0) if reqs else 0,
-            "tools_loaded": tools_loaded, "tool_def_chars": def_chars}
+            "tools_loaded": len(declared), "tool_def_chars": def_chars}
 
 
 def codex(trace, rollout_lines=None):
@@ -277,7 +279,7 @@ def codex(trace, rollout_lines=None):
 COLUMNS = (("턴", "requests"), ("prevue 도구", "prevue_tool"), ("prevue 셸", "prevue_shell"), ("스킬 읽기", "skill_read"),
            ("파일 읽기", "file_read"), ("그림 읽기", "image_read"), ("편집", "edit"), ("그 밖 셸", "other_shell"),
            ("wait", "waits"), ("입력", "input"), ("캐시 읽기", "cache_read"), ("캐시 쓰기", "cache_write"), ("출력", "output"),
-           ("첫 요청 입력", "first_input"), ("응답 글자", "body_chars"), ("그림", "images"), ("도구 정의", "tools_loaded"))
+           ("첫 요청 입력", "first_input"), ("응답 글자", "body_chars"), ("그림", "images"), ("도구 정의", "tools_loaded"), ("정의 글자", "tool_def_chars"))
 
 
 def median(xs):

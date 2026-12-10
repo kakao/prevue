@@ -64,6 +64,9 @@ class ClaudeTraceTest(unittest.TestCase):
         got = {k: self.m[k] for k in ("prevue_tool", "skill_read", "image_read", "edit", "waits", "tools_loaded")}
         self.assertEqual(got, {"prevue_tool": 3, "skill_read": 1, "image_read": 1, "edit": 1, "waits": 1, "tools_loaded": 2})
 
+    def test_loaded_tool_definitions_are_measured_from_the_server_tools(self):
+        self.assertGreater(self.m["tool_def_chars"], 1000)
+
     def test_images_come_from_tool_results(self):
         self.assertEqual(self.m["images"], 3)
 
@@ -99,8 +102,8 @@ class ShellPathTest(unittest.TestCase):
 class CodexTest(unittest.TestCase):
     def test_rollout_gives_requests_and_first_input(self):
         rollout = [json.dumps({"type": "token_usage_record", "payload": {"usage": {"input_tokens": n}}}) for n in (30000, 31000, 33000)]
-        rollout.append(json.dumps({"type": "response_item", "payload": {"type": "additional_tools", "tools": [
-            {"type": "namespace", "name": "mcp__prevue__", "tools": [{"name": "show"}, {"name": "wait"}]}, {"name": "exec"}]}}))
+        decl = "declare const tools: { mcp__prevue__show(args: {}): Promise<CallToolResult>; mcp__prevue__wait(args: {}) }"
+        rollout.append(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call_output", "output": [{"type": "input_text", "text": decl}]}}))
         trace = {"events": [{"tool": "Mcp", "input": 'prevue/show {"target": "/r/S.kt"}', "output": "cut"}],
                  "mcp_raw": {"0": {"output": json.dumps(NEXT), "chars": 900, "images": 4}},
                  "usage": {"input_tokens": 94000, "cached_input_tokens": 60000, "output_tokens": 700}}
