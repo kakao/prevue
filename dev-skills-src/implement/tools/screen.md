@@ -24,7 +24,8 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 **바뀐 보이는 동작은 계획에 적혔든 아니든 전부 직접 확인한다.**
 
 - CLI는 그 `prevue` 명령의 응답 · 종료 코드 · PNG로 본다.
-- 뷰어는 Chrome으로 본다 — `tests/viewer/*.mjs`처럼 CDP로 몰아 스크린샷 · DOM · 진행 중인 애니메이션(`getAnimations()`) · 모션 줄이기(`Emulation.setEmulatedMedia`)를 보고, 프레임 간격은 `tools/scroll-jank.mjs --headed --trace`로 잰다. 모션은 시작 · 중간 · 끝 프레임을 찍어 본다.
+- 뷰어는 Chrome으로 본다 — `tests/viewer/*.mjs`처럼 CDP로 몰아 스크린샷 · DOM · 진행 중인 애니메이션(`getAnimations()`) · 모션 줄이기(`Emulation.setEmulatedMedia`)를 보고, 프레임 간격은 `tools/scroll-jank.mjs --headed --trace`로 잰다. 모션은 `node tools/midframe.mjs <URL>`로 시작 · 중간 · 끝 프레임을 찍어 본다.
+- 픽스처 시연 · 모션 diff는 리뷰 전에 단계마다 중간 프레임 캡처(`node tools/midframe.mjs <URL>` 또는 데몬 스트림 `--stream`)를 `.cache/`에 저장하고, 확인 기록에 경로와 본 내용을 싣는다.
 <!-- only:claude -->
 - Chrome 확장 도구(`mcp__claude-in-chrome__*`)가 있으면 그것으로 뷰어를 조작하고 봐도 된다.
 <!-- /only -->
