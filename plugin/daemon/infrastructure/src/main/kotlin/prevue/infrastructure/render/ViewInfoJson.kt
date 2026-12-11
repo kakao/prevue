@@ -3,10 +3,8 @@ package prevue.infrastructure.render
 import com.android.ide.common.rendering.api.ViewInfo
 import prevue.application.domain.model.ViewNode
 import prevue.application.lang.runCatchingCancellable
-import prevue.infrastructure.json.map
 
 internal object ViewInfoJson {
-    /** layoutlib 트리. 안드로이드 View 경계만 있고 file:line은 없다. */
     fun layoutlib(vi: ViewInfo): Map<String, Any?> = mapOf(
         "className" to (vi.className ?: ""),
         "bounds" to listOf(vi.left, vi.top, vi.right, vi.bottom),
@@ -14,7 +12,6 @@ internal object ViewInfoJson {
         "children" to vi.children.orEmpty().map { layoutlib(it) },
     )
 
-    /** D-69. [compose]의 트리를 겨냥용 노드로 편다. */
     fun nodes(compose: List<Map<String, Any?>>): List<ViewNode> = buildList {
         fun walk(list: List<*>, ancestors: List<List<Int>>) {
             for (n in list) {

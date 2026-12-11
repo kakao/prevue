@@ -5,7 +5,6 @@ import java.util.zip.ZipFile
 import prevue.application.domain.model.isUnder
 import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.json.Json
-import prevue.infrastructure.json.map
 import prevue.infrastructure.json.string
 import prevue.infrastructure.json.strings
 
@@ -88,24 +87,15 @@ internal class ClasspathSpec(
     val moduleCompileClassPaths: Map<String, List<String>> = kmp.moduleCompileClassPaths
     val argsFrom: String? = derivedFrom.takeUnless { derivation.exactArgs }
 
-    /** 이 덤프의 런타임에만 있는 외부 라이브러리의 원본. 첫 끌어낸 컴파일에서 한 번 — 데몬 시작마다 캐시를 훑지 않는다. */
     private val runtimeOnlyOriginals: List<String> by lazy { originals.forRuntimeOnly(classPath, compileClassPath, repoRoot) }
 
-    /** [compileClassPath] 뒤에 붙일 것. 자기 덤프면 비어 있다 — 그 모듈의 `compileClassPath`가 이미 정확하다. */
     val compileFill: List<String> get() = fillFrom?.runtimeOnlyOriginals.orEmpty()
 
-    /** `:core:ui` → `core/ui`. 저장소 루트 아래의 모듈 디렉터리 상대 경로. */
     val modulePath: String = project.trim(':').replace(':', '/')
 
-    /** 모듈 자기 산출물 디렉터리·jar — 컴파일의 friend path이고 `internal` 접근의 근거다. 자기 R.jar를 포함한다. */
     val ownClassPath: List<String> = derivation.compileOwnClassPath
         ?: projectClassPath.filter { p -> declaredModuleDir?.let { p.startsWith("$it/build/") } ?: p.contains("/$modulePath/build/") }
 
-    /**
-     * Gradle이 이 모듈의 Kotlin을 마지막으로 컴파일했는지 볼 표지들 — 디렉터리는 Kotlin이 컴파일마다 다시 쓰는 `META-INF/<모듈명>.kotlin_module`,
-     * jar(앱 덤프가 싣는 의존 모듈)는 자기 자신이다. 표지가 없는 디렉터리(javac · 자바 리소스)와 자기 R.jar는 뺀다 — Kotlin을 다시 컴파일하지 않고도
-     * 다시 쓰여, 섞으면 그보다 먼저 고친 소스를 Gradle이 구웠다고 잘못 본다.
-     */
     fun kotlinOutputs(): List<File> = ownClassPath.map(::File).filter { it.name != "R.jar" && it.path !in rClassJars }
 
     fun kotlinBuildMarkers(): List<File> = kotlinOutputs().mapNotNull { f ->
@@ -118,10 +108,6 @@ internal class ClasspathSpec(
 
     val repoRoot: File = File(declaredRepoRoot ?: moduleDir.absolutePath.removeSuffix("/$modulePath"))
 
-    /**
-     * Kotlin 모듈명. `internal` 멤버의 JVM 이름이 `name$moduleName`으로 맹글링되므로 Gradle과 글자까지 같아야 한다.
-     * 추측하지 않고 Gradle 산출물의 `META-INF/<이름>.kotlin_module`에서 읽는다.
-     */
     val kotlinModuleName: String by lazy {
         ownClassPath.firstNotNullOfOrNull { findKotlinModuleName(File(it)) }
             ?: error("$project 산출물에서 .kotlin_module을 찾지 못했다 — 모듈명을 정할 수 없다")
@@ -158,7 +144,6 @@ internal class ClasspathSpec(
         return null
     }
 
-    /** 소스 루트 후보. 존재하는 것만 돌려준다. flavor 소스셋은 variant 이름의 접두 조합으로 넓게 잡는다. */
     val sourceRoots: List<File>
         get() {
             kmpSourceRoots[project]?.let { roots -> return roots.map(::File).filter { it.isDirectory } }
@@ -167,10 +152,6 @@ internal class ClasspathSpec(
             return names.flatMap { n -> listOf(File(src, "$n/java"), File(src, "$n/kotlin")) }.filter { it.isDirectory }
         }
 
-    /**
-     * 이 모듈이 **직접 가진** `res` 루트들 — 이 변형이 싣는 소스 세트(main · flavor · buildType · 변형)의 것. 다른 flavor의 `res`는 이 그림과 무관하다.
-     * 덤프의 `resourceDirs` 140개는 대부분 병합 산출물과 Gradle 캐시라 낡음 · values 감시에 쓸 것이 못 된다 — 사람이 고치는 것은 여기뿐이다.
-     */
     val resourceRoots: List<File>
         get() {
             val src = File(moduleDir, "src")
@@ -178,12 +159,10 @@ internal class ClasspathSpec(
             return names.map { File(src, "$it/res") }.filter { it.isDirectory }
         }
 
-    /** 이 모듈의 매니페스트들 — 앞의 것이 이긴다(variant · flavor → main). */
     val manifests: List<File>
         get() = (linkedSetOf(variant) + variantParts(variant) + "main" + kmpAndroidSourceSets)
             .map { File(moduleDir, "src/$it/AndroidManifest.xml") }.filter { it.isFile }
 
-    /** 바뀌면 클래스패스 덤프가 낡는 파일들. 덤프 자신도 포함한다 — 다시 덤프했으면 데몬이 든 것이 옛것이다. */
     val buildFiles: List<File>
         get() = listOf(
             File(moduleDir, "build.gradle.kts"), File(moduleDir, "build.gradle"),
@@ -198,7 +177,6 @@ internal class ClasspathSpec(
     private val kmpAndroidSourceSets: List<String>
         get() = if (!isKmp) emptyList() else listOf("android" + variant.replaceFirstChar(Char::uppercase), "androidMain")
 
-    // devDebug → [dev, debug]. 정확한 flavor 분해는 Gradle만 알지만, 소스 루트를 찾는 데는 이 근사가 충분하다.
     private fun variantParts(v: String): List<String> =
         v.split(Regex("(?=[A-Z])")).filter { it.isNotEmpty() }.map { it.replaceFirstChar(Char::lowercase) }
 
@@ -236,7 +214,6 @@ internal class ClasspathSpec(
         return ClasspathSpec(file, project, variant, "", resourceApkPath, paths, derivation)
     }
 
-    /** 이 덤프의 프로젝트 의존 모듈들 — 같은 저장소 안에 산출물이 있는 것. 클래스패스 순서(소비자 먼저)대로다. */
     val projectModules: List<String>
         get() {
             val byDir = moduleDirs.entries.associate { (path, dir) -> dir to path }

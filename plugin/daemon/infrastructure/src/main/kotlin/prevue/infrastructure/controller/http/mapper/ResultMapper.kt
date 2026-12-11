@@ -9,7 +9,6 @@ import prevue.application.domain.model.SaveTiming
 import prevue.application.domain.model.Settled
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.ViewNode
 import prevue.application.domain.model.Aim
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.Numbered
