@@ -115,7 +115,7 @@ DETEKT_GROUPS = {
     "NestedBlockDepth": "metric/nested-depth", "MaxLineLength": "metric/line-length",
     "UnusedPrivateFunction": "dead/unused-private-function", "UnusedPrivateProperty": "dead/unused-private-property",
     "UnusedPrivateClass": "dead/unused-private-class", "UnusedParameter": "dead/unused-parameter",
-    "UnreachableCode": "dead/unreachable-code",
+    "UnusedImport": "dead/unused-import", "UnreachableCode": "dead/unreachable-code",
 }
 DETEKT_ADVICE = {
     "metric/long-method": "함수를 하는 일마다 나눈다",

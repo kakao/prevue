@@ -97,6 +97,8 @@ style:
     active: true
   UnusedParameter:
     active: true
+  UnusedImport:
+    active: true
   # 층 규칙(D-148 · D-150) — 모듈 방향은 Gradle 이 막고, 같은 모듈 안의 방향과 JDK 사용을 여기서 막는다.
   # 규칙 하나를 경로마다 따로 건다(`이름/갈래`, lint.py 가 layer/<갈래>로 묶는다). 폴더 사이는 허용 목록으로 쓴다 —
   # 모두 막고(forbiddenImports) 아는 것만 연다(allowedImports). 새 폴더는 열기 전까지 막힌다.
