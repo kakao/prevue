@@ -25,6 +25,7 @@ if (!viewer) { console.error('node tools/scroll-jank.mjs <URL>'); process.exit(2
 await requireDaemon(viewer);
 const index = Number(args.index || 0), size = args.size || 'original', runs = Number(args.runs || 3);
 const wheelMs = Number(args.wheel || 2500), idleMs = Number(args.idle || 1500);
+const dpr = args.dpr ? Number(args.dpr) : null;
 let browser, abort;
 try {
   browser = await openChrome({
@@ -39,6 +40,7 @@ try {
 
   await toBoard(viewer);
   await send('Page.enable');
+  if (dpr) await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: dpr, mobile: false });
   await send('Page.navigate', { url: viewer });
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
@@ -122,7 +124,8 @@ try {
     }
     console.log(JSON.stringify(row));
   }
-  console.log(JSON.stringify({ viewer, index, size, runs, wheelMs, idleMs, note: 'headless software raster' }));
+  const reportedDpr = await evaluate('window.devicePixelRatio');
+  console.log(JSON.stringify({ viewer, index, size, runs, wheelMs, idleMs, dpr: reportedDpr, note: 'headless software raster' }));
 } finally {
   try { abort?.abort(); } catch {}
   await browser?.close();

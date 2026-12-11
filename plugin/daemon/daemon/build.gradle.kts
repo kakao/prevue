@@ -171,7 +171,11 @@ tasks.register<Test>("integrationTest") {
     group = "verification"
     testClassesDirs = integrationTest.output.classesDirs
     classpath = integrationTest.runtimeClasspath
-    useJUnitPlatform()
+    useJUnitPlatform {
+        if (!providers.gradleProperty("manual").isPresent) {
+            excludeTags("manual")
+        }
+    }
     dependsOn("installPrevue")
     // layoutlib 은 JDK 21+ 로 컴파일됐다 — 데몬과 같은 JDK · JVM 옵션으로 돈다(bin/prevue 의 RUN).
     val jdk = providers.environmentVariable("PREVUE_JDK").getOrElse("/Applications/Android Studio.app/Contents/jbr/Contents/Home")

@@ -24,7 +24,7 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 **바뀐 보이는 동작은 계획에 적혔든 아니든 전부 직접 확인한다.**
 
 - CLI는 그 `prevue` 명령의 응답 · 종료 코드 · PNG로 본다.
-- 뷰어는 Chrome으로 본다 — `tests/viewer/*.mjs`처럼 CDP로 몰아 스크린샷 · DOM · 진행 중인 애니메이션(`getAnimations()`) · 모션 줄이기(`Emulation.setEmulatedMedia`)를 보고, 프레임 간격은 `tools/scroll-jank.mjs --headed --trace`로 잰다. 모션은 시작 · 중간 · 끝 프레임을 찍어 본다.
+- 뷰어는 Chrome으로 본다 — `tests/viewer/*.mjs`처럼 CDP로 몰아 스크린샷 · DOM · 진행 중인 애니메이션(`getAnimations()`) · 모션 줄이기(`Emulation.setEmulatedMedia`)를 보고, 프레임 간격은 `tools/scroll-jank.mjs --headed --trace`, 크기 조절 끌기 시차는 `tools/resize-drag-lag.mjs`, 데몬 안 N프레임 정착은 `tools/motion-probe.py`로 잰다. 계측 전에 바꾸려던 상태(그림 크기 · md5 · 트리)가 실제로 생겼는지 먼저 확인하고, 뷰어 계측 보고에는 화면 배율(`dpr`)을 싣는다. 모션은 시작 · 중간 · 끝 프레임을 찍어 본다.
 <!-- only:claude -->
 - Chrome 확장 도구(`mcp__claude-in-chrome__*`)가 있으면 그것으로 뷰어를 조작하고 봐도 된다.
 <!-- /only -->
