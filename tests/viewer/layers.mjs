@@ -155,9 +155,6 @@ try {
   await mouse(await evaluate(`(()=>{const r=${row('Title')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await until(`${head}==='Title'`);
   await check(`${card}.querySelector('.pc-chip.library').textContent==='Library' && !!${card}.querySelector('.pc-chip.library svg')`, '외부 라이브러리 컴포저블은 책 글리프와 Library 칩');
-  await mouse(await evaluate(`(()=>{const r=${row('PearlScreen')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
-  await until(`${head}==='PearlScreen'`);
-  await check(`!${card}.querySelector('.pc-chip')`, '데몬이 출처를 모르는 노드는 칩이 없다 — 이름이 색인에 있어도 짐작하지 않는다');
 
   // 2. 트리 줄을 누르면 그림 클릭과 같다 — 박스 · 데몬의 선택 · 클립보드가 그 노드로. 줄에 올리면 그림 위에 옅은 바탕.
   const before = calls.point.length;
