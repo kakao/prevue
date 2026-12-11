@@ -69,7 +69,7 @@
   transition: opacity var(--duration-medium2) var(--easing-standard); }
 #preparation[data-screen="drawn"] .prep-pill { opacity: 0; }
 #preparation .prep-clock { font: var(--type-code-small); font-variant-numeric: tabular-nums; }
-#preparation .prep-spinner { flex: none; width: 14px; height: 14px; animation: prep-spin var(--duration-long3) linear infinite; }
+#preparation .prep-spinner { flex: none; width: 14px; height: 14px; animation: prep-spin var(--duration-long3) linear infinite; animation-delay: var(--spin-offset, 0ms); }
 #preparation .prep-spinner circle { fill: none; stroke-width: 2px; stroke-linecap: round; transform-origin: center; }
 #preparation .prep-track { stroke: var(--skeleton); }
 #preparation .prep-arc { stroke: var(--on-surface-variant); stroke-dasharray: 11.781 19.635; transform: rotate(-90deg); }
@@ -83,4 +83,4 @@
 #preparation .failure-help p { font: var(--type-body-small); margin: var(--space-8) 0 0; word-break: keep-all; }
 #preparation[data-interactive="true"] { pointer-events: none; }
 body.preparing > :is(header, .rail, main, .stalebar) { opacity: 0; }
-html.preparation-cover { overflow: hidden; }
+html.preparation-cover { overflow: hidden; background: var(--surface); }

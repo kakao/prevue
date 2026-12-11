@@ -18,6 +18,14 @@ async function poll() {
     if (state.viewer) {
       const target = new URL(state.viewer);
       target.searchParams.set('phase', state.phase);
+      try {
+        window.name = JSON.stringify({
+          id,
+          headline: scene.host.querySelector('#headline')?.textContent || '',
+          detail: scene.host.querySelector('#detail')?.textContent || '',
+          now: scene.host.querySelector('#now')?.textContent || '',
+        });
+      } catch {}
       location.replace(target.href);
       return;
     }
