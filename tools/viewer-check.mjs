@@ -37,7 +37,7 @@ const runs = Number(option('--runs') ?? 1);
 const only = option('--only')?.split(',');
 if (!Number.isInteger(runs) || runs < 1) usage('--runs 는 1 이상의 정수');
 if (args.some(a => a.startsWith('--')) || args.length > 1) usage(`모르는 인자: ${args.join(' ')}`);
-const viewer = args[0];
+const viewer = args[0]?.trim() || undefined;
 if (viewer) await requireDaemon(viewer);
 
 const tests = [...DAEMONLESS, ...(viewer ? DAEMON : [])].filter(([name]) => !only || only.includes(name));
