@@ -62,6 +62,8 @@ data class Card(
 ) {
     fun fresh(boardGen: Int): Boolean = gen == boardGen && result != null
 
+    fun hasImage(boardGen: Int): Boolean = fresh(boardGen) && (result as? CardResult.Drawn)?.shot?.out?.ok == true
+
     fun writing(boardGen: Int): CompletableDeferred<CardResult>? = pending?.takeIf { pendingGen == boardGen }
 
     fun begin(boardGen: Int, f: CompletableDeferred<CardResult>): Card = copy(pendingGen = boardGen, pending = f)

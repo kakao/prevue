@@ -38,7 +38,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         val t = save?.t0 ?: monotonic.nowNs()
         val at = draw.since ?: ws.nowMs()
         val p = ws.now.sized(spec)
-        rendering(ed, p, by)
+        if (!draw.quiet) rendering(ed, p, by)
         if (!draw.keepPostures) dropPostures(ed)
         val shown = engine.show(p, ws.now.interactive)
         val out = save?.repair?.invoke(shown) ?: shown
@@ -176,7 +176,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
 
     data class Draw(
         val since: Long? = null, val keepPostures: Boolean = false, val deferMissing: Boolean = false, val attach: Boolean = false,
-        val newRound: Boolean = false,
+        val newRound: Boolean = false, val quiet: Boolean = false,
     )
 
     class SaveDraw(
