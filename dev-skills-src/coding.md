@@ -35,6 +35,16 @@ CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 
 - **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "setup --offline 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때 뷰어 브라우저 검사는 `implement` 승인 진입 조건 2에서 빠지고 그 기록이 대신한다. 다른 viewer-check가 데몬을 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
 - **CI에서 실패한 뷰어 검사는** 같은 명령으로 로컬 재현부터 한다.
 
+### 수동 계측 도구
+
+기본 테스트 실행에서는 빠지며 필요할 때 직접 돌린다. 계측 전에 바꾸려던 상태(그림 크기 · md5 · 트리)가 실제로 생겼는지 먼저 확인하고, 뷰어 계측 보고에는 화면 배율(`dpr`)을 싣는다.
+
+- 크기 조절 끌기 시차: `node tools/resize-drag-lag.mjs <URL>` (기본 `dpr=2`, `--dpr=`로 조정)
+- 스크롤 프레임 간격: `node tools/scroll-jank.mjs <URL>`
+- 터치 끌기 지연: `python3 tools/drag-lag.py <URL>`
+- 접힘 래스터 비용: `node tools/fold-raster.mjs`
+- 데몬 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
+
 ### 린트
 
 - **0 통과.**

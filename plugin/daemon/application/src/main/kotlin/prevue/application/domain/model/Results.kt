@@ -106,7 +106,7 @@ sealed interface FocusResult {
 }
 
 sealed interface TouchResult {
-    data class Settled(val result: ShowResult, val aim: Aim? = null) : TouchResult
+    data class Settled(val result: ShowResult, val aim: Aim? = null, val point: List<Int>? = null) : TouchResult
     data class Sent(val type: String, val x: Int, val y: Int, val by: String) : TouchResult
     data class Missed(val miss: Miss) : TouchResult
 }

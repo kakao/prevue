@@ -95,14 +95,16 @@ class Cli(CliCase):
 
     def test_옛_이름_health_는_알_수_없는_명령이다(self):
         p = subprocess.run([str(ROOT / "bin/prevue"), "health", self.file], capture_output=True, text=True,
-                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PATH=installed_path()))
+                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
+                                                       PATH=installed_path()))
         self.assertEqual((p.returncode, p.stdout), (2, ""))
         self.assertIn("doctor <file>", p.stderr)
         self.assertNotIn("health", p.stderr)
 
     def test_지운_resolve_는_알_수_없는_명령이다(self):
         p = subprocess.run([str(ROOT / "bin/prevue"), "resolve", self.file], capture_output=True, text=True,
-                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PATH=installed_path()))
+                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
+                                                       PATH=installed_path()))
         self.assertEqual((p.returncode, p.stdout), (2, ""))
         self.assertIn("doctor <file>", p.stderr)
         self.assertNotIn("resolve", p.stderr)
@@ -133,7 +135,7 @@ class Cli(CliCase):
         self.assertTrue(out["next"].endswith(" --lang ko"), out["next"])
 
     def test_셸의_로캘은_명령을_막지_않는다(self):
-        env = dict(os.environ, HOME=self.home, PREVUE_LANG="ko_KR.UTF-8")
+        env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_LANG="ko_KR.UTF-8")
         p = subprocess.run([str(ROOT / "bin/prevue"), "doctor", self.file], capture_output=True, text=True, env=env)
         self.assertNotIn("--lang", json.loads(p.stdout)["next"])
 

@@ -166,7 +166,8 @@ class Tabs @Inject internal constructor(
 
     private suspend fun showFocus(ed: WorkspaceEditor, b: Board, interactive: Boolean, by: String, since: Long?, index: Int = b.focus): ShowResult {
         if (interactive) ed.update { it.focusInteractive(index) }
-        val r = live.show(ed, b.cards[index].spec, by, LiveShot.Draw(since = since, attach = interactive))
+        val quiet = interactive && b.cards[index].hasImage(b.gen)
+        val r = live.show(ed, b.cards[index].spec, by, LiveShot.Draw(since = since, attach = interactive, quiet = quiet))
         if (!interactive) boards.fill(by, r.startedAtMs)
         return r
     }

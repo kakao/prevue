@@ -4,6 +4,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -242,5 +244,50 @@ class QuietFillPosturesTest {
         assertEquals(null, uc.workspace.now.postures)
         assertEquals(emptyMap<ScreenSize, String>(), uc.drawn())
         assertEquals(fold, postureAsides().size)
+    }
+
+    @Test fun `quietMs가 0이어도 저장 대기 중에는 최소 간격을 두고 다시 확인한다`() {
+        val uc = opened(quietMs = 0)
+        val asideGate = CountDownLatch(1)
+        fx.renderer.asideGate = asideGate
+        uc.pick(fold8)
+        assertTrue(fx.renderer.asideEntered.tryAcquire(5, TimeUnit.SECONDS), "옆 태스크가 시작하지 않았다")
+
+        val roundGen = uc.workspace.now.board!!.gen
+        val save1Entered = CountDownLatch(1)
+        val save1Release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val save2Release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val save1 = fx.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            uc.workspace.saving {
+                save1Entered.countDown()
+                save1Release.await()
+            }
+        }
+        asideGate.countDown()
+        fx.renderer.asideGate = null
+        assertTrue(save1Entered.await(5, TimeUnit.SECONDS), "첫 저장이 잠금을 잡지 못했다")
+
+        val save2 = fx.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            uc.workspace.saving {
+                save2Release.await()
+            }
+        }
+        try {
+            runBlocking {
+                save1Release.complete(Unit)
+                uc.quietFill.quietWaitGen.first { it == roundGen }
+                val startedNs = System.nanoTime()
+                uc.quietFill.quietWaitGen.first { it == null }
+                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNs)
+                assertTrue(elapsedMs >= 45, "최소 간격 없이 다시 확인했다 — ${elapsedMs}ms")
+            }
+        } finally {
+            save1Release.complete(Unit)
+            save2Release.complete(Unit)
+            runBlocking {
+                save1.join()
+                save2.join()
+            }
+        }
     }
 }

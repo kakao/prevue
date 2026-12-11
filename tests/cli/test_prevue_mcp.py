@@ -292,6 +292,33 @@ class PictureTest(unittest.TestCase):
         images = self.images("touch", {"x": 1, "y": 2, "project": self.dir}, response)
         self.assertEqual([item["type"] for item in images], ["image"])
 
+    def sized(self, name, width, height):
+        path = os.path.join(self.dir, name)
+        with open(path, "wb") as stream:
+            stream.write(b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big"))
+        return path
+
+    def test_a_scaled_live_image_says_its_scale_before_the_image(self):
+        response = {"ok": True, "image": self.sized("full.png", 720, 1600), "thumb": self.sized("small.png", 480, 1067),
+                    "width": 720, "height": 1600}
+        result = M.call("touch", {"x": 1, "y": 2, "project": self.dir}, run=Recorder(Ran(json.dumps(response))))
+        self.assertEqual([item["type"] for item in result["content"]], ["text", "text", "image"])
+        self.assertEqual(result["content"][1]["text"], "Inline image: 480×1067, scaled from the 720×1600 PNG. "
+                                                       "To touch a point read from it, pass its x · y with thumb.")
+        self.assertIn("scaled from the 720×1600", self.note("focus", {"index": 0, "on": True, "project": self.dir}, response)[0])
+
+    def test_an_unscaled_image_or_a_board_card_says_nothing_of_scale(self):
+        narrow = self.sized("narrow.png", 400, 800)
+        self.assertEqual(self.note("touch", {"x": 1, "y": 2, "project": self.dir},
+                                   {"image": narrow, "thumb": narrow, "width": 400, "height": 800}), [])
+        wide = {"image": self.sized("full.png", 720, 1600), "thumb": self.sized("small.png", 480, 1067), "width": 720, "height": 1600}
+        self.assertEqual(self.note("card", {"index": 0, "project": self.dir}, wide), [])
+
+    def test_thumb_goes_to_the_cli_only_with_x_and_y(self):
+        self.assertEqual(M.command("touch", {"x": 10, "y": 20, "thumb": True, "project": self.dir}),
+                         (["touch", "10", "20", "--thumb"], self.dir))
+        self.assertTrue(M.call("touch", {"at": "A.kt:1", "thumb": True, "project": self.dir})["isError"])
+
     def test_without_thumb_the_image_is_used_and_unreadable_stays_a_path(self):
         image = picture(self.dir, "full.png")
         self.assertEqual(self.images("render", {"project": self.dir}, {"image": image})[0]["type"], "image")

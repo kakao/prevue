@@ -164,8 +164,9 @@ class Boards(
         ed: WorkspaceEditor, index: Int, by: String, size: ScreenSize?, systemUi: SystemUi?, edgeToEdge: EdgeToEdge?,
     ): ShowResult {
         val b = boardWith(index)
+        val quiet = size == null && systemUi == null && edgeToEdge == null && b.cards[index].hasImage(b.gen)
         ed.update { it.focusInteractive(index, size, systemUi, edgeToEdge) }
-        return live.show(ed, b.cards[index].spec, by, LiveShot.Draw(attach = true))
+        return live.show(ed, b.cards[index].spec, by, LiveShot.Draw(attach = true, quiet = quiet))
     }
 
     private suspend fun focusOff(ed: WorkspaceEditor, index: Int, by: String): FocusResult.Off {

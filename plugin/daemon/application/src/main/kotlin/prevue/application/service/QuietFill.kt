@@ -69,7 +69,7 @@ class QuietFill(
             if (wait > 0) { waitQuiet(round, wait); continue }
             when (val s = step(round, from)) {
                 Step.Done -> return
-                Step.Later -> waitQuiet(round, quietMs)
+                Step.Later -> waitQuiet(round, maxOf(quietMs, MIN_RETRY_MS))
                 is Step.Posture -> ws.recordPosture(s.round, s.d, postureShot(s))
                 is Step.Missed -> {
                     System.err.println("[prevue] 자세 ${s.d.key} 그림을 그리지 못했다: ${s.why}")
@@ -117,6 +117,7 @@ class QuietFill(
 
     companion object {
         const val QUIET_MS = 1_000L
+        private const val MIN_RETRY_MS = 50L
         const val QUIET = "quietMs"
         const val QUIET_BY = "aside"
     }
