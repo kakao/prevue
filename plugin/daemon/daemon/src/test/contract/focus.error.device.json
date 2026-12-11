@@ -1,0 +1,11 @@
+{
+  "status": 400,
+  "schema": {
+    "error": "string",
+    "ok": "boolean"
+  },
+  "example": {
+    "ok": false,
+    "error": "java.lang.IllegalArgumentException: 기기는 s26 · s26ultra · a07 · pixel9 · pixel10xl · ip17 · ip17e · ipair · ip17pm · ip18pro · ipse3 · duo · fold8 · ultra · flip8 · pixelfold · tablet · s11ultra 중 하나 — nope"
+  }
+}

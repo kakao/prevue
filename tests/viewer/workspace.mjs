@@ -222,9 +222,11 @@ try {
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await ready();
+  await until(`!!__store.st.focus?.liveWidth && !!__store.st.focus.liveHeight`);
+  const dpRatio = await evaluate(`__store.st.focus.liveWidth/__store.st.focus.liveHeight`);
   await post("/viewer/resize", { size: "original" });
-  await until(`__store.st.focus && !__store.st.focus.size`); await ready();
-  await check(`(()=>{const shot=document.querySelector('#shot'),r=shot.getBoundingClientRect();return !__store.st.focus.size && Math.abs(r.width/r.height-shot.naturalWidth/shot.naturalHeight)<.002})()`, "크기를 바꾼 상태로 새로 열어도 원래 프리뷰의 비율 복원");
+  await untilOperable(until, `(()=>{const f=__store.st.focus,shot=document.querySelector('#shot'),r=shot.getBoundingClientRect(),want=f?.liveWidth/f?.liveHeight,near=v=>Math.abs(v-want)<.002;return !!f && !f.size && Math.abs(want-${dpRatio})>.01 && near(r.width/r.height) && near(shot.naturalWidth/shot.naturalHeight)})()`);
+  checked++; console.log(`통과 ${checked}: 크기를 바꾼 상태로 새로 열어도 원래 프리뷰의 비율 복원`);
   await exit();
   // D-155 — FQN 딥링크도 그 파일 보드 위의 한 장이다. 늘 조작이고 뒤로 버튼이 있으며, esc 가 그 파일 보드의 그 카드 자리로 돌아간다.
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });

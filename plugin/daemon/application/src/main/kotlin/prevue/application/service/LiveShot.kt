@@ -160,7 +160,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
     }
 
     suspend fun session(ed: WorkspaceEditor, t: Long, by: String): ShowResult? {
-        val p = ws.now.current ?: error("보여 주는 프리뷰가 없다")
+        val p = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다" }
         val out = engine.ensure(p, ws.now.interactive) ?: return null
         return if (out.ok) null else finish(ed, out, null, t, by)
     }

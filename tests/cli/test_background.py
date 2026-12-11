@@ -216,7 +216,7 @@ class Background(unittest.TestCase):
         r.built(":core:ui", "debug")
         r.apk(":app", "debug")
         r.apk(":wear", "debug")
-        plan = P.plan(r.root, ":core:ui", "", f, True, "/jdk\t테스트", r.projects)
+        plan = P.plan(r.root, ":core:ui", f, True, "/jdk\t테스트", r.projects)
         self.assertEqual(plan[1], 2)
         out, rc = P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home},
                            preparing=[{"command": "warmup", "elapsedSeconds": 1, "log": "x"}])
@@ -226,7 +226,7 @@ class Background(unittest.TestCase):
 
     def test_데몬이_그리는_모듈은_같은_저장소의_warmup_이_돌아도_준비_중이_아니다(self):
         dump = self.repo.dump(":core:ui", "debug")
-        out, rc = P.doctor(*P.plan(self.repo.root, ":core:ui", "", self.file, True, "/jdk\t테스트", self.repo.projects), True,
+        out, rc = P.doctor(*P.plan(self.repo.root, ":core:ui", self.file, True, "/jdk\t테스트", self.repo.projects), True,
                            "http://127.0.0.1:8800/", self.file, ":core:ui", False, "", False, {"HOME": self.home},
                            preparing=[{"command": "warmup", "elapsedSeconds": 1, "log": "x"}])
         self.assertNotIn("preparing", out["missing"])
@@ -248,7 +248,7 @@ class Background(unittest.TestCase):
         r = Repo(os.path.realpath(self.tmp.name), [":core:ui", ":app", ":legacy"])
         f = r.src(":core:ui")
         r.dump(":core:ui", "debug")
-        plan = P.plan(r.root, ":core:ui", "", f, True, "/jdk\t테스트", r.projects)
+        plan = P.plan(r.root, ":core:ui", f, True, "/jdk\t테스트", r.projects)
         self.assertEqual(P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home})[0]["missing"], ["daemon"])
         choice = P.call("warmup", file=f, choose="resourcesFrom", options=[":app", ":legacy"])
         last = {"command": "warmup", "outcome": "NeedsChoice", "log": "x", "ask": P.say("choose-app"), "nextCall": choice}
