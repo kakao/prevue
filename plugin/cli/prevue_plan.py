@@ -415,7 +415,7 @@ def pick_provider(rows, module, projects_dir):
     return "", "", left
 
 
-def plan(repo, module, variant, file, toolchain, gradle_jdk, projects):
+def plan(repo, module, file, toolchain, gradle_jdk, projects):
     """(응답, 종료 코드). 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다). Gradle 을 부르지 않는다.
 
     gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. ps 를 봐야 해서 bash 가 정해 넘긴다.
@@ -434,7 +434,6 @@ def plan(repo, module, variant, file, toolchain, gradle_jdk, projects):
     projects_dir = os.path.join(projects, repo_key(repo))
 
     # 변형은 묻지 않고 찍는다. 근거는 순서대로 —
-    #   given     --variant 로 받았다
     #   fresh     이 모듈에서 가장 최근에 컴파일된 debug 변형. 구워 둔 것을 골라야 warmup 이 몇 초로 끝난다(이슈 #3)
     #   isDefault 이 저장소의 어느 덤프가 적어 둔 빌드 파일의 isDefault
     #   rule      관찰된 이름 중 debug 계열·차원마다 플레이버 알파벳 첫째(AS 규칙). 관찰이 없으면 다른 덤프가 적어 둔 variantsKnown 에서
@@ -457,12 +456,10 @@ def plan(repo, module, variant, file, toolchain, gradle_jdk, projects):
             except Exception:
                 pass
 
-    chosen, chosen_by = variant, "given" if variant else ""
-    fresh_at = None
-    if not chosen:
-        f_name, fresh_at = pick_fresh(moddir, variants)
-        if f_name:
-            chosen, chosen_by = f_name, "fresh"
+    chosen, chosen_by = "", ""
+    f_name, fresh_at = pick_fresh(moddir, variants)
+    if f_name:
+        chosen, chosen_by = f_name, "fresh"
     if not chosen:
         chosen, chosen_by = pick(variants or known, default_hint)
     if not chosen and not variants and not known:
@@ -549,7 +546,7 @@ def plan(repo, module, variant, file, toolchain, gradle_jdk, projects):
 
 def locate_module(repo, file, for_warmup=False):
     """(모듈, None) 또는 (None, 오류 응답). 모듈은 파일이 놓인 자리다. 못 정하면 include 목록을 그대로 올려 보내고 스킬이 고른다."""
-    m = module_of(repo, file or repo) if (file or for_warmup) else None
+    m = module_of(repo, file or repo)
     if m:
         return m, None
     mods = settings_modules(repo)
@@ -557,9 +554,7 @@ def locate_module(repo, file, for_warmup=False):
         return None, with_ask({"ok": False, "need": "choose", "choose": ["module"],
                                "error": "can't decide the module — give a file path or --module", "modules": mods,
                                "nextCall": call("warmup", file=file, project=repo, choose="module", options=mods)}, [], "")
-    if file:
-        return None, {"ok": False, "error": "no build.gradle above this file — give the module with --module", "file": file, "modules": mods}
-    return None, {"ok": False, "error": "a file or --module is needed to decide the module", "modules": mods}
+    return None, {"ok": False, "error": "no build.gradle above this file — give the module with --module", "file": file, "modules": mods}
 
 
 # ── 사람에게 할 말 ───────────────────────────────────────────────────────────
@@ -1450,8 +1445,8 @@ def main(argv):
         if err:
             _emit(err, 2)
         print(m)
-    elif cmd == "plan":                      # <repo> <module> <variant> <파일> <toolchain> <gradle jdk> <projects>
-        _emit(*plan(a[0], a[1], a[2], a[3], a[4] == "true", a[5], a[6]))
+    elif cmd == "plan":
+        _emit(*plan(a[0], a[1], a[2], a[3] == "true", a[4], a[5]))
     elif cmd == "doctor":
         try:
             out = json.loads(a[0])

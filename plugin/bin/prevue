@@ -536,8 +536,8 @@ dump_out() {  # <repo> <module> <variant> — 덤프 JSON은 저장소 밖에 �
 }
 
 # 종료 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다)
-plan_json() {  # <파일|""> <variant|""> <projdir|""> [module]
-  local file="$1" variant="$2" proj="$3" repo module="${4:-}" toolchain=true
+plan_json() {
+  local file="$1" proj="$2" repo module="${3:-}" toolchain=true
   repo="$(repo_root "${proj:-${file:-$PWD}}")" || {
     echo "{\"ok\":false,\"error\":\"$NO_GRADLEW\"}"; return 2; }
   if [ -n "$module" ]; then
@@ -547,14 +547,14 @@ plan_json() {  # <파일|""> <variant|""> <projdir|""> [module]
   fi
   # build/ 가 비어도 받아 둔 렌더러·컴파일러가 있으면 있는 것이다 — 이 버전의 jar 는 start 가 굽는다(판올림 뒤 한 번, 승인 없음).
   baked || shared_toolchain || toolchain=false
-  python3 "$PLAN_PY" plan "$repo" "$module" "$variant" "$file" "$toolchain" \
+  python3 "$PLAN_PY" plan "$repo" "$module" "$file" "$toolchain" \
     "$(gradle_jdk_pick "$repo" "$(module_dir "$repo" "$module")")" "$HOME/.prevue/projects"
 }
 
 # 종료 0 준비됨(데몬까지) · 1 빠진 것 있음 · 2 고를 것이 남았다
 doctor_json() {  # <파일>
   local file="$1" plan rc r key seat mod alive=false viewer="" dst=""
-  plan="$(plan_json "$file" "" "")"; rc=$?
+  plan="$(plan_json "$file" "")"; rc=$?
   local blocked=false
   if r="$(repo_root "$file" 2>/dev/null)"; then
     key="$(repo_key "$r")"
@@ -822,7 +822,7 @@ case "$cmd" in
     # 리소스를 빌릴 앱을 이미 알면(doctor 가 관찰로 골라 next 에 붙였거나 사람이 줬다) 그 덤프까지 Gradle 한 번에 뜬다 —
     # 이 모듈의 태스크는 앱 덤프의 부분집합이라 고정비(기동 · 설정 · 그래프)만 한 번 빠진다. 합칠지는 plan 이 가른다(combine_provider).
     PLAN=""; GJ=""
-    if [ -z "$VARIANT" ]; then PLAN="$(plan_json "$FILE" "" "$PROJ" "$MODULE")"
+    if [ -z "$VARIANT" ]; then PLAN="$(plan_json "$FILE" "$PROJ" "$MODULE")"
     else GJ="$(gradle_jdk_pick "$ROOTDIR" "$(module_dir "$ROOTDIR" "$MODULE")")"
     fi
     TARGET="$(python3 "$PLAN_PY" warmup-target "$ROOTDIR" "$MODULE" "$VARIANT" "$RESFROM" "$PLAN" "$GJ")" \
