@@ -1,15 +1,12 @@
-// 크기 조절 손잡이 끌기의 손 대비 그림 시차를 잰다 — 합성 포인터 끌기 중 /viewer/resize 요청 시각과
-// #shot 비율(naturalWidth / naturalHeight)이 요청 비율에 닿는 시각의 차(중앙값 · p95 · 최대)를 낸다.
-//
-//   node tools/resize-drag-lag.mjs <전용 프리뷰 서버 URL> [--index=0] [--size=360x780] [--dpr=2] [--steps=12] [--interval=16] [--dx=-5] [--dy=0] [--runs=3] [--headed]
-//
-// 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 이어야 한다(python3 tools/viewer-up.py).
 import { requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
 import { openChrome, pause } from '../tests/viewer/browser.mjs';
 
 const viewer = process.argv[2];
 const args = Object.fromEntries(process.argv.slice(3).map(a => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; }));
-if (!viewer) { console.error('node tools/resize-drag-lag.mjs <URL>'); process.exit(2); }
+if (!viewer || viewer === '--help' || args.help) {
+  console.error('node tools/resize-drag-lag.mjs <URL> [--index=0] [--size=360x780] [--dpr=2] [--steps=12] [--interval=16] [--dx=-5] [--dy=0] [--runs=3] [--headed]');
+  process.exit(2);
+}
 await requireDaemon(viewer);
 
 const index = Number(args.index || 0);
@@ -66,7 +63,6 @@ try {
   );
 
   const allLags = [];
-  const runRows = [];
 
   for (let run = 0; run < runs; run++) {
     await post('/focus', { index, interactive: true, size: baseSize });
@@ -176,7 +172,6 @@ try {
       lag: stats(lags),
       settleMs,
     };
-    runRows.push(row);
     console.log(JSON.stringify(row));
   }
 
