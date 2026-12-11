@@ -84,7 +84,22 @@ try {
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   });
   const { prerendered } = await import(pathToFileURL(join(server, 'prerender.mjs')).href);
-  const shells = prerendered();
+  const { prepHtml, ...shells } = prerendered();
+  await build({
+    configFile: false,
+    root: source,
+    publicDir: false,
+    logLevel: 'warn',
+    build: {
+      outDir: server,
+      emptyOutDir: false,
+      target: 'es2022',
+      minify: true,
+      lib: { entry: join(source, 'src/preparation/bootstrap.ts'), formats: ['iife'], name: 'PrevuePrepBoot', fileName: () => 'prep-boot.js' },
+    },
+    define: { __PREP_HTML__: JSON.stringify(prepHtml) },
+  });
+  shells.prepare = `<script>${(await readFile(join(server, 'prep-boot.js'), 'utf8')).trim()}</script>`;
   const built = new Set(await files(temporary));
   for (const name of await files(join(source, 'static'))) {
     if (built.has(name)) throw Error(`빌드 출력과 정적 파일의 이름이 겹친다: ${name}`);
