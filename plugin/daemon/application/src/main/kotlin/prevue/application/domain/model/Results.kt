@@ -140,7 +140,7 @@ sealed interface FocusResult {
 
 /** FR-14. 정착까지 기다렸으면 그 한 장, 아니면(뷰어) 넣기만 했다 — 그림은 MJPEG로 간다. `--at`이면 겨냥한 노드([aim])를 싣는다. */
 sealed interface TouchResult {
-    data class Settled(val result: ShowResult, val aim: Aim? = null) : TouchResult
+    data class Settled(val result: ShowResult, val aim: Aim? = null, val point: List<Int>? = null) : TouchResult
     data class Sent(val type: String, val x: Int, val y: Int, val by: String) : TouchResult
     /** D-69. 겨냥이 갈려 누르지 않았다. */
     data class Missed(val miss: Miss) : TouchResult

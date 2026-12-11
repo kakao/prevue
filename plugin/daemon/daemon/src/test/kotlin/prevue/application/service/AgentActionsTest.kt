@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Semantics
@@ -19,7 +20,9 @@ import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.TouchResult
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.Scrolling
+import prevue.application.port.Frame
 import prevue.daemon.fake.TestGraph
+import prevue.daemon.fake.screen
 
 /** D-69 · D-76. 에이전트 조작 — touch --at · type 은 겨냥한 대로 넣고 갈리면 넣지 않는다. scroll 은 겨냥 없이 화면 수만큼 굴린다. */
 class AgentActionsTest {
@@ -72,6 +75,21 @@ class AgentActionsTest {
         assertTrue((r as TouchResult.Missed).miss is Miss.OffScreen)
         assertTrue(fx.renderer.touches.isEmpty())
         assertTrue((runBlocking { uc.live.touchAt("Card.kt:99", "tap", "test", settle = true) } as TouchResult.Missed).miss is Miss.Missing)
+    }
+
+    @Test fun `thumb 좌표는 지금 화면 폭으로 원본 좌표로 바꿔 누르고 누른 자리를 싣는다`() {
+        val uc = opened()
+        scrollable(listOf(node("Button", 10, 300)))
+        fx.renderer.frames.add(Frame(true, false, Bitmap(960, 4, IntArray(960 * 4)), 0, 0, 0))
+        runBlocking { uc.live.touch("tap", 1, 1, "test", settle = false) }
+        val until = System.nanoTime() + 5_000_000_000
+        while (uc.screen.value?.image?.width != 960 && System.nanoTime() < until) Thread.sleep(10)
+        fx.renderer.touches.clear()
+        val r = runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true, thumb = true) }
+        assertEquals(listOf(Triple("tap", 200, 102)), fx.renderer.touches)
+        assertEquals(listOf(200, 102), (r as TouchResult.Settled).point)
+        runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true) }
+        assertEquals(Triple("tap", 100, 51), fx.renderer.touches.last(), "thumb 이 아니면 그대로 누른다")
     }
 
     // FR-14. 뷰어는 그림을 프레임 스트림으로 받는다 — 정착을 기다리면 손이 굳고, Touched 가 Presenter 를 깨운다.

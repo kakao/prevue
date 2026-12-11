@@ -1245,19 +1245,20 @@ except OSError:
     post /render "{\"fresh\":$FRESH,\"at\":$AT,\"by\":\"${PREVUE_BY:-cli}\"}" ;;
   touch)
     # 좌표(PNG px) 또는 --at <파일>:<라인>[#N] — 겨냥은 데몬이 지금 화면의 트리에서 한다(D-69)
-    TYPE=tap; SETTLE=true; AT=""; XY=()
+    TYPE=tap; SETTLE=true; AT=""; XY=(); THUMB=false
     while [ $# -gt 0 ]; do case "$1" in
       --no-settle) SETTLE=false; shift;;
+      --thumb) THUMB=true; shift;;
       --at) [ $# -ge 2 ] || usage; AT="$2"; shift 2;;
       tap|press|drag|release|long) TYPE="$1"; shift;;
       *) XY+=("$1"); shift;;
     esac; done
     if [ -n "$AT" ]; then
-      [ ${#XY[@]} -eq 0 ] || usage
+      [ ${#XY[@]} -eq 0 ] && [ "$THUMB" = false ] || usage
       post /touch "{\"at\":$(jstr "$AT"),\"type\":\"$TYPE\",\"settle\":$SETTLE,\"by\":\"${PREVUE_BY:-cli}\"}" 2
     else
       [ ${#XY[@]} -eq 2 ] || usage
-      post /touch "{\"x\":${XY[0]},\"y\":${XY[1]},\"type\":\"$TYPE\",\"settle\":$SETTLE,\"by\":\"${PREVUE_BY:-cli}\"}"
+      post /touch "{\"x\":${XY[0]},\"y\":${XY[1]},\"thumb\":$THUMB,\"type\":\"$TYPE\",\"settle\":$SETTLE,\"by\":\"${PREVUE_BY:-cli}\"}"
     fi ;;
   scroll)
     # 겨냥 없이 화면 수만큼 굴린다(D-76) — --at 은 굴릴 컨테이너를 고르기만 한다. --until 이면 양은 상한이고 대상이 다 보이면 멈춘다(D-80)

@@ -32,6 +32,7 @@ import prevue.application.domain.rule.ScrollReport
 import prevue.application.domain.rule.ScrollUntil
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.rule.SessionResize
+import prevue.application.domain.rule.Thumbnails
 import prevue.application.port.LiveSession
 import prevue.application.port.SourceFileRepository
 
@@ -50,10 +51,11 @@ class Live(
 
     suspend fun watch(on: Boolean) = engine.watch(on)
 
-    suspend fun touch(type: String, x: Int, y: Int, by: String, settle: Boolean): TouchResult = ws.exclusive { ed ->
+    suspend fun touch(type: String, x: Int, y: Int, by: String, settle: Boolean, thumb: Boolean = false): TouchResult = ws.exclusive { ed ->
         val t = monotonic.nowNs()
         live.session(ed, t, by)?.let { return@exclusive TouchResult.Settled(it) }
-        press(ed, Press(type, x, y, by, settle, t), aim = null)
+        val width = if (thumb) engine.screen.value?.image?.width ?: 0 else 0
+        press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, t), aim = null)
     }
 
     suspend fun touchAt(at: String, type: String, by: String, settle: Boolean): TouchResult = ws.exclusive { ed ->
@@ -73,7 +75,7 @@ class Live(
     private suspend fun press(ed: WorkspaceEditor, p: Press, aim: Aim?): TouchResult {
         val seq = engine.touch(p.type, p.x, p.y)
         if (!p.settle) return TouchResult.Sent(p.type, p.x, p.y, p.by).also { ws.emit(WorkspaceEvent.Touched(p.type, p.by)) }
-        return TouchResult.Settled(live.settled(ed, engine.settled(seq), p.t, p.by), aim)
+        return TouchResult.Settled(live.settled(ed, engine.settled(seq), p.t, p.by), aim, listOf(p.x, p.y).takeIf { aim == null })
     }
 
     suspend fun type(text: String, by: String): TypeResult = ws.exclusive { ed ->

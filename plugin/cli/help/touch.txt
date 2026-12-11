@@ -1,5 +1,5 @@
 prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle]
-prevue touch <x> <y> [tap|press|drag|release|long] [--no-settle]
+prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle]
 
 Sends a touch to the interactive card (prevue focus <index> --on). By default it waits for animations to settle and returns the PNG.
 --no-settle sends it and returns right away. settled false in the response means it didn't stop within 3 seconds (an endless animation), and the image is of that moment.
@@ -10,7 +10,8 @@ Sends a touch to the interactive card (prevue focus <index> --on). By default it
   The list index counts every item, headers (item { }) included — take N from matches, don't count items on screen yourself
   If that line has several nodes on screen (the same line for every list item), it doesn't press and exits 2 · need:"choose" — run it again with a matches entry's at
   If it isn't on screen now, it doesn't press and exits 1 — scroll it into view with prevue scroll and run it again
-<x> <y> are PNG pixel coordinates.
+<x> <y> are PNG pixel coordinates. With --thumb they are read from thumb (the image at most 480 px wide) — the daemon scales them to the PNG.
+  The response's point is the PNG pixel it pressed.
 
 long is a long press — holds for the long-press time (a little over 0.5 seconds) and releases. press → release doesn't make a long press.
 Send a swipe · fling as press → several drags → release — a single drag can't pass the touch slop.

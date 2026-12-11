@@ -188,7 +188,7 @@ public class CliEndpoint @Inject internal constructor(
         val by = b.string("by") ?: "viewer"
         val settle = b["settle"] != false
         val r = b.string("at")?.let { live.touchAt(it, type, by, settle) }
-            ?: live.touch(type, (b["x"] as Number).toInt(), (b["y"] as Number).toInt(), by, settle)
+            ?: live.touch(type, (b["x"] as Number).toInt(), (b["y"] as Number).toInt(), by, settle, thumb = b["thumb"] == true)
         ex.json(touchCode(r), r.toJson())
     }
 

@@ -22,6 +22,7 @@ GRACE_SECONDS = 3
 STDERR_TAIL = 4000
 OUTPUT_LIMIT = 60000
 IMAGES = {"show": 2, "start": 2, "wait": 1}
+LIVE = ("touch", "scroll", "type", "render", "focus")
 FQN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+(#[0-9]+)?")
 LANG = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
 PARAM_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -94,10 +95,10 @@ TOOLS = [
           "orientation": {"type": "string", "enum": ["portrait", "landscape-left", "landscape-right"]},
           "systemUi": {"type": "string", "enum": ["annotated", "on", "off"]},
           "edgeToEdge": {"type": "string", "enum": ["auto", "on"]}, "project": PROJECT}, ["index"]),
-    tool("touch", "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels. The settled image comes "
-         "inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again "
+    tool("touch", "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels (with thumb, read from the inline "
+         "image; point is the PNG pixel pressed). The settled image comes inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again "
          "with a matches entry's at. exitCode 1 with at means it isn't on screen: scroll first.",
-         {"at": AT, "x": {"type": "number"}, "y": {"type": "number"},
+         {"at": AT, "x": {"type": "number"}, "y": {"type": "number"}, "thumb": {"type": "boolean", "description": "x · y are read from the inline image."},
           "action": {"type": "string", "enum": ["tap", "press", "drag", "release", "long"]}, "noSettle": SWITCH, "project": PROJECT}),
     tool("scroll", "Scroll the interactive card by screens (default 1, negative is up · left). until stops when that target is fully "
          "visible. The settled image comes inline; settled:false means it didn't stop in 3 seconds.",
@@ -213,6 +214,8 @@ def command(name, arguments):
             raise Refused("on and off can't both be set")
     if name == "touch" and ("at" in args) == ("x" in args and "y" in args) or ("x" in args) != ("y" in args):
         raise Refused("touch takes at, or x and y")
+    if name == "touch" and args.get("thumb") and "at" in args:
+        raise Refused("thumb goes with x and y, not at")
     project = args.get("project")
     if project is not None and not os.path.isdir(project):
         raise Refused("project must be the absolute path of an existing directory")
@@ -339,6 +342,28 @@ def left_out(name, response):
         ", ".join(str(index) for index, _ in shown), ", ".join(str(index) for index, _ in rest))
 
 
+def png_size(path):
+    try:
+        with open(path, "rb") as stream:
+            head = stream.read(24)
+    except (OSError, TypeError):
+        return None
+    if not head.startswith(b"\x89PNG") or len(head) < 24:
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def scale_note(name, response, shown):
+    if name not in LIVE or len(shown) != 1 or shown[0] == response.get("image"):
+        return None
+    small = png_size(shown[0])
+    size = (response.get("width"), response.get("height"))
+    big = size if all(isinstance(v, int) for v in size) else png_size(response.get("image"))
+    if not small or not big or small[0] >= big[0]:
+        return None
+    return "Inline image: {}×{}, scaled from the {}×{} PNG. To touch a point read from it, pass its x · y with thumb.".format(*small, *big)
+
+
 def image(path):
     try:
         with open(path, "rb") as stream:
@@ -392,7 +417,11 @@ def call(name, arguments, run=execute, track=None):
     note = left_out(name, response)
     if note:
         result["content"].append({"type": "text", "text": note})
-    for path in pictures(name, response):
+    shown = pictures(name, response)
+    scale = scale_note(name, response, shown)
+    if scale:
+        result["content"].append({"type": "text", "text": scale})
+    for path in shown:
         result["content"].append(image(path) or {"type": "text", "text": f"image not readable: {path}"})
     return result
 
