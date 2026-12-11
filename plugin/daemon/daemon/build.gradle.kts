@@ -171,7 +171,11 @@ tasks.register<Test>("integrationTest") {
     group = "verification"
     testClassesDirs = integrationTest.output.classesDirs
     classpath = integrationTest.runtimeClasspath
-    useJUnitPlatform()
+    useJUnitPlatform {
+        if (!providers.gradleProperty("manual").isPresent) {
+            excludeTags("manual")
+        }
+    }
     dependsOn("installPrevue")
     val jdkFind = rootDir.resolve("../cli/jdk_find.py").canonicalPath
     val jdkFound = providers.exec { commandLine("python3", jdkFind) }.standardOutput.asText
