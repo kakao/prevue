@@ -135,8 +135,8 @@ class Repo:
             json.dump(d, f)
         return path
 
-    def plan(self, module, file="", variant="", toolchain=True):
-        return P.plan(self.root, module, variant, file, toolchain, GJ, self.projects)
+    def plan(self, module, file="", toolchain=True):
+        return P.plan(self.root, module, file, toolchain, GJ, self.projects)
 
 
 class Case(unittest.TestCase):
@@ -350,7 +350,7 @@ class DumpValidity(Case):
         P.stamp_build_files(p, r.root)
         with open(os.path.join(r.root, "settings.gradle.kts"), "a") as f:
             f.write("// 개명\n")
-        out, rc = r.plan(":app", variant="debug")
+        out, rc = r.plan(":app")
         self.assertEqual(rc, 1)
         self.assertIsNone(out["classpath"])
         self.assertEqual(out["dumpOutdated"], p)

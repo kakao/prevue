@@ -38,7 +38,6 @@ Preparation and the daemon
   start --classpath <json>   starts the daemon — show starts it itself; run start only when a next carries it as is
   setup | warmup             downloads the toolchain · takes the target repository's classpath dump (Gradle once). Needs the user's approval.
                              --background answers Started right away; show waits for it
-  resolve <file>             doctor's verdict without checking whether the daemon is alive
   status · log [lines] · paths · stop [--mine|--all]
 
 Kinds of failure (failure values) and what to do: prevue failures --help

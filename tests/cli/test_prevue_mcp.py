@@ -50,7 +50,7 @@ def picture(folder, name):
 
 
 class ToolListTest(unittest.TestCase):
-    def test_every_command_but_paths_and_resolve_plus_help(self):
+    def test_every_command_but_paths_plus_help(self):
         names = [tool["name"] for tool in M.TOOLS]
         self.assertEqual(len(names), 22)
         self.assertEqual(set(names), COMMANDS | {"help"})
@@ -162,7 +162,6 @@ class NextCallTest(unittest.TestCase):
             ("scroll", {"amount": 11, "project": self.tmp}),
             ("start", {"classpath": file, "fg": True}),
             ("paths", {}),
-            ("resolve", {"file": file}),
         ]
         for name, arguments in refused:
             with self.subTest(name=name, arguments=arguments):
