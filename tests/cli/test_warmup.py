@@ -91,8 +91,9 @@ class Warmup(unittest.TestCase):
     def warmup(self, r, *args, fail_both=False, no_perl=False, old_date=False, no_classpath=False, file=None, cwd=None, kmp=None,
                extra_env=None):
         env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX")}
+        env.update(HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), FAKE_LOG=self.log,
+                   FAKE_APKS=json.dumps({":app": self.apk}), FAKE_KMP=json.dumps(kmp or {}))
         env.update(extra_env or {})
-        env.update(HOME=self.home, FAKE_LOG=self.log, FAKE_APKS=json.dumps({":app": self.apk}), FAKE_KMP=json.dumps(kmp or {}))
         if fail_both:
             env["FAKE_FAIL_BOTH"] = "1"
         if no_classpath:
@@ -262,7 +263,8 @@ class Warmup(unittest.TestCase):
                "GRADLE_USER_HOME": os.path.join(self.tmp.name, "gradle-home"), "PREVUE_JDK": jdk21}
         first = subprocess.run([PREVUE, "warmup", r.src(":core:ui")], capture_output=True, text=True, timeout=60,
                                env=dict({k: v for k, v in os.environ.items() if k not in ("JAVA_HOME",) and not k.startswith("CODEX")},
-                                        HOME=self.home, FAKE_LOG=self.log, FAKE_APKS=json.dumps({":app": self.apk}), **env))
+                                        HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
+                                        FAKE_LOG=self.log, FAKE_APKS=json.dumps({":app": self.apk}), **env))
         self.assertNotEqual(first.returncode, 0)
         self.assertIn("the next warmup picks a JDK of another version", first.stderr)
         code, out = self.warmup(r, extra_env=dict(env, JAVA_HOME=jbr))
@@ -466,7 +468,7 @@ class NotGradle(unittest.TestCase):
             open(os.path.join(t, "module.yaml"), "w").close()
             kt = os.path.join(t, "Main.kt")
             open(kt, "w").close()
-            env = dict(os.environ, HOME=t)
+            env = dict(os.environ, HOME=t, PREVUE_HOME=os.path.join(t, ".prevue"))
             w = subprocess.run([PREVUE, "warmup", kt], capture_output=True, text=True, env=env, timeout=60)
             self.assertEqual(w.returncode, 2, w.stdout + w.stderr)
             h = subprocess.run([PREVUE, "doctor", kt], capture_output=True, text=True, env=env, timeout=60)
