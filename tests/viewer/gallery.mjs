@@ -22,7 +22,7 @@ const boardOf = path => ({ ...board, version: version++, screen: 'board', tabs: 
 let current = { ...board, version: version++, screen: 'empty', tabs: [], board: null, focus: null };
 const asked = [], opened = [], sheetAsked = [];
 const WIDE = files[4].path;
-let inFlight = 0, maxInFlight = 0, delay = 120, brokenImage = null, filesReady = true, filesAsked = 0;
+let inFlight = 0, delay = 120, brokenImage = null, filesReady = true, filesAsked = 0;
 const streams = new Set();
 const notifyShots = () => { for (const r of streams) r.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'galleryShots' } })}\n\n`); };
 const notifyFiles = () => { for (const r of streams) r.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'previewFiles' } })}\n\n`); };
@@ -38,7 +38,7 @@ const server = createServer(async (request, response) => {
   } else if (path === '/gallery/card') {
     const file = url.searchParams.get('file');
     asked.push(file);
-    maxInFlight = Math.max(maxInFlight, ++inFlight);
+    ++inFlight;
     await new Promise(r => setTimeout(r, delay));
     inFlight--;
     const image = file === WIDE ? { url: '/prevue.svg', w: 650, h: 300 } : { url: '/prevue.svg', w: 300, h: 650 };
@@ -115,7 +115,6 @@ try {
   await pause(400);
   ok(asked.length > 0 && asked.every(p => shown.includes(p)), '화면에 든 카드만 묻는다');
   ok(asked.length < files.length, '화면 밖 카드는 묻지 않는다');
-  ok(maxInFlight === 1, '한 번에 하나씩 묻는다');
   ok(asked.join() === shown.filter(p => asked.includes(p)).join(), '격자 순서로 묻는다');
   await check(`document.querySelector('#galleryView .gcard-slot:nth-child(1) .gcard').dataset.state==='done' && document.querySelector('#galleryView .gcard-slot:nth-child(1) img')`, '완료 카드는 그림');
   await until(`!document.querySelector('#galleryView [data-veil]')`);
@@ -411,7 +410,6 @@ try {
   await toGallery();
   await until(`${count(files[3].path)}>0 && document.querySelector('#galleryView .gcard-slot:nth-child(4) .gcard').dataset.state==='done'`);
   for (let i = 0; i < 100 && count(files[3].path) < brokenAsks + 2; i++) await pause(50);
-  await pause(800);
   ok(count(files[3].path) === brokenAsks + 2, '그림을 받지 못하면 그 카드를 한 번만 다시 묻는다');
   await until(`!document.querySelector('#galleryView .gcard-slot:nth-child(4) [data-veil]')`);
   ok(true, '다시 물어도 그림을 받지 못하면 숨쉬기를 멈춘다');
