@@ -62,7 +62,7 @@ class Tabs @Inject internal constructor(
 
     suspend fun closeTab(target: String, by: String): CloseResult = ws.exclusive { ed ->
         val key = if (isPath(target)) keyOf(target) else fqnFile(target)?.canonicalPath ?: target
-        val tab = find(key) ?: error("열린 탭이 아니다: $target")
+        val tab = requireNotNull(find(key)) { "열린 탭이 아니다: $target" }
         val next = if (key == ws.now.activeTab) TabPolicy.next(ws.now.tabs, key) else null
         drop(ed, tab)
         next?.let { activateOrVacant(ed, it.key, by) }
@@ -70,7 +70,7 @@ class Tabs @Inject internal constructor(
     }
 
     suspend fun showPreview(by: String): ShowResult = ws.exclusive { ed ->
-        live.show(ed, ws.now.current ?: error("보여 주는 프리뷰가 없다 — 먼저 show"), by)
+        live.show(ed, requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }, by)
     }
 
     suspend fun trackFiles(created: List<File>, deleted: List<File>, by: String = "watch"): Unit = ws.exclusive { ed ->

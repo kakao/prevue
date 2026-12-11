@@ -31,22 +31,22 @@ class CliEndpointTest {
 
     @AfterAll fun down() { runBlocking { server.stop() }; fx.close() }
 
-    @Test fun `빠진 인자는 500으로 무엇이 필요한지 답한다`() {
+    @Test fun `빠진 인자는 400으로 무엇이 필요한지 답한다`() {
         fun error(path: String, body: Map<String, Any?>): Pair<Int, String> =
             request("POST", path, body).let { (code, json) -> code to (json as Map<*, *>)["error"].toString() }
         val f = fx.file.path
-        assertEquals(500 to "java.lang.IllegalStateException: target(파일 경로 또는 FQN)이 필요하다", error("/show", emptyMap()))
-        assertEquals(500 to "java.lang.IllegalStateException: target(파일 경로 또는 FQN)이 필요하다", error("/close", mapOf("fqn" to "demo.X")))
-        assertEquals(500 to "java.lang.IllegalStateException: file(풀패스)이 필요하다", error("/selection", mapOf("file" to " ", "line" to 3)))
-        assertEquals(500 to "java.lang.IllegalStateException: line이 필요하다", error("/selection", mapOf("file" to f, "line" to 0)))
-        assertEquals(500 to "java.lang.IllegalStateException: file 또는 of가 필요하다", error("/previews", emptyMap()))
+        assertEquals(400 to "java.lang.IllegalArgumentException: target(파일 경로 또는 FQN)이 필요하다", error("/show", emptyMap()))
+        assertEquals(400 to "java.lang.IllegalArgumentException: target(파일 경로 또는 FQN)이 필요하다", error("/close", mapOf("fqn" to "demo.X")))
+        assertEquals(400 to "java.lang.IllegalArgumentException: file(풀패스)이 필요하다", error("/selection", mapOf("file" to " ", "line" to 3)))
+        assertEquals(400 to "java.lang.IllegalArgumentException: line이 필요하다", error("/selection", mapOf("file" to f, "line" to 0)))
+        assertEquals(400 to "java.lang.IllegalArgumentException: file 또는 of가 필요하다", error("/previews", emptyMap()))
     }
 
-    @Test fun `focus 를 끄면서 크기나 시스템 UI를 주면 500으로 --on과 함께 주라고 답한다`() {
+    @Test fun `focus 를 끄면서 크기나 시스템 UI를 주면 400으로 --on과 함께 주라고 답한다`() {
         val sized = request("POST", "/focus", mapOf("index" to 0, "interactive" to false, "size" to "320x640"))
         val bars = request("POST", "/focus", mapOf("index" to 0, "interactive" to false, "systemUi" to "off"))
         for ((code, json) in listOf(sized, bars)) {
-            assertEquals(500, code)
+            assertEquals(400, code)
             assertTrue((json as Map<*, *>)["error"].toString().contains("--on과 함께"))
         }
     }

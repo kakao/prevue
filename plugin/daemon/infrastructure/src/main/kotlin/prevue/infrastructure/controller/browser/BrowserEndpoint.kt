@@ -14,6 +14,8 @@ import prevue.infrastructure.controller.http.mapper.toSystemUi
 import prevue.infrastructure.json.string
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.body
+import prevue.infrastructure.controller.http.float
+import prevue.infrastructure.controller.http.int
 import prevue.infrastructure.controller.http.json
 
 @SingleIn(AppScope::class)
@@ -127,19 +129,19 @@ public class BrowserEndpoint @Inject internal constructor(
         "touch" to { b -> input.touch(b.string("type") ?: "tap", b.int("x"), b.int("y")) },
         "wheel" to { b -> input.wheel(b.int("x"), b.int("y"), b.float("dx"), b.float("dy")) },
         "cancel" to { _ -> pointing.cancelChoice() },
-        "resize" to { b -> input.resize(b.toScreenSize() ?: error("size나 device가 필요하다")) },
-        "systemUi" to { b -> input.systemUi(b.toSystemUi() ?: error("systemUi가 필요하다")) },
-        "tab" to { b -> tabs.switchTab(b.string("key") ?: error("key가 필요하다")) },
-        "close" to { b -> tabs.closeTab(b.string("key") ?: error("key가 필요하다")) },
+        "resize" to { b -> input.resize(requireNotNull(b.toScreenSize()) { "size나 device가 필요하다" }) },
+        "systemUi" to { b -> input.systemUi(requireNotNull(b.toSystemUi()) { "systemUi가 필요하다" }) },
+        "tab" to { b -> tabs.switchTab(requireNotNull(b.string("key")) { "key가 필요하다" }) },
+        "close" to { b -> tabs.closeTab(requireNotNull(b.string("key")) { "key가 필요하다" }) },
     )
 
     private suspend fun answer(ex: HttpExchange, intent: String, b: Map<String, Any?>) {
         when (intent) {
             "point" -> ex.json(200, pointing.point(
-                b.string("fileName") ?: error("fileName이 필요하다"), (b["line"] as? Number)?.toInt() ?: error("line이 필요하다"), b.toPointed(),
+                requireNotNull(b.string("fileName")) { "fileName이 필요하다" }, b.int("line"), b.toPointed(),
             ).toJson())
-            "choose" -> ex.json(200, pointing.choose(b.string("path") ?: error("path가 필요하다")).toJson())
-            "open" -> ex.json(200, tabs.open(b.string("file") ?: error("file(풀패스)이 필요하다"), b.string("fn")?.takeIf { it.isNotEmpty() }).toJson())
+            "choose" -> ex.json(200, pointing.choose(requireNotNull(b.string("path")) { "path가 필요하다" }).toJson())
+            "open" -> ex.json(200, tabs.open(requireNotNull(b.string("file")) { "file(풀패스)이 필요하다" }, b.string("fn")?.takeIf { it.isNotEmpty() }).toJson())
             "reveal" -> revealRepo(ex)
             "catchup" -> ex.json(200, mapOf("ok" to true, "treeUrl" to pointing.catchUp()))
             else -> ex.json(404, mapOf("ok" to false, "error" to "no intent $intent"))
@@ -150,9 +152,6 @@ public class BrowserEndpoint @Inject internal constructor(
         val r = reveal
         if (r == null) ex.json(404, mapOf("ok" to false, "error" to "열 수 없다")) else { r(); ex.json(200, ACCEPTED) }
     }
-
-    private fun Map<String, Any?>.int(key: String) = (this[key] as Number).toInt()
-    private fun Map<String, Any?>.float(key: String) = (this[key] as Number).toFloat()
 
     private companion object {
         val ACCEPTED = mapOf("ok" to true)
