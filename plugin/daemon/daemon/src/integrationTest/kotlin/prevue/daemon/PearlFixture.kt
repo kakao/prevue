@@ -43,7 +43,6 @@ object PearlFixture {
     val objectProvider: File get() = kotlin("feature/pearl", "ObjectProviderPreviews.kt")
     /** companion object 제공자(값 셋)와 기본값 생성자 인자 제공자(값 둘) — 카드 다섯. */
     val companionProvider: File get() = kotlin("feature/pearl", "CompanionProviderPreviews.kt")
-    val systemUi: File get() = kotlin("feature/pearl", "SystemUiPreviews.kt")
     val strings: File get() = File(main("feature/pearl"), "res/values/strings.xml")
     /** [board]의 카드 수. 멀티 프리뷰 · `@PreviewParameter` 펼치기가 줄면 여기서 잡힌다. */
     const val BOARD_CARDS = 30

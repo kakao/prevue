@@ -152,13 +152,14 @@ class RenderIntegrationTest {
         awaitDirectEngine()
         val phone = ws.now.board!!.cards.first { it.spec.previewId == "PearlPhonePreview" }.spec
         val nightCard = try {
-            assertTrue(uc.tabs.openPreview(PearlFixture.systemUi.path, null, emptyMap(), "test").ok)
+            assertTrue(uc.tabs.openPreview(File(PearlFixture.board!!.parentFile, "SystemUiPreviews.kt").path, null, emptyMap(), "test").ok)
             ws.awaitBoardFilled(timeoutMs = 120_000)
             ws.now.board!!.cards.single().spec
         } finally {
             assertTrue(uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test").ok)
             ws.awaitBoardFilled(timeoutMs = 120_000)
         }
+        awaitDirectEngine()
         assertTrue((nightCard.params["uiMode"]?.toIntOrNull() ?: 0) and 0x30 == 0x20 && nightCard.params["showSystemUi"] == "true", "야간 카드 spec ${nightCard.params}")
         val bars = engine.written(engine.show(phone))
         val bare = engine.written(engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")))
