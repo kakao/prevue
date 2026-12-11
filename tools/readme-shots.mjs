@@ -25,7 +25,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { constants, tmpdir } from "node:os";
 import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openChrome } from "../tests/viewer/browser.mjs";
@@ -121,11 +121,24 @@ const post = (base, path, body = {}) =>
 
 // ── Chrome ───────────────────────────────────────────────────────────────
 
+const browsers = new Set();
+let terminating = false;
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, async () => {
+    if (terminating) return;
+    terminating = true;
+    await Promise.allSettled([...browsers].map(b => b.close()));
+    process.exit(128 + constants.signals[signal]);
+  });
+}
+
 async function chrome() {
   const browser = await openChrome({
     args: ["--hide-scrollbars", "--force-color-profile=srgb"],
     timeout: 30_000, wait: 30_000, poll: 150, diagnostics: null, retryEvaluation: true,
   });
+  const entry = { close: async () => { try { await browser.close(); } finally { browsers.delete(entry); } } };
+  browsers.add(entry);
   const { send, evaluate } = browser;
   const rect = sel => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null;
     const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
@@ -144,9 +157,9 @@ async function chrome() {
     await send("Runtime.enable");
     // 움직임 줄이기 — 모션이 도는 중간을 찍지 않는다. 멈춘 모양은 같다.
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] });
-    return { ...browser, rect, move, click, key };
+    return { ...browser, close: entry.close, rect, move, click, key };
   } catch (error) {
-    await browser.close();
+    await entry.close();
     throw error;
   }
 }
