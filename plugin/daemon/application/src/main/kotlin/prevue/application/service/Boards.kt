@@ -143,8 +143,12 @@ class Boards(
     ): FocusResult.On = ws.exclusive { ed ->
         val b = ws.now.board
         val adjusts = size != null || systemUi != null || edgeToEdge != null
-        if (adjusts && b != null && ws.now.interactive && b.focus == index) FocusResult.On(index, overridden(ed, by, size, systemUi, edgeToEdge), ws.now.shownSize())
-        else focusOn(ed, index, by, size, systemUi, edgeToEdge)
+        if (adjusts && b != null && ws.now.interactive && b.focus == index) {
+            val shown = overridden(ed, by, size, systemUi, edgeToEdge)
+            FocusResult.On(index, shown, ws.now.shownSize())
+        } else {
+            focusOn(ed, index, by, size, systemUi, edgeToEdge)
+        }
     }
 
     suspend fun exitInteractive(index: Int, by: String): FocusResult.Off = ws.exclusive { ed -> focusOff(ed, index, by) }
