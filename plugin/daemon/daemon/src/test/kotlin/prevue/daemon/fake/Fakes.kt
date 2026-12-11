@@ -69,6 +69,7 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     val showEntered = Semaphore(0)
     @Volatile var showThrows: Throwable? = null
     @Volatile var showThrowsIf: ((PreviewSpec) -> Throwable?)? = null
+    @Volatile var onShow: ((PreviewSpec) -> Unit)? = null
     @Volatile var codeGate: CountDownLatch? = null
     val codeEntered = Semaphore(0)
     @Volatile var codeChanges = 0
@@ -110,6 +111,7 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     }
 
     private fun render(p: PreviewSpec, ownLoader: Boolean): RenderOutput {
+        onShow?.invoke(p)
         shown += p
         if (ownLoader) ownLoaderShown += p
         showEntered.release()
