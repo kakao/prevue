@@ -173,7 +173,6 @@ tasks.register<Test>("integrationTest") {
     classpath = integrationTest.runtimeClasspath
     useJUnitPlatform()
     dependsOn("installPrevue")
-    // layoutlib 은 JDK 21+ 로 컴파일됐다 — 데몬과 같은 JDK(PREVUE_JDK → cli/jdk_find.py) · JVM 옵션으로 돈다(bin/prevue 의 RUN).
     val jdkFind = rootDir.resolve("../cli/jdk_find.py").canonicalPath
     val jdkFound = providers.exec { commandLine("python3", jdkFind) }.standardOutput.asText
     maxHeapSize = "2g"
