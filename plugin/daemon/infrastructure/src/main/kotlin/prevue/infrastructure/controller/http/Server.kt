@@ -45,9 +45,11 @@ internal class Server(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             if (stopped.value) { ex.close(); return }
-            if (e is IOException) System.err.println("[prevue] 응답을 못 보냈다 ${ex.requestMethod} ${ex.requestURI.path}: $e") else e.printStackTrace()
+            val code = if (e is IllegalArgumentException) 400 else 500
+            if (e is IOException) System.err.println("[prevue] 응답을 못 보냈다 ${ex.requestMethod} ${ex.requestURI.path}: $e")
+            else if (code == 500) e.printStackTrace()
             val error = if (e is PhraseException) e.phrase.text else e.toString()
-            runCatchingCancellable { ex.json(500, mapOf("ok" to false, "error" to error)) }.onFailure { ex.close() }
+            runCatchingCancellable { ex.json(code, mapOf("ok" to false, "error" to error)) }.onFailure { ex.close() }
         }
     }
 

@@ -79,7 +79,7 @@ class Boards(
 
     suspend fun drawCard(index: Int, force: Boolean, by: String, await: Boolean = true): CardResult {
         val pending: Deferred<CardResult> = ws.exclusive { ed ->
-            val b = ws.now.board ?: error("보드가 없다 — 파일 경로로 show 한다")
+            val b = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
             require(index in b.cards.indices) { "카드 $index 없음 — ${b.cards.size}장" }
             startCard(ed, b, index, force, by)
         }
@@ -176,7 +176,7 @@ class Boards(
     }
 
     private fun boardWith(index: Int): Board {
-        val b = ws.now.board ?: error("보드가 없다 — 파일 경로로 show 한다")
+        val b = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
         require(index in b.cards.indices) { "카드 $index 없음 — ${b.cards.size}장" }
         return b
     }

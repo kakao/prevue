@@ -149,7 +149,7 @@ class Live(
     }
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
-        val p = ws.now.current ?: error("보여 주는 프리뷰가 없다 — 먼저 show")
+        val p = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
         val t = monotonic.nowNs()
         live.rendering(ed, p, by)
         val out = engine.renderAt(p, ms)
@@ -157,7 +157,7 @@ class Live(
     }
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->
-        val p = ws.now.current ?: error("보여 주는 프리뷰가 없다 — 먼저 show")
+        val p = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
         val t = monotonic.nowNs()
         live.finish(ed, engine.rerender(p), null, t, by).also { ed.update { it.copy(current = p) } }
     }
@@ -211,7 +211,7 @@ class Live(
 
     private fun overrideTarget(): PreviewSpec {
         val s = ws.now
-        val b = s.board ?: error("보여 주는 프리뷰가 없다 — 먼저 show")
+        val b = requireNotNull(s.board) { "보여 주는 프리뷰가 없다 — 먼저 show" }
         require(s.interactive) { "인터랙티브 카드에서만 크기 · 시스템 UI를 바꾼다 — prevue focus <index> --on" }
         return b.focusCard.spec
     }

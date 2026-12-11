@@ -1,11 +1,11 @@
 {
-  "status": 500,
+  "status": 400,
   "schema": {
     "error": "string",
     "ok": "boolean"
   },
   "example": {
     "ok": false,
-    "error": "java.lang.IllegalStateException: 열린 탭이 아니다: <repo>/app/src/main/kotlin/demo/Other.kt"
+    "error": "java.lang.IllegalArgumentException: 열린 탭이 아니다: <repo>/app/src/main/kotlin/demo/Other.kt"
   }
 }

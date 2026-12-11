@@ -147,7 +147,7 @@ class Status @Inject internal constructor(
     private fun targets(files: List<File>): List<File> {
         val want = files.ifEmpty { ws.now.let { s -> listOfNotNull(s.board?.file ?: s.current?.file ?: s.activeTabOrNull()?.file) } }.map { it.canonicalFile }
         require(want.isNotEmpty()) { "기다릴 파일이 없다 — 파일 경로로 show 한다" }
-        want.firstOrNull { !sourceFiles.has(it) }?.let { error("파일이 없다: $it") }
+        want.firstOrNull { !sourceFiles.has(it) }?.let { throw IllegalArgumentException("파일이 없다: $it") }
         require(ws.watchRoots.isNotEmpty()) { "파일 감시가 꺼져 있다(--no-watch) — reload 로 다시 그린다" }
         val outside = AwaitPolicy.outside(want, ws.watchRoots)
         require(outside.isEmpty()) {

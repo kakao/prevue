@@ -34,7 +34,6 @@ class ServerTest {
 
     @AfterEach fun tearDown() = fx.close()
 
-    // ⑥ 의 절반. prevue 가 /daemon 으로 살아 있나를 폴링한다 — 이것까지 세면 유휴가 영영 안 온다.
     @Test fun `daemon 확인은 활동이 아니고 다른 요청은 활동이다`() {
         val nowNs = AtomicLong(1_000_000_000)
         val (port, graph) = fx.served { fx.graph(hooks = it, monotonic = nowNs::get) }
@@ -162,6 +161,56 @@ class ServerTest {
         assertTrue(io.view("prevue-http").dispatched >= 2, "요청이 청한 뷰에서 돌지 않았다")
         assertEquals(emptyList<LaneSpy.View>(), default.views)
         assertEquals(0 to 0, io.dispatched to default.dispatched, "뷰를 거치지 않고 디스패처에 바로 올렸다")
+    }
+
+    @Test fun `입력 오류 예외는 400 으로 내부 예외는 500 으로 응답한다`() {
+        val probe = HttpEndpoint { ex, path, _ ->
+            when (path) {
+                "/bad-arg" -> throw IllegalArgumentException("잘못된 인자")
+                "/bad-phrase" -> throw prevue.application.domain.model.PhraseException(
+                    prevue.application.domain.model.phrase("tabs.fqnNoSource", "target" to "demo.Missing"),
+                )
+                "/bad-body" -> {
+                    ex.body()
+                    true
+                }
+                "/internal" -> error("내부 고장")
+                else -> false
+            }
+        }
+        val server = Server(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root), listOf(probe), EmptyCoroutineContext, realDispatchers) {}
+        server.start()
+        val port = server.boundPort
+        try {
+            fun postRaw(path: String, body: String): Pair<Int, String> =
+                (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).run {
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    outputStream.use { it.write(body.toByteArray()) }
+                    val stream = if (responseCode < 400) inputStream else errorStream
+                    (responseCode to String(stream.readBytes())).also { disconnect() }
+                }
+
+            val (argCode, argBody) = postRaw("/bad-arg", "{}")
+            assertEquals(400, argCode)
+            assertTrue(argBody.contains("\"ok\":false") && argBody.contains("잘못된 인자"), argBody)
+
+            val (phraseCode, phraseBody) = postRaw("/bad-phrase", "{}")
+            assertEquals(400, phraseCode)
+            assertTrue(phraseBody.contains("\"ok\":false") && phraseBody.contains("demo.Missing"), phraseBody)
+
+            val (jsonCode, _) = postRaw("/bad-body", "{broken")
+            assertEquals(400, jsonCode)
+
+            val (arrayCode, arrayBody) = postRaw("/bad-body", "[1,2]")
+            assertEquals(400, arrayCode)
+            assertTrue(arrayBody.contains("JSON 객체가 아니다"), arrayBody)
+
+            val (internalCode, internalBody) = postRaw("/internal", "{}")
+            assertEquals(500, internalCode)
+            assertTrue(internalBody.contains("\"ok\":false") && internalBody.contains("내부 고장"), internalBody)
+        } finally { runBlocking { withTimeout(5_000) { server.stop() } } }
     }
 
     private fun getAsync(port: Int, path: String) = CompletableFuture.supplyAsync {

@@ -198,6 +198,9 @@ class ContractTest {
         check("show.fqn", post("/show", mapOf("target" to "demo.CardsKt.Card0")))
         check("board.fqn", get("/board"))
         check("show.error", post("/show", mapOf("target" to "/없는/파일")))
+        check("show.missing-target", post("/show", emptyMap()))
+        check("focus.error.device", post("/focus", mapOf("index" to 0, "interactive" to true, "device" to "nope")))
+        check("focus.error.size-without-on", post("/focus", mapOf("index" to 0, "interactive" to false, "size" to "400x500")))
         check("unknown", post("/nope", emptyMap()))
 
         val daemon = request("GET", "/daemon", null)
