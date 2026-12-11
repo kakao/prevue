@@ -134,7 +134,7 @@ enum class SkipReason { INTERACTIVE, RELOAD }
 /** FR-18. 카드 하나에 태스크를 걸어 들어가거나(On) 보드로 나온다(Off). */
 sealed interface FocusResult {
     val index: Int
-    data class On(override val index: Int, val result: ShowResult) : FocusResult
+    data class On(override val index: Int, val result: ShowResult, val size: ScreenSize? = null) : FocusResult
     data class Off(override val index: Int) : FocusResult
 }
 

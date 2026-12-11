@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.DeviceModel
+import prevue.application.domain.model.FocusResult
 import prevue.application.domain.model.ScreenSize
 import prevue.daemon.fake.Fixture
+import prevue.infrastructure.controller.http.mapper.toJson
 import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitBoardFilled
 
@@ -18,6 +20,15 @@ class SessionResizeServiceTest {
 
     private fun opened(): TestGraph =
         fx.graph().also { runBlocking { it.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }; it.workspace.awaitBoardFilled() }
+
+    @Test fun `focus 응답은 그린 기기와 dp 크기를 size 로 싣는다`() {
+        val uc = opened()
+        val device = runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Device(DeviceModel.GALAXY_S26)) }
+        assertEquals(ScreenSize.Device(DeviceModel.GALAXY_S26), device.size)
+        assertEquals(ScreenSize.Device(DeviceModel.GALAXY_S26).toJson(), FocusResult.On(0, device.result, device.size).toJson()["size"])
+        val dp = runBlocking { uc.boards.focus(0, by = "test", size = ScreenSize.Dp(700, 640)) }
+        assertEquals(ScreenSize.Dp(700, 640), dp.size)
+    }
 
     @Test fun `정해진 dp 크기끼리는 세션을 다시 열지 않고 그 자리에서 바꾼다`() {
         val uc = opened()
