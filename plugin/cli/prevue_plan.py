@@ -415,8 +415,6 @@ def pick_provider(rows, module, projects_dir):
     return "", "", left
 
 
-# ── plan ───────────────────────────────────────────────────────────────────
-
 def plan(repo, module, variant, file, toolchain, gradle_jdk, projects):
     """(응답, 종료 코드). 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다). Gradle 을 부르지 않는다.
 

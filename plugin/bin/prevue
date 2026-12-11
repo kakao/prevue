@@ -535,7 +535,6 @@ dump_out() {  # <repo> <module> <variant> — 덤프 JSON은 저장소 밖에 �
   p="$HOME/.prevue/projects/$key/${2#:}-$3.json"; printf '%s' "${p//:/_}"
 }
 
-# plan_json — 관찰한 것을 한 줄 JSON으로 낸다. Gradle을 부르지 않는다.
 # 종료 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다)
 plan_json() {  # <파일|""> <variant|""> <projdir|""> [module]
   local file="$1" variant="$2" proj="$3" repo module="${4:-}" toolchain=true
@@ -552,8 +551,6 @@ plan_json() {  # <파일|""> <variant|""> <projdir|""> [module]
     "$(gradle_jdk_pick "$repo" "$(module_dir "$repo" "$module")")" "$HOME/.prevue/projects"
 }
 
-# doctor — plan_json 의 판정에 데몬 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
-# 하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
 # 종료 0 준비됨(데몬까지) · 1 빠진 것 있음 · 2 고를 것이 남았다
 doctor_json() {  # <파일>
   local file="$1" plan rc r key seat mod alive=false viewer="" dst=""
