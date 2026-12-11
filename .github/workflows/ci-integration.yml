@@ -25,12 +25,12 @@ jobs:
       matrix:
         shard: [render, insets, kmp]
     env:
-      # Every test class must be in exactly one shard, so a new class cannot drop out silently.
+      # Name only the classes that need a shard of their own; every other class runs in the "*" shard, so a new class needs no edit here.
       # Balanced by per-class duration; the slowest shard sets the wall-clock time, so render holds RenderIntegrationTest alone.
       SHARDS: |
         render: RenderIntegrationTest
-        insets: StaleBoundsIntegrationTest LoadingIndicatorIntegrationTest InsetsIntegrationTest LegacyWindowIntegrationTest InfraIntegrationTest BlankRenderIntegrationTest NoPreloadRenderIntegrationTest TimeGlyphsIntegrationTest HotCompilerJarIntegrationTest ShadowedOverloadRenderIntegrationTest SessionResizeIntegrationTest FirstFrameIntegrationTest AnimatedContentIntegrationTest
         kmp: KmpInsetsIntegrationTest KmpRenderIntegrationTest
+        insets: *
 
     steps:
       - name: Check out
@@ -40,19 +40,30 @@ jobs:
         id: shard
         env:
           SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
         run: |
           set -eu
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os, re, pathlib, sys
+          def fail(msg):
+              print(f"::error::{msg}", file=sys.stderr)
+              sys.exit(1)
           shards = dict(line.split(":", 1) for line in os.environ["SHARDS"].strip().splitlines())
           shards = {k.strip(): v.split() for k, v in shards.items()}
           src = pathlib.Path("plugin/daemon/daemon/src/integrationTest/kotlin")
-          declared = sorted(set(re.findall(r"^(?:internal |open )*class (\w+IntegrationTest)\b", "\n".join(p.read_text() for p in src.rglob("*.kt")), re.M)))
-          assigned = sorted(c for cs in shards.values() for c in cs)
-          if declared != assigned:
-              print(f"::error::shard assignment does not match the test classes — declared {declared} · assigned {assigned}", file=sys.stderr)
-              sys.exit(1)
-          print("tests=" + " ".join(f"--tests prevue.daemon.{c}" for c in shards[os.environ["SHARD"]]))
+          declared = set(re.findall(r"^(?:internal |open )*class (\w+IntegrationTest)\b", "\n".join(p.read_text() for p in src.rglob("*.kt")), re.M))
+          rest = [k for k, cs in shards.items() if cs == ["*"]]
+          named = [c for k, cs in shards.items() if k not in rest for c in cs]
+          if len(rest) != 1:
+              fail(f"exactly one shard must be '*' — got {rest}")
+          if len(shards) != int(os.environ["SHARD_COUNT"]) or os.environ["SHARD"] not in shards:
+              fail(f"the matrix shards must match the SHARDS keys {sorted(shards)}")
+          if len(named) != len(set(named)) or not set(named) <= declared:
+              fail(f"named shard classes must be unique test classes — unknown {sorted(set(named) - declared)} · named {sorted(named)}")
+          classes = sorted(declared - set(named)) if os.environ["SHARD"] in rest else shards[os.environ["SHARD"]]
+          if not classes:
+              fail(f"shard {os.environ['SHARD']} has no test classes")
+          print("tests=" + " ".join(f"--tests prevue.daemon.{c}" for c in classes))
           PY
 
       - name: Set up the JDK
