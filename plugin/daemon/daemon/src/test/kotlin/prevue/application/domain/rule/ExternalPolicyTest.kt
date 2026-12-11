@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test
 import prevue.application.port.BuildChange
 import prevue.application.domain.rule.ExternalPolicy.Plan
 
-/** 밖의 변화를 누가 닫나. 스레드도 렌더러도 없이 판정 하나씩. */
 class ExternalPolicyTest {
     @Test fun `갱신 중에는 산출물 재생성을 기다리고 조용해졌을 때만 다시 그린다`() {
         val own = BuildChange(own = listOf(File("o")), outputsExist = true)

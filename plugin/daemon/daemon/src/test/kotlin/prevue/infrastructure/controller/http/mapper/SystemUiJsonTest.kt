@@ -9,7 +9,6 @@ import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.SystemUi
 import prevue.application.domain.model.SystemUiState
 
-/** status · 뷰어 상태의 systemUi.bars — 에이전트(스킬 · 도움말)와 뷰어 툴팁이 이 키로 기기 바의 값과 출처를 읽는다. */
 class SystemUiJsonTest {
     @Test fun `기기 바는 모양 · 상태바 · 하단 dp 와 출처 사이트 · 측정 방식 · 주소를 싣는다`() {
         val bars = SystemBars.Shown(BarLook.ONE_UI, BarInsets(37.0, 15.0, InsetSource.SAMSUNG_RTL, "https://example.test/s26"))

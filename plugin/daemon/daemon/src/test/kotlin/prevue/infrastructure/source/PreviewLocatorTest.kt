@@ -6,19 +6,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/**
- * 소스 + 클래스 파일로 `@Preview`를 찾는다. 픽스처(`prevue.fixture.preview`)는 공개 저장소에서 본 모양을 옮긴 것이고,
- * 테스트가 그 소스와 함께 컴파일된 클래스 파일을 읽는다 — 이름을 아는 애노테이션은 없다.
- */
 class PreviewLocatorTest {
     private val classPath = System.getProperty("java.class.path").split(File.pathSeparator)
     private val screens = File("src/test/kotlin/prevue/fixture/preview/Screens.kt")
     private val legacy = File("src/test/kotlin/prevue/fixture/preview/Legacy.kt")
     private val workDir = lazy { Files.createTempDirectory("prevue-src").toFile() }
-    /**
-     * 클래스 파일보다 옛것으로 찍은 소스 복사본 — 클래스 파일을 읽는 길을 늘 탄다. 원본을 그대로 읽으면 판정이 디스크의 mtime 순서에 걸린다:
-     * 내용 없이 mtime만 새로워진 소스(체크아웃 · 일괄 치환)는 Gradle이 다시 컴파일하지 않아 클래스 파일이 소스보다 옛것으로 남는다.
-     */
     private val compiled by lazy { screensAt("old", 1_000L) }
 
     private fun screensAt(dir: String, mtime: Long, source: File = screens): File =
@@ -41,7 +33,6 @@ class PreviewLocatorTest {
 
     @Test fun `클래스 파일이 소스보다 오래됐으면 소스의 리터럴로 읽는다 — 저장 뒤 컴파일 전`() {
         val copy = screensAt("new", System.currentTimeMillis() + 86_400_000)
-        // Devices.PIXEL_C는 소스로 풀 수 없어 빠지고, `or`로 합친 uiMode는 알려진 상수라 푼다.
         assertEquals(
             listOf(mapOf("name" to "Post screen navrail"), mapOf("name" to "Post screen navrail (dark)", "uiMode" to "33")),
             previews(copy)["NavRail"],
@@ -56,7 +47,6 @@ class PreviewLocatorTest {
     }
 
     @Test fun `Preview 와 멀티프리뷰를 함께 단 멀티프리뷰는 각자 펼친다`() {
-        // 순서는 소스 순서가 아니다 — 클래스 파일이 RUNTIME(직접 만든 것)과 BINARY(`@Preview`) 애노테이션을 따로 담는다.
         assertEquals(
             listOf("dark theme", "large font", "phone", "small font", "tablet"),
             previews()["Card"]!!.map { it.getValue("name") }.sorted(),
@@ -101,7 +91,6 @@ class PreviewLocatorTest {
         val multi = MultiPreview(listOf(overlay.path) + classPath)
         val dayNight = "prevue.fixture.preview.DayNight"
         assertEquals(2, multi.expand(dayNight).size)
-        // 핫 컴파일이 오버레이에 새 클래스를 쓴 것처럼 — 선언이 `@Preview` 하나로 바뀌었다.
         val tall = classPath.map { File(it, "prevue/fixture/preview/Tall.class") }.first { it.isFile }
         val target = File(overlay, "prevue/fixture/preview/DayNight.class").apply { parentFile.mkdirs() }
         tall.copyTo(target)

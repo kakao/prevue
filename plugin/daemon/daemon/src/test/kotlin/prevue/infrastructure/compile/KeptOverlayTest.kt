@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** 앞 데몬의 오버레이를 이어 쓰는 판정 — 이어 쓴 클래스는 렌더 클래스패스 맨 앞이라, 틀리면 옛 코드를 조용히 그린다. */
 class KeptOverlayTest {
     private val dir = Files.createTempDirectory("kept").toFile()
     private val ui = File(dir, "core/ui/src/main/kotlin")
@@ -41,7 +40,6 @@ class KeptOverlayTest {
         assertTrue(judge() is KeptOverlay.Verdict.Wipe)
     }
 
-    // 리터럴만 바꾼 저장(D-67)은 컴파일하지 않아 오버레이 클래스가 옛 값이다 — 기록은 컴파일할 때만 남아 mtime이 어긋난다
     @Test fun `컴파일 없이 바뀐 소스 · 지운 소스 · 소스 루트 밖의 복사본은 전부 버린다`() {
         mtimes[card] = 150
         assertTrue(judge() is KeptOverlay.Verdict.Wipe)

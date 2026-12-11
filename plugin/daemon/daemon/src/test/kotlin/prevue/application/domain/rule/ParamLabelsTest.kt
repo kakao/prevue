@@ -3,7 +3,6 @@ package prevue.application.domain.rule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** `@PreviewParameter` 카드의 이름(D-151 ④). 값이 enum · 숫자 · 짧은 문자열이면 그 toString, 아니면 null 이라 `#n` 으로 남는다. */
 class ParamLabelsTest {
     private enum class Kind { FRUIT_TEA, MILK_TEA, YOGURT }
     private data class Drink(val id: Int, val name: String)

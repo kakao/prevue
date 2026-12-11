@@ -1,6 +1,5 @@
 package org.jetbrains.compose.ui.tooling.preview
 
-// 레거시 JetBrains @Preview 의 대역 — FQN · 유지 정책 · 반복 가능이 Android 쪽 jar 와 같다(DroidKaigi 2025 덤프에서 javap 로 확인).
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.ANNOTATION_CLASS, AnnotationTarget.FUNCTION)
 @Repeatable

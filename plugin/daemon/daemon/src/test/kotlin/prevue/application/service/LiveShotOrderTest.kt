@@ -19,7 +19,6 @@ import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
-/** 한 장을 그린 뒤 적는 순서 — 보여 주는 프리뷰 → 결과 → 포커스 카드. 뷰어 · status는 쓰기 사이의 상태도 본다. */
 class LiveShotOrderTest {
     private val fx = Fixture()
 
@@ -46,7 +45,6 @@ class LiveShotOrderTest {
 
     private fun focusShot(uc: TestGraph) = (uc.workspace.now.board!!.focusCard.result as CardResult.Drawn).shot
 
-    // 채우기가 current를 마지막 카드로 옮겨 둔다 — 저장이 결과를 먼저 적으면 새 그림이 그 카드의 프리뷰와 짝지어 보인다
     @Test fun `저장한 결과가 처음 보이는 순간 current는 이미 그린 포커스 카드다`() {
         val uc = opened()
         val focus = uc.workspace.now.board!!.focusCard.spec

@@ -6,7 +6,6 @@ import java.lang.reflect.Proxy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** D-68. 얹을 자리 — XML의 한정자와 리소스 APK의 한정자가 aapt2의 판 덧붙이기(`night` → `night-v8`)로 갈려도 같은 자리다. */
 class ResourceOverlayTest {
     private fun cfg(q: String) = FolderConfiguration.getConfigForQualifierString(q)!!
     private fun item(q: String): ResourceItem {

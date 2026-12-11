@@ -3,7 +3,6 @@ package prevue.infrastructure.source
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** 가리키기 카드의 Preview 점프 — `@Preview` 함수 본문이 직접 부른 이름과, 파일이 정의한 `@Composable` 이름. */
 class ComposableCallsTest {
     private fun calls(src: String, vararg fns: String) = ComposableCalls.outline(src, fns.toList()).calls
     private fun defined(src: String) = ComposableCalls.outline(src, emptyList()).composables

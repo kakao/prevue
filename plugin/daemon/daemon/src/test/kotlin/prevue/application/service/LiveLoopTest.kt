@@ -27,7 +27,6 @@ import prevue.daemon.fake.dispatchersOn
 import prevue.application.port.MonotonicClock
 import prevue.application.port.EngineLog
 
-/** D-75 · D-78. 시계는 루프 하나가 돌린다 — 가상 시계로 입력에 대한 틱 · 정착의 순서와 시각을 단언한다. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveLoopTest {
     private val fake = FakePreviewRenderer(Files.createTempDirectory("prevue-loop").toFile())
@@ -252,7 +251,6 @@ class LiveLoopTest {
         assertTrue(waiting.await().isFailure)
     }
 
-    // 성공 기준 1. 세션 포트의 tick 을 부르는 곳은 라이브 세션 루프 하나다.
     @Test fun `본체에서 tick 을 부르는 자리는 LiveLoop 하나다`() {
         val calls = prevue.daemon.Sources.daemon().flatMap { (path, text) -> Regex("""\.tick\(""").findAll(text).map { path }.toList() }
         assertEquals(listOf("application/service/LiveLoop.kt"), calls)

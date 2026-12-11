@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.ViewNode
 
-/** 목록 상태의 아이템 칸(뷰포트 기준)을 트리의 화면 좌표에 놓는다 — 목록 노드의 크기 · 패딩에 기대지 않고 아이템 노드로 맞춘다. */
 class LazyListPlacementTest {
     private fun node(l: Int, t: Int, r: Int, b: Int, name: String = "Item") = ViewNode(name, "A.kt", 1, l, t, r, b)
 
@@ -37,7 +36,6 @@ class LazyListPlacementTest {
         assertTrue(lists.all { l -> l.items.all { it.top == l.top } })
     }
 
-    // 데모 take8: 패딩 수정자가 있는 전폭 머리글은 트리 노드가 패딩을 뺀 크기라 칸과 같은 노드가 없다 — 첫 칸만 대 보면 맨 위에서 목록을 못 놓았다.
     @Test fun `첫 칸에 맞는 노드가 없어도 다른 칸으로 놓는다`() {
         val header = LazyListReflection.Cell(0, 0, 0, 0, 861, 138)
         val cards = (1..4).map { LazyListReflection.Cell(it, 1 + (it - 1) / 2, if (it % 2 == 1) 0 else 447, 170 + ((it - 1) / 2) * 410, 415, 378) }
@@ -59,7 +57,6 @@ class LazyListPlacementTest {
         assertEquals(listOf(200, 370, 680, 990), list.items.map { it.top })
     }
 
-    // 트리 노드는 Modifier.padding 을 뺀 크기라 아이템 루트마다 패딩이 있으면 칸과 크기가 같은 노드가 없다.
     @Test fun `아이템 루트마다 패딩이 있어도 그리드를 놓는다`() {
         val cells = (0 until 4).map { LazyListReflection.Cell(it, it / 2, (it % 2) * 510, (it / 2) * 420, 490, 400) }
         val raw = LazyListReflection.Raw(true, 30, 1000, 2000, 0, crossFills = false, cells = cells)

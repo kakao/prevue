@@ -10,10 +10,6 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
 import prevue.application.port.LiteralSite
 
-/**
- * D-67. 컴파일 산출물에서 표를 읽는다 — 키 · 오프셋 · 기본값 · 컴포저블. 클래스는 Compose 컴파일러(2.4.10, `liveLiteralsEnabled`)가 내는 모양을
- * ASM으로 흉내 낸다(스파이크에서 `javap`로 본 모양).
- */
 class LiveLiteralTablesTest {
     private val dir: File = Files.createTempDirectory("prevue-ll").toFile()
     private val source = File(dir, "src/demo/Cards.kt").apply { parentFile.mkdirs(); writeText("") }
@@ -58,7 +54,7 @@ class LiveLiteralTablesTest {
         assertEquals(listOf(
             LiteralSite("Int\$arg-0\$call-padding\$fun-Card", 40, "Int", true, 16),
             LiteralSite("String\$arg-0\$call-Text\$fun-Card", 60, "String", true, "길찾기"),
-            LiteralSite("Int\$fun-helper", 90, "Int", false, 77),                     // 일반 함수 — 프로퍼티 초기화에서 한 번만 불렸을 수 있다
+            LiteralSite("Int\$fun-helper", 90, "Int", false, 77),
         ), t.sites)
         assertEquals(emptyList<Any>(), LiveLiteralTables.read(out, listOf(File(dir, "Other.kt")), since = 0))
     }

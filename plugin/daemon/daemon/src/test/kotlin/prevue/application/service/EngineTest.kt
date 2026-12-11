@@ -49,7 +49,7 @@ class EngineTest {
         val gate = CountDownLatch(1).also { fake.showGate = it }
         val shown = async(Dispatchers.Default) { actor.show(card) }
         assertTrue(fake.showEntered.tryAcquire(5, TimeUnit.SECONDS))
-        val changed = async(Dispatchers.Default, CoroutineStart.UNDISPATCHED) { actor.codeChanged() }   // 돌아오면 줄에 섰다
+        val changed = async(Dispatchers.Default, CoroutineStart.UNDISPATCHED) { actor.codeChanged() }
         assertEquals(0, fake.codeChanges)
         gate.countDown()
         shown.await(); changed.await()

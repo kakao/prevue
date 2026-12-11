@@ -12,7 +12,6 @@ import prevue.infrastructure.controller.browser.previewFilesJson
 import prevue.application.port.SourceChange
 import prevue.application.domain.model.WorkspaceEvent
 
-/** D-56. 빠른 열기의 목록 — 이 데몬이 열 수 있는 프리뷰 파일만, 목록이 바뀔 때만 알린다. */
 class PreviewCatalogTest {
     private val fx = Fixture(previews = 2)
     private val uc = fx.graph()
@@ -25,8 +24,8 @@ class PreviewCatalogTest {
         runBlocking { uc.watchers.indexPreviewFiles(SourceChange(changed, 0, 0, 0, created, deleted)) }
 
     @Test fun `처음 훑으면 프리뷰가 있는 파일만 함수와 함께 실린다`() {
-        assertNull(uc.status.readPreviewFiles())   // 다 훑기 전에는 "없다"가 아니라 "모른다"
-        fx.libFile                            // 프리뷰 없는 의존 모듈 파일
+        assertNull(uc.status.readPreviewFiles())
+        fx.libFile
         runBlocking {
             filesChanged().test {
                 uc.watchers.indexPreviewFiles()
@@ -34,7 +33,7 @@ class PreviewCatalogTest {
             }
         }
         val files = uc.status.readPreviewFiles()!!
-        assertEquals(listOf("Cards.kt"), files.map { it.file.name })   // Dup.kt · Theme.kt는 프리뷰가 없다
+        assertEquals(listOf("Cards.kt"), files.map { it.file.name })
         assertEquals(listOf("Card0", "Card1"), files.single().functions)
         assertEquals(":app", files.single().module)
     }
@@ -43,7 +42,7 @@ class PreviewCatalogTest {
         runBlocking {
             filesChanged().test {
                 uc.watchers.indexPreviewFiles()
-                awaitItem()                                          // 처음 훑기의 알림 — 아래 단계의 알림과 섞이지 않게 먼저 받는다
+                awaitItem()
 
                 val other = fx.previewFile("Other")
                 change(created = listOf(other))
@@ -128,7 +127,7 @@ class PreviewCatalogTest {
                 awaitItem()
                 assertEquals(listOf("Banner"), calls("Screens.kt")["ScreenPreview"])
 
-                screens.appendText("\n@Preview @Composable fun Unread() { Chip() }\n")   // 알리지 않은 고침 — 다시 읽으면 드러난다
+                screens.appendText("\n@Preview @Composable fun Unread() { Chip() }\n")
                 val theme = lib("Theme", "@Composable fun AppTheme(content: @Composable () -> Unit) {}\n@Composable fun Chip() {}\n")
                 change(created = listOf(theme))
                 awaitItem()

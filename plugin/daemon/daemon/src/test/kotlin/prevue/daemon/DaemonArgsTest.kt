@@ -29,7 +29,6 @@ class DaemonArgsTest {
         assertThrows<UsageException> { DaemonArgs.parse(tools + arrayOf("stray")) }
     }
 
-    // NFR-6 · D-195.
     @Test fun `유휴 종료는 기본 60분이고 --idle 은 분 단위로 m 을 붙여도 되며 0 이면 끈다`() {
         assertEquals(60, DaemonArgs.parse(tools).idleMinutes)
         assertEquals(5, DaemonArgs.parse(tools + arrayOf("--idle", "5")).idleMinutes)

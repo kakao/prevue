@@ -25,7 +25,6 @@ class SeasonsHolder {
     }
 }
 
-/** object 제공자는 생성자가 private 이라 렌더러 · ui-tooling 이 public 생성자로 못 만든다 — 오버레이에 위임하는 대리 클래스를 두고 이름만 바꿔 넘긴다. */
 class ObjectProvidersTest {
     private val overlay: File = Files.createTempDirectory("overlay").toFile()
     private val providers = ObjectProviders(overlay)
