@@ -415,7 +415,7 @@ def pick_provider(rows, module, projects_dir):
     return "", "", left
 
 
-# ── plan(resolve) ───────────────────────────────────────────────────────────
+# ── plan ───────────────────────────────────────────────────────────────────
 
 def plan(repo, module, variant, file, toolchain, gradle_jdk, projects):
     """(응답, 종료 코드). 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다). Gradle 을 부르지 않는다.
@@ -1336,7 +1336,7 @@ def caller():
 POSITIONAL = {"show": ("target",), "doctor": ("file",), "warmup": ("file",), "reload": ("files",), "wait": ("files",),
               "close": ("target",), "previews": ("file",), "card": ("index",), "focus": ("index",), "touch": ("x", "y", "action"),
               "scroll": ("amount",), "type": ("text",), "log": ("lines",)}
-PROJECT_FLAG = ("warmup", "resolve")
+PROJECT_FLAG = ("warmup",)
 PATH_VALUES = ("project", "out")
 
 

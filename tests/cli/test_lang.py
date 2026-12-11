@@ -100,6 +100,13 @@ class Cli(CliCase):
         self.assertIn("doctor <file>", p.stderr)
         self.assertNotIn("health", p.stderr)
 
+    def test_지운_resolve_는_알_수_없는_명령이다(self):
+        p = subprocess.run([str(ROOT / "bin/prevue"), "resolve", self.file], capture_output=True, text=True,
+                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PATH=installed_path()))
+        self.assertEqual((p.returncode, p.stdout), (2, ""))
+        self.assertIn("doctor <file>", p.stderr)
+        self.assertNotIn("resolve", p.stderr)
+
     def test_show_로_시작하면_승인_뒤_칠_명령에도_언어가_실린다(self):
         out, code = self.run_cli("show", "--lang", "ko", self.file)
         self.assertEqual(code, 3, out)
