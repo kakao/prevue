@@ -143,12 +143,9 @@ class Boards(
     ): FocusResult.On = ws.exclusive { ed ->
         val b = ws.now.board
         val adjusts = size != null || systemUi != null || edgeToEdge != null
-        if (adjusts && b != null && ws.now.interactive && b.focus == index) {
-            val shown = overridden(ed, by, size, systemUi, edgeToEdge)
-            FocusResult.On(index, shown, ws.now.shownSize())
-        } else {
-            focusOn(ed, index, by, size, systemUi, edgeToEdge)
-        }
+        val shown = if (adjusts && b != null && ws.now.interactive && b.focus == index) overridden(ed, by, size, systemUi, edgeToEdge)
+                    else focusOn(ed, index, by, size, systemUi, edgeToEdge)
+        FocusResult.On(index, shown, ws.now.shownSize())
     }
 
     suspend fun exitInteractive(index: Int, by: String): FocusResult.Off = ws.exclusive { ed -> focusOff(ed, index, by) }
@@ -165,11 +162,10 @@ class Boards(
 
     private suspend fun focusOn(
         ed: WorkspaceEditor, index: Int, by: String, size: ScreenSize?, systemUi: SystemUi?, edgeToEdge: EdgeToEdge?,
-    ): FocusResult.On {
+    ): ShowResult {
         val b = boardWith(index)
         ed.update { it.focusInteractive(index, size, systemUi, edgeToEdge) }
-        val shown = live.show(ed, b.cards[index].spec, by, LiveShot.Draw(attach = true))
-        return FocusResult.On(index, shown, ws.now.shownSize())
+        return live.show(ed, b.cards[index].spec, by, LiveShot.Draw(attach = true))
     }
 
     private suspend fun focusOff(ed: WorkspaceEditor, index: Int, by: String): FocusResult.Off {

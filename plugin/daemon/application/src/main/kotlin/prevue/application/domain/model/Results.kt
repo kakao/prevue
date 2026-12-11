@@ -101,7 +101,7 @@ enum class SkipReason { INTERACTIVE, RELOAD }
 
 sealed interface FocusResult {
     val index: Int
-    data class On(override val index: Int, val result: ShowResult, val size: ScreenSize? = null) : FocusResult
+    data class On(override val index: Int, val result: ShowResult, val size: ScreenSize?) : FocusResult
     data class Off(override val index: Int) : FocusResult
 }
 
