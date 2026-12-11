@@ -1,3 +1,0 @@
-prevue resolve <file> [--variant V]
-
-doctor's verdict without checking whether the daemon is alive (module · variant · dump · resource provider). Doesn't call Gradle.

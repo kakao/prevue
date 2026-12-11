@@ -9,7 +9,6 @@ import prevue.application.domain.model.SaveTiming
 import prevue.application.domain.model.Settled
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.ViewNode
 import prevue.application.domain.model.Aim
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.Numbered
@@ -64,7 +63,7 @@ internal fun ReloadResult.toJson(): Map<String, Any?> = when (this) {
 }
 
 internal fun FocusResult.toJson(): Map<String, Any?> = when (this) {
-    is FocusResult.On -> result.toJson() + mapOf("focus" to index, "interactive" to true)
+    is FocusResult.On -> result.toJson() + mapOf("focus" to index, "interactive" to true) + (size?.toJson()?.let { mapOf("size" to it) } ?: emptyMap())
     is FocusResult.Off -> mapOf("ok" to true, "focus" to index, "interactive" to false)
 }
 

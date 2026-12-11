@@ -17,7 +17,6 @@ import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ChromeMark
 import prevue.application.domain.model.DpBox
 import prevue.application.domain.model.IconSet
-import prevue.application.domain.model.InkBand
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemBars

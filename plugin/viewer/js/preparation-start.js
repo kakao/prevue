@@ -17,7 +17,16 @@ async function i() {
 		}
 		if (r.setPhase(o.phase), o.viewer) {
 			let e = new URL(o.viewer);
-			e.searchParams.set("phase", o.phase), location.replace(e.href);
+			e.searchParams.set("phase", o.phase);
+			try {
+				window.name = JSON.stringify({
+					id: n,
+					headline: r.host.querySelector("#headline")?.textContent || "",
+					detail: r.host.querySelector("#detail")?.textContent || "",
+					now: r.host.querySelector("#now")?.textContent || ""
+				});
+			} catch {}
+			location.replace(e.href);
 			return;
 		}
 		setTimeout(i, 200);

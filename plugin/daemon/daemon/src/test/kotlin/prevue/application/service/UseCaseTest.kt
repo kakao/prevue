@@ -52,7 +52,6 @@ import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitSettled
 import prevue.daemon.fake.awaitState
 
-/** 조용히 되돌아가도 화면은 대개 멀쩡해 눈으로는 못 잡는 핵심 논리 회귀 테스트. */
 class UseCaseTest {
     private val fx = Fixture()
 
@@ -63,7 +62,6 @@ class UseCaseTest {
 
     private fun TestGraph.save(by: String = "test"): ReloadResult = runBlocking { hotReload.applySave(listOf(fx.file), by) }
 
-    // 뷰어와 에이전트가 같은 사실을 본다 — 진행(`work`)과 마지막으로 그린 쪽(`shownBy`)은 status 하나에서 나온다.
     @Test fun `저장하는 동안 status는 컴파일 중이고 끝나면 저장한 쪽이 마지막으로 그린 쪽이다`() {
         val uc = opened()
         assertEquals("test", uc.status.read().shownBy)
@@ -88,10 +86,8 @@ class UseCaseTest {
     }
     private fun TestGraph.boardFills(): Flow<BoardFill> = workspace.state.map { it.boardFill }.distinctUntilChanged().filterNotNull()
     private fun <T> async(block: suspend () -> T): CompletableFuture<T> = CompletableFuture.supplyAsync { runBlocking { block() } }
-    /** 첫 멈춤(줄 · 기다림)까지 이 스레드에서 가고 돌아온다 — 돌아오면 줄에 섰거나 첫 판단을 마쳤다. */
     private fun <T> queued(block: suspend () -> T): CompletableFuture<T> = fx.scope.future(start = CoroutineStart.UNDISPATCHED) { block() }
 
-    // 생성은 저장이 아니라(D-56) 새 파일은 누가 컴파일하기 전까지 오버레이에 없다. 저장한 파일이 그것을 부르면 `unresolved reference`였다.
     @Test fun `저장은 아직 컴파일 안 된 새 파일을 함께 싣고 실패하면 다음에 다시 싣는다`() {
         val uc = opened()
         val ws = uc.workspace
@@ -198,7 +194,6 @@ class UseCaseTest {
         assertFalse(ws.now.board!!.cards[1].fresh(ws.now.board!!.gen))
     }
 
-    // ② 채우기가 current를 마지막 카드로 옮겨 놓는다. 저장은 그것이 아니라 사람이 보던 자리(focus)부터 그린다.
     @Test fun `current는 live 태스크이고 reload는 board focus부터 그린다`() {
         val uc = opened()
         val b = uc.workspace.now.board!!
@@ -209,7 +204,6 @@ class UseCaseTest {
         assertEquals(b.cards[b.focus].spec, fx.renderer.shown.first())
     }
 
-    // 공유 로더의 Compose 디스패처는 앞 태스크가 버린 세션에 걸려 멈춰 있다 — 그 위에서 시계를 밀면 막대가 0 그대로였다(데모 take8).
     @Test fun `render --at 은 자기 로더의 새 태스크에서 시계를 민다`() {
         val uc = opened()
         val p = uc.workspace.now.current!!
@@ -218,7 +212,6 @@ class UseCaseTest {
         assertEquals(listOf(p), fx.renderer.ownLoaderShown.toList())
     }
 
-    // 보드는 열 때 읽은 인자를 쥐고 있어, 저장으로 바꾼 `widthDp`가 다시 show 하기 전까지 안 들어갔다(2026-10-08 도감 픽스처).
     @Test fun `저장은 프리뷰 인자를 다시 읽어 그 인자로 그린다`() {
         val uc = opened()
         fx.file.writeText(fx.file.readText().replaceFirst("@Preview\nfun Card1", "@Preview(widthDp = 480)\nfun Card1"))
@@ -239,11 +232,10 @@ class UseCaseTest {
         val b = uc.workspace.now.board!!
         assertEquals(listOf("Card1", "Card2", "Card3", "Card4"), b.cards.map { it.spec.functionName })
         assertEquals(focused, b.focusCard.spec.previewId)
-        assertTrue(b.cards.take(2).all { it.result != null })    // 순번이 밀려도 남은 카드는 그림을 지키고 낡음으로만 보인다
+        assertTrue(b.cards.take(2).all { it.result != null })
         uc.workspace.awaitBoardFilled()
     }
 
-    // D-155 ①② — FQN은 보드 없는 단건이 아니라 그 파일 보드 위의 그 카드다. 들어가면 늘 조작이고, 응답은 그 카드 한 장만 그린다.
     @Test fun `FQN은 그 파일의 보드를 깔고 그 카드로 조작에 들어간다`() {
         fx.file.writeText(fx.file.readText().replaceFirst("@Preview\nfun Card1", "@Preview(widthDp = 480)\nfun Card1"))
         val uc = fx.graph()
@@ -276,7 +268,6 @@ class UseCaseTest {
         assertTrue(b.cards.all { it.result != null })
     }
 
-    // 저장을 아직 반영하지 않은 보드에는 그 함수가 없다 — 지금 보드에서 고르면 "0개"로 거절했다.
     @Test fun `보드에 아직 없는 함수의 FQN은 보드를 다시 읽어 그 카드로 들어간다`() {
         val uc = opened()
         fx.file.appendText("@Preview\nfun Card9() {}\n")
@@ -285,7 +276,6 @@ class UseCaseTest {
         assertTrue(uc.workspace.now.interactive)
     }
 
-    // 파일 이름이 파사드와 다르면 프리뷰 색인으로 찾는다 — 색인을 다 짓기 전이면 글자로 훑는다.
     @Test fun `JvmName 파일의 FQN도 그 파일 보드로 들어간다`() {
         val named = File(fx.srcRoot, "demo/Named.kt").apply {
             writeText("@file:JvmName(\"Shelf\")\npackage demo\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun Shelf0() {}\n")
@@ -329,7 +319,6 @@ class UseCaseTest {
         assertTrue(uc.workspace.now.tabs.isEmpty())
     }
 
-    // 제공자의 값은 다른 파일(샘플 데이터)에서 오기 쉽다 — 제공자 파일이 아니라 어느 파일의 저장이든 개수를 다시 센다.
     @Test fun `제공자 값 개수가 바뀐 저장은 값이 다른 파일에 있어도 카드 수가 따라간다`() {
         File(fx.srcRoot, "demo/Names.kt").writeText("package demo\nclass Names : PreviewParameterProvider<String> { override val values = sampleNames.asSequence() }\n")
         val samples = File(fx.srcRoot, "demo/Samples.kt").apply { writeText("package demo\nval sampleNames = listOf(\"a\", \"b\")\n") }
@@ -359,7 +348,6 @@ class UseCaseTest {
         assertTrue(e is IllegalArgumentException, "$e")
     }
 
-    // 소스에 "@Preview" 글자만 남고 프리뷰 함수가 없으면 지운 함수를 그리러 가지 않고 탭을 비운다.
     @Test fun `저장으로 프리뷰 함수가 다 사라지면 글자가 주석에 남아도 탭을 비운다`() {
         val uc = opened()
         fx.file.writeText("package demo\n// @Preview 는 다른 파일로 옮겼다\nval moved = true\nfun Card0() {}\n")
@@ -367,16 +355,15 @@ class UseCaseTest {
         assertEquals(Vacancy.NO_PREVIEWS, uc.workspace.now.activeTabOrNull()!!.vacant)
     }
 
-    // ③ 저장보다 먼저 줄 선 카드가 저장 → 화면에 붙으면 안 된다. 그 카드는 들어가서 저장이 기다리는 것을 보고 물러난다.
     @Test fun `카드 렌더는 기다리는 저장에 양보한다`() {
         val uc = opened()
         val gate = CountDownLatch(1)
-        fx.renderer.showGate = gate                          // 카드 0이 줄 안에서 렌더하는 중인 순간을 만든다
+        fx.renderer.showGate = gate
         fx.renderer.showEntered.drainPermits()
         val holder = async { uc.boards.drawCard(0, force = true, by = "test") }
         assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
 
-        val card = queued { uc.boards.drawCard(1, force = true, by = "test") }   // 카드 1이 저장보다 먼저 줄에 선다
+        val card = queued { uc.boards.drawCard(1, force = true, by = "test") }
         val reload = queued { uc.hotReload.applySave(listOf(fx.file), "test") }
         assertTrue(uc.workspace.reloadPending)
 
@@ -386,21 +373,19 @@ class UseCaseTest {
         assertTrue(reload.get(5, TimeUnit.SECONDS).ok)
     }
 
-    // ④ mtime은 뒤로 갈 수 있다(`cp -p`·체크아웃). mtime만 보면 옛 내용의 컴파일을 이 저장의 것으로 믿는다.
     @Test fun `await는 mtime과 컴파일 시각을 함께 본다`() {
         val uc = opened()
         fx.file.setLastModified(50_000_000)
         uc.save()
 
-        fx.file.setLastModified(40_000_000)                  // 옛 내용이 옛 mtime 그대로 돌아왔다
+        fx.file.setLastModified(40_000_000)
         val stale = runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 20) }
         assertTrue(stale is WaitResult.TimedOut)
 
         uc.save()
         assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }.ok)
 
-        // 요청 뒤의 컴파일이 더 새 저장을 읽었으면 이 저장도 들어간 것이다.
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }   // 요청 시각(t0)이 먼저 서야 한다
+        val waiting = queued { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }
         fx.file.setLastModified(60_000_000)
         uc.save()
         assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
@@ -424,7 +409,6 @@ class UseCaseTest {
         assertEquals(50L, result.waitedMs)
     }
 
-    // FR-22. 오지 않을 저장을 시간이 다 갈 때까지 기다리지 않는다 — 기다릴 수 없는 것은 바로 거절한다.
     @Test fun `기다릴 수 없는 파일은 기다리지 않고 거절한다`() {
         val idle = fx.graph()
         val none = runCatching { runBlocking { idle.status.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
@@ -432,7 +416,7 @@ class UseCaseTest {
 
         val uc = opened()
         val gone = runCatching { runBlocking { uc.status.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt")), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(gone is IllegalStateException && "파일이 없다" in gone.message!!, "$gone")
+        assertTrue(gone is IllegalArgumentException && "파일이 없다" in gone.message!!, "$gone")
         val outside = java.io.File(fx.root, "elsewhere/Out.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
         val out = runCatching { runBlocking { uc.status.awaitRender(listOf(outside), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(out is IllegalArgumentException && "감시하지 않는 파일" in out.message!! && "Out.kt" in out.message!!, "$out")
@@ -442,7 +426,6 @@ class UseCaseTest {
         assertTrue(off is IllegalArgumentException && "감시가 꺼져 있다" in off.message!!, "$off")
     }
 
-    // NFR-10. 산출물 상한이 화면이 주소를 든 그림을 지우면 카드 자리에 깨진 그림이 남는다.
     @Test fun `조립이 화면이 든 그림을 산출물 상한에서 지킨다`() {
         val uc = opened()
         assertEquals(uc.workspace.now.keepIds(), fx.renderer.protected())
@@ -457,15 +440,14 @@ class UseCaseTest {
         assertEquals(fx.file.canonicalFile, (w as WaitResult.BoardDone).file.canonicalFile)
     }
 
-    // ⑤ 컴파일 시각을 먼저 적으면 await가 옛 세대의 카드를 보고 "다 그렸다"고 답한다.
     @Test fun `컴파일 시각은 세대를 올린 뒤에 적는다`() {
         val uc = opened()
         val gate = CountDownLatch(1)
-        fx.renderer.codeGate = gate                          // 컴파일은 끝났고 세대는 아직 안 오른 자리
+        fx.renderer.codeGate = gate
         val reload = async { uc.hotReload.applySave(listOf(fx.file), "test") }
         assertTrue(fx.renderer.codeEntered.tryAcquire(5, TimeUnit.SECONDS))
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }   // 첫 판단까지 하고 돌아온다
+        val waiting = queued { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }
         assertFalse(waiting.isDone, "세대가 오르기 전에 await가 답했다")
 
         gate.countDown()
@@ -475,7 +457,6 @@ class UseCaseTest {
         assertEquals(1, r.gen)
     }
 
-    // 밖의 Gradle이 이 모듈을 다시 빌드했다 — 우리가 스스로 닫는다. 닫은 렌더의 응답이 "낡았다"고 말하면 그것을 읽는 에이전트가 속는다.
     @Test fun `밖의 빌드는 끝나면 스스로 닫고 닫은 뒤의 낡음을 싣는다`() {
         val uc = opened()
         val built = BuildChange(own = listOf(java.io.File(fx.root, "app/build/classes")), outputsExist = true)
@@ -489,7 +470,6 @@ class UseCaseTest {
         assertEquals(listOf(":app"), fx.compiler.cleared.toList())
     }
 
-    // Q6. 밖의 Gradle이 의존 모듈만 빌드했으면 그 모듈의 오버레이만 버린다 — 앱 쪽 편집은 남는다(성공 기준 5). 그 모듈을 가진 엔진은 하나다(D-38).
     @Test fun `의존 모듈의 빌드는 그 모듈의 오버레이만 버리고 엔진을 새로 받게 한다`() {
         val uc = opened()
         val r = runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(fx.libOut), outputsExist = true), done = true) }
@@ -498,14 +478,12 @@ class UseCaseTest {
         assertEquals(1, fx.renderer.buildChanges)
     }
 
-    // Q7. 파일마다 그 모듈의 인자(모듈명 · friend)로 컴파일한다. 다른 모듈의 인자로 컴파일하면 internal 이름이 어긋난다.
     @Test fun `모듈을 넘는 저장은 모듈마다 의존 먼저 컴파일한다`() {
         val uc = opened()
         assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file, fx.libFile), "test") }.ok)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
-    // 바뀐 함수를 포커스가 안 부르고 다른 카드만 부르면 옛 호출자는 그 카드에서 처음 드러난다. 레이아웃 중의 링크 에러는 타입과 함께 온다.
     @Test fun `보드 카드의 링크 에러도 옛 호출자를 함께 컴파일해 고친다`() {
         val uc = opened()
         fx.compiler.overlay = setOf("lib.ThemeKt")
@@ -516,7 +494,6 @@ class UseCaseTest {
         assertEquals(listOf(":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
-    // 이슈 #152 — 모듈을 개명한 뒤의 낡은 덤프는 옛 R 을 찾다 터진다. 그냥 EXCEPTION 이면 에이전트가 덤프를 다시 뜰 줄 모른다.
     @Test fun `R 클래스를 못 찾은 렌더는 덤프가 낡았다고 세우고 warmup 을 말한다`() {
         val uc = fx.graph(FakeClock())
         fx.renderer.exceptions += "java.lang.ClassNotFoundException: com.example.share.common.R\$color\n    at com.example.domain.line.LineResUtils.getLineBgColorId(LineResUtils.kt:62)"
@@ -540,7 +517,6 @@ class UseCaseTest {
         assertTrue(r.stale.isEmpty(), r.stale.toString())
     }
 
-    // 열린 프리뷰가 없을 때 바뀐 리소스 APK를 버리면 다음 show 가 옛 APK로 그리면서 낡음을 말하지 않는다.
     @Test fun `프리뷰가 없을 때의 리소스 · 빌드 파일 변화도 다음 show 가 싣는다`() {
         val uc = fx.graph(FakeClock())
         val change = BuildChange(resources = listOf(java.io.File(fx.root, "app/x.ap_")), buildFiles = listOf(java.io.File(fx.root, "settings.gradle.kts")), outputsExist = false)
@@ -549,7 +525,6 @@ class UseCaseTest {
         assertEquals(setOf("resources", "build-files"), r.stale.keys)
     }
 
-    // Q4. 끌어낸 인자로도(원본으로 메워도) 실패하면 그 모듈의 덤프를 권한다. warmup 에는 파일을 준다 — --module 만이면 cwd 의 저장소를 잡는다.
     @Test fun `끌어낸 인자로 실패하면 그 모듈의 덤프를 권한다`() {
         val uc = opened()
         fx.compiler.derived = setOf(":lib")
@@ -559,7 +534,6 @@ class UseCaseTest {
         assertEquals(r.compile.hint, uc.workspace.now.stale.getValue("compile").remedy)
     }
 
-    // Q7. B의 시그니처가 바뀌면 A의 호출자가 옛 클래스로 남는다. 감시하는 모듈 전부에서 찾아 각자 자기 인자로, B 먼저 함께 컴파일한다(성공 기준 2).
     @Test fun `의존 모듈의 시그니처 변경은 다른 모듈의 호출자까지 함께 컴파일한다`() {
         val uc = opened()
         fx.compiler.overlay = setOf("lib.ThemeKt")
@@ -571,8 +545,6 @@ class UseCaseTest {
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
-    // 감시는 데몬과 함께 뜬다 — 첫 show 전의 저장·빌드가 그리거나 낡음을 세우면 안 된다. 거르기는 감시 입구가 아니라 여기다.
-    // 리소스 · 빌드 파일은 예외다 — 렌더러가 감시보다 먼저 부트스트랩해 쥐었으므로 그 뒤의 변화는 첫 show 의 그림도 낡게 한다(이슈 #152).
     @Test fun `보여 주는 것이 없으면 저장도 밖의 변화도 거른다`() {
         val uc = fx.graph()
         assertEquals(ReloadResult.NothingShown, uc.save("watch"))
@@ -581,7 +553,6 @@ class UseCaseTest {
         assertTrue(uc.workspace.now.stale.isEmpty())
     }
 
-    // ⑥ 의 절반. 에디터로만 일하는 사람은 HTTP를 안 친다 — 감시가 부른 리로드가 활동이 아니면 데몬이 유휴로 죽는다.
     @Test fun `감시가 부른 리로드는 활동이다`() {
         val uc = opened()
         val before = uc.workspace.now.lastRenderMs
@@ -589,14 +560,12 @@ class UseCaseTest {
         assertTrue(uc.workspace.now.lastRenderMs > before)
     }
 
-    // ⑦ 의 절반. 화면이 주소를 들고 있는 것은 산출물 상한을 넘겨도 지우지 않는다.
     @Test fun `keepIds는 보드의 카드 전부와 current다`() {
         val uc = opened()
         val ws = uc.workspace
         assertEquals(ws.now.board!!.cards.map { it.spec.previewId }.toSet(), ws.now.keepIds())
     }
 
-    // ⑧ 산출물은 live의 캐시다. 끝나지 않는 애니메이션이면 정착이 영영 안 와, 정착에 기대면 읽는 쪽이 터치 전 그림을 받는다(2026-10-02).
     @Test fun `live가 바뀌었을 때만 읽기 전에 한 장 맞춘다`() {
         val uc = opened()
         val n = fx.renderer.rerenders.get()
@@ -612,7 +581,6 @@ class UseCaseTest {
         assertEquals(null, runBlocking { uc.tabs.catchUp("status") })
     }
 
-    // 인터랙티브 중 카드의 기록은 들어가기 전 그림이다. 사람이 가리킨 것은 조작한 화면이다.
     @Test fun `인터랙티브 중 가리키기는 조작한 화면을 싣는다`() {
         val uc = opened()
         val ws = uc.workspace
@@ -761,7 +729,6 @@ class UseCaseTest {
         assertEquals(null, uc.status.read().systemUi)
     }
 
-    // D-11. 나올 때 새 태스크로 처음 화면을 다시 그린다 — 조작한 화면(상세로 넘어간 목록)이 카드에 남지 않는다.
     @Test fun `인터랙티브에서 나오면 카드를 처음 화면으로 다시 그린다`() {
         val uc = opened()
         val ws = uc.workspace
@@ -769,14 +736,12 @@ class UseCaseTest {
         val entered = fx.renderer.shown.size
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
-        assertEquals(ws.now.board!!.focusCard.spec, fx.renderer.shown[entered])        // 나가며 새 태스크로 그렸다(채우기는 그 뒤에 붙는다)
+        assertEquals(ws.now.board!!.focusCard.spec, fx.renderer.shown[entered])
         val after = (ws.now.board!!.focusCard.result as prevue.application.domain.model.CardResult.Drawn).shot
         assertEquals("viewer", after.by)
         assertEquals(fx.renderer.opened.size, fx.renderer.closes.get())
     }
 
-    // 켜져 있는 동안의 저장은 포커스 카드만 그리고 채우기를 멈춘다. 나올 때 이어 그리지 않으면 나머지가 옛 그림으로 남고
-    // 다음 저장까지 `wait`가 답하지 못한다(2026-10-04 재현: 카드 24장 낡음, wait 30초 TIMEOUT).
     @Test fun `인터랙티브에서 저장한 뒤 나오면 나머지 카드를 이어 그린다`() {
         val uc = opened()
         val ws = uc.workspace
@@ -788,7 +753,6 @@ class UseCaseTest {
         ws.awaitBoardFilled()
     }
 
-    // 나가며 그리기가 실패해도 카드는 들어가기 전 그림 그대로다 — 나가기만 했는데 카드가 실패로 바뀌지 않는다. 마지막 결과(status)도 그대로다.
     @Test fun `나가며 다시 그리기가 실패하면 카드와 마지막 결과를 그대로 둔다`() {
         val uc = opened()
         val ws = uc.workspace
@@ -813,7 +777,6 @@ class UseCaseTest {
         assertEquals(null to null, sel.image to sel.tree)
     }
 
-    // 기준 3 · D-37. 같은 앱의 다른 모듈은 보드만 바꾼다 — status의 module이 그 모듈이 되고, 들어온 모듈은 나가지 않는다.
     @Test fun `다른 모듈의 파일을 열면 그 모듈이 보이고 렌더 모듈에 남는다`() {
         val uc = opened()
         assertEquals(":app" to listOf(":app"), uc.status.read().let { it.module.module to it.renderModules })
@@ -826,7 +789,6 @@ class UseCaseTest {
         assertEquals(":app" to listOf(":app", ":lib"), uc.status.read().let { it.module.module to it.renderModules })
     }
 
-    // 다른 모듈에서 남긴 실패가 새로 연 보드의 show·wait를 실패로 만들면 안 된다. 연 뒤의 실패와 기다리는 파일의 실패는 그대로 받는다.
     @Test fun `연 전의 다른 파일의 컴파일 실패는 새 보드의 기다림을 막지 않는다`() {
         val uc = opened()
         fx.compiler.ok = false
@@ -834,14 +796,14 @@ class UseCaseTest {
         fx.compiler.ok = true
         assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.libFile), timeoutMs = 2_000) } is WaitResult.CompileFailed)
 
-        fx.file.setLastModified(1_000)                       // 연 뒤로 안 바뀐 파일이다 — 가짜 시계는 1970년이다
+        fx.file.setLastModified(1_000)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         val r = runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 2_000) }
         assertTrue(r is WaitResult.BoardDone, "$r")
-        assertTrue("compile" in (r as WaitResult.BoardDone).stale)                // 실패는 낡음으로 남는다
+        assertTrue("compile" in (r as WaitResult.BoardDone).stale)
 
         fx.compiler.ok = false
-        runBlocking { uc.hotReload.applySave(listOf(fx.libFile), "test") }                     // 연 뒤의 실패 — 파일 없이 기다려도 받는다
+        runBlocking { uc.hotReload.applySave(listOf(fx.libFile), "test") }
         assertTrue(runBlocking { uc.status.awaitRender(emptyList(), timeoutMs = 2_000) } is WaitResult.CompileFailed)
     }
 
@@ -880,8 +842,6 @@ class UseCaseTest {
         }
     }
 
-    // ⑨ 보드는 값이고 쓰기 완료는 줄 밖에서 CAS로 적는다(D-51). 그새 같은 파일을 다시 열었으면 새 보드의 같은 자리에 옛 쓰기를 적으면 안 된다 —
-    // 자리(index)와 세대(0)가 같아 회차(epoch)로만 갈린다.
     @Test fun `다시 연 보드에는 옛 보드의 쓰기 완료를 적지 않는다`() {
         val uc = opened()
         val ws = uc.workspace

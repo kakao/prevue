@@ -160,6 +160,11 @@ try {
   await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
   await pause(200);
   await check(`!document.querySelector('#preparation')`, '파일 변경 뒤 옛 디코드 결과가 준비 화면을 되살리지 않음');
+  await evaluate(`window.name=JSON.stringify({id:'browser-check',headline:'HANDED',detail:'DETAIL',now:'NOW'})`);
+  await navigate();
+  await until(`document.querySelector('#preparation')?.dataset.screen==='loading'`);
+  await check(`document.querySelectorAll('#preparation').length===1 && document.documentElement.classList.contains('preparation-cover') && window.name==='' && parseFloat(document.querySelector('#preparation').style.getPropertyValue('--spin-offset'))<=0`, '초기 부트가 준비 장면을 이어받고 window.name 을 비움');
+  await drawn(); await key('Enter'); await done();
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사. 스크린숏 ${join(tmpdir(), 'prevue-preparation-drawn.png')}`);
 } finally {

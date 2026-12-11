@@ -4,16 +4,27 @@ import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets.UTF_8
 import prevue.infrastructure.json.Json
 
-/** [Server]에 싣는 HTTP 입구 하나. 제 길이 아니면 false를 돌려 다음 입구에 넘긴다. */
 public fun interface HttpEndpoint {
     public suspend fun route(ex: HttpExchange, path: String, method: String): Boolean
 }
 
-@Suppress("UNCHECKED_CAST")
 internal fun HttpExchange.body(): Map<String, Any?> {
     val text = requestBody.readBytes().toString(UTF_8)
-    return if (text.isBlank()) emptyMap() else Json.parse(text) as Map<String, Any?>
+    if (text.isBlank()) return emptyMap()
+    val parsed = try {
+        Json.parse(text)
+    } catch (e: Exception) {
+        throw IllegalArgumentException("잘못된 JSON: ${e.message ?: e}", e)
+    }
+    @Suppress("UNCHECKED_CAST")
+    return parsed as? Map<String, Any?> ?: throw IllegalArgumentException("JSON 객체가 아니다")
 }
+
+internal fun Map<String, Any?>.int(key: String): Int =
+    requireNotNull((this[key] as? Number)?.toInt()) { "${key}가 필요하다" }
+
+internal fun Map<String, Any?>.float(key: String): Float =
+    requireNotNull((this[key] as? Number)?.toFloat()) { "${key}가 필요하다" }
 
 internal fun HttpExchange.json(code: Int, v: Any?) {
     val bytes = Json.str(v).toByteArray(UTF_8)

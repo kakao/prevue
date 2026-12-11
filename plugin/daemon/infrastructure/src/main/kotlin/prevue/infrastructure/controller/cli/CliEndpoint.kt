@@ -31,6 +31,7 @@ import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.HttpSeat
 import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.body
+import prevue.infrastructure.controller.http.int
 import prevue.infrastructure.controller.http.json
 
 @ContributesIntoSet(AppScope::class)
@@ -88,7 +89,7 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun show(ex: HttpExchange) {
         val b = ex.body()
-        val target = b.string("target") ?: b.string("file") ?: b.string("fqn") ?: error("target(파일 경로 또는 FQN)이 필요하다")
+        val target = requireNotNull(b.string("target") ?: b.string("file") ?: b.string("fqn")) { "target(파일 경로 또는 FQN)이 필요하다" }
         val (r, board) = openWithBoard(target, (b["index"] as? Number)?.toInt(), b.map("params"), b.string("by") ?: "http")
         val previews = board?.previews?.map { it.toJson() } ?: emptyList()
         ex.json(okOr422(r.ok), r.toJson() + mapOf("board" to board?.toJson(), "previews" to previews))
@@ -99,13 +100,13 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun close(ex: HttpExchange) {
         val b = ex.body()
-        val target = b.string("target") ?: b.string("file") ?: error("target(파일 경로 또는 FQN)이 필요하다")
+        val target = requireNotNull(b.string("target") ?: b.string("file")) { "target(파일 경로 또는 FQN)이 필요하다" }
         ex.json(200, tabs.closeTab(target, b.string("by") ?: "http").toJson())
     }
 
     private suspend fun card(ex: HttpExchange) {
         val b = ex.body()
-        val index = (b["index"] as Number).toInt()
+        val index = b.int("index")
         val r = boards.drawCard(index, b["force"] == true, b.string("by") ?: "viewer")
         val changed = (r as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
         ex.json(cardCode(r), r.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
@@ -120,7 +121,7 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun focus(ex: HttpExchange) {
         val b = ex.body()
-        val index = (b["index"] as Number).toInt()
+        val index = b.int("index")
         val by = b.string("by") ?: "viewer"
         val size = b.toScreenSize()
         val systemUi = b.toSystemUi()
@@ -137,8 +138,8 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun select(ex: HttpExchange) {
         val b = ex.body()
-        val file = b.string("file")?.takeIf { it.isNotBlank() } ?: error("file(풀패스)이 필요하다")
-        val line = (b["line"] as? Number)?.toInt()?.takeIf { it > 0 } ?: error("line이 필요하다")
+        val file = requireNotNull(b.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
+        val line = requireNotNull((b["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
         val sel = live.select(file, line, b.toPointed(), b.string("by") ?: "viewer")
         ex.json(200, sel.toJson())
     }
@@ -154,7 +155,7 @@ public class CliEndpoint @Inject internal constructor(
             ex.json(200, composablePreviewsJson(of, status.findPreviews(of), File(status.module().repo).canonicalPath))
             return
         }
-        val f = File(b.string("file") ?: error("file 또는 of가 필요하다"))
+        val f = File(requireNotNull(b.string("file")) { "file 또는 of가 필요하다" })
         ex.json(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(f).map { it.toJson() }))
     }
 
@@ -188,7 +189,7 @@ public class CliEndpoint @Inject internal constructor(
         val by = b.string("by") ?: "viewer"
         val settle = b["settle"] != false
         val r = b.string("at")?.let { live.touchAt(it, type, by, settle) }
-            ?: live.touch(type, (b["x"] as Number).toInt(), (b["y"] as Number).toInt(), by, settle, thumb = b["thumb"] == true)
+            ?: live.touch(type, b.int("x"), b.int("y"), by, settle, thumb = b["thumb"] == true)
         ex.json(touchCode(r), r.toJson())
     }
 

@@ -29,7 +29,7 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
     <PreparationMark />
   </MessagesContext.Provider>));
   if (!host.firstChild) throw Error('준비 장면은 React 커밋 밖에서 띄운다 — 커밋 안의 flushSync 는 그리지 않는다');
-  parent.append(host);
+  const existing = parent === document.body ? document.getElementById('preparation') : null;
   const find = <T extends Element = HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
   const image = find<HTMLImageElement>('.preview');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -139,6 +139,10 @@ export function mountScene(messages: Messages, initial: SceneRequest, parent: HT
   document.addEventListener('visibilitychange', syncClock);
   addEventListener('resize', layout);
   appearance(); setPhase(initial.phase || 'environment');
+  const spinMs = motionMs('--duration-long3');
+  if (spinMs > 0) host.style.setProperty('--spin-offset', `${-(Math.max(0, Date.now() - started) % spinMs)}ms`);
+  if (existing) existing.replaceWith(host);
+  else parent.append(host);
   return { host, image, setPhase, fit, fail, reduced,
     reveal(fast: boolean, still: boolean) {
       setPhase('drawn');

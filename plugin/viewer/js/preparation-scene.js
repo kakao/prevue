@@ -465,22 +465,21 @@ function P(e, t, n = document.body) {
 			children: [/* @__PURE__ */ (0, O.jsx)(M, {}), /* @__PURE__ */ (0, O.jsx)(k, {})]
 		}), /* @__PURE__ */ (0, O.jsx)(j, {})]
 	}))), !i.firstChild) throw Error("준비 장면은 React 커밋 밖에서 띄운다 — 커밋 안의 flushSync 는 그리지 않는다");
-	n.append(i);
-	let c = (e) => i.querySelector(e), l = c(".preview"), d = matchMedia("(prefers-reduced-motion: reduce)"), m = matchMedia("(prefers-color-scheme: dark)"), g = ["#headline", "#detail"].map((e) => ({
-		element: c(e),
+	let c = n === document.body ? document.getElementById("preparation") : null, l = (e) => i.querySelector(e), d = l(".preview"), m = matchMedia("(prefers-reduced-motion: reduce)"), g = matchMedia("(prefers-color-scheme: dark)"), _ = ["#headline", "#detail"].map((e) => ({
+		element: l(e),
 		text: "",
 		animations: []
-	})), _ = [...i.querySelectorAll(".prep-bones i")], v = [...i.querySelectorAll(".prep-dots i")], y = Number(t.started || Date.now()), b = null, E = !1, A = 0, P = null, F = /* @__PURE__ */ new Set(), I = requestAnimationFrame(() => {
-		I = requestAnimationFrame(() => {
+	})), v = [...i.querySelectorAll(".prep-bones i")], y = [...i.querySelectorAll(".prep-dots i")], b = Number(t.started || Date.now()), E = null, A = !1, P = 0, F = null, I = /* @__PURE__ */ new Set(), L = requestAnimationFrame(() => {
+		L = requestAnimationFrame(() => {
 			delete i.dataset.still;
 		});
 	});
-	function L(e, t) {
-		let n = g[e];
+	function R(e, t) {
+		let n = _[e];
 		if (n.text === t) return;
 		n.animations.forEach((e) => e.cancel()), n.animations = [];
 		let r = !!n.text;
-		if (n.text = t, n.element.textContent = t, !d.matches && r) {
+		if (n.text = t, n.element.textContent = t, !m.matches && r) {
 			let t = n.element.animate([{
 				opacity: 0,
 				transform: e === 0 ? "translateY(4px)" : "none"
@@ -494,13 +493,13 @@ function P(e, t, n = document.body) {
 			n.animations.push(t);
 		}
 	}
-	function R() {
-		let e = b === "render" || b === "drawn" ? P : null, t = b === "project" ? x : T(e?.size ?? S, w({
+	function z() {
+		let e = E === "render" || E === "drawn" ? F : null, t = E === "project" ? x : T(e?.size ?? S, w({
 			width: innerWidth,
 			height: innerHeight
 		}));
 		i.style.setProperty("--frame-w", `${t.width}px`), i.style.setProperty("--frame-h", `${t.height}px`), e ? (i.dataset.form = e.shape.form, i.dataset.flat = String(e.shape.flat)) : (delete i.dataset.form, delete i.dataset.flat), D(e?.shape ?? null).forEach(({ box: [e, t, n, r, i], off: a }, o) => {
-			let s = _[o];
+			let s = v[o];
 			for (let [a, o] of Object.entries({
 				x: e,
 				y: t,
@@ -511,74 +510,76 @@ function P(e, t, n = document.body) {
 			s.dataset.off = String(a);
 		});
 	}
-	function z(e) {
-		b === e || E || (b = e, i.dataset.phase = e === "drawn" ? "render" : e, L(0, {
+	function B(e) {
+		E === e || A || (E = e, i.dataset.phase = e === "drawn" ? "render" : e, R(0, {
 			project: r("prep.phase.project"),
 			environment: r("prep.phase.environment"),
 			render: r("prep.phase.render"),
 			drawn: r("prep.phase.drawn")
-		}[e] || e), L(1, t.file ? r("prep.next.file", { file: t.file.split("/").pop() }) : r("prep.next.pick")), c("#now").textContent = {
+		}[e] || e), R(1, t.file ? r("prep.next.file", { file: t.file.split("/").pop() }) : r("prep.next.pick")), l("#now").textContent = {
 			project: r("prep.now.project"),
 			environment: r("prep.now.environment"),
 			render: r("prep.now.render")
-		}[e] || "", R(), B(), V());
-	}
-	function B() {
-		let e = N.indexOf(b ?? "");
-		v.forEach((t, n) => {
-			t.dataset.on = String(n <= e);
-		}), c(".prep-pill").hidden = i.dataset.screen === "failure", c("#clock").textContent = r("prep.clock", { s: Math.max(0, Math.floor((Date.now() - y) / 1e3)) });
+		}[e] || "", z(), V(), H());
 	}
 	function V() {
-		let e = !E && !document.hidden && i.dataset.screen === "loading";
-		e && !A ? A = window.setInterval(B, 250) : !e && A && (clearInterval(A), A = 0);
+		let e = N.indexOf(E ?? "");
+		y.forEach((t, n) => {
+			t.dataset.on = String(n <= e);
+		}), l(".prep-pill").hidden = i.dataset.screen === "failure", l("#clock").textContent = r("prep.clock", { s: Math.max(0, Math.floor((Date.now() - b) / 1e3)) });
 	}
 	function H() {
-		i.dataset.theme = document.documentElement.dataset.theme || (m.matches ? "dark" : "light"), i.dataset.reduced = String(d.matches), d.matches && (g.forEach((e) => e.animations.forEach((e) => e.cancel())), F.forEach((e) => e.finish()));
+		let e = !A && !document.hidden && i.dataset.screen === "loading";
+		e && !P ? P = window.setInterval(V, 250) : !e && P && (clearInterval(P), P = 0);
 	}
-	function U(e) {
-		P = {
+	function U() {
+		i.dataset.theme = document.documentElement.dataset.theme || (g.matches ? "dark" : "light"), i.dataset.reduced = String(m.matches), m.matches && (_.forEach((e) => e.animations.forEach((e) => e.cancel())), I.forEach((e) => e.finish()));
+	}
+	function W(e) {
+		F = {
 			size: {
 				width: e.width,
 				height: e.height
 			},
 			shape: C(e)
-		}, R();
+		}, z();
 	}
-	function W(e) {
-		i.dataset.screen = "failure", i.dataset.interactive = "false", L(0, r("prep.failed")), L(1, e), c(".failure-help").hidden = !1, B(), V();
+	function G(e) {
+		i.dataset.screen = "failure", i.dataset.interactive = "false", R(0, r("prep.failed")), R(1, e), l(".failure-help").hidden = !1, V(), H();
 	}
-	function G(e, t, n) {
+	function K(e, t, n) {
 		let r = e.animate(t, n);
-		return F.add(r), r.finished.catch(() => {}).finally(() => F.delete(r)), r;
+		return I.add(r), r.finished.catch(() => {}).finally(() => I.delete(r)), r;
 	}
-	let K = new MutationObserver(H);
-	return K.observe(document.documentElement, {
+	let q = new MutationObserver(U);
+	q.observe(document.documentElement, {
 		attributes: !0,
 		attributeFilter: ["data-theme"]
-	}), d.addEventListener("change", H), m.addEventListener("change", H), document.addEventListener("visibilitychange", V), addEventListener("resize", R), H(), z(t.phase || "environment"), {
+	}), m.addEventListener("change", U), g.addEventListener("change", U), document.addEventListener("visibilitychange", H), addEventListener("resize", z), U(), B(t.phase || "environment");
+	let J = o("--duration-long3");
+	return J > 0 && i.style.setProperty("--spin-offset", `${-(Math.max(0, Date.now() - b) % J)}ms`), c ? c.replaceWith(i) : n.append(i), {
 		host: i,
-		image: l,
-		setPhase: z,
-		fit: U,
-		fail: W,
-		reduced: d,
+		image: d,
+		setPhase: B,
+		fit: W,
+		fail: G,
+		reduced: m,
 		reveal(e, t) {
-			z("drawn"), i.dataset.screen = "drawn", i.dataset.interactive = "true";
+			B("drawn"), i.dataset.screen = "drawn", i.dataset.interactive = "true";
 			let n = !e && !t;
 			i.dataset.reveal = n ? "bloom" : "fade";
-			let a = o(n ? "--duration-long4" : "--duration-medium1"), u = s("--easing-standard") || "ease";
-			return G(c(".prep-bones"), [{ opacity: 1 }, { opacity: 0 }], {
+			let a = o(n ? "--duration-long4" : "--duration-medium1"), c = s("--easing-standard") || "ease";
+			return K(l(".prep-bones"), [{ opacity: 1 }, { opacity: 0 }], {
 				duration: a * .8,
 				delay: a * .15,
-				easing: u,
+				easing: c,
 				fill: "backwards"
-			}), G(c(".prep-panel"), [{ opacity: 1 }, { opacity: 0 }], {
+			}), K(l(".prep-panel"), [{ opacity: 1 }, { opacity: 0 }], {
 				duration: a * .8,
 				delay: a * .15,
-				easing: u,
+				easing: c,
 				fill: "backwards"
-			}), n ? G(l, [{
+			}), n ? K(d, [{
 				"--bloom": "0%",
 				filter: "blur(14px)",
 				scale: ".985"
@@ -588,9 +589,9 @@ function P(e, t, n = document.body) {
 				scale: "1"
 			}], {
 				duration: a,
-				easing: u,
+				easing: c,
 				fill: "backwards"
-			}) : G(l, [{
+			}) : K(d, [{
 				opacity: 0,
 				filter: "blur(4px)"
 			}, {
@@ -598,13 +599,13 @@ function P(e, t, n = document.body) {
 				filter: "blur(0px)"
 			}], {
 				duration: a,
-				easing: u,
+				easing: c,
 				fill: "backwards"
-			}), l.tabIndex = 0, l.setAttribute("role", "button"), l.setAttribute("aria-label", r("prep.openBoard")), B(), V(), a;
+			}), d.tabIndex = 0, d.setAttribute("role", "button"), d.setAttribute("aria-label", r("prep.openBoard")), V(), H(), a;
 		},
-		animate: G,
+		animate: K,
 		destroy() {
-			E = !0, cancelAnimationFrame(I), clearInterval(A), K.disconnect(), g.forEach((e) => e.animations.forEach((e) => e.cancel())), F.forEach((e) => e.cancel()), document.removeEventListener("visibilitychange", V), removeEventListener("resize", R), d.removeEventListener("change", H), m.removeEventListener("change", H), i.remove(), queueMicrotask(() => a.unmount());
+			A = !0, cancelAnimationFrame(L), clearInterval(P), q.disconnect(), _.forEach((e) => e.animations.forEach((e) => e.cancel())), I.forEach((e) => e.cancel()), document.removeEventListener("visibilitychange", H), removeEventListener("resize", z), m.removeEventListener("change", U), g.removeEventListener("change", U), i.remove(), queueMicrotask(() => a.unmount());
 		}
 	};
 }
