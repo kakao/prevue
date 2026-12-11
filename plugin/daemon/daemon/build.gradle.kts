@@ -173,9 +173,9 @@ tasks.register<Test>("integrationTest") {
     classpath = integrationTest.runtimeClasspath
     useJUnitPlatform()
     dependsOn("installPrevue")
-    // layoutlib 은 JDK 21+ 로 컴파일됐다 — 데몬과 같은 JDK · JVM 옵션으로 돈다(bin/prevue 의 RUN).
-    val jdk = providers.environmentVariable("PREVUE_JDK").getOrElse("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
-    executable = "$jdk/bin/java"
+    // layoutlib 은 JDK 21+ 로 컴파일됐다 — 데몬과 같은 JDK(PREVUE_JDK → cli/jdk_find.py) · JVM 옵션으로 돈다(bin/prevue 의 RUN).
+    val jdkFind = rootDir.resolve("../cli/jdk_find.py").canonicalPath
+    val jdkFound = providers.exec { commandLine("python3", jdkFind) }.standardOutput.asText
     maxHeapSize = "2g"
     jvmArgs(
         "-XX:+UseG1GC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=30000", "-Djava.awt.headless=true",
@@ -184,6 +184,11 @@ tasks.register<Test>("integrationTest") {
         "-XX:ErrorFile=${reports.html.outputLocation.get().asFile}/hs_err_pid%p.log",
     )
     doFirst {
+        val jdk = providers.environmentVariable("PREVUE_JDK").orNull?.takeIf { it.isNotEmpty() } ?: jdkFound.get().trim().split('\t').let { (home, state) ->
+            if (state != "ok") throw GradleException("통합 테스트를 돌릴 JDK 21+ 를 못 찾았다(찾은 것: '$home', 상태: $state) — brew install openjdk@25 를 하거나 PREVUE_JDK 로 준다")
+            home
+        }
+        executable = "$jdk/bin/java"
         val dir = reports.html.outputLocation.get().asFile.apply { mkdirs() }
         dir.listFiles { f -> f.name.startsWith("hs_err_pid") }?.forEach { it.delete() }
     }
