@@ -157,7 +157,7 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
         override suspend fun look(semantics: Boolean): LiveSession.Look {
             looks.incrementAndGet()
             onLook()
-            val out = rerender(preview).let { o -> lookWidth?.let { o.copy(width = it) } ?: o }.let { o -> lookFails?.let { o.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: o }
+            val out = rerender(preview).let { rendered -> lookWidth?.let { rendered.copy(width = it) } ?: rendered }.let { o -> lookFails?.let { o.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: o }
             return LiveSession.Look(out, liveTree)
         }
         override fun lists(): List<prevue.application.domain.model.ListState> { probes.incrementAndGet(); return liveTree.states }
