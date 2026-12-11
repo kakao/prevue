@@ -148,19 +148,38 @@ class RenderIntegrationTest {
         assertTrue(engine.written(engine.show(preview)).ok)
     }
 
-    @Test @Order(33) fun `showSystemUi 프리뷰는 같은 크기에 상태바 · 내비바를 실제로 그린다`() = runBlocking {
+    @Test @Order(33) fun `showSystemUi 프리뷰는 같은 크기에 상태바 · 내비바를 실제로 그리고 야간 uiMode 면 바를 어두운 테마로 그린다`() = runBlocking {
         awaitDirectEngine()
         val phone = ws.now.board!!.cards.first { it.spec.previewId == "PearlPhonePreview" }.spec
+        val nightCard = try {
+            assertTrue(uc.tabs.openPreview(PearlFixture.systemUi.path, null, emptyMap(), "test").ok)
+            ws.awaitBoardFilled(timeoutMs = 120_000)
+            ws.now.board!!.cards.single().spec
+        } finally {
+            assertTrue(uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test").ok)
+            ws.awaitBoardFilled(timeoutMs = 120_000)
+        }
+        assertTrue((nightCard.params["uiMode"]?.toIntOrNull() ?: 0) and 0x30 == 0x20 && nightCard.params["showSystemUi"] == "true", "야간 카드 spec ${nightCard.params}")
         val bars = engine.written(engine.show(phone))
         val bare = engine.written(engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")))
-        val night = engine.written(engine.show(phone.copy(previewId = "PearlPhonePreview@night", params = phone.params + ("uiMode" to "33"))))
+        val night = engine.written(engine.show(nightCard))
         assertTrue(bars.ok && bare.ok && night.ok, listOf(bars, bare, night).mapNotNull { it.message?.text }.joinToString())
         val (withBars, without) = ImageIO.read(bars.image!!) to ImageIO.read(bare.image!!)
         assertEquals(without.width to without.height, withBars.width to withBars.height)
         val strip = withBars.height / 20
         val differs = (0 until strip).sumOf { y -> (0 until withBars.width).count { x -> withBars.getRGB(x, y) != without.getRGB(x, y) } }
         assertTrue(differs > withBars.width, "상태바 줄이 바 없는 그림과 같다 — 렌더러가 데코를 다시 껐다(${differs}px)")
+        val dark = ImageIO.read(night.image!!)
+        assertEquals(withBars.width to withBars.height, dark.width to dark.height)
+        val body = (strip * 2 until withBars.height * 8 / 10).sumOf { y -> (0 until withBars.width).count { x -> withBars.getRGB(x, y) != dark.getRGB(x, y) } }
+        assertEquals(0, body, "야간 카드의 앱 내용이 낮 카드와 다르다 — 바만 비교할 수 없다")
+        val changed = (0 until strip).flatMap { y -> (0 until withBars.width).filter { x -> withBars.getRGB(x, y) != dark.getRGB(x, y) }.map { x -> x to y } }
+        assertTrue(changed.size > withBars.width, "야간 카드의 상태바 줄이 낮 카드와 같다 — 바 테마가 야간을 따르지 않는다(${changed.size}px)")
+        val (dayLuma, nightLuma) = changed.sumOf { (x, y) -> luma(withBars.getRGB(x, y)) } to changed.sumOf { (x, y) -> luma(dark.getRGB(x, y)) }
+        assertTrue(nightLuma > dayLuma, "야간 카드의 상태바 아이콘이 낮 카드보다 어둡다 — 어두운 바 테마면 아이콘이 밝다(낮 $dayLuma · 야간 $nightLuma)")
     }
+
+    private fun luma(argb: Int): Int = (299 * (argb shr 16 and 0xff) + 587 * (argb shr 8 and 0xff) + 114 * (argb and 0xff)) / 1000
 
     @Test @Order(34) fun `기기를 고르면 위쪽 안전 영역 머리가 그 기기의 출처 값만큼 밀린다 — 바 뷰가 숨는지는 InsetsIntegrationTest 가 본다`() = runBlocking {
         awaitDirectEngine()
