@@ -25,7 +25,6 @@ jobs:
       matrix:
         shard: [render, insets, kmp]
     env:
-      # Name only the classes that need a shard of their own; every other class runs in the "*" shard, so a new class needs no edit here.
       # Balanced by per-class duration; the slowest shard sets the wall-clock time, so render holds RenderIntegrationTest alone.
       SHARDS: |
         render: RenderIntegrationTest
