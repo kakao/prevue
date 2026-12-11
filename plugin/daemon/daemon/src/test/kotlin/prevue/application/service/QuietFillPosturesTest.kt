@@ -253,7 +253,6 @@ class QuietFillPosturesTest {
         uc.pick(fold8)
         assertTrue(fx.renderer.asideEntered.tryAcquire(5, TimeUnit.SECONDS), "옆 태스크가 시작하지 않았다")
 
-        val roundGen = uc.workspace.now.board!!.gen
         val save1Entered = CountDownLatch(1)
         val save1Release = kotlinx.coroutines.CompletableDeferred<Unit>()
         val save2Release = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -274,10 +273,11 @@ class QuietFillPosturesTest {
         }
         try {
             runBlocking {
+                val baseline = uc.quietFill.quietWaitEnds.value
                 save1Release.complete(Unit)
-                uc.quietFill.quietWaitGen.first { it == roundGen }
+                val firstEnd = uc.quietFill.quietWaitEnds.first { it > baseline }
                 val startedNs = System.nanoTime()
-                uc.quietFill.quietWaitGen.first { it == null }
+                uc.quietFill.quietWaitEnds.first { it > firstEnd }
                 val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNs)
                 assertTrue(elapsedMs >= 45, "최소 간격 없이 다시 확인했다 — ${elapsedMs}ms")
             }

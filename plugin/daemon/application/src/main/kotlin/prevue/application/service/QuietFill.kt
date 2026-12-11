@@ -34,8 +34,10 @@ class QuietFill(
     @Named(QUIET) private val quietMs: Long = QUIET_MS,
 ) {
     private val waiting = MutableStateFlow<Int?>(null)
+    private val waitEnds = MutableStateFlow(0L)
 
     val quietWaitGen: StateFlow<Int?> = waiting.asStateFlow()
+    val quietWaitEnds: StateFlow<Long> = waitEnds.asStateFlow()
 
     fun start() {
         scope.launch {
@@ -65,6 +67,7 @@ class QuietFill(
     private suspend fun fill(round: Round) {
         var from = 0
         while (true) {
+            if (ws.reloadPending) { waitQuiet(round, maxOf(quietMs, MIN_RETRY_MS)); continue }
             val wait = quietMs - quietFor()
             if (wait > 0) { waitQuiet(round, wait); continue }
             when (val s = step(round, from)) {
@@ -82,7 +85,10 @@ class QuietFill(
 
     private suspend fun waitQuiet(round: Round, ms: Long) {
         waiting.value = round.gen
-        try { delay(ms) } finally { waiting.value = null }
+        try { delay(ms) } finally {
+            waiting.value = null
+            waitEnds.value += 1L
+        }
     }
 
     private suspend fun step(round: Round, from: Int): Step = ws.exclusive { ed ->
