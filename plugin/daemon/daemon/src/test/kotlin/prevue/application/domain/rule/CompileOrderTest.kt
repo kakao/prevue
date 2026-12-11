@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleNode
 
-/** Q7. 의존 순서는 근사다 — 틀려도 다시 해 보면 풀리고, 순서 탓이 아닌 실패에서는 멈춘다. */
 class CompileOrderTest {
     private val a = ModuleNode(":a", listOf(File("/r/a/src")), emptyList())
     private val b = ModuleNode(":b", listOf(File("/r/b/src")), emptyList())
@@ -20,7 +19,7 @@ class CompileOrderTest {
     }
 
     @Test fun `순서가 틀려 실패한 묶음은 다른 묶음이 성공한 뒤 다시 한다`() {
-        val g = ModuleGraph(":a", listOf(a, b))                      // a가 b를 쓰는데 a가 먼저다
+        val g = ModuleGraph(":a", listOf(a, b))
         val done = ArrayList<String>()
         val (passed, failed) = CompileOrder.run(CompileOrder.groups(g, listOf(fa, fb)), { it: Boolean -> it }) { m, _ ->
             val ok = m != ":a" || ":b" in done
@@ -36,7 +35,7 @@ class CompileOrderTest {
         val g = ModuleGraph(":a", listOf(a, b))
         var calls = 0
         val (passed, failed) = CompileOrder.run(CompileOrder.groups(g, listOf(fa, fb)), { it: Boolean -> it }) { m, _ -> calls++; m == ":b" }
-        assertEquals(3, calls)                                         // a 실패 · b 성공 · a 다시 실패 — 거기서 멈춘다
+        assertEquals(3, calls)
         assertEquals(1, passed.size)
         assertEquals(1, failed.size)
     }

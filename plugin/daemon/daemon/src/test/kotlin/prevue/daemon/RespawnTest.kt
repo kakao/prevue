@@ -13,7 +13,6 @@ class RespawnTest {
     private val screen = File(dir, "Screen.kt").apply { writeText("") }
     private val base = listOf("--classpath", "a.json", "--port", "8791")
 
-    // D-127 — 학습은 처음 띄운 JVM 하나가 맡는다. 물려받으면 끝나 가는 옛 JVM과 같은 캐시 파일에 겹쳐 쓴다
     @Test fun `다시 띄울 때 AOT 학습 플래그는 물려주지 않고 캐시 사용은 물려준다`() {
         val input = listOf("-Xmx3g", "-XX:AOTCacheOutput=/a/k.aot.tmp", "-XX:AOTCache=/a/k.aot", "-XX:-AOTClassLinking")
         assertEquals(listOf("-Xmx3g", "-XX:AOTCache=/a/k.aot", "-XX:-AOTClassLinking"), Respawn.jvmArgs(input))
@@ -23,14 +22,12 @@ class RespawnTest {
         assertEquals(base + listOf("--show", screen.path), Respawn.args(base + listOf("--show", hang.path), screen, hang))
     }
 
-    // 잃게 한 파일을 다시 열면 뜨자마자 또 잃는다.
     @Test fun `잃게 한 파일은 다시 열지 않는다`() {
         assertEquals(base + listOf("--show", screen.path + "#2"), Respawn.args(base + listOf("--show", screen.path + "#2"), hang, hang))
         assertEquals(base, Respawn.args(base + listOf("--show", hang.path), hang, hang))
         assertEquals(base, Respawn.args(base, null, hang))
     }
 
-    // D-195 — 렌더 스레드를 잃고 다시 떠도 처음 준 유휴 상한을 쓴다.
     @Test fun `다시 띄울 때 보드 말고 처음 받은 인자는 그대로 둔다`() {
         val argv = base + listOf("--idle", "5m", "--show", hang.path)
         assertEquals(base + listOf("--idle", "5m", "--show", screen.path), Respawn.args(argv, screen, hang))

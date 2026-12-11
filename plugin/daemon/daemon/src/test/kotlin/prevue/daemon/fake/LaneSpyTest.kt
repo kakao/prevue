@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LaneSpyTest {
-    // 실제 시간으로 가면 advanceTimeBy 가 깨우지 못해 끝나 있지 않다 — 기다리지 않고 바로 실패한다.
     @Test fun `가상 시계를 감싼 스파이와 그 뷰 아래 delay 는 가상 시간으로 간다`() = runTest {
         val spy = LaneSpy(StandardTestDispatcher(testScheduler))
         val lanes = listOf(spy, spy.limitedParallelism(1, "lane"))

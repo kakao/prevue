@@ -8,14 +8,9 @@ import prevue.application.port.ResourceKey
 import prevue.application.port.ResourceLookup
 import prevue.application.domain.rule.ResourcePolicy.Plan
 
-/**
- * D-68. values 저장을 값만 넣어 닫는 선. 넘으면 지금 앱과 다른 그림이 나온다 — 다른 정의가 이기는 항목을 고쳐도 그림이 바뀐다든가.
- * 그래서 의심스러운 것은 전부 낡음이다(사람이 Gradle로 닫는다).
- */
 class ResourcePolicyTest {
     private fun k(name: String, type: String = "string", q: String = "") = ResourceKey(type, name, q)
     private fun e(name: String, value: String, type: String = "string", q: String = "") = ResourceEntry(k(name, type, q), value)
-    /** 렌더러가 지금 그리는 값 — 리소스 APK. */
     private fun apk(vararg pairs: Pair<ResourceKey, String>): (ResourceKey) -> ResourceLookup {
         val m = pairs.toMap()
         return { key -> m[key]?.let { ResourceLookup.Value(it) } ?: if (m.keys.any { it.type == key.type && it.name == key.name }) ResourceLookup.NoConfig else ResourceLookup.NoName }
@@ -31,13 +26,11 @@ class ResourcePolicyTest {
         assertEquals(Plan(), ResourcePolicy.plan(listOf(e("a", "1"), e("b", "2")), listOf(e("b", "2"), e("a", "1")), apk(k("a") to "1", k("b") to "2")))
     }
 
-    // nowinandroid `main/res/values/colors.xml`의 ic_launcher_foreground_tint는 `debug`가 덮는다 — main을 고쳐도 demoDebug 그림은 그대로여야 한다.
     @Test fun `다른 정의가 이기는 항목을 고치면 낡음이다`() {
         val p = ResourcePolicy.plan(listOf(e("tint", "#fffcfcfc", "color")), listOf(e("tint", "#ff000000", "color")), apk(k("tint", "color") to "#ffa23f16"))
         stale(p, "another definition")
     }
 
-    // 리뷰 지적 — 낡음 항목이 섞여도 넣을 수 있는 값은 넣는다. 안 넣으면 그 값이 다음 저장의 기준이 돼 렌더러에 없는 값과 견준다.
     @Test fun `새 항목이 섞여도 바뀐 기존 값은 넣는다`() {
         val p = ResourcePolicy.plan(listOf(e("a", "1")), listOf(e("a", "2"), e("b", "new")), apk(k("a") to "1"))
         assertEquals(listOf(k("a")), p.patch)
@@ -79,7 +72,6 @@ class ResourcePolicyTest {
     }
 
     @Test fun `얹은 값이 지금 값이다 — 되돌리기도 넣는다`() {
-        // 한 번 A → B로 넣은 뒤 B → A. 지금 값은 얹은 B다.
         assertEquals(Plan(listOf(k("a"))), ResourcePolicy.plan(listOf(e("a", "B")), listOf(e("a", "A")), apk(k("a") to "B")))
     }
 

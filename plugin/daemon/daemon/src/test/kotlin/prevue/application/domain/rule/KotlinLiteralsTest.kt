@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-/** D-67. 리터럴 토큰의 자리 · 값. 잘못 읽으면 빠른 경로가 엉뚱한 자리를 고치려 들어 — 정책이 막지만 — 컴파일로 새는 저장이 는다. */
 class KotlinLiteralsTest {
     private fun texts(src: String) = KotlinLiterals.scan(src)!!.map { src.substring(it.start, it.end) }
 
@@ -35,8 +34,8 @@ class KotlinLiteralsTest {
         assertEquals(24, KotlinLiterals.value("Int", "24"))
         assertEquals(-3, KotlinLiterals.value("Int", "3", negate = true))
         assertEquals(Int.MIN_VALUE, KotlinLiterals.value("Int", "2147483648", negate = true))
-        assertNull(KotlinLiterals.value("Int", "2147483648"))                // Int를 넘는다
-        assertNull(KotlinLiterals.value("Int", "16.5"))                      // Double이 된다
+        assertNull(KotlinLiterals.value("Int", "2147483648"))
+        assertNull(KotlinLiterals.value("Int", "16.5"))
         assertNull(KotlinLiterals.value("Int", "16L"))
         assertEquals(0xFF6C5CE7L, KotlinLiterals.value("Long", "0xFF6C5CE7"))
         assertEquals(1000L, KotlinLiterals.value("Long", "1_000L"))
@@ -44,13 +43,13 @@ class KotlinLiteralsTest {
         assertEquals(2f, KotlinLiterals.value("Float", "2f"))
         assertNull(KotlinLiterals.value("Float", "0.8"))
         assertEquals(1.5, KotlinLiterals.value("Double", "1.5"))
-        assertNull(KotlinLiterals.value("Double", "2"))                      // 정수 리터럴은 Double 자리에 못 온다
+        assertNull(KotlinLiterals.value("Double", "2"))
         assertEquals(true, KotlinLiterals.value("Boolean", "true"))
         assertEquals('\n', KotlinLiterals.value("Char", "'\\n'"))
         assertEquals('A', KotlinLiterals.value("Char", "'\\u0041'"))
         assertEquals("길 \"찾기\"\t\$", KotlinLiterals.value("String", "\"길 \\\"찾기\\\"\\t\\\$\""))
-        assertNull(KotlinLiterals.value("String", "\"Hi \$name\""))          // 템플릿
-        assertNull(KotlinLiterals.value("String", "\"bad \\q\""))            // 모르는 이스케이프
+        assertNull(KotlinLiterals.value("String", "\"Hi \$name\""))
+        assertNull(KotlinLiterals.value("String", "\"bad \\q\""))
         assertNull(KotlinLiterals.value("UInt", "1u"))
     }
 

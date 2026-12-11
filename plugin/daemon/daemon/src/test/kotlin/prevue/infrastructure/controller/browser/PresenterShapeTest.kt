@@ -5,10 +5,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * 뷰어 Presenter는 도메인 사실의 사본을 들지 않는다 — 화면은 (Status, 뷰어 사정)의 순수 함수이고(`BrowserStates.build`),
- * Presenter가 따로 받아 적던 진행 · 마지막 결과 · 누가 언제 · 시간 재료는 작업 공간 상태에서 읽는다.
- */
 class PresenterShapeTest {
     private val presenter = prevue.daemon.Sources.file("prevue/infrastructure/controller/browser/BrowserPresenter.kt")
 

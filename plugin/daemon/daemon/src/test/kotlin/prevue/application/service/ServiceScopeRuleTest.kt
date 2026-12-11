@@ -5,11 +5,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * 안쪽(`application/service`)에서 Metro가 만드는 클래스는 모두 앱에 하나다. 범위가 없으면 주입하는 곳마다 따로 생겨,
- * 상태가 생기는 순간 조용히 갈린다 — `ResourcePatches`에서 `Main`이 채운 것과 `HotReload`가 읽는 것이 달랐다(PR 119).
- * 지금 상태가 없는 클래스도 예외로 두지 않는다 — 예외 목록은 상태가 생길 때 지울 것을 기억해야 하는 자리다.
- */
 class ServiceScopeRuleTest {
     private val files = prevue.daemon.Sources.daemon()
 

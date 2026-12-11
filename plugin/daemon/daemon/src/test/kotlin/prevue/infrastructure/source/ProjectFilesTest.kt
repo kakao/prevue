@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test
 import prevue.application.port.PrevueDispatchers
 import prevue.daemon.fake.realDispatchers
 
-/** 띄울 때 한 번 걷고, 그 뒤의 생성 · 삭제는 감시가 알린 대로 얹는다 — 서버가 뜬 뒤 만든 파일도 가리키기가 푼다. */
 class ProjectFilesTest {
     private fun repo(): Pair<File, File> {
         val root = Files.createTempDirectory("projfiles").toFile().apply { deleteOnExit() }

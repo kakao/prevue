@@ -23,12 +23,6 @@ import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.json.Json
 
-/**
- * D-135. 상주 컴파일러는 저장 사이에 Kotlin 애플리케이션 환경을 버리지 않는다(`kotlin.environment.keepalive`).
- * 밖의 Gradle이 같은 경로의 jar를 다시 써도 다음 컴파일은 새 내용을 봐야 한다 — 환경이 jar를 쥐어 옛 시그니처로 컴파일하면 여기서 깨진다.
- * 가장 나쁜 경우로 본다: Kotlin 클래스가 든 jar를 같은 파일(inode)에 같은 크기 · 같은 mtime으로 덮는다 — 경로 · 크기 · mtime · 파일 키 어느 것으로도 가려낼 수 없다.
- * 의존 jar는 따로 띄운 컴파일러로 만든다 — 같은 컴파일러로 만들면 그 출력 디렉터리가 클래스패스에 끼어 jar를 가린다.
- */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIf("prevue.daemon.HotCompilerJarIntegrationTest#available")
 class HotCompilerJarIntegrationTest {
@@ -66,7 +60,6 @@ class HotCompilerJarIntegrationTest {
         assertTrue(second.ok, second.messages)
     }
 
-    // 컴파일러는 진짜 컴파일러 · 브리지 jar 없이는 서지 않아 단위 테스트가 아니라 여기서 줄을 본다 — 이 클래스의 덤프를 같이 쓴다.
     @Test fun `컴파일러 상태는 io 의 한 줄 뷰에서만 만진다`() = runBlocking {
         val io = LaneSpy(realDispatchers.io)
         val default = LaneSpy(realDispatchers.default)
@@ -84,7 +77,6 @@ class HotCompilerJarIntegrationTest {
         assertEquals(0 to 0, io.dispatched to default.dispatched, "뷰를 거치지 않고 디스패처에 바로 올렸다")
     }
 
-    // 데몬을 다시 띄울 때마다 빌드 뒤에 바뀐 소스를 처음부터 다시 컴파일해 콜드 첫 PNG가 시드 수만큼 늦었다(2026-11-12, Pearl 25개 9.7초)
     @Test fun `다시 띄운 컴파일러는 앞 회차의 오버레이를 이어 쓰고 컴파일한 뒤 바뀐 소스가 있으면 버린다`() = runBlocking {
         val overlay = File(out, "kept")
         val src = File(PearlFixture.dir, "feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/BlankStub.kt").canonicalFile
@@ -105,7 +97,6 @@ class HotCompilerJarIntegrationTest {
         } finally { src.setLastModified(stamp) }
     }
 
-    // 이어 쓴 클래스의 멤버를 되살리지 않으면 가림 검사가 Gradle 산출물과 견줘, 앞 데몬이 더한 멤버를 지운 저장을 놓친다
     @Test fun `이어 쓴 뒤 앞 데몬이 더한 멤버를 지우는 저장은 가림을 보고 한 번 더 컴파일한다`() = runBlocking {
         val overlay = File(out, "keptmembers")
         val src = File(PearlFixture.dir, "feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/BlankStub.kt").canonicalFile
@@ -129,7 +120,6 @@ class HotCompilerJarIntegrationTest {
     private suspend fun compileUse(body: String) = compiler.compile(home.project,
         listOf(use.apply { parentFile.mkdirs(); writeText("package com.example.pearl.keepalive\n\n$body\n") }))
 
-    // 최상위 함수는 모듈 색인(META-INF)이 pearl 것과 이름이 겹쳐 object로 둔다
     private suspend fun writeLib(member: String) {
         File("$libOverlay.modules").deleteRecursively()
         val src = File(out, "libsrc/lib/Api.kt").apply { parentFile.mkdirs(); writeText("package lib\n\nobject Api {\n    $member\n}\n") }
@@ -140,7 +130,6 @@ class HotCompilerJarIntegrationTest {
         lib.outputStream().use { it.write(paddedJar(entries)) }
     }
 
-    // 무압축이라 채움 항목의 바이트 수만큼 jar가 정확히 늘어난다
     private fun paddedJar(entries: List<Pair<String, ByteArray>>): ByteArray {
         fun build(pad: Int) = ByteArrayOutputStream().also { b ->
             JarOutputStream(b).use { jar ->

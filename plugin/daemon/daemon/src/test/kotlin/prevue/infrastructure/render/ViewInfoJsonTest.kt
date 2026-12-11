@@ -20,8 +20,6 @@ class ViewInfoJsonTest {
         val lineGetter: Boolean = true,
     )
 
-    // 진짜 ui-tooling 과 같은 이름이라 테스트 출력에 두면 통합 테스트의 렌더 클래스패스를 가린다 — 제 로더에만 싣는다.
-    // Kotlin 함수 타입은 제 로더의 stdlib 것이라 데몬의 Function 과 다른 클래스다 — 진짜 렌더 로더와 같은 처지다
     private fun fakeAdapter(fake: Fake): Any {
         val runtime = "androidx.compose.runtime.tooling"
         val data = "androidx.compose.ui.tooling.data"
@@ -76,7 +74,6 @@ class ViewInfoJsonTest {
     private fun node(name: String, b: List<Int>, vararg children: Map<String, Any?>) =
         mapOf("name" to name, "fileName" to "A.kt", "lineNumber" to 1, "bounds" to b, "children" to children.toList())
 
-    // 아이템을 감싼 같은 박스의 그룹은 클립이 아니다 — 넣으면 잘린 카드의 보이는 자리가 카드 자신으로 좁아져 "다 보인다"가 된다
     @Test fun `노드마다 자기를 넘는 넓이 있는 조상 박스의 교집합을 싣는다`() {
         val tree = listOf(
             node("Root", listOf(0, 0, 1000, 2000),

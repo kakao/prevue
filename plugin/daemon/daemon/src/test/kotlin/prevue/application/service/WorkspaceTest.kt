@@ -21,7 +21,6 @@ import prevue.application.domain.model.Verbatim
 import prevue.daemon.fake.FakeClock
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
-/** 줄의 규칙은 저장소가 아니라 `Workspace`가 갖는다 — 줄 밖의 이름 붙은 쓰기는 잃지 않고, 줄이 끝난 편집기는 쓰지 못한다. */
 class WorkspaceTest {
     private fun workspace(roots: List<File> = emptyList()) = Workspace(ModuleInfo("/r", ":a", "debug", "a", null, null), FakeClock(),
         ModuleGraph.single(":a", emptyList(), emptyList()), roots, InMemoryWorkspaceStore(), SystemClocks.monotonic)

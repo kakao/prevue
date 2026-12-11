@@ -4,7 +4,6 @@ import prevue.application.domain.model.phrase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** `@Preview` 인자 → 이름표 칸. nowinandroid 멀티프리뷰(phone · landscape · foldable · tablet · desktop)의 실제 인자와 PNG 크기다. */
 class CardSpecsTest {
     private fun of(px: Pair<Int, Int>?, vararg p: Pair<String, String>) = CardSpecs.of(p.toMap(), px?.first, px?.second)
 
@@ -28,7 +27,6 @@ class CardSpecsTest {
         assertEquals(listOf(CardSpec("size", "411×891")), of(1079 to 2339, "uiMode" to "17", "fontScale" to "1", "widthDp" to "411", "heightDp" to "891"))
     }
 
-    // 인자는 그리기 전의 예상이다 — 기기 spec 을 줘도 내용 크기로 그려지면 PNG 가 맞다. 인자를 앞세우면 179px 그림을 1280dp 칸으로 늘린다.
     @Test fun `그렸으면 인자와 어긋나도 PNG 가 이긴다`() {
         assertEquals(DpSize(119.33, 48.0, false), CardSpecs.dpSize(mapOf("device" to "spec:width=1280dp,height=800dp,dpi=240"), 179, 72))
         assertEquals(DpSize(48.0, 48.0, false), CardSpecs.dpSize(mapOf("widthDp" to "360", "heightDp" to "900"), 126, 126))

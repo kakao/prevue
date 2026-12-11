@@ -12,8 +12,6 @@ import prevue.application.domain.model.InkBand
 import prevue.application.domain.model.ScreenSize
 import prevue.infrastructure.json.Json
 
-// 기준값 viewer-bars.json 은 기기 바를 뷰어(SystemBars.tsx · resize-scene.js 의 camBox)가 그리던 마지막 판이 그때의 67자세에 낸 수치다(34ca9d6 — Duo 커버 가로는 상태 표시가 없다).
-// 옮기기의 기록으로 얼렸다 — 그 자세들은 자리가 조금이라도 움직이면 잡히고, 뒤에 더한 기기는 아래 불변식(띠 · 컷아웃 · 카메라 · 둥근 모서리 안)이 지킨다.
 class DeviceChromeTest {
     private val all = DeviceModel.entries.flatMap { it.postures }
 
@@ -162,8 +160,7 @@ class DeviceChromeTest {
         }
     }
 
-    // Duo 시스템 자리 [x, y, 폭, 높이](pt = dp) — safearea.info/iphone-duo.md(스펙의 sourceSha256)의 Reserved Regions 중 카메라가 아닌 occlusion 이다(Xcode 27.1 · Split View · Inner Camera · Horizontal Toolbar 끔).
-    // 사이트는 Apple 방향 이름이라 커버 가로의 좌우를 맞바꿔 옮겼다(D-179). 커버 가로는 그 자리가 카메라 모서리뿐이라 상태 표시가 없다.
+    // 외부: safearea.info/iphone-duo.md(Xcode 27.1 · Split View · Inner Camera · Horizontal Toolbar 끔) Reserved Regions의 비카메라 occlusion — Apple 방향 기준이라 커버 가로 좌우를 맞바꿨다
     private val duoReserved = mapOf(
         "duo-folded" to DpBox(382.0, 0.0, 84.0, 174.0),
         "duo-folded-land" to DpBox(0.0, 0.0, 84.0, 82.0),

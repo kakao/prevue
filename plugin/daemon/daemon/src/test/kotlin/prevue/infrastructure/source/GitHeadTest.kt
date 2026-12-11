@@ -5,7 +5,6 @@ import java.nio.file.Files
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** HEAD 한 줄 → 브랜치. 저장소 · 워크트리 · detached · 저장소 아님을 디스크 위 가짜 `.git`으로 판정한다. */
 class GitHeadTest {
     private fun tmp(): File = Files.createTempDirectory("githead").toFile().apply { deleteOnExit() }
 

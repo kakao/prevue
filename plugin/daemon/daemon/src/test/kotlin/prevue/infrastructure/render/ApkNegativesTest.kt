@@ -17,9 +17,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** 렌더러가 부호 없이 읽은 리소스 APK의 음수 치수 · 분수를 기기와 같은 값으로 — 양수는 렌더러와 글자까지 같다. */
 class ApkNegativesTest {
-    /** aapt2의 `floatToComplex`(ResourceUtils) — 크기에 따라 기수를 고르고 음수면 가수를 2의 보수로 넣는다. */
     private fun complex(value: Float, unit: Int): Int {
         val neg = value < 0
         val bits = ((if (neg) -value else value) * (1 shl 23) + .5f).toLong()
@@ -35,7 +33,7 @@ class ApkNegativesTest {
         return (mantissa shl 8) or (radix shl 4) or unit
     }
 
-    /** 렌더러의 표기. 렌더러는 기본 로캘로 적어 소수점이 `,`인 로캘에서는 `1,5dp`다 — 고친 값은 layoutlib이 읽는 `.`로 적으니 소수점만 맞춰 견준다. */
+    // 외부: BinaryXmlParser.formatValue는 기본 로캘로 적어 소수점이 ','인 로캘에서 '1,5dp'를 낸다 — layoutlib 형식('.')과 맞추려고 치환한다
     private fun renderer(data: Int, fraction: Boolean): String = BinaryXmlParser.formatValue(
         BinaryValue.builder().size(BinaryValue.SIZE).type(if (fraction) BinaryValue.Type.FRACTION else BinaryValue.Type.DIMENSION).data(data).build(), null)
         .replace(',', '.')
@@ -84,7 +82,6 @@ class ApkNegativesTest {
 
     private val ref = ResourceReference(ResourceNamespace.RES_AUTO, ResourceType.DIMEN, "panel_height")
     private fun cfg(q: String) = FolderConfiguration.getConfigForQualifierString(q)!!
-    /** 리소스 APK의 항목(렌더러의 `ApkResourceItem`은 internal이다) — 한정자와 값만 낸다. */
     private fun item(q: String, value: String, fresh: Boolean = false): ResourceItem {
         val c = cfg(q)
         val v = ResourceValueImpl(ref, value)

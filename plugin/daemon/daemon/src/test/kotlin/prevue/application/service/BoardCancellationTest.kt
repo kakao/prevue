@@ -20,7 +20,6 @@ import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.awaitUntil
 
-/** 보드 카드를 그리다 생긴 취소는 다시 던지고, 다른 오류는 남긴다 — 취소를 실패나 "다 채웠다"로 바꾸지 않는다. */
 class BoardCancellationTest {
     private val fx = Fixture(previews = 4)
     private val job = SupervisorJob()

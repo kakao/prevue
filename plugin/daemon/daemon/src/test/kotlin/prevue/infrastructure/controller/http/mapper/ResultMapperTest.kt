@@ -14,7 +14,6 @@ import prevue.application.domain.model.TypeResult
 import prevue.application.domain.model.WaitResult
 import prevue.application.domain.rule.NodeTarget
 
-/** 스킬 · 사람이 읽는 실패 문구 — 다음에 칠 명령을 그대로 담고 있어 글자가 바뀌면 안내가 어긋난다. */
 class ResultMapperTest {
     private val node = ViewNode("Row", "Cards.kt", 3, 0, 0, 10, 10)
 

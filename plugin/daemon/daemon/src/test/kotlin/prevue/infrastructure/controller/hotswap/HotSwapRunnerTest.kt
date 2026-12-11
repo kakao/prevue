@@ -18,7 +18,6 @@ import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.awaitBoardFilled
 
-/** 감시가 부른 렌더는 응답 대신 로그 한 줄이다. 그 줄을 실측 스크립트가 정규식으로 읽는다 — 모양이 조용히 바뀌면 실측이 빈다. */
 class HotSwapRunnerTest {
     private val fx = Fixture()
     private val sources = FakeSourceWatcher()
@@ -31,7 +30,6 @@ class HotSwapRunnerTest {
         vm.start(scope)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         uc.workspace.awaitBoardFilled()
-        // 감시가 붙는 것(start)은 모으기가 시작될 때다 — 핫셋 함수가 꽂힐 때까지 기다린다.
         awaitUntil("감시가 붙기") { sources.hot().isNotEmpty() }
     }
 
@@ -74,12 +72,11 @@ class HotSwapRunnerTest {
         val line = firstLog {
             sources.fireStructure(created = listOf(fresh))
             awaitUntil("목록에 오기") { uc.status.readPreviewFiles()!!.any { it.file == fresh.canonicalFile } }
-            sources.fire(fx.file)                            // 감시는 한 줄로 받는다 — 이 저장의 로그가 첫 줄이면 앞 묶음은 로그를 내지 않았다
+            sources.fire(fx.file)
         }
         assertTrue(line.startsWith("reload [${fx.file.name}]"), line)
     }
 
-    /** [act] 뒤의 로그가 한 줄뿐이고 그 줄을 돌려준다. */
     private fun firstLog(act: () -> Unit): String {
         lateinit var line: String
         runBlocking {

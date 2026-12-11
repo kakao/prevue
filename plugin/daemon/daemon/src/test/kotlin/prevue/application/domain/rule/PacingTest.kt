@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.port.Frame
 
-/** D-78. 틱 간격과 정착 판정 — 시각을 넣어 주면 같은 답을 낸다. */
 class PacingTest {
     private val still = Frame(false, false, null, 1, 0, 0)
     private val idle = Frame(false, true, null, 0, 0, 0)

@@ -25,10 +25,6 @@ import prevue.application.domain.model.WaitResult
 import prevue.application.domain.rule.StaleReasons
 import prevue.daemon.fake.TestGraph
 
-/**
- * D-68. values XML을 저장하면 컴파일하지 않고 값만 렌더러에 얹어 다시 그린다 — Gradle도 재시작도 없다.
- * 못 얹는 것(새 항목 · 다른 정의가 이김 · 저장 전을 모름)은 지금처럼 낡음(`resources`)과 할 일이다.
- */
 class ResourcePatchesTest {
     private val fx = Fixture()
     private val title = ResourceKey("string", "title", "")
@@ -82,7 +78,6 @@ class ResourcePatchesTest {
         assertEquals(3, fx.renderer.shown.size, "보드를 다 다시 그리지 않았다")
     }
 
-    // 기준 5. 에이전트는 저장한 values 파일로 기다린다 — 감시 루트 밖이라고 거절하거나 컴파일을 기다리다 시간을 넘기면 안 된다.
     @Test fun `wait가 values 저장을 기다려 새 그림으로 답한다`() {
         val (uc, f) = opened()
         write(f, xml("title" to "B", "done" to "Done"))
@@ -101,7 +96,6 @@ class ResourcePatchesTest {
         assertTrue("prevue warmup ${uc.workspace.now.current!!.file!!.path}" in s.remedy.text, s.remedy.text)
         assertTrue("new entry" in s.message?.text.orEmpty(), s.message?.text)
         assertTrue(fx.renderer.shown.isEmpty(), "다시 그렸다")
-        // 그래도 기다림은 바로 답한다 — 저장을 읽었고 그림은 낡음을 달고 있다.
         val w = runBlocking { uc.status.awaitRender(listOf(f), timeoutMs = 2_000) }
         assertTrue(w is WaitResult.BoardDone && w.stale.containsKey(StaleReasons.RESOURCES), "$w")
     }
@@ -148,7 +142,6 @@ class ResourcePatchesTest {
         assertTrue(uc.watch(f) is ReloadResult.ResourcesStale)
     }
 
-    // 보여 주는 것이 없어도 얹는다 — 그다음 여는 그림이 저장한 값이어야 한다.
     @Test fun `보여 주는 것이 없어도 값은 얹는다`() {
         val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
         val uc = fx.graph(resources = values).also { it.resourcePatches.rememberValues() }
@@ -157,10 +150,9 @@ class ResourcePatchesTest {
         assertEquals("B", values.over[title])
     }
 
-    // 리뷰 지적 — 깨진 저장이 기준이 되면, 고친 뒤의 저장이 깨진 내용과 견줘져 그 파일의 핫리로드가 재시작까지 꺼진다.
     @Test fun `깨진 XML을 저장했다 고치면 다시 값만 넣는다`() {
         val (uc, f) = opened()
-        write(f, "<resources>\n    <string name=\"title\">B</string>\n")       // 닫는 태그가 없다
+        write(f, "<resources>\n    <string name=\"title\">B</string>\n")
         assertTrue(uc.watch(f) is ReloadResult.ResourcesStale)
         write(f, xml("title" to "B", "done" to "Done"))
         assertTrue(uc.watch(f) is ReloadResult.Rendered)
@@ -178,7 +170,6 @@ class ResourcePatchesTest {
         assertEquals("C", values.over[title])
     }
 
-    // 리뷰 지적 — 낡음의 이유가 첫 저장의 것에 묶이면 에이전트가 엉뚱한 항목을 고친다.
     @Test fun `낡음의 이유는 이번 저장의 것이다`() {
         val (uc, f) = opened()
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
@@ -238,7 +229,7 @@ class ResourcePatchesTest {
     @Test fun `지금 그림에 실패가 있으면 값이 그대로인 values 저장도 다시 그린다`() {
         val (uc, f) = opened()
         fx.renderer.exceptions.add("흔들린 렌더")
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "cli") }                   // 포커스 카드가 실패로 남는다
+        runBlocking { uc.hotReload.applySave(listOf(fx.file), "cli") }
         fx.renderer.shown.clear()
         write(f, "<!-- 다시 -->\n" + xml("title" to "A", "done" to "Done"))
         assertTrue(uc.watch(f) is ReloadResult.Rendered)

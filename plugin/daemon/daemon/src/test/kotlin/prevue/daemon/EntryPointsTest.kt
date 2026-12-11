@@ -32,7 +32,6 @@ class EntryPointsTest {
         assertEquals(1, asked.get())
     }
 
-    // D-144. 새 입구는 `@ContributesIntoSet` 클래스 하나로 더해진다 — Server · Main 은 그 Set 을 받기만 한다.
     @Test fun `HTTP 입구는 기여로 모이고 Server 와 같은 것을 쓴다`() {
         val g = fx.graph()
         assertEquals(setOf("BrowserEndpoint", "CliEndpoint"), g.endpoints.map { it.javaClass.simpleName }.toSet())

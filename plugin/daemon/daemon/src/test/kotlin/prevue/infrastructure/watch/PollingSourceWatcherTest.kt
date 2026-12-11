@@ -23,11 +23,9 @@ import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.dispatchersOn
 import prevue.daemon.fake.realDispatchers
 
-/** D-56. 생성 · 삭제는 저장(files)이 아니라 따로 알린다 — 저장 → 화면은 그대로 수정된 파일만 받는다. */
 class PollingSourceWatcherTest {
     @TempDir lateinit var directory: Path
 
-    /** 등록을 마치고 첫 틱이 돌았다 — 그 뒤의 바뀜만 알린다. */
     private fun PollingSourceWatcher.awaitFirstTick() = awaitUntil("감시의 첫 틱") { stats.isNotEmpty() }
 
     private fun PollingSourceWatcher.watch(
@@ -46,7 +44,7 @@ class PollingSourceWatcherTest {
         val root = directory.toFile().canonicalFile
         val old = File(root, "a/Old.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
         PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).watch(only = { it.created.isNotEmpty() || it.deleted.isNotEmpty() }) {
-            val fresh = File(root, "a/New.kt").apply { writeText("package a\n") }   // 첫 틱 뒤다 — 처음 등록은 생성이 아니다
+            val fresh = File(root, "a/New.kt").apply { writeText("package a\n") }
             val c1 = awaitItem()
             assertEquals(listOf(fresh), c1.created)
             assertEquals(emptyList<File>(), c1.files)
@@ -161,7 +159,7 @@ class PollingSourceWatcherTest {
             val born = File(dir, "Born.kt").apply { writeText("package a\n") }
             dir.setLastModified(dirMtime)
             val seen = ArrayList<SourceChange>()
-            while (seen.none { gone in it.deleted } || seen.none { born in it.created }) {      // 한 틱에 올지 둘에 나뉠지 정해 두지 않는다
+            while (seen.none { gone in it.deleted } || seen.none { born in it.created }) {
                 seen += runCatching { awaitItem() }.getOrElse { throw AssertionError("지운 파일 · 새 파일을 다 줍지 못했다: $seen", it) }
             }
             assertTrue(seen.all { it.files.isEmpty() }, "$seen")

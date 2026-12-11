@@ -3,7 +3,6 @@ package prevue.infrastructure.render
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-// 진짜 Compose 요소와 같은 이름 · 같은 필드의 가짜 — 판정은 클래스 이름과 필드 이름만 본다
 enum class Direction { Vertical, Horizontal, Both }
 class FillElement(private val direction: Direction, private val fraction: Float, private val inspectorName: String)
 class SizeElement(

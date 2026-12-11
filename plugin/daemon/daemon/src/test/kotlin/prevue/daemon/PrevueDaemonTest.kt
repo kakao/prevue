@@ -137,7 +137,6 @@ class PrevueDaemonTest {
         closing.get(2, TimeUnit.SECONDS)
     }
 
-    /** 유휴 상한 [idleMs]로 띄우고, [during]이 도는 동안 데몬이 스스로 내려왔는지와 그 사유를 돌려준다. */
     private fun idleRun(
         idleMs: Long, lastRender: () -> Long, clock: Clock = SystemClocks.wall, monotonic: MonotonicClock = SystemClocks.monotonic,
         during: (port: Int) -> Unit,
@@ -158,7 +157,7 @@ class PrevueDaemonTest {
         }.apply { start() }
         try {
             during(port.get(5, TimeUnit.SECONDS))
-            runCatching { done.get(500, TimeUnit.MILLISECONDS) }               // 입구가 닫힌 뒤 정리가 끝날 틈
+            runCatching { done.get(500, TimeUnit.MILLISECONDS) }
             if (done.isDone && !done.isCompletedExceptionally) logs.first { it.startsWith("데몬 종료 요청") } else null
         } finally {
             daemon.requestStop("test cleanup")
@@ -166,7 +165,6 @@ class PrevueDaemonTest {
         }
     }
 
-    // CLI가 /daemon을 폴링하므로 그것까지 활동으로 세면 유휴가 영영 안 온다.
     @Test fun `일이 없으면 상한 뒤 스스로 내리고 daemon 폴링은 활동이 아니다`() {
         val nowNs = AtomicLong(3_000_000_000)
         val idleChecks = AtomicInteger()
@@ -203,7 +201,6 @@ class PrevueDaemonTest {
         assertTrue(reason?.contains("유휴") == true, "유휴로 내려오지 않았다: $reason")
     }
 
-    // 감시가 부른 리로드는 활동이다 — 사람이 저장만 하고 화면을 안 건드려도 데몬은 산다.
     @Test fun `렌더가 이어지는 동안은 내리지 않는다`() {
         val nowNs = AtomicLong(3_000_000_000)
         val idleChecks = AtomicInteger()
