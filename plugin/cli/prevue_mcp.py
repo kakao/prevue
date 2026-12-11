@@ -96,7 +96,7 @@ TOOLS = [
           "systemUi": {"type": "string", "enum": ["annotated", "on", "off"]},
           "edgeToEdge": {"type": "string", "enum": ["auto", "on"]}, "project": PROJECT}, ["index"]),
     tool("touch", "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels (with thumb, read from the inline "
-         "image; point is the PNG pixel pressed). The settled image comes inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again "
+         "image; the settled response's point is the PNG pixel pressed). The settled image comes inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again "
          "with a matches entry's at. exitCode 1 with at means it isn't on screen: scroll first.",
          {"at": AT, "x": {"type": "number"}, "y": {"type": "number"}, "thumb": {"type": "boolean", "description": "x · y are read from the inline image."},
           "action": {"type": "string", "enum": ["tap", "press", "drag", "release", "long"]}, "noSettle": SWITCH, "project": PROJECT}),
@@ -327,7 +327,7 @@ def board_pictures(name, response):
 def pictures(name, response):
     if name in IMAGES:
         return [path for _, path in board_pictures(name, response)[:IMAGES[name]]]
-    if response is not None and response.get("outcome") != "CompileFailed" and name in ("touch", "scroll", "type", "render", "focus", "card"):
+    if response is not None and response.get("outcome") != "CompileFailed" and name in LIVE + ("card",):
         picture = response.get("thumb") or response.get("image")
         return [picture] if isinstance(picture, str) else []
     return []
@@ -357,9 +357,8 @@ def scale_note(name, response, shown):
     if name not in LIVE or len(shown) != 1 or shown[0] == response.get("image"):
         return None
     small = png_size(shown[0])
-    size = (response.get("width"), response.get("height"))
-    big = size if all(isinstance(v, int) for v in size) else png_size(response.get("image"))
-    if not small or not big or small[0] >= big[0]:
+    big = (response.get("width"), response.get("height"))
+    if not small or not all(isinstance(v, int) for v in big) or small[0] >= big[0]:
         return None
     return "Inline image: {}×{}, scaled from the {}×{} PNG. To touch a point read from it, pass its x · y with thumb.".format(*small, *big)
 

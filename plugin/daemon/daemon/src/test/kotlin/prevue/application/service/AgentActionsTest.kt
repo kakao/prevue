@@ -7,23 +7,19 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Semantics
 import prevue.application.domain.model.ViewNode
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.awaitUntil
 import prevue.application.domain.model.Container
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.TouchResult
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.Scrolling
-import prevue.application.port.Frame
 import prevue.daemon.fake.TestGraph
-import prevue.daemon.fake.screen
 
 class AgentActionsTest {
     private val fx = Fixture()
@@ -79,15 +75,21 @@ class AgentActionsTest {
     @Test fun `thumb 좌표는 지금 화면 폭으로 원본 좌표로 바꿔 누르고 누른 자리를 싣는다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
-        fx.renderer.frames.add(Frame(true, false, Bitmap(960, 4, IntArray(960 * 4)), 0, 0, 0))
-        runBlocking { uc.live.touch("tap", 1, 1, "test", settle = false) }
-        awaitUntil("960 폭 화면") { uc.screen.value?.image?.width == 960 }
-        fx.renderer.touches.clear()
+        fx.renderer.lookWidth = 960
         val pressed = runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true, thumb = true) }
-        assertEquals(listOf(Triple("tap", 200, 102)), fx.renderer.touches)
+        assertEquals(Triple("tap", 200, 102), fx.renderer.touches.last())
         assertEquals(listOf(200, 102), (pressed as TouchResult.Settled).point)
         runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true) }
         assertEquals(Triple("tap", 100, 51), fx.renderer.touches.last(), "thumb 이 아니면 그대로 누른다")
+    }
+
+    @Test fun `render --at 뒤 새로 연 세션에서도 thumb 좌표를 바꿔 누른다`() {
+        val uc = opened()
+        scrollable(listOf(node("Button", 10, 300)))
+        fx.renderer.lookWidth = 960
+        runBlocking { uc.live.renderAt(300, "test") }
+        runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true, thumb = true) }
+        assertEquals(Triple("tap", 200, 102), fx.renderer.touches.last())
     }
 
     @Test fun `정착 없는 touch 는 정착하지 않고 Touched 만 알린다`() {

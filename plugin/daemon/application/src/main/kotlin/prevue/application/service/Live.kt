@@ -54,7 +54,10 @@ class Live(
     suspend fun touch(type: String, x: Int, y: Int, by: String, settle: Boolean, thumb: Boolean = false): TouchResult = ws.exclusive { ed ->
         val t = monotonic.nowNs()
         live.session(ed, t, by)?.let { return@exclusive TouchResult.Settled(it) }
-        val width = if (thumb) engine.screen.value?.image?.width ?: 0 else 0
+        if (!thumb) return@exclusive press(ed, Press(type, x, y, by, settle, t), aim = null)
+        val look = engine.look()
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, t, by))
+        val width = look.out.width
         press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, t), aim = null)
     }
 

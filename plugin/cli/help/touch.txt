@@ -11,7 +11,7 @@ Sends a touch to the interactive card (prevue focus <index> --on). By default it
   If that line has several nodes on screen (the same line for every list item), it doesn't press and exits 2 · need:"choose" — run it again with a matches entry's at
   If it isn't on screen now, it doesn't press and exits 1 — scroll it into view with prevue scroll and run it again
 <x> <y> are PNG pixel coordinates. With --thumb they are read from thumb (the image at most 480 px wide) — the daemon scales them to the PNG.
-  The response's point is the PNG pixel it pressed.
+  The settled response's point is the PNG pixel it pressed (with --no-settle, x · y are).
 
 long is a long press — holds for the long-press time (a little over 0.5 seconds) and releases. press → release doesn't make a long press.
 Send a swipe · fling as press → several drags → release — a single drag can't pass the touch slop.
