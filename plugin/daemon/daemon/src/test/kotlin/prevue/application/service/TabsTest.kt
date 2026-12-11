@@ -2,7 +2,6 @@ package prevue.application.service
 
 import app.cash.turbine.test
 import kotlinx.coroutines.flow.filterIsInstance
-import prevue.daemon.fake.onEvent
 import prevue.application.domain.model.Pointed
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -78,10 +77,10 @@ class TabsTest {
         show(screen)
         show(fx.previewFile("NewsCard"))
         val shownAtRender = java.util.concurrent.CopyOnWriteArrayList<java.io.File?>()
-        val stop = ws.onEvent { if (it == WorkspaceEvent.NewTask) shownAtRender += ws.now.board?.file }
+        fx.renderer.onShow = { shownAtRender += ws.now.board?.file }
 
         show(screen)
-        stop()
+        fx.renderer.onShow = null
         assertEquals(listOf(screen.canonicalFile), shownAtRender, "화면을 옮기기 전에 그렸다")
         assertEquals(ws.now.board!!.focusCard.spec, ws.now.current)
     }
