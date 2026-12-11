@@ -158,7 +158,7 @@ async function captureWebFrames(opts) {
       console.error('midframe: no finite Web Animations found; captured single frame');
       const png = await screenshot(clipRect);
       const file = join(outDir, 'frame-00-static.png');
-      await writeFile(file, png);
+      await writeFile(file, Buffer.from(png, 'base64'));
       saved.push(file);
       return saved;
     }
@@ -184,7 +184,7 @@ async function captureWebFrames(opts) {
       const pct = String(Math.round(ratio * 100)).padStart(3, '0');
       const idx = String(i).padStart(2, '0');
       const file = join(outDir, `frame-${idx}-${pct}.png`);
-      await writeFile(file, png);
+      await writeFile(file, Buffer.from(png, 'base64'));
       saved.push(file);
     }
     return saved;
@@ -205,11 +205,12 @@ async function captureStreamFrames(opts) {
     if (!response.ok || !response.body) throw Error(`stream HTTP ${response.status}`);
     if (opts.touch) {
       const touchUrl = new URL('/viewer/touch', opts.url).toString();
-      await fetch(touchUrl, {
+      const touchRes = await fetch(touchUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'tap', x: opts.touch.x, y: opts.touch.y }),
+        body: JSON.stringify({ type: 'tap', x: opts.touch.x, y: opts.touch.y }),
       });
+      if (!touchRes.ok) throw Error(`touch HTTP ${touchRes.status}`);
     }
     const reader = response.body.getReader();
     const started = Date.now();

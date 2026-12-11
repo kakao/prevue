@@ -42,10 +42,21 @@ test('extractJpegFrames extracts complete frames and keeps trailing partial fram
   assert.deepEqual(rest, partial);
 });
 
-test('midframe CLI captures mock MJPEG stream frames to disk', async () => {
+test('midframe CLI captures mock MJPEG stream frames and sends touch payload', async () => {
   const f1 = Buffer.from([0xff, 0xd8, 0xaa, 0xbb, 0xff, 0xd9]);
   const f2 = Buffer.from([0xff, 0xd8, 0xcc, 0xdd, 0xff, 0xd9]);
+  let touchBody = null;
   const server = createServer((req, res) => {
+    if (req.url === '/viewer/touch' && req.method === 'POST') {
+      const chunks = [];
+      req.on('data', c => chunks.push(c));
+      req.on('end', () => {
+        touchBody = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+      });
+      return;
+    }
     if (req.url === '/stream') {
       res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=frame' });
       res.write(Buffer.concat([Buffer.from('--frame\r\nContent-Type: image/jpeg\r\n\r\n'), f1, Buffer.from('\r\n')]));
@@ -68,10 +79,12 @@ test('midframe CLI captures mock MJPEG stream frames to disk', async () => {
       '--stream',
       '--duration', '500',
       '--every', '0',
+      '--touch', '120,240',
       '--out', outDir,
     ]);
     const files = stdout.trim().split('\n').filter(Boolean);
     assert.equal(files.length, 2);
+    assert.deepEqual(touchBody, { type: 'tap', x: 120, y: 240 });
     assert.deepEqual(await readFile(files[0]), f1);
     assert.deepEqual(await readFile(files[1]), f2);
   } finally {
