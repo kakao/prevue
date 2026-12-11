@@ -25,7 +25,7 @@ describe('originOf', () => {
   });
 
   it('returns null without guessing from the index when the daemon origin is unknown', () => {
-    expect(originOf({ name: 'PearlScreen', origin: null }, index)).toBeNull();
+    expect(originOf({ name: 'PearlScreen' }, index)).toBeNull();
     expect(originOf({ name: 'PearlScreen', origin: undefined }, index)).toBeNull();
   });
 });
