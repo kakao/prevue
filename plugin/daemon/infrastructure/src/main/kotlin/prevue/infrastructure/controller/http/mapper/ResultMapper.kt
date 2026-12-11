@@ -144,7 +144,8 @@ internal fun TypeResult.toJson(): Map<String, Any?> = when (this) {
 }
 
 internal fun TouchResult.toJson(): Map<String, Any?> = when (this) {
-    is TouchResult.Settled -> result.toJson() + (aim?.let { mapOf("at" to it.toJson()) } ?: emptyMap())
+    is TouchResult.Settled -> result.toJson() + (aim?.let { mapOf("at" to it.toJson()) } ?: emptyMap()) +
+        (point?.let { mapOf("point" to it) } ?: emptyMap())
     is TouchResult.Missed -> miss.toJson()
     is TouchResult.Sent -> mapOf("ok" to true, "type" to type, "x" to x, "y" to y, "by" to by, "settled" to false)
 }

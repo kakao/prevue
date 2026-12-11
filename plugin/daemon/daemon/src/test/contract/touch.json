@@ -12,6 +12,9 @@
     "message": "null",
     "ok": "boolean",
     "phases": {},
+    "point": [
+      "number"
+    ],
     "preview": {
       "file": "string",
       "fqn": "string",
@@ -66,6 +69,10 @@
     "treeUrl": "/Card1-0.viewinfo.json?t=<t>",
     "frames": 8,
     "settled": true,
-    "stale": {}
+    "stale": {},
+    "point": [
+      10,
+      10
+    ]
   }
 }

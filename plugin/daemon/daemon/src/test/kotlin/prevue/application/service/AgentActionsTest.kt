@@ -21,7 +21,6 @@ import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.Scrolling
 import prevue.daemon.fake.TestGraph
 
-/** D-69 · D-76. 에이전트 조작 — touch --at · type 은 겨냥한 대로 넣고 갈리면 넣지 않는다. scroll 은 겨냥 없이 화면 수만큼 굴린다. */
 class AgentActionsTest {
     private val fx = Fixture()
 
@@ -35,7 +34,6 @@ class AgentActionsTest {
 
     private fun node(name: String, line: Int, top: Int, h: Int = 100) = ViewNode(name, "Card.kt", line, 0, top, 200, top + h)
 
-    /** 굴리면 내용이 위로 간다(dy > 0). [late]는 [at] px 넘게 굴린 뒤에야 트리에 생긴다 — 아직 안 만든 Lazy 아이템. */
     private fun scrollable(nodes: List<ViewNode>, late: ViewNode? = null, at: Int = Int.MAX_VALUE, end: Int = Int.MAX_VALUE) {
         var offset = 0
         fun redraw() {
@@ -74,7 +72,26 @@ class AgentActionsTest {
         assertTrue((runBlocking { uc.live.touchAt("Card.kt:99", "tap", "test", settle = true) } as TouchResult.Missed).miss is Miss.Missing)
     }
 
-    // FR-14. 뷰어는 그림을 프레임 스트림으로 받는다 — 정착을 기다리면 손이 굳고, Touched 가 Presenter 를 깨운다.
+    @Test fun `thumb 좌표는 지금 화면 폭으로 원본 좌표로 바꿔 누르고 누른 자리를 싣는다`() {
+        val uc = opened()
+        scrollable(listOf(node("Button", 10, 300)))
+        fx.renderer.lookWidth = 960
+        val pressed = runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true, thumb = true) }
+        assertEquals(Triple("tap", 200, 102), fx.renderer.touches.last())
+        assertEquals(listOf(200, 102), (pressed as TouchResult.Settled).point)
+        runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true) }
+        assertEquals(Triple("tap", 100, 51), fx.renderer.touches.last(), "thumb 이 아니면 그대로 누른다")
+    }
+
+    @Test fun `render --at 뒤 새로 연 세션에서도 thumb 좌표를 바꿔 누른다`() {
+        val uc = opened()
+        scrollable(listOf(node("Button", 10, 300)))
+        fx.renderer.lookWidth = 960
+        runBlocking { uc.live.renderAt(300, "test") }
+        runBlocking { uc.live.touch("tap", 100, 51, "test", settle = true, thumb = true) }
+        assertEquals(Triple("tap", 200, 102), fx.renderer.touches.last())
+    }
+
     @Test fun `정착 없는 touch 는 정착하지 않고 Touched 만 알린다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
@@ -88,7 +105,6 @@ class AgentActionsTest {
         }
     }
 
-    // FR-5. render --at 은 따로 연 세션에 그리고 닫는다 — 사람 조작은 새 세션에서 시작한다.
     @Test fun `render --at 뒤의 touch 는 새 세션을 열고 누른다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
