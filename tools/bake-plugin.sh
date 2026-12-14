@@ -10,7 +10,7 @@ bake() {
   OUT="$(cd "$OUT" && pwd)"
   J="$(python3 "$ROOT/tools/lint/gradle_jdk.py")"
   [ -n "$J" ] && export JAVA_HOME="$J"
-  (cd "$ROOT/src/server" && ./gradlew -q ${GRADLE_FLAGS:-} bakePlugin -PbakeTo="$OUT" -Pkotlin.compiler.execution.strategy=in-process)
+  (cd "$ROOT/src/server" && ./gradlew -q ${GRADLE_FLAGS:-} bakePlugin -PbakeTo="$OUT" -Pprevue.bakeJavac=21 -Pkotlin.compiler.execution.strategy=in-process)
   [ -x "$ROOT/src/clients/viewer/node_modules/.bin/vite" ] || { echo "뷰어를 구울 node_modules 가 없다 — npm ci --prefix src/clients/viewer" >&2; exit 1; }
   node "$ROOT/src/clients/viewer/build.mjs" --out "$OUT/viewer" >/dev/null
   [ "$OUT" = "$ROOT/plugin" ] || cp "$ROOT/plugin/VERSION" "$OUT/VERSION"
