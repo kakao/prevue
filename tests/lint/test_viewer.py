@@ -29,20 +29,20 @@ class NodeDeps(unittest.TestCase):
 
     PACKAGE = {}
     for name in viewer.PACKAGES:
-        PACKAGE["viewer-src/node_modules/%s/package.json" % name] = '{"exports": {".": {"types": "./t.d.ts", "default": "./lib/index.mjs"}}}'
-        PACKAGE["viewer-src/node_modules/%s/lib/index.mjs" % name] = ""
+        PACKAGE["src/clients/viewer/node_modules/%s/package.json" % name] = '{"exports": {".": {"types": "./t.d.ts", "default": "./lib/index.mjs"}}}'
+        PACKAGE["src/clients/viewer/node_modules/%s/lib/index.mjs" % name] = ""
 
     def test_패키지가_없으면_npm_ci_를_안내한다(self):
-        self.assertIn("npm ci --prefix viewer-src", self.problem({}))
+        self.assertIn("npm ci --prefix src/clients/viewer", self.problem({}))
         files = dict(self.PACKAGE)
-        del files["viewer-src/node_modules/stylelint/package.json"]
+        del files["src/clients/viewer/node_modules/stylelint/package.json"]
         self.assertIn("stylelint", self.problem(files))
 
     def test_받다_멈춰_진입_파일이_없으면_없는_것이다(self):
         files = dict(self.PACKAGE)
-        del files["viewer-src/node_modules/eslint/lib/index.mjs"]
+        del files["src/clients/viewer/node_modules/eslint/lib/index.mjs"]
         self.assertIn("eslint", self.problem(files))
-        files = dict(self.PACKAGE, **{"viewer-src/node_modules/eslint/package.json": '{"main": "./lib/'})
+        files = dict(self.PACKAGE, **{"src/clients/viewer/node_modules/eslint/package.json": '{"main": "./lib/'})
         self.assertIn("eslint", self.problem(files))
 
     def test_node_가_없으면_그것을_말한다(self):
@@ -56,21 +56,21 @@ class NodeDeps(unittest.TestCase):
 
     def test_린트는_node_를_띄우기_전에_그_판정으로_멈춘다(self):
         with self.assertRaises(RuntimeError) as caught:
-            viewer.check(tree({"viewer-src/a.css": ""}), deps_problem=lambda: "의존 없음", node="/없는/node")
+            viewer.check(tree({"src/clients/viewer/a.css": ""}), deps_problem=lambda: "의존 없음", node="/없는/node")
         self.assertEqual(str(caught.exception), "의존 없음")
 
 
 class Check(unittest.TestCase):
     def test_위반은_경로_줄_규칙_처방으로_돌려준다(self):
-        root = tree({"viewer-src/static/a.css": ".a {\n  padding: 12px;\n}\n", "viewer-src/src/b.ts": "export const b = 1;\n"})
+        root = tree({"src/clients/viewer/static/a.css": ".a {\n  padding: 12px;\n}\n", "src/clients/viewer/src/b.ts": "export const b = 1;\n"})
         found = viewer.check(root)
-        self.assertEqual([(p, n, r) for p, n, r, _ in found], [("viewer-src/static/a.css", 2, "viewer/raw-space")])
+        self.assertEqual([(p, n, r) for p, n, r, _ in found], [("src/clients/viewer/static/a.css", 2, "viewer/raw-space")])
         self.assertTrue(found[0][3].startswith("간격 날값 12px — --space-*"))
 
     def test_린트가_돌지_못하면_검사를_못_한_것이다(self):
         with self.assertRaises(RuntimeError) as caught:
-            viewer.check(tree({"viewer-src/static/a.css": ".a { padding: 12px"}))
-        self.assertIn("npm ci --prefix viewer-src", str(caught.exception))
+            viewer.check(tree({"src/clients/viewer/static/a.css": ".a { padding: 12px"}))
+        self.assertIn("npm ci --prefix src/clients/viewer", str(caught.exception))
         with self.assertRaises(RuntimeError):
             viewer.check(tree({"other/a.css": ""}))
 
@@ -81,7 +81,7 @@ class ChunkNames(unittest.TestCase):
     def test_준비_서버가_내주지_않는_추가_청크는_실패다(self):
         script = r"""
             import assert from 'node:assert/strict';
-            import { checkChunkNames } from './viewer-src/chunk-names.mjs';
+            import { checkChunkNames } from './src/clients/viewer/chunk-names.mjs';
             const valid = ['js/viewer.js', 'js/preparation-start.js', 'js/preparation-scene.js',
               'js/react.js', 'js/strings.js', 'js/messages.js', 'js/motion.js'];
             checkChunkNames(valid, ['motion']);

@@ -17,7 +17,7 @@ The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is
 
 ## Codex sandbox
 
-- If the response has `startNeedsEscalation: true`, run the `start` in `next` outside the sandbox from the start. `start` normally runs inside the sandbox. `opened: false` means opening the browser was blocked — don't ask for escalation; give the `viewer` address as a link
+- `start` runs inside the sandbox. `opened: false` means opening the browser was blocked — don't ask for escalation; give the `viewer` address as a link
 - **Run `setup` · `warmup` outside the sandbox (with escalation) from the start.** Gradle writes to `~/.gradle`, so inside the sandbox it always fails. If any command returns `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts
 
 ### `sandbox` in `missing`

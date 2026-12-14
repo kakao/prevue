@@ -7,7 +7,7 @@ import { attachStore, mouseInput, recordTouchPosts } from './interaction.mjs';
 import { serveViewer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const contract = join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.focus.json');
+const contract = join(root, 'src/server/daemon/src/test/contract/viewer.state.focus.json');
 const { example } = JSON.parse(await readFile(contract, 'utf8'));
 const image = await readFile(new URL('./img/PearlListPreview.jpg', import.meta.url));
 for (const group of example.board.groups) {
@@ -30,7 +30,7 @@ const push = (screen, focus) => {
 };
 const sendState = stream => stream.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
 const json = (response, value) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
-const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'plugin/viewer'), async (path, request, response) => {
+const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'build/plugin/viewer'), async (path, request, response) => {
   switch (path) {
     case '/events':
       if (!online) { response.writeHead(204).end(); break; }

@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -17,9 +16,9 @@ import prevue_background as B  # noqa: E402
 import prevue_mcp as M  # noqa: E402
 from test_plan import Repo, fake_jdk, fake_sdk  # noqa: E402
 from test_warmup import FAKE  # noqa: E402
+from test_toolchain_baked import COMPILER, LAYOUTLIB, LIB, write_env  # noqa: E402
 
 PLUGIN = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
-PREVUE = os.path.join(PLUGIN, "bin", "prevue")
 SLOW = FAKE.replace("import json, os, sys, time\n", """import json, os, sys, time
 time.sleep(float(os.environ.get("FAKE_SLEEP") or 0))
 if os.environ.get("FAKE_BROKEN"):
@@ -41,10 +40,11 @@ class Background(unittest.TestCase):
             f.write(SLOW)
         os.chmod(gradlew, 0o755)
         self.file = self.repo.src(":core:ui")
-        with open(os.path.join(PLUGIN, "daemon", "gradle", "libs.versions.toml")) as f:
-            v = dict(re.findall(r'^(kotlin|layoutlib-data|metro) *= *"([^"]+)"', f.read(), re.M))
-        for rel in (".prevue/toolchain/compiler-" + v["kotlin"], ".prevue/toolchain/layoutlib-" + v["layoutlib-data"],
-                    ".gradle/caches/modules-2/files-2.1/dev.zacsweers.metro/compiler/" + v["metro"]):
+        self.plugin = os.path.join(self.tmp.name, "plugin")
+        for part in ("bin", "cli"):
+            shutil.copytree(os.path.join(PLUGIN, part), os.path.join(self.plugin, part), ignore=shutil.ignore_patterns("__pycache__"))
+        write_env(os.path.join(self.plugin, "server", "prevue-env"))
+        for rel in (LAYOUTLIB, COMPILER, LIB):
             os.makedirs(os.path.join(self.home, rel))
         self.jdk = fake_jdk(os.path.join(self.tmp.name, "jdk"), "25.0.2")
         self.sdk = fake_sdk(os.path.join(self.tmp.name, "sdk"))
@@ -67,7 +67,7 @@ class Background(unittest.TestCase):
 
     def prevue(self, *args, cwd=None, **extra):
         t0 = time.time()
-        p = subprocess.run([PREVUE, *args], capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
+        p = subprocess.run([os.path.join(self.plugin, "bin", "prevue"), *args], capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
         lines = p.stdout.strip().splitlines()
         out = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {"stdout": p.stdout, "stderr": p.stderr}
         return p.returncode, out, time.time() - t0
@@ -149,7 +149,7 @@ class Background(unittest.TestCase):
         gone.wait()
         os.makedirs(self.project, exist_ok=True)
         with open(self.record, "w") as f:
-            json.dump({"command": "warmup", "started": time.time(), "pid": gone.pid, "log": "x", "root": PLUGIN}, f)
+            json.dump({"command": "warmup", "started": time.time(), "pid": gone.pid, "log": "x", "root": self.plugin}, f)
         code, out, _ = self.prevue("doctor", self.file)
         self.assertNotIn("preparing", out["missing"])
         self.assertFalse(os.path.exists(self.record))
@@ -166,7 +166,7 @@ class Background(unittest.TestCase):
         sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
         self.addCleanup(lambda: sleeper.poll() is None and os.killpg(sleeper.pid, signal.SIGKILL))
         with open(record, "w") as f:
-            json.dump({"command": "setup", "started": time.time(), "pid": sleeper.pid, "log": "x", "root": PLUGIN}, f)
+            json.dump({"command": "setup", "started": time.time(), "pid": sleeper.pid, "log": "x", "root": self.plugin}, f)
         return record, sleeper
 
     def test_stop_mine_은_이_체크아웃의_warmup_만_setup_은_all_만_멈춘다(self):
@@ -190,7 +190,7 @@ class Background(unittest.TestCase):
     def test_고를_것을_남기고_끝났으면_doctor_가_그_고르기를_묻는다(self):
         choice = P.call("warmup", file=self.file, choose="resourcesFrom", options=[":app", ":wear"])
         last = {"command": "warmup", "outcome": "NeedsChoice", "log": "x", "ask": P.say("choose-app"), "nextCall": choice}
-        out, rc = P.doctor(*self.repo.plan(":core:ui", self.file), False, "", self.file, "", False, "", False, {"HOME": self.home},
+        out, rc = P.doctor(*self.repo.plan(":core:ui", self.file), False, "", self.file, "", False, "", {"HOME": self.home},
                            last_runs=[last])
         self.assertEqual(out["lastRun"]["outcome"], "NeedsChoice")
         self.assertEqual((out["nextCall"]["choose"], out["options"]), ("resourcesFrom", [":app", ":wear"]))
@@ -218,7 +218,7 @@ class Background(unittest.TestCase):
         r.apk(":wear", "debug")
         plan = P.plan(r.root, ":core:ui", f, True, "/jdk\t테스트", r.projects)
         self.assertEqual(plan[1], 2)
-        out, rc = P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home},
+        out, rc = P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home},
                            preparing=[{"command": "warmup", "elapsedSeconds": 1, "log": "x"}])
         self.assertEqual((rc, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "daemon"], "show"))
         self.assertNotIn("ask", out)
@@ -227,7 +227,7 @@ class Background(unittest.TestCase):
     def test_데몬이_그리는_모듈은_같은_저장소의_warmup_이_돌아도_준비_중이_아니다(self):
         dump = self.repo.dump(":core:ui", "debug")
         out, rc = P.doctor(*P.plan(self.repo.root, ":core:ui", self.file, True, "/jdk\t테스트", self.repo.projects), True,
-                           "http://127.0.0.1:8800/", self.file, ":core:ui", False, "", False, {"HOME": self.home},
+                           "http://127.0.0.1:8800/", self.file, ":core:ui", False, "", {"HOME": self.home},
                            preparing=[{"command": "warmup", "elapsedSeconds": 1, "log": "x"}])
         self.assertNotIn("preparing", out["missing"])
 
@@ -249,10 +249,10 @@ class Background(unittest.TestCase):
         f = r.src(":core:ui")
         r.dump(":core:ui", "debug")
         plan = P.plan(r.root, ":core:ui", f, True, "/jdk\t테스트", r.projects)
-        self.assertEqual(P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home})[0]["missing"], ["daemon"])
+        self.assertEqual(P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home})[0]["missing"], ["daemon"])
         choice = P.call("warmup", file=f, choose="resourcesFrom", options=[":app", ":legacy"])
         last = {"command": "warmup", "outcome": "NeedsChoice", "log": "x", "ask": P.say("choose-app"), "nextCall": choice}
-        out, rc = P.doctor(*plan, False, "", f, "", False, "", False, {"HOME": self.home}, last_runs=[last])
+        out, rc = P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home}, last_runs=[last])
         self.assertEqual(out["missing"], ["dump", "daemon"])
         self.assertEqual((out["nextCall"]["choose"], out["options"]), ("resourcesFrom", [":app", ":legacy"]))
         self.assertIsNone(P.autostart(out))

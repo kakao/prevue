@@ -5,7 +5,7 @@
 //
 //   node tools/fold-raster.mjs [--root=<체크아웃>] [--devices=fold8,duo] [--arrivals=cached,late] [--runs=3] [--layers] [--shots=<폴더>]
 //
-// --root 로 다른 체크아웃(예: git archive 로 푼 develop)의 plugin/viewer 를 같은 조건에서 잰다.
+// --root 로 다른 체크아웃(예: git archive 로 푼 develop)의 build/plugin/viewer 를 같은 조건에서 잰다.
 // raster 는 RasterTask, main 은 ProxyMain::BeginMainFrame, draw 는 Display::DrawAndSwap 의 합 — 흐림이 합성 단계로 옮겨 가면
 // raster 가 줄어도 draw 가 늘 수 있어 셋을 함께 낸다. 첫 회는 데우기로 버리고 나머지의 중앙값을 낸다.
 // --layers 는 둘째 회의 층별 래스터(층 id · 타일 수 · ms · 요소)를 찍는다 — 어느 층이 매 프레임 다시 그려지는지 볼 때 쓴다.
@@ -19,7 +19,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v = '
 const root = resolve(args.root || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const runs = Number(args.runs || 3), shots = args.shots;
 const want = (args.devices || 'fold8,ultra,duo,pixelfold,flip8').split(','), arrivals = (args.arrivals || 'cached,late').split(',');
-const markup = (await readFile(join(root, 'plugin/viewer/index.html'), 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+const markup = (await readFile(join(root, 'build/plugin/viewer/index.html'), 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
 // fold.mjs 와 같은 하네스 — 장면의 시계만 쥐고, 프레임은 진짜 rAF 두 번으로 그려지게 기다린다.
 const harness = `<script type="module">
 import { createResizeScene } from '/js/resize-scene.js';
@@ -48,8 +48,8 @@ window.ready=true;
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   if (path === '/') { response.setHeader('Content-Type', 'text/html'); response.end(markup + harness); return; }
-  const file = resolve(root, 'plugin/viewer', '.' + path);
-  if (!file.startsWith(join(root, 'plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
+  const file = resolve(root, 'build/plugin/viewer', '.' + path);
+  if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
   try {
     const body = await readFile(file);
     response.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[extname(file)] || 'application/octet-stream');

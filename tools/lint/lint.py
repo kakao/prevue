@@ -21,14 +21,14 @@ import gradle_jdk  # noqa: E402
 import kotlin_source  # noqa: E402
 import viewer  # noqa: E402
 
-PLUGIN = "plugin/daemon"
+PLUGIN = "src/server"
 
 
 LAYERS_KEY = re.compile(r"prevue\.layers(?:\s*[=:]\s*|\s+)(.*)")
 
 
 def read_layers(properties):
-    """gradle.properties 본문에서 층 모듈의 폴더(plugin/daemon 기준). settings 가 java.util.Properties 로 읽으니 그 규칙대로 —
+    """gradle.properties 본문에서 층 모듈의 폴더(src/server 기준). settings 가 java.util.Properties 로 읽으니 그 규칙대로 —
     키 앞 공백 · `=` `:` 공백 구분자 · 주석(# !) · 같은 키는 마지막 것. 줄 이음(\\)은 쓰지 않는다"""
     value = None
     for line in properties.splitlines():
@@ -42,21 +42,23 @@ def read_layers(properties):
     return layers
 
 
-# 조립 · 브리지는 :daemon(D-140 · D-148) — 루트(plugin/daemon)에는 빌드 파일만 있다.
+# 조립 · 브리지는 :daemon(D-140 · D-148) — 루트(src/server)에는 빌드 파일만 있다.
 # lint.sh 는 사용자의 cwd 에서 부른다 — 저장소 루트로 옮기기(main) 전에 읽으므로 이 파일 기준으로 찾는다
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
 # build-logic(D-140)의 convention plugin 도 제품 소스다.
-ROOTS = ("plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/") + tuple(
-    "plugin/daemon/%s/src/main/kotlin/" % m for m in MODULES)
-# 옮기기 전의 자리 — 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
+ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
+    "src/server/%s/src/main/kotlin/" % m for m in MODULES)
+# 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
 # 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
-OLD_ROOTS = tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("entity", "domain", "json", "adapter/infra", "adapter/entry", "app")) + (
+OLD_ROOTS = tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("entity", "domain", "json", "adapter/infra", "adapter/entry", "app") + MODULES) + (
+             "plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/",
              "plugin/daemon/app/src/bridge/kotlin/",
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
 TEST_SETS = tuple((m, s) for m in ("daemon",) + MODULES for s in ("test", "integrationTest"))
-TEST_ROOTS = tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+TEST_ROOTS = tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+OLD_TEST_ROOTS = tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
 TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
 LINT_BUILD = "build/lint"
@@ -385,8 +387,9 @@ def changed_lines(base):
 
 
 SCRIPT_PATHS = ("plugin/bin", "plugin/cli")
-VIEWER_PATH = "viewer-src"
-VIEWER_SKIPPED = ("viewer-src/node_modules/", "viewer-src/storybook-static/")
+VIEWER_PATH = "src/clients/viewer"
+OLD_VIEWER_PATH = "viewer-src"
+VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
 
 
 def script_file(path):
@@ -403,7 +406,7 @@ def kotlin_file(path):
 
 
 def touched_files(base):
-    pathspecs = ROOTS + TEST_ROOTS + (VIEWER_PATH,)
+    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH)
     out = set()
     for ln in git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
         parts = ln.split("\t")

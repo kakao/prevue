@@ -5,7 +5,7 @@
 // node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-2.json
 // node tests/viewer/baseline.mjs "$viewer_url" --check tests/viewer/baseline.json
 //
-// 크기는 plugin/viewer 아래 모든 JS·CSS의 합계이며 gzip은 파일별 level 9 크기를 합한다.
+// 크기는 build/plugin/viewer 아래 모든 JS·CSS의 합계이며 gzip은 파일별 level 9 크기를 합한다.
 // DOM 시간은 전용 Pearl 데몬의 상태를 EventSource에 재생한 시점부터 새 #who·활성 화면·카드나 한 장의 DOM이 맞을 때까지다.
 // 상태 파싱과 DOM 확인 비용을 포함한다. 데몬 렌더·전송·paint·이미지 디코드·스트림 첫 프레임·모션 대기는 측정 범위 밖이다.
 // board는 Pearl 30장, focus는 첫 카드의 인터랙티브 한 장, tab은 Pearl과 Adaptive 보드를 번갈아 재생한다.
@@ -40,7 +40,7 @@ const files = async dir => (await Promise.all((await readdir(dir, { withFileType
   const path = join(dir, entry.name);
   return entry.isDirectory() ? files(path) : /\.(js|css)$/.test(entry.name) ? [path] : [];
 }))).flat();
-const assets = await Promise.all((await files(join(root, 'plugin/viewer'))).sort().map(async path => {
+const assets = await Promise.all((await files(join(root, 'build/plugin/viewer'))).sort().map(async path => {
   const data = await readFile(path);
   return { file: path.slice(root.length + 1), rawBytes: data.length, gzipBytes: gzipSync(data, { level: 9 }).length };
 }));

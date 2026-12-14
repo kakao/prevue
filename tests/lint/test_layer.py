@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import lint  # noqa: E402
 
 PATHS = [
-    "plugin/daemon/application/src/main/kotlin/prevue/application/service/Tabs.kt",
-    "plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt",
+    "src/server/application/src/main/kotlin/prevue/application/service/Tabs.kt",
+    "src/server/infrastructure/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt",
 ]
 CONFIG = """style:
   ForbiddenImport/application:
@@ -24,14 +24,14 @@ CONFIG = """style:
     includes:
       - '**/prevue/application/**'
   ForbiddenImport/relative:
-    includes: ['plugin/daemon/application/**', '**/prevue/{application,infrastructure}/**']
+    includes: ['src/server/application/**', '**/prevue/{application,infrastructure}/**']
 """
 
 
 class EmptyIncludes(unittest.TestCase):
     def test_테스트_소스는_테스트_glob_만_고른다(self):
         config = "style:\n  ForbiddenImport/a:\n    includes: ['**/prevue/application/**']\n  ForbiddenMethodCall/b:\n    includes: ['**/src/test/**']\n"
-        tests = ["plugin/daemon/daemon/src/test/kotlin/prevue/application/service/TabsTest.kt"]
+        tests = ["src/server/daemon/src/test/kotlin/prevue/application/service/TabsTest.kt"]
         self.assertEqual([3], [f.line for f in lint.empty_includes(config, [], tests)])
         self.assertEqual([5], [f.line for f in lint.empty_includes(config, PATHS)])
 
@@ -108,7 +108,7 @@ class LayerSeeds(unittest.TestCase):
         stray = [lint.Finding("tests/lint/layer/prevue/daemon/Seed.kt", 3, "layer/daemon", "", source="ForbiddenImport/daemon")]
         with self.assertRaisesRegex(lint.Unrunnable, "전용 태스크"):
             lint.check_no_stray_seeds(stray)
-        lint.check_no_stray_seeds([lint.Finding("plugin/daemon/application/src/main/kotlin/A.kt", 1, "detekt/X", "")])
+        lint.check_no_stray_seeds([lint.Finding("src/server/application/src/main/kotlin/A.kt", 1, "detekt/X", "")])
 
 
 if __name__ == "__main__":

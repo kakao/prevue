@@ -803,7 +803,7 @@ def with_daemons(status_text, lines):
     return json.dumps(st, ensure_ascii=False)
 
 
-def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, env, dmods=(), dstale=(), nojdk="", jdkver="",
+def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=(), dstale=(), nojdk="", jdkver="",
            nosdk="", jdkfrom="", preparing=(), last_runs=()):
     """(응답, 종료 코드). plan 의 판정에 데몬 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
     하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
@@ -908,11 +908,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, unbaked, en
     elif "preparing" in missing:
         out["nextCall"] = call("show", target=file)
     elif "daemon" in missing:
-        if unbaked and env.get("CODEX_SANDBOX") == "seatbelt":
-            out["startNeedsEscalation"] = True
-            if plan_next:
-                out["nextCall"] = plan_next
-        elif plan_next:
+        if plan_next:
             out["nextCall"] = call("show", target=file)
     else:
         out["nextCall"] = call("show", target=file)
@@ -1290,7 +1286,7 @@ def previews_of(d, name, rc):
 
 
 def autostart(h, runs="", file=""):
-    if not isinstance(h, dict) or h.get("startNeedsEscalation"):
+    if not isinstance(h, dict):
         return None
     if h.get("missing") == ["dump", "daemon"] and runs and not h.get("dumpOutdated") and not h.get("daemonStale"):
         return background.handoff(runs, file) or None
@@ -1454,12 +1450,12 @@ def main(argv):
             out = {"ok": False, "error": a[0].strip()}
         dmod, dmods, _ = daemon_status(a[5])
         prevue = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), ".prevue")
-        project = a[13] if len(a) > 13 else ""
+        project = a[12] if len(a) > 12 else ""
         records = [os.path.join(prevue, "setup-preparing.json")] + ([os.path.join(project, "preparing.json")] if project else [])
         runs = [os.path.join(prevue, "setup-runs.jsonl")] + ([os.path.join(project, "warmup-runs.jsonl")] if project else [])
         last_runs = [r for r in (background.last_run(x, a[4]) for x in runs) if r]
-        _emit(*doctor(out, int(a[1]), a[2] == "true", a[3], a[4], dmod, a[6] == "true", a[7], a[8] == "true", os.environ, dmods,
-                      restart_stale(a[5]), a[9], a[10], a[11], a[12] if len(a) > 12 else "", background.preparing(records), last_runs))
+        _emit(*doctor(out, int(a[1]), a[2] == "true", a[3], a[4], dmod, a[6] == "true", a[7], os.environ, dmods,
+                      restart_stale(a[5]), a[8], a[9], a[10], a[11] if len(a) > 11 else "", background.preparing(records), last_runs))
     elif cmd == "runtime-missing":           # <쓸 수 없는 JDK|""> <찾은 주 버전|""> <없는 SDK|""> [JDK 출처] — start 가 데몬을 띄우기 전에 멈출 때
         _emit(runtime_missing(a[0], a[1], a[2], a[3] if len(a) > 3 else ""))
     elif cmd == "hosts":                     # <데몬 status> <모듈> [변형] — 종료 0 이 데몬이 그린다 · 1 다른 앱의 모듈이거나 데몬 없음

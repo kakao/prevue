@@ -1,6 +1,6 @@
 // URL 없이 데몬 없는 검사를 돌린다. 이 명령은 모든 PR의 뷰어 UI 검사에서도 실행한다.
 // node tools/viewer-check.mjs --only layers --runs 20
-// viewer_url=$(python3 tools/viewer-up.py) && node tools/viewer-check.mjs "$viewer_url" --ref origin/develop --runs 3
+// viewer_url=$(python3 tools/viewer-up.py) && node tools/viewer-check.mjs "$viewer_url" --ref origin/main --runs 3
 //
 // URL이 있으면 Pearl 데몬 검사도 돌리고 검사마다 Adaptive 보드로 되돌린다. restart와 baseline은 각각 실행한다.
 // --ref는 해당 커밋의 뷰어·테스트·계약을 풀고 데몬 요청을 현재 데몬에 넘겨 뷰어 쪽 차이를 비교한다.
@@ -12,7 +12,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { constants } from 'node:os';
 import { createReadStream, linkSync, readFileSync, unlinkSync, mkdirSync, writeFileSync } from 'node:fs';
-import { mkdir, rm, stat, writeFile, rename } from 'node:fs/promises';
+import { mkdir, rm, stat, symlink, writeFile, rename } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DAEMONLESS = [['isolation'], ['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
 const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
 const OWN_CHECKOUT_ONLY = ['system-bars'];
-const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
+const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'src/server/daemon/src/test/contract', 'plugin/daemon/daemon/src/test/contract'];
 
 const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
 const args = process.argv.slice(2);
@@ -90,8 +90,12 @@ async function extract(rev) {
   await rm(part, { recursive: true, force: true });
   await mkdir(part, { recursive: true });
   const tar = `${part}.tar`;
-  execFileSync('git', ['archive', '-o', tar, sha, '--', ...ARCHIVED], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  const present = ARCHIVED.filter(path => git('ls-tree', '--name-only', sha, '--', path));
+  if (!present.includes('plugin/viewer')) usage(`${rev} 에 구운 뷰어(plugin/viewer)가 없다 — 릴리즈가 구운 ref(main · 태그)와 견준다`);
+  execFileSync('git', ['archive', '-o', tar, sha, '--', ...present], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   execFileSync('tar', ['-xf', tar, '-C', part], { stdio: ['ignore', 'ignore', 'inherit'] });
+  await mkdir(join(part, 'build/plugin'), { recursive: true });
+  await symlink('../../plugin/viewer', join(part, 'build/plugin/viewer'));
   await rm(tar);
   await rename(part, dir);
   return { dir, sha };

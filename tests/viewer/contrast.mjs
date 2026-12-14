@@ -28,7 +28,7 @@ const page = `<!doctype html><html><head><meta charset="utf-8"><link rel="styles
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   if (path === '/') { response.setHeader('Content-Type', 'text/html'); response.end(page); }
-  else if (path === '/tokens.css') { response.setHeader('Content-Type', 'text/css'); response.end(await readFile(join(root, 'plugin/viewer/tokens.css'))); }
+  else if (path === '/tokens.css') { response.setHeader('Content-Type', 'text/css'); response.end(await readFile(join(root, 'src/clients/viewer/assets/tokens.css'))); }
   else response.writeHead(404).end();
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));

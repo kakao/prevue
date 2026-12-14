@@ -35,7 +35,7 @@ class SkillExamples(Case):
         f = r.src(":feature:foryou:impl", file_name)
         r.built(":feature:foryou:impl", "demoDebug", time.time())
         r.apk(":app", "demoDebug")
-        out, rc = P.doctor(*r.plan(":feature:foryou:impl", f), False, "", f, "", False, "", False, {"HOME": self.tmp.name})
+        out, rc = P.doctor(*r.plan(":feature:foryou:impl", f), False, "", f, "", False, "", {"HOME": self.tmp.name})
         return out, f
 
     def test_예시가_있다(self):

@@ -5,7 +5,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from(files("../../../plugin/daemon/gradle/libs.versions.toml"))
+            from(files("../../../src/server/gradle/libs.versions.toml"))
         }
     }
 }

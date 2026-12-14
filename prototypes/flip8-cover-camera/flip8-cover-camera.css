@@ -1,4 +1,4 @@
-/* Flip8 커버 카메라 시안 — 값은 뷰어 토큰(plugin/viewer/tokens.css)만 쓴다. */
+/* Flip8 커버 카메라 시안 — 값은 뷰어 토큰(src/clients/viewer/assets/tokens.css)만 쓴다. */
 .fcc-sheet { display: grid; gap: var(--space-24); padding: var(--space-24); background: var(--surface); color: var(--on-surface); }
 .fcc-sheet h2 { margin: 0; font: var(--type-title-medium); }
 .fcc-note { margin: 0; max-width: 80ch; color: var(--on-surface-variant); font: var(--type-body-small); }

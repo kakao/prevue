@@ -6,7 +6,7 @@ import { frameClock, openChrome, recordPageErrors } from './browser.mjs';
 import { serveViewer } from './server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const markup = (await readFile(join(root, 'plugin/viewer/index.html'), 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+const markup = (await readFile(join(root, 'build/plugin/viewer/index.html'), 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
 const harness = `<script type="module">
 import { createResizeScene } from '/js/resize-scene.js';
 document.body.classList.add('resizing-ui','ws');
@@ -27,7 +27,7 @@ window.ready=true;
 </script>`;
 const SYNTH = { fold8e: ['fold8', 16], flip8e: ['flip8', 14] };
 const synth = `\nfor (const [id, [from, ends]] of Object.entries(${JSON.stringify(SYNTH)})) { const d = structuredClone(DEVICES[from]); for (const k of ['open', 'cover']) Object.assign(d.look[k], { ends, home: true }); DEVICES[id] = d; }\n`;
-const server = await serveViewer(join(root, 'plugin/viewer'), async (path, _request, response) => {
+const server = await serveViewer(join(root, 'build/plugin/viewer'), async (path, _request, response) => {
   if (path === '/') {
     response.setHeader('Content-Type', 'text/html');
     response.end(markup + harness);
@@ -36,7 +36,7 @@ const server = await serveViewer(join(root, 'plugin/viewer'), async (path, _requ
     response.end(`import { DEVICES, DEVICE_MENU } from './devices-real.js';${synth}export { DEVICES, DEVICE_MENU };\n`);
   } else if (path === '/js/devices-real.js') {
     response.setHeader('Content-Type', 'text/javascript');
-    response.end(await readFile(join(root, 'plugin/viewer/js/devices.js'), 'utf8'));
+    response.end(await readFile(join(root, 'build/plugin/viewer/js/devices.js'), 'utf8'));
   } else return false;
   return true;
 });

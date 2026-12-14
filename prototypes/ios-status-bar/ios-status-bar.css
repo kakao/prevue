@@ -1,4 +1,4 @@
-/* iPhone 시스템 바 시안 — 값은 뷰어 토큰(plugin/viewer/tokens.css)만 쓴다. */
+/* iPhone 시스템 바 시안 — 값은 뷰어 토큰(src/clients/viewer/assets/tokens.css)만 쓴다. */
 .isb-sheets { display: grid; margin: calc(var(--space-24) * -1); }
 .isb-sheet { display: grid; align-content: start; gap: var(--space-24); min-width: 0; padding: var(--space-24); background: var(--surface); color: var(--on-surface); box-shadow: 0 0 0 1px var(--outline-variant); }
 .isb-sheet h2 { margin: 0; font: var(--type-title-medium); }

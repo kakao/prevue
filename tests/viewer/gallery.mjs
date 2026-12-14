@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { openChrome, pause } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const board = JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
+const board = JSON.parse(await readFile(join(root, 'src/server/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 board.selection = null;
 const repo = board.header.repo;
 const files = Array.from({ length: 40 }, (_, i) => ({
@@ -66,8 +66,8 @@ const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ ok: true }));
   } else {
-    const file = resolve(root, 'plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
-    if (!file.startsWith(join(root, 'plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
+    const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
+    if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
     try {
       const body = await readFile(file);
       response.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' })[extname(file)] || 'application/octet-stream');
