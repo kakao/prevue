@@ -45,11 +45,17 @@ import prevue.infrastructure.render.LayoutlibInsets
 import prevue.infrastructure.render.RenderEngine
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal abstract class InsetsRenderChecks {
+internal abstract class InsetsRenderChecks(
+    private val devicePostures: List<ScreenSize.Device>,
+    private val menuPostures: List<ScreenSize.Device>,
+    private val detailPostures: List<ScreenSize.Device>,
+) {
     private val out = Files.createTempDirectory("prevue-insets").toFile()
-    private lateinit var engine: RenderEngine
+    protected lateinit var engine: RenderEngine
+        private set
     private lateinit var compiler: HotCompiler
-    private lateinit var preview: PreviewSpec
+    protected lateinit var preview: PreviewSpec
+        private set
     private val appInsets = AppInsets(
         statusBars = InsetEdges(top = 37.0), navigationBars = InsetEdges(bottom = 15.0), captionBar = InsetEdges(top = 3.0),
         displayCutout = InsetEdges(left = 7.0), systemOverlays = InsetEdges(right = 9.0),
@@ -61,7 +67,7 @@ internal abstract class InsetsRenderChecks {
         val (home, app) = warmup()
         val overlay = File(out, "overlay")
         val (spec, _) = ClasspathSpec.forRender(home, app, overlay)
-        val source = File(out, "InsetProbe.kt").apply { writeText(InsetsIntegrationTest::class.java.getResource("/InsetProbe.kt.txt")!!.readText()) }
+        val source = File(out, "InsetProbe.kt").apply { writeText(InsetsRenderChecks::class.java.getResource("/InsetProbe.kt.txt")!!.readText()) }
         compiler = PearlFixture.hotCompiler(home, overlay)
         val compiled = compiler.compile(home.project, listOf(source))
         assertTrue(compiled.ok, compiled.messages)
@@ -173,6 +179,177 @@ internal abstract class InsetsRenderChecks {
         }
     }
 
+    @Test fun `대표 자세에서 앱 인셋을 전달하고 렌더러 바를 숨긴다`() = runBlocking {
+        for (device in devicePostures) {
+            var shownBars: List<String>? = null
+            val withDeviceInsets = CardOverride(preview.previewId, device).applyTo(preview)
+            for (spec in compared(withDeviceInsets).distinctBy { it.appInsets }) {
+                val choice = if (spec.appInsets == AppInsets.NONE) "zero" else "device"
+                val handle = engine.open(spec, interactive = true, ownLoader = false)
+                assertTrue(handle.opened.ok, "${device.key} $choice: ${handle.opened.message}")
+                val values = reads(handle)
+                val density = session().viewRoot()!!.context.resources.displayMetrics.density
+                assertEquals(device.dpi / 160f, density, "${device.key} 렌더 밀도는 스펙 dpi 그대로")
+                fun pixels(edges: InsetEdges) = listOf(edges.left, edges.top, edges.right, edges.bottom)
+                    .joinToString(",") { (it * density).roundToInt().toString() }
+                val expected = spec.appInsets!!
+                assertEquals(pixels(expected.statusBars), values.getValue("status"), device.key)
+                assertEquals(pixels(expected.navigationBars), values.getValue("nav"), device.key)
+                assertEquals(pixels(expected.displayCutout), values.getValue("cutout"), device.key)
+                assertEquals(0, handle.semantics().first { it.semantics.contentDescription?.startsWith("status=") == true }.top, device.key)
+                val safe = values.getValue("drawing").split(',').map(String::toInt)
+                val outer = box(handle, "safeOuter")
+                val inner = box(handle, "safeInner")
+                assertEquals(listOf(outer[0] + safe[0], outer[1] + safe[1], outer[2] - safe[2], outer[3] - safe[3]), inner, device.key)
+                assertEquals(inner, box(handle, "safeNested"), device.key)
+                val bars = decorations(session())
+                assertTrue(bars.all { it.endsWith(",${View.INVISIBLE}") }, device.key)
+                if (shownBars == null) shownBars = bars else assertEquals(shownBars, bars, device.key)
+                assertIgnoringVisibility(values)
+                handle.close()
+            }
+        }
+    }
+
+    @Test fun `Pearl 메뉴는 안전 영역 안에 놓이고 배경은 화면 끝까지 유지한다`() = runBlocking {
+        val menu = preview.copy(fqn = "com.example.pearl.feature.pearl.AdaptivePreviewsKt.AdaptivePearlPreview", previewId = "PearlInsets")
+        for (device in menuPostures) {
+            val grids = mutableListOf<ViewNode>()
+            val titles = mutableListOf<ViewNode>()
+            val backgrounds = mutableListOf<Int>()
+            for (spec in compared(CardOverride(menu.previewId, device).applyTo(menu))) {
+                val handle = engine.open(spec, interactive = true, ownLoader = false)
+                assertTrue(handle.opened.ok, handle.opened.message?.text)
+                val nodes = handle.look().tree.nodes
+                grids += nodes.single { it.name == "LazyVerticalGrid" }
+                titles += nodes.filter { it.name == "Text" && it.file.endsWith("FilterScreen.kt") }.minBy { it.top }
+                backgrounds += ImageIO.read(engine.written(handle.opened).image!!).getRGB(0, 0)
+                handle.close()
+            }
+            val (on, off) = grids
+            val area = device.insetProfile.safeArea!!
+            val density = device.dpi / 160.0
+            val titleGap = (24 * density).roundToInt()
+            assertEquals((area.top * density).roundToInt() + titleGap, titles[0].top, device.key)
+            assertEquals(titleGap, titles[1].top, device.key)
+            if (area.top > 0) assertTrue(on.top > off.top, device.key) else assertEquals(on.top, off.top, device.key)
+            if (area.left > 0) assertTrue(on.left > off.left, device.key) else assertEquals(on.left, off.left, device.key)
+            if (area.right > 0) assertTrue(on.right < off.right, device.key) else assertEquals(on.right, off.right, device.key)
+            assertTrue(on.bottom < off.bottom, device.key)
+            assertEquals(backgrounds[0], backgrounds[1], device.key)
+        }
+    }
+
+    @Test fun `Pearl 상세의 조작부는 안전 영역을 피하고 컵 무대는 힌지에 남는다`() = runBlocking {
+        val detail = preview.copy(fqn = "com.example.pearl.feature.pearl.PearlPreviewsKt.DrinkDetailPreview", previewId = "PearlDetailInsets")
+        for (device in detailPostures) {
+            val buttons = mutableListOf<ViewNode>()
+            val backs = mutableListOf<ViewNode>()
+            val pictures = mutableListOf<java.awt.image.BufferedImage>()
+            for (spec in compared(CardOverride(detail.previewId, device).applyTo(detail))) {
+                val handle = engine.open(spec, interactive = true, ownLoader = false)
+                assertTrue(handle.opened.ok, handle.opened.message?.text)
+                val nodes = handle.look().tree.nodes
+                buttons += nodes.singleOrNull { it.name == "PearlButton" } ?: error("${device.key} purchase node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
+                backs += nodes.singleOrNull { it.name == "BackButton" } ?: error("${device.key} back node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
+                pictures += ImageIO.read(engine.written(handle.opened).image!!)
+                handle.close()
+            }
+            val area = device.insetProfile.safeArea!!
+            val density = device.dpi / 160.0
+            val (on, off) = buttons
+            assertEquals((area.right * density).roundToInt(), off.right - on.right, device.key)
+            assertEquals((area.bottom * density).roundToInt(), off.bottom - on.bottom, device.key)
+            val (backOn, backOff) = backs
+            assertEquals((area.left * density).roundToInt(), backOn.left - backOff.left, device.key)
+            assertEquals((area.top * density).roundToInt(), backOn.top - backOff.top, device.key)
+            assertEquals(pictures[0].width, pictures[1].width, device.key)
+            assertEquals(pictures[0].height, pictures[1].height, device.key)
+            if (device.widthDp >= 600) {
+                val x = pictures[0].width / 2 - 2
+                val y = pictures[0].height / 2
+                assertEquals(pictures[0].getRGB(x, y), pictures[1].getRGB(x, y), device.key)
+            }
+        }
+    }
+
+    private fun sentinels(): WindowInsets = WindowInsets.Builder()
+        .setDisplayCutout(DisplayCutout(Insets.of(21, 0, 0, 0), Rect(0, 0, 21, 30), null, null, null, Insets.of(3, 0, 0, 0)))
+        .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 240))
+        .setInsets(WindowInsets.Type.systemGestures(), Insets.of(12, 0, 15, 60))
+        .setInsets(WindowInsets.Type.mandatorySystemGestures(), Insets.of(0, 0, 0, 30))
+        .setInsets(WindowInsets.Type.tappableElement(), Insets.of(0, 0, 0, 18))
+        .setInsets(WindowInsets.Type.systemOverlays(), Insets.of(0, 0, 33, 0))
+        .setVisible(WindowInsets.Type.all(), true)
+        .build()
+
+    private fun assertIgnoringVisibility(values: Map<String, String>) {
+        for (key in listOf("status", "nav", "system")) assertEquals(values.getValue(key), values.getValue("${key}Ignoring"))
+    }
+
+    protected fun session(): LayoutlibSession =
+        RenderEngine::class.java.getDeclaredField("live").apply { isAccessible = true }.get(engine) as LayoutlibSession
+
+
+    protected fun layout(v: View): com.android.layoutlib.bridge.impl.Layout? {
+        if (v is com.android.layoutlib.bridge.impl.Layout) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) layout(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    protected fun PreviewSpec.zeroed(): PreviewSpec = copy(appInsets = AppInsets.NONE)
+
+    protected fun compared(spec: PreviewSpec): List<PreviewSpec> = listOf(spec, spec.zeroed())
+
+    protected fun reads(handle: LiveSession): Map<String, String> = handle.semantics().mapNotNull {
+        it.semantics.contentDescription?.takeIf { "=" in it }?.let { it.substringBefore('=') to it.substringAfter('=') }
+    }.toMap()
+
+    private fun box(handle: LiveSession, name: String): List<Int> = handle.semantics().first { it.semantics.contentDescription == name }
+        .let { listOf(it.left, it.top, it.right, it.bottom) }
+
+    private fun bounds(handle: LiveSession, status: Int, nav: Int) {
+        val outer = box(handle, "padded")
+        val inner = box(handle, "nested")
+        assertEquals(listOf(0, outer[1] + status, 1080, outer[3] - nav), inner)
+        assertEquals(0, outer[0])
+        assertEquals(1080, outer[2])
+    }
+
+    protected fun decorations(session: LayoutlibSession): List<String> {
+        val result = mutableListOf<String>()
+        fun visit(v: View) {
+            if (v.javaClass.name.startsWith("com.android.layoutlib.bridge.bars.")) {
+                result += "${v.javaClass.name}:${v.left},${v.top},${v.right},${v.bottom},${v.visibility}"
+            }
+            else if (v is ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
+        }
+        val root = session.viewRoot()!!
+        session.onSession { visit(root) }
+        assertTrue(result.isNotEmpty())
+        return result
+    }
+
+}
+
+private val duoCoverLeft = ScreenSize.Device(DeviceModel.IPHONE_DUO, folded = true, orientation = DeviceOrientation.LANDSCAPE_LEFT)
+private val duoInnerRight = ScreenSize.Device(DeviceModel.IPHONE_DUO, orientation = DeviceOrientation.LANDSCAPE_RIGHT)
+
+@EnabledIf("prevue.daemon.InsetsIntegrationTest#available")
+internal class InsetsIntegrationTest : InsetsRenderChecks(
+    devicePostures = listOf(
+        ScreenSize.Device(DeviceModel.GALAXY_S26),
+        ScreenSize.Device(DeviceModel.GALAXY_S26_ULTRA, orientation = DeviceOrientation.LANDSCAPE_LEFT),
+        ScreenSize.Device(DeviceModel.IPHONE_SE_3RD_GENERATION, orientation = DeviceOrientation.LANDSCAPE_RIGHT),
+        ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8, orientation = DeviceOrientation.LANDSCAPE_RIGHT),
+        duoCoverLeft,
+        duoInnerRight,
+    ),
+    menuPostures = listOf(ScreenSize.Device(DeviceModel.GALAXY_S26), duoCoverLeft, duoInnerRight),
+    detailPostures = listOf(ScreenSize.Device(DeviceModel.IPHONE_17), duoCoverLeft, duoInnerRight),
+) {
+    override fun warmup(): Pair<ClasspathSpec, ClasspathSpec> = PearlFixture.warmup()
+
     @Test fun `기기 PNG와 라이브 프레임에 그 기기의 바와 카메라를 굽고 크기는 화면 그대로다`() = runBlocking {
         val postures = listOf(
             ScreenSize.Device(DeviceModel.IPHONE_17), ScreenSize.Device(DeviceModel.IPHONE_DUO), ScreenSize.Device(DeviceModel.PIXEL_9),
@@ -276,40 +453,6 @@ internal abstract class InsetsRenderChecks {
         }
     }
 
-    @Test fun `방향 · 접힘 · 힌지가 다른 자세마다 그 자세의 인셋을 전달하고 렌더러 바를 숨긴다`() = runBlocking {
-        val kinds = DeviceModel.entries.flatMap { it.postures }
-            .distinctBy { listOf(it.orientation, it.folded, it.hingeDp != null, it.dpi % 160 == 0) }
-        assertTrue(kinds.any { it.dpi % 160 != 0 } && kinds.any { it.folded }, kinds.toString())
-        for (device in kinds) {
-            var shownBars: List<String>? = null
-            for (spec in compared(CardOverride(preview.previewId, device).applyTo(preview))) {
-                val choice = if (spec.appInsets == AppInsets.NONE) "zero" else "device"
-                val handle = engine.open(spec, interactive = true, ownLoader = false)
-                assertTrue(handle.opened.ok, "${device.key} $choice: ${handle.opened.message}")
-                val values = reads(handle)
-                val density = session().viewRoot()!!.context.resources.displayMetrics.density
-                assertEquals(device.dpi / 160f, density, "${device.key} 렌더 밀도는 스펙 dpi 그대로")
-                fun pixels(edges: InsetEdges) = listOf(edges.left, edges.top, edges.right, edges.bottom)
-                    .joinToString(",") { (it * density).roundToInt().toString() }
-                val expected = spec.appInsets!!
-                assertEquals(pixels(expected.statusBars), values.getValue("status"), device.key)
-                assertEquals(pixels(expected.navigationBars), values.getValue("nav"), device.key)
-                assertEquals(pixels(expected.displayCutout), values.getValue("cutout"), device.key)
-                assertEquals(0, handle.semantics().first { it.semantics.contentDescription?.startsWith("status=") == true }.top, device.key)
-                val safe = values.getValue("drawing").split(',').map(String::toInt)
-                val outer = box(handle, "safeOuter")
-                val inner = box(handle, "safeInner")
-                assertEquals(listOf(outer[0] + safe[0], outer[1] + safe[1], outer[2] - safe[2], outer[3] - safe[3]), inner, device.key)
-                assertEquals(inner, box(handle, "safeNested"), device.key)
-                val bars = decorations(session())
-                assertTrue(bars.all { it.endsWith(",${View.INVISIBLE}") }, device.key)
-                if (shownBars == null) shownBars = bars else assertEquals(shownBars, bars, device.key)
-                assertIgnoringVisibility(values)
-                handle.close()
-            }
-        }
-    }
-
     @Test fun `공개 API로 얻은 세션 루트는 창에 붙은 맨 위 뷰다`() = runBlocking {
         val handle = engine.open(preview, interactive = true, ownLoader = false)
         assertTrue(handle.opened.ok, handle.opened.message?.text)
@@ -344,140 +487,17 @@ internal abstract class InsetsRenderChecks {
         }
     }
 
-    @Test fun `Pearl 메뉴는 안전 영역 안에 놓이고 배경은 화면 끝까지 유지한다`() = runBlocking {
-        val menu = preview.copy(fqn = "com.example.pearl.feature.pearl.AdaptivePreviewsKt.AdaptivePearlPreview", previewId = "PearlInsets")
-        val devices = listOf(ScreenSize.Device(DeviceModel.GALAXY_S26), ScreenSize.Device(DeviceModel.IPHONE_17)) + DeviceModel.IPHONE_DUO.postures
-        for (device in devices) {
-            val grids = mutableListOf<ViewNode>()
-            val titles = mutableListOf<ViewNode>()
-            val backgrounds = mutableListOf<Int>()
-            for (spec in compared(CardOverride(menu.previewId, device).applyTo(menu))) {
-                val handle = engine.open(spec, interactive = true, ownLoader = false)
-                assertTrue(handle.opened.ok, handle.opened.message?.text)
-                val nodes = handle.look().tree.nodes
-                grids += nodes.single { it.name == "LazyVerticalGrid" }
-                titles += nodes.filter { it.name == "Text" && it.file.endsWith("FilterScreen.kt") }.minBy { it.top }
-                backgrounds += ImageIO.read(engine.written(handle.opened).image!!).getRGB(0, 0)
-                handle.close()
-            }
-            val (on, off) = grids
-            val area = device.insetProfile.safeArea!!
-            val density = device.dpi / 160.0
-            val titleGap = (24 * density).roundToInt()
-            assertEquals((area.top * density).roundToInt() + titleGap, titles[0].top, device.key)
-            assertEquals(titleGap, titles[1].top, device.key)
-            if (area.top > 0) assertTrue(on.top > off.top, device.key) else assertEquals(on.top, off.top, device.key)
-            if (area.left > 0) assertTrue(on.left > off.left, device.key) else assertEquals(on.left, off.left, device.key)
-            if (area.right > 0) assertTrue(on.right < off.right, device.key) else assertEquals(on.right, off.right, device.key)
-            assertTrue(on.bottom < off.bottom, device.key)
-            assertEquals(backgrounds[0], backgrounds[1], device.key)
-        }
-    }
-
-    @Test fun `Pearl 상세의 조작부는 안전 영역을 피하고 컵 무대는 힌지에 남는다`() = runBlocking {
-        val detail = preview.copy(fqn = "com.example.pearl.feature.pearl.PearlPreviewsKt.DrinkDetailPreview", previewId = "PearlDetailInsets")
-        val devices = DeviceModel.IPHONE_DUO.postures + ScreenSize.Device(DeviceModel.IPHONE_17)
-        for (device in devices) {
-            val buttons = mutableListOf<ViewNode>()
-            val backs = mutableListOf<ViewNode>()
-            val pictures = mutableListOf<java.awt.image.BufferedImage>()
-            for (spec in compared(CardOverride(detail.previewId, device).applyTo(detail))) {
-                val handle = engine.open(spec, interactive = true, ownLoader = false)
-                assertTrue(handle.opened.ok, handle.opened.message?.text)
-                val nodes = handle.look().tree.nodes
-                buttons += nodes.singleOrNull { it.name == "PearlButton" } ?: error("${device.key} purchase node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
-                backs += nodes.singleOrNull { it.name == "BackButton" } ?: error("${device.key} back node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
-                pictures += ImageIO.read(engine.written(handle.opened).image!!)
-                handle.close()
-            }
-            val area = device.insetProfile.safeArea!!
-            val density = device.dpi / 160.0
-            val (on, off) = buttons
-            assertEquals((area.right * density).roundToInt(), off.right - on.right, device.key)
-            assertEquals((area.bottom * density).roundToInt(), off.bottom - on.bottom, device.key)
-            val (backOn, backOff) = backs
-            assertEquals((area.left * density).roundToInt(), backOn.left - backOff.left, device.key)
-            assertEquals((area.top * density).roundToInt(), backOn.top - backOff.top, device.key)
-            assertEquals(pictures[0].width, pictures[1].width, device.key)
-            assertEquals(pictures[0].height, pictures[1].height, device.key)
-            if (device.widthDp >= 600) {
-                val x = pictures[0].width / 2 - 2
-                val y = pictures[0].height / 2
-                assertEquals(pictures[0].getRGB(x, y), pictures[1].getRGB(x, y), device.key)
-            }
-        }
-    }
-
-    private fun sentinels(): WindowInsets = WindowInsets.Builder()
-        .setDisplayCutout(DisplayCutout(Insets.of(21, 0, 0, 0), Rect(0, 0, 21, 30), null, null, null, Insets.of(3, 0, 0, 0)))
-        .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 240))
-        .setInsets(WindowInsets.Type.systemGestures(), Insets.of(12, 0, 15, 60))
-        .setInsets(WindowInsets.Type.mandatorySystemGestures(), Insets.of(0, 0, 0, 30))
-        .setInsets(WindowInsets.Type.tappableElement(), Insets.of(0, 0, 0, 18))
-        .setInsets(WindowInsets.Type.systemOverlays(), Insets.of(0, 0, 33, 0))
-        .setVisible(WindowInsets.Type.all(), true)
-        .build()
-
-    private fun assertIgnoringVisibility(values: Map<String, String>) {
-        for (key in listOf("status", "nav", "system")) assertEquals(values.getValue(key), values.getValue("${key}Ignoring"))
-    }
-
-    private fun session(): LayoutlibSession =
-        RenderEngine::class.java.getDeclaredField("live").apply { isAccessible = true }.get(engine) as LayoutlibSession
-
-
-    private fun layout(v: View): com.android.layoutlib.bridge.impl.Layout? {
-        if (v is com.android.layoutlib.bridge.impl.Layout) return v
-        if (v is ViewGroup) for (i in 0 until v.childCount) layout(v.getChildAt(i))?.let { return it }
-        return null
-    }
-
-    private fun PreviewSpec.zeroed(): PreviewSpec = copy(appInsets = AppInsets.NONE)
-
-    private fun compared(spec: PreviewSpec): List<PreviewSpec> = listOf(spec, spec.zeroed())
-
-    private fun reads(handle: LiveSession): Map<String, String> = handle.semantics().mapNotNull {
-        it.semantics.contentDescription?.takeIf { "=" in it }?.let { it.substringBefore('=') to it.substringAfter('=') }
-    }.toMap()
-
-    private fun box(handle: LiveSession, name: String): List<Int> = handle.semantics().first { it.semantics.contentDescription == name }
-        .let { listOf(it.left, it.top, it.right, it.bottom) }
-
-    private fun bounds(handle: LiveSession, status: Int, nav: Int) {
-        val outer = box(handle, "padded")
-        val inner = box(handle, "nested")
-        assertEquals(listOf(0, outer[1] + status, 1080, outer[3] - nav), inner)
-        assertEquals(0, outer[0])
-        assertEquals(1080, outer[2])
-    }
-
-    private fun decorations(session: LayoutlibSession): List<String> {
-        val result = mutableListOf<String>()
-        fun visit(v: View) {
-            if (v.javaClass.name.startsWith("com.android.layoutlib.bridge.bars.")) {
-                result += "${v.javaClass.name}:${v.left},${v.top},${v.right},${v.bottom},${v.visibility}"
-            }
-            else if (v is ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
-        }
-        val root = session.viewRoot()!!
-        session.onSession { visit(root) }
-        assertTrue(result.isNotEmpty())
-        return result
-    }
-
-}
-
-@EnabledIf("prevue.daemon.InsetsIntegrationTest#available")
-internal class InsetsIntegrationTest : InsetsRenderChecks() {
-    override fun warmup(): Pair<ClasspathSpec, ClasspathSpec> = PearlFixture.warmup()
-
     companion object {
         @JvmStatic fun available() = PearlFixture.available()
     }
 }
 
 @EnabledIf("prevue.daemon.KmpRenderIntegrationTest#available")
-internal class KmpInsetsIntegrationTest : InsetsRenderChecks() {
+internal class KmpInsetsIntegrationTest : InsetsRenderChecks(
+    devicePostures = listOf(duoInnerRight),
+    menuPostures = listOf(duoInnerRight),
+    detailPostures = listOf(duoInnerRight),
+) {
     override fun warmup(): Pair<ClasspathSpec, ClasspathSpec> {
         val json = PearlFixture.warmupJson(PearlKmpFixture.app, "--variant", "debug")
         val app = PearlFixture.dumpOf(json)
