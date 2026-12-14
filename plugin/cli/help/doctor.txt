@@ -13,7 +13,7 @@ What is missing to draw this file. missing lists everything missing in order, an
   preparing  a background setup · warmup is still running in place of toolchain · dump (preparing: [{command · elapsedSeconds · log}]) — next
              is show, which waits for it. Not for a module a running daemon already draws
   network    the daemon is alive but this shell can't reach it (networkBlocked) — don't run start
-  daemon     only the daemon is missing — prevue show <file> starts it itself (if startNeedsEscalation, run next's prevue start … with escalation)
+  daemon     only the daemon is missing — prevue show <file> starts it itself
 need:"choose" means something is left to choose (choose: variant · resourcesFrom · module).
 lastRun is the last background setup · warmup (of this file) when it failed, left a choice or was stopped and its toolchain · dump is still missing —
 outcome · error · log, and ask · options when something is left to choose (next is then that choice).

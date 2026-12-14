@@ -45,7 +45,7 @@ class EvalResponses(Case):
                 if choosing:
                     repo.apk(":wear", "debug")
                 response, _ = P.doctor(*repo.plan(module, file, toolchain=scenario != "first-install"),
-                                       False, "", file, "", False, "", False, os.environ)
+                                       False, "", file, "", False, "", os.environ)
                 for command in ("show", "doctor", "wait"):
                     expected = response
                     actual, code = self.invoke(scenario, command, file)

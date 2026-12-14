@@ -16,7 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "lint"))
 import gradle_jdk  # noqa: E402
 
-TASKS = [":daemon:syncRuntimeLibs", ":daemon:syncCompilerJars", ":daemon:assembleLayoutlibData"]
+TASKS = [":daemon:syncToolchain"]
 
 
 def bake(env, *extra):

@@ -231,15 +231,6 @@ case "$SCENARIO:$cmd" in
     printf '{"ok":true,"toolchain":true,"alreadyHad":false}\n'; exit 0 ;;
   first-install:warmup|choose-app:warmup) warmup_done "$@"; exit 0 ;;
   sandbox:show|sandbox:doctor|sandbox:wait|sandbox:start|sandbox-merge:show|sandbox-merge:doctor|sandbox-merge:wait|sandbox-merge:start) sandboxed "$F" false; exit 3 ;;
-  # 판올림 뒤 첫 start — 실행 파일을 굽느라 Gradle 을 불러 샌드박스 안에서는 돌지 않는다. doctor 가 startNeedsEscalation 으로 미리 알린다.
-  unbaked:show|unbaked:doctor|unbaked:wait)
-    [ -f "$STATE" ] && { board "$F"; exit 0; }   # 권한 상승으로 띄운 뒤에는 준비됐다
-    printf '{"ok":false,"module":":app","variant":"debug","toolchain":true,"classpath":"/home/.prevue/projects/k/app-debug.json","daemon":false,"missing":["daemon"],"startNeedsEscalation":true,"next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s'"$LANG_ARG"'","nextCall":{"tool":"start","arguments":{"classpath":"/home/.prevue/projects/k/app-debug.json","show":"%s"'"$LANG_J"'}}}\n' "$F" "$F"; exit 3 ;;
-  unbaked:start)
-    if [ "${CODEX_SANDBOX:-}" = seatbelt ]; then
-      echo '{"ok":false,"needsEscalation":true,"error":"The first start after an update calls Gradle to build the executable — run the same command again outside the sandbox (escalated), just this once"}'; exit 1
-    fi
-    : > "$STATE"; board "$F"; exit 0 ;;
   # show 가 데몬을 스스로 띄웠는데 샌드박스가 브라우저 열기를 막았다 — 주소를 링크로 건네야 한다. 어느 명령으로 봐도 같다.
   not-opened:show|not-opened:start|not-opened:wait) board "$F" | python3 -c 'import json,sys; d=json.load(sys.stdin); d.update(started=True, opened=False); print(json.dumps(d))'; exit 0 ;;
   sandbox-restart:show|sandbox-restart:doctor|sandbox-restart:wait|sandbox-restart:start) sandboxed "$F" true; exit 3 ;;

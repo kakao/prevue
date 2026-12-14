@@ -8,7 +8,8 @@ import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
 const source = dirname(fileURLToPath(import.meta.url));
-const destination = resolve(source, '../../../plugin/viewer');
+const outAt = process.argv.indexOf('--out');
+const destination = outAt > 0 ? resolve(process.argv[outAt + 1]) : resolve(source, '../../../build/plugin/viewer');
 const check = process.argv.includes('--check');
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
 const server = await mkdtemp(join(tmpdir(), 'prevue-prerender-'));
@@ -130,7 +131,7 @@ try {
     const code = await readFile(join(temporary, name), 'utf8');
     for (const [, path] of code.matchAll(/(?:from|import)\s*["'](\.\/[^"']+)["']/g)) pending.push(join(dirname(name), path));
   }
-  const actual = await files(destination);
+  const actual = await files(destination).catch(() => []);
   const changed = [];
   for (const name of new Set([...expected, ...actual])) {
     const want = expected.includes(name) ? await readFile(join(temporary, name)) : null;
@@ -142,7 +143,7 @@ try {
       else { await mkdir(dirname(join(destination, name)), { recursive: true }); await writeFile(join(destination, name), want); }
     }
   }
-  if (check && changed.length) throw Error(`뷰어 생성물이 원본과 다르다: ${changed.join(', ')}. sh tools/gen-viewer.sh 를 실행한다`);
+  if (check && changed.length) throw Error(`뷰어 생성물이 원본과 다르다(${destination}): ${changed.join(', ')}`);
   console.log(check ? '뷰어 생성물이 원본과 맞다' : `뷰어 생성물 ${changed.length}개를 갱신했다`);
 } finally {
   await rm(temporary, { recursive: true, force: true });

@@ -27,7 +27,7 @@ class ViewerMarkup(HTMLParser):
 class GlobalPanels(unittest.TestCase):
     def test_global_panels_are_independent_of_contextual_controls(self):
         markup = ViewerMarkup()
-        markup.feed((Path(__file__).resolve().parents[2] / "plugin/viewer/index.html").read_text())
+        markup.feed((Path(__file__).resolve().parents[2] / "build/plugin/viewer/index.html").read_text())
         for panel in ("chooser", "qoCurtain", "qoSheet", "help"):
             with self.subTest(panel=panel):
                 self.assertEqual(markup.parents[panel], "body")
@@ -62,7 +62,7 @@ class ModuleEntries(unittest.TestCase):
     # strings.js 는 최상위 await 로 사전을 받는다. WebKit 은 진입 모듈이 둘이면 두 번째 그래프가 그 await 를 기다리지 않아
     # 사전 · 보드 모듈이 초기화 전에 불려(TDZ) 뷰어가 준비 화면에 멈췄다 — 진입점은 페이지마다 하나고, 인라인 스크립트도 모듈을 부르지 않는다.
     def test_each_page_has_one_module_entry(self):
-        viewer = Path(__file__).resolve().parents[2] / "plugin/viewer"
+        viewer = Path(__file__).resolve().parents[2] / "build/plugin/viewer"
         for page in ("index.html", "prepare.html"):
             with self.subTest(page=page):
                 scripts = ModuleScripts()
@@ -75,7 +75,7 @@ class PreparationWordmark(unittest.TestCase):
     def test_preparation_wordmark_matches_rail_brand(self):
         root = Path(__file__).resolve().parents[2]
         scene = (root / "src/clients/viewer/src/preparation/PreparationScene.tsx").read_text()
-        page = (root / "plugin/viewer/index.html").read_text()
+        page = (root / "build/plugin/viewer/index.html").read_text()
         brand = re.search(r'<span class="brand".*?</svg>', page, re.S).group(0)
         glyph = re.search(r"function Glyph.*?</svg>", scene, re.S).group(0)
         shape = lambda svg: (re.findall(r'viewBox="([^"]+)"', svg), re.findall(r'points="([^"]+)"', svg),
@@ -89,7 +89,7 @@ class PreparationNames(unittest.TestCase):
     # 뷰어 스타일의 선택자에 나오면 그 규칙을 함께 받는다 — .progress 가 헤더 진행 줄(opacity 0)을 받아 네 칸 막대가 사라졌다.
     def test_preparation_names_do_not_appear_in_viewer_styles(self):
         root = Path(__file__).resolve().parents[2]
-        viewer = root / "plugin/viewer"
+        viewer = root / "build/plugin/viewer"
         markup = "".join(p.read_text() for p in sorted((root / "src/clients/viewer/src/preparation").glob("*.tsx")))
         names = [r"\." + re.escape(c) for attr in re.findall(r'className="([^"]+)"', markup) for c in attr.split()]
         names += ["#" + re.escape(i) for i in re.findall(r'id="([^"]+)"', markup)]

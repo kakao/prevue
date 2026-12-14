@@ -487,7 +487,7 @@ class MainClass(unittest.TestCase):
 
 
 class Launch(unittest.TestCase):
-    """진짜 bin/prevue start 를 친다. 플러그인 디렉터리를 임시로 꾸며 src/server/daemon/build/prevue-env 를 둔다 — CI 는 툴체인을 굽기 전에
+    """진짜 bin/prevue start 를 친다. 플러그인 디렉터리를 임시로 꾸며 server/prevue-env 를 둔다 — CI 는 툴체인을 굽기 전에
     이 테스트를 돌린다. PREVUE_JDK 의 java 는 HTTP 를 열지 않고 받은 인자를 문 채 잔다 — start 가 그것을 띄우면 뜨기를 30초
     기다리므로 기록을 보고 끊는다."""
 
@@ -499,11 +499,11 @@ class Launch(unittest.TestCase):
         plugin = os.path.join(self.home, "plugin")
         for part in ("bin", "cli"):
             shutil.copytree(os.path.join(ROOT, part), os.path.join(plugin, part), ignore=shutil.ignore_patterns("__pycache__"))
-        build = os.path.join(self.home, "src", "server", "daemon", "build")
+        build = os.path.join(plugin, "server")
         os.makedirs(build)
         with open(os.path.join(build, "prevue-env"), "w") as f:
             for k in ("PREVUE_CP", "PREVUE_LAYOUTLIB", "PREVUE_COMPILER", "PREVUE_LIB", "PREVUE_BRIDGE", "PREVUE_VIEWER"):
-                f.write('%s="$ROOT/../src/server/daemon/build/%s"\n' % (k, k.lower()))
+                f.write('%s="$DIST/server/%s"\n' % (k, k.lower()))
         for toolchain in ("prevue_layoutlib", "prevue_compiler", "prevue_lib"):   # start 는 툴체인 폴더가 있어야 구운 것으로 본다
             os.makedirs(os.path.join(build, toolchain))
         for jar in ("prevue_cp", "prevue_bridge"):      # start 가 데몬이 돌 복사본으로 옮긴다(D-125)

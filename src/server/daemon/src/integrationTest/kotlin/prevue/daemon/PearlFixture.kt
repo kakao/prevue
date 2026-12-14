@@ -21,7 +21,8 @@ object PearlFixture {
     private val HOME = System.getProperty("user.home")
     private val ROOT: File? = System.getProperty("prevue.root")?.let(::File)
     val dir: File? = ROOT?.let { File(it.parentFile, "fixtures/pearl") }
-    val viewer: File? = ROOT?.let { File(it, "viewer") }
+    private val DIST: File? = System.getProperty("prevue.dist")?.let(::File)
+    val viewer: File? = DIST?.let { File(it, "viewer") }
 
     private fun main(module: String) = File(dir, "$module/src/main")
     private fun kotlin(module: String, name: String) = File(main(module), "kotlin/com/example/pearl/$module/$name")
@@ -46,9 +47,9 @@ object PearlFixture {
     private val gradleHome: File get() = File(System.getenv("GRADLE_USER_HOME") ?: "$HOME/.gradle")
 
     private fun env(key: String): File? {
-        val root = ROOT ?: return null
-        val line = File(root, "daemon/daemon/build/prevue-env").takeIf { it.isFile }?.readLines()?.firstOrNull { it.startsWith("$key=") } ?: return null
-        return File(line.substringAfter('=').trim('"').replace("\$ROOT", root.path).replace("\$HOME", HOME))
+        val dist = DIST ?: return null
+        val line = File(dist, "server/prevue-env").takeIf { it.isFile }?.readLines()?.firstOrNull { it.startsWith("$key=") } ?: return null
+        return File(line.substringAfter('=').trim('"').replace("\$DIST", dist.path).replace("\$HOME", HOME))
     }
 
     fun layoutlib(): File? = env("PREVUE_LAYOUTLIB")?.takeIf { File(it, "data").isDirectory }

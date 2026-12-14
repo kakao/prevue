@@ -100,28 +100,28 @@ jobs:
 
       - name: Check that the artifact was produced
         if: matrix.shard == 'kmp'
-        working-directory: plugin
+        working-directory: build/plugin
         run: |
           set -eu
-          test -s ../src/server/daemon/build/libs/prevue.jar || { echo "::error::prevue.jar is missing"; exit 1; }
+          test -s server/prevue.jar || { echo "::error::prevue.jar is missing"; exit 1; }
 
       - name: Check the build output
         if: matrix.shard == 'kmp'
-        working-directory: plugin
+        working-directory: build/plugin
         run: |
           set -eu
-          test -s ../src/server/daemon/build/prevue-env || { echo "::error::prevue-env is missing"; exit 1; }
+          test -s server/prevue-env || { echo "::error::prevue-env is missing"; exit 1; }
 
           # Absolute paths would only be right on the machine that built it.
-          grep -qE '=\"/|:/[A-Za-z]' ../src/server/daemon/build/prevue-env \
-            && { echo "::error file=../src/server/daemon/build/prevue-env::an absolute path got in"; sed -n '4,9p' ../src/server/daemon/build/prevue-env; exit 1; } || true
-          ROOT="$PWD"
-          . ../src/server/daemon/build/prevue-env
+          grep -qE '=\"/|:/[A-Za-z]' server/prevue-env \
+            && { echo "::error file=build/plugin/server/prevue-env::an absolute path got in"; sed -n '3,8p' server/prevue-env; exit 1; } || true
+          DIST="$PWD"
+          . server/prevue-env
           for NAME in PREVUE_CP PREVUE_BRIDGE PREVUE_LAYOUTLIB PREVUE_COMPILER PREVUE_VIEWER; do
             eval "VAL=\${$NAME:-}"
             test -n "$VAL" || { echo "::error::$NAME is empty in prevue-env"; exit 1; }
           done
-          echo "HOME=$HOME · ROOT=$ROOT"
+          echo "HOME=$HOME · DIST=$DIST"
           echo "layoutlib=$PREVUE_LAYOUTLIB"; ls -d "$PREVUE_LAYOUTLIB" 2>/dev/null || echo "  (that path does not exist)"
           ls -d "$HOME"/.prevue/toolchain/* 2>/dev/null || echo "  (no toolchain under HOME)"
           test -d "$PREVUE_LAYOUTLIB/data" || { echo "::error::layoutlib is not fully assembled"; exit 1; }

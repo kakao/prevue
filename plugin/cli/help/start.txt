@@ -1,6 +1,6 @@
 prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--no-watch] [--idle <minutes>] [--no-open] [--fg]
 
-Starts the daemon and opens the viewer in the browser. show starts it itself — run start only as a next carries it (startNeedsEscalation, a plain warmup), never assembled.
+Starts the daemon and opens the viewer in the browser. show starts it itself — run start only as a next carries it (a plain warmup), never assembled.
 While starting fresh it opens the preparation screen first. When the first actual preview is ready it moves to the board, or to file search if no file was given.
 If a viewer was attached to a daemon warmup stopped, it opens no preparation screen and answers reattached:true — the tab the person was viewing reattaches to the new daemon and redraws in place. Don't give the address again.
 If the same app's daemon is running it doesn't start a new one; it switches the board to the --show target. For another app it starts one more on the next port.

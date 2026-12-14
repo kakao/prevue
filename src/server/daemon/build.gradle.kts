@@ -1,7 +1,6 @@
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.time.Duration
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -163,6 +162,9 @@ listOf("compileTestKotlin", "compileIntegrationTestKotlin").forEach { name ->
 }
 
 // 픽스처는 플러그인 밖(저장소 루트)에 있다 — 설치본에 실리지 않는다(D-123)
+val bakeTo: File = providers.gradleProperty("bakeTo").map { File(it).absoluteFile }
+    .getOrElse(rootDir.resolve("../../build/plugin").normalize())
+
 val pearlFixture: File = rootDir.resolve("../../fixtures/pearl").canonicalFile
 val pearlKmpFixture: File = rootDir.resolve("../../fixtures/pearl-kmp").canonicalFile
 
@@ -200,6 +202,7 @@ tasks.register<Test>("integrationTest") {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
     systemProperty("prevue.root", rootDir.resolve("../../plugin").normalize().absolutePath)
+    systemProperty("prevue.dist", bakeTo.path)
     for (key in listOf("pearlComposeBom", "pearlCompileSdkMinor")) providers.gradleProperty(key).orNull?.let {
         systemProperty("prevue.$key", it)
         inputs.property(key, it)
@@ -220,90 +223,9 @@ tasks.register<Test>("integrationTest") {
         .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("pearlKmpFixture")
 }
 
-/**
- * 받아서 풀기만 하는 것들은 **플러그인 디렉터리 밖**에 둔다.
- *
- * 플러그인은 `~/.claude/plugins/cache/<플러그인>/<버전>/` 에 깔리고 경로에 버전이 박힌다.
- * 툴체인을 그 안에 두면 버전을 올릴 때마다 317MB(layoutlib 251 + 컴파일러 66)를 다시 받고,
- * 옛 버전 디렉터리에도 같은 것이 그대로 남는다. 툴체인은 플러그인 버전과 무관하므로 홈에 둔다(NFR-10).
- *
- * 키를 둘로 가른 것은 한쪽만 올렸을 때 다른 쪽을 다시 받지 않게 하기 위해서다.
- */
-// 자바의 user.home 과 셸의 $HOME 이 언제나 같지는 않다 — 컨테이너에서 실제로 갈렸다.
-// prevue-env 를 읽는 쪽은 셸이므로 셸 기준에 맞춘다. 둘이 어긋나면 툴체인을 못 찾는다.
-val home = File(System.getenv("HOME") ?: System.getProperty("user.home"))
-
-// 홈 기준 상대 경로로 들고 있는다. prevue-env 에는 이 상대 경로를 HOME 변수와 함께 적어야
-// 빌드한 머신과 실행하는 머신이 달라도 맞는다 — 미리 빌드한 것을 받아 쓰려면 필요하다.
 val compilerRel = ".prevue/toolchain/compiler-${libs.versions.kotlin.get()}"
 val layoutlibRel = ".prevue/toolchain/layoutlib-${libs.versions.layoutlib.data.get()}"
 
-val compilerDir: Provider<Directory> = layout.dir(provider { File(home, compilerRel) })
-val layoutlibDir: Provider<Directory> = layout.dir(provider { File(home, layoutlibRel) })
-
-// 다른 워크트리의 데몬이 연 공유 툴체인을 제자리에 다시 쓰면 그 JVM 이 죽고(AOT 학습 중 SIGBUS) AOT 캐시도 시각이 바뀌어 버려진다
-val tempPrefix = ".prevue-"
-val staleTempMillis = Duration.ofHours(1).toMillis()
-
-fun sameContent(details: FileCopyDetails, dest: File): Boolean {
-    if (!dest.isFile || dest.length() != details.size) return false
-    details.open().use { a ->
-        dest.inputStream().use { b ->
-            while (true) {
-                val x = a.readNBytes(1 shl 16)
-                if (!x.contentEquals(b.readNBytes(1 shl 16))) return false
-                if (x.isEmpty()) return true
-            }
-        }
-    }
-}
-
-fun Copy.publishInPlaceSafely(target: Provider<Directory>) {
-    into(target)
-    val published = mutableSetOf<String>()
-    eachFile {
-        val dest = target.get().file(path).asFile
-        published += path
-        if (!sameContent(this, dest)) {
-            dest.parentFile.mkdirs()
-            // .jar 로 끝나면 컴파일러 폴더를 확장자로 훑는 데몬이 줍는다
-            val tmp = File.createTempFile(tempPrefix, ".part", dest.parentFile)
-            copyTo(tmp)
-            Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        }
-        exclude()
-    }
-    doLast {
-        val root = target.get().asFile
-        val now = System.currentTimeMillis()
-        root.walkBottomUp().filter { it != root }.forEach { f ->
-            val rel = f.relativeTo(root).invariantSeparatorsPath
-            when {
-                f.isDirectory -> if (f.list().isNullOrEmpty()) f.delete()
-                rel in published -> Unit
-                f.name.startsWith(tempPrefix) && now - f.lastModified() < staleTempMillis -> Unit
-                else -> f.delete()
-            }
-        }
-    }
-}
-
-val syncCompilerJars = tasks.register<Copy>("syncCompilerJars") {
-    description = "격리 로더가 읽을 컴파일러 jar들을 한 디렉터리에 모은다"
-    from(compilerToolchain)
-    publishInPlaceSafely(compilerDir)
-}
-
-val assembleLayoutlibData = tasks.register<Copy>("assembleLayoutlibData") {
-    description = "layoutlib 설치 디렉터리를 조립한다 — runtime jar가 루트고 resources jar가 framework_res.jar다"
-    from({ zipTree(layoutlibDist.singleFile) })
-    from(layoutlibResources) { into("data") }
-    // 하위 스펙의 rename 은 바깥 eachFile 보다 늦게 돌아, 공개할 때 바뀌기 전 이름을 본다
-    rename { name -> if (name == layoutlibResources.singleFile.name) "framework_res.jar" else null }
-    publishInPlaceSafely(layoutlibDir)
-}
-
-// 브리지는 우리 소스다. 공유 툴체인에 두면 플러그인 버전이 다른 둘이 서로를 덮어쓴다.
 val bridgeJar = tasks.register<Jar>("bridgeJar") {
     description = "브리지를 jar 하나로 굽는다 — 데몬이 격리 로더에 통째로 올린다. 경로가 하나여야 한다"
     archiveFileName.set("prevue-bridge.jar")
@@ -311,91 +233,110 @@ val bridgeJar = tasks.register<Jar>("bridgeJar") {
     from(bridge.output)
 }
 
-// 데몬 본체. 우리 소스라 플러그인 안에 남는다 — 172KB 다.
-// 층 모듈의 클래스를 함께 담는다 — 클래스패스의 우리 jar 는 하나라는 bin/prevue 의 가정(jar 복사본 · 키)이 그대로다.
 tasks.jar {
     archiveFileName.set("prevue.jar")
     layers.forEach { p -> from(p.extensions.getByType<SourceSetContainer>()["main"].output) }
 }
 
-// 서드파티만 — 층 모듈의 jar 는 위 prevue.jar 에 들어 있다. 공유 lib 의 키 · 내용 · 차례가 모듈로 나누기 전과 같아야 한다.
-val externalRuntime: FileCollection = configurations.runtimeClasspath.get().incoming
-    .artifactView { componentFilter { it !is ProjectComponentIdentifier } }.files
+val externalArtifacts: ArtifactCollection = configurations.runtimeClasspath.get().incoming
+    .artifactView { componentFilter { it !is ProjectComponentIdentifier } }.artifacts
 
-/**
- * 서드파티 jar 는 **공유 툴체인**에 둔다. layoutlib·컴파일러와 같은 이유다(NFR-10) —
- * 플러그인은 버전마다 새 디렉터리에 깔리므로, 안에 두면 버전을 올릴 때마다 118MB 가 복제된다.
- *
- * 여태 클래스패스는 **빌드한 머신의 Gradle 캐시**를 절대 경로로 가리켰다.
- * 그래서 빌드 결과를 다른 머신에 줄 수 없었다 — 그것을 끊되, 플러그인을 불리지는 않는다.
- *
- * 디렉터리 이름은 jar 이름들의 해시다. 버전 하나를 골라 이름에 박으면 나머지가 바뀌어도
- * 자리가 그대로라 조용히 섞인다. 실제로 갈리는 것은 "어떤 jar 들의 모음인가"이므로 그것을 키로 쓴다.
- */
 val depsRel: Provider<String> = provider {
-    val names = externalRuntime.files.map { it.name }.sorted()
+    val names = externalArtifacts.artifactFiles.files.map { it.name }.sorted()
     val key = MessageDigest.getInstance("SHA-256")
         .digest(names.joinToString("\n").toByteArray())
         .take(4).joinToString("") { "%02x".format(it) }
     ".prevue/toolchain/lib-$key"
 }
-val depsDir: Provider<Directory> = layout.dir(depsRel.map { File(home, it) })
 
-val syncRuntimeLibs = tasks.register<Copy>("syncRuntimeLibs") {
-    description = "데몬이 읽을 서드파티 jar 를 공유 툴체인에 모은다"
-    from(externalRuntime)
-    publishInPlaceSafely(depsDir)
+fun coordinateRows(kind: String, artifacts: ArtifactCollection): List<String> = artifacts.artifacts.map { a ->
+    val id = a.id.componentIdentifier as ModuleComponentIdentifier
+    val name = a.file.name
+    val base = "${id.module}-${id.version}"
+    require(name.startsWith(base)) { "$name 이 $base 로 시작하지 않아 좌표로 다시 받을 수 없다" }
+    val ext = name.substringAfterLast('.')
+    val classifier = name.removePrefix(base).removeSuffix(".$ext").removePrefix("-")
+    val notation = "${id.group}:${id.module}:${id.version}" + if (classifier.isEmpty() && ext == "jar") "" else ":$classifier@$ext"
+    "$kind\t$notation\t$name"
+}
+
+val toolchainCoordinates = tasks.register("toolchainCoordinates") {
+    description = "받기 전용 툴체인 빌드가 받을 좌표 목록을 쓴다"
+    val out = layout.buildDirectory.file("toolchain/coordinates.txt")
+    val sets = mapOf(
+        "lib" to externalArtifacts,
+        "compiler" to compilerToolchain.incoming.artifacts,
+        "layoutlib-dist" to layoutlibDist.incoming.artifacts,
+        "layoutlib-resources" to layoutlibResources.incoming.artifacts,
+    )
+    sets.values.forEach { inputs.files(it.artifactFiles) }
+    outputs.file(out)
+    doLast {
+        val rows = listOf("dir\tlib\t${depsRel.get()}", "dir\tcompiler\t$compilerRel", "dir\tlayoutlib\t$layoutlibRel") +
+            sets.flatMap { (kind, artifacts) -> coordinateRows(kind, artifacts) }
+        out.get().asFile.writeText(rows.joinToString("\n", postfix = "\n"))
+    }
 }
 
 val prevueEnv = tasks.register("prevueEnv") {
     description = "bin/prevue가 읽을 경로들을 써 둔다"
     val envFile = layout.buildDirectory.file("prevue-env")
-    // 순서를 여기서 읽는다. 이 컬렉션의 차례가 곧 클래스패스의 차례다.
-    val runtimeClasspath = externalRuntime
-    // 산출물 자리는 태스크가 쓰는 곳에서 읽어 플러그인 디렉터리 기준으로 적는다 — 모듈을 옮겨도 여기를 고치지 않는다.
-    val pluginDir = rootDir.resolve("../../plugin").normalize()
-    val ownJar = tasks.jar.flatMap { it.archiveFile }
-    val bridgeArchive = bridgeJar.flatMap { it.archiveFile }
-
-    // tasks.jar 를 빼먹으면 안 된다. 서드파티 jar 를 공유 툴체인으로 옮기면서 syncRuntimeLibs 에서
-    // from(tasks.jar) 를 걷어냈는데, 그것이 jar 태스크를 끌어오던 유일한 고리였다 —
-    // prevue-env 는 prevue.jar 를 가리키는데 아무도 굽지 않는 상태가 됐다(CI 가 잡았다).
-    dependsOn(tasks.jar, bridgeJar, syncRuntimeLibs, syncCompilerJars, assembleLayoutlibData)
-    inputs.files(runtimeClasspath, bridgeArchive)
+    inputs.files(externalArtifacts.artifactFiles)
     outputs.file(envFile)
 
     doLast {
-        // 한 디렉터리에 모으므로 이름이 겹치면 하나가 조용히 사라진다. 그러느니 여기서 멈춘다.
-        val deps = runtimeClasspath.filter { it.isFile && it.name.endsWith(".jar") }.map { it.name }
+        val deps = externalArtifacts.artifactFiles.filter { it.isFile && it.name.endsWith(".jar") }.map { it.name }
         deps.groupBy { it }.filterValues { it.size > 1 }.keys.let { dup ->
             require(dup.isEmpty()) { "공유 lib 에서 이름이 겹친다: $dup" }
         }
-
-        // 셸이 풀 변수다. 코틀린 쪽에서 풀리면 안 된다.
         val d = "${'$'}"
-        // 우리 jar 가 맨 앞, 나머지는 해석 순서 그대로 — reflect 가 renderer 보다 앞이어야 한다.
-        val cp = listOf("${d}ROOT/${ownJar.get().asFile.relativeTo(pluginDir).invariantSeparatorsPath}") +
-            deps.map { "${d}HOME/${depsRel.get()}/$it" }
-
+        val cp = listOf("${d}DIST/server/prevue.jar") + deps.map { "${d}HOME/${depsRel.get()}/$it" }
         envFile.get().asFile.writeText(
             buildString {
-                appendLine("# ./gradlew installPrevue 가 만든다. 직접 고치지 않는다.")
-                appendLine("# 값은 ${d}ROOT(플러그인 디렉터리)와 ${d}HOME 기준이다 — bin/prevue 가 읽을 때 풀린다.")
-                appendLine("# 절대 경로를 적으면 빌드한 머신에서만 맞는다.")
-                appendLine("# 우리 것만 ${d}ROOT 다. 나머지는 플러그인 버전과 무관해 공유 툴체인에 있다.")
+                appendLine("# 릴리즈와 setup 이 굽는다. 직접 고치지 않는다.")
+                appendLine("# ${d}DIST 는 구운 플러그인 폴더, ${d}HOME 은 공유 툴체인 자리다 — bin/prevue 가 읽을 때 풀린다.")
                 appendLine("PREVUE_CP=\"${cp.joinToString(":")}\"")
-                appendLine("PREVUE_BRIDGE=\"${d}ROOT/${bridgeArchive.get().asFile.relativeTo(pluginDir).invariantSeparatorsPath}\"")
+                appendLine("PREVUE_BRIDGE=\"${d}DIST/server/prevue-bridge.jar\"")
                 appendLine("PREVUE_LAYOUTLIB=\"${d}HOME/$layoutlibRel\"")
                 appendLine("PREVUE_COMPILER=\"${d}HOME/$compilerRel\"")
                 appendLine("PREVUE_LIB=\"${d}HOME/${depsRel.get()}\"")
-                appendLine("PREVUE_VIEWER=\"${d}ROOT/viewer\"")
+                appendLine("PREVUE_VIEWER=\"${d}DIST/viewer\"")
             }
         )
     }
 }
 
+val bakeServer = tasks.register<Sync>("bakeServer") {
+    description = "우리 jar 둘과 실행 환경 파일을 구운 플러그인 폴더의 server/ 에 둔다"
+    from(tasks.jar, bridgeJar, prevueEnv)
+    into(bakeTo.resolve("server"))
+}
+
+val bakeToolchain = tasks.register<Sync>("bakeToolchain") {
+    description = "받기 전용 툴체인 빌드 · 래퍼 · 좌표 목록 · 덤프 init script 를 구운 플러그인 폴더의 toolchain/ 에 둔다"
+    from(rootDir.resolve("toolchain")) { include("settings.gradle.kts", "build.gradle.kts") }
+    from(rootDir) { include("gradlew", "gradlew.bat", "gradle/wrapper/**") }
+    from(rootDir.resolve("gradle/dump-classpath.init.gradle.kts"))
+    from(toolchainCoordinates)
+    into(bakeTo.resolve("toolchain"))
+    preserve { include(".gradle/**", "build/**") }
+}
+
+tasks.register("bakePlugin") {
+    group = "build"
+    description = "구운 플러그인의 server/ · toolchain/ 을 만든다 — 뷰어는 tools/bake-plugin.sh 가 함께 굽는다"
+    dependsOn(bakeServer, bakeToolchain)
+}
+
+val syncToolchain = tasks.register<GradleBuild>("syncToolchain") {
+    description = "구운 받기 전용 빌드로 공유 툴체인을 채운다 — 설치본의 setup 과 같은 길이다"
+    dependsOn(bakeToolchain)
+    dir = bakeTo.resolve("toolchain")
+    tasks = listOf("syncToolchain")
+}
+
 tasks.register("installPrevue") {
     group = "build"
-    description = "데몬과 툴체인을 빌드해 bin/prevue가 쓸 수 있는 상태로 만든다"
-    dependsOn(prevueEnv)
+    description = "데몬과 툴체인을 구워 bin/prevue가 쓸 수 있는 상태로 만든다"
+    dependsOn(bakeServer, syncToolchain)
 }

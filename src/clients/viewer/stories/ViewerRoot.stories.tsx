@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLayoutEffect, useRef, useState } from 'react';
 import '../static/style.css';
 import '../static/resize.css';
-import page from '../../../../plugin/viewer/index.html?raw';
+import page from '../../../../build/plugin/viewer/index.html?raw';
 import { findHosts, ViewerRoot, type Hosts } from '../src/ViewerRoot';
 import type { ViewerState } from '../src/state';
 import { examples } from './examples';

@@ -18,6 +18,8 @@ from urllib.request import urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin/cli"))
 import prevue_prepare as preparation
 
+REPO = Path(__file__).resolve().parents[2]
+
 
 class Request(unittest.TestCase):
     def test_fileless_request_does_not_open_a_module_name_as_a_file(self):
@@ -46,11 +48,12 @@ class PreparationProcess(unittest.TestCase):
         (self.root / "viewer/prepare.html").write_text("<h1>준비</h1>")
         (self.root / "viewer/strings").mkdir()
         for dictionary in ("en.json", "ko.json"):
-            shutil.copyfile(Path(preparation.__file__).parent.parent / "viewer/strings" / dictionary, self.root / "viewer/strings" / dictionary)
+            shutil.copyfile(REPO / "src/clients/viewer/assets/strings" / dictionary, self.root / "viewer/strings" / dictionary)
         self.script = self.root / "cli/prevue_prepare.py"
         shutil.copyfile(preparation.__file__, self.script)
         self.home = Path(self.tmp.name) / "prevue"
         self.env = dict(os.environ, PREVUE_HOME=str(self.home), NO_OPEN="1")
+        self.env.pop("PREVUE_DIST", None)
         self.log = Path(self.tmp.name) / "calls.jsonl"
         self.env["PREPARATION_TEST_LOG"] = str(self.log)
         cli = self.root / "bin/prevue"
@@ -195,7 +198,7 @@ else:
 
     def test_preparation_serves_the_shared_message_formatter(self):
         for name in ("strings.js", "messages.js"):
-            shutil.copyfile(Path(preparation.__file__).parent.parent / "viewer/js" / name, self.root / "viewer/js" / name)
+            shutil.copyfile(REPO / "build/plugin/viewer/js" / name, self.root / "viewer/js" / name)
         process = self.launch("--module", ":ui", "--show")
         _, url = self.wait_state()
         base = url.split("/preparation/")[0]

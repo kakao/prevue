@@ -48,9 +48,6 @@ jobs:
           # 3 also comes out when python3 is missing.
           case "$OUT" in *'"python3"'*) echo "::error::status ended with 3 at the python3 check, not at the daemon: $OUT"; exit 1;; esac
 
-      - name: CLI verdict unit tests
-        run: python3 -m unittest discover -s tests/cli
-
       - name: Set up Node for viewer development
         uses: actions/setup-node@v4
         with:
@@ -61,6 +58,12 @@ jobs:
       - name: Install viewer development dependencies
         working-directory: src/clients/viewer
         run: npm ci --no-audit --no-fund
+
+      - name: Bake the viewer
+        run: sh tools/gen-viewer.sh
+
+      - name: CLI verdict unit tests
+        run: python3 -m unittest discover -s tests/cli
 
       - name: Viewer unit tests
         working-directory: src/clients/viewer

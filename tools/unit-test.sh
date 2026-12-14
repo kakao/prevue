@@ -11,10 +11,18 @@
 set -u
 cd "$(dirname "$0")/.."
 
-INPUTS="src/server plugin/devices plugin/viewer plugin/cli plugin/skills src/clients/viewer"
+INPUTS="src/server plugin/devices plugin/cli plugin/skills src/clients/viewer"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0
+
+if [ ! -x src/clients/viewer/node_modules/.bin/vite ]; then
+  echo "실패  뷰어 굽기 — src/clients/viewer 에 vite 가 없다: npm ci --prefix src/clients/viewer"
+  exit 1
+elif ! sh tools/gen-viewer.sh >/dev/null; then
+  echo "실패  뷰어 굽기"
+  exit 1
+fi
 
 # CI 는 python 3.9 로 돈다 — 있으면 그것으로 돌려 3.9 에서만 깨지는 문법을 밀기 전에 잡는다
 PY="$(command -v python3.9 || command -v python3)"

@@ -430,7 +430,7 @@ class Plan(Case):
         self.assertEqual((rc, out["classpath"], out["host"], out["hostChosenBy"]), (0, app, ":app", "only"))
         self.assertEqual(out["next"], "prevue start --classpath %s --show %s" % (app, f))
         self.assertNotIn("resourcesFrom", out)
-        h, _ = P.doctor(out, rc, False, "", f, "", False, "", False, {"HOME": self.tmp.name})
+        h, _ = P.doctor(out, rc, False, "", f, "", False, "", {"HOME": self.tmp.name})
         self.assertEqual((h["missing"], P.autostart(h)), (["daemon"], ["--classpath", app]))   # show 가 스스로 띄운다
 
     def test_자기_덤프가_있으면_그것으로_띄운다(self):
@@ -598,11 +598,11 @@ class Doctor(Case):
         r.dump(":app", "debug", apk="x.ap_")
         return r.plan(":app", f), f
 
-    def doctor(self, plan, f, alive=False, dmod="", blocked=False, unbaked=False, env=None, dmods=(), dstale=(), nojdk="",
+    def doctor(self, plan, f, alive=False, dmod="", blocked=False, env=None, dmods=(), dstale=(), nojdk="",
                jdkver="", nosdk=""):
         (out, rc) = plan
         return P.doctor(out, rc, alive, "http://127.0.0.1:8800/" if alive or blocked else "", f, dmod, blocked, "막혔다",
-                        unbaked, env or {"HOME": self.tmp.name}, dmods, dstale, nojdk, jdkver, nosdk)
+                        env or {"HOME": self.tmp.name}, dmods, dstale, nojdk, jdkver, nosdk)
 
     def test_리소스가_낡은_데몬이면_다시_뜨라고_묻는다(self):
         plan, f = self.ready_plan()
@@ -666,8 +666,7 @@ class Doctor(Case):
         self.assertEqual((out["tell"], "ask" in out, "then" in out), (P.runtime_tell({"jdk": "/nope"}), False, False))
 
     def test_저장소를_못_찾은_이유가_java_보다_먼저다(self):
-        out, _ = P.doctor({"ok": False, "error": "gradlew not found"}, 2, False, "", "/x/A.kt", "", False, "", False,
-                          {"HOME": self.tmp.name}, nojdk="/nope")
+        out, _ = P.doctor({"ok": False, "error": "gradlew not found"}, 2, False, "", "/x/A.kt", "", False, "", {"HOME": self.tmp.name}, nojdk="/nope")
         self.assertNotIn("jdk", out["missing"])
         self.assertNotIn("tell", out)
 
@@ -740,8 +739,7 @@ class Doctor(Case):
         self.assertEqual(out["missing"], ["network"])
 
     def test_저장소를_못_찾은_이유가_SDK_보다_먼저다(self):
-        out, _ = P.doctor({"ok": False, "error": "gradlew not found"}, 2, False, "", "/x/A.kt", "", False, "", False,
-                          {"HOME": self.tmp.name}, nosdk="/sdk")
+        out, _ = P.doctor({"ok": False, "error": "gradlew not found"}, 2, False, "", "/x/A.kt", "", False, "", {"HOME": self.tmp.name}, nosdk="/sdk")
         self.assertNotIn("sdk", out["missing"])
 
     def test_start_가_SDK_로_멈출_때(self):
@@ -801,22 +799,12 @@ class Doctor(Case):
         out, _ = self.doctor(plan, f, env={"HOME": self.tmp.name, "CODEX_SANDBOX_NETWORK_DISABLED": "1"})
         self.assertTrue(out["sandbox"]["restartNeeded"])
 
-    def test_판올림_뒤_샌드박스의_start_는_권한_상승(self):
-        plan, f = self.ready_plan()
-        out, _ = self.doctor(plan, f, unbaked=True, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
-        self.assertTrue(out["startNeedsEscalation"])
-
-    # NFR-17. 판올림하면 새 체크아웃에는 데몬이 없고 실행 파일도 안 구워졌다 — show 가 스스로 띄우거나(아래 8c),
-    # 샌드박스라 권한 상승이 들면 show(1) 다음 next 하나(2)가 첫 프리뷰를 내야 한다.
+    # NFR-17. 판올림하면 새 설치에는 데몬이 없다 — show 가 스스로 띄워(아래 8c) 첫 프리뷰를 내야 한다.
     # doctor·setup·warmup 을 거치거나 start 뒤에 show 를 또 쳐야 하면 3회가 된다.
     def test_판올림_뒤에도_첫_프리뷰는_두_번(self):
         plan, f = self.ready_plan()
-        out, rc = self.doctor(plan, f, unbaked=True, env={"HOME": self.tmp.name})
+        out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
         self.assertEqual((rc, out["missing"], out["next"]), (1, ["daemon"], "prevue show " + f))
-        self.assertNotIn("then", out)
-        out, rc = self.doctor(plan, f, unbaked=True, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
-        self.assertEqual((rc, out["missing"], out["startNeedsEscalation"]), (1, ["daemon"], True))
-        self.assertRegex(out["next"], r"^prevue start .* --show " + re.escape(f) + "$")
         self.assertNotIn("then", out)
 
     def test_고를_것이_남으면_2(self):
@@ -867,7 +855,7 @@ class Doctor(Case):
 
     def test_툴체인만_없으면_구성_요소만_묻는다(self):
         plan, f = self.ready_plan()
-        out, rc = P.doctor(dict(plan[0], toolchain=False), plan[1], False, "", f, "", False, "", False, {"HOME": self.tmp.name})
+        out, rc = P.doctor(dict(plan[0], toolchain=False), plan[1], False, "", f, "", False, "", {"HOME": self.tmp.name})
         self.assertEqual(out["missing"], ["toolchain", "daemon"])
         self.assertEqual(out["ask"], P.say("toolchain") + " " + P.say("proceed"))
         self.assertNotIn("build settings", out["ask"])
@@ -947,10 +935,10 @@ class Doctor(Case):
                 self.assertRegex(src, r'"%s"|ask/%s\.txt' % (re.escape(name), re.escape(name)))
 
     # NFR-17 · 8c. 덤프는 있는데 데몬만 없으면 show 가 next 의 start 를 스스로 쳐 첫 프리뷰가 한 번이다.
-    # 승인이나 사람의 답이 드는 것(툴체인 · 덤프 · 고를 것 · 샌드박스 권한 상승)이 남으면 띄우지 않고 doctor 로 보낸다.
+    # 승인이나 사람의 답이 드는 것(툴체인 · 덤프 · 고를 것)이 남으면 띄우지 않고 doctor 로 보낸다.
     def test_데몬만_없으면_show_가_스스로_띄운다(self):
         plan, f = self.ready_plan()
-        out, _ = self.doctor(plan, f, unbaked=True)
+        out, _ = self.doctor(plan, f)
         self.assertEqual(P.autostart(out), ["--classpath", out["classpath"]])
         self.assertEqual(out["next"], "prevue show " + f)
 
@@ -961,8 +949,6 @@ class Doctor(Case):
         out, _ = self.doctor(r.plan(":app", f, toolchain=False), f)
         self.assertIsNone(P.autostart(out))
         plan, f = self.ready_plan()
-        out, _ = self.doctor(plan, f, unbaked=True, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
-        self.assertIsNone(P.autostart(out))
         out, _ = self.doctor(plan, f, blocked=True)
         self.assertIsNone(P.autostart(out))
 

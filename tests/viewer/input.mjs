@@ -30,7 +30,7 @@ const push = (screen, focus) => {
 };
 const sendState = stream => stream.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
 const json = (response, value) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
-const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'plugin/viewer'), async (path, request, response) => {
+const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'build/plugin/viewer'), async (path, request, response) => {
   switch (path) {
     case '/events':
       if (!online) { response.writeHead(204).end(); break; }

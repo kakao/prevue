@@ -26,7 +26,7 @@ function run(root, runner = RUN) {
 test('원본만 훑고 번들과 개발 출력은 뺀다', () => {
   const kept = ['src/clients/viewer/a.css', 'src/clients/viewer/a.ts', 'src/clients/viewer/a.tsx', 'src/clients/viewer/static/a.js', 'src/clients/viewer/static/a.html', 'src/clients/viewer/.storybook/head.html'];
   const root = tree(Object.fromEntries([...kept, 'src/clients/viewer/node_modules/a.ts', 'src/clients/viewer/storybook-static/a.js', 'src/clients/viewer/a.d.ts',
-    'src/clients/viewer/build.mjs', 'plugin/viewer/js/viewer.js', 'plugin/viewer/js/resize-scene.js', 'plugin/viewer/tokens.css'].map(p => [p, ''])));
+    'src/clients/viewer/build.mjs', 'build/plugin/viewer/js/viewer.js', 'build/plugin/viewer/js/resize-scene.js', 'build/plugin/viewer/tokens.css'].map(p => [p, ''])));
   assert.deepEqual(sources(path.join(root, 'src/clients/viewer')).map(f => path.relative(root, f)).sort(), kept.sort());
 });
 

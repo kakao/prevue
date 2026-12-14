@@ -51,8 +51,8 @@ jobs:
         working-directory: src/clients/viewer
         run: npm ci --no-audit --no-fund
 
-      - name: Check viewer generated files and contract types
-        run: sh tools/gen-viewer.sh --check
+      - name: Bake the viewer
+        run: sh tools/gen-viewer.sh
 
       - name: Check viewer types and the Storybook build
         working-directory: src/clients/viewer
@@ -91,6 +91,10 @@ jobs:
         run: |
           set -eu
           sh tools/ci-retry.sh sh tools/lint.sh --base "origin/$BASE_REF"
+
+      - name: Check that plugin/ is what the source bakes
+        if: ${{ github.base_ref == 'main' || github.event_name == 'workflow_dispatch' }}
+        run: sh tools/bake-plugin.sh --check
 
       # Only on success: a half-filled cache would stay under this key until the build files change.
       - name: Save the Gradle home cache

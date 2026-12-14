@@ -2,9 +2,12 @@
 # 종료 코드: 0 성공 · 1 렌더/컴파일 실패(ok=false) · 2 사용법 · 3 데몬에 닿지 못함 (FR-13)
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SERVER="$ROOT/../src/server"
+SOURCE=""; [ -d "$ROOT/../src/server" ] && SOURCE="$(cd "$ROOT/.." && pwd)"
+DIST="${SOURCE:+$SOURCE/build/plugin}"; DIST="${DIST:-$ROOT}"
+export PREVUE_DIST="$DIST"
+DUMP_INIT="$DIST/toolchain/dump-classpath.init.gradle.kts"; [ -n "$SOURCE" ] && DUMP_INIT="$SOURCE/src/server/gradle/dump-classpath.init.gradle.kts"
 # 클래스패스와 툴체인 경로는 Gradle이 써 준다 — 여기서 버전이나 경로를 다시 적지 않는다.
-ENV_FILE="$SERVER/daemon/build/prevue-env"
+ENV_FILE="$DIST/server/prevue-env"
 # 로그와 pid 는 플러그인 밖에 둔다. 플러그인 경로에는 버전이 박혀 있어, 안에 두면 판올림한 순간
 # 떠 있는 데몬의 흔적을 잃는다 — prevue log 도 못 찾고, 어느 데몬이 살아 있는지도 모르게 된다.
 DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
@@ -256,24 +259,17 @@ gradle_jdk_of() {  # <repo> -> "<경로>\t<출처>"
   printf '%s\t%s' "" "none"
 }
 
-# 이 플러그인 버전이 쓰는 렌더러·컴파일러가 공유 툴체인에 이미 있는가. 버전은 빌드와 같은 카탈로그에서 읽는다.
-# Metro(컴파일러 플러그인)는 공유 툴체인이 아니라 Gradle 캐시에만 있다 — 없으면 start 의 오프라인 굽기가 실패하므로 doctor 가 여기서 미리 가린다.
-shared_toolchain() {
-  local kv lv mv
-  kv="$(sed -n 's/^kotlin *= *"\([^"]*\)".*/\1/p' "$SERVER/gradle/libs.versions.toml" | head -1)"
-  lv="$(sed -n 's/^layoutlib-data *= *"\([^"]*\)".*/\1/p' "$SERVER/gradle/libs.versions.toml" | head -1)"
-  mv="$(sed -n 's/^metro *= *"\([^"]*\)".*/\1/p' "$SERVER/gradle/libs.versions.toml" | head -1)"
-  [ -n "$kv" ] && [ -n "$lv" ] && [ -n "$mv" ] && [ -d "$HOME/.prevue/toolchain/compiler-$kv" ] && [ -d "$HOME/.prevue/toolchain/layoutlib-$lv" ] \
-    && [ -d "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/dev.zacsweers.metro/compiler/$mv" ]
+bake_source() {
+  GRADLE_FLAGS="$*" sh "$SOURCE/tools/bake-plugin.sh" "$DIST" >&2
 }
 
-bake_toolchain() {
-  (cd "$SERVER" && ./gradlew installPrevue -q -Pkotlin.compiler.execution.strategy=in-process "$@")
+sync_toolchain() {
+  (cd "$DIST/toolchain" && ./gradlew -q syncToolchain "$@")
 }
 
-bake_offline() {
+sync_offline() {
   local out rc=0
-  out="$(bake_toolchain --offline 2>&1)" || rc=$?
+  out="$(sync_toolchain --offline 2>&1)" || rc=$?
   printf '%s\n' "$out" >&2
   [ "$rc" = 0 ] && return 0
   printf '%s' "$out" | grep -qE 'available for offline mode|could not resolve plugin artifact' && return 2
@@ -494,7 +490,7 @@ raw = sys.stdin.read()
 try: d = json.loads(raw)
 except ValueError: sys.stdout.write(raw); sys.exit(0)
 if d.get("missing") == ["daemon"]:
-    d = {k: d[k] for k in ("ok", "missing", "next", "nextCall", "startNeedsEscalation", "viewer") if k in d}
+    d = {k: d[k] for k in ("ok", "missing", "next", "nextCall", "viewer") if k in d}
 if "preparing" in (d.get("missing") or []) and set(d["missing"]) <= {"preparing", "daemon"}:
     d["outcome"] = "Preparing"
 print(json.dumps(d, ensure_ascii=False))
@@ -546,8 +542,7 @@ plan_json() {
   else
     module="$(python3 "$PLAN_PY" module "$repo" "$file" plan)" || { echo "$module"; return 2; }
   fi
-  # build/ 가 비어도 받아 둔 렌더러·컴파일러가 있으면 있는 것이다 — 이 버전의 jar 는 start 가 굽는다(판올림 뒤 한 번, 승인 없음).
-  baked || shared_toolchain || toolchain=false
+  baked || toolchain=false
   python3 "$PLAN_PY" plan "$repo" "$module" "$file" "$toolchain" \
     "$(gradle_jdk_pick "$repo" "$(module_dir "$repo" "$module")")" "$HOME/.prevue/projects"
 }
@@ -566,9 +561,8 @@ doctor_json() {  # <파일>
       blocked=true; viewer="$(viewer_at "$seat")"
     fi
   fi
-  local unbaked=false; baked || unbaked=true
   local nojdk="" nosdk=""; have_java || nojdk="$JDK"; have_sdk || nosdk="$SDK"
-  python3 "$PLAN_PY" doctor "$plan" "$rc" "$alive" "$viewer" "$file" "$dst" "$blocked" "$NET_BLOCKED_MSG" "$unbaked" "$nojdk" "$JDK_FOUND" "$nosdk" "$JDK_FROM" \
+  python3 "$PLAN_PY" doctor "$plan" "$rc" "$alive" "$viewer" "$file" "$dst" "$blocked" "$NET_BLOCKED_MSG" "$nojdk" "$JDK_FOUND" "$nosdk" "$JDK_FROM" \
     "${key:+$HOME/.prevue/projects/$key}"
 }
 
@@ -775,16 +769,20 @@ case "$cmd" in
     export JAVA_HOME="$JDK"
     AGAIN=(setup); [ "$OFFLINE" = 1 ] && AGAIN+=(--offline)
     in_background setup "$SETUP_RECORD" "$HOME/.prevue/setup-background.log" "$HOME/.prevue/setup-runs.jsonl" "" "${AGAIN[@]}"
+    if [ -n "$SOURCE" ]; then
+      FLAGS=""; [ "$OFFLINE" = 1 ] && FLAGS=--offline
+      bake_source $FLAGS || { echo '{"ok":false,"error":"Couldn'"'"'t build this checkout'"'"'s executable — the cause is in the output above"}'; exit 1; }
+    fi
     BAKE_RC=0
     if [ "$OFFLINE" = 1 ]; then
-      bake_offline || BAKE_RC=$?
+      sync_offline || BAKE_RC=$?
       if [ "$BAKE_RC" = 2 ]; then
         echo '{"ok":false,"missing":["toolchain"],"error":"Cannot build from the downloaded components — they need to be downloaded again","nextCall":{"tool":"setup","arguments":{"background":true}}}' | python3 "$PLAN_PY" runnable; exit 1
       fi
     else
-      bake_toolchain >&2 || BAKE_RC=$?
+      sync_toolchain >&2 || BAKE_RC=$?
     fi
-    [ "$BAKE_RC" = 0 ] || { echo '{"ok":false,"error":"The toolchain build failed — the cause is in the Gradle output above"}'; exit 1; }
+    [ "$BAKE_RC" = 0 ] || { echo '{"ok":false,"error":"The toolchain download failed — the cause is in the Gradle output above"}'; exit 1; }
     baked || { echo "{\"ok\":false,\"error\":\"The build finished but $ENV_FILE or the toolchain it points to is missing\"}"; exit 1; }
     echo "{\"ok\":true,\"toolchain\":true,\"alreadyHad\":$HAD}"
     ;;
@@ -859,7 +857,7 @@ case "$cmd" in
       # Gradle 의 stderr 를 붙잡아 둔다. 덤프 스크립트가 멈춘 이유가 거기 있는데,
       # 여태 JSON 에는 "모듈 이름과 변형을 확인해라"만 실어서 — 모듈도 변형도 맞는 실패에
       # 엉뚱한 곳을 보게 했다. 사람에게는 그대로 흘려 보내고, 요지 한 줄은 JSON 에도 싣는다.
-      (cd "$ROOTDIR" && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --init-script "$SERVER/gradle/dump-classpath.init.gradle.kts" \
+      (cd "$ROOTDIR" && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --init-script "$DUMP_INIT" \
         "${props[@]}" -Dprevue.timing="$timing" "${tasks[@]}" --no-configuration-cache \
         -Dorg.gradle.isolated-projects=false -q) 2>"$GRADLE_ERR" >&2 || rc=$?
       ms="$(python3 "$PLAN_PY" gradle-run "$timing" "$t0" "$(now_ms)" "$rc" "$RUNS" "$GRADLE_JDK" "$GRADLE_ERR" "$ROOTDIR" "$@" 2>/dev/null)"
@@ -978,20 +976,6 @@ case "$cmd" in
       --classpath) CP="$2"; ARGS+=("$1" "$2"); shift 2;;
       --show) SHOW="$2"; ARGS+=("$1" "$2"); shift 2;;
       *) ARGS+=("$1"); shift;; esac; done
-    # 판올림하면 플러그인 디렉터리가 새로 생겨 build/ 가 빈다. 받아 둔 툴체인으로 굽는 것은 승인이 없으니 여기서 한다 —
-    # doctor 가 build 로 에이전트를 보내면 스킬 읽기·setup·doctor 재확인으로 모델 호출이 셋 더 들었다(Codex 실측).
-    if ! baked && shared_toolchain; then
-      # 굽기는 Gradle 이라 ~/.gradle 에 쓴다 — 샌드박스 안이면 이번 한 번만 권한 상승으로 다시 치게 한다.
-      if [ "${CODEX_SANDBOX:-}" = seatbelt ]; then
-        echo '{"ok":false,"needsEscalation":true,"error":"The first start after an update calls Gradle to build the executable — run the same command again outside the sandbox (escalated), just this once"}'
-        exit 1
-      fi
-      require_java
-      echo "prevue: building this version's executable from the downloaded components (once after an update)" >&2
-      export JAVA_HOME="$JDK"
-      BAKE_RC=0; bake_offline || BAKE_RC=$?
-      [ "$BAKE_RC" = 1 ] && { echo "{\"ok\":false,\"error\":\"Couldn't build this version's executable — the cause is in the Gradle output above\"}"; exit 1; }
-    fi
     baked || { echo "{\"ok\":false,\"missing\":[\"toolchain\"],\"error\":\"No toolchain — prevue setup\",\"nextCall\":{\"tool\":\"setup\",\"arguments\":{\"background\":true}}}" | python3 "$PLAN_PY" runnable; exit 3; }
     . "$ENV_FILE"
 

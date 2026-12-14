@@ -5,7 +5,7 @@
 Claude Code · Codex 의 플러그인 캐시와 agy 의 플러그인 폴더에 깔린 판마다의 prevue-env 가 가리키는 것, 떠 있는 프로세스(데몬)의 명령줄 클래스패스에 든 것이다.
 0.22.1 이하 판은 prevue-env 가 가리키는 사본이 없어도 있다고 보고 없는 jar 로 JVM 을 띄워 죽으므로, 깔린 판의 것은 꺼져 있어도 남긴다.
 Claude Code 가 .orphaned_at 을 남긴 옛 판 폴더는 깔린 판이 아니라 세지 않는다 — 세면 그 사본이 영영 남는다.
-prevue-env 자리는 판마다 다르다(build/ · plugin/build/ · daemon/daemon/build/). ps 를 못 치면(Codex 샌드박스) 떠 있는 것을
+prevue-env 자리는 판마다 다르다(server/ · build/ · plugin/build/ · daemon/daemon/build/). ps 를 못 치면(Codex 샌드박스) 떠 있는 것을
 모르므로 지워도 된다고 하지 않는다. macOS 기본 python3(3.9)에서 돈다.
 """
 
@@ -15,7 +15,7 @@ import re
 import subprocess
 
 LIB = re.compile(r"^lib-[0-9a-f]+$")
-ENV_SPOTS = ("daemon/daemon/build/prevue-env", "plugin/build/prevue-env", "build/prevue-env")
+ENV_SPOTS = ("server/prevue-env", "daemon/daemon/build/prevue-env", "plugin/build/prevue-env", "build/prevue-env")
 # 외부: Claude Code 는 판올림하면 옛 판 폴더에 이 파일을 남기고 나중에 지운다 — 깔린 판이 아니다.
 ORPHANED = ".orphaned_at"
 ENV_LIB = re.compile(r'^PREVUE_LIB="(.*)"\s*$', re.M)

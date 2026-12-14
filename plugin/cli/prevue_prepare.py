@@ -17,6 +17,10 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
+def viewer_dir():
+    return Path(os.environ.get("PREVUE_DIST") or ROOT) / "viewer"
+
 # 준비 서버가 server.json 을 쓰기까지 기다리는 시한 — 판올림 직후 첫 실행은 2초를 넘긴 적이 있다. 테스트가 환경 변수로 줄인다.
 SERVER_WAIT = float(os.environ.get("PREVUE_PREPARATION_WAIT") or 10)
 
@@ -26,7 +30,7 @@ SERVER_WAIT = float(os.environ.get("PREVUE_PREPARATION_WAIT") or 10)
 @functools.cache
 def dictionary():
     try:
-        return json.loads((ROOT / "viewer/strings/en.json").read_text(encoding="utf-8"))
+        return json.loads((viewer_dir() / "strings/en.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -84,7 +88,7 @@ def serve(directory):
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=str(ROOT / "viewer"), **kwargs)
+            super().__init__(*args, directory=str(viewer_dir()), **kwargs)
 
         def log_message(self, *_):
             pass
@@ -116,8 +120,8 @@ def serve(directory):
                 self.end_headers()
                 self.wfile.write(payload)
             elif path == "/" or path == "/prepare.html" or path in ("/tokens.css", "/preparation.css", "/js/strings.js", "/js/messages.js", "/js/react.js", "/js/motion.js") or path.startswith(("/js/preparation", "/strings/", "/fonts/")):
-                requested = (ROOT / "viewer" / path.lstrip("/")).resolve()
-                if not requested.is_relative_to(ROOT / "viewer"):
+                requested = (viewer_dir() / path.lstrip("/")).resolve()
+                if not requested.is_relative_to(viewer_dir().resolve()):
                     self.send_error(404)
                     return
                 if path == "/":

@@ -66,8 +66,8 @@ const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ ok: true }));
   } else {
-    const file = resolve(root, 'plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
-    if (!file.startsWith(join(root, 'plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
+    const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
+    if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
     try {
       const body = await readFile(file);
       response.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' })[extname(file)] || 'application/octet-stream');
