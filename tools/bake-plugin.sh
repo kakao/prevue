@@ -25,7 +25,14 @@ case "${1:-}" in
     bake "$TMP"
     FAIL=0
     for part in server toolchain viewer; do
-      diff -r -x .gradle -x build "$TMP/$part" "$WANT/$part" || FAIL=1
+      diff -rq -x .gradle -x build -x '*.jar' "$TMP/$part" "$WANT/$part" || FAIL=1
+      for jar in $(cd "$TMP/$part" && find . -name '*.jar'); do
+        [ -f "$WANT/$part/$jar" ] || { echo "Only in $TMP/$part: $jar"; FAIL=1; continue; }
+        python3 "$ROOT/tools/jar-entries.py" "$TMP/$part/$jar" "$WANT/$part/$jar" || { echo "$part/$jar 의 항목이 다르다"; FAIL=1; }
+      done
+      for jar in $(cd "$WANT/$part" && find . -name '*.jar' -not -path './.gradle/*' -not -path './build/*'); do
+        [ -f "$TMP/$part/$jar" ] || { echo "Only in $WANT/$part: $jar"; FAIL=1; }
+      done
     done
     [ "$FAIL" = 0 ] || { echo "구운 플러그인($WANT)이 소스에서 구운 것과 다르다 — sh tools/bake-plugin.sh plugin" >&2; exit 1; }
     echo "구운 플러그인($WANT)이 소스에서 구운 것과 같다"
