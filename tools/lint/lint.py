@@ -389,7 +389,7 @@ def changed_lines(base):
 SCRIPT_PATHS = ("plugin/bin", "plugin/cli")
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
-VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/")
+VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
 
 
 def script_file(path):
@@ -406,11 +406,11 @@ def kotlin_file(path):
 
 
 def touched_files(base):
-    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH, "plugin/viewer")
+    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH)
     out = set()
-    for ln in git("diff", "-M", "-C", "-C", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
+    for ln in git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
         parts = ln.split("\t")
-        if parts[0] in ("A", "M", "T") or parts[0].startswith(("R", "C")) and parts[0] not in ("R100", "C100"):
+        if parts[0] in ("A", "M", "T") or parts[0].startswith("R") and parts[0] != "R100":
             out.add(parts[-1])
     out.update(git("ls-files", "--others", "--exclude-standard", "--", *pathspecs).splitlines())
     return sorted(p for p in out if os.path.exists(p) and (kotlin_file(p) or viewer_file(p)))

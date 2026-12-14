@@ -139,7 +139,7 @@ class Touched(unittest.TestCase):
         self.write(KT, "val a = 1\n")
         self.assertEqual(lint.touched_files(self.base), sorted([KT, "src/clients/viewer/src/edited.ts", "src/clients/viewer/src/trimmed.ts"]))
 
-    def test_옛_자리에서_옮긴_파일과_그대로_베낀_파일은_뺀다(self):
+    def test_옛_자리에서_옮긴_파일과_손으로_쓴_자원은_뺀다(self):
         self.write("viewer-src/src/old.ts", "export const a = 1;\n")
         self.write("plugin/viewer/tokens.css", ":root { --a: 1px; }\n")
         self.git("add", "-A")
