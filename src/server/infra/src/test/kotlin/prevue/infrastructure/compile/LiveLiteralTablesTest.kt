@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
-import prevue.application.port.LiteralSite
+import prevue.application.domain.model.LiteralSite
 
 class LiveLiteralTablesTest {
     private val dir: File = Files.createTempDirectory("prevue-ll").toFile()

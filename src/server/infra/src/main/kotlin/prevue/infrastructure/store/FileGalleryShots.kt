@@ -3,7 +3,7 @@ package prevue.infrastructure.store
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -16,10 +16,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import prevue.application.port.GalleryShots
-import prevue.application.port.GalleryShots.Kept
-import prevue.application.port.GalleryShots.Shot
-import prevue.application.port.PrevueDispatchers
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.GalleryShot
+import prevue.application.domain.model.KeptGallery
+import prevue.application.lang.PrevueDispatchers
+import prevue.application.domain.model.RenderOutput
 import prevue.infrastructure.json.Json
 
 public class FileGalleryShots(
@@ -28,13 +28,13 @@ public class FileGalleryShots(
     private val maxBytes: Long = galleryMaxMb(System.getenv("PREVUE_GALLERY_MAX_MB")) * 1024 * 1024,
     private val clock: Clock,
 ) : GalleryShots {
-    private class Entry(val path: String, val sheets: Int, val shots: Map<Int, Shot>, val failedAt: Map<Int, Long>)
+    private class Entry(val path: String, val sheets: Int, val shots: Map<Int, GalleryShot>, val failedAt: Map<Int, Long>)
 
     private val lock = Mutex()
     private val loaded = lazy { MutableStateFlow(load()) }
     private val entries: Map<String, Entry> get() = loaded.value.value
 
-    override suspend fun keep(file: File, sheets: Int, index: Int, out: RenderOutput): Shot = withContext(dispatchers.io) {
+    override suspend fun keep(file: File, sheets: Int, index: Int, out: RenderOutput): GalleryShot = withContext(dispatchers.io) {
         val image = out.image?.takeIf { out.ok } ?: throw IOException("${out.preview.previewId} 그림이 없다")
         val key = keyOf(file)
         lock.withLock {
@@ -42,7 +42,7 @@ public class FileGalleryShots(
             val tmp = Files.createTempFile(dir.toPath(), ".$index-", ".png.tmp").toFile()
             val (w, h) = try { shrink(image, out.width, out.height, tmp) } catch (e: IOException) { tmp.delete(); throw e }
             Files.move(tmp.toPath(), File(dir, "$index.png").toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            val shot = Shot("$key-$index", index, out.preview.functionName, out.preview.paramLabel, w, h, clock.nowMs())
+            val shot = GalleryShot("$key-$index", index, out.preview.functionName, out.preview.paramLabel, w, h, clock.nowMs())
             val prev = sameShape(key, sheets)
             record(key, dir, Entry(file.path, sheets, prev?.shots.orEmpty() + (index to shot), prev?.failedAt.orEmpty() - index))
             prune(key)
@@ -65,11 +65,11 @@ public class FileGalleryShots(
         }
     }
 
-    override fun kept(file: File): Kept? {
+    override fun kept(file: File): KeptGallery? {
         val key = keyOf(file)
         val e = entries[key] ?: return null
         val shots = e.shots.values.filter { File(File(root, key), "${it.index}.png").isFile }.sortedBy { it.index }
-        return Kept(e.sheets, shots, e.failedAt)
+        return KeptGallery(e.sheets, shots, e.failedAt)
     }
 
     override fun image(id: String): File? {
@@ -148,7 +148,7 @@ public class FileGalleryShots(
         val m = Json.parse(File(dir, META).readText()) as Map<*, *>
         val shots = (m["shots"] as List<*>).map { it as Map<*, *> }.map {
             val i = (it["i"] as Number).toInt()
-            Shot("${dir.name}-$i", i, it["name"] as String, it["variant"] as String?, (it["w"] as Number).toInt(), (it["h"] as Number).toInt(),
+            GalleryShot("${dir.name}-$i", i, it["name"] as String, it["variant"] as String?, (it["w"] as Number).toInt(), (it["h"] as Number).toInt(),
                 (it["at"] as Number).toLong())
         }.filter { File(dir, "${it.index}.png").isFile }
         val failed = (m["failed"] as List<*>?).orEmpty().map { it as Map<*, *> }

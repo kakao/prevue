@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 import prevue.daemon.fake.realDispatchers
 
 class ProjectFilesTest {

@@ -12,9 +12,9 @@ import prevue.application.domain.model.phrase
 import prevue.application.domain.rule.ExternalPolicy
 import prevue.application.domain.rule.ExternalPolicy.Plan
 import prevue.application.domain.rule.StaleReasons
-import prevue.application.port.BuildChange
+import prevue.application.domain.model.BuildChange
 import prevue.application.port.Compiler
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import prevue.application.port.GalleryShots
 
 @SingleIn(AppScope::class)

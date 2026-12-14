@@ -2,7 +2,6 @@ package prevue.application.domain.model
 
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
-import prevue.application.port.FailureKind
 
 data class Board(
     val file: File,

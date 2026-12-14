@@ -1,6 +1,6 @@
 package prevue.application.domain.rule
 
-import prevue.application.port.LiteralSite
+import prevue.application.domain.model.LiteralSite
 
 private typealias Change = Pair<KotlinLiterals.Token, KotlinLiterals.Token>
 

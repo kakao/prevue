@@ -16,10 +16,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.Closer
-import prevue.application.port.PrevueDispatchers
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.PrevueDispatchers
+import prevue.application.lang.MonotonicClock
 
-/** 데몬 하나의 작업·입구·자원을 소유하고 모든 종료 요청을 한 정리 경로로 모은다. */
 class PrevueDaemon(
     private val idleTimeoutMs: Long = 0,
     private val idleCheckMs: Long = 60_000,

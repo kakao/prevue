@@ -3,9 +3,9 @@ package prevue.application.domain.rule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.port.ResourceEntry
-import prevue.application.port.ResourceKey
-import prevue.application.port.ResourceLookup
+import prevue.application.domain.model.ResourceEntry
+import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.ResourceLookup
 import prevue.application.domain.rule.ResourcePolicy.Plan
 
 class ResourcePolicyTest {

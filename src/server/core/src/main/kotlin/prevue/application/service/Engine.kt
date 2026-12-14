@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.domain.model.LiveLook
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -20,12 +21,11 @@ import kotlinx.coroutines.withContext
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.EngineLog
-import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
-import prevue.application.port.MonotonicClock
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.MonotonicClock
+import prevue.application.lang.PrevueDispatchers
 import prevue.application.port.PreviewRenderer
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.LiveFrame
 import prevue.application.domain.model.SettledShot
@@ -136,7 +136,7 @@ class Engine(
     suspend fun ensure(p: PreviewSpec, interactive: Boolean): RenderOutput? = call { drewOnce = true; loop.ensure(p, interactive) }
     suspend fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = call { loop.resize(next, widthDp, heightDp) }
     suspend fun changed(): Boolean = call { loop.changed }
-    suspend fun look(semantics: Boolean = false): LiveSession.Look = call { loop.look(semantics) }
+    suspend fun look(semantics: Boolean = false): LiveLook = call { loop.look(semantics) }
     suspend fun touch(type: String, x: Int, y: Int): Long = call { loop.touch(type, x, y) }
     suspend fun type(text: String): Pair<Long, String?> = call { loop.type(text) }
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> = call { loop.wheel(x, y, dx, dy) }

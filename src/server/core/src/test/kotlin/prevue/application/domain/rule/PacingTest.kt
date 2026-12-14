@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.port.Frame
+import prevue.application.domain.model.Frame
 
 class PacingTest {
     private val still = Frame(false, false, null, 1, 0, 0)

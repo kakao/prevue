@@ -1,11 +1,12 @@
 package prevue.infrastructure.controller.http.mapper
-import prevue.application.domain.rule.Thumbnails
+
+import prevue.application.service.thumbnail
 import prevue.infrastructure.controller.http.artifactUrl
 
 import prevue.application.domain.model.BoardView
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.CardView
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 
 internal fun BoardView.toJson(): Map<String, Any?> = mapOf(
     "file" to file.absolutePath, "focus" to focus, "gen" to gen, "cards" to cards.map { it.toJson() },
@@ -17,7 +18,7 @@ internal fun CardView.toJson(): Map<String, Any?> = mapOf(
     "paramIndex" to paramIndex, "paramCount" to paramCount, "paramLabel" to paramLabel,
     "ok" to ok, "failure" to failure?.name, "message" to message?.text,
     "width" to width, "height" to height, "imageUrl" to artifactUrl(image, artifactRevision), "treeUrl" to artifactUrl(tree, artifactRevision),
-    "image" to image?.absolutePath, "thumb" to Thumbnails.of(image, width ?: 0)?.absolutePath, "tree" to tree?.absolutePath,
+    "image" to image?.absolutePath, "thumb" to thumbnail?.absolutePath, "tree" to tree?.absolutePath,
     "taskMs" to taskMs, "renderMs" to renderMs, "phases" to phases?.toSortedMap(), "changed" to changed,
 )
 

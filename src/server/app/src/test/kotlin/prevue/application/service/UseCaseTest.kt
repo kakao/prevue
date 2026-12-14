@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.port.BuildChange
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ScreenSize

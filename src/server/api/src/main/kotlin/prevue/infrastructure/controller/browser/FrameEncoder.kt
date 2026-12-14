@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream

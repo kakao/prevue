@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.http
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import prevue.application.domain.model.PhraseException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -16,7 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 internal class Server(
     private val monotonic: MonotonicClock,

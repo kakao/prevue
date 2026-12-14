@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test
 import prevue.application.domain.model.ExternalResult
 import prevue.application.domain.model.WaitResult
 import prevue.application.domain.rule.buildPending
-import prevue.application.port.BuildChange
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.FailureKind
 import prevue.daemon.fake.FakeClock
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled

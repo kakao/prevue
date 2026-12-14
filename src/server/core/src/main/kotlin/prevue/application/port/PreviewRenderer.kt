@@ -1,9 +1,7 @@
 package prevue.application.port
 
+import prevue.application.domain.model.RenderOutput
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.PreviewSpec
 
 interface PreviewRenderer {
@@ -32,28 +30,3 @@ interface PreviewRenderer {
     val outMaxBytes: Long
     val touchModeError: String?
 }
-
-enum class FailureKind {
-    COMPILE, NOT_FOUND, DI, ANDROID_VIEW, TIMEOUT, EXCEPTION,
-    LINKAGE,
-}
-
-data class RenderOutput(
-    val ok: Boolean,
-    val preview: PreviewSpec,
-    val image: File?,
-    val tree: File?,
-    val width: Int,
-    val height: Int,
-    val taskMs: Long,
-    val renderMs: Long,
-    val status: String,
-    val failure: FailureKind?,
-    val message: Phrase?,
-    val freshLoader: Boolean,
-    val warnings: List<String> = emptyList(),
-    val written: Deferred<Map<String, Long>> = CompletableDeferred(emptyMap()),
-    val phases: Map<String, Long> = emptyMap(),
-    val pixels: Long? = null,
-    val reopensToResize: Boolean = false,
-)

@@ -21,10 +21,10 @@ import prevue.application.domain.model.PreviewSpec
 import prevue.daemon.fake.FakePreviewRenderer
 import prevue.application.port.LiveSession
 import prevue.application.domain.rule.Scrolling
-import prevue.application.port.Frame
+import prevue.application.domain.model.Frame
 import prevue.application.domain.model.SettledShot
 import prevue.daemon.fake.dispatchersOn
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import prevue.application.port.EngineLog
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -1,6 +1,6 @@
 package prevue.application.domain.rule
 
-import prevue.application.port.Frame
+import prevue.application.domain.model.Frame
 
 class Pacing(private val startMs: Long) {
     private var frames = 0

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.PreviewSpec
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.RenderOutput
 import prevue.daemon.fake.realDispatchers
 
 class FileGalleryShotsTest {

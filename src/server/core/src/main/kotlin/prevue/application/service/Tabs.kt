@@ -1,5 +1,8 @@
 package prevue.application.service
 
+import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.CardView
+import prevue.application.domain.rule.Thumbnails
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -297,5 +300,8 @@ class Tabs @Inject internal constructor(
         return (named + listed).firstOrNull { f -> previews.inFile(f).any { it.fqn == fqn } }
     }
 }
+
+val CardView.thumbnail: File? get() = Thumbnails.of(image, width ?: 0)
+val RenderOutput.thumbnail: File? get() = Thumbnails.of(image, width)
 
 private const val WARM_SUFFIX = "-warm"

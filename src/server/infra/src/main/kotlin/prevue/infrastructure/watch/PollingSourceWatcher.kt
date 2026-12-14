@@ -1,7 +1,7 @@
 package prevue.infrastructure.watch
 
-import prevue.application.port.MonotonicClock
-import prevue.application.port.Clock
+import prevue.application.lang.MonotonicClock
+import prevue.application.lang.Clock
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import prevue.application.domain.model.isUnder
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.SourceChange
 import prevue.application.port.SourceWatcher
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 // 외부: macOS 의 WatchService 는 폴링 구현이고 감도가 초 단위다
 internal class PollingSourceWatcher(

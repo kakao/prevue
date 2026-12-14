@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -20,7 +20,7 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.phrase
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.RenderOutput
 
 @SingleIn(AppScope::class)
 @Inject

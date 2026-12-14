@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 import prevue.application.domain.model.SourceIndex
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.SourceFileRepository
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 internal class ProjectFiles(
     private val repoRoot: File, roots: List<File>, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
@@ -92,14 +92,12 @@ internal class ProjectFiles(
         return next
     }
 
-    /** 감시는 정규 경로로 알린다 — 루트가 심링크를 거쳐도(macOS `/tmp`) 걷기와 같은 상대 경로로 맞춘다. 걷기가 안 보는 곳은 뺀다. */
     private fun rel(f: File): String? {
         if (f.extension != "kt" && f.extension != "java") return null
         val r = f.canonicalPath.takeIf { it.startsWith(canonicalRoot) }?.removePrefix(canonicalRoot) ?: return null
         return r.takeIf { r.split('/').dropLast(1).none { it in SKIP } }
     }
 
-    /** 루트 상대로 낸다 — 절대경로로 내면 같은 접두가 5천 번 실려 색인이 배로 커진다. */
     override fun index(): SourceIndex? = ready()?.let { files ->
         SourceIndex(repoRoot.absolutePath, sourceRoots.map { it.removePrefix(repoRoot.absolutePath + "/") }, files)
     }

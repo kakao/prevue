@@ -14,7 +14,7 @@ import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SkipReason
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.TestGraph
 import prevue.daemon.fake.awaitBoardFilled

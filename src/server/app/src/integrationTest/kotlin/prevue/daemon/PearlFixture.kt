@@ -15,7 +15,7 @@ import prevue.application.domain.model.ViewNode
 import prevue.application.domain.rule.NodeTarget
 import prevue.infrastructure.json.Json
 import prevue.daemon.fake.realDispatchers
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 object PearlFixture {
     private val HOME = System.getProperty("user.home")

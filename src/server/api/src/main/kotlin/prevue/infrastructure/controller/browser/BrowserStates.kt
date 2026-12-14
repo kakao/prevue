@@ -13,7 +13,7 @@ import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.Verbatim
 import prevue.application.domain.model.phrase
 import prevue.application.domain.model.phraseOrNull
-import prevue.application.port.CompileResult
+import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.BoardFill
 import prevue.application.domain.model.BoardView
 import prevue.application.domain.model.CardView

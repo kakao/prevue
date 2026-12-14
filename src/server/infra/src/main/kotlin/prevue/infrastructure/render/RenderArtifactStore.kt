@@ -1,7 +1,7 @@
 package prevue.infrastructure.render
 
 import prevue.application.domain.rule.Thumbnails
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
@@ -20,7 +20,7 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 import prevue.infrastructure.json.Json
 
 internal fun pruneOut(dir: File, maxBytes: Long, keep: () -> Set<String>) {

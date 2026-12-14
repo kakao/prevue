@@ -4,9 +4,9 @@ import java.io.File
 import prevue.application.domain.model.ExternalResult
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.ShowResult
-import prevue.application.port.BuildNotice
-import prevue.application.port.CompileResult
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.BuildNotice
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.SourceChange
 
 internal object HotSwapLog {
     fun line(change: SourceChange, r: ReloadResult, files: List<File> = change.files): String? {

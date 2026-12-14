@@ -31,7 +31,7 @@ import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.realDispatchers
 import prevue.daemon.fake.dispatchersOn
 import prevue.daemon.fake.LaneSpy
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 import kotlinx.coroutines.CoroutineDispatcher
 
 @OptIn(ExperimentalCoroutinesApi::class)

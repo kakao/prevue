@@ -3,7 +3,7 @@ package prevue.daemon
 import java.io.File
 import java.lang.management.ManagementFactory
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"

@@ -6,7 +6,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 @SingleIn(AppScope::class)
 public class Relay @Inject internal constructor(parent: CoroutineScope, dispatchers: PrevueDispatchers) {

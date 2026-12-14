@@ -13,10 +13,10 @@ import org.junit.jupiter.api.Test
 import prevue.daemon.fake.FakeResourceValues
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
-import prevue.application.port.CompileResult
-import prevue.application.port.MonotonicClock
-import prevue.application.port.ResourceKey
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.CompileResult
+import prevue.application.lang.MonotonicClock
+import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.SourceChange
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleNode

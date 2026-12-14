@@ -28,7 +28,7 @@ import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 import prevue.infrastructure.watch.PollingSourceWatcher
 import prevue.application.domain.model.ModuleInfo
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.ModuleGraph
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.eventually
@@ -133,7 +133,7 @@ class BlankRenderIntegrationTest {
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub)
         val shared = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
         val own = runBlocking { engine.written(engine.show(spec, ownLoader = true)) }
-        val seen = { o: prevue.application.port.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
+        val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
         assertTrue(!shared.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(shared)}")
         assertEquals(FailureKind.EXCEPTION, own.failure, "새 로더 · ${seen(own)} · wait=$w")
         assertEquals(FailureKind.EXCEPTION, shared.failure, "공유 로더 · ${seen(shared)} · wait=$w")
@@ -218,7 +218,7 @@ class ShadowedOverloadRenderIntegrationTest {
         assertEquals(0, compiler.recompiled, "보정을 껐으면 다시 컴파일하지 않는다")
         runBlocking { engine.codeChanged() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub)
-        val seen = { o: prevue.application.port.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
+        val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
         val first = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
         val again = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
         assertTrue(!again.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(again)}")
@@ -327,6 +327,6 @@ class NoPreloadRenderIntegrationTest {
         const val SHADOWED = "shadowed"
         const val THROWN = "thrown"
 
-        fun report(o: prevue.application.port.RenderOutput) = Report(o.ok, o.failure, o.warnings, o.message?.text?.lineSequence()?.first())
+        fun report(o: prevue.application.domain.model.RenderOutput) = Report(o.ok, o.failure, o.warnings, o.message?.text?.lineSequence()?.first())
     }
 }

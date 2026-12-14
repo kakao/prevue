@@ -1,7 +1,7 @@
 package prevue.daemon.fake
 
 import prevue.infrastructure.bindings.SystemClocks
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
@@ -25,7 +25,7 @@ import prevue.application.domain.model.ModuleNode
 import prevue.application.port.BuildWatcher
 import prevue.application.port.SourceWatcher
 import prevue.application.port.ResourceValues
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import java.net.BindException
 import java.net.ServerSocket
 import prevue.infrastructure.bindings.EntryHooks

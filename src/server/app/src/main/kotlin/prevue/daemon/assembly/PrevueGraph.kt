@@ -15,7 +15,7 @@ import prevue.application.service.ResourcePatches
 import prevue.application.service.Status
 import prevue.application.service.Tabs
 import prevue.application.service.Watchers
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 @DependencyGraph(AppScope::class)
 internal interface PrevueGraph {

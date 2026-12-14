@@ -3,7 +3,7 @@ package prevue.application.domain.rule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.port.LiteralSite
+import prevue.application.domain.model.LiteralSite
 import prevue.application.domain.rule.LiteralPolicy.Plan
 
 class LiteralPolicyTest {

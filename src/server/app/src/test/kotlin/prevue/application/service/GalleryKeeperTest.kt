@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.rule.StaleReasons
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
 import prevue.daemon.fake.awaitUntil

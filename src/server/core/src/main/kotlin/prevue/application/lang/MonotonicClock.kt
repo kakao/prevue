@@ -1,4 +1,4 @@
-package prevue.application.port
+package prevue.application.lang
 
 fun interface MonotonicClock {
     fun nowNs(): Long

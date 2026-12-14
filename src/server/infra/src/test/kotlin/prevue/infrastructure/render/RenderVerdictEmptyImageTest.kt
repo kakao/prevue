@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.PreviewSpec
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import java.awt.Dimension
 import java.awt.image.BufferedImage
 import java.lang.reflect.Proxy

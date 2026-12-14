@@ -10,9 +10,9 @@ import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import prevue.application.port.CompileResult
-import prevue.application.port.MonotonicClock
-import prevue.application.port.ResourceKey
+import prevue.application.domain.model.CompileResult
+import prevue.application.lang.MonotonicClock
+import prevue.application.domain.model.ResourceKey
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.rule.ResourcePolicy

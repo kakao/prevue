@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn

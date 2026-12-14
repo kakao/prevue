@@ -1,7 +1,7 @@
 package prevue.infrastructure.render
 
 import prevue.application.domain.rule.Thumbnails
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
 import kotlinx.coroutines.CompletableDeferred
@@ -9,8 +9,8 @@ import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.Verbatim
 import prevue.application.domain.model.phrase
-import prevue.application.port.FailureKind
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.RenderOutput
 import prevue.infrastructure.dump.ClasspathSpec
 
 internal data class RenderTiming(

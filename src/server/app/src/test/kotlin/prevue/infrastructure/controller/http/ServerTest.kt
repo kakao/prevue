@@ -27,7 +27,7 @@ import kotlinx.coroutines.withTimeout
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.realDispatchers
 import prevue.daemon.fake.LaneSpy
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 class ServerTest {
     private val fx = Fixture()

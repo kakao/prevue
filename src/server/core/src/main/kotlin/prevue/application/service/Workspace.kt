@@ -22,8 +22,8 @@ import prevue.application.domain.model.StaleReason
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.isUnder
-import prevue.application.port.Clock
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.Clock
+import prevue.application.lang.MonotonicClock
 import prevue.application.port.WorkspaceStore
 
 class Workspace(

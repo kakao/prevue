@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
 import prevue.application.domain.model.Bitmap
-import prevue.application.port.Clock
-import prevue.application.port.Frame
+import prevue.application.lang.Clock
+import prevue.application.domain.model.Frame
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitState
 import prevue.daemon.fake.awaitUntil
@@ -159,7 +159,7 @@ class ContractTest {
         fx.compiler.ok = true
         post("/reload", mapOf("files" to listOf(f))); ws.awaitBoardFilled()
 
-        val built = prevue.application.port.BuildChange(own = listOf(File(fx.root, "app/build/classes")), outputsExist = true)
+        val built = prevue.application.domain.model.BuildChange(own = listOf(File(fx.root, "app/build/classes")), outputsExist = true)
         runBlocking { uc.externalBuilds.applyBuild(built, done = false) }
         check("wait.build-pending", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 50)))
         runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
@@ -226,7 +226,6 @@ class ContractTest {
         eventually { (get("/project-files.json").second as Map<*, *>).isNotEmpty() }
         return get("/project-files.json")
     }
-
 
     private fun compare(name: String, code: Int, body: Any?): List<String> {
         val actual = mapOf("status" to code, "schema" to schema(body))
@@ -336,7 +335,6 @@ class ContractTest {
         is List<*> -> if (v.isEmpty()) "[]" else v.joinToString(",\n", "[\n", "\n$ind]") { "$ind  ${pretty(it, "$ind  ")}" }
         else -> Json.str(v)
     }
-
 
     private fun get(path: String) = request("GET", path, null)
     private fun post(path: String, body: Map<String, Any?>) = request("POST", path, Json.str(body))

@@ -1,7 +1,6 @@
 package prevue.application.domain.model
 
 import java.io.File
-import prevue.application.port.FailureKind
 
 data class BoardView(val file: File, val focus: Int, val gen: Int, val cards: List<CardView>, val previews: List<PreviewSpec>)
 

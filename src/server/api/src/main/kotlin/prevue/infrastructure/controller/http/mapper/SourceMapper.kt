@@ -1,12 +1,12 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.domain.rule.Thumbnails
-import prevue.application.port.CompileResult
+import prevue.application.service.thumbnail
+import prevue.application.domain.model.CompileResult
 import java.io.File
 import prevue.application.domain.model.ComposableDefinition
 import prevue.application.domain.model.ComposablePreviews
 import prevue.application.domain.model.PreviewSpec
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.Selection
 import prevue.application.domain.model.SourceIndex
 import prevue.infrastructure.json.string
@@ -33,7 +33,7 @@ internal fun composablePreviewsJson(of: String, found: ComposablePreviews?, repo
 )
 
 internal fun RenderOutput.toJson(): Map<String, Any?> = mapOf(
-    "ok" to ok, "warnings" to warnings, "preview" to preview.toJson(), "image" to image?.absolutePath, "thumb" to Thumbnails.of(image, width)?.absolutePath,
+    "ok" to ok, "warnings" to warnings, "preview" to preview.toJson(), "image" to image?.absolutePath, "thumb" to thumbnail?.absolutePath,
     "tree" to tree?.absolutePath, "width" to width, "height" to height, "taskMs" to taskMs, "renderMs" to renderMs, "status" to status,
     "failure" to failure?.name, "message" to message?.text, "freshLoader" to freshLoader, "phases" to phases.toSortedMap(),
 )

@@ -1,6 +1,6 @@
 package prevue.infrastructure.bindings
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.AppScope
@@ -17,7 +17,7 @@ import prevue.infrastructure.render.BootingEngine
 import prevue.infrastructure.render.RenderEngine
 import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.application.port.PreviewRepository
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 @ContributesTo(AppScope::class)
 @BindingContainer

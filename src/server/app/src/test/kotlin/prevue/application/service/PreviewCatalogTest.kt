@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import prevue.daemon.fake.Fixture
 import prevue.infrastructure.controller.browser.previewFilesJson
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.SourceChange
 import prevue.application.domain.model.WorkspaceEvent
 
 class PreviewCatalogTest {

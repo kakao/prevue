@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.StaleReason
 import prevue.application.domain.model.Verbatim
-import prevue.application.port.CompileResult
-import prevue.application.port.FailureKind
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.BoardFill
 import prevue.application.domain.model.BoardView
 import prevue.application.domain.model.CardView
@@ -221,7 +221,6 @@ class BrowserStatesTest {
         assertTrue(build(status(board = board(card(0, "A")), interactive = true, last = cf.copy(totalMs = 950, timing = SaveTiming(95, 0)))).timing.plain().last().over)
     }
 
-
     @Test fun `보드가 다 찰 때까지 바쁘고 알약은 채운 장 수를 말한다`() {
         val filling = status(board = board(card(0, "A"), card(1, "B", stale = true), card(2, "C", rendered = false)))
         val s = build(filling)
@@ -363,7 +362,6 @@ class BrowserStatesTest {
         val message = (json["a"] as Map<*, *>)["message"] as Map<*, *>
         assertEquals(30, (message["a"] as Map<*, *>)["sec"])
     }
-
 
     private fun spec(id: String) = PreviewSpec("com.x.$id", id, emptyMap(), null, 0)
 

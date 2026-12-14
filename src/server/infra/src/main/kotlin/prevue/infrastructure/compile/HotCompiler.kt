@@ -1,7 +1,7 @@
 package prevue.infrastructure.compile
 
-import prevue.application.port.MonotonicClock
-import prevue.application.port.Clock
+import prevue.application.lang.MonotonicClock
+import prevue.application.lang.Clock
 import java.io.File
 import java.net.URLClassLoader
 import java.security.MessageDigest
@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
-import prevue.application.port.CompileResult
+import prevue.application.domain.model.CompileResult
 import prevue.application.port.Compiler
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 internal class CompilerClasspath(val loader: List<File>, val composePlugin: File, val androidJar: File)
 
@@ -218,7 +218,6 @@ internal class HotCompiler(
             else -> null
         }
     }
-
 
     private fun jarHas(jar: File, entry: String): Boolean =
         jar.isFile && runCatchingCancellable { ZipFile(jar).use { it.getEntry(entry) != null } }.getOrDefault(false)
