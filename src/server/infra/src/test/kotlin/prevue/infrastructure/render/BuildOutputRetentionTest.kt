@@ -8,7 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.PreviewSpec
 import prevue.daemon.fake.realDispatchers
 

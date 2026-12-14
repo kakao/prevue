@@ -17,7 +17,7 @@ import prevue.application.service.Tabs
 import prevue.application.port.BuildWatcher
 import prevue.application.port.SourceWatcher
 import prevue.application.port.ValueFiles
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 @DependencyGraph(AppScope::class)
 internal interface InfraGraph {

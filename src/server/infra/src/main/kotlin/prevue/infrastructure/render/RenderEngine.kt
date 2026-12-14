@@ -1,6 +1,7 @@
 package prevue.infrastructure.render
 
-import prevue.application.port.MonotonicClock
+import prevue.application.domain.model.LiveLook
+import prevue.application.lang.MonotonicClock
 import com.android.resources.ResourceFolderType
 import com.android.tools.configurations.Configuration
 import com.android.tools.render.RenderEnvironmentBootstrapper
@@ -23,13 +24,13 @@ import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.phrase
-import prevue.application.port.FailureKind
-import prevue.application.port.Frame
-import prevue.application.port.PrevueDispatchers
+import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.Frame
+import prevue.application.lang.PrevueDispatchers
 import prevue.application.port.LiveSession as SessionPort
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.RenderOutput
 
 internal class RenderEngine(
     private val monotonic: MonotonicClock,
@@ -266,7 +267,7 @@ internal class RenderEngine(
 
         private fun l(): LayoutlibSession = session?.takeIf { it === live } ?: error(lostThread?.text ?: CLOSED)
 
-        override suspend fun look(semantics: Boolean): SessionPort.Look {
+        override suspend fun look(semantics: Boolean): LiveLook {
             val l = l()
             outputs.forgetTree()
             val out = renderLive(RenderTiming(0, 0, false), relayout = true)
@@ -274,7 +275,7 @@ internal class RenderEngine(
             val raws = lazyListReader.readIn(l, outputs.lastAdapter)
             held = raws.mapNotNull { it.handle.state }
             val (lists, states) = LazyListPlacement.placeAll(raws, nodes)
-            return SessionPort.Look(out, LiveTree(out.width, out.height, nodes, lists, states, if (semantics) semanticsReader.readIn(l) else emptyList()))
+            return LiveLook(out, LiveTree(out.width, out.height, nodes, lists, states, if (semantics) semanticsReader.readIn(l) else emptyList()))
         }
 
         private var held: List<Any> = emptyList()

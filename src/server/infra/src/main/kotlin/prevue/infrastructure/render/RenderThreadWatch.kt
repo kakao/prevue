@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import prevue.application.domain.model.phrase
 import prevue.application.domain.model.Phrase
 import com.android.tools.rendering.RenderService

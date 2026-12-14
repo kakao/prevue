@@ -18,7 +18,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.SourceChange
 import prevue.daemon.fake.awaitUntil
 import prevue.daemon.fake.dispatchersOn
 import prevue.daemon.fake.realDispatchers

@@ -3,7 +3,7 @@ package prevue.application.domain.rule
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import prevue.application.port.BuildChange
+import prevue.application.domain.model.BuildChange
 import prevue.application.domain.rule.ExternalPolicy.Plan
 
 class ExternalPolicyTest {

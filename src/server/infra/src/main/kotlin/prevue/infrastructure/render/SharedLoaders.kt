@@ -15,7 +15,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.application.domain.model.PreviewSpec
 

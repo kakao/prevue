@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -12,10 +12,10 @@ import prevue.application.domain.model.Work
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.rule.buildPending
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.CompileResult
+import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.PreviewSpec
-import prevue.application.port.RenderOutput
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.ShowResult

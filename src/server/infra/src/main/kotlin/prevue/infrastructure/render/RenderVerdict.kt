@@ -4,7 +4,7 @@ import com.android.tools.rendering.ProblemSeverity
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
 import prevue.application.domain.model.PreviewSpec
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.Verbatim
 import prevue.application.domain.model.lines

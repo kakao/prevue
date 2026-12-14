@@ -1,12 +1,12 @@
 package prevue.application.service
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.File
-import prevue.application.port.CompileResult
-import prevue.application.port.LiteralSite
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.LiteralSite
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.rule.LiteralPolicy
 

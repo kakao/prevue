@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.domain.model.LiveLook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -12,10 +13,10 @@ import kotlinx.coroutines.withContext
 import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.Frame
+import prevue.application.domain.model.Frame
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.LiveFrame
 import prevue.application.domain.model.SettledShot
@@ -93,12 +94,12 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         }
     }
 
-    suspend fun look(semantics: Boolean): LiveSession.Look {
+    suspend fun look(semantics: Boolean): LiveLook {
         _latest.value = null
         return render(semantics)
     }
 
-    private suspend fun render(semantics: Boolean): LiveSession.Look = current().look(semantics).also { dirty = false }
+    private suspend fun render(semantics: Boolean): LiveLook = current().look(semantics).also { dirty = false }
 
     suspend fun touch(type: String, x: Int, y: Int): Long {
         current().touch(type, x, y)

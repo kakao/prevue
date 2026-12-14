@@ -77,8 +77,7 @@ class LayerSeeds(unittest.TestCase):
         self.assertIn(("tests/lint/layer/prevue/infrastructure/controller/http/Seed.kt", 5, "ForbiddenImport/http"), expected)
         self.assertIn(("tests/lint/layer/prevue/application/service/Seed.kt", 13, "ForbiddenMethodCall/application"), expected)
         self.assertFalse(any(path.endswith("bindings/Seed.kt") for path, _, _ in expected))
-        json = [rule for path, n, rule in expected if path.endswith("json/Seed.kt") and n == 6]
-        self.assertEqual(json, ["ForbiddenImport/json", "ForbiddenImport/technology"])
+        self.assertIn(("tests/lint/layer/prevue/infrastructure/controller/Seed.kt", 6, "ForbiddenImport/controller"), expected)
 
     def test_갈래마다_심은_위반이_있다(self):
         with open(lint.DETEKT_CONFIG, encoding="utf-8") as f:

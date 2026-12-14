@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.daemon.fake.Fixture
 import prevue.daemon.fake.awaitBoardFilled
-import prevue.application.port.BuildChange
-import prevue.application.port.CompileResult
-import prevue.application.port.LiteralSite
-import prevue.application.port.LiteralTable
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.LiteralSite
+import prevue.application.domain.model.LiteralTable
+import prevue.application.domain.model.SourceChange
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.WaitResult
 import prevue.daemon.fake.TestGraph

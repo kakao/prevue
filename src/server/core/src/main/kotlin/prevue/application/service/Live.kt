@@ -1,6 +1,7 @@
 package prevue.application.service
 
-import prevue.application.port.MonotonicClock
+import prevue.application.domain.model.LiveLook
+import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -33,7 +34,6 @@ import prevue.application.domain.rule.ScrollUntil
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.rule.SessionResize
 import prevue.application.domain.rule.Thumbnails
-import prevue.application.port.LiveSession
 import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
@@ -124,7 +124,7 @@ class Live(
     }
 
     private fun reported(
-        shot: ShowResult, passage: ScrollPassed, after: LiveSession.Look, found: Scrolling.Picked.Found, pane: ScrollReport.Pane, seek: Scrolling.Seek?,
+        shot: ShowResult, passage: ScrollPassed, after: LiveLook, found: Scrolling.Picked.Found, pane: ScrollReport.Pane, seek: Scrolling.Seek?,
     ): ScrollResult {
         if (!after.out.ok) return ScrollResult.Settled(shot, found.container, pane.moved, sought = seek != null)
         val ours = { file: String -> sources.candidates(file).isNotEmpty() }

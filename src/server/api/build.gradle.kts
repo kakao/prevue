@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":core"))
+    compileOnly(project(path = ":core", configuration = "apiSurface"))
+    runtimeOnly(project(":core"))
     implementation(project(":json"))
 }

@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.InputDevice
@@ -25,8 +25,8 @@ import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.Frame
-import prevue.application.port.RenderOutput
+import prevue.application.domain.model.Frame
+import prevue.application.domain.model.RenderOutput
 
 internal class LayoutlibSession(
     private val monotonic: MonotonicClock,

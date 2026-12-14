@@ -11,7 +11,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.port.BuildChange
+import prevue.application.domain.model.BuildChange
 import prevue.daemon.fake.FakeBuildWatcher
 import prevue.daemon.fake.FakeSourceWatcher
 import prevue.daemon.fake.Fixture

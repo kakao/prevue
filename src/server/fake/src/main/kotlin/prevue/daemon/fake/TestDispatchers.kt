@@ -2,8 +2,8 @@ package prevue.daemon.fake
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import prevue.application.port.MonotonicClock
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.MonotonicClock
+import prevue.application.lang.PrevueDispatchers
 
 val realMonotonic = MonotonicClock(System::nanoTime)
 val realDispatchers = PrevueDispatchers(Dispatchers.IO, Dispatchers.Default)

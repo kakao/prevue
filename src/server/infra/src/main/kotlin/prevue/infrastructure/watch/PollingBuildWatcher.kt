@@ -1,6 +1,6 @@
 package prevue.infrastructure.watch
 
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import java.io.File
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
-import prevue.application.port.BuildChange
-import prevue.application.port.BuildNotice
+import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.BuildNotice
 import prevue.application.port.BuildWatcher
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 internal class PollingBuildWatcher(
     private val clock: Clock,

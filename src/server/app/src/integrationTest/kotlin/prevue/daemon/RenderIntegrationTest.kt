@@ -31,8 +31,8 @@ import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine
 import prevue.infrastructure.render.RendererSurfaces
 import prevue.infrastructure.render.ResourceOverlay
-import prevue.application.port.ResourceKey
-import prevue.application.port.ResourceLookup
+import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.ResourceLookup
 import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.application.domain.model.DeviceInsetInputs
 import prevue.application.domain.model.CardResult
@@ -46,7 +46,7 @@ import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
 import prevue.application.domain.model.Semantics
 import prevue.application.domain.model.ModuleInfo
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.render.ViewInfoJson
 import prevue.infrastructure.render.ComposeNode
@@ -224,7 +224,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    private fun assertSettled(d: ScreenSize.Device, opened: prevue.application.port.RenderOutput): java.awt.image.BufferedImage {
+    private fun assertSettled(d: ScreenSize.Device, opened: prevue.application.domain.model.RenderOutput): java.awt.image.BufferedImage {
         val side = DeviceInsetInputs.of(d).values.displayCutout
         assertTrue(side.left + side.right > 0, "${d.key} 에 옆 인셋이 없다 — 이 회귀를 잴 수 없다")
         assertTrue(opened.warnings.isEmpty(), "${d.key} 켠 첫 그림 경고: ${opened.warnings}")
@@ -457,7 +457,6 @@ class RenderIntegrationTest {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }
     }
-
 
     private data class Screen(val name: String, val cards: List<ViewNode>, val shown: List<ViewNode>, val back: ViewNode?, val grid: ViewNode?) {
         val key get() = Triple(name, cards.map { it.sameBox }, back?.sameBox)
@@ -951,7 +950,7 @@ class RenderIntegrationTest {
         return (0 until img.width).count { x -> img.pixels[y * img.width + x].let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }.toDouble() / img.width
     }
 
-    private fun aside(p: prevue.application.domain.model.PreviewSpec): prevue.application.port.RenderOutput {
+    private fun aside(p: prevue.application.domain.model.PreviewSpec): prevue.application.domain.model.RenderOutput {
         val out = runBlocking { engine.showAside(p.copy(previewId = p.previewId + "@aside")) }
         assertTrue(out.ok, out.message?.text)
         return out

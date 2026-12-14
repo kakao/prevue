@@ -16,7 +16,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 import prevue.daemon.fake.LaneSpy
 import prevue.daemon.fake.realDispatchers
 import prevue.infrastructure.compile.HotCompiler

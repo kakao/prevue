@@ -1,8 +1,6 @@
 package prevue.application.domain.model
 
 import java.io.File
-import prevue.application.port.CompileResult
-import prevue.application.port.RenderOutput
 
 data class Shot(
     val out: RenderOutput,

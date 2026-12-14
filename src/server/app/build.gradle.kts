@@ -60,6 +60,7 @@ dependencies {
     runtimeOnly(libs.renderer)
     runtimeOnly(libs.layoutlib)
     // 층 모듈은 서드파티 뒤에 둔다 — 서드파티의 클래스패스 차례가 모듈로 나누기 전과 같다.
+    implementation(project(":core"))
     implementation(project(":infra"))
     implementation(project(":api"))
     implementation(project(":json"))

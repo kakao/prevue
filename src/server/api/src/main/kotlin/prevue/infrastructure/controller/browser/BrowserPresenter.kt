@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -39,7 +39,7 @@ import prevue.application.domain.model.Status as StatusView
 import prevue.application.domain.model.Tab
 import prevue.application.domain.model.VacantTab
 import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 @SingleIn(AppScope::class)
 @Inject

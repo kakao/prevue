@@ -110,9 +110,9 @@ style:
     active: true
     includes: ['**/prevue/application/**']
     forbiddenImports:
-      - { value: 'java.awt.*', reason: &awt ':application 은 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다(D-139)' }
+      - { value: 'java.awt.*', reason: &awt ':core는 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다(D-139)' }
       - { value: 'javax.*', reason: *awt }
-      - { value: 'java.nio.file.*', reason: &nio ':application 은 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
+      - { value: 'java.nio.file.*', reason: &nio ':core는 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
       - { value: 'kotlin.io.path.*', reason: *nio }
   # File 을 경로 값으로 드는 것(생성자 · path · canonicalPath)은 된다 — 만지는 호출만 막는다.
   # kotlin.io 확장은 File 받는 쪽의 서명으로 건다 — 이름만 쓰면 Reader · InputStream · ByteArray 의 같은 이름까지 막는다.
@@ -121,7 +121,7 @@ style:
     active: true
     includes: ['**/prevue/application/**']
     methods:
-      - { value: 'java.io.File.exists', reason: &fs ':application 은 파일 시스템을 만지지 않는다 — 포트로(D-139)' }
+      - { value: 'java.io.File.exists', reason: &fs ':core는 파일 시스템을 만지지 않는다 — 포트로(D-139)' }
       - { value: 'java.io.File.isFile', reason: *fs }
       - { value: 'java.io.File.isDirectory', reason: *fs }
       - { value: 'java.io.File.isHidden', reason: *fs }
@@ -173,8 +173,7 @@ style:
       - { value: 'java.io.FileReader.<init>', reason: *fs }
       - { value: 'java.io.FileWriter.<init>', reason: *fs }
       - { value: 'java.io.RandomAccessFile.<init>', reason: *fs }
-  # :application 안쪽 순서 — 값(model)과 포트(port)는 규칙(rule) · 하는 일(service)을 모르고, 규칙은 하는 일을 모른다.
-  # model ↔ port 는 서로 안다 — 포트 위로 오가는 값(FailureKind · CompileResult · RenderOutput · LiveSession)을 model 이 싣는다.
+  # :core 안쪽 순서 — 값(model)과 포트(port)는 규칙(rule) · 하는 일(service)을 모르고, 규칙은 하는 일을 모른다.
   ForbiddenImport/domain:
     active: true
     includes: ['**/prevue/application/domain/model/**', '**/prevue/application/port/**']
@@ -193,13 +192,11 @@ style:
     forbiddenImports:
       - { value: 'prevue.application.*', reason: 'lang 은 어느 층이나 쓰는 언어 보조라 다른 층을 모른다(D-211)' }
     allowedImports: ['prevue.application.lang.*']
-  # controller 는 서비스를 부르고 코덱 json 만 함께 쓴다 — 기술 폴더 · 조립을 모른다.
   ForbiddenImport/controller:
     active: true
     includes: ['**/prevue/infrastructure/controller/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.*', reason: 'controller 는 기술 폴더 · 조립을 모른다 — 서비스를 부르고 json 만 함께 쓴다(D-148)' }
-    allowedImports: ['prevue.infrastructure.controller.*', 'prevue.infrastructure.json.*']
+      - { value: 'prevue.infrastructure.bindings.*', reason: '입구는 입구 조립을 모른다' }
   # 입구끼리는 http 만 함께 쓴다 — 입구마다 따로 건다(제 입구 안의 중첩 타입 import 가 있다 — BrowserPresenter.PointResult).
   ForbiddenImport/http:
     active: true
@@ -229,9 +226,8 @@ style:
   ForbiddenImport/technology:
     active: true
     includes: ['**/prevue/infrastructure/**']
-    excludes: ['**/prevue/infrastructure/controller/**', '**/prevue/infrastructure/bindings/**']
+    excludes: ['**/prevue/infrastructure/controller/**', '**/prevue/infrastructure/bindings/**', '**/prevue/infrastructure/json/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: '기술 폴더는 입구를 모른다 — 입구가 서비스를 거쳐 포트를 부른다' }
       - { value: 'prevue.infrastructure.bindings.*', reason: '기술 폴더는 조립을 모른다 — 조립이 기술을 짓는다' }
       - { value: 'prevue.application.service.*', reason: '기술 폴더는 포트를 구현한다 — 서비스를 모른다' }
   # 렌더러의 Disposable 수명(IntelliJ Disposer)은 렌더러 연결 파일 하나에만 둔다 — 세션 수명은 엔진 레인이 갖는다.
@@ -242,17 +238,12 @@ style:
     excludes: ['**/prevue/infrastructure/render/RendererLease.kt']
     forbiddenImports:
       - { value: 'com.intellij.*', reason: 'Disposable · Disposer 는 render/RendererLease 만 쓴다 — 임대(RendererLease)로 놓는다' }
-  ForbiddenImport/json:
-    active: true
-    includes: ['**/prevue/infrastructure/json/**']
-    forbiddenImports:
-      - { value: 'prevue.*', reason: '코덱 json 은 데몬의 타입을 모른다 — 누구나 함께 쓴다' }
-  # 조립(:daemon)은 :infrastructure 를 바인딩으로만 안다. 작업 공간 저장소만 조립이 직접 짓는다 — 그것을 받는 서비스 Workspace 의 인자(모듈 · 그래프)가 조립에 있어 함께 짓는다.
+  # 조립(:app)은 :api · :infra를 바인딩으로만 안다. 작업 공간 저장소만 조립이 직접 짓는다 — 그것을 받는 서비스 Workspace 의 인자(모듈 · 그래프)가 조립에 있어 함께 짓는다.
   ForbiddenImport/assembly:
     active: true
     includes: ['**/prevue/daemon/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.*', reason: '조립은 :infrastructure 를 bindings 로 안다' }
+      - { value: 'prevue.infrastructure.*', reason: '조립은 :api · :infra를 bindings 로 안다' }
     allowedImports: ['prevue.infrastructure.bindings.*', 'prevue.infrastructure.store.InMemoryWorkspaceStore']
   # 시계 · sleep · runBlocking 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ · coroutine/ 으로 묶고 기준선과 개수로 견준다.
   ForbiddenMethodCall/clock:

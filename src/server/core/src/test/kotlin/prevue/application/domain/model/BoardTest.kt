@@ -43,7 +43,7 @@ class BoardTest {
     }
 
     private fun shot(index: Int, pixels: Long?) = CardResult.Drawn(index, Shot(
-        prevue.application.port.RenderOutput(
+        prevue.application.domain.model.RenderOutput(
             ok = true, preview = specs[index], image = File("P$index-0.png"), tree = null, width = 1, height = 1, taskMs = 1, renderMs = 1,
             status = "SUCCESS", failure = null, message = null, freshLoader = false, pixels = pixels,
         ), null, 1, "cli", 0,

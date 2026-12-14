@@ -1,13 +1,11 @@
 package prevue.application.domain.model
 
-import prevue.application.port.LiveSession
-
 class LiveFrame(val seq: Long, val image: Bitmap, val rest: Boolean)
 
 class SettledShot(
     val inputSeq: Long,
     val frameSeq: Long,
-    val look: LiveSession.Look,
+    val look: LiveLook,
     val stats: Map<String, Any?>,
     val settled: Boolean,
     val claimed: Boolean,

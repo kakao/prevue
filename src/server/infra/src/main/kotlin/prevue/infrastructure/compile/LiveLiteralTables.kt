@@ -7,26 +7,18 @@ import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import prevue.application.lang.runCatchingCancellable
-import prevue.application.port.LiteralSite
-import prevue.application.port.LiteralTable
+import prevue.application.domain.model.LiteralSite
+import prevue.application.domain.model.LiteralTable
 
-/**
- * D-67. 컴파일 산출물에서 파일마다의 live literal 표를 읽는다. Compose 컴파일러(`liveLiteralsEnabled`)가 파일마다 `LiveLiterals$<파사드>`를 내고,
- * 리터럴마다 getter에 `@LiveLiteralInfo(key, offset)`, 기본값은 `<clinit>`의 상수로 둔다.
- * 키의 가장 바깥 함수가 컴포저블인지는 그 파일의 클래스에서 같은 이름의 메서드가 전부 `Composer`를 받는지로 본다.
- */
 internal object LiveLiteralTables {
-    /** [dir] 아래에서 [since](epoch ms) 뒤에 쓰인 클래스만 본다 — 이번 컴파일이 낸 것이다. [sources]의 절대경로와 맞는 표만 낸다. */
     fun read(dir: File, sources: List<File>, since: Long): List<LiteralTable> {
         val wanted = sources.map { it.absolutePath }.toSet()
         val classes = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".class") && it.lastModified() >= since }
-            // SKIP_DEBUG는 쓰지 않는다 — 소스 파일 이름(SourceFile)이 디버그 속성이다.
             .mapNotNull { f -> runCatchingCancellable { Scan().also { ClassReader(f.readBytes()).accept(it, ClassReader.SKIP_FRAMES) } }.getOrNull() }
             .toList()
         return classes.filter { it.literalFile in wanted }.map { ll ->
             val pkg = ll.name.substringBeforeLast('/', "")
             val fileName = File(ll.literalFile!!).name
-            // 같은 파일에서 나온 클래스들의 메서드 — 이름마다 Composer를 받는가. 하나라도 안 받으면 컴포저블로 보지 않는다.
             val methods = classes.filter { it.name.substringBeforeLast('/', "") == pkg && it.source == fileName }.flatMap { it.methods }
             val composable = methods.groupBy({ it.first }, { it.second }).mapValues { (_, ds) -> ds.all { COMPOSER in it } }
             LiteralTable(ll.literalFile!!, ll.name.replace('/', '.'), ll.infos.map { (key, offset) ->
@@ -36,17 +28,11 @@ internal object LiveLiteralTables {
         }
     }
 
-    /**
-     * 키의 가장 바깥 이름 있는 함수. 키는 안쪽 → 바깥 순서다(`Int$arg-0$call-Inner$fun-Card` · `…$fun-Member$class-Obj`).
-     * 함수 바깥에 `$class-…` 말고 다른 것(`$val-…` · `$init`)이 있으면 프로퍼티 초기화 · init 블록 속이라 null.
-     */
     fun outermost(key: String): String? {
         val m = FUN.findAll(key).lastOrNull() ?: return null
-        // 같은 이름의 두 번째 함수부터는 `-1` · `-2`가 붙는다(오버로드, nowinandroid `ForYouScreen-1`). 메서드 이름에는 없다.
         return m.groupValues[1].replace(OVERLOAD, "").takeIf { CLASSES.matches(key.substring(m.range.last + 1)) }
     }
 
-    /** `<clinit>`이 넣은 상수(Integer · Long · Float · Double · String)를 키의 타입으로. */
     private fun convert(type: String, v: Any?): Any? = when (type) {
         "Int" -> v as? Int
         "Long" -> v as? Long
@@ -67,7 +53,6 @@ internal object LiveLiteralTables {
     private const val INFO = "Landroidx/compose/runtime/internal/LiveLiteralInfo;"
     private const val FILE_INFO = "Landroidx/compose/runtime/internal/LiveLiteralFileInfo;"
 
-    /** 클래스 하나에서 필요한 것만 — 이름 · 소스 파일 · 메서드(이름, 서술자), LiveLiterals면 파일 · 키 · 기본값. */
     private class Scan : ClassVisitor(Opcodes.ASM9) {
         lateinit var name: String
         var source: String? = null
@@ -88,7 +73,6 @@ internal object LiveLiteralTables {
             methods += name to descriptor
             val self = this.name
             return object : MethodVisitor(Opcodes.ASM9) {
-                // `<clinit>`은 상수를 밀고 바로 putstatic 한다 — 그 앞의 상수가 그 필드(= 키)의 기본값이다.
                 var last: Any? = null
                 override fun visitAnnotation(d: String, visible: Boolean): AnnotationVisitor? =
                     if (d != INFO) null else object : AnnotationVisitor(Opcodes.ASM9) {

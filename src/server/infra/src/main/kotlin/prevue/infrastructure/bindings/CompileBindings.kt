@@ -8,9 +8,9 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.compile.CompilerClasspath
-import prevue.application.port.PrevueDispatchers
-import prevue.application.port.MonotonicClock
-import prevue.application.port.Clock
+import prevue.application.lang.PrevueDispatchers
+import prevue.application.lang.MonotonicClock
+import prevue.application.lang.Clock
 
 @ContributesTo(AppScope::class)
 @BindingContainer

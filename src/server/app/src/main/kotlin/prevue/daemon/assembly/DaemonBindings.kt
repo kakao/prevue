@@ -13,9 +13,9 @@ import prevue.infrastructure.bindings.TargetRepo
 import prevue.infrastructure.bindings.InfraLog
 import prevue.infrastructure.bindings.TargetCheckout
 import prevue.infrastructure.bindings.WatchRoots
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 import prevue.application.port.EngineLog
-import prevue.application.port.MonotonicClock
+import prevue.application.lang.MonotonicClock
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.infrastructure.store.InMemoryWorkspaceStore

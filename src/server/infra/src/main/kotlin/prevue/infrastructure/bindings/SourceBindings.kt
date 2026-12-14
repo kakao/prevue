@@ -10,7 +10,7 @@ import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
 import prevue.infrastructure.source.ProjectFiles
 import prevue.application.port.SourceFileRepository
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 import prevue.application.domain.model.ModuleGraph
 
 @Qualifier

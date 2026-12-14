@@ -14,7 +14,7 @@ import prevue.application.service.Live
 import prevue.application.service.Status
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemUi
-import prevue.application.port.PrevueDispatchers
+import prevue.application.lang.PrevueDispatchers
 
 @SingleIn(AppScope::class)
 @Inject

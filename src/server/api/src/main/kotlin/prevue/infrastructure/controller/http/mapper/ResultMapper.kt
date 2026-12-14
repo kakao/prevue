@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.port.FailureKind
+import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.CloseResult
 import prevue.application.domain.model.FocusResult
 import prevue.application.domain.model.TabView

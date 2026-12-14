@@ -1,5 +1,6 @@
 package prevue.daemon.fake
 
+import prevue.application.domain.model.LiveLook
 import prevue.application.domain.model.Verbatim
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -14,26 +15,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import prevue.application.domain.rule.Thumbnails
 import prevue.application.domain.model.Bitmap
-import prevue.application.port.BuildChange
-import prevue.application.port.BuildNotice
-import prevue.application.port.CompileResult
-import prevue.application.port.FailureKind
-import prevue.application.port.Frame
-import prevue.application.port.LiteralTable
+import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.BuildNotice
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.Frame
+import prevue.application.domain.model.LiteralTable
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.domain.model.PreviewSpec
-import prevue.application.port.RenderOutput
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.SourceChange
 import prevue.application.port.BuildWatcher
 import prevue.application.port.Compiler
 import prevue.application.port.PreviewRenderer
 import prevue.application.port.SourceWatcher
-import prevue.application.port.ResourceEntry
-import prevue.application.port.ResourceKey
-import prevue.application.port.ResourceLookup
+import prevue.application.domain.model.ResourceEntry
+import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
-import prevue.application.port.Clock
+import prevue.application.lang.Clock
 
 class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSessionFactory {
     val shown = CopyOnWriteArrayList<PreviewSpec>()
@@ -129,11 +130,11 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
             tickThrows?.let { tickThrows = null; throw it }
             return frames.poll() ?: if (moving) Frame(true, false, Bitmap(1, 1, IntArray(1)), 0, 0, 0) else Frame(false, true, null, 0, 0, 0)
         }
-        override suspend fun look(semantics: Boolean): LiveSession.Look {
+        override suspend fun look(semantics: Boolean): LiveLook {
             looks.incrementAndGet()
             onLook()
             val out = rerender(preview).let { rendered -> lookWidth?.let { rendered.copy(width = it) } ?: rendered }.let { o -> lookFails?.let { o.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: o }
-            return LiveSession.Look(out, liveTree)
+            return LiveLook(out, liveTree)
         }
         override fun lists(): List<prevue.application.domain.model.ListState> { probes.incrementAndGet(); return liveTree.states }
         override fun semantics(): List<prevue.application.domain.model.SemanticNode> { probes.incrementAndGet(); return liveTree.semantics }

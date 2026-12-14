@@ -10,8 +10,8 @@ import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.SaveTiming
 import prevue.application.domain.rule.StaleReasons
-import prevue.application.port.CompileResult
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.SourceChange
 
 @SingleIn(AppScope::class)
 @Inject

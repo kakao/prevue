@@ -13,9 +13,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.AwaitPolicy
-import prevue.application.port.BuildNotice
+import prevue.application.domain.model.BuildNotice
 import prevue.application.port.BuildWatcher
-import prevue.application.port.SourceChange
+import prevue.application.domain.model.SourceChange
 import prevue.application.port.SourceFileRepository
 import prevue.application.port.SourceWatcher
 import prevue.application.port.ValueFiles

@@ -11,11 +11,11 @@ import kotlinx.coroutines.launch
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
-import prevue.application.port.PrevueDispatchers
-import prevue.application.port.RenderOutput
-import prevue.application.port.ResourceKey
-import prevue.application.port.ResourceLookup
-import prevue.application.port.ResourceEntry
+import prevue.application.lang.PrevueDispatchers
+import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.ResourceLookup
+import prevue.application.domain.model.ResourceEntry
 import prevue.application.port.ResourceValues
 import prevue.application.domain.model.PreviewSpec
 

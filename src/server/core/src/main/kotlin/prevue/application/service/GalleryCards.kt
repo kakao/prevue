@@ -1,6 +1,7 @@
 package prevue.application.service
 
-import prevue.application.port.MonotonicClock
+import prevue.application.domain.model.GalleryShot
+import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -27,9 +28,11 @@ class GalleryCards(
     class Card(val sheets: Int, val front: List<Sheet.Drawn>, val failure: Phrase?)
 
     sealed interface Sheet {
-        class Drawn(val shot: GalleryShots.Shot) : Sheet
+        class Drawn(val shot: GalleryShot) : Sheet
         class Failed(val why: Phrase?) : Sheet
     }
+
+    fun image(id: String): File? = gallery.image(id)
 
     suspend fun draw(file: File): Card? {
         if (!sources.has(file)) return null
@@ -44,7 +47,7 @@ class GalleryCards(
         return walk(known.sheets) { known.at(it) }
     }
 
-    private class Known(val sheets: Int, val drawn: Map<Int, GalleryShots.Shot>, val failed: Set<Int>) {
+    private class Known(val sheets: Int, val drawn: Map<Int, GalleryShot>, val failed: Set<Int>) {
         fun at(i: Int): Sheet? = drawn[i]?.let(Sheet::Drawn) ?: Sheet.Failed(null).takeIf { i in failed }
     }
 
