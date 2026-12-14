@@ -139,7 +139,7 @@ gh pr checks <N> --watch
 **다시 굽기.** PR이 열린 뒤 develop에 들어온 작업 PR이 `src/`를 바꾸면 구운 `plugin/`이 낡아 `Check that plugin/ is what the source bakes`가 실패한다. 그 스텝만 실패했으면 다시 구워 develop에 직접 민다 — 버전 커밋과 같은 직접 푸시 예외이고, 구운 세 폴더 밖이 바뀌었으면 밀지 않고 멈춘다. 굽기는 javac를 JDK 21 툴체인으로 고정하므로(`-Pprevue.bakeJavac=21`) Gradle이 찾을 JDK 21이 있어야 한다.
 
 ```sh
-git fetch origin && git checkout --detach origin/develop
+git pull --ff-only origin develop
 sh tools/bake-plugin.sh plugin
 git status --short                  # plugin/server · plugin/toolchain · plugin/viewer 뿐이다
 git add plugin/server plugin/toolchain plugin/viewer
