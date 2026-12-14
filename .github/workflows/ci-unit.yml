@@ -54,16 +54,16 @@ jobs:
       - name: Set up Node for viewer development
         uses: actions/setup-node@v4
         with:
-          node-version-file: viewer-src/.node-version
+          node-version-file: src/clients/viewer/.node-version
           cache: npm
-          cache-dependency-path: viewer-src/package-lock.json
+          cache-dependency-path: src/clients/viewer/package-lock.json
 
       - name: Install viewer development dependencies
-        working-directory: viewer-src
+        working-directory: src/clients/viewer
         run: npm ci --no-audit --no-fund
 
       - name: Viewer unit tests
-        working-directory: viewer-src
+        working-directory: src/clients/viewer
         run: npm test
 
       - name: Set up the JDK
@@ -80,11 +80,11 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-unit-${{ runner.os }}-${{ hashFiles('plugin/daemon/**/*.gradle.kts', 'plugin/daemon/**/libs.versions.toml', 'plugin/daemon/**/gradle-wrapper.properties') }}
+          key: gradle-unit-${{ runner.os }}-${{ hashFiles('src/server/**/*.gradle.kts', 'src/server/**/libs.versions.toml', 'src/server/**/gradle-wrapper.properties') }}
           restore-keys: gradle-unit-${{ runner.os }}-
 
       - name: Daemon unit tests
-        working-directory: plugin/daemon
+        working-directory: src/server
         run: sh ../../tools/ci-retry.sh ./gradlew test --no-daemon
 
       # Only on success: a half-filled cache would stay under this key until the build files change.

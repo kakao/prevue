@@ -41,7 +41,7 @@ class Background(unittest.TestCase):
             f.write(SLOW)
         os.chmod(gradlew, 0o755)
         self.file = self.repo.src(":core:ui")
-        with open(os.path.join(PLUGIN, "daemon", "gradle", "libs.versions.toml")) as f:
+        with open(os.path.join(PLUGIN, "..", "src", "server", "gradle", "libs.versions.toml")) as f:
             v = dict(re.findall(r'^(kotlin|layoutlib-data|metro) *= *"([^"]+)"', f.read(), re.M))
         for rel in (".prevue/toolchain/compiler-" + v["kotlin"], ".prevue/toolchain/layoutlib-" + v["layoutlib-data"],
                     ".gradle/caches/modules-2/files-2.1/dev.zacsweers.metro/compiler/" + v["metro"]):

@@ -74,7 +74,7 @@ class ModuleEntries(unittest.TestCase):
 class PreparationWordmark(unittest.TestCase):
     def test_preparation_wordmark_matches_rail_brand(self):
         root = Path(__file__).resolve().parents[2]
-        scene = (root / "viewer-src/src/preparation/PreparationScene.tsx").read_text()
+        scene = (root / "src/clients/viewer/src/preparation/PreparationScene.tsx").read_text()
         page = (root / "plugin/viewer/index.html").read_text()
         brand = re.search(r'<span class="brand".*?</svg>', page, re.S).group(0)
         glyph = re.search(r"function Glyph.*?</svg>", scene, re.S).group(0)
@@ -90,7 +90,7 @@ class PreparationNames(unittest.TestCase):
     def test_preparation_names_do_not_appear_in_viewer_styles(self):
         root = Path(__file__).resolve().parents[2]
         viewer = root / "plugin/viewer"
-        markup = "".join(p.read_text() for p in sorted((root / "viewer-src/src/preparation").glob("*.tsx")))
+        markup = "".join(p.read_text() for p in sorted((root / "src/clients/viewer/src/preparation").glob("*.tsx")))
         names = [r"\." + re.escape(c) for attr in re.findall(r'className="([^"]+)"', markup) for c in attr.split()]
         names += ["#" + re.escape(i) for i in re.findall(r'id="([^"]+)"', markup)]
         sheets = [h for h in re.findall(r'<link rel="stylesheet" href="([^"]+)"', (viewer / "index.html").read_text()) if h != "preparation.css"]

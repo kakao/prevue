@@ -43,19 +43,19 @@ jobs:
       - name: Set up Node for viewer development
         uses: actions/setup-node@v4
         with:
-          node-version-file: viewer-src/.node-version
+          node-version-file: src/clients/viewer/.node-version
           cache: npm
-          cache-dependency-path: viewer-src/package-lock.json
+          cache-dependency-path: src/clients/viewer/package-lock.json
 
       - name: Install viewer development dependencies
-        working-directory: viewer-src
+        working-directory: src/clients/viewer
         run: npm ci --no-audit --no-fund
 
       - name: Check viewer generated files and contract types
         run: sh tools/gen-viewer.sh --check
 
       - name: Check viewer types and the Storybook build
-        working-directory: viewer-src
+        working-directory: src/clients/viewer
         run: |
           set -eu
           npm run typecheck
@@ -81,7 +81,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-lint-${{ runner.os }}-${{ hashFiles('plugin/daemon/**/*.gradle.kts', 'plugin/daemon/**/libs.versions.toml', 'plugin/daemon/**/gradle-wrapper.properties', 'tools/lint/detekt.init.gradle.kts') }}
+          key: gradle-lint-${{ runner.os }}-${{ hashFiles('src/server/**/*.gradle.kts', 'src/server/**/libs.versions.toml', 'src/server/**/gradle-wrapper.properties', 'tools/lint/detekt.init.gradle.kts') }}
           restore-keys: gradle-lint-${{ runner.os }}-
 
       # Compares with the PR's base; a dispatched run compares with main.

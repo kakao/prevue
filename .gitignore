@@ -2,7 +2,7 @@
 .gradle/
 build/
 **/build/
-!plugin/daemon/gradle/wrapper/gradle-wrapper.jar
+!src/server/gradle/wrapper/gradle-wrapper.jar
 .kotlin/
 local.properties
 *.hprof
@@ -41,5 +41,5 @@ __pycache__/
 
 # 뷰어 개발 도구와 Storybook 정적 출력은 설치본에 싣지 않는다.
 node_modules/
-viewer-src/storybook-static/
+src/clients/viewer/storybook-static/
 *.hprof

@@ -11,7 +11,7 @@ if (gradle.parent != null) {
         val lintBuild = providers.gradleProperty("prevue.lintBuildDir").get()
         if (name == rulesBuildName) {
             extra["prevue.detektVersion"] = detektVersion
-            layout.buildDirectory.set(layout.projectDirectory.dir("../../../plugin/daemon/$lintBuild/lint-rules"))
+            layout.buildDirectory.set(layout.projectDirectory.dir("../../../src/server/$lintBuild/lint-rules"))
         } else {
             // 실행 기록은 --project-cache-dir 로 갈린다. 같은 build-logic/build 를 쓰면 린트와 평소 빌드가 서로를 다시 컴파일한다.
             layout.buildDirectory.set(layout.projectDirectory.dir("../$lintBuild/$name"))

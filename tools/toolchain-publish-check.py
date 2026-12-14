@@ -22,7 +22,7 @@ TASKS = [":daemon:syncRuntimeLibs", ":daemon:syncCompilerJars", ":daemon:assembl
 def bake(env, *extra):
     offline = [] if os.environ.get("CI") else ["--offline"]
     cmd = ["./gradlew", "-q", "--no-daemon"] + offline + list(extra) + TASKS
-    r = subprocess.run(cmd, cwd=os.path.join(ROOT, "plugin", "daemon"), env=env, capture_output=True, text=True)
+    r = subprocess.run(cmd, cwd=os.path.join(ROOT, "src", "server"), env=env, capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit("검사를 못 했다: 굽기 실패 (%s)\n%s" % (" ".join(cmd), (r.stdout + r.stderr)[-3000:]))
 

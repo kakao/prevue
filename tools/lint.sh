@@ -21,9 +21,9 @@ if ! OUT="$(cd "$ROOT" && "$PY" -m unittest discover -s tests/lint 2>&1)"; then
   echo "검사를 못 했다: 린트 규칙의 자기 검사(tests/lint)가 실패했다" >&2
   exit 2
 fi
-if ! OUT="$(cd "$ROOT/viewer-src" && node --test 'lint/*.test.mjs' 2>&1)"; then
+if ! OUT="$(cd "$ROOT/src/clients/viewer" && node --test 'lint/*.test.mjs' 2>&1)"; then
   echo "$OUT" | grep -E '^not ok|✖|Error' | head -20 >&2
-  echo "검사를 못 했다: 뷰어 날값 린트의 자기 검사(viewer-src/lint)가 실패했다" >&2
+  echo "검사를 못 했다: 뷰어 날값 린트의 자기 검사(src/clients/viewer/lint)가 실패했다" >&2
   exit 2
 fi
 

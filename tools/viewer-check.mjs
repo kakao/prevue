@@ -22,7 +22,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DAEMONLESS = [['isolation'], ['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
 const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
 const OWN_CHECKOUT_ONLY = ['system-bars'];
-const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'plugin/daemon/daemon/src/test/contract'];
+const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'src/server/daemon/src/test/contract'];
 
 const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
 const args = process.argv.slice(2);

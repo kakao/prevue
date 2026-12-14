@@ -23,7 +23,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version-file: viewer-src/.node-version
+          node-version-file: src/clients/viewer/.node-version
 
       - name: Install Chrome Headless Shell
         env:

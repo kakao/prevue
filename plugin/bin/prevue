@@ -2,8 +2,9 @@
 # 종료 코드: 0 성공 · 1 렌더/컴파일 실패(ok=false) · 2 사용법 · 3 데몬에 닿지 못함 (FR-13)
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SERVER="$ROOT/../src/server"
 # 클래스패스와 툴체인 경로는 Gradle이 써 준다 — 여기서 버전이나 경로를 다시 적지 않는다.
-ENV_FILE="$ROOT/daemon/daemon/build/prevue-env"
+ENV_FILE="$SERVER/daemon/build/prevue-env"
 # 로그와 pid 는 플러그인 밖에 둔다. 플러그인 경로에는 버전이 박혀 있어, 안에 두면 판올림한 순간
 # 떠 있는 데몬의 흔적을 잃는다 — prevue log 도 못 찾고, 어느 데몬이 살아 있는지도 모르게 된다.
 DAEMON_DIR="${PREVUE_HOME:-$HOME/.prevue}/daemons"
@@ -259,15 +260,15 @@ gradle_jdk_of() {  # <repo> -> "<경로>\t<출처>"
 # Metro(컴파일러 플러그인)는 공유 툴체인이 아니라 Gradle 캐시에만 있다 — 없으면 start 의 오프라인 굽기가 실패하므로 doctor 가 여기서 미리 가린다.
 shared_toolchain() {
   local kv lv mv
-  kv="$(sed -n 's/^kotlin *= *"\([^"]*\)".*/\1/p' "$ROOT/daemon/gradle/libs.versions.toml" | head -1)"
-  lv="$(sed -n 's/^layoutlib-data *= *"\([^"]*\)".*/\1/p' "$ROOT/daemon/gradle/libs.versions.toml" | head -1)"
-  mv="$(sed -n 's/^metro *= *"\([^"]*\)".*/\1/p' "$ROOT/daemon/gradle/libs.versions.toml" | head -1)"
+  kv="$(sed -n 's/^kotlin *= *"\([^"]*\)".*/\1/p' "$SERVER/gradle/libs.versions.toml" | head -1)"
+  lv="$(sed -n 's/^layoutlib-data *= *"\([^"]*\)".*/\1/p' "$SERVER/gradle/libs.versions.toml" | head -1)"
+  mv="$(sed -n 's/^metro *= *"\([^"]*\)".*/\1/p' "$SERVER/gradle/libs.versions.toml" | head -1)"
   [ -n "$kv" ] && [ -n "$lv" ] && [ -n "$mv" ] && [ -d "$HOME/.prevue/toolchain/compiler-$kv" ] && [ -d "$HOME/.prevue/toolchain/layoutlib-$lv" ] \
     && [ -d "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/dev.zacsweers.metro/compiler/$mv" ]
 }
 
 bake_toolchain() {
-  (cd "$ROOT/daemon" && ./gradlew installPrevue -q -Pkotlin.compiler.execution.strategy=in-process "$@")
+  (cd "$SERVER" && ./gradlew installPrevue -q -Pkotlin.compiler.execution.strategy=in-process "$@")
 }
 
 bake_offline() {
@@ -858,7 +859,7 @@ case "$cmd" in
       # Gradle 의 stderr 를 붙잡아 둔다. 덤프 스크립트가 멈춘 이유가 거기 있는데,
       # 여태 JSON 에는 "모듈 이름과 변형을 확인해라"만 실어서 — 모듈도 변형도 맞는 실패에
       # 엉뚱한 곳을 보게 했다. 사람에게는 그대로 흘려 보내고, 요지 한 줄은 JSON 에도 싣는다.
-      (cd "$ROOTDIR" && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --init-script "$ROOT/daemon/gradle/dump-classpath.init.gradle.kts" \
+      (cd "$ROOTDIR" && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --init-script "$SERVER/gradle/dump-classpath.init.gradle.kts" \
         "${props[@]}" -Dprevue.timing="$timing" "${tasks[@]}" --no-configuration-cache \
         -Dorg.gradle.isolated-projects=false -q) 2>"$GRADLE_ERR" >&2 || rc=$?
       ms="$(python3 "$PLAN_PY" gradle-run "$timing" "$t0" "$(now_ms)" "$rc" "$RUNS" "$GRADLE_JDK" "$GRADLE_ERR" "$ROOTDIR" "$@" 2>/dev/null)"
