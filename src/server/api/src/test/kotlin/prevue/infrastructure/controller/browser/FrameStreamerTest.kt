@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.port.MonotonicClock
+import prevue.daemon.fake.realMonotonic
 import java.awt.image.BufferedImage
 import prevue.application.domain.model.Bitmap
 import java.io.ByteArrayInputStream
@@ -48,7 +48,7 @@ class FrameStreamerTest {
 
     private fun TestScope.streamer(io: CoroutineDispatcher? = null): FrameStreamer {
         val d = StandardTestDispatcher(testScheduler)
-        return FrameStreamer(MonotonicClock(System::nanoTime), screen, watching, backgroundScope, {}, dispatchersOn(d, io = io ?: d))
+        return FrameStreamer(realMonotonic, screen, watching, backgroundScope, {}, dispatchersOn(d, io = io ?: d))
     }
 
     private class Socket : OutputStream() {
@@ -94,7 +94,7 @@ class FrameStreamerTest {
     @Test fun `상태는 default 의 한 줄 뷰, 인코딩은 default 의 두 줄 뷰에서 돈다`() = runTest {
         val default = LaneSpy(StandardTestDispatcher(testScheduler))
         val io = LaneSpy(StandardTestDispatcher(testScheduler))
-        val stream = FrameStreamer(MonotonicClock(System::nanoTime), screen, watching, backgroundScope, {}, PrevueDispatchers(io, default))
+        val stream = FrameStreamer(realMonotonic, screen, watching, backgroundScope, {}, PrevueDispatchers(io, default))
         watching.value = true
         val socket = Socket()
         stream.subscribe(socket)
@@ -230,7 +230,7 @@ class FrameStreamerTest {
 
     @Test fun `그림이 쉼 없이 바뀌어도 느린 구독자의 MJPEG가 깨지지 않는다`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val stream = FrameStreamer(MonotonicClock(System::nanoTime), screen, watching, scope, {}, realDispatchers)
+        val stream = FrameStreamer(realMonotonic, screen, watching, scope, {}, realDispatchers)
         watching.value = true
         val warm = ByteArrayOutputStream().also(stream::subscribe)
         val busy = Thread {

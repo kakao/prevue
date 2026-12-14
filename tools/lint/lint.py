@@ -42,7 +42,7 @@ def read_layers(properties):
     return layers
 
 
-# 조립 · 브리지는 :daemon(D-140 · D-148) — 루트(src/server)에는 빌드 파일만 있다.
+# 조립 · 브리지는 :app — 루트(src/server)에는 빌드 파일만 있다.
 # lint.sh 는 사용자의 cwd 에서 부른다 — 저장소 루트로 옮기기(main) 전에 읽으므로 이 파일 기준으로 찾는다
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())

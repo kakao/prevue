@@ -4,13 +4,13 @@ import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
-// daemon — 조립(Main · 입구 묶기) · 브리지 · 테스트와 설치 산출물(prevue.jar · prevue-env). 루트(src/server)에는 빌드 파일만 둔다(D-140).
+// app — 조립(Main · 입구 묶기) · 브리지 · 테스트와 설치 산출물(prevue.jar · prevue-env). 루트(src/server)에는 빌드 파일만 둔다(D-140).
 // 바이트코드 17 고정과 코루틴 컴파일 판은 build-logic 의 convention plugin 이 건다.
 plugins {
     id("prevue.metro")
 }
 
-// Kotlin 모듈 이름은 프로젝트 이름을 따른다 — :app · :daemon 으로 옮기며 prevue_daemon 이 되면 internal 이름 장식과 .kotlin_module 이
+// Kotlin 모듈 이름은 프로젝트 이름을 따른다 — :app 으로 옮기며 prevue_app 이 되면 internal 이름 장식과 .kotlin_module 이
 // 바뀌어 prevue.jar 가 분리 전과 달라진다. 분리 전 이름을 그대로 둔다.
 kotlin {
     compilerOptions {
@@ -21,7 +21,6 @@ kotlin {
 // 층은 settings 가 include 한 나머지 모듈이다 — 손으로 적으면 빠뜨린 층이 jar 에 안 실려 설치본이 실행 때 NoClassDefFoundError 로 죽는다.
 // 빌드 파일이 없는 빈 부모(:a 아래 :a:b)는 층이 아니다
 val layers = rootProject.subprojects.filter { it != project && it.path != ":fake" && it.buildFile.isFile }
-// 아래 jar · 테스트 컴파일이 층의 sourceSets · jar 태스크를 읽는다 — 이름 순서(application · daemon · infrastructure)에 기대지 않고 먼저 구성한다.
 layers.forEach { evaluationDependsOn(it.path) }
 
 /**
@@ -56,7 +55,7 @@ dependencies {
     // 그 옛것은 stdlib 2.4의 @Metadata를 못 읽어 `@PreviewParameter` 경로에서 죽는다 —
     // RenderSandboxTransformTrampoline의 static 초기화가 reflect로 FilesKt.readText를 찾는다.
     // 같은 버전 reflect를 **앞에** 둬서 이기게 한다. 순서가 곧 해결책이라 이 줄은 renderer 위에 있어야 한다.
-    // 조립(:daemon 본체)은 렌더러를 컴파일 때 모른다 — 렌더러 · layoutlib 은 :infrastructure 만 안다. 실행 차례를 위해서만 여기 둔다.
+    // 조립(:app 본체)은 렌더러를 컴파일 때 모른다 — 렌더러 · layoutlib 은 :infra 만 안다. 실행 차례를 위해서만 여기 둔다.
     runtimeOnly(libs.kotlin.reflect)
     runtimeOnly(libs.renderer)
     runtimeOnly(libs.layoutlib)
@@ -70,7 +69,6 @@ dependencies {
     testImplementation(libs.layoutlib)
     // 가상 시계(runTest)만 싣는다 — 코어는 위와 같은 이유로 렌더러 jar 의 것을 쓴다.
     testImplementation(libs.kotlinx.coroutines.test) { isTransitive = false }
-    // 본체의 코루틴 판(prevue.coroutines)을 테스트 컴파일에도 댄다 — 테스트는 :daemon 에만 있다.
     testCompileOnly(libs.kotlinx.coroutines.renderer)
     // Flow 방출 단언. 코루틴 core 1.9.0 을 끌고 오면 렌더러 jar 의 것과 두 벌이 되고 오프라인 캐시에 루트 모듈도 없다 — 끊는다.
     testImplementation(libs.turbine) { isTransitive = false }
@@ -121,7 +119,6 @@ configurations[integrationTest.runtimeOnlyConfigurationName].extendsFrom(configu
 kotlin.target.compilations.getByName("integrationTest").associateWith(kotlin.target.compilations.getByName("main"))
 // 단위 쪽 가짜 포트와 테스트 그래프(`fake/`)의 internal 도 같이 쓴다.
 kotlin.target.compilations.getByName("integrationTest").associateWith(kotlin.target.compilations.getByName("test"))
-// 테스트는 :daemon 에 모여 있다 — 층 모듈의 internal 도 같은 모듈의 테스트처럼 본다. 본체끼리는 서로의 internal 을 못 본다.
 listOf("compileTestKotlin", "compileIntegrationTestKotlin").forEach { name ->
     tasks.named<KotlinCompile>(name) {
         friendPaths.from(layers.map { it.layout.buildDirectory.dir("classes/kotlin/main") }, layers.map { it.tasks.named<Jar>("jar").flatMap { j -> j.archiveFile } })

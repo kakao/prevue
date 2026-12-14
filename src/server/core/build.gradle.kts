@@ -1,4 +1,4 @@
-// application — 안쪽(D-148). domain/model(값) · domain/rule(규칙) · port(나가는 인터페이스와 그 위의 값) · service(하는 일) · lang(어느 층이나 쓰는 언어 보조, D-211).
+// core — 안쪽(D-148). domain/model(값) · domain/rule(규칙) · port(나가는 인터페이스와 그 위의 값) · service(하는 일) · lang(어느 층이나 쓰는 언어 보조, D-211).
 // 코루틴과 Metro 만 안다 — 렌더러 · 컴파일러 · JSON 을 import 하면 컴파일이 안 된다. JDK(AWT · 파일 시스템 호출)와 안쪽 순서는 모듈로 못 막는다 — tools/lint/detekt.yml 의 층 규칙이 막는다(D-150).
 plugins {
     id("prevue.metro")
@@ -131,7 +131,7 @@ val deviceTable = tasks.register("deviceTable") {
 sourceSets.main { kotlin.srcDir(deviceTable) }
 
 // 기기 스펙의 원 측정 읽음(Android 의 px 인셋 · iOS 사이트의 safe area 크기)을 테스트 표로 옮긴다 — 데몬 본체는 쓰지 않고 검산(DeviceSpecTest)만 읽는다.
-// 열쇠는 (기기 id, 접힘, 방향)이다. enum 상수 이름은 :application 의 deviceTable 한 곳에서만 만든다.
+// 열쇠는 (기기 id, 접힘, 방향)이다. enum 상수 이름은 :core 의 deviceTable 한 곳에서만 만든다.
 val deviceReadings = tasks.register("deviceReadings") {
     val specs = rootDir.resolve("../../plugin/devices")
     val out = layout.buildDirectory.dir("generated/deviceReadings")
