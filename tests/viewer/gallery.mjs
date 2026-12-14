@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { openChrome, pause } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const board = JSON.parse(await readFile(join(root, 'src/server/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example;
+const board = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 board.selection = null;
 const repo = board.header.repo;
 const files = Array.from({ length: 40 }, (_, i) => ({

@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comments  # noqa: E402
 import lint  # noqa: E402
 
-KT = "src/server/infrastructure/src/main/kotlin/prevue/infrastructure/A.kt"
-KT_TEST = "src/server/daemon/src/test/kotlin/prevue/daemon/ATest.kt"
+KT = "src/server/infra/src/main/kotlin/prevue/infrastructure/A.kt"
+KT_TEST = "src/server/app/src/test/kotlin/prevue/daemon/ATest.kt"
 
 
 class KotlinStale(unittest.TestCase):

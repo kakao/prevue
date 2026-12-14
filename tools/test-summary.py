@@ -6,7 +6,7 @@ Gradle 테스트 태스크는 통과해도 실패해도 출력이 거의 비어,
     python3 tools/test-summary.py [결과 폴더]
 
 폴더를 빼면 integrationTest 결과를 본다. 단위 테스트는
-src/server/daemon/build/test-results/test 를 넘긴다.
+src/server/app/build/test-results/test 를 넘긴다.
 종료 0 = 전부 통과 · 1 = 실패나 오류가 있다 · 2 = XML이 없다.
 판정은 Gradle의 종료 코드다 — 요약은 읽기용이다. 테스트 태스크는 돌 때마다 이 폴더를 비우지만,
 컴파일이 실패해 태스크가 돌지 않으면 지난 실행의 XML이 그대로 남아 여기서 0이 나온다. 시각 열로 가린다.
@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT = ROOT / "src/server/daemon/build/test-results/integrationTest"
+DEFAULT = ROOT / "src/server/app/build/test-results/integrationTest"
 
 
 def first_line(text):

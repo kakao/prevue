@@ -7,7 +7,7 @@ import { attachStore, mouseInput, recordTouchPosts } from './interaction.mjs';
 import { serveViewer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const contract = join(root, 'src/server/daemon/src/test/contract/viewer.state.focus.json');
+const contract = join(root, 'src/server/app/src/test/contract/viewer.state.focus.json');
 const { example } = JSON.parse(await readFile(contract, 'utf8'));
 const image = await readFile(new URL('./img/PearlListPreview.jpg', import.meta.url));
 for (const group of example.board.groups) {

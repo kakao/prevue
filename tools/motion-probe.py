@@ -35,7 +35,7 @@ def main():
 
     cmd = [
         "./gradlew",
-        ":daemon:integrationTest",
+        ":app:integrationTest",
         "-Pmanual",
         "--tests",
         test_filter,

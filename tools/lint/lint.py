@@ -47,19 +47,20 @@ def read_layers(properties):
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
 # build-logic(D-140)의 convention plugin 도 제품 소스다.
-ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
+ROOTS = ("src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
     "src/server/%s/src/main/kotlin/" % m for m in MODULES)
 # 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
 # 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
-OLD_ROOTS = tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("entity", "domain", "json", "adapter/infra", "adapter/entry", "app") + MODULES) + (
+OLD_ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
+             "src/server/application/src/main/kotlin/", "src/server/infrastructure/src/main/kotlin/") + tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("application", "infrastructure", "entity", "domain", "json", "adapter/infra", "adapter/entry", "app") + MODULES) + (
              "plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/",
              "plugin/daemon/app/src/bridge/kotlin/",
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
-TEST_SETS = tuple((m, s) for m in ("daemon",) + MODULES for s in ("test", "integrationTest"))
+TEST_SETS = tuple((m, s) for m in ("app", "fake") + MODULES for s in ("test", "integrationTest")) + (("fake", "main"),)
 TEST_ROOTS = tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
-OLD_TEST_ROOTS = tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
-TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/")
+OLD_TEST_ROOTS = ("src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("daemon", "test"), ("daemon", "integrationTest")))
+TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/|/fake/src/main/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
 LINT_BUILD = "build/lint"
 
@@ -67,7 +68,7 @@ LINT_BUILD = "build/lint"
 def detekt_reports(modules):
     """모듈의 빌드 디렉터리는 init script 가 LINT_BUILD/<프로젝트 경로> 로 둔다(`:a:b` → a/b) — 끝 이름이 같은 모듈이 있어도 겹치지 않는다.
     폴더가 프로젝트 경로를 그대로 따른다(Gradle 기본). 소스가 없는 루트 · 빈 부모의 보고서는 기대하지 않는다"""
-    return tuple("%s/%s/daemon/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, s) for s in ("main", "bridge")) + tuple(
+    return tuple("%s/%s/app/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, s) for s in ("main", "bridge")) + tuple(
         "%s/%s/%s/reports/detekt/main.xml" % (PLUGIN, LINT_BUILD, m) for m in modules)
 
 
@@ -100,10 +101,10 @@ BASELINE = "tools/lint/clock-sleep-baseline.txt"
 NAME_RULES = {"MeaninglessName": "name/meaningless"}
 NAME_BASELINE = "tools/lint/name-baseline.txt"
 # 심은 위반은 detektMain 의 baseline · excludes 를 타지 않는 전용 태스크에서 검사한다
-SEED_TASK = ":application:detektLayerSeeds"
-SEED_REPORT = "%s/%s/application/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
-BUILD_LOGIC_TASK = ":application:detektBuildLogic"
-BUILD_LOGIC_REPORT = "%s/%s/application/reports/detekt/buildLogic.xml" % (PLUGIN, LINT_BUILD)
+SEED_TASK = ":core:detektLayerSeeds"
+SEED_REPORT = "%s/%s/core/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
+BUILD_LOGIC_TASK = ":core:detektBuildLogic"
+BUILD_LOGIC_REPORT = "%s/%s/core/reports/detekt/buildLogic.xml" % (PLUGIN, LINT_BUILD)
 EXTERNAL = re.compile(r"^//\s*외부:")
 INIT_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "detekt.init.gradle.kts"))
 DETEKT_CONFIG = "tools/lint/detekt.yml"

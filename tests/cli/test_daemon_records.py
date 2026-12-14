@@ -483,7 +483,7 @@ class MainClass(unittest.TestCase):
 
     def test_데몬을_띄우는_두_곳이_같은_메인_클래스를_넘긴다(self):
         self.assertRegex(self.source("bin", "prevue"), r'-cp "\$DAEMON_CP" %s\s' % re.escape(R.DAEMON_MAIN))
-        self.assertIn('Respawn.start("%s", ' % R.DAEMON_MAIN, self.source("..", "src", "server", "daemon", "src", "main", "kotlin", "prevue", "daemon", "Main.kt"))
+        self.assertIn('Respawn.start("%s", ' % R.DAEMON_MAIN, self.source("..", "src", "server", "app", "src", "main", "kotlin", "prevue", "daemon", "lifecycle", "Main.kt"))
 
 
 class Launch(unittest.TestCase):

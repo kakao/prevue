@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import focusContract from '../../../server/daemon/src/test/contract/viewer.state.focus.json';
-import tabsContract from '../../../server/daemon/src/test/contract/viewer.state.tabs.json';
+import focusContract from '../../../server/app/src/test/contract/viewer.state.focus.json';
+import tabsContract from '../../../server/app/src/test/contract/viewer.state.tabs.json';
 import { insetScopeChanged, receiveDecision, resizeStatusOf, screenDecision, statusHeld } from './session-decision';
 import type { ViewerState } from './state';
 

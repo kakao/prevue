@@ -15,7 +15,7 @@ import prevue_background as B
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugin"
-CONTRACT = ROOT / "src/server/daemon/src/test/contract"
+CONTRACT = ROOT / "src/server/app/src/test/contract"
 GOLDEN = Path(__file__).resolve().parent / "golden"
 UPDATE = os.environ.get("PREVUE_GOLDEN_UPDATE") == "1"
 

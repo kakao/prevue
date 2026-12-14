@@ -21,4 +21,4 @@ val layers = java.util.Properties().apply { settingsDir.resolve("gradle.properti
 require(layers.isNotEmpty()) { "gradle.properties 에 prevue.layers 가 없다" }
 include(layers.map { ":" + it.replace("/", ":") })
 // 조립 · 테스트 · 설치 산출물. 루트는 빌드 파일만 갖는다(D-140) — installPrevue · test 는 태스크 이름으로 여기서 그대로 돈다.
-include(":daemon")
+include(":app", ":fake")

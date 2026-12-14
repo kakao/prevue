@@ -7,8 +7,8 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "lint"))
 import lint  # noqa: E402
 
-LIVE = "src/server/application/src/main/kotlin/prevue/application/service/Live.kt"
-TEST = "src/server/daemon/src/test/kotlin/prevue/daemon/ServerTest.kt"
+LIVE = "src/server/core/src/main/kotlin/prevue/application/service/Live.kt"
+TEST = "src/server/app/src/test/kotlin/prevue/daemon/ServerTest.kt"
 CLOCK, SLEEP = "clock/direct-read", "test/sleep"
 
 

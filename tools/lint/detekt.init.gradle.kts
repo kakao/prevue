@@ -62,7 +62,7 @@ if (gradle.parent != null) {
             // 같은 실행 · 같은 판 · 같은 설정 파일이라 판을 올렸을 때 말없이 죽은 갈래가 드러난다. detektMain 에 얹지 않는 것은
             // 그 태스크에 baseline · excludes 가 생기면 심은 위반이 삼켜지거나 떨어지기 때문이다. detektMain 에서는 타입 해석 입력만 잇는다.
             // 경로 한정은 절대 경로라 저장소 밖 자리에서도 같은 뜻이다. 이 모듈 이름이 바뀌어 태스크가 없으면 lint.py 가 멈춘다
-            if (path == ":application") {
+            if (path == ":core") {
                 val main = tasks.getByName("detektMain")
                 @Suppress("UNCHECKED_CAST")
                 val type = buildscript.classLoader.loadClass("dev.detekt.gradle.Detekt") as Class<SourceTask>

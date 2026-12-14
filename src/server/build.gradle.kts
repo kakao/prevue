@@ -4,3 +4,25 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.metro) apply false
 }
+
+val catalog = libs
+subprojects {
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        if (path != ":fake") dependencies.add("testImplementation", project(":fake"))
+        if (path != ":app") {
+            dependencies.add("testImplementation", catalog.junit.jupiter.api)
+            dependencies.add("testRuntimeOnly", catalog.junit.jupiter.engine)
+            dependencies.add("testRuntimeOnly", catalog.junit.platform.launcher)
+            dependencies.add("testImplementation", catalog.kotlinx.coroutines.renderer)
+            dependencies.add("testImplementation", catalog.kotlinx.coroutines.test.get().toString()) { isTransitive = false }
+            dependencies.add("testImplementation", catalog.turbine.get().toString()) { isTransitive = false }
+            tasks.withType<Test>().configureEach {
+                useJUnitPlatform()
+                testLogging {
+                    events("failed")
+                    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                }
+            }
+        }
+    }
+}
