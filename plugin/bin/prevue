@@ -272,7 +272,7 @@ sync_offline() {
   out="$(sync_toolchain --offline 2>&1)" || rc=$?
   printf '%s\n' "$out" >&2
   [ "$rc" = 0 ] && return 0
-  printf '%s' "$out" | grep -qE 'available for offline mode|could not resolve plugin artifact' && return 2
+  printf '%s' "$out" | grep -q 'available for offline mode' && return 2
   return 1
 }
 

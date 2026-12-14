@@ -86,7 +86,7 @@ sh tools/sync-version.sh --check
 sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer(D-254). JDK 21+ 와 src/clients/viewer 의 node_modules 가 든다
 sh tools/bake-plugin.sh --check
 git add plugin
-git diff --cached --stat            # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다
+git diff HEAD --stat                # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다
 git commit -am "0.11.0 릴리즈 — VERSION · 매니페스트 · 구운 배포물, CHANGELOG 정리(<무엇을 합치고 고쳤나>)"
 git push origin HEAD:develop        # fast-forward 만
 gh pr create --base main --head develop --title "0.11.0 릴리즈" --body "<본문>"

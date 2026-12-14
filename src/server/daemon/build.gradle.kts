@@ -161,10 +161,10 @@ listOf("compileTestKotlin", "compileIntegrationTestKotlin").forEach { name ->
     }
 }
 
-// 픽스처는 플러그인 밖(저장소 루트)에 있다 — 설치본에 실리지 않는다(D-123)
 val bakeTo: File = providers.gradleProperty("bakeTo").map { File(it).absoluteFile }
     .getOrElse(rootDir.resolve("../../build/plugin").normalize())
 
+// 픽스처는 플러그인 밖(저장소 루트)에 있다 — 설치본에 실리지 않는다(D-123)
 val pearlFixture: File = rootDir.resolve("../../fixtures/pearl").canonicalFile
 val pearlKmpFixture: File = rootDir.resolve("../../fixtures/pearl-kmp").canonicalFile
 

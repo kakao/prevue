@@ -799,8 +799,6 @@ class Doctor(Case):
         out, _ = self.doctor(plan, f, env={"HOME": self.tmp.name, "CODEX_SANDBOX_NETWORK_DISABLED": "1"})
         self.assertTrue(out["sandbox"]["restartNeeded"])
 
-    # NFR-17. 판올림하면 새 설치에는 데몬이 없다 — show 가 스스로 띄워(아래 8c) 첫 프리뷰를 내야 한다.
-    # doctor·setup·warmup 을 거치거나 start 뒤에 show 를 또 쳐야 하면 3회가 된다.
     def test_판올림_뒤에도_첫_프리뷰는_두_번(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
@@ -934,8 +932,6 @@ class Doctor(Case):
             with self.subTest(name=name):
                 self.assertRegex(src, r'"%s"|ask/%s\.txt' % (re.escape(name), re.escape(name)))
 
-    # NFR-17 · 8c. 덤프는 있는데 데몬만 없으면 show 가 next 의 start 를 스스로 쳐 첫 프리뷰가 한 번이다.
-    # 승인이나 사람의 답이 드는 것(툴체인 · 덤프 · 고를 것)이 남으면 띄우지 않고 doctor 로 보낸다.
     def test_데몬만_없으면_show_가_스스로_띄운다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f)

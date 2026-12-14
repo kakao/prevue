@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const viewer = process.argv[2];
 if (!viewer) throw Error('node capture-pearl.mjs <pearl 뷰어 URL>');
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const file = join(root, 'fixtures/pearl/feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/PearlPreviews.kt');
 const out = join(root, 'src/clients/viewer/stories/pearl');
 const url = path => new URL(path, viewer);

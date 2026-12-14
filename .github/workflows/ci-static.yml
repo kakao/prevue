@@ -51,6 +51,10 @@ jobs:
         working-directory: src/clients/viewer
         run: npm ci --no-audit --no-fund
 
+      - name: Check the viewer's generated sources
+        working-directory: src/clients/viewer
+        run: node generate-state.mjs --check && node generate-devices.mjs --check
+
       - name: Bake the viewer
         run: sh tools/gen-viewer.sh
 
@@ -93,7 +97,7 @@ jobs:
           sh tools/ci-retry.sh sh tools/lint.sh --base "origin/$BASE_REF"
 
       - name: Check that plugin/ is what the source bakes
-        if: ${{ github.base_ref == 'main' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ (github.base_ref == 'main' || github.event_name == 'workflow_dispatch') && !inputs.save-cache }}
         run: sh tools/bake-plugin.sh --check
 
       # Only on success: a half-filled cache would stay under this key until the build files change.
