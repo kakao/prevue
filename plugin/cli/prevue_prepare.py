@@ -213,8 +213,6 @@ def stop_servers():
             pass
 
 
-# 다시 띄우는 동안 보던 탭이 같은 자리의 새 서버에 다시 붙는다 — 새 탭(준비 화면)을 겹쳐 열지 않는다.
-# start 는 warmup 이 서버를 내리며 남긴 표시로, warmup --show 는 아직 떠 있는 서버에 붙은 뷰어로 안다.
 def reattaching(mode, port):
     marker = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue"))) / "servers" / ("reattach-" + port)
     if mode == "start":
@@ -326,7 +324,6 @@ def run(mode, port, args):
             reattaching("start", port)
             result["preparation"] = {key: warmup[key] for key in ("classpath", "module", "variant", "gradle") if key in warmup}
         code = code or (1 if result.get("ok") is False else 0)
-        # 이어받기는 짐작이다 — 실패했거나 보던 탭이 새 서버에 다시 붙지 않았으면(닫혔다 · 숨었다 · 다른 자리) 지금 연다
         if reattach and (code or not reattached(result.get("viewer"))):
             reattach = False
             opened = open_browser(url if code else result.get("viewer") or url, no_open)

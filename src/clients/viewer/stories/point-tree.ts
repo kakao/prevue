@@ -1,12 +1,8 @@
-// 가리키기 카드 스토리의 재료 — pearl 0번 그림(600×1300px = 360×780dp)의 노드 트리를 눈으로 잡아 본뜬 것이다. 실제로는 서버가 준 트리의 bounds 와
-// 레이아웃마다 실은 modifier 체인(ViewInfoJson · ModifierChain)을 쓴다. 그림은 360px 로 보이므로 px 좌표 × 0.6 이 곧 화면 px 이자 dp 다.
-// 카드의 내용은 뷰어와 같은 함수(workspace/card.ts)로 짓는다.
 import { boxOf, originOf, previewsOf, treeOf, type PreviewIndex, type TreeHit } from '../src/workspace/card';
 import type { CardModifier, CardOrigin, PointCardData, PointNode, PointSay } from '../src/workspace/view';
 
 export type Node = {
   name: string; file: string; line: number; module?: string;
-  /** 그림 px 좌표 [왼 · 위 · 오른 · 아래] — 그림이 없는 사슬(긴 사슬)은 크기만 준다(size, dp) */
   b?: readonly [number, number, number, number]; size?: readonly [number, number];
   mods: CardModifier[]; kids: Node[]; previews?: string[];
 };
@@ -24,7 +20,6 @@ const N = (spec: Spec): Node => ({ ...spec, mods: spec.mods ?? [], kids: spec.ki
 const fill: CardModifier = { name: 'fillMaxWidth', sizes: ['width'] };
 const fillSize: CardModifier = { name: 'fillMaxSize', sizes: ['width', 'height'] };
 const wrap: CardModifier = { name: 'wrapContent', sizes: ['width', 'height'] };
-/** 그린 앱의 색이라 역할 이름이 아니다 — 서버가 준 값을 그대로 견본으로 쓴다(ModifierChain 의 #RRGGBB · CSS #RRGGBBAA). */
 const bg = (hex: string): CardModifier => ({ name: 'background', value: hex, color: `${hex}FF` });
 const text = (s: string, file: string, line: number, b: Node['b']) => N({ name: 'Text', file, line, b, mods: [wrap, { name: 'text', value: `"${s}"` }] });
 
@@ -58,7 +53,6 @@ export const pearl = N({ name: 'PearlTheme', file: THEME, line: 20, module: ':co
   ] }),
 ] });
 
-// 긴 사슬 — 나우인안드로이드 화면 트리를 프로젝트 소스 · 크기 있는 노드로 좁힌 조상 19칸 아래의 AsyncImage(깊이 20)다. 그림 좌표가 없어 상태 카드에만 쓴다.
 const NEWS = '/Users/me/nowinandroid/core/ui/src/main/kotlin/com/google/samples/apps/nowinandroid/core/ui/NewsResourceCard.kt';
 const niaModule: Record<string, string> = { NiaTheme: ':core:designsystem', NiaBackground: ':core:designsystem', NiaGradientBackground: ':core:designsystem', NiaApp: ':app', NiaNavigationSuiteScaffold: ':core:designsystem', NiaNavHost: ':app', ForYouScreen: ':feature:foryou', newsFeed: ':core:ui', NewsResourceCardExpanded: ':core:ui', NewsResourceHeaderImage: ':core:ui' };
 export const asyncImage = N({ name: 'AsyncImage', file: NEWS, line: 214, size: [331.4, 180],
@@ -67,7 +61,6 @@ export const asyncImage = N({ name: 'AsyncImage', file: NEWS, line: 214, size: [
 export const nia = ['NiaTheme', 'NiaBackground', 'NiaGradientBackground', 'NiaApp', 'NiaNavigationSuiteScaffold', 'Scaffold', 'Column', 'NiaNavHost', 'NavHost', 'ForYouScreen', 'Box', 'LazyVerticalStaggeredGrid', 'newsFeed', 'NewsResourceCardExpanded', 'Card', 'Column', 'Row', 'NewsResourceHeaderImage', 'Box']
   .reduceRight<Node>((inner, name, i) => N({ name, file: NEWS, line: 40 + i * 7, module: niaModule[name], size: [412, 600 - i * 20], mods: [fill], kids: [inner], previews: i === 9 ? ['ForYouScreenPopulatedFeed'] : undefined }), asyncImage);
 
-/** 한 트리의 고를 수 있는 노드 — 뷰어의 flatten 처럼 트리 순서 id 와 조상 id 를 붙인다. bounds 는 그림 px(긴 사슬은 dp 를 px 로 둔다). */
 export type Picked = TreeHit & { node: Node };
 export function flat(root: Node): Picked[] {
   const out: Picked[] = [];
@@ -81,20 +74,17 @@ export function flat(root: Node): Picked[] {
 }
 export const find = (list: Picked[], name: string, nth = 0) => list.filter(n => n.name === name)[nth];
 export const rectOf = (n: Picked) => n.node.b ? { left: n.bounds[0] * PX, top: n.bounds[1] * PX, width: (n.bounds[2] - n.bounds[0]) * PX, height: (n.bounds[3] - n.bounds[1]) * PX } : null;
-/** 누른 점(그림 px)을 품은 가장 작은 노드 — 그림의 가리키기와 같다. */
 export function hit(list: Picked[], x: number, y: number): Picked | null {
   const inside = list.filter(n => n.node.b && x >= n.bounds[0] && x < n.bounds[2] && y >= n.bounds[1] && y < n.bounds[3]);
   return inside.sort((a, b) => (a.bounds[2] - a.bounds[0]) * (a.bounds[3] - a.bounds[1]) - (b.bounds[2] - b.bounds[0]) * (b.bounds[3] - b.bounds[1]) || b.ups.length - a.ups.length)[0] ?? null;
 }
 
-/** 출처와 Preview 는 서버의 색인이 정한다 — 스토리는 트리에 손으로 붙인 모듈 · Preview 이름으로 같은 모양의 색인을 짓는다. */
 function indexFor(list: Picked[]): PreviewIndex {
   const modules = new Map(list.filter(n => n.node.module).map(n => [n.name!, n.node.module!]));
   const callers = new Map(list.filter(n => n.node.previews).map(n => [n.name!, n.node.previews!.map(fn => ({ file: `${repo}/app/src/main/kotlin/Previews.kt`, rel: 'app/src/main/kotlin/Previews.kt', fn }))]));
   return { modules, callers };
 }
 
-/** 노드 하나를 가리켰을 때 카드가 받는 것 — 뷰어의 point.ts showCard 와 같은 함수로 짓는다. 긴 사슬은 크기가 dp 라 밀도 1 이다. */
 export function cardOf(list: Picked[], here: Picked, { copied = true, bare = false, msg, from }: { copied?: boolean; bare?: boolean; msg?: string; from?: PointNode['origin'] | 'unknown' } = {}): PointCardData {
   const index = bare ? null : indexFor(list), name = here.name;
   const say: PointSay = msg ? { msg } : { msg: null, ref: `@${here.node.file}#L${here.lineNumber}`, file: here.node.file, copied, again: copied ? undefined : () => {} };

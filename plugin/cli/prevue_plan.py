@@ -502,9 +502,6 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
         if resfrom:
             resdump = dump_path(projects, repo, resfrom, resource_variant(repo, resfrom, chosen))
             if not dump_ok(dump) and dump_ok(resdump) and dump_hosts(resdump, repo, module):
-                # 자기 덤프가 없어도 그 앱의 덤프가 이 모듈을 담으면 그것으로 띄운다. 앱 서버가 떠 있으면 덤프 없이 그리는 것(doctor 의
-                # hosted)과 같은 렌더러다(D-38) — 서버가 내려갔다는 이유로 승인과 Gradle 두 번을 다시 치를 까닭이 없다.
-                # 컴파일 인자는 서버가 앱 덤프에서 끌어낸다. 모자라 실패하면 그 실패의 remedy 가 이 모듈의 warmup 을 말한다.
                 out.update({"classpath": resdump, "host": resfrom, "hostChosenBy": by})
                 for k in ("variantChanged", "dumpOutdated"):
                     out.pop(k, None)
@@ -696,7 +693,6 @@ def server_status(text):
     return mod, st.get("modules") or ([mod] if mod else []), st.get("variant") or ""
 
 
-# 서버가 쥔 것이 낡아 다시 떠야 닫히는 낡음 — 리소스 APK와 빌드 파일은 서버가 살아 있는 한 그대로다(StaleReasons).
 RESTART_STALE = ("resources", "build-files")
 
 
@@ -810,14 +806,11 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     종료 0 준비됨(서버까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
     """
     out = dict(out)
-    # 같은 앱의 다른 모듈이면 떠 있는 서버가 그린다 — 이 모듈의 덤프도 고를 변형도 필요 없다(앱 덤프에서 끌어낸다, Q4).
     hosted = alive and bool(out.get("module")) and out["module"] in (list(dmods) or [dmod])
     if hosted:
         rc = 0
         for k in ("need", "choose", "hint", "why", "dumpOutdated", "variantChanged"):
             out.pop(k, None)
-    # 살아 있는 서버가 이 모듈을 안 그리면 이 파일에게는 없는 것이다. 그 서버는 그대로 두고 next 의 start 가
-    # 새 자리에 이 앱의 서버를 하나 더 띄운다(D-50). 자리 계산이 그리는 서버나 빈자리만 주므로 여기는 --port 를 직접 줬을 때뿐이다.
     elif alive and dmod and out.get("module") and dmod != out["module"]:
         alive = False
     missing = []
@@ -825,8 +818,6 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if sandbox:
         out["sandbox"] = sandbox
         missing.append("sandbox")
-    # 서버를 띄울 java 가 없거나 21 미만이다(jdkver 가 찾은 버전). 덤프 승인보다 먼저 말한다 — 승인받고 Gradle 을 몇 분 돌린 뒤에야
-    # start 가 실패하면 대화가 두 번 끊긴다. 저장소를 못 찾은 응답(error)은 그 이유가 먼저고, 서버가 떠 있는데 못 닿는 것(blocked)은
     # JDK 가 아니라 셸의 문제다. 고를 것(need:"choose")은 JDK 를 깐 뒤의 doctor 가 다시 묻는다 — 지금 물으면 고를 후보 없이 묻게 된다
     if nojdk and not alive and not blocked and "error" not in out:
         missing.append("jdk")
@@ -835,8 +826,6 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
             out["jdkVersion"] = jdkver
         if jdkfrom == "none":
             out["jdkSearched"] = True
-    # 서버가 android.jar 를 찾을 Android SDK 가 없다(nosdk 가 찾아본 폴더). java 와 같은 자리 · 같은 이유다 — 덤프는
-    # local.properties 의 sdk.dir 로 돌 수 있어도 서버는 그것을 읽지 않아, 승인받고 warmup 을 다 돌린 뒤에야 서버가 죽는다
     if nosdk and not alive and not blocked and "error" not in out:
         missing.append("sdk")
         out["sdk"] = nosdk
@@ -846,7 +835,6 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if not hosted and "error" not in out and (rc == 2 or not out.get("classpath")
                                or (out.get("resourcesFrom") and not out.get("resourcesClasspath"))):
         missing.append("dump")
-    # 이 파일을 그리는 서버가 리소스 · 빌드 파일 변경 전의 것을 쥐고 있다 — 덤프가 멀쩡해도(hosted) 다시 떠야 닫힌다
     stale = list(dstale) if alive and not blocked else []
     if stale:
         out["serverStale"] = stale
@@ -872,7 +860,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if last:
         out["lastRun"] = last
     if blocked:
-        missing.append("network")       # 서버는 있다. 이 셸이 못 닿는 것이다 — start 가 아니라 셸을 바꿔야 한다
+        missing.append("network")
         out["networkBlocked"] = True
         out["error"] = blocked_msg
     elif not alive:
@@ -1117,7 +1105,6 @@ def warmup_target(repo, module, variant, resfrom, plan_text, gradle_jdk):
 
 
 # 단계 — (이름, 앞 시각, 뒤 시각). 시각은 init 스크립트가 남긴 것이고 start · end 는 CLI 의 벽시계다.
-# startup 은 gradlew 래퍼 · 서버 기동/접속, finish 는 덤프를 쓴 뒤 빌드가 끝나 셸로 돌아오기까지다.
 GRADLE_PHASES = [("startup", "start", "initAt"), ("settings", "initAt", "settingsAt"), ("configure", "settingsAt", "configuredAt"),
                  ("graph", "configuredAt", "graphAt"), ("execute", "graphAt", "dumpedAt"), ("finish", "dumpedAt", "end")]
 GRADLE_TASKS = ["graphTasks", "ran", "upToDate", "fromCache", "noSource", "skipped"]
@@ -1187,7 +1174,7 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
     if calls:
         r["gradle"] = {"calls": int(calls), "ms": int(ms or 0), "runs": runs or None}   # 고정비 내역은 runs 의 줄마다
     if stopped.split():
-        r["stoppedServers"] = [int(p) for p in stopped.split()]   # 옛 덤프를 쥔 내 서버 — next 의 start 가 새 덤프로 띄운다
+        r["stoppedServers"] = [int(p) for p in stopped.split()]
     drawn(r)
     if others.split():
         r["otherServers"] = [int(p) for p in others.split()]
@@ -1313,7 +1300,6 @@ def viewer_at(port):
 
 
 # 다음 명령은 이 응답을 낸 체크아웃의 bin/prevue 로 친다. PATH 의 prevue 가 그 파일이 아니면(워크트리 · 다른 판 · PATH 에 없는
-# Codex 설치본) 경로로 적는다 — "prevue start" 를 그대로 치면 남의 체크아웃이 이 대상의 서버를 띄운다.
 SELF = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "prevue"))
 
 
@@ -1456,9 +1442,9 @@ def main(argv):
         last_runs = [r for r in (background.last_run(x, a[4]) for x in runs) if r]
         _emit(*doctor(out, int(a[1]), a[2] == "true", a[3], a[4], dmod, a[6] == "true", a[7], os.environ, dmods,
                       restart_stale(a[5]), a[8], a[9], a[10], a[11] if len(a) > 11 else "", background.preparing(records), last_runs))
-    elif cmd == "runtime-missing":           # <쓸 수 없는 JDK|""> <찾은 주 버전|""> <없는 SDK|""> [JDK 출처] — start 가 서버를 띄우기 전에 멈출 때
+    elif cmd == "runtime-missing":
         _emit(runtime_missing(a[0], a[1], a[2], a[3] if len(a) > 3 else ""))
-    elif cmd == "hosts":                     # <서버 status> <모듈> [변형] — 종료 0 이 서버가 그린다 · 1 다른 앱의 모듈이거나 서버 없음
+    elif cmd == "hosts":
         sys.exit(0 if hosts(a[0], a[1], a[2] if len(a) > 2 else "") else 1)
     elif cmd == "resource-variant":          # <repo> <리소스 모듈> <이 모듈의 변형> — 리소스 모듈을 뜰 변형
         print(resource_variant(a[0], a[1], a[2]))
@@ -1470,7 +1456,7 @@ def main(argv):
         sys.exit(0 if agy_sandboxed(os.environ) else 1)
     elif cmd == "with-servers":              # <status> + stdin: 포트\tstatus 줄
         print(with_servers(a[0], sys.stdin.read().splitlines()))
-    elif cmd == "server-module":             # <서버 status> — 지금 그리는 모듈
+    elif cmd == "server-module":
         print(server_status(a[0])[0])
     elif cmd == "dump-failure":              # <stderr 파일> <module> <variant> <given 0|1> [--resources-from 로 받은 것] [파일] [repo]
         #                                      — 첫 줄 다시 뜰 변형, 둘째 줄 대신 뜰 앱(<앱>|<변형>), 셋째 줄 오류 응답
@@ -1486,7 +1472,7 @@ def main(argv):
         if choose:
             _emit(choose, 2)
         print(mod)
-    elif cmd == "agent-view":                # [뷰어 주소] [show 응답] + stdin: 서버 응답 — JSON 이 아니면 그대로 낸다
+    elif cmd == "agent-view":
         raw = sys.stdin.read()
         try:
             d = json.loads(raw)
@@ -1501,7 +1487,7 @@ def main(argv):
         # complete:false 는 인터랙티브 중이라 다른 카드에 저장 전 그림이 남았다 — 0 으로 끝내면 에이전트가 옛 그림을 새 그림으로 믿는다
         if isinstance(d, dict) and d.get("complete") is False:
             sys.exit(1)
-    elif cmd == "previews-of":               # <이름> <post 종료 코드> + stdin: 서버 응답 — 종료 코드가 판정이다
+    elif cmd == "previews-of":
         raw = sys.stdin.read()
         try:
             d = json.loads(raw)
@@ -1538,8 +1524,6 @@ def main(argv):
         print("\n".join(t))
     elif cmd == "warmup-finish":             # <repo> <Gradle 전 epoch ms> <모듈> <변형> <prevue 체크아웃> <덤프> <리소스 덤프> <파일>
         #                                      <gradle jdk> <출처> <Gradle 호출 수> <그 ms> <회차 기록> + stdin: 포트\tstatus 줄
-        # 첫 줄 내릴 포트들 · 둘째 줄 남의 포트들 · 셋째 줄 응답. 응답은 내릴 서버를 내린 뒤에 셸이 낸다 — 포트를 먼저 내보내
-        # 지문이나 응답이 실패해도 셸이 서버는 내린다
         repo, since_ms, module, variant, root, out, resout = a[:7]
         stop, others = warmup_servers(sys.stdin.read().splitlines(), module, variant, root)
         print(" ".join(stop))

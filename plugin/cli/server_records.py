@@ -110,7 +110,7 @@ def state(pid_text, port, mtime, boot, kill=signal0, command=command_of):
 def sweep(path, boot):
     """부팅 전에 쓴 죽은 기록을 지운다. 옆으로 옮긴 뒤 다시 본다 — 그 사이 같은 자리에 서버를 띄워 새로 썼으면
     (start 의 echo · 서버의 Respawn.writePid) 되돌린다. 산 서버의 기록은 지우지 않는다."""
-    aside = "%s.%d.gone" % (path, os.getpid())   # server-*.pid 로 끝나지 않아 아무도 기록으로 읽지 않는다
+    aside = "%s.%d.gone" % (path, os.getpid())
     try:
         os.rename(path, aside)
     except OSError:
