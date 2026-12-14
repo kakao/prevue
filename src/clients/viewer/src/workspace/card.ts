@@ -1,4 +1,4 @@
-// 가리키기 카드(D-162)의 내용을 짓는다 — 고를 수 있는 노드 목록 · 가리킨 노드 · Preview 색인에서. DOM 도 데몬도 모르는 순수 함수라 스토리와 함께 쓴다.
+// 가리키기 카드(D-162)의 내용을 짓는다 — 고를 수 있는 노드 목록 · 가리킨 노드 · Preview 색인에서. DOM 도 서버도 모르는 순수 함수라 스토리와 함께 쓴다.
 import type { CardBox, CardModifier, CardOrigin, CardPreview, CardRow, CardTree, PointNode } from './view';
 
 /** 고를 수 있는 노드 하나 — id 는 트리 순서, ups 는 조상 노드의 id(가까운 것이 뒤), mods 는 그 자리의 첫 레이아웃이 가진 modifier 체인. */

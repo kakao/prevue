@@ -7,7 +7,7 @@ import './flip8-cover-camera.css';
 // 배제 상자는 실기기 dumpsys display 의 boundingRect Rect(428, 839 - 948, 1048)px = 218.95×88dp 아래 · 오른쪽에 붙은 사각이다.
 // 구멍 셋은 실물 사진(2026-11-18)을 adb 스크린숏 글자 10곳에 맞춘 호모그래피로 펴서 잰 값이다(±2dp, 화면 왼쪽 위 기준 dp).
 // 고른 것(2026-11-18, 사용자): B 렌즈 링 — 렌즈 둘에 얇은 테와 유리 반점, 플래시는 평면 구멍.
-// 내비 핸들은 데몬 DeviceChrome 의 규칙대로 배제 상자 옆 남은 띠 중 넓은 쪽 가운데다. 화면 내용은 다이얼러를 흉내 낸 그림이다.
+// 내비 핸들은 서버 DeviceChrome 의 규칙대로 배제 상자 옆 남은 띠 중 넓은 쪽 가운데다. 화면 내용은 다이얼러를 흉내 낸 그림이다.
 const meta = { title: '시안/Flip8 커버 카메라', args: { box: true, zoom: 1.25 } } satisfies Meta<Args>;
 export default meta;
 type Args = { box: boolean; zoom: number };

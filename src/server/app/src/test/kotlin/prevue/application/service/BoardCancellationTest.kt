@@ -15,15 +15,15 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.CardResult
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.TestGraph
-import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.awaitUntil
+import prevue.server.fake.Fixture
+import prevue.server.fake.TestGraph
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
 
 class BoardCancellationTest {
     private val fx = Fixture(previews = 4)
     private val job = SupervisorJob()
-    private val daemon = CoroutineScope(job + Dispatchers.Default)
+    private val server = CoroutineScope(job + Dispatchers.Default)
 
     @AfterEach fun tearDown() {
         fx.renderer.hold.countDown()
@@ -31,7 +31,7 @@ class BoardCancellationTest {
         fx.close()
     }
 
-    private fun opened(): TestGraph = fx.graph(scope = daemon).also {
+    private fun opened(): TestGraph = fx.graph(scope = server).also {
         runBlocking { it.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
     }
 

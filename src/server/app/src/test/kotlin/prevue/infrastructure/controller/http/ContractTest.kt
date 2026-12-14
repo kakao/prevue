@@ -15,11 +15,11 @@ import prevue.infrastructure.json.Json
 import prevue.application.domain.model.Bitmap
 import prevue.application.lang.Clock
 import prevue.application.domain.model.Frame
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitState
-import prevue.daemon.fake.awaitUntil
-import prevue.daemon.fake.eventually
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitState
+import prevue.server.fake.awaitUntil
+import prevue.server.fake.eventually
+import prevue.server.fake.awaitBoardFilled
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ContractTest {
@@ -69,7 +69,7 @@ class ContractTest {
         check("preview-files.pending", get("/preview-files.json"))
         check("previews.of.pending", post("/previews", mapOf("of" to "Badge")))
         runBlocking { uc.watchers.indexPreviewFiles() }
-        prevue.daemon.fake.awaitUntil("보드가 그린 앞 장이 갤러리 캐시에 남기") { uc.galleryShots.kept(File(f)) != null }
+        prevue.server.fake.awaitUntil("보드가 그린 앞 장이 갤러리 캐시에 남기") { uc.galleryShots.kept(File(f)) != null }
         check("preview-files", get("/preview-files.json"))
         check("previews.of", post("/previews", mapOf("of" to "lib.Badge")))
         val card = "/gallery/card?file=" + java.net.URLEncoder.encode(f, UTF_8)
@@ -203,8 +203,8 @@ class ContractTest {
         check("focus.error.size-without-on", post("/focus", mapOf("index" to 0, "interactive" to false, "size" to "400x500")))
         check("unknown", post("/nope", emptyMap()))
 
-        val daemon = request("GET", "/daemon", null)
-        if (daemon.first != 200) misses += "daemon: $daemon"
+        val server = request("GET", "/server", null)
+        if (server.first != 200) misses += "server: $server"
         val stream = URI("http://127.0.0.1:$port/stream").toURL().openConnection() as HttpURLConnection
         if (stream.contentType?.startsWith("multipart/x-mixed-replace") != true) misses += "stream: ${stream.contentType}"
         stream.disconnect()

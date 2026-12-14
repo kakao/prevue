@@ -19,9 +19,9 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import prevue.application.domain.model.SourceChange
-import prevue.daemon.fake.awaitUntil
-import prevue.daemon.fake.dispatchersOn
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.awaitUntil
+import prevue.server.fake.dispatchersOn
+import prevue.server.fake.realDispatchers
 
 class PollingSourceWatcherTest {
     @TempDir lateinit var directory: Path

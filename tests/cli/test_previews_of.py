@@ -9,7 +9,7 @@ import subprocess
 import unittest
 
 from test_plan import P
-from test_seat import ROOT, DaemonSeat
+from test_seat import ROOT, ServerSeat
 
 DEF = {"path": "/r/lib/Badge.kt", "rel": "lib/Badge.kt", "module": ":lib"}
 PREVIEW = {"fqn": "demo.BadgesKt.BadgePreview", "fn": "BadgePreview", "file": "/r/app/Badges.kt", "rel": "app/Badges.kt", "module": ":app"}
@@ -47,13 +47,13 @@ class Judgement(unittest.TestCase):
         out, code = P.previews_of(index(ready=False), "Badge", 0)
         self.assertEqual((code, out["ready"]), (3, False))
 
-    def test_데몬이_of_를_모르면_1_이고_파일로_돌아가게_한다(self):
+    def test_서버가_of_를_모르면_1_이고_파일로_돌아가게_한다(self):
         out, code = P.previews_of({"ok": False, "error": "java.lang.IllegalStateException: file이 필요하다"}, "Badge", 1)
         self.assertEqual((code, out["ok"]), (1, False))
         self.assertIn("prevue show <file>", out["error"])
 
-    def test_데몬이_없으면_3_이고_파일을_찾아_show_하라고_한다(self):
-        out, code = P.previews_of({"ok": False, "daemon": False, "error": "No daemon"}, "Badge", 3)
+    def test_서버가_없으면_3_이고_파일을_찾아_show_하라고_한다(self):
+        out, code = P.previews_of({"ok": False, "server": False, "error": "No server"}, "Badge", 3)
         self.assertEqual(code, 3)
         self.assertIn("prevue show <file>", out["error"])
 
@@ -73,7 +73,7 @@ class SlowIndex(BaseHTTPRequestHandler):
         self.reply(index([DEF], [PREVIEW] if ready else [], ready=ready, of=body["of"].rsplit(".", 1)[-1]))
 
     def reply(self, body):
-        data = json.dumps(body, separators=(",", ":")).encode()   # 실제 데몬처럼 빈칸 없이 — 셸이 grep 으로 ready 를 읽는다
+        data = json.dumps(body, separators=(",", ":")).encode()   # 실제 서버처럼 빈칸 없이 — 셸이 grep 으로 ready 를 읽는다
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -84,7 +84,7 @@ class SlowIndex(BaseHTTPRequestHandler):
         pass
 
 
-class Waiting(DaemonSeat):
+class Waiting(ServerSeat):
     handler = SlowIndex
 
     def setUp(self):
@@ -103,7 +103,7 @@ class Waiting(DaemonSeat):
         self.assertEqual(json.loads(p.stdout)["previews"][0]["fqn"], PREVIEW["fqn"])
 
 
-    def test_파일_없이_불러도_지금_저장소에_데몬이_없으면_남의_데몬에게_묻지_않는다(self):
+    def test_파일_없이_불러도_지금_저장소에_서버가_없으면_남의_서버에게_묻지_않는다(self):
         other = Path(self.tmp.name, "other")
         other.mkdir()
         Path(other, "settings.gradle.kts").touch()
@@ -116,14 +116,14 @@ class Waiting(DaemonSeat):
         self.assertEqual(SlowIndex.asked, [])
 
 
-class NoDaemon(DaemonSeat):
+class NoServer(ServerSeat):
     """자리에 아무도 없다 — 기록만 지우면 된다."""
     handler = SlowIndex
 
-    def test_데몬이_없으면_파일을_찾아_show_하라고_3_으로_답한다(self):
+    def test_서버가_없으면_파일을_찾아_show_하라고_3_으로_답한다(self):
         self.server.shutdown()
         self.server.server_close()
-        for f in Path(self.home, ".prevue", "daemons").iterdir():
+        for f in Path(self.home, ".prevue", "servers").iterdir():
             f.unlink()
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         p = subprocess.run([str(ROOT / "bin/prevue"), "previews", "--of", "Badge", self.file], capture_output=True, text=True,

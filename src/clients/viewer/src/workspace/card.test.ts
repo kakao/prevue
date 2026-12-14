@@ -9,7 +9,7 @@ const index = indexOf({
 });
 
 describe('originOf', () => {
-  it('returns compose or library directly when reported by the daemon', () => {
+  it('returns compose or library directly when reported by the server', () => {
     expect(originOf({ name: 'Text', origin: 'compose' }, null)).toBe('compose');
     expect(originOf({ name: 'Title', origin: 'library' }, index)).toBe('library');
   });
@@ -24,7 +24,7 @@ describe('originOf', () => {
     expect(originOf({ name: 'Label', origin: 'project' }, null)).toBeNull();
   });
 
-  it('returns null without guessing from the index when the daemon origin is unknown', () => {
+  it('returns null without guessing from the index when the server origin is unknown', () => {
     expect(originOf({ name: 'PearlScreen' }, index)).toBeNull();
     expect(originOf({ name: 'PearlScreen', origin: undefined }, index)).toBeNull();
   });

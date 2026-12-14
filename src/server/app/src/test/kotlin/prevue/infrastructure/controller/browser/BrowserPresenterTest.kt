@@ -20,19 +20,19 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.LaneSpy
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.Fixture
+import prevue.server.fake.LaneSpy
+import prevue.server.fake.realDispatchers
 import prevue.application.lang.PrevueDispatchers
 import prevue.infrastructure.controller.http.Relay
 import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ScreenSize
-import prevue.daemon.fake.awaitState
-import prevue.daemon.fake.awaitUntil
-import prevue.daemon.fake.awaitValue
-import prevue.daemon.fake.eventually
-import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.watching
+import prevue.server.fake.awaitState
+import prevue.server.fake.awaitUntil
+import prevue.server.fake.awaitValue
+import prevue.server.fake.eventually
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.watching
 
 class BrowserPresenterTest {
     private val fx = Fixture()

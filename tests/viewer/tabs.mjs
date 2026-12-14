@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { openFile, requireDaemon } from "./daemon.mjs";
+import { openFile, requireServer } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/tabs.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 await openFile(viewer, "AdaptivePreviews.kt");
 let browser, checked = 0;
 try {

@@ -23,7 +23,7 @@ public object CompileBindings {
 internal class CompilerBoot(
     private val toolchain: CompilerToolchain,
     private val dumps: Dumps,
-    private val paths: DaemonPaths,
+    private val paths: ServerPaths,
     private val log: InfraLog,
     private val dispatchers: PrevueDispatchers,
     private val monotonic: MonotonicClock,

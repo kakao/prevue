@@ -41,7 +41,7 @@ describe('devSel', () => {
     expect(devSel(dev('fold8'), false, 'landscape-left')).toBe('fold8');
   });
 
-  it('spells the posture as the daemon size key', () => {
+  it('spells the posture as the server size key', () => {
     expect(devSel(dev('fold8'), true, 'landscape-right')).toBe('fold8-folded-land-right');
     expect(devSel(dev('pixel9'), false, 'landscape-left')).toBe('pixel9-land');
   });

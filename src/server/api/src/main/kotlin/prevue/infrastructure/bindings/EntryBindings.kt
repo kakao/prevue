@@ -14,7 +14,7 @@ import prevue.infrastructure.controller.http.HttpSeat
 import prevue.infrastructure.controller.http.HttpShutdown
 import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.Relay
-import prevue.infrastructure.controller.http.Server
+import prevue.infrastructure.controller.http.HttpGateway
 import prevue.application.service.Live
 import prevue.application.lang.PrevueDispatchers
 import prevue.application.lang.MonotonicClock
@@ -54,7 +54,7 @@ public object EntryBindings {
     }
 
     @Provides @SingleIn(AppScope::class)
-    internal fun server(
+    internal fun gateway(
         endpoints: Set<HttpEndpoint>, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
-    ): Server = Server(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
+    ): HttpGateway = HttpGateway(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
 }

@@ -1,5 +1,5 @@
 import { motionMs } from '../runtime/motion';
-import { daemonText, phrase } from '../runtime/strings';
+import { serverText, phrase } from '../runtime/strings';
 import type { Card, ViewerState } from '../state';
 import { createScene } from './entry-scene';
 import { land } from './landing';
@@ -146,7 +146,7 @@ export function prepareViewer(): Preparation | null {
       const next = boardKey(s);
       if (ready && (next !== key || s.screen !== 'board')) { dispose(); return; }
       if (ready) return;
-      if (s.error) { fail(daemonText(s.error)); return; }
+      if (s.error) { fail(serverText(s.error)); return; }
       if (!request.file && s.header.repo && s.screen === 'empty') { dispose(); return; }
       if (s.screen === 'focus' && s.focus?.imageUrl && !s.busy) { dispose(); return; }
       if (!s.board) return;
@@ -156,7 +156,7 @@ export function prepareViewer(): Preparation | null {
       const cards = s.board.groups.flatMap(group => group.cards);
       if (s.busy || !cards.length || cards.some(card => !card.rendered || card.stale)) return;
       const broken = cards.find(card => card.ok === false);
-      if (broken) { fail(daemonText(broken.failure) || phrase('prep.render.failed')); return; }
+      if (broken) { fail(serverText(broken.failure) || phrase('prep.render.failed')); return; }
       if (next === key) return;
       key = next;
       const turn = ++revision;

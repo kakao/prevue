@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.daemon.fake.realMonotonic
+import prevue.server.fake.realMonotonic
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import prevue.daemon.fake.LaneSpy
+import prevue.server.fake.LaneSpy
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Timeout(20)

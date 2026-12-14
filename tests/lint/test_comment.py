@@ -9,7 +9,7 @@ import comments  # noqa: E402
 import lint  # noqa: E402
 
 KT = "src/server/infra/src/main/kotlin/prevue/infrastructure/A.kt"
-KT_TEST = "src/server/app/src/test/kotlin/prevue/daemon/ATest.kt"
+KT_TEST = "src/server/app/src/test/kotlin/prevue/server/ATest.kt"
 
 
 class KotlinStale(unittest.TestCase):

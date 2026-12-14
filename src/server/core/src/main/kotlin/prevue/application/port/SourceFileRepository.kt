@@ -9,7 +9,7 @@ interface SourceFileRepository {
     fun index(): SourceIndex?
     /** 베이스네임이 같은 파일들의 절대경로. */
     fun candidates(fileName: String): List<String>
-    /** 데몬이 보는 모듈의 소스 루트(절대경로). */
+    /** 서버가 보는 모듈의 소스 루트(절대경로). */
     val sourceRoots: List<String>
     /** [sourceRoots] 아래의 `.kt` 전부. 색인을 다 지을 때까지 기다린다. */
     suspend fun sourceFiles(): List<File>

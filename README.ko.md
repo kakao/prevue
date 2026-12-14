@@ -111,11 +111,11 @@ Preview 파일이 많아지면 이름이 기억나지 않아 찾기 어렵습니
 
 ## 에이전트가 셋이어도 가볍게
 
-Android Studio는 Preview 한 장을 보는 데도 Gradle · Kotlin 데몬까지 띄워 메모리를 8GB쯤 씁니다. 저희도 36GB Mac에서 에이전트 셋에게 워크트리를 하나씩 맡겼다가, Android Studio 세 개 때문에 스왑이 일어나 모든 작업이 느려졌습니다.
+Android Studio는 Preview 한 장을 보는 데도 Gradle · Kotlin 서버까지 띄워 메모리를 8GB쯤 씁니다. 저희도 36GB Mac에서 에이전트 셋에게 워크트리를 하나씩 맡겼다가, Android Studio 세 개 때문에 스왑이 일어나 모든 작업이 느려졌습니다.
 
-Prevue는 워크트리마다 가벼운 데몬을 하나씩 띄웁니다.
+Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
-- **메모리를 83% 적게 씁니다** — 데몬 하나를 Android Studio와 비교한 값입니다([벤치마크](#벤치마크)).
+- **메모리를 83% 적게 씁니다** — 서버 하나를 Android Studio와 비교한 값입니다([벤치마크](#벤치마크)).
 - **창마다 따로 그립니다** — 두 에이전트가 동시에 저장해도 섞이지 않고, 한쪽만 저장하면 다른 창은 그대로입니다.
 
 <p align="center">
@@ -216,7 +216,7 @@ codex plugin add prevue@prevue
 </p>
 
 - **측정 사양** — Apple Silicon 14코어 · RAM 36GB. Android Studio 2026.1.3은 2026-09-22에, Prevue(develop `feb5c6e`)는 2026-10-23에 측정했습니다
-- **First Preview** — Android Studio는 프로젝트를 연 때부터, Prevue는 데몬을 띄운 때부터 잽니다
+- **First Preview** — Android Studio는 프로젝트를 연 때부터, Prevue는 서버를 띄운 때부터 잽니다
 - **Memory** — Android Studio는 IDE와 Gradle 데몬의 합계입니다. Prevue는 모듈을 오가며 오래 써도 최대 1.6GB였고, 1시간 쓰지 않으면 스스로 종료됩니다(`prevue start --idle <분>`으로 조절)
 - **Disk** — JDK 25 이상에서는 `~/.prevue/aot`에 클래스 캐시 200MB 안팎이 더 듭니다
 - **리터럴 · 리소스 값 저장**은 컴파일을 건너뛰어 더 빠릅니다
@@ -229,8 +229,8 @@ codex plugin add prevue@prevue
 | 명령 | 하는 일 |
 |---|---|
 | `prevue open` | 닫은 뷰어를 브라우저에 다시 엽니다 |
-| `prevue stop` | 그 저장소에서 띄운 데몬을 끕니다(`--all`이면 떠 있는 데몬 전부) |
-| `prevue log` | 데몬 로그 — 막혔을 때 에이전트에게 읽어 달라고 합니다 |
+| `prevue stop` | 그 저장소에서 띄운 서버를 끕니다(`--all`이면 떠 있는 서버 전부) |
+| `prevue log` | 서버 로그 — 막혔을 때 에이전트에게 읽어 달라고 합니다 |
 | `prevue paths` | 툴체인 · 덤프 · 산출물의 위치와 크기 — 지울 곳을 찾을 때 |
 
 ## Contributors

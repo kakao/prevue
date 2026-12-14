@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.TabMove
 import prevue.application.domain.model.WorkspaceEvent
@@ -282,7 +282,7 @@ class TabsTest {
         assertEquals(1, fx.renderer.codeChanges)
     }
 
-    @Test fun `앞 데몬의 오버레이에 그 내용이 있으면 빌드보다 새 파일도 컴파일 없이 연다`() {
+    @Test fun `앞 서버의 오버레이에 그 내용이 있으면 빌드보다 새 파일도 컴파일 없이 연다`() {
         val card = fx.previewFile("NewsCard").apply { setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
         fx.compiler.kept = mapOf(card.canonicalPath to 3_000_000L)

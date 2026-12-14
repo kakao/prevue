@@ -12,9 +12,9 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.Work
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.port.WorkspaceStore
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.TestGraph
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.TestGraph
+import prevue.server.fake.awaitBoardFilled
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
 class InteractiveFocusWorkTest {

@@ -37,14 +37,14 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
   text: CardText; view: CardView; stale?: boolean; near?: boolean; shown?: boolean; onOpen?: (byKey: boolean) => void; onLost?: () => void;
 }) {
   const ghosts = view.status === 'done' ? [view.front[1]?.image ?? null, view.front[2]?.image ?? null] : NO_GHOSTS;
-  const { phrase, daemonText } = useMessages();
+  const { phrase, serverText } = useMessages();
   const state = view.status === 'done' ? 'done' : view.status === 'error' ? 'failed' : 'loading';
   const [settled, setSettled] = useState(false);
   const ready = view.status === 'error' || (view.status === 'done' && settled);
   const [veil, settle] = useVeil(shown, ready);
   const tall = view.status !== 'done' || view.image.w <= view.image.h;
   const sheets = view.status === 'done' ? view.sheets : 0;
-  const why = view.status === 'error' ? daemonText(view.failure) : '';
+  const why = view.status === 'error' ? serverText(view.failure) : '';
   return <article className="gcard" data-state={state} data-stale={stale || undefined} aria-busy={state === 'loading'}>
     <button className="gcard-hit" type="button" aria-haspopup="dialog" onClick={e => onOpen?.(e.detail === 0)}>
       <span className="gcard-cover" data-veil={veil} onAnimationEnd={settle}>
@@ -114,10 +114,10 @@ function sections(files: PreviewFile[]) {
   }) }));
 }
 
-async function openFile(f: PreviewFile, { phrase, daemonText }: Messages) {
+async function openFile(f: PreviewFile, { phrase, serverText }: Messages) {
   if (f.path === activeKey(store.st)) { closeGallery(); return; }
   const r = await post('/viewer/open', { file: f.path }).then(r => r.json()).catch((e: Error) => ({ ok: false, message: phrase('open.failed', { why: e.message }) }));
-  if (!r.ok) flash(daemonText(r.message) || phrase('open.cannot'));
+  if (!r.ok) flash(serverText(r.message) || phrase('open.cannot'));
 }
 
 export const GalleryGrid = memo(function GalleryGrid({ files, ready, cards, onOpen }: {

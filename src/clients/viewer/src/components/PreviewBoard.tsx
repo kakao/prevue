@@ -89,9 +89,9 @@ const GLYPH: Record<string, ReactNode> = {
 const GO = <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3.6v8.8a.8.8 0 0 0 1.2.68l7-4.4a.8.8 0 0 0 0-1.36l-7-4.4a.8.8 0 0 0-1.2.68z" /></svg>;
 
 function Specs({ specs, dim }: { specs: Spec[]; dim?: string | null }) {
-  const { daemonText } = useMessages();
+  const { serverText } = useMessages();
   return <>{specs.map((sp, i) => {
-    const text = daemonText(sp.text);
+    const text = serverText(sp.text);
     const [w, h] = sp.kind === 'size' ? text.split('×').map(Number) : [];
     const g = sp.kind === 'size' ? (w > h ? 'landscape' : 'portrait') : sp.kind;
     return <span className={dim && specKey(sp) === dim ? 'spec dim' : 'spec'} key={i}>{GLYPH[g] ?? null}<span>{text}{sp.kind === 'size' && <span className="unit">dp</span>}</span></span>;
@@ -126,7 +126,7 @@ export const PreviewCard = memo(function PreviewCard({ card: c, fn, specs = c.sp
   returned?: boolean;
   actions?: BoardActions;
 }) {
-  const { phrase, daemonText } = useMessages();
+  const { phrase, serverText } = useMessages();
   const stage = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const box = useRef<HTMLDivElement>(null), pick = useRef<HTMLDivElement>(null), marks = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
@@ -166,7 +166,7 @@ export const PreviewCard = memo(function PreviewCard({ card: c, fn, specs = c.sp
     }
   }, [ok, c.imageUrl]);
 
-  const failure = !ok && c.failure ? daemonText(c.failure) : null;
+  const failure = !ok && c.failure ? serverText(c.failure) : null;
   const dot = c.isFocus && !cursor;
   return <article data-i={c.index} data-fn={fn}
     className={['card', c.isFocus && 'focus', c.stale && 'stale', cursor && 'cursor', returned && 'returned'].filter(Boolean).join(' ')}>

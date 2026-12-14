@@ -52,7 +52,7 @@ JOBS = {"status": "completed", "attempt": 1, "url": "https://run/77", "jobs": [
 ]}
 CANCELLED_JOBS = {"status": "completed", "attempt": 1, "url": "https://run/46579927029", "jobs": [
     {"name": "Every PR / Unit tests", "databaseId": 11, "conclusion": "cancelled",
-     "steps": [{"name": "Set up job", "conclusion": "success"}, {"name": "Daemon unit tests", "conclusion": "failure"},
+     "steps": [{"name": "Set up job", "conclusion": "success"}, {"name": "Server unit tests", "conclusion": "failure"},
                {"name": "Cancel the run, this job failed", "conclusion": "success"}]},
     {"name": "Every PR / Integration · render", "databaseId": 12, "conclusion": "cancelled",
      "steps": [{"name": "Integration tests", "conclusion": "cancelled"},
@@ -190,7 +190,7 @@ class CiWait(unittest.TestCase):
                                    "run view": [{"out": CANCELLED_JOBS}],
                                    "api --allow-escape-sequences": [{"out": UNIT_LOG}]})
         self.assertEqual(code, 1)
-        self.assertIn("Every PR / Unit tests — 실패 스텝: Daemon unit tests", out)
+        self.assertIn("Every PR / Unit tests — 실패 스텝: Server unit tests", out)
         self.assertIn("BrowserPresenterTest", out)
         self.assertIn("취소만 당함: Every PR / Integration · render, Every PR / Static checks", out)
         self.assertLess(out.index("BrowserPresenterTest"), out.index("취소만 당함"))

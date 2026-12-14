@@ -1,6 +1,6 @@
 """cli/toolchain_libs.py — 판올림마다 남는 lib 사본 중 어느 것을 지워도 되는가. 실행: python3 -m unittest discover -s tests/cli
 
-쓰는 곳이 보이는 사본(이 체크아웃 · 깔린 플러그인의 prevue-env, 떠 있는 데몬의 클래스패스)은 지워도 된다고 하지 않는다.
+쓰는 곳이 보이는 사본(이 체크아웃 · 깔린 플러그인의 prevue-env, 떠 있는 서버의 클래스패스)은 지워도 된다고 하지 않는다.
 떠 있는 것을 못 보면 아무것도 지워도 된다고 하지 않는다. 진짜 bin/prevue paths 는 test_toolchain_baked 가 친다.
 """
 
@@ -34,11 +34,11 @@ class Copies(unittest.TestCase):
                 for c in T.copies(self.tc, own, installed, cmdlines)}
 
     def test_only_copies_nobody_uses_are_deletable(self):
-        daemon = "java -cp /p/prevue.jar:%s/kotlin-stdlib.jar prevue.daemon.MainKt" % self.lib("lib-bbbb2222")
-        got = self.copies(self.lib("lib-aaaa1111"), {os.path.realpath(self.lib("lib-dddd4444"))}, ["zsh", daemon])
+        server = "java -cp /p/prevue.jar:%s/kotlin-stdlib.jar prevue.server.MainKt" % self.lib("lib-bbbb2222")
+        got = self.copies(self.lib("lib-aaaa1111"), {os.path.realpath(self.lib("lib-dddd4444"))}, ["zsh", server])
         self.assertEqual(got, {
             "lib-aaaa1111": (["this plugin"], False),
-            "lib-bbbb2222": (["running daemon"], False),
+            "lib-bbbb2222": (["running server"], False),
             "lib-cccc3333": ([], True),
             "lib-dddd4444": (["installed plugin"], False),
         })
@@ -89,7 +89,7 @@ class Copies(unittest.TestCase):
             self.skipTest("the Codex sandbox blocks ps")
         cmdlines = T.running_cmdlines()
         self.assertIsNotNone(cmdlines)
-        self.assertEqual(self.copies(None, set(), cmdlines)["lib-bbbb2222"], (["running daemon"], False))
+        self.assertEqual(self.copies(None, set(), cmdlines)["lib-bbbb2222"], (["running server"], False))
 
     def test_process_names_that_arent_utf8_dont_break_the_listing(self):
         ps = subprocess.CompletedProcess([], 0, stdout=b"python3 x\xffy\njava -cp /t/lib-1/a.jar\n")

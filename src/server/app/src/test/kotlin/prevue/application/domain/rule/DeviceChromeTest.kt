@@ -60,7 +60,7 @@ class DeviceChromeTest {
             marks.zip(got.marks).forEach { (w, g) ->
                 val a = numbers(w)
                 val b = numbers(g)
-                assertTrue(a.zip(b).all { (x, y) -> near(x, y) }, "${d.key} ${w["kind"]}: 뷰어 $a · 데몬 $b")
+                assertTrue(a.zip(b).all { (x, y) -> near(x, y) }, "${d.key} ${w["kind"]}: 뷰어 $a · 서버 $b")
             }
         }
     }
@@ -78,7 +78,7 @@ class DeviceChromeTest {
                 val box = got.cutouts.single()
                 val a = listOf(cam["x"].d(), cam["y"].d(), cam["w"].d(), cam["h"].d()) + (cam["corners"] as List<*>).map { it.d() }
                 val b = listOf(box.box.x, box.box.y, box.box.w, box.box.h) + box.corners
-                assertTrue(a.zip(b).all { (x, y) -> near(x, y) }, "${d.key} 카메라: 장면 $a · 데몬 $b")
+                assertTrue(a.zip(b).all { (x, y) -> near(x, y) }, "${d.key} 카메라: 장면 $a · 서버 $b")
             }
         }
     }

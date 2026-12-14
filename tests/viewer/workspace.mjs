@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { requireDaemon } from "./daemon.mjs";
+import { requireServer } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 import { untilOperable, untilStageStill } from "./interaction.mjs";
 
 // 실제 픽스처의 첫 프레임을 지연시켜 준비 전후 배치와 입력을 검사한다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/workspace.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({

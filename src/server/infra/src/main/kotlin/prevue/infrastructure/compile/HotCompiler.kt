@@ -298,7 +298,7 @@ internal class HotCompiler(
             overlayDir.deleteRecursively()
             stagingDir.deleteRecursively()
             overlayDir.mkdirs()
-            if (verdict is KeptOverlay.Verdict.Wipe) System.err.println("[prevue] 앞 데몬의 오버레이를 버린다 — ${verdict.why}")
+            if (verdict is KeptOverlay.Verdict.Wipe) System.err.println("[prevue] 앞 서버의 오버레이를 버린다 — ${verdict.why}")
             return
         }
         overlayDir.deleteRecursively()
@@ -317,7 +317,7 @@ internal class HotCompiler(
         saveKept()
         val rebuilt = if (verdict.rebuilt.isEmpty()) "" else " · Gradle이 다시 빌드한 ${verdict.rebuilt.joinToString()}는 버림"
         if (verdict.modules.isNotEmpty() || verdict.rebuilt.isNotEmpty())
-            System.err.println("[prevue] 앞 데몬의 오버레이를 이어 쓴다 — 모듈 ${verdict.modules.size}개 · 소스 ${verdict.modules.values.sumOf { it.sources.size }}개$rebuilt")
+            System.err.println("[prevue] 앞 서버의 오버레이를 이어 쓴다 — 모듈 ${verdict.modules.size}개 · 소스 ${verdict.modules.values.sumOf { it.sources.size }}개$rebuilt")
     }
 
     init { keepFromLastRun() }

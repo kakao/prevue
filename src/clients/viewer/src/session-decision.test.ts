@@ -86,11 +86,11 @@ describe('status pill during resize', () => {
   });
 });
 
-describe('receiving daemon state', () => {
+describe('receiving server state', () => {
   const incoming = { ...board, boot: 'new', version: 0 };
   const racing = { ...incoming, busy: true };
 
-  it('ignores the old boot and waits for the new daemon and its cards to settle', () => {
+  it('ignores the old boot and waits for the new server and its cards to settle', () => {
     const group = board.board!.groups[0];
     const unrendered = {
       ...incoming,

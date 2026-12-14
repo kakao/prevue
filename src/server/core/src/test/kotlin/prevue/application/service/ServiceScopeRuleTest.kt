@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ServiceScopeRuleTest {
-    private val files = prevue.daemon.Sources.daemon()
+    private val files = prevue.server.Sources.server()
 
     @Test fun `서비스 층에서 주입으로 만드는 클래스는 모두 SingleIn(AppScope)이다`() {
         assertTrue(files.size > 50, "본체를 못 찾았다 — 작업 디렉터리: ${File("").absolutePath}")

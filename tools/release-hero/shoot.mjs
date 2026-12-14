@@ -10,7 +10,7 @@
 //
 // 틀의 쿼리: kick(칩 앞말, Release) · ver(칩 버전 — <버전> 끝의 .0 을 뗀다) · l1 · l2(제목 두 줄, l2 에 형광펜) · shot(창 그림 주소).
 // 하나라도 빠지면 그 자리가 빨간 kick? 같은 표시로 찍힌다. 글꼴은 Google Fonts 에서 읽으니 네트워크가 있어야 한다.
-// 데몬은 그대로 둔다. macOS Chrome(CHROME 으로 바꾼다).
+// 서버는 그대로 둔다. macOS Chrome(CHROME 으로 바꾼다).
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

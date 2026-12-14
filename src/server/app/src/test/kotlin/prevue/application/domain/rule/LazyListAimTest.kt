@@ -9,12 +9,12 @@ import prevue.application.domain.model.LazyItem
 import prevue.application.domain.model.LazyList
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.ViewNode
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.TouchResult
-import prevue.daemon.fake.TestGraph
+import prevue.server.fake.TestGraph
 
 class LazyListAimTest {
     private val fx = Fixture()

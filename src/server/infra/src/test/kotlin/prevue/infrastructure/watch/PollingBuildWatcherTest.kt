@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import prevue.application.domain.model.BuildNotice
-import prevue.daemon.fake.dispatchersOn
+import prevue.server.fake.dispatchersOn
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PollingBuildWatcherTest {

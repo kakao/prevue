@@ -18,12 +18,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.PreviewSpec
-import prevue.daemon.fake.FakePreviewRenderer
+import prevue.server.fake.FakePreviewRenderer
 import prevue.application.port.LiveSession
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.Frame
 import prevue.application.domain.model.SettledShot
-import prevue.daemon.fake.dispatchersOn
+import prevue.server.fake.dispatchersOn
 import prevue.application.lang.MonotonicClock
 import prevue.application.port.EngineLog
 
@@ -252,7 +252,7 @@ class LiveLoopTest {
     }
 
     @Test fun `본체에서 tick 을 부르는 자리는 LiveLoop 하나다`() {
-        val calls = prevue.daemon.Sources.daemon().flatMap { (path, text) -> Regex("""\.tick\(""").findAll(text).map { path }.toList() }
+        val calls = prevue.server.Sources.server().flatMap { (path, text) -> Regex("""\.tick\(""").findAll(text).map { path }.toList() }
         assertEquals(listOf("application/service/LiveLoop.kt"), calls)
     }
 }

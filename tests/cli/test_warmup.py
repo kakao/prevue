@@ -135,15 +135,15 @@ class Warmup(unittest.TestCase):
         with open(out["gradle"]["runs"]) as f:
             return [json.loads(line) for line in f]
 
-    def daemon(self, r, module, root, variant="debug"):
-        """status · shutdown 만 답하는 가짜 데몬. 기록(pid 파일)을 남겨 bin/prevue 가 찾게 한다. 받은 shutdown 을 센다."""
+    def server(self, r, module, root, variant="debug"):
+        """status · shutdown 만 답하는 가짜 서버. 기록(pid 파일)을 남겨 bin/prevue 가 찾게 한다. 받은 shutdown 을 센다."""
         got = []
         status = {"module": module, "modules": [module], "variant": variant, "root": root, "version": P.checkout_version(root),
-                  "overlay": os.path.join(self.home, ".prevue", "projects", P.repo_key(r.root), "daemon", "1", "overlay")}
+                  "overlay": os.path.join(self.home, ".prevue", "projects", P.repo_key(r.root), "server", "1", "overlay")}
 
         class H(BaseHTTPRequestHandler):
             def do_GET(self):
-                body = json.dumps(status, separators=(",", ":")).encode()   # 데몬처럼 붙여 쓴다 — 셸이 sed 로 overlay 를 읽는다
+                body = json.dumps(status, separators=(",", ":")).encode()   # 서버처럼 붙여 쓴다 — 셸이 sed 로 overlay 를 읽는다
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(body)
@@ -161,35 +161,35 @@ class Warmup(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.shutdown)
         port = srv.server_address[1]
-        d = os.path.join(self.home, ".prevue", "daemons")
+        d = os.path.join(self.home, ".prevue", "servers")
         os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "daemon-%d.pid" % port), "w") as f:
+        with open(os.path.join(d, "server-%d.pid" % port), "w") as f:
             f.write("%d\n" % os.getpid())
         return port, got
 
-    # 이슈 #152 — warmup 뒤 next 의 start 가 옛 덤프를 쥔 데몬을 그대로 다시 써 15장이 전부 ZipException 이었다
-    def test_이_모듈을_그리는_내_데몬은_내린다(self):
+    # 이슈 #152 — warmup 뒤 next 의 start 가 옛 덤프를 쥔 서버를 그대로 다시 써 15장이 전부 ZipException 이었다
+    def test_이_모듈을_그리는_내_서버는_내린다(self):
         r = self.repo()
-        mine, got = self.daemon(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
-        other, got_other = self.daemon(r, ":core:ui", "/somewhere/else")
-        _, got_app = self.daemon(r, ":app", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
-        _, got_variant = self.daemon(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")), variant="release")
+        mine, got = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
+        other, got_other = self.server(r, ":core:ui", "/somewhere/else")
+        _, got_app = self.server(r, ":app", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
+        _, got_variant = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")), variant="release")
         rc, out = self.warmup(r, "--resources-from", ":app")
         self.assertEqual(rc, 0, out)
-        self.assertEqual((out["stoppedDaemons"], got), ([mine], ["/shutdown"]))
+        self.assertEqual((out["stoppedServers"], got), ([mine], ["/shutdown"]))
         # 남의 것 · 다른 모듈 · 다른 변형의 것은 그대로 — 그 덤프는 이번에 뜨지 않았다
-        self.assertEqual((out["otherDaemons"], got_other, got_app, got_variant), ([other], [], [], []))
+        self.assertEqual((out["otherServers"], got_other, got_app, got_variant), ([other], [], [], []))
         self.assertIn("note", out)
 
-    def test_데몬이_없으면_내린_것도_없다(self):
+    def test_서버가_없으면_내린_것도_없다(self):
         rc, out = self.warmup(self.repo(), "--resources-from", ":app")
         self.assertEqual(rc, 0, out)
-        self.assertNotIn("stoppedDaemons", out)
-        self.assertNotIn("otherDaemons", out)
+        self.assertNotIn("stoppedServers", out)
+        self.assertNotIn("otherServers", out)
 
-    def test_응답을_못_만들어도_옛_덤프를_쥔_내_데몬은_내린다(self):
+    def test_응답을_못_만들어도_옛_덤프를_쥔_내_서버는_내린다(self):
         r = self.repo()
-        _, got = self.daemon(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
+        _, got = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
         rc, out = self.warmup(r, "--resources-from", ":app", no_classpath=True)
         self.assertEqual((rc, got), (1, ["/shutdown"]), out)
 
@@ -382,9 +382,9 @@ class Combine(unittest.TestCase):
 
 
 class Finish(unittest.TestCase):
-    """warmup-finish — 내릴 데몬을 먼저 내보내고, 지문을 못 적어도 응답을 낸다."""
+    """warmup-finish — 내릴 서버를 먼저 내보내고, 지문을 못 적어도 응답을 낸다."""
 
-    def test_지문을_못_적어도_내릴_데몬과_응답을_낸다(self):
+    def test_지문을_못_적어도_내릴_서버와_응답을_낸다(self):
         with tempfile.TemporaryDirectory() as t:
             out = os.path.join(t, "core_ui-debug.json")
             with open(out, "w") as f:
@@ -395,7 +395,7 @@ class Finish(unittest.TestCase):
                                input="8791\t%s\n" % status, capture_output=True, text=True, timeout=30)
             lines = p.stdout.splitlines()
             self.assertEqual((p.returncode, lines[:2]), (0, ["8791", ""]), p.stderr)
-            self.assertEqual(json.loads(lines[2])["stoppedDaemons"], [8791])
+            self.assertEqual(json.loads(lines[2])["stoppedServers"], [8791])
             self.assertIn("couldn't write build file fingerprints", p.stderr)
             with open(out) as f:
                 self.assertIn("buildFiles", json.load(f))   # 읽을 수 있는 덤프에는 적었다

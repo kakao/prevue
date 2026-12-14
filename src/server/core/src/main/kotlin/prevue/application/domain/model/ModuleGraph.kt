@@ -13,7 +13,7 @@ data class ModuleNode(
 )
 
 /**
- * 한 데몬이 감시·컴파일하는 모듈들 — 렌더 모듈([home])과 그 프로젝트 의존(Q5). **의존 먼저** 순서다(Q7).
+ * 한 서버가 감시·컴파일하는 모듈들 — 렌더 모듈([home])과 그 프로젝트 의존(Q5). **의존 먼저** 순서다(Q7).
  * 의존 관계는 덤프에 없어 클래스패스 순서(소비자 먼저)를 뒤집어 근사한다 — 틀리면 컴파일이 한 번 더 돈다(`CompileOrder`).
  */
 class ModuleGraph(val home: String, nodes: List<ModuleNode>) {
@@ -30,7 +30,7 @@ class ModuleGraph(val home: String, nodes: List<ModuleNode>) {
     /** 파일을 가진 모듈. 소스 루트 밖(`--watch`로 더한 복사본)은 [home]이 갖는다 — 늘 그 모듈의 인자로 컴파일해 왔다. */
     fun ownerOf(f: File): String = rootOf(f)?.first?.path ?: home
 
-    /** 이 그래프의 소스 루트 안의 파일인가 — 밖이면 다른 앱(다른 데몬)의 파일이다(D-50). */
+    /** 이 그래프의 소스 루트 안의 파일인가 — 밖이면 다른 앱(다른 서버)의 파일이다(D-50). */
     fun contains(f: File): Boolean = rootOf(f) != null
 
     /** 산출물이 다시 빌드된 모듈들(Q6). 그 모듈의 오버레이만 낡았다. */

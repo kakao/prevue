@@ -1,5 +1,5 @@
 import { boardMarks, moveCursor } from './runtime/board';
-import { daemonText, phrase } from './runtime/strings';
+import { serverText, phrase } from './runtime/strings';
 import { closeRailDrawer, jumpTab, stepTab, tabCount } from './components/FileRail';
 import type { PointActions } from './components/PointOverlay';
 import { closeDirPop } from './components/ProjectHeader';
@@ -46,7 +46,7 @@ installShortcuts(shortcuts, actions, {
   sheetOpen,
   openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
 });
-const viewer = createViewerRoot({ afterCommit: renderScreens, messages: { phrase, daemonText }, hosts: findHosts(), shortcuts,
+const viewer = createViewerRoot({ afterCommit: renderScreens, messages: { phrase, serverText }, hosts: findHosts(), shortcuts,
   board: { open: enterFocus, point: pointCard }, workspace: workspaceActions, dock: workspace.dock, point: pointActions });
 startViewer({ workspace, render: viewer.apply, onConnection: viewer.connection, onPreviewFiles: () => { previewFilesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
 

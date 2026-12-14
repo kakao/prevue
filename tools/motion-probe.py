@@ -7,8 +7,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DAEMON_DIR = os.path.join(ROOT, "src", "server")
-XML_PATH = os.path.join(DAEMON_DIR, "app", "build", "test-results", "integrationTest", "TEST-prevue.daemon.MotionProbe.xml")
+SERVER_DIR = os.path.join(ROOT, "src", "server")
+XML_PATH = os.path.join(SERVER_DIR, "app", "build", "test-results", "integrationTest", "TEST-prevue.server.MotionProbe.xml")
 PREFIX = "MOTION_PROBE_JSON:"
 
 
@@ -19,12 +19,12 @@ def gradle_jdk():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="데몬 안 탭·크기 바꾸기 모션 N프레임 정착 계측")
+    parser = argparse.ArgumentParser(description="서버 안 탭·크기 바꾸기 모션 N프레임 정착 계측")
     parser.add_argument("--frames", type=int, default=60, help="계측 프레임 수(기본 60)")
     parser.add_argument("--scenario", default=None, help="특정 테스트 메서드 이름 필터")
     args = parser.parse_args()
 
-    test_filter = "prevue.daemon.MotionProbe"
+    test_filter = "prevue.server.MotionProbe"
     if args.scenario:
         test_filter = f"{test_filter}.{args.scenario}"
 
@@ -43,7 +43,7 @@ def main():
         "--rerun",
         "--console=plain",
     ]
-    proc = subprocess.run(cmd, cwd=DAEMON_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.run(cmd, cwd=SERVER_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     lines = proc.stdout.splitlines()
     if os.path.isfile(XML_PATH):
         tree = ET.parse(XML_PATH)

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.PreviewSpec
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.realDispatchers
 
 class BuildOutputRetentionTest {
     @TempDir lateinit var directory: Path

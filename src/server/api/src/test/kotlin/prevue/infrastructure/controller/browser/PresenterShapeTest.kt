@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PresenterShapeTest {
-    private val presenter = prevue.daemon.Sources.file("prevue/infrastructure/controller/browser/BrowserPresenter.kt")
+    private val presenter = prevue.server.Sources.file("prevue/infrastructure/controller/browser/BrowserPresenter.kt")
 
     @Test fun `Presenter의 가변 필드는 뷰어 사정뿐이다`() {
         assertTrue(presenter.isFile, "본체를 못 찾았다 — 작업 디렉터리: ${File("").absolutePath}")
@@ -14,7 +14,7 @@ class PresenterShapeTest {
     }
 
     @Test fun `BrowserMemo는 없다`() {
-        val users = prevue.daemon.Sources.daemon().filterValues { "BrowserMemo" in it }.keys.toList()
+        val users = prevue.server.Sources.server().filterValues { "BrowserMemo" in it }.keys.toList()
         assertEquals(emptyList<String>(), users)
     }
 

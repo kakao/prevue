@@ -119,7 +119,7 @@ internal fun Miss.toJson(): Map<String, Any?> {
         is Miss.NoSuch -> fail(noSuch(), "matches" to list(candidates), *total(total))
         is Miss.OffScreen -> fail("$at 은 지금 화면에 없다", "matches" to list(candidates))
         is Miss.Missing -> fail("$at $NOT_IN_TREE")
-        is Miss.Broken -> fail("휠을 넣지 못했다 — 렌더러의 모양이 다르다(데몬 로그)")
+        is Miss.Broken -> fail("휠을 넣지 못했다 — 렌더러의 모양이 다르다(서버 로그)")
     }
 }
 

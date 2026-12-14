@@ -38,7 +38,7 @@ public object PortBindings {
     internal fun resources(engine: BootingEngine): ResourceValues? = engine.resources
 
     @Provides @SingleIn(AppScope::class)
-    internal fun galleryShots(paths: DaemonPaths, dispatchers: PrevueDispatchers, clock: Clock): GalleryShots =
+    internal fun galleryShots(paths: ServerPaths, dispatchers: PrevueDispatchers, clock: Clock): GalleryShots =
         FileGalleryShots(paths.gallery, dispatchers, clock = clock)
 
     @Provides @SingleIn(AppScope::class)

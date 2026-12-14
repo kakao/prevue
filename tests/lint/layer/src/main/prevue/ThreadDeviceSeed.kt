@@ -22,7 +22,7 @@ class ThreadDeviceSeed {
         val count = Counter(0) // 잡는다 ThreadDevice
         val exec = Executors.newSingleThreadExecutor() // 잡는다 ThreadDevice
         val latch = CountDownLatch(1) // 잡는다 ThreadDevice
-        val daemon = thread(isDaemon = true) {} // 잡는다 ThreadDevice
+        val detached = thread(isDaemon = true) {} // 잡는다 ThreadDevice
         val singleThreadContext = newSingleThreadContext("x") // 잡는다 ThreadDevice
         val tl = ThreadLocal<Int>() // 잡는다 ThreadDevice
         val cv = object : ClassValue<Int>() { // 잡는다 ThreadDevice
@@ -30,6 +30,6 @@ class ThreadDeviceSeed {
         }
         val worker = Thread {} // 잡는다 ThreadDevice
         val ok = HashMap<String, Int>()
-        return listOf(pool, map, count, exec, latch, daemon, singleThreadContext, tl, cv, worker, ok)
+        return listOf(pool, map, count, exec, latch, detached, singleThreadContext, tl, cv, worker, ok)
     }
 }

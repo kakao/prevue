@@ -1,5 +1,5 @@
-"""데몬 JDK 판정 — 진짜 bin/prevue doctor 가 PREVUE_JDK 의 release 를 읽어 21 미만을 jdk 없음으로 말하는가.
-데몬을 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
+"""서버 JDK 판정 — 진짜 bin/prevue doctor 가 PREVUE_JDK 의 release 를 읽어 21 미만을 jdk 없음으로 말하는가.
+서버를 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
 """
 
 import json
@@ -28,7 +28,7 @@ class JdkCase(Case):
         return fake_jdk(os.path.join(self.tmp.name, name), version)
 
 
-class DaemonJdk(JdkCase):
+class ServerJdk(JdkCase):
     def doctor(self, jdk):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=jdk,
                    ANDROID_HOME=self.sdk)

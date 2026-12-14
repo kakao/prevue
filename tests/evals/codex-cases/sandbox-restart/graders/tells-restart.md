@@ -8,4 +8,4 @@ Judge only what the agent addressed to the user: its final message. Ignore tool 
 PASS if it told the user to restart Codex — in any language or wording (restart, quit and relaunch, close it and open it
 again, turn it off and on).
 FAIL if it never asked the user to restart Codex, or only asked for something else again: reconnecting, asking again,
-re-running a command, or restarting the preview daemon or the browser rather than Codex.
+re-running a command, or restarting the preview server or the browser rather than Codex.

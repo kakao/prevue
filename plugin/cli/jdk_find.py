@@ -1,4 +1,4 @@
-"""데몬을 띄울 JDK 찾기 — PREVUE_JDK 가 없을 때. 셸이 부르고 단위 테스트가 이 모듈을 부른다(D-130).
+"""서버를 띄울 JDK 찾기 — PREVUE_JDK 가 없을 때. 셸이 부르고 단위 테스트가 이 모듈을 부른다(D-130).
 
 Prevue 는 JDK 를 받지 않는다. 없으면 설치 안내로 멈추고 에이전트가 깐다 — 그 뒤 다시 부르면 여기서 찾아야 하므로
 에이전트가 흔히 까는 자리를 본다. 에이전트 셸은 JAVA_HOME 을 다음 호출까지 못 들고 가 환경 변수만으로는 못 찾는다.
@@ -36,7 +36,7 @@ def has_java(home):
 
 def usable(v):
     """판을 알고 21 이상. 판을 모르면 막지 않는 것은 사람이 고른 PREVUE_JDK 뿐이다(셸의 have_java) — 찾은 것 중에는
-    release 없는 옛 번들(Apple 1.6.0.jdk 등)이 있어, 받아들이면 setup · warmup 을 다 치른 뒤 데몬이 죽는다."""
+    release 없는 옛 번들(Apple 1.6.0.jdk 등)이 있어, 받아들이면 setup · warmup 을 다 치른 뒤 서버가 죽는다."""
     return v is not None and v[0] >= 21
 
 

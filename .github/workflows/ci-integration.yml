@@ -1,4 +1,4 @@
-name: CI — integration tests (daemon)
+name: CI — integration tests (server)
 
 on:
   workflow_call:
@@ -62,7 +62,7 @@ jobs:
           classes = sorted(declared - set(named)) if os.environ["SHARD"] in rest else shards[os.environ["SHARD"]]
           if not classes:
               fail(f"shard {os.environ['SHARD']} has no test classes")
-          print("tests=" + " ".join(f"--tests prevue.daemon.{c}" for c in classes))
+          print("tests=" + " ".join(f"--tests prevue.server.{c}" for c in classes))
           PY
 
       - name: Set up the JDK
@@ -141,7 +141,7 @@ jobs:
           test "$R" -lt "$N" || { echo "::error::kotlin-reflect($R) comes after renderer($N)"; exit 1; }
           echo "classpath order OK — reflect $R < renderer $N"
 
-      # Rewriting a shared toolchain file in place kills a daemon of another checkout that has it open.
+      # Rewriting a shared toolchain file in place kills a server of another checkout that has it open.
       - name: Check that rebuilding leaves the shared toolchain files in place
         if: matrix.shard == 'kmp'
         run: python3 tools/toolchain-publish-check.py

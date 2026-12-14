@@ -33,10 +33,10 @@
         "log": "<tmp>/home/.prevue/projects/<key>/warmup-background.log"
       }
     ],
-    "daemon": false,
+    "server": false,
     "missing": [
       "preparing",
-      "daemon"
+      "server"
     ]
   }
 }

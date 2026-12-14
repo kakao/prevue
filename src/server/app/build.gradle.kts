@@ -24,12 +24,12 @@ val layers = rootProject.subprojects.filter { it != project && it.path != ":fake
 layers.forEach { evaluationDependsOn(it.path) }
 
 /**
- * 상주 컴파일러 브리지. kotlin-compiler-embeddable에만 컴파일되고 데몬 본체의 클래스패스에는
+ * 상주 컴파일러 브리지. kotlin-compiler-embeddable에만 컴파일되고 서버 본체의 클래스패스에는
  * 들어가지 않는다 — 컴파일러의 클래스가 렌더러 쪽으로 새지 않게 격리 로더에 따로 올린다.
  */
 val bridge: SourceSet = sourceSets.create("bridge")
 
-/** 격리 로더에 올릴 컴파일러 jar들. 데몬의 클래스패스가 아니라 디렉터리로 조립해 넘긴다. */
+/** 격리 로더에 올릴 컴파일러 jar들. 서버의 클래스패스가 아니라 디렉터리로 조립해 넘긴다. */
 val compilerToolchain: Configuration = configurations.create("compilerToolchain") {
     isCanBeConsumed = false
     isCanBeResolved = true
@@ -192,7 +192,7 @@ val compilerRel = ".prevue/toolchain/compiler-${libs.versions.kotlin.get()}"
 val layoutlibRel = ".prevue/toolchain/layoutlib-${libs.versions.layoutlib.data.get()}"
 
 val bridgeJar = tasks.register<Jar>("bridgeJar") {
-    description = "브리지를 jar 하나로 굽는다 — 데몬이 격리 로더에 통째로 올린다. 경로가 하나여야 한다"
+    description = "브리지를 jar 하나로 굽는다 — 서버가 격리 로더에 통째로 올린다. 경로가 하나여야 한다"
     archiveFileName.set("prevue-bridge.jar")
     destinationDirectory.set(layout.buildDirectory)
     from(bridge.output)
@@ -302,6 +302,6 @@ val syncToolchain = tasks.register<GradleBuild>("syncToolchain") {
 
 tasks.register("installPrevue") {
     group = "build"
-    description = "데몬과 툴체인을 구워 bin/prevue가 쓸 수 있는 상태로 만든다"
+    description = "서버와 툴체인을 구워 bin/prevue가 쓸 수 있는 상태로 만든다"
     dependsOn(bakeServer, syncToolchain)
 }

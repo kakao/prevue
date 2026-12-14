@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """리소스 값 핫리로드(D-68) 그림 대조 — values 값만 넣은 그림이 맞는가, 되돌리면 원래 그림인가, 로더가 바뀌어도 값이 남는가. 실행: python3 tools/resource_check.py [--gradle]
 
-진짜 데몬 · layoutlib으로 nowinandroid `ForYouScreen.kt`(25장)를 띄우고 `feature/foryou/api`의 `strings.xml` 값 하나를 바꿔 가며 보드 전부의 PNG를 견준다.
+진짜 서버 · layoutlib으로 nowinandroid `ForYouScreen.kt`(25장)를 띄우고 `feature/foryou/api`의 `strings.xml` 값 하나를 바꿔 가며 보드 전부의 PNG를 견준다.
 단위 테스트는 가짜 렌더러라 렌더러의 리소스 저장소 · 리졸버 캐시를 못 본다 — 렌더러 판올림이나 이 경로를 고친 뒤 돌린다.
 
-`--gradle`은 정답 그림까지 본다 — 값을 고친 채 대상 저장소에서 Gradle로 리소스 APK를 다시 만들고(`--offline`) 데몬을 다시 띄워 그린 보드가
+`--gradle`은 정답 그림까지 본다 — 값을 고친 채 대상 저장소에서 Gradle로 리소스 APK를 다시 만들고(`--offline`) 서버를 다시 띄워 그린 보드가
 값만 넣은 보드와 같은가. 대상 저장소의 Gradle이라 사람의 승인을 받고 돌린다(implement의 멈춤 목록). 끝에 값을 되돌리고 한 번 더 빌드해 APK를 원래대로 둔다.
 
 격리는 `nfr_bench.py`와 같다(보는 파일은 복사본 `.cache/spike/nfr/`, 덤프는 `.cache/nfr/`). values만은 그래프의 진짜 `res/values`를
@@ -112,7 +112,7 @@ class Check:
         self.check("인터랙티브(사설 로더)에도 넣은 값", self.focus(TOPIC) != on_base)
         if not self.gradle:
             return
-        # 정답 그림 — 값을 고친 채 Gradle로 리소스 APK를 다시 만들고 데몬을 다시 띄운다.
+        # 정답 그림 — 값을 고친 채 Gradle로 리소스 APK를 다시 만들고 서버를 다시 띄운다.
         self.apk_dirty = True
         self.build()
         truth = self.restart()

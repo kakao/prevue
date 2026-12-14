@@ -44,9 +44,9 @@ jobs:
           set +e; ./bin/prevue >/dev/null 2>&1; RC=$?; set -e
           test "$RC" = "2" || { echo "::error::prevue usage exit code is $RC, not 2"; exit 1; }
           set +e; OUT="$(./bin/prevue status 2>&1)"; RC=$?; set -e
-          test "$RC" = "3" || { echo "::error::status without a daemon exited $RC, not 3"; exit 1; }
+          test "$RC" = "3" || { echo "::error::status without a server exited $RC, not 3"; exit 1; }
           # 3 also comes out when python3 is missing.
-          case "$OUT" in *'"python3"'*) echo "::error::status ended with 3 at the python3 check, not at the daemon: $OUT"; exit 1;; esac
+          case "$OUT" in *'"python3"'*) echo "::error::status ended with 3 at the python3 check, not at the server: $OUT"; exit 1;; esac
 
       - name: Set up Node for viewer development
         uses: actions/setup-node@v4
@@ -86,7 +86,7 @@ jobs:
           key: gradle-unit-${{ runner.os }}-${{ hashFiles('src/server/**/*.gradle.kts', 'src/server/**/libs.versions.toml', 'src/server/**/gradle-wrapper.properties') }}
           restore-keys: gradle-unit-${{ runner.os }}-
 
-      - name: Daemon unit tests
+      - name: Server unit tests
         working-directory: src/server
         run: sh ../../tools/ci-retry.sh ./gradlew test --no-daemon
 

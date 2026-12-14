@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""NFR 통합 측정 — 진짜 데몬을 CLI 로 몰아 목표 상한(LIMITS)을 재고, 넘으면 종료 1. 실행: python3 tools/nfr_bench.py
+"""NFR 통합 측정 — 진짜 서버를 CLI 로 몰아 목표 상한(LIMITS)을 재고, 넘으면 종료 1. 실행: python3 tools/nfr_bench.py
 
 재는 것: NFR-11 콜드 · NFR-1 저장 → 첫 카드(중앙값 · p90) · NFR-1b 저장 → 보드 전부 · NFR-12 다른 모듈 전환 ·
-NFR-6 반복 뒤 RSS · NFR-14 유휴 감시 CPU · NFR-4 무한 루프 컴포저블의 상한과 데몬 생존.
+NFR-6 반복 뒤 RSS · NFR-14 유휴 감시 CPU · NFR-4 무한 루프 컴포저블의 상한과 서버 생존.
 NFR-6 큰 기기: 같은 픽스처의 폭으로 갈리는 카드를 인터랙티브로 켜고 `/stream`을 연 채 Fold8 · Ultra · 커스텀 상한(1600×1600dp)을
 번갈아 고르고 저장하며 footprint 를 잰다.
-NFR-6 스트림: 앞 단계의 데몬을 내린 뒤 `fixtures/pearl` 데몬을 따로 띄워, 카드를 인터랙티브로 켜고 `/stream`을 연 채
-시드로 섞은 조작(탭 · ← · 스크롤 · 저장)을 돌리며 데몬의 phys_footprint(`footprint`)를 잰다. 덤프는 이 체크아웃의
+NFR-6 스트림: 앞 단계의 서버를 내린 뒤 `fixtures/pearl` 서버를 따로 띄워, 카드를 인터랙티브로 켜고 `/stream`을 연 채
+시드로 섞은 조작(탭 · ← · 스크롤 · 저장)을 돌리며 서버의 phys_footprint(`footprint`)를 잰다. 덤프는 이 체크아웃의
 `bin/prevue warmup`이 뜬다(저장소 안 픽스처라 승인 밖).
 뷰어 탭(D-54): NFR-19 탭 전환(낡은 탭 · 낡지 않은 탭) · NFR-20 탭 10개의 RSS 증분 · NFR-1 탭 10개의 저장 → 첫 카드 증분.
 결과는 마크다운 요약으로 찍고 `.cache/nfr/<시각>.json` 에 원값을 남긴다.
 
 격리: 대상 저장소는 읽기만 한다. 저장은 `.cache/spike/nfr/` 복사본에 하고 `--watch` 로 감시한다. `--resource-at` 만 예외다 —
 values 는 그래프의 진짜 `res/values` 만 감시해(D-68) 그 파일(`--values`)을 고치고 끝에 되돌린다(개인 체크아웃 nowinandroid 만). 덤프를 `.cache/nfr/.prevue/projects/<키>/`
-로 복사해 띄워 산출물 · 오버레이가 그 아래에 생긴다 — 같은 대상을 보는 다른 워크트리의 데몬과 PNG 를 나눠 쓰지 않는다.
-이 격리를 따르지 않고 데몬을 띄울 때는 dev-skills-src/implement/tools/screen.md 의 개발 위생을 따른다.
+로 복사해 띄워 산출물 · 오버레이가 그 아래에 생긴다 — 같은 대상을 보는 다른 워크트리의 서버와 PNG 를 나눠 쓰지 않는다.
+이 격리를 따르지 않고 서버를 띄울 때는 dev-skills-src/implement/tools/screen.md 의 개발 위생을 따른다.
 기본 대상은 nowinandroid(`ForYouScreen.kt` 620줄 · 25장 ↔ `core:ui` `NewsResourceCard.kt`). 덤프는 미리 떠 둔 것을 쓰고 Gradle 은 부르지 않는다.
 """
 
@@ -58,10 +58,10 @@ LIMITS = {
     "NFR-20": ("탭 10개 왕복 + 저장 — RSS 최대, 탭 하나 대비 증분(MB)", 150),
     "NFR-6 스트림": ("인터랙티브 + 스트림 조작 중 footprint 중앙값(MB)", 2560),
     "NFR-6 스트림 봉우리": ("인터랙티브 + 스트림 조작 중 footprint 최대(MB)", 3072),
-    "NFR-6 스트림 조작": ("조작 실패 + 로그 예외 줄 + 데몬 재시작", 0),
+    "NFR-6 스트림 조작": ("조작 실패 + 로그 예외 줄 + 서버 재시작", 0),
     "NFR-6 큰 기기": ("큰 기기 · 커스텀 상한 고르기 + 저장 중 footprint — 뒤 10바퀴 중앙값(MB)", 2560),
     "NFR-6 큰 기기 봉우리": ("큰 기기 · 커스텀 상한 고르기 + 저장 중 footprint 최대(MB)", 3072),
-    "NFR-6 큰 기기 조작": ("고르기 · 저장 실패 + 로그 예외 줄 + 데몬 재시작", 0),
+    "NFR-6 큰 기기 조작": ("고르기 · 저장 실패 + 로그 예외 줄 + 서버 재시작", 0),
 }
 FIXTURE = os.path.join(ROOT, "fixtures", "pearl")
 FIXTURE_SRC = os.path.join(FIXTURE, "feature", "pearl", "src", "main", "kotlin", "com", "example", "pearl", "feature", "pearl")
@@ -95,11 +95,11 @@ class Bench:
     def __init__(self, a):
         self.a, self.port = a, a.port or self.free_port()
         self.base = "http://127.0.0.1:%d" % self.port
-        self.log = os.path.join(os.environ.get("PREVUE_HOME", os.path.expanduser("~/.prevue")), "daemons", "daemon-%d.log" % self.port)
+        self.log = os.path.join(os.environ.get("PREVUE_HOME", os.path.expanduser("~/.prevue")), "servers", "server-%d.log" % self.port)
         key = P.repo_key(a.repo)
         src = os.path.expanduser("~/.prevue/projects/" + key)
         self.home = os.path.join(ROOT, ".cache", "nfr", ".prevue", "projects", key)
-        shutil.rmtree(os.path.join(self.home, "daemon"), ignore_errors=True)
+        shutil.rmtree(os.path.join(self.home, "server"), ignore_errors=True)
         os.makedirs(self.home, exist_ok=True)
         for d in (a.dump, a.resources_from):
             if d and not os.path.isfile(os.path.join(src, d)):
@@ -277,8 +277,8 @@ class Bench:
                  (self.a.idle, w.get("files"), v.get("files", 0), v.get("cpuPct", 0)))
 
     def timeout(self):
-        """무한 루프 컴포저블을 감시 디렉터리에 저장한 뒤 — 실패가 상한 안에 오는가, 그 뒤 데몬이 다시 그리는가.
-        루프는 감시가 컴파일해 다시 그릴 때 돈다(`show` 는 컴파일 전이라 빈 이미지로 끝난다). 렌더 스레드는 되찾을 수 없어 데몬이 자기를 다시 띄운다."""
+        """무한 루프 컴포저블을 감시 디렉터리에 저장한 뒤 — 실패가 상한 안에 오는가, 그 뒤 서버가 다시 그리는가.
+        루프는 감시가 컴파일해 다시 그릴 때 돈다(`show` 는 컴파일 전이라 빈 이미지로 끝난다). 렌더 스레드는 되찾을 수 없어 서버가 자기를 다시 띄운다."""
         open(self.hang, "w", encoding="utf-8").write(HANG)
         t = time.monotonic()
         rc, out, shown = self.cli("show", self.hang, timeout=120)
@@ -302,7 +302,7 @@ class Bench:
     # ── 뷰어 탭(D-54) ──
 
     def show_timed(self, target):
-        """탭 전환을 데몬 쪽에서 잰다 — CLI 기동(셸 · python)이 0.2초 상한을 먹지 않게 `/show`를 바로 친다.
+        """탭 전환을 서버 쪽에서 잰다 — CLI 기동(셸 · python)이 0.2초 상한을 먹지 않게 `/show`를 바로 친다.
         첫 카드는 보드가 그 파일이 되고 지금 세대의 그림이 한 장이라도 있는 순간, 보드 전부는 카드가 다 지금 세대인 순간이다."""
         t = time.monotonic()
         res = {}
@@ -328,7 +328,7 @@ class Bench:
         return first, whole, res.get("tab")
 
     def tab_files(self):
-        """탭 10개를 채울 파일들 — 이 데몬이 그리는 모듈의 `@Preview` 파일을 이름순으로. 대상 저장소는 읽기만 한다."""
+        """탭 10개를 채울 파일들 — 이 서버가 그리는 모듈의 `@Preview` 파일을 이름순으로. 대상 저장소는 읽기만 한다."""
         mods = self.get("/status").get("modules") or []
         skip = {os.path.realpath(self.file), os.path.realpath(self.a.other)}
         out = []
@@ -337,7 +337,7 @@ class Bench:
             for root, _, names in sorted(os.walk(d)):
                 for n in sorted(names):
                     p = os.path.join(root, n)
-                    # `@Preview`가 있어도 멀티프리뷰 애너테이션만 둔 파일은 열 것이 없다 — 데몬에게 묻는다
+                    # `@Preview`가 있어도 멀티프리뷰 애너테이션만 둔 파일은 열 것이 없다 — 서버에게 묻는다
                     if (n.endswith(".kt") and os.path.realpath(p) not in skip and "@Preview" in open(p, encoding="utf-8", errors="replace").read()
                             and self.post("/previews", {"file": p}).get("previews")):
                         out.append(p)
@@ -425,7 +425,7 @@ def footprint_mb(pid):
 
 
 class FixtureBench(Bench):
-    """픽스처(`fixtures/pearl`) 데몬을 따로 띄워 재는 단계의 공용 바탕 — 덤프 · pid · 스트림 프레임 · 로그 예외 · 저장 판정."""
+    """픽스처(`fixtures/pearl`) 서버를 따로 띄워 재는 단계의 공용 바탕 — 덤프 · pid · 스트림 프레임 · 로그 예외 · 저장 판정."""
 
     def __init__(self, a, name):
         fa = argparse.Namespace(**vars(a))
@@ -437,7 +437,7 @@ class FixtureBench(Bench):
     def pid(self):
         try:
             return open(self.pid_file).read().strip()
-        except OSError:                                          # 데몬이 죽으면 pid 파일이 지워진다
+        except OSError:                                          # 서버가 죽으면 pid 파일이 지워진다
             return None
 
     def watch_stream(self, stop, frames):
@@ -452,7 +452,7 @@ class FixtureBench(Bench):
                         buf = tail + chunk                        # 청크 경계에 걸친 머리도 센다
                         frames[0] += buf.count(b"Content-Type: image/")
                         tail = buf[-19:]
-            except (OSError, http.client.HTTPException):        # 데몬을 내리면 청크 중간에 끊긴다
+            except (OSError, http.client.HTTPException):        # 서버를 내리면 청크 중간에 끊긴다
                 time.sleep(0.5)
 
     def log_exceptions(self, log0):
@@ -472,7 +472,7 @@ class FixtureBench(Bench):
         return 0 if rc == 1 and partial else rc, out
 
     def ops_row(self, name, fails, exc, restarted):
-        self.row(name, len(fails) + len(exc) + restarted, "실패 %d %s · 로그 예외 줄 %d · 데몬 재시작 %s" %
+        self.row(name, len(fails) + len(exc) + restarted, "실패 %d %s · 로그 예외 줄 %d · 서버 재시작 %s" %
                  (len(fails), fails[:3], len(exc), "있음" if restarted else "없음"))
 
 
@@ -731,7 +731,7 @@ class BigBench(FixtureBench):
                         fails.append("%d %s — %r" % (i, step, e))
                     time.sleep(self.a.big_quiet)              # 잠잠해야 옆 그림(자세 · 막대 칸)을 미리 그린다
                     try:
-                        mb = footprint_mb(self.pid() or pid0)  # 다시 뜬 데몬도 잰다 — 재시작은 조작 행이 센다
+                        mb = footprint_mb(self.pid() or pid0)  # 다시 뜬 서버도 잰다 — 재시작은 조작 행이 센다
                     except (OSError, subprocess.TimeoutExpired):  # 표본 하나를 잃어도 끝까지 잰다
                         mb = None
                     samples.append({"round": i, "step": step, "footprintMb": mb})
@@ -797,7 +797,7 @@ def main():
     ap.add_argument("--literal-at", default="", help="저장마다 이 조각의 첫 정수만 바꾼다(D-67 리터럴 빠른 경로). 비우면 끝 주석 한 줄")
     ap.add_argument("--resource-at", default="", help="저장마다 --values 파일의 이 조각 뒤에 번호를 붙인다(D-68 리소스 값 핫리로드). 끝에 되돌린다")
     ap.add_argument("--values", default=NIA + "/feature/foryou/api/src/main/res/values/strings.xml")
-    ap.add_argument("--stream-seeds", default="1,2", help="NFR-6 스트림 — 쉼표로, 시드마다 --stream-ops 번 조작한다(한 데몬에 잇달아)")
+    ap.add_argument("--stream-seeds", default="1,2", help="NFR-6 스트림 — 쉼표로, 시드마다 --stream-ops 번 조작한다(한 서버에 잇달아)")
     ap.add_argument("--stream-ops", type=int, default=300)
     ap.add_argument("--stream-every", type=int, default=10, help="footprint 를 재는 간격(초)")
     ap.add_argument("--big-rounds", type=int, default=30, help="NFR-6 큰 기기 — 크기 셋 고르기 + 저장 한 바퀴의 수")
@@ -826,14 +826,14 @@ def main():
                 if name not in skip:
                     getattr(b, {"idle": "idle_cpu", "tabswitch": "tab_switch"}.get(name, name))()
         run(b, main_steps)
-    if "stream" not in skip:                                     # 앞 데몬을 내린 뒤 — 두 데몬이 메모리를 나눠 쓰지 않게
+    if "stream" not in skip:                                     # 앞 서버를 내린 뒤 — 두 서버가 메모리를 나눠 쓰지 않게
         s = StreamBench(a)
         benches.append(s)
         try:
             run(s, s.stream)
         except (Exception, SystemExit) as e:                     # noqa: BLE001 — 스트림이 멈춰도 앞 단계의 숫자는 남긴다
             s.row("NFR-6 스트림", float("inf"), "멈춤: %s" % (e.code if isinstance(e, SystemExit) else repr(e)))
-    if "big" not in skip:                                        # 혼자 떠 있을 때 잰다 — 앞 데몬은 run 이 내렸다
+    if "big" not in skip:                                        # 혼자 떠 있을 때 잰다 — 앞 서버는 run 이 내렸다
         g = BigBench(a)
         benches.append(g)
         try:

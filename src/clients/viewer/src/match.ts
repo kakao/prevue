@@ -1,7 +1,7 @@
 // 빠른 열기의 매칭(D-56) — 친 글자가 순서대로 들어 있으면 맞다. 낱말 머리 · CamelHump(`RSC` → RealtimeSheetContent)에 가산점,
 // 이어진 글자에 가산점을 준다. 화면과 데이터를 모르는 순수 함수라 매칭 규칙은 여기 한 곳에 있다.
 
-/** 데몬의 `/preview-files.json` 한 줄(계약 preview-files.json). */
+/** 서버의 `/preview-files.json` 한 줄(계약 preview-files.json). */
 import type { CardAnswer } from './gallery/queue';
 
 export type PreviewFile = { path: string; rel: string; module: string; mtime: number; functions: string[]; shots?: CardAnswer | null };

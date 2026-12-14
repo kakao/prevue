@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { requireDaemon, toBoard } from "./daemon.mjs";
+import { requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
 // 크기 전환 동안 틀 안 내용을 프레임마다 잰다. 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/content.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({ timeout: 15_000, wait: 15_000, poll: 80, diagnostics: null });

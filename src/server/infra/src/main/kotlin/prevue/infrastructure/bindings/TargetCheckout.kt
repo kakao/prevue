@@ -10,7 +10,7 @@ import prevue.infrastructure.source.GitHead
 
 @SingleIn(AppScope::class)
 @Inject
-public class TargetCheckout internal constructor(dumps: Dumps, paths: DaemonPaths) {
+public class TargetCheckout internal constructor(dumps: Dumps, paths: ServerPaths) {
     private val repoRoot = dumps.target.repoRoot
     private val identity = (dumps.app ?: dumps.home).let { AppIdentity(it.manifests, it.resourceDirs.map(::File)) }
 

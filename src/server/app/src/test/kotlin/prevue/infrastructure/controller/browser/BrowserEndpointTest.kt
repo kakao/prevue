@@ -32,11 +32,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Timeout
 import prevue.infrastructure.json.Json
-import prevue.daemon.fake.Fixture
+import prevue.server.fake.Fixture
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.Relay
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.realDispatchers
 
 @Timeout(20)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -152,7 +152,7 @@ class BrowserEndpointTest {
         }
     }
 
-    @Test fun `그리다 데몬이 죽은 장은 실패로 남아 다음에는 건너뛴다`() {
+    @Test fun `그리다 서버가 죽은 장은 실패로 남아 다음에는 건너뛴다`() {
         Fixture(previews = 4).use { own ->
             val (p, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideThrows = { it.functionName == "Card2" }
@@ -239,7 +239,7 @@ class BrowserEndpointTest {
         } finally { stuck.release.countDown(); feed.close(); scope.cancel() }
     }
 
-    @Test fun `다시 시작 알림은 바로 닫아도 뷰어에 닿고 상태는 데몬 실행 id 를 싣는다`() {
+    @Test fun `다시 시작 알림은 바로 닫아도 뷰어에 닿고 상태는 서버 실행 id 를 싣는다`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val side = sideEndpoint(scope)
         val endpoint = side.endpoint

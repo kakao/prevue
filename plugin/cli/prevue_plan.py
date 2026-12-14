@@ -366,7 +366,7 @@ def _app_holds(projects_dir, module):
 
 def dump_hosts(path, repo, module):
     """이 앱 덤프로 이 모듈을 그릴 수 있는가 — 렌더 클래스패스에 그 모듈의 산출물이 있고 디스크에 실재한다.
-    데몬이 앱 클래스패스로 그릴지 가르는 것(ClasspathSpec.forRender 의 onApp)과 같은 기준이다. 실재까지 보는 것은
+    서버가 앱 클래스패스로 그릴지 가르는 것(ClasspathSpec.forRender 의 onApp)과 같은 기준이다. 실재까지 보는 것은
     그 모듈만 clean 했을 때 앱 덤프가 사라진 jar 를 가리켜 첫 렌더가 ClassNotFound 로 죽기 때문이다."""
     try:
         with open(path, encoding="utf-8") as f:
@@ -502,9 +502,9 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
         if resfrom:
             resdump = dump_path(projects, repo, resfrom, resource_variant(repo, resfrom, chosen))
             if not dump_ok(dump) and dump_ok(resdump) and dump_hosts(resdump, repo, module):
-                # 자기 덤프가 없어도 그 앱의 덤프가 이 모듈을 담으면 그것으로 띄운다. 앱 데몬이 떠 있으면 덤프 없이 그리는 것(doctor 의
-                # hosted)과 같은 렌더러다(D-38) — 데몬이 내려갔다는 이유로 승인과 Gradle 두 번을 다시 치를 까닭이 없다.
-                # 컴파일 인자는 데몬이 앱 덤프에서 끌어낸다. 모자라 실패하면 그 실패의 remedy 가 이 모듈의 warmup 을 말한다.
+                # 자기 덤프가 없어도 그 앱의 덤프가 이 모듈을 담으면 그것으로 띄운다. 앱 서버가 떠 있으면 덤프 없이 그리는 것(doctor 의
+                # hosted)과 같은 렌더러다(D-38) — 서버가 내려갔다는 이유로 승인과 Gradle 두 번을 다시 치를 까닭이 없다.
+                # 컴파일 인자는 서버가 앱 덤프에서 끌어낸다. 모자라 실패하면 그 실패의 remedy 가 이 모듈의 warmup 을 말한다.
                 out.update({"classpath": resdump, "host": resfrom, "hostChosenBy": by})
                 for k in ("variantChanged", "dumpOutdated"):
                     out.pop(k, None)
@@ -615,10 +615,10 @@ def with_ask(out, missing, home):
     if "toolchain" in missing:
         parts.append(say("toolchain-dump" if "dump" in missing else "toolchain"))
     elif "dump" in missing:
-        if "resources" in (out.get("daemonStale") or []):
+        if "resources" in (out.get("serverStale") or []):
             parts.append(say("dump-resources"))
         else:
-            parts.append(say("dump-changed" if out.get("variantChanged") or out.get("dumpOutdated") or out.get("daemonStale") else "dump"))
+            parts.append(say("dump-changed" if out.get("variantChanged") or out.get("dumpOutdated") or out.get("serverStale") else "dump"))
     if not parts:
         return out
     if options:
@@ -656,7 +656,7 @@ def agy_sandboxed(env, blocked=loopback_blocked):
 
 
 def codex_sandbox(env):
-    """Codex 샌드박스를 첫 판정에서 알아챈다. 데몬이 막히고 나서야 말하면 작업 도중에 설정 질문이 끼어든다.
+    """Codex 샌드박스를 첫 판정에서 알아챈다. 서버가 막히고 나서야 말하면 작업 도중에 설정 질문이 끼어든다.
 
     Codex 는 샌드박스 안의 명령에 CODEX_SANDBOX=seatbelt · CODEX_SANDBOX_NETWORK_DISABLED=1 을 준다(codex 바이너리 문자열로 확인).
     network_access=true 면 둘째 변수가 없으므로 막힐 것이 없다 → None. 설정은 넣었는데 재시작 전이면 restartNeeded 를 붙여 묻지 않게 한다.
@@ -684,8 +684,8 @@ def codex_sandbox(env):
     return s
 
 
-def daemon_status(text):
-    """status 응답 → (그리는 모듈, 다시 띄우지 않고 그릴 수 있는 모듈들, 변형). 데몬이 없거나 못 읽으면 ("", [], "")."""
+def server_status(text):
+    """status 응답 → (그리는 모듈, 다시 띄우지 않고 그릴 수 있는 모듈들, 변형). 서버가 없거나 못 읽으면 ("", [], "")."""
     try:
         st = json.loads(text) if text else {}
     except ValueError:
@@ -696,12 +696,12 @@ def daemon_status(text):
     return mod, st.get("modules") or ([mod] if mod else []), st.get("variant") or ""
 
 
-# 데몬이 쥔 것이 낡아 다시 떠야 닫히는 낡음 — 리소스 APK와 빌드 파일은 데몬이 살아 있는 한 그대로다(StaleReasons).
+# 서버가 쥔 것이 낡아 다시 떠야 닫히는 낡음 — 리소스 APK와 빌드 파일은 서버가 살아 있는 한 그대로다(StaleReasons).
 RESTART_STALE = ("resources", "build-files")
 
 
 def restart_stale(text):
-    """데몬 status 의 stale 중 warmup 으로만 닫히는 키들. 데몬이 없거나 못 읽으면 []."""
+    """서버 status 의 stale 중 warmup 으로만 닫히는 키들. 서버가 없거나 못 읽으면 []."""
     try:
         st = json.loads(text) if text else {}
     except ValueError:
@@ -711,9 +711,9 @@ def restart_stale(text):
 
 
 def hosts(status_text, module, variant=""):
-    """이 데몬이 module 을 다시 띄우지 않고 그리는가. 렌더러가 앱 클래스패스면 앱이 담은 모듈 전부다(D-38) —
+    """이 서버가 module 을 다시 띄우지 않고 그리는가. 렌더러가 앱 클래스패스면 앱이 담은 모듈 전부다(D-38) —
     같은 앱의 다른 모듈은 보드만 바꾼다. 변형을 주면 그것도 같아야 한다 — 다른 변형의 덤프는 다른 산출물을 가리킨다."""
-    _, mods, v = daemon_status(status_text)
+    _, mods, v = server_status(status_text)
     return module in mods and (not variant or not v or variant == v)
 
 
@@ -745,11 +745,11 @@ def checkout_version(root):
 
 
 def own(lines, root, any_version=False):
-    """데몬들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
-    남이 띄운 데몬을 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 데몬도 남이다.
-    같은 릴리즈를 깐 다른 에이전트의 데몬은 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 데몬 · 뷰어가 둘이 된다.
+    """서버들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
+    남이 띄운 서버를 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 서버도 남이다.
+    같은 릴리즈를 깐 다른 에이전트의 서버는 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 서버 · 뷰어가 둘이 된다.
     같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
-    any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 데몬까지 이 설치의 것으로 본다."""
+    any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 서버까지 이 설치의 것으로 본다."""
     mine = os.path.realpath(root)
     rel = release_of(root)
     ver = None if any_version else checkout_version(root)
@@ -772,8 +772,8 @@ def own(lines, root, any_version=False):
 
 
 def seat(lines, module, variant="", recent=""):
-    """같은 저장소의 살아 있는 데몬들(한 줄에 포트\tstatus) 중 이 호출이 말할 포트. 앱마다 데몬 하나라(D-50) 저장소 하나에 여럿일 수 있다.
-    모듈을 주면 그 모듈을 그리는 데몬만 고르고, 둘 이상이 담으면(두 앱이 함께 쓰는 모듈) 가장 최근에 show·start 를 받은 쪽이다.
+    """같은 저장소의 살아 있는 서버들(한 줄에 포트\tstatus) 중 이 호출이 말할 포트. 앱마다 서버 하나라(D-50) 저장소 하나에 여럿일 수 있다.
+    모듈을 주면 그 모듈을 그리는 서버만 고르고, 둘 이상이 담으면(두 앱이 함께 쓰는 모듈) 가장 최근에 show·start 를 받은 쪽이다.
     모듈이 없으면(status·wait 처럼 파일을 안 가리킨 명령) 가장 최근 것. 없으면 "" — 새 자리에 띄울 일이다."""
     cands = []
     for line in lines:
@@ -785,8 +785,8 @@ def seat(lines, module, variant="", recent=""):
     return recent if recent in cands else cands[0]
 
 
-def with_daemons(status_text, lines):
-    """status 에 같은 저장소의 다른 앱 데몬들을 싣는다 — 하나뿐이면 그대로다. 사람이 뷰어 탭이 왜 둘인지 알 수 있게."""
+def with_servers(status_text, lines):
+    """status 에 같은 저장소의 다른 앱 서버들을 싣는다 — 하나뿐이면 그대로다. 사람이 뷰어 탭이 왜 둘인지 알 수 있게."""
     try:
         st = json.loads(status_text)
     except ValueError:
@@ -796,28 +796,28 @@ def with_daemons(status_text, lines):
         port, _, other = line.partition("\t")
         if not port:
             continue
-        mod, _, _ = daemon_status(other)
+        mod, _, _ = server_status(other)
         ds.append({"port": int(port), "module": mod, "viewer": viewer_at(port)})
     if len(ds) > 1:
-        st["daemons"] = ds
+        st["servers"] = ds
     return json.dumps(st, ensure_ascii=False)
 
 
 def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=(), dstale=(), nojdk="", jdkver="",
            nosdk="", jdkfrom="", preparing=(), last_runs=()):
-    """(응답, 종료 코드). plan 의 판정에 데몬 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
+    """(응답, 종료 코드). plan 의 판정에 서버 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
     하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
-    종료 0 준비됨(데몬까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
+    종료 0 준비됨(서버까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
     """
     out = dict(out)
-    # 같은 앱의 다른 모듈이면 떠 있는 데몬이 그린다 — 이 모듈의 덤프도 고를 변형도 필요 없다(앱 덤프에서 끌어낸다, Q4).
+    # 같은 앱의 다른 모듈이면 떠 있는 서버가 그린다 — 이 모듈의 덤프도 고를 변형도 필요 없다(앱 덤프에서 끌어낸다, Q4).
     hosted = alive and bool(out.get("module")) and out["module"] in (list(dmods) or [dmod])
     if hosted:
         rc = 0
         for k in ("need", "choose", "hint", "why", "dumpOutdated", "variantChanged"):
             out.pop(k, None)
-    # 살아 있는 데몬이 이 모듈을 안 그리면 이 파일에게는 없는 것이다. 그 데몬은 그대로 두고 next 의 start 가
-    # 새 자리에 이 앱의 데몬을 하나 더 띄운다(D-50). 자리 계산이 그리는 데몬이나 빈자리만 주므로 여기는 --port 를 직접 줬을 때뿐이다.
+    # 살아 있는 서버가 이 모듈을 안 그리면 이 파일에게는 없는 것이다. 그 서버는 그대로 두고 next 의 start 가
+    # 새 자리에 이 앱의 서버를 하나 더 띄운다(D-50). 자리 계산이 그리는 서버나 빈자리만 주므로 여기는 --port 를 직접 줬을 때뿐이다.
     elif alive and dmod and out.get("module") and dmod != out["module"]:
         alive = False
     missing = []
@@ -825,8 +825,8 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if sandbox:
         out["sandbox"] = sandbox
         missing.append("sandbox")
-    # 데몬을 띄울 java 가 없거나 21 미만이다(jdkver 가 찾은 버전). 덤프 승인보다 먼저 말한다 — 승인받고 Gradle 을 몇 분 돌린 뒤에야
-    # start 가 실패하면 대화가 두 번 끊긴다. 저장소를 못 찾은 응답(error)은 그 이유가 먼저고, 데몬이 떠 있는데 못 닿는 것(blocked)은
+    # 서버를 띄울 java 가 없거나 21 미만이다(jdkver 가 찾은 버전). 덤프 승인보다 먼저 말한다 — 승인받고 Gradle 을 몇 분 돌린 뒤에야
+    # start 가 실패하면 대화가 두 번 끊긴다. 저장소를 못 찾은 응답(error)은 그 이유가 먼저고, 서버가 떠 있는데 못 닿는 것(blocked)은
     # JDK 가 아니라 셸의 문제다. 고를 것(need:"choose")은 JDK 를 깐 뒤의 doctor 가 다시 묻는다 — 지금 물으면 고를 후보 없이 묻게 된다
     if nojdk and not alive and not blocked and "error" not in out:
         missing.append("jdk")
@@ -835,8 +835,8 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
             out["jdkVersion"] = jdkver
         if jdkfrom == "none":
             out["jdkSearched"] = True
-    # 데몬이 android.jar 를 찾을 Android SDK 가 없다(nosdk 가 찾아본 폴더). java 와 같은 자리 · 같은 이유다 — 덤프는
-    # local.properties 의 sdk.dir 로 돌 수 있어도 데몬은 그것을 읽지 않아, 승인받고 warmup 을 다 돌린 뒤에야 데몬이 죽는다
+    # 서버가 android.jar 를 찾을 Android SDK 가 없다(nosdk 가 찾아본 폴더). java 와 같은 자리 · 같은 이유다 — 덤프는
+    # local.properties 의 sdk.dir 로 돌 수 있어도 서버는 그것을 읽지 않아, 승인받고 warmup 을 다 돌린 뒤에야 서버가 죽는다
     if nosdk and not alive and not blocked and "error" not in out:
         missing.append("sdk")
         out["sdk"] = nosdk
@@ -846,10 +846,10 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if not hosted and "error" not in out and (rc == 2 or not out.get("classpath")
                                or (out.get("resourcesFrom") and not out.get("resourcesClasspath"))):
         missing.append("dump")
-    # 이 파일을 그리는 데몬이 리소스 · 빌드 파일 변경 전의 것을 쥐고 있다 — 덤프가 멀쩡해도(hosted) 다시 떠야 닫힌다
+    # 이 파일을 그리는 서버가 리소스 · 빌드 파일 변경 전의 것을 쥐고 있다 — 덤프가 멀쩡해도(hosted) 다시 떠야 닫힌다
     stale = list(dstale) if alive and not blocked else []
     if stale:
-        out["daemonStale"] = stale
+        out["serverStale"] = stale
         if "dump" not in missing:
             missing.append("dump")
     running = {p.get("command") for p in preparing}
@@ -866,18 +866,18 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     left = [r for r in last_runs if r.get("command") == "warmup" and r.get("command") not in running
             and isinstance(r.get("nextCall"), dict) and r["nextCall"].get("choose")]
     if left and not hosted and "dump" not in missing and "error" not in out:
-        missing.insert(missing.index("daemon") if "daemon" in missing else len(missing), "dump")
+        missing.insert(missing.index("server") if "server" in missing else len(missing), "dump")
     last = next((r for r in last_runs if r.get("command") not in running
                  and ("toolchain" if r.get("command") == "setup" else "dump") in missing), None)
     if last:
         out["lastRun"] = last
     if blocked:
-        missing.append("network")       # 데몬은 있다. 이 셸이 못 닿는 것이다 — start 가 아니라 셸을 바꿔야 한다
+        missing.append("network")       # 서버는 있다. 이 셸이 못 닿는 것이다 — start 가 아니라 셸을 바꿔야 한다
         out["networkBlocked"] = True
         out["error"] = blocked_msg
     elif not alive:
-        missing.append("daemon")
-    out["daemon"] = alive
+        missing.append("server")
+    out["server"] = alive
     if viewer:
         out["viewer"] = viewer
     out["missing"] = missing
@@ -907,7 +907,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
             out["nextCall"] = dump_next
     elif "preparing" in missing:
         out["nextCall"] = call("show", target=file)
-    elif "daemon" in missing:
+    elif "server" in missing:
         if plan_next:
             out["nextCall"] = call("show", target=file)
     else:
@@ -941,7 +941,7 @@ def runtime_tell(out):
 
 
 def runtime_missing(jdk, found="", sdk="", jdkfrom=""):
-    """start 가 데몬을 띄우기 전에 멈출 때의 응답. jdk · sdk 는 쓸 수 없는 것만 받는다(빈 값은 있다).
+    """start 가 서버를 띄우기 전에 멈출 때의 응답. jdk · sdk 는 쓸 수 없는 것만 받는다(빈 값은 있다).
     error 는 사실만, 설치 안내는 tell 하나가 갖는다."""
     out, errors = {"ok": False, "missing": []}, []
     if jdk:
@@ -949,7 +949,7 @@ def runtime_missing(jdk, found="", sdk="", jdkfrom=""):
         out["jdk"] = jdk
         if found:
             out["jdkVersion"] = found
-            errors.append("Java %s at %s — the daemon needs 21 or later" % (found, jdk))
+            errors.append("Java %s at %s — the server needs 21 or later" % (found, jdk))
         elif jdkfrom == "none":
             out["jdkSearched"] = True
             errors.append("No Java 21 or later found (PREVUE_JDK unset; looked at Android Studio, JAVA_HOME, JavaVirtualMachines, Homebrew and SDKMAN)")
@@ -1085,7 +1085,7 @@ def combine_provider(repo, module, variant, by, resfrom):
 
 def warmup_target(repo, module, variant, resfrom, plan_text, gradle_jdk):
     """warmup 이 Gradle 을 부르기 전에 정할 것 — (변형, 근거, JDK, JDK 출처, 함께 뜰 제공자 변형, 대신 뜰 앱, 그 변형).
-    변형을 못 찍었으면 None. 변형을 받지 않았으면 plan 응답(plan_text)에서 변형과 JDK 를 읽는다 — JDK 를 다시 고르면 데몬 로그를
+    변형을 못 찍었으면 None. 변형을 받지 않았으면 plan 응답(plan_text)에서 변형과 JDK 를 읽는다 — JDK 를 다시 고르면 서버 로그를
     한 번 더 훑는다. 받았으면 셸이 고른 gradle_jdk("<경로>\\t<출처>")를 쓴다.
     새 모양 KMP 모듈(변형 androidMain)은 자기 덤프가 없다 — 담은 앱을 이미 알면 모듈은 뜨지 않고 그 앱만 뜬다. 안다는 것은 plan 이
     고른 host(덤프가 이 모듈을 담는다)이거나, 받은 · plan 이 고른 리소스 제공자의 지난 덤프가 이 모듈을 담는 것이다. 리소스 APK 가
@@ -1117,7 +1117,7 @@ def warmup_target(repo, module, variant, resfrom, plan_text, gradle_jdk):
 
 
 # 단계 — (이름, 앞 시각, 뒤 시각). 시각은 init 스크립트가 남긴 것이고 start · end 는 CLI 의 벽시계다.
-# startup 은 gradlew 래퍼 · 데몬 기동/접속, finish 는 덤프를 쓴 뒤 빌드가 끝나 셸로 돌아오기까지다.
+# startup 은 gradlew 래퍼 · 서버 기동/접속, finish 는 덤프를 쓴 뒤 빌드가 끝나 셸로 돌아오기까지다.
 GRADLE_PHASES = [("startup", "start", "initAt"), ("settings", "initAt", "settingsAt"), ("configure", "settingsAt", "configuredAt"),
                  ("graph", "configuredAt", "graphAt"), ("execute", "graphAt", "dumpedAt"), ("finish", "dumpedAt", "end")]
 GRADLE_TASKS = ["graphTasks", "ran", "upToDate", "fromCache", "noSource", "skipped"]
@@ -1162,10 +1162,10 @@ def gradle_run(timing, start, end, rc, runs, jdk, targets, err="", repo=""):
     return rec["ms"]
 
 
-def warmup_daemons(lines, module, variant, root):
-    """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 데몬 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
-    남의 것은 알리기만 한다. 다른 변형의 데몬은 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 데몬은
-    변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 데몬이 라이브러리 debug 를 그리는 경우)."""
+def warmup_servers(lines, module, variant, root):
+    """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 서버 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
+    남의 것은 알리기만 한다. 다른 변형의 서버는 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 서버는
+    변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 서버가 라이브러리 debug 를 그리는 경우)."""
     mine = set(own(lines, root, any_version=True))
     stop, others = [], []
     for line in lines:
@@ -1187,11 +1187,11 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
     if calls:
         r["gradle"] = {"calls": int(calls), "ms": int(ms or 0), "runs": runs or None}   # 고정비 내역은 runs 의 줄마다
     if stopped.split():
-        r["stoppedDaemons"] = [int(p) for p in stopped.split()]   # 옛 덤프를 쥔 내 데몬 — next 의 start 가 새 덤프로 띄운다
+        r["stoppedServers"] = [int(p) for p in stopped.split()]   # 옛 덤프를 쥔 내 서버 — next 의 start 가 새 덤프로 띄운다
     drawn(r)
     if others.split():
-        r["otherDaemons"] = [int(p) for p in others.split()]
-        r["note"] = "a daemon from another checkout draws this module with the old dump — it uses the new dump only after that session stops and restarts it"
+        r["otherServers"] = [int(p) for p in others.split()]
+        r["note"] = "a server from another checkout draws this module with the old dump — it uses the new dump only after that session stops and restarts it"
     return r
 
 
@@ -1254,15 +1254,15 @@ def agent_view(d, viewer="", shown=None, detail=False):
 
 
 def previews_of(d, name, rc):
-    """previews --of 의 판정. 데몬은 색인을 뒤집은 자료만 주고, 종료 코드와 에이전트에게 할 말은 여기서 정한다(D-165).
+    """previews --of 의 판정. 서버는 색인을 뒤집은 자료만 주고, 종료 코드와 에이전트에게 할 말은 여기서 정한다(D-165).
     판정 필드(ok · message · error)를 앞에, 목록을 뒤에 — 긴 응답을 앞에서 잘라 읽어도 판정이 남는다."""
     if rc == 3:
-        if isinstance(d, dict) and d.get("daemon") is False:
-            d["error"] = ("No daemon — the composable index lives in it. Find the file that defines or previews %s "
+        if isinstance(d, dict) and d.get("server") is False:
+            d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
                           "and run prevue show <file>, which starts one" % name)
         return d, 3
     if not isinstance(d, dict) or "ready" not in d:
-        return {"ok": False, "of": name, "error": "The running daemon couldn't answer --of (%s) — find the file that defines or previews %s "
+        return {"ok": False, "of": name, "error": "The running server couldn't answer --of (%s) — find the file that defines or previews %s "
                 "and run prevue show <file>" % (d.get("error", "no answer") if isinstance(d, dict) else "no answer", name)}, 1
     of = d.get("of") or name
     lists = {k: d.get(k) or [] for k in ("definitions", "previews")}
@@ -1288,9 +1288,9 @@ def previews_of(d, name, rc):
 def autostart(h, runs="", file=""):
     if not isinstance(h, dict):
         return None
-    if h.get("missing") == ["dump", "daemon"] and runs and not h.get("dumpOutdated") and not h.get("daemonStale"):
+    if h.get("missing") == ["dump", "server"] and runs and not h.get("dumpOutdated") and not h.get("serverStale"):
         return background.handoff(runs, file) or None
-    if h.get("missing") != ["daemon"] or not h.get("classpath"):
+    if h.get("missing") != ["server"] or not h.get("classpath"):
         return None
     args = ["--classpath", h["classpath"]]
     if h.get("resourcesFrom"):
@@ -1313,7 +1313,7 @@ def viewer_at(port):
 
 
 # 다음 명령은 이 응답을 낸 체크아웃의 bin/prevue 로 친다. PATH 의 prevue 가 그 파일이 아니면(워크트리 · 다른 판 · PATH 에 없는
-# Codex 설치본) 경로로 적는다 — "prevue start" 를 그대로 치면 남의 체크아웃이 이 대상의 데몬을 띄운다.
+# Codex 설치본) 경로로 적는다 — "prevue start" 를 그대로 치면 남의 체크아웃이 이 대상의 서버를 띄운다.
 SELF = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "prevue"))
 
 
@@ -1448,7 +1448,7 @@ def main(argv):
             out = json.loads(a[0])
         except ValueError:
             out = {"ok": False, "error": a[0].strip()}
-        dmod, dmods, _ = daemon_status(a[5])
+        dmod, dmods, _ = server_status(a[5])
         prevue = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), ".prevue")
         project = a[12] if len(a) > 12 else ""
         records = [os.path.join(prevue, "setup-preparing.json")] + ([os.path.join(project, "preparing.json")] if project else [])
@@ -1456,9 +1456,9 @@ def main(argv):
         last_runs = [r for r in (background.last_run(x, a[4]) for x in runs) if r]
         _emit(*doctor(out, int(a[1]), a[2] == "true", a[3], a[4], dmod, a[6] == "true", a[7], os.environ, dmods,
                       restart_stale(a[5]), a[8], a[9], a[10], a[11] if len(a) > 11 else "", background.preparing(records), last_runs))
-    elif cmd == "runtime-missing":           # <쓸 수 없는 JDK|""> <찾은 주 버전|""> <없는 SDK|""> [JDK 출처] — start 가 데몬을 띄우기 전에 멈출 때
+    elif cmd == "runtime-missing":           # <쓸 수 없는 JDK|""> <찾은 주 버전|""> <없는 SDK|""> [JDK 출처] — start 가 서버를 띄우기 전에 멈출 때
         _emit(runtime_missing(a[0], a[1], a[2], a[3] if len(a) > 3 else ""))
-    elif cmd == "hosts":                     # <데몬 status> <모듈> [변형] — 종료 0 이 데몬이 그린다 · 1 다른 앱의 모듈이거나 데몬 없음
+    elif cmd == "hosts":                     # <서버 status> <모듈> [변형] — 종료 0 이 서버가 그린다 · 1 다른 앱의 모듈이거나 서버 없음
         sys.exit(0 if hosts(a[0], a[1], a[2] if len(a) > 2 else "") else 1)
     elif cmd == "resource-variant":          # <repo> <리소스 모듈> <이 모듈의 변형> — 리소스 모듈을 뜰 변형
         print(resource_variant(a[0], a[1], a[2]))
@@ -1468,10 +1468,10 @@ def main(argv):
         print("\n".join(own(sys.stdin.read().splitlines(), a[0], "--any-version" in a[1:])))
     elif cmd == "agy-sandboxed":             # 종료 0 이 agy 샌드박스 안이다
         sys.exit(0 if agy_sandboxed(os.environ) else 1)
-    elif cmd == "with-daemons":              # <status> + stdin: 포트\tstatus 줄
-        print(with_daemons(a[0], sys.stdin.read().splitlines()))
-    elif cmd == "daemon-module":             # <데몬 status> — 지금 그리는 모듈
-        print(daemon_status(a[0])[0])
+    elif cmd == "with-servers":              # <status> + stdin: 포트\tstatus 줄
+        print(with_servers(a[0], sys.stdin.read().splitlines()))
+    elif cmd == "server-module":             # <서버 status> — 지금 그리는 모듈
+        print(server_status(a[0])[0])
     elif cmd == "dump-failure":              # <stderr 파일> <module> <variant> <given 0|1> [--resources-from 로 받은 것] [파일] [repo]
         #                                      — 첫 줄 다시 뜰 변형, 둘째 줄 대신 뜰 앱(<앱>|<변형>), 셋째 줄 오류 응답
         with open(a[0], encoding="utf-8", errors="replace") as f:
@@ -1486,7 +1486,7 @@ def main(argv):
         if choose:
             _emit(choose, 2)
         print(mod)
-    elif cmd == "agent-view":                # [뷰어 주소] [show 응답] + stdin: 데몬 응답 — JSON 이 아니면 그대로 낸다
+    elif cmd == "agent-view":                # [뷰어 주소] [show 응답] + stdin: 서버 응답 — JSON 이 아니면 그대로 낸다
         raw = sys.stdin.read()
         try:
             d = json.loads(raw)
@@ -1501,7 +1501,7 @@ def main(argv):
         # complete:false 는 인터랙티브 중이라 다른 카드에 저장 전 그림이 남았다 — 0 으로 끝내면 에이전트가 옛 그림을 새 그림으로 믿는다
         if isinstance(d, dict) and d.get("complete") is False:
             sys.exit(1)
-    elif cmd == "previews-of":               # <이름> <post 종료 코드> + stdin: 데몬 응답 — 종료 코드가 판정이다
+    elif cmd == "previews-of":               # <이름> <post 종료 코드> + stdin: 서버 응답 — 종료 코드가 판정이다
         raw = sys.stdin.read()
         try:
             d = json.loads(raw)
@@ -1520,7 +1520,7 @@ def main(argv):
             missing = json.loads(sys.stdin.read()).get("missing") or []
         except (ValueError, AttributeError):
             missing = []
-        sys.exit(0 if "preparing" in missing and set(missing) <= {"preparing", "daemon"} else 1)
+        sys.exit(0 if "preparing" in missing and set(missing) <= {"preparing", "server"} else 1)
     elif cmd == "autostart":                 # stdin: doctor 응답 — start 인자를 한 줄에 하나, 띄우지 않을 것이면 종료 1
         try:
             args = autostart(json.loads(sys.stdin.read()), *a[:2])
@@ -1538,10 +1538,10 @@ def main(argv):
         print("\n".join(t))
     elif cmd == "warmup-finish":             # <repo> <Gradle 전 epoch ms> <모듈> <변형> <prevue 체크아웃> <덤프> <리소스 덤프> <파일>
         #                                      <gradle jdk> <출처> <Gradle 호출 수> <그 ms> <회차 기록> + stdin: 포트\tstatus 줄
-        # 첫 줄 내릴 포트들 · 둘째 줄 남의 포트들 · 셋째 줄 응답. 응답은 내릴 데몬을 내린 뒤에 셸이 낸다 — 포트를 먼저 내보내
-        # 지문이나 응답이 실패해도 셸이 데몬은 내린다
+        # 첫 줄 내릴 포트들 · 둘째 줄 남의 포트들 · 셋째 줄 응답. 응답은 내릴 서버를 내린 뒤에 셸이 낸다 — 포트를 먼저 내보내
+        # 지문이나 응답이 실패해도 셸이 서버는 내린다
         repo, since_ms, module, variant, root, out, resout = a[:7]
-        stop, others = warmup_daemons(sys.stdin.read().splitlines(), module, variant, root)
+        stop, others = warmup_servers(sys.stdin.read().splitlines(), module, variant, root)
         print(" ".join(stop))
         print(" ".join(others), flush=True)
         for d in (out, resout):

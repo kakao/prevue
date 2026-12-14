@@ -1,4 +1,4 @@
-// 가리키기 카드 스토리의 재료 — pearl 0번 그림(600×1300px = 360×780dp)의 노드 트리를 눈으로 잡아 본뜬 것이다. 실제로는 데몬이 준 트리의 bounds 와
+// 가리키기 카드 스토리의 재료 — pearl 0번 그림(600×1300px = 360×780dp)의 노드 트리를 눈으로 잡아 본뜬 것이다. 실제로는 서버가 준 트리의 bounds 와
 // 레이아웃마다 실은 modifier 체인(ViewInfoJson · ModifierChain)을 쓴다. 그림은 360px 로 보이므로 px 좌표 × 0.6 이 곧 화면 px 이자 dp 다.
 // 카드의 내용은 뷰어와 같은 함수(workspace/card.ts)로 짓는다.
 import { boxOf, originOf, previewsOf, treeOf, type PreviewIndex, type TreeHit } from '../src/workspace/card';
@@ -24,7 +24,7 @@ const N = (spec: Spec): Node => ({ ...spec, mods: spec.mods ?? [], kids: spec.ki
 const fill: CardModifier = { name: 'fillMaxWidth', sizes: ['width'] };
 const fillSize: CardModifier = { name: 'fillMaxSize', sizes: ['width', 'height'] };
 const wrap: CardModifier = { name: 'wrapContent', sizes: ['width', 'height'] };
-/** 그린 앱의 색이라 역할 이름이 아니다 — 데몬이 준 값을 그대로 견본으로 쓴다(ModifierChain 의 #RRGGBB · CSS #RRGGBBAA). */
+/** 그린 앱의 색이라 역할 이름이 아니다 — 서버가 준 값을 그대로 견본으로 쓴다(ModifierChain 의 #RRGGBB · CSS #RRGGBBAA). */
 const bg = (hex: string): CardModifier => ({ name: 'background', value: hex, color: `${hex}FF` });
 const text = (s: string, file: string, line: number, b: Node['b']) => N({ name: 'Text', file, line, b, mods: [wrap, { name: 'text', value: `"${s}"` }] });
 
@@ -87,7 +87,7 @@ export function hit(list: Picked[], x: number, y: number): Picked | null {
   return inside.sort((a, b) => (a.bounds[2] - a.bounds[0]) * (a.bounds[3] - a.bounds[1]) - (b.bounds[2] - b.bounds[0]) * (b.bounds[3] - b.bounds[1]) || b.ups.length - a.ups.length)[0] ?? null;
 }
 
-/** 출처와 Preview 는 데몬의 색인이 정한다 — 스토리는 트리에 손으로 붙인 모듈 · Preview 이름으로 같은 모양의 색인을 짓는다. */
+/** 출처와 Preview 는 서버의 색인이 정한다 — 스토리는 트리에 손으로 붙인 모듈 · Preview 이름으로 같은 모양의 색인을 짓는다. */
 function indexFor(list: Picked[]): PreviewIndex {
   const modules = new Map(list.filter(n => n.node.module).map(n => [n.name!, n.node.module!]));
   const callers = new Map(list.filter(n => n.node.previews).map(n => [n.name!, n.node.previews!.map(fn => ({ file: `${repo}/app/src/main/kotlin/Previews.kt`, rel: 'app/src/main/kotlin/Previews.kt', fn }))]));

@@ -18,7 +18,7 @@ internal object WatchGraph {
     }
 
     /**
-     * 렌더러가 앱 클래스패스면(D-38) 앱이 담은 모듈 전부와 앱 자신 — 어느 모듈을 `show`해도 데몬을 다시 띄우지 않는다(기준 3).
+     * 렌더러가 앱 클래스패스면(D-38) 앱이 담은 모듈 전부와 앱 자신 — 어느 모듈을 `show`해도 서버를 다시 띄우지 않는다(기준 3).
      * 덤프에는 모듈 사이 의존이 없어 `show`한 모듈의 의존만 골라 감시할 수 없다 — 앱 전부를 본다(사용자 2026-10-03, Q5 고침).
      */
     fun ofApp(home: ClasspathSpec, app: ClasspathSpec): ModuleGraph {

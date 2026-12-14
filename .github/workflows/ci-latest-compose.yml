@@ -26,8 +26,8 @@ jobs:
             bom: compose-bom-alpha
     env:
       TESTS: >-
-        --tests prevue.daemon.RenderIntegrationTest.고정한*
-        --tests prevue.daemon.RenderIntegrationTest.직접*
+        --tests prevue.server.RenderIntegrationTest.고정한*
+        --tests prevue.server.RenderIntegrationTest.직접*
 
     steps:
       - name: Check out

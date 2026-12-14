@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { openFile, requireDaemon, toBoard } from "./daemon.mjs";
+import { openFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/narrow.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 await openFile(viewer, "PearlPreviews.kt");
 await toBoard(viewer);
 let browser, checked = 0;

@@ -19,7 +19,7 @@ if (gradle.parent != null) {
     }
 } else {
     settingsEvaluated {
-        // 데몬 JAR는 하위 프로젝트의 클래스를 병합한다. 린트 규칙은 별도 빌드로 나눈다.
+        // 서버 JAR는 하위 프로젝트의 클래스를 병합한다. 린트 규칙은 별도 빌드로 나눈다.
         includeBuild(settingsDir.resolve("../../tools/lint/rules"))
     }
     rootProject {

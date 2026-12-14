@@ -13,9 +13,9 @@ import prevue.application.domain.model.WaitResult
 import prevue.application.domain.rule.buildPending
 import prevue.application.domain.model.BuildChange
 import prevue.application.domain.model.FailureKind
-import prevue.daemon.fake.FakeClock
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.FakeClock
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 
 class ExternalBuildRecoveryTest {
     private val fx = Fixture()

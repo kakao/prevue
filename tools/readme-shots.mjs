@@ -14,9 +14,9 @@
 //   (pearl-big-cards 의 PearlScreen.kt — GridCells.Fixed(1), DrinkCard(..., aspect = 2.2f) 를 커밋)
 // 둘 다 prevue warmup <PearlPreviews.kt> --variant debug --resources-from :app 으로 덤프를 떠 둔다(공개 Maven만).
 //
-// 장면을 안 주면 전부 찍는다. 데몬이 없으면 이미 뜬 덤프로 --no-open 으로 띄운다 — 사람의 브라우저에 뷰어를 열지 않고,
-// Gradle 은 부르지 않는다(덤프가 없으면 멈춘다). 찍은 뒤 데몬은 그대로 둔다 — 다 찍었으면 prevue stop --mine.
-// 같은 대상을 다른 워크트리의 데몬이 보고 있을 때와 검증장 위생은 dev-skills-src/implement/tools/screen.md 의 개발 위생을 따른다.
+// 장면을 안 주면 전부 찍는다. 서버가 없으면 이미 뜬 덤프로 --no-open 으로 띄운다 — 사람의 브라우저에 뷰어를 열지 않고,
+// Gradle 은 부르지 않는다(덤프가 없으면 멈춘다). 찍은 뒤 서버는 그대로 둔다 — 다 찍었으면 prevue stop --mine.
+// 같은 대상을 다른 워크트리의 서버가 보고 있을 때와 검증장 위생은 dev-skills-src/implement/tools/screen.md 의 개발 위생을 따른다.
 // 장면: hero · board · gallery · party · pointing · worktrees · match · interactive · devices · loop · bench. 바꿀 수 있는 것: --fps(GIF, 15) · --pace(GIF 박자, 0.7)
 // · --mw · --mh(match 가운데 창) · --iw · --ih(interactive 창) · --dw · --dh(devices 창) · --bw · --bh(hero · board 창) · --gw · --gh(gallery 창) · --bare(board 를 뷰어만) · --kw · --kh · --party · --out(party · pointing 의 webp 이름 — 둘이 같이 읽으니 한 장면씩 찍을 때만) · --q(img2webp 필요) · --pw · --ph · --at(pointing 창 · 누를 자리) · --sweet(cup 의 Sweetness 줄 비율).
 // GIF 장면(gallery · pointing · worktrees · match · interactive · devices)은 ffmpeg 가 있어야 한다. worktrees 는 크롬을 둘 더 띄우고 두 사본의 Theme.kt · strings.xml 을,
@@ -79,17 +79,17 @@ function prevue(cwd, ...args) {
   return { code: r.status, json, text: (r.stdout || "") + (r.stderr || "") };
 }
 
-/** 그 저장소의 데몬을 files 탭으로 맞추고(마지막이 지금 탭) 뷰어 주소를 낸다. 첫 파일은 덤프가 있는 모듈이어야 한다. */
+/** 그 저장소의 서버를 files 탭으로 맞추고(마지막이 지금 탭) 뷰어 주소를 낸다. 첫 파일은 덤프가 있는 모듈이어야 한다. */
 async function viewer(repo, files) {
   if (!repo) throw new Error("저장소 경로가 없다 — --nia · --pearl-a · --pearl-b · --kotlinconf");
   const abs = files.map(f => join(repo, f));
   const h = prevue(repo, "doctor", abs[0]).json;
   if (!h) throw new Error(`${abs[0]}: doctor 가 답하지 않는다`);
-  if (!h.daemon) {
-    const lack = (h.missing || []).filter(m => m !== "daemon");
+  if (!h.server) {
+    const lack = (h.missing || []).filter(m => m !== "server");
     if (lack.length || !h.classpath) throw new Error(`${repo}: 준비가 덜 됐다(${lack.join(", ") || "덤프"}) — 에이전트로 이 저장소의 프리뷰를 한 번 띄운다`);
     const s = prevue(repo, "start", "--classpath", h.classpath, ...(h.resourcesClasspath ? ["--resources-from", h.resourcesClasspath] : []), "--no-open");
-    if (s.code) throw new Error(`데몬을 못 띄웠다: ${s.text.slice(0, 400)}`);
+    if (s.code) throw new Error(`서버를 못 띄웠다: ${s.text.slice(0, 400)}`);
   }
   const st = prevue(repo, "status").json;
   await post(st.viewer, "/viewer/exit");                 // 앞 장면이 남긴 작업 공간
@@ -617,8 +617,8 @@ const SCENES = {
   // 모든 Preview — 탭 없는 시작 화면의 Pearl 카드 격자. 포인터가 카드 위를 지나며 뒤 그림이 비져나오고, ShowcasePreviews 를 눌러
   // 앞 3장 시트를 띄운 뒤 「View on board」로 보드에 들어가고, esc 로 격자에 돌아온다. 결과는 assets/gallery.gif. --gw · --gh(창)
   // ShowcasePreviews 탭을 미리 열고 보드에서 esc 로 들어가 시작한다 — 보드 그림이 미리 차고, 레일이 처음과 끝에 같아 반복이 이어진다.
-  // 순서는 최근 바뀐 순이라 데몬을 띄우기 전에 사본에서 Cup · ComponentPreviews · DrinkCard · ShowcasePreviews · SearchScreen · PearlPreviews 순으로 touch 한다.
-  // 그린 뒤 touch 하면 카드가 Outdated 로 흐려진다 — 데몬을 내리고 그 사본의 ~/.prevue/projects/<키>/gallery 를 지운 뒤 다시 찍는다.
+  // 순서는 최근 바뀐 순이라 서버를 띄우기 전에 사본에서 Cup · ComponentPreviews · DrinkCard · ShowcasePreviews · SearchScreen · PearlPreviews 순으로 touch 한다.
+  // 그린 뒤 touch 하면 카드가 Outdated 로 흐려진다 — 서버를 내리고 그 사본의 ~/.prevue/projects/<키>/gallery 를 지운 뒤 다시 찍는다.
   async gallery(c) {
     const repo = opt["pearl-a"];
     const url = await viewer(repo, [PEARL.showcase]);
@@ -800,7 +800,7 @@ const SCENES = {
       await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] });
     }
   },
-  // 워크트리 나란히 — 워크트리 둘에 데몬 둘. 두 쪽이 같은 때 저장하면 각자 다시 그리고(①), 한쪽만 저장하면 다른 쪽은 그대로다(②).
+  // 워크트리 나란히 — 워크트리 둘에 서버 둘. 두 쪽이 같은 때 저장하면 각자 다시 그리고(①), 한쪽만 저장하면 다른 쪽은 그대로다(②).
   // 뷰어는 iframe 에 담기지 않아 크롬을 둘 더 띄워 각자 녹화하고, 같은 시계(초)로 두 창과 터미널을 한 장씩 합친다.
   async worktrees(c) {
     const A = opt["pearl-a"], B = opt["pearl-b"];
@@ -839,7 +839,7 @@ const SCENES = {
     } finally {
       for (const [f, t] of keep) writeFileSync(f, t);
       for (const r of await Promise.all([prevueAsync(A, "wait", join(A, PEARL.theme)), prevueAsync(B, "wait", join(B, PEARL.strings))]))   // 다음 장면이 되돌리는 중의 그림을 찍지 않게
-        if (r.code !== 0) console.warn(`  worktrees: 되돌린 뒤 wait 종료 ${r.code} — 다음 장면 전에 데몬을 본다: ${r.text.slice(0, 200)}`);
+        if (r.code !== 0) console.warn(`  worktrees: 되돌린 뒤 wait 종료 ${r.code} — 다음 장면 전에 서버를 본다: ${r.text.slice(0, 200)}`);
       await Promise.all(browsers.map(b => b.close()));
     }
     if (!fa.length || !fb.length) throw new Error(`worktrees: 녹화된 프레임이 없다(왼쪽 ${fa.length} · 오른쪽 ${fb.length})`);
@@ -918,7 +918,7 @@ const SCENES = {
     } finally {
       for (const [f, t] of keep) writeFileSync(f, t);
       const r = await prevueAsync(repo, "wait", screen, theme);
-      if (r.code !== 0) console.warn(`  match: 되돌린 뒤 wait 종료 ${r.code} — 다음 장면 전에 데몬을 본다: ${r.text.slice(0, 200)}`);
+      if (r.code !== 0) console.warn(`  match: 되돌린 뒤 wait 종료 ${r.code} — 다음 장면 전에 서버를 본다: ${r.text.slice(0, 200)}`);
       await cc?.close();
     }
     if (!frames.length) throw new Error("match: 녹화된 프레임이 없다");
@@ -978,7 +978,7 @@ const SCENES = {
       await sleep(1500);
     });
   },
-  // 도입부의 루프 그림(이전 · 이후를 한 장에) · 벤치마크(두 판), 영어 · 한국어 — 원본 SVG 를 2x PNG 로. 데몬이 필요 없다
+  // 도입부의 루프 그림(이전 · 이후를 한 장에) · 벤치마크(두 판), 영어 · 한국어 — 원본 SVG 를 2x PNG 로. 서버가 필요 없다
   async loop(c) {
     await loopPair(c, "agent-loop", "agent-loop-before", "agent-loop", ["Before Prevue — you're in every loop", "With Prevue — the agent loops on its own"]);
     await loopPair(c, "agent-loop.ko", "agent-loop-before.ko", "agent-loop.ko", ["Prevue 이전 — 루프마다 사람이 끼어든다", "Prevue에서 — 에이전트가 혼자 돈다"]);

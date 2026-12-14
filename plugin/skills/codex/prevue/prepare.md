@@ -7,7 +7,7 @@ The response has the same shape as `doctor` for that file. `missing` lists every
 
 ```json
 {"ok":false,"module":":feature:foryou:impl","variant":"demoDebug","variantChosenBy":"fresh","toolchain":true,
- "classpath":null,"resourcesFrom":":app","daemon":false,"missing":["dump","daemon"],
+ "classpath":null,"resourcesFrom":":app","server":false,"missing":["dump","server"],
  "nextCall":{"tool":"warmup","arguments":{"file":"/abs/ForYouScreen.kt","resourcesFrom":":app","background":true}},
  "ask":"This is the first time opening this module, so the project's build settings need to be read once. It may take a few minutes, and no project files are changed. Shall I go ahead?"}
 ```
@@ -20,5 +20,5 @@ The response has the same shape as `doctor` for that file. `missing` lists every
 - If the person asks to know more, answer then from the section of that command's `help` for when the person asks more (headed `If the person asks more`). Don't bring it up first
 - If a response has `lastRun`, the last background preparation failed or left a choice: show its `error` **as is, not paraphrased** with its `log` path (diagnostic material), then put the response's `ask` by the rules above
 - **If there is a `tell`, pass it on and stop.** Don't call `start`
-- If `missing` is **only `["daemon"]`**, call `nextCall` as is — `show` starts the preview server itself. The browser opens, so don't say "go to this address". If the module isn't in the running preview server's app, another one starts — tell the person the new viewer address
+- If `missing` is **only `["server"]`**, call `nextCall` as is — `show` starts the preview server itself. The browser opens, so don't say "go to this address". If the module isn't in the running preview server's app, another one starts — tell the person the new viewer address
 - If there is only an `error` and no `missing`, the repository or module wasn't found. Tell the person as it is

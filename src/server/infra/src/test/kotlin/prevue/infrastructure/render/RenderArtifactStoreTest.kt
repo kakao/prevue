@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import prevue.infrastructure.json.Json
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.realDispatchers
 
 class RenderArtifactStoreTest {
     @TempDir lateinit var directory: Path

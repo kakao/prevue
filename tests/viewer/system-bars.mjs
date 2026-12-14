@@ -1,6 +1,6 @@
 // viewer_url=$(python3 tools/viewer-up.py) && node tests/viewer/system-bars.mjs "$viewer_url"
-// 기존 Pearl 데몬을 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
-// 전용 Pearl 데몬의 Adaptive 보드 첫 카드에서 기기별 자세를 돌며 PNG의 시스템 바·카메라와 뷰어의 인셋 오버레이를 검사한다.
+// 기존 Pearl 서버를 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
+// 전용 Pearl 서버의 Adaptive 보드 첫 카드에서 기기별 자세를 돌며 PNG의 시스템 바·카메라와 뷰어의 인셋 오버레이를 검사한다.
 // 전달된 인셋으로 그린 띠·SAFE AREA·치수 배지를 비교하고, 터치·실패 상태 재생·다시 그리기 뒤 복구를 확인한다.
 // --smoke는 Duo의 자세만, --devices=pixelfold,tablet은 지정한 기기만 돈다.
 // 브라우저 스크린샷과 측정 결과 JSON은 .cache/system-bars/에 남긴다.
@@ -10,13 +10,13 @@ import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireDaemon, toBoard } from "./daemon.mjs";
+import { requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, recordPageErrors } from "./browser.mjs";
 import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay, untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/system-bars.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 const browser = await openChrome({ timeout: 15_000, poll: 80 });
 let checked = 0;
 try {
@@ -106,7 +106,7 @@ try {
   // 측정한 자세가 하나뿐인 화면 — 돌린 자세가 없다(Flip8 커버).
   const fixed = new Set(['flip8-cover']);
   const ios = new Set(['ip17','ip17e','ipair','ip17pm','ip18pro','ipse3','duo']), pixel = new Set(['pixel9','pixel10xl','pixelfold','tablet']);
-  // Android 장면 카메라의 가운데(dp) — 데몬 evidence 파일(windowinsets.info)의 displayCutout.path 를 자세마다 따로 잰 값이다(Pixel 은 원, Samsung 은 상자의 가운데).
+  // Android 장면 카메라의 가운데(dp) — 서버 evidence 파일(windowinsets.info)의 displayCutout.path 를 자세마다 따로 잰 값이다(Pixel 은 원, Samsung 은 상자의 가운데).
   // 장면은 세로 값 하나를 돌리고 뒤집으므로, 자세별 원자료와 견주면 회전 · 반전까지 잡는다. 없는 자세는 카메라가 없다.
   // Flip8 커버는 배제 상자 안에 실물 구멍 셋(플래시 · 렌즈 둘)을 그린다 — [cx, cy, 렌즈] dp. 사이 틈은 화면 내용이 보여야 한다.
   const CUT_HOLES = { 'flip8-cover-portrait': [[206.3, 394.2, false], [271.2, 396.5, true], [351.8, 397.3, true]] };
@@ -171,7 +171,7 @@ try {
       const got = await evaluate(`[...document.querySelectorAll('#insetMarks .im-dim')].map(d=>d.dataset.edge+':'+d.querySelector('.im-label').textContent+' '+d.querySelector('.im-val').textContent+(d.dataset.bold==='true'?'*':'')+'@'+d.dataset.side)`);
       for (const w of SPLIT[name]) assert(got.includes(w), `${name} 배지 ${w} 가 서야 한다: ${JSON.stringify(got)}`);
     }
-    // 바 · 카메라는 데몬이 원본 PNG에 굽는다(D-189) — 뷰어는 덧그리지 않는다. 자리 수치는 DeviceChromeTest 가 뷰어가 그리던 마지막 판과 67자세 대조한다.
+    // 바 · 카메라는 서버가 원본 PNG에 굽는다(D-189) — 뷰어는 덧그리지 않는다. 자리 수치는 DeviceChromeTest 가 뷰어가 그리던 마지막 판과 67자세 대조한다.
     // 여기서는 PNG 자체를 읽어 장면 카메라 가운데 픽셀이 카메라 색이고, 둥근 화면 모서리 밖이 비었는지 본다.
     const baked = await evaluate(`(async()=>{const st=__store.st.focus,img=new Image();img.src=st.imageUrl;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
       const px=(x,y)=>[...g.getImageData(Math.min(c.width-1,Math.max(0,Math.round(x))),Math.min(c.height-1,Math.max(0,Math.round(y))),1,1).data];

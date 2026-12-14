@@ -15,10 +15,10 @@ import prevue.application.domain.model.DeviceInsetInputs
 import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ScreenSize
 import prevue.application.lang.Clock
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.awaitUntil
-import prevue.daemon.fake.TestGraph
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
+import prevue.server.fake.TestGraph
 
 class QuietFillPosturesTest {
     private val fx = Fixture()

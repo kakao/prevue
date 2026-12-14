@@ -6,7 +6,7 @@ import { EDGES, INSET_KINDS, sideOf, type Edge, type Kind, type Side } from '../
 import { insetOverlayView, loadingView } from '../workspace/view';
 import { insetMarksHost, insetOverlayHost } from './WorkspaceShell';
 
-// 인셋 영역 보기 — 기기가 Composable에 전달한 인셋을 그림 위에 덧그린다. 뷰어만의 표시라 PNG · CLI · 데몬은 모른다(D-172와 같은 자리).
+// 인셋 영역 보기 — 기기가 Composable에 전달한 인셋을 그림 위에 덧그린다. 뷰어만의 표시라 PNG · CLI · 서버는 모른다(D-172와 같은 자리).
 // 띠 · SAFE AREA 면은 화면 안(#insetOverlay), 값은 기기 몸체 밖(#insetMarks)의 dp 배지 · 치수선이 적는다. 전체 폭 · 높이는 장면의 치수 눈금(#ruler)이 이미 적는다.
 // 둥근 모서리 · 카메라 구멍은 인셋 값에 없어 그리지 않는다.
 type Rect = { x: number; y: number; w: number; h: number };

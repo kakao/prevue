@@ -1,4 +1,4 @@
-"""cli/jdk_find.py — PREVUE_JDK 가 없을 때 데몬 JDK 를 고른다. 실행: python3 -m unittest discover -s tests/cli"""
+"""cli/jdk_find.py — PREVUE_JDK 가 없을 때 서버 JDK 를 고른다. 실행: python3 -m unittest discover -s tests/cli"""
 
 import os
 import sys
@@ -48,7 +48,7 @@ class JdkFind(unittest.TestCase):
                 home, state = jdk_find.find([], [self.pattern(base, "*")])
                 self.assertEqual((os.path.basename(home), state), (want, "ok"))
 
-    # 지킬 것: release 없는 옛 번들(Apple 1.6.0.jdk)을 받으면 setup · warmup 을 다 치른 뒤 데몬이 죽는다
+    # 지킬 것: release 없는 옛 번들(Apple 1.6.0.jdk)을 받으면 setup · warmup 을 다 치른 뒤 서버가 죽는다
     def test_발견한_JDK_는_판을_모르면_쓰지_않는다(self):
         self.jdk("jvms/1.6.0.jdk")
         self.assertEqual(jdk_find.find([], [self.pattern("jvms/*")])[1], "none")

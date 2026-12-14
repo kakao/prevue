@@ -12,11 +12,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.BuildChange
-import prevue.daemon.fake.FakeBuildWatcher
-import prevue.daemon.fake.FakeSourceWatcher
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitUntil
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.FakeBuildWatcher
+import prevue.server.fake.FakeSourceWatcher
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitUntil
+import prevue.server.fake.awaitBoardFilled
 
 class HotSwapRunnerTest {
     private val fx = Fixture()

@@ -27,11 +27,11 @@
 
 ### 뷰어 브라우저 검사
 
-CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 데몬이 필요한 검사(`DAEMON`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
+CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 서버가 필요한 검사(`SERVER`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
 
-- **뷰어(`src/clients/viewer` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 데몬이 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 데몬이 죽는다.
-- **종료 3(데몬이 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
-- **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "setup --offline 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때 뷰어 브라우저 검사는 `implement` 승인 진입 조건 2에서 빠지고 그 기록이 대신한다. 다른 viewer-check가 데몬을 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
+- **뷰어(`src/clients/viewer` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 서버가 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 서버가 죽는다.
+- **종료 3(서버가 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
+- **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "setup --offline 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때 뷰어 브라우저 검사는 `implement` 승인 진입 조건 2에서 빠지고 그 기록이 대신한다. 다른 viewer-check가 서버를 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
 - **CI에서 실패한 뷰어 검사는** 같은 명령으로 로컬 재현부터 한다.
 
 ### 수동 계측 도구
@@ -42,7 +42,7 @@ CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 
 - 스크롤 프레임 간격: `node tools/scroll-jank.mjs <URL>`
 - 터치 끌기 지연: `python3 tools/drag-lag.py <URL>`
 - 접힘 래스터 비용: `node tools/fold-raster.mjs`
-- 데몬 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
+- 서버 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
 
 ### 린트
 

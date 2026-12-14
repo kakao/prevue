@@ -18,7 +18,7 @@ import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.Verbatim
-import prevue.daemon.fake.FakeClock
+import prevue.server.fake.FakeClock
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
 class WorkspaceTest {

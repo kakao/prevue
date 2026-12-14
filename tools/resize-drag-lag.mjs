@@ -1,4 +1,4 @@
-import { requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
+import { requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
 import { openChrome, pause } from '../tests/viewer/browser.mjs';
 
 const viewer = process.argv[2];
@@ -7,7 +7,7 @@ if (!viewer || viewer === '--help' || args.help) {
   console.error('node tools/resize-drag-lag.mjs <URL> [--index=0] [--size=360x780] [--dpr=2] [--steps=12] [--interval=16] [--dx=-5] [--dy=0] [--runs=3] [--headed]');
   process.exit(2);
 }
-await requireDaemon(viewer);
+await requireServer(viewer);
 
 const index = Number(args.index || 0);
 const baseSize = args.size || '360x780';

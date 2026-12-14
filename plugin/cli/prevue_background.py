@@ -6,7 +6,7 @@ import sys
 import threading
 import time
 
-from daemon_records import signal0
+from server_records import signal0
 
 FRESH = 10
 HANDOFF = 600

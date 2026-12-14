@@ -30,7 +30,7 @@ object AwaitPolicy {
 
     fun boardAnswered(allFresh: Boolean, interactive: Boolean): Boolean = allFresh || interactive
 
-    /** 이 데몬이 감시하지 않는 파일들 — 이 데몬이 그리는 모듈 밖이다(Q5). */
+    /** 이 서버가 감시하지 않는 파일들 — 이 서버가 그리는 모듈 밖이다(Q5). */
     fun outside(files: List<File>, roots: List<File>): List<File> =
         files.filter { f -> roots.none { f.isUnder(it) } }
 }

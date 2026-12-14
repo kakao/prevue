@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""모듈의 @Preview 파일 목록을 데몬에 하나씩 show해 성공률과 실패 종류를 센다(FR-12 분류 검증, 기획서의 core:ui 43개 측정).
+"""모듈의 @Preview 파일 목록을 서버에 하나씩 show해 성공률과 실패 종류를 센다(FR-12 분류 검증, 기획서의 core:ui 43개 측정).
 
 사용법: survey.py <port> <파일 목록 txt> [결과 json]
 """
