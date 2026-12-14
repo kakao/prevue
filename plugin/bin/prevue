@@ -978,6 +978,7 @@ case "$cmd" in
       *) ARGS+=("$1"); shift;; esac; done
     baked || { echo "{\"ok\":false,\"missing\":[\"toolchain\"],\"error\":\"No toolchain — prevue setup\",\"nextCall\":{\"tool\":\"setup\",\"arguments\":{\"background\":true}}}" | python3 "$PLAN_PY" runnable; exit 3; }
     . "$ENV_FILE"
+    [ -z "$SOURCE" ] || cmp -s "$ROOT/VERSION" "$DIST/VERSION" || cp "$ROOT/VERSION" "$DIST/VERSION"
 
     # 자리는 전역에서 정했다(--classpath 의 덤프 경로에 저장소 키가, 덤프에 모듈이 들어 있다).
     # seat_of 는 그 모듈을 그리는 데몬이거나 빈 자리만 돌려주므로, 살아 있으면 그것이 우리 데몬이다 —

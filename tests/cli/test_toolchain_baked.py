@@ -134,6 +134,21 @@ class Baked(Case):
         with open(os.path.join(self.tmp.name, "sync.ran")) as f:
             self.assertEqual(f.read().split(), ["-q", "syncToolchain", "--offline"])
 
+    def test_source_checkout_start_serves_the_checkout_version_not_the_one_baked_at_setup(self):
+        os.makedirs(os.path.join(self.tmp.name, "src", "server"))
+        dist = os.path.join(self.tmp.name, "build", "plugin")
+        write_env(os.path.join(dist, "server", "prevue-env"))
+        with open(os.path.join(dist, "VERSION"), "w") as f:
+            f.write("0.1.0\n")
+        with open(os.path.join(self.plugin, "VERSION"), "w") as f:
+            f.write("0.2.0\n")
+        self.toolchain(LAYOUTLIB, COMPILER, LIB)
+        self.prevue("start", "--no-open", PREVUE_PORT=str(free_port()),
+                    PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-version"), "21.0.12"),
+                    PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
+        with open(os.path.join(dist, "VERSION")) as f:
+            self.assertEqual(f.read(), "0.2.0\n")
+
     def test_doctor_counts_the_toolchain_by_its_directories_not_the_env_file(self):
         f = self.file()
         for present, missing in (((LAYOUTLIB, COMPILER), True), ((LIB,), False)):
