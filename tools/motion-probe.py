@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAEMON_DIR = os.path.join(ROOT, "src", "server")
-XML_PATH = os.path.join(DAEMON_DIR, "daemon", "build", "test-results", "integrationTest", "TEST-prevue.daemon.MotionProbe.xml")
+XML_PATH = os.path.join(DAEMON_DIR, "app", "build", "test-results", "integrationTest", "TEST-prevue.daemon.MotionProbe.xml")
 PREFIX = "MOTION_PROBE_JSON:"
 
 
