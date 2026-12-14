@@ -49,7 +49,7 @@ jobs:
               sys.exit(1)
           shards = dict(line.split(":", 1) for line in os.environ["SHARDS"].strip().splitlines())
           shards = {k.strip(): v.split() for k, v in shards.items()}
-          src = pathlib.Path("src/server/daemon/src/integrationTest/kotlin")
+          src = pathlib.Path("src/server/app/src/integrationTest/kotlin")
           declared = set(re.findall(r"^(?:internal |open )*class (\w+IntegrationTest)\b", "\n".join(p.read_text() for p in src.rglob("*.kt")), re.M))
           rest = [k for k, cs in shards.items() if cs == ["*"]]
           named = [c for k, cs in shards.items() if k not in rest for c in cs]
@@ -96,7 +96,7 @@ jobs:
         working-directory: src/server
         env:
           PREVUE_JDK: ${{ env.JAVA_HOME }}
-        run: sh ../../tools/ci-retry.sh ./gradlew :daemon:integrationTest ${{ steps.shard.outputs.tests }} --no-daemon
+        run: sh ../../tools/ci-retry.sh ./gradlew :app:integrationTest ${{ steps.shard.outputs.tests }} --no-daemon
 
       - name: Check that the artifact was produced
         if: matrix.shard == 'kmp'
@@ -154,7 +154,7 @@ jobs:
           python3 tools/test-summary.py || true
           python3 - <<'PY'
           import glob, sys, xml.etree.ElementTree as ET
-          suites = [ET.parse(p).getroot() for p in glob.glob("src/server/daemon/build/test-results/integrationTest/TEST-*.xml")]
+          suites = [ET.parse(p).getroot() for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml")]
           tests = sum(int(s.get("tests", 0)) for s in suites)
           skipped = sum(int(s.get("skipped", 0)) for s in suites)
           print(f"classes {len(suites)} · tests {tests} · skipped {skipped}")
@@ -169,8 +169,8 @@ jobs:
         with:
           name: integration-test-results-${{ matrix.shard }}
           path: |
-            src/server/daemon/build/test-results/integrationTest
-            src/server/daemon/build/reports/tests/integrationTest
+            src/server/app/build/test-results/integrationTest
+            src/server/app/build/reports/tests/integrationTest
           if-no-files-found: ignore
 
       # Only on success: a half-filled cache would stay under this key until the build files change.

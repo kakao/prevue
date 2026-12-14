@@ -28,7 +28,7 @@
 
 ## 빌드 사각지대
 
-- **컴파일러 브리지** — `src/server/daemon/src/bridge/`는 `kotlin-compiler-embeddable`에 `compileOnly`로 묶인다. 실행 때 데몬은 격리 클래스로더에서 브리지를 리플렉션으로 부른다. 브리지의 이름이나 시그니처가 바뀌면 선언과 `HotCompiler`의 호출부를 대조한다.
+- **컴파일러 브리지** — `src/server/app/src/bridge/`는 `kotlin-compiler-embeddable`에 `compileOnly`로 묶인다. 실행 때 데몬은 격리 클래스로더에서 브리지를 리플렉션으로 부른다. 브리지의 이름이나 시그니처가 바뀌면 선언과 `HotCompiler`의 호출부를 대조한다.
 - **대상 앱 클래스패스 · Compose 판** — 렌더 결과는 대상 앱의 클래스패스 덤프와 Compose 판에 의존한다. 이 경계를 바꾼 diff는 덤프에서 고른 입력이 렌더러까지 어떻게 전달되는지 추적한다.
 - **뷰어 CSS 끄는 규칙의 우선순위** — 움직임 줄이기 · 상태로 끄는 규칙(`[data-reduced]` 등)이 켜는 규칙보다 선택자 우선순위가 낮으면 진다. 정적 빌드도 린트도 잡지 못한다. 켜는 쪽이 끄는 상태를 `:not()`으로 빼는지 본다(`preparation.css`의 쉬머).
 - **뷰어 모양과 계산 스타일 단언** — `tests/viewer/*.mjs`는 선택자의 계산 스타일(`getComputedStyle`)을 단언한다. 제품 CSS의 모양 규칙을 바꾸라는 지적은 그 선택자를 단언하는 검사를 찾아 함께 적는다 — 단언과 어긋나는 지적은 틀린 지적일 수 있다.

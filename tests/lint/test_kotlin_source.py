@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kotlin_source  # noqa: E402
 import lint  # noqa: E402
 
-ADAPTER = "src/server/infrastructure/src/main/kotlin/prevue/infrastructure/render/A.kt"
+ADAPTER = "src/server/infra/src/main/kotlin/prevue/infrastructure/render/A.kt"
 
 
 class Mask(unittest.TestCase):
@@ -48,33 +48,33 @@ class Comments(unittest.TestCase):
         self.assertEqual(lint.renames(out), {"src/server/src/main/kotlin/b/New.kt": "plugin/daemon/src/main/kotlin/a/Old.kt"})
 
     def test_rename_으로_안_잡힌_이동은_파일_이름으로_짝짓는다(self):
-        out = ("D\tplugin/daemon/app/src/main/kotlin/usecase/Shot.kt\nA\tsrc/server/daemon/src/main/kotlin/domain/runtime/Shot.kt\n"
-               "D\tplugin/daemon/app/src/main/kotlin/usecase/Gone.kt\nA\tsrc/server/daemon/src/main/kotlin/c/Fresh.kt\n"
-               "D\tplugin/daemon/app/src/main/kotlin/a/Twin.kt\nD\tplugin/daemon/app/src/main/kotlin/b/Twin.kt\nA\tsrc/server/daemon/src/main/kotlin/c/Twin.kt\n")
-        self.assertEqual(lint.renames(out), {"src/server/daemon/src/main/kotlin/domain/runtime/Shot.kt": "plugin/daemon/app/src/main/kotlin/usecase/Shot.kt"})
+        out = ("D\tplugin/daemon/app/src/main/kotlin/usecase/Shot.kt\nA\tsrc/server/app/src/main/kotlin/domain/runtime/Shot.kt\n"
+               "D\tplugin/daemon/app/src/main/kotlin/usecase/Gone.kt\nA\tsrc/server/app/src/main/kotlin/c/Fresh.kt\n"
+               "D\tplugin/daemon/app/src/main/kotlin/a/Twin.kt\nD\tplugin/daemon/app/src/main/kotlin/b/Twin.kt\nA\tsrc/server/app/src/main/kotlin/c/Twin.kt\n")
+        self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/domain/runtime/Shot.kt": "plugin/daemon/app/src/main/kotlin/usecase/Shot.kt"})
 
     def test_plugin_으로_옮기며_고친_파일은_옛_자리와_짝짓는다(self):
-        out = "D\tsrc/main/kotlin/a/Moved.kt\nA\tsrc/server/daemon/src/main/kotlin/a/Moved.kt\nD\tfixtures/x/Moved2.kt\nA\tsrc/server/daemon/src/main/kotlin/b/Moved2.kt\n"
-        self.assertEqual(lint.renames(out), {"src/server/daemon/src/main/kotlin/a/Moved.kt": "src/main/kotlin/a/Moved.kt"})
+        out = "D\tsrc/main/kotlin/a/Moved.kt\nA\tsrc/server/app/src/main/kotlin/a/Moved.kt\nD\tfixtures/x/Moved2.kt\nA\tsrc/server/app/src/main/kotlin/b/Moved2.kt\n"
+        self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/a/Moved.kt": "src/main/kotlin/a/Moved.kt"})
 
     def test_daemon_으로_옮기며_고친_파일은_옛_자리와_짝짓는다(self):
-        out = "D\tplugin/src/main/kotlin/a/Moved.kt\nA\tsrc/server/daemon/src/main/kotlin/a/Moved.kt\n"
-        self.assertEqual(lint.renames(out), {"src/server/daemon/src/main/kotlin/a/Moved.kt": "plugin/src/main/kotlin/a/Moved.kt"})
+        out = "D\tplugin/src/main/kotlin/a/Moved.kt\nA\tsrc/server/app/src/main/kotlin/a/Moved.kt\n"
+        self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/a/Moved.kt": "plugin/src/main/kotlin/a/Moved.kt"})
 
     def test_조립으로_옮긴_본체와_브리지는_옛_자리와_짝짓는다(self):
-        out = ("D\tplugin/daemon/src/main/kotlin/prevue/daemon/Main.kt\nA\tsrc/server/daemon/src/main/kotlin/prevue/daemon/Main.kt\n"
-               "D\tplugin/daemon/src/bridge/kotlin/prevue/compiler/B.kt\nA\tsrc/server/daemon/src/bridge/kotlin/prevue/compiler/B.kt\n")
+        out = ("D\tplugin/daemon/src/main/kotlin/prevue/daemon/Main.kt\nA\tsrc/server/app/src/main/kotlin/prevue/daemon/Main.kt\n"
+               "D\tplugin/daemon/src/bridge/kotlin/prevue/compiler/B.kt\nA\tsrc/server/app/src/bridge/kotlin/prevue/compiler/B.kt\n")
         self.assertEqual(lint.renames(out), {
-            "src/server/daemon/src/main/kotlin/prevue/daemon/Main.kt": "plugin/daemon/src/main/kotlin/prevue/daemon/Main.kt",
-            "src/server/daemon/src/bridge/kotlin/prevue/compiler/B.kt": "plugin/daemon/src/bridge/kotlin/prevue/compiler/B.kt"})
-        self.assertTrue(lint.in_scope("src/server/daemon/src/main/kotlin/prevue/daemon/Main.kt"))
-        self.assertFalse(lint.in_scope("src/server/daemon/src/test/kotlin/prevue/daemon/A.kt"))
-        self.assertFalse(lint.in_scope("src/server/app/src/main/kotlin/prevue/daemon/Main.kt"))
+            "src/server/app/src/main/kotlin/prevue/daemon/Main.kt": "plugin/daemon/src/main/kotlin/prevue/daemon/Main.kt",
+            "src/server/app/src/bridge/kotlin/prevue/compiler/B.kt": "plugin/daemon/src/bridge/kotlin/prevue/compiler/B.kt"})
+        self.assertTrue(lint.in_scope("src/server/app/src/main/kotlin/prevue/daemon/Main.kt"))
+        self.assertFalse(lint.in_scope("src/server/app/src/test/kotlin/prevue/daemon/A.kt"))
+        self.assertFalse(lint.in_scope("src/server/daemon/src/main/kotlin/prevue/daemon/Main.kt"))
 
     def test_층_모듈의_본체도_범위다(self):
-        for m, pkg in (("application", "application/service"), ("infrastructure", "infrastructure/controller/http")):
+        for m, pkg in (("core", "application/service"), ("api", "infrastructure/controller/http"), ("infra", "infrastructure/render"), ("json", "infrastructure/json")):
             self.assertTrue(lint.in_scope("src/server/%s/src/main/kotlin/prevue/%s/A.kt" % (m, pkg)), m)
-        self.assertFalse(lint.in_scope("src/server/application/src/test/kotlin/A.kt"))
+        self.assertFalse(lint.in_scope("src/server/core/src/test/kotlin/A.kt"))
         self.assertFalse(lint.in_scope("src/server/domain/src/main/kotlin/prevue/domain/A.kt"))
 
     def test_층_목록은_gradle_properties_한_줄에서_읽는다(self):
@@ -96,16 +96,16 @@ class Comments(unittest.TestCase):
         self.assertEqual(len(reports), len(set(reports)))
 
     def test_헥사고날로_옮긴_파일은_옛_자리와_짝짓는다(self):
-        for old, new in (("entity/src/main/kotlin/prevue/entity/Bitmap.kt", "application/src/main/kotlin/prevue/application/domain/model/Bitmap.kt"),
-                         ("adapter/entry/src/main/kotlin/prevue/adapter/http/Server.kt", "infrastructure/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt"),
-                         ("app/src/bridge/kotlin/prevue/compiler/B.kt", "daemon/src/bridge/kotlin/prevue/compiler/B.kt")):
+        for old, new in (("entity/src/main/kotlin/prevue/entity/Bitmap.kt", "core/src/main/kotlin/prevue/application/domain/model/Bitmap.kt"),
+                         ("adapter/entry/src/main/kotlin/prevue/adapter/http/Server.kt", "api/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt"),
+                         ("app/src/bridge/kotlin/prevue/compiler/B.kt", "app/src/bridge/kotlin/prevue/compiler/B.kt")):
             old, new = "plugin/daemon/" + old, "src/server/" + new
             self.assertEqual(lint.renames("D\t%s\nA\t%s\n" % (old, new)), {new: old})
             self.assertTrue(old.startswith(lint.OLD_ROOTS))
 
     def test_adapter_를_둘로_가르며_옮긴_파일은_옛_자리와_짝짓는다(self):
         old = "plugin/daemon/adapter/src/main/kotlin/prevue/adapter/render/A.kt"
-        new = "src/server/infrastructure/src/main/kotlin/prevue/infrastructure/render/A.kt"
+        new = "src/server/infra/src/main/kotlin/prevue/infrastructure/render/A.kt"
         self.assertEqual(lint.renames("R100\t%s\t%s\n" % (old, new)), {new: old})
         self.assertTrue(old.startswith(lint.OLD_ROOTS))
 

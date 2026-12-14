@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import '../static/style.css';
-import files from '../../../server/daemon/src/test/contract/preview-files.json';
-import pending from '../../../server/daemon/src/test/contract/preview-files.pending.json';
+import files from '../../../server/app/src/test/contract/preview-files.json';
+import pending from '../../../server/app/src/test/contract/preview-files.pending.json';
 import { pearlFiles, pearlRecent } from './pearl';
 import { Search } from './search';
 

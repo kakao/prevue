@@ -1,7 +1,7 @@
-import board from '../../../server/daemon/src/test/contract/viewer.state.board.json';
-import focus from '../../../server/daemon/src/test/contract/viewer.state.focus.json';
-import tabs from '../../../server/daemon/src/test/contract/viewer.state.tabs.json';
-import choice from '../../../server/daemon/src/test/contract/viewer.state.choice.json';
+import board from '../../../server/app/src/test/contract/viewer.state.board.json';
+import focus from '../../../server/app/src/test/contract/viewer.state.focus.json';
+import tabs from '../../../server/app/src/test/contract/viewer.state.tabs.json';
+import choice from '../../../server/app/src/test/contract/viewer.state.choice.json';
 import type { ViewerState } from '../src/state';
 
 export const exampleNames = ['board', 'focus', 'tabs', 'choice'] as const;

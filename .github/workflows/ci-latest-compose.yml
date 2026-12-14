@@ -86,7 +86,7 @@ jobs:
         run: |
           set -f
           # shellcheck disable=SC2086
-          sh ../../tools/ci-retry.sh ./gradlew :daemon:integrationTest $TESTS --no-daemon \
+          sh ../../tools/ci-retry.sh ./gradlew :app:integrationTest $TESTS --no-daemon \
             "-PpearlComposeBom=${{ steps.bom.outputs.coordinate }}" \
             "-PpearlCompileSdkMinor=${{ steps.platform.outputs.minor }}"
 
@@ -99,13 +99,13 @@ jobs:
           python3 tools/test-summary.py || true
           python3 - <<'PY'
           import glob, os, sys, xml.etree.ElementTree as ET
-          cases = [c for p in glob.glob("src/server/daemon/build/test-results/integrationTest/TEST-*.xml") for c in ET.parse(p).getroot().iter("testcase")]
+          cases = [c for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml") for c in ET.parse(p).getroot().iter("testcase")]
           for c in cases:
               print(c.get("name"), "skipped" if c.find("skipped") is not None else "")
           if len(cases) != 2 or any(c.find("skipped") is not None for c in cases):
               print(f"::error::expected the two render tests to run, got {len(cases)}")
               sys.exit(1)
-          out = "".join(s.text or "" for p in glob.glob("src/server/daemon/build/test-results/integrationTest/TEST-*.xml") for s in ET.parse(p).getroot().iter("system-out"))
+          out = "".join(s.text or "" for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml") for s in ET.parse(p).getroot().iter("system-out"))
           seen = [l.strip() for l in out.splitlines() if "[pearl] getViewInfos$" in l]
           print("\n".join(seen))
           # The fixed fixture BOM still has the pre-1.13 name; seeing it means the newest BOM never reached the render.
@@ -130,6 +130,6 @@ jobs:
         with:
           name: latest-compose-results-${{ matrix.channel }}
           path: |
-            src/server/daemon/build/test-results/integrationTest
-            src/server/daemon/build/reports/tests/integrationTest
+            src/server/app/build/test-results/integrationTest
+            src/server/app/build/reports/tests/integrationTest
           if-no-files-found: ignore

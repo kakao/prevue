@@ -51,7 +51,10 @@ else
   # Gradle 은 JDK 21+ 에서만 뜬다(Metro) — 셸의 JAVA_HOME 이 17 이어도 그대로 돌게 데몬과 같은 길로 고른다(못 찾으면 셸 그대로)
   GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
-    TESTS="$(cat src/server/*/build/test-results/test/*.xml 2>/dev/null \
+    TESTS="$(for module in src/server/*; do
+      [ -f "$module/build.gradle.kts" ] && [ -d "$module/src/test/kotlin" ] || continue
+      cat "$module"/build/test-results/test/*.xml 2>/dev/null
+    done \
       | sed -n 's/.*<testsuite [^>]* tests="\([0-9]*\)".*/\1/p' | awk '{ n += $1 } END { print n + 0 }')"
     echo "통과  데몬 단위 테스트 — tests=$TESTS"
   else

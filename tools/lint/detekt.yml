@@ -28,14 +28,14 @@ prevue:
     includes: ['**/src/main/**']
     excludes: [
       # 데몬 입구 한 곳에서만 PrevueDispatchers를 만든다
-      '**/prevue/daemon/PrevueDaemon.kt',
+      '**/prevue/daemon/lifecycle/PrevueDaemon.kt',
     ]
   ThreadDevice:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
     excludes: [
       # 종료 훅과 감시견 — JVM은 종료 훅에 Thread만 받고, 감시견은 코루틴이 멈춰도 돌아야 한다
-      '**/prevue/daemon/PrevueDaemon.kt',
+      '**/prevue/daemon/lifecycle/PrevueDaemon.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
       '**/prevue/infrastructure/render/LazyListReflection.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
@@ -56,7 +56,7 @@ prevue:
 
 prevue-naming:
   active: true
-  includes: ['**/src/main/**', '**/src/bridge/**', '**/src/test/**', '**/src/integrationTest/**']
+  includes: ['**/src/main/**', '**/src/bridge/**', '**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
   MeaninglessName:
     active: true
     forbiddenNames: [data, info, tmp, temp, obj, stuff, thing, foo, bar, baz, cnt, idx, num, ctx, mgr, buf, ret, res, str, arr, lst]
@@ -273,12 +273,12 @@ style:
       - { value: 'kotlin.mapCatching', reason: *catching }
   ForbiddenMethodCall/test-sleep:
     active: true
-    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    includes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
   ForbiddenMethodCall/test-collect:
     active: true
-    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    includes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     excludes: [
       # onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백
       '**/src/test/**/prevue/daemon/fake/Fakes.kt',
@@ -295,10 +295,10 @@ style:
       - { value: 'kotlinx.coroutines.flow.launchIn', reason: *collect }
   ForbiddenMethodCall/test-delay:
     active: true
-    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    includes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     excludes: [
       # 실제 시간 — 기다림 도우미의 폴링 간격
-      '**/src/test/**/prevue/daemon/fake/Await.kt',
+      '**/fake/src/main/**/prevue/daemon/fake/Await.kt',
       # 부정 확인 — 멈춘 서버가 진행 중인 요청을 기다리는 동안 끝나지 않음을 볼 신호가 없다
       '**/src/test/**/prevue/infrastructure/controller/http/ServerTest.kt',
       # 실제 시간 — 라이브 루프의 틱이 입력 사이에 돈다(끌기 간격 · 누름 유지 · 휠 칸 간격)
@@ -315,7 +315,7 @@ style:
   ForbiddenMethodCall/domain-blocking:
     active: true
     includes: ['**/prevue/application/**']
-    excludes: ['**/src/test/**', '**/src/integrationTest/**']
+    excludes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: &domainBlocking 'application에서 스레드를 막는다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다' }
       - { value: 'java.lang.Thread.<init>', reason: *domainBlocking }

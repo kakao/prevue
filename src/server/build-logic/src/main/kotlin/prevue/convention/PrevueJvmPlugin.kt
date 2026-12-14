@@ -14,7 +14,7 @@ private const val BYTECODE = 17
 class PrevueJvmPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.pluginManager.apply("org.jetbrains.kotlin.jvm")
-        if (target.path == ":infrastructure") target.extensions.getByType(KotlinJvmProjectExtension::class.java).explicitApi()
+        if (target.path in setOf(":infra", ":api", ":json")) target.extensions.getByType(KotlinJvmProjectExtension::class.java).explicitApi()
         val bakeJavac = target.providers.gradleProperty("prevue.bakeJavac").orNull?.toInt()
         target.tasks.withType(JavaCompile::class.java).configureEach {
             it.options.release.set(BYTECODE)
