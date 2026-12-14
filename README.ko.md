@@ -111,7 +111,7 @@ Preview 파일이 많아지면 이름이 기억나지 않아 찾기 어렵습니
 
 ## 에이전트가 셋이어도 가볍게
 
-Android Studio는 Preview 한 장을 보는 데도 Gradle · Kotlin 서버까지 띄워 메모리를 8GB쯤 씁니다. 저희도 36GB Mac에서 에이전트 셋에게 워크트리를 하나씩 맡겼다가, Android Studio 세 개 때문에 스왑이 일어나 모든 작업이 느려졌습니다.
+Android Studio는 Preview 한 장을 보는 데도 Gradle · Kotlin 데몬까지 띄워 메모리를 8GB쯤 씁니다. 저희도 36GB Mac에서 에이전트 셋에게 워크트리를 하나씩 맡겼다가, Android Studio 세 개 때문에 스왑이 일어나 모든 작업이 느려졌습니다.
 
 Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
