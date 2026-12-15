@@ -31,8 +31,8 @@ def wait_view(raw, viewer="", shown=None):
     data = object_of(raw)
     if not data:
         return raw, 0
-    code = int(data.get("complete") is False)
-    return plan.agent_view(data, viewer, shown, os.environ.get("PREVUE_DETAIL") == "1"), code
+    incomplete = data.get("complete") is False and not isinstance(data.get("cards"), list)
+    return plan.agent_view(data, viewer, shown, os.environ.get("PREVUE_DETAIL") == "1"), int(incomplete)
 
 
 def open_viewer(url, disabled=False):
