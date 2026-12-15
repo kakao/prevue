@@ -1,5 +1,7 @@
 package prevue.server
 
+import android.view.View
+import android.view.ViewGroup
 import prevue.server.fake.observedSource
 import java.io.File
 import java.nio.file.Files
@@ -12,15 +14,19 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
+import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.ViewNode
 import prevue.application.domain.rule.NodeTarget
+import prevue.application.domain.rule.SessionResize
 import prevue.application.port.LiveSession
 import prevue.server.fake.realDispatchers
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.dump.ClasspathSpec
+import prevue.infrastructure.render.ApkManifest
+import prevue.infrastructure.render.LayoutlibSession
 import prevue.infrastructure.render.RenderEngine
 import prevue.infrastructure.render.RenderOutputs
 
@@ -259,6 +265,116 @@ class SessionResizeIntegrationTest {
         }
     }
 
+    @Test fun `시스템 UI 켬 dp 세션 유지 그림은 edge-to-edge 앱에서 세로와 가로 전환 포함 상태 바 밖이 새 세션과 같다`() = runBlocking {
+        val base = PreviewSpec(
+            "com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview",
+            "SystemUiResizeApp",
+            mapOf("showSystemUi" to "true"),
+            board?.observedSource()?.id,
+            0,
+        )
+        assertSystemUiResizeMatchesFresh(engine, base, SYSTEM_UI_SIZES)
+    }
+
+    @Test fun `시스템 UI 켬 dp 세션 유지 그림은 targetSdk 35 미만 앱에서 세로와 가로 전환 포함 상태 바 밖이 새 세션과 같다`() = runBlocking {
+        val source = File(PearlFixture.dir, "legacy/src/main/kotlin/com/example/pearl/legacy/LegacyWindow.kt")
+        val legacySpec = PearlFixture.dumpOf(PearlFixture.warmupJson(source, "--variant", "debug"))
+        assertTrue(ApkManifest.targetSdk(File(legacySpec.resourceApkPath)) < 35)
+        val legacyOut = Files.createTempDirectory("prevue-resize-legacy").toFile()
+        try {
+            RenderEngine(SystemClocks.monotonic, legacySpec, PearlFixture.layoutlib()!!, legacyOut, realDispatchers).closing { legacyEngine ->
+                val base = PreviewSpec(
+                    "com.example.pearl.legacy.LegacyWindowKt.LegacyWindow",
+                    "SystemUiResizeLegacy",
+                    mapOf("showSystemUi" to "true"),
+                    source.observedSource().id,
+                    0,
+                )
+                assertSystemUiResizeMatchesFresh(legacyEngine, base, SYSTEM_UI_SIZES)
+            }
+        } finally {
+            legacyOut.deleteRecursively()
+        }
+    }
+
+    private data class SystemUiShot(val size: Pair<Int, Int>, val spec: PreviewSpec, val image: Bitmap, val statusBarBottom: Int)
+
+    private suspend fun assertSystemUiResizeMatchesFresh(target: RenderEngine, base: PreviewSpec, sizes: List<Pair<Int, Int>>) {
+        val initial = ScreenSize.Dp(sizes.first().first, sizes.first().second).applyTo(base)
+        val keptShots = captureResizedShots(target, base, initial, sizes.drop(1))
+        for (kept in keptShots) {
+            val fresh = target.open(kept.spec, interactive = true, ownLoader = false)
+            val (freshImage, freshStatusBottom) = try {
+                assertTrue(fresh.opened.ok, fresh.opened.message?.text)
+                fresh.settle()
+                checkNotNull(fresh.tick(forceImage = true).image) to statusBarBottom(target)
+            } finally {
+                fresh.close()
+            }
+            val label = "${base.previewId} ${kept.size.first}x${kept.size.second}"
+            assertTrue(freshStatusBottom > 0, "$label 상태 바 높이가 0이다")
+            assertEquals(freshStatusBottom, kept.statusBarBottom, "$label 상태 바 높이가 새 세션과 다르다")
+            assertEquals(freshImage.width to freshImage.height, kept.image.width to kept.image.height, "$label 그림 크기가 다르다")
+            assertSameBelowStatusBar(label, kept.image, freshImage, freshStatusBottom)
+        }
+    }
+
+    private suspend fun captureResizedShots(
+        target: RenderEngine,
+        base: PreviewSpec,
+        initial: PreviewSpec,
+        steps: List<Pair<Int, Int>>,
+    ): List<SystemUiShot> {
+        val session = target.open(initial, interactive = true, ownLoader = false)
+        return try {
+            assertTrue(session.opened.ok, session.opened.message?.text)
+            session.settle()
+            var current = initial
+            steps.map { (widthDp, heightDp) ->
+                val next = ScreenSize.Dp(widthDp, heightDp).applyTo(base)
+                assertEquals(SessionResize.Change.InPlace(widthDp, heightDp), SessionResize.between(current, next))
+                assertTrue(session.resize(next, widthDp, heightDp), "세션이 크기 바꾸기를 거절했다")
+                session.settle()
+                current = next
+                SystemUiShot(widthDp to heightDp, next, checkNotNull(session.tick(forceImage = true).image), statusBarBottom(target))
+            }
+        } finally {
+            session.close()
+        }
+    }
+
+    private fun statusBarBottom(target: RenderEngine): Int {
+        val live = RenderEngine::class.java.getDeclaredField("live").apply { isAccessible = true }.get(target) as LayoutlibSession
+        var bottom = -1
+        fun visit(view: View) {
+            if (view.javaClass.name == STATUS_BAR_CLASS) {
+                bottom = view.bottom
+                return
+            }
+            if (view is ViewGroup) for (child in 0 until view.childCount) visit(view.getChildAt(child))
+        }
+        val root = checkNotNull(live.viewRoot()) { "세션의 루트 뷰를 찾지 못했다" }
+        live.onSession { visit(root) }
+        return bottom
+    }
+
+    private fun assertSameBelowStatusBar(label: String, kept: Bitmap, fresh: Bitmap, startY: Int) {
+        var diffs = 0
+        var first = ""
+        for (y in startY until fresh.height) {
+            val row = y * fresh.width
+            for (x in 0 until fresh.width) {
+                val keptPixel = kept.pixels[row + x]
+                val freshPixel = fresh.pixels[row + x]
+                if (keptPixel != freshPixel) {
+                    if (diffs == 0) first = "($x,$y) kept=#%08x fresh=#%08x".format(keptPixel, freshPixel)
+                    diffs++
+                }
+            }
+        }
+        assertEquals(0, diffs, "$label 상태 바($startY px) 아래에서 ${diffs}px 다르다 — 첫 차이 $first")
+    }
+
     companion object {
         private const val MAX_TICKS = 240
         private const val PANE_TICKS = 60
@@ -267,6 +383,8 @@ class SessionResizeIntegrationTest {
         private const val SCROLL_PX = 600f
         private const val MOTION_FRAMES = 30
         private const val MOTION_STEP_MS = 16L
+        private const val STATUS_BAR_CLASS = "com.android.layoutlib.bridge.bars.StatusBar"
+        private val SYSTEM_UI_SIZES = listOf(360 to 780, 780 to 360, 420 to 700)
 
         @JvmStatic fun available() = PearlFixture.available()
     }
