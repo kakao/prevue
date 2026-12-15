@@ -3,6 +3,7 @@ package prevue.application.service
 import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -44,6 +45,23 @@ class ResourcePatchesTest {
     private fun write(f: File, text: String) { f.writeText(text); f.setLastModified(f.lastModified() + 1_000) }
     private fun TestGraph.watch(vararg files: File): ReloadResult = runBlocking {
         hotReload.applySave(files.map(File::getPath), "watch", SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
+    }
+
+    @Test fun `한 XML을 공유하는 링크가 있어도 두 리소스 구성을 모두 갱신한다`() {
+        val source = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val french = File(fx.resRoot, "values-fr/strings.xml").apply { parentFile.mkdirs() }
+        Files.createSymbolicLink(french.toPath(), source.toPath())
+        val localizedTitle = ResourceKey("string", "title", "fr")
+        values.apk[localizedTitle] = "A"
+        values.apk[ResourceKey("string", "done", "fr")] = "Done"
+        val (uc, _) = opened(source)
+
+        write(source, xml("title" to "B", "done" to "Done"))
+        val result = uc.watch(source, french)
+
+        assertTrue(result is ReloadResult.Rendered, "$result")
+        assertEquals("B", values.over[title])
+        assertEquals("B", values.over[localizedTitle])
     }
 
     @Test fun `한 묶음의 판정은 넣기 전의 값과 견준다 — 앞 파일에 넣은 값이 뒤 파일의 지금 값이 되지 않는다`() {

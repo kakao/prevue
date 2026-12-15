@@ -5,7 +5,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.ResourceId
 import prevue.application.domain.model.WatchedId
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.Phrase
@@ -42,11 +41,11 @@ class HotReload(
     }
 
     suspend fun applyWatchedSources(change: SourceChange): ReloadResult =
-        save(change.files.map { it.id }, emptyList(), "watch", change)
+        save(change.files.map { it.id }.distinct(), emptyList(), "watch", change)
 
     suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
         val events = change.files + change.created + change.deleted
-        val found = events.map { it.id to resources.resource(it.path, ResourceId(it.id.location)) }
+        val found = events.map { it.id to resources.resource(it.path, it.id) }
         val code = found.filter { it.second == null }.map { it.first }.distinct()
         return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, "watch", change)
     }
@@ -168,7 +167,7 @@ class HotReload(
         } else ed.markCompiled(valuesSeen)
         val f = tab.file
         if (tabs.vacancy(f) != null) return ReloadResult.NothingShown
-        val shown = tabs.activateOrVacant(ed, tab.key, by, change?.mtimeMs ?: ws.nowMs())
+        val shown = tabs.activateOrVacant(ed, tab.file.id, by, change?.mtimeMs ?: ws.nowMs())
         return shown?.let(ReloadResult::Rendered) ?: ReloadResult.NothingShown
     }
 

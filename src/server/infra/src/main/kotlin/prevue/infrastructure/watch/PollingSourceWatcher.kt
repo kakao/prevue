@@ -122,12 +122,15 @@ internal class PollingSourceWatcher(
             val batch = changed.toList()
             remember(batch)
             val existing = batch.filter { it.isFile }
+            val created = b.created.filter { it.isFile }
             if (existing.isEmpty() && b.created.isEmpty() && b.deleted.isEmpty()) return null
-            val mtime = (existing + b.created.filter { it.isFile }).maxOfOrNull { it.lastModified() } ?: clock.nowMs()
-            val changedSources = existing.map { observed.getOrPut(it) { observation(it) } }.distinctBy { it.id }
+            val mtime = (existing + created).maxOfOrNull { it.lastModified() } ?: clock.nowMs()
+            val changedSources = existing.map(::confirmed)
             return SourceChange(changedSources, mtime, clock.nowMs(), monotonic.nowNs(),
-                b.created.filter { it.isFile }.map(observed::getValue), b.deleted.filterKeys { !it.isFile }.values.toList())
+                created.map(::confirmed), b.deleted.filterKeys { !it.isFile }.values.toList())
         }
+
+        private fun confirmed(file: File): ObservedSource = observed[file] ?: track(file, file.lastModified())
 
         private fun remember(batch: List<File>) {
             batch.forEach {
@@ -235,10 +238,10 @@ internal class PollingSourceWatcher(
             }
         }
 
-        private fun track(file: File, mtime: Long) {
+        private fun track(file: File, mtime: Long): ObservedSource {
             files[file] = mtime
-            observed[file] = observation(file)
             stale = true
+            return observation(file).also { observed[file] = it }
         }
 
         private fun observation(file: File) = ObservedSource(SourceId(file.canonicalPath), file.path, file.name)

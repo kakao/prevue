@@ -55,6 +55,24 @@ class ProjectFilesTest {
         assertNull(files.read(bad))
     }
 
+    @Test fun `시작한 뒤 생긴 링크는 링크 이름으로 찾고 지우면 후보를 걷는다`() {
+        val (root, src) = repo()
+        val files = built(root, src)
+        val source = File(src, "Main.kt")
+        val link = Files.createSymbolicLink(File(src, "Alias.kt").toPath(), source.toPath()).toFile()
+        val observed = link.observedSource()
+
+        assertEquals(source.observedSource().id, files.find(link.path))
+        assertTrue(files.update(listOf(observed), emptyList()))
+        assertEquals(listOf(link.absolutePath), files.candidates("Alias.kt"))
+
+        assertTrue(link.delete())
+        assertNull(files.find(link.path))
+        assertTrue(files.update(emptyList(), listOf(observed)))
+        assertTrue(files.candidates("Alias.kt").isEmpty())
+        assertEquals(listOf(source.absolutePath), files.candidates("Main.kt"))
+    }
+
     @Test fun `띄운 뒤 만든 파일을 푼다`() {
         val (root, src) = repo()
         val files = built(root, src)

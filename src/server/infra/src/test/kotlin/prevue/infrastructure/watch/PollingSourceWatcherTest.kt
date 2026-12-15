@@ -89,6 +89,22 @@ class PollingSourceWatcherTest {
         }
     }
 
+    @Test fun `같은 XML을 가리키는 두 리소스 경로의 저장을 함께 알린다`() {
+        val root = directory.toFile().canonicalFile
+        val original = File(root, "res/values/strings.xml").apply { parentFile.mkdirs(); writeText("<resources/>") }
+        val alias = File(root, "res/values-fr/strings.xml").apply { parentFile.mkdirs() }
+        Files.createSymbolicLink(alias.toPath(), original.toPath())
+        val watcher = PollingSourceWatcher(
+            SystemClocks.monotonic, SystemClocks.wall, listOf(original.parentFile, alias.parentFile), realDispatchers, extension = "xml",
+        ).apply { statSliceTicks = 1 }
+        watcher.watch(only = { it.files.isNotEmpty() }) {
+            overwrite(original)
+            val change = awaitItem()
+            assertEquals(setOf(original.path, alias.path), change.files.map { it.path }.toSet())
+            assertEquals(setOf(original.observedSource().id), change.files.map { it.id }.toSet())
+        }
+    }
+
     @Test fun `감시 루트 밖의 보여 주는 파일은 그림이 그 내용이면 열기만으로 알리지 않고 고치면 알린다`() {
         val (watcher, outside) = outsideRoot()
         val opened = outside.lastModified()

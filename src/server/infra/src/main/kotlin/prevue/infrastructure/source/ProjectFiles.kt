@@ -66,7 +66,14 @@ internal class ProjectFiles(
 
     fun read(file: File): String? = try { file.readText() } catch (_: IOException) { null }
 
-    override fun find(path: String): SourceId? = File(path).takeIf(::has)?.let { identify(it.path) }
+    override fun find(path: String): SourceId? = try {
+        val real = File(path).toPath().toRealPath()
+        if (Files.isRegularFile(real)) SourceId(real.toString()) else null
+    } catch (_: IOException) {
+        null
+    } catch (_: InvalidPathException) {
+        null
+    }
 
     override fun isPathTarget(target: String): Boolean = target.endsWith(".kt") || target.contains('/') || has(File(target))
 
@@ -92,11 +99,12 @@ internal class ProjectFiles(
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).takeIf { it.isRegularFile }?.lastModifiedTime()?.toMillis()
     } catch (_: IOException) { null } catch (_: InvalidPathException) { null }
 
-    override fun resource(path: String, id: ResourceId?): ResourceFile? {
+    override fun resource(path: String, observed: SourceId?): ResourceFile? {
         val file = File(path)
         val folder = file.parentFile ?: return null
         if (file.extension != "xml" || !folder.name.startsWith("values") || folder.parentFile?.name != "res") return null
-        return ResourceFile(id ?: ResourceId(file.canonicalPath), file.absolutePath, file.name)
+        val id = ResourceId(observed?.location ?: file.canonicalPath, folder.name)
+        return ResourceFile(id, file.absolutePath, file.name)
     }
 
     override fun read(resource: ResourceFile): String? = read(File(resource.path))
@@ -126,8 +134,7 @@ internal class ProjectFiles(
     private fun observed(files: List<ObservedSource>): List<Change> = files.mapNotNull { observation ->
         val file = File(observation.path)
         val there = file.isFile
-        val path = if (there) observation.id.location else file.absolutePath
-        rel(file, path)?.let { Change(observation.name, it, there) }
+        rel(file, file.absolutePath)?.let { Change(observation.name, it, there) }
     }.distinct()
 
     private fun Map<String, List<String>>.applied(observed: List<Change>): Map<String, List<String>>? {

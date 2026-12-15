@@ -2,6 +2,7 @@ package prevue.application.service
 
 import prevue.application.domain.model.ResourceFile
 import prevue.application.domain.model.ResourceId
+import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.WatchedId
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -114,7 +115,7 @@ class ResourcePatches(
 
     private class Put(val file: ResourceFile, val text: String, val keys: List<ResourceKey>)
 
-    fun resource(path: String, id: ResourceId? = null): ResourceFile? = sources.resource(path, id)
+    fun resource(path: String, observed: SourceId? = null): ResourceFile? = sources.resource(path, observed)
 
     fun seen(files: List<ResourceFile>): Map<WatchedId, Long> = files.associate { it.id to (sources.modifiedAt(it) ?: 0L) }
 

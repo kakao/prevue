@@ -31,7 +31,7 @@ internal class HotSwapRunner(
             noted?.join()
             watchers.observeSourceChanges().collect { change ->
                 if (change.files.isNotEmpty()) guarded("watch") {
-                    line(change, hotReload.applyWatchedSources(change))
+                    line(change, hotReload.applyWatchedSources(change), change.files.distinctBy { it.id })
                 }
                 guarded("preview-files") { watchers.indexPreviewFiles(change); null }
                 if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files") {

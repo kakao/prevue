@@ -42,7 +42,9 @@ class Tabs @Inject internal constructor(
 ) {
     suspend fun openPreview(target: String, index: Int?, params: Map<String, String>, by: String, since: Long? = null): ShowResult = ws.exclusive { ed ->
         val link = deepLink(target, index)
-        switchTo(ed, link?.first ?: keyOf(target), link?.second ?: Pick(index), params, by, since)
+        val source = link?.first ?: sources.find(target) ?: find(target)?.file?.id
+            ?: throw PhraseException(phrase("tabs.noFile", "target" to target))
+        switchTo(ed, source, link?.second ?: Pick(index), params, by, since)
     }
 
     suspend fun openFile(source: SourceId, function: String?, by: String): ShowResult? = ws.exclusive { ed ->
@@ -50,23 +52,24 @@ class Tabs @Inject internal constructor(
         if (key == ws.now.activeTab && ws.now.board != null) {
             if (ws.now.interactive) boards.leave(ed, by)
             null
-        } else switchTo(ed, key, Pick(function = function), emptyMap(), by, null)
+        } else switchTo(ed, source, Pick(function = function), emptyMap(), by, null)
     }
 
-    private suspend fun switchTo(ed: WorkspaceEditor, key: String, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
-        val move = if (find(key) == null) TabMove.OPENED else TabMove.SWITCHED
-        val r = enter(ed, key, pick, params, by, since)
+    private suspend fun switchTo(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+        val move = if (find(source.location) == null) TabMove.OPENED else TabMove.SWITCHED
+        val r = enter(ed, source, pick, params, by, since)
         val evicted = TabPolicy.evict(ws.now.tabs, ws.now.activeTab)?.also { drop(ed, it) }
         evicted?.let { ws.emit(WorkspaceEvent.TabEvicted(it)) }
         return r.copy(tab = move, closedTab = evicted?.key)
     }
 
     suspend fun closeTab(target: String, by: String): CloseResult = ws.exclusive { ed ->
-        val key = if (sources.isPathTarget(target)) keyOf(target) else fqnFile(target)?.id?.location ?: target
+        val source = if (sources.isPathTarget(target)) sources.find(target) else fqnFile(target)?.id
+        val key = source?.location ?: target
         val tab = requireNotNull(find(key)) { "열린 탭이 아니다: $target" }
         val next = if (key == ws.now.activeTab) TabPolicy.next(ws.now.tabs, key) else null
         drop(ed, tab)
-        next?.let { activateOrVacant(ed, it.key, by) }
+        next?.let { activateOrVacant(ed, it.file.id, by) }
         CloseResult(key, ws.now.activeTab, ws.now.tabViews())
     }
 
@@ -79,7 +82,7 @@ class Tabs @Inject internal constructor(
         val id = tab.file.id
         when {
             id in deleted && tab.vacant != Vacancy.DELETED && sources.modifiedAt(id) == null -> markVacant(ed, tab, Vacancy.DELETED)
-            id in created && tab.vacant == Vacancy.DELETED -> activateOrVacant(ed, tab.key, by)
+            id in created && tab.vacant == Vacancy.DELETED -> activateOrVacant(ed, id, by)
         }
     }
 
@@ -87,12 +90,10 @@ class Tabs @Inject internal constructor(
         if (ws.now.current == null) null else live.catchUp(ed, by)
     }
 
-    internal fun keyOf(target: String): String = sources.find(target)?.location ?: target
-
     internal fun find(key: String): Tab? = ws.now.tabs.firstOrNull { it.key == key }
 
-    internal suspend fun activateOrVacant(ed: WorkspaceEditor, key: String, by: String, since: Long? = null): ShowResult? =
-        try { activate(ed, key, Pick(), emptyMap(), by, since) } catch (_: VacantTab) { null }
+    internal suspend fun activateOrVacant(ed: WorkspaceEditor, source: SourceId, by: String, since: Long? = null): ShowResult? =
+        try { activate(ed, source, Pick(), emptyMap(), by, since) } catch (_: VacantTab) { null }
 
     internal class Pick(val index: Int? = null, private val fqn: String? = null, private val function: String? = null) {
         val interactive: Boolean get() = fqn != null
@@ -111,21 +112,23 @@ class Tabs @Inject internal constructor(
         private fun noIndex(file: String, n: Int, index: Int) = phrase("tabs.noIndex", "file" to file, "n" to n, "index" to index)
     }
 
-    private suspend fun deepLink(target: String, index: Int?): Pair<String, Pick>? {
+    private suspend fun deepLink(target: String, index: Int?): Pair<SourceId, Pick>? {
         if (sources.isPathTarget(target)) return null
         ensure(target.contains('.')) { phrase("tabs.notFqn", "target" to target) }
         val f = fqnFile(target) ?: throw PhraseException(phrase("tabs.fqnNoSource", "target" to target))
-        return f.id.location to Pick(index, target)
+        return f.id to Pick(index, target)
     }
 
-    private suspend fun enter(ed: WorkspaceEditor, key: String, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+    private suspend fun enter(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+        val key = source.location
         val b = ws.now.board?.takeIf { pick.interactive && key == ws.now.activeTab && params.isEmpty() }
         val specs = b?.cards?.map { it.spec }
         val i = specs?.takeIf(pick::within)?.let { pick.of(it, key) }
-        return if (b != null && i != null) showFocus(ed, b, true, by, since, i) else activate(ed, key, pick, params, by, since)
+        return if (b != null && i != null) showFocus(ed, b, true, by, since, i) else activate(ed, source, pick, params, by, since)
     }
 
-    internal suspend fun activate(ed: WorkspaceEditor, key: String, pick: Pick, params: Map<String, String>, by: String, since: Long? = null): ShowResult {
+    private suspend fun activate(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+        val key = source.location
         val tab = find(key)
         val wasActive = key == ws.now.activeTab
         val before = (if (wasActive) ws.now.board else null) ?: tab?.board
@@ -136,7 +139,7 @@ class Tabs @Inject internal constructor(
             if (hidden != null) return restore(ed, tab, hidden, pick, by, since)
         }
         val kept = if (params.isEmpty()) tab?.params.orEmpty() else params
-        return open(ed, Opening(key, pick, before?.focusCard?.spec?.previewId, kept), by, since)
+        return open(ed, Opening(source, pick, before?.focusCard?.spec?.previewId, kept), by, since)
     }
 
     private fun vacateIfLost(ed: WorkspaceEditor, tab: Tab, restoring: Boolean) {
@@ -145,18 +148,18 @@ class Tabs @Inject internal constructor(
         why?.let { vacate(ed, tab, it) }
     }
 
-    private class Opening(val key: String, val pick: Pick, val focusId: String?, val kept: Map<String, String>)
+    private class Opening(val source: SourceId, val pick: Pick, val focusId: String?, val kept: Map<String, String>)
 
     private suspend fun open(ed: WorkspaceEditor, o: Opening, by: String, since: Long?): ShowResult {
         engine.forgetShapes()
         val openedAt = ws.nowMs()
         ed.update { it.copy(openedAtMs = openedAt) }
-        val compiled = compileBeforeOpen(ed, o.key, by)
-        val (file, all) = locate(o.key)
+        val compiled = compileBeforeOpen(ed, o.source, by)
+        val (file, all) = locate(o.source)
         val i = o.pick.of(all, file.name) ?: all.indexOfFirst { it.previewId == o.focusId }.coerceAtLeast(0)
         val board = Board.open(file, all.map { it.copy(params = it.params + o.kept) }, i)
         val shown = board.focusCard.spec
-        val tab = Tab(o.key, board.file, o.kept, null, seenAtMs = ws.nowMs())
+        val tab = Tab(o.source.location, board.file, o.kept, null, seenAtMs = ws.nowMs())
         ed.update { s -> s.withTab(tab).copy(board = board, current = shown, renderModules = s.renderModules + file.module) }
         compiled?.let { (batch, t) -> recordOpenCompile(ed, batch, t, shown, by) }
         return showFocus(ed, board, o.pick.interactive, by, since)
@@ -183,8 +186,7 @@ class Tabs @Inject internal constructor(
         return showFocus(ed, b, pick.interactive, by, since)
     }
 
-    private suspend fun compileBeforeOpen(ed: WorkspaceEditor, key: String, by: String): Pair<StaleCallers.Batch, Long>? {
-        val f = SourceId(key)
+    private suspend fun compileBeforeOpen(ed: WorkspaceEditor, f: SourceId, by: String): Pair<StaleCallers.Batch, Long>? {
         if (sources.modifiedAt(f) == null) return null
         ws.seedsNoted()
         val due = modules.dueOnOpen(f) { previewClasses(f) }
@@ -281,9 +283,8 @@ class Tabs @Inject internal constructor(
         return t
     }
 
-    private suspend fun locate(target: String): Pair<SourceFile, List<PreviewSpec>> {
-        val id = SourceId(target)
-        ensure(sources.modifiedAt(id) != null) { phrase("tabs.noFile", "target" to target) }
+    private suspend fun locate(id: SourceId): Pair<SourceFile, List<PreviewSpec>> {
+        ensure(sources.modifiedAt(id) != null) { phrase("tabs.noFile", "target" to id.location) }
         val f = sources.source(id)
         val found = previews.inFile(id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }
         ensure(found.isNotEmpty()) { phrase("tabs.noPreviewFn", "file" to f.name) }
