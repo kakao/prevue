@@ -37,7 +37,7 @@ class DeviceInsetDeliveryTest {
             assertFalse(uc.status.read().systemUi!!.shown)
         }
         uc.live.resize(first, "test")
-        uc.hotReload.applySave(listOf(fx.file), "test")
+        uc.hotReload.applySave(listOf(fx.file.path), "test")
         assertEquals(DeviceInsetInputs.of(first).values, fx.renderer.opened.last().appInsets)
     }
 

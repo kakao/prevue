@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.domain.model.ResourceFile
 import com.android.ide.common.rendering.api.ArrayResourceValue
 import com.android.ide.common.rendering.api.AttrResourceValue
 import com.android.ide.common.rendering.api.PluralsResourceValue
@@ -42,7 +43,9 @@ internal class ResourceOverlay private constructor(private val base: CacheableRe
 
     private class Parsed(val entry: ResourceEntry, val item: ResourceItem)
 
-    override fun parse(file: File, text: String): List<ResourceEntry>? = read(file, text)?.map { it.entry }
+    override fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = parse(File(file.path), text)
+
+    fun parse(file: File, text: String): List<ResourceEntry>? = read(file, text)?.map { it.entry }
 
     override fun lookup(key: ResourceKey): ResourceLookup {
         items.value[key]?.let { return ResourceLookup.Value(canonical(it)) }
@@ -54,7 +57,9 @@ internal class ResourceOverlay private constructor(private val base: CacheableRe
         return if (i < 0) ResourceLookup.NoConfig else ResourceLookup.Value(canonical(all[i]))
     }
 
-    override fun put(file: File, text: String, keys: Collection<ResourceKey>): Boolean {
+    override fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean = put(File(file.path), text, keys)
+
+    fun put(file: File, text: String, keys: Collection<ResourceKey>): Boolean {
         val parsed = read(file, text)?.associateBy { it.entry.key } ?: return false
         val add = keys.map { k -> k to (parsed[k]?.item ?: return false) }
         items.value = items.value + add

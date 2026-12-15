@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.observedSource
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.roundToInt
@@ -45,9 +46,9 @@ class SessionResizeIntegrationTest {
     }
 
     private fun preview(fqn: String, id: String, file: File? = board) =
-        PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0).let { ScreenSize.Dp(360, 780).applyTo(it) }
+        PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file?.observedSource()?.id, 0).let { ScreenSize.Dp(360, 780).applyTo(it) }
 
-    private fun unsized(fqn: String, id: String, file: File? = board) = PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file, 0)
+    private fun unsized(fqn: String, id: String, file: File? = board) = PreviewSpec(fqn, id, mapOf("showBackground" to "true"), file?.observedSource()?.id, 0)
 
     private fun px(dp: Int) = (dp * density).roundToInt()
 
@@ -103,7 +104,7 @@ class SessionResizeIntegrationTest {
             assertTrue(cards(look.tree).any { NodeTarget.shown(it, look.tree) }, "넓힌 뒤 보이는 카드가 없다")
             val frame = session.tick(forceImage = true).image!!
             assertEquals(px(700) to px(780), frame.width to frame.height)
-            assertEquals(px(700), engine.written(look.out).let { javax.imageio.ImageIO.read(it.image!!).width })
+            assertEquals(px(700), engine.written(look.out).let { javax.imageio.ImageIO.read(it.image!!.asFile()).width })
 
             session.resizeTo(base, 360, 780)
             assertEquals(2, columns(session.look().tree))

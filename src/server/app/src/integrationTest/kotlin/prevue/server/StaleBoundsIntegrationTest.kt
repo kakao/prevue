@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
@@ -36,7 +37,7 @@ internal class StaleBoundsIntegrationTest {
                     "com.example.pearl.StaleBoundsKt.StaleBoundsTopBar",
                     "stale-bounds-top-bar",
                     mapOf("apiLevel" to "37", "showSystemUi" to "true"),
-                    source,
+                    source.observedSource().id,
                     0,
                 )
                 val preview = CardOverride(base.previewId, ScreenSize.Original, edgeToEdge = EdgeToEdge.AUTO).applyTo(base)
@@ -44,9 +45,9 @@ internal class StaleBoundsIntegrationTest {
                 try {
                     assertTrue(handle.opened.ok, handle.opened.message?.text)
                     val written = engine.written(handle.opened)
-                    val image = ImageIO.read(written.image!!)
+                    val image = ImageIO.read(written.image!!.asFile())
                     @Suppress("UNCHECKED_CAST")
-                    val tree = Json.parse(written.tree!!.readText()) as Map<String, Any?>
+                    val tree = Json.parse(written.tree!!.asFile().readText()) as Map<String, Any?>
                     @Suppress("UNCHECKED_CAST")
                     val compose = tree.getValue("composeViewInfo") as List<Map<String, Any?>>
                     val line = PearlFixture.lineOf(source, "Box(Modifier.fillMaxWidth().height(2.dp).background(Color.Red))")

@@ -104,11 +104,11 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
             missing.contains(previewClass) || (broken.containsKey(previewClass) && all.contains("NoSuchMethod")) || presence == PreviewProbe.Presence.NO_CLASS
 
         private fun classMissing(): Phrase = p.file?.takeIf { presence == PreviewProbe.Presence.NO_CLASS }
-            ?.let { phrase("render.classMissing.reload", "class" to previewClass, "file" to it.path) }
+            ?.let { phrase("render.classMissing.reload", "class" to previewClass, "file" to it.location) }
             ?: phrase("render.classMissing", "class" to previewClass)
 
         private fun methodMissing(): Phrase = p.file
-            ?.let { phrase("render.methodMissing.reload", "class" to previewClass, "method" to previewMethod, "file" to it.path) }
+            ?.let { phrase("render.methodMissing.reload", "class" to previewClass, "method" to previewMethod, "file" to it.location) }
             ?: phrase("render.methodMissing", "class" to previewClass, "method" to previewMethod)
 
         private fun imageEmpty() = result.renderedImage.width <= 1 || result.renderedImage.height <= 1

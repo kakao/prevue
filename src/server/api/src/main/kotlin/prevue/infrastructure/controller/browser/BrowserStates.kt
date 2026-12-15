@@ -42,7 +42,7 @@ internal object BrowserStates {
             version = version,
             header = header(now, side, board?.file?.name ?: activeTab?.file?.name, focusId),
             screen = screen,
-            board = board?.let { b -> BoardScreen(b.file.absolutePath, b.gen, b.focus, groups(b.cards, b.focus)) },
+            board = board?.let { b -> BoardScreen(b.file.id.location, b.gen, b.focus, groups(b.cards, b.focus)) },
             focus = focusScreen,
             stale = if (screen == BrowserState.Screen.EMPTY) emptyList() else staleRows(now.stale.filterValues { !it.pending }),
             busy = now.work != null || fill.filling || now.stale.values.any { it.pending },
@@ -183,7 +183,7 @@ internal object BrowserStates {
                 key = t.key, name = base(t),
                 dim = "",
                 module = t.module.takeIf { (twins[base(t)] ?: 0) > 1 && it.isNotBlank() }?.removePrefix(":"),
-                title = t.file.absolutePath.removePrefix(repo.trimEnd('/') + "/"),
+                title = t.file.id.location.removePrefix(repo.trimEnd('/') + "/"),
                 active = t.active, stale = t.stale, sourceSet = t.sourceSet,
             )
         }

@@ -5,7 +5,8 @@ import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.RenderArtifact
 import kotlinx.coroutines.CancellationException
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.PreviewSpec
@@ -32,17 +33,18 @@ class GalleryCards(
         class Failed(val why: Phrase?) : Sheet
     }
 
-    fun image(id: String): File? = gallery.image(id)
+    fun image(id: String): RenderArtifact? = gallery.image(id)
 
-    suspend fun draw(file: File): Card? {
-        if (!sources.has(file)) return null
+    suspend fun draw(path: String): Card? {
+        val file = sources.identify(path)
+        if (sources.modifiedAt(file) == null) return null
         val found = previews.inFile(file)
         val specs = PreviewExpansion.expand(found, engine.instances(found)::getValue).ifEmpty { return null }
         val known = known(file)?.takeIf { it.sheets == specs.size }
         return walk(specs.size) { i -> known?.at(i) ?: shoot(file, specs, i) }
     }
 
-    fun cached(file: File): Card? {
+    fun cached(file: SourceId): Card? {
         val known = known(file) ?: return null
         return walk(known.sheets) { known.at(it) }
     }
@@ -51,7 +53,7 @@ class GalleryCards(
         fun at(i: Int): Sheet? = drawn[i]?.let(Sheet::Drawn) ?: Sheet.Failed(null).takeIf { i in failed }
     }
 
-    private fun known(file: File): Known? {
+    private fun known(file: SourceId): Known? {
         val kept = gallery.kept(file) ?: return null
         val changed = sources.modifiedAt(file) ?: return null
         return Known(kept.sheets, kept.shots.associateBy { it.index }, kept.failedAt.filterValues { it >= changed }.keys)
@@ -70,7 +72,7 @@ class GalleryCards(
         return Card(sheets, front, failure)
     }
 
-    private suspend fun shoot(file: File, specs: List<PreviewSpec>, index: Int): Sheet {
+    private suspend fun shoot(file: SourceId, specs: List<PreviewSpec>, index: Int): Sheet {
         val spec = specs[index]
         gallery.fail(file, specs.size, index)
         val t = monotonic.nowNs()

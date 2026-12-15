@@ -16,8 +16,8 @@ data class WorkspaceState(
     val stale: Map<String, StaleReason> = emptyMap(),
     val lastRenderMs: Long = 0L,
     val lastRenderNs: Long = 0L,
-    val compiledMtime: Map<String, Pair<Long, Long>> = emptyMap(),
-    val newFiles: Set<String> = emptySet(),
+    val compiledMtime: Map<WatchedId, Pair<Long, Long>> = emptyMap(),
+    val newFiles: Set<SourceId> = emptySet(),
     val openedAtMs: Long = 0L,
     val lastCompileFailure: ReloadResult.CompileFailed? = null,
     val lastCompileFailureAtMs: Long = 0L,
@@ -64,8 +64,8 @@ data class WorkspaceState(
 
     fun activeTabOrNull(): Tab? = activeTab?.let { k -> tabs.firstOrNull { it.key == k } }
 
-    fun tabViews(graph: ModuleGraph): List<TabView> = tabs.map {
-        TabView(it.key, it.file, graph.ownerOf(it.file), it.key == activeTab, it.stale, it.vacant, graph.sourceSetOf(it.file))
+    fun tabViews(): List<TabView> = tabs.map {
+        TabView(it.key, it.file, it.file.module, it.key == activeTab, it.stale, it.vacant, it.file.sourceSet)
     }
 
     fun keepIds(): Set<String> =
@@ -101,5 +101,5 @@ data class WorkspaceState(
 
     fun withNothingShown(): WorkspaceState = withoutInteractive().copy(board = null, current = null)
 
-    fun withCreated(added: List<String>, gone: Set<String>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)
+    fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)
 }

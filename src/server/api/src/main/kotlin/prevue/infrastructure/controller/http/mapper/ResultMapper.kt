@@ -57,9 +57,9 @@ internal fun ReloadResult.toJson(): Map<String, Any?> = when (this) {
     is ReloadResult.Rendered -> result.toJson()
     is ReloadResult.CompileFailed -> toJson()
     ReloadResult.NothingShown -> mapOf("ok" to false, "error" to "보여 주는 프리뷰가 없다 — 먼저 show")
-    is ReloadResult.Unchanged -> mapOf("ok" to true, "unchanged" to true, "files" to files.map { it.absolutePath })
-    is ReloadResult.ResourcesStale -> mapOf("ok" to false, "files" to files.map { it.absolutePath }, "message" to why.text, "stale" to stale.staleJson())
-    is ReloadResult.NeedsGradleBuild -> mapOf("ok" to false, "files" to files.map { it.absolutePath }, "message" to why.text, "stale" to stale.staleJson())
+    is ReloadResult.Unchanged -> mapOf("ok" to true, "unchanged" to true, "files" to files)
+    is ReloadResult.ResourcesStale -> mapOf("ok" to false, "files" to files, "message" to why.text, "stale" to stale.staleJson())
+    is ReloadResult.NeedsGradleBuild -> mapOf("ok" to false, "files" to files, "message" to why.text, "stale" to stale.staleJson())
 }
 
 internal fun FocusResult.toJson(): Map<String, Any?> = when (this) {
@@ -152,7 +152,7 @@ internal fun TouchResult.toJson(): Map<String, Any?> = when (this) {
 
 internal fun WaitResult.toJson(): Map<String, Any?> = when (this) {
     is WaitResult.BoardDone -> mapOf(
-        "ok" to ok, "outcome" to "BoardDone", "file" to file.absolutePath, "gen" to gen, "complete" to complete,
+        "ok" to ok, "outcome" to "BoardDone", "file" to file.id.location, "gen" to gen, "complete" to complete,
         "waitedMs" to waitedMs, "stale" to stale.staleJson(), "cards" to cards.map { it.toJson() },
     ) + (interactiveCard?.takeIf { !complete }?.let { i ->
         mapOf(
@@ -169,7 +169,7 @@ internal fun WaitResult.toJson(): Map<String, Any?> = when (this) {
     ) + (board?.let { mapOf("board" to it.toJson()) } ?: emptyMap())
 }
 
-internal fun TabView.toJson(): Map<String, Any?> = mapOf("file" to file.absolutePath, "module" to module, "active" to active, "stale" to stale,
+internal fun TabView.toJson(): Map<String, Any?> = mapOf("file" to file.id.location, "module" to module, "active" to active, "stale" to stale,
     "vacant" to vacant?.name?.lowercase()) + (sourceSet?.let { mapOf("sourceSet" to it) } ?: emptyMap())
 
 internal fun CloseResult.toJson(): Map<String, Any?> = mapOf("ok" to true, "closed" to closed, "active" to active, "tabs" to tabs.map { it.toJson() })

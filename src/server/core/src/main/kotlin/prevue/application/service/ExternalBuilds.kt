@@ -16,6 +16,7 @@ import prevue.application.domain.model.BuildChange
 import prevue.application.port.Compiler
 import prevue.application.domain.model.FailureKind
 import prevue.application.port.GalleryShots
+import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
 @Inject
@@ -27,6 +28,7 @@ class ExternalBuilds(
     private val live: LiveShot,
     private val boards: Boards,
     private val gallery: GalleryShots,
+    private val sources: SourceFileRepository,
 ) {
     suspend fun applyBuild(change: BuildChange, done: Boolean): ExternalResult = ws.exclusive { ed ->
         if (change.resources.isNotEmpty())
@@ -41,9 +43,9 @@ class ExternalBuilds(
         when (val plan = ExternalPolicy.plan(change, done, p != null, rebuilt)) {
             Plan.Noted -> ExternalResult.Noted(ws.now.stale)
             Plan.NoPreview -> ExternalResult.NoPreview
-            Plan.OutputsGone -> { ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(ws.nowInstant(), change.built)); ExternalResult.OutputsGone }
+            Plan.OutputsGone -> { ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(ws.nowInstant(), change.built.map { it.location })); ExternalResult.OutputsGone }
             Plan.BuildPending -> {
-                ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(ws.nowInstant(), change.built, own))
+                ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(ws.nowInstant(), change.built.map { it.location }, own))
                 ExternalResult.BuildPending
             }
             is Plan.Redraw -> redraw(ed, change, p!!, plan.clear)
@@ -61,14 +63,14 @@ class ExternalBuilds(
         clear.forEach { compiler.clearOverlay(it) }
         literals.externalBuild(clear)
         engine.buildChanged()
-        val owner = preview.file?.let(ws.graph::ownerOf) ?: ws.graph.home
+        val owner = preview.file?.let(sources::source)?.module ?: ws.graph.home
         val className = preview.fqn.substringBeforeLast('.')
         if (!compiler.hasClass(owner, className))
             return pending(ed, change, preview, phrase("stale.classMissing", "class" to className))
         val r = live.show(ed, preview, "gradle", LiveShot.Draw(deferMissing = true, newRound = true))
         if (r.shot.out.failure == FailureKind.NOT_FOUND)
             return pending(ed, change, preview, r.shot.out.message ?: Verbatim(""))
-        ed.markStale(StaleReasons.BUILD, if (r.ok) null else StaleReasons.redrawFailed(ws.nowInstant(), change.built, change.own.isNotEmpty()))
+        ed.markStale(StaleReasons.BUILD, if (r.ok) null else StaleReasons.redrawFailed(ws.nowInstant(), change.built.map { it.location }, change.own.isNotEmpty()))
         if (r.ok) ed.markStale(StaleReasons.EXPECT_ACTUAL, null)
         val out = r.copy(stale = ws.now.stale)
         ed.update { it.copy(lastResult = out) }
@@ -78,7 +80,7 @@ class ExternalBuilds(
     }
 
     private fun pending(ed: WorkspaceEditor, change: BuildChange, preview: PreviewSpec, message: Phrase): ExternalResult {
-        ed.markStale(StaleReasons.BUILD, StaleReasons.classPending(ws.nowInstant(), change.built, preview.file, message))
+        ed.markStale(StaleReasons.BUILD, StaleReasons.classPending(ws.nowInstant(), change.built.map { it.location }, preview.file, message))
         ed.markHiddenTabsStale()
         return ExternalResult.BuildPending
     }

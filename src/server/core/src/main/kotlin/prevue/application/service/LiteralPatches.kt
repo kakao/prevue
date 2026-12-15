@@ -1,10 +1,10 @@
 package prevue.application.service
 
+import prevue.application.domain.model.SourceId
 import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.LiteralSite
 import prevue.application.port.SourceFileRepository
@@ -12,9 +12,9 @@ import prevue.application.domain.rule.LiteralPolicy
 
 @SingleIn(AppScope::class)
 @Inject
-class LiteralPatches(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine, private val sources: SourceFileRepository) {
+class LiteralPatches(private val monotonic: MonotonicClock, private val engine: Engine, private val sources: SourceFileRepository) {
     private class Known(val text: String, val owner: String?, val sites: List<LiteralSite>, val epoch: Int)
-    private val known = HashMap<String, Known>()
+    private val known = HashMap<SourceId, Known>()
     private var epoch = 0
     private val enabled = HashMap<String, Set<String>>()
 
@@ -24,23 +24,23 @@ class LiteralPatches(private val monotonic: MonotonicClock, private val ws: Work
         data class Compile(val why: String, val routine: Boolean = true) : Outcome
     }
 
-    fun read(files: List<File>): Map<String, String?> = files.associate { f ->
-        f.absolutePath to sources.read(f)?.takeIf { '\r' !in it && !it.startsWith('﻿') }
+    fun read(files: List<SourceId>): Map<SourceId, String?> = files.associate { f ->
+        f to sources.read(f)?.takeIf { '\r' !in it && !it.startsWith('﻿') }
     }
 
-    suspend fun tryApply(texts: Map<String, String?>, patch: Boolean, same: Boolean): Outcome {
+    suspend fun tryApply(texts: Map<SourceId, String?>, patch: Boolean, same: Boolean): Outcome {
         val t = monotonic.nowNs()
-        val plans = LinkedHashMap<String, LiteralPolicy.Plan.Patch>()
+        val plans = LinkedHashMap<SourceId, LiteralPolicy.Plan.Patch>()
         plan(texts, plans)?.let { return it }
         if (plans.isEmpty()) return if (same) Outcome.Same else Outcome.Compile("지금 그림에 실패가 있다 — 같은 내용의 저장은 다시 시도다")
         if (!patch) return Outcome.Compile("인터랙티브 중이다 — 저장마다 처음부터 그린다(D-11)")
         patchAll(plans)?.let { return it }
         for ((path, plan) in plans) known[path] = Known(texts.getValue(path)!!, known.getValue(path).owner, plan.sites, epoch)
         val n = plans.values.sumOf { it.values.size }
-        return Outcome.Patched(CompileResult(true, CompileResult.LITERALS, "리터럴 ${n}개를 컴파일 없이 바꿨다", monotonic.elapsedMs(t), texts.keys.toList()))
+        return Outcome.Patched(CompileResult(true, CompileResult.LITERALS, "리터럴 ${n}개를 컴파일 없이 바꿨다", monotonic.elapsedMs(t), texts.keys.map { it.location }, sourceIds = texts.keys.toList()))
     }
 
-    private fun plan(texts: Map<String, String?>, plans: MutableMap<String, LiteralPolicy.Plan.Patch>): Outcome.Compile? {
+    private fun plan(texts: Map<SourceId, String?>, plans: MutableMap<SourceId, LiteralPolicy.Plan.Patch>): Outcome.Compile? {
         for ((path, text) in texts) {
             val k = known[path] ?: return Outcome.Compile("이 내용으로 그린 적이 없다")
             text ?: return Outcome.Compile("읽지 못했거나 CR · BOM이 있다")
@@ -54,11 +54,11 @@ class LiteralPatches(private val monotonic: MonotonicClock, private val ws: Work
         return null
     }
 
-    private fun taken(k: Known, path: String, batch: Set<String>): Set<String> =
+    private fun taken(k: Known, path: SourceId, batch: Set<SourceId>): Set<String> =
         enabled.filterKeys { it != k.owner }.values.flatten().toHashSet()
             .apply { batch.filter { it != path }.forEach { p -> known[p]?.sites?.forEach { add(it.key) } } }
 
-    private suspend fun patchAll(plans: Map<String, LiteralPolicy.Plan.Patch>): Outcome.Compile? {
+    private suspend fun patchAll(plans: Map<SourceId, LiteralPolicy.Plan.Patch>): Outcome.Compile? {
         for ((path, plan) in plans) {
             val k = known.getValue(path)
             val owner = k.owner ?: return Outcome.Compile("LiveLiterals 클래스가 없다", routine = false)
@@ -68,12 +68,12 @@ class LiteralPatches(private val monotonic: MonotonicClock, private val ws: Work
         return null
     }
 
-    suspend fun compiled(c: CompileResult, before: Map<String, String?>) {
+    suspend fun compiled(c: CompileResult, before: Map<SourceId, String?>) {
         epoch++
-        val tables = c.literals.associateBy { it.file }
+        val tables = c.literals.associateBy { SourceId(it.file) }
         val drop = ArrayList<String>()
-        val now = read(c.files.map(::File))
-        for (path in c.files) {
+        val now = read(c.sourceIds)
+        for (path in c.sourceIds) {
             known.remove(path)?.owner?.let(drop::add)
             val table = tables[path]
             table?.owner?.let(drop::add)
@@ -84,15 +84,15 @@ class LiteralPatches(private val monotonic: MonotonicClock, private val ws: Work
         drop(drop)
     }
 
-    suspend fun failed(files: List<File>, passed: List<CompileResult>) {
+    suspend fun failed(files: List<SourceId>, passed: List<CompileResult>) {
         epoch++
-        val republished = passed.flatMap { it.files }.toSet()
-        drop(files.mapNotNull { f -> known.remove(f.absolutePath)?.takeIf { f.absolutePath in republished }?.owner })
+        val republished = passed.flatMap { it.sourceIds }.toSet()
+        drop(files.mapNotNull { f -> known.remove(f)?.takeIf { f in republished }?.owner })
     }
 
     suspend fun externalBuild(cleared: Collection<String>) {
         epoch++
-        val gone = known.keys.filter { ws.graph.ownerOf(File(it)) in cleared }
+        val gone = known.keys.filter { sources.source(it).module in cleared }
         drop(gone.mapNotNull { known.remove(it)?.owner })
     }
 

@@ -1,5 +1,6 @@
 package prevue.infrastructure.watch
 
+import prevue.application.domain.model.BuildOutput
 import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
@@ -40,15 +41,15 @@ class PollingBuildWatcherTest {
         own.setLastModified(2_000_000)
         advanceTimeBy(2_000)
         assertEquals(listOf(false), got.map { it.done })
-        assertEquals(listOf(own), got[0].change.own)
+        assertEquals(listOf(BuildOutput(own.absolutePath)), got[0].change.own)
 
         res.setLastModified(2_000_000)
         advanceTimeBy(1_000)
         assertFalse(got.any { it.done }, "조용해지기 전에는 닫지 않는다")
         advanceTimeBy(2_000)
         assertEquals(listOf(false, false, true), got.map { it.done })
-        assertEquals(listOf(own), got.last().change.own)
-        assertEquals(listOf(res), got.last().change.resources)
+        assertEquals(listOf(BuildOutput(own.absolutePath)), got.last().change.own)
+        assertEquals(listOf(res.absolutePath), got.last().change.resources)
         assertEquals(listOf("own", "resources"), w.stats["last"])
         assertNotNull(w.stats["lastAt"])
 
@@ -100,7 +101,7 @@ class PollingBuildWatcherTest {
             runCurrent()
             val done = awaitItem()
             assertTrue(done.done)
-            assertEquals(listOf(output), done.change.own)
+            assertEquals(listOf(BuildOutput(output.absolutePath)), done.change.own)
         }
     }
 

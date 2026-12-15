@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
@@ -24,7 +25,7 @@ internal class LoadingIndicatorIntegrationTest {
                     "com.example.pearl.LoadingIndicatorKt.LoadingIndicatorPreview",
                     "loading-indicator",
                     mapOf("showBackground" to "true", "widthDp" to "360", "heightDp" to "200"),
-                    source,
+                    source.observedSource().id,
                     0,
                 )
                 val aside = engine.showAside(preview, tree = false)

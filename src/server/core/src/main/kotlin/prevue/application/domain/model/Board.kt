@@ -1,10 +1,9 @@
 package prevue.application.domain.model
 
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 
 data class Board(
-    val file: File,
+    val file: SourceFile,
     val cards: List<Card>,
     val focus: Int,
     val gen: Int = 0,
@@ -44,7 +43,7 @@ data class Board(
     private fun withCard(index: Int, f: (Card) -> Card): Board = copy(cards = cards.toMutableList().also { it[index] = f(it[index]) })
 
     companion object {
-        fun open(file: File, specs: List<PreviewSpec>, focus: Int): Board =
+        fun open(file: SourceFile, specs: List<PreviewSpec>, focus: Int): Board =
             Board(file, specs.map { Card(it) }, focus.coerceIn(0, maxOf(0, specs.size - 1)))
     }
 }
@@ -89,7 +88,7 @@ data class Card(
             message = out?.message ?: failed?.message,
             width = out?.width, height = out?.height, artifactRevision = shot?.artifactRevision,
             image = out?.image, tree = out?.tree, taskMs = out?.taskMs, renderMs = out?.renderMs, phases = out?.phases,
-            changed = changed,
+            changed = changed, thumbnail = out?.thumbnail,
         )
     }
 }

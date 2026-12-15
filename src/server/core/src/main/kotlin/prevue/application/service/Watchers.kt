@@ -3,7 +3,6 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -16,6 +15,7 @@ import prevue.application.domain.rule.AwaitPolicy
 import prevue.application.domain.model.BuildNotice
 import prevue.application.port.BuildWatcher
 import prevue.application.domain.model.SourceChange
+import prevue.application.domain.model.SourceId
 import prevue.application.port.SourceFileRepository
 import prevue.application.port.SourceWatcher
 import prevue.application.port.ValueFiles
@@ -31,10 +31,11 @@ class Watchers @Inject internal constructor(
     private val catalog: PreviewCatalog,
 ) {
     fun observeSourceChanges(): Flow<SourceChange> = sources?.let { repo ->
-        repo.changes({ listOfNotNull(ws.now.board?.file ?: ws.now.current?.file) }, ::shows).onEach {
+        repo.changes(::shownSources, ::shows).onEach {
             try {
-                note(it.created, it.deleted)
-                if (sourceFiles.update(it.created, it.deleted)) ws.emit(WorkspaceEvent.ProjectFilesChanged)
+                note(it.created.map { it.id }, removedSources(it))
+                if (sourceFiles.update(it.created, it.deleted))
+                    ws.emit(WorkspaceEvent.ProjectFilesChanged)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -61,13 +62,24 @@ class Watchers @Inject internal constructor(
         }
     }
 
-    private fun shows(file: File, mtime: Long): Boolean =
-        ws.now.let { AwaitPolicy.shows(mtime, it.compiledMtime[file.path]?.first, it.openedAtMs) }
+    private fun shownSources(): List<SourceId> {
+        val state = ws.now
+        return listOfNotNull(state.board?.file?.id ?: state.current?.file)
+    }
 
-    private fun note(created: List<File>, deleted: List<File>) = ws.noteCreated(created, deleted)
+    private fun shows(file: SourceId, mtime: Long): Boolean =
+        ws.now.let { AwaitPolicy.shows(mtime, it.compiledMtime[file]?.first, it.openedAtMs) }
+
+    private fun removedSources(change: SourceChange): List<SourceId> =
+        change.deleted.map { it.id }.distinct().filter { sourceFiles.modifiedAt(it) == null }
+
+    private fun note(created: List<SourceId>, deleted: List<SourceId>) = ws.noteCreated(created, deleted)
 
     suspend fun indexPreviewFiles(change: SourceChange? = null) {
-        if (change == null) catalog.build() else catalog.update(change.files + change.created, change.deleted)
+        if (change == null) catalog.build() else catalog.update(
+            (change.files + change.created).map { it.id }.distinct(),
+            removedSources(change),
+        )
     }
 
     fun observeBuildChanges(): Flow<BuildNotice> = builds?.changes() ?: emptyFlow()

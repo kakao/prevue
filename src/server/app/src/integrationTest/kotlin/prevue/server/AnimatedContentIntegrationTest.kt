@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.observedSource
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
@@ -39,7 +40,7 @@ class AnimatedContentIntegrationTest {
 
     @Test fun `인터랙티브에서 SharedTransitionPreview를 탭하면 16ms 걸음으로 여러 프레임에 걸쳐 바뀐다`() = runBlocking {
         val file = PearlFixture.sharedTransition
-        val spec = PreviewSpec("com.example.pearl.feature.pearl.SharedTransitionPreviewsKt.SharedTransitionPreview", "AnimatedShared", emptyMap(), file, 0)
+        val spec = PreviewSpec("com.example.pearl.feature.pearl.SharedTransitionPreviewsKt.SharedTransitionPreview", "AnimatedShared", emptyMap(), file.observedSource().id, 0)
         val session = engine.open(spec, interactive = true, ownLoader = false)
         try {
             assertTrue(session.opened.ok, session.opened.message?.text)
@@ -67,7 +68,7 @@ class AnimatedContentIntegrationTest {
             "com.example.pearl.feature.pearl.PearlPreviewsKt.DrinkDetailPreview",
             "AnimatedDetail",
             mapOf("showBackground" to "true"),
-            PearlFixture.board,
+            PearlFixture.board?.observedSource()?.id,
             0,
         ).let { ScreenSize.Dp(360, 780).applyTo(it) }
         val session = engine.open(spec, interactive = true, ownLoader = false)

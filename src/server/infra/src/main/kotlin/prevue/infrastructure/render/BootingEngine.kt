@@ -1,5 +1,6 @@
 package prevue.infrastructure.render
 
+import prevue.application.domain.model.ResourceFile
 import java.io.File
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -22,10 +23,11 @@ import prevue.application.domain.model.PreviewSpec
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class BootingEngine(
     private val scope: CoroutineScope,
-    override val outDir: File,
+    private val outDir: File,
     dispatchers: PrevueDispatchers,
     boot: () -> RenderEngine,
 ) : PreviewRenderer, LiveSessionFactory {
+    override val outputLocation: String get() = outDir.absolutePath
     private class Booted(val engine: RenderEngine, val overlay: ResourceOverlay?)
 
     private val booted: Deferred<Booted> = scope.async(dispatchers.io + NonCancellable + CoroutineName("prevue-renderer-boot")) {
@@ -77,8 +79,8 @@ internal class BootingEngine(
     val resources: ResourceValues = object : ResourceValues {
         private val overlay: ResourceOverlay get() = checkNotNull(booted.getCompleted().overlay)
         override suspend fun ready(): Boolean = booted.await().overlay != null
-        override fun parse(file: File, text: String): List<ResourceEntry>? = overlay.parse(file, text)
+        override fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = overlay.parse(file, text)
         override fun lookup(key: ResourceKey): ResourceLookup = overlay.lookup(key)
-        override fun put(file: File, text: String, keys: Collection<ResourceKey>): Boolean = overlay.put(file, text, keys)
+        override fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean = overlay.put(file, text, keys)
     }
 }

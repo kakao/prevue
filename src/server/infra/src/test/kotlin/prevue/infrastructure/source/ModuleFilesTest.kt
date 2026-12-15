@@ -1,4 +1,7 @@
-package prevue.application.domain.model
+package prevue.infrastructure.source
+
+import prevue.application.domain.model.ModuleGraph
+import prevue.application.domain.model.ModuleNode
 
 import java.io.File
 import java.nio.file.Files
@@ -8,12 +11,12 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-class ModuleGraphTest {
+class ModuleFilesTest {
     private val r = "/r/pearl-kmp"
-    private val app = ModuleNode(":app", listOf(File("$r/app/src/main/kotlin")), emptyList())
+    private val app = ModuleNode(":app", listOf(File("$r/app/src/main/kotlin").sourceRoot()), emptyList())
     private val pearl = ModuleNode(
         ":feature:pearl",
-        listOf("commonMain", "androidMain", "jvmAndroidMain").map { File("$r/feature/pearl/src/$it/kotlin") },
+        listOf("commonMain", "androidMain", "jvmAndroidMain").map { File("$r/feature/pearl/src/$it/kotlin").sourceRoot() },
         emptyList(), kmp = true,
     )
 
@@ -31,7 +34,7 @@ class ModuleGraphTest {
     }
 
     @Test fun `표준 배치가 아닌 루트는 위쪽 경로의 src 를 소스 세트로 읽지 않는다`() {
-        val custom = ModuleNode(":feature:x", listOf(File("/Users/me/src/app/feature/x/shared/kotlin")), emptyList(), kmp = true)
+        val custom = ModuleNode(":feature:x", listOf(File("/Users/me/src/app/feature/x/shared/kotlin").sourceRoot()), emptyList(), kmp = true)
         val g = ModuleGraph(":feature:x", listOf(custom))
         assertNull(g.sourceSetOf(File("/Users/me/src/app/feature/x/shared/kotlin/a/Screen.kt")))
         assertEquals(":feature:x", g.ownerOf(File("/Users/me/src/app/feature/x/shared/kotlin/a/Screen.kt")))
@@ -44,14 +47,14 @@ class ModuleGraphTest {
             val res = File(tmp, "real/lib/src/main/res").apply { mkdirs() }
             val link = Files.createSymbolicLink(File(tmp, "link").toPath(), File(tmp, "real").toPath()).toFile()
             val g = ModuleGraph(":app", listOf(
-                ModuleNode(":lib", listOf(File(link, "lib/src/main/kotlin")), emptyList(), resRoots = listOf(File(link, "lib/src/main/res"))),
+                ModuleNode(":lib", listOf(File(link, "lib/src/main/kotlin").sourceRoot()), emptyList(), resRoots = listOf(File(link, "lib/src/main/res").resourceRoot())),
                 ModuleNode(":app", emptyList(), emptyList()),
             ))
             val f = File(real, "a/Screen.kt").canonicalFile
             assertTrue(g.contains(f))
             assertEquals(":lib", g.ownerOf(f))
-            assertEquals(listOf(real.canonicalFile), g.roots)
-            assertEquals(listOf(res.canonicalFile), g.resRoots)
+            assertEquals(listOf(real.sourceRoot()), g.roots)
+            assertEquals(listOf(res.resourceRoot()), g.resRoots)
             assertFalse(g.contains(File(tmp, "other/Screen.kt").canonicalFile))
         } finally { File(tmp, "link").delete(); tmp.deleteRecursively() }
     }

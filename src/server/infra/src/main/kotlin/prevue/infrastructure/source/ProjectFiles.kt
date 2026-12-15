@@ -15,12 +15,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import prevue.application.domain.model.SourceIndex
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.ObservedSource
+import prevue.application.domain.model.SourceFile
+import prevue.application.domain.model.ResourceFile
+import prevue.application.domain.model.ResourceId
+import prevue.application.domain.model.WatchRoot
+import prevue.application.domain.model.ModuleGraph
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.SourceFileRepository
 import prevue.application.lang.PrevueDispatchers
 
 internal class ProjectFiles(
-    private val repoRoot: File, roots: List<File>, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
+    private val repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
+    watchRoots: List<WatchRoot>,
 ) : SourceFileRepository {
     private sealed interface State {
         class Building(val pending: List<List<Change>>) : State
@@ -32,7 +40,8 @@ internal class ProjectFiles(
 
     private val state = MutableStateFlow<State>(State.Building(emptyList()))
     private val canonicalRoot = repoRoot.canonicalPath + "/"
-    override val sourceRoots: List<String> = roots.map { it.absolutePath }
+    private val watchedDirs = watchRoots.map { File(it.location) }
+    private val sourceRoots: List<String> = graph.roots.map { it.location }
 
     private suspend fun build() {
         runCatchingCancellable { withContext(dispatchers.io) { walk() } }
@@ -55,16 +64,52 @@ internal class ProjectFiles(
         return files
     }
 
-    override fun read(file: File): String? = try { file.readText() } catch (_: IOException) { null }
+    fun read(file: File): String? = try { file.readText() } catch (_: IOException) { null }
 
-    override fun modifiedAt(file: File): Long? = try {
+    override fun find(path: String): SourceId? = File(path).takeIf(::has)?.let { identify(it.path) }
+
+    override fun isPathTarget(target: String): Boolean = target.endsWith(".kt") || target.contains('/') || has(File(target))
+
+    override fun identify(path: String): SourceId = SourceId(File(path).canonicalPath)
+
+    override fun source(id: SourceId): SourceFile {
+        val file = File(id.location)
+        val watched = watchedDirs.any { file.isUnder(it) }
+        return SourceFile(
+            id, file.name, file.nameWithoutExtension, graph.ownerOf(file),
+            hosted = graph.contains(file) || watched,
+            kotlin = file.extension == "kt",
+            sourceSet = graph.sourceSetOf(file),
+            watched = watched,
+        )
+    }
+
+    override fun read(id: SourceId): String? = read(File(id.location))
+
+    override fun modifiedAt(id: SourceId): Long? = modifiedAt(File(id.location))
+
+    fun modifiedAt(file: File): Long? = try {
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).takeIf { it.isRegularFile }?.lastModifiedTime()?.toMillis()
     } catch (_: IOException) { null } catch (_: InvalidPathException) { null }
 
-    override fun valueFiles(resRoots: List<File>): List<File> =
-        ValueDirs.of(resRoots).flatMap { d -> d.listFiles { f -> f.isFile }.orEmpty().sortedBy { it.name } }
+    override fun resource(path: String, id: ResourceId?): ResourceFile? {
+        val file = File(path)
+        val folder = file.parentFile ?: return null
+        if (file.extension != "xml" || !folder.name.startsWith("values") || folder.parentFile?.name != "res") return null
+        return ResourceFile(id ?: ResourceId(file.canonicalPath), file.absolutePath, file.name)
+    }
 
-    override fun update(created: List<File>, deleted: List<File>): Boolean {
+    override fun read(resource: ResourceFile): String? = read(File(resource.path))
+
+    override fun modifiedAt(resource: ResourceFile): Long? = modifiedAt(File(resource.path))
+
+    override fun valueFiles(): List<ResourceFile> = ValueDirs.of(graph.resRoots.map { File(it.location) }).flatMap { dir ->
+        dir.listFiles { it.isFile }.orEmpty().sortedBy { it.name }.mapNotNull { resource(it.path) }
+    }
+
+    fun has(file: File): Boolean = modifiedAt(file) != null
+
+    override fun update(created: List<ObservedSource>, deleted: List<ObservedSource>): Boolean {
         val changes = observed(created + deleted)
         var changed = false
         state.update { s ->
@@ -78,8 +123,12 @@ internal class ProjectFiles(
         return changed
     }
 
-    private fun observed(files: List<File>): List<Change> =
-        files.mapNotNull { f -> rel(f)?.let { Change(f.name, it, f.isFile) } }.distinct()
+    private fun observed(files: List<ObservedSource>): List<Change> = files.mapNotNull { observation ->
+        val file = File(observation.path)
+        val there = file.isFile
+        val path = if (there) observation.id.location else file.absolutePath
+        rel(file, path)?.let { Change(observation.name, it, there) }
+    }.distinct()
 
     private fun Map<String, List<String>>.applied(observed: List<Change>): Map<String, List<String>>? {
         val changes = observed.filter { c -> (c.rel in get(c.name).orEmpty()) != c.there }
@@ -92,9 +141,10 @@ internal class ProjectFiles(
         return next
     }
 
-    private fun rel(f: File): String? {
+    private fun rel(f: File, path: String): String? {
         if (f.extension != "kt" && f.extension != "java") return null
-        val r = f.canonicalPath.takeIf { it.startsWith(canonicalRoot) }?.removePrefix(canonicalRoot) ?: return null
+        val prefix = listOf(canonicalRoot, repoRoot.absolutePath + "/").firstOrNull(path::startsWith) ?: return null
+        val r = path.removePrefix(prefix)
         return r.takeIf { r.split('/').dropLast(1).none { it in SKIP } }
     }
 
@@ -102,13 +152,15 @@ internal class ProjectFiles(
         SourceIndex(repoRoot.absolutePath, sourceRoots.map { it.removePrefix(repoRoot.absolutePath + "/") }, files)
     }
 
-    override suspend fun sourceFiles(): List<File> {
+    override suspend fun sourceFiles(): List<SourceFile> {
         val roots = sourceRoots.map { "$it/" }
         val done = state.first { it !is State.Building }
         if (done is State.Failed) throw done.cause
-        return (done as State.Ready).files.values.asSequence().flatten().filter { it.endsWith(".kt") }.map(::abs)
-            .filter { p -> roots.any { p.startsWith(it) } }.map(::File).toList()
+        return (done as State.Ready).files.values.asSequence().flatten().filter { it.endsWith(".kt") }.map { canonicalRoot + it }
+            .filter { p -> roots.any { p.startsWith(it) } }.map(::identify).distinct().map(::source).toList()
     }
+
+    override fun resolve(fileName: String) = FilePolicy.match(candidates(fileName), sourceRoots)
 
     override fun candidates(fileName: String): List<String> = ready()?.get(fileName).orEmpty().map(::abs)
 

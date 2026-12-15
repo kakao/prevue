@@ -20,6 +20,9 @@ import prevue.application.domain.model.GalleryShot
 import prevue.application.domain.model.KeptGallery
 import prevue.application.lang.PrevueDispatchers
 import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.RenderArtifact
+import prevue.application.domain.model.SourceId
+import prevue.infrastructure.render.artifact
 import prevue.infrastructure.json.Json
 
 public class FileGalleryShots(
@@ -34,8 +37,8 @@ public class FileGalleryShots(
     private val loaded = lazy { MutableStateFlow(load()) }
     private val entries: Map<String, Entry> get() = loaded.value.value
 
-    override suspend fun keep(file: File, sheets: Int, index: Int, out: RenderOutput): GalleryShot = withContext(dispatchers.io) {
-        val image = out.image?.takeIf { out.ok } ?: throw IOException("${out.preview.previewId} 그림이 없다")
+    override suspend fun keep(file: SourceId, sheets: Int, index: Int, out: RenderOutput): GalleryShot = withContext(dispatchers.io) {
+        val image = out.image?.takeIf { out.ok }?.let { File(it.absolutePath) } ?: throw IOException("${out.preview.previewId} 그림이 없다")
         val key = keyOf(file)
         lock.withLock {
             val dir = File(root, key).apply { mkdirs() }
@@ -44,18 +47,18 @@ public class FileGalleryShots(
             Files.move(tmp.toPath(), File(dir, "$index.png").toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             val shot = GalleryShot("$key-$index", index, out.preview.functionName, out.preview.paramLabel, w, h, clock.nowMs())
             val prev = sameShape(key, sheets)
-            record(key, dir, Entry(file.path, sheets, prev?.shots.orEmpty() + (index to shot), prev?.failedAt.orEmpty() - index))
+            record(key, dir, Entry(file.location, sheets, prev?.shots.orEmpty() + (index to shot), prev?.failedAt.orEmpty() - index))
             prune(key)
             shot
         }
     }
 
-    override suspend fun fail(file: File, sheets: Int, index: Int): Unit = withContext(dispatchers.io) {
+    override suspend fun fail(file: SourceId, sheets: Int, index: Int): Unit = withContext(dispatchers.io) {
         val key = keyOf(file)
         lock.withLock {
             val dir = File(root, key).apply { mkdirs() }
             val prev = sameShape(key, sheets)
-            record(key, dir, Entry(file.path, sheets, prev?.shots.orEmpty() - index, prev?.failedAt.orEmpty() + (index to clock.nowMs())))
+            record(key, dir, Entry(file.location, sheets, prev?.shots.orEmpty() - index, prev?.failedAt.orEmpty() + (index to clock.nowMs())))
         }
     }
 
@@ -65,20 +68,20 @@ public class FileGalleryShots(
         }
     }
 
-    override fun kept(file: File): KeptGallery? {
+    override fun kept(file: SourceId): KeptGallery? {
         val key = keyOf(file)
         val e = entries[key] ?: return null
         val shots = e.shots.values.filter { File(File(root, key), "${it.index}.png").isFile }.sortedBy { it.index }
         return KeptGallery(e.sheets, shots, e.failedAt)
     }
 
-    override fun image(id: String): File? {
+    override fun image(id: String): RenderArtifact? {
         val key = id.substringBeforeLast('-')
         val index = id.substringAfterLast('-').toIntOrNull() ?: return null
         if (entries[key]?.shots?.containsKey(index) != true) return null
         val dir = File(root, key)
         File(dir, META).setLastModified(clock.nowMs())
-        return File(dir, "$index.png").takeIf { it.isFile }
+        return File(dir, "$index.png").takeIf { it.isFile }?.artifact()
     }
 
     private fun sameShape(key: String, sheets: Int): Entry? = entries[key]?.takeIf { it.sheets == sheets }
@@ -156,8 +159,8 @@ public class FileGalleryShots(
         return Entry(m["path"] as String, (m["sheets"] as Number).toInt(), shots.associateBy { it.index }, failed)
     }
 
-    private fun keyOf(file: File): String =
-        MessageDigest.getInstance("SHA-1").digest(file.path.toByteArray()).take(KEY_BYTES).joinToString("") { "%02x".format(it) }
+    private fun keyOf(file: SourceId): String =
+        MessageDigest.getInstance("SHA-1").digest(file.location.toByteArray()).take(KEY_BYTES).joinToString("") { "%02x".format(it) }
 
     private companion object {
         private const val MAX_WIDTH: Int = 600

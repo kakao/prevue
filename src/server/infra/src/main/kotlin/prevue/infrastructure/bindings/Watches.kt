@@ -26,12 +26,12 @@ internal class Watches(
         fun of(config: InfraConfig, graph: ModuleGraph, spec: ClasspathSpec): Watches {
             val watching = config.watching
             val roots = if (!watching) emptyList() else
-                (graph.roots + config.extraWatch.filter { it.isDirectory }).map { it.canonicalFile }.distinct()
-            val valueDirs = if (!watching) emptyList() else ValueDirs.of(graph.resRoots)
+                (graph.roots.map { File(it.location) } + config.extraWatch.filter { it.isDirectory }.map { it.canonicalFile }).distinct()
+            val valueDirs = if (!watching) emptyList() else ValueDirs.of(graph.resRoots.map { File(it.location) })
             val rJars = spec.rClassJars.map { File(it) }
-            val ownOut = graph.nodes.flatMap { it.outputs }.filter { it !in rJars && it.exists() }
+            val ownOut = graph.nodes.flatMap { it.outputs }.map { File(it.location) }.filter { it !in rJars && it.exists() }
             val depOut = spec.projectClassPath.map { File(it) }.filter { it !in ownOut && it !in rJars && it.exists() }
-            val resDirs = graph.nodes.flatMap { it.resRoots }
+            val resDirs = graph.resRoots.map { File(it.location) }
                 .flatMap { r -> r.walkTopDown().filter { it.isDirectory } }
                 .filter { it.canonicalFile !in valueDirs }
             val assetDirs = ApkWithAssets.cmpRoots(spec.assetsDirs.map(::File)).flatMap { r -> r.walkTopDown().filter { it.isDirectory } }

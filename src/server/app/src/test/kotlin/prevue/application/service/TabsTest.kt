@@ -3,6 +3,7 @@ package prevue.application.service
 import app.cash.turbine.test
 import kotlinx.coroutines.flow.filterIsInstance
 import prevue.application.domain.model.Pointed
+import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.server.fake.observedSource
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 import prevue.application.domain.model.CardResult
@@ -42,10 +44,10 @@ class TabsTest {
         assertEquals(TabMove.OPENED, show(card).tab)
         assertEquals(listOf(screen.canonicalPath, card.canonicalPath), ws.now.tabs.map { it.key })
         assertEquals(card.canonicalPath, ws.now.activeTab)
-        assertEquals(card.canonicalFile, ws.now.board!!.file)
+        assertEquals(card.canonicalPath, ws.now.board!!.file.id.location)
 
         assertEquals(TabMove.SWITCHED, show(screen).tab)
-        assertEquals(screen.canonicalFile, ws.now.board!!.file)
+        assertEquals(screen.canonicalPath, ws.now.board!!.file.id.location)
         assertEquals(2, ws.now.tabs.size)
     }
 
@@ -53,11 +55,30 @@ class TabsTest {
         val screen = fx.file
         val roundabout = java.io.File(screen.parentFile, "../${screen.parentFile.name}/${screen.name}")
         show(roundabout)
-        assertEquals(screen.canonicalFile, ws.now.board!!.file)
+        assertEquals(screen.canonicalPath, ws.now.board!!.file.id.location)
         show(screen)
         assertEquals(listOf(screen.canonicalPath), ws.now.tabs.map { it.key })
         assertEquals(screen.canonicalPath, ws.now.activeTab)
-        assertEquals(screen.canonicalFile, ws.now.board!!.file)
+        assertEquals(screen.canonicalPath, ws.now.board!!.file.id.location)
+    }
+
+    @Test fun `심볼릭 링크와 원본은 같은 탭이며 원본이 다시 생기면 탭을 되살린다`() {
+        val screen = fx.file
+        val link = Files.createSymbolicLink(screen.resolveSibling("Alias.kt").toPath(), screen.toPath()).toFile()
+        show(link)
+        show(screen)
+        assertEquals(listOf(screen.canonicalPath), ws.now.tabs.map { it.key })
+
+        val text = screen.readText()
+        assertTrue(screen.delete())
+        runBlocking { uc.tabs.trackFiles(emptyList(), listOf(screen.observedSource().id)) }
+        assertEquals(Vacancy.DELETED, ws.now.activeTabOrNull()?.vacant)
+
+        screen.writeText(text)
+        runBlocking { uc.tabs.trackFiles(listOf(screen.observedSource().id), emptyList()) }
+        ws.awaitBoardFilled()
+        assertEquals(listOf(screen.canonicalPath), ws.now.tabs.map { it.key })
+        assertNull(ws.now.activeTabOrNull()?.vacant)
     }
 
     @Test fun `낡지 않은 탭을 되살릴 때는 파일을 읽지 않는다`() {
@@ -76,12 +97,12 @@ class TabsTest {
         val screen = fx.file
         show(screen)
         show(fx.previewFile("NewsCard"))
-        val shownAtRender = java.util.concurrent.CopyOnWriteArrayList<java.io.File?>()
-        fx.renderer.onShow = { shownAtRender += ws.now.board?.file }
+        val shownAtRender = java.util.concurrent.CopyOnWriteArrayList<String?>()
+        fx.renderer.onShow = { shownAtRender += ws.now.board?.file?.id?.location }
 
         show(screen)
         fx.renderer.onShow = null
-        assertEquals(listOf(screen.canonicalFile), shownAtRender, "화면을 옮기기 전에 그렸다")
+        assertEquals(listOf(screen.canonicalPath), shownAtRender, "화면을 옮기기 전에 그렸다")
         assertEquals(ws.now.board!!.focusCard.spec, ws.now.current)
     }
 
@@ -104,26 +125,26 @@ class TabsTest {
         show(screen); show(card)
         fx.renderer.shown.clear()
 
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }; ws.awaitBoardFilled()
+        runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }; ws.awaitBoardFilled()
         assertEquals(setOf("NewsCard0", "NewsCard1"), fx.renderer.shown.map { it.functionName }.toSet())
-        assertEquals(listOf(true, false), ws.now.tabViews(ws.graph).map { it.stale })
+        assertEquals(listOf(true, false), ws.now.tabViews().map { it.stale })
 
         screen.appendText("@Preview\nfun Card3() {}\n")
         fx.renderer.shown.clear()
         show(screen)
         assertEquals(4, ws.now.board!!.cards.size)
         assertEquals(setOf("Card0", "Card1", "Card2", "Card3"), fx.renderer.shown.map { it.functionName }.toSet())
-        assertEquals(listOf(false, false), ws.now.tabViews(ws.graph).map { it.stale })
+        assertEquals(listOf(false, false), ws.now.tabViews().map { it.stale })
     }
 
     @Test fun `기다림은 지금 보는 탭을 답한다`() {
         val screen = fx.file
         val card = fx.previewFile("NewsCard")
         show(card); show(screen)
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }
-        val r = runBlocking { uc.status.awaitRender(listOf(card), 2_000) }
+        runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
+        val r = runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) }
         assertTrue(r is WaitResult.BoardDone, "$r")
-        assertEquals(screen.canonicalFile, (r as WaitResult.BoardDone).file)
+        assertEquals(screen.canonicalPath, (r as WaitResult.BoardDone).file.id.location)
     }
 
     @Test fun `상한을 넘으면 가장 오래 안 본 탭을 닫는다`() {
@@ -144,14 +165,14 @@ class TabsTest {
 
         val r = runBlocking { uc.tabs.closeTab(a.path, "test") }
         assertEquals(b.canonicalPath, r.active)
-        assertEquals(b.canonicalFile, ws.now.board!!.file)
+        assertEquals(b.canonicalPath, ws.now.board!!.file.id.location)
         show(c)
         runBlocking { uc.tabs.closeTab(c.path, "test") }
         assertEquals(b.canonicalPath, ws.now.activeTab)
-        assertEquals(b.canonicalFile, ws.now.board!!.file)
+        assertEquals(b.canonicalPath, ws.now.board!!.file.id.location)
         show(c)
         runBlocking { uc.tabs.closeTab(b.path, "test") }
-        assertEquals(c.canonicalFile, ws.now.board!!.file)
+        assertEquals(c.canonicalPath, ws.now.board!!.file.id.location)
         runBlocking { uc.tabs.closeTab(c.path, "test") }
         assertNull(ws.now.board); assertNull(ws.now.current); assertNull(ws.now.activeTab)
     }
@@ -171,14 +192,14 @@ class TabsTest {
 
     @Test fun `파일과 함수로 열면 그 함수의 첫 카드에 선 보드로 연다 — 숨은 탭도 같고 한 장 진입은 아니다`() {
         show(fx.previewFile("B"))
-        runBlocking { uc.tabs.openFile(fx.file.path, "Card1", "test") }
+        runBlocking { uc.tabs.openFile(fx.file.observedSource().id, "Card1", "test") }
         ws.awaitBoardFilled()
         assertEquals(fx.file.canonicalPath, ws.now.activeTab)
         assertEquals(1, ws.now.board!!.focus)
         assertFalse(ws.now.interactive)
 
         show(fx.previewFile("C"))
-        runBlocking { uc.tabs.openFile(fx.file.path, "Card2", "test") }
+        runBlocking { uc.tabs.openFile(fx.file.observedSource().id, "Card2", "test") }
         ws.awaitBoardFilled()
         assertEquals(2, ws.now.board!!.focus)
     }
@@ -187,13 +208,13 @@ class TabsTest {
         show(fx.file)
         val epoch = ws.now.board!!.epoch
         fx.renderer.shown.clear()
-        assertNull(runBlocking { uc.tabs.openFile(fx.file.path, "Card2", "test") })
+        assertNull(runBlocking { uc.tabs.openFile(fx.file.observedSource().id, "Card2", "test") })
         assertEquals(epoch, ws.now.board!!.epoch)
         assertEquals(emptyList<Any>(), fx.renderer.shown.toList())
 
         runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(ws.now.interactive)
-        assertNull(runBlocking { uc.tabs.openFile(fx.file.path, null, "test") })
+        assertNull(runBlocking { uc.tabs.openFile(fx.file.observedSource().id, null, "test") })
         assertFalse(ws.now.interactive)
         assertEquals(epoch, ws.now.board!!.epoch)
     }
@@ -227,7 +248,7 @@ class TabsTest {
         val gone = ws.now.board!!.cards[2]
         show(fx.previewFile("B"))
         assertFalse(gone.spec.previewId in ws.now.keepIds())
-        (gone.result as CardResult.Drawn).shot.out.image!!.delete()
+        java.io.File((gone.result as CardResult.Drawn).shot.out.image!!.absolutePath).delete()
         fx.renderer.shown.clear()
 
         show(a)
@@ -243,7 +264,7 @@ class TabsTest {
 
         show(card)
         assertEquals(listOf(listOf(card.canonicalFile)), fx.compiler.compiled.toList())
-        assertEquals(listOf(true, false), ws.now.tabViews(ws.graph).map { it.stale })
+        assertEquals(listOf(true, false), ws.now.tabViews().map { it.stale })
 
         show(screen); show(card)
         assertEquals(1, fx.compiler.compiled.size, "같은 내용은 다시 컴파일하지 않는다")
@@ -263,7 +284,7 @@ class TabsTest {
     @Test fun `감시가 알린 새 파일은 산출물 시각을 몰라도 열 때 컴파일한다`() {
         show(fx.file)
         val card = fx.previewFile("NewsCard")
-        ws.noteCreated(listOf(card), emptyList())
+        ws.noteCreated(listOf(card.observedSource().id), emptyList())
         show(card)
         assertEquals(listOf(listOf(card.canonicalFile)), fx.compiler.compiled.toList())
         assertTrue(ws.now.newFiles.isEmpty())
@@ -273,7 +294,7 @@ class TabsTest {
         val screen = fx.file.apply { setLastModified(1_000_000) }
         val callee = java.io.File(fx.srcRoot, "demo/Callee.kt").apply { writeText("package demo\nval inset = 1\n"); setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
-        ws.noteCreated(listOf(callee), emptyList())
+        ws.noteCreated(listOf(callee.observedSource().id), emptyList())
 
         show(screen)
 
@@ -298,7 +319,7 @@ class TabsTest {
     @Test fun `Gradle이 따라잡은 새 파일만 남았으면 최신 파일은 컴파일 없이 연다`() {
         val screen = fx.file.apply { setLastModified(1_000_000) }
         val built = java.io.File(fx.srcRoot, "demo/Built.kt").apply { writeText("package demo\n"); setLastModified(1_500_000) }
-        ws.noteCreated(listOf(built), emptyList())
+        ws.noteCreated(listOf(built.observedSource().id), emptyList())
         fx.compiler.built = mapOf(":app" to 2_000_000L)
         show(screen)
         assertTrue(fx.compiler.compiled.isEmpty())
@@ -322,7 +343,7 @@ class TabsTest {
 
     @Test fun `새 파일은 옛 산출물에 클래스가 없어 데우지 않는다`() {
         val card = fx.previewFile("NewsCard")
-        ws.noteCreated(listOf(card), emptyList())
+        ws.noteCreated(listOf(card.observedSource().id), emptyList())
         show(card)
         assertTrue(fx.renderer.asides.isEmpty())
     }
@@ -330,7 +351,7 @@ class TabsTest {
     @Test fun `빌드 뒤에 바뀐 여는 파일은 옛 산출물에 클래스가 있어 컴파일하는 동안 데운다`() {
         val card = fx.previewFile("NewsCard").apply { setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
-        ws.noteCreated(listOf(card), emptyList())
+        ws.noteCreated(listOf(card.observedSource().id), emptyList())
         show(card)
         assertEquals(listOf(listOf(card.canonicalFile)), fx.compiler.compiled.toList())
         assertEquals(1, fx.renderer.asides.size)
@@ -341,7 +362,7 @@ class TabsTest {
         val card = fx.previewFile("NewsCard").apply { setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
         fx.compiler.unbuilt = setOf("demo.NewsCardKt")
-        ws.noteCreated(listOf(card), emptyList())
+        ws.noteCreated(listOf(card.observedSource().id), emptyList())
         show(card)
         assertTrue(fx.renderer.asides.isEmpty())
     }
@@ -355,7 +376,7 @@ class TabsTest {
 
         val opened = CompletableFuture.supplyAsync { show(screen) }
         org.junit.jupiter.api.assertThrows<java.util.concurrent.TimeoutException> { opened.get(300, TimeUnit.MILLISECONDS) }
-        ws.noteCreated(listOf(callee), emptyList())
+        ws.noteCreated(listOf(callee.observedSource().id), emptyList())
         noting.complete()
         opened.get(10, TimeUnit.SECONDS)
 
@@ -372,7 +393,7 @@ class TabsTest {
 
         val opened = CompletableFuture.supplyAsync { show(card) }
         org.junit.jupiter.api.assertThrows<java.util.concurrent.TimeoutException> { opened.get(300, TimeUnit.MILLISECONDS) }
-        ws.noteCreated(listOf(card), emptyList())
+        ws.noteCreated(listOf(card.observedSource().id), emptyList())
         noting.complete()
         opened.get(10, TimeUnit.SECONDS)
 
@@ -391,7 +412,7 @@ class TabsTest {
         show(fx.file)
         val card = fx.previewFile("NewsCard")
         val needed = fx.previewFile("Needed")
-        ws.noteCreated(listOf(card, needed), emptyList())
+        ws.noteCreated(listOf(card.observedSource().id, needed.observedSource().id), emptyList())
         fx.compiler.needs = setOf(needed.canonicalFile)
         fx.compiler.compiled.clear()
         show(card)
@@ -403,12 +424,13 @@ class TabsTest {
     @Test fun `열기 전 컴파일이 실패하면 기다림이 빈 그림 대신 컴파일 오류로 답한다`() {
         show(fx.file)
         val card = fx.previewFile("NewsCard")
-        ws.noteCreated(listOf(card), emptyList())
+        val link = Files.createSymbolicLink(card.resolveSibling("NewsAlias.kt").toPath(), card.toPath()).toFile()
+        ws.noteCreated(listOf(card.observedSource().id), emptyList())
         fx.compiler.ok = false
-        show(card)
-        val r = runBlocking { uc.status.awaitRender(listOf(card), 2_000) }
+        show(link)
+        val r = runBlocking { uc.status.awaitRender(listOf(link.path), 2_000) }
         assertTrue(r is WaitResult.CompileFailed, "$r")
-        assertEquals(setOf(card.canonicalPath), ws.now.newFiles, "남의 탓일 수 있는 실패면 다음 컴파일이 다시 싣는다")
+        assertEquals(setOf(card.observedSource().id), ws.now.newFiles, "남의 탓일 수 있는 실패면 다음 컴파일이 다시 싣는다")
 
         fx.compiler.ok = true
         show(card)
@@ -422,21 +444,21 @@ class TabsTest {
         runBlocking {
             ws.events.filterIsInstance<WorkspaceEvent.TabVacated>().test {
                 card.writeText("package demo\nfun NewsCard0() {}\n")
-                assertEquals(ReloadResult.NothingShown, uc.hotReload.applySave(listOf(card), "test"))
+                assertEquals(ReloadResult.NothingShown, uc.hotReload.applySave(listOf(card.path), "test"))
                 assertNull(ws.now.board)
-                assertEquals(Vacancy.NO_PREVIEWS, ws.now.tabViews(ws.graph).single().vacant)
+                assertEquals(Vacancy.NO_PREVIEWS, ws.now.tabViews().single().vacant)
                 assertTrue(fx.renderer.shown.isEmpty(), "옛 함수로 그리지 않는다")
                 awaitItem()
-                uc.hotReload.applySave(listOf(card), "test")
+                uc.hotReload.applySave(listOf(card.path), "test")
                 expectNoEvents()
             }
         }
 
         card.writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun NewsCard0() {}\n")
-        assertTrue(runBlocking { uc.hotReload.applySave(listOf(card), "test") } is ReloadResult.Rendered)
+        assertTrue(runBlocking { uc.hotReload.applySave(listOf(card.path), "test") } is ReloadResult.Rendered)
         ws.awaitBoardFilled()
         assertEquals(1, ws.now.board!!.cards.size)
-        assertNull(ws.now.tabViews(ws.graph).single().vacant)
+        assertNull(ws.now.tabViews().single().vacant)
     }
 
     @Test fun `지금 탭의 파일이 지워지면 빈 탭이고 다시 생기면 다시 연다`() {
@@ -444,27 +466,27 @@ class TabsTest {
         show(card)
         val text = card.readText()
         card.delete()
-        runBlocking { uc.tabs.trackFiles(emptyList(), listOf(card)) }
+        runBlocking { uc.tabs.trackFiles(emptyList(), listOf(card.observedSource().id)) }
         assertNull(ws.now.board)
-        assertEquals(Vacancy.DELETED, ws.now.tabViews(ws.graph).single().vacant)
+        assertEquals(Vacancy.DELETED, ws.now.tabViews().single().vacant)
         card.writeText(text)
-        runBlocking { uc.tabs.trackFiles(listOf(card), emptyList()) }
+        runBlocking { uc.tabs.trackFiles(listOf(card.observedSource().id), emptyList()) }
         ws.awaitBoardFilled()
         assertEquals(2, ws.now.board!!.cards.size)
-        assertNull(ws.now.tabViews(ws.graph).single().vacant)
+        assertNull(ws.now.tabViews().single().vacant)
     }
 
     @Test fun `숨은 탭의 파일이 지워진 뒤 옮기면 빈 탭이다`() {
         val screen = fx.file
         val card = fx.previewFile("NewsCard")
         show(screen); show(card)
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }; ws.awaitBoardFilled()
+        runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }; ws.awaitBoardFilled()
         screen.delete()
         val e = runCatching { runBlocking { uc.tabs.openPreview(screen.path, null, emptyMap(), "viewer") } }.exceptionOrNull()
         assertTrue(e is VacantTab, "빈 탭은 VacantTab 으로 답한다: $e")
         assertEquals(screen.canonicalPath, ws.now.activeTab)
         assertNull(ws.now.board); assertNull(ws.now.current)
-        assertEquals(Vacancy.DELETED, ws.now.tabViews(ws.graph).first { it.active }.vacant)
+        assertEquals(Vacancy.DELETED, ws.now.tabViews().first { it.active }.vacant)
         assertEquals(listOf(screen.canonicalPath, card.canonicalPath), ws.now.tabs.map { it.key })
     }
 
@@ -475,13 +497,13 @@ class TabsTest {
         screen.delete()
         runBlocking { uc.tabs.closeTab(card.path, "viewer") }
         assertEquals(screen.canonicalPath, ws.now.activeTab)
-        assertEquals(Vacancy.DELETED, ws.now.tabViews(ws.graph).single().vacant)
+        assertEquals(Vacancy.DELETED, ws.now.tabViews().single().vacant)
     }
     @Test fun `빈 탭을 되살리면 보던 카드로 가고 파일 없는 reload 도 되살린다`() {
         val card = fx.previewFile("NewsCard", n = 3)
         show(card, index = 2)
         card.writeText("package demo\nfun NewsCard0() {}\n")
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
         assertNull(ws.now.board)
         fx.previewFile("NewsCard", n = 3)
         assertTrue(runBlocking { uc.hotReload.applySave(emptyList(), "reload") } is ReloadResult.Rendered)
@@ -493,16 +515,16 @@ class TabsTest {
         val card = fx.previewFile("NewsCard")
         show(card)
         card.writeText("package demo\nfun NewsCard0() {}\n")
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }
-        val vacant = runCatching { runBlocking { uc.status.awaitRender(listOf(card), 2_000) } }.exceptionOrNull()
+        runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
+        val vacant = runCatching { runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) } }.exceptionOrNull()
         assertTrue(vacant is VacantTab, "빈 탭은 지난 그림이 아니라 그 까닭으로 답한다: $vacant")
 
         fx.compiler.ok = false
         card.writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun NewsCard0() { oops }\n")
-        assertEquals(ReloadResult.NothingShown, runBlocking { uc.hotReload.applySave(listOf(card), "test") })
+        assertEquals(ReloadResult.NothingShown, runBlocking { uc.hotReload.applySave(listOf(card.path), "test") })
         assertTrue("compile" in ws.now.stale)
         assertNull(ws.now.board)
-        val failed = runCatching { runBlocking { uc.status.awaitRender(listOf(card), 2_000) } }.exceptionOrNull()
+        val failed = runCatching { runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) } }.exceptionOrNull()
         assertTrue(failed != null && failed !is VacantTab, "컴파일 실패로 답한다: $failed")
     }
 
@@ -517,10 +539,10 @@ class TabsTest {
         assertTrue(fx.compiler.compiled.isEmpty(), "핫 컴파일로 보냈다: ${fx.compiler.compiled}")
         assertEquals(listOf(file.canonicalPath), ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.files)
         assertFalse(StaleReasons.COMPILE in ws.now.stale)
-        assertEquals(file.canonicalFile, ws.now.board!!.file)
+        assertEquals(file.canonicalPath, ws.now.board!!.file.id.location)
 
         file.writeText(file.readText().replace("expect fun platform(): String\n", ""))
-        runBlocking { uc.hotReload.applySave(listOf(java.io.File(fx.srcRoot.path + "/demo/../demo/Platform.kt")), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.srcRoot.path + "/demo/../demo/Platform.kt"), "test") }
         assertFalse(StaleReasons.EXPECT_ACTUAL in ws.now.stale, "열며 붙잡은 파일을 다른 경로 모양의 저장이 풀지 못했다")
     }
 
@@ -532,7 +554,7 @@ class TabsTest {
         }
         val callee = java.io.File(fx.srcRoot, "demo/Callee.kt").apply { writeText("package demo\nval inset = 1\n"); setLastModified(3_000_000) }
         fx.compiler.built = mapOf(":app" to 2_000_000L)
-        ws.noteCreated(listOf(callee), emptyList())
+        ws.noteCreated(listOf(callee.observedSource().id), emptyList())
         show(file)
         assertEquals(listOf(listOf(callee.canonicalFile)), fx.compiler.compiled.toList())
         assertFalse(StaleReasons.EXPECT_ACTUAL in ws.now.stale, "바뀌지 않은 파일을 Gradle 빌드 필요로 세웠다")
@@ -543,17 +565,17 @@ class TabsTest {
         val card = fx.previewFile("NewsCard")
         show(card)
         card.writeText("package demo\nfun NewsCard0() {}\n")
-        runBlocking { uc.hotReload.applySave(listOf(card), "test") }
-        assertEquals(Vacancy.NO_PREVIEWS, ws.now.tabViews(ws.graph).single().vacant)
+        runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
+        assertEquals(Vacancy.NO_PREVIEWS, ws.now.tabViews().single().vacant)
 
         card.writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\nactual fun platform(): String = \"android\"\n@Preview\nfun NewsCard0() {}\n")
         fx.compiler.compiled.clear()
-        val r = runBlocking { uc.hotReload.applySave(listOf(card), "test") }
+        val r = runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
         assertTrue(r is ReloadResult.Rendered, "$r")
         assertTrue(fx.compiler.compiled.isEmpty(), "핫 컴파일로 보냈다: ${fx.compiler.compiled}")
         assertEquals(listOf(card.absolutePath), ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.files)
         assertFalse(StaleReasons.COMPILE in ws.now.stale)
-        assertNull(ws.now.tabViews(ws.graph).single().vacant)
+        assertNull(ws.now.tabViews().single().vacant)
     }
 
     @Test fun `파라미터를 주고 탭을 열면 그 탭의 카드 전부에 적용되어 그려진다`() {

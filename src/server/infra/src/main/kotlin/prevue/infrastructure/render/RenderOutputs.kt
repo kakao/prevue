@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.rule.Thumbnails
+import java.io.File
 import prevue.application.lang.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
@@ -81,7 +81,7 @@ internal class RenderOutputs(
         val status = result.renderResult?.status?.toString() ?: "null"
         t = monotonic.nowNs()
         val treeJson = mapOf(
-            "fqn" to p.fqn, "previewId" to p.previewId, "params" to p.params, "file" to p.file?.absolutePath,
+            "fqn" to p.fqn, "previewId" to p.previewId, "params" to p.params, "file" to p.file?.location,
             "image" to png.absolutePath, "imageSize" to listOf(img.width, img.height),
             "renderResult" to status, "failure" to verdict.failure?.name, "message" to verdict.message?.text, "warnings" to verdict.warnings,
             "timings" to mapOf("taskMs" to timing.taskMs, "renderMs" to timing.renderMs, "freshLoader" to timing.freshLoader),
@@ -93,9 +93,10 @@ internal class RenderOutputs(
         val written = artifacts.write(p.previewId, copy, treeJson, !ok)
         val pixels = copy?.takeIf { ok }?.let { pixelHash(it.toBitmap().pixels) }
         return RenderOutput(
-            ok, p, png.takeIf { ok }, artifacts.treeFile(p.previewId), img.width, img.height, timing.taskMs, timing.renderMs,
+            ok, p, png.takeIf { ok }?.artifact(), artifacts.treeFile(p.previewId).artifact(), img.width, img.height, timing.taskMs, timing.renderMs,
             status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, written, ph.toMap(), pixels,
             reopensToResize = StickyScaffolds.among(nodes),
+            thumbnail = artifacts.thumbnail(p.previewId, img.width, ok),
         )
     }
 
@@ -145,15 +146,18 @@ internal class RenderOutputs(
         )
         val written = if (afterBuild) CompletableDeferred(emptyMap()) else artifacts.write(p.previewId, null, treeJson, failed = true)
         return RenderOutput(
-            false, p, null, artifacts.treeFile(p.previewId).takeUnless { afterBuild }, 0, 0, timing.taskMs, timing.renderMs,
+            false, p, null, artifacts.treeFile(p.previewId).takeUnless { afterBuild }?.artifact(), 0, 0, timing.taskMs, timing.renderMs,
             "FAILED", kind, message, timing.freshLoader, written = written,
         )
     }
 
     companion object {
-        fun discard(out: RenderOutput) = listOfNotNull(out.image, out.image?.let(Thumbnails::file), out.tree).forEach { it.delete() }
+        fun discard(out: RenderOutput) {
+            val png = out.image?.let { File(it.absolutePath) }
+            listOfNotNull(png, png?.thumbnailFile(), out.tree?.let { File(it.absolutePath) }).forEach { it.delete() }
+        }
 
-        fun lost(out: RenderOutput): Boolean = out.image?.isFile == false
+        fun lost(out: RenderOutput): Boolean = out.image?.let { File(it.absolutePath).isFile } == false
 
         fun pixelHash(pixels: IntArray): Long {
             var h = FNV_OFFSET

@@ -134,3 +134,5 @@ object PearlFixture {
 
     fun visibleCards(tree: File): List<ViewNode> = tree(tree).let { t -> t.cards.filter { NodeTarget.shown(it, t.live) } }
 }
+
+internal fun prevue.application.domain.model.RenderArtifact.asFile(): File = File(absolutePath)

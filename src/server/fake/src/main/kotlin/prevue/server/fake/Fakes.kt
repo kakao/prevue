@@ -1,5 +1,6 @@
 package prevue.server.fake
 
+import prevue.application.domain.model.ResourceFile
 import prevue.application.domain.model.LiveLook
 import prevue.application.domain.model.Verbatim
 import java.io.File
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import prevue.application.domain.rule.Thumbnails
 import prevue.application.domain.model.Bitmap
 import prevue.application.domain.model.BuildChange
 import prevue.application.domain.model.BuildNotice
@@ -25,7 +25,10 @@ import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.RenderArtifact
 import prevue.application.domain.model.SourceChange
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.SourceRoot
 import prevue.application.port.BuildWatcher
 import prevue.application.port.Compiler
 import prevue.application.port.PreviewRenderer
@@ -36,7 +39,8 @@ import prevue.application.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.application.lang.Clock
 
-class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSessionFactory {
+class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactory {
+    override val outputLocation: String get() = outDir.absolutePath
     val shown = CopyOnWriteArrayList<PreviewSpec>()
     val ownLoaderShown = CopyOnWriteArrayList<PreviewSpec>()
     @Volatile var showGate: CountDownLatch? = null
@@ -210,8 +214,8 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
         check(gate.await(5, TimeUnit.SECONDS)) { "awaitWritesHold가 안 풀렸다" }
     }
 
-    override fun discard(out: RenderOutput) = listOfNotNull(out.image, out.image?.let(Thumbnails::file), out.tree).forEach { it.delete() }
-    override fun lost(out: RenderOutput): Boolean = out.image?.isFile == false
+    override fun discard(out: RenderOutput) = listOfNotNull(out.image, out.thumbnail, out.tree).distinct().forEach { File(it.absolutePath).delete() }
+    override fun lost(out: RenderOutput): Boolean = out.image?.let { File(it.absolutePath).isFile } == false
 
     override val bootstrapMs = 0L
     override val loaderGen = 0
@@ -223,13 +227,16 @@ class FakePreviewRenderer(override val outDir: File) : PreviewRenderer, LiveSess
     @Volatile var pixels: (PreviewSpec) -> Long? = { it.previewId.hashCode().toLong() }
 
     private fun output(p: PreviewSpec) = RenderOutput(
-        ok = true, preview = p, image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }, tree = File(outDir, "${p.previewId}-0.viewinfo.json"),
+        ok = true, preview = p,
+        image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }.let { RenderArtifact(it.absolutePath, it.name) },
+        tree = File(outDir, "${p.previewId}-0.viewinfo.json").let { RenderArtifact(it.absolutePath, it.name) },
         width = 100, height = 100, taskMs = 1, renderMs = 1, status = "SUCCESS", failure = null, message = null, freshLoader = false,
         pixels = pixels(p), reopensToResize = reopensToResize,
     )
 }
 
-class FakeCompiler(override val overlayDir: File) : Compiler {
+class FakeCompiler(val overlayDir: File) : Compiler {
+    override val overlayLocation: String get() = overlayDir.absolutePath
     @Volatile var ok = true
     @Volatile var fails: (module: String, before: List<String>) -> Boolean = { _, _ -> false }
     val compiled = CopyOnWriteArrayList<List<File>>()
@@ -237,14 +244,17 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
     val cleared = CopyOnWriteArrayList<String>()
     @Volatile var overlay: Set<String> = emptySet()
     @Volatile var callers: List<File> = emptyList()
-    @Volatile var callerRoots: List<File> = emptyList()
+    @Volatile var callerRoots: List<SourceRoot> = emptyList()
     @Volatile var derived: Set<String> = emptySet()
     @Volatile var literals: (File) -> LiteralTable? = { null }
 
     @Volatile var broken: Set<File> = emptySet()
     @Volatile var needs: Set<File> = emptySet()
 
-    override suspend fun compile(module: String, files: List<File>): CompileResult {
+    override suspend fun compileSources(module: String, files: List<SourceId>): CompileResult =
+        compile(module, files.map { File(it.location) }).copy(sourceIds = files)
+
+    suspend fun compile(module: String, files: List<File>): CompileResult {
         val bad = files.filter { it in broken }
         val ok = ok && bad.isEmpty() && files.map { it.canonicalFile }.containsAll(needs) && !fails(module, passed.toList())
         compiled += files
@@ -256,10 +266,13 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
     }
     private val passed = CopyOnWriteArrayList<String>()
     override fun inOverlay(fqcn: String) = fqcn in overlay
-    override fun callersOf(member: String, exclude: List<File>, roots: List<File>): List<File> { callerRoots = roots; return callers }
+    override fun callersOf(member: String, exclude: List<SourceId>, roots: List<SourceRoot>): List<SourceId> {
+        callerRoots = roots
+        return callers.map { it.observedSource().id }
+    }
     override suspend fun clearOverlay(module: String) { cleared += module }
     @Volatile var kept: Map<String, Long> = emptyMap()
-    override suspend fun overlaid(path: String) = kept[path]
+    override suspend fun overlaid(file: SourceId) = kept[file.location]
     @Volatile var built: Map<String, Long> = emptyMap()
     override suspend fun builtAt(module: String) = built[module]
     @Volatile var unbuilt: Set<String> = emptySet()
@@ -269,17 +282,17 @@ class FakeCompiler(override val overlayDir: File) : Compiler {
 
 class FakeSourceWatcher : SourceWatcher {
     private val changes = MutableSharedFlow<SourceChange>()
-    private val hotFiles = MutableStateFlow<() -> List<File>> { emptyList() }
-    private val shownBy = MutableStateFlow<(File, Long) -> Boolean> { _, _ -> false }
-    val hot: () -> List<File> get() = hotFiles.value
-    val alreadyShown: (File, Long) -> Boolean get() = shownBy.value
-    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> {
+    private val hotFiles = MutableStateFlow<() -> List<SourceId>> { emptyList() }
+    private val shownBy = MutableStateFlow<(SourceId, Long) -> Boolean> { _, _ -> false }
+    val hot: () -> List<SourceId> get() = hotFiles.value
+    val alreadyShown: (SourceId, Long) -> Boolean get() = shownBy.value
+    override fun changes(hot: () -> List<SourceId>, alreadyShown: (SourceId, Long) -> Boolean): Flow<SourceChange> {
         hotFiles.value = hot; shownBy.value = alreadyShown; return changes
     }
     override val stats: Map<String, Any?> = mapOf("files" to 1)
-    fun fire(vararg files: File) = send(SourceChange(files.toList(), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
+    fun fire(vararg files: File) = send(SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     fun fireStructure(created: List<File> = emptyList(), deleted: List<File> = emptyList()) =
-        send(SourceChange(emptyList(), System.currentTimeMillis(), System.currentTimeMillis(), System.nanoTime(), created, deleted))
+        send(SourceChange(emptyList(), System.currentTimeMillis(), System.currentTimeMillis(), System.nanoTime(), created.map(File::observedSource), deleted.map(File::observedSource)))
     private fun send(change: SourceChange) = runBlocking {
         changes.subscriptionCount.first { it > 0 }
         changes.emit(change)
@@ -290,16 +303,16 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
     val over = HashMap<ResourceKey, String>()
     var putOk = true
     val puts = CopyOnWriteArrayList<Collection<ResourceKey>>()
-    override fun parse(file: File, text: String): List<ResourceEntry>? {
+    override fun parse(file: ResourceFile, text: String): List<ResourceEntry>? {
         if ("<resources" !in text || "</resources>" !in text) return null
-        val q = file.parentFile.name.removePrefix("values").removePrefix("-")
+        val q = File(file.path).parentFile.name.removePrefix("values").removePrefix("-")
         return Regex("""<(\w+) name="([^"]+)">([^<]*)</\1>""").findAll(text).map { ResourceEntry(ResourceKey(it.groupValues[1], it.groupValues[2], q), it.groupValues[3]) }.toList()
     }
     override fun lookup(key: ResourceKey): ResourceLookup {
         (over[key] ?: apk[key])?.let { return ResourceLookup.Value(it) }
         return if ((over.keys + apk.keys).any { it.type == key.type && it.name == key.name }) ResourceLookup.NoConfig else ResourceLookup.NoName
     }
-    override fun put(file: File, text: String, keys: Collection<ResourceKey>): Boolean {
+    override fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean {
         if (!putOk) return false
         val e = parse(file, text)!!.associate { it.key to it.value }
         keys.forEach { over[it] = e.getValue(it) }

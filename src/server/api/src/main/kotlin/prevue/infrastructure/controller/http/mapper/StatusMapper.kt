@@ -68,7 +68,7 @@ internal fun StaleReason.toJson(): Map<String, Any?> =
 internal fun Map<String, StaleReason>.staleJson(): Map<String, Any?> = mapValues { it.value.toJson() }
 
 internal fun Work.toJson(): Map<String, Any?> = when (this) {
-    is Work.Compiling -> mapOf("kind" to "compiling", "files" to files.map { it.path }, "by" to by)
+    is Work.Compiling -> mapOf("kind" to "compiling", "files" to files.map { it.id.location }, "by" to by)
     is Work.Rendering -> mapOf("kind" to "rendering", "preview" to preview.toJson(), "by" to by)
 }
 

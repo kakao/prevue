@@ -1,6 +1,5 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.service.thumbnail
 import prevue.infrastructure.controller.http.artifactUrl
 
 import prevue.application.domain.model.BoardView
@@ -9,7 +8,7 @@ import prevue.application.domain.model.CardView
 import prevue.application.domain.model.FailureKind
 
 internal fun BoardView.toJson(): Map<String, Any?> = mapOf(
-    "file" to file.absolutePath, "focus" to focus, "gen" to gen, "cards" to cards.map { it.toJson() },
+    "file" to file.id.location, "focus" to focus, "gen" to gen, "cards" to cards.map { it.toJson() },
 )
 
 internal fun CardView.toJson(): Map<String, Any?> = mapOf(

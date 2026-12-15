@@ -1,5 +1,7 @@
 package prevue.infrastructure.controller.http
 
+import prevue.application.domain.model.BuildOutput
+import prevue.server.fake.observedSource
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -69,7 +71,7 @@ class ContractTest {
         check("preview-files.pending", get("/preview-files.json"))
         check("previews.of.pending", post("/previews", mapOf("of" to "Badge")))
         runBlocking { uc.watchers.indexPreviewFiles() }
-        prevue.server.fake.awaitUntil("보드가 그린 앞 장이 갤러리 캐시에 남기") { uc.galleryShots.kept(File(f)) != null }
+        prevue.server.fake.awaitUntil("보드가 그린 앞 장이 갤러리 캐시에 남기") { uc.galleryShots.kept(File(f).observedSource().id) != null }
         check("preview-files", get("/preview-files.json"))
         check("previews.of", post("/previews", mapOf("of" to "lib.Badge")))
         val card = "/gallery/card?file=" + java.net.URLEncoder.encode(f, UTF_8)
@@ -159,7 +161,7 @@ class ContractTest {
         fx.compiler.ok = true
         post("/reload", mapOf("files" to listOf(f))); ws.awaitBoardFilled()
 
-        val built = prevue.application.domain.model.BuildChange(own = listOf(File(fx.root, "app/build/classes")), outputsExist = true)
+        val built = prevue.application.domain.model.BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         runBlocking { uc.externalBuilds.applyBuild(built, done = false) }
         check("wait.build-pending", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 50)))
         runBlocking { uc.externalBuilds.applyBuild(built, done = true) }

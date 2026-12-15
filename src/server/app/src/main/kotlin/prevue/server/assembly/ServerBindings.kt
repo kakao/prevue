@@ -1,6 +1,7 @@
 package prevue.server
 
 import java.io.File
+import prevue.application.domain.model.WatchRoot
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -36,7 +37,7 @@ internal object ServerBindings {
     fun clock(): Clock = SystemClocks.wall
 
     @Provides @SingleIn(AppScope::class)
-    fun workspace(module: ModuleInfo, graph: ModuleGraph, @WatchRoots roots: List<File>, clock: Clock, monotonic: MonotonicClock): Workspace =
+    fun workspace(module: ModuleInfo, graph: ModuleGraph, @WatchRoots roots: List<WatchRoot>, clock: Clock, monotonic: MonotonicClock): Workspace =
         Workspace(module, clock, graph, roots, InMemoryWorkspaceStore(), monotonic)
 
     @Provides

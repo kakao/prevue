@@ -1,6 +1,8 @@
 package prevue.infrastructure.bindings
 
 import java.io.File
+import prevue.application.domain.model.WatchRoot
+import prevue.infrastructure.source.watchRoot
 import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -20,13 +22,15 @@ public annotation class WatchRoots
 @BindingContainer
 public object SourceBindings {
     @Provides @SingleIn(AppScope::class)
-    internal fun sourceFiles(dumps: Dumps, graph: ModuleGraph, scope: CoroutineScope, dispatchers: PrevueDispatchers): SourceFileRepository =
-        ProjectFiles(dumps.target.repoRoot, graph.roots, dispatchers, scope)
+    internal fun sourceFiles(
+        dumps: Dumps, graph: ModuleGraph, scope: CoroutineScope, dispatchers: PrevueDispatchers, @WatchRoots roots: List<WatchRoot>,
+    ): SourceFileRepository = ProjectFiles(dumps.target.repoRoot, graph, dispatchers, scope, roots)
 
     @Provides @SingleIn(AppScope::class)
     internal fun watches(config: InfraConfig, graph: ModuleGraph, dumps: Dumps, log: InfraLog): Watches =
         Watches.of(config, graph, dumps.target).also { if (it.watching) it.report(graph, log::invoke) }
 
     @Provides @SingleIn(AppScope::class) @WatchRoots
-    internal fun watchRoots(watches: Watches): List<File> = watches.roots + watches.valueDirs
+    internal fun watchRoots(watches: Watches): List<WatchRoot> =
+        (watches.roots + watches.valueDirs).map(File::watchRoot).distinct()
 }

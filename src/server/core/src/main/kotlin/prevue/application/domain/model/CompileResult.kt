@@ -5,6 +5,7 @@ data class CompileResult(
     val module: String = "", val argsFrom: String? = null,
     val hint: Phrase? = null,
     val literals: List<LiteralTable> = emptyList(),
+    val sourceIds: List<SourceId> = emptyList(),
 ) {
     companion object {
         const val LITERALS = "LITERALS"

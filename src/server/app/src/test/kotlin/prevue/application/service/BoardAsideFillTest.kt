@@ -36,7 +36,7 @@ class BoardAsideFillTest {
 
     private fun TestGraph.focus(size: ScreenSize? = null) = runBlocking { boards.focus(0, by = "test", size = size) }
 
-    private fun TestGraph.save() = runBlocking { hotReload.applySave(listOf(fx.file), "test") }
+    private fun TestGraph.save() = runBlocking { hotReload.applySave(listOf(fx.file.path), "test") }
 
     private fun TestGraph.cardSpecs() = workspace.now.board!!.cards.map { it.spec }
 

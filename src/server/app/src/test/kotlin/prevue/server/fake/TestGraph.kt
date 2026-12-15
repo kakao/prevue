@@ -135,8 +135,8 @@ internal class TestPorts(
     @Provides fun compiler(): Compiler = compiler
     @Provides fun previews(): PreviewRepository = previews
     @Provides @SingleIn(AppScope::class)
-    fun sourceFiles(graph: ModuleGraph, dispatchers: PrevueDispatchers, scope: CoroutineScope): SourceFileRepository =
-        ProjectFiles(repoRoot, graph.roots, dispatchers, scope)
+    fun sourceFiles(graph: ModuleGraph, dispatchers: PrevueDispatchers, scope: CoroutineScope, workspace: Workspace): SourceFileRepository =
+        ProjectFiles(repoRoot, graph, dispatchers, scope, workspace.watchRoots)
     @Provides fun resources(): ResourceValues? = resources
     @Provides fun sources(): SourceWatcher? = sources
     @Provides fun builds(): BuildWatcher? = builds

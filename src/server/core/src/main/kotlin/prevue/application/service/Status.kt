@@ -24,7 +24,6 @@ import prevue.application.domain.model.WaitResult
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.rule.AwaitPolicy
-import prevue.application.domain.rule.FilePolicy
 import prevue.application.domain.rule.SessionResize
 import prevue.application.domain.rule.StaleReasons
 import prevue.application.domain.rule.buildPending
@@ -33,7 +32,11 @@ import prevue.application.port.MemoryMeter
 import prevue.application.port.PreviewRenderer
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
-import java.io.File
+import prevue.application.domain.model.ReloadResult
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.SourceFile
+import prevue.application.domain.model.ResourceId
+import prevue.application.domain.model.WatchedId
 import prevue.application.domain.model.Status as StatusView
 
 @SingleIn(AppScope::class)
@@ -54,11 +57,11 @@ class Status @Inject internal constructor(
             module = shownModule(s),
             preview = s.current, shownBy = s.shownBy, shownAt = s.shownAt,
             board = s.board?.view(), interactive = s.interactive, reloadPending = ws.reloadPending,
-            selection = s.selection, tabs = s.tabViews(ws.graph), renderModules = s.renderModules.toList(), stale = s.stale, last = s.lastResult,
+            selection = s.selection, tabs = s.tabViews(), renderModules = s.renderModules.toList(), stale = s.stale, last = s.lastResult,
             engine = EngineStats(
                 compilerWarm = compiler.warm, bootstrapMs = engine.bootstrapMs,
                 loaderGen = engine.loaderGen, tasksOnLoader = engine.tasksOnLoader,
-                overlay = compiler.overlayDir.absolutePath, out = engine.outDir.absolutePath,
+                overlay = compiler.overlayLocation, out = engine.outputLocation,
                 outBytes = engine.outBytes, outMaxBytes = engine.outMaxBytes, touchModeError = engine.touchModeError,
                 heapUsedMb = (rt.totalMemory() - rt.freeMemory()) / 1024 / 1024, heapMaxMb = rt.maxMemory() / 1024 / 1024,
                 rssMb = memory.rssMb(),
@@ -86,13 +89,13 @@ class Status @Inject internal constructor(
 
     fun lastRenderNs(): Long = ws.now.lastRenderNs
 
-    fun hosts(f: File): Boolean = ws.hosts(f)
+    fun source(path: String): SourceFile = sourceFiles.source(sourceFiles.identify(path))
 
     fun observe(): Flow<WorkspaceEvent> = ws.events
 
     fun observeChanges(): Flow<Unit> = ws.state.drop(1).map { }
 
-    fun listPreviews(file: File): List<PreviewSpec> = previews.inFile(file)
+    fun listPreviews(file: SourceId): List<PreviewSpec> = previews.inFile(file)
 
     fun readPreviewFiles(): List<PreviewFile>? = catalog.list()
 
@@ -102,36 +105,42 @@ class Status @Inject internal constructor(
 
     fun readSourceIndex(): SourceIndex? = sourceFiles.index()
 
-    fun resolveFile(fileName: String): FileMatch = FilePolicy.match(sourceFiles.candidates(fileName), sourceFiles.sourceRoots)
+    fun resolveFile(fileName: String): FileMatch = sourceFiles.resolve(fileName)
 
-    suspend fun awaitRender(files: List<File>, timeoutMs: Long): WaitResult {
+    suspend fun awaitRender(files: List<String>, timeoutMs: Long): WaitResult {
         val t0 = ws.nowMs()
         val started = ws.monotonic.nowNs()
         val want = targets(files)
-        val mtimes = want.associate { it.path to (sourceFiles.modifiedAt(it) ?: 0L) }
+        val wantedSources = want.mapTo(mutableSetOf()) { it.first.id }
+        val mtimes = want.associate { (file, resource) ->
+            val key: WatchedId = resource ?: file.id
+            key to (sourceFiles.modifiedAt(file.id) ?: 0L)
+        }
         fun waited() = ws.monotonic.elapsedMs(started)
         fun left() = timeoutMs - waited()
         fun compiled(s: WorkspaceState) = mtimes.all { (p, m) -> AwaitPolicy.compiled(m, s.compiledMtime[p], s.openedAtMs, t0) }
 
-        if (withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { compiled(it) || failed(it, want) } } == null)
+        if (withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { compiled(it) || failed(it, wantedSources) } } == null)
             return timedOut(timeoutMs, waited(), "컴파일이 이 저장을 읽지 않았다 — 저장이 감시에 안 잡혔으면 reload 한다", includeBoard = false)
-        failedOrVacant(want, waited())?.let { return it }
-        val s = withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { answered(it) || failed(it, want) } }
+        failedOrVacant(wantedSources, waited())?.let { return it }
+        val s = withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { answered(it) || failed(it, wantedSources) } }
             ?: return timedOut(timeoutMs, waited(), "보드를 다 그리지 못했다")
-        failedOrVacant(want, waited())?.let { return it }
+        failedOrVacant(wantedSources, waited())?.let { return it }
         return drawn(s, waited())
     }
 
     private fun shownModule(s: WorkspaceState): ModuleInfo {
-        val file = s.board?.file ?: s.current?.file ?: return ws.module
-        val m = ws.graph.ownerOf(file)
+        val file = s.board?.file ?: s.current?.file?.let(sourceFiles::source) ?: return ws.module
+        val m = file.module
         val owner = if (m == ws.module.module) ws.module else ws.module.copy(module = m, kotlinModule = ws.graph.node(m)?.kotlinModule ?: "")
-        return owner.copy(sourceSet = ws.graph.sourceSetOf(file))
+        return owner.copy(sourceSet = file.sourceSet)
     }
 
-    private fun failed(s: WorkspaceState, want: List<File>) = s.lastCompileFailure?.let {
-        AwaitPolicy.failureApplies(it.compile.files, want, s.lastCompileFailureAtMs, s.openedAtMs)
-    } == true
+    private fun failed(s: WorkspaceState, want: Set<SourceId>) =
+        s.lastCompileFailure?.let { failureApplies(s, it, want) } == true
+
+    private fun failureApplies(s: WorkspaceState, failure: ReloadResult.CompileFailed, want: Set<SourceId>) =
+        AwaitPolicy.failureApplies(failure.sources, want, s.lastCompileFailureAtMs, s.openedAtMs)
 
     private fun answered(s: WorkspaceState) = !s.buildPending && s.board.let { b ->
         b == null || AwaitPolicy.boardAnswered(b.cards.all { it.fresh(b.gen) }, s.interactive)
@@ -144,24 +153,31 @@ class Status @Inject internal constructor(
         WaitResult.TimedOut(message, waited, s.stale, s.board?.view()?.takeIf { includeBoard || s.buildPending })
     }
 
-    private fun targets(files: List<File>): List<File> {
-        val want = files.ifEmpty { ws.now.let { s -> listOfNotNull(s.board?.file ?: s.current?.file ?: s.activeTabOrNull()?.file) } }.map { it.canonicalFile }
+    private fun targets(files: List<String>): List<Pair<SourceFile, ResourceId?>> {
+        val ids = files.map { path ->
+            val resource = sourceFiles.resource(path)
+            if (resource == null) sourceFiles.identify(path) to null else SourceId(resource.id.location) to resource.id
+        }.ifEmpty {
+            val s = ws.now
+            listOfNotNull(s.board?.file?.id ?: s.current?.file ?: s.activeTabOrNull()?.file?.id).map { it to null }
+        }
+        val want = ids.map { (source, resource) -> sourceFiles.source(source) to resource }
         require(want.isNotEmpty()) { "기다릴 파일이 없다 — 파일 경로로 show 한다" }
-        want.firstOrNull { !sourceFiles.has(it) }?.let { throw IllegalArgumentException("파일이 없다: $it") }
+        want.firstOrNull { sourceFiles.modifiedAt(it.first.id) == null }?.let { throw IllegalArgumentException("파일이 없다: ${it.first.id.location}") }
         require(ws.watchRoots.isNotEmpty()) { "파일 감시가 꺼져 있다(--no-watch) — reload 로 다시 그린다" }
-        val outside = AwaitPolicy.outside(want, ws.watchRoots)
+        val outside = want.filterNot { it.first.watched }
         require(outside.isEmpty()) {
             "이 서버가 감시하지 않는 파일이다 — 이 서버가 그리는 모듈 밖이다(그 파일로 prevue show 하면 그 앱의 서버를 찾거나 새로 띄운다): " +
-                outside.joinToString { it.name }
+                outside.joinToString { it.first.name }
         }
         return want
     }
 
-    private fun failedOrVacant(want: List<File>, waited: Long): WaitResult? {
+    private fun failedOrVacant(want: Set<SourceId>, waited: Long): WaitResult? {
         val s = ws.now
-        s.lastCompileFailure?.takeIf { AwaitPolicy.failureApplies(it.compile.files, want, s.lastCompileFailureAtMs, s.openedAtMs) }
+        s.lastCompileFailure?.takeIf { failureApplies(s, it, want) }
             ?.let { return WaitResult.CompileFailed(it, waited, s.stale) }
-        s.activeTabOrNull()?.takeIf { it.vacant != null && s.board == null && it.file.canonicalFile in want }?.let { t ->
+        s.activeTabOrNull()?.takeIf { it.vacant != null && s.board == null && it.file.id in want }?.let { t ->
             s.stale[StaleReasons.COMPILE]?.let { error("${it.what.text} — ${it.message?.text.orEmpty()}") }
             throw VacantTab(t)
         }

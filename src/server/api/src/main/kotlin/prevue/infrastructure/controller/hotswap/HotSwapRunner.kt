@@ -30,16 +30,23 @@ internal class HotSwapRunner(
         scope.launch {
             noted?.join()
             watchers.observeSourceChanges().collect { change ->
-                if (change.files.isNotEmpty()) guarded("watch") { line(change, hotReload.applySave(change.files, "watch", change)) }
+                if (change.files.isNotEmpty()) guarded("watch") {
+                    line(change, hotReload.applyWatchedSources(change))
+                }
                 guarded("preview-files") { watchers.indexPreviewFiles(change); null }
-                if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files") { tabs.trackFiles(change.created, change.deleted); null }
+                if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files") {
+                    tabs.trackFiles(change.created.map { it.id }, change.deleted.map { it.id })
+                    null
+                }
             }
         }
         scope.launch { watchers.observeBuildChanges().collect { n -> guarded("stale-watch") { line(n, externalBuilds.applyBuild(n.change, n.done)) } } }
         scope.launch {
             watchers.observeResourceChanges().collect { change ->
                 val files = change.files + change.created + change.deleted
-                if (files.isNotEmpty()) guarded("values-watch") { line(change, hotReload.applySave(files, "watch", change), files) }
+                if (files.isNotEmpty()) guarded("values-watch") {
+                    line(change, hotReload.applyWatchedResources(change), files)
+                }
             }
         }
     }

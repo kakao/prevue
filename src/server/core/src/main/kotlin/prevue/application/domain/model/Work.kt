@@ -1,10 +1,9 @@
 package prevue.application.domain.model
 
-import java.io.File
 sealed interface Work {
     val by: String
 
-    data class Compiling(val files: List<File>, override val by: String) : Work
+    data class Compiling(val files: List<SourceFile>, override val by: String) : Work
     data class Rendering(val preview: PreviewSpec, override val by: String) : Work
 }
 

@@ -48,7 +48,7 @@ class EngineAccessRuleTest {
 
 object EngineRule {
     private val port = Regex("""\b(PreviewRenderer|LiveSessionFactory)\b""")
-    private val observed = setOf("bootstrapMs", "loaderGen", "tasksOnLoader", "outDir", "outBytes", "outMaxBytes", "touchModeError")
+    private val observed = setOf("bootstrapMs", "loaderGen", "tasksOnLoader", "outputLocation", "outBytes", "outMaxBytes", "touchModeError")
     private val outside = mapOf(
         "application/service/Status.kt" to (Regex("""\bengine\.(\w+)""") to observed),
         "assembly/StartServer.kt" to (Regex("""\brenderer\.(\w+)""") to setOf("protect")),

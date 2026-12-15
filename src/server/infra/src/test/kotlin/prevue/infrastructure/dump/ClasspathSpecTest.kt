@@ -1,5 +1,9 @@
 package prevue.infrastructure.dump
 
+import prevue.application.domain.model.BuildOutput
+import prevue.infrastructure.source.contains
+import prevue.infrastructure.source.ownerOf
+import prevue.infrastructure.source.sourceRoot
 import java.io.File
 import java.nio.file.Files
 import org.junit.jupiter.api.AfterEach
@@ -204,8 +208,8 @@ class ClasspathSpecTest {
     @Test fun `감시 그래프는 의존 먼저이고 렌더 모듈이 마지막이다`() {
         val g = WatchGraph.of(home, app)
         assertEquals(listOf(":core:designsystem", ":core:ui", ":feature:foryou"), g.nodes.map { it.path })
-        assertEquals(listOf(File(libClasses)), g.nodes.last().outputs)
-        assertEquals(listOf(":core:designsystem"), g.builtBy(listOf(File(dsJar))))
+        assertEquals(listOf(BuildOutput(libClasses)), g.nodes.last().outputs)
+        assertEquals(listOf(":core:designsystem"), g.builtBy(listOf(BuildOutput(dsJar))))
     }
 
     @Test fun `앱 렌더러의 감시 그래프는 앱이 담은 모듈 전부와 앱이다`() {
@@ -213,7 +217,7 @@ class ClasspathSpecTest {
         val g = WatchGraph.ofApp(home, app)
         assertEquals(listOf(":core:designsystem", ":feature:foryou", ":app"), g.nodes.map { it.path })
         assertEquals(":feature:foryou", g.home)
-        assertEquals(listOf(File(appClasses)), g.node(":app")!!.outputs)
+        assertEquals(listOf(BuildOutput(appClasses)), g.node(":app")!!.outputs)
     }
 
     @Test fun `KMP 모듈은 덤프가 적은 Android 컴파일의 소스 세트를 감시한다`() {
@@ -229,7 +233,7 @@ class ClasspathSpecTest {
         }
         val kmpApp = ClasspathSpec.load(json)
         val g = WatchGraph.ofApp(kmpApp, kmpApp)
-        assertEquals(listOf(android, common), g.node(":shared")!!.sourceRoots)
+        assertEquals(listOf(android.sourceRoot(), common.sourceRoot()), g.node(":shared")!!.sourceRoots)
         val (r, _) = ClasspathSpec.forRender(kmpApp.dependency(":shared"), kmpApp, overlay)
         assertEquals(kmpApp.kmpSourceRoots, r.kmpSourceRoots)
     }

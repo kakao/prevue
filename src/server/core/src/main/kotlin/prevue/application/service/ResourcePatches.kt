@@ -1,12 +1,13 @@
 package prevue.application.service
 
+import prevue.application.domain.model.ResourceFile
+import prevue.application.domain.model.ResourceId
+import prevue.application.domain.model.WatchedId
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.phrase
-import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -22,27 +23,26 @@ import prevue.application.domain.rule.ResourcePolicy
 class ResourcePatches(
     private val values: ResourceValues?,
     private val sources: SourceFileRepository,
-    private val graph: ModuleGraph,
     private val clock: MonotonicClock,
 ) {
-    private val known = MutableStateFlow(emptyMap<String, String>())
+    private val known = MutableStateFlow(emptyMap<ResourceId, String>())
 
-    data class Outcome(val patched: Int, val stale: Phrase?, val compile: CompileResult?) {
+    data class Outcome(val patched: Int, val stale: Phrase?, val compile: CompileResult?, val lines: Int?) {
         val same: Boolean get() = patched == 0 && stale == null
     }
 
     fun rememberValues(): Int {
-        val files = sources.valueFiles(graph.resRoots).filter(::isValues)
-        val read = files.mapNotNull { f -> sources.read(f)?.let { f.canonicalPath to it } }
+        val files = sources.valueFiles()
+        val read = files.mapNotNull { f -> sources.read(f)?.let { f.id to it } }
         known.update { it + read }
         return files.size
     }
 
-    suspend fun apply(files: List<File>): Outcome {
+    suspend fun apply(files: List<ResourceFile>): Outcome {
         val t = clock.nowNs()
         val batch = Batch(values?.takeIf { it.ready() })
         for (f in files) {
-            val old = known.value[f.canonicalPath]
+            val old = known.value[f.id]
             val text = read(f)
             if (text != old) batch.judge(f, old, text)
         }
@@ -50,16 +50,16 @@ class ResourcePatches(
         batch.commit()
         val compile = if (n == 0) null else CompileResult(true, CompileResult.RESOURCES, "리소스 값 ${n}개를 Gradle 없이 바꿨다",
             clock.elapsedMs(t), batch.patchedPaths())
-        return Outcome(n, batch.stale, compile)
+        return Outcome(n, batch.stale, compile, batch.lines())
     }
 
     private inner class Batch(private val values: ResourceValues?) {
         private val puts = ArrayList<Put>()
-        private val settled = HashMap<String, String?>()
+        private val settled = HashMap<ResourceId, String?>()
         var stale: Phrase? = null
             private set
 
-        fun judge(f: File, old: String?, text: String?) {
+        fun judge(f: ResourceFile, old: String?, text: String?) {
             val v = values
             when {
                 v == null -> settle(f, text, phrase("resource.noLayer"))
@@ -69,19 +69,19 @@ class ResourcePatches(
             }
         }
 
-        private fun plan(v: ResourceValues, f: File, old: String, text: String) {
+        private fun plan(v: ResourceValues, f: ResourceFile, old: String, text: String) {
             val after = v.parse(f, text) ?: return markStale(f, phrase("resource.unreadable"))
             val before = v.parse(f, old) ?: return settle(f, text, phrase("resource.unreadableBefore"))
             val p = ResourcePolicy.plan(before, after, v::lookup)
             p.stale?.let { markStale(f, it) }
-            if (p.patch.isEmpty()) settled[f.canonicalPath] = text else puts += Put(f, text, p.patch)
+            if (p.patch.isEmpty()) settled[f.id] = text else puts += Put(f, text, p.patch)
         }
 
         fun put(): Int {
             val v = values ?: return 0
             var n = 0
             for (p in puts) {
-                if (v.put(p.file, p.text, p.keys)) { n += p.keys.size; settled[p.file.canonicalPath] = p.text }
+                if (v.put(p.file, p.text, p.keys)) { n += p.keys.size; settled[p.file.id] = p.text }
                 else markStale(p.file, phrase("resource.putFailed"))
             }
             return n
@@ -91,17 +91,19 @@ class ResourcePatches(
             now - settled.filterValues { it == null }.keys + settled.mapNotNull { (k, v) -> v?.let { k to it } }
         }
 
-        fun patchedPaths(): List<String> = puts.map { it.file.absolutePath }
+        fun patchedPaths(): List<String> = puts.map { it.file.path }
 
-        private fun settle(f: File, text: String?, why: Phrase) {
+        fun lines(): Int? = puts.maxOfOrNull { Lines.count(it.text) }
+
+        private fun settle(f: ResourceFile, text: String?, why: Phrase) {
             markStale(f, why)
-            settled[f.canonicalPath] = text
+            settled[f.id] = text
         }
 
-        private fun markStale(f: File, why: Phrase) { if (stale == null) stale = phrase("resource.inFile", "file" to f.name, "why" to why) }
+        private fun markStale(f: ResourceFile, why: Phrase) { if (stale == null) stale = phrase("resource.inFile", "file" to f.name, "why" to why) }
     }
 
-    private suspend fun read(f: File): String? {
+    private suspend fun read(f: ResourceFile): String? {
         val until = clock.nowMs() + SETTLE_MS
         while (true) {
             val text = sources.read(f)
@@ -110,11 +112,13 @@ class ResourcePatches(
         }
     }
 
-    private class Put(val file: File, val text: String, val keys: List<ResourceKey>)
+    private class Put(val file: ResourceFile, val text: String, val keys: List<ResourceKey>)
 
-    companion object {
-        private const val SETTLE_MS = 500L
+    fun resource(path: String, id: ResourceId? = null): ResourceFile? = sources.resource(path, id)
 
-        fun isValues(f: File): Boolean = f.extension == "xml" && f.parentFile?.name?.startsWith("values") == true && f.parentFile?.parentFile?.name == "res"
+    fun seen(files: List<ResourceFile>): Map<WatchedId, Long> = files.associate { it.id to (sources.modifiedAt(it) ?: 0L) }
+
+    private companion object {
+        const val SETTLE_MS = 500L
     }
 }

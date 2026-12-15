@@ -156,7 +156,7 @@ public class CliEndpoint @Inject internal constructor(
             return
         }
         val f = File(requireNotNull(b.string("file")) { "file 또는 of가 필요하다" })
-        ex.json(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(f).map { it.toJson() }))
+        ex.json(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.source(f.path).id).map { it.toJson() }))
     }
 
     private suspend fun renderNow(ex: HttpExchange) {
@@ -173,14 +173,14 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun reload(ex: HttpExchange) {
         val b = ex.body()
-        val r = hotReload.applySave(b.strings("files").map { File(it) }, b.string("by") ?: "http")
+        val r = hotReload.applySave(b.strings("files"), b.string("by") ?: "http")
         ex.json(okOr422(r.ok), r.toJson())
     }
 
     private suspend fun await(ex: HttpExchange) {
         val b = ex.body()
-        val r = status.awaitRender(b.strings("files").map { File(it) }, (b["timeoutMs"] as? Number)?.toLong() ?: 30_000)
-        ex.json(okOr422(r.ok), r.toJson() + mapOf("tab" to status.activeTab()?.file?.absolutePath))
+        val r = status.awaitRender(b.strings("files"), (b["timeoutMs"] as? Number)?.toLong() ?: 30_000)
+        ex.json(okOr422(r.ok), r.toJson() + mapOf("tab" to status.activeTab()?.file?.id?.location))
     }
 
     private suspend fun touch(ex: HttpExchange) {

@@ -32,7 +32,7 @@ class WorkspaceSnapshotTest {
             }
         }
         val saver = thread {
-            runBlocking { repeat(ROUNDS) { uc.hotReload.applySave(listOf(if (it % 2 == 0) screen else card), "test") } }
+            runBlocking { repeat(ROUNDS) { uc.hotReload.applySave(listOf((if (it % 2 == 0) screen else card).path), "test") } }
         }
         runBlocking {
             repeat(ROUNDS) { uc.tabs.openPreview((if (it % 2 == 0) screen else card).path, null, emptyMap(), "test") }
@@ -68,9 +68,9 @@ class WorkspaceSnapshotTest {
     private fun torn(s: Status): String? {
         val tab = s.tabs.firstOrNull { it.active }
         if (tab == null) return s.board?.let { "board=${it.file.name} active=없음" }
-        val active = tab.file?.canonicalFile ?: return null
-        s.board?.file?.canonicalFile?.takeIf { it != active }?.let { return "board=${it.name} active=${active.name}" }
-        s.preview?.file?.canonicalFile?.takeIf { it != active }?.let { return "preview=${it.name} active=${active.name}" }
+        val active = tab.file
+        s.board?.file?.takeIf { it.id != active.id }?.let { return "board=${it.name} active=${active.name}" }
+        s.preview?.file?.takeIf { it != active.id }?.let { return "preview=${it.location} active=${active.name}" }
         return null
     }
 

@@ -160,7 +160,7 @@ class QuietFillPosturesTest {
         val round = uc.workspace.now.postures!!.round
         val gate = CountDownLatch(1)
         fx.renderer.asideGate = gate
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "test") }
         try {
             assertTrue(uc.workspace.now.postures!!.round > round)
             assertEquals(emptyMap<ScreenSize, String>(), uc.drawn(), "저장 직후에 옛 그림이 실렸다")
@@ -240,7 +240,7 @@ class QuietFillPosturesTest {
         uc.pick(fold8)
         uc.awaitDrawn(fold)
         fx.renderer.exceptions += "렌더 예외"
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "test") }
         assertEquals(null, uc.workspace.now.postures)
         assertEquals(emptyMap<ScreenSize, String>(), uc.drawn())
         assertEquals(fold, postureAsides().size)

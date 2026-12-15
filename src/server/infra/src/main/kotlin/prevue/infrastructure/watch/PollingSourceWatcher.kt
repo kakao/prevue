@@ -13,9 +13,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import prevue.application.domain.model.isUnder
+import prevue.infrastructure.source.isUnder
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.SourceChange
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.ObservedSource
 import prevue.application.port.SourceWatcher
 import prevue.application.lang.PrevueDispatchers
 
@@ -39,21 +41,22 @@ internal class PollingSourceWatcher(
     private val _stats = MutableStateFlow<Map<String, Any?>>(emptyMap())
     override val stats: Map<String, Any?> get() = _stats.value
 
-    override fun changes(hot: () -> List<File>, alreadyShown: (File, Long) -> Boolean): Flow<SourceChange> =
+    override fun changes(hot: () -> List<SourceId>, alreadyShown: (SourceId, Long) -> Boolean): Flow<SourceChange> =
         flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
 
     private class Batch {
         val changed = LinkedHashSet<File>()
         val created = LinkedHashSet<File>()
-        val deleted = LinkedHashSet<File>()
+        val deleted = LinkedHashMap<File, ObservedSource>()
         fun isEmpty() = changed.isEmpty() && created.isEmpty() && deleted.isEmpty()
     }
 
-    private inner class Scan(private val hotFiles: () -> List<File>, private val alreadyShown: (File, Long) -> Boolean) {
+    private inner class Scan(private val hotFiles: () -> List<SourceId>, private val alreadyShown: (SourceId, Long) -> Boolean) {
         private val files = HashMap<File, Long>()
         private val dirs = HashMap<File, Long>()
         private val hot = LinkedHashSet<File>()
         private val inodes = HashMap<File, Any>()
+        private val observed = HashMap<File, ObservedSource>()
 
         private var order: Array<File> = emptyArray()
         private var cursor = 0
@@ -97,8 +100,8 @@ internal class PollingSourceWatcher(
 
         private fun rewalk(b: Batch) {
             val gone = files.keys.filter { !it.isFile }
-            gone.forEach { files.remove(it) }; b.deleted += gone
-            if (gone.isNotEmpty() or dirs.keys.removeIf { !it.isDirectory }) stale = true
+            forget(gone, b.deleted)
+            if (dirs.keys.removeIf { !it.isDirectory }) stale = true
             roots.forEach { register(it, b.created) }
         }
 
@@ -121,12 +124,17 @@ internal class PollingSourceWatcher(
             val existing = batch.filter { it.isFile }
             if (existing.isEmpty() && b.created.isEmpty() && b.deleted.isEmpty()) return null
             val mtime = (existing + b.created.filter { it.isFile }).maxOfOrNull { it.lastModified() } ?: clock.nowMs()
-            return SourceChange(existing, mtime, clock.nowMs(), monotonic.nowNs(),
-                b.created.filter { it.isFile }, b.deleted.filter { !it.isFile })
+            val changedSources = existing.map { observed.getOrPut(it) { observation(it) } }.distinctBy { it.id }
+            return SourceChange(changedSources, mtime, clock.nowMs(), monotonic.nowNs(),
+                b.created.filter { it.isFile }.map(observed::getValue), b.deleted.filterKeys { !it.isFile }.values.toList())
         }
 
         private fun remember(batch: List<File>) {
-            batch.forEach { files[it] = it.lastModified(); inode(it)?.let { i -> inodes[it] = i } }
+            batch.forEach {
+                files[it] = it.lastModified()
+                if (it.isFile) observed[it] = observation(it)
+                inode(it)?.let { i -> inodes[it] = i }
+            }
             hot += batch
             while (hot.size > hotMax) hot.remove(hot.first())
         }
@@ -146,7 +154,7 @@ internal class PollingSourceWatcher(
         private fun inode(f: File): Any? = runCatchingCancellable { Files.getAttribute(f.toPath(), "unix:ino") }.getOrNull()
 
         private fun hotPass(): Set<File> {
-            val shown = hotFiles()
+            val shown = hotFiles().map { File(it.location) }
             shown.forEach(::baselineOutsideRoots)
             val changed = hotChanges(shown)
             noteInodes(hot + shown, except = changed)
@@ -162,7 +170,7 @@ internal class PollingSourceWatcher(
         private fun baselineOutsideRoots(file: File) {
             if (!file.isFile || file in files || roots.any(file::isUnder)) return
             val mtime = file.lastModified()
-            if (alreadyShown(file, mtime)) files[file] = mtime
+            if (alreadyShown(SourceId(file.path), mtime)) track(file, mtime)
         }
 
         private fun noteInodes(of: Iterable<File>, except: Set<File>) {
@@ -189,15 +197,22 @@ internal class PollingSourceWatcher(
                 if (k.extension != extension) continue
                 val m = k.lastModified()
                 val known = files[k]
-                if (known == null) { files[k] = m; stale = true; b.created += k } else if (known != m) b.changed += k
+                if (known == null) { track(k, m); b.created += k } else if (known != m) b.changed += k
             }
         }
 
-        private fun sweep(at: Set<File>, deleted: MutableSet<File>) {
-            val gone = files.keys.filter { it.parentFile in at && !it.isFile }
+        private fun sweep(at: Set<File>, deleted: MutableMap<File, ObservedSource>) {
+            forget(files.keys.filter { it.parentFile in at && !it.isFile }, deleted)
+        }
+
+        private fun forget(gone: List<File>, deleted: MutableMap<File, ObservedSource>) {
             if (gone.isEmpty()) return
-            gone.forEach { files.remove(it); hot.remove(it); inodes.remove(it) }
-            deleted += gone
+            for (file in gone) {
+                observed.remove(file)?.let { deleted[file] = it }
+                files.remove(file)
+                hot.remove(file)
+                inodes.remove(file)
+            }
             stale = true
         }
 
@@ -216,8 +231,16 @@ internal class PollingSourceWatcher(
         private fun register(dir: File, created: MutableSet<File>? = null) {
             for (f in dir.walkTopDown()) {
                 if (f.isDirectory) { if (dirs.putIfAbsent(f, f.lastModified()) == null) stale = true }
-                else if (f.extension == extension) { if (files.putIfAbsent(f, f.lastModified()) == null) { stale = true; created?.add(f) } }
+                else if (f.extension == extension && f !in files) { track(f, f.lastModified()); created?.add(f) }
             }
         }
+
+        private fun track(file: File, mtime: Long) {
+            files[file] = mtime
+            observed[file] = observation(file)
+            stale = true
+        }
+
+        private fun observation(file: File) = ObservedSource(SourceId(file.canonicalPath), file.path, file.name)
     }
 }

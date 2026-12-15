@@ -1,7 +1,6 @@
 package prevue.application.domain.rule
 
-import java.io.File
-import prevue.application.domain.model.isUnder
+import prevue.application.domain.model.SourceId
 
 object AwaitPolicy {
     fun compiled(mtime: Long, compiled: Pair<Long, Long>?, openedAtMs: Long, requestedAtMs: Long): Boolean {
@@ -11,11 +10,9 @@ object AwaitPolicy {
 
     fun shows(mtime: Long, seen: Long?, openedAtMs: Long): Boolean = seen == mtime || mtime <= openedAtMs
 
-    fun failureApplies(failedFiles: List<String>, want: List<File>, failedAtMs: Long, openedAtMs: Long): Boolean =
-        failedAtMs > openedAtMs || want.any { w -> failedFiles.any { File(it).canonicalPath == w.path } }
+    fun failureApplies(failedFiles: Set<SourceId>, want: Set<SourceId>, failedAtMs: Long, openedAtMs: Long): Boolean =
+        failedAtMs > openedAtMs || want.any { it in failedFiles }
 
     fun boardAnswered(allFresh: Boolean, interactive: Boolean): Boolean = allFresh || interactive
 
-    fun outside(files: List<File>, roots: List<File>): List<File> =
-        files.filter { f -> roots.none { f.isUnder(it) } }
 }

@@ -1,8 +1,8 @@
-package prevue.application.domain.rule
+package prevue.infrastructure.source
 
 import prevue.application.domain.model.FileMatch
 
-object FilePolicy {
+internal object FilePolicy {
     fun match(candidates: List<String>, sourceRoots: List<String>): FileMatch {
         if (candidates.isEmpty()) return FileMatch.Unknown
         if (candidates.size == 1) return FileMatch.Path(candidates[0])

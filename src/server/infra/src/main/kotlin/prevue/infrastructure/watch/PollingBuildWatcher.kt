@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.BuildOutput
 import prevue.application.domain.model.BuildNotice
 import prevue.application.port.BuildWatcher
 import prevue.application.lang.PrevueDispatchers
@@ -83,7 +84,11 @@ internal class PollingBuildWatcher(
         if (done) _stats.update { it + mapOf("lastAt" to clock.nowInstant().toString(), "last" to changed.keys.toList()) }
         val own = changed["own"].orEmpty()
         val deps = changed["deps"].orEmpty()
-        val change = BuildChange(own, deps, changed["resources"].orEmpty(), changed["build-files"].orEmpty(), outputsExist = (own + deps).any { it.exists() })
+        val change = BuildChange(
+            own.map { BuildOutput(it.absolutePath) }, deps.map { BuildOutput(it.absolutePath) },
+            changed["resources"].orEmpty().map(File::getAbsolutePath), changed["build-files"].orEmpty().map(File::getAbsolutePath),
+            outputsExist = (own + deps).any { it.exists() },
+        )
         return BuildNotice(change, done)
     }
 }

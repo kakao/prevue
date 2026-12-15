@@ -1,5 +1,9 @@
 package prevue.server.fake
 
+import prevue.application.domain.model.BuildOutput
+import prevue.infrastructure.source.sourceRoot
+import prevue.infrastructure.source.resourceRoot
+import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.application.lang.MonotonicClock
 import java.io.File
@@ -62,7 +66,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
     val resRoot: File = File(root, "app/src/main/res")
     fun valuesFile(text: String, dir: String = "values", name: String = "strings.xml"): File =
         File(resRoot, "$dir/$name").apply { parentFile.mkdirs(); writeText(text) }
-    val graph = ModuleGraph(":app", listOf(ModuleNode(":lib", listOf(libRoot), listOf(libOut)), ModuleNode(":app", listOf(srcRoot), listOf(classes), resRoots = listOf(resRoot))))
+    val graph = ModuleGraph(":app", listOf(ModuleNode(":lib", listOf(libRoot.sourceRoot()), listOf(BuildOutput(libOut.absolutePath))), ModuleNode(":app", listOf(srcRoot.sourceRoot()), listOf(BuildOutput(classes.absolutePath)), resRoots = listOf(resRoot.resourceRoot()))))
 
     init {
         for (d in listOf("a", "b")) File(srcRoot, "$d/Dup.kt").apply { parentFile.mkdirs(); writeText("package $d\n") }
@@ -83,7 +87,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         hooks: EntryHooks = EntryHooks(0), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
         monotonic: MonotonicClock = SystemClocks.monotonic,
     ): TestGraph {
-        val ws = Workspace(module, clock, graph, if (watchRoots) graph.roots + ValueDirs.of(graph.resRoots) else emptyList(), store, monotonic)
+        val ws = Workspace(module, clock, graph, if (watchRoots) (graph.roots.map { File(it.location) } + ValueDirs.of(graph.resRoots.map { File(it.location) })).map(File::watchRoot) else emptyList(), store, monotonic)
         val ports = TestPorts(renderer, renderer, compiler, SourcePreviewRepository(spec.classPath),
             root, realDispatchers, resources = resources, sources = sources, builds = builds)
         return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)
