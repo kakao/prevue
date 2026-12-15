@@ -33,7 +33,7 @@ def transformed(result, viewer="", shown=None):
     return respond(value, result.code or code) if isinstance(value, dict) else Reply(value, result.code or code)
 
 
-def show(client, args):
+def show(client, args, start_reply=None):
     target = target_path(positional(args))
     index, params, timeout = "null", {}, "30"
     for name, value in arguments(args[1:], {"--index", "--param", "--timeout"}, {"--detail"}):
@@ -54,13 +54,18 @@ def show(client, args):
         raise UsageError
     timeout = min(int(timeout), 110)
     if client.needs_start(target):
-        return start_for(client, target, timeout)
+        return start_reply or start_for(client, args, target, timeout)
     result = client.post("/show", body({"target": target, "params": params}, {"index": index}))
     if not result.code:
         client.mark_recent()
     if result.code == 3 and os.path.isfile(target):
-        return start_for(client, target, timeout)
+        return start_reply or start_for(client, args, target, timeout)
     shown = object_of(result.text)
+    if start_reply and shown:
+        shown["started"] = True
+        if object_of(start_reply.text).get("opened") is False:
+            shown["opened"] = False
+        result = respond(shown, result.code)
     if result.code != 3 and shown.get("board"):
         result = client.post("/wait", body({"files": [target], "timeoutMs": timeout * 1000}, by=False))
         if result.code != 3:
@@ -68,9 +73,9 @@ def show(client, args):
     return result
 
 
-def start_for(client, target, timeout):
-    value, code = client.start_for(target, timeout)
-    return respond(value, code) if isinstance(value, dict) else Reply(value, code)
+def start_for(client, args, target, timeout):
+    reply, attempted = client.start_for(target, timeout)
+    return show(client, args, start_reply=reply) if attempted else reply
 
 
 def previews(client, args):

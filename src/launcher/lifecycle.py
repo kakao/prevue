@@ -113,13 +113,14 @@ class Launcher(Runtime):
             key = repo_key(root)
             port = explicit_port or self.seats.choose(key, *target_of_args(args))
             if not port:
-                return {"ok": False, "error": "No free seat — all ten seats are held by other repositories. Give one with --port"}, 3
-            return self.run("start", args, port, key)
+                return {"ok": False, "error": "No free seat — all ten seats are held by other repositories. Give one with --port"}, 3, None
+            result, code = self.run("start", args, port, key)
+            return result, code, port
         if out.get("missing") == ["server"]:
             out = {k: out[k] for k in ("ok", "missing", "next", "nextCall", "viewer") if k in out}
         if "preparing" in (out.get("missing") or []) and set(out["missing"]) <= {"preparing", "server"}:
             out["outcome"] = "Preparing"
-        return plan.runnable(out), 3
+        return plan.runnable(out), 3, None
 
     def background(self, command, record, log, runs, file, args, enabled):
         if os.environ.get("PREVUE_BACKGROUND_CHILD") == str(record):

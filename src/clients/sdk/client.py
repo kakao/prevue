@@ -118,4 +118,8 @@ class Client:
         return plan.with_servers(raw, self.seats.repo_servers(self.key)) if self.key else raw
 
     def start_for(self, file, timeout):
-        return self.launcher.start_for(file, timeout, self.port if self.explicit_port else "")
+        result, code, port = self.launcher.start_for(file, timeout, self.port if self.explicit_port else "")
+        if port:
+            self.port = port
+        reply = respond(result, code) if isinstance(result, dict) else Reply(result, code)
+        return reply, port is not None

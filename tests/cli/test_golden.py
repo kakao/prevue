@@ -7,8 +7,11 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import Mock
 
 from cli_source import CLI
+from clients.cli.commands import show
+from clients.sdk.client import respond
 from test_lang import CliCase
 from test_plan import P, installed_path
 from test_seat import ServerSeat, SlowServer
@@ -128,6 +131,22 @@ class ServerGolden(Golden, ServerSeat):
                                     ("card-redrawn", "/card", "card.force", ("card", "1", "--force"))):
             with self.subTest(name):
                 self.scenario(name, {path: c}, *args)
+
+
+class AutoStart(unittest.TestCase):
+    def test_show_retries_original_arguments_and_keeps_browser_state(self):
+        client = Mock()
+        client.needs_start.side_effect = [True, False]
+        client.start_for.return_value = respond({"ok": True, "opened": False}), True
+        client.post.return_value = respond({"ok": True, "image": "/image.png"})
+
+        result = show(client, ["/project/Preview.kt", "--index", "4", "--param", "theme=dark"])
+
+        path, body = client.post.call_args.args
+        self.assertEqual(path, "/show")
+        payload = json.loads(body)
+        self.assertEqual((payload["index"], payload["params"]), (4, {"theme": "dark"}))
+        self.assertEqual(json.loads(result.text), {"ok": True, "image": "/image.png", "started": True, "opened": False})
 
 
 class PrepareGolden(Golden, CliCase):
