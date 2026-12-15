@@ -285,8 +285,8 @@ def run(mode, port, args):
         if child and child.poll() is None:
             os.killpg(child.pid, signal.SIGTERM)
 
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
+    previous_term = signal.signal(signal.SIGTERM, stop)
+    previous_int = signal.signal(signal.SIGINT, stop)
     try:
         deadline = time.monotonic() + SERVER_WAIT
         while not (directory / "server.json").exists():
@@ -352,6 +352,9 @@ def run(mode, port, args):
             shutil.rmtree(directory, ignore_errors=True)
         print(json.dumps(dict({"ok": False, "error": str(error), "viewer": url, "opened": opened}, **({"log": str(log)} if server_failed else {})), ensure_ascii=False))
         return 130 if interrupted else 1
+    finally:
+        signal.signal(signal.SIGTERM, previous_term)
+        signal.signal(signal.SIGINT, previous_int)
 
 
 if __name__ == "__main__":

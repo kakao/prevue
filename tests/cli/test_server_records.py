@@ -559,7 +559,8 @@ class Launch(unittest.TestCase):
 
             class Server(BaseHTTPRequestHandler):
                 def do_GET(self):
-                    payload = json.dumps({"ok": True, "pid": os.getpid(), "session": os.getsid(0)}).encode()
+                    payload = json.dumps({"ok": True, "pid": os.getpid(), "session": os.getsid(0),
+                                          "board": {"cards": [{"index": 0, "ok": True, "rendered": True}]}}).encode()
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(payload)))
                     self.end_headers()
@@ -568,14 +569,14 @@ class Launch(unittest.TestCase):
             HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Server).serve_forever()
             """))
         env = dict(self.env, HOME=self.home)
-        started = subprocess.run([self.cli, "start", "--port", port, "--no-open"], cwd=self.home, env=env,
+        started = subprocess.run([self.cli, "start", "--port", port, "--show", "Fixture.kt", "--no-open"], cwd=self.home, env=env,
                                  capture_output=True, text=True, timeout=20)
         self.assertEqual(started.returncode, 0, started.stderr or started.stdout)
         queried = subprocess.run([self.cli, "status", "--port", port], cwd=self.home, env=env,
                                  capture_output=True, text=True, timeout=5)
         self.assertEqual(queried.returncode, 0, queried.stderr or queried.stdout)
         launch, status = json.loads(started.stdout), json.loads(queried.stdout)
-        self.assertEqual(status["pid"], launch["pid"])
+        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"]), (True, True, 0))
         self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):

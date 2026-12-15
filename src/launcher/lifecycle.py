@@ -31,8 +31,8 @@ def wait_view(raw, viewer="", shown=None):
     data = object_of(raw)
     if not data:
         return raw, 0
-    result = plan.agent_view(data, viewer, shown, os.environ.get("PREVUE_DETAIL") == "1")
-    return result, int(data.get("complete") is False)
+    code = int(data.get("complete") is False)
+    return plan.agent_view(data, viewer, shown, os.environ.get("PREVUE_DETAIL") == "1"), code
 
 
 def open_viewer(url, disabled=False):
@@ -466,7 +466,8 @@ class Launcher(Runtime):
             for _ in range(120):
                 ready = self.ready_view(port, opened)
                 if ready:
-                    return plan.agent_view(ready, detail=os.environ.get("PREVUE_DETAIL") == "1"), int(not ready.get("ok"))
+                    code = int(not ready.get("ok"))
+                    return plan.agent_view(ready, detail=os.environ.get("PREVUE_DETAIL") == "1"), code
                 if not self.seats.status(port) and self.failures(port):
                     why = self.reason(port)
                     fail("The server stopped" + (f" — {why}" if why else ""), 3, log=str(self.log_path(port)))
