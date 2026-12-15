@@ -3,17 +3,18 @@ package prevue.infrastructure.controller.browser
 import prevue.application.domain.model.GalleryShot
 import dev.zacsweers.metro.Inject
 import java.io.File
+import prevue.application.domain.model.SourceId
 import prevue.application.service.GalleryCards
 
 @Inject
 internal class BrowserGallery(
     private val cards: GalleryCards,
 ) {
-    suspend fun card(path: String): Map<String, Any?>? = cards.draw(File(path))?.toJson()
+    suspend fun card(path: String): Map<String, Any?>? = cards.draw(path)?.toJson()
 
-    fun image(id: String): File? = cards.image(id)
+    fun image(id: String): File? = cards.image(id)?.let { File(it.absolutePath) }
 
-    fun keptOf(file: File): Map<String, Any?>? = cards.cached(file)?.toJson()
+    fun keptOf(file: SourceId): Map<String, Any?>? = cards.cached(file)?.toJson()
 
     private fun GalleryCards.Card.toJson(): Map<String, Any?> = mapOf(
         "sheets" to sheets,

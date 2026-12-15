@@ -1,5 +1,8 @@
 package prevue.infrastructure.source
 
+import prevue.server.fake.observedSource
+import prevue.application.domain.model.ModuleGraph
+
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
@@ -37,7 +40,9 @@ class ProjectFilesTest {
 
     @AfterEach fun tearDown() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
 
-    private fun files(root: File, src: File) = ProjectFiles(root, listOf(src), realDispatchers, scope)
+    private fun graph(src: File) = ModuleGraph.single(":app", listOf(src.sourceRoot()), emptyList())
+
+    private fun files(root: File, src: File) = ProjectFiles(root, graph(src), realDispatchers, scope, emptyList())
 
     private fun built(root: File, src: File) = files(root, src).also { f -> runBlocking { withTimeout(5_000) { f.sourceFiles() } } }
 
@@ -50,12 +55,30 @@ class ProjectFilesTest {
         assertNull(files.read(bad))
     }
 
+    @Test fun `시작한 뒤 생긴 링크는 링크 이름으로 찾고 지우면 후보를 걷는다`() {
+        val (root, src) = repo()
+        val files = built(root, src)
+        val source = File(src, "Main.kt")
+        val link = Files.createSymbolicLink(File(src, "Alias.kt").toPath(), source.toPath()).toFile()
+        val observed = link.observedSource()
+
+        assertEquals(source.observedSource().id, files.find(link.path))
+        assertTrue(files.update(listOf(observed), emptyList()))
+        assertEquals(listOf(link.absolutePath), files.candidates("Alias.kt"))
+
+        assertTrue(link.delete())
+        assertNull(files.find(link.path))
+        assertTrue(files.update(emptyList(), listOf(observed)))
+        assertTrue(files.candidates("Alias.kt").isEmpty())
+        assertEquals(listOf(source.absolutePath), files.candidates("Main.kt"))
+    }
+
     @Test fun `띄운 뒤 만든 파일을 푼다`() {
         val (root, src) = repo()
         val files = built(root, src)
         val card = File(src, "ui/Card.kt").apply { parentFile.mkdirs(); writeText("") }
         assertEquals(emptyList<String>(), files.candidates("Card.kt"))
-        assertTrue(files.update(listOf(card), emptyList()))
+        assertTrue(files.update(listOf(card.observedSource()), emptyList()))
         assertEquals(listOf(card.absolutePath), files.candidates("Card.kt"))
         assertEquals(setOf("Main.kt", "Card.kt"), files.index()!!.files.keys)
         assertEquals(setOf("Main.kt", "Card.kt"), runBlocking { files.sourceFiles() }.map { it.name }.toSet())
@@ -65,11 +88,11 @@ class ProjectFilesTest {
         val (root, src) = repo()
         val files = built(root, src)
         val main = File(src, "Main.kt")
-        assertFalse(files.update(listOf(main), emptyList()))
+        assertFalse(files.update(listOf(main.observedSource()), emptyList()))
         main.delete()
-        assertTrue(files.update(emptyList(), listOf(main)))
+        assertTrue(files.update(emptyList(), listOf(main.observedSource())))
         assertEquals(emptyList<String>(), files.candidates("Main.kt"))
-        assertFalse(files.update(listOf(File(root, "notes.md"), File("/elsewhere/X.kt")), emptyList()))
+        assertFalse(files.update(listOf(File(root, "notes.md").observedSource(), File("/elsewhere/X.kt").observedSource()), emptyList()))
     }
 
     @Test fun `짓는 중의 알림은 걷기가 끝난 뒤에 얹는다 — 걷기가 못 본 바뀜도 남는다`() {
@@ -78,14 +101,14 @@ class ProjectFilesTest {
         val io = Executors.newSingleThreadExecutor()
         try {
             io.execute { gate.await() }
-            val files = ProjectFiles(root, listOf(src), PrevueDispatchers(io.asCoroutineDispatcher(), Dispatchers.Default), scope)
+            val files = ProjectFiles(root, graph(src), PrevueDispatchers(io.asCoroutineDispatcher(), Dispatchers.Default), scope, emptyList())
             val late = File(src, "Late.kt").apply { writeText("") }
             val main = File(src, "Main.kt")
-            val t = thread { repeat(500) { files.update(listOf(late), emptyList()) } }
+            val t = thread { repeat(500) { files.update(listOf(late.observedSource()), emptyList()) } }
             t.join()
             late.delete()
             main.delete()
-            assertFalse(files.update(emptyList(), listOf(main)))
+            assertFalse(files.update(emptyList(), listOf(main.observedSource())))
             File(src, "Main.kt").writeText("")
             assertNull(files.index())
             gate.countDown()
@@ -104,7 +127,7 @@ class ProjectFilesTest {
         val src = File(root, "app/src/main/java").apply { mkdirs() }
         val files = built(root, src)
         val card = File(src, "Card.kt").apply { writeText("") }
-        assertTrue(files.update(listOf(card.canonicalFile), emptyList()))
+        assertTrue(files.update(listOf(card.canonicalFile.observedSource()), emptyList()))
         assertEquals(listOf(card.absolutePath), files.candidates("Card.kt"))
     }
 
@@ -112,15 +135,15 @@ class ProjectFilesTest {
         val (root, src) = repo()
         val files = built(root, src)
         val gen = File(root, "app/build/generated/Gen.kt").apply { parentFile.mkdirs(); writeText("") }
-        assertFalse(files.update(listOf(gen), emptyList()))
+        assertFalse(files.update(listOf(gen.observedSource()), emptyList()))
         assertEquals(emptyList<String>(), files.candidates("Gen.kt"))
     }
 
     @Test fun `짓기가 취소되면 기다리던 쪽이 멈추지 않고 실패를 받는다`() {
         val (root, src) = repo()
-        val files = ProjectFiles(root, listOf(src), realDispatchers, CoroutineScope(Job()).apply { cancel() })
+        val files = ProjectFiles(root, graph(src), realDispatchers, CoroutineScope(Job()).apply { cancel() }, emptyList())
         assertThrows(IllegalStateException::class.java) { runBlocking { withTimeout(5_000) { files.sourceFiles() } } }
         assertNull(files.index())
-        assertFalse(files.update(listOf(File(src, "Main.kt")), emptyList()))
+        assertFalse(files.update(listOf(File(src, "Main.kt").observedSource()), emptyList()))
     }
 }

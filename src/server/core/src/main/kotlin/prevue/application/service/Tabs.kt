@@ -1,15 +1,11 @@
 package prevue.application.service
 
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.CardView
-import prevue.application.domain.rule.Thumbnails
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import prevue.application.domain.model.PhraseException
 import prevue.application.domain.model.ensure
 import prevue.application.domain.model.phrase
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -21,6 +17,8 @@ import prevue.application.domain.model.Board
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.CloseResult
 import prevue.application.domain.model.ReloadResult
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.SourceFile
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.Tab
 import prevue.application.domain.model.TabMove
@@ -44,45 +42,47 @@ class Tabs @Inject internal constructor(
 ) {
     suspend fun openPreview(target: String, index: Int?, params: Map<String, String>, by: String, since: Long? = null): ShowResult = ws.exclusive { ed ->
         val link = deepLink(target, index)
-        switchTo(ed, link?.first ?: keyOf(target), link?.second ?: Pick(index), params, by, since)
+        val source = link?.first ?: sources.find(target) ?: find(target)?.file?.id
+            ?: throw PhraseException(phrase("tabs.noFile", "target" to target))
+        switchTo(ed, source, link?.second ?: Pick(index), params, by, since)
     }
 
-    suspend fun openFile(path: String, function: String?, by: String): ShowResult? = ws.exclusive { ed ->
-        val key = keyOf(path)
+    suspend fun openFile(source: SourceId, function: String?, by: String): ShowResult? = ws.exclusive { ed ->
+        val key = source.location
         if (key == ws.now.activeTab && ws.now.board != null) {
             if (ws.now.interactive) boards.leave(ed, by)
             null
-        } else switchTo(ed, key, Pick(function = function), emptyMap(), by, null)
+        } else switchTo(ed, source, Pick(function = function), emptyMap(), by, null)
     }
 
-    private suspend fun switchTo(ed: WorkspaceEditor, key: String, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
-        val move = if (find(key) == null) TabMove.OPENED else TabMove.SWITCHED
-        val r = enter(ed, key, pick, params, by, since)
+    private suspend fun switchTo(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+        val move = if (find(source.location) == null) TabMove.OPENED else TabMove.SWITCHED
+        val r = enter(ed, source, pick, params, by, since)
         val evicted = TabPolicy.evict(ws.now.tabs, ws.now.activeTab)?.also { drop(ed, it) }
         evicted?.let { ws.emit(WorkspaceEvent.TabEvicted(it)) }
         return r.copy(tab = move, closedTab = evicted?.key)
     }
 
     suspend fun closeTab(target: String, by: String): CloseResult = ws.exclusive { ed ->
-        val key = if (isPath(target)) keyOf(target) else fqnFile(target)?.canonicalPath ?: target
+        val source = if (sources.isPathTarget(target)) sources.find(target) else fqnFile(target)?.id
+        val key = source?.location ?: target
         val tab = requireNotNull(find(key)) { "열린 탭이 아니다: $target" }
         val next = if (key == ws.now.activeTab) TabPolicy.next(ws.now.tabs, key) else null
         drop(ed, tab)
-        next?.let { activateOrVacant(ed, it.key, by) }
-        CloseResult(key, ws.now.activeTab, ws.now.tabViews(ws.graph))
+        next?.let { activateOrVacant(ed, it.file.id, by) }
+        CloseResult(key, ws.now.activeTab, ws.now.tabViews())
     }
 
     suspend fun showPreview(by: String): ShowResult = ws.exclusive { ed ->
         live.show(ed, requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }, by)
     }
 
-    suspend fun trackFiles(created: List<File>, deleted: List<File>, by: String = "watch"): Unit = ws.exclusive { ed ->
+    suspend fun trackFiles(created: Collection<SourceId>, deleted: Collection<SourceId>, by: String = "watch"): Unit = ws.exclusive { ed ->
         val tab = ws.now.activeTabOrNull() ?: return@exclusive
-        val f = tab.file.canonicalPath
-        fun has(files: List<File>) = files.any { it.canonicalPath == f }
+        val id = tab.file.id
         when {
-            has(deleted) && tab.vacant != Vacancy.DELETED && !sources.has(File(f)) -> markVacant(ed, tab, Vacancy.DELETED)
-            has(created) && tab.vacant == Vacancy.DELETED -> activateOrVacant(ed, tab.key, by)
+            id in deleted && tab.vacant != Vacancy.DELETED && sources.modifiedAt(id) == null -> markVacant(ed, tab, Vacancy.DELETED)
+            id in created && tab.vacant == Vacancy.DELETED -> activateOrVacant(ed, id, by)
         }
     }
 
@@ -90,14 +90,10 @@ class Tabs @Inject internal constructor(
         if (ws.now.current == null) null else live.catchUp(ed, by)
     }
 
-    private fun isPath(target: String) = sources.has(File(target)) || target.endsWith(".kt") || target.contains('/')
-
-    internal fun keyOf(target: String): String = File(target).let { if (sources.has(it)) it.canonicalPath else target }
-
     internal fun find(key: String): Tab? = ws.now.tabs.firstOrNull { it.key == key }
 
-    internal suspend fun activateOrVacant(ed: WorkspaceEditor, key: String, by: String, since: Long? = null): ShowResult? =
-        try { activate(ed, key, Pick(), emptyMap(), by, since) } catch (_: VacantTab) { null }
+    internal suspend fun activateOrVacant(ed: WorkspaceEditor, source: SourceId, by: String, since: Long? = null): ShowResult? =
+        try { activate(ed, source, Pick(), emptyMap(), by, since) } catch (_: VacantTab) { null }
 
     internal class Pick(val index: Int? = null, private val fqn: String? = null, private val function: String? = null) {
         val interactive: Boolean get() = fqn != null
@@ -116,21 +112,23 @@ class Tabs @Inject internal constructor(
         private fun noIndex(file: String, n: Int, index: Int) = phrase("tabs.noIndex", "file" to file, "n" to n, "index" to index)
     }
 
-    private suspend fun deepLink(target: String, index: Int?): Pair<String, Pick>? {
-        if (isPath(target)) return null
+    private suspend fun deepLink(target: String, index: Int?): Pair<SourceId, Pick>? {
+        if (sources.isPathTarget(target)) return null
         ensure(target.contains('.')) { phrase("tabs.notFqn", "target" to target) }
         val f = fqnFile(target) ?: throw PhraseException(phrase("tabs.fqnNoSource", "target" to target))
-        return f.canonicalPath to Pick(index, target)
+        return f.id to Pick(index, target)
     }
 
-    private suspend fun enter(ed: WorkspaceEditor, key: String, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+    private suspend fun enter(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+        val key = source.location
         val b = ws.now.board?.takeIf { pick.interactive && key == ws.now.activeTab && params.isEmpty() }
         val specs = b?.cards?.map { it.spec }
         val i = specs?.takeIf(pick::within)?.let { pick.of(it, key) }
-        return if (b != null && i != null) showFocus(ed, b, true, by, since, i) else activate(ed, key, pick, params, by, since)
+        return if (b != null && i != null) showFocus(ed, b, true, by, since, i) else activate(ed, source, pick, params, by, since)
     }
 
-    internal suspend fun activate(ed: WorkspaceEditor, key: String, pick: Pick, params: Map<String, String>, by: String, since: Long? = null): ShowResult {
+    private suspend fun activate(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
+        val key = source.location
         val tab = find(key)
         val wasActive = key == ws.now.activeTab
         val before = (if (wasActive) ws.now.board else null) ?: tab?.board
@@ -141,28 +139,28 @@ class Tabs @Inject internal constructor(
             if (hidden != null) return restore(ed, tab, hidden, pick, by, since)
         }
         val kept = if (params.isEmpty()) tab?.params.orEmpty() else params
-        return open(ed, Opening(key, pick, before?.focusCard?.spec?.previewId, kept), by, since)
+        return open(ed, Opening(source, pick, before?.focusCard?.spec?.previewId, kept), by, since)
     }
 
     private fun vacateIfLost(ed: WorkspaceEditor, tab: Tab, restoring: Boolean) {
         val f = tab.file
-        val why = if (restoring) Vacancy.DELETED.takeIf { !sources.has(f) } else vacancy(f)
+        val why = if (restoring) Vacancy.DELETED.takeIf { sources.modifiedAt(f.id) == null } else vacancy(f)
         why?.let { vacate(ed, tab, it) }
     }
 
-    private class Opening(val key: String, val pick: Pick, val focusId: String?, val kept: Map<String, String>)
+    private class Opening(val source: SourceId, val pick: Pick, val focusId: String?, val kept: Map<String, String>)
 
     private suspend fun open(ed: WorkspaceEditor, o: Opening, by: String, since: Long?): ShowResult {
         engine.forgetShapes()
         val openedAt = ws.nowMs()
         ed.update { it.copy(openedAtMs = openedAt) }
-        val compiled = compileBeforeOpen(ed, o.key, by)
-        val (file, all) = locate(o.key)
+        val compiled = compileBeforeOpen(ed, o.source, by)
+        val (file, all) = locate(o.source)
         val i = o.pick.of(all, file.name) ?: all.indexOfFirst { it.previewId == o.focusId }.coerceAtLeast(0)
         val board = Board.open(file, all.map { it.copy(params = it.params + o.kept) }, i)
         val shown = board.focusCard.spec
-        val tab = Tab(o.key, board.file, o.kept, null, seenAtMs = ws.nowMs())
-        ed.update { s -> s.withTab(tab).copy(board = board, current = shown, renderModules = s.renderModules + ws.graph.ownerOf(file)) }
+        val tab = Tab(o.source.location, board.file, o.kept, null, seenAtMs = ws.nowMs())
+        ed.update { s -> s.withTab(tab).copy(board = board, current = shown, renderModules = s.renderModules + file.module) }
         compiled?.let { (batch, t) -> recordOpenCompile(ed, batch, t, shown, by) }
         return showFocus(ed, board, o.pick.interactive, by, since)
     }
@@ -188,15 +186,15 @@ class Tabs @Inject internal constructor(
         return showFocus(ed, b, pick.interactive, by, since)
     }
 
-    private suspend fun compileBeforeOpen(ed: WorkspaceEditor, key: String, by: String): Pair<StaleCallers.Batch, Long>? {
-        val f = File(key).takeIf(sources::has)?.canonicalFile ?: return null
+    private suspend fun compileBeforeOpen(ed: WorkspaceEditor, f: SourceId, by: String): Pair<StaleCallers.Batch, Long>? {
+        if (sources.modifiedAt(f) == null) return null
         ws.seedsNoted()
         val due = modules.dueOnOpen(f) { previewClasses(f) }
         val opening = if (due) modules.holdExpectActual(ed, listOf(f)) else listOf(f).filterNot(modules::declaresExpectActual)
         if ((!due || opening.isEmpty()) && !modules.newWaiting(listOf(f))) return null
-        val warm = f.path !in ws.now.newFiles || modules.drawnByGradle(f) { previewClasses(f) }
+        val warm = f !in ws.now.newFiles || modules.drawnByGradle(f) { previewClasses(f) }
         val t = ws.monotonic.nowNs()
-        live.compiling(ed, listOf(f), by)
+        live.compiling(ed, listOf(sources.source(f)), by)
         val batch = coroutineScope {
             if (warm) launch { warmRenderer(f) }
             modules.compileWithNew(ed, opening)
@@ -206,7 +204,7 @@ class Tabs @Inject internal constructor(
         return batch to t
     }
 
-    private suspend fun warmRenderer(f: File) {
+    private suspend fun warmRenderer(f: SourceId) {
         val p = runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
         try {
             val out = engine.warmIfCold(p.copy(previewId = p.previewId + WARM_SUFFIX)) ?: return
@@ -215,7 +213,7 @@ class Tabs @Inject internal constructor(
         catch (e: Exception) { System.err.println("[prevue] 렌더러를 미리 데우지 못했다 — 첫 그림이 데우기를 맡는다: $e") }
     }
 
-    private fun previewClasses(f: File): List<String> =
+    private fun previewClasses(f: SourceId): List<String> =
         runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
 
     private fun recordOpenCompile(ed: WorkspaceEditor, batch: StaleCallers.Batch, t: Long, p: PreviewSpec, by: String) {
@@ -223,13 +221,15 @@ class Tabs @Inject internal constructor(
         if (c.ok) {
             ed.markHiddenTabsStale()
             modules.releaseHeld(ed, batch.files)
-            val done = batch.files.map { it.canonicalPath }.toSet()
-            if (ws.now.lastCompileFailure?.compile?.files?.all { File(it).canonicalPath in done } == true)
+            val done = batch.files.toSet()
+            if (ws.now.lastCompileFailure?.sources?.all { it in done } == true)
                 ed.update { it.copy(lastCompileFailure = null, stale = it.stale - StaleReasons.COMPILE) }
             return
         }
-        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files, c.messages, c.hint))
-        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read))
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
+        val failed = ReloadResult.CompileFailed(
+            p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read), c.sourceIds.toSet(),
+        )
         live.failed(ed, failed, recordLast = false)
     }
 
@@ -261,14 +261,14 @@ class Tabs @Inject internal constructor(
 
     private suspend fun rereadBoard(ed: WorkspaceEditor, b: Board): Board? {
         val kept = ws.now.activeTabOrNull()?.params.orEmpty()
-        val found = previews.inFile(b.file).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }.map { it.copy(params = it.params + kept) }
+        val found = previews.inFile(b.file.id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }.map { it.copy(params = it.params + kept) }
         if (found.isEmpty() || found == b.cards.map { it.spec }) return b
         return ed.updateBoard(b.epoch) { it.reread(found) }
     }
 
-    internal fun vacancy(f: File): Vacancy? = when {
-        !sources.has(f) -> Vacancy.DELETED
-        previews.inFile(f).isEmpty() -> Vacancy.NO_PREVIEWS
+    internal fun vacancy(f: SourceFile): Vacancy? = when {
+        sources.modifiedAt(f.id) == null -> Vacancy.DELETED
+        previews.inFile(f.id).isEmpty() -> Vacancy.NO_PREVIEWS
         else -> null
     }
 
@@ -283,25 +283,23 @@ class Tabs @Inject internal constructor(
         return t
     }
 
-    private suspend fun locate(target: String): Pair<File, List<PreviewSpec>> {
-        val f = File(target)
-        ensure(sources.has(f)) { phrase("tabs.noFile", "target" to target) }
-        val found = previews.inFile(f).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }
+    private suspend fun locate(id: SourceId): Pair<SourceFile, List<PreviewSpec>> {
+        ensure(sources.modifiedAt(id) != null) { phrase("tabs.noFile", "target" to id.location) }
+        val f = sources.source(id)
+        val found = previews.inFile(id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }
         ensure(found.isNotEmpty()) { phrase("tabs.noPreviewFn", "file" to f.name) }
         return f to found
     }
 
-    private suspend fun fqnFile(fqn: String): File? {
+    private suspend fun fqnFile(fqn: String): SourceFile? {
         val facade = fqn.substringBeforeLast('.').substringAfterLast('.')
         val fn = fqn.substringAfterLast('.')
         val named = sources.sourceFiles().asSequence().filter { it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
         val listed = catalog.list()?.asSequence()?.filter { fn in it.functions }?.map { it.file }
-            ?: sources.sourceFiles().asSequence().filter { sources.read(it)?.contains("fun $fn") == true }
-        return (named + listed).firstOrNull { f -> previews.inFile(f).any { it.fqn == fqn } }
+            ?: sources.sourceFiles().asSequence().filter { sources.read(it.id)?.contains("fun $fn") == true }
+        return (named + listed).firstOrNull { f -> previews.inFile(f.id).any { it.fqn == fqn } }
     }
 }
 
-val CardView.thumbnail: File? get() = Thumbnails.of(image, width ?: 0)
-val RenderOutput.thumbnail: File? get() = Thumbnails.of(image, width)
 
 private const val WARM_SUFFIX = "-warm"

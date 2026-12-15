@@ -1,34 +1,33 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.service.thumbnail
 import prevue.application.domain.model.CompileResult
-import java.io.File
 import prevue.application.domain.model.ComposableDefinition
 import prevue.application.domain.model.ComposablePreviews
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.Selection
 import prevue.application.domain.model.SourceIndex
+import prevue.application.domain.model.SourceFile
 import prevue.infrastructure.json.string
 import prevue.infrastructure.json.strings
 import prevue.application.domain.model.Pointed
 
 internal fun PreviewSpec.toJson(): Map<String, Any?> = mapOf(
-    "fqn" to fqn, "previewId" to previewId, "params" to params, "file" to file?.absolutePath, "index" to index,
+    "fqn" to fqn, "previewId" to previewId, "params" to params, "file" to file?.location, "index" to index,
     "methodParams" to methodParams,
 )
 
-internal fun File.relTo(repoRoot: String): String = path.removePrefix("$repoRoot/")
+internal fun SourceFile.relTo(repoRoot: String): String = id.location.removePrefix("$repoRoot/")
 
 internal fun ComposableDefinition.toJson(repoRoot: String): Map<String, Any?> =
-    mapOf("path" to file.path, "rel" to file.relTo(repoRoot), "module" to module)
+    mapOf("path" to file.id.location, "rel" to file.relTo(repoRoot), "module" to file.module)
 
 internal fun composablePreviewsJson(of: String, found: ComposablePreviews?, repoRoot: String): Map<String, Any?> = mapOf(
     "ready" to (found != null),
     "of" to (found?.name ?: of),
     "definitions" to found?.definitions.orEmpty().map { it.toJson(repoRoot) },
     "previews" to found?.previews.orEmpty().map {
-        mapOf("fqn" to it.fqn, "fn" to it.function, "file" to it.file.path, "rel" to it.file.relTo(repoRoot), "module" to it.module)
+        mapOf("fqn" to it.fqn, "fn" to it.function, "file" to it.file.id.location, "rel" to it.file.relTo(repoRoot), "module" to it.file.module)
     },
 )
 

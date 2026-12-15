@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.hotswap
 
+import prevue.application.domain.model.BuildOutput
 import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
@@ -17,6 +18,7 @@ import prevue.server.fake.FakeSourceWatcher
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitUntil
 import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.observedSource
 
 class HotSwapRunnerTest {
     private val fx = Fixture()
@@ -36,10 +38,11 @@ class HotSwapRunnerTest {
     @AfterEach fun tearDown() = fx.close()
 
     @Test fun `저장 로그 줄은 실측이 읽는 모양이고 핫셋은 보여 주는 파일이다`() {
-        assertEquals(listOf(fx.file.canonicalFile), sources.hot().map(File::getCanonicalFile))
+        val source = fx.file.observedSource().id
+        assertEquals(listOf(source), sources.hot())
         val opened = uc.workspace.now.openedAtMs
-        assertTrue(sources.alreadyShown(fx.file.canonicalFile, opened))
-        assertTrue(!sources.alreadyShown(fx.file.canonicalFile, opened + 60_000))
+        assertTrue(sources.alreadyShown(source, opened))
+        assertTrue(!sources.alreadyShown(source, opened + 60_000))
         val line = firstLog { sources.fire(fx.file) }
         assertTrue(Regex("""^reload \[${fx.file.name}]: ok=true detect=-?\d+ms wait=\d+ms compile=(\d+)ms task=\d+ms render=(\d+)ms total=\d+ms saveToScreen=(\d+)ms""").containsMatchIn(line), line)
     }
@@ -55,7 +58,7 @@ class HotSwapRunnerTest {
     }
 
     @Test fun `밖의 빌드는 다 쓰인 뒤에만 남기고 status에 감시 비용이 실린다`() {
-        val built = BuildChange(own = listOf(File(fx.root, "app/build/classes")), outputsExist = true)
+        val built = BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         val line = firstLog {
             builds.fire(built, done = false)
             builds.fire(built, done = true)
@@ -71,7 +74,7 @@ class HotSwapRunnerTest {
         val fresh = fx.previewFile("Fresh")
         val line = firstLog {
             sources.fireStructure(created = listOf(fresh))
-            awaitUntil("목록에 오기") { uc.status.readPreviewFiles()!!.any { it.file == fresh.canonicalFile } }
+            awaitUntil("목록에 오기") { uc.status.readPreviewFiles()!!.any { it.file.id == fresh.observedSource().id } }
             sources.fire(fx.file)
         }
         assertTrue(line.startsWith("reload [${fx.file.name}]"), line)

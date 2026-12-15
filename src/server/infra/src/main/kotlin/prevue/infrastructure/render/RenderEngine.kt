@@ -36,10 +36,11 @@ internal class RenderEngine(
     private val monotonic: MonotonicClock,
     private val spec: ClasspathSpec,
     private val layoutlibDir: File,
-    override val outDir: File,
+    private val outDir: File,
     dispatchers: PrevueDispatchers,
     private val resourceApk: File = File(spec.resourceApkPath),
 ) : PreviewRenderer, LiveSessionFactory {
+    override val outputLocation: String get() = outDir.absolutePath
     val renderer: Renderer
     override val bootstrapMs: Long
     val negatives: ApkNegatives.Fixed?
@@ -177,10 +178,7 @@ internal class RenderEngine(
         }
     }
 
-    override fun copyImage(out: RenderOutput, previewId: String): RenderOutput = out.copy(
-        preview = out.preview.copy(previewId = previewId), image = artifacts.imageFile(previewId), tree = null,
-        written = artifacts.copyImage(out.preview.previewId, previewId), phases = emptyMap(),
-    )
+    override fun copyImage(out: RenderOutput, previewId: String): RenderOutput = artifacts.copyImage(out, previewId)
 
     private fun learnFrom(s: Start.Ready) {
         if (!s.usePrivate && preloadNext && lostThread == null) loaders.learnFrom(s.session.task)

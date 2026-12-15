@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.server.fake.observedSource
 import app.cash.turbine.test
 import java.io.File
 import kotlinx.coroutines.flow.filter
@@ -21,7 +22,7 @@ class PreviewCatalogTest {
     private fun filesChanged() = uc.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }
     private fun names() = uc.status.readPreviewFiles()!!.map { it.file.name }.sorted()
     private fun change(changed: List<File> = emptyList(), created: List<File> = emptyList(), deleted: List<File> = emptyList()) =
-        runBlocking { uc.watchers.indexPreviewFiles(SourceChange(changed, 0, 0, 0, created, deleted)) }
+        runBlocking { uc.watchers.indexPreviewFiles(SourceChange(changed.map(File::observedSource), 0, 0, 0, created.map(File::observedSource), deleted.map(File::observedSource))) }
 
     @Test fun `처음 훑으면 프리뷰가 있는 파일만 함수와 함께 실린다`() {
         assertNull(uc.status.readPreviewFiles())
@@ -35,7 +36,7 @@ class PreviewCatalogTest {
         val files = uc.status.readPreviewFiles()!!
         assertEquals(listOf("Cards.kt"), files.map { it.file.name })
         assertEquals(listOf("Card0", "Card1"), files.single().functions)
-        assertEquals(":app", files.single().module)
+        assertEquals(":app", files.single().file.module)
     }
 
     @Test fun `새 파일 · 프리뷰 변화 · 삭제는 알리고 mtime만 바뀐 저장은 조용하다`() {
@@ -83,8 +84,8 @@ class PreviewCatalogTest {
         change(created = listOf(screens(), lib("Chips", "@Composable fun Chip() {}\n")))
         assertEquals(mapOf("ScreenPreview" to listOf("Banner", "Chip")), calls("Screens.kt"))
         val defs = uc.status.readPreviewIndex()!!.composables
-        assertEquals(":app", defs.getValue("Banner").single().module)
-        assertEquals(":lib", defs.getValue("Chip").single().module)
+        assertEquals(":app", defs.getValue("Banner").single().file.module)
+        assertEquals(":lib", defs.getValue("Chip").single().file.module)
         assertEquals(listOf("Banner", "Chip", "ScreenPreview"), defs.keys.sorted())
     }
 
@@ -107,8 +108,8 @@ class PreviewCatalogTest {
         change(created = listOf(detail, lib("Chips", "@Composable fun Chip() {}\n")))
         val index = uc.status.readPreviewIndex()!!
         assertEquals(listOf("AddBar", "Local"), index.innerComposables.keys.sorted())
-        assertEquals(":app", index.innerComposables.getValue("AddBar").single().module)
-        assertEquals(":lib", index.composables.getValue("Chip").single().module)
+        assertEquals(":app", index.innerComposables.getValue("AddBar").single().file.module)
+        assertEquals(":lib", index.composables.getValue("Chip").single().file.module)
         assertFalse("AddBar" in index.composables)
         assertEquals(listOf("DetailScreen"), calls("Detail.kt")["DetailPreview"])
         assertEquals(emptyList<Any>(), uc.status.findPreviews("AddBar")!!.definitions)
@@ -153,19 +154,19 @@ class PreviewCatalogTest {
         change(created = listOf(screens(), lib("Chips", "@Composable fun Chip() {}\n")))
         val banner = previewsOf("Banner")
         assertEquals(listOf("demo.ScreensKt.ScreenPreview" to "ScreenPreview"), banner.previews.map { it.fqn to it.function })
-        assertEquals(listOf(":app"), banner.definitions.map { it.module })
+        assertEquals(listOf(":app"), banner.definitions.map { it.file.module })
         assertEquals("Banner", previewsOf(" Banner() ").name)
         val chip = previewsOf("lib.Chip")
         assertEquals("Chip", chip.name)
         assertEquals(listOf("demo.ScreensKt.ScreenPreview"), chip.previews.map { it.fqn })
-        assertEquals(listOf(":lib"), chip.definitions.map { it.module })
+        assertEquals(listOf(":lib"), chip.definitions.map { it.file.module })
     }
 
     @Test fun `같은 이름의 정의가 여럿이면 모두 싣고 Preview 는 이름으로만 찾는다`() {
         runBlocking { uc.watchers.indexPreviewFiles() }
         change(created = listOf(screens(), lib("Banners", "@Composable fun Banner() {}\n")))
         val banner = previewsOf("Banner")
-        assertEquals(listOf(":app", ":lib"), banner.definitions.map { it.module }.sorted())
+        assertEquals(listOf(":app", ":lib"), banner.definitions.map { it.file.module }.sorted())
         assertEquals(listOf("demo.ScreensKt.ScreenPreview"), banner.previews.map { it.fqn })
     }
 

@@ -1,4 +1,4 @@
-package prevue.application.domain.rule
+package prevue.infrastructure.source
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

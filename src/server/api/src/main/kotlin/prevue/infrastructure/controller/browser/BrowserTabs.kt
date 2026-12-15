@@ -2,6 +2,7 @@ package prevue.infrastructure.controller.browser
 
 import dev.zacsweers.metro.Inject
 import java.io.File
+import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceIndex
 import prevue.application.domain.model.phrase
 import prevue.application.service.Status
@@ -20,14 +21,14 @@ internal class BrowserTabs(
 
     fun open(path: String, function: String?): OpenResult {
         val f = File(path)
-        if (!f.isFile) return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
-        if (!status.hosts(f)) return OpenResult.OtherApp("prevue show ${shellQuote(f.absolutePath)}")
-        val specs = status.listPreviews(f)
+        val source = status.findSource(path) ?: return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
+        if (!source.hosted) return OpenResult.OtherApp("prevue show ${shellQuote(f.absolutePath)}")
+        val specs = status.listPreviews(source.id)
         if (specs.isEmpty()) return OpenResult.NoPreview(phrase("open.noPreview", "file" to f.name))
         if (function != null && specs.none { it.functionName == function }) {
             return OpenResult.NoPreview(phrase("open.noFunction", "file" to f.name, "fn" to function))
         }
-        core.post { tabs.openFile(f.path, function, by = "viewer") }
+        core.post { tabs.openFile(source.id, function, by = "viewer") }
         return OpenResult.Opened
     }
 
@@ -35,6 +36,6 @@ internal class BrowserTabs(
 
     fun sourceIndex(): SourceIndex? = status.readSourceIndex()
 
-    fun previewFiles(kept: (File) -> Map<String, Any?>?): Map<String, Any?> =
+    fun previewFiles(kept: (SourceId) -> Map<String, Any?>?): Map<String, Any?> =
         previewFilesJson(status.readPreviewIndex(), File(status.module().repo).canonicalPath, kept)
 }

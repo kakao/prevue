@@ -36,8 +36,8 @@ class FirstFrameIntegrationTest {
                 val isolated = engine.written(engine.show(pillSpec, ownLoader = true))
                 assertTrue(isolated.ok, isolated.message?.text)
 
-                val sharedBitmap = ImageIO.read(shared.image).toBitmap()
-                val isolatedBitmap = ImageIO.read(isolated.image).toBitmap()
+                val sharedBitmap = ImageIO.read(shared.image?.asFile()).toBitmap()
+                val isolatedBitmap = ImageIO.read(isolated.image?.asFile()).toBitmap()
                 assertTrue(
                     sharedBitmap.width == isolatedBitmap.width &&
                         sharedBitmap.height == isolatedBitmap.height &&

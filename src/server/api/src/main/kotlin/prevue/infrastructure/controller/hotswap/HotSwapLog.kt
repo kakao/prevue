@@ -1,15 +1,15 @@
 package prevue.infrastructure.controller.hotswap
 
-import java.io.File
 import prevue.application.domain.model.ExternalResult
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.BuildNotice
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.SourceChange
+import prevue.application.domain.model.ObservedSource
 
 internal object HotSwapLog {
-    fun line(change: SourceChange, r: ReloadResult, files: List<File> = change.files): String? {
+    fun line(change: SourceChange, r: ReloadResult, files: List<ObservedSource> = change.files): String? {
         val names = files.map { it.name }
         return when (r) {
             is ReloadResult.Rendered -> rendered(names, r.result)

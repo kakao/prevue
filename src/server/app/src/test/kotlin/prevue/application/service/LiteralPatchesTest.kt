@@ -1,5 +1,7 @@
 package prevue.application.service
 
+import prevue.application.domain.model.BuildOutput
+import prevue.server.fake.observedSource
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
@@ -41,9 +43,9 @@ class LiteralPatchesTest {
 
     private fun TestGraph.write(text: String, f: File = fx.file) { f.writeText(text); f.setLastModified(f.lastModified() + 1_000) }
     private fun TestGraph.watch(vararg files: File = arrayOf(fx.file)): ReloadResult = runBlocking {
-        hotReload.applySave(files.toList(), "watch", SourceChange(files.toList(), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
+        hotReload.applySave(files.map(File::getPath), "watch", SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     }
-    private fun TestGraph.waited(): WaitResult = runBlocking { status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }
+    private fun TestGraph.waited(): WaitResult = runBlocking { status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
 
     @Test fun `같은 내용의 감시 저장은 컴파일도 렌더도 하지 않는다`() {
         val uc = opened()
@@ -54,7 +56,7 @@ class LiteralPatchesTest {
         fx.renderer.shown.clear()
 
         uc.write(source(16))
-        assertEquals(ReloadResult.Unchanged(listOf(fx.file)), uc.watch())
+        assertEquals(ReloadResult.Unchanged(listOf(fx.file.path)), uc.watch())
         assertEquals(1, fx.compiler.compiled.size)
         assertEquals(emptyList<Any>(), fx.renderer.shown.toList())
         assertEquals(gen, uc.workspace.now.board!!.gen)
@@ -88,7 +90,7 @@ class LiteralPatchesTest {
         runBlocking { uc.boards.focus(0, by = "test") }
         fx.renderer.shown.clear()
         uc.write(source(16))
-        assertEquals(ReloadResult.Unchanged(listOf(fx.file)), uc.watch())
+        assertEquals(ReloadResult.Unchanged(listOf(fx.file.path)), uc.watch())
         assertEquals(emptyList<Any>(), fx.renderer.shown.toList())
     }
 
@@ -132,7 +134,7 @@ class LiteralPatchesTest {
         val uc = opened()
         uc.write(source(16)); uc.watch()
         uc.write(source(24))
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "cli") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }
         assertEquals(2, fx.compiler.compiled.size)
 
         runBlocking { uc.boards.focus(0, by = "test") }
@@ -162,7 +164,7 @@ class LiteralPatchesTest {
 
         uc.write(source(40, "// 코드가 바뀌었다\n")); uc.watch()
         fx.renderer.dropped.clear()
-        runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(File(fx.root, "app/build/classes")), outputsExist = true), done = true) }
+        runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true), done = true) }
         assertEquals(listOf(owner), fx.renderer.dropped.distinct())
         uc.write(source(48, "// 코드가 바뀌었다\n"))
         assertEquals("OK", (uc.watch() as ReloadResult.Rendered).result.shot.compile?.exitCode)

@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -26,6 +28,7 @@ import prevue.infrastructure.bindings.Closer
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.InfraConfig
 import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
 import prevue.application.domain.model.ReloadResult
 import prevue.infrastructure.json.Json
 import prevue.server.fake.realDispatchers
@@ -49,7 +52,7 @@ class InfraIntegrationTest {
             val ws = graph.workspace
             assertEquals(":feature:pearl", ws.module.module)
             assertTrue(ws.module.modules.containsAll(listOf(":feature:pearl", ":app")))
-            assertEquals(1, ws.watchRoots.count { it == copy.parentFile.canonicalFile })
+            assertEquals(1, ws.watchRoots.count { it.location == copy.parentFile.canonicalPath })
             graph.startServer()
             val uc = graph
             assertNotNull(uc.status.read().watch)
@@ -61,7 +64,7 @@ class InfraIntegrationTest {
             assertTrue(first.ok, first.message.toString())
             ws.awaitBoardFilled(timeoutMs = 60_000)
             copy.appendText("\n")
-            val saved = uc.hotReload.applySave(listOf(copy), "test")
+            val saved = uc.hotReload.applySave(listOf(copy.path), "test")
             assertTrue(saved is ReloadResult.Rendered, saved.toString())
             assertTrue((saved as ReloadResult.Rendered).result.ok)
             ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -80,6 +83,45 @@ class InfraIntegrationTest {
             assertNull(graph.values)
             val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
             assertTrue(shown.ok, shown.message.toString())
+        }
+        Unit
+    }
+
+    @Test fun `링크로 연 프리뷰는 감시 중인 원본을 저장하면 같은 탭에서 다시 그린다`() = runBlocking {
+        val root = File(dir, "linked-src")
+        val copy = PearlFixture.appCopy(root)
+        val link = Files.createSymbolicLink(File(dir, "LinkedPearl.kt").toPath(), copy.toPath()).toFile()
+        withGraph(config.copy(port = 0, extraWatch = listOf(root))) { graph ->
+            graph.startServer()
+            val entry = graph.entryPoints
+            entry.start()
+            try {
+                awaitUntil("원본 감시 시작") { graph.status.read().watch?.source?.isNotEmpty() == true }
+                val opened = graph.tabs.openPreview(link.path, null, emptyMap(), "test")
+                assertTrue(opened.shot.out.ok, opened.shot.out.message.toString())
+                val ws = graph.workspace
+                ws.awaitBoardFilled(timeoutMs = 60_000)
+                val key = ws.now.activeTab
+                val gen = ws.now.board!!.gen
+
+                copy.appendText(
+                    "\n@Preview(widthDp = 24, heightDp = 24, showBackground = true)\n" +
+                        "@Composable\nfun WatchedSavePreview() { Box(Modifier.fillMaxSize()) }\n",
+                )
+                val updated = withTimeout(60_000) {
+                    ws.state.first { state ->
+                        val board = state.board
+                        board != null && board.gen > gen && board.cards.any {
+                            it.spec.functionName == "WatchedSavePreview" && it.hasImage(board.gen)
+                        }
+                    }
+                }
+                assertEquals(listOf(key), updated.tabs.map { it.key })
+                assertEquals(key, updated.activeTab)
+            } finally {
+                entry.stopInputs()
+                entry.awaitStopped()
+            }
         }
         Unit
     }

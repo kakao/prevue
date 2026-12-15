@@ -1,5 +1,7 @@
 package prevue.application.service
 
+import prevue.application.domain.model.BuildOutput
+import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -60,7 +62,7 @@ class UseCaseTest {
     private fun opened(clock: FakeClock = FakeClock()): TestGraph =
         fx.graph(clock).also { runBlocking { it.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }; it.workspace.awaitBoardFilled() }
 
-    private fun TestGraph.save(by: String = "test"): ReloadResult = runBlocking { hotReload.applySave(listOf(fx.file), by) }
+    private fun TestGraph.save(by: String = "test"): ReloadResult = runBlocking { hotReload.applySave(listOf(fx.file.path), by) }
 
     @Test fun `저장하는 동안 status는 컴파일 중이고 끝나면 저장한 쪽이 마지막으로 그린 쪽이다`() {
         val uc = opened()
@@ -68,7 +70,7 @@ class UseCaseTest {
         val during = CopyOnWriteArrayList<Any?>()
         fx.compiler.fails = { _, _ -> during += uc.status.read().work; false }
         uc.save(by = "watch")
-        assertEquals(listOf(prevue.application.domain.model.Work.Compiling(listOf(fx.file), "watch")), during.distinct())
+        assertEquals(listOf(prevue.application.domain.model.Work.Compiling(listOf(uc.sourceFiles.source(fx.file.observedSource().id)), "watch")), during.distinct())
         val after = uc.status.read()
         assertEquals("watch", after.shownBy)
         assertEquals(null, after.work)
@@ -92,13 +94,13 @@ class UseCaseTest {
         val uc = opened()
         val ws = uc.workspace
         val fresh = java.io.File(fx.srcRoot, "demo/Fresh.kt").apply { writeText("package demo\nfun fresh() = 1\n") }
-        ws.noteCreated(listOf(fresh), emptyList())
+        ws.noteCreated(listOf(fresh.observedSource().id), emptyList())
 
         fx.compiler.ok = false
         fx.compiler.compiled.clear()
         uc.save()
         assertEquals(setOf(fx.file, fresh.canonicalFile), fx.compiler.compiled.flatten().toSet())
-        assertEquals(setOf(fresh.canonicalPath), ws.now.newFiles)
+        assertEquals(setOf(fresh.observedSource().id), ws.now.newFiles)
 
         fx.compiler.ok = true
         uc.save()
@@ -107,7 +109,7 @@ class UseCaseTest {
         uc.save()
         assertEquals(listOf(fx.file), fx.compiler.compiled.flatten(), "한 번 실은 새 파일은 다시 싣지 않는다 — 그 뒤의 수정은 저장으로 온다")
 
-        ws.noteCreated(listOf(fresh), emptyList()); ws.noteCreated(emptyList(), listOf(fresh))
+        ws.noteCreated(listOf(fresh.observedSource().id), emptyList()); ws.noteCreated(emptyList(), listOf(fresh.observedSource().id))
         assertTrue(ws.now.newFiles.isEmpty(), "지운 새 파일은 싣지 않는다")
     }
 
@@ -117,7 +119,7 @@ class UseCaseTest {
         val before = java.io.File(fx.srcRoot, "demo/Shape.kt").apply { writeText("package demo\nval blob = 1\n") }
         fx.compiler.built = mapOf(":app" to before.lastModified() - 60_000)
         val uc = watched()
-        assertTrue(before.canonicalPath in uc.workspace.now.newFiles)
+        assertTrue(before.observedSource().id in uc.workspace.now.newFiles)
         fx.compiler.needs = setOf(before.canonicalFile)
         fx.compiler.compiled.clear()
 
@@ -126,7 +128,7 @@ class UseCaseTest {
         assertTrue(r is ReloadResult.Rendered, "$r")
         assertEquals(1, fx.compiler.compiled.size, "한 번에 함께 싣는다 — 실패하고 다시 하지 않는다")
         assertTrue(before.canonicalFile in fx.compiler.compiled.single())
-        assertTrue(before.canonicalPath !in uc.workspace.now.newFiles)
+        assertTrue(before.observedSource().id !in uc.workspace.now.newFiles)
     }
 
     @Test fun `앞 서버의 오버레이에 이어 쓴 소스는 빌드 뒤에 바뀌었어도 새 파일로 올리지 않는다`() {
@@ -135,8 +137,8 @@ class UseCaseTest {
         fx.compiler.built = mapOf(":app" to kept.lastModified() - 60_000)
         fx.compiler.kept = mapOf(kept.canonicalPath to kept.lastModified(), edited.canonicalPath to edited.lastModified() - 1_000)
         val uc = watched()
-        assertTrue(kept.canonicalPath !in uc.workspace.now.newFiles)
-        assertTrue(edited.canonicalPath in uc.workspace.now.newFiles, "이어 쓴 뒤에 또 바뀐 소스는 시드다")
+        assertTrue(kept.observedSource().id !in uc.workspace.now.newFiles)
+        assertTrue(edited.observedSource().id in uc.workspace.now.newFiles, "이어 쓴 뒤에 또 바뀐 소스는 시드다")
     }
 
     @Test fun `빌드 시각을 모르면 소스를 새 파일로 올리지 않는다`() {
@@ -145,14 +147,14 @@ class UseCaseTest {
         fx.compiler.compiled.clear()
         uc.save()
         assertEquals(listOf(listOf(fx.file)), fx.compiler.compiled.toList())
-        assertTrue(before.canonicalPath !in uc.workspace.now.newFiles)
+        assertTrue(before.observedSource().id !in uc.workspace.now.newFiles)
     }
 
     @Test fun `오류가 함께 실은 새 파일 안에만 났으면 그것을 빼고 다시 해 저장은 그려진다`() {
         val uc = opened()
         val ws = uc.workspace
         val half = java.io.File(fx.srcRoot, "demo/Half.kt").apply { writeText("package demo\n") }.canonicalFile
-        ws.noteCreated(listOf(half), emptyList())
+        ws.noteCreated(listOf(half.observedSource().id), emptyList())
         fx.compiler.broken = setOf(half)
         fx.compiler.compiled.clear()
 
@@ -166,7 +168,7 @@ class UseCaseTest {
         val uc = opened()
         val ws = uc.workspace
         val built = java.io.File(fx.srcRoot, "demo/Built.kt").apply { writeText("package demo\n"); setLastModified(1_000_000) }
-        ws.noteCreated(listOf(built), emptyList())
+        ws.noteCreated(listOf(built.observedSource().id), emptyList())
         fx.compiler.built = mapOf(":app" to 2_000_000L)
         fx.compiler.compiled.clear()
         uc.save()
@@ -243,7 +245,7 @@ class UseCaseTest {
         val s = uc.workspace.now
         assertEquals(TabMove.OPENED, r.tab)
         assertEquals(fx.file.canonicalPath, s.activeTab)
-        assertEquals(fx.file.canonicalFile, s.activeTabOrNull()!!.file)
+        assertEquals(fx.file.canonicalPath, s.activeTabOrNull()!!.file.id.location)
         assertEquals(1, s.board!!.focus)
         assertTrue(s.interactive)
         assertNotNull(s.focusAttachedAt)
@@ -328,7 +330,7 @@ class UseCaseTest {
         assertEquals(2, uc.workspace.now.board!!.cards.size)
 
         fx.renderer.providerValues["demo.Names"] = 3
-        runBlocking { uc.hotReload.applySave(listOf(samples), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(samples.path), "test") }
         assertEquals(3, uc.workspace.now.board!!.cards.size)
         uc.workspace.awaitBoardFilled()
     }
@@ -364,7 +366,7 @@ class UseCaseTest {
         assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
 
         val card = queued { uc.boards.drawCard(1, force = true, by = "test") }
-        val reload = queued { uc.hotReload.applySave(listOf(fx.file), "test") }
+        val reload = queued { uc.hotReload.applySave(listOf(fx.file.path), "test") }
         assertTrue(uc.workspace.reloadPending)
 
         fx.renderer.showGate = null; gate.countDown()
@@ -379,13 +381,13 @@ class UseCaseTest {
         uc.save()
 
         fx.file.setLastModified(40_000_000)
-        val stale = runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 20) }
+        val stale = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 20) }
         assertTrue(stale is WaitResult.TimedOut)
 
         uc.save()
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }.ok)
+        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }.ok)
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }
+        val waiting = queued { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         fx.file.setLastModified(60_000_000)
         uc.save()
         assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
@@ -394,7 +396,7 @@ class UseCaseTest {
     @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
         var wallMs = 10_000_000L
         val uc = fx.graph(clock = { wallMs }, monotonic = { testScheduler.currentTime * 1_000_000 })
-        val waiting = async { uc.status.awaitRender(listOf(fx.file), timeoutMs = 50) }
+        val waiting = async { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 50) }
         runCurrent()
 
         wallMs += 10_000
@@ -415,14 +417,14 @@ class UseCaseTest {
         assertTrue(none is IllegalArgumentException && "기다릴 파일이 없다" in none.message!!, "$none")
 
         val uc = opened()
-        val gone = runCatching { runBlocking { uc.status.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt")), timeoutMs = 5_000) } }.exceptionOrNull()
+        val gone = runCatching { runBlocking { uc.status.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(gone is IllegalArgumentException && "파일이 없다" in gone.message!!, "$gone")
         val outside = java.io.File(fx.root, "elsewhere/Out.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
-        val out = runCatching { runBlocking { uc.status.awaitRender(listOf(outside), timeoutMs = 5_000) } }.exceptionOrNull()
+        val out = runCatching { runBlocking { uc.status.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(out is IllegalArgumentException && "감시하지 않는 파일" in out.message!! && "Out.kt" in out.message!!, "$out")
 
         val unwatched = fx.graph(watchRoots = false)
-        val off = runCatching { runBlocking { unwatched.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) } }.exceptionOrNull()
+        val off = runCatching { runBlocking { unwatched.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(off is IllegalArgumentException && "감시가 꺼져 있다" in off.message!!, "$off")
     }
 
@@ -436,18 +438,18 @@ class UseCaseTest {
         val uc = fx.graph()
         runBlocking { uc.tabs.openPreview("demo.CardsKt.Card0", null, emptyMap(), "test") }
         uc.save()
-        val w = runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }
-        assertEquals(fx.file.canonicalFile, (w as WaitResult.BoardDone).file.canonicalFile)
+        val w = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        assertEquals(fx.file.canonicalPath, (w as WaitResult.BoardDone).file.id.location)
     }
 
     @Test fun `컴파일 시각은 세대를 올린 뒤에 적는다`() {
         val uc = opened()
         val gate = CountDownLatch(1)
         fx.renderer.codeGate = gate
-        val reload = async { uc.hotReload.applySave(listOf(fx.file), "test") }
+        val reload = async { uc.hotReload.applySave(listOf(fx.file.path), "test") }
         assertTrue(fx.renderer.codeEntered.tryAcquire(5, TimeUnit.SECONDS))
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file), timeoutMs = 5_000) }
+        val waiting = queued { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         assertFalse(waiting.isDone, "세대가 오르기 전에 await가 답했다")
 
         gate.countDown()
@@ -459,7 +461,7 @@ class UseCaseTest {
 
     @Test fun `밖의 빌드는 끝나면 스스로 닫고 닫은 뒤의 낡음을 싣는다`() {
         val uc = opened()
-        val built = BuildChange(own = listOf(java.io.File(fx.root, "app/build/classes")), outputsExist = true)
+        val built = BuildChange(own = listOf(BuildOutput(java.io.File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         assertEquals(ExternalResult.BuildPending, runBlocking { uc.externalBuilds.applyBuild(built, done = false) })
         assertTrue("build" in uc.workspace.now.stale)
 
@@ -472,7 +474,7 @@ class UseCaseTest {
 
     @Test fun `의존 모듈의 빌드는 그 모듈의 오버레이만 버리고 엔진을 새로 받게 한다`() {
         val uc = opened()
-        val r = runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(fx.libOut), outputsExist = true), done = true) }
+        val r = runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(BuildOutput(fx.libOut.absolutePath)), outputsExist = true), done = true) }
         assertTrue(r is ExternalResult.Redrawn)
         assertEquals(listOf(":lib"), fx.compiler.cleared.toList())
         assertEquals(1, fx.renderer.buildChanges)
@@ -480,7 +482,7 @@ class UseCaseTest {
 
     @Test fun `모듈을 넘는 저장은 모듈마다 의존 먼저 컴파일한다`() {
         val uc = opened()
-        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file, fx.libFile), "test") }.ok)
+        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.ok)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
@@ -519,7 +521,7 @@ class UseCaseTest {
 
     @Test fun `프리뷰가 없을 때의 리소스 · 빌드 파일 변화도 다음 show 가 싣는다`() {
         val uc = fx.graph(FakeClock())
-        val change = BuildChange(resources = listOf(java.io.File(fx.root, "app/x.ap_")), buildFiles = listOf(java.io.File(fx.root, "settings.gradle.kts")), outputsExist = false)
+        val change = BuildChange(resources = listOf(java.io.File(fx.root, "app/x.ap_").absolutePath), buildFiles = listOf(java.io.File(fx.root, "settings.gradle.kts").absolutePath), outputsExist = false)
         assertEquals(ExternalResult.NoPreview, runBlocking { uc.externalBuilds.applyBuild(change, done = true) })
         val r = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         assertEquals(setOf("resources", "build-files"), r.stale.keys)
@@ -529,7 +531,7 @@ class UseCaseTest {
         val uc = opened()
         fx.compiler.derived = setOf(":lib")
         fx.compiler.fails = { m, _ -> m == ":lib" }
-        val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile), "test") } as ReloadResult.CompileFailed
+        val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") } as ReloadResult.CompileFailed
         assertTrue("prevue warmup ${fx.libFile.path} " in r.compile.hint?.text.orEmpty(), r.compile.hint?.text)
         assertEquals(r.compile.hint, uc.workspace.now.stale.getValue("compile").remedy)
     }
@@ -539,7 +541,7 @@ class UseCaseTest {
         fx.compiler.overlay = setOf("lib.ThemeKt")
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "Exception raised during rendering: 'long lib.ThemeKt.accent(int, androidx.compose.runtime.Composer, int)'"
-        val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile), "test") }
+        val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
         assertTrue(r.ok, (r as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
         assertEquals(uc.workspace.graph.roots, fx.compiler.callerRoots)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
@@ -548,7 +550,7 @@ class UseCaseTest {
     @Test fun `보여 주는 것이 없으면 저장도 밖의 변화도 거른다`() {
         val uc = fx.graph()
         assertEquals(ReloadResult.NothingShown, uc.save("watch"))
-        val built = BuildChange(own = listOf(java.io.File(fx.root, "app/build/classes")), outputsExist = true)
+        val built = BuildChange(own = listOf(BuildOutput(java.io.File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         assertEquals(ExternalResult.NoPreview, runBlocking { uc.externalBuilds.applyBuild(built, done = true) })
         assertTrue(uc.workspace.now.stale.isEmpty())
     }
@@ -792,18 +794,18 @@ class UseCaseTest {
     @Test fun `연 전의 다른 파일의 컴파일 실패는 새 보드의 기다림을 막지 않는다`() {
         val uc = opened()
         fx.compiler.ok = false
-        runBlocking { uc.hotReload.applySave(listOf(fx.libFile), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
         fx.compiler.ok = true
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.libFile), timeoutMs = 2_000) } is WaitResult.CompileFailed)
+        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.libFile.path), timeoutMs = 2_000) } is WaitResult.CompileFailed)
 
         fx.file.setLastModified(1_000)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        val r = runBlocking { uc.status.awaitRender(listOf(fx.file), timeoutMs = 2_000) }
+        val r = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
         assertTrue(r is WaitResult.BoardDone, "$r")
         assertTrue("compile" in (r as WaitResult.BoardDone).stale)
 
         fx.compiler.ok = false
-        runBlocking { uc.hotReload.applySave(listOf(fx.libFile), "test") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
         assertTrue(runBlocking { uc.status.awaitRender(emptyList(), timeoutMs = 2_000) } is WaitResult.CompileFailed)
     }
 

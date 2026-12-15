@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import java.io.File
+import prevue.application.domain.model.SourceId
 import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +21,8 @@ import prevue.application.domain.model.Shot
 import prevue.application.domain.model.StaleReason
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
-import prevue.application.domain.model.isUnder
+import prevue.application.domain.model.WatchRoot
+import prevue.application.domain.model.WatchedId
 import prevue.application.lang.Clock
 import prevue.application.lang.MonotonicClock
 import prevue.application.port.WorkspaceStore
@@ -30,12 +31,10 @@ class Workspace(
     val module: ModuleInfo,
     private val clock: Clock,
     val graph: ModuleGraph,
-    roots: List<File>,
+    val watchRoots: List<WatchRoot>,
     private val store: WorkspaceStore,
     internal val monotonic: MonotonicClock,
 ) {
-    val watchRoots: List<File> = roots.map { it.canonicalFile }.distinct()
-
     init { store.edit { it.copy(lastRenderMs = clock.nowMs(), lastRenderNs = monotonic.nowNs()) } }
 
     val state: StateFlow<WorkspaceState> get() = store.state
@@ -45,11 +44,6 @@ class Workspace(
     fun nowMs(): Long = clock.nowMs()
 
     internal fun nowInstant(): Instant = clock.nowInstant()
-
-    fun hosts(f: File): Boolean {
-        val c = f.canonicalFile
-        return graph.contains(c) || watchRoots.any { c.isUnder(it) }
-    }
 
     fun recordCard(epoch: BoardEpoch, index: Int, gen: Int, r: CardResult) {
         store.edit { it.withCard(epoch, index, gen, r) }
@@ -67,10 +61,9 @@ class Workspace(
         store.edit { it.withMiss(round, d) }
     }
 
-    fun noteCreated(created: List<File>, deleted: List<File>) {
+    fun noteCreated(created: List<SourceId>, deleted: List<SourceId>) {
         if (created.isEmpty() && deleted.isEmpty()) return
-        val added = created.map { it.canonicalPath }; val gone = deleted.map { it.canonicalPath }.toSet()
-        store.edit { it.withCreated(added, gone) }
+        store.edit { it.withCreated(created, deleted.toSet()) }
     }
 
     private val seeding = MutableStateFlow<Job?>(null)
@@ -113,14 +106,14 @@ class WorkspaceEditor internal constructor(
     fun updateBoard(epoch: BoardEpoch? = null, f: (Board) -> Board): Board? =
         update { s -> s.board?.takeIf { epoch == null || it.epoch == epoch }?.let { s.copy(board = f(it)) } ?: s }.board
 
-    fun markCompiled(seen: Map<String, Long>) {
+    fun markCompiled(seen: Map<WatchedId, Long>) {
         val now = clock.nowMs()
         update { it.copy(compiledMtime = it.compiledMtime + seen.mapValues { (_, m) -> m to now }) }
     }
 
-    fun forgetNew(files: List<File>) {
+    fun forgetNew(files: List<SourceId>) {
         if (files.isEmpty()) return
-        val done = files.map { it.canonicalPath }.toSet()
+        val done = files.toSet()
         update { it.copy(newFiles = it.newFiles - done) }
     }
 

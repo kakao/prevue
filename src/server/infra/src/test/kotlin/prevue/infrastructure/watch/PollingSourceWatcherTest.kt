@@ -19,6 +19,9 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import prevue.application.domain.model.SourceChange
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.ObservedSource
+import prevue.server.fake.observedSource
 import prevue.server.fake.awaitUntil
 import prevue.server.fake.dispatchersOn
 import prevue.server.fake.realDispatchers
@@ -33,7 +36,7 @@ class PollingSourceWatcherTest {
         only: (SourceChange) -> Boolean, validate: suspend ReceiveTurbine<SourceChange>.() -> Unit,
     ) =
         runBlocking {
-            changes(hot, shown).filter(only).test(timeout = 5.seconds) {
+            changes({ hot().map { SourceId(it.path) } }, { id, mtime -> shown(File(id.location), mtime) }).filter(only).test(timeout = 5.seconds) {
                 awaitFirstTick()
                 validate()
                 cancelAndIgnoreRemainingEvents()
@@ -46,16 +49,16 @@ class PollingSourceWatcherTest {
         PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).watch(only = { it.created.isNotEmpty() || it.deleted.isNotEmpty() }) {
             val fresh = File(root, "a/New.kt").apply { writeText("package a\n") }
             val c1 = awaitItem()
-            assertEquals(listOf(fresh), c1.created)
-            assertEquals(emptyList<File>(), c1.files)
+            assertEquals(listOf(fresh.observedSource()), c1.created)
+            assertEquals(emptyList<ObservedSource>(), c1.files)
 
             val nested = File(root, "b/c/Deep.kt").apply { parentFile.mkdirs(); writeText("package c\n") }
-            assertEquals(listOf(nested), awaitItem().created)
+            assertEquals(listOf(nested.observedSource()), awaitItem().created)
 
             old.delete()
             val c3 = awaitItem()
-            assertEquals(listOf(old), c3.deleted)
-            assertEquals(emptyList<File>(), c3.files)
+            assertEquals(listOf(old.observedSource()), c3.deleted)
+            assertEquals(emptyList<ObservedSource>(), c3.files)
         }
     }
 
@@ -65,8 +68,40 @@ class PollingSourceWatcherTest {
         PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { periodMs = 60_000 }.watch({ listOf(shown) }, only = { it.files.isNotEmpty() }) {
             overwrite(shown)
             val c = awaitItem()
-            assertEquals(listOf(shown), c.files)
-            assertEquals(emptyList<File>(), c.created)
+            assertEquals(listOf(shown.observedSource()), c.files)
+            assertEquals(emptyList<ObservedSource>(), c.created)
+        }
+    }
+
+    @Test fun `끊어진 링크의 삭제는 가리키던 소스 식별자를 싣는다`() {
+        val root = directory.toFile().canonicalFile
+        val watched = File(root, "watched").apply { mkdir() }
+        val original = File(root, "Target.kt").apply { writeText("package demo\n") }
+        val link = Files.createSymbolicLink(File(watched, "Alias.kt").toPath(), original.toPath()).toFile()
+        val before = link.observedSource()
+        val watcher = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(watched), realDispatchers)
+        watcher.watch(only = { it.deleted.isNotEmpty() }) {
+            assertTrue(original.delete())
+            assertTrue(link.delete())
+            val change = awaitItem()
+            assertEquals(listOf(before), change.deleted)
+            assertTrue(change.files.isEmpty())
+        }
+    }
+
+    @Test fun `같은 XML을 가리키는 두 리소스 경로의 저장을 함께 알린다`() {
+        val root = directory.toFile().canonicalFile
+        val original = File(root, "res/values/strings.xml").apply { parentFile.mkdirs(); writeText("<resources/>") }
+        val alias = File(root, "res/values-fr/strings.xml").apply { parentFile.mkdirs() }
+        Files.createSymbolicLink(alias.toPath(), original.toPath())
+        val watcher = PollingSourceWatcher(
+            SystemClocks.monotonic, SystemClocks.wall, listOf(original.parentFile, alias.parentFile), realDispatchers, extension = "xml",
+        ).apply { statSliceTicks = 1 }
+        watcher.watch(only = { it.files.isNotEmpty() }) {
+            overwrite(original)
+            val change = awaitItem()
+            assertEquals(setOf(original.path, alias.path), change.files.map { it.path }.toSet())
+            assertEquals(setOf(original.observedSource().id), change.files.map { it.id }.toSet())
         }
     }
 
@@ -77,14 +112,14 @@ class PollingSourceWatcherTest {
             awaitTicks(watcher, 5)
             expectNoEvents()
             overwrite(outside)
-            assertEquals(listOf(outside), awaitItem().files)
+            assertEquals(listOf(outside.observedSource()), awaitItem().files)
         }
     }
 
     @Test fun `감시 루트 밖의 보여 주는 파일이 그림과 다른 내용이면 처음 볼 때 알린다`() {
         val (watcher, outside) = outsideRoot()
         watcher.watch({ listOf(outside) }, { _, _ -> false }, only = { it.files.isNotEmpty() }) {
-            assertEquals(listOf(outside), awaitItem().files)
+            assertEquals(listOf(outside.observedSource()), awaitItem().files)
         }
     }
 
@@ -101,7 +136,7 @@ class PollingSourceWatcherTest {
             awaitTicks(watcher, 10)
             outside.writeText("package a\nval again = 1\n")
             outside.setLastModified(opened + 5_000)
-            assertEquals(listOf(outside), awaitItem().files)
+            assertEquals(listOf(outside.observedSource()), awaitItem().files)
         }
     }
 
@@ -124,7 +159,7 @@ class PollingSourceWatcherTest {
         PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { statSliceTicks = 1 }.watch(only = { it.files.isNotEmpty() }) {
             overwrite(quiet)
             quiet.parentFile.setLastModified(dirMtime)
-            assertEquals(listOf(quiet), awaitItem().files)
+            assertEquals(listOf(quiet.observedSource()), awaitItem().files)
         }
     }
 
@@ -135,8 +170,8 @@ class PollingSourceWatcherTest {
             val tmp = File(root, "a/Saved.kt.tmp").apply { writeText("package a\n// saved\n"); setLastModified(target.lastModified() + 2_000) }
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             val c = awaitItem()
-            assertEquals(listOf(target), c.files)
-            assertEquals(emptyList<File>(), c.created)
+            assertEquals(listOf(target.observedSource()), c.files)
+            assertEquals(emptyList<ObservedSource>(), c.created)
         }
     }
 
@@ -145,7 +180,7 @@ class PollingSourceWatcherTest {
         val deep = File(root, "b/c/Deep.kt").apply { parentFile.mkdirs(); writeText("package c\n") }
         PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).watch(only = { it.deleted.isNotEmpty() }) {
             File(root, "b").deleteRecursively()
-            assertEquals(listOf(deep), awaitItem().deleted)
+            assertEquals(listOf(deep.observedSource()), awaitItem().deleted)
         }
     }
 
@@ -159,7 +194,7 @@ class PollingSourceWatcherTest {
             val born = File(dir, "Born.kt").apply { writeText("package a\n") }
             dir.setLastModified(dirMtime)
             val seen = ArrayList<SourceChange>()
-            while (seen.none { gone in it.deleted } || seen.none { born in it.created }) {
+            while (seen.none { gone.observedSource() in it.deleted } || seen.none { born.observedSource() in it.created }) {
                 seen += runCatching { awaitItem() }.getOrElse { throw AssertionError("지운 파일 · 새 파일을 다 줍지 못했다: $seen", it) }
             }
             assertTrue(seen.all { it.files.isEmpty() }, "$seen")
@@ -190,7 +225,7 @@ class PollingSourceWatcherTest {
         advanceTimeBy(100)
         runCurrent()
         val change = changes.single()
-        assertEquals(listOf(born), change.created)
+        assertEquals(listOf(born.observedSource()), change.created)
         assertEquals(born.lastModified(), change.mtimeMs)
         assertEquals(wallMs, change.firedMs)
         assertEquals(300_000_000L, change.firedNs)

@@ -1,6 +1,7 @@
 package prevue.infrastructure.source
 
 import java.io.File
+import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.lang.runCatchingCancellable
 
@@ -35,11 +36,11 @@ internal object PreviewLocator {
         }
     }
 
-    fun fromFile(file: File, multi: MultiPreview? = null): List<PreviewSpec> {
+    fun fromFile(file: File, multi: MultiPreview? = null, source: SourceId = SourceId(file.canonicalPath)): List<PreviewSpec> {
         val text = file.readText()
         val head = head(text, file)
         val found = annoRe.findAll(text).mapNotNull { found(text, it, head, multi) }.toList()
-        return specs(found, head, file, multi)
+        return specs(found, head, file, multi, source)
     }
 
     private fun head(text: String, file: File): Head {
@@ -79,14 +80,14 @@ internal object PreviewLocator {
         return parseArgs(text.substring(i + 1, close)) to close + 1
     }
 
-    private fun specs(found: List<Found>, head: Head, file: File, multi: MultiPreview?): List<PreviewSpec> {
+    private fun specs(found: List<Found>, head: Head, file: File, multi: MultiPreview?, source: SourceId): List<PreviewSpec> {
         val direct = DirectArgs(found, head.classFqn, file, multi)
         val out = ArrayList<PreviewSpec>()
         val perFunction = HashMap<String, Int>()
         for (fd in found) for (s in direct.sets(fd)) {
             val k = perFunction.next(fd.name)
             val id = if (k == 0) fd.name else "${fd.name}_$k"
-            out += PreviewSpec("${head.classFqn}.${fd.name}", id, s, file, out.size, fd.methodParams)
+            out += PreviewSpec("${head.classFqn}.${fd.name}", id, s, source, out.size, fd.methodParams)
         }
         return out
     }

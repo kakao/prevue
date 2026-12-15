@@ -8,6 +8,7 @@ import prevue.application.service.Workspace
 import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.bindings.Closer
 import prevue.infrastructure.bindings.EntryHooks
+import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.InfraConfig
 import prevue.infrastructure.bindings.TargetCheckout
 import prevue.application.service.HotReload
@@ -26,6 +27,7 @@ internal interface InfraGraph {
     val builds: BuildWatcher?
     @ValueFiles val values: SourceWatcher?
     val startServer: StartServer
+    val entryPoints: EntryPoints
     val status: Status
     val tabs: Tabs
     val hotReload: HotReload

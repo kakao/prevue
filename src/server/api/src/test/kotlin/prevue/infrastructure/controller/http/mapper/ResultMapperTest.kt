@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.http.mapper
 
+import prevue.server.fake.asSourceFile
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -43,7 +44,7 @@ class ResultMapperTest {
     }
 
     @Test fun `인터랙티브 중인 보드의 wait 문구`() {
-        val r = WaitResult.BoardDone(File("/a/B.kt"), 1, complete = false, waitedMs = 5, stale = emptyMap(), cards = emptyList(), interactiveCard = 2).toJson()
+        val r = WaitResult.BoardDone(File("/a/B.kt").asSourceFile(), 1, complete = false, waitedMs = 5, stale = emptyMap(), cards = emptyList(), interactiveCard = 2).toJson()
         assertEquals(2, r["interactive"])
         assertEquals(
             "카드 2 가 인터랙티브(사람이 뷰어에서 조작 중일 수 있다)라 다른 카드는 입력이 1초 잠잠할 때 옆 태스크로 다시 그린다 — " +
@@ -70,8 +71,8 @@ class ResultMapperTest {
 
     @Test fun `탭은 KMP 소스 세트가 있을 때만 싣는다`() {
         val f = File("/r/feature/a/src/commonMain/kotlin/Screen.kt")
-        assertEquals("commonMain", TabView(f.path, f, ":feature:a", active = true, stale = false, sourceSet = "commonMain").toJson()["sourceSet"])
-        assertEquals(false, TabView(f.path, f, ":app", active = true, stale = false).toJson().containsKey("sourceSet"))
+        assertEquals("commonMain", TabView(f.path, f.asSourceFile(":feature:a"), ":feature:a", active = true, stale = false, sourceSet = "commonMain").toJson()["sourceSet"])
+        assertEquals(false, TabView(f.path, f.asSourceFile(":app"), ":app", active = true, stale = false).toJson().containsKey("sourceSet"))
     }
 
     @Test fun `아이템은 없는 값을 싣지 않는다`() {

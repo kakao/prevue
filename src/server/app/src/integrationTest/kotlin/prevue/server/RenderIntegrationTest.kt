@@ -1,5 +1,7 @@
 package prevue.server
 
+import prevue.infrastructure.source.sourceRoot
+import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.application.service.Workspace
 import prevue.infrastructure.bindings.EntryPoints
@@ -106,7 +108,7 @@ class RenderIntegrationTest {
         screenFile = File(appFile.parentFile, "PearlScreen.kt")
         val watched = listOf(appRoot)
         watcher = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)
-        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, sources = watcher), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, log = { logs += it }))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
@@ -118,7 +120,7 @@ class RenderIntegrationTest {
         assertEquals(emptyList<String>(), RendererSurfaces.unopened(RendererSurfaces(engine.renderer).all()))
         val shown = ws.now.lastResult!!
         assertTrue(shown.ok, shown.toString())
-        val placed = PearlFixture.tree(shown.tree!!).nodes.filter { it.file.endsWith(".kt") && it.line > 0 }
+        val placed = PearlFixture.tree(shown.tree!!.asFile()).nodes.filter { it.file.endsWith(".kt") && it.line > 0 }
         assertTrue(placed.isNotEmpty(), "Compose 트리에 파일:줄이 없다")
     }
 
@@ -127,8 +129,8 @@ class RenderIntegrationTest {
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
         val initial = engine.written(engine.show(preview))
         assertTrue(initial.ok, initial.message?.text)
-        val image = initial.image!!
-        val tree = initial.tree!!
+        val image = initial.image!!.asFile()
+        val tree = initial.tree!!.asFile()
         val beforeImage = image.readBytes()
         val beforeTree = tree.readBytes()
         engine.buildChanged()
@@ -140,7 +142,7 @@ class RenderIntegrationTest {
         engine.buildChanged()
         val recovered = engine.written(engine.show(preview))
         assertTrue(recovered.ok, recovered.message?.text)
-        assertTrue(beforeImage.contentEquals(recovered.image!!.readBytes()))
+        assertTrue(beforeImage.contentEquals(recovered.image!!.asFile().readBytes()))
         engine.codeChanged()
         val realFailure = engine.written(engine.show(preview.copy(fqn = "missing.PermanentKt.Preview")))
         assertEquals(FailureKind.NOT_FOUND, realFailure.failure)
@@ -165,12 +167,12 @@ class RenderIntegrationTest {
         val bare = engine.written(engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")))
         val night = engine.written(engine.show(nightCard))
         assertTrue(bars.ok && bare.ok && night.ok, listOf(bars, bare, night).mapNotNull { it.message?.text }.joinToString())
-        val (withBars, without) = ImageIO.read(bars.image!!) to ImageIO.read(bare.image!!)
+        val (withBars, without) = ImageIO.read(bars.image!!.asFile()) to ImageIO.read(bare.image!!.asFile())
         assertEquals(without.width to without.height, withBars.width to withBars.height)
         val strip = withBars.height / 20
         val differs = (0 until strip).sumOf { y -> (0 until withBars.width).count { x -> withBars.getRGB(x, y) != without.getRGB(x, y) } }
         assertTrue(differs > withBars.width, "상태바 줄이 바 없는 그림과 같다 — 렌더러가 데코를 다시 껐다(${differs}px)")
-        val dark = ImageIO.read(night.image!!)
+        val dark = ImageIO.read(night.image!!.asFile())
         assertEquals(withBars.width to withBars.height, dark.width to dark.height)
         val body = (strip * 2 until withBars.height * 8 / 10).sumOf { y -> (0 until withBars.width).count { x -> withBars.getRGB(x, y) != dark.getRGB(x, y) } }
         assertEquals(0, body, "야간 카드의 앱 내용이 낮 카드와 다르다 — 바만 비교할 수 없다")
@@ -192,7 +194,7 @@ class RenderIntegrationTest {
             assertTrue(out.ok, out.message?.text)
             val k = device.dpi / 160.0
             val row = PearlFixture.lineOf(screenFile, HEADER_ROW)
-            val header = PearlFixture.tree(out.tree!!).nodes.first { it.file == "PearlScreen.kt" && it.line == row }
+            val header = PearlFixture.tree(out.tree!!.asFile()).nodes.first { it.file == "PearlScreen.kt" && it.line == row }
             val expected = Math.round(insets.statusDp * k) + Math.round(HEADER_PADDING_DP * k)
             assertTrue(kotlin.math.abs(header.top - expected) <= 1, "${device.key} 머리 top ${header.top}px — 기대 ${expected}px")
         }
@@ -211,7 +213,7 @@ class RenderIntegrationTest {
             assertTrue(first.result.ok, first.result.shot.out.message?.text)
             awaitUntil("${turned.key} 미리 그림 — ${uc.status.read().postures.keys}", 30_000, pollMs = 50) { uc.status.read().postures[turned]?.out?.ok == true }
             runBlocking { engine.awaitWrites() }
-            val drawnAhead = ImageIO.read(uc.status.read().postures.getValue(turned).out.image!!)
+            val drawnAhead = ImageIO.read(uc.status.read().postures.getValue(turned).out.image!!.asFile())
             assertSettled(cover, first.result.shot.out)
             val next = runBlocking { uc.boards.focus(index, by = "test", size = turned) }
             assertTrue(next.result.ok, next.result.shot.out.message?.text)
@@ -229,17 +231,17 @@ class RenderIntegrationTest {
         assertTrue(side.left + side.right > 0, "${d.key} 에 옆 인셋이 없다 — 이 회귀를 잴 수 없다")
         assertTrue(opened.warnings.isEmpty(), "${d.key} 켠 첫 그림 경고: ${opened.warnings}")
         val first = runBlocking { engine.written(opened) }
-        val firstImage = ImageIO.read(first.image!!)
-        val firstCards = PearlFixture.cards(first.tree!!).map { it.sameBox }
+        val firstImage = ImageIO.read(first.image!!.asFile())
+        val firstCards = PearlFixture.cards(first.tree!!.asFile()).map { it.sameBox }
         @Suppress("UNCHECKED_CAST")
-        val roots = (Json.parse(first.tree!!.readText()) as Map<String, Any?>)["composeViewInfo"] as List<*>
+        val roots = (Json.parse(first.tree!!.asFile().readText()) as Map<String, Any?>)["composeViewInfo"] as List<*>
         assertEquals(1, roots.size, "${d.key} 켠 첫 그림 트리의 컴포지션 루트가 ${roots.size}개 — 버린 컴포지션이 남았다")
         val settled = runBlocking { uc.live.renderAt(SETTLE_MS, "test") }
         assertTrue(settled.ok, settled.shot.out.message?.text)
         val out = runBlocking { engine.written(settled.shot.out) }
-        val image = ImageIO.read(out.image!!)
+        val image = ImageIO.read(out.image!!.asFile())
         assertTrue(samePixels(image, firstImage), "${d.key} 켠 첫 그림이 정착한 그림과 다르다 — 인셋 전 배치에서 칸이 움직이는 중이다")
-        assertEquals(PearlFixture.cards(out.tree!!).map { it.sameBox }, firstCards, "${d.key} 켠 첫 그림 트리의 카드 자리가 정착한 그림과 다르다")
+        assertEquals(PearlFixture.cards(out.tree!!.asFile()).map { it.sameBox }, firstCards, "${d.key} 켠 첫 그림 트리의 카드 자리가 정착한 그림과 다르다")
         return image
     }
 
@@ -252,7 +254,7 @@ class RenderIntegrationTest {
 
     private fun cardCenter(on: FocusResult.On): Pair<Int, Int> {
         val o = on.result.shot.out
-        val c = PearlFixture.visibleCards(o.tree!!).maxBy { it.bottom }
+        val c = PearlFixture.visibleCards(o.tree!!.asFile()).maxBy { it.bottom }
         return (c.left + c.right) / 2 to (c.top + c.bottom) / 2
     }
 
@@ -282,7 +284,7 @@ class RenderIntegrationTest {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
         runBlocking { engine.awaitWrites() }
-        val png = on.result.shot.out.image!!
+        val png = on.result.shot.out.image!!.asFile()
         val before = png.readBytes()
         val (x, y) = cardCenter(on)
 
@@ -294,7 +296,7 @@ class RenderIntegrationTest {
         }
         assertTrue(now.out.ok, "정착한 그림이 없다")
         runBlocking { engine.awaitWrites() }
-        assertFalse(before.contentEquals(now.out.image!!.readBytes()), "끈 뒤에도 그림이 같다")
+        assertFalse(before.contentEquals(now.out.image!!.asFile().readBytes()), "끈 뒤에도 그림이 같다")
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
@@ -320,9 +322,9 @@ class RenderIntegrationTest {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
         runBlocking { engine.awaitWrites() }
-        val before = on.result.shot.out.image!!.readBytes()
+        val before = on.result.shot.out.image!!.asFile().readBytes()
         val stilled = engine.stilledStretches
-        val top = PearlFixture.visibleCards(on.result.shot.out.tree!!).minBy { it.top }
+        val top = PearlFixture.visibleCards(on.result.shot.out.tree!!.asFile()).minBy { it.top }
         val x = (top.left + top.right) / 2
         val y = (top.top + top.bottom) / 2
         val held = runBlocking {
@@ -332,7 +334,7 @@ class RenderIntegrationTest {
         }
         runBlocking { engine.awaitWrites() }
         assertTrue(engine.stilledStretches > stilled, "애니메이터를 끄지 못했다 — 렌더러의 ValueAnimator 배율 표면이 바뀌었다")
-        assertTrue(before.contentEquals(held.out.image!!.readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
+        assertTrue(before.contentEquals(held.out.image!!.asFile().readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
         runBlocking {
             uc.live.touch("release", x, y + 8 * 40, "test", settle = false)
             uc.awaitSettled()
@@ -344,13 +346,13 @@ class RenderIntegrationTest {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
         runBlocking { engine.awaitWrites() }
-        val before = on.result.shot.out.image!!.readBytes()
+        val before = on.result.shot.out.image!!.asFile().readBytes()
         val ripples = engine.calmedRipples
         val ok = runBlocking { repeat(6) { uc.live.wheel(540, 1200, 0f, 100f, "test"); delay(16) }; uc.live.wheel(540, 1200, 0f, 0f, "test") }
         assertTrue(ok, "휠을 넣지 못했다")
         val now = runBlocking { uc.awaitSettled() }
         runBlocking { engine.awaitWrites() }
-        assertFalse(before.contentEquals(now.out.image!!.readBytes()), "휠 뒤에도 그림이 같다")
+        assertFalse(before.contentEquals(now.out.image!!.asFile().readBytes()), "휠 뒤에도 그림이 같다")
         assertEquals(ripples, engine.calmedRipples, "휠이 누름을 만들었다")
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
@@ -366,7 +368,7 @@ class RenderIntegrationTest {
         fun draw(): ByteArray {
             val o = runBlocking { engine.show(card).also { engine.awaitWrites() } }
             assertTrue(o.ok, o.message?.text)
-            return o.image!!.readBytes()
+            return o.image!!.asFile().readBytes()
         }
         val before = draw()
         val gen = engine.loaderGen
@@ -448,7 +450,7 @@ class RenderIntegrationTest {
             }
             assertTrue(now.out.ok, "정착한 그림이 없다")
             runBlocking { engine.awaitWrites() }
-            val cards = PearlFixture.cards(now.out.tree!!)
+            val cards = PearlFixture.cards(now.out.tree!!.asFile())
             assertTrue(cards.size >= 4, "트리의 목록 카드가 ${cards.size}개")
             assertTrue(cards.none { it.left == 0 }, "왼쪽이 0인 카드 — ${cards.filter { it.left == 0 }.map { it.sameBox }}")
             val overlaps = cards.flatMapIndexed { i, a -> cards.drop(i + 1).filter { b -> a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }.map { a.sameBox to it.sameBox } }
@@ -496,7 +498,7 @@ class RenderIntegrationTest {
 
     private fun screen(): Screen {
         runBlocking { uc.tabs.catchUp("test"); engine.awaitWrites() }
-        val tree = PearlFixture.tree(ws.now.lastResult!!.tree!!)
+        val tree = PearlFixture.tree(ws.now.lastResult!!.tree!!.asFile())
         val nodes = tree.nodes
         fun on(name: String) = nodes.any { it.name == name && it.file == "PearlApp.kt" && it.right > it.left && it.bottom > it.top }
         val list = on("PearlScreen")
@@ -547,7 +549,7 @@ class RenderIntegrationTest {
         val text = file.readText()
         assertTrue(from in text, "${file.name}에 '$from'이 없다")
         file.writeText(text.replaceFirst(from, to))
-        val w = runBlocking { uc.status.awaitRender(listOf(file), 60_000) }
+        val w = runBlocking { uc.status.awaitRender(listOf(file.path), 60_000) }
         assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
         return awaitValue({ "저장의 감시 로그 — ${logs.drop(before)}" }, 10_000, pollMs = 100) { logs.drop(before).firstOrNull { it.startsWith("reload [${file.name}]") } }
     }
@@ -748,7 +750,7 @@ class RenderIntegrationTest {
             val r = runBlocking { uc.live.renderAt(ms, "test") }
             runBlocking { engine.awaitWrites() }
             assertTrue(r.ok, r.shot.out.message?.text)
-            val img = javax.imageio.ImageIO.read(r.shot.out.image!!)
+            val img = javax.imageio.ImageIO.read(r.shot.out.image!!.asFile())
             val y = img.height / 2
             val red = (0 until img.width).count { x -> img.getRGB(x, y).let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }
             return red.toDouble() / img.width to r.shot.out.warnings
@@ -774,7 +776,7 @@ class RenderIntegrationTest {
         try {
             fun lines(): Set<Int> {
                 runBlocking { engine.awaitWrites() }
-                return PearlFixture.tree(ws.now.lastResult!!.tree!!).nodes.filter { it.file == file.name && it.right > it.left }.map { it.line }.toSet()
+                return PearlFixture.tree(ws.now.lastResult!!.tree!!.asFile()).nodes.filter { it.file == file.name && it.right > it.left }.map { it.line }.toSet()
             }
             val ball = PearlFixture.lineOf(file, "Box(")
             val detail = PearlFixture.lineOf(file, "Text(\"detail\", Modifier.padding(8.dp))")
@@ -826,14 +828,14 @@ class RenderIntegrationTest {
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
             try {
                 runBlocking { engine.awaitWrites() }
-                val n = PearlFixture.tree(on.result.shot.out.tree!!).nodes.first { it.file == file.name && it.line == ball && it.right > it.left }
+                val n = PearlFixture.tree(on.result.shot.out.tree!!.asFile()).nodes.first { it.file == file.name && it.line == ball && it.right > it.left }
                 val (x, y) = center(n)
                 runBlocking { uc.awaitSettled() }
                 val out = if (viewer) {
                     runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) }
                     awaitValue("뷰어 경로의 상세 정착", 10_000) {
                         (ws.now.lastResult as? prevue.application.domain.model.Settled)?.shot?.out
-                            ?.takeIf { o -> runCatching { PearlFixture.tree(o.tree!!).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
+                            ?.takeIf { o -> runCatching { PearlFixture.tree(o.tree!!.asFile()).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
                     }
                 } else {
                     val t = runBlocking { uc.live.touch("tap", x, y, "test", settle = true) } as TouchResult.Settled
@@ -842,7 +844,7 @@ class RenderIntegrationTest {
                 }
                 runBlocking { engine.awaitWrites() }
                 assertTrue(out.ok, out.message?.text)
-                return out.image!!.readBytes() to PearlFixture.tree(out.tree!!).nodes
+                return out.image!!.asFile().readBytes() to PearlFixture.tree(out.tree!!.asFile()).nodes
             } finally {
                 runBlocking { uc.boards.exitInteractive(0, "test") }
             }
@@ -981,7 +983,7 @@ class RenderIntegrationTest {
         try {
             assertTrue(s.opened.ok, s.opened.message?.text)
             runBlocking { engine.awaitWrites() }
-            val c = PearlFixture.visibleCards(s.opened.tree!!).maxBy { it.bottom }
+            val c = PearlFixture.visibleCards(s.opened.tree!!.asFile()).maxBy { it.bottom }
             val (x, y) = (c.left + c.right) / 2 to (c.top + c.bottom) / 2
             val first = s.tick(forceImage = true).image!!
             repeat(3) { aside(other) }
@@ -1012,7 +1014,7 @@ class RenderIntegrationTest {
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
             awaitUntil("자세별 그림 세 장 — ${uc.status.read().postures.keys}", 30_000, pollMs = 50) { uc.status.read().postures.keys.count { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 } == 5 }
             runBlocking { engine.awaitWrites() }
-            val sizes = uc.status.read().postures.filterKeys { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 }.map { (d, shot) -> d to javax.imageio.ImageIO.read(shot.out.image!!).let { it.width to it.height } }.toMap()
+            val sizes = uc.status.read().postures.filterKeys { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 }.map { (d, shot) -> d to javax.imageio.ImageIO.read(shot.out.image!!.asFile()).let { it.width to it.height } }.toMap()
             assertEquals(
                 mapOf(
                     ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8, folded = true) to (1248 to 1972),
@@ -1023,7 +1025,7 @@ class RenderIntegrationTest {
                 ),
                 sizes,
             )
-            val png = on.result.shot.out.image!!
+            val png = on.result.shot.out.image!!.asFile()
             val before = javax.imageio.ImageIO.read(png)
             val (x, y) = cardCenter(on)
             val now = runBlocking {
@@ -1033,7 +1035,7 @@ class RenderIntegrationTest {
                 uc.awaitSettled()
             }
             runBlocking { engine.awaitWrites() }
-            assertFalse(samePixels(before, javax.imageio.ImageIO.read(now.out.image!!)), "자세별 그림을 그린 뒤 끌어도 그림이 같다")
+            assertFalse(samePixels(before, javax.imageio.ImageIO.read(now.out.image!!.asFile())), "자세별 그림을 그린 뒤 끌어도 그림이 같다")
         } finally {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }
@@ -1048,7 +1050,7 @@ class RenderIntegrationTest {
         val shot = (t as TouchResult.Settled).result
         assertTrue(shot.ok, shot.shot.out.message?.text)
         runBlocking { engine.awaitWrites() }
-        val img = ImageIO.read(shot.shot.out.image!!)
+        val img = ImageIO.read(shot.shot.out.image!!.asFile())
         val y = img.height / 2
         val red = (0 until img.width).count { x -> img.getRGB(x, y).let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }.toDouble() / img.width
         assertEquals(1.0, red, 0.05, "render --at 뒤 터치로 정착한 막대가 $red 만큼만 찼다 — 걸음 시계가 남아 실제 시간을 따르지 않는다")
@@ -1069,7 +1071,7 @@ class RenderIntegrationTest {
         assertEquals(3, cards.size, "제공자 값(봄 · 여름이 오면 · 가을 그리고 겨울)마다 카드 한 장")
         val outs = cards.map { (it.result as? CardResult.Drawn)?.shot?.out }
         assertTrue(outs.all { it?.ok == true }, "카드마다 렌더 성공 — ${outs.map { it?.status }}")
-        val pixels = outs.map { out -> ImageIO.read(out!!.image!!).let { img -> img.getRGB(0, 0, img.width, img.height, null, 0, img.width).toList() } }
+        val pixels = outs.map { out -> ImageIO.read(out!!.image!!.asFile()).let { img -> img.getRGB(0, 0, img.width, img.height, null, 0, img.width).toList() } }
         assertEquals(3, pixels.toSet().size, "값마다 다른 그림")
         assertAlive()
     }
@@ -1082,7 +1084,7 @@ class RenderIntegrationTest {
         assertEquals(mapOf("CompanionProviderPreview" to 3, "DefaultArgProviderPreview" to 2), perPreview, "제공자 값마다 카드 한 장")
         val outs = cards.map { (it.result as? CardResult.Drawn)?.shot?.out }
         assertTrue(outs.all { it?.ok == true }, "카드마다 렌더 성공 — ${outs.map { it?.status }}")
-        val pixels = outs.map { out -> ImageIO.read(out!!.image!!).let { img -> img.getRGB(0, 0, img.width, img.height, null, 0, img.width).toList() } }
+        val pixels = outs.map { out -> ImageIO.read(out!!.image!!.asFile()).let { img -> img.getRGB(0, 0, img.width, img.height, null, 0, img.width).toList() } }
         assertEquals(5, pixels.toSet().size, "값마다 다른 그림")
         assertAlive()
     }
@@ -1096,7 +1098,7 @@ class RenderIntegrationTest {
         val on = runBlocking { uc.boards.focus(index, by = "test", size = s26) }
         try {
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
-            val png = javax.imageio.ImageIO.read(on.result.shot.out.image!!)
+            val png = javax.imageio.ImageIO.read(on.result.shot.out.image!!.asFile())
             assertEquals(1080 to 2340, png.width to png.height)
         } finally {
             runBlocking { uc.boards.exitInteractive(index, "test") }
@@ -1176,7 +1178,7 @@ class RenderIntegrationTest {
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
         val out = engine.written(engine.show(preview))
         assertTrue(out.ok, out.message?.text)
-        val ours = PearlFixture.tree(out.tree!!).nodes
+        val ours = PearlFixture.tree(out.tree!!.asFile()).nodes
         val adapter = engine.shownAdapter()!!
         val getter = adapter.javaClass.methods.single { it.name.startsWith("getViewInfos$") && it.parameterCount == 0 }
         println("[pearl] ${getter.name} (BOM ${System.getProperty("prevue.pearlComposeBom") ?: "fixed"})")

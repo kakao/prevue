@@ -28,6 +28,7 @@ import prevue.infrastructure.controller.http.Relay
 import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ScreenSize
 import prevue.server.fake.awaitState
+import prevue.server.fake.observedSource
 import prevue.server.fake.awaitUntil
 import prevue.server.fake.awaitValue
 import prevue.server.fake.eventually
@@ -165,7 +166,7 @@ class BrowserPresenterTest {
         runBlocking { pointing.choose(picked) }
 
         java.io.File(picked).delete()
-        uc.sourceFiles.update(emptyList(), listOf(java.io.File(picked)))
+        uc.sourceFiles.update(emptyList(), listOf(java.io.File(picked).observedSource()))
 
         val after = runBlocking { pointing.point("Dup.kt", 4, Pointed(null, emptyList(), null, "Card0")) } as BrowserPresenter.PointResult.Selected
         assertEquals("@${candidates.first()}#L4", after.selection.ref)
@@ -174,7 +175,7 @@ class BrowserPresenterTest {
     @Test fun `컴파일이 실패하면 낡음 줄과 보드 한 줄이 그것을 말한다`() {
         opened()
         fx.compiler.ok = false
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "watch") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }
         val s = now()
         assertEquals(listOf("The compile failed, so the image you see is from before this save"), s.stale.map { it.head.text })
         assertTrue(s.boardNote!!.text.startsWith("Compile failed"), s.boardNote?.text)
@@ -256,7 +257,7 @@ class BrowserPresenterTest {
         opened()
         runBlocking {
             presenter.events.filterNot { it == UiEvent.GalleryShots }.test {
-                uc.hotReload.applySave(listOf(fx.file), "watch"); uc.workspace.awaitBoardFilled()
+                uc.hotReload.applySave(listOf(fx.file.path), "watch"); uc.workspace.awaitBoardFilled()
                 input.enterFocus(0); presenter.drain()
                 input.touch("tap", 1, 1); presenter.drain()
                 eventually(2_000) { now().settle != null }
@@ -273,7 +274,7 @@ class BrowserPresenterTest {
         fx.renderer.hold = CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
         try {
-            runBlocking { uc.hotReload.applySave(listOf(fx.file), "watch") }
+            runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }
             val mid = awaitState { it.boardNote?.text == "1/3" }
             assertTrue(mid.busy)
         } finally { fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown() }
@@ -288,7 +289,7 @@ class BrowserPresenterTest {
         val gate = CountDownLatch(1)
         fx.renderer.showGate = gate
         fx.renderer.showEntered.drainPermits()
-        val save = CoroutineScope(Dispatchers.Default).launch { uc.hotReload.applySave(listOf(fx.file), "watch") }
+        val save = CoroutineScope(Dispatchers.Default).launch { uc.hotReload.applySave(listOf(fx.file.path), "watch") }
         try {
             assertTrue(fx.renderer.showEntered.tryAcquire(5, TimeUnit.SECONDS))
             awaitState { it.busy && it.timing.isEmpty() }
@@ -328,10 +329,10 @@ class BrowserPresenterTest {
     @Test fun `렌더가 실패하면 보드 한 줄이 그 실패를 말하고 다음 성공이 걷는다`() {
         opened()
         fx.renderer.exceptions += "java.lang.IllegalStateException: boom\nView layout failed"
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "watch") }; uc.workspace.awaitBoardFilled()
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }; uc.workspace.awaitBoardFilled()
         val failed = now()
         assertTrue(failed.boardNote!!.text.endsWith("java.lang.IllegalStateException: boom"), failed.boardNote?.text)
-        runBlocking { uc.hotReload.applySave(listOf(fx.file), "watch") }; uc.workspace.awaitBoardFilled()
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }; uc.workspace.awaitBoardFilled()
         assertEquals("3 previews · Cards.kt", awaitState { !it.busy }.boardNote?.text)
     }
 

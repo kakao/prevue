@@ -50,7 +50,7 @@ class LiveShotOrderTest {
         val focus = uc.workspace.now.board!!.focusCard.spec
         assertNotEquals(focus.previewId, uc.workspace.now.current?.previewId)
 
-        val first = firstShown(uc) { runBlocking { uc.hotReload.applySave(listOf(fx.file), "test") } }
+        val first = firstShown(uc) { runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "test") } }
         assertEquals(focus.previewId, first.current?.previewId)
     }
 
@@ -80,7 +80,7 @@ class LiveShotOrderTest {
         val size = ScreenSize.Dp(320, 640)
         runBlocking { uc.boards.focus(0, by = "test", size = size) }
         fx.compiler.ok = false
-        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file), "test") } is ReloadResult.CompileFailed)
+        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "test") } is ReloadResult.CompileFailed)
         fx.compiler.ok = true
         val attached = uc.workspace.now.focusAttachedAt
 

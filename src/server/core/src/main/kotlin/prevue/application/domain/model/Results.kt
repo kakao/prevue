@@ -1,6 +1,5 @@
 package prevue.application.domain.model
 
-import java.io.File
 
 data class Shot(
     val out: RenderOutput,
@@ -16,8 +15,8 @@ data class SaveTiming(val detectMs: Long, val waitMs: Long)
 
 sealed interface LastResult {
     val ok: Boolean
-    val image: File?
-    val tree: File?
+    val image: RenderArtifact?
+    val tree: RenderArtifact?
 }
 
 data class ShowResult(
@@ -60,25 +59,26 @@ sealed interface ReloadResult {
         val by: String,
         val timing: SaveTiming?,
         val lines: Int? = null,
+        val sources: Set<SourceId> = emptySet(),
     ) : ReloadResult, LastResult {
         override val ok = false
-        override val image: File? = null
-        override val tree: File? = null
+        override val image: RenderArtifact? = null
+        override val tree: RenderArtifact? = null
     }
 
     data object NothingShown : ReloadResult {
         override val ok = false
     }
 
-    data class Unchanged(val files: List<File>) : ReloadResult {
+    data class Unchanged(val files: List<String>) : ReloadResult {
         override val ok = true
     }
 
-    data class ResourcesStale(val files: List<File>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
+    data class ResourcesStale(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
         override val ok = false
     }
 
-    data class NeedsGradleBuild(val files: List<File>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
+    data class NeedsGradleBuild(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
         override val ok = false
     }
 }
@@ -156,7 +156,7 @@ sealed interface WaitResult {
     val waitedMs: Long
 
     data class BoardDone(
-        val file: File, val gen: Int, val complete: Boolean, override val waitedMs: Long,
+        val file: SourceFile, val gen: Int, val complete: Boolean, override val waitedMs: Long,
         val stale: Map<String, StaleReason>, val cards: List<CardView>, val interactiveCard: Int? = null,
     ) : WaitResult {
         override val ok get() = cards.all { it.ok == true }

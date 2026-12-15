@@ -1,5 +1,6 @@
 package prevue.infrastructure.bindings
 
+import prevue.infrastructure.source.resourceRoot
 import java.io.File
 import java.nio.file.Files
 import org.junit.jupiter.api.AfterEach
@@ -28,7 +29,7 @@ class WatchesTest {
         val night = File(tmp, "shared/values-night").apply { mkdirs() }
         Files.createSymbolicLink(File(res, "values-night").toPath(), night.toPath())
         val link = Files.createSymbolicLink(File(tmp, "link").toPath(), File(tmp, "real").toPath()).toFile()
-        val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(File(link, "app/src/main/res")))))
+        val graph = ModuleGraph(":app", listOf(ModuleNode(":app", emptyList(), emptyList(), resRoots = listOf(File(link, "app/src/main/res").resourceRoot()))))
 
         val w = Watches.of(config, graph, spec)
 

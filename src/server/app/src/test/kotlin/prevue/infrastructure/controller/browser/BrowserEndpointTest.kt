@@ -1,5 +1,7 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.server.fake.testFile
+import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.application.domain.model.Verbatim
 import com.sun.net.httpserver.Headers
@@ -108,7 +110,7 @@ class BrowserEndpointTest {
         Fixture(previews = 3).use { own ->
             val (p, graph) = own.served()
             card(own.file.path, p)
-            graph.galleryShots.image(graph.galleryShots.kept(own.file)!!.shots[1].id)!!.delete()
+            graph.galleryShots.image(graph.galleryShots.kept(own.file.observedSource().id)!!.shots[1].id)!!.testFile().delete()
             val before = own.renderer.asides.size
             assertEquals(3, front(card(own.file.path, p).second).count { it["image"] != null })
             assertEquals(listOf("Card1@gallery"), own.renderer.asides.drop(before).map { it.previewId })

@@ -1,5 +1,8 @@
 package prevue.server
 
+import prevue.infrastructure.source.sourceRoot
+import prevue.infrastructure.source.watchRoot
+import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
@@ -62,7 +65,7 @@ class BlankRenderIntegrationTest {
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
-        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, sources = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         ui = uc.entryPoints.also { it.startWatching() }
@@ -81,7 +84,7 @@ class BlankRenderIntegrationTest {
     @Test @Order(1) fun `옛 클래스에 프리뷰 메서드가 없으면 성공이 아니라 클래스 없음이다`() {
         val base = ws.now.board!!.focusCard.spec
         val fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview"
-        val o = runBlocking { engine.written(engine.show(base.copy(fqn = fqn, previewId = "BlankStubPreview", file = stub))) }
+        val o = runBlocking { engine.written(engine.show(base.copy(fqn = fqn, previewId = "BlankStubPreview", file = stub.observedSource().id))) }
         assertEquals(FailureKind.NOT_FOUND, o.failure, "ok=${o.ok} message=${o.message?.text}")
         assertTrue("BlankStubPreview" in o.message!!.text && "prevue reload" in o.message!!.text, o.message!!.text)
     }
@@ -92,9 +95,9 @@ class BlankRenderIntegrationTest {
         val r = runBlocking { uc.tabs.openPreview(stub.path, null, emptyMap(), "test") }
         val o = r.shot.out
         runBlocking { engine.awaitWrites() }
-        val tree = Json.parse(o.tree!!.readText()) as Map<*, *>
+        val tree = Json.parse(o.tree!!.asFile().readText()) as Map<*, *>
         val nodes = tree["composeViewInfo"] as List<*>
-        val image = o.image?.let(ImageIO::read)
+        val image = o.image?.asFile()?.let(ImageIO::read)
         val colors = image?.let { img -> (0 until img.height step 16).flatMap { y -> (0 until img.width step 16).map { x -> img.getRGB(x, y) } }.toSet().size } ?: 0
         val seen = "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} nodes=${nodes.size} colors=$colors message=${o.message?.text}"
         assertTrue(o.ok, seen)
@@ -108,7 +111,7 @@ class BlankRenderIntegrationTest {
     @Test @Order(3) fun `같은 파일의 다음 저장은 한 번만 컴파일한다`() {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("Color.Blue", "Color.Green"))
-        val w = runBlocking { uc.status.awaitRender(listOf(stub), 60_000) }
+        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
         assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
         assertEquals(before, compiler.recompiled)
     }
@@ -116,11 +119,11 @@ class BlankRenderIntegrationTest {
     @Test @Order(4) fun `핫 컴파일한 함수의 시그니처를 또 바꿔도 제 그림이다`() {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("fun BlankStub(modifier: Modifier = Modifier)", "fun BlankStub(modifier: Modifier = Modifier, tall: Boolean = true)"))
-        val w = runBlocking { uc.status.awaitRender(listOf(stub), 60_000) }
+        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
         assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
         runBlocking { engine.awaitWrites() }
         val last = ws.now.lastResult!!
-        val tree = Json.parse(last.tree!!.readText()) as Map<*, *>
+        val tree = Json.parse(last.tree!!.asFile().readText()) as Map<*, *>
         val seen = "ok=${last.ok} failure=${tree["failure"]} warnings=${tree["warnings"]} message=${tree["message"]}"
         assertTrue(last.ok && (tree["warnings"] as List<*>).isEmpty() && (tree["composeViewInfo"] as List<*>).isNotEmpty(), seen)
         assertEquals(before + 1, compiler.recompiled)
@@ -128,9 +131,9 @@ class BlankRenderIntegrationTest {
 
     @Test @Order(5) fun `렌더 중 NoSuchMethodError는 공유 로더에서도 새 로더에서도 EXCEPTION이다`() {
         stub.writeText(THROWING)
-        val w = runBlocking { uc.status.awaitRender(listOf(stub), 60_000) }
+        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
         runBlocking { engine.awaitWrites() }
-        val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub)
+        val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         val shared = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
         val own = runBlocking { engine.written(engine.show(spec, ownLoader = true)) }
         val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
@@ -196,7 +199,7 @@ class ShadowedOverloadRenderIntegrationTest {
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
-        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         val uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, sources = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
@@ -217,7 +220,7 @@ class ShadowedOverloadRenderIntegrationTest {
         assertTrue(c.ok, c.messages)
         assertEquals(0, compiler.recompiled, "보정을 껐으면 다시 컴파일하지 않는다")
         runBlocking { engine.codeChanged() }
-        val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub)
+        val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
         val first = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
         val again = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
@@ -253,13 +256,13 @@ class NoPreloadRenderIntegrationTest {
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
-        val ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), watched, InMemoryWorkspaceStore(), SystemClocks.monotonic)
+        val ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         val uc = testGraph(TestPorts(shared, shared, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, sources = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
-        base = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub)
+        base = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         eventually(20_000, pollMs = 200) { shared.preloaded().held > 0 }
         scope.cancel()
 

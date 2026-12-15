@@ -1,8 +1,6 @@
 package prevue.application.domain.model
 
-import java.io.File
-
-data class BoardView(val file: File, val focus: Int, val gen: Int, val cards: List<CardView>, val previews: List<PreviewSpec>)
+data class BoardView(val file: SourceFile, val focus: Int, val gen: Int, val cards: List<CardView>, val previews: List<PreviewSpec>)
 
 data class CardView(
     val index: Int,
@@ -22,10 +20,11 @@ data class CardView(
     val width: Int?,
     val height: Int?,
     val artifactRevision: Long?,
-    val image: File?,
-    val tree: File?,
+    val image: RenderArtifact?,
+    val tree: RenderArtifact?,
     val taskMs: Long?,
     val renderMs: Long?,
     val phases: Map<String, Long>?,
     val changed: Boolean = true,
+    val thumbnail: RenderArtifact? = image,
 )

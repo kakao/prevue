@@ -1,5 +1,6 @@
 package prevue.application.domain.model
 
+import prevue.server.fake.asSourceFile
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -7,7 +8,7 @@ import org.junit.jupiter.api.Test
 
 class WorkspaceStateTest {
     private val specs = (0 until 2).map { PreviewSpec("com.x.P$it", "P$it", emptyMap(), null, it) }
-    private val board = Board.open(File("A.kt"), specs, 1)
+    private val board = Board.open(File("A.kt").asSourceFile(), specs, 1)
     private val small = ScreenSize.Dp(320, 640)
     private val live = WorkspaceState(current = specs[1], board = board).withInteractive(CardOverride("P1", small))
 

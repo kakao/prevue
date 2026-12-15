@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import android.graphics.Insets
 import android.graphics.Rect
@@ -73,7 +74,7 @@ internal abstract class InsetsRenderChecks(
         assertTrue(compiled.ok, compiled.messages)
         val resourceApk = ApkWithAssets.of(File(spec.resourceApkPath), spec.assetsDirs.map(::File), File(out, "apk"))
         engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk)
-        val base = PreviewSpec("com.example.pearl.feature.pearl.InsetProbeKt.InsetProbe", "InsetProbe", mapOf("showSystemUi" to "true"), source, 0)
+        val base = PreviewSpec("com.example.pearl.feature.pearl.InsetProbeKt.InsetProbe", "InsetProbe", mapOf("showSystemUi" to "true"), source.observedSource().id, 0)
         preview = ScreenSize.Device(DeviceModel.GALAXY_S26).applyTo(base)
     }
 
@@ -120,7 +121,7 @@ internal abstract class InsetsRenderChecks(
             bounds(on, 111, 45)
             val bare = box(on, "bare")
             val bars = decorations(session())
-            val onImage = ImageIO.read(engine.written(on.opened).image!!)
+            val onImage = ImageIO.read(engine.written(on.opened).image!!.asFile())
             val paddedTop = box(on, "padded")[1]
             on.close()
 
@@ -132,7 +133,7 @@ internal abstract class InsetsRenderChecks(
             assertEquals(bare, box(off, "bare"))
             assertEquals(bars, decorations(session()))
             assertEquals(0, off.semantics().first { it.semantics.contentDescription?.startsWith("status=") == true }.top)
-            val offImage = ImageIO.read(engine.written(off.opened).image!!)
+            val offImage = ImageIO.read(engine.written(off.opened).image!!.asFile())
             assertEquals(0xffffff, onImage.getRGB(540, 1) and 0xffffff)
             assertEquals(onImage.getRGB(540, 1), offImage.getRGB(540, 1))
             assertNotEquals(onImage.getRGB(500, paddedTop + 1), offImage.getRGB(500, paddedTop + 1))
@@ -223,7 +224,7 @@ internal abstract class InsetsRenderChecks(
                 val nodes = handle.look().tree.nodes
                 grids += nodes.single { it.name == "LazyVerticalGrid" }
                 titles += nodes.filter { it.name == "Text" && it.file.endsWith("FilterScreen.kt") }.minBy { it.top }
-                backgrounds += ImageIO.read(engine.written(handle.opened).image!!).getRGB(0, 0)
+                backgrounds += ImageIO.read(engine.written(handle.opened).image!!.asFile()).getRGB(0, 0)
                 handle.close()
             }
             val (on, off) = grids
@@ -252,7 +253,7 @@ internal abstract class InsetsRenderChecks(
                 val nodes = handle.look().tree.nodes
                 buttons += nodes.singleOrNull { it.name == "PearlButton" } ?: error("${device.key} purchase node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
                 backs += nodes.singleOrNull { it.name == "BackButton" } ?: error("${device.key} back node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
-                pictures += ImageIO.read(engine.written(handle.opened).image!!)
+                pictures += ImageIO.read(engine.written(handle.opened).image!!.asFile())
                 handle.close()
             }
             val area = device.insetProfile.safeArea!!
@@ -359,7 +360,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
             val chrome = DeviceChrome.of(device)
             val handle = engine.open(CardOverride(preview.previewId, device).applyTo(preview), interactive = true, ownLoader = false)
             assertTrue(handle.opened.ok, "${device.key}: ${handle.opened.message}")
-            val png = ImageIO.read(engine.written(handle.opened).image!!)
+            val png = ImageIO.read(engine.written(handle.opened).image!!.asFile())
             val frame = handle.tick(forceImage = true).image!!
             assertEquals(listOf(device.widthPx, device.heightPx), listOf(png.width, png.height), "${device.key} PNG 크기는 기기 화면")
             val k = png.width / device.widthDp
@@ -386,7 +387,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
             assertNull(DeviceChromePainter.layoutOf(spec), spec.params.toString())
             val handle = engine.open(spec, interactive = false, ownLoader = false)
             assertTrue(handle.opened.ok, handle.opened.message?.text)
-            assertEquals(0xff, ImageIO.read(engine.written(handle.opened).image!!).getRGB(0, 0) ushr 24, "모서리를 비우지 않는다")
+            assertEquals(0xff, ImageIO.read(engine.written(handle.opened).image!!.asFile()).getRGB(0, 0) ushr 24, "모서리를 비우지 않는다")
             handle.close()
         }
     }

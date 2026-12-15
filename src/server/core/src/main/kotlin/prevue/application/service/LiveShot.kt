@@ -1,10 +1,10 @@
 package prevue.application.service
 
+import prevue.application.domain.model.SourceFile
 import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import prevue.application.domain.model.Postures
 import prevue.application.domain.model.ReloadResult
@@ -137,7 +137,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         ws.emit(WorkspaceEvent.NewTask)
     }
 
-    fun compiling(ed: WorkspaceEditor, files: List<File>, by: String) {
+    fun compiling(ed: WorkspaceEditor, files: List<SourceFile>, by: String) {
         ed.update { it.copy(work = Work.Compiling(files, by)) }
     }
 

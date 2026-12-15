@@ -1,5 +1,7 @@
 package prevue.infrastructure.compile
 
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.SourceRoot
 import prevue.application.lang.MonotonicClock
 import prevue.application.lang.Clock
 import java.io.File
@@ -21,10 +23,11 @@ internal class HotCompiler(
     private val clock: Clock,
     private val specOf: (String) -> ClasspathSpec,
     private val classpath: CompilerClasspath,
-    override val overlayDir: File,
+    val overlayDir: File,
     private val stagingDir: File,
     dispatchers: PrevueDispatchers,
 ) : Compiler, AutoCloseable {
+    override val overlayLocation: String get() = overlayDir.absolutePath
     private val loader = URLClassLoader(
         classpath.loader.map { it.toURI().toURL() }.toTypedArray(),
         ClassLoader.getPlatformClassLoader(),
@@ -83,7 +86,10 @@ internal class HotCompiler(
         files.forEach { add(it.absolutePath) }
     }.toTypedArray()
 
-    override suspend fun compile(module: String, files: List<File>): CompileResult = withContext(confined) {
+    override suspend fun compileSources(module: String, files: List<SourceId>): CompileResult =
+        compile(module, files.map { File(it.location) }).copy(sourceIds = files)
+
+    suspend fun compile(module: String, files: List<File>): CompileResult = withContext(confined) {
         asked++
         val u = unit(module)
         if (u.derived) u.spec = specOf(module).also { if (it.derivedFrom != u.spec.derivedFrom) u.liveLiterals = null }
@@ -225,14 +231,16 @@ internal class HotCompiler(
     override fun inOverlay(fqcn: String): Boolean =
         File(overlayDir, fqcn.replace('.', '/') + ".class").isFile
 
-    override fun callersOf(member: String, exclude: List<File>, roots: List<File>): List<File> {
-        val skip = exclude.map { it.canonicalPath }.toSet()
-        val sameName = exclude.map { it.name }.toSet()
+    override fun callersOf(member: String, exclude: List<SourceId>, roots: List<SourceRoot>): List<SourceId> {
+        val skip = exclude.map { it.location }.toSet()
+        val sameName = exclude.map { File(it.location).name }.toSet()
         val needle = member.toByteArray()
         return roots.asSequence()
-            .flatMap { it.walkTopDown() }
+            .flatMap { File(it.location).walkTopDown() }
             .filter { it.isFile && it.extension == "kt" && it.canonicalPath !in skip && it.name !in sameName }
             .filter { f -> runCatchingCancellable { f.readBytes().contains(needle) }.getOrDefault(false) }
+            .map { SourceId(it.canonicalPath) }
+            .distinct()
             .take(MAX_CALLERS)
             .toList()
     }
@@ -262,8 +270,8 @@ internal class HotCompiler(
         saveKept()
     }
 
-    override suspend fun overlaid(path: String): Long? = withContext(confined) {
-        units.values.firstNotNullOfOrNull { it.sources[path] }
+    override suspend fun overlaid(file: SourceId): Long? = withContext(confined) {
+        units.values.firstNotNullOfOrNull { it.sources[file.location] }
     }
 
     private val keptFile = File(stagingDir, "kept.json")

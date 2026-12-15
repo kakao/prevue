@@ -1,28 +1,29 @@
 package prevue.application.domain.rule
 
-import java.io.File
+import prevue.application.domain.model.SourceFile
+import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.phrase
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.ModuleGraph
 
 object CompileOrder {
-    fun groups(graph: ModuleGraph, files: List<File>): List<Pair<String, List<File>>> =
-        files.distinct().groupBy { graph.ownerOf(it) }.entries
+    fun groups(graph: ModuleGraph, files: List<SourceFile>): List<Pair<String, List<SourceId>>> =
+        files.distinctBy { it.id }.groupBy { it.module }.entries
             .sortedBy { graph.order(it.key) }
-            .map { it.key to it.value }
+            .map { it.key to it.value.map { file -> file.id } }
 
     fun hint(failed: CompileResult): Phrase? = failed.argsFrom?.let { from ->
         val target = failed.files.firstOrNull() ?: "--module ${failed.module}"
         phrase("compile.borrowedArgs", "module" to failed.module, "from" to from, "target" to target)
     }
 
-    inline fun <R> run(groups: List<Pair<String, List<File>>>, ok: (R) -> Boolean, compile: (String, List<File>) -> R): Pair<List<R>, List<R>> {
+    inline fun <R> run(groups: List<Pair<String, List<SourceId>>>, ok: (R) -> Boolean, compile: (String, List<SourceId>) -> R): Pair<List<R>, List<R>> {
         val passed = ArrayList<R>()
         var pending = groups
         var failed = emptyList<R>()
         while (pending.isNotEmpty()) {
-            val next = ArrayList<Pair<String, List<File>>>()
+            val next = ArrayList<Pair<String, List<SourceId>>>()
             val fails = ArrayList<R>()
             for (g in pending) {
                 val r = compile(g.first, g.second)

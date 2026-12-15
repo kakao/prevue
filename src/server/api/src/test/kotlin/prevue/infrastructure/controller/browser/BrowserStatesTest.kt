@@ -1,7 +1,9 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.server.fake.asSourceFile
 import prevue.application.domain.model.phrase
 import prevue.application.domain.model.lines
+import prevue.application.domain.model.RenderArtifact
 import java.io.File
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,9 +42,9 @@ class BrowserStatesTest {
     @Test fun `탭 이름 — 겹칠 때만 모듈을 붙인다`() {
         val r = "/r/wt-a"
         val tabs = listOf(
-            TabView("$r/feature/a/Screen.kt", File("$r/feature/a/Screen.kt"), ":feature:a", active = true, stale = false),
-            TabView("$r/core/ui/Screen.kt", File("$r/core/ui/Screen.kt"), ":core:ui", active = false, stale = true),
-            TabView("$r/core/ui/Card.kt", File("$r/core/ui/Card.kt"), ":core:ui", active = false, stale = false),
+            TabView("$r/feature/a/Screen.kt", File("$r/feature/a/Screen.kt").asSourceFile(":feature:a"), ":feature:a", active = true, stale = false),
+            TabView("$r/core/ui/Screen.kt", File("$r/core/ui/Screen.kt").asSourceFile(":core:ui"), ":core:ui", active = false, stale = true),
+            TabView("$r/core/ui/Card.kt", File("$r/core/ui/Card.kt").asSourceFile(":core:ui"), ":core:ui", active = false, stale = false),
         )
         val chips = build(status().copy(tabs = tabs)).tabs
         assertEquals(listOf("Screen", "Screen", "Card"), chips.map { it.name })
@@ -122,7 +124,7 @@ class BrowserStatesTest {
 
     @Test fun `미리 그린 칸 — 원래 크기도 뷰어 열쇠와 dp를 싣는다`() {
         fun posture(id: String, params: Map<String, String>, w: Int, h: Int) =
-            Shot(RenderOutput(true, PreviewSpec("com.x.B", "B@$id", params, null, 0), File("/o/B@$id-0.png"), null, w, h, 10, 20, "", null, null, freshLoader = false), null, 0, "posture", 7)
+            Shot(RenderOutput(true, PreviewSpec("com.x.B", "B@$id", params, null, 0), RenderArtifact("/o/B@$id-0.png", "B@$id-0.png"), null, w, h, 10, 20, "", null, null, freshLoader = false), null, 0, "posture", 7)
         val st = status(board = board(card(0, "A"), card(1, "B"), focus = 1), interactive = true, focusAttachedAt = 22).copy(
             postures = mapOf(
                 ScreenSize.Original to posture("original", emptyMap(), 1050, 2100),
@@ -158,7 +160,7 @@ class BrowserStatesTest {
 
     @Test fun `빈 탭 — 그 파일의 까닭을 한 줄로 싣는다`() {
         val f = java.io.File("/r/wt-a/app/src/main/kotlin/MainActivity.kt")
-        fun tab(why: Vacancy) = TabView(f.path, f, ":app", active = true, stale = false, vacant = why)
+        fun tab(why: Vacancy) = TabView(f.path, f.asSourceFile(":app"), ":app", active = true, stale = false, vacant = why)
         val s = build(status(tabs = listOf(tab(Vacancy.NO_PREVIEWS)), by = "agent", at = "2026-10-04T01:02:03Z"))
         assertEquals(BrowserState.Screen.VACANT, s.screen)
         assertEquals("MainActivity.kt has no @Preview", s.vacant?.text)
@@ -230,7 +232,7 @@ class BrowserStatesTest {
         assertFalse(done.busy)
         assertEquals("2 previews · Screen.kt", done.boardNote?.text)
         assertEquals("1/3", build(filling.copy(work = rendering())).boardNote?.text)
-        assertEquals("Compiling… X.kt", build(filling.copy(work = Work.Compiling(listOf(File("X.kt")), "agent"))).boardNote?.text)
+        assertEquals("Compiling… X.kt", build(filling.copy(work = Work.Compiling(listOf(File("X.kt").asSourceFile()), "agent"))).boardNote?.text)
     }
 
     @Test fun `인터랙티브 중에는 덜 찬 보드로 바쁘지 않다`() {
@@ -296,7 +298,7 @@ class BrowserStatesTest {
         val open = ShowResult(Shot(out(spec("A"), ok = true), null, 300, "viewer", 1), emptyMap(), startedAtMs = SINCE, coldMs = 2160)
         val done = status(board = board(card(0, "A"), card(1, "B")), last = open, fill = fill(15, 2700))
         assertEquals(listOf("Task", "Render", "Cold", "Board of 15"), build(done).timing.plain().map { it.label.text })
-        val compiling = build(done.copy(work = Work.Compiling(listOf(File("A.kt")), "agent")))
+        val compiling = build(done.copy(work = Work.Compiling(listOf(File("A.kt").asSourceFile()), "agent")))
         assertTrue(compiling.busy)
         assertEquals(emptyList<TimingPart>(), compiling.timing.plain())
         val opened = build(status(board = board(card(0, "X", rendered = false), card(1, "Y", rendered = false)), last = open, fill = fill(15, 2700)))
@@ -373,10 +375,10 @@ class BrowserStatesTest {
         index, previewId = name, fqn = "com.x.$name", name = name, params = params, gen = 0, stale = stale, rendered = rendered,
         paramIndex = paramIndex, paramCount = paramCount, paramLabel = paramLabel, ok = ok, failure = failure, message = message?.let(::Verbatim),
         width = width.takeIf { rendered }, height = height.takeIf { rendered }, artifactRevision = 5,
-        image = if (drawn) File("/o/$name.png") else null, tree = null, taskMs = 10, renderMs = 20, phases = null,
+        image = if (drawn) RenderArtifact("/o/$name.png", "$name.png") else null, tree = null, taskMs = 10, renderMs = 20, phases = null,
     )
 
-    private fun board(vararg cards: CardView, focus: Int = 0) = BoardView(File("/r/wt-a/Screen.kt"), focus, 0, cards.toList(), emptyList())
+    private fun board(vararg cards: CardView, focus: Int = 0) = BoardView(File("/r/wt-a/Screen.kt").asSourceFile(), focus, 0, cards.toList(), emptyList())
 
     private fun out(p: PreviewSpec, ok: Boolean, failure: FailureKind? = null, message: String? = null) =
         RenderOutput(ok, p, null, null, 0, 0, 10, 20, "", failure, message?.let(::Verbatim), freshLoader = false)

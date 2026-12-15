@@ -3,7 +3,7 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
+import prevue.application.domain.model.SourceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -21,11 +21,11 @@ class GalleryKeeper(
     private val gallery: GalleryShots,
     private val scope: CoroutineScope,
 ) {
-    class Pick(val file: File, val sheets: Int, val index: Int, val shot: Shot) {
+    class Pick(val file: SourceId, val sheets: Int, val index: Int, val shot: Shot) {
         val drawn: Boolean get() = shot.out.ok && shot.out.image != null
     }
 
-    private val seen = HashMap<String, Long>()
+    private val seen = HashMap<Pair<SourceId, Int>, Long>()
 
     fun start() {
         scope.launch {
@@ -36,7 +36,7 @@ class GalleryKeeper(
     private suspend fun keep(picks: List<Pick>): Boolean {
         var changed = false
         for (p in picks) {
-            val key = "${p.file.path}#${p.index}"
+            val key = p.file to p.index
             if (seen[key] == p.shot.artifactRevision || !record(p)) continue
             seen[key] = p.shot.artifactRevision
             changed = true
@@ -61,7 +61,7 @@ class GalleryKeeper(
                 if (out.count { it.drawn } == GalleryShots.FRONT) break
                 if (s.sized(c.spec) != c.spec || (s.interactive && i == b.focus)) break
                 val shot = (c.result as? CardResult.Drawn)?.shot ?: break
-                out += Pick(b.file, b.cards.size, i, shot)
+                out += Pick(b.file.id, b.cards.size, i, shot)
             }
             return out
         }

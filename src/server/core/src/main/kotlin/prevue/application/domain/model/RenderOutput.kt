@@ -1,6 +1,5 @@
 package prevue.application.domain.model
 
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 
@@ -9,11 +8,13 @@ enum class FailureKind {
     LINKAGE,
 }
 
+data class RenderArtifact(val absolutePath: String, val name: String)
+
 data class RenderOutput(
     val ok: Boolean,
     val preview: PreviewSpec,
-    val image: File?,
-    val tree: File?,
+    val image: RenderArtifact?,
+    val tree: RenderArtifact?,
     val width: Int,
     val height: Int,
     val taskMs: Long,
@@ -27,4 +28,5 @@ data class RenderOutput(
     val phases: Map<String, Long> = emptyMap(),
     val pixels: Long? = null,
     val reopensToResize: Boolean = false,
+    val thumbnail: RenderArtifact? = image,
 )

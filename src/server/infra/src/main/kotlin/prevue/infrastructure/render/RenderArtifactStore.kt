@@ -1,6 +1,8 @@
 package prevue.infrastructure.render
 
 import prevue.application.domain.rule.Thumbnails
+import prevue.application.domain.model.RenderArtifact
+import prevue.application.domain.model.RenderOutput
 import prevue.application.lang.MonotonicClock
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
@@ -57,7 +59,11 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
 
     fun imageFile(previewId: String) = File(directory, "$previewId-0.png")
     fun treeFile(previewId: String) = File(directory, "$previewId-0.viewinfo.json")
-    fun thumbFile(previewId: String) = Thumbnails.file(imageFile(previewId))
+    fun thumbFile(previewId: String) = imageFile(previewId).thumbnailFile()
+    fun thumbnail(previewId: String, width: Int, ok: Boolean = true): RenderArtifact? {
+        if (!ok) return null
+        return (if (width > Thumbnails.WIDTH) thumbFile(previewId) else imageFile(previewId)).artifact()
+    }
     fun protect(keep: () -> Set<String>) { keepIds.value = keep }
 
     fun write(previewId: String, image: BufferedImage?, tree: Map<String, Any?>, failed: Boolean): Deferred<Map<String, Long>> {
@@ -79,6 +85,12 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
             }
         }
     }
+
+    fun copyImage(out: RenderOutput, previewId: String): RenderOutput = out.copy(
+        preview = out.preview.copy(previewId = previewId), tree = null,
+        image = imageFile(previewId).artifact(), thumbnail = thumbnail(previewId, out.width),
+        written = copyImage(out.preview.previewId, previewId), phases = emptyMap(),
+    )
 
     fun copyImage(fromId: String, toId: String): Deferred<Map<String, Long>> {
         val queued = monotonic.nowNs()
@@ -155,3 +167,7 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         drains.joinAll()
     }
 }
+
+internal fun File.artifact() = RenderArtifact(absolutePath, name)
+
+internal fun File.thumbnailFile() = File(parentFile, name.removeSuffix(".png") + ".thumb.png")

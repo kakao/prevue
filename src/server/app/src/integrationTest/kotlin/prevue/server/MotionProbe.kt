@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.observedSource
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.file.Files
@@ -55,7 +56,7 @@ class MotionProbe {
             "com.example.pearl.feature.pearl.SharedTransitionPreviewsKt.SharedTransitionPreview",
             "ProbeSharedTap",
             emptyMap(),
-            file,
+            file.observedSource().id,
             0,
         )
         val session = engine.open(spec, interactive = true, ownLoader = false)
@@ -84,7 +85,7 @@ class MotionProbe {
             "com.example.pearl.feature.pearl.PearlPreviewsKt.DrinkDetailPreview",
             "ProbeDetailResize",
             mapOf("showBackground" to "true"),
-            PearlFixture.board,
+            PearlFixture.board?.observedSource()?.id,
             0,
         ).let { ScreenSize.Dp(360, 780).applyTo(it) }
         val session = engine.open(spec, interactive = true, ownLoader = false)

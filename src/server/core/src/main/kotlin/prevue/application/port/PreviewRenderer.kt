@@ -1,7 +1,6 @@
 package prevue.application.port
 
 import prevue.application.domain.model.RenderOutput
-import java.io.File
 import prevue.application.domain.model.PreviewSpec
 
 interface PreviewRenderer {
@@ -25,7 +24,7 @@ interface PreviewRenderer {
     val bootstrapMs: Long
     val loaderGen: Int
     val tasksOnLoader: Int
-    val outDir: File
+    val outputLocation: String
     val outBytes: Long
     val outMaxBytes: Long
     val touchModeError: String?

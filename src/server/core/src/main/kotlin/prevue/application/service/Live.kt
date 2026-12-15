@@ -5,7 +5,6 @@ import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 import prevue.application.domain.model.Aim
 import prevue.application.domain.model.Card
@@ -15,6 +14,7 @@ import prevue.application.domain.model.LiveFrame
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.Pointed
 import prevue.application.domain.model.PreviewSpec
+import prevue.application.domain.model.RenderArtifact
 import prevue.application.domain.model.EdgeToEdge
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemUi
@@ -235,7 +235,7 @@ class Live(
         sel
     }
 
-    private fun pictureOf(card: Card?): Pair<File?, File?> {
+    private fun pictureOf(card: Card?): Pair<RenderArtifact?, RenderArtifact?> {
         val result = card?.result ?: return ws.now.lastResult?.image to ws.now.lastResult?.tree
         val out = (result as? CardResult.Drawn)?.shot?.out
         return out?.image to out?.tree

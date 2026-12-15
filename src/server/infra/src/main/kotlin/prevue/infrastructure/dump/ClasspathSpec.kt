@@ -2,7 +2,7 @@ package prevue.infrastructure.dump
 
 import java.io.File
 import java.util.zip.ZipFile
-import prevue.application.domain.model.isUnder
+import prevue.infrastructure.source.isUnder
 import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.json.string

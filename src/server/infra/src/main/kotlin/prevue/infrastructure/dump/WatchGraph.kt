@@ -1,6 +1,9 @@
 package prevue.infrastructure.dump
 
 import java.io.File
+import prevue.application.domain.model.BuildOutput
+import prevue.infrastructure.source.sourceRoot
+import prevue.infrastructure.source.resourceRoot
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleNode
 import prevue.application.lang.runCatchingCancellable
@@ -23,10 +26,10 @@ internal object WatchGraph {
     }
 
     private fun node(s: ClasspathSpec, skip: Collection<String>) = ModuleNode(
-        s.project, s.sourceRoots,
-        s.ownClassPath.filter { it !in skip }.map { File(it) },
+        s.project, s.sourceRoots.map(File::sourceRoot),
+        s.ownClassPath.filter { it !in skip }.map { BuildOutput(File(it).absolutePath) },
         runCatchingCancellable { s.kotlinModuleName }.getOrNull(),
-        s.resourceRoots,
+        s.resourceRoots.map(File::resourceRoot),
         s.isKmp,
     )
 }

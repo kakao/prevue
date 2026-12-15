@@ -3,7 +3,9 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.ResourceFile
+import prevue.application.domain.model.WatchedId
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.Phrase
 import prevue.application.domain.model.PreviewSpec
@@ -26,24 +28,39 @@ class HotReload(
     private val tabs: Tabs,
 ) {
     private data class Save(
-        val ed: WorkspaceEditor, val t: Long, val by: String, val change: SourceChange?, val valuesSeen: Map<String, Long>,
-        val since: Long, val texts: Map<String, String?> = emptyMap(),
+        val ed: WorkspaceEditor, val t: Long, val by: String, val change: SourceChange?, val valuesSeen: Map<WatchedId, Long>,
+        val since: Long, val texts: Map<SourceId, String?> = emptyMap(), val valuesLines: Int? = null,
     ) {
         val timing = change?.let { SaveTiming(detectMs = it.firedMs - it.mtimeMs, waitMs = (t - it.firedNs) / 1_000_000) }
     }
 
-    suspend fun applySave(asked: List<File>, by: String, change: SourceChange? = null): ReloadResult = ws.saving { ed ->
+    suspend fun applySave(paths: List<String>, by: String, change: SourceChange? = null): ReloadResult {
+        val found = paths.map { it to resources.resource(it) }
+        val code = found.filter { it.second == null }.map { modules.sourceId(it.first) }.distinct()
+        return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, by, change)
+    }
+
+    suspend fun applyWatchedSources(change: SourceChange): ReloadResult =
+        save(change.files.map { it.id }.distinct(), emptyList(), "watch", change)
+
+    suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
+        val events = change.files + change.created + change.deleted
+        val found = events.map { it.id to resources.resource(it.path, it.id) }
+        val code = found.filter { it.second == null }.map { it.first }.distinct()
+        return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, "watch", change)
+    }
+
+    private suspend fun save(code: List<SourceId>, values: List<ResourceFile>, by: String, change: SourceChange?): ReloadResult = ws.saving { ed ->
         val t = ws.monotonic.nowNs()
-        val values = asked.filter(ResourcePatches::isValues)
-        val valuesSeen = modules.seen(values)
+        val valuesSeen = resources.seen(values)
         val r = if (values.isEmpty()) null else resources.apply(values)
         r?.stale?.let { markResourcesStale(ed, values, it) }
         val shown = ws.now
         val p = (shown.board?.focusCard?.spec ?: shown.current)?.let(shown::sized)
-            ?: return@saving revive(ed, asked - values.toSet(), valuesSeen, by, change) ?: nothingShown(ed, valuesSeen)
-        val save = Save(ed, t, by, change, valuesSeen, change?.mtimeMs ?: ws.nowMs())
-        if (r != null && values.size == asked.size) return@saving applyValues(p, r, values, save)
-        val files = (asked - values.toSet()).ifEmpty { listOfNotNull(ws.now.current?.file) }
+            ?: return@saving revive(ed, code, valuesSeen, by, change) ?: nothingShown(ed, valuesSeen)
+        val save = Save(ed, t, by, change, valuesSeen, change?.mtimeMs ?: ws.nowMs(), valuesLines = r?.lines)
+        if (r != null && code.isEmpty()) return@saving applyValues(p, r, values, save)
+        val files = code.ifEmpty { listOfNotNull(ws.now.current?.file) }
         require(files.isNotEmpty()) { "files가 없고 현재 프리뷰에 파일도 없다" }
         val seenNow = modules.seen(files)
         val texts = literals.read(files)
@@ -52,50 +69,51 @@ class HotReload(
         patched ?: compileOrHold(p, files, r?.compile, coded)
     }
 
-    private suspend fun compileOrHold(p: PreviewSpec, files: List<File>, values: CompileResult?, save: Save): ReloadResult {
+    private suspend fun compileOrHold(p: PreviewSpec, files: List<SourceId>, values: CompileResult?, save: Save): ReloadResult {
         val code = modules.holdExpectActual(save.ed, files, save.texts)
         if (code.isNotEmpty()) return compileAndRender(p, code, save.texts, save)
         if (values != null) return render(p, values, emptyList(), save.valuesSeen, save, repair = false)
         save.ed.markCompiled(save.valuesSeen)
-        return ReloadResult.NeedsGradleBuild(files, StaleReasons.expectActual(ws.nowInstant(), files).what, ws.now.stale)
+        val paths = files.map { it.location }
+        return ReloadResult.NeedsGradleBuild(paths, StaleReasons.expectActual(ws.nowInstant(), paths).what, ws.now.stale)
     }
 
-    private fun nothingShown(ed: WorkspaceEditor, valuesSeen: Map<String, Long>): ReloadResult {
+    private fun nothingShown(ed: WorkspaceEditor, valuesSeen: Map<WatchedId, Long>): ReloadResult {
         ed.markCompiled(valuesSeen)
         return ReloadResult.NothingShown
     }
 
-    private suspend fun applyValues(p: PreviewSpec, r: ResourcePatches.Outcome, values: List<File>, save: Save): ReloadResult {
+    private suspend fun applyValues(p: PreviewSpec, r: ResourcePatches.Outcome, values: List<ResourceFile>, save: Save): ReloadResult {
         if (r.compile == null) {
             if (r.stale != null) {
                 save.ed.markCompiled(save.valuesSeen)
-                return ReloadResult.ResourcesStale(values, r.stale, ws.now.stale)
+                return ReloadResult.ResourcesStale(values.map { it.path }, r.stale, ws.now.stale)
             }
             if (save.change != null && !failing()) {
                 save.ed.markCompiled(save.valuesSeen)
-                return ReloadResult.Unchanged(values)
+                return ReloadResult.Unchanged(values.map { it.path })
             }
         }
-        return render(p, r.compile, values, save.valuesSeen, save, repair = false)
+        return render(p, r.compile, emptyList(), save.valuesSeen, save, repair = false)
     }
 
     private suspend fun applyLiterals(
-        p: PreviewSpec, files: List<File>, texts: Map<String, String?>, seenNow: Map<String, Long>, valuesPatched: Boolean, save: Save,
+        p: PreviewSpec, files: List<SourceId>, texts: Map<SourceId, String?>, seenNow: Map<WatchedId, Long>, valuesPatched: Boolean, save: Save,
     ): ReloadResult? = when (val o = literals.tryApply(texts, patch = !ws.now.interactive, same = !failing() && !valuesPatched)) {
         LiteralPatches.Outcome.Same -> {
             save.ed.markCompiled(seenNow + save.valuesSeen)
-            ReloadResult.Unchanged(files)
+            ReloadResult.Unchanged(files.map { it.location })
         }
         is LiteralPatches.Outcome.Patched -> render(p, o.compile, files, seenNow + save.valuesSeen, save, repair = false)
         is LiteralPatches.Outcome.Compile -> {
-            if (!o.routine) println("[prevue] 리터럴 빠른 경로 아님(${files.joinToString { it.name }}): ${o.why}")
+            if (!o.routine) println("[prevue] 리터럴 빠른 경로 아님(${modules.sourcesOf(files).joinToString { it.name }}): ${o.why}")
             null
         }
     }
 
-    private suspend fun compileAndRender(p: PreviewSpec, files: List<File>, texts: Map<String, String?>, save: Save): ReloadResult {
+    private suspend fun compileAndRender(p: PreviewSpec, files: List<SourceId>, texts: Map<SourceId, String?>, save: Save): ReloadResult {
         val ed = save.ed
-        live.compiling(ed, files, save.by)
+        live.compiling(ed, modules.sourcesOf(files), save.by)
         val batch = modules.compileWithNew(ed, files, texts)
         val seen = batch.seen + save.valuesSeen
         if (!batch.result.ok) return compileFailed(p, batch, seen, save)
@@ -107,21 +125,21 @@ class HotReload(
         return render(reread, batch.result, batch.files, seen, save, repair = true)
     }
 
-    private fun linesOf(files: List<File>, save: Save): Int? = Lines.of(files) { save.texts[it.absolutePath] ?: modules.text(it) }
+    private fun linesOf(files: List<SourceId>, save: Save): Int? = Lines.of(files) { save.texts[it] ?: modules.text(it) }
 
-    private fun compileFailed(p: PreviewSpec, batch: StaleCallers.Batch, seen: Map<String, Long>, save: Save): ReloadResult {
+    private fun compileFailed(p: PreviewSpec, batch: StaleCallers.Batch, seen: Map<WatchedId, Long>, save: Save): ReloadResult {
         val c = batch.result
-        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files, c.messages, c.hint))
+        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
         val ms = ws.monotonic.elapsedMs(save.t)
-        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ms, save.by, save.timing, linesOf(batch.files, save))
+        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ms, save.by, save.timing, linesOf(batch.files, save), c.sourceIds.toSet())
         live.failed(save.ed, failed, recordLast = true)
         save.ed.markCompiled(seen)
         return failed
     }
 
-    private fun vacateIfPreviewLost(ed: WorkspaceEditor, files: List<File>, seen: Map<String, Long>): Boolean {
+    private fun vacateIfPreviewLost(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>): Boolean {
         val tab = ws.now.activeTabOrNull() ?: return false
-        val why = tab.file.takeIf { f -> files.any { it.canonicalPath == f.canonicalPath } }
+        val why = tab.file.takeIf { it.id in files }
             ?.let(tabs::vacancy) ?: return false
         ed.markHiddenTabsStale()
         tabs.markVacant(ed, tab, why)
@@ -129,14 +147,14 @@ class HotReload(
         return true
     }
 
-    private suspend fun revive(ed: WorkspaceEditor, code: List<File>, valuesSeen: Map<String, Long>, by: String, change: SourceChange?): ReloadResult? {
+    private suspend fun revive(ed: WorkspaceEditor, code: List<SourceId>, valuesSeen: Map<WatchedId, Long>, by: String, change: SourceChange?): ReloadResult? {
         val tab = ws.now.activeTabOrNull()?.takeIf { it.vacant != null } ?: return null
-        val files = modules.holdExpectActual(ed, modules.present(code.ifEmpty { listOfNotNull(tab.file) }))
+        val files = modules.holdExpectActual(ed, modules.present(code.ifEmpty { listOf(tab.file.id) }))
         if (files.isNotEmpty()) {
-            live.compiling(ed, files, by)
+            live.compiling(ed, modules.sourcesOf(files), by)
             val batch = modules.compileWithNew(ed, files)
             if (!batch.result.ok) {
-                val why = StaleReasons.compileFailed(ws.nowInstant(), batch.files, batch.result.messages, batch.result.hint)
+                val why = StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, batch.result.messages, batch.result.hint)
                 ed.update { it.copy(stale = it.stale + (StaleReasons.COMPILE to why), lastCompileFailure = null) }
                 ed.markCompiled(batch.seen + valuesSeen)
                 return ReloadResult.NothingShown
@@ -149,11 +167,13 @@ class HotReload(
         } else ed.markCompiled(valuesSeen)
         val f = tab.file
         if (tabs.vacancy(f) != null) return ReloadResult.NothingShown
-        val shown = tabs.activateOrVacant(ed, tab.key, by, change?.mtimeMs ?: ws.nowMs())
+        val shown = tabs.activateOrVacant(ed, tab.file.id, by, change?.mtimeMs ?: ws.nowMs())
         return shown?.let(ReloadResult::Rendered) ?: ReloadResult.NothingShown
     }
 
-    private suspend fun render(p: PreviewSpec, c: CompileResult?, files: List<File>, seen: Map<String, Long>, save: Save, repair: Boolean): ReloadResult {
+    private suspend fun render(
+        p: PreviewSpec, c: CompileResult?, files: List<SourceId>, seen: Map<WatchedId, Long>, save: Save, repair: Boolean,
+    ): ReloadResult {
         val ed = save.ed
         ed.updateBoard { it.advance() }
         ed.markHiddenTabsStale()
@@ -161,7 +181,7 @@ class HotReload(
         val draw = LiveShot.SaveDraw(c, save.t, { out -> if (repair) modules.repair(ed, out, p, files) else out }) {
             it.copy(
                 timing = save.timing, saveToScreenMs = save.change?.let { ch -> ws.nowMs() - ch.mtimeMs },
-                lines = c?.let { linesOf(it.files.map(::File), save) },
+                lines = c?.let { linesOf(it.sourceIds, save) ?: save.valuesLines },
             )
         }
         val r = live.show(ed, p, save.by, LiveShot.Draw(since = save.since), draw)
@@ -169,8 +189,8 @@ class HotReload(
         return ReloadResult.Rendered(r)
     }
 
-    private fun markResourcesStale(ed: WorkspaceEditor, files: List<File>, why: Phrase) {
-        val next = StaleReasons.resources(ws.nowInstant(), files, ws.now.current?.file, why)
+    private fun markResourcesStale(ed: WorkspaceEditor, files: List<ResourceFile>, why: Phrase) {
+        val next = StaleReasons.resources(ws.nowInstant(), files.map { it.path }, ws.now.current?.file, why)
         val prev = ws.now.stale[StaleReasons.RESOURCES]
         ed.markStale(StaleReasons.RESOURCES, prev?.let { next.copy(files = (it.files + next.files).distinct(), since = it.since) } ?: next)
     }

@@ -1,5 +1,7 @@
 package prevue.server
 
+import prevue.infrastructure.source.sourceRoot
+import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
@@ -69,7 +71,7 @@ class KmpRenderIntegrationTest {
         engine = RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers, resourceApk.second)
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay"))
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
-        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots, emptyList()), listOf(copies), InMemoryWorkspaceStore(), SystemClocks.monotonic)
+        ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), listOf(copies.watchRoot()), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot, realDispatchers), ws, scope,
             PrevueCheckout(File(out, "viewer")), TargetRepo(out))
     }
@@ -91,7 +93,7 @@ class KmpRenderIntegrationTest {
     @Test @Order(3) fun `Res 문자열 · 벡터는 리소스 APK 사본으로 읽고 그 노드가 commonMain 파일을 가리킨다`() {
         assertNotEquals(resourceApk.first, resourceApk.second, "앱 덤프에 composeResources 에셋이 없어 사본을 만들지 않았다")
         val list = ws.now.board!!.cards.first { it.spec.fqn.endsWith("PearlListPreview") }
-        val tree = PearlFixture.tree((list.result as CardResult.Drawn).shot.out.tree!!)
+        val tree = PearlFixture.tree((list.result as CardResult.Drawn).shot.out.tree!!.asFile())
         val files = tree.nodes.map { it.file }.toSet()
         assertTrue(files.containsAll(listOf("PearlScreen.kt", "DrinkCard.kt", "PearlButton.kt")), "트리의 파일 — $files")
     }
@@ -99,7 +101,7 @@ class KmpRenderIntegrationTest {
     @Test @Order(4) fun `다른 모듈 commonMain 노드를 가리키면 그 commonMain 파일로 풀고 selection이 가리킨 카드를 싣는다`() {
         val list = ws.now.board!!.cards.first { it.spec.fqn.endsWith("PearlListPreview") }
         val shot = (list.result as CardResult.Drawn).shot.out
-        val node = PearlFixture.tree(shot.tree!!).nodes.first { it.file == "DrinkCard.kt" && it.right > it.left && it.bottom > it.top }
+        val node = PearlFixture.tree(shot.tree!!.asFile()).nodes.first { it.file == "DrinkCard.kt" && it.right > it.left && it.bottom > it.top }
         runBlocking { uc.sourceFiles.sourceFiles() }
         val match = uc.status.resolveFile(node.file)
         val path = (match as? FileMatch.Path)?.path ?: fail("${node.file}를 풀지 못했다 — $match")
@@ -119,13 +121,13 @@ class KmpRenderIntegrationTest {
         open(file)
         file.writeText(file.readText().replaceFirst("horizontalArrangement = Arrangement.spacedBy(8.dp)", "horizontalArrangement = Arrangement.spacedBy(10.dp)")
             .also { assertNotEquals(file.readText(), it, "${file.name}에 바꿀 자리가 없다") })
-        val r = runBlocking { uc.hotReload.applySave(listOf(file), "test") }
+        val r = runBlocking { uc.hotReload.applySave(listOf(file.path), "test") }
         assertTrue(r is ReloadResult.Rendered && r.result.ok && r.result.shot.compile != null, "컴파일해 그리지 않았다 — $r")
     }
 
     @Test @Order(7) fun `expect actual 파일을 저장하면 컴파일하지 않고 Gradle 빌드 필요로 멈춘다`() {
         val file = PearlKmpFixture.copy(PearlKmpFixture.expectActual, copies)
-        val r = runBlocking { uc.hotReload.applySave(listOf(file), "test") }
+        val r = runBlocking { uc.hotReload.applySave(listOf(file.path), "test") }
         assertTrue(r is ReloadResult.NeedsGradleBuild, "멈추지 않았다 — $r")
         assertEquals(listOf(file.absolutePath), ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.files)
     }
@@ -147,7 +149,7 @@ class KmpRenderIntegrationTest {
     @Test @Order(10) fun `넓은 정적 프리뷰는 첫 프레임부터 창 폭을 읽어 그 폭의 열 수로 그린다`() {
         assertBoard(PearlKmpFixture.adaptive, 2)
         val wide = ws.now.board!!.cards.first { it.spec.fqn.endsWith("AdaptivePearlWidePreview") }
-        val cards = PearlFixture.tree((wide.result as CardResult.Drawn).shot.out.tree!!).cards
+        val cards = PearlFixture.tree((wide.result as CardResult.Drawn).shot.out.tree!!.asFile()).cards
         assertEquals((1280 - 48) / 220, cards.count { it.top == cards.first().top }, "1280dp 첫 줄의 카드 수")
     }
 

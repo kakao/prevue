@@ -119,7 +119,7 @@ private fun PrevueServer.respawnLater(
     boot.log(reason)
     scope.launch(CoroutineName("prevue-respawn")) {
         kotlinx.coroutines.delay(500)
-        val board = runCatchingCancellable { graph.status.board()?.file }.getOrNull()
+        val board = runCatchingCancellable { graph.status.board()?.file?.id?.location?.let(::File) }.getOrNull()
         val respawn = if (Respawn.allowed(now = boot.clock.nowMs())) Respawn.args(boot.argv, board, hung) else null
         if (respawn != null) { ui.announceRestart(); requestRestart(reason, respawn) }
         else requestStop("1분 안에 또 렌더 스레드를 잃었다 — 다시 띄우지 않는다. 루프를 고치고 prevue start")
