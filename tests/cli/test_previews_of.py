@@ -73,7 +73,7 @@ class SlowIndex(BaseHTTPRequestHandler):
         self.reply(index([DEF], [PREVIEW] if ready else [], ready=ready, of=body["of"].rsplit(".", 1)[-1]))
 
     def reply(self, body):
-        data = json.dumps(body, separators=(",", ":")).encode()   # 실제 서버처럼 빈칸 없이 — 셸이 grep 으로 ready 를 읽는다
+        data = json.dumps(body, separators=(",", ":")).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))

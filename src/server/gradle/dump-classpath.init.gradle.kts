@@ -377,8 +377,6 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         // 앱에서 그걸 집으면 리소스 ID 가 조용히 틀린다 — 그래서 앱에 둘 다 있어도 앞의 것만 본다.
         val resTask = taskOf("process${v}Resources")
         val rTask = resTask ?: taskOf("generate${v}RFile")
-        // CMP 리소스(글꼴 · 문자열 .cvr)는 res 가 아니라 에셋으로 앱에 실린다. 렌더러는 리소스 APK 안의 assets/ 를 읽는데
-        // .ap_ 에는 그것이 없어 서버가 합친 사본을 만든다. 앱만 — 라이브러리는 앱의 리소스로 그린다.
         val assetsTask = resTask?.let { taskOf("merge${v}Assets") }
         (listOfNotNull(kotlinTask, javacTask, resTask, rTask, assetsTask)).distinct().forEach { dependsOn(it) }
 
@@ -417,8 +415,6 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         val resolvedRoot = p.configurations.findByName(runtimeCfg)?.incoming?.resolutionResult?.rootComponent
         val repoRoot = p.rootProject.projectDir.absolutePath
         doLast {
-            // 키는 CLI · 서버가 파일에서 짓는 모듈 이름이다 — 루트 빌드 모듈은 settings 의 경로, included build 모듈은 settings 에 없어
-            // 저장소 상대 디렉터리(components/ui/bolt → :components:ui:bolt). 저장소 밖 included build 는 그 파일을 열 일이 없어 뺀다.
             fun norm(d: String) = File(d).toPath().normalize().toString()
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
             val root = norm(repoRoot) + "/"

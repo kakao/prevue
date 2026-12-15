@@ -74,7 +74,6 @@ else:
 ''')
         cli.chmod(0o755)
         self.addCleanup(self.stop_servers)
-        # 기본 포트(8791)에 뷰어가 붙은 실제 서버가 있으면 run 이 다시 붙기를 8초 기다려 시한을 넘는다 — 아무도 듣지 않는 포트를 넘긴다.
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = str(probe.getsockname()[1])

@@ -23,13 +23,8 @@ kotlin {
 val layers = rootProject.subprojects.filter { it != project && it.path != ":fake" && it.buildFile.isFile }
 layers.forEach { evaluationDependsOn(it.path) }
 
-/**
- * 상주 컴파일러 브리지. kotlin-compiler-embeddable에만 컴파일되고 서버 본체의 클래스패스에는
- * 들어가지 않는다 — 컴파일러의 클래스가 렌더러 쪽으로 새지 않게 격리 로더에 따로 올린다.
- */
 val bridge: SourceSet = sourceSets.create("bridge")
 
-/** 격리 로더에 올릴 컴파일러 jar들. 서버의 클래스패스가 아니라 디렉터리로 조립해 넘긴다. */
 val compilerToolchain: Configuration = configurations.create("compilerToolchain") {
     isCanBeConsumed = false
     isCanBeResolved = true

@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 
-// 카드 호버 때 ▶ 버튼이 펼쳐지는 움직임을 잰다 — 움직임을 줄이면 호버 직후 이미 다 펼쳐져 있고, 기본은 아직 펼쳐지는 중이다.
-// 보드가 있는 전용 서버면 된다. 펼침은 칸이 200px 이상인 카드에서만 일어나므로 창을 넓게 둔다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/go-motion.mjs <전용 프리뷰 서버 URL>");
 await requireServer(viewer);

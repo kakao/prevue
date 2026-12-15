@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// 릴리즈 노트 맨 위 그림 assets/release-<버전>.png(1280×820 을 2배로)를 찍는다 — 창 캡처와 index.html 합성을 한 번에.
-//
-//   node tools/release-hero/shoot.mjs <버전> <제목 1줄> <제목 2줄> --kotlinconf <kotlinconf-app>
-//   node tools/release-hero/shoot.mjs <버전> <제목 1줄> <제목 2줄> --shot <창 그림.png>
-//
-// --kotlinconf 는 readme-shots.mjs 의 board 장면을 틀의 창 폭(--bw 1040 --bh 720)으로, 브라우저 테두리 없이(--bare) 찍는다.
-// 체크아웃과 덤프 준비는 readme-shots.mjs 머리말이다. 그 장면이 덮어쓰는 assets/board-kotlinconf.png 는 끝나면(실패해도) 찍기 전 바이트로 되돌린다.
-// --shot 은 다른 장면을 쓸 때다 — 창 폭 1040 을 2배로 찍은 PNG 여야 흐려지지 않는다. 창은 아래가 잘린다 — 헤더와 첫 줄 카드가 보이면 된다.
-//
-// 틀의 쿼리: kick(칩 앞말, Release) · ver(칩 버전 — <버전> 끝의 .0 을 뗀다) · l1 · l2(제목 두 줄, l2 에 형광펜) · shot(창 그림 주소).
-// 하나라도 빠지면 그 자리가 빨간 kick? 같은 표시로 찍힌다. 글꼴은 Google Fonts 에서 읽으니 네트워크가 있어야 한다.
-// 서버는 그대로 둔다. macOS Chrome(CHROME 으로 바꾼다).
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -63,7 +63,6 @@ class AndroidSdk(Case):
         self.assertEqual(out["missing"][0], "sdk")
         self.assertNotIn("sdk", self.doctor(ANDROID_HOME=self.sdk("home"), ANDROID_SDK_ROOT="/nope")["missing"])
 
-    # 지킬 것: 빈 ANDROID_HOME 은 없는 것이다 — 서버(AndroidPlatforms.findJar)도 같은 순서로 찾는다
     def test_ANDROID_HOME_이_비면_ANDROID_SDK_ROOT_를_본다(self):
         out = self.doctor(ANDROID_HOME="", ANDROID_SDK_ROOT=self.sdk("root"))
         self.assertNotIn("sdk", out["missing"], out)

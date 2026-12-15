@@ -27,7 +27,6 @@ prevue:
     active: true
     includes: ['**/src/main/**']
     excludes: [
-      # 서버 입구 한 곳에서만 PrevueDispatchers를 만든다
       '**/prevue/server/lifecycle/PrevueServer.kt',
     ]
   ThreadDevice:

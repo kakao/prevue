@@ -337,7 +337,6 @@ class Bench:
             for root, _, names in sorted(os.walk(d)):
                 for n in sorted(names):
                     p = os.path.join(root, n)
-                    # `@Preview`가 있어도 멀티프리뷰 애너테이션만 둔 파일은 열 것이 없다 — 서버에게 묻는다
                     if (n.endswith(".kt") and os.path.realpath(p) not in skip and "@Preview" in open(p, encoding="utf-8", errors="replace").read()
                             and self.post("/previews", {"file": p}).get("previews")):
                         out.append(p)
@@ -437,7 +436,7 @@ class FixtureBench(Bench):
     def pid(self):
         try:
             return open(self.pid_file).read().strip()
-        except OSError:                                          # 서버가 죽으면 pid 파일이 지워진다
+        except OSError:
             return None
 
     def watch_stream(self, stop, frames):
@@ -452,7 +451,7 @@ class FixtureBench(Bench):
                         buf = tail + chunk                        # 청크 경계에 걸친 머리도 센다
                         frames[0] += buf.count(b"Content-Type: image/")
                         tail = buf[-19:]
-            except (OSError, http.client.HTTPException):        # 서버를 내리면 청크 중간에 끊긴다
+            except (OSError, http.client.HTTPException):
                 time.sleep(0.5)
 
     def log_exceptions(self, log0):
@@ -731,7 +730,7 @@ class BigBench(FixtureBench):
                         fails.append("%d %s — %r" % (i, step, e))
                     time.sleep(self.a.big_quiet)              # 잠잠해야 옆 그림(자세 · 막대 칸)을 미리 그린다
                     try:
-                        mb = footprint_mb(self.pid() or pid0)  # 다시 뜬 서버도 잰다 — 재시작은 조작 행이 센다
+                        mb = footprint_mb(self.pid() or pid0)
                     except (OSError, subprocess.TimeoutExpired):  # 표본 하나를 잃어도 끝까지 잰다
                         mb = None
                     samples.append({"round": i, "step": step, "footprintMb": mb})
@@ -826,14 +825,14 @@ def main():
                 if name not in skip:
                     getattr(b, {"idle": "idle_cpu", "tabswitch": "tab_switch"}.get(name, name))()
         run(b, main_steps)
-    if "stream" not in skip:                                     # 앞 서버를 내린 뒤 — 두 서버가 메모리를 나눠 쓰지 않게
+    if "stream" not in skip:
         s = StreamBench(a)
         benches.append(s)
         try:
             run(s, s.stream)
         except (Exception, SystemExit) as e:                     # noqa: BLE001 — 스트림이 멈춰도 앞 단계의 숫자는 남긴다
             s.row("NFR-6 스트림", float("inf"), "멈춤: %s" % (e.code if isinstance(e, SystemExit) else repr(e)))
-    if "big" not in skip:                                        # 혼자 떠 있을 때 잰다 — 앞 서버는 run 이 내렸다
+    if "big" not in skip:
         g = BigBench(a)
         benches.append(g)
         try:

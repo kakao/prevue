@@ -818,7 +818,6 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if sandbox:
         out["sandbox"] = sandbox
         missing.append("sandbox")
-    # JDK 가 아니라 셸의 문제다. 고를 것(need:"choose")은 JDK 를 깐 뒤의 doctor 가 다시 묻는다 — 지금 물으면 고를 후보 없이 묻게 된다
     if nojdk and not alive and not blocked and "error" not in out:
         missing.append("jdk")
         out["jdk"] = nojdk
@@ -1300,7 +1299,6 @@ def viewer_at(port):
     return "http://127.0.0.1:%s/" % port + ("?lang=" + lang() if lang() else "")
 
 
-# 다음 명령은 이 응답을 낸 체크아웃의 bin/prevue 로 친다. PATH 의 prevue 가 그 파일이 아니면(워크트리 · 다른 판 · PATH 에 없는
 SELF = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "prevue"))
 
 
@@ -1523,8 +1521,7 @@ def main(argv):
             sys.stdout.write(a[4])
             sys.exit(2)
         print("\n".join(t))
-    elif cmd == "warmup-finish":             # <repo> <Gradle 전 epoch ms> <모듈> <변형> <prevue 체크아웃> <덤프> <리소스 덤프> <파일>
-        #                                      <gradle jdk> <출처> <Gradle 호출 수> <그 ms> <회차 기록> + stdin: 포트\tstatus 줄
+    elif cmd == "warmup-finish":
         repo, since_ms, module, variant, root, out, resout = a[:7]
         stop, others = warmup_servers(sys.stdin.read().splitlines(), module, variant, root)
         print(" ".join(stop))

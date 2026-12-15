@@ -17,6 +17,5 @@
 .isb-bright { fill: var(--device-veil); }
 .isb-dark { fill: var(--device-shade); }
 
-/* 바 글자색 — 뷰어가 바를 그리던 때의 규칙이다. 지금은 서버가 PNG에 같은 두 색으로 굽는다(D-189). */
 .sys-bars .sb-ink-dark { color: var(--device-shade); }
 .sys-bars .sb-ink-light { color: var(--device-veil); }

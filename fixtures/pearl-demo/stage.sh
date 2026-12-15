@@ -5,8 +5,6 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 DEST=${1:-$HOME/Desktop/pearl}
-# 영상은 이 체크아웃(개발판)으로 찍는다 — 에이전트도 이 체크아웃을 플러그인으로 읽어야 한다(마지막 줄).
-# CLI 는 자기 사본이 띄운 서버만 보므로 서버도 같은 사본으로 띄운다
 REPO=$(cd "$HERE/../.." && pwd)
 PREVUE=${PREVUE:-$REPO/plugin/bin/prevue}
 # 영상은 영어판이다 — 뷰어 주소에 ?lang=en 을 실어 녹화하는 사람의 언어와 상관없이 영어로 연다

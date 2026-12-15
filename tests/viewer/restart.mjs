@@ -1,6 +1,3 @@
-// 다시 읽기(warmup → start)로 서버가 다시 떠도 보던 탭이 이어받는지 본다(D-112).
-// node tests/viewer/restart.mjs <뷰어 URL> <프리뷰 파일> [warmup 추가 인자…]
-// 서버는 그 파일의 보드로 미리 떠 있어야 한다. warmup 은 대상 저장소에 Gradle 을 부르므로 픽스처에만 쓴다.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -30,7 +27,6 @@ try {
   await evaluate('window.__before = true');
   await check(`document.querySelector('#status').dataset.state !== 'error'`, '보드가 뜬다');
 
-  // warmup 이 서버를 내리는 동안 · 새 서버가 뜨기 전까지 표시를 계속 적어 둔다 — 한 번이라도 끊김이면 실패다
   const seen = new Set();
   let watching = true;
   const watch = (async () => { while (watching) { const v = await evaluate(`window.__before ? ${pill} : 'reloaded'`).catch(() => 'navigating'); seen.add(v); await pause(50); } })();
@@ -45,14 +41,11 @@ try {
   await until(`!window.__before && ${rendered}`);
   watching = false; await watch;
   const states = [...seen].filter(v => v !== 'reloaded' && v !== 'navigating');
-  // 빨간 알약 자체는 옛 서버의 낡음(Gradle 이 산출물을 다시 쓴다)일 수 있다 — 보는 것은 끊김 문구와 오류 캡슐이다
   assert(!states.some(v => v.split('|')[1] === 'Disconnected' || v.endsWith('|true')), `끊김 · 오류 캡슐이 보였다: ${states.join(' / ')}`);
   assert(states.some(v => v.includes('Restarting')), `다시 시작 표시가 없었다: ${states.join(' / ')}`);
   console.log(`통과 ${++checked}: 끊김 없이 다시 시작 표시 뒤 그 자리에서 새 서버의 보드로 바뀐다`);
   await check(`document.querySelector('#status').dataset.state !== 'error'`, '새 서버에 붙어 있다');
 
-  // 숨은 탭은 스트림을 닫아(api.js) 다시 시작 알림을 못 받는다 — 다시 보이면 새 서버의 화면으로 다시 열어야 한다.
-  // 상태 번호는 서버마다 0부터라 번호로 거르면 옛 화면에 멈춘다.
   await evaluate(`window.__before = true; window.__hidden = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden }); document.dispatchEvent(new Event('visibilitychange'))`);
   const hiddenWarm = await run(['warmup', file, ...extra]);
   await run(hiddenWarm.next.replace(/^prevue /, '').split(' '));
@@ -60,7 +53,6 @@ try {
   await until(`!window.__before && ${rendered}`);
   console.log(`통과 ${++checked}: 숨어 있던 탭이 다시 보이면 새 서버의 보드로 다시 연다`);
 
-  // 다시 시작 중 새 서버가 끝내 안 뜨면 끊김으로 넘어가고, 헤더 진행 막대는 걷힌다(60초 대기 뒤)
   await evaluate('window.__before = true');
   const lostWarm = await run(['warmup', file, ...extra]);
   assert(lostWarm.ok, `warmup: ${JSON.stringify(lostWarm)}`);

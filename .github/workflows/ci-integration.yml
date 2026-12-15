@@ -141,7 +141,6 @@ jobs:
           test "$R" -lt "$N" || { echo "::error::kotlin-reflect($R) comes after renderer($N)"; exit 1; }
           echo "classpath order OK — reflect $R < renderer $N"
 
-      # Rewriting a shared toolchain file in place kills a server of another checkout that has it open.
       - name: Check that rebuilding leaves the shared toolchain files in place
         if: matrix.shard == 'kmp'
         run: python3 tools/toolchain-publish-check.py

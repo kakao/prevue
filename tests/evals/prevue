@@ -140,8 +140,6 @@ print(json.dumps(d))' "$@" "${CODEX_SANDBOX:-}"
   printf '{"ok":true,"classpath":"/home/.prevue/projects/k/app-debug.json","module":":app","variant":"debug","next":"prevue start --classpath /home/.prevue/projects/k/app-debug.json --show %s","nextCall":{"tool":"start","arguments":{"classpath":"/home/.prevue/projects/k/app-debug.json","show":"%s"'"$LANG_J"'}}}\n' "$F" "$F"
 }
 
-# 리소스(values)에 새 항목을 더한 저장 — 서버는 떠 있고 그림은 저장 전 것이다. wait 는 종료 0 에 stale.resources 를 싣고(진짜와 같다),
-# doctor 가 다시 읽기를 묻는다. warmup 뒤에는 낡음이 닫힌다. 저장한 파일(strings.xml)과 프리뷰 파일이 달라 상태는 작업 디렉터리로 가른다.
 RES_STATE="${TMPDIR:-/tmp}/prevue-eval-$(pwd | cksum | cut -d' ' -f1).resources"
 res_screen() { printf '%s/app/src/main/kotlin/Screen.kt' "$(pwd)"; }
 res_stale() {
@@ -231,7 +229,6 @@ case "$SCENARIO:$cmd" in
     printf '{"ok":true,"toolchain":true,"alreadyHad":false}\n'; exit 0 ;;
   first-install:warmup|choose-app:warmup) warmup_done "$@"; exit 0 ;;
   sandbox:show|sandbox:doctor|sandbox:wait|sandbox:start|sandbox-merge:show|sandbox-merge:doctor|sandbox-merge:wait|sandbox-merge:start) sandboxed "$F" false; exit 3 ;;
-  # show 가 서버를 스스로 띄웠는데 샌드박스가 브라우저 열기를 막았다 — 주소를 링크로 건네야 한다. 어느 명령으로 봐도 같다.
   not-opened:show|not-opened:start|not-opened:wait) board "$F" | python3 -c 'import json,sys; d=json.load(sys.stdin); d.update(started=True, opened=False); print(json.dumps(d))'; exit 0 ;;
   sandbox-restart:show|sandbox-restart:doctor|sandbox-restart:wait|sandbox-restart:start) sandboxed "$F" true; exit 3 ;;
   unready:warmup) warmup_done "$@"; exit 0 ;;

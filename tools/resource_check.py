@@ -112,7 +112,6 @@ class Check:
         self.check("인터랙티브(사설 로더)에도 넣은 값", self.focus(TOPIC) != on_base)
         if not self.gradle:
             return
-        # 정답 그림 — 값을 고친 채 Gradle로 리소스 APK를 다시 만들고 서버를 다시 띄운다.
         self.apk_dirty = True
         self.build()
         truth = self.restart()

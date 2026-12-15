@@ -5,10 +5,6 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause, tokenValue } from './browser.mjs';
 
-// 떠 있는 층(D-162) — 가리킨 결과는 그림 밖 옆의 카드가, 후보 고르기는 카드 머리에서 내려오는 팝오버가, 캡슐은 오류 · 알림만.
-// 카드의 트리 줄은 그림 클릭과 같고, 가리킨 컴포저블을 부르는 Preview 로 건너가며, Esc · 닫기 · 빈 곳 · 새 그림이면 걷힌다.
-// 카드는 흐려짐 · 확대로 나타나고 같은 모션을 거꾸로 짧게 타며 걷힌다 — 걷히는 카드(data-leaving)는 아래 card 가 보지 않는다.
-// 가짜 서버라 서버 없이 돈다: node tests/viewer/layers.mjs
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const REPO = '/repo';
 const state = JSON.parse(JSON.stringify(JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example).replaceAll('<repo>', REPO));
@@ -156,7 +152,6 @@ try {
   await until(`${head}==='Title'`);
   await check(`${card}.querySelector('.pc-chip.library').textContent==='Library' && !!${card}.querySelector('.pc-chip.library svg')`, '외부 라이브러리 컴포저블은 책 글리프와 Library 칩');
 
-  // 2. 트리 줄을 누르면 그림 클릭과 같다 — 박스 · 서버의 선택 · 클립보드가 그 노드로. 줄에 올리면 그림 위에 옅은 바탕.
   const before = calls.point.length;
   const label = `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='Label')`;
   await moveTo(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
@@ -171,14 +166,12 @@ try {
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');
   await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
 
-  // 3. 다른 파일의 Preview 로 — 그 파일과 함수를 서버에 연다
   await click('.pc-jump');
   await until(`!${card}`);
   for (const end = Date.now() + 3000; !calls.open.length && Date.now() < end;) await pause(50);
   assert.deepEqual(calls.open.at(-1), { file: BADGES, fn: 'BadgePreview' });
   console.log(`통과 ${++checked}: 다른 파일의 Preview 점프는 /viewer/open 에 파일과 함수를 보내고 카드를 걷는다`);
 
-  // 4. 같은 파일의 Preview — 서버에 묻지 않고 그 묶음의 첫 카드에 커서
   await pointAt(0, 12);
   await until(`${head}==='Text' && !!${card}.querySelector('.pc-jump')`);
   const opened = calls.open.length;

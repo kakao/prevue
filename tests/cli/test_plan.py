@@ -41,7 +41,6 @@ def quiet_port_base():
     return 20000
 
 
-# 진짜 대역(8791~)을 쓰면 이 머신에 떠 있는 서버에 따라 결과가 갈린다 — bin/prevue 를 치는 테스트는 모두 이 모듈을 거친다.
 os.environ.setdefault("PREVUE_PORT_BASE", str(quiet_port_base()))
 PORT_BASE = int(os.environ["PREVUE_PORT_BASE"])
 
@@ -419,8 +418,6 @@ class Plan(Case):
         cp = [r.built(app, "debug")] + [r.built(m, "debug") for m in holds]
         return r.dump(app, "debug", apk="x.ap_", projectClassPath=cp, classPath=cp + ["a.jar"])
 
-    # 앱 서버가 떠 있으면 그 앱이 담은 모듈은 덤프 없이 그린다(doctor 의 hosted). 서버가 내려가 있어도 같은 앱 덤프로 띄운다 —
-    # 여태는 이 모듈의 덤프를 요구해 승인 한 번과 Gradle 두 번(이 모듈 · 앱 다시)을 치렀다.
     def test_앱_덤프가_담은_모듈은_자기_덤프_없이_띄운다(self):
         r = self.repo(":app", ":core:ui")
         f = r.src(":core:ui")
@@ -685,7 +682,6 @@ class Doctor(Case):
         self.assertFalse({"need", "choose", "ask", "options"} & set(out))
         self.assertEqual(out["tell"], P.runtime_tell({"jdk": "/nope"}))
 
-    # 지킬 것: 서버가 떠 있는데 이 셸이 못 닿으면 JDK 탓이 아니다 — missing 첫 자리가 next · tell 과 같은 network 여야 한다
     def test_닿지_못하는_서버는_java_를_찾지_않는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, blocked=True, nojdk="/nope")
@@ -954,7 +950,6 @@ class Doctor(Case):
         self.assertIsNone(P.autostart(dict(h, resourcesClasspath=None)))      # 제공자 덤프가 없으면 warmup 이다
 
     def test_낡은_덤프는_준비됨이_아니고_띄우지_않는다(self):
-        # 이슈 #152 — missing [] 로 답해 show 가 옛 덤프로 서버를 띄웠고 15장이 전부 실패했다
         r = self.repo(":app")
         f = r.src(":app")
         r.apk(":app", "debug")

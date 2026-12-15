@@ -1,5 +1,3 @@
-// 서버가 없으면 연결 거부 스택이 테스트 실패처럼 읽힌다 — 첫 접속에서 한 줄로 끝낸다. 종료 3은 1(테스트 실패)과 가르려고.
-// Chrome을 띄우기 전에 부른다 — 뒤에서 끝내면 Chrome과 임시 프로필이 남는다. 연결 거부가 아닌 오류는 스택 그대로 둔다.
 export async function requireServer(viewer) {
   try {
     await fetch(new URL('/status', viewer));
@@ -10,8 +8,6 @@ export async function requireServer(viewer) {
   }
 }
 
-// 앞 테스트가 인터랙티브 카드를 켠 채로 죽으면 다음 테스트가 그 화면에서 시작해 연쇄로 깨진다 — 보드로 되돌리고 그리기가 끝나길 기다린다.
-// 이미 보드면 아무것도 보내지 않는다(나가기는 보드를 다시 채운다). 보드가 없는 서버(단건 프리뷰 · 파일 없이 띄움)은 그대로 둔다.
 export async function toBoard(viewer) {
   const read = () => fetch(new URL('/viewer/state', viewer)).then(response => response.json());
   let state = await read();

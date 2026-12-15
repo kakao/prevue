@@ -60,14 +60,12 @@ class State(unittest.TestCase):
     def state(self, kill, command, mtime=BOOT + 3600, text="419\n", port=49319):
         return R.state(text, port, mtime, BOOT, kill, command)
 
-    # 실측: server-49319.pid = 419 가 재부팅 뒤 root 의 systemsoundserverd 다 — kill -0 은 EPERM 이라 여태 산 서버었다
     def test_재부팅_뒤_root_가_물려받은_pid_는_서버가_아니다(self):
         self.assertEqual(self.state(kill_says("eperm"), command_is("/usr/sbin/systemsoundserverd"), BOOT - DAY), "gone")
 
     def test_명령줄을_못_읽는_샌드박스에서는_부팅_전_기록이라_죽은_것이다(self):
         self.assertEqual(self.state(kill_says("eperm"), command_is(None), BOOT - DAY), "stale")
 
-    # 실측: server-58588.pid = 18961 은 status 23초 전에 끝난 같은 사용자의 codesign 이었는데(통합 로그) kill -0 이 성공했다 — 거두기 전의 좀비로 본다
     def test_같은_사용자가_물려받은_pid_도_서버가_아니다(self):
         self.assertEqual(self.state(kill_says("ok"), command_is("<defunct>"), text="18961\n", port=58588), "gone")
 
@@ -77,8 +75,6 @@ class State(unittest.TestCase):
     def test_다른_자리의_서버가_물려받은_pid_는_이_자리의_것이_아니다(self):
         self.assertEqual(self.state(kill_says("ok"), command_is(SERVER % 8792)), "gone")
 
-    # 지킬 것: Codex seatbelt 는 샌드박스 밖에서 띄운 서버에 kill -0 을 EPERM 으로 거부하고 ps 를 막는다.
-    # 이번 부팅의 기록이면 무엇인지 몰라도 산 것으로 둔다 — 죽은 것으로 보면 같은 자리에 둘째 서버를 띄운다.
     def test_샌드박스_밖에서_띄운_서버는_못_봐도_산_것이다(self):
         self.assertEqual(self.state(kill_says("eperm"), command_is(None)), "unknown")
 
@@ -106,7 +102,6 @@ class State(unittest.TestCase):
         self.assertFalse(R.ours("vim /w/src/prevue/server/MainKt.kt --port 8792", 8792))
         self.assertFalse(R.ours(JAVA + " prevue.server.MainKt --root /w", 8792))
 
-    # --port 08792 도 8792 자리다 — 서버는 toInt, curl 도 10진으로 읽는다. 글자로 견주면 닿지 못하는 그 산 서버를 죽은 것으로 읽는다
     def test_포트는_수로_견준다(self):
         self.assertTrue(R.ours(SERVER % "08792", 8792))
         self.assertFalse(R.ours(SERVER % "8792x", 8792))
@@ -133,10 +128,10 @@ class Scan(unittest.TestCase):
         419: ("eperm", "/usr/sbin/systemsoundserverd"),   # 부팅 전 기록 · root 가 물려받았다
         420: ("eperm", None),                             # 부팅 전 기록 · 무엇인지 못 본다
         98785: ("esrch", None),                           # 부팅 전 기록 · 없는 pid
-        16616: ("esrch", None),                           # 이번 부팅 · 끝난 서버
-        501: ("ok", SERVER % 8792),                       # 이번 부팅 · 산 서버
-        502: ("eperm", None),                             # 이번 부팅 · 샌드박스 밖의 서버
-        503: ("ok", SERVER % "08794"),                    # 이번 부팅 · 0 으로 시작하는 포트로 띄운 산 서버
+        16616: ("esrch", None),
+        501: ("ok", SERVER % 8792),
+        502: ("eperm", None),
+        503: ("ok", SERVER % "08794"),
     }
 
     def scan(self, **kw):
@@ -158,12 +153,10 @@ class Scan(unittest.TestCase):
         paths = self.fill()
         self.assertEqual(self.scan(clean=True), [("8792", "server"), ("8793", "unknown")])
         gone = sorted(k for k, p in paths.items() if not os.path.exists(p))
-        # 시각으로만 죽었다고 본 것(blind)은 남긴다 — 이번 부팅의 기록(ended)은 서버가 다시 뜨며 고쳐 쓰는 중일 수 있다
         self.assertEqual(gone, ["old", "root"])
         self.assertEqual(len([n for n in os.listdir(self.dir) if n.endswith(".log")]), 6, "로그는 prevue log 가 읽는다 — 지우지 않는다")
         self.assertFalse([n for n in os.listdir(self.dir) if n.endswith(".gone")])
 
-    # bin/prevue 는 server-$PORT.pid 로 쓰고 받은 줄을 grep -x "$PORT" 로 찾는다 — 08794 를 8794 로 돌려주면 그 자리를 못 찾는다
     def test_포트는_기록_이름의_글자_그대로_돌려준다(self):
         self.record("08794", 503, BOOT + 60)
         self.assertEqual(self.scan(ports={"08794"}), [("08794", "server")])
@@ -351,7 +344,6 @@ class Cli(unittest.TestCase):
         rc, out = self.prevue("status")
         self.assertEqual((rc, "networkBlocked" in out), (3, False))
 
-    # 지킬 것: 살아 있는 서버가 HTTP 에 안 닿으면 여전히 "닿지 못한다"다 — 기록도 프로세스도 그대로 둔다
     def test_닿지_못하는_산_서버는_그대로_networkBlocked(self):
         port = free_port()
         fake = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "prevue.server.MainKt", "--port", str(port)])
@@ -365,7 +357,6 @@ class Cli(unittest.TestCase):
         self.assertTrue(os.path.exists(path))
         self.assertIsNone(fake.poll(), "서버에 신호를 보내지 않는다")
 
-    # await_exit 이 남의 pid 를 서버로 읽으면 /shutdown 뒤 35초를 기다렸다
     def test_남이_물려받은_pid_의_stop_은_기다리지_않는다(self):
         other = subprocess.Popen(["sleep", "120"])
         self.addCleanup(other.wait)
@@ -380,7 +371,6 @@ class Cli(unittest.TestCase):
         self.assertLess(time.time() - t0, 10)
         self.assertIsNone(other.poll())
 
-    # 지킬 것: 진짜 서버면 /shutdown 뒤 끝날 때까지 기다린다 — 안 기다리면 같은 자리에 새 서버가 떠 힙 두 벌이 겹친다
     def test_서버의_stop_은_끝날_때까지_기다린다(self):
         port = free_port()
         fake = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "prevue.server.MainKt", "--port", str(port)])
@@ -395,7 +385,7 @@ class Cli(unittest.TestCase):
         time.sleep(2)              # 기다리지 않는 stop 은 0.1초 안에 끝난다(실측)
         waiting = stop.poll() is None
         fake.kill()
-        fake.wait()                # 진짜 서버는 launchd · init 이 바로 거둔다 — 여기서는 이 프로세스가 거둔다(좀비에는 kill -0 이 성공한다)
+        fake.wait()
         t0 = time.time()
         out, _ = stop.communicate(timeout=60)
         self.assertTrue(waiting, "서버가 사는 동안 stop 이 끝났다")
@@ -432,7 +422,6 @@ class Cli(unittest.TestCase):
         self.need_command(fake.pid)
         return port, fake
 
-    # 회귀: 종료 요청을 처리하지 못한 서버를 35초 기다린 뒤 stopped 에 세고 살려 뒀다 — 그 서버가 포트를 쥐어 새 show 가 거기 붙었다
     def test_종료_요청을_처리하지_못하는_서버도_내리고_센다(self):
         port, fake = self.broken_server()
         key = os.path.join(self.servers, "server-%d.jarkey" % port)
@@ -506,7 +495,7 @@ class Launch(unittest.TestCase):
                 f.write('%s="$DIST/server/%s"\n' % (k, k.lower()))
         for toolchain in ("prevue_layoutlib", "prevue_compiler", "prevue_lib"):   # start 는 툴체인 폴더가 있어야 구운 것으로 본다
             os.makedirs(os.path.join(build, toolchain))
-        for jar in ("prevue_cp", "prevue_bridge"):      # start 가 서버가 돌 복사본으로 옮긴다(D-125)
+        for jar in ("prevue_cp", "prevue_bridge"):
             open(os.path.join(build, jar), "w").close()
         self.java = os.path.join(self.home, "jdk", "bin", "java")
         os.makedirs(os.path.dirname(self.java))
@@ -549,7 +538,6 @@ class Launch(unittest.TestCase):
             time.sleep(0.1)
         self.fail("start 가 이 테스트의 java 를 띄우지 않았다")
 
-    # 지킬 것: ours() 가 찾는 메인 클래스와 --port <포트>가 start 가 실제로 짜는 명령줄에 있다 — 없으면 산 서버가 모두 gone 이다
     def test_start_가_띄운_서버를_그_자리의_서버로_읽는다(self):
         if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
@@ -641,7 +629,6 @@ class Launch(unittest.TestCase):
         self.assertNotIn("preparationViewer", out)
         self.assertFalse(os.path.exists(os.path.join(self.servers, "server-%s.pid" % port)))
 
-    # 지킬 것: java 가 있어도 21 미만이면 띄우지 않는다 — layoutlib 이 21 바이트코드라 서버가 UnsupportedClassVersionError 로 죽는다
     def test_java_가_21_미만이면_start_는_서버를_띄우지_않고_찾은_버전을_말한다(self):
         port = str(free_port())
         jdk = fake_jdk(os.path.join(self.home, "jdk17"), "17.0.12")
@@ -652,8 +639,6 @@ class Launch(unittest.TestCase):
         self.assertIn("Java 17", out["error"])
         self.assertFalse(os.path.exists(os.path.join(self.servers, "server-%s.pid" % port)))
 
-    # 지킬 것: 0 으로 시작하는 포트(--port 08792)도 그 자리다 — 포트를 글자로 견주면 닿지 못하는 산 서버를 죽은 것으로 읽어
-    # start 가 같은 자리에 둘째 서버를 띄우고 기록을 덮어쓴다
     def test_0_으로_시작하는_포트의_산_서버_자리에_둘째_서버를_띄우지_않는다(self):
         port = "0%d" % free_port()
         first = subprocess.Popen([self.java, "-cp", "x", R.SERVER_MAIN, "--port", port])

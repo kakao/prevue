@@ -57,7 +57,6 @@ jobs:
           }
           EOF
 
-      # Only the tests that need no server: the ones that do need a built toolchain and a warmed-up fixture, and run locally.
       - name: Run the viewer browser tests
         run: |
           set -eu

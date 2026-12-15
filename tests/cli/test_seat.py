@@ -40,7 +40,7 @@ class SlowServer(BaseHTTPRequestHandler):
         self.reply({"ok": True, "complete": True, "cards": []})
 
     def reply(self, body):
-        data = json.dumps(body, separators=(",", ":")).encode()   # 실제 서버처럼 빈칸 없이 — CLI 가 sed 로 읽는다
+        data = json.dumps(body, separators=(",", ":")).encode()
         try:
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -82,7 +82,6 @@ class ServerSeat(Case):
         os.makedirs(servers)
         if not self.ours:
             return
-        # 기록은 명령줄이 그 포트의 서버일 때만 산 것으로 읽힌다(cli/server_records.py ours)
         stand_in = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "prevue.server.MainKt", "--port", str(self.port)])
         self.addCleanup(stand_in.wait)
         self.addCleanup(stand_in.kill)

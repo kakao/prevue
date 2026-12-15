@@ -6,9 +6,6 @@ layoutlib-data = "17.0.3"
 # 대상 저장소와 같은 버전이어야 산출물이 호환된다. 렌더러 jar도 이 버전의 메타데이터다.
 kotlin = "2.4.10"
 coroutines = "1.8.0"
-# 서버 본체는 코루틴을 따로 싣지 않는다 — 렌더러 jar 가 이 판(1.10.2-intellij-1)을 품고 있어 둘을 실으면 같은 클래스가 두 벌이 된다.
-# 컴파일만 이 판에 대고 한다. 렌더러를 올리면 품은 판도 바뀌므로 함께 본다.
-# 테스트 가짜 LaneSpy 가 내부 API Delay 를 위임한다 — 판이 바뀌면 LaneSpyTest 의 가상 시간 테스트가 깨진 위임을 잡는다.
 coroutines-renderer = "1.10.2"
 annotations = "13.0"
 # 테스트만. 오프라인 캐시에 있는 판이다 — kotlin-test 는 2.4 판이 없어 쓰지 않는다.
@@ -30,7 +27,6 @@ kotlin-compose-plugin-embeddable = { module = "org.jetbrains.kotlin:kotlin-compo
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlin-script-runtime = { module = "org.jetbrains.kotlin:kotlin-script-runtime", version.ref = "kotlin" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
-# build-logic 의 convention plugin 이 컴파일 때만 본다 — 실행 때는 서버 빌드가 plugins {} 로 올린 것을 쓴다.
 kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-daemon-embeddable = { module = "org.jetbrains.kotlin:kotlin-daemon-embeddable", version.ref = "kotlin" }
 kotlinx-coroutines-core-jvm = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm", version.ref = "coroutines" }

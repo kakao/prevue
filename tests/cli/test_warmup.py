@@ -143,7 +143,7 @@ class Warmup(unittest.TestCase):
 
         class H(BaseHTTPRequestHandler):
             def do_GET(self):
-                body = json.dumps(status, separators=(",", ":")).encode()   # 서버처럼 붙여 쓴다 — 셸이 sed 로 overlay 를 읽는다
+                body = json.dumps(status, separators=(",", ":")).encode()
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(body)
@@ -167,7 +167,6 @@ class Warmup(unittest.TestCase):
             f.write("%d\n" % os.getpid())
         return port, got
 
-    # 이슈 #152 — warmup 뒤 next 의 start 가 옛 덤프를 쥔 서버를 그대로 다시 써 15장이 전부 ZipException 이었다
     def test_이_모듈을_그리는_내_서버는_내린다(self):
         r = self.repo()
         mine, got = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))

@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { openChrome } from './browser.mjs';
 
-// 검사마다 받는 브라우저 컨텍스트가 저장소 · 쿠키를 나누는지 본다. 서버 없이 돈다: node tests/viewer/isolation.mjs
-// 검사들은 각자 무작위 포트로 서버를 띄워 출처가 달라 새는 것이 드러나지 않는다 — 그래서 같은 출처에 두 세션을 연다.
 const server = createServer((_, response) => { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><title>isolation</title>'); });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const origin = `http://127.0.0.1:${server.address().port}/`;

@@ -48,7 +48,6 @@ BASE="$(git merge-base origin/develop HEAD 2>/dev/null || echo origin/develop)"
 if git diff --quiet "$BASE" -- $INPUTS && [ -z "$(git status --porcelain -- $INPUTS)" ]; then
   echo "건너뜀  서버 단위 테스트 — 그 입력($INPUTS)이 develop 과 같다"
 else
-  # Gradle 은 JDK 21+ 에서만 뜬다(Metro) — 셸의 JAVA_HOME 이 17 이어도 그대로 돌게 서버와 같은 길로 고른다(못 찾으면 셸 그대로)
   GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
     TESTS="$(for module in src/server/*; do
