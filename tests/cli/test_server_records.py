@@ -22,6 +22,7 @@ import unittest
 from unittest import mock
 
 from cli_source import CLI, SRC, copy_client
+from launcher.lifecycle import Launcher
 from launcher import server_records as R  # noqa: E402
 from test_plan import fake_jdk, fake_sdk  # noqa: E402
 
@@ -476,6 +477,18 @@ class MainClass(unittest.TestCase):
         self.assertIn('Respawn.start("%s", ' % R.SERVER_MAIN, self.source("..", "src", "server", "app", "src", "main", "kotlin", "prevue", "server", "lifecycle", "Main.kt"))
 
 
+class ForceExit(unittest.TestCase):
+    def test_unconfirmed_exit_after_both_signals_is_failure(self):
+        launcher = Launcher(8791)
+        with mock.patch.object(launcher, "pid", return_value=123), \
+                mock.patch.object(launcher.seats, "alive", return_value=[("8791", "unknown")]), \
+                mock.patch("launcher.lifecycle.os.kill") as send, \
+                mock.patch("launcher.lifecycle.pid_alive", return_value=True), \
+                mock.patch("launcher.lifecycle.time.sleep"):
+            self.assertFalse(launcher.force_exit("8791"))
+        self.assertEqual(send.call_args_list, [mock.call(123, signal.SIGTERM), mock.call(123, signal.SIGKILL)])
+
+
 class Launch(unittest.TestCase):
     """진짜 bin/prevue start 를 친다. 플러그인 디렉터리를 임시로 꾸며 server/prevue-env 를 둔다 — CI 는 툴체인을 굽기 전에
     이 테스트를 돌린다. PREVUE_JDK 의 java 는 HTTP 를 열지 않고 받은 인자를 문 채 잔다 — start 가 그것을 띄우면 뜨기를 30초
@@ -548,6 +561,14 @@ class Launch(unittest.TestCase):
         self.addCleanup(start.kill)
         self.launched(port)
         self.assertEqual(R.scan(self.servers, {port}, R.boot_time()), [(port, "server")])
+
+    def test_start_reports_log_when_the_child_exits_before_becoming_ready(self):
+        Path(self.java).write_text('#!/bin/sh\nprintf "%s\\n" "JVM refused the command" >&2\nexit 1\n')
+        port = str(free_port())
+        result = subprocess.run([self.cli, "start", "--port", port, "--no-open"], cwd=self.home,
+                                env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["error"], "The server didn't start — JVM refused the command")
 
     def test_server_outlives_start_and_answers_a_new_cli_process(self):
         port = str(free_port())

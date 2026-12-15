@@ -1,7 +1,6 @@
 #!/bin/sh
 # 구현 검증의 단위 테스트 — CLI 판정(tests/cli) · 뷰어 단위 테스트(Vitest) · 서버 단위 테스트(Gradle test).
 # 서버 단위 테스트는 느려서, 그 테스트가 읽는 입력(INPUTS)이 develop 과 같으면(문서만 고쳤다) 건너뛴다.
-# 입력은 서버 소스 · 빌드 파일 · 기기 스펙만이 아니다 — 화면 문구(viewer 문자열 · src/clients/viewer · CLI)와 스킬 예산(skills-src)도 읽는다.
 # 커밋하지 않은 변경과 새 파일도 본다.
 #
 #   sh tools/unit-test.sh            셋 다 돈다

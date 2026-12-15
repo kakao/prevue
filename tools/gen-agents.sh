@@ -1,6 +1,5 @@
 #!/bin/sh
 # 원본 한 벌에서 에이전트별 생성물을 만든다. 원본은 셋이다.
-#   skills-src/      → 릴리즈에서 굽는 skills/claude/ · skills/codex/ · skills/agy/   제품 — 플러그인에 실려 Prevue 사용자에게 간다
 #   dev-skills-src/  → .claude/skills/ · .agents/skills/ · .agent/skills/   이 저장소를 개발할 때만 쓴다(implement · release)
 #   AGENTS.md        → CLAUDE.md                          세션 규칙 — Codex 는 원본을, Claude Code 는 생성물을 읽는다
 # 손으로 여러 벌을 고치면 공통 내용이 조용히 어긋난다. 원본은 여기 하나고, 나머지는 생성물이다.

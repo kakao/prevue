@@ -42,7 +42,21 @@ def repo_key(path):
     return str(path).replace("/", "_").removeprefix("_")
 
 
+def working_directory():
+    actual = os.getcwd()
+    logical = os.environ.get("PWD", "")
+    if os.path.isabs(logical):
+        try:
+            if os.path.samefile(logical, actual):
+                return logical
+        except OSError:
+            pass
+    return actual
+
+
 def absolute(path, existing=True):
+    if not os.path.isabs(path):
+        path = os.path.join(working_directory(), path)
     if len(path) > 1:
         path = path.rstrip("/") or "/"
     if existing and os.path.isdir(path):

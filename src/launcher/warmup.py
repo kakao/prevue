@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import time
 from launcher import prevue_plan as plan
 from launcher.locations import DUMP_INIT
 from launcher.runtime import NO_GRADLEW, ResultError, UsageError, arguments, err, fail
-from launcher.seats import absolute, repo_key, repo_root
+from launcher.seats import absolute, repo_key, repo_root, working_directory
 
 
 def now_ms():
@@ -32,7 +33,7 @@ class Warmup:
                 if self.file is None:
                     fail(f"No such file: {value}")
         project = options.get("--project", "")
-        given = project or self.file or os.getcwd()
+        given = project or self.file or working_directory()
         self.repo = repo_root(given)
         if not self.repo:
             fail(f"{NO_GRADLEW} ({given})")
@@ -67,11 +68,16 @@ class Warmup:
             tasks.append(f"{module}:prevueDumpClasspath")
         with tempfile.NamedTemporaryFile() as timing, tempfile.NamedTemporaryFile() as log:
             start = now_ms()
-            code = subprocess.run(
-                ["./gradlew", "--init-script", str(DUMP_INIT), *props, f"-Dprevue.timing={timing.name}",
-                 *tasks, "--no-configuration-cache", "-Dorg.gradle.isolated-projects=false", "-q"],
-                cwd=self.repo, env=dict(os.environ, JAVA_HOME=self.java or os.environ.get("JAVA_HOME", "")),
-                stdout=log, stderr=log).returncode
+            try:
+                code = subprocess.run(
+                    ["./gradlew", "--init-script", str(DUMP_INIT), *props, f"-Dprevue.timing={timing.name}",
+                     *tasks, "--no-configuration-cache", "-Dorg.gradle.isolated-projects=false", "-q"],
+                    cwd=self.repo, env=dict(os.environ, JAVA_HOME=self.java or os.environ.get("JAVA_HOME", "")),
+                    stdout=log, stderr=log).returncode
+            except OSError as cause:
+                code = 127 if cause.errno == errno.ENOENT else 126
+                log.write((str(cause) + "\n").encode())
+                log.flush()
             elapsed = plan.gradle_run(timing.name, start, now_ms(), code, str(self.runs), self.java,
                                       ["|".join(t) for t in targets], log.name, self.repo)
             output = Path(log.name).read_text(errors="replace")
@@ -90,7 +96,7 @@ class Warmup:
             retry, host, detail = plan.dump_failure(log, module, variant, given, self.resources, self.file, self.repo)
             return retry, host, detail, 2 if detail.get("need") == "choose" else 1
         if not nonempty(output):
-            return "", "", {"ok": False, "error": "The dump is empty — check that $1 has the android extension"}, 1
+            return "", "", {"ok": False, "error": f"The dump is empty — check that {module} has the android extension"}, 1
         return "", "", None, 0
 
     def use_host(self, host, variant):

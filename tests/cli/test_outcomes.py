@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from cli_source import SRC as _SRC
-from clients.cli import prevue_envelope as P
+from launcher import prevue_result as P
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "src/server/app/src/test/contract"

@@ -5,8 +5,9 @@ from typing import NamedTuple
 from launcher import prevue_plan as plan
 from launcher.lifecycle import Launcher, open_viewer, sandbox_response, wait_view
 from launcher.locations import DIST, HELP
-from launcher.runtime import NETWORK_BLOCKED, UsageError, arguments, blocked_at
-from launcher.seats import absolute, key_from_args, key_of_status, object_of, repo_key, repo_root, request, target_of_args
+from launcher.prevue_result import envelope
+from launcher.runtime import NETWORK_BLOCKED, UsageError, arguments
+from launcher.seats import absolute, key_from_args, key_of_status, object_of, repo_key, repo_root, request, target_of_args, working_directory
 
 LIFECYCLE = {"doctor", "setup", "warmup", "start", "stop", "paths", "log"}
 
@@ -52,7 +53,7 @@ class Client:
             return None
         self.key = key_from_args(args)
         if not self.key:
-            root = repo_root(os.getcwd())
+            root = repo_root(working_directory())
             if root:
                 key = repo_key(root)
                 seat = self.seats.choose(key)
@@ -82,10 +83,8 @@ class Client:
         return error("No running server — point at a file path to find that repository's seat", 3)
 
     def unreachable(self):
-        if self.seats.alive({self.port}):
-            response = blocked_at(self.port)
-            return respond(response, 3) if isinstance(response, dict) else Reply(response, 3)
-        return error(f"No server ({self.base}) — see what is missing with prevue doctor <file>", 3, server=False)
+        response = self.launcher.unreachable(self.port)
+        return respond(response, 3) if isinstance(response, dict) else Reply(response, 3)
 
     def get(self, path, timeout=5, fail=True):
         return request(self.port, path, timeout, fail=fail)

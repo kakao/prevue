@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
 from launcher.lifecycle import Launcher, sandbox_response
 from launcher.locations import DIST
+from launcher.prevue_result import envelope
 from launcher.runtime import UsageError
 from launcher.seats import key_from_args, target_of_args
 
@@ -20,7 +21,7 @@ def main(command, args):
     os.environ["PREVUE_DIST"] = str(DIST)
     blocked = sandbox_response(command)
     if blocked:
-        print(json.dumps(blocked, ensure_ascii=False))
+        sys.stdout.write(envelope(command, 1, json.dumps(blocked, ensure_ascii=False) + "\n"))
         return 1
     launcher = Launcher(int(port_base))
     port = os.environ.get("PREVUE_PORT", "")
@@ -44,7 +45,8 @@ def main(command, args):
     except UsageError:
         return 2
     if result:
-        print(json.dumps(result, ensure_ascii=False) if isinstance(result, dict) else result)
+        text = json.dumps(result, ensure_ascii=False) if isinstance(result, dict) else result
+        sys.stdout.write(envelope(command, code, text.rstrip("\n") + "\n"))
     return code
 
 

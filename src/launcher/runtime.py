@@ -7,7 +7,7 @@ import sys
 
 from launcher import jdk_find, jdk_rule, prevue_background as bg, prevue_plan as plan
 from launcher.locations import CHECKOUT, DIST, ROOT
-from launcher.seats import Seats, key_of_status, read, repo_key, repo_root
+from launcher.seats import Seats, key_of_status, read, repo_key, repo_root, working_directory
 
 NO_GRADLEW = ("gradlew not found — Prevue reads Gradle builds only (it runs Gradle once to read the classpath). "
               "If this is a Gradle repository, give its root with --project")
@@ -83,6 +83,12 @@ class Runtime:
         self.seats = Seats(self.root, self.home, port_base)
         self._jdk = None
 
+    def unreachable(self, port):
+        if self.seats.alive({port}):
+            return blocked_at(port)
+        return {"ok": False, "error": f"No server (http://127.0.0.1:{port}) — see what is missing with prevue doctor <file>",
+                "server": False}
+
     def preparing(self, key):
         return self.projects / key / "preparing.json"
 
@@ -149,7 +155,7 @@ class Runtime:
             if match:
                 path = home if filename == ".idea/gradle.xml" and match[1] == "#JAVA_HOME" else match[1]
                 if filename == ".gradle/config.properties":
-                    path = path.replace("\\:", ":")
+                    path = path.replace("\\:", ":").replace("\\=", "=")
                 if path and binary(Path(path) / "bin/java"):
                     source = ".idea/gradle.xml (#JAVA_HOME)" if match[1] == "#JAVA_HOME" else filename
                     return f"{path}\t{source}"
@@ -168,7 +174,7 @@ class Runtime:
         return "\tnone"
 
     def plan(self, file, project="", module=""):
-        repo = repo_root(project or file or os.getcwd())
+        repo = repo_root(project or file or working_directory())
         if not repo:
             return {"ok": False, "error": NO_GRADLEW}, 2
         if not module:

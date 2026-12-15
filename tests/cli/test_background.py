@@ -10,6 +10,10 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
+
 from cli_source import copy_client
 from launcher import prevue_plan as P  # noqa: E402
 from launcher import prevue_background as B  # noqa: E402
@@ -24,6 +28,19 @@ time.sleep(float(os.environ.get("FAKE_SLEEP") or 0))
 if os.environ.get("FAKE_BROKEN"):
     sys.stderr.write("FAILURE: Build failed with an exception.\\n> Could not resolve com.example:lib:1.0\\n"); sys.exit(1)
 """, 1)
+
+
+class WorkerOutcomes(unittest.TestCase):
+    def test_background_child_outputs_choice_outcome(self):
+        from launcher import worker
+
+        reply = {"ok": False, "nextCall": {"tool": "warmup", "choose": "variant"}}
+        output = StringIO()
+        with patch.object(worker.Launcher, "run", return_value=(reply, 2)), \
+                patch.object(worker, "sandbox_response", return_value=None), patch.dict(os.environ), redirect_stdout(output):
+            self.assertEqual(worker.main("warmup", []), 2)
+        result = B.last_json(output.getvalue())
+        self.assertEqual((result["outcome"], result["exitCode"]), ("NeedsChoice", 2))
 
 
 class Background(unittest.TestCase):

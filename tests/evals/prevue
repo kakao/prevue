@@ -17,7 +17,8 @@ case "$cmd" in
 esac
 for a in "$@"; do case "$a" in -h|--help) [ -f "$HELP/$cmd.txt" ] && cat "$HELP/$cmd.txt" || cat "$HELP/index.txt"; exit 0 ;; esac; done
 [ -f "$HELP/$cmd.txt" ] || { cat "$HELP/index.txt" >&2; exit 2; }
-ENVELOPE="$(dirname "$HERE")/cli/prevue_envelope.py"
+ENVELOPE="$(dirname "$HERE")/cli/launcher/prevue_result.py"
+[ -f "$ENVELOPE" ] || ENVELOPE="$(dirname "$HERE")/cli/prevue_envelope.py"
 if [ -z "${EVAL_PREVUE_ENVELOPED:-}" ] && [ -f "$ENVELOPE" ]; then
   OUT="$(mktemp "${TMPDIR:-/tmp}/prevue-eval-out.XXXXXX")"
   EVAL_PREVUE_ENVELOPED=1 "$0" "$cmd" "$@" ${LANG_V:+--lang "$LANG_V"} > "$OUT"

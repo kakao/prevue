@@ -7,8 +7,7 @@ import sys
 sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
 
 from clients.cli.commands import COMMANDS
-from clients.cli.prevue_envelope import envelope
-from clients.sdk.client import Client, DIST, HELP, LIFECYCLE, UsageError, arguments, error, sandbox_reply
+from clients.sdk.client import Client, DIST, HELP, LIFECYCLE, UsageError, arguments, envelope, error, sandbox_reply
 
 LANGUAGE = r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*"
 

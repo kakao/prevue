@@ -1,5 +1,4 @@
 #!/bin/sh
-# 원본(dev-skills-src · AGENTS.md)이 커밋에 들면 tools/gen-agents.sh 로 생성물을 만들어 같은 커밋에 담는다.
 # 생성은 작업 트리를 읽으므로, 원본에 스테이징 안 된 변경이 있으면 커밋된 원본과 다른 생성물이 실린다 — 그때는 막는다.
 #
 #   git config core.hooksPath tools/git-hooks    켠다(워크트리마다 자기 판의 훅이 돈다)

@@ -228,7 +228,7 @@ class Launcher(Runtime):
                 if not pid_alive(pid):
                     return True
                 time.sleep(0.25)
-        return True
+        return False
 
     def drop_jars(self, port):
         if not self.seats.alive({port}):
@@ -381,28 +381,29 @@ class Launcher(Runtime):
         if lock:
             (lock / "pid").write_text(f"{process.pid}\n")
         for _ in range(60):
-            if self.seats.status(port, 1) or self.failures(port):
+            if self.seats.status(port, 1) or self.failures(port) or process.poll() is not None:
                 break
             time.sleep(0.5)
         if cache and any(re.search(r"\[(error|warning) *\]\[(aot|cds)", line) and "Preload Warning" not in line
                          for line in read(log).splitlines()):
             cache.unlink(missing_ok=True)
         for _ in range(60):
-            if not self.still_booting(port) or self.seats.status(port, 1):
+            if process.poll() is not None or not self.still_booting(port) or self.seats.status(port, 1):
                 break
             time.sleep(0.5)
         if not self.seats.status(port):
-            if self.still_booting(port):
+            if process.poll() is None and self.still_booting(port):
                 fail("The server is still starting — check with prevue status", 3, log=str(log))
             why = self.reason(port)
             fail("The server didn't start" + (f" — {why}" if why else ""), 3, log=str(log))
 
     def start(self, args, port, key):
         foreground = "--fg" in args
-        if not foreground and not os.environ.get("PREVUE_PREPARATION") and not key_of_status(self.seats.status(port)):
+        if not os.environ.get("PREVUE_PREPARATION") and not key_of_status(self.seats.status(port)):
             if not self.seats.unreachable({port}):
                 self.require_runtime()
-                return self.preparation("start", port, args)
+                if not foreground:
+                    return self.preparation("start", port, args)
         settings = toolchain(self.dist)
         if not baked(settings):
             return plan.runnable({"ok": False, "missing": ["toolchain"], "error": "No toolchain — prevue setup",
@@ -431,13 +432,17 @@ class Launcher(Runtime):
                 payload = '{"target":%s,"index":%s,"params":{},"by":%s}' % (
                     json.dumps(target), index or "null", json.dumps(os.environ.get("PREVUE_BY") or "cli"))
                 raw, status, rc = request(port, "/show", 120, payload)
-                code = 3 if rc else int(status != "200")
-                if not rc and object_of(raw).get("board"):
+                if rc:
+                    open_viewer(viewer, disabled)
+                    return self.unreachable(port), 3
+                code = int(status != "200")
+                if object_of(raw).get("board"):
                     raw, status, rc = post(port, "/wait", {"files": [target], "timeoutMs": 30000})
-                    code = 3 if rc else int(status != "200")
-                    if not rc:
-                        raw, rendered = wait_view(raw, viewer)
-                        code = code or rendered
+                    if rc:
+                        open_viewer(viewer, disabled)
+                        return self.unreachable(port), 3
+                    raw, rendered = wait_view(raw, viewer)
+                    code = int(status != "200") or rendered
                 open_viewer(viewer, disabled)
                 return raw, code
             open_viewer(viewer, disabled)

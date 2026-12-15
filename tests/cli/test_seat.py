@@ -10,11 +10,27 @@ import subprocess
 import sys
 import threading
 import time
+from unittest.mock import patch
 
 from cli_source import CLI
 from test_plan import PORT_BASE, PORT_SPAN, Case, P
+from launcher.seats import absolute, working_directory
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
+
+
+class LogicalCwd(Case):
+    def test_relative_file_preserves_symlink_path_for_the_repository_key(self):
+        root = Path(self.tmp.name)
+        physical = root / "physical"
+        physical.mkdir()
+        logical = root / "logical"
+        logical.symlink_to(physical, target_is_directory=True)
+        with patch("launcher.seats.os.getcwd", return_value=str(physical)), patch.dict(os.environ, PWD=str(logical)):
+            self.assertEqual(absolute("Preview.kt"), str(logical / "Preview.kt"))
+            self.assertEqual(working_directory(), str(logical))
+        with patch("launcher.seats.os.getcwd", return_value=str(physical)), patch.dict(os.environ, PWD=str(root)):
+            self.assertEqual(working_directory(), str(physical))
 
 
 class SlowServer(BaseHTTPRequestHandler):
