@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.daemon.fake.realMonotonic
+import prevue.server.fake.realMonotonic
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -30,10 +30,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import prevue.application.domain.model.PreviewSpec
-import prevue.daemon.fake.FakePreviewRenderer
-import prevue.daemon.fake.LaneSpy
-import prevue.daemon.fake.realDispatchers
-import prevue.daemon.fake.dispatchersOn
+import prevue.server.fake.FakePreviewRenderer
+import prevue.server.fake.LaneSpy
+import prevue.server.fake.realDispatchers
+import prevue.server.fake.dispatchersOn
 import prevue.application.port.EngineLog
 
 @OptIn(ExperimentalCoroutinesApi::class)

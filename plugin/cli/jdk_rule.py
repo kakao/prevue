@@ -144,10 +144,6 @@ def repo_builds(log_dir, repo, before=None):
 JDK_ERROR = re.compile(r"Inconsistent JVM[- ]Target Compatibility|Unsupported class file major version"
                        r"|compiled by a more recent version of the Java Runtime|requires at least JVM runtime version"
                        r"|Unknown Kotlin JVM target|Gradle requires JVM \d+ or later|Android Gradle plugin requires Java", re.I)
-# 바뀌면 덤프가 낡는 빌드 파일 — 모듈 · 의존 · 저장소 구성이 여기서 정해진다. 데몬의 감시 목록(ClasspathSpec.buildFiles)과 같은 것이다.
-# 산출물만 보면 놓친다: 모듈을 개명하면 옛 자리의 build/ 가 디스크에 남아(git 이 지우지 않는다) 낡은 덤프가 가리키는 jar 가
-# 멀쩡히 있다 — doctor 가 준비됨으로 답하고 렌더가 옛 R 을 찾다 전부 실패했다(이슈 #152).
-# JDK 실패 표시의 지문도 이것으로 뜬다(build_fingerprint) — 목록을 바꾸면 덤프 낡음 판정과 데몬 감시 목록이 함께 바뀐다.
 ROOT_BUILD_FILES = ("build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle",
                     "gradle.properties", "gradle/libs.versions.toml")
 

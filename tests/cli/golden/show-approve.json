@@ -23,11 +23,11 @@
         "background": true
       }
     },
-    "daemon": false,
+    "server": false,
     "missing": [
       "toolchain",
       "dump",
-      "daemon"
+      "server"
     ],
     "then": "prevue warmup <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt --background",
     "thenCall": {

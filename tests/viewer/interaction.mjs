@@ -84,7 +84,6 @@ export function stateReplay(evaluate) {
       return dispatch(`state => (${update})(state.focus.deviceInsets.values)`);
     },
     end() {
-      // 합성 버전이 실제 데몬의 다음 상태를 가리지 않도록 같은 실행에서 복구한다.
       return dispatch(() => {}, '__store.st.version = window.__stable.version; window.__replaying = false; delete window.__stable;');
     },
   };

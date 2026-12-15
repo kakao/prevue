@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class PrevueCheckoutTest {
-    @Test fun `판은 데몬이 뜰 때의 VERSION 이다 — 설치 폴더가 제자리에서 갈려도 그대로다`() {
+    @Test fun `판은 서버가 뜰 때의 VERSION 이다 — 설치 폴더가 제자리에서 갈려도 그대로다`() {
         val root = Files.createTempDirectory("checkout").toFile()
         try {
             val versionFile = File(root, "VERSION").apply { writeText("0.24.1\n") }

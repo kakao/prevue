@@ -80,7 +80,7 @@ def main():
 
         rewritten = sorted(p for p in before if p != changed_rel and after.get(p) != before[p])
         if rewritten:
-            failures.append("내용이 같은 파일 %d개가 다시 쓰였다(예: %s) — 열어 둔 데몬이 죽는다" % (len(rewritten), rewritten[0]))
+            failures.append("내용이 같은 파일 %d개가 다시 쓰였다(예: %s) — 열어 둔 서버가 죽는다" % (len(rewritten), rewritten[0]))
         if after.get(changed_rel, (None,))[0] == before[changed_rel][0]:
             failures.append("내용이 다른 파일을 같은 inode 에 덮어썼다: %s" % changed_rel)
         elif digest(changed) != original:

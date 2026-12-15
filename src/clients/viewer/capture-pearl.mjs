@@ -14,7 +14,7 @@ const read = () => fetch(url('/viewer/state')).then(r => r.json());
 const post = (path, body) => fetch(url(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 const status = await fetch(url('/status')).then(r => r.json());
-if (status.root !== join(root, 'plugin')) throw Error(`다른 체크아웃의 데몬이다: ${status.root}`);
+if (status.root !== join(root, 'plugin')) throw Error(`다른 체크아웃의 서버다: ${status.root}`);
 const before = await read();
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-pearl-'));
 let state = before;

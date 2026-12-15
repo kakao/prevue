@@ -18,17 +18,17 @@ Response
             (ViewInfo tree path)
   viewer    the viewer address — show doesn't open the browser. Give the person this address as a link
   complete  false means a card is interactive and some other cards are still old images (prevue wait --help)
-  started   true means there was no daemon and this show started it — the viewer opened in the browser
+  started   true means there was no server and this show started it — the viewer opened in the browser
   The verdict (ok · complete · message) comes first and cards last — reading just the start shows the verdict
 
 There can be more cards than functions — an annotation carrying @Preview on its declaration (@DevicePreviews etc.) makes that many,
 and @PreviewParameter one card per value. E.g. @DevicePreviews(5) × 5 functions = 25 cards.
 
-If preparation (toolchain · dump) is done, it starts the daemon itself and draws even without one (started:true, a few seconds to the first PNG). For a module of the same app,
-the running daemon draws it (about 1 second).
+If preparation (toolchain · dump) is done, it starts the server itself and draws even without one (started:true, a few seconds to the first PNG). For a module of the same app,
+the running server draws it (about 1 second).
 
 Exit codes: 0 everything rendered · 1 there are ok:false cards · 3 this file can't be drawn now — the response has doctor's shape (missing · next · ask · options · tell,
 prevue doctor --help). If something needing approval is missing, put the ask, and if approved run next (· then) and follow up to the last response's next.
-While a background setup · warmup runs, show waits for it up to --timeout and then starts the daemon and draws. If it is still running it answers
+While a background setup · warmup runs, show waits for it up to --timeout and then starts the server and draws. If it is still running it answers
 outcome Preparing (missing has preparing, exit 3) with next show again — no ask. Right after a background warmup it starts with that warmup's dump.
-When show started the daemon itself and it didn't come up, show answers with start's own response and exit code as is.
+When show started the server itself and it didn't come up, show answers with start's own response and exit code as is.

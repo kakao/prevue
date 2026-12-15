@@ -1,4 +1,4 @@
-"""start --idle(D-195) — 틀린 값은 데몬을 띄우기 전에 사용법으로 거른다. 실행: python3 -m unittest discover -s tests/cli
+"""start --idle(D-195) — 틀린 값은 서버를 띄우기 전에 사용법으로 거른다. 실행: python3 -m unittest discover -s tests/cli
 """
 
 import json

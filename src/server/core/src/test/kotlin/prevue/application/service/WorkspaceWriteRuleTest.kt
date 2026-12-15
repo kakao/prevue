@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class WorkspaceWriteRuleTest {
-    private val files = prevue.daemon.Sources.daemon()
+    private val files = prevue.server.Sources.server()
 
     @Test fun `줄 밖의 쓰기는 카드 쓰기 완료 · 채우기 완료 · 자세 한 장 · 자세 실패 · 감시의 새 파일 다섯뿐이다`() {
         assertTrue(files.size > 50, "본체를 못 찾았다 — 작업 디렉터리: ${File("").absolutePath}")

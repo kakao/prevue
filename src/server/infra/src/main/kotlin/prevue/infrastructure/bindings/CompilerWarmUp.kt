@@ -15,7 +15,7 @@ public class CompilerWarmUp internal constructor(
     private val compiler: HotCompiler,
     private val dumps: Dumps,
     private val graph: ModuleGraph,
-    private val paths: DaemonPaths,
+    private val paths: ServerPaths,
     private val scope: CoroutineScope,
     private val log: InfraLog,
 ) {

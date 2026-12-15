@@ -1,6 +1,6 @@
-"""Android SDK 판정 — 진짜 bin/prevue 가 데몬과 같은 순서(ANDROID_HOME → ANDROID_SDK_ROOT → ~/Library/Android/sdk)로
-platforms/*/android.jar 를 찾고, 없으면 doctor 는 sdk 를 말하고 start 는 데몬을 띄우기 전에 멈추는가.
-데몬을 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
+"""Android SDK 판정 — 진짜 bin/prevue 가 서버와 같은 순서(ANDROID_HOME → ANDROID_SDK_ROOT → ~/Library/Android/sdk)로
+platforms/*/android.jar 를 찾고, 없으면 doctor 는 sdk 를 말하고 start 는 서버를 띄우기 전에 멈추는가.
+서버를 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
 """
 
 import json
@@ -63,18 +63,17 @@ class AndroidSdk(Case):
         self.assertEqual(out["missing"][0], "sdk")
         self.assertNotIn("sdk", self.doctor(ANDROID_HOME=self.sdk("home"), ANDROID_SDK_ROOT="/nope")["missing"])
 
-    # 지킬 것: 빈 ANDROID_HOME 은 없는 것이다 — 데몬(AndroidPlatforms.findJar)도 같은 순서로 찾는다
     def test_ANDROID_HOME_이_비면_ANDROID_SDK_ROOT_를_본다(self):
         out = self.doctor(ANDROID_HOME="", ANDROID_SDK_ROOT=self.sdk("root"))
         self.assertNotIn("sdk", out["missing"], out)
 
-    def test_start_는_데몬을_띄우기_전에_멈춘다(self):
+    def test_start_는_서버를_띄우기_전에_멈춘다(self):
         sdk = self.sdk("empty", platforms=())
         rc, out = self.run_prevue("start", "--classpath", os.path.join(self.tmp.name, "dump.json"), "--port", "8899",
                                   ANDROID_HOME=sdk)
         self.assertEqual((rc, out["ok"], out["missing"], out["sdk"]), (3, False, ["sdk"], sdk))
         self.assertIn("ANDROID_HOME", out["tell"])
-        self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "daemons", "daemon-8899.log")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "servers", "server-8899.log")))
 
 
 if __name__ == "__main__":

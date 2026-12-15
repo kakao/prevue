@@ -2,14 +2,14 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "device.schema.json",
   "title": "Prevue 기기 스펙",
-  "description": "기기 한 대가 JSON 파일 하나다(D-183). 데몬 빌드(src/server/application/build.gradle.kts 의 deviceTable)가 DeviceModel enum 과 인셋 표를, 뷰어 빌드(src/clients/viewer/generate-devices.mjs)가 src/clients/viewer/src/runtime/devices.ts 를 만든다. 뷰어 빌드가 이 스키마로 검증하고, 스키마가 표현할 수 없는 계산 · 교차 검사는 생성기가 한다. 원 측정 검산은 DeviceSpecTest 가 한다.",
+  "description": "기기 한 대가 JSON 파일 하나다(D-183). 서버 빌드(src/server/application/build.gradle.kts 의 deviceTable)가 DeviceModel enum 과 인셋 표를, 뷰어 빌드(src/clients/viewer/generate-devices.mjs)가 src/clients/viewer/src/runtime/devices.ts 를 만든다. 뷰어 빌드가 이 스키마로 검증하고, 스키마가 표현할 수 없는 계산 · 교차 검사는 생성기가 한다. 원 측정 검산은 DeviceSpecTest 가 한다.",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "id", "label", "order", "measured", "look"],
   "properties": {
     "$schema": { "const": "./schema/device.schema.json" },
     "id": { "type": "string", "pattern": "^[a-z0-9]+$", "description": "CLI 이름. 기기마다 달라야 한다." },
-    "label": { "type": "string", "minLength": 1, "description": "화면 이름. 첫 단어(Galaxy · Pixel · iPhone)가 메뉴의 묶음이고, 묶음은 그 안의 가장 앞 order 순이다. 데몬 enum 상수 이름도 여기서 나온다(Galaxy Z Fold8 → GALAXY_Z_FOLD8)." },
+    "label": { "type": "string", "minLength": 1, "description": "화면 이름. 첫 단어(Galaxy · Pixel · iPhone)가 메뉴의 묶음이고, 묶음은 그 안의 가장 앞 order 순이다. 서버 enum 상수 이름도 여기서 나온다(Galaxy Z Fold8 → GALAXY_Z_FOLD8)." },
     "order": { "type": "number", "description": "메뉴 순서." },
     "measured": { "$ref": "#/definitions/measured" },
     "look": { "$ref": "#/definitions/look" }
@@ -87,7 +87,7 @@
         "hingePx": { "type": "number", "minimum": 0, "description": "접히는 화면의 힌지 자리." },
         "dpi": { "type": "number", "exclusiveMinimum": 0, "description": "화면마다 밀도가 다를 때만 둔다(Galaxy Z Flip8 커버 380 · 펼침 480). 렌더 밀도 · dp 환산 · status 의 dpi 가 화면을 따른다." },
         "postures": {
-          "description": "손에 든 방향마다의 측정. iOS 의 Apple 방향 이름은 반대라 conditions.orientation 에 원문 그대로 둔다. 측정이 없는 자세는 적지 않는다. 자세가 하나뿐인 화면은 그 자세로만 둔다 — 데몬은 돌린 요청을 거절하고 뷰어는 돌리기를 숨긴다(Flip8 커버). cornerRadius 는 한 화면의 자세가 전부 갖거나 전부 갖지 않고 값이 같아야 한다(생성기가 검산).",
+          "description": "손에 든 방향마다의 측정. iOS 의 Apple 방향 이름은 반대라 conditions.orientation 에 원문 그대로 둔다. 측정이 없는 자세는 적지 않는다. 자세가 하나뿐인 화면은 그 자세로만 둔다 — 서버는 돌린 요청을 거절하고 뷰어는 돌리기를 숨긴다(Flip8 커버). cornerRadius 는 한 화면의 자세가 전부 갖거나 전부 갖지 않고 값이 같아야 한다(생성기가 검산).",
           "type": "object",
           "minProperties": 1,
           "propertyNames": { "enum": ["portrait", "landscape-left", "landscape-right"] },
@@ -152,12 +152,12 @@
       ]
     },
     "look": {
-      "description": "사이트에 없는 그림 값이다. 뷰어 빌드가 이것과 measured 의 크기로 기기 표를 만들고, 데몬 빌드도 bar · 화면마다의 cutouts · radius · status 를 읽어 기기 PNG 에 바 · 카메라를 굽고 둥근 모서리 밖을 비운다(D-189, 자리는 DeviceChrome). 데몬이 굽는 자리 중 눈대중인 것 — iPhone SE 3세대 status 는 시뮬레이터가 없어 눈대중한 근사다(사람 확인 전). 아래 변에 붙은 배제 상자(edge: bottom, Flip8 커버) 옆의 내비 핸들은 남은 띠 중 넓은 쪽 가운데에 둔다 — 사이트에 핸들 자리가 없다. 돌린 자세에서 아래로 온 위 카메라는 베젤 쪽이라 핸들이 비키지 않는다.",
+      "description": "사이트에 없는 그림 값이다. 뷰어 빌드가 이것과 measured 의 크기로 기기 표를 만들고, 서버 빌드도 bar · 화면마다의 cutouts · radius · status 를 읽어 기기 PNG 에 바 · 카메라를 굽고 둥근 모서리 밖을 비운다(D-189, 자리는 DeviceChrome). 서버가 굽는 자리 중 눈대중인 것 — iPhone SE 3세대 status 는 시뮬레이터가 없어 눈대중한 근사다(사람 확인 전). 아래 변에 붙은 배제 상자(edge: bottom, Flip8 커버) 옆의 내비 핸들은 남은 띠 중 넓은 쪽 가운데에 둔다 — 사이트에 핸들 자리가 없다. 돌린 자세에서 아래로 온 위 카메라는 베젤 쪽이라 핸들이 비키지 않는다.",
       "type": "object",
       "additionalProperties": false,
       "required": ["bar", "short", "tone", "open"],
       "properties": {
-        "bar": { "enum": ["aosp", "oneui", "pixel", "ios"], "description": "시스템 바 모양. 데몬도 쓴다." },
+        "bar": { "enum": ["aosp", "oneui", "pixel", "ios"], "description": "시스템 바 모양. 서버도 쓴다." },
         "short": { "type": "string", "minLength": 1, "description": "메뉴 칸 이름 · 닫힌 독 버튼 이름. 묶음 머리 아래에서 읽히므로 묶음 이름(label 첫 단어)으로 시작하지 않는다 — Pixel 9 → 9(생성기가 검사). 독 폭 상한이 있어 짧게 둔다." },
         "tone": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "몸체 색 #rrggbb — 접기 장면이 빛에 맞춰 채널을 나눠 계산한다." },
         "open": { "$ref": "#/definitions/body" },

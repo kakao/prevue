@@ -1,7 +1,7 @@
 import en from '../assets/strings/en.json';
 import { createMessages } from '../src/runtime/messages';
 
-export const { phrase, daemonText } = createMessages(en);
+export const { phrase, serverText } = createMessages(en);
 
 const ATTRS = ['data-tip', 'aria-label', 'placeholder', 'alt'];
 

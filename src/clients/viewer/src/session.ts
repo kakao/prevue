@@ -4,7 +4,7 @@ import { flash, renderError, setStatus } from './runtime/capsule';
 import { lastInputWasKey } from './runtime/input';
 import { transition, transitioning } from './runtime/motion';
 import { store } from './runtime/store';
-import { daemonText, phrase } from './runtime/strings';
+import { serverText, phrase } from './runtime/strings';
 import type { Preparation } from './preparation/PreparationScreen';
 import { insetScopeChanged, receiveDecision, resizeStatusOf, screenDecision, statusHeld, type ResizeStatus } from './session-decision';
 import type { ViewerState } from './state';
@@ -34,7 +34,7 @@ export function drawScreens(s: ViewerState) {
   const { wasBoard, arrive, file } = arrival;
   workspace.render(s.screen === 'focus' ? s.focus : null);
   workspace.syncHistory(s);
-  renderError(daemonText(s.error));
+  renderError(serverText(s.error));
   workspace.fitStage();
   if (arrive) scrollTo(0, scrolls.get(file!) || 0);
   else if (wasBoard && s.screen !== 'board') scrollTo(0, 0);
@@ -114,7 +114,7 @@ function receive(s: ViewerState) {
   apply(s);
 }
 
-type UiEvent = { kind: string; text?: Parameters<typeof daemonText>[0] };
+type UiEvent = { kind: string; text?: Parameters<typeof serverText>[0] };
 
 export function startViewer({ workspace: ws, render, onConnection, onPreviewFiles, onGalleryShots, onStreamOpen, prepared = null }: {
   workspace: Workspace;
@@ -138,7 +138,7 @@ export function startViewer({ workspace: ws, render, onConnection, onPreviewFile
     open: () => { if (lost && !restarting) { location.reload(); return; } if (!lost) loadProjectFiles(); onStreamOpen(); },
     state: receive,
     ui: (ev: UiEvent) => {
-      if (ev.kind === 'flash') flash(daemonText(ev.text ?? null));
+      if (ev.kind === 'flash') flash(serverText(ev.text ?? null));
       else if (ev.kind === 'previewFiles') onPreviewFiles();
       else if (ev.kind === 'galleryShots') onGalleryShots();
       else if (ev.kind === 'projectFiles') loadProjectFiles();

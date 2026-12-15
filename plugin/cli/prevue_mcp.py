@@ -110,7 +110,7 @@ TOOLS = [
          {"lang": LANG_ARG, "project": PROJECT}),
     tool("doctor", "What is missing to draw this file (missing) and what to do next. " + STOPPED,
          {"file": PATH}, ["file"], read_only=True),
-    tool("start", "Start the daemon. Don't assemble it — call it only from a nextCall.",
+    tool("start", "Start the server. Don't assemble it — call it only from a nextCall.",
          {"classpath": PATH, "resourcesFrom": PATH, "show": {"type": "string"}, "noWatch": SWITCH,
           "idle": {"type": "string"}, "noOpen": SWITCH, "project": PROJECT}, ["classpath"]),
     tool("setup", "Download the toolchain (external network) in the background — answers Started right away. Needs the person's "
@@ -120,11 +120,11 @@ TOOLS = [
          "right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first. " + STOPPED,
          {"file": PATH, "variant": {"type": "string"}, "resourcesFrom": {"type": "string"}, "module": {"type": "string"},
           "project": PROJECT, "out": PATH, "show": SWITCH, "noOpen": SWITCH, "background": SWITCH}, open_world=True),
-    tool("status", "The daemon's state — module, board, tabs, last render, stale (reason and remedy), viewer.",
+    tool("status", "The server's state — module, board, tabs, last render, stale (reason and remedy), viewer.",
          {"project": PROJECT}, ["project"], read_only=True),
-    tool("log", "The end of the daemon log.", {"lines": {"type": "integer", "minimum": 1, "maximum": 2000}, "project": PROJECT},
+    tool("log", "The end of the server log.", {"lines": {"type": "integer", "minimum": 1, "maximum": 2000}, "project": PROJECT},
          ["project"], read_only=True),
-    tool("stop", "Stop daemons — of this repository, or mine (this install's) or all. Don't restart by hand unless stale's remedy says so.",
+    tool("stop", "Stop servers — of this repository, or mine (this install's) or all. Don't restart by hand unless stale's remedy says so.",
          {"mine": SWITCH, "all": SWITCH, "project": PROJECT}),
 ]
 TOOLS.append(tool("help", "A command's arguments and response fields (prevue <topic> --help); failures explains failure values; "

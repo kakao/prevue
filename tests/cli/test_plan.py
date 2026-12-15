@@ -41,7 +41,6 @@ def quiet_port_base():
     return 20000
 
 
-# 진짜 대역(8791~)을 쓰면 이 머신에 떠 있는 데몬에 따라 결과가 갈린다 — bin/prevue 를 치는 테스트는 모두 이 모듈을 거친다.
 os.environ.setdefault("PREVUE_PORT_BASE", str(quiet_port_base()))
 PORT_BASE = int(os.environ["PREVUE_PORT_BASE"])
 
@@ -63,7 +62,7 @@ def fixture(name):
 
 
 def fake_jdk(path, version=None):
-    """실행 가능한 빈 bin/java 와, version 을 주면 그 JAVA_VERSION 을 적은 release. 데몬을 띄우지 않는 테스트용이다."""
+    """실행 가능한 빈 bin/java 와, version 을 주면 그 JAVA_VERSION 을 적은 release. 서버를 띄우지 않는 테스트용이다."""
     os.makedirs(os.path.join(path, "bin"))
     java = os.path.join(path, "bin", "java")
     open(java, "w").close()
@@ -419,8 +418,6 @@ class Plan(Case):
         cp = [r.built(app, "debug")] + [r.built(m, "debug") for m in holds]
         return r.dump(app, "debug", apk="x.ap_", projectClassPath=cp, classPath=cp + ["a.jar"])
 
-    # 앱 데몬이 떠 있으면 그 앱이 담은 모듈은 덤프 없이 그린다(doctor 의 hosted). 데몬이 내려가 있어도 같은 앱 덤프로 띄운다 —
-    # 여태는 이 모듈의 덤프를 요구해 승인 한 번과 Gradle 두 번(이 모듈 · 앱 다시)을 치렀다.
     def test_앱_덤프가_담은_모듈은_자기_덤프_없이_띄운다(self):
         r = self.repo(":app", ":core:ui")
         f = r.src(":core:ui")
@@ -431,7 +428,7 @@ class Plan(Case):
         self.assertEqual(out["next"], "prevue start --classpath %s --show %s" % (app, f))
         self.assertNotIn("resourcesFrom", out)
         h, _ = P.doctor(out, rc, False, "", f, "", False, "", {"HOME": self.tmp.name})
-        self.assertEqual((h["missing"], P.autostart(h)), (["daemon"], ["--classpath", app]))   # show 가 스스로 띄운다
+        self.assertEqual((h["missing"], P.autostart(h)), (["server"], ["--classpath", app]))   # show 가 스스로 띄운다
 
     def test_자기_덤프가_있으면_그것으로_띄운다(self):
         r = self.repo(":app", ":core:ui")
@@ -604,13 +601,13 @@ class Doctor(Case):
         return P.doctor(out, rc, alive, "http://127.0.0.1:8800/" if alive or blocked else "", f, dmod, blocked, "막혔다",
                         env or {"HOME": self.tmp.name}, dmods, dstale, nojdk, jdkver, nosdk)
 
-    def test_리소스가_낡은_데몬이면_다시_뜨라고_묻는다(self):
+    def test_리소스가_낡은_서버면_다시_뜨라고_묻는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app", dstale=["resources"])
         self.assertEqual((rc, out["ok"], out["missing"], out["next"]), (1, False, ["dump"], "prevue warmup " + f + " --background"))
         self.assertEqual(out["ask"], P.say("dump-resources") + " " + P.say("proceed"))
 
-    def test_앱_데몬이_그리는_모듈도_리소스가_낡으면_제공자와_함께_뜬다(self):
+    def test_앱_서버가_그리는_모듈도_리소스가_낡으면_제공자와_함께_뜬다(self):
         r = self.repo(":app", ":core:ui")
         f = r.src(":core:ui")
         r.built(":core:ui", "debug")
@@ -618,42 +615,42 @@ class Doctor(Case):
         out, _ = self.doctor(r.plan(":core:ui", f), f, alive=True, dmod=":app", dmods=(":core:ui", ":app"), dstale=["resources"])
         self.assertEqual((out["missing"], out["next"]), (["dump"], "prevue warmup %s --resources-from :app --background" % f))
 
-    def test_빌드_파일이_낡은_데몬은_설정이_바뀌었다고_묻는다(self):
+    def test_빌드_파일이_낡은_서버는_설정이_바뀌었다고_묻는다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, alive=True, dmod=":app", dstale=["build-files"])
         self.assertEqual((out["missing"], out["ask"]), (["dump"], P.say("dump-changed") + " " + P.say("proceed")))
 
-    def test_다른_모듈을_그리는_데몬의_낡음은_이_파일과_무관하다(self):
+    def test_다른_모듈을_그리는_서버의_낡음은_이_파일과_무관하다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, alive=True, dmod=":core:ui", dstale=["resources"])
-        self.assertEqual(out["missing"], ["daemon"])
+        self.assertEqual(out["missing"], ["server"])
 
     def test_툴체인도_없으면_then_이_다시_뜨기다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor((dict(plan[0], toolchain=False), plan[1]), f, alive=True, dmod=":app", dstale=["resources"])
         self.assertEqual((out["missing"], out["next"], out["then"]), (["toolchain", "dump"], "prevue setup --background", "prevue warmup " + f + " --background"))
 
-    def test_낡음을_쥔_데몬은_변형이_달라도_warmup_이_내린다(self):
+    def test_낡음을_쥔_서버는_변형이_달라도_warmup_이_내린다(self):
         st = json.dumps({"module": ":app", "modules": [":core:ui", ":app"], "variant": "demoDebug", "root": "/r",
                          "stale": {"resources": {}}})
         fresh = json.dumps({"module": ":app", "modules": [":core:ui", ":app"], "variant": "demoDebug", "root": "/r"})
-        self.assertEqual(P.warmup_daemons(["8801\t" + st], ":core:ui", "debug", "/r")[0], ["8801"])
-        self.assertEqual(P.warmup_daemons(["8801\t" + fresh], ":core:ui", "debug", "/r")[0], [])
+        self.assertEqual(P.warmup_servers(["8801\t" + st], ":core:ui", "debug", "/r")[0], ["8801"])
+        self.assertEqual(P.warmup_servers(["8801\t" + fresh], ":core:ui", "debug", "/r")[0], [])
 
-    def test_데몬까지_있으면_show(self):
+    def test_서버까지_있으면_show(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app")
         self.assertEqual((rc, out["missing"], out["next"]), (0, [], "prevue show " + f))
 
-    def test_데몬만_없으면_show(self):
+    def test_서버만_없으면_show(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f)
-        self.assertEqual((rc, out["missing"], out["next"]), (1, ["daemon"], "prevue show " + f))
+        self.assertEqual((rc, out["missing"], out["next"]), (1, ["server"], "prevue show " + f))
 
     def test_java_가_없으면_띄우지_않고_JDK_를_말한다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, nojdk="/Applications/Android Studio.app/Contents/jbr/Contents/Home")
-        self.assertEqual((rc, out["missing"], out["next"]), (1, ["jdk", "daemon"], "prevue doctor " + f))
+        self.assertEqual((rc, out["missing"], out["next"]), (1, ["jdk", "server"], "prevue doctor " + f))
         self.assertEqual(out["tell"], P.runtime_tell({"jdk": "/Applications/Android Studio.app/Contents/jbr/Contents/Home"}))
         self.assertIsNone(P.autostart(out))
 
@@ -662,7 +659,7 @@ class Doctor(Case):
         f = r.src(":app")
         r.built(":app", "debug")
         out, _ = self.doctor(r.plan(":app", f, toolchain=False), f, nojdk="/nope")
-        self.assertEqual((out["missing"], out["next"]), (["jdk", "toolchain", "dump", "daemon"], "prevue doctor " + f))
+        self.assertEqual((out["missing"], out["next"]), (["jdk", "toolchain", "dump", "server"], "prevue doctor " + f))
         self.assertEqual((out["tell"], "ask" in out, "then" in out), (P.runtime_tell({"jdk": "/nope"}), False, False))
 
     def test_저장소를_못_찾은_이유가_java_보다_먼저다(self):
@@ -673,7 +670,7 @@ class Doctor(Case):
     def test_java_가_21_미만이면_없는_것과_같이_말하고_찾은_버전을_싣는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, nojdk="/jdk17", jdkver="17")
-        self.assertEqual((rc, out["missing"], out["jdk"], out["jdkVersion"]), (1, ["jdk", "daemon"], "/jdk17", "17"))
+        self.assertEqual((rc, out["missing"], out["jdk"], out["jdkVersion"]), (1, ["jdk", "server"], "/jdk17", "17"))
         self.assertEqual(out["tell"], P.runtime_tell({"jdk": "/jdk17", "jdkVersion": "17"}))
 
     # 지킬 것: 고를 것이 남아도 java 가 먼저다 — 종료 2 는 ask · options 를 약속하는데, jdk 갈래는 tell 만 싣는다
@@ -685,8 +682,7 @@ class Doctor(Case):
         self.assertFalse({"need", "choose", "ask", "options"} & set(out))
         self.assertEqual(out["tell"], P.runtime_tell({"jdk": "/nope"}))
 
-    # 지킬 것: 데몬이 떠 있는데 이 셸이 못 닿으면 JDK 탓이 아니다 — missing 첫 자리가 next · tell 과 같은 network 여야 한다
-    def test_닿지_못하는_데몬은_java_를_찾지_않는다(self):
+    def test_닿지_못하는_서버는_java_를_찾지_않는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, blocked=True, nojdk="/nope")
         self.assertEqual((rc, out["missing"]), (1, ["network"]))
@@ -695,13 +691,13 @@ class Doctor(Case):
     def test_start_가_멈출_때_error_는_사실만_말한다(self):
         none, old = P.runtime_missing("/nope"), P.runtime_missing("/jdk17", "17")
         self.assertEqual((none["error"], "jdkVersion" in none), ("No java at /nope/bin/java", False))
-        self.assertEqual((old["error"], old["jdkVersion"]), ("Java 17 at /jdk17 — the daemon needs 21 or later", "17"))
+        self.assertEqual((old["error"], old["jdkVersion"]), ("Java 17 at /jdk17 — the server needs 21 or later", "17"))
         for out in (none, old):
             self.assertEqual((out["ok"], out["missing"]), (False, ["jdk"]))
             self.assertNotIn("PREVUE_JDK", out["error"])
             self.assertIn("PREVUE_JDK", out["tell"])
 
-    def test_떠_있는_데몬은_java_를_다시_찾지_않는다(self):
+    def test_떠_있는_서버는_java_를_다시_찾지_않는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app", nojdk="/nope")
         self.assertEqual((rc, out["missing"]), (0, []))
@@ -713,14 +709,14 @@ class Doctor(Case):
         r.built(":app", "debug")
         out, rc = self.doctor(r.plan(":app", f, toolchain=False), f, nosdk="/sdk")
         self.assertEqual((rc, out["missing"], out["sdk"], out["next"]),
-                         (1, ["sdk", "toolchain", "dump", "daemon"], "/sdk", "prevue doctor " + f))
+                         (1, ["sdk", "toolchain", "dump", "server"], "/sdk", "prevue doctor " + f))
         self.assertEqual((out["tell"], "ask" in out, "then" in out), (P.runtime_tell({"sdk": "/sdk"}), False, False))
 
     # 지킬 것: 둘 다 없으면 한 번에 말한다 — java 만 깔고 다시 물었을 때 SDK 로 또 막히면 대화가 두 번 끊긴다
     def test_java_와_SDK_가_다_없으면_한_tell_에_둘_다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, nojdk="/jdk17", jdkver="17", nosdk="/sdk")
-        self.assertEqual(out["missing"], ["jdk", "sdk", "daemon"])
+        self.assertEqual(out["missing"], ["jdk", "sdk", "server"])
         self.assertEqual(out["tell"], " ".join((P.jdk_tell("/jdk17", "17"), P.say("sdk", sdk="/sdk"), P.say("again"))))
         self.assertEqual(out["tell"].count("ask me again"), 1)
 
@@ -731,7 +727,7 @@ class Doctor(Case):
         self.assertEqual((rc, out["missing"][0]), (1, "sdk"))
         self.assertFalse({"need", "choose", "ask", "options"} & set(out))
 
-    def test_떠_있거나_닿지_못하는_데몬은_SDK_를_찾지_않는다(self):
+    def test_떠_있거나_닿지_못하는_서버는_SDK_를_찾지_않는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app", nosdk="/sdk")
         self.assertEqual((rc, out["missing"]), (0, []))
@@ -752,31 +748,31 @@ class Doctor(Case):
         self.assertIn("ANDROID_HOME", both["tell"])
         self.assertIn("PREVUE_JDK", both["tell"])
 
-    def test_다른_모듈을_그리는_데몬은_없는_것(self):
+    def test_다른_모듈을_그리는_서버는_없는_것(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, alive=True, dmod=":core:ui")
-        self.assertEqual((out["missing"], out["daemon"]), (["daemon"], False))
+        self.assertEqual((out["missing"], out["server"]), (["server"], False))
 
-    def test_같은_앱의_모듈은_덤프가_없어도_그_데몬이_그린다(self):
+    def test_같은_앱의_모듈은_덤프가_없어도_그_서버가_그린다(self):
         r = self.repo(":app", ":core:ui")
         f = r.src(":core:ui")
         r.built(":core:ui", "debug")
         out, rc = self.doctor(r.plan(":core:ui", f), f, alive=True, dmod=":app", dmods=(":core:ui", ":app"))
-        self.assertEqual((rc, out["missing"], out["next"], out["daemon"]), (0, [], "prevue show " + f, True))
-        self.assertNotIn("daemonModule", out)
+        self.assertEqual((rc, out["missing"], out["next"], out["server"]), (0, [], "prevue show " + f, True))
+        self.assertNotIn("serverModule", out)
 
     def test_앱에_없는_모듈은_새_자리에_띄운다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, alive=True, dmod=":feature:x", dmods=(":feature:x", ":demo"))
-        self.assertEqual((out["missing"], out["next"]), (["daemon"], "prevue show " + f))
-        self.assertNotIn("daemonModule", out)
+        self.assertEqual((out["missing"], out["next"]), (["server"], "prevue show " + f))
+        self.assertNotIn("serverModule", out)
 
     def test_툴체인과_덤프가_없으면_한_번에(self):
         r = self.repo(":app")
         f = r.src(":app")
         r.built(":app", "debug")
         out, rc = self.doctor(r.plan(":app", f, toolchain=False), f)
-        self.assertEqual((rc, out["missing"]), (1, ["toolchain", "dump", "daemon"]))
+        self.assertEqual((rc, out["missing"]), (1, ["toolchain", "dump", "server"]))
         self.assertEqual((out["next"], out["then"]), ("prevue setup --background", "prevue warmup " + f + " --background"))
 
     def test_닿지_못하면_셸을_바꾼다(self):
@@ -802,7 +798,7 @@ class Doctor(Case):
     def test_판올림_뒤에도_첫_프리뷰는_두_번(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
-        self.assertEqual((rc, out["missing"], out["next"]), (1, ["daemon"], "prevue show " + f))
+        self.assertEqual((rc, out["missing"], out["next"]), (1, ["server"], "prevue show " + f))
         self.assertNotIn("then", out)
 
     def test_고를_것이_남으면_2(self):
@@ -816,7 +812,7 @@ class Doctor(Case):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "ANTIGRAVITY_AGENT": "1"})
         self.assertEqual(out["mcpAllow"], {"rule": "mcp(prevue_prevue/*)", "say": P.say("agy-mcp-allow", rule="mcp(prevue_prevue/*)")})
-        self.assertEqual((out["missing"], rc), (["daemon"], 1))
+        self.assertEqual((out["missing"], rc), (["server"], 1))
         self.assertFalse({"ask", "tell"} & set(out))
 
     def test_MCP_서버가_부르거나_agy가_아니면_허용_규칙이_없다(self):
@@ -826,10 +822,10 @@ class Doctor(Case):
             self.assertNotIn("mcpAllow", out, env)
 
     # D-86. 준비가 덜 되면 응답이 사람에게 물을 문장(ask)을 싣는다 — 상황마다 문장이 하나로 정해지고, 승인 둘을 섞지 않는다.
-    def test_데몬만_없으면_묻지_않는다(self):
+    def test_서버만_없으면_묻지_않는다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f)
-        self.assertEqual(out["missing"], ["daemon"])
+        self.assertEqual(out["missing"], ["server"])
         self.assertFalse({"ask", "tell", "options"} & set(out))
 
     def test_빌드_설정만_없으면_그_승인을_묻는다(self):
@@ -837,7 +833,7 @@ class Doctor(Case):
         f = r.src(":app")
         r.built(":app", "debug")
         out, _ = self.doctor(r.plan(":app", f), f)
-        self.assertEqual(out["missing"], ["dump", "daemon"])
+        self.assertEqual(out["missing"], ["dump", "server"])
         self.assertEqual(out["ask"], P.say("dump") + " " + P.say("proceed"))
         self.assertNotIn("components", out["ask"])
         self.assertNotIn("options", out)
@@ -854,7 +850,7 @@ class Doctor(Case):
     def test_툴체인만_없으면_구성_요소만_묻는다(self):
         plan, f = self.ready_plan()
         out, rc = P.doctor(dict(plan[0], toolchain=False), plan[1], False, "", f, "", False, "", {"HOME": self.tmp.name})
-        self.assertEqual(out["missing"], ["toolchain", "daemon"])
+        self.assertEqual(out["missing"], ["toolchain", "server"])
         self.assertEqual(out["ask"], P.say("toolchain") + " " + P.say("proceed"))
         self.assertNotIn("build settings", out["ask"])
 
@@ -884,7 +880,7 @@ class Doctor(Case):
         r.apk(":app", "debug")
         r.apk(":wear", "debug")
         out, rc = self.doctor(r.plan(":core:ui", f), f)
-        self.assertEqual((rc, out["missing"]), (2, ["dump", "daemon"]))
+        self.assertEqual((rc, out["missing"]), (2, ["dump", "server"]))
         self.assertEqual(out["options"], [":app", ":wear"])
         self.assertEqual(out["ask"], P.say("choose-app") + " " + P.say("dump"))
         self.assertNotIn(P.say("proceed"), out["ask"])        # 후보 하나를 고르는 것이 곧 승인이다
@@ -932,7 +928,7 @@ class Doctor(Case):
             with self.subTest(name=name):
                 self.assertRegex(src, r'"%s"|ask/%s\.txt' % (re.escape(name), re.escape(name)))
 
-    def test_데몬만_없으면_show_가_스스로_띄운다(self):
+    def test_서버만_없으면_show_가_스스로_띄운다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f)
         self.assertEqual(P.autostart(out), ["--classpath", out["classpath"]])
@@ -949,12 +945,11 @@ class Doctor(Case):
         self.assertIsNone(P.autostart(out))
 
     def test_리소스를_빌리면_그_덤프도_넘긴다(self):
-        h = {"missing": ["daemon"], "classpath": "/p/lib.json", "resourcesFrom": ":app", "resourcesClasspath": "/p/app.json"}
+        h = {"missing": ["server"], "classpath": "/p/lib.json", "resourcesFrom": ":app", "resourcesClasspath": "/p/app.json"}
         self.assertEqual(P.autostart(h), ["--classpath", "/p/lib.json", "--resources-from", "/p/app.json"])
         self.assertIsNone(P.autostart(dict(h, resourcesClasspath=None)))      # 제공자 덤프가 없으면 warmup 이다
 
     def test_낡은_덤프는_준비됨이_아니고_띄우지_않는다(self):
-        # 이슈 #152 — missing [] 로 답해 show 가 옛 덤프로 데몬을 띄웠고 15장이 전부 실패했다
         r = self.repo(":app")
         f = r.src(":app")
         r.apk(":app", "debug")
@@ -962,7 +957,7 @@ class Doctor(Case):
         with open(os.path.join(r.root, "settings.gradle.kts"), "a") as fh:
             fh.write("// 개명\n")
         out, rc = self.doctor(r.plan(":app", f), f)
-        self.assertEqual((rc, out["missing"]), (1, ["dump", "daemon"]))
+        self.assertEqual((rc, out["missing"]), (1, ["dump", "server"]))
         self.assertTrue(out["next"].startswith("prevue warmup "))
         self.assertIsNone(P.autostart(out))
 
@@ -970,12 +965,12 @@ class Doctor(Case):
 # ── warmup ──────────────────────────────────────────────────────────────────
 
 class Seat(unittest.TestCase):
-    """같은 저장소의 데몬 중 어디에 말하나(D-50) — 앱마다 데몬 하나."""
+    """같은 저장소의 서버 중 어디에 말하나(D-50) — 앱마다 서버 하나."""
     APP = json.dumps({"module": ":feature:foryou", "modules": [":feature:foryou", ":core:ui", ":app"], "variant": "demoDebug"})
     CATALOG = json.dumps({"module": ":app-nia-catalog", "modules": [":app-nia-catalog", ":core:ui"], "variant": "debug"})
     LINES = ["8801\t" + APP, "8802\t" + CATALOG]
 
-    def test_그_모듈을_그리는_데몬(self):
+    def test_그_모듈을_그리는_서버(self):
         self.assertEqual(P.seat(self.LINES, ":app-nia-catalog"), "8802")
 
     def test_두_앱이_함께_담은_모듈은_최근_것(self):
@@ -984,18 +979,18 @@ class Seat(unittest.TestCase):
     def test_모듈을_안_주면_최근_것(self):
         self.assertEqual((P.seat(self.LINES, "", "", "8802"), P.seat(self.LINES, "")), ("8802", "8801"))
 
-    def test_status_에_다른_앱_데몬을_싣는다(self):
-        self.assertEqual([d["port"] for d in json.loads(P.with_daemons(self.APP, self.LINES))["daemons"]], [8801, 8802])
-        self.assertNotIn("daemons", json.loads(P.with_daemons(self.APP, self.LINES[:1])))
+    def test_status_에_다른_앱_서버를_싣는다(self):
+        self.assertEqual([d["port"] for d in json.loads(P.with_servers(self.APP, self.LINES))["servers"]], [8801, 8802])
+        self.assertNotIn("servers", json.loads(P.with_servers(self.APP, self.LINES[:1])))
 
 
 class Own(unittest.TestCase):
-    """이 체크아웃이 띄운 데몬만 쓴다 — 다른 워크트리·옛 판의 데몬은 코드가 다르다."""
+    """이 체크아웃이 띄운 서버만 쓴다 — 다른 워크트리·옛 판의 서버는 코드가 다르다."""
     MINE = "8801\t" + json.dumps({"module": ":app", "root": "/w/a"})
     OTHER = "8802\t" + json.dumps({"module": ":app", "root": "/w/b"})
     OLD = "8803\t" + json.dumps({"module": ":app"})
 
-    def test_내_체크아웃의_데몬만(self):
+    def test_내_체크아웃의_서버만(self):
         self.assertEqual(P.own([self.MINE, self.OTHER, self.OLD], "/w/a"), [self.MINE])
 
     CLAUDE = "/h/.claude/plugins/cache/prevue/prevue/"
@@ -1004,7 +999,7 @@ class Own(unittest.TestCase):
     def line(self, port, root):
         return "%d\t%s" % (port, json.dumps({"module": ":app", "root": root}))
 
-    def test_같은_릴리즈를_깐_다른_에이전트의_데몬은_내_것이다(self):
+    def test_같은_릴리즈를_깐_다른_에이전트의_서버는_내_것이다(self):
         codex = self.line(8816, self.CODEX + "0.10.0")
         self.assertEqual(P.own([codex], self.CLAUDE + "0.10.0"), [codex])
 
@@ -1033,7 +1028,7 @@ class Own(unittest.TestCase):
         self.home = tempfile.TemporaryDirectory()
         self.addCleanup(self.home.cleanup)
 
-    def test_agy_마켓플레이스_설치는_같은_판의_다른_에이전트와_데몬을_함께_쓴다(self):
+    def test_agy_마켓플레이스_설치는_같은_판의_다른_에이전트와_서버를_함께_쓴다(self):
         agy = self.agy("-1870732469773246571", "0.10.0")
         codex = self.line(8816, self.CODEX + "0.10.0")
         self.assertEqual(P.release_of(agy), "0.10.0")
@@ -1048,7 +1043,7 @@ class Own(unittest.TestCase):
         self.assertEqual(P.own([self.line(8816, self.CODEX + "0.10.0")], agy), [])
         self.assertEqual(P.own([self.line(8818, agy)], agy), [self.line(8818, agy)])
 
-    def test_agy_가_폴더를_갈아_끼우면_옛_판으로_뜬_데몬은_남이다(self):
+    def test_agy_가_폴더를_갈아_끼우면_옛_판으로_뜬_서버는_남이다(self):
         agy = self.agy("prevue")
         with open(os.path.join(agy, "VERSION"), "w") as f:
             f.write("0.25.0\n")
@@ -1058,19 +1053,19 @@ class Own(unittest.TestCase):
         self.assertEqual(P.own([old, same, unknown], agy), [same])
         self.assertEqual(P.own([old, same, unknown], agy, any_version=True), [old, same, unknown])
 
-    def test_판_기록이_있는_agy_설치도_같은_경로의_옛_판_데몬은_남이다(self):
+    def test_판_기록이_있는_agy_설치도_같은_경로의_옛_판_서버는_남이다(self):
         agy = self.agy("prevue", "0.25.0")
         with open(os.path.join(agy, "VERSION"), "w") as f:
             f.write("0.25.0\n")
         old = "8818\t" + json.dumps({"module": ":app", "root": agy, "version": "0.24.1"})
         self.assertEqual(P.own([old], agy), [])
 
-    def test_내리는_쪽은_갈아_끼우기_전에_뜬_이_설치의_데몬도_내_것으로_본다(self):
+    def test_내리는_쪽은_갈아_끼우기_전에_뜬_이_설치의_서버도_내_것으로_본다(self):
         agy = self.agy("prevue")
         with open(os.path.join(agy, "VERSION"), "w") as f:
             f.write("0.25.0\n")
         old = "8818\t" + json.dumps({"module": ":app", "modules": [":app"], "variant": "debug", "root": agy, "version": "0.24.1"})
-        self.assertEqual(P.warmup_daemons([old], ":app", "debug", agy), (["8818"], []))
+        self.assertEqual(P.warmup_servers([old], ":app", "debug", agy), (["8818"], []))
 
 
 class AgySandbox(unittest.TestCase):
@@ -1195,7 +1190,7 @@ class Hosts(unittest.TestCase):
         self.assertFalse(P.hosts(self.ST, ":feature:x"))
         self.assertFalse(P.hosts("", ":core:ui"))
 
-    def test_modules가_없는_옛_데몬은_자기_모듈만(self):
+    def test_modules가_없는_옛_서버는_자기_모듈만(self):
         old = json.dumps({"module": ":app", "variant": "debug", "last": {"compile": {"module": ":lib"}}})
-        self.assertEqual(P.daemon_status(old)[:2], (":app", [":app"]))
+        self.assertEqual(P.server_status(old)[:2], (":app", [":app"]))
         self.assertFalse(P.hosts(old, ":lib"))

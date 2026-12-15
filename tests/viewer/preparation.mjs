@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requireDaemon, toBoard } from './daemon.mjs';
+import { requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome, pause } from './browser.mjs';
 
 const viewer = process.argv[2];
 let bootstrap = process.argv[3];
 assert(viewer, 'node tests/viewer/preparation.mjs <전용 픽스처 뷰어 URL> [준비 화면 URL]');
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({
@@ -22,7 +22,6 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.__errors=[];window.__events=[];
     addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
-    // /viewer/state 에는 boot 가 없다 — __inject 가 넣는 상태에 실제 SSE 의 boot 를 실어야 뷰어가 데몬이 바뀌었다고 새로 고치지 않는다
     const RealSource=EventSource;window.EventSource=class extends RealSource{constructor(...a){super(...a);__events.push(this);this.addEventListener('message',e=>{try{const b=JSON.parse(e.data).state?.boot;if(b)window.__boot=b}catch{}})}};
     window.__inject=s=>{if(!window.__boot)throw Error('실제 SSE 상태가 아직 오지 않아 boot 를 모른다');__events.at(-1).dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:{...s,boot:__boot}})}))};
   ` });

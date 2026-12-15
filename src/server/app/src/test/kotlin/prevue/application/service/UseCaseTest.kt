@@ -45,12 +45,12 @@ import prevue.application.domain.model.SkipReason
 import prevue.application.domain.model.Vacancy
 import prevue.application.domain.model.WaitResult
 import prevue.application.domain.model.WorkspaceEvent
-import prevue.daemon.fake.FakeClock
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.TestGraph
-import prevue.daemon.fake.awaitSettled
-import prevue.daemon.fake.awaitState
+import prevue.server.fake.FakeClock
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.TestGraph
+import prevue.server.fake.awaitSettled
+import prevue.server.fake.awaitState
 
 class UseCaseTest {
     private val fx = Fixture()
@@ -129,7 +129,7 @@ class UseCaseTest {
         assertTrue(before.canonicalPath !in uc.workspace.now.newFiles)
     }
 
-    @Test fun `앞 데몬의 오버레이에 이어 쓴 소스는 빌드 뒤에 바뀌었어도 새 파일로 올리지 않는다`() {
+    @Test fun `앞 서버의 오버레이에 이어 쓴 소스는 빌드 뒤에 바뀌었어도 새 파일로 올리지 않는다`() {
         val kept = java.io.File(fx.srcRoot, "demo/Shape.kt").apply { writeText("package demo\nval blob = 1\n") }
         val edited = java.io.File(fx.srcRoot, "demo/Edited.kt").apply { writeText("package demo\nval edited = 1\n") }
         fx.compiler.built = mapOf(":app" to kept.lastModified() - 60_000)

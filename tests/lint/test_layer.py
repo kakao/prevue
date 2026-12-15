@@ -9,7 +9,7 @@ import lint  # noqa: E402
 
 PATHS = [
     "src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt",
-    "src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt",
+    "src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/HttpGateway.kt",
 ]
 CONFIG = """style:
   ForbiddenImport/application:
@@ -104,7 +104,7 @@ class LayerSeeds(unittest.TestCase):
             lint.check_seeds(expected, [])
 
     def test_본_태스크에_심은_위반이_섞이면_멈춘다(self):
-        stray = [lint.Finding("tests/lint/layer/prevue/daemon/Seed.kt", 3, "layer/daemon", "", source="ForbiddenImport/daemon")]
+        stray = [lint.Finding("tests/lint/layer/prevue/server/Seed.kt", 3, "layer/server", "", source="ForbiddenImport/server")]
         with self.assertRaisesRegex(lint.Unrunnable, "전용 태스크"):
             lint.check_no_stray_seeds(stray)
         lint.check_no_stray_seeds([lint.Finding("src/server/core/src/main/kotlin/A.kt", 1, "detekt/X", "")])

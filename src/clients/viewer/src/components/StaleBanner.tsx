@@ -5,7 +5,7 @@ import type { ViewerState } from '../state';
 import { Alert } from './GalleryParts';
 
 export function StaleBanner({ rows, host }: { rows: ViewerState['stale'] | null; host?: HTMLElement | null }) {
-  const { daemonText } = useMessages();
+  const { serverText } = useMessages();
   const { element, place } = useHost(host);
   const shown = useRef<ViewerState['stale']>([]);
   if (rows?.length) shown.current = rows;
@@ -23,8 +23,8 @@ export function StaleBanner({ rows, host }: { rows: ViewerState['stale'] | null;
           <div className="row" key={i}>
             <span className="stale-ico" aria-hidden="true"><Alert /></span>
             <div className="stale-txt">
-              <span className="head">{daemonText(row.head)}</span>
-              <span className="why">{row.why.map(daemonText).join(' · ')}</span>
+              <span className="head">{serverText(row.head)}</span>
+              <span className="why">{row.why.map(serverText).join(' · ')}</span>
             </div>
           </div>
         ))}

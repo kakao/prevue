@@ -1,4 +1,4 @@
-"""tools/viewer-up.py — 픽스처 소스가 데몬보다 새로우면 낡았다고 보고, viewer-check 잠금의 주인이 살아 있는지 가린다. 실행: python3 -m unittest discover -s tests/cli"""
+"""tools/viewer-up.py — 픽스처 소스가 서버보다 새로우면 낡았다고 보고, viewer-check 잠금의 주인이 살아 있는지 가린다. 실행: python3 -m unittest discover -s tests/cli"""
 
 import importlib.util
 import os
@@ -20,7 +20,7 @@ class StartTest(unittest.TestCase):
         board = viewer_up.BOARD
         viewer = f"http://127.0.0.1:{PORT}/"
         cold = {
-            "missing": ["daemon"],
+            "missing": ["server"],
             "classpath": "/tmp/feature pearl.json",
             "resourcesClasspath": "/tmp/app resources.json",
             "nextCall": {"tool": "show", "arguments": {"target": board}},
@@ -55,15 +55,15 @@ class StaleTest(unittest.TestCase):
         self.home = os.path.join(d.name, "home")
         self.source = os.path.join(self.fixture, "feature/pearl/src/main/kotlin/A.kt")
         touch(self.source, 1000)
-        touch(os.path.join(self.home, "daemons", f"daemon-{PORT}.pid"), 2000)
+        touch(os.path.join(self.home, "servers", f"server-{PORT}.pid"), 2000)
 
     def stale(self):
         return viewer_up.is_stale(PORT, self.fixture, self.home)
 
-    def test_source_older_than_daemon_is_fresh(self):
+    def test_source_older_than_server_is_fresh(self):
         self.assertFalse(self.stale())
 
-    def test_source_newer_than_daemon_is_stale(self):
+    def test_source_newer_than_server_is_stale(self):
         touch(os.path.join(self.fixture, "feature/pearl/src/main/kotlin/Growing.kt"), 3000)
         self.assertTrue(self.stale())
 
@@ -74,7 +74,7 @@ class StaleTest(unittest.TestCase):
         self.assertFalse(self.stale())
 
     def test_unknown_start_is_not_stale(self):
-        os.remove(os.path.join(self.home, "daemons", f"daemon-{PORT}.pid"))
+        os.remove(os.path.join(self.home, "servers", f"server-{PORT}.pid"))
         self.assertFalse(self.stale())
 
 
@@ -85,7 +85,7 @@ class LockHolderTest(unittest.TestCase):
         self.locks = d.name
 
     def write(self, text):
-        with open(os.path.join(self.locks, f"daemon-{PORT}.lock"), "w") as f:
+        with open(os.path.join(self.locks, f"server-{PORT}.lock"), "w") as f:
             f.write(text)
 
     def test_no_lock(self):

@@ -15,11 +15,11 @@ import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SkipReason
 import prevue.application.lang.Clock
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.TestGraph
-import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.awaitState
-import prevue.daemon.fake.awaitUntil
+import prevue.server.fake.Fixture
+import prevue.server.fake.TestGraph
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitState
+import prevue.server.fake.awaitUntil
 
 class BoardAsideFillTest {
     private val fx = Fixture()

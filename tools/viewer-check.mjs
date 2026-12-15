@@ -1,13 +1,3 @@
-// URL 없이 데몬 없는 검사를 돌린다. 이 명령은 모든 PR의 뷰어 UI 검사에서도 실행한다.
-// node tools/viewer-check.mjs --only layers --runs 20
-// viewer_url=$(python3 tools/viewer-up.py) && node tools/viewer-check.mjs "$viewer_url" --ref origin/main --runs 3
-//
-// URL이 있으면 Pearl 데몬 검사도 돌리고 검사마다 Adaptive 보드로 되돌린다. restart와 baseline은 각각 실행한다.
-// --ref는 해당 커밋의 뷰어·테스트·계약을 풀고 데몬 요청을 현재 데몬에 넘겨 뷰어 쪽 차이를 비교한다.
-// system-bars는 자기 체크아웃의 데몬과 reload 명령을 쓰므로 ref 결과는 대조 없음이다.
-// 종료 코드는 현재 트리 기준이다. 0 통과, 1 실패, 2 인자 오류, 3 데몬 확인 실패, 4 같은 데몬에 다른 검사가 돈다. 로그는 .cache/viewer-check/에 남는다.
-// 같은 데몬에 두 벌이 겹치면 서로의 화면을 흔들어 거짓 실패가 난다 — URL이 있으면 .cache/viewer-check/daemon-<포트>.lock을 쥐고 돈다.
-// 새 검사는 tests/viewer의 server.mjs, browser.mjs, interaction.mjs에서 서버·Chrome·입력 도구를 가져다 쓴다.
 
 import { spawn, execFileSync } from 'node:child_process';
 import { constants } from 'node:os';
@@ -16,11 +6,11 @@ import { mkdir, rm, stat, symlink, writeFile, rename } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openFile, requireDaemon, toBoard } from '../tests/viewer/daemon.mjs';
+import { openFile, requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DAEMONLESS = [['isolation'], ['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
-const DAEMON = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
+const SERVERLESS = [['isolation'], ['contrast'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
+const SERVER = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
 const OWN_CHECKOUT_ONLY = ['system-bars'];
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'src/server/app/src/test/contract', 'src/server/daemon/src/test/contract', 'plugin/daemon/daemon/src/test/contract'];
 
@@ -38,12 +28,12 @@ const only = option('--only')?.split(',');
 if (!Number.isInteger(runs) || runs < 1) usage('--runs 는 1 이상의 정수');
 if (args.some(a => a.startsWith('--')) || args.length > 1) usage(`모르는 인자: ${args.join(' ')}`);
 const viewer = args[0]?.trim() || undefined;
-if (viewer) await requireDaemon(viewer);
+if (viewer) await requireServer(viewer);
 
-const tests = [...DAEMONLESS, ...(viewer ? DAEMON : [])].filter(([name]) => !only || only.includes(name));
-const unknown = only?.filter(name => ![...DAEMONLESS, ...DAEMON].some(([n]) => n === name));
+const tests = [...SERVERLESS, ...(viewer ? SERVER : [])].filter(([name]) => !only || only.includes(name));
+const unknown = only?.filter(name => ![...SERVERLESS, ...SERVER].some(([n]) => n === name));
 if (unknown?.length) usage(`모르는 테스트: ${unknown.join(', ')}`);
-if (!tests.length) usage(viewer ? '돌릴 테스트가 없다' : `${only.join(', ')} 은 데몬이 필요하다 — 뷰어 URL 을 준다`);
+if (!tests.length) usage(viewer ? '돌릴 테스트가 없다' : `${only.join(', ')} 은 서버가 필요하다 — 뷰어 URL 을 준다`);
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
 const out = join(root, '.cache/viewer-check');
@@ -52,8 +42,8 @@ const alive = pid => {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 };
 
-function holdDaemon(url) {
-  const lock = join(out, `daemon-${new URL(url).port}.lock`);
+function holdServer(url) {
+  const lock = join(out, `server-${new URL(url).port}.lock`);
   const draft = `${lock}.${process.pid}`;
   mkdirSync(out, { recursive: true });
   writeFileSync(draft, `${process.pid}\n`);
@@ -67,7 +57,7 @@ function holdDaemon(url) {
       const holder = Number.parseInt(readFileSync(lock, 'utf8'), 10);
       if (Number.isInteger(holder) && alive(holder)) {
         unlinkSync(draft);
-        console.error(`같은 데몬(${url})에 다른 viewer-check(pid ${holder})가 돈다 — 그것이 끝난 뒤 다시 돌린다. 남은 잠금이면 지운다: ${lock}`);
+        console.error(`같은 서버(${url})에 다른 viewer-check(pid ${holder})가 돈다 — 그것이 끝난 뒤 다시 돌린다. 남은 잠금이면 지운다: ${lock}`);
         process.exit(4);
       }
       try { unlinkSync(lock); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -79,7 +69,7 @@ function holdDaemon(url) {
   process.on('exit', release);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(128 + constants.signals[signal]));
 }
-if (viewer) holdDaemon(viewer);
+if (viewer) holdServer(viewer);
 
 async function extract(rev) {
   let sha;
@@ -148,9 +138,9 @@ async function suite(label, tree, url, skip = []) {
   for (const test of tests.filter(([name]) => !skip.includes(name))) {
     const tally = { passed: 0, failures: [] };
     for (let i = 1; i <= runs; i++) {
-      if (url && DAEMON.includes(test)) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
-      const r = await runOnce(tree, test, DAEMON.includes(test) ? url : undefined, join(out, label, `${test[0]}-${i}.log`));
-      if (r.code === 3) { console.error(`${label} ${test[0]}: 데몬이 떠 있지 않다`); process.exit(3); }
+      if (url && SERVER.includes(test)) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
+      const r = await runOnce(tree, test, SERVER.includes(test) ? url : undefined, join(out, label, `${test[0]}-${i}.log`));
+      if (r.code === 3) { console.error(`${label} ${test[0]}: 서버가 떠 있지 않다`); process.exit(3); }
       if (r.ok) tally.passed++; else tally.failures.push(r.failure);
       console.log(`${label.padEnd(10)} ${test.join(' ').padEnd(22)} ${i}/${runs} ${r.ok ? '통과' : `실패 — ${r.failure}`}`);
     }

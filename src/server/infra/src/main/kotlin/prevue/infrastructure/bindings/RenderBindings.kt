@@ -31,7 +31,7 @@ public object RenderBindings {
     }
 
     @Provides @SingleIn(AppScope::class)
-    internal fun engine(boot: EngineBoot, paths: DaemonPaths, scope: CoroutineScope, closer: Closer, dispatchers: PrevueDispatchers): BootingEngine =
+    internal fun engine(boot: EngineBoot, paths: ServerPaths, scope: CoroutineScope, closer: Closer, dispatchers: PrevueDispatchers): BootingEngine =
         closer.own(BootingEngine(scope, paths.out, dispatchers, boot::boot), BootingEngine::close, BootingEngine::abandon)
 
     @Provides @SingleIn(AppScope::class)
@@ -42,7 +42,7 @@ public class EngineBoot @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val config: InfraConfig,
     private val renderSpec: ClasspathSpec,
-    private val paths: DaemonPaths,
+    private val paths: ServerPaths,
     private val log: InfraLog,
     private val dispatchers: PrevueDispatchers,
 ) {

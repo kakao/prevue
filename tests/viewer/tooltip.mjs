@@ -2,13 +2,13 @@
 // 공용 툴팁 층 — 브라우저 기본 툴팁이 없고, 첫 지연 · 옆 대상 즉시 · 키보드 포커스 · 닫기 · 뒤집기 · 상태 카드가 맞는지 본다.
 
 import assert from "node:assert/strict";
-import { openFile, requireDaemon, toBoard } from "./daemon.mjs";
+import { openFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/tooltip.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 await openFile(viewer, "PearlPreviews.kt");
 await toBoard(viewer);
 let browser, checked = 0;

@@ -64,7 +64,7 @@ def update_state(directory, **changes):
 
 
 def handoff(state):
-    base = state.get("daemon", "")
+    base = state.get("server", "")
     if state["phase"] == "failure" or not re.fullmatch(r"http://127\.0\.0\.1:\d+/", base):
         return None
     try:
@@ -96,8 +96,8 @@ def serve(directory):
         def end_headers(self):
             self.send_header("Cache-Control", "no-store")
             origin = self.headers.get("Origin")
-            daemon = read_state(directory).get("daemon", "").rstrip("/")
-            if origin and origin == daemon:
+            server = read_state(directory).get("server", "").rstrip("/")
+            if origin and origin == server:
                 self.send_header("Access-Control-Allow-Origin", origin)
             super().end_headers()
 
@@ -213,10 +213,8 @@ def stop_servers():
             pass
 
 
-# 다시 띄우는 동안 보던 탭이 같은 자리의 새 데몬에 다시 붙는다 — 새 탭(준비 화면)을 겹쳐 열지 않는다.
-# start 는 warmup 이 데몬을 내리며 남긴 표시로, warmup --show 는 아직 떠 있는 데몬에 붙은 뷰어로 안다.
 def reattaching(mode, port):
-    marker = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue"))) / "daemons" / ("reattach-" + port)
+    marker = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue"))) / "servers" / ("reattach-" + port)
     if mode == "start":
         try:
             fresh = time.time() - float(marker.read_text().strip()) < 120
@@ -265,7 +263,7 @@ def run(mode, port, args):
     state = {"id": uuid.uuid4().hex, "started": round(time.time() * 1000), "file": file,
              "phase": "project" if mode == "warmup" else "environment", "owner": os.getpid(), "root": str(ROOT)}
     (directory / "state.json").write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-    log = home / "daemons" / ("preparation-server-%s.log" % port)
+    log = home / "servers" / ("preparation-server-%s.log" % port)
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("w") as server_log:
         server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], start_new_session=True,
@@ -303,7 +301,7 @@ def run(mode, port, args):
         no_open = "--no-open" in args or os.environ.get("NO_OPEN") == "1"
         reattach = reattaching(mode, port)
         opened = reattach or open_browser(url, no_open)
-        print("prevue: " + ("the open viewer reattaches to the new daemon" if reattach else "preparation screen " + url), file=sys.stderr, flush=True)
+        print("prevue: " + ("the open viewer reattaches to the new server" if reattach else "preparation screen " + url), file=sys.stderr, flush=True)
         env = dict(os.environ, PREVUE_PREPARATION=str(directory))
 
         def invoke(arguments):
@@ -326,7 +324,6 @@ def run(mode, port, args):
             reattaching("start", port)
             result["preparation"] = {key: warmup[key] for key in ("classpath", "module", "variant", "gradle") if key in warmup}
         code = code or (1 if result.get("ok") is False else 0)
-        # 이어받기는 짐작이다 — 실패했거나 보던 탭이 새 데몬에 다시 붙지 않았으면(닫혔다 · 숨었다 · 다른 자리) 지금 연다
         if reattach and (code or not reattached(result.get("viewer"))):
             reattach = False
             opened = open_browser(url if code else result.get("viewer") or url, no_open)
@@ -357,7 +354,7 @@ if __name__ == "__main__":
     if command == "serve":
         serve(sys.argv[2])
     elif command == "stage":
-        update_state(sys.argv[2], phase="environment", daemon=sys.argv[3])
+        update_state(sys.argv[2], phase="environment", server=sys.argv[3])
     elif command == "run":
         sys.exit(run(sys.argv[2], sys.argv[3], sys.argv[4:]))
     elif command == "stop":

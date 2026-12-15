@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.daemon.fake.FakeResourceValues
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.FakeResourceValues
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 import prevue.application.domain.model.CompileResult
 import prevue.application.lang.MonotonicClock
 import prevue.application.domain.model.ResourceKey
@@ -23,7 +23,7 @@ import prevue.application.domain.model.ModuleNode
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.WaitResult
 import prevue.application.domain.rule.StaleReasons
-import prevue.daemon.fake.TestGraph
+import prevue.server.fake.TestGraph
 
 class ResourcePatchesTest {
     private val fx = Fixture()
@@ -119,7 +119,7 @@ class ResourcePatchesTest {
         assertTrue(uc.workspace.now.stale.isEmpty())
     }
 
-    @Test fun `데몬이 뜬 뒤 생긴 values 파일은 저장 전을 몰라 낡음이다`() {
+    @Test fun `서버가 뜬 뒤 생긴 values 파일은 저장 전을 몰라 낡음이다`() {
         val (uc, _) = opened()
         val late = fx.valuesFile(xml("title" to "제목"), dir = "values-ko")
         assertTrue(uc.watch(late) is ReloadResult.ResourcesStale)

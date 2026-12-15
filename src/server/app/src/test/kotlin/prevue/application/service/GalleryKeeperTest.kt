@@ -10,10 +10,10 @@ import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.rule.StaleReasons
 import prevue.application.lang.Clock
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
-import prevue.daemon.fake.awaitUntil
-import prevue.daemon.fake.onEvent
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
+import prevue.server.fake.onEvent
 
 class GalleryKeeperTest {
     private val fx = Fixture(previews = 4)
@@ -25,7 +25,7 @@ class GalleryKeeperTest {
         it.workspace.awaitBoardFilled()
     }
 
-    @Test fun `보드가 그린 앞 세 장만 남고 다시 띄운 데몬도 읽는다`() {
+    @Test fun `보드가 그린 앞 세 장만 남고 다시 띄운 서버도 읽는다`() {
         val uc = opened()
         awaitUntil("앞 세 장이 남기") { uc.galleryShots.kept(fx.file)?.shots?.size == 3 }
         val kept = uc.galleryShots.kept(fx.file)!!

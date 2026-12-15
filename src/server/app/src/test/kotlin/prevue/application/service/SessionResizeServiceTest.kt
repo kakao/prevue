@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test
 import prevue.application.domain.model.DeviceModel
 import prevue.application.domain.model.FocusResult
 import prevue.application.domain.model.ScreenSize
-import prevue.daemon.fake.Fixture
+import prevue.server.fake.Fixture
 import prevue.infrastructure.controller.http.mapper.toJson
-import prevue.daemon.fake.TestGraph
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.TestGraph
+import prevue.server.fake.awaitBoardFilled
 
 class SessionResizeServiceTest {
     private val fx = Fixture()

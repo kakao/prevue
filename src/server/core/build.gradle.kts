@@ -4,8 +4,6 @@ plugins {
     id("prevue.metro")
 }
 
-// 화면 문장 영어 사전(viewer/strings/en.json)을 데몬이 읽는 Kotlin 표로 옮긴다 — 데몬이 CLI 로 내는 문장은 영어 한 벌이다(D-106 · D-109).
-// 브라우저에는 키만 보내고 뷰어가 고른 언어로 채우므로 다른 언어의 사전은 데몬에 들어가지 않는다.
 val screenText = tasks.register("screenText") {
     val dict = layout.projectDirectory.file("../../clients/viewer/assets/strings/en.json")
     val out = layout.buildDirectory.dir("generated/screenText")
@@ -30,8 +28,6 @@ val screenText = tasks.register("screenText") {
 }
 sourceSets.main { kotlin.srcDir(screenText) }
 
-// 기기 스펙(plugin/devices/*.json, D-183)을 DeviceModel enum 과 인셋 표로 옮긴다 — 기기 지식은 스펙 한 곳에 두고 데몬은 빌드에서 표를 만든다.
-// enum 의 동작(panel · postures)은 ScreenSize.kt 가 갖고 여기서는 값만 쓴다. 자세 이름은 손에 든 방향이고, iOS 의 Apple 방향 이름은 conditions 에 그대로 둔다.
 val deviceTable = tasks.register("deviceTable") {
     val specs = layout.projectDirectory.dir("../../../plugin/devices")
     val out = layout.buildDirectory.dir("generated/deviceTable")
@@ -130,8 +126,6 @@ val deviceTable = tasks.register("deviceTable") {
 }
 sourceSets.main { kotlin.srcDir(deviceTable) }
 
-// 기기 스펙의 원 측정 읽음(Android 의 px 인셋 · iOS 사이트의 safe area 크기)을 테스트 표로 옮긴다 — 데몬 본체는 쓰지 않고 검산(DeviceSpecTest)만 읽는다.
-// 열쇠는 (기기 id, 접힘, 방향)이다. enum 상수 이름은 :core 의 deviceTable 한 곳에서만 만든다.
 val deviceReadings = tasks.register("deviceReadings") {
     val specs = rootDir.resolve("../../plugin/devices")
     val out = layout.buildDirectory.dir("generated/deviceReadings")

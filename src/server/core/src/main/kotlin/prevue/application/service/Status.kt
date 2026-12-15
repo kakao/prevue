@@ -151,7 +151,7 @@ class Status @Inject internal constructor(
         require(ws.watchRoots.isNotEmpty()) { "파일 감시가 꺼져 있다(--no-watch) — reload 로 다시 그린다" }
         val outside = AwaitPolicy.outside(want, ws.watchRoots)
         require(outside.isEmpty()) {
-            "이 데몬이 감시하지 않는 파일이다 — 이 데몬이 그리는 모듈 밖이다(그 파일로 prevue show 하면 그 앱의 데몬을 찾거나 새로 띄운다): " +
+            "이 서버가 감시하지 않는 파일이다 — 이 서버가 그리는 모듈 밖이다(그 파일로 prevue show 하면 그 앱의 서버를 찾거나 새로 띄운다): " +
                 outside.joinToString { it.name }
         }
         return want

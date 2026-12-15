@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.realDispatchers
 
 class FileGalleryShotsTest {
     private val dir = Files.createTempDirectory("prevue-gallery").toFile()

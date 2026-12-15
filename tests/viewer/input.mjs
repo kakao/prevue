@@ -208,7 +208,7 @@ try {
   assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
   assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
   assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
-  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 데몬 연결 종료');
+  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 서버 연결 종료');
 } finally {
   try { await browser?.close(); }
   finally { await server.close(); }

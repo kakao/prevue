@@ -24,8 +24,8 @@ public object TargetBindings {
         CompilerToolchain(config.compiler, config.bridge, config.androidJar ?: AndroidPlatforms.findJar())
 
     @Provides @SingleIn(AppScope::class)
-    internal fun paths(config: InfraConfig, dumps: Dumps): DaemonPaths =
-        DaemonPaths.of(config, dumps.target.project).apply { reset(); thumbs.deleteRecursively() }
+    internal fun paths(config: InfraConfig, dumps: Dumps): ServerPaths =
+        ServerPaths.of(config, dumps.target.project).apply { reset(); thumbs.deleteRecursively() }
 
     @Provides @SingleIn(AppScope::class)
     internal fun graph(dumps: Dumps): ModuleGraph =

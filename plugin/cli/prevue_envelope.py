@@ -18,7 +18,7 @@ def outcome(d, rc):
     if d.get("tell") or d.get("networkBlocked"):
         return "Blocked"
     if rc == 3:
-        return "NoDaemon"
+        return "NoServer"
     if d.get("failure") == "COMPILE" or (d.get("compile") or {}).get("ok") is False:
         return "CompileFailed"
     if d.get("pending"):

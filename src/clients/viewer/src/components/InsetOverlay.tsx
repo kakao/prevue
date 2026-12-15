@@ -6,16 +6,9 @@ import { EDGES, INSET_KINDS, sideOf, type Edge, type Kind, type Side } from '../
 import { insetOverlayView, loadingView } from '../workspace/view';
 import { insetMarksHost, insetOverlayHost } from './WorkspaceShell';
 
-// 인셋 영역 보기 — 기기가 Composable에 전달한 인셋을 그림 위에 덧그린다. 뷰어만의 표시라 PNG · CLI · 데몬은 모른다(D-172와 같은 자리).
-// 띠 · SAFE AREA 면은 화면 안(#insetOverlay), 값은 기기 몸체 밖(#insetMarks)의 dp 배지 · 치수선이 적는다. 전체 폭 · 높이는 장면의 치수 눈금(#ruler)이 이미 적는다.
-// 둥근 모서리 · 카메라 구멍은 인셋 값에 없어 그리지 않는다.
 type Rect = { x: number; y: number; w: number; h: number };
 type Plan = { w: number; h: number; insets: DeviceInsets; widest: Record<Edge, number>; safe: Rect };
 
-/**
- * 그릴 것 — 꺼져 있거나 기기가 아니면 null. widest 는 변마다 다섯 종류의 최댓값이다.
- * safe 는 그 값을 뺀 안쪽(safeDrawing)이고, 굵은 배지도 같은 값을 적어 둘이 어긋나지 않는다.
- */
 function insetPlanOf(on: boolean, insets: DeviceInsets | null | undefined, size: Size | null): Plan | null {
   if (!on || !insets || size?.kind !== 'device') return null;
   const w = size.widthDp, h = size.heightDp;
@@ -58,15 +51,8 @@ export function InsetOverlay({ deviceInsets, size, host }: { deviceInsets: Devic
   return place(body, insetOverlayHost);
 }
 
-/** 배지 숫자 — 소수 둘째 자리까지, 끝 0은 뗀다(41.9 · 14.86). */
 const dpText = (v: number) => String(Math.round(v * 100) / 100);
 
-/**
- * 몸체 밖의 치수 하나 — 변마다 값이 있는 종류를 레이블과 함께 단다. 어느 쪽에 서는지는 sideOf(workspace/insets.ts)가 정한다.
- * 한쪽에 컷아웃 아닌 종류가 둘 이상이면 그쪽은 최댓값 하나만 적는다.
- * bold 는 그 변의 SAFE AREA 를 정하는 값(Plan.widest)과 같은 배지다 — 같은 값이면 둘 다 굵다.
- * from · to 는 그 축에서 화면 길이에 대한 비율이다.
- */
 type Mark = { kind: Kind; edge: Edge; value: number; side: Side; bold: boolean; from: number; to: number };
 
 function marksOf({ w, h, insets, widest }: Plan): Mark[] {
@@ -115,7 +101,6 @@ const INSET_ICON = <svg className="tb-ic" viewBox="0 0 20 20" fill="none" stroke
   <rect x="4.5" y="2.5" width="11" height="15" rx="1.8" /><rect x="7" y="5.5" width="6" height="9" strokeDasharray="1.6 1.6" />
 </svg>;
 
-/** 독의 켬/끔 — 아이콘만 두고 켜지면 눌린 모양이다. 이름과 지금 상태는 title · aria-label 이 갖는다. */
 export function InsetOverlayButton() {
   const { phrase } = useMessages();
   const { on } = useSyncExternalStore(insetOverlayView.subscribe, insetOverlayView.get);

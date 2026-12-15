@@ -178,7 +178,7 @@ class ErrorRuleTest(unittest.TestCase):
             ("exit 0", Ran('{"ok":true,"exitCode":0}'), False),
             ("exit 1 compile", Ran('{"ok":false,"outcome":"CompileFailed","exitCode":1}', returncode=1), False),
             ("exit 2 usage", Ran('{"ok":false,"exitCode":2,"error":"usage"}', returncode=2), False),
-            ("exit 3 no daemon", Ran('{"ok":false,"outcome":"NoDaemon","exitCode":3}', returncode=3), False),
+            ("exit 3 no server", Ran('{"ok":false,"outcome":"NoServer","exitCode":3}', returncode=3), False),
             ("not json", Ran("plain log line", returncode=1), False),
             ("cannot run", OSError("no such file"), True),
             ("over the limit", subprocess.TimeoutExpired("prevue", 1), True),

@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import prevue.application.lang.PrevueDispatchers
-import prevue.daemon.fake.realDispatchers
+import prevue.server.fake.realDispatchers
 
 class ProjectFilesTest {
     private fun repo(): Pair<File, File> {

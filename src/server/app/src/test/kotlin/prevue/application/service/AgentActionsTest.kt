@@ -11,15 +11,15 @@ import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Semantics
 import prevue.application.domain.model.ViewNode
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 import prevue.application.domain.model.Container
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.TouchResult
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.Scrolling
-import prevue.daemon.fake.TestGraph
+import prevue.server.fake.TestGraph
 
 class AgentActionsTest {
     private val fx = Fixture()

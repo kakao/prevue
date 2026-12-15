@@ -8,7 +8,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.Relay
-import prevue.infrastructure.controller.http.Server
+import prevue.infrastructure.controller.http.HttpGateway
 import prevue.infrastructure.controller.browser.FrameStreamer
 import prevue.infrastructure.controller.browser.ViewerFeed
 import prevue.infrastructure.controller.browser.BrowserPresenter
@@ -33,7 +33,7 @@ public class EntryHooks(
 
 @SingleIn(AppScope::class)
 public class EntryPoints @Inject internal constructor(
-    internal val server: Server,
+    internal val gateway: HttpGateway,
     internal val feed: ViewerFeed,
     internal val frames: FrameStreamer,
     presenter: BrowserPresenter,
@@ -47,17 +47,17 @@ public class EntryPoints @Inject internal constructor(
         relay.scope.launch { hotSwap.logs.collect(log::invoke) }
     }
 
-    public val lastActivityNs: Long get() = server.lastActivityNs
+    public val lastActivityNs: Long get() = gateway.lastActivityNs
 
-    public fun start(): Unit { server.start(); startWatching() }
+    public fun start(): Unit { gateway.start(); startWatching() }
     internal fun startWatching() = hotSwap.start(relay.scope)
     public fun announceRestart(): Unit = feed.announceRestart()
     public fun stopInputs(): Unit {
-        try { server.stopAccepting() } finally {
+        try { gateway.stopAccepting() } finally {
             try { feed.close() } finally { frames.stop() }
         }
     }
-    public suspend fun awaitStopped(): Unit { frames.awaitStopped(); server.awaitStopped() }
+    public suspend fun awaitStopped(): Unit { frames.awaitStopped(); gateway.awaitStopped() }
     internal suspend fun stop() {
         try { stopInputs() } finally {
             relay.scope.cancel()

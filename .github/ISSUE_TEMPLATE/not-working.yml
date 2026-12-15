@@ -15,7 +15,7 @@ body:
       options:
         - Installing the plugin
         - First setup (toolchain download or Gradle classpath dump)
-        - Starting the daemon
+        - Starting the server
         - First render of a Preview
         - Redraw after saving
         - The viewer in the browser

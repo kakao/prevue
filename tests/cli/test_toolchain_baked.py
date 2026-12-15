@@ -2,7 +2,7 @@
 실행: python3 -m unittest discover -s tests/cli
 
 ~/.prevue/toolchain 을 지웠거나 같은 설치를 다른 계정이 쓰면 prevue-env 만 남는다. 파일만 보던 판정은 없는 jar 로
-데몬을 띄워 JVM 이 "JavaFX 런타임 구성요소 누락"을 내며 죽었다(SDK 없는 맥 사람 확인 1회차). 진짜 bin/prevue 를
+서버를 띄워 JVM 이 "JavaFX 런타임 구성요소 누락"을 내며 죽었다(SDK 없는 맥 사람 확인 1회차). 진짜 bin/prevue 를
 임시 플러그인 디렉터리에 옮겨 HOME 을 비운 채 친다 — 사용자의 ~/.prevue 와 이 체크아웃의 build/ 는 건드리지 않는다.
 """
 
@@ -13,7 +13,7 @@ import stat
 import subprocess
 import unittest
 
-from test_daemon_records import free_port
+from test_server_records import free_port
 from test_plan import Case, P, fake_jdk, fake_sdk
 
 PLUGIN = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
@@ -74,7 +74,7 @@ class Baked(Case):
         code, out = self.prevue("start", "--no-open", PREVUE_PORT=str(free_port()),
                                 PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]))
-        self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "daemons")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "servers")))
 
     def test_start_after_an_update_sends_a_missing_lib_bundle_to_setup_without_gradle(self):
         self.toolchain(LAYOUTLIB, COMPILER)
@@ -157,7 +157,7 @@ class Baked(Case):
                 _, out = self.prevue("doctor", f)
                 self.assertEqual("toolchain" in out["missing"], missing)
 
-    def test_show_answers_any_start_failure_that_left_no_daemon_as_start_gave_it(self):
+    def test_show_answers_any_start_failure_that_left_no_server_as_start_gave_it(self):
         self.toolchain(LAYOUTLIB, COMPILER, LIB)
         r = self.repo(":app")
         os.chmod(os.path.join(r.root, "gradlew"), 0o755)
@@ -171,7 +171,7 @@ class Baked(Case):
                                 ANDROID_HOME=fake_sdk(os.path.join(self.tmp.name, "sdk")))
         self.assertEqual(code, 1, out)
         self.assertNotIn("missing", out)
-        self.assertIn("for the daemon to run from", out["error"])
+        self.assertIn("for the server to run from", out["error"])
 
     def test_paths_keeps_every_lib_copy_a_plugin_install_points_at(self):
         installs = ((".claude", "0.22.1", "daemon/daemon/build", "lib-22222222"),

@@ -6,8 +6,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 import prevue.application.domain.model.BuildChange
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.LiteralSite
@@ -15,7 +15,7 @@ import prevue.application.domain.model.LiteralTable
 import prevue.application.domain.model.SourceChange
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.WaitResult
-import prevue.daemon.fake.TestGraph
+import prevue.server.fake.TestGraph
 
 class LiteralPatchesTest {
     private val fx = Fixture()

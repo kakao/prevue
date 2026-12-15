@@ -1,4 +1,4 @@
-"""next · then 을 응답을 낸 체크아웃의 prevue 로 — 그대로 쳐도 그 체크아웃이 데몬을 띄우는가. 실행: python3 -m unittest discover -s tests/cli
+"""next · then 을 응답을 낸 체크아웃의 prevue 로 — 그대로 쳐도 그 체크아웃이 서버를 띄우는가. 실행: python3 -m unittest discover -s tests/cli
 PATH 의 prevue 가 이 bin/prevue 면 지금처럼 "prevue …", 아니면(워크트리 · 다른 판 · PATH 에 없음) 이 bin/prevue 의 경로다.
 """
 
@@ -47,7 +47,7 @@ class SetupRefused(unittest.TestCase):
 
 
 class Reread(unittest.TestCase):
-    def test_낡은_데몬의_warmup_은_plan_이_준_리소스_제공자를_지킨다(self):
+    def test_낡은_서버의_warmup_은_plan_이_준_리소스_제공자를_지킨다(self):
         f = "/r/app/src/main/kotlin/A.kt"
         plan = {"ok": True, "module": ":app", "toolchain": True, "classpath": "/x.json",
                 "nextCall": {"tool": "warmup", "arguments": {"file": f, "resourcesFrom": ":wear"}}}
@@ -62,7 +62,7 @@ class Reread(unittest.TestCase):
 
 
 class CallerCli(test_lang.CliCase):
-    """진짜 bin/prevue 를 PATH 를 고정해 부른다 — 데몬은 띄우지 않고 next 의 실행 파일만 본다."""
+    """진짜 bin/prevue 를 PATH 를 고정해 부른다 — 서버는 띄우지 않고 next 의 실행 파일만 본다."""
 
     def run_on(self, path, *args):
         self.path = path

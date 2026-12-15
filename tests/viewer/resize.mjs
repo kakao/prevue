@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { requireDaemon, toBoard } from "./daemon.mjs";
+import { requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 import { untilOperable, untilStageStill } from "./interaction.mjs";
 
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/resize.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({ timeout: 15_000, wait: 12_000, poll: 80, diagnostics: null });
@@ -205,8 +205,6 @@ try {
   await orient('landscape-left');
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
   await check(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`, "접은 기기의 가로 돌리기");
-  // 돌리는 중에 데몬이 같은 크기의 그림 주소(그린 시각 도장)를 다시 알리면, 회전 중에 받은 그림이 지워져 회전 끝에 영영 기다렸다(부하 · 오래 돈 데몬에서 system-bars a07 등).
-  // 데몬 타이밍에 기대지 않게 상태를 재생해 그 순서를 만든다 — 보관 비우기 → 받아 둔 그림 없는 회전 → 회전 중 도착 → 회전 중 같은 크기 주소 바뀜.
   {
     const turned = await evaluate(`__store.st.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait')?.imageUrl`);
     assert(turned, "Fold8 커버 세로 자세 그림");
@@ -246,7 +244,7 @@ try {
       assert(spinning, "첫 그림이 도착한 뒤 회전 중에 같은 크기 주소를 재생");
       await untilOperable(until, undefined, 5_000);
     };
-    const restoreDaemonState = async () => {
+    const restoreServerState = async () => {
       await evaluate(`{const back=structuredClone(__stable);back.version=__store.st.version+1;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:back})}));__store.st.version=__stable.version;window.__replaying=false}`);
       await untilOperable(until, `__store.st.focus.size.orientation==='landscape-left'`);
     };
@@ -254,11 +252,11 @@ try {
     // 읽을 수 없는 주소를 보내도 앞서 도착한 그림으로 회전을 끝낼 수 있어야 한다.
     await replaceDuringSpin('/missing-rotation-image.png');
     console.log(`통과 ${++checked}: 돌리는 중 같은 크기 그림 주소가 바뀌어도 회전이 끝나고 장면이 쉰다`);
-    await restoreDaemonState();
+    await restoreServerState();
 
     await replaceDuringSpin(refreshed.href);
     await check(`document.querySelector('#ua .l0').src === ${JSON.stringify(refreshed.href)}`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
-    await restoreDaemonState();
+    await restoreServerState();
   }
   const [hingeLabel, hingeHide, hingeShow] = await Promise.all([t("posture.hinge"), t("posture.hinge.hide"), t("posture.hinge.show")]);
   await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='true' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeHide)} && document.querySelector('#dcHinge').getAttribute('aria-label')===${JSON.stringify(hingeLabel)}`, "힌지 선은 켜지면 눌린 모양 · 툴팁은 할 동작");
@@ -300,7 +298,7 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripFrom, button: "left", buttons: 1, clickCount: 1 });
   for (let i = 1; i <= 5; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gripFrom.x - 12 * i, y: gripFrom.y + 16 * i, button: "left", buttons: 1 }); await pause(80); }
   await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
-  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 데몬까지 가고 라이브 그림이 그대로 보인다");
+  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 서버까지 가고 라이브 그림이 그대로 보인다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: gripFrom.x - 60, y: gripFrom.y + 80, button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `(()=>{
     const {widthDp,heightDp}=__store.st.focus.size, shot=document.querySelector('#shot');
@@ -449,7 +447,6 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
-  // 데몬은 크기 요청을 병렬로 처리해 끝난 순서대로 넣는다 — 연타가 겹쳐 나가면 늦게 끝난 앞 요청에 멈춘다(부하 평균 8~13에서 7회 중 2회)
   await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','fold8','ultra','s26'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
   await untilOperable(until, `__store.st.focus.size?.key==='s26' && document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`);

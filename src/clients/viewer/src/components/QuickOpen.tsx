@@ -225,7 +225,7 @@ function arm() {
   setTimeout(() => { if (closeOnDraw === t) closeQuickOpen(); }, 1500);
 }
 
-async function pick(it: SearchRow, { phrase, daemonText }: Messages) {
+async function pick(it: SearchRow, { phrase, serverText }: Messages) {
   const f = it.f, st = store.st, fn = it.fn ? it.fn.fn : null;
   remember(f.path, true);
   if (f.path === activeKey(st)) {
@@ -240,7 +240,7 @@ async function pick(it: SearchRow, { phrase, daemonText }: Messages) {
   const r = await post('/viewer/open', { file: f.path }).then(r => r.json()).catch((e: Error) => ({ ok: false, message: phrase('open.failed', { why: e.message }) }));
   if (r.ok) return;
   closeOnDraw = 0; cancelReveal();
-  flash(daemonText(r.message) || phrase('open.cannot'));
+  flash(serverText(r.message) || phrase('open.cannot'));
 }
 
 const bindField = (el: HTMLInputElement | null) => { if (el) field = el; else if (field && !field.isConnected) field = null; };

@@ -33,7 +33,7 @@ if the sentence is already in that language, use it word for word; if not, trans
 **Don't translate `options` values** — they go as-is into the argument named by `choose`.
 The sentences this skill quotes for you to say (the questions and replies in this skill's files) are what to say, not the words — say them in the user's language too.
 
-A response's `error` · `why` are sentences for you, the agent (the one exception is a failed preparation's `error` — `prepare.md`). Never use the words **"dump" · "classpath" · "daemon" · "toolchain"** with the user, nor their equivalents in the user's language —
+A response's `error` · `why` are sentences for you, the agent (the one exception is a failed preparation's `error` — `prepare.md`). Never use the words **"dump" · "classpath" · "toolchain"** with the user, nor their equivalents in the user's language —
 say "preview server", "read the build settings", "download components" instead. Don't mention exit codes, tool or skill names, response fields such as `missing`, or download sizes either.
 Tell the user only **what is ready and what is left**. Never mention this skill, its rules, or Prevue's procedure as a reason — just say what you'll do and ask what you need.
 

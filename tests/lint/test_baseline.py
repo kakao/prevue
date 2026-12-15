@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import lint  # noqa: E402
 
 LIVE = "src/server/core/src/main/kotlin/prevue/application/service/Live.kt"
-TEST = "src/server/app/src/test/kotlin/prevue/daemon/ServerTest.kt"
+TEST = "src/server/app/src/test/kotlin/prevue/server/ServerTest.kt"
 CLOCK, SLEEP = "clock/direct-read", "test/sleep"
 
 

@@ -16,7 +16,7 @@ internal class Dumps(val home: ClasspathSpec, val app: ClasspathSpec?) {
         }
     }
 
-    fun specOf(module: String, paths: DaemonPaths): ClasspathSpec = when {
+    fun specOf(module: String, paths: ServerPaths): ClasspathSpec = when {
         module == home.project -> home
         app != null && module == app.project -> app
         else -> paths.dumpOf(module, home.variant).takeIf { it.isFile }?.let(ClasspathSpec::load) ?: (app ?: home).dependency(module)

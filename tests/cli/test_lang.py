@@ -43,7 +43,7 @@ class Helpers(unittest.TestCase):
             self.assertEqual(P.viewer_at(8801), "http://127.0.0.1:8801/?lang=en")
 
     def test_준비_화면이_넘기는_뷰어_주소에_언어가_실린다(self):
-        state = {"phase": "environment", "daemon": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/F.kt", "started": 1}
+        state = {"phase": "environment", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/F.kt", "started": 1}
         with mock.patch.dict(os.environ, {"PREVUE_LANG": "ko"}), \
                 mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             self.assertEqual(parse_qs(urlsplit(preparation.handoff(state)).query)["lang"], ["ko"])
@@ -55,7 +55,7 @@ class Helpers(unittest.TestCase):
 
 
 class CliCase(Case):
-    """진짜 bin/prevue — 덤프가 없는 모듈이라 승인이 드는 warmup 이 next 다. 데몬을 띄우지 않는다.
+    """진짜 bin/prevue — 덤프가 없는 모듈이라 승인이 드는 warmup 이 next 다. 서버를 띄우지 않는다.
     PATH 는 고정한다(installed_path) — 바꿀 테스트는 path 에 PATH 문자열을 둔다."""
 
     path = None
@@ -69,7 +69,7 @@ class CliCase(Case):
         self.r.built(":app", "debug")
         self.home = os.path.join(self.tmp.name, "home")
         os.makedirs(self.home)
-        self.jdk = os.path.join(self.tmp.name, "jdk")      # 이 테스트는 데몬을 띄우지 않는다 — java 가 있다는 것만 보이면 된다
+        self.jdk = os.path.join(self.tmp.name, "jdk")
         os.makedirs(os.path.join(self.jdk, "bin"))
         java = os.path.join(self.jdk, "bin", "java")
         open(java, "w").close()

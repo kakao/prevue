@@ -19,7 +19,7 @@ def rows():
 
 
 def given(row):
-    if row["side"] == "daemon":
+    if row["side"] == "server":
         with open(CONTRACT / (row["input"] + ".json"), encoding="utf-8") as f:
             return json.load(f)["example"]
     with open(ROOT / "tests/cli/outcomes" / (row["input"] + ".json"), encoding="utf-8") as f:
@@ -39,9 +39,9 @@ class OutcomeTable(unittest.TestCase):
                 actual = slot and slot["tool"] + ("?" + slot["choose"] if slot.get("choose") else "")
                 self.assertEqual(actual, expected)
 
-    def test_데몬_줄의_changed_가_표와_같다(self):
+    def test_서버_줄의_changed_가_표와_같다(self):
         for row in rows():
-            if row["side"] != "daemon" or row["changed"] == "-":
+            if row["side"] != "server" or row["changed"] == "-":
                 continue
             with self.subTest(scenario=row["scenario"]):
                 d = given(row)

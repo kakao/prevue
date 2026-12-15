@@ -2,7 +2,7 @@
 
 사본 이름은 의존 묶음의 해시라 의존이 바뀌는 판올림마다 새 사본(약 118MB)이 생기고 옛 것은 남는다. 다른 워크트리 · 옛 판이 아직
 쓸 수 있어 자동으로 지우지 않는다. 대신 쓰는 곳이 보이는 것만 남기라고 알린다 — 지금 체크아웃의 prevue-env 가 가리키는 것,
-Claude Code · Codex 의 플러그인 캐시와 agy 의 플러그인 폴더에 깔린 판마다의 prevue-env 가 가리키는 것, 떠 있는 프로세스(데몬)의 명령줄 클래스패스에 든 것이다.
+Claude Code · Codex 의 플러그인 캐시와 agy 의 플러그인 폴더에 깔린 판마다의 prevue-env 가 가리키는 것, 떠 있는 프로세스(서버)의 명령줄 클래스패스에 든 것이다.
 0.22.1 이하 판은 prevue-env 가 가리키는 사본이 없어도 있다고 보고 없는 jar 로 JVM 을 띄워 죽으므로, 깔린 판의 것은 꺼져 있어도 남긴다.
 Claude Code 가 .orphaned_at 을 남긴 옛 판 폴더는 깔린 판이 아니라 세지 않는다 — 세면 그 사본이 영영 남는다.
 prevue-env 자리는 판마다 다르다(server/ · build/ · plugin/build/ · daemon/daemon/build/). ps 를 못 치면(Codex 샌드박스) 떠 있는 것을
@@ -66,7 +66,7 @@ def installed_libs(home, installs):
 
 
 def copies(toolchain, own, installed, cmdlines):
-    """toolchain 아래 lib-* 마다 {path, mb, usedBy, deletable}. usedBy 는 'this plugin' · 'installed plugin' · 'running daemon' 중 해당하는 것."""
+    """toolchain 아래 lib-* 마다 {path, mb, usedBy, deletable}. usedBy 는 'this plugin' · 'installed plugin' · 'running server' 중 해당하는 것."""
     try:
         names = sorted(n for n in os.listdir(toolchain) if LIB.match(n) and os.path.isdir(os.path.join(toolchain, n)))
     except OSError:
@@ -83,6 +83,6 @@ def copies(toolchain, own, installed, cmdlines):
             used.append("installed plugin")
         marks = {path + "/", real + "/"}
         if cmdlines is not None and any(m in c for c in cmdlines for m in marks):
-            used.append("running daemon")
+            used.append("running server")
         out.append({"path": path, "mb": size_mb(path), "usedBy": used, "deletable": cmdlines is not None and not used})
     return out

@@ -105,7 +105,7 @@ class Background(unittest.TestCase):
         time.sleep(1.2)
         code, out, took = self.prevue("doctor", self.file)
         self.assertLess(took, 5)
-        self.assertEqual((code, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "daemon"], "show"), out)
+        self.assertEqual((code, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "server"], "show"), out)
         self.assertGreaterEqual(out["preparing"][0]["elapsedSeconds"], 1)
         self.assertNotIn("ask", out)
 
@@ -124,7 +124,7 @@ class Background(unittest.TestCase):
         self.assertTrue(os.path.isfile(line["start"]["classpath"]))
         self.assertEqual(B.handoff(self.runs, self.file), ["--classpath", line["start"]["classpath"], "--resources-from", line["start"]["resourcesFrom"]])
         code, out, _ = self.prevue("doctor", self.file)
-        self.assertEqual((out["missing"], out["nextCall"]["tool"]), (["daemon"], "show"), out)
+        self.assertEqual((out["missing"], out["nextCall"]["tool"]), (["server"], "show"), out)
         self.assertNotIn("lastRun", out)
 
     def test_실패하면_다음_doctor_가_lastRun_과_다시_묻는_질문을_싣는다(self):
@@ -154,7 +154,7 @@ class Background(unittest.TestCase):
         self.assertNotIn("preparing", out["missing"])
         self.assertFalse(os.path.exists(self.record))
 
-    def test_저장소_stop_은_데몬이_없어도_그_저장소의_warmup_을_멈춘다(self):
+    def test_저장소_stop_은_서버가_없어도_그_저장소의_warmup_을_멈춘다(self):
         self.begin()
         code, out, took = self.prevue("stop", cwd=self.repo.root)
         self.assertEqual((code, out["stoppedPreparing"]), (0, [{"command": "warmup", "file": self.file}]), out)
@@ -220,11 +220,11 @@ class Background(unittest.TestCase):
         self.assertEqual(plan[1], 2)
         out, rc = P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home},
                            preparing=[{"command": "warmup", "elapsedSeconds": 1, "log": "x"}])
-        self.assertEqual((rc, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "daemon"], "show"))
+        self.assertEqual((rc, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "server"], "show"))
         self.assertNotIn("ask", out)
         self.assertNotIn("choose", out)
 
-    def test_데몬이_그리는_모듈은_같은_저장소의_warmup_이_돌아도_준비_중이_아니다(self):
+    def test_서버가_그리는_모듈은_같은_저장소의_warmup_이_돌아도_준비_중이_아니다(self):
         dump = self.repo.dump(":core:ui", "debug")
         out, rc = P.doctor(*P.plan(self.repo.root, ":core:ui", self.file, True, "/jdk\t테스트", self.repo.projects), True,
                            "http://127.0.0.1:8800/", self.file, ":core:ui", False, "", {"HOME": self.home},
@@ -244,16 +244,16 @@ class Background(unittest.TestCase):
         code, out, _ = self.prevue("doctor", self.file, PREVUE_BACKGROUND_LIMIT="30m")
         self.assertIn("missing", out)
 
-    def test_덤프는_떴지만_고를_것이_남았으면_데몬을_띄우지_않고_고르기를_묻는다(self):
+    def test_덤프는_떴지만_고를_것이_남았으면_서버를_띄우지_않고_고르기를_묻는다(self):
         r = Repo(os.path.realpath(self.tmp.name), [":core:ui", ":app", ":legacy"])
         f = r.src(":core:ui")
         r.dump(":core:ui", "debug")
         plan = P.plan(r.root, ":core:ui", f, True, "/jdk\t테스트", r.projects)
-        self.assertEqual(P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home})[0]["missing"], ["daemon"])
+        self.assertEqual(P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home})[0]["missing"], ["server"])
         choice = P.call("warmup", file=f, choose="resourcesFrom", options=[":app", ":legacy"])
         last = {"command": "warmup", "outcome": "NeedsChoice", "log": "x", "ask": P.say("choose-app"), "nextCall": choice}
         out, rc = P.doctor(*plan, False, "", f, "", False, "", {"HOME": self.home}, last_runs=[last])
-        self.assertEqual(out["missing"], ["dump", "daemon"])
+        self.assertEqual(out["missing"], ["dump", "server"])
         self.assertEqual((out["nextCall"]["choose"], out["options"]), ("resourcesFrom", [":app", ":legacy"]))
         self.assertIsNone(P.autostart(out))
 

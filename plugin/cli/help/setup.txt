@@ -17,7 +17,7 @@ If the person asks more
   Kept in ~/.prevue/toolchain/ and not downloaded again on plugin updates. prevue paths shows where and how much.
 
 JDK
-  Uses the daemon's JDK, not JAVA_HOME — PREVUE_JDK, else Android Studio's bundled JBR, else a JDK 21+ found in JAVA_HOME ·
+  Uses the server's JDK, not JAVA_HOME — PREVUE_JDK, else Android Studio's bundled JBR, else a JDK 21+ found in JAVA_HOME ·
   Library/Java/JavaVirtualMachines · Homebrew's openjdk · SDKMAN (25 first, then 21–24, then 26+). Nothing to set once one is installed.
   Without a JDK 21+ it doesn't run Gradle and answers missing ["jdk"] (exit 3) with the tell to pass on.
   Previews are byte-identical on AS's JBR 25.0.2 · Temurin 21 · Temurin 25. 25 or later starts about a second faster (class cache).

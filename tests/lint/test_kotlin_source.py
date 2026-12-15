@@ -57,18 +57,18 @@ class Comments(unittest.TestCase):
         out = "D\tsrc/main/kotlin/a/Moved.kt\nA\tsrc/server/app/src/main/kotlin/a/Moved.kt\nD\tfixtures/x/Moved2.kt\nA\tsrc/server/app/src/main/kotlin/b/Moved2.kt\n"
         self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/a/Moved.kt": "src/main/kotlin/a/Moved.kt"})
 
-    def test_daemon_으로_옮기며_고친_파일은_옛_자리와_짝짓는다(self):
+    def test_server_로_옮기며_고친_파일은_옛_자리와_짝짓는다(self):
         out = "D\tplugin/src/main/kotlin/a/Moved.kt\nA\tsrc/server/app/src/main/kotlin/a/Moved.kt\n"
         self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/a/Moved.kt": "plugin/src/main/kotlin/a/Moved.kt"})
 
     def test_조립으로_옮긴_본체와_브리지는_옛_자리와_짝짓는다(self):
-        out = ("D\tplugin/daemon/src/main/kotlin/prevue/daemon/Main.kt\nA\tsrc/server/app/src/main/kotlin/prevue/daemon/Main.kt\n"
+        out = ("D\tplugin/daemon/src/main/kotlin/prevue/daemon/Main.kt\nA\tsrc/server/app/src/main/kotlin/prevue/server/Main.kt\n"
                "D\tplugin/daemon/src/bridge/kotlin/prevue/compiler/B.kt\nA\tsrc/server/app/src/bridge/kotlin/prevue/compiler/B.kt\n")
         self.assertEqual(lint.renames(out), {
-            "src/server/app/src/main/kotlin/prevue/daemon/Main.kt": "plugin/daemon/src/main/kotlin/prevue/daemon/Main.kt",
+            "src/server/app/src/main/kotlin/prevue/server/Main.kt": "plugin/daemon/src/main/kotlin/prevue/daemon/Main.kt",
             "src/server/app/src/bridge/kotlin/prevue/compiler/B.kt": "plugin/daemon/src/bridge/kotlin/prevue/compiler/B.kt"})
-        self.assertTrue(lint.in_scope("src/server/app/src/main/kotlin/prevue/daemon/Main.kt"))
-        self.assertFalse(lint.in_scope("src/server/app/src/test/kotlin/prevue/daemon/A.kt"))
+        self.assertTrue(lint.in_scope("src/server/app/src/main/kotlin/prevue/server/Main.kt"))
+        self.assertFalse(lint.in_scope("src/server/app/src/test/kotlin/prevue/server/A.kt"))
         self.assertFalse(lint.in_scope("src/server/daemon/src/main/kotlin/prevue/daemon/Main.kt"))
 
     def test_층_모듈의_본체도_범위다(self):

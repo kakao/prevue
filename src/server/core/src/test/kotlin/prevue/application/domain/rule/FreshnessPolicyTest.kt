@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class FreshnessPolicyTest {
-    @Test fun `Gradle 산출물보다 새롭고 이 데몬이 그 내용을 안 읽었을 때만 컴파일한다`() {
+    @Test fun `Gradle 산출물보다 새롭고 이 서버가 그 내용을 안 읽었을 때만 컴파일한다`() {
         assertTrue(FreshnessPolicy.compileOnOpen(mtime = 300, compiled = null, builtAt = 200))
         assertFalse(FreshnessPolicy.compileOnOpen(mtime = 100, compiled = null, builtAt = 200))
         assertFalse(FreshnessPolicy.compileOnOpen(mtime = 300, compiled = 300L, builtAt = 200))

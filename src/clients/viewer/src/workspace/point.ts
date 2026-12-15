@@ -2,7 +2,7 @@ import { fetchPreviewFiles, get, post } from '../runtime/api';
 import { applyReveal, cancelReveal, reveal, setCursor, trees } from '../runtime/board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
-import { daemonText, phrase } from '../runtime/strings';
+import { serverText, phrase } from '../runtime/strings';
 import { activeKey, findCard, type Message } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
 import { pointView, type CardModifier, type CardPreview, type CardRow, type PointCardData, type PointNode, type PointSay } from './view';
@@ -87,7 +87,7 @@ async function point(n: Hit, previewId: string, say: Say) {
   try {
     const r: PointReply = await post('/viewer/point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId }).then(r => r.json());
     if (g !== gen) return;
-    if (r.ref) copy(r.ref, say, r.file); else if (!r.needChoice) say(daemonText(r.message ?? null) || `${n.fileName}:${n.lineNumber}`);
+    if (r.ref) copy(r.ref, say, r.file); else if (!r.needChoice) say(serverText(r.message ?? null) || `${n.fileName}:${n.lineNumber}`);
   } catch (e) { if (g === gen) { const why = (e as Error).message; say(phrase('point.failed', { why })); flash(phrase('point.failed', { why })); } }
 }
 let gen = 0;
@@ -177,7 +177,7 @@ export async function jump(p: CardPreview) {
     .catch(e => ({ ok: false, message: phrase('open.failed', { why: (e as Error).message }) }));
   if (r.ok) return;
   cancelReveal();
-  flash(daemonText(r.message ?? null) || phrase('open.cannot'));
+  flash(serverText(r.message ?? null) || phrase('open.cannot'));
 }
 
 export function clearPick() {

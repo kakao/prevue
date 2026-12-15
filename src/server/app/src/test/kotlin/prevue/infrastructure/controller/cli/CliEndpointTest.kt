@@ -13,8 +13,8 @@ import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.ViewNode
-import prevue.daemon.fake.Fixture
-import prevue.daemon.fake.awaitBoardFilled
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CliEndpointTest {

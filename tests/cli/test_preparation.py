@@ -26,7 +26,7 @@ class Request(unittest.TestCase):
         self.assertEqual(preparation.target_file("warmup", ["--module", ":ui", "--project", "/repo", "--show"]), "")
 
     def test_handoff_keeps_request_identity_and_checks_the_checkout(self):
-        state = {"phase": "environment", "daemon": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a b/File.kt", "started": 100,
+        state = {"phase": "environment", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a b/File.kt", "started": 100,
                  "status": "http://127.0.0.1:54321/preparation/" + "a" * 32}
         with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             query = parse_qs(urlsplit(preparation.handoff(state)).query)
@@ -74,7 +74,6 @@ else:
 ''')
         cli.chmod(0o755)
         self.addCleanup(self.stop_servers)
-        # 기본 포트(8791)에 뷰어가 붙은 실제 데몬이 있으면 run 이 다시 붙기를 8초 기다려 시한을 넘는다 — 아무도 듣지 않는 포트를 넘긴다.
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = str(probe.getsockname()[1])
@@ -249,7 +248,7 @@ class Reattach(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.home)
         patch = mock.patch.dict(os.environ, {"PREVUE_HOME": self.home})
         patch.start(); self.addCleanup(patch.stop)
-        self.marker = Path(self.home) / "daemons" / "reattach-8828"
+        self.marker = Path(self.home) / "servers" / "reattach-8828"
         self.marker.parent.mkdir()
 
     def test_start_takes_the_fresh_mark_once(self):
@@ -263,13 +262,13 @@ class Reattach(unittest.TestCase):
         self.marker.write_text(str(time.time() - 121))
         self.assertFalse(preparation.reattaching("start", "8828"))
 
-    def test_warmup_asks_the_running_daemon_for_viewers(self):
+    def test_warmup_asks_the_running_server_for_viewers(self):
         for viewers, expected in ((2, True), (0, False)):
             with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": viewers}))):
                 self.assertEqual(preparation.reattaching("warmup", "8828"), expected)
         self.assertFalse(preparation.reattaching("warmup", "1"))
 
-    def test_reattach_is_confirmed_by_the_new_daemon_viewers(self):
+    def test_reattach_is_confirmed_by_the_new_server_viewers(self):
         with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": 1}))):
             self.assertTrue(preparation.reattached("http://127.0.0.1:8828/"))
         with mock.patch.object(preparation, "urlopen", side_effect=lambda *a, **k: io.StringIO(json.dumps({"viewers": 0}))):

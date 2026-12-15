@@ -10,7 +10,7 @@ import unittest
 
 from test_lang import CliCase
 from test_plan import P, installed_path
-from test_seat import DaemonSeat, SlowDaemon
+from test_seat import ServerSeat, SlowServer
 import prevue_background as B
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,7 +52,7 @@ class Golden:
         self.assertEqual(out.get("exitCode"), code, scenario)
 
 
-class ContractDaemon(SlowDaemon):
+class ContractServer(SlowServer):
     replies = {}
     bodies = []
 
@@ -74,11 +74,11 @@ class ContractDaemon(SlowDaemon):
         self.wfile.write(data)
 
 
-class DaemonGolden(Golden, DaemonSeat):
-    handler = ContractDaemon
+class ServerGolden(Golden, ServerSeat):
+    handler = ContractServer
 
     def setUp(self):
-        ContractDaemon.replies, ContractDaemon.bodies = {}, []
+        ContractServer.replies, ContractServer.bodies = {}, []
         super().setUp()
 
     def run_cli(self, *args):
@@ -89,7 +89,7 @@ class DaemonGolden(Golden, DaemonSeat):
         return json.loads(p.stdout), p.returncode
 
     def scenario(self, name, replies, *args):
-        ContractDaemon.replies = {path: contract(c) for path, c in replies.items()}
+        ContractServer.replies = {path: contract(c) for path, c in replies.items()}
         out, code = self.run_cli(*args)
         self.check(name, out, code)
         return out
@@ -103,7 +103,7 @@ class DaemonGolden(Golden, DaemonSeat):
     def test_show_는_보드를_다_그린_wait_모양이고_한도를_넘긴다(self):
         out = self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file, "--timeout", "7")
         self.assertEqual(out["outcome"], "BoardDone")
-        self.assertIn(("/wait", 7000), [(p, b.get("timeoutMs")) for p, b in ContractDaemon.bodies])
+        self.assertIn(("/wait", 7000), [(p, b.get("timeoutMs")) for p, b in ContractServer.bodies])
         self.assertNotIn("thumb", out["cards"][0])
         self.assertNotIn("tree", out["cards"][0])
         self.assertIn("changed", out["cards"][0])
@@ -111,14 +111,14 @@ class DaemonGolden(Golden, DaemonSeat):
     def test_detail_를_주면_show_와_wait_가_썸네일과_트리_경로를_싣는다(self):
         for args in (("show", self.file, "--detail"), ("wait", self.file, "--detail")):
             with self.subTest(args[0]):
-                ContractDaemon.replies = {path: contract(c) for path, c in (("/show", "show.file"), ("/wait", "wait"))}
+                ContractServer.replies = {path: contract(c) for path, c in (("/show", "show.file"), ("/wait", "wait"))}
                 out, code = self.run_cli(*args)
                 self.assertEqual(code, 0)
                 self.assertLessEqual({"image", "thumb", "tree", "changed"}, set(out["cards"][0]))
 
     def test_show_의_기본_한도는_30초다(self):
         self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file)
-        self.assertIn(("/wait", 30000), [(p, b.get("timeoutMs")) for p, b in ContractDaemon.bodies])
+        self.assertIn(("/wait", 30000), [(p, b.get("timeoutMs")) for p, b in ContractServer.bodies])
 
     def test_reload_render_card(self):
         for name, path, c, args in (("reload-done", "/reload", "reload", ("reload", self.file)),
@@ -168,7 +168,7 @@ class PrepareGolden(Golden, CliCase):
         self.running("warmup")
         out, code = self.run_cli("doctor", self.file)
         self.check("doctor-preparing", out, code)
-        self.assertEqual(out["missing"], ["preparing", "daemon"])
+        self.assertEqual(out["missing"], ["preparing", "server"])
         out, code = self.run_cli("show", self.file, "--timeout", "1")
         self.check("show-preparing", out, code)
         self.assertEqual(out["outcome"], "Preparing")

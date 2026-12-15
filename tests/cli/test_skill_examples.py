@@ -48,7 +48,7 @@ class SkillExamples(Case):
                 named = ex["nextCall"]["arguments"]["file"] if "nextCall" in ex else ex["next"].split()[2]
                 out, f = self.doctor_response(os.path.basename(named))
                 self.assertLessEqual(set(ex), set(out), "CLI 가 내지 않는 키: %s" % sorted(set(ex) - set(out)))
-                for k in ("ok", "missing", "variantChosenBy", "toolchain", "daemon", "classpath", "resourcesFrom", "ask"):
+                for k in ("ok", "missing", "variantChosenBy", "toolchain", "server", "classpath", "resourcesFrom", "ask"):
                     if k in ex:
                         self.assertEqual(ex[k], out[k], k)
                 # 경로는 예시가 줄여 적는다 — 명령과 인자의 모양만 견준다
