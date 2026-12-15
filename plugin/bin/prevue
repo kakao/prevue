@@ -257,6 +257,7 @@ baked() {
   ( . "$ENV_FILE" 2>/dev/null && [ -d "${PREVUE_LAYOUTLIB:-}" ] && [ -d "${PREVUE_COMPILER:-}" ] && [ -d "${PREVUE_LIB:-}" ] )
 }
 
+# warmup 이 Gradle 을 부를 JDK — 모듈의 최신 산출물을 구운 데몬(로그, 내려간 것도) → Prevue 가 지난번에 쓴 JDK → gradle_jdk_of 순(cli/jdk_rule.py).
 # 누가 빌드했는지(AS·터미널·Prevue)는 따지지 않는다 — 가장 최신 산출물을 재사용하는 JDK 가 답이다(이슈 #4).
 # ps 는 떠 있는지를 출처 문구에 적는 데만 쓴다. LC_ALL=C — 한국어 로캘에서는 lstart 가 "2026년 9월 28일 월요일 …"로 찍혀 못 읽는다(실측).
 gradle_version_of() {  # <repo>
@@ -879,6 +880,7 @@ case "$cmd" in
       fi
     fi
 
+    # 이 JDK 로 구웠다 — 개발자의 데몬이 없을 때 다음 warmup 이 같은 JDK 로 제 산출물과 데몬을 재사용한다.
     [ -n "$GRADLE_JDK" ] && mkdir -p "${RUNS%/*}" && printf '%s\n' "$GRADLE_JDK" > "${RUNS%/*}/gradle-jdk"
 
     FINISH="$(any_repo_servers "$(repo_key "$ROOTDIR")" | python3 "$PLAN_PY" warmup-finish "$ROOTDIR" "$STAMP_SINCE_MS" "$MODULE" "$VARIANT" "$ROOT" \

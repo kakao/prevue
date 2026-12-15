@@ -57,7 +57,7 @@ class Comments(unittest.TestCase):
         out = "D\tsrc/main/kotlin/a/Moved.kt\nA\tsrc/server/app/src/main/kotlin/a/Moved.kt\nD\tfixtures/x/Moved2.kt\nA\tsrc/server/app/src/main/kotlin/b/Moved2.kt\n"
         self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/a/Moved.kt": "src/main/kotlin/a/Moved.kt"})
 
-    def test_server_으로_옮기며_고친_파일은_옛_자리와_짝짓는다(self):
+    def test_server_로_옮기며_고친_파일은_옛_자리와_짝짓는다(self):
         out = "D\tplugin/src/main/kotlin/a/Moved.kt\nA\tsrc/server/app/src/main/kotlin/a/Moved.kt\n"
         self.assertEqual(lint.renames(out), {"src/server/app/src/main/kotlin/a/Moved.kt": "plugin/src/main/kotlin/a/Moved.kt"})
 

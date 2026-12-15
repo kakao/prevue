@@ -1073,7 +1073,7 @@ def combine_provider(repo, module, variant, by, resfrom):
 
 def warmup_target(repo, module, variant, resfrom, plan_text, gradle_jdk):
     """warmup 이 Gradle 을 부르기 전에 정할 것 — (변형, 근거, JDK, JDK 출처, 함께 뜰 제공자 변형, 대신 뜰 앱, 그 변형).
-    변형을 못 찍었으면 None. 변형을 받지 않았으면 plan 응답(plan_text)에서 변형과 JDK 를 읽는다 — JDK 를 다시 고르면 서버 로그를
+    변형을 못 찍었으면 None. 변형을 받지 않았으면 plan 응답(plan_text)에서 변형과 JDK 를 읽는다 — JDK 를 다시 고르면 데몬 로그를
     한 번 더 훑는다. 받았으면 셸이 고른 gradle_jdk("<경로>\\t<출처>")를 쓴다.
     새 모양 KMP 모듈(변형 androidMain)은 자기 덤프가 없다 — 담은 앱을 이미 알면 모듈은 뜨지 않고 그 앱만 뜬다. 안다는 것은 plan 이
     고른 host(덤프가 이 모듈을 담는다)이거나, 받은 · plan 이 고른 리소스 제공자의 지난 덤프가 이 모듈을 담는 것이다. 리소스 APK 가
@@ -1105,6 +1105,7 @@ def warmup_target(repo, module, variant, resfrom, plan_text, gradle_jdk):
 
 
 # 단계 — (이름, 앞 시각, 뒤 시각). 시각은 init 스크립트가 남긴 것이고 start · end 는 CLI 의 벽시계다.
+# startup 은 gradlew 래퍼 · 데몬 기동/접속, finish 는 덤프를 쓴 뒤 빌드가 끝나 셸로 돌아오기까지다.
 GRADLE_PHASES = [("startup", "start", "initAt"), ("settings", "initAt", "settingsAt"), ("configure", "settingsAt", "configuredAt"),
                  ("graph", "configuredAt", "graphAt"), ("execute", "graphAt", "dumpedAt"), ("finish", "dumpedAt", "end")]
 GRADLE_TASKS = ["graphTasks", "ran", "upToDate", "fromCache", "noSource", "skipped"]

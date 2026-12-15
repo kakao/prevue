@@ -40,7 +40,7 @@ object Sources {
     fun server(): Map<String, String> = keyed(under(kotlinRoots, "kt"), PACKAGES)
 
     fun keyed(files: Map<String, String>, packages: List<String>): Map<String, String> {
-        check("server" !in packages) { "층 패키지 prevue.server 이 조립 :server 과 겹친다 — 키로 층과 조립을 가르지 못한다" }
+        check("server" !in packages) { "층 패키지 prevue.server 가 조립 :server 와 겹친다 — 키로 층과 조립을 가르지 못한다" }
         val assembly = files.filterKeys { it.startsWith(ASSEMBLY) }.mapKeys { it.key.removePrefix(ASSEMBLY) }
         val clash = assembly.keys.filter { key -> packages.any { key.startsWith("$it/") } }.map { ASSEMBLY + it }
         check(clash.isEmpty()) { "조립 :server 에 층 패키지와 같은 이름의 하위 패키지가 있다 — 키가 층 파일과 섞여 조립 판정에서 빠진다: $clash" }

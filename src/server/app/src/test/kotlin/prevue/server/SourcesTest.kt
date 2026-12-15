@@ -51,7 +51,7 @@ class SourcesTest {
         assertThrows<IllegalStateException> { Sources.keyed(mapOf("other/O.kt" to ""), packages) }
     }
 
-    @Test fun `층 패키지 이름이 server 이면 멈춘다`() {
+    @Test fun `층 패키지 이름이 server 면 멈춘다`() {
         assertThrows<IllegalStateException> { Sources.keyed(mapOf("prevue/server/Main.kt" to ""), listOf("server")) }
     }
 
