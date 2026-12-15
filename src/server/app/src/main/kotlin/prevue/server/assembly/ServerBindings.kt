@@ -1,6 +1,5 @@
 package prevue.server
 
-import java.io.File
 import prevue.application.domain.model.WatchRoot
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer

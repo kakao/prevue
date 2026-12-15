@@ -37,7 +37,10 @@ class LiteralPatches(private val monotonic: MonotonicClock, private val engine: 
         patchAll(plans)?.let { return it }
         for ((path, plan) in plans) known[path] = Known(texts.getValue(path)!!, known.getValue(path).owner, plan.sites, epoch)
         val n = plans.values.sumOf { it.values.size }
-        return Outcome.Patched(CompileResult(true, CompileResult.LITERALS, "리터럴 ${n}개를 컴파일 없이 바꿨다", monotonic.elapsedMs(t), texts.keys.map { it.location }, sourceIds = texts.keys.toList()))
+        return Outcome.Patched(CompileResult(
+            true, CompileResult.LITERALS, "리터럴 ${n}개를 컴파일 없이 바꿨다", monotonic.elapsedMs(t),
+            texts.keys.map { it.location }, sourceIds = texts.keys.toList(),
+        ))
     }
 
     private fun plan(texts: Map<SourceId, String?>, plans: MutableMap<SourceId, LiteralPolicy.Plan.Patch>): Outcome.Compile? {

@@ -75,7 +75,8 @@ class HotReload(
         if (code.isNotEmpty()) return compileAndRender(p, code, save.texts, save)
         if (values != null) return render(p, values, emptyList(), save.valuesSeen, save, repair = false)
         save.ed.markCompiled(save.valuesSeen)
-        return ReloadResult.NeedsGradleBuild(files.map { it.location }, StaleReasons.expectActual(ws.nowInstant(), files.map { it.location }).what, ws.now.stale)
+        val paths = files.map { it.location }
+        return ReloadResult.NeedsGradleBuild(paths, StaleReasons.expectActual(ws.nowInstant(), paths).what, ws.now.stale)
     }
 
     private fun nothingShown(ed: WorkspaceEditor, valuesSeen: Map<WatchedId, Long>): ReloadResult {
@@ -171,7 +172,9 @@ class HotReload(
         return shown?.let(ReloadResult::Rendered) ?: ReloadResult.NothingShown
     }
 
-    private suspend fun render(p: PreviewSpec, c: CompileResult?, files: List<SourceId>, seen: Map<WatchedId, Long>, save: Save, repair: Boolean): ReloadResult {
+    private suspend fun render(
+        p: PreviewSpec, c: CompileResult?, files: List<SourceId>, seen: Map<WatchedId, Long>, save: Save, repair: Boolean,
+    ): ReloadResult {
         val ed = save.ed
         ed.updateBoard { it.advance() }
         ed.markHiddenTabsStale()

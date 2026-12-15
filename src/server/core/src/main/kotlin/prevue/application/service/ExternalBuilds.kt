@@ -43,7 +43,10 @@ class ExternalBuilds(
         when (val plan = ExternalPolicy.plan(change, done, p != null, rebuilt)) {
             Plan.Noted -> ExternalResult.Noted(ws.now.stale)
             Plan.NoPreview -> ExternalResult.NoPreview
-            Plan.OutputsGone -> { ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(ws.nowInstant(), change.built.map { it.location })); ExternalResult.OutputsGone }
+            Plan.OutputsGone -> {
+                ed.markStale(StaleReasons.BUILD, StaleReasons.outputsGone(ws.nowInstant(), change.built.map { it.location }))
+                ExternalResult.OutputsGone
+            }
             Plan.BuildPending -> {
                 ed.markStale(StaleReasons.BUILD, StaleReasons.buildPending(ws.nowInstant(), change.built.map { it.location }, own))
                 ExternalResult.BuildPending
@@ -70,7 +73,9 @@ class ExternalBuilds(
         val r = live.show(ed, preview, "gradle", LiveShot.Draw(deferMissing = true, newRound = true))
         if (r.shot.out.failure == FailureKind.NOT_FOUND)
             return pending(ed, change, preview, r.shot.out.message ?: Verbatim(""))
-        ed.markStale(StaleReasons.BUILD, if (r.ok) null else StaleReasons.redrawFailed(ws.nowInstant(), change.built.map { it.location }, change.own.isNotEmpty()))
+        val failure = if (r.ok) null else
+            StaleReasons.redrawFailed(ws.nowInstant(), change.built.map { it.location }, change.own.isNotEmpty())
+        ed.markStale(StaleReasons.BUILD, failure)
         if (r.ok) ed.markStale(StaleReasons.EXPECT_ACTUAL, null)
         val out = r.copy(stale = ws.now.stale)
         ed.update { it.copy(lastResult = out) }

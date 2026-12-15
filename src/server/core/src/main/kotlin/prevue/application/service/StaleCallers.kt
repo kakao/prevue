@@ -32,7 +32,10 @@ class StaleCallers(
     private val sources: SourceFileRepository,
 ) {
     suspend fun compileAll(files: List<SourceId>, before: Map<SourceId, String?> = literals.read(files)): CompileResult {
-        val (passed, failed) = CompileOrder.run(CompileOrder.groups(ws.graph, files.map(sources::source)), CompileResult::ok) { m, fs -> compiler.compileSources(m, fs) }
+        val groups = CompileOrder.groups(ws.graph, files.map(sources::source))
+        val (passed, failed) = CompileOrder.run(groups, CompileResult::ok) { module, sources ->
+            compiler.compileSources(module, sources)
+        }
         val all = passed + failed
         val hint = failed.firstNotNullOfOrNull(CompileOrder::hint)
         val c = if (all.size == 1) all[0].copy(hint = hint) else CompileResult(failed.isEmpty(), failed.firstOrNull()?.exitCode ?: "OK",
