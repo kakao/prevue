@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.MethodOrderer
 import org.junit.jupiter.api.Order
@@ -24,6 +25,7 @@ import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine
+import prevue.infrastructure.render.RenderVerdict
 import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 import prevue.infrastructure.watch.PollingSourceWatcher
@@ -140,6 +142,31 @@ class BlankRenderIntegrationTest {
         assertTrue("NoSuchMethodError" in shared.message!!.text, seen(shared))
     }
 
+    @Test @Order(6) fun `Compose 노드가 없는 정상 빈 화면 프리뷰는 공유 로더에서도 새 로더에서도 경고만 남긴 성공이다`() {
+        stub.writeText(EMPTY)
+        val waitResult = runBlocking { uc.status.awaitRender(listOf(stub), 60_000) }
+        runBlocking { engine.awaitWrites() }
+        val spec = ws.now.board!!.focusCard.spec.copy(
+            fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview",
+            previewId = "BlankStubPreview",
+            params = mapOf("showBackground" to "true", "widthDp" to "360", "heightDp" to "780"),
+            file = stub,
+        )
+        val shared = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
+        val own = runBlocking { engine.written(engine.show(spec, ownLoader = true)) }
+        val seen = { output: prevue.application.domain.model.RenderOutput ->
+            "ok=${output.ok} failure=${output.failure} freshLoader=${output.freshLoader} warnings=${output.warnings} message=${output.message?.text}"
+        }
+        assertTrue(!shared.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(shared)}")
+        for ((label, output) in listOf("공유 로더" to shared, "새 로더" to own)) {
+            assertTrue(output.ok, "$label · ${seen(output)} · wait=$waitResult")
+            assertNull(output.failure, "$label · ${seen(output)} · wait=$waitResult")
+            assertEquals(listOf(RenderVerdict.EMPTY_TREE_WARNING), output.warnings, "$label · ${seen(output)} · wait=$waitResult")
+            val tree = Json.parse(output.tree!!.readText()) as Map<*, *>
+            assertTrue((tree["composeViewInfo"] as List<*>).isEmpty(), "$label · composeViewInfo=${tree["composeViewInfo"]} · ${seen(output)}")
+        }
+    }
+
     companion object {
         @JvmStatic fun available() = PearlFixture.available()
 
@@ -172,6 +199,26 @@ class BlankRenderIntegrationTest {
         """.trimIndent()
 
         internal val THROWING = FILLED.replace("    Column(modifier) {", "    throw NoSuchMethodError(\"'void com.example.pearl.feature.pearl.Gone.call()'\")\n    Column(modifier) {")
+
+        internal val EMPTY = """
+            package com.example.pearl.feature.pearl
+
+            import androidx.compose.animation.AnimatedVisibility
+            import androidx.compose.foundation.layout.Box
+            import androidx.compose.foundation.layout.size
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.tooling.preview.Preview
+            import androidx.compose.ui.unit.dp
+
+            @Preview(showBackground = true, widthDp = 360, heightDp = 780)
+            @Composable
+            fun BlankStubPreview() {
+                AnimatedVisibility(false) {
+                    Box(Modifier.size(120.dp))
+                }
+            }
+        """.trimIndent()
     }
 }
 
