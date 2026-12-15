@@ -136,8 +136,6 @@ try {
   const btnJump = end > 0 ? Math.max(Math.abs(frames[end - 1].rigBtn.x - frames[end].uaBtn.x), Math.abs(frames[end - 1].rigBtn.y - frames[end].uaBtn.y)) : null;
   check(btnJump !== null && btnJump < 1, "Duo 접기가 끝날 때 옆 단추가 제자리", { jump: btnJump?.toFixed(2) });
 
-  await post("/viewer/resize", { size: "original" });
-  await untilOperable(until, `!__store.st.focus.size`);
   await record();
   await post("/viewer/resize", { size: "320x640" });
   await untilOperable(until, `__store.st.focus.size?.key==='320x640'`);
