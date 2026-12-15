@@ -6,6 +6,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
@@ -189,6 +190,12 @@ class ContractTest {
         runBlocking { viewer.drain() }
         ws.awaitBoardFilled()
         check("viewer.open.current", post("/viewer/open", mapOf("file" to other.path, "fn" to "Other1")))
+        runBlocking { viewer.drain() }
+        val tabKeys = ws.now.tabs.map { it.key }
+        val alias = Files.createSymbolicLink(File(fx.root, "Alias.kt").toPath(), other.toPath())
+        check("viewer.open.current", post("/viewer/open", mapOf("file" to alias.toString(), "fn" to "Other1")))
+        runBlocking { viewer.drain() }
+        if (ws.now.tabs.map { it.key } != tabKeys) misses += "viewer.open: 같은 소스의 링크가 새 탭을 열었다"
         check("viewer.open.fn", post("/viewer/open", mapOf("file" to f, "fn" to "Card1")))
         runBlocking { viewer.drain() }
         ws.awaitBoardFilled()

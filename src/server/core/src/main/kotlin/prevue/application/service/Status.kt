@@ -91,6 +91,8 @@ class Status @Inject internal constructor(
 
     fun source(path: String): SourceFile = sourceFiles.source(sourceFiles.identify(path))
 
+    fun findSource(path: String): SourceFile? = sourceFiles.find(path)?.let(sourceFiles::source)
+
     fun observe(): Flow<WorkspaceEvent> = ws.events
 
     fun observeChanges(): Flow<Unit> = ws.state.drop(1).map { }

@@ -21,8 +21,7 @@ internal class BrowserTabs(
 
     fun open(path: String, function: String?): OpenResult {
         val f = File(path)
-        if (!f.isFile) return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
-        val source = status.source(path)
+        val source = status.findSource(path) ?: return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
         if (!source.hosted) return OpenResult.OtherApp("prevue show ${shellQuote(f.absolutePath)}")
         val specs = status.listPreviews(source.id)
         if (specs.isEmpty()) return OpenResult.NoPreview(phrase("open.noPreview", "file" to f.name))
