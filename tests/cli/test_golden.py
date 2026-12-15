@@ -8,10 +8,11 @@ import sys
 import time
 import unittest
 
+from cli_source import CLI
 from test_lang import CliCase
 from test_plan import P, installed_path
 from test_seat import ServerSeat, SlowServer
-import prevue_background as B
+from launcher import prevue_background as B
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugin"
@@ -85,7 +86,7 @@ class ServerGolden(Golden, ServerSeat):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PATH=installed_path())
         for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP", "PREVUE_DETAIL"):
             env.pop(name, None)
-        p = subprocess.run([str(PLUGIN / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
+        p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
         return json.loads(p.stdout), p.returncode
 
     def scenario(self, name, replies, *args):
@@ -186,7 +187,7 @@ class PrepareGolden(Golden, CliCase):
     def test_모듈을_못_정하면_고를_칸을_비운다(self):
         self.r = self.repo(":app", ":wear")
         os.chmod(os.path.join(self.r.root, "gradlew"), 0o755)
-        p = subprocess.run([str(PLUGIN / "bin/prevue"), "warmup"], capture_output=True, text=True, cwd=self.r.root,
+        p = subprocess.run([str(CLI), "warmup"], capture_output=True, text=True, cwd=self.r.root,
                            env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=self.jdk,
                                     ANDROID_HOME=self.sdk, PATH=installed_path()))
         out = json.loads(p.stdout)

@@ -16,8 +16,8 @@ class EvalResponses(Case):
         (self.plugin / "bin").mkdir(parents=True)
         self.cli = self.plugin / "bin/prevue"
         shutil.copy(ROOT / "tests/evals/prevue", self.cli)
-        shutil.copytree(ROOT / "plugin/cli/help", self.plugin / "cli/help")
-        shutil.copy(ROOT / "plugin/cli/prevue_envelope.py", self.plugin / "cli/prevue_envelope.py")
+        shutil.copytree(ROOT / "src/clients/cli/help", self.plugin / "cli/help")
+        shutil.copy(ROOT / "src/clients/cli/prevue_envelope.py", self.plugin / "cli/prevue_envelope.py")
 
     def invoke(self, scenario, command, file, *args):
         result = subprocess.run(

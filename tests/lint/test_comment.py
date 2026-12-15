@@ -105,6 +105,9 @@ class Scope(unittest.TestCase):
         self.assertTrue(lint.script_file("plugin/bin/prevue"))
         self.assertTrue(lint.script_file("plugin/cli/prevue_plan.py"))
         self.assertFalse(lint.script_file("plugin/cli/help/wait.txt"))
+        self.assertTrue(lint.script_file("src/clients/cli/bin/prevue"))
+        self.assertTrue(lint.script_file("src/launcher/prevue_plan.py"))
+        self.assertFalse(lint.script_file("src/clients/cli/help/wait.txt"))
 
 
 class Touched(unittest.TestCase):

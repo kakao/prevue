@@ -16,13 +16,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import prevue_plan as P  # noqa: E402
+from cli_source import CLI, SRC
+from launcher import prevue_plan as P  # noqa: E402
 from test_plan import Repo, fake_jdk, search_path  # noqa: E402
-import jdk_rule  # noqa: E402
+from launcher.locations import ROOT
+from launcher import jdk_rule  # noqa: E402
 
-PREVUE = os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "bin", "prevue")
-PLAN_PY = os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli", "prevue_plan.py")
+PREVUE = str(CLI)
+PLAN_PY = str(SRC / "launcher/prevue_plan.py")
 
 # 가짜 gradlew — 부를 때마다 대상(-Dprevue.project.N · variant.N · out.N)을 한 줄 적고, 대상마다 덤프를, -Dprevue.timing 에 단계 시각을 쓴다.
 # FAKE_FAIL_BOTH 가 있으면 대상이 둘인 부름은 실패한다(합친 호출이 실패하는 경우). FAKE_NO_CLASSPATH 면 덤프에 classPath 가 없다
@@ -169,10 +170,10 @@ class Warmup(unittest.TestCase):
 
     def test_이_모듈을_그리는_내_서버는_내린다(self):
         r = self.repo()
-        mine, got = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
+        mine, got = self.server(r, ":core:ui", str(ROOT))
         other, got_other = self.server(r, ":core:ui", "/somewhere/else")
-        _, got_app = self.server(r, ":app", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
-        _, got_variant = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")), variant="release")
+        _, got_app = self.server(r, ":app", str(ROOT))
+        _, got_variant = self.server(r, ":core:ui", str(ROOT), variant="release")
         rc, out = self.warmup(r, "--resources-from", ":app")
         self.assertEqual(rc, 0, out)
         self.assertEqual((out["stoppedServers"], got), ([mine], ["/shutdown"]))
@@ -188,7 +189,7 @@ class Warmup(unittest.TestCase):
 
     def test_응답을_못_만들어도_옛_덤프를_쥔_내_서버는_내린다(self):
         r = self.repo()
-        _, got = self.server(r, ":core:ui", os.path.realpath(os.path.join(os.path.dirname(PREVUE), "..")))
+        _, got = self.server(r, ":core:ui", str(ROOT))
         rc, out = self.warmup(r, "--resources-from", ":app", no_classpath=True)
         self.assertEqual((rc, got), (1, ["/shutdown"]), out)
 

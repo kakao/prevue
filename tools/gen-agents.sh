@@ -1,6 +1,6 @@
 #!/bin/sh
 # 원본 한 벌에서 에이전트별 생성물을 만든다. 원본은 셋이다.
-#   skills-src/      → plugin/skills/claude/ · plugin/skills/codex/ · plugin/skills/agy/   제품 — 플러그인에 실려 Prevue 사용자에게 간다
+#   skills-src/      → 릴리즈에서 굽는 skills/claude/ · skills/codex/ · skills/agy/   제품 — 플러그인에 실려 Prevue 사용자에게 간다
 #   dev-skills-src/  → .claude/skills/ · .agents/skills/ · .agent/skills/   이 저장소를 개발할 때만 쓴다(implement · release)
 #   AGENTS.md        → CLAUDE.md                          세션 규칙 — Codex 는 원본을, Claude Code 는 생성물을 읽는다
 # 손으로 여러 벌을 고치면 공통 내용이 조용히 어긋난다. 원본은 여기 하나고, 나머지는 생성물이다.
@@ -46,18 +46,14 @@ gen() {  # gen <claude|codex|agy> <원본> <출력>
     }' "$2" > "$3"
 }
 
-# out_dir <원본> <claude|codex|agy>
 out_dir() {
-  case "$1:$2" in
-    skills-src:claude) echo plugin/skills/claude ;;
-    skills-src:codex) echo plugin/skills/codex ;;
-    skills-src:agy) echo plugin/skills/agy ;;
-    dev-skills-src:claude) echo .claude/skills ;;
-    dev-skills-src:codex) echo .agents/skills ;;
-    dev-skills-src:agy) echo .agent/skills ;;
+  case "$2" in
+    claude) echo .claude/skills ;;
+    codex) echo .agents/skills ;;
+    agy) echo .agent/skills ;;
   esac
 }
-SRCS="skills-src dev-skills-src"
+SRCS="dev-skills-src"
 AGENTS="claude codex agy"
 
 # docs <디렉터리> — 그 아래 스킬 폴더들의 .md 를 상대 경로로. 바로 아래의 .md(review.md 같은 규약 문서)는 스킬이 아니다.
@@ -88,26 +84,32 @@ if [ "${1:-}" = "--check" ]; then
   done
   gen claude AGENTS.md "$T/CLAUDE.md"
   [ -f CLAUDE.md ] && [ "$(cksum < "$T/CLAUDE.md")" = "$(cksum < CLAUDE.md)" ] || { echo "CLAUDE.md 가 AGENTS.md 에서 만든 것과 다르다"; DIFF=1; }
-  # Claude Code 는 plugin/skills/<이름>/SKILL.md 를 매니페스트와 무관하게 읽는다 — 그 자리에 스킬이 있으면 에이전트별 생성물 옆에 한 번 더 실린다.
-  for O in plugin/skills/*/SKILL.md; do
-    [ -f "$O" ] || continue
-    echo "$O 는 Claude Code 가 늘 읽는 자리다 — 생성물은 plugin/skills/<에이전트>/ 아래에만 둔다"; DIFF=1
-  done
   [ "$DIFF" = 0 ] && { echo "에이전트별 스킬과 CLAUDE.md 가 원본과 맞다"; exit 0; }
   echo "skills-src/ · dev-skills-src/ · AGENTS.md 를 고치고 tools/gen-agents.sh 를 돌린다 — 생성물을 손으로 고치지 않는다"; exit 1
 fi
 
-for R in $SRCS; do
-  for A in $AGENTS; do
-    D="$(out_dir "$R" "$A")"
-    for F in $(docs "$R"); do
-      mkdir -p "$(dirname "$D/$F")"
-      gen "$A" "$R/$F" "$D/$F"
-    done
-    for F in $(docs "$D"); do
-      [ -f "$R/$F" ] || rm "$D/$F"
-    done
+generate() {
+  R="$1"
+  A="$2"
+  D="$3"
+  for F in $(docs "$R"); do
+    mkdir -p "$(dirname "$D/$F")"
+    gen "$A" "$R/$F" "$D/$F"
   done
+  for F in $(docs "$D"); do
+    [ -f "$R/$F" ] || rm "$D/$F"
+  done
+}
+
+if [ "${1:-}" = "--product" ]; then
+  for AGENT in $AGENTS; do
+    generate skills-src "$AGENT" "$2/$AGENT"
+  done
+  exit 0
+fi
+
+for AGENT in $AGENTS; do
+  generate dev-skills-src "$AGENT" "$(out_dir dev-skills-src "$AGENT")"
 done
 gen claude AGENTS.md CLAUDE.md
-echo "plugin/skills/claude/ · plugin/skills/codex/ · plugin/skills/agy/ · .claude/skills/ · .agents/skills/ · .agent/skills/ · CLAUDE.md 를 만들었다"
+echo ".claude/skills/ · .agents/skills/ · .agent/skills/ · CLAUDE.md 를 만들었다"

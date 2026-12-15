@@ -1,0 +1,21 @@
+from pathlib import Path
+import runpy
+import shutil
+import sys
+
+REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src"
+CLI = SRC / "clients/cli/bin/prevue"
+sys.path.insert(0, str(SRC))
+
+
+def copy_client(output):
+    runpy.run_path(str(REPO / "tools/bake-client.py"))["copy_client"](REPO, Path(output))
+
+
+def copy_checkout(root):
+    for folder in ("clients/cli", "clients/sdk", "clients/mcp", "launcher"):
+        shutil.copytree(SRC / folder, Path(root) / "src" / folder,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+    (Path(root) / "src/server").mkdir(exist_ok=True)
+    return str(Path(root) / "src/clients/cli/bin/prevue")

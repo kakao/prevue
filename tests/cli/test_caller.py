@@ -11,11 +11,12 @@ import sys
 import unittest
 from unittest import mock
 
+from cli_source import CLI, SRC
 from test_plan import P, installed_path, search_path
 import test_lang
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
-SELF = os.path.realpath(ROOT / "bin" / "prevue")
+SELF = os.path.realpath(CLI)
 
 
 class Runnable(unittest.TestCase):
@@ -54,7 +55,7 @@ class Reread(unittest.TestCase):
         status = {"module": ":app", "stale": {"resources": ["strings.xml"]}}
         env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX")}
         env.update(PATH=search_path(), PREVUE_LANG="")
-        p = subprocess.run([sys.executable, str(ROOT / "cli" / "prevue_plan.py"), "doctor", json.dumps(plan), "0", "true",
+        p = subprocess.run([sys.executable, str(SRC / "launcher/prevue_plan.py"), "doctor", json.dumps(plan), "0", "true",
                             "http://127.0.0.1:1/", f, json.dumps(status), "false", "", "false", "", "", "", ""],
                            capture_output=True, text=True, env=env)
         out = json.loads(p.stdout)

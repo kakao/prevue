@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import toolchain_libs as T  # noqa: E402
+from cli_source import SRC as _SRC
+from launcher import toolchain_libs as T  # noqa: E402
 
 
 class Copies(unittest.TestCase):

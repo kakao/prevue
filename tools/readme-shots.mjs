@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { openChrome } from "../tests/viewer/browser.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PREVUE = join(ROOT, "plugin/bin/prevue");
+const PREVUE = join(ROOT, "src/clients/cli/bin/prevue");
 const OUT = join(ROOT, "assets");
 const FAVICON = `data:image/svg+xml;base64,${readFileSync(join(ROOT, "assets/icon.svg")).toString("base64")}`;
 const SCALE = 2;   // 1x 는 레티나에서 글자가 뭉개진다

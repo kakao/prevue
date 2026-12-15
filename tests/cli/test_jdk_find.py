@@ -5,8 +5,8 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import jdk_find  # noqa: E402
+from cli_source import SRC as _SRC
+from launcher import jdk_find  # noqa: E402
 
 from test_plan import fake_jdk  # noqa: E402
 

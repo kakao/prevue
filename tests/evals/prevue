@@ -181,7 +181,9 @@ print(json.dumps({"ok": True, "outcome": "BoardDone", "file": f, "gen": 2, "comp
 PY
 }
 loop_board() {
-  loop_cards "$@" | python3 "$(dirname "$HERE")/cli/prevue_plan.py" agent-view
+  PLAN="$(dirname "$HERE")/cli/launcher/prevue_plan.py"
+  [ -f "$PLAN" ] || PLAN="$(dirname "$HERE")/cli/prevue_plan.py"
+  loop_cards "$@" | python3 "$PLAN" agent-view
 }
 loop_wait() {
   local n=0 waits="${TMPDIR:-/tmp}/prevue-eval-$(printf '%s' "$1" | cksum | cut -d' ' -f1).waits"

@@ -10,8 +10,9 @@ import unittest
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
+from cli_source import CLI
 from test_plan import Case, P, fake_sdk, installed_path
-import prevue_prepare as preparation
+from launcher import prevue_prepare as preparation
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
 
@@ -82,7 +83,7 @@ class CliCase(Case):
         for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP"):
             env.pop(name, None)
         env.update(self.agent_env)
-        p = subprocess.run([str(ROOT / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         return json.loads(p.stdout), p.returncode
 
 
@@ -94,7 +95,7 @@ class Cli(CliCase):
         self.assertTrue(out["next"].endswith(" --lang ko"), out["next"])
 
     def test_옛_이름_health_는_알_수_없는_명령이다(self):
-        p = subprocess.run([str(ROOT / "bin/prevue"), "health", self.file], capture_output=True, text=True,
+        p = subprocess.run([str(CLI), "health", self.file], capture_output=True, text=True,
                            cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
                                                        PATH=installed_path()))
         self.assertEqual((p.returncode, p.stdout), (2, ""))
@@ -102,7 +103,7 @@ class Cli(CliCase):
         self.assertNotIn("health", p.stderr)
 
     def test_지운_resolve_는_알_수_없는_명령이다(self):
-        p = subprocess.run([str(ROOT / "bin/prevue"), "resolve", self.file], capture_output=True, text=True,
+        p = subprocess.run([str(CLI), "resolve", self.file], capture_output=True, text=True,
                            cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
                                                        PATH=installed_path()))
         self.assertEqual((p.returncode, p.stdout), (2, ""))
@@ -136,7 +137,7 @@ class Cli(CliCase):
 
     def test_셸의_로캘은_명령을_막지_않는다(self):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_LANG="ko_KR.UTF-8")
-        p = subprocess.run([str(ROOT / "bin/prevue"), "doctor", self.file], capture_output=True, text=True, env=env)
+        p = subprocess.run([str(CLI), "doctor", self.file], capture_output=True, text=True, env=env)
         self.assertNotIn("--lang", json.loads(p.stdout)["next"])
 
     def test_셸이_지은_next_에도_언어가_실린다(self):

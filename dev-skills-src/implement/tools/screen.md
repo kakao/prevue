@@ -4,7 +4,7 @@
 
 ## 해당 없음
 
-둘 중 하나면 그 이유를 "화면 확인 해당 없음 — <이유>"로 적는다. 제품 입력이 develop과 같거나, 사용자에게 보이는 동작(뷰어 화면 · CLI 출력)이 바뀌지 않았다. 제품 입력은 `sh tools/unit-test.sh --inputs`가 찍는 경로에 `plugin/bin`을 더한 것이다.
+둘 중 하나면 그 이유를 "화면 확인 해당 없음 — <이유>"로 적는다. 제품 입력이 develop과 같거나, 사용자에게 보이는 동작(뷰어 화면 · CLI 출력)이 바뀌지 않았다. 제품 입력은 `sh tools/unit-test.sh --inputs`가 찍는 경로다.
 
 ```sh
 # sh로 감싼다 — zsh는 $P를 단어로 나누지 않아 plugin/bin만 보고 "해당 없음"으로 잘못 건너뛴다
@@ -14,7 +14,7 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 
 ## 빌드하고 띄운다
 
-이 워크트리를 `plugin/bin/prevue setup --offline`으로 빌드하고 그 `plugin/bin/prevue`를 쓴다 — 받아 둔 것만으로 소스에서 `build/plugin`에 굽고(`tools/bake-plugin.sh`, 뷰어까지 굽느라 `src/clients/viewer`의 `node_modules`가 있어야 한다) 툴체인을 채우고, Gradle을 띄울 JDK 21+(Metro)를 셸의 `JAVA_HOME`과 상관없이 스스로 찾는다. 뷰어 검사용 `fixtures/pearl` 서버는 `python3 tools/viewer-up.py`가 빌드 · 덤프 · 띄우기를 한 번에 하고 뷰어 URL을 낸다. 모자라다고 `prevue setup`을 권하면 새로 받는 일이다. CLI는 자기 체크아웃이 띄운 서버만 쓴다(status의 `root`) — 다른 체크아웃의 `plugin/bin/prevue`를 부르면 그 체크아웃의 서버와 코드로 그린다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/pearl-demo`)다 — 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)이다. 파일 인자가 없는 명령(`focus` · `touch` · `scroll` · `log` · `status` 등)은 대상 픽스처 디렉터리 안에서 친다 — 서버가 둘 이상 떠 있으면 워크트리 루트에서는 "Can't tell which repository"가 나고, `focus` · `type` · `scroll` · `log`는 오류가 권하는 `--project`를 옵션으로 받지 않는다.
+이 워크트리를 `src/clients/cli/bin/prevue setup --offline`으로 빌드하고 그 `src/clients/cli/bin/prevue`를 쓴다 — 받아 둔 것만으로 소스에서 `build/plugin`에 굽고(`tools/bake-plugin.sh`, 뷰어까지 굽느라 `src/clients/viewer`의 `node_modules`가 있어야 한다) 툴체인을 채우고, Gradle을 띄울 JDK 21+(Metro)를 셸의 `JAVA_HOME`과 상관없이 스스로 찾는다. 뷰어 검사용 `fixtures/pearl` 서버는 `python3 tools/viewer-up.py`가 빌드 · 덤프 · 띄우기를 한 번에 하고 뷰어 URL을 낸다. 모자라다고 `prevue setup`을 권하면 새로 받는 일이다. CLI는 자기 체크아웃이 띄운 서버만 쓴다(status의 `root`) — 다른 체크아웃의 `src/clients/cli/bin/prevue`를 부르면 그 체크아웃의 서버와 코드로 그린다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/pearl-demo`)다 — 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)이다. 파일 인자가 없는 명령(`focus` · `touch` · `scroll` · `log` · `status` 등)은 대상 픽스처 디렉터리 안에서 친다 — 서버가 둘 이상 떠 있으면 워크트리 루트에서는 "Can't tell which repository"가 나고, `focus` · `type` · `scroll` · `log`는 오류가 권하는 `--project`를 옵션으로 받지 않는다.
 
 - 픽스처 소스를 고쳐 봐야 하면 `.cache/spike/src/` 복사본을 `--watch`로 감시하고, 픽스처에 실험 산출물을 남기지 않는다.
 - 같은 대상 체크아웃을 다른 워크트리의 서버가 이미 보고 있으면(`prevue status`의 `servers`) `--no-watch`로 띄우고 `reload`로 잰다. 산출물 디렉터리가 대상 경로마다 하나라 저장 한 번에 두 서버가 같은 PNG를 쓰다 깨진다 — 남의 세션 서버도 깨운다.

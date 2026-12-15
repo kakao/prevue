@@ -15,8 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin/cli"))
-import prevue_prepare as preparation
+from cli_source import copy_client
+from launcher import prevue_prepare as preparation
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -42,21 +42,19 @@ class PreparationProcess(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="prevue-prepare-")
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "checkout with spaces"
-        (self.root / "bin").mkdir(parents=True)
-        (self.root / "cli").mkdir()
+        copy_client(self.root)
         (self.root / "viewer/js").mkdir(parents=True)
         (self.root / "viewer/prepare.html").write_text("<h1>준비</h1>")
         (self.root / "viewer/strings").mkdir()
         for dictionary in ("en.json", "ko.json"):
             shutil.copyfile(REPO / "src/clients/viewer/assets/strings" / dictionary, self.root / "viewer/strings" / dictionary)
-        self.script = self.root / "cli/prevue_prepare.py"
-        shutil.copyfile(preparation.__file__, self.script)
+        self.script = self.root / "cli/launcher/prevue_prepare.py"
         self.home = Path(self.tmp.name) / "prevue"
         self.env = dict(os.environ, PREVUE_HOME=str(self.home), NO_OPEN="1")
         self.env.pop("PREVUE_DIST", None)
         self.log = Path(self.tmp.name) / "calls.jsonl"
         self.env["PREPARATION_TEST_LOG"] = str(self.log)
-        cli = self.root / "bin/prevue"
+        cli = self.root / "cli/launcher/worker.py"
         cli.write_text("#!" + sys.executable + "\n" + '''
 import json, os, pathlib, subprocess, sys, time
 with open(os.environ['PREPARATION_TEST_LOG'], 'a') as out:
@@ -67,7 +65,7 @@ if sys.argv[1] == 'warmup':
         print(json.dumps({'ok':False, 'error':'Gradle compile failed'}));sys.exit(1)
     print(json.dumps({'ok':True, 'classpath':'/dump with space.json', 'resourcesClasspath':'/app dump.json', 'module':':ui', 'variant':'debug'}))
 else:
-    subprocess.check_call([sys.executable, str(pathlib.Path(__file__).parent.parent / 'cli' / 'prevue_prepare.py'), 'stage', os.environ['PREVUE_PREPARATION'], 'http://127.0.0.1:1/'])
+    subprocess.check_call([sys.executable, str(pathlib.Path(__file__).with_name('prevue_prepare.py')), 'stage', os.environ['PREVUE_PREPARATION'], 'http://127.0.0.1:1/'])
     result={'viewer':'http://127.0.0.1:1/', 'opened':False}
     if not os.environ.get('PREPARATION_TEST_STATUS_ONLY'): result['ok']=True
     print(json.dumps(result))

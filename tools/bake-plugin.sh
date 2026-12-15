@@ -15,6 +15,7 @@ bake() {
   (cd "$ROOT/src/server" && ./gradlew -q ${GRADLE_FLAGS:-} bakePlugin -PbakeTo="$OUT" ${PINNED:+-Pprevue.bakeJavac=21} -Pkotlin.compiler.execution.strategy=in-process)
   [ -x "$ROOT/src/clients/viewer/node_modules/.bin/vite" ] || { echo "뷰어를 구울 node_modules 가 없다 — npm ci --prefix src/clients/viewer" >&2; exit 1; }
   node "$ROOT/src/clients/viewer/build.mjs" --out "$OUT/viewer" >/dev/null
+  python3 "$ROOT/tools/bake-client.py" "$OUT"
 }
 
 case "${1:-}" in
@@ -26,6 +27,12 @@ case "${1:-}" in
     PINNED=1
     bake "$TMP"
     FAIL=0
+    for part in bin cli skills; do
+      diff -rq -x __pycache__ "$TMP/$part" "$WANT/$part" || FAIL=1
+    done
+    for entry in prevue prevue-mcp; do
+      [ -x "$WANT/bin/$entry" ] || { echo "$WANT/bin/$entry is not executable"; FAIL=1; }
+    done
     for part in server toolchain viewer; do
       diff -rq -x .gradle -x build -x '*.jar' "$TMP/$part" "$WANT/$part" || FAIL=1
       for jar in $(cd "$TMP/$part" && find . -name '*.jar'); do

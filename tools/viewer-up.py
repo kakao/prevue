@@ -13,7 +13,7 @@ import sys
 from urllib.parse import urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVUE = os.path.join(ROOT, "plugin/bin/prevue")
+PREVUE = os.path.join(ROOT, "src/clients/cli/bin/prevue")
 FIXTURE = os.path.join(ROOT, "fixtures/pearl")
 BOARD = os.path.join(FIXTURE, "feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/AdaptivePreviews.kt")
 LOCKS = os.path.join(ROOT, ".cache/viewer-check")

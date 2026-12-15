@@ -14,6 +14,7 @@ import subprocess
 import unittest
 
 from test_server_records import free_port
+from cli_source import copy_checkout, copy_client
 from test_plan import Case, P, fake_jdk, fake_sdk
 
 PLUGIN = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
@@ -32,10 +33,8 @@ class Baked(Case):
     def setUp(self):
         super().setUp()
         self.plugin = os.path.join(self.tmp.name, "plugin")
-        os.makedirs(os.path.join(self.plugin, "bin"))
-        shutil.copy(os.path.join(PLUGIN, "bin", "prevue"), os.path.join(self.plugin, "bin", "prevue"))
-        shutil.copytree(os.path.join(PLUGIN, "cli"), os.path.join(self.plugin, "cli"),
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        copy_client(self.plugin)
+        self.cli = os.path.join(self.plugin, "bin", "prevue")
         write_env(os.path.join(self.plugin, "server", "prevue-env"))
         os.makedirs(os.path.join(self.plugin, "toolchain"))
         self.home = os.path.join(self.tmp.name, "home")
@@ -46,7 +45,7 @@ class Baked(Case):
                if k not in ("PREVUE_PORT", "PREVUE_PREPARATION", "PREVUE_JDK", "PREVUE_JDK_RESOLVED", "CODEX_SANDBOX", "PREVUE_DIST")}
         env.update(HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
                    GRADLE_USER_HOME=os.path.join(self.home, ".gradle"), NO_OPEN="1", **extra)
-        p = subprocess.run([os.path.join(self.plugin, "bin", "prevue")] + list(args), cwd=self.tmp.name, env=env,
+        p = subprocess.run([self.cli] + list(args), cwd=self.tmp.name, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         return p.returncode, json.loads(p.stdout.decode().strip().splitlines()[-1])
 
@@ -121,7 +120,7 @@ class Baked(Case):
         self.assertIn("Gradle output above", out["error"])
 
     def test_source_checkout_setup_bakes_from_source_then_runs_the_same_download(self):
-        os.makedirs(os.path.join(self.tmp.name, "src", "server"))
+        self.cli = copy_checkout(self.tmp.name)
         dist = os.path.join(self.tmp.name, "build", "plugin")
         os.makedirs(os.path.join(self.tmp.name, "tools"))
         bake = os.path.join(self.tmp.name, "tools", "bake-plugin.sh")
@@ -135,7 +134,7 @@ class Baked(Case):
             self.assertEqual(f.read().split(), ["-q", "syncToolchain", "--offline"])
 
     def test_source_checkout_start_serves_the_checkout_version_not_the_one_baked_at_setup(self):
-        os.makedirs(os.path.join(self.tmp.name, "src", "server"))
+        self.cli = copy_checkout(self.tmp.name)
         dist = os.path.join(self.tmp.name, "build", "plugin")
         write_env(os.path.join(dist, "server", "prevue-env"))
         with open(os.path.join(dist, "VERSION"), "w") as f:

@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
+from cli_source import CLI
 from test_plan import P
 from test_seat import ROOT, ServerSeat
 
@@ -93,7 +94,7 @@ class Waiting(ServerSeat):
 
     def run_cli(self, *args):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        return subprocess.run([str(ROOT / "bin/prevue"), "previews", *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        return subprocess.run([str(CLI), "previews", *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
 
     def test_색인을_훑는_동안은_다시_묻고_준비되면_찾은_것을_낸다(self):
         p = self.run_cli("--of", "lib.Badge", self.file)
@@ -111,7 +112,7 @@ class Waiting(ServerSeat):
         gradlew.touch()
         gradlew.chmod(0o755)
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(ROOT / "bin/prevue"), "previews", "--of", "Badge"], capture_output=True, text=True, cwd=other, env=env)
+        p = subprocess.run([str(CLI), "previews", "--of", "Badge"], capture_output=True, text=True, cwd=other, env=env)
         self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
         self.assertEqual(SlowIndex.asked, [])
 
@@ -126,7 +127,7 @@ class NoServer(ServerSeat):
         for f in Path(self.home, ".prevue", "servers").iterdir():
             f.unlink()
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(ROOT / "bin/prevue"), "previews", "--of", "Badge", self.file], capture_output=True, text=True,
+        p = subprocess.run([str(CLI), "previews", "--of", "Badge", self.file], capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
         self.assertIn("prevue show <file>", json.loads(p.stdout)["error"])

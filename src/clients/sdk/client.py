@@ -1,0 +1,121 @@
+import json
+import os
+from typing import NamedTuple
+
+from launcher import prevue_plan as plan
+from launcher.lifecycle import Launcher, open_viewer, sandbox_response, wait_view
+from launcher.locations import DIST, HELP
+from launcher.runtime import NETWORK_BLOCKED, UsageError, arguments, blocked_at
+from launcher.seats import absolute, key_from_args, key_of_status, object_of, repo_key, repo_root, request, target_of_args
+
+LIFECYCLE = {"doctor", "setup", "warmup", "start", "stop", "paths", "log"}
+
+
+def sandbox_reply(command):
+    data = sandbox_response(command)
+    return respond(data, 1) if data else None
+
+
+def previews_of(data, name, code):
+    return plan.previews_of(data, name, code)
+
+
+class Reply(NamedTuple):
+    text: str
+    code: int = 0
+
+
+def respond(data, code=0):
+    return Reply(json.dumps(data, ensure_ascii=False), code)
+
+
+def error(message, code=2, **fields):
+    return respond(dict(ok=False, error=message, **fields), code)
+
+
+class Client:
+    def __init__(self, port_base, port, explicit_port):
+        self.launcher = Launcher(port_base)
+        self.seats = self.launcher.seats
+        self.port = port
+        self.explicit_port = explicit_port
+        self.key = ""
+
+    @property
+    def base(self):
+        return f"http://127.0.0.1:{self.port}"
+
+    def resolve(self, command, args):
+        if self.explicit_port or command in {"doctor", "setup", "warmup", "paths"}:
+            return None
+        if command == "stop" and args[:1] in (["--all"], ["--mine"]):
+            return None
+        self.key = key_from_args(args)
+        if not self.key:
+            root = repo_root(os.getcwd())
+            if root:
+                key = repo_key(root)
+                seat = self.seats.choose(key)
+                if ((seat and key_of_status(self.seats.status(seat))) or command == "previews"
+                        or (command == "stop" and self.launcher.preparing(key).exists())):
+                    self.key = key
+        if self.key:
+            port = self.seats.choose(self.key, *target_of_args(args))
+            if not port:
+                return error("No free seat — all ten seats are held by other repositories. Give one with --port", 3)
+            self.port = port
+            return None
+        servers = self.seats.live()
+        if len(servers) == 1:
+            self.port = servers[0][0]
+            return None
+        if servers:
+            return error("Can't tell which repository — point at it with a file path or --project",
+                         servers=[{"port": int(port), "repo": repo} for port, _, repo in servers])
+        unreachable = self.seats.unreachable()
+        if unreachable:
+            return error(NETWORK_BLOCKED, 3, unreachable=list(map(int, unreachable)), networkBlocked=True)
+        if command == "previews":
+            of = next((b for a, b in zip(args, args[1:]) if a == "--of"), "")
+            if of:
+                return respond(*plan.previews_of({"ok": False, "server": False}, of, 3))
+        return error("No running server — point at a file path to find that repository's seat", 3)
+
+    def unreachable(self):
+        if self.seats.alive({self.port}):
+            response = blocked_at(self.port)
+            return respond(response, 3) if isinstance(response, dict) else Reply(response, 3)
+        return error(f"No server ({self.base}) — see what is missing with prevue doctor <file>", 3, server=False)
+
+    def get(self, path, timeout=5, fail=True):
+        return request(self.port, path, timeout, fail=fail)
+
+    def post(self, path, body, conflict=1):
+        raw, status, rc = request(self.port, path, 120, body=body)
+        if rc:
+            return self.unreachable()
+        return Reply(raw.rstrip("\n"), 0 if status == "200" else conflict if status == "409" else 1)
+
+    def viewer(self):
+        return plan.viewer_at(self.port)
+
+    def mark_recent(self):
+        self.seats.mark_recent(self.key, self.port)
+
+    def run_lifecycle(self, command, args):
+        result, code = self.launcher.run(command, args, self.port, self.key)
+        return respond(result, code) if isinstance(result, dict) else Reply(result, code)
+
+    def needs_start(self, target):
+        root = repo_root(target) if os.path.isfile(target) else None
+        if not root:
+            return False
+        module, problem = plan.locate_module(root, target)
+        status = self.seats.status(self.port) if not problem else ""
+        return bool(status and not plan.hosts(status, module))
+
+    def with_servers(self, raw):
+        return plan.with_servers(raw, self.seats.repo_servers(self.key)) if self.key else raw
+
+    def start_for(self, file, timeout):
+        return self.launcher.start_for(file, timeout, self.port if self.explicit_port else "")
