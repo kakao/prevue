@@ -319,7 +319,7 @@ try {
   // 수명 — 소스 저장(다시 그리기)에도 남고, 인터랙티브를 나갔다 오면 꺼진다. 탭 전환도 한 장을 떠나 보드로 가므로 같은 길이다.
   const version = await evaluate(`__store.st.version`);
   const file = await evaluate('__store.st.board.file');
-  await new Promise((resolve, reject) => execFile(fileURLToPath(new URL('../../plugin/bin/prevue', import.meta.url)), ['reload', file], e => e ? reject(e) : resolve()));
+  await new Promise((resolve, reject) => execFile(fileURLToPath(new URL('../../src/clients/cli/bin/prevue', import.meta.url)), ['reload', file], e => e ? reject(e) : resolve()));
   await until(`__store.st.version>${version}`);
   await ready();
   await check(`document.querySelector('#insetBtn').getAttribute('aria-pressed')==='true' && !document.querySelector('#insetOverlay').hidden && (${insetGeometry}).length===0`, '소스를 다시 그려도 켜 둔 채 유지');

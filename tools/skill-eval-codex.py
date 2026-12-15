@@ -26,7 +26,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CALLS_LOG, CASES, ROOT, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CALLS_LOG, CASES, ROOT, bake_source_client, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
 from skill_eval_usage import codex as usage_of
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
@@ -63,6 +63,7 @@ def assemble(src=ROOT, mcp=True):
                                 "category": "Developer Tools"}]}, f, ensure_ascii=False, indent=1)
     # 플러그인은 plugin/ 에 있다(D-123). 그 전 판의 체크아웃은 루트가 곧 플러그인이다
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
+    source_baked = bake_source_client(src, plugin)
     with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
         manifest = json.load(f)
     if mcp and os.path.exists(os.path.join(product, ".mcp.json")):
@@ -72,20 +73,22 @@ def assemble(src=ROOT, mcp=True):
             server["env_vars"] = server.get("env_vars", []) + EVAL_ENV
         with open(os.path.join(plugin, ".mcp.json"), "w") as f:
             json.dump(servers, f, indent=2)
-        shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))
+        if not source_baked:
+            shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))
     else:
         manifest.pop("mcpServers", None)
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json"), "w") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
-    # 스킬은 복사한 매니페스트의 skills 경로에서 그 자리로 옮긴다 — 판마다 자리가 다르다(D-138 전은 codex/skills/)
-    with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:
-        skills = os.path.normpath(json.load(f)["skills"])
-    shutil.copytree(os.path.join(product, skills), os.path.join(plugin, skills))
-    # 도움말은 cli/ 에 있다(D-137). 그 전 판은 bin/help 다
-    helps = os.path.join(product, "cli", "help")
-    shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(plugin, "cli", "help"))
-    for name in glob.glob(os.path.join(product, "cli", "*.py")):
-        shutil.copy(name, os.path.join(plugin, "cli", os.path.basename(name)))
+    if not source_baked:
+        # 스킬은 복사한 매니페스트의 skills 경로에서 그 자리로 옮긴다 — 판마다 자리가 다르다(D-138 전은 codex/skills/)
+        with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:
+            skills = os.path.normpath(json.load(f)["skills"])
+        shutil.copytree(os.path.join(product, skills), os.path.join(plugin, skills))
+        # 도움말은 cli/ 에 있다(D-137). 그 전 판은 bin/help 다
+        helps = os.path.join(product, "cli", "help")
+        shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(plugin, "cli", "help"))
+        for name in glob.glob(os.path.join(product, "cli", "*.py")):
+            shutil.copy(name, os.path.join(plugin, "cli", os.path.basename(name)))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(plugin, "bin", "prevue"))
     os.chmod(os.path.join(plugin, "bin", "prevue"), 0o755)
     fixtures(os.path.join(plugin, "fixtures"))

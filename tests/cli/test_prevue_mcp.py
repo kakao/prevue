@@ -13,11 +13,13 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
+
+from cli_source import CLI, REPO
+from clients.mcp import prevue_mcp as M  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.join(HERE, "..", "..", "plugin")
-sys.path.insert(0, os.path.join(PLUGIN, "cli"))
-import prevue_mcp as M  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
 READ_ONLY = {"help", "status", "log", "board", "previews", "selection", "doctor", "wait"}
@@ -444,10 +446,15 @@ class ServeTest(unittest.TestCase):
         return self.exchange({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params})[0]["result"]
 
     def test_codex_is_told_where_the_skill_is_and_how_to_name_the_tools(self):
-        guide = self.initialize({"name": "codex-mcp-client", "title": "Codex", "version": "0.172.0"})["instructions"]
-        skill = guide.split(" is at ", 1)[1].split(". ", 1)[0]
-        self.assertTrue(os.path.isfile(skill), skill)
-        self.assertEqual(os.path.realpath(skill), os.path.realpath(os.path.join(PLUGIN, "skills", "codex", "prevue", "SKILL.md")))
+        with tempfile.TemporaryDirectory() as directory:
+            skill_root = os.path.join(directory, "skills")
+            subprocess.run(["sh", str(REPO / "tools/gen-agents.sh"), "--product", skill_root], check=True)
+            expected = os.path.join(skill_root, "codex", "prevue", "SKILL.md")
+            with mock.patch.object(M, "CODEX_SKILL", expected):
+                guide = self.initialize({"name": "codex-mcp-client", "title": "Codex", "version": "0.172.0"})["instructions"]
+            skill = guide.split(" is at ", 1)[1].split(". ", 1)[0]
+            self.assertTrue(os.path.isfile(skill), skill)
+            self.assertEqual(skill, expected)
         self.assertIn("tools.mcp__prevue__<command>", guide)
 
     def test_other_clients_get_no_instructions(self):
@@ -518,7 +525,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
 
     def test_launcher_starts_the_server_or_stops_without_python(self):
-        launcher = os.path.join(PLUGIN, "bin", "prevue-mcp")
+        launcher = str(CLI.with_name("prevue-mcp"))
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
         done = subprocess.run(["sh", launcher], input=request, stdout=subprocess.PIPE, universal_newlines=True, timeout=30)
         self.assertEqual(json.loads(done.stdout)["result"], {})

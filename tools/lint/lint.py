@@ -387,14 +387,14 @@ def changed_lines(base):
     return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
 
 
-SCRIPT_PATHS = ("plugin/bin", "plugin/cli")
+SCRIPT_PATHS = ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
 VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
 
 
 def script_file(path):
-    return re.fullmatch(r"plugin/bin/[^/]+|plugin/cli/[^/]+\.py", path) is not None
+    return re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
 
 
 def viewer_file(path):
@@ -439,7 +439,11 @@ def new_script_comments(base):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         try:
-            hits = comments.new_script_comments(path, text, lines, git("show", "%s:%s" % (base, path), check=False))
+            previous = git("show", f"{base}:{path}", check=False)
+            if not previous and path.startswith("src/"):
+                old_dir = "bin" if "/bin/" in path else "cli"
+                previous = git("show", f"{base}:plugin/{old_dir}/{os.path.basename(path)}", check=False)
+            hits = comments.new_script_comments(path, text, lines, previous)
         except ValueError as error:
             raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
         found.extend(Finding(path, line, "comment/new", comments.NEW_ADVICE) for line in hits)

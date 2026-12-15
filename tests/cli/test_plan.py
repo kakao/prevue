@@ -14,12 +14,12 @@ import tempfile
 import time
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import prevue_plan as P  # noqa: E402
+from cli_source import SRC as _SRC
+from launcher import prevue_plan as P  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 GJ = "/jdk\t테스트"
-PORT_SPAN = int(re.search(r"^PORT_SPAN=(\d+)", Path(P.SELF).read_text(), re.M)[1])
+from launcher.seats import PORT_SPAN
 
 
 def quiet_port_base():
@@ -922,7 +922,7 @@ class Doctor(Case):
     def test_문장_파일은_모두_쓰인다(self):
         with open(P.__file__, encoding="utf-8") as fh:
             src = fh.read()
-        with open(os.path.join(os.path.dirname(os.path.dirname(P.__file__)), "bin", "prevue"), encoding="utf-8") as fh:
+        with open(P.SELF, encoding="utf-8") as fh:
             src += fh.read()             # python3 문장은 bin/prevue 가 python 없이 읽는다
         for name in sorted(n[:-4] for n in os.listdir(P.ASK_DIR)):
             with self.subTest(name=name):

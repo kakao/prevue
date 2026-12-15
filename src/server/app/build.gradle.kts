@@ -139,7 +139,7 @@ tasks.register<Test>("integrationTest") {
         }
     }
     dependsOn("installPrevue")
-    val jdkFind = rootDir.resolve("../../plugin/cli/jdk_find.py").canonicalPath
+    val jdkFind = rootDir.resolve("../launcher/jdk_find.py").canonicalPath
     val jdkFound = providers.exec { commandLine("python3", jdkFind) }.standardOutput.asText
     maxHeapSize = "2g"
     jvmArgs(

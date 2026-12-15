@@ -1,14 +1,11 @@
 import os
 from pathlib import Path
-import re
-import subprocess
 import tempfile
 import unittest
 
-SCRIPT = (Path(__file__).resolve().parents[2] / "plugin/bin/prevue").read_text(encoding="utf-8")
-NOISE = re.search(r"^JVM_NOISE=.*$", SCRIPT, re.M).group(0)
-FUNCS = "\n".join(re.search(rf"^{n}\(\) \{{[^\n]*\}}$|^{n}\(\) \{{.*?^\}}", SCRIPT, re.S | re.M).group(0)
-                  for n in ("log_failure", "log_why", "still_booting"))
+from cli_source import SRC as _SRC
+from launcher.lifecycle import Launcher
+
 AOT_TAIL = """Temporary AOTConfiguration recorded: /h/aot/1.aot.tmp.config
 Launching child process /jdk/bin/java to assemble AOT cache /h/aot/1.aot.tmp using configuration /h/aot/1.aot.tmp.config
 Picked up JAVA_TOOL_OPTIONS: -Xmx2g
@@ -25,31 +22,36 @@ class LogWhy(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.log = os.path.join(self.tmp.name, "server.log")
-        self.pid = os.path.join(self.tmp.name, "server-1.pid")
+        self.launcher = Launcher(8791)
+        self.launcher.seats.directory = Path(self.tmp.name)
+        self.log = self.launcher.log_path("1")
+        self.pid = Path(self.tmp.name) / "server-1.pid"
 
-    def sh(self, call, log):
-        Path(self.log).write_text(log, encoding="utf-8")
-        script = f'LOG="{self.log}"; SERVER_DIR="{self.tmp.name}"; PORT=1\n{NOISE}\n{FUNCS}\n{call}'
-        return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    def why(self, log):
+        self.log.write_text(log, encoding="utf-8")
+        return self.launcher.reason("1")
+
+    def booting(self, log):
+        self.log.write_text(log, encoding="utf-8")
+        return self.launcher.still_booting("1")
 
     def test_AOT_마무리_줄만_남으면_이유로_내지_않는다(self):
-        self.assertEqual(self.sh("log_why", "[prevue 1:00:00] 부트스트랩\n" + AOT_TAIL).stdout, "[prevue 1:00:00] 부트스트랩")
-        self.assertEqual(self.sh("log_why", AOT_TAIL).stdout, "")
+        self.assertEqual(self.why("[prevue 1:00:00] 부트스트랩\n" + AOT_TAIL), "[prevue 1:00:00] 부트스트랩")
+        self.assertEqual(self.why(AOT_TAIL), "")
 
     def test_실패_줄이_있으면_AOT_줄_앞이어도_그것이_이유다(self):
         log = "[prevue 1:00:00] 서버 실패: boom\n" + AOT_TAIL
-        self.assertEqual(self.sh("log_why", log).stdout, "[prevue 1:00:00] 서버 실패: boom")
+        self.assertEqual(self.why(log), "[prevue 1:00:00] 서버 실패: boom")
 
     def test_살아_있고_실패_줄이_없으면_뜨는_중이다(self):
         Path(self.pid).write_text(str(os.getpid()))
-        self.assertEqual(self.sh("still_booting", AOT_TAIL).returncode, 0)
+        self.assertTrue(self.booting(AOT_TAIL))
 
     def test_실패_줄이_있거나_죽었으면_뜨는_중이_아니다(self):
         Path(self.pid).write_text(str(os.getpid()))
-        self.assertNotEqual(self.sh("still_booting", "[prevue 1:00:00] 서버 실패: x\n").returncode, 0)
+        self.assertFalse(self.booting("[prevue 1:00:00] 서버 실패: x\n"))
         Path(self.pid).write_text("999999")
-        self.assertNotEqual(self.sh("still_booting", AOT_TAIL).returncode, 0)
+        self.assertFalse(self.booting(AOT_TAIL))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,55 @@
+prevue — renders Compose @Preview without Android Studio, shows it in the browser, and redraws on save without Gradle.
+Each response is one line of JSON. Details per command: prevue <command> --help
+
+Every response
+  exitCode                   the CLI's exit code, also in the response
+  outcome                    show · wait · reload · render · card · warmup · setup name what happened —
+                             BoardDone · Single · CompileFailed · TimedOut (the board answers of show and wait) ·
+                             Done · Failed · NeedsApproval · NeedsChoice · Blocked · NeedsEscalation · NoServer · Pending · Skipped ·
+                             Started (a background setup · warmup began) · Preparing (one is still running)
+  nextCall · thenCall        next · then as a call: tool (the command) and arguments (file · files · target, flags in camelCase).
+                             A call without a file carries project — the repository folder to run it in (for warmup it is also --project).
+                             Paths are absolute.
+                             choose names the one argument left empty — don't make that call as is: put the ask to the person,
+                             set that argument to the option they pick (options), then call
+
+Viewing
+  show <file|FQN>            opens every @Preview in that file as a viewer tab, draws the whole board, then answers with each card's PNG path
+  wait [file...]             waits until saved files compile and the board is redrawn — after an edit, get the result with this
+  close <file|FQN>           closes a viewer tab
+  previews <file>            the file's @Preview list
+  previews --of <composable> the @Preview functions that call that composable — their FQNs, to show without asking
+  board                      each card's generation, success and PNG
+  card <index> [--force]     draws just one card of the board — --force redraws a card already drawn
+  reload [file...]           recompiles and redraws when the watcher missed a save
+  render [--fresh] [--at ms] redraws the current preview (status's preview). --at is the animation frame at that time
+
+The same screen as the person
+  selection [--ref]          where the person last pointed in the viewer — file:line and ancestor chain
+  focus <index> --on|--off   turns a card interactive on and off · --size / --device change that card's screen size · --orientation selects the device's direction; --system-ui toggles bars for non-device sizes; --edge-to-edge on models apps that opt in
+  touch --at <file>:<line>   presses the node of that line on the interactive card (touch <x> <y> takes PNG pixel coordinates) · long is a long press
+  scroll [<amount>]          scrolls by that many screens with the wheel · --horizontal sideways · --at the container to scroll · --until stops when the target is fully visible
+  type "<text>"              types into the focused text field — press the field with touch --at first
+  open                       opens the viewer in the browser again
+
+Preparation and the server
+  doctor <file>              what is missing among toolchain, dump and server (missing) and the next command (next)
+                             next · then begin with the prevue that answered — plain prevue when it is the one on PATH, otherwise its full path
+  start --classpath <json>   starts the server — show starts it itself; run start only when a next carries it as is
+  setup | warmup             downloads the toolchain · takes the target repository's classpath dump (Gradle once). Needs the user's approval.
+                             --background answers Started right away; show waits for it
+  status · log [lines] · paths · stop [--mine|--all]
+
+Kinds of failure (failure values) and what to do: prevue failures --help
+
+Viewer language
+  --lang <code>              the viewer language for this call (ko, en, …). Pass the conversation's language on show and open.
+                             The CLI carries it into next · then, the viewer address in the response, and the address it opens in the browser
+
+Exit codes
+  0 success
+  1 render or compile failure (ok:false) · some cards are images from before the save (complete:false) · waiting timed out
+  2 usage · something is left to choose (need:"choose")
+  3 couldn't reach the server · not ready yet — read missing and next in the response; if there is an ask, put it to the person as is
+
+The repository is decided by the file path in the arguments. Commands without a file use the repository of the current directory, or failing that the running server if there is only one. Don't use --port.

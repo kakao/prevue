@@ -2,11 +2,21 @@
 
 import json
 import os
+import subprocess
+import sys
 import re
 import struct
 import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+def bake_source_client(source, output):
+    bake = os.path.join(source, "tools/bake-client.py")
+    if not os.path.isfile(bake):
+        return False
+    subprocess.run([sys.executable, bake, output], check=True)
+    return True
+
 CASES = os.path.join(ROOT, "tests", "evals", "cases")
 
 

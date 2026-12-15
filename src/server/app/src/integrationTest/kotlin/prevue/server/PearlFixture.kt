@@ -96,7 +96,7 @@ object PearlFixture {
         check(inits.isEmpty()) { "${gradleHome}/init.d 에 init 스크립트가 있다(${inits.map { it.name }}) — 픽스처 Gradle이 공개 Maven 밖으로 갈 수 있어 뜨지 않는다" }
         val log = File.createTempFile("prevue-warmup", ".json")
         try {
-            val p = ProcessBuilder(listOf(File(ROOT, "bin/prevue").path, "warmup", file.path) + args)
+            val p = ProcessBuilder(listOf(File(ROOT, "../src/clients/cli/bin/prevue").path, "warmup", file.path) + args)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .redirectOutput(log)
                 .apply {

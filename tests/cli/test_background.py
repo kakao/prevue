@@ -10,10 +10,14 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import prevue_plan as P  # noqa: E402
-import prevue_background as B  # noqa: E402
-import prevue_mcp as M  # noqa: E402
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
+
+from cli_source import copy_client
+from launcher import prevue_plan as P  # noqa: E402
+from launcher import prevue_background as B  # noqa: E402
+from clients.mcp import prevue_mcp as M  # noqa: E402
 from test_plan import Repo, fake_jdk, fake_sdk  # noqa: E402
 from test_warmup import FAKE  # noqa: E402
 from test_toolchain_baked import COMPILER, LAYOUTLIB, LIB, write_env  # noqa: E402
@@ -24,6 +28,19 @@ time.sleep(float(os.environ.get("FAKE_SLEEP") or 0))
 if os.environ.get("FAKE_BROKEN"):
     sys.stderr.write("FAILURE: Build failed with an exception.\\n> Could not resolve com.example:lib:1.0\\n"); sys.exit(1)
 """, 1)
+
+
+class WorkerOutcomes(unittest.TestCase):
+    def test_background_child_outputs_choice_outcome(self):
+        from launcher import worker
+
+        reply = {"ok": False, "nextCall": {"tool": "warmup", "choose": "variant"}}
+        output = StringIO()
+        with patch.object(worker.Launcher, "run", return_value=(reply, 2)), \
+                patch.object(worker, "sandbox_response", return_value=None), patch.dict(os.environ), redirect_stdout(output):
+            self.assertEqual(worker.main("warmup", []), 2)
+        result = B.last_json(output.getvalue())
+        self.assertEqual((result["outcome"], result["exitCode"]), ("NeedsChoice", 2))
 
 
 class Background(unittest.TestCase):
@@ -41,8 +58,7 @@ class Background(unittest.TestCase):
         os.chmod(gradlew, 0o755)
         self.file = self.repo.src(":core:ui")
         self.plugin = os.path.join(self.tmp.name, "plugin")
-        for part in ("bin", "cli"):
-            shutil.copytree(os.path.join(PLUGIN, part), os.path.join(self.plugin, part), ignore=shutil.ignore_patterns("__pycache__"))
+        copy_client(self.plugin)
         write_env(os.path.join(self.plugin, "server", "prevue-env"))
         for rel in (LAYOUTLIB, COMPILER, LIB):
             os.makedirs(os.path.join(self.home, rel))

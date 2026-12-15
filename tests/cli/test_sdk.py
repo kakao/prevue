@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
+from cli_source import CLI
 from test_plan import Case, fake_jdk, fake_sdk, installed_path
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
@@ -35,7 +36,7 @@ class AndroidSdk(Case):
         for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "ANDROID_HOME", "ANDROID_SDK_ROOT"):
             env.pop(k, None)
         env.update(sdk_env)
-        p = subprocess.run([str(ROOT / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         return p.returncode, json.loads(p.stdout)
 
     def doctor(self, **sdk_env):

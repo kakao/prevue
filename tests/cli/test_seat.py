@@ -10,10 +10,27 @@ import subprocess
 import sys
 import threading
 import time
+from unittest.mock import patch
 
+from cli_source import CLI
 from test_plan import PORT_BASE, PORT_SPAN, Case, P
+from launcher.seats import absolute, working_directory
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
+
+
+class LogicalCwd(Case):
+    def test_relative_file_preserves_symlink_path_for_the_repository_key(self):
+        root = Path(self.tmp.name)
+        physical = root / "physical"
+        physical.mkdir()
+        logical = root / "logical"
+        logical.symlink_to(physical, target_is_directory=True)
+        with patch("launcher.seats.os.getcwd", return_value=str(physical)), patch.dict(os.environ, PWD=str(logical)):
+            self.assertEqual(absolute("Preview.kt"), str(logical / "Preview.kt"))
+            self.assertEqual(working_directory(), str(logical))
+        with patch("launcher.seats.os.getcwd", return_value=str(physical)), patch.dict(os.environ, PWD=str(root)):
+            self.assertEqual(working_directory(), str(physical))
 
 
 class SlowServer(BaseHTTPRequestHandler):
@@ -98,7 +115,7 @@ class Seat(ServerSeat):
 
     def test_첫_status_가_늦어도_같은_저장소의_서버에게_말한다(self):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(ROOT / "bin/prevue"), "wait", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run([str(CLI), "wait", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         self.assertEqual(SlowServer.waited, ["/wait"], p.stdout + p.stderr)
         self.assertGreaterEqual(SlowServer.statuses, 2, "첫 물음이 시간을 넘겨야 이 경우다")
 
@@ -121,7 +138,7 @@ class NeighborSeat(ServerSeat):
 
     def test_자리에_앉은_바쁜_남의_서버에게_말하지_않는다(self):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(ROOT / "bin/prevue"), "show", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run([str(CLI), "show", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         self.assertEqual(BusyNeighbor.waited, [], p.stdout + p.stderr)
 
 
@@ -129,7 +146,7 @@ class PortBase(Case):
     def test_대역_시작이_수가_아니면_사용법이다(self):
         for value in ("87x1", "08791"):
             with self.subTest(value=value):
-                p = subprocess.run([str(ROOT / "bin/prevue"), "status"], capture_output=True, text=True, cwd=self.tmp.name,
+                p = subprocess.run([str(CLI), "status"], capture_output=True, text=True, cwd=self.tmp.name,
                                    env=dict(os.environ, PREVUE_PORT_BASE=value, PREVUE_HOME=self.tmp.name))
                 self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
                 self.assertIn("PREVUE_PORT_BASE", json.loads(p.stdout)["error"])
@@ -161,7 +178,7 @@ class FocusOptions(ServerSeat):
         ]
         for args, expected in cases:
             with self.subTest(args=args):
-                result = subprocess.run([str(ROOT / "bin/prevue"), "focus", "0", *args], cwd=self.r.root, env=env, capture_output=True, text=True)
+                result = subprocess.run([str(CLI), "focus", "0", *args], cwd=self.r.root, env=env, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                 path, body = FocusServer.waited[-1]
                 self.assertEqual("/focus", path)
@@ -176,7 +193,7 @@ class FocusOptions(ServerSeat):
         env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         for value in ("on", "off"):
             with self.subTest(value=value):
-                result = subprocess.run([str(ROOT / "bin/prevue"), "focus", "0", "--device", "s26", "--device-insets", value],
+                result = subprocess.run([str(CLI), "focus", "0", "--device", "s26", "--device-insets", value],
                                         cwd=self.r.root, env=env, capture_output=True, text=True)
                 self.assertEqual(2, result.returncode, result.stdout + result.stderr)
                 self.assertNotIn("--device-insets", result.stderr)
@@ -185,7 +202,7 @@ class FocusOptions(ServerSeat):
     def test_상대_가로_옵션은_없어_사용법_오류다(self):
         FocusServer.waited = []
         env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        result = subprocess.run([str(ROOT / "bin/prevue"), "focus", "0", "--device", "tablet", "--landscape"],
+        result = subprocess.run([str(CLI), "focus", "0", "--device", "tablet", "--landscape"],
                                 cwd=self.r.root, env=env, capture_output=True, text=True)
         self.assertEqual(2, result.returncode, result.stdout + result.stderr)
         self.assertEqual([], FocusServer.waited)

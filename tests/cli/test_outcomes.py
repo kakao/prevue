@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import prevue_envelope as P
+from cli_source import SRC as _SRC
+from launcher import prevue_result as P
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "src/server/app/src/test/contract"

@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from cli_source import copy_client
 from test_plan import Case, P
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,11 +14,9 @@ class EvalResponses(Case):
     def setUp(self):
         super().setUp()
         self.plugin = Path(self.tmp.name) / "plugin"
-        (self.plugin / "bin").mkdir(parents=True)
+        copy_client(self.plugin)
         self.cli = self.plugin / "bin/prevue"
         shutil.copy(ROOT / "tests/evals/prevue", self.cli)
-        shutil.copytree(ROOT / "plugin/cli/help", self.plugin / "cli/help")
-        shutil.copy(ROOT / "plugin/cli/prevue_envelope.py", self.plugin / "cli/prevue_envelope.py")
 
     def invoke(self, scenario, command, file, *args):
         result = subprocess.run(

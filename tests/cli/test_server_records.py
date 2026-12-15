@@ -7,6 +7,7 @@
 import itertools
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import signal
@@ -20,8 +21,9 @@ import time
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "plugin", "cli"))
-import server_records as R  # noqa: E402
+from cli_source import CLI, SRC, copy_client
+from launcher.lifecycle import Launcher
+from launcher import server_records as R  # noqa: E402
 from test_plan import fake_jdk, fake_sdk  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
@@ -289,7 +291,7 @@ class Cli(unittest.TestCase):
 
     def prevue(self, *args):
         # 저장소 밖(gradlew 없음)에서 친다 — 이 저장소의 자리를 계산하지 않게
-        p = subprocess.run([os.path.join(ROOT, "bin", "prevue")] + list(args), cwd=self.home, env=prevue_env(self.home),
+        p = subprocess.run([str(CLI)] + list(args), cwd=self.home, env=prevue_env(self.home),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         return p.returncode, json.loads(p.stdout.decode().strip().splitlines()[-1])
 
@@ -378,7 +380,7 @@ class Cli(unittest.TestCase):
         self.addCleanup(fake.kill)
         with open(os.path.join(self.servers, "server-%d.pid" % port), "w") as f:
             f.write("%d\n" % fake.pid)
-        stop = subprocess.Popen([os.path.join(ROOT, "bin", "prevue"), "stop", "--port", str(port)], cwd=self.home,
+        stop = subprocess.Popen([str(CLI), "stop", "--port", str(port)], cwd=self.home,
                                 env=prevue_env(self.home), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.addCleanup(stop.wait)
         self.addCleanup(stop.kill)
@@ -455,7 +457,7 @@ class Cli(unittest.TestCase):
         _, ended = self.record(99999998)                 # 이번 부팅에 끝났다
         log = old[:-len(".pid")] + ".log"
         open(log, "w").close()
-        out = subprocess.run([sys.executable, os.path.join(ROOT, "cli", "server_records.py"), "--clean", self.servers],
+        out = subprocess.run([sys.executable, str(SRC / "launcher/server_records.py"), "--clean", self.servers],
                              stdout=subprocess.PIPE, timeout=60).stdout.decode()
         self.assertEqual(out, "")
         self.assertEqual((os.path.exists(old), os.path.exists(ended), os.path.exists(log)), (False, True, True))
@@ -471,8 +473,20 @@ class MainClass(unittest.TestCase):
             return f.read()
 
     def test_서버를_띄우는_두_곳이_같은_메인_클래스를_넘긴다(self):
-        self.assertRegex(self.source("bin", "prevue"), r'-cp "\$SERVER_CP" %s\s' % re.escape(R.SERVER_MAIN))
+        self.assertIn('"-cp", cp, "%s"' % R.SERVER_MAIN, (SRC / "launcher/lifecycle.py").read_text())
         self.assertIn('Respawn.start("%s", ' % R.SERVER_MAIN, self.source("..", "src", "server", "app", "src", "main", "kotlin", "prevue", "server", "lifecycle", "Main.kt"))
+
+
+class ForceExit(unittest.TestCase):
+    def test_unconfirmed_exit_after_both_signals_is_failure(self):
+        launcher = Launcher(8791)
+        with mock.patch.object(launcher, "pid", return_value=123), \
+                mock.patch.object(launcher.seats, "alive", return_value=[("8791", "unknown")]), \
+                mock.patch("launcher.lifecycle.os.kill") as send, \
+                mock.patch("launcher.lifecycle.pid_alive", return_value=True), \
+                mock.patch("launcher.lifecycle.time.sleep"):
+            self.assertFalse(launcher.force_exit("8791"))
+        self.assertEqual(send.call_args_list, [mock.call(123, signal.SIGTERM), mock.call(123, signal.SIGKILL)])
 
 
 class Launch(unittest.TestCase):
@@ -486,8 +500,7 @@ class Launch(unittest.TestCase):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
         plugin = os.path.join(self.home, "plugin")
-        for part in ("bin", "cli"):
-            shutil.copytree(os.path.join(ROOT, part), os.path.join(plugin, part), ignore=shutil.ignore_patterns("__pycache__"))
+        copy_client(plugin)
         build = os.path.join(plugin, "server")
         os.makedirs(build)
         with open(os.path.join(build, "prevue-env"), "w") as f:
@@ -548,6 +561,44 @@ class Launch(unittest.TestCase):
         self.addCleanup(start.kill)
         self.launched(port)
         self.assertEqual(R.scan(self.servers, {port}, R.boot_time()), [(port, "server")])
+
+    def test_start_reports_log_when_the_child_exits_before_becoming_ready(self):
+        Path(self.java).write_text('#!/bin/sh\nprintf "%s\\n" "JVM refused the command" >&2\nexit 1\n')
+        port = str(free_port())
+        result = subprocess.run([self.cli, "start", "--port", port, "--no-open"], cwd=self.home,
+                                env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["error"], "The server didn't start — JVM refused the command")
+
+    def test_server_outlives_start_and_answers_a_new_cli_process(self):
+        port = str(free_port())
+        Path(self.java).write_text(f"#!{sys.executable}\n" + textwrap.dedent("""
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+            import json
+            import os
+            import sys
+
+            class Server(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    payload = json.dumps({"ok": True, "pid": os.getpid(), "session": os.getsid(0),
+                                          "board": {"cards": [{"index": 0, "ok": True, "rendered": True}]}}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+
+            HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Server).serve_forever()
+            """))
+        env = dict(self.env, HOME=self.home)
+        started = subprocess.run([self.cli, "start", "--port", port, "--show", "Fixture.kt", "--no-open"], cwd=self.home, env=env,
+                                 capture_output=True, text=True, timeout=20)
+        self.assertEqual(started.returncode, 0, started.stderr or started.stdout)
+        queried = subprocess.run([self.cli, "status", "--port", port], cwd=self.home, env=env,
+                                 capture_output=True, text=True, timeout=5)
+        self.assertEqual(queried.returncode, 0, queried.stderr or queried.stdout)
+        launch, status = json.loads(started.stdout), json.loads(queried.stdout)
+        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"]), (True, True, 0))
+        self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):
         start = subprocess.Popen([self.cli, "start", "--port", port], cwd=cwd, env=self.env,

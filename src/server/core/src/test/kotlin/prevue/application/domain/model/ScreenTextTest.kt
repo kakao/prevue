@@ -8,7 +8,7 @@ class ScreenTextTest {
     private val code = Regex("""(?:screenText|phrase)(?:OrNull)?\("([\w.]+)"""")
     private val sources = prevue.server.Sources.kotlinRoots.map { it.path to code } + listOf(
         "../../../src/clients/viewer" to Regex("""phrase\(['"]([\w.]+)['"]|data-t(?:-[\w-]+)?="([\w.]+)""""),
-        "../../../plugin/cli/prevue_prepare.py" to Regex("""say\("([\w.]+)"\)"""),
+        "../../launcher/prevue_prepare.py" to Regex("""say\("([\w.]+)"\)"""),
     )
 
     @Test fun `부르는 키가 모두 사전에 있다`() {

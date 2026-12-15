@@ -1,13 +1,15 @@
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
-SCRIPT = (Path(__file__).resolve().parents[2] / "plugin/bin/prevue").read_text(encoding="utf-8")
-FUNC = re.search(r"^aot_args\(\) \{.*?^\}\n", SCRIPT, re.S | re.M).group(0)
+from unittest.mock import patch
+
+from cli_source import SRC as _SRC
+from launcher.process import cache_args
+
 DAY = 86400
 
 
@@ -22,8 +24,8 @@ class AotTemp(unittest.TestCase):
         os.makedirs(self.aot)
 
     def run_aot(self):
-        script = f'JDK="{self.jdk}"; jdk_major() {{ echo 25; }}; AOT_DIR="{self.aot}"\n{FUNC}\naot_args -Xmx1g /cp'
-        subprocess.run(["bash", "-c", script], check=True, env=dict(os.environ, PREVUE_AOT="1", FG="0"))
+        with patch.dict(os.environ, PREVUE_AOT="1"):
+            cache_args(self.jdk, ["-Xmx1g", "/cp"], Path(self.aot), False)
 
     def put(self, name, age_days):
         p = Path(self.aot, name)

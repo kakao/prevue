@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, fixtures, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CASES, ROOT, bake_source_client, case_names, grade, judge_prompt, fixtures, load_case, mcp_event, runs_in, summary
 
 # agy 에만 있는 길(샌드박스 밖 실행)의 케이스. 공통 케이스는 샌드박스 권한이 이미 있다고 보고 돈다.
 AGY_CASES = os.path.join(ROOT, "tests", "evals", "agy-cases")
@@ -37,15 +37,17 @@ def assemble(src=ROOT, mcp=True):
     os.makedirs(os.path.join(PLUGIN, "fixtures"))
     manifest = os.path.join(PLUGIN, ".antigravity-plugin", "plugin.json")
     shutil.copy(os.path.join(product, ".antigravity-plugin", "plugin.json"), manifest)
-    with open(manifest) as f:
-        for skills in json.load(f)["skills"]:
-            shutil.copytree(os.path.join(product, skills), os.path.join(PLUGIN, os.path.normpath(skills)))
-    shutil.copytree(os.path.join(product, "cli", "help"), os.path.join(PLUGIN, "cli", "help"))
-    for name in glob.glob(os.path.join(product, "cli", "*.py")):
-        shutil.copy(name, os.path.join(PLUGIN, "cli", os.path.basename(name)))
+    if not bake_source_client(src, PLUGIN):
+        with open(manifest) as f:
+            for skills in json.load(f)["skills"]:
+                shutil.copytree(os.path.join(product, skills), os.path.join(PLUGIN, os.path.normpath(skills)))
+        shutil.copytree(os.path.join(product, "cli", "help"), os.path.join(PLUGIN, "cli", "help"))
+        for name in glob.glob(os.path.join(product, "cli", "*.py")):
+            shutil.copy(name, os.path.join(PLUGIN, "cli", os.path.basename(name)))
+        if mcp:
+            shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(PLUGIN, "bin", "prevue-mcp"))
     if mcp:
         shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
-        shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(PLUGIN, "bin", "prevue-mcp"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(PLUGIN, "bin", "prevue"))
     os.chmod(os.path.join(PLUGIN, "bin", "prevue"), 0o755)
     fixtures(os.path.join(PLUGIN, "fixtures"))

@@ -9,7 +9,7 @@ import { openChrome, pause } from './browser.mjs';
 const [viewer, file, ...extra] = process.argv.slice(2);
 assert(viewer && file, 'node tests/viewer/restart.mjs <뷰어 URL> <프리뷰 파일> [warmup 추가 인자…]');
 await requireServer(viewer);
-const prevue = join(dirname(fileURLToPath(import.meta.url)), '../../plugin/bin/prevue');
+const prevue = join(dirname(fileURLToPath(import.meta.url)), '../../src/clients/cli/bin/prevue');
 const lastJson = out => JSON.parse(out.trim().split('\n').at(-1));
 const run = async args => lastJson((await promisify(execFile)(prevue, args, { encoding: 'utf8', env: { ...process.env, NO_OPEN: '1' } })).stdout);
 let browser, checked = 0;

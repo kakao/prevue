@@ -34,7 +34,7 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLI = os.path.join(ROOT, "plugin", "bin", "prevue")
+CLI = os.path.join(ROOT, "src/clients/cli/bin/prevue")
 sys.path.insert(0, os.path.join(ROOT, "plugin", "cli"))
 import prevue_plan as P  # noqa: E402
 
