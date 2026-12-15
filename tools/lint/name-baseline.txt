@@ -106,7 +106,7 @@ src/server/core/src/main/kotlin/prevue/application/service/LiveShot.kt  name/mea
 src/server/core/src/main/kotlin/prevue/application/service/PreviewCatalog.kt  name/meaningless  10
 src/server/core/src/main/kotlin/prevue/application/service/QuietFill.kt  name/meaningless  8
 src/server/core/src/main/kotlin/prevue/application/service/ResourcePatches.kt  name/meaningless  16
-src/server/core/src/main/kotlin/prevue/application/service/StaleCallers.kt  name/meaningless  11
+src/server/core/src/main/kotlin/prevue/application/service/StaleCallers.kt  name/meaningless  10
 src/server/core/src/main/kotlin/prevue/application/service/Status.kt  name/meaningless  18
 src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt  name/meaningless  32
 src/server/core/src/main/kotlin/prevue/application/service/WatchMeter.kt  name/meaningless  1
