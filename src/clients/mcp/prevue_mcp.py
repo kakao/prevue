@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
 
 from clients.mcp.job import Job, Stopped, TimedOut
 from clients.sdk import commands
-from clients.sdk.client import FINDS_REPOSITORY
 from clients.sdk.contract import COMMANDS, LOCATORS, Refusal, all_args, validate
 from launcher.locations import DIST, HELP, ROOT
 from launcher.prevue_plan import concise
@@ -72,10 +71,7 @@ def command(name, arguments):
     args = validate(name, arguments)
     if any(arg["name"] == "background" for arg in spec["args"]):
         args["background"] = True
-    cwd = where(spec, args)
-    if name not in FINDS_REPOSITORY:
-        args.pop("project", None)
-    return args, cwd
+    return args, where(spec, args)
 
 
 def where(spec, args):

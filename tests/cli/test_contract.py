@@ -172,8 +172,7 @@ class Forwarding(unittest.TestCase):
             given = parse("ping", ["--note-text", "안녕", "--project", tempfile.gettempdir()])
             with mock.patch.object(commands, "Client", return_value=client):
                 self.assertEqual(commands.run("ping", given, commands.call_of("/", {})).data, {"exitCode": 0})
-            self.assertEqual(prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()}),
-                             ({"noteText": "안녕"}, tempfile.gettempdir()))
+            self.assertEqual(prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()}), (given, tempfile.gettempdir()))
         client.post.assert_called_once_with("/ping", {"noteText": "안녕"})
 
 

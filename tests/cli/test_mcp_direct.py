@@ -1,4 +1,5 @@
 import contextlib
+from http.server import ThreadingHTTPServer
 import io
 import json
 import os
@@ -19,6 +20,7 @@ from clients.mcp.job import Job, Stopped, TimedOut
 from clients.sdk.contract import COMMANDS
 from launcher.locations import ROOT
 from test_plan import P, fake_sdk
+from test_seat import SlowServer
 from test_server_records import Launch, free_port, prevue_env
 
 PLAIN = {"show": {"target": "{file}"}, "wait": {"files": ["{file}"], "timeout": 1}, "close": {"target": "{file}"}, "previews": {"file": "{file}"},
@@ -135,6 +137,42 @@ class Overlap(unittest.TestCase):
             found = {reply["id"]: json.loads(reply["result"]["content"][0]["text"])["viewer"] for reply in replies(out)}
             self.assertEqual(found, {"9001": "http://127.0.0.1:9001/?lang=ko", "9002": "http://127.0.0.1:9002/?lang=ja"})
             self.assertEqual(leaked.getvalue(), "")
+
+
+class OtherRepository(unittest.TestCase):
+    def test_a_project_without_a_server_never_reaches_the_only_other_server(self):
+        received = []
+
+        class Other(SlowServer):
+            statuses = 1
+
+            def do_POST(self):
+                received.append(self.path)
+                self.reply({"ok": True})
+
+        with tempfile.TemporaryDirectory() as folder:
+            home = os.path.realpath(folder)
+            for name in ("mine", "other"):
+                Path(home, name).mkdir()
+                Path(home, name, "gradlew").touch()
+                Path(home, name, "gradlew").chmod(0o755)
+            other = ThreadingHTTPServer(("127.0.0.1", 0), Other)
+            Other.status = {"overlay": "/h/.prevue/projects/%s/server/o" % P.repo_key(home + "/other"), "repo": home + "/other", "root": str(ROOT)}
+            threading.Thread(target=other.serve_forever, daemon=True).start()
+            self.addCleanup(other.server_close)
+            self.addCleanup(other.shutdown)
+            Path(home, "servers").mkdir()
+            Path(home, "servers", "server-%d.pid" % other.server_port).write_text("1")
+            with mock.patch.dict(os.environ, PREVUE_HOME=home, NO_OPEN="1"):
+                os.environ.pop("PREVUE_PORT", None)
+                for project, code in ((home + "/mine", None), (home, 2)):
+                    for name, arguments in (("stop", {}), ("board", {}), ("focus", {"index": 0}), ("card", {"index": 0}), ("status", {})):
+                        with self.subTest(name, project=project):
+                            answer = json.loads(M.call(name, dict(arguments, project=project))["content"][0]["text"])
+                            if name != "stop" or code:
+                                self.assertEqual(answer["exitCode"], code or 3, answer)
+                                self.assertIn("No Gradle repository" if code else "No server", answer["error"])
+            self.assertEqual(received, [])
 
 
 class StuckServer(unittest.TestCase):

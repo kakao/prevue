@@ -130,8 +130,8 @@ class NextCallTest(unittest.TestCase):
         self.assertEqual(M.command("setup", {"offline": True})[0], {"offline": True, "background": True})
 
     def test_focus_false_switches_mean_the_other_way(self):
-        self.assertEqual(M.command("focus", {"index": 0, "on": False, "project": self.tmp})[0], {"index": 0, "off": True})
-        self.assertEqual(M.command("focus", {"index": 0, "off": False, "project": self.tmp})[0], {"index": 0, "on": True})
+        self.assertEqual(M.command("focus", {"index": 0, "on": False, "project": self.tmp})[0], {"index": 0, "off": True, "project": self.tmp})
+        self.assertEqual(M.command("focus", {"index": 0, "off": False, "project": self.tmp})[0], {"index": 0, "on": True, "project": self.tmp})
 
     def test_typed_text_may_look_like_a_flag_but_not_like_a_global_one(self):
         self.assertEqual(M.command("type", {"text": "--timeout", "project": self.tmp})[0]["text"], "--timeout")
