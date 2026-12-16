@@ -14,7 +14,9 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
     enum class Blank { NO_METHOD, EMPTY_TREE }
 
     companion object {
-        fun of(p: PreviewSpec, result: RenderResult, logger: RenderLogger, probe: PreviewProbe, treeEmpty: Boolean, drewNothing: Boolean = treeEmpty): RenderVerdict {
+        fun of(
+            p: PreviewSpec, result: RenderResult, logger: RenderLogger, probe: PreviewProbe, treeEmpty: Boolean, drewNothing: Boolean = treeEmpty,
+        ): RenderVerdict {
             val (rBroken, realBroken) = logger.brokenClasses.entries.partition { isRClass(it.key) }
             val warnings = rBroken.map { "R 클래스 없음: ${it.key}" } + logger.missingClasses.filter(::isRClass).map { "R 클래스 없음: $it" }
             val evidence = Evidence(p, result, logger, realBroken.associate { it.key to it.value }, probe, treeEmpty, drewNothing)
@@ -74,6 +76,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
         private val missing = logger.missingClasses
         private val linkFailed = logger.messages.any { m -> generateSequence(m.throwable) { it.cause }.any { it is LinkageError } }
         private val compositionFailed = logger.messages.any { it.severity == ProblemSeverity.ERROR && it.tag == COMPOSITION_ERROR }
+        private val brokenComposition = succeeded && drewNothing && (linkFailed || compositionFailed)
         private val all = texts(logger).joinToString("\n")
 
         private fun texts(logger: RenderLogger): List<String> = buildList {
@@ -92,7 +95,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
         fun failure(): Failure? = when {
             previewClassMissing() -> Failure(FailureKind.NOT_FOUND, lines(classMissing(), all))
             else -> loud()?.let { Failure(it.first, it.second) }
-                ?: Failure(FailureKind.EXCEPTION, Verbatim(all), blank).takeIf { succeeded && drewNothing && blank != Blank.NO_METHOD && (linkFailed || compositionFailed) }
+                ?: Failure(FailureKind.EXCEPTION, Verbatim(all), blank).takeIf { brokenComposition && blank != Blank.NO_METHOD }
                 ?: Failure(FailureKind.NOT_FOUND, lines(methodMissing(), all), blank).takeIf { blank == Blank.NO_METHOD }
         }
 
