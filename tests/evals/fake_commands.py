@@ -1,5 +1,4 @@
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -8,7 +7,7 @@ import tempfile
 from clients.cli.next_line import words
 from clients.sdk import real_commands as real
 from clients.sdk.client import Reply, respond
-from clients.sdk.real_commands import answered, call_of, redirected, refused
+from clients.sdk.real_commands import answered, call_of, redirected, refused  # noqa: F401
 from launcher import prevue_plan as plan
 from launcher.locations import ROOT
 

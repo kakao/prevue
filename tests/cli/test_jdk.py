@@ -88,7 +88,7 @@ class SetupJdk(JdkCase):
         os.chmod(java, 0o755)
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=old,
                    JAVA_HOME=old, ANDROID_HOME=self.sdk)
-        for k in ("PREVUE_JDK_RESOLVED", "PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
+        for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
         p = subprocess.run([str(CLI), "setup", "--offline"], capture_output=True, text=True,
                            cwd=self.tmp.name, env=env, timeout=60)

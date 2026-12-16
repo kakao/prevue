@@ -3,11 +3,13 @@ import re
 import time
 from typing import NamedTuple
 
-from clients.sdk.client import Client, Reply, error, object_of, open_viewer, previews_of, respond, sandbox_reply, wait_view
+from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
 from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS, SHARED, Refusal, parse
 from launcher import prevue_plan as plan
 from launcher.call import Call
+from launcher.lifecycle import open_viewer, wait_view
 from launcher.prevue_result import sealed
+from launcher.seats import object_of
 
 SHARED_NAMES = {arg["name"] for arg in SHARED}
 
@@ -117,7 +119,7 @@ def previews(client, given):
             break
         time.sleep(0.2)
     found = object_of(out.text)
-    return respond(*previews_of(found, of, out.code)) if found else Reply(out.text, out.code or 1)
+    return respond(*plan.previews_of(found, of, out.code)) if found else Reply(out.text, out.code or 1)
 
 
 def open_command(client, given):

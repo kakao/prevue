@@ -6,10 +6,9 @@ from typing import NamedTuple
 from clients.sdk.contract import paths_of
 from launcher import prevue_plan as plan
 from launcher.call import worker_argv
-from launcher.lifecycle import NO_FREE_SEAT, Launcher, open_viewer, sandbox_response, wait_view
+from launcher.lifecycle import NO_FREE_SEAT, Launcher, sandbox_response
 from launcher.runtime import NETWORK_BLOCKED
 from launcher.seats import key_of, key_of_status, object_of, repo_key, repo_root, target_of
-
 
 FINDS_REPOSITORY = {"doctor", "setup", "warmup", "paths"}
 
@@ -17,10 +16,6 @@ FINDS_REPOSITORY = {"doctor", "setup", "warmup", "paths"}
 def sandbox_reply(command):
     data = sandbox_response(command)
     return respond(data, 1) if data else None
-
-
-def previews_of(data, name, code):
-    return plan.previews_of(data, name, code)
 
 
 class Reply(NamedTuple):
