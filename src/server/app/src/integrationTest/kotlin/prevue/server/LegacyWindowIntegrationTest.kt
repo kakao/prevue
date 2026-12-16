@@ -79,7 +79,6 @@ private suspend fun checkLegacyWindows() {
     }
 }
 
-// 외부: layoutlib 17 세션 시각은 직전 두 setNanosTime 의 차 + 마지막 doFrame 시각이라, 뗌이 건 콜백이 바로 다음 틱엔 아직 때가 아닐 수 있다 — 제품 루프처럼 틱을 이어 돌리며 기다린다
 private fun awaitTaps(handle: LiveSession, what: String) {
     var last: String? = null
     awaitValue({ "$what — last \"$last\"" }, timeoutMs = TAP_SETTLE_MS, pollMs = TAP_FRAME_MS) {

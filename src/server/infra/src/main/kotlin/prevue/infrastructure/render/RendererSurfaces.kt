@@ -71,14 +71,16 @@ internal class SessionSurfaces(task: Class<*> = RenderTask::class.java, callback
 
     fun queuedMessages(queue: HandlerMessageQueue): Int {
         val queues = messageQueues.value.get(queue) as Map<*, *>
-        return queues.entries.sumOf { (handler, messages) ->
-            if ((handler as Handler).looper.thread.name == SYNC_TIMEOUT_THREAD) 0 else (messages as Collection<*>).size
+        return synchronized(queues) {
+            queues.entries.sumOf { (handler, messages) ->
+                if ((handler as Handler).looper.thread.name == SYNC_TIMEOUT_THREAD) 0 else (messages as Collection<*>).size
+            }
         }
     }
 
     fun queuedCallbacks(callbacks: ChoreographerCallbacks): Int {
         val queues = callbackQueues.value.get(callbacks) as SparseArray<*>
-        return (0 until queues.size()).sumOf { (queues.valueAt(it) as Collection<*>).size }
+        return synchronized(queues) { (0 until queues.size()).sumOf { (queues.valueAt(it) as Collection<*>).size } }
     }
 
     fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback, callbackQueues, messageQueues)
