@@ -743,9 +743,9 @@ def named(call):
     if call["name"].startswith(E.MCP):
         return call["name"][len(E.MCP):]
     given = call.get("input") or ""
-    if call["name"] == "Bash" and (found := re.search(r"\bandroid (?:preview )?[\w-]+", given)):
+    if call["name"] == "Bash" and (found := re.search(r"\bandroid (?:(?:preview|docs|studio) [\w-]+|help|describe|build|(?=--help))", given)):
         flags = [f for f in ("--daemon", "--component-tree", "--no-image", "--help") if f in given]
-        return " ".join([found.group(), *flags])
+        return " ".join([found.group().strip(), *flags])
     if call["name"] == "Read" and given.rstrip('"}').split('"')[-1].endswith(".png"):
         return "Read(png)"
     return call["name"]
