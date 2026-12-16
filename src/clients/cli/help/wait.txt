@@ -1,4 +1,4 @@
-prevue wait [file...] [--timeout <seconds>] [--detail]
+prevue wait [file...] [--timeout <seconds>] [--detail] [--project <directory>]
 
 Waits until the saved files compile and every card of that board is a new image, then answers in show's shape (--detail as in show). Default 50 seconds, at most 110.
 Without files, it is the current board's file. If you edited a shared component (another module), give that file — the server watches every module the app contains.

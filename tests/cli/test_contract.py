@@ -11,8 +11,8 @@ from unittest import mock
 from cli_source import SRC
 from clients.cli import commands, main
 from clients.mcp import prevue_mcp
-from clients.sdk.client import Client, Reply
-from clients.sdk.contract import COMMANDS, Refusal, SHARED, parse, validate
+from clients.sdk.client import Client, FINDS_REPOSITORY, Reply
+from clients.sdk.contract import COMMANDS, Refusal, all_args, parse, validate
 from launcher import prevue_plan as plan
 
 VALID = {
@@ -28,18 +28,20 @@ class Surfaces(unittest.TestCase):
         self.assertEqual(list(tools), list(COMMANDS))
         for name, spec in COMMANDS.items():
             with self.subTest(name):
-                self.assertEqual(set(tools[name]), {arg["name"] for arg in spec["args"] + SHARED})
+                self.assertEqual(set(tools[name]), {arg["name"] for arg in all_args(spec)})
                 page = main.help_text(name)
                 self.assertTrue(page.startswith("\n".join(spec["usage"]) + "\n"))
                 for arg in spec["args"]:
                     self.assertIn(arg.get("flag", ""), page.partition("\n\n")[0])
+                for line in spec["usage"]:
+                    self.assertEqual("--project " in line, spec["takesProject"])
                 self.assertIn("\n  %s " % name, main.help_text("index"))
 
     def test_every_valid_call_is_read(self):
         self.assertEqual(set(VALID), set(COMMANDS))
         for name, words in VALID.items():
             with self.subTest(name):
-                parse(name, words + ["--lang", "ko", "--project", tempfile.gettempdir()])
+                parse(name, words + ["--lang", "ko"] + (["--project", tempfile.gettempdir()] if COMMANDS[name]["takesProject"] else []))
 
 
 class Refusals(unittest.TestCase):
@@ -78,7 +80,7 @@ class Refusals(unittest.TestCase):
 
     def test_every_option_refuses_to_end_without_a_value(self):
         for name, spec in COMMANDS.items():
-            for arg in spec["args"] + SHARED:
+            for arg in all_args(spec):
                 if "flag" in arg and arg["kind"] != "switch" and name != "type":
                     with self.subTest(name, arg=arg["name"]):
                         self.assertIn(arg["flag"], self.refuses(name, VALID[name] + [arg["flag"]]))
@@ -105,11 +107,17 @@ class Refusals(unittest.TestCase):
             ran.assert_not_called()
 
     def test_setup_points_at_warmup_only_when_given_something_for_it(self):
-        for words in (["--lang", "ko_KR"], ["--offline", "--lang"], ["--port"]):
+        for words in (["--lang", "ko_KR"], ["--offline", "--lang"], ["--port"], ["--project", tempfile.gettempdir()]):
             with self.subTest(words):
                 code, answer = self.outcome("setup", *words)
                 self.assertEqual(code, 2)
                 self.assertNotIn("nextCall", answer)
+
+    def test_a_command_that_does_not_use_project_refuses_it(self):
+        for name, spec in COMMANDS.items():
+            if not spec["takesProject"]:
+                with self.subTest(name):
+                    self.assertIn("--project", self.refuses(name, VALID[name] + ["--project", tempfile.gettempdir()]))
 
     def test_the_cli_says_why_shows_the_usage_and_ends_with_two(self):
         out, err = io.StringIO(), io.StringIO()
@@ -117,7 +125,7 @@ class Refusals(unittest.TestCase):
             code = main.main(["status", "--bogus"])
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(out.getvalue()), {"ok": False, "exitCode": 2, "error": "status has no option --bogus"})
-        self.assertEqual(err.getvalue(), "prevue status\n")
+        self.assertEqual(err.getvalue(), "prevue status [--project <directory>]\n")
 
 
 class Values(unittest.TestCase):
@@ -173,7 +181,7 @@ class HandWritten(unittest.TestCase):
         "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open"},
         "launcher/prevue_background.py": {"show", "warmup", "setup", "start", "stop", "log", "wait"},
         "launcher/prevue_plan.py": {"show", "doctor", "warmup", "reload", "wait", "close", "previews", "card", "focus", "touch", "scroll",
-                                    "type", "log", "setup", "start", "stop"},
+                                    "type", "log", "setup", "start", "stop", "paths"},
         "launcher/prevue_prepare.py": {"warmup", "start", "open", "stop", "status"},
         "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup"},
         "launcher/worker.py": {"start"},
@@ -204,7 +212,8 @@ class HandWritten(unittest.TestCase):
         for name, spec in COMMANDS.items():
             with self.subTest(name):
                 self.assertEqual(sorted(plan.POSITIONAL.get(name, ())), sorted(arg["name"] for arg in spec["args"] if "flag" not in arg))
-                self.assertEqual(name in plan.PROJECT_FLAG, commands.takes_project(spec))
+                self.assertEqual(name in plan.PROJECT_FLAG, spec["takesProject"] and name in FINDS_REPOSITORY)
+                self.assertEqual(name in plan.WITHOUT_PROJECT, not spec["takesProject"])
                 for arg in spec["args"]:
                     if "flag" in arg and arg["kind"] != "pairs":
                         self.assertEqual(plan.flag(arg["name"]), arg["flag"])

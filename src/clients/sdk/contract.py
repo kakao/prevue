@@ -22,7 +22,7 @@ class Refusal(UsageError):
 
 
 def all_args(spec):
-    return spec["args"] + SHARED
+    return spec["args"] + [arg for arg in SHARED if spec["takesProject"] or arg["name"] != "project"]
 
 
 def label(arg):

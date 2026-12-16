@@ -97,7 +97,7 @@ class NextCallTest(unittest.TestCase):
                 if "timeout" not in arguments and "--timeout" in argv:
                     del argv[argv.index("--timeout"):argv.index("--timeout") + 2]
                 self.assertEqual(argv, shlex.split(line)[1:])
-                self.assertTrue(where.startswith(self.tmp))
+                self.assertTrue(where.startswith(self.tmp) or not M.COMMANDS[slot["tool"]]["takesProject"])
                 seen += 1
         self.assertGreaterEqual(seen, 4)
 
@@ -114,6 +114,8 @@ class NextCallTest(unittest.TestCase):
                          ["scroll", "-0.5", "--horizontal"])
         self.assertEqual(M.command("focus", {"index": 2, "off": True, "project": self.tmp})[0], ["focus", "2", "--off"])
         self.assertEqual(M.command("stop", {"mine": True}), (["stop", "--mine"], os.path.expanduser("~")))
+        self.assertEqual(M.command("start", {"classpath": "/dumps/cp.json", "watch": ["/a", "/b"]}),
+                         (["start", "--classpath", "/dumps/cp.json", "--watch", "/a", "--watch", "/b"], "/dumps"))
         self.assertEqual(M.command("paths", {}), (["paths"], os.path.expanduser("~")))
         self.assertEqual(M.command("warmup", {"module": ":app", "out": "/elsewhere/cp.json", "project": self.tmp})[1], self.tmp)
 
@@ -122,7 +124,7 @@ class NextCallTest(unittest.TestCase):
         for tool in M.TOOLS:
             self.assertEqual("lang" in tool["inputSchema"]["properties"], tool["name"] != "help", tool["name"])
         self.assertEqual(M.command("doctor", {"file": file, "lang": "ko"})[0], ["doctor", file, "--lang", "ko"])
-        self.assertEqual(M.command("setup", {"project": self.tmp, "lang": "ko"})[0], ["setup", "--background", "--lang", "ko"])
+        self.assertEqual(M.command("setup", {"lang": "ko"})[0], ["setup", "--background", "--lang", "ko"])
 
     def test_setup_and_warmup_always_run_in_the_background(self):
         file = os.path.join(self.tmp, "A.kt")
@@ -162,6 +164,8 @@ class NextCallTest(unittest.TestCase):
             ("scroll", {"amount": 11, "project": self.tmp}),
             ("start", {"classpath": file, "fg": True}),
             ("previews", {"project": self.tmp}),
+            ("setup", {"project": self.tmp}),
+            ("start", {"classpath": file, "project": self.tmp}),
         ]
         for name, arguments in refused:
             with self.subTest(name=name, arguments=arguments):

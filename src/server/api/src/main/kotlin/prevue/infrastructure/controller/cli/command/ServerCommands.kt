@@ -4,7 +4,7 @@ import prevue.infrastructure.controller.cli.command.Arg.Use
 
 internal object Doctor : Command(
     "doctor", Runs.Launcher, Section.SERVER,
-    Tool("What is missing to draw this file (missing) and what to do next. $STOPPED", readOnly = true),
+    Tool("What is missing to draw this file (missing) and what to do next. $STOPPED", readOnly = true, takesProject = false),
 ) {
     val file = text("file", Kind.PATH, "<file>", Use(ABSOLUTE, required = true, positional = true))
     override val forms = listOf(
@@ -18,18 +18,22 @@ internal object Doctor : Command(
 
 internal object Start : Command(
     "start", Runs.Launcher, Section.SERVER,
-    Tool("Start the server. Don't assemble it — call it only from a nextCall.", pictures = Pictures.BOARD, limitSeconds = 300),
+    Tool(
+        "Start the server. Don't assemble it — call it only from a nextCall.",
+        pictures = Pictures.BOARD, limitSeconds = 300, takesProject = false,
+    ),
 ) {
     val classpath = text("classpath", Kind.PATH, "<dump json>", Use(ABSOLUTE, required = true))
     val resourcesFrom = text("resourcesFrom", Kind.PATH, "<provider dump json>", Use(ABSOLUTE))
     val show = text("show", Kind.TARGET, "<file|FQN>[#index]")
+    val watch = files("watch", "<directory>", Use("Directories to watch besides the repository's own sources."))
     val noWatch = switch("noWatch")
     val idle = text("idle", Kind.MINUTES, "<minutes>")
     val noOpen = switch("noOpen")
     override val forms = listOf(
         Form(
             "starts the server — show starts it itself; run start only when a next carries it as is",
-            need(classpath), maybe(resourcesFrom), maybe(show), maybe(noWatch), maybe(idle), maybe(noOpen),
+            need(classpath), maybe(resourcesFrom), maybe(show), maybe(watch), maybe(noWatch), maybe(idle), maybe(noOpen),
         ),
     )
 }
@@ -39,7 +43,7 @@ internal object Setup : Command(
     Tool(
         "Download the toolchain (external network) in the background — answers Started right away. Needs the person's " +
             "approval — ask with the ask of a doctor or show response first. Then call the thenCall of that response.",
-        openWorld = true, inRepository = false,
+        openWorld = true, takesProject = false,
     ),
 ) {
     val offline = switch("offline")
@@ -75,7 +79,7 @@ internal object Warmup : Command(
         Form(
             "takes the target repository's classpath dump (Gradle once). Needs the user's approval.\n" +
                 "--background answers Started right away; show waits for it",
-            need(file), maybe(variant), maybe(resourcesFrom), maybe(module), maybe(Shared.project), maybe(out),
+            need(file), maybe(variant), maybe(resourcesFrom), maybe(module), maybe(out),
             maybe(background), maybe(show), maybe(noOpen),
         ),
     )
@@ -99,7 +103,7 @@ internal object Paths : Command(
     "paths", Runs.Launcher, Section.SERVER,
     Tool(
         "Where the toolchain, dumps and outputs are, how much space they use, and which old library copies can be deleted.",
-        readOnly = true, inRepository = false,
+        readOnly = true, takesProject = false,
     ),
 ) {
     override val forms = listOf(Form("where the toolchain, dumps and outputs are, and how much space they use"))

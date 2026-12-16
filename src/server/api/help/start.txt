@@ -3,4 +3,5 @@ While starting fresh it opens the preparation screen first. When the first actua
 If a viewer was attached to a server warmup stopped, it opens no preparation screen and answers reattached:true — the tab the person was viewing reattaches to the new server and redraws in place. Don't give the address again.
 If the same app's server is running it doesn't start a new one; it switches the board to the --show target. For another app it starts one more on the next port.
 With --show it answers after the whole board is drawn, in show's shape. A cold start takes 3~4 seconds to the first PNG.
+--watch adds a directory whose .kt files the server also watches — repeat it for more.
 --idle sets how long the server stays up without use before it shuts itself down: minutes, with or without m (5, 5m). The default is 60, 0 keeps it up. It only applies to a server this start launches — a running server keeps its own; to change it, prevue stop and start again. A server started any other way — by show itself, from the next of doctor, or by a warmup restart — uses 60.

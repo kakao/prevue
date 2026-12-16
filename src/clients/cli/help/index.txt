@@ -8,7 +8,7 @@ Every response
                              Done · Failed · NeedsApproval · NeedsChoice · Blocked · NeedsEscalation · NoServer · Pending · Skipped ·
                              Started (a background setup · warmup began) · Preparing (one is still running)
   nextCall · thenCall        next · then as a call: tool (the command) and arguments (file · files · target, flags in camelCase).
-                             A call without a file carries project — the repository folder to run it in (for warmup it is also --project).
+                             A call without a file carries project when it needs a repository — that repository's folder (for warmup it is also --project).
                              Paths are absolute.
                              choose names the one argument left empty — don't make that call as is: put the ask to the person,
                              set that argument to the option they pick (options), then call

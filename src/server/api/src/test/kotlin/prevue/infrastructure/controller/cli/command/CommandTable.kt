@@ -18,7 +18,7 @@ internal object CommandTable {
         "openWorld" to command.tool.openWorld,
         "pictures" to command.tool.pictures.name.lowercase(),
         "limitSeconds" to command.tool.limitSeconds,
-        "inRepository" to command.tool.inRepository,
+        "takesProject" to command.tool.takesProject,
         "insteadOf" to command.insteadOf?.let { mapOf("command" to it.command.name, "reason" to it.reason) },
         "usage" to command.forms.map { usage(command, it) },
         "args" to command.args.map(::arg),
@@ -52,11 +52,12 @@ internal object CommandTable {
 
     fun help(command: Command, body: String): String = command.forms.joinToString("\n") { usage(command, it) } + "\n\n" + body
 
-    fun usage(command: Command, form: Form): String = (listOf("prevue", command.name) + form.items.map(::shown)).joinToString(" ")
+    fun usage(command: Command, form: Form): String = 
+        (listOf("prevue", command.name) + (form.items.toList() + command.shared.filter { it == Shared.project }.map { maybe(it) }).map(::shown)).joinToString(" ")
 
     private fun shown(item: Item): String {
         val words = item.args.joinToString("|", transform = ::word)
-        return (if (item.optional) "[$words]" else words) + if (item.args.any { it.kind == Kind.PAIRS }) "..." else ""
+        return (if (item.optional) "[$words]" else words) + if (item.args.any { !it.use.positional && it.kind in REPEATED }) "..." else ""
     }
 
     private fun word(arg: Arg<*>): String = when {
@@ -90,4 +91,5 @@ internal object CommandTable {
     }
 
     private const val LABEL = 27
+    private val REPEATED = setOf(Kind.PAIRS, Kind.FILES)
 }

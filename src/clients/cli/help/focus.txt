@@ -1,8 +1,8 @@
-prevue focus <index> --on|--off
-prevue focus <index> --size original|<W>x<H>|<status size.key>
-prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right]
-prevue focus <index> --system-ui annotated|on|off
-prevue focus <index> --edge-to-edge auto|on
+prevue focus <index> --on|--off [--project <directory>]
+prevue focus <index> --size original|<W>x<H>|<status size.key> [--project <directory>]
+prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right] [--project <directory>]
+prevue focus <index> --system-ui annotated|on|off [--project <directory>]
+prevue focus <index> --edge-to-edge auto|on [--project <directory>]
 
 Attaches a task to the card to make it interactive (--on) and back to the board (--off) — also for a card entered by show <FQN>. While it is on, other cards are redrawn on a separate task
 once input has been quiet for a second — until they all are, wait answers complete:false. Turning it off draws whatever is still old.

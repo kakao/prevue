@@ -1,5 +1,5 @@
-prevue previews <file>
-prevue previews --of <composable> [<file>]
+prevue previews <file> [--project <directory>]
+prevue previews --of <composable> [<file>] [--project <directory>]
 
 <file>  The file's @Preview list (FQN · name · parameters). Use it to show by FQN.
 

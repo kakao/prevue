@@ -2,13 +2,16 @@ import json
 import os
 from typing import NamedTuple
 
-from clients.sdk.contract import COMMANDS, Refusal, parse
+from clients.sdk.contract import COMMANDS, SHARED, Refusal, parse
 from launcher import prevue_plan as plan
 from launcher.lifecycle import Launcher, open_viewer, sandbox_response, wait_view
 from launcher.locations import DIST, HELP
 from launcher.prevue_result import envelope
 from launcher.runtime import NETWORK_BLOCKED, UsageError
 from launcher.seats import key_from_args, key_of_status, object_of, repo_key, repo_root, request, target_of_args, working_directory
+
+
+FINDS_REPOSITORY = {"doctor", "setup", "warmup", "paths"}
 
 
 def sandbox_reply(command):
@@ -25,12 +28,11 @@ def redirected(command, words):
     if not other:
         return None
     own = {arg.get("flag") for arg in COMMANDS[command]["args"]}
-    rest = [word for word in words if word not in own]
-    if not rest:
-        return None
     try:
-        given = parse(other["command"], rest)
+        given = parse(other["command"], [word for word in words if word not in own])
     except Refusal:
+        return None
+    if not set(given) - {arg["name"] for arg in SHARED}:
         return None
     return respond(plan.runnable({"ok": False, "error": other["reason"], "nextCall": plan.call(other["command"], **given)}), 2)
 
@@ -61,7 +63,7 @@ class Client:
         return f"http://127.0.0.1:{self.port}"
 
     def resolve(self, command, args):
-        if self.explicit_port or command in {"doctor", "setup", "warmup", "paths"}:
+        if self.explicit_port or command in FINDS_REPOSITORY:
             return None
         if command == "stop" and args[:1] in (["--all"], ["--mine"]):
             return None
@@ -118,8 +120,9 @@ class Client:
     def mark_recent(self):
         self.seats.mark_recent(self.key, self.port)
 
-    def run_lifecycle(self, command, args):
-        result, code = self.launcher.run(command, args, self.port, self.key)
+    def run_lifecycle(self, command, args, shared):
+        words = args + shared if command in FINDS_REPOSITORY else args
+        result, code = self.launcher.run(command, words, self.port, self.key)
         return respond(result, code) if isinstance(result, dict) else Reply(result, code)
 
     def needs_start(self, target):

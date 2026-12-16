@@ -1,4 +1,4 @@
-prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>]
+prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>] [--project <directory>]
 
 Opens every @Preview in the file as a board in a viewer tab — a new tab the first time (tab:"opened"), that tab if already open (tab:"switched").
 Showing another file keeps the previous screen as a tab. Up to 10 tabs; beyond that the least recently viewed tab closes (closedTab).

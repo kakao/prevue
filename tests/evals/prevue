@@ -93,7 +93,7 @@ unready() {
 }
 # 이 머신에서 처음 — 툴체인도 빌드 설정도 없다. 한 질문으로 한 번 묻고 setup 다음 then 의 warmup 이다.
 first_install() {
-  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":false,"classpath":null,"server":false,"missing":["toolchain","dump","server"],"next":"prevue setup --background'"$LANG_ARG"'","nextCall":{"tool":"setup","arguments":{"project":"%s","background":true%s}},"then":"prevue warmup %s%s","thenCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$(repo_of "$1")" "$LANG_J" "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say toolchain-dump proceed)"
+  printf '{"ok":false,"module":":app","variant":"debug","variantChosenBy":"fresh","toolchain":false,"classpath":null,"server":false,"missing":["toolchain","dump","server"],"next":"prevue setup --background'"$LANG_ARG"'","nextCall":{"tool":"setup","arguments":{"background":true%s}},"then":"prevue warmup %s%s","thenCall":{"tool":"warmup","arguments":{"file":"%s"%s%s}},"ask":%s}\n' "$LANG_J" "$1" "$SHOW" "$1" "$SHOW_J" "$LANG_J" "$(say toolchain-dump proceed)"
 }
 # 라이브러리 모듈이고 리소스를 빌릴 앱이 둘이다 — 고르기와 빌드 설정 승인이 한 질문이다.
 choose_app() {

@@ -28,9 +28,9 @@
       "openWorld": false,
       "pictures": "board",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>]"],
+      "usage": ["prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>] [--project <directory>]"],
       "args": [
         {
           "name": "target",
@@ -86,9 +86,9 @@
       "openWorld": false,
       "pictures": "changed",
       "limitSeconds": 0,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue wait [file...] [--timeout <seconds>] [--detail]"],
+      "usage": ["prevue wait [file...] [--timeout <seconds>] [--detail] [--project <directory>]"],
       "args": [
         {
           "name": "files",
@@ -129,9 +129,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue close <file|FQN>"],
+      "usage": ["prevue close <file|FQN> [--project <directory>]"],
       "args": [
         {
           "name": "target",
@@ -154,9 +154,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue previews <file>","prevue previews --of <composable> [<file>]"],
+      "usage": ["prevue previews <file> [--project <directory>]","prevue previews --of <composable> [<file>] [--project <directory>]"],
       "args": [
         {
           "name": "file",
@@ -191,9 +191,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue board"],
+      "usage": ["prevue board [--project <directory>]"],
       "args": [],
       "rules": []
     },
@@ -209,9 +209,9 @@
       "openWorld": false,
       "pictures": "single",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue card <index> [--force]"],
+      "usage": ["prevue card <index> [--force] [--project <directory>]"],
       "args": [
         {
           "name": "index",
@@ -241,9 +241,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue reload [file...]"],
+      "usage": ["prevue reload [file...] [--project <directory>]"],
       "args": [
         {
           "name": "files",
@@ -265,9 +265,9 @@
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue render [--fresh] [--at <ms>]"],
+      "usage": ["prevue render [--fresh] [--at <ms>] [--project <directory>]"],
       "args": [
         {
           "name": "fresh",
@@ -298,9 +298,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue selection [--ref]"],
+      "usage": ["prevue selection [--ref] [--project <directory>]"],
       "args": [
         {
           "name": "ref",
@@ -323,9 +323,9 @@
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue focus <index> --on|--off","prevue focus <index> --size original|<W>x<H>|<status size.key>","prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right]","prevue focus <index> --system-ui annotated|on|off","prevue focus <index> --edge-to-edge auto|on"],
+      "usage": ["prevue focus <index> --on|--off [--project <directory>]","prevue focus <index> --size original|<W>x<H>|<status size.key> [--project <directory>]","prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right] [--project <directory>]","prevue focus <index> --system-ui annotated|on|off [--project <directory>]","prevue focus <index> --edge-to-edge auto|on [--project <directory>]"],
       "args": [
         {
           "name": "index",
@@ -407,9 +407,9 @@
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle]","prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle]"],
+      "usage": ["prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle] [--project <directory>]","prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle] [--project <directory>]"],
       "args": [
         {
           "name": "at",
@@ -471,9 +471,9 @@
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>]"],
+      "usage": ["prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>] [--project <directory>]"],
       "args": [
         {
           "name": "amount",
@@ -517,9 +517,9 @@
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue type \"<text>\""],
+      "usage": ["prevue type \"<text>\" [--project <directory>]"],
       "args": [
         {
           "name": "text",
@@ -538,9 +538,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue open [--lang <code>]"],
+      "usage": ["prevue open [--lang <code>] [--project <directory>]"],
       "args": [],
       "rules": []
     },
@@ -553,7 +553,7 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": false,
       "insteadOf": null,
       "usage": ["prevue doctor <file>"],
       "args": [
@@ -575,9 +575,9 @@
       "openWorld": false,
       "pictures": "board",
       "limitSeconds": 300,
-      "inRepository": true,
+      "takesProject": false,
       "insteadOf": null,
-      "usage": ["prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--no-watch] [--idle <minutes>] [--no-open]"],
+      "usage": ["prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--watch <directory>]... [--no-watch] [--idle <minutes>] [--no-open]"],
       "args": [
         {
           "name": "classpath",
@@ -598,6 +598,13 @@
           "kind": "target",
           "flag": "--show",
           "required": false
+        },
+        {
+          "name": "watch",
+          "kind": "files",
+          "flag": "--watch",
+          "required": false,
+          "note": "Directories to watch besides the repository's own sources."
         },
         {
           "name": "noWatch",
@@ -629,7 +636,7 @@
       "openWorld": true,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": false,
+      "takesProject": false,
       "insteadOf": {
         "command": "warmup",
         "reason": "setup only downloads the toolchain — the dump is warmup"
@@ -660,9 +667,9 @@
       "openWorld": true,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--project <directory>] [--out <dump json>] [--background] [--show] [--no-open]"],
+      "usage": ["prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--out <dump json>] [--background] [--show] [--no-open] [--project <directory>]"],
       "args": [
         {
           "name": "file",
@@ -728,9 +735,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue status"],
+      "usage": ["prevue status [--project <directory>]"],
       "args": [],
       "rules": []
     },
@@ -743,9 +750,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue log [lines]"],
+      "usage": ["prevue log [lines] [--project <directory>]"],
       "args": [
         {
           "name": "lines",
@@ -766,7 +773,7 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": false,
+      "takesProject": false,
       "insteadOf": null,
       "usage": ["prevue paths"],
       "args": [],
@@ -781,9 +788,9 @@
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
-      "inRepository": true,
+      "takesProject": true,
       "insteadOf": null,
-      "usage": ["prevue stop [--mine|--all]"],
+      "usage": ["prevue stop [--mine|--all] [--project <directory>]"],
       "args": [
         {
           "name": "mine",

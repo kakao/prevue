@@ -101,10 +101,7 @@ JUDGED = {"show": show, "wait": wait, "previews": previews, "open": open_command
 def run(client, command, given, words, shared):
     spec = COMMANDS[command]
     if spec["runs"] == "launcher":
-        return client.run_lifecycle(command, words + (shared if takes_project(spec) else []))
+        return client.run_lifecycle(command, words, shared)
     judged = JUDGED.get(command)
     return judged(client, given) if judged else forward(client, spec, given)
 
-
-def takes_project(spec):
-    return any("--project " in line for line in spec["usage"])

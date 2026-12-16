@@ -18,7 +18,6 @@
     "nextCall": {
       "tool": "setup",
       "arguments": {
-        "project": "<tmp>/<case>/repo",
         "background": true
       }
     },

@@ -154,7 +154,7 @@ class PrepareGolden(Golden, CliCase):
         out, code = self.run_cli("show", self.file)
         self.check("show-approve", out, code)
         self.assertEqual(out["nextCall"]["tool"], "setup")
-        self.assertEqual(out["nextCall"]["arguments"]["project"], os.path.abspath(self.r.root))
+        self.assertEqual(out["nextCall"]["arguments"], {"background": True})
 
     def test_doctor_는_다음과_그다음을_구조로_싣는다(self):
         out, code = self.run_cli("doctor", self.file)

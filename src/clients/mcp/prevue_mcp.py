@@ -43,7 +43,7 @@ def property_schema(arg):
 
 
 def needs_project(spec):
-    return (spec["inRepository"] and not any(arg["kind"] in LOCATORS or arg.get("everyRepository") for arg in spec["args"]))
+    return spec["takesProject"] and not any(arg["kind"] in LOCATORS or arg.get("everyRepository") for arg in spec["args"])
 
 
 def tool(name, description, properties, required=(), read_only=False, open_world=False):
@@ -91,7 +91,7 @@ def where(spec, args):
         value = value[0] if isinstance(value, list) and value else value
         if arg["kind"] in LOCATORS and isinstance(value, str) and os.path.isabs(value):
             return os.path.dirname(value.split("#")[0])
-    if not spec["inRepository"] or any(arg.get("everyRepository") and args.get(arg["name"]) for arg in spec["args"]):
+    if not spec["takesProject"] or any(arg.get("everyRepository") and args.get(arg["name"]) for arg in spec["args"]):
         return os.path.expanduser("~")
     raise Refusal(f"{spec['name']} needs project — the absolute path of the repository folder")
 

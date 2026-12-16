@@ -1,3 +1,3 @@
-prevue log [lines]
+prevue log [lines] [--project <directory>]
 
 The end of the server log (40 lines by default). For each save, the reload line has the detect · compile · render times.

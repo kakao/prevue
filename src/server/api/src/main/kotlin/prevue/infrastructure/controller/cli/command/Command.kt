@@ -40,7 +40,7 @@ internal data class Tool(
     val openWorld: Boolean = false,
     val pictures: Pictures = Pictures.NONE,
     val limitSeconds: Int = 120,
-    val inRepository: Boolean = true,
+    val takesProject: Boolean = true,
 )
 
 internal data class Item(val args: List<Arg<*>>, val optional: Boolean)
@@ -83,6 +83,8 @@ internal abstract class Command(val name: String, val runs: Runs, val section: S
 
     protected fun number(name: String, hint: String, limits: Limits = Limits(), use: Arg.Use = Arg.Use()): Arg<Number> =
         declare(Arg(name, Kind.NUMBER, hint, use, limits) { it as? Number })
+
+    val shared: List<Arg<*>> get() = Shared.args.filter { tool.takesProject || it != Shared.project }
 
     protected fun files(name: String, hint: String, use: Arg.Use): Arg<List<String>> =
         declare(Arg(name, Kind.FILES, hint, use, Limits()) { given -> (given as? List<*>)?.map { it.toString() } })

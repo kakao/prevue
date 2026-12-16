@@ -1,4 +1,4 @@
-prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--project <directory>] [--out <dump json>] [--background] [--show] [--no-open]
+prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--out <dump json>] [--background] [--show] [--no-open] [--project <directory>]
 
 --background (what next · then carry) runs the same warmup in a new session and answers right away: outcome Started, preparing
 ([{command · elapsedSeconds · log}]) and next prevue show <file> — show waits for it and starts the preview. It stops at the dump; the

@@ -1,1 +1,1 @@
-{"ok":false,"missing":["toolchain","dump","server"],"ask":"Shall I go ahead?","nextCall":{"tool":"setup","arguments":{"project":"/r"}},"thenCall":{"tool":"warmup","arguments":{"file":"/r/app/src/main/kotlin/A.kt"}}}
+{"ok":false,"missing":["toolchain","dump","server"],"ask":"Shall I go ahead?","nextCall":{"tool":"setup","arguments":{"background":true}},"thenCall":{"tool":"warmup","arguments":{"file":"/r/app/src/main/kotlin/A.kt"}}}
