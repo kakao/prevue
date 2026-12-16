@@ -11,10 +11,12 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import unittest
 
 from test_server_records import free_port
 from cli_source import copy_checkout, copy_client
+from launcher.call import Call, worker_argv
 from test_plan import Case, P, fake_jdk, fake_sdk
 
 PLUGIN = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
@@ -42,10 +44,20 @@ class Baked(Case):
 
     def prevue(self, *args, **extra):
         env = {k: v for k, v in os.environ.items()
-               if k not in ("PREVUE_PORT", "PREVUE_PREPARATION", "PREVUE_JDK", "PREVUE_JDK_RESOLVED", "CODEX_SANDBOX", "PREVUE_DIST")}
+               if k not in ("PREVUE_PORT", "PREVUE_JDK", "CODEX_SANDBOX")}
         env.update(HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
                    GRADLE_USER_HOME=os.path.join(self.home, ".gradle"), NO_OPEN="1", **extra)
-        p = subprocess.run([self.cli] + list(args), cwd=self.tmp.name, env=env,
+        return self.answered([self.cli, *args], env)
+
+    def prepared_start(self, launcher, **extra):
+        request = worker_argv(Call(self.tmp.name, preparation=os.path.join(self.tmp.name, "prep")), "start",
+                              {"classpath": "/dump.json", "noOpen": True}, str(free_port()))[-1]
+        env = dict({k: v for k, v in os.environ.items() if k not in ("PREVUE_JDK", "CODEX_SANDBOX")}, HOME=self.home,
+                   PREVUE_HOME=os.path.join(self.home, ".prevue"), NO_OPEN="1", **extra)
+        return self.answered([sys.executable, os.path.join(launcher, "worker.py"), request], env)
+
+    def answered(self, argv, env):
+        p = subprocess.run(argv, cwd=self.tmp.name, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         return p.returncode, json.loads(p.stdout.decode().strip().splitlines()[-1])
 
@@ -70,19 +82,17 @@ class Baked(Case):
         return trace
 
     def test_start_says_setup_instead_of_launching_on_missing_jars(self):
-        code, out = self.prevue("start", "--classpath", "/dump.json", "--no-open", PREVUE_PORT=str(free_port()),
-                                PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
+        code, out = self.prepared_start(os.path.join(self.plugin, "cli/launcher"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]))
         self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "servers")))
 
     def test_start_after_an_update_sends_a_missing_lib_bundle_to_setup_without_gradle(self):
         self.toolchain(LAYOUTLIB, COMPILER)
         gradle = self.traced(os.path.join(self.plugin, "toolchain", "gradlew"))
-        code, out = self.prevue("start", "--classpath", "/dump.json", "--no-open", PREVUE_PORT=str(free_port()),
-                                PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-start"), "21.0.12"),
-                                PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
+        code, out = self.prepared_start(os.path.join(self.plugin, "cli/launcher"),
+                                        PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-start"), "21.0.12"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]), out)
-        self.assertTrue(out["next"].endswith("prevue setup --background"), out)
+        self.assertEqual(out["nextCall"], {"tool": "setup", "arguments": {"background": True}})
         self.assertFalse(os.path.exists(gradle), "start 가 Gradle 을 불렀다")
 
     def setup_calls(self, *setup_args, body=""):
@@ -142,9 +152,7 @@ class Baked(Case):
         with open(os.path.join(self.plugin, "VERSION"), "w") as f:
             f.write("0.2.0\n")
         self.toolchain(LAYOUTLIB, COMPILER, LIB)
-        self.prevue("start", "--classpath", "/dump.json", "--no-open", PREVUE_PORT=str(free_port()),
-                    PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-version"), "21.0.12"),
-                    PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
+        self.prepared_start(os.path.join(self.tmp.name, "src/launcher"), PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-version"), "21.0.12"))
         with open(os.path.join(dist, "VERSION")) as f:
             self.assertEqual(f.read(), "0.2.0\n")
 

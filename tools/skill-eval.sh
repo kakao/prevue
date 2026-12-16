@@ -1,5 +1,5 @@
 #!/bin/sh
-# 스킬 평가(NFR-15 · D-55). 진짜 스킬 · 도움말에 가짜 prevue(tests/evals/prevue)를 끼운 평가용 플러그인을 build/eval-plugin 에
+# 스킬 평가(NFR-15 · D-55). 진짜 스킬 · 도움말 · CLI · MCP 에 가짜 명령 실행(tests/evals/fake_commands.py)을 끼운 평가용 플러그인을 build/eval-plugin 에
 # 조립해 tests/evals/cases 의 케이스를 돌린다 — 렌더러 · 대상 저장소 없이. 심볼릭 링크로 엮지 않는다: 평가는 플러그인 트리 밖을
 # 가리키는 링크를 읽지 않는다. 모델 호출이 들어 비용이 있다(케이스 6 × 3회 ≈ $5) — CI 에는 걸지 않고, 스킬 · 도움말을 고친 PR 에서
 # 손으로 돌려 결과를 PR 에 적는다.
@@ -18,7 +18,7 @@ SERVERS=""
 [ "$MCP" = on ] && SERVERS=',"mcpServers":{"prevue":{"command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/bin/prevue-mcp"]}}'
 printf '{"name":"prevue","description":"Prevue 스킬 평가용 — 가짜 prevue","skills":"./skills/claude/"%s}\n' "$SERVERS" > "$P/.claude-plugin/plugin.json"
 python3 tools/bake-client.py "$P"
-cp tests/evals/prevue "$P/bin/prevue" && chmod +x "$P/bin/prevue"
+python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as c; c.install_fake(sys.argv[1])' "$P"
 SERVED=""
 [ "$MCP" = on ] && SERVED="--mocks off"
 python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as c; c.fixtures(sys.argv[1])' "$P/fixtures"

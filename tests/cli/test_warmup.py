@@ -2,8 +2,11 @@
 실행: python3 -m unittest discover -s tests/cli
 """
 
+import contextlib
+import io
 import json
 import os
+from pathlib import Path
 import shlex
 import shutil
 import subprocess
@@ -16,14 +19,17 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from cli_source import CLI, SRC
+from cli_source import CLI
 from launcher import prevue_plan as P  # noqa: E402
 from test_plan import Repo, fake_jdk, search_path  # noqa: E402
 from launcher.locations import ROOT
+from launcher.call import Call
+from launcher.lifecycle import Launcher
+from launcher import warmup as warmup_module
+from clients.cli.next_line import SELF
 from launcher import jdk_rule  # noqa: E402
 
 PREVUE = str(CLI)
-PLAN_PY = str(SRC / "launcher/prevue_plan.py")
 
 # 가짜 gradlew — 부를 때마다 대상(-Dprevue.project.N · variant.N · out.N)을 한 줄 적고, 대상마다 덤프를, -Dprevue.timing 에 단계 시각을 쓴다.
 # FAKE_FAIL_BOTH 가 있으면 대상이 둘인 부름은 실패한다(합친 호출이 실패하는 경우). FAKE_NO_CLASSPATH 면 덤프에 classPath 가 없다
@@ -342,7 +348,7 @@ class Warmup(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PATH": search_path()}):     # PATH 에 prevue 가 없다 — next 는 이 체크아웃의 경로다
             rc, out = self.warmup(self.repo(built=False), kmp={":core:ui": ":app [debug]; :tb [debug]"})
         self.assertEqual((rc, out.get("need")), (2, "choose"), out)
-        self.assertEqual(shlex.split(out["next"])[0], P.SELF, out)
+        self.assertEqual(shlex.split(out["next"])[0], SELF, out)
         self.assertEqual(len(self.calls()), 1)
 
     def test_KMP_모듈의_앱을_못_찾으면_지금_안내로_멈춘다(self):
@@ -382,23 +388,27 @@ class Combine(unittest.TestCase):
 
 
 class Finish(unittest.TestCase):
-    """warmup-finish — 내릴 서버를 먼저 내보내고, 지문을 못 적어도 응답을 낸다."""
-
-    def test_지문을_못_적어도_내릴_서버와_응답을_낸다(self):
-        with tempfile.TemporaryDirectory() as t:
-            out = os.path.join(t, "core_ui-debug.json")
-            with open(out, "w") as f:
+    def test_지문을_못_적어도_서버를_내리고_응답을_낸다(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, PREVUE_HOME=t):
+            launcher = Launcher(Call(t))
+            work = warmup_module.Warmup.__new__(warmup_module.Warmup)
+            work.launcher, work.repo, work.module, work.variant, work.file = launcher, t, ":core:ui", "debug", ""
+            work.java, work.java_source, work.calls, work.ms = "", "none", 1, 100
+            work.runs = Path(t) / "warmup-runs.jsonl"
+            work.out = os.path.join(t, "core_ui-debug.json")
+            with open(work.out, "w") as f:
                 json.dump({"project": ":core:ui", "variant": "debug", "classPath": [], "resourceApkPath": ""}, f)
-            status = json.dumps({"module": ":core:ui", "modules": [":core:ui"], "variant": "debug", "root": "/prevue"})
-            p = subprocess.run([sys.executable, PLAN_PY, "warmup-finish", t, "1791948233834", ":core:ui", "debug", "/prevue",
-                                out, os.path.join(t, "없는-덤프.json"), "", "", "", "1", "100", ""],
-                               input="8791\t%s\n" % status, capture_output=True, text=True, timeout=30)
-            lines = p.stdout.splitlines()
-            self.assertEqual((p.returncode, lines[:2]), (0, ["8791", ""]), p.stderr)
-            self.assertEqual(json.loads(lines[2])["stoppedServers"], [8791])
-            self.assertIn("couldn't write build file fingerprints", p.stderr)
-            with open(out) as f:
-                self.assertIn("buildFiles", json.load(f))   # 읽을 수 있는 덤프에는 적었다
+            status = json.dumps({"module": ":core:ui", "modules": [":core:ui"], "variant": "debug", "root": str(launcher.root)})
+            with mock.patch.object(work, "take_dumps", return_value=os.path.join(t, "없는-덤프.json")), \
+                    mock.patch.object(launcher.seats, "any_repo_servers", return_value=["8791\t" + status]), \
+                    mock.patch.object(launcher, "restart") as restart, mock.patch.object(launcher, "await_exit"), \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                out, code = work.run()
+            restart.assert_called_once_with("8791")
+            self.assertEqual((code, out["stoppedServers"]), (0, [8791]))
+            self.assertIn("couldn't write build file fingerprints", err.getvalue())
+            with open(work.out) as f:
+                self.assertIn("buildFiles", json.load(f))
 
 
 class GradleRun(unittest.TestCase):

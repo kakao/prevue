@@ -2,50 +2,62 @@
 PATH 의 prevue 가 이 bin/prevue 면 지금처럼 "prevue …", 아니면(워크트리 · 다른 판 · PATH 에 없음) 이 bin/prevue 의 경로다.
 """
 
-import json
 import os
-from pathlib import Path
 import shlex
-import subprocess
-import sys
 import unittest
 from unittest import mock
 
-from cli_source import CLI, SRC
-from clients.sdk.client import redirected
+from cli_source import CLI
+from clients.cli import next_line
+from clients.sdk.commands import addressed, redirected
 from test_plan import P, installed_path, search_path
 import test_lang
 
-ROOT = Path(__file__).resolve().parents[2] / "plugin"
 SELF = os.path.realpath(CLI)
 
 
-class Runnable(unittest.TestCase):
-    def runnable(self, found, resp):
-        with mock.patch.object(P.shutil, "which", return_value=found), mock.patch.dict(os.environ, {}, clear=True):
-            return P.runnable(resp)
+class Drawn(unittest.TestCase):
+    def drawn(self, found, resp):
+        with mock.patch.object(next_line.shutil, "which", return_value=found):
+            return next_line.drawn(resp)
 
     def test_PATH_의_prevue_가_남이면_이_바이너리_경로다(self):
-        out = self.runnable("/elsewhere/bin/prevue", {"nextCall": P.call("start", classpath="/a.json"), "thenCall": P.call("show", target="/B.kt")})
+        out = self.drawn("/elsewhere/bin/prevue", {"nextCall": P.call("start", classpath="/a.json"), "thenCall": P.call("show", target="/B.kt")})
         self.assertEqual((out["next"], out["then"]), (shlex.quote(SELF) + " start --classpath /a.json", shlex.quote(SELF) + " show /B.kt"))
+        self.assertEqual(list(out), ["next", "nextCall", "then", "thenCall"])
 
-    def test_두_번_거쳐도_한_번만_바뀐다(self):
-        once = self.runnable(None, {"nextCall": P.call("warmup", file="/a/B.kt", note="note")})
-        self.assertEqual(self.runnable(None, json.loads(json.dumps(once))), once)
-        self.assertEqual(once["next"], shlex.quote(SELF) + " warmup /a/B.kt --background   # note")
+    def test_꼬리_설명은_주석으로_붙는다(self):
+        self.assertEqual(self.drawn(None, {"nextCall": P.call("warmup", file="/a/B.kt", note="note")})["next"],
+                         shlex.quote(SELF) + " warmup /a/B.kt --background   # note")
 
+    def test_지난_준비의_다음_조치도_그린다(self):
+        out = self.drawn(SELF, {"lastRun": {"outcome": "NeedsChoice", "nextCall": P.call("warmup", file="/a/B.kt", choose="resourcesFrom", options=[":app", ":wear"])}})
+        self.assertEqual(out["lastRun"]["next"], "prevue warmup /a/B.kt --resources-from <:app|:wear> --background")
+
+
+class Addressed(unittest.TestCase):
+    def arguments(self, slot, repo="/r", lang=""):
+        addressed(slot, repo, lang)
+        return slot["arguments"]
+
+    def test_파일이_없고_저장소를_쓰는_호출에만_project_를_싣는다(self):
+        self.assertEqual(self.arguments(P.call("warmup", module=":app", show=True))["project"], "/r")
+        for slot in (P.call("warmup", file="/r/A.kt", project="/r"), P.call("show", target="/r/A.kt"), P.call("setup"),
+                     P.call("start", classpath="/d.json"), P.call("doctor", file="/r/A.kt")):
+            with self.subTest(slot["tool"]):
+                self.assertNotIn("project", self.arguments(slot))
+
+    def test_언어는_호출마다_넘긴_값이다(self):
+        self.assertEqual(self.arguments(P.call("setup"), lang="ko"), {"background": True, "lang": "ko"})
+        self.assertNotIn("lang", self.arguments(P.call("setup")))
 
 
 class SetupRefused(unittest.TestCase):
     def test_받은_덤프_인자를_절대경로로_모두_잇는다(self):
-        slot = json.loads(redirected("setup", ["--offline", "--module", ":app", "--project", ".", "--variant", "debug", "--out", "o.json"]).text)["nextCall"]
+        slot = redirected("setup", ["--offline", "--module", ":app", "--project", ".", "--variant", "debug", "--out", "o.json"]).data["nextCall"]
         self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("."), "variant": "debug", "out": os.path.abspath("o.json"), "background": True})
-        self.assertEqual(P.shell(slot), "prevue warmup --module :app --project %s --variant debug --out %s --background"
+        self.assertEqual(next_line.line(slot), "prevue warmup --module :app --project %s --variant debug --out %s --background"
                          % (shlex.quote(os.path.abspath(".")), shlex.quote(os.path.abspath("o.json"))))
-
-    def test_불리언_show_는_파일이_아니라_project_를_남긴다(self):
-        slot = P.addressed(P.call("warmup", module=":app", show=True), "/r")
-        self.assertEqual(slot["arguments"]["project"], "/r")
 
 
 class Reread(unittest.TestCase):
@@ -53,14 +65,8 @@ class Reread(unittest.TestCase):
         f = "/r/app/src/main/kotlin/A.kt"
         plan = {"ok": True, "module": ":app", "toolchain": True, "classpath": "/x.json",
                 "nextCall": {"tool": "warmup", "arguments": {"file": f, "resourcesFrom": ":wear"}}}
-        status = {"module": ":app", "stale": {"resources": ["strings.xml"]}}
-        env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX")}
-        env.update(PATH=search_path(), PREVUE_LANG="")
-        p = subprocess.run([sys.executable, str(SRC / "launcher/prevue_plan.py"), "doctor", json.dumps(plan), "0", "true",
-                            "http://127.0.0.1:1/", f, json.dumps(status), "false", "", "false", "", "", "", ""],
-                           capture_output=True, text=True, env=env)
-        out = json.loads(p.stdout)
-        self.assertEqual(shlex.split(out["next"]), [SELF, "warmup", f, "--resources-from", ":wear"], out)
+        out, _ = P.doctor(plan, 0, True, "http://127.0.0.1:1/", f, ":app", False, "", {}, dstale=["resources"])
+        self.assertEqual(out["nextCall"]["arguments"], {"file": f, "resourcesFrom": ":wear"})
 
 
 class CallerCli(test_lang.CliCase):

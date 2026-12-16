@@ -26,7 +26,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CALLS_LOG, CASES, ROOT, bake_source_client, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CALLS_LOG, CASES, ROOT, bake_eval_client, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
 from skill_eval_usage import codex as usage_of
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
@@ -46,9 +46,6 @@ CODEX = os.environ.get("PREVUE_EVAL_CODEX") or "codex"
 # ── 조립 ─────────────────────────────────────────────────────────────────────
 
 def assemble(src=ROOT, mcp=True):
-    """로컬 마켓플레이스. 심볼릭 링크가 아니라 사본이다 — 플러그인 트리 밖을 가리키는 링크는 실리지 않는다(Claude 평가에서 실측).
-    src 는 스킬 · 도움말을 가져올 체크아웃이다(--skills-from). 가짜 prevue · 케이스 · 채점기는 늘 이 체크아웃의 것이라
-    두 판을 견주면 차이가 스킬 · 도움말 몫만 남는다."""
     if os.path.isdir(MARKET):
         shutil.rmtree(MARKET)
     plugin = os.path.join(MARKET, "prevue")
@@ -63,7 +60,6 @@ def assemble(src=ROOT, mcp=True):
                                 "category": "Developer Tools"}]}, f, ensure_ascii=False, indent=1)
     # 플러그인은 plugin/ 에 있다(D-123). 그 전 판의 체크아웃은 루트가 곧 플러그인이다
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
-    source_baked = bake_source_client(src, plugin)
     with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
         manifest = json.load(f)
     if mcp and os.path.exists(os.path.join(product, ".mcp.json")):
@@ -73,24 +69,11 @@ def assemble(src=ROOT, mcp=True):
             server["env_vars"] = server.get("env_vars", []) + EVAL_ENV
         with open(os.path.join(plugin, ".mcp.json"), "w") as f:
             json.dump(servers, f, indent=2)
-        if not source_baked:
-            shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(plugin, "bin", "prevue-mcp"))
     else:
         manifest.pop("mcpServers", None)
     with open(os.path.join(plugin, ".codex-plugin", "plugin.json"), "w") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
-    if not source_baked:
-        # 스킬은 복사한 매니페스트의 skills 경로에서 그 자리로 옮긴다 — 판마다 자리가 다르다(D-138 전은 codex/skills/)
-        with open(os.path.join(plugin, ".codex-plugin", "plugin.json")) as f:
-            skills = os.path.normpath(json.load(f)["skills"])
-        shutil.copytree(os.path.join(product, skills), os.path.join(plugin, skills))
-        # 도움말은 cli/ 에 있다(D-137). 그 전 판은 bin/help 다
-        helps = os.path.join(product, "cli", "help")
-        shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(plugin, "cli", "help"))
-        for name in glob.glob(os.path.join(product, "cli", "*.py")):
-            shutil.copy(name, os.path.join(plugin, "cli", os.path.basename(name)))
-    shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(plugin, "bin", "prevue"))
-    os.chmod(os.path.join(plugin, "bin", "prevue"), 0o755)
+    bake_eval_client(src, plugin, os.path.join(plugin, ".codex-plugin", "plugin.json"))
     fixtures(os.path.join(plugin, "fixtures"))
     # 설치 = 캐시에 사본을 두는 것 + 설정 두 줄(마켓플레이스 · enabled). 설정은 실행마다 -c 로 줘서 사용자 config.toml 을 건드리지 않고,
     # 캐시는 `prevue-eval` 마켓 이름 아래에만 둔다 — 사용자 설정이 그 이름을 모르므로 평소 Codex 세션에는 실리지 않는다.

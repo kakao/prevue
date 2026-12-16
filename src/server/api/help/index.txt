@@ -8,6 +8,7 @@ Every response
                              Done · Failed · NeedsApproval · NeedsChoice · Blocked · NeedsEscalation · NoServer · Pending · Skipped ·
                              Started (a background setup · warmup began) · Preparing (one is still running)
   nextCall · thenCall        next · then as a call: tool (the command) and arguments (file · files · target, flags in camelCase).
+                             Only the shell output carries next · then; an MCP tool's answer carries the calls alone.
                              A call without a file carries project when it needs a repository — that repository's folder (for warmup it is also --project).
                              Paths are absolute.
                              choose names the one argument left empty — don't make that call as is: put the ask to the person,

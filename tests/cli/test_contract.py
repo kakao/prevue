@@ -9,11 +9,12 @@ import unittest
 from unittest import mock
 
 from cli_source import SRC
-from clients.cli import commands, main
+from clients.cli import main
 from clients.mcp import prevue_mcp
-from clients.sdk.client import Client, FINDS_REPOSITORY, Reply
+from clients.sdk import commands
+from clients.sdk.client import Client, Reply
 from clients.sdk.contract import COMMANDS, Refusal, all_args, parse, validate
-from launcher import prevue_plan as plan
+from launcher import lifecycle
 
 VALID = {
     "show": ["demo.X"], "wait": [], "close": ["demo.X"], "previews": ["--of", "X"], "board": [], "card": ["0"], "reload": [],
@@ -167,23 +168,25 @@ class Forwarding(unittest.TestCase):
         client = mock.Mock(spec=Client)
         client.post.return_value = Reply("{}")
         with mock.patch.dict(COMMANDS, ping=spec):
+            client.resolve.return_value = None
             given = parse("ping", ["--note-text", "안녕", "--project", tempfile.gettempdir()])
-            commands.run(client, "ping", given, [], [])
-            words, where = prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()})
+            with mock.patch.object(commands, "Client", return_value=client):
+                self.assertEqual(commands.run("ping", given, commands.call_of("/", {})).data, {"exitCode": 0})
+            self.assertEqual(prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()}),
+                             ({"noteText": "안녕"}, tempfile.gettempdir()))
         client.post.assert_called_once_with("/ping", {"noteText": "안녕"})
-        self.assertEqual((words, where), (["ping", "--note-text", "안녕"], tempfile.gettempdir()))
 
 
 class HandWritten(unittest.TestCase):
     ALLOWED = {
-        "clients/cli/commands.py": {"show", "wait", "previews", "open", "status", "selection"},
-        "clients/sdk/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews", "start"},
-        "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open"},
-        "launcher/prevue_background.py": {"show", "warmup", "setup", "start", "stop", "log", "wait"},
-        "launcher/prevue_plan.py": {"show", "doctor", "warmup", "reload", "wait", "close", "previews", "card", "focus", "touch", "scroll",
-                                    "type", "log", "setup", "start", "stop", "paths"},
-        "launcher/prevue_prepare.py": {"warmup", "start", "open", "stop", "status"},
+        "clients/sdk/commands.py": {"show", "wait", "previews", "open", "status", "selection"},
+        "clients/sdk/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
+        "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open", "show"},
+        "launcher/prevue_background.py": {"show", "start", "log"},
+        "launcher/prevue_plan.py": {"show", "doctor", "warmup", "setup", "start", "previews"},
+        "launcher/prevue_prepare.py": {"warmup", "start", "open", "status", "show"},
         "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup"},
+        "launcher/seats.py": {"show"},
         "launcher/worker.py": {"start"},
     }
 
@@ -208,15 +211,21 @@ class HandWritten(unittest.TestCase):
         self.assertEqual({file: sorted(names - self.ALLOWED.get(file, set())) for file, names in found.items()
                           if names - self.ALLOWED.get(file, set())}, {})
 
-    def test_the_launchers_own_table_matches_the_declaration(self):
-        for name, spec in COMMANDS.items():
-            with self.subTest(name):
-                self.assertEqual(sorted(plan.POSITIONAL.get(name, ())), sorted(arg["name"] for arg in spec["args"] if "flag" not in arg))
-                self.assertEqual(name in plan.PROJECT_FLAG, spec["takesProject"] and name in FINDS_REPOSITORY)
-                self.assertEqual(name in plan.WITHOUT_PROJECT, not spec["takesProject"])
-                for arg in spec["args"]:
-                    if "flag" in arg and arg["kind"] != "pairs":
-                        self.assertEqual(plan.flag(arg["name"]), arg["flag"])
+    def test_the_launcher_reads_no_command_arguments(self):
+        flags = {arg["flag"] for spec in COMMANDS.values() for arg in all_args(spec) if "flag" in arg}
+        sent_to_the_server = {flag for _, flag in lifecycle.SERVER_FLAGS} | {"--port", "--root", "--viewer"}
+        for path in sorted(SRC.glob("launcher/*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            found = {node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.value in flags}
+            allowed = sent_to_the_server if path.name == "lifecycle.py" else set()
+            with self.subTest(path.name):
+                self.assertLessEqual(found, allowed | {"--offline"})
+
+    def test_the_server_flags_are_the_declared_ones(self):
+        declared = {arg["name"]: arg["flag"] for arg in COMMANDS["start"]["args"]}
+        self.assertEqual(dict(lifecycle.SERVER_FLAGS), {name: flag for name, flag in declared.items() if name != "noOpen"})
+        self.assertEqual(lifecycle.server_flags({"classpath": "/cp.json", "show": "/A.kt", "watch": ["/a", "/b"], "noWatch": True, "idle": "5m", "noOpen": True}),
+                         ["--classpath", "/cp.json", "--show", "/A.kt", "--watch", "/a", "--watch", "/b", "--no-watch", "--idle", "5m"])
 
 
 if __name__ == "__main__":

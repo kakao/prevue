@@ -22,6 +22,7 @@ import unittest
 from unittest import mock
 
 from cli_source import CLI, SRC, copy_client
+from launcher.call import Call
 from launcher.lifecycle import Launcher
 from launcher import server_records as R  # noqa: E402
 from test_plan import fake_jdk, fake_sdk  # noqa: E402
@@ -479,7 +480,7 @@ class MainClass(unittest.TestCase):
 
 class ForceExit(unittest.TestCase):
     def test_unconfirmed_exit_after_both_signals_is_failure(self):
-        launcher = Launcher(8791)
+        launcher = Launcher(Call("/"))
         with mock.patch.object(launcher, "pid", return_value=123), \
                 mock.patch.object(launcher.seats, "alive", return_value=[("8791", "unknown")]), \
                 mock.patch("launcher.lifecycle.os.kill") as send, \

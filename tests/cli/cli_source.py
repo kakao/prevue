@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import runpy
 import shutil
@@ -19,3 +20,11 @@ def copy_checkout(root):
                         ignore=shutil.ignore_patterns("__pycache__"))
     (Path(root) / "src/server").mkdir(exist_ok=True)
     return str(Path(root) / "src/clients/cli/bin/prevue")
+
+
+def drawn_call(out, key="next"):
+    from clients.cli.next_line import line
+    from clients.sdk.commands import addressed
+    slot = json.loads(json.dumps(out[key + "Call"]))
+    addressed(slot, out.get("repo"), "")
+    return line(slot)
