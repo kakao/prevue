@@ -168,19 +168,44 @@ class Forwarding(unittest.TestCase):
         spec = dict(COMMANDS["card"], name="ping", route={"method": "POST", "path": "/ping"}, runs="server", rules=[],
                     args=[{"name": "noteText", "kind": "text", "flag": "--note-text", "required": True}])
         client = mock.Mock(spec=Client)
-        client.post.return_value = Reply("{}")
+        client.request.return_value = Reply("{}")
         with mock.patch.dict(COMMANDS, ping=spec):
             client.resolve.return_value = None
             given = parse("ping", ["--note-text", "안녕", "--project", tempfile.gettempdir()])
             with mock.patch.object(commands, "Client", return_value=client):
                 self.assertEqual(commands.run("ping", given, commands.call_of("/", {})).data, {"exitCode": 0})
             self.assertEqual(prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()}), (given, tempfile.gettempdir()))
-        client.post.assert_called_once_with("/ping", {"noteText": "안녕"})
+        client.request.assert_called_once_with("ping", given)
+
+
+class Transport(unittest.TestCase):
+    def asked(self, command, given, answer=("{}", "200", 0), **call):
+        with mock.patch.dict(os.environ, PREVUE_HOME=tempfile.gettempdir()):
+            client = Client(commands.call_of("/", {}, **call), "9009")
+        with mock.patch.object(client.seats, "request", return_value=answer) as request:
+            reply = client.request(command, given)
+        return request.call_args.args, reply
+
+    def test_show_outlasts_the_first_drawing_and_the_wait_together(self):
+        (_, path, limit, body), _ = self.asked("show", {"target": "/A.kt", "timeout": 110, "lang": "ko"})
+        self.assertEqual((path, limit, json.loads(body)), ("/show", 230, {"target": "/A.kt", "timeout": 110, "by": "cli"}))
+
+    def test_detail_is_asked_only_where_it_is_declared(self):
+        for command, sent in (("wait", True), ("card", None)):
+            (_, _, _, body), _ = self.asked(command, {"index": 0}, detail=True)
+            self.assertEqual(json.loads(body).get("detail"), sent, command)
+
+    def test_the_exit_code_is_the_one_in_the_answer(self):
+        rows = [("wait", '{"exitCode":1}', "200", 1), ("touch", '{"exitCode":2}', "409", 2), ("selection", '{"exitCode":1}', "404", 1),
+                ("wait", "{}", "422", 1), ("board", "{}", "200", 0), ("board", "<html>", "404", 3)]
+        for command, raw, status, code in rows:
+            with self.subTest(command, raw=raw):
+                self.assertEqual(self.asked(command, {}, (raw, status, 0))[1].code, code)
 
 
 class HandWritten(unittest.TestCase):
     ALLOWED = {
-        "clients/sdk/commands.py": {"show", "wait", "previews", "open", "status", "selection"},
+        "clients/sdk/commands.py": {"show", "previews", "open", "status", "selection"},
         "clients/sdk/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
         "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open", "show"},
         "launcher/prevue_background.py": {"show", "start", "log"},

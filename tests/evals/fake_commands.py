@@ -166,8 +166,8 @@ class Fake:
         reply = json.loads(self.loop_board(False).text)
         message = ("Card 0 is interactive (a person may be using it in the viewer), so the other cards are redrawn once input is quiet for a second — "
                    "cards other than 0 may still be images from before the save. Wait again a little later")
-        cards = reply.pop("cards")
-        return respond(dict(reply, exitCode=1, complete=False, interactive=0, message=message, cards=cards), 1)
+        head = {"ok": True, "outcome": "BoardDone", "exitCode": 1, "complete": False, "interactive": 0, "message": message}
+        return respond({**head, **{key: value for key, value in reply.items() if key not in head}}, 1)
 
     def loop_wait(self):
         count = self.waited()
