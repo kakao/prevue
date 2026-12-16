@@ -30,11 +30,13 @@
         "width": "number"
       }
     ],
+    "exitCode": "number",
     "file": "string",
     "focus": "number",
     "gen": "number"
   },
   "example": {
+    "exitCode": 0,
     "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
     "focus": 0,
     "gen": 4,

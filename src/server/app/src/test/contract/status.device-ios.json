@@ -80,6 +80,7 @@
         }
       }
     },
+    "exitCode": "number",
     "frameTrace": [
       {
         "changed": "boolean",
@@ -299,6 +300,7 @@
     "work": "null"
   },
   "example": {
+    "exitCode": 0,
     "repo": "<repo>",
     "module": ":app",
     "variant": "debug",

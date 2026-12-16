@@ -41,6 +41,7 @@ internal data class Tool(
     val pictures: Pictures = Pictures.NONE,
     val limitSeconds: Int = 120,
     val takesProject: Boolean = true,
+    val outcome: Boolean = false,
 )
 
 internal data class Item(val args: List<Arg<*>>, val optional: Boolean)

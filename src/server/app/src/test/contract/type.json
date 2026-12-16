@@ -3,6 +3,7 @@
   "schema": {
     "by": "string",
     "compile": "null",
+    "exitCode": "number",
     "failure": "null",
     "frames": "number",
     "freshLoader": "boolean",
@@ -38,6 +39,7 @@
   },
   "example": {
     "ok": true,
+    "exitCode": 0,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",

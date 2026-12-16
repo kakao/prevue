@@ -250,7 +250,7 @@
       },
       "deviceInsets": null,
       "postures": [],
-      "inPlace": false,
+      "inPlace": true,
       "liveWidth": 100,
       "liveHeight": 100
     },

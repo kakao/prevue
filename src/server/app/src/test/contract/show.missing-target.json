@@ -2,10 +2,14 @@
   "status": 400,
   "schema": {
     "error": "string",
-    "ok": "boolean"
+    "exitCode": "number",
+    "ok": "boolean",
+    "outcome": "string"
   },
   "example": {
     "ok": false,
+    "outcome": "Failed",
+    "exitCode": 1,
     "error": "java.lang.IllegalArgumentException: target(파일 경로 또는 FQN)이 필요하다"
   }
 }

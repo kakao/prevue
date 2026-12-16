@@ -124,10 +124,18 @@ class Status @Inject internal constructor(
 
         if (withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { compiled(it) || failed(it, wantedSources) } } == null)
             return timedOut(timeoutMs, waited(), "컴파일이 이 저장을 읽지 않았다 — 저장이 감시에 안 잡혔으면 reload 한다", includeBoard = false)
-        failedOrVacant(wantedSources, waited())?.let { return it }
-        val s = withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { answered(it) || failed(it, wantedSources) } }
+        return settled(wantedSources, timeoutMs, started)
+    }
+
+    suspend fun awaitBoard(timeoutMs: Long): WaitResult =
+        settled(setOfNotNull(ws.now.board?.file?.id), timeoutMs, ws.monotonic.nowNs())
+
+    private suspend fun settled(want: Set<SourceId>, timeoutMs: Long, startedNs: Long): WaitResult {
+        fun waited() = ws.monotonic.elapsedMs(startedNs)
+        failedOrVacant(want, waited())?.let { return it }
+        val s = withTimeoutOrNull((timeoutMs - waited()).coerceAtLeast(0)) { ws.state.first { answered(it) || failed(it, want) } }
             ?: return timedOut(timeoutMs, waited(), "보드를 다 그리지 못했다")
-        failedOrVacant(wantedSources, waited())?.let { return it }
+        failedOrVacant(want, waited())?.let { return it }
         return drawn(s, waited())
     }
 

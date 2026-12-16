@@ -2,10 +2,12 @@
   "status": 404,
   "schema": {
     "error": "string",
+    "exitCode": "number",
     "ok": "boolean"
   },
   "example": {
     "ok": false,
+    "exitCode": 1,
     "error": "선택이 없다 — 뷰어에서 화면의 요소를 클릭한다"
   }
 }

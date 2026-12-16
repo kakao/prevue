@@ -22,11 +22,10 @@ internal fun SourceFile.relTo(repoRoot: String): String = id.location.removePref
 internal fun ComposableDefinition.toJson(repoRoot: String): Map<String, Any?> =
     mapOf("path" to file.id.location, "rel" to file.relTo(repoRoot), "module" to file.module)
 
-internal fun composablePreviewsJson(of: String, found: ComposablePreviews?, repoRoot: String): Map<String, Any?> = mapOf(
-    "ready" to (found != null),
-    "of" to (found?.name ?: of),
-    "definitions" to found?.definitions.orEmpty().map { it.toJson(repoRoot) },
-    "previews" to found?.previews.orEmpty().map {
+internal fun composablePreviewsJson(found: ComposablePreviews, repoRoot: String): Map<String, Any?> = mapOf(
+    "of" to found.name,
+    "definitions" to found.definitions.map { it.toJson(repoRoot) },
+    "previews" to found.previews.map {
         mapOf("fqn" to it.fqn, "fn" to it.function, "file" to it.file.id.location, "rel" to it.file.relTo(repoRoot), "module" to it.file.module)
     },
 )

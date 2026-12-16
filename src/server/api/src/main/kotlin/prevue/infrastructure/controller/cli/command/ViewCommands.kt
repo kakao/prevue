@@ -13,7 +13,7 @@ internal object Show : Command(
             "two images come inline — see another with card. viewer is the address to give the person as a link. " +
             "complete:false means some cards are still images from before the last save. " +
             "exitCode 3 means it can't draw yet — read missing and ask. " + STOPPED,
-        pictures = Pictures.BOARD,
+        pictures = Pictures.BOARD, outcome = true,
     ),
 ) {
     val target = text(
@@ -40,7 +40,7 @@ internal object Wait : Command(
             "don't call show again or read status after a sleep. outcome " +
             "CompileFailed: fix the code, the images are from before the save. TimedOut: read message. complete:false: a card is " +
             "interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
-        readOnly = true, pictures = Pictures.CHANGED, limitSeconds = 0,
+        readOnly = true, pictures = Pictures.CHANGED, limitSeconds = 0, outcome = true,
     ),
 ) {
     val files = files("files", "file...", Use("Absolute paths of the files that were saved.", positional = true))
@@ -93,7 +93,7 @@ internal object Card : Command(
     Tool(
         "Draw one card of the board — also how to see a card show or wait left out; force redraws a card already drawn. " +
             "Its image comes inline.",
-        pictures = Pictures.SINGLE,
+        pictures = Pictures.SINGLE, outcome = true,
     ),
 ) {
     val index = count("index", "<index>", Limits(min = 0), CARD_INDEX)
@@ -105,7 +105,7 @@ internal object Card : Command(
 
 internal object Reload : Command(
     "reload", Runs.Route("POST", "/reload"), Section.VIEW,
-    Tool("Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so."),
+    Tool("Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so.", outcome = true),
 ) {
     val files = files("files", "file...", Use(positional = true))
     override val forms = listOf(Form("recompiles and redraws when the watcher missed a save", maybe(files)))
@@ -116,7 +116,7 @@ internal object Render : Command(
     Tool(
         "Redraw the interactive card (the one focus turned on); fresh uses a new task, at is the animation frame at that many ms. " +
             "To redraw one card of the board, use card with force instead. Its image comes inline.",
-        pictures = Pictures.LIVE,
+        pictures = Pictures.LIVE, outcome = true,
     ),
 ) {
     val fresh = switch("fresh")
