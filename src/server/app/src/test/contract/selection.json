@@ -12,6 +12,7 @@
     "chain": [
       "string"
     ],
+    "exitCode": "number",
     "file": "string",
     "image": "string",
     "interactive": "boolean",
@@ -36,6 +37,7 @@
   },
   "example": {
     "ok": true,
+    "exitCode": 0,
     "ref": "@<repo>/app/src/main/kotlin/demo/Cards.kt#L3",
     "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
     "line": 3,

@@ -1,17 +1,14 @@
 import os
 import re
-import time
 from typing import NamedTuple
 
-from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
-from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS, SHARED, Refusal, parse
+from clients.sdk.client import SHARED_NAMES, Client, Reply, error, respond, sandbox_reply
+from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS, Refusal, parse
 from launcher import prevue_plan as plan
 from launcher.call import Call
-from launcher.lifecycle import open_viewer, wait_view
-from launcher.prevue_result import sealed
+from launcher.lifecycle import open_viewer
+from launcher.prevue_result import placed, sealed
 from launcher.seats import object_of
-
-SHARED_NAMES = {arg["name"] for arg in SHARED}
 
 
 class Answer(NamedTuple):
@@ -65,65 +62,51 @@ def refused(command, reason, lang=""):
     return answered(command, error(str(reason)), lang)
 
 
-def transformed(client, result, viewer="", shown=None):
-    value, code = wait_view(result.text, viewer, shown, client.call.detail)
-    return respond(value, result.code or code) if isinstance(value, dict) else Reply(value, result.code or code)
-
-
-def forward(client, spec, given):
-    path = spec["route"]["path"]
-    if spec["route"]["method"] == "POST":
-        return client.post(path, {key: value for key, value in given.items() if key not in SHARED_NAMES})
-    raw, _, code = client.get(path)
-    return client.unreachable() if code else Reply(raw)
-
-
-def show(client, given, start_reply=None):
-    target, timeout = given["target"], given["timeout"]
-    if client.needs_start(target):
-        return start_reply or start_for(client, given)
-    result = client.post("/show", {key: given[key] for key in ("target", "index", "params") if key in given})
-    if not result.code:
+def show(client, given, started=None):
+    if client.needs_start(given["target"]):
+        return started or start_for(client, given)
+    reply = client.request("show", given)
+    if reply.code == 3 and os.path.isfile(given["target"]):
+        return started or start_for(client, given)
+    shown, more = object_of(reply.text), {}
+    if shown.get("tab"):
         client.mark_recent()
-    if result.code == 3 and os.path.isfile(target):
-        return start_reply or start_for(client, given)
-    shown = object_of(result.text)
-    if start_reply and shown:
-        shown["started"] = True
-        if object_of(start_reply.text).get("opened") is False:
-            shown["opened"] = False
-        result = respond(shown, result.code)
-    if result.code != 3 and shown.get("board"):
-        result = client.post("/wait", {"files": [target], "timeout": timeout})
-        if result.code != 3:
-            return transformed(client, result, client.viewer(), shown)
-    return result
+        if shown.get("board", shown) is not None:
+            more = {"viewer": client.viewer(), **kept(shown, "closedTab")}
+    if started:
+        more.update(started=True, **unopened(object_of(started.text)))
+    return respond(placed(shown, **more), reply.code) if shown else reply
+
+
+def kept(answer, *keys):
+    return {key: answer[key] for key in keys if key in answer}
+
+
+def unopened(answer):
+    return {"opened": False} if answer.get("opened") is False else {}
 
 
 def start_for(client, given):
     reply, attempted = client.start_for(given["target"], given["timeout"])
-    return show(client, given, start_reply=reply)._replace(log=reply.log) if attempted else reply
-
-
-def wait(client, given):
-    return transformed(client, client.post("/wait", {"files": given.get("files", []), "timeout": given["timeout"]}))
+    if not attempted:
+        return reply
+    shown = object_of(reply.text)
+    if "outcome" in shown and given.get("index") is None and not given.get("params"):
+        extra = {"preparationViewer", "reattached", "log"} | (set() if shown.get("tab") else {"viewer"})
+        own = {key: value for key, value in shown.items() if key not in extra}
+        return respond(placed(own, started=True, **unopened(shown)), reply.code, reply.log)
+    return show(client, given, started=reply)._replace(log=reply.log)
 
 
 def previews(client, given):
-    of = given.get("of")
-    if not of:
-        return client.post("/previews", {"file": given["file"]})
-    for _ in range(50):
-        out = client.post("/previews", {"of": of})
-        if out.code or object_of(out.text).get("ready") is not False:
-            break
-        time.sleep(0.2)
-    found = object_of(out.text)
-    return respond(*plan.previews_of(found, of, out.code)) if found else Reply(out.text, out.code or 1)
+    reply = client.request("previews", given)
+    if reply.code != 3 or not given.get("of"):
+        return reply
+    return respond(plan.previews_without_server(object_of(reply.text), given["of"]), 3)
 
 
 def open_command(client, given):
-    if client.get("/status", 2)[2]:
+    if not client.alive():
         return client.unreachable()
     url = client.viewer()
     out = {"ok": True, "viewer": url}
@@ -133,31 +116,26 @@ def open_command(client, given):
 
 
 def status(client, given):
-    reply = forward(client, COMMANDS["status"], given)
+    reply = client.request("status", given)
     return reply if reply.code else Reply(client.with_servers(reply.text))
 
 
 def selection(client, given):
-    raw, http, code = client.get("/selection", fail=False)
-    if code:
-        return error(f"Couldn't reach the server ({client.base})", 3)
-    if http != "200":
-        return Reply(raw, 1)
-    return Reply(object_of(raw)["ref"] if given.get("ref") else raw)
+    reply = client.request("selection", given)
+    return Reply(object_of(reply.text)["ref"]) if given.get("ref") and not reply.code else reply
 
 
-JUDGED = {"show": show, "wait": wait, "previews": previews, "open": open_command, "status": status, "selection": selection}
+OWN = {"show": show, "previews": previews, "open": open_command, "status": status, "selection": selection}
 
 
 def replied(client, command, given):
     failure = client.resolve(command, given)
     if failure:
         return failure
-    spec = COMMANDS[command]
-    if spec["runs"] == "launcher":
+    if COMMANDS[command]["runs"] == "launcher":
         return client.run_lifecycle(command, given)
-    judged = JUDGED.get(command)
-    return judged(client, given) if judged else forward(client, spec, given)
+    own = OWN.get(command)
+    return own(client, given) if own else client.request(command, given)
 
 
 def run(command, given, call, port="", spawn=None):

@@ -2,6 +2,7 @@ package prevue.infrastructure.controller.http
 
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets.UTF_8
+import prevue.application.domain.model.PhraseException
 import prevue.infrastructure.json.Json
 
 public fun interface HttpEndpoint {
@@ -25,6 +26,12 @@ internal fun Map<String, Any?>.int(key: String): Int =
 
 internal fun Map<String, Any?>.float(key: String): Float =
     requireNotNull((this[key] as? Number)?.toFloat()) { "${key}가 필요하다" }
+
+internal fun failed(cause: Throwable): Pair<Int, Map<String, Any?>> {
+    val code = if (cause is IllegalArgumentException) 400 else 500
+    val error = if (cause is PhraseException) cause.phrase.text else cause.toString()
+    return code to mapOf("ok" to false, "error" to error)
+}
 
 internal fun HttpExchange.json(code: Int, v: Any?) {
     val bytes = Json.str(v).toByteArray(UTF_8)

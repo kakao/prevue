@@ -11,6 +11,7 @@
       "ms": "number",
       "ok": "boolean"
     },
+    "exitCode": "number",
     "failure": "null",
     "freshLoader": "boolean",
     "height": "number",
@@ -19,6 +20,7 @@
     "lines": "number",
     "message": "null",
     "ok": "boolean",
+    "outcome": "string",
     "phases": {},
     "preview": {
       "file": "string",
@@ -45,6 +47,8 @@
   },
   "example": {
     "ok": true,
+    "outcome": "Done",
+    "exitCode": 0,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card0",

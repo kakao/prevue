@@ -35,6 +35,7 @@
       "focus": "number",
       "gen": "number"
     },
+    "exitCode": "number",
     "failure": "string",
     "message": "string",
     "ok": "boolean",
@@ -56,6 +57,7 @@
   "example": {
     "ok": false,
     "outcome": "TimedOut",
+    "exitCode": 1,
     "failure": "TIMEOUT",
     "message": "<took> 동안 빌드 산출물 갱신을 기다렸다 — 빌드가 끝났는지 확인하고 wait를 다시 호출한다. 계속되면 stale.build의 message · remedy를 확인한다",
     "waitedMs": 0,

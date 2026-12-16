@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
-from cli_source import SRC as _SRC
+from cli_source import SRC
+from clients.sdk.contract import COMMANDS
 from launcher import prevue_result as P
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,14 +27,45 @@ def given(row):
         return json.load(f)
 
 
+def answer(row):
+    if row["side"] == "server":
+        return given(row)
+    return json.loads(P.envelope(row["command"], int(row["exit"]), json.dumps(given(row))))
+
+
 class OutcomeTable(unittest.TestCase):
+    def test_서버와_실행기의_응답이_선언한_앞머리와_갈래를_지킨다(self):
+        declared = json.loads((SRC / "contract/commands.json").read_text(encoding="utf-8"))["answer"]
+        seen = {row["side"] for row in rows()}
+        self.assertEqual(seen, {"server", "cli"})
+        for row in rows():
+            with self.subTest(scenario=row["scenario"]):
+                out = answer(row)
+                self.assertEqual(list(out)[:3], declared["head"])
+                self.assertIn(out["outcome"], declared["outcomes"])
+                self.assertEqual([type(out[key]) for key in declared["head"]], [bool, str, int])
+
+    def test_갈래를_싣는_명령이_선언과_같다(self):
+        self.assertEqual(set(P.LOOP), {name for name, spec in COMMANDS.items() if spec["outcome"]})
+
+    def test_서버가_판정한_응답은_다시_판정하지_않는다(self):
+        judged = {"ok": True, "outcome": "BoardDone", "exitCode": 1, "complete": False}
+        self.assertEqual(P.sealed("wait", 1, json.dumps(judged)), ("", judged))
+        self.assertEqual(P.exit_code(judged, "200"), 1)
+        self.assertEqual([P.exit_code({}, status) for status in ("200", "422")], [0, 1])
+
+    def test_더한_것은_카드_앞에_놓인다(self):
+        self.assertEqual(list(P.placed({"ok": True, "cards": []}, viewer="v", started=True)), ["ok", "viewer", "started", "cards"])
+        self.assertEqual(list(P.placed({"ok": True}, viewer="v")), ["ok", "viewer"])
+        moved = P.placed({"tab": "opened", "closedTab": "/a", "cards": []}, viewer="v", closedTab="/a")
+        self.assertEqual(list(moved), ["tab", "viewer", "closedTab", "cards"])
+
     def test_표의_줄마다_감싼_응답이_판정과_종료_코드를_싣는다(self):
         for row in rows():
             with self.subTest(scenario=row["scenario"]):
-                out = json.loads(P.envelope(row["command"], int(row["exit"]), json.dumps(given(row))))
+                out = answer(row)
                 self.assertEqual(out["outcome"], row["outcome"])
                 self.assertEqual(out["exitCode"], int(row["exit"]))
-                self.assertEqual(list(out)[:3], ["ok", "outcome", "exitCode"])
                 slot = out.get("nextCall")
                 expected = None if row["nextCall"] == "-" else row["nextCall"]
                 actual = slot and slot["tool"] + ("?" + slot["choose"] if slot.get("choose") else "")

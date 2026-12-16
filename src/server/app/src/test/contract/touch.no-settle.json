@@ -2,6 +2,7 @@
   "status": 200,
   "schema": {
     "by": "string",
+    "exitCode": "number",
     "ok": "boolean",
     "settled": "boolean",
     "type": "string",
@@ -10,6 +11,7 @@
   },
   "example": {
     "ok": true,
+    "exitCode": 0,
     "type": "tap",
     "x": 10,
     "y": 10,

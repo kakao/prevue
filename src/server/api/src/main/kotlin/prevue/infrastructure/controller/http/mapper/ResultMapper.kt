@@ -20,7 +20,6 @@ import prevue.application.domain.model.Progress
 import prevue.application.domain.model.Semantics
 import prevue.application.domain.model.TouchResult
 import prevue.application.domain.model.TypeResult
-import prevue.application.domain.model.WaitResult
 import prevue.infrastructure.controller.http.artifactUrl
 
 internal fun Shot.toJson(): Map<String, Any?> = out.toJson() + mapOf(
@@ -148,25 +147,6 @@ internal fun TouchResult.toJson(): Map<String, Any?> = when (this) {
         (point?.let { mapOf("point" to it) } ?: emptyMap())
     is TouchResult.Missed -> miss.toJson()
     is TouchResult.Sent -> mapOf("ok" to true, "type" to type, "x" to x, "y" to y, "by" to by, "settled" to false)
-}
-
-internal fun WaitResult.toJson(): Map<String, Any?> = when (this) {
-    is WaitResult.BoardDone -> mapOf(
-        "ok" to ok, "outcome" to "BoardDone", "file" to file.id.location, "gen" to gen, "complete" to complete,
-        "waitedMs" to waitedMs, "stale" to stale.staleJson(), "cards" to cards.map { it.toJson() },
-    ) + (interactiveCard?.takeIf { !complete }?.let { i ->
-        mapOf(
-            "interactive" to i,
-            "message" to "카드 $i 가 인터랙티브(사람이 뷰어에서 조작 중일 수 있다)라 다른 카드는 입력이 1초 잠잠할 때 옆 태스크로 다시 그린다 — " +
-                "카드 $i 말고는 저장 전 그림이 남아 있을 수 있다. 잠시 뒤 다시 wait 해 complete:true 면 전부 새 그림이고, 조작이 끝나면(prevue focus $i --off) 남은 것을 그린다",
-        )
-    } ?: emptyMap())
-    is WaitResult.Single -> (last?.toJson() ?: emptyMap()) + mapOf("outcome" to "Single", "waitedMs" to waitedMs)
-    is WaitResult.CompileFailed -> failure.toJson() + mapOf("outcome" to "CompileFailed", "waitedMs" to waitedMs, "stale" to stale.staleJson())
-    is WaitResult.TimedOut -> mapOf(
-        "ok" to false, "outcome" to "TimedOut", "failure" to FailureKind.TIMEOUT.name, "message" to message,
-        "waitedMs" to waitedMs, "stale" to stale.staleJson(),
-    ) + (board?.let { mapOf("board" to it.toJson()) } ?: emptyMap())
 }
 
 internal fun TabView.toJson(): Map<String, Any?> = mapOf("file" to file.id.location, "module" to module, "active" to active, "stale" to stale,

@@ -16,6 +16,7 @@
     "disappeared": [
       "empty"
     ],
+    "exitCode": "number",
     "failure": "null",
     "found": "null",
     "frames": "number",
@@ -56,6 +57,7 @@
   },
   "example": {
     "ok": true,
+    "exitCode": 1,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",

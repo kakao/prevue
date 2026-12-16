@@ -4,6 +4,7 @@
     "atMs": "number",
     "by": "string",
     "compile": "null",
+    "exitCode": "number",
     "failure": "null",
     "freshLoader": "boolean",
     "height": "number",
@@ -11,6 +12,7 @@
     "imageUrl": "string",
     "message": "null",
     "ok": "boolean",
+    "outcome": "string",
     "phases": {},
     "preview": {
       "file": "string",
@@ -37,6 +39,8 @@
   },
   "example": {
     "ok": true,
+    "outcome": "Done",
+    "exitCode": 0,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",

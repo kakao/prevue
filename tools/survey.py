@@ -26,9 +26,10 @@ for f in files:
     if not previews:
         rows.append({"file": f, "previewId": None, "ok": False, "failure": "NO_PREVIEW_FOUND", "ms": 0})
         continue
+    opened = post("/show", {"target": f, "by": "survey"})
     for p in previews:
         t = time.time()
-        r = post("/show", {"target": f, "index": p["index"], "by": "survey"})
+        r = post("/card", {"index": p["index"], "force": True, "by": "survey"}) if opened.get("tab") else opened
         rows.append({
             "file": f, "previewId": p["previewId"], "params": p.get("params"), "ok": r.get("ok"), "failure": r.get("failure") or r.get("error"),
             "message": (r.get("message") or "")[:400], "ms": int((time.time() - t) * 1000), "renderMs": r.get("renderMs"),

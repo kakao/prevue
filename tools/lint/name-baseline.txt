@@ -11,7 +11,7 @@ src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/CardSpec
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameEncoder.kt  name/meaningless  9
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameStreamer.kt  name/meaningless  12
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/ViewerFeed.kt  name/meaningless  6
-src/server/api/src/main/kotlin/prevue/infrastructure/controller/cli/CliEndpoint.kt  name/meaningless  24
+src/server/api/src/main/kotlin/prevue/infrastructure/controller/cli/CliEndpoint.kt  name/meaningless  22
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/hotswap/HotSwapLog.kt  name/meaningless  5
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/hotswap/HotSwapRunner.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/Http.kt  name/meaningless  1
@@ -23,7 +23,7 @@ src/server/api/src/test/kotlin/prevue/infrastructure/controller/browser/CardSpec
 src/server/api/src/test/kotlin/prevue/infrastructure/controller/browser/FrameEncoderTest.kt  name/meaningless  10
 src/server/api/src/test/kotlin/prevue/infrastructure/controller/browser/FrameStreamerTest.kt  name/meaningless  10
 src/server/api/src/test/kotlin/prevue/infrastructure/controller/http/mapper/DeviceInsetMapperTest.kt  name/meaningless  2
-src/server/api/src/test/kotlin/prevue/infrastructure/controller/http/mapper/ResultMapperTest.kt  name/meaningless  3
+src/server/api/src/test/kotlin/prevue/infrastructure/controller/http/mapper/ResultMapperTest.kt  name/meaningless  2
 src/server/app/src/bridge/kotlin/prevue/compiler/CompilerBridge.kt  name/meaningless  1
 src/server/app/src/integrationTest/kotlin/prevue/server/BlankRenderIntegrationTest.kt  name/meaningless  15
 src/server/app/src/integrationTest/kotlin/prevue/server/HotCompilerJarIntegrationTest.kt  name/meaningless  5
@@ -33,7 +33,7 @@ src/server/app/src/integrationTest/kotlin/prevue/server/LegacyWindowIntegrationT
 src/server/app/src/integrationTest/kotlin/prevue/server/PearlFixture.kt  name/meaningless  2
 src/server/app/src/integrationTest/kotlin/prevue/server/RenderIntegrationTest.kt  name/meaningless  60
 src/server/app/src/main/kotlin/prevue/server/lifecycle/ServerArgs.kt  name/meaningless  5
-src/server/app/src/main/kotlin/prevue/server/lifecycle/Main.kt  name/meaningless  6
+src/server/app/src/main/kotlin/prevue/server/lifecycle/Main.kt  name/meaningless  4
 src/server/app/src/main/kotlin/prevue/server/lifecycle/PrevueServer.kt  name/meaningless  1
 src/server/app/src/main/kotlin/prevue/server/lifecycle/Respawn.kt  name/meaningless  2
 src/server/app/src/test/kotlin/prevue/application/domain/rule/DeviceChromeTest.kt  name/meaningless  30

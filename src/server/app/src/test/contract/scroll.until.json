@@ -16,6 +16,7 @@
     "disappeared": [
       "empty"
     ],
+    "exitCode": "number",
     "failure": "null",
     "found": {
       "at": "string",
@@ -62,6 +63,7 @@
   },
   "example": {
     "ok": true,
+    "exitCode": 0,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",

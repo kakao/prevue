@@ -306,6 +306,8 @@ def run(mode, port, given, call):
             warmup = result
             result, code = invoke("start", start_arguments(warmup, file))
             reattaching("start", port)
+            for key in ("outcome", "exitCode"):
+                result.pop(key, None)
             result["preparation"] = {key: warmup[key] for key in ("classpath", "module", "variant", "gradle") if key in warmup}
         code = code or (1 if result.get("ok") is False else 0)
         if reattach and (code or not reattached(result.get("viewer"))):

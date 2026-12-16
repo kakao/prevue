@@ -11,6 +11,7 @@
       "ms": "number",
       "ok": "boolean"
     },
+    "exitCode": "number",
     "failure": "string",
     "lines": "number",
     "message": "string",
@@ -43,6 +44,8 @@
   },
   "example": {
     "ok": false,
+    "outcome": "CompileFailed",
+    "exitCode": 1,
     "failure": "COMPILE",
     "message": "e: 가짜 실패",
     "stale": {
@@ -76,7 +79,6 @@
       "methodParams": []
     },
     "lines": 6,
-    "outcome": "CompileFailed",
     "waitedMs": 0,
     "tab": "<repo>/app/src/main/kotlin/demo/Cards.kt"
   }

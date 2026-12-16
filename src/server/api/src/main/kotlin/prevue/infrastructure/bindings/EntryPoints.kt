@@ -6,6 +6,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import prevue.application.domain.model.ShowResult
+import prevue.infrastructure.controller.cli.FirstShow
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.HttpGateway
@@ -39,6 +41,7 @@ public class EntryPoints @Inject internal constructor(
     presenter: BrowserPresenter,
     internal val hotSwap: HotSwapRunner,
     private val relay: Relay,
+    private val firstShow: FirstShow,
     log: EntryLog,
 ) {
     init {
@@ -48,6 +51,9 @@ public class EntryPoints @Inject internal constructor(
     }
 
     public val lastActivityNs: Long get() = gateway.lastActivityNs
+
+    public fun expectFirstShow(target: String, index: Int?): Unit = firstShow.expect(target, index)
+    public suspend fun drawFirstShow(startedAtMs: Long): ShowResult = firstShow.draw(startedAtMs)
 
     public fun start(): Unit { gateway.start(); startWatching() }
     internal fun startWatching() = hotSwap.start(relay.scope)

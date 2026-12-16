@@ -1,7 +1,6 @@
 package prevue.infrastructure.controller.http
 
 import prevue.application.lang.MonotonicClock
-import prevue.application.domain.model.PhraseException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -45,11 +44,10 @@ internal class HttpGateway(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             if (stopped.value) { ex.close(); return }
-            val code = if (e is IllegalArgumentException) 400 else 500
+            val (code, body) = failed(e)
             if (e is IOException) System.err.println("[prevue] 응답을 못 보냈다 ${ex.requestMethod} ${ex.requestURI.path}: $e")
             else if (code == 500) e.printStackTrace()
-            val error = if (e is PhraseException) e.phrase.text else e.toString()
-            runCatchingCancellable { ex.json(code, mapOf("ok" to false, "error" to error)) }.onFailure { ex.close() }
+            runCatchingCancellable { ex.json(code, body) }.onFailure { ex.close() }
         }
     }
 
