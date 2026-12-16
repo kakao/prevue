@@ -42,6 +42,7 @@ CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 
 - 스크롤 프레임 간격: `node tools/scroll-jank.mjs <URL>`
 - 터치 끌기 지연: `python3 tools/drag-lag.py <URL>`
 - 접힘 래스터 비용: `node tools/fold-raster.mjs`
+- 프리뷰 만들기 · 연속 수정의 요청 · 저장 → 화면 표시: `python3 tools/edit_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(Claude를 실제로 돌려 비용이 든다)
 - 서버 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
 
 ### 린트
