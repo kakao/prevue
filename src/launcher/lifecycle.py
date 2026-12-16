@@ -309,7 +309,7 @@ class Launcher(Runtime):
         data = object_of(raw)
         if not data:
             return raw, 1
-        if data.get("tab"):
+        if log or data.get("tab"):
             more = {"viewer": self.viewer(port), **({"closedTab": data["closedTab"]} if "closedTab" in data else {}), **more}
         if log and data.get("outcome") == "TimedOut":
             more["log"] = log

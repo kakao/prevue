@@ -92,7 +92,8 @@ def start_for(client, given):
         return reply
     shown = object_of(reply.text)
     if "outcome" in shown and given.get("index") is None and not given.get("params"):
-        own = {key: value for key, value in shown.items() if key not in ("preparationViewer", "reattached", "log")}
+        extra = {"preparationViewer", "reattached", "log"} | (set() if shown.get("tab") else {"viewer"})
+        own = {key: value for key, value in shown.items() if key not in extra}
         return respond(placed(own, started=True, **unopened(shown)), reply.code, reply.log)
     return show(client, given, started=reply)._replace(log=reply.log)
 

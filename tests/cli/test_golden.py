@@ -159,7 +159,7 @@ class AutoStart(unittest.TestCase):
 
     def test_an_error_after_the_start_is_the_answer_and_still_says_it_started(self):
         refused = {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no @Preview", "opened": False}
-        client = self.client(refused)
+        client = self.client(dict(refused, viewer="v"))
 
         result = show(client, parse("show", ["/project/Preview.kt"]))
 
