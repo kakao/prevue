@@ -255,7 +255,7 @@ internal class LayoutlibSession(
         var out = 0 to 0
         onSession {
             val data = RenderAction.getCurrentContext()?.sessionInteractiveData ?: return@onSession
-            out = data.handlerMessageQueue.size() to surfaces.queuedCallbacks(data.choreographerCallbacks)
+            out = surfaces.queuedMessages(data.handlerMessageQueue) to surfaces.queuedCallbacks(data.choreographerCallbacks)
         }
         return out
     }

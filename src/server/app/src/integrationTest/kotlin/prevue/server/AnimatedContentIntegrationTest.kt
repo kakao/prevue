@@ -85,6 +85,8 @@ class AnimatedContentIntegrationTest {
             assertFalse(samePixels(before, end), "크기를 키운 뒤에도 화면이 바뀌지 않았다")
             val distinct = frames.count { !samePixels(it, before) && !samePixels(it, end) }
             assertTrue(distinct > 0, "크기 전환 중간 프레임이 처음·끝과 다른 것이 없다 — 첫 프레임에 끝났다")
+            val rested = (1..10).map { session.tick(forceImage = false, stepMs = 16) }.last()
+            assertTrue(rested.idle, "전환이 끝났는데 멈춤이 아니다 — 메시지 ${rested.handlerQueue} · 콜백 ${rested.choreographerQueue}")
         } finally {
             session.close()
         }

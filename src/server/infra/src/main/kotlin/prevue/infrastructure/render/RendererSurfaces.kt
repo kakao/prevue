@@ -1,7 +1,9 @@
 package prevue.infrastructure.render
 
+import android.os.Handler
 import android.util.SparseArray
 import com.android.layoutlib.bridge.util.ChoreographerCallbacks
+import com.android.layoutlib.bridge.util.HandlerMessageQueue
 import com.android.tools.configurations.Configuration
 import com.android.tools.render.Renderer
 import com.android.tools.render.StandaloneRenderModelModule
@@ -63,11 +65,26 @@ internal class SessionSurfaces(task: Class<*> = RenderTask::class.java, callback
     private val callbackQueues = Surface("ChoreographerCallbacks.mCallbacksByType") {
         RendererSurfaces.field(callbacks, "mCallbacksByType").also { check(it.type == SparseArray::class.java) }
     }
+    private val messageQueues = Surface("HandlerMessageQueue.runnablesMap") {
+        RendererSurfaces.field(HandlerMessageQueue::class.java, "runnablesMap").also { check(Map::class.java.isAssignableFrom(it.type)) }
+    }
+
+    fun queuedMessages(queue: HandlerMessageQueue): Int {
+        val queues = messageQueues.value.get(queue) as Map<*, *>
+        return queues.entries.sumOf { (handler, messages) ->
+            if ((handler as Handler).looper.thread.name == SYNC_TIMEOUT_THREAD) 0 else (messages as Collection<*>).size
+        }
+    }
 
     fun queuedCallbacks(callbacks: ChoreographerCallbacks): Int {
         val queues = callbackQueues.value.get(callbacks) as SparseArray<*>
         return (0 until queues.size()).sumOf { (queues.valueAt(it) as Collection<*>).size }
     }
 
-    fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback, callbackQueues)
+    fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback, callbackQueues, messageQueues)
+
+    private companion object {
+        // 외부: layoutlib 17.1 은 창을 다시 배치할 때마다 SurfaceSyncGroup 의 1초 시간 초과를 세션 큐에 넣는다
+        const val SYNC_TIMEOUT_THREAD = "SurfaceSyncGroupTimer"
+    }
 }
