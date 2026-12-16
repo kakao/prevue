@@ -141,20 +141,37 @@ class AutoStart(unittest.TestCase):
     def client(self, started):
         client = Mock()
         client.needs_start.side_effect = [True, False]
-        client.start_for.return_value = respond(started), True
+        client.start_for.return_value = respond(started, started.get("exitCode", 0)), True
         client.request.return_value = respond({"ok": True, "tab": "opened", "board": None, "image": "/image.png"})
         return client
 
     def test_show_hands_over_the_board_the_start_already_drew(self):
-        drawn = {"ok": True, "exitCode": 0, "tab": "opened", "viewer": "v", "cards": [], "opened": False, "preparationViewer": "p"}
-        client = self.client(drawn)
+        drawn = {"ok": True, "outcome": "BoardDone", "exitCode": 0, "tab": "opened", "viewer": "v", "opened": False, "cards": [], "preparationViewer": "p"}
+        for given in (parse("show", ["/project/Preview.kt"]), {"target": "/project/Preview.kt", "timeout": 50, "params": {}}):
+            with self.subTest(given):
+                client = self.client(drawn)
+
+                data = json.loads(show(client, given).text)
+
+                client.request.assert_not_called()
+                self.assertEqual(list(data), ["ok", "outcome", "exitCode", "tab", "viewer", "started", "opened", "cards"])
+                self.assertEqual((data["started"], data["opened"]), (True, False))
+
+    def test_an_error_after_the_start_is_the_answer_and_still_says_it_started(self):
+        refused = {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no @Preview", "opened": False}
+        client = self.client(refused)
 
         result = show(client, parse("show", ["/project/Preview.kt"]))
 
         client.request.assert_not_called()
-        data = json.loads(result.text)
-        self.assertEqual(data, {"ok": True, "exitCode": 0, "tab": "opened", "viewer": "v", "opened": False, "started": True, "cards": []})
-        self.assertEqual(list(data)[-1], "cards")
+        self.assertEqual((json.loads(result.text), result.code), (dict(refused, started=True), 1))
+
+    def test_an_error_to_the_second_question_says_it_started(self):
+        client = self.client({"ok": True, "outcome": "BoardDone", "opened": False})
+        client.request.return_value = respond({"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9"}, 1)
+        result = show(client, parse("show", ["/project/Preview.kt", "--index", "9"]))
+        self.assertEqual(json.loads(result.text), {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9", "started": True, "opened": False})
+        self.assertEqual(result.code, 1)
 
     def test_show_asks_again_when_the_start_could_not_know_its_arguments(self):
         client = self.client({"ok": True, "tab": "opened", "opened": False})

@@ -44,10 +44,6 @@ class Client:
         self.explicit_port = bool(port)
         self.key = ""
 
-    @property
-    def base(self):
-        return f"http://127.0.0.1:{self.port}"
-
     def resolve(self, command, given):
         if self.explicit_port or command in FINDS_REPOSITORY:
             return None

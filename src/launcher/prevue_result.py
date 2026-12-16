@@ -52,4 +52,4 @@ def exit_code(data, status):
 
 def placed(data, **more):
     cards = {"cards": data["cards"]} if "cards" in data else {}
-    return {**{key: value for key, value in data.items() if key != "cards"}, **more, **cards}
+    return {**{key: value for key, value in data.items() if key != "cards" and key not in more}, **more, **cards}

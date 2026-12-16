@@ -298,7 +298,7 @@ class Launcher(Runtime):
                 fail(f"Couldn't copy {jar} and {bridge} to {jars} for the server to run from", 1)
         return str(jars / jar.name) + cp[len(str(jar)):], str(jars / bridge.name)
 
-    def drawn(self, port, given, timeout, **more):
+    def drawn(self, port, given, timeout, log="", **more):
         target, _, index = given["show"].partition("#")
         body = {"target": target, "timeout": timeout, "detail": self.call.detail, "by": self.call.by}
         if index:
@@ -309,7 +309,11 @@ class Launcher(Runtime):
         data = object_of(raw)
         if not data:
             return raw, 1
-        return placed(data, viewer=self.viewer(port), **more), exit_code(data, status)
+        if data.get("tab"):
+            more = {"viewer": self.viewer(port), **({"closedTab": data["closedTab"]} if "closedTab" in data else {}), **more}
+        if log and data.get("outcome") == "TimedOut":
+            more["log"] = log
+        return placed(data, **more), exit_code(data, status)
 
     def failures(self, port):
         return [line for line in read(self.log_path(port)).splitlines() if FAILURE.search(line)]
@@ -419,7 +423,7 @@ class Launcher(Runtime):
         viewer = self.viewer(port)
         opened = self.open_viewer(viewer, disabled)
         if show:
-            answer = self.drawn(port, given, given.get("timeout") or 60, **({} if opened else {"opened": False}))
+            answer = self.drawn(port, given, given.get("timeout") or 60, str(self.log_path(port)), **({} if opened else {"opened": False}))
             if answer:
                 return answer
             if self.failures(port):

@@ -1,6 +1,3 @@
-"""previews --of — 컴포저블 이름으로 Preview 찾기의 판정과 셸의 기다림(D-165). 실행: python3 -m unittest discover -s tests/cli
-"""
-
 from http.server import BaseHTTPRequestHandler
 import json
 import os

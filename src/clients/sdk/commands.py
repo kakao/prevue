@@ -68,16 +68,22 @@ def show(client, given, started=None):
     reply = client.request("show", given)
     if reply.code == 3 and os.path.isfile(given["target"]):
         return started or start_for(client, given)
-    shown = object_of(reply.text)
-    if not shown.get("tab"):
-        return reply
-    client.mark_recent()
-    more = {} if shown.get("board", shown) is None else {"viewer": client.viewer()}
+    shown, more = object_of(reply.text), {}
+    if shown.get("tab"):
+        client.mark_recent()
+        if shown.get("board", shown) is not None:
+            more = {"viewer": client.viewer(), **kept(shown, "closedTab")}
     if started:
-        more["started"] = True
-        if object_of(started.text).get("opened") is False:
-            more["opened"] = False
-    return respond(placed(shown, **more), reply.code)
+        more.update(started=True, **unopened(object_of(started.text)))
+    return respond(placed(shown, **more), reply.code) if shown else reply
+
+
+def kept(answer, *keys):
+    return {key: answer[key] for key in keys if key in answer}
+
+
+def unopened(answer):
+    return {"opened": False} if answer.get("opened") is False else {}
 
 
 def start_for(client, given):
@@ -85,9 +91,9 @@ def start_for(client, given):
     if not attempted:
         return reply
     shown = object_of(reply.text)
-    if shown.get("tab") and not given.keys() & {"index", "params"}:
-        own = {key: value for key, value in shown.items() if key not in ("preparationViewer", "reattached")}
-        return respond(placed(own, started=True), reply.code, reply.log)
+    if "outcome" in shown and given.get("index") is None and not given.get("params"):
+        own = {key: value for key, value in shown.items() if key not in ("preparationViewer", "reattached", "log")}
+        return respond(placed(own, started=True, **unopened(shown)), reply.code, reply.log)
     return show(client, given, started=reply)._replace(log=reply.log)
 
 

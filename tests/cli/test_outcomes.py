@@ -57,6 +57,8 @@ class OutcomeTable(unittest.TestCase):
     def test_더한_것은_카드_앞에_놓인다(self):
         self.assertEqual(list(P.placed({"ok": True, "cards": []}, viewer="v", started=True)), ["ok", "viewer", "started", "cards"])
         self.assertEqual(list(P.placed({"ok": True}, viewer="v")), ["ok", "viewer"])
+        moved = P.placed({"tab": "opened", "closedTab": "/a", "cards": []}, viewer="v", closedTab="/a")
+        self.assertEqual(list(moved), ["tab", "viewer", "closedTab", "cards"])
 
     def test_표의_줄마다_감싼_응답이_판정과_종료_코드를_싣는다(self):
         for row in rows():
