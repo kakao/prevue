@@ -32,7 +32,7 @@ try {
   if (args.css) await send('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(args.css)};document.head.append(s)})` });
   if (args.css) await send('Page.navigate', { url: viewer });
   if (args.css) { await until(`!!document.querySelector('#shot')`); await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`); await until(`!!window.__store && !!__store.st`); }
-  await post('/focus', { index, interactive: true, ...(size === 'original' ? {} : { size }), ...(args.device ? { device: args.device, folded: !!args.folded } : {}) });
+  await post('/focus', { index, on: true, ...(size === 'original' ? {} : { size }), ...(args.device ? { device: args.device, folded: !!args.folded } : {}) });
   await ready(); await pause(Number(args.settle || 800)); // --settle=<ms> 진입 뒤 기다림 — 기기 사전 렌더(QuietFill)가 끝난 뒤를 재려면 길게
 
   // 페이지 안에서 rAF 간격을 구간 이름표와 함께 모은다.

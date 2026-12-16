@@ -100,7 +100,7 @@ class Waiting(ServerSeat):
         p = self.run_cli("--of", "lib.Badge", self.file)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(len(SlowIndex.asked), 3)
-        self.assertEqual(SlowIndex.asked[0], {"of": "lib.Badge"})
+        self.assertEqual(SlowIndex.asked[0], {"of": "lib.Badge", "by": "cli"})
         self.assertEqual(json.loads(p.stdout)["previews"][0]["fqn"], PREVIEW["fqn"])
 
 

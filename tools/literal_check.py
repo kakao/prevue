@@ -71,9 +71,9 @@ class Check:
         return "%d장 중 다른 장 %s" % (len(x), [k for k in x if x[k] != y.get(k)])
 
     def focus(self):
-        r = self.b.post("/focus", {"index": 0, "interactive": True, "by": "literal-check"})
+        r = self.b.post("/focus", {"index": 0, "on": True, "by": "literal-check"})
         h = self.sha(r["image"])
-        self.b.post("/focus", {"index": 0, "interactive": False, "by": "literal-check"})
+        self.b.post("/focus", {"index": 0, "off": True, "by": "literal-check"})
         return h
 
     def run(self):

@@ -25,7 +25,7 @@ class AotTemp(unittest.TestCase):
 
     def run_aot(self):
         with patch.dict(os.environ, PREVUE_AOT="1"):
-            cache_args(self.jdk, ["-Xmx1g", "/cp"], Path(self.aot), False)
+            cache_args(self.jdk, ["-Xmx1g", "/cp"], Path(self.aot))
 
     def put(self, name, age_days):
         p = Path(self.aot, name)

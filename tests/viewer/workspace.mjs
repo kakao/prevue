@@ -135,7 +135,7 @@ try {
   const far = await evaluate(`(()=>{const cs=[...document.querySelectorAll('.card')];const off=c=>{const r=c.querySelector('.cstage').getBoundingClientRect();return r.bottom<0||r.top>innerHeight};
     let c=cs.find(off);if(!c){const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('#boardView').prepend(sp);scrollTo(0,0);c=cs.find(off)}window.__farScroll=scrollY;return c?Number(c.dataset.i):-1})()`);
   assert(far >= 0, "화면 밖 카드를 만들 수 있다");
-  await post("/focus", { index: far, interactive: true }); await ready(); await pause(300);
+  await post("/focus", { index: far, on: true }); await ready(); await pause(300);
   await exit(); await pause(300);
   await check(`!!document.querySelector('.card[data-i="${far}"].returned') && !document.querySelector('.morph') && Math.abs(scrollY-__farScroll)<2`, "화면 밖 카드는 페이드와 링, 보드 스크롤 그대로");
   await evaluate(`document.querySelector('#__spacer')?.remove();scrollTo(0,__boardScroll)`);
@@ -148,7 +148,7 @@ try {
     await evaluate(`__tuckRec=false`);
     return evaluate(`({f:__tuck,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect()),ring:__ring})`);
   };
-  const enter0 = async () => { await post("/focus", { index: 0, interactive: true }); await ready(); await pause(600); };
+  const enter0 = async () => { await post("/focus", { index: 0, on: true }); await ready(); await pause(600); };
   const barH = await evaluate(`parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))`);
   await evaluate(`scrollBy(0,document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect().top-${barH}+120)`); await pause(200);
   await enter0();
@@ -217,7 +217,7 @@ try {
   await evaluate(`__record=false`);
   await check(`__arrivals.length===__arrivalCount && __frames.length>5 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5)) && !document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !window.__lateHead`, "움직임 줄이기·View Transitions 미지원에서는 모프 없이 배치 고정, 헤더도 늦추지 않음");
   await exit();
-  await post("/focus", { index: 0, interactive: true, size: "320x640" });
+  await post("/focus", { index: 0, on: true, size: "320x640" });
   await send("Page.reload");
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
@@ -295,7 +295,7 @@ try {
   assert(along(shrink, coverRadii, cardRadii), `나갈 때 틀의 네 모서리가 커버 반경에서 카드 반경으로 ${JSON.stringify(shrink.map(f => f.map(v => +v.toFixed(1))))}`);
   console.log(`통과 ${++checked}: Flip8 커버에서 나갈 때 틀이 네 모서리를 따로 옮긴다(${shrink.length}프레임)`);
   // 크기는 들어갈 때마다 프리뷰 자체로 돌아간다 — 기기를 실어 들어가야 커버 캔버스로 모프한다
-  const grow = await corners(async () => { await post("/focus", { index: 0, interactive: true, device: "flip8", folded: true }); await ready(); });
+  const grow = await corners(async () => { await post("/focus", { index: 0, on: true, device: "flip8", folded: true }); await ready(); });
   const landed = await evaluate(`${radii}(document.querySelector('#stage'))`);
   assert(landed.every((v, i) => Math.abs(v - coverRadii[i]) < .5) && along(grow, cardRadii, landed), `들어갈 때 틀의 네 모서리가 카드 반경에서 커버 반경으로 ${JSON.stringify(grow.map(f => f.map(v => +v.toFixed(1))))} → ${landed}`);
   console.log(`통과 ${++checked}: Flip8 커버로 들어갈 때 틀이 네 모서리를 따로 옮기고 캔버스와 같은 반경에서 넘겨준다(${grow.length}프레임)`);

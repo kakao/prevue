@@ -12,6 +12,7 @@ from unittest.mock import Mock
 from cli_source import CLI
 from clients.cli.commands import show
 from clients.sdk.client import respond
+from clients.sdk.contract import parse
 from test_lang import CliCase
 from test_plan import P, installed_path
 from test_seat import ServerSeat, SlowServer
@@ -107,7 +108,7 @@ class ServerGolden(Golden, ServerSeat):
     def test_show_는_보드를_다_그린_wait_모양이고_한도를_넘긴다(self):
         out = self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file, "--timeout", "7")
         self.assertEqual(out["outcome"], "BoardDone")
-        self.assertIn(("/wait", 7000), [(p, b.get("timeoutMs")) for p, b in ContractServer.bodies])
+        self.assertIn(("/wait", 7), [(p, b.get("timeout")) for p, b in ContractServer.bodies])
         self.assertNotIn("thumb", out["cards"][0])
         self.assertNotIn("tree", out["cards"][0])
         self.assertIn("changed", out["cards"][0])
@@ -120,9 +121,9 @@ class ServerGolden(Golden, ServerSeat):
                 self.assertEqual(code, 0)
                 self.assertLessEqual({"image", "thumb", "tree", "changed"}, set(out["cards"][0]))
 
-    def test_show_의_기본_한도는_30초다(self):
+    def test_show_의_기본_한도는_50초다(self):
         self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file)
-        self.assertIn(("/wait", 30000), [(p, b.get("timeoutMs")) for p, b in ContractServer.bodies])
+        self.assertIn(("/wait", 50), [(p, b.get("timeout")) for p, b in ContractServer.bodies])
 
     def test_reload_render_card(self):
         for name, path, c, args in (("reload-done", "/reload", "reload", ("reload", self.file)),
@@ -140,11 +141,10 @@ class AutoStart(unittest.TestCase):
         client.start_for.return_value = respond({"ok": True, "opened": False}), True
         client.post.return_value = respond({"ok": True, "image": "/image.png"})
 
-        result = show(client, ["/project/Preview.kt", "--index", "4", "--param", "theme=dark"])
+        result = show(client, parse("show", ["/project/Preview.kt", "--index", "4", "--param", "theme=dark"]))
 
-        path, body = client.post.call_args.args
+        path, payload = client.post.call_args.args
         self.assertEqual(path, "/show")
-        payload = json.loads(body)
         self.assertEqual((payload["index"], payload["params"]), (4, {"theme": "dark"}))
         self.assertEqual(json.loads(result.text), {"ok": True, "image": "/image.png", "started": True, "opened": False})
 
@@ -154,7 +154,7 @@ class PrepareGolden(Golden, CliCase):
         out, code = self.run_cli("show", self.file)
         self.check("show-approve", out, code)
         self.assertEqual(out["nextCall"]["tool"], "setup")
-        self.assertEqual(out["nextCall"]["arguments"]["project"], os.path.abspath(self.r.root))
+        self.assertEqual(out["nextCall"]["arguments"], {"background": True})
 
     def test_doctor_는_다음과_그다음을_구조로_싣는다(self):
         out, code = self.run_cli("doctor", self.file)

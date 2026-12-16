@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from cli_source import CLI, SRC
+from clients.sdk.client import redirected
 from test_plan import P, installed_path, search_path
 import test_lang
 
@@ -37,10 +38,10 @@ class Runnable(unittest.TestCase):
 
 class SetupRefused(unittest.TestCase):
     def test_받은_덤프_인자를_절대경로로_모두_잇는다(self):
-        slot = P.warmup_call(["--module", ":app", "--project", "x", "--variant", "debug", "--out", "o.json"])
-        self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("x"), "variant": "debug", "out": os.path.abspath("o.json"), "background": True})
+        slot = json.loads(redirected("setup", ["--offline", "--module", ":app", "--project", ".", "--variant", "debug", "--out", "o.json"]).text)["nextCall"]
+        self.assertEqual(slot["arguments"], {"module": ":app", "project": os.path.abspath("."), "variant": "debug", "out": os.path.abspath("o.json"), "background": True})
         self.assertEqual(P.shell(slot), "prevue warmup --module :app --project %s --variant debug --out %s --background"
-                         % (shlex.quote(os.path.abspath("x")), shlex.quote(os.path.abspath("o.json"))))
+                         % (shlex.quote(os.path.abspath(".")), shlex.quote(os.path.abspath("o.json"))))
 
     def test_불리언_show_는_파일이_아니라_project_를_남긴다(self):
         slot = P.addressed(P.call("warmup", module=":app", show=True), "/r")

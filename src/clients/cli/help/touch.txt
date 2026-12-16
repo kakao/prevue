@@ -1,5 +1,5 @@
-prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle]
-prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle]
+prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle] [--project <directory>]
+prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle] [--project <directory>]
 
 Sends a touch to the interactive card (prevue focus <index> --on). By default it waits for animations to settle and returns the PNG.
 --no-settle sends it and returns right away. settled false in the response means it didn't stop within 3 seconds (an endless animation), and the image is of that moment.

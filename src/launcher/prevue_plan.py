@@ -534,7 +534,7 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
 
     if out["classpath"] and toolchain and (not resfrom or dump_ok(resdump)):
         out["ok"] = True
-        out["nextCall"] = call("start", classpath=out["classpath"], resourcesFrom=resdump if resfrom else None, show=file, project=repo)
+        out["nextCall"] = call("start", classpath=out["classpath"], resourcesFrom=resdump if resfrom else None, show=file)
         return drawn(out), 0
 
     out["need"] = "setup"
@@ -887,7 +887,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     elif runtime:
         out["nextCall"] = call("doctor", file=file)
     elif "toolchain" in missing:
-        out["nextCall"] = call("setup", project=out.get("repo"))
+        out["nextCall"] = call("setup")
         if "dump" in missing and dump_next:
             out["thenCall"] = dump_next
         elif file:
@@ -1168,7 +1168,7 @@ def warmup_servers(lines, module, variant, root):
 def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stopped="", others="", repo=""):
     with open(out, encoding="utf-8") as f:
         d = json.load(f)
-    start = call("start", classpath=out, resourcesFrom=resout or None, show=file, project=repo)
+    start = call("start", classpath=out, resourcesFrom=resout or None, show=file)
     r = {"ok": True, "classpath": out, "module": d["project"], "variant": d["variant"],
          "classPath": len(d["classPath"]), "resourceApk": bool(d["resourceApkPath"]), "nextCall": start,
          "gradleJdk": gj or None, "gradleJdkFrom": gj_from}
@@ -1314,7 +1314,7 @@ POSITIONAL = {"show": ("target",), "doctor": ("file",), "warmup": ("file",), "re
               "close": ("target",), "previews": ("file",), "card": ("index",), "focus": ("index",), "touch": ("x", "y", "action"),
               "scroll": ("amount",), "type": ("text",), "log": ("lines",)}
 PROJECT_FLAG = ("warmup",)
-PATH_VALUES = ("project", "out")
+WITHOUT_PROJECT = ("doctor", "start", "setup", "paths")
 
 
 def call(tool, choose=None, options=None, note=None, **arguments):
@@ -1343,7 +1343,7 @@ def words(slot):
     pairs = []
     for key, value in args.items():
         if (key != "project" or slot["tool"] in PROJECT_FLAG) and value is not True:
-            pairs += [flag(key), str(value)]
+            pairs += [word for item in (value if isinstance(value, list) else [value]) for word in (flag(key), str(item))]
     switches = [flag(key) for key, value in args.items() if value is True]
     return first, pairs, switches, ["--lang", language] if language else []
 
@@ -1362,23 +1362,6 @@ def shell(slot, head="prevue"):
     return text + "   # " + slot["note"] if slot.get("note") else text
 
 
-WARMUP_VALUES = ("--module", "--variant", "--project", "--resources-from", "--out")
-
-
-def warmup_call(argv):
-    args, rest = {}, iter(argv)
-    for word in rest:
-        if word in WARMUP_VALUES:
-            name = re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])
-            value = next(rest, "")
-            args[name] = os.path.abspath(value) if name in PATH_VALUES and value else value
-        elif word.startswith("--"):
-            args[re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])] = True
-        else:
-            args["file"] = os.path.abspath(word)
-    return call("warmup", **args)
-
-
 def drawn(out):
     for key, slot_key in (("next", "nextCall"), ("then", "thenCall")):
         if isinstance(out.get(slot_key), dict):
@@ -1388,7 +1371,7 @@ def drawn(out):
 
 def addressed(slot, repo):
     args = slot["arguments"]
-    if any(isinstance(args.get(k), (str, list)) and args.get(k) for k in ("file", "files", "target", "show")):
+    if slot["tool"] in WITHOUT_PROJECT or any(isinstance(args.get(k), (str, list)) and args.get(k) for k in ("file", "files", "target", "show")):
         args.pop("project", None)
     elif repo:
         args.setdefault("project", repo)
@@ -1499,8 +1482,6 @@ def main(argv):
         out, code = previews_of(d, a[0], int(a[1]))
         print(json.dumps(out, ensure_ascii=False))
         sys.exit(code)
-    elif cmd == "setup-refused":
-        _emit({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup", "nextCall": warmup_call(a)}, 2)
     elif cmd == "runnable":                  # stdin: 셸이 지은 응답 — next · then 을 이 체크아웃의 prevue 로 · --lang
         _emit(json.load(sys.stdin))
     elif cmd == "preparing-only":

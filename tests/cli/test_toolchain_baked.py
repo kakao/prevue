@@ -70,7 +70,7 @@ class Baked(Case):
         return trace
 
     def test_start_says_setup_instead_of_launching_on_missing_jars(self):
-        code, out = self.prevue("start", "--no-open", PREVUE_PORT=str(free_port()),
+        code, out = self.prevue("start", "--classpath", "/dump.json", "--no-open", PREVUE_PORT=str(free_port()),
                                 PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]))
         self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "servers")))
@@ -78,7 +78,7 @@ class Baked(Case):
     def test_start_after_an_update_sends_a_missing_lib_bundle_to_setup_without_gradle(self):
         self.toolchain(LAYOUTLIB, COMPILER)
         gradle = self.traced(os.path.join(self.plugin, "toolchain", "gradlew"))
-        code, out = self.prevue("start", "--no-open", PREVUE_PORT=str(free_port()),
+        code, out = self.prevue("start", "--classpath", "/dump.json", "--no-open", PREVUE_PORT=str(free_port()),
                                 PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-start"), "21.0.12"),
                                 PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]), out)
@@ -142,7 +142,7 @@ class Baked(Case):
         with open(os.path.join(self.plugin, "VERSION"), "w") as f:
             f.write("0.2.0\n")
         self.toolchain(LAYOUTLIB, COMPILER, LIB)
-        self.prevue("start", "--no-open", PREVUE_PORT=str(free_port()),
+        self.prevue("start", "--classpath", "/dump.json", "--no-open", PREVUE_PORT=str(free_port()),
                     PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-version"), "21.0.12"),
                     PREVUE_PREPARATION=os.path.join(self.tmp.name, "prep"))
         with open(os.path.join(dist, "VERSION")) as f:

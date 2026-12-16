@@ -170,8 +170,8 @@ class FocusOptions(ServerSeat):
         env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         cases = [
             (["--device", "duo", "--folded", "--orientation", "landscape-right"],
-             {"device": "duo", "folded": True, "orientation": "landscape-right", "systemUi": None}),
-            (["--size", "fold8-folded-land"], {"size": "fold8-folded-land", "device": None}),
+             {"device": "duo", "folded": True, "orientation": "landscape-right"}),
+            (["--size", "fold8-folded-land"], {"size": "fold8-folded-land"}),
             (["--system-ui", "off"], {"systemUi": "off"}),
             (["--edge-to-edge", "on"], {"edgeToEdge": "on"}),
             (["--edge-to-edge", "auto"], {"edgeToEdge": "auto"}),
@@ -182,7 +182,7 @@ class FocusOptions(ServerSeat):
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                 path, body = FocusServer.waited[-1]
                 self.assertEqual("/focus", path)
-                self.assertTrue(body["interactive"])
+                self.assertNotIn("off", body)
                 for key, value in expected.items():
                     self.assertEqual(value, body[key], body)
                 self.assertNotIn("deviceInsets", body)

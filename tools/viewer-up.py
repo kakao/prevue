@@ -115,7 +115,7 @@ def main():
             if holder:
                 fail(f"픽스처 소스가 서버({port})보다 새롭지만 viewer-check(pid {holder})가 그 서버를 쓰고 있어 다시 띄우지 않는다 — 끝난 뒤 다시 부른다")
             say(f"픽스처 소스가 서버({port})보다 새롭다 — 내리고 다시 띄운다")
-            rc, _, tout = prevue("stop", BOARD)
+            rc, _, tout = prevue("stop", "--project", FIXTURE)
             if rc != 0:
                 fail("stop 이 실패했다", tout)
             answer, out = doctor()

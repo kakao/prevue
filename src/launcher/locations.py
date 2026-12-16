@@ -9,3 +9,4 @@ CLI = CHECKOUT / "src/clients/cli/bin/prevue" if CHECKOUT else ROOT / "bin/prevu
 HELP = TREE / ("clients/cli/help" if CHECKOUT else "help")
 DUMP_INIT = (CHECKOUT / "src/server/gradle/dump-classpath.init.gradle.kts" if CHECKOUT
              else DIST / "toolchain/dump-classpath.init.gradle.kts")
+CONTRACT = TREE / "contract/commands.json"

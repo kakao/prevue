@@ -555,7 +555,7 @@ class Launch(unittest.TestCase):
         if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
         port = str(free_port())
-        start = subprocess.Popen([self.cli, "start", "--port", port], cwd=self.home, env=self.env,
+        start = subprocess.Popen([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=self.env,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(start.wait)
         self.addCleanup(start.kill)
@@ -565,7 +565,7 @@ class Launch(unittest.TestCase):
     def test_start_reports_log_when_the_child_exits_before_becoming_ready(self):
         Path(self.java).write_text('#!/bin/sh\nprintf "%s\\n" "JVM refused the command" >&2\nexit 1\n')
         port = str(free_port())
-        result = subprocess.run([self.cli, "start", "--port", port, "--no-open"], cwd=self.home,
+        result = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port, "--no-open"], cwd=self.home,
                                 env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 3, result.stderr)
         self.assertEqual(json.loads(result.stdout)["error"], "The server didn't start — JVM refused the command")
@@ -590,7 +590,7 @@ class Launch(unittest.TestCase):
             HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Server).serve_forever()
             """))
         env = dict(self.env, HOME=self.home)
-        started = subprocess.run([self.cli, "start", "--port", port, "--show", "Fixture.kt", "--no-open"], cwd=self.home, env=env,
+        started = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port, "--show", "Fixture.kt", "--no-open"], cwd=self.home, env=env,
                                  capture_output=True, text=True, timeout=20)
         self.assertEqual(started.returncode, 0, started.stderr or started.stdout)
         queried = subprocess.run([self.cli, "status", "--port", port], cwd=self.home, env=env,
@@ -601,7 +601,7 @@ class Launch(unittest.TestCase):
         self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):
-        start = subprocess.Popen([self.cli, "start", "--port", port], cwd=cwd, env=self.env,
+        start = subprocess.Popen([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=cwd, env=self.env,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(start.wait)
         self.addCleanup(start.kill)
@@ -672,7 +672,7 @@ class Launch(unittest.TestCase):
     def test_java_가_없으면_start_는_서버를_띄우지_않고_JDK_를_말한다(self):
         port = str(free_port())
         env = dict(self.env, PREVUE_JDK=os.path.join(self.home, "no-jdk"))
-        p = subprocess.run([self.cli, "start", "--port", port], cwd=self.home, env=env,
+        p = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         out = json.loads(p.stdout.decode().splitlines()[-1])
         self.assertEqual((p.returncode, out["ok"], out["missing"]), (3, False, ["jdk"]))
@@ -683,7 +683,7 @@ class Launch(unittest.TestCase):
     def test_java_가_21_미만이면_start_는_서버를_띄우지_않고_찾은_버전을_말한다(self):
         port = str(free_port())
         jdk = fake_jdk(os.path.join(self.home, "jdk17"), "17.0.12")
-        p = subprocess.run([self.cli, "start", "--port", port], cwd=self.home, env=dict(self.env, PREVUE_JDK=jdk),
+        p = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=dict(self.env, PREVUE_JDK=jdk),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         out = json.loads(p.stdout.decode().splitlines()[-1])
         self.assertEqual((p.returncode, out["missing"], out["jdkVersion"]), (3, ["jdk"], "17"))
@@ -698,7 +698,7 @@ class Launch(unittest.TestCase):
         path = os.path.join(self.servers, "server-%s.pid" % port)
         with open(path, "w") as f:
             f.write("%d\n" % first.pid)
-        p = subprocess.run([self.cli, "start", "--port", port], cwd=self.home, env=self.env,
+        p = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=self.env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         # 응답의 port 가 0 으로 시작해 JSON 수가 아니다(옛 판도 같다) — 글자로 본다
         self.assertEqual((p.returncode, '"networkBlocked":true' in p.stdout.decode()), (3, True))

@@ -22,10 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.join(HERE, "..", "..", "plugin")
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
-READ_ONLY = {"help", "status", "log", "board", "previews", "selection", "doctor", "wait"}
+READ_ONLY = {"help", "status", "log", "paths", "board", "previews", "selection", "doctor", "wait"}
 OPEN_WORLD = {"setup", "warmup"}
 COMMANDS = {"show", "wait", "close", "previews", "board", "card", "reload", "render", "selection", "focus", "touch", "scroll",
-            "type", "open", "doctor", "start", "setup", "warmup", "status", "log", "stop"}
+            "type", "open", "doctor", "start", "setup", "warmup", "status", "log", "paths", "stop"}
 
 
 class Ran:
@@ -52,9 +52,9 @@ def picture(folder, name):
 
 
 class ToolListTest(unittest.TestCase):
-    def test_every_command_but_paths_plus_help(self):
+    def test_every_command_plus_help(self):
         names = [tool["name"] for tool in M.TOOLS]
-        self.assertEqual(len(names), 22)
+        self.assertEqual(len(names), 23)
         self.assertEqual(set(names), COMMANDS | {"help"})
 
     def test_annotations_are_all_written_out(self):
@@ -69,10 +69,6 @@ class ToolListTest(unittest.TestCase):
         topics = help_tool["inputSchema"]["properties"]["topic"]["enum"]
         self.assertIn("failures", topics)
         self.assertTrue(COMMANDS <= set(topics))
-
-    def test_start_has_no_foreground_flag(self):
-        start = next(tool for tool in M.TOOLS if tool["name"] == "start")
-        self.assertNotIn("fg", start["inputSchema"]["properties"])
 
 
 class NextCallTest(unittest.TestCase):
@@ -101,7 +97,7 @@ class NextCallTest(unittest.TestCase):
                 if "timeout" not in arguments and "--timeout" in argv:
                     del argv[argv.index("--timeout"):argv.index("--timeout") + 2]
                 self.assertEqual(argv, shlex.split(line)[1:])
-                self.assertTrue(where.startswith(self.tmp))
+                self.assertTrue(where.startswith(self.tmp) or not M.COMMANDS[slot["tool"]]["takesProject"])
                 seen += 1
         self.assertGreaterEqual(seen, 4)
 
@@ -118,13 +114,17 @@ class NextCallTest(unittest.TestCase):
                          ["scroll", "-0.5", "--horizontal"])
         self.assertEqual(M.command("focus", {"index": 2, "off": True, "project": self.tmp})[0], ["focus", "2", "--off"])
         self.assertEqual(M.command("stop", {"mine": True}), (["stop", "--mine"], os.path.expanduser("~")))
+        self.assertEqual(M.command("start", {"classpath": "/dumps/cp.json", "watch": ["/a", "/b"]}),
+                         (["start", "--classpath", "/dumps/cp.json", "--watch", "/a", "--watch", "/b"], "/dumps"))
+        self.assertEqual(M.command("paths", {}), (["paths"], os.path.expanduser("~")))
+        self.assertEqual(M.command("warmup", {"module": ":app", "out": "/elsewhere/cp.json", "project": self.tmp})[1], self.tmp)
 
     def test_every_command_takes_lang_like_the_next_calls_carry(self):
         file = os.path.join(self.tmp, "A.kt")
         for tool in M.TOOLS:
             self.assertEqual("lang" in tool["inputSchema"]["properties"], tool["name"] != "help", tool["name"])
         self.assertEqual(M.command("doctor", {"file": file, "lang": "ko"})[0], ["doctor", file, "--lang", "ko"])
-        self.assertEqual(M.command("setup", {"project": self.tmp, "lang": "ko"})[0], ["setup", "--background", "--lang", "ko"])
+        self.assertEqual(M.command("setup", {"lang": "ko"})[0], ["setup", "--background", "--lang", "ko"])
 
     def test_setup_and_warmup_always_run_in_the_background(self):
         file = os.path.join(self.tmp, "A.kt")
@@ -137,8 +137,8 @@ class NextCallTest(unittest.TestCase):
 
     def test_typed_text_may_look_like_a_flag_but_not_like_a_global_one(self):
         self.assertEqual(M.command("type", {"text": "--timeout", "project": self.tmp})[0], ["type", "--timeout"])
-        for text in ("-h", "--help", "--port", "--lang"):
-            with self.assertRaises(M.Refused):
+        for text in ("-h", "--help", "--port", "--lang", "--project"):
+            with self.assertRaises(M.Refusal):
                 M.command("type", {"text": text, "project": self.tmp})
 
     def test_refuses_what_the_cli_must_not_receive(self):
@@ -163,11 +163,13 @@ class NextCallTest(unittest.TestCase):
             ("focus", {"index": 0, "on": True, "off": True, "project": self.tmp}),
             ("scroll", {"amount": 11, "project": self.tmp}),
             ("start", {"classpath": file, "fg": True}),
-            ("paths", {}),
+            ("previews", {"project": self.tmp}),
+            ("setup", {"project": self.tmp}),
+            ("start", {"classpath": file, "project": self.tmp}),
         ]
         for name, arguments in refused:
             with self.subTest(name=name, arguments=arguments):
-                with self.assertRaises(M.Refused):
+                with self.assertRaises(M.Refusal):
                     M.command(name, arguments)
 
 
@@ -439,7 +441,7 @@ class ServeTest(unittest.TestCase):
         )
         self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-06-18")
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "prevue")
-        self.assertEqual(len(replies[1]["result"]["tools"]), 22)
+        self.assertEqual(len(replies[1]["result"]["tools"]), 23)
 
     def initialize(self, client):
         params = {"protocolVersion": "2025-06-18", **({"clientInfo": client} if client is not None else {})}

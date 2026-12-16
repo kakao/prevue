@@ -1,4 +1,4 @@
-prevue selection [--ref]
+prevue selection [--ref] [--project <directory>]
 
 Where the person last pointed in the viewer (⌥+click · capsule).
   --ref      one line, @<absolute path>#L<line>
