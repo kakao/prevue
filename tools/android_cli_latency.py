@@ -315,10 +315,14 @@ def prevue_steps(steps, watch=None):
     return calls
 
 
-def prevue_fresh(watch, path, show):
-    """서버를 새로 띄워 지금 소스를 그린 것."""
+def prevue_start(path, resources):
+    return [["warmup", path, *(["--resources-from", resources] if resources else [])], ["show", path]]
+
+
+def prevue_fresh(watch, path, resources):
+    """빌드 설정을 다시 읽고 새로 띄운 서버로 지금 소스를 그린 것. 서버만 다시 띄우면 꺼진 동안 바뀐 문자열 값이 빠진다."""
     E.prevue("stop", "--project", E.REPO, check=False)
-    calls = prevue_steps([show], watch)
+    calls = prevue_steps(prevue_start(path, resources), watch)
     images = sorted(calls[-1]["images"].values())
     if calls[-1]["code"] or not images:
         raise SystemExit(f"기준 그림을 만들지 못했다: {path} {calls[-1]['outcome']}")
@@ -330,7 +334,7 @@ def prevue_references(watch, side):
     for side.label in LABELS:
         for side.top in (24, 40):
             side.put()
-            table[side.label, side.top] = prevue_fresh(watch, E.SCREEN, ["show", E.SCREEN])
+            table[side.label, side.top] = prevue_fresh(watch, E.SCREEN, ":app")
     if len({v["images"][0] for v in table.values()}) != 4:
         raise SystemExit("편집이 그림을 바꾸지 않는다")
     side.label, side.top = LABELS[0], 24
@@ -356,7 +360,7 @@ def prevue_sample(record, watch, side, table, kind, number, gap):
     edited = {"text": [E.STRINGS], "new-string": [E.STRINGS, E.SCREEN]}.get(kind, [E.SCREEN])
     calls = prevue_steps([["wait", *edited]], watch)
     if kind == "new-string" and calls[-1]["code"]:
-        calls += prevue_steps([["warmup", E.SCREEN, "--resources-from", ":app"], ["show", E.SCREEN]], watch)
+        calls += prevue_steps(prevue_start(E.SCREEN, ":app"), watch)
     finished = E.now_ms()
     if calls[-1]["code"]:
         time.sleep(1)
@@ -751,14 +755,14 @@ def target_android(args, record, repo, module, fqn, file, edits):
 
 
 def target_prevue(args, record, path, resources, file, edits):
-    first = prevue_steps([["warmup", path, *(["--resources-from", resources] if resources else [])], ["show", path]])
+    first = prevue_steps(prevue_start(path, resources))
     record.write({"type": "target-first", "tool": "prevue", "calls": first})
     print("첫 준비", [(c["outcome"], round((c["done"] - c["at"]) / 1000)) for c in first], file=sys.stderr)
     if first[-1]["code"]:
         return
     if len(first[-1]["images"]) != 1:
         raise SystemExit(f"Prevue 가 카드 {len(first[-1]['images'])}장을 그린다 — 프리뷰가 하나인 파일로 잰다")
-    table = target_table(file, edits, lambda: prevue_fresh(None, path, ["show", path]))
+    table = target_table(file, edits, lambda: prevue_fresh(None, path, resources))
     for number, name, text, at in target_turns(args, edits):
         time.sleep(args.gap)
         record.clock = time.time(), time.monotonic()
