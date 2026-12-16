@@ -382,8 +382,6 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(7) fun `리소스 APK의 음수 치수를 기기처럼 읽는다`() {
-        val fixed = engine.negatives ?: error("음수 치수를 바로잡지 못했다 — APK를 못 읽었거나 렌더러의 모양이 바뀌었다(테스트 로그의 [prevue] 줄)")
-        assertTrue(fixed.count >= 1, "고친 것이 없다 — 렌더러가 고쳐졌으면 ApkNegatives를 걷어낸다")
         val key = ResourceKey("dimen", "pearl_badge_overlap", "")
         assertEquals(ResourceLookup.Value("-3dp"), overlay.lookup(key))
         val text = """<resources><dimen name="pearl_badge_overlap">-3dp</dimen></resources>"""
@@ -1134,9 +1132,7 @@ class RenderIntegrationTest {
         assertTrue(engine.show(preview).ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
         val shared = surfaces.sharedLoader.value.get(surfaces.manager.value)
-        val loader = RendererSurfaces.field(shared.javaClass, "loader").get(shared)
-        val state = RendererSurfaces.field(loader.javaClass, "state").get(loader)
-        val identities = state.javaClass.getMethod("getLibraryIdentities").invoke(state) as Map<*, *>
+        val identities = RendererSurfaces.field(com.android.tools.render.LibraryClassBinaryCache::class.java, "currentLibraryIdentities").get(null) as Map<*, *>
         assertTrue(identities.isNotEmpty(), "라이브러리 캐시가 비어 검증하지 못했다")
         assertTrue(renderSpec.projectClassPath.none { it in identities }, "프로젝트 산출물이 라이브러리 캐시 의존에 섞였다")
         val name = preview.fqn.substringBeforeLast('.')

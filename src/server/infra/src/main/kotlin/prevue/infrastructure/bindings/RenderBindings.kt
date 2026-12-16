@@ -54,7 +54,7 @@ public class EngineBoot @Inject internal constructor(
             .getOrDefault(original)
         if (apk != original) log("리소스 APK에 CMP 리소스를 합친 사본 ${monotonic.elapsedMs(t)}ms: $apk")
         return RenderEngine(monotonic, renderSpec, config.layoutlib, paths.out, dispatchers, apk).apply { preloadNext = config.preload }.also { engine ->
-            log("렌더러 준비 ${engine.bootstrapMs}ms" + (engine.negatives?.let { " · APK 음수 치수 ${it.count}개 바로잡음 ${it.ms}ms" } ?: ""))
+            log("렌더러 준비 ${engine.bootstrapMs}ms")
         }
     }
 }

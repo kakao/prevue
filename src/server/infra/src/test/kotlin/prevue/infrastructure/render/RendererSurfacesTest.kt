@@ -1,5 +1,7 @@
 package prevue.infrastructure.render
 
+import android.view.Choreographer
+import com.android.layoutlib.bridge.util.ChoreographerCallbacks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -34,5 +36,25 @@ class RendererSurfacesTest {
             listOf("RenderTask.myModuleClassLoaderReference"),
             RendererSurfaces.unopened(SessionSurfaces(task = RenamedTask::class.java).all()),
         )
+    }
+
+    @Suppress("unused")
+    private class SingleQueueCallbacks(private val mCallbacks: List<Any> = emptyList())
+
+    @Test fun `콜백 큐의 이름이 바뀌면 부팅 검사가 이름으로 잡는다`() {
+        assertEquals(
+            listOf("ChoreographerCallbacks.mCallbacksByType"),
+            RendererSurfaces.unopened(SessionSurfaces(callbacks = SingleQueueCallbacks::class.java).all()),
+        )
+    }
+
+    @Test fun `남은 콜백은 종류별 큐를 모두 더해 센다`() {
+        val callbacks = ChoreographerCallbacks()
+        val surfaces = SessionSurfaces()
+        assertEquals(0, surfaces.queuedCallbacks(callbacks))
+        callbacks.add(Choreographer.CALLBACK_ANIMATION, Runnable {}, null, 0)
+        callbacks.add(Choreographer.CALLBACK_TRAVERSAL, Runnable {}, null, 0)
+        callbacks.add(Choreographer.CALLBACK_TRAVERSAL, Runnable {}, null, 0)
+        assertEquals(3, surfaces.queuedCallbacks(callbacks))
     }
 }
