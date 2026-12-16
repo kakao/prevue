@@ -631,7 +631,7 @@ class StreamBench(FixtureBench):
 
     def stream(self):
         self.start()
-        r = self.post("/focus", {"index": 0, "interactive": True, "by": "nfr"})
+        r = self.post("/focus", {"index": 0, "on": True, "by": "nfr"})
         if r.get("error") or r.get("ok") is False:
             sys.exit("스트림: 인터랙티브를 켜지 못했다: %s" % json.dumps(r, ensure_ascii=False)[-400:])
         if not self.settle(None, timeout=60)[0]:
@@ -689,7 +689,7 @@ class BigBench(FixtureBench):
                 "복사본 `.cache/spike/nfr/`를 `--watch`" % (" → ".join(self.SIZES), self.a.big_rounds, self.a.big_quiet)]
 
     def pick(self, size):
-        body = {"index": 0, "interactive": True, "by": "nfr"}
+        body = {"index": 0, "on": True, "by": "nfr"}
         body.update({"size": size} if "x" in size else {"device": size})
         r = self.post("/focus", body)
         if r.get("error") or r.get("ok") is False:
@@ -706,7 +706,7 @@ class BigBench(FixtureBench):
 
     def big(self):
         self.start()
-        r = self.post("/focus", {"index": 0, "interactive": True, "by": "nfr"})
+        r = self.post("/focus", {"index": 0, "on": True, "by": "nfr"})
         if r.get("error") or r.get("ok") is False:
             sys.exit("큰 기기: 인터랙티브를 켜지 못했다: %s" % json.dumps(r, ensure_ascii=False)[-400:])
         t = time.monotonic()

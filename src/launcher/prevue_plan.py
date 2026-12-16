@@ -1314,7 +1314,6 @@ POSITIONAL = {"show": ("target",), "doctor": ("file",), "warmup": ("file",), "re
               "close": ("target",), "previews": ("file",), "card": ("index",), "focus": ("index",), "touch": ("x", "y", "action"),
               "scroll": ("amount",), "type": ("text",), "log": ("lines",)}
 PROJECT_FLAG = ("warmup",)
-PATH_VALUES = ("project", "out")
 
 
 def call(tool, choose=None, options=None, note=None, **arguments):
@@ -1360,23 +1359,6 @@ def shell(slot, head="prevue"):
         parts += [flag(slot["choose"]), "<%s>" % "|".join(slot.get("options") or [])]
     text = " ".join(parts + switches + language)
     return text + "   # " + slot["note"] if slot.get("note") else text
-
-
-WARMUP_VALUES = ("--module", "--variant", "--project", "--resources-from", "--out")
-
-
-def warmup_call(argv):
-    args, rest = {}, iter(argv)
-    for word in rest:
-        if word in WARMUP_VALUES:
-            name = re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])
-            value = next(rest, "")
-            args[name] = os.path.abspath(value) if name in PATH_VALUES and value else value
-        elif word.startswith("--"):
-            args[re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])] = True
-        else:
-            args["file"] = os.path.abspath(word)
-    return call("warmup", **args)
 
 
 def drawn(out):
@@ -1499,8 +1481,6 @@ def main(argv):
         out, code = previews_of(d, a[0], int(a[1]))
         print(json.dumps(out, ensure_ascii=False))
         sys.exit(code)
-    elif cmd == "setup-refused":
-        _emit({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup", "nextCall": warmup_call(a)}, 2)
     elif cmd == "runnable":                  # stdin: 셸이 지은 응답 — next · then 을 이 체크아웃의 prevue 로 · --lang
         _emit(json.load(sys.stdin))
     elif cmd == "preparing-only":

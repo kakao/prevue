@@ -1,4 +1,4 @@
-prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--no-watch] [--idle <minutes>] [--no-open] [--fg]
+prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--no-watch] [--idle <minutes>] [--no-open]
 
 Starts the server and opens the viewer in the browser. show starts it itself — run start only as a next carries it (a plain warmup), never assembled.
 While starting fresh it opens the preparation screen first. When the first actual preview is ready it moves to the board, or to file search if no file was given.

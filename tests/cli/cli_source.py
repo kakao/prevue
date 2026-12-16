@@ -14,7 +14,7 @@ def copy_client(output):
 
 
 def copy_checkout(root):
-    for folder in ("clients/cli", "clients/sdk", "clients/mcp", "launcher"):
+    for folder in ("clients/cli", "clients/sdk", "clients/mcp", "contract", "launcher"):
         shutil.copytree(SRC / folder, Path(root) / "src" / folder,
                         ignore=shutil.ignore_patterns("__pycache__"))
     (Path(root) / "src/server").mkdir(exist_ok=True)

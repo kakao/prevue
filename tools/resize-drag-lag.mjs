@@ -65,7 +65,7 @@ try {
   const allLags = [];
 
   for (let run = 0; run < runs; run++) {
-    await post('/focus', { index, interactive: true, size: baseSize });
+    await post('/focus', { index, on: true, size: baseSize });
     await ready();
     await pause(300);
 

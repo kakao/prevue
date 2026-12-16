@@ -34,7 +34,7 @@ def archive_log(log):
         previous.unlink(missing_ok=True)
 
 
-def cache_args(java, args, directory, foreground):
+def cache_args(java, args, directory):
     if os.environ.get("PREVUE_AOT", "1") == "0":
         return [], None, None
     release = version(java)
@@ -81,11 +81,9 @@ def cache_args(java, args, directory, foreground):
     if cache.is_file() and cache.stat().st_size:
         cache.touch()
         return [*flags, f"-XX:AOTCache={cache}"], cache, None
-    if not foreground:
-        try:
-            lock.mkdir()
-        except OSError:
-            return [], None, None
-        (lock / "started").write_text(f"{int(time.time())}\n")
-        return [*flags, f"-XX:AOTCacheOutput={output}"], None, lock
-    return [], None, None
+    try:
+        lock.mkdir()
+    except OSError:
+        return [], None, None
+    (lock / "started").write_text(f"{int(time.time())}\n")
+    return [*flags, f"-XX:AOTCacheOutput={output}"], None, lock

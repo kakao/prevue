@@ -75,9 +75,9 @@ class Check:
 
     def focus(self, i):
         """카드 [i]를 인터랙티브로 켜 그 그림의 해시를 내고 끈다 — 인터랙티브는 사설 로더라(D-11) 공유 로더와 다른 길이다."""
-        r = self.b.post("/focus", {"index": i, "interactive": True, "by": "resource-check"})
+        r = self.b.post("/focus", {"index": i, "on": True, "by": "resource-check"})
         h = self.sha(r["image"])
-        self.b.post("/focus", {"index": i, "interactive": False, "by": "resource-check"})
+        self.b.post("/focus", {"index": i, "off": True, "by": "resource-check"})
         return h
 
     def restart(self):

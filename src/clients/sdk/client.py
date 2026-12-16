@@ -2,14 +2,13 @@ import json
 import os
 from typing import NamedTuple
 
+from clients.sdk.contract import COMMANDS, Refusal, parse
 from launcher import prevue_plan as plan
 from launcher.lifecycle import Launcher, open_viewer, sandbox_response, wait_view
 from launcher.locations import DIST, HELP
 from launcher.prevue_result import envelope
-from launcher.runtime import NETWORK_BLOCKED, UsageError, arguments
-from launcher.seats import absolute, key_from_args, key_of_status, object_of, repo_key, repo_root, request, target_of_args, working_directory
-
-LIFECYCLE = {"doctor", "setup", "warmup", "start", "stop", "paths", "log"}
+from launcher.runtime import NETWORK_BLOCKED, UsageError
+from launcher.seats import key_from_args, key_of_status, object_of, repo_key, repo_root, request, target_of_args, working_directory
 
 
 def sandbox_reply(command):
@@ -19,6 +18,18 @@ def sandbox_reply(command):
 
 def previews_of(data, name, code):
     return plan.previews_of(data, name, code)
+
+
+def redirected(command, words):
+    other = COMMANDS[command]["insteadOf"]
+    if not other:
+        return None
+    own = {arg.get("flag") for arg in COMMANDS[command]["args"]}
+    try:
+        given = parse(other["command"], [word for word in words if word not in own])
+    except Refusal:
+        return None
+    return respond(plan.runnable({"ok": False, "error": other["reason"], "nextCall": plan.call(other["command"], **given)}), 2)
 
 
 class Reply(NamedTuple):
@@ -89,11 +100,12 @@ class Client:
     def get(self, path, timeout=5, fail=True):
         return request(self.port, path, timeout, fail=fail)
 
-    def post(self, path, body, conflict=1):
+    def post(self, path, fields):
+        body = json.dumps(dict(fields, by=os.environ.get("PREVUE_BY") or "cli"), ensure_ascii=False)
         raw, status, rc = request(self.port, path, 120, body=body)
         if rc:
             return self.unreachable()
-        return Reply(raw.rstrip("\n"), 0 if status == "200" else conflict if status == "409" else 1)
+        return Reply(raw.rstrip("\n"), 0 if status == "200" else 2 if object_of(raw).get("need") == "choose" else 1)
 
     def viewer(self):
         return plan.viewer_at(self.port)

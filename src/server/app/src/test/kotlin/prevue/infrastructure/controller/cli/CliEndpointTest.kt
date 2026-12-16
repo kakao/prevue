@@ -43,8 +43,8 @@ class CliEndpointTest {
     }
 
     @Test fun `focus 를 끄면서 크기나 시스템 UI를 주면 400으로 --on과 함께 주라고 답한다`() {
-        val sized = request("POST", "/focus", mapOf("index" to 0, "interactive" to false, "size" to "320x640"))
-        val bars = request("POST", "/focus", mapOf("index" to 0, "interactive" to false, "systemUi" to "off"))
+        val sized = request("POST", "/focus", mapOf("index" to 0, "off" to true, "size" to "320x640"))
+        val bars = request("POST", "/focus", mapOf("index" to 0, "off" to true, "systemUi" to "off"))
         for ((code, json) in listOf(sized, bars)) {
             assertEquals(400, code)
             assertTrue((json as Map<*, *>)["error"].toString().contains("--on과 함께"))

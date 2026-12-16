@@ -10,7 +10,7 @@
 set -u
 cd "$(dirname "$0")/.."
 
-INPUTS="src/server plugin/devices src/launcher src/clients/cli src/clients/viewer skills-src tools/gen-agents.sh"
+INPUTS="src/server src/contract plugin/devices src/launcher src/clients/cli src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0

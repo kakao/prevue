@@ -88,7 +88,7 @@ class ContractTest {
         check("render.fresh", post("/render", mapOf("fresh" to true)))
         check("render.at", post("/render", mapOf("at" to 100)))
         check("touch", post("/touch", mapOf("x" to 10, "y" to 10)))
-        check("touch.no-settle", post("/touch", mapOf("x" to 10, "y" to 10, "settle" to false)))
+        check("touch.no-settle", post("/touch", mapOf("x" to 10, "y" to 10, "noSettle" to true)))
         fun n(line: Int, top: Int) = prevue.application.domain.model.ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
         fx.renderer.liveTree = prevue.application.domain.model.LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300), n(4, 500), n(5, 3000)))
         check("touch.at", post("/touch", mapOf("at" to "Cards.kt:4")))
@@ -96,7 +96,7 @@ class ContractTest {
         check("touch.at.offscreen", post("/touch", mapOf("at" to "Cards.kt:5")))
         check("scroll", post("/scroll", mapOf("at" to "Cards.kt:4")))
         check("scroll.until", post("/scroll", mapOf("until" to "Cards.kt:4")))
-        check("scroll.until.none", post("/scroll", mapOf("until" to "없는 칸", "screens" to 1)))
+        check("scroll.until.none", post("/scroll", mapOf("until" to "없는 칸", "amount" to 1)))
         check("type", post("/type", mapOf("text" to "안녕")))
         fx.renderer.typeError = "포커스된 텍스트 필드가 없다"
         check("type.no-field", post("/type", mapOf("text" to "x")))
@@ -141,35 +141,35 @@ class ContractTest {
         check("viewer.exit", post("/viewer/exit", emptyMap()))
         runBlocking { viewer.drain() }
 
-        check("focus.on", post("/focus", mapOf("index" to 0, "interactive" to true)))
+        check("focus.on", post("/focus", mapOf("index" to 0, "on" to true)))
         awaitUntil("SSE 의 정착 줄") { events.any { e -> e["type"] == "state" && (e["state"] as? Map<*, *>)?.get("settle") is Map<*, *> } }
         check("card.aside", post("/card", mapOf("index" to 1, "force" to true)))
-        check("focus.off", post("/focus", mapOf("index" to 0, "interactive" to false)))
+        check("focus.off", post("/focus", mapOf("index" to 0, "off" to true)))
 
         check("reload", post("/reload", mapOf("files" to listOf(f))))
         ws.awaitBoardFilled()
-        check("wait", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 5_000)))
+        check("wait", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
 
-        post("/focus", mapOf("index" to 0, "interactive" to true))
+        post("/focus", mapOf("index" to 0, "on" to true))
         post("/reload", mapOf("files" to listOf(f)))
-        check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 5_000)))
-        post("/focus", mapOf("index" to 0, "interactive" to false))
+        check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        post("/focus", mapOf("index" to 0, "off" to true))
         ws.awaitBoardFilled()
 
         fx.compiler.ok = false
         check("reload.compile-failure", post("/reload", mapOf("files" to listOf(f))))
-        check("wait.compile-failure", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 5_000)))
+        check("wait.compile-failure", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
         fx.compiler.ok = true
         post("/reload", mapOf("files" to listOf(f))); ws.awaitBoardFilled()
 
         val built = prevue.application.domain.model.BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         runBlocking { uc.externalBuilds.applyBuild(built, done = false) }
-        check("wait.build-pending", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 50)))
+        check("wait.build-pending", post("/wait", mapOf("files" to listOf(f), "timeout" to 0.05)))
         runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
         ws.awaitBoardFilled()
 
         fx.file.setLastModified(System.currentTimeMillis() + 3_600_000)
-        check("wait.timeout", post("/wait", mapOf("files" to listOf(f), "timeoutMs" to 50)))
+        check("wait.timeout", post("/wait", mapOf("files" to listOf(f), "timeout" to 0.05)))
 
         val other = fx.previewFile("Other")
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
@@ -208,8 +208,8 @@ class ContractTest {
         check("board.fqn", get("/board"))
         check("show.error", post("/show", mapOf("target" to "/없는/파일")))
         check("show.missing-target", post("/show", emptyMap()))
-        check("focus.error.device", post("/focus", mapOf("index" to 0, "interactive" to true, "device" to "nope")))
-        check("focus.error.size-without-on", post("/focus", mapOf("index" to 0, "interactive" to false, "size" to "400x500")))
+        check("focus.error.device", post("/focus", mapOf("index" to 0, "on" to true, "device" to "nope")))
+        check("focus.error.size-without-on", post("/focus", mapOf("index" to 0, "off" to true, "size" to "400x500")))
         check("unknown", post("/nope", emptyMap()))
 
         val server = request("GET", "/server", null)

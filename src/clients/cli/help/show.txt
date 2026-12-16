@@ -6,7 +6,7 @@ For a file it answers after the whole board is drawn, in the same shape as wait.
 For an FQN it opens that function's file as a board too and enters that card interactive (as focus --on) — it answers with that one card,
 and the other cards are drawn on a separate task once input is quiet (prevue focus --help). focus --off goes back to the board.
 --index picks which of that function's cards (0 first) when it makes several. An FQN whose source file isn't found is refused — show the file path.
---timeout caps how long it waits for the whole board (default 30, at most 110 seconds) — past it the response is wait's TimedOut.
+--timeout caps how long it waits for the whole board (default 50, at most 110 seconds) — past it the response is wait's TimedOut.
 --lang is the viewer language — pass the conversation's language (ko, en, …). It goes on viewer, and on next · then if it isn't ready.
 
 Response

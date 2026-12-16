@@ -137,10 +137,6 @@ class Launcher(Runtime):
         return None
 
     def setup(self, args):
-        rest = [arg for arg in args if arg not in ("--offline", "--background")]
-        if rest:
-            return plan.runnable({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup",
-                                  "nextCall": plan.warmup_call(rest)}), 2
         offline = "--offline" in args
         opts = ["--offline"] if offline else []
         had = baked(toolchain(self.dist))
@@ -346,7 +342,7 @@ class Launcher(Runtime):
         pid = self.pid(port)
         return pid is not None and not self.failures(port) and pid_alive(pid)
 
-    def begin(self, args, settings, port, foreground):
+    def begin(self, args, settings, port):
         directory = self.seats.directory
         directory.mkdir(parents=True, exist_ok=True)
         self.seats.alive(clean=True)
@@ -358,16 +354,12 @@ class Launcher(Runtime):
                "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=30000", "-Djava.awt.headless=true",
                *[f"--add-opens={pkg}=ALL-UNNAMED" for pkg in ("java.base/java.lang", "java.base/java.util",
                                                             "java.desktop/sun.awt.image", "java.base/java.nio")]]
-        aot, cache, lock = cache_args(java, [*jvm, cp], self.home / "aot", foreground)
+        aot, cache, lock = cache_args(java, [*jvm, cp], self.home / "aot")
         run = [str(Path(java) / "bin/java"), *jvm, *aot, "-cp", cp, "prevue.server.MainKt",
                "--layoutlib", settings["PREVUE_LAYOUTLIB"], "--compiler", settings["PREVUE_COMPILER"],
                "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *args, "--port", port, "--root", str(self.root)]
         pid_file = directory / f"server-{port}.pid"
         env = dict(os.environ, PREVUE_PID_FILE=str(pid_file))
-        if foreground:
-            sys.stdout.flush()
-            sys.stderr.flush()
-            os.execve(run[0], run, env)
         log = self.log_path(port)
         archive_log(log)
         with log.open("w") as writer:
@@ -398,12 +390,10 @@ class Launcher(Runtime):
             fail("The server didn't start" + (f" — {why}" if why else ""), 3, log=str(log))
 
     def start(self, args, port, key):
-        foreground = "--fg" in args
         if not os.environ.get("PREVUE_PREPARATION") and not key_of_status(self.seats.status(port)):
             if not self.seats.unreachable({port}):
                 self.require_runtime()
-                if not foreground:
-                    return self.preparation("start", port, args)
+                return self.preparation("start", port, args)
         settings = toolchain(self.dist)
         if not baked(settings):
             return plan.runnable({"ok": False, "missing": ["toolchain"], "error": "No toolchain — prevue setup",
@@ -437,7 +427,7 @@ class Launcher(Runtime):
                     return self.unreachable(port), 3
                 code = int(status != "200")
                 if object_of(raw).get("board"):
-                    raw, status, rc = post(port, "/wait", {"files": [target], "timeoutMs": 30000})
+                    raw, status, rc = post(port, "/wait", {"files": [target], "timeout": 30})
                     if rc:
                         open_viewer(viewer, disabled)
                         return self.unreachable(port), 3
@@ -464,7 +454,7 @@ class Launcher(Runtime):
                 prep.update_state(os.environ["PREVUE_PREPARATION"], phase="environment", server=f"http://127.0.0.1:{port}/")
             except OSError as error:
                 err(str(error))
-        self.begin([a for a in args if a not in ("--fg", "--no-open")], settings, port, foreground)
+        self.begin([a for a in args if a != "--no-open"], settings, port)
         self.seats.mark_recent(key, port)
         viewer = plan.viewer_at(port)
         opened = open_viewer(viewer, disabled)

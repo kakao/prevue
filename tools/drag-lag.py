@@ -37,7 +37,7 @@ def touch(kind, x, y):
 # 새로 들어가 목록을 맨 위에 두고, 기기 사전 렌더(입력이 1초 잠잠하면 돈다)가 끝나길 기다린다.
 post('/viewer/exit', {})
 time.sleep(2)
-focused = post('/focus', {'index': 0, 'interactive': True, **({'device': device, 'folded': folded} if device else {})})
+focused = post('/focus', {'index': 0, 'on': True, **({'device': device, 'folded': folded} if device else {})})
 time.sleep(11)
 
 x, top = focused['width'] // 2, focused['height'] // 3

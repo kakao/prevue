@@ -22,23 +22,28 @@ Viewing
   board                      each card's generation, success and PNG
   card <index> [--force]     draws just one card of the board — --force redraws a card already drawn
   reload [file...]           recompiles and redraws when the watcher missed a save
-  render [--fresh] [--at ms] redraws the current preview (status's preview). --at is the animation frame at that time
+  render [--fresh]           redraws the current preview (status's preview). --at is the animation frame at that time
 
 The same screen as the person
   selection [--ref]          where the person last pointed in the viewer — file:line and ancestor chain
   focus <index> --on|--off   turns a card interactive on and off · --size / --device change that card's screen size · --orientation selects the device's direction; --system-ui toggles bars for non-device sizes; --edge-to-edge on models apps that opt in
-  touch --at <file>:<line>   presses the node of that line on the interactive card (touch <x> <y> takes PNG pixel coordinates) · long is a long press
+  touch --at <file>:<line>[#N] presses the node of that line on the interactive card (touch <x> <y> takes PNG pixel coordinates) · long is a long press
   scroll [<amount>]          scrolls by that many screens with the wheel · --horizontal sideways · --at the container to scroll · --until stops when the target is fully visible
   type "<text>"              types into the focused text field — press the field with touch --at first
-  open                       opens the viewer in the browser again
+  open [--lang <code>]       opens the viewer in the browser again
 
 Preparation and the server
   doctor <file>              what is missing among toolchain, dump and server (missing) and the next command (next)
                              next · then begin with the prevue that answered — plain prevue when it is the one on PATH, otherwise its full path
-  start --classpath <json>   starts the server — show starts it itself; run start only when a next carries it as is
-  setup | warmup             downloads the toolchain · takes the target repository's classpath dump (Gradle once). Needs the user's approval.
+  start --classpath <dump json> starts the server — show starts it itself; run start only when a next carries it as is
+  setup [--offline]          downloads the toolchain. Needs the user's approval.
                              --background answers Started right away; show waits for it
-  status · log [lines] · paths · stop [--mine|--all]
+  warmup <file>              takes the target repository's classpath dump (Gradle once). Needs the user's approval.
+                             --background answers Started right away; show waits for it
+  status                     the server's state — module, board, tabs, last render, stale and the viewer address
+  log [lines]                the end of the server log
+  paths                      where the toolchain, dumps and outputs are, and how much space they use
+  stop [--mine|--all]        stops this repository's servers · --mine every one this install started · --all every running one
 
 Kinds of failure (failure values) and what to do: prevue failures --help
 
@@ -52,4 +57,4 @@ Exit codes
   2 usage · something is left to choose (need:"choose")
   3 couldn't reach the server · not ready yet — read missing and next in the response; if there is an ask, put it to the person as is
 
-The repository is decided by the file path in the arguments. Commands without a file use the repository of the current directory, or failing that the running server if there is only one. Don't use --port.
+The repository is decided by the file path in the arguments, or by --project <directory>. Commands without either use the repository of the current directory, or failing that the running server if there is only one. Don't use --port.
