@@ -105,6 +105,24 @@ internal abstract class InsetsRenderChecks(
         }
     }
 
+    @Test fun `시스템 UI 를 켠 세션은 세로와 가로로 크기를 바꿔도 앱이 바 인셋을 그대로 읽는다`() = runBlocking {
+        val portrait = ScreenSize.Dp(360, 780).applyTo(preview.copy(params = mapOf("showSystemUi" to "true")))
+        val handle = engine.open(portrait, interactive = true, ownLoader = false)
+        try {
+            assertTrue(handle.opened.ok, handle.opened.message?.text)
+            val before = reads(handle)
+            assertTrue(before.getValue("nav").split(",")[3].toInt() > 0, before.toString())
+            for ((width, height) in listOf(780 to 360, 360 to 780)) {
+                assertTrue(handle.resize(ScreenSize.Dp(width, height).applyTo(portrait), width, height))
+                repeat(3) { handle.tick(forceImage = true) }
+                val after = reads(handle)
+                for (key in listOf("status", "nav", "system")) assertEquals(before.getValue(key), after.getValue(key), "${width}x$height $key")
+            }
+        } finally {
+            handle.close()
+        }
+    }
+
     @Test fun `첫 정지 그림과 첫 라이브 그림에서 컴포지션 읽기와 중첩 패딩이 전달값을 사용한다`() = runBlocking {
         for (interactive in listOf(false, true)) {
             val sized = CardOverride(preview.previewId, ScreenSize.Device(DeviceModel.GALAXY_S26), SystemUi.ON)
@@ -114,11 +132,11 @@ internal abstract class InsetsRenderChecks(
             assertEquals("0,111,0,0", raw.getValue("status"))
             assertEquals("0,0,0,45", raw.getValue("nav"))
             assertEquals("0,9,0,0", raw.getValue("caption"))
-            assertEquals("0,111,0,45", raw.getValue("system"))
+            assertEquals("0,111,27,45", raw.getValue("system"))
             assertEquals("21,0,0,0", raw.getValue("cutout"))
-            assertEquals("21,111,0,45", raw.getValue("drawing"))
+            assertEquals("21,111,27,45", raw.getValue("drawing"))
             assertIgnoringVisibility(raw)
-            bounds(on, 111, 45)
+            bounds(on, 111, 45, right = 27)
             val bare = box(on, "bare")
             val bars = decorations(session())
             val onImage = ImageIO.read(engine.written(on.opened).image!!.asFile())
@@ -170,10 +188,10 @@ internal abstract class InsetsRenderChecks(
                 assertEquals("0,0,0,18", values.getValue("tappable"))
                 val on = override != AppInsets.NONE
                 assertEquals(if (on) Insets.of(0, 111, 27, 45) else Insets.NONE, native)
-                assertEquals(if (on) "0,111,0,45" else "0,0,0,0", values.getValue("system"))
+                assertEquals(if (on) "0,111,27,45" else "0,0,0,0", values.getValue("system"))
                 assertEquals(if (on) "21,0,0,0" else "0,0,0,0", values.getValue("cutout"))
-                assertEquals(if (on) "21,111,0,240" else "0,0,0,240", values.getValue("drawing"))
-                assertEquals(if (on) "21,111,15,240" else "12,0,15,240", values.getValue("content"))
+                assertEquals(if (on) "21,111,27,240" else "0,0,0,240", values.getValue("drawing"))
+                assertEquals(if (on) "21,111,27,240" else "12,0,15,240", values.getValue("content"))
                 assertIgnoringVisibility(values)
                 adjusted.close()
             }
@@ -309,10 +327,10 @@ internal abstract class InsetsRenderChecks(
     private fun box(handle: LiveSession, name: String): List<Int> = handle.semantics().first { it.semantics.contentDescription == name }
         .let { listOf(it.left, it.top, it.right, it.bottom) }
 
-    private fun bounds(handle: LiveSession, status: Int, nav: Int) {
+    private fun bounds(handle: LiveSession, status: Int, nav: Int, right: Int = 0) {
         val outer = box(handle, "padded")
         val inner = box(handle, "nested")
-        assertEquals(listOf(0, outer[1] + status, 1080, outer[3] - nav), inner)
+        assertEquals(listOf(0, outer[1] + status, 1080 - right, outer[3] - nav), inner)
         assertEquals(0, outer[0])
         assertEquals(1080, outer[2])
     }

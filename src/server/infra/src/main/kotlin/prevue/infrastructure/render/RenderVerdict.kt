@@ -44,6 +44,9 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
             else -> null
         }
 
+        // 외부: layoutlib 17.1 은 창을 붙이다 난 앱 예외를 로그로만 남기고 inflate 를 성공으로 돌려준다
+        private const val COMPOSITION_ERROR = "CompositionError"
+
         private fun plain(html: String): String =
             html.replace(Regex("<[^>]*>"), "").replace("&nbsp;", " ").replace(Regex("[ \\t]+"), " ").trim()
 
@@ -71,6 +74,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
         val blank = blank(presence, succeeded, treeEmpty)
         private val missing = logger.missingClasses
         private val linkFailed = logger.messages.any { m -> generateSequence(m.throwable) { it.cause }.any { it is LinkageError } }
+        private val compositionFailed = logger.messages.any { it.severity == ProblemSeverity.ERROR && it.tag == COMPOSITION_ERROR }
         private val all = texts(logger).joinToString("\n")
 
         private fun texts(logger: RenderLogger): List<String> = buildList {
@@ -89,7 +93,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
         fun failure(): Failure? = when {
             previewClassMissing() -> Failure(FailureKind.NOT_FOUND, lines(classMissing(), all))
             else -> loud()?.let { Failure(it.first, it.second) }
-                ?: Failure(FailureKind.EXCEPTION, Verbatim(all), blank).takeIf { blank == Blank.EMPTY_TREE && linkFailed }
+                ?: Failure(FailureKind.EXCEPTION, Verbatim(all), blank).takeIf { blank == Blank.EMPTY_TREE && (linkFailed || compositionFailed) }
                 ?: Failure(FailureKind.NOT_FOUND, lines(methodMissing(), all), blank).takeIf { blank == Blank.NO_METHOD }
         }
 

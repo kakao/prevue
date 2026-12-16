@@ -43,7 +43,6 @@ internal class RenderEngine(
     override val outputLocation: String get() = outDir.absolutePath
     val renderer: Renderer
     override val bootstrapMs: Long
-    val negatives: ApkNegatives.Fixed?
     private val renderService: RenderService
     private val baseConfiguration: Configuration
     private val resourceIds: ResourceIds
@@ -94,7 +93,6 @@ internal class RenderEngine(
         ).bootstrap()
         bootstrapMs = monotonic.elapsedMs(t)
         val surfaces = try { RendererSurfaces(renderer).opened() } catch (e: RendererMismatch) { renderer.close(); throw e }
-        negatives = ApkNegatives.fix(renderer, resourceApk.absolutePath, monotonic)
         renderService = surfaces.renderService.value
         baseConfiguration = surfaces.baseConfiguration.value
         resourceIds = ResourceIds(renderer, surfaces)
@@ -239,7 +237,7 @@ internal class RenderEngine(
     ): Built {
         val before = RenderTiming.failedBeforeRender(true)
         return try {
-            val task = lease.build(renderService.taskBuilder(renderer.module, cfg, logger).apply { if (usePrivate) usePrivateClassLoader() })
+            val task = loaders.building(own = usePrivate) { lease.build(renderService.taskBuilder(renderer.module, cfg, logger)) }
             if (task != null) Built.Task(LayoutlibBars.decorated(task, p))
             else Built.Failed(failedBefore(p, phrase("render.taskNotCreated", "why" to logger.messages.joinToString { it.html })))
         } catch (e: Exception) {

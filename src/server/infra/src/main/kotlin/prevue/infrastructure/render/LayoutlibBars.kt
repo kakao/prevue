@@ -48,6 +48,14 @@ internal object LayoutlibBars {
         LayoutlibInsets.apply(root, null, fitContent)
     }
 
+    // 외부: layoutlib 17.1 은 크기를 바꾸면 바 inset 을 새 화면에 맞추기 전에 앱에 한 번 보내고 맞춘 뒤에는 보내지 않는다
+    fun refit(root: ViewGroup) {
+        val layout = find(root) ?: return
+        val impl = root.parent as? ViewRootImpl ?: return
+        InsetUtil.setupSysUiInsets(layout.context, impl.insetsController, layout.insetsFrameProviders)
+        LayoutlibInsets.dispatch(layout, impl)
+    }
+
     private fun resize(layout: Layout, insets: BarInsets) {
         val density = layout.context.resources.displayMetrics.density
         val status = (insets.statusDp * density).roundToInt()

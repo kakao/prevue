@@ -1,6 +1,5 @@
 package prevue.infrastructure.render
 
-import android.os.Handler
 import android.util.SparseArray
 import com.android.layoutlib.bridge.util.ChoreographerCallbacks
 import com.android.layoutlib.bridge.util.HandlerMessageQueue
@@ -26,8 +25,8 @@ internal class RendererSurfaces(renderer: Renderer) {
     val renderService = Surface("Renderer.renderService") { field(Renderer::class.java, "renderService").get(renderer) as RenderService }
     val baseConfiguration = Surface("Renderer.baseConfiguration") { field(Renderer::class.java, "baseConfiguration").get(renderer) as Configuration }
     val manager = Surface("Renderer.moduleClassLoaderManager") { field(Renderer::class.java, "moduleClassLoaderManager").get(renderer) }
-    val createClassLoader = Surface("ModuleClassLoaderManager.createClassLoader", manager) {
-        managerClass().getDeclaredMethod("createClassLoader", ClassLoader::class.java).apply { isAccessible = true }
+    val loaderParent = Surface("ModuleClassLoaderManager.defaultWrappedParent", manager) {
+        (field(managerClass(), "defaultWrappedParent\$delegate").get(null) as Lazy<*>).value as ClassLoader
     }
     val sharedLoader = Surface("ModuleClassLoaderManager.currentSharedClassLoader", manager) {
         field(managerClass(), "currentSharedClassLoader")
@@ -42,7 +41,7 @@ internal class RendererSurfaces(renderer: Renderer) {
     private fun managerClass(): Class<*> = manager.value.javaClass
 
     fun all(): List<Surface<*>> = listOf(
-        renderService, baseConfiguration, manager, createClassLoader, sharedLoader, sharedLock, dependencies,
+        renderService, baseConfiguration, manager, loaderParent, sharedLoader, sharedLock, dependencies,
     ) + session.all()
 
     fun opened(): RendererSurfaces = apply {
@@ -62,31 +61,12 @@ internal class SessionSurfaces(task: Class<*> = RenderTask::class.java, callback
     val renderSession = Surface("RenderTask.myRenderSession") { RendererSurfaces.field(task, "myRenderSession") }
     val loaderReference = Surface("RenderTask.myModuleClassLoaderReference") { RendererSurfaces.field(task, "myModuleClassLoaderReference") }
     val layoutlibCallback = Surface("RenderTask.myLayoutlibCallback") { RendererSurfaces.field(task, "myLayoutlibCallback") }
-    private val callbackQueues = Surface("ChoreographerCallbacks.mCallbacksByType") {
+    val callbackQueues = Surface("ChoreographerCallbacks.mCallbacksByType") {
         RendererSurfaces.field(callbacks, "mCallbacksByType").also { check(it.type == SparseArray::class.java) }
     }
-    private val messageQueues = Surface("HandlerMessageQueue.runnablesMap") {
+    val messageQueues = Surface("HandlerMessageQueue.runnablesMap") {
         RendererSurfaces.field(HandlerMessageQueue::class.java, "runnablesMap").also { check(Map::class.java.isAssignableFrom(it.type)) }
     }
 
-    fun queuedMessages(queue: HandlerMessageQueue): Int {
-        val queues = messageQueues.value.get(queue) as Map<*, *>
-        return synchronized(queues) {
-            queues.entries.sumOf { (handler, messages) ->
-                if ((handler as Handler).looper.thread.name == SYNC_TIMEOUT_THREAD) 0 else (messages as Collection<*>).size
-            }
-        }
-    }
-
-    fun queuedCallbacks(callbacks: ChoreographerCallbacks): Int {
-        val queues = callbackQueues.value.get(callbacks) as SparseArray<*>
-        return synchronized(queues) { (0 until queues.size()).sumOf { (queues.valueAt(it) as Collection<*>).size } }
-    }
-
     fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback, callbackQueues, messageQueues)
-
-    private companion object {
-        // 외부: layoutlib 17.1 은 창을 다시 배치할 때마다 SurfaceSyncGroup 의 1초 시간 초과를 세션 큐에 넣는다
-        const val SYNC_TIMEOUT_THREAD = "SurfaceSyncGroupTimer"
-    }
 }

@@ -34,7 +34,7 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
     private val retired = LinkedHashSet<ModuleClassLoader>()
 
     private val manager: Any = surfaces.manager.value
-    private val createLoader = surfaces.createClassLoader.value
+    private val loaderParent = surfaces.loaderParent.value
     private val sharedLoader = surfaces.sharedLoader.value
     private val sharedLock = surfaces.sharedLock.value
 
@@ -53,7 +53,7 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
     private suspend fun armNext() {
         stopTopUps()
         next?.dispose()
-        next = createLoader.invoke(manager, null) as ModuleClassLoader
+        next = isolated()
         preload(learned.toList())
     }
 
@@ -78,6 +78,25 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
                     .onFailure { System.err.println("[prevue] 라이브러리 선로딩 실패: $name — $it") }
             }
         }
+    }
+
+    private fun isolated(): ModuleClassLoader = Shim.isolatedLoader(loaderParent, spec.classPath, spec.projectClassPath)
+
+    suspend fun <T> building(own: Boolean, build: suspend () -> T): T {
+        val kept = place(own)
+        return try { build() } finally { if (own) restore(kept) }
+    }
+
+    private fun place(own: Boolean): Any? = sharedLock.withLock {
+        val kept = sharedLoader.get(manager) as ModuleClassLoader?
+        val warm = kept?.takeIf { it.parent !== loaderParent }?.also { retired += it }
+        if (own || kept == null || warm != null) sharedLoader.set(manager, isolated())
+        kept.takeIf { warm == null }
+    }
+
+    private fun restore(kept: Any?) = sharedLock.withLock {
+        retired += sharedLoader.get(manager) as ModuleClassLoader
+        sharedLoader.set(manager, kept)
     }
 
     fun track(task: RenderTask, lease: RendererLease): ClassLoader? {
