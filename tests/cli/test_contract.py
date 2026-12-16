@@ -205,7 +205,7 @@ class Transport(unittest.TestCase):
 
 class HandWritten(unittest.TestCase):
     ALLOWED = {
-        "clients/sdk/commands.py": {"show", "previews", "open", "status", "selection"},
+        "clients/sdk/commands.py": {"show", "previews", "open", "status", "selection", "log"},
         "clients/sdk/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
         "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open", "show"},
         "launcher/prevue_background.py": {"show", "start", "log"},
