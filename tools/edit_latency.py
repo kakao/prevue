@@ -167,7 +167,7 @@ def sources():
     found = []
     for top, folders, files in os.walk(REPO):
         folders[:] = [f for f in folders if f != "build" and not f.startswith(".")]
-        found += [Path(top, f) for f in files if f.endswith((".kt", ".xml", ".kts"))]
+        found += [Path(top, f) for f in files if not f.startswith(".")]
     return found
 
 
@@ -682,7 +682,7 @@ def summary(rows):
         line = {"layer": layer, "kind": kind, "n": len(group), "problems": sum(bool(r["problems"]) for r in group),
                 "agentStale": sum(r["agentStale"] for r in group)}
         for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
-            values = [r[name] for r in group if r.get(name) is not None and (name.startswith("requestTo") and name != "requestToShown" or not r["problems"])]
+            values = [r[name] for r in group if r.get(name) is not None and not r["problems"]]
             line[name] = {"n": len(values), "median": statistics.median(values), "p90": p90(values), "max": max(values)} if values else None
         for name in ("calls", "prevueCalls", "failedCalls", "retries"):
             line[name] = statistics.median(r[name] for r in group)

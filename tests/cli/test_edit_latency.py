@@ -80,7 +80,8 @@ class ToolsTest(unittest.TestCase):
         good = dict(layer="agent", kind="text", **E.measured(turn()))
         bad = dict(layer="agent", kind="text", **E.measured(turn(shown=[])))
         line = E.summary([good, bad])[0]
-        self.assertEqual((line["n"], line["problems"], line["requestToShown"]["n"]), (2, 1, 1))
+        for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
+            self.assertEqual((line["n"], line["problems"], line[name]["n"]), (2, 1, 1))
 
     def test_removes_only_named_previews(self):
         text = "@Preview(a = 1)\n@Composable\nfun A() = T { }\n\n@Preview\n@Composable\nfun B() = T { }\n"

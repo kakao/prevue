@@ -44,7 +44,7 @@ await page.inject(`(() => {
     }
     if (fresh.length) {
       const painted = new MessageChannel();
-      painted.port1.onmessage = () => { const at = Date.now(); for (const url of fresh) __shown(JSON.stringify({ url, at, preparing: !!cover })); };
+      painted.port1.onmessage = () => { const at = Date.now(); for (const url of fresh) __shown(JSON.stringify({ url, at })); };
       painted.port2.postMessage(0);
     }
     requestAnimationFrame(frame);
