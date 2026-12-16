@@ -66,6 +66,18 @@ class JudgedTest(unittest.TestCase):
         for commands in ([command(images=[], trees=[OLD_TREE])], [command(done=2900, images=[], trees=[TREE])], []):
             self.assertEqual(A.judged(row("agent", calls=reads, commands=commands))["problems"], ["옛 결과를 받음"])
 
+    def test_old_tree_file_read_after_drawing_a_new_one_is_old(self):
+        commands = [dict(command(done=2000), images={}, trees={"/a/t.json": OLD_TREE}), dict(command(), images={}, trees={"/b/t.json": TREE})]
+        for path, problems in (("/a/t.json", ["옛 결과를 받음"]), ("/b/t.json", [])):
+            reads = [dict(call(5000, tree=True, name="Bash"), input=f"jq . {path}")]
+            self.assertEqual(A.judged(row("agent", calls=reads, commands=commands))["problems"], problems)
+
+    def test_sample_that_slept_is_a_problem(self):
+        self.assertEqual(A.judged(row(sleptMs=300000))["problems"], ["재는 동안 잠듦"])
+
+    def test_edit_named_by_a_spec_must_change_the_picture_too(self):
+        self.assertEqual(A.judged(row(kind="spacing", before={"images": [NEW], "trees": []}))["problems"], ["그림이 안 바뀜"])
+
     def test_earlier_of_picture_and_tree_wins_and_both_are_kept(self):
         seen = A.judged(row("agent", calls=[call(5000, tree=True, name="Bash"), call(6000, [NEW])], commands=[command(trees=[TREE])]))
         self.assertEqual((seen["evidence"], seen["kinds"]), ("tree", ["image", "tree"]))
@@ -105,7 +117,10 @@ class ReadingTest(unittest.TestCase):
     def test_reading_a_tree_is_not_the_same_as_drawing_it(self):
         listed = '{"results": [{"componentTreePath": "/o/a.json"}]}'
         self.assertFalse(A.reads_tree("Bash", '{"command": "android preview render :a --component-tree --format=json"}', listed))
-        self.assertTrue(A.reads_tree("Bash", '{"command": "jq .components /o/a"}', "[1]"))
+        self.assertTrue(A.reads_tree("Bash", '{"command": "jq .components /o/a.json"}', "[1]"))
+        self.assertFalse(A.reads_tree("Bash", '{"command": "ls /o/*.json"}', "/o/a.json"))
+        self.assertFalse(A.reads_tree("Bash", '{"command": "cat /o/list.json"}', listed))
+        self.assertFalse(A.reads_tree("Bash", '{"command": "android preview render :a --component-tree --format=json | jq -r .results[].imagePath"}', "/o/a.png"))
         self.assertTrue(A.reads_tree("Bash", '{"command": "grep -n Text /o/a.json"}', '"name": "Text"'))
         self.assertTrue(A.reads_tree("Read", '{"file_path": "/o/a.json"}', '1\t"sourceLocation": {'))
         self.assertFalse(A.reads_tree("Read", '{"file_path": "/o/Screen.kt"}', "fun A()"))
@@ -116,6 +131,30 @@ class ReadingTest(unittest.TestCase):
             path = Path(folder, "Some.kt")
             path.write_text(text)
             self.assertEqual(A.previews_in(path), [A.PACKAGE + "SomeKt.A", A.PACKAGE + "SomeKt.B"])
+
+
+class BorrowedTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        place, A.PLACE = A.PLACE, Path(self.folder.name, "place")
+        self.addCleanup(setattr, A, "PLACE", place)
+        self.path = Path(self.folder.name, "S.kt")
+        self.path.write_bytes(b"a = 1\r\nb = 2\r\n")
+
+    def test_gives_back_the_same_bytes(self):
+        file = A.Borrowed(self.path)
+        file.put(A.edited(file.origin, {"x": ["a = 1", "a = 9"]})["x"][1])
+        self.assertEqual(self.path.read_bytes(), b"a = 9\r\nb = 2\r\n")
+        file.put(file.origin)
+        self.assertEqual((self.path.read_bytes(), file.backup.read_bytes()), (file.origin, file.origin))
+
+    def test_does_not_write_over_someone_elses_edit(self):
+        file = A.Borrowed(self.path)
+        self.path.write_bytes(b"mine")
+        with self.assertRaises(SystemExit):
+            file.put(b"tool")
+        self.assertEqual(self.path.read_bytes(), b"mine")
 
 
 class EditTest(unittest.TestCase):
@@ -130,6 +169,8 @@ class EditTest(unittest.TestCase):
                "calls": [call(4400, ["thumb"])], "cost": 1}
         seen = A.judged(A.prevue_row(json.loads(json.dumps({"raw": raw, "kind": "text", "n": 1, "load": 1, "at": {"shown": 4050}}))))
         self.assertEqual((seen["requestToResult"], seen["saveToShown"], seen["problems"]), (3400, 1050, []))
+        raw["cards"].append({"ok": False, "sha": None})
+        self.assertEqual(A.judged(A.prevue_row({"raw": raw, "kind": "text", "n": 1, "load": 1, "at": {"shown": 4050}}))["problems"], ["렌더 실패"])
 
 
 if __name__ == "__main__":

@@ -392,7 +392,7 @@ class Record:
         RUNS.mkdir(parents=True, exist_ok=True)
         self.path = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.jsonl"
         if shutil.which("caffeinate"):
-            subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+            subprocess.Popen(["caffeinate", "-dimsu", "-w", str(os.getpid())])
         self.write(meta(args))
         print("기록", self.path, file=sys.stderr)
 

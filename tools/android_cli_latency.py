@@ -11,7 +11,8 @@
 Prevue 가 ~/.cache/prevue-compare-latency, Android CLI 가 ~/.cache/android-cli-latency 다 — 경로에 남의 도구 이름이 보이지 않게 나눈다.
 Android CLI 는 그 안의 ANDROID_USER_HOME 에 최신판을 받아 쓰고 설치된 판은 건드리지 않는다.
 끝점은 새 결과를 받은 때다 — 명령이 끝나 PNG · 트리를 쓸 수 있거나, 에이전트가 그 PNG · 트리를 읽은 때다.
-받은 결과가 같은 소스를 새 렌더러로 다시 그린 것과 같을 때만 센다.
+받은 결과가 같은 소스를 새 렌더러로 다시 그린 것과 같을 때만 센다. agent 의 Prevue 만은 그 서버가 정착한 보드와 대조한다 —
+요청 사이에 서버를 내리면 다음 요청의 조건이 바뀐다. 재는 동안 Mac 이 잠들었으면 그 표본은 문제로 센다.
 
 target 의 spec: {"repo", "module", "file", "fqn", "resourcesFrom"?, "edits": {"<이름>": ["<지금 글>", "<바꿀 글>"]}}
 """
@@ -22,6 +23,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -51,6 +53,11 @@ LABELS = ("Size", "Cup size")
 TREE_MARKS = ('"sourceLocation"', '"bounds"')
 TOOLS = ("Bash(android:*)", "Bash(jq:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sort:*)", "Bash(mkdir:*)", "Bash(echo:*)", "Bash(mktemp:*)", "Bash(which:*)", "Bash(file:*)", "Bash(open:*)")
 FOLDERS = [str(HOME), "/tmp", "/private/tmp", tempfile.gettempdir()]
+
+
+def asleep(wall, awake):
+    """벽시계와, 잠든 동안 멈추는 시계의 차이(ms)."""
+    return max(0, (time.time() - wall) - (time.monotonic() - awake)) * 1000
 
 
 def android_binary():
@@ -182,10 +189,12 @@ def pristine():
 class Record(E.Record):
     def __init__(self, args):
         super().__init__(args)
+        self.clock = time.time(), time.monotonic()
         self.write({"type": "android-meta", **(android_state() if VERSION.is_file() else {})})
 
     def sample(self, layer, tool, condition, kind, number, **raw):
-        row = dict(type="sample", layer=layer, tool=tool, condition=condition, kind=kind, n=number, load=os.getloadavg()[0], **raw)
+        began, self.clock = self.clock, (time.time(), time.monotonic())
+        row = dict(type="sample", layer=layer, tool=tool, condition=condition, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=asleep(*began), **raw)
         self.write(row)
         seen = judged(row)
         took = "-" if seen["requestToResult"] is None else f"{seen['requestToResult'] / 1000:.2f}s"
@@ -306,12 +315,36 @@ def prevue_steps(steps, watch=None):
     return calls
 
 
-def prevue_sample(record, watch, side, kind, number, gap):
+def prevue_fresh(watch, path, show):
+    """서버를 새로 띄워 지금 소스를 그린 것."""
+    E.prevue("stop", "--project", E.REPO, check=False)
+    calls = prevue_steps([show], watch)
+    images = sorted(calls[-1]["images"].values())
+    if calls[-1]["code"] or not images:
+        raise SystemExit(f"기준 그림을 만들지 못했다: {path} {calls[-1]['outcome']}")
+    return {"images": images, "trees": []}
+
+
+def prevue_references(watch, side):
+    table = {}
+    for side.label in LABELS:
+        for side.top in (24, 40):
+            side.put()
+            table[side.label, side.top] = prevue_fresh(watch, E.SCREEN, ["show", E.SCREEN])
+    if len({v["images"][0] for v in table.values()}) != 4:
+        raise SystemExit("편집이 그림을 바꾸지 않는다")
+    side.label, side.top = LABELS[0], 24
+    side.put()
+    return table
+
+
+def prevue_sample(record, watch, side, table, kind, number, gap):
     if kind == "new-string":
         side.label = LABELS[0]
         side.put()
         E.prevue("wait", E.STRINGS, E.SCREEN, watch=watch, check=False)
-    before = E.shas(E.settled(watch, E.SCREEN))
+    E.settled(watch, E.SCREEN)
+    before = table[side.state("now")]
     change = side.turn(kind, number)
     if kind == "recover":
         side.put(broken=True)
@@ -328,16 +361,16 @@ def prevue_sample(record, watch, side, kind, number, gap):
     if calls[-1]["code"]:
         time.sleep(1)
         E.prevue("wait", *edited, watch=watch, check=False)
-    prevue_record(record, watch, kind, number, request, saved, finished, calls, before)
+    prevue_record(record, watch, kind, number, request, saved, finished, calls, table[side.state(kind)], before)
 
 
-def prevue_record(record, watch, kind, number, request, saved, finished, calls, before):
+def prevue_record(record, watch, kind, number, request, saved, finished, calls, fresh, before):
     cards = E.settled(watch, E.SCREEN)
     E.until_shown(watch, cards, request)
     seen = watch.since(request)
     shown = [E.shown_at(watch.shown, watch.shas, c, request) for c in cards if c["sha"]]
     record.sample("script", "prevue", "server", kind, number, request=request, save=saved, finished=finished, calls=calls,
-                  reference={"images": E.shas(cards), "trees": []}, before={"images": before, "trees": []},
+                  reference=fresh, before=before, settled=E.shas(cards),
                   shown=max(shown) if shown and all(shown) else None, log=[e["text"] for e in seen["log"]])
 
 
@@ -350,7 +383,8 @@ def open_prevue(watch, side):
         time.sleep(2)
 
 
-def cold(record, watch, number, gap):
+def cold(record, watch, tables, number, gap):
+    empty = {"images": [], "trees": []}
     side = Side(E.SCREEN, E.STRINGS)
     side.top = 40 if number % 2 else 24
     E.stop(watch)
@@ -359,7 +393,7 @@ def cold(record, watch, number, gap):
     request = E.now_ms()
     saved = side.put()
     calls = prevue_steps([["show", E.SCREEN]], watch)
-    prevue_record(record, watch, "cold", number, request, saved, E.now_ms(), calls, [])
+    prevue_record(record, watch, "cold", number, request, saved, E.now_ms(), calls, tables[0][side.state("cold")], empty)
     E.stop(watch)
     side = Side(SCREEN, STRINGS)
     side.top = 40 if number % 2 else 24
@@ -372,7 +406,7 @@ def cold(record, watch, number, gap):
     call = render(COPY, MODULE, [FQN])
     finished = E.now_ms()
     record.sample("script", "android", "daemon", "cold", number, request=request, save=saved, finished=finished, calls=[call],
-                  reference=reference(COPY, MODULE, [FQN]), before={"images": [], "trees": []})
+                  reference=tables[1][side.state("cold")], before=empty)
 
 
 def references(side):
@@ -396,18 +430,19 @@ def script(args):
     kinds = args.only.split(",") if args.only else ["cold", *EDITS]
     conditions = list(CONDITIONS)
     try:
-        for number in range(1, args.runs + 1 if "cold" in kinds else 1):
-            cold(record, watch, number, args.gap)
         E.pristine()
         pristine()
         mine, theirs = Side(E.SCREEN, E.STRINGS), Side(SCREEN, STRINGS)
-        table = references(theirs)
+        fresh, table = prevue_references(watch, mine), references(theirs)
+        record.write({"type": "references", "prevue": {f"{k}": v for k, v in fresh.items()}, "android": {f"{k}": v for k, v in table.items()}})
+        for number in range(1, args.runs + 1 if "cold" in kinds else 1):
+            cold(record, watch, (fresh, table), number, args.gap)
         render(COPY, MODULE, [FQN])
         open_prevue(watch, mine)
         for group in (("text", "padding", "recover"), ("new-string",)):
             for number in range(args.runs + 1):
                 for kind in [k for k in group if k in kinds]:
-                    turns = [lambda: prevue_sample(record, watch, mine, kind, number, args.gap)]
+                    turns = [lambda: prevue_sample(record, watch, mine, fresh, kind, number, args.gap)]
                     shift = number % len(conditions)
                     for condition in conditions[shift:] + conditions[:shift]:
                         turns.append(lambda condition=condition: android_sample(record, theirs, table, condition, kind, number, args.gap))
@@ -448,8 +483,18 @@ def reads_tree(name, given, said):
         return False
     if any(mark in said for mark in TREE_MARKS):
         return True
-    outside = re.sub(r"--(?:format|output|o)[= ]\S*json\S*", "", given)
-    return name == "Bash" and (".json" in outside or "jq " in outside)
+    paths = all(re.fullmatch(r'"?/.*\.(?:png|json)"?,?', line.strip()) for line in said.strip().splitlines())
+    if name != "Bash" or paths or '"componentTreePath"' in said or '"imagePath"' in said:
+        return False
+    outside = re.sub(r"(?:--(?:format|output)|-o)[= ]\S+", "", given)
+    return ".json" in outside and bool(re.search(r"\b(?:jq|cat|grep|rg|head|tail|sed)\b", outside))
+
+
+def read_trees(call, commands, since):
+    """호출이 읽은 트리의 해시. 입력에 파일이 보이면 그 파일, 아니면 바로 앞에 그린 것이다. 저장 전에 그린 것은 뺀다."""
+    drawn = [c for c in commands if c["trees"] and since <= c["done"] <= call["done"]]
+    named = [value for c in drawn for path, value in c["trees"].items() if str(path) in (call.get("input") or "")]
+    return set(named or (drawn[-1]["trees"].values() if drawn else []))
 
 
 def evidence(row):
@@ -472,8 +517,7 @@ def evidence(row):
             old = old or not fresh
             found += [(call["done"], "image")] if fresh else []
         if call.get("tree"):
-            drawn = [c for c in row["commands"] if c["trees"] and c["done"] <= call["done"]]
-            fresh = bool(drawn) and drawn[-1]["done"] >= since and bool(trees & set(drawn[-1]["trees"].values()))
+            fresh = bool(trees & read_trees(call, row["commands"], since))
             old = old or not fresh
             found += [(call["done"], "tree")] if fresh else []
     return found, old
@@ -489,10 +533,12 @@ def judged(row):
         problems.append("옛 결과를 받음" if old else "새 결과를 못 받음")
     if row["kind"] in (*E.EDITS, *EDITS) and row["save"] is None:
         problems.append("저장 없음")
-    if row["kind"] in (*E.EDITS, *EDITS) and row["reference"]["images"] == row["before"]["images"]:
+    if row["reference"]["images"] and row["reference"]["images"] == row["before"]["images"]:
         problems.append("그림이 안 바뀜")
     if row.get("error"):
         problems.append(row["error"])
+    if row.get("sleptMs", 0) > 1000:
+        problems.append("재는 동안 잠듦")
     commands = row.get("commands") or row["calls"]
     gradle = [c["gradleMs"] for c in commands if c.get("gradleMs") is not None]
     since = lambda start, end: None if problems or start is None or end is None else end - start
@@ -513,7 +559,8 @@ def prevue_row(row):
                 reference={"images": [v for c in cards for v in (c["sha"], c.get("thumbSha")) if v], "trees": []},
                 before={"images": [], "trees": []} if turn.get("before") != [c["sha"] for c in turn["cards"]]
                 else {"images": [v for c in cards for v in (c["sha"], c.get("thumbSha")) if v], "trees": []},
-                shown=row["at"]["shown"], error=turn.get("error"), cost=turn.get("cost"))
+                sleptMs=row.get("sleptMs", 0), shown=row["at"]["shown"], cost=turn.get("cost"),
+                error=turn.get("error") or ("렌더 실패" if len(cards) != len(turn["cards"]) else None))
 
 
 def android_calls(since):
@@ -526,7 +573,7 @@ def last_save(root, since):
     times = []
     for top, folders, files in os.walk(root):
         folders[:] = [f for f in folders if f != "build" and not f.startswith(".")]
-        times += [stamp for f in files if (stamp := Path(top, f).stat().st_mtime * 1000) >= since]
+        times += [stamp for f in files if f.endswith((".kt", ".kts", ".xml", ".toml", ".properties")) and (stamp := Path(top, f).stat().st_mtime * 1000) >= since]
     return max(times, default=None)
 
 
@@ -544,7 +591,7 @@ def android_talk(args, record, number, name, kinds, target, before=None):
     before = before or {"images": [], "trees": []}
     try:
         time.sleep(5)
-        for kind in kinds:
+        for turn, kind in enumerate(kinds):
             start, events = agent.ask(E.PROMPTS[kind].replace(str(E.REPO), str(COPY)))
             calls = detailed_calls(events, agent.pictures)
             result = next((e for _, e in events if e.get("type") == "result"), None)
@@ -560,6 +607,9 @@ def android_talk(args, record, number, name, kinds, target, before=None):
                           init={k: init.get(k) for k in ("model", "claude_code_version", "skills", "mcp_servers")} if init else None)
             before, cost = found, max(cost, (result or {}).get("total_cost_usd") or 0)
             if finished is None:
+                for skipped in kinds[turn + 1:]:
+                    record.sample("agent", "android", "agent", skipped, number, request=E.now_ms(), save=None, finished=None, calls=[], commands=[],
+                                  reference={"images": [], "trees": []}, before={"images": [], "trees": []}, error="앞 요청이 끝나지 않아 건너뜀")
                 break
         return cost
     finally:
@@ -609,68 +659,115 @@ def agent(args):
         report([record.path])
 
 
+class Borrowed:
+    """남의 파일 하나를 고쳤다 되돌린다. 원본은 바이트로 따로 남기고, 내가 쓴 글이 아니면 덮지 않는다."""
+
+    def __init__(self, path):
+        self.path, self.origin = path, path.read_bytes()
+        self.last = self.origin
+        PLACE.mkdir(parents=True, exist_ok=True)
+        self.backup = PLACE / f"backup-{int(time.time())}-{path.name}"
+        self.backup.write_bytes(self.origin)
+
+    def put(self, data):
+        if self.path.read_bytes() != self.last:
+            raise SystemExit(f"재는 동안 {self.path} 가 바뀌어 덮지 않고 멈춘다. 원본: {self.backup}")
+        self.path.write_bytes(data)
+        self.last = data
+        return E.now_ms()
+
+
+def edited(origin, edits):
+    found = {}
+    for name, (old, new) in edits.items():
+        old, new = old.encode(), new.encode()
+        if origin.count(old) != 1:
+            raise SystemExit(f"{name}: 한 번만 있어야 한다: {old!r} ({origin.count(old)})")
+        found[name] = [origin, origin.replace(old, new)]
+    return found
+
+
 def target(args):
     spec = json.loads(Path(args.spec).read_text())
     repo = Path(spec["repo"]).resolve()
     path, module, fqn = repo / spec["file"], spec["module"], spec["fqn"]
-    origin = path.read_text()
-    edits = {name: [origin, E.replaced(origin, old, new)] for name, (old, new) in spec["edits"].items()}
-    record = Record(args)
-    record.write({"type": "target", "module": module, "fqn": fqn, "edits": spec["edits"], "gradleFirst": None})
     E.REPO = repo
+    if "prevue" in args.tools and E.prevue("status", "--project", repo, check=False).get("exitCode") != 3:
+        raise SystemExit("이 저장소의 Prevue 서버가 이미 떠 있다 — 남의 서버와 섞이지 않게 멈춘다")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    file = Borrowed(path)
+    edits = edited(file.origin, spec["edits"])
+    record = Record(args)
+    record.write({"type": "target", "module": module, "fqn": fqn, "edits": spec["edits"], "backup": str(file.backup)})
+    print("원본", file.backup, file=sys.stderr)
+    sides = {"android": lambda: target_android(args, record, repo, module, fqn, file, edits),
+             "prevue": lambda: target_prevue(args, record, path, spec.get("resourcesFrom"), file, edits)}
     try:
-        if "android" in args.tools:
-            first = render(repo, module, [fqn])
-            record.write({"type": "target-first", "tool": "android", "call": first})
-            print(f"첫 빌드 {(first['done'] - first['at']) / 1000:.0f}s 코드 {first['code']} {first['said'] or ''}", file=sys.stderr)
-            if first["code"]:
-                return
-            table = {}
-            for name, texts in edits.items():
-                for at, text in enumerate(texts):
-                    E.save(path, text)
-                    table[name, at] = reference(repo, module, [fqn])
-                E.save(path, origin)
-            render(repo, module, [fqn])
-            for number in range(args.runs + 1):
-                for name, texts in edits.items():
-                    for at in (1, 0):
-                        time.sleep(args.gap)
-                        request = E.now_ms()
-                        saved = E.save(path, texts[at])
-                        call = render(repo, module, [fqn])
-                        if at or args.back:
-                            record.sample("script", "android", "daemon", name, number, request=request, save=saved, finished=E.now_ms(),
-                                          calls=[call], reference=table[name, at], before=table[name, 1 - at])
-            release(repo)
-        if "prevue" in args.tools:
-            borrowed = ["--resources-from", spec["resourcesFrom"]] if spec.get("resourcesFrom") else []
-            first = prevue_steps([["warmup", path, *borrowed], ["show", path]])
-            record.write({"type": "target-first", "tool": "prevue", "calls": first})
-            print("첫 준비", [(c["outcome"], round((c["done"] - c["at"]) / 1000)) for c in first], file=sys.stderr)
-            if first[-1]["code"]:
-                return
-            focus = lambda: prevue_steps([["wait", path]])[0]
-            for number in range(args.runs + 1):
-                for name, texts in edits.items():
-                    for at in (1, 0):
-                        before = focus()
-                        time.sleep(args.gap)
-                        request = E.now_ms()
-                        saved = E.save(path, texts[at])
-                        call = focus()
-                        finished = E.now_ms()
-                        time.sleep(1)
-                        if at or args.back:
-                            record.sample("script", "prevue", "server", name, number, request=request, save=saved, finished=finished, calls=[call],
-                                          reference={"images": sorted(focus()["images"].values()), "trees": []},
-                                          before={"images": sorted(before["images"].values()), "trees": []})
+        for tool in args.tools.split(","):
+            sides[tool]()
+            file.put(file.origin)
     finally:
-        E.save(path, origin)
-        if "prevue" in args.tools:
-            E.prevue("stop", "--project", repo, check=False)
+        if file.last != file.origin:
+            file.put(file.origin)
+        E.prevue("stop", "--project", repo, check=False)
         release(repo)
         report([record.path])
+
+
+def target_table(file, edits, draw):
+    table = {}
+    for name, texts in edits.items():
+        for at, text in enumerate(texts):
+            file.put(text)
+            table[name, at] = draw()
+        if not all(table[name, at]["images"] for at in (0, 1)) or table[name, 0]["images"] == table[name, 1]["images"]:
+            raise SystemExit(f"{name}: 편집 전후의 기준 그림이 없거나 같다: {[table[name, at].get('said') for at in (0, 1)]}")
+        file.put(texts[0])
+    return table
+
+
+def target_turns(args, edits):
+    return [(number, name, texts[at], at) for number in range(args.runs + 1) for name, texts in edits.items() for at in (1, 0)]
+
+
+def target_android(args, record, repo, module, fqn, file, edits):
+    first = render(repo, module, [fqn])
+    record.write({"type": "target-first", "tool": "android", "call": first})
+    print(f"첫 빌드 {(first['done'] - first['at']) / 1000:.0f}s 코드 {first['code']} {first['said'] or ''}", file=sys.stderr)
+    if first["code"]:
+        return
+    table = target_table(file, edits, lambda: reference(repo, module, [fqn]))
+    render(repo, module, [fqn])
+    for number, name, text, at in target_turns(args, edits):
+        time.sleep(args.gap)
+        record.clock = time.time(), time.monotonic()
+        request = E.now_ms()
+        saved = file.put(text)
+        call = render(repo, module, [fqn])
+        if at:
+            record.sample("script", "android", "daemon", name, number, request=request, save=saved, finished=E.now_ms(), calls=[call],
+                          reference=table[name, 1], before=table[name, 0])
+    release(repo)
+
+
+def target_prevue(args, record, path, resources, file, edits):
+    first = prevue_steps([["warmup", path, *(["--resources-from", resources] if resources else [])], ["show", path]])
+    record.write({"type": "target-first", "tool": "prevue", "calls": first})
+    print("첫 준비", [(c["outcome"], round((c["done"] - c["at"]) / 1000)) for c in first], file=sys.stderr)
+    if first[-1]["code"]:
+        return
+    if len(first[-1]["images"]) != 1:
+        raise SystemExit(f"Prevue 가 카드 {len(first[-1]['images'])}장을 그린다 — 프리뷰가 하나인 파일로 잰다")
+    table = target_table(file, edits, lambda: prevue_fresh(None, path, ["show", path]))
+    for number, name, text, at in target_turns(args, edits):
+        time.sleep(args.gap)
+        record.clock = time.time(), time.monotonic()
+        request = E.now_ms()
+        saved = file.put(text)
+        call = prevue_steps([["wait", path]])[0]
+        if at:
+            record.sample("script", "prevue", "server", name, number, request=request, save=saved, finished=E.now_ms(), calls=[call],
+                          reference=table[name, 1], before=table[name, 0])
 
 
 def spread(values):
@@ -772,7 +869,6 @@ def main():
     p.add_argument("--runs", type=int, default=10)
     p.add_argument("--gap", type=float, default=1.5)
     p.add_argument("--tools", default="android,prevue")
-    p.add_argument("--back", action="store_true")
     p = sub.add_parser("report")
     p.add_argument("records", nargs="+")
     args = parser.parse_args()
