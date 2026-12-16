@@ -442,6 +442,10 @@ def prepare(args):
 
 
 def script_turn(watch, start, want, answer, before=None):
+    if answer.get("exitCode", 1):
+        saved = sorted({s["path"] for s in watch.since(start)["saves"]})
+        time.sleep(1)
+        prevue("wait", *(saved or [want]), watch=watch, check=False)
     cards = settled(watch, want)
     until_shown(watch, cards, start)
     turn = dict(request=start, finished=now_ms(), cards=cards, before=before, **watch.since(start))
@@ -560,8 +564,7 @@ class Agent:
             self.ready.notify_all()
 
     def note_pictures(self, event):
-        content = (event.get("message") or {}).get("content")
-        for block in content if isinstance(content, list) else []:
+        for block in blocks_of(event):
             if block.get("type") == "tool_use" and block["name"] == "Read" and str(block["input"].get("file_path", "")).endswith(".png"):
                 self.reading[block["id"]] = block["input"]["file_path"]
             elif block.get("type") == "tool_result" and block.get("tool_use_id") in self.reading:
@@ -588,11 +591,16 @@ class Agent:
         self.trace.close()
 
 
+def blocks_of(event):
+    message = event.get("message") if event.get("type") in ("assistant", "user") else None
+    content = message.get("content") if isinstance(message, dict) else None
+    return content if isinstance(content, list) else []
+
+
 def calls_of(events, pictures):
     calls, by_id = [], {}
     for at, event in events:
-        content = (event.get("message") or {}).get("content") if event.get("type") in ("assistant", "user") else None
-        for block in content if isinstance(content, list) else []:
+        for block in blocks_of(event):
             if block.get("type") == "tool_use":
                 by_id[block["id"]] = call = {"name": block["name"], "at": at}
                 calls.append(call)

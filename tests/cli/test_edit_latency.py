@@ -93,7 +93,7 @@ class ToolsTest(unittest.TestCase):
         data = base64.b64encode(b"png").decode()
         use = lambda i, name: {"type": "tool_use", "id": i, "name": name, "input": {}}
         result = lambda i, content: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": content}]}}
-        events = [(1, {"type": "assistant", "message": {"content": [use("a", "show"), use("b", "Read"), use("c", "show")]}}),
+        events = [(0, {"type": "system", "message": "text"}), (1, {"type": "assistant", "message": {"content": [use("a", "show"), use("b", "Read"), use("c", "show")]}}),
                   (2, result("a", [{"type": "text", "text": '{"exitCode": 1}'}])),
                   (3, result("b", [{"type": "image", "source": {"data": data}}])),
                   (4, result("c", [{"type": "image", "source": {"data": data}}]))]
