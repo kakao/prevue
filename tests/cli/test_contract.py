@@ -39,7 +39,7 @@ class Surfaces(unittest.TestCase):
         self.assertEqual(set(VALID), set(COMMANDS))
         for name, words in VALID.items():
             with self.subTest(name):
-                parse(name, words + ["--lang", "ko", "--project", "/repo"])
+                parse(name, words + ["--lang", "ko", "--project", tempfile.gettempdir()])
 
 
 class Refusals(unittest.TestCase):
@@ -90,6 +90,27 @@ class Refusals(unittest.TestCase):
             with self.subTest(name, words=words):
                 self.assertTrue(self.refuses(name, words))
 
+    def outcome(self, *words):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()), mock.patch.dict(os.environ):
+            code = main.main(list(words))
+        return code, json.loads(out.getvalue())
+
+    def test_a_project_that_is_not_a_repository_never_falls_back_to_another(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(Client, "run_lifecycle") as ran:
+            for project in (folder, os.path.join(folder, "gone")):
+                with self.subTest(project):
+                    code, answer = self.outcome("stop", "--project", project)
+                    self.assertEqual((code, answer["ok"]), (2, False))
+            ran.assert_not_called()
+
+    def test_setup_points_at_warmup_only_when_given_something_for_it(self):
+        for words in (["--lang", "ko_KR"], ["--offline", "--lang"], ["--port"]):
+            with self.subTest(words):
+                code, answer = self.outcome("setup", *words)
+                self.assertEqual(code, 2)
+                self.assertNotIn("nextCall", answer)
+
     def test_the_cli_says_why_shows_the_usage_and_ends_with_two(self):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch.dict(os.environ):
@@ -138,7 +159,7 @@ class Forwarding(unittest.TestCase):
         client = mock.Mock(spec=Client)
         client.post.return_value = Reply("{}")
         with mock.patch.dict(COMMANDS, ping=spec):
-            given = parse("ping", ["--note-text", "안녕", "--project", "/repo"])
+            given = parse("ping", ["--note-text", "안녕", "--project", tempfile.gettempdir()])
             commands.run(client, "ping", given, [], [])
             words, where = prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()})
         client.post.assert_called_once_with("/ping", {"noteText": "안녕"})

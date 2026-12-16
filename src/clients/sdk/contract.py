@@ -178,6 +178,8 @@ def validate(name, arguments):
 
 
 def completed(spec, given):
+    if "project" in given and not os.path.isdir(given["project"]):
+        raise Refusal("project must be the absolute path of an existing directory")
     labels = {arg["name"]: label(arg) for arg in spec["args"]}
     missing = [labels[arg["name"]] for arg in spec["args"] if arg["required"] and arg["name"] not in given]
     if missing:

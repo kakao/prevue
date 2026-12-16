@@ -25,8 +25,11 @@ def redirected(command, words):
     if not other:
         return None
     own = {arg.get("flag") for arg in COMMANDS[command]["args"]}
+    rest = [word for word in words if word not in own]
+    if not rest:
+        return None
     try:
-        given = parse(other["command"], [word for word in words if word not in own])
+        given = parse(other["command"], rest)
     except Refusal:
         return None
     return respond(plan.runnable({"ok": False, "error": other["reason"], "nextCall": plan.call(other["command"], **given)}), 2)
@@ -63,6 +66,8 @@ class Client:
         if command == "stop" and args[:1] in (["--all"], ["--mine"]):
             return None
         self.key = key_from_args(args)
+        if not self.key and "--project" in args:
+            return error("No Gradle repository at " + args[args.index("--project") + 1])
         if not self.key:
             root = repo_root(working_directory())
             if root:
@@ -91,7 +96,7 @@ class Client:
             of = next((b for a, b in zip(args, args[1:]) if a == "--of"), "")
             if of:
                 return respond(*plan.previews_of({"ok": False, "server": False}, of, 3))
-        return error("No running server — point at a file path to find that repository's seat", 3)
+        return error("No running server — point at a file path or --project to find that repository's seat", 3)
 
     def unreachable(self):
         response = self.launcher.unreachable(self.port)

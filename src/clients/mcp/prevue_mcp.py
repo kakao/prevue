@@ -74,9 +74,6 @@ def command(name, arguments):
         raise Refusal("arguments must be an object")
     spec = COMMANDS[name]
     args = validate(name, arguments)
-    project = args.get("project")
-    if project is not None and not os.path.isdir(project):
-        raise Refusal("project must be the absolute path of an existing directory")
     params = args.pop("params", {})
     args.pop("detail", None)
     if any(arg["name"] == "background" for arg in spec["args"]):
