@@ -460,8 +460,8 @@ def evidence(row):
     if row["layer"] == "script":
         last = row["calls"][-1]
         if last["code"] == 0:
-            got = {"image": set(last["images"].values()) & images, "tree": set(last["trees"].values()) & trees}
-            found = [(last["done"], kind) for kind, hit in got.items() if hit]
+            got = {"image": (set(last["images"].values()), images), "tree": (set(last["trees"].values()), trees)}
+            found = [(last["done"], kind) for kind, (given, fresh) in got.items() if given and given <= fresh]
             old = not found
         return found, old
     for call in row["calls"]:

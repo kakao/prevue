@@ -39,6 +39,9 @@ class JudgedTest(unittest.TestCase):
         seen = A.judged(row(calls=[command(images=[OLD])]))
         self.assertEqual((seen["saveToResult"], seen["problems"]), (None, ["옛 결과를 받음"]))
 
+    def test_one_old_card_among_new_ones_is_a_problem(self):
+        self.assertEqual(A.judged(row(calls=[command(images=[NEW, OLD])]))["problems"], ["옛 결과를 받음"])
+
     def test_old_tree_is_a_problem(self):
         self.assertEqual(A.judged(row(calls=[command(images=[], trees=[OLD_TREE])]))["problems"], ["옛 결과를 받음"])
         self.assertEqual(A.judged(row(calls=[command(images=[], trees=[TREE])]))["evidence"], "tree")
