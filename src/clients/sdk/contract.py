@@ -95,7 +95,8 @@ def slot_for(spec, word, given):
     if word.startswith("-") and not (NUMBER.fullmatch(word) and any(arg["kind"] == "number" for arg in slots)):
         raise Refusal(f"{spec['name']} has no option {word}")
     if not slots:
-        raise Refusal(f"{spec['name']} doesn't take {word!r}")
+        hint = " — point at the repository with --project" if os.path.exists(word) else ""
+        raise Refusal(f"{spec['name']} doesn't take {word!r}{hint}")
     return next((arg for arg in slots if "choices" not in arg), slots[0])
 
 

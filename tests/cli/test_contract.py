@@ -60,6 +60,10 @@ class Refusals(unittest.TestCase):
             with self.subTest(name):
                 self.refuses(name, VALID[name] + ["남음"] * 4)
 
+    def test_a_left_over_path_is_told_to_go_with_project(self):
+        self.assertIn("--project", self.refuses("stop", [__file__]))
+        self.assertNotIn("--project", self.refuses("stop", ["/없는/A.kt"]))
+
     def test_every_number_refuses_letters_and_its_limits(self):
         for name, spec in COMMANDS.items():
             for arg in spec["args"]:
