@@ -51,7 +51,7 @@ def from_word(arg, text):
     name, kind = label(arg), arg["kind"]
     if kind in ("path", "output", "files"):
         plain(arg, text, name)
-        return text if text.startswith("/") else absolute(text, existing=False) or "/" + os.path.basename(text)
+        return text if text.startswith("/") else os.path.normpath(absolute(text, existing=False) or "/" + os.path.basename(text))
     if kind == "target":
         plain(arg, text, name)
         return (absolute(text, existing=False) or text) if not text.startswith("/") and os.path.exists(text) else text
