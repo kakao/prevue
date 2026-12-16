@@ -1,5 +1,7 @@
 package prevue.infrastructure.render
 
+import android.util.SparseArray
+import com.android.layoutlib.bridge.util.ChoreographerCallbacks
 import com.android.tools.configurations.Configuration
 import com.android.tools.render.Renderer
 import com.android.tools.render.StandaloneRenderModelModule
@@ -54,10 +56,18 @@ internal class RendererSurfaces(renderer: Renderer) {
     }
 }
 
-internal class SessionSurfaces(task: Class<*> = RenderTask::class.java) {
+internal class SessionSurfaces(task: Class<*> = RenderTask::class.java, callbacks: Class<*> = ChoreographerCallbacks::class.java) {
     val renderSession = Surface("RenderTask.myRenderSession") { RendererSurfaces.field(task, "myRenderSession") }
     val loaderReference = Surface("RenderTask.myModuleClassLoaderReference") { RendererSurfaces.field(task, "myModuleClassLoaderReference") }
     val layoutlibCallback = Surface("RenderTask.myLayoutlibCallback") { RendererSurfaces.field(task, "myLayoutlibCallback") }
+    private val callbackQueues = Surface("ChoreographerCallbacks.mCallbacksByType") {
+        RendererSurfaces.field(callbacks, "mCallbacksByType").also { check(it.type == SparseArray::class.java) }
+    }
 
-    fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback)
+    fun queuedCallbacks(callbacks: ChoreographerCallbacks): Int {
+        val queues = callbackQueues.value.get(callbacks) as SparseArray<*>
+        return (0 until queues.size()).sumOf { (queues.valueAt(it) as Collection<*>).size }
+    }
+
+    fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback, callbackQueues)
 }
