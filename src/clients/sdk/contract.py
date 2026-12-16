@@ -69,7 +69,8 @@ def from_word(arg, text):
         return text if text.startswith("/") else os.path.normpath(absolute(text, existing=False) or os.path.join(working_directory(), text))
     if kind == "target":
         plain(arg, text, name)
-        return (absolute(text, existing=False) or text) if not text.startswith("/") and os.path.exists(text) else text
+        place, mark, index = (text, "", "") if os.path.exists(text) else text.partition("#")
+        return (absolute(place, existing=False) or place) + mark + index if place and not text.startswith("/") and os.path.exists(place) else text
     if kind == "pairs":
         key, separator, value = text.partition("=")
         if not separator or not PARAM_KEY.fullmatch(key):

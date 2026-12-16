@@ -1274,11 +1274,7 @@ def autostart(h, runs="", file=""):
         return None
     if h.get("resourcesFrom") and not h.get("resourcesClasspath"):
         return None
-    return start_arguments(h["classpath"], h["resourcesClasspath"] if h.get("resourcesFrom") else None)
-
-
-def start_arguments(classpath, resources=None, **others):
-    return call("start", classpath=classpath, resourcesFrom=resources, **others)["arguments"]
+    return call("start", classpath=h["classpath"], resourcesFrom=h["resourcesClasspath"] if h.get("resourcesFrom") else None)["arguments"]
 
 
 def viewer_at(port, lang=""):

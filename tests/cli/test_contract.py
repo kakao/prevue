@@ -149,6 +149,8 @@ class Values(unittest.TestCase):
                 os.chdir(real)
                 self.assertEqual(parse("show", ["A.kt"])["target"], os.path.join(real, "A.kt"))
                 self.assertEqual(parse("show", ["demo.A"])["target"], "demo.A")
+                for shown, read in (("A.kt#2", os.path.join(real, "A.kt#2")), ("demo.A#2", "demo.A#2"), ("B.kt#2", "B.kt#2")):
+                    self.assertEqual(parse("start", ["--classpath", "/cp.json", "--show", shown])["show"], read)
                 self.assertEqual(parse("wait", ["B.kt"])["files"], [os.path.join(real, "B.kt")])
 
     def test_tools_and_words_give_the_same_values(self):

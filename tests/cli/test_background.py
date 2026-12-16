@@ -44,6 +44,16 @@ class WorkerOutcomes(unittest.TestCase):
         self.assertEqual((result["outcome"], result["exitCode"]), ("NeedsChoice", 2))
 
 
+    def test_a_start_without_a_seat_takes_the_port_of_the_environment(self):
+        from launcher import worker
+
+        request = json.loads(worker_argv(Call("/"), "start", {"classpath": "/d.json"})[-1])
+        with patch.object(worker.Launcher, "run", return_value=({"ok": True}, 0)) as ran, redirect_stdout(StringIO()), \
+                patch.dict(os.environ, PREVUE_PORT="18999"):
+            worker.main(request)
+        ran.assert_called_once_with("start", {"classpath": "/d.json"}, "18999", "")
+
+
 class Background(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

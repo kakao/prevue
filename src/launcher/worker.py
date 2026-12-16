@@ -19,6 +19,8 @@ def main(request):
         result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port)
         print(json.dumps({"result": result, "code": code, "port": port}, ensure_ascii=False))
         return code
+    if command == "start":
+        port = port or os.environ.get("PREVUE_PORT", "")
     if command == "start" and not port:
         paths = start_paths(arguments)
         key = key_of(paths)
