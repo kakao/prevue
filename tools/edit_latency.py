@@ -32,6 +32,7 @@ WORK = Path.home() / ".cache/prevue-edit-latency"
 REPO = WORK / "pearl"
 PLUGIN = WORK / "plugin"
 RUNS = WORK / "runs"
+PREPARED = WORK / "prepared.json"
 PREVUE_HOME = Path.home() / ".prevue"
 MODULE = REPO / "feature/pearl/src/main"
 KOTLIN = MODULE / "kotlin/com/example/pearl/feature/pearl"
@@ -62,6 +63,7 @@ PROMPTS = {
     "open": f"{REPO} 의 OrdersScreenPreview 프리뷰를 열어 보여 줘.",
     "recover": f"{SCREEN} 를 저장했는데 프리뷰가 안 바뀌어. 컴파일 오류를 고치고 다시 확인해 줘.",
 }
+EDITS = ("text", "padding", "recover")
 MCP = "mcp__plugin_prevue_prevue__"
 STAGES = ("request", "firstTool", "save", "built", "rendered", "shown", "agentImage")
 RELOAD = re.compile(r"reload \[.*?\]: ok=true detect=(\d+)ms wait=(\d+)ms compile=(\d+|null)ms .*saveToScreen=(\d+)ms")
@@ -135,27 +137,38 @@ def measured(turn):
             built = line["at"] - int(took.group(1)) if took else None
     calls = turn.get("calls", [])
     prevue = [c for c in calls if c["name"].startswith(MCP)]
-    images = [c for c in calls if c.get("imageShas")]
+    images = [c for c in calls if c.get("imageShas") and c["done"] >= since]
     failed = [c for c in calls if c.get("failed")]
     retries = sum(1 for a, b in zip(calls, calls[1:]) if a.get("failed") and a["name"] == b["name"])
     fresh = {value for c in cards for value in (c["sha"], c.get("thumbSha")) if value}
-    stale = bool(images) and not set(images[-1]["imageShas"]) <= fresh
+    seen = next((c["done"] for c in images if fresh & set(c["imageShas"])), None)
+    kind = turn.get("kind", "").replace("-first", "")
     problems = []
     if not cards or len(cards) != len(turn["cards"]):
         problems.append("렌더 실패")
     if displayed is None:
         problems.append("표시 안 됨")
-    if stale:
-        problems.append("에이전트가 옛 그림을 봄")
+    if kind in EDITS and save is None:
+        problems.append("저장 없음")
+    if kind in EDITS and turn.get("before") and turn["before"] == [c["sha"] for c in turn["cards"]]:
+        problems.append("그림이 안 바뀜")
     if turn.get("error"):
         problems.append(turn["error"])
     at = dict(request=start, firstTool=calls[0]["at"] if calls else None, save=save, built=built, rendered=rendered,
-              shown=displayed, agentImage=images[-1]["done"] if images else None)
-    return {"at": at, "path": path, "problems": problems, "calls": len(calls), "prevueCalls": len(prevue),
+              shown=displayed, agentImage=seen)
+    return {"at": at, "path": path, "problems": problems, "agentStale": bool(images) and seen is None, "calls": len(calls), "prevueCalls": len(prevue),
             "failedCalls": len(failed), "retries": retries, "saves": len(saves),
             "requestToShown": displayed and displayed - start, "saveToShown": displayed and save and displayed - save,
-            "requestToImage": images[-1]["done"] - start if images else None,
+            "requestToImage": seen and seen - start,
             "requestToDone": turn["finished"] - start if turn.get("finished") else None}
+
+
+def sources():
+    found = []
+    for top, folders, files in os.walk(REPO):
+        folders[:] = [f for f in folders if f != "build" and not f.startswith(".")]
+        found += [Path(top, f) for f in files if f.endswith((".kt", ".xml", ".kts"))]
+    return found
 
 
 class Watch:
@@ -178,8 +191,8 @@ class Watch:
         if json.loads(self.chrome.stdout.readline() or "{}").get("type") != "ready":
             raise SystemExit("Chrome 을 띄우지 못했다")
         self.alive = True
-        self.files = [p for p in MODULE.rglob("*") if p.suffix in (".kt", ".xml")]
-        self.mtimes = {p: p.stat().st_mtime_ns for p in self.files}
+        self.mtimes = {p: p.stat().st_mtime_ns for p in sources()}
+        self.scanned = time.time()
         for loop in (self.read_chrome, self.poll):
             threading.Thread(target=loop, daemon=True).start()
 
@@ -199,14 +212,18 @@ class Watch:
 
     def poll(self):
         while self.alive:
-            for path in self.files:
+            if time.time() - self.scanned > 0.2:
+                for path in sources():
+                    self.mtimes.setdefault(path, 0)
+                self.scanned = time.time()
+            for path in list(self.mtimes):
                 try:
                     stamp = path.stat().st_mtime_ns
                 except OSError:
                     continue
                 if stamp != self.mtimes[path]:
                     self.mtimes[path] = stamp
-                    self.saves.append({"file": path.name, "at": stamp / 1e6})
+                    self.saves.append({"file": path.name, "path": str(path), "at": stamp / 1e6})
             text = self.opened.read_text()
             if len(text) > self.read_opened and text.endswith("\n"):
                 url = text[self.read_opened:].split()[-1]
@@ -320,32 +337,61 @@ def stop(watch):
     time.sleep(0.5)
 
 
+def in_copy(*args):
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True).stdout
+
+
+def prepared():
+    if not PREPARED.is_file():
+        raise SystemExit("측정 자리가 없다 — prepare 를 먼저 돌린다")
+    return json.loads(PREPARED.read_text())
+
+
 def pristine():
-    for path in (SCREEN, STRINGS):
-        original = subprocess.run(["git", "show", f"HEAD:{path.relative_to(REPO)}"], cwd=REPO, capture_output=True, text=True, check=True).stdout
-        if path.read_text() != original:
-            path.write_text(original)
+    origin = prepared()["copy"]
+    in_copy("update-ref", "HEAD", origin)
+    in_copy("restore", "--source", origin, "--staged", "--worktree", ".")
+    for name in in_copy("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if name:
+            (REPO / name).unlink()
 
 
 def base(path):
-    return subprocess.run(["git", "show", f"HEAD:{path.relative_to(REPO)}"], cwd=REPO, capture_output=True, text=True, check=True).stdout
+    return in_copy("show", f"{prepared()['copy']}:{path.relative_to(REPO)}")
 
 
-def meta():
+def shas(cards):
+    return [c["sha"] for c in cards]
+
+
+def broken_save(watch, text):
+    save(SCREEN, text)
+    failed = prevue("wait", SCREEN, watch=watch, check=False)
+    if failed.get("outcome") != "CompileFailed":
+        raise SystemExit(f"오류 저장이 실패로 끝나지 않았다: {failed}")
+
+
+def product():
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    develop = git("merge-base", "origin/develop", "HEAD")
     versions = dict(re.findall(r'^([\w-]+) = "([^"]+)"', (ROOT / "src/server/gradle/libs.versions.toml").read_text(), re.M))
-    return {"type": "meta", "commit": git("rev-parse", "HEAD"), "product": git("merge-base", "origin/develop", "HEAD"),
-            "productSame": subprocess.run(["git", "diff", "--quiet", "origin/develop", "--", "src", "plugin", "skills-src", "fixtures"], cwd=ROOT).returncode == 0,
-            "renderer": versions.get("renderer"), "layoutlib": versions.get("layoutlib"), "at": now_ms(), "load": os.getloadavg(),
+    same = subprocess.run(["git", "diff", "--quiet", develop, "--", "src", "plugin", "skills-src", "fixtures"], cwd=ROOT).returncode == 0
+    return {"commit": git("rev-parse", "HEAD"), "product": develop, "productSame": same, "renderer": versions.get("renderer"),
+            "layoutlib": versions.get("layoutlib"), "serverJar": digest(PLUGIN / "server/prevue.jar")}
+
+
+def meta(args):
+    return {"type": "meta", **prepared(), "args": vars(args), "at": now_ms(), "load": os.getloadavg(),
             "machine": subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip(),
             "aot": sorted(p.name for p in (PREVUE_HOME / "aot").glob("*.aot"))}
 
 
 class Record:
-    def __init__(self, name):
+    def __init__(self, args):
+        name = args.command
         RUNS.mkdir(parents=True, exist_ok=True)
         self.path = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.jsonl"
-        self.write(meta())
+        self.write(meta(args))
         print("기록", self.path, file=sys.stderr)
 
     def write(self, row):
@@ -353,15 +399,14 @@ class Record:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def turn(self, layer, kind, number, turn):
+        turn["kind"] = kind
         row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], raw=turn, **measured(turn))
         self.write(row)
         fmt = lambda v: "-" if v is None else f"{v / 1000:.2f}s"
         print(f"  {layer} {kind} {number}: 요청→표시 {fmt(row['requestToShown'])} · 저장→표시 {fmt(row['saveToShown'])} · "
-              f"{row['path']} · 호출 {row['calls']} {' / '.join(row['problems'])}", file=sys.stderr)
+              f"{row['path']} · 호출 {row['calls']} {' / '.join(row['problems'])}{' 에이전트가 새 그림을 못 봄' if row['agentStale'] else ''}", file=sys.stderr)
         return row
 
-
-# ── 준비 ──
 
 def prepare(args):
     if not (ROOT / "build/plugin/server/prevue-env").is_file():
@@ -386,7 +431,8 @@ def prepare(args):
     git = ["git", "-c", "user.name=prevue", "-c", "user.email=prevue@localhost", "-c", "core.hooksPath=/dev/null"]
     for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "Pearl"]):
         subprocess.run(git + command, cwd=REPO, check=True)
-    record = Record("prepare")
+    PREPARED.write_text(json.dumps(dict(product(), copy=in_copy("rev-parse", "HEAD").strip())))
+    record = Record(args)
     for number in range(1, args.runs + 1):
         shutil.rmtree(PREVUE_HOME / "projects" / key(), ignore_errors=True)
         started = now_ms()
@@ -395,12 +441,13 @@ def prepare(args):
         print(f"  빌드 설정 읽기 {number}: {(now_ms() - started) / 1000:.1f}s", file=sys.stderr)
 
 
-# ── 스크립트 층 ──
-
-def script_turn(watch, start, want):
+def script_turn(watch, start, want, answer, before=None):
     cards = settled(watch, want)
     until_shown(watch, cards, start)
-    return dict(request=start, finished=now_ms(), cards=cards, **watch.since(start))
+    turn = dict(request=start, finished=now_ms(), cards=cards, before=before, **watch.since(start))
+    if answer.get("exitCode", 1):
+        turn["error"] = f"응답 {answer.get('outcome') or answer.get('failure') or answer.get('error') or '없음'}"
+    return turn
 
 
 def save(path, text):
@@ -409,7 +456,7 @@ def save(path, text):
 
 
 def script(args):
-    watch, record = Watch(), Record("script")
+    watch, record = Watch(), Record(args)
     screen, strings = base(SCREEN), base(STRINGS)
     text = lambda i: replaced(strings, SIZE % "Size", SIZE % ("Cup size" if i % 2 else "Size"))
     kinds = args.only.split(",") if args.only else ["cold", "text", "padding", "recover", "open"]
@@ -420,10 +467,11 @@ def script(args):
             time.sleep(args.gap)
             start = now_ms()
             save(SCREEN, with_preview(screen, 40 if i % 2 else 24))
-            prevue("show", SCREEN, watch=watch)
-            record.turn("script", "cold", i + 1, script_turn(watch, start, SCREEN))
+            answer = prevue("show", SCREEN, watch=watch, check=False)
+            record.turn("script", "cold", i + 1, script_turn(watch, start, SCREEN, answer))
         pristine()
-        save(SCREEN, with_preview(screen))
+        top = 24
+        save(SCREEN, with_preview(screen, top))
         prevue("show", SCREEN, watch=watch)
         settled(watch, SCREEN)
         if not watch.shown:
@@ -436,22 +484,22 @@ def script(args):
                     prevue("show", SCREEN, watch=watch)
                     settled(watch, SCREEN)
                     time.sleep(args.gap)
+                before = shas(settled(watch))
+                if kind in ("padding", "recover"):
+                    top = 64 - top
                 if kind == "recover":
-                    save(SCREEN, with_preview(screen, 40 if i % 2 else 24, broken=True))
-                    failed = prevue("wait", SCREEN, watch=watch, check=False)
-                    if failed.get("outcome") != "CompileFailed":
-                        raise SystemExit(f"오류 저장이 실패로 끝나지 않았다: {failed}")
+                    broken_save(watch, with_preview(screen, top, broken=True))
                     time.sleep(args.gap)
                 start = now_ms()
                 if kind == "text":
                     save(STRINGS, text(i + 1))
                 elif kind in ("padding", "recover"):
-                    save(SCREEN, with_preview(screen, 40 if (i + (kind == "padding")) % 2 else 24))
+                    save(SCREEN, with_preview(screen, top))
                 else:
-                    prevue("show", OPENED_FQN, "--project", REPO, watch=watch)
+                    answer = prevue("show", OPENED_FQN, "--project", REPO, watch=watch, check=False)
                 if kind != "open":
-                    prevue("wait", STRINGS if kind == "text" else SCREEN, watch=watch)
-                turn = script_turn(watch, start, TABS if kind == "open" else SCREEN)
+                    answer = prevue("wait", STRINGS if kind == "text" else SCREEN, watch=watch, check=False)
+                turn = script_turn(watch, start, TABS if kind == "open" else SCREEN, answer, before)
                 record.turn("script", kind if i else kind + "-first", i, turn)
     finally:
         stop(watch)
@@ -459,8 +507,6 @@ def script(args):
         watch.close()
     report([record.path])
 
-
-# ── 에이전트 층 ──
 
 def image_shas(content):
     found = []
@@ -490,7 +536,8 @@ class Agent:
         self.events, self.ready = [], threading.Condition()
         self.reading, self.pictures = {}, {}
         allowed = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch", MCP + "*",
-                   "Bash(ls:*)", "Bash(grep:*)", "Bash(rg:*)", "Bash(cat:*)", "Bash(find:*)", "Bash(git:*)"]
+                   "Bash(ls:*)", "Bash(grep:*)", "Bash(rg:*)", "Bash(cat:*)", "Bash(find:*)", "Bash(git diff:*)", "Bash(git status:*)",
+                   "Bash(git log:*)", "Bash(git show:*)", "Bash(git ls-files:*)", "Bash(git grep:*)"]
         self.child = subprocess.Popen(
             ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model,
              "--setting-sources", "project", "--plugin-dir", str(PLUGIN), "--no-session-persistence",
@@ -556,14 +603,17 @@ def calls_of(events, pictures):
     return calls
 
 
-def ask(agent, watch, record, kind, number, want):
+def ask(agent, watch, record, kind, number, want, before):
     start, events = agent.ask(PROMPTS[kind])
     calls = agent.calls(events)
     result = next((e for _, e in events if e.get("type") == "result"), None)
     finished = next((at for at, e in events if e.get("type") == "result"), None)
+    saved = sorted({s["path"] for s in watch.since(start)["saves"]})
+    if saved:
+        prevue("wait", *saved, watch=watch, check=False)
     cards = settled(watch, want)
     until_shown(watch, cards, start, 5)
-    turn = dict(request=start, finished=finished, cards=cards, calls=calls,
+    turn = dict(request=start, finished=finished, cards=cards, calls=calls, before=before,
                 cost=(result or {}).get("total_cost_usd"), **watch.since(start))
     if result is None or result.get("is_error"):
         turn["error"] = "에이전트 실패"
@@ -574,18 +624,26 @@ def ask(agent, watch, record, kind, number, want):
     return turn
 
 
-def talk(watch, args, record, number, name, kinds, want):
+def talk(watch, args, record, number, name, kinds, want, before=None):
     agent = Agent(watch, args.model, record.path.with_suffix("") / f"{number}-{name}.jsonl")
     try:
         time.sleep(5)
-        turns = [ask(agent, watch, record, kind, number, want) for kind in kinds]
-        return max((t["cost"] or 0 for t in turns), default=0)
+        cost = 0
+        for at, kind in enumerate(kinds):
+            turn = ask(agent, watch, record, kind, number, want, before)
+            before, cost = shas(turn["cards"]), max(cost, turn["cost"] or 0)
+            if turn["finished"] is None:
+                for skipped in kinds[at + 1:]:
+                    record.turn("agent", skipped, number, dict(request=now_ms(), cards=[], shown=[], shas={}, saves=[], log=[],
+                                                                error="앞 요청이 끝나지 않아 건너뜀"))
+                break
+        return cost
     finally:
         agent.close()
 
 
 def agent(args):
-    watch, record = Watch(), Record("agent")
+    watch, record = Watch(), Record(args)
     record.path.with_suffix("").mkdir()
     screen, spent = base(SCREEN), 0
     try:
@@ -598,11 +656,10 @@ def agent(args):
             save(SCREEN, with_preview(screen))
             prevue("show", SCREEN, watch=watch)
             prevue("wait", SCREEN, STRINGS, watch=watch)
+            before = shas(settled(watch, SCREEN))
+            broken_save(watch, with_preview(screen, 40, broken=True))
             time.sleep(1)
-            save(SCREEN, with_preview(screen, 40, broken=True))
-            prevue("wait", SCREEN, watch=watch, check=False)
-            time.sleep(1)
-            cost += talk(watch, args, record, number, "recover", ["recover"], SCREEN)
+            cost += talk(watch, args, record, number, "recover", ["recover"], SCREEN, before)
             spent += cost
             record.write({"type": "cost", "n": number, "usd": cost})
             print(f"바퀴 {number}: ${cost:.2f} · 누적 ${spent:.2f}", file=sys.stderr)
@@ -616,17 +673,16 @@ def agent(args):
     report([record.path])
 
 
-# ── 보고 ──
-
 def summary(rows):
     groups = {}
     for row in rows:
         groups.setdefault((row["layer"], row["kind"]), []).append(row)
     out = []
     for (layer, kind), group in groups.items():
-        line = {"layer": layer, "kind": kind, "n": len(group), "problems": sum(bool(r["problems"]) for r in group)}
+        line = {"layer": layer, "kind": kind, "n": len(group), "problems": sum(bool(r["problems"]) for r in group),
+                "agentStale": sum(r["agentStale"] for r in group)}
         for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
-            values = [r[name] for r in group if r.get(name) is not None and not r["problems"]]
+            values = [r[name] for r in group if r.get(name) is not None and (name.startswith("requestTo") and name != "requestToShown" or not r["problems"])]
             line[name] = {"n": len(values), "median": statistics.median(values), "p90": p90(values), "max": max(values)} if values else None
         for name in ("calls", "prevueCalls", "failedCalls", "retries"):
             line[name] = statistics.median(r[name] for r in group)
@@ -647,15 +703,15 @@ def report(paths):
     turns = [dict(r, **measured(r["raw"])) for r in rows if r["type"] == "turn"]
     for row in rows:
         if row["type"] == "meta":
-            print("조건", json.dumps({k: row[k] for k in ("product", "productSame", "renderer", "layoutlib", "machine", "load")}, ensure_ascii=False))
+            print("조건", json.dumps({k: row[k] for k in ("commit", "product", "productSame", "renderer", "layoutlib", "args", "machine", "load")}, ensure_ascii=False))
     cell = lambda v: "-" if not v else f"{v['median'] / 1000:.2f} / {v['p90'] / 1000:.2f} / {v['max'] / 1000:.2f} ({v['n']})"
     table = summary(turns)
     print("\n초, 중앙값 / p90 / 최댓값 (표본)\n")
-    print("| 층 | 종류 | 표본 | 요청→표시 | 저장→표시 | 요청→에이전트 그림 | 요청→답 끝 | 호출 | 실패한 호출 | 재시도 | 문제 | 경로 |")
-    print("|" + "---|" * 12)
+    print("| 층 | 종류 | 표본 | 요청→표시 | 저장→표시 | 요청→에이전트 그림 | 요청→답 끝 | 호출 | 실패한 호출 | 재시도 | 문제 | 옛 그림만 봄 | 경로 |")
+    print("|" + "---|" * 13)
     for r in table:
         print(f"| {r['layer']} | {r['kind']} | {r['n']} | {cell(r['requestToShown'])} | {cell(r['saveToShown'])} | {cell(r['requestToImage'])} | "
-              f"{cell(r['requestToDone'])} | {r['calls']:g} | {r['failedTotal']} | {r['retryTotal']} | {r['problems']} | {r['paths']} |")
+              f"{cell(r['requestToDone'])} | {r['calls']:g} | {r['failedTotal']} | {r['retryTotal']} | {r['problems']} | {r['agentStale']} | {r['paths']} |")
     names = list(table[0]["steps"]) if table else []
     print("\n단계 사이 중앙값(초)\n\n| 층 | 종류 | " + " | ".join(names) + " |\n|" + "---|" * (len(names) + 2))
     for r in table:
@@ -663,6 +719,10 @@ def report(paths):
     for row in turns:
         if row["problems"]:
             print(f"문제 {row['layer']} {row['kind']} {row['n']}: {' / '.join(row['problems'])}")
+    models = sorted({row["raw"]["init"]["model"] for row in turns if row["raw"].get("init")})
+    if models:
+        print("모델", ", ".join(models))
+    print("서버가 떠 있을 때 이름으로 열기는 서버 로그가 없어 빌드 · 렌더 완료 시각이 없다")
     costs = [r["usd"] for r in rows if r["type"] == "cost"]
     if costs:
         print(f"\n모델 비용 ${sum(costs):.2f} · 바퀴 중앙값 ${statistics.median(costs):.2f}")

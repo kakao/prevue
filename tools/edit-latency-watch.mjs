@@ -30,8 +30,9 @@ page.on('Network.loadingFinished', async ({ requestId }) => {
 await page.inject(`(() => {
   const last = new WeakMap();
   const frame = () => {
-    const fresh = [];
+    const fresh = [], cover = document.getElementById('preparation');
     for (const img of document.images) {
+      if (cover && !cover.contains(img)) continue;
       const src = img.getAttribute('src');
       if (!src?.includes('.png?t=')) continue;
       const { pathname, search } = new URL(src, location.href), url = pathname + search;
@@ -43,7 +44,7 @@ await page.inject(`(() => {
     }
     if (fresh.length) {
       const painted = new MessageChannel();
-      painted.port1.onmessage = () => { const at = Date.now(); for (const url of fresh) __shown(JSON.stringify({ url, at })); };
+      painted.port1.onmessage = () => { const at = Date.now(); for (const url of fresh) __shown(JSON.stringify({ url, at, preparing: !!cover })); };
       painted.port2.postMessage(0);
     }
     requestAnimationFrame(frame);

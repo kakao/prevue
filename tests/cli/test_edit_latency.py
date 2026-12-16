@@ -34,9 +34,20 @@ class MeasuredTest(unittest.TestCase):
         self.assertIsNone(row["requestToShown"])
         self.assertEqual(row["problems"], ["표시 안 됨"])
 
-    def test_old_picture_given_to_agent_is_a_problem(self):
+    def test_agent_that_only_got_old_pictures_is_counted_without_losing_the_display(self):
         calls = [{"name": E.MCP + "wait", "at": 3100, "done": 3300, "failed": False, "imageShas": [OLD]}]
-        self.assertIn("에이전트가 옛 그림을 봄", E.measured(turn(calls=calls))["problems"])
+        row = E.measured(turn(calls=calls))
+        self.assertEqual((row["agentStale"], row["requestToImage"], row["requestToShown"]), (True, None, 3050))
+
+    def test_agent_time_is_the_first_new_picture(self):
+        late = [{"name": "Read", "at": 5000, "done": 5100, "failed": False, "imageShas": [sha]} for sha in (NEW, OLD)]
+        row = E.measured(turn(calls=turn()["calls"] + late))
+        self.assertEqual((row["at"]["agentImage"], row["agentStale"]), (4400, False))
+
+    def test_edit_needs_a_save_and_a_changed_picture(self):
+        self.assertEqual(E.measured(turn(kind="text", saves=[], log=[]))["problems"], ["저장 없음"])
+        self.assertEqual(E.measured(turn(kind="padding", before=[NEW]))["problems"], ["그림이 안 바뀜"])
+        self.assertEqual(E.measured(turn(kind="padding", before=[OLD]))["problems"], [])
 
     def test_picture_shown_before_the_last_save_does_not_count(self):
         row = E.measured(turn(saves=[{"file": "S.kt", "at": 3000}, {"file": "S.kt", "at": 4100}]))
