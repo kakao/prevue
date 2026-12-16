@@ -79,6 +79,17 @@ class ReadingTest(unittest.TestCase):
         seen = A.build_log(text)
         self.assertEqual((seen["ok"], seen["executed"], seen["tasks"], seen["ran"]), (True, 2, 59, [":a:compile", ":a:cached"]))
 
+    def test_outputs_with_spaces_in_both_formats(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image, tree = Path(folder, "S_음료 상세_0.png"), Path(folder, "S_음료 상세_0.json")
+            image.write_bytes(b"png")
+            tree.write_text("{}")
+            told = json.dumps({"results": [{"imagePath": str(image), "componentTreePath": str(tree)}]}, indent=2, ensure_ascii=False)
+            for said in (told, f"Build log: /x/b.log\n{image}\n{tree}\n"):
+                images, trees = A.outputs(said, 0)
+                self.assertEqual((list(images), list(trees)), ([str(image)], [str(tree)]))
+            self.assertEqual(A.outputs(told, 1e14), ({}, {}))
+
     def test_tree_digest_ignores_key_order_only(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder, "t.json")

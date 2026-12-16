@@ -8,7 +8,8 @@
   python3 tools/android_cli_latency.py report <기록.jsonl>…
 
 먼저 src/clients/cli/bin/prevue setup --offline 으로 build/plugin 을 굽고 ANDROID_HOME 을 준비한다. 측정 자리는
-~/.cache/prevue-compare-latency 다. Android CLI 는 그 안의 ANDROID_USER_HOME 에 최신판을 받아 쓰고 설치된 판은 건드리지 않는다.
+Prevue 가 ~/.cache/prevue-compare-latency, Android CLI 가 ~/.cache/android-cli-latency 다 — 경로에 남의 도구 이름이 보이지 않게 나눈다.
+Android CLI 는 그 안의 ANDROID_USER_HOME 에 최신판을 받아 쓰고 설치된 판은 건드리지 않는다.
 끝점은 새 결과를 받은 때다 — 명령이 끝나 PNG · 트리를 쓸 수 있거나, 에이전트가 그 PNG · 트리를 읽은 때다.
 받은 결과가 같은 소스를 새 렌더러로 다시 그린 것과 같을 때만 센다.
 
@@ -32,11 +33,9 @@ os.environ.setdefault("EDIT_LATENCY_HOME", str(Path.home() / ".cache/prevue-comp
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import edit_latency as E  # noqa: E402
 
-HOME = E.WORK / "android-home"
-COPY = E.WORK / "android/pearl"
-SHIM = E.WORK / "android-bin"
-CALLS = E.WORK / "android-calls.jsonl"
-VERSION = E.WORK / "android.json"
+PLACE = Path(os.environ.get("ANDROID_LATENCY_HOME") or Path.home() / ".cache/android-cli-latency")
+HOME, COPY, SHIM = PLACE / "home", PLACE / "pearl", PLACE / "bin"
+CALLS, VERSION = PLACE / "calls.jsonl", PLACE / "state.json"
 MODULE = ":feature:pearl"
 SCREEN, TABS, STRINGS = (COPY / p.relative_to(E.REPO) for p in (E.SCREEN, E.TABS, E.STRINGS))
 PACKAGE = "com.example.pearl.feature.pearl."
@@ -50,7 +49,8 @@ CONDITIONS = {
 EDITS = ("text", "padding", "recover", "new-string")
 LABELS = ("Size", "Cup size")
 TREE_MARKS = ('"sourceLocation"', '"bounds"')
-TOOLS = ("Bash(android:*)", "Bash(jq:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sort:*)", "Bash(mkdir:*)", "Bash(echo:*)")
+TOOLS = ("Bash(android:*)", "Bash(jq:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sort:*)", "Bash(mkdir:*)", "Bash(echo:*)", "Bash(mktemp:*)", "Bash(which:*)", "Bash(file:*)", "Bash(open:*)")
+FOLDERS = [str(HOME), "/tmp", "/private/tmp", tempfile.gettempdir()]
 
 
 def android_binary():
@@ -97,7 +97,9 @@ def build_log(text):
 def outputs(text, since):
     """명령이 알려 준 PNG 와 트리의 해시. 이번 호출 전에 만든 파일은 뺀다."""
     images, trees = {}, {}
-    for name in set(re.findall(r"(/[^\s\"']+\.(?:png|json))", text)):
+    named = re.findall(r'"(?:imagePath|componentTreePath)": ("(?:[^"\\]|\\.)*")', text)
+    plain = [line.strip() for line in text.splitlines() if re.fullmatch(r"\s*/.*\.(?:png|json)\s*", line)]
+    for name in {*map(json.loads, named), *plain}:
         path = Path(name)
         if not path.is_file() or path.stat().st_mtime * 1000 < since - 1000:
             continue
@@ -135,7 +137,7 @@ def shim(args):
 
 
 def render(cwd, module, fqns, daemon=True, tree=False, image=True):
-    with tempfile.TemporaryDirectory(dir=E.WORK) as out:
+    with tempfile.TemporaryDirectory(dir=PLACE) as out:
         flags = [*(["--daemon"] if daemon else []), *(["--component-tree"] if tree else []), *([] if image else ["--no-image"])]
         call, done = android(["preview", "render", module, *flags, *(f"--fqn={f}" for f in fqns), "--format=json", f"--output={out}"], cwd)
     call["said"] = (done.stdout + done.stderr)[-1500:] if done.returncode else None
@@ -195,8 +197,7 @@ def prepare(args):
     E.prepare(argparse.Namespace(command="prepare", runs=1))
     if COPY.exists():
         shutil.rmtree(COPY)
-    COPY.parent.mkdir(parents=True, exist_ok=True)
-    HOME.mkdir(exist_ok=True)
+    HOME.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "clone", "-q", str(E.REPO), str(COPY)], check=True)
     installed, done = android(["skills", "add", "android-cli", "--agent=claude-code", f"--project={COPY}"], COPY)
     if installed["code"] or not (COPY / ".claude/skills/android-cli/SKILL.md").is_file():
@@ -210,7 +211,9 @@ def prepare(args):
     VERSION.write_text(json.dumps({"android": version, "copy": commit, "skill": E.digest(COPY / ".claude/skills/android-cli/SKILL.md")}))
     SHIM.mkdir(exist_ok=True)
     (SHIM / "android").write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" shim "$@"\n')
-    (SHIM / "android").chmod(0o755)
+    (SHIM / "open").write_text("#!/bin/sh\nexit 0\n")
+    for name in ("android", "open"):
+        (SHIM / name).chmod(0o755)
     first = reference(COPY, MODULE, [PACKAGE + "TabScreensKt.OrdersScreenPreview"])
     if not first["images"]:
         raise SystemExit(f"Android CLI 가 Pearl 을 그리지 못했다: {first['said']}")
@@ -536,7 +539,7 @@ def android_talk(args, record, number, name, kinds, target, before=None):
     trace = record.path.with_suffix("") / f"{number}-android-{name}.jsonl"
     env = android_env()
     env["PATH"] = f"{SHIM}:{env['PATH']}"
-    agent = E.Agent(args.model, trace, env, cwd=COPY, tools=TOOLS, options=[])
+    agent = E.Agent(args.model, trace, env, cwd=COPY, tools=TOOLS, options=["--add-dir", *FOLDERS])
     cost = 0
     before = before or {"images": [], "trees": []}
     try:
