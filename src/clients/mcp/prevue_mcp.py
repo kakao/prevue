@@ -1,28 +1,23 @@
-"""MCP stdio server that offers each prevue CLI command as a tool and runs the CLI underneath."""
 import base64
 import json
 import os
 from pathlib import Path
-import signal
-import subprocess
 import sys
 import threading
 
 sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
 
-from launcher.locations import CLI, DIST, HELP, ROOT
-from launcher.prevue_plan import argv as cli_argv, concise
-from clients.sdk.contract import COMMANDS, Refusal, all_args, validate
+from clients.mcp.job import Job, Stopped, TimedOut
+from clients.sdk import commands
+from clients.sdk.contract import COMMANDS, LOCATORS, Refusal, all_args, validate
+from launcher.locations import DIST, HELP, ROOT
+from launcher.prevue_plan import concise
 
-PREVUE = str(CLI)
 WAIT_MARGIN = 20
-DRAIN_SECONDS = 5
-GRACE_SECONDS = 3
 STDERR_TAIL = 4000
 OUTPUT_LIMIT = 60000
 INLINE = {"board": 2, "changed": 1}
 SINGLE = ("single", "live")
-LOCATORS = ("path", "target", "files")
 SCHEMA_TYPES = {"count": "integer", "number": "number", "switch": "boolean", "files": "array", "pairs": "object"}
 
 
@@ -74,13 +69,9 @@ def command(name, arguments):
         raise Refusal("arguments must be an object")
     spec = COMMANDS[name]
     args = validate(name, arguments)
-    params = args.pop("params", {})
-    args.pop("detail", None)
     if any(arg["name"] == "background" for arg in spec["args"]):
         args["background"] = True
-    words = cli_argv({"tool": name, "arguments": args})
-    given = [word for key, value in params.items() for word in ("--param", f"{key}={value}")]
-    return words[:2] + given + words[2:], where(spec, args)
+    return args, where(spec, args)
 
 
 def where(spec, args):
@@ -102,66 +93,12 @@ def seconds(name, arguments):
     return spec["limitSeconds"] if default is None else max(spec["limitSeconds"], arguments.get("timeout", default) + WAIT_MARGIN)
 
 
-class Ran:
-    def __init__(self, returncode, stdout, stderr):
-        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
-
-
-class Stopped(Exception):
-    pass
-
-
-def signal_group(child, number):
-    if child.poll() is not None:
-        return
-    try:
-        os.killpg(child.pid, number)
-    except OSError:
-        pass
-
-
-def kill(child, grace=GRACE_SECONDS):
-    signal_group(child, signal.SIGTERM)
-    timer = threading.Timer(grace, signal_group, (child, signal.SIGKILL))
-    timer.daemon = True
-    timer.start()
-
-
-def execute(argv, where, seconds=None, track=None, drain=DRAIN_SECONDS):
-    child = subprocess.Popen(argv, cwd=where, env=dict(os.environ, PREVUE_MCP="1", PREVUE_DETAIL="1"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             universal_newlines=True, start_new_session=True)
-    if track is not None and not track(child):
-        kill(child)
-    try:
-        stdout, stderr = child.communicate(timeout=seconds)
-    except subprocess.TimeoutExpired as expired:
-        kill(child)
-        try:
-            child.communicate(timeout=drain)
-        except subprocess.TimeoutExpired:
-            child.stdout.close()
-            child.stderr.close()
-            child.wait()
-        raise expired
-    if track is not None and not track(None):
-        raise Stopped()
-    return Ran(child.returncode, stdout, stderr)
-
-
 def text_result(text, failed=False):
     return {"content": [{"type": "text", "text": text}], "isError": failed}
 
 
 def refusal(message):
     return text_result(json.dumps({"ok": False, "error": message}), True)
-
-
-def parsed(output):
-    try:
-        value = json.loads(output.rpartition("\n")[2] or output)
-    except ValueError:
-        return None
-    return value if isinstance(value, dict) else None
 
 
 def pictures_of(name):
@@ -235,35 +172,41 @@ def help_text(arguments):
         return text_result(stream.read())
 
 
-def call(name, arguments, run=execute, track=None):
+def call(name, arguments, job=None):
     try:
         if name == "help":
             if not isinstance(arguments, dict) or set(arguments) - {"topic"}:
                 raise Refusal("help takes only topic")
             return help_text(arguments)
-        argv, cwd = command(name, arguments)
+        given, cwd = command(name, arguments)
     except Refusal as refused:
         return refusal(str(refused))
     if not os.path.isdir(cwd):
         return refusal(f"{cwd} is not a directory")
-    limit = seconds(name, arguments)
+    job, limit = job or Job(), seconds(name, arguments)
+    job.limit(limit)
     try:
-        done = run([PREVUE] + argv, cwd, limit, track)
-    except subprocess.TimeoutExpired:
+        answer = commands.run(name, given, commands.call_of(cwd, os.environ, detail=True, mcp=True), spawn=job.run)
+    except TimedOut:
         return refusal(f"prevue {name} did not finish in {limit} seconds and was stopped")
     except OSError as error:
         return refusal(f"could not run prevue: {error}")
-    output = done.stdout.strip() or done.stderr.strip()
-    response = parsed(output)
-    if pictures_of(name) in INLINE and isinstance((response or {}).get("cards"), list) and arguments.get("detail") is not True:
-        lead = output.rpartition("\n")[0]
-        output = (lead + "\n" if lead else "") + json.dumps(concise(response), ensure_ascii=False)
-    cause = done.stderr.strip()[-STDERR_TAIL:] if done.returncode != 0 and done.stdout.strip() else ""
+    return result_of(name, answer, arguments.get("detail") is True)
+
+
+def result_of(name, answer, detail):
+    response = answer.data
+    if response is None:
+        output = answer.text.strip() or answer.log.strip()
+    else:
+        brief = pictures_of(name) in INLINE and not detail
+        output = (answer.text + "\n" if answer.text else "") + json.dumps(concise(response) if brief else response, ensure_ascii=False)
+    cause = answer.log.strip()[-STDERR_TAIL:] if answer.code != 0 and (response is not None or answer.text.strip()) else ""
     if len(output) > OUTPUT_LIMIT:
         output = output[:OUTPUT_LIMIT] + f"\n[truncated: {len(output) - OUTPUT_LIMIT} more characters]"
     result = text_result(output)
-    if response is None and done.returncode != 0:
-        result["content"].append({"type": "text", "text": f"exit {done.returncode}"})
+    if response is None and answer.code != 0:
+        result["content"].append({"type": "text", "text": f"exit {answer.code}"})
     if cause:
         result["content"].append({"type": "text", "text": "stderr (end):\n" + cause})
     note = left_out(name, response)
@@ -322,7 +265,7 @@ def plain_id(ident):
 
 class Server:
     def __init__(self, out):
-        self.out, self.lock, self.running, self.workers, self.closing = out, threading.Lock(), {}, [], False
+        self.out, self.lock, self.running, self.workers = out, threading.Lock(), {}, []
 
     def send(self, reply):
         with self.lock:
@@ -332,41 +275,27 @@ class Server:
     def reply(self, ident, result=None, error=None):
         self.send({"jsonrpc": "2.0", "id": ident, **({"error": error} if error else {"result": result})})
 
-    def tracker(self, ident):
-        def track(child):
-            with self.lock:
-                entry = self.running.get(ident)
-                if entry is None or entry["cancelled"] or self.closing:
-                    return False
-                if child is not None:
-                    entry["child"] = child
-                return True
-        return track
-
-    def cancel(self, ident, everything=False):
+    def cancel(self, ident):
         with self.lock:
-            entries = list(self.running.values()) if everything else [self.running.get(ident)]
-            for entry in entries:
-                if entry is None or (everything and entry["child"] is None):
-                    continue
-                entry["cancelled"] = True
-                if entry["child"] is not None:
-                    kill(entry["child"])
+            job = self.running.get(ident)
+        if job:
+            job.cancelled = True
+            job.stop()
 
-    def tool_call(self, ident, params):
+    def tool_call(self, ident, params, job):
         try:
-            result = call(params.get("name"), params.get("arguments") or {}, track=self.tracker(ident))
+            result = call(params.get("name"), params.get("arguments") or {}, job)
         except Stopped:
             return
         except Exception as error:
-            self.reply(ident, error={"code": -32603, "message": f"{type(error).__name__}: {error}"})
+            if not job.cancelled:
+                self.reply(ident, error={"code": -32603, "message": f"{type(error).__name__}: {error}"})
             return
         finally:
             with self.lock:
-                entry = self.running.pop(ident, None)
-        if entry is not None and entry["cancelled"]:
-            return
-        self.reply(ident, result)
+                self.running.pop(ident, None)
+        if not job.cancelled:
+            self.reply(ident, result)
 
     def handle(self, request):
         method, params = request.get("method"), request.get("params", {})
@@ -379,9 +308,10 @@ class Server:
             self.reply(None, error={"code": -32600, "message": "id must be a string or a number"})
             return
         if method == "tools/call" and isinstance(params, dict):
+            job = Job()
             with self.lock:
-                self.running[ident] = {"child": None, "cancelled": False}
-            worker = threading.Thread(target=self.tool_call, args=(ident, params), daemon=True)
+                self.running[ident] = job
+            worker = threading.Thread(target=self.tool_call, args=(ident, params, job), daemon=True)
             self.workers.append(worker)
             worker.start()
             return
@@ -400,8 +330,9 @@ class Server:
 
     def close(self):
         with self.lock:
-            self.closing = True
-        self.cancel(None, everything=True)
+            jobs = list(self.running.values())
+        for job in jobs:
+            job.stop()
         for worker in self.workers:
             worker.join()
 

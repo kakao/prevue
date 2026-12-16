@@ -14,7 +14,7 @@ else:
 FRESH = 10
 HANDOFF = 600
 GRACE = 10
-KEPT = ("error", "ask", "options", "choose", "need", "missing", "nextCall", "next")
+KEPT = ("error", "ask", "options", "choose", "need", "missing", "nextCall")
 
 
 def read(record):
@@ -75,16 +75,9 @@ def answer(outcome, d, file, ok):
     return r
 
 
-def emit(response, code):
-    print(json.dumps(response, ensure_ascii=False))
-    return code
-
-
 def refuse(record, file):
     d = current(record)
-    if d is None:
-        return 0
-    return emit(answer("Preparing", d, file, False), 1)
+    return None if d is None else (answer("Preparing", d, file, False), 1)
 
 
 def start(record, log, runs, command, root, file, argv):
@@ -92,14 +85,14 @@ def start(record, log, runs, command, root, file, argv):
     for _ in range(2):
         d = current(record)
         if d is not None:
-            return emit(answer("Preparing", d, file, False), 1)
+            return answer("Preparing", d, file, False), 1
         try:
             fd = os.open(record, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
             break
         except FileExistsError:
             continue
     else:
-        return emit(answer("Preparing", read(record) or {"command": command}, file, False), 1)
+        return answer("Preparing", read(record) or {"command": command}, file, False), 1
     try:
         with open(log, "w") as out:
             runner = subprocess.Popen([sys.executable, os.path.abspath(__file__), "run", record, log, runs, command, "--", *argv],
@@ -107,11 +100,11 @@ def start(record, log, runs, command, root, file, argv):
     except OSError as error:
         os.close(fd)
         drop(record)
-        return emit({"ok": False, "error": "Couldn't start %s in the background: %s" % (command, error)}, 1)
+        return {"ok": False, "error": "Couldn't start %s in the background: %s" % (command, error)}, 1
     d = {"command": command, "started": time.time(), "pid": runner.pid, "log": log, "root": root, "file": file}
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
-    return emit(answer("Started", d, file, True), 0)
+    return answer("Started", d, file, True), 0
 
 
 def last_json(text):
@@ -147,9 +140,7 @@ def run(record, log, runs, command, argv):
     signal.signal(signal.SIGTERM, lambda *_: why.append("Stopped"))
     signal.signal(signal.SIGINT, lambda *_: why.append("Stopped"))
     t0 = time.time()
-    env = dict(os.environ, PREVUE_BACKGROUND_CHILD=record)
-    env.pop("PREVUE_ENVELOPED", None)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=sys.stdout, env=env)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=sys.stdout)
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(child.stdout.read().decode("utf-8", "replace")), daemon=True)
     reader.start()
@@ -199,7 +190,7 @@ def last_run(runs, file=""):
     if d is None or d.get("outcome") == "Done":
         return None
     r = {k: d[k] for k in ("command", "outcome", "at", "log") if k in d}
-    r.update(d.get("result") or {})
+    r.update({k: v for k, v in (d.get("result") or {}).items() if k in KEPT})
     return r
 
 
@@ -211,13 +202,10 @@ def handoff(runs, file):
     except OSError:
         recent = False
     if not isinstance(args, dict) or not recent or not os.path.isfile(args.get("classpath") or ""):
-        return []
-    words = ["--classpath", args["classpath"]]
-    if args.get("resourcesFrom"):
-        if not os.path.isfile(args["resourcesFrom"]):
-            return []
-        words += ["--resources-from", args["resourcesFrom"]]
-    return words
+        return None
+    if args.get("resourcesFrom") and not os.path.isfile(args["resourcesFrom"]):
+        return None
+    return {k: args[k] for k in ("classpath", "resourcesFrom") if args.get(k)}
 
 
 def preparing(records):
@@ -260,26 +248,5 @@ def wait(seconds, records):
     return 0
 
 
-def main(argv):
-    cmd, a = argv[0], argv[1:]
-    if cmd == "start":
-        cut = a.index("--")
-        return start(*a[:6], a[cut + 1:])
-    if cmd == "run":
-        cut = a.index("--")
-        return run(*a[:4], a[cut + 1:])
-    if cmd == "refuse":
-        return refuse(a[0], a[1] if len(a) > 1 else "")
-    if cmd == "stop":
-        root = ""
-        if a and a[0] == "--root":
-            root, a = a[1], a[2:]
-        print(json.dumps(stop(a, root)))
-        return 0
-    if cmd == "wait":
-        return wait(float(a[0]), a[1:])
-    raise SystemExit("unknown command: " + cmd)
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(run(*sys.argv[2:6], sys.argv[7:]))

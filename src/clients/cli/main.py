@@ -1,14 +1,16 @@
+import json
 import os
 from pathlib import Path
-import re
 import signal
 import sys
 
 sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
 
-from clients.cli.commands import run
-from clients.sdk.client import Client, DIST, HELP, UsageError, envelope, error, redirected, sandbox_reply
-from clients.sdk.contract import COMMANDS, LANGUAGE, Refusal, parse as parse_arguments
+from clients.cli.next_line import drawn
+from clients.sdk import commands
+from clients.sdk.contract import COMMANDS, LANGUAGE, Refusal, UsageError, parse as parse_arguments
+from launcher.locations import HELP
+from launcher.seats import working_directory
 
 
 def help_text(topic):
@@ -49,36 +51,23 @@ def without(words, flag):
     return remaining, value
 
 
-def refused(command, words, reason):
-    other = redirected(command, words)
+def refused(command, words, reason, lang=""):
+    other = commands.redirected(command, words, lang)
     if other:
         return other
     sys.stderr.write("\n".join(COMMANDS[command]["usage"]) + "\n")
-    return error(str(reason))
+    return commands.refused(command, reason, lang)
 
 
-def invoke(command, words, port_base):
-    blocked = sandbox_reply(command)
-    if blocked:
-        return blocked
-    inherited = os.environ.get("PREVUE_LANG", "")
-    os.environ["PREVUE_LANG"] = inherited if LANGUAGE.fullmatch(inherited) else ""
+def invoke(command, words):
     words, port = without(words, "--port")
-    explicit = port or os.environ.get("PREVUE_PORT", "")
     plain, lang = without(words, "--lang")
-    if lang and LANGUAGE.fullmatch(lang):
-        os.environ["PREVUE_LANG"] = lang
+    call = commands.call_of(working_directory(), os.environ, lang if LANGUAGE.fullmatch(lang) else "")
     try:
         given = parse_arguments(command, words)
     except Refusal as reason:
-        return refused(command, plain, reason)
-    plain, project = without(plain, "--project")
-    shared = ["--project", project] if project else []
-    client = Client(int(port_base), explicit or port_base, bool(explicit))
-    failure = client.resolve(command, plain + shared)
-    if failure:
-        return failure
-    return run(client, command, given, plain, shared)
+        return refused(command, plain, reason, call.lang)
+    return commands.run(command, given, call, port)
 
 
 def interrupted(_signal, _frame):
@@ -86,36 +75,27 @@ def interrupted(_signal, _frame):
 
 
 def main(args):
-    os.environ["PREVUE_DIST"] = str(DIST)
-    port_base = os.environ.get("PREVUE_PORT_BASE") or "8791"
     command = None
     try:
-        if not re.fullmatch(r"[1-9][0-9]*", port_base):
-            result = error("PREVUE_PORT_BASE takes a port number", exitCode=2)
-            print(result.text)
-            return result.code
         command, words = parse(args)
         if command is None:
             sys.stdout.write(help_text(words))
             return 0
         signal.signal(signal.SIGTERM, interrupted)
-        result = invoke(command, words, port_base)
+        answer = invoke(command, words)
     except Refusal as reason:
-        result = refused(command, [], reason)
+        answer = refused(command, [], reason)
     except UsageError:
         sys.stderr.write(help_text("index"))
         return 2
     except KeyboardInterrupt:
         return 130
-    if result.text:
-        text = result.text.rstrip("\n") + "\n"
-        if not os.environ.get("PREVUE_ENVELOPED"):
-            try:
-                text = envelope(command, result.code, text)
-            except (TypeError, AttributeError):
-                pass
-        sys.stdout.write(text)
-    return result.code
+    if answer.data is not None:
+        lead = answer.text + "\n" if answer.text else ""
+        sys.stdout.write(lead + json.dumps(drawn(answer.data), ensure_ascii=False) + "\n")
+    elif answer.text:
+        sys.stdout.write(answer.text.rstrip("\n") + "\n")
+    return answer.code
 
 
 if __name__ == "__main__":

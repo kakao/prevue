@@ -7,14 +7,10 @@ import sys
 
 from launcher import jdk_find, jdk_rule, prevue_background as bg, prevue_plan as plan
 from launcher.locations import CHECKOUT, DIST, ROOT
-from launcher.seats import Seats, key_of_status, read, repo_key, repo_root, working_directory
+from launcher.seats import Seats, key_of_status, read, repo_key, repo_root
 
 NO_GRADLEW = ("gradlew not found — Prevue reads Gradle builds only (it runs Gradle once to read the classpath). "
               "If this is a Gradle repository, give its root with --project")
-
-
-class UsageError(Exception):
-    pass
 
 
 class ResultError(Exception):
@@ -43,20 +39,6 @@ def binary(path):
     return os.access(path, os.X_OK)
 
 
-def arguments(args, valued, flags):
-    args = iter(args)
-    for value in args:
-        if value in valued:
-            try:
-                yield value, next(args)
-            except StopIteration:
-                raise UsageError from None
-        elif value in flags:
-            yield value, True
-        else:
-            yield None, value
-
-
 def toolchain(dist):
     variables = {"DIST": str(dist), "HOME": str(Path.home())}
     settings = {}
@@ -73,15 +55,16 @@ def baked(settings):
 
 
 class Runtime:
-    def __init__(self, port_base):
+    def __init__(self, call, run=subprocess.run):
+        self.call = call
         self.root = ROOT
         self.dist = DIST
         self.checkout = CHECKOUT
         self.projects = Path.home() / ".prevue/projects"
         self.setup_record = self.projects.parent / "setup-preparing.json"
         self.home = Path(os.environ.get("PREVUE_HOME") or self.projects.parent)
-        self.seats = Seats(self.root, self.home, port_base)
-        self._jdk = None
+        self.seats = Seats(self.root, self.home, call.port_base, run)
+        self._jdk = tuple(call.jdk) or None
 
     def unreachable(self, port):
         if self.seats.alive({port}):
@@ -97,15 +80,9 @@ class Runtime:
             if os.environ.get("PREVUE_JDK"):
                 self._jdk = os.environ["PREVUE_JDK"], "PREVUE_JDK"
                 return self._jdk
-            supplied = os.environ.get("PREVUE_JDK_RESOLVED", "")
-            if supplied:
-                path, _, source = supplied.partition("\t")
-                self._jdk = (path, source) if path and source else ("/Applications/Android Studio.app/Contents/jbr/Contents/Home", "error")
-            else:
-                self._jdk = jdk_find.find(*jdk_find.search_places(os.environ))
-                if not self._jdk[0]:
-                    self._jdk = ("/Applications/Android Studio.app/Contents/jbr/Contents/Home", "error")
-            os.environ["PREVUE_JDK_RESOLVED"] = "\t".join(self._jdk)
+            self._jdk = jdk_find.find(*jdk_find.search_places(os.environ))
+            if not self._jdk[0]:
+                self._jdk = ("/Applications/Android Studio.app/Contents/jbr/Contents/Home", "error")
         return self._jdk
 
     def runtime_missing(self, sdk_required=True):
@@ -121,7 +98,7 @@ class Runtime:
     def require_runtime(self, sdk_required=True):
         missing = self.runtime_missing(sdk_required)
         if missing[0] or missing[2]:
-            raise ResultError(plan.runnable(plan.runtime_missing(*missing)), 3)
+            raise ResultError(plan.runtime_missing(*missing), 3)
 
     def gradle_jdk(self, repo, module_dir):
         project = self.projects / repo_key(repo)
@@ -174,13 +151,13 @@ class Runtime:
         return "\tnone"
 
     def plan(self, file, project="", module=""):
-        repo = repo_root(project or file or working_directory())
+        repo = repo_root(project or file or self.call.cwd)
         if not repo:
             return {"ok": False, "error": NO_GRADLEW}, 2
         if not module:
             module, problem = plan.locate_module(repo, file)
             if problem:
-                return plan.runnable(problem), 2
+                return problem, 2
         module = ":" + module.lstrip(":")
         return plan.plan(repo, module, file, baked(toolchain(self.dist)),
                          self.gradle_jdk(repo, plan.module_dir(repo, module)), str(self.projects))
@@ -193,14 +170,14 @@ class Runtime:
         raw = self.seats.status(seat) if seat else ""
         alive = bool(key_of_status(raw))
         blocked = bool(seat and not alive and self.seats.unreachable({seat}))
-        viewer = plan.viewer_at(seat) if alive or blocked else ""
+        viewer = plan.viewer_at(seat, self.call.lang) if alive or blocked else ""
         dmod, dmods, _ = plan.server_status(raw if alive else "")
         project = self.projects / key
         records = [str(self.setup_record)] + ([str(self.preparing(key))] if key else [])
         runs = [self.projects.parent / "setup-runs.jsonl"] + ([project / "warmup-runs.jsonl"] if key else [])
         last = [row for path in runs if (row := bg.last_run(str(path), file))]
         return plan.doctor(out, rc, alive, viewer, file, dmod, blocked, NETWORK_BLOCKED, os.environ, dmods,
-                           plan.restart_stale(raw), *self.runtime_missing(), bg.preparing(records), last)
+                           plan.restart_stale(raw), *self.runtime_missing(), bg.preparing(records), last, self.call.mcp)
 
 
 NETWORK_BLOCKED = ("The server is alive but this shell can't reach 127.0.0.1 — the sandbox is blocking the network. "

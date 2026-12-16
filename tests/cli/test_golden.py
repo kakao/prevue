@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import Mock
 
 from cli_source import CLI
-from clients.cli.commands import show
 from clients.sdk.client import respond
+from clients.sdk.commands import show
 from clients.sdk.contract import parse
 from test_lang import CliCase
 from test_plan import P, installed_path
@@ -88,7 +88,7 @@ class ServerGolden(Golden, ServerSeat):
 
     def run_cli(self, *args):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PATH=installed_path())
-        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP", "PREVUE_DETAIL"):
+        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_DETAIL"):
             env.pop(name, None)
         p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
         return json.loads(p.stdout), p.returncode

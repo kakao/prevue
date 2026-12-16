@@ -1,49 +1,34 @@
 import json
 import os
 from pathlib import Path
-import re
 import signal
 import sys
 
 sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
-from launcher.lifecycle import Launcher, sandbox_response
-from launcher.locations import DIST
+from launcher.call import Call
+from launcher.lifecycle import NO_FREE_SEAT, Launcher
 from launcher.prevue_result import envelope
-from launcher.runtime import UsageError
-from launcher.seats import key_from_args, target_of_args
+from launcher.seats import key_of, start_paths, target_of
 
 
-def main(command, args):
-    port_base = os.environ.get("PREVUE_PORT_BASE") or "8791"
-    if not re.fullmatch(r"[1-9][0-9]*", port_base):
-        return 2
-    os.environ["PREVUE_DIST"] = str(DIST)
-    blocked = sandbox_response(command)
-    if blocked:
-        sys.stdout.write(envelope(command, 1, json.dumps(blocked, ensure_ascii=False) + "\n"))
-        return 1
-    launcher = Launcher(int(port_base))
-    port = os.environ.get("PREVUE_PORT", "")
-    remaining = []
-    it = iter(args)
-    for arg in it:
-        if arg == "--port":
-            port = next(it, "")
-        else:
-            remaining.append(arg)
-    key = ""
+def main(request):
+    command, arguments, port, key = (request[name] for name in ("command", "arguments", "port", "key"))
+    launcher = Launcher(Call(**request["call"]))
+    if command == "autostart":
+        result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port)
+        print(json.dumps({"result": result, "code": code, "port": port}, ensure_ascii=False))
+        return code
+    if command == "start":
+        port = port or os.environ.get("PREVUE_PORT", "")
     if command == "start" and not port:
-        key = key_from_args(remaining)
-        if key:
-            port = launcher.seats.choose(key, *target_of_args(remaining))
-            if not port:
-                print(json.dumps({"ok": False, "error": "No free seat — all ten seats are held by other repositories. Give one with --port"}))
-                return 3
-    try:
-        result, code = launcher.run(command, remaining, port or port_base, key)
-    except UsageError:
-        return 2
+        paths = start_paths(arguments)
+        key = key_of(paths)
+        port = launcher.seats.choose(key, *target_of(paths)) if key else str(launcher.call.port_base)
+        if not port:
+            print(json.dumps({"ok": False, "error": NO_FREE_SEAT}))
+            return 3
+    result, code = launcher.run(command, arguments, port, key)
     if result:
         text = json.dumps(result, ensure_ascii=False) if isinstance(result, dict) else result
         sys.stdout.write(envelope(command, code, text.rstrip("\n") + "\n"))
@@ -57,6 +42,6 @@ def interrupted(_signal, _frame):
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupted)
     try:
-        sys.exit(main(sys.argv[1], sys.argv[2:]))
+        sys.exit(main(json.loads(sys.argv[1])))
     except KeyboardInterrupt:
         sys.exit(130)

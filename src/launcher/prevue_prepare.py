@@ -18,13 +18,12 @@ from urllib.request import urlopen
 if not __package__:
     sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
+from launcher.call import worker_argv
 from launcher.locations import DIST, ROOT
-
-WORKER = Path(__file__).with_name("worker.py")
 
 
 def viewer_dir():
-    return Path(os.environ.get("PREVUE_DIST") or DIST) / "viewer"
+    return DIST / "viewer"
 
 # 준비 서버가 server.json 을 쓰기까지 기다리는 시한 — 판올림 직후 첫 실행은 2초를 넘긴 적이 있다. 테스트가 환경 변수로 줄인다.
 SERVER_WAIT = float(os.environ.get("PREVUE_PREPARATION_WAIT") or 10)
@@ -50,9 +49,8 @@ def failure(directory, error):
     return update_state(directory, phase="failure", error=error, errorKey=key, finished=time.time())
 
 
-# 뷰어 언어(D-110) — bin/prevue 가 --lang 을 PREVUE_LANG 으로 넘긴다. 준비 화면과 넘겨받는 뷰어 주소에 싣는다.
-def language():
-    return {"lang": os.environ["PREVUE_LANG"]} if os.environ.get("PREVUE_LANG") else {}
+def language(lang):
+    return {"lang": lang} if lang else {}
 
 
 def read_state(directory):
@@ -82,7 +80,7 @@ def handoff(state):
     query = {key: state[key] for key in ("file", "started", "id")}
     if state.get("status"):
         query["preparationStatus"] = state["status"]
-    return base + "?" + urlencode(dict(query, prepare="1", **language()))
+    return base + "?" + urlencode(dict(query, prepare="1", **language(state.get("lang"))))
 
 
 def serve(directory):
@@ -160,23 +158,9 @@ def process_alive(pid):
         return False
 
 
-def argument(args, name, default=""):
-    return args[args.index(name) + 1] if name in args else default
-
-
-def target_file(mode, args):
-    if mode == "start":
-        file = argument(args, "--show").split("#")[0]
-        return str(Path(file).resolve()) if file and Path(file).exists() else file
-    options = {"--variant", "--module", "--project", "--resources-from", "--out", "--port"}
-    remaining = iter(args)
-    file = ""
-    for arg in remaining:
-        if arg in options:
-            next(remaining, None)
-        elif not arg.startswith("-"):
-            file = arg
-    return str(Path(file).resolve()) if file else ""
+def target_file(mode, given):
+    file = given.get("show", "").split("#")[0] if mode == "start" else given.get("file", "")
+    return str(Path(file).resolve()) if file and (mode == "warmup" or Path(file).exists()) else file
 
 
 def open_browser(url, disabled):
@@ -250,23 +234,18 @@ def reattached(viewer, wait=8):
     return False
 
 
-def start_args(result, file):
-    args = ["start", "--classpath", result["classpath"]]
-    if result.get("resourcesClasspath"):
-        args += ["--resources-from", result["resourcesClasspath"]]
-    if file:
-        args += ["--show", file]
-    return args
+def start_arguments(result, file):
+    return {"classpath": result["classpath"], "resourcesFrom": result.get("resourcesClasspath"), "show": file, "noOpen": True}
 
 
-def run(mode, port, args):
+def run(mode, port, given, call):
     home = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue")))
     parent = home / "preparations"
     parent.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="request-", dir=parent))
-    file = target_file(mode, args)
+    file = target_file(mode, given)
     state = {"id": uuid.uuid4().hex, "started": round(time.time() * 1000), "file": file,
-             "phase": "project" if mode == "warmup" else "environment", "owner": os.getpid(), "root": str(ROOT)}
+             "phase": "project" if mode == "warmup" else "environment", "owner": os.getpid(), "root": str(ROOT), "lang": call.lang}
     (directory / "state.json").write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
     log = home / "servers" / ("preparation-server-%s.log" % port)
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -302,30 +281,30 @@ def run(mode, port, args):
                 raise RuntimeError("The preparation screen server didn't respond within %g seconds. Run `prevue show` to try again." % SERVER_WAIT)
             time.sleep(.02)
         info = json.loads((directory / "server.json").read_text())
-        url = "http://127.0.0.1:%d/?%s" % (info["port"], urlencode(dict(id=state["id"], **language())))
-        no_open = "--no-open" in args or os.environ.get("NO_OPEN") == "1"
+        url = "http://127.0.0.1:%d/?%s" % (info["port"], urlencode(dict(id=state["id"], **language(call.lang))))
+        no_open = bool(given.get("noOpen")) or os.environ.get("NO_OPEN") == "1"
         reattach = reattaching(mode, port)
         opened = reattach or open_browser(url, no_open)
         print("prevue: " + ("the open viewer reattaches to the new server" if reattach else "preparation screen " + url), file=sys.stderr, flush=True)
-        env = dict(os.environ, PREVUE_PREPARATION=str(directory))
+        inner = call._replace(preparation=str(directory))
 
-        def invoke(arguments):
+        def invoke(command, arguments, seat=""):
             nonlocal child
             if interrupted:
                 raise InterruptedError(say("prep.stopped"))
-            child = subprocess.Popen([sys.executable, str(WORKER), *arguments], env=env, stdout=subprocess.PIPE,
+            child = subprocess.Popen(worker_argv(inner, command, arguments, seat), stdout=subprocess.PIPE,
                                      text=True, start_new_session=True)
             output, _ = child.communicate()
             if interrupted:
                 raise InterruptedError(say("prep.stopped"))
             return result_of(output), child.returncode
 
-        arguments = [arg for arg in args if arg not in ("--show", "--no-open")] if mode == "warmup" else args
-        result, code = invoke([mode, *arguments, *( ["--port", port] if mode == "start" else [])])
+        arguments = {name: value for name, value in given.items() if name not in ("show", "noOpen")} if mode == "warmup" else given
+        result, code = invoke(mode, arguments, port if mode == "start" else "")
         if mode == "warmup" and code == 0 and result.get("ok"):
             update_state(directory, phase="environment")
             warmup = result
-            result, code = invoke(start_args(warmup, file) + ["--no-open"])
+            result, code = invoke("start", start_arguments(warmup, file))
             reattaching("start", port)
             result["preparation"] = {key: warmup[key] for key in ("classpath", "module", "variant", "gradle") if key in warmup}
         code = code or (1 if result.get("ok") is False else 0)
@@ -344,26 +323,17 @@ def run(mode, port, args):
             result["reattached"] = True
         else:
             result["preparationViewer"] = url
-        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
-        return code
+        return result, code
     except (OSError, RuntimeError, ValueError) as error:
         failure(directory, str(error))
         if server.poll() is not None:
             shutil.rmtree(directory, ignore_errors=True)
-        print(json.dumps(dict({"ok": False, "error": str(error), "viewer": url, "opened": opened}, **({"log": str(log)} if server_failed else {})), ensure_ascii=False))
-        return 130 if interrupted else 1
+        failed = dict({"ok": False, "error": str(error), "viewer": url, "opened": opened}, **({"log": str(log)} if server_failed else {}))
+        return failed, 130 if interrupted else 1
     finally:
         signal.signal(signal.SIGTERM, previous_term)
         signal.signal(signal.SIGINT, previous_int)
 
 
 if __name__ == "__main__":
-    command = sys.argv[1]
-    if command == "serve":
-        serve(sys.argv[2])
-    elif command == "stage":
-        update_state(sys.argv[2], phase="environment", server=sys.argv[3])
-    elif command == "run":
-        sys.exit(run(sys.argv[2], sys.argv[3], sys.argv[4:]))
-    elif command == "stop":
-        stop_servers()
+    serve(sys.argv[2])

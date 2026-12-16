@@ -17,6 +17,7 @@ from unittest.mock import patch
 from cli_source import copy_client
 from launcher import prevue_plan as P  # noqa: E402
 from launcher import prevue_background as B  # noqa: E402
+from launcher.call import Call, worker_argv  # noqa: E402
 from clients.mcp import prevue_mcp as M  # noqa: E402
 from test_plan import Repo, fake_jdk, fake_sdk  # noqa: E402
 from test_warmup import FAKE  # noqa: E402
@@ -36,11 +37,21 @@ class WorkerOutcomes(unittest.TestCase):
 
         reply = {"ok": False, "nextCall": {"tool": "warmup", "choose": "variant"}}
         output = StringIO()
-        with patch.object(worker.Launcher, "run", return_value=(reply, 2)), \
-                patch.object(worker, "sandbox_response", return_value=None), patch.dict(os.environ), redirect_stdout(output):
-            self.assertEqual(worker.main("warmup", []), 2)
+        request = json.loads(worker_argv(Call("/"), "warmup", {})[-1])
+        with patch.object(worker.Launcher, "run", return_value=(reply, 2)), redirect_stdout(output):
+            self.assertEqual(worker.main(request), 2)
         result = B.last_json(output.getvalue())
         self.assertEqual((result["outcome"], result["exitCode"]), ("NeedsChoice", 2))
+
+
+    def test_a_start_without_a_seat_takes_the_port_of_the_environment(self):
+        from launcher import worker
+
+        request = json.loads(worker_argv(Call("/"), "start", {"classpath": "/d.json"})[-1])
+        with patch.object(worker.Launcher, "run", return_value=({"ok": True}, 0)) as ran, redirect_stdout(StringIO()), \
+                patch.dict(os.environ, PREVUE_PORT="18999"):
+            worker.main(request)
+        ran.assert_called_once_with("start", {"classpath": "/d.json"}, "18999", "")
 
 
 class Background(unittest.TestCase):
@@ -138,7 +149,7 @@ class Background(unittest.TestCase):
         line = self.finished()
         self.assertEqual((line["background"], line["command"], line["outcome"], line["exitCode"]), (True, "warmup", "Done", 0))
         self.assertTrue(os.path.isfile(line["start"]["classpath"]))
-        self.assertEqual(B.handoff(self.runs, self.file), ["--classpath", line["start"]["classpath"], "--resources-from", line["start"]["resourcesFrom"]])
+        self.assertEqual(B.handoff(self.runs, self.file), {key: line["start"][key] for key in ("classpath", "resourcesFrom")})
         code, out, _ = self.prevue("doctor", self.file)
         self.assertEqual((out["missing"], out["nextCall"]["tool"]), (["server"], "show"), out)
         self.assertNotIn("lastRun", out)
@@ -219,8 +230,8 @@ class Background(unittest.TestCase):
         open(dump, "w").close()
         with open(self.runs, "w") as f:
             f.write(json.dumps({"background": True, "command": "warmup", "outcome": "Done", "file": other, "start": {"classpath": dump}}) + "\n")
-        self.assertEqual(B.handoff(self.runs, self.file), [])
-        self.assertEqual(B.handoff(self.runs, other), ["--classpath", dump])
+        self.assertIsNone(B.handoff(self.runs, self.file))
+        self.assertEqual(B.handoff(self.runs, other), {"classpath": dump})
         with open(self.runs, "a") as f:
             f.write(json.dumps({"background": True, "command": "warmup", "outcome": "NeedsChoice", "file": other}) + "\n")
         self.assertIsNone(B.last_run(self.runs, self.file))

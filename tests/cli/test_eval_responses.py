@@ -1,13 +1,16 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
+import sys
 
-from cli_source import copy_client
+from cli_source import copy_client, drawn_call
+from clients.sdk.commands import addressed
 from test_plan import Case, P
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import skill_eval_common  # noqa: E402
 
 
 class EvalResponses(Case):
@@ -16,13 +19,13 @@ class EvalResponses(Case):
         self.plugin = Path(self.tmp.name) / "plugin"
         copy_client(self.plugin)
         self.cli = self.plugin / "bin/prevue"
-        shutil.copy(ROOT / "tests/evals/prevue", self.cli)
+        skill_eval_common.install_fake(str(self.plugin))
 
     def invoke(self, scenario, command, file, *args):
         result = subprocess.run(
             [str(self.cli), command, file, *args], capture_output=True, text=True,
             cwd=self.tmp.name,
-            env=dict(os.environ, EVAL_PREVUE_SCENARIO=scenario, EVAL_PREVUE_PERMITTED="1", TMPDIR=self.tmp.name),
+            env=dict(os.environ, PATH=str(self.cli.parent) + os.pathsep + os.environ["PATH"], EVAL_PREVUE_SCENARIO=scenario, EVAL_PREVUE_PERMITTED="1", TMPDIR=self.tmp.name),
         )
         return json.loads(result.stdout), result.returncode
 
@@ -45,12 +48,16 @@ class EvalResponses(Case):
                     repo.apk(":wear", "debug")
                 response, _ = P.doctor(*repo.plan(module, file, toolchain=scenario != "first-install"),
                                        False, "", file, "", False, "", os.environ)
+                for slot in (response[key] for key in ("nextCall", "thenCall") if key in response):
+                    addressed(slot, response["repo"], "")
                 for command in ("show", "doctor", "wait"):
                     expected = response
                     actual, code = self.invoke(scenario, command, file)
                     self.assertEqual(code, 3)
-                    for key in ("ask", "next", "then", "options", "nextCall", "thenCall"):
+                    for key in ("ask", "options", "nextCall", "thenCall"):
                         self.assertEqual(actual.get(key), expected.get(key), (scenario, command, key))
+                    for key in ("next", "then"):
+                        self.assertEqual(actual.get(key), drawn_call(expected, key) if key + "Call" in expected else None, (scenario, command, key))
                     self.assertEqual(actual["exitCode"], 3)
                     self.assertEqual(actual.get("outcome"),
                                      None if command == "doctor" else "NeedsChoice" if choosing else "NeedsApproval")
@@ -94,3 +101,26 @@ class EvalResponses(Case):
         self.assertTrue(response["next"].startswith("prevue start "))
         self.assertNotIn("preparationViewer", response)
         self.assertNotIn("cards", response)
+
+    def test_the_shell_and_the_tools_leave_the_same_call_record(self):
+        repo = Path(self.tmp.name) / "repo"
+        repo.mkdir()
+        (repo / "settings.gradle.kts").touch()
+        file = str(repo / "Screen.kt")
+        Path(file).touch()
+        calls = ((["wait", file], "wait", {"files": [file]}),
+                 (["card", "3", "--force", "--project", str(repo)], "card", {"index": 3, "force": True, "project": str(repo)}),
+                 (["previews", "--of", "Badge", "--project", str(repo)], "previews", {"of": "Badge", "project": str(repo)}),
+                 (["warmup", file, "--background", "--lang", "ko"], "warmup", {"file": file, "lang": "ko"}))
+        env = dict(os.environ, EVAL_PREVUE_SCENARIO="ready", EVAL_PREVUE_PERMITTED="1", TMPDIR=self.tmp.name)
+        records = {}
+        for side in ("shell", "tools"):
+            env["EVAL_PREVUE_LOG"] = str(Path(self.tmp.name) / (side + ".log"))
+            for words, name, arguments in calls:
+                request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}) + "\n"
+                argv = [str(self.cli), *words] if side == "shell" else ["sh", str(self.cli.with_name("prevue-mcp"))]
+                done = subprocess.run(argv, input=None if side == "shell" else request, capture_output=True, text=True, cwd=repo, env=env)
+                self.assertEqual(done.returncode, 0, done.stderr)
+            records[side] = Path(env["EVAL_PREVUE_LOG"]).read_text().splitlines()
+        self.assertEqual(records["shell"], records["tools"])
+        self.assertEqual(records["tools"], ["wait %s --timeout 50" % file, "card 3 --force", "previews --of Badge", "warmup %s --background" % file])

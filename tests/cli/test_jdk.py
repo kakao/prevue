@@ -8,8 +8,8 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from cli_source import CLI, SRC
-from test_plan import Case, fake_jdk, fake_sdk
+from cli_source import CLI
+from test_plan import Case, P, fake_jdk, fake_sdk
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
 
@@ -88,7 +88,7 @@ class SetupJdk(JdkCase):
         os.chmod(java, 0o755)
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=old,
                    JAVA_HOME=old, ANDROID_HOME=self.sdk)
-        for k in ("PREVUE_JDK_RESOLVED", "PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
+        for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
         p = subprocess.run([str(CLI), "setup", "--offline"], capture_output=True, text=True,
                            cwd=self.tmp.name, env=env, timeout=60)
@@ -125,9 +125,7 @@ class FoundJdk(JdkCase):
         self.assertNotIn("jdk", out["missing"], out)
 
     def test_start_도_다_찾아봤다고_말한다(self):
-        p = subprocess.run(["python3", str(SRC / "launcher/prevue_plan.py"), "runtime-missing", "/nowhere", "", "", "none"],
-                           capture_output=True, text=True)
-        out = json.loads(p.stdout)
+        out = P.runtime_missing("/nowhere", jdkfrom="none")
         self.assertEqual((out["missing"], out["jdkSearched"]), (["jdk"], True), out)
         self.assertIn("brew install openjdk@25", out["tell"])
 

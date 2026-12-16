@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from cli_source import SRC as _SRC
+from launcher.call import Call
 from launcher.lifecycle import Launcher
 
 AOT_TAIL = """Temporary AOTConfiguration recorded: /h/aot/1.aot.tmp.config
@@ -22,7 +23,7 @@ class LogWhy(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.launcher = Launcher(8791)
+        self.launcher = Launcher(Call("/"))
         self.launcher.seats.directory = Path(self.tmp.name)
         self.log = self.launcher.log_path("1")
         self.pid = Path(self.tmp.name) / "server-1.pid"

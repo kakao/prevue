@@ -3,8 +3,7 @@ import os
 import re
 
 from launcher.locations import CONTRACT
-from launcher.runtime import UsageError
-from launcher.seats import absolute
+from launcher.seats import absolute, working_directory
 
 TABLE = json.loads(CONTRACT.read_text(encoding="utf-8"))
 SHARED = TABLE["shared"]
@@ -17,12 +16,28 @@ PARAM_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 GLOBAL_WORDS = ("-h", "--help", "--port", *(arg["flag"] for arg in SHARED))
 
 
+LOCATORS = ("path", "target", "files")
+
+
+class UsageError(Exception):
+    pass
+
+
 class Refusal(UsageError):
     pass
 
 
 def all_args(spec):
     return spec["args"] + [arg for arg in SHARED if spec["takesProject"] or arg["name"] != "project"]
+
+
+def paths_of(name, given):
+    found = []
+    for arg in COMMANDS[name]["args"]:
+        value = given.get(arg["name"])
+        if arg["kind"] in LOCATORS and value:
+            found += value if isinstance(value, list) else [value]
+    return found + ([given["project"]] if given.get("project") else [])
 
 
 def label(arg):
@@ -51,10 +66,11 @@ def from_word(arg, text):
     name, kind = label(arg), arg["kind"]
     if kind in ("path", "output", "files"):
         plain(arg, text, name)
-        return text if text.startswith("/") else os.path.normpath(absolute(text, existing=False) or "/" + os.path.basename(text))
+        return text if text.startswith("/") else os.path.normpath(absolute(text, existing=False) or os.path.join(working_directory(), text))
     if kind == "target":
         plain(arg, text, name)
-        return (absolute(text, existing=False) or text) if not text.startswith("/") and os.path.exists(text) else text
+        place, mark, index = (text, "", "") if os.path.exists(text) else text.partition("#")
+        return (absolute(place, existing=False) or place) + mark + index if place and not text.startswith("/") and os.path.exists(place) else text
     if kind == "pairs":
         key, separator, value = text.partition("=")
         if not separator or not PARAM_KEY.fullmatch(key):

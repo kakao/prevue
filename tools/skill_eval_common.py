@@ -2,20 +2,42 @@
 
 import json
 import os
+import re
+import shutil
+import struct
 import subprocess
 import sys
-import re
-import struct
+import tempfile
 import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-def bake_source_client(source, output):
-    bake = os.path.join(source, "tools/bake-client.py")
-    if not os.path.isfile(bake):
-        return False
-    subprocess.run([sys.executable, bake, output], check=True)
-    return True
+def install_fake(plugin):
+    sdk = os.path.join(plugin, "cli", "clients", "sdk")
+    os.replace(os.path.join(sdk, "commands.py"), os.path.join(sdk, "real_commands.py"))
+    shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(sdk, "commands.py"))
+
+
+def bake_eval_client(source, output, manifest):
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools/bake-client.py"), output], check=True)
+    install_fake(output)
+    if os.path.realpath(source) == os.path.realpath(ROOT):
+        return
+    for folder in (os.path.join(output, "skills"), os.path.join(output, "cli", "help")):
+        shutil.rmtree(folder)
+    product = os.path.join(source, "plugin") if os.path.isdir(os.path.join(source, "plugin")) else source
+    with tempfile.TemporaryDirectory() as scratch:
+        if os.path.isfile(os.path.join(source, "tools/bake-client.py")):
+            subprocess.run([sys.executable, os.path.join(source, "tools/bake-client.py"), scratch], check=True)
+            product = scratch
+        with open(manifest, encoding="utf-8") as f:
+            skills = json.load(f)["skills"]
+        for folder in skills if isinstance(skills, list) else [skills]:
+            folder = os.path.normpath(folder)
+            shutil.copytree(os.path.join(product, folder), os.path.join(output, folder))
+        helps = os.path.join(product, "cli", "help")
+        shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(output, "cli", "help"))
+
 
 CASES = os.path.join(ROOT, "tests", "evals", "cases")
 

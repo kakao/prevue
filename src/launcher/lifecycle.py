@@ -1,5 +1,3 @@
-from contextlib import redirect_stdout
-from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -12,31 +10,43 @@ import tempfile
 import time
 
 from launcher import prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
+from launcher.call import worker_argv
 from launcher.process import archive_log, cache_args, checksum, mtime
-from launcher.runtime import ResultError, Runtime, UsageError, baked, blocked_at, err, fail, toolchain
-from launcher.seats import absolute, key_of_status, object_of, read, repo_key, repo_root, request, target_of_args
+from launcher.runtime import ResultError, Runtime, baked, blocked_at, err, fail, toolchain
+from launcher.seats import absolute, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
 from launcher.warmup import Warmup
 
-WORKER = Path(__file__).with_name("worker.py")
+NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Give one with --port"
 FAILURE = re.compile(r"^\[prevue [0-9:]+\] (서버 실패|서버 시작·실행 실패|포트를 열지 못했다)")
 JVM_NOISE = re.compile(r"^(Temporary AOTConfiguration|Launching child process|Picked up JAVA_TOOL_OPTIONS|"
                        r"Reading AOTConfiguration|AOTCache creation|Removed temporary AOT|\[[0-9.]*s\]\[[a-z]* *\] *\[(aot|cds))")
 
 
-def post(port, path, data):
-    return request(port, path, 120, json.dumps(data, ensure_ascii=False))
+SERVER_FLAGS = (("classpath", "--classpath"), ("resourcesFrom", "--resources-from"), ("show", "--show"), ("watch", "--watch"),
+                ("noWatch", "--no-watch"), ("idle", "--idle"))
 
 
-def wait_view(raw, viewer="", shown=None):
+def server_flags(given):
+    flags = []
+    for name, flag in SERVER_FLAGS:
+        value = given.get(name)
+        if value is True:
+            flags.append(flag)
+        elif value:
+            flags += [word for item in (value if isinstance(value, list) else [value]) for word in (flag, item)]
+    return flags
+
+
+def wait_view(raw, viewer="", shown=None, detail=False):
     data = object_of(raw)
     if not data:
         return raw, 0
     incomplete = data.get("complete") is False and not isinstance(data.get("cards"), list)
-    return plan.agent_view(data, viewer, shown, os.environ.get("PREVUE_DETAIL") == "1"), int(incomplete)
+    return plan.agent_view(data, viewer, shown, detail), int(incomplete)
 
 
 def open_viewer(url, disabled=False):
-    if disabled or os.environ.get("PREVUE_PREPARATION") or os.environ.get("CODEX_SANDBOX") == "seatbelt":
+    if disabled or os.environ.get("CODEX_SANDBOX") == "seatbelt":
         return False
     opener = shutil.which("open") or shutil.which("xdg-open")
     if opener:
@@ -66,38 +76,29 @@ def sandbox_response(command):
 
 
 class Launcher(Runtime):
-    def run(self, command, args, port, key=""):
+    def run(self, command, given, port, key=""):
+        commands = {"doctor": self.doctor_command, "setup": self.setup, "paths": self.paths,
+                    "warmup": lambda given: self.warmup(given, port), "log": lambda given: self.log(given, port),
+                    "start": lambda given: self.start(given, port, key), "stop": lambda given: self.stop(given, port, key)}
         try:
-            if command == "doctor":
-                return self.doctor_command(args)
-            if command == "setup":
-                return self.setup(args)
-            if command == "warmup":
-                return self.warmup(args, port)
-            if command == "start":
-                return self.start(args, port, key)
-            if command == "stop":
-                return self.stop(args, port, key)
-            if command == "paths":
-                return self.paths(), 0
-            if command == "log":
-                return self.log(args, port)
-            raise UsageError
+            return commands[command](given)
         except ResultError as error:
             return error.response, error.code
 
-    def doctor_command(self, args):
-        file = ""
-        for arg in args:
-            if arg.startswith("-"):
-                raise UsageError
-            file = absolute(arg)
-            if file is None:
-                fail(f"No such file: {arg}")
-        if not file:
-            fail("A file is needed to decide the module — prevue doctor <file>")
-        result, code = self.doctor(file)
-        return plan.runnable(result), code
+    def post(self, port, path, data):
+        return self.seats.request(port, path, 120, json.dumps(data, ensure_ascii=False))
+
+    def viewer(self, port):
+        return plan.viewer_at(port, self.call.lang)
+
+    def open_viewer(self, url, disabled):
+        return open_viewer(url, disabled or bool(self.call.preparation))
+
+    def doctor_command(self, given):
+        file = absolute(given["file"])
+        if file is None:
+            fail(f"No such file: {given['file']}")
+        return self.doctor(file)
 
     def start_for(self, file, timeout, explicit_port=""):
         out, _ = self.doctor(file)
@@ -107,44 +108,38 @@ class Launcher(Runtime):
         if "preparing" in missing and missing <= {"preparing", "server"}:
             bg.wait(timeout, [str(self.setup_record), str(record)])
             out, _ = self.doctor(file)
-        args = plan.autostart(out, str(record.with_name("warmup-runs.jsonl")), file)
-        if args:
-            args += ["--show", file]
+        arguments = plan.autostart(out, str(record.with_name("warmup-runs.jsonl")), file)
+        if arguments:
+            arguments = dict(arguments, show=file)
             key = repo_key(root)
-            port = explicit_port or self.seats.choose(key, *target_of_args(args))
+            port = explicit_port or self.seats.choose(key, *target_of(start_paths(arguments)))
             if not port:
-                return {"ok": False, "error": "No free seat — all ten seats are held by other repositories. Give one with --port"}, 3, None
-            result, code = self.run("start", args, port, key)
+                return {"ok": False, "error": NO_FREE_SEAT}, 3, None
+            result, code = self.run("start", arguments, port, key)
             return result, code, port
         if out.get("missing") == ["server"]:
-            out = {k: out[k] for k in ("ok", "missing", "next", "nextCall", "viewer") if k in out}
+            out = {k: out[k] for k in ("ok", "missing", "nextCall", "viewer") if k in out}
         if "preparing" in (out.get("missing") or []) and set(out["missing"]) <= {"preparing", "server"}:
             out["outcome"] = "Preparing"
-        return plan.runnable(out), 3, None
+        return out, 3, None
 
-    def background(self, command, record, log, runs, file, args, enabled):
-        if os.environ.get("PREVUE_BACKGROUND_CHILD") == str(record):
+    def background(self, command, record, log, runs, file, given, enabled):
+        if self.call.background == str(record):
             return None
-        captured = StringIO()
-        with redirect_stdout(captured):
-            if enabled:
-                code = bg.start(str(record), str(log), str(runs), command, str(self.root), file,
-                                [sys.executable, str(WORKER), command, *args])
-            else:
-                code = bg.refuse(str(record), file)
-        if captured.getvalue():
-            return plan.runnable(object_of(captured.getvalue())), code
-        return None
+        if not enabled:
+            return bg.refuse(str(record), file)
+        child = self.call._replace(background=str(record), jdk=self.jdk())
+        return bg.start(str(record), str(log), str(runs), command, str(self.root), file, worker_argv(child, command, given))
 
-    def setup(self, args):
-        offline = "--offline" in args
+    def setup(self, given):
+        offline = bool(given.get("offline"))
         opts = ["--offline"] if offline else []
         had = baked(toolchain(self.dist))
         self.require_runtime(False)
         java, _ = self.jdk()
         env = dict(os.environ, JAVA_HOME=java)
         started = self.background("setup", self.setup_record, self.setup_record.with_name("setup-background.log"),
-                                  self.setup_record.with_name("setup-runs.jsonl"), "", opts, "--background" in args)
+                                  self.setup_record.with_name("setup-runs.jsonl"), "", {"offline": offline}, given.get("background"))
         if started:
             return started
         if self.checkout:
@@ -163,35 +158,32 @@ class Launcher(Runtime):
         if offline:
             err(result.stdout.rstrip("\n"))
             if result.returncode and "available for offline mode" in result.stdout:
-                return plan.runnable({"ok": False, "missing": ["toolchain"],
-                                      "error": "Cannot build from the downloaded components — they need to be downloaded again",
-                                      "nextCall": plan.call("setup", background=True)}), 1
+                return {"ok": False, "missing": ["toolchain"],
+                        "error": "Cannot build from the downloaded components — they need to be downloaded again",
+                        "nextCall": plan.call("setup")}, 1
         if result.returncode:
             fail("The toolchain download failed — the cause is in the Gradle output above", 1)
         if not baked(toolchain(self.dist)):
             fail(f"The build finished but {self.dist / 'server/prevue-env'} or the toolchain it points to is missing", 1)
         return {"ok": True, "toolchain": True, "alreadyHad": had}, 0
 
-    def preparation(self, command, port, args):
-        captured = StringIO()
-        with redirect_stdout(captured):
-            code = prep.run(command, port, args)
-        return captured.getvalue().rstrip("\n"), code
+    def preparation(self, command, port, given):
+        return prep.run(command, port, given, self.call._replace(jdk=self._jdk or ()))
 
-    def warmup(self, args, port):
-        background = "--background" in args
-        if "--show" in args and not background and not os.environ.get("PREVUE_PREPARATION"):
-            return self.preparation("warmup", port, args)
-        warmup = Warmup(self, args)
-        started = self.background("warmup", warmup.record, warmup.record.with_name("warmup-background.log"),
-                                  warmup.runs, warmup.file, [a for a in args if a not in ("--show", "--background")], background)
+    def warmup(self, given, port):
+        background = given.get("background")
+        if given.get("show") and not background and not self.call.preparation:
+            return self.preparation("warmup", port, given)
+        warmup = Warmup(self, given)
+        started = self.background("warmup", warmup.record, warmup.record.with_name("warmup-background.log"), warmup.runs, warmup.file,
+                                  {name: value for name, value in given.items() if name not in ("show", "background")}, background)
         return started or warmup.run()
 
     def log_path(self, port):
         return self.seats.directory / f"server-{port}.log"
 
-    def log(self, args, port):
-        result = subprocess.run(["tail", "-n", (args or ["40"])[0], str(self.log_path(port))],
+    def log(self, given, port):
+        result = subprocess.run(["tail", "-n", str(given.get("lines", 40)), str(self.log_path(port))],
                                 stdout=subprocess.PIPE, text=True)
         return result.stdout.rstrip("\n"), result.returncode
 
@@ -245,22 +237,22 @@ class Launcher(Runtime):
             marker.write_text(f"{int(time.time())}\n")
         else:
             marker.unlink(missing_ok=True)
-        post(port, "/shutdown", {"restart": True})
+        self.post(port, "/shutdown", {"restart": True})
 
-    def stop(self, args, port, key):
-        mode = args[0] if args else ""
-        multi = mode in ("--all", "--mine")
+    def stop(self, given, port, key):
+        mine = bool(given.get("mine"))
+        multi = mine or bool(given.get("all"))
         if multi:
             prep.stop_servers()
             records = [str(p) for p in self.projects.glob("*/preparing.json")]
-            if mode == "--all":
+            if not mine:
                 records.insert(0, str(self.setup_record))
-            stopped = bg.stop(records, str(self.root) if mode == "--mine" else "")
+            stopped = bg.stop(records, str(self.root) if mine else "")
             rows = self.seats.live()
-            if mode == "--mine":
+            if mine:
                 lines = [f"{p}\t{self.seats.status(p)}" for p, _, _ in rows]
-                mine = {line.split("\t", 1)[0] for line in plan.own(lines, str(self.root), True)}
-                rows = [row for row in rows if row[0] in mine]
+                own = {line.split("\t", 1)[0] for line in plan.own(lines, str(self.root), True)}
+                rows = [row for row in rows if row[0] in own]
             targets = [(p, {"port": int(p), "repo": repo}) for p, _, repo in rows]
         else:
             stopped = bg.stop([str(self.preparing(key))]) if key else []
@@ -268,7 +260,7 @@ class Launcher(Runtime):
             if not ports and not stopped:
                 ports = [port]
             targets = [(p, int(p)) for p in ports]
-        sent = [(p, value, post(p, "/shutdown", {})[1:]) for p, value in targets]
+        sent = [(p, value, self.post(p, "/shutdown", {})[1:]) for p, value in targets]
         done, failed = [], []
         for p, value, (status, transport) in sent:
             force = not transport and status not in ("200",)
@@ -325,7 +317,7 @@ class Launcher(Runtime):
             out = dict(state["last"])
         else:
             return None
-        out["viewer"] = plan.viewer_at(port)
+        out["viewer"] = self.viewer(port)
         if not opened:
             out["opened"] = False
         return out
@@ -342,7 +334,7 @@ class Launcher(Runtime):
         pid = self.pid(port)
         return pid is not None and not self.failures(port) and pid_alive(pid)
 
-    def begin(self, args, settings, port):
+    def begin(self, given, settings, port):
         directory = self.seats.directory
         directory.mkdir(parents=True, exist_ok=True)
         self.seats.alive(clean=True)
@@ -357,7 +349,7 @@ class Launcher(Runtime):
         aot, cache, lock = cache_args(java, [*jvm, cp], self.home / "aot")
         run = [str(Path(java) / "bin/java"), *jvm, *aot, "-cp", cp, "prevue.server.MainKt",
                "--layoutlib", settings["PREVUE_LAYOUTLIB"], "--compiler", settings["PREVUE_COMPILER"],
-               "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *args, "--port", port, "--root", str(self.root)]
+               "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *server_flags(given), "--port", port, "--root", str(self.root)]
         pid_file = directory / f"server-{port}.pid"
         env = dict(os.environ, PREVUE_PID_FILE=str(pid_file))
         log = self.log_path(port)
@@ -389,54 +381,47 @@ class Launcher(Runtime):
             why = self.reason(port)
             fail("The server didn't start" + (f" — {why}" if why else ""), 3, log=str(log))
 
-    def start(self, args, port, key):
-        if not os.environ.get("PREVUE_PREPARATION") and not key_of_status(self.seats.status(port)):
+    def start(self, given, port, key):
+        if not self.call.preparation and not key_of_status(self.seats.status(port)):
             if not self.seats.unreachable({port}):
                 self.require_runtime()
-                return self.preparation("start", port, args)
+                return self.preparation("start", port, given)
         settings = toolchain(self.dist)
         if not baked(settings):
-            return plan.runnable({"ok": False, "missing": ["toolchain"], "error": "No toolchain — prevue setup",
-                                  "nextCall": plan.call("setup", background=True)}), 3
+            return {"ok": False, "missing": ["toolchain"], "error": "No toolchain — prevue setup", "nextCall": plan.call("setup")}, 3
         if self.checkout and read(self.root / "VERSION") != read(self.dist / "VERSION"):
             shutil.copyfile(self.root / "VERSION", self.dist / "VERSION")
-        try:
-            cp = args[args.index("--classpath") + 1] if "--classpath" in args else ""
-            show = args[args.index("--show") + 1] if "--show" in args else ""
-        except IndexError:
-            raise UsageError from None
-        value = object_of(read(Path(cp))) if cp else {}
+        show = given.get("show", "")
+        value = object_of(read(Path(given["classpath"])))
         module, variant = value.get("project", ""), value.get("variant", "")
         state = self.seats.status(port)
         current, _, _ = plan.server_status(state)
-        disabled = "--no-open" in args or os.environ.get("NO_OPEN") == "1"
+        disabled = bool(given.get("noOpen")) or os.environ.get("NO_OPEN") == "1"
         if key_of_status(state):
             if module and current and not plan.hosts(state, module, variant):
                 fail(f"That seat ({port}) has another app's server drawing {current} — drop --port to start in a free seat", 3)
             self.seats.mark_recent(key, port)
-            viewer = plan.viewer_at(port)
+            viewer = self.viewer(port)
             if show:
                 target, _, index = show.partition("#")
-                if not target.startswith("/") and os.path.exists(target):
-                    target = absolute(target)
                 payload = '{"target":%s,"index":%s,"params":{},"by":%s}' % (
-                    json.dumps(target), index or "null", json.dumps(os.environ.get("PREVUE_BY") or "cli"))
-                raw, status, rc = request(port, "/show", 120, payload)
+                    json.dumps(target), index or "null", json.dumps(self.call.by))
+                raw, status, rc = self.seats.request(port, "/show", 120, payload)
                 if rc:
-                    open_viewer(viewer, disabled)
+                    self.open_viewer(viewer, disabled)
                     return self.unreachable(port), 3
                 code = int(status != "200")
                 if object_of(raw).get("board"):
-                    raw, status, rc = post(port, "/wait", {"files": [target], "timeout": 30})
+                    raw, status, rc = self.post(port, "/wait", {"files": [target], "timeout": 30})
                     if rc:
-                        open_viewer(viewer, disabled)
+                        self.open_viewer(viewer, disabled)
                         return self.unreachable(port), 3
-                    raw, rendered = wait_view(raw, viewer)
+                    raw, rendered = wait_view(raw, viewer, detail=self.call.detail)
                     code = int(status != "200") or rendered
-                open_viewer(viewer, disabled)
+                self.open_viewer(viewer, disabled)
                 return raw, code
-            open_viewer(viewer, disabled)
-            raw, _, _ = request(port, "/status", 2, fail=True)
+            self.open_viewer(viewer, disabled)
+            raw, _, _ = self.seats.request(port, "/status", 2, fail=True)
             return raw, 0
         self.require_runtime()
         if module and key:
@@ -445,35 +430,35 @@ class Launcher(Runtime):
                 if overlay in record:
                     previous = record.split("\t", 1)[0]
                     err(f"prevue: stopping the server ({previous}) drawing another variant of {module} and starting {variant}")
-                    post(previous, "/shutdown", {})
+                    self.post(previous, "/shutdown", {})
                     self.await_exit(previous)
         if self.seats.unreachable({port}):
             return blocked_at(port), 3
-        if os.environ.get("PREVUE_PREPARATION"):
+        if self.call.preparation:
             try:
-                prep.update_state(os.environ["PREVUE_PREPARATION"], phase="environment", server=f"http://127.0.0.1:{port}/")
+                prep.update_state(self.call.preparation, phase="environment", server=f"http://127.0.0.1:{port}/")
             except OSError as error:
                 err(str(error))
-        self.begin([a for a in args if a != "--no-open"], settings, port)
+        self.begin(given, settings, port)
         self.seats.mark_recent(key, port)
-        viewer = plan.viewer_at(port)
-        opened = open_viewer(viewer, disabled)
+        viewer = self.viewer(port)
+        opened = self.open_viewer(viewer, disabled)
         if show:
             for _ in range(120):
                 ready = self.ready_view(port, opened)
                 if ready:
                     code = int(not ready.get("ok"))
-                    return plan.agent_view(ready, detail=os.environ.get("PREVUE_DETAIL") == "1"), code
+                    return plan.agent_view(ready, detail=self.call.detail), code
                 if not self.seats.status(port) and self.failures(port):
                     why = self.reason(port)
                     fail("The server stopped" + (f" — {why}" if why else ""), 3, log=str(self.log_path(port)))
                 time.sleep(0.5)
             return {"ok": False, "failure": "TIMEOUT", "message": "The server started but the images weren't all ready within 60 seconds",
                     "viewer": viewer, "log": str(self.log_path(port))}, 1
-        raw, _, rc = request(port, "/status", 2, fail=True)
+        raw, _, rc = self.seats.request(port, "/status", 2, fail=True)
         return raw, rc
 
-    def paths(self):
+    def paths(self, _given):
         settings = toolchain(self.dist)
         lib = settings.get("PREVUE_LIB", "")
         home = self.projects.parent
@@ -495,4 +480,4 @@ class Launcher(Runtime):
                 "libCopiesNote": ("Each plugin update that changes dependencies leaves an older lib copy behind. Copies with deletable true are used by "
                                   "no installed plugin, this plugin or a running server, so they can be deleted"
                                   if cmdlines is not None else "Couldn't list running processes, so no copy is marked deletable — run prevue paths outside the sandbox"),
-                "note": "toolchainRoot, projects and aot can be deleted — prevue setup downloads the toolchain again and doctor says what else to recreate"}
+                "note": "toolchainRoot, projects and aot can be deleted — prevue setup downloads the toolchain again and doctor says what else to recreate"}, 0

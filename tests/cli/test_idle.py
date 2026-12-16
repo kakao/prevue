@@ -3,14 +3,11 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from test_plan import P
-
-PREVUE = Path(P.SELF)
+from cli_source import CLI as PREVUE
 
 
 class IdleTest(unittest.TestCase):
