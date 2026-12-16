@@ -19,13 +19,13 @@ import java.lang.reflect.Proxy
 class RenderVerdictEmptyImageTest {
     private inline fun <reified T> stub(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, _ -> null } as T
 
-    private fun verdict(width: Int, height: Int, logger: RenderLogger = RenderLogger(), treeEmpty: Boolean = false): RenderVerdict {
+    private fun verdict(width: Int, height: Int, logger: RenderLogger = RenderLogger(), treeEmpty: Boolean = false, drewNothing: Boolean = treeEmpty): RenderVerdict {
         val result = RenderResult(
             { null }, stub(), stub(), logger, null, false, Result.Status.SUCCESS.createResult(), ImmutableList.of(), ImmutableList.of(),
             RecyclableImage.create(BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)), emptyMap(), emptyMap(), null, Dimension(width, height),
             RenderResultStats(0, 0, 0, 0, 0, 0),
         )
-        return RenderVerdict.of(PreviewSpec("com.x.AKt.A", "A", emptyMap(), null, 0), result, logger, PreviewProbe(null), treeEmpty)
+        return RenderVerdict.of(PreviewSpec("com.x.AKt.A", "A", emptyMap(), null, 0), result, logger, PreviewProbe(null), treeEmpty, drewNothing)
     }
 
     @Test fun `한 변이 1px 이하인 그림은 성공한 렌더여도 실패다 — 미리 그린 칸과 카드에 0 크기가 닿지 않게 하는 문이다`() {
@@ -39,6 +39,8 @@ class RenderVerdictEmptyImageTest {
         val failed = verdict(100, 100, logger, treeEmpty = true)
         assertEquals(FailureKind.EXCEPTION, failed.failure)
         assertTrue("boom" in failed.message!!.text, failed.message!!.text)
-        assertNull(verdict(100, 100, logger, treeEmpty = false).failure)
+        assertEquals(FailureKind.EXCEPTION, verdict(100, 100, logger, drewNothing = true).failure, "트리를 쓰지 않는 옆 그림도 실패다")
+        assertNull(verdict(100, 100, logger).failure)
+        assertNull(verdict(100, 100, drewNothing = true).failure)
     }
 }

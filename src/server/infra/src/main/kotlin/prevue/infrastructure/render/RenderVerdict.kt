@@ -14,10 +14,10 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
     enum class Blank { NO_METHOD, EMPTY_TREE }
 
     companion object {
-        fun of(p: PreviewSpec, result: RenderResult, logger: RenderLogger, probe: PreviewProbe, treeEmpty: Boolean): RenderVerdict {
+        fun of(p: PreviewSpec, result: RenderResult, logger: RenderLogger, probe: PreviewProbe, treeEmpty: Boolean, drewNothing: Boolean = treeEmpty): RenderVerdict {
             val (rBroken, realBroken) = logger.brokenClasses.entries.partition { isRClass(it.key) }
             val warnings = rBroken.map { "R 클래스 없음: ${it.key}" } + logger.missingClasses.filter(::isRClass).map { "R 클래스 없음: $it" }
-            val evidence = Evidence(p, result, logger, realBroken.associate { it.key to it.value }, probe, treeEmpty)
+            val evidence = Evidence(p, result, logger, realBroken.associate { it.key to it.value }, probe, treeEmpty, drewNothing)
             val failure = evidence.failure()
             val quiet = evidence.blank.takeIf { failure == null && it == Blank.EMPTY_TREE }
             return RenderVerdict(failure?.kind, failure?.message, warnings + listOfNotNull(quiet?.let { EMPTY_TREE_WARNING }), failure?.blank ?: quiet)
@@ -44,7 +44,6 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
             else -> null
         }
 
-        // 외부: layoutlib 17.1 은 창을 붙이다 난 앱 예외를 로그로만 남기고 inflate 를 성공으로 돌려준다
         private const val COMPOSITION_ERROR = "CompositionError"
 
         private fun plain(html: String): String =
@@ -64,7 +63,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
 
     private class Evidence(
         private val p: PreviewSpec, private val result: RenderResult, logger: RenderLogger,
-        private val broken: Map<String, Throwable>, probe: PreviewProbe, treeEmpty: Boolean,
+        private val broken: Map<String, Throwable>, probe: PreviewProbe, treeEmpty: Boolean, private val drewNothing: Boolean,
     ) {
         private val status = result.renderResult
         private val previewClass = p.fqn.substringBeforeLast('.')
@@ -93,7 +92,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
         fun failure(): Failure? = when {
             previewClassMissing() -> Failure(FailureKind.NOT_FOUND, lines(classMissing(), all))
             else -> loud()?.let { Failure(it.first, it.second) }
-                ?: Failure(FailureKind.EXCEPTION, Verbatim(all), blank).takeIf { blank == Blank.EMPTY_TREE && (linkFailed || compositionFailed) }
+                ?: Failure(FailureKind.EXCEPTION, Verbatim(all), blank).takeIf { succeeded && drewNothing && blank != Blank.NO_METHOD && (linkFailed || compositionFailed) }
                 ?: Failure(FailureKind.NOT_FOUND, lines(methodMissing(), all), blank).takeIf { blank == Blank.NO_METHOD }
         }
 

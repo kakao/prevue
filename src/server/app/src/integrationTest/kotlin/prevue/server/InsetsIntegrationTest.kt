@@ -503,6 +503,9 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
             assertNull(result.opened.image)
             assertTrue(result.opened.message!!.text.contains("system UI render failure probe"), result.opened.message!!.text)
             result.close()
+            val aside = engine.showAside(spec, tree = false)
+            assertFalse(aside.ok, "트리를 쓰지 않는 옆 그림이 앱 오류를 성공으로 냈다")
+            assertTrue(aside.message!!.text.contains("system UI render failure probe"), aside.message!!.text)
         }
     }
 
