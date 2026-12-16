@@ -11,12 +11,14 @@ import time
 
 from launcher import prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
 from launcher.call import worker_argv
+from launcher.prevue_result import exit_code, placed
 from launcher.process import archive_log, cache_args, checksum, mtime
 from launcher.runtime import ResultError, Runtime, baked, blocked_at, err, fail, toolchain
 from launcher.seats import absolute, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
 from launcher.warmup import Warmup
 
 NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Give one with --port"
+REQUEST_LIMIT = 120
 FAILURE = re.compile(r"^\[prevue [0-9:]+\] (서버 실패|서버 시작·실행 실패|포트를 열지 못했다)")
 JVM_NOISE = re.compile(r"^(Temporary AOTConfiguration|Launching child process|Picked up JAVA_TOOL_OPTIONS|"
                        r"Reading AOTConfiguration|AOTCache creation|Removed temporary AOT|\[[0-9.]*s\]\[[a-z]* *\] *\[(aot|cds))")
@@ -35,14 +37,6 @@ def server_flags(given):
         elif value:
             flags += [word for item in (value if isinstance(value, list) else [value]) for word in (flag, item)]
     return flags
-
-
-def wait_view(raw, viewer="", shown=None, detail=False):
-    data = object_of(raw)
-    if not data:
-        return raw, 0
-    incomplete = data.get("complete") is False and not isinstance(data.get("cards"), list)
-    return plan.agent_view(data, viewer, shown, detail), int(incomplete)
 
 
 def open_viewer(url, disabled=False):
@@ -110,7 +104,7 @@ class Launcher(Runtime):
             out, _ = self.doctor(file)
         arguments = plan.autostart(out, str(record.with_name("warmup-runs.jsonl")), file)
         if arguments:
-            arguments = dict(arguments, show=file)
+            arguments = dict(arguments, show=file, timeout=timeout)
             key = repo_key(root)
             port = explicit_port or self.seats.choose(key, *target_of(start_paths(arguments)))
             if not port:
@@ -304,23 +298,18 @@ class Launcher(Runtime):
                 fail(f"Couldn't copy {jar} and {bridge} to {jars} for the server to run from", 1)
         return str(jars / jar.name) + cp[len(str(jar)):], str(jars / bridge.name)
 
-    def ready_view(self, port, opened):
-        state = object_of(self.seats.status(port))
-        board = state.get("board") if not state.get("interactive") else None
-        if board:
-            cards = board.get("cards") or []
-            if not cards or any(c.get("stale") or not c.get("rendered") for c in cards):
-                return None
-            out = {"ok": all(c.get("ok") is True for c in cards), "file": board.get("file"),
-                   "gen": board.get("gen"), "complete": True, "cards": cards}
-        elif state.get("last"):
-            out = dict(state["last"])
-        else:
+    def drawn(self, port, given, timeout, **more):
+        target, _, index = given["show"].partition("#")
+        body = {"target": target, "timeout": timeout, "detail": self.call.detail, "by": self.call.by}
+        if index:
+            body["index"] = int(index)
+        raw, status, rc = self.seats.request(port, "/show", timeout + REQUEST_LIMIT, json.dumps(body, ensure_ascii=False))
+        if rc:
             return None
-        out["viewer"] = self.viewer(port)
-        if not opened:
-            out["opened"] = False
-        return out
+        data = object_of(raw)
+        if not data:
+            return raw, 1
+        return placed(data, viewer=self.viewer(port), **more), exit_code(data, status)
 
     def failures(self, port):
         return [line for line in read(self.log_path(port)).splitlines() if FAILURE.search(line)]
@@ -403,23 +392,9 @@ class Launcher(Runtime):
             self.seats.mark_recent(key, port)
             viewer = self.viewer(port)
             if show:
-                target, _, index = show.partition("#")
-                payload = '{"target":%s,"index":%s,"params":{},"by":%s}' % (
-                    json.dumps(target), index or "null", json.dumps(self.call.by))
-                raw, status, rc = self.seats.request(port, "/show", 120, payload)
-                if rc:
-                    self.open_viewer(viewer, disabled)
-                    return self.unreachable(port), 3
-                code = int(status != "200")
-                if object_of(raw).get("board"):
-                    raw, status, rc = self.post(port, "/wait", {"files": [target], "timeout": 30})
-                    if rc:
-                        self.open_viewer(viewer, disabled)
-                        return self.unreachable(port), 3
-                    raw, rendered = wait_view(raw, viewer, detail=self.call.detail)
-                    code = int(status != "200") or rendered
+                answer = self.drawn(port, given, given.get("timeout") or 30)
                 self.open_viewer(viewer, disabled)
-                return raw, code
+                return answer or (self.unreachable(port), 3)
             self.open_viewer(viewer, disabled)
             raw, _, _ = self.seats.request(port, "/status", 2, fail=True)
             return raw, 0
@@ -444,17 +419,13 @@ class Launcher(Runtime):
         viewer = self.viewer(port)
         opened = self.open_viewer(viewer, disabled)
         if show:
-            for _ in range(120):
-                ready = self.ready_view(port, opened)
-                if ready:
-                    code = int(not ready.get("ok"))
-                    return plan.agent_view(ready, detail=self.call.detail), code
-                if not self.seats.status(port) and self.failures(port):
-                    why = self.reason(port)
-                    fail("The server stopped" + (f" — {why}" if why else ""), 3, log=str(self.log_path(port)))
-                time.sleep(0.5)
-            return {"ok": False, "failure": "TIMEOUT", "message": "The server started but the images weren't all ready within 60 seconds",
-                    "viewer": viewer, "log": str(self.log_path(port))}, 1
+            answer = self.drawn(port, given, given.get("timeout") or 60, **({} if opened else {"opened": False}))
+            if answer:
+                return answer
+            if self.failures(port):
+                why = self.reason(port)
+                fail("The server stopped" + (f" — {why}" if why else ""), 3, log=str(self.log_path(port)))
+            return self.unreachable(port), 3
         raw, _, rc = self.seats.request(port, "/status", 2, fail=True)
         return raw, rc
 

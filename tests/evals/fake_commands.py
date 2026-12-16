@@ -128,7 +128,12 @@ class Fake:
             "Badge": ([at("ui/Badge.kt")], [preview("demo.home.HomePreviewsKt.BadgeRowPreview", "home/HomePreviews.kt")]),
         }
         definitions, previews = known.get(name, ([], []))
-        return respond(*plan.previews_of({"ready": True, "of": name, "definitions": definitions, "previews": previews}, name, 0))
+        missed = {} if previews else {
+            "message": ("No @Preview calls %s directly (one that calls it through a shared wrapper isn't found) — "
+                        "show its definition file, or the file of a screen that calls it" if definitions else
+                        "No @Composable named %s is defined in this project — it may be a library composable, "
+                        "or the name differs (matched exactly, case-sensitive)") % name}
+        return respond({"ok": bool(previews), **missed, "of": name, "definitions": definitions, "previews": previews}, int(not previews))
 
     def loop_cards(self, changed):
         cards = []
@@ -144,7 +149,10 @@ class Fake:
                 "viewer": self.viewer, "tab": self.file, "stale": {}, "cards": cards}
 
     def loop_board(self, changed):
-        return respond(plan.agent_view(self.loop_cards(changed), detail=self.call.detail))
+        kept = ("index", "name", "ok", "label", "image", *(("thumb", "tree") if self.call.detail else ()), "changed")
+        cards = [{key: value for key, value in dict(card, label=card["params"]["name"]).items() if key in kept} for card in self.loop_cards(changed)["cards"]]
+        return respond({"ok": True, "outcome": "BoardDone", "exitCode": 0, "complete": True, "file": self.file, "tab": self.file,
+                        "viewer": self.viewer, "cards": [{key: card[key] for key in kept} for card in cards]})
 
     def loop_wait(self):
         count = int(self.waits.read_text()) + 1 if self.waits.exists() else 1

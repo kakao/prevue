@@ -581,8 +581,14 @@ class Launch(unittest.TestCase):
 
             class Server(BaseHTTPRequestHandler):
                 def do_GET(self):
-                    payload = json.dumps({"ok": True, "pid": os.getpid(), "session": os.getsid(0),
-                                          "board": {"cards": [{"index": 0, "ok": True, "rendered": True}]}}).encode()
+                    self.answer({"ok": True, "pid": os.getpid(), "session": os.getsid(0)})
+
+                def do_POST(self):
+                    asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    self.answer({"ok": True, "outcome": "BoardDone", "exitCode": 0, "complete": True, "asked": [self.path, asked["target"]], "cards": []})
+
+                def answer(self, body):
+                    payload = json.dumps(body).encode()
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(payload)))
                     self.end_headers()
@@ -598,7 +604,7 @@ class Launch(unittest.TestCase):
                                  capture_output=True, text=True, timeout=5)
         self.assertEqual(queried.returncode, 0, queried.stderr or queried.stdout)
         launch, status = json.loads(started.stdout), json.loads(queried.stdout)
-        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"]), (True, True, 0))
+        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", "Fixture.kt"]))
         self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):

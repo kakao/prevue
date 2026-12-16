@@ -106,24 +106,27 @@ class ServerGolden(Golden, ServerSeat):
                 self.scenario(name, {"/wait": c}, "wait", self.file)
 
     def test_show_는_보드를_다_그린_wait_모양이고_한도를_넘긴다(self):
-        out = self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file, "--timeout", "7")
+        out = self.scenario("show-file", {"/show": "show.file"}, "show", self.file, "--timeout", "7")
         self.assertEqual(out["outcome"], "BoardDone")
-        self.assertIn(("/wait", 7), [(p, b.get("timeout")) for p, b in ContractServer.bodies])
+        self.assertEqual([("/show", 7, None)], [(p, b.get("timeout"), b.get("detail")) for p, b in ContractServer.bodies])
+        self.assertEqual("cards", list(out)[-1])
         self.assertNotIn("thumb", out["cards"][0])
         self.assertNotIn("tree", out["cards"][0])
         self.assertIn("changed", out["cards"][0])
 
-    def test_detail_를_주면_show_와_wait_가_썸네일과_트리_경로를_싣는다(self):
-        for args in (("show", self.file, "--detail"), ("wait", self.file, "--detail")):
-            with self.subTest(args[0]):
-                ContractServer.replies = {path: contract(c) for path, c in (("/show", "show.file"), ("/wait", "wait"))}
-                out, code = self.run_cli(*args)
+    def test_detail_를_주면_서버에_그대로_묻는다(self):
+        for command in ("show", "wait"):
+            with self.subTest(command):
+                ContractServer.bodies.clear()
+                ContractServer.replies = {"/" + command: contract("wait.detail")}
+                out, code = self.run_cli(command, self.file, "--detail")
                 self.assertEqual(code, 0)
+                self.assertTrue(ContractServer.bodies[0][1]["detail"])
                 self.assertLessEqual({"image", "thumb", "tree", "changed"}, set(out["cards"][0]))
 
     def test_show_의_기본_한도는_50초다(self):
-        self.scenario("show-file", {"/show": "show.file", "/wait": "wait"}, "show", self.file)
-        self.assertIn(("/wait", 50), [(p, b.get("timeout")) for p, b in ContractServer.bodies])
+        self.scenario("show-file", {"/show": "show.file"}, "show", self.file)
+        self.assertEqual([("/show", 50)], [(p, b.get("timeout")) for p, b in ContractServer.bodies])
 
     def test_reload_render_card(self):
         for name, path, c, args in (("reload-done", "/reload", "reload", ("reload", self.file)),
@@ -135,18 +138,37 @@ class ServerGolden(Golden, ServerSeat):
 
 
 class AutoStart(unittest.TestCase):
-    def test_show_retries_original_arguments_and_keeps_browser_state(self):
+    def client(self, started):
         client = Mock()
         client.needs_start.side_effect = [True, False]
-        client.start_for.return_value = respond({"ok": True, "opened": False}), True
-        client.post.return_value = respond({"ok": True, "image": "/image.png"})
+        client.start_for.return_value = respond(started), True
+        client.request.return_value = respond({"ok": True, "tab": "opened", "board": None, "image": "/image.png"})
+        return client
+
+    def test_show_hands_over_the_board_the_start_already_drew(self):
+        drawn = {"ok": True, "exitCode": 0, "tab": "opened", "viewer": "v", "cards": [], "opened": False, "preparationViewer": "p"}
+        client = self.client(drawn)
+
+        result = show(client, parse("show", ["/project/Preview.kt"]))
+
+        client.request.assert_not_called()
+        data = json.loads(result.text)
+        self.assertEqual(data, {"ok": True, "exitCode": 0, "tab": "opened", "viewer": "v", "opened": False, "started": True, "cards": []})
+        self.assertEqual(list(data)[-1], "cards")
+
+    def test_show_asks_again_when_the_start_could_not_know_its_arguments(self):
+        client = self.client({"ok": True, "tab": "opened", "opened": False})
 
         result = show(client, parse("show", ["/project/Preview.kt", "--index", "4", "--param", "theme=dark"]))
 
-        path, payload = client.post.call_args.args
-        self.assertEqual(path, "/show")
-        self.assertEqual((payload["index"], payload["params"]), (4, {"theme": "dark"}))
-        self.assertEqual(json.loads(result.text), {"ok": True, "image": "/image.png", "started": True, "opened": False})
+        command, given = client.request.call_args.args
+        self.assertEqual((command, given["index"], given["params"]), ("show", 4, {"theme": "dark"}))
+        self.assertEqual(json.loads(result.text), {"ok": True, "tab": "opened", "board": None, "image": "/image.png", "started": True, "opened": False})
+
+    def test_a_start_that_failed_is_the_answer(self):
+        client = self.client({"ok": False, "error": "The server didn't start"})
+        client.needs_start.side_effect = [True, True]
+        self.assertEqual(json.loads(show(client, parse("show", ["/project/Preview.kt"])).text)["error"], "The server didn't start")
 
 
 class PrepareGolden(Golden, CliCase):

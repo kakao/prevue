@@ -11,7 +11,6 @@ from clients.mcp.job import Job, Stopped, TimedOut
 from clients.sdk import commands
 from clients.sdk.contract import COMMANDS, LOCATORS, Refusal, all_args, validate
 from launcher.locations import DIST, HELP, ROOT
-from launcher.prevue_plan import concise
 
 WAIT_MARGIN = 20
 STDERR_TAIL = 4000
@@ -192,6 +191,13 @@ def call(name, arguments, job=None):
     except OSError as error:
         return refusal(f"could not run prevue: {error}")
     return result_of(name, answer, arguments.get("detail") is True)
+
+
+def concise(response):
+    if not isinstance(response.get("cards"), list):
+        return response
+    return dict(response, cards=[{k: v for k, v in card.items() if k not in ("thumb", "tree")} if isinstance(card, dict) else card
+                                 for card in response["cards"]])
 
 
 def result_of(name, answer, detail):

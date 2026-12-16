@@ -9,60 +9,17 @@ import subprocess
 import unittest
 
 from cli_source import CLI
-from test_plan import P
 from test_seat import ROOT, ServerSeat
 
-DEF = {"path": "/r/lib/Badge.kt", "rel": "lib/Badge.kt", "module": ":lib"}
-PREVIEW = {"fqn": "demo.BadgesKt.BadgePreview", "fn": "BadgePreview", "file": "/r/app/Badges.kt", "rel": "app/Badges.kt", "module": ":app"}
 
-
-def index(definitions=(), previews=(), ready=True, of="Badge"):
-    return {"ready": ready, "of": of, "definitions": list(definitions), "previews": list(previews)}
-
-
-class Judgement(unittest.TestCase):
-    def test_찾으면_0_이고_판정이_목록보다_앞에_온다(self):
-        out, code = P.previews_of(index([DEF], [PREVIEW]), "Badge", 0)
-        self.assertEqual(code, 0)
-        self.assertEqual(list(out)[:2], ["ok", "of"])
-        self.assertEqual(out["previews"], [PREVIEW])
-        self.assertNotIn("message", out)
-
-    def test_같은_이름의_정의가_여럿이면_0_에_고르게_하는_말을_싣는다(self):
-        out, code = P.previews_of(index([DEF, dict(DEF, module=":app")], [PREVIEW]), "Badge", 0)
-        self.assertEqual(code, 0)
-        self.assertIn("let them choose", out["message"])
-
-    def test_정의만_있으면_1_이고_정의_파일을_권한다(self):
-        out, code = P.previews_of(index([DEF]), "Badge", 0)
-        self.assertEqual((code, out["ok"]), (1, False))
-        self.assertIn("No @Preview calls Badge directly", out["message"])
-        self.assertEqual(out["definitions"], [DEF])
-
-    def test_정의도_없으면_1_이고_라이브러리이거나_이름이_다르다고_말한다(self):
-        out, code = P.previews_of(index(of="Text"), "Text", 0)
-        self.assertEqual(code, 1)
-        self.assertIn("No @Composable named Text", out["message"])
-
-    def test_색인_준비_전이면_3(self):
-        out, code = P.previews_of(index(ready=False), "Badge", 0)
-        self.assertEqual((code, out["ready"]), (3, False))
-
-    def test_서버가_of_를_모르면_1_이고_파일로_돌아가게_한다(self):
-        out, code = P.previews_of({"ok": False, "error": "java.lang.IllegalStateException: file이 필요하다"}, "Badge", 1)
-        self.assertEqual((code, out["ok"]), (1, False))
-        self.assertIn("prevue show <file>", out["error"])
-
-    def test_서버가_없으면_3_이고_파일을_찾아_show_하라고_한다(self):
-        out, code = P.previews_of({"ok": False, "server": False, "error": "No server"}, "Badge", 3)
-        self.assertEqual(code, 3)
-        self.assertIn("prevue show <file>", out["error"])
+def recorded(name):
+    return json.loads((ROOT.parent / "src/server/app/src/test/contract" / (name + ".json")).read_text(encoding="utf-8"))["example"]
 
 
 class SlowIndex(BaseHTTPRequestHandler):
-    """처음 두 번은 색인을 훑는 중이다."""
     status = {}
     asked = []
+    answer = {}
 
     def do_GET(self):
         self.reply(type(self).status)
@@ -70,8 +27,7 @@ class SlowIndex(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         type(self).asked.append(body)
-        ready = len(type(self).asked) > 2
-        self.reply(index([DEF], [PREVIEW] if ready else [], ready=ready, of=body["of"].rsplit(".", 1)[-1]))
+        self.reply(type(self).answer)
 
     def reply(self, body):
         data = json.dumps(body, separators=(",", ":")).encode()
@@ -96,13 +52,13 @@ class Waiting(ServerSeat):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         return subprocess.run([str(CLI), "previews", *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
 
-    def test_색인을_훑는_동안은_다시_묻고_준비되면_찾은_것을_낸다(self):
-        p = self.run_cli("--of", "lib.Badge", self.file)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(len(SlowIndex.asked), 3)
-        self.assertEqual(SlowIndex.asked[0], {"of": "lib.Badge", "by": "cli"})
-        self.assertEqual(json.loads(p.stdout)["previews"][0]["fqn"], PREVIEW["fqn"])
-
+    def test_서버의_판정과_종료_코드를_한_번_물어_그대로_낸다(self):
+        for name, code in (("previews.of", 0), ("previews.of.none", 1), ("previews.of.pending", 3)):
+            with self.subTest(name):
+                SlowIndex.asked, SlowIndex.answer = [], recorded(name)
+                p = self.run_cli("--of", "lib.Badge", self.file)
+                self.assertEqual((p.returncode, json.loads(p.stdout)), (code, recorded(name)), p.stderr)
+                self.assertEqual(SlowIndex.asked, [{"of": "lib.Badge", "file": self.file, "by": "cli"}])
 
     def test_파일_없이_불러도_지금_저장소에_서버가_없으면_남의_서버에게_묻지_않는다(self):
         other = Path(self.tmp.name, "other")
