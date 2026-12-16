@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ VIEWER = "http://127.0.0.1:8801/"
 DUMP = "/home/.prevue/projects/k/app-debug.json"
 CARDS = (("GreetingPreview", "phone"), ("GreetingPreview", "tablet"), ("GreetingDarkPreview", "phone"), ("GreetingDarkPreview", "tablet"))
 SIZES = {"phone": (1080, 2400), "tablet": (2560, 1600)}
-LOOPS = ("edit-loop", "four-cards")
+LOOPS = ("edit-loop", "four-cards", "interactive-card")
 
 
 def repository(cwd):
@@ -154,9 +155,22 @@ class Fake:
         return respond({"ok": True, "outcome": "BoardDone", "exitCode": 0, "complete": True, "file": self.file, "tab": self.file,
                         "viewer": self.viewer, "cards": [{key: card[key] for key in kept} for card in cards]})
 
-    def loop_wait(self):
+    def waited(self):
         count = int(self.waits.read_text()) + 1 if self.waits.exists() else 1
         self.waits.write_text(str(count))
+        return count
+
+    def busy_wait(self):
+        if self.waited() > 1:
+            return self.loop_board(True)
+        reply = json.loads(self.loop_board(False).text)
+        message = ("Card 0 is interactive (a person may be using it in the viewer), so the other cards are redrawn once input is quiet for a second — "
+                   "cards other than 0 may still be images from before the save. Wait again a little later")
+        cards = reply.pop("cards")
+        return respond(dict(reply, exitCode=1, complete=False, interactive=0, message=message, cards=cards), 1)
+
+    def loop_wait(self):
+        count = self.waited()
         source = Path(self.file)
         text = source.read_text(encoding="utf-8") if source.is_file() else ""
         if count == 2 and text:
@@ -212,7 +226,7 @@ class Fake:
             if command in ("show", "start"):
                 return self.loop_board(False)
             if command == "wait":
-                return self.loop_wait() if scenario == "edit-loop" else self.loop_board(True)
+                return {"edit-loop": self.loop_wait, "interactive-card": self.busy_wait}.get(scenario, lambda: self.loop_board(True))()
         return None
 
     def reply(self):

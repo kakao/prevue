@@ -29,7 +29,7 @@ class EvalResponses(Case):
         )
         return json.loads(result.stdout), result.returncode
 
-    def test_previews_of_matches_the_real_judgement(self):
+    def test_previews_of_matches_the_server_answer(self):
         actual, code = self.invoke("ready", "previews", "--of", "Nope")
         self.assertEqual((actual, code), (self.recorded("previews.of.none"), 1))
 
@@ -43,6 +43,14 @@ class EvalResponses(Case):
                 expected = self.recorded(name)
                 self.assertEqual([key for key in actual if key != "viewer"], list(expected))
                 self.assertEqual([key for key in actual["cards"][0] if key != "label"], list(expected["cards"][0]))
+
+    def test_a_board_with_old_images_is_settled_by_the_second_wait(self):
+        file = str(Path(self.tmp.name) / "A.kt")
+        first, code = self.invoke("interactive-card", "wait", file)
+        self.assertEqual([key for key in first if key != "viewer"], list(self.recorded("wait.interactive")))
+        self.assertEqual((code, first["exitCode"], first["ok"], first["complete"]), (1, 1, True, False))
+        second, code = self.invoke("interactive-card", "wait", file)
+        self.assertEqual((code, second["complete"]), (0, True))
 
     def test_preparation_commands_and_questions_match_the_real_cli(self):
         for scenario in ("unready", "first-install", "choose-app"):

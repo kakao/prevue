@@ -75,7 +75,7 @@ If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by
 
 Call `show` with `target` = the absolute path of the file and **`lang` = the user's language** (`ko`, `en`, … — the language you speak with the user), so the viewer opens in it. `open` takes `lang` too.
 
-**Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message`.
+**Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
 If you were asked to show it, say how many rendered and give **the viewer address (`viewer`) as a link** — don't describe the images. Never end with "check it in your browser" without the address.
 If the person says they can't see it or shows a connection error, the preview server has gone down. `show` the file again.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
@@ -89,6 +89,7 @@ Look at the images **only when you need to see them** — when fixing UI or matc
 The file watcher catches the save and redraws. **After saving, call `wait` with `files` = the saved files and judge by the images in that response** — don't call `show` again, or read `status` after a sleep.
 `wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save.
 If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
+**`complete:false` is also 1, even with every card `ok`** — a card is interactive and the others may still be old images. Call `wait` again a little later and judge by the response with `complete:true`.
 For `CompileFailed`, fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
 **If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md` (`nextCall` if approved, `ask` if not). Move on only when the redrawn image has no `stale`.
 

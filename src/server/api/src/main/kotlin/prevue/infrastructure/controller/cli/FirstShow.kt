@@ -11,7 +11,7 @@ import prevue.application.service.Status
 import prevue.application.service.Tabs
 
 @SingleIn(AppScope::class)
-public class FirstShow @Inject internal constructor(
+internal class FirstShow @Inject constructor(
     private val tabs: Tabs,
     private val status: Status,
     private val monotonic: MonotonicClock,
@@ -24,11 +24,11 @@ public class FirstShow @Inject internal constructor(
 
     private val expected = MutableStateFlow<Expected?>(null)
 
-    public fun expect(target: String, index: Int?) {
+    fun expect(target: String, index: Int?) {
         expected.value = Expected(target, index)
     }
 
-    public suspend fun draw(startedAtMs: Long): ShowResult {
+    suspend fun draw(startedAtMs: Long): ShowResult {
         val first = checkNotNull(expected.value) { "첫 보드를 정하지 않았다" }
         try {
             return tabs.openPreview(first.target, first.index, emptyMap(), "cli", since = startedAtMs)
@@ -38,7 +38,7 @@ public class FirstShow @Inject internal constructor(
         }
     }
 
-    internal suspend fun take(target: String, index: Int?): ShowResult? {
+    suspend fun take(target: String, index: Int?): ShowResult? {
         val first = expected.value?.takeIf { it.target == target && it.index == index } ?: return null
         if (!first.taken.compareAndSet(expect = false, update = true)) return null
         val drawn = first.drawn.await() ?: return null

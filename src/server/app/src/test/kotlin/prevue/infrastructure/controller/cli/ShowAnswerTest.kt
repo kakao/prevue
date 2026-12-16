@@ -20,19 +20,19 @@ class ShowAnswerTest {
     @AfterEach fun down() = fx.close()
 
     private fun post(port: Int, path: String, body: Map<String, Any?>): Map<*, *> {
-        val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) }
-        val text = (if (c.responseCode < 400) c.inputStream else c.errorStream).use { it.readBytes().toString(UTF_8) }
-        c.disconnect()
+        val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.doOutput = true
+        connection.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) }
+        val text = (if (connection.responseCode < 400) connection.inputStream else connection.errorStream).use { it.readBytes().toString(UTF_8) }
+        connection.disconnect()
         return Json.parse(text) as Map<*, *>
     }
 
     @Test fun `show 는 시간을 주지 않아도 보드를 다 그린 뒤 카드로 답한다`() {
         val served = fx.served()
         val answer = post(served.port, "/show", mapOf("target" to fx.file.path))
-        assertEquals(listOf("BoardDone", 0, true, "opened"), listOf("outcome", "exitCode", "complete", "tab").map { answer[it].let { v -> (v as? Number)?.toInt() ?: v } })
+        assertEquals(listOf("BoardDone", "0", "true", "opened"), listOf("outcome", "exitCode", "complete", "tab").map { answer[it].toString() })
         assertEquals(2, (answer["cards"] as List<*>).size)
         assertEquals("cards", answer.keys.last())
     }

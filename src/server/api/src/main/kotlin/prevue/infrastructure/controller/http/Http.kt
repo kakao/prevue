@@ -27,9 +27,9 @@ internal fun Map<String, Any?>.int(key: String): Int =
 internal fun Map<String, Any?>.float(key: String): Float =
     requireNotNull((this[key] as? Number)?.toFloat()) { "${key}가 필요하다" }
 
-internal fun failed(e: Throwable): Pair<Int, Map<String, Any?>> {
-    val code = if (e is IllegalArgumentException) 400 else 500
-    val error = if (e is PhraseException) e.phrase.text else e.toString()
+internal fun failed(cause: Throwable): Pair<Int, Map<String, Any?>> {
+    val code = if (cause is IllegalArgumentException) 400 else 500
+    val error = if (cause is PhraseException) cause.phrase.text else cause.toString()
     return code to mapOf("ok" to false, "error" to error)
 }
 

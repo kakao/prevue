@@ -86,7 +86,7 @@ private fun PrevueServer.assemble(boot: Boot) {
     watchRenderer(renderer, boot, graph, ui)
     val status = graph.status
     val first = boot.args.show
-    first?.let { graph.firstShow.expect(it.substringBefore('#'), it.substringAfter('#', "").toIntOrNull()) }
+    first?.let { ui.expectFirstShow(it.substringBefore('#'), it.substringAfter('#', "").toIntOrNull()) }
     serve(ui) { status.lastRenderNs() }
     boot.log("http://127.0.0.1:${boot.args.port}/  (${boot.monotonic.elapsedMs(boot.startedNs)}ms)")
     val initial = first?.let { drawFirst(graph, boot::log) }
@@ -131,7 +131,7 @@ private fun PrevueServer.respawnLater(
 private fun PrevueServer.drawFirst(graph: PrevueGraph, log: (String) -> Unit): Job =
     scope.launch(CoroutineName("prevue-initial-preview")) {
         try {
-            val r = graph.firstShow.draw(ManagementFactory.getRuntimeMXBean().startTime).shot.out
+            val r = graph.entryPoints.drawFirstShow(ManagementFactory.getRuntimeMXBean().startTime).shot.out
             val n = graph.status.board()?.cards?.size
             log("show ${r.preview.previewId}: ok=${r.ok} task=${r.taskMs}ms render=${r.renderMs}ms" +
                 (n?.let { " board=${it}장" } ?: "") + " ${r.failure ?: ""} ${r.image ?: r.message?.text}")
