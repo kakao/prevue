@@ -10,7 +10,6 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewRootImpl
 import com.android.ide.common.rendering.api.RenderSession
-import com.android.internal.lang.System_Delegate
 import com.android.layoutlib.bridge.impl.RenderAction
 import com.android.tools.rendering.classloading.ModuleClassLoader
 import com.android.tools.rendering.RenderLogger
@@ -56,10 +55,7 @@ internal class LayoutlibSession(
 
     fun anchor() {
         if (anchored) return
-        val start = clock.next()
-        // 외부: hwui 는 첫 프레임이 1ms 미만이면 렌더 스레드 애니메이터에서 abort 한다
-        onSession { repeat(2) { System_Delegate.setNanosTime(start) } }
-        advanceCallbacks(clock.advance(FIRST_FRAME_NS))
+        advanceCallbacks()
         anchored = true
     }
 
@@ -144,7 +140,6 @@ internal class LayoutlibSession(
         val t0 = monotonic.nowNs()
         if (pendingConfig != null && stepMs == null) {
             advanceCallbacks()
-            task.render().get(timeoutSec(), TimeUnit.SECONDS).dispose()
             advanceCallbacks(clock.lend(CONFIG_FRAME_NS))
         }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
@@ -384,7 +379,6 @@ internal class LayoutlibSession(
         const val SLOW_TREE_MS = 50
         const val LONG_PRESS_MARGIN_MS = 150
         const val FRAME_MS = 16L
-        const val FIRST_FRAME_NS = 1_000_000L
         const val PRESS_PUMP_GAP_MS = 8L
         const val MAX_PRESS_PUMPS = 4
         const val DENSITY_BASE = 160f
