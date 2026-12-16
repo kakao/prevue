@@ -25,15 +25,14 @@ def object_of(raw):
         return {}
 
 
-def request(port, path, timeout, body=None, fail=False):
+def request(port, path, timeout, body=None, fail=False, run=subprocess.run):
     command = ["curl", "-sS", "-m", str(timeout), "-w", "\n%{http_code}"]
     if fail:
         command.append("-f")
     if body is not None:
         command += ["-H", "Content-Type: application/json", "-d", body]
     command.append(f"http://127.0.0.1:{port}{path}")
-    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            encoding="utf-8", errors="replace")
+    result = run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
     raw, _, code = result.stdout.rpartition("\n")
     return raw, code, result.returncode
 
@@ -86,48 +85,55 @@ def key_of_status(raw):
     return match[1] if match else ""
 
 
-def key_from_args(args):
-    for arg in args:
-        if not os.path.exists(arg):
+def key_of(paths):
+    for path in paths:
+        if not os.path.exists(path):
             continue
-        dump = re.search(r"/\.prevue/projects/([^/]+)/", arg)
+        dump = re.search(r"/\.prevue/projects/([^/]+)/", path)
         if dump:
             return dump[1]
-        root = repo_root(arg)
+        root = repo_root(path)
         if root:
             return repo_key(root)
     return ""
 
 
-def target_of_args(args):
-    dump = next((b for a, b in zip(args, args[1:]) if a == "--classpath"), "")
-    for arg in [dump, *args]:
-        if not os.path.isfile(arg):
+def target_of(paths):
+    for path in paths:
+        if not os.path.isfile(path):
             continue
-        if "/.prevue/projects/" in arg and arg.endswith(".json"):
-            value = object_of(read(Path(arg)))
+        if "/.prevue/projects/" in path and path.endswith(".json"):
+            value = object_of(read(Path(path)))
             if value:
                 return value.get("project", ""), value.get("variant", "")
             continue
-        root = repo_root(arg)
+        root = repo_root(path)
         if root:
-            module, error = plan.locate_module(root, absolute(arg))
+            module, error = plan.locate_module(root, absolute(path))
             if not error:
                 return module, ""
     return "", ""
 
 
+def start_paths(arguments):
+    return [arguments[name] for name in ("classpath", "resourcesFrom", "show") if arguments.get(name)]
+
+
 class Seats:
-    def __init__(self, root, home, port_base):
+    def __init__(self, root, home, port_base, run=subprocess.run):
         self.root = str(root)
         self.directory = home / "servers"
         self.port_base = port_base
+        self.run = run
+
+    def request(self, port, path, timeout, body=None, fail=False):
+        return request(port, path, timeout, body, fail, self.run)
 
     def ports(self):
         return [p.name[7:-4] for p in sorted(self.directory.glob("server-*.pid")) if p.exists()]
 
     def status(self, port, timeout=2):
-        raw, _, rc = request(port, "/status", timeout, fail=True)
+        raw, _, rc = self.request(port, "/status", timeout, fail=True)
         return "" if rc else raw.replace("\n", "")
 
     def repo_servers(self, key, timeout=2, any_version=False):
@@ -167,7 +173,7 @@ class Seats:
         start = int(digest, 16)
         for offset in range(10):
             port = str(self.port_base + (start + offset) % PORT_SPAN)
-            raw, _, rc = request(port, "/status", 2, fail=True)
+            raw, _, rc = self.request(port, "/status", 2, fail=True)
             if rc != 28 and not key_of_status(raw.replace("\n", "")):
                 return port
         return None

@@ -9,8 +9,8 @@ import time
 
 from launcher import prevue_plan as plan
 from launcher.locations import DUMP_INIT
-from launcher.runtime import NO_GRADLEW, ResultError, UsageError, arguments, err, fail
-from launcher.seats import absolute, repo_key, repo_root, working_directory
+from launcher.runtime import NO_GRADLEW, ResultError, err, fail
+from launcher.seats import absolute, repo_key, repo_root
 
 
 def now_ms():
@@ -18,39 +18,30 @@ def now_ms():
 
 
 class Warmup:
-    def __init__(self, launcher, args):
+    def __init__(self, launcher, given):
         self.launcher = launcher
-        self.file = ""
-        options = {}
-        for name, value in arguments(args, {"--module", "--variant", "--project", "--resources-from", "--out"},
-                                     {"--background", "--show", "--no-open"}):
-            if name:
-                options[name] = value
-            elif value.startswith("-"):
-                raise UsageError
-            else:
-                self.file = absolute(value)
-                if self.file is None:
-                    fail(f"No such file: {value}")
-        project = options.get("--project", "")
-        given = project or self.file or working_directory()
-        self.repo = repo_root(given)
+        self.file = absolute(given["file"]) if given.get("file") else ""
+        if self.file is None:
+            fail(f"No such file: {given['file']}")
+        project = given.get("project", "")
+        place = project or self.file or launcher.call.cwd
+        self.repo = repo_root(place)
         if not self.repo:
-            fail(f"{NO_GRADLEW} ({given})")
-        self.module = options.get("--module", "")
+            fail(f"{NO_GRADLEW} ({place})")
+        self.module = given.get("module", "")
         if not self.module:
             self.module, error = plan.locate_module(self.repo, self.file, True)
             if error:
-                raise ResultError(plan.runnable(error), 2)
+                raise ResultError(error, 2)
         self.module = ":" + self.module.lstrip(":")
-        self.variant = options.get("--variant", "")
-        self.resources = options.get("--resources-from", "")
-        self.out = options.get("--out", "")
+        self.variant = given.get("variant", "")
+        self.resources = given.get("resourcesFrom", "")
+        self.out = given.get("out", "")
         gj = launcher.gradle_jdk(self.repo, plan.module_dir(self.repo, self.module)) if self.variant else ""
         decision = launcher.plan(self.file, project, self.module)[0] if not self.variant else {}
         target = plan.warmup_target(self.repo, self.module, self.variant, self.resources, json.dumps(decision), gj)
         if target is None:
-            raise ResultError(plan.runnable(decision), 2)
+            raise ResultError(decision, 2)
         self.variant, by, self.java, self.java_source, self.combined_variant, self.host, self.host_variant = target
         self.given = by == "given"
         self.record = launcher.preparing(repo_key(self.repo))
@@ -117,7 +108,7 @@ class Warmup:
             _, _, failure, _ = self.dump(self.module, self.variant, self.out, self.given)
             rc = 1
         if failure:
-            raise ResultError(plan.runnable(failure), rc)
+            raise ResultError(failure, rc)
 
     def take_dumps(self):
         err(f"prevue: Gradle JDK = {self.java or '<none>'} ({self.java_source})")
@@ -140,7 +131,7 @@ class Warmup:
             self.dump_primary()
         resources, choose = plan.warmup_resources(self.repo, self.module, self.variant, self.out, self.resources, self.file)
         if choose:
-            raise ResultError(plan.runnable(choose), 2)
+            raise ResultError(choose, 2)
         if not resources:
             return ""
         if resources == combined_module and together:
@@ -153,7 +144,7 @@ class Warmup:
             output = self.output(resources, retry)
             _, _, failure, _ = self.dump(resources, retry, output, False)
         if failure:
-            raise ResultError(plan.runnable(failure), 1)
+            raise ResultError(failure, 1)
         return output
 
     def run(self):
@@ -175,7 +166,7 @@ class Warmup:
             self.launcher.await_exit(port)
         result = plan.warmup_result(self.out, resources, self.file, self.java, self.java_source,
                                     str(self.calls), str(self.ms), str(self.runs), " ".join(stop), " ".join(others), self.repo)
-        return plan.runnable(result), 0
+        return result, 0
 
 
 def nonempty(path):
