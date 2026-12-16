@@ -65,7 +65,7 @@ internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase
 
     private class Evidence(
         private val p: PreviewSpec, private val result: RenderResult, logger: RenderLogger,
-        private val broken: Map<String, Throwable>, probe: PreviewProbe, treeEmpty: Boolean, private val drewNothing: Boolean,
+        private val broken: Map<String, Throwable>, probe: PreviewProbe, treeEmpty: Boolean, drewNothing: Boolean,
     ) {
         private val status = result.renderResult
         private val previewClass = p.fqn.substringBeforeLast('.')
