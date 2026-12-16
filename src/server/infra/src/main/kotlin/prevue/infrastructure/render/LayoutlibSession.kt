@@ -2,9 +2,7 @@ package prevue.infrastructure.render
 
 import prevue.application.lang.MonotonicClock
 import android.content.res.Configuration
-import android.os.Handler
 import android.os.SystemClock
-import android.util.SparseArray
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -14,8 +12,6 @@ import android.view.ViewRootImpl
 import com.android.ide.common.rendering.api.RenderSession
 import com.android.internal.lang.System_Delegate
 import com.android.layoutlib.bridge.impl.RenderAction
-import com.android.layoutlib.bridge.util.ChoreographerCallbacks
-import com.android.layoutlib.bridge.util.HandlerMessageQueue
 import com.android.tools.rendering.classloading.ModuleClassLoader
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
@@ -395,20 +391,3 @@ internal class LayoutlibSession(
         const val CONFIG_FRAME_NS = 17_000_000L
     }
 }
-
-internal fun SessionSurfaces.queuedMessages(queue: HandlerMessageQueue): Int {
-    val queues = messageQueues.value.get(queue) as Map<*, *>
-    return synchronized(queues) {
-        queues.entries.sumOf { (handler, messages) ->
-            if ((handler as Handler).looper.thread.name == SYNC_TIMEOUT_THREAD) 0 else (messages as Collection<*>).size
-        }
-    }
-}
-
-internal fun SessionSurfaces.queuedCallbacks(callbacks: ChoreographerCallbacks): Int {
-    val queues = callbackQueues.value.get(callbacks) as SparseArray<*>
-    return synchronized(queues) { (0 until queues.size()).sumOf { (queues.valueAt(it) as Collection<*>).size } }
-}
-
-// 외부: layoutlib 17.1 은 창을 다시 배치할 때마다 SurfaceSyncGroup 의 1초 시간 초과를 세션 큐에 넣는다
-private const val SYNC_TIMEOUT_THREAD = "SurfaceSyncGroupTimer"
