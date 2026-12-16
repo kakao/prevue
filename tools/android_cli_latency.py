@@ -339,6 +339,8 @@ def prevue_references(watch, side):
         raise SystemExit("편집이 그림을 바꾸지 않는다")
     side.label, side.top = LABELS[0], 24
     side.put()
+    if prevue_fresh(watch, E.SCREEN, ":app") != table[side.label, side.top]:
+        raise SystemExit("같은 소스를 다시 그린 그림이 다르다")
     return table
 
 
