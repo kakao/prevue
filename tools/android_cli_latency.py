@@ -492,9 +492,9 @@ def reads_tree(name, given, said):
 
 def read_trees(call, commands, since):
     """호출이 읽은 트리의 해시. 입력에 파일이 보이면 그 파일, 아니면 바로 앞에 그린 것이다. 저장 전에 그린 것은 뺀다."""
-    drawn = [c for c in commands if c["trees"] and since <= c["done"] <= call["done"]]
-    named = [value for c in drawn for path, value in c["trees"].items() if str(path) in (call.get("input") or "")]
-    return set(named or (drawn[-1]["trees"].values() if drawn else []))
+    drawn = [c for c in commands if c["trees"] and c["done"] <= call["done"]]
+    named = [(c, value) for c in drawn for path, value in c["trees"].items() if str(path) in (call.get("input") or "")]
+    return {value for c, value in named or [(c, v) for c in drawn[-1:] for v in c["trees"].values()] if c["done"] >= since}
 
 
 def evidence(row):
