@@ -123,7 +123,8 @@ class Launcher(Runtime):
         if not enabled:
             return bg.refuse(str(record), file)
         child = self.call._replace(background=str(record), jdk=self.jdk())
-        return bg.start(str(record), str(log), str(runs), command, str(self.root), file, worker_argv(child, command, given))
+        return bg.start(str(record), str(log), str(runs), command, str(self.root), file, worker_argv(child, command, given),
+                        os.path.realpath(self.home))
 
     def setup(self, given):
         offline = bool(given.get("offline"))
@@ -241,7 +242,8 @@ class Launcher(Runtime):
             records = [str(p) for p in self.projects.glob("*/preparing.json")]
             if not mine:
                 records.insert(0, str(self.setup_record))
-            stopped = bg.stop(records, str(self.root) if mine else "")
+            stopped = (bg.stop(records, root=str(self.root)) if mine
+                       else bg.stop(records, home=str(self.home), shared=str(self.projects.parent)))
             rows = self.seats.live()
             if mine:
                 lines = [f"{p}\t{self.seats.status(p)}" for p, _, _ in rows]

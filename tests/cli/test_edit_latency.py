@@ -5,6 +5,8 @@ import hashlib
 import os
 import sys
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 import edit_latency as E  # noqa: E402
@@ -73,6 +75,18 @@ class MeasuredTest(unittest.TestCase):
 
 
 class ToolsTest(unittest.TestCase):
+    def test_children_run_in_their_own_home_and_ports_whatever_the_shell_says(self):
+        with mock.patch.dict(os.environ, PREVUE_HOME="/shared", PREVUE_PORT_BASE="8791", PREVUE_PORT="8800"):
+            env = E.child_env()
+        self.assertNotEqual(Path(env["PREVUE_HOME"]), Path.home() / ".prevue")
+        self.assertEqual(env["PREVUE_HOME"], str(E.PREVUE_HOME))
+        self.assertNotIn("PREVUE_PORT", env)
+        self.assertIn(E.expected_port(), range(int(env["PREVUE_PORT_BASE"]), int(env["PREVUE_PORT_BASE"]) + 100))
+        self.assertFalse(set(range(8791, 8891)) & set(range(E.PORT_BASE, E.PORT_BASE + 100)))
+
+    def test_project_records_stay_where_prevue_keeps_them(self):
+        self.assertEqual(E.PROJECTS, Path.home() / ".prevue/projects")
+
     def test_p90_is_the_ninth_of_ten(self):
         self.assertEqual(E.p90(range(1, 11)), 9)
 

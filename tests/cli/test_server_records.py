@@ -290,9 +290,9 @@ class Cli(unittest.TestCase):
         self.servers = os.path.join(self.home, "servers")
         os.makedirs(self.servers)
 
-    def prevue(self, *args):
+    def prevue(self, *args, home=None, **extra):
         # 저장소 밖(gradlew 없음)에서 친다 — 이 저장소의 자리를 계산하지 않게
-        p = subprocess.run([str(CLI)] + list(args), cwd=self.home, env=prevue_env(self.home),
+        p = subprocess.run([str(CLI)] + list(args), cwd=self.home, env=prevue_env(home or self.home, **extra),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         return p.returncode, json.loads(p.stdout.decode().strip().splitlines()[-1])
 
@@ -445,6 +445,16 @@ class Cli(unittest.TestCase):
         self.assertEqual([os.path.exists(p) for p in (key, jars, legacy)], [False, False, False],
                          "내린 서버의 jar 표 · 오래 아무도 가리키지 않은 복사본 · 옛 자리의 복사본을 지운다")
         self.assertTrue(os.path.exists(fresh), "막 만든 복사본은 다른 시작이 쓰려는 것일 수 있어 둔다")
+
+    def test_격리한_홈의_stop_all_은_공용_홈의_서버를_내리지_않는다(self):
+        port, fake = self.broken_server()
+        isolated = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, isolated)
+        rc, out = self.prevue("stop", "--all", home=isolated, HOME=self.home)
+        self.assertEqual((rc, out.get("stopped")), (0, 0), out)
+        self.assertIsNone(fake.poll())
+        rc, out = self.prevue("stop", "--all", HOME=self.home)
+        self.assertEqual((rc, out.get("stopped")), (0, 1), out)
 
     def test_TERM_을_무시하는_서버는_KILL_로_내린다(self):
         port, fake = self.broken_server(ignore_term=True)
