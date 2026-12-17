@@ -154,6 +154,7 @@ class BorrowedTest(unittest.TestCase):
         self.path.write_bytes(b"mine")
         with self.assertRaises(SystemExit):
             file.put(b"tool")
+        self.assertFalse(file.give_back())
         self.assertEqual(self.path.read_bytes(), b"mine")
 
 
@@ -169,6 +170,8 @@ class EditTest(unittest.TestCase):
                "calls": [call(4400, ["thumb"])], "cost": 1}
         seen = A.judged(A.prevue_row(json.loads(json.dumps({"raw": raw, "kind": "text", "n": 1, "load": 1, "at": {"shown": 4050}}))))
         self.assertEqual((seen["requestToResult"], seen["saveToShown"], seen["problems"]), (3400, 1050, []))
+        self.assertEqual(A.judged(A.prevue_row({"raw": raw, "kind": "text", "n": 1, "load": 1, "sleptMs": 5000, "at": {"shown": 4050}}))["problems"],
+                         ["재는 동안 잠듦"])
         raw["cards"].append({"ok": False, "sha": None})
         self.assertEqual(A.judged(A.prevue_row({"raw": raw, "kind": "text", "n": 1, "load": 1, "at": {"shown": 4050}}))["problems"], ["렌더 실패"])
 

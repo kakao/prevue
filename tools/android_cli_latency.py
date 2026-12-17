@@ -56,11 +56,6 @@ TOOLS = ("Bash(android:*)", "Bash(jq:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(
 FOLDERS = [str(HOME), "/tmp", "/private/tmp", tempfile.gettempdir()]
 
 
-def asleep(wall, awake):
-    """벽시계와, 잠든 동안 멈추는 시계의 차이(ms)."""
-    return max(0, (time.time() - wall) - (time.monotonic() - awake)) * 1000
-
-
 def android_binary():
     found = shutil.which("android", path=os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if p != str(SHIM)))
     if not found:
@@ -190,12 +185,10 @@ def pristine():
 class Record(E.Record):
     def __init__(self, args):
         super().__init__(args)
-        self.clock = time.time(), time.monotonic()
         self.write({"type": "android-meta", **(android_state() if VERSION.is_file() else {})})
 
     def sample(self, layer, tool, condition, kind, number, **raw):
-        began, self.clock = self.clock, (time.time(), time.monotonic())
-        row = dict(type="sample", layer=layer, tool=tool, condition=condition, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=asleep(*began), **raw)
+        row = dict(type="sample", layer=layer, tool=tool, condition=condition, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=self.slept(), **raw)
         self.write(row)
         seen = judged(row)
         took = "-" if seen["requestToResult"] is None else f"{seen['requestToResult'] / 1000:.2f}s"
@@ -683,6 +676,14 @@ class Borrowed:
         self.last = data
         return E.now_ms()
 
+    def give_back(self):
+        """되돌렸으면 True. 남이 고친 글이면 그대로 두고 False."""
+        try:
+            self.put(self.origin)
+        except SystemExit:
+            return False
+        return True
+
 
 def edited(origin, edits):
     found = {}
@@ -714,11 +715,12 @@ def target(args):
             sides[tool]()
             file.put(file.origin)
     finally:
-        if file.last != file.origin:
-            file.put(file.origin)
+        kept = file.give_back()
         E.prevue("stop", "--project", repo, check=False)
         release(repo)
         report([record.path])
+        if not kept:
+            print(f"재는 동안 {path} 가 바뀌어 되돌리지 않았다. 원본: {file.backup}", file=sys.stderr)
 
 
 def target_table(file, edits, draw):

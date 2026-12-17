@@ -395,8 +395,14 @@ def meta(args):
             "aot": sorted(p.name for p in (PREVUE_HOME / "aot").glob("*.aot"))}
 
 
+def asleep(wall, awake):
+    """벽시계와, 잠든 동안 멈추는 시계의 차이(ms)."""
+    return max(0, (time.time() - wall) - (time.monotonic() - awake)) * 1000
+
+
 class Record:
     def __init__(self, args):
+        self.clock = time.time(), time.monotonic()
         name = args.command
         RUNS.mkdir(parents=True, exist_ok=True)
         self.path = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.jsonl"
@@ -409,9 +415,13 @@ class Record:
         with open(self.path, "a", encoding="utf-8") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
+    def slept(self):
+        began, self.clock = self.clock, (time.time(), time.monotonic())
+        return asleep(*began)
+
     def turn(self, layer, kind, number, turn):
         turn["kind"] = kind
-        row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], raw=turn, **measured(turn))
+        row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=self.slept(), raw=turn, **measured(turn))
         self.write(row)
         fmt = lambda v: "-" if v is None else f"{v / 1000:.2f}s"
         print(f"  {layer} {kind} {number}: 요청→표시 {fmt(row['requestToShown'])} · 저장→표시 {fmt(row['saveToShown'])} · "
