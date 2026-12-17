@@ -95,7 +95,7 @@ def run_one(case, i, args, tag):
         if os.path.dirname(case["dir"]) == CASES:
             env["EVAL_PREVUE_PERMITTED"] = "1"
         t0 = time.time()
-        timed_out = False
+        expired_after = None
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
             p = subprocess.run(agy_cmd(case["prompt"], timeout, args, allowed(case, args.mcp == "on")), cwd=ws, env=env, capture_output=True, text=True,
@@ -103,7 +103,7 @@ def run_one(case, i, args, tag):
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-            stderr, rc, timed_out = "TIMEOUT", -1, True
+            stderr, rc, expired_after = "TIMEOUT", -1, timeout
         secs = time.time() - t0
         with open(os.path.join(rdir, tag + ".jsonl"), "w") as f:
             f.write(stdout)
@@ -117,9 +117,7 @@ def run_one(case, i, args, tag):
                 trace["prevue_log"] = f.read()
         except OSError:
             trace["prevue_log"] = ""
-        why = broken(trace, rc, stderr, timeout if timed_out else None)
-        if why:
-            raise RuntimeError(why)
+        require_finished(trace, rc, stderr, expired_after)
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
         results = [grade(g, trace, lambda g, t: judge(g, t, args)) for g in case["graders"]]
         return verdict({"case": case["name"], "run": i, "trace": trace, "grades": results})
@@ -258,14 +256,13 @@ def parse(jsonl):
 
 # ── 채점 ─────────────────────────────────────────────────────────────────────
 
-def broken(trace, rc, stderr, timed_out):
+def require_finished(trace, rc, stderr, expired_after):
     if trace["asked"]:
-        return None
-    if timed_out:
-        return "시간 초과(%d초)" % timed_out
+        return
+    if expired_after:
+        raise RuntimeError("시간 초과(%d초)" % expired_after)
     if trace["status"] != "SUCCESS":
-        return "턴이 끝나지 않았다(rc=%s): %s" % (rc, trace["error"].split("\n")[0] or cause(stderr))
-    return None
+        raise RuntimeError("턴이 끝나지 않았다(rc=%s): %s" % (rc, trace["error"].split("\n")[0] or cause(stderr)))
 
 
 def judge(g, trace, args):

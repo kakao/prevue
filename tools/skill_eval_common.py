@@ -218,8 +218,6 @@ JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["p
                 "properties": {"pass": {"type": "boolean"}, "reason": {"type": "string"}}}
 
 
-# ── 하네스 오류 ───────────────────────────────────────────────────────────────
-
 SKILL_FAILED, HARNESS_FAILED = 1, 3
 
 
@@ -256,9 +254,7 @@ def judged(g, ask):
 
 def verdict(run):
     failed = [g for g in run["grades"] if not g["pass"]]
-    run["pass"] = not failed
-    run["harness"] = bool(failed) and all(g.get("harness") for g in failed)
-    return run
+    return dict(run, **{"pass": not failed, "harness": bool(failed) and all(g.get("harness") for g in failed)})
 
 
 def harness_run(name, i, why):
@@ -312,7 +308,7 @@ def regrade(results, case_dirs, keep):
 def exit_code(results):
     if any(not r["pass"] and not r["harness"] for r in results):
         return SKILL_FAILED
-    return HARNESS_FAILED if any(r["harness"] for r in results) else 0
+    return HARNESS_FAILED if not results or any(r["harness"] for r in results) else 0
 
 
 def guarded(main, argv):

@@ -58,20 +58,23 @@ def printed(results):
 
 
 class CodexTurnTest(unittest.TestCase):
-    def broken(self, *events, **kw):
-        return CODEX.broken(CODEX.parse(lines(*events)), kw.get("rc", 0), kw.get("stderr", ""), kw.get("timed_out"))
+    def finished(self, *events, **kw):
+        CODEX.require_finished(CODEX.parse(lines(*events)), kw.get("rc", 0), kw.get("stderr", ""), kw.get("expired_after"))
 
     def test_a_turn_cut_after_the_agent_spoke_is_a_harness_error(self):
-        self.assertIn(CAPACITY, self.broken(STARTED, SPOKE, *FAILED, rc=1))
+        with self.assertRaisesRegex(RuntimeError, CAPACITY):
+            self.finished(STARTED, SPOKE, *FAILED, rc=1)
 
     def test_a_turn_that_recovered_from_a_disconnect_is_graded(self):
-        self.assertIsNone(self.broken(STARTED, RECONNECTING, SPOKE, COMPLETED))
+        self.finished(STARTED, RECONNECTING, SPOKE, COMPLETED)
 
     def test_a_timeout_after_the_agent_spoke_is_a_harness_error(self):
-        self.assertEqual(self.broken(STARTED, SPOKE, rc=-1, timed_out=300), "시간 초과(300초)")
+        with self.assertRaisesRegex(RuntimeError, r"^시간 초과\(300초\)$"):
+            self.finished(STARTED, SPOKE, rc=-1, expired_after=300)
 
     def test_a_turn_that_never_ended_names_the_cause(self):
-        self.assertIn("ERROR: no login", self.broken(STARTED, SPOKE, rc=1, stderr="Reading additional input from stdin...\nERROR: no login\n"))
+        with self.assertRaisesRegex(RuntimeError, "ERROR: no login"):
+            self.finished(STARTED, SPOKE, rc=1, stderr="Reading additional input from stdin...\nERROR: no login\n")
 
 
 class AgyTurnTest(unittest.TestCase):
@@ -81,20 +84,22 @@ class AgyTurnTest(unittest.TestCase):
     TIMEOUT = {"event": "result", "result": {"status": "ERROR", "response": "", "error": "print timeout after 3s with the turn still in progress"}}
 
     def test_a_failed_result_after_a_tool_call_is_a_harness_error(self):
-        self.assertIn("print timeout", AGY.broken(AGY.parse(lines(self.SPOKE, self.TIMEOUT)), 3, "", None))
+        with self.assertRaisesRegex(RuntimeError, "print timeout"):
+            AGY.require_finished(AGY.parse(lines(self.SPOKE, self.TIMEOUT)), 3, "", None)
 
     def test_a_stream_cut_without_a_result_is_a_harness_error(self):
-        self.assertEqual(AGY.broken(AGY.parse(lines(self.SPOKE)), -1, "TIMEOUT", 300), "시간 초과(300초)")
+        with self.assertRaisesRegex(RuntimeError, r"^시간 초과\(300초\)$"):
+            AGY.require_finished(AGY.parse(lines(self.SPOKE)), -1, "TIMEOUT", 300)
 
     def test_a_success_is_graded(self):
         done = {"event": "result", "result": {"status": "SUCCESS", "response": "done"}}
-        self.assertIsNone(AGY.broken(AGY.parse(lines(self.SPOKE, done)), 0, "", None))
+        AGY.require_finished(AGY.parse(lines(self.SPOKE, done)), 0, "", None)
 
     def test_what_fails_after_the_question_does_not_matter(self):
         with mock.patch.object(AGY, "asked", return_value=[{"question": "Go?", "options": ["Yes"]}]):
             trace = AGY.parse(lines(self.SPOKE, self.QUESTION, self.TIMEOUT))
-        self.assertIsNone(AGY.broken(trace, 3, "", None))
-        self.assertIsNone(AGY.broken(trace, -1, "TIMEOUT", 300))
+        AGY.require_finished(trace, 3, "", None)
+        AGY.require_finished(trace, -1, "TIMEOUT", 300)
 
 
 class JudgeTest(unittest.TestCase):
@@ -198,6 +203,7 @@ class ReportTest(unittest.TestCase):
     def test_exit_codes(self):
         passed, failed, lost = run(grades=[OK]), run(grades=[BAD]), C.harness_run("c", 1, "끊김")
         self.assertEqual(C.exit_code([passed]), 0)
+        self.assertEqual(C.exit_code([]), 3)
         self.assertEqual(C.exit_code([passed, lost]), 3)
         self.assertEqual(C.exit_code([passed, lost, failed]), 1)
 
