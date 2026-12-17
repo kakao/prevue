@@ -98,11 +98,11 @@ internal class RenderEngine(
         resourceIds = ResourceIds(renderer, surfaces)
         sessionSurfaces = surfaces.session
         disposal = SessionDisposal(surfaces.session)
-        loaders = SharedLoaders(spec, surfaces, dispatchers)
+        loaders = SharedLoaders(spec, surfaces)
         outDir.mkdirs()
     }
 
-    internal fun preloaded(): SharedLoaders.Preloaded = loaders.preloaded(live?.task?.classLoader)
+    internal val cacheHits: Long get() = loaders.cacheHits
 
     override suspend fun codeChanged() { elements.codeChanged(); loaders.codeChanged(); outputs.afterBuild = false }
 
@@ -151,36 +151,31 @@ internal class RenderEngine(
         disposeLive()
         ph["disposeMs"] = monotonic.elapsedMs(t)
         val own = interactive || ownLoader
-        val started = when (val s = start(p, ph, usePrivate = own || !preloadNext, counted = !own)) {
+        val started = when (val s = start(p, ph, SharedLoaders.Role.LIVE, usePrivate = own || !preloadNext, counted = !own)) {
             is Start.Ready -> s
             is Start.Failed -> return s.out
         }
         live = started.session
         scrollBroken = null
         val out = if (interactive) renderInteractive(started.timing) else renderLive(started.timing)
-        learnFrom(started)
         return out
     }
 
     override suspend fun showAside(p: PreviewSpec, tree: Boolean): RenderOutput {
         if (lostThread != null) return lostOutput(p)
         val usePrivate = !preloadNext || live?.task?.classLoader?.let { it === loaders.current } == true
-        val started = when (val s = start(p, mutableMapOf(), usePrivate, counted = true)) {
+        val started = when (val s = start(p, mutableMapOf(), SharedLoaders.Role.ASIDE, usePrivate, counted = true)) {
             is Start.Ready -> s
             is Start.Failed -> return s.out
         }
         try {
-            return renderOn(started.session, started.timing, tree = if (tree) TreeOut.WRITTEN else TreeOut.NONE).also { learnFrom(started) }
+            return renderOn(started.session, started.timing, tree = if (tree) TreeOut.WRITTEN else TreeOut.NONE)
         } finally {
             if (lostThread == null) dispose(started.session)
         }
     }
 
     override fun copyImage(out: RenderOutput, previewId: String): RenderOutput = artifacts.copyImage(out, previewId)
-
-    private fun learnFrom(s: Start.Ready) {
-        if (!s.usePrivate && preloadNext && lostThread == null) loaders.learnFrom(s.session.task)
-    }
 
     private fun layoutFor(p: PreviewSpec, ph: MutableMap<String, Long>): Pair<Configuration, String>? {
         val t = monotonic.nowNs()
@@ -195,11 +190,11 @@ internal class RenderEngine(
     }
 
     private sealed interface Start {
-        class Ready(val session: LayoutlibSession, val timing: RenderTiming, val usePrivate: Boolean) : Start
+        class Ready(val session: LayoutlibSession, val timing: RenderTiming) : Start
         class Failed(val out: RenderOutput) : Start
     }
 
-    private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, usePrivate: Boolean, counted: Boolean): Start {
+    private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, role: SharedLoaders.Role, usePrivate: Boolean, counted: Boolean): Start {
         val t0 = monotonic.nowNs()
         val (cfg, xml) = layoutFor(p, ph) ?: return Start.Failed(failedBefore(p, phrase("render.noInstances")))
         val logger = RenderLogger()
@@ -207,7 +202,7 @@ internal class RenderEngine(
         var handedOver = false
         try {
             val tb = monotonic.nowNs()
-            val task = when (val built = buildTask(p, cfg, logger, lease, usePrivate)) {
+            val task = when (val built = buildTask(p, cfg, logger, lease, role, usePrivate)) {
                 is Built.Task -> built.task
                 is Built.Failed -> return Start.Failed(built.out)
             }
@@ -221,7 +216,7 @@ internal class RenderEngine(
             val timing = RenderTiming(monotonic.elapsedMs(t0), 0, loaders.currentEmpty || usePrivate, ph)
             if (counted) countTask()
             resourceIds.registeredByFirstLoader()
-            return Start.Ready(session, timing, usePrivate).also { handedOver = true }
+            return Start.Ready(session, timing).also { handedOver = true }
         } finally {
             if (!handedOver) lease.releaseQuietly()
         }
@@ -233,11 +228,13 @@ internal class RenderEngine(
     }
 
     private suspend fun buildTask(
-        p: PreviewSpec, cfg: Configuration, logger: RenderLogger, lease: RendererLease, usePrivate: Boolean,
+        p: PreviewSpec, cfg: Configuration, logger: RenderLogger, lease: RendererLease, role: SharedLoaders.Role, usePrivate: Boolean,
     ): Built {
         val before = RenderTiming.failedBeforeRender(true)
         return try {
-            val task = loaders.building(own = usePrivate) { lease.build(renderService.taskBuilder(renderer.module, cfg, logger)) }
+            val task = loaders.building(if (preloadNext) role else SharedLoaders.Role.ISOLATED, own = usePrivate) {
+                lease.build(renderService.taskBuilder(renderer.module, cfg, logger))
+            }
             if (task != null) Built.Task(LayoutlibBars.decorated(task, p))
             else Built.Failed(failedBefore(p, phrase("render.taskNotCreated", "why" to logger.messages.joinToString { it.html })))
         } catch (e: Exception) {
@@ -245,7 +242,7 @@ internal class RenderEngine(
         }
     }
 
-    private suspend fun countTask() {
+    private fun countTask() {
         val fresh = preloadNext && loaders.currentEmpty
         if (fresh) loaders.claimedForNewGeneration()
         val now = loaderCount.value
@@ -381,11 +378,11 @@ internal class RenderEngine(
 
     suspend fun close() {
         try { disposeLive() } finally {
-            try { artifacts.close() } finally { if (lostThread == null) { loaders.close(); renderer.close() } }
+            try { artifacts.close() } finally { if (lostThread == null) { loaders.buildChanged(); renderer.close() } }
         }
     }
 
-    fun closeUnstarted() = try { artifacts.closeUnstarted() } finally { loaders.closeUnstarted(); renderer.close() }
+    fun closeUnstarted() = try { artifacts.closeUnstarted() } finally { renderer.close() }
 
     private data class LoaderCount(val gen: Int, val tasks: Int)
     private companion object {

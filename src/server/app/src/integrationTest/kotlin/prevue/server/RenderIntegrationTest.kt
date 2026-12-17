@@ -272,12 +272,24 @@ class RenderIntegrationTest {
         assertTrue(partial.isEmpty(), "단계가 빠진 카드 ${partial.size}장 — ${partial.firstOrNull()?.phases}")
     }
 
-    @Test @Order(2) fun `다음 로더가 이 세대의 라이브러리 클래스를 미리 쥔다`() {
-        var c = engine.preloaded()
-        eventually(20_000, pollMs = 200) { c = engine.preloaded(); c.held * 10 >= c.used * 9 }
-        assertTrue(c.used > 1000, "이 세대가 쓴 라이브러리 클래스가 ${c.used}개")
-        assertTrue(c.held * 10 >= c.used * 9, "다음 로더가 ${c.held}/${c.used}개만 쥐었다")
-        assertTrue(c.projectHeld.isEmpty(), "다음 로더가 프로젝트 클래스 ${c.projectHeld.size}개를 쥐었다 — ${c.projectHeld.take(3)}")
+    @Test @Order(2) fun `세대를 바꾸면 라이브러리와 변환 결과만 다시 쓴다`() = runBlocking {
+        awaitDirectEngine()
+        val preview = ws.now.board!!.focusCard.spec
+        val surfaces = RendererSurfaces(engine.renderer).opened()
+        fun shared() = surfaces.sharedLoader.value.get(surfaces.manager.value) as ClassLoader
+        assertTrue(engine.show(preview).ok)
+        val before = shared()
+        val name = preview.fqn.substringBeforeLast('.')
+        val project = Class.forName(name, false, before)
+        val library = Class.forName("androidx.compose.runtime.Composer", false, before)
+        val hits = engine.cacheHits
+        engine.codeChanged()
+        assertTrue(engine.show(preview).ok)
+        val after = shared()
+        assertTrue(before !== after)
+        assertTrue(project !== Class.forName(name, false, after))
+        assertTrue(library === Class.forName("androidx.compose.runtime.Composer", false, after))
+        assertTrue(engine.cacheHits > hits, "같은 클래스의 변환 결과를 다시 쓰지 않았다")
     }
 
     @Test @Order(3) fun `인터랙티브에서 끌면 그림이 바뀐다`() {
@@ -1116,6 +1128,7 @@ class RenderIntegrationTest {
         assertTrue(engine.showAside(preview, tree = true).ok)
         val replacement = shared()
         assertTrue(previous !== replacement, "세대가 바뀌었는데 같은 로더를 받았다")
+        assertTrue(previous.parent !== replacement.parent, "옆 그림이 옛 라이브의 라이브러리를 공유한다")
         assertFalse(previous.isDisposed, "옆 태스크가 라이브 세션의 로더를 폐기했다")
         engine.disposeLive()
         assertTrue(previous.isDisposed, "마지막 세션을 해제해도 옛 공유 로더가 남았다")

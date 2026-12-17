@@ -115,7 +115,6 @@ def with_preview(text, top=24, broken=False):
 
 
 def body_edit(screen, top):
-    # 같은 화면에서 호출 구조까지 바꿔 리터럴 패치를 피한다.
     source = with_preview(screen, top)
     return replaced(source, PADDING % top, (PADDING % top).replace("40.dp", "(24 + 16).dp"))
 
