@@ -3,6 +3,7 @@
 
   python3 tools/edit_latency.py prepare              # Pearl 복사본 · 이 체크아웃으로 구운 플러그인 · 빌드 설정(3회 재기)
   python3 tools/edit_latency.py script [--runs 30]   # 저장 → 표시. 모델을 부르지 않는다
+  python3 tools/edit_latency.py script --only body  # 본문을 바꿔 재컴파일
   python3 tools/edit_latency.py agent [--rounds 10]  # 실제 Claude 에이전트. 모델 비용이 든다
   python3 tools/edit_latency.py report <기록.jsonl>…
 
@@ -66,7 +67,7 @@ PROMPTS = {
     "open": f"{REPO} 의 OrdersScreenPreview 프리뷰를 열어 보여 줘.",
     "recover": f"{SCREEN} 를 저장했는데 프리뷰가 안 바뀌어. 컴파일 오류를 고치고 다시 확인해 줘.",
 }
-EDITS = ("text", "padding", "recover")
+EDITS = ("text", "padding", "recover", "body")
 MCP = "mcp__plugin_prevue_prevue__"
 STAGES = ("request", "firstTool", "save", "built", "rendered", "shown", "agentImage")
 RELOAD = re.compile(r"reload \[.*?\]: ok=true detect=(\d+)ms wait=(\d+)ms compile=(\d+|null)ms .*saveToScreen=(\d+)ms")
@@ -111,6 +112,12 @@ def with_preview(text, top=24, broken=False):
     if broken:
         text = replaced(text, SURFACE, BROKEN)
     return text + PREVIEW
+
+
+def body_edit(screen, top):
+    # 같은 화면에서 호출 구조까지 바꿔 리터럴 패치를 피한다.
+    source = with_preview(screen, top)
+    return replaced(source, PADDING % top, (PADDING % top).replace("40.dp", "(24 + 16).dp"))
 
 
 def shown_at(shown, shas, card, since):
@@ -492,7 +499,7 @@ def script(args):
                     settled(watch, SCREEN)
                     time.sleep(args.gap)
                 before = shas(settled(watch))
-                if kind in ("padding", "recover"):
+                if kind in ("padding", "recover", "body"):
                     top = 64 - top
                 if kind == "recover":
                     broken_save(watch, with_preview(screen, top, broken=True))
@@ -500,6 +507,8 @@ def script(args):
                 start = now_ms()
                 if kind == "text":
                     save(STRINGS, text(i + 1))
+                elif kind == "body":
+                    save(SCREEN, body_edit(screen, top))
                 elif kind in ("padding", "recover"):
                     save(SCREEN, with_preview(screen, top))
                 else:
