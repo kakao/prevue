@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import prevue.application.domain.model.Keyed
 import prevue.application.domain.model.PhraseException
 import prevue.application.domain.model.TabMove
+import prevue.application.domain.model.TargetCandidates
 import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -319,6 +320,51 @@ class UseCaseTest {
         assertEquals("tabs.fqnNoSource", ((e as PhraseException).phrase as Keyed).key)
         assertNull(uc.workspace.now.board)
         assertTrue(uc.workspace.now.tabs.isEmpty())
+    }
+
+    @Test fun `파일 클래스를 뺀 이름도 하나뿐이면 그 함수의 카드로 들어간다`() {
+        val uc = fx.graph()
+        runBlocking { uc.tabs.openPreview("demo.Card1", null, emptyMap(), "test") }
+        val s = uc.workspace.now
+        assertEquals(fx.file.canonicalPath, s.activeTab)
+        assertEquals("demo.CardsKt.Card1", s.board!!.focusCard.spec.fqn)
+        assertTrue(s.interactive)
+    }
+
+    @Test fun `함수 이름만 줘도 하나뿐이면 그 함수의 index번째 카드로 들어간다`() {
+        File(fx.srcRoot, "demo/Names.kt").writeText("package demo\nclass Names : PreviewParameterProvider<String> { override val values = sequenceOf(\"a\", \"b\") }\n")
+        fx.file.writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun Card0() {}\n@Preview\nfun Card1(@PreviewParameter(Names::class) n: String) {}\n")
+        fx.renderer.providerValues["demo.Names"] = 2
+        val uc = fx.graph()
+        runBlocking { uc.tabs.openPreview("Card1", 1, emptyMap(), "test") }
+        val b = uc.workspace.now.board!!
+        assertEquals(2, b.focus)
+        assertEquals(1, b.focusCard.spec.paramIndex)
+    }
+
+    @Test fun `같은 이름의 프리뷰가 여럿이면 열지 않고 전체 이름을 모두 돌려준다`() {
+        File(fx.srcRoot, "demo/More.kt").writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun Card1() {}\n")
+        val uc = fx.graph()
+        for (target in listOf("Card1", "demo.Card1")) {
+            val e = runCatching { runBlocking { uc.tabs.openPreview(target, null, emptyMap(), "test") } }.exceptionOrNull()
+            assertEquals(setOf("demo.CardsKt.Card1", "demo.MoreKt.Card1"), (e as TargetCandidates).candidates.toSet(), target)
+            assertEquals("tabs.fqnMany", (e.phrase as Keyed).key)
+        }
+        assertNull(uc.workspace.now.board)
+        runBlocking { uc.tabs.openPreview("demo.MoreKt.Card1", null, emptyMap(), "test") }
+        assertEquals("demo.MoreKt.Card1", uc.workspace.now.board!!.focusCard.spec.fqn)
+    }
+
+    @Test fun `없는 함수 이름은 FQN이 아니라고 거절한다`() {
+        val uc = fx.graph()
+        val e = runCatching { runBlocking { uc.tabs.openPreview("Nowhere", null, emptyMap(), "test") } }.exceptionOrNull()
+        assertEquals("tabs.notFqn", ((e as PhraseException).phrase as Keyed).key)
+    }
+
+    @Test fun `다른 패키지를 가리킨 짧은 이름은 같은 함수 이름이어도 열지 않는다`() {
+        val uc = fx.graph()
+        val e = runCatching { runBlocking { uc.tabs.openPreview("other.Card1", null, emptyMap(), "test") } }.exceptionOrNull()
+        assertEquals("tabs.fqnNoSource", ((e as PhraseException).phrase as Keyed).key)
     }
 
     @Test fun `제공자 값 개수가 바뀐 저장은 값이 다른 파일에 있어도 카드 수가 따라간다`() {
