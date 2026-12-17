@@ -106,6 +106,13 @@ class ResourcePatchesTest {
         assertTrue(w is WaitResult.BoardDone && w.complete, "$w")
     }
 
+    @Test fun `값 하나를 고친 저장은 그 항목만 렌더러에서 찾는다`() {
+        val (uc, file) = opened()
+        write(file, xml("title" to "B", "done" to "Done"))
+        uc.watch(file)
+        assertEquals(listOf(listOf(title)), values.lookups.toList())
+    }
+
     @Test fun `새 항목은 R id를 받아 낡음 없이 넣는다`() {
         val (uc, file) = opened()
         write(file, xml("title" to "A", "done" to "Done", "fresh" to "New"))

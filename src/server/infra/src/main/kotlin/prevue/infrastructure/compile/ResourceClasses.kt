@@ -17,8 +17,8 @@ internal class ResourceClasses(val compileDir: File, private val renderDir: File
         if (siblings.isEmpty() || ids.keys.any { !PLAIN.matches(it.name) }) return false
         val packages = owners.getOrPut(file) { packagesWith(rJars, siblings.groupBy({ it.type }, { fieldOf(it.name) }).mapValues { it.value.toSet() }) }
         val changes = ids.entries.groupBy({ it.key.type }, { it.key.name to it.value }).map { (type, fields) ->
-            val entries = packages.map { "$it/R$$type.class" }.filter { bytesOf(it) != null }
-            if (entries.isEmpty()) return false
+            val entries = packages.map { "$it/R$$type.class" }
+            if (entries.isEmpty() || entries.any { bytesOf(it) == null }) return false
             entries to fields.toMap()
         }
         for ((entries, fields) in changes) entries.forEach { write(it, withFields(bytesOf(it)!!, fields)) }

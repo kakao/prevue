@@ -104,7 +104,8 @@ data class WorkspaceState(
 
     fun withoutFailed(done: Set<SourceId>): WorkspaceState {
         val left = failedSources - done
-        return copy(failedSources = left, lastCompileFailure = lastCompileFailure?.takeIf { failure -> failure.sources.any { it in left } })
+        val failure = lastCompileFailure?.let { it.copy(read = it.read.filterKeys(left::contains)) }?.takeIf { it.read.isNotEmpty() }
+        return copy(failedSources = left, lastCompileFailure = failure)
     }
 
     fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)

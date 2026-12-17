@@ -10,6 +10,7 @@ import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.Work
 import prevue.application.domain.model.lines
 import prevue.application.domain.model.phrase
@@ -91,7 +92,14 @@ class StaleCallers(
 
     fun failedLast(file: SourceId): Boolean = file in ws.now.failedSources
 
-    fun failedSources(): List<SourceId> = ws.now.failedSources.toList()
+    fun failedSources(): List<SourceId> = present(ws.now.failedSources.toList())
+
+    fun recordUnresolved(ed: WorkspaceEditor, left: Unresolved, preview: PreviewSpec, by: String, atMs: Long) {
+        val result = left.result
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), result.files, result.messages, result.hint))
+        val failed = ReloadResult.CompileFailed(preview, result, ws.now.stale, result.ms, by, timing = null, read = left.read)
+        ed.update { it.copy(lastCompileFailure = failed, lastCompileFailureAtMs = atMs) }
+    }
 
     suspend fun newWaiting(beside: List<SourceId>): Boolean = waiting(beside).first.isNotEmpty()
 

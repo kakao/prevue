@@ -221,6 +221,7 @@ class Tabs @Inject internal constructor(
         if (c.ok) {
             ed.markHiddenTabsStale()
             modules.releaseHeld(ed, batch.files)
+            batch.unresolved?.let { modules.recordUnresolved(ed, it, p, by, ws.now.openedAtMs) }
             return
         }
         ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))

@@ -306,6 +306,7 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
     override var preparedAtMs: Long? = null
     val declared = CopyOnWriteArrayList<ResourceKey>()
     var declareOk = true
+    val lookups = CopyOnWriteArrayList<List<ResourceKey>>()
     override suspend fun declare(file: ResourceFile, siblings: Collection<ResourceKey>, keys: Collection<ResourceKey>): Boolean {
         if (declareOk) declared += keys
         return declareOk
@@ -316,7 +317,7 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
         val q = File(file.path).parentFile.name.removePrefix("values").removePrefix("-")
         return Regex("""<(\w+) name="([^"]+)">([^<]*)</\1>""").findAll(text).map { ResourceEntry(ResourceKey(it.groupValues[1], it.groupValues[2], q), it.groupValues[3]) }.toList()
     }
-    override suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup> = keys.associateWith(::lookup)
+    override suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup> = keys.associateWith(::lookup).also { lookups += keys.toList() }
     private fun lookup(key: ResourceKey): ResourceLookup {
         (over[key] ?: apk[key])?.let { return ResourceLookup.Value(it) }
         return if ((over.keys + apk.keys).any { it.type == key.type && it.name == key.name }) ResourceLookup.NoConfig else ResourceLookup.NoName

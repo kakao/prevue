@@ -54,6 +54,13 @@ class ResourceClassesTest {
         assertEquals(mapOf("title" to 1, "one" to 10, "two" to 11), idsIn(compiled, "a.R\$string"))
     }
 
+    @Test fun `같은 항목을 가진 모듈 하나라도 그 종류의 R이 없으면 다른 모듈에만 더하지 않는다`() {
+        val gap = "b/R\$dimen" to rClass("b/R\$dimen", "pad" to 5)
+        val jars = jar(*lib("a", "title" to 1), *lib("b", "title" to 1), gap)
+        assertFalse(classes.add(jars, "strings.xml", listOf(key("title")), mapOf(key("gap", "dimen") to 8)))
+        assertFalse(compiled.exists())
+    }
+
     @Test fun `모듈을 모르거나 그 종류의 R이 없거나 이름에 점이 있으면 아무것도 쓰지 않는다`() {
         val jars = jar(*lib("a", "title" to 1))
         assertFalse(classes.add(jars, "strings.xml", emptyList(), mapOf(key("fresh") to 7)))

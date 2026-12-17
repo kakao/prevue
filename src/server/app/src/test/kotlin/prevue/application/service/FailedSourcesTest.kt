@@ -122,6 +122,44 @@ class FailedSourcesTest {
         assertTrue(uc.await(fx.file) is WaitResult.BoardDone)
     }
 
+    @Test fun `함께 실패한 파일 중 하나를 열며 컴파일하면 그 파일의 옛 시각이 기다림을 막지 않는다`() {
+        val uc = opened()
+        fx.compiler.broken = setOf(other)
+        listOf(fx.file, other).forEach(::touch)
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path, other.path), "watch") }
+        touch(fx.file)
+        fx.compiler.built = mapOf(":app" to 10_000_000L)
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        assertEquals(mapOf(other.path to other.lastModified()), uc.workspace.now.lastCompileFailure?.read?.mapKeys { it.key.location })
+        assertTrue(uc.await(fx.file) is WaitResult.BoardDone)
+        assertTrue(uc.await(other) is WaitResult.CompileFailed)
+    }
+
+    @Test fun `실패한 파일의 이름을 바꾸면 없는 경로 대신 새 파일을 컴파일하고 실패를 닫는다`() {
+        val uc = opened()
+        fx.compiler.broken = setOf(other)
+        touch(other)
+        uc.watch(other)
+        val renamed = File(other.parentFile, "Renamed.kt").also { other.renameTo(it) }
+        val created = SourceChange(emptyList(), renamed.lastModified(), System.currentTimeMillis(), System.nanoTime(), listOf(renamed.observedSource()))
+        assertTrue(runBlocking { uc.hotReload.applyCreated(created) } is ReloadResult.Rendered)
+        assertEquals(listOf(renamed), fx.compiler.compiled.last())
+        assertNull(uc.workspace.now.stale[StaleReasons.COMPILE])
+    }
+
+    @Test fun `빈 탭을 되살려도 여전히 깨진 파일의 실패는 남는다`() {
+        val uc = opened()
+        val text = fx.file.readText()
+        touch(fx.file, "package demo\n")
+        uc.watch(fx.file)
+        fx.compiler.broken = setOf(other)
+        touch(other)
+        uc.watch(other)
+        touch(fx.file, text)
+        assertTrue(uc.watch(fx.file) is ReloadResult.Rendered)
+        assertTrue(uc.await(fx.file, other) is WaitResult.CompileFailed)
+    }
+
     @Test fun `지운 파일의 실패는 남지 않는다`() {
         val uc = opened()
         fx.compiler.broken = setOf(other)

@@ -56,7 +56,8 @@ class HotReload(
     }
 
     suspend fun applyCreated(change: SourceChange): ReloadResult? =
-        modules.failedSources().takeIf { it.isNotEmpty() }?.let { save(it, emptyList(), "watch", change) }
+        if (ws.now.failedSources.isEmpty()) null
+        else save(modules.failedSources().ifEmpty { change.created.map { it.id } }, emptyList(), "watch", change)
 
     fun catchUpValuesIn(scope: CoroutineScope): Job? = resources.changedSincePrepared().takeIf { it.isNotEmpty() }?.let { files ->
         scope.launch {
@@ -146,7 +147,7 @@ class HotReload(
         val batch = modules.compileWithNew(ed, files, texts)
         val seen = batch.seen + save.valuesSeen
         if (!batch.result.ok) return compileFailed(p, batch, seen, save)
-        batch.unresolved?.let { stillFailing(p, it, save) }
+        batch.unresolved?.let { modules.recordUnresolved(ed, it, p, save.by, ws.nowMs()) }
         modules.releaseHeld(ed, batch.files)
         engine.codeChanged()
         if (vacateIfPreviewLost(ed, files, seen)) return ReloadResult.NothingShown
@@ -166,14 +167,6 @@ class HotReload(
         return failed
     }
 
-    private fun stillFailing(preview: PreviewSpec, left: StaleCallers.Unresolved, save: Save) {
-        val result = left.result
-        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), result.files, result.messages, result.hint))
-        val at = ws.nowMs()
-        val failed = ReloadResult.CompileFailed(preview, result, ws.now.stale, ws.monotonic.elapsedMs(save.t), save.by, save.timing, read = left.read)
-        save.ed.update { it.copy(lastCompileFailure = failed, lastCompileFailureAtMs = at) }
-    }
-
     private fun vacateIfPreviewLost(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>): Boolean {
         val tab = ws.now.activeTabOrNull() ?: return false
         val why = tab.file.takeIf { it.id in files }
@@ -187,6 +180,7 @@ class HotReload(
     private suspend fun revive(ed: WorkspaceEditor, code: List<SourceId>, valuesSeen: Map<WatchedId, Long>, by: String, change: SourceChange?): ReloadResult? {
         val tab = ws.now.activeTabOrNull()?.takeIf { it.vacant != null } ?: return null
         val files = modules.holdExpectActual(ed, modules.present(code.ifEmpty { listOf(tab.file.id) }))
+        var unresolved: StaleCallers.Unresolved? = null
         if (files.isNotEmpty()) {
             live.compiling(ed, modules.sourcesOf(files), by)
             val batch = modules.compileWithNew(ed, files)
@@ -196,7 +190,8 @@ class HotReload(
                 ed.markCompiled(batch.seen + valuesSeen)
                 return ReloadResult.NothingShown
             }
-            if (batch.unresolved == null) ed.markStale(StaleReasons.COMPILE, null)
+            unresolved = batch.unresolved
+            if (unresolved == null) ed.markStale(StaleReasons.COMPILE, null)
             modules.releaseHeld(ed, batch.files)
             ed.markCompiled(batch.seen + valuesSeen)
             engine.codeChanged()
@@ -205,6 +200,7 @@ class HotReload(
         val f = tab.file
         if (tabs.vacancy(f) != null) return ReloadResult.NothingShown
         val shown = tabs.activateOrVacant(ed, tab.file.id, by, change?.mtimeMs ?: ws.nowMs())
+        if (shown != null) unresolved?.let { modules.recordUnresolved(ed, it, shown.shot.out.preview, by, ws.now.openedAtMs) }
         return shown?.let(ReloadResult::Rendered) ?: ReloadResult.NothingShown
     }
 

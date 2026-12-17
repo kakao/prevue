@@ -109,25 +109,25 @@ class ResourcePatches(
             val elsewhere = entries.filter { now[it.key] != ResourceLookup.Value(it.value) }.map { it.key }.filterTo(HashSet()) { key ->
                 others.any { (other, body) -> "\"${key.name}\"" in body && layer.parse(other, body)?.any { it.key == key } == true }
             }
-            place(layer, file, text, ResourcePolicy.behind(entries, now::getValue) { it in elsewhere }, keys.filter { now[it] is ResourceLookup.Value })
+            place(layer, file, text, ResourcePolicy.behind(entries, now::getValue) { it in elsewhere }, keys.toList())
         }
 
         private suspend fun plan(layer: ResourceValues, file: ResourceFile, old: String, text: String) {
             val after = layer.parse(file, text) ?: return markStale(file, phrase("resource.unreadable"))
             val before = layer.parse(file, old) ?: return settle(file, text, phrase("resource.unreadableBefore"))
-            val now = layer.lookup((before + after).mapTo(LinkedHashSet()) { it.key })
-            val plan = ResourcePolicy.plan(before, after, now::getValue)
-            place(layer, file, text, plan, before.map { it.key }.filter { now[it] is ResourceLookup.Value })
+            val now = layer.lookup(((before - after.toSet()) + (after - before.toSet())).mapTo(LinkedHashSet()) { it.key })
+            place(layer, file, text, ResourcePolicy.plan(before, after, now::getValue), before.map { it.key })
         }
 
-        private suspend fun place(layer: ResourceValues, file: ResourceFile, text: String, plan: ResourcePolicy.Plan, siblings: List<ResourceKey>) {
+        private suspend fun place(layer: ResourceValues, file: ResourceFile, text: String, plan: ResourcePolicy.Plan, keysInFile: List<ResourceKey>) {
             plan.stale?.let { markStale(file, it) }
-            val keys = plan.patch + declared(layer, file, siblings, plan.added)
+            val keys = plan.patch + declared(layer, file, keysInFile, plan.added)
             if (keys.isEmpty()) settled[file.id] = text else puts += Put(file, text, keys)
         }
 
-        private suspend fun declared(layer: ResourceValues, file: ResourceFile, siblings: List<ResourceKey>, added: List<ResourceKey>): List<ResourceKey> {
+        private suspend fun declared(layer: ResourceValues, file: ResourceFile, keysInFile: List<ResourceKey>, added: List<ResourceKey>): List<ResourceKey> {
             if (added.isEmpty()) return added
+            val siblings = layer.lookup(keysInFile).filterValues { it is ResourceLookup.Value }.keys
             if (layer.declare(file, siblings, added)) return added.also { this.added += it }
             markStale(file, ResourcePolicy.undeclared(added.first()))
             return emptyList()
