@@ -5,7 +5,7 @@ import com.android.layoutlib.bridge.util.ChoreographerCallbacks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-class FrameCallbackOrderTest {
+class ChoreographerCallbacksTest {
     private val callbacks = ChoreographerCallbacks()
     private val ran = mutableListOf<String>()
 
@@ -18,7 +18,7 @@ class FrameCallbackOrderTest {
         return ran.toList()
     }
 
-    @Test fun `배치를 먼저 걸어도 애니메이션이 먼저 돌고 각각 한 번만 돈다`() {
+    @Test fun `종류별 큐가 따로 돌고 각각 한 번만 돈다`() {
         post(Choreographer.CALLBACK_TRAVERSAL, "배치")
         post(Choreographer.CALLBACK_ANIMATION, "애니메이션")
         assertEquals(listOf("애니메이션", "배치"), frame())
