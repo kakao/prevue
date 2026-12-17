@@ -115,9 +115,9 @@ class Tabs @Inject internal constructor(
 
     private suspend fun deepLink(target: String, index: Int?): Pair<SourceId, Pick>? {
         if (sources.isPathTarget(target)) return null
-        val (f, fqn) = fqnTarget(target)
+        val (file, fqn) = fqnTarget(target)
             ?: throw PhraseException(phrase(if (target.contains('.')) "tabs.fqnNoSource" else "tabs.notFqn", "target" to target))
-        return f.id to Pick(index, fqn)
+        return file.id to Pick(index, fqn)
     }
 
     private suspend fun enter(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
@@ -294,11 +294,13 @@ class Tabs @Inject internal constructor(
         val fn = target.substringAfterLast('.')
         val scope = target.substringBeforeLast('.', "")
         val facade = scope.substringAfterLast('.')
-        val named = sources.sourceFiles().asSequence().filter { scope.isNotEmpty() && it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
-        named.firstOrNull { f -> previews.inFile(f.id).any { it.fqn == target } }?.let { return it to target }
+        val named = sources.sourceFiles().asSequence()
+            .filter { scope.isNotEmpty() && it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
+        named.firstOrNull { file -> previews.inFile(file.id).any { it.fqn == target } }?.let { return it to target }
         val listed = withFunction(fn)
-        listed.firstOrNull { f -> previews.inFile(f.id).any { it.fqn == target } }?.let { return it to target }
-        val near = listed.flatMap { f -> previews.inFile(f.id).filter { it.functionName == fn && within(it.fqn, scope) }.map { f to it.fqn } }
+        listed.firstOrNull { file -> previews.inFile(file.id).any { it.fqn == target } }?.let { return it to target }
+        val near = listed
+            .flatMap { file -> previews.inFile(file.id).filter { it.functionName == fn && within(it.fqn, scope) }.map { file to it.fqn } }
             .distinctBy { it.second }
         if (near.size > 1) {
             val fqns = near.map { it.second }
