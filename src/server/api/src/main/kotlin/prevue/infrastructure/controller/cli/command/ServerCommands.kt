@@ -43,7 +43,7 @@ internal object Setup : Command(
     Tool(
         "Download the toolchain (external network) in the background — answers Started right away. Needs the person's " +
             "approval — ask with the ask of a doctor or show response first. Then call the thenCall of that response.",
-        openWorld = true, takesProject = false,
+        openWorld = true, takesProject = false, outcome = true,
     ),
 ) {
     val offline = switch("offline")
@@ -64,7 +64,7 @@ internal object Warmup : Command(
         "Run Gradle once in the target repository for a module's classpath dump, in the background — answers Started " +
             "right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first. " +
             STOPPED,
-        openWorld = true,
+        openWorld = true, outcome = true,
     ),
 ) {
     val file = text("file", Kind.PATH, "<file>", Use(ABSOLUTE, positional = true))

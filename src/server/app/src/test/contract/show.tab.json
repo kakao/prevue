@@ -1,5 +1,5 @@
 {
-  "status": 200,
+  "status": 422,
   "schema": {
     "board": {
       "cards": [
@@ -37,81 +37,22 @@
       "focus": "number",
       "gen": "number"
     },
-    "by": "string",
-    "compile": "null",
-    "failure": "null",
-    "freshLoader": "boolean",
-    "height": "number",
-    "image": "string",
-    "imageUrl": "string",
-    "message": "null",
+    "exitCode": "number",
+    "failure": "string",
+    "message": "string",
     "ok": "boolean",
-    "phases": {},
-    "preview": {
-      "file": "string",
-      "fqn": "string",
-      "index": "number",
-      "methodParams": [
-        "empty"
-      ],
-      "params": {},
-      "previewId": "string"
-    },
-    "previews": [
-      {
-        "file": "string",
-        "fqn": "string",
-        "index": "number",
-        "methodParams": [
-          "empty"
-        ],
-        "params": {},
-        "previewId": "string"
-      }
-    ],
-    "renderMs": "number",
+    "outcome": "string",
     "stale": {},
-    "status": "string",
     "tab": "string",
-    "taskMs": "number",
-    "thumb": "string",
-    "totalMs": "number",
-    "tree": "string",
-    "treeUrl": "string",
-    "warnings": [
-      "empty"
-    ],
-    "width": "number"
+    "waitedMs": "number"
   },
   "example": {
-    "ok": true,
-    "warnings": [],
-    "preview": {
-      "fqn": "demo.OtherKt.Other0",
-      "previewId": "Other0",
-      "params": {},
-      "file": "<repo>/app/src/main/kotlin/demo/Other.kt",
-      "index": 0,
-      "methodParams": []
-    },
-    "image": "<repo>/out/Other0-0.png",
-    "thumb": "<repo>/out/Other0-0.png",
-    "tree": "<repo>/out/Other0-0.viewinfo.json",
-    "width": 100,
-    "height": 100,
-    "taskMs": 0,
-    "renderMs": 0,
-    "status": "SUCCESS",
-    "failure": null,
-    "message": null,
-    "freshLoader": false,
-    "phases": {},
-    "compile": null,
-    "totalMs": 0,
-    "by": "cli",
-    "imageUrl": "/Other0-0.png?t=<t>",
-    "treeUrl": "/Other0-0.viewinfo.json?t=<t>",
-    "tab": "opened",
+    "ok": false,
+    "outcome": "TimedOut",
+    "exitCode": 1,
+    "failure": "TIMEOUT",
+    "message": "<took> 안에 보드를 다 그리지 못했다",
+    "waitedMs": 0,
     "stale": {},
     "board": {
       "file": "<repo>/app/src/main/kotlin/demo/Other.kt",
@@ -174,23 +115,6 @@
         }
       ]
     },
-    "previews": [
-      {
-        "fqn": "demo.OtherKt.Other0",
-        "previewId": "Other0",
-        "params": {},
-        "file": "<repo>/app/src/main/kotlin/demo/Other.kt",
-        "index": 0,
-        "methodParams": []
-      },
-      {
-        "fqn": "demo.OtherKt.Other1",
-        "previewId": "Other1",
-        "params": {},
-        "file": "<repo>/app/src/main/kotlin/demo/Other.kt",
-        "index": 1,
-        "methodParams": []
-      }
-    ]
+    "tab": "opened"
   }
 }

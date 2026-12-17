@@ -8,8 +8,6 @@ import prevue.infrastructure.json.Json
 
 class OutcomeTableTest {
     private val dir = File("src/test/contract")
-    private val serverOutcomes = setOf("BoardDone", "Single", "CompileFailed", "TimedOut")
-    private val serverJudges = setOf("wait")
 
     private fun rows(): List<Map<String, String>> {
         val lines = File(dir, "outcomes.tsv").readLines().filter { it.isNotBlank() }
@@ -20,7 +18,7 @@ class OutcomeTableTest {
     @Suppress("UNCHECKED_CAST")
     private fun contract(name: String): Map<String, Any?> = Json.parse(File(dir, "$name.json").readText()) as Map<String, Any?>
 
-    @Test fun `서버 줄마다 계약의 판정 · 상태 · changed 가 표와 같다`() {
+    @Test fun `서버 줄마다 계약의 판정 · 종료 코드 · 상태 · changed 가 표와 같다`() {
         val serverRows = rows().filter { it["side"] == "server" }
         assertTrue(serverRows.isNotEmpty())
         for (row in serverRows) {
@@ -29,8 +27,8 @@ class OutcomeTableTest {
             assertEquals(row.getValue("http").toInt(), (recorded["status"] as Number).toInt(), scenario)
             @Suppress("UNCHECKED_CAST")
             val example = recorded["example"] as Map<String, Any?>
-            val expected = row.getValue("outcome").takeIf { row["command"] in serverJudges && it in serverOutcomes }
-            assertEquals(expected, example["outcome"], scenario)
+            assertEquals(row.getValue("outcome"), example["outcome"], scenario)
+            assertEquals(row.getValue("exit").toInt(), (example["exitCode"] as Number).toInt(), scenario)
             val changed = row.getValue("changed")
             if (changed == "-") continue
             @Suppress("UNCHECKED_CAST")

@@ -60,7 +60,7 @@ internal class RenderOutputs(
         val tree = trees.out
         val nodes = treeOf(trees.read, result)
         val compose = if (tree.written) ViewInfoJson.compose(nodes, origins) else emptyList()
-        val verdict = RenderVerdict.of(p, result, logger, PreviewProbe(loader), tree.written && compose.isEmpty())
+        val verdict = RenderVerdict.of(p, result, logger, PreviewProbe(loader), treeEmpty = tree.written && compose.isEmpty(), drewNothing = nodes.isEmpty())
         ph["classifyMs"] = monotonic.elapsedMs(t)
         verdict.blank?.let { onBlank(p, it, loader) }
         if (verdict.failure == null) ViewInfoJson.toolingMismatch(result.rootViews)?.let {

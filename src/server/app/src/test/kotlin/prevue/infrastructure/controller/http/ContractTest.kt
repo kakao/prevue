@@ -59,11 +59,8 @@ class ContractTest {
         fun check(name: String, r: Pair<Int, Any?>) { misses += compare(name, r.first, r.second) }
 
         check("board.none", get("/board"))
-        fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
-        fx.renderer.holdAfter = fx.renderer.shown.size + 1
         check("show.file", post("/show", mapOf("target" to f, "by" to "cli")))
         check("identity", get("/identity"))
-        fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()
         check("status", get("/status"))
         check("board", get("/board"))
@@ -149,6 +146,7 @@ class ContractTest {
         check("reload", post("/reload", mapOf("files" to listOf(f))))
         ws.awaitBoardFilled()
         check("wait", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        check("wait.detail", post("/wait", mapOf("files" to listOf(f), "timeout" to 5, "detail" to true)))
 
         post("/focus", mapOf("index" to 0, "on" to true))
         post("/reload", mapOf("files" to listOf(f)))
@@ -174,7 +172,7 @@ class ContractTest {
         val other = fx.previewFile("Other")
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
-        check("show.tab", post("/show", mapOf("target" to other.path, "by" to "cli")))
+        check("show.tab", post("/show", mapOf("target" to other.path, "by" to "cli", "timeout" to 0.05)))
         fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()
         check("status.tabs", get("/status"))

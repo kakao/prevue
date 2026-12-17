@@ -52,7 +52,7 @@ object EngineRule {
     private val outside = mapOf(
         "application/service/Status.kt" to (Regex("""\bengine\.(\w+)""") to observed),
         "assembly/StartServer.kt" to (Regex("""\brenderer\.(\w+)""") to setOf("protect")),
-        "infrastructure/bindings/RenderBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("bootstrapMs", "negatives")),
+        "infrastructure/bindings/RenderBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("bootstrapMs")),
         "infrastructure/bindings/RendererLoss.kt" to (Regex("""\bengine\.(\w+)""") to setOf("await")),
         "infrastructure/bindings/PortBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("resources")),
     )

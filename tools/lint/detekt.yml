@@ -47,6 +47,8 @@ prevue:
       '**/prevue/infrastructure/render/SessionDisposal.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
       '**/prevue/infrastructure/render/LayoutlibSession.kt',
+      # 렌더러 API — layoutlib이 세션 큐를 그 큐 자신의 모니터로 잠근다
+      '**/prevue/infrastructure/render/PendingWork.kt',
       # 렌더러 API — layoutlib의 RenderService가 CompletableFuture를 돌려준다
       '**/prevue/infrastructure/render/RendererLease.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다

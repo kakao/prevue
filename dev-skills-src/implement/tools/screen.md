@@ -16,8 +16,20 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 
 이 워크트리를 `src/clients/cli/bin/prevue setup --offline`으로 빌드하고 그 `src/clients/cli/bin/prevue`를 쓴다 — 받아 둔 것만으로 소스에서 `build/plugin`에 굽고(`tools/bake-plugin.sh`, 뷰어까지 굽느라 `src/clients/viewer`의 `node_modules`가 있어야 한다) 툴체인을 채우고, Gradle을 띄울 JDK 21+(Metro)를 셸의 `JAVA_HOME`과 상관없이 스스로 찾는다. 뷰어 검사용 `fixtures/pearl` 서버는 `python3 tools/viewer-up.py`가 빌드 · 덤프 · 띄우기를 한 번에 하고 뷰어 URL을 낸다. 모자라다고 `prevue setup`을 권하면 새로 받는 일이다. CLI는 자기 체크아웃이 띄운 서버만 쓴다(status의 `root`) — 다른 체크아웃의 `src/clients/cli/bin/prevue`를 부르면 그 체크아웃의 서버와 코드로 그린다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/pearl-demo`)다 — 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)이다. 파일 인자가 없는 명령(`focus` · `touch` · `scroll` · `log` · `status` 등)은 대상 픽스처 디렉터리 안에서 치거나 `--project <픽스처>`를 붙인다 — 서버가 둘 이상 떠 있으면 워크트리 루트에서는 "Can't tell which repository"가 난다.
 
+**서버는 이 워크트리의 홈과 따로 둔 포트에 띄운다** — 공용 `~/.prevue`에 띄우면 다른 작업의 `stop --all`에 꺼지고, 이쪽 명령이 남의 서버에 닿는다. 툴체인과 덤프는 격리해도 `~/.prevue`에서 그대로 읽는다.
+
+```sh
+export PREVUE_HOME="$PWD/.cache/screen/home" PREVUE_PORT_BASE=19791 # 워크트리 루트에서, 셸을 새로 열 때마다
+python3 tools/viewer-up.py                                          # fixtures/pearl — 빌드 · 덤프 · 띄우기를 한 번에
+src/clients/cli/bin/prevue status --project fixtures/pearl          # 다른 명령도 같은 셸에서 친다
+src/clients/cli/bin/prevue stop --mine                              # 확인이 끝나면
+```
+
+- 두 변수를 `status` · `focus` · `stop`까지 모든 명령에 준다. 빠진 명령은 공용 홈의 서버로 간다.
+- 세션에 이미 붙은 Prevue MCP 도구는 셸의 변수를 모르고 공용 홈을 쓴다 — 화면 확인은 CLI로 한다. MCP 자체를 봐야 하면 두 변수를 준 `src/clients/cli/bin/prevue-mcp`를 따로 띄운다.
+- 확인이 끝나면 같은 변수로 직접 끈다. 변수 없이 부르는 워크트리 정리의 `stop --mine`은 격리한 서버를 찾지 못한다.
 - 픽스처 소스를 고쳐 봐야 하면 `.cache/spike/src/` 복사본을 `--watch`로 감시하고, 픽스처에 실험 산출물을 남기지 않는다.
-- 같은 대상 체크아웃을 다른 워크트리의 서버가 이미 보고 있으면(`prevue status`의 `servers`) `--no-watch`로 띄우고 `reload`로 잰다. 산출물 디렉터리가 대상 경로마다 하나라 저장 한 번에 두 서버가 같은 PNG를 쓰다 깨진다 — 남의 세션 서버도 깨운다.
+- 같은 대상 체크아웃을 다른 워크트리의 서버가 이미 보고 있으면(두 변수 없이 친 `prevue status`의 `servers` — 격리한 `status`에는 다른 홈의 서버가 보이지 않는다) `--no-watch`로 띄우고 `reload`로 잰다. 산출물 디렉터리가 대상 경로마다 하나라 저장 한 번에 두 서버가 같은 PNG를 쓰다 깨진다 — 남의 세션 서버도 깨운다.
 
 ## 본다
 

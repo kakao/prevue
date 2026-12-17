@@ -15,6 +15,10 @@
       "note": "Absolute path of the repository folder. Needed when no other argument is a file."
     }
   ],
+  "answer": {
+    "head": ["ok","outcome","exitCode"],
+    "outcomes": ["BoardDone","Single","CompileFailed","TimedOut","Done","Failed","Pending","Skipped","NeedsEscalation","NeedsChoice","NeedsApproval","Blocked","NoServer","Started","Preparing"]
+  },
   "commands": [
     {
       "name": "show",
@@ -29,6 +33,7 @@
       "pictures": "board",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": true,
       "insteadOf": null,
       "usage": ["prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>] [--project <directory>]"],
       "args": [
@@ -87,6 +92,7 @@
       "pictures": "changed",
       "limitSeconds": 0,
       "takesProject": true,
+      "outcome": true,
       "insteadOf": null,
       "usage": ["prevue wait [file...] [--timeout <seconds>] [--detail] [--project <directory>]"],
       "args": [
@@ -130,6 +136,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue close <file|FQN> [--project <directory>]"],
       "args": [
@@ -155,6 +162,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue previews <file> [--project <directory>]","prevue previews --of <composable> [<file>] [--project <directory>]"],
       "args": [
@@ -192,6 +200,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue board [--project <directory>]"],
       "args": [],
@@ -210,6 +219,7 @@
       "pictures": "single",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": true,
       "insteadOf": null,
       "usage": ["prevue card <index> [--force] [--project <directory>]"],
       "args": [
@@ -242,6 +252,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": true,
       "insteadOf": null,
       "usage": ["prevue reload [file...] [--project <directory>]"],
       "args": [
@@ -266,6 +277,7 @@
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": true,
       "insteadOf": null,
       "usage": ["prevue render [--fresh] [--at <ms>] [--project <directory>]"],
       "args": [
@@ -299,6 +311,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue selection [--ref] [--project <directory>]"],
       "args": [
@@ -324,6 +337,7 @@
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue focus <index> --on|--off [--project <directory>]","prevue focus <index> --size original|<W>x<H>|<status size.key> [--project <directory>]","prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right] [--project <directory>]","prevue focus <index> --system-ui annotated|on|off [--project <directory>]","prevue focus <index> --edge-to-edge auto|on [--project <directory>]"],
       "args": [
@@ -408,6 +422,7 @@
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle] [--project <directory>]","prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle] [--project <directory>]"],
       "args": [
@@ -472,6 +487,7 @@
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>] [--project <directory>]"],
       "args": [
@@ -518,6 +534,7 @@
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue type \"<text>\" [--project <directory>]"],
       "args": [
@@ -539,6 +556,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue open [--lang <code>] [--project <directory>]"],
       "args": [],
@@ -554,6 +572,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": false,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue doctor <file>"],
       "args": [
@@ -576,6 +595,7 @@
       "pictures": "board",
       "limitSeconds": 300,
       "takesProject": false,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--watch <directory>]... [--no-watch] [--idle <minutes>] [--no-open]"],
       "args": [
@@ -637,6 +657,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": false,
+      "outcome": true,
       "insteadOf": {
         "command": "warmup",
         "reason": "setup only downloads the toolchain — the dump is warmup"
@@ -668,6 +689,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": true,
       "insteadOf": null,
       "usage": ["prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--out <dump json>] [--background] [--show] [--no-open] [--project <directory>]"],
       "args": [
@@ -736,6 +758,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue status [--project <directory>]"],
       "args": [],
@@ -751,6 +774,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue log [lines] [--project <directory>]"],
       "args": [
@@ -774,6 +798,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": false,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue paths"],
       "args": [],
@@ -789,6 +814,7 @@
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
+      "outcome": false,
       "insteadOf": null,
       "usage": ["prevue stop [--mine|--all] [--project <directory>]"],
       "args": [

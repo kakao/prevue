@@ -11,10 +11,12 @@
       "ms": "number",
       "ok": "boolean"
     },
+    "exitCode": "number",
     "failure": "string",
     "lines": "number",
     "message": "string",
     "ok": "boolean",
+    "outcome": "string",
     "preview": {
       "file": "string",
       "fqn": "string",
@@ -40,6 +42,8 @@
   },
   "example": {
     "ok": false,
+    "outcome": "CompileFailed",
+    "exitCode": 1,
     "failure": "COMPILE",
     "message": "e: 가짜 실패",
     "stale": {

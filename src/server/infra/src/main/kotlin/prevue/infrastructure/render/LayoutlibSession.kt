@@ -10,7 +10,6 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewRootImpl
 import com.android.ide.common.rendering.api.RenderSession
-import com.android.internal.lang.System_Delegate
 import com.android.layoutlib.bridge.impl.RenderAction
 import com.android.tools.rendering.classloading.ModuleClassLoader
 import com.android.tools.rendering.RenderLogger
@@ -49,7 +48,6 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
-    private val frameCallbacks = FrameCallbacks()
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -57,10 +55,7 @@ internal class LayoutlibSession(
 
     fun anchor() {
         if (anchored) return
-        val start = clock.next()
-        // 외부: layoutlib 17 세션 시각은 (이번 setNanosTime 값 − 직전 값) + 코레오그래퍼 시각이고, 렌더러는 세션을 시각 0 으로 만든다. hwui 는 첫 프레임이 1ms 미만이면 렌더 스레드 애니메이터에서 abort 한다
-        onSession { repeat(2) { System_Delegate.setNanosTime(start) } }
-        advanceCallbacks(clock.advance(FIRST_FRAME_NS))
+        advanceCallbacks()
         anchored = true
     }
 
@@ -127,7 +122,6 @@ internal class LayoutlibSession(
     }
 
     fun advanceCallbacks(at: Long = clock.next()) {
-        frameCallbacks.beforeExecute { block -> onSession(block = block) }
         task.executeCallbacks(at).get(timeoutSec(), TimeUnit.SECONDS)
     }
 
@@ -146,7 +140,6 @@ internal class LayoutlibSession(
         val t0 = monotonic.nowNs()
         if (pendingConfig != null && stepMs == null) {
             advanceCallbacks()
-            task.render().get(timeoutSec(), TimeUnit.SECONDS).dispose()
             advanceCallbacks(clock.lend(CONFIG_FRAME_NS))
         }
         advanceCallbacks(stepMs?.let { clock.advance(it * 1_000_000) } ?: clock.next())
@@ -183,6 +176,7 @@ internal class LayoutlibSession(
             orientation = if (widthDp > heightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         }
         task.layout().get(timeoutSec(), TimeUnit.SECONDS)?.dispose()
+        if (next.systemBars is SystemBars.Shown) viewRoot()?.let { root -> onSession { LayoutlibBars.refit(root) } }
         pendingConfig = cfg
         configure(contentView() ?: content, cfg)
         preview = next
@@ -257,7 +251,7 @@ internal class LayoutlibSession(
         var out = 0 to 0
         onSession {
             val data = RenderAction.getCurrentContext()?.sessionInteractiveData ?: return@onSession
-            out = data.handlerMessageQueue.size() to (choreographerCallbacks.get(data.choreographerCallbacks) as List<*>).size
+            out = surfaces.queuedMessages(data.handlerMessageQueue) to surfaces.queuedCallbacks(data.choreographerCallbacks)
         }
         return out
     }
@@ -385,14 +379,9 @@ internal class LayoutlibSession(
         const val SLOW_TREE_MS = 50
         const val LONG_PRESS_MARGIN_MS = 150
         const val FRAME_MS = 16L
-        const val FIRST_FRAME_NS = 1_000_000L
         const val PRESS_PUMP_GAP_MS = 8L
         const val MAX_PRESS_PUMPS = 4
         const val DENSITY_BASE = 160f
         const val CONFIG_FRAME_NS = 17_000_000L
-
-        val choreographerCallbacks by lazy {
-            Class.forName("com.android.layoutlib.bridge.util.ChoreographerCallbacks").getDeclaredField("mCallbacks").apply { isAccessible = true }
-        }
     }
 }

@@ -1,5 +1,8 @@
 package prevue.infrastructure.render
 
+import android.util.SparseArray
+import com.android.layoutlib.bridge.util.ChoreographerCallbacks
+import com.android.layoutlib.bridge.util.HandlerMessageQueue
 import com.android.tools.configurations.Configuration
 import com.android.tools.render.Renderer
 import com.android.tools.render.StandaloneRenderModelModule
@@ -22,8 +25,8 @@ internal class RendererSurfaces(renderer: Renderer) {
     val renderService = Surface("Renderer.renderService") { field(Renderer::class.java, "renderService").get(renderer) as RenderService }
     val baseConfiguration = Surface("Renderer.baseConfiguration") { field(Renderer::class.java, "baseConfiguration").get(renderer) as Configuration }
     val manager = Surface("Renderer.moduleClassLoaderManager") { field(Renderer::class.java, "moduleClassLoaderManager").get(renderer) }
-    val createClassLoader = Surface("ModuleClassLoaderManager.createClassLoader", manager) {
-        managerClass().getDeclaredMethod("createClassLoader", ClassLoader::class.java).apply { isAccessible = true }
+    val loaderParent = Surface("ModuleClassLoaderManager.defaultWrappedParent", manager) {
+        (field(managerClass(), "defaultWrappedParent\$delegate").get(null) as Lazy<*>).value as ClassLoader
     }
     val sharedLoader = Surface("ModuleClassLoaderManager.currentSharedClassLoader", manager) {
         field(managerClass(), "currentSharedClassLoader")
@@ -38,7 +41,7 @@ internal class RendererSurfaces(renderer: Renderer) {
     private fun managerClass(): Class<*> = manager.value.javaClass
 
     fun all(): List<Surface<*>> = listOf(
-        renderService, baseConfiguration, manager, createClassLoader, sharedLoader, sharedLock, dependencies,
+        renderService, baseConfiguration, manager, loaderParent, sharedLoader, sharedLock, dependencies,
     ) + session.all()
 
     fun opened(): RendererSurfaces = apply {
@@ -54,10 +57,16 @@ internal class RendererSurfaces(renderer: Renderer) {
     }
 }
 
-internal class SessionSurfaces(task: Class<*> = RenderTask::class.java) {
+internal class SessionSurfaces(task: Class<*> = RenderTask::class.java, callbacks: Class<*> = ChoreographerCallbacks::class.java) {
     val renderSession = Surface("RenderTask.myRenderSession") { RendererSurfaces.field(task, "myRenderSession") }
     val loaderReference = Surface("RenderTask.myModuleClassLoaderReference") { RendererSurfaces.field(task, "myModuleClassLoaderReference") }
     val layoutlibCallback = Surface("RenderTask.myLayoutlibCallback") { RendererSurfaces.field(task, "myLayoutlibCallback") }
+    val callbackQueues = Surface("ChoreographerCallbacks.mCallbacksByType") {
+        RendererSurfaces.field(callbacks, "mCallbacksByType").also { check(it.type == SparseArray::class.java) }
+    }
+    val messageQueues = Surface("HandlerMessageQueue.runnablesMap") {
+        RendererSurfaces.field(HandlerMessageQueue::class.java, "runnablesMap").also { check(Map::class.java.isAssignableFrom(it.type)) }
+    }
 
-    fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback)
+    fun all(): List<Surface<*>> = listOf(renderSession, loaderReference, layoutlibCallback, callbackQueues, messageQueues)
 }

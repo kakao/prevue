@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ VIEWER = "http://127.0.0.1:8801/"
 DUMP = "/home/.prevue/projects/k/app-debug.json"
 CARDS = (("GreetingPreview", "phone"), ("GreetingPreview", "tablet"), ("GreetingDarkPreview", "phone"), ("GreetingDarkPreview", "tablet"))
 SIZES = {"phone": (1080, 2400), "tablet": (2560, 1600)}
-LOOPS = ("edit-loop", "four-cards")
+LOOPS = ("edit-loop", "four-cards", "interactive-card")
 
 
 def repository(cwd):
@@ -128,7 +129,12 @@ class Fake:
             "Badge": ([at("ui/Badge.kt")], [preview("demo.home.HomePreviewsKt.BadgeRowPreview", "home/HomePreviews.kt")]),
         }
         definitions, previews = known.get(name, ([], []))
-        return respond(*plan.previews_of({"ready": True, "of": name, "definitions": definitions, "previews": previews}, name, 0))
+        missed = {} if previews else {
+            "message": ("No @Preview calls %s directly (one that calls it through a shared wrapper isn't found) — "
+                        "show its definition file, or the file of a screen that calls it" if definitions else
+                        "No @Composable named %s is defined in this project — it may be a library composable, "
+                        "or the name differs (matched exactly, case-sensitive)") % name}
+        return respond({"ok": bool(previews), **missed, "of": name, "definitions": definitions, "previews": previews}, int(not previews))
 
     def loop_cards(self, changed):
         cards = []
@@ -144,11 +150,27 @@ class Fake:
                 "viewer": self.viewer, "tab": self.file, "stale": {}, "cards": cards}
 
     def loop_board(self, changed):
-        return respond(plan.agent_view(self.loop_cards(changed), detail=self.call.detail))
+        kept = ("index", "name", "ok", "label", "image", *(("thumb", "tree") if self.call.detail else ()), "changed")
+        cards = [{key: value for key, value in dict(card, label=card["params"]["name"]).items() if key in kept} for card in self.loop_cards(changed)["cards"]]
+        return respond({"ok": True, "outcome": "BoardDone", "exitCode": 0, "complete": True, "file": self.file, "tab": self.file,
+                        "viewer": self.viewer, "cards": [{key: card[key] for key in kept} for card in cards]})
 
-    def loop_wait(self):
+    def waited(self):
         count = int(self.waits.read_text()) + 1 if self.waits.exists() else 1
         self.waits.write_text(str(count))
+        return count
+
+    def busy_wait(self):
+        if self.waited() > 1:
+            return self.loop_board(True)
+        reply = json.loads(self.loop_board(False).text)
+        message = ("Card 0 is interactive (a person may be using it in the viewer), so the other cards are redrawn once input is quiet for a second — "
+                   "cards other than 0 may still be images from before the save. Wait again a little later")
+        head = {"ok": True, "outcome": "BoardDone", "exitCode": 1, "complete": False, "interactive": 0, "message": message}
+        return respond({**head, **{key: value for key, value in reply.items() if key not in head}}, 1)
+
+    def loop_wait(self):
+        count = self.waited()
         source = Path(self.file)
         text = source.read_text(encoding="utf-8") if source.is_file() else ""
         if count == 2 and text:
@@ -204,7 +226,7 @@ class Fake:
             if command in ("show", "start"):
                 return self.loop_board(False)
             if command == "wait":
-                return self.loop_wait() if scenario == "edit-loop" else self.loop_board(True)
+                return {"edit-loop": self.loop_wait, "interactive-card": self.busy_wait}.get(scenario, lambda: self.loop_board(True))()
         return None
 
     def reply(self):

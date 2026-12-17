@@ -8,7 +8,9 @@
         "rel": "string"
       }
     ],
+    "exitCode": "number",
     "of": "string",
+    "ok": "boolean",
     "previews": [
       {
         "file": "string",
@@ -17,11 +19,11 @@
         "module": "string",
         "rel": "string"
       }
-    ],
-    "ready": "boolean"
+    ]
   },
   "example": {
-    "ready": true,
+    "ok": true,
+    "exitCode": 0,
     "of": "Badge",
     "definitions": [
       {

@@ -1,6 +1,7 @@
 {
   "status": 200,
   "schema": {
+    "exitCode": "number",
     "file": "string",
     "previews": [
       {
@@ -16,6 +17,7 @@
     ]
   },
   "example": {
+    "exitCode": 0,
     "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
     "previews": [
       {

@@ -5,6 +5,7 @@ import glob
 import io
 import json
 import os
+from pathlib import Path
 import shlex
 import subprocess
 import sys
@@ -451,6 +452,14 @@ class ManifestTest(unittest.TestCase):
                               universal_newlines=True, timeout=30, env={"PATH": empty})
         self.assertEqual((bare.returncode, bare.stdout), (1, ""))
         self.assertIn("python3", bare.stderr)
+
+
+class Brief(unittest.TestCase):
+    def test_the_text_is_the_server_answer_without_thumb_and_tree(self):
+        contract = Path(__file__).resolve().parents[2] / "src/server/app/src/test/contract"
+        full, brief = (json.loads((contract / name).read_text(encoding="utf-8"))["example"] for name in ("wait.detail.json", "wait.json"))
+        self.assertEqual(M.concise(full), brief)
+        self.assertEqual(M.concise({"ok": False, "failure": "COMPILE"}), {"ok": False, "failure": "COMPILE"})
 
 
 if __name__ == "__main__":

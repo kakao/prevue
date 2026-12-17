@@ -85,6 +85,7 @@ internal interface TestGraph {
     val quietFill: QuietFill
     val status: Status
     val tabs: Tabs
+    val firstShow: prevue.infrastructure.controller.cli.FirstShow
 
     val entryPoints: EntryPoints
     val presenter: BrowserPresenter

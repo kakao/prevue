@@ -1175,94 +1175,11 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
     return r
 
 
-# ── 진입점 ───────────────────────────────────────────────────────────────────
-
-# ── 에이전트가 읽는 응답 ──────────────────────────────────────────────────────
-
-DETAIL_ONLY = ("thumb", "tree")
-
-
-def concise(d):
-    if isinstance(d, dict) and isinstance(d.get("cards"), list):
-        d = dict(d, cards=[{k: v for k, v in c.items() if k not in DETAIL_ONLY} if isinstance(c, dict) else c for c in d["cards"]])
+def previews_without_server(d, name):
+    if d.get("server") is False:
+        d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
+                      "and run prevue show <file>, which starts one" % name)
     return d
-
-
-def agent_view(d, viewer="", shown=None, detail=False):
-    """show · start --show · wait 응답을 스킬이 쓰는 것만으로 추린다(NFR-18 카드당 1KB). 카드마다 phases·URL·fqn 까지 실으면
-    5장 보드가 6.7KB라 모델이 그걸 읽느라 차례가 길어졌다(Codex 실측: 응답 1초 뒤 판단 49초). 전부는 board·status 가 준다."""
-    if viewer and isinstance(d, dict):
-        d["viewer"] = viewer
-    # show 의 답은 wait 모양이지만 tab 은 show 의 것이다 — 연 탭인지 옮긴 탭인지(파일은 file 에 있다). 상한으로 닫은 탭도 옮긴다(D-54).
-    if isinstance(d, dict) and isinstance(shown, dict):
-        for k in ("tab", "closedTab", "started"):
-            if shown.get(k):
-                d[k] = shown[k]
-        if shown.get("opened") is False:          # 스스로 띄웠는데 브라우저를 못 열었다 — 주소를 링크로 건네야 한다
-            d["opened"] = False
-    if isinstance(d, dict) and isinstance(d.get("cards"), list):
-        def card(c):
-            o = {"index": c.get("index"), "name": c.get("name"), "ok": c.get("ok")}
-            label = (c.get("params") or {}).get("name")
-            if label:
-                o["label"] = label
-            if (c.get("paramCount") or 1) > 1:
-                o["paramIndex"] = c.get("paramIndex")
-                o["paramCount"] = c.get("paramCount")
-                if c.get("paramLabel"):
-                    o["paramLabel"] = c["paramLabel"]
-            if c.get("ok") is not True:
-                for k in ("failure", "message"):
-                    if c.get(k):
-                        o[k] = c[k]
-            for k in ("image", "thumb", "tree"):
-                if c.get(k):
-                    o[k] = c[k]
-            if "changed" in c:
-                o["changed"] = c["changed"]
-            return o
-        for k in ("gen", "waitedMs"):
-            d.pop(k, None)
-        verdict = {k: d.pop(k) for k in ("ok", "outcome", "complete", "interactive", "message") if k in d}
-        d = dict(verdict, **d)
-        if not d.get("stale"):
-            d.pop("stale", None)
-        # 카드 배열은 맨 끝이다 — 에이전트는 긴 응답을 앞에서 잘라 읽는데(실측 wait 48번 중 47번), 그 뒤에 오던
-        # complete:false 의 이유(message · interactive)가 잘려 옛 그림을 재다가 다시 띄웠다.
-        d["cards"] = [card(c) for c in d.pop("cards")]
-    return d if detail else concise(d)
-
-
-def previews_of(d, name, rc):
-    """previews --of 의 판정. 서버는 색인을 뒤집은 자료만 주고, 종료 코드와 에이전트에게 할 말은 여기서 정한다(D-165).
-    판정 필드(ok · message · error)를 앞에, 목록을 뒤에 — 긴 응답을 앞에서 잘라 읽어도 판정이 남는다."""
-    if rc == 3:
-        if isinstance(d, dict) and d.get("server") is False:
-            d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
-                          "and run prevue show <file>, which starts one" % name)
-        return d, 3
-    if not isinstance(d, dict) or "ready" not in d:
-        return {"ok": False, "of": name, "error": "The running server couldn't answer --of (%s) — find the file that defines or previews %s "
-                "and run prevue show <file>" % (d.get("error", "no answer") if isinstance(d, dict) else "no answer", name)}, 1
-    of = d.get("of") or name
-    lists = {k: d.get(k) or [] for k in ("definitions", "previews")}
-    if not d.get("ready"):
-        return {"ok": False, "ready": False, "of": of,
-                "error": "The composable index is still being built — run the same command again in a few seconds"}, 3
-    defs, found = lists["definitions"], lists["previews"]
-    if found:
-        out = {"ok": True}
-        if len(defs) > 1:
-            out["message"] = ("%d composables are named %s — the index can't tell which one these previews call. "
-                              "Show the person the definition paths and let them choose" % (len(defs), of))
-        return dict(out, of=of, **lists), 0
-    if defs:
-        msg = ("No @Preview calls %s directly (one that calls it through a shared wrapper isn't found) — "
-               "show its definition file, or the file of a screen that calls it" % of)
-    else:
-        msg = ("No @Composable named %s is defined in this project — it may be a library composable, "
-               "or the name differs (matched exactly, case-sensitive)" % of)
-    return dict({"ok": False, "message": msg, "of": of}, **lists), 1
 
 
 def autostart(h, runs="", file=""):

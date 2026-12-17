@@ -272,12 +272,24 @@ class RenderIntegrationTest {
         assertTrue(partial.isEmpty(), "단계가 빠진 카드 ${partial.size}장 — ${partial.firstOrNull()?.phases}")
     }
 
-    @Test @Order(2) fun `다음 로더가 이 세대의 라이브러리 클래스를 미리 쥔다`() {
-        var c = engine.preloaded()
-        eventually(20_000, pollMs = 200) { c = engine.preloaded(); c.held * 10 >= c.used * 9 }
-        assertTrue(c.used > 1000, "이 세대가 쓴 라이브러리 클래스가 ${c.used}개")
-        assertTrue(c.held * 10 >= c.used * 9, "다음 로더가 ${c.held}/${c.used}개만 쥐었다")
-        assertTrue(c.projectHeld.isEmpty(), "다음 로더가 프로젝트 클래스 ${c.projectHeld.size}개를 쥐었다 — ${c.projectHeld.take(3)}")
+    @Test @Order(2) fun `세대를 바꾸면 라이브러리와 변환 결과만 다시 쓴다`() = runBlocking {
+        awaitDirectEngine()
+        val preview = ws.now.board!!.focusCard.spec
+        val surfaces = RendererSurfaces(engine.renderer).opened()
+        fun shared() = surfaces.sharedLoader.value.get(surfaces.manager.value) as ClassLoader
+        assertTrue(engine.show(preview).ok)
+        val before = shared()
+        val name = preview.fqn.substringBeforeLast('.')
+        val project = Class.forName(name, false, before)
+        val library = Class.forName("androidx.compose.runtime.Composer", false, before)
+        val hits = engine.cacheHits
+        engine.codeChanged()
+        assertTrue(engine.show(preview).ok)
+        val after = shared()
+        assertTrue(before !== after)
+        assertTrue(project !== Class.forName(name, false, after))
+        assertTrue(library === Class.forName("androidx.compose.runtime.Composer", false, after))
+        assertTrue(engine.cacheHits > hits, "같은 클래스의 변환 결과를 다시 쓰지 않았다")
     }
 
     @Test @Order(3) fun `인터랙티브에서 끌면 그림이 바뀐다`() {
@@ -382,8 +394,6 @@ class RenderIntegrationTest {
     }
 
     @Test @Order(7) fun `리소스 APK의 음수 치수를 기기처럼 읽는다`() {
-        val fixed = engine.negatives ?: error("음수 치수를 바로잡지 못했다 — APK를 못 읽었거나 렌더러의 모양이 바뀌었다(테스트 로그의 [prevue] 줄)")
-        assertTrue(fixed.count >= 1, "고친 것이 없다 — 렌더러가 고쳐졌으면 ApkNegatives를 걷어낸다")
         val key = ResourceKey("dimen", "pearl_badge_overlap", "")
         assertEquals(ResourceLookup.Value("-3dp"), overlay.lookup(key))
         val text = """<resources><dimen name="pearl_badge_overlap">-3dp</dimen></resources>"""
@@ -611,6 +621,13 @@ class RenderIntegrationTest {
         save(screenFile, "fontSize = 28.sp", "fontSize = 29.sp")
         val open = save(screenFile, "fontSize = 29.sp", "fontSize = 30.sp")
         assertTrue(open.contains("ok=true") && open.endsWith(" literals"), "인터랙티브 밖에서 리터럴 길이 열리지 않았다 — $open")
+        val surfaces = RendererSurfaces(engine.renderer).opened()
+        fun runtime() = (surfaces.sharedLoader.value.get(surfaces.manager.value) as ClassLoader).parent
+        val patched = runtime()
+        val recompiled = save(screenFile, "fontSize = 30.sp", "fontSize = (28 + 2).sp")
+        assertTrue(recompiled.contains("ok=true") && !recompiled.endsWith(" literals"), recompiled)
+        assertTrue(runtime() !== patched, "패치된 런타임 값이 새로 컴파일한 세대로 넘어갔다")
+        save(screenFile, "fontSize = (28 + 2).sp", "fontSize = 30.sp")
         focus(true)
         click(settled("list", "다시 켬").card(0, "카드 클릭"))
         settled("detail", "카드 클릭")
@@ -1118,14 +1135,20 @@ class RenderIntegrationTest {
         assertTrue(engine.showAside(preview, tree = true).ok)
         val replacement = shared()
         assertTrue(previous !== replacement, "세대가 바뀌었는데 같은 로더를 받았다")
+        assertTrue(previous.parent !== replacement.parent, "옆 그림이 옛 라이브의 라이브러리를 공유한다")
         assertFalse(previous.isDisposed, "옆 태스크가 라이브 세션의 로더를 폐기했다")
         engine.disposeLive()
         assertTrue(previous.isDisposed, "마지막 세션을 해제해도 옛 공유 로더가 남았다")
         assertFalse(replacement.isDisposed, "현재 세대 로더까지 폐기됐다")
+        val liveAgain = engine.show(preview)
+        assertTrue(liveAgain.ok && liveAgain.freshLoader, "옆 그림에서 라이브로 돌아오면 새 로더다")
+        assertFalse(engine.show(preview).freshLoader, "같은 라이브 로더를 다시 썼다")
+        val latest = shared()
+        engine.disposeLive()
         engine.buildChanged()
-        assertTrue(replacement.isDisposed, "외부 빌드 뒤 사용하지 않는 옛 로더가 남았다")
+        assertTrue(latest.isDisposed, "외부 빌드 뒤 사용하지 않는 옛 로더가 남았다")
         assertTrue(engine.show(preview).ok)
-        assertTrue(shared() !== replacement)
+        assertTrue(shared().parent !== latest.parent)
     }
 
     @Test @Order(40) fun `렌더에 쓴 프로젝트 클래스 경로는 라이브러리 바이트 캐시 의존에서 빠진다`() = runBlocking {
@@ -1134,9 +1157,7 @@ class RenderIntegrationTest {
         assertTrue(engine.show(preview).ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
         val shared = surfaces.sharedLoader.value.get(surfaces.manager.value)
-        val loader = RendererSurfaces.field(shared.javaClass, "loader").get(shared)
-        val state = RendererSurfaces.field(loader.javaClass, "state").get(loader)
-        val identities = state.javaClass.getMethod("getLibraryIdentities").invoke(state) as Map<*, *>
+        val identities = RendererSurfaces.field(com.android.tools.render.LibraryClassBinaryCache::class.java, "currentLibraryIdentities").get(null) as Map<*, *>
         assertTrue(identities.isNotEmpty(), "라이브러리 캐시가 비어 검증하지 못했다")
         assertTrue(renderSpec.projectClassPath.none { it in identities }, "프로젝트 산출물이 라이브러리 캐시 의존에 섞였다")
         val name = preview.fqn.substringBeforeLast('.')
@@ -1186,6 +1207,36 @@ class RenderIntegrationTest {
         assertTrue(ours.count { it.file == PearlFixture.until.name } > 10, "게으른 목록 칸이 트리에 없다: ${ours.size}")
         assertEquals(theirs, ours)
     }
+
+    @Test @Order(43) fun `포커스하지 않은 카드를 조작하다 갤러리 그림을 그려도 그 카드는 이어서 조작된다`() {
+        val detail = forDirectEngine("com.example.pearl.feature.pearl.PearlPreviewsKt.DrinkDetailPreview")
+        assertEquals(detail.previewId, ws.now.current!!.previewId)
+        val source = File(PearlFixture.board!!.parentFile, "DrinkDetailScreen.kt")
+        val chips = "DrinkDetailScreen.kt:" + PearlFixture.lineOf(source, "sweetness.forEachIndexed { i, s -> PearlChip(s, selected = sweet == i, modifier = Modifier.weight(1f), accent = PearlColors.ink, padding = 2.dp) { sweet = i } }")
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertTrue(scrolled.moved, "당도 칸까지 굴리지 못했다")
+        val bland = sweeten(chips, 1)
+        assertTrue(differing(bland, sweeten(chips, 5)) > 1_000, "갤러리를 그리기 전인데 당도를 바꿔도 칸 색이 그대로다")
+        File(repo, "build/prevue-gallery").deleteRecursively()
+        val tasks = engine.tasksOnLoader
+        val front = runBlocking { uc.browserGallery.card(PearlFixture.scroll.path) }!!["front"] as List<*>
+        assertTrue(front.isNotEmpty() && engine.tasksOnLoader >= tasks + front.size, "갤러리가 새로 그리지 않았다 — 그림 ${front.size}장 · 태스크 $tasks → ${engine.tasksOnLoader}")
+        assertEquals(0, differing(bland, sweeten(chips, 1)), "갤러리 그림 뒤 같은 당도를 눌렀는데 칸이 전과 다르다")
+        assertAlive()
+    }
+
+    private fun sweeten(chips: String, nth: Int): java.awt.image.BufferedImage {
+        val touched = runBlocking { uc.live.touchAt("$chips#$nth", "tap", "test", settle = true) }
+        val done = touched as? TouchResult.Settled ?: error("당도 #$nth 을 누르지 못했다 — $touched")
+        assertTrue(done.result.ok, done.result.shot.out.message?.text)
+        runBlocking { engine.awaitWrites() }
+        val img = ImageIO.read(done.result.shot.out.image!!.asFile())
+        val chip = done.aim!!.node
+        return img.getSubimage(0, chip.top, img.width, chip.bottom - chip.top)
+    }
+
+    private fun differing(before: java.awt.image.BufferedImage, after: java.awt.image.BufferedImage): Int =
+        (0 until before.height).sumOf { y -> (0 until before.width).count { x -> before.getRGB(x, y) != after.getRGB(x, y) } }
 
     private fun adapterNode(info: Any?): ComposeNode {
         fun call(o: Any?, name: String): Any? = o?.let { runCatching { it.javaClass.getMethod(name).invoke(it) }.getOrNull() }

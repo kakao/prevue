@@ -20,6 +20,10 @@ internal object LayoutlibInsets {
             val adjusted = insets?.let { overridden(original, it, density) } ?: original
             if (fitContent) LayoutlibBars.fitContent(layout, adjusted) else adjusted
         }
+        dispatch(layout, impl)
+    }
+
+    fun dispatch(layout: Layout, impl: ViewRootImpl) {
         layout.dispatchApplyWindowInsets(windowInsets(impl))
         layout.requestLayout()
     }

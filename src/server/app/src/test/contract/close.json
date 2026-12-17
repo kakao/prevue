@@ -3,6 +3,7 @@
   "schema": {
     "active": "string",
     "closed": "string",
+    "exitCode": "number",
     "ok": "boolean",
     "tabs": [
       {
@@ -16,6 +17,7 @@
   },
   "example": {
     "ok": true,
+    "exitCode": 0,
     "closed": "<repo>/app/src/main/kotlin/demo/Other.kt",
     "active": "<repo>/app/src/main/kotlin/demo/Cards.kt",
     "tabs": [

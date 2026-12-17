@@ -3,14 +3,16 @@ import os
 import subprocess
 from typing import NamedTuple
 
-from clients.sdk.contract import paths_of
+from clients.sdk.contract import COMMANDS, SHARED, paths_of
 from launcher import prevue_plan as plan
 from launcher.call import worker_argv
-from launcher.lifecycle import NO_FREE_SEAT, Launcher, sandbox_response
+from launcher.lifecycle import NO_FREE_SEAT, REQUEST_LIMIT, Launcher, sandbox_response
+from launcher.prevue_result import exit_code
 from launcher.runtime import NETWORK_BLOCKED
 from launcher.seats import key_of, key_of_status, object_of, repo_key, repo_root, target_of
 
 FINDS_REPOSITORY = {"doctor", "setup", "warmup", "paths"}
+SHARED_NAMES = {arg["name"] for arg in SHARED}
 
 
 def sandbox_reply(command):
@@ -41,10 +43,6 @@ class Client:
         self.port = port or str(call.port_base)
         self.explicit_port = bool(port)
         self.key = ""
-
-    @property
-    def base(self):
-        return f"http://127.0.0.1:{self.port}"
 
     def resolve(self, command, given):
         if self.explicit_port or command in FINDS_REPOSITORY:
@@ -82,22 +80,29 @@ class Client:
         if command == "previews":
             of = given.get("of")
             if of:
-                return respond(*plan.previews_of({"ok": False, "server": False}, of, 3))
+                return respond(plan.previews_without_server({"ok": False, "server": False}, of), 3)
         return error("No running server — point at a file path or --project to find that repository's seat", 3)
 
     def unreachable(self):
         response = self.launcher.unreachable(self.port)
         return respond(response, 3) if isinstance(response, dict) else Reply(response, 3)
 
-    def get(self, path, timeout=5, fail=True):
-        return self.seats.request(self.port, path, timeout, fail=fail)
+    def alive(self):
+        return not self.seats.request(self.port, "/status", 2, fail=True)[2]
 
-    def post(self, path, fields):
-        body = json.dumps(dict(fields, by=self.call.by), ensure_ascii=False)
-        raw, status, rc = self.seats.request(self.port, path, 120, body=body)
-        if rc:
+    def request(self, command, given):
+        method, path = (COMMANDS[command]["route"][key] for key in ("method", "path"))
+        body, limit = None, 5
+        if method == "POST":
+            sent = {key: value for key, value in given.items() if key not in SHARED_NAMES}
+            if self.call.detail and any(arg["name"] == "detail" for arg in COMMANDS[command]["args"]):
+                sent["detail"] = True
+            body, limit = json.dumps(dict(sent, by=self.call.by), ensure_ascii=False), REQUEST_LIMIT + given.get("timeout", 0)
+        raw, status, rc = self.seats.request(self.port, path, limit, body)
+        data = object_of(raw)
+        if rc or (method == "GET" and status != "200" and "exitCode" not in data):
             return self.unreachable()
-        return Reply(raw.rstrip("\n"), 0 if status == "200" else 2 if object_of(raw).get("need") == "choose" else 1)
+        return Reply(raw.rstrip("\n"), exit_code(data, status))
 
     def viewer(self):
         return plan.viewer_at(self.port, self.call.lang)

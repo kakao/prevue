@@ -11,7 +11,7 @@ src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/CardSpec
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameEncoder.kt  name/meaningless  9
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameStreamer.kt  name/meaningless  12
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/ViewerFeed.kt  name/meaningless  6
-src/server/api/src/main/kotlin/prevue/infrastructure/controller/cli/CliEndpoint.kt  name/meaningless  24
+src/server/api/src/main/kotlin/prevue/infrastructure/controller/cli/CliEndpoint.kt  name/meaningless  22
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/hotswap/HotSwapLog.kt  name/meaningless  5
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/hotswap/HotSwapRunner.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/Http.kt  name/meaningless  1
@@ -23,7 +23,7 @@ src/server/api/src/test/kotlin/prevue/infrastructure/controller/browser/CardSpec
 src/server/api/src/test/kotlin/prevue/infrastructure/controller/browser/FrameEncoderTest.kt  name/meaningless  10
 src/server/api/src/test/kotlin/prevue/infrastructure/controller/browser/FrameStreamerTest.kt  name/meaningless  10
 src/server/api/src/test/kotlin/prevue/infrastructure/controller/http/mapper/DeviceInsetMapperTest.kt  name/meaningless  2
-src/server/api/src/test/kotlin/prevue/infrastructure/controller/http/mapper/ResultMapperTest.kt  name/meaningless  3
+src/server/api/src/test/kotlin/prevue/infrastructure/controller/http/mapper/ResultMapperTest.kt  name/meaningless  2
 src/server/app/src/bridge/kotlin/prevue/compiler/CompilerBridge.kt  name/meaningless  1
 src/server/app/src/integrationTest/kotlin/prevue/server/BlankRenderIntegrationTest.kt  name/meaningless  15
 src/server/app/src/integrationTest/kotlin/prevue/server/HotCompilerJarIntegrationTest.kt  name/meaningless  5
@@ -31,9 +31,9 @@ src/server/app/src/integrationTest/kotlin/prevue/server/InsetsIntegrationTest.kt
 src/server/app/src/integrationTest/kotlin/prevue/server/KmpRenderIntegrationTest.kt  name/meaningless  3
 src/server/app/src/integrationTest/kotlin/prevue/server/LegacyWindowIntegrationTest.kt  name/meaningless  2
 src/server/app/src/integrationTest/kotlin/prevue/server/PearlFixture.kt  name/meaningless  2
-src/server/app/src/integrationTest/kotlin/prevue/server/RenderIntegrationTest.kt  name/meaningless  60
+src/server/app/src/integrationTest/kotlin/prevue/server/RenderIntegrationTest.kt  name/meaningless  59
 src/server/app/src/main/kotlin/prevue/server/lifecycle/ServerArgs.kt  name/meaningless  5
-src/server/app/src/main/kotlin/prevue/server/lifecycle/Main.kt  name/meaningless  6
+src/server/app/src/main/kotlin/prevue/server/lifecycle/Main.kt  name/meaningless  4
 src/server/app/src/main/kotlin/prevue/server/lifecycle/PrevueServer.kt  name/meaningless  1
 src/server/app/src/main/kotlin/prevue/server/lifecycle/Respawn.kt  name/meaningless  2
 src/server/app/src/test/kotlin/prevue/application/domain/rule/DeviceChromeTest.kt  name/meaningless  30
@@ -142,7 +142,6 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/dump/ClasspathSpec.kt  na
 src/server/infra/src/main/kotlin/prevue/infrastructure/dump/GradleOriginals.kt  name/meaningless  7
 src/server/infra/src/main/kotlin/prevue/infrastructure/dump/WatchGraph.kt  name/meaningless  3
 src/server/infra/src/main/kotlin/prevue/infrastructure/process/ProcessMemory.kt  name/meaningless  3
-src/server/infra/src/main/kotlin/prevue/infrastructure/render/ApkNegatives.kt  name/meaningless  7
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ApkWithAssets.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ChromeShapes.kt  name/meaningless  14
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ComposeRestart.kt  name/meaningless  7
@@ -161,7 +160,7 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/render/PreviewProbe.kt  n
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/PreviewShapes.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ProviderValues.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderArtifactStore.kt  name/meaningless  7
-src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderEngine.kt  name/meaningless  25
+src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderEngine.kt  name/meaningless  24
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderOutputs.kt  name/meaningless  5
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderThreadWatch.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderVerdict.kt  name/meaningless  8
@@ -170,7 +169,7 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/render/ResourceOverlay.kt
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RippleCalmer.kt  name/meaningless  3
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/SemanticsTree.kt  name/meaningless  14
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/SessionDisposal.kt  name/meaningless  2
-src/server/infra/src/main/kotlin/prevue/infrastructure/render/SharedLoaders.kt  name/meaningless  2
+src/server/infra/src/main/kotlin/prevue/infrastructure/render/SharedLoaders.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TextInput.kt  name/meaningless  6
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TimeGlyphs.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ToolingTree.kt  name/meaningless  9
@@ -192,7 +191,6 @@ src/server/infra/src/test/kotlin/prevue/infrastructure/compile/LiveLiteralTables
 src/server/infra/src/test/kotlin/prevue/infrastructure/compile/LostMembersTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/dump/ClasspathSpecTest.kt  name/meaningless  19
 src/server/infra/src/test/kotlin/prevue/infrastructure/dump/GradleOriginalsTest.kt  name/meaningless  8
-src/server/infra/src/test/kotlin/prevue/infrastructure/render/ApkNegativesTest.kt  name/meaningless  9
 src/server/infra/src/test/kotlin/prevue/infrastructure/render/ApkWithAssetsTest.kt  name/meaningless  4
 src/server/infra/src/test/kotlin/prevue/infrastructure/render/BitmapsTest.kt  name/meaningless  1
 src/server/infra/src/test/kotlin/prevue/infrastructure/render/DeviceChromePainterTest.kt  name/meaningless  1

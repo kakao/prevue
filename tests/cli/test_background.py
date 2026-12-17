@@ -208,6 +208,23 @@ class Background(unittest.TestCase):
         sleeper.wait(10)
         self.assertFalse(os.path.exists(record))
 
+    def test_격리한_홈의_stop_all_은_공용_홈의_준비를_두고_자기_것만_멈춘다(self):
+        record, sleeper = self.setup_running()
+        self.begin()
+        isolated = os.path.join(self.tmp.name, "isolated")
+        code, out, _ = self.prevue("stop", "--all", PREVUE_HOME=isolated)
+        self.assertEqual((code, out.get("stoppedPreparing")), (0, None), out)
+        self.assertIsNone(sleeper.poll())
+        self.assertTrue(os.path.exists(record) and os.path.exists(self.record))
+        code, out, _ = self.prevue("stop", "--all")
+        self.assertEqual(sorted(item["command"] for item in out["stoppedPreparing"]), ["setup", "warmup"], out)
+        self.begin(PREVUE_HOME=isolated)
+        code, out, _ = self.prevue("stop", "--all")
+        self.assertEqual((code, out.get("stoppedPreparing")), (0, None), out)
+        self.assertTrue(os.path.exists(self.record))
+        code, out, _ = self.prevue("stop", "--all", PREVUE_HOME=isolated)
+        self.assertEqual(out["stoppedPreparing"], [{"command": "warmup", "file": self.file}], out)
+
     def test_도는_동안_두_번째_setup_은_Preparing_으로_거절한다(self):
         self.setup_running()
         code, out, _ = self.prevue("setup")

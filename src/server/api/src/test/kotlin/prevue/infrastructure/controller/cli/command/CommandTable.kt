@@ -1,9 +1,17 @@
 package prevue.infrastructure.controller.cli.command
 
+import prevue.infrastructure.controller.cli.verdict.Outcome
+import prevue.infrastructure.controller.cli.verdict.Verdict
 import prevue.infrastructure.json.Json
 
 internal object CommandTable {
-    fun json(commands: List<Command>): String = pretty(mapOf("shared" to Shared.args.map(::arg), "commands" to commands.map(::command)), "") + "\n"
+    fun json(commands: List<Command>): String = pretty(
+        mapOf(
+            "shared" to Shared.args.map(::arg),
+            "answer" to mapOf("head" to Verdict.HEAD, "outcomes" to Outcome.entries.map { it.name }),
+            "commands" to commands.map(::command),
+        ), "",
+    ) + "\n"
 
     private fun command(command: Command): Map<String, Any?> = mapOf(
         "name" to command.name,
@@ -19,6 +27,7 @@ internal object CommandTable {
         "pictures" to command.tool.pictures.name.lowercase(),
         "limitSeconds" to command.tool.limitSeconds,
         "takesProject" to command.tool.takesProject,
+        "outcome" to command.tool.outcome,
         "insteadOf" to command.insteadOf?.let { mapOf("command" to it.command.name, "reason" to it.reason) },
         "usage" to command.forms.map { usage(command, it) },
         "args" to command.args.map(::arg),

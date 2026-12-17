@@ -1,19 +1,17 @@
 {
   "status": 200,
   "schema": {
-    "definitions": [
-      "empty"
-    ],
+    "error": "string",
+    "exitCode": "number",
     "of": "string",
-    "previews": [
-      "empty"
-    ],
+    "ok": "boolean",
     "ready": "boolean"
   },
   "example": {
+    "ok": false,
+    "exitCode": 3,
     "ready": false,
     "of": "Badge",
-    "definitions": [],
-    "previews": []
+    "error": "The composable index is still being built — run the same command again in a few seconds"
   }
 }

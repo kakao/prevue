@@ -21,8 +21,10 @@ internal class LiteralLedger {
         version++
     }
 
-    fun drop(owners: Collection<String>) {
-        if (owners.any { values.remove(it) != null }) version++
+    fun drop(owners: Collection<String>): Boolean {
+        val removed = values.keys.removeAll(owners.toSet())
+        if (removed) version++
+        return removed
     }
 
     fun applyTo(loader: ClassLoader): Throwable? {
