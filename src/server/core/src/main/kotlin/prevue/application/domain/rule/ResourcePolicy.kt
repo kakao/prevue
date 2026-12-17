@@ -41,11 +41,11 @@ object ResourcePolicy {
         val patch = ArrayList<ResourceKey>()
         val added = ArrayList<ResourceKey>()
         var stale: Phrase? = null
-        for ((key, value) in entries) when (val v = judgeBehind(key, value, lookup, definedElsewhere)) {
+        for ((key, value) in entries) when (val verdict = judgeBehind(key, value, lookup, definedElsewhere)) {
             Verdict.Skip -> {}
             Verdict.Patch -> patch += key
             Verdict.Add -> added += key
-            is Verdict.Stale -> if (stale == null) stale = v.why
+            is Verdict.Stale -> if (stale == null) stale = verdict.why
         }
         return Plan(patch, stale, added)
     }

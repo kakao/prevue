@@ -45,10 +45,10 @@ class ResourcePolicyTest {
     @Test fun `꺼진 동안 바뀐 값은 정의가 하나뿐일 때만 넣는다`() {
         val entries = listOf(e("a", "새 값"), e("same", "1"), e("fresh", "2"), e("won", "main"), e("same", "1", q = "ko"), e("a", "한국어", q = "ko"))
         val now = apk(k("a") to "옛 값", k("same") to "1", k("won") to "debug")
-        val p = ResourcePolicy.behind(entries, now) { it.name == "won" }
-        assertEquals(listOf(k("a"), k("a", q = "ko")), p.patch)
-        assertEquals(listOf(k("fresh")), p.added)
-        stale(p, "another definition")
+        val plan = ResourcePolicy.behind(entries, now) { it.name == "won" }
+        assertEquals(listOf(k("a"), k("a", q = "ko")), plan.patch)
+        assertEquals(listOf(k("fresh")), plan.added)
+        stale(plan, "another definition")
     }
 
     @Test fun `꺼진 동안 바뀐 스타일과 이상 공백은 낡음이다`() {

@@ -107,9 +107,9 @@ class ResourcePatchesTest {
     }
 
     @Test fun `새 항목은 R id를 받아 낡음 없이 넣는다`() {
-        val (uc, f) = opened()
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        val (uc, file) = opened()
+        write(file, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        assertTrue(uc.watch(file) is ReloadResult.Rendered)
         val fresh = ResourceKey("string", "fresh", "")
         assertEquals(listOf(fresh), values.declared.toList())
         assertEquals("New", values.over[fresh])
@@ -117,31 +117,31 @@ class ResourcePatchesTest {
     }
 
     @Test fun `새 항목보다 먼저 저장돼 실패한 코드를 항목이 들어온 저장에 다시 컴파일한다`() {
-        val (uc, f) = opened()
+        val (uc, file) = opened()
         fx.compiler.broken = setOf(fx.file)
         runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }
         fx.compiler.broken = emptySet()
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        write(file, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        assertTrue(uc.watch(file) is ReloadResult.Rendered)
         assertEquals(listOf(fx.file), fx.compiler.compiled.last())
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(f.path, fx.file.path), timeoutMs = 2_000) } is WaitResult.BoardDone)
+        assertTrue(runBlocking { uc.status.awaitRender(listOf(file.path, fx.file.path), timeoutMs = 2_000) } is WaitResult.BoardDone)
     }
 
     @Test fun `감시가 values 저장을 아직 알리지 않았어도 코드 저장이 먼저 읽는다`() {
-        val (uc, f) = opened()
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        val (uc, file) = opened()
+        write(file, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         uc.watch(fx.file)
         assertEquals("New", values.over[ResourceKey("string", "fresh", "")])
-        assertEquals(ReloadResult.Unchanged(listOf(f.path)), uc.watch(f))
+        assertEquals(ReloadResult.Unchanged(listOf(file.path)), uc.watch(file))
     }
 
     @Test fun `코드 저장은 쓰는 도중인 values를 건드리지 않는다`() {
-        val (uc, f) = opened()
-        write(f, "<resources>\n    <string name=\"title\">B")
+        val (uc, file) = opened()
+        write(file, "<resources>\n    <string name=\"title\">B")
         uc.watch(fx.file)
         assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
-        write(f, xml("title" to "B", "done" to "Done"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        write(file, xml("title" to "B", "done" to "Done"))
+        assertTrue(uc.watch(file) is ReloadResult.Rendered)
     }
 
     private fun caughtUp(vararg items: Pair<String, String>, others: () -> Unit = {}): TestGraph {

@@ -24,6 +24,7 @@ import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.WatchRoot
 import prevue.application.domain.model.WatchedId
+import prevue.application.domain.rule.StaleReasons
 import prevue.application.lang.Clock
 import prevue.application.lang.MonotonicClock
 import prevue.application.port.WorkspaceStore
@@ -124,7 +125,14 @@ class WorkspaceEditor internal constructor(
 
     fun markFailed(files: Collection<SourceId>) { update { it.copy(failedSources = it.failedSources + files) } }
 
-    fun forgetFailed(files: Collection<SourceId>) { update { it.withoutFailed(files.toSet()) } }
+    fun forgetFailed(files: Collection<SourceId>) {
+        val done = files.toSet()
+        update { state ->
+            if (state.failedSources.none { it in done }) return@update state
+            val next = state.withoutFailed(done)
+            if (next.failedSources.isEmpty()) next.copy(stale = next.stale - StaleReasons.COMPILE) else next
+        }
+    }
 
     fun markStale(reason: String, detail: StaleReason?) {
         update { it.copy(stale = if (detail == null) it.stale - reason else it.stale + (reason to detail)) }

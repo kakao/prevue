@@ -17,13 +17,13 @@ class AwaitPolicyTest {
     }
 
     @Test fun `실패는 그 컴파일이 읽은 파일이 그대로일 때만 지금의 실패다`() {
-        val a = SourceId("/a.kt")
-        val b = SourceId("/b.kt")
-        val read = mapOf(a to 100L, b to 200L)
+        val card = SourceId("/a.kt")
+        val theme = SourceId("/b.kt")
+        val read = mapOf(card to 100L, theme to 200L)
         assertEquals(Failure.STANDS, AwaitPolicy.failure(read, read::get))
-        assertEquals(Failure.SUPERSEDED, AwaitPolicy.failure(read, mapOf(a to 101L, b to 200L)::get))
-        assertEquals(Failure.SUPERSEDED, AwaitPolicy.failure(read, mapOf(a to 40L, b to 200L)::get))
-        assertEquals(Failure.STANDS, AwaitPolicy.failure(read, mapOf(a to 100L)::get))
+        assertEquals(Failure.SUPERSEDED, AwaitPolicy.failure(read, mapOf(card to 101L, theme to 200L)::get))
+        assertEquals(Failure.SUPERSEDED, AwaitPolicy.failure(read, mapOf(card to 40L, theme to 200L)::get))
+        assertEquals(Failure.STANDS, AwaitPolicy.failure(read, mapOf(card to 100L)::get))
         assertEquals(Failure.NONE, AwaitPolicy.failure(read) { null })
     }
 

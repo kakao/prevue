@@ -22,7 +22,7 @@ internal class LayeredValues(private val engine: BootingEngine, private val comp
 
     override suspend fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = overlay().parse(File(file.path), text)
 
-    override suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup> = overlay().let { o -> keys.associateWith(o::lookup) }
+    override suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup> = overlay().let { keys.associateWith(it::lookup) }
 
     override suspend fun declare(file: ResourceFile, siblings: Collection<ResourceKey>, keys: Collection<ResourceKey>): Boolean {
         val overlay = overlay()

@@ -1,8 +1,8 @@
 package prevue.application.service
 
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,10 +32,10 @@ class FailedSourcesTest {
     }
 
     private var saved = 20_000_000L
-    private fun touch(f: File, text: String = f.readText() + "// 고침\n") { f.writeText(text); saved += 1_000; f.setLastModified(saved) }
+    private fun touch(file: File, text: String = file.readText() + "// 고침\n") { file.writeText(text); saved += 1_000; file.setLastModified(saved) }
 
-    private fun TestGraph.watch(f: File): ReloadResult = runBlocking {
-        hotReload.applySave(listOf(f.path), "watch", SourceChange(listOf(f.observedSource()), f.lastModified(), System.currentTimeMillis(), System.nanoTime()))
+    private fun TestGraph.watch(file: File): ReloadResult = runBlocking {
+        hotReload.applySave(listOf(file.path), "watch", SourceChange(listOf(file.observedSource()), file.lastModified(), System.currentTimeMillis(), System.nanoTime()))
     }
 
     private fun TestGraph.await(vararg files: File, timeoutMs: Long = 2_000): WaitResult =
@@ -53,8 +53,7 @@ class FailedSourcesTest {
         fx.compiler.broken = emptySet()
         touch(fx.file)
         runBlocking {
-            val waiting = async { uc.status.awaitRender(listOf(fx.file.path), 5_000) }
-            delay(100)
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) { uc.status.awaitRender(listOf(fx.file.path), 5_000) }
             assertFalse(waiting.isCompleted, "컴파일 전에 답했다")
             uc.watch(fx.file)
             assertTrue(waiting.await() is WaitResult.BoardDone)

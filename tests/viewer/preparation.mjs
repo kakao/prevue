@@ -150,6 +150,13 @@ try {
   await evaluate(`__inject({...actual,version:actual.version+1001,board:{...actual.board,gen:actual.board.gen+1}})`);
   await done();
   await check(`!document.querySelector('body>main').inert`, '실패 뒤 새 렌더 세대의 재요청은 정상 보드로 연결');
+  await navigate();
+  await until(`!!window.__boot && document.querySelector('#preparation')?.dataset.phase==='render'`);
+  await evaluate(`(async()=>{window.actual=await fetch('/viewer/state').then(r=>r.json());__inject({...actual,version:actual.version+1000,screen:'empty',board:null});__events.at(-1).dispatchEvent(new Event('error'))})()`);
+  await until(`document.querySelector('#preparation')?.dataset.screen==='failure'`);
+  await evaluate(`__inject({...actual,version:actual.version+1001,board:{...actual.board,gen:0}})`);
+  await until(`!document.querySelector('#preparation')`);
+  await check(`!document.querySelector('body>main').inert`, '보드 없이 실패한 뒤 처음 열린 보드는 실패 화면을 걷음');
   hold = true;
   await navigate();
   await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);

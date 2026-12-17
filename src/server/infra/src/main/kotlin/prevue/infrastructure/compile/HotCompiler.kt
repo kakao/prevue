@@ -67,7 +67,7 @@ internal class HotCompiler(
     private fun dirName(module: String) = module.trim(':').replace(':', '_').ifEmpty { "root" }
 
     private fun classpath(u: Module): String =
-        (listOf(declared.compileDir).filter { it.isDirectory } + u.dir + units.values.filter { it !== u }.map { it.dir }.filter { it.isDirectory }).map { it.absolutePath }
+        (listOf(declared.compileDir, u.dir) + units.values.filter { it !== u }.map { it.dir }).filter { it == u.dir || it.isDirectory }.map { it.absolutePath }
             .plus(classpath.androidJar.absolutePath).plus(u.spec.ownClassPath).plus(u.spec.compileClassPath).plus(u.spec.compileFill)
             .joinToString(File.pathSeparator)
 

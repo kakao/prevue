@@ -62,10 +62,10 @@ class HotReload(
         scope.launch {
             try {
                 resources.catchUp(files).stale?.let { ws.noteStale(StaleReasons.RESOURCES, resourcesStale(files, it)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                System.err.println("[prevue] 서버가 꺼진 동안 바뀐 values를 반영하지 못했다: $e")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                System.err.println("[prevue] 서버가 꺼진 동안 바뀐 values를 반영하지 못했다: $failed")
             }
         }.also(ws::seededBy)
     }
@@ -166,11 +166,11 @@ class HotReload(
         return failed
     }
 
-    private fun stillFailing(p: PreviewSpec, left: StaleCallers.Unresolved, save: Save) {
-        val c = left.result
-        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), c.files, c.messages, c.hint))
+    private fun stillFailing(preview: PreviewSpec, left: StaleCallers.Unresolved, save: Save) {
+        val result = left.result
+        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), result.files, result.messages, result.hint))
         val at = ws.nowMs()
-        val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ws.monotonic.elapsedMs(save.t), save.by, save.timing, read = left.read)
+        val failed = ReloadResult.CompileFailed(preview, result, ws.now.stale, ws.monotonic.elapsedMs(save.t), save.by, save.timing, read = left.read)
         save.ed.update { it.copy(lastCompileFailure = failed, lastCompileFailureAtMs = at) }
     }
 

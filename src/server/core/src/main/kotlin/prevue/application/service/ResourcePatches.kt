@@ -38,48 +38,48 @@ class ResourcePatches(
 
     fun rememberValues(): Int {
         val files = sources.valueFiles()
-        val read = files.mapNotNull { f -> sources.read(f)?.let { f.id to it } }
+        val read = files.mapNotNull { file -> sources.read(file)?.let { file.id to it } }
         known.update { it + read }
         stamps.update { it + stampsOf(files) }
         return files.size
     }
 
     suspend fun behind(): List<ResourceFile> {
-        val v = values?.takeIf { it.ready() } ?: return emptyList()
-        return sources.valueFiles().filter { f -> f.id in known.value && sources.modifiedAt(f).let { it != null && it != stamps.value[f.id] } }
-            .filter { f -> sources.read(f)?.let { v.parse(f, it) } != null }
+        val layer = values?.takeIf { it.ready() } ?: return emptyList()
+        return sources.valueFiles().filter { file -> file.id in known.value && sources.modifiedAt(file).let { it != null && it != stamps.value[file.id] } }
+            .filter { file -> sources.read(file)?.let { layer.parse(file, it) } != null }
     }
 
     fun changedSincePrepared(): List<ResourceFile> {
         val prepared = values?.preparedAtMs ?: return emptyList()
-        return sources.valueFiles().filter { f -> sources.modifiedAt(f)?.let { it > prepared } == true }
+        return sources.valueFiles().filter { file -> sources.modifiedAt(file)?.let { it > prepared } == true }
     }
 
     suspend fun catchUp(files: List<ResourceFile>): Outcome {
-        val t = clock.nowNs()
+        val startedNs = clock.nowNs()
         val batch = Batch(values?.takeIf { it.ready() })
         val all = sources.valueFiles()
-        for (f in files) known.value[f.id]?.let { batch.judgeBehind(f, it, all) }
-        return outcome(batch, t)
+        for (file in files) known.value[file.id]?.let { batch.judgeBehind(file, it, all) }
+        return outcome(batch, startedNs)
     }
 
     suspend fun apply(files: List<ResourceFile>): Outcome {
-        val t = clock.nowNs()
+        val startedNs = clock.nowNs()
         val batch = Batch(values?.takeIf { it.ready() })
         stamps.update { it + stampsOf(files) }
-        for (f in files) {
-            val old = known.value[f.id]
-            val text = read(f)
-            if (text != old) batch.judge(f, old, text)
+        for (file in files) {
+            val old = known.value[file.id]
+            val text = read(file)
+            if (text != old) batch.judge(file, old, text)
         }
-        return outcome(batch, t)
+        return outcome(batch, startedNs)
     }
 
-    private suspend fun outcome(batch: Batch, t: Long): Outcome {
+    private suspend fun outcome(batch: Batch, startedNs: Long): Outcome {
         val n = batch.put()
         batch.commit()
         val compile = if (n == 0) null else CompileResult(true, CompileResult.RESOURCES, "리소스 값 ${n}개를 Gradle 없이 바꿨다",
-            clock.elapsedMs(t), batch.patchedPaths())
+            clock.elapsedMs(startedNs), batch.patchedPaths())
         return Outcome(n, batch.stale, compile, batch.lines(), batch.added.isNotEmpty())
     }
 
@@ -90,79 +90,79 @@ class ResourcePatches(
         var stale: Phrase? = null
             private set
 
-        suspend fun judge(f: ResourceFile, old: String?, text: String?) {
-            val v = values
+        suspend fun judge(file: ResourceFile, old: String?, text: String?) {
+            val layer = values
             when {
-                v == null -> settle(f, text, phrase("resource.noLayer"))
-                text == null -> settle(f, null, phrase("resource.fileGone"))
-                old == null -> settle(f, text, phrase("resource.newFile"))
-                else -> plan(v, f, old, text)
+                layer == null -> settle(file, text, phrase("resource.noLayer"))
+                text == null -> settle(file, null, phrase("resource.fileGone"))
+                old == null -> settle(file, text, phrase("resource.newFile"))
+                else -> plan(layer, file, old, text)
             }
         }
 
-        suspend fun judgeBehind(f: ResourceFile, text: String, all: List<ResourceFile>) {
-            val v = values ?: return markStale(f, phrase("resource.noLayer"))
-            val entries = v.parse(f, text) ?: return markStale(f, phrase("resource.unreadable"))
+        suspend fun judgeBehind(file: ResourceFile, text: String, all: List<ResourceFile>) {
+            val layer = values ?: return markStale(file, phrase("resource.noLayer"))
+            val entries = layer.parse(file, text) ?: return markStale(file, phrase("resource.unreadable"))
             val keys = entries.mapTo(LinkedHashSet()) { it.key }
-            val now = v.lookup(keys + keys.map { it.copy(qualifiers = "") })
-            val others = all.filter { it.id != f.id }.mapNotNull { o -> known.value[o.id]?.let { o to it } }
+            val now = layer.lookup(keys + keys.map { it.copy(qualifiers = "") })
+            val others = all.filter { it.id != file.id }.mapNotNull { other -> known.value[other.id]?.let { other to it } }
             val elsewhere = entries.filter { now[it.key] != ResourceLookup.Value(it.value) }.map { it.key }.filterTo(HashSet()) { key ->
-                others.any { (o, body) -> "\"${key.name}\"" in body && v.parse(o, body)?.any { it.key == key } == true }
+                others.any { (other, body) -> "\"${key.name}\"" in body && layer.parse(other, body)?.any { it.key == key } == true }
             }
-            place(v, f, text, ResourcePolicy.behind(entries, now::getValue) { it in elsewhere }, keys.filter { now[it] is ResourceLookup.Value })
+            place(layer, file, text, ResourcePolicy.behind(entries, now::getValue) { it in elsewhere }, keys.filter { now[it] is ResourceLookup.Value })
         }
 
-        private suspend fun plan(v: ResourceValues, f: ResourceFile, old: String, text: String) {
-            val after = v.parse(f, text) ?: return markStale(f, phrase("resource.unreadable"))
-            val before = v.parse(f, old) ?: return settle(f, text, phrase("resource.unreadableBefore"))
-            val now = v.lookup((before + after).mapTo(LinkedHashSet()) { it.key })
-            val p = ResourcePolicy.plan(before, after, now::getValue)
-            place(v, f, text, p, before.map { it.key }.filter { now[it] is ResourceLookup.Value })
+        private suspend fun plan(layer: ResourceValues, file: ResourceFile, old: String, text: String) {
+            val after = layer.parse(file, text) ?: return markStale(file, phrase("resource.unreadable"))
+            val before = layer.parse(file, old) ?: return settle(file, text, phrase("resource.unreadableBefore"))
+            val now = layer.lookup((before + after).mapTo(LinkedHashSet()) { it.key })
+            val plan = ResourcePolicy.plan(before, after, now::getValue)
+            place(layer, file, text, plan, before.map { it.key }.filter { now[it] is ResourceLookup.Value })
         }
 
-        private suspend fun place(v: ResourceValues, f: ResourceFile, text: String, p: ResourcePolicy.Plan, siblings: List<ResourceKey>) {
-            p.stale?.let { markStale(f, it) }
-            val keys = p.patch + declared(v, f, siblings, p.added)
-            if (keys.isEmpty()) settled[f.id] = text else puts += Put(f, text, keys)
+        private suspend fun place(layer: ResourceValues, file: ResourceFile, text: String, plan: ResourcePolicy.Plan, siblings: List<ResourceKey>) {
+            plan.stale?.let { markStale(file, it) }
+            val keys = plan.patch + declared(layer, file, siblings, plan.added)
+            if (keys.isEmpty()) settled[file.id] = text else puts += Put(file, text, keys)
         }
 
-        private suspend fun declared(v: ResourceValues, f: ResourceFile, siblings: List<ResourceKey>, added: List<ResourceKey>): List<ResourceKey> {
+        private suspend fun declared(layer: ResourceValues, file: ResourceFile, siblings: List<ResourceKey>, added: List<ResourceKey>): List<ResourceKey> {
             if (added.isEmpty()) return added
-            if (v.declare(f, siblings, added)) return added.also { this.added += it }
-            markStale(f, ResourcePolicy.undeclared(added.first()))
+            if (layer.declare(file, siblings, added)) return added.also { this.added += it }
+            markStale(file, ResourcePolicy.undeclared(added.first()))
             return emptyList()
         }
 
         suspend fun put(): Int {
-            val v = values ?: return 0
+            val layer = values ?: return 0
             var n = 0
-            for (p in puts) {
-                if (v.put(p.file, p.text, p.keys)) { n += p.keys.size; settled[p.file.id] = p.text }
-                else markStale(p.file, phrase("resource.putFailed"))
+            for (item in puts) {
+                if (layer.put(item.file, item.text, item.keys)) { n += item.keys.size; settled[item.file.id] = item.text }
+                else markStale(item.file, phrase("resource.putFailed"))
             }
             return n
         }
 
         fun commit() = known.update { now ->
-            now - settled.filterValues { it == null }.keys + settled.mapNotNull { (k, v) -> v?.let { k to it } }
+            now - settled.filterValues { it == null }.keys + settled.mapNotNull { (id, text) -> text?.let { id to it } }
         }
 
         fun patchedPaths(): List<String> = puts.map { it.file.path }
 
         fun lines(): Int? = puts.maxOfOrNull { Lines.count(it.text) }
 
-        private fun settle(f: ResourceFile, text: String?, why: Phrase) {
-            markStale(f, why)
-            settled[f.id] = text
+        private fun settle(file: ResourceFile, text: String?, why: Phrase) {
+            markStale(file, why)
+            settled[file.id] = text
         }
 
-        private fun markStale(f: ResourceFile, why: Phrase) { if (stale == null) stale = phrase("resource.inFile", "file" to f.name, "why" to why) }
+        private fun markStale(file: ResourceFile, why: Phrase) { if (stale == null) stale = phrase("resource.inFile", "file" to file.name, "why" to why) }
     }
 
-    private suspend fun read(f: ResourceFile): String? {
+    private suspend fun read(file: ResourceFile): String? {
         val until = clock.nowMs() + SETTLE_MS
         while (true) {
-            val text = sources.read(f)
+            val text = sources.read(file)
             if (!text.isNullOrEmpty() || clock.nowMs() >= until) return text
             delay(50)
         }

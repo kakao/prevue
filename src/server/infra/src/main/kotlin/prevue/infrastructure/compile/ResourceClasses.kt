@@ -28,9 +28,10 @@ internal class ResourceClasses(val compileDir: File, private val renderDir: File
     private fun packagesWith(rJars: List<File>, names: Map<String, Set<String>>): List<String> {
         val first = names.keys.first()
         return rJars.filter { it.isFile }.flatMap { jar ->
-            ZipFile(jar).use { z ->
-                z.entries().asSequence().map { it.name }.filter { it.endsWith("/R$$first.class") }.map { it.substringBeforeLast('/') }.filter { pkg ->
-                    names.all { (type, wanted) -> z.getEntry("$pkg/R$$type.class")?.let { e -> fieldsOf(z.getInputStream(e).readBytes()).containsAll(wanted) } == true }
+            ZipFile(jar).use { zip ->
+                val packages = zip.entries().asSequence().map { it.name }.filter { it.endsWith("/R$$first.class") }.map { it.substringBeforeLast('/') }
+                packages.filter { pkg ->
+                    names.all { (type, wanted) -> zip.bytes("$pkg/R$$type.class")?.let { fieldsOf(it).containsAll(wanted) } == true }
                 }.toList()
             }.onEach { jars.putIfAbsent(it, jar) }
         }.distinct()
@@ -38,9 +39,9 @@ internal class ResourceClasses(val compileDir: File, private val renderDir: File
 
     private fun bytesOf(entry: String): ByteArray? = File(compileDir, entry).takeIf { it.isFile }?.readBytes() ?: inJar(entry)
 
-    private fun inJar(entry: String): ByteArray? = jars[entry.substringBeforeLast('/')]?.let { jar ->
-        ZipFile(jar).use { z -> z.getEntry(entry)?.let { z.getInputStream(it).readBytes() } }
-    }
+    private fun inJar(entry: String): ByteArray? = jars[entry.substringBeforeLast('/')]?.let { jar -> ZipFile(jar).use { it.bytes(entry) } }
+
+    private fun ZipFile.bytes(entry: String): ByteArray? = getEntry(entry)?.let { getInputStream(it).readBytes() }
 
     private fun write(entry: String, bytes: ByteArray) {
         val outer = entry.substringBeforeLast('/') + "/R.class"

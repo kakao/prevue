@@ -1,6 +1,5 @@
 package prevue.application.domain.model
 
-import prevue.application.domain.rule.StaleReasons
 data class WorkspaceState(
     val current: PreviewSpec? = null,
     val shownBy: String = "",
@@ -105,12 +104,7 @@ data class WorkspaceState(
 
     fun withoutFailed(done: Set<SourceId>): WorkspaceState {
         val left = failedSources - done
-        if (left == failedSources) return this
-        return copy(
-            failedSources = left,
-            lastCompileFailure = lastCompileFailure?.takeIf { f -> f.sources.any { it in left } },
-            stale = if (left.isEmpty()) stale - StaleReasons.COMPILE else stale,
-        )
+        return copy(failedSources = left, lastCompileFailure = lastCompileFailure?.takeIf { failure -> failure.sources.any { it in left } })
     }
 
     fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)

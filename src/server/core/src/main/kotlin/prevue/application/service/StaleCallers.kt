@@ -76,20 +76,20 @@ class StaleCallers(
         })
     }
 
-    private fun failed(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>, c: CompileResult): Batch {
+    private fun failed(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>, result: CompileResult): Batch {
         ed.markFailed(files)
-        return Batch(files, seen, c)
+        return Batch(files, seen, result)
     }
 
     private suspend fun failedBefore(ed: WorkspaceEditor): List<SourceId> {
-        val (waiting, gone) = ws.now.failedSources.partition { f ->
-            sources.modifiedAt(f)?.let { FreshnessPolicy.newerThanBuild(it, compiler.builtAt(sources.source(f).module)) } == true
+        val (waiting, gone) = ws.now.failedSources.partition { file ->
+            sources.modifiedAt(file)?.let { FreshnessPolicy.newerThanBuild(it, compiler.builtAt(sources.source(file).module)) } == true
         }
         if (gone.isNotEmpty()) ed.forgetFailed(gone)
         return waiting
     }
 
-    fun failedLast(f: SourceId): Boolean = f in ws.now.failedSources
+    fun failedLast(file: SourceId): Boolean = file in ws.now.failedSources
 
     fun failedSources(): List<SourceId> = ws.now.failedSources.toList()
 
