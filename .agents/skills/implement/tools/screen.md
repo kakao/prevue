@@ -20,11 +20,10 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 **서버는 이 워크트리의 홈과 따로 둔 포트에 띄운다** — 공용 `~/.prevue`에 띄우면 다른 작업의 `stop --all`에 꺼지고, 이쪽 명령이 남의 서버에 닿는다. 툴체인과 덤프는 격리해도 `~/.prevue`에서 그대로 읽는다.
 
 ```sh
-export PREVUE_HOME="$PWD/.cache/screen/home" PREVUE_PORT_BASE=19791    # 워크트리 루트에서, 셸을 새로 열 때마다
-src/clients/cli/bin/prevue setup --offline
-src/clients/cli/bin/prevue show fixtures/pearl/feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/AdaptivePreviews.kt
-python3 tools/viewer-up.py                                             # 뷰어를 볼 때. 같은 홈 · 포트에 띄운다
-src/clients/cli/bin/prevue stop --mine                                 # 확인이 끝나면
+export PREVUE_HOME="$PWD/.cache/screen/home" PREVUE_PORT_BASE=19791 # 워크트리 루트에서, 셸을 새로 열 때마다
+python3 tools/viewer-up.py                                          # fixtures/pearl — 빌드 · 덤프 · 띄우기를 한 번에
+src/clients/cli/bin/prevue status --project fixtures/pearl          # 다른 명령도 같은 셸에서 친다
+src/clients/cli/bin/prevue stop --mine                              # 확인이 끝나면
 ```
 
 - 두 변수를 `status` · `focus` · `stop`까지 모든 명령에 준다. 빠진 명령은 공용 홈의 서버로 간다.
