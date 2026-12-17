@@ -15,7 +15,6 @@ Codex 에는 plugin eval 이 없어 여기서 조립 · 실행 · 채점을 한�
 """
 
 import argparse
-import concurrent.futures as cf
 import glob
 import json
 import os
@@ -26,7 +25,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CALLS_LOG, CASES, ROOT, bake_eval_client, case_names, fixtures, grade, judge_prompt, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CALLS_LOG, CASES, JUDGE_SCHEMA, ROOT, bake_eval_client, case_names, cause, exit_code, fixtures, grade, guarded, judge_prompt, judge_run, judged, load_case, mcp_event, regrade, run_all, runs_in, summary, verdict
 from skill_eval_usage import codex as usage_of
 
 # Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
@@ -34,6 +33,7 @@ CODEX_CASES = os.path.join(ROOT, "tests", "evals", "codex-cases")
 CASE_DIRS = (CASES, CODEX_CASES)
 OUT = os.path.join(ROOT, "build", "eval-codex")
 MARKET = os.path.join(OUT, "market")
+SCHEMA = os.path.join(OUT, "judge.schema.json")
 PLUGIN = "prevue@prevue-eval"
 EVAL_ENV = ["EVAL_PREVUE_SCENARIO", "EVAL_PREVUE_LOG", "EVAL_PREVUE_PERMITTED", "TMPDIR"]
 CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
@@ -109,7 +109,7 @@ def codex_cmd(ws, logdir, prompt, args):
             prompt]
 
 
-def run_one(case, i, args):
+def run_one(case, i, args, tag):
     rdir = os.path.join(OUT, "runs", case["name"])
     os.makedirs(rdir, exist_ok=True)
     ws = tempfile.mkdtemp(prefix="prevue-eval-%s-" % case["name"])
@@ -128,6 +128,7 @@ def run_one(case, i, args):
         if os.path.dirname(case["dir"]) == CASES:
             env["EVAL_PREVUE_PERMITTED"] = "1"
         t0 = time.time()
+        timed_out = False
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
             p = subprocess.run(codex_cmd(ws, logdir, case["prompt"], args), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
@@ -135,16 +136,16 @@ def run_one(case, i, args):
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-            stderr, rc = "TIMEOUT", -1
+            stderr, rc, timed_out = "TIMEOUT", -1, True
         secs = time.time() - t0
-        with open(os.path.join(rdir, "%d.jsonl" % i), "w") as f:
+        with open(os.path.join(rdir, tag + ".jsonl"), "w") as f:
             f.write(stdout)
-        with open(os.path.join(rdir, "%d.stderr" % i), "w") as f:
+        with open(os.path.join(rdir, tag + ".stderr"), "w") as f:
             f.write(stderr)
         if os.path.exists(env["EVAL_PREVUE_LOG"]):
-            shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, "%d.prevue.log" % i))
+            shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, tag + ".prevue.log"))
         trace = parse(stdout)
-        rollout = take_rollout(trace.get("thread"), os.path.join(rdir, "%d.rollout.jsonl" % i)) if args.usage else None
+        rollout = take_rollout(trace.get("thread"), os.path.join(rdir, tag + ".rollout.jsonl")) if args.usage else None
         # 가짜 CLI 의 호출 기록(샌드박스 안에서 불렸으면 [sandbox])과 평가용 Codex 설정 사본 — 채점기가 target 으로 읽는다
         for key, name in (("prevue_log", "prevue.log"), ("codex_config", "codex-config.toml")):
             try:
@@ -152,8 +153,9 @@ def run_one(case, i, args):
                     trace[key] = f.read()
             except OSError:
                 trace[key] = ""
-        if not trace["events"] and rc != 0:   # codex 가 뜨지도 못했다 — 채점 실패가 아니라 하네스 오류다
-            raise RuntimeError("codex exec 실패(rc=%s): %s" % (rc, (stderr.strip().splitlines() or ["?"])[0][:200]))
+        why = broken(trace, rc, stderr, timeout if timed_out else None)
+        if why:
+            raise RuntimeError(why)
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
         if rollout:
             with open(rollout, encoding="utf-8") as f:
@@ -161,8 +163,7 @@ def run_one(case, i, args):
         else:
             trace["detail"] = usage_of(trace)
         results = [grade(g, trace, lambda g, t: judge(g, t, args)) for g in case["graders"]]
-        return {"case": case["name"], "run": i, "trace": trace, "grades": results,
-                "pass": all(r["pass"] for r in results)}
+        return verdict({"case": case["name"], "run": i, "trace": trace, "grades": results})
     finally:
         shutil.rmtree(logdir, ignore_errors=True)
         if not args.keep:
@@ -187,7 +188,7 @@ SKILL_READ = re.compile(r"/skills/(?:codex/)?([\w-]+)/SKILL\.md")
 
 def parse(jsonl):
     """codex exec --json 의 이벤트를 채점이 읽는 순서 있는 행동 목록으로 줄인다."""
-    events, usage, last, errors, thread, others, raw = [], {}, "", [], "", {}, {}
+    events, usage, last, errors, thread, others, raw, completed, failed = [], {}, "", [], "", {}, {}, False, ""
     for line in jsonl.splitlines():
         try:
             e = json.loads(line)
@@ -197,8 +198,11 @@ def parse(jsonl):
         if t == "thread.started":
             thread = e.get("thread_id", "")
         if t == "turn.completed":
+            completed = True
             for k, v in (e.get("usage") or {}).items():
                 usage[k] = usage.get(k, 0) + (v or 0)
+        if t == "turn.failed":
+            failed = str((e.get("error") or {}).get("message") or "이유 없음")[:200]
         if t in ("error", "turn.failed"):
             errors.append(json.dumps(e, ensure_ascii=False)[:300])
         if t != "item.completed":
@@ -222,32 +226,37 @@ def parse(jsonl):
             raw[str(len(events) - 1)] = {"output": text, "chars": len(text), "images": sum(1 for c in content if c.get("type") == "image")}
         elif kind:
             others[kind] = others.get(kind, 0) + 1
-    return {"events": events, "last_message": last, "usage": usage, "errors": errors, "thread": thread, "other_items": others, "mcp_raw": raw}
+    return {"events": events, "last_message": last, "usage": usage, "errors": errors, "thread": thread, "other_items": others, "mcp_raw": raw,
+            "completed": completed, "failed": failed}
+
+
+def broken(trace, rc, stderr, timed_out):
+    if timed_out:
+        return "시간 초과(%d초)" % timed_out
+    if trace["failed"]:
+        return "턴이 끊겼다(rc=%s): %s" % (rc, trace["failed"])
+    if not trace["completed"]:
+        return "턴이 끝나지 않았다(rc=%s): %s" % (rc, cause(stderr))
+    return None
 
 
 def judge(g, trace, args):
     """llm 채점기. 같은 모델에게 트레이스를 주고 PASS/FAIL 을 받는다(Codex 한 번 — 도구 없이 읽기만)."""
     prompt = judge_prompt(g, trace)
-    schema = os.path.join(OUT, "judge.schema.json")
-    with open(schema, "w") as f:
-        json.dump({"type": "object", "additionalProperties": False, "required": ["pass", "reason"],
-                   "properties": {"pass": {"type": "boolean"}, "reason": {"type": "string"}}}, f)
-    out = os.path.join(OUT, "judge.%d.%d.json" % (os.getpid(), int(time.time() * 1000)))
-    d = tempfile.mkdtemp(prefix="prevue-eval-judge-")
-    try:
-        subprocess.run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
-                        "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
-                        "-c", 'model_reasoning_effort="medium"', "--output-schema", schema, "-o", out, prompt],
-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
-        with open(out) as f:
-            v = json.load(f)
-        return {"grader": g["name"], "pass": bool(v.get("pass")), "why": v.get("reason", "")[:200]}
-    except Exception as e:  # 판정이 실패하면 실패로 센다 — 통과로 넘기지 않는다
-        return {"grader": g["name"], "pass": False, "why": "판정 실패: %s" % e}
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
-        if os.path.exists(out):
-            os.remove(out)
+
+    def ask():
+        d = tempfile.mkdtemp(prefix="prevue-eval-judge-")
+        try:
+            out = os.path.join(d, "verdict.json")
+            judge_run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
+                       "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
+                       "-c", 'model_reasoning_effort="medium"', "--output-schema", SCHEMA, "-o", out, prompt], 180)
+            with open(out) as f:
+                return json.load(f)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    return judged(g, ask)
 
 
 # ── 보고 ─────────────────────────────────────────────────────────────────────
@@ -290,48 +299,28 @@ def main(argv):
         return 0
     if args.regrade:
         with open(args.regrade) as f:
-            results = json.load(f)
-        cases = {}
-        for r in results:
-            c = cases.setdefault(r["case"], load_case(r["case"], CASE_DIRS))
-            old = {g["grader"]: g for g in r["grades"]}
-            r["grades"] = [old.get(g["name"], {"grader": g["name"], "pass": False, "why": "llm — 다시 돌려야 한다"})
-                           if g.get("type") == "llm" or workspace_file(g) else grade(g, r["trace"], None) for g in c["graders"]]
-            r["pass"] = all(g["pass"] for g in r["grades"])
+            results = regrade(json.load(f), CASE_DIRS, lambda g: g.get("type") == "llm" or workspace_file(g))
         summary(results)
-        return 0 if all(r["pass"] for r in results) else 1
+        return exit_code(results)
     names = args.case or case_names(CASE_DIRS)
     cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
     names = [c["name"] for c in cases]
     os.makedirs(OUT, exist_ok=True)
+    with open(SCHEMA, "w") as f:
+        json.dump(JUDGE_SCHEMA, f)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
     assemble(os.path.abspath(args.skills_from), args.mcp == "on")
     config = os.path.join(CODEX_HOME, "config.toml")
     traces_before = config_traces(config)
-    jobs = [(c, i) for c in cases for i in range(1, args.runs + 1)]
-    results = []
-    with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        futs = {ex.submit(run_one, c, i, args): (c["name"], i) for c, i in jobs}
-        for fu in cf.as_completed(futs):
-            name, i = futs[fu]
-            try:
-                r = fu.result()
-            except Exception as e:
-                r = {"case": name, "run": i, "pass": False, "grades": [{"grader": "harness", "pass": False, "why": str(e)}],
-                     "trace": {"events": [], "seconds": 0, "usage": {}, "last_message": "", "errors": [str(e)]}}
-            results.append(r)
-            print("%s #%d %s %.0fs %s" % (name, i, "PASS" if r["pass"] else "FAIL", r["trace"]["seconds"],
-                                         " ".join("%s=%s" % (g["grader"], "ok" if g["pass"] else "X") for g in r["grades"])),
-                  flush=True)
-    results.sort(key=lambda r: (r["case"], r["run"]))
+    results = run_all(run_one, cases, args)
     with open(os.path.join(OUT, "report.json"), "w") as f:
         json.dump(results, f, ensure_ascii=False, indent=1)
     summary(results)
     if config_traces(config) > traces_before:
         print("\n경고: 사용자 Codex 설정(%s)에 평가 작업 디렉터리(prevue-eval-…) 항목이 새로 생겼다 — 지워야 한다" % config)
-    return 0 if all(r["pass"] for r in results) else 1
+    return exit_code(results)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(guarded(main, sys.argv[1:]))
