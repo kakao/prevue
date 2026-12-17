@@ -31,7 +31,7 @@ src/server/app/src/integrationTest/kotlin/prevue/server/InsetsIntegrationTest.kt
 src/server/app/src/integrationTest/kotlin/prevue/server/KmpRenderIntegrationTest.kt  name/meaningless  3
 src/server/app/src/integrationTest/kotlin/prevue/server/LegacyWindowIntegrationTest.kt  name/meaningless  2
 src/server/app/src/integrationTest/kotlin/prevue/server/PearlFixture.kt  name/meaningless  2
-src/server/app/src/integrationTest/kotlin/prevue/server/RenderIntegrationTest.kt  name/meaningless  60
+src/server/app/src/integrationTest/kotlin/prevue/server/RenderIntegrationTest.kt  name/meaningless  59
 src/server/app/src/main/kotlin/prevue/server/lifecycle/ServerArgs.kt  name/meaningless  5
 src/server/app/src/main/kotlin/prevue/server/lifecycle/Main.kt  name/meaningless  4
 src/server/app/src/main/kotlin/prevue/server/lifecycle/PrevueServer.kt  name/meaningless  1
@@ -160,7 +160,7 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/render/PreviewProbe.kt  n
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/PreviewShapes.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ProviderValues.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderArtifactStore.kt  name/meaningless  7
-src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderEngine.kt  name/meaningless  25
+src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderEngine.kt  name/meaningless  24
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderOutputs.kt  name/meaningless  5
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderThreadWatch.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RenderVerdict.kt  name/meaningless  8
@@ -169,7 +169,7 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/render/ResourceOverlay.kt
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/RippleCalmer.kt  name/meaningless  3
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/SemanticsTree.kt  name/meaningless  14
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/SessionDisposal.kt  name/meaningless  2
-src/server/infra/src/main/kotlin/prevue/infrastructure/render/SharedLoaders.kt  name/meaningless  2
+src/server/infra/src/main/kotlin/prevue/infrastructure/render/SharedLoaders.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TextInput.kt  name/meaningless  6
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TimeGlyphs.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/ToolingTree.kt  name/meaningless  9

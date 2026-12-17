@@ -26,6 +26,12 @@ def turn(**changes):
 
 
 class MeasuredTest(unittest.TestCase):
+    def test_body_edit_changes_expression_and_picture(self):
+        source = "import androidx.compose.ui.unit.dp\n" + E.PADDING % 24
+        self.assertEqual(E.body_edit(source, 24), E.with_preview(source))
+        self.assertIn("top = (24 + 16).dp", E.body_edit(source, 40))
+        self.assertEqual(E.measured(turn(kind="body", before=[NEW]))["problems"], ["그림이 안 바뀜"])
+
     def test_joins_seven_times_on_one_clock(self):
         row = E.measured(turn())
         self.assertEqual(row["at"], dict(request=1000, firstTool=2000, save=3000, built=3805, rendered=4010, shown=4050, agentImage=4400))

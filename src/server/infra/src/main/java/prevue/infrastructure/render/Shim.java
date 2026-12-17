@@ -5,6 +5,7 @@ import com.android.tools.configurations.Configuration;
 import com.android.tools.preview.ConfigurablePreviewElement;
 import com.android.tools.preview.PreviewConfigurationKt;
 import com.android.tools.render.DefaultModuleClassLoader;
+import com.android.tools.render.StandaloneModuleClassLoaderManager;
 import com.android.tools.render.StandaloneModuleDependencies;
 import com.android.tools.rendering.RenderSessionCleaner;
 import com.android.tools.rendering.classloading.ModuleClassLoader;
@@ -67,6 +68,31 @@ final class Shim {
 
     static ModuleClassLoader isolatedLoader(ClassLoader parent, List<String> classPath, List<String> projectClassPath) {
         return new DefaultModuleClassLoader(parent, classPath, projectClassPath);
+    }
+
+    static final class Libraries implements AutoCloseable {
+        private final StandaloneModuleClassLoaderManager manager;
+        private final List<String> classPath;
+        private final List<String> projectClassPath;
+
+        Libraries(List<String> classPath, List<String> projectClassPath) {
+            this.classPath = classPath;
+            this.projectClassPath = projectClassPath;
+            manager = new StandaloneModuleClassLoaderManager(classPath, projectClassPath);
+        }
+
+        ModuleClassLoader create() {
+            manager.refreshClassPath(classPath, projectClassPath);
+            return manager.getPrivate(null).getClassLoader();
+        }
+
+        long hits() {
+            return manager.getTransformedProjectClasses$unnamed().getHits();
+        }
+
+        @Override public void close() {
+            manager.close();
+        }
     }
 
     static Object noModuleDependencies() {

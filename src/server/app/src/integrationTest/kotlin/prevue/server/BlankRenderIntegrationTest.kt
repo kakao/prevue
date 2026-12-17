@@ -34,7 +34,6 @@ import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.ModuleGraph
 import prevue.server.fake.awaitBoardFilled
-import prevue.server.fake.eventually
 import prevue.infrastructure.json.Json
 import javax.imageio.ImageIO
 import prevue.server.fake.TestGraph
@@ -90,7 +89,6 @@ class BlankRenderIntegrationTest {
     }
 
     @Test @Order(2) fun `빌드에 있던 스텁의 시그니처를 바꾸고 프리뷰를 더해 저장하자마자 열면 제 그림이다`() {
-        eventually(20_000, pollMs = 200) { engine.preloaded().held > 0 }
         stub.writeText(FILLED)
         val r = runBlocking { uc.tabs.openPreview(stub.path, null, emptyMap(), "test") }
         val o = r.shot.out
@@ -214,7 +212,6 @@ class ShadowedOverloadRenderIntegrationTest {
     }
 
     @Test fun `재컴파일 보정을 끈 첫 핫 컴파일 뒤 옛 오버로드로 풀린 호출은 공유 로더에서도 EXCEPTION이다`() {
-        eventually(20_000, pollMs = 200) { engine.preloaded().held > 0 }
         stub.writeText(BlankRenderIntegrationTest.FILLED)
         val c = runBlocking { compiler.compile(project, listOf(stub)) }
         assertTrue(c.ok, c.messages)
@@ -263,7 +260,6 @@ class NoPreloadRenderIntegrationTest {
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
         base = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
-        eventually(20_000, pollMs = 200) { shared.preloaded().held > 0 }
         scope.cancel()
 
         compileAndKeep(home.project, BlankRenderIntegrationTest.FILLED, SHADOWED)
