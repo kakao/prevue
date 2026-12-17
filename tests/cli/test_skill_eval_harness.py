@@ -132,7 +132,9 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(self.count(), 2)
 
     def test_codex_without_a_verdict_file_is_a_harness_error(self):
-        self.assertTrue(self.codex("exit 0")["harness"])
+        g = self.codex("echo 'ERROR: disk full' >&2; exit 0")
+        self.assertTrue(g["harness"])
+        self.assertIn("종료 코드 0, 판정을 읽지 못했다(FileNotFoundError): ERROR: disk full", g["why"])
 
     def test_codex_judged_on_the_second_try(self):
         g = self.codex('[ "$N" = 1 ] && exit 1\necho \'{"pass": false, "reason": "never asked"}\' > "$OUT"')

@@ -248,11 +248,14 @@ def judge(g, trace, args):
         d = tempfile.mkdtemp(prefix="prevue-eval-judge-")
         try:
             out = os.path.join(d, "verdict.json")
-            judge_run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
-                       "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
-                       "-c", 'model_reasoning_effort="medium"', "--output-schema", SCHEMA, "-o", out, prompt], 180)
-            with open(out) as f:
-                return json.load(f)
+            p = judge_run([CODEX, "exec", "--ephemeral", "--ignore-user-config", "--disable", "hooks",
+                           "--skip-git-repo-check", "-C", d, "-s", "read-only", "-m", args.model,
+                           "-c", 'model_reasoning_effort="medium"', "--output-schema", SCHEMA, "-o", out, prompt], 180)
+            try:
+                with open(out) as f:
+                    return json.load(f)
+            except (OSError, ValueError) as e:
+                raise RuntimeError("종료 코드 0, 판정을 읽지 못했다(%s): %s" % (type(e).__name__, cause(p.stderr)))
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
