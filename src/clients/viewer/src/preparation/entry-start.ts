@@ -13,11 +13,12 @@ async function poll() {
     const state: PreparationRequest = await response.json();
     if (state.id !== id) throw Error(phrase('prep.poll.changed'));
     scene ||= createScene(state.phase === 'failure' ? { ...state, phase: undefined } : state);
-    if (state.phase === 'failure') { scene.fail(state.errorKey ? phrase(state.errorKey) : state.error ?? ''); return; }
-    scene.setPhase(state.phase);
+    const failed = state.phase === 'failure';
+    if (failed && !state.viewer) { scene.fail(state.errorKey ? phrase(state.errorKey) : state.error ?? ''); return; }
+    if (!failed) scene.setPhase(state.phase);
     if (state.viewer) {
       const target = new URL(state.viewer);
-      target.searchParams.set('phase', state.phase);
+      if (!failed) target.searchParams.set('phase', state.phase);
       try {
         window.name = JSON.stringify({
           id,

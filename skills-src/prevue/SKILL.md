@@ -67,6 +67,7 @@ don't search the repository or guess from `status`. **Ask right away**, in the u
 
 > Which screen should I show? Tell me the path of a Kotlin file with `@Preview`, or a composable name.
 
+If you get a `@Preview` function's name, `show` it by that name (with `project`) — if the response has `candidates`, show the person those and let them choose; if `exitCode` is 3 (no preview server yet), find the file that defines it and `show` the file.
 If you get only a composable name, **find its previews with `previews` (`of` = the name, `project` = the repository)** and `show` one by its `fqn` (with `project`) —
 pick the `previews` entry that fits the request, or the first. If its `message` says several composables share the name, show the person the definition paths and let them choose.
 If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by that name and `show` it — call it once more first if the response has `ready:false`. If there are several candidate files, show their paths and let the person choose.

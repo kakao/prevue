@@ -41,7 +41,7 @@
           "name": "target",
           "kind": "target",
           "required": true,
-          "note": "Absolute path of the Kotlin file, or a preview function FQN."
+          "note": "Absolute path of the Kotlin file, or a preview function FQN — package.Function or Function works when one preview has that name; with several the response lists candidates."
         },
         {
           "name": "index",
