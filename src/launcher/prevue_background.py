@@ -80,7 +80,7 @@ def refuse(record, file):
     return None if d is None else (answer("Preparing", d, file, False), 1)
 
 
-def start(record, log, runs, command, root, file, argv):
+def start(record, log, runs, command, root, file, argv, home):
     os.makedirs(os.path.dirname(record), exist_ok=True)
     for _ in range(2):
         d = current(record)
@@ -101,7 +101,7 @@ def start(record, log, runs, command, root, file, argv):
         os.close(fd)
         drop(record)
         return {"ok": False, "error": "Couldn't start %s in the background: %s" % (command, error)}, 1
-    d = {"command": command, "started": time.time(), "pid": runner.pid, "log": log, "root": root, "file": file}
+    d = {"command": command, "started": time.time(), "pid": runner.pid, "log": log, "root": root, "file": file, "home": home}
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
     return answer("Started", d, file, True), 0
@@ -212,11 +212,15 @@ def preparing(records):
     return [body(d) for d in (current(r) for r in records if r) if d is not None]
 
 
-def stop(records, root=""):
+def started_in(d, home, shared):
+    return os.path.realpath(d.get("home") or shared) == os.path.realpath(home)
+
+
+def stop(records, root="", home="", shared=""):
     stopped, pids = [], []
     for record in records:
         d = current(record)
-        if d is None or (root and d.get("root") != root):
+        if d is None or (root and d.get("root") != root) or (home and not started_in(d, home, shared)):
             continue
         pid = d.get("pid")
         if isinstance(pid, int) and pid > 0:

@@ -7,7 +7,8 @@
   python3 tools/edit_latency.py report <기록.jsonl>…
 
 먼저 src/clients/cli/bin/prevue setup --offline 으로 build/plugin 을 굽는다. 측정 자리는 ~/.cache/prevue-edit-latency 다 —
-저장소 밖이라 에이전트가 이 저장소의 지침을 읽지 않는다. 시각은 모두 epoch ms 다.
+저장소 밖이라 에이전트가 이 저장소의 지침을 읽지 않는다. 서버는 그 자리의 홈과 따로 둔 포트에서 돌아 다른 작업의 서버와
+섞이지 않는다. 시각은 모두 epoch ms 다.
 표시는 headless Chrome 이 새 그림을 처음 그린 프레임이고, 그 그림의 바이트가 정착한 보드의 그림과 같을 때만 센다.
 """
 
@@ -33,7 +34,9 @@ REPO = WORK / "pearl"
 PLUGIN = WORK / "plugin"
 RUNS = WORK / "runs"
 PREPARED = WORK / "prepared.json"
-PREVUE_HOME = Path.home() / ".prevue"
+PREVUE_HOME = WORK / "home"
+PORT_BASE = 18791
+PROJECTS = Path.home() / ".prevue/projects"
 MODULE = REPO / "feature/pearl/src/main"
 KOTLIN = MODULE / "kotlin/com/example/pearl/feature/pearl"
 SCREEN = KOTLIN / "DrinkDetailScreen.kt"
@@ -265,7 +268,7 @@ class Watch:
 
 def child_env(watch=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE") and not k.startswith("PREVUE_")}
-    env.update(ENABLE_CLAUDEAI_MCP_SERVERS="false", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
+    env.update(ENABLE_CLAUDEAI_MCP_SERVERS="false", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1", PREVUE_HOME=str(PREVUE_HOME), PREVUE_PORT_BASE=str(PORT_BASE))
     if watch:
         env["PATH"] = f"{watch.shim}:{env['PATH']}"
     return env
@@ -327,12 +330,12 @@ def key():
 
 
 def expected_port():
-    return 8791 + int(hashlib.sha256(os.fsencode(key())).hexdigest()[:8], 16) % 100
+    return PORT_BASE + int(hashlib.sha256(os.fsencode(key())).hexdigest()[:8], 16) % 100
 
 
 def stop(watch):
     prevue("stop", "--project", REPO, check=False)
-    shutil.rmtree(PREVUE_HOME / "projects" / key() / "server", ignore_errors=True)
+    shutil.rmtree(PROJECTS / key() / "server", ignore_errors=True)
     watch.go("about:blank")
     time.sleep(0.5)
 
@@ -434,7 +437,7 @@ def prepare(args):
     PREPARED.write_text(json.dumps(dict(product(), copy=in_copy("rev-parse", "HEAD").strip())))
     record = Record(args)
     for number in range(1, args.runs + 1):
-        shutil.rmtree(PREVUE_HOME / "projects" / key(), ignore_errors=True)
+        shutil.rmtree(PROJECTS / key(), ignore_errors=True)
         started = now_ms()
         prevue("warmup", SCREEN, "--resources-from", ":app")
         record.write({"type": "warmup", "n": number, "ms": now_ms() - started, "load": os.getloadavg()[0]})
