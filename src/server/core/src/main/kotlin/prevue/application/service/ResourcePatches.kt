@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import prevue.application.domain.model.CompileResult
 import prevue.application.lang.MonotonicClock
 import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
 import prevue.application.domain.rule.ResourcePolicy
@@ -56,11 +57,12 @@ class ResourcePatches(
 
     private inner class Batch(private val values: ResourceValues?) {
         private val puts = ArrayList<Put>()
+        val added = ArrayList<ResourceKey>()
         private val settled = HashMap<ResourceId, String?>()
         var stale: Phrase? = null
             private set
 
-        fun judge(f: ResourceFile, old: String?, text: String?) {
+        suspend fun judge(f: ResourceFile, old: String?, text: String?) {
             val v = values
             when {
                 v == null -> settle(f, text, phrase("resource.noLayer"))
@@ -70,15 +72,24 @@ class ResourcePatches(
             }
         }
 
-        private fun plan(v: ResourceValues, f: ResourceFile, old: String, text: String) {
+        private suspend fun plan(v: ResourceValues, f: ResourceFile, old: String, text: String) {
             val after = v.parse(f, text) ?: return markStale(f, phrase("resource.unreadable"))
             val before = v.parse(f, old) ?: return settle(f, text, phrase("resource.unreadableBefore"))
-            val p = ResourcePolicy.plan(before, after, v::lookup)
+            val now = v.lookup((before + after).mapTo(LinkedHashSet()) { it.key })
+            val p = ResourcePolicy.plan(before, after, now::getValue)
             p.stale?.let { markStale(f, it) }
-            if (p.patch.isEmpty()) settled[f.id] = text else puts += Put(f, text, p.patch)
+            val keys = p.patch + declared(v, f, before.map { it.key }.filter { now[it] is ResourceLookup.Value }, p.added)
+            if (keys.isEmpty()) settled[f.id] = text else puts += Put(f, text, keys)
         }
 
-        fun put(): Int {
+        private suspend fun declared(v: ResourceValues, f: ResourceFile, siblings: List<ResourceKey>, added: List<ResourceKey>): List<ResourceKey> {
+            if (added.isEmpty()) return added
+            if (v.declare(f, siblings, added)) return added.also { this.added += it }
+            markStale(f, ResourcePolicy.undeclared(added.first()))
+            return emptyList()
+        }
+
+        suspend fun put(): Int {
             val v = values ?: return 0
             var n = 0
             for (p in puts) {

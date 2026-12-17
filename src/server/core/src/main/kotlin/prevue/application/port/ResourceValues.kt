@@ -7,7 +7,8 @@ import prevue.application.domain.model.ResourceEntry
 
 interface ResourceValues {
     suspend fun ready(): Boolean = true
-    fun parse(file: ResourceFile, text: String): List<ResourceEntry>?
-    fun lookup(key: ResourceKey): ResourceLookup
-    fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean
+    suspend fun parse(file: ResourceFile, text: String): List<ResourceEntry>?
+    suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup>
+    suspend fun declare(file: ResourceFile, siblings: Collection<ResourceKey>, keys: Collection<ResourceKey>): Boolean
+    suspend fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean
 }

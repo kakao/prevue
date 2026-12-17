@@ -1,6 +1,5 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.model.ResourceFile
 import java.io.File
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -14,10 +13,6 @@ import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
 import prevue.application.lang.PrevueDispatchers
 import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
-import prevue.application.domain.model.ResourceEntry
-import prevue.application.port.ResourceValues
 import prevue.application.domain.model.PreviewSpec
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,11 +71,5 @@ internal class BootingEngine(
     override val outMaxBytes: Long get() = bootedNow?.outMaxBytes ?: 0
     override val touchModeError: String? get() = bootedNow?.touchModeError
 
-    val resources: ResourceValues = object : ResourceValues {
-        private val overlay: ResourceOverlay get() = checkNotNull(booted.getCompleted().overlay)
-        override suspend fun ready(): Boolean = booted.await().overlay != null
-        override fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = overlay.parse(file, text)
-        override fun lookup(key: ResourceKey): ResourceLookup = overlay.lookup(key)
-        override fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean = overlay.put(file, text, keys)
-    }
+    suspend fun overlay(): ResourceOverlay? = booted.await().overlay
 }

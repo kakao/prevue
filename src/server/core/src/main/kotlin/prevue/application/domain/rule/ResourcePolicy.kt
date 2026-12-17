@@ -9,8 +9,8 @@ import prevue.application.domain.model.ResourceLookup
 object ResourcePolicy {
     val VALUE_TYPES = setOf("string", "color", "dimen", "plurals", "array", "integer", "bool", "fraction")
 
-    data class Plan(val patch: List<ResourceKey> = emptyList(), val stale: Phrase? = null) {
-        val same: Boolean get() = patch.isEmpty() && stale == null
+    data class Plan(val patch: List<ResourceKey> = emptyList(), val stale: Phrase? = null, val added: List<ResourceKey> = emptyList()) {
+        val same: Boolean get() = patch.isEmpty() && added.isEmpty() && stale == null
     }
 
     fun plan(old: List<ResourceEntry>, new: List<ResourceEntry>, lookup: (ResourceKey) -> ResourceLookup): Plan {
@@ -18,6 +18,7 @@ object ResourcePolicy {
         val before = old.associate { it.key to it.value }
         val after = new.associate { it.key to it.value }
         val patch = ArrayList<ResourceKey>()
+        val added = ArrayList<ResourceKey>()
         var stale: Phrase? = null
         for (key in before.keys + after.keys) {
             val o = before[key]
@@ -26,14 +27,16 @@ object ResourcePolicy {
             when (val v = judge(key, o, n, lookup)) {
                 Verdict.Skip -> {}
                 Verdict.Patch -> patch += key
+                Verdict.Add -> added += key
                 is Verdict.Stale -> if (stale == null) stale = v.why
             }
         }
-        return Plan(patch, stale)
+        return Plan(patch, stale, added)
     }
 
     private sealed interface Verdict {
         data object Patch : Verdict
+        data object Add : Verdict
         data object Skip : Verdict
         data class Stale(val why: Phrase) : Verdict
     }
@@ -44,7 +47,7 @@ object ResourcePolicy {
         if (n == null) return Verdict.Stale(phrase("resource.removed", "at" to at))
         if ((oddSpaces(n) - oddSpaces(o.orEmpty())).isNotEmpty()) return Verdict.Stale(phrase("resource.spaces", "at" to at))
         return when (val now = lookup(key)) {
-            ResourceLookup.NoName -> Verdict.Stale(phrase("resource.new", "at" to at))
+            ResourceLookup.NoName -> Verdict.Add
             ResourceLookup.NoConfig -> if (o == null) Verdict.Patch else Verdict.Stale(phrase("resource.noConfig", "at" to at))
             is ResourceLookup.Value -> when (now.value) {
                 n -> Verdict.Skip
@@ -53,6 +56,8 @@ object ResourcePolicy {
             }
         }
     }
+
+    fun undeclared(key: ResourceKey): Phrase = phrase("resource.new", "at" to label(key))
 
     private fun label(k: ResourceKey) = "@${k.type}/${k.name}" + if (k.qualifiers.isEmpty()) "" else " (${k.qualifiers})"
 
