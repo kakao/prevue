@@ -34,7 +34,8 @@ internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: Renderer
         return pool.create().also { owners[it] = pool }
     }
 
-    fun <T> building(role: Role, own: Boolean, build: () -> T): T {
+    fun <T> building(role: Role, build: () -> T): T {
+        val own = role == Role.ISOLATED
         val kept = sharedLock.withLock {
             val shared = sharedLoader.get(manager) as ModuleClassLoader?
             val owner = owners[shared]

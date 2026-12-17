@@ -621,6 +621,13 @@ class RenderIntegrationTest {
         save(screenFile, "fontSize = 28.sp", "fontSize = 29.sp")
         val open = save(screenFile, "fontSize = 29.sp", "fontSize = 30.sp")
         assertTrue(open.contains("ok=true") && open.endsWith(" literals"), "인터랙티브 밖에서 리터럴 길이 열리지 않았다 — $open")
+        val surfaces = RendererSurfaces(engine.renderer).opened()
+        fun runtime() = (surfaces.sharedLoader.value.get(surfaces.manager.value) as ClassLoader).parent
+        val patched = runtime()
+        val recompiled = save(screenFile, "fontSize = 30.sp", "fontSize = (28 + 2).sp")
+        assertTrue(recompiled.contains("ok=true") && !recompiled.endsWith(" literals"), recompiled)
+        assertTrue(runtime() !== patched, "패치된 런타임 값이 새로 컴파일한 세대로 넘어갔다")
+        save(screenFile, "fontSize = (28 + 2).sp", "fontSize = 30.sp")
         focus(true)
         click(settled("list", "다시 켬").card(0, "카드 클릭"))
         settled("detail", "카드 클릭")
@@ -1133,10 +1140,15 @@ class RenderIntegrationTest {
         engine.disposeLive()
         assertTrue(previous.isDisposed, "마지막 세션을 해제해도 옛 공유 로더가 남았다")
         assertFalse(replacement.isDisposed, "현재 세대 로더까지 폐기됐다")
+        val liveAgain = engine.show(preview)
+        assertTrue(liveAgain.ok && liveAgain.freshLoader, "옆 그림에서 라이브로 돌아오면 새 로더다")
+        assertFalse(engine.show(preview).freshLoader, "같은 라이브 로더를 다시 썼다")
+        val latest = shared()
+        engine.disposeLive()
         engine.buildChanged()
-        assertTrue(replacement.isDisposed, "외부 빌드 뒤 사용하지 않는 옛 로더가 남았다")
+        assertTrue(latest.isDisposed, "외부 빌드 뒤 사용하지 않는 옛 로더가 남았다")
         assertTrue(engine.show(preview).ok)
-        assertTrue(shared() !== replacement)
+        assertTrue(shared().parent !== latest.parent)
     }
 
     @Test @Order(40) fun `렌더에 쓴 프로젝트 클래스 경로는 라이브러리 바이트 캐시 의존에서 빠진다`() = runBlocking {

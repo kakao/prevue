@@ -114,12 +114,15 @@ internal class RenderEngine(
         literals.record(owner, values)
         val err = literals.applyTo(loader) ?: return true
         literals.restore(owner, before)
+        loaders.buildChanged()
         codeChanged()
         System.err.println("[prevue] 리터럴 값을 넣지 못했다 — 컴파일로 간다: $err")
         return false
     }
 
-    override fun dropLiterals(owners: Collection<String>) = literals.drop(owners)
+    override fun dropLiterals(owners: Collection<String>) {
+        if (literals.drop(owners)) loaders.buildChanged()
+    }
 
     override suspend fun buildChanged() {
         elements.codeChanged()
@@ -209,11 +212,12 @@ internal class RenderEngine(
             ph["buildMs"] = monotonic.elapsedMs(tb)
             val loader = loaders.track(task, lease)
             loader?.let(literals::applyTo)?.let { e -> return Start.Failed(failedBefore(p, phrase("render.literalsNotApplied", "why" to e))) }
+            val fresh = usePrivate || loader !== loaders.current
             if (!usePrivate) loaders.current = loader
             task.setTimeout(renderTimeoutSec * 1000)
             task.setXmlFile(RenderXmlFileSnapshot(renderer.project, "layout.xml", ResourceFolderType.LAYOUT, xml))
             val session = LayoutlibSession(monotonic, p, task, lease, logger, sessionSurfaces, chrome) { renderTimeoutSec }
-            val timing = RenderTiming(monotonic.elapsedMs(t0), 0, loaders.currentEmpty || usePrivate, ph)
+            val timing = RenderTiming(monotonic.elapsedMs(t0), 0, fresh, ph)
             if (counted) countTask()
             resourceIds.registeredByFirstLoader()
             return Start.Ready(session, timing).also { handedOver = true }
@@ -232,7 +236,7 @@ internal class RenderEngine(
     ): Built {
         val before = RenderTiming.failedBeforeRender(true)
         return try {
-            val task = loaders.building(if (preloadNext) role else SharedLoaders.Role.ISOLATED, own = usePrivate) {
+            val task = loaders.building(if (usePrivate) SharedLoaders.Role.ISOLATED else role) {
                 lease.build(renderService.taskBuilder(renderer.module, cfg, logger))
             }
             if (task != null) Built.Task(LayoutlibBars.decorated(task, p))
