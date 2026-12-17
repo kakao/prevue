@@ -28,8 +28,11 @@ class ResourcePatches(
     private val clock: MonotonicClock,
 ) {
     private val known = MutableStateFlow(emptyMap<ResourceId, String>())
+    private val stamps = MutableStateFlow(emptyMap<ResourceId, Long?>())
 
-    data class Outcome(val patched: Int, val stale: Phrase?, val compile: CompileResult?, val lines: Int?) {
+    private fun stampsOf(files: List<ResourceFile>) = files.associate { it.id to sources.modifiedAt(it) }
+
+    data class Outcome(val patched: Int, val stale: Phrase?, val compile: CompileResult?, val lines: Int?, val added: Boolean = false) {
         val same: Boolean get() = patched == 0 && stale == null
     }
 
@@ -37,22 +40,47 @@ class ResourcePatches(
         val files = sources.valueFiles()
         val read = files.mapNotNull { f -> sources.read(f)?.let { f.id to it } }
         known.update { it + read }
+        stamps.update { it + stampsOf(files) }
         return files.size
+    }
+
+    suspend fun behind(): List<ResourceFile> {
+        val v = values?.takeIf { it.ready() } ?: return emptyList()
+        return sources.valueFiles().filter { f -> f.id in known.value && sources.modifiedAt(f).let { it != null && it != stamps.value[f.id] } }
+            .filter { f -> sources.read(f)?.let { v.parse(f, it) } != null }
+    }
+
+    fun changedSincePrepared(): List<ResourceFile> {
+        val prepared = values?.preparedAtMs ?: return emptyList()
+        return sources.valueFiles().filter { f -> sources.modifiedAt(f)?.let { it > prepared } == true }
+    }
+
+    suspend fun catchUp(files: List<ResourceFile>): Outcome {
+        val t = clock.nowNs()
+        val batch = Batch(values?.takeIf { it.ready() })
+        val all = sources.valueFiles()
+        for (f in files) known.value[f.id]?.let { batch.judgeBehind(f, it, all) }
+        return outcome(batch, t)
     }
 
     suspend fun apply(files: List<ResourceFile>): Outcome {
         val t = clock.nowNs()
         val batch = Batch(values?.takeIf { it.ready() })
+        stamps.update { it + stampsOf(files) }
         for (f in files) {
             val old = known.value[f.id]
             val text = read(f)
             if (text != old) batch.judge(f, old, text)
         }
+        return outcome(batch, t)
+    }
+
+    private suspend fun outcome(batch: Batch, t: Long): Outcome {
         val n = batch.put()
         batch.commit()
         val compile = if (n == 0) null else CompileResult(true, CompileResult.RESOURCES, "리소스 값 ${n}개를 Gradle 없이 바꿨다",
             clock.elapsedMs(t), batch.patchedPaths())
-        return Outcome(n, batch.stale, compile, batch.lines())
+        return Outcome(n, batch.stale, compile, batch.lines(), batch.added.isNotEmpty())
     }
 
     private inner class Batch(private val values: ResourceValues?) {
@@ -72,13 +100,29 @@ class ResourcePatches(
             }
         }
 
+        suspend fun judgeBehind(f: ResourceFile, text: String, all: List<ResourceFile>) {
+            val v = values ?: return markStale(f, phrase("resource.noLayer"))
+            val entries = v.parse(f, text) ?: return markStale(f, phrase("resource.unreadable"))
+            val keys = entries.mapTo(LinkedHashSet()) { it.key }
+            val now = v.lookup(keys + keys.map { it.copy(qualifiers = "") })
+            val others = all.filter { it.id != f.id }.mapNotNull { o -> known.value[o.id]?.let { o to it } }
+            val elsewhere = entries.filter { now[it.key] != ResourceLookup.Value(it.value) }.map { it.key }.filterTo(HashSet()) { key ->
+                others.any { (o, body) -> "\"${key.name}\"" in body && v.parse(o, body)?.any { it.key == key } == true }
+            }
+            place(v, f, text, ResourcePolicy.behind(entries, now::getValue) { it in elsewhere }, keys.filter { now[it] is ResourceLookup.Value })
+        }
+
         private suspend fun plan(v: ResourceValues, f: ResourceFile, old: String, text: String) {
             val after = v.parse(f, text) ?: return markStale(f, phrase("resource.unreadable"))
             val before = v.parse(f, old) ?: return settle(f, text, phrase("resource.unreadableBefore"))
             val now = v.lookup((before + after).mapTo(LinkedHashSet()) { it.key })
             val p = ResourcePolicy.plan(before, after, now::getValue)
+            place(v, f, text, p, before.map { it.key }.filter { now[it] is ResourceLookup.Value })
+        }
+
+        private suspend fun place(v: ResourceValues, f: ResourceFile, text: String, p: ResourcePolicy.Plan, siblings: List<ResourceKey>) {
             p.stale?.let { markStale(f, it) }
-            val keys = p.patch + declared(v, f, before.map { it.key }.filter { now[it] is ResourceLookup.Value }, p.added)
+            val keys = p.patch + declared(v, f, siblings, p.added)
             if (keys.isEmpty()) settled[f.id] = text else puts += Put(f, text, keys)
         }
 

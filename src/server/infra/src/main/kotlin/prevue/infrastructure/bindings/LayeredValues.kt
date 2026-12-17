@@ -16,6 +16,8 @@ import prevue.infrastructure.render.ResourceOverlay
 internal class LayeredValues(private val engine: BootingEngine, private val compiler: HotCompiler, private val spec: ClasspathSpec) : ResourceValues {
     private suspend fun overlay(): ResourceOverlay = checkNotNull(engine.overlay())
 
+    override val preparedAtMs: Long? = listOf(File(spec.resourceApkPath), spec.file).filter { it.isFile }.maxOfOrNull { it.lastModified() }
+
     override suspend fun ready(): Boolean = engine.overlay() != null
 
     override suspend fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = overlay().parse(File(file.path), text)

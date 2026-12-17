@@ -1,5 +1,6 @@
 package prevue.application.domain.model
 
+import prevue.application.domain.rule.StaleReasons
 data class WorkspaceState(
     val current: PreviewSpec? = null,
     val shownBy: String = "",
@@ -18,6 +19,7 @@ data class WorkspaceState(
     val lastRenderNs: Long = 0L,
     val compiledMtime: Map<WatchedId, Pair<Long, Long>> = emptyMap(),
     val newFiles: Set<SourceId> = emptySet(),
+    val failedSources: Set<SourceId> = emptySet(),
     val openedAtMs: Long = 0L,
     val lastCompileFailure: ReloadResult.CompileFailed? = null,
     val lastCompileFailureAtMs: Long = 0L,
@@ -100,6 +102,16 @@ data class WorkspaceState(
     fun withoutInteractive(): WorkspaceState = copy(interactive = false, focusAttachedAt = null, cardOverride = null)
 
     fun withNothingShown(): WorkspaceState = withoutInteractive().copy(board = null, current = null)
+
+    fun withoutFailed(done: Set<SourceId>): WorkspaceState {
+        val left = failedSources - done
+        if (left == failedSources) return this
+        return copy(
+            failedSources = left,
+            lastCompileFailure = lastCompileFailure?.takeIf { f -> f.sources.any { it in left } },
+            stale = if (left.isEmpty()) stale - StaleReasons.COMPILE else stale,
+        )
+    }
 
     fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)
 }

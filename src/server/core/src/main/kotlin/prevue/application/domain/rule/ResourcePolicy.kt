@@ -34,6 +34,38 @@ object ResourcePolicy {
         return Plan(patch, stale, added)
     }
 
+    fun behind(
+        entries: List<ResourceEntry>, lookup: (ResourceKey) -> ResourceLookup, definedElsewhere: (ResourceKey) -> Boolean,
+    ): Plan {
+        entries.groupBy { it.key }.entries.firstOrNull { it.value.size > 1 }?.let { return Plan(stale = phrase("resource.twice", "at" to label(it.key))) }
+        val patch = ArrayList<ResourceKey>()
+        val added = ArrayList<ResourceKey>()
+        var stale: Phrase? = null
+        for ((key, value) in entries) when (val v = judgeBehind(key, value, lookup, definedElsewhere)) {
+            Verdict.Skip -> {}
+            Verdict.Patch -> patch += key
+            Verdict.Add -> added += key
+            is Verdict.Stale -> if (stale == null) stale = v.why
+        }
+        return Plan(patch, stale, added)
+    }
+
+    private fun judgeBehind(
+        key: ResourceKey, value: String, lookup: (ResourceKey) -> ResourceLookup, definedElsewhere: (ResourceKey) -> Boolean,
+    ): Verdict {
+        val now = lookup(key)
+        if (now == ResourceLookup.Value(value)) return Verdict.Skip
+        if (now == ResourceLookup.NoConfig && lookup(key.copy(qualifiers = "")) == ResourceLookup.Value(value)) return Verdict.Skip
+        val at = label(key)
+        return when {
+            key.type !in VALUE_TYPES -> Verdict.Stale(phrase("resource.notValue", "at" to at, "type" to key.type))
+            definedElsewhere(key) -> Verdict.Stale(phrase("resource.shadowed", "at" to at))
+            oddSpaces(value).isNotEmpty() -> Verdict.Stale(phrase("resource.spaces", "at" to at))
+            now == ResourceLookup.NoName -> Verdict.Add
+            else -> Verdict.Patch
+        }
+    }
+
     private sealed interface Verdict {
         data object Patch : Verdict
         data object Add : Verdict

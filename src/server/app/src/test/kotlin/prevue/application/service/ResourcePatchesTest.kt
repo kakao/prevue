@@ -106,8 +106,79 @@ class ResourcePatchesTest {
         assertTrue(w is WaitResult.BoardDone && w.complete, "$w")
     }
 
-    @Test fun `새 항목은 그리지 않고 낡음과 할 일을 세운다`() {
+    @Test fun `새 항목은 R id를 받아 낡음 없이 넣는다`() {
         val (uc, f) = opened()
+        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        val fresh = ResourceKey("string", "fresh", "")
+        assertEquals(listOf(fresh), values.declared.toList())
+        assertEquals("New", values.over[fresh])
+        assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
+    }
+
+    @Test fun `새 항목보다 먼저 저장돼 실패한 코드를 항목이 들어온 저장에 다시 컴파일한다`() {
+        val (uc, f) = opened()
+        fx.compiler.broken = setOf(fx.file)
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }
+        fx.compiler.broken = emptySet()
+        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        assertEquals(listOf(fx.file), fx.compiler.compiled.last())
+        assertTrue(runBlocking { uc.status.awaitRender(listOf(f.path, fx.file.path), timeoutMs = 2_000) } is WaitResult.BoardDone)
+    }
+
+    @Test fun `감시가 values 저장을 아직 알리지 않았어도 코드 저장이 먼저 읽는다`() {
+        val (uc, f) = opened()
+        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        uc.watch(fx.file)
+        assertEquals("New", values.over[ResourceKey("string", "fresh", "")])
+        assertEquals(ReloadResult.Unchanged(listOf(f.path)), uc.watch(f))
+    }
+
+    @Test fun `코드 저장은 쓰는 도중인 values를 건드리지 않는다`() {
+        val (uc, f) = opened()
+        write(f, "<resources>\n    <string name=\"title\">B")
+        uc.watch(fx.file)
+        assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
+        write(f, xml("title" to "B", "done" to "Done"))
+        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+    }
+
+    private fun caughtUp(vararg items: Pair<String, String>, others: () -> Unit = {}): TestGraph {
+        fx.valuesFile(xml(*items)).setLastModified(5_000)
+        others()
+        values.preparedAtMs = 4_000
+        val uc = fx.graph(resources = values)
+        uc.resourcePatches.rememberValues()
+        uc.hotReload.catchUpValuesIn(fx.scope)
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        return uc
+    }
+
+    @Test fun `서버가 꺼진 동안 바뀐 값과 새 항목을 첫 그림 전에 넣는다`() {
+        val uc = caughtUp("title" to "B", "done" to "Done", "fresh" to "New")
+        assertEquals(mapOf(title to "B", ResourceKey("string", "fresh", "") to "New"), values.over)
+        assertTrue(uc.workspace.now.stale.isEmpty(), "${uc.workspace.now.stale}")
+    }
+
+    @Test fun `꺼진 동안 바뀐 값을 다른 소스 세트도 정의하면 넣지 않고 낡음이다`() {
+        val debug = File(fx.resRoot.parentFile, "res/values/debug.xml")
+        val uc = caughtUp("title" to "B", "done" to "Done", others = { debug.writeText(xml("title" to "A")); debug.setLastModified(1_000) })
+        assertTrue(values.over.isEmpty(), "${values.over}")
+        assertTrue("another definition" in uc.workspace.now.stale[StaleReasons.RESOURCES]?.message?.text.orEmpty())
+    }
+
+    @Test fun `준비한 뒤로 안 바뀐 values는 읽지 않는다`() {
+        fx.valuesFile(xml("title" to "B")).setLastModified(3_000)
+        values.preparedAtMs = 4_000
+        val uc = fx.graph(resources = values)
+        uc.resourcePatches.rememberValues()
+        assertNull(uc.hotReload.catchUpValuesIn(fx.scope))
+    }
+
+    @Test fun `R id를 붙이지 못한 새 항목은 그리지 않고 낡음과 할 일을 세운다`() {
+        val (uc, f) = opened()
+        values.declareOk = false
         fx.renderer.shown.clear()
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         val r = uc.watch(f)
@@ -122,6 +193,7 @@ class ResourcePatchesTest {
 
     @Test fun `낡음이 선 뒤에도 값만 바뀐 저장은 계속 넣는다`() {
         val (uc, f) = opened()
+        values.declareOk = false
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         uc.watch(f)
         write(f, xml("title" to "C", "done" to "Done", "fresh" to "New"))
@@ -192,6 +264,7 @@ class ResourcePatchesTest {
 
     @Test fun `낡음의 이유는 이번 저장의 것이다`() {
         val (uc, f) = opened()
+        values.declareOk = false
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         uc.watch(f)
         write(f, xml("title" to "A", "fresh" to "New"))
@@ -241,6 +314,7 @@ class ResourcePatchesTest {
 
     @Test fun `values reload가 낡음이면 다시 그리지 않고 낡음으로 답한다`() {
         val (uc, f) = opened()
+        values.declareOk = false
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "cli") }
         assertTrue(r is ReloadResult.ResourcesStale, "$r")

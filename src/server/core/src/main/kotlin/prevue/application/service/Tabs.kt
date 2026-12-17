@@ -221,14 +221,11 @@ class Tabs @Inject internal constructor(
         if (c.ok) {
             ed.markHiddenTabsStale()
             modules.releaseHeld(ed, batch.files)
-            val done = batch.files.toSet()
-            if (ws.now.lastCompileFailure?.sources?.all { it in done } == true)
-                ed.update { it.copy(lastCompileFailure = null, stale = it.stale - StaleReasons.COMPILE) }
             return
         }
         ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
         val failed = ReloadResult.CompileFailed(
-            p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read), c.sourceIds.toSet(),
+            p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read), batch.read,
         )
         live.failed(ed, failed, recordLast = false)
     }

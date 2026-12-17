@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
@@ -66,11 +67,15 @@ class Workspace(
         store.edit { it.withCreated(created, deleted.toSet()) }
     }
 
-    private val seeding = MutableStateFlow<Job?>(null)
+    fun noteStale(reason: String, detail: StaleReason) {
+        store.edit { it.copy(stale = it.stale + (reason to detail)) }
+    }
 
-    fun seededBy(job: Job) { seeding.value = job }
+    private val seeding = MutableStateFlow<List<Job>>(emptyList())
 
-    suspend fun seedsNoted() { seeding.value?.join() }
+    fun seededBy(job: Job) { seeding.update { it + job } }
+
+    suspend fun seedsNoted() { seeding.value.joinAll() }
 
     private val turn = Mutex()
     private val savesWaiting = MutableStateFlow(0)
@@ -116,6 +121,10 @@ class WorkspaceEditor internal constructor(
         val done = files.toSet()
         update { it.copy(newFiles = it.newFiles - done) }
     }
+
+    fun markFailed(files: Collection<SourceId>) { update { it.copy(failedSources = it.failedSources + files) } }
+
+    fun forgetFailed(files: Collection<SourceId>) { update { it.withoutFailed(files.toSet()) } }
 
     fun markStale(reason: String, detail: StaleReason?) {
         update { it.copy(stale = if (detail == null) it.stale - reason else it.stale + (reason to detail)) }

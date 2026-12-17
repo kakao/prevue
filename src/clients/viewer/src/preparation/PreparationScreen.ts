@@ -15,7 +15,7 @@ export function prepareViewer(): Preparation | null {
   let active = true, ready = false, key: string | null = null, latest: ViewerState | null = null, selection: Chosen | null = null, leaving = false;
   let timers: number[] = [], revision = 0;
   let failed = false;
-  let failedGen = 0;
+  let failedGen: number | null = null;
   let fast = false;
   let landing: (() => void) | null = null;
   const failureRequest = new AbortController();
@@ -74,7 +74,7 @@ export function prepareViewer(): Preparation | null {
   function fail(reason: string) {
     if (!active || ready) return;
     failed = true;
-    failedGen = latest?.board?.gen ?? 0;
+    failedGen = latest?.board?.gen ?? null;
     revision++; key = null;
     scene.fail(reason);
   }

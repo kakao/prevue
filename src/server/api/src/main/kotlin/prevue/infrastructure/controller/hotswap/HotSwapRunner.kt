@@ -33,6 +33,7 @@ internal class HotSwapRunner(
                 if (change.files.isNotEmpty()) guarded("watch") {
                     line(change, hotReload.applyWatchedSources(change), change.files.distinctBy { it.id })
                 }
+                else if (change.created.isNotEmpty()) guarded("watch") { hotReload.applyCreated(change)?.let { line(change, it, change.created) } }
                 guarded("preview-files") { watchers.indexPreviewFiles(change); null }
                 if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files") {
                     tabs.trackFiles(change.created.map { it.id }, change.deleted.map { it.id })

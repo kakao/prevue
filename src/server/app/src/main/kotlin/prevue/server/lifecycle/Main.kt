@@ -81,6 +81,7 @@ private fun PrevueServer.assemble(boot: Boot) {
     val renderer = graph.rendererLoss
     graph.startServer()
     boot.log("values XML ${graph.resourcePatches.rememberValues()}개")
+    graph.hotReload.catchUpValuesIn(scope)
     indexPreviewFiles(boot, graph)
     val ui = graph.entryPoints
     watchRenderer(renderer, boot, graph, ui)

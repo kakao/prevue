@@ -6,6 +6,7 @@ import prevue.application.domain.model.ResourceKey
 import prevue.application.domain.model.ResourceEntry
 
 interface ResourceValues {
+    val preparedAtMs: Long?
     suspend fun ready(): Boolean = true
     suspend fun parse(file: ResourceFile, text: String): List<ResourceEntry>?
     suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup>

@@ -59,8 +59,9 @@ sealed interface ReloadResult {
         val by: String,
         val timing: SaveTiming?,
         val lines: Int? = null,
-        val sources: Set<SourceId> = emptySet(),
+        val read: Map<SourceId, Long> = emptyMap(),
     ) : ReloadResult, LastResult {
+        val sources: Set<SourceId> get() = read.keys
         override val ok = false
         override val image: RenderArtifact? = null
         override val tree: RenderArtifact? = null
