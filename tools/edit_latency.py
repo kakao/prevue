@@ -30,7 +30,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORK = Path.home() / ".cache/prevue-edit-latency"
+WORK = Path(os.environ.get("EDIT_LATENCY_HOME") or Path.home() / ".cache/prevue-edit-latency")
 REPO = WORK / "pearl"
 PLUGIN = WORK / "plugin"
 RUNS = WORK / "runs"
@@ -395,11 +395,19 @@ def meta(args):
             "aot": sorted(p.name for p in (PREVUE_HOME / "aot").glob("*.aot"))}
 
 
+def asleep(wall, awake):
+    """벽시계와, 잠든 동안 멈추는 시계의 차이(ms)."""
+    return max(0, (time.time() - wall) - (time.monotonic() - awake)) * 1000
+
+
 class Record:
     def __init__(self, args):
+        self.clock = time.time(), time.monotonic()
         name = args.command
         RUNS.mkdir(parents=True, exist_ok=True)
         self.path = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.jsonl"
+        if shutil.which("caffeinate"):
+            subprocess.Popen(["caffeinate", "-dimsu", "-w", str(os.getpid())])
         self.write(meta(args))
         print("기록", self.path, file=sys.stderr)
 
@@ -407,9 +415,13 @@ class Record:
         with open(self.path, "a", encoding="utf-8") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
+    def slept(self):
+        began, self.clock = self.clock, (time.time(), time.monotonic())
+        return asleep(*began)
+
     def turn(self, layer, kind, number, turn):
         turn["kind"] = kind
-        row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], raw=turn, **measured(turn))
+        row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=self.slept(), raw=turn, **measured(turn))
         self.write(row)
         fmt = lambda v: "-" if v is None else f"{v / 1000:.2f}s"
         print(f"  {layer} {kind} {number}: 요청→표시 {fmt(row['requestToShown'])} · 저장→표시 {fmt(row['saveToShown'])} · "
@@ -545,19 +557,21 @@ def failed_result(block):
     return False
 
 
+READ_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch",
+              "Bash(ls:*)", "Bash(grep:*)", "Bash(rg:*)", "Bash(cat:*)", "Bash(find:*)", "Bash(git diff:*)", "Bash(git status:*)",
+              "Bash(git log:*)", "Bash(git show:*)", "Bash(git ls-files:*)", "Bash(git grep:*)"]
+
+
 class Agent:
-    def __init__(self, watch, model, trace):
+    def __init__(self, model, trace, env, cwd=None, tools=(MCP + "*",), options=None):
         self.trace = open(trace, "w", encoding="utf-8")
         self.events, self.ready = [], threading.Condition()
         self.reading, self.pictures = {}, {}
-        allowed = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch", MCP + "*",
-                   "Bash(ls:*)", "Bash(grep:*)", "Bash(rg:*)", "Bash(cat:*)", "Bash(find:*)", "Bash(git diff:*)", "Bash(git status:*)",
-                   "Bash(git log:*)", "Bash(git show:*)", "Bash(git ls-files:*)", "Bash(git grep:*)"]
         self.child = subprocess.Popen(
             ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model,
-             "--setting-sources", "project", "--plugin-dir", str(PLUGIN), "--no-session-persistence",
-             "--permission-mode", "acceptEdits", "--allowedTools", ",".join(allowed)],
-            cwd=REPO, env=child_env(watch), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
+             "--setting-sources", "project", *(["--plugin-dir", str(PLUGIN)] if options is None else options), "--no-session-persistence",
+             "--permission-mode", "acceptEdits", "--allowedTools", ",".join([*READ_TOOLS, *tools])],
+            cwd=cwd or REPO, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
@@ -644,7 +658,7 @@ def ask(agent, watch, record, kind, number, want, before):
 
 
 def talk(watch, args, record, number, name, kinds, want, before=None):
-    agent = Agent(watch, args.model, record.path.with_suffix("") / f"{number}-{name}.jsonl")
+    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{name}.jsonl", child_env(watch))
     try:
         time.sleep(5)
         cost = 0
@@ -661,26 +675,32 @@ def talk(watch, args, record, number, name, kinds, want, before=None):
         agent.close()
 
 
+def lap(watch, args, record, number):
+    screen = base(SCREEN)
+    stop(watch)
+    pristine()
+    cost = talk(watch, args, record, number, "edit", ["create", "text", "padding"], SCREEN)
+    cost += talk(watch, args, record, number, "open", ["open"], TABS)
+    pristine()
+    save(SCREEN, with_preview(screen))
+    prevue("show", SCREEN, watch=watch)
+    prevue("wait", SCREEN, STRINGS, watch=watch)
+    before = shas(settled(watch, SCREEN))
+    broken_save(watch, with_preview(screen, 40, broken=True))
+    time.sleep(1)
+    cost += talk(watch, args, record, number, "recover", ["recover"], SCREEN, before)
+    record.write({"type": "cost", "n": number, "usd": cost})
+    return cost
+
+
 def agent(args):
     watch, record = Watch(), Record(args)
     record.path.with_suffix("").mkdir()
-    screen, spent = base(SCREEN), 0
+    spent = 0
     try:
         for number in range(args.start, args.start + args.rounds):
-            stop(watch)
-            pristine()
-            cost = talk(watch, args, record, number, "edit", ["create", "text", "padding"], SCREEN)
-            cost += talk(watch, args, record, number, "open", ["open"], TABS)
-            pristine()
-            save(SCREEN, with_preview(screen))
-            prevue("show", SCREEN, watch=watch)
-            prevue("wait", SCREEN, STRINGS, watch=watch)
-            before = shas(settled(watch, SCREEN))
-            broken_save(watch, with_preview(screen, 40, broken=True))
-            time.sleep(1)
-            cost += talk(watch, args, record, number, "recover", ["recover"], SCREEN, before)
+            cost = lap(watch, args, record, number)
             spent += cost
-            record.write({"type": "cost", "n": number, "usd": cost})
             print(f"바퀴 {number}: ${cost:.2f} · 누적 ${spent:.2f}", file=sys.stderr)
             if cost > args.max_round_usd:
                 print(f"한 바퀴가 ${args.max_round_usd} 를 넘었다 — 멈춘다", file=sys.stderr)
