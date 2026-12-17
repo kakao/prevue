@@ -1183,6 +1183,36 @@ class RenderIntegrationTest {
         assertEquals(theirs, ours)
     }
 
+    @Test @Order(43) fun `포커스하지 않은 카드를 조작하다 갤러리 그림을 그려도 그 카드는 이어서 조작된다`() {
+        val detail = forDirectEngine("com.example.pearl.feature.pearl.PearlPreviewsKt.DrinkDetailPreview")
+        assertEquals(detail.previewId, ws.now.current!!.previewId)
+        val source = File(PearlFixture.board!!.parentFile, "DrinkDetailScreen.kt")
+        val chips = "DrinkDetailScreen.kt:" + PearlFixture.lineOf(source, "sweetness.forEachIndexed { i, s -> PearlChip(s, selected = sweet == i, modifier = Modifier.weight(1f), accent = PearlColors.ink, padding = 2.dp) { sweet = i } }")
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertTrue(scrolled.moved, "당도 칸까지 굴리지 못했다")
+        val bland = sweeten(chips, 1)
+        assertTrue(differing(bland, sweeten(chips, 5)) > 1_000, "갤러리를 그리기 전인데 당도를 바꿔도 칸 색이 그대로다")
+        File(repo, "build/prevue-gallery").deleteRecursively()
+        val tasks = engine.tasksOnLoader
+        val front = runBlocking { uc.browserGallery.card(PearlFixture.scroll.path) }!!["front"] as List<*>
+        assertTrue(front.isNotEmpty() && engine.tasksOnLoader >= tasks + front.size, "갤러리가 새로 그리지 않았다 — 그림 ${front.size}장 · 태스크 $tasks → ${engine.tasksOnLoader}")
+        assertEquals(0, differing(bland, sweeten(chips, 1)), "갤러리 그림 뒤 같은 당도를 눌렀는데 칸이 전과 다르다")
+        assertAlive()
+    }
+
+    private fun sweeten(chips: String, nth: Int): java.awt.image.BufferedImage {
+        val touched = runBlocking { uc.live.touchAt("$chips#$nth", "tap", "test", settle = true) }
+        val done = touched as? TouchResult.Settled ?: error("당도 #$nth 을 누르지 못했다 — $touched")
+        assertTrue(done.result.ok, done.result.shot.out.message?.text)
+        runBlocking { engine.awaitWrites() }
+        val img = ImageIO.read(done.result.shot.out.image!!.asFile())
+        val chip = done.aim!!.node
+        return img.getSubimage(0, chip.top, img.width, chip.bottom - chip.top)
+    }
+
+    private fun differing(before: java.awt.image.BufferedImage, after: java.awt.image.BufferedImage): Int =
+        (0 until before.height).sumOf { y -> (0 until before.width).count { x -> before.getRGB(x, y) != after.getRGB(x, y) } }
+
     private fun adapterNode(info: Any?): ComposeNode {
         fun call(o: Any?, name: String): Any? = o?.let { runCatching { it.javaClass.getMethod(name).invoke(it) }.getOrNull() }
         val bounds = call(info, "getBounds")
