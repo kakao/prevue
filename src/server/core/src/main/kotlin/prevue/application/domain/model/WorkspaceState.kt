@@ -18,6 +18,7 @@ data class WorkspaceState(
     val lastRenderNs: Long = 0L,
     val compiledMtime: Map<WatchedId, Pair<Long, Long>> = emptyMap(),
     val newFiles: Set<SourceId> = emptySet(),
+    val failedSources: Set<SourceId> = emptySet(),
     val openedAtMs: Long = 0L,
     val lastCompileFailure: ReloadResult.CompileFailed? = null,
     val lastCompileFailureAtMs: Long = 0L,
@@ -100,6 +101,12 @@ data class WorkspaceState(
     fun withoutInteractive(): WorkspaceState = copy(interactive = false, focusAttachedAt = null, cardOverride = null)
 
     fun withNothingShown(): WorkspaceState = withoutInteractive().copy(board = null, current = null)
+
+    fun withoutFailed(done: Set<SourceId>): WorkspaceState {
+        val left = failedSources - done
+        val failure = lastCompileFailure?.let { it.copy(read = it.read.filterKeys(left::contains)) }?.takeIf { it.read.isNotEmpty() }
+        return copy(failedSources = left, lastCompileFailure = failure)
+    }
 
     fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)
 }

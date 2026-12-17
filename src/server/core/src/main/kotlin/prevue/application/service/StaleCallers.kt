@@ -10,6 +10,7 @@ import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.Work
 import prevue.application.domain.model.lines
 import prevue.application.domain.model.phrase
@@ -45,25 +46,59 @@ class StaleCallers(
         return c
     }
 
-    class Batch(val files: List<SourceId>, val seen: Map<WatchedId, Long>, val result: CompileResult)
+    class Batch(val files: List<SourceId>, val seen: Map<WatchedId, Long>, val result: CompileResult, val unresolved: Unresolved? = null) {
+        val read: Map<SourceId, Long> get() = files.associateWith { seen[it] ?: 0L }
+    }
+
+    class Unresolved(val read: Map<SourceId, Long>, val result: CompileResult)
 
     suspend fun compileWithNew(ed: WorkspaceEditor, files: List<SourceId>, before: Map<SourceId, String?> = literals.read(files)): Batch {
         val (newer, built) = waiting(files)
         val fresh = holdExpectActual(ed, newer)
         ed.forgetNew(built)
-        val seen = seen(files + fresh)
-        val first = files + fresh
-        val texts = before + literals.read(fresh)
+        val again = failedBefore(ed).filter { it !in files && it !in fresh }
+        val added = fresh + again
+        val first = files + added
+        val seen = seen(first)
+        val texts = before + literals.read(added)
         val c = compileAll(first, texts)
         if (c.ok) return done(ed, first, seen, c)
         val blamed = FreshnessPolicy.blamed(first.map { it.location }, c.messages)
-        val broken = fresh.filter { it.location in blamed }
+        val broken = added.filter { it.location in blamed }
         ed.forgetNew(broken)
         val duplicated = FreshnessPolicy.duplicateIn(blamed - broken.map { it.location }.toSet(), c.messages)
-        if (broken.isEmpty() || (broken.size != blamed.size && !duplicated)) return Batch(first, seen, c)
+        if (broken.isEmpty() || (broken.size != blamed.size && !duplicated)) return failed(ed, first, seen, c)
         val rest = first - broken.toSet()
-        val again = compileAll(rest, texts)
-        return if (again.ok) done(ed, rest, seen, again) else Batch(first, seen, c)
+        val second = compileAll(rest, texts)
+        if (!second.ok) return failed(ed, first, seen, c)
+        val left = broken.filter { it in again }
+        return done(ed, rest, seen, second, left.takeIf { it.isNotEmpty() }?.let { files ->
+            Unresolved(files.associateWith { seen[it] ?: 0L }, c.copy(files = files.map { it.location }, sourceIds = files))
+        })
+    }
+
+    private fun failed(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>, result: CompileResult): Batch {
+        ed.markFailed(files)
+        return Batch(files, seen, result)
+    }
+
+    private suspend fun failedBefore(ed: WorkspaceEditor): List<SourceId> {
+        val (waiting, gone) = ws.now.failedSources.partition { file ->
+            sources.modifiedAt(file)?.let { FreshnessPolicy.newerThanBuild(it, compiler.builtAt(sources.source(file).module)) } == true
+        }
+        if (gone.isNotEmpty()) ed.forgetFailed(gone)
+        return waiting
+    }
+
+    fun failedLast(file: SourceId): Boolean = file in ws.now.failedSources
+
+    fun failedSources(): List<SourceId> = present(ws.now.failedSources.toList())
+
+    fun recordUnresolved(ed: WorkspaceEditor, left: Unresolved, preview: PreviewSpec, by: String, atMs: Long) {
+        val result = left.result
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), result.files, result.messages, result.hint))
+        val failed = ReloadResult.CompileFailed(preview, result, ws.now.stale, result.ms, by, timing = null, read = left.read)
+        ed.update { it.copy(lastCompileFailure = failed, lastCompileFailureAtMs = atMs) }
     }
 
     suspend fun newWaiting(beside: List<SourceId>): Boolean = waiting(beside).first.isNotEmpty()
@@ -87,6 +122,7 @@ class StaleCallers(
         ed.markStale(StaleReasons.EXPECT_ACTUAL, why)
         ed.markCompiled(seen(held))
         ed.forgetNew(held)
+        ed.forgetFailed(held)
         return code
     }
 
@@ -120,10 +156,11 @@ class StaleCallers(
 
     private suspend fun compiledFrom(id: SourceId): Long? = ws.now.compiledMtime[id]?.first ?: compiler.overlaid(id)
 
-    private suspend fun done(ed: WorkspaceEditor, batch: List<SourceId>, seen: Map<WatchedId, Long>, c: CompileResult): Batch {
+    private suspend fun done(ed: WorkspaceEditor, batch: List<SourceId>, seen: Map<WatchedId, Long>, c: CompileResult, left: Unresolved? = null): Batch {
         ed.forgetNew(batch)
-        val keys: Set<WatchedId> = batch.toSet()
-        return Batch(batch, seen.filterKeys { it in keys }, c)
+        ed.forgetFailed(batch)
+        val keys: Set<WatchedId> = batch.toSet() + left?.read?.keys.orEmpty()
+        return Batch(batch, seen.filterKeys { it in keys }, c, left)
     }
 
     suspend fun drawnByGradle(f: SourceId, previewClasses: () -> Collection<String>): Boolean {

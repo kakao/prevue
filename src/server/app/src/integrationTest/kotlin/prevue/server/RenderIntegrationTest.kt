@@ -393,6 +393,37 @@ class RenderIntegrationTest {
         assertTrue(before.contentEquals(draw()), "되돌린 값의 그림이 원래 그림과 다르다")
     }
 
+    @Test @Order(6) fun `새 문자열에 R id를 붙이면 다시 준비하지 않고 그 문자열을 쓴 코드를 그린다`() = runBlocking {
+        awaitDirectEngine()
+        val xml = PearlFixture.strings
+        val text = xml.readText().replace("</resources>", "<string name=\"prevue_fresh\">Fresh cup</string></resources>")
+        val fresh = ResourceKey("string", "prevue_fresh", "")
+        val siblings = overlay.parse(xml, xml.readText())!!.map { it.key }
+        assertEquals(ResourceLookup.NoName, overlay.lookup(fresh))
+        assertTrue(compiler.declareResources(renderSpec.rClassJars.map(::File), xml.path, siblings, mapOf(fresh to overlay.idOf(fresh)!!)))
+        assertTrue(overlay.put(xml, text, listOf(fresh)))
+        val source = File(out, "fresh/FreshString.kt").apply {
+            parentFile.mkdirs()
+            writeText("""
+                package com.example.pearl.feature.pearl
+                import androidx.compose.material3.Text
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.res.stringResource
+                @Composable fun FreshFromResource() { Text(stringResource(R.string.prevue_fresh)) }
+                @Composable fun FreshLiteral() { Text("Fresh cup") }
+            """.trimIndent())
+        }
+        val compiled = compiler.compile(ws.module.module, listOf(source))
+        assertTrue(compiled.ok, compiled.messages)
+        engine.codeChanged()
+        val images = listOf("FreshFromResource", "FreshLiteral").map { name ->
+            val drawn = engine.written(engine.show(PreviewSpec("com.example.pearl.feature.pearl.FreshStringKt.$name", name, emptyMap(), null, 0)))
+            assertTrue(drawn.ok, drawn.message?.text)
+            drawn.image!!.asFile().readBytes()
+        }
+        assertTrue(images[0].contentEquals(images[1]), "새 문자열이 아닌 다른 글자를 그렸다")
+    }
+
     @Test @Order(7) fun `리소스 APK의 음수 치수를 기기처럼 읽는다`() {
         val key = ResourceKey("dimen", "pearl_badge_overlap", "")
         assertEquals(ResourceLookup.Value("-3dp"), overlay.lookup(key))

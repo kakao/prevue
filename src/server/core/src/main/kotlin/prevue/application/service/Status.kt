@@ -32,7 +32,6 @@ import prevue.application.port.MemoryMeter
 import prevue.application.port.PreviewRenderer
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceFile
 import prevue.application.domain.model.ResourceId
@@ -122,7 +121,7 @@ class Status @Inject internal constructor(
         fun left() = timeoutMs - waited()
         fun compiled(s: WorkspaceState) = mtimes.all { (p, m) -> AwaitPolicy.compiled(m, s.compiledMtime[p], s.openedAtMs, t0) }
 
-        if (withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first { compiled(it) || failed(it, wantedSources) } } == null)
+        if (withTimeoutOrNull(left().coerceAtLeast(0)) { ws.state.first(::compiled) } == null)
             return timedOut(timeoutMs, waited(), "컴파일이 이 저장을 읽지 않았다 — 저장이 감시에 안 잡혔으면 reload 한다", includeBoard = false)
         return settled(wantedSources, timeoutMs, started)
     }
@@ -133,7 +132,13 @@ class Status @Inject internal constructor(
     private suspend fun settled(want: Set<SourceId>, timeoutMs: Long, startedNs: Long): WaitResult {
         fun waited() = ws.monotonic.elapsedMs(startedNs)
         failedOrVacant(want, waited())?.let { return it }
-        val s = withTimeoutOrNull((timeoutMs - waited()).coerceAtLeast(0)) { ws.state.first { answered(it) || failed(it, want) } }
+        val s = withTimeoutOrNull((timeoutMs - waited()).coerceAtLeast(0)) { ws.state.first {
+            when (failure(it, want)) {
+                AwaitPolicy.Failure.NONE -> answered(it)
+                AwaitPolicy.Failure.STANDS -> true
+                AwaitPolicy.Failure.SUPERSEDED -> false
+            }
+        } }
             ?: return timedOut(timeoutMs, waited(), "보드를 다 그리지 못했다")
         failedOrVacant(want, waited())?.let { return it }
         return drawn(s, waited())
@@ -146,11 +151,10 @@ class Status @Inject internal constructor(
         return owner.copy(sourceSet = file.sourceSet)
     }
 
-    private fun failed(s: WorkspaceState, want: Set<SourceId>) =
-        s.lastCompileFailure?.let { failureApplies(s, it, want) } == true
-
-    private fun failureApplies(s: WorkspaceState, failure: ReloadResult.CompileFailed, want: Set<SourceId>) =
-        AwaitPolicy.failureApplies(failure.sources, want, s.lastCompileFailureAtMs, s.openedAtMs)
+    private fun failure(s: WorkspaceState, want: Set<SourceId>): AwaitPolicy.Failure {
+        val failed = s.lastCompileFailure?.takeIf { AwaitPolicy.failureApplies(it.sources, want, s.lastCompileFailureAtMs, s.openedAtMs) }
+        return failed?.let { AwaitPolicy.failure(it.read, sourceFiles::modifiedAt) } ?: AwaitPolicy.Failure.NONE
+    }
 
     private fun answered(s: WorkspaceState) = !s.buildPending && s.board.let { b ->
         b == null || AwaitPolicy.boardAnswered(b.cards.all { it.fresh(b.gen) }, s.interactive)
@@ -185,7 +189,7 @@ class Status @Inject internal constructor(
 
     private fun failedOrVacant(want: Set<SourceId>, waited: Long): WaitResult? {
         val s = ws.now
-        s.lastCompileFailure?.takeIf { failureApplies(s, it, want) }
+        s.lastCompileFailure?.takeIf { failure(s, want) == AwaitPolicy.Failure.STANDS }
             ?.let { return WaitResult.CompileFailed(it, waited, s.stale) }
         s.activeTabOrNull()?.takeIf { it.vacant != null && s.board == null && it.file.id in want }?.let { t ->
             s.stale[StaleReasons.COMPILE]?.let { error("${it.what.text} — ${it.message?.text.orEmpty()}") }

@@ -122,9 +122,8 @@ class LiteralPatchesTest {
         val other = fx.previewFile("Other", 1).apply { writeText(source(16).replace("Card1", "Other1")) }
         uc.write(source(16)); uc.write(other.readText(), other); uc.watch(fx.file, other)
         uc.write(source(24)); assertEquals(CompileResult.LITERALS, (uc.watch() as ReloadResult.Rendered).result.shot.compile?.exitCode)
-        fx.compiler.ok = false
+        fx.compiler.broken = setOf(fx.file)
         uc.write(source(24, "fun broken( {\n")); assertTrue(uc.watch() is ReloadResult.CompileFailed)
-        fx.compiler.ok = true
         uc.write(other.readText() + "// 코드가 바뀌었다\n", other); uc.watch(other)
         uc.write(other.readText().replace("pad(16)", "pad(40)"), other)
         assertEquals("OK", (uc.watch(other) as ReloadResult.Rendered).result.shot.compile?.exitCode)

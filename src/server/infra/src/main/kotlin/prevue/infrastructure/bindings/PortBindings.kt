@@ -35,7 +35,7 @@ public object PortBindings {
     internal fun compiler(compiler: HotCompiler): Compiler = compiler
 
     @Provides
-    internal fun resources(engine: BootingEngine): ResourceValues? = engine.resources
+    internal fun resources(values: LayeredValues): ResourceValues? = values
 
     @Provides @SingleIn(AppScope::class)
     internal fun galleryShots(paths: ServerPaths, dispatchers: PrevueDispatchers, clock: Clock): GalleryShots =

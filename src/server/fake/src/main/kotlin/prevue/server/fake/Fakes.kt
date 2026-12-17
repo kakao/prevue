@@ -303,18 +303,28 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
     val over = HashMap<ResourceKey, String>()
     var putOk = true
     val puts = CopyOnWriteArrayList<Collection<ResourceKey>>()
-    override fun parse(file: ResourceFile, text: String): List<ResourceEntry>? {
+    override var preparedAtMs: Long? = null
+    val declared = CopyOnWriteArrayList<ResourceKey>()
+    var declareOk = true
+    val lookups = CopyOnWriteArrayList<List<ResourceKey>>()
+    override suspend fun declare(file: ResourceFile, siblings: Collection<ResourceKey>, keys: Collection<ResourceKey>): Boolean {
+        if (declareOk) declared += keys
+        return declareOk
+    }
+    override suspend fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = entriesOf(file, text)
+    private fun entriesOf(file: ResourceFile, text: String): List<ResourceEntry>? {
         if ("<resources" !in text || "</resources>" !in text) return null
         val q = File(file.path).parentFile.name.removePrefix("values").removePrefix("-")
         return Regex("""<(\w+) name="([^"]+)">([^<]*)</\1>""").findAll(text).map { ResourceEntry(ResourceKey(it.groupValues[1], it.groupValues[2], q), it.groupValues[3]) }.toList()
     }
-    override fun lookup(key: ResourceKey): ResourceLookup {
+    override suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup> = keys.associateWith(::lookup).also { lookups += keys.toList() }
+    private fun lookup(key: ResourceKey): ResourceLookup {
         (over[key] ?: apk[key])?.let { return ResourceLookup.Value(it) }
         return if ((over.keys + apk.keys).any { it.type == key.type && it.name == key.name }) ResourceLookup.NoConfig else ResourceLookup.NoName
     }
-    override fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean {
+    override suspend fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean {
         if (!putOk) return false
-        val e = parse(file, text)!!.associate { it.key to it.value }
+        val e = entriesOf(file, text)!!.associate { it.key to it.value }
         keys.forEach { over[it] = e.getValue(it) }
         puts += keys
         return true

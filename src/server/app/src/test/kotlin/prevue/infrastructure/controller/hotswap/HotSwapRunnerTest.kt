@@ -80,6 +80,16 @@ class HotSwapRunnerTest {
         assertTrue(line.startsWith("reload [${fx.file.name}]"), line)
     }
 
+    @Test fun `실패한 파일이 있을 때의 생성은 그 파일을 다시 컴파일한다`() {
+        fx.compiler.broken = setOf(fx.file)
+        assertTrue(firstLog { sources.fire(fx.file) }.contains("ok=false"))
+        fx.compiler.broken = emptySet()
+        val fresh = fx.previewFile("Fresh")
+        val line = firstLog { sources.fireStructure(created = listOf(fresh)) }
+        assertTrue(line.startsWith("reload [${fresh.name}]: ok=true"), line)
+        assertEquals(setOf(fx.file, fresh), fx.compiler.compiled.last().toSet())
+    }
+
     private fun firstLog(act: () -> Unit): String {
         lateinit var line: String
         runBlocking {

@@ -1,10 +1,10 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.model.ResourceFile
 import com.android.ide.common.rendering.api.ArrayResourceValue
 import com.android.ide.common.rendering.api.AttrResourceValue
 import com.android.ide.common.rendering.api.PluralsResourceValue
 import com.android.ide.common.rendering.api.ResourceNamespace
+import com.android.ide.common.rendering.api.ResourceReference
 import com.android.ide.common.rendering.api.StyleResourceValue
 import com.android.ide.common.rendering.api.StyleableResourceValue
 import com.android.ide.common.resources.AbstractResourceRepository
@@ -21,6 +21,7 @@ import com.android.tools.render.Renderer
 import com.android.tools.res.CacheableResourceRepository
 import com.android.tools.res.LocalResourceRepository
 import com.android.tools.res.SingleRepoResourceRepositoryManager
+import com.android.tools.res.ids.ResourceIdManager
 import com.google.common.collect.ArrayListMultimap
 import com.google.common.collect.ImmutableListMultimap
 import com.google.common.collect.ListMultimap
@@ -35,19 +36,18 @@ import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.ResourceEntry
 import prevue.application.domain.model.ResourceKey
 import prevue.application.domain.model.ResourceLookup
-import prevue.application.port.ResourceValues
 
-internal class ResourceOverlay private constructor(private val base: CacheableResourceRepository, private val layered: Layered) : ResourceValues {
+internal class ResourceOverlay private constructor(
+    private val base: CacheableResourceRepository, private val layered: Layered, private val ids: ResourceIdManager,
+) {
     private val items = MutableStateFlow<Map<ResourceKey, ResourceItem>>(emptyMap())
     private var last: Triple<String, String, List<Parsed>>? = null
 
     private class Parsed(val entry: ResourceEntry, val item: ResourceItem)
 
-    override fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = parse(File(file.path), text)
-
     fun parse(file: File, text: String): List<ResourceEntry>? = read(file, text)?.map { it.entry }
 
-    override fun lookup(key: ResourceKey): ResourceLookup {
+    fun lookup(key: ResourceKey): ResourceLookup {
         items.value[key]?.let { return ResourceLookup.Value(canonical(it)) }
         val type = ResourceType.fromClassName(key.type) ?: return ResourceLookup.NoName
         val all = base.getResources(ResourceNamespace.RES_AUTO, type, key.name)
@@ -57,8 +57,6 @@ internal class ResourceOverlay private constructor(private val base: CacheableRe
         return if (i < 0) ResourceLookup.NoConfig else ResourceLookup.Value(canonical(all[i]))
     }
 
-    override fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean = put(File(file.path), text, keys)
-
     fun put(file: File, text: String, keys: Collection<ResourceKey>): Boolean {
         val parsed = read(file, text)?.associateBy { it.entry.key } ?: return false
         val add = keys.map { k -> k to (parsed[k]?.item ?: return false) }
@@ -66,6 +64,9 @@ internal class ResourceOverlay private constructor(private val base: CacheableRe
         layered.publish(items.value.values)
         return true
     }
+
+    fun idOf(key: ResourceKey): Int? =
+        ResourceType.fromClassName(key.type)?.let { ids.getOrGenerateId(ResourceReference(ResourceNamespace.RES_AUTO, it, key.name)) }
 
     private fun read(file: File, text: String): List<Parsed>? {
         last?.let { (p, t, r) -> if (p == file.path && t == text) return r }
@@ -197,7 +198,7 @@ internal class ResourceOverlay private constructor(private val base: CacheableRe
             val layered = Layered(base)
             val fields = MANAGER_FIELDS.map { SingleRepoResourceRepositoryManager::class.java.getDeclaredField(it).apply { isAccessible = true } }
             fields.forEach { it.set(manager, layered) }
-            ResourceOverlay(base, layered)
+            ResourceOverlay(base, layered, renderer.module.resourceIdManager)
         }.onFailure { System.err.println("[prevue] 리소스 값 핫리로드를 끄고 낡음으로 간다 — 렌더러의 리소스 저장소를 감싸지 못했다: $it") }.getOrNull()
     }
 }

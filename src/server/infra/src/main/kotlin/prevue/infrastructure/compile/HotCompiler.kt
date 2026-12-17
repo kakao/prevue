@@ -2,6 +2,7 @@ package prevue.infrastructure.compile
 
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceRoot
+import prevue.application.domain.model.ResourceKey
 import prevue.application.lang.MonotonicClock
 import prevue.application.lang.Clock
 import java.io.File
@@ -28,6 +29,7 @@ internal class HotCompiler(
     dispatchers: PrevueDispatchers,
 ) : Compiler, AutoCloseable {
     override val overlayLocation: String get() = overlayDir.absolutePath
+    private val declared = ResourceClasses(File(stagingDir, RESOURCE_CLASSES), overlayDir)
     private val loader = URLClassLoader(
         classpath.loader.map { it.toURI().toURL() }.toTypedArray(),
         ClassLoader.getPlatformClassLoader(),
@@ -65,7 +67,7 @@ internal class HotCompiler(
     private fun dirName(module: String) = module.trim(':').replace(':', '_').ifEmpty { "root" }
 
     private fun classpath(u: Module): String =
-        (listOf(u.dir) + units.values.filter { it !== u }.map { it.dir }.filter { it.isDirectory }).map { it.absolutePath }
+        (listOf(declared.compileDir, u.dir) + units.values.filter { it !== u }.map { it.dir }).filter { it == u.dir || it.isDirectory }.map { it.absolutePath }
             .plus(classpath.androidJar.absolutePath).plus(u.spec.ownClassPath).plus(u.spec.compileClassPath).plus(u.spec.compileFill)
             .joinToString(File.pathSeparator)
 
@@ -287,7 +289,11 @@ internal class HotCompiler(
     private fun digest(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
+    suspend fun declareResources(rJars: List<File>, file: String, siblings: Collection<ResourceKey>, ids: Map<ResourceKey, Int>): Boolean =
+        withContext(confined) { asked++; declared.add(rJars, file, siblings, ids) }
+
     private fun saveKept() {
+        if (declared.compileDir.isDirectory) { keptFile.delete(); return }
         val modules = units.filterValues { it.sources.isNotEmpty() }.mapValues { (_, u) ->
             KeptModule(u.sources.toMap(), u.at, u.nextIndex, u.indexes.entries.associate { (f, srcs) -> f.name to srcs.toList() }, argsKey(u.spec))
         }
@@ -331,6 +337,7 @@ internal class HotCompiler(
     init { keepFromLastRun() }
 }
 
+private const val RESOURCE_CLASSES = ".r"
 private const val MAX_CALLERS = 24
 private const val LIVE_LITERAL_RUNTIME = "androidx/compose/runtime/internal/LiveLiteralKt.class"
 private const val WARMUP_PASSES = 10

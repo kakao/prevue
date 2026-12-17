@@ -8,12 +8,12 @@ import org.junit.jupiter.api.Test
 class WorkspaceWriteRuleTest {
     private val files = prevue.server.Sources.server()
 
-    @Test fun `줄 밖의 쓰기는 카드 쓰기 완료 · 채우기 완료 · 자세 한 장 · 자세 실패 · 감시의 새 파일 다섯뿐이다`() {
+    @Test fun `줄 밖의 쓰기는 카드 쓰기 완료 · 채우기 완료 · 자세 한 장 · 자세 실패 · 감시의 새 파일 · 꺼진 동안의 낡음 여섯뿐이다`() {
         assertTrue(files.size > 50, "본체를 못 찾았다 — 작업 디렉터리: ${File("").absolutePath}")
         assertEquals(
             listOf("application/service/Boards.kt → recordFill", "application/service/Boards.kt → recordCard",
                 "application/service/QuietFill.kt → recordPosture", "application/service/QuietFill.kt → recordMiss",
-                "application/service/Watchers.kt → noteCreated").sorted(),
+                "application/service/Watchers.kt → noteCreated", "application/service/HotReload.kt → noteStale").sorted(),
             WriteRule.outOfQueue(files).sorted(),
         )
     }
@@ -49,7 +49,7 @@ class WorkspaceWriteRuleTest {
 }
 
 object WriteRule {
-    private val outside = Regex("""\.(recordCard|noteCreated|recordFill|recordPosture|recordMiss)\(""")
+    private val outside = Regex("""\.(recordCard|noteCreated|recordFill|recordPosture|recordMiss|noteStale)\(""")
     private val EDITOR = Regex("""\bWorkspaceEditor\s*\(""")
     private val STORE = Regex("""\bWorkspaceStore\b""")
     val MAKERS = setOf("application/service/Workspace.kt")

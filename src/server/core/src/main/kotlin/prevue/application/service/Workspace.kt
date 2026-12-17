@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
@@ -23,6 +24,7 @@ import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.WatchRoot
 import prevue.application.domain.model.WatchedId
+import prevue.application.domain.rule.StaleReasons
 import prevue.application.lang.Clock
 import prevue.application.lang.MonotonicClock
 import prevue.application.port.WorkspaceStore
@@ -66,11 +68,15 @@ class Workspace(
         store.edit { it.withCreated(created, deleted.toSet()) }
     }
 
-    private val seeding = MutableStateFlow<Job?>(null)
+    fun noteStale(reason: String, detail: StaleReason) {
+        store.edit { it.copy(stale = it.stale + (reason to detail)) }
+    }
 
-    fun seededBy(job: Job) { seeding.value = job }
+    private val seeding = MutableStateFlow<List<Job>>(emptyList())
 
-    suspend fun seedsNoted() { seeding.value?.join() }
+    fun seededBy(job: Job) { seeding.update { it + job } }
+
+    suspend fun seedsNoted() { seeding.value.joinAll() }
 
     private val turn = Mutex()
     private val savesWaiting = MutableStateFlow(0)
@@ -115,6 +121,17 @@ class WorkspaceEditor internal constructor(
         if (files.isEmpty()) return
         val done = files.toSet()
         update { it.copy(newFiles = it.newFiles - done) }
+    }
+
+    fun markFailed(files: Collection<SourceId>) { update { it.copy(failedSources = it.failedSources + files) } }
+
+    fun forgetFailed(files: Collection<SourceId>) {
+        val done = files.toSet()
+        update { state ->
+            if (state.failedSources.none { it in done }) return@update state
+            val next = state.withoutFailed(done)
+            if (next.failedSources.isEmpty()) next.copy(stale = next.stale - StaleReasons.COMPILE) else next
+        }
     }
 
     fun markStale(reason: String, detail: StaleReason?) {

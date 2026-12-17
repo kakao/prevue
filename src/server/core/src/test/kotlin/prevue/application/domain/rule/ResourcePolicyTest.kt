@@ -33,12 +33,28 @@ class ResourcePolicyTest {
 
     @Test fun `새 항목이 섞여도 바뀐 기존 값은 넣는다`() {
         val p = ResourcePolicy.plan(listOf(e("a", "1")), listOf(e("a", "2"), e("b", "new")), apk(k("a") to "1"))
-        assertEquals(listOf(k("a")), p.patch)
-        stale(p, "new entry")
+        assertEquals(Plan(listOf(k("a")), added = listOf(k("b"))), p)
     }
 
-    @Test fun `새 항목은 R id가 생겨 낡음이다`() {
-        stale(ResourcePolicy.plan(listOf(e("a", "1")), listOf(e("a", "1"), e("b", "2")), apk(k("a") to "1")), "new entry")
+    @Test fun `값 타입의 새 항목은 더하고 스타일은 낡음이다`() {
+        val added = ResourcePolicy.plan(listOf(e("a", "1")), listOf(e("a", "1"), e("b", "2"), e("gap", "8dp", "dimen")), apk(k("a") to "1"))
+        assertEquals(Plan(added = listOf(k("b"), k("gap", "dimen"))), added)
+        stale(ResourcePolicy.plan(listOf(e("a", "1")), listOf(e("a", "1"), e("Theme", "p{}", "style")), apk(k("a") to "1")), "style")
+    }
+
+    @Test fun `꺼진 동안 바뀐 값은 정의가 하나뿐일 때만 넣는다`() {
+        val entries = listOf(e("a", "새 값"), e("same", "1"), e("fresh", "2"), e("won", "main"), e("same", "1", q = "ko"), e("a", "한국어", q = "ko"))
+        val now = apk(k("a") to "옛 값", k("same") to "1", k("won") to "debug")
+        val plan = ResourcePolicy.behind(entries, now) { it.name == "won" }
+        assertEquals(listOf(k("a"), k("a", q = "ko")), plan.patch)
+        assertEquals(listOf(k("fresh")), plan.added)
+        stale(plan, "another definition")
+    }
+
+    @Test fun `꺼진 동안 바뀐 스타일과 이상 공백은 낡음이다`() {
+        stale(ResourcePolicy.behind(listOf(e("Theme", "p{a=1}", "style")), apk(k("Theme", "style") to "p{}")) { false }, "style")
+        stale(ResourcePolicy.behind(listOf(e("a", "x\u2028y")), apk(k("a") to "x")) { false }, "whitespace")
+        stale(ResourcePolicy.behind(listOf(e("a", "1"), e("a", "2")), apk(k("a") to "1")) { false }, "defined twice")
     }
 
     @Test fun `항목이 빠지면 낡음이다`() {

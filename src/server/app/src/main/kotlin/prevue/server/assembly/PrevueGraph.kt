@@ -11,6 +11,7 @@ import prevue.infrastructure.bindings.Closer
 import prevue.infrastructure.bindings.CompilerWarmUp
 import prevue.infrastructure.bindings.InfraConfig
 import prevue.infrastructure.bindings.RendererLoss
+import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Status
 import prevue.application.service.Watchers
@@ -21,6 +22,7 @@ internal interface PrevueGraph {
     val rendererLoss: RendererLoss
     val startServer: StartServer
     val resourcePatches: ResourcePatches
+    val hotReload: HotReload
     val status: Status
     val watchers: Watchers
     val entryPoints: EntryPoints
