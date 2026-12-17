@@ -1,5 +1,6 @@
 """스킬 평가 실행기들이 함께 쓰는 케이스 읽기 · 채점 · 보고."""
 
+import concurrent.futures as cf
 import json
 import os
 import re
@@ -8,6 +9,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import traceback
 import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -212,32 +214,140 @@ def judge_prompt(g, trace):
             % (g["body"], transcript(trace)))
 
 
+JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["pass", "reason"],
+                "properties": {"pass": {"type": "boolean"}, "reason": {"type": "string"}}}
+
+
+SKILL_FAILED, HARNESS_FAILED = 1, 3
+
+
+def cause(stderr):
+    lines = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
+    named = [line for line in lines if re.match(r"error:", line, re.I)]
+    return (named or lines or ["stderr 없음"])[-1][:200]
+
+
+def judge_run(cmd, timeout, **kw):
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("시간 초과(%d초)" % timeout)
+    if p.returncode != 0:
+        raise RuntimeError("종료 코드 %d: %s" % (p.returncode, cause(p.stderr)))
+    return p
+
+
+def judged(g, ask):
+    whys = []
+    for _ in range(2):
+        try:
+            v = ask()
+            if not isinstance(v, dict) or not isinstance(v.get("pass"), bool):
+                raise RuntimeError("판정 모양이 아니다: %s" % str(v)[:100])
+        except Exception as e:
+            whys.append(str(e) or type(e).__name__)
+            continue
+        out = {"grader": g["name"], "pass": v["pass"], "why": str(v.get("reason") or "")[:200]}
+        return dict(out, retried=whys[0]) if whys else out
+    return {"grader": g["name"], "pass": False, "harness": True, "why": "판정 실패: %s · 재시도: %s" % tuple(whys)}
+
+
+def verdict(run):
+    failed = [g for g in run["grades"] if not g["pass"]]
+    return dict(run, **{"pass": not failed, "harness": bool(failed) and all(g.get("harness") for g in failed)})
+
+
+def harness_run(name, i, why):
+    return verdict({"case": name, "run": i, "grades": [{"grader": "harness", "pass": False, "harness": True, "why": why}],
+                    "trace": {"events": [], "seconds": 0, "usage": {}, "last_message": "", "errors": [why]}})
+
+
+def run_retrying(run, name, i):
+    whys = []
+    for tag in ("%d" % i, "%d.retry" % i):
+        try:
+            r = run(tag)
+        except Exception as e:
+            whys.append(str(e) or type(e).__name__)
+            continue
+        return dict(r, retried=whys[0]) if whys else r
+    return harness_run(name, i, "%s · 재시도: %s" % tuple(whys))
+
+
+def run_all(run_one, cases, args):
+    results = []
+    with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
+        futs = [ex.submit(run_retrying, lambda tag, c=c, i=i: run_one(c, i, args, tag), c["name"], i)
+                for c in cases for i in range(1, args.runs + 1)]
+        for fu in cf.as_completed(futs):
+            r = fu.result()
+            results.append(r)
+            retried = [x["retried"] for x in [r] + r["grades"] if x.get("retried")]
+            print("%s #%d %s %.0fs %s%s" % (
+                r["case"], r["run"], "PASS" if r["pass"] else "HARNESS" if r["harness"] else "FAIL", r["trace"]["seconds"],
+                " ".join("%s=%s" % (g["grader"], "ok" if g["pass"] else "하네스" if g.get("harness") else "X") for g in r["grades"]),
+                " (재시도함: %s)" % " / ".join(retried) if retried else ""), flush=True)
+    return sorted(results, key=lambda r: (r["case"], r["run"]))
+
+
+def regrade(results, case_dirs, keep):
+    cases, out = {}, []
+    for r in results:
+        old = {g["grader"]: g for g in r["grades"]}
+        if "harness" in old:
+            out.append(harness_run(r["case"], r["run"], old["harness"]["why"]))
+            continue
+        if r["case"] not in cases:
+            cases[r["case"]] = load_case(r["case"], case_dirs)
+        grades = [old.get(g["name"], {"grader": g["name"], "pass": False, "why": "llm — 다시 돌려야 한다"}) if keep(g)
+                  else grade(g, r["trace"], None) for g in cases[r["case"]]["graders"]]
+        out.append(verdict(dict(r, grades=grades)))
+    return out
+
+
+def exit_code(results):
+    if any(not r["pass"] and not r["harness"] for r in results):
+        return SKILL_FAILED
+    return HARNESS_FAILED if not results or any(r["harness"] for r in results) else 0
+
+
+def guarded(main, argv):
+    try:
+        return main(argv)
+    except SystemExit as e:
+        if not isinstance(e.code, str):
+            raise
+        print(e.code, file=sys.stderr)
+    except Exception:
+        traceback.print_exc()
+    return HARNESS_FAILED
+
+
 # ── 보고 ─────────────────────────────────────────────────────────────────────
 
 def summary(results):
     rows = {}
     for r in results:
         rows.setdefault(r["case"], []).append(r)
-    print("\n| 케이스 | 통과 | 시간(중앙) | 명령 | --help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
-    print("|---|---|---|---|---|---|---|---|")
-    tot = [0, 0]
+    print("\n| 케이스 | 통과 | 하네스 오류 | 시간(중앙) | 명령 | --help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
+    print("|---|---|---|---|---|---|---|---|---|")
     for name, rs in rows.items():
-        p = sum(1 for r in rs if r["pass"])
-        tot[0] += p
-        tot[1] += len(rs)
-        med = lambda xs: sorted(xs)[len(xs) // 2]
-        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash") for r in rs]
-        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash" and re.search(r"--help|\bhelp\b", e["input"])) for r in rs]
-        skills = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Skill") for r in rs]
-        u = [r["trace"]["usage"] for r in rs]
+        ran = [r for r in rs if not r["harness"]]
+        med = lambda xs: sorted(xs)[len(xs) // 2] if xs else "-"
+        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash") for r in ran]
+        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash" and re.search(r"--help|\bhelp\b", e["input"])) for r in ran]
+        skills = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Skill") for r in ran]
+        u = [r["trace"]["usage"] for r in ran]
         fresh = [x.get("input_tokens", 0) - x.get("cached_input_tokens", 0) for x in u]
-        print("| %s | %d/%d | %.0fs | %s | %s | %s | %s | %s |" % (
-            name, p, len(rs), med([r["trace"]["seconds"] for r in rs]), med(cmds), med(helps), med(skills),
+        print("| %s | %d/%d | %d | %s | %s | %s | %s | %s | %s |" % (
+            name, sum(1 for r in ran if r["pass"]), len(ran), len(rs) - len(ran), "%.0fs" % med([r["trace"]["seconds"] for r in ran]) if ran else "-", med(cmds), med(helps), med(skills),
             med(fresh), med([x.get("output_tokens", 0) for x in u])))
         for r in rs:
             for g in r["grades"]:
                 if not g["pass"]:
-                    print("|  ↳ %d회차 %s | 실패 | %s |||||| " % (r["run"], g["grader"], g["why"].replace("|", "/")))
+                    print("|  ↳ %d회차 %s | %s | %s ||||||| " % (r["run"], g["grader"], "하네스 오류" if g.get("harness") else "실패", g["why"].replace("|", "/")))
     from skill_eval_usage import table
-    table([{"case": r["case"], "seconds": r["trace"].get("seconds", 0), "detail": r["trace"].get("detail")} for r in results])
-    print("\n합계 %d/%d" % tuple(tot))
+    table([{"case": r["case"], "seconds": r["trace"].get("seconds", 0), "detail": r["trace"].get("detail")} for r in results if not r["harness"]])
+    ran = [r for r in results if not r["harness"]]
+    passed = sum(1 for r in ran if r["pass"])
+    print("\n합계 %d/%d · 스킬 실패 %d · 하네스 오류 %d" % (passed, len(ran), len(ran) - passed, len(results) - len(ran)))
