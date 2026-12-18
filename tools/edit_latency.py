@@ -847,10 +847,11 @@ def asks(answer, calls):
 
 def progress(turn, labels=None):
     start, saves, calls = turn["request"], turn["saves"], turn.get("calls", [])
-    found = changes(turn)
+    found = [c for c in changes(turn) if c["fromSave"] is not None]
     cards = [c for c in turn["cards"] if c.get("ok") and c.get("sha")]
     final = {v for c in cards for v in (c["sha"], c.get("thumbSha")) if v}
-    prevue = [c for c in calls if c["name"].startswith(MCP) and c.get("done")]
+    last_edit = max((s["at"] for s in saves), default=None)
+    prevue = [c for c in calls if c["name"].startswith(MCP) and c.get("done") and last_edit and c["done"] >= last_edit]
     verified = [c for c in prevue if final & set(c.get("imageShas") or [])] or [c for c in prevue if c["name"] in (MCP + "show", MCP + "wait")]
     verify = verified[-1]["done"] if verified else None
     end = verify or turn.get("finished")
@@ -860,7 +861,6 @@ def progress(turn, labels=None):
     for a, b in zip(points, points[1:]):
         held = pause if turn.get("firstResult") and a <= turn["firstResult"] <= b else 0
         gaps.append(b - a - held)
-    last_edit = max((s["at"] for s in saves), default=None)
     labelled = labels or {}
     content = next((c["at"] for c in found if {"name", "price"} <= set(labelled.get(c["sha"]) or [])), None)
     problems = []

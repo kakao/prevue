@@ -186,6 +186,17 @@ class ProgressTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             E.trace_usage(trace.name)
 
+    def test_screen_opened_before_anything_was_saved_is_not_work(self):
+        shown = [{"url": "/T-0.png?t=1", "at": 2000}] + build_turn()["shown"]
+        got = E.progress(build_turn(shown=shown, shas=dict(build_turn()["shas"], **{"/T-0.png?t=1": "t"})))
+        self.assertEqual((got["firstChange"], got["changes"]), (7000, 2))
+
+    def test_verification_is_a_check_after_the_last_save(self):
+        early = {"name": E.MCP + "show", "at": 1500, "done": 2500, "failed": False, "imageShas": ["ct"]}
+        self.assertIsNone(E.progress(build_turn(calls=[early]))["verify"])
+        late = {"name": E.MCP + "wait", "at": 17000, "done": 18000, "failed": False, "imageShas": []}
+        self.assertEqual(E.progress(build_turn(calls=[early, late]))["verify"], 17000)
+
     def test_no_change_is_unshown_and_the_whole_span_is_the_stall(self):
         got = E.progress(build_turn(shown=[], calls=[]))
         self.assertEqual((got["firstChange"], got["longestStall"]), (None, 29000))
