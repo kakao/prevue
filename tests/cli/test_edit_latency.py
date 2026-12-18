@@ -167,10 +167,17 @@ def build_turn(**changes):
 
 class ProgressTest(unittest.TestCase):
     def test_progressive_alternates_pairs_and_keeps_the_default_single_run(self):
-        self.assertEqual(list(E.build_cases(["order", "padding"], 1, False)), [("order", ""), ("padding", "")])
-        self.assertEqual(list(E.build_cases(["order", "padding"], 1, True)),
+        self.assertEqual(list(E.build_cases(["order", "padding"], 1, "")), [("order", ""), ("padding", "")])
+        self.assertEqual(list(E.build_cases(["order", "padding"], 1, "AB")),
                          [("order", "A"), ("order", "B"), ("padding", "A"), ("padding", "B")])
-        self.assertEqual(list(E.build_cases(["order"], 2, True)), [("order", "B"), ("order", "A")])
+        self.assertEqual(list(E.build_cases(["order"], 2, "AB")), [("order", "B"), ("order", "A")])
+
+    def test_observer_rotates_four_conditions_and_the_kill_run_is_d_only(self):
+        self.assertEqual([c for _, c in E.build_cases(["order"], 1, "ABCD")], ["A", "B", "C", "D"])
+        self.assertEqual([c for _, c in E.build_cases(["order"], 3, "ABCD")], ["C", "D", "A", "B"])
+        args = lambda **k: mock.Mock(**{"progressive": False, "observer": False, "kill_observer": False, **k})
+        self.assertEqual([E.conditions_of(args(observer=True)), E.conditions_of(args(progressive=True)),
+                          E.conditions_of(args(kill_observer=True, observer=True)), E.conditions_of(args())], ["ABCD", "AB", "D", ""])
 
     def test_edits_count_calls_and_compile_failures_count_failed_reloads(self):
         got = E.progress(build_turn(calls=[{"name": name} for name in ("Write", "Read", "Edit")],
@@ -187,6 +194,8 @@ class ProgressTest(unittest.TestCase):
         self.assertEqual(E.paired_turns(others + good), (good, 4))
         plain = [entry("order", 1)]
         self.assertEqual(E.paired_turns(plain), (plain, 0))
+        four = [entry(f"order-{c}", 1, "w") for c in "ABCD"]
+        self.assertEqual(E.paired_turns(four + [entry("order-A", 2, "w"), entry("order-B", 2, "w")]), (four, 1))
 
     def test_progressive_requires_a_successful_complete_response_for_the_target_board(self):
         import json
@@ -286,6 +295,59 @@ class ProgressTest(unittest.TestCase):
             self.assertEqual(E.scope(source), {"applied": True, "otherLines": 2})
             screen.read_text.return_value = E.with_preview(source, 24)
             self.assertFalse(E.scope(source)["applied"])
+
+    def test_only_lines_starting_with_the_marker_are_reports(self):
+        self.assertEqual(E.reports_in("이상 없음"), [])
+        self.assertEqual(E.reports_in("문제: 가격이 없다\n취향: 색이 진하다\n 문제: 버튼이 잘렸다"), ["문제: 가격이 없다", "문제: 버튼이 잘렸다"])
+
+    def test_report_kinds_follow_when_the_main_received_them(self):
+        notices = [{"at": 5000, "final": False, "cards": [{"shownAt": 4800}], "skipped": 2},
+                   {"at": 9000, "final": False, "cards": [{"shownAt": 8900}], "skipped": 0},
+                   {"at": 30000, "final": True, "cards": [], "skipped": 0}]
+        replies = [{"at": 6000, "notice": 0, "reports": ["문제: 가격이 없다"]}, {"at": 9500, "notice": 1, "reports": []},
+                   {"at": 9800, "notice": 1, "reports": ["문제: 버튼"]}, {"at": 31000, "notice": 2, "reports": ["문제: 여백"]}]
+        forwarded = [{"at": 6010, "reply": 0, "received": 7000}, {"at": 9810, "reply": 2, "received": None}]
+        turn = build_turn(observer={"notices": notices, "replies": replies, "forwarded": forwarded, "killed": None,
+                                    "calls": [{"name": "Read", "failed": False}, {"name": "Write", "failed": True}]},
+                          kind="1-order-D")
+        got = E.observed(turn, {"reports": {"1-order-D#0": {"verdict": "맞음", "fixedBy": "c"}}})
+        self.assertEqual([(i["kind"], i["verdict"]) for i in got["items"]], [("중간 개입", "맞음"), ("늦은 전달", None), ("사후 수정", None)])
+        first = got["items"][0]
+        self.assertEqual((first["shown"], first["observed"], first["reported"], first["received"], first["fixed"]), (3800, 4000, 5000, 6000, 14000))
+        self.assertEqual((got["notices"], got["skipped"], got["middle"], got["after"], got["late"]), (2, 2, 1, 1, 1))
+        self.assertEqual((got["writeAttempts"], got["writes"]), (1, 0))
+        self.assertIsNone(E.observed(build_turn()))
+
+    def test_relay_sends_only_the_latest_picture_while_the_observer_is_busy(self):
+        import tempfile
+        images = Path(tempfile.mkdtemp())
+        for sha in "abc":
+            (images / f"{sha}.png").write_bytes(b"x")
+        watch = mock.Mock(shown=[], shas={}, pixels={}, saves=[{"at": 1500}])
+        observer = mock.Mock(events=[])
+        observer.send.side_effect = lambda content: (len(observer.events), 2000)
+        main = mock.Mock(events=[])
+        main.send.return_value = (0, 2610)
+        with mock.patch.object(E.threading, "Thread"):
+            relay = E.Relay(watch, observer, main, 1000, {}, images)
+        watch.shown.append({"url": "/O-0.png?t=1", "at": 2000})
+        watch.shas["/O-0.png?t=1"] = "a"
+        relay.collect()
+        relay.settle() and relay.notice()
+        for n, sha in ((2, "b"), (3, "c")):
+            watch.shown.append({"url": f"/O-0.png?t={n}", "at": 2000 + n})
+            watch.shas[f"/O-0.png?t={n}"] = sha
+            relay.collect()
+            self.assertFalse(relay.settle())
+        observer.events.append((2600, {"type": "result", "result": "문제: 가격이 없다"}))
+        relay.settle() and relay.notice()
+        self.assertEqual([[c["sha"] for c in n["cards"]] for n in relay.notices], [["a"], ["c"]])
+        self.assertEqual(relay.notices[1]["skipped"], 1)
+        main.send.assert_called_once_with("관찰자 보고: 문제: 가격이 없다")
+        relay.working = False
+        observer.events.append((2700, {"type": "result", "result": "문제: 버튼"}))
+        relay.settle()
+        self.assertEqual(main.send.call_count, 1)
 
     def test_image_tasks_send_the_picture_before_the_words(self):
         content = E.build_prompt("order")

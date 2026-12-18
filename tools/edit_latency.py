@@ -5,7 +5,7 @@
   python3 tools/edit_latency.py script [--runs 30]   # 저장 → 표시. 모델을 부르지 않는다
   python3 tools/edit_latency.py script --only body  # 본문을 바꿔 재컴파일
   python3 tools/edit_latency.py agent [--rounds 10]  # 실제 Claude 에이전트. 모델 비용이 든다
-  python3 tools/edit_latency.py build [--rounds 3] [--progressive]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
+  python3 tools/edit_latency.py build [--rounds 3] [--progressive | --observer]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
   python3 tools/edit_latency.py report <기록.jsonl>…
   python3 tools/edit_latency.py build-report <기록.jsonl>… [--labels 라벨.json]
 
@@ -350,7 +350,8 @@ def settled(watch, want=None, timeout=30):
         time.sleep(0.05)
     cards = [c for c in cards if board.get("focus") in (None, c.get("index"))]
     return [{"index": c.get("index"), "url": c.get("imageUrl"), "previewId": c.get("previewId"), "ok": c.get("ok"), "failure": c.get("failure"),
-             "width": c.get("width"), "height": c.get("height"), "sha": digest(c.get("image")), "thumbSha": digest(c.get("thumb"))}
+             "width": c.get("width"), "height": c.get("height"), "sha": digest(c.get("image")), "thumbSha": digest(c.get("thumb")),
+             "image": c.get("image")}
             for c in (cards if quiet >= 5 else [])]
 
 
@@ -612,14 +613,14 @@ READ_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch",
 
 
 class Agent:
-    def __init__(self, model, trace, env, cwd=None, tools=(MCP + "*",), options=None, extra=()):
+    def __init__(self, model, trace, env, cwd=None, tools=(MCP + "*",), options=None, extra=(), allowed=None, mode="acceptEdits"):
         self.trace = open(trace, "w", encoding="utf-8")
         self.events, self.ready = [], threading.Condition()
         self.reading, self.pictures = {}, {}
         self.child = subprocess.Popen(
             ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model,
              "--setting-sources", "project", *(["--plugin-dir", str(PLUGIN)] if options is None else options), "--no-session-persistence",
-             "--permission-mode", "acceptEdits", "--allowedTools", ",".join([*READ_TOOLS, *tools]), *extra],
+             "--permission-mode", mode, "--allowedTools", ",".join([*READ_TOOLS, *tools] if allowed is None else allowed), *extra],
             cwd=cwd or REPO, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -647,17 +648,36 @@ class Agent:
     def calls(self, events):
         return calls_of(events, self.pictures)
 
-    def ask(self, prompt, timeout=300):
-        first = len(self.events)
-        start = now_ms()
-        self.child.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n")
-        self.child.stdin.flush()
+    def send(self, prompt):
+        with self.ready:
+            first, start = len(self.events), now_ms()
+            try:
+                self.child.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n")
+                self.child.stdin.flush()
+            except (BrokenPipeError, ValueError):
+                pass
+            return first, start
+
+    def until_result(self, first, timeout):
         with self.ready:
             self.ready.wait_for(lambda: any(e.get("type") in ("result", "closed") for _, e in self.events[first:]), timeout)
-            return start, self.events[first:]
+            return self.events[first:]
+
+    def ask(self, prompt, timeout=300):
+        first, start = self.send(prompt)
+        return start, self.until_result(first, timeout)
+
+    def kill(self):
+        try:
+            os.killpg(self.child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
     def close(self):
-        self.child.stdin.close()
+        try:
+            self.child.stdin.close()
+        except (BrokenPipeError, ValueError):
+            pass
         try:
             self.child.wait(10)
         except subprocess.TimeoutExpired:
@@ -841,7 +861,11 @@ BUILD = {
     "padding": ("흰 패널의 위 여백만 24dp에서 40dp로 바꿔 줘.", None),
 }
 REPLY = "지금 Pearl 톤을 유지하는 쪽으로 네가 골라서 진행해."
+REPORT = "문제:"
+FINAL = "마지막 화면입니다. 메인이 작업을 마쳤습니다:"
+OBSERVER_TOOLS = ["Read"]
 WRITERS = ("Edit", "Write", "MultiEdit")
+CONDITIONS = ("A", "B", "C", "D")
 
 
 def card_key(url):
@@ -946,11 +970,179 @@ def streamed_writes(events):
     return found
 
 
-def build_cases(kinds, number, progressive):
-    order = ("A", "B") if number % 2 else ("B", "A")
+def build_cases(kinds, number, conditions):
+    shift = (number - 1) % len(conditions) if conditions else 0
+    order = conditions[shift:] + conditions[:shift]
     for kind in kinds:
-        for condition in order if progressive else ("",):
+        for condition in order or ("",):
             yield kind, condition
+
+
+def conditions_of(args):
+    if getattr(args, "kill_observer", False):
+        return "D"
+    return "ABCD" if getattr(args, "observer", False) else "AB" if args.progressive else ""
+
+
+def reports_in(text):
+    return [line.strip() for line in (text or "").splitlines() if line.strip().startswith(REPORT)]
+
+
+class Sampler:
+    """서버와 두 에이전트 프로세스 묶음의 RSS 최댓값(MB)을 0.5초마다 잰다."""
+
+    def __init__(self, port, groups):
+        self.port, self.groups, self.alive = port, groups, True
+        self.peak = {"server": 0, **{name: 0 for name in groups}, "total": 0}
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def run(self):
+        while self.alive:
+            sample = {name: 0.0 for name in self.groups}
+            try:
+                listed = subprocess.run(["ps", "-A", "-o", "pgid=,rss="], capture_output=True, text=True, timeout=5).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                listed = ""
+            for line in listed.splitlines():
+                parts = line.split()
+                if len(parts) == 2:
+                    for name, group in self.groups.items():
+                        if group() == int(parts[0]):
+                            sample[name] += int(parts[1]) / 1024
+            try:
+                sample["server"] = get(self.port, "/status")["memory"]["rssMb"] or 0
+            except (OSError, ValueError, KeyError, TypeError):
+                sample["server"] = 0
+            sample["total"] = sum(sample.values())
+            for name, value in sample.items():
+                self.peak[name] = max(self.peak[name], round(value))
+            time.sleep(0.5)
+
+    def stop(self):
+        self.alive = False
+        self.thread.join(5)
+        return self.peak
+
+
+class Relay:
+    """새 화면을 관찰자에게 넘기고, 관찰자의 문제 보고를 작업 중인 메인에게 넘긴다. 쌓인 화면은 최신 장만 넘긴다."""
+
+    def __init__(self, watch, observer, main, start, start_shown, images, kill=False):
+        self.watch, self.observer, self.main, self.start = watch, observer, main, start
+        self.start_shown, self.images, self.kill = start_shown, images, kill
+        self.notices, self.replies, self.forwarded = [], [], []
+        self.pending, self.skipped, self.handled = {}, 0, 0
+        self.asking = None
+        self.working, self.alive, self.killed = True, True, None
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def closed(self):
+        return any(e.get("type") == "closed" for _, e in self.observer.events)
+
+    def picture(self, sha):
+        path = self.images / f"{sha}.png"
+        return str(path) if sha and path.is_file() else None
+
+    def collect(self):
+        found = changes({"startShown": self.start_shown, "shown": [e for e in self.watch.shown if e["at"] >= self.start],
+                         "shas": self.watch.shas, "pixels": self.watch.pixels,
+                         "saves": [s for s in self.watch.saves if s["at"] >= self.start]})
+        for change in [c for c in found if c["fromSave"] is not None][self.handled:]:
+            if not self.picture(change["sha"]):
+                return
+            if self.pending:
+                self.skipped += 1
+            self.pending[change["card"]] = change
+            self.handled += 1
+
+    def settle(self):
+        if self.asking is None:
+            return True
+        first, notice = self.asking
+        result = next(((at, e) for at, e in self.observer.events[first:] if e.get("type") == "result"), None)
+        if result is None:
+            return False
+        at, event = result
+        text = event.get("result") or ""
+        reports = reports_in(text)
+        reply = {"at": at, "notice": notice, "text": text, "reports": reports}
+        self.replies.append(reply)
+        self.asking = None
+        if reports and self.working and notice is not None and not self.notices[notice].get("final"):
+            message = "관찰자 보고: " + " ".join(reports)
+            _, sent = self.main.send(message)
+            self.forwarded.append({"at": sent, "text": message, "reply": len(self.replies) - 1})
+        return True
+
+    def tell(self, content, final=False, cards=None):
+        first, at = self.observer.send(content)
+        self.notices.append({"at": at, "final": final, "cards": cards or [], "skipped": 0 if final else self.skipped})
+        self.asking = (first, len(self.notices) - 1)
+        if self.kill and self.killed is None:
+            self.observer.kill()
+            self.killed = now_ms()
+
+    def notice(self):
+        cards = sorted(self.pending.values(), key=lambda c: c["at"])
+        self.pending = {}
+        paths = [self.picture(c["sha"]) for c in cards]
+        self.tell("새 화면이 표시됐습니다. 최신 화면입니다:\n" + "\n".join(paths),
+                  cards=[{"card": c["card"], "sha": c["sha"], "shownAt": c["at"]} for c in cards])
+        self.skipped = 0
+
+    def run(self):
+        while self.alive and not self.closed():
+            self.collect()
+            if self.settle() and self.pending and self.working:
+                self.notice()
+            time.sleep(0.05)
+
+    def idle(self, timeout):
+        end = time.time() + timeout
+        while time.time() < end and not self.closed():
+            if self.settle():
+                return True
+            time.sleep(0.05)
+        return False
+
+    def final(self, cards, timeout):
+        self.alive = False
+        self.thread.join(5)
+        if self.closed() or not self.idle(timeout):
+            return None
+        paths = [c.get("image") for c in cards if c.get("image")]
+        self.tell(f"{FINAL}\n" + "\n".join(paths), final=True, cards=[{"sha": c["sha"]} for c in cards])
+        self.idle(timeout)
+        return self.replies[-1] if self.replies and self.replies[-1]["notice"] == len(self.notices) - 1 else None
+
+    def received(self):
+        for item in self.forwarded:
+            item["received"] = next((at for at, e in self.main.events if e.get("type") == "user"
+                                     and e.get("message", {}).get("content") == item["text"]), None)
+        return self.forwarded
+
+    def record(self):
+        return {"notices": self.notices, "replies": self.replies, "forwarded": self.received(), "killed": self.killed,
+                "calls": calls_of(self.observer.events, {}), "usage": [e.get("usage") for _, e in self.observer.events if e.get("type") == "result"],
+                "cost": max([e.get("total_cost_usd") or 0 for _, e in self.observer.events if e.get("type") == "result"], default=0)}
+
+
+def observer_prompt(kind):
+    text, image = BUILD[kind]
+    words = f"원래 요청: {text}\n화면이 바뀔 때마다 PNG 경로를 보냅니다. 지금은 '준비'라고만 답하세요."
+    if not image:
+        return words
+    data = base64.b64encode((ASSETS / image).read_bytes()).decode()
+    return [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}, {"type": "text", "text": "첨부한 것이 요청에 딸린 이미지입니다.\n" + words}]
+
+
+def start_observer(args, record, number, label, folder):
+    trace = record.path.with_suffix("") / f"{number}-{label}-observer.jsonl"
+    agent = Agent(args.observer_model, trace, child_env(), cwd=folder, options=[], allowed=OBSERVER_TOOLS, mode="default",
+                  extra=["--effort", args.observer_effort, "--append-system-prompt", (ASSETS / "observer.md").read_text()])
+    return agent
 
 
 def build_turn(watch, args, record, number, kind, condition=""):
@@ -963,14 +1155,25 @@ def build_turn(watch, args, record, number, kind, condition=""):
         start_shown[card_key(event["url"])] = identity(watch.pixels, watch.shas, event["url"])
     time.sleep(args.gap)
     label = f"{kind}-{condition}" if condition else kind
-    extra = ["--include-partial-messages"]
-    if condition == "B":
+    folder = record.path.with_suffix("")
+    watching = condition in ("C", "D")
+    extra = ["--include-partial-messages", *(["--replay-user-messages"] if watching else [])]
+    if condition in ("B", "D"):
         extra.extend(["--append-system-prompt", (ASSETS / "progressive.md").read_text()])
-    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{label}.jsonl", child_env(watch), extra=extra)
+    observer = start_observer(args, record, number, label, folder / "images") if watching else None
+    agent = Agent(args.model, folder / f"{number}-{label}.jsonl", child_env(watch), extra=extra)
     turn = {"kind": kind, "startShas": shas(before)}
+    events, results, cards, main_calls, main_seen, result, finished, start = [], [], [], [], {}, {}, None, now_ms()
+    sampler = Sampler(watch.port, {"main": lambda: agent.child.pid, **({"observer": lambda: observer.child.pid} if observer else {})})
+    relay = None
     try:
         time.sleep(5)
-        start, events = agent.ask(build_prompt(kind), args.timeout)
+        if observer:
+            observer.ask(observer_prompt(kind), 120)
+        first, start = agent.send(build_prompt(kind))
+        if observer:
+            relay = Relay(watch, observer, agent, start, start_shown, folder / "images", kill=args.kill_observer)
+        events = agent.until_result(first, args.timeout)
         results = [(at, e) for at, e in events if e.get("type") == "result"]
         if results and asks(results[-1][1].get("result"), agent.calls(events)):
             turn["firstResult"], turn["replied"] = results[-1][0], now_ms()
@@ -979,27 +1182,52 @@ def build_turn(watch, args, record, number, kind, condition=""):
             results = [(at, e) for at, e in events if e.get("type") == "result"]
             if results and asks(results[-1][1].get("result"), agent.calls(more)):
                 turn["error"] = "질문 2회"
+        if relay:
+            relay.working = False
+            time.sleep(1)
+            late = [f for f in relay.received() if results and (f["received"] is None or f["received"] > results[-1][0])]
+            if late:
+                mark = next(i for i, (_, e) in enumerate(agent.events) if e is results[-1][1]) + 1
+                more = agent.until_result(mark, max(1, args.timeout - (now_ms() - start) / 1000))
+                turn["lateDelivery"] = [at for at, e in more if e.get("type") == "result"]
+                events = events + more
+                results = [(at, e) for at, e in events if e.get("type") == "result"]
         if not results or (turn.get("replied") and len(results) < 2):
             turn["error"] = "시간 초과"
         elif results[-1][1].get("is_error"):
             turn["error"] = "에이전트 실패"
+        result = results[-1][1] if results else {}
+        finished = results[-1][0] if results else None
+        saved = sorted({s["path"] for s in watch.since(start)["saves"]})
+        if saved:
+            prevue("wait", *saved, watch=watch, check=False)
+        cards = settled(watch)
+        until_shown(watch, cards, start, 5)
+        main_calls, main_seen = agent.calls(events), watch.since(start)
+        if relay and finished:
+            verdict = relay.final(cards, args.observer_timeout)
+            turn["finalVerdict"] = verdict
+            if verdict and verdict["reports"] and not turn.get("error"):
+                turn["postFix"] = post_fix(watch, args, agent, relay, verdict, start)
     finally:
+        if relay:
+            relay.alive = False
+        turn["memoryPeak"] = sampler.stop()
         agent.close()
-    result = results[-1][1] if results else {}
-    saved = sorted({s["path"] for s in watch.since(start)["saves"]})
-    if saved:
-        prevue("wait", *saved, watch=watch, check=False)
-    cards = settled(watch)
-    until_shown(watch, cards, start, 5)
+        if observer:
+            observer.close()
     try:
         board = get(watch.port, "/board").get("file")
     except (OSError, ValueError):
         board = None
     init = next((e for _, e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
-    turn.update(request=start, finished=results[-1][0] if results else None, cards=cards, calls=agent.calls(events), answer=result.get("result"),
+    turn.update(request=start, finished=finished, cards=cards, calls=main_calls, answer=result.get("result"),
                 cost=result.get("total_cost_usd") or 0, usage=result.get("usage"), modelUsage=result.get("modelUsage"),
                 init={k: init.get(k) for k in ("model", "claude_code_version", "apiKeySource", "plugins", "mcp_servers")},
-                writeStarts=streamed_writes(events), boardFile=board, startShown=start_shown, **watch.since(start))
+                writeStarts=streamed_writes(events), boardFile=board, startShown=start_shown, **main_seen)
+    if relay:
+        turn["observer"] = relay.record()
+        turn["observerKilled"] = bool(args.kill_observer)
     if kind == "padding":
         turn["scope"] = scope(screen)
     row = dict(type="build", kind=label, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
@@ -1009,6 +1237,22 @@ def build_turn(watch, args, record, number, kind, condition=""):
     print(f"  {label} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
           f"완료 {fmt(got['done'])} · 변화 {got['changes']} · ${turn['cost']:.2f} {' / '.join(got['problems'])}", file=sys.stderr)
     return turn
+
+
+def post_fix(watch, args, agent, relay, verdict, start):
+    message = "관찰자 보고(작업 후): " + " ".join(verdict["reports"])
+    asked, events = agent.ask(message, args.timeout)
+    results = [(at, e) for at, e in events if e.get("type") == "result"]
+    saved = sorted({s["path"] for s in watch.since(asked)["saves"]})
+    if saved:
+        prevue("wait", *saved, watch=watch, check=False)
+    cards = settled(watch)
+    until_shown(watch, cards, asked, 5)
+    again = relay.final(cards, args.observer_timeout)
+    result = results[-1][1] if results else {}
+    return {"request": asked, "finished": results[-1][0] if results else None, "text": message, "cards": cards,
+            "calls": agent.calls(events), "cost": result.get("total_cost_usd") or 0, "verdict": again,
+            "error": None if results and not result.get("is_error") else "사후 수정 실패", **watch.since(asked)}
 
 
 def assets():
@@ -1028,8 +1272,9 @@ def build(args):
     try:
         for number in range(args.start, args.start + args.rounds):
             spent = 0
-            for kind, condition in build_cases(kinds, number, args.progressive):
-                spent += build_turn(watch, args, record, number, kind, condition)["cost"]
+            for kind, condition in build_cases(kinds, number, conditions_of(args)):
+                turn = build_turn(watch, args, record, number, kind, condition)
+                spent += max(turn["cost"], (turn.get("postFix") or {}).get("cost") or 0) + (turn.get("observer") or {}).get("cost", 0)
                 if spent > args.max_round_usd:
                     print(f"한 회차가 ${args.max_round_usd} 를 넘었다 — 멈춘다", file=sys.stderr)
                     return
@@ -1066,21 +1311,62 @@ def trace_usage(path):
 
 
 def paired_turns(turns):
-    pairs, accepted = {}, []
+    pairs, accepted, conditions = {}, [], {}
     for row, got in turns:
         task, _, condition = row["kind"].rpartition("-")
-        if condition not in ("A", "B"):
+        if condition not in CONDITIONS:
             accepted.append((row, got))
             continue
-        key = (row["record"], task, row["n"])
-        pairs.setdefault(key, []).append((row, got))
+        conditions.setdefault(row["record"], set()).add(condition)
+        pairs.setdefault((row["record"], task, row["n"]), []).append((row, got))
     excluded = 0
-    for pair in pairs.values():
-        if len(pair) == 2 and len({row["kind"] for row, _ in pair}) == 2 and not any(g["problems"] for _, g in pair):
+    for (record, _, _), pair in pairs.items():
+        want = 4 if conditions[record] & {"C", "D"} else 2
+        if len(pair) == want and len({row["kind"] for row, _ in pair}) == want and not any(g["problems"] for _, g in pair):
             accepted.extend(pair)
         else:
             excluded += 1
     return accepted, excluded
+
+
+def observed(turn, labels=None):
+    """관찰자 보고마다 표시 · 관찰 시작 · 보고 · 메인 수신 · 수정 반영 시각과 갈래를 낸다."""
+    seen = turn.get("observer")
+    if not seen:
+        return None
+    start, finished = turn["request"], turn.get("finished")
+    verdicts = (labels or {}).get("reports", {})
+    fixes = {c["sha"]: c["at"] for c in changes(turn)}
+    fixes.update({c["sha"]: c["at"] for c in changes(dict(turn["postFix"], startShown={}))} if turn.get("postFix") else {})
+    items = []
+    for index, reply in enumerate(seen["replies"]):
+        notice = seen["notices"][reply["notice"]] if reply.get("notice") is not None else None
+        if not reply["reports"] or notice is None:
+            continue
+        sent = next((f for f in seen["forwarded"] if f["reply"] == index), None)
+        shown = max((c.get("shownAt") or 0 for c in notice["cards"]), default=0) or None
+        label = verdicts.get(f"{turn.get('kind')}#{index}") or {}
+        if notice["final"]:
+            kind = "사후 수정"
+        elif sent and sent.get("received") and finished and sent["received"] <= finished:
+            kind = "중간 개입"
+        else:
+            kind = "늦은 전달"
+        fixed = fixes.get(label.get("fixedBy"))
+        items.append({"reply": index, "kind": kind, "verdict": label.get("verdict"), "shown": shown and shown - start,
+                      "observed": notice["at"] - start, "reported": reply["at"] - start,
+                      "received": sent and sent.get("received") and sent["received"] - start, "fixed": fixed and fixed - start,
+                      "text": " ".join(reply["reports"])})
+    writes = [c for c in seen["calls"] if c["name"] not in OBSERVER_TOOLS]
+    post = turn.get("postFix") or {}
+    return {"items": items, "notices": sum(not n["final"] for n in seen["notices"]),
+            "skipped": sum(n.get("skipped", 0) for n in seen["notices"]),
+            "middle": sum(i["kind"] == "중간 개입" for i in items), "after": sum(i["kind"] == "사후 수정" for i in items),
+            "late": sum(i["kind"] == "늦은 전달" for i in items),
+            "wrong": sum(i["verdict"] == "잘못" for i in items), "stale": sum(i["verdict"] == "늦음" for i in items),
+            "repeated": sum(i["verdict"] == "반복" for i in items),
+            "writeAttempts": len(writes), "writes": sum(not c.get("failed") for c in writes),
+            "postFixDone": post.get("finished") and post["finished"] - start, "killed": seen.get("killed")}
 
 
 def comparison(turns):
@@ -1098,6 +1384,29 @@ def comparison(turns):
         print(f"| {kind} | {' | '.join(cells)} | {missing}/{len(good)} |")
 
 
+def watching(turns):
+    fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
+    print("\n관찰자 보고. 시각은 요청 기준 초 · 판정과 수정 반영은 라벨 파일의 reports[\"<회>-<과제>-<조건>#<응답>\"] = {verdict: 맞음 · 잘못 · 늦음 · 반복, fixedBy: 그림 sha}\n")
+    print("| 과제 | 회 | 응답 | 갈래 | 판정 | 표시 | 관찰 시작 | 보고 | 메인 수신 | 수정 반영 | 내용 |")
+    print("|" + "---|" * 11)
+    for row, got in turns:
+        for item in (got["watch"] or {}).get("items", []):
+            print(f"| {row['kind']} | {row['n']} | {item['reply']} | {item['kind']} | {item['verdict'] or '-'} | {fmt(item['shown'])} | "
+                  f"{fmt(item['observed'])} | {fmt(item['reported'])} | {fmt(item['received'])} | {fmt(item['fixed'])} | {item['text'][:80]} |")
+    print("\n조건별 중앙값 · 토큰은 두 에이전트 합, 메모리는 서버와 두 에이전트 RSS 합의 최댓값(MB)\n")
+    print("| 과제 | 성공 | 알림 | 건너뜀 | 중간 개입 | 사후 수정 | 늦은 전달 | 잘못 · 늦음 · 반복 | 관찰자 쓰기 시도/성공 | 총 토큰 | 메모리 | 완료 | 사후 수정 후 완료 |")
+    print("|" + "---|" * 13)
+    for kind in dict.fromkeys(row["kind"] for row, _ in turns):
+        good = [g for row, g in turns if row["kind"] == kind and not g["problems"]]
+        mid = lambda values: statistics.median(values) if values else None
+        w = [g["watch"] for g in good if g["watch"]]
+        total = lambda name: sum(x[name] for x in w) if w else "-"
+        print(f"| {kind} | {len(good)} | {total('notices')} | {total('skipped')} | {total('middle')} | {total('after')} | {total('late')} | "
+              f"{total('wrong')} · {total('stale')} · {total('repeated')} | {total('writeAttempts')}/{total('writes')} | "
+              f"{mid([g['tokens'] for g in good]) or '-'} | {mid([g['memoryPeak'] for g in good if g.get('memoryPeak')]) or '-'} | "
+              f"{fmt(mid([g['done'] for g in good if g['done'] is not None]))} | {fmt(mid([x['postFixDone'] for x in w if x['postFixDone']]))} |")
+
+
 def build_report(paths, labels=None):
     rows = [json.loads(line) for path in paths for line in open(path, encoding="utf-8")]
     named = json.loads(Path(labels).read_text()) if labels else {}
@@ -1107,18 +1416,26 @@ def build_report(paths, labels=None):
         elif row["type"] == "build-meta":
             print("도구", json.dumps({k: row[k] for k in ("claude", "assets")}, ensure_ascii=False))
     frames = sorted(int(p.stem) for row in rows if row["type"] == "build-meta" for p in Path(row["frames"]).glob("*.jpg"))
-    turns = []
+    turns, killed = [], []
     for path in paths:
         for line in open(path, encoding="utf-8"):
             row = json.loads(line)
             if row["type"] == "build":
                 row["record"] = str(path)
                 trace = Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"
+                if row["raw"].get("observerKilled"):
+                    killed.append(row)
+                    continue
                 completed = None
-                if row["kind"].endswith(("-A", "-B")):
+                if row["kind"].rpartition("-")[2] in CONDITIONS:
                     completed = board_completions(trace_events(trace), row["raw"].get("boardFile"))
                 got = progress(row["raw"], named, completed)
                 got.update(trace_usage(trace))
+                got["memoryPeak"] = (row["raw"].get("memoryPeak") or {}).get("total")
+                got["watch"] = observed(dict(row["raw"], kind=f"{row['n']}-{row['kind']}"), named)
+                if got["watch"]:
+                    usage = trace_usage(trace.with_name(f"{row['n']}-{row['kind']}-observer.jsonl"))
+                    got.update(tokens=got["tokens"] + usage["tokens"], observerTokens=usage["tokens"], cost=got["cost"] + (usage["cost"] or 0))
                 turns.append((row, got))
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
     print("\n초. 회차별\n\n| 과제 | 회 | 첫 작성 | 첫 저장 | 첫 변화 | 상품명·가격 | 마지막 저장 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 | 저장 | 질문 | 토큰(출력) | 녹화 없음 | 문제 |")
@@ -1130,7 +1447,7 @@ def build_report(paths, labels=None):
               f"{got['beforeLastEdit']} | {got['saves']} | {'예' if got['asked'] else ''} | {got['tokens']} ({got['outputTokens']}) | {unseen} | "
               f"{' / '.join(got['problems'])}{' 범위 밖 변경' if got['outOfScope'] else ''} |")
     sample, excluded = paired_turns(turns)
-    progressive = any(row["type"] == "meta" and row["args"].get("progressive") for row in rows)
+    progressive = any(row["type"] == "meta" and (row["args"].get("progressive") or row["args"].get("observer")) for row in rows)
     if progressive:
         print(f"교차 비교에서 미완료 또는 실패한 {excluded}쌍 제외")
     print("\n성공 회차 중앙값(초)\n\n| 과제 | 성공/전체 | 첫 변화 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 |")
@@ -1145,6 +1462,15 @@ def build_report(paths, labels=None):
               f"{count('changes')} | {count('beforeLastEdit')} |")
     if progressive:
         comparison(sample)
+    if any(got["watch"] for _, got in turns):
+        watching(turns)
+    if killed:
+        print("\n관찰자 중단 회차(집계 제외)\n\n| 과제 | 회 | 관찰자 종료 | 메인 검증 | 메인 완료 | 문제 |")
+        print("|" + "---|" * 6)
+        for row in killed:
+            got = progress(row["raw"])
+            print(f"| {row['kind']} | {row['n']} | {fmt(row['raw']['observer']['killed'] and row['raw']['observer']['killed'] - row['raw']['request'])} | "
+                  f"{fmt(got['verify'])} | {fmt(got['done'])} | {' / '.join(got['problems'])} |")
     models = sorted({str(row["raw"]["init"].get("model")) for row, _ in turns})
     sources = sorted({str(row["raw"]["init"].get("apiKeySource")) for row, _ in turns})
     print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(g['cost'] for _, g in turns):.2f}")
@@ -1174,6 +1500,11 @@ def main():
     p.add_argument("--timeout", type=float, default=1200)
     p.add_argument("--gap", type=float, default=1.5)
     p.add_argument("--max-round-usd", type=float, default=10.0)
+    p.add_argument("--observer", action="store_true", help="기존 · 점진적 구현에 읽기 전용 관찰자가 붙은 경우까지 네 조건(A·B·C·D)을 회차마다 순서를 돌려 비교한다")
+    p.add_argument("--kill-observer", action="store_true", help="D 조건만 돌리고 첫 화면을 넘긴 직후 관찰자를 끝낸다. 집계에서 빠진다")
+    p.add_argument("--observer-model", default="sonnet")
+    p.add_argument("--observer-effort", default="medium")
+    p.add_argument("--observer-timeout", type=float, default=180)
     p = sub.add_parser("build-report")
     p.add_argument("records", nargs="+")
     p.add_argument("--labels")
