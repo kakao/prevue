@@ -35,8 +35,8 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLI = os.path.join(ROOT, "src/clients/cli/bin/prevue")
-sys.path.insert(0, os.path.join(ROOT, "plugin", "cli"))
-import prevue_plan as P  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from launcher import prevue_plan as P  # noqa: E402
 
 NIA = os.path.expanduser("~/Desktop/Private/nowinandroid")
 # NFR 목표 상한. 바꾸면 아래 LIMITS와 관련 테스트의 기준값도 함께 맞춘다.
