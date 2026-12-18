@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, IconButton, Input, Pill } from '../src/components/Primitives';
 import { createMessages } from '../src/messages';
 import en from '../assets/strings/en.json';
@@ -25,12 +25,25 @@ const motions: [string, string, number?][] = [['short1', 'standard'], ['short2',
   ['extra-long2', 'decelerate'], ['extra-long2', 'loop'], ['extra-long3', 'standard'], ['extra-long4', 'standard'],
   ['medium2', 'standard', 2], ['medium2', 'standard', 4], ['medium2', 'standard', 6]];
 
+function useCssHmr() {
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const hot = import.meta.hot;
+    if (!hot) return;
+    const onUpdate = ({ updates }: { updates: { path: string }[] }) => {
+      if (updates.some(u => /\.css(\?|$)/.test(u.path))) setVersion(v => v + 1);
+    };
+    hot.on('vite:afterUpdate', onUpdate);
+    return () => { hot.off('vite:afterUpdate', onUpdate); };
+  }, []);
+}
 function Sheets({ children }: { children: (sheet: HTMLElement | null) => ReactNode }) {
   return <div className="story-sheets">{['light', 'dark'].map(theme => <Sheet key={theme} theme={theme}>{children}</Sheet>)}</div>;
 }
 function Sheet({ theme, children }: { theme: string; children: (sheet: HTMLElement | null) => ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
+  useCssHmr();
   useLayoutEffect(() => setSheet(ref.current), []);
   return <section ref={ref} className="story-sheet" data-theme={theme}><h2>{theme}</h2>{children(sheet)}</section>;
 }
@@ -65,7 +78,11 @@ export const Typography: Story = { render: () => <div className="story-stack">{t
 export const Spacing: Story = { render: () => <div className="story-stack">{spaces.map(space => <div key={space} className="story-scale"><code>--space-{space}</code><i className="story-bar" style={{ width: `var(--space-${space})` }} /></div>)}</div> };
 export const IconSize: Story = { render: () => <div className="story-stack">{icons.map(size => <div key={size} className="story-scale"><code>--icon-{size}</code><svg style={{ width: `var(--icon-${size})`, height: `var(--icon-${size})` }} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" /><path d="M5 8h6M8 5v6" /></svg></div>)}</div> };
 export const ControlSize: Story = { render: () => <div className="story-stack">{controls.map(size => <div key={size} className="story-scale"><code>--control-{size}</code><i className="story-bar" style={{ width: `var(--control-${size})`, height: `var(--control-${size})` }} /></div>)}</div> };
-export const Layers: Story = { render: () => <div className="story-stack">{layers.map(layer => <div key={layer} className="story-scale"><code>--layer-{layer}</code><span className="story-meta">{getComputedStyle(document.documentElement).getPropertyValue(`--layer-${layer}`).trim()}</span></div>)}</div> };
+function LayersList() {
+  useCssHmr();
+  return <div className="story-stack">{layers.map(layer => <div key={layer} className="story-scale"><code>--layer-{layer}</code><span className="story-meta">{getComputedStyle(document.documentElement).getPropertyValue(`--layer-${layer}`).trim()}</span></div>)}</div>;
+}
+export const Layers: Story = { render: () => <LayersList /> };
 export const ShapeAndElevation: Story = { render: () => <Sheets>{() => <div className="story-grid">{['small', 'medium', 'large', 'full'].map(role => <div key={role} className="story-swatch" style={{ borderRadius: `var(--corner-${role})` }}>--corner-{role}</div>)}{[1, 2, 3, 4].map(level => <div key={level} className="story-swatch" style={{ boxShadow: `var(--elevation-${level})` }}>--elevation-{level}</div>)}</div>}</Sheets> };
 
 function Parts({ language }: { language: string }) {
