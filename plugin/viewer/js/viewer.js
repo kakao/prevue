@@ -1,7 +1,7 @@
 import { i as e, n as t, r as n, t as r } from "./react.js";
 import { createScene as i, i as a, n as o, r as s, t as c } from "./preparation-scene.js";
 import { applyReveal as l, boardMarks as u, cancelReveal as d, cardAt as f, cardStage as p, clearTrees as m, moveCursor as h, onRelayout as g, returnCard as _, reveal as v, ringCard as y, setCursor as b, stuckHead as x, subscribeBoard as S, syncBoard as C, trees as w } from "./board.js";
-import { daemonText as T, phrase as E } from "./strings.js";
+import { phrase as T, serverText as E } from "./strings.js";
 import { connect as D, fetchGalleryCard as O, fetchPreviewFiles as k, fetchProjectFiles as A, get as j, post as M, reportStreamWidth as N, viewerStream as ee } from "./api.js";
 import { capsuleContent as P, dismissToast as F, flash as I, hideOnce as L, renderError as te, setStatus as ne, setSummary as re, showOnce as R, subscribeCapsule as ie } from "./capsule.js";
 import { lastInputWasKey as ae } from "./input.js";
@@ -9,7 +9,7 @@ import { MORPH_LEAD as oe, frameMorph as se, freeze as ce, hold as le, motionMs 
 import { createStore as he, store as V } from "./store.js";
 import { DP_MAX as ge, DP_MIN as _e, JUMPS as ve, createResizeScene as ye, itemName as be, silhouette as xe, slAt as Se, stepOf as Ce } from "./resize-scene.js";
 import { DEVICES as H, DEVICE_MENU as we } from "./devices.js";
-// src/match.ts
+// src/clients/viewer/src/match.ts
 var U = e(), W = -1e9, Te = /[/._\-\s]/, Ee = (e) => e !== e.toLowerCase();
 function De(e, t) {
 	if (t === 0) return !0;
@@ -87,13 +87,13 @@ function je(e, t) {
 		fns: i
 	};
 }
-// src/module-name.ts
+// src/clients/viewer/src/module-name.ts
 function Me(e) {
 	let t = (e || "").split(":").filter(Boolean);
 	for (; t.length > 1 && (t.at(-1) === "impl" || t.at(-1) === "api");) t.pop();
 	return t.join("/");
 }
-// src/state.ts
+// src/clients/viewer/src/state.ts
 var G = (e) => {
 	let t = (e?.tabs || []).find((e) => e.active);
 	return t ? t.key : e?.board?.file ?? null;
@@ -103,7 +103,7 @@ function Ne(e, t) {
 	for (let n of e.groups) for (let e of n.cards) if (e.index === t) return e;
 	return null;
 }
-// src/gallery/layer.ts
+// src/clients/viewer/src/gallery/layer.ts
 var K = {
 	open: !1,
 	openedOver: null,
@@ -183,7 +183,7 @@ function Qe(e, t) {
 	let n = Re();
 	return t === "lost" || !e?.header.repo ? !1 : e.screen === "empty" || n.open && e.screen !== "focus" && G(e) === n.openedOver;
 }
-// src/components/FileIcon.tsx
+// src/clients/viewer/src/components/FileIcon.tsx
 var J = t(), $e = {
 	file: /* @__PURE__ */ (0, J.jsx)("path", { d: "M4 2h5.5L12 4.5V14H4z" }),
 	kmp: /* @__PURE__ */ (0, J.jsxs)(J.Fragment, { children: [/* @__PURE__ */ (0, J.jsx)("path", { d: "M7 13H2.5V1.5h5L10 4V7" }), /* @__PURE__ */ (0, J.jsx)("path", {
@@ -235,7 +235,7 @@ function nt() {
 		}), /* @__PURE__ */ (0, J.jsx)("path", { d: "m10.25 10.25 3.25 3.25" })]
 	});
 }
-// src/components/QuickOpen.tsx
+// src/clients/viewer/src/components/QuickOpen.tsx
 var rt = 8, it = 5, at = [], ot = (e) => e.map((e) => ({
 	...e,
 	name: e.rel.split("/").pop()
@@ -570,7 +570,7 @@ function Ft() {
 		Tt === e && Nt();
 	}, 1500);
 }
-async function It(e, { phrase: t, daemonText: n }) {
+async function It(e, { phrase: t, serverText: n }) {
 	let r = e.f, i = V.st, a = e.fn ? e.fn.fn : null;
 	if (At(r.path, !0), r.path === G(i)) {
 		We(), v(r.path, a), i?.screen === "focus" && i.focus ? (Ft(), M("/viewer/exit")) : (Nt(), l());
@@ -653,7 +653,7 @@ function Ut({ state: e, draw: t, connection: n, hosts: r }) {
 		children: c
 	});
 }
-// src/components/fit.ts
+// src/clients/viewer/src/components/fit.ts
 var Wt = /[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])|./g;
 function Gt(e) {
 	let t = e.match(Wt) || [e], n = "";
@@ -680,7 +680,7 @@ function Yt(e, t, n) {
 	}
 	return e[0] + "…";
 }
-// src/components/FileRail.tsx
+// src/clients/viewer/src/components/FileRail.tsx
 var Xt = "prevue.sharedOnce", Zt = (e) => !(!e || e.startsWith("android")), Qt = [], $t = matchMedia("(max-width: 640px)"), en = (e) => {}, tn = () => document.body.classList.contains("rail-drawer"), nn = () => tn() ? (en(!1), !0) : !1, rn = [];
 function an(e) {
 	let t = rn.findIndex((e) => e.active), n = rn[Math.max(0, Math.min(rn.length - 1, t + e))];
@@ -933,7 +933,7 @@ function dn({ tabs: e, screen: t, gallery: n = !1, hosts: r }) {
 		]
 	});
 }
-// src/components/ProjectHeader.tsx
+// src/clients/viewer/src/components/ProjectHeader.tsx
 var fn = n(), pn = 8, mn = (e) => [...e].reduce((e, t) => e * 31 + t.codePointAt(0) >>> 0, 7) % pn + 1, hn = () => !1, gn = () => hn();
 function _n({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i, brand: s }) {
 	let { phrase: c } = o(), { element: l, place: u } = a(i), [d, f] = (0, U.useState)(!1), [p, m] = (0, U.useState)({
@@ -1124,7 +1124,7 @@ function _n({ header: e, tabs: t, app: n, iconUrl: r = "/app-icon.png", host: i,
 		children: t
 	})), typeof document < "u" && (0, fn.createPortal)(w, document.body)] });
 }
-// src/preparation/landing-math.ts
+// src/clients/viewer/src/preparation/landing-math.ts
 function vn(e) {
 	let t = /^cubic-bezier\(([^)]+)\)$/.exec(e.trim())?.[1].split(",").map(Number);
 	return t?.length === 4 && t.every(Number.isFinite) ? [
@@ -1156,7 +1156,7 @@ function bn({ from: e, to: t, visible: n, radius: [r, i], spread: a }, o, s = 16
 function xn(e, t) {
 	return Math.min(t ? 8 : 15, Math.sqrt(e) * (t ? .3 : .55));
 }
-// src/preparation/landing.ts
+// src/clients/viewer/src/preparation/landing.ts
 var Sn = [
 	.32,
 	.72,
@@ -1247,11 +1247,11 @@ function Cn(e, t, { fast: n, reduced: r }) {
 		cancel: () => v.forEach((e) => e.cancel())
 	};
 }
-// src/preparation/PreparationScreen.ts
+// src/clients/viewer/src/preparation/PreparationScreen.ts
 function wn() {
 	let e = new URL(location.href).searchParams;
 	if (!e.has("prepare")) return null;
-	let t = Object.fromEntries(e), n = i(t), r = [...document.querySelectorAll("body > header, #rail, body > main, #staleBar")], a = !0, o = !1, s = null, c = null, l = null, u = !1, d = [], f = 0, p = !1, m = 0, h = !1, g = null, _ = new AbortController(), v = /* @__PURE__ */ new Set(), y = () => new Promise((e) => {
+	let t = Object.fromEntries(e), n = i(t), r = [...document.querySelectorAll("body > header, #rail, body > main, #staleBar")], a = !0, o = !1, s = null, c = null, l = null, u = !1, d = [], f = 0, p = !1, m = null, h = !1, g = null, _ = new AbortController(), v = /* @__PURE__ */ new Set(), y = () => new Promise((e) => {
 		v.add(e), requestAnimationFrame(() => {
 			v.delete(e), e();
 		});
@@ -1301,7 +1301,7 @@ function wn() {
 		o && w(!0);
 	}
 	function k(e) {
-		a && !o && (p = !0, m = c?.board?.gen ?? 0, f++, s = null, n.fail(e));
+		a && !o && (p = !0, m = c?.board?.gen ?? null, f++, s = null, n.fail(e));
 	}
 	async function A() {
 		if (a && !o && /^http:\/\/127\.0\.0\.1:\d+\/preparation\/[a-f0-9]{32}$/.test(t.preparationStatus || "")) {
@@ -1309,7 +1309,7 @@ function wn() {
 				let e = await (await fetch(t.preparationStatus, { signal: _.signal })).json();
 				if (e.id !== t.id) return;
 				if (e.phase === "failure") {
-					k(e.errorKey ? E(e.errorKey) : e.error);
+					k(e.errorKey ? T(e.errorKey) : e.error);
 					return;
 				}
 				if (e.finished) return;
@@ -1338,7 +1338,7 @@ function wn() {
 		if (await y(), await y(), !a || r !== f) return;
 		let i = j(e, !0);
 		if (!i) {
-			k(E("prep.image.missing"));
+			k(T("prep.image.missing"));
 			return;
 		}
 		let s = new Image();
@@ -1346,7 +1346,7 @@ function wn() {
 		try {
 			await s.decode();
 		} catch {
-			a && r === f && k(E("prep.image.unreadable"));
+			a && r === f && k(T("prep.image.unreadable"));
 			return;
 		}
 		if (!a || r !== f || b(c) !== b(e)) return;
@@ -1380,7 +1380,7 @@ function wn() {
 			}
 			if (o) return;
 			if (e.error) {
-				k(T(e.error));
+				k(E(e.error));
 				return;
 			}
 			if (!t.file && e.header.repo && e.screen === "empty" || e.screen === "focus" && e.focus?.imageUrl && !e.busy) {
@@ -1399,7 +1399,7 @@ function wn() {
 			if (e.busy || !l.length || l.some((e) => !e.rendered || e.stale)) return;
 			let u = l.find((e) => e.ok === !1);
 			if (u) {
-				k(T(u.failure) || E("prep.render.failed"));
+				k(E(u.failure) || T("prep.render.failed"));
 				return;
 			}
 			if (r === s) return;
@@ -1412,7 +1412,7 @@ function wn() {
 		fail: k
 	};
 }
-// src/components/ShortcutHelp.tsx
+// src/clients/viewer/src/components/ShortcutHelp.tsx
 var Tn = !1, En = null, Dn = null, On = null, kn = () => Tn;
 function An(e = !Tn, t = !1) {
 	if (!Dn) return;
@@ -1532,7 +1532,7 @@ function zn(e, t) {
 function Bn(e, t, n) {
 	return n ? e.boot === t ? "ignore" : !e.busy && !(e.board?.groups || []).some((e) => e.cards.some((e) => !e.rendered)) ? "reattach-reload" : "reattach-wait" : t && e.boot !== t ? "reload" : "apply";
 }
-// src/workspace/wheel-queue.ts
+// src/clients/viewer/src/workspace/wheel-queue.ts
 function Vn(e) {
 	let t = [], n = !1;
 	function r(r, i, a, o) {
@@ -1552,7 +1552,7 @@ function Vn(e) {
 		seal: i
 	};
 }
-// src/workspace/input.ts
+// src/clients/viewer/src/workspace/input.ts
 var Hn = Promise.resolve();
 async function Un(e, t, n) {
 	let r = await M("/viewer/touch", {
@@ -1560,7 +1560,7 @@ async function Un(e, t, n) {
 		y: n,
 		type: e
 	});
-	r.ok || I(E("input.touch.failed", { status: r.status }));
+	r.ok || I(T("input.touch.failed", { status: r.status }));
 }
 function Wn(e, t, n) {
 	er.seal(), Hn = Hn.then(() => Un(e, t, n)).catch(() => {});
@@ -1598,7 +1598,7 @@ var er = Vn((e) => {
 function tr(e, t, n, r) {
 	er.push(e, t, n, r);
 }
-// src/workspace/card.ts
+// src/clients/viewer/src/workspace/card.ts
 var nr = (e) => ({
 	id: String(e.id),
 	name: e.name || `${e.fileName}:${e.lineNumber}`
@@ -1649,7 +1649,7 @@ function or(e, t) {
 function sr(e, t, n) {
 	return !t || !e ? [] : (t.callers.get(e) || []).filter((e) => e.file !== n.file || e.fn !== n.fn);
 }
-// src/workspace/view.ts
+// src/clients/viewer/src/workspace/view.ts
 var cr = he({
 	pct: 100,
 	real: !1,
@@ -1753,25 +1753,25 @@ async function kr(e, t, n) {
 			previewId: t
 		}).then((e) => e.json());
 		if (r !== Ar) return;
-		i.ref ? Mr(i.ref, n, i.file) : i.needChoice || n(T(i.message ?? null) || `${e.fileName}:${e.lineNumber}`);
+		i.ref ? Mr(i.ref, n, i.file) : i.needChoice || n(E(i.message ?? null) || `${e.fileName}:${e.lineNumber}`);
 	} catch (e) {
 		if (r === Ar) {
 			let t = e.message;
-			n(E("point.failed", { why: t })), I(E("point.failed", { why: t }));
+			n(T("point.failed", { why: t })), I(T("point.failed", { why: t }));
 		}
 	}
 }
-var Ar = 0, jr = (e) => navigator.clipboard ? navigator.clipboard.writeText(e) : Promise.reject(Error(E("point.noClipboard")));
+var Ar = 0, jr = (e) => navigator.clipboard ? navigator.clipboard.writeText(e) : Promise.reject(Error(T("point.noClipboard")));
 function Mr(e, t, n) {
 	let r = ++Ar, i = () => {
-		r === Ar && t(E("point.copied", { ref: e }), e, !0, n);
+		r === Ar && t(T("point.copied", { ref: e }), e, !0, n);
 	}, a = () => {
 		jr(e).then(i, () => {
-			r === Ar && t(E("point.copyBlocked", { ref: e }), e, !1, n);
+			r === Ar && t(T("point.copyBlocked", { ref: e }), e, !1, n);
 		});
 	};
 	jr(e).then(i, () => {
-		r === Ar && t(E("point.copyRetry", { ref: e }), e, !1, n, a);
+		r === Ar && t(T("point.copyRetry", { ref: e }), e, !1, n, a);
 	});
 }
 var Nr = (e) => {
@@ -1853,9 +1853,9 @@ async function qr(e) {
 		fn: e.fn
 	}).then((e) => e.json()).catch((e) => ({
 		ok: !1,
-		message: E("open.failed", { why: e.message })
+		message: T("open.failed", { why: e.message })
 	}));
-	n.ok || (d(), I(T(n.message ?? null) || E("open.cannot")));
+	n.ok || (d(), I(E(n.message ?? null) || T("open.cannot")));
 }
 function Z() {
 	for (let e of document.querySelectorAll(".box.pick")) e.hidden = !0;
@@ -1950,7 +1950,7 @@ function ri(e, { stage: t, img: n, box: r, pick: i, marks: a }, o) {
 		}, u);
 	}, { signal: o });
 }
-// src/workspace/insets.ts
+// src/clients/viewer/src/workspace/insets.ts
 var ii = [
 	"statusBars",
 	"navigationBars",
@@ -1968,7 +1968,7 @@ function oi(e, t) {
 	return e === "displayCutout" ? n ? "left" : "top" : n ? "right" : "bottom";
 }
 var si = (e) => !!e && ii.some((t) => ai.some((n) => oi(t, n) === "bottom" && e.values[t][n] > 0));
-// src/workspace/resize-request.ts
+// src/clients/viewer/src/workspace/resize-request.ts
 function ci(e) {
 	let t = !1, n = null;
 	async function r({ body: i, settle: a }) {
@@ -1991,7 +1991,7 @@ function ci(e) {
 		});
 	});
 }
-// src/workspace/zoom.ts
+// src/clients/viewer/src/workspace/zoom.ts
 function li(e, t, n) {
 	return e ? 1 / e : t && n ? 1 / (t * n) : null;
 }
@@ -2060,7 +2060,7 @@ function vi({ deltaMode: e, deltaX: t, deltaY: n }, [r, i], a, o, s, c) {
 		dy: n * l / u
 	};
 }
-// src/workspace/resize.ts
+// src/clients/viewer/src/workspace/resize.ts
 var yi = (e) => e?.key ?? "original";
 function bi(e, t, n) {
 	try {
@@ -2088,12 +2088,12 @@ function bi(e, t, n) {
 }
 var xi = 300;
 function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimensions: o, originalSize: s, getZoom: c, preparation: l, firstFrame: u }) {
-	let d = null, f = !1, p = null, m = null, h = null, g = null, _ = null, v = 0, y = null, b = !1, x = !1, S = !1, C = null, w = null, T = [], D = 0, O = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), A = ci(async (e) => {
+	let d = null, f = !1, p = null, m = null, h = null, g = null, _ = null, v = 0, y = null, b = !1, x = !1, S = !1, C = null, w = null, E = [], D = 0, O = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), A = ci(async (e) => {
 		try {
 			let t = await M("/viewer/resize", e);
 			if (!t.ok) throw Error(`HTTP ${t.status}`);
 		} catch (e) {
-			throw I(E("resize.failed", { why: e.message })), e;
+			throw I(T("resize.failed", { why: e.message })), e;
 		}
 	}), j = (e) => (k.has(e.src) || k.set(e.src, bi(e, e.naturalWidth, e.naturalHeight)), k.get(e.src)), N = ye(e, {
 		request: (e) => S ? Promise.resolve(!1) : A({ size: e }).then((e) => e !== "failed"),
@@ -2192,12 +2192,12 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		let d = yi(a.size), D = !!m?.inPlace && d !== h && (a.size ? a.size.kind !== "device" : a.inPlace) && b && a.streamUrl === g, O = !!m && d !== h && !D;
 		if (O && (L(), x = !0, b = !1, r.classList.add("resize-hidden")), D) {
 			let e = a.pxPerDp || 2.625, t = ie(a);
-			o(Math.round(t.w * e), Math.round(t.h * e)), w ??= m && y ? ie(m) : null, T.push({
+			o(Math.round(t.w * e), Math.round(t.h * e)), w ??= m && y ? ie(m) : null, E.push({
 				w: t.w,
 				h: t.h,
 				at: performance.now()
 			});
-		} else O && (w = null, T = []);
+		} else O && (w = null, E = []);
 		let k = m;
 		m = a, h = d;
 		let A = !O && !!k && si(k.deviceInsets) !== si(a.deviceInsets);
@@ -2208,7 +2208,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 				f && e === v && h === d && m?.imageUrl === t && R(n, a, d, !1);
 			}).catch(() => {});
 		}
-		if (b && !c && !O && !D && !T.length && a.liveWidth && a.liveHeight) {
+		if (b && !c && !O && !D && !E.length && a.liveWidth && a.liveHeight) {
 			let e = o();
 			if ((e.w !== a.liveWidth || e.h !== a.liveHeight) && (o(a.liveWidth, a.liveHeight), !a.size)) {
 				let e = a.pxPerDp || 2.625, t = a.liveWidth / e, n = a.liveHeight / e;
@@ -2242,7 +2242,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 						}));
 					}, n.src = a.imageUrl, n.dataset.url = a.imageUrl);
 				}).catch((e) => {
-					i === v && (_ = null, S && P(!0, !0), I(E("resize.image.failed", { why: e.message })));
+					i === v && (_ = null, S && P(!0, !0), I(T("resize.image.failed", { why: e.message })));
 				});
 			}
 		}
@@ -2250,7 +2250,7 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 	}
 	function oe() {
 		if (f || p) {
-			v++, f = !1, p = h = g = _ = null, m = null, y = null, b = x = !1, C?.cancel(), C = null, w = null, T = [], cancelAnimationFrame(D), D = 0, r.classList.remove("pinned"), P(!1), i.append(r), N.enable(!1), O.clear(), k.clear(), e.classList.remove("measuring"), t.style.transform = "", document.body.classList.remove("resizing-ui"), i.classList.remove("resize-wrap"), r.classList.remove("resize-hidden"), n.onload = null;
+			v++, f = !1, p = h = g = _ = null, m = null, y = null, b = x = !1, C?.cancel(), C = null, w = null, E = [], cancelAnimationFrame(D), D = 0, r.classList.remove("pinned"), P(!1), i.append(r), N.enable(!1), O.clear(), k.clear(), e.classList.remove("measuring"), t.style.transform = "", document.body.classList.remove("resizing-ui"), i.classList.remove("resize-wrap"), r.classList.remove("resize-hidden"), n.onload = null;
 			for (let e of [
 				"left",
 				"top",
@@ -2261,21 +2261,21 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		}
 	}
 	function se() {
-		let e = T.at(-1);
+		let e = E.at(-1);
 		if (!e) return;
 		if (!w || performance.now() - e.at > xi) {
-			w = null, T = [];
+			w = null, E = [];
 			return;
 		}
 		let t = n.naturalWidth / n.naturalHeight, r = (e) => Math.abs(t - e.w / e.h), i = -1, a = r(w);
-		T.forEach((e, t) => {
+		E.forEach((e, t) => {
 			r(e) <= a && (i = t, a = r(e));
-		}), i < 0 || (w = i < T.length - 1 ? T[i] : null, T = T.slice(i + 1));
+		}), i < 0 || (w = i < E.length - 1 ? E[i] : null, E = E.slice(i + 1));
 	}
 	function ce() {
 		se();
-		let e = w ?? (m && y ? ie(m) : null), t = f && b && !!e && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || T.length > 0);
-		r.classList.toggle("pinned", t), t && (r.style.setProperty("--pin-x", String(e.w * d.s / n.naturalWidth)), r.style.setProperty("--pin-y", String(e.h * d.s / n.naturalHeight))), T.length && !D && (D = requestAnimationFrame(() => {
+		let e = w ?? (m && y ? ie(m) : null), t = f && b && !!e && !!d && !!m?.inPlace && !!n.naturalWidth && (N.drafting() || E.length > 0);
+		r.classList.toggle("pinned", t), t && (r.style.setProperty("--pin-x", String(e.w * d.s / n.naturalWidth)), r.style.setProperty("--pin-y", String(e.h * d.s / n.naturalHeight))), E.length && !D && (D = requestAnimationFrame(() => {
 			D = 0, ce();
 		}));
 	}
@@ -2298,10 +2298,10 @@ function Si({ root: e, geometry: t, shot: n, stage: r, wrap: i, layout: a, dimen
 		},
 		closeMenu: () => N.closeMenu(),
 		pxPerDp: () => f && d ? d.s : null,
-		moving: () => f && (!b || N.moving() || T.length > 0)
+		moving: () => f && (!b || N.moving() || E.length > 0)
 	};
 }
-// src/workspace/focus.ts
+// src/clients/viewer/src/workspace/focus.ts
 function Ci() {
 	let e = (e) => document.getElementById(e), t = e("stage");
 	return {
@@ -2339,9 +2339,9 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 	function C(e) {
 		r.style.width = v ? Math.min(v, e * v / y) + "px" : "";
 	}
-	let w = 0, T = 0;
+	let w = 0, E = 0;
 	function D() {
-		!document.hidden && b() && !e.hidden && v && (clearTimeout(T), T = window.setTimeout(() => {
+		!document.hidden && b() && !e.hidden && v && (clearTimeout(E), E = window.setTimeout(() => {
 			if (q.moving()) {
 				D();
 				return;
@@ -2357,7 +2357,7 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 	async function P(e) {
 		try {
 			let t = await j(e).then((e) => {
-				if (!e.ok) throw Error(E("focus.tree.http", { status: e.status }));
+				if (!e.ok) throw Error(T("focus.tree.http", { status: e.status }));
 				return e.json();
 			});
 			if (e !== O) return;
@@ -2365,9 +2365,9 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 				h = !1;
 				return;
 			}
-			p = mr(t.composeViewInfo || []).sort(hr), m = gr(p), re(V.projectFiles.size ? "" : E("focus.noIndex", { n: p.length })), h = !0, Tr(i, null, 1), a.hidden = !0, Hr() === r && Z();
+			p = mr(t.composeViewInfo || []).sort(hr), m = gr(p), re(V.projectFiles.size ? "" : T("focus.noIndex", { n: p.length })), h = !0, Tr(i, null, 1), a.hidden = !0, Hr() === r && Z();
 		} catch (e) {
-			ne(E("focus.tree.failed", { why: e.message }), "error");
+			ne(T("focus.tree.failed", { why: e.message }), "error");
 		}
 	}
 	function F(e) {
@@ -2525,7 +2525,7 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 		if (xe()) try {
 			await A((await M("/viewer/catchup").then((e) => e.json())).treeUrl || O);
 		} catch (e) {
-			I(E("point.sync.failed", { why: e.message }));
+			I(T("point.sync.failed", { why: e.message }));
 			return;
 		}
 		await k;
@@ -2693,7 +2693,7 @@ function wi({ focusView: e, wrap: t, stage: n, shot: r, box: i, pickBox: a, mark
 	});
 	return document.addEventListener("visibilitychange", () => {
 		if (document.hidden) {
-			if (clearTimeout(T), q.suspend(), !b()) return;
+			if (clearTimeout(E), q.suspend(), !b()) return;
 			let e = r.getAttribute("src");
 			ce(r), r.getAttribute("src") === e && r.removeAttribute("src"), r.dataset.url = "";
 		} else V.st?.screen === "focus" && F(V.st.focus);
@@ -2738,15 +2738,15 @@ function Oi(e) {
 	};
 }
 function ki(e) {
-	M("/viewer/focus", { index: e }).catch((e) => ne(E("focus.enter.failed", { why: e.message }), "error"));
+	M("/viewer/focus", { index: e }).catch((e) => ne(T("focus.enter.failed", { why: e.message }), "error"));
 }
 function Ai() {
 	V.st && V.st.focus && M("/viewer/exit");
 }
 function ji(e) {
-	M("/viewer/systemUi", { systemUi: e }).catch((e) => I(E("request.failed", { why: e.message })));
+	M("/viewer/systemUi", { systemUi: e }).catch((e) => I(T("request.failed", { why: e.message })));
 }
-// src/session.ts
+// src/clients/viewer/src/session.ts
 var Mi = () => document.getElementById("boardView"), Ni, Pi = null, Fi = /* @__PURE__ */ new Map(), Ii = null, Li = {
 	wasBoard: !1,
 	arrive: !1,
@@ -2762,7 +2762,7 @@ function Ri(e) {
 }
 function zi(e) {
 	let { wasBoard: t, arrive: n, file: r } = Li;
-	Ni.render(e.screen === "focus" ? e.focus : null), Ni.syncHistory(e), te(T(e.error)), Ni.fitStage(), n ? scrollTo(0, Fi.get(r) || 0) : t && e.screen !== "board" && scrollTo(0, 0), l();
+	Ni.render(e.screen === "focus" ? e.focus : null), Ni.syncHistory(e), te(E(e.error)), Ni.fitStage(), n ? scrollTo(0, Fi.get(r) || 0) : t && e.screen !== "board" && scrollTo(0, 0), l();
 }
 var Bi = (e) => {}, Vi = !1;
 function Hi(e) {
@@ -2799,7 +2799,7 @@ var Ui = 0, Wi = () => {
 		e === Ui && (V.projectFiles = new Map(Object.entries(t.files || {})), m(), Ni.renarrow());
 	}).catch(() => {});
 }, Gi = !1, Ki = () => {}, qi = null, Ji = () => {
-	qi?.fail(E("prep.lost")), ne(E("status.lost"), "error"), Ki("lost"), V.st = null;
+	qi?.fail(T("prep.lost")), ne(T("status.lost"), "error"), Ki("lost"), V.st = null;
 }, Yi = 6e4, Xi = !1, Zi = 0, Qi = 0, $i = null;
 function ea() {
 	Xi = !0, Ki("restarting"), clearTimeout(Zi), Zi = window.setTimeout(Ji, Yi);
@@ -2819,14 +2819,14 @@ function na({ workspace: e, render: t, onConnection: n, onPreviewFiles: r, onGal
 		},
 		state: ta,
 		ui: (e) => {
-			e.kind === "flash" ? I(T(e.text ?? null)) : e.kind === "previewFiles" ? r() : e.kind === "galleryShots" ? i() : e.kind === "projectFiles" ? Wi() : e.kind === "restart" && !qi && ea();
+			e.kind === "flash" ? I(E(e.text ?? null)) : e.kind === "previewFiles" ? r() : e.kind === "galleryShots" ? i() : e.kind === "projectFiles" ? Wi() : e.kind === "restart" && !qi && ea();
 		},
 		error: () => {
 			Gi = !0, Xi || Ji();
 		}
 	});
 }
-// src/shortcuts.ts
+// src/clients/viewer/src/shortcuts.ts
 function ra(e, t) {
 	return [
 		{
@@ -2991,7 +2991,7 @@ function oa(e, t, n) {
 	};
 	return addEventListener("keydown", r), () => removeEventListener("keydown", r);
 }
-// src/components/BuildNotice.tsx
+// src/clients/viewer/src/components/BuildNotice.tsx
 var sa = r();
 function ca({ pending: e, host: t }) {
 	let { phrase: n } = o(), { element: r, place: i } = a(t);
@@ -3006,7 +3006,7 @@ function ca({ pending: e, host: t }) {
 		children: t
 	}));
 }
-// src/gallery/queue.ts
+// src/clients/viewer/src/gallery/queue.ts
 var la = { status: "idle" };
 function ua(e) {
 	let t = e?.front[0];
@@ -3077,7 +3077,7 @@ function da(e, t = 1) {
 		}
 	};
 }
-// src/gallery/cards.ts
+// src/clients/viewer/src/gallery/cards.ts
 var fa = (e) => e.rel.slice(e.rel.lastIndexOf("/") + 1).replace(/\.kts?$/, ""), pa = (e) => e.rel.match(/(?:^|\/)src\/[^/]+\/(?:java|kotlin)\/(.+)\/[^/]+$/)?.[1].split("/") ?? [];
 function ma(e) {
 	let t = e.map(pa).filter((e) => e.length);
@@ -3145,7 +3145,7 @@ function Da(e) {
 		items: e.filter((e) => s.has(e))
 	}), a;
 }
-// src/gallery/morph.ts
+// src/clients/viewer/src/gallery/morph.ts
 var Oa = 12, ka = {
 	out: .5,
 	inFrom: .4,
@@ -3212,7 +3212,7 @@ function Ba(e, t) {
 		opacity: Fa(n)
 	});
 }
-// src/components/GalleryParts.tsx
+// src/clients/viewer/src/components/GalleryParts.tsx
 var Va = () => /* @__PURE__ */ (0, J.jsxs)("svg", {
 	viewBox: "0 0 16 16",
 	"aria-hidden": "true",
@@ -3263,7 +3263,7 @@ function Wa({ names: e, lines: t = 1, className: n }) {
 		children: a
 	});
 }
-// src/components/Veil.tsx
+// src/clients/viewer/src/components/Veil.tsx
 function Ga(e, t) {
 	let [n, r] = (0, U.useState)(!1);
 	e && !t && !n && r(!0), !e && n && r(!1);
@@ -3278,7 +3278,7 @@ function Ga(e, t) {
 		i
 	];
 }
-// src/components/GallerySheet.tsx
+// src/clients/viewer/src/components/GallerySheet.tsx
 var Ka = 1.5, qa = 420, Ja = 16, Ya = 10 / 16, Xa = 40, Za = .6, Qa = 1.2, $a = 3;
 function eo(e) {
 	let t = Math.min(innerWidth - 32, (innerHeight * Za + Xa) / Ya);
@@ -3434,7 +3434,7 @@ function go(e, t) {
 	};
 }
 function _o({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, onClosed: s, onOpen: c, onReopen: l }) {
-	let { phrase: u, daemonText: d } = o(), f = (0, U.useRef)(null), p = (0, U.useRef)(null), m = (0, U.useRef)(null), h = (0, U.useRef)(null), g = (0, U.useRef)(null), [_, v] = (0, U.useState)(null), y = no(n, e), b = y.length && y.every((e) => e.shot.w > e.shot.h * Qa) ? "col" : "row", [x, S] = (0, U.useState)(n.status === "done"), C = n.status === "error" || n.status === "done" && x, w = n.status === "done" ? n.sheets : 0, [T, E, D] = Ga(!0, C), [O, k] = (0, U.useState)(!i), [A, j] = (0, U.useState)(!1), M = (0, U.useRef)([]), N = (0, U.useRef)({
+	let { phrase: u, serverText: d } = o(), f = (0, U.useRef)(null), p = (0, U.useRef)(null), m = (0, U.useRef)(null), h = (0, U.useRef)(null), g = (0, U.useRef)(null), [_, v] = (0, U.useState)(null), y = no(n, e), b = y.length && y.every((e) => e.shot.w > e.shot.h * Qa) ? "col" : "row", [x, S] = (0, U.useState)(n.status === "done"), C = n.status === "error" || n.status === "done" && x, w = n.status === "done" ? n.sheets : 0, [T, E, D] = Ga(!0, C), [O, k] = (0, U.useState)(!i), [A, j] = (0, U.useState)(!1), M = (0, U.useRef)([]), N = (0, U.useRef)({
 		from: 0,
 		to: 1
 	}), ee = (0, U.useRef)([]), P = (0, U.useRef)(!1), F = (0, U.useRef)(!0), I = (0, U.useRef)(D);
@@ -3633,7 +3633,7 @@ function _o({ file: e, text: t, view: n, closing: r, byKey: i = !1, onClose: a, 
 		]
 	}), document.body);
 }
-// src/components/Gallery.tsx
+// src/clients/viewer/src/components/Gallery.tsx
 var vo = da(O);
 function yo(e) {
 	let t = null;
@@ -3649,7 +3649,7 @@ function yo(e) {
 	})();
 }
 var bo = yo("0px"), xo = yo("200% 0px"), So = [], Co = (0, U.memo)(function({ text: e, view: t, stale: n = !1, near: r = !0, shown: i = !0, onOpen: a, onLost: s }) {
-	let c = t.status === "done" ? [t.front[1]?.image ?? null, t.front[2]?.image ?? null] : So, { phrase: l, daemonText: u } = o(), d = t.status === "done" ? "done" : t.status === "error" ? "failed" : "loading", [f, p] = (0, U.useState)(!1), [m, h] = Ga(i, t.status === "error" || t.status === "done" && f), g = t.status !== "done" || t.image.w <= t.image.h, _ = t.status === "done" ? t.sheets : 0, v = t.status === "error" ? u(t.failure) : "";
+	let c = t.status === "done" ? [t.front[1]?.image ?? null, t.front[2]?.image ?? null] : So, { phrase: l, serverText: u } = o(), d = t.status === "done" ? "done" : t.status === "error" ? "failed" : "loading", [f, p] = (0, U.useState)(!1), [m, h] = Ga(i, t.status === "error" || t.status === "done" && f), g = t.status !== "done" || t.image.w <= t.image.h, _ = t.status === "done" ? t.sheets : 0, v = t.status === "error" ? u(t.failure) : "";
 	return /* @__PURE__ */ (0, J.jsx)("article", {
 		className: "gcard",
 		"data-state": d,
@@ -3810,7 +3810,7 @@ function To(e) {
 		})
 	}));
 }
-async function Eo(e, { phrase: t, daemonText: n }) {
+async function Eo(e, { phrase: t, serverText: n }) {
 	if (e.path === G(V.st)) {
 		We();
 		return;
@@ -3974,7 +3974,7 @@ function jo({ on: e, count: t, host: n }) {
 		children: n
 	}));
 }
-// src/components/NotificationCapsule.tsx
+// src/clients/viewer/src/components/NotificationCapsule.tsx
 var Mo = 6, No = 80, Po = 160;
 function Fo(e) {
 	if (e.toasts) return e.toasts;
@@ -4168,7 +4168,7 @@ function Yo(e, t, n, r) {
 	}
 	return s.length > 0 && o.push(...a(s)), o;
 }
-// src/components/PreviewBoard.tsx
+// src/clients/viewer/src/components/PreviewBoard.tsx
 var Xo = {
 	cursor: null,
 	returned: null
@@ -4256,7 +4256,7 @@ var is = (e) => /* @__PURE__ */ (0, J.jsx)("svg", {
 	children: /* @__PURE__ */ (0, J.jsx)("path", { d: "M5.5 3.6v8.8a.8.8 0 0 0 1.2.68l7-4.4a.8.8 0 0 0 0-1.36l-7-4.4a.8.8 0 0 0-1.2.68z" })
 });
 function cs({ specs: e, dim: t }) {
-	let { daemonText: n } = o();
+	let { serverText: n } = o();
 	return /* @__PURE__ */ (0, J.jsx)(J.Fragment, { children: e.map((e, r) => {
 		let i = n(e.text), [a, o] = e.kind === "size" ? i.split("×").map(Number) : [], s = e.kind === "size" ? a > o ? "landscape" : "portrait" : e.kind;
 		return /* @__PURE__ */ (0, J.jsxs)("span", {
@@ -4296,7 +4296,7 @@ function ls({ text: e }) {
 	});
 }
 var us = (0, U.memo)(function({ card: e, fn: t, specs: n = e.specs, common: r = null, cursor: i = !1, returned: a = !1, actions: s }) {
-	let { phrase: c, daemonText: l } = o(), u = (0, U.useRef)(null), d = (0, U.useRef)(null), f = (0, U.useRef)(null), p = (0, U.useRef)(null), m = (0, U.useRef)(null), [h, g] = (0, U.useState)(!1), _ = !!(e.ok && e.imageUrl);
+	let { phrase: c, serverText: l } = o(), u = (0, U.useRef)(null), d = (0, U.useRef)(null), f = (0, U.useRef)(null), p = (0, U.useRef)(null), m = (0, U.useRef)(null), [h, g] = (0, U.useState)(!1), _ = !!(e.ok && e.imageUrl);
 	(0, U.useLayoutEffect)(() => {
 		if (!s) return;
 		let t = new AbortController();
@@ -4515,9 +4515,9 @@ function fs({ board: e, screen: t, hosts: n, actions: r }) {
 		}))
 	});
 }
-// src/components/StaleBanner.tsx
+// src/clients/viewer/src/components/StaleBanner.tsx
 function ps({ rows: e, host: t }) {
-	let { daemonText: n } = o(), { element: r, place: i } = a(t), s = (0, U.useRef)([]);
+	let { serverText: n } = o(), { element: r, place: i } = a(t), s = (0, U.useRef)([]);
 	e?.length && (s.current = e);
 	let c = !!e?.length;
 	return (0, U.useLayoutEffect)(() => {
@@ -4557,9 +4557,9 @@ function ps({ rows: e, host: t }) {
 		children: t
 	}));
 }
-// src/components/StatusPill.tsx
+// src/clients/viewer/src/components/StatusPill.tsx
 function ms({ state: e, connection: t = null, host: n, bar: r }) {
-	let { phrase: i, daemonText: s } = o(), { element: c, place: l } = a(n), u = e?.timing.find((e) => e.head), d = !!e?.timing.some((e) => e.over), f = !!e && (!!e.error || e.stale.length > 0 || !!e.board?.groups.some((e) => e.failed)), p = e ? e.busy ? "busy" : f ? "error" : d ? "over" : u ? "idle" : "none" : "none", m = e ? e.busy ? s(e.boardNote) : f ? u ? i("status.failed", { time: u.text }) : i("status.state.error") : u ? u.text : "" : "", h = p === "none" || p === "error" ? m : m ? `${i(`status.state.${p}`)} · ${m}` : i(`status.state.${p}`);
+	let { phrase: i, serverText: s } = o(), { element: c, place: l } = a(n), u = e?.timing.find((e) => e.head), d = !!e?.timing.some((e) => e.over), f = !!e && (!!e.error || e.stale.length > 0 || !!e.board?.groups.some((e) => e.failed)), p = e ? e.busy ? "busy" : f ? "error" : d ? "over" : u ? "idle" : "none" : "none", m = e ? e.busy ? s(e.boardNote) : f ? u ? i("status.failed", { time: u.text }) : i("status.state.error") : u ? u.text : "" : "", h = p === "none" || p === "error" ? m : m ? `${i(`status.state.${p}`)} · ${m}` : i(`status.state.${p}`);
 	t === "restarting" && (p = "busy", m = h = i("status.restarting")), t === "lost" && (p = "error", m = h = i("status.lost.short"));
 	let g = t === "restarting" || t !== "lost" && !!e?.busy;
 	return (0, U.useLayoutEffect)(() => {
@@ -4635,7 +4635,7 @@ function ms({ state: e, connection: t = null, host: n, bar: r }) {
 		children: t
 	}));
 }
-// src/tooltip-timing.ts
+// src/clients/viewer/src/tooltip-timing.ts
 function hs(e, t, n) {
 	let r = null, i = null, a = null, o = -Infinity, s = () => {
 		i &&= (t.clear(i.handle), null);
@@ -4676,7 +4676,7 @@ function hs(e, t, n) {
 		}
 	};
 }
-// src/components/Tooltip.tsx
+// src/clients/viewer/src/components/Tooltip.tsx
 var gs = "[data-tip], [data-tip-card]", _s = 6, vs = 8, ys = (e) => e.hasAttribute("data-tip-card") ? "card" : "tip";
 function bs(e) {
 	let t = e instanceof Element ? e.closest(gs) : null;
@@ -4792,7 +4792,7 @@ function xs(e = document.body) {
 function Ss() {
 	return (0, U.useEffect)(() => xs(), []), null;
 }
-// src/workspace/card-place.ts
+// src/clients/viewer/src/workspace/card-place.ts
 function Cs({ room: e, shot: t, card: n, space: r }) {
 	let i = t.left + t.width + r.gap, a = t.left - r.gap - n.width, o = i + n.width - (e.right - r.edge), s = e.left + r.edge - a;
 	return {
@@ -4800,7 +4800,7 @@ function Cs({ room: e, shot: t, card: n, space: r }) {
 		top: Math.max(r.edge, Math.min(t.top, e.bottom - r.edge - n.height))
 	};
 }
-// src/components/PointOverlay.tsx
+// src/clients/viewer/src/components/PointOverlay.tsx
 var ws = {
 	choose() {},
 	cancel() {},
@@ -5324,9 +5324,9 @@ function Qs({ choice: e, repo: t, host: n, actions: r = ws }) {
 		children: t
 	}));
 }
-// src/components/VacantTab.tsx
+// src/clients/viewer/src/components/VacantTab.tsx
 function $s({ screen: e, vacant: t, host: n }) {
-	let { phrase: r, daemonText: i } = o(), { element: s, place: c } = a(n);
+	let { phrase: r, serverText: i } = o(), { element: s, place: c } = a(n);
 	return (0, U.useLayoutEffect)(() => {
 		s && e !== null && (s.hidden = e !== "vacant");
 	}, [e, s]), c(/* @__PURE__ */ (0, J.jsxs)(J.Fragment, { children: [/* @__PURE__ */ (0, J.jsx)("p", {
@@ -5343,7 +5343,7 @@ function $s({ screen: e, vacant: t, host: n }) {
 		children: t
 	}));
 }
-// src/components/WorkspaceShell.tsx
+// src/clients/viewer/src/components/WorkspaceShell.tsx
 function ec() {
 	let { phrase: e } = o();
 	return {
@@ -5656,7 +5656,7 @@ function mc({ menu: e = dc(), posture: t = fc(), sliders: n = pc(), systemUi: r 
 		r
 	] });
 }
-// src/components/Dock.tsx
+// src/clients/viewer/src/components/Dock.tsx
 var hc = (e) => (addEventListener("resize", e), () => removeEventListener("resize", e)), gc = () => getComputedStyle(document.documentElement).getPropertyValue("--dock-side").trim() === "1", _c = () => (0, U.useSyncExternalStore)(hc, gc, () => !1), $ = (e, t) => (0, U.useSyncExternalStore)(e.view.subscribe, () => e.view.get()[t]), vc = (e) => /* @__PURE__ */ (0, J.jsx)("svg", {
 	className: "tb-ic",
 	viewBox: "0 0 20 20",
@@ -6016,7 +6016,7 @@ function Mc({ dock: e, host: t }) {
 		})
 	] }), pc);
 }
-// src/components/InsetOverlay.tsx
+// src/clients/viewer/src/components/InsetOverlay.tsx
 function Nc(e, t, n) {
 	if (!e || !t || n?.kind !== "device") return null;
 	let r = n.widthDp, i = n.heightDp, a = Object.fromEntries(ai.map((e) => [e, Math.max(0, ...ii.map((n) => t.values[n][e]))]));
@@ -6248,7 +6248,7 @@ function Hc() {
 		children: Vc
 	});
 }
-// src/components/Workspace.tsx
+// src/clients/viewer/src/components/Workspace.tsx
 var Uc = {
 	exit() {},
 	zoomIn() {},
@@ -6615,7 +6615,7 @@ function al({ screen: e, systemUi: t = null, deviceInsets: n = null, size: r = n
 		/* @__PURE__ */ (0, J.jsx)(Yc, { actions: a })
 	] });
 }
-// src/ViewerRoot.tsx
+// src/clients/viewer/src/ViewerRoot.tsx
 function ol() {
 	let e = (e) => document.getElementById(e);
 	return {
@@ -6794,7 +6794,7 @@ function cl({ afterCommit: e, messages: t, hosts: n, shortcuts: r, board: i, wor
 		}
 	};
 }
-// src/main.tsx
+// src/clients/viewer/src/main.tsx
 var ll = wn(), ul = wi(Ci()), dl = (e) => {
 	zi(e), ll?.update(e);
 }, fl = () => {
@@ -6833,7 +6833,7 @@ var hl = {
 	zoomIn: pl.zoomIn,
 	zoomOut: pl.zoomOut,
 	zoomFit: pl.zoomFit
-}, gl = ra(E, hl);
+}, gl = ra(T, hl);
 oa(gl, hl, {
 	chooserOpen: () => !!document.getElementById("chooser")?.classList.contains("on"),
 	cancelChoice: Zr,
@@ -6851,8 +6851,8 @@ oa(gl, hl, {
 var _l = cl({
 	afterCommit: dl,
 	messages: {
-		phrase: E,
-		daemonText: T
+		phrase: T,
+		serverText: E
 	},
 	hosts: ol(),
 	shortcuts: gl,

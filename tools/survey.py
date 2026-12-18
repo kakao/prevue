@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""모듈의 @Preview 파일 목록을 데몬에 하나씩 show해 성공률과 실패 종류를 센다(FR-12 분류 검증, 기획서의 core:ui 43개 측정).
+"""모듈의 @Preview 파일 목록을 서버에 하나씩 show해 성공률과 실패 종류를 센다(FR-12 분류 검증, 기획서의 core:ui 43개 측정).
 
 사용법: survey.py <port> <파일 목록 txt> [결과 json]
 """
@@ -26,9 +26,10 @@ for f in files:
     if not previews:
         rows.append({"file": f, "previewId": None, "ok": False, "failure": "NO_PREVIEW_FOUND", "ms": 0})
         continue
+    opened = post("/show", {"target": f, "by": "survey"})
     for p in previews:
         t = time.time()
-        r = post("/show", {"target": f, "index": p["index"], "by": "survey"})
+        r = post("/card", {"index": p["index"], "force": True, "by": "survey"}) if opened.get("tab") else opened
         rows.append({
             "file": f, "previewId": p["previewId"], "params": p.get("params"), "ok": r.get("ok"), "failure": r.get("failure") or r.get("error"),
             "message": (r.get("message") or "")[:400], "ms": int((time.time() - t) * 1000), "renderMs": r.get("renderMs"),

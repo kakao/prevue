@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "schema": {
+    "definitions": [
+      "empty"
+    ],
+    "exitCode": "number",
+    "message": "string",
+    "of": "string",
+    "ok": "boolean",
+    "previews": [
+      "empty"
+    ]
+  },
+  "example": {
+    "ok": false,
+    "exitCode": 1,
+    "message": "No @Composable named Nope is defined in this project — it may be a library composable, or the name differs (matched exactly, case-sensitive)",
+    "of": "Nope",
+    "definitions": [],
+    "previews": []
+  }
+}

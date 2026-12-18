@@ -14,10 +14,10 @@ def stray(*paths):
 
 class StrayReadmes(unittest.TestCase):
     def test_허용_목록은_놓아준다(self):
-        self.assertEqual(stray("README.md", "README.ko.md", "fixtures/pearl/README.md", "fixtures/pearl-kmp/README.md"), [])
+        self.assertEqual(stray("README.md", "README.ko.md", "fixtures/pearl/README.md", "fixtures/pearl-kmp/README.md", "fixtures/kmp-legacy/README.md"), [])
 
     def test_허용_목록_밖_README_는_잡는다(self):
-        planted = ["viewer-src/README.md", "tools/release-hero/README.md", "prototypes/design-system/layout/README.md"]
+        planted = ["src/clients/viewer/README.md", "tools/release-hero/README.md", "prototypes/design-system/layout/README.md"]
         self.assertEqual(stray(*planted), sorted(planted))
 
     def test_이름_변형도_잡는다(self):
@@ -31,7 +31,7 @@ class StrayReadmes(unittest.TestCase):
         self.assertEqual(stray("CHANGELOG.md", "notREADME.txt", "tools/readme-shots.mjs", "assets/README.png"), [])
 
     def test_실패_문구가_옮길_자리를_말한다(self):
-        (finding,) = lint.stray_readmes(["viewer-src/README.md"])
+        (finding,) = lint.stray_readmes(["src/clients/viewer/README.md"])
         self.assertEqual(finding.rule, "doc/readme")
         for place in ("dev-skills-src/coding.md", "스크립트 머리말", "결정 기록"):
             self.assertIn(place, finding.advice)

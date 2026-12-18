@@ -11,7 +11,7 @@ if (gradle.parent != null) {
         val lintBuild = providers.gradleProperty("prevue.lintBuildDir").get()
         if (name == rulesBuildName) {
             extra["prevue.detektVersion"] = detektVersion
-            layout.buildDirectory.set(layout.projectDirectory.dir("../../../plugin/daemon/$lintBuild/lint-rules"))
+            layout.buildDirectory.set(layout.projectDirectory.dir("../../../src/server/$lintBuild/lint-rules"))
         } else {
             // 실행 기록은 --project-cache-dir 로 갈린다. 같은 build-logic/build 를 쓰면 린트와 평소 빌드가 서로를 다시 컴파일한다.
             layout.buildDirectory.set(layout.projectDirectory.dir("../$lintBuild/$name"))
@@ -19,7 +19,6 @@ if (gradle.parent != null) {
     }
 } else {
     settingsEvaluated {
-        // 데몬 JAR는 하위 프로젝트의 클래스를 병합한다. 린트 규칙은 별도 빌드로 나눈다.
         includeBuild(settingsDir.resolve("../../tools/lint/rules"))
     }
     rootProject {
@@ -58,11 +57,11 @@ if (gradle.parent != null) {
                 (getProperty("ignoreFailures") as Property<Boolean>).set(true)
                 (getProperty("config") as ConfigurableFileCollection).setFrom(config)
             }
-            // 심은 위반(lint.py 가 -Pprevue.layerSeeds 로 넘긴다)은 :application 의 전용 태스크 detektLayerSeeds 로 돈다 —
+            // 심은 위반(lint.py 가 -Pprevue.layerSeeds 로 넘긴다)은 :core 의 전용 태스크 detektLayerSeeds 로 돈다 —
             // 같은 실행 · 같은 판 · 같은 설정 파일이라 판을 올렸을 때 말없이 죽은 갈래가 드러난다. detektMain 에 얹지 않는 것은
             // 그 태스크에 baseline · excludes 가 생기면 심은 위반이 삼켜지거나 떨어지기 때문이다. detektMain 에서는 타입 해석 입력만 잇는다.
             // 경로 한정은 절대 경로라 저장소 밖 자리에서도 같은 뜻이다. 이 모듈 이름이 바뀌어 태스크가 없으면 lint.py 가 멈춘다
-            if (path == ":application") {
+            if (path == ":core") {
                 val main = tasks.getByName("detektMain")
                 @Suppress("UNCHECKED_CAST")
                 val type = buildscript.classLoader.loadClass("dev.detekt.gradle.Detekt") as Class<SourceTask>

@@ -1,4 +1,4 @@
-// src/runtime/api.ts
+// src/clients/viewer/src/runtime/api.ts
 function e(e, t) {
 	return fetch(e, {
 		method: "POST",

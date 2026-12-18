@@ -10,42 +10,27 @@ import unittest
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
+from cli_source import CLI
 from test_plan import Case, P, fake_sdk, installed_path
-import prevue_prepare as preparation
+from clients.sdk.commands import call_of
+from launcher import prevue_prepare as preparation
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
 
 
 class Helpers(unittest.TestCase):
-    def setUp(self):
-        which = mock.patch.object(P.shutil, "which", return_value=P.SELF)   # PATH 의 prevue 가 이 체크아웃의 것 — test_caller 가 나머지를 본다
-        which.start()
-        self.addCleanup(which.stop)
+    def test_언어가_있으면_뷰어_주소에_싣는다(self):
+        self.assertEqual(P.viewer_at(8801), "http://127.0.0.1:8801/")
+        self.assertEqual(P.viewer_at(8801, "en"), "http://127.0.0.1:8801/?lang=en")
 
-    def test_다음_명령에_언어를_한_번만_싣는다(self):
-        with mock.patch.dict(os.environ, {"PREVUE_LANG": "ko"}):
-            out = P.runnable({"nextCall": P.call("setup"), "thenCall": P.call("warmup", file="/a/B.kt", show=True)})
-            self.assertEqual((out["next"], out["then"]), ("prevue setup --background --lang ko", "prevue warmup /a/B.kt --show --background --lang ko"))
-            self.assertEqual(out["thenCall"]["arguments"]["lang"], "ko")
-            self.assertEqual(P.runnable(json.loads(json.dumps(out))), out)
-
-    def test_셸_주석과_prevue_밖_명령은_그대로다(self):
-        with mock.patch.dict(os.environ, {"PREVUE_LANG": "ko"}):
-            self.assertEqual(P.runnable({"nextCall": P.call("show", target="/a.kt", note="in a shell with network access")})["next"],
-                             "prevue show /a.kt --lang ko   # in a shell with network access")
-            self.assertEqual(P.runnable({"next": "xcode-select --install"}), {"next": "xcode-select --install"})
-
-    def test_언어가_없으면_건드리지_않는다(self):
-        with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(P.runnable({"nextCall": P.call("setup")})["next"], "prevue setup --background")
-            self.assertEqual(P.viewer_at(8801), "http://127.0.0.1:8801/")
-        with mock.patch.dict(os.environ, {"PREVUE_LANG": "en"}):
-            self.assertEqual(P.viewer_at(8801), "http://127.0.0.1:8801/?lang=en")
+    def test_셸의_언어_변수는_태그일_때만_쓴다(self):
+        self.assertEqual(call_of("/", {"PREVUE_LANG": "ko"}).lang, "ko")
+        self.assertEqual(call_of("/", {"PREVUE_LANG": "ko_KR.UTF-8"}).lang, "")
+        self.assertEqual(call_of("/", {"PREVUE_LANG": "ko"}, "en").lang, "en")
 
     def test_준비_화면이_넘기는_뷰어_주소에_언어가_실린다(self):
-        state = {"phase": "environment", "daemon": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/F.kt", "started": 1}
-        with mock.patch.dict(os.environ, {"PREVUE_LANG": "ko"}), \
-                mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
+        state = {"phase": "environment", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/F.kt", "started": 1, "lang": "ko"}
+        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             self.assertEqual(parse_qs(urlsplit(preparation.handoff(state)).query)["lang"], ["ko"])
 
     def test_이어받기는_언어가_붙은_뷰어_주소도_읽는다(self):
@@ -55,7 +40,7 @@ class Helpers(unittest.TestCase):
 
 
 class CliCase(Case):
-    """진짜 bin/prevue — 덤프가 없는 모듈이라 승인이 드는 warmup 이 next 다. 데몬을 띄우지 않는다.
+    """진짜 bin/prevue — 덤프가 없는 모듈이라 승인이 드는 warmup 이 next 다. 서버를 띄우지 않는다.
     PATH 는 고정한다(installed_path) — 바꿀 테스트는 path 에 PATH 문자열을 둔다."""
 
     path = None
@@ -69,7 +54,7 @@ class CliCase(Case):
         self.r.built(":app", "debug")
         self.home = os.path.join(self.tmp.name, "home")
         os.makedirs(self.home)
-        self.jdk = os.path.join(self.tmp.name, "jdk")      # 이 테스트는 데몬을 띄우지 않는다 — java 가 있다는 것만 보이면 된다
+        self.jdk = os.path.join(self.tmp.name, "jdk")
         os.makedirs(os.path.join(self.jdk, "bin"))
         java = os.path.join(self.jdk, "bin", "java")
         open(java, "w").close()
@@ -79,10 +64,10 @@ class CliCase(Case):
     def run_cli(self, *args):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=self.jdk,
                    ANDROID_HOME=self.sdk, PATH=self.path or installed_path())
-        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_MCP"):
+        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT"):
             env.pop(name, None)
         env.update(self.agent_env)
-        p = subprocess.run([str(ROOT / "bin/prevue"), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
         return json.loads(p.stdout), p.returncode
 
 
@@ -94,11 +79,20 @@ class Cli(CliCase):
         self.assertTrue(out["next"].endswith(" --lang ko"), out["next"])
 
     def test_옛_이름_health_는_알_수_없는_명령이다(self):
-        p = subprocess.run([str(ROOT / "bin/prevue"), "health", self.file], capture_output=True, text=True,
-                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PATH=installed_path()))
+        p = subprocess.run([str(CLI), "health", self.file], capture_output=True, text=True,
+                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
+                                                       PATH=installed_path()))
         self.assertEqual((p.returncode, p.stdout), (2, ""))
         self.assertIn("doctor <file>", p.stderr)
         self.assertNotIn("health", p.stderr)
+
+    def test_지운_resolve_는_알_수_없는_명령이다(self):
+        p = subprocess.run([str(CLI), "resolve", self.file], capture_output=True, text=True,
+                           cwd=self.tmp.name, env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
+                                                       PATH=installed_path()))
+        self.assertEqual((p.returncode, p.stdout), (2, ""))
+        self.assertIn("doctor <file>", p.stderr)
+        self.assertNotIn("resolve", p.stderr)
 
     def test_show_로_시작하면_승인_뒤_칠_명령에도_언어가_실린다(self):
         out, code = self.run_cli("show", "--lang", "ko", self.file)
@@ -126,8 +120,8 @@ class Cli(CliCase):
         self.assertTrue(out["next"].endswith(" --lang ko"), out["next"])
 
     def test_셸의_로캘은_명령을_막지_않는다(self):
-        env = dict(os.environ, HOME=self.home, PREVUE_LANG="ko_KR.UTF-8")
-        p = subprocess.run([str(ROOT / "bin/prevue"), "doctor", self.file], capture_output=True, text=True, env=env)
+        env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_LANG="ko_KR.UTF-8")
+        p = subprocess.run([str(CLI), "doctor", self.file], capture_output=True, text=True, env=env)
         self.assertNotIn("--lang", json.loads(p.stdout)["next"])
 
     def test_셸이_지은_next_에도_언어가_실린다(self):

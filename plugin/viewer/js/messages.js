@@ -1,4 +1,4 @@
-// src/runtime/messages.ts
+// src/clients/viewer/src/runtime/messages.ts
 function e(e) {
 	function t(t, n = {}) {
 		let r = n.n === 1 && e[t + ".one"] || e[t];
@@ -12,7 +12,7 @@ function e(e) {
 	}
 	return {
 		phrase: t,
-		daemonText: n
+		serverText: n
 	};
 }
 export { e as createMessages };

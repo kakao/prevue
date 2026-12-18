@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requireDaemon, toBoard } from './daemon.mjs';
+import { requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome, pause } from './browser.mjs';
 
 const viewer = process.argv[2];
 let bootstrap = process.argv[3];
 assert(viewer, 'node tests/viewer/preparation.mjs <전용 픽스처 뷰어 URL> [준비 화면 URL]');
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({
@@ -22,7 +22,6 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.__errors=[];window.__events=[];
     addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
-    // /viewer/state 에는 boot 가 없다 — __inject 가 넣는 상태에 실제 SSE 의 boot 를 실어야 뷰어가 데몬이 바뀌었다고 새로 고치지 않는다
     const RealSource=EventSource;window.EventSource=class extends RealSource{constructor(...a){super(...a);__events.push(this);this.addEventListener('message',e=>{try{const b=JSON.parse(e.data).state?.boot;if(b)window.__boot=b}catch{}})}};
     window.__inject=s=>{if(!window.__boot)throw Error('실제 SSE 상태가 아직 오지 않아 boot 를 모른다');__events.at(-1).dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:{...s,boot:__boot}})}))};
   ` });
@@ -151,6 +150,13 @@ try {
   await evaluate(`__inject({...actual,version:actual.version+1001,board:{...actual.board,gen:actual.board.gen+1}})`);
   await done();
   await check(`!document.querySelector('body>main').inert`, '실패 뒤 새 렌더 세대의 재요청은 정상 보드로 연결');
+  await navigate();
+  await until(`!!window.__boot && document.querySelector('#preparation')?.dataset.phase==='render'`);
+  await evaluate(`(async()=>{window.actual=await fetch('/viewer/state').then(r=>r.json());__inject({...actual,version:actual.version+1000,screen:'empty',board:null});__events.at(-1).dispatchEvent(new Event('error'))})()`);
+  await until(`document.querySelector('#preparation')?.dataset.screen==='failure'`);
+  await evaluate(`__inject({...actual,version:actual.version+1001,board:{...actual.board,gen:0}})`);
+  await until(`!document.querySelector('#preparation')`);
+  await check(`!document.querySelector('body>main').inert`, '보드 없이 실패한 뒤 처음 열린 보드는 실패 화면을 걷음');
   hold = true;
   await navigate();
   await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);
@@ -160,6 +166,11 @@ try {
   await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
   await pause(200);
   await check(`!document.querySelector('#preparation')`, '파일 변경 뒤 옛 디코드 결과가 준비 화면을 되살리지 않음');
+  await evaluate(`window.name=JSON.stringify({id:'browser-check',headline:'HANDED',detail:'DETAIL',now:'NOW'})`);
+  await navigate();
+  await until(`document.querySelector('#preparation')?.dataset.screen==='loading'`);
+  await check(`document.querySelectorAll('#preparation').length===1 && document.documentElement.classList.contains('preparation-cover') && window.name==='' && parseFloat(document.querySelector('#preparation').style.getPropertyValue('--spin-offset'))<=0`, '초기 부트가 준비 장면을 이어받고 window.name 을 비움');
+  await drawn(); await key('Enter'); await done();
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사. 스크린숏 ${join(tmpdir(), 'prevue-preparation-drawn.png')}`);
 } finally {

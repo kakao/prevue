@@ -1,0 +1,4 @@
+prevue close <file|FQN> [--project <directory>]
+
+Closes a viewer tab — for an FQN, its file's tab. If it is the tab being viewed, moves to the next tab in the tab list, or to the previous one if it was the last in the list.
+The FQN may be short, as in show — package.Function or just Function. When several previews have that name it closes nothing and answers candidates (exit 1).

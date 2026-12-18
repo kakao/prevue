@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { requireDaemon, toBoard } from "./daemon.mjs";
+import { requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
 // 크기 전환 동안 틀 안 내용을 프레임마다 잰다. 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/content.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({ timeout: 15_000, wait: 15_000, poll: 80, diagnostics: null });
@@ -136,8 +136,6 @@ try {
   const btnJump = end > 0 ? Math.max(Math.abs(frames[end - 1].rigBtn.x - frames[end].uaBtn.x), Math.abs(frames[end - 1].rigBtn.y - frames[end].uaBtn.y)) : null;
   check(btnJump !== null && btnJump < 1, "Duo 접기가 끝날 때 옆 단추가 제자리", { jump: btnJump?.toFixed(2) });
 
-  await post("/viewer/resize", { size: "original" });
-  await untilOperable(until, `!__store.st.focus.size`);
   await record();
   await post("/viewer/resize", { size: "320x640" });
   await untilOperable(until, `__store.st.focus.size?.key==='320x640'`);

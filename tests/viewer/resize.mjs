@@ -1,19 +1,24 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { requireDaemon, toBoard } from "./daemon.mjs";
+import { requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 import { untilOperable, untilStageStill } from "./interaction.mjs";
 
 // 전용 워크트리로 fixtures/pearl의 AdaptivePreviews.kt를 먼저 연다. 첫 카드를 조작한다.
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/resize.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 let browser, checked = 0;
 try {
   browser = await openChrome({ timeout: 15_000, wait: 12_000, poll: 80, diagnostics: null });
   const { send, evaluate, until } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); checked++; console.log(`통과 ${checked}: ${name}`); };
+  const t = async (key, args = {}) => {
+    const text = await evaluate(`import('/js/strings.js').then(m=>m.phrase(${JSON.stringify(key)},${JSON.stringify(args)}))`);
+    assert(text && text !== key, `${await evaluate("document.documentElement.lang")} 사전에 ${key} 가 없다`);
+    return text;
+  };
   const click = async (selector, modifiers = 0) => {
     const at = await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1, modifiers });
@@ -134,13 +139,16 @@ try {
   await check(`document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='800'`, "점프 치수와 실제 그림 도착");
   await check(`document.querySelector('#zoomPct').textContent===Math.round(document.querySelector('#stage').getBoundingClientRect().width/360*100)+'%'`, "배율 숫자는 그린 크기(1dp당 px)와 같다");
   await check(`__signals.busy===0 && __signals.liveOff===0`, "크기 변경 중 진행 표시와 LIVE 깜박임 없음");
-  await check(`JSON.stringify(__store.st.focus.size)==='{"kind":"dp","key":"360x800","widthDp":360,"heightDp":800}' && [...document.querySelectorAll('#pnSl [data-jump]:not([data-jump="original"])')].every(b=>!b.hasAttribute('aria-pressed')) && document.querySelector('#pnSl [data-jump="original"]').getAttribute('aria-pressed')==='false' && document.querySelector('#pnSum .nm').textContent==='Size' && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "360×800 을 누르면 그 크기 · 크기 버튼은 눌림 없는 일반 버튼 · 슬라이더 그대로");
+  const sizeLabel = await t("panel.size");
+  await check(`JSON.stringify(__store.st.focus.size)==='{"kind":"dp","key":"360x800","widthDp":360,"heightDp":800}' && [...document.querySelectorAll('#pnSl [data-jump]:not([data-jump="original"])')].every(b=>!b.hasAttribute('aria-pressed')) && document.querySelector('#pnSl [data-jump="original"]').getAttribute('aria-pressed')==='false' && document.querySelector('#pnSum .nm').textContent===${JSON.stringify(sizeLabel)} && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "360×800 을 누르면 그 크기 · 크기 버튼은 눌림 없는 일반 버튼 · 슬라이더 그대로");
   await evaluate(`window.__toOriginal={hidden:0,blur:0};window.__toOriginalRec=true;(function f(){if(!__toOriginalRec)return;if(document.querySelector('#stage').classList.contains('resize-hidden'))__toOriginal.hidden++;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__toOriginal.blur=Math.max(__toOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
   await click(`#pnSl [data-jump="original"]`);
   await until(`__store.st.focus.size?.kind==='dp' && __store.st.focus.size.key!=='360x800'`); await settledRuler(); await pause(300);
   await check(`(__toOriginalRec=false,__toOriginal.hidden===0 && __toOriginal.blur<1) && __store.st.focus.size.key===Math.round(Number(document.querySelector('#rlW').value))+'x'+Math.round(Number(document.querySelector('#rlH').value)) && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && document.querySelector('#pnSum .nm').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "dp 에서 @Preview 를 누르면 원본 치수 dp 로 세션을 유지해 흐림 없이 바뀌고 @Preview 와 메뉴 선택 · 요약 버튼이 @Preview 다");
   await jump("360x800");
-  const sysUi = `(b=>!!b && !b.querySelector('span') && b.getAttribute('aria-label')==='System UI' && b.getAttribute('aria-pressed')===String(__store.st.focus.systemUi.shown) && b.dataset.tip.startsWith('System UI — '+(__store.st.focus.systemUi.shown?'On':'Off')+'\\n') && !document.querySelector('#sysUiCtl').hidden)(document.querySelector('#sysUiBtn'))`;
+  const [sysUiLabel, sysUiOn, sysUiOff] = await Promise.all([t("systemUi.label"), t("systemUi.on"), t("systemUi.off")]);
+  const [sysUiTipOn, sysUiTipOff] = await Promise.all([t("systemUi.now", { value: sysUiOn }), t("systemUi.now", { value: sysUiOff })]);
+  const sysUi = `(b=>!!b && !b.querySelector('span') && b.getAttribute('aria-label')===${JSON.stringify(sysUiLabel)} && b.getAttribute('aria-pressed')===String(__store.st.focus.systemUi.shown) && b.dataset.tip.startsWith((__store.st.focus.systemUi.shown?${JSON.stringify(sysUiTipOn)}:${JSON.stringify(sysUiTipOff)})+'\\n') && !document.querySelector('#sysUiCtl').hidden)(document.querySelector('#sysUiBtn'))`;
   await check(sysUi, "비기기의 시스템 UI 토글은 아이콘만 · 켬끔은 눌린 모양 · 이름과 값은 툴팁 · aria-label");
   const sysWas = await evaluate(`__store.st.focus.systemUi.shown`);
   await click("#sysUiBtn"); await until(`__store.st.focus.systemUi.shown===${!sysWas} && !document.querySelector('#sysUiBtn').disabled`);
@@ -173,7 +181,7 @@ try {
   await pick("fold8", "device==='fold8'");
   await choose("size");
   await untilOperable(until, `__store.st.focus.size?.key==='933x704'`);
-  await check(`__store.st.focus.size?.kind==='dp' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#pnSum .nm').textContent==='Size' && !document.querySelector('#pnSl').hidden`, "기기에서 메뉴의 Size 칸을 누르면 기존처럼 기기 치수 dp 로 넘어간다");
+  await check(`__store.st.focus.size?.kind==='dp' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#pnSum .nm').textContent===${JSON.stringify(sizeLabel)} && !document.querySelector('#pnSl').hidden`, "기기에서 메뉴의 Size 칸을 누르면 기존처럼 기기 치수 dp 로 넘어간다");
   await pick("fold8", "device==='fold8'");
   await until(`__store.st.focus.postures.filter(p=>p.size.device==='fold8').length===5`);
   await check(`document.querySelector('#ruler').classList.contains('device') && !document.querySelector('#rlW').readOnly && document.querySelector('#pnPick [data-sel="fold8"]').dataset.tip==='Galaxy Z Fold8 · 933×704'`, "기기 치수도 누를 수 있고 기기 칸 툴팁은 전체 이름 · 치수");
@@ -191,13 +199,12 @@ try {
   // 장면이 쉬어도 치수 숫자는 잠시 굴러간다 — 다 굴러간 값을 읽는다
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
   await check(`__store.st.focus.size.orientation==='landscape-right' && document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`, "펼친 세로를 접으면 손에 든 회전을 이어 커버 가로 오른쪽 · 치수 갱신");
-  await check(`document.querySelector('#dcFold').dataset.folded==='true' && document.querySelector('#dcFold').getAttribute('aria-label')==='Unfold' && document.querySelector('#dcFold').dataset.tip==='Unfold' && document.querySelector('#dcFold .unfold-ic').getBoundingClientRect().width>0 && document.querySelector('#dcFold .fold-ic').closest('svg').getBoundingClientRect().width===0 && document.querySelector('#dcFold').getBoundingClientRect().width===document.querySelector('#dcHinge').getBoundingClientRect().width`, "접은 기기의 접기 버튼은 펼치기 그림과 이름");
+  const unfoldLabel = await t("posture.unfold");
+  await check(`document.querySelector('#dcFold').dataset.folded==='true' && document.querySelector('#dcFold').getAttribute('aria-label')===${JSON.stringify(unfoldLabel)} && document.querySelector('#dcFold').dataset.tip===${JSON.stringify(unfoldLabel)} && document.querySelector('#dcFold .unfold-ic').getBoundingClientRect().width>0 && document.querySelector('#dcFold .fold-ic').closest('svg').getBoundingClientRect().width===0 && document.querySelector('#dcFold').getBoundingClientRect().width===document.querySelector('#dcHinge').getBoundingClientRect().width`, "접은 기기의 접기 버튼은 펼치기 그림과 이름");
   await check(`document.querySelector('#pnSum .nm').textContent==='Fold8' && !!document.querySelector('#pnSum .pn-sil') && !document.querySelector('#devCtl').hidden && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#devCtl .tb-btn')].every(b=>b.innerText.trim()==='' && b.getAttribute('aria-label')) && ${dockAt} && ${dockClear}`, "기기면 독 가운데에 아이콘만인 자세 버튼(이름은 aria-label) · 메뉴 버튼은 윤곽과 이름 · 기기를 가리지 않는다");
   await orient('landscape-left');
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
   await check(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`, "접은 기기의 가로 돌리기");
-  // 돌리는 중에 데몬이 같은 크기의 그림 주소(그린 시각 도장)를 다시 알리면, 회전 중에 받은 그림이 지워져 회전 끝에 영영 기다렸다(부하 · 오래 돈 데몬에서 system-bars a07 등).
-  // 데몬 타이밍에 기대지 않게 상태를 재생해 그 순서를 만든다 — 보관 비우기 → 받아 둔 그림 없는 회전 → 회전 중 도착 → 회전 중 같은 크기 주소 바뀜.
   {
     const turned = await evaluate(`__store.st.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait')?.imageUrl`);
     assert(turned, "Fold8 커버 세로 자세 그림");
@@ -237,7 +244,7 @@ try {
       assert(spinning, "첫 그림이 도착한 뒤 회전 중에 같은 크기 주소를 재생");
       await untilOperable(until, undefined, 5_000);
     };
-    const restoreDaemonState = async () => {
+    const restoreServerState = async () => {
       await evaluate(`{const back=structuredClone(__stable);back.version=__store.st.version+1;__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:back})}));__store.st.version=__stable.version;window.__replaying=false}`);
       await untilOperable(until, `__store.st.focus.size.orientation==='landscape-left'`);
     };
@@ -245,14 +252,15 @@ try {
     // 읽을 수 없는 주소를 보내도 앞서 도착한 그림으로 회전을 끝낼 수 있어야 한다.
     await replaceDuringSpin('/missing-rotation-image.png');
     console.log(`통과 ${++checked}: 돌리는 중 같은 크기 그림 주소가 바뀌어도 회전이 끝나고 장면이 쉰다`);
-    await restoreDaemonState();
+    await restoreServerState();
 
     await replaceDuringSpin(refreshed.href);
     await check(`document.querySelector('#ua .l0').src === ${JSON.stringify(refreshed.href)}`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
-    await restoreDaemonState();
+    await restoreServerState();
   }
-  await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='true' && document.querySelector('#dcHinge').dataset.tip==='Hide hinge line' && document.querySelector('#dcHinge').getAttribute('aria-label')==='Hinge line'`, "힌지 선은 켜지면 눌린 모양 · 툴팁은 할 동작");
-  await click("#dcHinge"); await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='false' && document.querySelector('#dcHinge').dataset.tip==='Show hinge line'`, "힌지 선 전환");
+  const [hingeLabel, hingeHide, hingeShow] = await Promise.all([t("posture.hinge"), t("posture.hinge.hide"), t("posture.hinge.show")]);
+  await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='true' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeHide)} && document.querySelector('#dcHinge').getAttribute('aria-label')===${JSON.stringify(hingeLabel)}`, "힌지 선은 켜지면 눌린 모양 · 툴팁은 할 동작");
+  await click("#dcHinge"); await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='false' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeShow)}`, "힌지 선 전환");
   await click("#rlH"); await until(`!__store.st.focus.size?.device && __store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===475 && document.activeElement===document.querySelector('#rlH')`);
   await check(`document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "기기에서 숫자를 누르면 그 크기로 dp · 자세 칸은 걷히고 슬라이더가 온다");
   await check(`!!document.querySelector('#sysUiBtn') && !document.querySelector('#insetBtn') && document.querySelector('#insetOverlay').hidden && document.querySelector('#insetMarks').hidden`, "비기기 크기는 시스템 UI 토글 그대로 · 인셋 오버레이는 켜 둔 채여도 숨는다");
@@ -290,7 +298,7 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripFrom, button: "left", buttons: 1, clickCount: 1 });
   for (let i = 1; i <= 5; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gripFrom.x - 12 * i, y: gripFrom.y + 16 * i, button: "left", buttons: 1 }); await pause(80); }
   await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
-  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 데몬까지 가고 라이브 그림이 그대로 보인다");
+  await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 서버까지 가고 라이브 그림이 그대로 보인다");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: gripFrom.x - 60, y: gripFrom.y + 80, button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until, `(()=>{
     const {widthDp,heightDp}=__store.st.focus.size, shot=document.querySelector('#shot');
@@ -367,7 +375,8 @@ try {
   await orient('landscape-right');
   await check(`document.querySelector('#dcOrientMenu [aria-checked="true"]').dataset.orientation==='landscape-right' && __store.st.focus.size.insetProfile.measured.displayCutout.right===37`, "오른쪽 가로 메뉴와 응답 · 비대칭 프로필 일치");
   await check(`document.querySelector('#ua .cam').getBoundingClientRect().left>${cameraLeft}`, "반대 가로는 카메라도 반대편");
-  await check(`(b=>b.dataset.orientation==='landscape-right' && b.dataset.tip==='Landscape right — change orientation' && getComputedStyle(b.querySelector('.turn')).rotate==='90deg')(document.querySelector('#dcRot'))`, "가로 오른쪽은 돌리기 그림이 반대로 눕는다");
+  const orientTip = async o => t("posture.orientation.tip", { orientation: await t(`posture.${o}`) });
+  await check(`(b=>b.dataset.orientation==='landscape-right' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-right"))} && getComputedStyle(b.querySelector('.turn')).rotate==='90deg')(document.querySelector('#dcRot'))`, "가로 오른쪽은 돌리기 그림이 반대로 눕는다");
   await evaluate(`document.querySelector('#dcRot').focus()`);
   await key('ArrowDown'); await key('Home');
   await check(`document.activeElement.dataset.orientation==='portrait'`, "방향 메뉴의 방향키와 Home");
@@ -379,9 +388,9 @@ try {
   await pick("ip17pm", "device==='ip17pm'");
   await check(`document.querySelector('#rlW').value==='440' && document.querySelector('#rlH').value==='956' && document.querySelector('#pnPick [data-sel="ip17pm"]').dataset.tip==='iPhone 17 Pro Max · 440×956'`, "새 기기도 패널에서 골라 스펙 크기로 그린다");
   await pick("tablet", "device==='tablet'");
-  await check(`(b=>b.dataset.orientation==='landscape-left' && b.dataset.tip==='Landscape left — change orientation' && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('.turn')).rotate==='-90deg' && getComputedStyle(b.querySelector('.tb-chev')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlW').value==='1280'`, "원래 가로인 태블릿은 돌리기 그림이 가로 왼쪽으로 눕고 이름은 툴팁 · aria-label");
+  await check(`(b=>b.dataset.orientation==='landscape-left' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-left"))} && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('.turn')).rotate==='-90deg' && getComputedStyle(b.querySelector('.tb-chev')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlW').value==='1280'`, "원래 가로인 태블릿은 돌리기 그림이 가로 왼쪽으로 눕고 이름은 툴팁 · aria-label");
   await orient('portrait');
-  await check(`(b=>b.dataset.orientation==='portrait' && b.dataset.tip==='Portrait — change orientation' && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('.turn')).rotate==='none' && getComputedStyle(b.querySelector('.tb-chev')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlH').value==='1280'`, "세운 태블릿은 돌리기 그림이 서고 이름이 세로");
+  await check(`(b=>b.dataset.orientation==='portrait' && b.dataset.tip===${JSON.stringify(await orientTip("portrait"))} && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('.turn')).rotate==='none' && getComputedStyle(b.querySelector('.tb-chev')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlH').value==='1280'`, "세운 태블릿은 돌리기 그림이 서고 이름이 세로");
   await post("/viewer/resize", { size: "673x841" }); await until(`__store.st.focus.size?.key==='673x841'`); await settledRuler();
   await click("#zoomInBtn"); await pause(300);
   await check(`document.querySelector('#stage').getBoundingClientRect().width > document.querySelector('#stage').offsetWidth`, "그림과 몸체 함께 확대");
@@ -438,7 +447,6 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
-  // 데몬은 크기 요청을 병렬로 처리해 끝난 순서대로 넣는다 — 연타가 겹쳐 나가면 늦게 끝난 앞 요청에 멈춘다(부하 평균 8~13에서 7회 중 2회)
   await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','fold8','ultra','s26'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
   await untilOperable(until, `__store.st.focus.size?.key==='s26' && document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`);

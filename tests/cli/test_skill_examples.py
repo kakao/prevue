@@ -11,6 +11,8 @@ import re
 import time
 import unittest
 
+from cli_source import drawn_call
+from clients.sdk.commands import addressed
 from test_plan import P, Case   # bin 을 경로에 넣는 것은 test_plan 이다
 
 SKILLS = os.path.join(os.path.dirname(__file__), "..", "..", "skills-src")
@@ -35,7 +37,7 @@ class SkillExamples(Case):
         f = r.src(":feature:foryou:impl", file_name)
         r.built(":feature:foryou:impl", "demoDebug", time.time())
         r.apk(":app", "demoDebug")
-        out, rc = P.doctor(*r.plan(":feature:foryou:impl", f), False, "", f, "", False, "", False, {"HOME": self.tmp.name})
+        out, rc = P.doctor(*r.plan(":feature:foryou:impl", f), False, "", f, "", False, "", {"HOME": self.tmp.name})
         return out, f
 
     def test_예시가_있다(self):
@@ -47,16 +49,18 @@ class SkillExamples(Case):
                 self.assertIn("missing", ex, "doctor 응답이 아닌 예시다 — 이 테스트에 그 응답을 만드는 상황을 더한다")
                 named = ex["nextCall"]["arguments"]["file"] if "nextCall" in ex else ex["next"].split()[2]
                 out, f = self.doctor_response(os.path.basename(named))
-                self.assertLessEqual(set(ex), set(out), "CLI 가 내지 않는 키: %s" % sorted(set(ex) - set(out)))
-                for k in ("ok", "missing", "variantChosenBy", "toolchain", "daemon", "classpath", "resourcesFrom", "ask"):
+                shown = set(out) | {key[:-len("Call")] for key in out if key.endswith("Call")}
+                self.assertLessEqual(set(ex), shown, "CLI 가 내지 않는 키: %s" % sorted(set(ex) - shown))
+                for k in ("ok", "missing", "variantChosenBy", "toolchain", "server", "classpath", "resourcesFrom", "ask"):
                     if k in ex:
                         self.assertEqual(ex[k], out[k], k)
                 # 경로는 예시가 줄여 적는다 — 명령과 인자의 모양만 견준다
                 if "next" in ex:
-                    self.assertEqual(re.sub(r"\S*/", "", ex["next"]), re.sub(r"\S*/", "", out["next"]))
+                    self.assertEqual(re.sub(r"\S*/", "", ex["next"]), re.sub(r"\S*/", "", drawn_call(out)))
                 if "nextCall" in ex:
                     short = lambda slot: dict(slot, arguments={k: os.path.basename(v) if k == "file" else v
                                                               for k, v in slot["arguments"].items()})
+                    addressed(out["nextCall"], out["repo"], "")
                     self.assertEqual(short(ex["nextCall"]), short(out["nextCall"]))
 
 

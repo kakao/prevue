@@ -1,4 +1,4 @@
-// src/runtime/motion.ts
+// src/clients/viewer/src/runtime/motion.ts
 var e = matchMedia("(prefers-reduced-motion: reduce)"), t = (e) => getComputedStyle(document.documentElement).getPropertyValue(e).trim(), n = (e) => {
 	let n = /^([\d.]+)(ms|s)$/.exec(t(e));
 	return n ? parseFloat(n[1]) * (n[2] === "s" ? 1e3 : 1) : 0;

@@ -7,7 +7,7 @@ import { attachStore, mouseInput, recordTouchPosts } from './interaction.mjs';
 import { serveViewer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const contract = join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.focus.json');
+const contract = join(root, 'src/server/app/src/test/contract/viewer.state.focus.json');
 const { example } = JSON.parse(await readFile(contract, 'utf8'));
 const image = await readFile(new URL('./img/PearlListPreview.jpg', import.meta.url));
 for (const group of example.board.groups) {
@@ -30,7 +30,7 @@ const push = (screen, focus) => {
 };
 const sendState = stream => stream.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
 const json = (response, value) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
-const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'plugin/viewer'), async (path, request, response) => {
+const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(root, 'build/plugin/viewer'), async (path, request, response) => {
   switch (path) {
     case '/events':
       if (!online) { response.writeHead(204).end(); break; }
@@ -208,7 +208,7 @@ try {
   assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
   assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
   assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
-  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 데몬 연결 종료');
+  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 서버 연결 종료');
 } finally {
   try { await browser?.close(); }
   finally { await server.close(); }

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { openFile, requireDaemon, toBoard } from "./daemon.mjs";
+import { openFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/grow.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 const CLICKS = 6;
 let browser, checked = 0;
 try {

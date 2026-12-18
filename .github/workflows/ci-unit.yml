@@ -36,34 +36,35 @@ jobs:
           python-version: "3.9"
 
       - name: Check the CLI contract
-        working-directory: plugin
         run: |
           set -eu
-          command -v bash >/dev/null || { echo "::warning::no bash, skipping the CLI contract check"; exit 0; }
           # Skills branch on these exit codes (FR-13).
-          set +e; ./bin/prevue >/dev/null 2>&1; RC=$?; set -e
+          set +e; ./src/clients/cli/bin/prevue >/dev/null 2>&1; RC=$?; set -e
           test "$RC" = "2" || { echo "::error::prevue usage exit code is $RC, not 2"; exit 1; }
-          set +e; OUT="$(./bin/prevue status 2>&1)"; RC=$?; set -e
-          test "$RC" = "3" || { echo "::error::status without a daemon exited $RC, not 3"; exit 1; }
+          set +e; OUT="$(./src/clients/cli/bin/prevue status 2>&1)"; RC=$?; set -e
+          test "$RC" = "3" || { echo "::error::status without a server exited $RC, not 3"; exit 1; }
           # 3 also comes out when python3 is missing.
-          case "$OUT" in *'"python3"'*) echo "::error::status ended with 3 at the python3 check, not at the daemon: $OUT"; exit 1;; esac
-
-      - name: CLI verdict unit tests
-        run: python3 -m unittest discover -s tests/cli
+          case "$OUT" in *'"python3"'*) echo "::error::status ended with 3 at the python3 check, not at the server: $OUT"; exit 1;; esac
 
       - name: Set up Node for viewer development
         uses: actions/setup-node@v4
         with:
-          node-version-file: viewer-src/.node-version
+          node-version-file: src/clients/viewer/.node-version
           cache: npm
-          cache-dependency-path: viewer-src/package-lock.json
+          cache-dependency-path: src/clients/viewer/package-lock.json
 
       - name: Install viewer development dependencies
-        working-directory: viewer-src
+        working-directory: src/clients/viewer
         run: npm ci --no-audit --no-fund
 
+      - name: Bake the viewer
+        run: sh tools/gen-viewer.sh
+
+      - name: CLI verdict unit tests
+        run: python3 -m unittest discover -s tests/cli
+
       - name: Viewer unit tests
-        working-directory: viewer-src
+        working-directory: src/clients/viewer
         run: npm test
 
       - name: Set up the JDK
@@ -80,11 +81,11 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-unit-${{ runner.os }}-${{ hashFiles('plugin/daemon/**/*.gradle.kts', 'plugin/daemon/**/libs.versions.toml', 'plugin/daemon/**/gradle-wrapper.properties') }}
+          key: gradle-unit-${{ runner.os }}-${{ hashFiles('src/server/**/*.gradle.kts', 'src/server/**/libs.versions.toml', 'src/server/**/gradle-wrapper.properties') }}
           restore-keys: gradle-unit-${{ runner.os }}-
 
-      - name: Daemon unit tests
-        working-directory: plugin/daemon
+      - name: Server unit tests
+        working-directory: src/server
         run: sh ../../tools/ci-retry.sh ./gradlew test --no-daemon
 
       # Only on success: a half-filled cache would stay under this key until the build files change.

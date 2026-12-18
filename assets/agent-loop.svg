@@ -82,7 +82,7 @@
   <rect class="card" x="491.4" y="257.0" width="230" height="76" rx="12"/>
   <svg x="505.4" y="277.0" width="36" height="36" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="54" fill="#0E1B2A"/><polygon points="120,60 172,90 120,120 68,90" fill="#CFE3FF"/><polygon points="172,90 172,150 120,180 120,120" fill="#CFE3FF" opacity=".62"/><polygon points="68,90 120,120 120,180 68,150" fill="#CFE3FF" opacity=".34"/><path d="M34 56V34H56M34 184V206H56M206 56V34H184M206 184V206H184" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <text class="t" x="553.4" y="290.0">Prevue</text>
-  <text class="s" x="553.4" y="311.0">daemon · viewer</text>
+  <text class="s" x="553.4" y="311.0">server · viewer</text>
   <rect class="card" x="238.6" y="257.0" width="230" height="76" rx="12"/>
   <rect class="tile" x="252.6" y="277.0" width="36" height="36" rx="9"/>
   <svg x="260.6" y="285.0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

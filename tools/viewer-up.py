@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""뷰어 검사용 fixtures/pearl 데몬을 이 체크아웃으로 띄우고 뷰어 URL 한 줄을 stdout 에 낸다.
+"""뷰어 검사용 fixtures/pearl 서버를 이 체크아웃으로 띄우고 뷰어 URL 한 줄을 stdout 에 낸다.
 
 이미 준비된 단계는 건너뛰어, 다시 부르면 warmup 없이 같은 URL 을 준다.
-픽스처 소스가 데몬보다 새로우면(브랜치 병합) 그 데몬만 내리고 다시 띄운다 — viewer-check 가 그 데몬을 쥐고 있으면 멈춘다. 진행은 stderr 로 낸다.
+픽스처 소스가 서버보다 새로우면(브랜치 병합) 그 서버만 내리고 다시 띄운다 — viewer-check 가 그 서버를 쥐고 있으면 멈춘다. 진행은 stderr 로 낸다.
 종료 0 URL 을 냈다 · 1 준비하지 못했다(그 응답을 stderr 에 싣는다).
 툴체인이 없으면 내려받지 않고 멈춘다 — prevue setup 은 내려받기라 사람의 승인이 든다.
 """
@@ -13,7 +13,7 @@ import sys
 from urllib.parse import urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVUE = os.path.join(ROOT, "plugin/bin/prevue")
+PREVUE = os.path.join(ROOT, "src/clients/cli/bin/prevue")
 FIXTURE = os.path.join(ROOT, "fixtures/pearl")
 BOARD = os.path.join(FIXTURE, "feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/AdaptivePreviews.kt")
 LOCKS = os.path.join(ROOT, ".cache/viewer-check")
@@ -68,17 +68,17 @@ def newest_source(fixture):
     return newest
 
 
-def daemon_started(port, home=None):
+def server_started(port, home=None):
     home = home or os.environ.get("PREVUE_HOME") or os.path.expanduser("~/.prevue")
     try:
-        return os.stat(os.path.join(home, "daemons", f"daemon-{port}.pid")).st_mtime
+        return os.stat(os.path.join(home, "servers", f"server-{port}.pid")).st_mtime
     except FileNotFoundError:
         return None
 
 
 def lock_holder(port, locks=LOCKS):
     try:
-        with open(os.path.join(locks, f"daemon-{port}.lock")) as f:
+        with open(os.path.join(locks, f"server-{port}.lock")) as f:
             pid = int(f.read().strip())
     except (FileNotFoundError, ValueError):
         return None
@@ -92,7 +92,7 @@ def lock_holder(port, locks=LOCKS):
 
 
 def is_stale(port, fixture=FIXTURE, home=None):
-    started = daemon_started(port, home)
+    started = server_started(port, home)
     return started is not None and newest_source(fixture) > started
 
 
@@ -113,14 +113,14 @@ def main():
         if is_stale(port):
             holder = lock_holder(port)
             if holder:
-                fail(f"픽스처 소스가 데몬({port})보다 새롭지만 viewer-check(pid {holder})가 그 데몬을 쓰고 있어 다시 띄우지 않는다 — 끝난 뒤 다시 부른다")
-            say(f"픽스처 소스가 데몬({port})보다 새롭다 — 내리고 다시 띄운다")
-            rc, _, tout = prevue("stop", BOARD)
+                fail(f"픽스처 소스가 서버({port})보다 새롭지만 viewer-check(pid {holder})가 그 서버를 쓰고 있어 다시 띄우지 않는다 — 끝난 뒤 다시 부른다")
+            say(f"픽스처 소스가 서버({port})보다 새롭다 — 내리고 다시 띄운다")
+            rc, _, tout = prevue("stop", "--project", FIXTURE)
             if rc != 0:
                 fail("stop 이 실패했다", tout)
             answer, out = doctor()
-    if answer["missing"] == ["daemon"]:
-        say("데몬이 없다 — start --no-watch --no-open")
+    if answer["missing"] == ["server"]:
+        say("서버가 없다 — start --no-watch --no-open")
         rc, _, sout = prevue(*start_args(answer))
         if rc != 0:
             fail("start 가 실패했다", sout)

@@ -2,8 +2,6 @@
 """agy 스킬 평가(NFR-15 · D-55) — 공통 케이스와 가짜 prevue 를 agy -p 로 돌린다. 손으로 돌린다: python3 tools/skill-eval-agy.py [--case 이름] [--runs N]"""
 
 import argparse
-import concurrent.futures as cf
-import glob
 import json
 import os
 import re
@@ -14,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, ROOT, case_names, grade, judge_prompt, fixtures, load_case, mcp_event, runs_in, summary
+from skill_eval_common import CASES, JUDGE_SCHEMA, ROOT, bake_eval_client, case_names, cause, exit_code, fixtures, grade, guarded, judge_prompt, judge_run, judged, load_case, mcp_event, regrade, run_all, runs_in, summary, verdict
 
 # agy 에만 있는 길(샌드박스 밖 실행)의 케이스. 공통 케이스는 샌드박스 권한이 이미 있다고 보고 돈다.
 AGY_CASES = os.path.join(ROOT, "tests", "evals", "agy-cases")
@@ -37,17 +35,9 @@ def assemble(src=ROOT, mcp=True):
     os.makedirs(os.path.join(PLUGIN, "fixtures"))
     manifest = os.path.join(PLUGIN, ".antigravity-plugin", "plugin.json")
     shutil.copy(os.path.join(product, ".antigravity-plugin", "plugin.json"), manifest)
-    with open(manifest) as f:
-        for skills in json.load(f)["skills"]:
-            shutil.copytree(os.path.join(product, skills), os.path.join(PLUGIN, os.path.normpath(skills)))
-    shutil.copytree(os.path.join(product, "cli", "help"), os.path.join(PLUGIN, "cli", "help"))
-    for name in glob.glob(os.path.join(product, "cli", "*.py")):
-        shutil.copy(name, os.path.join(PLUGIN, "cli", os.path.basename(name)))
+    bake_eval_client(src, PLUGIN, manifest)
     if mcp:
         shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
-        shutil.copy(os.path.join(product, "bin", "prevue-mcp"), os.path.join(PLUGIN, "bin", "prevue-mcp"))
-    shutil.copy(os.path.join(ROOT, "tests", "evals", "prevue"), os.path.join(PLUGIN, "bin", "prevue"))
-    os.chmod(os.path.join(PLUGIN, "bin", "prevue"), 0o755)
     fixtures(os.path.join(PLUGIN, "fixtures"))
 
 
@@ -87,7 +77,7 @@ def agy_cmd(prompt, timeout, args, allow=()):
     return cmd
 
 
-def run_one(case, i, args):
+def run_one(case, i, args, tag):
     rdir = os.path.join(OUT, "runs", case["name"])
     os.makedirs(rdir, exist_ok=True)
     ws = tempfile.mkdtemp(prefix="prevue-eval-%s-" % case["name"])
@@ -105,6 +95,7 @@ def run_one(case, i, args):
         if os.path.dirname(case["dir"]) == CASES:
             env["EVAL_PREVUE_PERMITTED"] = "1"
         t0 = time.time()
+        expired_after = None
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
             p = subprocess.run(agy_cmd(case["prompt"], timeout, args, allowed(case, args.mcp == "on")), cwd=ws, env=env, capture_output=True, text=True,
@@ -112,26 +103,24 @@ def run_one(case, i, args):
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-            stderr, rc = "TIMEOUT", -1
+            stderr, rc, expired_after = "TIMEOUT", -1, timeout
         secs = time.time() - t0
-        with open(os.path.join(rdir, "%d.jsonl" % i), "w") as f:
+        with open(os.path.join(rdir, tag + ".jsonl"), "w") as f:
             f.write(stdout)
-        with open(os.path.join(rdir, "%d.stderr" % i), "w") as f:
+        with open(os.path.join(rdir, tag + ".stderr"), "w") as f:
             f.write(stderr)
         if os.path.exists(env["EVAL_PREVUE_LOG"]):
-            shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, "%d.prevue.log" % i))
+            shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, tag + ".prevue.log"))
         trace = parse(stdout)
         try:
             with open(env["EVAL_PREVUE_LOG"], encoding="utf-8") as f:
                 trace["prevue_log"] = f.read()
         except OSError:
             trace["prevue_log"] = ""
-        if not trace["events"] and rc != 0:   # agy 가 뜨지도 못했다 — 채점 실패가 아니라 하네스 오류다
-            raise RuntimeError("agy 실패(rc=%s): %s" % (rc, (stderr.strip().splitlines() or stdout.strip().splitlines() or ["?"])[0][:200]))
+        require_finished(trace, rc, stderr, expired_after)
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
         results = [grade(g, trace, lambda g, t: judge(g, t, args)) for g in case["graders"]]
-        return {"case": case["name"], "run": i, "trace": trace, "grades": results,
-                "pass": all(r["pass"] for r in results)}
+        return verdict({"case": case["name"], "run": i, "trace": trace, "grades": results})
     finally:
         shutil.rmtree(logdir, ignore_errors=True)
         if not args.keep:
@@ -208,9 +197,20 @@ def asked(conversation, step):
     return None
 
 
+def mcp_tool_target(name):
+    if name.startswith("mcp_prevue_prevue_"):
+        tool = name[len("mcp_prevue_prevue_"):]
+        return ("prevue_prevue", tool) if tool else None
+    if name.startswith("mcp_"):
+        server, sep, tool = name[4:].rpartition("_")
+        if sep and server and tool:
+            return server, tool
+    return None
+
+
 # -p 에는 답할 사람이 없어 질문 도구가 빈 답으로 돌아오고 에이전트는 거절로 읽고 이어 간다 — 질문에서 끊어 Codex 평가처럼 답 없이 끝난 트레이스로 둔다.
 def parse(jsonl):
-    events, usage, last, errors, conversation, stopped = [], {}, "", [], "", False
+    events, usage, last, errors, conversation, stopped, status, error = [], {}, "", [], "", False, "", ""
     for line in jsonl.splitlines():
         try:
             e = json.loads(line)
@@ -225,7 +225,8 @@ def parse(jsonl):
                 last = r.get("response") or ""
             u = r.get("usage") or {}
             usage = {"input_tokens": u.get("input_tokens", 0), "output_tokens": u.get("output_tokens", 0)}
-            if r.get("status") != "SUCCESS":
+            status, error = r.get("status") or "", str(r.get("error") or "")[:200]
+            if status != "SUCCESS":
                 errors.append(json.dumps(r, ensure_ascii=False)[:300])
             continue
         su = e.get("step_update") or {}
@@ -252,6 +253,10 @@ def parse(jsonl):
                            "output": o.group(1) if o else out})
         elif name == "call_mcp_tool":
             events.append(mcp_event(params.get("ServerName", ""), params.get("ToolName", ""), params.get("Arguments"), out))
+        elif name.startswith("mcp_"):
+            target = mcp_tool_target(name)
+            if target:
+                events.append(mcp_event(target[0], target[1], params, out))
         elif name in ("read_file", "view_file"):
             path = params.get("Path") or params.get("AbsolutePath") or ""
             for s in SKILL_READ.findall(path):
@@ -260,28 +265,39 @@ def parse(jsonl):
             events.append({"tool": "Edit", "input": json.dumps(params, ensure_ascii=False)})
     if last and not (events and events[-1]["tool"] == "message" and events[-1]["input"] == last):
         events.append({"tool": "message", "input": last})
-    return {"events": events, "last_message": last, "usage": usage, "errors": errors}
+    return {"events": events, "last_message": last, "usage": usage, "errors": errors,
+            "asked": stopped, "status": status, "error": error}
 
 
 # ── 채점 ─────────────────────────────────────────────────────────────────────
 
+def require_finished(trace, rc, stderr, expired_after):
+    if trace["asked"]:
+        return
+    if expired_after:
+        raise RuntimeError("시간 초과(%d초)" % expired_after)
+    if trace["status"] != "SUCCESS":
+        raise RuntimeError("턴이 끝나지 않았다(rc=%s): %s" % (rc, trace["error"].split("\n")[0] or cause(stderr)))
+
+
 def judge(g, trace, args):
     """llm 채점기. agy 에게 트레이스를 주고 PASS/FAIL 을 받는다 — 빈 디렉터리에서 슬래시 명령 · 스킬 없이 한 번."""
-    schema = json.dumps({"type": "object", "additionalProperties": False, "required": ["pass", "reason"],
-                         "properties": {"pass": {"type": "boolean"}, "reason": {"type": "string"}}})
-    d = tempfile.mkdtemp(prefix="prevue-eval-judge-")
-    try:
-        cmd = [AGY, "-p", judge_prompt(g, trace), "--output-format", "json", "--json-schema", schema,
-               "--disable-slash-commands", "--print-timeout", "180s"]
-        if args.model:
-            cmd += ["--model", args.model]
-        p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=240)
-        v = json.loads(p.stdout)["structured_output"]
-        return {"grader": g["name"], "pass": bool(v.get("pass")), "why": v.get("reason", "")[:200]}
-    except Exception as e:  # 판정이 실패하면 실패로 센다 — 통과로 넘기지 않는다
-        return {"grader": g["name"], "pass": False, "why": "판정 실패: %s" % e}
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
+    cmd = [AGY, "-p", judge_prompt(g, trace), "--output-format", "json", "--json-schema", json.dumps(JUDGE_SCHEMA),
+           "--disable-slash-commands", "--print-timeout", "180s"]
+    if args.model:
+        cmd += ["--model", args.model]
+
+    def ask():
+        d = tempfile.mkdtemp(prefix="prevue-eval-judge-")
+        try:
+            answer = json.loads(judge_run(cmd, 240, cwd=d).stdout)
+            if "structured_output" not in answer:
+                raise RuntimeError("structured_output 이 없다: %s" % str(answer.get("error") or answer.get("status"))[:200])
+            return answer["structured_output"]
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    return judged(g, ask)
 
 
 # ── 보고 ─────────────────────────────────────────────────────────────────────
@@ -302,16 +318,9 @@ def main(argv):
     args = ap.parse_args(argv)
     if args.regrade:
         with open(args.regrade) as f:
-            results = json.load(f)
-        cases = {}
-        for r in results:
-            c = cases.setdefault(r["case"], load_case(r["case"], CASE_DIRS))
-            old = {g["grader"]: g for g in r["grades"]}
-            r["grades"] = [old.get(g["name"], {"grader": g["name"], "pass": False, "why": "llm — 다시 돌려야 한다"})
-                           if g.get("type") == "llm" else grade(g, r["trace"], None) for g in c["graders"]]
-            r["pass"] = all(g["pass"] for g in r["grades"])
+            results = regrade(json.load(f), CASE_DIRS, lambda g: g.get("type") == "llm")
         summary(results)
-        return 0 if all(r["pass"] for r in results) else 1
+        return exit_code(results)
     shadow = shadowing_plugin(installed_plugins())
     if shadow:
         raise SystemExit("전역 prevue 플러그인(%s)이 평가를 가린다 — MCP 서버를 실었으면 가짜 CLI 대신 진짜 CLI 를 부르고, 꺼져 있으면 같은 이름의 평가 플러그인까지 꺼진다. "
@@ -323,27 +332,12 @@ def main(argv):
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
     assemble(os.path.abspath(args.skills_from), args.mcp == "on")
-    jobs = [(c, i) for c in cases for i in range(1, args.runs + 1)]
-    results = []
-    with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        futs = {ex.submit(run_one, c, i, args): (c["name"], i) for c, i in jobs}
-        for fu in cf.as_completed(futs):
-            name, i = futs[fu]
-            try:
-                r = fu.result()
-            except Exception as e:
-                r = {"case": name, "run": i, "pass": False, "grades": [{"grader": "harness", "pass": False, "why": str(e)}],
-                     "trace": {"events": [], "seconds": 0, "usage": {}, "last_message": "", "errors": [str(e)]}}
-            results.append(r)
-            print("%s #%d %s %.0fs %s" % (name, i, "PASS" if r["pass"] else "FAIL", r["trace"]["seconds"],
-                                         " ".join("%s=%s" % (g["grader"], "ok" if g["pass"] else "X") for g in r["grades"])),
-                  flush=True)
-    results.sort(key=lambda r: (r["case"], r["run"]))
+    results = run_all(run_one, cases, args)
     with open(os.path.join(OUT, "report.json"), "w") as f:
         json.dump(results, f, ensure_ascii=False, indent=1)
     summary(results)
-    return 0 if all(r["pass"] for r in results) else 1
+    return exit_code(results)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(guarded(main, sys.argv[1:]))

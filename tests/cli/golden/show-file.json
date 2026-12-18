@@ -14,14 +14,14 @@
         "name": "Card0",
         "ok": true,
         "image": "<repo>/out/Card0-0.png",
-        "changed": false
+        "changed": true
       },
       {
         "index": 1,
         "name": "Card1",
         "ok": true,
         "image": "<repo>/out/Card1-0.png",
-        "changed": false
+        "changed": true
       }
     ]
   }

@@ -1,0 +1,4 @@
+import { serverText, phrase } from '../runtime/strings';
+import { mountScene, type SceneRequest } from './scene';
+
+export const createScene = (initial: SceneRequest) => mountScene({ phrase, serverText }, initial);

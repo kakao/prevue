@@ -1,0 +1,15 @@
+{
+  "status": 400,
+  "schema": {
+    "error": "string",
+    "exitCode": "number",
+    "ok": "boolean",
+    "outcome": "string"
+  },
+  "example": {
+    "ok": false,
+    "outcome": "Failed",
+    "exitCode": 1,
+    "error": "No such file: /없는/파일"
+  }
+}

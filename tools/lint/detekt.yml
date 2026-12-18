@@ -27,15 +27,14 @@ prevue:
     active: true
     includes: ['**/src/main/**']
     excludes: [
-      # 데몬 입구 한 곳에서만 PrevueDispatchers를 만든다
-      '**/prevue/daemon/PrevueDaemon.kt',
+      '**/prevue/server/lifecycle/PrevueServer.kt',
     ]
   ThreadDevice:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
     excludes: [
       # 종료 훅과 감시견 — JVM은 종료 훅에 Thread만 받고, 감시견은 코루틴이 멈춰도 돌아야 한다
-      '**/prevue/daemon/PrevueDaemon.kt',
+      '**/prevue/server/lifecycle/PrevueServer.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
       '**/prevue/infrastructure/render/LazyListReflection.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
@@ -48,6 +47,8 @@ prevue:
       '**/prevue/infrastructure/render/SessionDisposal.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
       '**/prevue/infrastructure/render/LayoutlibSession.kt',
+      # 렌더러 API — layoutlib이 세션 큐를 그 큐 자신의 모니터로 잠근다
+      '**/prevue/infrastructure/render/PendingWork.kt',
       # 렌더러 API — layoutlib의 RenderService가 CompletableFuture를 돌려준다
       '**/prevue/infrastructure/render/RendererLease.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
@@ -56,7 +57,7 @@ prevue:
 
 prevue-naming:
   active: true
-  includes: ['**/src/main/**', '**/src/bridge/**', '**/src/test/**', '**/src/integrationTest/**']
+  includes: ['**/src/main/**', '**/src/bridge/**', '**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
   MeaninglessName:
     active: true
     forbiddenNames: [data, info, tmp, temp, obj, stuff, thing, foo, bar, baz, cnt, idx, num, ctx, mgr, buf, ret, res, str, arr, lst]
@@ -97,6 +98,8 @@ style:
     active: true
   UnusedParameter:
     active: true
+  UnusedImport:
+    active: true
   # 층 규칙(D-148 · D-150) — 모듈 방향은 Gradle 이 막고, 같은 모듈 안의 방향과 JDK 사용을 여기서 막는다.
   # 규칙 하나를 경로마다 따로 건다(`이름/갈래`, lint.py 가 layer/<갈래>로 묶는다). 폴더 사이는 허용 목록으로 쓴다 —
   # 모두 막고(forbiddenImports) 아는 것만 연다(allowedImports). 새 폴더는 열기 전까지 막힌다.
@@ -108,71 +111,12 @@ style:
     active: true
     includes: ['**/prevue/application/**']
     forbiddenImports:
-      - { value: 'java.awt.*', reason: &awt ':application 은 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다(D-139)' }
+      - { value: 'java.awt.*', reason: &awt ':core는 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다(D-139)' }
       - { value: 'javax.*', reason: *awt }
-      - { value: 'java.nio.file.*', reason: &nio ':application 은 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
+      - { value: 'java.io.*', reason: ':core는 JDK 파일 입출력을 모른다 — 파일 역할별 값과 포트로' }
+      - { value: 'java.nio.file.*', reason: &nio ':core는 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
       - { value: 'kotlin.io.path.*', reason: *nio }
-  # File 을 경로 값으로 드는 것(생성자 · path · canonicalPath)은 된다 — 만지는 호출만 막는다.
-  # kotlin.io 확장은 File 받는 쪽의 서명으로 건다 — 이름만 쓰면 Reader · InputStream · ByteArray 의 같은 이름까지 막는다.
-  # 함수 인자를 받는 넷(forEachLine · useLines · forEachBlock · copyRecursively)만 이름으로 건다 — Reader 의 같은 이름도 막힌다.
-  ForbiddenMethodCall/application:
-    active: true
-    includes: ['**/prevue/application/**']
-    methods:
-      - { value: 'java.io.File.exists', reason: &fs ':application 은 파일 시스템을 만지지 않는다 — 포트로(D-139)' }
-      - { value: 'java.io.File.isFile', reason: *fs }
-      - { value: 'java.io.File.isDirectory', reason: *fs }
-      - { value: 'java.io.File.isHidden', reason: *fs }
-      - { value: 'java.io.File.canRead', reason: *fs }
-      - { value: 'java.io.File.canWrite', reason: *fs }
-      - { value: 'java.io.File.canExecute', reason: *fs }
-      - { value: 'java.io.File.setReadable', reason: *fs }
-      - { value: 'java.io.File.setWritable', reason: *fs }
-      - { value: 'java.io.File.setExecutable', reason: *fs }
-      - { value: 'java.io.File.setReadOnly', reason: *fs }
-      - { value: 'java.io.File.delete', reason: *fs }
-      - { value: 'java.io.File.deleteOnExit', reason: *fs }
-      - { value: 'java.io.File.list', reason: *fs }
-      - { value: 'java.io.File.listFiles', reason: *fs }
-      - { value: 'java.io.File.lastModified', reason: *fs }
-      - { value: 'java.io.File.setLastModified', reason: *fs }
-      - { value: 'java.io.File.length', reason: *fs }
-      - { value: 'java.io.File.mkdir', reason: *fs }
-      - { value: 'java.io.File.mkdirs', reason: *fs }
-      - { value: 'java.io.File.createNewFile', reason: *fs }
-      - { value: 'java.io.File.createTempFile', reason: *fs }
-      - { value: 'java.io.File.renameTo', reason: *fs }
-      - { value: 'java.io.File.toPath', reason: *fs }
-      - { value: 'kotlin.io.readText(java.io.File, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.readLines(java.io.File, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.readBytes(java.io.File)', reason: *fs }
-      - { value: 'kotlin.io.writeText(java.io.File, kotlin.String, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.writeBytes(java.io.File, kotlin.ByteArray)', reason: *fs }
-      - { value: 'kotlin.io.appendText(java.io.File, kotlin.String, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.appendBytes(java.io.File, kotlin.ByteArray)', reason: *fs }
-      - { value: 'kotlin.io.deleteRecursively(java.io.File)', reason: *fs }
-      - { value: 'kotlin.io.walk(java.io.File, kotlin.io.FileWalkDirection)', reason: *fs }
-      - { value: 'kotlin.io.walkTopDown(java.io.File)', reason: *fs }
-      - { value: 'kotlin.io.walkBottomUp(java.io.File)', reason: *fs }
-      - { value: 'kotlin.io.copyTo(java.io.File, java.io.File, kotlin.Boolean, kotlin.Int)', reason: *fs }
-      - { value: 'kotlin.io.bufferedReader(java.io.File, java.nio.charset.Charset, kotlin.Int)', reason: *fs }
-      - { value: 'kotlin.io.bufferedWriter(java.io.File, java.nio.charset.Charset, kotlin.Int)', reason: *fs }
-      - { value: 'kotlin.io.printWriter(java.io.File, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.inputStream(java.io.File)', reason: *fs }
-      - { value: 'kotlin.io.outputStream(java.io.File)', reason: *fs }
-      - { value: 'kotlin.io.reader(java.io.File, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.writer(java.io.File, java.nio.charset.Charset)', reason: *fs }
-      - { value: 'kotlin.io.forEachLine', reason: *fs }
-      - { value: 'kotlin.io.useLines', reason: *fs }
-      - { value: 'kotlin.io.forEachBlock', reason: *fs }
-      - { value: 'kotlin.io.copyRecursively', reason: *fs }
-      - { value: 'java.io.FileInputStream.<init>', reason: *fs }
-      - { value: 'java.io.FileOutputStream.<init>', reason: *fs }
-      - { value: 'java.io.FileReader.<init>', reason: *fs }
-      - { value: 'java.io.FileWriter.<init>', reason: *fs }
-      - { value: 'java.io.RandomAccessFile.<init>', reason: *fs }
-  # :application 안쪽 순서 — 값(model)과 포트(port)는 규칙(rule) · 하는 일(service)을 모르고, 규칙은 하는 일을 모른다.
-  # model ↔ port 는 서로 안다 — 포트 위로 오가는 값(FailureKind · CompileResult · RenderOutput · LiveSession)을 model 이 싣는다.
+  # :core 안쪽 순서 — 값(model)과 포트(port)는 규칙(rule) · 하는 일(service)을 모르고, 규칙은 하는 일을 모른다.
   ForbiddenImport/domain:
     active: true
     includes: ['**/prevue/application/domain/model/**', '**/prevue/application/port/**']
@@ -191,13 +135,11 @@ style:
     forbiddenImports:
       - { value: 'prevue.application.*', reason: 'lang 은 어느 층이나 쓰는 언어 보조라 다른 층을 모른다(D-211)' }
     allowedImports: ['prevue.application.lang.*']
-  # controller 는 서비스를 부르고 코덱 json 만 함께 쓴다 — 기술 폴더 · 조립을 모른다.
   ForbiddenImport/controller:
     active: true
     includes: ['**/prevue/infrastructure/controller/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.*', reason: 'controller 는 기술 폴더 · 조립을 모른다 — 서비스를 부르고 json 만 함께 쓴다(D-148)' }
-    allowedImports: ['prevue.infrastructure.controller.*', 'prevue.infrastructure.json.*']
+      - { value: 'prevue.infrastructure.bindings.*', reason: '입구는 입구 조립을 모른다' }
   # 입구끼리는 http 만 함께 쓴다 — 입구마다 따로 건다(제 입구 안의 중첩 타입 import 가 있다 — BrowserPresenter.PointResult).
   ForbiddenImport/http:
     active: true
@@ -227,9 +169,8 @@ style:
   ForbiddenImport/technology:
     active: true
     includes: ['**/prevue/infrastructure/**']
-    excludes: ['**/prevue/infrastructure/controller/**', '**/prevue/infrastructure/bindings/**']
+    excludes: ['**/prevue/infrastructure/controller/**', '**/prevue/infrastructure/bindings/**', '**/prevue/infrastructure/json/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: '기술 폴더는 입구를 모른다 — 입구가 서비스를 거쳐 포트를 부른다' }
       - { value: 'prevue.infrastructure.bindings.*', reason: '기술 폴더는 조립을 모른다 — 조립이 기술을 짓는다' }
       - { value: 'prevue.application.service.*', reason: '기술 폴더는 포트를 구현한다 — 서비스를 모른다' }
   # 렌더러의 Disposable 수명(IntelliJ Disposer)은 렌더러 연결 파일 하나에만 둔다 — 세션 수명은 엔진 레인이 갖는다.
@@ -240,17 +181,12 @@ style:
     excludes: ['**/prevue/infrastructure/render/RendererLease.kt']
     forbiddenImports:
       - { value: 'com.intellij.*', reason: 'Disposable · Disposer 는 render/RendererLease 만 쓴다 — 임대(RendererLease)로 놓는다' }
-  ForbiddenImport/json:
-    active: true
-    includes: ['**/prevue/infrastructure/json/**']
-    forbiddenImports:
-      - { value: 'prevue.*', reason: '코덱 json 은 데몬의 타입을 모른다 — 누구나 함께 쓴다' }
-  # 조립(:daemon)은 :infrastructure 를 바인딩으로만 안다. 작업 공간 저장소만 조립이 직접 짓는다 — 그것을 받는 서비스 Workspace 의 인자(모듈 · 그래프)가 조립에 있어 함께 짓는다.
+  # 조립(:app)은 :api · :infra를 바인딩으로만 안다. 작업 공간 저장소만 조립이 직접 짓는다 — 그것을 받는 서비스 Workspace 의 인자(모듈 · 그래프)가 조립에 있어 함께 짓는다.
   ForbiddenImport/assembly:
     active: true
-    includes: ['**/prevue/daemon/**']
+    includes: ['**/prevue/server/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.*', reason: '조립은 :infrastructure 를 bindings 로 안다' }
+      - { value: 'prevue.infrastructure.*', reason: '조립은 :api · :infra를 bindings 로 안다' }
     allowedImports: ['prevue.infrastructure.bindings.*', 'prevue.infrastructure.store.InMemoryWorkspaceStore']
   # 시계 · sleep · runBlocking 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ · coroutine/ 으로 묶고 기준선과 개수로 견준다.
   ForbiddenMethodCall/clock:
@@ -271,15 +207,15 @@ style:
       - { value: 'kotlin.mapCatching', reason: *catching }
   ForbiddenMethodCall/test-sleep:
     active: true
-    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    includes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: '테스트가 실제 시간에 잔다 — 시계를 주입해 runTest 가상 시간으로 밀거나 fake/Await.kt 로 조건을 기다린다' }
   ForbiddenMethodCall/test-collect:
     active: true
-    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    includes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     excludes: [
       # onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백
-      '**/src/test/**/prevue/daemon/fake/Fakes.kt',
+      '**/src/test/**/prevue/server/fake/Fakes.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
       '**/src/test/**/prevue/infrastructure/watch/PollingBuildWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
@@ -293,27 +229,27 @@ style:
       - { value: 'kotlinx.coroutines.flow.launchIn', reason: *collect }
   ForbiddenMethodCall/test-delay:
     active: true
-    includes: ['**/src/test/**', '**/src/integrationTest/**']
+    includes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     excludes: [
       # 실제 시간 — 기다림 도우미의 폴링 간격
-      '**/src/test/**/prevue/daemon/fake/Await.kt',
+      '**/fake/src/main/**/prevue/server/fake/Await.kt',
       # 부정 확인 — 멈춘 서버가 진행 중인 요청을 기다리는 동안 끝나지 않음을 볼 신호가 없다
-      '**/src/test/**/prevue/infrastructure/controller/http/ServerTest.kt',
+      '**/src/test/**/prevue/infrastructure/controller/http/HttpGatewayTest.kt',
       # 실제 시간 — 라이브 루프의 틱이 입력 사이에 돈다(끌기 간격 · 누름 유지 · 휠 칸 간격)
-      '**/src/integrationTest/**/prevue/daemon/RenderIntegrationTest.kt',
+      '**/src/integrationTest/**/prevue/server/RenderIntegrationTest.kt',
       # 가상 시간 — runTest의 시계 위에서 대기 중인 명령 · 세션 닫기를 붙잡아 둔다
       '**/src/test/**/prevue/application/service/EngineTest.kt',
       # 가상 시간 — runTest의 시계 위에서 세션 닫기를 붙잡아 둔다
       '**/src/test/**/prevue/application/service/LiveLoopTest.kt',
       # 가상 시간 — 스파이가 가상 시계의 Delay를 넘기는지 본다
-      '**/src/test/**/prevue/daemon/fake/LaneSpyTest.kt',
+      '**/src/test/**/prevue/server/fake/LaneSpyTest.kt',
     ]
     methods:
       - { value: 'kotlinx.coroutines.delay', reason: '테스트의 delay — 기다림은 fake/Await.kt로 하고, 가상 시간이면 runTest 시계를 쓴다' }
   ForbiddenMethodCall/domain-blocking:
     active: true
     includes: ['**/prevue/application/**']
-    excludes: ['**/src/test/**', '**/src/integrationTest/**']
+    excludes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     methods:
       - { value: 'java.lang.Thread.sleep', reason: &domainBlocking 'application에서 스레드를 막는다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다' }
       - { value: 'java.lang.Thread.<init>', reason: *domainBlocking }
@@ -321,7 +257,7 @@ style:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
     methods:
-      - { value: 'kotlinx.coroutines.runBlocking', reason: '스레드를 막고 코루틴을 기다린다 — suspend 로 잇는다. 막는 대기는 데몬 입구(PrevueDaemon)에만 둔다(D-89)' }
+      - { value: 'kotlinx.coroutines.runBlocking', reason: '스레드를 막고 코루틴을 기다린다 — suspend 로 잇는다. 막는 대기는 서버 입구(PrevueServer)에만 둔다(D-89)' }
 
 potential-bugs:
   active: true

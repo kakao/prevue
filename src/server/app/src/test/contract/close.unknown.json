@@ -1,0 +1,13 @@
+{
+  "status": 400,
+  "schema": {
+    "error": "string",
+    "exitCode": "number",
+    "ok": "boolean"
+  },
+  "example": {
+    "ok": false,
+    "exitCode": 1,
+    "error": "java.lang.IllegalArgumentException: 열린 탭이 아니다: <repo>/app/src/main/kotlin/demo/Other.kt"
+  }
+}

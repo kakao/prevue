@@ -1,4 +1,4 @@
-// src/runtime/capsule.ts
+// src/clients/viewer/src/runtime/capsule.ts
 var e = "", t = "", n = "", r = null, i = [], a = 0, o = 5, s = 2500, c = {
 	error: "",
 	log: "",

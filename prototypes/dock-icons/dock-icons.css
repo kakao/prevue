@@ -1,4 +1,4 @@
-/* 조작 독 아이콘 시안 — 값은 뷰어 토큰(plugin/viewer/tokens.css)만 쓴다. */
+/* 조작 독 아이콘 시안 — 값은 뷰어 토큰(src/clients/viewer/assets/tokens.css)만 쓴다. */
 .di-sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); margin: calc(var(--space-24) * -1); }
 .di-sheet { display: grid; align-content: start; gap: var(--space-24); min-width: 0; padding: var(--space-24); background: var(--surface); color: var(--on-surface); box-shadow: 0 0 0 1px var(--outline-variant); }
 .di-sheet h2 { margin: 0; font: var(--type-title-medium); }

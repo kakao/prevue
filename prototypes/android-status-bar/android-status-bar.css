@@ -1,4 +1,4 @@
-/* Android 시스템 바 시안 — 값은 뷰어 토큰(plugin/viewer/tokens.css)만 쓴다. */
+/* Android 시스템 바 시안 — 값은 뷰어 토큰(src/clients/viewer/assets/tokens.css)만 쓴다. */
 .asb-sheets { display: grid; margin: calc(var(--space-24) * -1); }
 .asb-sheet { display: grid; align-content: start; gap: var(--space-24); min-width: 0; padding: var(--space-24); background: var(--surface); color: var(--on-surface); box-shadow: 0 0 0 1px var(--outline-variant); }
 .asb-sheet h2 { margin: 0; font: var(--type-title-medium); }
@@ -17,6 +17,5 @@
 .asb-bright { fill: var(--device-veil); }
 .asb-dark { fill: var(--device-shade); }
 
-/* 바 글자색 — 뷰어가 바를 그리던 때의 규칙이다. 지금은 데몬이 PNG에 같은 두 색으로 굽는다(D-189). */
 .sys-bars .sb-ink-dark { color: var(--device-shade); }
 .sys-bars .sb-ink-light { color: var(--device-veil); }

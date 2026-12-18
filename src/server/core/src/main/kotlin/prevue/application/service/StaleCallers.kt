@@ -1,0 +1,210 @@
+package prevue.application.service
+
+import prevue.application.lang.MonotonicClock
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.WatchedId
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.PreviewSpec
+import prevue.application.domain.model.RenderOutput
+import prevue.application.domain.model.ReloadResult
+import prevue.application.domain.model.Work
+import prevue.application.domain.model.lines
+import prevue.application.domain.model.phrase
+import prevue.application.domain.rule.CompileOrder
+import prevue.application.domain.rule.ExpectActual
+import prevue.application.domain.rule.FreshnessPolicy
+import prevue.application.domain.rule.LinkagePolicy
+import prevue.application.domain.rule.StaleReasons
+import prevue.application.port.Compiler
+import prevue.application.port.SourceFileRepository
+
+@SingleIn(AppScope::class)
+@Inject
+class StaleCallers(
+    private val monotonic: MonotonicClock,
+    private val ws: Workspace,
+    private val engine: Engine,
+    private val compiler: Compiler,
+    private val literals: LiteralPatches,
+    private val sources: SourceFileRepository,
+) {
+    suspend fun compileAll(files: List<SourceId>, before: Map<SourceId, String?> = literals.read(files)): CompileResult {
+        val groups = CompileOrder.groups(ws.graph, files.map(sources::source))
+        val (passed, failed) = CompileOrder.run(groups, CompileResult::ok) { module, sources ->
+            compiler.compileSources(module, sources)
+        }
+        val all = passed + failed
+        val hint = failed.firstNotNullOfOrNull(CompileOrder::hint)
+        val c = if (all.size == 1) all[0].copy(hint = hint) else CompileResult(failed.isEmpty(), failed.firstOrNull()?.exitCode ?: "OK",
+            failed.joinToString("\n") { it.messages }, all.sumOf { it.ms }, all.flatMap { it.files }.distinct(), hint = hint,
+            literals = all.flatMap { it.literals }, sourceIds = all.flatMap { it.sourceIds }.distinct())
+        if (c.ok) literals.compiled(c, before) else literals.failed(files, passed)
+        return c
+    }
+
+    class Batch(val files: List<SourceId>, val seen: Map<WatchedId, Long>, val result: CompileResult, val unresolved: Unresolved? = null) {
+        val read: Map<SourceId, Long> get() = files.associateWith { seen[it] ?: 0L }
+    }
+
+    class Unresolved(val read: Map<SourceId, Long>, val result: CompileResult)
+
+    suspend fun compileWithNew(ed: WorkspaceEditor, files: List<SourceId>, before: Map<SourceId, String?> = literals.read(files)): Batch {
+        val (newer, built) = waiting(files)
+        val fresh = holdExpectActual(ed, newer)
+        ed.forgetNew(built)
+        val again = failedBefore(ed).filter { it !in files && it !in fresh }
+        val added = fresh + again
+        val first = files + added
+        val seen = seen(first)
+        val texts = before + literals.read(added)
+        val c = compileAll(first, texts)
+        if (c.ok) return done(ed, first, seen, c)
+        val blamed = FreshnessPolicy.blamed(first.map { it.location }, c.messages)
+        val broken = added.filter { it.location in blamed }
+        ed.forgetNew(broken)
+        val duplicated = FreshnessPolicy.duplicateIn(blamed - broken.map { it.location }.toSet(), c.messages)
+        if (broken.isEmpty() || (broken.size != blamed.size && !duplicated)) return failed(ed, first, seen, c)
+        val rest = first - broken.toSet()
+        val second = compileAll(rest, texts)
+        if (!second.ok) return failed(ed, first, seen, c)
+        val left = broken.filter { it in again }
+        return done(ed, rest, seen, second, left.takeIf { it.isNotEmpty() }?.let { files ->
+            Unresolved(files.associateWith { seen[it] ?: 0L }, c.copy(files = files.map { it.location }, sourceIds = files))
+        })
+    }
+
+    private fun failed(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>, result: CompileResult): Batch {
+        ed.markFailed(files)
+        return Batch(files, seen, result)
+    }
+
+    private suspend fun failedBefore(ed: WorkspaceEditor): List<SourceId> {
+        val (waiting, gone) = ws.now.failedSources.partition { file ->
+            sources.modifiedAt(file)?.let { FreshnessPolicy.newerThanBuild(it, compiler.builtAt(sources.source(file).module)) } == true
+        }
+        if (gone.isNotEmpty()) ed.forgetFailed(gone)
+        return waiting
+    }
+
+    fun failedLast(file: SourceId): Boolean = file in ws.now.failedSources
+
+    fun failedSources(): List<SourceId> = present(ws.now.failedSources.toList())
+
+    fun recordUnresolved(ed: WorkspaceEditor, left: Unresolved, preview: PreviewSpec, by: String, atMs: Long) {
+        val result = left.result
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), result.files, result.messages, result.hint))
+        val failed = ReloadResult.CompileFailed(preview, result, ws.now.stale, result.ms, by, timing = null, read = left.read)
+        ed.update { it.copy(lastCompileFailure = failed, lastCompileFailureAtMs = atMs) }
+    }
+
+    suspend fun newWaiting(beside: List<SourceId>): Boolean = waiting(beside).first.isNotEmpty()
+
+    private suspend fun waiting(beside: List<SourceId>): Pair<List<SourceId>, List<SourceId>> {
+        ws.seedsNoted()
+        val asked = beside.toSet()
+        return ws.now.newFiles.filter { it !in asked }.filter { sources.modifiedAt(it) != null }
+            .partition { FreshnessPolicy.newerThanBuild(mtime(it), compiler.builtAt(sources.source(it).module)) }
+    }
+
+    fun declaresExpectActual(f: SourceId): Boolean = sources.read(f)?.let(ExpectActual::declares) == true
+
+    fun holdExpectActual(ed: WorkspaceEditor, files: List<SourceId>, texts: Map<SourceId, String?> = emptyMap()): List<SourceId> {
+        val (held, code) = files.partition { (texts[it] ?: sources.read(it))?.let(ExpectActual::declares) == true }
+        if (held.isEmpty()) return code
+        val next = StaleReasons.expectActual(ws.nowInstant(), held.map { it.location })
+        val why = ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.let {
+            next.copy(files = (it.files + next.files).distinct(), since = it.since)
+        } ?: next
+        ed.markStale(StaleReasons.EXPECT_ACTUAL, why)
+        ed.markCompiled(seen(held))
+        ed.forgetNew(held)
+        ed.forgetFailed(held)
+        return code
+    }
+
+    fun releaseHeld(ed: WorkspaceEditor, compiled: List<SourceId>) {
+        val held = ws.now.stale[StaleReasons.EXPECT_ACTUAL] ?: return
+        val done = compiled.map { it.location }.toSet()
+        val left = held.files.filter { it !in done }
+        ed.markStale(StaleReasons.EXPECT_ACTUAL, if (left.isEmpty()) null else held.copy(files = left))
+    }
+
+    suspend fun behindBuild(): List<SourceId> =
+        sources.sourceFiles().groupBy { it.module }.flatMap { (module, files) ->
+            val built = compiler.builtAt(module) ?: return@flatMap emptyList()
+            files.map { it.id }.filter { id ->
+                val modified = sources.modifiedAt(id) ?: return@filter false
+                modified > built && compiledFrom(id) != modified
+            }
+        }
+
+    fun seen(files: List<SourceId>): Map<WatchedId, Long> = files.associate { it to mtime(it) }
+
+    fun present(files: List<SourceId>): List<SourceId> = files.filter { sources.modifiedAt(it) != null }
+
+    fun text(f: SourceId): String? = sources.read(f)
+
+    fun sourceId(path: String): SourceId = sources.identify(path)
+
+    fun sourcesOf(ids: List<SourceId>) = ids.map(sources::source)
+
+    private fun mtime(f: SourceId): Long = sources.modifiedAt(f) ?: 0L
+
+    private suspend fun compiledFrom(id: SourceId): Long? = ws.now.compiledMtime[id]?.first ?: compiler.overlaid(id)
+
+    private suspend fun done(ed: WorkspaceEditor, batch: List<SourceId>, seen: Map<WatchedId, Long>, c: CompileResult, left: Unresolved? = null): Batch {
+        ed.forgetNew(batch)
+        ed.forgetFailed(batch)
+        val keys: Set<WatchedId> = batch.toSet() + left?.read?.keys.orEmpty()
+        return Batch(batch, seen.filterKeys { it in keys }, c, left)
+    }
+
+    suspend fun drawnByGradle(f: SourceId, previewClasses: () -> Collection<String>): Boolean {
+        val module = sources.source(f).module
+        return compiler.builtAt(module) != null && previewClasses().all { compiler.hasClass(module, it) }
+    }
+
+    suspend fun dueOnOpen(f: SourceId, previewClasses: () -> Collection<String>): Boolean {
+        val module = sources.source(f).module
+        return f in ws.now.newFiles ||
+            FreshnessPolicy.compileOnOpen(mtime(f), compiledFrom(f), compiler.builtAt(module)) {
+                previewClasses().all { compiler.hasClass(module, it) }
+            }
+    }
+
+    fun ours(out: RenderOutput): Boolean = LinkagePolicy.missingMember(out)?.let { (owner, _) -> compiler.inOverlay(owner) } == true
+
+    suspend fun repair(ed: WorkspaceEditor, out: RenderOutput, p: PreviewSpec, changed: List<SourceId>): RenderOutput {
+        val (owner, member) = LinkagePolicy.missingMember(out) ?: return out
+        if (!compiler.inOverlay(owner)) return out
+        val scan = monotonic.nowNs()
+        val callers = compiler.callersOf(member, changed, ws.graph.roots)
+        val scanMs = monotonic.elapsedMs(scan)
+        if (callers.isEmpty()) return out.copy(
+            failure = FailureKind.LINKAGE,
+            message = lines(phrase("linkage.noCallers", "member" to member), out.message),
+        )
+        val before = ws.now.work
+        ed.update { it.copy(work = Work.Compiling(sourcesOf(callers), "linkage")) }
+        println("[prevue] 옛 호출자 ${callers.size}개를 ${scanMs}ms에 찾았다: ${sourcesOf(callers).joinToString { it.name }}")
+        val c = compileAll(changed + callers)
+        ed.update { it.copy(work = before) }
+        if (c.ok) engine.codeChanged()
+        val names = sourcesOf(callers).joinToString(", ") { it.name }
+        val rerunGradle = phrase("linkage.rerunGradle")
+        if (!c.ok) return out.copy(
+            failure = FailureKind.LINKAGE,
+            message = lines(phrase("linkage.compileFailed", "member" to member, "names" to names, "hint" to (c.hint ?: rerunGradle)), c.messages),
+        )
+        val again = engine.show(p, ws.now.interactive)
+        if (again.ok) return again
+        return again.copy(
+            failure = FailureKind.LINKAGE,
+            message = lines(phrase("linkage.persisted", "member" to member, "names" to names), again.message),
+        )
+    }
+}

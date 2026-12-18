@@ -1,18 +1,3 @@
-// 뷰어 설치본의 크기와 상태가 DOM에 반영되는 시간을 잰다. Node 22 이상과 Chrome(CHROME으로 경로 지정)이 필요하다.
-// 기존 Pearl 데몬을 재사용할 때는 AdaptivePreviews.kt 보드를 먼저 연다.
-// viewer_url=$(python3 tools/viewer-up.py)
-// node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-1.json
-// node tests/viewer/baseline.mjs "$viewer_url" --output .cache/viewer-baseline/run-2.json
-// node tests/viewer/baseline.mjs "$viewer_url" --check tests/viewer/baseline.json
-//
-// 크기는 plugin/viewer 아래 모든 JS·CSS의 합계이며 gzip은 파일별 level 9 크기를 합한다.
-// DOM 시간은 전용 Pearl 데몬의 상태를 EventSource에 재생한 시점부터 새 #who·활성 화면·카드나 한 장의 DOM이 맞을 때까지다.
-// 상태 파싱과 DOM 확인 비용을 포함한다. 데몬 렌더·전송·paint·이미지 디코드·스트림 첫 프레임·모션 대기는 측정 범위 밖이다.
-// board는 Pearl 30장, focus는 첫 카드의 인터랙티브 한 장, tab은 Pearl과 Adaptive 보드를 번갈아 재생한다.
-// 라이트·영어·1440×900·DPR 1·일반 모션에서 예열 5회 뒤 각 30회 측정한다(--samples로 조정).
-// 중앙값과 p90은 정렬한 표본에서 ceil(N × 비율)번째다. 60Hz 기준 board·focus 한 프레임, tab 세 프레임을 시간 상한으로 쓴다.
-// 기본 출력은 .cache/viewer-baseline/<시각>.json이다. 원값·환경·ResizeObserver 통지를 남기며 --check가 상한을 넘으면 종료 1이다.
-// 기준을 다시 잡을 때는 같은 머신·Chrome·조건에서 두 회차를 비교한다. React 이전 원값과 변동 기록은 baseline.json에 있다.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -22,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { requireDaemon, toBoard } from './daemon.mjs';
+import { requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,7 +17,7 @@ const viewer = args[0];
 assert(viewer && !viewer.startsWith('--'), 'node tests/viewer/baseline.mjs <전용 Pearl 뷰어 URL> [--samples 30] [--output 파일] [--check 기준 JSON]');
 assert(typeof WebSocket === 'function', 'Node 22 이상이 필요하다');
 assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(viewer).hostname), '전용 로컬 픽스처에서만 실행한다');
-await requireDaemon(viewer);
+await requireServer(viewer);
 const samples = Number(option('--samples', 30));
 assert(Number.isInteger(samples) && samples >= 10, '--samples는 10 이상의 정수');
 const output = resolve(option('--output', join(root, '.cache/viewer-baseline', `${Date.now()}.json`)));
@@ -40,7 +25,7 @@ const files = async dir => (await Promise.all((await readdir(dir, { withFileType
   const path = join(dir, entry.name);
   return entry.isDirectory() ? files(path) : /\.(js|css)$/.test(entry.name) ? [path] : [];
 }))).flat();
-const assets = await Promise.all((await files(join(root, 'plugin/viewer'))).sort().map(async path => {
+const assets = await Promise.all((await files(join(root, 'build/plugin/viewer'))).sort().map(async path => {
   const data = await readFile(path);
   return { file: path.slice(root.length + 1), rawBytes: data.length, gzipBytes: gzipSync(data, { level: 9 }).length };
 }));
@@ -145,10 +130,10 @@ try {
     return result;
   };
   const status = await fetch(new URL('/status', viewer)).then(response => response.json());
-  assert.equal(status.root, join(root, 'plugin'), '이 체크아웃의 데몬');
+  assert.equal(status.root, join(root, 'plugin'), '이 체크아웃의 서버');
   const current = await fetch(new URL('/viewer/state', viewer)).then(response => response.json());
   const fixture = resolve(root, 'fixtures/pearl/feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl');
-  assert.equal(current.board?.file, join(fixture, 'AdaptivePreviews.kt'), '이 체크아웃의 AdaptivePreviews.kt 전용 데몬');
+  assert.equal(current.board?.file, join(fixture, 'AdaptivePreviews.kt'), '이 체크아웃의 AdaptivePreviews.kt 전용 서버');
   initial = await toBoard(viewer);
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });

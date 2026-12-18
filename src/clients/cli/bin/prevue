@@ -1,0 +1,29 @@
+#!/bin/sh
+BIN="$(CDPATH= cd -- "${0%/*}" && pwd)"
+ENTRY="$BIN/../main.py"
+HELP="$BIN/../help"
+if [ ! -f "$ENTRY" ]; then
+  ENTRY="$BIN/../cli/clients/cli/main.py"
+  HELP="$BIN/../cli/help"
+fi
+PY3="$(command -v python3 2>/dev/null)"
+if [ -n "$PY3" ] && { [ "$PY3" != /usr/bin/python3 ] || [ "$(uname)" != Darwin ] || xcode-select -p >/dev/null 2>&1; }; then
+  exec "$PY3" "$ENTRY" "$@"
+fi
+while [ "${1:-}" = --lang ] && [ "$#" -ge 2 ]; do shift 2; done
+CMD="${1:-}"
+case "$CMD" in
+  help|-h|--help) TOPIC="${2:-index}"; [ -f "$HELP/$TOPIC.txt" ] || TOPIC=index; cat "$HELP/$TOPIC.txt"; exit 0 ;;
+esac
+for ARG in "$@"; do
+  case "$ARG" in
+    -h|--help) [ -f "$HELP/$CMD.txt" ] || CMD=index; cat "$HELP/$CMD.txt"; exit 0 ;;
+  esac
+done
+case "$CMD" in ''|index|failures) cat "$HELP/index.txt" >&2; exit 2 ;; esac
+[ -f "$HELP/$CMD.txt" ] || { cat "$HELP/index.txt" >&2; exit 2; }
+ASK="$(sed 's/\\/\\\\/g; s/"/\\"/g' "$HELP/ask/python3.txt" | tr -d '\n')"
+RC=3
+[ "$CMD" = doctor ] && RC=1
+printf '%s\n' '{"ok":false,"exitCode":'"$RC"',"missing":["python3"],"error":"No python3 — macOS Command Line Tools are needed","next":"xcode-select --install","ask":"'"$ASK"'"}'
+exit "$RC"

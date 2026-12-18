@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "schema": {
+    "exitCode": "number",
+    "focus": "number",
+    "interactive": "boolean",
+    "ok": "boolean"
+  },
+  "example": {
+    "ok": true,
+    "exitCode": 0,
+    "focus": 0,
+    "interactive": false
+  }
+}

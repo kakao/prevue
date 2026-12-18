@@ -1,17 +1,15 @@
 #!/bin/sh
-# README 영상 촬영 준비 — 뼈대를 저장소 밖에 새로 깔고 Gradle 덤프까지만 떠 둔다. 데몬은 영상 속 에이전트가 띄운다.
+# README 영상 촬영 준비 — 뼈대를 저장소 밖에 새로 깔고 Gradle 덤프까지만 떠 둔다. 서버는 영상 속 에이전트가 띄운다.
 # 녹화 중 에이전트가 베이스 체크아웃을 고치지 않게, 그리고 판마다 같은 출발점이 되게 매번 새로 복사한다.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 DEST=${1:-$HOME/Desktop/pearl}
-# 영상은 이 체크아웃(개발판)으로 찍는다 — 에이전트도 이 체크아웃을 플러그인으로 읽어야 한다(마지막 줄).
-# CLI 는 자기 사본이 띄운 데몬만 보므로 데몬도 같은 사본으로 띄운다
 REPO=$(cd "$HERE/../.." && pwd)
-PREVUE=${PREVUE:-$REPO/plugin/bin/prevue}
+PREVUE=${PREVUE:-$REPO/src/clients/cli/bin/prevue}
 # 영상은 영어판이다 — 뷰어 주소에 ?lang=en 을 실어 녹화하는 사람의 언어와 상관없이 영어로 연다
 export PREVUE_LANG=en
-[ -x "$PREVUE" ] || { echo "$PREVUE 가 없다 — 저장소에서 plugin/bin/prevue setup --offline 을 먼저 돌린다" >&2; exit 2; }
+[ -x "$PREVUE" ] || { echo "$PREVUE 가 없다 — 저장소에서 src/clients/cli/bin/prevue setup --offline 을 먼저 돌린다" >&2; exit 2; }
 
 # init 스크립트는 저장소를 공개 Maven 밖으로 돌릴 수 있다 — 공개 Maven만 쓴다는 전제로 승인 없이 도는 것이라 그때는 멈춘다
 INIT_D=${GRADLE_USER_HOME:-$HOME/.gradle}/init.d

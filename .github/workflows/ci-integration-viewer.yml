@@ -23,7 +23,16 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version-file: viewer-src/.node-version
+          node-version-file: src/clients/viewer/.node-version
+          cache: npm
+          cache-dependency-path: src/clients/viewer/package-lock.json
+
+      - name: Install viewer development dependencies
+        working-directory: src/clients/viewer
+        run: npm ci --no-audit --no-fund
+
+      - name: Bake the viewer
+        run: sh tools/gen-viewer.sh
 
       - name: Install Chrome Headless Shell
         env:
@@ -48,7 +57,6 @@ jobs:
           }
           EOF
 
-      # Only the tests that need no daemon: the ones that do need a built toolchain and a warmed-up fixture, and run locally.
       - name: Run the viewer browser tests
         run: |
           set -eu

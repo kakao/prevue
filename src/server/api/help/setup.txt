@@ -1,0 +1,25 @@
+--background (what next carries) downloads in a new session and answers right away: outcome Started and preparing ([{command ·
+elapsedSeconds · log ~/.prevue/setup-background.log}]). It carries no next — go on with the thenCall of the response that asked
+(warmup, or show when only the toolchain was missing). A second setup while one runs is refused with outcome Preparing (exit 1).
+When it ends it leaves one background line in ~/.prevue/setup-runs.jsonl — a failure shows up as lastRun in doctor and show.
+Only prevue stop --all stops it (other repositories may be waiting on the same download).
+
+Downloads and assembles the toolchain (renderer · layoutlib · Kotlin compiler). Once per machine. Needs the user's approval — the question to put is the ask in the doctor response.
+--offline uses only what was already downloaded. With a file or --variant it doesn't run and
+sends you to warmup (exit 2) — downloading from the external network and running Gradle in the target repository are separate approvals.
+On success {"ok":true,"toolchain":true,"alreadyHad":…} — alreadyHad means it was already there and finished in seconds. On failure, error and the Gradle output above it.
+--offline asks for a download (missing ["toolchain"], next prevue setup --background) only when the Gradle output says something wasn't available offline; any other failure is answered with error and the Gradle output.
+
+If the person asks more
+  About 435MB, around 30 seconds. Downloads layoutlib · the Kotlin compiler from Google (dl.google.com) and Maven Central. No company repository credentials needed.
+  Kept in ~/.prevue/toolchain/ and not downloaded again on plugin updates. prevue paths shows where and how much.
+
+JDK
+  Uses the server's JDK, not JAVA_HOME — PREVUE_JDK, else Android Studio's bundled JBR, else a JDK 21+ found in JAVA_HOME ·
+  Library/Java/JavaVirtualMachines · Homebrew's openjdk · SDKMAN (25 first, then 21–24, then 26+). Nothing to set once one is installed.
+  Without a JDK 21+ it doesn't run Gradle and answers missing ["jdk"] (exit 3) with the tell to pass on.
+  Previews are byte-identical on AS's JBR 25.0.2 · Temurin 21 · Temurin 25. 25 or later starts about a second faster (class cache).
+
+When it fails
+  The network is blocked — it must reach dl.google.com · repo1.maven.org. Behind a proxy, Gradle reads HTTP_PROXY
+  Otherwise the lines of the Gradle output starting with "> " are the cause — show them to the person as is

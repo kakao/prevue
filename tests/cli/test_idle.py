@@ -1,16 +1,13 @@
-"""start --idle(D-195) — 틀린 값은 데몬을 띄우기 전에 사용법으로 거른다. 실행: python3 -m unittest discover -s tests/cli
+"""start --idle(D-195) — 틀린 값은 서버를 띄우기 전에 사용법으로 거른다. 실행: python3 -m unittest discover -s tests/cli
 """
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from test_plan import P
-
-PREVUE = Path(P.SELF)
+from cli_source import CLI as PREVUE
 
 
 class IdleTest(unittest.TestCase):
@@ -23,14 +20,14 @@ class IdleTest(unittest.TestCase):
     def test_분_수가_아니면_띄우지_않고_사용법이다(self):
         for args in (["--idle", "5h"], ["--idle", "1.5"], ["--idle", "-1"], ["--idle", ""], ["--idle"], ["--idle", "--show", "/a.kt"]):
             with self.subTest(args=args):
-                out, code = self.run_start(*args)
+                out, code = self.run_start("--classpath", "/없는/덤프.json", *args)
                 self.assertEqual(code, 2)
                 self.assertIn("--idle", json.loads(out)["error"])
 
     def test_분_수면_거르지_않는다(self):
         for v in ("0", "5", "5m"):
             with self.subTest(v=v):
-                out, code = self.run_start("--idle", v, "--fg", "--classpath", "/없는/덤프.json")
+                out, code = self.run_start("--idle", v, "--classpath", "/없는/덤프.json")
                 self.assertNotIn("--idle takes", out)
 
 

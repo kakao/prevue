@@ -113,9 +113,9 @@ Without touching the source, change the screen size or the device (18 Galaxy, Pi
 
 One Preview in Android Studio keeps a Gradle daemon and a Kotlin daemon running too, about 8GB. We gave three agents a worktree each on a 36GB Mac, and the three Android Studios started swapping until every task slowed to a crawl.
 
-With Prevue, every worktree gets its own lightweight daemon.
+With Prevue, every worktree gets its own lightweight server.
 
-- **83% less memory** — one daemon compared with Android Studio ([Benchmark](#benchmark)).
+- **83% less memory** — one server compared with Android Studio ([Benchmark](#benchmark)).
 - **Each window redraws on its own** — two agents saving at the same time don't mix, and when only one saves, the other window stays put.
 
 <p align="center">
@@ -216,7 +216,7 @@ The top chart compares the same work in Android Studio and Prevue. The bottom ch
 </p>
 
 - **Setup** — Apple Silicon, 14 cores · 36GB RAM. Android Studio 2026.1.3 was measured on 2026-09-22 and Prevue (develop `feb5c6e`) on 2026-10-23
-- **First Preview** — Android Studio from opening the project, Prevue from starting the daemon
+- **First Preview** — Android Studio from opening the project, Prevue from starting the server
 - **Memory** — Android Studio is the IDE plus the Gradle daemon. Going back and forth between modules for a long time, Prevue peaked at 1.6GB, and it shuts itself down after an hour without use (`prevue start --idle <minutes>` changes this)
 - **Disk** — With JDK 25 or later, a class cache of about 200MB in `~/.prevue/aot` adds to this
 - **Literal and resource-value saves** skip compilation, so they're faster
@@ -229,8 +229,8 @@ See every command and exit code with `prevue --help`, and each command with `pre
 | Command | What it does |
 |---|---|
 | `prevue open` | Reopens a closed viewer in the browser |
-| `prevue stop` | Stops the daemon started in that repository (`--all` stops every running one) |
-| `prevue log` | The daemon log — ask your agent to read it when you're stuck |
+| `prevue stop` | Stops the server started in that repository (`--all` stops every running one) |
+| `prevue log` | The server log — ask your agent to read it when you're stuck |
 | `prevue paths` | Where the toolchain, dumps, and outputs live and how much space they take — for finding what to delete |
 
 ## Contributors

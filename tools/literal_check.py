@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """리터럴 빠른 경로(D-67) 그림 대조 — 컴파일 없이 값을 넣은 그림이 컴파일한 그림과 같은가, 로더가 바뀌어도 값이 남는가. 실행: python3 tools/literal_check.py
 
-진짜 데몬 · 상주 컴파일러 · layoutlib으로 nowinandroid `ForYouScreen.kt`(25장)의 `contentPadding`을 바꿔 가며 보드 전부의 PNG를 견준다.
+진짜 서버 · 상주 컴파일러 · layoutlib으로 nowinandroid `ForYouScreen.kt`(25장)의 `contentPadding`을 바꿔 가며 보드 전부의 PNG를 견준다.
 단위 테스트는 가짜 렌더러라 엔진의 장부(새 로더마다 다시 넣는 값)와 컴파일러가 단 자리를 못 본다 — 렌더러 · Compose 판올림이나 이 경로를 고친 뒤 돌린다.
 격리는 `nfr_bench.py`와 같다(복사본 `.cache/spike/nfr/`를 `--watch`, 덤프는 `.cache/nfr/`). 하나라도 실패하면 종료 1.
 """
@@ -71,9 +71,9 @@ class Check:
         return "%d장 중 다른 장 %s" % (len(x), [k for k in x if x[k] != y.get(k)])
 
     def focus(self):
-        r = self.b.post("/focus", {"index": 0, "interactive": True, "by": "literal-check"})
+        r = self.b.post("/focus", {"index": 0, "on": True, "by": "literal-check"})
         h = self.sha(r["image"])
-        self.b.post("/focus", {"index": 0, "interactive": False, "by": "literal-check"})
+        self.b.post("/focus", {"index": 0, "off": True, "by": "literal-check"})
         return h
 
     def run(self):

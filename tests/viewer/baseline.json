@@ -35,132 +35,132 @@
         "gzipBytes": 123810,
         "assets": [
           {
-            "file": "plugin/viewer/js/api.js",
+            "file": "build/plugin/viewer/js/api.js",
             "rawBytes": 2022,
             "gzipBytes": 1124
           },
           {
-            "file": "plugin/viewer/js/board.js",
+            "file": "build/plugin/viewer/js/board.js",
             "rawBytes": 20603,
             "gzipBytes": 8155
           },
           {
-            "file": "plugin/viewer/js/capsule.js",
+            "file": "build/plugin/viewer/js/capsule.js",
             "rawBytes": 3046,
             "gzipBytes": 1561
           },
           {
-            "file": "plugin/viewer/js/focus.js",
+            "file": "build/plugin/viewer/js/focus.js",
             "rawBytes": 33004,
             "gzipBytes": 12077
           },
           {
-            "file": "plugin/viewer/js/header.js",
+            "file": "build/plugin/viewer/js/header.js",
             "rawBytes": 4774,
             "gzipBytes": 2330
           },
           {
-            "file": "plugin/viewer/js/input.js",
+            "file": "build/plugin/viewer/js/input.js",
             "rawBytes": 2754,
             "gzipBytes": 1335
           },
           {
-            "file": "plugin/viewer/js/keys.js",
+            "file": "build/plugin/viewer/js/keys.js",
             "rawBytes": 8585,
             "gzipBytes": 3409
           },
           {
-            "file": "plugin/viewer/js/main.js",
+            "file": "build/plugin/viewer/js/main.js",
             "rawBytes": 12794,
             "gzipBytes": 5125
           },
           {
-            "file": "plugin/viewer/js/match.js",
+            "file": "build/plugin/viewer/js/match.js",
             "rawBytes": 4055,
             "gzipBytes": 1929
           },
           {
-            "file": "plugin/viewer/js/motion.js",
+            "file": "build/plugin/viewer/js/motion.js",
             "rawBytes": 8345,
             "gzipBytes": 3710
           },
           {
-            "file": "plugin/viewer/js/platform.js",
+            "file": "build/plugin/viewer/js/platform.js",
             "rawBytes": 1774,
             "gzipBytes": 1044
           },
           {
-            "file": "plugin/viewer/js/point.js",
+            "file": "build/plugin/viewer/js/point.js",
             "rawBytes": 15546,
             "gzipBytes": 6242
           },
           {
-            "file": "plugin/viewer/js/preparation-markup.js",
+            "file": "build/plugin/viewer/js/preparation-markup.js",
             "rawBytes": 2406,
             "gzipBytes": 800
           },
           {
-            "file": "plugin/viewer/js/preparation-scene.js",
+            "file": "build/plugin/viewer/js/preparation-scene.js",
             "rawBytes": 9186,
             "gzipBytes": 3280
           },
           {
-            "file": "plugin/viewer/js/preparation-start.js",
+            "file": "build/plugin/viewer/js/preparation-start.js",
             "rawBytes": 1081,
             "gzipBytes": 503
           },
           {
-            "file": "plugin/viewer/js/preparation.js",
+            "file": "build/plugin/viewer/js/preparation.js",
             "rawBytes": 8461,
             "gzipBytes": 3044
           },
           {
-            "file": "plugin/viewer/js/quickopen.js",
+            "file": "build/plugin/viewer/js/quickopen.js",
             "rawBytes": 17304,
             "gzipBytes": 6838
           },
           {
-            "file": "plugin/viewer/js/resize-scene.js",
+            "file": "build/plugin/viewer/js/resize-scene.js",
             "rawBytes": 70070,
             "gzipBytes": 22610
           },
           {
-            "file": "plugin/viewer/js/resize.js",
+            "file": "build/plugin/viewer/js/resize.js",
             "rawBytes": 11857,
             "gzipBytes": 4597
           },
           {
-            "file": "plugin/viewer/js/store.js",
+            "file": "build/plugin/viewer/js/store.js",
             "rawBytes": 673,
             "gzipBytes": 512
           },
           {
-            "file": "plugin/viewer/js/strings.js",
+            "file": "build/plugin/viewer/js/strings.js",
             "rawBytes": 2438,
             "gzipBytes": 1390
           },
           {
-            "file": "plugin/viewer/js/tabs.js",
+            "file": "build/plugin/viewer/js/tabs.js",
             "rawBytes": 10675,
             "gzipBytes": 4592
           },
           {
-            "file": "plugin/viewer/preparation.css",
+            "file": "build/plugin/viewer/preparation.css",
             "rawBytes": 21123,
             "gzipBytes": 4618
           },
           {
-            "file": "plugin/viewer/resize.css",
+            "file": "build/plugin/viewer/resize.css",
             "rawBytes": 11633,
             "gzipBytes": 3046
           },
           {
-            "file": "plugin/viewer/style.css",
+            "file": "build/plugin/viewer/style.css",
             "rawBytes": 67446,
             "gzipBytes": 16474
           },
           {
-            "file": "plugin/viewer/tokens.css",
+            "file": "build/plugin/viewer/tokens.css",
             "rawBytes": 10166,
             "gzipBytes": 3465
           }
@@ -315,132 +315,132 @@
         "gzipBytes": 123810,
         "assets": [
           {
-            "file": "plugin/viewer/js/api.js",
+            "file": "build/plugin/viewer/js/api.js",
             "rawBytes": 2022,
             "gzipBytes": 1124
           },
           {
-            "file": "plugin/viewer/js/board.js",
+            "file": "build/plugin/viewer/js/board.js",
             "rawBytes": 20603,
             "gzipBytes": 8155
           },
           {
-            "file": "plugin/viewer/js/capsule.js",
+            "file": "build/plugin/viewer/js/capsule.js",
             "rawBytes": 3046,
             "gzipBytes": 1561
           },
           {
-            "file": "plugin/viewer/js/focus.js",
+            "file": "build/plugin/viewer/js/focus.js",
             "rawBytes": 33004,
             "gzipBytes": 12077
           },
           {
-            "file": "plugin/viewer/js/header.js",
+            "file": "build/plugin/viewer/js/header.js",
             "rawBytes": 4774,
             "gzipBytes": 2330
           },
           {
-            "file": "plugin/viewer/js/input.js",
+            "file": "build/plugin/viewer/js/input.js",
             "rawBytes": 2754,
             "gzipBytes": 1335
           },
           {
-            "file": "plugin/viewer/js/keys.js",
+            "file": "build/plugin/viewer/js/keys.js",
             "rawBytes": 8585,
             "gzipBytes": 3409
           },
           {
-            "file": "plugin/viewer/js/main.js",
+            "file": "build/plugin/viewer/js/main.js",
             "rawBytes": 12794,
             "gzipBytes": 5125
           },
           {
-            "file": "plugin/viewer/js/match.js",
+            "file": "build/plugin/viewer/js/match.js",
             "rawBytes": 4055,
             "gzipBytes": 1929
           },
           {
-            "file": "plugin/viewer/js/motion.js",
+            "file": "build/plugin/viewer/js/motion.js",
             "rawBytes": 8345,
             "gzipBytes": 3710
           },
           {
-            "file": "plugin/viewer/js/platform.js",
+            "file": "build/plugin/viewer/js/platform.js",
             "rawBytes": 1774,
             "gzipBytes": 1044
           },
           {
-            "file": "plugin/viewer/js/point.js",
+            "file": "build/plugin/viewer/js/point.js",
             "rawBytes": 15546,
             "gzipBytes": 6242
           },
           {
-            "file": "plugin/viewer/js/preparation-markup.js",
+            "file": "build/plugin/viewer/js/preparation-markup.js",
             "rawBytes": 2406,
             "gzipBytes": 800
           },
           {
-            "file": "plugin/viewer/js/preparation-scene.js",
+            "file": "build/plugin/viewer/js/preparation-scene.js",
             "rawBytes": 9186,
             "gzipBytes": 3280
           },
           {
-            "file": "plugin/viewer/js/preparation-start.js",
+            "file": "build/plugin/viewer/js/preparation-start.js",
             "rawBytes": 1081,
             "gzipBytes": 503
           },
           {
-            "file": "plugin/viewer/js/preparation.js",
+            "file": "build/plugin/viewer/js/preparation.js",
             "rawBytes": 8461,
             "gzipBytes": 3044
           },
           {
-            "file": "plugin/viewer/js/quickopen.js",
+            "file": "build/plugin/viewer/js/quickopen.js",
             "rawBytes": 17304,
             "gzipBytes": 6838
           },
           {
-            "file": "plugin/viewer/js/resize-scene.js",
+            "file": "build/plugin/viewer/js/resize-scene.js",
             "rawBytes": 70070,
             "gzipBytes": 22610
           },
           {
-            "file": "plugin/viewer/js/resize.js",
+            "file": "build/plugin/viewer/js/resize.js",
             "rawBytes": 11857,
             "gzipBytes": 4597
           },
           {
-            "file": "plugin/viewer/js/store.js",
+            "file": "build/plugin/viewer/js/store.js",
             "rawBytes": 673,
             "gzipBytes": 512
           },
           {
-            "file": "plugin/viewer/js/strings.js",
+            "file": "build/plugin/viewer/js/strings.js",
             "rawBytes": 2438,
             "gzipBytes": 1390
           },
           {
-            "file": "plugin/viewer/js/tabs.js",
+            "file": "build/plugin/viewer/js/tabs.js",
             "rawBytes": 10675,
             "gzipBytes": 4592
           },
           {
-            "file": "plugin/viewer/preparation.css",
+            "file": "build/plugin/viewer/preparation.css",
             "rawBytes": 21123,
             "gzipBytes": 4618
           },
           {
-            "file": "plugin/viewer/resize.css",
+            "file": "build/plugin/viewer/resize.css",
             "rawBytes": 11633,
             "gzipBytes": 3046
           },
           {
-            "file": "plugin/viewer/style.css",
+            "file": "build/plugin/viewer/style.css",
             "rawBytes": 67446,
             "gzipBytes": 16474
           },
           {
-            "file": "plugin/viewer/tokens.css",
+            "file": "build/plugin/viewer/tokens.css",
             "rawBytes": 10166,
             "gzipBytes": 3465
           }
@@ -603,132 +603,132 @@
         "gzipBytes": 123810,
         "assets": [
           {
-            "file": "plugin/viewer/js/api.js",
+            "file": "build/plugin/viewer/js/api.js",
             "rawBytes": 2022,
             "gzipBytes": 1124
           },
           {
-            "file": "plugin/viewer/js/board.js",
+            "file": "build/plugin/viewer/js/board.js",
             "rawBytes": 20603,
             "gzipBytes": 8155
           },
           {
-            "file": "plugin/viewer/js/capsule.js",
+            "file": "build/plugin/viewer/js/capsule.js",
             "rawBytes": 3046,
             "gzipBytes": 1561
           },
           {
-            "file": "plugin/viewer/js/focus.js",
+            "file": "build/plugin/viewer/js/focus.js",
             "rawBytes": 33004,
             "gzipBytes": 12077
           },
           {
-            "file": "plugin/viewer/js/header.js",
+            "file": "build/plugin/viewer/js/header.js",
             "rawBytes": 4774,
             "gzipBytes": 2330
           },
           {
-            "file": "plugin/viewer/js/input.js",
+            "file": "build/plugin/viewer/js/input.js",
             "rawBytes": 2754,
             "gzipBytes": 1335
           },
           {
-            "file": "plugin/viewer/js/keys.js",
+            "file": "build/plugin/viewer/js/keys.js",
             "rawBytes": 8585,
             "gzipBytes": 3409
           },
           {
-            "file": "plugin/viewer/js/main.js",
+            "file": "build/plugin/viewer/js/main.js",
             "rawBytes": 12794,
             "gzipBytes": 5125
           },
           {
-            "file": "plugin/viewer/js/match.js",
+            "file": "build/plugin/viewer/js/match.js",
             "rawBytes": 4055,
             "gzipBytes": 1929
           },
           {
-            "file": "plugin/viewer/js/motion.js",
+            "file": "build/plugin/viewer/js/motion.js",
             "rawBytes": 8345,
             "gzipBytes": 3710
           },
           {
-            "file": "plugin/viewer/js/platform.js",
+            "file": "build/plugin/viewer/js/platform.js",
             "rawBytes": 1774,
             "gzipBytes": 1044
           },
           {
-            "file": "plugin/viewer/js/point.js",
+            "file": "build/plugin/viewer/js/point.js",
             "rawBytes": 15546,
             "gzipBytes": 6242
           },
           {
-            "file": "plugin/viewer/js/preparation-markup.js",
+            "file": "build/plugin/viewer/js/preparation-markup.js",
             "rawBytes": 2406,
             "gzipBytes": 800
           },
           {
-            "file": "plugin/viewer/js/preparation-scene.js",
+            "file": "build/plugin/viewer/js/preparation-scene.js",
             "rawBytes": 9186,
             "gzipBytes": 3280
           },
           {
-            "file": "plugin/viewer/js/preparation-start.js",
+            "file": "build/plugin/viewer/js/preparation-start.js",
             "rawBytes": 1081,
             "gzipBytes": 503
           },
           {
-            "file": "plugin/viewer/js/preparation.js",
+            "file": "build/plugin/viewer/js/preparation.js",
             "rawBytes": 8461,
             "gzipBytes": 3044
           },
           {
-            "file": "plugin/viewer/js/quickopen.js",
+            "file": "build/plugin/viewer/js/quickopen.js",
             "rawBytes": 17304,
             "gzipBytes": 6838
           },
           {
-            "file": "plugin/viewer/js/resize-scene.js",
+            "file": "build/plugin/viewer/js/resize-scene.js",
             "rawBytes": 70070,
             "gzipBytes": 22610
           },
           {
-            "file": "plugin/viewer/js/resize.js",
+            "file": "build/plugin/viewer/js/resize.js",
             "rawBytes": 11857,
             "gzipBytes": 4597
           },
           {
-            "file": "plugin/viewer/js/store.js",
+            "file": "build/plugin/viewer/js/store.js",
             "rawBytes": 673,
             "gzipBytes": 512
           },
           {
-            "file": "plugin/viewer/js/strings.js",
+            "file": "build/plugin/viewer/js/strings.js",
             "rawBytes": 2438,
             "gzipBytes": 1390
           },
           {
-            "file": "plugin/viewer/js/tabs.js",
+            "file": "build/plugin/viewer/js/tabs.js",
             "rawBytes": 10675,
             "gzipBytes": 4592
           },
           {
-            "file": "plugin/viewer/preparation.css",
+            "file": "build/plugin/viewer/preparation.css",
             "rawBytes": 21123,
             "gzipBytes": 4618
           },
           {
-            "file": "plugin/viewer/resize.css",
+            "file": "build/plugin/viewer/resize.css",
             "rawBytes": 11633,
             "gzipBytes": 3046
           },
           {
-            "file": "plugin/viewer/style.css",
+            "file": "build/plugin/viewer/style.css",
             "rawBytes": 67446,
             "gzipBytes": 16474
           },
           {
-            "file": "plugin/viewer/tokens.css",
+            "file": "build/plugin/viewer/tokens.css",
             "rawBytes": 10166,
             "gzipBytes": 3465
           }

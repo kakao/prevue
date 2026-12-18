@@ -1,5 +1,5 @@
-"""데몬 JDK 판정 — 진짜 bin/prevue doctor 가 PREVUE_JDK 의 release 를 읽어 21 미만을 jdk 없음으로 말하는가.
-데몬을 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
+"""서버 JDK 판정 — 진짜 bin/prevue doctor 가 PREVUE_JDK 의 release 를 읽어 21 미만을 jdk 없음으로 말하는가.
+서버를 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
 """
 
 import json
@@ -8,7 +8,8 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from test_plan import Case, fake_jdk, fake_sdk
+from cli_source import CLI
+from test_plan import Case, P, fake_jdk, fake_sdk
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
 
@@ -28,14 +29,14 @@ class JdkCase(Case):
         return fake_jdk(os.path.join(self.tmp.name, name), version)
 
 
-class DaemonJdk(JdkCase):
+class ServerJdk(JdkCase):
     def doctor(self, jdk):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=jdk,
                    ANDROID_HOME=self.sdk)
         # Codex 샌드박스 안에서 돌면 sandbox 가 missing 첫 자리를 차지한다 — 이 테스트가 보는 것은 jdk 다
         for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
-        p = subprocess.run([str(ROOT / "bin/prevue"), "doctor", self.file], capture_output=True, text=True,
+        p = subprocess.run([str(CLI), "doctor", self.file], capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         return json.loads(p.stdout)
 
@@ -87,9 +88,9 @@ class SetupJdk(JdkCase):
         os.chmod(java, 0o755)
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=old,
                    JAVA_HOME=old, ANDROID_HOME=self.sdk)
-        for k in ("PREVUE_JDK_RESOLVED", "PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
+        for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
-        p = subprocess.run([str(ROOT / "bin/prevue"), "setup", "--offline"], capture_output=True, text=True,
+        p = subprocess.run([str(CLI), "setup", "--offline"], capture_output=True, text=True,
                            cwd=self.tmp.name, env=env, timeout=60)
         out = json.loads(p.stdout)
         self.assertEqual((p.returncode, out["missing"], out["jdkVersion"]), (3, ["jdk"], "11"), out)
@@ -106,7 +107,7 @@ class FoundJdk(JdkCase):
                    PREVUE_JDK_SEARCH=os.path.join(self.tmp.name, "jvms", "*"))
         for k in ("PREVUE_JDK", "PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
-        p = subprocess.run([str(ROOT / "bin/prevue"), "doctor", self.file], capture_output=True, text=True,
+        p = subprocess.run([str(CLI), "doctor", self.file], capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         return json.loads(p.stdout)
 
@@ -124,9 +125,7 @@ class FoundJdk(JdkCase):
         self.assertNotIn("jdk", out["missing"], out)
 
     def test_start_도_다_찾아봤다고_말한다(self):
-        p = subprocess.run(["python3", str(ROOT / "cli/prevue_plan.py"), "runtime-missing", "/nowhere", "", "", "none"],
-                           capture_output=True, text=True)
-        out = json.loads(p.stdout)
+        out = P.runtime_missing("/nowhere", jdkfrom="none")
         self.assertEqual((out["missing"], out["jdkSearched"]), (["jdk"], True), out)
         self.assertIn("brew install openjdk@25", out["tell"])
 

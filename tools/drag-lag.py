@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # 인터랙티브 끌기의 밀림을 잰다 — 목록 맨 위에서 아래로 당겨(오버스크롤) 그리기가 느린 구간(틱 ~90ms)을 만들고,
-# 손동작이 끝난 뒤 데몬이 뗌을 처리하기까지 얼마나 늦는지(밀림)와 보낸 끌기 중 몇 개를 그렸는지 낸다.
+# 손동작이 끝난 뒤 서버가 뗌을 처리하기까지 얼마나 늦는지(밀림)와 보낸 끌기 중 몇 개를 그렸는지 낸다.
 # 휠 · 프레임 간격은 tools/scroll-jank.mjs 가 잰다. 브라우저 없이 /viewer/touch 로 바로 보낸다.
 #
 #   python3 tools/drag-lag.py <전용 프리뷰 서버 URL> [끌기 개수=30]
 #
-# 데몬은 이 체크아웃의 plugin/bin/prevue 로 띄운 fixtures/pearl 의 AdaptivePreviews.kt 여야 한다(python3 tools/viewer-up.py).
 # frameTrace 는 마지막으로 정착한 버스트라 이 손동작의 누름 · 뗌이 실릴 때까지 기다린다 — 일찍 읽으면 앞 버스트를 읽는다.
 import json
 import sys
@@ -38,7 +37,7 @@ def touch(kind, x, y):
 # 새로 들어가 목록을 맨 위에 두고, 기기 사전 렌더(입력이 1초 잠잠하면 돈다)가 끝나길 기다린다.
 post('/viewer/exit', {})
 time.sleep(2)
-focused = post('/focus', {'index': 0, 'interactive': True, **({'device': device, 'folded': folded} if device else {})})
+focused = post('/focus', {'index': 0, 'on': True, **({'device': device, 'folded': folded} if device else {})})
 time.sleep(11)
 
 x, top = focused['width'] // 2, focused['height'] // 3

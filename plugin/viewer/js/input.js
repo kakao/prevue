@@ -1,4 +1,4 @@
-// src/runtime/input.ts
+// src/clients/viewer/src/runtime/input.ts
 var e = "pointer";
 addEventListener("keydown", () => {
 	e = "key";

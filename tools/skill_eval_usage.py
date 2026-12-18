@@ -120,8 +120,8 @@ def _content(c):
 
 
 def def_chars(names):
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugin", "cli"))
-    import prevue_mcp
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+    from clients.mcp import prevue_mcp
     short = {n.rpartition("__")[2] for n in names}
     return sum(len(json.dumps(t, ensure_ascii=False)) for t in prevue_mcp.TOOLS if t["name"] in short)
 

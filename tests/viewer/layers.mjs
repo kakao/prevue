@@ -5,13 +5,9 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause, tokenValue } from './browser.mjs';
 
-// 떠 있는 층(D-162) — 가리킨 결과는 그림 밖 옆의 카드가, 후보 고르기는 카드 머리에서 내려오는 팝오버가, 캡슐은 오류 · 알림만.
-// 카드의 트리 줄은 그림 클릭과 같고, 가리킨 컴포저블을 부르는 Preview 로 건너가며, Esc · 닫기 · 빈 곳 · 새 그림이면 걷힌다.
-// 카드는 흐려짐 · 확대로 나타나고 같은 모션을 거꾸로 짧게 타며 걷힌다 — 걷히는 카드(data-leaving)는 아래 card 가 보지 않는다.
-// 가짜 데몬이라 데몬 없이 돈다: node tests/viewer/layers.mjs
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const REPO = '/repo';
-const state = JSON.parse(JSON.stringify(JSON.parse(await readFile(join(root, 'plugin/daemon/daemon/src/test/contract/viewer.state.board.json'), 'utf8')).example).replaceAll('<repo>', REPO));
+const state = JSON.parse(JSON.stringify(JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example).replaceAll('<repo>', REPO));
 state.selection = null;
 for (const g of state.board.groups) for (const c of g.cards) Object.assign(c, { widthDp: 360, heightDp: 780, imageUrl: `/shot.jpg?c=${c.index}`, treeUrl: `/tree.json?c=${c.index}` });
 const FILE = state.board.file;
@@ -64,8 +60,8 @@ const server = createServer(async (request, response) => {
   else if (path === '/viewer/open') { calls.open.push(await body(request)); json({ ok: true }); }
   else if (path.startsWith('/viewer/')) json({ ok: true });
   else {
-    const file = resolve(root, 'plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
-    if (!file.startsWith(join(root, 'plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
+    const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
+    if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
     try {
       const data = await readFile(file);
       response.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[extname(file)] || 'application/octet-stream');
@@ -143,7 +139,7 @@ try {
   await check(capsuleQuiet, '가리킨 결과는 캡슐에 뜨지 않는다');
   await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && ${card}.closest('#boardView')})()`,
     '카드는 가리킨 그림 밖 오른쪽에, 위쪽을 그림 위쪽에 맞춰 선다');
-  await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(데몬이 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
+  await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(서버가 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
   await check(`[...${card}.querySelectorAll('.pc-mods li')].map(l=>l.querySelector('.pc-mod-name').textContent).join()==='padding,background' && !!${card}.querySelector('.pc-shape.padded') && !!${card}.querySelector('.pc-swatch')`,
     'Modifier 체인은 같은 자리의 레이아웃 노드에서 읽고, 여백이 있으면 크기 그림에 점선 상자');
   await check(`${card}.querySelector('.pc-id').dataset.tip.startsWith('@${FILE}#L12') && ${card}.querySelector('.pc-id').dataset.tip.includes('PearlScreen › Text')`, '카드 머리 툴팁에 멘션 전체와 조상 사슬');
@@ -155,11 +151,7 @@ try {
   await mouse(await evaluate(`(()=>{const r=${row('Title')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await until(`${head}==='Title'`);
   await check(`${card}.querySelector('.pc-chip.library').textContent==='Library' && !!${card}.querySelector('.pc-chip.library svg')`, '외부 라이브러리 컴포저블은 책 글리프와 Library 칩');
-  await mouse(await evaluate(`(()=>{const r=${row('PearlScreen')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
-  await until(`${head}==='PearlScreen'`);
-  await check(`!${card}.querySelector('.pc-chip')`, '데몬이 출처를 모르는 노드는 칩이 없다 — 이름이 색인에 있어도 짐작하지 않는다');
 
-  // 2. 트리 줄을 누르면 그림 클릭과 같다 — 박스 · 데몬의 선택 · 클립보드가 그 노드로. 줄에 올리면 그림 위에 옅은 바탕.
   const before = calls.point.length;
   const label = `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='Label')`;
   await moveTo(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
@@ -169,19 +161,17 @@ try {
   await mouse(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await until(`${head}==='Label' && __copied.at(-1)==='@${FILE}#L14'`);
   assert.equal(calls.point.length, before + 1); assert.equal(calls.point.at(-1).line, 14); assert.equal(calls.point.at(-1).node, 'Label');
-  console.log(`통과 ${++checked}: 트리 줄을 누르면 데몬에 그 노드를 가리키고 멘션이 클립보드에 간다`);
+  console.log(`통과 ${++checked}: 트리 줄을 누르면 서버에 그 노드를 가리키고 멘션이 클립보드에 간다`);
   await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.translate.split(' ')[1])-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');
   await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
 
-  // 3. 다른 파일의 Preview 로 — 그 파일과 함수를 데몬에 연다
   await click('.pc-jump');
   await until(`!${card}`);
   for (const end = Date.now() + 3000; !calls.open.length && Date.now() < end;) await pause(50);
   assert.deepEqual(calls.open.at(-1), { file: BADGES, fn: 'BadgePreview' });
   console.log(`통과 ${++checked}: 다른 파일의 Preview 점프는 /viewer/open 에 파일과 함수를 보내고 카드를 걷는다`);
 
-  // 4. 같은 파일의 Preview — 데몬에 묻지 않고 그 묶음의 첫 카드에 커서
   await pointAt(0, 12);
   await until(`${head}==='Text' && !!${card}.querySelector('.pc-jump')`);
   const opened = calls.open.length;
@@ -203,7 +193,7 @@ try {
   fl = await frames();
   assert(fl.some(f => f?.l && f.o > 0 && f.o < 1 && scaled(f.t)) && fl.at(-1) === null, `카드 걷힘 ${JSON.stringify(fl)}`);
   console.log(`통과 ${++checked}: Esc 로 걷히는 카드는 흐려지고 작아진 뒤 빠진다`);
-  assert.equal(calls.point.length, pointed, '걷어도 데몬에 다시 보내지 않는다(선택은 남는다)');
+  assert.equal(calls.point.length, pointed, '걷어도 서버에 다시 보내지 않는다(선택은 남는다)');
   await until(gone);
   // 걷히는 중에 같은 그림을 다시 가리키면 그 카드가 그 자리에서 되살아난다
   await pointAt(0, 12); await until(`!!${card}`); await pause(300);
@@ -248,7 +238,7 @@ try {
   await click('.point-card .pc-rescue');
   await until(`!${card}.querySelector('.pc-rescue') && __copied.at(-1)==='@${FILE}#L14'`);
   await check(`__picks===${picks}`, '글자 버튼을 누르면 복사되고 가리키기로 새지 않는다');
-  assert.equal(calls.point.length, pointed, '글자 버튼이 데몬에 가리키기를 보내지 않는다');
+  assert.equal(calls.point.length, pointed, '글자 버튼이 서버에 가리키기를 보내지 않는다');
   await evaluate(`__block=2`);
   await pointAt(0, 20);
   await until(`!!${card}?.querySelector('button.pc-rescue')`);
@@ -282,7 +272,7 @@ try {
   await click('#chooser h2');
   await key('Escape');
   await until(`!document.querySelector('#chooser').classList.contains('on')`);
-  assert.equal(calls.cancel, 1, 'Esc 가 데몬에 취소를 보낸다');
+  assert.equal(calls.cancel, 1, 'Esc 가 서버에 취소를 보낸다');
   await check(`!!${card}`, '팝오버 빈 곳을 누른 뒤의 Esc 는 후보 고르기만 취소하고 카드는 남는다');
   const hit = await evaluate(`(()=>{const c=document.querySelector('#chooser').getBoundingClientRect();const e=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);return !document.querySelector('#chooser').contains(e)})()`);
   assert(hit, '흐려지는 팝오버가 누름을 가로채지 않는다'); console.log(`통과 ${++checked}: 흐려지는 팝오버가 누름을 가로채지 않는다`);

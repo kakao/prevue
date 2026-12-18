@@ -33,7 +33,7 @@ if the sentence is already in that language, use it word for word; if not, trans
 **Don't translate `options` values** — they go as-is into the argument named by `choose`.
 The sentences this skill quotes for you to say (the questions and replies in this skill's files) are what to say, not the words — say them in the user's language too.
 
-A response's `error` · `why` are sentences for you, the agent (the one exception is a failed preparation's `error` — `prepare.md`). Never use the words **"dump" · "classpath" · "daemon" · "toolchain"** with the user, nor their equivalents in the user's language —
+A response's `error` · `why` are sentences for you, the agent (the one exception is a failed preparation's `error` — `prepare.md`). Never use the words **"dump" · "classpath" · "toolchain"** with the user, nor their equivalents in the user's language —
 say "preview server", "read the build settings", "download components" instead. Don't mention exit codes, tool or skill names, response fields such as `missing`, or download sizes either.
 Tell the user only **what is ready and what is left**. Never mention this skill, its rules, or Prevue's procedure as a reason — just say what you'll do and ask what you need.
 
@@ -44,6 +44,7 @@ don't search the repository or guess from `status`. **Ask right away**, in the u
 
 > Which screen should I show? Tell me the path of a Kotlin file with `@Preview`, or a composable name.
 
+If you get a `@Preview` function's name, `show` it by that name (with `project`) — if the response has `candidates`, show the person those and let them choose; if `exitCode` is 3 (no preview server yet), find the file that defines it and `show` the file; if `exitCode` is 1 without `candidates`, treat it as a composable name and go on as below.
 If you get only a composable name, **find its previews with `previews` (`of` = the name, `project` = the repository)** and `show` one by its `fqn` (with `project`) —
 pick the `previews` entry that fits the request, or the first. If its `message` says several composables share the name, show the person the definition paths and let them choose.
 If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by that name and `show` it — call it once more first if the response has `ready:false`. If there are several candidate files, show their paths and let the person choose.
@@ -52,22 +53,23 @@ If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by
 
 Call `show` with `target` = the absolute path of the file and **`lang` = the user's language** (`ko`, `en`, … — the language you speak with the user), so the viewer opens in it. `open` takes `lang` too.
 
-**Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message`.
+**Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
 If you were asked to show it, say how many rendered and give **the viewer address (`viewer`) as a link** — don't describe the images. Never end with "check it in your browser" without the address.
 If the person says they can't see it or shows a connection error, the preview server has gone down. `show` the file again.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 
 **If `show` or `doctor` answers `exitCode` 3, or any response carries an `ask` or a `tell`, read `prepare.md` in the folder of this `SKILL.md` before you reply or call anything else** — it says what to ask, what to call, and when to stop.
-**Don't call `setup` · `warmup` without approval.** If the person asks "is it ready?", call `doctor` for the file and answer from it.
+**Don't call `setup` · `warmup` without approval** — the one exception is in `prepare.md`. If the person asks "is it ready?", call `doctor` for the file and answer from it.
 
 ## After editing, get the result with `wait`
 
 The file watcher catches the save and redraws. **After saving, call `wait` with `files` = the saved files and judge by the images in that response** — don't call `show` again, or read `status` after a sleep.
-`wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save.
+`wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save. A file with no `@Preview` yet is the exception: write the preview first, then `show` the file — that response is the result.
 If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
+**`complete:false` is also 1, even with every card `ok`** — a card is interactive and the others may still be old images. Call `wait` again a little later and judge by the response with `complete:true`.
 For `CompileFailed`, fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
-**If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md` (`nextCall` if approved, `ask` if not). Move on only when the redrawn image has no `stale`.
+**If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md`. Move on only when the redrawn image has no `stale`.
 
 When matching a mockup (Figma frame · screenshot · mock), compare the rendered image with it and fix again if they differ. Fetching the mockup is not Prevue's job.
 **Prevue's rendering is deterministic — the same picture gives a byte-identical PNG, and different bytes mean a different picture.** Don't write it off as file metadata; find where it differs.
@@ -86,5 +88,5 @@ When the user uses **words that point at the screen** like "this", "the padding 
 
 - **Don't call Gradle.** Once Gradle is in the save loop, the one-second budget is gone on the spot
 - **Don't edit build files.** This tool rests on planting nothing in the target repository
-- **Don't restart the preview server by hand** (`stop` · `start`). The exception is when `stale.remedy` says so — if it says `warmup`, call `doctor` for the file and ask with its `ask`. Moving to another module is not a restart (`show` handles it)
+- **Don't restart the preview server by hand** (`stop` · `start`). The exception is when `stale.remedy` says so — if it says `warmup`, call `doctor` for the file and follow `prepare.md`. Moving to another module is not a restart (`show` handles it)
 - Don't say "fixed" based on an image that has `stale` on it

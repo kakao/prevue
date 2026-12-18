@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { openFile, requireDaemon } from "./daemon.mjs";
+import { openFile, requireServer } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
 const viewer = process.argv[2];
 assert(viewer, "node tests/viewer/tabs.mjs <전용 프리뷰 서버 URL>");
-await requireDaemon(viewer);
+await requireServer(viewer);
 await openFile(viewer, "AdaptivePreviews.kt");
 let browser, checked = 0;
 try {
@@ -20,7 +20,7 @@ try {
   };
   const check = async (page, expression, name) => { assert(await page.evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
   await post("/viewer/exit", {});
-  await post("/focus", { index: 0, interactive: true, size: "original" });
+  await post("/focus", { index: 0, on: true, size: "original" });
   const first = browser;
   await prepare(first);
   await first.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -54,7 +54,7 @@ try {
     await pause(100);
   }
   assert.equal(cards, 3, "과일티 칩이 실제 레이아웃을 세 잔으로 바꾼다"); console.log(`통과 ${++checked}: 실제 필터 결과가 세 잔으로 변경`);
-  await post("/focus", { index: 0, interactive: true, size: "673x841" });
+  await post("/focus", { index: 0, on: true, size: "673x841" });
   const last = tabs.at(-1);
   await last.send("Page.bringToFront");
   await untilOperable(last.until, `document.querySelector('#rlW')?.value==='673'`);

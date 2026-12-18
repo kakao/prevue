@@ -2,13 +2,13 @@
 .gradle/
 build/
 **/build/
-!plugin/daemon/gradle/wrapper/gradle-wrapper.jar
+!src/server/gradle/wrapper/gradle-wrapper.jar
 .kotlin/
 local.properties
 *.hprof
 hs_err_pid*.log
 
-# 데몬이 남기는 것 — 클래스패스 덤프, 오버레이, 렌더 산출물, 로그
+# 서버가 남기는 것 — 클래스패스 덤프, 오버레이, 렌더 산출물, 로그
 .cache/
 out/
 *.results.json
@@ -17,6 +17,7 @@ out/
 *.png
 *.gif
 !assets/**
+!tools/edit-latency/**
 
 # 작업 메모다. plugin/(skills/ · .claude-plugin/ 포함)은 제품이므로 추적한다.
 # .claude/skills/ 는 dev-skills-src/ 의 생성물(이 저장소를 개발할 때 쓰는 스킬)이라 추적한다.
@@ -41,5 +42,5 @@ __pycache__/
 
 # 뷰어 개발 도구와 Storybook 정적 출력은 설치본에 싣지 않는다.
 node_modules/
-viewer-src/storybook-static/
+src/clients/viewer/storybook-static/
 *.hprof

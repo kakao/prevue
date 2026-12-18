@@ -1,6 +1,6 @@
 import { store as e } from "./store.js";
 import { reduced as t } from "./motion.js";
-// src/runtime/board.ts
+// src/clients/viewer/src/runtime/board.ts
 var n = () => document.getElementById("cards");
 function r(e) {
 	return n()?.querySelector(`.card[data-i="${e}"]`) || null;

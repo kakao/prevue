@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
-import { WorkspaceBody } from '../../viewer-src/stories/workspace';
+import { WorkspaceBody } from '../../src/clients/viewer/stories/workspace';
 import './dock-icons.css';
 
 // 조작 독을 아이콘만 남길 때의 그림 후보 — 지금 모양(아이콘 + 글자)을 기준으로 독 실제 크기에서 라이트 · 다크를 나란히 본다.
 // 고른 것(2026-11-11, 사용자): 돌리기 B 카메라 점 · 접기 B 모으기 · 벌리기 화살표 · 인셋 B 안쪽 점선.
-// 돌리기 · 접기는 실제 독(viewer-src/src/components/WorkspaceShell.tsx)에 옮겼고, 인셋 그림은 인셋 오버레이 토글이 쓴다. 이 스토리는 고른 기록으로 남는다.
+// 돌리기 · 접기는 실제 독(src/clients/viewer/src/components/WorkspaceShell.tsx)에 옮겼고, 인셋 그림은 인셋 오버레이 토글이 쓴다. 이 스토리는 고른 기록으로 남는다.
 const meta = { title: '시안/조작 독 아이콘' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

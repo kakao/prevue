@@ -21,14 +21,14 @@ import gradle_jdk  # noqa: E402
 import kotlin_source  # noqa: E402
 import viewer  # noqa: E402
 
-PLUGIN = "plugin/daemon"
+PLUGIN = "src/server"
 
 
 LAYERS_KEY = re.compile(r"prevue\.layers(?:\s*[=:]\s*|\s+)(.*)")
 
 
 def read_layers(properties):
-    """gradle.properties 본문에서 층 모듈의 폴더(plugin/daemon 기준). settings 가 java.util.Properties 로 읽으니 그 규칙대로 —
+    """gradle.properties 본문에서 층 모듈의 폴더(src/server 기준). settings 가 java.util.Properties 로 읽으니 그 규칙대로 —
     키 앞 공백 · `=` `:` 공백 구분자 · 주석(# !) · 같은 키는 마지막 것. 줄 이음(\\)은 쓰지 않는다"""
     value = None
     for line in properties.splitlines():
@@ -42,22 +42,25 @@ def read_layers(properties):
     return layers
 
 
-# 조립 · 브리지는 :daemon(D-140 · D-148) — 루트(plugin/daemon)에는 빌드 파일만 있다.
+# 조립 · 브리지는 :app — 루트(src/server)에는 빌드 파일만 있다.
 # lint.sh 는 사용자의 cwd 에서 부른다 — 저장소 루트로 옮기기(main) 전에 읽으므로 이 파일 기준으로 찾는다
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
 # build-logic(D-140)의 convention plugin 도 제품 소스다.
-ROOTS = ("plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/") + tuple(
-    "plugin/daemon/%s/src/main/kotlin/" % m for m in MODULES)
-# 옮기기 전의 자리 — 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
+ROOTS = ("src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
+    "src/server/%s/src/main/kotlin/" % m for m in MODULES)
+# 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
 # 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
-OLD_ROOTS = tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("entity", "domain", "json", "adapter/infra", "adapter/entry", "app")) + (
+OLD_ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
+             "src/server/application/src/main/kotlin/", "src/server/infrastructure/src/main/kotlin/") + tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("application", "infrastructure", "entity", "domain", "json", "adapter/infra", "adapter/entry", "app") + MODULES) + (
+             "plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/",
              "plugin/daemon/app/src/bridge/kotlin/",
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
-TEST_SETS = tuple((m, s) for m in ("daemon",) + MODULES for s in ("test", "integrationTest"))
-TEST_ROOTS = tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
-TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/")
+TEST_SETS = tuple((m, s) for m in ("app", "fake") + MODULES for s in ("test", "integrationTest")) + (("fake", "main"),)
+TEST_ROOTS = tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+OLD_TEST_ROOTS = ("src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("daemon", "test"), ("daemon", "integrationTest")))
+TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/|/fake/src/main/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
 LINT_BUILD = "build/lint"
 
@@ -65,7 +68,7 @@ LINT_BUILD = "build/lint"
 def detekt_reports(modules):
     """모듈의 빌드 디렉터리는 init script 가 LINT_BUILD/<프로젝트 경로> 로 둔다(`:a:b` → a/b) — 끝 이름이 같은 모듈이 있어도 겹치지 않는다.
     폴더가 프로젝트 경로를 그대로 따른다(Gradle 기본). 소스가 없는 루트 · 빈 부모의 보고서는 기대하지 않는다"""
-    return tuple("%s/%s/daemon/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, s) for s in ("main", "bridge")) + tuple(
+    return tuple("%s/%s/app/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, s) for s in ("main", "bridge")) + tuple(
         "%s/%s/%s/reports/detekt/main.xml" % (PLUGIN, LINT_BUILD, m) for m in modules)
 
 
@@ -98,10 +101,10 @@ BASELINE = "tools/lint/clock-sleep-baseline.txt"
 NAME_RULES = {"MeaninglessName": "name/meaningless"}
 NAME_BASELINE = "tools/lint/name-baseline.txt"
 # 심은 위반은 detektMain 의 baseline · excludes 를 타지 않는 전용 태스크에서 검사한다
-SEED_TASK = ":application:detektLayerSeeds"
-SEED_REPORT = "%s/%s/application/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
-BUILD_LOGIC_TASK = ":application:detektBuildLogic"
-BUILD_LOGIC_REPORT = "%s/%s/application/reports/detekt/buildLogic.xml" % (PLUGIN, LINT_BUILD)
+SEED_TASK = ":core:detektLayerSeeds"
+SEED_REPORT = "%s/%s/core/reports/detekt/layerSeeds.xml" % (PLUGIN, LINT_BUILD)
+BUILD_LOGIC_TASK = ":core:detektBuildLogic"
+BUILD_LOGIC_REPORT = "%s/%s/core/reports/detekt/buildLogic.xml" % (PLUGIN, LINT_BUILD)
 EXTERNAL = re.compile(r"^//\s*외부:")
 INIT_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "detekt.init.gradle.kts"))
 DETEKT_CONFIG = "tools/lint/detekt.yml"
@@ -115,7 +118,7 @@ DETEKT_GROUPS = {
     "NestedBlockDepth": "metric/nested-depth", "MaxLineLength": "metric/line-length",
     "UnusedPrivateFunction": "dead/unused-private-function", "UnusedPrivateProperty": "dead/unused-private-property",
     "UnusedPrivateClass": "dead/unused-private-class", "UnusedParameter": "dead/unused-parameter",
-    "UnreachableCode": "dead/unreachable-code",
+    "UnusedImport": "dead/unused-import", "UnreachableCode": "dead/unreachable-code",
 }
 DETEKT_ADVICE = {
     "metric/long-method": "함수를 하는 일마다 나눈다",
@@ -384,13 +387,15 @@ def changed_lines(base):
     return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
 
 
-SCRIPT_PATHS = ("plugin/bin", "plugin/cli")
-VIEWER_PATH = "viewer-src"
-VIEWER_SKIPPED = ("viewer-src/node_modules/", "viewer-src/storybook-static/")
+SCRIPT_PATHS = ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
+BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/cli/*/**",)
+VIEWER_PATH = "src/clients/viewer"
+OLD_VIEWER_PATH = "viewer-src"
+VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
 
 
 def script_file(path):
-    return re.fullmatch(r"plugin/bin/[^/]+|plugin/cli/[^/]+\.py", path) is not None
+    return re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
 
 
 def viewer_file(path):
@@ -403,7 +408,7 @@ def kotlin_file(path):
 
 
 def touched_files(base):
-    pathspecs = ROOTS + TEST_ROOTS + (VIEWER_PATH,)
+    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH)
     out = set()
     for ln in git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
         parts = ln.split("\t")
@@ -429,13 +434,19 @@ def stale_comments(touched, new):
 
 def new_script_comments(base):
     found = []
-    for path, lines in sorted(diff_lines(base, SCRIPT_PATHS, script_file).items()):
+    pathspecs = SCRIPT_PATHS + BAKED_SCRIPT_COPIES
+    moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs))
+    for path, lines in sorted(diff_lines(base, pathspecs, script_file).items()):
         if not os.path.isfile(path):
             continue
         with open(path, encoding="utf-8") as f:
             text = f.read()
         try:
-            hits = comments.new_script_comments(path, text, lines, git("show", "%s:%s" % (base, path), check=False))
+            previous = git("show", f"{base}:{moved.get(path, path)}", check=False)
+            if not previous and path.startswith("src/"):
+                old_dir = "bin" if "/bin/" in path else "cli"
+                previous = git("show", f"{base}:plugin/{old_dir}/{os.path.basename(path)}", check=False)
+            hits = comments.new_script_comments(path, text, lines, previous)
         except ValueError as error:
             raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
         found.extend(Finding(path, line, "comment/new", comments.NEW_ADVICE) for line in hits)

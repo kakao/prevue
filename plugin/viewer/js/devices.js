@@ -1,4 +1,4 @@
-// src/runtime/devices.ts
+// src/clients/viewer/src/runtime/devices.ts
 var e = {
 	s26: {
 		name: "Galaxy S26",

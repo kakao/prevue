@@ -1,0 +1,221 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { fetchGalleryCard, post } from '../runtime/api';
+import { flash } from '../runtime/capsule';
+import { store } from '../runtime/store';
+import { useHost } from '../host';
+import { AllIcon } from './FileIcon';
+import { useMessages, type Messages } from '../messages';
+import type { PreviewFile } from '../match';
+import { activeKey, type ViewerState } from '../state';
+import { moduleOf } from '../module-name';
+import { byChanged, cachedView, cardKey, commonHead, groupsOf, majorityModule, moduleShown, packageOf, previewNames, stale as isStale, stemOf, titleOf } from '../gallery/cards';
+import { createCardQueue, type CardImage, type CardQueue, type CardView } from '../gallery/queue';
+import { closeGallery, closeSheet, currentLayer, galleryShown, loadFiles, markShown, openGallery, openSheet, reopenSheet, sheetClosed, useLayer } from '../gallery/layer';
+import { GallerySheet, type SheetText } from './GallerySheet';
+import { Alert, FileName, Names } from './GalleryParts';
+import { useVeil } from './Veil';
+
+const queue = createCardQueue(fetchGalleryCard);
+
+type Watch = { add(el: Element, cb: (on: boolean) => void): () => void };
+function watcher(rootMargin: string): () => Watch {
+  let w: Watch | null = null;
+  return () => w ??= (() => {
+    const cbs = new Map<Element, (on: boolean) => void>();
+    const io = new IntersectionObserver(es => { for (const e of es) cbs.get(e.target)?.(e.isIntersecting); }, { rootMargin });
+    return { add(el, cb) { cbs.set(el, cb); io.observe(el); return () => { cbs.delete(el); io.unobserve(el); }; } };
+  })();
+}
+const inView = watcher('0px');
+const nearView = watcher('200% 0px');
+
+export type CardText = { title: string; file: string; names: string[]; mod: string; pkg: string | null };
+
+const NO_GHOSTS: Array<CardImage | null> = [];
+
+export const GalleryCard = memo(function GalleryCard({ text, view, stale = false, near = true, shown = true, onOpen, onLost }: {
+  text: CardText; view: CardView; stale?: boolean; near?: boolean; shown?: boolean; onOpen?: (byKey: boolean) => void; onLost?: () => void;
+}) {
+  const ghosts = view.status === 'done' ? [view.front[1]?.image ?? null, view.front[2]?.image ?? null] : NO_GHOSTS;
+  const { phrase, serverText } = useMessages();
+  const state = view.status === 'done' ? 'done' : view.status === 'error' ? 'failed' : 'loading';
+  const [settled, setSettled] = useState(false);
+  const ready = view.status === 'error' || (view.status === 'done' && settled);
+  const [veil, settle] = useVeil(shown, ready);
+  const tall = view.status !== 'done' || view.image.w <= view.image.h;
+  const sheets = view.status === 'done' ? view.sheets : 0;
+  const why = view.status === 'error' ? serverText(view.failure) : '';
+  return <article className="gcard" data-state={state} data-stale={stale || undefined} aria-busy={state === 'loading'}>
+    <button className="gcard-hit" type="button" aria-haspopup="dialog" onClick={e => onOpen?.(e.detail === 0)}>
+      <span className="gcard-cover" data-veil={veil} onAnimationEnd={settle}>
+        {view.status === 'error'
+          ? <span className="gcard-fail"><Alert /><span className="gcard-fail-t">{phrase('gallery.failed')}</span>
+              {why && <span className="gcard-fail-why">{why}</span>}</span>
+          : view.status === 'done' && <span className="gcard-stack" data-o={tall ? 'tall' : 'wide'}>
+              {(['r', 'l'] as const).slice(0, ghosts.filter(Boolean).length).map(g => {
+                const img = shown ? ghosts[g === 'r' ? 0 : 1] : null;
+                return <span key={g} className="gcard-ghost" data-g={g}>{img && <img src={img.url} width={img.w} height={img.h} alt="" decoding="async" />}</span>;
+              })}
+              <span className="gcard-shot">{near && <img src={view.image.url} width={view.image.w} height={view.image.h} alt="" decoding="async"
+                onLoad={e => { e.currentTarget.classList.add('in'); setSettled(true); }}
+                onError={() => { setSettled(true); onLost?.(); }} />}</span>
+            </span>}
+      </span>
+      <span className="gcard-body">
+        <span className="gcard-head">
+          <FileName className="gcard-file" title={text.title} file={text.file} />
+          {sheets > 1 && <span className="gcard-n">{phrase('board.count', { n: sheets })}</span>}
+          {stale && <span className="gcard-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
+        </span>
+        {text.names.length > 0 && <Names className="gcard-fns" names={text.names} />}
+        {text.pkg != null && <span className="gcard-loc">{text.mod && <><b className="gcard-mod">{text.mod}</b>{' '}</>}<span className="gcard-pkg">{text.pkg}</span></span>}
+      </span>
+    </button>
+  </article>;
+});
+
+type Row = { f: PreviewFile; order: number; text: CardText };
+
+const LiveCard = memo(function LiveCard({ f, order, text, cards, onOpen }: {
+  f: PreviewFile; order: number; text: CardText; cards: CardQueue; onOpen: (f: PreviewFile, byKey: boolean) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const key = cardKey(f);
+  const queued = useSyncExternalStore(cards.subscribe, () => cards.get(key));
+  const [broken, setBroken] = useState(false);
+  const cachedCard = useMemo(() => (broken ? null : cachedView(f)), [broken, f]);
+  const cached = !!cachedCard;
+  const view = cachedCard ?? queued;
+  const [near, setNear] = useState(false);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current!;
+    const off = inView().add(el, on => { setShown(on); if (!on) cards.drop(key); else if (!cached) cards.want(key, f.path, order); });
+    const offNear = nearView().add(el, setNear);
+    return () => { off(); offNear(); cards.drop(key); };
+  }, [key, order, cards, cached]);
+  const open = useCallback((byKey: boolean) => onOpen(f, byKey), [onOpen, f]);
+  const lost = useCallback(() => (cached ? setBroken(true) : cards.lost(key, f.path, order)), [cached, cards, key, f, order]);
+  const stale = view.status === 'done' && isStale(f, view.image);
+  return <div ref={ref} className="gcard-slot" data-path={f.path}>
+    <GalleryCard text={text} view={view} stale={stale} near={near} shown={shown} onOpen={open} onLost={lost} />
+  </div>;
+});
+
+function sections(files: PreviewFile[]) {
+  const head = commonHead(files);
+  const major = majorityModule(files.map(f => f.module));
+  const groups = groupsOf(byChanged(files).map(f => ({ f, pkg: packageOf(f, head) })));
+  let order = 0;
+  return groups.map(g => ({ name: g.name, rows: g.items.map(({ f, pkg }): Row => {
+    const file = stemOf(f), mod = moduleOf(f.module);
+    return { f, order: order++, text: { title: titleOf(file), file, names: previewNames(f.functions, file),
+      mod: g.name == null ? moduleShown(mod, f.module, pkg, major) : '', pkg: g.name == null ? pkg : null } };
+  }) }));
+}
+
+async function openFile(f: PreviewFile, { phrase, serverText }: Messages) {
+  if (f.path === activeKey(store.st)) { closeGallery(); return; }
+  const r = await post('/viewer/open', { file: f.path }).then(r => r.json()).catch((e: Error) => ({ ok: false, message: phrase('open.failed', { why: e.message }) }));
+  if (!r.ok) flash(serverText(r.message) || phrase('open.cannot'));
+}
+
+export const GalleryGrid = memo(function GalleryGrid({ files, ready, cards, onOpen }: {
+  files: PreviewFile[] | null; ready: boolean; cards: CardQueue; onOpen: (f: PreviewFile, byKey: boolean) => void;
+}) {
+  const { phrase } = useMessages();
+  const groups = useMemo(() => (files ? sections(files) : null), [files]);
+  return <div className="gallery-in">
+    <div className="gallery-head">
+      <h1 className="gallery-title">{phrase('gallery.title')}</h1>
+      {files && <span className="gallery-n">{files.length}</span>}
+      <span className="gallery-sort">{phrase('gallery.sort')}</span>
+    </div>
+    {!groups || (!ready && !groups.length) ? <p className="gallery-note">{phrase('quickopen.loading')}</p>
+      : !groups.length ? <p className="gallery-note">{phrase('quickopen.none')}</p>
+      : groups.map(g => <section key={g.name ?? ''} className="gallery-group">
+          <h2 className="gallery-ghead">{g.name ?? phrase('gallery.other')}<span>{g.rows.length}</span></h2>
+          <div className="gallery-grid">{g.rows.map(r => <LiveCard key={r.f.path} f={r.f} order={r.order} text={r.text} cards={cards} onOpen={onOpen} />)}</div>
+        </section>)}
+  </div>;
+});
+
+export function Gallery({ shown: on, state, draw, host }: { shown: boolean; state: ViewerState | null; draw: number; host?: HTMLElement }) {
+  const messages = useMessages();
+  const s = useLayer();
+  const { element, place } = useHost(host);
+  const scroll = useRef({ gallery: 0, board: 0, over: false });
+
+  useLayoutEffect(() => {
+    if (!state) return;
+    const l = currentLayer();
+    if (l.open && (state.screen === 'focus' || activeKey(state) !== l.openedOver)) closeGallery();
+  }, [draw]);
+
+  useLayoutEffect(() => {
+    if (!element) return;
+    const was = galleryShown();
+    markShown(on);
+    element.hidden = !on;
+    if (on === was) return;
+    const over = state?.screen === 'board' || state?.screen === 'vacant';
+    if (on) {
+      loadFiles();
+      if (over) scroll.current.board = scrollY;
+      scroll.current.over = over;
+      const y = scroll.current.gallery;
+      queueMicrotask(() => scrollTo(0, y));
+    } else {
+      scroll.current.gallery = scrollY;
+      if (scroll.current.over && over && activeKey(state) === currentLayer().openedOver) { const y = scroll.current.board; queueMicrotask(() => scrollTo(0, y)); }
+    }
+  }, [on, element]);
+
+  useLayoutEffect(() => { queue.pause(!on || !!s.sheet); }, [on, s.sheet]);
+  useEffect(() => {
+    if (s.sheet && (!on || (s.files && !s.files.some(f => f.path === s.sheet!.path)))) sheetClosed();
+  }, [on, s.files, s.sheet]);
+
+  const latest = useRef(messages);
+  latest.current = messages;
+  const onPeek = useCallback((f: PreviewFile, byKey: boolean) => openSheet(f.path, byKey), []);
+  const peek = on && s.sheet ? s.files?.find(f => f.path === s.sheet!.path) ?? null : null;
+  return place(<>
+    <GalleryGrid files={s.files} ready={s.ready} cards={queue} onOpen={onPeek} />
+    {peek && <SheetHost key={peek.path} f={peek} files={s.files!} closing={s.sheet!.closing} byKey={s.sheet!.byKey} onOpen={() => openFile(peek, latest.current)} />}
+  </>, (ref, body) => <section id="galleryView" className="gallery" ref={ref}>{body}</section>);
+}
+
+function sheetText(f: PreviewFile, files: PreviewFile[]): SheetText {
+  const file = stemOf(f), mod = moduleOf(f.module);
+  return { title: titleOf(file), file, names: previewNames(f.functions, file), pkg: packageOf(f, []),
+    mod: moduleShown(mod, f.module, packageOf(f, commonHead(files)), majorityModule(files.map(m => m.module))) };
+}
+
+function SheetHost({ f, files, closing, byKey, onOpen }: { f: PreviewFile; files: PreviewFile[]; closing: boolean; byKey: boolean; onOpen(): void }) {
+  const key = cardKey(f);
+  const queued = useSyncExternalStore(queue.subscribe, () => queue.get(key));
+  const cachedCard = useMemo(() => cachedView(f), [f]);
+  const view = cachedCard ?? queued;
+  useEffect(() => { if (!cachedCard) queue.urgent(key, f.path); }, [key]);
+  const text = useMemo(() => sheetText(f, files), [f, files]);
+  return <GallerySheet file={f} text={text} view={view} closing={closing} byKey={byKey} onClose={closeSheet} onClosed={sheetClosed} onOpen={onOpen} onReopen={reopenSheet} />;
+}
+
+export function GalleryEntry({ on, count, host }: { on: boolean; count: number | null; host?: HTMLElement | null }) {
+  const { phrase } = useMessages();
+  const { element, place } = useHost(host);
+  useLayoutEffect(() => {
+    if (!element) return;
+    element.classList.toggle('on', on);
+    if (on) element.setAttribute('aria-current', 'page'); else element.removeAttribute('aria-current');
+  }, [element, on]);
+  useLayoutEffect(() => {
+    if (!element) return;
+    const click = () => { if (!on) openGallery(); };
+    element.addEventListener('click', click);
+    return () => element.removeEventListener('click', click);
+  }, [element, on]);
+  const body = <><AllIcon /><span className="rail-open-t">{phrase('rail.all')}</span>{count != null && <span className="rail-all-n">{count}</span>}</>;
+  return place(body, (ref, children) => <button className={on ? 'rail-all on' : 'rail-all'} id="railAll" ref={ref} type="button">{children}</button>);
+}

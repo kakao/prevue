@@ -16,13 +16,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "lint"))
 import gradle_jdk  # noqa: E402
 
-TASKS = [":daemon:syncRuntimeLibs", ":daemon:syncCompilerJars", ":daemon:assembleLayoutlibData"]
+TASKS = [":app:syncToolchain"]
 
 
 def bake(env, *extra):
     offline = [] if os.environ.get("CI") else ["--offline"]
     cmd = ["./gradlew", "-q", "--no-daemon"] + offline + list(extra) + TASKS
-    r = subprocess.run(cmd, cwd=os.path.join(ROOT, "plugin", "daemon"), env=env, capture_output=True, text=True)
+    r = subprocess.run(cmd, cwd=os.path.join(ROOT, "src", "server"), env=env, capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit("검사를 못 했다: 굽기 실패 (%s)\n%s" % (" ".join(cmd), (r.stdout + r.stderr)[-3000:]))
 
@@ -80,7 +80,7 @@ def main():
 
         rewritten = sorted(p for p in before if p != changed_rel and after.get(p) != before[p])
         if rewritten:
-            failures.append("내용이 같은 파일 %d개가 다시 쓰였다(예: %s) — 열어 둔 데몬이 죽는다" % (len(rewritten), rewritten[0]))
+            failures.append("내용이 같은 파일 %d개가 다시 쓰였다(예: %s) — 열어 둔 서버가 죽는다" % (len(rewritten), rewritten[0]))
         if after.get(changed_rel, (None,))[0] == before[changed_rel][0]:
             failures.append("내용이 다른 파일을 같은 inode 에 덮어썼다: %s" % changed_rel)
         elif digest(changed) != original:

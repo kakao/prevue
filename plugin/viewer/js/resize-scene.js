@@ -2,7 +2,7 @@ import { DEVICES as e, DEVICE_MENU as t } from "./devices.js";
 import { phrase as n } from "./strings.js";
 import { reduced as r } from "./motion.js";
 import { createStore as i } from "./store.js";
-// src/scene/calc.ts
+// src/clients/viewer/src/scene/calc.ts
 var a = (e, t, n) => e + (t - e) * n, o = (e, t, n) => Math.min(n, Math.max(t, e)), s = (e, t, n) => {
 	let r = o((n - e) / (t - e), 0, 1);
 	return r * r * (3 - 2 * r);
@@ -352,7 +352,7 @@ var ye = (e, t, n) => e.map(([e, r, i, a, o]) => `${B((e * Math.cos(t) + r * Mat
 	slW: 240,
 	slH: 240
 }, Ce = (e) => `${((e - 240) / 1360 * 100).toFixed(3)}%`, we = (e, t) => e > 0 && t - e > 40;
-// src/scene/draw.ts
+// src/clients/viewer/src/scene/draw.ts
 function Te(e, t, n, r) {
 	let i = e.stretchOf.get(t);
 	(i || !e.seeding || e.seeding.has(t)) && (i || (i = {
@@ -906,7 +906,7 @@ var Be = (e, t, n, r, i, a = 0) => {
 		["--lens-glint", S.glint * 100 + "%"]
 	]) e.style.setProperty(n, r);
 }, Ve = (e, t, n, r, i, a = 0) => e.forEach((e, o) => t[o] ? Be(e, t[o], n, r, i, a) : e.style.opacity = "0");
-// src/scene/engine.ts
+// src/clients/viewer/src/scene/engine.ts
 function U(t, n) {
 	let r;
 	if (n === "original") r = { ...t.ORIGINAL };
@@ -1410,7 +1410,7 @@ function Tt(e, t = !1) {
 	let n = `${e.root.clientWidth}:${e.root.clientHeight}:${e.badge.w}:${e.below}`;
 	(n !== e.roomSize || t) && (e.roomSize = n, e.cur && !e.rig.on && !e.spin.on && K(e, G(e, e.cur), performance.now(), e.tr?.kind === "size" ? u(E.frameDur, E.frameBounce) : null), J(e), e.cur && (e.clock.t = performance.now(), yt(e)));
 }
-// src/scene/dock.ts
+// src/clients/viewer/src/scene/dock.ts
 var Et = [
 	"original",
 	"size",
@@ -1631,7 +1631,7 @@ function Zt(e) {
 		}
 	};
 }
-// src/scene/state.ts
+// src/clients/viewer/src/scene/state.ts
 var Qt = (e) => ({
 	el: e,
 	cam: $(e, ".cam"),
@@ -1815,7 +1815,7 @@ function on(e, t) {
 		below: 0
 	};
 }
-// src/runtime/resize-scene.ts
+// src/clients/viewer/src/runtime/resize-scene.ts
 function sn(e, t) {
 	let n = on(e, t), r = Zt(n), i = (e) => jt(n, e);
 	return {

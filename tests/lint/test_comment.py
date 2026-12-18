@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comments  # noqa: E402
 import lint  # noqa: E402
 
-KT = "plugin/daemon/infrastructure/src/main/kotlin/prevue/infrastructure/A.kt"
-KT_TEST = "plugin/daemon/daemon/src/test/kotlin/prevue/daemon/ATest.kt"
+KT = "src/server/infra/src/main/kotlin/prevue/infrastructure/A.kt"
+KT_TEST = "src/server/app/src/test/kotlin/prevue/server/ATest.kt"
 
 
 class KotlinStale(unittest.TestCase):
@@ -97,14 +97,17 @@ class Scope(unittest.TestCase):
         self.assertTrue(lint.kotlin_file(KT))
         self.assertTrue(lint.kotlin_file(KT_TEST))
         self.assertFalse(lint.kotlin_file("tests/lint/layer/prevue/A.kt"))
-        self.assertTrue(lint.viewer_file("viewer-src/src/a.tsx"))
-        self.assertTrue(lint.viewer_file("viewer-src/stories/a.stories.tsx"))
-        self.assertTrue(lint.viewer_file("viewer-src/lint/a.mjs"))
-        self.assertFalse(lint.viewer_file("viewer-src/node_modules/x/a.js"))
-        self.assertFalse(lint.viewer_file("viewer-src/src/a.d.ts"))
+        self.assertTrue(lint.viewer_file("src/clients/viewer/src/a.tsx"))
+        self.assertTrue(lint.viewer_file("src/clients/viewer/stories/a.stories.tsx"))
+        self.assertTrue(lint.viewer_file("src/clients/viewer/lint/a.mjs"))
+        self.assertFalse(lint.viewer_file("src/clients/viewer/node_modules/x/a.js"))
+        self.assertFalse(lint.viewer_file("src/clients/viewer/src/a.d.ts"))
         self.assertTrue(lint.script_file("plugin/bin/prevue"))
         self.assertTrue(lint.script_file("plugin/cli/prevue_plan.py"))
         self.assertFalse(lint.script_file("plugin/cli/help/wait.txt"))
+        self.assertTrue(lint.script_file("src/clients/cli/bin/prevue"))
+        self.assertTrue(lint.script_file("src/launcher/prevue_plan.py"))
+        self.assertFalse(lint.script_file("src/clients/cli/help/wait.txt"))
 
 
 class Touched(unittest.TestCase):
@@ -115,7 +118,7 @@ class Touched(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.email", "lint@test")
         self.git("config", "user.name", "lint")
-        for path in ("viewer-src/src/moved.ts", "viewer-src/src/edited.ts", "viewer-src/src/trimmed.ts", "viewer-src/src/same.ts"):
+        for path in ("src/clients/viewer/src/moved.ts", "src/clients/viewer/src/edited.ts", "src/clients/viewer/src/trimmed.ts", "src/clients/viewer/src/same.ts"):
             self.write(path, "export const a = 1;\nexport const b = 2;\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
@@ -133,11 +136,34 @@ class Touched(unittest.TestCase):
             f.write(text)
 
     def test_이름만_바꾼_파일은_빼고_지운_줄만_있는_파일과_새_파일은_넣는다(self):
-        self.git("mv", "viewer-src/src/moved.ts", "viewer-src/src/renamed.ts")
-        self.write("viewer-src/src/edited.ts", "export const a = 3;\nexport const b = 2;\n")
-        self.write("viewer-src/src/trimmed.ts", "export const a = 1;\n")
+        self.git("mv", "src/clients/viewer/src/moved.ts", "src/clients/viewer/src/renamed.ts")
+        self.write("src/clients/viewer/src/edited.ts", "export const a = 3;\nexport const b = 2;\n")
+        self.write("src/clients/viewer/src/trimmed.ts", "export const a = 1;\n")
         self.write(KT, "val a = 1\n")
-        self.assertEqual(lint.touched_files(self.base), sorted([KT, "viewer-src/src/edited.ts", "viewer-src/src/trimmed.ts"]))
+        self.assertEqual(lint.touched_files(self.base), sorted([KT, "src/clients/viewer/src/edited.ts", "src/clients/viewer/src/trimmed.ts"]))
+
+    def test_옛_자리에서_옮긴_파일과_손으로_쓴_자원은_뺀다(self):
+        self.write("viewer-src/src/old.ts", "export const a = 1;\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "old")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("mv", "viewer-src/src/old.ts", "src/clients/viewer/src/old.ts")
+        self.write("src/clients/viewer/assets/tokens.css", ":root { --a: 1px; }\n")
+        self.write("src/clients/viewer/src/fresh.css", ".a {}\n")
+        self.git("add", "-A")
+        self.assertEqual(lint.touched_files(base), ["src/clients/viewer/src/fresh.css"])
+
+    def test_구운_사본이_있어도_옮기며_이름을_바꾼_원본의_옛_주석은_새_주석이_아니다(self):
+        old = "".join("# 이유 %d\nv%d = %d\n" % (i, i, i) for i in range(8))
+        self.write("plugin/cli/daemon_records.py", old)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "old")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("rm", "-q", "plugin/cli/daemon_records.py")
+        self.write("src/launcher/server_records.py", old + "w = 9\n")
+        self.write("plugin/cli/launcher/server_records.py", old)
+        self.git("add", "-A")
+        self.assertEqual(lint.new_script_comments(base), [])
 
 
 if __name__ == "__main__":

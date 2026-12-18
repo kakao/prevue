@@ -1,0 +1,177 @@
+package prevue.application.domain.model
+
+
+data class Shot(
+    val out: RenderOutput,
+    val compile: CompileResult?,
+    val totalMs: Long,
+    val by: String,
+    val artifactRevision: Long,
+) {
+    val ok: Boolean get() = out.ok
+}
+
+data class SaveTiming(val detectMs: Long, val waitMs: Long)
+
+sealed interface LastResult {
+    val ok: Boolean
+    val image: RenderArtifact?
+    val tree: RenderArtifact?
+}
+
+data class ShowResult(
+    val shot: Shot,
+    val stale: Map<String, StaleReason>,
+    val atMs: Long? = null,
+    val frames: Int? = null,
+    val settled: Boolean? = null,
+    val timing: SaveTiming? = null,
+    val saveToScreenMs: Long? = null,
+    val tab: TabMove? = null,
+    val closedTab: String? = null,
+    val startedAtMs: Long? = null,
+    val coldMs: Long? = null,
+    val lines: Int? = null,
+) : LastResult {
+    override val ok get() = shot.ok
+    override val image get() = shot.out.image
+    override val tree get() = shot.out.tree
+}
+
+data class Settled(val shot: Shot, val stale: Map<String, StaleReason>, val frameStats: Map<String, Any?>) : LastResult {
+    override val ok get() = shot.ok
+    override val image get() = shot.out.image
+    override val tree get() = shot.out.tree
+}
+
+sealed interface ReloadResult {
+    val ok: Boolean
+
+    data class Rendered(val result: ShowResult) : ReloadResult {
+        override val ok get() = result.ok
+    }
+
+    data class CompileFailed(
+        val preview: PreviewSpec,
+        val compile: CompileResult,
+        val stale: Map<String, StaleReason>,
+        val totalMs: Long,
+        val by: String,
+        val timing: SaveTiming?,
+        val lines: Int? = null,
+        val read: Map<SourceId, Long> = emptyMap(),
+    ) : ReloadResult, LastResult {
+        val sources: Set<SourceId> get() = read.keys
+        override val ok = false
+        override val image: RenderArtifact? = null
+        override val tree: RenderArtifact? = null
+    }
+
+    data object NothingShown : ReloadResult {
+        override val ok = false
+    }
+
+    data class Unchanged(val files: List<String>) : ReloadResult {
+        override val ok = true
+    }
+
+    data class ResourcesStale(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
+        override val ok = false
+    }
+
+    data class NeedsGradleBuild(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
+        override val ok = false
+    }
+}
+
+sealed interface CardResult {
+    val index: Int
+
+    data class Drawn(override val index: Int, val shot: Shot, val cached: Boolean = false) : CardResult
+
+    data class WriteFailed(override val index: Int, val message: Phrase, val cached: Boolean = false) : CardResult
+
+    data class Skipped(override val index: Int, val reason: SkipReason) : CardResult
+
+    data class Pending(override val index: Int) : CardResult
+}
+
+enum class SkipReason { INTERACTIVE, RELOAD }
+
+sealed interface FocusResult {
+    val index: Int
+    data class On(override val index: Int, val result: ShowResult, val size: ScreenSize?) : FocusResult
+    data class Off(override val index: Int) : FocusResult
+}
+
+sealed interface TouchResult {
+    data class Settled(val result: ShowResult, val aim: Aim? = null, val point: List<Int>? = null) : TouchResult
+    data class Sent(val type: String, val x: Int, val y: Int, val by: String) : TouchResult
+    data class Missed(val miss: Miss) : TouchResult
+}
+
+data class Aim(val at: String, val index: Int, val of: Int, val node: ViewNode, val x: Int, val y: Int)
+
+sealed interface Miss {
+    val at: String
+    data class BadAt(override val at: String) : Miss
+    data class Choose(override val at: String, val candidates: List<Numbered>, val mixedLists: Boolean = false, val total: Int? = null) : Miss
+    data class NoSuch(override val at: String, val nth: Int, val candidates: List<Numbered>, val total: Int? = null) : Miss
+    data class OffScreen(override val at: String, val candidates: List<Numbered>) : Miss
+    data class Missing(override val at: String) : Miss
+    data class Broken(override val at: String) : Miss
+}
+
+sealed interface ScrollResult {
+    data class Settled(
+        val result: ShowResult, val container: Container?, val moved: Boolean,
+        val appeared: List<SeenItem> = emptyList(), val disappeared: List<GoneItem> = emptyList(),
+        val sought: Boolean = false, val found: SeenItem? = null, val passed: List<GoneItem> = emptyList(),
+    ) : ScrollResult
+    data class Missed(val miss: Miss) : ScrollResult
+}
+
+data class Container(val at: String?, val box: List<Int>, val axis: String, val list: ListSummary? = null)
+
+data class ListSummary(val total: Int, val first: Int?, val last: Int?, val canScrollForward: Boolean?, val canScrollBackward: Boolean?)
+
+data class SeenItem(val index: Int?, val key: Any?, val box: List<Int>?, val visible: Double, val at: String?, val semantics: Semantics?)
+
+data class GoneItem(val index: Int?, val key: Any?, val semantics: Semantics?)
+
+sealed interface TypeResult {
+    data class Settled(val result: ShowResult) : TypeResult
+    data class NoField(val why: String) : TypeResult
+}
+
+sealed interface ExternalResult {
+    data class Noted(val stale: Map<String, StaleReason>) : ExternalResult
+    data object NoPreview : ExternalResult
+    data object OutputsGone : ExternalResult
+    data object BuildPending : ExternalResult
+    data class Redrawn(val result: ShowResult) : ExternalResult
+}
+
+sealed interface WaitResult {
+    val ok: Boolean
+    val waitedMs: Long
+
+    data class BoardDone(
+        val file: SourceFile, val gen: Int, val complete: Boolean, override val waitedMs: Long,
+        val stale: Map<String, StaleReason>, val cards: List<CardView>, val interactiveCard: Int? = null,
+    ) : WaitResult {
+        override val ok get() = cards.all { it.ok == true }
+    }
+
+    data class Single(val last: LastResult?, override val waitedMs: Long) : WaitResult {
+        override val ok get() = last?.ok == true
+    }
+
+    data class CompileFailed(val failure: ReloadResult.CompileFailed, override val waitedMs: Long, val stale: Map<String, StaleReason>) : WaitResult {
+        override val ok = false
+    }
+
+    data class TimedOut(val message: String, override val waitedMs: Long, val stale: Map<String, StaleReason>, val board: BoardView?) : WaitResult {
+        override val ok = false
+    }
+}

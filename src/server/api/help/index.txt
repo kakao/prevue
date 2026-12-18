@@ -1,0 +1,38 @@
+prevue — renders Compose @Preview without Android Studio, shows it in the browser, and redraws on save without Gradle.
+Each response is one line of JSON. Details per command: prevue <command> --help
+
+Every response
+  exitCode                   the CLI's exit code, also in the response
+  outcome                    show · wait · reload · render · card · warmup · setup name what happened —
+                             BoardDone · Single · CompileFailed · TimedOut (the board answers of show and wait) ·
+                             Done · Failed · NeedsApproval · NeedsChoice · Blocked · NeedsEscalation · NoServer · Pending · Skipped ·
+                             Started (a background setup · warmup began) · Preparing (one is still running)
+  nextCall · thenCall        next · then as a call: tool (the command) and arguments (file · files · target, flags in camelCase).
+                             Only the shell output carries next · then; an MCP tool's answer carries the calls alone.
+                             A call without a file carries project when it needs a repository — that repository's folder (for warmup it is also --project).
+                             Paths are absolute.
+                             choose names the one argument left empty — don't make that call as is: put the ask to the person,
+                             set that argument to the option they pick (options), then call
+
+Viewing
+{view}
+
+The same screen as the person
+{live}
+
+Preparation and the server
+{server}
+
+Kinds of failure (failure values) and what to do: prevue failures --help
+
+Viewer language
+  --lang <code>              the viewer language for this call (ko, en, …). Pass the conversation's language on show and open.
+                             The CLI carries it into next · then, the viewer address in the response, and the address it opens in the browser
+
+Exit codes
+  0 success
+  1 render or compile failure (ok:false) · some cards are images from before the save (complete:false) · waiting timed out
+  2 usage · something is left to choose (need:"choose")
+  3 couldn't reach the server · not ready yet — read missing and next in the response; if there is an ask, put it to the person as is
+
+The repository is decided by the file path in the arguments, or by --project <directory>. Commands without either use the repository of the current directory, or failing that the running server if there is only one. Don't use --port.

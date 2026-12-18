@@ -1,0 +1,844 @@
+{
+  "shared": [
+    {
+      "name": "lang",
+      "kind": "language",
+      "flag": "--lang",
+      "required": false,
+      "note": "Viewer language — the conversation's language (ko, en, …)."
+    },
+    {
+      "name": "project",
+      "kind": "path",
+      "flag": "--project",
+      "required": false,
+      "note": "Absolute path of the repository folder. Needed when no other argument is a file."
+    }
+  ],
+  "answer": {
+    "head": ["ok","outcome","exitCode"],
+    "outcomes": ["BoardDone","Single","CompileFailed","TimedOut","Done","Failed","Pending","Skipped","NeedsEscalation","NeedsChoice","NeedsApproval","Blocked","NoServer","Started","Preparing"]
+  },
+  "commands": [
+    {
+      "name": "show",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/show"
+      },
+      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be shown: write the preview first, then show the file — that response is the result. viewer is the address to give the person as a link. complete:false means some cards are still images from before the last save. exitCode 3 means it can't draw yet — read missing and ask. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "board",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": true,
+      "insteadOf": null,
+      "usage": ["prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>] [--project <directory>]"],
+      "args": [
+        {
+          "name": "target",
+          "kind": "target",
+          "required": true,
+          "note": "Absolute path of the Kotlin file, or a preview function FQN — package.Function or Function works when one preview has that name; with several the response lists candidates."
+        },
+        {
+          "name": "index",
+          "kind": "count",
+          "flag": "--index",
+          "required": false,
+          "note": "Which card of an FQN that makes several.",
+          "min": 0
+        },
+        {
+          "name": "params",
+          "kind": "pairs",
+          "flag": "--param",
+          "required": false,
+          "note": "Preview parameters as key/value."
+        },
+        {
+          "name": "timeout",
+          "kind": "count",
+          "flag": "--timeout",
+          "required": false,
+          "note": "Seconds to wait for the board. Default 50.",
+          "min": 1,
+          "max": 110,
+          "default": 50,
+          "unit": "s"
+        },
+        {
+          "name": "detail",
+          "kind": "switch",
+          "flag": "--detail",
+          "required": false,
+          "note": "Also each card's thumb and tree paths."
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "wait",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/wait"
+      },
+      "description": "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome CompileFailed: fix the code, the images are from before the save. TimedOut: read message. complete:false: a card is interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "changed",
+      "limitSeconds": 0,
+      "takesProject": true,
+      "outcome": true,
+      "insteadOf": null,
+      "usage": ["prevue wait [file...] [--timeout <seconds>] [--detail] [--project <directory>]"],
+      "args": [
+        {
+          "name": "files",
+          "kind": "files",
+          "required": false,
+          "note": "Absolute paths of the files that were saved."
+        },
+        {
+          "name": "timeout",
+          "kind": "count",
+          "flag": "--timeout",
+          "required": false,
+          "note": "Seconds to wait. Default 50.",
+          "min": 1,
+          "max": 110,
+          "default": 50,
+          "unit": "s"
+        },
+        {
+          "name": "detail",
+          "kind": "switch",
+          "flag": "--detail",
+          "required": false,
+          "note": "Also each card's thumb and tree paths."
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "close",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/close"
+      },
+      "description": "Close a viewer tab (for an FQN, its file's tab).",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue close <file|FQN> [--project <directory>]"],
+      "args": [
+        {
+          "name": "target",
+          "kind": "target",
+          "required": true,
+          "note": "Absolute path of the Kotlin file, or an FQN — package.Function or Function works when one preview has that name."
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "previews",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/previews"
+      },
+      "description": "List a file's @Previews, or with of the @Preview functions that call a composable directly — show one of them by FQN without asking. When definitions has several entries, let the person choose.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue previews <file> [--project <directory>]","prevue previews --of <composable> [<file>] [--project <directory>]"],
+      "args": [
+        {
+          "name": "file",
+          "kind": "path",
+          "required": false,
+          "note": "Absolute path."
+        },
+        {
+          "name": "of",
+          "kind": "word",
+          "flag": "--of",
+          "required": false,
+          "note": "Composable name."
+        }
+      ],
+      "rules": [
+        {
+          "rule": "atLeastOne",
+          "of": [["file"],["of"]]
+        }
+      ]
+    },
+    {
+      "name": "board",
+      "runs": "server",
+      "route": {
+        "method": "GET",
+        "path": "/board"
+      },
+      "description": "The board: each card's generation, success, staleness and PNG path.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue board [--project <directory>]"],
+      "args": [],
+      "rules": []
+    },
+    {
+      "name": "card",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/card"
+      },
+      "description": "Draw one card of the board — also how to see a card show or wait left out; force redraws a card already drawn. Its image comes inline.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "single",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": true,
+      "insteadOf": null,
+      "usage": ["prevue card <index> [--force] [--project <directory>]"],
+      "args": [
+        {
+          "name": "index",
+          "kind": "count",
+          "required": true,
+          "note": "Card index on the board.",
+          "min": 0
+        },
+        {
+          "name": "force",
+          "kind": "switch",
+          "flag": "--force",
+          "required": false
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "reload",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/reload"
+      },
+      "description": "Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": true,
+      "insteadOf": null,
+      "usage": ["prevue reload [file...] [--project <directory>]"],
+      "args": [
+        {
+          "name": "files",
+          "kind": "files",
+          "required": false
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "render",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/render"
+      },
+      "description": "Redraw the interactive card (the one focus turned on); fresh uses a new task, at is the animation frame at that many ms. To redraw one card of the board, use card with force instead. Its image comes inline.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "live",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": true,
+      "insteadOf": null,
+      "usage": ["prevue render [--fresh] [--at <ms>] [--project <directory>]"],
+      "args": [
+        {
+          "name": "fresh",
+          "kind": "switch",
+          "flag": "--fresh",
+          "required": false
+        },
+        {
+          "name": "at",
+          "kind": "count",
+          "flag": "--at",
+          "required": false,
+          "min": 0,
+          "unit": "ms"
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "selection",
+      "runs": "server",
+      "route": {
+        "method": "GET",
+        "path": "/selection"
+      },
+      "description": "Where the person last pointed in the viewer — file:line and ancestor chain. Read it when they say \"this\" or \"here\". exitCode 1 means nothing was pointed at: ask them to point, don't guess.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue selection [--ref] [--project <directory>]"],
+      "args": [
+        {
+          "name": "ref",
+          "kind": "switch",
+          "flag": "--ref",
+          "required": false
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "focus",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/focus"
+      },
+      "description": "Turn a card interactive (on) or back to the board (off), or change its size · device · orientation · system UI. The person may be using it — think before turning it off. Its image comes inline.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "live",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue focus <index> --on|--off [--project <directory>]","prevue focus <index> --size original|<W>x<H>|<status size.key> [--project <directory>]","prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right] [--project <directory>]","prevue focus <index> --system-ui annotated|on|off [--project <directory>]","prevue focus <index> --edge-to-edge auto|on [--project <directory>]"],
+      "args": [
+        {
+          "name": "index",
+          "kind": "count",
+          "required": true,
+          "note": "Card index on the board.",
+          "min": 0
+        },
+        {
+          "name": "on",
+          "kind": "switch",
+          "flag": "--on",
+          "required": false,
+          "opposite": "off"
+        },
+        {
+          "name": "off",
+          "kind": "switch",
+          "flag": "--off",
+          "required": false,
+          "opposite": "on"
+        },
+        {
+          "name": "size",
+          "kind": "word",
+          "flag": "--size",
+          "required": false
+        },
+        {
+          "name": "device",
+          "kind": "word",
+          "flag": "--device",
+          "required": false
+        },
+        {
+          "name": "folded",
+          "kind": "switch",
+          "flag": "--folded",
+          "required": false
+        },
+        {
+          "name": "orientation",
+          "kind": "choice",
+          "flag": "--orientation",
+          "required": false,
+          "choices": ["portrait","landscape-left","landscape-right"]
+        },
+        {
+          "name": "systemUi",
+          "kind": "choice",
+          "flag": "--system-ui",
+          "required": false,
+          "choices": ["annotated","on","off"]
+        },
+        {
+          "name": "edgeToEdge",
+          "kind": "choice",
+          "flag": "--edge-to-edge",
+          "required": false,
+          "choices": ["auto","on"]
+        }
+      ],
+      "rules": [
+        {
+          "rule": "notBoth",
+          "of": [["on"],["off"]]
+        }
+      ]
+    },
+    {
+      "name": "touch",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/touch"
+      },
+      "description": "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels (with thumb, read from the inline image; the settled response's point is the PNG pixel pressed). The settled image comes inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again with a matches entry's at. exitCode 1 with at means it isn't on screen: scroll first.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "live",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle] [--project <directory>]","prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle] [--project <directory>]"],
+      "args": [
+        {
+          "name": "at",
+          "kind": "word",
+          "flag": "--at",
+          "required": false,
+          "note": "<file>:<line>[#N] — the node that line drew."
+        },
+        {
+          "name": "x",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "y",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "thumb",
+          "kind": "switch",
+          "flag": "--thumb",
+          "required": false,
+          "note": "x · y are read from the inline image."
+        },
+        {
+          "name": "action",
+          "kind": "choice",
+          "required": false,
+          "choices": ["tap","press","drag","release","long"]
+        },
+        {
+          "name": "noSettle",
+          "kind": "switch",
+          "flag": "--no-settle",
+          "required": false
+        }
+      ],
+      "rules": [
+        {
+          "rule": "exactlyOne",
+          "of": [["at"],["x","y"]]
+        },
+        {
+          "rule": "onlyWith",
+          "of": [["thumb"],["x","y"]]
+        }
+      ]
+    },
+    {
+      "name": "scroll",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/scroll"
+      },
+      "description": "Scroll the interactive card by screens (default 1, negative is up · left). until stops when that target is fully visible. The settled image comes inline; settled:false means it didn't stop in 3 seconds.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "live",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>] [--project <directory>]"],
+      "args": [
+        {
+          "name": "amount",
+          "kind": "number",
+          "required": false,
+          "min": -10,
+          "max": 10
+        },
+        {
+          "name": "horizontal",
+          "kind": "switch",
+          "flag": "--horizontal",
+          "required": false
+        },
+        {
+          "name": "at",
+          "kind": "word",
+          "flag": "--at",
+          "required": false,
+          "note": "<file>:<line>[#N] — the node that line drew."
+        },
+        {
+          "name": "until",
+          "kind": "text",
+          "flag": "--until",
+          "required": false,
+          "note": "<file>:<line>[#N], or text to find."
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "type",
+      "runs": "server",
+      "route": {
+        "method": "POST",
+        "path": "/type"
+      },
+      "description": "Type into the focused text field of the interactive card — touch the field first. The settled image comes inline.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "live",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue type \"<text>\" [--project <directory>]"],
+      "args": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "open",
+      "runs": "client",
+      "route": null,
+      "description": "Open the viewer in the browser again. opened:false means give the viewer address to the person as a link.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue open [--lang <code>] [--project <directory>]"],
+      "args": [],
+      "rules": []
+    },
+    {
+      "name": "doctor",
+      "runs": "launcher",
+      "route": null,
+      "description": "What is missing to draw this file (missing) and what to do next. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": false,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue doctor <file>"],
+      "args": [
+        {
+          "name": "file",
+          "kind": "path",
+          "required": true,
+          "note": "Absolute path."
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "start",
+      "runs": "launcher",
+      "route": null,
+      "description": "Start the server. Don't assemble it — call it only from a nextCall.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "board",
+      "limitSeconds": 300,
+      "takesProject": false,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--watch <directory>]... [--no-watch] [--idle <minutes>] [--no-open]"],
+      "args": [
+        {
+          "name": "classpath",
+          "kind": "path",
+          "flag": "--classpath",
+          "required": true,
+          "note": "Absolute path."
+        },
+        {
+          "name": "resourcesFrom",
+          "kind": "path",
+          "flag": "--resources-from",
+          "required": false,
+          "note": "Absolute path."
+        },
+        {
+          "name": "show",
+          "kind": "target",
+          "flag": "--show",
+          "required": false
+        },
+        {
+          "name": "watch",
+          "kind": "files",
+          "flag": "--watch",
+          "required": false,
+          "note": "Directories to watch besides the repository's own sources."
+        },
+        {
+          "name": "noWatch",
+          "kind": "switch",
+          "flag": "--no-watch",
+          "required": false
+        },
+        {
+          "name": "idle",
+          "kind": "minutes",
+          "flag": "--idle",
+          "required": false
+        },
+        {
+          "name": "noOpen",
+          "kind": "switch",
+          "flag": "--no-open",
+          "required": false
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "setup",
+      "runs": "launcher",
+      "route": null,
+      "description": "Download the toolchain (external network) in the background — answers Started right away. Needs the person's approval — ask with the ask of a doctor or show response first. Then call the thenCall of that response.",
+      "readOnly": false,
+      "openWorld": true,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": false,
+      "outcome": true,
+      "insteadOf": {
+        "command": "warmup",
+        "reason": "setup only downloads the toolchain — the dump is warmup"
+      },
+      "usage": ["prevue setup [--offline] [--background]"],
+      "args": [
+        {
+          "name": "offline",
+          "kind": "switch",
+          "flag": "--offline",
+          "required": false
+        },
+        {
+          "name": "background",
+          "kind": "switch",
+          "flag": "--background",
+          "required": false
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "warmup",
+      "runs": "launcher",
+      "route": null,
+      "description": "Run Gradle once in the target repository for a module's classpath dump, in the background — answers Started right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first; when that response asks nothing (only the resources changed and the build settings are already read), call it as is. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "readOnly": false,
+      "openWorld": true,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": true,
+      "insteadOf": null,
+      "usage": ["prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--out <dump json>] [--background] [--show] [--no-open] [--project <directory>]"],
+      "args": [
+        {
+          "name": "file",
+          "kind": "path",
+          "required": false,
+          "note": "Absolute path."
+        },
+        {
+          "name": "variant",
+          "kind": "word",
+          "flag": "--variant",
+          "required": false
+        },
+        {
+          "name": "resourcesFrom",
+          "kind": "word",
+          "flag": "--resources-from",
+          "required": false
+        },
+        {
+          "name": "module",
+          "kind": "word",
+          "flag": "--module",
+          "required": false
+        },
+        {
+          "name": "out",
+          "kind": "output",
+          "flag": "--out",
+          "required": false,
+          "note": "Absolute path."
+        },
+        {
+          "name": "show",
+          "kind": "switch",
+          "flag": "--show",
+          "required": false
+        },
+        {
+          "name": "noOpen",
+          "kind": "switch",
+          "flag": "--no-open",
+          "required": false
+        },
+        {
+          "name": "background",
+          "kind": "switch",
+          "flag": "--background",
+          "required": false
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "status",
+      "runs": "server",
+      "route": {
+        "method": "GET",
+        "path": "/status"
+      },
+      "description": "The server's state — module, board, tabs, last render, stale (reason and remedy), viewer.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue status [--project <directory>]"],
+      "args": [],
+      "rules": []
+    },
+    {
+      "name": "log",
+      "runs": "launcher",
+      "route": null,
+      "description": "The end of the server log.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue log [lines] [--project <directory>]"],
+      "args": [
+        {
+          "name": "lines",
+          "kind": "count",
+          "required": false,
+          "min": 1,
+          "max": 2000
+        }
+      ],
+      "rules": []
+    },
+    {
+      "name": "paths",
+      "runs": "launcher",
+      "route": null,
+      "description": "Where the toolchain, dumps and outputs are, how much space they use, and which old library copies can be deleted.",
+      "readOnly": true,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": false,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue paths"],
+      "args": [],
+      "rules": []
+    },
+    {
+      "name": "stop",
+      "runs": "launcher",
+      "route": null,
+      "description": "Stop servers — of this repository, or mine (this install's) or all. Don't restart by hand unless stale's remedy says so.",
+      "readOnly": false,
+      "openWorld": false,
+      "pictures": "none",
+      "limitSeconds": 120,
+      "takesProject": true,
+      "outcome": false,
+      "insteadOf": null,
+      "usage": ["prevue stop [--mine|--all] [--project <directory>]"],
+      "args": [
+        {
+          "name": "mine",
+          "kind": "switch",
+          "flag": "--mine",
+          "required": false,
+          "everyRepository": true
+        },
+        {
+          "name": "all",
+          "kind": "switch",
+          "flag": "--all",
+          "required": false,
+          "everyRepository": true
+        }
+      ],
+      "rules": [
+        {
+          "rule": "notBoth",
+          "of": [["mine"],["all"]]
+        }
+      ]
+    }
+  ]
+}

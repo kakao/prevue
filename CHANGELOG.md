@@ -8,6 +8,41 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-18
+
+The plugin now ships the built server, so updating no longer compiles Prevue on your Mac, and the preview process is called the server everywhere — run `prevue stop --all` before updating. New resources show up on save without a restart, and edits and resizing redraw faster. Agents open a preview by its short name in fewer calls, and the CLI rejects bad input and no longer answers with an old result as if it were current.
+
+### Before you update
+
+- **Run `prevue stop --all` before updating** — the preview process is now called the server everywhere (`~/.prevue/servers/`, CLI responses, help and skills), and the new CLI can't see or stop a server started by 0.26 or earlier, which otherwise keeps running until its idle timeout (60 min by default); the old `~/.prevue/daemons/` folder can be deleted afterwards.
+- **CLI responses say `server` where they said `daemon`** — `server`, `serverStale`, `servers`, `stoppedServers`, `otherServers`, the outcome `NoServer` (`no-server`) and `"server"` in `missing`; scripts that read the old names need updating.
+- **Updating no longer compiles Prevue on your Mac** — the plugin ships the built server, so `setup` and the first `start` after an update skip the Kotlin build of about 10 s.
+
+### Faster edits
+
+- **New string, color and dimension resources show up on save without restarting the server** — about 1 s instead of 5.4 s from save to the new picture on our test screen, for strings, colors, dimensions, plurals, arrays, integers, booleans and fractions.
+- **Edits show up faster** — from save to the picture in the browser, a body recompile takes 1.6 s instead of 1.9 s and recovering from a compile error 1.1 s instead of 1.5 s (median of 30 edits on our test screen).
+- **Dragging to resize redraws faster** — 10.7–14.0 ms per drag tick instead of 16.4–29.6 ms on a list screen (median).
+- **Prevue renders with layoutlib 17.1.0.**
+
+### Agents and the CLI
+
+- **Open a preview by a short name** — `show` and `close` (CLI and MCP) take `package.function`, `FileKt.function` or just the function name when one preview matches; when several match, nothing opens and the error lists their full names in `candidates`.
+- **Opening a preview by name over MCP answers like opening a file**, with its picture and the viewer address.
+- **Agents open and fix previews in fewer calls** — in our evals, opening a preview by name went from 8 calls and 16.7 s to 5 calls and 9.3 s (Claude Opus, 5 runs each), and agents write the `@Preview` first when a file has none instead of calling `show` on it.
+- **`doctor` no longer asks before reloading resources** when only resources changed in a module whose build settings Prevue already read, so the agent runs `warmup` without stopping; a changed build setting, the first preparation or a failed reload still ask.
+- **`prevue resolve` is gone — use `prevue doctor <file>`**, which gives the same verdict plus whether the server is alive; `prevue resolve` now prints the usage list and exits 2.
+- **Commands reject unknown options, extra arguments and out-of-range numbers** with the reason and the usage, exit 2 — `--timeout 200` used to run as 110.
+- **`prevue touch <x> <y> --thumb`** (MCP `thumb`) takes a point read from the 480 px inline picture, MCP responses say when their picture is scaled down, and touch responses report the `point` actually pressed.
+- **`focus` responses carry the rendered `size`** (device and dp), like `status`.
+
+### Fixes
+
+- **`prevue wait` no longer answers with an old result as if it were current** — right after you fix a compile error, when another file you saved still fails to compile, and when resource values changed while the server was off.
+- **`show` and `wait` exit 1 when the board isn't complete** (`complete:false`), as the help always said, and `status` and `board` exit 1 instead of 3 when the server answers with an error.
+- **An MCP call for a project with no server answers "no server"** instead of reaching another project's server, so `stop` no longer stops someone else's server.
+- Also: `prevue stop --all` stops only the background `setup` and `warmup` started from the same `PREVUE_HOME`, a failed first `show` on a file without previews hands over to the viewer and clears once you add a preview, entering interactive mode on a drawn card no longer flashes `Rendering…`, moving from the preparation screen to the viewer no longer flashes a blank page, and opening a file through a symlink reuses the original file's tab.
+
 ## [0.26.0] — 2026-12-10
 
 ![Prevue 0.26 — Resize it. Watch it adapt.](https://raw.githubusercontent.com/kakao/prevue/v0.26.0/assets/release-0.26.0.png)

@@ -56,7 +56,7 @@ gh pr list --base main --head develop --state open --json number,url
 
 **실린 작업.** `git log --first-parent --format='%s' v$M..origin/develop` — squash 커밋 제목의 `(#N)`이 PR이다. 확인 화면의 "실리는 PR"이 된다.
 
-**스킬 평가.** `git diff --name-only v$M origin/develop -- skills-src plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/cli/prevue_mcp.py plugin/cli/prevue_envelope.py plugin/bin/prevue-mcp`가 비어 있지 않으면 스킬 · 도움말이 바뀐 판이다 — 3단계에서 **PR을 연 뒤 CI와 나란히 두 스킬 평가를 돌린다.** 평가는 모델 호출이라 CI에 없다 — 배포 전에 여기서 한 번 잰다. 확인 화면에 한 줄로 싣고, 사용자가 빼라고 하면 뺀다. 바뀐 것이 없으면 평가를 돌리지 않는다 — 그래도 `스킬 평가` 상태는 3단계에서 올린다. main ruleset이 모든 릴리즈 PR에 `CI result`와 `스킬 평가` 둘 다를 요구한다.
+**스킬 평가.** `git diff --name-only v$M origin/develop -- skills-src src/contract src/clients/cli src/clients/mcp src/clients/sdk src/launcher plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp`가 비어 있지 않으면 스킬 · 도움말이 바뀐 판이다 — 3단계에서 **PR을 연 뒤 CI와 나란히 두 스킬 평가를 돌린다.** 평가는 모델 호출이라 CI에 없다 — 배포 전에 여기서 한 번 잰다. 확인 화면에 한 줄로 싣고, 사용자가 빼라고 하면 뺀다. 바뀐 것이 없으면 평가를 돌리지 않는다 — 그래도 `스킬 평가` 상태는 3단계에서 올린다. main ruleset이 모든 릴리즈 PR에 `CI result`와 `스킬 평가` 둘 다를 요구한다.
 
 이것을 한 화면으로 보이고 승인을 받는다.
 
@@ -84,8 +84,11 @@ gh pr list --base main --head develop --state open --json number,url
 printf '%s\n' 0.11.0 > plugin/VERSION
 sh tools/sync-version.sh            # 매니페스트 셋 · CHANGELOG 제목([Unreleased] → [0.11.0] — 날짜) · plugin/ 의 고지 사본. README 배지는 Release를 읽는 동적 배지다
 sh tools/sync-version.sh --check
-git diff --stat                     # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다
-git commit -am "0.11.0 릴리즈 — VERSION · 매니페스트, CHANGELOG 정리(<무엇을 합치고 고쳤나>)"
+sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/cli · plugin/skills(D-254). JDK 21 툴체인과 src/clients/viewer 의 node_modules 가 든다
+sh tools/bake-plugin.sh --check
+git add plugin
+git diff HEAD --stat                # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/cli · plugin/skills, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다
+git commit -am "0.11.0 릴리즈 — VERSION · 매니페스트 · 구운 배포물, CHANGELOG 정리(<무엇을 합치고 고쳤나>)"
 git push origin HEAD:develop        # fast-forward 만
 gh pr create --base main --head develop --title "0.11.0 릴리즈" --body "<본문>"
 ```
@@ -109,7 +112,9 @@ gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 
 ```
 
 두 평가 모두 모델을 부르고 `~/.codex` · 네트워크를 쓴다 — 처음부터 샌드박스 밖 실행(권한 상승)으로 친다.
-- 실패한 케이스는 그 케이스만 한 번 다시 돌린다(`--case <이름>`) — 모델 행동이라 회차마다 흔들린다. 다시 돌려도 실패하면 `failure`로 올리고 **멈춰** 실패한 채점기 · 트레이스 요지를 보고한다. 사람이 그 결과를 보고 진행하라고 하면 그 말을 코멘트에 남기고 `success`(설명 "사람 승인 — …")로 올려 4단계로 간다.
+- Codex 평가의 종료 코드는 **0 전부 통과 · 1 스킬 실패 있음 · 3 스킬 실패 없이 측정하지 못한 것만 남음**이다. 3은 모델 장애 · 시간 초과 · 판정 호출 실패(하네스 오류)이거나 평가 도구가 멈춘 것 · 잰 케이스가 하나도 없는 것이고, 하네스 오류는 도구가 이미 한 번 다시 시도했다. 측정하지 못한 것은 통과가 아니다 — `success`는 0일 때 올린다(예외는 아래의 사람 승인 · 건너뜀 · 뺐다 · 변화 없음뿐이다). `--mcp on`이 0이 아니면 `&&` 뒤의 `--mcp off`가 돌지 않았으니 따로 돌린다.
+- 하네스 오류가 남은 케이스도 아래 실패한 케이스처럼 그 케이스만 한 번 다시 돌리고, 그래도 남으면 `failure`(설명 "스킬 실패 0 · 하네스 오류 N")로 올리고 멈춰 이유를 보고한다. 상태 설명과 코멘트에는 보고 표의 합계대로 스킬 실패와 하네스 오류를 따로 적는다.
+- 실패한 케이스는 그 케이스만 한 번 다시 돌린다(`--case <이름>`, `--mcp`는 실패한 실행의 값 그대로 — 한쪽에서만 도는 케이스가 있다) — 모델 행동이라 회차마다 흔들린다. 다시 돌려도 실패하면 `failure`로 올리고 **멈춰** 실패한 채점기 · 트레이스 요지를 보고한다. 사람이 그 결과를 보고 진행하라고 하면 그 말을 코멘트에 남기고 `success`(설명 "사람 승인 — …")로 올려 4단계로 간다.
 - `claude` · `codex`가 없거나 로그인이 안 됐으면 그 평가를 건너뛰고 `success`로 올리되 설명을 "건너뜀(…)"으로 **시작한다** — 평가 때문에 릴리즈를 멈추지 않는 대신 체크 목록에서 보이게 한다. 6단계 보고에도 싣는다.
 - 사용자가 2단계에서 평가를 뺐으면 돌리지 않고 `success`(설명 "뺐다(사용자)")를 바로 올린다 — 다시 불렸을 때 1단계가 빠진 평가로 읽지 않게.
 - 스킬 · 도움말이 바뀌지 않은 판이면 PR을 연 직후 `success`(설명 "변화 없음 — v$M 이후 스킬 · 도움말이 같다")를 바로 올린다 — 보증서가 없으면 main ruleset이 머지를 막는다.
@@ -117,7 +122,7 @@ gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 
 **상태가 없는 head.** 평가 도중이나 실패 뒤 고침으로 PR head가 바뀌면(develop이 움직였다) 새 head에는 상태가 없다. 1단계 · 4단계 모두 같은 규칙이다:
 
 ```sh
-git diff --name-only <상태가 있는 앞 head> <새 head> -- skills-src plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/cli/prevue_mcp.py plugin/cli/prevue_envelope.py plugin/bin/prevue-mcp
+git diff --name-only <상태가 있는 앞 head> <새 head> -- skills-src src/contract src/clients/cli src/clients/mcp src/clients/sdk src/launcher plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp
 ```
 
 비었으면 앞 결과를 새 head에 그대로 올리고(설명 끝에 "· 앞 커밋 <짧은 sha> 결과"), 아니면 새 head에서 평가를 다시 돌린다. 앞 head는 PR 코멘트의 평가 결과나 `gh api repos/$R/commits/<sha>/status`로 찾는다.
@@ -131,6 +136,17 @@ gh pr checks <N> --watch
 `CI`의 판정 `CI result`가 초록이어야 하고, PR head의 `스킬 평가` 상태도 `success`여야 한다 — 3단계가 `pending`부터 올려 두어 `gh pr checks`가 둘을 함께 기다린다. 머지 직전에 PR head와 그 상태가 붙은 커밋이 같은지 한 번 더 본다(다르면 3단계의 "상태가 없는 head"). `CI`는 Ubuntu에서 돌아 macOS에서만 통과하는 것도 잡는다. 막 연 PR은 체크가 아직 안 붙어 "no checks"로 끝날 수 있다 — 그러면 조금 뒤 다시 본다.
 
 실패하면(rollup에서 `CI result`의 conclusion이 `SUCCESS`가 아니거나 `스킬 평가`가 `success`가 아니다 — `gh pr checks`의 종료 코드가 아니다) **머지하지 않고 멈추고** 어느 체크 · 어느 스텝이 무엇으로 실패했는지(`gh run view <id> --log-failed`의 요지 · 평가의 채점기) 보고한다. 고치는 일은 이 스킬 밖이다 — 평소처럼 작업 PR을 develop에 넣고 `/release`를 다시 치면 PR에 새 커밋이 실려 4단계부터 이어진다. 버전 커밋을 되돌리지 않는다 — 머지 전이라 사용자에게 간 것은 없다. 새 head에는 `스킬 평가` 상태가 없으니 3단계의 "상태가 없는 head"대로 한다.
+
+**다시 굽기.** PR이 열린 뒤 develop에 들어온 작업 PR이 `src/`를 바꾸면 구운 `plugin/`이 낡아 `Check that plugin/ is what the source bakes`가 실패한다. 그 스텝만 실패했으면 다시 구워 develop에 직접 민다 — 버전 커밋과 같은 직접 푸시 예외이고, 구운 폴더 밖이 바뀌었으면 밀지 않고 멈춘다. 굽기는 javac를 JDK 21 툴체인으로 고정하므로(`-Pprevue.bakeJavac=21`) Gradle이 찾을 JDK 21이 있어야 한다.
+
+```sh
+git pull --ff-only origin develop
+sh tools/bake-plugin.sh plugin
+git status --short                  # plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/cli · plugin/skills 뿐이다
+git add -A -- plugin/server plugin/toolchain plugin/viewer plugin/bin plugin/cli plugin/skills
+git commit -m "<버전> 릴리즈 — 배포물 다시 굽기"
+git push origin HEAD:develop        # fast-forward 만
+```
 
 초록이면:
 

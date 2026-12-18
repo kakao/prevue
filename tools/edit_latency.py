@@ -1,0 +1,1101 @@
+#!/usr/bin/env python3
+"""프리뷰를 만들고 이어서 고칠 때 요청 · 저장에서 화면 표시까지의 시간을 잰다(수동 계측).
+
+  python3 tools/edit_latency.py prepare              # Pearl 복사본 · 이 체크아웃으로 구운 플러그인 · 빌드 설정(3회 재기)
+  python3 tools/edit_latency.py script [--runs 30]   # 저장 → 표시. 모델을 부르지 않는다
+  python3 tools/edit_latency.py script --only body  # 본문을 바꿔 재컴파일
+  python3 tools/edit_latency.py agent [--rounds 10]  # 실제 Claude 에이전트. 모델 비용이 든다
+  python3 tools/edit_latency.py build [--rounds 3]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
+  python3 tools/edit_latency.py report <기록.jsonl>…
+  python3 tools/edit_latency.py build-report <기록.jsonl>… [--labels 라벨.json]
+
+먼저 src/clients/cli/bin/prevue setup --offline 으로 build/plugin 을 굽는다. 측정 자리는 ~/.cache/prevue-edit-latency 다 —
+저장소 밖이라 에이전트가 이 저장소의 지침을 읽지 않는다. 서버는 그 자리의 홈과 따로 둔 포트에서 돌아 다른 작업의 서버와
+섞이지 않는다. 시각은 모두 epoch ms 다.
+표시는 headless Chrome 이 새 그림을 처음 그린 프레임이고, 그 그림의 바이트가 정착한 보드의 그림과 같을 때만 센다.
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORK = Path(os.environ.get("EDIT_LATENCY_HOME") or Path.home() / ".cache/prevue-edit-latency")
+REPO = WORK / "pearl"
+PLUGIN = WORK / "plugin"
+RUNS = WORK / "runs"
+PREPARED = WORK / "prepared.json"
+PREVUE_HOME = WORK / "home"
+PORT_BASE = 18791
+PROJECTS = Path.home() / ".prevue/projects"
+MODULE = REPO / "feature/pearl/src/main"
+KOTLIN = MODULE / "kotlin/com/example/pearl/feature/pearl"
+SCREEN = KOTLIN / "DrinkDetailScreen.kt"
+TABS = KOTLIN / "TabScreens.kt"
+STRINGS = MODULE / "res/values/strings.xml"
+REMOVED = {
+    "PearlPreviews.kt": ["DrinkDetailPreview", "DrinkDetailThemesPreview"],
+    "showcase/ComponentPreviews.kt": ["DetailScreenPreview"],
+    "showcase/ShowcasePreviews.kt": ["SipPreview", "DevicesPreview"],
+}
+OPENED_FQN = "com.example.pearl.feature.pearl.TabScreensKt.OrdersScreenPreview"
+IMPORTS = ("import androidx.compose.ui.tooling.preview.Preview", "import com.example.pearl.core.designsystem.PearlTheme",
+           "import com.example.pearl.core.model.menu")
+PREVIEW = """
+@Preview(showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun DrinkDetailScreenPreview() = PearlTheme { DrinkDetailScreen(menu.first { it.id == 1 }) }
+"""
+PADDING = "padding(start = 24.dp, end = 24.dp, top = %d.dp, bottom = 96.dp)"
+SURFACE = ".clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))\n                        .background(PearlColors.sheet)"
+BROKEN = SURFACE.replace("PearlColors.sheet", "PearlColors.sheett")
+SIZE = '<string name="pearl_size">%s</string>'
+PROMPTS = {
+    "create": f"{SCREEN} 에 음료 상세 화면의 프리뷰를 만들어 보여 줘.",
+    "text": "이 화면의 'Size' 제목을 'Cup size' 로 바꾸고 확인해 줘.",
+    "padding": "컵 아래 흰 패널 안쪽의 위 여백을 24dp 에서 40dp 로 늘리고 확인해 줘.",
+    "open": f"{REPO} 의 OrdersScreenPreview 프리뷰를 열어 보여 줘.",
+    "recover": f"{SCREEN} 를 저장했는데 프리뷰가 안 바뀌어. 컴파일 오류를 고치고 다시 확인해 줘.",
+}
+EDITS = ("text", "padding", "recover", "body")
+OPENERS = ("create", "open", "recover")
+MCP = "mcp__plugin_prevue_prevue__"
+STAGES = ("request", "firstTool", "save", "built", "rendered", "shown", "agentImage")
+QUESTION = re.compile(r"[?？]\s*$", re.M)
+RELOAD = re.compile(r"reload \[.*?\]: ok=true detect=(\d+)ms wait=(\d+)ms compile=(\d+|null)ms .*saveToScreen=(\d+)ms")
+
+_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def now_ms():
+    return time.time() * 1000
+
+
+def digest(path):
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except (OSError, TypeError):
+        return None
+
+
+def p90(values):
+    ordered = sorted(values)
+    return ordered[max(0, -(-len(ordered) * 9 // 10) - 1)]
+
+
+def without_previews(text, names):
+    for name in names:
+        text, count = re.subn(r"(?:^@.*\n)+fun %s\(\) = .*\n" % name, "", text, flags=re.M)
+        if count != 1:
+            raise ValueError(f"{name} 을 하나만 찾아야 한다: {count}")
+    return text
+
+
+def replaced(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"한 번만 있어야 한다: {old!r} ({text.count(old)})")
+    return text.replace(old, new)
+
+
+def with_preview(text, top=24, broken=False):
+    anchor = "import androidx.compose.ui.unit.dp\n"
+    text = replaced(text, anchor, anchor + "\n".join(IMPORTS) + "\n")
+    text = replaced(text, PADDING % 24, PADDING % top)
+    if broken:
+        text = replaced(text, SURFACE, BROKEN)
+    return text + PREVIEW
+
+
+def body_edit(screen, top):
+    source = with_preview(screen, top)
+    return replaced(source, PADDING % top, (PADDING % top).replace("40.dp", "(24 + 16).dp"))
+
+
+def shown_at(shown, shas, card, since):
+    return next((event["at"] for event in sorted(shown, key=lambda e: e["at"])
+                 if event["at"] >= since and (event["url"] == card["url"] or shas.get(event["url"]) == card["sha"])), None)
+
+
+def measured(turn):
+    """한 요청의 원기록을 일곱 시각과 판정으로 줄인다."""
+    start, saves = turn["request"], turn["saves"]
+    save = max((s["at"] for s in saves), default=None)
+    since = save or start
+    cards = [c for c in turn["cards"] if c.get("ok") and c.get("sha")]
+    shown = [shown_at(turn["shown"], turn["shas"], c, since) for c in cards]
+    displayed = max(shown) if shown and all(shown) else None
+    built = rendered = None
+    path = None
+    for line in turn["log"]:
+        hit = RELOAD.search(line["text"])
+        if hit and save and line["at"] >= save:
+            detect, wait, compiled, total = (0 if v == "null" else int(v) for v in hit.groups())
+            built, rendered = save + detect + wait + compiled, save + total
+            path = line["text"].rsplit(" ", 1)[-1] if line["text"].endswith((" literals", " resources")) else "compile"
+        elif line["text"].startswith("show ") and ": ok=true" in line["text"]:
+            rendered, path = line["at"], "start"
+            took = re.search(r"render=(\d+)ms", line["text"])
+            built = line["at"] - int(took.group(1)) if took else None
+    calls = turn.get("calls", [])
+    prevue = [c for c in calls if c["name"].startswith(MCP)]
+    images = [c for c in calls if c.get("imageShas") and c["done"] >= since]
+    failed = [c for c in calls if c.get("failed")]
+    retries = sum(1 for a, b in zip(calls, calls[1:]) if a.get("failed") and a["name"] == b["name"])
+    fresh = {value for c in cards for value in (c["sha"], c.get("thumbSha")) if value}
+    seen = next((c["done"] for c in images if fresh & set(c["imageShas"])), None)
+    kind = turn.get("kind", "").replace("-first", "")
+    loaded = next((i for i, c in enumerate(calls) if c["name"] == "Skill" or c["name"].startswith(MCP)), len(calls))
+    asked = any(c["name"] == "AskUserQuestion" for c in calls) or bool(QUESTION.search(turn.get("answer") or ""))
+    early = [c for c in prevue if c["name"] == MCP + "show" and c.get("failed") and (save is None or c["at"] < min(s["at"] for s in saves))]
+    problems = []
+    if not cards or len(cards) != len(turn["cards"]):
+        problems.append("렌더 실패")
+    if displayed is None:
+        problems.append("표시 안 됨")
+    if kind in EDITS and save is None:
+        problems.append("저장 없음")
+    if kind in EDITS and turn.get("before") and turn["before"] == [c["sha"] for c in turn["cards"]]:
+        problems.append("그림이 안 바뀜")
+    if turn.get("error"):
+        problems.append(turn["error"])
+    at = dict(request=start, firstTool=calls[0]["at"] if calls else None, save=save, built=built, rendered=rendered,
+              shown=displayed, agentImage=seen)
+    return {"at": at, "path": path, "problems": problems, "agentStale": bool(images) and seen is None, "calls": len(calls), "prevueCalls": len(prevue),
+            "failedCalls": len(failed), "retries": retries, "saves": len(saves),
+            "asked": asked, "preSkill": loaded if kind in OPENERS else 0, "showBeforePreview": len(early) if kind == "create" else 0,
+            "missedImage": kind in EDITS and save is not None and seen is None,
+            "requestToShown": displayed and displayed - start, "saveToShown": displayed and save and displayed - save,
+            "requestToImage": seen and seen - start,
+            "requestToDone": turn["finished"] - start if turn.get("finished") else None}
+
+
+def sources():
+    found = []
+    for top, folders, files in os.walk(REPO):
+        folders[:] = [f for f in folders if f != "build" and not f.startswith(".")]
+        found += [Path(top, f) for f in files if not f.startswith(".")]
+    return found
+
+
+class Watch:
+    """브라우저 표시, 파일 저장, 서버 로그를 한 시계로 모은다."""
+
+    def __init__(self, keep=None, record=None):
+        self.shown, self.shas, self.saves, self.log, self.pixels = [], {}, [], [], {}
+        self.keep = keep
+        self.opened = WORK / "opened.txt"
+        self.opened.write_text("")
+        self.shim = WORK / "bin"
+        self.shim.mkdir(exist_ok=True)
+        (self.shim / "open").write_text(f'#!/bin/sh\nprintf "%s\\n" "$1" >> "{self.opened}"\n')
+        (self.shim / "open").chmod(0o755)
+        self.port = expected_port()
+        self.logfile, self.offset, self.read_opened = None, 0, 0
+        self.tail()
+        self.log.clear()
+        extra = [*(["--keep", str(keep / "images")] if keep else []), *(["--record", str(record)] if record else [])]
+        self.chrome = subprocess.Popen(["node", str(ROOT / "tools/edit-latency-watch.mjs"), *extra], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, text=True)
+        if json.loads(self.chrome.stdout.readline() or "{}").get("type") != "ready":
+            raise SystemExit("Chrome 을 띄우지 못했다")
+        self.alive = True
+        self.mtimes = {p: p.stat().st_mtime_ns for p in sources()}
+        self.scanned = time.time()
+        for loop in (self.read_chrome, self.poll):
+            threading.Thread(target=loop, daemon=True).start()
+
+    def read_chrome(self):
+        for line in self.chrome.stdout:
+            event = json.loads(line)
+            if event["type"] == "shown":
+                self.shown.append(event)
+            elif event["type"] == "loaded":
+                self.shas[event["url"]] = event["sha"]
+            elif event["type"] == "pixels":
+                self.pixels[event["url"]] = event["hash"]
+            elif event["type"] == "unread":
+                print("  그림 바이트를 못 읽었다:", event, file=sys.stderr)
+
+    def go(self, url):
+        self.chrome.stdin.write(json.dumps({"open": url}) + "\n")
+        self.chrome.stdin.flush()
+
+    def poll(self):
+        while self.alive:
+            if time.time() - self.scanned > 0.2:
+                for path in sources():
+                    self.mtimes.setdefault(path, 0)
+                self.scanned = time.time()
+            for path in list(self.mtimes):
+                try:
+                    stamp = path.stat().st_mtime_ns
+                except OSError:
+                    continue
+                if stamp != self.mtimes[path]:
+                    self.mtimes[path] = stamp
+                    self.saves.append({"file": path.name, "path": str(path), "at": stamp / 1e6, **self.kept(path)})
+            text = self.opened.read_text()
+            if len(text) > self.read_opened and text.endswith("\n"):
+                url = text[self.read_opened:].split()[-1]
+                self.read_opened = len(text)
+                self.go(url)
+            self.tail()
+            time.sleep(0.005)
+
+    def kept(self, path):
+        if not self.keep:
+            return {}
+        try:
+            data = path.read_bytes()
+        except OSError:
+            return {}
+        sha = hashlib.sha256(data).hexdigest()
+        folder = self.keep / "sources"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / sha).write_bytes(data)
+        return {"sha": sha}
+
+    def tail(self):
+        path = PREVUE_HOME / f"servers/server-{self.port}.log"
+        try:
+            found = path.stat()
+            if found.st_ino != self.logfile:
+                self.logfile, self.offset = found.st_ino, 0
+            if found.st_size == self.offset:
+                return
+            with open(path, "rb") as stream:
+                stream.seek(self.offset)
+                data = stream.read()
+        except OSError:
+            return
+        whole = data.rfind(b"\n") + 1
+        self.offset += whole
+        at = now_ms()
+        for line in data[:whole].decode("utf-8", "replace").splitlines():
+            text = re.sub(r"^\[prevue[^\]]*\] ", "", line)
+            if text.startswith(("reload ", "show ", "밖의 변화")):
+                self.log.append({"at": at, "text": text})
+
+    def since(self, start):
+        shown = [e for e in self.shown if e["at"] >= start]
+        found = {"shown": shown, "saves": [s for s in self.saves if s["at"] >= start],
+                 "log": [e for e in self.log if e["at"] >= start], "shas": {e["url"]: self.shas.get(e["url"]) for e in shown}}
+        if self.keep:
+            found["pixels"] = {e["url"]: self.pixels.get(e["url"]) for e in shown}
+        return found
+
+    def close(self):
+        self.alive = False
+        self.chrome.stdin.close()
+        self.chrome.wait(10)
+
+
+def child_env(watch=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE") and not k.startswith("PREVUE_")}
+    env.update(ENABLE_CLAUDEAI_MCP_SERVERS="false", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1", PREVUE_HOME=str(PREVUE_HOME), PREVUE_PORT_BASE=str(PORT_BASE))
+    if watch:
+        env["PATH"] = f"{watch.shim}:{env['PATH']}"
+    return env
+
+
+def prevue(*args, watch=None, check=True):
+    done = subprocess.run([str(PLUGIN / "bin/prevue"), *map(str, args)], cwd=REPO, env=child_env(watch), capture_output=True, text=True)
+    try:
+        answer = json.loads(done.stdout.strip().rpartition("\n")[2])
+    except ValueError:
+        answer = {}
+    if check and done.returncode:
+        raise SystemExit(f"prevue {' '.join(map(str, args))} ({done.returncode}): {done.stdout[-800:]} {done.stderr[-400:]}")
+    return answer
+
+
+def get(port, path):
+    with _http.open(f"http://127.0.0.1:{port}{path}", timeout=5) as response:
+        return json.loads(response.read())
+
+
+def settled(watch, want=None, timeout=30):
+    """보드가 지금 저장까지 다 그려질 때까지 기다려 카드의 그림 해시를 돌려준다."""
+    end = time.time() + timeout
+    quiet, last, cards = 0, None, []
+    board = {}
+    while time.time() < end:
+        try:
+            board = get(watch.port, "/board")
+        except (OSError, ValueError, TypeError):
+            board = {}
+        cards = board.get("cards") or []
+        state = [(c.get("imageUrl"), c.get("ok"), c.get("stale"), c.get("rendered")) for c in cards]
+        done = cards and all(c.get("rendered") and not c.get("stale") for c in cards)
+        if done and (want is None or os.path.realpath(board["file"]) == os.path.realpath(want)):
+            quiet = quiet + 1 if state == last else 0
+            if quiet >= 5:
+                break
+        else:
+            quiet = 0
+        last = state
+        time.sleep(0.05)
+    cards = [c for c in cards if board.get("focus") in (None, c.get("index"))]
+    return [{"index": c.get("index"), "url": c.get("imageUrl"), "previewId": c.get("previewId"), "ok": c.get("ok"), "failure": c.get("failure"),
+             "width": c.get("width"), "height": c.get("height"), "sha": digest(c.get("image")), "thumbSha": digest(c.get("thumb"))}
+            for c in (cards if quiet >= 5 else [])]
+
+
+def until_shown(watch, cards, since, timeout=10):
+    end = time.time() + timeout
+    while time.time() < end:
+        if cards and all(shown_at(watch.shown, watch.shas, c, since) for c in cards if c["sha"]):
+            return
+        time.sleep(0.02)
+
+
+def key():
+    return str(REPO).replace("/", "_").lstrip("_")
+
+
+def expected_port():
+    return PORT_BASE + int(hashlib.sha256(os.fsencode(key())).hexdigest()[:8], 16) % 100
+
+
+def stop(watch):
+    prevue("stop", "--project", REPO, check=False)
+    shutil.rmtree(PROJECTS / key() / "server", ignore_errors=True)
+    watch.go("about:blank")
+    time.sleep(0.5)
+
+
+def in_copy(*args):
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True).stdout
+
+
+def prepared():
+    if not PREPARED.is_file():
+        raise SystemExit("측정 자리가 없다 — prepare 를 먼저 돌린다")
+    return json.loads(PREPARED.read_text())
+
+
+def pristine():
+    origin = prepared()["copy"]
+    in_copy("update-ref", "HEAD", origin)
+    in_copy("restore", "--source", origin, "--staged", "--worktree", ".")
+    for name in in_copy("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if name:
+            (REPO / name).unlink()
+
+
+def base(path):
+    return in_copy("show", f"{prepared()['copy']}:{path.relative_to(REPO)}")
+
+
+def shas(cards):
+    return [c["sha"] for c in cards]
+
+
+def broken_save(watch, text):
+    save(SCREEN, text)
+    failed = prevue("wait", SCREEN, watch=watch, check=False)
+    if failed.get("outcome") != "CompileFailed":
+        raise SystemExit(f"오류 저장이 실패로 끝나지 않았다: {failed}")
+
+
+def product():
+    git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    develop = git("merge-base", "origin/develop", "HEAD")
+    versions = dict(re.findall(r'^([\w-]+) = "([^"]+)"', (ROOT / "src/server/gradle/libs.versions.toml").read_text(), re.M))
+    same = subprocess.run(["git", "diff", "--quiet", develop, "--", "src", "plugin", "skills-src", "fixtures"], cwd=ROOT).returncode == 0
+    return {"commit": git("rev-parse", "HEAD"), "product": develop, "productSame": same, "renderer": versions.get("renderer"),
+            "layoutlib": versions.get("layoutlib"), "serverJar": digest(PLUGIN / "server/prevue.jar")}
+
+
+def meta(args):
+    return {"type": "meta", **prepared(), "args": vars(args), "at": now_ms(), "load": os.getloadavg(),
+            "machine": subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip(),
+            "aot": sorted(p.name for p in (PREVUE_HOME / "aot").glob("*.aot"))}
+
+
+def asleep(wall, awake):
+    """벽시계와, 잠든 동안 멈추는 시계의 차이(ms)."""
+    return max(0, (time.time() - wall) - (time.monotonic() - awake)) * 1000
+
+
+class Record:
+    def __init__(self, args):
+        self.clock = time.time(), time.monotonic()
+        name = args.command
+        RUNS.mkdir(parents=True, exist_ok=True)
+        self.path = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.jsonl"
+        if shutil.which("caffeinate"):
+            subprocess.Popen(["caffeinate", "-dimsu", "-w", str(os.getpid())])
+        self.write(meta(args))
+        print("기록", self.path, file=sys.stderr)
+
+    def write(self, row):
+        with open(self.path, "a", encoding="utf-8") as stream:
+            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def slept(self):
+        began, self.clock = self.clock, (time.time(), time.monotonic())
+        return asleep(*began)
+
+    def turn(self, layer, kind, number, turn):
+        turn["kind"] = kind
+        row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=self.slept(), raw=turn, **measured(turn))
+        self.write(row)
+        fmt = lambda v: "-" if v is None else f"{v / 1000:.2f}s"
+        print(f"  {layer} {kind} {number}: 요청→표시 {fmt(row['requestToShown'])} · 저장→표시 {fmt(row['saveToShown'])} · "
+              f"{row['path']} · 호출 {row['calls']} {' / '.join(row['problems'])}{' 에이전트가 새 그림을 못 봄' if row['agentStale'] else ''}", file=sys.stderr)
+        return row
+
+
+def prepare(args):
+    if not (ROOT / "build/plugin/server/prevue-env").is_file():
+        raise SystemExit("build/plugin 이 없다 — src/clients/cli/bin/prevue setup --offline 을 먼저 돌린다")
+    WORK.mkdir(parents=True, exist_ok=True)
+    for old in (REPO, PLUGIN):
+        if old.exists():
+            if old == REPO and PLUGIN.exists():
+                prevue("stop", "--project", REPO, check=False)
+            shutil.rmtree(old)
+    shutil.copytree(ROOT / "build/plugin", PLUGIN, symlinks=True)
+    shutil.copytree(ROOT / "plugin/.claude-plugin", PLUGIN / ".claude-plugin")
+    shutil.copytree(ROOT / "plugin/devices", PLUGIN / "devices", dirs_exist_ok=True)
+    shutil.copy2(ROOT / "plugin/VERSION", PLUGIN / "VERSION")
+    REPO.mkdir()
+    archive = subprocess.Popen(["git", "archive", "HEAD:fixtures/pearl"], cwd=ROOT, stdout=subprocess.PIPE)
+    subprocess.run(["tar", "-x", "-C", str(REPO)], stdin=archive.stdout, check=True)
+    for name, previews in REMOVED.items():
+        path = KOTLIN / name
+        path.write_text(without_previews(path.read_text(), previews))
+    (REPO / ".gitignore").write_text(".gradle/\nbuild/\n.kotlin/\n")
+    git = ["git", "-c", "user.name=prevue", "-c", "user.email=prevue@localhost", "-c", "core.hooksPath=/dev/null"]
+    for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "Pearl"]):
+        subprocess.run(git + command, cwd=REPO, check=True)
+    PREPARED.write_text(json.dumps(dict(product(), copy=in_copy("rev-parse", "HEAD").strip())))
+    record = Record(args)
+    for number in range(1, args.runs + 1):
+        shutil.rmtree(PROJECTS / key(), ignore_errors=True)
+        started = now_ms()
+        prevue("warmup", SCREEN, "--resources-from", ":app")
+        record.write({"type": "warmup", "n": number, "ms": now_ms() - started, "load": os.getloadavg()[0]})
+        print(f"  빌드 설정 읽기 {number}: {(now_ms() - started) / 1000:.1f}s", file=sys.stderr)
+
+
+def script_turn(watch, start, want, answer, before=None):
+    if answer.get("exitCode", 1):
+        saved = sorted({s["path"] for s in watch.since(start)["saves"]})
+        time.sleep(1)
+        prevue("wait", *(saved or [want]), watch=watch, check=False)
+    cards = settled(watch, want)
+    until_shown(watch, cards, start)
+    turn = dict(request=start, finished=now_ms(), cards=cards, before=before, **watch.since(start))
+    if answer.get("exitCode", 1):
+        turn["error"] = f"응답 {answer.get('outcome') or answer.get('failure') or answer.get('error') or '없음'}"
+    return turn
+
+
+def save(path, text):
+    path.write_text(text)
+    return now_ms()
+
+
+def script(args):
+    watch, record = Watch(), Record(args)
+    screen, strings = base(SCREEN), base(STRINGS)
+    text = lambda i: replaced(strings, SIZE % "Size", SIZE % ("Cup size" if i % 2 else "Size"))
+    kinds = args.only.split(",") if args.only else ["cold", "text", "padding", "recover", "open"]
+    try:
+        for i in range(args.runs if "cold" in kinds else 0):
+            stop(watch)
+            pristine()
+            time.sleep(args.gap)
+            start = now_ms()
+            save(SCREEN, with_preview(screen, 40 if i % 2 else 24))
+            answer = prevue("show", SCREEN, watch=watch, check=False)
+            record.turn("script", "cold", i + 1, script_turn(watch, start, SCREEN, answer))
+        pristine()
+        top = 24
+        save(SCREEN, with_preview(screen, top))
+        prevue("show", SCREEN, watch=watch)
+        settled(watch, SCREEN)
+        if not watch.shown:
+            watch.go(f"http://127.0.0.1:{watch.port}/")
+            time.sleep(2)
+        for kind in [k for k in kinds if k != "cold"]:
+            for i in range(args.runs + 1):
+                time.sleep(args.gap)
+                if kind == "open":
+                    prevue("show", SCREEN, watch=watch)
+                    settled(watch, SCREEN)
+                    time.sleep(args.gap)
+                before = shas(settled(watch))
+                if kind in ("padding", "recover", "body"):
+                    top = 64 - top
+                if kind == "recover":
+                    broken_save(watch, with_preview(screen, top, broken=True))
+                    time.sleep(args.gap)
+                start = now_ms()
+                if kind == "text":
+                    save(STRINGS, text(i + 1))
+                elif kind == "body":
+                    save(SCREEN, body_edit(screen, top))
+                elif kind in ("padding", "recover"):
+                    save(SCREEN, with_preview(screen, top))
+                else:
+                    answer = prevue("show", OPENED_FQN, "--project", REPO, watch=watch, check=False)
+                if kind != "open":
+                    answer = prevue("wait", STRINGS if kind == "text" else SCREEN, watch=watch, check=False)
+                turn = script_turn(watch, start, TABS if kind == "open" else SCREEN, answer, before)
+                record.turn("script", kind if i else kind + "-first", i, turn)
+    finally:
+        stop(watch)
+        pristine()
+        watch.close()
+    report([record.path])
+
+
+def image_shas(content):
+    found = []
+    for block in content if isinstance(content, list) else []:
+        if block.get("type") == "image" and block.get("source", {}).get("data"):
+            found.append(hashlib.sha256(base64.b64decode(block["source"]["data"])).hexdigest())
+    return found
+
+
+def failed_result(block):
+    if block.get("is_error"):
+        return True
+    content = block.get("content")
+    for text in [content] if isinstance(content, str) else [b.get("text", "") for b in content or [] if b.get("type") == "text"]:
+        try:
+            answer = json.loads(text.strip().rpartition("\n")[2])
+        except ValueError:
+            continue
+        if isinstance(answer, dict) and answer.get("exitCode"):
+            return True
+    return False
+
+
+READ_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch",
+              "Bash(ls:*)", "Bash(grep:*)", "Bash(rg:*)", "Bash(cat:*)", "Bash(find:*)", "Bash(git diff:*)", "Bash(git status:*)",
+              "Bash(git log:*)", "Bash(git show:*)", "Bash(git ls-files:*)", "Bash(git grep:*)"]
+
+
+class Agent:
+    def __init__(self, model, trace, env, cwd=None, tools=(MCP + "*",), options=None, extra=()):
+        self.trace = open(trace, "w", encoding="utf-8")
+        self.events, self.ready = [], threading.Condition()
+        self.reading, self.pictures = {}, {}
+        self.child = subprocess.Popen(
+            ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model,
+             "--setting-sources", "project", *(["--plugin-dir", str(PLUGIN)] if options is None else options), "--no-session-persistence",
+             "--permission-mode", "acceptEdits", "--allowedTools", ",".join([*READ_TOOLS, *tools]), *extra],
+            cwd=cwd or REPO, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.child.stdout:
+            at = now_ms()
+            self.trace.write(json.dumps({"at": at, "line": line.rstrip("\n")}) + "\n")
+            self.trace.flush()
+            with self.ready:
+                event = json.loads(line)
+                self.note_pictures(event)
+                self.events.append((at, event))
+                self.ready.notify_all()
+        with self.ready:
+            self.events.append((now_ms(), {"type": "closed"}))
+            self.ready.notify_all()
+
+    def note_pictures(self, event):
+        for block in blocks_of(event):
+            if block.get("type") == "tool_use" and block["name"] == "Read" and str(block["input"].get("file_path", "")).endswith(".png"):
+                self.reading[block["id"]] = block["input"]["file_path"]
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in self.reading:
+                self.pictures[block["tool_use_id"]] = digest(self.reading[block["tool_use_id"]])
+
+    def calls(self, events):
+        return calls_of(events, self.pictures)
+
+    def ask(self, prompt, timeout=300):
+        first = len(self.events)
+        start = now_ms()
+        self.child.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n")
+        self.child.stdin.flush()
+        with self.ready:
+            self.ready.wait_for(lambda: any(e.get("type") in ("result", "closed") for _, e in self.events[first:]), timeout)
+            return start, self.events[first:]
+
+    def close(self):
+        self.child.stdin.close()
+        try:
+            self.child.wait(10)
+        except subprocess.TimeoutExpired:
+            os.killpg(self.child.pid, signal.SIGTERM)
+        self.trace.close()
+
+
+def blocks_of(event):
+    message = event.get("message") if event.get("type") in ("assistant", "user") else None
+    content = message.get("content") if isinstance(message, dict) else None
+    return content if isinstance(content, list) else []
+
+
+def calls_of(events, pictures):
+    calls, by_id = [], {}
+    for at, event in events:
+        for block in blocks_of(event):
+            if block.get("type") == "tool_use":
+                by_id[block["id"]] = call = {"name": block["name"], "at": at}
+                calls.append(call)
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in by_id:
+                seen = pictures.get(block["tool_use_id"])
+                seen = [seen] if seen else image_shas(block.get("content"))
+                by_id[block["tool_use_id"]].update(done=at, failed=failed_result(block), imageShas=seen)
+    return calls
+
+
+def ask(agent, watch, record, kind, number, want, before):
+    start, events = agent.ask(PROMPTS[kind])
+    calls = agent.calls(events)
+    result = next((e for _, e in events if e.get("type") == "result"), None)
+    finished = next((at for at, e in events if e.get("type") == "result"), None)
+    saved = sorted({s["path"] for s in watch.since(start)["saves"]})
+    if saved:
+        prevue("wait", *saved, watch=watch, check=False)
+    cards = settled(watch, want)
+    until_shown(watch, cards, start, 5)
+    turn = dict(request=start, finished=finished, cards=cards, calls=calls, before=before, answer=(result or {}).get("result"),
+                cost=(result or {}).get("total_cost_usd"), **watch.since(start))
+    if result is None or result.get("is_error"):
+        turn["error"] = "에이전트 실패"
+    init = next((e for _, e in events if e.get("type") == "system" and e.get("subtype") == "init"), None)
+    if init:
+        turn["init"] = {k: init.get(k) for k in ("model", "claude_code_version", "plugins", "mcp_servers", "skills", "memory_paths")}
+    record.turn("agent", kind, number, turn)
+    return turn
+
+
+def talk(watch, args, record, number, name, kinds, want, before=None):
+    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{name}.jsonl", child_env(watch))
+    try:
+        time.sleep(5)
+        cost = 0
+        for at, kind in enumerate(kinds):
+            turn = ask(agent, watch, record, kind, number, want, before)
+            before, cost = shas(turn["cards"]), max(cost, turn["cost"] or 0)
+            if turn["finished"] is None:
+                for skipped in kinds[at + 1:]:
+                    record.turn("agent", skipped, number, dict(request=now_ms(), cards=[], shown=[], shas={}, saves=[], log=[],
+                                                                error="앞 요청이 끝나지 않아 건너뜀"))
+                break
+        return cost
+    finally:
+        agent.close()
+
+
+def previewed(watch, screen):
+    stop(watch)
+    pristine()
+    save(SCREEN, with_preview(screen))
+    prevue("show", SCREEN, watch=watch)
+    prevue("wait", SCREEN, STRINGS, watch=watch)
+
+
+def lap(watch, args, record, number):
+    screen = base(SCREEN)
+    stop(watch)
+    pristine()
+    cost = talk(watch, args, record, number, "edit", ["create", "text", "padding"], SCREEN)
+    previewed(watch, screen)
+    cost += talk(watch, args, record, number, "open", ["open"], TABS)
+    previewed(watch, screen)
+    before = shas(settled(watch, SCREEN))
+    broken_save(watch, with_preview(screen, 40, broken=True))
+    time.sleep(1)
+    cost += talk(watch, args, record, number, "recover", ["recover"], SCREEN, before)
+    record.write({"type": "cost", "n": number, "usd": cost})
+    return cost
+
+
+def agent(args):
+    watch, record = Watch(), Record(args)
+    record.path.with_suffix("").mkdir()
+    spent = 0
+    try:
+        for number in range(args.start, args.start + args.rounds):
+            cost = lap(watch, args, record, number)
+            spent += cost
+            print(f"바퀴 {number}: ${cost:.2f} · 누적 ${spent:.2f}", file=sys.stderr)
+            if cost > args.max_round_usd:
+                print(f"한 바퀴가 ${args.max_round_usd} 를 넘었다 — 멈춘다", file=sys.stderr)
+                break
+    finally:
+        stop(watch)
+        pristine()
+        watch.close()
+    report([record.path])
+
+
+def summary(rows):
+    groups = {}
+    for row in rows:
+        groups.setdefault((row["layer"], row["kind"]), []).append(row)
+    out = []
+    for (layer, kind), group in groups.items():
+        line = {"layer": layer, "kind": kind, "n": len(group), "problems": sum(bool(r["problems"]) for r in group),
+                "agentStale": sum(r["agentStale"] for r in group), "asked": sum(r.get("asked", False) for r in group),
+                "showBeforePreview": sum(r.get("showBeforePreview", 0) for r in group),
+                "missedImage": sum(r.get("missedImage", False) for r in group)}
+        for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
+            values = [r[name] for r in group if r.get(name) is not None and not r["problems"]]
+            line[name] = {"n": len(values), "median": statistics.median(values), "p90": p90(values), "max": max(values)} if values else None
+        for name in ("calls", "prevueCalls", "failedCalls", "retries", "preSkill"):
+            line[name] = statistics.median(r[name] for r in group)
+        line["failedTotal"], line["retryTotal"] = sum(r["failedCalls"] for r in group), sum(r["retries"] for r in group)
+        steps = {}
+        for a, b in (("request", "firstTool"), ("firstTool", "save"), ("save", "built"), ("built", "rendered"), ("rendered", "shown"),
+                     ("shown", "agentImage")):
+            values = [r["at"][b] - r["at"][a] for r in group if r["at"].get(a) and r["at"].get(b) and not r["problems"]]
+            steps[f"{a}→{b}"] = statistics.median(values) if values else None
+        line["steps"] = steps
+        line["paths"] = {p: sum(r["path"] == p for r in group) for p in sorted({str(r["path"]) for r in group})}
+        out.append(line)
+    return out
+
+
+def report(paths):
+    rows = [json.loads(line) for path in paths for line in open(path, encoding="utf-8")]
+    turns = [dict(r, **measured(r["raw"])) for r in rows if r["type"] == "turn"]
+    for row in rows:
+        if row["type"] == "meta":
+            print("조건", json.dumps({k: row[k] for k in ("commit", "product", "productSame", "renderer", "layoutlib", "args", "machine", "load")}, ensure_ascii=False))
+    cell = lambda v: "-" if not v else f"{v['median'] / 1000:.2f} / {v['p90'] / 1000:.2f} / {v['max'] / 1000:.2f} ({v['n']})"
+    table = summary(turns)
+    print("\n초, 중앙값 / p90 / 최댓값 (표본)\n")
+    print("| 층 | 종류 | 표본 | 요청→표시 | 저장→표시 | 요청→에이전트 그림 | 요청→답 끝 | 호출 | 스킬 전 호출 | 실패한 호출 | 재시도 | 문제 | 옛 그림만 봄 | "
+          "질문으로 끝남 | 프리뷰 없는 show | 그림 확인 누락 | 경로 |")
+    print("|" + "---|" * 17)
+    for r in table:
+        print(f"| {r['layer']} | {r['kind']} | {r['n']} | {cell(r['requestToShown'])} | {cell(r['saveToShown'])} | {cell(r['requestToImage'])} | "
+              f"{cell(r['requestToDone'])} | {r['calls']:g} | {r['preSkill']:g} | {r['failedTotal']} | {r['retryTotal']} | {r['problems']} | {r['agentStale']} | "
+              f"{r['asked']} | {r['showBeforePreview']} | {r['missedImage']} | {r['paths']} |")
+    names = list(table[0]["steps"]) if table else []
+    print("\n단계 사이 중앙값(초)\n\n| 층 | 종류 | " + " | ".join(names) + " |\n|" + "---|" * (len(names) + 2))
+    for r in table:
+        print(f"| {r['layer']} | {r['kind']} | " + " | ".join("-" if r["steps"][n] is None else f"{r['steps'][n] / 1000:.2f}" for n in names) + " |")
+    for row in turns:
+        if row["problems"]:
+            print(f"문제 {row['layer']} {row['kind']} {row['n']}: {' / '.join(row['problems'])}")
+    models = sorted({row["raw"]["init"]["model"] for row in turns if row["raw"].get("init")})
+    if models:
+        print("모델", ", ".join(models))
+    print("서버가 떠 있을 때 이름으로 열기는 서버 로그가 없어 빌드 · 렌더 완료 시각이 없다")
+    costs = [r["usd"] for r in rows if r["type"] == "cost"]
+    if costs:
+        print(f"\n모델 비용 ${sum(costs):.2f} · 바퀴 중앙값 ${statistics.median(costs):.2f}")
+    warm = [r["ms"] for r in rows if r["type"] == "warmup"]
+    if warm:
+        print("빌드 설정 읽기", ", ".join(f"{ms / 1000:.1f}s" for ms in warm))
+
+
+ASSETS = ROOT / "tools/edit-latency"
+BUILD = {
+    "order": ("첨부한 화면과 같은 주문 내역을 기존 디자인 시스템으로 만들어 줘.", "order-history-mock.png"),
+    "coupon": ("이 이미지를 참고해 Pearl에 어울리는 쿠폰함을 만들어 줘.", "coupon-reference.png"),
+    "polish": ("상품 상세 화면이 답답해 보여. 더 세련되고 쓰기 편하게 개선해 줘.", None),
+    "padding": ("흰 패널의 위 여백만 24dp에서 40dp로 바꿔 줘.", None),
+}
+REPLY = "지금 Pearl 톤을 유지하는 쪽으로 네가 골라서 진행해."
+WRITERS = ("Edit", "Write", "MultiEdit")
+
+
+def card_key(url):
+    return url.split("?")[0]
+
+
+def identity(pixels, shas, url):
+    return (pixels or {}).get(url) or shas.get(url) or url
+
+
+def changes(turn):
+    last, found = dict(turn.get("startShown") or {}), []
+    for event in sorted(turn["shown"], key=lambda e: e["at"]):
+        key, ident = card_key(event["url"]), identity(turn.get("pixels"), turn["shas"], event["url"])
+        if last.get(key) == ident:
+            continue
+        last[key] = ident
+        saves = [i for i, s in enumerate(turn["saves"]) if s["at"] <= event["at"]]
+        found.append({"at": event["at"], "card": key, "sha": turn["shas"].get(event["url"]), "fromSave": saves[-1] if saves else None})
+    return found
+
+
+def asks(answer, calls):
+    return any(c["name"] == "AskUserQuestion" for c in calls) or bool(QUESTION.search(answer or ""))
+
+
+def progress(turn, labels=None):
+    start, saves, calls = turn["request"], turn["saves"], turn.get("calls", [])
+    found = [c for c in changes(turn) if c["fromSave"] is not None]
+    cards = [c for c in turn["cards"] if c.get("ok") and c.get("sha")]
+    final = {v for c in cards for v in (c["sha"], c.get("thumbSha")) if v}
+    last_edit = max((s["at"] for s in saves), default=None)
+    prevue = [c for c in calls if c["name"].startswith(MCP) and c.get("done") and last_edit and c["done"] >= last_edit]
+    verified = [c for c in prevue if final & set(c.get("imageShas") or [])] or [c for c in prevue if c["name"] in (MCP + "show", MCP + "wait")]
+    verify = verified[-1]["done"] if verified else None
+    end = verify or turn.get("finished")
+    pause = (turn["replied"] - turn["firstResult"]) if turn.get("replied") and turn.get("firstResult") else 0
+    points = [start, *[c["at"] for c in found if end and c["at"] <= end], *([end] if end else [])]
+    gaps = []
+    for a, b in zip(points, points[1:]):
+        held = pause if turn.get("firstResult") and a <= turn["firstResult"] <= b else 0
+        gaps.append(b - a - held)
+    labelled = labels or {}
+    content = next((c["at"] for c in found if {"name", "price"} <= set(labelled.get(c["sha"]) or [])), None)
+    problems = []
+    if not saves:
+        problems.append("저장 없음")
+    if not cards or len(cards) != len(turn["cards"]):
+        problems.append("렌더 실패")
+    saved = {os.path.realpath(s["path"]) for s in saves}
+    if turn.get("boardFile") and os.path.realpath(turn["boardFile"]) not in saved:
+        problems.append("대상 미표시")
+    if cards and not all(shown_at(turn["shown"], turn["shas"], c, start) for c in cards):
+        problems.append("표시 안 됨")
+    if turn.get("error"):
+        problems.append(turn["error"])
+    scope = turn.get("scope")
+    if scope and not scope["applied"]:
+        problems.append("여백 미반영")
+    return {
+        "problems": problems, "changes": len(found), "beforeLastEdit": sum(1 for c in found if last_edit and c["at"] < last_edit),
+        "firstChange": found[0]["at"] - start if found else None, "longestStall": max(gaps) if gaps else None,
+        "verify": verify and verify - start, "done": turn.get("finished") and turn["finished"] - start,
+        "firstContent": content and content - start, "firstWrite": turn["writeStarts"][0]["at"] - start if turn.get("writeStarts") else None,
+        "firstSave": saves[0]["at"] - start if saves else None, "lastSave": last_edit and last_edit - start,
+        "intervals": [b["at"] - a["at"] for a, b in zip(found, found[1:])], "asked": bool(turn.get("replied")),
+        "outOfScope": bool(scope and scope["otherLines"]), "saves": len(saves),
+        "timeline": found,
+    }
+
+
+def build_prompt(kind):
+    text, image = BUILD[kind]
+    if not image:
+        return text
+    data = base64.b64encode((ASSETS / image).read_bytes()).decode()
+    return [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}, {"type": "text", "text": text}]
+
+
+def scope(screen):
+    import difflib
+    final, wanted = SCREEN.read_text(), with_preview(screen, 40)
+    if final == wanted:
+        return {"applied": True, "otherLines": 0}
+    applied = PADDING % 40 in final and PADDING % 24 not in final
+    other = [l for l in difflib.unified_diff(wanted.splitlines(), final.splitlines(), lineterm="", n=0)
+             if l[:1] in "+-" and not l.startswith(("+++", "---"))]
+    return {"applied": applied, "otherLines": len(other)}
+
+
+def streamed_writes(events):
+    found = []
+    for at, event in events:
+        block = (event.get("event") or {}).get("content_block") or {} if event.get("type") == "stream_event" else {}
+        if block.get("type") == "tool_use" and block.get("name") in WRITERS:
+            found.append({"at": at, "name": block["name"]})
+    return found
+
+
+def build_turn(watch, args, record, number, kind):
+    screen = base(SCREEN)
+    previewed(watch, screen)
+    before = settled(watch, SCREEN)
+    until_shown(watch, before, 0)
+    start_shown = {}
+    for event in sorted(watch.shown, key=lambda e: e["at"]):
+        start_shown[card_key(event["url"])] = identity(watch.pixels, watch.shas, event["url"])
+    time.sleep(args.gap)
+    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{kind}.jsonl", child_env(watch), extra=("--include-partial-messages",))
+    turn = {"kind": kind, "startShas": shas(before)}
+    try:
+        time.sleep(5)
+        start, events = agent.ask(build_prompt(kind), args.timeout)
+        results = [(at, e) for at, e in events if e.get("type") == "result"]
+        if results and asks(results[-1][1].get("result"), agent.calls(events)):
+            turn["firstResult"], turn["replied"] = results[-1][0], now_ms()
+            _, more = agent.ask(REPLY, max(1, args.timeout - (now_ms() - start) / 1000))
+            events = events + more
+            results = [(at, e) for at, e in events if e.get("type") == "result"]
+            if results and asks(results[-1][1].get("result"), agent.calls(more)):
+                turn["error"] = "질문 2회"
+        if not results or (turn.get("replied") and len(results) < 2):
+            turn["error"] = "시간 초과"
+        elif results[-1][1].get("is_error"):
+            turn["error"] = "에이전트 실패"
+    finally:
+        agent.close()
+    result = results[-1][1] if results else {}
+    saved = sorted({s["path"] for s in watch.since(start)["saves"]})
+    if saved:
+        prevue("wait", *saved, watch=watch, check=False)
+    cards = settled(watch)
+    until_shown(watch, cards, start, 5)
+    try:
+        board = get(watch.port, "/board").get("file")
+    except (OSError, ValueError):
+        board = None
+    init = next((e for _, e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
+    turn.update(request=start, finished=results[-1][0] if results else None, cards=cards, calls=agent.calls(events), answer=result.get("result"),
+                cost=result.get("total_cost_usd") or 0, usage=result.get("usage"), modelUsage=result.get("modelUsage"),
+                init={k: init.get(k) for k in ("model", "claude_code_version", "apiKeySource", "plugins", "mcp_servers")},
+                writeStarts=streamed_writes(events), boardFile=board, startShown=start_shown, **watch.since(start))
+    if kind == "padding":
+        turn["scope"] = scope(screen)
+    row = dict(type="build", kind=kind, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
+    record.write(row)
+    got = progress(turn)
+    fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}s"
+    print(f"  {kind} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
+          f"완료 {fmt(got['done'])} · 변화 {got['changes']} · ${turn['cost']:.2f} {' / '.join(got['problems'])}", file=sys.stderr)
+    return turn
+
+
+def assets():
+    return {p.name: digest(p) for p in sorted(ASSETS.iterdir()) if p.is_file()}
+
+
+def build(args):
+    if any(k.startswith("ANTHROPIC_API_KEY") for k in child_env()):
+        raise SystemExit("하위 실행 환경에 ANTHROPIC_API_KEY 가 있다 — 구독으로만 돌린다")
+    record = Record(args)
+    folder = record.path.with_suffix("")
+    folder.mkdir()
+    version = subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip()
+    record.write({"type": "build-meta", "assets": assets(), "claude": version, "frames": str(folder / "frames"), "keep": str(folder)})
+    watch = Watch(keep=folder, record=folder / "frames")
+    kinds = args.tasks.split(",")
+    try:
+        for number in range(args.start, args.start + args.rounds):
+            spent = 0
+            for kind in kinds:
+                spent += build_turn(watch, args, record, number, kind)["cost"]
+                if spent > args.max_round_usd:
+                    print(f"한 회차가 ${args.max_round_usd} 를 넘었다 — 멈춘다", file=sys.stderr)
+                    return
+    finally:
+        stop(watch)
+        pristine()
+        watch.close()
+        build_report([record.path])
+
+
+def nearest_frame(frames, at):
+    return next((f for f in frames if at - 50 <= f <= at + 1000), None)
+
+
+def trace_usage(path):
+    seen, last = [], 0
+    if not Path(path).is_file():
+        raise SystemExit(f"대화 기록이 없다: {path}")
+    for line in open(path, encoding="utf-8").read().splitlines():
+        event = json.loads(json.loads(line)["line"])
+        inner = event.get("event") or {} if event.get("type") == "stream_event" else {}
+        if inner.get("type") == "message_delta" and inner.get("usage"):
+            seen.append(inner["usage"])
+        if event.get("type") == "result":
+            last = event.get("total_cost_usd") or last
+    keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+    return {"tokens": sum(u.get(k, 0) for u in seen for k in keys), "outputTokens": sum(u.get("output_tokens", 0) for u in seen), "cost": last}
+
+
+def build_report(paths, labels=None):
+    rows = [json.loads(line) for path in paths for line in open(path, encoding="utf-8")]
+    named = json.loads(Path(labels).read_text()) if labels else {}
+    for row in rows:
+        if row["type"] == "meta":
+            print("조건", json.dumps({k: row.get(k) for k in ("commit", "product", "productSame", "renderer", "layoutlib", "args", "machine", "load")}, ensure_ascii=False))
+        elif row["type"] == "build-meta":
+            print("도구", json.dumps({k: row[k] for k in ("claude", "assets")}, ensure_ascii=False))
+    frames = sorted(int(p.stem) for row in rows if row["type"] == "build-meta" for p in Path(row["frames"]).glob("*.jpg"))
+    turns = []
+    for path in paths:
+        for line in open(path, encoding="utf-8"):
+            row = json.loads(line)
+            if row["type"] == "build":
+                got = progress(row["raw"], named)
+                got.update(trace_usage(Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"))
+                turns.append((row, got))
+    fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
+    print("\n초. 회차별\n\n| 과제 | 회 | 첫 작성 | 첫 저장 | 첫 변화 | 상품명·가격 | 마지막 저장 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 | 저장 | 질문 | 토큰(출력) | 녹화 없음 | 문제 |")
+    print("|" + "---|" * 17)
+    for row, got in turns:
+        unseen = sum(1 for c in got["timeline"] if nearest_frame(frames, c["at"]) is None) if frames else "-"
+        print(f"| {row['kind']} | {row['n']} | {fmt(got['firstWrite'])} | {fmt(got['firstSave'])} | {fmt(got['firstChange']) if got['changes'] else '미표시'} | "
+              f"{fmt(got['firstContent'])} | {fmt(got['lastSave'])} | {fmt(got['longestStall'])} | {fmt(got['verify'])} | {fmt(got['done'])} | {got['changes']} | "
+              f"{got['beforeLastEdit']} | {got['saves']} | {'예' if got['asked'] else ''} | {got['tokens']} ({got['outputTokens']}) | {unseen} | "
+              f"{' / '.join(got['problems'])}{' 범위 밖 변경' if got['outOfScope'] else ''} |")
+    print("\n성공 회차 중앙값(초)\n\n| 과제 | 성공/전체 | 첫 변화 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 |")
+    print("|" + "---|" * 8)
+    for kind in dict.fromkeys(row["kind"] for row, _ in turns):
+        group = [got for row, got in turns if row["kind"] == kind]
+        good = [got for got in group if not got["problems"]]
+        values = lambda name: [g[name] for g in good if g[name] is not None]
+        mid = lambda name: fmt(statistics.median(values(name))) if values(name) else "-"
+        count = lambda name: f"{statistics.median(values(name)):g}" if values(name) else "-"
+        print(f"| {kind} | {len(good)}/{len(group)} | {mid('firstChange')} | {mid('longestStall')} | {mid('verify')} | {mid('done')} | "
+              f"{count('changes')} | {count('beforeLastEdit')} |")
+    models = sorted({str(row["raw"]["init"].get("model")) for row, _ in turns})
+    sources = sorted({str(row["raw"]["init"].get("apiKeySource")) for row, _ in turns})
+    print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(g['cost'] for _, g in turns):.2f}")
+    print("변화 · 정체는 ms 단위 원값을 초로 적었다. 마지막 편집 전·상품명·가격은 라벨 파일이 있을 때만 채운다")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("prepare")
+    p.add_argument("--runs", type=int, default=3)
+    p = sub.add_parser("script")
+    p.add_argument("--runs", type=int, default=30)
+    p.add_argument("--only")
+    p.add_argument("--gap", type=float, default=1.5)
+    p = sub.add_parser("agent")
+    p.add_argument("--rounds", type=int, default=10)
+    p.add_argument("--start", type=int, default=1)
+    p.add_argument("--model", default="opus")
+    p.add_argument("--max-round-usd", type=float, default=2.0)
+    p = sub.add_parser("build")
+    p.add_argument("--rounds", type=int, default=3)
+    p.add_argument("--start", type=int, default=1)
+    p.add_argument("--tasks", default=",".join(BUILD))
+    p.add_argument("--model", default="opus")
+    p.add_argument("--timeout", type=float, default=1200)
+    p.add_argument("--gap", type=float, default=1.5)
+    p.add_argument("--max-round-usd", type=float, default=10.0)
+    p = sub.add_parser("build-report")
+    p.add_argument("records", nargs="+")
+    p.add_argument("--labels")
+    p = sub.add_parser("report")
+    p.add_argument("records", nargs="+")
+    args = parser.parse_args()
+    if args.command == "report":
+        return report(args.records)
+    if args.command == "build-report":
+        return build_report(args.records, args.labels)
+    {"prepare": prepare, "script": script, "agent": agent, "build": build}[args.command](args)
+
+
+if __name__ == "__main__":
+    main()

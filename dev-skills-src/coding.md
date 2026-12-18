@@ -15,25 +15,37 @@
 
 ## 검증
 
-저장소 루트에서 아래 네 스크립트를 하나씩 실행한다. 뷰어를 바꿨으면 아래 "뷰어 브라우저 검사"도 돌린다. 로컬 검증은 이것뿐이다.
+저장소 루트에서 아래 세 스크립트를 하나씩 실행한다. 뷰어를 바꿨으면 아래 "뷰어 브라우저 검사"도 돌린다. 로컬 검증은 이것뿐이다.
 
 - `sh tools/lint.sh` (릴리즈 PR은 `--base origin/main`)
 - `sh tools/unit-test.sh`
 - `sh tools/gen-agents.sh --check`
-- `sh tools/gen-viewer.sh --check`
 
-통합 테스트(`:daemon:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다. 예외는 아래 "뷰어 브라우저 검사" 하나다.
+통합 테스트(`:app:integrationTest`)와 뷰어 브라우저 검사(`tools/viewer-check.mjs` · `tests/viewer`)는 로컬에서 돌리지 않는다 — PR의 CI 결과로 확인한다. 예외는 아래 "뷰어 브라우저 검사" 하나다.
 
-실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 네 스크립트(뷰어를 바꿨으면 뷰어 브라우저 검사까지)를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
+실패하면 원인을 고치고 그 스크립트를 다시 실행한다. 리뷰 전에는 세 스크립트(뷰어를 바꿨으면 뷰어 브라우저 검사까지)를 깨끗한 작업 트리에서 모두 돌리고 커밋 SHA와 각 결과의 마지막 줄을 기록한다.
 
 ### 뷰어 브라우저 검사
 
-CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 데몬이 필요한 검사(`DAEMON`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
+CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 서버가 필요한 검사(`SERVER`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
 
-- **뷰어(`viewer-src` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 데몬이 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 데몬이 죽는다.
-- **종료 3(데몬이 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
-- **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "setup --offline 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때 뷰어 브라우저 검사는 `implement` 승인 진입 조건 2에서 빠지고 그 기록이 대신한다. 다른 viewer-check가 데몬을 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
+- **뷰어(`src/clients/viewer` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 서버가 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 서버가 죽는다.
+- **종료 3(서버가 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
+- **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "setup --offline 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때 뷰어 브라우저 검사는 `implement` 승인 진입 조건 2에서 빠지고 그 기록이 대신한다. 다른 viewer-check가 서버를 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
 - **CI에서 실패한 뷰어 검사는** 같은 명령으로 로컬 재현부터 한다.
+
+### 수동 계측 도구
+
+기본 테스트 실행에서는 빠지며 필요할 때 직접 돌린다. 계측 전에 바꾸려던 상태(그림 크기 · md5 · 트리)가 실제로 생겼는지 먼저 확인하고, 뷰어 계측 보고에는 화면 배율(`dpr`)을 싣는다.
+
+- 크기 조절 끌기 시차: `node tools/resize-drag-lag.mjs <URL>` (기본 `dpr=2`, `--dpr=`로 조정)
+- 스크롤 프레임 간격: `node tools/scroll-jank.mjs <URL>`
+- 터치 끌기 지연: `python3 tools/drag-lag.py <URL>`
+- 접힘 래스터 비용: `node tools/fold-raster.mjs`
+- 프리뷰 만들기 · 연속 수정의 요청 · 저장 → 화면 표시: `python3 tools/edit_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(Claude를 실제로 돌려 비용이 든다)
+- Pearl에 새 화면 · 개선 · 한 줄 수정을 맡겨 첫 변화 · 가장 긴 정체 · 중간 화면까지: `python3 tools/edit_latency.py prepare` 뒤 `build`(비용이 든다) · `build-report <기록> --labels <라벨.json>`. 시안과 참고 이미지는 `tools/edit-latency/`에 있다
+- 같은 편집을 Android CLI와 나란히: `python3 tools/android_cli_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(비용이 든다) · `target <spec.json>`(그 저장소의 Gradle을 돌리므로 먼저 승인받는다)
+- 서버 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
 
 ### 린트
 
@@ -41,13 +53,13 @@ CI는 데몬이 없는 검사(`viewer-check.mjs`의 `DAEMONLESS`)만 돌린다. 
 - **1 위반.** 출력의 조언대로 고친다. 거짓 양성으로 보이거나 변경 범위 밖에서 위반이 나면 사용자에게 묻는다.
 - **2 실행 실패.** 출력에 나온 원인을 해결한 뒤 다시 실행한다.
 
-린트 규칙을 추가하거나 바꿀 때는 심은 위반도 함께 갱신한다 — Kotlin · 입구는 `tests/lint`, 뷰어 날값(Stylelint · ESLint 로컬 플러그인)은 `viewer-src/lint/*.test.mjs`다. 뷰어 날값을 데이터라서 그대로 둘 때는 그 줄에 `stylelint-disable-next-line <규칙> -- <이유>` · `eslint-disable-next-line <규칙> -- <이유>`를 단다.
+린트 규칙을 추가하거나 바꿀 때는 심은 위반도 함께 갱신한다 — Kotlin · 입구는 `tests/lint`, 뷰어 날값(Stylelint · ESLint 로컬 플러그인)은 `src/clients/viewer/lint/*.test.mjs`다. 뷰어 날값을 데이터라서 그대로 둘 때는 그 줄에 `stylelint-disable-next-line <규칙> -- <이유>` · `eslint-disable-next-line <규칙> -- <이유>`를 단다.
 
 ## 코멘트 컨벤션
 
 - **주석은 린트가 판정한다**(D-70) — `sh tools/lint.sh`의 `comment/*`가 위반으로 내면 지운다. 이유는 이름 · 테스트로 옮긴다.
-  - `comment/new` — Kotlin(`plugin/daemon/`의 모듈 `application` · `infrastructure` · `daemon` · `build-logic`의 `src/main`과 `daemon`의 `src/bridge`)과 셸(`plugin/bin/*`) · 파이썬(`plugin/cli/*.py`)에 새로 단 주석. KDoc · 한 줄 이유도 새 주석이다.
-  - `comment/stale` — PR이 닿은 Kotlin(위 본체와 `src/test` · `src/integrationTest`) · 뷰어(`viewer-src`의 TS · TSX · MJS · JS · CSS, 스토리 포함) 파일에 남은 주석. 파일에 닿으면 그 파일의 주석을 다 걷는다(이름만 옮긴 파일은 닿은 것이 아니다).
+  - `comment/new` — Kotlin(`src/server/`의 모듈 `core` · `api` · `infra` · `json` · `app` · `build-logic`의 `src/main`과 `app`의 `src/bridge`)과 셸(`src/clients/cli/bin/*`) · 파이썬(`src/clients/{cli,mcp,sdk}/*.py` · `src/launcher/*.py`)에 새로 단 주석. KDoc · 한 줄 이유도 새 주석이다.
+  - `comment/stale` — PR이 닿은 Kotlin(위 본체와 `src/test` · `src/integrationTest`) · 뷰어(`src/clients/viewer`의 TS · TSX · MJS · JS · CSS, 스토리 포함, 손으로 쓴 자원 `assets/` 제외) 파일에 남은 주석. 파일에 닿으면 그 파일의 주석을 다 걷는다(이름만 옮긴 파일은 닿은 것이 아니다).
   - 남는 것은 셋뿐이다 — 코드 밖 세계의 사실(라이브러리 버그 · 플랫폼 제약)을 적은 `// 외부:`(셸 · 파이썬은 `# 외부:`) 한 줄, 머리의 생성물 표지(`생성물이다`), 도구 지시문(`eslint-disable…` · `stylelint-disable…` · `@ts-expect-error` · `/* 그림 시작 … */` · `/* 그림 끝 */` · `# noqa` · shebang 따위).
   - 기존 주석은 고치지 말고 지운다 — 문구를 고쳐도 새 주석이다.
 - 린트가 보지 않는 자리(셸 · 파이썬의 기존 주석, 도구 · 테스트 · 검증 스크립트)에도 새 주석을 달지 않는다. 무엇을 확인하는지는 테스트 이름이 말한다.

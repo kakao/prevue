@@ -15,16 +15,18 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin/cli"))
-import prevue_prepare as preparation
+from cli_source import copy_client
+from launcher import prevue_prepare as preparation
+
+REPO = Path(__file__).resolve().parents[2]
 
 
 class Request(unittest.TestCase):
     def test_fileless_request_does_not_open_a_module_name_as_a_file(self):
-        self.assertEqual(preparation.target_file("warmup", ["--module", ":ui", "--project", "/repo", "--show"]), "")
+        self.assertEqual(preparation.target_file("warmup", {"module": ":ui", "project": "/repo", "show": True}), "")
 
     def test_handoff_keeps_request_identity_and_checks_the_checkout(self):
-        state = {"phase": "environment", "daemon": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a b/File.kt", "started": 100,
+        state = {"phase": "environment", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a b/File.kt", "started": 100,
                  "status": "http://127.0.0.1:54321/preparation/" + "a" * 32}
         with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             query = parse_qs(urlsplit(preparation.handoff(state)).query)
@@ -34,44 +36,60 @@ class Request(unittest.TestCase):
         with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": "/other-checkout"}))):
             self.assertIsNone(preparation.handoff(state))
 
+    def test_failure_after_the_server_came_up_still_hands_off_to_the_viewer(self):
+        state = {"phase": "failure", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a/File.kt", "started": 100,
+                 "error": "File.kt has no @Preview function"}
+        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
+            self.assertTrue(preparation.handoff(state).startswith(state["server"] + "?"))
+        self.assertIsNone(preparation.handoff(dict(state, server="")))
+
 
 class PreparationProcess(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="prevue-prepare-")
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "checkout with spaces"
-        (self.root / "bin").mkdir(parents=True)
-        (self.root / "cli").mkdir()
+        copy_client(self.root)
         (self.root / "viewer/js").mkdir(parents=True)
         (self.root / "viewer/prepare.html").write_text("<h1>준비</h1>")
         (self.root / "viewer/strings").mkdir()
         for dictionary in ("en.json", "ko.json"):
-            shutil.copyfile(Path(preparation.__file__).parent.parent / "viewer/strings" / dictionary, self.root / "viewer/strings" / dictionary)
-        self.script = self.root / "cli/prevue_prepare.py"
-        shutil.copyfile(preparation.__file__, self.script)
+            shutil.copyfile(REPO / "src/clients/viewer/assets/strings" / dictionary, self.root / "viewer/strings" / dictionary)
+        self.script = self.root / "cli/launcher/prevue_prepare.py"
+        self.runner = self.root / "cli/run.py"
+        self.runner.write_text("""
+import json, sys
+from launcher import prevue_prepare
+from launcher.call import Call
+result, code = prevue_prepare.run("warmup", sys.argv[1], json.loads(sys.argv[2]), Call("/"))
+print(json.dumps(result))
+sys.exit(code)
+""")
         self.home = Path(self.tmp.name) / "prevue"
         self.env = dict(os.environ, PREVUE_HOME=str(self.home), NO_OPEN="1")
         self.log = Path(self.tmp.name) / "calls.jsonl"
         self.env["PREPARATION_TEST_LOG"] = str(self.log)
-        cli = self.root / "bin/prevue"
+        cli = self.root / "cli/launcher/worker.py"
         cli.write_text("#!" + sys.executable + "\n" + '''
-import json, os, pathlib, subprocess, sys, time
+import json, os, pathlib, sys, time
+request = json.loads(sys.argv[1])
 with open(os.environ['PREPARATION_TEST_LOG'], 'a') as out:
-    out.write(json.dumps(sys.argv[1:]) + '\\n')
-if sys.argv[1] == 'warmup':
+    out.write(json.dumps([request['command'], request['arguments']]) + '\\n')
+if request['command'] == 'warmup':
     time.sleep(float(os.environ.get('PREPARATION_TEST_DELAY', '.15')))
     if os.environ.get('PREPARATION_TEST_FAIL'):
         print(json.dumps({'ok':False, 'error':'Gradle compile failed'}));sys.exit(1)
     print(json.dumps({'ok':True, 'classpath':'/dump with space.json', 'resourcesClasspath':'/app dump.json', 'module':':ui', 'variant':'debug'}))
 else:
-    subprocess.check_call([sys.executable, str(pathlib.Path(__file__).parent.parent / 'cli' / 'prevue_prepare.py'), 'stage', os.environ['PREVUE_PREPARATION'], 'http://127.0.0.1:1/'])
+    sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+    from launcher.prevue_prepare import update_state
+    update_state(request['call']['preparation'], phase='environment', server='http://127.0.0.1:1/')
     result={'viewer':'http://127.0.0.1:1/', 'opened':False}
     if not os.environ.get('PREPARATION_TEST_STATUS_ONLY'): result['ok']=True
     print(json.dumps(result))
 ''')
         cli.chmod(0o755)
         self.addCleanup(self.stop_servers)
-        # 기본 포트(8791)에 뷰어가 붙은 실제 데몬이 있으면 run 이 다시 붙기를 8초 기다려 시한을 넘는다 — 아무도 듣지 않는 포트를 넘긴다.
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = str(probe.getsockname()[1])
@@ -83,8 +101,8 @@ else:
             except ProcessLookupError:
                 pass
 
-    def launch(self, *args, **env):
-        process = subprocess.Popen([sys.executable, str(self.script), "run", "warmup", self.port, *args],
+    def launch(self, given, **env):
+        process = subprocess.Popen([sys.executable, str(self.runner), self.port, json.dumps(dict(given, show=True))],
                                    env=dict(self.env, **env), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: process.poll() is None and process.kill())
         return process
@@ -103,7 +121,7 @@ else:
 
     def test_warmup_is_visible_before_completion_then_opens_the_chosen_file(self):
         file = str(self.root / "Preview File.kt")
-        process = self.launch(file, "--show", "--no-open", PREPARATION_TEST_DELAY=".6")
+        process = self.launch({"file": file, "noOpen": True}, PREPARATION_TEST_DELAY=".6")
         _, url = self.wait_state()
         with urlopen(url, timeout=2) as response:
             self.assertEqual(json.load(response)["phase"], "project")
@@ -113,14 +131,14 @@ else:
         self.assertTrue(result["ok"])
         self.assertFalse(result["opened"])
         calls = [json.loads(line) for line in self.log.read_text().splitlines()]
-        self.assertEqual(calls[0], ["warmup", file])
-        self.assertEqual(calls[1][:5], ["start", "--classpath", "/dump with space.json", "--resources-from", "/app dump.json"])
-        self.assertEqual(calls[1][-3:], ["--show", str(Path(file).resolve()), "--no-open"])
+        self.assertEqual(calls[0], ["warmup", {"file": file}])
+        self.assertEqual(calls[1], ["start", {"classpath": "/dump with space.json", "resourcesFrom": "/app dump.json",
+                                              "show": str(Path(file).resolve()), "noOpen": True}])
         with urlopen(url, timeout=2) as response:
             self.assertEqual(json.load(response)["phase"], "environment")
 
     def test_failure_keeps_the_reason_and_does_not_start_a_preview(self):
-        process = self.launch("--module", ":ui", "--show", PREPARATION_TEST_FAIL="1")
+        process = self.launch({"module": ":ui"}, PREPARATION_TEST_FAIL="1")
         _, url = self.wait_state()
         process.communicate(timeout=5)
         self.assertEqual(process.returncode, 1)
@@ -130,7 +148,7 @@ else:
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
 
     def test_interrupt_does_not_start_a_preview_and_is_visible_in_the_browser(self):
-        process = self.launch("--module", ":ui", "--show", PREPARATION_TEST_DELAY="30")
+        process = self.launch({"module": ":ui"}, PREPARATION_TEST_DELAY="30")
         _, url = self.wait_state()
         end = time.monotonic() + 3
         while not self.log.exists() and time.monotonic() < end:
@@ -153,7 +171,7 @@ else:
 
     def test_server_that_never_answers_ends_with_guidance_and_keeps_its_stderr(self):
         self.slow_server(30)
-        process = self.launch("--module", ":ui", "--show", PREVUE_PREPARATION_WAIT=".5")
+        process = self.launch({"module": ":ui"}, PREVUE_PREPARATION_WAIT=".5")
         output, error = process.communicate(timeout=10)
         self.assertEqual(process.returncode, 1, error)
         result = json.loads(output)
@@ -167,7 +185,7 @@ else:
 
     def test_interrupt_while_waiting_for_the_server_ends_at_once(self):
         self.slow_server(30)
-        process = self.launch("--module", ":ui", "--show", PREVUE_PREPARATION_WAIT="20")
+        process = self.launch({"module": ":ui"}, PREVUE_PREPARATION_WAIT="20")
         time.sleep(1)
         process.send_signal(signal.SIGTERM)
         output, error = process.communicate(timeout=5)
@@ -177,13 +195,13 @@ else:
 
     def test_server_that_answers_late_is_waited_for(self):
         self.slow_server(2.5)
-        process = self.launch("--module", ":ui", "--show", PREVUE_PREPARATION_WAIT="5")
+        process = self.launch({"module": ":ui"}, PREVUE_PREPARATION_WAIT="5")
         output, error = process.communicate(timeout=10)
         self.assertEqual(process.returncode, 0, error)
         self.assertTrue(json.loads(output)["ok"])
 
     def test_private_state_and_parent_paths_are_not_static_files(self):
-        process = self.launch("--module", ":ui", "--show")
+        process = self.launch({"module": ":ui"})
         state, url = self.wait_state()
         base = url.split("/preparation/")[0]
         for path in ("/state.json", "/js/preparation/../../cli/prevue_prepare.py", "/preparation/wrong-request"):
@@ -195,8 +213,8 @@ else:
 
     def test_preparation_serves_the_shared_message_formatter(self):
         for name in ("strings.js", "messages.js"):
-            shutil.copyfile(Path(preparation.__file__).parent.parent / "viewer/js" / name, self.root / "viewer/js" / name)
-        process = self.launch("--module", ":ui", "--show")
+            shutil.copyfile(REPO / "build/plugin/viewer/js" / name, self.root / "viewer/js" / name)
+        process = self.launch({"module": ":ui"})
         _, url = self.wait_state()
         base = url.split("/preparation/")[0]
         for path in ("/js/strings.js", "/js/messages.js"):
@@ -208,7 +226,7 @@ else:
     def test_preparation_serves_the_shared_react_chunk(self):
         # 준비 장면은 뷰어와 같은 React 한 벌(js/react.js)을 import 한다 — 못 받으면 준비 화면이 뜨지 않는다.
         (self.root / "viewer/js/react.js").write_text("export const react = 1;\n")
-        process = self.launch("--module", ":ui", "--show")
+        process = self.launch({"module": ":ui"})
         _, url = self.wait_state()
         with urlopen(url.split("/preparation/")[0] + "/js/react.js", timeout=2) as response:
             self.assertEqual(response.status, 200)
@@ -217,7 +235,7 @@ else:
     def test_preparation_serves_the_viewer_font(self):
         (self.root / "viewer/fonts").mkdir(parents=True, exist_ok=True)
         (self.root / "viewer/fonts/PretendardVariable.woff2").write_bytes(b"wOF2")
-        process = self.launch("--module", ":ui", "--show")
+        process = self.launch({"module": ":ui"})
         _, url = self.wait_state()
         with urlopen(url.split("/preparation/")[0] + "/fonts/PretendardVariable.woff2", timeout=2) as response:
             self.assertEqual(response.status, 200)
@@ -225,7 +243,7 @@ else:
         process.communicate(timeout=5)
 
     def test_fileless_start_accepts_the_existing_status_response_and_limits_cors(self):
-        process = self.launch("--module", ":ui", "--show", PREPARATION_TEST_STATUS_ONLY="1")
+        process = self.launch({"module": ":ui"}, PREPARATION_TEST_STATUS_ONLY="1")
         _, url = self.wait_state()
         output, error = process.communicate(timeout=5)
         self.assertEqual(process.returncode, 0, error)
@@ -246,7 +264,7 @@ class Reattach(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.home)
         patch = mock.patch.dict(os.environ, {"PREVUE_HOME": self.home})
         patch.start(); self.addCleanup(patch.stop)
-        self.marker = Path(self.home) / "daemons" / "reattach-8828"
+        self.marker = Path(self.home) / "servers" / "reattach-8828"
         self.marker.parent.mkdir()
 
     def test_start_takes_the_fresh_mark_once(self):
@@ -260,13 +278,13 @@ class Reattach(unittest.TestCase):
         self.marker.write_text(str(time.time() - 121))
         self.assertFalse(preparation.reattaching("start", "8828"))
 
-    def test_warmup_asks_the_running_daemon_for_viewers(self):
+    def test_warmup_asks_the_running_server_for_viewers(self):
         for viewers, expected in ((2, True), (0, False)):
             with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": viewers}))):
                 self.assertEqual(preparation.reattaching("warmup", "8828"), expected)
         self.assertFalse(preparation.reattaching("warmup", "1"))
 
-    def test_reattach_is_confirmed_by_the_new_daemon_viewers(self):
+    def test_reattach_is_confirmed_by_the_new_server_viewers(self):
         with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": 1}))):
             self.assertTrue(preparation.reattached("http://127.0.0.1:8828/"))
         with mock.patch.object(preparation, "urlopen", side_effect=lambda *a, **k: io.StringIO(json.dumps({"viewers": 0}))):

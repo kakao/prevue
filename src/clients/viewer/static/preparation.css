@@ -1,0 +1,86 @@
+#preparation {
+  position: fixed; inset: 0; z-index: var(--layer-preparation); overflow: hidden; background: var(--surface); color: var(--on-surface);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  --grow-ease: var(--easing-spring); --grow-dur: var(--duration-extra-long2);
+}
+#preparation * { box-sizing: border-box; }
+#preparation [hidden] { display: none !important; }
+#preparation[data-still] *, #preparation[data-still] *::after { transition: none !important; }
+
+#preparation .prep-mark { position: absolute; left: var(--space-16); bottom: var(--space-16); display: flex; align-items: center; gap: var(--space-6);
+  color: var(--on-surface-variant); font: var(--type-label-medium); user-select: none; }
+#preparation .prep-mark svg { width: var(--icon-medium); height: var(--icon-medium); }
+
+/* 그림 시작 — 자라는 골격: 칩 → 중립 한 장 → 형태별 골격과 쉬머 → 그림. 시간 · 모서리 · 간격은 그림 안무다(D-97) */
+#preparation { --slot-h: min(50vh, 440px); }
+#preparation .prep-stage { position: absolute; left: 0; right: 0; top: max(24px, calc((100vh - var(--slot-h) - 150px) / 2));
+  display: flex; flex-direction: column; align-items: center; gap: 32px; transition: translate var(--grow-dur) var(--grow-ease); }
+#preparation[data-phase="project"] .prep-stage { translate: 0 calc(40px - var(--slot-h) / 2); }
+#preparation .prep-slot { height: var(--slot-h); display: flex; align-items: flex-end; justify-content: center; }
+#preparation .prep-frame { position: relative; width: var(--frame-w); height: var(--frame-h); border-radius: 22px;
+  transition: width var(--grow-dur) var(--grow-ease), height var(--grow-dur) var(--grow-ease), border-radius var(--grow-dur) var(--grow-ease); }
+#preparation[data-phase="project"] .prep-frame { border-radius: 18px; }
+#preparation[data-form="component"] .prep-frame { border-radius: 14px; }
+#preparation .prep-panel { position: absolute; inset: 0; border-radius: inherit; background: var(--surface-container-high); box-shadow: 0 0 0 1px transparent, 0 0 0 0 transparent;
+  transition: background var(--duration-long1) var(--easing-standard), box-shadow var(--grow-dur) var(--easing-standard); }
+#preparation:not([data-phase="project"]) .prep-panel { background: var(--art-panel); box-shadow: 0 0 0 1px var(--art-shape-edge), 0 28px 56px -28px var(--art-outline-shade); }
+#preparation .prep-glyph { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; color: var(--on-surface-variant); opacity: 0; scale: .8;
+  transition: opacity var(--duration-medium1) var(--easing-standard), scale var(--duration-long1) var(--easing-spring); }
+#preparation[data-phase="project"] .prep-glyph { opacity: 1; scale: 1; }
+#preparation .prep-bones { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+#preparation .prep-bones i { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: calc(var(--w) * 1%); height: calc(var(--h) * 1%);
+  border-radius: calc(var(--r) * 1px); background: var(--skeleton); opacity: 0;
+  transition: left var(--grow-dur) var(--grow-ease), top var(--grow-dur) var(--grow-ease), width var(--grow-dur) var(--grow-ease), height var(--grow-dur) var(--grow-ease),
+    border-radius var(--grow-dur) var(--grow-ease), opacity var(--duration-long1) var(--easing-standard); }
+#preparation[data-phase="environment"] .prep-bones i { opacity: .32; }
+#preparation[data-phase="environment"] .prep-bones i:nth-child(1) { transition-delay: 0ms, 0ms, 0ms, 0ms, 0ms, 260ms; }
+#preparation[data-phase="environment"] .prep-bones i:nth-child(2) { transition-delay: 0ms, 0ms, 0ms, 0ms, 0ms, 305ms; }
+#preparation[data-phase="environment"] .prep-bones i:nth-child(3) { transition-delay: 0ms, 0ms, 0ms, 0ms, 0ms, 350ms; }
+#preparation[data-phase="environment"] .prep-bones i:nth-child(4) { transition-delay: 0ms, 0ms, 0ms, 0ms, 0ms, 395ms; }
+#preparation[data-phase="render"] .prep-bones i { opacity: .6; }
+#preparation[data-screen="failure"] .prep-bones i { opacity: .16; }
+#preparation .prep-bones i[data-off="true"] { opacity: 0; }
+#preparation .prep-shine { position: absolute; inset: 0 -40%; opacity: 0; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 35%, var(--art-shine) 50%, transparent 65%); }
+#preparation[data-phase="render"][data-screen="loading"]:not([data-reduced="true"]) .prep-shine { opacity: 1; animation: prep-shimmer 2200ms var(--easing-loop) infinite; }
+@keyframes prep-shimmer { 60%, 100% { transform: translateX(100%); } }
+@keyframes prep-pulse { from { opacity: .25; } to { opacity: .925; } }
+@property --bloom { syntax: '<percentage>'; inherits: false; initial-value: 160%; }
+#preparation .preview { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; opacity: 0; pointer-events: none; }
+#preparation[data-screen="drawn"] .preview { opacity: 1; box-shadow: 0 0 0 1px var(--art-shape-edge), 0 28px 56px -28px var(--art-outline-shade); }
+#preparation[data-screen="drawn"] :is(.prep-panel, .prep-bones) { opacity: 0; }
+#preparation[data-reveal="bloom"] .preview { mask-image: radial-gradient(ellipse 80% 70% at 50% 42%, var(--on-surface) calc(var(--bloom) - 45%), transparent var(--bloom)); }
+#preparation[data-interactive="true"] .preview { pointer-events: auto; cursor: pointer; }
+#preparation[data-interactive="true"] .preview:active { scale: .985; transition: scale 100ms ease-out; }
+#preparation[data-reduced="true"] { --grow-ease: var(--easing-standard); }
+#preparation[data-reduced="true"] .prep-frame { transition-property: border-radius; }
+#preparation[data-reduced="true"] .prep-stage { transition-property: none; }
+#preparation[data-reduced="true"] .prep-bones i { transition-property: opacity; }
+#preparation[data-reduced="true"] .prep-glyph { scale: 1; }
+#preparation[data-reduced="true"][data-phase="render"][data-screen="loading"] .prep-bones i:not([data-off="true"]) { animation: prep-pulse var(--duration-long1) var(--easing-skeleton) infinite alternate; }
+/* 그림 끝 */
+
+#preparation .loading-copy { width: min(520px, calc(100% - 40px)); text-align: center; }
+#preparation .loading-copy h1 { margin: 0; font: var(--type-title-medium); }
+#preparation #detail { margin: var(--space-4) 0 0; font: var(--type-body-medium); color: var(--on-surface-variant); overflow-wrap: anywhere; }
+#preparation .prep-pill { display: inline-flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 0; padding: var(--space-6) var(--space-12);
+  border-radius: var(--corner-full); background: var(--surface-container-high); color: var(--on-surface-variant); font: var(--type-body-small);
+  transition: opacity var(--duration-medium2) var(--easing-standard); }
+#preparation[data-screen="drawn"] .prep-pill { opacity: 0; }
+#preparation .prep-clock { font: var(--type-code-small); font-variant-numeric: tabular-nums; }
+#preparation .prep-spinner { flex: none; width: 14px; height: 14px; animation: prep-spin var(--duration-long3) linear infinite; animation-delay: var(--spin-offset, 0ms); }
+#preparation .prep-spinner circle { fill: none; stroke-width: 2px; stroke-linecap: round; transform-origin: center; }
+#preparation .prep-track { stroke: var(--skeleton); }
+#preparation .prep-arc { stroke: var(--on-surface-variant); stroke-dasharray: 11.781 19.635; transform: rotate(-90deg); }
+@keyframes prep-spin { to { rotate: 1turn; } }
+#preparation .prep-dots { display: inline-flex; gap: var(--space-4); }
+#preparation .prep-dots i { width: 4px; height: 4px; border-radius: var(--corner-full); background: var(--outline-variant); transition: background var(--duration-medium2) var(--easing-standard); }
+#preparation .prep-dots i[data-on="true"] { background: var(--on-surface-variant); }
+#preparation[data-reduced="true"] .prep-spinner { animation: none; }
+#preparation .failure-help { margin: var(--space-24) auto 0; padding: var(--space-12) var(--space-16); max-width: 410px; background: var(--surface-container-high); border-radius: var(--corner-large); text-align: left; }
+#preparation .failure-help > span { color: var(--on-surface-variant); font: var(--type-label-medium); }
+#preparation .failure-help p { font: var(--type-body-small); margin: var(--space-8) 0 0; word-break: keep-all; }
+#preparation[data-interactive="true"] { pointer-events: none; }
+body.preparing > :is(header, .rail, main, .stalebar) { opacity: 0; }
+html.preparation-cover { overflow: hidden; background: var(--surface); }

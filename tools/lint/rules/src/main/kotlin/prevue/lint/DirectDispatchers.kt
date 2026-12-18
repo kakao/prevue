@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.psi.KtPackageDirective
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 
 class DirectDispatchers(config: Config) :
-    Rule(config, "디스패처는 PrevueDispatchers로 주입받는다. 직접 생성은 PrevueDaemon 한 곳에만 둔다"), RequiresAnalysisApi {
+    Rule(config, "디스패처는 PrevueDispatchers로 주입받는다. 직접 생성은 PrevueServer 한 곳에만 둔다"), RequiresAnalysisApi {
     override fun visitImportDirective(importDirective: KtImportDirective) {
         super.visitImportDirective(importDirective)
         val imported = importDirective.importedFqName?.asString() ?: return

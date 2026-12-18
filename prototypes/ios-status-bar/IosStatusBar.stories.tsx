@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
-import '../../viewer-src/static/resize.css';
+import '../../src/clients/viewer/static/resize.css';
 import './ios-status-bar.css';
 
 const meta = { title: '시안/iPhone 시스템 바' } satisfies Meta;
