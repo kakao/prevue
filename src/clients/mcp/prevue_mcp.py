@@ -150,7 +150,8 @@ def png_size(path):
 
 
 def scale_note(name, response, shown):
-    if pictures_of(name) != "live" or len(shown) != 1 or shown[0] == response.get("image"):
+    alone = response is not None and isinstance(response.get("preview"), dict) and not isinstance(response.get("cards"), list)
+    if not (pictures_of(name) == "live" or alone) or len(shown) != 1 or shown[0] == response.get("image"):
         return None
     small = png_size(shown[0])
     big = (response.get("width"), response.get("height"))

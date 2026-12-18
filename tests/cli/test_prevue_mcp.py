@@ -315,6 +315,13 @@ class PictureTest(unittest.TestCase):
             stream.write(b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big"))
         return path
 
+    def test_show_by_name_says_its_scale_like_an_operation(self):
+        response = {"outcome": "Done", "preview": {"index": 0}, "image": self.sized("full.png", 720, 1600),
+                    "thumb": self.sized("small.png", 480, 1067), "width": 720, "height": 1600}
+        self.assertIn("scaled from the 720×1600", self.note("show", {"target": "a.AKt.APreview", "project": self.dir}, response)[0])
+        board = {"cards": [{"index": 0, "image": response["image"], "thumb": response["thumb"], "width": 720, "height": 1600}]}
+        self.assertEqual(self.note("show", {"target": self.file}, board), [])
+
     def test_a_scaled_live_image_says_its_scale_before_the_image(self):
         response = {"ok": True, "image": self.sized("full.png", 720, 1600), "thumb": self.sized("small.png", 480, 1067),
                     "width": 720, "height": 1600}
