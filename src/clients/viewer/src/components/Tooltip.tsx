@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { placeTooltip } from '../tooltip-place';
 import { createTipClock, type TipKind } from '../tooltip-timing';
 
 const TARGET = '[data-tip], [data-tip-card]';
@@ -33,14 +34,17 @@ export function installTooltips(mount: HTMLElement = document.body) {
   let pressed: Node | null = null;
 
   const place = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    const w = bubble.offsetWidth;
-    const h = bubble.offsetHeight;
-    const below = r.bottom + GAP + h <= root.clientHeight - EDGE || r.top - GAP - h < EDGE;
-    const top = below ? r.bottom + GAP : r.top - GAP - h;
-    const left = Math.max(EDGE, Math.min(r.left + r.width / 2 - w / 2, root.clientWidth - EDGE - w));
-    bubble.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
-    bubble.style.transformOrigin = `${Math.round(r.left + r.width / 2 - left)}px ${below ? 0 : '100%'}`;
+    const side = el.closest<HTMLElement>('[data-tip-side]');
+    const pos = placeTooltip(
+      el.getBoundingClientRect(),
+      { w: bubble.offsetWidth, h: bubble.offsetHeight },
+      { w: root.clientWidth, h: root.clientHeight },
+      GAP,
+      EDGE,
+      side?.getBoundingClientRect(),
+    );
+    bubble.style.translate = `${pos.left}px ${pos.top}px`;
+    bubble.style.transformOrigin = pos.origin;
   };
   const follow = () => {
     if (frame) win.cancelAnimationFrame(frame);
