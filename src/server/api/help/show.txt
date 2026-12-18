@@ -4,6 +4,8 @@ For a file it answers after the whole board is drawn, in the same shape as wait.
 For an FQN it opens that function's file as a board too and enters that card interactive (as focus --on) — it answers with that one card,
 and the other cards are drawn on a separate task once input is quiet (prevue focus --help). focus --off goes back to the board.
 --index picks which of that function's cards (0 first) when it makes several. An FQN whose source file isn't found is refused — show the file path.
+The FQN may be short — package.Function or just Function — when one top-level @Preview function has that name. When several do, it opens
+nothing and answers candidates (their full FQNs, exit 1) — show one of them.
 --timeout caps how long it waits for the whole board (default 50, at most 110 seconds) — past it the response is wait's TimedOut.
 --lang is the viewer language — pass the conversation's language (ko, en, …). It goes on viewer, and on next · then if it isn't ready.
 
@@ -30,3 +32,4 @@ prevue doctor --help). If something needing approval is missing, put the ask, an
 While a background setup · warmup runs, show waits for it up to --timeout and then starts the server and draws. If it is still running it answers
 outcome Preparing (missing has preparing, exit 3) with next show again — no ask. Right after a background warmup it starts with that warmup's dump.
 When show started the server itself and it didn't come up, show answers with start's own response and exit code as is.
+When show started the server and the file couldn't be drawn (no @Preview, say), the answer still has viewer and the browser moves there.

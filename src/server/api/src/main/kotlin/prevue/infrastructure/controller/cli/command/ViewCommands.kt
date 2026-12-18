@@ -18,7 +18,12 @@ internal object Show : Command(
 ) {
     val target = text(
         "target", Kind.TARGET, "<file|FQN>",
-        Use("Absolute path of the Kotlin file, or a preview function FQN.", required = true, positional = true),
+        Use(
+            "Absolute path of the Kotlin file, or a preview function FQN — " +
+                "package.Function or Function works when one preview has that name; with several the response lists candidates.",
+            required = true,
+            positional = true,
+        ),
     )
     val index = count("index", "N", Limits(min = 0), Use("Which card of an FQN that makes several."))
     val params = pairs("params", "k=v", Use("Preview parameters as key/value."))
