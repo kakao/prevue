@@ -19,8 +19,8 @@ try {
   const move = (x, y, buttons = 0) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, buttons, button: buttons ? "left" : "none" });
   const press = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
   const key = async (k, code, vk) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk }); };
-  const at = sel => evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getBoundingClientRect().height>0);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,top:r.top,bottom:r.bottom}})()`);
-  const bubble = () => evaluate(`(()=>{const t=document.querySelector('.tip');const r=t.getBoundingClientRect();return {open:t.hasAttribute('data-open'),instant:t.classList.contains('instant'),text:t.textContent,top:r.top,bottom:r.bottom}})()`);
+  const at = sel => evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getBoundingClientRect().height>0);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
+  const bubble = () => evaluate(`(()=>{const t=document.querySelector('.tip');const r=t.getBoundingClientRect();return {open:t.hasAttribute('data-open'),instant:t.classList.contains('instant'),text:t.textContent,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
   const rest = async () => { await move(640, 420); await pause(ms.warm + 200); };
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -110,6 +110,32 @@ try {
   await move(640, 420);
   await pause(ms.delay + 200);
   check(await evaluate(`document.activeElement.id==='rlW'`) && !(await bubble()).open, "마우스로 누른 입력칸에는 포커스 툴팁이 뜨지 않는다");
+
+  await rest();
+  await evaluate(`document.querySelector('#pnSum').click()`);
+  await until(`!document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`);
+  await pause(200);
+  const narrowPanel = await at("#pnBody");
+  const narrowRow = await at('#pnPick .pn-it[data-sel="original"]');
+  const narrowNext = await at('#pnPick .pn-it[data-sel="size"]');
+  await move(narrowRow.x, narrowRow.y);
+  await pause(ms.delay + 200);
+  const narrowTip = await bubble();
+  check(narrowTip.open && narrowTip.left >= narrowPanel.right && narrowTip.left >= narrowNext.right, "좁은 창 드롭다운 메뉴 줄 툴팁은 판 바깥 오른쪽에 떠 아래 줄을 가리지 않는다", { narrowTip, narrowPanel, narrowNext });
+  await key("Escape", "Escape", 27);
+  await pause(100);
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await until(`document.querySelector('#pnFold')?.hasAttribute('data-tip-side')`);
+  await pause(200);
+  await rest();
+  const widePanel = await at("#pnFold");
+  const wideRow = await at('#pnPick .pn-it[data-sel="original"]');
+  const wideNext = await at('#pnPick .pn-it[data-sel="size"]');
+  await move(wideRow.x, wideRow.y);
+  await pause(ms.delay + 200);
+  const wideTip = await bubble();
+  check(wideTip.open && wideTip.left >= widePanel.right && wideTip.left >= wideNext.right, "넓은 창 왼쪽 패널 메뉴 줄 툴팁은 판 바깥 오른쪽에 떠 아래 줄을 가리지 않는다", { wideTip, widePanel, wideNext });
   console.log(`툴팁 검사 ${checked}개 통과`);
 } finally {
   await browser?.close();
