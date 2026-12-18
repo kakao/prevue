@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openChrome, pause } from './browser.mjs';
+import { openChrome, pause, tokenValue } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const board = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example;
@@ -100,6 +100,36 @@ try {
   await until(`document.querySelector('#galleryView')?.hidden===false && document.querySelectorAll('#galleryView .gcard').length===${files.length}`);
   await check(`document.querySelector('#boardView').hidden && !document.querySelector('#startView')`, '탭 0개면 갤러리가 시작 화면');
   await check(`document.querySelector('#railAll').classList.contains('on') && document.querySelector('#railAll').getAttribute('aria-current')==='page'`, '갤러리에 있는 동안 레일 「모든 Preview」가 고른 줄');
+  {
+    const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
+    const shadeOf = async selector => {
+      const s = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);return {hover:el.matches(':hover'),bg:s.backgroundColor,shadow:s.boxShadow}})()`);
+      const first = v => (v.match(/rgba?\([^)]+\)/g) || []).slice(0, 1);
+      const layers = [s.bg, ...(s.shadow.includes('inset') ? first(s.shadow) : [])];
+      return { hover: s.hover, bg: s.bg, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
+    };
+    const settled = (selector, hovered) => until(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el.matches(':hover')===${hovered} && el.getAnimations().length===0})()`);
+    const near = (a, b) => Math.abs(a - b) < 0.01;
+    const sel = '#railAll.on';
+    const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    for (const scheme of ['light', 'dark']) {
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+      await settled(sel, false);
+      const rest = await shadeOf(sel);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
+      await settled(sel, true);
+      const hovered = await shadeOf(sel);
+      const base = alpha(await evaluate(tokenValue('background-color', '--primary-container')));
+      const hoverToken = alpha(await evaluate(tokenValue('background-color', '--state-hover')));
+      const expected = 1 - (1 - base) * (1 - hoverToken);
+      ok(hovered.hover && !rest.hover && near(rest.a, base) && near(hovered.a, expected) && hovered.a > rest.a && hovered.bg === rest.bg,
+        `고른 「All Previews」 호버 겹(${scheme}): rest=${rest.a.toFixed(3)} hover=${hovered.a.toFixed(3)}`);
+    }
+    await send('Emulation.setEmulatedMedia', { features: [] });
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    await settled(sel, false);
+  }
   await check(`[...document.querySelectorAll('#galleryView .gcard-file')].map(el=>el.dataset.tip||el.textContent).slice(0,3).join()==='Screen0,Screen1,Screen2'`, '최근 바뀐 순, .kt 를 뗀 이름');
   await check(`document.querySelectorAll('#galleryView .gallery-group').length===1 && document.querySelector('#galleryView .gallery-ghead').textContent==='Other${files.length}'`, '한 장짜리 패키지는 「Other」 구획 하나에 모이고 제목에 파일 수');
   await check(`document.querySelector('#galleryView .gcard-loc').textContent==='feature/f0 f0' && document.querySelector('#galleryView .gcard-pkg').textContent==='f0' && document.querySelector('#galleryView .gcard-mod').textContent==='feature/f0'`, 'Other 구획 카드의 위치 줄은 impl 을 뗀 모듈 + 공통 머리를 뗀 패키지');
