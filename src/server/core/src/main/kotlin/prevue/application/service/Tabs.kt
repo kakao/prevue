@@ -296,9 +296,10 @@ class Tabs @Inject internal constructor(
         val facade = scope.substringAfterLast('.')
         val named = sources.sourceFiles().asSequence()
             .filter { scope.isNotEmpty() && it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
-        named.firstOrNull { file -> previews.inFile(file.id).any { it.fqn == target } }?.let { return it to target }
+        val exact: suspend (SourceFile) -> Boolean = { file -> previews.inFile(file.id).any { it.fqn == target } }
+        named.firstOrNull { exact(it) }?.let { return it to target }
         val listed = withFunction(fn)
-        listed.firstOrNull { file -> previews.inFile(file.id).any { it.fqn == target } }?.let { return it to target }
+        listed.firstOrNull { exact(it) }?.let { return it to target }
         val near = listed
             .flatMap { file -> previews.inFile(file.id).filter { it.functionName == fn && within(it.fqn, scope) }.map { file to it.fqn } }
             .distinctBy { it.second }

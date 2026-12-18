@@ -143,6 +143,7 @@ class AutoStart(unittest.TestCase):
         client.needs_start.side_effect = [True, False]
         client.start_for.return_value = respond(started, started.get("exitCode", 0)), True
         client.request.return_value = respond({"ok": True, "tab": "opened", "board": None, "image": "/image.png"})
+        client.viewer.return_value = "v"
         return client
 
     def test_show_hands_over_the_board_the_start_already_drew(self):
@@ -170,7 +171,8 @@ class AutoStart(unittest.TestCase):
         client = self.client({"ok": True, "outcome": "BoardDone", "opened": False})
         client.request.return_value = respond({"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9"}, 1)
         result = show(client, parse("show", ["/project/Preview.kt", "--index", "9"]))
-        self.assertEqual(json.loads(result.text), {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9", "started": True, "opened": False})
+        self.assertEqual(json.loads(result.text), {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9", "viewer": "v",
+                                                    "started": True, "opened": False})
         self.assertEqual(result.code, 1)
 
     def test_show_asks_again_when_the_start_could_not_know_its_arguments(self):

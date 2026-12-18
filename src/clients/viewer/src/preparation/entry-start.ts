@@ -12,8 +12,8 @@ async function poll() {
     if (!response.ok) throw Error(phrase('prep.poll.failed'));
     const state: PreparationRequest = await response.json();
     if (state.id !== id) throw Error(phrase('prep.poll.changed'));
-    scene ||= createScene(state.phase === 'failure' ? { ...state, phase: undefined } : state);
     const failed = state.phase === 'failure';
+    scene ||= createScene(failed ? { ...state, phase: undefined } : state);
     if (failed && !state.viewer) { scene.fail(state.errorKey ? phrase(state.errorKey) : state.error ?? ''); return; }
     if (!failed) scene.setPhase(state.phase);
     if (state.viewer) {

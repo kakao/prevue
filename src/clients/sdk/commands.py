@@ -75,6 +75,8 @@ def show(client, given, started=None):
             more = {"viewer": client.viewer(), **kept(shown, "closedTab")}
     if started:
         more.update(started=True, **unopened(object_of(started.text)))
+        if shown.get("ok") is False:
+            more["viewer"] = client.viewer()
     return respond(placed(shown, **more), reply.code) if shown else reply
 
 
