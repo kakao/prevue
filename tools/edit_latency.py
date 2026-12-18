@@ -68,8 +68,10 @@ PROMPTS = {
     "recover": f"{SCREEN} 를 저장했는데 프리뷰가 안 바뀌어. 컴파일 오류를 고치고 다시 확인해 줘.",
 }
 EDITS = ("text", "padding", "recover", "body")
+OPENERS = ("create", "open", "recover")
 MCP = "mcp__plugin_prevue_prevue__"
 STAGES = ("request", "firstTool", "save", "built", "rendered", "shown", "agentImage")
+QUESTION = re.compile(r"[?？]\s*$", re.M)
 RELOAD = re.compile(r"reload \[.*?\]: ok=true detect=(\d+)ms wait=(\d+)ms compile=(\d+|null)ms .*saveToScreen=(\d+)ms")
 
 _http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -152,6 +154,9 @@ def measured(turn):
     fresh = {value for c in cards for value in (c["sha"], c.get("thumbSha")) if value}
     seen = next((c["done"] for c in images if fresh & set(c["imageShas"])), None)
     kind = turn.get("kind", "").replace("-first", "")
+    loaded = next((i for i, c in enumerate(calls) if c["name"] == "Skill" or c["name"].startswith(MCP)), len(calls))
+    asked = any(c["name"] == "AskUserQuestion" for c in calls) or bool(QUESTION.search(turn.get("answer") or ""))
+    early = [c for c in prevue if c["name"] == MCP + "show" and c.get("failed") and (save is None or c["at"] < min(s["at"] for s in saves))]
     problems = []
     if not cards or len(cards) != len(turn["cards"]):
         problems.append("렌더 실패")
@@ -167,6 +172,8 @@ def measured(turn):
               shown=displayed, agentImage=seen)
     return {"at": at, "path": path, "problems": problems, "agentStale": bool(images) and seen is None, "calls": len(calls), "prevueCalls": len(prevue),
             "failedCalls": len(failed), "retries": retries, "saves": len(saves),
+            "asked": asked, "preSkill": loaded if kind in OPENERS else 0, "showBeforePreview": len(early) if kind == "create" else 0,
+            "missedImage": kind in EDITS and save is not None and seen is None,
             "requestToShown": displayed and displayed - start, "saveToShown": displayed and save and displayed - save,
             "requestToImage": seen and seen - start,
             "requestToDone": turn["finished"] - start if turn.get("finished") else None}
@@ -646,7 +653,7 @@ def ask(agent, watch, record, kind, number, want, before):
         prevue("wait", *saved, watch=watch, check=False)
     cards = settled(watch, want)
     until_shown(watch, cards, start, 5)
-    turn = dict(request=start, finished=finished, cards=cards, calls=calls, before=before,
+    turn = dict(request=start, finished=finished, cards=cards, calls=calls, before=before, answer=(result or {}).get("result"),
                 cost=(result or {}).get("total_cost_usd"), **watch.since(start))
     if result is None or result.get("is_error"):
         turn["error"] = "에이전트 실패"
@@ -675,16 +682,22 @@ def talk(watch, args, record, number, name, kinds, want, before=None):
         agent.close()
 
 
+def previewed(watch, screen):
+    stop(watch)
+    pristine()
+    save(SCREEN, with_preview(screen))
+    prevue("show", SCREEN, watch=watch)
+    prevue("wait", SCREEN, STRINGS, watch=watch)
+
+
 def lap(watch, args, record, number):
     screen = base(SCREEN)
     stop(watch)
     pristine()
     cost = talk(watch, args, record, number, "edit", ["create", "text", "padding"], SCREEN)
+    previewed(watch, screen)
     cost += talk(watch, args, record, number, "open", ["open"], TABS)
-    pristine()
-    save(SCREEN, with_preview(screen))
-    prevue("show", SCREEN, watch=watch)
-    prevue("wait", SCREEN, STRINGS, watch=watch)
+    previewed(watch, screen)
     before = shas(settled(watch, SCREEN))
     broken_save(watch, with_preview(screen, 40, broken=True))
     time.sleep(1)
@@ -719,11 +732,13 @@ def summary(rows):
     out = []
     for (layer, kind), group in groups.items():
         line = {"layer": layer, "kind": kind, "n": len(group), "problems": sum(bool(r["problems"]) for r in group),
-                "agentStale": sum(r["agentStale"] for r in group)}
+                "agentStale": sum(r["agentStale"] for r in group), "asked": sum(r.get("asked", False) for r in group),
+                "showBeforePreview": sum(r.get("showBeforePreview", 0) for r in group),
+                "missedImage": sum(r.get("missedImage", False) for r in group)}
         for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
             values = [r[name] for r in group if r.get(name) is not None and not r["problems"]]
             line[name] = {"n": len(values), "median": statistics.median(values), "p90": p90(values), "max": max(values)} if values else None
-        for name in ("calls", "prevueCalls", "failedCalls", "retries"):
+        for name in ("calls", "prevueCalls", "failedCalls", "retries", "preSkill"):
             line[name] = statistics.median(r[name] for r in group)
         line["failedTotal"], line["retryTotal"] = sum(r["failedCalls"] for r in group), sum(r["retries"] for r in group)
         steps = {}
@@ -746,11 +761,13 @@ def report(paths):
     cell = lambda v: "-" if not v else f"{v['median'] / 1000:.2f} / {v['p90'] / 1000:.2f} / {v['max'] / 1000:.2f} ({v['n']})"
     table = summary(turns)
     print("\n초, 중앙값 / p90 / 최댓값 (표본)\n")
-    print("| 층 | 종류 | 표본 | 요청→표시 | 저장→표시 | 요청→에이전트 그림 | 요청→답 끝 | 호출 | 실패한 호출 | 재시도 | 문제 | 옛 그림만 봄 | 경로 |")
-    print("|" + "---|" * 13)
+    print("| 층 | 종류 | 표본 | 요청→표시 | 저장→표시 | 요청→에이전트 그림 | 요청→답 끝 | 호출 | 스킬 전 호출 | 실패한 호출 | 재시도 | 문제 | 옛 그림만 봄 | "
+          "질문으로 끝남 | 프리뷰 없는 show | 그림 확인 누락 | 경로 |")
+    print("|" + "---|" * 17)
     for r in table:
         print(f"| {r['layer']} | {r['kind']} | {r['n']} | {cell(r['requestToShown'])} | {cell(r['saveToShown'])} | {cell(r['requestToImage'])} | "
-              f"{cell(r['requestToDone'])} | {r['calls']:g} | {r['failedTotal']} | {r['retryTotal']} | {r['problems']} | {r['agentStale']} | {r['paths']} |")
+              f"{cell(r['requestToDone'])} | {r['calls']:g} | {r['preSkill']:g} | {r['failedTotal']} | {r['retryTotal']} | {r['problems']} | {r['agentStale']} | "
+              f"{r['asked']} | {r['showBeforePreview']} | {r['missedImage']} | {r['paths']} |")
     names = list(table[0]["steps"]) if table else []
     print("\n단계 사이 중앙값(초)\n\n| 층 | 종류 | " + " | ".join(names) + " |\n|" + "---|" * (len(names) + 2))
     for r in table:

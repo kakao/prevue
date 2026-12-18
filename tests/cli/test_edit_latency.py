@@ -74,6 +74,29 @@ class MeasuredTest(unittest.TestCase):
     def test_fast_path_is_named(self):
         self.assertEqual(E.measured(turn(log=[{"at": 4020, "text": RELOAD + " literals"}]))["path"], "literals")
 
+    def test_answer_that_ends_on_a_question_or_asks_with_the_tool_is_a_question(self):
+        self.assertTrue(E.measured(turn(answer="리소스를 다시 읽을까요?\n\n- 진행"))["asked"])
+        self.assertTrue(E.measured(turn(calls=turn()["calls"] + [{"name": "AskUserQuestion", "at": 5000}]))["asked"])
+        self.assertFalse(E.measured(turn(answer="바꿨습니다. 뷰어: http://127.0.0.1:8870/?lang=ko"))["asked"])
+
+    def test_calls_before_the_skill_or_the_first_prevue_tool_are_counted_in_a_conversations_first_request(self):
+        calls = [{"name": n, "at": 1500 + i} for i, n in enumerate(["Grep", "Read", "Skill", "Edit"])] + turn()["calls"][1:]
+        self.assertEqual(E.measured(turn(kind="create", calls=calls))["preSkill"], 2)
+        self.assertEqual(E.measured(turn(kind="open"))["preSkill"], 1)
+        self.assertEqual(E.measured(turn(kind="text", calls=calls))["preSkill"], 0)
+
+    def test_show_that_failed_before_the_preview_was_saved_counts_only_when_creating(self):
+        early = {"name": E.MCP + "show", "at": 1500, "done": 1600, "failed": True, "imageShas": []}
+        calls = [early] + turn()["calls"]
+        self.assertEqual(E.measured(turn(kind="create", calls=calls))["showBeforePreview"], 1)
+        self.assertEqual(E.measured(turn(kind="open", calls=calls))["showBeforePreview"], 0)
+
+    def test_edit_that_never_got_its_new_picture_misses_the_image(self):
+        calls = turn()["calls"][:1]
+        self.assertTrue(E.measured(turn(kind="text", calls=calls))["missedImage"])
+        self.assertFalse(E.measured(turn(kind="text"))["missedImage"])
+        self.assertFalse(E.measured(turn(kind="open", calls=calls))["missedImage"])
+
     def test_retry_is_the_same_tool_right_after_a_failure(self):
         calls = [{"name": "show", "at": 1, "failed": True}, {"name": "show", "at": 2, "failed": False}, {"name": "show", "at": 3}]
         row = E.measured(turn(calls=calls))
