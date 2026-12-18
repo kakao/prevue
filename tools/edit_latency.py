@@ -573,18 +573,29 @@ def image_shas(content):
     return found
 
 
-def failed_result(block):
-    if block.get("is_error"):
-        return True
+def result_objects(block):
     content = block.get("content")
     for text in [content] if isinstance(content, str) else [b.get("text", "") for b in content or [] if b.get("type") == "text"]:
         try:
             answer = json.loads(text.strip().rpartition("\n")[2])
         except ValueError:
             continue
-        if isinstance(answer, dict) and answer.get("exitCode"):
-            return True
-    return False
+        if isinstance(answer, dict):
+            yield answer
+
+
+def failed_result(block):
+    return bool(block.get("is_error") or any(answer.get("exitCode") for answer in result_objects(block)))
+
+
+def board_completions(events, board):
+    if not board:
+        return set()
+    return {at for at, event in events for block in blocks_of(event)
+            if block.get("type") == "tool_result" and not block.get("is_error")
+            for answer in result_objects(block)
+            if answer.get("exitCode") == 0 and answer.get("complete") is True
+            and isinstance(answer.get("file"), str) and os.path.realpath(answer["file"]) == os.path.realpath(board)}
 
 
 READ_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch",
@@ -845,13 +856,16 @@ def asks(answer, calls):
     return any(c["name"] == "AskUserQuestion" for c in calls) or bool(QUESTION.search(answer or ""))
 
 
-def progress(turn, labels=None):
+def progress(turn, labels=None, completed=None):
     start, saves, calls = turn["request"], turn["saves"], turn.get("calls", [])
     found = [c for c in changes(turn) if c["fromSave"] is not None]
     cards = [c for c in turn["cards"] if c.get("ok") and c.get("sha")]
     final = {v for c in cards for v in (c["sha"], c.get("thumbSha")) if v}
     last_edit = max((s["at"] for s in saves), default=None)
     prevue = [c for c in calls if c["name"].startswith(MCP) and c.get("done") and last_edit and c["done"] >= last_edit]
+    if completed is not None:
+        prevue = [c for c in prevue if not c.get("failed") and
+                  (c["name"] not in (MCP + "show", MCP + "wait") or c["done"] in completed)]
     verified = [c for c in prevue if final & set(c.get("imageShas") or [])] or [c for c in prevue if c["name"] in (MCP + "show", MCP + "wait")]
     verify = verified[-1]["done"] if verified else None
     end = verify or turn.get("finished")
@@ -978,7 +992,7 @@ def build_turn(watch, args, record, number, kind, condition=""):
         turn["scope"] = scope(screen)
     row = dict(type="build", kind=label, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
     record.write(row)
-    got = progress(turn)
+    got = progress(turn, completed=board_completions(events, board) if condition else None)
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}s"
     print(f"  {label} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
           f"완료 {fmt(got['done'])} · 변화 {got['changes']} · ${turn['cost']:.2f} {' / '.join(got['problems'])}", file=sys.stderr)
@@ -1018,12 +1032,18 @@ def nearest_frame(frames, at):
     return next((f for f in frames if at - 50 <= f <= at + 1000), None)
 
 
-def trace_usage(path):
-    seen, last = [], 0
+def trace_events(path):
     if not Path(path).is_file():
         raise SystemExit(f"대화 기록이 없다: {path}")
-    for line in open(path, encoding="utf-8").read().splitlines():
-        event = json.loads(json.loads(line)["line"])
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            entry = json.loads(line)
+            yield entry["at"], json.loads(entry["line"])
+
+
+def trace_usage(path):
+    seen, last = [], 0
+    for _, event in trace_events(path):
         inner = event.get("event") or {} if event.get("type") == "stream_event" else {}
         if inner.get("type") == "message_delta" and inner.get("usage"):
             seen.append(inner["usage"])
@@ -1031,6 +1051,24 @@ def trace_usage(path):
             last = event.get("total_cost_usd") or last
     keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
     return {"tokens": sum(u.get(k, 0) for u in seen for k in keys), "outputTokens": sum(u.get("output_tokens", 0) for u in seen), "cost": last}
+
+
+def paired_turns(turns):
+    pairs, accepted = {}, []
+    for row, got in turns:
+        task, _, condition = row["kind"].rpartition("-")
+        if condition not in ("A", "B"):
+            accepted.append((row, got))
+            continue
+        key = (row["record"], task, row["n"])
+        pairs.setdefault(key, []).append((row, got))
+    excluded = 0
+    for pair in pairs.values():
+        if len(pair) == 2 and len({row["kind"] for row, _ in pair}) == 2 and not any(g["problems"] for _, g in pair):
+            accepted.extend(pair)
+        else:
+            excluded += 1
+    return accepted, excluded
 
 
 def comparison(turns):
@@ -1062,8 +1100,13 @@ def build_report(paths, labels=None):
         for line in open(path, encoding="utf-8"):
             row = json.loads(line)
             if row["type"] == "build":
-                got = progress(row["raw"], named)
-                got.update(trace_usage(Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"))
+                row["record"] = str(path)
+                trace = Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"
+                completed = None
+                if row["kind"].endswith(("-A", "-B")):
+                    completed = board_completions(trace_events(trace), row["raw"].get("boardFile"))
+                got = progress(row["raw"], named, completed)
+                got.update(trace_usage(trace))
                 turns.append((row, got))
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
     print("\n초. 회차별\n\n| 과제 | 회 | 첫 작성 | 첫 저장 | 첫 변화 | 상품명·가격 | 마지막 저장 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 | 저장 | 질문 | 토큰(출력) | 녹화 없음 | 문제 |")
@@ -1074,18 +1117,22 @@ def build_report(paths, labels=None):
               f"{fmt(got['firstContent'])} | {fmt(got['lastSave'])} | {fmt(got['longestStall'])} | {fmt(got['verify'])} | {fmt(got['done'])} | {got['changes']} | "
               f"{got['beforeLastEdit']} | {got['saves']} | {'예' if got['asked'] else ''} | {got['tokens']} ({got['outputTokens']}) | {unseen} | "
               f"{' / '.join(got['problems'])}{' 범위 밖 변경' if got['outOfScope'] else ''} |")
+    sample, excluded = paired_turns(turns)
+    progressive = any(row["type"] == "meta" and row["args"].get("progressive") for row in rows)
+    if progressive:
+        print(f"교차 비교에서 미완료 또는 실패한 {excluded}쌍 제외")
     print("\n성공 회차 중앙값(초)\n\n| 과제 | 성공/전체 | 첫 변화 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 |")
     print("|" + "---|" * 8)
-    for kind in dict.fromkeys(row["kind"] for row, _ in turns):
-        group = [got for row, got in turns if row["kind"] == kind]
+    for kind in dict.fromkeys(row["kind"] for row, _ in sample):
+        group = [got for row, got in sample if row["kind"] == kind]
         good = [got for got in group if not got["problems"]]
         values = lambda name: [g[name] for g in good if g[name] is not None]
         mid = lambda name: fmt(statistics.median(values(name))) if values(name) else "-"
         count = lambda name: f"{statistics.median(values(name)):g}" if values(name) else "-"
         print(f"| {kind} | {len(good)}/{len(group)} | {mid('firstChange')} | {mid('longestStall')} | {mid('verify')} | {mid('done')} | "
               f"{count('changes')} | {count('beforeLastEdit')} |")
-    if any(row["type"] == "meta" and row["args"].get("progressive") for row in rows):
-        comparison(turns)
+    if progressive:
+        comparison(sample)
     models = sorted({str(row["raw"]["init"].get("model")) for row, _ in turns})
     sources = sorted({str(row["raw"]["init"].get("apiKeySource")) for row, _ in turns})
     print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(g['cost'] for _, g in turns):.2f}")

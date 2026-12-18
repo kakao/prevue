@@ -169,6 +169,30 @@ class ProgressTest(unittest.TestCase):
                                                                      "reload [S.kt]: ok=false RENDER", "show S.kt")]))
         self.assertEqual((got["edits"], got["compileFailures"], got["verify"]), (2, 1, None))
 
+    def test_only_complete_pairs_in_the_same_record_task_and_round_are_compared(self):
+        def entry(kind, n, record="one", failed=False):
+            return dict(kind=kind, n=n, record=record), dict(problems=["failed"] if failed else [])
+        good = [entry("order-B", 2), entry("order-A", 2)]
+        others = [entry("order-A", 1), entry("order-B", 1, "two"), entry("coupon-B", 1),
+                  entry("order-A", 3), entry("order-B", 3, failed=True)]
+        self.assertEqual(E.paired_turns(others + good), (good, 4))
+        plain = [entry("order", 1)]
+        self.assertEqual(E.paired_turns(plain), (plain, 0))
+
+    def test_progressive_requires_a_successful_complete_response_for_the_target_board(self):
+        import json
+        def result(at, **overrides):
+            answer = {"exitCode": 0, "complete": True, "file": "/r/O.kt", **overrides}
+            block = {"type": "tool_result", "content": json.dumps(answer)}
+            return at, {"type": "user", "message": {"content": [block]}}
+        events = [result(16000, complete=False), result(17000, file="/r/X.kt"), result(18000, exitCode=1), result(19000)]
+        completed = E.board_completions(events, "/r/O.kt")
+        self.assertEqual(completed, {19000})
+        turn = build_turn()
+        self.assertIsNone(E.progress(turn, completed=completed)["verify"])
+        turn["calls"][0].update(done=19000, imageShas=[])
+        self.assertEqual(E.progress(turn, completed=completed)["verify"], 18000)
+
     def test_comparison_separates_conditions_and_excludes_failed_runs(self):
         import io
         with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
