@@ -152,7 +152,7 @@ def build_turn(**changes):
                 shown=[{"url": "/O-0.png?t=1", "at": 8000}, {"url": "/O-0.png?t=2", "at": 8500}, {"url": "/O-0.png?t=3", "at": 15000}],
                 shas={"/O-0.png?t=1": "a", "/O-0.png?t=2": "a", "/O-0.png?t=3": "c"},
                 calls=[{"name": E.MCP + "show", "at": 13000, "done": 16000, "failed": False, "imageShas": ["ct"]}],
-                writeStarts=[{"at": 3000, "name": "Write"}], usage={"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 100})
+                writeStarts=[{"at": 3000, "name": "Write"}])
     return dict(base, **changes)
 
 
@@ -172,7 +172,17 @@ class ProgressTest(unittest.TestCase):
     def test_first_change_stall_verify_and_done_share_the_request_clock(self):
         got = E.progress(build_turn())
         self.assertEqual((got["firstChange"], got["longestStall"], got["verify"], got["done"], got["problems"]), (7000, 7000, 15000, 29000, []))
-        self.assertEqual((got["firstWrite"], got["firstSave"], got["lastSave"], got["beforeLastEdit"], got["tokens"]), (2000, 4000, 11000, 1, 115))
+        self.assertEqual((got["firstWrite"], got["firstSave"], got["lastSave"], got["beforeLastEdit"]), (2000, 4000, 11000, 1))
+
+    def test_tokens_add_every_message_and_cost_is_the_last_running_total(self):
+        import json
+        import tempfile
+        delta = lambda out: {"type": "stream_event", "event": {"type": "message_delta", "usage": {"input_tokens": 1, "cache_read_input_tokens": 10, "output_tokens": out}}}
+        events = [delta(5), {"type": "result", "total_cost_usd": 0.2}, delta(7), {"type": "result", "total_cost_usd": 0.5}]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as trace:
+            trace.write("".join(json.dumps({"at": i, "line": json.dumps(e)}) + "\n" for i, e in enumerate(events)))
+        self.assertEqual(E.trace_usage(trace.name), {"tokens": 34, "outputTokens": 12, "cost": 0.5})
+        os.unlink(trace.name)
 
     def test_no_change_is_unshown_and_the_whole_span_is_the_stall(self):
         got = E.progress(build_turn(shown=[], calls=[]))

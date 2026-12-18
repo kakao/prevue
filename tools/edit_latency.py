@@ -825,15 +825,14 @@ def card_key(url):
     return url.split("?")[0]
 
 
-def identity(turn, url):
-    return (turn.get("pixels") or {}).get(url) or turn["shas"].get(url) or url
+def identity(pixels, shas, url):
+    return (pixels or {}).get(url) or shas.get(url) or url
 
 
 def changes(turn):
-    """대상 카드마다 앞 그림과 다른 그림이 처음 그려진 때만 남긴다 — 같은 그림의 재출력은 하나로 센다."""
     last, found = dict(turn.get("startShown") or {}), []
     for event in sorted(turn["shown"], key=lambda e: e["at"]):
-        key, ident = card_key(event["url"]), identity(turn, event["url"])
+        key, ident = card_key(event["url"]), identity(turn.get("pixels"), turn["shas"], event["url"])
         if last.get(key) == ident:
             continue
         last[key] = ident
@@ -847,7 +846,6 @@ def asks(answer, calls):
 
 
 def progress(turn, labels=None):
-    """한 요청의 원기록을 첫 변화 · 정체 · 검증 · 완료로 줄인다."""
     start, saves, calls = turn["request"], turn["saves"], turn.get("calls", [])
     found = changes(turn)
     cards = [c for c in turn["cards"] if c.get("ok") and c.get("sha")]
@@ -880,7 +878,6 @@ def progress(turn, labels=None):
     scope = turn.get("scope")
     if scope and not scope["applied"]:
         problems.append("여백 미반영")
-    usage = turn.get("usage") or {}
     return {
         "problems": problems, "changes": len(found), "beforeLastEdit": sum(1 for c in found if last_edit and c["at"] < last_edit),
         "firstChange": found[0]["at"] - start if found else None, "longestStall": max(gaps) if gaps else None,
@@ -889,8 +886,7 @@ def progress(turn, labels=None):
         "firstSave": saves[0]["at"] - start if saves else None, "lastSave": last_edit and last_edit - start,
         "intervals": [b["at"] - a["at"] for a, b in zip(found, found[1:])], "asked": bool(turn.get("replied")),
         "outOfScope": bool(scope and scope["otherLines"]), "saves": len(saves),
-        "tokens": sum(usage.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")),
-        "outputTokens": usage.get("output_tokens", 0), "timeline": found,
+        "timeline": found,
     }
 
 
@@ -929,7 +925,7 @@ def build_turn(watch, args, record, number, kind):
     until_shown(watch, before, 0)
     start_shown = {}
     for event in sorted(watch.shown, key=lambda e: e["at"]):
-        start_shown[card_key(event["url"])] = (watch.pixels.get(event["url"]) or watch.shas.get(event["url"]) or event["url"])
+        start_shown[card_key(event["url"])] = identity(watch.pixels, watch.shas, event["url"])
     time.sleep(args.gap)
     agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{kind}.jsonl", child_env(watch), extra=("--include-partial-messages",))
     turn = {"kind": kind, "startShas": shas(before)}
@@ -962,7 +958,7 @@ def build_turn(watch, args, record, number, kind):
         board = None
     init = next((e for _, e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
     turn.update(request=start, finished=results[-1][0] if results else None, cards=cards, calls=agent.calls(events), answer=result.get("result"),
-                cost=sum(e.get("total_cost_usd") or 0 for _, e in results), usage=result.get("usage"), modelUsage=result.get("modelUsage"),
+                cost=result.get("total_cost_usd") or 0, usage=result.get("usage"), modelUsage=result.get("modelUsage"),
                 init={k: init.get(k) for k in ("model", "claude_code_version", "apiKeySource", "plugins", "mcp_servers")},
                 writeStarts=streamed_writes(events), boardFile=board, startShown=start_shown, **watch.since(start))
     if kind == "padding":
@@ -1009,6 +1005,23 @@ def nearest_frame(frames, at):
     return next((f for f in frames if at - 50 <= f <= at + 1000), None)
 
 
+def trace_usage(path):
+    seen, last = [], 0
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        event = json.loads(json.loads(line)["line"])
+        inner = event.get("event") or {} if event.get("type") == "stream_event" else {}
+        if inner.get("type") == "message_delta" and inner.get("usage"):
+            seen.append(inner["usage"])
+        if event.get("type") == "result":
+            last = event.get("total_cost_usd") or last
+    keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+    return {"tokens": sum(u.get(k, 0) for u in seen for k in keys), "outputTokens": sum(u.get("output_tokens", 0) for u in seen), "cost": last}
+
+
 def build_report(paths, labels=None):
     rows = [json.loads(line) for path in paths for line in open(path, encoding="utf-8")]
     named = json.loads(Path(labels).read_text()) if labels else {}
@@ -1018,7 +1031,14 @@ def build_report(paths, labels=None):
         elif row["type"] == "build-meta":
             print("도구", json.dumps({k: row[k] for k in ("claude", "assets")}, ensure_ascii=False))
     frames = sorted(int(p.stem) for row in rows if row["type"] == "build-meta" for p in Path(row["frames"]).glob("*.jpg"))
-    turns = [(row, progress(row["raw"], named)) for row in rows if row["type"] == "build"]
+    turns = []
+    for path in paths:
+        for line in open(path, encoding="utf-8"):
+            row = json.loads(line)
+            if row["type"] == "build":
+                got = progress(row["raw"], named)
+                got.update(trace_usage(Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl") or {"cost": row["raw"]["cost"]})
+                turns.append((row, got))
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
     print("\n초. 회차별\n\n| 과제 | 회 | 첫 작성 | 첫 저장 | 첫 변화 | 상품명·가격 | 마지막 저장 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 | 저장 | 질문 | 토큰(출력) | 녹화 없음 | 문제 |")
     print("|" + "---|" * 17)
@@ -1040,7 +1060,7 @@ def build_report(paths, labels=None):
               f"{count('changes')} | {count('beforeLastEdit')} |")
     models = sorted({str(row["raw"]["init"].get("model")) for row, _ in turns})
     sources = sorted({str(row["raw"]["init"].get("apiKeySource")) for row, _ in turns})
-    print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(r['raw']['cost'] for r, _ in turns):.2f}")
+    print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(g['cost'] for _, g in turns):.2f}")
     print("변화 · 정체는 ms 단위 원값을 초로 적었다. 마지막 편집 전·상품명·가격은 라벨 파일이 있을 때만 채운다")
 
 
