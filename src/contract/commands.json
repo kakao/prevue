@@ -144,7 +144,7 @@
           "name": "target",
           "kind": "target",
           "required": true,
-          "note": "Absolute path of the Kotlin file, or an FQN."
+          "note": "Absolute path of the Kotlin file, or an FQN — package.Function or Function works when one preview has that name."
         }
       ],
       "rules": []

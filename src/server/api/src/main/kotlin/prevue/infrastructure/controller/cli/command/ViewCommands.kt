@@ -64,7 +64,11 @@ internal object Close : Command(
 ) {
     val target = text(
         "target", Kind.TARGET, "<file|FQN>",
-        Use("Absolute path of the Kotlin file, or an FQN.", required = true, positional = true),
+        Use(
+            "Absolute path of the Kotlin file, or an FQN — package.Function or Function works when one preview has that name.",
+            required = true,
+            positional = true,
+        ),
     )
     override val forms = listOf(Form("closes a viewer tab", need(target)))
 }

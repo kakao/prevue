@@ -355,6 +355,12 @@ class UseCaseTest {
         assertEquals("demo.MoreKt.Card1", uc.workspace.now.board!!.focusCard.spec.fqn)
     }
 
+    @Test fun `짧은 이름으로 그 파일의 탭을 닫는다`() {
+        val uc = opened()
+        runBlocking { uc.tabs.closeTab("Card1", "test") }
+        assertTrue(uc.workspace.now.tabs.isEmpty())
+    }
+
     @Test fun `없는 함수 이름은 FQN이 아니라고 거절한다`() {
         val uc = fx.graph()
         val error = runCatching { runBlocking { uc.tabs.openPreview("Nowhere", null, emptyMap(), "test") } }.exceptionOrNull()
