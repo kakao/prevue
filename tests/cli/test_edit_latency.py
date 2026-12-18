@@ -157,6 +157,28 @@ def build_turn(**changes):
 
 
 class ProgressTest(unittest.TestCase):
+    def test_progressive_alternates_pairs_and_keeps_the_default_single_run(self):
+        self.assertEqual(list(E.build_cases(["order", "padding"], 1, False)), [("order", ""), ("padding", "")])
+        self.assertEqual(list(E.build_cases(["order", "padding"], 1, True)),
+                         [("order", "A"), ("order", "B"), ("padding", "A"), ("padding", "B")])
+        self.assertEqual(list(E.build_cases(["order"], 2, True)), [("order", "B"), ("order", "A")])
+
+    def test_edits_count_calls_and_compile_failures_count_failed_reloads(self):
+        got = E.progress(build_turn(calls=[{"name": name} for name in ("Write", "Read", "Edit")],
+                                    log=[{"text": text} for text in ("reload [S.kt]: ok=false COMPILE error",
+                                                                     "reload [S.kt]: ok=false RENDER", "show S.kt")]))
+        self.assertEqual((got["edits"], got["compileFailures"], got["verify"]), (2, 1, None))
+
+    def test_comparison_separates_conditions_and_excludes_failed_runs(self):
+        import io
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            E.comparison([({"kind": kind}, dict(E.progress(build_turn(calls=[])), tokens=tokens, problems=errors))
+                          for kind, tokens, errors in [("order-A", 40, []), ("order-B", 10, []),
+                                                       ("order-B", 20, []), ("order-B", 100, ["시간 초과"])]])
+        self.assertIn("| order-A | - | 0 | 0 | 40 | 1/1 |", output.getvalue())
+        self.assertIn("| order-B | - | 0 | 0 | 15 | 2/2 |", output.getvalue())
+
+
     def test_a_repeated_picture_is_one_change_linked_to_the_save_before_it(self):
         found = E.changes(build_turn())
         self.assertEqual([(c["at"], c["sha"], c["fromSave"]) for c in found], [(8000, "a", 0), (15000, "c", 1)])

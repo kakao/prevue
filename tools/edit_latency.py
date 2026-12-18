@@ -5,7 +5,7 @@
   python3 tools/edit_latency.py script [--runs 30]   # 저장 → 표시. 모델을 부르지 않는다
   python3 tools/edit_latency.py script --only body  # 본문을 바꿔 재컴파일
   python3 tools/edit_latency.py agent [--rounds 10]  # 실제 Claude 에이전트. 모델 비용이 든다
-  python3 tools/edit_latency.py build [--rounds 3]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
+  python3 tools/edit_latency.py build [--rounds 3] [--progressive]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
   python3 tools/edit_latency.py report <기록.jsonl>…
   python3 tools/edit_latency.py build-report <기록.jsonl>… [--labels 라벨.json]
 
@@ -886,6 +886,8 @@ def progress(turn, labels=None):
         "firstSave": saves[0]["at"] - start if saves else None, "lastSave": last_edit and last_edit - start,
         "intervals": [b["at"] - a["at"] for a, b in zip(found, found[1:])], "asked": bool(turn.get("replied")),
         "outOfScope": bool(scope and scope["otherLines"]), "saves": len(saves),
+        "edits": sum(c["name"] in WRITERS for c in calls),
+        "compileFailures": sum(e["text"].startswith("reload ") and " COMPILE " in e["text"] for e in turn.get("log", [])),
         "timeline": found,
     }
 
@@ -918,7 +920,14 @@ def streamed_writes(events):
     return found
 
 
-def build_turn(watch, args, record, number, kind):
+def build_cases(kinds, number, progressive):
+    order = ("A", "B") if number % 2 else ("B", "A")
+    for kind in kinds:
+        for condition in order if progressive else ("",):
+            yield kind, condition
+
+
+def build_turn(watch, args, record, number, kind, condition=""):
     screen = base(SCREEN)
     previewed(watch, screen)
     before = settled(watch, SCREEN)
@@ -927,7 +936,11 @@ def build_turn(watch, args, record, number, kind):
     for event in sorted(watch.shown, key=lambda e: e["at"]):
         start_shown[card_key(event["url"])] = identity(watch.pixels, watch.shas, event["url"])
     time.sleep(args.gap)
-    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{kind}.jsonl", child_env(watch), extra=("--include-partial-messages",))
+    label = f"{kind}-{condition}" if condition else kind
+    extra = ["--include-partial-messages"]
+    if condition == "B":
+        extra.extend(["--append-system-prompt", (ASSETS / "progressive.md").read_text()])
+    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{label}.jsonl", child_env(watch), extra=extra)
     turn = {"kind": kind, "startShas": shas(before)}
     try:
         time.sleep(5)
@@ -963,11 +976,11 @@ def build_turn(watch, args, record, number, kind):
                 writeStarts=streamed_writes(events), boardFile=board, startShown=start_shown, **watch.since(start))
     if kind == "padding":
         turn["scope"] = scope(screen)
-    row = dict(type="build", kind=kind, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
+    row = dict(type="build", kind=label, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
     record.write(row)
     got = progress(turn)
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}s"
-    print(f"  {kind} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
+    print(f"  {label} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
           f"완료 {fmt(got['done'])} · 변화 {got['changes']} · ${turn['cost']:.2f} {' / '.join(got['problems'])}", file=sys.stderr)
     return turn
 
@@ -989,8 +1002,8 @@ def build(args):
     try:
         for number in range(args.start, args.start + args.rounds):
             spent = 0
-            for kind in kinds:
-                spent += build_turn(watch, args, record, number, kind)["cost"]
+            for kind, condition in build_cases(kinds, number, args.progressive):
+                spent += build_turn(watch, args, record, number, kind, condition)["cost"]
                 if spent > args.max_round_usd:
                     print(f"한 회차가 ${args.max_round_usd} 를 넘었다 — 멈춘다", file=sys.stderr)
                     return
@@ -1018,6 +1031,21 @@ def trace_usage(path):
             last = event.get("total_cost_usd") or last
     keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
     return {"tokens": sum(u.get(k, 0) for u in seen for k in keys), "outputTokens": sum(u.get("output_tokens", 0) for u in seen), "cost": last}
+
+
+def comparison(turns):
+    print("\n성공 회차 중앙값 · A 기존 / B 점진적 · 컴파일 실패는 저장 후 갱신 로그 기준")
+    print("| 과제 | 주요 내용(초) | 편집 호출 | 컴파일 실패 | 총 토큰 | 검증 누락(회) |")
+    print("|---|---|---|---|---|---|")
+    for kind in dict.fromkeys(row["kind"] for row, _ in turns):
+        good = [g for row, g in turns if row["kind"] == kind and not g["problems"]]
+        cells = []
+        for key in ("firstContent", "edits", "compileFailures", "tokens"):
+            values = [g[key] for g in good if g[key] is not None]
+            scale = 1000 if key == "firstContent" else 1
+            cells.append(f"{statistics.median(values) / scale:g}" if values else "-")
+        missing = sum(g["verify"] is None for g in good)
+        print(f"| {kind} | {' | '.join(cells)} | {missing}/{len(good)} |")
 
 
 def build_report(paths, labels=None):
@@ -1056,6 +1084,8 @@ def build_report(paths, labels=None):
         count = lambda name: f"{statistics.median(values(name)):g}" if values(name) else "-"
         print(f"| {kind} | {len(good)}/{len(group)} | {mid('firstChange')} | {mid('longestStall')} | {mid('verify')} | {mid('done')} | "
               f"{count('changes')} | {count('beforeLastEdit')} |")
+    if any(row["type"] == "meta" and row["args"].get("progressive") for row in rows):
+        comparison(turns)
     models = sorted({str(row["raw"]["init"].get("model")) for row, _ in turns})
     sources = sorted({str(row["raw"]["init"].get("apiKeySource")) for row, _ in turns})
     print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(g['cost'] for _, g in turns):.2f}")
@@ -1079,6 +1109,7 @@ def main():
     p = sub.add_parser("build")
     p.add_argument("--rounds", type=int, default=3)
     p.add_argument("--start", type=int, default=1)
+    p.add_argument("--progressive", action="store_true", help="과제별 기존(A)과 점진적 구현(B)을 회차마다 순서를 바꿔 비교한다")
     p.add_argument("--tasks", default=",".join(BUILD))
     p.add_argument("--model", default="opus")
     p.add_argument("--timeout", type=float, default=1200)
