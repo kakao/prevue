@@ -197,6 +197,17 @@ def asked(conversation, step):
     return None
 
 
+def mcp_tool_target(name):
+    if name.startswith("mcp_prevue_prevue_"):
+        tool = name[len("mcp_prevue_prevue_"):]
+        return ("prevue_prevue", tool) if tool else None
+    if name.startswith("mcp_"):
+        server, sep, tool = name[4:].rpartition("_")
+        if sep and server and tool:
+            return server, tool
+    return None
+
+
 # -p 에는 답할 사람이 없어 질문 도구가 빈 답으로 돌아오고 에이전트는 거절로 읽고 이어 간다 — 질문에서 끊어 Codex 평가처럼 답 없이 끝난 트레이스로 둔다.
 def parse(jsonl):
     events, usage, last, errors, conversation, stopped, status, error = [], {}, "", [], "", False, "", ""
@@ -242,6 +253,10 @@ def parse(jsonl):
                            "output": o.group(1) if o else out})
         elif name == "call_mcp_tool":
             events.append(mcp_event(params.get("ServerName", ""), params.get("ToolName", ""), params.get("Arguments"), out))
+        elif name.startswith("mcp_"):
+            target = mcp_tool_target(name)
+            if target:
+                events.append(mcp_event(target[0], target[1], params, out))
         elif name in ("read_file", "view_file"):
             path = params.get("Path") or params.get("AbsolutePath") or ""
             for s in SKILL_READ.findall(path):
