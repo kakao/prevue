@@ -87,26 +87,26 @@ try {
   await check(`document.querySelector('#pnSum .nm').textContent==='@Preview' && [...document.querySelectorAll('#pnPick .pn-sec:first-child .pn-it')].map(b=>b.dataset.sel).join()==='original,size' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "@Preview 면 메뉴 버튼은 @Preview · 메뉴 첫 구역은 @Preview 와 Size 두 줄 · @Preview 선택 · 메뉴는 닫혀 있다");
   await openMenu();
   await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().top>=document.querySelector('#pnSum').getBoundingClientRect().bottom && document.querySelector('#pnBody').getBoundingClientRect().bottom<=innerHeight`, "메뉴는 독 아래로 창 안에 열린다");
+  const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
+  const shadeOf = async selector => {
+    const s = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);return {hover:el.matches(':hover'),bg:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow}})()`);
+    const first = v => (v.match(/rgba?\([^)]+\)/g) || []).slice(0, 1);
+    const layers = [s.bg, ...first(s.image), ...(s.shadow.includes("inset") ? first(s.shadow) : [])];
+    return { hover: s.hover, bg: s.bg, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
+  };
+  const settled = (selector, hover) => until(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el.matches(':hover')===${hover} && el.getAnimations().length===0})()`);
+  const hoverAt = async selector => {
+    const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await settled(selector, true);
+    return shadeOf(selector);
+  };
+  const near = (a, b) => Math.abs(a - b) < 0.01;
   {
-    const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
-    const shadeOf = async selector => {
-      const s = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);return {hover:el.matches(':hover'),bg:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow}})()`);
-      const first = v => (v.match(/rgba?\([^)]+\)/g) || []).slice(0, 1);
-      const layers = [s.bg, ...first(s.image), ...(s.shadow.includes("inset") ? first(s.shadow) : [])];
-      return { hover: s.hover, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
-    };
-    const settled = (selector, hover) => until(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el.matches(':hover')===${hover} && el.getAnimations().length===0})()`);
-    const hoverAt = async selector => {
-      const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await settled(selector, true);
-      return shadeOf(selector);
-    };
     const on = `#pnPick .pn-it[aria-checked="true"]`, off = `#pnPick .pn-it[aria-checked="false"]`;
     const onHover = await hoverAt(on), offHover = await hoverAt(off);
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
     const rest = await shadeOf(on), restAlpha = rest.a;
     const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
-    const near = (a, b) => Math.abs(a - b) < 0.01;
     assert(hover > 0, `호버 토큰을 읽었다: ${hover}`);
     assert(onHover.hover && offHover.hover && !rest.hover, "호버 이동이 칸에 닿고 떠난다");
     assert(near(restAlpha, 0), `고른 칸은 바탕이 없고 라디오 점이 말한다: ${restAlpha}`);
@@ -260,6 +260,19 @@ try {
   }
   const [hingeLabel, hingeHide, hingeShow] = await Promise.all([t("posture.hinge"), t("posture.hinge.hide"), t("posture.hinge.show")]);
   await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='true' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeHide)} && document.querySelector('#dcHinge').getAttribute('aria-label')===${JSON.stringify(hingeLabel)}`, "힌지 선은 켜지면 눌린 모양 · 툴팁은 할 동작");
+  {
+    const hinge = '#dcHinge';
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(hinge, false);
+    const rest = await shadeOf(hinge);
+    const hovered = await hoverAt(hinge);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(hinge, false);
+    const base = alpha(await evaluate(tokenValue("background-color", "--primary-container")));
+    const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
+    const expected = 1 - (1 - base) * (1 - hover);
+    assert(hovered.hover && !rest.hover && near(rest.a, base) && near(hovered.a, expected) && hovered.a > rest.a && hovered.bg === rest.bg,
+      `눌린 독 토글 호버는 고름 바탕 위에 --state-hover 겹이다: rest=${rest.a} hover=${hovered.a} expected=${expected}`);
+    console.log(`통과 ${++checked}: 눌린 독 토글은 고름 바탕을 유지한 채 호버에 진해진다(${rest.a.toFixed(3)} → ${hovered.a.toFixed(3)})`);
+  }
   await click("#dcHinge"); await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='false' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeShow)}`, "힌지 선 전환");
   await click("#rlH"); await until(`!__store.st.focus.size?.device && __store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===475 && document.activeElement===document.querySelector('#rlH')`);
   await check(`document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "기기에서 숫자를 누르면 그 크기로 dp · 자세 칸은 걷히고 슬라이더가 온다");
@@ -375,6 +388,22 @@ try {
   await orient('landscape-right');
   await check(`document.querySelector('#dcOrientMenu [aria-checked="true"]').dataset.orientation==='landscape-right' && __store.st.focus.size.insetProfile.measured.displayCutout.right===37`, "오른쪽 가로 메뉴와 응답 · 비대칭 프로필 일치");
   await check(`document.querySelector('#ua .cam').getBoundingClientRect().left>${cameraLeft}`, "반대 가로는 카메라도 반대편");
+  {
+    await click("#dcRot");
+    await until(`document.querySelector('#dcRot').getAttribute('aria-expanded')==='true'`);
+    await pause(250);
+    const on = `#dcOrientMenu [aria-checked="true"]`, off = `#dcOrientMenu [aria-checked="false"]`;
+    const onHover = await hoverAt(on), offHover = await hoverAt(off);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
+    const rest = await shadeOf(on);
+    const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
+    const dot = await evaluate(`(()=>{const c=s=>getComputedStyle(document.querySelector(s),'::before').backgroundImage;return {on:c(${JSON.stringify(on)}),off:c(${JSON.stringify(off)})}})()`);
+    assert(onHover.hover && offHover.hover && !rest.hover && near(rest.a, 0) && near(onHover.a, hover) && near(offHover.a, hover) && dot.on.includes("radial-gradient") && dot.off === "none",
+      `방향 메뉴 고른 칸은 라디오 점을 유지한 채 호버에 진해진다: rest=${rest.a} on=${onHover.a} off=${offHover.a} hover=${hover}`);
+    await key("Escape");
+    await until(`document.querySelector('#dcRot').getAttribute('aria-expanded')==='false'`);
+    console.log(`통과 ${++checked}: 방향 메뉴 고른 칸은 라디오 점을 유지한 채 호버에 반응한다(${onHover.a.toFixed(3)})`);
+  }
   const orientTip = async o => t("posture.orientation.tip", { orientation: await t(`posture.${o}`) });
   await check(`(b=>b.dataset.orientation==='landscape-right' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-right"))} && getComputedStyle(b.querySelector('.turn')).rotate==='90deg')(document.querySelector('#dcRot'))`, "가로 오른쪽은 돌리기 그림이 반대로 눕는다");
   await evaluate(`document.querySelector('#dcRot').focus()`);
