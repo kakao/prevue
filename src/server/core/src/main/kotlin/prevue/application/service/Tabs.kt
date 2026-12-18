@@ -22,6 +22,7 @@ import prevue.application.domain.model.SourceFile
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.Tab
 import prevue.application.domain.model.TabMove
+import prevue.application.domain.model.TargetCandidates
 import prevue.application.domain.model.Vacancy
 import prevue.application.domain.model.VacantTab
 import prevue.application.domain.model.WorkspaceEvent
@@ -64,7 +65,7 @@ class Tabs @Inject internal constructor(
     }
 
     suspend fun closeTab(target: String, by: String): CloseResult = ws.exclusive { ed ->
-        val source = if (sources.isPathTarget(target)) sources.find(target) else fqnFile(target)?.id
+        val source = if (sources.isPathTarget(target)) sources.find(target) else fqnTarget(target)?.first?.id
         val key = source?.location ?: target
         val tab = requireNotNull(find(key)) { "열린 탭이 아니다: $target" }
         val next = if (key == ws.now.activeTab) TabPolicy.next(ws.now.tabs, key) else null
@@ -114,9 +115,9 @@ class Tabs @Inject internal constructor(
 
     private suspend fun deepLink(target: String, index: Int?): Pair<SourceId, Pick>? {
         if (sources.isPathTarget(target)) return null
-        ensure(target.contains('.')) { phrase("tabs.notFqn", "target" to target) }
-        val f = fqnFile(target) ?: throw PhraseException(phrase("tabs.fqnNoSource", "target" to target))
-        return f.id to Pick(index, target)
+        val (file, fqn) = fqnTarget(target)
+            ?: throw PhraseException(phrase(if (target.contains('.')) "tabs.fqnNoSource" else "tabs.notFqn", "target" to target))
+        return file.id to Pick(index, fqn)
     }
 
     private suspend fun enter(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
@@ -289,13 +290,35 @@ class Tabs @Inject internal constructor(
         return f to found
     }
 
-    private suspend fun fqnFile(fqn: String): SourceFile? {
-        val facade = fqn.substringBeforeLast('.').substringAfterLast('.')
-        val fn = fqn.substringAfterLast('.')
-        val named = sources.sourceFiles().asSequence().filter { it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
-        val listed = catalog.list()?.asSequence()?.filter { fn in it.functions }?.map { it.file }
-            ?: sources.sourceFiles().asSequence().filter { sources.read(it.id)?.contains("fun $fn") == true }
-        return (named + listed).firstOrNull { f -> previews.inFile(f.id).any { it.fqn == fqn } }
+    private suspend fun fqnTarget(target: String): Pair<SourceFile, String>? {
+        val fn = target.substringAfterLast('.')
+        val scope = target.substringBeforeLast('.', "")
+        val facade = scope.substringAfterLast('.')
+        val named = sources.sourceFiles().asSequence()
+            .filter { scope.isNotEmpty() && it.nameWithoutExtension.replaceFirstChar(Char::uppercase) + "Kt" == facade }
+        val exact: suspend (SourceFile) -> Boolean = { file -> previews.inFile(file.id).any { it.fqn == target } }
+        named.firstOrNull { exact(it) }?.let { return it to target }
+        val listed = withFunction(fn)
+        listed.firstOrNull { exact(it) }?.let { return it to target }
+        val near = listed
+            .flatMap { file -> previews.inFile(file.id).filter { it.functionName == fn && within(it.fqn, scope) }.map { file to it.fqn } }
+            .distinctBy { it.second }
+        if (near.size > 1) {
+            val fqns = near.map { it.second }
+            throw TargetCandidates(fqns, phrase("tabs.fqnMany", "target" to target, "candidates" to fqns.joinToString(", ")))
+        }
+        return near.singleOrNull()
+    }
+
+    private suspend fun withFunction(fn: String): List<SourceFile> =
+        catalog.list()?.filter { fn in it.functions }?.map { it.file }
+            ?: sources.sourceFiles().filter { sources.read(it.id)?.contains("fun $fn") == true }
+
+    private fun within(fqn: String, scope: String): Boolean {
+        if (scope.isEmpty()) return true
+        val owner = fqn.substringBeforeLast('.')
+        val pkg = owner.substringBeforeLast('.', "")
+        return pkg == scope || pkg.endsWith(".$scope") || owner.endsWith(".$scope")
     }
 }
 

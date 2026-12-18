@@ -36,6 +36,13 @@ class Request(unittest.TestCase):
         with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": "/other-checkout"}))):
             self.assertIsNone(preparation.handoff(state))
 
+    def test_failure_after_the_server_came_up_still_hands_off_to_the_viewer(self):
+        state = {"phase": "failure", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a/File.kt", "started": 100,
+                 "error": "File.kt has no @Preview function"}
+        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
+            self.assertTrue(preparation.handoff(state).startswith(state["server"] + "?"))
+        self.assertIsNone(preparation.handoff(dict(state, server="")))
+
 
 class PreparationProcess(unittest.TestCase):
     def setUp(self):

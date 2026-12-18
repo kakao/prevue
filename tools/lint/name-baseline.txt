@@ -108,7 +108,7 @@ src/server/core/src/main/kotlin/prevue/application/service/QuietFill.kt  name/me
 src/server/core/src/main/kotlin/prevue/application/service/ResourcePatches.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/service/StaleCallers.kt  name/meaningless  10
 src/server/core/src/main/kotlin/prevue/application/service/Status.kt  name/meaningless  17
-src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt  name/meaningless  32
+src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt  name/meaningless  30
 src/server/core/src/main/kotlin/prevue/application/service/WatchMeter.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/service/Workspace.kt  name/meaningless  10
 src/server/core/src/test/kotlin/prevue/application/domain/model/BoardTest.kt  name/meaningless  4

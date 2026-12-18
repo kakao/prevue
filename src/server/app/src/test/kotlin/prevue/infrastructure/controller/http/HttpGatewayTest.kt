@@ -170,6 +170,10 @@ class ServerTest {
                 "/bad-phrase" -> throw prevue.application.domain.model.PhraseException(
                     prevue.application.domain.model.phrase("tabs.fqnNoSource", "target" to "demo.Missing"),
                 )
+                "/many" -> throw prevue.application.domain.model.TargetCandidates(
+                    listOf("a.AKt.Card", "b.BKt.Card"),
+                    prevue.application.domain.model.phrase("tabs.fqnMany", "target" to "Card", "candidates" to "a.AKt.Card, b.BKt.Card"),
+                )
                 "/bad-body" -> {
                     ex.body()
                     true
@@ -199,6 +203,10 @@ class ServerTest {
             val (phraseCode, phraseBody) = postRaw("/bad-phrase", "{}")
             assertEquals(400, phraseCode)
             assertTrue(phraseBody.contains("\"ok\":false") && phraseBody.contains("demo.Missing"), phraseBody)
+
+            val (manyCode, manyBody) = postRaw("/many", "{}")
+            assertEquals(400, manyCode)
+            assertTrue(manyBody.contains("\"candidates\":[\"a.AKt.Card\",\"b.BKt.Card\"]"), manyBody)
 
             val (jsonCode, _) = postRaw("/bad-body", "{broken")
             assertEquals(400, jsonCode)

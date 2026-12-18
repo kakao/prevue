@@ -68,7 +68,7 @@ def update_state(directory, **changes):
 
 def handoff(state):
     base = state.get("server", "")
-    if state["phase"] == "failure" or not re.fullmatch(r"http://127\.0\.0\.1:\d+/", base):
+    if not re.fullmatch(r"http://127\.0\.0\.1:\d+/", base):
         return None
     try:
         with urlopen(base + "identity", timeout=.2) as response:

@@ -15,7 +15,9 @@ data class Verbatim(override val text: String) : Phrase {
     override fun toString() = text
 }
 
-class PhraseException(val phrase: Phrase) : IllegalArgumentException(phrase.text)
+open class PhraseException(val phrase: Phrase) : IllegalArgumentException(phrase.text)
+
+class TargetCandidates(val candidates: List<String>, phrase: Phrase) : PhraseException(phrase)
 
 fun phraseOrNull(key: String, vararg args: Pair<String, Any?>): Phrase? =
     if (key in SCREEN_TEXT) Keyed(key, args.toMap()) else null
