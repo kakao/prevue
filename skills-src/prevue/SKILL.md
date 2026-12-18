@@ -83,16 +83,16 @@ Look at the images **only when you need to see them** — when fixing UI or matc
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 
 **If `show` or `doctor` answers `exitCode` 3, or any response carries an `ask` or a `tell`, read `prepare.md` in the folder of this `SKILL.md` before you reply or call anything else** — it says what to ask, what to call, and when to stop.
-**Don't call `setup` · `warmup` without approval.** If the person asks "is it ready?", call `doctor` for the file and answer from it.
+**Don't call `setup` · `warmup` without approval** — the one exception is in `prepare.md`. If the person asks "is it ready?", call `doctor` for the file and answer from it.
 
 ## After editing, get the result with `wait`
 
 The file watcher catches the save and redraws. **After saving, call `wait` with `files` = the saved files and judge by the images in that response** — don't call `show` again, or read `status` after a sleep.
-`wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save.
+`wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save. A file with no `@Preview` yet is the exception: write the preview first, then `show` the file — that response is the result.
 If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
 **`complete:false` is also 1, even with every card `ok`** — a card is interactive and the others may still be old images. Call `wait` again a little later and judge by the response with `complete:true`.
 For `CompileFailed`, fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
-**If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md` (`nextCall` if approved, `ask` if not). Move on only when the redrawn image has no `stale`.
+**If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md`. Move on only when the redrawn image has no `stale`.
 
 When matching a mockup (Figma frame · screenshot · mock), compare the rendered image with it and fix again if they differ. Fetching the mockup is not Prevue's job.
 **Prevue's rendering is deterministic — the same picture gives a byte-identical PNG, and different bytes mean a different picture.** Don't write it off as file metadata; find where it differs.
@@ -111,5 +111,5 @@ When the user uses **words that point at the screen** like "this", "the padding 
 
 - **Don't call Gradle.** Once Gradle is in the save loop, the one-second budget is gone on the spot
 - **Don't edit build files.** This tool rests on planting nothing in the target repository
-- **Don't restart the preview server by hand** (`stop` · `start`). The exception is when `stale.remedy` says so — if it says `warmup`, call `doctor` for the file and ask with its `ask`. Moving to another module is not a restart (`show` handles it)
+- **Don't restart the preview server by hand** (`stop` · `start`). The exception is when `stale.remedy` says so — if it says `warmup`, call `doctor` for the file and follow `prepare.md`. Moving to another module is not a restart (`show` handles it)
 - Don't say "fixed" based on an image that has `stale` on it

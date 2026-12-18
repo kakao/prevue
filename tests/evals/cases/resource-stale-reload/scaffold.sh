@@ -1,5 +1,4 @@
 #!/bin/bash
-# 대상 저장소 흉내 — 화면 파일과 values 하나. 가짜 prevue 는 strings.xml 에 tap_hint 가 생기면 리소스 낡음으로 답한다.
 set -e
 mkdir -p app/src/main/kotlin app/src/main/res/values
 touch gradlew settings.gradle.kts app/build.gradle.kts

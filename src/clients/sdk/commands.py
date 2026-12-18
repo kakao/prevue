@@ -71,8 +71,7 @@ def show(client, given, started=None):
     shown, more = object_of(reply.text), {}
     if shown.get("tab"):
         client.mark_recent()
-        if shown.get("board", shown) is not None:
-            more = {"viewer": client.viewer(), **kept(shown, "closedTab")}
+        more = {"viewer": client.viewer(), **kept(shown, "closedTab")}
     if started:
         more.update(started=True, **unopened(object_of(started.text)))
         if shown.get("ok") is False:

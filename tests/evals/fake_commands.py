@@ -102,13 +102,13 @@ class Fake:
 
     def resources_changed(self):
         strings = self.repo / "app/src/main/res/values/strings.xml"
-        return not self.reread.exists() and strings.is_file() and "tap_hint" in strings.read_text(encoding="utf-8")
+        return not self.reread.exists() and strings.is_file() and 'name="welcome"' not in strings.read_text(encoding="utf-8")
 
     def stale_resources(self):
         strings = str(self.repo / "app/src/main/res/values/strings.xml")
         remedy = "prevue warmup %s 으로 리소스를 다시 읽으세요. 이 서버가 그 모듈을 그리면 warmup 이 서버를 내려요" % (self.repo / "app/src/main/kotlin/Screen.kt")
         return self.board(stale={"resources": {"files": [strings], "what": "리소스가 바뀌었어요. 렌더러에 든 리소스 APK는 부트스트랩 때의 것이에요",
-                                               "message": "strings.xml: @string/tap_hint은(는) 새 항목이에요. R id가 새로 생겨요", "remedy": remedy}})
+                                               "message": "strings.xml: @string/welcome이(가) 빠졌어요", "remedy": remedy}})
 
     def previews(self):
         source = self.repo / "app/src/main/kotlin"
@@ -209,6 +209,9 @@ class Fake:
             return self.sandboxed(scenario == "sandbox-restart")
         if scenario == "not-opened" and command in ("show", "start", "wait"):
             return self.board(started=True, opened=False)
+        if scenario == "no-preview" and command == "show" and Path(self.file).is_file() and "@Preview" not in Path(self.file).read_text(encoding="utf-8"):
+            return respond({"ok": False, "outcome": "Failed", "file": self.file, "error": "%s has no @Preview" % Path(self.file).name,
+                            "viewer": self.viewer}, 1)
         if scenario == "selection-empty" and command == "selection":
             return respond({"ok": False, "error": "Nothing pointed at — ⌥+click in the viewer"}, 1)
         if scenario == "resource-stale":

@@ -107,8 +107,11 @@ def pictures_of(name):
 def board_pictures(name, response):
     if response is None or response.get("outcome") == "CompileFailed":
         return []
-    if pictures_of(name) not in INLINE or not isinstance(response.get("cards"), list):
+    if pictures_of(name) not in INLINE:
         return []
+    if not isinstance(response.get("cards"), list):
+        alone = isinstance(response.get("preview"), dict) and pictures_of(name) != "changed"
+        return [(None, picture) for picture in one_picture(response)] if alone else []
     cards = [(c.get("index", at), c) for at, c in enumerate(response["cards"])
              if isinstance(c, dict) and (pictures_of(name) != "changed" or c.get("changed") is True)]
     return [(index, c.get("thumb") or c.get("image")) for index, c in cards if c.get("thumb") or c.get("image")]
@@ -118,9 +121,13 @@ def pictures(name, response):
     if pictures_of(name) in INLINE:
         return [path for _, path in board_pictures(name, response)[:INLINE[pictures_of(name)]]]
     if response is not None and response.get("outcome") != "CompileFailed" and pictures_of(name) in SINGLE:
-        picture = response.get("thumb") or response.get("image")
-        return [picture] if isinstance(picture, str) else []
+        return one_picture(response)
     return []
+
+
+def one_picture(response):
+    picture = response.get("thumb") or response.get("image")
+    return [picture] if isinstance(picture, str) else []
 
 
 def left_out(name, response):
@@ -143,7 +150,8 @@ def png_size(path):
 
 
 def scale_note(name, response, shown):
-    if pictures_of(name) != "live" or len(shown) != 1 or shown[0] == response.get("image"):
+    alone = response is not None and isinstance(response.get("preview"), dict) and not isinstance(response.get("cards"), list)
+    if not (pictures_of(name) == "live" or alone) or len(shown) != 1 or shown[0] == response.get("image"):
         return None
     small = png_size(shown[0])
     big = (response.get("width"), response.get("height"))

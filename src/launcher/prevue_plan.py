@@ -583,6 +583,12 @@ def choose_options(out):
     return None, []
 
 
+def resources_only(out, missing):
+    return (missing == ["dump"] and out.get("serverStale") == ["resources"] and bool(out.get("classpath"))
+            and not (out.get("resourcesFrom") and not out.get("resourcesClasspath"))
+            and not out.get("variantChanged") and not out.get("dumpOutdated") and not out.get("lastRun"))
+
+
 def with_ask(out, missing, home):
     """준비가 덜 된 응답에 사람에게 할 말을 싣는다 — ask 는 물을 문장(승인 · 고르기를 한 질문으로), options 는 고를 후보,
     tell 은 전하고 멈출 문장이다. 승인 둘(외부망 · Gradle)은 문장이 상황마다 따로라 섞이지 않는다(D-25 의 이유)."""
@@ -602,6 +608,8 @@ def with_ask(out, missing, home):
         return out
     pick, options = choose_options(out)
     options = [o for o in options if o]
+    if not (pick and options) and resources_only(out, missing):
+        return out
     parts = [say(pick)] if pick and options else []
     if "toolchain" in missing:
         parts.append(say("toolchain-dump" if "dump" in missing else "toolchain"))

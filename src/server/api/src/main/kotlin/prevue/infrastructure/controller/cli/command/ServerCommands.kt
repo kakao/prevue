@@ -62,7 +62,8 @@ internal object Warmup : Command(
     "warmup", Runs.Launcher, Section.SERVER,
     Tool(
         "Run Gradle once in the target repository for a module's classpath dump, in the background — answers Started " +
-            "right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first. " +
+            "right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first; " +
+            "when that response asks nothing (only the resources changed and the build settings are already read), call it as is. " +
             STOPPED,
         openWorld = true, outcome = true,
     ),

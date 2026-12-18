@@ -112,6 +112,11 @@ class NextCallTest(unittest.TestCase):
         self.assertEqual(M.command("wait", {"files": [file]})[0], {"files": [file], "timeout": 50})
         self.assertEqual(M.command("show", {"target": file, "timeout": 7})[0]["timeout"], 7)
 
+    def test_show_takes_a_bare_function_name_like_the_cli(self):
+        for target in ("OrdersScreenPreview", "OrdersScreenPreview#1", "a.OrdersScreenPreview"):
+            with self.subTest(target):
+                self.assertEqual(M.command("show", {"target": target, "project": self.tmp})[0]["target"], target)
+
     def test_a_call_runs_where_its_file_or_project_is(self):
         home = os.path.expanduser("~")
         for name, arguments, where in (
@@ -280,6 +285,20 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(self.note("show", {"target": self.file}, response),
                          ["Inline image: card 0, 1. Not inline: card 2, 3, 4 — call card with that index to see one."])
 
+    def test_show_by_name_carries_its_one_image_thumb_first(self):
+        thumb = picture(self.dir, "t.png")
+        response = {"outcome": "Done", "preview": {"fqn": "a.AKt.APreview", "index": 0}, "image": os.path.join(self.dir, "missing.png"),
+                    "thumb": thumb}
+        images = self.images("show", {"target": "a.AKt.APreview", "project": self.dir}, response)
+        self.assertEqual(len(images), 1)
+        self.assertEqual(base64.b64decode(images[0]["data"]), PNG)
+        self.assertEqual(self.note("show", {"target": "a.AKt.APreview", "project": self.dir}, response), [])
+
+    def test_show_by_name_that_failed_or_wait_without_cards_carry_no_image(self):
+        response = {"outcome": "CompileFailed", "preview": {"index": 0}, "image": picture(self.dir, "i.png")}
+        self.assertEqual(self.images("show", {"target": "a.AKt.APreview", "project": self.dir}, response), [])
+        self.assertEqual(self.images("wait", {"files": [self.file]}, {"preview": {"index": 0}, "image": picture(self.dir, "w.png")}), [])
+
     def test_compile_failure_carries_no_images(self):
         response = {"outcome": "CompileFailed", "cards": self.cards(2, lambda i: True)}
         self.assertEqual(self.images("wait", {"files": [self.file]}, response), [])
@@ -295,6 +314,13 @@ class PictureTest(unittest.TestCase):
         with open(path, "wb") as stream:
             stream.write(b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big"))
         return path
+
+    def test_show_by_name_says_its_scale_like_an_operation(self):
+        response = {"outcome": "Done", "preview": {"index": 0}, "image": self.sized("full.png", 720, 1600),
+                    "thumb": self.sized("small.png", 480, 1067), "width": 720, "height": 1600}
+        self.assertIn("scaled from the 720×1600", self.note("show", {"target": "a.AKt.APreview", "project": self.dir}, response)[0])
+        board = {"cards": [{"index": 0, "image": response["image"], "thumb": response["thumb"], "width": 720, "height": 1600}]}
+        self.assertEqual(self.note("show", {"target": self.file}, board), [])
 
     def test_a_scaled_live_image_says_its_scale_before_the_image(self):
         response = {"ok": True, "image": self.sized("full.png", 720, 1600), "thumb": self.sized("small.png", 480, 1067),
