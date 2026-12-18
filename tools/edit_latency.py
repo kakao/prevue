@@ -172,7 +172,8 @@ def measured(turn):
         problems.append(turn["error"])
     at = dict(request=start, firstTool=calls[0]["at"] if calls else None, save=save, built=built, rendered=rendered,
               shown=displayed, agentImage=seen)
-    return {"at": at, "path": path, "problems": problems, "agentStale": bool(images) and seen is None, "calls": len(calls), "prevueCalls": len(prevue),
+    memory = turn.get("memory") or {}
+    return {"at": at, "path": path, "problems": problems, "rssMb": memory.get("rssMb"), "heapMb": memory.get("heapUsedMb"), "agentStale": bool(images) and seen is None, "calls": len(calls), "prevueCalls": len(prevue),
             "failedCalls": len(failed), "retries": retries, "saves": len(saves),
             "asked": asked, "preSkill": loaded if kind in OPENERS else 0, "showBeforePreview": len(early) if kind == "create" else 0,
             "missedImage": kind in EDITS and save is not None and seen is None,
@@ -353,6 +354,13 @@ def settled(watch, want=None, timeout=30):
             for c in (cards if quiet >= 5 else [])]
 
 
+def memory(watch):
+    try:
+        return get(watch.port, "/status").get("memory")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def until_shown(watch, cards, since, timeout=10):
     end = time.time() + timeout
     while time.time() < end:
@@ -499,7 +507,7 @@ def script_turn(watch, start, want, answer, before=None):
         prevue("wait", *(saved or [want]), watch=watch, check=False)
     cards = settled(watch, want)
     until_shown(watch, cards, start)
-    turn = dict(request=start, finished=now_ms(), cards=cards, before=before, **watch.since(start))
+    turn = dict(request=start, finished=now_ms(), cards=cards, before=before, memory=memory(watch), **watch.since(start))
     if answer.get("exitCode", 1):
         turn["error"] = f"응답 {answer.get('outcome') or answer.get('failure') or answer.get('error') or '없음'}"
     return turn
@@ -677,7 +685,7 @@ def ask(agent, watch, record, kind, number, want, before):
     cards = settled(watch, want)
     until_shown(watch, cards, start, 5)
     turn = dict(request=start, finished=finished, cards=cards, calls=calls, before=before, answer=(result or {}).get("result"),
-                cost=(result or {}).get("total_cost_usd"), **watch.since(start))
+                cost=(result or {}).get("total_cost_usd"), memory=memory(watch), **watch.since(start))
     if result is None or result.get("is_error"):
         turn["error"] = "에이전트 실패"
     init = next((e for _, e in events if e.get("type") == "system" and e.get("subtype") == "init"), None)
@@ -763,6 +771,9 @@ def summary(rows):
             line[name] = {"n": len(values), "median": statistics.median(values), "p90": p90(values), "max": max(values)} if values else None
         for name in ("calls", "prevueCalls", "failedCalls", "retries", "preSkill"):
             line[name] = statistics.median(r[name] for r in group)
+        for name in ("rssMb", "heapMb"):
+            values = [r[name] for r in group if r.get(name) is not None]
+            line[name] = {"n": len(values), "median": statistics.median(values), "max": max(values)} if values else None
         line["failedTotal"], line["retryTotal"] = sum(r["failedCalls"] for r in group), sum(r["retries"] for r in group)
         steps = {}
         for a, b in (("request", "firstTool"), ("firstTool", "save"), ("save", "built"), ("built", "rendered"), ("rendered", "shown"),
@@ -782,15 +793,16 @@ def report(paths):
         if row["type"] == "meta":
             print("조건", json.dumps({k: row[k] for k in ("commit", "product", "productSame", "renderer", "layoutlib", "args", "machine", "load")}, ensure_ascii=False))
     cell = lambda v: "-" if not v else f"{v['median'] / 1000:.2f} / {v['p90'] / 1000:.2f} / {v['max'] / 1000:.2f} ({v['n']})"
+    mb = lambda v: "-" if not v else f"{v['median']:g} / {v['max']:g} ({v['n']})"
     table = summary(turns)
-    print("\n초, 중앙값 / p90 / 최댓값 (표본)\n")
+    print("\n초, 중앙값 / p90 / 최댓값 (표본). 메모리는 요청 뒤 서버 상태의 MB, 중앙값 / 최댓값 (표본)\n")
     print("| 층 | 종류 | 표본 | 요청→표시 | 저장→표시 | 요청→에이전트 그림 | 요청→답 끝 | 호출 | 스킬 전 호출 | 실패한 호출 | 재시도 | 문제 | 옛 그림만 봄 | "
-          "질문으로 끝남 | 프리뷰 없는 show | 그림 확인 누락 | 경로 |")
-    print("|" + "---|" * 17)
+          "질문으로 끝남 | 프리뷰 없는 show | 그림 확인 누락 | RSS MB | 힙 MB | 경로 |")
+    print("|" + "---|" * 19)
     for r in table:
         print(f"| {r['layer']} | {r['kind']} | {r['n']} | {cell(r['requestToShown'])} | {cell(r['saveToShown'])} | {cell(r['requestToImage'])} | "
               f"{cell(r['requestToDone'])} | {r['calls']:g} | {r['preSkill']:g} | {r['failedTotal']} | {r['retryTotal']} | {r['problems']} | {r['agentStale']} | "
-              f"{r['asked']} | {r['showBeforePreview']} | {r['missedImage']} | {r['paths']} |")
+              f"{r['asked']} | {r['showBeforePreview']} | {r['missedImage']} | {mb(r['rssMb'])} | {mb(r['heapMb'])} | {r['paths']} |")
     names = list(table[0]["steps"]) if table else []
     print("\n단계 사이 중앙값(초)\n\n| 층 | 종류 | " + " | ".join(names) + " |\n|" + "---|" * (len(names) + 2))
     for r in table:

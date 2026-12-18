@@ -126,6 +126,15 @@ class ToolsTest(unittest.TestCase):
         for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
             self.assertEqual((line["n"], line["problems"], line[name]["n"]), (2, 1, 1))
 
+    def test_memory_after_each_request_is_summarized_with_problem_samples(self):
+        rows = [dict(layer="script", kind="text", **E.measured(turn(memory={"rssMb": mb, "heapUsedMb": mb // 2, "heapMaxMb": 3072})))
+                for mb in (900, 1000, 1400)]
+        rows.append(dict(layer="script", kind="text", **E.measured(turn(shown=[], memory={"rssMb": 1100, "heapUsedMb": 550}))))
+        rows.append(dict(layer="script", kind="text", **E.measured(turn())))
+        line = E.summary(rows)[0]
+        self.assertEqual(line["rssMb"], {"n": 4, "median": 1050, "max": 1400})
+        self.assertEqual(line["heapMb"], {"n": 4, "median": 525, "max": 700})
+
     def test_removes_only_named_previews(self):
         text = "@Preview(a = 1)\n@Composable\nfun A() = T { }\n\n@Preview\n@Composable\nfun B() = T { }\n"
         self.assertEqual(E.without_previews(text, ["A"]), "\n@Preview\n@Composable\nfun B() = T { }\n")
