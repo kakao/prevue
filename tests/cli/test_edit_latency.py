@@ -183,6 +183,8 @@ class ProgressTest(unittest.TestCase):
             trace.write("".join(json.dumps({"at": i, "line": json.dumps(e)}) + "\n" for i, e in enumerate(events)))
         self.assertEqual(E.trace_usage(trace.name), {"tokens": 34, "outputTokens": 12, "cost": 0.5})
         os.unlink(trace.name)
+        with self.assertRaises(SystemExit):
+            E.trace_usage(trace.name)
 
     def test_no_change_is_unshown_and_the_whole_span_is_the_stall(self):
         got = E.progress(build_turn(shown=[], calls=[]))

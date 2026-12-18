@@ -1007,11 +1007,9 @@ def nearest_frame(frames, at):
 
 def trace_usage(path):
     seen, last = [], 0
-    try:
-        lines = open(path, encoding="utf-8").read().splitlines()
-    except OSError:
-        return None
-    for line in lines:
+    if not Path(path).is_file():
+        raise SystemExit(f"대화 기록이 없다: {path}")
+    for line in open(path, encoding="utf-8").read().splitlines():
         event = json.loads(json.loads(line)["line"])
         inner = event.get("event") or {} if event.get("type") == "stream_event" else {}
         if inner.get("type") == "message_delta" and inner.get("usage"):
@@ -1037,7 +1035,7 @@ def build_report(paths, labels=None):
             row = json.loads(line)
             if row["type"] == "build":
                 got = progress(row["raw"], named)
-                got.update(trace_usage(Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl") or {"cost": row["raw"]["cost"]})
+                got.update(trace_usage(Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"))
                 turns.append((row, got))
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
     print("\n초. 회차별\n\n| 과제 | 회 | 첫 작성 | 첫 저장 | 첫 변화 | 상품명·가격 | 마지막 저장 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 | 저장 | 질문 | 토큰(출력) | 녹화 없음 | 문제 |")
