@@ -5,7 +5,7 @@
   python3 tools/edit_latency.py script [--runs 30]   # 저장 → 표시. 모델을 부르지 않는다
   python3 tools/edit_latency.py script --only body  # 본문을 바꿔 재컴파일
   python3 tools/edit_latency.py agent [--rounds 10]  # 실제 Claude 에이전트. 모델 비용이 든다
-  python3 tools/edit_latency.py build [--rounds 3]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
+  python3 tools/edit_latency.py build [--rounds 3] [--progressive]   # Pearl 에 새 화면 · 개선 · 한 줄 수정을 한 번씩 맡겨 중간 화면까지 잰다. 모델 비용이 든다
   python3 tools/edit_latency.py report <기록.jsonl>…
   python3 tools/edit_latency.py build-report <기록.jsonl>… [--labels 라벨.json]
 
@@ -581,18 +581,29 @@ def image_shas(content):
     return found
 
 
-def failed_result(block):
-    if block.get("is_error"):
-        return True
+def result_objects(block):
     content = block.get("content")
     for text in [content] if isinstance(content, str) else [b.get("text", "") for b in content or [] if b.get("type") == "text"]:
         try:
             answer = json.loads(text.strip().rpartition("\n")[2])
         except ValueError:
             continue
-        if isinstance(answer, dict) and answer.get("exitCode"):
-            return True
-    return False
+        if isinstance(answer, dict):
+            yield answer
+
+
+def failed_result(block):
+    return bool(block.get("is_error") or any(answer.get("exitCode") for answer in result_objects(block)))
+
+
+def board_completions(events, board):
+    if not board:
+        return set()
+    return {at for at, event in events for block in blocks_of(event)
+            if block.get("type") == "tool_result" and not block.get("is_error")
+            for answer in result_objects(block)
+            if answer.get("exitCode") == 0 and answer.get("complete") is True
+            and isinstance(answer.get("file"), str) and os.path.realpath(answer["file"]) == os.path.realpath(board)}
 
 
 READ_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Skill", "ToolSearch",
@@ -857,13 +868,16 @@ def asks(answer, calls):
     return any(c["name"] == "AskUserQuestion" for c in calls) or bool(QUESTION.search(answer or ""))
 
 
-def progress(turn, labels=None):
+def progress(turn, labels=None, completed=None):
     start, saves, calls = turn["request"], turn["saves"], turn.get("calls", [])
     found = [c for c in changes(turn) if c["fromSave"] is not None]
     cards = [c for c in turn["cards"] if c.get("ok") and c.get("sha")]
     final = {v for c in cards for v in (c["sha"], c.get("thumbSha")) if v}
     last_edit = max((s["at"] for s in saves), default=None)
     prevue = [c for c in calls if c["name"].startswith(MCP) and c.get("done") and last_edit and c["done"] >= last_edit]
+    if completed is not None:
+        prevue = [c for c in prevue if not c.get("failed") and
+                  (c["name"] not in (MCP + "show", MCP + "wait") or c["done"] in completed)]
     verified = [c for c in prevue if final & set(c.get("imageShas") or [])] or [c for c in prevue if c["name"] in (MCP + "show", MCP + "wait")]
     verify = verified[-1]["done"] if verified else None
     end = verify or turn.get("finished")
@@ -898,6 +912,8 @@ def progress(turn, labels=None):
         "firstSave": saves[0]["at"] - start if saves else None, "lastSave": last_edit and last_edit - start,
         "intervals": [b["at"] - a["at"] for a, b in zip(found, found[1:])], "asked": bool(turn.get("replied")),
         "outOfScope": bool(scope and scope["otherLines"]), "saves": len(saves),
+        "edits": sum(c["name"] in WRITERS for c in calls),
+        "compileFailures": sum(e["text"].startswith("reload ") and " COMPILE " in e["text"] for e in turn.get("log", [])),
         "timeline": found,
     }
 
@@ -930,7 +946,14 @@ def streamed_writes(events):
     return found
 
 
-def build_turn(watch, args, record, number, kind):
+def build_cases(kinds, number, progressive):
+    order = ("A", "B") if number % 2 else ("B", "A")
+    for kind in kinds:
+        for condition in order if progressive else ("",):
+            yield kind, condition
+
+
+def build_turn(watch, args, record, number, kind, condition=""):
     screen = base(SCREEN)
     previewed(watch, screen)
     before = settled(watch, SCREEN)
@@ -939,7 +962,11 @@ def build_turn(watch, args, record, number, kind):
     for event in sorted(watch.shown, key=lambda e: e["at"]):
         start_shown[card_key(event["url"])] = identity(watch.pixels, watch.shas, event["url"])
     time.sleep(args.gap)
-    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{kind}.jsonl", child_env(watch), extra=("--include-partial-messages",))
+    label = f"{kind}-{condition}" if condition else kind
+    extra = ["--include-partial-messages"]
+    if condition == "B":
+        extra.extend(["--append-system-prompt", (ASSETS / "progressive.md").read_text()])
+    agent = Agent(args.model, record.path.with_suffix("") / f"{number}-{label}.jsonl", child_env(watch), extra=extra)
     turn = {"kind": kind, "startShas": shas(before)}
     try:
         time.sleep(5)
@@ -975,11 +1002,11 @@ def build_turn(watch, args, record, number, kind):
                 writeStarts=streamed_writes(events), boardFile=board, startShown=start_shown, **watch.since(start))
     if kind == "padding":
         turn["scope"] = scope(screen)
-    row = dict(type="build", kind=kind, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
+    row = dict(type="build", kind=label, n=number, load=os.getloadavg()[0], sleptMs=record.slept(), raw=turn)
     record.write(row)
-    got = progress(turn)
+    got = progress(turn, completed=board_completions(events, board) if condition else None)
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}s"
-    print(f"  {kind} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
+    print(f"  {label} {number}: 첫 변화 {fmt(got['firstChange'])} · 최장 정체 {fmt(got['longestStall'])} · 검증 {fmt(got['verify'])} · "
           f"완료 {fmt(got['done'])} · 변화 {got['changes']} · ${turn['cost']:.2f} {' / '.join(got['problems'])}", file=sys.stderr)
     return turn
 
@@ -1001,8 +1028,8 @@ def build(args):
     try:
         for number in range(args.start, args.start + args.rounds):
             spent = 0
-            for kind in kinds:
-                spent += build_turn(watch, args, record, number, kind)["cost"]
+            for kind, condition in build_cases(kinds, number, args.progressive):
+                spent += build_turn(watch, args, record, number, kind, condition)["cost"]
                 if spent > args.max_round_usd:
                     print(f"한 회차가 ${args.max_round_usd} 를 넘었다 — 멈춘다", file=sys.stderr)
                     return
@@ -1017,12 +1044,18 @@ def nearest_frame(frames, at):
     return next((f for f in frames if at - 50 <= f <= at + 1000), None)
 
 
-def trace_usage(path):
-    seen, last = [], 0
+def trace_events(path):
     if not Path(path).is_file():
         raise SystemExit(f"대화 기록이 없다: {path}")
-    for line in open(path, encoding="utf-8").read().splitlines():
-        event = json.loads(json.loads(line)["line"])
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            entry = json.loads(line)
+            yield entry["at"], json.loads(entry["line"])
+
+
+def trace_usage(path):
+    seen, last = [], 0
+    for _, event in trace_events(path):
         inner = event.get("event") or {} if event.get("type") == "stream_event" else {}
         if inner.get("type") == "message_delta" and inner.get("usage"):
             seen.append(inner["usage"])
@@ -1030,6 +1063,39 @@ def trace_usage(path):
             last = event.get("total_cost_usd") or last
     keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
     return {"tokens": sum(u.get(k, 0) for u in seen for k in keys), "outputTokens": sum(u.get("output_tokens", 0) for u in seen), "cost": last}
+
+
+def paired_turns(turns):
+    pairs, accepted = {}, []
+    for row, got in turns:
+        task, _, condition = row["kind"].rpartition("-")
+        if condition not in ("A", "B"):
+            accepted.append((row, got))
+            continue
+        key = (row["record"], task, row["n"])
+        pairs.setdefault(key, []).append((row, got))
+    excluded = 0
+    for pair in pairs.values():
+        if len(pair) == 2 and len({row["kind"] for row, _ in pair}) == 2 and not any(g["problems"] for _, g in pair):
+            accepted.extend(pair)
+        else:
+            excluded += 1
+    return accepted, excluded
+
+
+def comparison(turns):
+    print("\n성공 회차 중앙값 · A 기존 / B 점진적 · 컴파일 실패는 저장 후 갱신 로그 기준")
+    print("| 과제 | 주요 내용(초) | 편집 호출 | 컴파일 실패 | 총 토큰 | 검증 누락(회) |")
+    print("|---|---|---|---|---|---|")
+    for kind in dict.fromkeys(row["kind"] for row, _ in turns):
+        good = [g for row, g in turns if row["kind"] == kind and not g["problems"]]
+        cells = []
+        for key in ("firstContent", "edits", "compileFailures", "tokens"):
+            values = [g[key] for g in good if g[key] is not None]
+            scale = 1000 if key == "firstContent" else 1
+            cells.append(f"{statistics.median(values) / scale:g}" if values else "-")
+        missing = sum(g["verify"] is None for g in good)
+        print(f"| {kind} | {' | '.join(cells)} | {missing}/{len(good)} |")
 
 
 def build_report(paths, labels=None):
@@ -1046,8 +1112,13 @@ def build_report(paths, labels=None):
         for line in open(path, encoding="utf-8"):
             row = json.loads(line)
             if row["type"] == "build":
-                got = progress(row["raw"], named)
-                got.update(trace_usage(Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"))
+                row["record"] = str(path)
+                trace = Path(path).with_suffix("") / f"{row['n']}-{row['kind']}.jsonl"
+                completed = None
+                if row["kind"].endswith(("-A", "-B")):
+                    completed = board_completions(trace_events(trace), row["raw"].get("boardFile"))
+                got = progress(row["raw"], named, completed)
+                got.update(trace_usage(trace))
                 turns.append((row, got))
     fmt = lambda v: "-" if v is None else f"{v / 1000:.1f}"
     print("\n초. 회차별\n\n| 과제 | 회 | 첫 작성 | 첫 저장 | 첫 변화 | 상품명·가격 | 마지막 저장 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 | 저장 | 질문 | 토큰(출력) | 녹화 없음 | 문제 |")
@@ -1058,16 +1129,22 @@ def build_report(paths, labels=None):
               f"{fmt(got['firstContent'])} | {fmt(got['lastSave'])} | {fmt(got['longestStall'])} | {fmt(got['verify'])} | {fmt(got['done'])} | {got['changes']} | "
               f"{got['beforeLastEdit']} | {got['saves']} | {'예' if got['asked'] else ''} | {got['tokens']} ({got['outputTokens']}) | {unseen} | "
               f"{' / '.join(got['problems'])}{' 범위 밖 변경' if got['outOfScope'] else ''} |")
+    sample, excluded = paired_turns(turns)
+    progressive = any(row["type"] == "meta" and row["args"].get("progressive") for row in rows)
+    if progressive:
+        print(f"교차 비교에서 미완료 또는 실패한 {excluded}쌍 제외")
     print("\n성공 회차 중앙값(초)\n\n| 과제 | 성공/전체 | 첫 변화 | 최장 정체 | 검증 | 완료 | 변화 | 마지막 편집 전 |")
     print("|" + "---|" * 8)
-    for kind in dict.fromkeys(row["kind"] for row, _ in turns):
-        group = [got for row, got in turns if row["kind"] == kind]
+    for kind in dict.fromkeys(row["kind"] for row, _ in sample):
+        group = [got for row, got in sample if row["kind"] == kind]
         good = [got for got in group if not got["problems"]]
         values = lambda name: [g[name] for g in good if g[name] is not None]
         mid = lambda name: fmt(statistics.median(values(name))) if values(name) else "-"
         count = lambda name: f"{statistics.median(values(name)):g}" if values(name) else "-"
         print(f"| {kind} | {len(good)}/{len(group)} | {mid('firstChange')} | {mid('longestStall')} | {mid('verify')} | {mid('done')} | "
               f"{count('changes')} | {count('beforeLastEdit')} |")
+    if progressive:
+        comparison(sample)
     models = sorted({str(row["raw"]["init"].get("model")) for row, _ in turns})
     sources = sorted({str(row["raw"]["init"].get("apiKeySource")) for row, _ in turns})
     print(f"\n모델 {', '.join(models)} · 인증 {', '.join(sources)} · 환산 비용 ${sum(g['cost'] for _, g in turns):.2f}")
@@ -1091,6 +1168,7 @@ def main():
     p = sub.add_parser("build")
     p.add_argument("--rounds", type=int, default=3)
     p.add_argument("--start", type=int, default=1)
+    p.add_argument("--progressive", action="store_true", help="과제별 기존(A)과 점진적 구현(B)을 회차마다 순서를 바꿔 비교한다")
     p.add_argument("--tasks", default=",".join(BUILD))
     p.add_argument("--model", default="opus")
     p.add_argument("--timeout", type=float, default=1200)
