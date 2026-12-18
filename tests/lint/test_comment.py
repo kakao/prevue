@@ -153,6 +153,18 @@ class Touched(unittest.TestCase):
         self.git("add", "-A")
         self.assertEqual(lint.touched_files(base), ["src/clients/viewer/src/fresh.css"])
 
+    def test_구운_사본이_있어도_옮기며_이름을_바꾼_원본의_옛_주석은_새_주석이_아니다(self):
+        old = "".join("# 이유 %d\nv%d = %d\n" % (i, i, i) for i in range(8))
+        self.write("plugin/cli/daemon_records.py", old)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "old")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("rm", "-q", "plugin/cli/daemon_records.py")
+        self.write("src/launcher/server_records.py", old + "w = 9\n")
+        self.write("plugin/cli/launcher/server_records.py", old)
+        self.git("add", "-A")
+        self.assertEqual(lint.new_script_comments(base), [])
+
 
 if __name__ == "__main__":
     unittest.main()
