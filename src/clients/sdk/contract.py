@@ -9,8 +9,7 @@ TABLE = json.loads(CONTRACT.read_text(encoding="utf-8"))
 SHARED = TABLE["shared"]
 COMMANDS = {spec["name"]: spec for spec in TABLE["commands"]}
 LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
-FQN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+(#[0-9]+)?")
-NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(#[0-9]+)?")
+FQN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(#[0-9]+)?")
 NUMBER = re.compile(r"-?((0|[1-9][0-9]*)(\.[0-9]*)?|\.[0-9]+)")
 MINUTES = re.compile(r"[0-9]{1,9}m?")
 PARAM_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -170,7 +169,7 @@ def check(arg, value):
     if kind in ("path", "output"):
         return check_paths(arg, value)
     if kind == "target":
-        if isinstance(value, str) and (os.path.isabs(value) or FQN.fullmatch(value) or NAME.fullmatch(value)):
+        if isinstance(value, str) and (os.path.isabs(value) or FQN.fullmatch(value)):
             return value
         raise Refusal(f"{name} must be an absolute file path, a function FQN or a function name")
     if not isinstance(value, str):

@@ -683,7 +683,7 @@
       "name": "warmup",
       "runs": "launcher",
       "route": null,
-      "description": "Run Gradle once in the target repository for a module's classpath dump, in the background — answers Started right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "description": "Run Gradle once in the target repository for a module's classpath dump, in the background — answers Started right away and show waits for it. Needs the person's approval — ask with the ask of a doctor or show response first; when that response asks nothing (only the resources changed and the build settings are already read), call it as is. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
       "readOnly": false,
       "openWorld": true,
       "pictures": "none",

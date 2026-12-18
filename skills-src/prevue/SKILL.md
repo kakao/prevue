@@ -83,7 +83,7 @@ Look at the images **only when you need to see them** — when fixing UI or matc
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 
 **If `show` or `doctor` answers `exitCode` 3, or any response carries an `ask` or a `tell`, read `prepare.md` in the folder of this `SKILL.md` before you reply or call anything else** — it says what to ask, what to call, and when to stop.
-**Don't call `setup` · `warmup` without approval** — unless the response's `nextCall` is `warmup` and it carries no `ask` (`prepare.md`). If the person asks "is it ready?", call `doctor` for the file and answer from it.
+**Don't call `setup` · `warmup` without approval** — the one exception is in `prepare.md`. If the person asks "is it ready?", call `doctor` for the file and answer from it.
 
 ## After editing, get the result with `wait`
 

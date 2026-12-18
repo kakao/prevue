@@ -110,9 +110,8 @@ def board_pictures(name, response):
     if pictures_of(name) not in INLINE:
         return []
     if not isinstance(response.get("cards"), list):
-        picture = response.get("thumb") or response.get("image")
-        single = isinstance(response.get("preview"), dict) and isinstance(picture, str) and pictures_of(name) != "changed"
-        return [(response["preview"].get("index", 0), picture)] if single else []
+        alone = isinstance(response.get("preview"), dict) and pictures_of(name) != "changed"
+        return [(None, picture) for picture in one_picture(response)] if alone else []
     cards = [(c.get("index", at), c) for at, c in enumerate(response["cards"])
              if isinstance(c, dict) and (pictures_of(name) != "changed" or c.get("changed") is True)]
     return [(index, c.get("thumb") or c.get("image")) for index, c in cards if c.get("thumb") or c.get("image")]
@@ -122,9 +121,13 @@ def pictures(name, response):
     if pictures_of(name) in INLINE:
         return [path for _, path in board_pictures(name, response)[:INLINE[pictures_of(name)]]]
     if response is not None and response.get("outcome") != "CompileFailed" and pictures_of(name) in SINGLE:
-        picture = response.get("thumb") or response.get("image")
-        return [picture] if isinstance(picture, str) else []
+        return one_picture(response)
     return []
+
+
+def one_picture(response):
+    picture = response.get("thumb") or response.get("image")
+    return [picture] if isinstance(picture, str) else []
 
 
 def left_out(name, response):

@@ -5,7 +5,7 @@ refused with outcome Preparing (exit 1). When it ends it leaves one background l
 if it failed or left a choice, doctor and show carry it as lastRun. It is stopped after 30 minutes (TimedOut) or by prevue stop.
 
 Runs Gradle once in the target repository to take that module's classpath dump (once per module). Requests for company dependencies may go out, so it needs the user's approval —
-the question to put is the ask in the doctor response. Add only the flags the person chose (doctor's next is already that command).
+the question to put is the ask in the doctor response. When that response has no ask (only the resources changed and the build settings are already read), run it without asking. Add only the flags the person chose (doctor's next is already that command).
 --show (given by a person; next · then carry --background instead) opens the preparation screen first and, after the dump, goes on to bring up the preview. A plain warmup only takes the dump in the terminal.
 With --show and no file, it goes to file search after preparing. --no-open doesn't open the browser automatically.
 If a viewer tab was viewing this server, --show opens no new preparation screen either — that tab shows "restarting" and then reattaches to the new server (reattached:true).

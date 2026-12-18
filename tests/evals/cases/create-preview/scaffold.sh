@@ -1,5 +1,4 @@
 #!/bin/bash
-# 대상 저장소 흉내 — @Preview 가 아직 없는 Compose 화면 파일 하나. 가짜 prevue 는 이 파일에 @Preview 가 없으면 show 를 실패로 답한다.
 set -e
 mkdir -p app/src/main/kotlin
 touch gradlew settings.gradle.kts app/build.gradle.kts
