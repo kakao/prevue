@@ -4,11 +4,12 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest import mock
 
-from cli_source import SRC
+from cli_source import REPO, SRC
 from clients.cli import main
 from clients.mcp import prevue_mcp
 from clients.sdk import commands
@@ -252,6 +253,123 @@ class HandWritten(unittest.TestCase):
         self.assertEqual(dict(lifecycle.SERVER_FLAGS), {name: flag for name, flag in declared.items() if name != "noOpen"})
         self.assertEqual(lifecycle.server_flags({"classpath": "/cp.json", "show": "/A.kt", "watch": ["/a", "/b"], "noWatch": True, "idle": "5m", "noOpen": True}),
                          ["--classpath", "/cp.json", "--show", "/A.kt", "--watch", "/a", "--watch", "/b", "--no-watch", "--idle", "5m"])
+
+
+class Callers(unittest.TestCase):
+    FOUND = {
+        ("tools/nfr_bench.py", "cli"), ("tools/nfr_bench.py", "body"), ("tools/edit_latency.py", "cli"), ("tools/android_cli_latency.py", "cli"),
+        ("tools/viewer-up.py", "cli"), ("tools/survey.py", "body"), ("tools/literal_check.py", "cli"), ("tools/literal_check.py", "body"),
+        ("tools/resource_check.py", "cli"), ("tools/resource_check.py", "body"), ("tools/resize-drag-lag.mjs", "body"),
+        ("tools/readme-shots.mjs", "cli"), ("tests/viewer/workspace.mjs", "body"), ("tests/viewer/tabs.mjs", "body"),
+        ("tests/viewer/system-bars.mjs", "cli"),
+    }
+    ROUTES = {spec["route"]["path"]: name for name, spec in COMMANDS.items() if (spec.get("route") or {}).get("method") == "POST"}
+    VALUE = type("Value", (str,), {})("1")
+
+    def body(self, path, keys):
+        name = self.ROUTES.get(path)
+        if name is None or keys is None:
+            return None
+        unknown = set(keys) - {arg["name"] for arg in all_args(COMMANDS[name])} - {"by"}
+        return "%s takes no %s" % (path, sorted(unknown)) if unknown else ""
+
+    def cli(self, words):
+        if not words or words[0] not in COMMANDS or None in words:
+            return None
+        paths = {arg["flag"] for arg in all_args(COMMANDS[words[0]]) if arg["kind"] == "path" and "flag" in arg}
+        words = [str(REPO) if word is self.VALUE and before in paths else word for before, word in zip([None, *words], words)]
+        try:
+            parse(words[0], words[1:])
+        except Refusal as refusal:
+            return "%s: %s" % (" ".join(words), refusal)
+        return ""
+
+    def python(self, text):
+        for node in ast.walk(ast.parse(text)):
+            if not isinstance(node, ast.Call):
+                continue
+            name, args = getattr(node.func, "attr", getattr(node.func, "id", None)), node.args
+            if name == "post" and len(args) == 2 and isinstance(args[0], ast.Constant) and isinstance(args[1], ast.Dict):
+                keys = args[1].keys
+                readable = all(isinstance(key, ast.Constant) for key in keys)
+                yield "body", node.lineno, self.body(args[0].value, [key.value for key in keys] if readable else None)
+            elif name in ("cli", "prevue") and args:
+                yield "cli", node.lineno, self.cli([None if isinstance(arg, ast.Starred) else arg.value if isinstance(arg, ast.Constant)
+                                                    and isinstance(arg.value, str) else self.VALUE for arg in args])
+
+    @staticmethod
+    def elements(text, start, close):
+        items, item, depth, quote = [], "", 0, None
+        for i in range(start, len(text)):
+            c = text[i]
+            if quote:
+                quote = None if c == quote and text[i - 1] != "\\" else quote
+            elif c in "'\"`":
+                quote = c
+            elif c in "([{":
+                depth += 1
+            elif c in ")]}" and depth:
+                depth -= 1
+            elif c == close:
+                return [x.strip() for x in [*items, item] if x.strip()]
+            elif c == "," and not depth:
+                items, item = [*items, item], ""
+                continue
+            item += c
+        return []
+
+    def word(self, element):
+        if element.startswith("..."):
+            return None
+        quoted = re.fullmatch(r"'([^']*)'|\"([^\"]*)\"", element)
+        return next(group for group in quoted.groups() if group is not None) if quoted else self.VALUE
+
+    def javascript(self, text):
+        for call in re.finditer(r"\b(post|prevue|run|execFile)\(", text):
+            line, args = text.count("\n", 0, call.start()) + 1, self.elements(text, call.end(), ")")
+            if call.group(1) == "post":
+                if len(args) == 2 and args[1].startswith("{") and args[1].endswith("}"):
+                    fields = self.elements(args[1], 1, "}")
+                    keys = None if any(field.startswith("...") for field in fields) else [re.match(r"['\"]?([\w$]+)", field).group(1) for field in fields]
+                    yield "body", line, self.body(self.word(args[0]), keys)
+                continue
+            for at, arg in enumerate(args[:2]):
+                if arg.startswith("["):
+                    yield "cli", line, self.cli([self.word(element) for element in self.elements(arg, 1, "]")])
+                    break
+                if self.word(arg) in COMMANDS:
+                    yield "cli", line, self.cli([self.word(element) for element in args[at:]])
+                    break
+
+    def calls(self):
+        for folder in ("tools", "tests/viewer"):
+            for path in sorted((REPO / folder).rglob("*")):
+                if path.suffix in (".py", ".mjs") and "node_modules" not in path.parts:
+                    read = self.python if path.suffix == ".py" else self.javascript
+                    for kind, line, problem in read(path.read_text(encoding="utf-8")):
+                        if problem is not None:
+                            yield "%s:%d" % (path.relative_to(REPO), line), kind, problem
+
+    def test_tools_and_viewer_checks_call_commands_as_declared(self):
+        calls = list(self.calls())
+        self.assertEqual([(where, problem) for where, _, problem in calls if problem], [])
+        self.assertEqual(self.FOUND - {(where.rpartition(":")[0], kind) for where, kind, _ in calls}, set())
+
+    def test_a_call_the_declaration_no_longer_takes_is_caught(self):
+        for read, text in [(self.python, 'self.post("/focus", {"index": 0, "interactive": True, "by": "nfr"})'),
+                           (self.javascript, 'await post("/focus", { index: 0, interactive: true, size: "original" });'),
+                           (self.python, 'prevue("stop", BOARD)'),
+                           (self.javascript, 'prevue(repo, "stop", file)'),
+                           (self.python, 'self.cli("start", "--classpath", dump, "--watched", spike)'),
+                           (self.javascript, "run(['warmup', file, '--varient', 'debug'])")]:
+            with self.subTest(text):
+                self.assertTrue([problem for _, _, problem in read(text) if problem])
+
+    def test_a_call_it_cannot_read_is_left_out(self):
+        for read, text in [(self.python, 'post("/focus", {"index": 0, **extra})'), (self.python, 'prevue(*argv)'),
+                           (self.javascript, "post('/focus', { index, ...(device ? { device } : {}) })"), (self.javascript, "run(['warmup', ...extra])")]:
+            with self.subTest(text):
+                self.assertEqual([problem for _, _, problem in read(text) if problem is not None], [])
 
 
 if __name__ == "__main__":
