@@ -182,7 +182,15 @@ class AutoStart(unittest.TestCase):
 
         command, given = client.request.call_args.args
         self.assertEqual((command, given["index"], given["params"]), ("show", 4, {"theme": "dark"}))
-        self.assertEqual(json.loads(result.text), {"ok": True, "tab": "opened", "board": None, "image": "/image.png", "started": True, "opened": False})
+        self.assertEqual(json.loads(result.text), {"ok": True, "tab": "opened", "board": None, "image": "/image.png", "viewer": "v", "started": True,
+                                                    "opened": False})
+
+    def test_show_by_name_on_a_running_server_gives_the_viewer(self):
+        client = self.client({})
+        client.needs_start.side_effect = None
+        client.needs_start.return_value = False
+        result = show(client, parse("show", ["a.AKt.APreview"]))
+        self.assertEqual(json.loads(result.text)["viewer"], "v")
 
     def test_a_start_that_failed_is_the_answer(self):
         client = self.client({"ok": False, "error": "The server didn't start"})

@@ -112,6 +112,11 @@ class NextCallTest(unittest.TestCase):
         self.assertEqual(M.command("wait", {"files": [file]})[0], {"files": [file], "timeout": 50})
         self.assertEqual(M.command("show", {"target": file, "timeout": 7})[0]["timeout"], 7)
 
+    def test_show_takes_a_bare_function_name_like_the_cli(self):
+        for target in ("OrdersScreenPreview", "OrdersScreenPreview#1", "a.OrdersScreenPreview"):
+            with self.subTest(target):
+                self.assertEqual(M.command("show", {"target": target, "project": self.tmp})[0]["target"], target)
+
     def test_a_call_runs_where_its_file_or_project_is(self):
         home = os.path.expanduser("~")
         for name, arguments, where in (
