@@ -24,5 +24,6 @@ The response has the same shape as `doctor` for that file. `missing` lists every
 - If the person asks to know more, answer then from the section of that command's `help` for when the person asks more (headed `If the person asks more`). Don't bring it up first
 - If a response has `lastRun`, the last background preparation failed or left a choice: show its `error` **as is, not paraphrased** with its `log` path (diagnostic material), then put the response's `ask` by the rules above
 - **If there is a `tell`, pass it on and stop.** Don't call `start`
+- **If `missing` is only `["dump"]`, `nextCall` is `warmup` and there is no `ask`, call it without asking** — only the resources changed and the build settings are already read. Say in one clause that you are reloading the resources, then go on as when approved
 - If `missing` is **only `["server"]`**, call `nextCall` as is — `show` starts the preview server itself. The browser opens, so don't say "go to this address". If the module isn't in the running preview server's app, another one starts — tell the person the new viewer address
 - If there is only an `error` and no `missing`, the repository or module wasn't found. Tell the person as it is

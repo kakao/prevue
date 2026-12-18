@@ -280,6 +280,20 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(self.note("show", {"target": self.file}, response),
                          ["Inline image: card 0, 1. Not inline: card 2, 3, 4 — call card with that index to see one."])
 
+    def test_show_by_name_carries_its_one_image_thumb_first(self):
+        thumb = picture(self.dir, "t.png")
+        response = {"outcome": "Done", "preview": {"fqn": "a.AKt.APreview", "index": 0}, "image": os.path.join(self.dir, "missing.png"),
+                    "thumb": thumb}
+        images = self.images("show", {"target": "a.AKt.APreview", "project": self.dir}, response)
+        self.assertEqual(len(images), 1)
+        self.assertEqual(base64.b64decode(images[0]["data"]), PNG)
+        self.assertEqual(self.note("show", {"target": "a.AKt.APreview", "project": self.dir}, response), [])
+
+    def test_show_by_name_that_failed_or_wait_without_cards_carry_no_image(self):
+        response = {"outcome": "CompileFailed", "preview": {"index": 0}, "image": picture(self.dir, "i.png")}
+        self.assertEqual(self.images("show", {"target": "a.AKt.APreview", "project": self.dir}, response), [])
+        self.assertEqual(self.images("wait", {"files": [self.file]}, {"preview": {"index": 0}, "image": picture(self.dir, "w.png")}), [])
+
     def test_compile_failure_carries_no_images(self):
         response = {"outcome": "CompileFailed", "cards": self.cards(2, lambda i: True)}
         self.assertEqual(self.images("wait", {"files": [self.file]}, response), [])

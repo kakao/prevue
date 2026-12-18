@@ -27,7 +27,7 @@
         "method": "POST",
         "path": "/show"
       },
-      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline — see another with card. viewer is the address to give the person as a link. complete:false means some cards are still images from before the last save. exitCode 3 means it can't draw yet — read missing and ask. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be shown: write the preview first, then show the file — that response is the result. viewer is the address to give the person as a link. complete:false means some cards are still images from before the last save. exitCode 3 means it can't draw yet — read missing and ask. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "board",

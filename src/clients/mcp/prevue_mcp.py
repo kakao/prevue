@@ -107,8 +107,12 @@ def pictures_of(name):
 def board_pictures(name, response):
     if response is None or response.get("outcome") == "CompileFailed":
         return []
-    if pictures_of(name) not in INLINE or not isinstance(response.get("cards"), list):
+    if pictures_of(name) not in INLINE:
         return []
+    if not isinstance(response.get("cards"), list):
+        picture = response.get("thumb") or response.get("image")
+        single = isinstance(response.get("preview"), dict) and isinstance(picture, str) and pictures_of(name) != "changed"
+        return [(response["preview"].get("index", 0), picture)] if single else []
     cards = [(c.get("index", at), c) for at, c in enumerate(response["cards"])
              if isinstance(c, dict) and (pictures_of(name) != "changed" or c.get("changed") is True)]
     return [(index, c.get("thumb") or c.get("image")) for index, c in cards if c.get("thumb") or c.get("image")]

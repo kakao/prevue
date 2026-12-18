@@ -602,11 +602,21 @@ class Doctor(Case):
         return P.doctor(out, rc, alive, "http://127.0.0.1:8800/" if alive or blocked else "", f, dmod, blocked, "막혔다",
                         env or {"HOME": self.tmp.name}, dmods, dstale, nojdk, jdkver, nosdk, mcp=mcp)
 
-    def test_리소스가_낡은_서버면_다시_뜨라고_묻는다(self):
+    def test_빌드_설정을_읽어_둔_모듈의_리소스만_낡으면_묻지_않고_다시_읽는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app", dstale=["resources"])
         self.assertEqual((rc, out["ok"], out["missing"], drawn_call(out)), (1, False, ["dump"], "prevue warmup " + f + " --background"))
+        self.assertFalse({"ask", "options", "tell"} & set(out))
+
+    def test_리소스와_빌드_파일이_함께_낡으면_묻는다(self):
+        plan, f = self.ready_plan()
+        out, _ = self.doctor(plan, f, alive=True, dmod=":app", dstale=["resources", "build-files"])
         self.assertEqual(out["ask"], P.say("dump-resources") + " " + P.say("proceed"))
+
+    def test_지난_다시_읽기가_실패했으면_리소스만_낡아도_묻는다(self):
+        plan, f = self.ready_plan()
+        out = dict(plan[0], serverStale=["resources"], lastRun={"command": "warmup", "error": "x"})
+        self.assertEqual(P.with_ask(out, ["dump"], self.tmp.name)["ask"], P.say("dump-resources") + " " + P.say("proceed"))
 
     def test_앱_서버가_그리는_모듈도_리소스가_낡으면_제공자와_함께_뜬다(self):
         r = self.repo(":app", ":core:ui")
