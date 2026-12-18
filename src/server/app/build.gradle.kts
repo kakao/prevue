@@ -100,10 +100,6 @@ tasks.test {
     inputs.dir(layout.projectDirectory.dir("src/test/contract")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contract")
 }
 
-/**
- * 통합 테스트 — 진짜 layoutlib 으로 저장소 안 픽스처(`fixtures/pearl` · KMP 복제본 `fixtures/pearl-kmp` · 옛 모양 KMP `fixtures/kmp-legacy`)를 그린다(`src/integrationTest`). 덤프는 테스트가 `bin/prevue warmup` 으로 뜬다.
- * 툴체인 · Android SDK 가 있어야 하고, 없으면 건너뛴다. 가짜 포트(`fake/`)는 단위 쪽 것을 같이 쓴다.
- */
 val integrationTest: SourceSet = sourceSets.create("integrationTest") {
     compileClasspath += sourceSets.test.get().output
     runtimeClasspath += sourceSets.test.get().output

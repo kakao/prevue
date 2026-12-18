@@ -1,5 +1,4 @@
-# 고정한다 — 옛 모양(kotlin.multiplatform + com.android.library)은 AGP 9가 막아 AGP 8의 마지막 줄에 둔다.
-# Kotlin은 pearl-kmp와 같은 판이다. CMP 1.12는 compileSdk 37을 요구해 AGP 8.13(최대 36)과 맞지 않는다.
+# 외부: CMP 1.12는 compileSdk 37을 요구하고 AGP 8.13은 최대 36이다.
 [versions]
 agp = "8.13.2"
 kotlin = "2.4.21"
