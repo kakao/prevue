@@ -28,7 +28,7 @@ jobs:
       # Balanced by per-class duration; the slowest shard sets the wall-clock time, so render holds RenderIntegrationTest alone.
       SHARDS: |
         render: RenderIntegrationTest
-        kmp: KmpInsetsIntegrationTest KmpRenderIntegrationTest
+        kmp: KmpInsetsIntegrationTest KmpRenderIntegrationTest KmpLegacyIntegrationTest
         insets: *
 
     steps:
@@ -78,7 +78,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: integration-gradle-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('src/server/**/*.gradle.kts', 'src/server/**/libs.versions.toml', 'src/server/**/gradle-wrapper.properties', 'fixtures/pearl/**/*.gradle.kts', 'fixtures/pearl/**/libs.versions.toml', 'fixtures/pearl/**/gradle-wrapper.properties', 'fixtures/pearl-kmp/**/*.gradle.kts', 'fixtures/pearl-kmp/**/libs.versions.toml', 'fixtures/pearl-kmp/**/gradle-wrapper.properties') }}
+          key: integration-gradle-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('src/server/**/*.gradle.kts', 'src/server/**/libs.versions.toml', 'src/server/**/gradle-wrapper.properties', 'fixtures/pearl/**/*.gradle.kts', 'fixtures/pearl/**/libs.versions.toml', 'fixtures/pearl/**/gradle-wrapper.properties', 'fixtures/pearl-kmp/**/*.gradle.kts', 'fixtures/pearl-kmp/**/libs.versions.toml', 'fixtures/pearl-kmp/**/gradle-wrapper.properties', 'fixtures/kmp-legacy/**/*.gradle.kts', 'fixtures/kmp-legacy/**/libs.versions.toml', 'fixtures/kmp-legacy/**/gradle-wrapper.properties') }}
           restore-keys: |
             integration-gradle-${{ matrix.shard }}-${{ runner.os }}-
             integration-gradle-${{ runner.os }}-

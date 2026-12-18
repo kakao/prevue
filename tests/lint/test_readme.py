@@ -14,7 +14,7 @@ def stray(*paths):
 
 class StrayReadmes(unittest.TestCase):
     def test_허용_목록은_놓아준다(self):
-        self.assertEqual(stray("README.md", "README.ko.md", "fixtures/pearl/README.md", "fixtures/pearl-kmp/README.md"), [])
+        self.assertEqual(stray("README.md", "README.ko.md", "fixtures/pearl/README.md", "fixtures/pearl-kmp/README.md", "fixtures/kmp-legacy/README.md"), [])
 
     def test_허용_목록_밖_README_는_잡는다(self):
         planted = ["src/clients/viewer/README.md", "tools/release-hero/README.md", "prototypes/design-system/layout/README.md"]

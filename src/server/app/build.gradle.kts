@@ -100,10 +100,6 @@ tasks.test {
     inputs.dir(layout.projectDirectory.dir("src/test/contract")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contract")
 }
 
-/**
- * 통합 테스트 — 진짜 layoutlib 으로 저장소 안 픽스처(`fixtures/pearl` · KMP 복제본 `fixtures/pearl-kmp`)를 그린다(`src/integrationTest`). 덤프는 테스트가 `bin/prevue warmup` 으로 뜬다.
- * 툴체인 · Android SDK 가 있어야 하고, 없으면 건너뛴다. 가짜 포트(`fake/`)는 단위 쪽 것을 같이 쓴다.
- */
 val integrationTest: SourceSet = sourceSets.create("integrationTest") {
     compileClasspath += sourceSets.test.get().output
     runtimeClasspath += sourceSets.test.get().output
@@ -127,6 +123,7 @@ val bakeTo: File = providers.gradleProperty("bakeTo").map { File(it).absoluteFil
 // 픽스처는 플러그인 밖(저장소 루트)에 있다 — 설치본에 실리지 않는다(D-123)
 val pearlFixture: File = rootDir.resolve("../../fixtures/pearl").canonicalFile
 val pearlKmpFixture: File = rootDir.resolve("../../fixtures/pearl-kmp").canonicalFile
+val kmpLegacyFixture: File = rootDir.resolve("../../fixtures/kmp-legacy").canonicalFile
 
 tasks.register<Test>("integrationTest") {
     description = "진짜 렌더러로 로더 공유 · 인터랙티브 회귀를 본다"
@@ -181,6 +178,8 @@ tasks.register<Test>("integrationTest") {
         .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("pearlFixture")
     inputs.files(fileTree(pearlKmpFixture) { exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", "local.properties") })
         .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("pearlKmpFixture")
+    inputs.files(fileTree(kmpLegacyFixture) { exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", "local.properties") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("kmpLegacyFixture")
 }
 
 val compilerRel = ".prevue/toolchain/compiler-${libs.versions.kotlin.get()}"
