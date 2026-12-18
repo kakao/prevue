@@ -422,8 +422,9 @@ body.rail-on { --rail-w: calc(var(--rail-size) + var(--space-8)); }
             transition: background var(--duration-short3) var(--easing-standard), box-shadow var(--duration-short3) var(--easing-standard); }
 .rail-all:hover { background: var(--state-hover); }
 .rail-all.on { background: var(--primary-container); }
-@media (hover: hover) and (pointer: fine) {
-  .rail-all.on:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover); }
+.rail-all.on:hover { box-shadow: inset 0 0 0 100vmax var(--state-hover); }
+@media (pointer: coarse) {
+  .rail-all.on:hover { box-shadow: none; }
 }
 @media not ((hover: hover) and (pointer: fine)) {
   .rt:hover, .rail-open:hover, .rail-all:where(:not(.on)):hover { background: transparent; }
