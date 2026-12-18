@@ -145,5 +145,98 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual([c["imageShas"] for c in calls], [[], ["file"], [hashlib.sha256(b"png").hexdigest()]])
 
 
+def build_turn(**changes):
+    card = {"index": 0, "url": "/O-0.png?t=3", "ok": True, "sha": "c", "thumbSha": "ct"}
+    base = dict(request=1000, finished=30000, saves=[{"file": "O.kt", "path": "/r/O.kt", "at": 5000}, {"file": "O.kt", "path": "/r/O.kt", "at": 12000}],
+                cards=[card], boardFile="/r/O.kt", startShown={"/D-0.png": "d"},
+                shown=[{"url": "/O-0.png?t=1", "at": 8000}, {"url": "/O-0.png?t=2", "at": 8500}, {"url": "/O-0.png?t=3", "at": 15000}],
+                shas={"/O-0.png?t=1": "a", "/O-0.png?t=2": "a", "/O-0.png?t=3": "c"},
+                calls=[{"name": E.MCP + "show", "at": 13000, "done": 16000, "failed": False, "imageShas": ["ct"]}],
+                writeStarts=[{"at": 3000, "name": "Write"}])
+    return dict(base, **changes)
+
+
+class ProgressTest(unittest.TestCase):
+    def test_a_repeated_picture_is_one_change_linked_to_the_save_before_it(self):
+        found = E.changes(build_turn())
+        self.assertEqual([(c["at"], c["sha"], c["fromSave"]) for c in found], [(8000, "a", 0), (15000, "c", 1)])
+
+    def test_same_pixels_in_new_bytes_are_not_a_change(self):
+        turn = build_turn(pixels={"/O-0.png?t=1": "p", "/O-0.png?t=2": "p", "/O-0.png?t=3": "p"})
+        self.assertEqual(len(E.changes(turn)), 1)
+
+    def test_picture_already_on_screen_at_the_request_is_not_a_change(self):
+        turn = build_turn(startShown={"/O-0.png": "a"})
+        self.assertEqual([c["sha"] for c in E.changes(turn)], ["c"])
+
+    def test_first_change_stall_verify_and_done_share_the_request_clock(self):
+        got = E.progress(build_turn())
+        self.assertEqual((got["firstChange"], got["longestStall"], got["verify"], got["done"], got["problems"]), (7000, 7000, 15000, 29000, []))
+        self.assertEqual((got["firstWrite"], got["firstSave"], got["lastSave"], got["beforeLastEdit"]), (2000, 4000, 11000, 1))
+
+    def test_tokens_add_every_message_and_cost_is_the_last_running_total(self):
+        import json
+        import tempfile
+        delta = lambda out: {"type": "stream_event", "event": {"type": "message_delta", "usage": {"input_tokens": 1, "cache_read_input_tokens": 10, "output_tokens": out}}}
+        events = [delta(5), {"type": "result", "total_cost_usd": 0.2}, delta(7), {"type": "result", "total_cost_usd": 0.5}]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as trace:
+            trace.write("".join(json.dumps({"at": i, "line": json.dumps(e)}) + "\n" for i, e in enumerate(events)))
+        self.assertEqual(E.trace_usage(trace.name), {"tokens": 34, "outputTokens": 12, "cost": 0.5})
+        os.unlink(trace.name)
+        with self.assertRaises(SystemExit):
+            E.trace_usage(trace.name)
+
+    def test_screen_opened_before_anything_was_saved_is_not_work(self):
+        shown = [{"url": "/T-0.png?t=1", "at": 2000}] + build_turn()["shown"]
+        got = E.progress(build_turn(shown=shown, shas=dict(build_turn()["shas"], **{"/T-0.png?t=1": "t"})))
+        self.assertEqual((got["firstChange"], got["changes"]), (7000, 2))
+
+    def test_verification_is_a_check_after_the_last_save(self):
+        early = {"name": E.MCP + "show", "at": 1500, "done": 2500, "failed": False, "imageShas": ["ct"]}
+        self.assertIsNone(E.progress(build_turn(calls=[early]))["verify"])
+        late = {"name": E.MCP + "wait", "at": 17000, "done": 18000, "failed": False, "imageShas": []}
+        self.assertEqual(E.progress(build_turn(calls=[early, late]))["verify"], 17000)
+
+    def test_no_change_is_unshown_and_the_whole_span_is_the_stall(self):
+        got = E.progress(build_turn(shown=[], calls=[]))
+        self.assertEqual((got["firstChange"], got["longestStall"]), (None, 29000))
+        self.assertIn("표시 안 됨", got["problems"])
+
+    def test_time_spent_waiting_for_the_reply_is_not_a_stall(self):
+        got = E.progress(build_turn(shown=[], calls=[], firstResult=10000, replied=20000))
+        self.assertEqual((got["longestStall"], got["asked"]), (19000, True))
+
+    def test_failures_are_named_so_they_never_count_as_fast(self):
+        self.assertEqual(E.progress(build_turn(saves=[], boardFile=None))["problems"], ["저장 없음"])
+        self.assertIn("대상 미표시", E.progress(build_turn(boardFile="/r/D.kt"))["problems"])
+        self.assertIn("시간 초과", E.progress(build_turn(error="시간 초과"))["problems"])
+        self.assertIn("여백 미반영", E.progress(build_turn(scope={"applied": False, "otherLines": 0}))["problems"])
+
+    def test_labels_give_the_first_picture_with_a_name_and_a_price(self):
+        got = E.progress(build_turn(), {"a": ["title"], "c": ["title", "name", "price"]})
+        self.assertEqual(got["firstContent"], 14000)
+
+    def test_streamed_tool_starts_mark_when_writing_began(self):
+        events = [(1, {"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "tool_use", "name": "Write"}}}),
+                  (2, {"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "tool_use", "name": "Read"}}}),
+                  (3, {"type": "assistant", "message": {"content": []}})]
+        self.assertEqual(E.streamed_writes(events), [{"at": 1, "name": "Write"}])
+
+    def test_padding_scope_sees_other_changed_lines(self):
+        source = "import androidx.compose.ui.unit.dp\n" + E.PADDING % 24 + "\nval x = 1\n"
+        with mock.patch.object(E, "SCREEN") as screen:
+            screen.read_text.return_value = E.with_preview(source, 40)
+            self.assertEqual(E.scope(source), {"applied": True, "otherLines": 0})
+            screen.read_text.return_value = E.with_preview(source, 40).replace("val x = 1", "val x = 2")
+            self.assertEqual(E.scope(source), {"applied": True, "otherLines": 2})
+            screen.read_text.return_value = E.with_preview(source, 24)
+            self.assertFalse(E.scope(source)["applied"])
+
+    def test_image_tasks_send_the_picture_before_the_words(self):
+        content = E.build_prompt("order")
+        self.assertEqual([b["type"] for b in content], ["image", "text"])
+        self.assertEqual(E.build_prompt("padding"), E.BUILD["padding"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
