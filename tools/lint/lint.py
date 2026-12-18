@@ -388,6 +388,7 @@ def changed_lines(base):
 
 
 SCRIPT_PATHS = ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
+BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/cli/*/**",)
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
 VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
@@ -433,13 +434,15 @@ def stale_comments(touched, new):
 
 def new_script_comments(base):
     found = []
-    for path, lines in sorted(diff_lines(base, SCRIPT_PATHS, script_file).items()):
+    pathspecs = SCRIPT_PATHS + BAKED_SCRIPT_COPIES
+    moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs))
+    for path, lines in sorted(diff_lines(base, pathspecs, script_file).items()):
         if not os.path.isfile(path):
             continue
         with open(path, encoding="utf-8") as f:
             text = f.read()
         try:
-            previous = git("show", f"{base}:{path}", check=False)
+            previous = git("show", f"{base}:{moved.get(path, path)}", check=False)
             if not previous and path.startswith("src/"):
                 old_dir = "bin" if "/bin/" in path else "cli"
                 previous = git("show", f"{base}:plugin/{old_dir}/{os.path.basename(path)}", check=False)
