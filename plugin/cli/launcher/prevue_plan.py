@@ -1,20 +1,17 @@
 """CLI 의 판정. 무엇이 있는지 보고(관찰) 무엇을 할지 정한다 — 모듈 · 변형 · 덤프 유효성 · 리소스 제공자 · doctor 병합 · Gradle 오류.
 
-bash(bin/prevue)는 인자를 모아 여기를 부르고, 자리 계산·curl·Gradle 실행만 한다. 여기서는 네트워크를 만지지 않고
-프로세스도 띄우지 않는다 — 파일만 읽으므로 가짜 저장소 트리로 판정 전부를 시험할 수 있다(tests/cli).
+실행기가 모은 관찰로 판정합니다. 파일 기반 판정은 가짜 저장소 트리로 시험할 수 있습니다(tests/cli).
 macOS 기본 python3(3.9)에서 돈다.
 """
 
 import json
 import os
 import re
-import shlex
-import shutil
-import sys
 import time
 
-from jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
-import prevue_background as background
+from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
+from launcher import prevue_background as background
+from launcher.locations import HELP
 
 # 덤프 규약 번호. 덤프에 적히는 경로 규칙이 바뀌면 여기와 init 스크립트를 함께 올린다.
 # 도구 버전이 아니라 이 숫자로 판정하므로, 규약이 그대로인 패치에서는 아무도 다시 뜨지 않는다.
@@ -527,18 +524,18 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
             out["nextCall"] = warmup(choose="variant", options=variants[:8])
         else:
             out["nextCall"] = warmup()
-        return drawn(out), 2
+        return out, 2
 
     if out["classpath"] and toolchain and (not resfrom or dump_ok(resdump)):
         out["ok"] = True
-        out["nextCall"] = call("start", classpath=out["classpath"], resourcesFrom=resdump if resfrom else None, show=file, project=repo)
-        return drawn(out), 0
+        out["nextCall"] = call("start", classpath=out["classpath"], resourcesFrom=resdump if resfrom else None, show=file)
+        return out, 0
 
     out["need"] = "setup"
     if why:
         out["why"] = "the dump can't be used — %s" % why
     out["nextCall"] = warmup()
-    return drawn(out), 1
+    return out, 1
 
 
 def locate_module(repo, file, for_warmup=False):
@@ -555,10 +552,8 @@ def locate_module(repo, file, for_warmup=False):
 
 
 # ── 사람에게 할 말 ───────────────────────────────────────────────────────────
-# 승인 · 고르기 문장은 cli/help/ask/ 가 갖는다 — 도움말처럼 CLI 가 하는 말이라, 문장만 고쳐도 /release 의 스킬 평가가 돌고
-# 가짜 CLI(tests/evals/prevue)도 같은 파일을 읽는다(D-86). {이름} 자리만 채운다.
 
-ASK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help", "ask")
+ASK_DIR = str(HELP / "ask")
 
 
 def say(name, **slots):
@@ -588,10 +583,15 @@ def choose_options(out):
     return None, []
 
 
+def resources_only(out, missing):
+    return (missing == ["dump"] and out.get("serverStale") == ["resources"] and bool(out.get("classpath"))
+            and not (out.get("resourcesFrom") and not out.get("resourcesClasspath"))
+            and not out.get("variantChanged") and not out.get("dumpOutdated") and not out.get("lastRun"))
+
+
 def with_ask(out, missing, home):
     """준비가 덜 된 응답에 사람에게 할 말을 싣는다 — ask 는 물을 문장(승인 · 고르기를 한 질문으로), options 는 고를 후보,
     tell 은 전하고 멈출 문장이다. 승인 둘(외부망 · Gradle)은 문장이 상황마다 따로라 섞이지 않는다(D-25 의 이유)."""
-    drawn(out)
     sandbox = out.get("sandbox")
     if sandbox:
         if sandbox.get("restartNeeded"):
@@ -608,6 +608,8 @@ def with_ask(out, missing, home):
         return out
     pick, options = choose_options(out)
     options = [o for o in options if o]
+    if not (pick and options) and resources_only(out, missing):
+        return out
     parts = [say(pick)] if pick and options else []
     if "toolchain" in missing:
         parts.append(say("toolchain-dump" if "dump" in missing else "toolchain"))
@@ -781,7 +783,7 @@ def seat(lines, module, variant="", recent=""):
     return recent if recent in cands else cands[0]
 
 
-def with_servers(status_text, lines):
+def with_servers(status_text, lines, lang=""):
     """status 에 같은 저장소의 다른 앱 서버들을 싣는다 — 하나뿐이면 그대로다. 사람이 뷰어 탭이 왜 둘인지 알 수 있게."""
     try:
         st = json.loads(status_text)
@@ -793,14 +795,14 @@ def with_servers(status_text, lines):
         if not port:
             continue
         mod, _, _ = server_status(other)
-        ds.append({"port": int(port), "module": mod, "viewer": viewer_at(port)})
+        ds.append({"port": int(port), "module": mod, "viewer": viewer_at(port, lang)})
     if len(ds) > 1:
         st["servers"] = ds
     return json.dumps(st, ensure_ascii=False)
 
 
 def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=(), dstale=(), nojdk="", jdkver="",
-           nosdk="", jdkfrom="", preparing=(), last_runs=()):
+           nosdk="", jdkfrom="", preparing=(), last_runs=(), mcp=False):
     """(응답, 종료 코드). plan 의 판정에 서버 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
     하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
     종료 0 준비됨(서버까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
@@ -884,7 +886,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     elif runtime:
         out["nextCall"] = call("doctor", file=file)
     elif "toolchain" in missing:
-        out["nextCall"] = call("setup", project=out.get("repo"))
+        out["nextCall"] = call("setup")
         if "dump" in missing and dump_next:
             out["thenCall"] = dump_next
         elif file:
@@ -900,7 +902,7 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     else:
         out["nextCall"] = call("show", target=file)
     with_ask(out, missing, env.get("HOME") or os.path.expanduser("~"))
-    if env.get("ANTIGRAVITY_AGENT") == "1" and not env.get("PREVUE_MCP"):
+    if env.get("ANTIGRAVITY_AGENT") == "1" and not mcp:
         out["mcpAllow"] = {"rule": AGY_MCP_RULE, "say": say("agy-mcp-allow", rule=AGY_MCP_RULE)}
     out["ok"] = not missing and "error" not in out
     return out, (2 if (rc == 2 or ("error" in out and not blocked)) else (1 if missing else 0))
@@ -1165,7 +1167,7 @@ def warmup_servers(lines, module, variant, root):
 def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stopped="", others="", repo=""):
     with open(out, encoding="utf-8") as f:
         d = json.load(f)
-    start = call("start", classpath=out, resourcesFrom=resout or None, show=file, project=repo)
+    start = call("start", classpath=out, resourcesFrom=resout or None, show=file)
     r = {"ok": True, "classpath": out, "module": d["project"], "variant": d["variant"],
          "classPath": len(d["classPath"]), "resourceApk": bool(d["resourceApkPath"]), "nextCall": start,
          "gradleJdk": gj or None, "gradleJdkFrom": gj_from}
@@ -1175,143 +1177,33 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
         r["gradle"] = {"calls": int(calls), "ms": int(ms or 0), "runs": runs or None}   # 고정비 내역은 runs 의 줄마다
     if stopped.split():
         r["stoppedServers"] = [int(p) for p in stopped.split()]
-    drawn(r)
     if others.split():
         r["otherServers"] = [int(p) for p in others.split()]
         r["note"] = "a server from another checkout draws this module with the old dump — it uses the new dump only after that session stops and restarts it"
     return r
 
 
-# ── 진입점 ───────────────────────────────────────────────────────────────────
-
-# ── 에이전트가 읽는 응답 ──────────────────────────────────────────────────────
-
-DETAIL_ONLY = ("thumb", "tree")
-
-
-def concise(d):
-    if isinstance(d, dict) and isinstance(d.get("cards"), list):
-        d = dict(d, cards=[{k: v for k, v in c.items() if k not in DETAIL_ONLY} if isinstance(c, dict) else c for c in d["cards"]])
+def previews_without_server(d, name):
+    if d.get("server") is False:
+        d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
+                      "and run prevue show <file>, which starts one" % name)
     return d
-
-
-def agent_view(d, viewer="", shown=None, detail=False):
-    """show · start --show · wait 응답을 스킬이 쓰는 것만으로 추린다(NFR-18 카드당 1KB). 카드마다 phases·URL·fqn 까지 실으면
-    5장 보드가 6.7KB라 모델이 그걸 읽느라 차례가 길어졌다(Codex 실측: 응답 1초 뒤 판단 49초). 전부는 board·status 가 준다."""
-    if viewer and isinstance(d, dict):
-        d["viewer"] = viewer
-    # show 의 답은 wait 모양이지만 tab 은 show 의 것이다 — 연 탭인지 옮긴 탭인지(파일은 file 에 있다). 상한으로 닫은 탭도 옮긴다(D-54).
-    if isinstance(d, dict) and isinstance(shown, dict):
-        for k in ("tab", "closedTab", "started"):
-            if shown.get(k):
-                d[k] = shown[k]
-        if shown.get("opened") is False:          # 스스로 띄웠는데 브라우저를 못 열었다 — 주소를 링크로 건네야 한다
-            d["opened"] = False
-    if isinstance(d, dict) and isinstance(d.get("cards"), list):
-        def card(c):
-            o = {"index": c.get("index"), "name": c.get("name"), "ok": c.get("ok")}
-            label = (c.get("params") or {}).get("name")
-            if label:
-                o["label"] = label
-            if (c.get("paramCount") or 1) > 1:
-                o["paramIndex"] = c.get("paramIndex")
-                o["paramCount"] = c.get("paramCount")
-                if c.get("paramLabel"):
-                    o["paramLabel"] = c["paramLabel"]
-            if c.get("ok") is not True:
-                for k in ("failure", "message"):
-                    if c.get(k):
-                        o[k] = c[k]
-            for k in ("image", "thumb", "tree"):
-                if c.get(k):
-                    o[k] = c[k]
-            if "changed" in c:
-                o["changed"] = c["changed"]
-            return o
-        for k in ("gen", "waitedMs"):
-            d.pop(k, None)
-        verdict = {k: d.pop(k) for k in ("ok", "outcome", "complete", "interactive", "message") if k in d}
-        d = dict(verdict, **d)
-        if not d.get("stale"):
-            d.pop("stale", None)
-        # 카드 배열은 맨 끝이다 — 에이전트는 긴 응답을 앞에서 잘라 읽는데(실측 wait 48번 중 47번), 그 뒤에 오던
-        # complete:false 의 이유(message · interactive)가 잘려 옛 그림을 재다가 다시 띄웠다.
-        d["cards"] = [card(c) for c in d.pop("cards")]
-    return d if detail else concise(d)
-
-
-def previews_of(d, name, rc):
-    """previews --of 의 판정. 서버는 색인을 뒤집은 자료만 주고, 종료 코드와 에이전트에게 할 말은 여기서 정한다(D-165).
-    판정 필드(ok · message · error)를 앞에, 목록을 뒤에 — 긴 응답을 앞에서 잘라 읽어도 판정이 남는다."""
-    if rc == 3:
-        if isinstance(d, dict) and d.get("server") is False:
-            d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
-                          "and run prevue show <file>, which starts one" % name)
-        return d, 3
-    if not isinstance(d, dict) or "ready" not in d:
-        return {"ok": False, "of": name, "error": "The running server couldn't answer --of (%s) — find the file that defines or previews %s "
-                "and run prevue show <file>" % (d.get("error", "no answer") if isinstance(d, dict) else "no answer", name)}, 1
-    of = d.get("of") or name
-    lists = {k: d.get(k) or [] for k in ("definitions", "previews")}
-    if not d.get("ready"):
-        return {"ok": False, "ready": False, "of": of,
-                "error": "The composable index is still being built — run the same command again in a few seconds"}, 3
-    defs, found = lists["definitions"], lists["previews"]
-    if found:
-        out = {"ok": True}
-        if len(defs) > 1:
-            out["message"] = ("%d composables are named %s — the index can't tell which one these previews call. "
-                              "Show the person the definition paths and let them choose" % (len(defs), of))
-        return dict(out, of=of, **lists), 0
-    if defs:
-        msg = ("No @Preview calls %s directly (one that calls it through a shared wrapper isn't found) — "
-               "show its definition file, or the file of a screen that calls it" % of)
-    else:
-        msg = ("No @Composable named %s is defined in this project — it may be a library composable, "
-               "or the name differs (matched exactly, case-sensitive)" % of)
-    return dict({"ok": False, "message": msg, "of": of}, **lists), 1
 
 
 def autostart(h, runs="", file=""):
     if not isinstance(h, dict):
         return None
     if h.get("missing") == ["dump", "server"] and runs and not h.get("dumpOutdated") and not h.get("serverStale"):
-        return background.handoff(runs, file) or None
+        return background.handoff(runs, file)
     if h.get("missing") != ["server"] or not h.get("classpath"):
         return None
-    args = ["--classpath", h["classpath"]]
-    if h.get("resourcesFrom"):
-        if not h.get("resourcesClasspath"):
-            return None
-        args += ["--resources-from", h["resourcesClasspath"]]
-    return args
+    if h.get("resourcesFrom") and not h.get("resourcesClasspath"):
+        return None
+    return call("start", classpath=h["classpath"], resourcesFrom=h["resourcesClasspath"] if h.get("resourcesFrom") else None)["arguments"]
 
 
-# bin/prevue 만 부른다. 인자는 자리로 받는다 — 빈 값도 자리를 지켜야 하므로 셸이 늘 따옴표로 넘긴다.
-
-# 뷰어 언어(D-110). 에이전트가 show · open 에 준 --lang 을 셸이 PREVUE_LANG 으로 넘긴다 — 다음 명령에도 실어야
-# 사람이 승인한 뒤 치는 warmup · start 가 같은 언어로 화면을 연다.
-def lang():
-    return os.environ.get("PREVUE_LANG", "")
-
-
-def viewer_at(port):
-    return "http://127.0.0.1:%s/" % port + ("?lang=" + lang() if lang() else "")
-
-
-SELF = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "prevue"))
-
-
-def caller():
-    found = shutil.which("prevue")
-    return "prevue" if found and os.path.realpath(found) == SELF else shlex.quote(SELF)
-
-
-POSITIONAL = {"show": ("target",), "doctor": ("file",), "warmup": ("file",), "reload": ("files",), "wait": ("files",),
-              "close": ("target",), "previews": ("file",), "card": ("index",), "focus": ("index",), "touch": ("x", "y", "action"),
-              "scroll": ("amount",), "type": ("text",), "log": ("lines",)}
-PROJECT_FLAG = ("warmup",)
-PATH_VALUES = ("project", "out")
+def viewer_at(port, lang=""):
+    return "http://127.0.0.1:%s/" % port + ("?lang=" + lang if lang else "")
 
 
 def call(tool, choose=None, options=None, note=None, **arguments):
@@ -1324,220 +1216,3 @@ def call(tool, choose=None, options=None, note=None, **arguments):
     if note:
         slot["note"] = note
     return slot
-
-
-def flag(name):
-    return "--" + re.sub(r"[A-Z]", lambda m: "-" + m.group(0).lower(), name)
-
-
-def words(slot):
-    args = dict(slot["arguments"])
-    first = [slot["tool"]]
-    for where in POSITIONAL.get(slot["tool"], ()):
-        value = args.pop(where, None)
-        first += [str(v) for v in value] if isinstance(value, list) else [str(value)] if value is not None else []
-    language = args.pop("lang", None)
-    pairs = []
-    for key, value in args.items():
-        if (key != "project" or slot["tool"] in PROJECT_FLAG) and value is not True:
-            pairs += [flag(key), str(value)]
-    switches = [flag(key) for key, value in args.items() if value is True]
-    return first, pairs, switches, ["--lang", language] if language else []
-
-
-def argv(slot):
-    first, pairs, switches, language = words(slot)
-    return first + pairs + switches + language
-
-
-def shell(slot, head="prevue"):
-    first, pairs, switches, language = words(slot)
-    parts = [head] + first[:1] + [shlex.quote(w) for w in first[1:] + pairs]
-    if slot.get("choose"):
-        parts += [flag(slot["choose"]), "<%s>" % "|".join(slot.get("options") or [])]
-    text = " ".join(parts + switches + language)
-    return text + "   # " + slot["note"] if slot.get("note") else text
-
-
-WARMUP_VALUES = ("--module", "--variant", "--project", "--resources-from", "--out")
-
-
-def warmup_call(argv):
-    args, rest = {}, iter(argv)
-    for word in rest:
-        if word in WARMUP_VALUES:
-            name = re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])
-            value = next(rest, "")
-            args[name] = os.path.abspath(value) if name in PATH_VALUES and value else value
-        elif word.startswith("--"):
-            args[re.sub(r"-([a-z])", lambda m: m.group(1).upper(), word[2:])] = True
-        else:
-            args["file"] = os.path.abspath(word)
-    return call("warmup", **args)
-
-
-def drawn(out):
-    for key, slot_key in (("next", "nextCall"), ("then", "thenCall")):
-        if isinstance(out.get(slot_key), dict):
-            out[key] = shell(addressed(out[slot_key], out.get("repo")))
-    return out
-
-
-def addressed(slot, repo):
-    args = slot["arguments"]
-    if any(isinstance(args.get(k), (str, list)) and args.get(k) for k in ("file", "files", "target", "show")):
-        args.pop("project", None)
-    elif repo:
-        args.setdefault("project", repo)
-    return slot
-
-
-def runnable(resp):
-    if not isinstance(resp, dict):
-        return resp
-    head = caller()
-    for key, slot_key in (("next", "nextCall"), ("then", "thenCall")):
-        slot = resp.get(slot_key)
-        if not isinstance(slot, dict):
-            continue
-        addressed(slot, resp.get("repo"))
-        if lang():
-            slot["arguments"]["lang"] = lang()
-        resp[key] = shell(slot, head)
-    ordered = {}
-    for key, value in resp.items():
-        if key in ("nextCall", "thenCall") and key[:-len("Call")] in resp:
-            continue
-        ordered[key] = value
-        if key in ("next", "then") and key + "Call" in resp:
-            ordered[key + "Call"] = resp[key + "Call"]
-    return ordered
-
-
-def _emit(resp, code=0):
-    print(json.dumps(runnable(resp), ensure_ascii=False))
-    sys.exit(code)
-
-
-def main(argv):
-    cmd, a = argv[0], argv[1:]
-    if cmd == "module":                      # <repo> <파일> <plan|warmup>
-        m, err = locate_module(a[0], a[1], a[2] == "warmup")
-        if err:
-            _emit(err, 2)
-        print(m)
-    elif cmd == "plan":
-        _emit(*plan(a[0], a[1], a[2], a[3] == "true", a[4], a[5]))
-    elif cmd == "doctor":
-        try:
-            out = json.loads(a[0])
-        except ValueError:
-            out = {"ok": False, "error": a[0].strip()}
-        dmod, dmods, _ = server_status(a[5])
-        prevue = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), ".prevue")
-        project = a[12] if len(a) > 12 else ""
-        records = [os.path.join(prevue, "setup-preparing.json")] + ([os.path.join(project, "preparing.json")] if project else [])
-        runs = [os.path.join(prevue, "setup-runs.jsonl")] + ([os.path.join(project, "warmup-runs.jsonl")] if project else [])
-        last_runs = [r for r in (background.last_run(x, a[4]) for x in runs) if r]
-        _emit(*doctor(out, int(a[1]), a[2] == "true", a[3], a[4], dmod, a[6] == "true", a[7], os.environ, dmods,
-                      restart_stale(a[5]), a[8], a[9], a[10], a[11] if len(a) > 11 else "", background.preparing(records), last_runs))
-    elif cmd == "runtime-missing":
-        _emit(runtime_missing(a[0], a[1], a[2], a[3] if len(a) > 3 else ""))
-    elif cmd == "hosts":
-        sys.exit(0 if hosts(a[0], a[1], a[2] if len(a) > 2 else "") else 1)
-    elif cmd == "resource-variant":          # <repo> <리소스 모듈> <이 모듈의 변형> — 리소스 모듈을 뜰 변형
-        print(resource_variant(a[0], a[1], a[2]))
-    elif cmd == "seat":                      # <모듈|""> <변형|""> <최근 포트|""> + stdin: 포트\tstatus 줄 — 말할 포트, 없으면 빈 줄
-        print(seat(sys.stdin.read().splitlines(), a[0], a[1], a[2]))
-    elif cmd == "own":                       # <prevue 체크아웃> [--any-version] + stdin: 포트\tstatus 줄 — 그 체크아웃이 띄운 줄만
-        print("\n".join(own(sys.stdin.read().splitlines(), a[0], "--any-version" in a[1:])))
-    elif cmd == "agy-sandboxed":             # 종료 0 이 agy 샌드박스 안이다
-        sys.exit(0 if agy_sandboxed(os.environ) else 1)
-    elif cmd == "with-servers":              # <status> + stdin: 포트\tstatus 줄
-        print(with_servers(a[0], sys.stdin.read().splitlines()))
-    elif cmd == "server-module":
-        print(server_status(a[0])[0])
-    elif cmd == "dump-failure":              # <stderr 파일> <module> <variant> <given 0|1> [--resources-from 로 받은 것] [파일] [repo]
-        #                                      — 첫 줄 다시 뜰 변형, 둘째 줄 대신 뜰 앱(<앱>|<변형>), 셋째 줄 오류 응답
-        with open(a[0], encoding="utf-8", errors="replace") as f:
-            retry, host, resp = dump_failure(f.read(), a[1], a[2], a[3] == "1", *a[4:7])
-        print(retry)
-        print(host)
-        print(json.dumps(runnable(resp), ensure_ascii=False))
-        if resp.get("need") == "choose":
-            sys.exit(2)
-    elif cmd == "warmup-resources":          # <repo> <module> <variant> <덤프> <--resources-from 로 받은 것> [파일]
-        mod, choose = warmup_resources(a[0], a[1], a[2], a[3], a[4], a[5] if len(a) > 5 else "")
-        if choose:
-            _emit(choose, 2)
-        print(mod)
-    elif cmd == "agent-view":
-        raw = sys.stdin.read()
-        try:
-            d = json.loads(raw)
-        except ValueError:
-            sys.stdout.write(raw)
-            return
-        try:
-            shown = json.loads(a[1]) if len(a) > 1 else None
-        except ValueError:
-            shown = None
-        print(json.dumps(agent_view(d, a[0] if a else "", shown, os.environ.get("PREVUE_DETAIL") == "1"), ensure_ascii=False))
-        # complete:false 는 인터랙티브 중이라 다른 카드에 저장 전 그림이 남았다 — 0 으로 끝내면 에이전트가 옛 그림을 새 그림으로 믿는다
-        if isinstance(d, dict) and d.get("complete") is False:
-            sys.exit(1)
-    elif cmd == "previews-of":
-        raw = sys.stdin.read()
-        try:
-            d = json.loads(raw)
-        except ValueError:
-            sys.stdout.write(raw)
-            sys.exit(int(a[1]) or 1)
-        out, code = previews_of(d, a[0], int(a[1]))
-        print(json.dumps(out, ensure_ascii=False))
-        sys.exit(code)
-    elif cmd == "setup-refused":
-        _emit({"ok": False, "error": "setup only downloads the toolchain — the dump is warmup", "nextCall": warmup_call(a)}, 2)
-    elif cmd == "runnable":                  # stdin: 셸이 지은 응답 — next · then 을 이 체크아웃의 prevue 로 · --lang
-        _emit(json.load(sys.stdin))
-    elif cmd == "preparing-only":
-        try:
-            missing = json.loads(sys.stdin.read()).get("missing") or []
-        except (ValueError, AttributeError):
-            missing = []
-        sys.exit(0 if "preparing" in missing and set(missing) <= {"preparing", "server"} else 1)
-    elif cmd == "autostart":                 # stdin: doctor 응답 — start 인자를 한 줄에 하나, 띄우지 않을 것이면 종료 1
-        try:
-            args = autostart(json.loads(sys.stdin.read()), *a[:2])
-        except ValueError:
-            args = None
-        if not args:
-            sys.exit(1)
-        print("\n".join(args))
-    elif cmd == "warmup-target":             # <repo> <module> <받은 변형> <--resources-from 로 받은 것> <plan 응답> <셸이 고른 JDK>
-        # 한 줄에 하나씩 변형 · 근거 · JDK · JDK 출처 · 함께 뜰 제공자 변형 · 대신 뜰 앱 · 그 변형. 변형을 못 찍었으면 plan 응답을 그대로 내고 종료 2
-        t = warmup_target(*a[:6])
-        if t is None:
-            sys.stdout.write(a[4])
-            sys.exit(2)
-        print("\n".join(t))
-    elif cmd == "warmup-finish":
-        repo, since_ms, module, variant, root, out, resout = a[:7]
-        stop, others = warmup_servers(sys.stdin.read().splitlines(), module, variant, root)
-        print(" ".join(stop))
-        print(" ".join(others), flush=True)
-        for d in (out, resout):
-            if d:
-                try:
-                    stamp_build_files(d, repo, int(since_ms) / 1000)
-                except (OSError, ValueError) as e:   # 지문이 없으면 다음 doctor 가 빌드 파일의 mtime 으로 본다
-                    sys.stderr.write("prevue: couldn't write build file fingerprints to %s — %s\n" % (d, e))
-        _emit(warmup_result(out, resout, *a[7:13], stopped=" ".join(stop), others=" ".join(others), repo=repo))
-    elif cmd == "gradle-run":                # <시각 파일> <시작 ms> <끝 ms> <종료 코드> <회차 기록> <gradle jdk> <stderr 파일> <저장소> <모듈|변형|출력>...
-        print(gradle_run(a[0], a[1], a[2], a[3], a[4], a[5], a[8:], a[6], a[7]))   # — 벽시계 ms
-    else:
-        sys.exit("unknown command: %s" % cmd)
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

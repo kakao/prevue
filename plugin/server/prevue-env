@@ -1,0 +1,8 @@
+# 릴리즈와 setup 이 굽는다. 직접 고치지 않는다.
+# $DIST 는 구운 플러그인 폴더, $HOME 은 공유 툴체인 자리다 — bin/prevue 가 읽을 때 풀린다.
+PREVUE_CP="$DIST/server/prevue.jar:$HOME/.prevue/toolchain/lib-1d093f4b/kotlin-reflect-2.4.10.jar:$HOME/.prevue/toolchain/lib-1d093f4b/runtime-jvm-1.5.2.jar:$HOME/.prevue/toolchain/lib-1d093f4b/kotlin-stdlib-2.4.10.jar:$HOME/.prevue/toolchain/lib-1d093f4b/compose-preview-renderer-0.0.1-alpha18.jar:$HOME/.prevue/toolchain/lib-1d093f4b/layoutlib-17.1.0.jar:$HOME/.prevue/toolchain/lib-1d093f4b/annotations-13.0.jar"
+PREVUE_BRIDGE="$DIST/server/prevue-bridge.jar"
+PREVUE_LAYOUTLIB="$HOME/.prevue/toolchain/layoutlib-17.1.0"
+PREVUE_COMPILER="$HOME/.prevue/toolchain/compiler-2.4.10"
+PREVUE_LIB="$HOME/.prevue/toolchain/lib-1d093f4b"
+PREVUE_VIEWER="$DIST/viewer"

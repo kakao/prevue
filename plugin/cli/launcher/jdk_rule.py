@@ -26,7 +26,7 @@ import json
 import os
 import re
 
-import jdk_find
+from launcher import jdk_find
 
 DAEMON_MAIN = "org.gradle.launcher.daemon.bootstrap.GradleDaemon"
 

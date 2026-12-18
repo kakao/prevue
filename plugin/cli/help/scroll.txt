@@ -1,4 +1,4 @@
-prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>]
+prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>] [--project <directory>]
 
 Scrolls the interactive card (prevue focus <index> --on) with the wheel and returns the settled PNG (settled:false if it doesn't stop within 3 seconds). There is no distance-measuring search —
 scroll, read the response, decide the next step. If you are looking for something, stop right there with --until.

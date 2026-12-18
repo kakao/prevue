@@ -1,4 +1,4 @@
-prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--project <directory>] [--background] [--show] [--no-open]
+prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--out <dump json>] [--background] [--show] [--no-open] [--project <directory>]
 
 --background (what next · then carry) runs the same warmup in a new session and answers right away: outcome Started, preparing
 ([{command · elapsedSeconds · log}]) and next prevue show <file> — show waits for it and starts the preview. It stops at the dump; the
@@ -7,10 +7,11 @@ refused with outcome Preparing (exit 1). When it ends it leaves one background l
 if it failed or left a choice, doctor and show carry it as lastRun. It is stopped after 30 minutes (TimedOut) or by prevue stop.
 
 Runs Gradle once in the target repository to take that module's classpath dump (once per module). Requests for company dependencies may go out, so it needs the user's approval —
-the question to put is the ask in the doctor response. Add only the flags the person chose (doctor's next is already that command).
+the question to put is the ask in the doctor response. When that response has no ask (only the resources changed and the build settings are already read), run it without asking. Add only the flags the person chose (doctor's next is already that command).
 --show (given by a person; next · then carry --background instead) opens the preparation screen first and, after the dump, goes on to bring up the preview. A plain warmup only takes the dump in the terminal.
 With --show and no file, it goes to file search after preparing. --no-open doesn't open the browser automatically.
 If a viewer tab was viewing this server, --show opens no new preparation screen either — that tab shows "restarting" and then reattaches to the new server (reattached:true).
+--out writes the dump to that path instead of ~/.prevue/projects/<key>/.
 It doesn't change the target repository's build files (the script is injected from outside). The variant is the debug variant compiled most recently in that module —
 if that's wrong it shows the moment the screen comes up, and then change it with --variant. A clean repository guesses debug, and if Gradle names candidates it picks once more by the same rule.
 If there are several resource APK candidates it narrows them to the apps containing this module, and if still several it comes back with need:"choose" and ask · options — giving the chosen one as --resources-from remembers it.
