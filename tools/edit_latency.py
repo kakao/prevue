@@ -1033,7 +1033,7 @@ class Relay:
         self.start_shown, self.images, self.kill = start_shown, images, kill
         self.notices, self.replies, self.forwarded = [], [], []
         self.pending, self.skipped, self.handled = {}, 0, 0
-        self.asking = None
+        self.asking, self.post = None, None
         self.working, self.alive, self.killed = True, True, None
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
@@ -1124,7 +1124,7 @@ class Relay:
         return self.forwarded
 
     def record(self):
-        return {"notices": self.notices, "replies": self.replies, "forwarded": self.received(), "killed": self.killed,
+        return {"notices": self.notices, "replies": self.replies, "forwarded": self.received(), "killed": self.killed, "post": self.post,
                 "calls": calls_of(self.observer.events, {}), "usage": [e.get("usage") for _, e in self.observer.events if e.get("type") == "result"],
                 "cost": max([e.get("total_cost_usd") or 0 for _, e in self.observer.events if e.get("type") == "result"], default=0)}
 
@@ -1182,16 +1182,11 @@ def build_turn(watch, args, record, number, kind, condition=""):
             results = [(at, e) for at, e in events if e.get("type") == "result"]
             if results and asks(results[-1][1].get("result"), agent.calls(more)):
                 turn["error"] = "질문 2회"
+        late = []
         if relay:
             relay.working = False
             time.sleep(1)
             late = [f for f in relay.received() if results and (f["received"] is None or f["received"] > results[-1][0])]
-            if late:
-                mark = next(i for i, (_, e) in enumerate(agent.events) if e is results[-1][1]) + 1
-                more = agent.until_result(mark, max(1, args.timeout - (now_ms() - start) / 1000))
-                turn["lateDelivery"] = [at for at, e in more if e.get("type") == "result"]
-                events = events + more
-                results = [(at, e) for at, e in events if e.get("type") == "result"]
         if not results or (turn.get("replied") and len(results) < 2):
             turn["error"] = "시간 초과"
         elif results[-1][1].get("is_error"):
@@ -1204,11 +1199,20 @@ def build_turn(watch, args, record, number, kind, condition=""):
         cards = settled(watch)
         until_shown(watch, cards, start, 5)
         main_calls, main_seen = agent.calls(events), watch.since(start)
-        if relay and finished:
+        if late:
+            cutoff = min([f["received"] for f in late if f["received"]] or [now_ms()])
+            main_seen = {k: [x for x in v if x["at"] < cutoff] if k in ("shown", "saves", "log") else v for k, v in main_seen.items()}
+            mark = next(i for i, (_, e) in enumerate(agent.events) if e is results[-1][1]) + 1
+            more = agent.until_result(mark, args.timeout)
+            turn["postFix"] = fixed(watch, args, agent, relay, cutoff, more, " ".join(f["text"] for f in late), late=True)
+        elif relay and finished:
             verdict = relay.final(cards, args.observer_timeout)
             turn["finalVerdict"] = verdict
             if verdict and verdict["reports"] and not turn.get("error"):
-                turn["postFix"] = post_fix(watch, args, agent, relay, verdict, start)
+                relay.post = len(relay.replies) - 1
+                message = "관찰자 보고(작업 후): " + " ".join(verdict["reports"])
+                asked, more = agent.ask(message, args.timeout)
+                turn["postFix"] = fixed(watch, args, agent, relay, asked, more, message)
     finally:
         if relay:
             relay.alive = False
@@ -1239,9 +1243,8 @@ def build_turn(watch, args, record, number, kind, condition=""):
     return turn
 
 
-def post_fix(watch, args, agent, relay, verdict, start):
-    message = "관찰자 보고(작업 후): " + " ".join(verdict["reports"])
-    asked, events = agent.ask(message, args.timeout)
+def fixed(watch, args, agent, relay, asked, events, message, late=False):
+    """관찰자의 작업 후 지적으로 열린 메인의 차례 하나. 끝난 화면은 관찰자가 다시 보되 더 넘기지 않는다."""
     results = [(at, e) for at, e in events if e.get("type") == "result"]
     saved = sorted({s["path"] for s in watch.since(asked)["saves"]})
     if saved:
@@ -1250,7 +1253,7 @@ def post_fix(watch, args, agent, relay, verdict, start):
     until_shown(watch, cards, asked, 5)
     again = relay.final(cards, args.observer_timeout)
     result = results[-1][1] if results else {}
-    return {"request": asked, "finished": results[-1][0] if results else None, "text": message, "cards": cards,
+    return {"request": asked, "finished": results[-1][0] if results else None, "text": message, "late": late, "cards": cards,
             "calls": agent.calls(events), "cost": result.get("total_cost_usd") or 0, "verdict": again,
             "error": None if results and not result.get("is_error") else "사후 수정 실패", **watch.since(asked)}
 
@@ -1347,7 +1350,7 @@ def observed(turn, labels=None):
         shown = max((c.get("shownAt") or 0 for c in notice["cards"]), default=0) or None
         label = verdicts.get(f"{turn.get('kind')}#{index}") or {}
         if notice["final"]:
-            kind = "사후 수정"
+            kind = "사후 수정" if seen.get("post") == index else "남은 지적"
         elif sent and sent.get("received") and finished and sent["received"] <= finished:
             kind = "중간 개입"
         else:
@@ -1362,7 +1365,7 @@ def observed(turn, labels=None):
     return {"items": items, "notices": sum(not n["final"] for n in seen["notices"]),
             "skipped": sum(n.get("skipped", 0) for n in seen["notices"]),
             "middle": sum(i["kind"] == "중간 개입" for i in items), "after": sum(i["kind"] == "사후 수정" for i in items),
-            "late": sum(i["kind"] == "늦은 전달" for i in items),
+            "late": sum(i["kind"] == "늦은 전달" for i in items), "left": sum(i["kind"] == "남은 지적" for i in items),
             "wrong": sum(i["verdict"] == "잘못" for i in items), "stale": sum(i["verdict"] == "늦음" for i in items),
             "repeated": sum(i["verdict"] == "반복" for i in items),
             "writeAttempts": len(writes), "writes": sum(not c.get("failed") for c in writes),
@@ -1394,14 +1397,14 @@ def watching(turns):
             print(f"| {row['kind']} | {row['n']} | {item['reply']} | {item['kind']} | {item['verdict'] or '-'} | {fmt(item['shown'])} | "
                   f"{fmt(item['observed'])} | {fmt(item['reported'])} | {fmt(item['received'])} | {fmt(item['fixed'])} | {item['text'][:80]} |")
     print("\n조건별 중앙값 · 토큰은 두 에이전트 합, 메모리는 서버와 두 에이전트 RSS 합의 최댓값(MB)\n")
-    print("| 과제 | 성공 | 알림 | 건너뜀 | 중간 개입 | 사후 수정 | 늦은 전달 | 잘못 · 늦음 · 반복 | 관찰자 쓰기 시도/성공 | 총 토큰 | 메모리 | 완료 | 사후 수정 후 완료 |")
-    print("|" + "---|" * 13)
+    print("| 과제 | 성공 | 알림 | 건너뜀 | 중간 개입 | 사후 수정 | 늦은 전달 | 남은 지적 | 잘못 · 늦음 · 반복 | 관찰자 쓰기 시도/성공 | 총 토큰 | 메모리 | 완료 | 사후 수정 후 완료 |")
+    print("|" + "---|" * 14)
     for kind in dict.fromkeys(row["kind"] for row, _ in turns):
         good = [g for row, g in turns if row["kind"] == kind and not g["problems"]]
         mid = lambda values: statistics.median(values) if values else None
         w = [g["watch"] for g in good if g["watch"]]
         total = lambda name: sum(x[name] for x in w) if w else "-"
-        print(f"| {kind} | {len(good)} | {total('notices')} | {total('skipped')} | {total('middle')} | {total('after')} | {total('late')} | "
+        print(f"| {kind} | {len(good)} | {total('notices')} | {total('skipped')} | {total('middle')} | {total('after')} | {total('late')} | {total('left')} | "
               f"{total('wrong')} · {total('stale')} · {total('repeated')} | {total('writeAttempts')}/{total('writes')} | "
               f"{mid([g['tokens'] for g in good]) or '-'} | {mid([g['memoryPeak'] for g in good if g.get('memoryPeak')]) or '-'} | "
               f"{fmt(mid([g['done'] for g in good if g['done'] is not None]))} | {fmt(mid([x['postFixDone'] for x in w if x['postFixDone']]))} |")

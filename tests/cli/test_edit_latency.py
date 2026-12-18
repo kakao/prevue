@@ -307,7 +307,7 @@ class ProgressTest(unittest.TestCase):
         replies = [{"at": 6000, "notice": 0, "reports": ["문제: 가격이 없다"]}, {"at": 9500, "notice": 1, "reports": []},
                    {"at": 9800, "notice": 1, "reports": ["문제: 버튼"]}, {"at": 31000, "notice": 2, "reports": ["문제: 여백"]}]
         forwarded = [{"at": 6010, "reply": 0, "received": 7000}, {"at": 9810, "reply": 2, "received": None}]
-        turn = build_turn(observer={"notices": notices, "replies": replies, "forwarded": forwarded, "killed": None,
+        turn = build_turn(observer={"notices": notices, "replies": replies, "forwarded": forwarded, "killed": None, "post": 3,
                                     "calls": [{"name": "Read", "failed": False}, {"name": "Write", "failed": True}]},
                           kind="1-order-D")
         got = E.observed(turn, {"reports": {"1-order-D#0": {"verdict": "맞음", "fixedBy": "c"}}})
@@ -317,6 +317,8 @@ class ProgressTest(unittest.TestCase):
         self.assertEqual((got["notices"], got["skipped"], got["middle"], got["after"], got["late"]), (2, 2, 1, 1, 1))
         self.assertEqual((got["writeAttempts"], got["writes"]), (1, 0))
         self.assertIsNone(E.observed(build_turn()))
+        turn["observer"]["post"] = None
+        self.assertEqual(E.observed(turn)["items"][2]["kind"], "남은 지적")
 
     def test_relay_sends_only_the_latest_picture_while_the_observer_is_busy(self):
         import tempfile
