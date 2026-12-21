@@ -73,10 +73,14 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       layout(rect, previous);
       pin();
       transform();
-      stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
+      hide(moving);
       root.classList.toggle('await-live', !shown);
     },
   });
+  function hide(moving: boolean) {
+    stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
+    stage.classList.toggle('resize-pressable', moving && shown && !preparing && !due.length);
+  }
   insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
   new ResizeObserver(() => { if (active) pin(); }).observe(shot);
   function prepare(on: boolean, failed = false) {
@@ -153,7 +157,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const next = sizeKey(f.size);
     const following = !!current?.inPlace && next !== key && (f.size ? f.size.kind !== 'device' : f.inPlace) && shown && f.streamUrl === stream;
     const sized = !!current && next !== key && !following;
-    if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
+    if (sized) { snapshot(); pending = true; shown = false; hide(true); }
     if (following) {
       const k = f.pxPerDp || 2.625, to = target(f);
       dimensions(Math.round(to.w * k), Math.round(to.h * k));
@@ -194,7 +198,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       shown = false; loading = stream = null;
       shot.onload = null; shot.removeAttribute('src');
       prepare(true, true);
-      stage.classList.remove('resize-hidden');
+      stage.classList.remove('resize-hidden', 'resize-pressable');
       return true;
     }
     if (preparing) prepare(true, !!error);
@@ -215,7 +219,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
             const first = preparing;
             prepare(false);
             root.classList.remove('await-live', 'measuring');
-            stage.classList.toggle('resize-hidden', scene.moving());
+            hide(scene.moving());
             shot.dataset.still = f.imageUrl;
             shot.src = shot.dataset.url = viewerStream(f.streamUrl!);
             if (first && !firstFrame() && !reduced.matches) arrival = shot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--duration-short3'), easing: motionToken('--easing-decelerate') });
@@ -237,7 +241,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     scene.enable(false); decoded.clear(); edges.clear();
     root.classList.remove('measuring');
     geometry.style.transform = '';
-    document.body.classList.remove('resizing-ui'); wrap.classList.remove('resize-wrap'); stage.classList.remove('resize-hidden');
+    document.body.classList.remove('resizing-ui'); wrap.classList.remove('resize-wrap'); stage.classList.remove('resize-hidden', 'resize-pressable');
     shot.onload = null;
     for (const name of ['left', 'top', 'width', 'height', 'border-radius']) stage.style.removeProperty(name);
   }
@@ -277,5 +281,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     closeMenu: () => scene.closeMenu(),
     pxPerDp: () => active && frameRect ? frameRect.s : null,
     moving: () => active && (!shown || scene.moving() || due.length > 0),
+    settle: () => active && shown && !preparing && !due.length && scene.finish() && !scene.moving(),
   };
 }

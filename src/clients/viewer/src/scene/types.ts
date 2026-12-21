@@ -17,6 +17,7 @@ export type ResizeScene = {
   relayout(force?: boolean): void;
   moving(): boolean;
   drafting(): boolean;
+  finish(): boolean;
 };
 export type DockView = {
   menu: boolean; orientMenu: boolean; locked: boolean;

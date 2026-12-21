@@ -232,12 +232,14 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   stage.addEventListener('mouseleave', () => leave(box, marks));
 
   stage.addEventListener('mousedown', e => {
-    if (e.button !== 0 || resizeUI.moving()) return;
+    if (e.button !== 0) return;
+    const at = pos(e);
+    if (resizeUI.moving() && (spaceHeld || !interactiveNow() || e.altKey || !resizeUI.settle())) return;
     if (spaceHeld || (!interactiveNow() && zoom.z > 1 && !e.altKey)) { startPan(e); return; }
     if (!interactiveNow() || e.altKey) return;
     e.preventDefault();
     dropCard();
-    press(...pos(e));
+    press(...at);
   });
   window.addEventListener('mousemove', e => { if (pressing()) drag(...pos(e)); });
   window.addEventListener('mouseup', e => { if (pressing()) release(...pos(e)); });
