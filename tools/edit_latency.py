@@ -1351,7 +1351,9 @@ def observed(turn, labels=None):
         label = verdicts.get(f"{turn.get('kind')}#{index}") or {}
         if notice["final"]:
             kind = "사후 수정" if seen.get("post") == index else "남은 지적"
-        elif sent and sent.get("received") and finished and sent["received"] <= finished:
+        elif sent is None:
+            kind = "미전달"
+        elif sent.get("received") and finished and sent["received"] <= finished:
             kind = "중간 개입"
         else:
             kind = "늦은 전달"

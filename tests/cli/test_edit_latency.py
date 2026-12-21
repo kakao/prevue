@@ -319,6 +319,8 @@ class ProgressTest(unittest.TestCase):
         self.assertIsNone(E.observed(build_turn()))
         turn["observer"]["post"] = None
         self.assertEqual(E.observed(turn)["items"][2]["kind"], "남은 지적")
+        turn["observer"]["forwarded"] = forwarded[:1]
+        self.assertEqual(E.observed(turn)["items"][1]["kind"], "미전달")
 
     def test_relay_sends_only_the_latest_picture_while_the_observer_is_busy(self):
         import tempfile
