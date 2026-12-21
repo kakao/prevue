@@ -296,6 +296,11 @@ class ProgressTest(unittest.TestCase):
             screen.read_text.return_value = E.with_preview(source, 24)
             self.assertFalse(E.scope(source)["applied"])
 
+    def test_main_final_picture_not_seen_before_the_late_turn_is_mixed(self):
+        shown, shas = [{"url": "/O-0.png?t=1", "at": 5000}], {"/O-0.png?t=1": "a"}
+        self.assertFalse(E.mixed(shown, shas, [{"url": "/O-0.png?t=1", "sha": "a"}], 1000))
+        self.assertTrue(E.mixed(shown, shas, [{"url": "/O-0.png?t=2", "sha": "b"}], 1000))
+
     def test_only_lines_starting_with_the_marker_are_reports(self):
         self.assertEqual(E.reports_in("이상 없음"), [])
         self.assertEqual(E.reports_in("문제: 가격이 없다\n취향: 색이 진하다\n 문제: 버튼이 잘렸다"), ["문제: 가격이 없다", "문제: 버튼이 잘렸다"])

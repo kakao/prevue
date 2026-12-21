@@ -978,6 +978,10 @@ def build_cases(kinds, number, conditions):
             yield kind, condition
 
 
+def mixed(shown, shas, cards, since):
+    return not all(shown_at(shown, shas, c, since) for c in cards if c["sha"])
+
+
 def conditions_of(args):
     if getattr(args, "kill_observer", False):
         return "D"
@@ -1197,6 +1201,8 @@ def build_turn(watch, args, record, number, kind, condition=""):
         if late:
             cutoff = min([f["received"] for f in late if f["received"]] or [now_ms()])
             main_seen = {k: [x for x in v if x["at"] < cutoff] if k in ("shown", "saves", "log") else v for k, v in main_seen.items()}
+            if mixed(main_seen["shown"], watch.shas, cards, start):
+                turn["error"] = "사후 수정이 섞임"
             mark = next(i for i, (_, e) in enumerate(agent.events) if e is results[-1][1]) + 1
             more = agent.until_result(mark, args.timeout)
             turn["postFix"] = fixed(watch, args, agent, relay, cutoff, more, " ".join(f["text"] for f in late), late=True)
