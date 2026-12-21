@@ -13,6 +13,7 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
   const S = createState(root, hooks);
   const dock = installDock(S);
   const onOutside = (e: PointerEvent) => outside(S, e);
+  const finishable = () => !!S.target && !S.draft && !S.queued && !S.rig.on && !S.spin.on;
   return {
     dock,
     setOriginal(w,h,img,known) {
@@ -61,9 +62,10 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     relayout: (force?: boolean) => relayout(S, force),
     moving: () => !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft,
     drafting: () => !!S.draft,
+    finishable,
     finish() {
-      if (!S.target || S.draft || S.queued) return false;
-      snapTo(S, S.target.sel);
+      if (!finishable()) return false;
+      snapTo(S, S.target!.sel);
       S.clock.t = performance.now(); tick(S);
       return true;
     },

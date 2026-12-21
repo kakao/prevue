@@ -79,7 +79,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   });
   function hide(moving: boolean) {
     stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
-    stage.classList.toggle('resize-pressable', moving && shown && !preparing && !due.length);
+    stage.classList.toggle('resize-pressable', moving && shown && !preparing && !due.length && scene.finishable());
   }
   insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
   new ResizeObserver(() => { if (active) pin(); }).observe(shot);
