@@ -315,6 +315,9 @@ class ProgressTest(unittest.TestCase):
         first = got["items"][0]
         self.assertEqual((first["shown"], first["observed"], first["reported"], first["received"], first["fixed"]), (3800, 4000, 5000, 6000, 14000))
         self.assertEqual((got["notices"], got["skipped"], got["middle"], got["after"], got["late"]), (2, 2, 1, 1, 1))
+        later = dict(turn, postFix={"request": 30000, "finished": 40000, "saves": [{"at": 32000}], "shown": [{"url": "/O-0.png?t=9", "at": 33000}],
+                                    "shas": {"/O-0.png?t=9": "c"}})
+        self.assertEqual(E.observed(later, {"reports": {"1-order-D#0": {"verdict": "맞음", "fixedBy": "c"}}})["items"][0]["fixed"], 14000)
         self.assertEqual((got["writeAttempts"], got["writes"]), (1, 0))
         self.assertIsNone(E.observed(build_turn()))
         turn["observer"]["post"] = None
@@ -347,6 +350,15 @@ class ProgressTest(unittest.TestCase):
         relay.settle() and relay.notice()
         self.assertEqual([[c["sha"] for c in n["cards"]] for n in relay.notices], [["a"], ["c"]])
         self.assertEqual(relay.notices[1]["skipped"], 1)
+        watch.shown.append({"url": "/P-0.png?t=1", "at": 2700})
+        watch.shas["/P-0.png?t=1"] = "a"
+        observer.events.append((2650, {"type": "result", "result": "이상 없음"}))
+        relay.settle()
+        relay.asking = (len(observer.events), 1)
+        watch.shown.append({"url": "/O-0.png?t=9", "at": 2800})
+        watch.shas["/O-0.png?t=9"] = "b"
+        relay.collect()
+        self.assertEqual((sorted(relay.pending), relay.skipped), (["/O-0.png", "/P-0.png"], 0))
         main.send.assert_called_once_with("관찰자 보고: 문제: 가격이 없다")
         relay.working = False
         observer.events.append((2700, {"type": "result", "result": "문제: 버튼"}))

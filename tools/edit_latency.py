@@ -989,8 +989,6 @@ def reports_in(text):
 
 
 class Sampler:
-    """서버와 두 에이전트 프로세스 묶음의 RSS 최댓값(MB)을 0.5초마다 잰다."""
-
     def __init__(self, port, groups):
         self.port, self.groups, self.alive = port, groups, True
         self.peak = {"server": 0, **{name: 0 for name in groups}, "total": 0}
@@ -1026,8 +1024,6 @@ class Sampler:
 
 
 class Relay:
-    """새 화면을 관찰자에게 넘기고, 관찰자의 문제 보고를 작업 중인 메인에게 넘긴다. 쌓인 화면은 최신 장만 넘긴다."""
-
     def __init__(self, watch, observer, main, start, start_shown, images, kill=False):
         self.watch, self.observer, self.main, self.start = watch, observer, main, start
         self.start_shown, self.images, self.kill = start_shown, images, kill
@@ -1052,7 +1048,7 @@ class Relay:
         for change in [c for c in found if c["fromSave"] is not None][self.handled:]:
             if not self.picture(change["sha"]):
                 return
-            if self.pending:
+            if change["card"] in self.pending:
                 self.skipped += 1
             self.pending[change["card"]] = change
             self.handled += 1
@@ -1140,9 +1136,8 @@ def observer_prompt(kind):
 
 def start_observer(args, record, number, label, folder):
     trace = record.path.with_suffix("") / f"{number}-{label}-observer.jsonl"
-    agent = Agent(args.observer_model, trace, child_env(), cwd=folder, options=[], allowed=OBSERVER_TOOLS, mode="default",
-                  extra=["--effort", args.observer_effort, "--append-system-prompt", (ASSETS / "observer.md").read_text()])
-    return agent
+    return Agent(args.observer_model, trace, child_env(), cwd=folder, options=[], allowed=OBSERVER_TOOLS, mode="default",
+                 extra=["--effort", args.observer_effort, "--append-system-prompt", (ASSETS / "observer.md").read_text()])
 
 
 def build_turn(watch, args, record, number, kind, condition=""):
@@ -1244,7 +1239,6 @@ def build_turn(watch, args, record, number, kind, condition=""):
 
 
 def fixed(watch, args, agent, relay, asked, events, message, late=False):
-    """관찰자의 작업 후 지적으로 열린 메인의 차례 하나. 끝난 화면은 관찰자가 다시 보되 더 넘기지 않는다."""
     results = [(at, e) for at, e in events if e.get("type") == "result"]
     saved = sorted({s["path"] for s in watch.since(asked)["saves"]})
     if saved:
@@ -1333,14 +1327,14 @@ def paired_turns(turns):
 
 
 def observed(turn, labels=None):
-    """관찰자 보고마다 표시 · 관찰 시작 · 보고 · 메인 수신 · 수정 반영 시각과 갈래를 낸다."""
     seen = turn.get("observer")
     if not seen:
         return None
     start, finished = turn["request"], turn.get("finished")
     verdicts = (labels or {}).get("reports", {})
     fixes = {c["sha"]: c["at"] for c in changes(turn)}
-    fixes.update({c["sha"]: c["at"] for c in changes(dict(turn["postFix"], startShown={}))} if turn.get("postFix") else {})
+    for c in changes(dict(turn["postFix"], startShown={})) if turn.get("postFix") else []:
+        fixes.setdefault(c["sha"], c["at"])
     items = []
     for index, reply in enumerate(seen["replies"]):
         notice = seen["notices"][reply["notice"]] if reply.get("notice") is not None else None
