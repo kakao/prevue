@@ -4,7 +4,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
@@ -94,7 +93,7 @@ class Status @Inject internal constructor(
 
     fun observe(): Flow<WorkspaceEvent> = ws.events
 
-    fun observeChanges(): Flow<Unit> = ws.state.drop(1).map { }
+    fun observeChanges(): Flow<Unit> = ws.state.map { }
 
     fun listPreviews(file: SourceId): List<PreviewSpec> = previews.inFile(file)
 

@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.runningFold
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
@@ -55,7 +54,7 @@ internal class BrowserPresenter(
     private val side = MutableStateFlow(ViewerSide(stillStamp = clock.nowMs()))
     private var version = 0L
 
-    private val statuses = status.observeChanges().onStart { emit(Unit) }.map { status.read() }
+    private val statuses = status.observeChanges().map { status.read() }
     private val liveSizes = live.screen.map { it?.image?.let { img -> img.width to img.height } }.distinctUntilChanged()
 
     private class Frame(val state: BrowserState, val now: StatusView)
