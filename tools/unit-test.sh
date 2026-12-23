@@ -8,12 +8,15 @@
 #
 # 종료 코드: 0 통과 · 1 실패
 set -u
+SELF="$0"
 cd "$(dirname "$0")/.."
 
 INPUTS="src/server src/contract plugin/devices src/launcher src/clients/cli src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0
+
+python3 tools/lint/node_version.py sh "$SELF" "$@" || exit 1
 
 if [ ! -x src/clients/viewer/node_modules/.bin/vite ]; then
   echo "실패  뷰어 굽기 — src/clients/viewer 에 vite 가 없다: npm ci --prefix src/clients/viewer"
