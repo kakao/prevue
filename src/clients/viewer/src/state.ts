@@ -41,7 +41,7 @@ export type Focus = Omit<NonNullable<ContractState['focus']>, 'size' | 'postures
   deviceInsets?: DeviceInsets | null;
   postures: Array<{ size: Size | (DpSize & { kind: 'original'; key: string }); imageUrl: string }>;
 };
-export type ViewerState = Omit<ContractState, 'screen' | 'header' | 'board' | 'focus' | 'stale' | 'boardNote' | 'who' | 'error' | 'settle' | 'vacant' | 'timing' | 'tabs'> & {
+export type ViewerState = Omit<ContractState, 'boot' | 'screen' | 'header' | 'board' | 'focus' | 'stale' | 'boardNote' | 'who' | 'error' | 'settle' | 'vacant' | 'timing' | 'tabs'> & {
   boot?: string;
   screen: 'empty' | 'board' | 'focus' | 'vacant';
   header: Omit<ContractState['header'], 'branch' | 'sourceSet'> & { branch: string | null; sourceSet: string | null };

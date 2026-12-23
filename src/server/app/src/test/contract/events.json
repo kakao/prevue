@@ -68,7 +68,16 @@
           "repoRoot": "string",
           "|": "string"
         },
-        "error": "string",
+        "error": {
+          "a": {
+            "kind": {
+              "t": "string"
+            },
+            "message": "string"
+          },
+          "t": "string",
+          "|": "string"
+        },
         "focus": {
           "deviceInsets": {
             "basisPosture": "string",
@@ -320,13 +329,9 @@
         "screen": "string",
         "selection": {
           "at": "string",
-          "bounds": {
-            "h": "string",
-            "w": "string",
-            "x": "string",
-            "y": "string",
-            "|": "string"
-          },
+          "bounds": [
+            "string"
+          ],
           "by": "string",
           "chain": [
             "string"
@@ -510,7 +515,16 @@
           "repoRoot": "string",
           "|": "null"
         },
-        "error": "null",
+        "error": {
+          "a": {
+            "kind": {
+              "t": "string"
+            },
+            "message": "string"
+          },
+          "t": "string",
+          "|": "null"
+        },
         "focus": {
           "deviceInsets": {
             "basisPosture": "string",
@@ -762,13 +776,9 @@
         "screen": "string",
         "selection": {
           "at": "string",
-          "bounds": {
-            "h": "number",
-            "w": "number",
-            "x": "number",
-            "y": "number",
-            "|": "null"
-          },
+          "bounds": [
+            "number"
+          ],
           "by": "string",
           "chain": [
             "empty|string"

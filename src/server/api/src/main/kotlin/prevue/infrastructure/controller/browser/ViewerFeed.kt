@@ -76,7 +76,9 @@ internal class ViewerFeed(
         relay.scope.launch(dispatchers.io + CoroutineName("prevue-sse-out"), CoroutineStart.ATOMIC) { pump(v) }
     }
 
-    private fun stateLine(st: BrowserState) = line(mapOf("type" to "state", "state" to st.toJson() + ("boot" to boot)))
+    fun stateJson(st: BrowserState): Map<String, Any?> = st.toJson() + ("boot" to boot)
+
+    private fun stateLine(st: BrowserState) = line(mapOf("type" to "state", "state" to stateJson(st)))
 
     private fun line(ev: Map<String, Any?>) = ("data: " + Json.str(ev) + "\n\n").toByteArray(UTF_8)
 

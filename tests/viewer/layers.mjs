@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause, tokenValue } from './browser.mjs';
+import { previewFilesReply } from './preview-files-contract.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const REPO = '/repo';
@@ -22,10 +23,10 @@ const tree = { composeViewInfo: [node('PearlScreen', 'Cards.kt', 5, [0, 0, 480, 
   node('DrinkCard', 'DrinkCard.kt', 31, [24, 260, 240, 400]),
 ], [{ name: 'fillMaxSize', sizes: ['width', 'height'] }])] };
 const projectFiles = { 'Cards.kt': [FILE], 'DrinkCard.kt': [CARD, `${REPO}/feature/pearl/src/main/kotlin/demo/pearl/DrinkCard.kt`] };
-const previewFiles = { ready: true, files: [
-  { path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app', mtime: 0, functions: ['Card0', 'Card1'], previews: [{ fn: 'Card0', calls: ['Text'] }, { fn: 'Card1', calls: ['Text'] }] },
-  { path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':app', mtime: 0, functions: ['BadgePreview'], previews: [{ fn: 'BadgePreview', calls: ['Label'] }] },
-], composables: [{ name: 'PearlScreen', path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app' }, { name: 'Label', path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':lib' }] };
+const previewFiles = previewFilesReply('layers', { ready: true, files: [
+  { path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app', mtime: 0, functions: ['Card0', 'Card1'], previews: [{ fn: 'Card0', calls: ['Text'] }, { fn: 'Card1', calls: ['Text'] }], shots: null },
+  { path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':app', mtime: 0, functions: ['BadgePreview'], previews: [{ fn: 'BadgePreview', calls: ['Label'] }], shots: null },
+], composables: [{ name: 'PearlScreen', path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app' }, { name: 'Label', path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':lib' }] });
 
 const streams = new Set();
 const push = patch => {

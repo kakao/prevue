@@ -4,11 +4,16 @@ import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause } from './browser.mjs';
+import { previewFilesExample, previewFilesReply } from './preview-files-contract.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const state = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 state.selection = null;
-const files = [{ path: state.board.file, rel: 'app/Cards.kt', module: ':app:impl', mtime: 1, functions: [] }];
+const previewFiles = previewFilesReply('quickopen', {
+  ...previewFilesExample,
+  files: previewFilesExample.files.filter(file => file.path === state.board.file).map(file => ({ ...file, module: ':app:impl', shots: null })),
+});
+assert.equal(previewFiles.files.length, 1, '픽스처가 틀렸다 — 보드의 파일이 프리뷰 파일 목록 예제에 없다');
 const streams = new Set();
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -20,7 +25,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(404).end(JSON.stringify({ ok: false }));
   } else if (path === '/preview-files.json' || path === '/project-files.json') {
     response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify(path === '/preview-files.json' ? { ready: true, files } : { files: {} }));
+    response.end(JSON.stringify(path === '/preview-files.json' ? previewFiles : { files: {} }));
   } else {
     const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
     if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }

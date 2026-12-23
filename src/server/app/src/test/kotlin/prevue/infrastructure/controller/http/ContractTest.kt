@@ -103,12 +103,12 @@ class ContractTest {
         check("status.settled", get("/status"))
         check("board.settled", get("/board"))
         check("selection.none", get("/selection"))
-        check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to mapOf("x" to 0, "y" to 0, "w" to 10, "h" to 10))))
+        check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10))))
         check("selection", get("/selection"))
 
         check("viewer.state.board", get("/viewer/state"))
-        check("viewer.point", post("/viewer/point", mapOf("fileName" to "Cards.kt", "line" to 3, "node" to "Text", "chain" to listOf("Box", "Layout", "Text"), "userChain" to listOf("Box", "Text"), "previewId" to "Card1")))
-        check("viewer.point.ambiguous", post("/viewer/point", mapOf("fileName" to "Dup.kt", "line" to 1, "previewId" to "Card0")))
+        check("viewer.point", post("/viewer/point", mapOf("fileName" to "Cards.kt", "line" to 3, "node" to "Text", "chain" to listOf("Box", "Layout", "Text"), "userChain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10), "previewId" to "Card1")))
+        check("viewer.point.ambiguous", post("/viewer/point", mapOf("fileName" to "Dup.kt", "line" to 1, "bounds" to listOf(0, 0, 10, 10), "previewId" to "Card0")))
         check("viewer.state.choice", get("/viewer/state"))
         val pick = ((runBlocking { viewer.current() }.choice ?: error("후보 고르기가 안 섰다")).candidates.first())
         check("viewer.choose", post("/viewer/choose", mapOf("path" to pick)))
@@ -151,12 +151,18 @@ class ContractTest {
         post("/focus", mapOf("index" to 0, "on" to true))
         post("/reload", mapOf("files" to listOf(f)))
         check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        fx.compiler.ok = false
+        post("/reload", mapOf("files" to listOf(f)))
+        misses += checkState("error") { it["screen"] == "focus" && it["error"] != null }
+        fx.compiler.ok = true
+        post("/reload", mapOf("files" to listOf(f)))
         post("/focus", mapOf("index" to 0, "off" to true))
         ws.awaitBoardFilled()
 
         fx.compiler.ok = false
         check("reload.compile-failure", post("/reload", mapOf("files" to listOf(f))))
         check("wait.compile-failure", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        misses += checkState("stale") { it["screen"] == "board" && it["busy"] == false && (it["stale"] as List<*>).isNotEmpty() }
         fx.compiler.ok = true
         post("/reload", mapOf("files" to listOf(f))); ws.awaitBoardFilled()
 
@@ -173,6 +179,7 @@ class ContractTest {
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
         check("show.tab", post("/show", mapOf("target" to other.path, "by" to "cli", "timeout" to 0.05)))
+        misses += checkState("busy") { it["busy"] == true && it["buildPending"] == false }
         fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()
         check("status.tabs", get("/status"))
@@ -232,6 +239,15 @@ class ContractTest {
     private fun awaitIndex(): Pair<Int, Any?> {
         eventually { (get("/project-files.json").second as Map<*, *>).isNotEmpty() }
         return get("/project-files.json")
+    }
+
+    private fun checkState(name: String, ready: (Map<*, *>) -> Boolean): List<String> {
+        var state = get("/viewer/state")
+        awaitUntil("뷰어 상태 $name") {
+            state = get("/viewer/state")
+            ready(state.second as Map<*, *>)
+        }
+        return compare("viewer.state.$name", state.first, state.second)
     }
 
     private fun compare(name: String, code: Int, body: Any?): List<String> {
@@ -325,10 +341,15 @@ class ContractTest {
 
     private fun normalize(v: Any?): Any? = when (v) {
         is String -> v.replace(fx.root.path, "<repo>").replace(fx.root.parent, "<tmp>").replace(fx.root.name, "<repo-name>").replace(Regex("""\?t=\d+"""), "?t=<t>").replace(Regex("""/gallery/shot/[0-9a-f]{16}-"""), "/gallery/shot/<key>-")
+            .replace(Regex("""[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"""), "<boot>")
             .replace(Regex("""\d{4}-\d\d-\d\dT[\d:.]+Z"""), "<at>").replace("127.0.0.1:$port", "127.0.0.1:<port>")
             .replace(Regex("""\b\d\d:\d\d:\d\d\b"""), "<hh:mm:ss>").replace(Regex("""\b\d+(ms|(\.\d+)?s)\b"""), "<took>")
         is Map<*, *> -> v.entries.associate { (k, x) ->
-            normalize(k).toString() to if (x is Number && x.toLong() >= 0 && k in VOLATILE) 0 else normalize(x)
+            normalize(k).toString() to when {
+                k == "bounds" && x is List<*> -> x.map { normalize(it) }
+                x is Number && x.toLong() >= 0 && k in VOLATILE -> 0
+                else -> normalize(x)
+            }
         }
         is List<*> -> v.take(3).map { normalize(it) }
         is Number -> if (v == port.toLong()) "<port>" else v

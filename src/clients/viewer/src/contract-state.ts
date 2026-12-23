@@ -9,22 +9,22 @@ export type ContractState = {
 "args": string;
 "dpGuess": boolean;
 "failure": null;
-"heightDp": number;
-"imageUrl": string;
+"heightDp": null | number;
+"imageUrl": null | string;
 "index": number;
 "isFocus": boolean;
 "label": string;
-"ok": boolean;
+"ok": boolean | null;
 "previewId": string;
 "rendered": boolean;
-"specs": Array<{
+"specs": Array<unknown | {
 "kind": string;
 "text": string;
 }>;
 "stale": boolean;
 "title": string;
-"treeUrl": string;
-"widthDp": number;
+"treeUrl": null | string;
+"widthDp": null | number;
 }>;
 "failed": number;
 "name": string;
@@ -32,11 +32,18 @@ export type ContractState = {
 };
 "boardNote": {
 "a": {
-"file": string;
-"n": number;
+"drawn"?: number;
+"file"?: string;
+"kind"?: {
+"t": string;
+};
+"message"?: string;
+"n"?: number;
+"total"?: number;
 };
 "t": string;
 };
+"boot": string;
 "buildPending": boolean;
 "busy": boolean;
 "choice": null | {
@@ -45,7 +52,15 @@ export type ContractState = {
 "line": number;
 "repoRoot": string;
 };
-"error": null;
+"error": null | {
+"a": {
+"kind": {
+"t": string;
+};
+"message": string;
+};
+"t": string;
+};
 "focus": null | {
 "deviceInsets": null | {
 "basisPosture": string;
@@ -287,12 +302,7 @@ export type ContractState = {
 "screen": string;
 "selection": {
 "at": string;
-"bounds": null | {
-"h": number;
-"w": number;
-"x": number;
-"y": number;
-};
+"bounds": Array<number>;
 "by": string;
 "chain": Array<string>;
 "file": string;
@@ -320,7 +330,19 @@ export type ContractState = {
 };
 "t": string;
 };
-"stale": Array<unknown>;
+"stale": Array<{
+"head": {
+"a": {
+"what": {
+"t": string;
+};
+};
+"t": string;
+};
+"why": Array<string | {
+"t": string;
+}>;
+}>;
 "tabs": Array<{
 "active": boolean;
 "dim": string;

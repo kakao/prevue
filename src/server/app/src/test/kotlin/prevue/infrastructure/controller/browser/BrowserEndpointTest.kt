@@ -258,6 +258,15 @@ class BrowserEndpointTest {
         } finally { feed.close(); scope.cancel() }
     }
 
+    @Test fun `viewer state 와 SSE 상태는 같은 서버 실행 id 를 싣는다`() {
+        val sse = open("/events")
+        val line = sse.inputStream.bufferedReader(UTF_8).use { it.readLine() }
+        val pushed = (Json.parse(line.removePrefix("data: ")) as Map<*, *>)["state"] as Map<*, *>
+        val read = request("GET", "/viewer/state", null).second as Map<*, *>
+        assertTrue((read["boot"] as String).isNotEmpty())
+        assertEquals(pushed["boot"], read["boot"])
+    }
+
     @Test fun `attach 와 pushState 가 겹쳐도 연결이 마지막에 받는 상태는 최신이다`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val pool = Executors.newFixedThreadPool(2)
