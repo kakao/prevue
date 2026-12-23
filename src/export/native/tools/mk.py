@@ -1,4 +1,4 @@
-import fnmatch
+import hashlib
 import glob
 import os
 import re
@@ -118,11 +118,8 @@ def plan(name):
     inc += [os.path.join(ROOT, x) for x in (p.get("include_dirs") or [])]
     seen = {name}
     tail = OV.global_includes()
-    missing = []
     for k in DEP_KEYS:
         for dep in p.get(k) or []:
-            if dep not in MODS:
-                missing.append(dep)
             inc += exported_includes(dep, seen)
     uniq = []
     for i in inc + tail:
@@ -136,8 +133,7 @@ def plan(name):
     cflags = base + [f for f in split(p.get("cflags") or []) if not f.startswith("-W")] + OV.cflags(name)
     cpp = cflags + ["-std=" + (p.get("cpp_std") or "gnu++23")] + [f for f in split(p.get("cppflags") or []) if not f.startswith("-W")]
     c = cflags + ["-std=" + (p.get("c_std") or "gnu17")] + [f for f in split(p.get("conlyflags") or []) if not f.startswith("-W")]
-    return {"srcs": expand_srcs(name, p), "inc": uniq, "quote": [d], "cpp": cpp, "c": c, "missing": missing,
-            "deps": {k: p.get(k) or [] for k in DEP_KEYS}}
+    return {"srcs": expand_srcs(name, p), "inc": uniq, "quote": [d], "cpp": cpp, "c": c}
 
 
 def include_flags(pl):
@@ -152,44 +148,51 @@ def include_flags(pl):
     return [f"-iquote{i}" for i in ovl(pl["quote"])] + [f"-I{i}" for i in ovl(pl["inc"])] + [f"-idirafter{i}" for i in pl["quote"]]
 
 
-def fresh(obj, dep, extra):
-    if not (os.path.exists(obj) and os.path.exists(dep)):
+def headers(dep):
+    return open(dep).read().replace("\\\n", " ").split(":", 1)[1].split()
+
+
+def fresh(obj, dep, stamp, key):
+    if not (os.path.exists(obj) and os.path.exists(dep) and os.path.exists(stamp)) or open(stamp).read() != key:
         return False
     built = os.path.getmtime(obj)
-    if any(os.path.getmtime(f) > built for f in extra):
-        return False
-    text = open(dep).read().replace("\\\n", " ")
-    return all(os.path.exists(f) and os.path.getmtime(f) <= built for f in text.split(":", 1)[1].split())
+    return all(os.path.exists(f) and os.path.getmtime(f) <= built for f in headers(dep))
 
 
 def build(name):
     pl = plan(name)
     objects = os.path.join(OUT, "obj", name)
     includes = include_flags(pl)
+    environment = layout.environment()
+    toolchain = (layout.TOOLCHAIN / ".sha256").read_text()
 
     def one(source):
         rel = os.path.relpath(source, ROOT)
         obj = os.path.join(objects, rel + ".o")
-        dep = obj + ".d"
+        dep, stamp = obj + ".d", obj + ".key"
         patched = os.path.join(OVERLAY, rel)
-        real, extra, newer = source, [], []
-        if os.path.exists(patched):
-            real, extra, newer = patched, [f"-iquote{os.path.dirname(source)}"], [patched]
-        if fresh(obj, dep, newer):
-            return obj, ""
-        os.makedirs(os.path.dirname(obj), exist_ok=True)
+        real, extra = (patched, [f"-iquote{os.path.dirname(source)}"]) if os.path.exists(patched) else (source, [])
         is_c = source.endswith(".c")
-        done = subprocess.run([os.path.join(EMSCRIPTEN, "emcc" if is_c else "em++"), "-c", real, "-o", obj, "-MMD", "-MF", dep]
-                              + pl["c" if is_c else "cpp"] + extra + includes, capture_output=True, text=True)
-        return obj, f"{rel}\n{done.stderr}" if done.returncode else ""
+        command = ([os.path.join(EMSCRIPTEN, "emcc" if is_c else "em++"), "-c", real, "-o", obj, "-MD", "-MF", dep]
+                   + pl["c" if is_c else "cpp"] + extra + includes)
+        key = hashlib.sha256("\0".join([toolchain, *command]).encode()).hexdigest()
+        if not fresh(obj, dep, stamp, key):
+            os.makedirs(os.path.dirname(obj), exist_ok=True)
+            done = subprocess.run(command, capture_output=True, text=True, env=environment)
+            if done.returncode:
+                return obj, [], f"{rel}\n{done.stderr}"
+            with open(stamp, "w") as out:
+                out.write(key)
+        return obj, headers(dep), ""
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = list(pool.map(one, pl["srcs"]))
-    failed = [error for _, error in results if error]
+    failed = [error for *_, error in results if error]
     if failed:
         sys.exit(f"{name}: {len(failed)} sources failed\n" + "\n".join(error[:2000] for error in failed[:8]))
     library = layout.LIB / f"{name}.a"
     library.parent.mkdir(parents=True, exist_ok=True)
     library.unlink(missing_ok=True)
-    subprocess.run([os.path.join(EMSCRIPTEN, "emar"), "rcs", str(library)] + [obj for obj, _ in results], check=True)
+    subprocess.run([os.path.join(EMSCRIPTEN, "emar"), "rcs", str(library)] + [obj for obj, *_ in results], check=True, env=environment)
     print(f"{name}: {len(results)} sources", flush=True)
+    return {os.path.normpath(used) for _, found, _ in results for used in found}

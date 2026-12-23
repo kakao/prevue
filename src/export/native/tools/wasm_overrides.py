@@ -69,7 +69,8 @@ def global_includes():
             f"{AOSP}/libnativehelper/include_jni", f"{AOSP}/libnativehelper/include_platform", f"{AOSP}/libnativehelper/header_only_include",
             f"{AOSP}/external/googletest/googletest/include",
             f"{AOSP}/libnativehelper/include_platform_header_only", f"{AOSP}/hardware/libhardware/include",
-            f"{AOSP}/external/perfetto/include", f"{AOSP}/frameworks/av/media/ndk/include", f"{NATIVE}/gen"]
+            f"{AOSP}/external/perfetto/include", f"{AOSP}/frameworks/av/media/ndk/include", f"{NATIVE}/gen",
+            f"{AOSP}/bionic/libc/kernel/uapi"]
 
 
 _ADD = {

@@ -1,5 +1,5 @@
+bionic	platform/bionic	1e1721d77f0129d8c097bc7a745c65cece499ae1	/libc/kernel/uapi/linux/input.h /libc/kernel/uapi/linux/input-event-codes.h /libc/NOTICE
 external/expat	platform/external/expat	b08df6e614d20c06388692845ea0fc9769205413	
-external/flatbuffers	platform/external/flatbuffers	fb753d618204a28a00d36aa675f575e21b007e8a	
 external/fmtlib	platform/external/fmtlib	5dee8ff258e6e40937ac6d2d09be79c55472fe66	
 external/freetype	platform/external/freetype	eab0fdd4d94af9395876c8bc0f9e539ff865c4a3	
 external/googletest	platform/external/googletest	d4f8dfa84e60fc2e430fb5ab94e0f005f7732f44	
@@ -10,7 +10,6 @@ external/libpng	platform/external/libpng	4006a0701d9d1e0026a913960b5f2d3900fc595
 external/libultrahdr	platform/external/libultrahdr	353e889b40a89cb3bca48bb1f7769c387a7f1c8b	
 external/perfetto	platform/external/perfetto	9f9ef477f2ab289a2ac8dfb69dc9d10014c258c7	include/perfetto/public
 external/skia	platform/external/skia	20843427db25ca69aac5f8b1e72c99e16194c500	
-external/tinyxml2	platform/external/tinyxml2	b36bcc562b3388f9df6aa70a85f9ef8b183f90ab	
 external/vulkan-headers	platform/external/vulkan-headers	c855fcd7da025617a7b9380723758b867f5a629b	
 external/webp	platform/external/webp	d60331d3c9932352f853dfbf3a49e5d4af44e408	
 external/wuffs-mirror-release-c	platform/external/wuffs-mirror-release-c	11c7df296d76dc00991111c1aebd9dfb48b8812e	

@@ -6,20 +6,15 @@
 #include <cstring>
 #include <emscripten.h>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <SkBitmap.h>
-#include <SkCanvas.h>
 #include <SkColorSpace.h>
-#include <SkPaint.h>
-#include <SkStream.h>
-#include <include/encode/SkPngEncoder.h>
 #include <android/graphics/jni_runtime.h>
 #include <android-base/logging.h>
 #include <android/log.h>
 #include <log/log.h>
-#include "Path.h"
 #include "Properties.h"
 #include <android-base/properties.h>
 #include <android-base/strings.h>
@@ -36,7 +31,7 @@ static JavaVM gate_vm;
 static JNIInvokeInterface vm_table{};
 static std::unordered_map<std::string, void*> methods;
 static std::unordered_map<std::string, std::unique_ptr<std::string>> metadata;
-static std::vector<std::string> classNames, fieldKeys, methodKeys;
+static std::set<std::string> classNames, fieldKeys, methodKeys;
 
 static std::string* intern(const std::string& value) {
     auto& slot = metadata[value];
@@ -146,7 +141,7 @@ static const std::string& classOf(jclass cls) {
 static jfieldID fieldId(jclass cls, const char* field, const char* sig, bool isStatic) {
     std::string key = classOf(cls) + "." + field + ":" + sig;
     std::string* token = intern(key);
-    fieldKeys.push_back((isStatic ? "static\t" : "instance\t") + key);
+    fieldKeys.insert((isStatic ? "static\t" : "instance\t") + key);
     return reinterpret_cast<jfieldID>(token);
 }
 
@@ -179,7 +174,6 @@ static void giveBack(jarray, void* data, jint mode) {
 
 
 EM_JS(void, js_call_begin, (const char* key), {
-    if (globalThis.jni.traceCalls) console.error('[jni] ' + UTF8ToString(key));
     globalThis.jni.callbacks.callBegin();
 });
 EM_JS(void, js_call_arg_number, (double value), { globalThis.jni.callbacks.callArgNumber(value); });
@@ -398,7 +392,7 @@ int gate_init() {
     if (!methods.empty()) return methods.size();
     table.GetVersion = [](JNIEnv*) -> jint { return JNI_VERSION_1_6; };
     table.FindClass = [](JNIEnv*, const char* className) -> jclass {
-        classNames.push_back(className);
+        classNames.insert(className);
         return gate_class(className);
     };
     table.GetObjectClass = [](JNIEnv*, jobject ref) -> jclass {
@@ -409,7 +403,7 @@ int gate_init() {
     };
     table.IsInstanceOf = [](JNIEnv*, jobject ref, jclass cls) -> jboolean {
         if (!ref) return JNI_TRUE;
-        classNames.push_back(classOf(cls));
+        classNames.insert(classOf(cls));
         return js_is_instance(handle(ref), classOf(cls).c_str()) ? JNI_TRUE : JNI_FALSE;
     };
     table.IsSameObject = [](JNIEnv*, jobject a, jobject b) -> jboolean {
@@ -428,12 +422,12 @@ int gate_init() {
     table.GetStaticFieldID = [](JNIEnv*, jclass cls, const char* field, const char* sig) { return fieldId(cls, field, sig, true); };
     table.GetMethodID = [](JNIEnv*, jclass cls, const char* method, const char* sig) -> jmethodID {
         std::string key = classOf(cls) + "." + method + sig;
-        methodKeys.push_back("instance\t" + key);
+        methodKeys.insert("instance\t" + key);
         return reinterpret_cast<jmethodID>(intern(key));
     };
     table.GetStaticMethodID = [](JNIEnv*, jclass cls, const char* method, const char* sig) -> jmethodID {
         std::string key = classOf(cls) + "." + method + sig;
-        methodKeys.push_back("static\t" + key);
+        methodKeys.insert("static\t" + key);
         return reinterpret_cast<jmethodID>(intern(key));
     };
     installCalls();
@@ -663,19 +657,5 @@ int gate_color_space_matches(jlong ptr, int named) {
     for (int i = 0; i < 7; i++) if (std::fabs(got[i] - want[i]) > 1e-3f) return 0;
     for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) if (std::fabs(xyz.vals[r][c] - wantXyz.vals[r][c]) > 1e-3f) return 0;
     return 1;
-}
-
-void gate_render(jlong path) {
-    SkBitmap bitmap;
-    bitmap.allocPixels(SkImageInfo::MakeN32Premul(256, 256));
-    SkCanvas canvas(bitmap);
-    canvas.clear(0xfff3f1f8);
-    SkPaint paint;
-    paint.setAntiAlias(true);
-    paint.setColor(0xff1e88e5);
-    canvas.drawPath(*android::AsSkPath(path), paint);
-    SkFILEWStream output("/frame.png");
-    if (!SkPngEncoder::Encode(&output, bitmap.pixmap(), {})) abort();
-    output.flush();
 }
 }

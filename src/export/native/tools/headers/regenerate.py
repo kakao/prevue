@@ -46,7 +46,7 @@ def main():
     for name in ENUMS:
         python("aidl_stub.py", next((PLATFORM / "libs").rglob(f"android/os/{name}.aidl")), NATIVE / "gen")
     python("sysprop_stub.py", next((BASE / "libs/hwui").rglob("HWUIProperties.sysprop")), NATIVE / "gen/HWUIProperties.sysprop.h")
-    linux = NATIVE / "compat/linux"
+    linux = AOSP / "bionic/libc/kernel/uapi/linux"
     python("input_labels.py", linux / "input-event-codes.h", linux / "input.h", NATIVE / "gen/input.h-labels.h")
 
 
