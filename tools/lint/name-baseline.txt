@@ -76,7 +76,7 @@ src/server/core/src/main/kotlin/prevue/application/domain/model/ViewNode.kt  nam
 src/server/core/src/main/kotlin/prevue/application/domain/model/WorkspaceState.kt  name/meaningless  7
 src/server/core/src/main/kotlin/prevue/application/domain/rule/Aiming.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/domain/rule/CompileOrder.kt  name/meaningless  2
-src/server/core/src/main/kotlin/prevue/application/domain/rule/DeviceChrome.kt  name/meaningless  15
+src/server/core/src/main/kotlin/prevue/application/domain/rule/DeviceChrome.kt  name/meaningless  14
 src/server/core/src/main/kotlin/prevue/application/domain/rule/FreshnessPolicy.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/domain/rule/KotlinLiterals.kt  name/meaningless  19
 src/server/core/src/main/kotlin/prevue/application/domain/rule/LiteralPolicy.kt  name/meaningless  9

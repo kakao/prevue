@@ -16,18 +16,18 @@ import prevue.application.domain.model.IconSet
 import prevue.application.domain.model.InkBand
 import prevue.application.domain.model.IosStatusLayout
 import prevue.application.domain.model.BarLook
+import prevue.application.domain.model.PlacedStatus
 import prevue.application.domain.model.ScreenSize
 
 object DeviceChrome {
-    private const val DUO_ID = "duo"
-    private const val DUO_BAND = 64.0
+    private const val SIDE_BAND = 64.0
 
     fun of(device: ScreenSize.Device): ChromeLayout {
         val cutouts = ChromeCamera.cutouts(device)
         val bars = barsOf(device, cutouts)
         val marks = buildList {
             if (bars.statusDp > 0 || bars.side != null) addAll(statusMarks(device, bars))
-            if (!bars.duo && bars.navDp > 0) add(handle(bars))
+            if (!bars.placed && bars.navDp > 0) add(handle(bars))
         }
         val regions = buildMap {
             if (marks.any { it.band == InkBand.STATUS }) put(InkBand.STATUS, statusRegion(bars))
@@ -43,10 +43,10 @@ object DeviceChrome {
         val navDp: Double,
         val side: Side?,
         val sideDp: Double,
-        val duo: Boolean,
+        val placed: Boolean,
         val ios: Boolean,
         val cut: Pair<Double, Double>,
-        val radius: Double,
+        val radius: List<Double>,
         val topCam: TopCam?,
         val lowCam: Pair<Double, Double>?,
     )
@@ -61,28 +61,28 @@ object DeviceChrome {
         val topCam = cutouts.map { it.second.box }.firstOrNull { it.y < statusDp }?.let { TopCam(it.x, it.x + it.w, it.y + it.h / 2) }
         val lowCam = cutouts.firstOrNull { (edge, c) -> edge == CameraEdge.BOTTOM && c.box.y + c.box.h >= device.heightDp - .5 }
             ?.second?.box?.let { it.x to it.x + it.w }
-        val duo = device.model.id == DUO_ID
+        val placed = device.panel.face.status != null
         val area = device.insetProfile.safeArea
-        val side = if (duo && area != null) when {
+        val side = if (placed && area != null) when {
             area.left > 0 -> Side.LEFT
             area.right > 0 -> Side.RIGHT
             else -> null
         } else null
         val sideDp = when (side) { Side.LEFT -> area!!.left; Side.RIGHT -> area!!.right; null -> 0.0 }
         return Bars(
-            device.widthDp, device.heightDp, statusDp, values.navigationBars.bottom, side, sideDp, duo, device.model.look == BarLook.IOS,
-            values.displayCutout.left to values.displayCutout.right, device.panel.face.radius[0], topCam, lowCam,
+            device.widthDp, device.heightDp, statusDp, values.navigationBars.bottom, side, sideDp, placed, device.model.look == BarLook.IOS,
+            values.displayCutout.left to values.displayCutout.right, ChromeCamera.turnedRadius(device), topCam, lowCam,
         )
     }
 
     private fun statusRegion(bars: Bars): DpBox = when (bars.side) {
         null -> DpBox(0.0, 0.0, bars.w, bars.statusDp)
-        Side.LEFT -> DpBox(0.0, DUO_BAND, bars.sideDp, DUO_BAND)
-        Side.RIGHT -> DpBox(bars.w - bars.sideDp, DUO_BAND, bars.sideDp, DUO_BAND)
+        Side.LEFT -> DpBox(0.0, SIDE_BAND, bars.sideDp, SIDE_BAND)
+        Side.RIGHT -> DpBox(bars.w - bars.sideDp, SIDE_BAND, bars.sideDp, SIDE_BAND)
     }
 
     private fun statusMarks(device: ScreenSize.Device, bars: Bars): List<ChromeMark> = when {
-        bars.duo -> StatusRows.duo(bars, device.folded)
+        bars.placed -> device.panel.face.status?.get(device.orientation)?.let(StatusRows::placed).orEmpty()
         bars.ios -> device.model.status?.let(StatusRows::ios).orEmpty()
         else -> StatusRows.android(bars)
     }
@@ -106,13 +106,7 @@ object DeviceChrome {
 internal object StatusRows {
     private const val GROUP_W = 78.33
     private const val IOS_WEIGHT = 600
-    private const val DUO_TIME = 15.0
-    private const val DUO_TOP_INSET = 46.0
-    private const val DUO_TIME_SHIFT = 52.0
-    private const val DUO_TOP_Y = 42.0
-    private const val DUO_FOLDED_Y = 124.0
-    private const val DUO_OPEN_Y = 78.0
-    private const val DUO_TIME_ABOVE = 40.0
+    private const val PLACED_TIME = 15.0
     private const val EDGE = 20.0
     private const val CAM_GAP = 8.0
     private const val ICONS_W = 46.0
@@ -133,19 +127,10 @@ internal object StatusRows {
         )
     }
 
-    fun duo(bars: DeviceChrome.Bars, folded: Boolean): List<ChromeMark> {
-        if (folded && bars.w > bars.h) return emptyList()
-        val side = bars.side
-        val x = when (side) {
-            DeviceChrome.Side.LEFT -> bars.sideDp / 2
-            DeviceChrome.Side.RIGHT -> bars.w - bars.sideDp / 2
-            null -> bars.w - DUO_TOP_INSET
-        }
-        val y = if (side == null) DUO_TOP_Y else if (folded) DUO_FOLDED_Y else DUO_OPEN_Y
-        val time = if (side == null) ChromeMark.Time(x - DUO_TIME_SHIFT, y, DUO_TIME, IOS_WEIGHT, centered = true, middleBaseline = true)
-        else ChromeMark.Time(x, y - DUO_TIME_ABOVE, DUO_TIME, IOS_WEIGHT, centered = true, middleBaseline = true)
-        return listOf(time, ChromeMark.DuoIndicator(x, y))
-    }
+    fun placed(status: PlacedStatus): List<ChromeMark> = listOf(
+        ChromeMark.Time(status.timeX, status.timeY, PLACED_TIME, IOS_WEIGHT, centered = true, middleBaseline = true),
+        ChromeMark.DuoIndicator(status.dotX, status.dotY),
+    )
 
     fun android(bars: DeviceChrome.Bars): List<ChromeMark> {
         val k = 1 + ROW_GROW * min(1.0, max(0.0, (bars.statusDp - ROW_BASE) / (ROW_TOP - ROW_BASE)))
@@ -153,8 +138,8 @@ internal object StatusRows {
         val camLeft = cam != null && cam.x1 < bars.w / 2
         val camRight = cam != null && cam.x0 > bars.w / 2
         val y = cam?.cy ?: (bars.statusDp / 2)
-        val roundTime = cornerInset(bars.radius, y - TIME * k * TEXT_BOX / 2)
-        val roundIcons = cornerInset(bars.radius, y - ICONS_H * k / 2)
+        val roundTime = cornerInset(bars.radius[0], y - TIME * k * TEXT_BOX / 2)
+        val roundIcons = cornerInset(bars.radius[1], y - ICONS_H * k / 2)
         val left = maxOf(EDGE + bars.cut.first, roundTime, if (camLeft) cam!!.x1 + CAM_GAP else 0.0)
         val right = minOf(bars.w - EDGE - bars.cut.second, bars.w - roundIcons, if (camRight) cam!!.x0 - CAM_GAP else Double.POSITIVE_INFINITY)
         return listOf(
@@ -217,11 +202,10 @@ internal object ChromeCamera {
         return corners
     }
 
-    fun turnedRadius(device: ScreenSize.Device): List<Double> {
-        var r = device.panel.face.radius
-        repeat(((if (device.landscape) 1 else 0) + (if (mirrored(device)) 2 else 0)) % 4) { r = listOf(r[3], r[0], r[1], r[2]) }
-        return r
-    }
+    fun turnedRadius(device: ScreenSize.Device): List<Double> =
+        turned(device.panel.face.radius, (if (device.landscape) 1 else 0) + (if (mirrored(device)) 2 else 0))
+
+    fun turned(radius: List<Double>, turns: Int): List<Double> = List(4) { radius[(it - turns).mod(4)] }
 
     private fun naturalDp(device: ScreenSize.Device): Pair<Double, Double> =
         ScreenSize.Device(device.model, device.folded).let { it.widthDp to it.heightDp }
