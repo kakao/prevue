@@ -180,7 +180,7 @@ class ContractTest {
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
         check("show.tab", post("/show", mapOf("target" to other.path, "by" to "cli", "timeout" to 0.05)))
-        misses += checkState("busy") { it["busy"] == true && it["buildPending"] == false }
+        misses += checkState("busy") { it["busy"] == true && ((it["boardNote"] as? Map<*, *>)?.get("a") as? Map<*, *>)?.get("drawn") == 1L }
         fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()
         check("status.tabs", get("/status"))
