@@ -151,6 +151,7 @@ class ContractTest {
         post("/focus", mapOf("index" to 0, "on" to true))
         post("/reload", mapOf("files" to listOf(f)))
         check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        ws.state.awaitState("다시 읽은 한 장의 정착") { it.lastResult is prevue.application.domain.model.Settled }
         fx.compiler.ok = false
         post("/reload", mapOf("files" to listOf(f)))
         misses += checkState("error") { it["screen"] == "focus" && it["error"] != null }
