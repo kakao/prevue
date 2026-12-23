@@ -230,7 +230,7 @@ def write_licenses(file, headers):
     components = {}
     for component, paths in sources:
         for path in paths:
-            components.setdefault(path.read_text().strip("\n"), []).append(component)
+            components.setdefault(path.read_text().strip("\n"), {})[component] = None
     rule = "=" * 80
     file.write_text("native.wasm contains code from the components below.\n\n" + "\n".join(
         f"{rule}\n{', '.join(names)}\n{rule}\n\n{text}\n" for text, names in components.items()))

@@ -7724,7 +7724,7 @@ or other dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ================================================================================
-hardware/libhardware, libnativehelper, system/core, system/core
+hardware/libhardware, libnativehelper, system/core
 ================================================================================
 
    Copyright (c) 2005-2008, The Android Open Source Project
