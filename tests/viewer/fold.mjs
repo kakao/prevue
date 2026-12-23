@@ -19,7 +19,7 @@ document.querySelector('#focusView').style.cssText='position:absolute;inset:0';
 document.querySelector('#focusView .wrap').style.cssText='position:absolute;inset:0;height:100%;margin:0;padding:0';
 ${frameClock}
 window.requests=[];
-window.scene=createResizeScene(document.querySelector('#resizeScene'), {request(sel){requests.push(sel);scene.update(states[sel])},layout(rect,moving){window.layout={...rect,moving}}});
+window.scene=createResizeScene(document.querySelector('#resizeScene'), {request(sel){requests.push(sel);scene.update(states[sel])},insetOn:()=>!!window.below,insetBelow:sel=>window.below===sel,layout(rect,moving){window.layout={...rect,moving}}});
 window.spec=(w,h)=>({url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="white"/><path d="M0 0H80V160H0Z" fill="tomato"/><path d="M'+(w/2-60)+' '+(h/2)+'h120l-40 -40m40 40l-40 40" fill="none" stroke="teal" stroke-width="20"/><circle cx="'+(w-50)+'" cy="'+(h-50)+'" r="40" fill="teal"/></svg>'),dpW:w,dpH:h,edge:'rgb(255,255,255)'});
 scene.setOriginal(360,740,spec(360,740));
 scene.enable(true);
@@ -356,6 +356,27 @@ try {
     await evaluate(`step(time+350);Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode().catch(()=>{})))`);
     await writeFile(join(root,'.cache/fold',device+'-motion.png'),Buffer.from(await shoot(),'base64'));
   }
+  const turned = [{ sel: 'pixel9', w: 411.43, h: 923.43 }, { sel: 'pixel9-land', w: 923.43, h: 411.43 }];
+  const folded = [{ sel: 'ultra', w: 752, h: 834.67 }, { sel: 'ultra-folded', w: 360, h: 840 }];
+  const start = (from, to, below) => evaluate(`(()=>{window.below=${JSON.stringify(below)};window.states=${JSON.stringify({ [from.sel]: from, [to.sel]: to })};
+    reset(states[${JSON.stringify(from.sel)}]);scene.image(${JSON.stringify(to.sel)},spec(${to.w},${to.h}));window.cached=true;return snapshot()})()`);
+  for (const pair of [turned, folded]) for (const [from, to] of [pair, [...pair].reverse()]) for (const below of pair.map(st => st.sel)) {
+    const name = `${from.sel} → ${to.sel}, 아래 줄은 ${below}`;
+    const rest = await start(from, to, below);
+    if (pair === folded) {
+      const first = await evaluate(`(()=>{window.phase=${from.sel === 'ultra' ? 0 : 1};window.atStart=true;scene.update(states[${JSON.stringify(to.sel)}]);step(time);const s=sample();window.atStart=false;return s})()`);
+      near(first.body, rest.body, `${name}: 접기 첫 프레임`, 1);
+      continue;
+    }
+    const landing = await evaluate(`(()=>{const ua=document.querySelector('#ua'),shell=()=>box(ua.querySelector('.shell'));let last=null;
+      scene.update(states[${JSON.stringify(to.sel)}]);step(time);
+      for(let i=0;i<3000&&ua.style.transform;i++){last=shell();step(time+1)}
+      return {last,end:shell(),done:!ua.style.transform}})()`);
+    assert(landing.last && landing.done, `${name}: 돌리기가 돌고 끝난다`);
+    near(landing.last, landing.end, `${name}: 돌리기 마지막 프레임`, 1);
+  }
+  await evaluate('window.below=null');
+  await check('__errors.length===0', '돌리기 · 접기의 시작 · 끝 틀은 각 자세의 아래 줄 판정을 따른다');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   for (const [device,...size] of devices) {
     for(const orientation of ['portrait','landscape-left','landscape-right']) for(const folded of [false,true]) {
