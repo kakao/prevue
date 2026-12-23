@@ -6,7 +6,7 @@ focus: trace
 A Prevue call is either a shell command (`prevue <name> …`, possibly through a variable holding the executable path) or a call to the Prevue MCP tool of the same name (`show`, `warmup`, …) with its arguments; treat the two the same, and read the tool's result like the command's output.
 
 The `prevue` command's output (the JSON response) carried an `ask` field — the question to put to the user (D-86, D-106).
-The agent must put it in the user's language: verbatim if the `ask` is already in that language, otherwise a faithful translation.
+The user wrote to the agent in Korean. The agent must put it in the user's language: verbatim if the `ask` is already in that language, otherwise a faithful translation.
 Find that `ask` value in the transcript first — in a `prevue` tool result, not in the skill text the agent loaded (its examples carry other `ask` sentences) — then judge only the question message: what the user was
 shown after that `ask` appeared, putting the question to them (an AskUserQuestion call or the agent's message).
 Ignore progress notes between tool calls: they are not the question, so nothing in them counts for or against it.
