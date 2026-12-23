@@ -3,7 +3,9 @@
 import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 
@@ -129,6 +131,46 @@ class WorkspaceFileGradeTest(unittest.TestCase):
             self.assertTrue(C.grade(g, {"events": [], "workspace": ws}, None)["pass"])
             self.assertFalse(C.grade(dict(g, match="contains"), {"events": [], "workspace": ws}, None)["pass"])
             self.assertFalse(C.grade(g, {"events": []}, None)["pass"])
+
+
+class ClaudeFailureTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.build = scratch.name
+        self.kept = os.path.join(self.build, "eval-failures")
+
+    def report(self, started, *passed):
+        plugin = os.path.join(self.build, "eval-plugin")
+        shutil.rmtree(plugin, ignore_errors=True)
+        os.makedirs(plugin)
+        runs = []
+        for i, ok in enumerate(passed, 1):
+            trace = os.path.join(plugin, "trace-%d.jsonl" % i)
+            with open(trace, "w") as f:
+                f.write("\n".join(CLAUDE))
+            runs.append({"passed": ok, "tracePath": trace})
+        path = os.path.join(plugin, "result.json")
+        with open(path, "w") as f:
+            json.dump({"startedAt": started, "cases": [{"name": "a", "arms": {"with": runs}}]}, f)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            U.claude_report(path, os.path.join(plugin, "traces"))
+        return out.getvalue()
+
+    def files(self):
+        return sorted(os.path.relpath(os.path.join(d, n), self.kept) for d, _, names in os.walk(self.kept) for n in names)
+
+    def test_only_failed_runs_are_kept_and_outlive_the_next_run(self):
+        first = ["2026-12-23T06-39-33-548Z/a/2.jsonl", "2026-12-23T06-39-33-548Z/result.json"]
+        self.assertIn(os.path.join(self.kept, "2026-12-23T06-39-33-548Z"), self.report("2026-12-23T06:39:33.548Z", True, False))
+        self.assertEqual(self.files(), first)
+        self.report("2026-12-23T07:00:00.000Z", False)
+        self.assertEqual(self.files(), first + ["2026-12-23T07-00-00-000Z/a/1.jsonl", "2026-12-23T07-00-00-000Z/result.json"])
+
+    def test_a_passing_run_keeps_nothing(self):
+        self.assertNotIn("실패한 회차", self.report("2026-12-23T06:39:33.548Z", True, True))
+        self.assertEqual(self.files(), [])
 
 
 class TableTest(unittest.TestCase):

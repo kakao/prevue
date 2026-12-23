@@ -194,6 +194,22 @@ def unseal(root):
                 os.chmod(p, stat.S_IRWXU)
 
 
+def keep_failures(agg, rows, result_json, traces_dir):
+    failed = [r for r in rows if not r["pass"]]
+    if not failed:
+        return
+    build = os.path.dirname(os.path.dirname(os.path.abspath(result_json)))
+    kept = os.path.join(build, "eval-failures", re.sub(r"[^\w-]", "-", agg["startedAt"]))
+    os.makedirs(kept, exist_ok=True)
+    shutil.copy(result_json, kept)
+    for r in failed:
+        trace = os.path.join(r["case"], "%d.jsonl" % r["run"])
+        if os.path.isfile(os.path.join(traces_dir, trace)):
+            os.makedirs(os.path.join(kept, r["case"]), exist_ok=True)
+            shutil.copy(os.path.join(traces_dir, trace), os.path.join(kept, trace))
+    print("\n실패한 회차 %d개의 기록: %s" % (len(failed), kept))
+
+
 def claude_report(result_json, traces_dir):
     with open(result_json) as f:
         agg = json.load(f)
@@ -218,6 +234,7 @@ def claude_report(result_json, traces_dir):
     with open(os.path.join(os.path.dirname(result_json), "usage.json"), "w") as f:
         json.dump(rows, f, ensure_ascii=False, indent=1)
     table(rows)
+    keep_failures(agg, rows, result_json, traces_dir)
 
 
 # ── Codex ───────────────────────────────────────────────────────────────────
