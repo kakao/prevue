@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 usage() { echo "사용법: sh tools/bake-plugin.sh <출력 폴더> | --check [<구운 폴더>]" >&2; exit 2; }
 
 bake() {
+  python3 "$ROOT/tools/lint/node_version.py" || exit 1
   OUT="$1"
   mkdir -p "$OUT"
   OUT="$(cd "$OUT" && pwd)"
