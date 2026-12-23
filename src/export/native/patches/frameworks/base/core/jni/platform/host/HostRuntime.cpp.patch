@@ -1,0 +1,38 @@
+--- a
++++ b
+@@ -238,7 +238,14 @@
+     for (const auto& [prop, prop_val] : set_prop_list) {
+         base::SetProperty(prop, prop_val);
+     }
++}
++
++#if defined(__EMSCRIPTEN__)
++// wasm: 이 런타임의 start(JNI_OnLoad)는 돌지 않는다. 내보내기 엔진이 build.prop을 넣은 뒤 같은 파생을 부른다.
++extern "C" void gate_initialize_ro_cpu_abilist() {
++    property_initialize_ro_cpu_abilist();
+ }
++#endif
+ 
+ static void* mmapFile(const char* dataFilePath) {
+ #ifdef _WIN32
+@@ -465,7 +472,20 @@
+     }
+ };
+ 
++} // namespace android
++
++#if defined(__EMSCRIPTEN__)
++// wasm: System.load가 부르는 자리다. 데몬은 layoutlib_jni(이 체크아웃에 없다)의 런타임이 등록 뒤 Java Bridge.setSystemProperties()를
++// 부르고 같은 시작 단계를 돈다(실측). 여기서는 이 파일의 HostRuntime 순서를 그대로 쓴다 — onVmCreated(JavaVM · InitLogging),
++// onStarted(abilist 파생 · ICU 데이터 · ICU 기본 로케일 · 숫자 로케일). native 등록(start)은 내보내기 엔진이 클래스를 처음 쓸 때 한다.
++namespace android {
++extern "C" void gate_on_started(JNIEnv* env) {
++    HostRuntime runtime;
++    runtime.onVmCreated(env);
++    runtime.onStarted();
++}
+ } // namespace android
++#endif
+ 
+ using namespace android;
+ 

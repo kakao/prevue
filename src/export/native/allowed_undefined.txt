@@ -1,0 +1,26 @@
+_Z26SkTypeface_Make_FontationsNSt3__210unique_ptrI13SkStreamAssetNS_14default_deleteIS1_EEEERK15SkFontArguments	Fontations(Rust) — layoutlib 의 use_fontation_by_default 가 상수 0 이라 불리지 않는다
+_ZN16SkSharingContext14serializeImageEP7SkImagePv	Skia tools/SkSharingProc — 다중 프레임 SKP 캡처(디버그), 그리기와 무관
+_ZN22SkSharingSerialContext16setDirectContextEP15GrDirectContext	Skia tools/SkSharingProc — 다중 프레임 SKP 캡처(디버그), 그리기와 무관
+_ZN22SkSharingSerialContext34collectNonTextureImagesFromPictureEPK9SkPicturePS_	Skia tools/SkSharingProc — 다중 프레임 SKP 캡처(디버그), 그리기와 무관
+_ZN7android19parcelForJavaObjectEP7_JNIEnvP8_jobject	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel10writeFloatEf	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel10writeInt32Ei	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel10writeInt64Ex	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel11writeUint32Ej	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel12writeString8ERKNS_7String8E	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel15writeByteVectorERKNSt3__26vectorIhNS1_9allocatorIhEEEE	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel9writeBoolEb	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN7android6Parcel9writeByteEa	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZN8ultrahdr5JpegR11encodeJPEGREPNS_25jpegr_uncompressed_structES2_NS_26ultrahdr_transfer_functionEPNS_23jpegr_compressed_structEiPNS_17jpegr_exif_structE	Ultra HDR(JPEG_R) 인코딩 — Bitmap.compress 의 HDR 경로, 그리기와 무관
+_ZN8ultrahdr5JpegRC1EPviibf15uhdr_enc_presetfff	Ultra HDR(JPEG_R) 인코딩 — Bitmap.compress 의 HDR 경로, 그리기와 무관
+_ZNK7android6Parcel10errorCheckEv	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel10readUint32Ev	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel11readString8Ev	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel14readByteVectorEPNSt3__26vectorIhNS1_9allocatorIhEEEE	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel8readBoolEv	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel8readByteEv	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel9readFloatEPf	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel9readFloatEv	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel9readInt32Ev	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+_ZNK7android6Parcel9readInt64Ev	Binder Parcel — Bitmap 을 프로세스 사이로 보내는 경로, 브라우저에는 프로세스 경계가 없다
+PerfettoTeHlEmitImpl	perfetto 이벤트 기록 — 카테고리가 늘 꺼져 있어(perfetto_off.cpp) 불리지 않는다

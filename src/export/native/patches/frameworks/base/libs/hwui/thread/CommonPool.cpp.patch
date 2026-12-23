@@ -1,0 +1,54 @@
+--- a
++++ b
+@@ -26,30 +26,7 @@
+ CommonPool::CommonPool() : CommonPoolBase() {
+     ATRACE_CALL();
+ 
+-    CommonPool* pool = this;
+-    std::mutex mLock;
+-    std::vector<int> tids(THREAD_COUNT);
+-    std::vector<std::condition_variable> tidConditionVars(THREAD_COUNT);
+-
+-    // Create 2 workers
+-    for (int i = 0; i < THREAD_COUNT; i++) {
+-        std::thread worker([pool, i, &mLock, &tids, &tidConditionVars] {
+-            pool->setupThread(i, mLock, tids, tidConditionVars);
+-            pool->workerLoop();
+-        });
+-        worker.detach();
+-    }
+-    {
+-        std::unique_lock lock(mLock);
+-        for (int i = 0; i < THREAD_COUNT; i++) {
+-            while (!tids[i]) {
+-                tidConditionVars[i].wait(lock);
+-            }
+-        }
+-    }
+-    if (pool->supportsTid()) {
+-        mWorkerThreadIds = std::move(tids);
+-    }
++    // wasm: 일꾼 스레드를 두지 않는다 — post 가 그 자리에서 돌린다
+ }
+ 
+ CommonPool::~CommonPool() {
+@@ -62,7 +39,7 @@
+ }
+ 
+ void CommonPool::post(Task&& task) {
+-    instance().enqueue(std::move(task));
++    task();
+ }
+ 
+ std::vector<int> CommonPool::getThreadIds() {
+@@ -101,9 +78,7 @@
+     }
+ }
+ 
+-void CommonPool::waitForIdle() {
+-    instance().doWaitForIdle();
+-}
++void CommonPool::waitForIdle() {}
+ 
+ void CommonPool::doWaitForIdle() {
+     std::unique_lock lock(mLock);
