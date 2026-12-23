@@ -1,0 +1,53 @@
+# Builds the drawing module of the HTML export from pinned AOSP sources and compares it with the committed one.
+# To replace the committed module, download the artifact of a run into src/export/native/dist.
+name: Export native module
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - src/export/native/**
+      - .github/workflows/export-native.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build native.wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PREVUE_NATIVE_WORK: ${{ github.workspace }}/../native-work
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up the JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build
+        run: python3 src/export/native/build.py --out "$RUNNER_TEMP/dist"
+
+      - name: Upload the module
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-native
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+      - name: Compare with the committed module
+        run: diff -r "$RUNNER_TEMP/dist" src/export/native/dist

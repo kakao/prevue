@@ -1,0 +1,26 @@
+--- a
++++ b
+@@ -247,6 +247,9 @@
+   return syscall(__NR_gettid);
+ #elif defined(_WIN32)
+   return GetCurrentThreadId();
++#elif defined(__EMSCRIPTEN__)
++  // wasm: 갈래가 없으면 값 없이 끝나 unreachable 로 멈춘다. 스레드가 하나뿐이다
++  return 0;
+ #endif
+ }
+ 
+@@ -381,7 +384,13 @@
+   ErrnoRestorer errno_restorer;
+ 
+   if (!__android_log_is_loggable(prio, tag, ANDROID_LOG_VERBOSE)) {
++#if defined(__EMSCRIPTEN__)
++    // wasm: 이 값이 android.util.Log.v 등의 반환값으로 Java까지 간다. Emscripten(WASI)의 EPERM은 63이라
++    // 데몬(macOS)·기기(Linux)의 EPERM = 1과 다르다. Java가 보는 값을 맞춘다.
++    return -1;
++#else
+     return -EPERM;
++#endif
+   }
+ 
+   __android_log_message log_message = {

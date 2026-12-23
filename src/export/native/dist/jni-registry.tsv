@@ -1,0 +1,1533 @@
+arity	android/graphics/Paint.nGetEndHyphenEdit(J)I	4
+arity	android/graphics/Paint.nGetStartHyphenEdit(J)I	4
+arity	android/graphics/RuntimeShader.nativeCreateShader(JJ)J	1
+bare	android/text/Hyphenator.nInit()V
+bare	android/view/KeyEvent.nativeNextId()I
+class	android/animation/PropertyValuesHolder
+class	android/content/res/StringBlock
+class	android/content/res/XmlBlock
+class	android/content/res/XmlBlock$FlagInfo
+class	android/graphics/BaseCanvas
+class	android/graphics/BaseRecordingCanvas
+class	android/graphics/Bitmap
+class	android/graphics/Bitmap$Config
+class	android/graphics/BitmapFactory
+class	android/graphics/BitmapFactory$Options
+class	android/graphics/BitmapRegionDecoder
+class	android/graphics/BitmapShader
+class	android/graphics/BlendModeColorFilter
+class	android/graphics/BlurMaskFilter
+class	android/graphics/Camera
+class	android/graphics/Canvas
+class	android/graphics/CanvasProperty
+class	android/graphics/Color
+class	android/graphics/ColorFilter
+class	android/graphics/ColorMatrixColorFilter
+class	android/graphics/ColorSpace
+class	android/graphics/ColorSpace$Named
+class	android/graphics/ColorSpace$Rgb
+class	android/graphics/ColorSpace$Rgb$Native
+class	android/graphics/ColorSpace$Rgb$TransferParameters
+class	android/graphics/ComposePathEffect
+class	android/graphics/ComposeShader
+class	android/graphics/CornerPathEffect
+class	android/graphics/DashPathEffect
+class	android/graphics/DiscretePathEffect
+class	android/graphics/DrawFilter
+class	android/graphics/EmbossMaskFilter
+class	android/graphics/FontFamily
+class	android/graphics/Gainmap
+class	android/graphics/HardwareBufferRenderer
+class	android/graphics/HardwareRenderer
+class	android/graphics/HardwareRenderer$ASurfaceTransactionCallback
+class	android/graphics/HardwareRenderer$CopyRequest
+class	android/graphics/HardwareRenderer$FrameCommitCallback
+class	android/graphics/HardwareRenderer$FrameCompleteCallback
+class	android/graphics/HardwareRenderer$FrameDrawingCallback
+class	android/graphics/HardwareRenderer$PrepareSurfaceControlForWebviewCallback
+class	android/graphics/HardwareRendererObserver
+class	android/graphics/ImageDecoder
+class	android/graphics/ImageDecoder$DecodeException
+class	android/graphics/Interpolator
+class	android/graphics/LightingColorFilter
+class	android/graphics/LinearGradient
+class	android/graphics/MaskFilter
+class	android/graphics/Matrix
+class	android/graphics/Matrix$ExtraNatives
+class	android/graphics/Mesh
+class	android/graphics/MeshSpecification
+class	android/graphics/MeshSpecification$Attribute
+class	android/graphics/MeshSpecification$Varying
+class	android/graphics/NinePatch
+class	android/graphics/NinePatch$InsetStruct
+class	android/graphics/Paint
+class	android/graphics/Paint$FontMetrics
+class	android/graphics/Paint$FontMetricsInt
+class	android/graphics/Paint$RunInfo
+class	android/graphics/PaintFlagsDrawFilter
+class	android/graphics/Path
+class	android/graphics/PathDashPathEffect
+class	android/graphics/PathEffect
+class	android/graphics/PathIterator
+class	android/graphics/PathMeasure
+class	android/graphics/Picture
+class	android/graphics/Point
+class	android/graphics/PointF
+class	android/graphics/PorterDuffColorFilter
+class	android/graphics/RadialGradient
+class	android/graphics/RecordingCanvas
+class	android/graphics/Rect
+class	android/graphics/RectF
+class	android/graphics/Region
+class	android/graphics/RegionIterator
+class	android/graphics/RenderEffect
+class	android/graphics/RenderNode
+class	android/graphics/RenderNode$PositionUpdateListener
+class	android/graphics/RuntimeColorFilter
+class	android/graphics/RuntimeShader
+class	android/graphics/Shader
+class	android/graphics/SumPathEffect
+class	android/graphics/SweepGradient
+class	android/graphics/TableMaskFilter
+class	android/graphics/Typeface
+class	android/graphics/YuvImage
+class	android/graphics/animation/NativeInterpolatorFactory
+class	android/graphics/animation/RenderNodeAnimator
+class	android/graphics/drawable/AnimatedImageDrawable
+class	android/graphics/drawable/AnimatedVectorDrawable
+class	android/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT
+class	android/graphics/drawable/VectorDrawable
+class	android/graphics/fonts/Font
+class	android/graphics/fonts/Font$Builder
+class	android/graphics/fonts/FontFamily
+class	android/graphics/fonts/FontFamily$Builder
+class	android/graphics/fonts/FontFileUtil
+class	android/graphics/fonts/FontVariationAxis
+class	android/graphics/text/GraphemeBreak
+class	android/graphics/text/LineBreaker
+class	android/graphics/text/MeasuredText
+class	android/graphics/text/MeasuredText$Builder
+class	android/graphics/text/PositionedGlyphs
+class	android/graphics/text/TextRunShaper
+class	android/media/ImageReader
+class	android/media/ImageReader$ImagePlane
+class	android/media/ImageReader$SurfaceImage
+class	android/media/ImageReader$SurfaceImage$SurfacePlane
+class	android/media/PublicFormatUtils
+class	android/os/SystemProperties
+class	android/text/AndroidCharacter
+class	android/text/Hyphenator
+class	android/util/EventLog
+class	android/util/EventLog$Event
+class	android/util/Log
+class	android/util/PathParser
+class	android/util/Size
+class	android/view/InputDevice
+class	android/view/KeyCharacterMap
+class	android/view/KeyCharacterMap$FallbackAction
+class	android/view/KeyEvent
+class	android/view/MotionEvent
+class	android/view/MotionEvent$PointerCoords
+class	android/view/MotionEvent$PointerProperties
+class	android/view/Surface
+class	android/view/VelocityTracker
+class	com/android/internal/util/VirtualRefBasePtr
+class	java/io/InputStream
+class	java/io/OutputStream
+class	java/lang/Byte
+class	java/lang/Float
+class	java/lang/Integer
+class	java/lang/Long
+class	java/lang/Runnable
+class	java/lang/String
+class	java/nio/ByteBuffer
+class	java/util/Collection
+class	java/util/List
+class	libcore/util/NativeAllocationRegistry
+field	instance	android/graphics/Bitmap$Config.nativeInt:I
+field	instance	android/graphics/Bitmap.mNinePatchInsets:Landroid/graphics/NinePatch$InsetStruct;
+field	instance	android/graphics/BitmapFactory$Options.inBitmap:Landroid/graphics/Bitmap;
+field	instance	android/graphics/BitmapFactory$Options.inDensity:I
+field	instance	android/graphics/BitmapFactory$Options.inDither:Z
+field	instance	android/graphics/BitmapFactory$Options.inJustDecodeBounds:Z
+field	instance	android/graphics/BitmapFactory$Options.inMutable:Z
+field	instance	android/graphics/BitmapFactory$Options.inPreferQualityOverSpeed:Z
+field	instance	android/graphics/BitmapFactory$Options.inPreferredColorSpace:Landroid/graphics/ColorSpace;
+field	instance	android/graphics/BitmapFactory$Options.inPreferredConfig:Landroid/graphics/Bitmap$Config;
+field	instance	android/graphics/BitmapFactory$Options.inPremultiplied:Z
+field	instance	android/graphics/BitmapFactory$Options.inSampleSize:I
+field	instance	android/graphics/BitmapFactory$Options.inScaled:Z
+field	instance	android/graphics/BitmapFactory$Options.inScreenDensity:I
+field	instance	android/graphics/BitmapFactory$Options.inTargetDensity:I
+field	instance	android/graphics/BitmapFactory$Options.mCancel:Z
+field	instance	android/graphics/BitmapFactory$Options.outColorSpace:Landroid/graphics/ColorSpace;
+field	instance	android/graphics/BitmapFactory$Options.outConfig:Landroid/graphics/Bitmap$Config;
+field	instance	android/graphics/BitmapFactory$Options.outHeight:I
+field	instance	android/graphics/BitmapFactory$Options.outMimeType:Ljava/lang/String;
+field	instance	android/graphics/BitmapFactory$Options.outWidth:I
+field	instance	android/graphics/Camera.native_instance:J
+field	instance	android/graphics/Canvas.mNativeCanvasWrapper:J
+field	instance	android/graphics/Matrix.native_instance:J
+field	instance	android/graphics/MeshSpecification$Attribute.mName:Ljava/lang/String;
+field	instance	android/graphics/MeshSpecification$Attribute.mOffset:I
+field	instance	android/graphics/MeshSpecification$Attribute.mType:I
+field	instance	android/graphics/MeshSpecification$Varying.mName:Ljava/lang/String;
+field	instance	android/graphics/MeshSpecification$Varying.mType:I
+field	instance	android/graphics/Paint$FontMetrics.ascent:F
+field	instance	android/graphics/Paint$FontMetrics.bottom:F
+field	instance	android/graphics/Paint$FontMetrics.descent:F
+field	instance	android/graphics/Paint$FontMetrics.leading:F
+field	instance	android/graphics/Paint$FontMetrics.top:F
+field	instance	android/graphics/Paint$FontMetricsInt.ascent:I
+field	instance	android/graphics/Paint$FontMetricsInt.bottom:I
+field	instance	android/graphics/Paint$FontMetricsInt.descent:I
+field	instance	android/graphics/Paint$FontMetricsInt.leading:I
+field	instance	android/graphics/Paint$FontMetricsInt.top:I
+field	instance	android/graphics/Paint$RunInfo.mClusterCount:I
+field	instance	android/graphics/Picture.mNativePicture:J
+field	instance	android/graphics/Point.x:I
+field	instance	android/graphics/Point.y:I
+field	instance	android/graphics/PointF.x:F
+field	instance	android/graphics/PointF.y:F
+field	instance	android/graphics/Rect.bottom:I
+field	instance	android/graphics/Rect.left:I
+field	instance	android/graphics/Rect.right:I
+field	instance	android/graphics/Rect.top:I
+field	instance	android/graphics/RectF.bottom:F
+field	instance	android/graphics/RectF.left:F
+field	instance	android/graphics/RectF.right:F
+field	instance	android/graphics/RectF.top:F
+field	instance	android/graphics/Region.mNativeRegion:J
+field	instance	android/graphics/fonts/FontVariationAxis.mStyleValue:F
+field	instance	android/graphics/fonts/FontVariationAxis.mTag:I
+field	instance	android/media/ImageReader$SurfaceImage.mCropRect:Landroid/graphics/Rect;
+field	instance	android/media/ImageReader$SurfaceImage.mDataSpace:I
+field	instance	android/media/ImageReader$SurfaceImage.mNativeBuffer:J
+field	instance	android/media/ImageReader$SurfaceImage.mPlanes:[Landroid/media/ImageReader$SurfaceImage$SurfacePlane;
+field	instance	android/media/ImageReader$SurfaceImage.mScalingMode:I
+field	instance	android/media/ImageReader$SurfaceImage.mTimestamp:J
+field	instance	android/media/ImageReader$SurfaceImage.mTransform:I
+field	instance	android/media/ImageReader.mNativeContext:J
+field	instance	android/view/KeyCharacterMap$FallbackAction.keyCode:I
+field	instance	android/view/KeyCharacterMap$FallbackAction.metaState:I
+field	instance	android/view/KeyEvent.mAction:I
+field	instance	android/view/KeyEvent.mCharacters:Ljava/lang/String;
+field	instance	android/view/KeyEvent.mDeviceId:I
+field	instance	android/view/KeyEvent.mDisplayId:I
+field	instance	android/view/KeyEvent.mDownTime:J
+field	instance	android/view/KeyEvent.mEventTime:J
+field	instance	android/view/KeyEvent.mFlags:I
+field	instance	android/view/KeyEvent.mHmac:[B
+field	instance	android/view/KeyEvent.mId:I
+field	instance	android/view/KeyEvent.mKeyCode:I
+field	instance	android/view/KeyEvent.mMetaState:I
+field	instance	android/view/KeyEvent.mRepeatCount:I
+field	instance	android/view/KeyEvent.mScanCode:I
+field	instance	android/view/KeyEvent.mSource:I
+field	instance	android/view/MotionEvent$PointerCoords.isResampled:Z
+field	instance	android/view/MotionEvent$PointerCoords.mPackedAxisBits:J
+field	instance	android/view/MotionEvent$PointerCoords.mPackedAxisValues:[F
+field	instance	android/view/MotionEvent$PointerCoords.orientation:F
+field	instance	android/view/MotionEvent$PointerCoords.pressure:F
+field	instance	android/view/MotionEvent$PointerCoords.relativeX:F
+field	instance	android/view/MotionEvent$PointerCoords.relativeY:F
+field	instance	android/view/MotionEvent$PointerCoords.size:F
+field	instance	android/view/MotionEvent$PointerCoords.toolMajor:F
+field	instance	android/view/MotionEvent$PointerCoords.toolMinor:F
+field	instance	android/view/MotionEvent$PointerCoords.touchMajor:F
+field	instance	android/view/MotionEvent$PointerCoords.touchMinor:F
+field	instance	android/view/MotionEvent$PointerCoords.x:F
+field	instance	android/view/MotionEvent$PointerCoords.y:F
+field	instance	android/view/MotionEvent$PointerProperties.id:I
+field	instance	android/view/MotionEvent$PointerProperties.toolType:I
+field	instance	android/view/MotionEvent.mNativePtr:J
+field	instance	android/view/Surface.mLock:Ljava/lang/Object;
+field	instance	android/view/Surface.mNativeObject:J
+field	instance	java/lang/Float.value:F
+field	instance	java/lang/Integer.value:I
+field	instance	java/lang/Long.value:J
+field	static	android/graphics/ColorSpace$Named.EXTENDED_SRGB:Landroid/graphics/ColorSpace$Named;
+field	static	android/graphics/ColorSpace$Named.LINEAR_EXTENDED_SRGB:Landroid/graphics/ColorSpace$Named;
+field	static	android/graphics/ColorSpace$Named.LINEAR_SRGB:Landroid/graphics/ColorSpace$Named;
+field	static	android/graphics/ColorSpace$Named.SRGB:Landroid/graphics/ColorSpace$Named;
+field	static	android/util/Log.ASSERT:I
+field	static	android/util/Log.DEBUG:I
+field	static	android/util/Log.ERROR:I
+field	static	android/util/Log.INFO:I
+field	static	android/util/Log.VERBOSE:I
+field	static	android/util/Log.WARN:I
+field	static	java/lang/Byte.TYPE:Ljava/lang/Class;
+method	android/animation/PropertyValuesHolder.nCallFloatMethod(Ljava/lang/Object;JF)V
+method	android/animation/PropertyValuesHolder.nCallFourFloatMethod(Ljava/lang/Object;JFFFF)V
+method	android/animation/PropertyValuesHolder.nCallFourIntMethod(Ljava/lang/Object;JIIII)V
+method	android/animation/PropertyValuesHolder.nCallIntMethod(Ljava/lang/Object;JI)V
+method	android/animation/PropertyValuesHolder.nCallMultipleFloatMethod(Ljava/lang/Object;J[F)V
+method	android/animation/PropertyValuesHolder.nCallMultipleIntMethod(Ljava/lang/Object;J[I)V
+method	android/animation/PropertyValuesHolder.nCallTwoFloatMethod(Ljava/lang/Object;JFF)V
+method	android/animation/PropertyValuesHolder.nCallTwoIntMethod(Ljava/lang/Object;JII)V
+method	android/animation/PropertyValuesHolder.nGetFloatMethod(Ljava/lang/Class;Ljava/lang/String;)J
+method	android/animation/PropertyValuesHolder.nGetIntMethod(Ljava/lang/Class;Ljava/lang/String;)J
+method	android/animation/PropertyValuesHolder.nGetMultipleFloatMethod(Ljava/lang/Class;Ljava/lang/String;I)J
+method	android/animation/PropertyValuesHolder.nGetMultipleIntMethod(Ljava/lang/Class;Ljava/lang/String;I)J
+method	android/content/res/StringBlock.nativeCreate([BII)J
+method	android/content/res/StringBlock.nativeDestroy(J)V
+method	android/content/res/StringBlock.nativeGetSize(J)I
+method	android/content/res/StringBlock.nativeGetString(JI)Ljava/lang/String;
+method	android/content/res/StringBlock.nativeGetStyle(JI)[I
+method	android/content/res/XmlBlock.nativeCreate([BII)J
+method	android/content/res/XmlBlock.nativeCreateParseState(JI)J
+method	android/content/res/XmlBlock.nativeDestroy(J)V
+method	android/content/res/XmlBlock.nativeDestroyParseState(J)V
+method	android/content/res/XmlBlock.nativeGetAttributeCount(J)I
+method	android/content/res/XmlBlock.nativeGetAttributeData(JI)I
+method	android/content/res/XmlBlock.nativeGetAttributeDataType(JI)I
+method	android/content/res/XmlBlock.nativeGetAttributeIndex(JLjava/lang/String;Ljava/lang/String;)I
+method	android/content/res/XmlBlock.nativeGetAttributeName(JI)I
+method	android/content/res/XmlBlock.nativeGetAttributeNamespace(JI)I
+method	android/content/res/XmlBlock.nativeGetAttributeResource(JI)I
+method	android/content/res/XmlBlock.nativeGetAttributeStringValue(JI)I
+method	android/content/res/XmlBlock.nativeGetClassAttribute(J)I
+method	android/content/res/XmlBlock.nativeGetFlagInfo(J)Landroid/content/res/XmlBlock$FlagInfo;
+method	android/content/res/XmlBlock.nativeGetIdAttribute(J)I
+method	android/content/res/XmlBlock.nativeGetLineNumber(J)I
+method	android/content/res/XmlBlock.nativeGetName(J)I
+method	android/content/res/XmlBlock.nativeGetNamespace(J)I
+method	android/content/res/XmlBlock.nativeGetSourceResId(J)I
+method	android/content/res/XmlBlock.nativeGetStringBlock(J)J
+method	android/content/res/XmlBlock.nativeGetStyleAttribute(J)I
+method	android/content/res/XmlBlock.nativeGetText(J)I
+method	android/content/res/XmlBlock.nativeNext(J)I
+method	android/graphics/BaseCanvas.nDrawArc(JFFFFFFZJ)V
+method	android/graphics/BaseCanvas.nDrawBitmap(JJFFFFFFFFJII)V
+method	android/graphics/BaseCanvas.nDrawBitmap(JJFFJIII)V
+method	android/graphics/BaseCanvas.nDrawBitmap(J[IIIFFIIZJ)V
+method	android/graphics/BaseCanvas.nDrawBitmapMatrix(JJJJ)V
+method	android/graphics/BaseCanvas.nDrawBitmapMesh(JJII[FI[IIJ)V
+method	android/graphics/BaseCanvas.nDrawCircle(JFFFJ)V
+method	android/graphics/BaseCanvas.nDrawColor(JII)V
+method	android/graphics/BaseCanvas.nDrawColor(JJJI)V
+method	android/graphics/BaseCanvas.nDrawDoubleRoundRect(JFFFFFFFFFFFFJ)V
+method	android/graphics/BaseCanvas.nDrawDoubleRoundRect(JFFFF[FFFFF[FJ)V
+method	android/graphics/BaseCanvas.nDrawGlyphs(J[I[FIIIJJ)V
+method	android/graphics/BaseCanvas.nDrawLine(JFFFFJ)V
+method	android/graphics/BaseCanvas.nDrawLines(J[FIIJ)V
+method	android/graphics/BaseCanvas.nDrawMesh(JJIJ)V
+method	android/graphics/BaseCanvas.nDrawNinePatch(JJJFFFFJII)V
+method	android/graphics/BaseCanvas.nDrawOval(JFFFFJ)V
+method	android/graphics/BaseCanvas.nDrawPaint(JJ)V
+method	android/graphics/BaseCanvas.nDrawPath(JJJ)V
+method	android/graphics/BaseCanvas.nDrawPoint(JFFJ)V
+method	android/graphics/BaseCanvas.nDrawPoints(J[FIIJ)V
+method	android/graphics/BaseCanvas.nDrawRect(JFFFFJ)V
+method	android/graphics/BaseCanvas.nDrawRegion(JJJ)V
+method	android/graphics/BaseCanvas.nDrawRoundRect(JFFFFFFJ)V
+method	android/graphics/BaseCanvas.nDrawText(JLjava/lang/String;IIFFIJ)V
+method	android/graphics/BaseCanvas.nDrawText(J[CIIFFIJ)V
+method	android/graphics/BaseCanvas.nDrawTextOnPath(JLjava/lang/String;JFFIJ)V
+method	android/graphics/BaseCanvas.nDrawTextOnPath(J[CIIJFFIJ)V
+method	android/graphics/BaseCanvas.nDrawTextRun(JLjava/lang/String;IIIIFFZJ)V
+method	android/graphics/BaseCanvas.nDrawTextRun(J[CIIIIFFZJJ)V
+method	android/graphics/BaseCanvas.nDrawVertices(JII[FI[FI[II[SIIJ)V
+method	android/graphics/BaseCanvas.nPunchHole(JFFFFFFF)V
+method	android/graphics/BaseRecordingCanvas.nDrawArc(JFFFFFFZJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawBitmap(JJFFFFFFFFJII)V
+method	android/graphics/BaseRecordingCanvas.nDrawBitmap(JJFFJIII)V
+method	android/graphics/BaseRecordingCanvas.nDrawBitmap(J[IIIFFIIZJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawBitmapMatrix(JJJJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawBitmapMesh(JJII[FI[IIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawCircle(JFFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawColor(JII)V
+method	android/graphics/BaseRecordingCanvas.nDrawColor(JJJI)V
+method	android/graphics/BaseRecordingCanvas.nDrawDoubleRoundRect(JFFFFFFFFFFFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawDoubleRoundRect(JFFFF[FFFFF[FJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawGlyphs(J[I[FIIIJJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawLine(JFFFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawLines(J[FIIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawMesh(JJIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawNinePatch(JJJFFFFJII)V
+method	android/graphics/BaseRecordingCanvas.nDrawOval(JFFFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawPaint(JJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawPath(JJJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawPoint(JFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawPoints(J[FIIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawRect(JFFFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawRegion(JJJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawRoundRect(JFFFFFFJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawText(JLjava/lang/String;IIFFIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawText(J[CIIFFIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawTextOnPath(JLjava/lang/String;JFFIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawTextOnPath(J[CIIJFFIJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawTextRun(JLjava/lang/String;IIIIFFZJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawTextRun(J[CIIIIFFZJJ)V
+method	android/graphics/BaseRecordingCanvas.nDrawVertices(JII[FI[FI[II[SIIJ)V
+method	android/graphics/BaseRecordingCanvas.nPunchHole(JFFFFFFF)V
+method	android/graphics/Bitmap.nativeCompress(JIILjava/io/OutputStream;[B)Z
+method	android/graphics/Bitmap.nativeComputeColorSpace(J)Landroid/graphics/ColorSpace;
+method	android/graphics/Bitmap.nativeConfig(J)I
+method	android/graphics/Bitmap.nativeCopy(JIZ)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeCopyAshmem(J)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeCopyPixelsFromBuffer(JLjava/nio/Buffer;)V
+method	android/graphics/Bitmap.nativeCopyPixelsToBuffer(JLjava/nio/Buffer;)V
+method	android/graphics/Bitmap.nativeCopyPreserveInternalConfig(J)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeCreate([IIIIIIZJ)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeCreateEmptyAshmemBitmap(IIIJ)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeCreateFromParcel(Landroid/os/Parcel;J)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeErase(JI)V
+method	android/graphics/Bitmap.nativeErase(JJJ)V
+method	android/graphics/Bitmap.nativeExtractAlpha(JJ[I)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeExtractGainmap(J)Landroid/graphics/Gainmap;
+method	android/graphics/Bitmap.nativeGenerationId(J)I
+method	android/graphics/Bitmap.nativeGetAllocationByteCount(J)I
+method	android/graphics/Bitmap.nativeGetAshmemFD(J)I
+method	android/graphics/Bitmap.nativeGetColor(JII)J
+method	android/graphics/Bitmap.nativeGetHardwareBuffer(J)Landroid/hardware/HardwareBuffer;
+method	android/graphics/Bitmap.nativeGetNativeFinalizer()J
+method	android/graphics/Bitmap.nativeGetNativeNoop()J
+method	android/graphics/Bitmap.nativeGetPixel(JII)I
+method	android/graphics/Bitmap.nativeGetPixels(J[IIIIIII)V
+method	android/graphics/Bitmap.nativeHasAlpha(J)Z
+method	android/graphics/Bitmap.nativeHasGainmap(J)Z
+method	android/graphics/Bitmap.nativeHasMipMap(J)Z
+method	android/graphics/Bitmap.nativeIsBackedByAshmem(J)Z
+method	android/graphics/Bitmap.nativeIsImmutable(J)Z
+method	android/graphics/Bitmap.nativeIsPremultiplied(J)Z
+method	android/graphics/Bitmap.nativeIsSRGB(J)Z
+method	android/graphics/Bitmap.nativeIsSRGBLinear(J)Z
+method	android/graphics/Bitmap.nativePrepareToDraw(J)V
+method	android/graphics/Bitmap.nativeReconfigure(JIIIZ)V
+method	android/graphics/Bitmap.nativeRecycle(J)V
+method	android/graphics/Bitmap.nativeRowBytes(J)I
+method	android/graphics/Bitmap.nativeSameAs(JJ)Z
+method	android/graphics/Bitmap.nativeSetColorSpace(JJ)V
+method	android/graphics/Bitmap.nativeSetGainmap(JJ)V
+method	android/graphics/Bitmap.nativeSetHasAlpha(JZZ)V
+method	android/graphics/Bitmap.nativeSetHasMipMap(JZ)V
+method	android/graphics/Bitmap.nativeSetImmutable(J)V
+method	android/graphics/Bitmap.nativeSetPixel(JIII)V
+method	android/graphics/Bitmap.nativeSetPixels(J[IIIIIII)V
+method	android/graphics/Bitmap.nativeSetPremultiplied(JZ)V
+method	android/graphics/Bitmap.nativeSkipFromParcel(Landroid/os/Parcel;)V
+method	android/graphics/Bitmap.nativeWrapHardwareBufferBitmap(Landroid/hardware/HardwareBuffer;J)Landroid/graphics/Bitmap;
+method	android/graphics/Bitmap.nativeWriteToParcel(JILandroid/os/Parcel;)Z
+method	android/graphics/BitmapFactory.nativeDecodeAsset(JLandroid/graphics/Rect;Landroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;
+method	android/graphics/BitmapFactory.nativeDecodeByteArray([BIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;
+method	android/graphics/BitmapFactory.nativeDecodeFileDescriptor(Ljava/io/FileDescriptor;Landroid/graphics/Rect;Landroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;
+method	android/graphics/BitmapFactory.nativeDecodeStream(Ljava/io/InputStream;[BLandroid/graphics/Rect;Landroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;
+method	android/graphics/BitmapFactory.nativeIsSeekable(Ljava/io/FileDescriptor;)Z
+method	android/graphics/BitmapRegionDecoder.nativeClean(J)V
+method	android/graphics/BitmapRegionDecoder.nativeDecodeRegion(JIIIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;
+method	android/graphics/BitmapRegionDecoder.nativeGetHeight(J)I
+method	android/graphics/BitmapRegionDecoder.nativeGetWidth(J)I
+method	android/graphics/BitmapRegionDecoder.nativeNewInstance(J)Landroid/graphics/BitmapRegionDecoder;
+method	android/graphics/BitmapRegionDecoder.nativeNewInstance(Ljava/io/FileDescriptor;)Landroid/graphics/BitmapRegionDecoder;
+method	android/graphics/BitmapRegionDecoder.nativeNewInstance(Ljava/io/InputStream;[B)Landroid/graphics/BitmapRegionDecoder;
+method	android/graphics/BitmapRegionDecoder.nativeNewInstance([BII)Landroid/graphics/BitmapRegionDecoder;
+method	android/graphics/BitmapShader.nativeCreate(JJIIIZZJ)J
+method	android/graphics/BlendModeColorFilter.native_CreateBlendModeFilter(II)J
+method	android/graphics/BlurMaskFilter.nativeConstructor(FI)J
+method	android/graphics/Camera.dotWithNormal(FFF)F
+method	android/graphics/Camera.getLocationX()F
+method	android/graphics/Camera.getLocationY()F
+method	android/graphics/Camera.getLocationZ()F
+method	android/graphics/Camera.nativeApplyToCanvas(J)V
+method	android/graphics/Camera.nativeConstructor()V
+method	android/graphics/Camera.nativeDestructor()V
+method	android/graphics/Camera.nativeGetMatrix(J)V
+method	android/graphics/Camera.restore()V
+method	android/graphics/Camera.rotate(FFF)V
+method	android/graphics/Camera.rotateX(F)V
+method	android/graphics/Camera.rotateY(F)V
+method	android/graphics/Camera.rotateZ(F)V
+method	android/graphics/Camera.save()V
+method	android/graphics/Camera.setLocation(FFF)V
+method	android/graphics/Camera.translate(FFF)V
+method	android/graphics/Canvas.nClipPath(JJI)Z
+method	android/graphics/Canvas.nClipRect(JFFFFI)Z
+method	android/graphics/Canvas.nClipShader(JJI)V
+method	android/graphics/Canvas.nConcat(JJ)V
+method	android/graphics/Canvas.nConcat(J[F)V
+method	android/graphics/Canvas.nFreeCaches()V
+method	android/graphics/Canvas.nFreeTextLayoutCaches()V
+method	android/graphics/Canvas.nGetClipBounds(JLandroid/graphics/Rect;)Z
+method	android/graphics/Canvas.nGetHeight(J)I
+method	android/graphics/Canvas.nGetMatrix(JJ)V
+method	android/graphics/Canvas.nGetNativeFinalizer()J
+method	android/graphics/Canvas.nGetSaveCount(J)I
+method	android/graphics/Canvas.nGetWidth(J)I
+method	android/graphics/Canvas.nInitRaster(J)J
+method	android/graphics/Canvas.nIsHighContrastText(J)Z
+method	android/graphics/Canvas.nIsOpaque(J)Z
+method	android/graphics/Canvas.nQuickReject(JFFFF)Z
+method	android/graphics/Canvas.nQuickReject(JJ)Z
+method	android/graphics/Canvas.nRestore(J)Z
+method	android/graphics/Canvas.nRestoreToCount(JI)V
+method	android/graphics/Canvas.nRestoreUnclippedLayer(JIJ)V
+method	android/graphics/Canvas.nRotate(JF)V
+method	android/graphics/Canvas.nSave(JI)I
+method	android/graphics/Canvas.nSaveLayer(JFFFFJ)I
+method	android/graphics/Canvas.nSaveLayerAlpha(JFFFFI)I
+method	android/graphics/Canvas.nSaveUnclippedLayer(JIIII)I
+method	android/graphics/Canvas.nScale(JFF)V
+method	android/graphics/Canvas.nSetBitmap(JJ)V
+method	android/graphics/Canvas.nSetCompatibilityVersion(I)V
+method	android/graphics/Canvas.nSetDrawFilter(JJ)V
+method	android/graphics/Canvas.nSetMatrix(JJ)V
+method	android/graphics/Canvas.nSkew(JFF)V
+method	android/graphics/Canvas.nTranslate(JFF)V
+method	android/graphics/CanvasProperty.nCreateFloat(F)J
+method	android/graphics/CanvasProperty.nCreatePaint(J)J
+method	android/graphics/Color.nativeHSVToColor(I[F)I
+method	android/graphics/Color.nativeRGBToHSV(III[F)V
+method	android/graphics/ColorFilter.nativeGetFinalizer()J
+method	android/graphics/ColorMatrixColorFilter.nativeColorMatrixFilter([F)J
+method	android/graphics/ColorMatrixColorFilter.nativeSetColorMatrix(J[F)V
+method	android/graphics/ColorSpace$Rgb$Native.nativeCreate(FFFFFFF[F)J
+method	android/graphics/ColorSpace$Rgb$Native.nativeGetNativeFinalizer()J
+method	android/graphics/ComposePathEffect.nativeCreate(JJ)J
+method	android/graphics/ComposeShader.nativeCreate(JJJI)J
+method	android/graphics/CornerPathEffect.nativeCreate(F)J
+method	android/graphics/DashPathEffect.nativeCreate([FF)J
+method	android/graphics/DiscretePathEffect.nativeCreate(FF)J
+method	android/graphics/DrawFilter.nativeDestructor(J)V
+method	android/graphics/EmbossMaskFilter.nativeConstructor([FFFF)J
+method	android/graphics/FontFamily.nAddAxisValue(JIF)V
+method	android/graphics/FontFamily.nAddFont(JLjava/nio/ByteBuffer;III)Z
+method	android/graphics/FontFamily.nAddFontWeightStyle(JLjava/nio/ByteBuffer;III)Z
+method	android/graphics/FontFamily.nCreateFamily(J)J
+method	android/graphics/FontFamily.nGetBuilderReleaseFunc()J
+method	android/graphics/FontFamily.nGetFamilyReleaseFunc()J
+method	android/graphics/FontFamily.nInitBuilder(Ljava/lang/String;I)J
+method	android/graphics/Gainmap.nCreateCopy(J)J
+method	android/graphics/Gainmap.nCreateEmpty()J
+method	android/graphics/Gainmap.nGetAlternativeColorSpace(J)Landroid/graphics/ColorSpace;
+method	android/graphics/Gainmap.nGetDirection(J)I
+method	android/graphics/Gainmap.nGetDisplayRatioHdr(J)F
+method	android/graphics/Gainmap.nGetDisplayRatioSdr(J)F
+method	android/graphics/Gainmap.nGetEpsilonHdr(J[F)V
+method	android/graphics/Gainmap.nGetEpsilonSdr(J[F)V
+method	android/graphics/Gainmap.nGetFinalizer()J
+method	android/graphics/Gainmap.nGetGamma(J[F)V
+method	android/graphics/Gainmap.nGetRatioMax(J[F)V
+method	android/graphics/Gainmap.nGetRatioMin(J[F)V
+method	android/graphics/Gainmap.nReadGainmapFromParcel(JLandroid/os/Parcel;)V
+method	android/graphics/Gainmap.nSetAlternativeColorSpace(JJ)V
+method	android/graphics/Gainmap.nSetBitmap(JLandroid/graphics/Bitmap;)V
+method	android/graphics/Gainmap.nSetDirection(JI)V
+method	android/graphics/Gainmap.nSetDisplayRatioHdr(JF)V
+method	android/graphics/Gainmap.nSetDisplayRatioSdr(JF)V
+method	android/graphics/Gainmap.nSetEpsilonHdr(JFFF)V
+method	android/graphics/Gainmap.nSetEpsilonSdr(JFFF)V
+method	android/graphics/Gainmap.nSetGamma(JFFF)V
+method	android/graphics/Gainmap.nSetRatioMax(JFFF)V
+method	android/graphics/Gainmap.nSetRatioMin(JFFF)V
+method	android/graphics/Gainmap.nWriteGainmapToParcel(JLandroid/os/Parcel;)V
+method	android/graphics/HardwareBufferRenderer.nCreateHardwareBufferRenderer(Landroid/hardware/HardwareBuffer;J)J
+method	android/graphics/HardwareBufferRenderer.nCreateRootRenderNode()J
+method	android/graphics/HardwareBufferRenderer.nDestroyRootRenderNode(J)V
+method	android/graphics/HardwareBufferRenderer.nGetFinalizer()J
+method	android/graphics/HardwareBufferRenderer.nRender(JIIIJLjava/util/function/Consumer;)I
+method	android/graphics/HardwareBufferRenderer.nSetLightAlpha(JFF)V
+method	android/graphics/HardwareBufferRenderer.nSetLightGeometry(JFFFF)V
+method	android/graphics/HardwareRenderer.disableVsync()V
+method	android/graphics/HardwareRenderer.isWebViewOverlaysEnabled()Z
+method	android/graphics/HardwareRenderer.nAddObserver(JJ)V
+method	android/graphics/HardwareRenderer.nAddRenderNode(JJZ)V
+method	android/graphics/HardwareRenderer.nAllocateBuffers(J)V
+method	android/graphics/HardwareRenderer.nApplyPendingTransactions(JJ)V
+method	android/graphics/HardwareRenderer.nBuildLayer(JJ)V
+method	android/graphics/HardwareRenderer.nCancelLayerUpdate(JJ)V
+method	android/graphics/HardwareRenderer.nClearSyncTransaction(J)V
+method	android/graphics/HardwareRenderer.nCopyLayerInto(JJJ)Z
+method	android/graphics/HardwareRenderer.nCopySurfaceInto(Landroid/view/Surface;IIIILandroid/graphics/HardwareRenderer$CopyRequest;)V
+method	android/graphics/HardwareRenderer.nCreateHardwareBitmap(JII)Landroid/graphics/Bitmap;
+method	android/graphics/HardwareRenderer.nCreateProxy(ZJZ)J
+method	android/graphics/HardwareRenderer.nCreateRootRenderNode()J
+method	android/graphics/HardwareRenderer.nCreateTextureLayer(J)J
+method	android/graphics/HardwareRenderer.nDeleteProxy(J)V
+method	android/graphics/HardwareRenderer.nDestroy(JJ)V
+method	android/graphics/HardwareRenderer.nDestroyHardwareResources(J)V
+method	android/graphics/HardwareRenderer.nDetachSurfaceTexture(JJ)V
+method	android/graphics/HardwareRenderer.nDrawRenderNode(JJ)V
+method	android/graphics/HardwareRenderer.nDumpGlobalProfileInfo(Ljava/io/FileDescriptor;I)V
+method	android/graphics/HardwareRenderer.nDumpProfileInfo(JLjava/io/FileDescriptor;I)V
+method	android/graphics/HardwareRenderer.nEnableOopr()V
+method	android/graphics/HardwareRenderer.nFence(J)V
+method	android/graphics/HardwareRenderer.nForceDrawNextFrame(J)V
+method	android/graphics/HardwareRenderer.nGatherPendingTransactions(JJ)Landroid/view/SurfaceControl$Transaction;
+method	android/graphics/HardwareRenderer.nGetRenderThreadTid(J)I
+method	android/graphics/HardwareRenderer.nInitDisplayInfo(IIFIJJZZZ)V
+method	android/graphics/HardwareRenderer.nIsDrawingEnabledForProcess()Z
+method	android/graphics/HardwareRenderer.nIsOoprEnabled()Z
+method	android/graphics/HardwareRenderer.nLoadSystemProperties(J)Z
+method	android/graphics/HardwareRenderer.nMergeWithNextTransaction(JJJ)V
+method	android/graphics/HardwareRenderer.nNotifyCallbackPending(JI)V
+method	android/graphics/HardwareRenderer.nNotifyExpensiveFrame(J)V
+method	android/graphics/HardwareRenderer.nNotifyFramePending(JI)V
+method	android/graphics/HardwareRenderer.nNotifyFrameVsyncId(JJ)V
+method	android/graphics/HardwareRenderer.nNotifyGpuLoadUp(J)V
+method	android/graphics/HardwareRenderer.nNotifyNoFrame(J)V
+method	android/graphics/HardwareRenderer.nOverrideProperty(Ljava/lang/String;Ljava/lang/String;)V
+method	android/graphics/HardwareRenderer.nPause(J)Z
+method	android/graphics/HardwareRenderer.nPushLayerUpdate(JJ)V
+method	android/graphics/HardwareRenderer.nRegisterAnimatingRenderNode(JJ)V
+method	android/graphics/HardwareRenderer.nRegisterVectorDrawableAnimator(JJ)V
+method	android/graphics/HardwareRenderer.nRemoveObserver(JJ)V
+method	android/graphics/HardwareRenderer.nRemoveRenderNode(JJ)V
+method	android/graphics/HardwareRenderer.nRotateProcessStatsBuffer()V
+method	android/graphics/HardwareRenderer.nSetASurfaceTransactionCallback(JLandroid/graphics/HardwareRenderer$ASurfaceTransactionCallback;)V
+method	android/graphics/HardwareRenderer.nSetBLASTBufferQueue(JJ)V
+method	android/graphics/HardwareRenderer.nSetColorMode(JI)F
+method	android/graphics/HardwareRenderer.nSetContentDrawBounds(JIIII)V
+method	android/graphics/HardwareRenderer.nSetContextPriority(I)V
+method	android/graphics/HardwareRenderer.nSetCornerRadiiCallback(JLandroid/graphics/HardwareRenderer$CornerRadiiCallback;)V
+method	android/graphics/HardwareRenderer.nSetDebuggingEnabled(Z)V
+method	android/graphics/HardwareRenderer.nSetDisplayDensityDpi(I)V
+method	android/graphics/HardwareRenderer.nSetDrawingEnabledForProcess(Z)V
+method	android/graphics/HardwareRenderer.nSetDrawingEnabledForProxy(JZ)V
+method	android/graphics/HardwareRenderer.nSetForceDark(JI)V
+method	android/graphics/HardwareRenderer.nSetFrameCallback(JLandroid/graphics/HardwareRenderer$FrameDrawingCallback;)V
+method	android/graphics/HardwareRenderer.nSetFrameCommitCallback(JLandroid/graphics/HardwareRenderer$FrameCommitCallback;)V
+method	android/graphics/HardwareRenderer.nSetFrameCompleteCallback(JLandroid/graphics/HardwareRenderer$FrameCompleteCallback;)V
+method	android/graphics/HardwareRenderer.nSetHighContrastText(Z)V
+method	android/graphics/HardwareRenderer.nSetHintSessionEnabled(JZ)V
+method	android/graphics/HardwareRenderer.nSetIsHighEndGfx(Z)V
+method	android/graphics/HardwareRenderer.nSetIsLowRam(Z)V
+method	android/graphics/HardwareRenderer.nSetIsSystemOrPersistent(Z)V
+method	android/graphics/HardwareRenderer.nSetIsolatedProcess(Z)V
+method	android/graphics/HardwareRenderer.nSetLightAlpha(JFF)V
+method	android/graphics/HardwareRenderer.nSetLightGeometry(JFFFF)V
+method	android/graphics/HardwareRenderer.nSetName(JLjava/lang/String;)V
+method	android/graphics/HardwareRenderer.nSetOpaque(JZ)V
+method	android/graphics/HardwareRenderer.nSetPictureCaptureCallback(JLandroid/graphics/HardwareRenderer$PictureCapturedCallback;)V
+method	android/graphics/HardwareRenderer.nSetPrepareSurfaceControlForWebviewCallback(JLandroid/graphics/HardwareRenderer$PrepareSurfaceControlForWebviewCallback;)V
+method	android/graphics/HardwareRenderer.nSetProcessStatsBuffer(I)V
+method	android/graphics/HardwareRenderer.nSetRtAnimationsEnabled(Z)V
+method	android/graphics/HardwareRenderer.nSetRtAnimationsEnabledForContext(JZ)V
+method	android/graphics/HardwareRenderer.nSetSdrWhitePoint(JF)V
+method	android/graphics/HardwareRenderer.nSetStopped(JZ)V
+method	android/graphics/HardwareRenderer.nSetSurface(JLandroid/view/Surface;Z)V
+method	android/graphics/HardwareRenderer.nSetSurfaceControl(JJ)V
+method	android/graphics/HardwareRenderer.nSetTargetSdrHdrRatio(JF)V
+method	android/graphics/HardwareRenderer.nSetWaitForBufferReleaseCallback(JLandroid/graphics/HardwareRenderer$WaitForBufferReleaseCallback;)V
+method	android/graphics/HardwareRenderer.nStopDrawing(J)V
+method	android/graphics/HardwareRenderer.nSyncAndDrawFrame(J[JI)I
+method	android/graphics/HardwareRenderer.nSyncNextTransaction(JLjava/util/function/Consumer;Z)Z
+method	android/graphics/HardwareRenderer.nTrimCaches(I)V
+method	android/graphics/HardwareRenderer.nTrimMemory(I)V
+method	android/graphics/HardwareRenderer.nUpdateRenderTargetSize(JJJ)V
+method	android/graphics/HardwareRenderer.preInitBufferAllocator()V
+method	android/graphics/HardwareRenderer.preload()I
+method	android/graphics/HardwareRenderer.setupPersistentGraphicsCache(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+method	android/graphics/HardwareRendererObserver.nCreateObserver(Ljava/lang/ref/WeakReference;Z)J
+method	android/graphics/HardwareRendererObserver.nGetNextBuffer(J[J)I
+method	android/graphics/ImageDecoder.nClose(J)V
+method	android/graphics/ImageDecoder.nCreate(JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;
+method	android/graphics/ImageDecoder.nCreate(Ljava/io/FileDescriptor;JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;
+method	android/graphics/ImageDecoder.nCreate(Ljava/io/InputStream;[BZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;
+method	android/graphics/ImageDecoder.nCreate(Ljava/nio/ByteBuffer;IIZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;
+method	android/graphics/ImageDecoder.nCreate([BIIZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;
+method	android/graphics/ImageDecoder.nCreateBitmapFromAshmem(IIIIIJZZ[BLandroid/graphics/NinePatch$InsetStruct;)Landroid/graphics/Bitmap;
+method	android/graphics/ImageDecoder.nCreateColorSpace([BI)Landroid/graphics/ColorSpace;
+method	android/graphics/ImageDecoder.nCreateHardwareBitmap(Landroid/graphics/Bitmap;[BLandroid/graphics/NinePatch$InsetStruct;)Landroid/graphics/Bitmap;
+method	android/graphics/ImageDecoder.nDecodeBitmap(JLandroid/graphics/ImageDecoder;IILandroid/graphics/Rect;IIJJ)Landroid/graphics/Bitmap;
+method	android/graphics/ImageDecoder.nGetSampledSize(JI)Landroid/util/Size;
+method	android/graphics/ImageDecoder.nHasFP16Support()Z
+method	android/graphics/ImageDecoder.nIsHardwareConfigAllowed(IIZ)Z
+method	android/graphics/ImageDecoder.nIsP010SupportedForAV1()Z
+method	android/graphics/ImageDecoder.nSeal(I)V
+method	android/graphics/ImageDecoder.nSerializeColorSpace(J)[B
+method	android/graphics/Interpolator.nativeConstructor(II)J
+method	android/graphics/Interpolator.nativeDestructor(J)V
+method	android/graphics/Interpolator.nativeReset(JII)V
+method	android/graphics/Interpolator.nativeSetKeyFrame(JII[F[F)V
+method	android/graphics/Interpolator.nativeSetRepeatMirror(JFZ)V
+method	android/graphics/Interpolator.nativeTimeToValues(JI[F)I
+method	android/graphics/LightingColorFilter.native_CreateLightingFilter(II)J
+method	android/graphics/LightingColorFilter.native_SetLightingFilterAdd(JI)V
+method	android/graphics/LightingColorFilter.native_SetLightingFilterMul(JI)V
+method	android/graphics/LinearGradient.nativeCreate(JFFFF[J[FIJ)J
+method	android/graphics/MaskFilter.nativeDestructor(J)V
+method	android/graphics/Matrix$ExtraNatives.nCreate(J)J
+method	android/graphics/Matrix$ExtraNatives.nGetNativeFinalizer()J
+method	android/graphics/Matrix.nEquals(JJ)Z
+method	android/graphics/Matrix.nGetValues(J[F)V
+method	android/graphics/Matrix.nInvert(JJ)Z
+method	android/graphics/Matrix.nIsAffine(J)Z
+method	android/graphics/Matrix.nIsIdentity(J)Z
+method	android/graphics/Matrix.nMapPoints(J[FI[FIIZ)V
+method	android/graphics/Matrix.nMapRadius(JF)F
+method	android/graphics/Matrix.nMapRect(JLandroid/graphics/RectF;Landroid/graphics/RectF;)Z
+method	android/graphics/Matrix.nPostConcat(JJ)V
+method	android/graphics/Matrix.nPostRotate(JF)V
+method	android/graphics/Matrix.nPostRotate(JFFF)V
+method	android/graphics/Matrix.nPostScale(JFF)V
+method	android/graphics/Matrix.nPostScale(JFFFF)V
+method	android/graphics/Matrix.nPostSkew(JFF)V
+method	android/graphics/Matrix.nPostSkew(JFFFF)V
+method	android/graphics/Matrix.nPostTranslate(JFF)V
+method	android/graphics/Matrix.nPreConcat(JJ)V
+method	android/graphics/Matrix.nPreRotate(JF)V
+method	android/graphics/Matrix.nPreRotate(JFFF)V
+method	android/graphics/Matrix.nPreScale(JFF)V
+method	android/graphics/Matrix.nPreScale(JFFFF)V
+method	android/graphics/Matrix.nPreSkew(JFF)V
+method	android/graphics/Matrix.nPreSkew(JFFFF)V
+method	android/graphics/Matrix.nPreTranslate(JFF)V
+method	android/graphics/Matrix.nRectStaysRect(J)Z
+method	android/graphics/Matrix.nReset(J)V
+method	android/graphics/Matrix.nSet(JJ)V
+method	android/graphics/Matrix.nSetConcat(JJJ)V
+method	android/graphics/Matrix.nSetPolyToPoly(J[FI[FII)Z
+method	android/graphics/Matrix.nSetRectToRect(JLandroid/graphics/RectF;Landroid/graphics/RectF;I)Z
+method	android/graphics/Matrix.nSetRotate(JF)V
+method	android/graphics/Matrix.nSetRotate(JFFF)V
+method	android/graphics/Matrix.nSetScale(JFF)V
+method	android/graphics/Matrix.nSetScale(JFFFF)V
+method	android/graphics/Matrix.nSetSinCos(JFF)V
+method	android/graphics/Matrix.nSetSinCos(JFFFF)V
+method	android/graphics/Matrix.nSetSkew(JFF)V
+method	android/graphics/Matrix.nSetSkew(JFFFF)V
+method	android/graphics/Matrix.nSetTranslate(JFF)V
+method	android/graphics/Matrix.nSetValues(J[F)V
+method	android/graphics/Mesh.nativeGetFinalizer()J
+method	android/graphics/Mesh.nativeMake(JILjava/nio/Buffer;ZIIFFFF)J
+method	android/graphics/Mesh.nativeMakeIndexed(JILjava/nio/Buffer;ZIILjava/nio/ShortBuffer;ZIIFFFF)J
+method	android/graphics/Mesh.nativeUpdateUniforms(JLjava/lang/String;FFFFI)V
+method	android/graphics/Mesh.nativeUpdateUniforms(JLjava/lang/String;IIIII)V
+method	android/graphics/Mesh.nativeUpdateUniforms(JLjava/lang/String;[FZ)V
+method	android/graphics/Mesh.nativeUpdateUniforms(JLjava/lang/String;[I)V
+method	android/graphics/MeshSpecification.nativeGetFinalizer()J
+method	android/graphics/MeshSpecification.nativeMake([Landroid/graphics/MeshSpecification$Attribute;I[Landroid/graphics/MeshSpecification$Varying;Ljava/lang/String;Ljava/lang/String;)J
+method	android/graphics/MeshSpecification.nativeMakeWithAlpha([Landroid/graphics/MeshSpecification$Attribute;I[Landroid/graphics/MeshSpecification$Varying;Ljava/lang/String;Ljava/lang/String;JI)J
+method	android/graphics/MeshSpecification.nativeMakeWithCS([Landroid/graphics/MeshSpecification$Attribute;I[Landroid/graphics/MeshSpecification$Varying;Ljava/lang/String;Ljava/lang/String;J)J
+method	android/graphics/NinePatch.isNinePatchChunk([B)Z
+method	android/graphics/NinePatch.nativeFinalize(J)V
+method	android/graphics/NinePatch.nativeGetTransparentRegion(JJLandroid/graphics/Rect;)J
+method	android/graphics/NinePatch.validateNinePatchChunk([B)J
+method	android/graphics/Paint.nAddFontVariationToBuilder(JIF)V
+method	android/graphics/Paint.nAscent(J)F
+method	android/graphics/Paint.nBreakText(JLjava/lang/String;ZFI[F)I
+method	android/graphics/Paint.nBreakText(J[CIIFI[F)I
+method	android/graphics/Paint.nCreateFontVariationBuilder(I)J
+method	android/graphics/Paint.nDescent(J)F
+method	android/graphics/Paint.nEqualsForTextMeasurement(JJ)Z
+method	android/graphics/Paint.nGetCharArrayBounds(J[CIIILandroid/graphics/Rect;)V
+method	android/graphics/Paint.nGetElegantTextHeight(J)I
+method	android/graphics/Paint.nGetEndHyphenEdit(J)I
+method	android/graphics/Paint.nGetFillPath(JJJ)Z
+method	android/graphics/Paint.nGetFlags(J)I
+method	android/graphics/Paint.nGetFontMetrics(JLandroid/graphics/Paint$FontMetrics;Z)F
+method	android/graphics/Paint.nGetFontMetricsInt(JLandroid/graphics/Paint$FontMetricsInt;Z)I
+method	android/graphics/Paint.nGetFontMetricsIntForText(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V
+method	android/graphics/Paint.nGetFontMetricsIntForText(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V
+method	android/graphics/Paint.nGetHinting(J)I
+method	android/graphics/Paint.nGetLetterSpacing(J)F
+method	android/graphics/Paint.nGetNativeFinalizer()J
+method	android/graphics/Paint.nGetOffsetForAdvance(J[CIIIIZF)I
+method	android/graphics/Paint.nGetRunAdvance(J[CIIIIZI)F
+method	android/graphics/Paint.nGetRunCharacterAdvance(J[CIIIIZI[FILandroid/graphics/RectF;Landroid/graphics/Paint$RunInfo;)F
+method	android/graphics/Paint.nGetStartHyphenEdit(J)I
+method	android/graphics/Paint.nGetStrikeThruPosition(J)F
+method	android/graphics/Paint.nGetStrikeThruThickness(J)F
+method	android/graphics/Paint.nGetStringBounds(JLjava/lang/String;IIILandroid/graphics/Rect;)V
+method	android/graphics/Paint.nGetStrokeCap(J)I
+method	android/graphics/Paint.nGetStrokeJoin(J)I
+method	android/graphics/Paint.nGetStrokeMiter(J)F
+method	android/graphics/Paint.nGetStrokeWidth(J)F
+method	android/graphics/Paint.nGetStyle(J)I
+method	android/graphics/Paint.nGetTextAdvances(JLjava/lang/String;IIIII[FI)F
+method	android/graphics/Paint.nGetTextAdvances(J[CIIIII[FI)F
+method	android/graphics/Paint.nGetTextAlign(J)I
+method	android/graphics/Paint.nGetTextPath(JILjava/lang/String;IIFFJ)V
+method	android/graphics/Paint.nGetTextPath(JI[CIIFFJ)V
+method	android/graphics/Paint.nGetTextRunCursor(JLjava/lang/String;IIIII)I
+method	android/graphics/Paint.nGetTextRunCursor(J[CIIIII)I
+method	android/graphics/Paint.nGetTextScaleX(J)F
+method	android/graphics/Paint.nGetTextSize(J)F
+method	android/graphics/Paint.nGetTextSkewX(J)F
+method	android/graphics/Paint.nGetUnderlinePosition(J)F
+method	android/graphics/Paint.nGetUnderlineThickness(J)F
+method	android/graphics/Paint.nGetWordSpacing(J)F
+method	android/graphics/Paint.nHasGlyph(JILjava/lang/String;)Z
+method	android/graphics/Paint.nHasShadowLayer(J)Z
+method	android/graphics/Paint.nInit()J
+method	android/graphics/Paint.nInitWithPaint(J)J
+method	android/graphics/Paint.nReset(J)V
+method	android/graphics/Paint.nSet(JJ)V
+method	android/graphics/Paint.nSetAlpha(JI)V
+method	android/graphics/Paint.nSetAntiAlias(JZ)V
+method	android/graphics/Paint.nSetColor(JI)V
+method	android/graphics/Paint.nSetColor(JJJ)V
+method	android/graphics/Paint.nSetColorFilter(JJ)J
+method	android/graphics/Paint.nSetDither(JZ)V
+method	android/graphics/Paint.nSetElegantTextHeight(JI)V
+method	android/graphics/Paint.nSetEndHyphenEdit(JI)V
+method	android/graphics/Paint.nSetFakeBoldText(JZ)V
+method	android/graphics/Paint.nSetFilterBitmap(JZ)V
+method	android/graphics/Paint.nSetFlags(JI)V
+method	android/graphics/Paint.nSetFontFeatureSettings(JLjava/lang/String;)V
+method	android/graphics/Paint.nSetFontVariationOverride(JJ)V
+method	android/graphics/Paint.nSetHinting(JI)V
+method	android/graphics/Paint.nSetLetterSpacing(JF)V
+method	android/graphics/Paint.nSetLinearText(JZ)V
+method	android/graphics/Paint.nSetMaskFilter(JJ)J
+method	android/graphics/Paint.nSetPathEffect(JJ)J
+method	android/graphics/Paint.nSetShader(JJ)J
+method	android/graphics/Paint.nSetShadowLayer(JFFFJJ)V
+method	android/graphics/Paint.nSetStartHyphenEdit(JI)V
+method	android/graphics/Paint.nSetStrikeThruText(JZ)V
+method	android/graphics/Paint.nSetStrokeCap(JI)V
+method	android/graphics/Paint.nSetStrokeJoin(JI)V
+method	android/graphics/Paint.nSetStrokeMiter(JF)V
+method	android/graphics/Paint.nSetStrokeWidth(JF)V
+method	android/graphics/Paint.nSetStyle(JI)V
+method	android/graphics/Paint.nSetSubpixelText(JZ)V
+method	android/graphics/Paint.nSetTextAlign(JI)V
+method	android/graphics/Paint.nSetTextLocales(JLjava/lang/String;)I
+method	android/graphics/Paint.nSetTextLocalesByMinikinLocaleListId(JI)V
+method	android/graphics/Paint.nSetTextScaleX(JF)V
+method	android/graphics/Paint.nSetTextSize(JF)V
+method	android/graphics/Paint.nSetTextSkewX(JF)V
+method	android/graphics/Paint.nSetTypeface(JJ)V
+method	android/graphics/Paint.nSetUnderlineText(JZ)V
+method	android/graphics/Paint.nSetWordSpacing(JF)V
+method	android/graphics/Paint.nSetXfermode(JI)V
+method	android/graphics/Paint.nSetXfermode(JJ)V
+method	android/graphics/PaintFlagsDrawFilter.nativeConstructor(II)J
+method	android/graphics/Path.nAddArc(JFFFFFF)V
+method	android/graphics/Path.nAddCircle(JFFFI)V
+method	android/graphics/Path.nAddOval(JFFFFI)V
+method	android/graphics/Path.nAddPath(JJ)V
+method	android/graphics/Path.nAddPath(JJFF)V
+method	android/graphics/Path.nAddPath(JJJ)V
+method	android/graphics/Path.nAddRect(JFFFFI)V
+method	android/graphics/Path.nAddRoundRect(JFFFFFFI)V
+method	android/graphics/Path.nAddRoundRect(JFFFF[FI)V
+method	android/graphics/Path.nApproximate(JF)[F
+method	android/graphics/Path.nArcTo(JFFFFFFZ)V
+method	android/graphics/Path.nClose(J)V
+method	android/graphics/Path.nComputeBounds(JLandroid/graphics/RectF;)V
+method	android/graphics/Path.nConicTo(JFFFFF)V
+method	android/graphics/Path.nCubicTo(JFFFFFF)V
+method	android/graphics/Path.nGetFillType(J)I
+method	android/graphics/Path.nGetFinalizer()J
+method	android/graphics/Path.nGetGenerationID(J)I
+method	android/graphics/Path.nIncReserve(JI)V
+method	android/graphics/Path.nInit()J
+method	android/graphics/Path.nInit(J)J
+method	android/graphics/Path.nInterpolate(JJFJ)Z
+method	android/graphics/Path.nIsConvex(J)Z
+method	android/graphics/Path.nIsEmpty(J)Z
+method	android/graphics/Path.nIsInterpolatable(JJ)Z
+method	android/graphics/Path.nIsRect(JLandroid/graphics/RectF;)Z
+method	android/graphics/Path.nLineTo(JFF)V
+method	android/graphics/Path.nMoveTo(JFF)V
+method	android/graphics/Path.nOffset(JFF)V
+method	android/graphics/Path.nOp(JJIJ)Z
+method	android/graphics/Path.nQuadTo(JFFFF)V
+method	android/graphics/Path.nRConicTo(JFFFFF)V
+method	android/graphics/Path.nRCubicTo(JFFFFFF)V
+method	android/graphics/Path.nRLineTo(JFF)V
+method	android/graphics/Path.nRMoveTo(JFF)V
+method	android/graphics/Path.nRQuadTo(JFFFF)V
+method	android/graphics/Path.nReset(J)V
+method	android/graphics/Path.nRewind(J)V
+method	android/graphics/Path.nSet(JJ)V
+method	android/graphics/Path.nSetFillType(JI)V
+method	android/graphics/Path.nSetLastPoint(JFF)V
+method	android/graphics/Path.nTransform(JJ)V
+method	android/graphics/Path.nTransform(JJJ)V
+method	android/graphics/PathDashPathEffect.nativeCreate(JFFI)J
+method	android/graphics/PathEffect.nativeDestructor(J)V
+method	android/graphics/PathIterator.nCreate(J)J
+method	android/graphics/PathIterator.nGetFinalizer()J
+method	android/graphics/PathIterator.nNext(JJ)I
+method	android/graphics/PathIterator.nNextHost(J[F)I
+method	android/graphics/PathIterator.nPeek(J)I
+method	android/graphics/PathMeasure.native_create(JZ)J
+method	android/graphics/PathMeasure.native_destroy(J)V
+method	android/graphics/PathMeasure.native_getLength(J)F
+method	android/graphics/PathMeasure.native_getMatrix(JFJI)Z
+method	android/graphics/PathMeasure.native_getPosTan(JF[F[F)Z
+method	android/graphics/PathMeasure.native_getSegment(JFFJZ)Z
+method	android/graphics/PathMeasure.native_isClosed(J)Z
+method	android/graphics/PathMeasure.native_nextContour(J)Z
+method	android/graphics/PathMeasure.native_setPath(JJZ)V
+method	android/graphics/Picture.nativeBeginRecording(JII)J
+method	android/graphics/Picture.nativeConstructor(J)J
+method	android/graphics/Picture.nativeCreateFromStream(Ljava/io/InputStream;[B)J
+method	android/graphics/Picture.nativeDestructor(J)V
+method	android/graphics/Picture.nativeDraw(JJ)V
+method	android/graphics/Picture.nativeEndRecording(J)V
+method	android/graphics/Picture.nativeGetHeight(J)I
+method	android/graphics/Picture.nativeGetWidth(J)I
+method	android/graphics/Picture.nativeWriteToStream(JLjava/io/OutputStream;[B)Z
+method	android/graphics/PorterDuffColorFilter.native_CreateBlendModeFilter(II)J
+method	android/graphics/RadialGradient.nativeCreate(JFFFFFF[J[FIJ)J
+method	android/graphics/RecordingCanvas.nCreateDisplayListCanvas(JII)J
+method	android/graphics/RecordingCanvas.nDrawCircle(JJJJJ)V
+method	android/graphics/RecordingCanvas.nDrawRenderNode(JJ)V
+method	android/graphics/RecordingCanvas.nDrawRipple(JJJJJJJIJ)V
+method	android/graphics/RecordingCanvas.nDrawRoundRect(JJJJJJJJ)V
+method	android/graphics/RecordingCanvas.nDrawTextureLayer(JJ)V
+method	android/graphics/RecordingCanvas.nDrawWebViewFunctor(JI)V
+method	android/graphics/RecordingCanvas.nEnableZ(JZ)V
+method	android/graphics/RecordingCanvas.nFinishRecording(JJ)V
+method	android/graphics/RecordingCanvas.nGetMaximumTextureHeight()I
+method	android/graphics/RecordingCanvas.nGetMaximumTextureWidth()I
+method	android/graphics/RecordingCanvas.nResetDisplayListCanvas(JJII)V
+method	android/graphics/Region.contains(II)Z
+method	android/graphics/Region.isComplex()Z
+method	android/graphics/Region.isEmpty()Z
+method	android/graphics/Region.isRect()Z
+method	android/graphics/Region.nativeConstructor()J
+method	android/graphics/Region.nativeCreateFromParcel(Landroid/os/Parcel;)J
+method	android/graphics/Region.nativeDestructor(J)V
+method	android/graphics/Region.nativeEquals(JJ)Z
+method	android/graphics/Region.nativeGetBoundaryPath(JJ)Z
+method	android/graphics/Region.nativeGetBounds(JLandroid/graphics/Rect;)Z
+method	android/graphics/Region.nativeOp(JIIIII)Z
+method	android/graphics/Region.nativeOp(JJJI)Z
+method	android/graphics/Region.nativeOp(JLandroid/graphics/Rect;JI)Z
+method	android/graphics/Region.nativeSetPath(JJJ)Z
+method	android/graphics/Region.nativeSetRect(JIIII)Z
+method	android/graphics/Region.nativeSetRegion(JJ)V
+method	android/graphics/Region.nativeToString(J)Ljava/lang/String;
+method	android/graphics/Region.nativeWriteToParcel(JLandroid/os/Parcel;)Z
+method	android/graphics/Region.quickContains(IIII)Z
+method	android/graphics/Region.quickReject(IIII)Z
+method	android/graphics/Region.quickReject(Landroid/graphics/Region;)Z
+method	android/graphics/Region.scale(FLandroid/graphics/Region;)V
+method	android/graphics/Region.translate(IILandroid/graphics/Region;)V
+method	android/graphics/RegionIterator.nativeConstructor(J)J
+method	android/graphics/RegionIterator.nativeDestructor(J)V
+method	android/graphics/RegionIterator.nativeNext(JLandroid/graphics/Rect;)Z
+method	android/graphics/RenderEffect.nativeCreateBitmapEffect(JFFFFFFFF)J
+method	android/graphics/RenderEffect.nativeCreateBlendModeEffect(JJI)J
+method	android/graphics/RenderEffect.nativeCreateBlurEffect(FFJI)J
+method	android/graphics/RenderEffect.nativeCreateChainEffect(JJ)J
+method	android/graphics/RenderEffect.nativeCreateColorFilterEffect(JJ)J
+method	android/graphics/RenderEffect.nativeCreateOffsetEffect(FFJ)J
+method	android/graphics/RenderEffect.nativeCreateRuntimeShaderEffect(JLjava/lang/String;)J
+method	android/graphics/RenderEffect.nativeCreateShaderEffect(J)J
+method	android/graphics/RenderEffect.nativeGetFinalizer()J
+method	android/graphics/RenderNode.nAddAnimator(JJ)V
+method	android/graphics/RenderNode.nClearStretch(J)Z
+method	android/graphics/RenderNode.nCreate(Ljava/lang/String;)J
+method	android/graphics/RenderNode.nDiscardDisplayList(J)V
+method	android/graphics/RenderNode.nEndAllAnimators(J)V
+method	android/graphics/RenderNode.nForceEndAnimators(J)V
+method	android/graphics/RenderNode.nGetAllocatedSize(J)I
+method	android/graphics/RenderNode.nGetAllowForceDark(J)Z
+method	android/graphics/RenderNode.nGetAlpha(J)F
+method	android/graphics/RenderNode.nGetAmbientShadowColor(J)I
+method	android/graphics/RenderNode.nGetAnimationMatrix(JJ)Z
+method	android/graphics/RenderNode.nGetBottom(J)I
+method	android/graphics/RenderNode.nGetCameraDistance(J)F
+method	android/graphics/RenderNode.nGetClipToBounds(J)Z
+method	android/graphics/RenderNode.nGetClipToOutline(J)Z
+method	android/graphics/RenderNode.nGetElevation(J)F
+method	android/graphics/RenderNode.nGetHeight(J)I
+method	android/graphics/RenderNode.nGetInverseTransformMatrix(JJ)V
+method	android/graphics/RenderNode.nGetLayerType(J)I
+method	android/graphics/RenderNode.nGetLeft(J)I
+method	android/graphics/RenderNode.nGetNativeFinalizer()J
+method	android/graphics/RenderNode.nGetPivotX(J)F
+method	android/graphics/RenderNode.nGetPivotY(J)F
+method	android/graphics/RenderNode.nGetRight(J)I
+method	android/graphics/RenderNode.nGetRotation(J)F
+method	android/graphics/RenderNode.nGetRotationX(J)F
+method	android/graphics/RenderNode.nGetRotationY(J)F
+method	android/graphics/RenderNode.nGetScaleX(J)F
+method	android/graphics/RenderNode.nGetScaleY(J)F
+method	android/graphics/RenderNode.nGetSpotShadowColor(J)I
+method	android/graphics/RenderNode.nGetTop(J)I
+method	android/graphics/RenderNode.nGetTransformMatrix(JJ)V
+method	android/graphics/RenderNode.nGetTranslationX(J)F
+method	android/graphics/RenderNode.nGetTranslationY(J)F
+method	android/graphics/RenderNode.nGetTranslationZ(J)F
+method	android/graphics/RenderNode.nGetUniqueId(J)J
+method	android/graphics/RenderNode.nGetUsageSize(J)I
+method	android/graphics/RenderNode.nGetWidth(J)I
+method	android/graphics/RenderNode.nHasIdentityMatrix(J)Z
+method	android/graphics/RenderNode.nHasOverlappingRendering(J)Z
+method	android/graphics/RenderNode.nHasShadow(J)Z
+method	android/graphics/RenderNode.nIsPivotExplicitlySet(J)Z
+method	android/graphics/RenderNode.nIsValid(J)Z
+method	android/graphics/RenderNode.nOffsetLeftAndRight(JI)Z
+method	android/graphics/RenderNode.nOffsetTopAndBottom(JI)Z
+method	android/graphics/RenderNode.nOutput(J)V
+method	android/graphics/RenderNode.nRequestPositionUpdates(JLjava/lang/ref/WeakReference;)V
+method	android/graphics/RenderNode.nResetPivot(J)Z
+method	android/graphics/RenderNode.nSetAllowForceDark(JZ)Z
+method	android/graphics/RenderNode.nSetAlpha(JF)Z
+method	android/graphics/RenderNode.nSetAmbientShadowColor(JI)Z
+method	android/graphics/RenderNode.nSetAnimationMatrix(JJ)Z
+method	android/graphics/RenderNode.nSetBackdropRenderEffect(JJ)Z
+method	android/graphics/RenderNode.nSetBottom(JI)Z
+method	android/graphics/RenderNode.nSetCameraDistance(JF)Z
+method	android/graphics/RenderNode.nSetClipBounds(JIIII)Z
+method	android/graphics/RenderNode.nSetClipBoundsEmpty(J)Z
+method	android/graphics/RenderNode.nSetClipToBounds(JZ)Z
+method	android/graphics/RenderNode.nSetClipToOutline(JZ)Z
+method	android/graphics/RenderNode.nSetElevation(JF)Z
+method	android/graphics/RenderNode.nSetHasOverlappingRendering(JZ)Z
+method	android/graphics/RenderNode.nSetIsTextureView(J)V
+method	android/graphics/RenderNode.nSetLayerPaint(JJ)Z
+method	android/graphics/RenderNode.nSetLayerType(JI)Z
+method	android/graphics/RenderNode.nSetLeft(JI)Z
+method	android/graphics/RenderNode.nSetLeftTopRightBottom(JIIII)Z
+method	android/graphics/RenderNode.nSetOutlineEmpty(J)Z
+method	android/graphics/RenderNode.nSetOutlineNone(J)Z
+method	android/graphics/RenderNode.nSetOutlinePath(JJFZ)Z
+method	android/graphics/RenderNode.nSetOutlineRoundRect(JIIIIFFZ)Z
+method	android/graphics/RenderNode.nSetPivotX(JF)Z
+method	android/graphics/RenderNode.nSetPivotY(JF)Z
+method	android/graphics/RenderNode.nSetProjectBackwards(JZ)Z
+method	android/graphics/RenderNode.nSetProjectionReceiver(JZ)Z
+method	android/graphics/RenderNode.nSetRenderEffect(JJ)Z
+method	android/graphics/RenderNode.nSetRevealClip(JZFFF)Z
+method	android/graphics/RenderNode.nSetRight(JI)Z
+method	android/graphics/RenderNode.nSetRotation(JF)Z
+method	android/graphics/RenderNode.nSetRotationX(JF)Z
+method	android/graphics/RenderNode.nSetRotationY(JF)Z
+method	android/graphics/RenderNode.nSetScaleX(JF)Z
+method	android/graphics/RenderNode.nSetScaleY(JF)Z
+method	android/graphics/RenderNode.nSetSpotShadowColor(JI)Z
+method	android/graphics/RenderNode.nSetStaticMatrix(JJ)Z
+method	android/graphics/RenderNode.nSetTop(JI)Z
+method	android/graphics/RenderNode.nSetTranslationX(JF)Z
+method	android/graphics/RenderNode.nSetTranslationY(JF)Z
+method	android/graphics/RenderNode.nSetTranslationZ(JF)Z
+method	android/graphics/RenderNode.nSetUsageHint(JI)V
+method	android/graphics/RenderNode.nStretch(JFFFF)Z
+method	android/graphics/RuntimeColorFilter.nativeCreateRuntimeColorFilter(Ljava/lang/String;)J
+method	android/graphics/RuntimeColorFilter.nativeUpdateChild(JLjava/lang/String;J)V
+method	android/graphics/RuntimeColorFilter.nativeUpdateInputColorFilter(JLjava/lang/String;J)V
+method	android/graphics/RuntimeColorFilter.nativeUpdateUniforms(JLjava/lang/String;FFFFI)V
+method	android/graphics/RuntimeColorFilter.nativeUpdateUniforms(JLjava/lang/String;IIIII)V
+method	android/graphics/RuntimeColorFilter.nativeUpdateUniforms(JLjava/lang/String;[FZ)V
+method	android/graphics/RuntimeColorFilter.nativeUpdateUniforms(JLjava/lang/String;[I)V
+method	android/graphics/RuntimeShader.nativeCreateBuilder(Ljava/lang/String;)J
+method	android/graphics/RuntimeShader.nativeCreateBuilderFromExisting(J)J
+method	android/graphics/RuntimeShader.nativeCreateShader(JJ)J
+method	android/graphics/RuntimeShader.nativeCreateShader(JJJ)J
+method	android/graphics/RuntimeShader.nativeGetFinalizer()J
+method	android/graphics/RuntimeShader.nativeUpdateChild(JLjava/lang/String;J)V
+method	android/graphics/RuntimeShader.nativeUpdateColorFilter(JLjava/lang/String;J)V
+method	android/graphics/RuntimeShader.nativeUpdateShader(JLjava/lang/String;J)V
+method	android/graphics/RuntimeShader.nativeUpdateUniforms(JLjava/lang/String;FFFFI)V
+method	android/graphics/RuntimeShader.nativeUpdateUniforms(JLjava/lang/String;IIIII)V
+method	android/graphics/RuntimeShader.nativeUpdateUniforms(JLjava/lang/String;[FZ)V
+method	android/graphics/RuntimeShader.nativeUpdateUniforms(JLjava/lang/String;[I)V
+method	android/graphics/Shader.nativeGetFinalizer()J
+method	android/graphics/SumPathEffect.nativeCreate(JJ)J
+method	android/graphics/SweepGradient.nativeCreate(JFF[J[FJ)J
+method	android/graphics/TableMaskFilter.nativeNewClip(II)J
+method	android/graphics/TableMaskFilter.nativeNewGamma(F)J
+method	android/graphics/TableMaskFilter.nativeNewTable([B)J
+method	android/graphics/Typeface.nativeAddFontCollections(J)V
+method	android/graphics/Typeface.nativeCreateFromArray([JJII)J
+method	android/graphics/Typeface.nativeCreateFromTypeface(JI)J
+method	android/graphics/Typeface.nativeCreateFromTypefaceWithExactStyle(JIZ)J
+method	android/graphics/Typeface.nativeCreateFromTypefaceWithVariation(JLjava/util/List;)J
+method	android/graphics/Typeface.nativeCreateWeightAlias(JI)J
+method	android/graphics/Typeface.nativeForceSetStaticFinalField(Ljava/lang/String;Landroid/graphics/Typeface;)V
+method	android/graphics/Typeface.nativeGetReleaseFunc()J
+method	android/graphics/Typeface.nativeGetStyle(J)I
+method	android/graphics/Typeface.nativeGetSupportedAxes(J)[I
+method	android/graphics/Typeface.nativeGetWeight(J)I
+method	android/graphics/Typeface.nativeReadTypefaces(Ljava/nio/ByteBuffer;I)[J
+method	android/graphics/Typeface.nativeRegisterGenericFamily(Ljava/lang/String;J)V
+method	android/graphics/Typeface.nativeRegisterLocaleList(Ljava/lang/String;)V
+method	android/graphics/Typeface.nativeSetDefault(J)V
+method	android/graphics/Typeface.nativeSetFontRenderingBackend(I)Z
+method	android/graphics/Typeface.nativeWarmUpCache(Ljava/lang/String;)V
+method	android/graphics/Typeface.nativeWriteTypefaces(Ljava/nio/ByteBuffer;I[J)I
+method	android/graphics/YuvImage.nativeCompressToJpeg([BIII[I[IILjava/io/OutputStream;[B)Z
+method	android/graphics/YuvImage.nativeCompressToJpegR([BI[BIIIILjava/io/OutputStream;[B[B[I[I)Z
+method	android/graphics/animation/NativeInterpolatorFactory.createAccelerateDecelerateInterpolator()J
+method	android/graphics/animation/NativeInterpolatorFactory.createAccelerateInterpolator(F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createAnticipateInterpolator(F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createAnticipateOvershootInterpolator(F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createBounceInterpolator()J
+method	android/graphics/animation/NativeInterpolatorFactory.createCycleInterpolator(F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createDecelerateInterpolator(F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createLinearInterpolator()J
+method	android/graphics/animation/NativeInterpolatorFactory.createLutInterpolator([F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createOvershootInterpolator(F)J
+method	android/graphics/animation/NativeInterpolatorFactory.createPathInterpolator([F[F)J
+method	android/graphics/animation/RenderNodeAnimator.nCreateAnimator(IF)J
+method	android/graphics/animation/RenderNodeAnimator.nCreateCanvasPropertyFloatAnimator(JF)J
+method	android/graphics/animation/RenderNodeAnimator.nCreateCanvasPropertyPaintAnimator(JIF)J
+method	android/graphics/animation/RenderNodeAnimator.nCreateRevealAnimator(IIFF)J
+method	android/graphics/animation/RenderNodeAnimator.nEnd(J)V
+method	android/graphics/animation/RenderNodeAnimator.nGetDuration(J)J
+method	android/graphics/animation/RenderNodeAnimator.nSetAllowRunningAsync(JZ)V
+method	android/graphics/animation/RenderNodeAnimator.nSetDuration(JJ)V
+method	android/graphics/animation/RenderNodeAnimator.nSetInterpolator(JJ)V
+method	android/graphics/animation/RenderNodeAnimator.nSetListener(JLandroid/graphics/animation/RenderNodeAnimator;)V
+method	android/graphics/animation/RenderNodeAnimator.nSetStartDelay(JJ)V
+method	android/graphics/animation/RenderNodeAnimator.nSetStartValue(JF)V
+method	android/graphics/animation/RenderNodeAnimator.nStart(J)V
+method	android/graphics/drawable/AnimatedImageDrawable.nCreate(JLandroid/graphics/ImageDecoder;IIJZLandroid/graphics/Rect;)J
+method	android/graphics/drawable/AnimatedImageDrawable.nDraw(JJ)J
+method	android/graphics/drawable/AnimatedImageDrawable.nGetAlpha(J)I
+method	android/graphics/drawable/AnimatedImageDrawable.nGetFilterBitmap(J)Z
+method	android/graphics/drawable/AnimatedImageDrawable.nGetNativeFinalizer()J
+method	android/graphics/drawable/AnimatedImageDrawable.nGetRepeatCount(J)I
+method	android/graphics/drawable/AnimatedImageDrawable.nIsRunning(J)Z
+method	android/graphics/drawable/AnimatedImageDrawable.nNativeByteSize(J)J
+method	android/graphics/drawable/AnimatedImageDrawable.nSetAlpha(JI)V
+method	android/graphics/drawable/AnimatedImageDrawable.nSetBounds(JLandroid/graphics/Rect;)V
+method	android/graphics/drawable/AnimatedImageDrawable.nSetColorFilter(JJ)V
+method	android/graphics/drawable/AnimatedImageDrawable.nSetFilterBitmap(JZ)Z
+method	android/graphics/drawable/AnimatedImageDrawable.nSetMirrored(JZ)V
+method	android/graphics/drawable/AnimatedImageDrawable.nSetOnAnimationEndListener(JLjava/lang/ref/WeakReference;)V
+method	android/graphics/drawable/AnimatedImageDrawable.nSetOnFrameRateHintListener(JLjava/lang/ref/WeakReference;)V
+method	android/graphics/drawable/AnimatedImageDrawable.nSetRepeatCount(JI)V
+method	android/graphics/drawable/AnimatedImageDrawable.nStart(J)Z
+method	android/graphics/drawable/AnimatedImageDrawable.nStop(J)Z
+method	android/graphics/drawable/AnimatedVectorDrawable.nAddAnimator(JJJJJII)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nCreateAnimatorSet()J
+method	android/graphics/drawable/AnimatedVectorDrawable.nCreateGroupPropertyHolder(JIFF)J
+method	android/graphics/drawable/AnimatedVectorDrawable.nCreatePathColorPropertyHolder(JIII)J
+method	android/graphics/drawable/AnimatedVectorDrawable.nCreatePathDataPropertyHolder(JJJ)J
+method	android/graphics/drawable/AnimatedVectorDrawable.nCreatePathPropertyHolder(JIFF)J
+method	android/graphics/drawable/AnimatedVectorDrawable.nCreateRootAlphaPropertyHolder(JFF)J
+method	android/graphics/drawable/AnimatedVectorDrawable.nEnd(J)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nReset(J)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nReverse(JLandroid/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT;I)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nSetPropertyHolderData(J[FI)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nSetPropertyHolderData(J[II)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nSetVectorDrawableTarget(JJ)V
+method	android/graphics/drawable/AnimatedVectorDrawable.nStart(JLandroid/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT;I)V
+method	android/graphics/drawable/VectorDrawable.nAddChild(JJ)V
+method	android/graphics/drawable/VectorDrawable.nCreateClipPath()J
+method	android/graphics/drawable/VectorDrawable.nCreateClipPath(J)J
+method	android/graphics/drawable/VectorDrawable.nCreateFullPath()J
+method	android/graphics/drawable/VectorDrawable.nCreateFullPath(J)J
+method	android/graphics/drawable/VectorDrawable.nCreateGroup()J
+method	android/graphics/drawable/VectorDrawable.nCreateGroup(J)J
+method	android/graphics/drawable/VectorDrawable.nCreateTree(J)J
+method	android/graphics/drawable/VectorDrawable.nCreateTreeFromCopy(JJ)J
+method	android/graphics/drawable/VectorDrawable.nDraw(JJJLandroid/graphics/Rect;ZZ)I
+method	android/graphics/drawable/VectorDrawable.nGetFillAlpha(J)F
+method	android/graphics/drawable/VectorDrawable.nGetFillColor(J)I
+method	android/graphics/drawable/VectorDrawable.nGetFullPathProperties(J[BI)Z
+method	android/graphics/drawable/VectorDrawable.nGetGroupProperties(J[FI)Z
+method	android/graphics/drawable/VectorDrawable.nGetPivotX(J)F
+method	android/graphics/drawable/VectorDrawable.nGetPivotY(J)F
+method	android/graphics/drawable/VectorDrawable.nGetRootAlpha(J)F
+method	android/graphics/drawable/VectorDrawable.nGetRotation(J)F
+method	android/graphics/drawable/VectorDrawable.nGetScaleX(J)F
+method	android/graphics/drawable/VectorDrawable.nGetScaleY(J)F
+method	android/graphics/drawable/VectorDrawable.nGetStrokeAlpha(J)F
+method	android/graphics/drawable/VectorDrawable.nGetStrokeColor(J)I
+method	android/graphics/drawable/VectorDrawable.nGetStrokeWidth(J)F
+method	android/graphics/drawable/VectorDrawable.nGetTranslateX(J)F
+method	android/graphics/drawable/VectorDrawable.nGetTranslateY(J)F
+method	android/graphics/drawable/VectorDrawable.nGetTrimPathEnd(J)F
+method	android/graphics/drawable/VectorDrawable.nGetTrimPathOffset(J)F
+method	android/graphics/drawable/VectorDrawable.nGetTrimPathStart(J)F
+method	android/graphics/drawable/VectorDrawable.nSetAllowCaching(JZ)V
+method	android/graphics/drawable/VectorDrawable.nSetAntiAlias(JZ)V
+method	android/graphics/drawable/VectorDrawable.nSetFillAlpha(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetFillColor(JI)V
+method	android/graphics/drawable/VectorDrawable.nSetName(JLjava/lang/String;)V
+method	android/graphics/drawable/VectorDrawable.nSetPathData(JJ)V
+method	android/graphics/drawable/VectorDrawable.nSetPathString(JLjava/lang/String;I)V
+method	android/graphics/drawable/VectorDrawable.nSetPivotX(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetPivotY(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetRendererViewportSize(JFF)V
+method	android/graphics/drawable/VectorDrawable.nSetRootAlpha(JF)Z
+method	android/graphics/drawable/VectorDrawable.nSetRotation(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetScaleX(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetScaleY(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetStrokeAlpha(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetStrokeColor(JI)V
+method	android/graphics/drawable/VectorDrawable.nSetStrokeWidth(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetTranslateX(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetTranslateY(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetTrimPathEnd(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetTrimPathOffset(JF)V
+method	android/graphics/drawable/VectorDrawable.nSetTrimPathStart(JF)V
+method	android/graphics/drawable/VectorDrawable.nUpdateFullPathFillGradient(JJ)V
+method	android/graphics/drawable/VectorDrawable.nUpdateFullPathProperties(JFIFIFFFFFIII)V
+method	android/graphics/drawable/VectorDrawable.nUpdateFullPathStrokeGradient(JJ)V
+method	android/graphics/drawable/VectorDrawable.nUpdateGroupProperties(JFFFFFFF)V
+method	android/graphics/fonts/Font$Builder.nAddAxis(JIF)V
+method	android/graphics/fonts/Font$Builder.nBuild(JLjava/nio/ByteBuffer;Ljava/lang/String;Ljava/lang/String;IZI)J
+method	android/graphics/fonts/Font$Builder.nClone(JJIZI)J
+method	android/graphics/fonts/Font$Builder.nInitBuilder()J
+method	android/graphics/fonts/Font.nCloneFont(J)J
+method	android/graphics/fonts/Font.nGetAvailableFontSet()[J
+method	android/graphics/fonts/Font.nGetAxisCount(J)I
+method	android/graphics/fonts/Font.nGetAxisInfo(JI)J
+method	android/graphics/fonts/Font.nGetBufferAddress(J)J
+method	android/graphics/fonts/Font.nGetFontMetrics(JJLandroid/graphics/Paint$FontMetrics;)F
+method	android/graphics/fonts/Font.nGetFontPath(J)Ljava/lang/String;
+method	android/graphics/fonts/Font.nGetGlyphBounds(JIJLandroid/graphics/RectF;)F
+method	android/graphics/fonts/Font.nGetIndex(J)I
+method	android/graphics/fonts/Font.nGetLocaleList(J)Ljava/lang/String;
+method	android/graphics/fonts/Font.nGetMinikinFontPtr(J)J
+method	android/graphics/fonts/Font.nGetPackedStyle(J)I
+method	android/graphics/fonts/Font.nGetReleaseNativeFont()J
+method	android/graphics/fonts/Font.nGetSourceId(J)I
+method	android/graphics/fonts/Font.nNewByteBuffer(J)Ljava/nio/ByteBuffer;
+method	android/graphics/fonts/FontFamily$Builder.nAddFont(JJ)V
+method	android/graphics/fonts/FontFamily$Builder.nBuild(JLjava/lang/String;IZZI)J
+method	android/graphics/fonts/FontFamily$Builder.nGetReleaseNativeFamily()J
+method	android/graphics/fonts/FontFamily$Builder.nInitBuilder()J
+method	android/graphics/fonts/FontFamily.nGetFont(JI)J
+method	android/graphics/fonts/FontFamily.nGetFontSize(J)I
+method	android/graphics/fonts/FontFamily.nGetLangTags(J)Ljava/lang/String;
+method	android/graphics/fonts/FontFamily.nGetVariant(J)I
+method	android/graphics/fonts/FontFileUtil.nGetFontPostScriptName(Ljava/nio/ByteBuffer;I)Ljava/lang/String;
+method	android/graphics/fonts/FontFileUtil.nGetFontRevision(Ljava/nio/ByteBuffer;I)J
+method	android/graphics/fonts/FontFileUtil.nIsPostScriptType1Font(Ljava/nio/ByteBuffer;I)I
+method	android/graphics/text/GraphemeBreak.nIsGraphemeBreak([F[CII[Z)V
+method	android/graphics/text/LineBreaker.nComputeLineBreaks(J[CJIFIF[FFI)J
+method	android/graphics/text/LineBreaker.nGetLineAscent(JI)F
+method	android/graphics/text/LineBreaker.nGetLineBreakOffset(JI)I
+method	android/graphics/text/LineBreaker.nGetLineCount(J)I
+method	android/graphics/text/LineBreaker.nGetLineDescent(JI)F
+method	android/graphics/text/LineBreaker.nGetLineFlag(JI)I
+method	android/graphics/text/LineBreaker.nGetLineWidth(JI)F
+method	android/graphics/text/LineBreaker.nGetReleaseFunc()J
+method	android/graphics/text/LineBreaker.nGetReleaseResultFunc()J
+method	android/graphics/text/LineBreaker.nInit(IIZ[IZ)J
+method	android/graphics/text/MeasuredText$Builder.nAddReplacementRun(JJIIF)V
+method	android/graphics/text/MeasuredText$Builder.nAddStyleRun(JJIIZIIZ)V
+method	android/graphics/text/MeasuredText$Builder.nBuildMeasuredText(JJ[CZZZZ)J
+method	android/graphics/text/MeasuredText$Builder.nFreeBuilder(J)V
+method	android/graphics/text/MeasuredText$Builder.nInitBuilder()J
+method	android/graphics/text/MeasuredText.nGetBounds(J[CIILandroid/graphics/Rect;)V
+method	android/graphics/text/MeasuredText.nGetCharWidthAt(JI)F
+method	android/graphics/text/MeasuredText.nGetExtent(J[CII)J
+method	android/graphics/text/MeasuredText.nGetMemoryUsage(J)I
+method	android/graphics/text/MeasuredText.nGetReleaseFunc()J
+method	android/graphics/text/MeasuredText.nGetWidth(JII)F
+method	android/graphics/text/PositionedGlyphs.nGetAscent(J)F
+method	android/graphics/text/PositionedGlyphs.nGetDescent(J)F
+method	android/graphics/text/PositionedGlyphs.nGetFakeBold(JI)Z
+method	android/graphics/text/PositionedGlyphs.nGetFakeItalic(JI)Z
+method	android/graphics/text/PositionedGlyphs.nGetFont(JI)J
+method	android/graphics/text/PositionedGlyphs.nGetFontCount(J)I
+method	android/graphics/text/PositionedGlyphs.nGetFontId(JI)I
+method	android/graphics/text/PositionedGlyphs.nGetFontRef(JI)J
+method	android/graphics/text/PositionedGlyphs.nGetGlyphCount(J)I
+method	android/graphics/text/PositionedGlyphs.nGetGlyphId(JI)I
+method	android/graphics/text/PositionedGlyphs.nGetItalicOverride(JI)F
+method	android/graphics/text/PositionedGlyphs.nGetTotalAdvance(J)F
+method	android/graphics/text/PositionedGlyphs.nGetWeightOverride(JI)F
+method	android/graphics/text/PositionedGlyphs.nGetX(JI)F
+method	android/graphics/text/PositionedGlyphs.nGetY(JI)F
+method	android/graphics/text/PositionedGlyphs.nReleaseFunc()J
+method	android/graphics/text/TextRunShaper.nativeShapeTextRun(Ljava/lang/String;IIIIZJ)J
+method	android/graphics/text/TextRunShaper.nativeShapeTextRun([CIIIIZJ)J
+method	android/media/ImageReader$SurfaceImage.nativeCreatePlanes(IIJ)[Landroid/media/ImageReader$SurfaceImage$SurfacePlane;
+method	android/media/ImageReader$SurfaceImage.nativeGetFenceFd()I
+method	android/media/ImageReader$SurfaceImage.nativeGetFormat(I)I
+method	android/media/ImageReader$SurfaceImage.nativeGetHeight()I
+method	android/media/ImageReader$SurfaceImage.nativeGetWidth()I
+method	android/media/ImageReader.nativeClassInit()V
+method	android/media/ImageReader.nativeClose()V
+method	android/media/ImageReader.nativeDetachImage(Landroid/media/Image;Z)I
+method	android/media/ImageReader.nativeDiscardFreeBuffers()V
+method	android/media/ImageReader.nativeGetSurface()Landroid/view/Surface;
+method	android/media/ImageReader.nativeImageSetup(Landroid/media/Image;)I
+method	android/media/ImageReader.nativeInit(Ljava/lang/Object;IIIJII)V
+method	android/media/ImageReader.nativeReleaseImage(Landroid/media/Image;)V
+method	android/media/PublicFormatUtils.nativeGetHalDataspace(I)I
+method	android/media/PublicFormatUtils.nativeGetHalFormat(I)I
+method	android/media/PublicFormatUtils.nativeGetPublicFormat(II)I
+method	android/os/SystemProperties.native_add_change_callback()V
+method	android/os/SystemProperties.native_find(Ljava/lang/String;)J
+method	android/os/SystemProperties.native_get(J)Ljava/lang/String;
+method	android/os/SystemProperties.native_get(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+method	android/os/SystemProperties.native_get_boolean(JZ)Z
+method	android/os/SystemProperties.native_get_boolean(Ljava/lang/String;Z)Z
+method	android/os/SystemProperties.native_get_int(JI)I
+method	android/os/SystemProperties.native_get_int(Ljava/lang/String;I)I
+method	android/os/SystemProperties.native_get_long(JJ)J
+method	android/os/SystemProperties.native_get_long(Ljava/lang/String;J)J
+method	android/os/SystemProperties.native_report_sysprop_change()V
+method	android/os/SystemProperties.native_set(Ljava/lang/String;Ljava/lang/String;)V
+method	android/text/AndroidCharacter.getDirectionalities([C[BI)V
+method	android/text/AndroidCharacter.getEastAsianWidth(C)I
+method	android/text/AndroidCharacter.getEastAsianWidths([CII[B)V
+method	android/text/AndroidCharacter.getMirror(C)C
+method	android/text/AndroidCharacter.mirror([CII)Z
+method	android/text/Hyphenator.nInit()V
+method	android/util/EventLog.readEvents([ILjava/util/Collection;)V
+method	android/util/EventLog.readEventsOnWrapping([IJLjava/util/Collection;)V
+method	android/util/EventLog.writeEvent(IF)I
+method	android/util/EventLog.writeEvent(II)I
+method	android/util/EventLog.writeEvent(IJ)I
+method	android/util/EventLog.writeEvent(ILjava/lang/String;)I
+method	android/util/EventLog.writeEvent(I[Ljava/lang/Object;)I
+method	android/util/Log.isLoggable(Ljava/lang/String;I)Z
+method	android/util/Log.logger_entry_max_payload_native()I
+method	android/util/Log.println_native(IILjava/lang/String;Ljava/lang/String;)I
+method	android/util/PathParser.nCanMorph(JJ)Z
+method	android/util/PathParser.nCreateEmptyPathData()J
+method	android/util/PathParser.nCreatePathData(J)J
+method	android/util/PathParser.nCreatePathDataFromString(Ljava/lang/String;I)J
+method	android/util/PathParser.nCreatePathFromPathData(JJ)V
+method	android/util/PathParser.nFinalize(J)V
+method	android/util/PathParser.nInterpolatePathData(JJJF)Z
+method	android/util/PathParser.nParseStringForPath(JLjava/lang/String;I)V
+method	android/util/PathParser.nSetPathData(JJ)V
+method	android/view/KeyCharacterMap.nativeDispose(J)V
+method	android/view/KeyCharacterMap.nativeEquals(JJ)Z
+method	android/view/KeyCharacterMap.nativeGetCharacter(JII)C
+method	android/view/KeyCharacterMap.nativeGetDisplayLabel(JI)C
+method	android/view/KeyCharacterMap.nativeGetEvents(J[C)[Landroid/view/KeyEvent;
+method	android/view/KeyCharacterMap.nativeGetFallbackAction(JIILandroid/view/KeyCharacterMap$FallbackAction;)Z
+method	android/view/KeyCharacterMap.nativeGetKeyboardType(J)I
+method	android/view/KeyCharacterMap.nativeGetMappedKey(JI)I
+method	android/view/KeyCharacterMap.nativeGetMatch(JI[CI)C
+method	android/view/KeyCharacterMap.nativeGetNumber(JI)C
+method	android/view/KeyCharacterMap.nativeObtainEmptyKeyCharacterMap(I)Landroid/view/KeyCharacterMap;
+method	android/view/KeyCharacterMap.nativeObtainMapWithOverlay(JLjava/lang/String;Ljava/lang/String;)Landroid/view/KeyCharacterMap;
+method	android/view/KeyCharacterMap.nativeReadFromParcel(Landroid/os/Parcel;)J
+method	android/view/KeyCharacterMap.nativeWriteToParcel(JLandroid/os/Parcel;)V
+method	android/view/KeyEvent.nativeKeyCodeFromString(Ljava/lang/String;)I
+method	android/view/KeyEvent.nativeKeyCodeToString(I)Ljava/lang/String;
+method	android/view/KeyEvent.nativeNextId()I
+method	android/view/MotionEvent.nativeAddBatch(JJ[Landroid/view/MotionEvent$PointerCoords;I)V
+method	android/view/MotionEvent.nativeApplyTransform(JLandroid/graphics/Matrix;)V
+method	android/view/MotionEvent.nativeAxisFromString(Ljava/lang/String;)I
+method	android/view/MotionEvent.nativeAxisToString(I)Ljava/lang/String;
+method	android/view/MotionEvent.nativeCopy(JJZ)J
+method	android/view/MotionEvent.nativeDispose(J)V
+method	android/view/MotionEvent.nativeFindPointerIndex(JI)I
+method	android/view/MotionEvent.nativeGetAction(J)I
+method	android/view/MotionEvent.nativeGetActionButton(J)I
+method	android/view/MotionEvent.nativeGetAxisValue(JIII)F
+method	android/view/MotionEvent.nativeGetButtonState(J)I
+method	android/view/MotionEvent.nativeGetClassification(J)I
+method	android/view/MotionEvent.nativeGetDeviceId(J)I
+method	android/view/MotionEvent.nativeGetDisplayId(J)I
+method	android/view/MotionEvent.nativeGetDownTimeNanos(J)J
+method	android/view/MotionEvent.nativeGetEdgeFlags(J)I
+method	android/view/MotionEvent.nativeGetEventTimeNanos(JI)J
+method	android/view/MotionEvent.nativeGetFlags(J)I
+method	android/view/MotionEvent.nativeGetHistorySize(J)I
+method	android/view/MotionEvent.nativeGetId(J)I
+method	android/view/MotionEvent.nativeGetMetaState(J)I
+method	android/view/MotionEvent.nativeGetPointerCoords(JIILandroid/view/MotionEvent$PointerCoords;)V
+method	android/view/MotionEvent.nativeGetPointerCount(J)I
+method	android/view/MotionEvent.nativeGetPointerId(JI)I
+method	android/view/MotionEvent.nativeGetPointerProperties(JILandroid/view/MotionEvent$PointerProperties;)V
+method	android/view/MotionEvent.nativeGetRawAxisValue(JIII)F
+method	android/view/MotionEvent.nativeGetRawXOffset(J)F
+method	android/view/MotionEvent.nativeGetRawYOffset(J)F
+method	android/view/MotionEvent.nativeGetSource(J)I
+method	android/view/MotionEvent.nativeGetSurfaceRotation(J)I
+method	android/view/MotionEvent.nativeGetToolType(JI)I
+method	android/view/MotionEvent.nativeGetXCursorPosition(J)F
+method	android/view/MotionEvent.nativeGetXPrecision(J)F
+method	android/view/MotionEvent.nativeGetYCursorPosition(J)F
+method	android/view/MotionEvent.nativeGetYPrecision(J)F
+method	android/view/MotionEvent.nativeInitialize(JIIIIIIIIIFFFFJJI[Landroid/view/MotionEvent$PointerProperties;[Landroid/view/MotionEvent$PointerCoords;)J
+method	android/view/MotionEvent.nativeIsTouchEvent(J)Z
+method	android/view/MotionEvent.nativeOffsetLocation(JFF)V
+method	android/view/MotionEvent.nativeReadFromParcel(JLandroid/os/Parcel;)J
+method	android/view/MotionEvent.nativeScale(JF)V
+method	android/view/MotionEvent.nativeSetAction(JI)V
+method	android/view/MotionEvent.nativeSetActionButton(JI)V
+method	android/view/MotionEvent.nativeSetButtonState(JI)V
+method	android/view/MotionEvent.nativeSetCursorPosition(JFF)V
+method	android/view/MotionEvent.nativeSetDisplayId(JI)V
+method	android/view/MotionEvent.nativeSetDownTimeNanos(JJ)V
+method	android/view/MotionEvent.nativeSetEdgeFlags(JI)V
+method	android/view/MotionEvent.nativeSetFlags(JI)V
+method	android/view/MotionEvent.nativeSetSource(JI)V
+method	android/view/MotionEvent.nativeSplit(JJI)J
+method	android/view/MotionEvent.nativeTransform(JLandroid/graphics/Matrix;)V
+method	android/view/MotionEvent.nativeWriteToParcel(JLandroid/os/Parcel;)V
+method	android/view/Surface.nativeAllocateBuffers(J)V
+method	android/view/Surface.nativeDestroy(J)V
+method	android/view/Surface.nativeForceScopedDisconnect(J)I
+method	android/view/Surface.nativeGetHeight(J)I
+method	android/view/Surface.nativeGetNextFrameNumber(J)J
+method	android/view/Surface.nativeGetWidth(J)I
+method	android/view/Surface.nativeIsConsumerRunningBehind(J)Z
+method	android/view/Surface.nativeIsProducerThrottlingEnabled(J)I
+method	android/view/Surface.nativeIsValid(J)Z
+method	android/view/Surface.nativeLockCanvas(JLandroid/graphics/Canvas;Landroid/graphics/Rect;)J
+method	android/view/Surface.nativeRelease(J)V
+method	android/view/Surface.nativeSetAutoRefreshEnabled(JZ)I
+method	android/view/Surface.nativeSetFrameRate(JFII)I
+method	android/view/Surface.nativeSetProducerThrottlingEnabled(JZ)I
+method	android/view/Surface.nativeSetScalingMode(JI)I
+method	android/view/Surface.nativeSetSharedBufferModeEnabled(JZ)I
+method	android/view/Surface.nativeUnlockCanvasAndPost(JLandroid/graphics/Canvas;)V
+method	android/view/VelocityTracker.nativeAddMovement(JLandroid/view/MotionEvent;)V
+method	android/view/VelocityTracker.nativeClear(J)V
+method	android/view/VelocityTracker.nativeComputeCurrentVelocity(JIF)V
+method	android/view/VelocityTracker.nativeDispose(J)V
+method	android/view/VelocityTracker.nativeGetVelocity(JII)F
+method	android/view/VelocityTracker.nativeInitialize(I)J
+method	android/view/VelocityTracker.nativeIsAxisSupported(I)Z
+method	com/android/internal/util/VirtualRefBasePtr.nDecStrong(J)V
+method	com/android/internal/util/VirtualRefBasePtr.nIncStrong(J)V
+method	libcore/util/NativeAllocationRegistry.applyFreeFunction(JJ)V
+methodid	instance	android/content/res/XmlBlock$FlagInfo.<init>(IZ)V
+methodid	instance	android/graphics/BitmapRegionDecoder.<init>(J)V
+methodid	instance	android/graphics/Canvas.<init>(J)V
+methodid	instance	android/graphics/Canvas.release()V
+methodid	instance	android/graphics/ColorSpace$Rgb$TransferParameters.<init>(DDDDDDD)V
+methodid	instance	android/graphics/ColorSpace$Rgb.<init>(Ljava/lang/String;[FLandroid/graphics/ColorSpace$Rgb$TransferParameters;)V
+methodid	instance	android/graphics/Gainmap.<init>(Landroid/graphics/Bitmap;J)V
+methodid	instance	android/graphics/HardwareRenderer$ASurfaceTransactionCallback.onMergeTransaction(JJJ)Z
+methodid	instance	android/graphics/HardwareRenderer$CopyRequest.getDestinationBitmap(II)J
+methodid	instance	android/graphics/HardwareRenderer$CopyRequest.onCopyFinished(I)V
+methodid	instance	android/graphics/HardwareRenderer$FrameCommitCallback.onFrameCommit(Z)V
+methodid	instance	android/graphics/HardwareRenderer$FrameCompleteCallback.onFrameComplete()V
+methodid	instance	android/graphics/HardwareRenderer$FrameDrawingCallback.onFrameDraw(IJ)Landroid/graphics/HardwareRenderer$FrameCommitCallback;
+methodid	instance	android/graphics/HardwareRenderer$PrepareSurfaceControlForWebviewCallback.prepare()V
+methodid	instance	android/graphics/ImageDecoder$DecodeException.<init>(ILjava/lang/String;Ljava/lang/Throwable;Landroid/graphics/ImageDecoder$Source;)V
+methodid	instance	android/graphics/ImageDecoder.<init>(JIIZZLjava/lang/String;Landroid/graphics/ColorSpace;Landroid/graphics/Rect;)V
+methodid	instance	android/graphics/ImageDecoder.onPartialImage(ILjava/lang/Throwable;)V
+methodid	instance	android/graphics/ImageDecoder.postProcessAndRelease(Landroid/graphics/Canvas;)I
+methodid	instance	android/graphics/Matrix.<init>()V
+methodid	instance	android/graphics/NinePatch$InsetStruct.<init>(IIIIIIIIFIF)V
+methodid	instance	android/graphics/Rect.<init>(IIII)V
+methodid	instance	android/graphics/Region.<init>(JI)V
+methodid	instance	android/media/ImageReader$ImagePlane.<init>(IILjava/nio/ByteBuffer;)V
+methodid	instance	android/media/ImageReader$SurfaceImage$SurfacePlane.<init>(Landroid/media/ImageReader$SurfaceImage;IILjava/nio/ByteBuffer;)V
+methodid	instance	android/util/EventLog$Event.<init>([B)V
+methodid	instance	android/util/Size.<init>(II)V
+methodid	instance	android/view/InputDevice.<init>(IIILjava/lang/String;IIILjava/lang/String;ZZIILandroid/view/KeyCharacterMap;Ljava/lang/String;Ljava/lang/String;ZZZZIIIZ)V
+methodid	instance	android/view/InputDevice.addMotionRange(IIFFFFF)V
+methodid	instance	android/view/InputDevice.setPrimaryDirectionalMotionAxis(I)V
+methodid	instance	android/view/InputDevice.setShouldSmoothScroll(Z)V
+methodid	instance	android/view/KeyCharacterMap.<init>(J)V
+methodid	instance	android/view/KeyEvent.recycle()V
+methodid	instance	android/view/MotionEvent.recycle()V
+methodid	instance	android/view/Surface.<init>(J)V
+methodid	instance	java/io/InputStream.read([BII)I
+methodid	instance	java/io/InputStream.skip(J)J
+methodid	instance	java/io/OutputStream.flush()V
+methodid	instance	java/io/OutputStream.write([BII)V
+methodid	instance	java/lang/Runnable.run()V
+methodid	instance	java/nio/ByteBuffer.get([BII)Ljava/nio/ByteBuffer;
+methodid	instance	java/nio/ByteBuffer.position(I)Ljava/nio/Buffer;
+methodid	instance	java/util/Collection.add(Ljava/lang/Object;)Z
+methodid	instance	java/util/List.get(I)Ljava/lang/Object;
+methodid	instance	java/util/List.size()I
+methodid	static	android/graphics/Bitmap$Config.nativeToConfig(I)Landroid/graphics/Bitmap$Config;
+methodid	static	android/graphics/ColorSpace.get(Landroid/graphics/ColorSpace$Named;)Landroid/graphics/ColorSpace;
+methodid	static	android/graphics/ColorSpace.match([FLandroid/graphics/ColorSpace$Rgb$TransferParameters;)Landroid/graphics/ColorSpace;
+methodid	static	android/graphics/HardwareBufferRenderer.invokeRenderCallback(Ljava/util/function/Consumer;II)V
+methodid	static	android/graphics/HardwareRenderer.invokePictureCapturedCallback(JLandroid/graphics/HardwareRenderer$PictureCapturedCallback;)V
+methodid	static	android/graphics/HardwareRendererObserver.invokeDataAvailable(Ljava/lang/ref/WeakReference;)Z
+methodid	static	android/graphics/RenderNode$PositionUpdateListener.callApplyStretch(Ljava/lang/ref/WeakReference;JFFFFFFFFFF)Z
+methodid	static	android/graphics/RenderNode$PositionUpdateListener.callPositionChanged(Ljava/lang/ref/WeakReference;JIIII)Z
+methodid	static	android/graphics/RenderNode$PositionUpdateListener.callPositionChanged2(Ljava/lang/ref/WeakReference;JIIIIIIIIIIZZ)Z
+methodid	static	android/graphics/RenderNode$PositionUpdateListener.callPositionLost(Ljava/lang/ref/WeakReference;J)Z
+methodid	static	android/graphics/animation/RenderNodeAnimator.callOnFinished(Landroid/graphics/animation/RenderNodeAnimator;)V
+methodid	static	android/graphics/drawable/AnimatedImageDrawable.callOnAnimationEnd(Ljava/lang/ref/WeakReference;)V
+methodid	static	android/graphics/drawable/AnimatedImageDrawable.callOnFrameRateHint(Ljava/lang/ref/WeakReference;F)V
+methodid	static	android/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT.callOnFinished(Landroid/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT;I)V
+methodid	static	android/media/ImageReader.postEventFromNative(Ljava/lang/Object;)V
+methodid	static	android/view/KeyEvent.obtain(IJJIIIIIIIII[BLjava/lang/String;)Landroid/view/KeyEvent;
+methodid	static	android/view/MotionEvent.obtain()Landroid/view/MotionEvent;
+registrar	android.animation.PropertyValuesHolder	android/animation/PropertyValuesHolder
+registrar	android.content.res.StringBlock	android/content/res/StringBlock
+registrar	android.content.res.XmlBlock	android/content/res/XmlBlock
+registrar	android.graphics.Bitmap	android/graphics/Bitmap
+registrar	android.graphics.BitmapFactory	android/graphics/BitmapFactory
+registrar	android.graphics.BitmapRegionDecoder	android/graphics/BitmapRegionDecoder
+registrar	android.graphics.Camera	android/graphics/Camera
+registrar	android.graphics.Canvas	android/graphics/BaseCanvas
+registrar	android.graphics.Canvas	android/graphics/BaseRecordingCanvas
+registrar	android.graphics.Canvas	android/graphics/Canvas
+registrar	android.graphics.CanvasProperty	android/graphics/CanvasProperty
+registrar	android.graphics.Color	android/graphics/Color
+registrar	android.graphics.ColorFilter	android/graphics/BlendModeColorFilter
+registrar	android.graphics.ColorFilter	android/graphics/ColorFilter
+registrar	android.graphics.ColorFilter	android/graphics/ColorMatrixColorFilter
+registrar	android.graphics.ColorFilter	android/graphics/LightingColorFilter
+registrar	android.graphics.ColorFilter	android/graphics/PorterDuffColorFilter
+registrar	android.graphics.ColorFilter	android/graphics/RuntimeColorFilter
+registrar	android.graphics.ColorSpace	android/graphics/ColorSpace$Rgb$Native
+registrar	android.graphics.DrawFilter	android/graphics/DrawFilter
+registrar	android.graphics.DrawFilter	android/graphics/PaintFlagsDrawFilter
+registrar	android.graphics.FontFamily	android/graphics/FontFamily
+registrar	android.graphics.Gainmap	android/graphics/Gainmap
+registrar	android.graphics.HardwareBufferRenderer	android/graphics/HardwareBufferRenderer
+registrar	android.graphics.HardwareRenderer	android/graphics/HardwareRenderer
+registrar	android.graphics.HardwareRendererObserver	android/graphics/HardwareRendererObserver
+registrar	android.graphics.ImageDecoder	android/graphics/ImageDecoder
+registrar	android.graphics.Interpolator	android/graphics/Interpolator
+registrar	android.graphics.MaskFilter	android/graphics/BlurMaskFilter
+registrar	android.graphics.MaskFilter	android/graphics/EmbossMaskFilter
+registrar	android.graphics.MaskFilter	android/graphics/MaskFilter
+registrar	android.graphics.MaskFilter	android/graphics/TableMaskFilter
+registrar	android.graphics.Matrix	android/graphics/Matrix
+registrar	android.graphics.Matrix	android/graphics/Matrix$ExtraNatives
+registrar	android.graphics.Mesh	android/graphics/Mesh
+registrar	android.graphics.MeshSpecification	android/graphics/MeshSpecification
+registrar	android.graphics.NinePatch	android/graphics/NinePatch
+registrar	android.graphics.Paint	android/graphics/Paint
+registrar	android.graphics.Path	android/graphics/Path
+registrar	android.graphics.PathEffect	android/graphics/ComposePathEffect
+registrar	android.graphics.PathEffect	android/graphics/CornerPathEffect
+registrar	android.graphics.PathEffect	android/graphics/DashPathEffect
+registrar	android.graphics.PathEffect	android/graphics/DiscretePathEffect
+registrar	android.graphics.PathEffect	android/graphics/PathDashPathEffect
+registrar	android.graphics.PathEffect	android/graphics/PathEffect
+registrar	android.graphics.PathEffect	android/graphics/SumPathEffect
+registrar	android.graphics.PathIterator	android/graphics/PathIterator
+registrar	android.graphics.PathMeasure	android/graphics/PathMeasure
+registrar	android.graphics.Picture	android/graphics/Picture
+registrar	android.graphics.RecordingCanvas	android/graphics/RecordingCanvas
+registrar	android.graphics.Region	android/graphics/Region
+registrar	android.graphics.Region	android/graphics/RegionIterator
+registrar	android.graphics.RenderEffect	android/graphics/RenderEffect
+registrar	android.graphics.RenderNode	android/graphics/RenderNode
+registrar	android.graphics.Shader	android/graphics/BitmapShader
+registrar	android.graphics.Shader	android/graphics/ComposeShader
+registrar	android.graphics.Shader	android/graphics/LinearGradient
+registrar	android.graphics.Shader	android/graphics/RadialGradient
+registrar	android.graphics.Shader	android/graphics/RuntimeShader
+registrar	android.graphics.Shader	android/graphics/Shader
+registrar	android.graphics.Shader	android/graphics/SweepGradient
+registrar	android.graphics.Typeface	android/graphics/Typeface
+registrar	android.graphics.YuvImage	android/graphics/YuvImage
+registrar	android.graphics.animation.NativeInterpolatorFactory	android/graphics/animation/NativeInterpolatorFactory
+registrar	android.graphics.animation.RenderNodeAnimator	android/graphics/animation/RenderNodeAnimator
+registrar	android.graphics.drawable.AnimatedImageDrawable	android/graphics/drawable/AnimatedImageDrawable
+registrar	android.graphics.drawable.AnimatedVectorDrawable	android/graphics/drawable/AnimatedVectorDrawable
+registrar	android.graphics.drawable.VectorDrawable	android/graphics/drawable/VectorDrawable
+registrar	android.graphics.fonts.Font	android/graphics/fonts/Font
+registrar	android.graphics.fonts.Font	android/graphics/fonts/Font$Builder
+registrar	android.graphics.fonts.Font	android/graphics/fonts/FontFileUtil
+registrar	android.graphics.fonts.FontFamily	android/graphics/fonts/FontFamily
+registrar	android.graphics.fonts.FontFamily	android/graphics/fonts/FontFamily$Builder
+registrar	android.graphics.text.GraphemeBreak	android/graphics/text/GraphemeBreak
+registrar	android.graphics.text.LineBreaker	android/graphics/text/LineBreaker
+registrar	android.graphics.text.MeasuredText	android/graphics/text/MeasuredText
+registrar	android.graphics.text.MeasuredText	android/graphics/text/MeasuredText$Builder
+registrar	android.graphics.text.TextRunShaper	android/graphics/text/PositionedGlyphs
+registrar	android.graphics.text.TextRunShaper	android/graphics/text/TextRunShaper
+registrar	android.media.ImageReader	android/media/ImageReader
+registrar	android.media.ImageReader	android/media/ImageReader$SurfaceImage
+registrar	android.media.PublicFormatUtils	android/media/PublicFormatUtils
+registrar	android.os.SystemProperties	android/os/SystemProperties
+registrar	android.text.AndroidCharacter	android/text/AndroidCharacter
+registrar	android.text.Hyphenator	android/text/Hyphenator
+registrar	android.util.EventLog	android/util/EventLog
+registrar	android.util.Log	android/util/Log
+registrar	android.util.PathParser	android/util/PathParser
+registrar	android.view.KeyCharacterMap	android/view/KeyCharacterMap
+registrar	android.view.KeyEvent	android/view/KeyEvent
+registrar	android.view.MotionEvent	android/view/MotionEvent
+registrar	android.view.Surface	android/view/Surface
+registrar	android.view.VelocityTracker	android/view/VelocityTracker
+registrar	com.android.internal.util.VirtualRefBasePtr	com/android/internal/util/VirtualRefBasePtr
+registrar	libcore.util.NativeAllocationRegistry	libcore/util/NativeAllocationRegistry

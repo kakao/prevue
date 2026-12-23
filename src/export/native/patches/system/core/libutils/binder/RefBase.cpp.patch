@@ -1,0 +1,30 @@
+--- a
++++ b
+@@ -171,6 +171,19 @@
+ // It does not appear safe to broaden this check to include adjacent pages; apparently this code
+ // is used in environments where there may not be a guard page below (at higher addresses than)
+ // the bottom of the stack.
++#ifdef __EMSCRIPTEN__
++// wasm: emscripten 은 힙을 스택 바로 위에 붙여 '같은 4K 페이지' 가정이 깨진다 — 첫 힙 할당을 스택으로 오판한다.
++// 대신 런타임이 아는 정확한 스택 범위로 본다
++}  // namespace android
++#include <emscripten/stack.h>
++namespace android {
++static void check_not_on_stack(const void* ptr) {
++    uintptr_t p = reinterpret_cast<uintptr_t>(ptr);
++    if (p >= emscripten_stack_get_end() && p < emscripten_stack_get_base()) {
++        sp_report_stack_pointer();
++    }
++}
++#else
+ static void check_not_on_stack(const void* ptr) {
+     static constexpr int MIN_PAGE_SIZE = 0x1000;  // 4K. Safer than including sys/user.h.
+     static constexpr uintptr_t MIN_PAGE_MASK = ~static_cast<uintptr_t>(MIN_PAGE_SIZE - 1);
+@@ -180,6 +193,7 @@
+         sp_report_stack_pointer();
+     }
+ }
++#endif
+ 
+ // ---------------------------------------------------------------------------
+ 

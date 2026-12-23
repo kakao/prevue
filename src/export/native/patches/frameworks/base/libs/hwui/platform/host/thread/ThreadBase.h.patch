@@ -1,0 +1,28 @@
+--- a
++++ b
+@@ -30,18 +30,21 @@
+     PREVENT_COPY_AND_ASSIGN(ThreadBase);
+ 
+ public:
+-    ThreadBase() : Thread(false), mQueue([this]() { mCondition.notify_all(); }, mLock) {}
++    // wasm: 스레드가 없다 — 일이 들어오면 부른 스레드(메인)에서 바로 비운다. 늦춘 일은 wasmPump 가 비운다
++    ThreadBase() : Thread(false), mQueue([this]() { mQueue.process(); }, mLock) {}
+ 
+     WorkQueue& queue() { return mQueue; }
+ 
+     void requestExit() { Thread::requestExit(); }
+ 
+-    void start(const char* name = "ThreadBase") { Thread::run(name); }
++    void start(const char* name = "ThreadBase") {}
+ 
+-    void join() { Thread::join(); }
++    void wasmPump() { mQueue.process(); }
+ 
+-    bool isRunning() const { return Thread::isRunning(); }
++    void join() {}
+ 
++    bool isRunning() const { return true; }
++
+ protected:
+     void waitForWork() {
+         std::unique_lock lock{mLock};

@@ -1,0 +1,24 @@
+--- a
++++ b
+@@ -19,6 +19,9 @@
+ 
+ #include <attestation/HmacKeyManager.h>
+ #include <cutils/compiler.h>
++#if defined(__EMSCRIPTEN__)
++#include <unistd.h>
++#endif
+ #include <inttypes.h>
+ #include <optional>
+ #include <string>
+@@ -177,6 +180,11 @@
+         }
+     }
+ #endif // __linux__
++#if defined(__EMSCRIPTEN__)
++    // wasm: 위 두 갈래가 없어 id가 늘 0이 되고 모든 이벤트가 같은 id를 받는다. 데몬(macOS)처럼 무작위로 채운다 —
++    // getentropy는 브라우저 crypto.getRandomValues로 간다.
++    if (getentropy(&id, sizeof(id)) != 0) id = 0;
++#endif
+ #endif // __ANDROID__
+     return (id & SEQUENCE_NUMBER_MASK) | static_cast<int32_t>(mSource);
+ }

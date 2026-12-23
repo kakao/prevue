@@ -1,0 +1,12 @@
+--- a
++++ b
+@@ -201,7 +201,8 @@
+   StringPiece::const_iterator current;
+   do {
+     current = std::find(start, end, sep);
+-    parts.emplace_back(StringPiece(start, current - start));
++    // wasm: 새 libc++ 의 string_view 반복자는 포인터가 아니다
++    parts.emplace_back(StringPiece(&*start, current - start));
+     std::string& part = parts.back();
+     std::transform(part.begin(), part.end(), part.begin(), f);
+     start = current + 1;

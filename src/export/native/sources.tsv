@@ -1,0 +1,28 @@
+external/expat	platform/external/expat	b08df6e614d20c06388692845ea0fc9769205413	
+external/flatbuffers	platform/external/flatbuffers	fb753d618204a28a00d36aa675f575e21b007e8a	
+external/fmtlib	platform/external/fmtlib	5dee8ff258e6e40937ac6d2d09be79c55472fe66	
+external/freetype	platform/external/freetype	eab0fdd4d94af9395876c8bc0f9e539ff865c4a3	
+external/googletest	platform/external/googletest	d4f8dfa84e60fc2e430fb5ab94e0f005f7732f44	
+external/harfbuzz_ng	platform/external/harfbuzz_ng	55c7a2d0c620a1f7dfdbc68be827547d870a0837	
+external/icu	platform/external/icu	1e7e33d3e9d275174ee05ff172ad48c88b710106	
+external/libjpeg-turbo	platform/external/libjpeg-turbo	bf355cb973e4f178385b8fca31356ac313dde4f8	
+external/libpng	platform/external/libpng	4006a0701d9d1e0026a913960b5f2d3900fc5956	
+external/libultrahdr	platform/external/libultrahdr	353e889b40a89cb3bca48bb1f7769c387a7f1c8b	
+external/perfetto	platform/external/perfetto	9f9ef477f2ab289a2ac8dfb69dc9d10014c258c7	include/perfetto/public
+external/skia	platform/external/skia	20843427db25ca69aac5f8b1e72c99e16194c500	
+external/tinyxml2	platform/external/tinyxml2	b36bcc562b3388f9df6aa70a85f9ef8b183f90ab	
+external/vulkan-headers	platform/external/vulkan-headers	c855fcd7da025617a7b9380723758b867f5a629b	
+external/webp	platform/external/webp	d60331d3c9932352f853dfbf3a49e5d4af44e408	
+external/wuffs-mirror-release-c	platform/external/wuffs-mirror-release-c	11c7df296d76dc00991111c1aebd9dfb48b8812e	
+external/zlib	platform/external/zlib	e0436b83e21fce225a50a4c1327be6f7261d1076	
+frameworks/av	platform/frameworks/av	358ba8a2ab5cfa9316d24bce62fe5f3fd42dc50e	media/ndk/include
+frameworks/base	platform/frameworks/base	008444ab4b0b846a884dcbe6de97d8d5cd4e7451	core/java/android/content/res core/java/android/text core/java/android/view/accessibility core/jni graphics/java/android/graphics libs/androidfw libs/hostgraphics libs/hwui media/jni
+frameworks/minikin	platform/frameworks/minikin	7f90b6efbcae9be2f1d04177bbfcb7cd901b9a74	
+frameworks/native	platform/frameworks/native	593e3052380a5890d9c5fcefcda1e7275f6a2c01	
+hardware/libhardware	platform/hardware/libhardware	702e817de0374fffa5ba6d5edf4a6389cbe54d59	
+libnativehelper	platform/libnativehelper	d4b8e830714808ebeb0fe57bb104fc3ce0da4842	
+system/core	platform/system/core	f27a8b52f9bf2b6c185c244ea0d7373df6ecfd8a	
+system/incremental_delivery	platform/system/incremental_delivery	2b4f946295a036cd1ae69f381142062409f052d0	
+system/libbase	platform/system/libbase	fb6ac5c11eca32643491c8132575f33418d7f545	
+system/libziparchive	platform/system/libziparchive	34d05374ccef9b94740886ba56a9c777dc757dc6	
+system/logging	platform/system/logging	c9c510f8657ae7a57295409d3c24301122c4105b	

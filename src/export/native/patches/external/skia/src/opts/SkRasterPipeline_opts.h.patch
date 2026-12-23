@@ -1,0 +1,80 @@
+--- a
++++ b
+@@ -965,8 +965,24 @@
+     }
+ #endif
+ 
+-    SI F   mad(F f, F m, F a)  { return a+f*m;              }
+-    SI F  nmad(F f, F m, F a)  { return a-f*m;              }
++    SI F   mad(F f, F m, F a) {
++#if defined(__EMSCRIPTEN__)
++    F result;
++    for (unsigned i = 0; i < sizeof(F) / sizeof(float); i++) result[i] = fmaf(f[i], m[i], a[i]);
++    return result;
++#else
++    return a+f*m;
++#endif
++}
++    SI F  nmad(F f, F m, F a) {
++#if defined(__EMSCRIPTEN__)
++    F result;
++    for (unsigned i = 0; i < sizeof(F) / sizeof(float); i++) result[i] = fmaf(-f[i], m[i], a[i]);
++    return result;
++#else
++    return a-f*m;
++#endif
++}
+     SI F   abs_(F v)           { return _mm_and_ps(v, 0-v); }
+ #if defined(SKRP_CPU_SSE41) || defined(SKRP_CPU_AVX)
+     SI I32 abs_(I32 v)         { return (I32)_mm_abs_epi32((__m128i)v); }
+@@ -5707,10 +5723,16 @@
+     // With NEON we can compute [2] just as fast as [3], so let's be correct.
+     // First we compute v + ((v+128)>>8), then one more round of (...+128)>>8 to finish up:
+     return vrshrq_n_u16(vrsraq_n_u16(v, v, 8), 8);
++#else
++#if defined(__EMSCRIPTEN__)
++    // macOS ARM64 NEON과 같은 255 나눗셈 반올림을 쓴다.
++    v += 128;
++    return (v+(v/256))/256;
+ #else
+     // Otherwise, use [3], which is never wrong by more than 1:
+     return (v+255)/256;
+ #endif
++#endif
+ }
+ 
+ /**
+@@ -5917,7 +5939,15 @@
+ SI U16 min_intr(U16      a, uint16_t b) { return min_intr(     a , U16_(b)); }
+ SI U16 min_intr(uint16_t a, U16      b) { return min_intr(U16_(a),      b ); }
+ 
+-SI F mad(F     f, F     m, F     a) { return a+f*m; }
++SI F mad(F f, F m, F a) {
++#if defined(__EMSCRIPTEN__)
++    F result;
++    for (unsigned i = 0; i < sizeof(F) / sizeof(float); i++) result[i] = fmaf(f[i], m[i], a[i]);
++    return result;
++#else
++    return a+f*m;
++#endif
++}
+ SI F mad(F     f, F     m, float a) { return mad(   f ,    m , F_(a)); }
+ SI F mad(F     f, float m, F     a) { return mad(   f , F_(m),    a ); }
+ SI F mad(F     f, float m, float a) { return mad(   f , F_(m), F_(a)); }
+@@ -5925,7 +5955,15 @@
+ SI F mad(float f, F     m, float a) { return mad(F_(f),    m , F_(a)); }
+ SI F mad(float f, float m, F     a) { return mad(F_(f), F_(m),    a ); }
+ 
+-SI F nmad(F     f, F     m, F     a) { return a-f*m; }
++SI F nmad(F f, F m, F a) {
++#if defined(__EMSCRIPTEN__)
++    F result;
++    for (unsigned i = 0; i < sizeof(F) / sizeof(float); i++) result[i] = fmaf(-f[i], m[i], a[i]);
++    return result;
++#else
++    return a-f*m;
++#endif
++}
+ SI F nmad(F     f, F     m, float a) { return nmad(   f ,    m , F_(a)); }
+ SI F nmad(F     f, float m, F     a) { return nmad(   f , F_(m),    a ); }
+ SI F nmad(F     f, float m, float a) { return nmad(   f , F_(m), F_(a)); }

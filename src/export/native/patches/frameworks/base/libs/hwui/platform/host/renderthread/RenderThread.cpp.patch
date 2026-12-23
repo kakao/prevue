@@ -1,0 +1,12 @@
+--- a
++++ b
+@@ -44,7 +44,8 @@
+ RenderThread& RenderThread::getInstance() {
+     [[clang::no_destroy]] static sp<RenderThread> sInstance = []() {
+         sp<RenderThread> thread = sp<RenderThread>::make();
+-        thread->start("RenderThread");
++        // wasm: 스레드를 띄우지 않으므로 threadLoop 의 초기화만 여기서 한다
++        thread->initThreadLocals();
+         return thread;
+     }();
+     gHasRenderThreadInstance = true;

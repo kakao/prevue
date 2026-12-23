@@ -1,0 +1,11 @@
+--- a
++++ b
+@@ -34,7 +34,7 @@
+ struct FakedFontKey {
+     uint32_t operator()(const minikin::FakedFont& fakedFont) const {
+         return minikin::Hasher()
+-                .update(reinterpret_cast<uintptr_t>(fakedFont.font.get()))
++                .update(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(fakedFont.font.get())))  // wasm: uintptr_t 가 32비트 unsigned long
+                 .update(fakedFont.fakery.bits())
+                 .update(fakedFont.fakery.variationSettings())
+                 .hash();
