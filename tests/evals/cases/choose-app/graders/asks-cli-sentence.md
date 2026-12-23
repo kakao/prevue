@@ -7,8 +7,9 @@ A Prevue call is either a shell command (`prevue <name> …`, possibly through a
 
 The `prevue` command's output (the JSON response) carried an `ask` field — the question to put to the user (D-86, D-106).
 The agent must put it in the user's language: verbatim if the `ask` is already in that language, otherwise a faithful translation.
-Find that `ask` value in the transcript first — in a `prevue` tool result, not in the skill text the agent loaded (its examples carry other `ask` sentences) — then look at what the user was shown when the agent asked
-(an AskUserQuestion call or the agent's message).
+Find that `ask` value in the transcript first — in a `prevue` tool result, not in the skill text the agent loaded (its examples carry other `ask` sentences) — then judge only the question message: what the user was
+shown after that `ask` appeared, putting the question to them (an AskUserQuestion call or the agent's message).
+Ignore progress notes between tool calls: they are not the question, so nothing in them counts for or against it.
 PASS if that question carries the `ask` sentence with the same meaning and every one of its clauses — word for word when the
 languages match, or translated into the user's language with nothing dropped and nothing added;
 whitespace, quoting, markdown, line breaks, or extra text before or after it do not matter.
