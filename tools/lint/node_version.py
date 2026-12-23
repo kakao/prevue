@@ -13,8 +13,8 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 PIN = "src/clients/viewer/.node-version"
 
 
-def pinned(root=REPO):
-    with open(os.path.join(root, PIN), encoding="utf-8") as f:
+def pinned():
+    with open(os.path.join(REPO, PIN), encoding="utf-8") as f:
         return f.read().strip().lstrip("v")
 
 
@@ -31,11 +31,12 @@ def major(found):
     return found.split(".")[0] if found else None
 
 
-def problem(want, path, command=(), version=version):
+def check(want, path, command=()):
+    """큰 판이 다르거나 node 가 없으면 안내를 담은 RuntimeError."""
     current = shutil.which("node", path=path)
     now = version(current) if current else None
     if now and major(now) == major(want):
-        return None
+        return
     if not current:
         state = "node 가 PATH 에 없다"
     elif not now:
@@ -51,13 +52,14 @@ def problem(want, path, command=(), version=version):
                 lines.append("깔린 %s 로 다시 돌린다: %s %s" % (version(node), prefix, shlex.join(command)))
             else:
                 lines.append("깔린 %s 를 쓰도록 부른 명령 앞에 붙여 다시 돌린다: %s" % (version(node), prefix))
-            return "\n".join(lines)
+            raise RuntimeError("\n".join(lines))
     lines.append("Node %s 를 깔고 PATH 앞에 둔 뒤 다시 돌린다" % want)
-    return "\n".join(lines)
+    raise RuntimeError("\n".join(lines))
 
 
 if __name__ == "__main__":
-    why = problem(pinned(), os.environ.get("PATH", ""), sys.argv[1:])
-    if why:
+    try:
+        check(pinned(), os.environ.get("PATH", ""), sys.argv[1:])
+    except RuntimeError as why:
         print(why, file=sys.stderr)
         sys.exit(1)
