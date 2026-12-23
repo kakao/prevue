@@ -35,12 +35,12 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene .tick { position: absolute; width: 1px; height: 6px; background: var(--resize-outline); pointer-events: none; }
 .resize-scene .shell { position: absolute; left: 0; top: 0; pointer-events: none; background-color: var(--device-body);
          background-image: linear-gradient(150deg, var(--device-gloss), var(--device-gloss-clear) 40%, var(--device-gloss-shade));
-         box-shadow: inset 0 0 0 1px var(--device-rim), 0 0 0 .5px var(--device-hairline), var(--elevation-2);
+         box-shadow: inset 0 0 0 calc(1px / var(--spin-s, 1)) var(--device-rim), 0 0 0 calc(.5px / var(--spin-s, 1)) var(--device-hairline), var(--elevation-2);
          transition: background-color var(--duration-medium2) var(--easing-standard); }
 .resize-scene .btn { position: absolute; left: 0; top: 0; border-radius: 2px; pointer-events: none; background-color: var(--device-body);
-       box-shadow: inset 0 0 0 .5px var(--device-gloss); transition: background-color var(--duration-medium2) var(--easing-standard); }
+       box-shadow: inset 0 0 0 calc(.5px / var(--spin-s, 1)) var(--device-gloss); transition: background-color var(--duration-medium2) var(--easing-standard); }
 .resize-scene .cam { position: absolute; left: 0; top: 0; z-index: 2; background: var(--device-camera); pointer-events: none; }
-.resize-scene .home { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 1px var(--device-gloss); }
+.resize-scene .home { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 calc(1px / var(--spin-s, 1)) var(--device-gloss); }
 .resize-scene .crease { position: absolute; top: 0; width: 14px; margin-left: -7px; pointer-events: none;
           background: linear-gradient(90deg, var(--device-gloss-clear), var(--device-crease-light) 36%, var(--device-crease-dark) 50%, var(--device-crease-light) 64%, var(--device-gloss-clear)); }
 .resize-scene .crease.h { width: auto; height: 14px; margin-left: 0; margin-top: -7px;
