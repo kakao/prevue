@@ -2,12 +2,9 @@
   "status": 200,
   "schema": {
     "at": "string",
-    "bounds": {
-      "h": "number",
-      "w": "number",
-      "x": "number",
-      "y": "number"
-    },
+    "bounds": [
+      "number"
+    ],
     "by": "string",
     "chain": [
       "string"
@@ -50,12 +47,12 @@
       "Box",
       "Text"
     ],
-    "bounds": {
-      "x": 0,
-      "y": 0,
-      "w": 10,
-      "h": 10
-    },
+    "bounds": [
+      0,
+      0,
+      10,
+      10
+    ],
     "preview": {
       "fqn": "demo.CardsKt.Card0",
       "previewId": "Card0",

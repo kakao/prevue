@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause, recordPageErrors } from './browser.mjs';
 import { attachStore, mouseInput, recordTouchPosts } from './interaction.mjs';
+import { previewFilesReply } from './preview-files-contract.mjs';
 import { serveViewer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -18,6 +19,7 @@ for (const group of example.board.groups) {
 }
 const focus = { ...example.focus, imageUrl: '/shot.jpg', streamUrl: '/shot.jpg', treeUrl: '/tree.json' };
 let state = { ...example, focus, boot: 'input-fixture' };
+const previewFiles = previewFilesReply('input', { ready: true, files: [], composables: [] });
 const streams = new Set();
 const touches = [];
 const wheels = [];
@@ -67,7 +69,7 @@ const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(roo
       json(response, { ok: true });
       break;
     case '/preview-files.json':
-      json(response, { ready: true, files: [], composables: [] });
+      json(response, previewFiles);
       break;
     case '/project-files.json':
       json(response, { files: {} });

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause, tokenValue } from './browser.mjs';
+import { previewFilesReply } from './preview-files-contract.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const board = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example;
@@ -13,6 +14,7 @@ const files = Array.from({ length: 40 }, (_, i) => ({
   path: `${repo}/feature/f${i}/src/main/kotlin/com/example/app/feature/f${i}/Screen${i}.kt`,
   rel: `feature/f${i}/src/main/kotlin/com/example/app/feature/f${i}/Screen${i}.kt`,
   module: `:feature:f${i}:impl`, mtime: 1_800_000_000_000 - i * 60_000, functions: [`Screen${i}Preview`],
+  previews: [{ fn: `Screen${i}Preview`, calls: [] }], shots: null,
 }));
 const FAILED = files[1].path;
 const BROKEN = files[9].path;
@@ -23,6 +25,8 @@ let current = { ...board, version: version++, screen: 'empty', tabs: [], board: 
 const asked = [], opened = [], sheetAsked = [];
 const WIDE = files[4].path;
 let inFlight = 0, delay = 120, brokenImage = null, filesReady = true, filesAsked = 0;
+const filesReply = () => previewFilesReply('gallery', { ready: filesReady, files: filesReady ? files : [], composables: [] });
+filesReply();
 const streams = new Set();
 const notifyShots = () => { for (const r of streams) r.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'galleryShots' } })}\n\n`); };
 const notifyFiles = () => { for (const r of streams) r.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'previewFiles' } })}\n\n`); };
@@ -61,7 +65,7 @@ const server = createServer(async (request, response) => {
   } else if (path === '/preview-files.json' || path === '/project-files.json') {
     if (path === '/preview-files.json') filesAsked++;
     response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify(path === '/preview-files.json' ? { ready: filesReady, files: filesReady ? files : [] } : { files: {} }));
+    response.end(JSON.stringify(path === '/preview-files.json' ? filesReply() : { files: {} }));
   } else if (path.startsWith('/viewer/')) {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ ok: true }));
@@ -499,6 +503,7 @@ try {
   const [fresh, old] = [files[6], files[7]];
   fresh.shots = { sheets: 3, front: [0, 1, 2].map(i => kept(fresh, i, fresh.mtime + 1000)), failure: null };
   old.shots = { sheets: 1, front: [kept(old, 0, old.mtime - 1000)], failure: null };
+  filesReply();
   const slot = f => `#galleryView .gcard-slot[data-path="${f.path}"]`;
   const asksBefore = [fresh, old].map(f => count(f.path));
   notifyFiles();
@@ -517,6 +522,7 @@ try {
   await check(`+getComputedStyle(document.querySelector('${slot(old)} .gcard-shot img')).opacity<1`, '낡은 그림은 흐리다');
   const oldShots = old.shots;
   old.shots = { sheets: 1, front: [kept(old, 0, old.mtime + 1000, '/prevue.svg?new')], failure: null };
+  filesReply();
   notifyShots();
   await until(`document.querySelector('${slot(old)} .gcard-shot img')?.getAttribute('src')==='/prevue.svg?new' && !document.querySelector('${slot(old)} .gcard').dataset.stale && !document.querySelector('${slot(old)} .gcard-old')`);
   ok(true, '보드가 다시 그려 갤러리 알림이 오면 그 자리에서 갈아 끼우고 흐림이 풀린다');

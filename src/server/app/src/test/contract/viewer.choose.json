@@ -2,7 +2,9 @@
   "status": 200,
   "schema": {
     "at": "string",
-    "bounds": "null",
+    "bounds": [
+      "number"
+    ],
     "by": "string",
     "chain": [
       "empty"
@@ -37,7 +39,12 @@
     "node": null,
     "chain": [],
     "userChain": [],
-    "bounds": null,
+    "bounds": [
+      0,
+      0,
+      10,
+      10
+    ],
     "preview": {
       "fqn": "demo.CardsKt.Card0",
       "previewId": "Card0",

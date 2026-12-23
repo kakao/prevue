@@ -44,6 +44,7 @@
       },
       "t": "string"
     },
+    "boot": "string",
     "buildPending": "boolean",
     "busy": "boolean",
     "choice": "null",
@@ -63,7 +64,9 @@
     "screen": "string",
     "selection": {
       "at": "string",
-      "bounds": "null",
+      "bounds": [
+        "number"
+      ],
       "by": "string",
       "chain": [
         "empty"
@@ -152,7 +155,7 @@
     "screen": "board",
     "board": {
       "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
-      "gen": 4,
+      "gen": 5,
       "focus": 0,
       "groups": [
         {
@@ -277,7 +280,12 @@
       "node": null,
       "chain": [],
       "userChain": [],
-      "bounds": null,
+      "bounds": [
+        0,
+        0,
+        10,
+        10
+      ],
       "preview": {
         "fqn": "demo.CardsKt.Card0",
         "previewId": "Card0",
@@ -316,6 +324,7 @@
       }
     ],
     "settle": null,
-    "vacant": null
+    "vacant": null,
+    "boot": "<boot>"
   }
 }
