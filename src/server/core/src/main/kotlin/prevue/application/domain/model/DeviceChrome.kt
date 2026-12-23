@@ -8,7 +8,9 @@ data class CameraHole(val cx: Double, val cy: Double, val d: Double, val lens: B
 
 data class CutoutSpec(val box: CameraSpec, val holes: List<CameraHole>)
 
-data class PanelFace(val radius: List<Double>, val cutouts: List<CutoutSpec>)
+data class PanelFace(val radius: List<Double>, val cutouts: List<CutoutSpec>, val status: Map<DeviceOrientation, PlacedStatus>? = null)
+
+data class PlacedStatus(val timeX: Double, val timeY: Double, val dotX: Double, val dotY: Double)
 
 data class IosStatusLayout(
     val top: Double,
