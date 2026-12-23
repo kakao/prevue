@@ -171,17 +171,20 @@ def compiled_from():
     return used
 
 
-def write_licenses(folder):
-    folder.mkdir()
+def write_licenses(file):
     used = compiled_from()
     unlisted = used - LICENSES.keys()
     if unlisted:
         sys.exit("no license file is named for " + ", ".join(sorted(unlisted)))
-    for component in sorted(used):
-        texts = [(layout.AOSP / component / path).read_text() for path in LICENSES[component].split()]
-        (folder / f"{component.replace('/', '-')}.txt").write_text("\n".join(texts))
-    for component, path in TOOLCHAIN_LICENSES.items():
-        shutil.copyfile(layout.EMSCRIPTEN / path, folder / f"{component}.txt")
+    sources = [(component, [layout.AOSP / component / path for path in LICENSES[component].split()]) for component in sorted(used)]
+    sources += [(component, [layout.EMSCRIPTEN / path]) for component, path in TOOLCHAIN_LICENSES.items()]
+    components = {}
+    for component, paths in sources:
+        for path in paths:
+            components.setdefault(path.read_text().strip("\n"), []).append(component)
+    rule = "=" * 80
+    file.write_text("native.wasm contains code from the components below.\n\n" + "\n".join(
+        f"{rule}\n{', '.join(names)}\n{rule}\n\n{text}\n" for text, names in components.items()))
 
 
 def refuse_local_paths():
@@ -204,7 +207,7 @@ def main():
     for name in PRODUCTS:
         shutil.copyfile(layout.BRIDGE / name, out / name)
         print(hashlib.sha256((out / name).read_bytes()).hexdigest(), name)
-    write_licenses(out / "licenses")
+    write_licenses(out / "LICENSES.txt")
 
 
 if __name__ == "__main__":
