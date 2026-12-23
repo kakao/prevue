@@ -1,8 +1,3 @@
-"""뷰어 도구를 띄울 Node 의 큰 판이 src/clients/viewer/.node-version 과 같은지 본다.
-
-  python3 tools/lint/node_version.py [<다시 돌릴 명령…>]   → 같으면 0, 다르거나 없으면 안내를 stderr 에 찍고 1
-"""
-
 import os
 import shlex
 import shutil
@@ -32,7 +27,6 @@ def major(found):
 
 
 def check(want, path, command=()):
-    """큰 판이 다르거나 node 가 없으면 안내를 담은 RuntimeError."""
     current = shutil.which("node", path=path)
     now = version(current) if current else None
     if now and major(now) == major(want):
