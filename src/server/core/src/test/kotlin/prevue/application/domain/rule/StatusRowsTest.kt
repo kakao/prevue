@@ -10,16 +10,16 @@ class StatusRowsTest {
     private val natural = listOf(5.0, 60.0, 30.0, 45.0)
 
     private fun bars(turns: Int): DeviceChrome.Bars {
-        val (w, h) = if (turns % 2 == 0) 400.0 to 800.0 else 800.0 to 400.0
+        val (width, height) = if (turns % 2 == 0) 400.0 to 800.0 else 800.0 to 400.0
         return DeviceChrome.Bars(
-            w, h, statusDp = 24.0, navDp = 24.0, side = null, sideDp = 0.0, placed = false, ios = false,
+            width, height, statusDp = 24.0, navDp = 24.0, side = null, sideDp = 0.0, placed = false, ios = false,
             cut = 0.0 to 0.0, radius = ChromeCamera.turned(natural, turns), topCam = null, lowCam = null,
         )
     }
 
-    private fun inRound(b: DeviceChrome.Bars, x: Double, y: Double): Boolean {
-        val r = b.radius[if (x > b.w / 2) 1 else 0]
-        return hypot(x - x.coerceIn(r, b.w - r), y - y.coerceAtLeast(r)) <= r + 1e-6
+    private fun inRound(bars: DeviceChrome.Bars, x: Double, y: Double): Boolean {
+        val radius = bars.radius[if (x > bars.w / 2) 1 else 0]
+        return hypot(x - x.coerceIn(radius, bars.w - radius), y - y.coerceAtLeast(radius)) <= radius + 1e-6
     }
 
     @Test fun `네 모서리가 다른 화면은 시계 방향으로 돌릴 때마다 왼쪽 아래 모서리가 왼쪽 위로 온다`() {
@@ -31,14 +31,14 @@ class StatusRowsTest {
 
     @Test fun `네 모서리가 다른 화면을 어느 쪽으로 돌려도 시각과 아이콘이 둥근 화면 안에 있다`() {
         (0..3).forEach { turns ->
-            val b = bars(turns)
-            val (time, icons) = StatusRows.android(b)
+            val turned = bars(turns)
+            val (time, icons) = StatusRows.android(turned)
             time as ChromeMark.Time
             icons as ChromeMark.Icons
             val timeBox = DpBox(time.x, time.y - time.size * .65, time.size * 2.4, time.size * 1.3)
             val iconBox = DpBox(icons.x, icons.y, 46 * icons.scale, 13 * icons.scale)
             listOf(timeBox, iconBox).forEach {
-                assertTrue(inRound(b, it.x, it.y) && inRound(b, it.x + it.w, it.y), "$turns 번 돌린 ${b.radius} 에서 $it")
+                assertTrue(inRound(turned, it.x, it.y) && inRound(turned, it.x + it.w, it.y), "$turns 번 돌린 ${turned.radius} 에서 $it")
             }
         }
     }
