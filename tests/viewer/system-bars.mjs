@@ -295,6 +295,10 @@ try {
   // 실제 자료의 captionBar · systemOverlays 는 모두 0 이라 가짜 값을 재생해 띠 · 배지 · 치수선 · SAFE AREA 를 본다.
   // captionBar.top 은 statusBars.top 보다 크게 둬 위 변의 배지가 다른 종류로 넘어가는지도 본다.
   // 오른쪽 변 배지는 몸체 아래에 선다 — 창 높이를 채우는 Pixel 9 세로에서 조작 독에 가리지 않는지 보고, 채우지 않는 Duo 커버 세로로 끝낸다.
+  await post('/viewer/resize', { device: 'pixel9', folded: false, orientation: 'landscape-left' });
+  await until(`__store.st.focus.size?.device==='pixel9' && __store.st.focus.size.orientation==='landscape-left'`);
+  await ready();
+  const landscape = await evaluate(`(({ size, deviceInsets }) => ({ size, deviceInsets }))(__store.st.focus)`);
   for (const [device, folded] of [['pixel9', false], ['duo', true]]) {
     const name = `${device}-${folded ? 'cover' : 'open'}-portrait 가짜 인셋`;
     await post('/viewer/resize', { device, folded, orientation: 'portrait' });
@@ -312,6 +316,17 @@ try {
     await check(`document.querySelector('#insetMarks .im-dim[data-edge="right"]')?.dataset.kind==='systemOverlays'`, `${name} 오른쪽 변 배지가 systemOverlays`);
     await check(`(d=>d?.dataset.kind==='captionBar' && d.dataset.bold==='true' && d.querySelector('.im-label').textContent==='CAPTION')(document.querySelector('#insetMarks .im-dim[data-edge="top"][data-side="right"]'))`, `${name} 위 변 오른쪽 배지가 가장 큰 captionBar 로 넘어가 굵다`);
     await check(`document.querySelectorAll('#insetMarks .im-dim[data-edge="top"]:not([data-kind="displayCutout"])').length===1`, `${name} 한쪽에 컷아웃 아닌 종류가 둘이어도 최댓값 하나만`);
+    if (device === 'pixel9') {
+      await evaluate(`{ window.__spin = []; const ua = document.querySelector('#ua'); (function frame() {
+        const { width, height } = ua.querySelector('.shell').getBoundingClientRect(), turning = !!ua.style.transform;
+        if (turning || __spin.length) __spin.push({ width, height, turning });
+        if (turning || !__spin.length) requestAnimationFrame(frame); })(); }`);
+      await replay.replay(`state => Object.assign(state.focus, ${JSON.stringify(landscape)}, { imageUrl: state.focus.imageUrl + '&turned' })`);
+      await until(`window.__spin.at(-1)?.turning === false`);
+      const [last, end] = await evaluate(`__spin.slice(-2)`);
+      assert(Math.abs(last.width - end.width) <= 8 && Math.abs(last.height - end.height) <= 8, `${name} 가로로 돌린 마지막 프레임이 도착 틀로 튀지 않는다: ${JSON.stringify({ last, end })}`);
+      await ready();
+    }
     await replay.end();
     await until(`!document.querySelector('#insetOverlay [data-kind="systemOverlays"] [data-edge="right"]')`);
     await ready();

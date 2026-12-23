@@ -47,7 +47,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
   let preparing = false, arrival: Animation | null = null;
   let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number }[] = [], watching = 0;
-  const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>();
+  const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>(), below = new Map<string, boolean>();
   const requestSize = createResizeQueue(async body => {
     try {
       const response = await post('/viewer/resize', body);
@@ -64,7 +64,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       return requestSize({ size: sel }).then(result => result !== 'failed');
     },
     insetOn: () => insetOverlayView.get().on,
-    insetBelow: () => marksBelow(current?.deviceInsets),
+    insetBelow: sel => below.get(sel) ?? false,
     inPlace: () => !!current?.inPlace,
     layout: (rect, moving) => {
       if (!active) return;
@@ -168,6 +168,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     }
     const previous = current;
     current = f; key = next;
+    below.set(next, marksBelow(f.deviceInsets));
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
     if (previous && !sized && f.imageUrl !== previous.imageUrl) {
       scene.clearImages();
@@ -238,7 +239,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     pictured = null; due = []; cancelAnimationFrame(watching); watching = 0; stage.classList.remove('pinned');
     prepare(false);
     wrap.append(stage);
-    scene.enable(false); decoded.clear(); edges.clear();
+    scene.enable(false); decoded.clear(); edges.clear(); below.clear();
     root.classList.remove('measuring');
     geometry.style.transform = '';
     document.body.classList.remove('resizing-ui'); wrap.classList.remove('resize-wrap'); stage.classList.remove('resize-hidden', 'resize-pressable');

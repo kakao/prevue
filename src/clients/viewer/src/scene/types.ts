@@ -47,7 +47,7 @@ export type SceneHooks = {
   request(sel: string): Promise<boolean>;
   layout(rect: SceneRect, moving: boolean): void;
   insetOn?(): boolean;
-  insetBelow?(): boolean;
+  insetBelow?(sel: string): boolean;
   inPlace?(): boolean;
 };
 export type Radii = [number, number, number, number];
