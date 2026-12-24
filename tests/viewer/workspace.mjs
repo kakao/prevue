@@ -308,7 +308,7 @@ try {
   await until(`__store.st.focus?.previewId==='HomeTourPreview'`); await ready(); await untilStageStill(evaluate);
   const pointed = `!!document.querySelector('.pc-float:not([data-leaving])') && !document.querySelector('#pickBox').hidden`;
   await click("#shot", 1);
-  await until(`${pointed} && __store.st.selection?.preview==='HomeTourPreview'`);
+  await until(`${pointed} && __store.st.selection?.preview?.previewId==='HomeTourPreview'`);
   await pause(2000);
   await check(pointed, "움직이는 프리뷰를 가리킨 카드는 가리키기가 끝난 뒤에도 남는다");
   const pointedTree = await evaluate(`__store.st.focus.treeUrl`);
