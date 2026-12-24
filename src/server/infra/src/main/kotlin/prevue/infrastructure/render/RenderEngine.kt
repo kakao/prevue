@@ -154,7 +154,7 @@ internal class RenderEngine(
         disposeLive()
         ph["disposeMs"] = monotonic.elapsedMs(t)
         val own = interactive || ownLoader
-        val started = when (val s = start(p, ph, SharedLoaders.Role.LIVE, usePrivate = own || !preloadNext, counted = !own)) {
+        val started = when (val s = start(p, ph, SharedLoaders.Role.LIVE, usePrivate = own || !preloadNext, counted = !own, stepped = ownLoader && !interactive)) {
             is Start.Ready -> s
             is Start.Failed -> return s.out
         }
@@ -197,7 +197,7 @@ internal class RenderEngine(
         class Failed(val out: RenderOutput) : Start
     }
 
-    private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, role: SharedLoaders.Role, usePrivate: Boolean, counted: Boolean): Start {
+    private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, role: SharedLoaders.Role, usePrivate: Boolean, counted: Boolean, stepped: Boolean = false): Start {
         val t0 = monotonic.nowNs()
         val (cfg, xml) = layoutFor(p, ph) ?: return Start.Failed(failedBefore(p, phrase("render.noInstances")))
         val logger = RenderLogger()
@@ -216,7 +216,8 @@ internal class RenderEngine(
             if (!usePrivate) loaders.current = loader
             task.setTimeout(renderTimeoutSec * 1000)
             task.setXmlFile(RenderXmlFileSnapshot(renderer.project, "layout.xml", ResourceFolderType.LAYOUT, xml))
-            val session = LayoutlibSession(monotonic, p, task, lease, logger, sessionSurfaces, chrome) { renderTimeoutSec }
+            val delays = loader?.takeIf { stepped }?.let { DelayClock.install(it, monotonic) }?.also { lease.onRelease(it::release) }
+            val session = LayoutlibSession(monotonic, p, task, lease, logger, sessionSurfaces, chrome, delays) { renderTimeoutSec }
             val timing = RenderTiming(monotonic.elapsedMs(t0), 0, fresh, ph)
             if (counted) countTask()
             resourceIds.registeredByFirstLoader()

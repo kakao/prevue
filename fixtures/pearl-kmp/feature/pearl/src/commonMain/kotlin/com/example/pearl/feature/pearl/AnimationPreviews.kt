@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 // 켜지면 1초 동안 0 → 1로 차는 막대 — Prevue 통합 테스트가 `render --at`으로 API마다 그 시점의 프레임을 본다.
 // 보드(PearlPreviews.kt)와 따로 둬 보드 카드 수를 건드리지 않는다.
@@ -58,11 +61,26 @@ fun AnimateAsStateBarPreview() {
     FillBar(progress)
 }
 
-// delay는 실제 시계로 흘러 `render --at`이 밀지 못한다 — 그 사실을 응답이 알리는지 본다
 @Preview(widthDp = 200, heightDp = 20)
 @Composable
 fun DelayedBarPreview() {
     var full by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(500); full = true }
+    FillBar(if (full) 1f else 0f)
+}
+
+@Preview(widthDp = 200, heightDp = 20)
+@Composable
+fun TickingBarPreview() {
+    var ticks by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); ticks++ } }
+    FillBar(ticks / 20f)
+}
+
+@Preview(widthDp = 200, heightDp = 20)
+@Composable
+fun BackgroundBarPreview() {
+    var full by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { full = withContext(Dispatchers.Default) { true } }
     FillBar(if (full) 1f else 0f)
 }

@@ -791,7 +791,7 @@ class RenderIntegrationTest {
         }
     }
 
-    @Test @Order(21) fun `render --at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 는 경고한다`() {
+    @Test @Order(21) fun `render --at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 도 같은 시계로 민다`() {
         fun fill(fn: String, ms: Long): Pair<Double, List<String>> {
             val fqn = "com.example.pearl.feature.pearl.AnimationPreviewsKt.$fn"
             assertTrue(runBlocking { uc.tabs.openPreview(fqn, null, emptyMap(), "test") }.ok, fqn)
@@ -810,8 +810,16 @@ class RenderIntegrationTest {
             assertEquals(1.0, end, 0.02, "$fn --at 1600")
             assertTrue(warnings.isEmpty(), "$fn $warnings")
         }
-        val (_, warnings) = fill("DelayedBarPreview", 1600)
-        assertTrue(warnings.any { "delay" in it }, "delay 를 알리지 않았다 — $warnings")
+        for ((fn, ms, want) in listOf(
+            Triple("DelayedBarPreview", 300L, 0.0), Triple("DelayedBarPreview", 1600L, 1.0),
+            Triple("TickingBarPreview", 10_050L, 0.5),
+        )) {
+            val (red, warnings) = fill(fn, ms)
+            assertEquals(want, red, 0.02, "$fn --at $ms")
+            assertTrue(warnings.isEmpty(), "$fn $warnings")
+        }
+        val (_, warnings) = fill("BackgroundBarPreview", 300)
+        assertTrue(warnings.any { "백그라운드" in it }, "백그라운드 코루틴을 알리지 않았다 — $warnings")
         assertAlive()
     }
 
