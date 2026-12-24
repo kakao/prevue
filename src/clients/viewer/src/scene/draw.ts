@@ -244,12 +244,13 @@ function drawUnit(S: Scene, U: Unit, rect: { w: number; h: number; y: number }, 
   Object.assign(U.crease.style, hz ? { left: "0px", top: rect.h / 2 + "px", width: rect.w + "px", height: "", opacity: c * S.hingeOp.at(now) }
                                    : { left: rect.w / 2 + "px", top: "0px", width: "", height: rect.h + "px", opacity: c * S.hingeOp.at(now) });
   const so = c > 0 ? ol.shell * Math.min(1, c / Math.max(.01, P.crease)) : 0;
+  const thin = "calc(1 / var(--spin-s, 1))";
   if (hz) {
-    Object.assign(U.tTop.style, { left: L - tx + "px", top: y + rect.h / 2 + "px", width: tx + "px", height: "1px", opacity: so });
-    Object.assign(U.tBot.style, { left: L + rect.w + "px", top: y + rect.h / 2 + "px", width: tx + "px", height: "1px", opacity: so });
+    Object.assign(U.tTop.style, { left: L - tx + "px", top: y + rect.h / 2 + "px", width: tx + "px", height: "1px", transform: `scaleY(${thin})`, opacity: so });
+    Object.assign(U.tBot.style, { left: L + rect.w + "px", top: y + rect.h / 2 + "px", width: tx + "px", height: "1px", transform: `scaleY(${thin})`, opacity: so });
   } else {
-    Object.assign(U.tTop.style, { left: cx + "px", top: y - ty + "px", width: "1px", height: ty + "px", opacity: so });
-    Object.assign(U.tBot.style, { left: cx + "px", top: y + rect.h + "px", width: "1px", height: ty + "px", opacity: so });
+    Object.assign(U.tTop.style, { left: cx + "px", top: y - ty + "px", width: "1px", height: ty + "px", transform: `scaleX(${thin})`, opacity: so });
+    Object.assign(U.tBot.style, { left: cx + "px", top: y + rect.h + "px", width: "1px", height: ty + "px", transform: `scaleX(${thin})`, opacity: so });
   }
 }
 export function draw(S: Scene, now: number) {

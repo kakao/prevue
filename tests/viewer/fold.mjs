@@ -320,6 +320,11 @@ try {
   await evaluate(`window.zoomTo=z=>{document.querySelector('#focusView .wrap').style.setProperty('--z',String(z));document.querySelector('#resizeGeometry').style.transform=z===1?'':'scale('+z+')'};
     window.unitRing=()=>{const st=document.querySelector('#ua .stage'),m=new DOMMatrix(getComputedStyle(document.querySelector('#ua')).transform),g=new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a,
       sp=(getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)||[]).map(parseFloat)[3]??0;return {spin:Math.hypot(m.a,m.b),screen:sp*Math.hypot(m.a,m.b)*g}};
+    window.unitLines=()=>{const g=new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a,m=new DOMMatrix(getComputedStyle(document.querySelector('#ua')).transform),k=Math.hypot(m.a,m.b)*g,
+      shown=sel=>[...document.querySelectorAll('#ua '+sel)].filter(e=>Number(e.style.opacity)>0).map(e=>getComputedStyle(e)),
+      rings=sel=>shown(sel).map(c=>c.boxShadow.split(/,(?![^(]*\\))/).map(part=>part.match(/-?[\\d.]+px/g).map(parseFloat)).filter(([x,y,blur,spread])=>!x&&!y&&!blur&&spread).map(v=>v[3]*k)),
+      shell=rings('.shell');
+      return {rim:shell.map(v=>v[0]),hairline:shell.map(v=>v[1]),button:rings('.btn').flat(),home:rings('.home').flat(),tick:shown('.tick').map(c=>{const t=new DOMMatrix(c.transform);return Math.min(parseFloat(c.width)*t.a,parseFloat(c.height)*t.d)*k})}};
     window.liveRing=()=>{const st=document.querySelector('#stage');st.classList.add('live');const sp=parseFloat(getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)[3]);st.classList.remove('live');
       return sp*new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a}`);
   for (const z of [.5, 2]) {
@@ -339,11 +344,17 @@ try {
     for (const [device, ...size] of devices) for (const [oa, ob] of [['portrait','landscape-left'],['landscape-left','portrait']]) {
       const a = pose(device,false,oa,size), b = pose(device,false,ob,size), name = `확대 ${z} ${device} 돌리기 ${oa} → ${ob} 링`;
       await evaluate(`states=${JSON.stringify({[a.sel]:a,[b.sel]:b})};reset(${JSON.stringify(a)});scene.image(${JSON.stringify(b.sel)},spec(${b.w},${b.h}))`);
-      const frames = await evaluate(`(()=>{const start=time,out=[];scene.update(${JSON.stringify(b)});for(let t=0;t<=700;t+=16){step(start+t);out.push(unitRing())}return out})()`);
+      const {rest, frames} = await evaluate(`(()=>{const start=time,rest=unitLines(),frames=[];scene.update(${JSON.stringify(b)});for(let t=0;t<=700;t+=16){step(start+t);frames.push({...unitRing(),lines:unitLines()})}return {rest,frames}})()`);
       const drawn = frames.filter(f => f.screen > 0), spread = drawn.map(f => f.screen);
       assert(drawn.some(f => Math.abs(f.spin-1) > .02), `${name}: 회전 배율이 바뀌는 프레임이 없다`);
       assert(drawn.every(f => Math.abs(f.screen-2) <= .05), `${name}: 회전 중 링 ${Math.min(...spread).toFixed(3)}~${Math.max(...spread).toFixed(3)}px`);
-      console.log(`통과 ${++checked}: ${name}`);
+      for (const [line, width] of Object.entries({rim: 1, hairline: .5, button: .5, tick: 1, ...(SYNTH[device] && {home: 1})})) {
+        const still = rest[line], turning = frames.flatMap(f => f.lines[line]);
+        assert(still.length && still.every(v => Math.abs(v-width*z) <= .01), `${name}: 멈춘 ${line} ${still}px / ${width*z}px`);
+        assert(frames.every(f => f.lines[line].length === still.length), `${name}: ${line} 이 보이지 않는 프레임이 있다`);
+        assert(turning.every(v => Math.abs(v-width*z) <= .05), `${name}: 회전 중 ${line} ${Math.min(...turning).toFixed(3)}~${Math.max(...turning).toFixed(3)}px / 멈춘 ${width*z}px`);
+      }
+      console.log(`통과 ${++checked}: ${name} · 몸체 선`);
     }
   }
   await evaluate('zoomTo(1)');
