@@ -152,7 +152,7 @@ try {
 
   const row = name => `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='${name}')`;
   await mouse(await evaluate(`(()=>{const r=${row('Title')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
-  await until(`${head}==='Title'`);
+  await until(`${head}==='Title' && __copied.at(-1)==='@${FILE}#L20'`);
   await check(`${card}.querySelector('.pc-chip.library').textContent==='Library' && !!${card}.querySelector('.pc-chip.library svg')`, '외부 라이브러리 컴포저블은 책 글리프와 Library 칩');
 
   assert.equal(calls.point.at(-1).origin, 'library');
