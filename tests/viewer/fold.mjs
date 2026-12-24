@@ -324,7 +324,7 @@ try {
       shown=sel=>[...document.querySelectorAll('#ua '+sel)].filter(e=>Number(e.style.opacity)>0).map(e=>getComputedStyle(e)),
       rings=sel=>shown(sel).map(c=>c.boxShadow.split(/,(?![^(]*\\))/).map(part=>part.match(/-?[\\d.]+px/g).map(parseFloat)).filter(([x,y,blur,spread])=>!x&&!y&&!blur&&spread).map(v=>v[3]*k)),
       shell=rings('.shell');
-      return {rim:shell.map(v=>v[0]),hairline:shell.map(v=>v[1]),button:rings('.btn').flat(),home:rings('.home').flat(),tick:shown('.tick').map(c=>Math.min(parseFloat(c.width),parseFloat(c.height))*k)}};
+      return {rim:shell.map(v=>v[0]),hairline:shell.map(v=>v[1]),button:rings('.btn').flat(),home:rings('.home').flat(),tick:shown('.tick').map(c=>{const t=new DOMMatrix(c.transform);return Math.min(parseFloat(c.width)*t.a,parseFloat(c.height)*t.d)*k})}};
     window.liveRing=()=>{const st=document.querySelector('#stage');st.classList.add('live');const sp=parseFloat(getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)[3]);st.classList.remove('live');
       return sp*new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a}`);
   for (const z of [.5, 2]) {
