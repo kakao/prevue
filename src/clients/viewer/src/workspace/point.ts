@@ -1,10 +1,11 @@
 import { fetchPreviewFiles, get, post } from '../runtime/api';
-import { applyReveal, cancelReveal, reveal, setCursor, trees } from '../runtime/board';
+import { setCursor, trees } from '../runtime/board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
-import { activeKey, findCard, type Message, type ViewerState } from '../state';
+import { findCard, type Message, type ViewerState } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
+import { openPreview } from './open';
 import { outlived, type Shown } from './pick-life';
 import { pointView, type CardModifier, type CardPreview, type CardRow, type PointCardData, type PointNode, type PointSay } from './view';
 
@@ -165,20 +166,9 @@ export function peekRow(row: CardRow | null) {
   spot.marks.classList.toggle('peek', !!n);
 }
 
-export async function jump(p: CardPreview) {
+export function jump(p: CardPreview) {
   clearPick();
-  const st = store.st;
-  reveal(p.file, p.fn);
-  if (p.file === activeKey(st)) {
-    if (st?.screen === 'focus' && st.focus) post('/viewer/exit');
-    else applyReveal();
-    return;
-  }
-  const r: { ok?: boolean; message?: Message } = await post('/viewer/open', { file: p.file, fn: p.fn }).then(r => r.json())
-    .catch(e => ({ ok: false, message: phrase('open.failed', { why: (e as Error).message }) }));
-  if (r.ok) return;
-  cancelReveal();
-  flash(serverText(r.message ?? null) || phrase('open.cannot'));
+  return openPreview({ file: p.file, fn: p.fn }, p.fn, { phrase, serverText });
 }
 
 export function clearPick() {

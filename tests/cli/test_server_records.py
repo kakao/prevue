@@ -4,6 +4,7 @@
 재부팅 뒤 남은 기록이 남의 pid 를 산 서버로 읽어 networkBlocked 를 내던 회귀(2026-10-05)를 그대로 재현한다.
 """
 
+import contextlib
 import itertools
 import json
 import os
@@ -534,17 +535,22 @@ class Launch(unittest.TestCase):
         self.addCleanup(self.put_down)
 
     def put_down(self):
-        """start 가 띄운 가짜 서버를 내린다. 이 테스트의 java 인 것만 — 남의 pid 에 신호를 보내지 않는다."""
-        for name in os.listdir(self.servers):
-            if not R.RECORD.match(name):
-                continue
-            try:
-                with open(os.path.join(self.servers, name)) as f:
-                    pid = int(f.read())
-            except (OSError, ValueError):
-                continue
-            if self.java in (R.command_of(pid) or ""):
+        pids = []
+        for path in Path(self.servers).iterdir():
+            if R.RECORD.match(path.name):
+                with contextlib.suppress(OSError, ValueError):
+                    pids.append(int(path.read_text()))
+        for path in Path(self.home).glob("preparations/*/server.json"):
+            with contextlib.suppress(OSError, ValueError):
+                pids.append(json.loads(path.read_text())["pid"])
+        mine = [pid for pid in pids if self.home in (R.command_of(pid) or "")]
+        for pid in mine:
+            with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
+        deadline = time.monotonic() + 10
+        while any(self.home in (R.command_of(pid) or "") for pid in mine):
+            self.assertLess(time.monotonic(), deadline, "start 가 띄운 프로세스가 내려가지 않는다")
+            time.sleep(0.02)
 
     def launched(self, port):
         """start 가 띄운 가짜 서버의 pid. 기록은 fork 직후에 써지고, 그 pid 는 bash → python(setsid) → sh(가짜 java) → python(잠) 으로

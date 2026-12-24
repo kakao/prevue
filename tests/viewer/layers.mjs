@@ -10,6 +10,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const REPO = '/repo';
 const state = JSON.parse(JSON.stringify(JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example).replaceAll('<repo>', REPO));
 state.selection = null;
+const focus = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.focus.json'), 'utf8')).example.focus;
 for (const g of state.board.groups) for (const c of g.cards) Object.assign(c, { widthDp: 360, heightDp: 780, imageUrl: `/shot.jpg?c=${c.index}`, treeUrl: `/tree.json?c=${c.index}` });
 const FILE = state.board.file;
 const CARD = `${REPO}/core/ui/src/main/kotlin/demo/ui/DrinkCard.kt`;
@@ -33,7 +34,7 @@ const push = patch => {
   Object.assign(state, patch, { version: state.version + 1 });
   for (const r of streams) r.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
 };
-const calls = { point: [], cancel: 0, choose: 0, open: [] };
+const calls = { point: [], cancel: 0, choose: 0, exit: 0, open: [] };
 const delays = new Map();          // 줄 → 응답을 늦출 ms
 let failPoint = false;
 const body = request => new Promise(ok => { let s = ''; request.on('data', d => s += d); request.on('end', () => ok(s ? JSON.parse(s) : {})); });
@@ -59,6 +60,7 @@ const server = createServer(async (request, response) => {
   } else if (path === '/viewer/choose') { calls.choose++; push({ choice: null }); json({ ref: `@${CARD}#L31`, file: CARD }); }
   else if (path === '/viewer/cancel') { calls.cancel++; push({ choice: null }); json({ ok: true }); }
   else if (path === '/viewer/open') { calls.open.push(await body(request)); json({ ok: true }); }
+  else if (path === '/viewer/exit') { calls.exit++; json({ ok: true }); push({ screen: 'board', focus: null }); }
   else if (path.startsWith('/viewer/')) json({ ok: true });
   else {
     const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
@@ -180,6 +182,22 @@ try {
   await until(`document.querySelector('#cards .card.cursor')?.dataset.i==='1'`);
   assert.equal(calls.open.length, opened, '지금 탭이면 /viewer/open 을 보내지 않는다');
   await check(`!${card} && ${pick(0)}.hidden`, '같은 파일의 Preview 점프는 그 카드에 커서를 두고 카드 · 박스를 걷는다');
+
+  push({ screen: 'focus', board: { ...state.board, focus: 1 }, focus: { ...focus, previewId: 'Card1', fn: 'Card1', imageUrl: '/shot.jpg?c=1', treeUrl: '/tree.json?c=1', streamUrl: '/shot.jpg?stream=1', pxPerDp: 480 / 360 } });
+  await until(`!document.querySelector('#focusView').hidden && document.querySelector('#shot').naturalWidth===480`);
+  await pause(800);
+  const inFocus = await evaluate(`(()=>{const r=document.querySelector('#shot').getBoundingClientRect(),k=r.width/480;return {x:r.x+240*k,y:r.y+150*k}})()`);
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...inFocus, button: 'left', clickCount: 1, modifiers: 1 });
+  await until(`${head}==='Text' && ${card}.querySelector('.pc-jump')?.dataset.tip==='Go to Preview — Card0'`);
+  await pause(300);
+  await click('.pc-jump');
+  await until(`!document.querySelector('#boardView').hidden && document.querySelector('#cards .card.cursor')?.dataset.i==='0'`);
+  assert.equal(calls.exit, 1, '한 장에서 같은 파일로 점프하면 나가기를 한 번 보낸다');
+  assert.equal(calls.open.length, opened, '한 장에서도 지금 탭이면 /viewer/open 을 보내지 않는다');
+  await check(`!${card}`, '한 장에서 같은 파일의 Preview 점프는 보드로 나가 그 카드에 커서를 두고 카드를 걷는다');
+  push({ board: { ...state.board, focus: 0 } });
+  await pause(2200);
+  await moveTo(await stageAt(1)); await moveTo(await stageAt(0)); await pause(300);
 
   // 5. Esc · 닫기 · 빈 곳 · 새 그림이면 카드와 박스가 걷히고, 선택과 클립보드는 남는다
   await pointAt(0, 12);
