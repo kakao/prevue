@@ -87,7 +87,7 @@ type PointReply = { ref?: string; file?: string; needChoice?: boolean; message?:
 async function point(n: Hit, previewId: string, say: Say) {
   const g = ++gen;
   try {
-    const r: PointReply = await post('/viewer/point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId }).then(r => r.json());
+    const r: PointReply = await post('/viewer/point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId, origin: n.origin }).then(r => r.json());
     if (g !== gen) return;
     if (r.ref) copy(r.ref, say, r.file); else if (!r.needChoice) say(serverText(r.message ?? null) || `${n.fileName}:${n.lineNumber}`);
   } catch (e) { if (g === gen) { const why = (e as Error).message; say(phrase('point.failed', { why })); flash(phrase('point.failed', { why })); } }

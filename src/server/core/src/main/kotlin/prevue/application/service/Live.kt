@@ -10,6 +10,7 @@ import prevue.application.domain.model.Aim
 import prevue.application.domain.model.Card
 import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.CardResult
+import prevue.application.domain.model.ComposableOrigin
 import prevue.application.domain.model.LiveFrame
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.Pointed
@@ -20,6 +21,7 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemUi
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.Selection
+import prevue.application.domain.model.SelectionOrigin
 import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.TouchResult
@@ -36,13 +38,13 @@ import prevue.application.domain.rule.Thumbnails
 import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
-@Inject
-class Live(
+class Live @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
     private val sources: SourceFileRepository,
+    private val catalog: PreviewCatalog,
 ) {
     val screen: StateFlow<LiveFrame?> get() = engine.screen
     val frames: StateFlow<LiveLoop.Report> get() = engine.frames
@@ -209,12 +211,16 @@ class Live(
         val card = if (onLive) null else ws.now.board?.cards?.firstOrNull { it.spec.previewId == at.previewId }
         val (image, tree) = pictureOf(card)
         val sel = Selection(
-            ref = "@$file#L$line", file = file, line = line, node = at.node, chain = at.chain, userChain = at.userChain ?: at.chain,
+            ref = "@$file#L$line", file = file, line = line, node = at.node, origin = originOf(at), chain = at.chain, userChain = at.userChain ?: at.chain,
             bounds = at.bounds, preview = card?.spec ?: ws.now.current, image = image?.absolutePath, tree = tree?.absolutePath,
             interactive = ws.now.interactive, by = by, at = ws.nowInstant().toString(),
         )
         ed.update { it.copy(selection = sel, selectionTab = it.activeTab) }
         sel
+    }
+
+    private fun originOf(at: Pointed): SelectionOrigin? = at.origin?.let { kind ->
+        SelectionOrigin(kind, at.node?.takeIf { kind == ComposableOrigin.PROJECT }?.let(catalog::moduleOf))
     }
 
     private fun pictureOf(card: Card?): Pair<RenderArtifact?, RenderArtifact?> {

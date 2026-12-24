@@ -5,6 +5,7 @@ data class Selection(
     val file: String,
     val line: Int,
     val node: String?,
+    val origin: SelectionOrigin?,
     val chain: List<String>,
     val userChain: List<String>,
     val bounds: Any?,
@@ -15,3 +16,5 @@ data class Selection(
     val by: String,
     val at: String,
 )
+
+data class SelectionOrigin(val kind: ComposableOrigin, val module: String?)

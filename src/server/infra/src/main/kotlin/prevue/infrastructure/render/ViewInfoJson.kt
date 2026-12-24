@@ -1,6 +1,7 @@
 package prevue.infrastructure.render
 
 import com.android.ide.common.rendering.api.ViewInfo
+import prevue.application.domain.model.ComposableOrigin
 import prevue.application.domain.model.ViewNode
 import prevue.application.lang.runCatchingCancellable
 
@@ -85,7 +86,7 @@ internal object ViewInfoJson {
         val caller = node.packageHash
         val inner = located(node.children, LOCATION_DEPTH)
         val defined = inner.firstOrNull { it != caller } ?: inner.firstOrNull()
-        return defined?.let(origins)?.let { mapOf("origin" to it.json) }.orEmpty()
+        return defined?.let(origins)?.let { mapOf("origin" to it.key) }.orEmpty()
     }
 
     private fun located(children: List<ComposeNode>, depth: Int): List<Int> = children.flatMap { c ->

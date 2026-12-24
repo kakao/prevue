@@ -155,6 +155,7 @@ try {
   await until(`${head}==='Title'`);
   await check(`${card}.querySelector('.pc-chip.library').textContent==='Library' && !!${card}.querySelector('.pc-chip.library svg')`, '외부 라이브러리 컴포저블은 책 글리프와 Library 칩');
 
+  assert.equal(calls.point.at(-1).origin, 'library');
   const before = calls.point.length;
   const label = `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='Label')`;
   await moveTo(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
@@ -163,7 +164,7 @@ try {
     '트리 줄에 올리면 그 노드에 옅은 바탕(그림을 떠나 줄로 옮겨도 남는다)');
   await mouse(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await until(`${head}==='Label' && __copied.at(-1)==='@${FILE}#L14'`);
-  assert.equal(calls.point.length, before + 1); assert.equal(calls.point.at(-1).line, 14); assert.equal(calls.point.at(-1).node, 'Label');
+  assert.equal(calls.point.length, before + 1); assert.equal(calls.point.at(-1).line, 14); assert.equal(calls.point.at(-1).node, 'Label'); assert.equal(calls.point.at(-1).origin, 'project');
   console.log(`통과 ${++checked}: 트리 줄을 누르면 서버에 그 노드를 가리키고 멘션이 클립보드에 간다`);
   await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.translate.split(' ')[1])-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');

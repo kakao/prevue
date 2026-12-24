@@ -311,6 +311,9 @@ export type ContractState = {
 "line": number;
 "node": null | string;
 "ok": boolean;
+"origin"?: {
+"kind": string;
+};
 "preview": {
 "file": string;
 "fqn": string;
