@@ -429,13 +429,13 @@ def stale_comments(touched, new):
             text = f.read()
         skip = {f.line for f in new if f.path == path}
         if kotlin_file(path):
-            found.extend(Finding(path, line, "comment/stale", comments.STALE_ADVICE) for line in comments.kotlin_stale(text, skip))
-            continue
-        try:
-            lines = comments.script_stale(path, text, skip)
-        except ValueError as error:
-            raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
-        found.extend(Finding(path, line, "comment/stale", comments.SCRIPT_STALE_ADVICE) for line in lines)
+            lines, advice = comments.kotlin_stale(text, skip), comments.STALE_ADVICE
+        else:
+            try:
+                lines, advice = comments.script_stale(path, text, skip), comments.SCRIPT_STALE_ADVICE
+            except ValueError as error:
+                raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
+        found.extend(Finding(path, line, "comment/stale", advice) for line in lines)
     try:
         found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p)]))
     except RuntimeError as error:
