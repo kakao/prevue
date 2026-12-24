@@ -170,12 +170,12 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         val body = Settled(shot(out, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
         ed.update { it.copy(lastResult = body) }
         if (ws.now.interactive || !out.ok) return
-        ed.updateBoard { b ->
-            val i = b.cards.indexOfFirst { it.spec.previewId == current.previewId }
-            if (i < 0) b else {
-                val before = (b.cards[i].result as? CardResult.Drawn)?.shot ?: body.shot
+        ed.updateBoard { board ->
+            val index = board.cards.indexOfFirst { it.spec.previewId == current.previewId }
+            if (index < 0) board else {
+                val before = (board.cards[index].result as? CardResult.Drawn)?.shot ?: body.shot
                 val redrawn = restamped(before).let { it.copy(out = it.out.copy(pixels = out.pixels)) }
-                b.record(i, b.gen, CardResult.Drawn(i, redrawn))
+                board.record(index, board.gen, CardResult.Drawn(index, redrawn))
             }
         }
     }

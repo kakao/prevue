@@ -111,11 +111,11 @@ class LiveLoopTest {
     }
 
     @Test fun `정착 그림은 한 번만 가져간다`() = runTest {
-        val a = actor()
-        a.ensure(card, interactive = false)
-        val shot = a.settled(a.touch("tap", 1, 2))
-        assertTrue(a.take(shot))
-        assertFalse(a.take(shot))
+        val engine = actor()
+        engine.ensure(card, interactive = false)
+        val shot = engine.settled(engine.touch("tap", 1, 2))
+        assertTrue(engine.take(shot))
+        assertFalse(engine.take(shot))
     }
 
     @Test fun `정착 뒤 다른 그림을 그리면 그 샷은 마지막이 아니다`() = runTest {
