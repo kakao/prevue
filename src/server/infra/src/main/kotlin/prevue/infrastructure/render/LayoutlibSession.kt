@@ -48,7 +48,7 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
-    private var delays: DelayClock? = null
+    private var delays: DelayClock = RealDelayClock
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -128,16 +128,15 @@ internal class LayoutlibSession(
 
     fun stepDelays() {
         val loader = task.classLoader ?: return
-        delays = DelayClock.install(loader, monotonic)?.also { lease.onRelease(it::release) }
+        delays = DelayClock.install(loader, monotonic).also { if (it is SteppedDelayClock) lease.onRelease(it::release) }
     }
 
     fun step(ms: Long, frameMs: Long) {
-        val delays = delays
         anchor()
         var left = ms * NS_PER_MS
         while (left > 0) {
-            val dt = minOf(frameMs * NS_PER_MS, left, delays?.untilDue()?.coerceAtLeast(MIN_STEP_NS) ?: left)
-            if (delays?.advance(dt) == true) onSession(block = delays::runDue)
+            val dt = minOf(frameMs * NS_PER_MS, left, delays.untilDue().coerceAtLeast(MIN_STEP_NS))
+            if (delays.advance(dt)) onSession(block = delays::runDue)
             advanceCallbacks(clock.step(dt))
             left -= dt
         }
@@ -227,9 +226,9 @@ internal class LayoutlibSession(
         return out
     }
 
-    fun realClockWarning(): String? {
-        val loader = task.classLoader as? ModuleClassLoader ?: return null
-        return DelayClock.warning(delays, loader, loader::hasLoadedClass)
+    fun clockWarnings(): List<String> {
+        val loader = task.classLoader as? ModuleClassLoader ?: return emptyList()
+        return delays.warnings(loader, loader::hasLoadedClass)
     }
 
     fun onSession(seconds: Long = SESSION_ACTION_SEC, block: () -> Unit) {

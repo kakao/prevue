@@ -15,14 +15,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class DelayClockTest {
     private val loader = SessionLoader()
-    private var clock: DelayClock? = null
+    private var clock: SteppedDelayClock? = null
 
     @AfterEach
     fun release() {
@@ -100,22 +98,32 @@ class DelayClockTest {
 
     @Test
     fun `코루틴이 세션 로더의 것이 아니면 끼우지 않고 실제 시계 대기를 알린다`() {
-        val shared = object : ClassLoader(loader) {}
-        assertNull(DelayClock.install(shared, System::nanoTime))
+        val clock = DelayClock.install(object : ClassLoader(loader) {}, System::nanoTime)
+        assertEquals(RealDelayClock, clock)
+        assertEquals(emptyList<String>(), clock.warnings(loader, loader::loaded))
         loader.delay(60_000) {}
-        assertTrue("delay" in DelayClock.warning(null, shared) { false }!!)
+        assertTrue("delay" in clock.warnings(loader, loader::loaded).single())
+    }
+
+    @Test
+    fun `끼우지 못한 채 백그라운드도 쓰면 실제 시계 대기와 백그라운드를 둘 다 알린다`() {
+        loader.run(BlockingWork::class.java)
+        loader.delay(60_000) {}
+        val warnings = RealDelayClock.warnings(loader, loader::loaded)
+        assertEquals(2, warnings.size, "$warnings")
+        assertTrue("delay" in warnings[0] && "백그라운드" in warnings[1], "$warnings")
     }
 
     @Test
     fun `밀 수 있으면 delay 를 알리지 않고 백그라운드 코루틴만 알린다`() {
         val clock = install()
         loader.delay(60_000) {}
-        assertNull(DelayClock.warning(clock, loader, loader::loaded))
+        assertEquals(emptyList<String>(), clock.warnings(loader, loader::loaded))
         loader.run(BlockingWork::class.java)
-        assertNotNull(DelayClock.warning(clock, loader, loader::loaded))
+        assertTrue("백그라운드" in clock.warnings(loader, loader::loaded).single())
     }
 
-    private fun install(): DelayClock = DelayClock.install(loader, System::nanoTime)!!.also { clock = it }
+    private fun install(): SteppedDelayClock = (DelayClock.install(loader, System::nanoTime) as SteppedDelayClock).also { clock = it }
 
     private fun DelayClock.step(ms: Long) {
         if (advance(ms * 1_000_000)) runDue()
