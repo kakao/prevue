@@ -199,6 +199,9 @@ try {
               const spread=getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)?.map(parseFloat)[3];st.classList.remove('live');
               return {ring:Math.max(c.x-r.x,c.y-r.y,r.x+r.w-c.x-c.w,r.y+r.h-c.y-c.h),stageRing:spread}})()`);
             assert(stageRing>0&&Math.abs(ring-stageRing)<=.1,`${name}: 착지 면의 링 ${ring}px / 멈춘 무대 ${stageRing}px`);
+            const corners=await evaluate(`(()=>{const r=q=>(c=>['TopLeft','TopRight','BottomRight','BottomLeft'].map(k=>parseFloat(c['border'+k+'Radius'])))(getComputedStyle(document.querySelector('#rig '+q)));
+              const base=r('.base .front'),leaf=r(${JSON.stringify(to===cover?'.leaf .rear':'.leaf .front')});return {plate:r('.plate'),body:[leaf[0],base[1],base[2],leaf[3]]}})()`);
+            assert(corners.plate.every((v,i)=>Math.abs(v-corners.body[i])<=.1),`${name}: 착지한 그림자 모서리 ${JSON.stringify(corners)}`);
             const hinge=sel=>evaluate(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(e=>({op:Number(e.style.opacity)*1,...box(e)}))`);
             const rigMarks=to===open?{crease:await hinge('#rig .crease'),ticks:await hinge('#rig .tick')}:null;
             await evaluate(`document.head.insertAdjacentHTML('beforeend','<style id=landing>#ruler,#rig .ring{visibility:hidden}</style>');decodeAll()`);

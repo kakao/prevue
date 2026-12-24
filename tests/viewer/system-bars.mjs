@@ -119,7 +119,6 @@ try {
   };
   // Android 화면 모서리 반경(dp) — 같은 evidence 파일의 roundedCorners 다. 자세마다 같아 기기 · 화면마다 하나이고, 네 모서리가 다르면 [좌상, 우상, 우하, 좌하](세로 자세)다. Pixel Tablet 은 원자료가 비어 뺀다.
   const RAW_RADIUS = { 'pixel9-open': 50.29, 'pixelfold-cover': 47.18, 'pixelfold-open': 34.87, 's26-open': 28, 'fold8-cover': 9.9, 'fold8-open': 6.86, 'ultra-cover': 5, 'ultra-open': 5, 's26ultra-open': 28.09, 'pixel10xl-open': 50.46, 'a07-open': 36.27, 's11ultra-open': 25.14, 'flip8-open': 22, 'flip8-cover': [5.05, 5.05, 40.84, 40.84],
-    // safearea.info 의 그 자세 조건 그대로의 값(pt = dp) — 스펙이 아니라 사이트에서 옮겨 적은 정답지다. Duo 커버만 Apple 기기 정의(iPhone Duo.simdevicetype)의 네 값이다.
     'ip17-open': 62, 'ipair-open': 62, 'ip17pm-open': 62, 'ip18pro-open': 62, 'ip17e-open': 47.33, 'ipse3-open': 0, 'duo-cover': [8, 59, 59, 8], 'duo-open': 59 };
   // 화면 모서리 반경 — 둥근 스테이지의 border-radius 다.
   const cornerOf = () => evaluate(`(()=>{const st=__store.st.focus,r=document.querySelector('#shot').getBoundingClientRect(),k=r.width/st.size.widthPx*st.pxPerDp;

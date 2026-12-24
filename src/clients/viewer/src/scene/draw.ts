@@ -120,7 +120,8 @@ export function drawRig(S: Scene, now: number) {
   const sm = smooth(60, 120, th), mix = (a: number, b: number) => lerp(a, b, sm) + t;
   const baseR = [mix(R[0], C[0]) * hk, mix(R[1], C[1]), mix(R[2], C[2]), mix(R[3], C[3]) * hk];
   const leafR = [mix(R[0], C[1]), mix(R[1], C[0]) * hk, mix(R[2], C[3]) * hk, mix(R[3], C[2])];
-  const rB = baseR[1], rH = baseR[0];
+  const rH = baseR[0], shut = smooth(90, 180, th);
+  const plateR = [lerp(leafR[0], baseR[0], shut), baseR[1], baseR[2], lerp(leafR[3], baseR[3], shut)];
   const pivot = `${px(hu)} ${px(cy)}`, k3 = K.toFixed(5);
   Object.assign(S.RG.lift.style, { perspective: P.perspective + "px", perspectiveOrigin: pivot });
   Object.assign(S.RG.space.style, { transformOrigin: pivot, transform: `scale3d(${k3},${k3},${k3}) translateZ(${px(-lift)})` });
@@ -159,7 +160,7 @@ export function drawRig(S: Scene, now: number) {
   S.RG.spine.style.background = stripPaint(tone, lightOf(turn([Math.sin(phi), 0, Math.cos(phi)])));
 
   const tip = hu - Lu * cs, p0 = Math.min(hu - e, tip - tu), p1 = Math.max(hu + Bu + tu, tip + tu);
-  Object.assign(S.RG.plate.style, { left: px(p0), top: px(T0 - tv), width: px(p1 - p0), height: px(Bv + 2 * tv), borderRadius: px(rB),
+  Object.assign(S.RG.plate.style, { left: px(p0), top: px(T0 - tv), width: px(p1 - p0), height: px(Bv + 2 * tv), borderRadius: radii(plateR),
     transform: `translateZ(${px(-T - u)})`, boxShadow: castShadow([...elevation(S), [0, (10 + 18 * sn), (30 + 34 * sn), 0, shade(.05 * sn)]], a, u) });
   if (tallOf(d)) tallButtons(S, { hu, T0, Bv, t: tv, s, k, sn, cs, lift, tone: lk.tone, u });
   else lk.btn.forEach((b, i) => {
