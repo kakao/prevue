@@ -9,9 +9,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -131,8 +132,9 @@ class DelayClockTest {
 
     internal class BlockingWork : Runnable {
         override fun run() = runBlocking {
-            delay(5)
-            withContext(Dispatchers.Default) { delay(5) }
+            withTimeoutOrNull(5) { awaitCancellation() }
+            withContext(Dispatchers.Default) { withTimeoutOrNull(5) { awaitCancellation() } }
+            Unit
         }
     }
 

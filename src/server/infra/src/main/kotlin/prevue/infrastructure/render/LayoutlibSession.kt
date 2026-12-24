@@ -35,7 +35,6 @@ internal class LayoutlibSession(
     val logger: RenderLogger,
     private val surfaces: SessionSurfaces,
     private val painter: DeviceChromePainter,
-    private val delays: DelayClock?,
     private val timeoutSec: () -> Long,
 ) {
     var preview: PreviewSpec = preview
@@ -49,6 +48,7 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
+    private var delays: DelayClock? = null
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -126,7 +126,13 @@ internal class LayoutlibSession(
         task.executeCallbacks(at).get(timeoutSec(), TimeUnit.SECONDS)
     }
 
+    fun stepDelays() {
+        val loader = task.classLoader ?: return
+        delays = DelayClock.install(loader, monotonic)?.also { lease.onRelease(it::release) }
+    }
+
     fun step(ms: Long, frameMs: Long) {
+        val delays = delays
         anchor()
         var left = ms * NS_PER_MS
         while (left > 0) {

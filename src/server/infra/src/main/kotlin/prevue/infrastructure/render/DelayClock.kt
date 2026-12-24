@@ -1,8 +1,7 @@
 package prevue.infrastructure.render
 
 import java.lang.invoke.MethodHandles
-import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.locks.ReentrantLock
+import java.lang.reflect.Method
 import java.util.function.LongSupplier
 import kotlinx.coroutines.SteppedTimeSource
 import org.objectweb.asm.ClassReader
@@ -13,35 +12,32 @@ import prevue.application.lang.MonotonicClock
 import prevue.application.lang.runCatchingCancellable
 
 internal class DelayClock private constructor(loader: ClassLoader, monotonic: MonotonicClock) {
-    private val now = AtomicLong(monotonic.nowNs())
-    private val turn = ReentrantLock()
     private val timers = Timers(loader)
     private val installed = loader.loadClass("$COROUTINES.AbstractTimeSourceKt").getDeclaredField("timeSource").apply { isAccessible = true }
     private val source: Any
+    private val advance: Method
+    private val runDue: Method
 
     init {
         val base = loader.loadClass("$COROUTINES.AbstractTimeSource")
         check(base.classLoader === loader) { "코루틴이 이 세션의 로더가 아니라 ${base.classLoader} 에서 왔다" }
         source = MethodHandles.privateLookupIn(base, MethodHandles.lookup()).defineClass(steppedFor(base.packageName))
-            .getConstructor(AtomicLong::class.java, LongSupplier::class.java, Runnable::class.java)
-            .newInstance(now, LongSupplier(monotonic::nowNs), Runnable(::runDue))
+            .getConstructor(LongSupplier::class.java).newInstance(LongSupplier(monotonic::nowNs))
+        advance = source.javaClass.getMethod("advance", Long::class.java)
+        runDue = source.javaClass.getMethod("runDue")
+        runDue()
         installed.set(null, source)
     }
 
     fun untilDue(): Long = timers.untilNext()
 
     fun advance(nanos: Long): Boolean {
-        now.addAndGet(nanos)
+        advance.invoke(source, nanos)
         return untilDue() <= 0
     }
 
     fun runDue() {
-        if (!turn.tryLock()) return
-        try {
-            while (timers.runNext() <= 0) Unit
-        } finally {
-            turn.unlock()
-        }
+        runDue.invoke(source)
     }
 
     fun release() {
@@ -53,11 +49,9 @@ internal class DelayClock private constructor(loader: ClassLoader, monotonic: Mo
         private val type = loader.loadClass("$COROUTINES.DefaultExecutor")
         private val executor = type.getField("INSTANCE").get(null)
         private val next = type.superclass.getDeclaredMethod("getNextTime").apply { isAccessible = true }
-        private val process = type.getMethod("processNextEvent")
         val packageName: String = type.packageName
 
         fun untilNext(): Long = next.invoke(executor) as Long
-        fun runNext(): Long = process.invoke(executor) as Long
     }
 
     companion object {
