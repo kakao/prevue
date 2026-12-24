@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -69,6 +70,16 @@ class CliEndpointTest {
         assertEquals(200, read.first)
         assertEquals(4, ((read.second as Map<*, *>)["line"] as Number).toInt())
         assertEquals(200, request("PUT", "/selection", emptyMap()).first)
+    }
+
+    @Test fun `가리킨 출처를 selection 이 싣고, 모르는 출처면 싣지 않는다`() {
+        fun read(origin: String?): Map<*, *> {
+            request("POST", "/selection", mapOf("file" to fx.file.path, "line" to 4, "node" to "Unindexed", "origin" to origin))
+            return request("GET", "/selection", null).second as Map<*, *>
+        }
+        for (kind in listOf("compose", "project", "library")) assertEquals(mapOf("kind" to kind), read(kind)["origin"])
+        assertFalse("origin" in read(null))
+        assertFalse("origin" in read("somewhere"))
     }
 
     @Test fun `조작한 화면에서 POST selection 은 최신으로 맞춘 그림을 싣는다`() {

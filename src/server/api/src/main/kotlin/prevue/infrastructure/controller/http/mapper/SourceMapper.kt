@@ -2,10 +2,12 @@ package prevue.infrastructure.controller.http.mapper
 
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.ComposableDefinition
+import prevue.application.domain.model.ComposableOrigin
 import prevue.application.domain.model.ComposablePreviews
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.Selection
+import prevue.application.domain.model.SelectionOrigin
 import prevue.application.domain.model.SourceIndex
 import prevue.application.domain.model.SourceFile
 import prevue.infrastructure.json.string
@@ -45,7 +47,12 @@ internal fun Selection.toJson(): Map<String, Any?> = mapOf(
     "node" to node, "chain" to chain, "userChain" to userChain, "bounds" to bounds,
     "preview" to preview?.toJson(), "image" to image, "tree" to tree,
     "interactive" to interactive, "by" to by, "at" to at,
-)
+) + origin?.let { mapOf("origin" to it.toJson()) }.orEmpty()
+
+private fun SelectionOrigin.toJson(): Map<String, Any?> = mapOf("kind" to kind.key) + module?.let { mapOf("module" to it) }.orEmpty()
 
 internal fun Map<String, Any?>.toPointed(): Pointed =
-    Pointed(string("node"), strings("chain"), this["bounds"], string("previewId"), this["userChain"]?.let { strings("userChain") })
+    Pointed(
+        string("node"), strings("chain"), this["bounds"], string("previewId"), this["userChain"]?.let { strings("userChain") },
+        ComposableOrigin.of(string("origin")),
+    )

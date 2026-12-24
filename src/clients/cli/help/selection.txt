@@ -2,8 +2,11 @@ prevue selection [--ref] [--project <directory>]
 
 Where the person last pointed in the viewer (⌥+click · capsule).
   --ref      one line, @<absolute path>#L<line>
-  default    node name · file:line · userChain · chain · that preview's PNG
+  default    node name · origin · file:line · userChain · chain · that preview's PNG
 
+origin says where that composable is defined, not where file:line calls it. No origin means unknown.
+  kind       compose (androidx) · project · library
+  module     the module that defines it — only for project, and only when its name points to one module
 userChain is the ancestor chain with only the composables user code called (NewsResourceCard › Card › Column › Row).
 chain is the original with every theme · Compose internal node, so it is long.
 Exit 1 when nothing was pointed at — don't guess or edit; ask the person to point at that part and wait.

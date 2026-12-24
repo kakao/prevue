@@ -16,6 +16,9 @@
     "line": "number",
     "node": "string",
     "ok": "boolean",
+    "origin": {
+      "kind": "string"
+    },
     "preview": {
       "file": "string",
       "fqn": "string",
@@ -65,6 +68,9 @@
     "tree": "<repo>/out/Card0-0.viewinfo.json",
     "interactive": false,
     "by": "viewer",
-    "at": "<at>"
+    "at": "<at>",
+    "origin": {
+      "kind": "compose"
+    }
   }
 }

@@ -103,7 +103,7 @@ class ContractTest {
         check("status.settled", get("/status"))
         check("board.settled", get("/board"))
         check("selection.none", get("/selection"))
-        check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10))))
+        check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10), "origin" to "compose")))
         check("selection", get("/selection"))
 
         check("viewer.state.board", get("/viewer/state"))

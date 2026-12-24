@@ -70,6 +70,12 @@ internal class PreviewCatalog(
         return ComposablePreviews(name, index.composables[name].orEmpty(), found)
     }
 
+    fun moduleOf(composable: String): String? {
+        val index = index() ?: return null
+        val definitions = index.composables[composable] ?: index.innerComposables[composable]
+        return definitions.orEmpty().map { it.file.module }.distinct().singleOrNull()
+    }
+
     suspend fun build() {
         for (f in sources.sourceFiles()) {
             currentCoroutineContext().ensureActive()
