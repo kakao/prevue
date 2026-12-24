@@ -59,9 +59,9 @@ CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 
 
 - **주석은 린트가 판정한다**(D-70) — `sh tools/lint.sh`의 `comment/*`가 위반으로 내면 지운다. 이유는 이름 · 테스트로 옮긴다.
   - `comment/new` — Kotlin(`src/server/`의 모듈 `core` · `api` · `infra` · `json` · `app` · `build-logic`의 `src/main`과 `app`의 `src/bridge`)과 셸(`src/clients/cli/bin/*`) · 파이썬(`src/clients/{cli,mcp,sdk}/*.py` · `src/launcher/*.py`)에 새로 단 주석. KDoc · 한 줄 이유도 새 주석이다.
-  - `comment/stale` — PR이 닿은 Kotlin(위 본체와 `src/test` · `src/integrationTest`) · 뷰어(`src/clients/viewer`의 TS · TSX · MJS · JS · CSS, 스토리 포함, 손으로 쓴 자원 `assets/` 제외) 파일에 남은 주석. 파일에 닿으면 그 파일의 주석을 다 걷는다(이름만 옮긴 파일은 닿은 것이 아니다).
+  - `comment/stale` — PR이 닿은 Kotlin(위 본체와 `src/test` · `src/integrationTest`) · 뷰어(`src/clients/viewer`의 TS · TSX · MJS · JS · CSS, 스토리 포함, 손으로 쓴 자원 `assets/` 제외) · 셸 · 파이썬(위 `src/` 자리) 파일에 남은 주석. 파일에 닿으면 그 파일의 주석을 다 걷는다(이름만 옮긴 파일은 닿은 것이 아니다).
   - 남는 것은 셋뿐이다 — 코드 밖 세계의 사실(라이브러리 버그 · 플랫폼 제약)을 적은 `// 외부:`(셸 · 파이썬은 `# 외부:`) 한 줄, 머리의 생성물 표지(`생성물이다`), 도구 지시문(`eslint-disable…` · `stylelint-disable…` · `@ts-expect-error` · `/* 그림 시작 … */` · `/* 그림 끝 */` · `# noqa` · shebang 따위).
   - 기존 주석은 고치지 말고 지운다 — 문구를 고쳐도 새 주석이다.
-- 린트가 보지 않는 자리(셸 · 파이썬의 기존 주석, 도구 · 테스트 · 검증 스크립트)에도 새 주석을 달지 않는다. 무엇을 확인하는지는 테스트 이름이 말한다.
+- 린트가 보지 않는 자리(도구 · 테스트 · 검증 스크립트)에도 새 주석을 달지 않는다. 무엇을 확인하는지는 테스트 이름이 말한다.
 - 디버그 출력(`console.log` · `print` 따위)과 그것을 찍으려고 넣은 계측(요청 가로채기 · 임시 카운터)은 커밋에 남기지 않는다. 테스트 · 스크립트도 같다. 검사 · 도구가 결과를 알리는 출력(`통과 N: …` · CLI의 결과 줄)은 해당하지 않는다 — 원인을 찾으려고 잠깐 넣은 출력만이다.
 - 워크플로(`.github/workflows/`)는 이름 · 스텝 이름 · 주석 · 메시지를 영어로 쓴다.

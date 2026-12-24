@@ -25,12 +25,9 @@ from launcher.locations import DIST, ROOT
 def viewer_dir():
     return DIST / "viewer"
 
-# 준비 서버가 server.json 을 쓰기까지 기다리는 시한 — 판올림 직후 첫 실행은 2초를 넘긴 적이 있다. 테스트가 환경 변수로 줄인다.
 SERVER_WAIT = float(os.environ.get("PREVUE_PREPARATION_WAIT") or 10)
 
 
-# 준비 서버가 내는 실패 이유는 뷰어 영어 사전(viewer/strings/en.json)에서 읽는다 — CLI 출력에도 실려 CLI 문장처럼 영어 한 벌이다(D-106).
-# 오류를 알리는 길에서 불리므로 사전을 못 읽어도 원래 실패를 가리지 않게 키를 그대로 돌려준다.
 @functools.cache
 def dictionary():
     try:
@@ -43,7 +40,6 @@ def say(key):
     return dictionary().get(key, key)
 
 
-# 실패 이유가 준비 서버 사전 문장이면 그 키도 싣는다 — 준비 화면은 키로 제 언어 문장을 채운다(D-109). 다른 실패 이유는 CLI 오류라 영어 그대로 보인다.
 def failure(directory, error):
     key = next((k for k in ("prep.stopped", "prep.render.cannot", "prep.result.unreadable") if say(k) == error), None)
     return update_state(directory, phase="failure", error=error, errorKey=key, finished=time.time())

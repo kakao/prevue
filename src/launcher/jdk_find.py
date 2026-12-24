@@ -53,7 +53,7 @@ def search_places(env):
     if env.get("PREVUE_JDK_SEARCH"):
         return [], [p for p in env["PREVUE_JDK_SEARCH"].split(":") if p]
     home = env.get("HOME", os.path.expanduser("~"))
-    prefer = ["/" + AS_JBR, os.path.join(home, AS_JBR)]    # 둘째는 JetBrains Toolbox 가 까는 자리
+    prefer = ["/" + AS_JBR, os.path.join(home, AS_JBR)]
     brews = [env["HOMEBREW_PREFIX"]] if env.get("HOMEBREW_PREFIX") else ["/opt/homebrew", "/usr/local"]
     found = ([env["JAVA_HOME"]] if env.get("JAVA_HOME") else []) + [
         os.path.join(home, "Library/Java/JavaVirtualMachines/*/Contents/Home"),
@@ -92,5 +92,4 @@ def find(prefer, patterns):
 
 
 if __name__ == "__main__":
-    # → "<home>\t<ok|old|none>"
     print("%s\t%s" % find(*search_places(os.environ)))

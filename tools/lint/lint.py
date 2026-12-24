@@ -398,6 +398,10 @@ def script_file(path):
     return re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
 
 
+def script_source(path):
+    return path.startswith("src/") and script_file(path)
+
+
 def viewer_file(path):
     return (path.startswith(VIEWER_PATH + "/") and not path.startswith(VIEWER_SKIPPED)
             and path.endswith((".ts", ".tsx", ".mjs", ".js", ".css")) and not path.endswith(".d.ts"))
@@ -408,23 +412,30 @@ def kotlin_file(path):
 
 
 def touched_files(base):
-    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH)
+    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH) + SCRIPT_PATHS + BAKED_SCRIPT_COPIES
     out = set()
     for ln in git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
         parts = ln.split("\t")
         if parts[0] in ("A", "M", "T") or parts[0].startswith("R") and parts[0] != "R100":
             out.add(parts[-1])
     out.update(git("ls-files", "--others", "--exclude-standard", "--", *pathspecs).splitlines())
-    return sorted(p for p in out if os.path.exists(p) and (kotlin_file(p) or viewer_file(p)))
+    return sorted(p for p in out if os.path.exists(p) and (kotlin_file(p) or viewer_file(p) or script_source(p)))
 
 
 def stale_comments(touched, new):
     found = []
-    for path in (p for p in touched if kotlin_file(p)):
+    for path in (p for p in touched if kotlin_file(p) or script_source(p)):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skip = {f.line for f in new if f.path == path}
-        found.extend(Finding(path, line, "comment/stale", comments.STALE_ADVICE) for line in comments.kotlin_stale(text, skip))
+        if kotlin_file(path):
+            lines, advice = comments.kotlin_stale(text, skip), comments.STALE_ADVICE
+        else:
+            try:
+                lines, advice = comments.script_stale(path, text, skip), comments.SCRIPT_STALE_ADVICE
+            except ValueError as error:
+                raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
+        found.extend(Finding(path, line, "comment/stale", advice) for line in lines)
     try:
         found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p)]))
     except RuntimeError as error:
@@ -532,9 +543,9 @@ def main(argv):
     changed = changed_lines(base)
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *(ROOTS + OLD_ROOTS)))
     new = new_comments(srcs, changed, lambda path: git("show", "%s:%s" % (base, moved.get(path, path)), check=False))
+    new += new_script_comments(base)
     findings.extend(new)
     findings.extend(stale_comments(touched_files(base), new))
-    findings.extend(new_script_comments(base))
 
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))

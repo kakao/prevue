@@ -14,9 +14,7 @@ import subprocess
 import sys
 import time
 
-# bin/prevue start 의 RUN 과 Respawn.start 가 띄우는 메인 클래스. 이름을 바꾸면 여기도 바꾼다.
 SERVER_MAIN = "prevue.server.MainKt"
-# 부팅 뒤 시계가 조금 고쳐져도(NTP) 이번 부팅의 기록을 부팅 전으로 읽지 않게 둔다
 BOOT_SLACK = 60
 RECORD = re.compile(r"^server-(\d+)\.pid$")
 
@@ -58,7 +56,7 @@ def signal0(pid):
         return "ok"
     except PermissionError:
         return "eperm"
-    except (ProcessLookupError, OverflowError):   # pid 로 쓸 수 없는 큰 수도 없는 것이다
+    except (ProcessLookupError, OverflowError):
         return "esrch"
 
 
@@ -95,14 +93,14 @@ def state(pid_text, port, mtime, boot, kill=signal0, command=command_of):
         pid = int(pid_text.strip())
     except ValueError:
         return "gone"
-    if pid <= 0:               # kill -0 은 0 · 음수를 프로세스 그룹으로 읽어 늘 성공한다
+    if pid <= 0:
         return "gone"
     if kill(pid) == "esrch":
         return "gone"
     cmd = command(pid)
     if cmd is not None:
         return "server" if ours(cmd, port) else "gone"
-    if kill(pid) == "esrch":   # 명령줄을 읽는 사이에 끝났다
+    if kill(pid) == "esrch":
         return "gone"
     return "stale" if before_boot(mtime, boot) else "unknown"
 
@@ -123,7 +121,7 @@ def sweep(path, boot):
         try:
             os.link(aside, path)
         except FileExistsError:
-            pass                   # 옮긴 뒤에 또 쓴 기록이 있다 — 그쪽이 더 새롭다
+            pass
         except OSError:
             if not os.path.exists(path):
                 try:
@@ -160,7 +158,7 @@ def scan(server_dir, ports=None, boot=None, kill=signal0, command=command_of, cl
             continue
         try:
             s = state(text, port, mtime, boot, kill, command)
-        except Exception:          # 판정이 깨져도 죽었다고 단정하지 않는다
+        except Exception:
             s = "unknown"
         if s in ("server", "unknown"):
             out.append((m.group(1), s))
