@@ -20,7 +20,6 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemUi
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.Selection
-import prevue.application.domain.model.Settled
 import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.TouchResult
@@ -52,41 +51,41 @@ class Live(
     suspend fun watch(on: Boolean) = engine.watch(on)
 
     suspend fun touch(type: String, x: Int, y: Int, by: String, settle: Boolean, thumb: Boolean = false): TouchResult = ws.exclusive { ed ->
-        val t = monotonic.nowNs()
-        live.session(ed, t, by)?.let { return@exclusive TouchResult.Settled(it) }
-        if (!thumb) return@exclusive press(ed, Press(type, x, y, by, settle, t), aim = null)
+        val startNs = monotonic.nowNs()
+        live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
+        if (!thumb) return@exclusive press(ed, Press(type, x, y, by, settle, startNs), aim = null)
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, t, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
         val width = look.out.width
-        press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, t), aim = null)
+        press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, startNs), aim = null)
     }
 
     suspend fun touchAt(at: String, type: String, by: String, settle: Boolean): TouchResult = ws.exclusive { ed ->
         val spec = NodeTarget.parse(at) ?: return@exclusive TouchResult.Missed(Miss.BadAt(at))
-        val t = monotonic.nowNs()
-        live.session(ed, t, by)?.let { return@exclusive TouchResult.Settled(it) }
+        val startNs = monotonic.nowNs()
+        live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, t, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
         when (val target = Aiming.aim(at, spec, look.tree)) {
             is Aiming.Target.Missed -> TouchResult.Missed(target.miss)
-            is Aiming.Target.Hit -> press(ed, Press(type, target.aim.x, target.aim.y, by, settle, t), target.aim)
+            is Aiming.Target.Hit -> press(ed, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim)
         }
     }
 
-    private class Press(val type: String, val x: Int, val y: Int, val by: String, val settle: Boolean, val t: Long)
+    private class Press(val type: String, val x: Int, val y: Int, val by: String, val settle: Boolean, val startNs: Long)
 
-    private suspend fun press(ed: WorkspaceEditor, p: Press, aim: Aim?): TouchResult {
-        val seq = engine.touch(p.type, p.x, p.y)
-        if (!p.settle) return TouchResult.Sent(p.type, p.x, p.y, p.by).also { ws.emit(WorkspaceEvent.Touched(p.type, p.by)) }
-        return TouchResult.Settled(live.settled(ed, engine.settled(seq), p.t, p.by), aim, listOf(p.x, p.y).takeIf { aim == null })
+    private suspend fun press(ed: WorkspaceEditor, press: Press, aim: Aim?): TouchResult {
+        val seq = engine.touch(press.type, press.x, press.y)
+        if (!press.settle) return TouchResult.Sent(press.type, press.x, press.y, press.by).also { ws.emit(WorkspaceEvent.Touched(press.type, press.by)) }
+        return TouchResult.Settled(live.settled(ed, engine.settled(seq), press.startNs, press.by), aim, listOf(press.x, press.y).takeIf { aim == null })
     }
 
     suspend fun type(text: String, by: String): TypeResult = ws.exclusive { ed ->
-        val t = monotonic.nowNs()
-        live.session(ed, t, by)?.let { return@exclusive TypeResult.Settled(it) }
+        val startNs = monotonic.nowNs()
+        live.session(ed, startNs, by)?.let { return@exclusive TypeResult.Settled(it) }
         val (seq, why) = engine.type(text)
         why?.let { return@exclusive TypeResult.NoField(it) }
-        TypeResult.Settled(live.settled(ed, engine.settled(seq), t, by))
+        TypeResult.Settled(live.settled(ed, engine.settled(seq), startNs, by))
     }
 
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float, by: String): Boolean = ws.exclusive { ed ->
@@ -97,13 +96,13 @@ class Live(
     suspend fun scroll(screens: Double?, horizontal: Boolean, at: String?, by: String, until: String? = null): ScrollResult = ws.exclusive { ed ->
         val spec = at?.let { NodeTarget.parse(it) ?: return@exclusive ScrollResult.Missed(Miss.BadAt(it)) }
         val target = until?.takeIf { it.isNotBlank() }?.let(ScrollUntil::parse)
-        val t = monotonic.nowNs()
-        live.session(ed, t, by)?.let { return@exclusive ScrollResult.Settled(it, null, moved = false) }
+        val startNs = monotonic.nowNs()
+        live.session(ed, startNs, by)?.let { return@exclusive ScrollResult.Settled(it, null, moved = false) }
         val before = engine.look(semantics = true)
-        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.out, null, t, by), null, moved = false)
-        val found = when (val p = Scrolling.pick(at, spec, horizontal, before.tree)) {
-            is Scrolling.Picked.Missed -> return@exclusive ScrollResult.Missed(p.miss)
-            is Scrolling.Picked.Found -> p
+        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.out, null, startNs, by), null, moved = false)
+        val found = when (val picked = Scrolling.pick(at, spec, horizontal, before.tree)) {
+            is Scrolling.Picked.Missed -> return@exclusive ScrollResult.Missed(picked.miss)
+            is Scrolling.Picked.Found -> picked
         }
         val box = found.container.box
         val amount = Scrolling.screens(screens, until != null)
@@ -112,7 +111,7 @@ class Live(
         val passage = ScrollPassed(before.tree, side)
         if (seek != null && seek.whole(before.tree)) {
             val shot = engine.settledLatest(semantics = true)
-            return@exclusive reported(live.settled(ed, shot, t, by), passage, shot.look, found, side.copy(moved = false), seek)
+            return@exclusive reported(live.settled(ed, shot, startNs, by), passage, shot.look, found, side.copy(moved = false), seek)
         }
         val seeker = Scrolling.Seeker(passage, seek, near = seek?.near(before.tree) == true)
         val roll = Scrolling.roll(box, amount, horizontal)
@@ -120,7 +119,7 @@ class Live(
         if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
         val shot = engine.settled(seq, semantics = true)
         val after = shot.look
-        reported(live.settled(ed, shot, t, by), passage, after, found, side.copy(moved = Scrolling.moved(before.tree, after.tree, box)), seek)
+        reported(live.settled(ed, shot, startNs, by), passage, after, found, side.copy(moved = Scrolling.moved(before.tree, after.tree, box)), seek)
     }
 
     private fun reported(
@@ -135,36 +134,20 @@ class Live(
         )
     }
 
-    suspend fun settle(settled: SettledShot): Unit = ws.exclusive { ed ->
-        val current = ws.now.current ?: return@exclusive
-        val out = settled.out
-        if (out.preview.previewId != current.previewId || !engine.isLatest(settled)) return@exclusive
-        val body = Settled(live.shot(out, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
-        ed.update { it.copy(lastResult = body) }
-        if (!ws.now.interactive && out.ok) {
-            ed.updateBoard { b ->
-                val i = b.cards.indexOfFirst { it.spec.previewId == current.previewId }
-                if (i < 0) b else {
-                    val shot = (b.cards[i].result as? CardResult.Drawn)?.shot ?: body.shot
-                    val redrawn = live.restamped(shot).let { it.copy(out = it.out.copy(pixels = out.pixels)) }
-                    b.record(i, b.gen, CardResult.Drawn(i, redrawn))
-                }
-            }
-        }
-    }
+    suspend fun settle(settled: SettledShot): Unit = ws.exclusive { ed -> live.settle(ed, settled) }
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
-        val p = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
-        val t = monotonic.nowNs()
-        live.rendering(ed, p, by)
-        val out = engine.renderAt(p, ms)
-        live.finish(ed, out, null, t, by) { if (out.ok) it.copy(atMs = ms) else it }
+        val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
+        val startNs = monotonic.nowNs()
+        live.rendering(ed, current, by)
+        val out = engine.renderAt(current, ms)
+        live.finish(ed, out, null, startNs, by) { if (out.ok) it.copy(atMs = ms) else it }
     }
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->
-        val p = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
-        val t = monotonic.nowNs()
-        live.finish(ed, engine.rerender(p), null, t, by).also { ed.update { it.copy(current = p) } }
+        val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
+        val startNs = monotonic.nowNs()
+        live.finish(ed, engine.rerender(current), null, startNs, by).also { ed.update { it.copy(current = current) } }
     }
 
     suspend fun resize(size: ScreenSize, by: String): ShowResult? = ws.exclusive { ed -> overrideWithin(ed, by, size = size) }
@@ -215,15 +198,14 @@ class Live(
         }
 
     private fun overrideTarget(): PreviewSpec {
-        val s = ws.now
-        val b = requireNotNull(s.board) { "보여 주는 프리뷰가 없다 — 먼저 show" }
-        require(s.interactive) { "인터랙티브 카드에서만 크기 · 시스템 UI를 바꾼다 — prevue focus <index> --on" }
-        return b.focusCard.spec
+        val state = ws.now
+        val board = requireNotNull(state.board) { "보여 주는 프리뷰가 없다 — 먼저 show" }
+        require(state.interactive) { "인터랙티브 카드에서만 크기 · 시스템 UI를 바꾼다 — prevue focus <index> --on" }
+        return board.focusCard.spec
     }
 
     suspend fun select(file: String, line: Int, at: Pointed, by: String): Selection = ws.exclusive { ed ->
         val onLive = (ws.now.interactive || ws.now.board == null) && (at.previewId == null || at.previewId == ws.now.current?.previewId)
-        if (onLive) live.catchUp(ed, by)
         val card = if (onLive) null else ws.now.board?.cards?.firstOrNull { it.spec.previewId == at.previewId }
         val (image, tree) = pictureOf(card)
         val sel = Selection(

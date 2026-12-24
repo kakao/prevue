@@ -6,7 +6,7 @@ import { store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
 import { drag, dropPress, letGo, press, pressing, release, wheel } from './input';
-import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
+import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, noteShown, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
 import { createResizeController } from './resize';
 import { zoomView } from './view';
 import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomLabel, zoomTransform, type Zoom } from './zoom';
@@ -75,7 +75,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     }, 120);
   }
 
-  let treeUrl: string | null = null, treeLoad: Promise<void> = Promise.resolve();
+  let treeUrl: string | null = null, shownTree: string | null = null, treeLoad: Promise<void> = Promise.resolve();
   function loadFocusTree(url: string) {
     if (url === treeUrl) return treeLoad;
     treeUrl = url;
@@ -89,8 +89,9 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       all = flatten(d.composeViewInfo || []).sort(byPick);
       nodes = narrow(all);
       setSummary(store.projectFiles.size ? '' : phrase('focus.noIndex', { n: all.length }));
-      ready = true; hover(box, null, 1); pickBox.hidden = true;
-      if (pointedImage() === shot) clearPick();
+      ready = true; hover(box, null, 1);
+      shownTree = url;
+      noteShown({ img: shot, picture: url });
     } catch (err) { setStatus(phrase('focus.tree.failed', { why: (err as Error).message }), 'error'); }
   }
 
@@ -260,7 +261,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (!n) { if (pointedImage() === shot) clearPick(); return; }
     const st = store.st, f = st.focus!, b = st.board;
     pointAt({
-      list: nodes, img: shot, hover: box, pick: pickBox, marks, host: focusView, scale: layoutScale, previewId: f.previewId,
+      list: nodes, img: shot, picture: shownTree, state: st, hover: box, pick: pickBox, marks, host: focusView, scale: layoutScale, previewId: f.previewId,
       dpPerPx: f.pxPerDp ? 1 / f.pxPerDp : null,
       seen: { file: b?.file ?? null, fn: b?.groups.find(g => g.cards.some(c => c.index === b.focus))?.name ?? null },
     }, n);
