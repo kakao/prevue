@@ -48,6 +48,7 @@ internal class LayoutlibSession(
     private var pressUnseen = false
     private var lastWheelMs = Long.MIN_VALUE
     private var pendingConfig: Configuration? = null
+    private var delays: DelayClock = RealDelayClock
 
     init {
         System.err.println("[prevue] 그리기 시작 ${preview.previewId} (${preview.fqn})")
@@ -125,13 +126,19 @@ internal class LayoutlibSession(
         task.executeCallbacks(at).get(timeoutSec(), TimeUnit.SECONDS)
     }
 
+    fun stepDelays() {
+        val loader = task.classLoader ?: return
+        delays = DelayClock.install(loader, monotonic).also { if (it is SteppedDelayClock) lease.onRelease(it::release) }
+    }
+
     fun step(ms: Long, frameMs: Long) {
         anchor()
-        var elapsed = 0L
-        while (elapsed < ms) {
-            val dt = minOf(frameMs, ms - elapsed)
-            advanceCallbacks(clock.step(dt * 1_000_000))
-            elapsed += dt
+        var left = ms * NS_PER_MS
+        while (left > 0) {
+            val dt = minOf(frameMs * NS_PER_MS, left, delays.untilDue().coerceAtLeast(MIN_STEP_NS))
+            if (delays.advance(dt)) onSession(block = delays::runDue)
+            advanceCallbacks(clock.step(dt))
+            left -= dt
         }
     }
 
@@ -219,12 +226,10 @@ internal class LayoutlibSession(
         return out
     }
 
-    // 외부: LaunchedEffect 의 delay 는 AndroidUiDispatcher 가 Delay 가 아니라 kotlinx DefaultExecutor 의 실제 시계로 잰다
-    fun realClockWarning(): String? = runCatchingCancellable {
-        val executor = task.classLoader!!.loadClass("kotlinx.coroutines.DefaultExecutor")
-        val nextTime = executor.superclass.getDeclaredMethod("getNextTime").apply { isAccessible = true }
-        REAL_CLOCK_DELAY.takeIf { nextTime.invoke(executor.getField("INSTANCE").get(null)) as Long != Long.MAX_VALUE }
-    }.onFailure { System.err.println("[prevue] 실제 시계 대기를 읽지 못했다 — render --at 이 delay 를 알리지 못한다: $it") }.getOrNull()
+    fun clockWarnings(): List<String> {
+        val loader = task.classLoader as? ModuleClassLoader ?: return emptyList()
+        return delays.warnings(loader, loader::hasLoadedClass)
+    }
 
     fun onSession(seconds: Long = SESSION_ACTION_SEC, block: () -> Unit) {
         task.runAsyncRenderActionWithSession(block, seconds, TimeUnit.SECONDS).get(seconds, TimeUnit.SECONDS)
@@ -372,8 +377,8 @@ internal class LayoutlibSession(
     }
 
     private companion object {
-        const val REAL_CLOCK_DELAY = "delay() · withTimeout처럼 실제 시계로 기다리는 코루틴이 있다 — kotlinx delay는 --at이 밀지 못해 그 뒤의 변화는 이 그림에 없거나 실행마다 다를 수 있다. " +
-            "보려면 delay 대신 tween의 delayMillis 같은 애니메이션 API로 기다리거나, 프리뷰에서 그 상태를 바로 주어라"
+        const val NS_PER_MS = 1_000_000L
+        const val MIN_STEP_NS = 1_000L
         const val SESSION_ACTION_SEC = 2L
         const val TREE_REFRESH_SEC = 5L
         const val SLOW_TREE_MS = 50

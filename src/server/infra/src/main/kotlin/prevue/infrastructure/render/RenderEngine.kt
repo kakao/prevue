@@ -159,6 +159,7 @@ internal class RenderEngine(
             is Start.Failed -> return s.out
         }
         live = started.session
+        if (ownLoader && !interactive) started.session.stepDelays()
         scrollBroken = null
         val out = if (interactive) renderInteractive(started.timing) else renderLive(started.timing)
         return out
@@ -312,10 +313,10 @@ internal class RenderEngine(
 
         override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput {
             val l = l()
-            val waiting = l.realClockWarning()
+            val before = l.clockWarnings()
             l.step(ms, frameMs)
             val out = renderLive(RenderTiming(0, 0, false), relayout = true)
-            return (waiting ?: l.realClockWarning())?.takeIf { out.ok }?.let { out.copy(warnings = out.warnings + it) } ?: out
+            return if (out.ok) out.copy(warnings = out.warnings + (before + l.clockWarnings()).distinct()) else out
         }
 
         override suspend fun close() {
