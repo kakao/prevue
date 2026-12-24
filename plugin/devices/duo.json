@@ -94,7 +94,7 @@
               "pose": "closed"
             },
             "safeArea": {"right": 84, "bottom": 34},
-            "cornerRadius": {"pt": 59},
+            "cornerRadius": {"pt": [8, 59, 59, 8]},
             "safeAreaSize": {"width": 382, "height": 644}
           },
           "landscape-left": {
@@ -114,7 +114,7 @@
               "pose": "closed"
             },
             "safeArea": {"left": 84, "bottom": 34},
-            "cornerRadius": {"pt": 59},
+            "cornerRadius": {"pt": [8, 59, 59, 8]},
             "safeAreaSize": {"width": 594, "height": 432}
           },
           "landscape-right": {
@@ -134,7 +134,7 @@
               "pose": "closed"
             },
             "safeArea": {"right": 84, "bottom": 34},
-            "cornerRadius": {"pt": 59},
+            "cornerRadius": {"pt": [8, 59, 59, 8]},
             "safeAreaSize": {"width": 594, "height": 432}
           }
         }
