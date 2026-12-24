@@ -37,7 +37,6 @@ def parse_daemons(ps_text, gradle_version=None):
     for line in ps_text.splitlines():
         if DAEMON_MAIN not in line:
             continue
-        # 실행 파일은 공백으로 자르지 않는다 — AS 번들 JBR 이 "/Applications/Android Studio.app/…" 라 거기서 끊긴다
         m = re.match(r"\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+?/bin/java)\s+(.*)$", line)
         if not m:
             continue
@@ -53,7 +52,6 @@ def parse_daemons(ps_text, gradle_version=None):
     return out
 
 
-# 빌드 줄은 고정 문구로 먼저 찾고 그 줄 머리의 시각을 읽는다 — 줄마다 정규식을 걸면 수 MB 로그 하나에 수십 ms 다(실측 8배).
 BUILD_COMMAND = re.compile(r"Received command: Build\{[^\n]*?currentDir=([^,}\n]+)")
 LINE_TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d{4}|Z)?\S*[^\S\n]")
 CONTEXT_HOME = re.compile(r"DefaultDaemonContext\[[^\]]*?javaHome=([^,\]]+)")
@@ -154,7 +152,7 @@ def jdk_error(err_text):
 
 def build_fingerprint(repo):
     """루트 빌드 파일 내용의 지문. Kotlin · AGP 를 올리면 바뀌어, 그 전에 실패한 JDK 를 다시 시험하게 한다."""
-    import hashlib   # prevue_plan 이 이 모듈을 부를 때마다 드는 import 를 피한다(2ms)
+    import hashlib
     h = hashlib.sha1()
     for rel in ROOT_BUILD_FILES:
         try:
@@ -190,7 +188,7 @@ def read_runs(path):
 def failed_majors(records, fingerprint):
     """지금 피할 주 버전들. 기록은 오래된 것부터 — 같은 주 버전의 뒤 성공이 앞 실패를 지운다. 지문이 지금과 다른 실패는 세지 않는다."""
     if not any(r.get("jdkFailed") and r.get("buildFiles") == fingerprint for r in records):
-        return set()   # 실패가 없으면 성공 기록마다 release 를 읽지 않는다
+        return set()
     failed = set()
     for r in records:
         home = r.get("gradleJdk")
@@ -250,7 +248,6 @@ def main(argv, ps_text, env):
         last = open(last_file, encoding="utf-8").read().strip() or None
     except OSError:
         last = None
-    # 모듈의 마지막 컴파일 — 코틀린 플러그인이 실제로 컴파일할 때만 갱신한다(prevue_plan.last_built 와 같은 파일)
     stamps = [os.path.getmtime(p) for p in glob.glob(os.path.join(moddir, "build", "kotlin", "*", "cacheable", "last-build.bin"))] if moddir else []
     before = max(stamps) if stamps else None
     alive = [d[0] for d in parse_daemons(ps_text, ver or None)]
@@ -267,9 +264,6 @@ def main(argv, ps_text, env):
 
 if __name__ == "__main__":
     import sys
-    # jdk_rule.py <gradle 버전> <지난번 JDK 파일> <저장소> <Gradle 사용자 홈> [<모듈 디렉터리>]  (stdin: ps 출력)
-    # jdk_rule.py fallback <저장소> <회차 기록> "<gradle_jdk_of 답>"
-    # → "<home>\t<출처>"
     line, code = main(sys.argv[1:], "" if sys.argv[1:2] == ["fallback"] else sys.stdin.read(), os.environ)
     if line:
         print(line)
