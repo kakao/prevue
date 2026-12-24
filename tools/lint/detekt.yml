@@ -217,9 +217,9 @@ style:
       # onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백
       '**/src/test/**/prevue/server/fake/Fakes.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
-      '**/src/test/**/prevue/infrastructure/watch/PollingBuildWatcherTest.kt',
+      '**/src/test/**/prevue/watcher/PollingBuildWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
-      '**/src/test/**/prevue/infrastructure/watch/PollingSourceWatcherTest.kt',
+      '**/src/test/**/prevue/watcher/PollingSourceWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
       '**/src/test/**/prevue/application/service/LiveLoopTest.kt',
     ]

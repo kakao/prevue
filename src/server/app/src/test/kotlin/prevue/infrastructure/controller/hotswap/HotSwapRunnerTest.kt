@@ -1,6 +1,14 @@
 package prevue.infrastructure.controller.hotswap
 
-import prevue.application.domain.model.BuildOutput
+import prevue.application.domain.model.Vacancy
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import prevue.watcher.WatchClient
+import prevue.watcher.WatchReceiver
+import prevue.watcher.WatchQueries
+import prevue.watcher.BuildBatch
+import prevue.watcher.FileBatch
+import prevue.watcher.ObservedFile
 import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
@@ -12,9 +20,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.BuildChange
-import prevue.server.fake.FakeBuildWatcher
-import prevue.server.fake.FakeSourceWatcher
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitUntil
 import prevue.server.fake.awaitBoardFilled
@@ -22,9 +27,8 @@ import prevue.server.fake.observedSource
 
 class HotSwapRunnerTest {
     private val fx = Fixture()
-    private val sources = FakeSourceWatcher()
-    private val builds = FakeBuildWatcher()
-    private val uc = fx.graph(clock = SystemClocks.wall, sources = sources, builds = builds)
+    private val client = FakeClient()
+    private val uc = fx.graph(clock = SystemClocks.wall, client = client)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val vm = uc.hotSwap
 
@@ -32,25 +36,26 @@ class HotSwapRunnerTest {
         vm.start(scope)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         uc.workspace.awaitBoardFilled()
-        awaitUntil("감시가 붙기") { sources.hot().isNotEmpty() }
+        awaitUntil("감시가 붙기") { client.queries.priorityFiles().isNotEmpty() }
     }
 
-    @AfterEach fun tearDown() = fx.close()
+    @AfterEach fun tearDown() { scope.cancel(); fx.close() }
 
     @Test fun `저장 로그 줄은 실측이 읽는 모양이고 핫셋은 보여 주는 파일이다`() {
+        vm.start(scope) // 같은 입구를 두 번 시작해도 감시기는 하나다
         val source = fx.file.observedSource().id
-        assertEquals(listOf(source), sources.hot())
+        assertEquals(listOf(source.location), client.queries.priorityFiles())
         val opened = uc.workspace.now.openedAtMs
-        assertTrue(sources.alreadyShown(source, opened))
-        assertTrue(!sources.alreadyShown(source, opened + 60_000))
-        val line = firstLog { sources.fire(fx.file) }
+        assertTrue(client.queries.alreadyShown(source.location, opened))
+        assertTrue(!client.queries.alreadyShown(source.location, opened + 60_000))
+        val line = firstLog { client.fire(fx.file) }
         assertTrue(Regex("""^reload \[${fx.file.name}]: ok=true detect=-?\d+ms wait=\d+ms compile=(\d+)ms task=\d+ms render=(\d+)ms total=\d+ms saveToScreen=(\d+)ms""").containsMatchIn(line), line)
     }
 
     @Test fun `컴파일 실패 줄은 실패 표지 뒤에 첫 컴파일 오류를 싣는다`() {
         val other = fx.previewFile("AlsoBroken")
         fx.compiler.broken = setOf(fx.file, other)
-        val line = firstLog { sources.fire(fx.file, other) }
+        val line = firstLog { client.fire(fx.file, other) }
         assertTrue(line.startsWith("reload [${fx.file.name}, ${other.name}]: ok=false detect="), line)
         val error = line.substringAfter(" COMPILE ")
         assertTrue(error.matches(Regex(""".+\.kt:1:1: error: 가짜 오류""")), line)
@@ -58,10 +63,10 @@ class HotSwapRunnerTest {
     }
 
     @Test fun `밖의 빌드는 다 쓰인 뒤에만 남기고 status에 감시 비용이 실린다`() {
-        val built = BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
+        val built = File(fx.root, "app/build/classes").absolutePath
         val line = firstLog {
-            builds.fire(built, done = false)
-            builds.fire(built, done = true)
+            client.fireBuild(built, done = false)
+            client.fireBuild(built, done = true)
         }
         assertTrue(line.startsWith("밖의 변화 own 1 · deps 0 · res 0 · build 0: ok=true"), line)
         val w = uc.status.read().watch!!
@@ -73,21 +78,36 @@ class HotSwapRunnerTest {
         runBlocking { uc.watchers.indexPreviewFiles() }
         val fresh = fx.previewFile("Fresh")
         val line = firstLog {
-            sources.fireStructure(created = listOf(fresh))
+            client.fireStructure(created = listOf(fresh))
             awaitUntil("목록에 오기") { uc.status.readPreviewFiles()!!.any { it.file.id == fresh.observedSource().id } }
-            sources.fire(fx.file)
+            client.fire(fx.file)
         }
         assertTrue(line.startsWith("reload [${fx.file.name}]"), line)
     }
 
     @Test fun `실패한 파일이 있을 때의 생성은 그 파일을 다시 컴파일한다`() {
         fx.compiler.broken = setOf(fx.file)
-        assertTrue(firstLog { sources.fire(fx.file) }.contains("ok=false"))
+        assertTrue(firstLog { client.fire(fx.file) }.contains("ok=false"))
         fx.compiler.broken = emptySet()
         val fresh = fx.previewFile("Fresh")
-        val line = firstLog { sources.fireStructure(created = listOf(fresh)) }
+        val line = firstLog { client.fireStructure(created = listOf(fresh)) }
         assertTrue(line.startsWith("reload [${fresh.name}]: ok=true"), line)
         assertEquals(setOf(fx.file, fresh), fx.compiler.compiled.last().toSet())
+    }
+
+    @Test fun `열린 파일이 사라졌다 돌아오면 색인과 활성 탭을 함께 복구한다`() {
+        runBlocking { uc.watchers.indexPreviewFiles() }
+        val source = fx.file.observedSource().id
+        val content = fx.file.readText()
+        assertTrue(fx.file.delete())
+        client.fireStructure(deleted = listOf(fx.file))
+        assertEquals(Vacancy.DELETED, uc.workspace.now.activeTabOrNull()?.vacant)
+        assertTrue(uc.status.readPreviewFiles()!!.none { it.file.id == source })
+        fx.file.writeText(content)
+        client.fireStructure(created = listOf(fx.file))
+        uc.workspace.awaitBoardFilled()
+        assertEquals(source, uc.workspace.now.board!!.file.id)
+        assertTrue(uc.status.readPreviewFiles()!!.any { it.file.id == source })
     }
 
     private fun firstLog(act: () -> Unit): String {
@@ -100,5 +120,34 @@ class HotSwapRunnerTest {
             }
         }
         return line
+    }
+}
+
+private class FakeClient : WatchClient {
+    lateinit var queries: WatchQueries
+    private lateinit var receiver: WatchReceiver
+    override val sourceStats = mapOf("files" to 1)
+    override val buildStats = mapOf("watched" to 1)
+    override val valueStats = emptyMap<String, Any?>()
+
+    override fun start(scope: CoroutineScope, seeded: Job, queries: WatchQueries, receiver: WatchReceiver) {
+        check(!this::receiver.isInitialized)
+        this.queries = queries
+        this.receiver = receiver
+    }
+
+    private fun observed(file: File) = ObservedFile(file.canonicalPath, file.path)
+
+    fun fire(vararg files: File) = runBlocking {
+        receiver.sources(FileBatch(files.map(::observed), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
+    }
+
+    fun fireStructure(created: List<File> = emptyList(), deleted: List<File> = emptyList()) = runBlocking {
+        receiver.sources(FileBatch(emptyList(), System.currentTimeMillis(), System.currentTimeMillis(), System.nanoTime(),
+            created.map(::observed), deleted.map(::observed)))
+    }
+
+    fun fireBuild(output: String, done: Boolean) = runBlocking {
+        receiver.build(BuildBatch(listOf(output), emptyList(), emptyList(), emptyList(), outputsExist = true, done = done))
     }
 }

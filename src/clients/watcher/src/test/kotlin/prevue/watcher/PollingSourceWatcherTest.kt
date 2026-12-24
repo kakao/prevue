@@ -1,6 +1,5 @@
-package prevue.infrastructure.watch
+package prevue.watcher
 
-import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import java.io.File
@@ -8,6 +7,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -18,25 +18,23 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.ObservedSource
-import prevue.server.fake.observedSource
-import prevue.server.fake.awaitUntil
-import prevue.server.fake.dispatchersOn
-import prevue.server.fake.realDispatchers
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PollingSourceWatcherTest {
     @TempDir lateinit var directory: Path
 
-    private fun PollingSourceWatcher.awaitFirstTick() = awaitUntil("감시의 첫 틱") { stats.isNotEmpty() }
+    private fun File.observedSource() = ObservedFile(canonicalPath, path)
+
+    private suspend fun PollingSourceWatcher.awaitFirstTick() = kotlinx.coroutines.withTimeout(5_000) {
+        samples.first { it.isNotEmpty() }
+    }
 
     private fun PollingSourceWatcher.watch(
         hot: () -> List<File> = { emptyList() }, shown: (File, Long) -> Boolean = { _, _ -> false },
-        only: (SourceChange) -> Boolean, validate: suspend ReceiveTurbine<SourceChange>.() -> Unit,
+        only: (FileBatch) -> Boolean, validate: suspend ReceiveTurbine<FileBatch>.() -> Unit,
     ) =
         runBlocking {
-            changes({ hot().map { SourceId(it.path) } }, { id, mtime -> shown(File(id.location), mtime) }).filter(only).test(timeout = 5.seconds) {
+            changes({ hot().map { it.path } }, { id, mtime -> shown(File(id), mtime) }).filter(only).test(timeout = 5.seconds) {
                 awaitFirstTick()
                 validate()
                 cancelAndIgnoreRemainingEvents()
@@ -46,11 +44,11 @@ class PollingSourceWatcherTest {
     @Test fun `새 파일과 지운 파일을 저장과 갈라 알린다`() {
         val root = directory.toFile().canonicalFile
         val old = File(root, "a/Old.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).watch(only = { it.created.isNotEmpty() || it.deleted.isNotEmpty() }) {
+        PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).watch(only = { it.created.isNotEmpty() || it.deleted.isNotEmpty() }) {
             val fresh = File(root, "a/New.kt").apply { writeText("package a\n") }
             val c1 = awaitItem()
             assertEquals(listOf(fresh.observedSource()), c1.created)
-            assertEquals(emptyList<ObservedSource>(), c1.files)
+            assertEquals(emptyList<ObservedFile>(), c1.files)
 
             val nested = File(root, "b/c/Deep.kt").apply { parentFile.mkdirs(); writeText("package c\n") }
             assertEquals(listOf(nested.observedSource()), awaitItem().created)
@@ -58,18 +56,18 @@ class PollingSourceWatcherTest {
             old.delete()
             val c3 = awaitItem()
             assertEquals(listOf(old.observedSource()), c3.deleted)
-            assertEquals(emptyList<ObservedSource>(), c3.files)
+            assertEquals(emptyList<ObservedFile>(), c3.files)
         }
     }
 
     @Test fun `보여 주는 파일의 제자리 덮어쓰기를 저장으로 알린다`() {
         val root = directory.toFile().canonicalFile
         val shown = File(root, "a/Shown.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { periodMs = 60_000 }.watch({ listOf(shown) }, only = { it.files.isNotEmpty() }) {
+        PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).apply { periodMs = 60_000 }.watch({ listOf(shown) }, only = { it.files.isNotEmpty() }) {
             overwrite(shown)
             val c = awaitItem()
             assertEquals(listOf(shown.observedSource()), c.files)
-            assertEquals(emptyList<ObservedSource>(), c.created)
+            assertEquals(emptyList<ObservedFile>(), c.created)
         }
     }
 
@@ -79,7 +77,7 @@ class PollingSourceWatcherTest {
         val original = File(root, "Target.kt").apply { writeText("package demo\n") }
         val link = Files.createSymbolicLink(File(watched, "Alias.kt").toPath(), original.toPath()).toFile()
         val before = link.observedSource()
-        val watcher = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(watched), realDispatchers)
+        val watcher = PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(watched), kotlinx.coroutines.Dispatchers.IO)
         watcher.watch(only = { it.deleted.isNotEmpty() }) {
             assertTrue(original.delete())
             assertTrue(link.delete())
@@ -95,13 +93,13 @@ class PollingSourceWatcherTest {
         val alias = File(root, "res/values-fr/strings.xml").apply { parentFile.mkdirs() }
         Files.createSymbolicLink(alias.toPath(), original.toPath())
         val watcher = PollingSourceWatcher(
-            SystemClocks.monotonic, SystemClocks.wall, listOf(original.parentFile, alias.parentFile), realDispatchers, extension = "xml",
+            System::nanoTime, System::currentTimeMillis, listOf(original.parentFile, alias.parentFile), kotlinx.coroutines.Dispatchers.IO, extension = "xml",
         ).apply { statSliceTicks = 1 }
         watcher.watch(only = { it.files.isNotEmpty() }) {
             overwrite(original)
             val change = awaitItem()
             assertEquals(setOf(original.path, alias.path), change.files.map { it.path }.toSet())
-            assertEquals(setOf(original.observedSource().id), change.files.map { it.id }.toSet())
+            assertEquals(setOf(original.observedSource().canonicalPath), change.files.map { it.canonicalPath }.toSet())
         }
     }
 
@@ -144,19 +142,21 @@ class PollingSourceWatcherTest {
         val base = directory.toFile().canonicalFile
         val root = File(base, "watched").apply { mkdirs() }
         val outside = File(base, "outside/Shown.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        return PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { periodMs = 100; statSliceTicks = 1 } to outside
+        return PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).apply { periodMs = 100; statSliceTicks = 1 } to outside
     }
 
-    private fun awaitTicks(w: PollingSourceWatcher, more: Long) {
+    private suspend fun awaitTicks(w: PollingSourceWatcher, more: Long) {
         val from = w.stats["ticks"] as Long
-        awaitUntil("핫셋이 $more 번 더 돌기") { (w.stats["ticks"] as Long) >= from + more }
+        kotlinx.coroutines.withTimeout(5_000) {
+            w.samples.first { (it["ticks"] as Long) >= from + more }
+        }
     }
 
     @Test fun `안 보여 주는 파일의 제자리 덮어쓰기는 전체 stat 조각이 잡는다`() {
         val root = directory.toFile().canonicalFile
         val quiet = File(root, "a/Quiet.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
         val dirMtime = quiet.parentFile.lastModified()
-        PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { statSliceTicks = 1 }.watch(only = { it.files.isNotEmpty() }) {
+        PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).apply { statSliceTicks = 1 }.watch(only = { it.files.isNotEmpty() }) {
             overwrite(quiet)
             quiet.parentFile.setLastModified(dirMtime)
             assertEquals(listOf(quiet.observedSource()), awaitItem().files)
@@ -166,19 +166,19 @@ class PollingSourceWatcherTest {
     @Test fun `임시 파일을 옮겨 쓴 저장은 디렉터리 mtime 으로 잡는다`() {
         val root = directory.toFile().canonicalFile
         val target = File(root, "a/Saved.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { statSliceTicks = 1_000 }.watch(only = { it.files.isNotEmpty() }) {
+        PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).apply { statSliceTicks = 1_000 }.watch(only = { it.files.isNotEmpty() }) {
             val tmp = File(root, "a/Saved.kt.tmp").apply { writeText("package a\n// saved\n"); setLastModified(target.lastModified() + 2_000) }
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             val c = awaitItem()
             assertEquals(listOf(target.observedSource()), c.files)
-            assertEquals(emptyList<ObservedSource>(), c.created)
+            assertEquals(emptyList<ObservedFile>(), c.created)
         }
     }
 
     @Test fun `디렉터리째 지운 파일을 지운 것으로 알린다`() {
         val root = directory.toFile().canonicalFile
         val deep = File(root, "b/c/Deep.kt").apply { parentFile.mkdirs(); writeText("package c\n") }
-        PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).watch(only = { it.deleted.isNotEmpty() }) {
+        PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).watch(only = { it.deleted.isNotEmpty() }) {
             File(root, "b").deleteRecursively()
             assertEquals(listOf(deep.observedSource()), awaitItem().deleted)
         }
@@ -188,12 +188,12 @@ class PollingSourceWatcherTest {
         val root = directory.toFile().canonicalFile
         val dir = File(root, "a").apply { mkdirs() }
         val gone = File(dir, "Gone.kt").apply { writeText("package a\n") }
-        PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers).apply { rewalkMs = 400; statSliceTicks = 1_000 }.watch(only = { true }) {
+        PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO).apply { rewalkMs = 400; statSliceTicks = 1_000 }.watch(only = { true }) {
             val dirMtime = dir.lastModified()
             gone.delete()
             val born = File(dir, "Born.kt").apply { writeText("package a\n") }
             dir.setLastModified(dirMtime)
-            val seen = ArrayList<SourceChange>()
+            val seen = ArrayList<FileBatch>()
             while (seen.none { gone.observedSource() in it.deleted } || seen.none { born.observedSource() in it.created }) {
                 seen += runCatching { awaitItem() }.getOrElse { throw AssertionError("지운 파일 · 새 파일을 다 줍지 못했다: $seen", it) }
             }
@@ -206,9 +206,9 @@ class PollingSourceWatcherTest {
         val dir = File(root, "a").apply { mkdirs() }
         var wallMs = 10_000L
         val watcher = PollingSourceWatcher(
-            { testScheduler.currentTime * 1_000_000 }, { wallMs }, listOf(root), dispatchersOn(StandardTestDispatcher(testScheduler)),
+            { testScheduler.currentTime * 1_000_000 }, { wallMs }, listOf(root), StandardTestDispatcher(testScheduler),
         ).apply { rewalkMs = 300; periodMs = 100; dirEveryTicks = 100 }
-        val changes = mutableListOf<SourceChange>()
+        val changes = mutableListOf<FileBatch>()
         backgroundScope.launch { watcher.changes({ emptyList() }, { _, _ -> false }).collect { changes += it } }
         advanceTimeBy(100)
         runCurrent()
@@ -234,7 +234,7 @@ class PollingSourceWatcherTest {
     @Test fun `status 가 읽는 감시 비용을 낸다`() {
         val root = directory.toFile().canonicalFile
         File(root, "a/One.kt").apply { parentFile.mkdirs(); writeText("package a\n") }
-        val w = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, listOf(root), realDispatchers)
+        val w = PollingSourceWatcher(System::nanoTime, System::currentTimeMillis, listOf(root), kotlinx.coroutines.Dispatchers.IO)
         w.watch(only = { false }) {
             val s = w.stats
             assertEquals(setOf("files", "dirs", "hotSet", "ticks", "hotPeriodMs", "periodMs", "cpuPct", "usPerTick"), s.keys)

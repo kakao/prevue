@@ -1,7 +1,5 @@
-package prevue.infrastructure.watch
+package prevue.watcher
 
-import prevue.application.lang.MonotonicClock
-import prevue.application.lang.Clock
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -11,24 +9,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import prevue.infrastructure.source.isUnder
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.ObservedSource
-import prevue.application.port.SourceWatcher
-import prevue.application.lang.PrevueDispatchers
 
 // 외부: macOS 의 WatchService 는 폴링 구현이고 감도가 초 단위다
 internal class PollingSourceWatcher(
-    private val monotonic: MonotonicClock,
-    private val clock: Clock,
+    private val nowNs: () -> Long,
+    private val nowMs: () -> Long,
     private val roots: List<File>,
-    private val dispatchers: PrevueDispatchers,
+    private val io: kotlinx.coroutines.CoroutineDispatcher,
     private val extension: String = "kt",
-) : SourceWatcher {
+) {
     var hotPeriodMs = 100L
     var periodMs = 300L
     var debounceMs = 150L
@@ -39,24 +31,25 @@ internal class PollingSourceWatcher(
     var hotMax = 32
 
     private val _stats = MutableStateFlow<Map<String, Any?>>(emptyMap())
-    override val stats: Map<String, Any?> get() = _stats.value
+    val samples = _stats.asStateFlow()
+    val stats: Map<String, Any?> get() = samples.value
 
-    override fun changes(hot: () -> List<SourceId>, alreadyShown: (SourceId, Long) -> Boolean): Flow<SourceChange> =
-        flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
+    fun changes(hot: () -> List<String>, alreadyShown: (String, Long) -> Boolean): Flow<FileBatch> =
+        flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(io)
 
     private class Batch {
         val changed = LinkedHashSet<File>()
         val created = LinkedHashSet<File>()
-        val deleted = LinkedHashMap<File, ObservedSource>()
+        val deleted = LinkedHashMap<File, ObservedFile>()
         fun isEmpty() = changed.isEmpty() && created.isEmpty() && deleted.isEmpty()
     }
 
-    private inner class Scan(private val hotFiles: () -> List<SourceId>, private val alreadyShown: (SourceId, Long) -> Boolean) {
+    private inner class Scan(private val hotFiles: () -> List<String>, private val alreadyShown: (String, Long) -> Boolean) {
         private val files = HashMap<File, Long>()
         private val dirs = HashMap<File, Long>()
         private val hot = LinkedHashSet<File>()
         private val inodes = HashMap<File, Any>()
-        private val observed = HashMap<File, ObservedSource>()
+        private val observed = HashMap<File, ObservedFile>()
 
         private var order: Array<File> = emptyArray()
         private var cursor = 0
@@ -66,10 +59,10 @@ internal class PollingSourceWatcher(
         private var ticks = 0L; private var slowTicks = 0L
         private var hotNs = 0L; private var dirNs = 0L; private var sliceNs = 0L; private var walkNs = 0L
 
-        suspend fun run(out: FlowCollector<SourceChange>) {
+        suspend fun run(out: FlowCollector<FileBatch>) {
             roots.forEach { register(it) }
-            val started = monotonic.nowNs()
-            lastWalkNs = monotonic.nowNs()
+            val started = nowNs()
+            lastWalkNs = nowNs()
             val slowEvery = maxOf(1L, periodMs / hotPeriodMs)
             while (true) {
                 delay(hotPeriodMs)
@@ -83,16 +76,16 @@ internal class PollingSourceWatcher(
         }
 
         private inline fun timed(add: (Long) -> Unit, block: () -> Unit) {
-            val t = monotonic.nowNs()
+            val t = nowNs()
             block()
-            add(monotonic.nowNs() - t)
+            add(nowNs() - t)
         }
 
         private fun slowPass(b: Batch) {
             timed({ dirNs += it }) { if (slowTicks % dirEveryTicks == 0L) dirPass(b) }
             timed({ sliceNs += it }) { slicePass(b.changed) }
-            if (monotonic.elapsedMs(lastWalkNs) >= rewalkMs) {
-                lastWalkNs = monotonic.nowNs()
+            if ((nowNs() - lastWalkNs) / 1_000_000 >= rewalkMs) {
+                lastWalkNs = nowNs()
                 timed({ walkNs += it }) { rewalk(b) }
             }
             slowTicks++
@@ -110,12 +103,12 @@ internal class PollingSourceWatcher(
             val slow = maxOf(1, slowTicks)
             _stats.value = mapOf("files" to files.size, "dirs" to dirs.size, "hotSet" to hot.size, "ticks" to ticks,
                 "hotPeriodMs" to hotPeriodMs, "periodMs" to periodMs,
-                "cpuPct" to String.format(Locale.ROOT, "%.2f", busy * 100.0 / (monotonic.nowNs() - started)),
+                "cpuPct" to String.format(Locale.ROOT, "%.2f", busy * 100.0 / (nowNs() - started)),
                 "usPerTick" to mapOf("hot" to hotNs / ticks / 1000, "dir" to dirNs / slow / 1000,
                     "slice" to sliceNs / slow / 1000, "walk" to walkNs / slow / 1000))
         }
 
-        private suspend fun settled(b: Batch): SourceChange? {
+        private suspend fun settled(b: Batch): FileBatch? {
             val changed = b.changed
             if (changed.isNotEmpty()) settle(changed)
             changed += hotPass()
@@ -124,13 +117,13 @@ internal class PollingSourceWatcher(
             val existing = batch.filter { it.isFile }
             val created = b.created.filter { it.isFile }
             if (existing.isEmpty() && b.created.isEmpty() && b.deleted.isEmpty()) return null
-            val mtime = (existing + created).maxOfOrNull { it.lastModified() } ?: clock.nowMs()
+            val mtime = (existing + created).maxOfOrNull { it.lastModified() } ?: nowMs()
             val changedSources = existing.map(::confirmed)
-            return SourceChange(changedSources, mtime, clock.nowMs(), monotonic.nowNs(),
+            return FileBatch(changedSources, mtime, nowMs(), nowNs(),
                 created.map(::confirmed), b.deleted.filterKeys { !it.isFile }.values.toList())
         }
 
-        private fun confirmed(file: File): ObservedSource = observed[file] ?: track(file, file.lastModified())
+        private fun confirmed(file: File): ObservedFile = observed[file] ?: track(file, file.lastModified())
 
         private fun remember(batch: List<File>) {
             batch.forEach {
@@ -144,9 +137,9 @@ internal class PollingSourceWatcher(
 
         private suspend fun settle(changed: Set<File>) {
             if (changed.all { f -> val old = inodes[f]; old != null && inode(f) != old }) return
-            val start = monotonic.nowNs()
+            val start = nowNs()
             var last = changed.associateWith { it.lastModified() to it.length() }
-            while (monotonic.elapsedMs(start) < debounceMs) {
+            while ((nowNs() - start) / 1_000_000 < debounceMs) {
                 delay(debounceStepMs)
                 val now = changed.associateWith { it.lastModified() to it.length() }
                 if (now == last) return
@@ -154,10 +147,16 @@ internal class PollingSourceWatcher(
             }
         }
 
-        private fun inode(f: File): Any? = runCatchingCancellable { Files.getAttribute(f.toPath(), "unix:ino") }.getOrNull()
+        private fun inode(f: File): Any? = try {
+            Files.getAttribute(f.toPath(), "unix:ino")
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: UnsupportedOperationException) {
+            null
+        }
 
         private fun hotPass(): Set<File> {
-            val shown = hotFiles().map { File(it.location) }
+            val shown = hotFiles().map { File(it) }
             shown.forEach(::baselineOutsideRoots)
             val changed = hotChanges(shown)
             noteInodes(hot + shown, except = changed)
@@ -171,9 +170,9 @@ internal class PollingSourceWatcher(
         }
 
         private fun baselineOutsideRoots(file: File) {
-            if (!file.isFile || file in files || roots.any(file::isUnder)) return
+            if (!file.isFile || file in files || roots.any { file.path.startsWith(it.path + File.separator) }) return
             val mtime = file.lastModified()
-            if (alreadyShown(SourceId(file.path), mtime)) track(file, mtime)
+            if (alreadyShown(file.path, mtime)) track(file, mtime)
         }
 
         private fun noteInodes(of: Iterable<File>, except: Set<File>) {
@@ -204,11 +203,11 @@ internal class PollingSourceWatcher(
             }
         }
 
-        private fun sweep(at: Set<File>, deleted: MutableMap<File, ObservedSource>) {
+        private fun sweep(at: Set<File>, deleted: MutableMap<File, ObservedFile>) {
             forget(files.keys.filter { it.parentFile in at && !it.isFile }, deleted)
         }
 
-        private fun forget(gone: List<File>, deleted: MutableMap<File, ObservedSource>) {
+        private fun forget(gone: List<File>, deleted: MutableMap<File, ObservedFile>) {
             if (gone.isEmpty()) return
             for (file in gone) {
                 observed.remove(file)?.let { deleted[file] = it }
@@ -238,12 +237,12 @@ internal class PollingSourceWatcher(
             }
         }
 
-        private fun track(file: File, mtime: Long): ObservedSource {
+        private fun track(file: File, mtime: Long): ObservedFile {
             files[file] = mtime
             stale = true
             return observation(file).also { observed[file] = it }
         }
 
-        private fun observation(file: File) = ObservedSource(SourceId(file.canonicalPath), file.path, file.name)
+        private fun observation(file: File) = ObservedFile(file.canonicalPath, file.path)
     }
 }

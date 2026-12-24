@@ -1,7 +1,5 @@
-package prevue.infrastructure.watch
+package prevue.watcher
 
-import prevue.application.domain.model.BuildOutput
-import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
 import java.nio.file.Path
@@ -19,8 +17,6 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.domain.model.BuildNotice
-import prevue.server.fake.dispatchersOn
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PollingBuildWatcherTest {
@@ -29,27 +25,27 @@ class PollingBuildWatcherTest {
     private fun file(name: String) = File(directory.toFile(), name).apply { writeText(name); setLastModified(1_000_000) }
 
     private fun TestScope.watcher(own: File, res: File) =
-        PollingBuildWatcher(SystemClocks.wall, listOf("own" to listOf(own), "resources" to listOf(res)), dispatchersOn(StandardTestDispatcher(testScheduler)))
+        PollingBuildWatcher(System::currentTimeMillis, listOf("own" to listOf(own), "resources" to listOf(res)), StandardTestDispatcher(testScheduler))
 
     @Test fun `처음 본 순간과 조용해진 뒤를 나눠 알리고 그 사이의 변경은 한 번에 묶는다`() = runTest {
         val own = file("own.jar")
         val res = file("values.xml")
         val w = watcher(own, res)
-        val got = ArrayList<BuildNotice>()
+        val got = ArrayList<BuildBatch>()
         val job = launch { w.changes().collect { got += it } }
         advanceTimeBy(100)
         own.setLastModified(2_000_000)
         advanceTimeBy(2_000)
         assertEquals(listOf(false), got.map { it.done })
-        assertEquals(listOf(BuildOutput(own.absolutePath)), got[0].change.own)
+        assertEquals(listOf(own.absolutePath), got[0].own)
 
         res.setLastModified(2_000_000)
         advanceTimeBy(1_000)
         assertFalse(got.any { it.done }, "조용해지기 전에는 닫지 않는다")
         advanceTimeBy(2_000)
         assertEquals(listOf(false, false, true), got.map { it.done })
-        assertEquals(listOf(BuildOutput(own.absolutePath)), got.last().change.own)
-        assertEquals(listOf(res.absolutePath), got.last().change.resources)
+        assertEquals(listOf(own.absolutePath), got.last().own)
+        assertEquals(listOf(res.absolutePath), got.last().resources)
         assertEquals(listOf("own", "resources"), w.stats["last"])
         assertNotNull(w.stats["lastAt"])
 
@@ -101,7 +97,7 @@ class PollingBuildWatcherTest {
             runCurrent()
             val done = awaitItem()
             assertTrue(done.done)
-            assertEquals(listOf(BuildOutput(output.absolutePath)), done.change.own)
+            assertEquals(listOf(output.absolutePath), done.own)
         }
     }
 
@@ -138,10 +134,10 @@ class PollingBuildWatcherTest {
 
     @Test fun `아무것도 안 바뀌면 알리지 않는다`() = runTest {
         val w = watcher(file("own.jar"), file("values.xml"))
-        val got = ArrayList<BuildNotice>()
+        val got = ArrayList<BuildBatch>()
         val job = launch { w.changes().collect { got += it } }
         advanceTimeBy(10_000)
-        assertEquals(emptyList<BuildNotice>(), got)
+        assertEquals(emptyList<BuildBatch>(), got)
         job.cancel()
     }
 }

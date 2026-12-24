@@ -12,8 +12,8 @@ src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameEnc
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameStreamer.kt  name/meaningless  12
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/ViewerFeed.kt  name/meaningless  6
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/cli/CliEndpoint.kt  name/meaningless  22
-src/server/api/src/main/kotlin/prevue/infrastructure/controller/hotswap/HotSwapLog.kt  name/meaningless  5
-src/server/api/src/main/kotlin/prevue/infrastructure/controller/hotswap/HotSwapRunner.kt  name/meaningless  1
+src/server/app/src/main/kotlin/prevue/server/assembly/HotSwapLog.kt  name/meaningless  5
+src/server/app/src/main/kotlin/prevue/server/assembly/HotSwapRunner.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/Http.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/HttpGateway.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/mapper/ResultMapper.kt  name/meaningless  4
@@ -108,7 +108,6 @@ src/server/core/src/main/kotlin/prevue/application/service/ResourcePatches.kt  n
 src/server/core/src/main/kotlin/prevue/application/service/StaleCallers.kt  name/meaningless  10
 src/server/core/src/main/kotlin/prevue/application/service/Status.kt  name/meaningless  17
 src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt  name/meaningless  30
-src/server/core/src/main/kotlin/prevue/application/service/WatchMeter.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/service/Workspace.kt  name/meaningless  10
 src/server/core/src/test/kotlin/prevue/application/domain/model/BoardTest.kt  name/meaningless  4
 src/server/core/src/test/kotlin/prevue/application/domain/model/DeviceInsetsTest.kt  name/meaningless  6
@@ -181,8 +180,8 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/source/PreviewLocator.kt 
 src/server/infra/src/main/kotlin/prevue/infrastructure/source/ProjectFiles.kt  name/meaningless  10
 src/server/infra/src/main/kotlin/prevue/infrastructure/source/ValueDirs.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/store/FileGalleryShots.kt  name/meaningless  12
-src/server/infra/src/main/kotlin/prevue/infrastructure/watch/PollingBuildWatcher.kt  name/meaningless  3
-src/server/infra/src/main/kotlin/prevue/infrastructure/watch/PollingSourceWatcher.kt  name/meaningless  14
+src/clients/watcher/src/main/kotlin/prevue/watcher/PollingBuildWatcher.kt  name/meaningless  3
+src/clients/watcher/src/main/kotlin/prevue/watcher/PollingSourceWatcher.kt  name/meaningless  14
 src/server/infra/src/test/kotlin/prevue/infrastructure/bindings/ServerPathsTest.kt  name/meaningless  1
 src/server/infra/src/test/kotlin/prevue/infrastructure/bindings/WatchesTest.kt  name/meaningless  3
 src/server/infra/src/test/kotlin/prevue/infrastructure/compile/KeptOverlayTest.kt  name/meaningless  3
@@ -202,7 +201,7 @@ src/server/infra/src/test/kotlin/prevue/infrastructure/render/ViewInfoJsonTest.k
 src/server/infra/src/test/kotlin/prevue/infrastructure/source/PreviewLocatorTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/source/ProjectFilesTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/store/FileGalleryShotsTest.kt  name/meaningless  12
-src/server/infra/src/test/kotlin/prevue/infrastructure/watch/PollingBuildWatcherTest.kt  name/meaningless  9
-src/server/infra/src/test/kotlin/prevue/infrastructure/watch/PollingSourceWatcherTest.kt  name/meaningless  7
+src/clients/watcher/src/test/kotlin/prevue/watcher/PollingBuildWatcherTest.kt  name/meaningless  9
+src/clients/watcher/src/test/kotlin/prevue/watcher/PollingSourceWatcherTest.kt  name/meaningless  7
 src/server/json/src/main/kotlin/prevue/infrastructure/json/Json.kt  name/meaningless  23
 src/server/json/src/test/kotlin/prevue/infrastructure/json/JsonTest.kt  name/meaningless  2

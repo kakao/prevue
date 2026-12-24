@@ -9,14 +9,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import prevue.application.domain.model.Bitmap
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.BuildNotice
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.Frame
@@ -26,13 +19,10 @@ import prevue.application.port.LiveSessionFactory
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.SourceChange
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceRoot
-import prevue.application.port.BuildWatcher
 import prevue.application.port.Compiler
 import prevue.application.port.PreviewRenderer
-import prevue.application.port.SourceWatcher
 import prevue.application.domain.model.ResourceEntry
 import prevue.application.domain.model.ResourceKey
 import prevue.application.domain.model.ResourceLookup
@@ -280,25 +270,6 @@ class FakeCompiler(val overlayDir: File) : Compiler {
     override val warm = true
 }
 
-class FakeSourceWatcher : SourceWatcher {
-    private val changes = MutableSharedFlow<SourceChange>()
-    private val hotFiles = MutableStateFlow<() -> List<SourceId>> { emptyList() }
-    private val shownBy = MutableStateFlow<(SourceId, Long) -> Boolean> { _, _ -> false }
-    val hot: () -> List<SourceId> get() = hotFiles.value
-    val alreadyShown: (SourceId, Long) -> Boolean get() = shownBy.value
-    override fun changes(hot: () -> List<SourceId>, alreadyShown: (SourceId, Long) -> Boolean): Flow<SourceChange> {
-        hotFiles.value = hot; shownBy.value = alreadyShown; return changes
-    }
-    override val stats: Map<String, Any?> = mapOf("files" to 1)
-    fun fire(vararg files: File) = send(SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
-    fun fireStructure(created: List<File> = emptyList(), deleted: List<File> = emptyList()) =
-        send(SourceChange(emptyList(), System.currentTimeMillis(), System.currentTimeMillis(), System.nanoTime(), created.map(File::observedSource), deleted.map(File::observedSource)))
-    private fun send(change: SourceChange) = runBlocking {
-        changes.subscriptionCount.first { it > 0 }
-        changes.emit(change)
-    }
-}
-
 class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) : ResourceValues {
     val over = HashMap<ResourceKey, String>()
     var putOk = true
@@ -328,16 +299,6 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
         keys.forEach { over[it] = e.getValue(it) }
         puts += keys
         return true
-    }
-}
-
-class FakeBuildWatcher : BuildWatcher {
-    private val notices = MutableSharedFlow<BuildNotice>()
-    override fun changes(): Flow<BuildNotice> = notices
-    override val stats: Map<String, Any?> = mapOf("watched" to 1)
-    fun fire(change: BuildChange, done: Boolean) = runBlocking {
-        notices.subscriptionCount.first { it > 0 }
-        notices.emit(BuildNotice(change, done))
     }
 }
 

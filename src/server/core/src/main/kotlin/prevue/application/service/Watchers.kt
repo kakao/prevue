@@ -6,45 +6,59 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.AwaitPolicy
 import prevue.application.domain.model.BuildNotice
-import prevue.application.port.BuildWatcher
+import prevue.application.domain.model.ExternalResult
+import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.SourceChange
 import prevue.application.domain.model.SourceId
 import prevue.application.port.SourceFileRepository
-import prevue.application.port.SourceWatcher
-import prevue.application.port.ValueFiles
 
 @SingleIn(AppScope::class)
 class Watchers @Inject internal constructor(
     private val ws: Workspace,
-    private val sources: SourceWatcher?,
-    private val builds: BuildWatcher?,
-    @ValueFiles private val values: SourceWatcher?,
+    private val hotReload: HotReload,
+    private val tabs: Tabs,
+    private val externalBuilds: ExternalBuilds,
     private val sourceFiles: SourceFileRepository,
     private val callers: StaleCallers,
     private val catalog: PreviewCatalog,
 ) {
-    fun observeSourceChanges(): Flow<SourceChange> = sources?.let { repo ->
-        repo.changes(::shownSources, ::shows).onEach {
-            try {
-                note(it.created.map { it.id }, removedSources(it))
-                if (sourceFiles.update(it.created, it.deleted))
-                    ws.emit(WorkspaceEvent.ProjectFilesChanged)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                System.err.println("[prevue] 새 파일을 적지 못했다: $e")
+    suspend fun applySources(change: SourceChange): ReloadResult? {
+        guarded("새 파일을 적지 못했다") {
+            note(change.created.map { it.id }, removedSources(change))
+            if (sourceFiles.update(change.created, change.deleted)) ws.emit(WorkspaceEvent.ProjectFilesChanged)
+        }
+        return try {
+            when {
+                change.files.isNotEmpty() -> hotReload.applyWatchedSources(change)
+                change.created.isNotEmpty() -> hotReload.applyCreated(change)
+                else -> null
+            }
+        } finally {
+            currentCoroutineContext().ensureActive()
+            guarded("preview-files") { indexPreviewFiles(change) }
+            if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files") {
+                tabs.trackFiles(change.created.map { it.id }, change.deleted.map { it.id })
             }
         }
-    } ?: emptyFlow()
+    }
 
-    fun noteBehindBuildIn(scope: CoroutineScope): Job? = sources?.let { scope.launch { noteBehindBuild() }.also(ws::seededBy) }
+    private suspend fun guarded(tag: String, block: suspend () -> Unit) {
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            System.err.println("[prevue] $tag: $e")
+        }
+    }
+
+    suspend fun applyResources(change: SourceChange): ReloadResult = hotReload.applyWatchedResources(change)
+
+    suspend fun applyBuild(notice: BuildNotice): ExternalResult = externalBuilds.applyBuild(notice.change, notice.done)
+
+    fun noteBehindBuildIn(scope: CoroutineScope): Job = scope.launch { noteBehindBuild() }.also(ws::seededBy)
 
     suspend fun noteBehindBuild() {
         try {
@@ -62,12 +76,12 @@ class Watchers @Inject internal constructor(
         }
     }
 
-    private fun shownSources(): List<SourceId> {
+    fun shownSources(): List<SourceId> {
         val state = ws.now
         return listOfNotNull(state.board?.file?.id ?: state.current?.file)
     }
 
-    private fun shows(file: SourceId, mtime: Long): Boolean =
+    fun shows(file: SourceId, mtime: Long): Boolean =
         ws.now.let { AwaitPolicy.shows(mtime, it.compiledMtime[file]?.first, it.openedAtMs) }
 
     private fun removedSources(change: SourceChange): List<SourceId> =
@@ -81,10 +95,6 @@ class Watchers @Inject internal constructor(
             removedSources(change),
         )
     }
-
-    fun observeBuildChanges(): Flow<BuildNotice> = builds?.changes() ?: emptyFlow()
-
-    fun observeResourceChanges(): Flow<SourceChange> = values?.changes({ emptyList() }) ?: emptyFlow()
 
     private companion object {
         const val MAX_BEHIND_BUILD = 64

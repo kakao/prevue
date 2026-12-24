@@ -1,6 +1,11 @@
 package prevue.server
 
 import prevue.application.domain.model.WatchRoot
+import prevue.application.lang.PrevueDispatchers
+import prevue.infrastructure.bindings.Watches
+import prevue.watcher.FileWatcher
+import prevue.watcher.BuildTargets
+import prevue.watcher.WatchClient
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -23,6 +28,13 @@ import prevue.infrastructure.store.InMemoryWorkspaceStore
 @ContributesTo(AppScope::class)
 @BindingContainer
 internal object ServerBindings {
+    @Provides @SingleIn(AppScope::class)
+    fun watchClient(watches: Watches, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, clock: Clock): WatchClient? =
+        if (!watches.watching) null else FileWatcher(
+            watches.roots, watches.valueDirs, BuildTargets(watches.ownOut, watches.depOut, watches.resources, watches.buildFiles),
+            dispatchers.io, monotonic::nowNs, clock::nowMs,
+        )
+
     @Provides
     fun infraLog(hooks: EntryHooks): InfraLog = InfraLog { hooks.log(it) }
 

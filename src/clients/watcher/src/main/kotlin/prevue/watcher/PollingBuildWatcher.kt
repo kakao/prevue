@@ -1,6 +1,5 @@
-package prevue.infrastructure.watch
+package prevue.watcher
 
-import prevue.application.lang.Clock
 import java.io.File
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -11,17 +10,12 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.BuildOutput
-import prevue.application.domain.model.BuildNotice
-import prevue.application.port.BuildWatcher
-import prevue.application.lang.PrevueDispatchers
 
 internal class PollingBuildWatcher(
-    private val clock: Clock,
+    private val nowMs: () -> Long,
     groups: List<Pair<String, List<File>>>,
-    private val dispatchers: PrevueDispatchers,
-) : BuildWatcher {
+    private val io: kotlinx.coroutines.CoroutineDispatcher,
+) {
     var periodMs = 2_000L
     var quietMs = 1_500L
     var quietStepMs = 300L
@@ -41,14 +35,14 @@ internal class PollingBuildWatcher(
 
     private val source = LinkedHashMap<File, Watched>()
     private val _stats: MutableStateFlow<Map<String, Any?>>
-    override val stats: Map<String, Any?> get() = _stats.value
+    val stats: Map<String, Any?> get() = _stats.value
 
     init {
         for ((group, paths) in groups) for (p in paths) source.putIfAbsent(p, Watched(group, p))
         _stats = MutableStateFlow(mapOf("watched" to source.size) + source.values.groupingBy { it.group }.eachCount())
     }
 
-    override fun changes(): Flow<BuildNotice> = flow {
+    fun changes(): Flow<BuildBatch> = flow {
         val seen = Seen()
         while (true) {
             delay(periodMs)
@@ -59,9 +53,9 @@ internal class PollingBuildWatcher(
             awaitQuiet(seen, all)
             emit(notice(all, done = true))
         }
-    }.buffer(Channel.RENDEZVOUS).flowOn(dispatchers.io)
+    }.buffer(Channel.RENDEZVOUS).flowOn(io)
 
-    private suspend fun FlowCollector<BuildNotice>.awaitQuiet(seen: Seen, all: MutableSet<File>) {
+    private suspend fun FlowCollector<BuildBatch>.awaitQuiet(seen: Seen, all: MutableSet<File>) {
         var quiet = 0L
         while (quiet < quietMs) {
             delay(quietStepMs)
@@ -79,16 +73,15 @@ internal class PollingBuildWatcher(
         }
     }
 
-    private fun notice(outputs: Set<File>, done: Boolean): BuildNotice {
+    private fun notice(outputs: Set<File>, done: Boolean): BuildBatch {
         val changed = outputs.map(source::getValue).groupBy({ it.group }, { it.output })
-        if (done) _stats.update { it + mapOf("lastAt" to clock.nowInstant().toString(), "last" to changed.keys.toList()) }
+        if (done) _stats.update { it + mapOf("lastAt" to java.time.Instant.ofEpochMilli(nowMs()).toString(), "last" to changed.keys.toList()) }
         val own = changed["own"].orEmpty()
         val deps = changed["deps"].orEmpty()
-        val change = BuildChange(
-            own.map { BuildOutput(it.absolutePath) }, deps.map { BuildOutput(it.absolutePath) },
+        return BuildBatch(
+            own.map(File::getAbsolutePath), deps.map(File::getAbsolutePath),
             changed["resources"].orEmpty().map(File::getAbsolutePath), changed["build-files"].orEmpty().map(File::getAbsolutePath),
-            outputsExist = (own + deps).any { it.exists() },
+            outputsExist = (own + deps).any { it.exists() }, done = done,
         )
-        return BuildNotice(change, done)
     }
 }

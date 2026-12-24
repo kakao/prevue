@@ -11,7 +11,7 @@ set -u
 SELF="$0"
 cd "$(dirname "$0")/.."
 
-INPUTS="src/server src/contract plugin/devices src/launcher src/clients/cli src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
+INPUTS="src/clients/watcher src/server src/contract plugin/devices src/launcher src/clients/cli src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0
@@ -52,7 +52,7 @@ if git diff --quiet "$BASE" -- $INPUTS && [ -z "$(git status --porcelain -- $INP
 else
   GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
-    TESTS="$(for module in src/server/*; do
+    TESTS="$(for module in src/server/* src/clients/watcher; do
       [ -f "$module/build.gradle.kts" ] && [ -d "$module/src/test/kotlin" ] || continue
       cat "$module"/build/test-results/test/*.xml 2>/dev/null
     done \
