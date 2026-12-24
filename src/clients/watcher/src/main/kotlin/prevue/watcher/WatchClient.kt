@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-// 삭제 뒤에는 심링크의 대상을 복원할 수 없어 관찰할 때의 두 경로를 함께 보낸다.
 data class ObservedFile(val canonicalPath: String, val path: String)
 
 class FileBatch(

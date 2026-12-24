@@ -159,12 +159,12 @@ style:
     forbiddenImports:
       - { value: 'prevue.infrastructure.controller.*', reason: *entry }
     allowedImports: ['prevue.infrastructure.controller.browser.*', 'prevue.infrastructure.controller.http.*']
-  ForbiddenImport/hotswap:
+  ForbiddenImport/watcher:
     active: true
-    includes: ['**/prevue/infrastructure/controller/hotswap/**']
+    includes: ['**/prevue/watcher/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: *entry }
-    allowedImports: ['prevue.infrastructure.controller.hotswap.*', 'prevue.infrastructure.controller.http.*']
+      - { value: 'prevue.*', reason: '감시 클라이언트는 서버의 자료형과 구현을 모른다' }
+    allowedImports: ['prevue.watcher.*']
   # 기술 폴더(controller · bindings 밖 전부)는 포트를 구현한다 — 부르는 쪽(controller · service)과 조립(bindings)을 모른다.
   ForbiddenImport/technology:
     active: true

@@ -21,7 +21,7 @@ import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.WatchStats
 import prevue.application.port.WatchMeter
 import prevue.application.service.Watchers
-import prevue.infrastructure.controller.hotswap.WatchInput
+import prevue.infrastructure.bindings.WatchInput
 import prevue.watcher.BuildBatch
 import prevue.watcher.FileBatch
 import prevue.watcher.ObservedFile

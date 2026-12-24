@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.hotswap
+package prevue.server
 
 import prevue.application.domain.model.Vacancy
 import kotlinx.coroutines.Job
@@ -42,7 +42,7 @@ class HotSwapRunnerTest {
     @AfterEach fun tearDown() { scope.cancel(); fx.close() }
 
     @Test fun `저장 로그 줄은 실측이 읽는 모양이고 핫셋은 보여 주는 파일이다`() {
-        vm.start(scope) // 같은 입구를 두 번 시작해도 감시기는 하나다
+        vm.start(scope)
         val source = fx.file.observedSource().id
         assertEquals(listOf(source.location), client.queries.priorityFiles())
         val opened = uc.workspace.now.openedAtMs

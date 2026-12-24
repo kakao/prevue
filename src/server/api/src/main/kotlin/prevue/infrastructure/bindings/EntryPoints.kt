@@ -14,7 +14,6 @@ import prevue.infrastructure.controller.http.HttpGateway
 import prevue.infrastructure.controller.browser.FrameStreamer
 import prevue.infrastructure.controller.browser.ViewerFeed
 import prevue.infrastructure.controller.browser.BrowserPresenter
-import prevue.infrastructure.controller.hotswap.WatchInput
 
 public class PrevueCheckout(internal val viewer: File, internal val root: String? = null) {
     internal val version: String? = File(viewer.absoluteFile.parentFile, "VERSION").takeIf { it.isFile }?.readText()?.trim()

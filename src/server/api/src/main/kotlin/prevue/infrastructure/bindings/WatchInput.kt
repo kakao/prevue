@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.hotswap
+package prevue.infrastructure.bindings
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharedFlow
