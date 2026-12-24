@@ -116,7 +116,7 @@
         "conditions": { "type": "object", "description": "사이트의 측정 조건 원문이다. 출처마다 키가 달라 모양을 정하지 않는다." },
         "safeArea": { "$ref": "#/definitions/edges", "description": "dp. Android 는 변마다 insets 넷의 max 다(DeviceSpecTest 가 검산)." },
         "cornerRadius": {
-          "description": "화면 모서리 반경, 사이트 값이다. 있으면 look 의 radius 를 두지 않는다 — 측정이 없는 기기(tablet)만 look.radius 다. Android 는 원 측정 roundedCorners 를 {px, dp} 로(네 모서리가 다르면 둘 다 [좌상, 우상, 우하, 좌하]), iOS 는 safearea.info 의 그 자세 conditions 그대로의 값(Display Zoom 끔 · Duo 는 SDK 와 자세)을 {pt} 로 적는다(pt = dp). px ÷ 밀도 = dp 는 생성기가 검산한다.",
+          "description": "화면 모서리 반경, 사이트 값이다. 있으면 look 의 radius 를 두지 않는다 — 측정이 없는 기기(tablet)만 look.radius 다. Android 는 원 측정 roundedCorners 를 {px, dp} 로(네 모서리가 다르면 둘 다 [좌상, 우상, 우하, 좌하]), iOS 는 safearea.info 의 그 자세 conditions 그대로의 값(Display Zoom 끔 · Duo 는 SDK 와 자세)을 {pt} 로 적는다(pt = dp). 예외는 Duo 커버 하나다 — 사이트의 세로 · 가로 값은 네 모서리를 하나로 뭉친 59 라, Apple 기기 정의(Xcode 의 iPhone Duo.simdevicetype capabilities.plist displays[0] cornerRadiusUL · UR · LR · LL)의 네 값을 세로 자세 기준으로 적는다. px ÷ 밀도 = dp 는 생성기가 검산한다.",
           "oneOf": [
             { "type": "object", "additionalProperties": false, "required": ["px", "dp"], "properties": { "px": { "$ref": "#/definitions/corners" }, "dp": { "$ref": "#/definitions/corners" } } },
             { "type": "object", "additionalProperties": false, "required": ["pt"], "properties": { "pt": { "$ref": "#/definitions/corners" } } }

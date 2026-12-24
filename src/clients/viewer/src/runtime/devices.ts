@@ -769,10 +769,10 @@ export const DEVICES: Record<string, DeviceEntry> = {
         "tone": "#4a4744",
         "bezel": 6,
         "radius": [
+          8,
           59,
           59,
-          59,
-          59
+          8
         ],
         "cuts": [
           {
