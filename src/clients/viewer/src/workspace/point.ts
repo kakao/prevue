@@ -3,8 +3,9 @@ import { applyReveal, cancelReveal, reveal, setCursor, trees } from '../runtime/
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
-import { activeKey, findCard, type Message } from '../state';
+import { activeKey, findCard, type Message, type ViewerState } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
+import { outlived, type Shown } from './pick-life';
 import { pointView, type CardModifier, type CardPreview, type CardRow, type PointCardData, type PointNode, type PointSay } from './view';
 
 export type TreeNode = PointNode & { children?: TreeNode[]; modifiers?: CardModifier[] };
@@ -115,7 +116,7 @@ function loadPreviewIndex() {
 }
 
 export type PointSpot = {
-  list: Hit[]; img: HTMLImageElement; hover: HTMLElement; pick: HTMLElement; marks: HTMLElement; host: HTMLElement;
+  list: Hit[]; img: HTMLImageElement; picture: string | null; state: ViewerState; hover: HTMLElement; pick: HTMLElement; marks: HTMLElement; host: HTMLElement;
   scale(): number; previewId: string; dpPerPx: number | null; seen: { file: string | null; fn: string | null };
 };
 let spot: (PointSpot & { hit: Hit; shot: () => DOMRect | null }) | null = null;
@@ -187,6 +188,7 @@ export function clearPick() {
   pointView.set({ host: null, shot: null, card: null });
   lastSay = noticeSay; gen++;
 }
+export function noteShown(shown: Shown<HTMLImageElement>) { if (spot && outlived(spot, shown)) clearPick(); }
 export function closeCard() { if (!spot) return false; clearPick(); return true; }
 
 export function watchBlankClicks() {
@@ -259,8 +261,8 @@ export function pointCard(i: number, { stage, img, box, pick, marks }: CardParts
   }, { signal });
   stage.addEventListener('mouseleave', () => { over = false; leave(box, marks); }, { signal });
   img.addEventListener('mousemove', e => { if (list) hover(box, hitIn(list, ...posIn(e, img)) ?? null, scaleOf(img)); }, { signal });
-  img.addEventListener('load', () => { list = null; if (spot?.img === img) clearPick(); }, { signal });
-  signal.addEventListener('abort', () => { if (spot?.img === img) clearPick(); });
+  img.addEventListener('load', () => { list = null; noteShown({ img, picture: img.src }); }, { signal });
+  signal.addEventListener('abort', () => noteShown({ img, picture: null }));
   img.addEventListener('click', async e => {
     setCursor(i);
     const l = list || await load();
@@ -269,7 +271,7 @@ export function pointCard(i: number, { stage, img, box, pick, marks }: CardParts
     if (!n) { if (spot?.img === img) clearPick(); return; }
     const c = findCard(store.st?.board, i)!, full = natW(img);
     pointAt({
-      list: l, img, hover: box, pick, marks, host: document.getElementById('boardView')!, scale: () => scaleOf(img), previewId: c.previewId,
+      list: l, img, picture: img.src, state: store.st!, hover: box, pick, marks, host: document.getElementById('boardView')!, scale: () => scaleOf(img), previewId: c.previewId,
       dpPerPx: c.widthDp && full ? c.widthDp / full : null, seen: { file: store.st?.board?.file ?? null, fn: stage.closest<HTMLElement>('.card')?.dataset.fn ?? null },
     }, n);
   }, { signal });

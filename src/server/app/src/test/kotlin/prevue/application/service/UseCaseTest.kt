@@ -635,16 +635,17 @@ class UseCaseTest {
         assertEquals(null, runBlocking { uc.tabs.catchUp("status") })
     }
 
-    @Test fun `인터랙티브 중 가리키기는 조작한 화면을 싣는다`() {
+    @Test fun `인터랙티브 중 가리키기는 맞춰 둔 조작 화면을 다시 그리지 않고 싣는다`() {
         val uc = opened()
         val ws = uc.workspace
         runBlocking { uc.boards.focus(0, by = "test") }
         fx.renderer.moving = true
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        val n = fx.renderer.rerenders.get()
         val id = ws.now.board!!.focusCard.spec.previewId
+        runBlocking { uc.tabs.catchUp("viewer") }
+        val n = fx.renderer.rerenders.get()
         val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, id), "viewer") }
-        assertEquals(n + 1, fx.renderer.rerenders.get())
+        assertEquals(n, fx.renderer.rerenders.get())
         assertEquals("viewer", (ws.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
         assertEquals(ws.now.lastResult!!.image!!.absolutePath, sel.image)
     }

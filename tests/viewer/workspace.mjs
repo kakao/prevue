@@ -300,6 +300,24 @@ try {
   assert(landed.every((v, i) => Math.abs(v - coverRadii[i]) < .5) && along(grow, cardRadii, landed), `들어갈 때 틀의 네 모서리가 카드 반경에서 커버 반경으로 ${JSON.stringify(grow.map(f => f.map(v => +v.toFixed(1))))} → ${landed}`);
   console.log(`통과 ${++checked}: Flip8 커버로 들어갈 때 틀이 네 모서리를 따로 옮기고 캔버스와 같은 반경에서 넘겨준다(${grow.length}프레임)`);
   await exit();
+  const showcase = boardFile.replace("AdaptivePreviews.kt", "showcase/ShowcasePreviews.kt");
+  await post("/show", { target: showcase, index: null, params: {}, by: "test" });
+  await until(`__store.st.screen==='board' && __store.st.board.file===${JSON.stringify(showcase)}`);
+  const tour = await evaluate(`__store.st.board.groups.flatMap(g=>g.cards).find(c=>c.previewId==='HomeTourPreview').index`);
+  await post("/focus", { index: tour, on: true });
+  await until(`__store.st.focus?.previewId==='HomeTourPreview'`); await ready(); await untilStageStill(evaluate);
+  const pointed = `!!document.querySelector('.pc-float:not([data-leaving])') && !document.querySelector('#pickBox').hidden`;
+  await click("#shot", 1);
+  await until(`${pointed} && __store.st.selection?.preview==='HomeTourPreview'`);
+  await pause(2000);
+  await check(pointed, "움직이는 프리뷰를 가리킨 카드는 가리키기가 끝난 뒤에도 남는다");
+  const pointedTree = await evaluate(`__store.st.focus.treeUrl`);
+  await post("/viewer/catchup");
+  await until(`__store.st.focus.treeUrl!==${JSON.stringify(pointedTree)} && !document.querySelector('.pc-float')`);
+  await check(`document.querySelector('#pickBox').hidden`, "작업 공간에 새 트리가 오면 카드와 박스가 걷힌다");
+  await exit();
+  await post("/show", { target: boardFile, index: null, params: {}, by: "test" });
+  await until(`__store.st.board?.file===${JSON.stringify(boardFile)}`);
   await check(`__errors.length===0`, "브라우저 오류 0");
   console.log(`총 ${checked}개 통과`);
 } finally {

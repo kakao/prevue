@@ -223,7 +223,6 @@ class Live(
 
     suspend fun select(file: String, line: Int, at: Pointed, by: String): Selection = ws.exclusive { ed ->
         val onLive = (ws.now.interactive || ws.now.board == null) && (at.previewId == null || at.previewId == ws.now.current?.previewId)
-        if (onLive) live.catchUp(ed, by)
         val card = if (onLive) null else ws.now.board?.cards?.firstOrNull { it.spec.previewId == at.previewId }
         val (image, tree) = pictureOf(card)
         val sel = Selection(
