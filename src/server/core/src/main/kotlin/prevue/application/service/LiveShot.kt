@@ -16,6 +16,7 @@ import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.Settled
 import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.ShowResult
@@ -154,9 +155,29 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
 
     suspend fun catchUp(ed: WorkspaceEditor, by: String): ShowResult? {
         val p = ws.now.current ?: return null
-        if (!engine.changed()) return null
+        if (!engine.changed()) {
+            engine.unrecorded?.let { settle(ed, it) }
+            return null
+        }
         val t = monotonic.nowNs()
         return finish(ed, engine.rerender(p), null, t, by)
+    }
+
+    suspend fun settle(ed: WorkspaceEditor, settled: SettledShot) {
+        val current = ws.now.current ?: return
+        val out = settled.out
+        if (out.preview.previewId != current.previewId || !engine.take(settled)) return
+        val body = Settled(shot(out, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
+        ed.update { it.copy(lastResult = body) }
+        if (ws.now.interactive || !out.ok) return
+        ed.updateBoard { b ->
+            val i = b.cards.indexOfFirst { it.spec.previewId == current.previewId }
+            if (i < 0) b else {
+                val before = (b.cards[i].result as? CardResult.Drawn)?.shot ?: body.shot
+                val redrawn = restamped(before).let { it.copy(out = it.out.copy(pixels = out.pixels)) }
+                b.record(i, b.gen, CardResult.Drawn(i, redrawn))
+            }
+        }
     }
 
     suspend fun session(ed: WorkspaceEditor, t: Long, by: String): ShowResult? {
@@ -172,7 +193,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         ed.updateBoard { it.record(it.focus, it.gen, CardResult.Drawn(it.focus, shot)) }
     }
 
-    fun restamped(shot: Shot): Shot = shot.copy(artifactRevision = ws.nowMs())
+    private fun restamped(shot: Shot): Shot = shot.copy(artifactRevision = ws.nowMs())
 
     data class Draw(
         val since: Long? = null, val keepPostures: Boolean = false, val deferMissing: Boolean = false, val attach: Boolean = false,

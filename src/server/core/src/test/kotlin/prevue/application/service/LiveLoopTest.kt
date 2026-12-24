@@ -110,13 +110,20 @@ class LiveLoopTest {
         assertTrue(a.ensure(card, interactive = false)!!.ok, "세션을 닫았으니 다시 연다")
     }
 
+    @Test fun `정착 그림은 한 번만 가져간다`() = runTest {
+        val a = actor()
+        a.ensure(card, interactive = false)
+        val shot = a.settled(a.touch("tap", 1, 2))
+        assertTrue(a.take(shot))
+        assertFalse(a.take(shot))
+    }
+
     @Test fun `정착 뒤 다른 그림을 그리면 그 샷은 마지막이 아니다`() = runTest {
         val a = actor()
         a.ensure(card, interactive = false)
         val shot = a.settled(a.touch("tap", 1, 2))
-        assertTrue(a.isLatest(shot))
         a.look()
-        assertFalse(a.isLatest(shot))
+        assertFalse(a.take(shot))
     }
 
     @Test fun `보는 이가 없으면 끝나지 않는 애니메이션도 입력 3초 뒤 쉬고 에이전트는 settled false 를 받는다`() = runTest {

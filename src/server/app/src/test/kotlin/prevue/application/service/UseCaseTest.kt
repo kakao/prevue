@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.future
 import prevue.application.domain.model.BoardFill
@@ -633,6 +634,28 @@ class UseCaseTest {
         fx.renderer.moving = false
         runBlocking { uc.awaitSettled() }
         assertEquals(null, runBlocking { uc.tabs.catchUp("status") })
+    }
+
+    @Test fun `정착 그림을 아직 싣지 않았을 때 맞추면 다시 그리지 않고 그 그림을 싣는다`() {
+        val uc = opened()
+        val ws = uc.workspace
+        runBlocking {
+            uc.boards.focus(0, by = "test")
+            uc.awaitSettled()
+            ws.exclusive { }
+            val before = ws.now.lastResult
+            val settled = async(start = CoroutineStart.UNDISPATCHED) { uc.engine.shots.first { !it.claimed } }
+            uc.live.touch("tap", 1, 1, "viewer", settle = false)
+            var drawn = 0
+            val caught = ws.exclusive {
+                async(start = CoroutineStart.UNDISPATCHED) { uc.tabs.catchUp("viewer"); ws.now.lastResult }.also { settled.await(); drawn = fx.renderer.rerenders.get() }
+            }.await()
+            assertTrue(caught !== before)
+            assertEquals(settled.await().out.preview, (caught as prevue.application.domain.model.Settled).shot.out.preview)
+            assertEquals(drawn, fx.renderer.rerenders.get())
+            ws.exclusive { }
+            assertSame(caught, ws.now.lastResult)
+        }
     }
 
     @Test fun `인터랙티브 중 가리키기는 맞춰 둔 조작 화면을 다시 그리지 않고 싣는다`() {

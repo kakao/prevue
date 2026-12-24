@@ -20,7 +20,6 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.SystemUi
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.Selection
-import prevue.application.domain.model.Settled
 import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.TouchResult
@@ -135,23 +134,7 @@ class Live(
         )
     }
 
-    suspend fun settle(settled: SettledShot): Unit = ws.exclusive { ed ->
-        val current = ws.now.current ?: return@exclusive
-        val out = settled.out
-        if (out.preview.previewId != current.previewId || !engine.isLatest(settled)) return@exclusive
-        val body = Settled(live.shot(out, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
-        ed.update { it.copy(lastResult = body) }
-        if (!ws.now.interactive && out.ok) {
-            ed.updateBoard { b ->
-                val i = b.cards.indexOfFirst { it.spec.previewId == current.previewId }
-                if (i < 0) b else {
-                    val shot = (b.cards[i].result as? CardResult.Drawn)?.shot ?: body.shot
-                    val redrawn = live.restamped(shot).let { it.copy(out = it.out.copy(pixels = out.pixels)) }
-                    b.record(i, b.gen, CardResult.Drawn(i, redrawn))
-                }
-            }
-        }
-    }
+    suspend fun settle(settled: SettledShot): Unit = ws.exclusive { ed -> live.settle(ed, settled) }
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
         val p = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }

@@ -49,7 +49,8 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     private val _report = MutableStateFlow(Report(emptyMap(), emptyList()))
     val report: StateFlow<Report> = _report
     private val _latest = MutableStateFlow<SettledShot?>(null)
-    fun isLatest(shot: SettledShot): Boolean = _latest.value === shot
+    val unrecorded: SettledShot? get() = _latest.value?.takeUnless { it.claimed }
+    fun take(shot: SettledShot): Boolean = _latest.compareAndSet(shot, null)
     private val _lastInputAt = MutableStateFlow<Long?>(null)
     val lastInputAt: StateFlow<Long?> = _lastInputAt
 
