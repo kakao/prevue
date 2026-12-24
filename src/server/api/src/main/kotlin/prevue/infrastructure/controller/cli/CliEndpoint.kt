@@ -172,7 +172,9 @@ public class CliEndpoint @Inject internal constructor(
         val b = ex.body()
         val file = requireNotNull(b.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
         val line = requireNotNull((b["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
-        val sel = live.select(file, line, b.toPointed(), b.string("by") ?: "viewer")
+        val by = b.string("by") ?: "viewer"
+        tabs.catchUp(by)
+        val sel = live.select(file, line, b.toPointed(), by)
         ex.json(200, sel.toJson())
     }
 

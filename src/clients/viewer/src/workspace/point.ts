@@ -242,7 +242,7 @@ export function followChooser(chooser: HTMLElement) {
 export type CardParts = { stage: HTMLElement; img: HTMLImageElement; box: HTMLElement; pick: HTMLElement; marks: HTMLElement };
 type TreeReply = { composeViewInfo?: TreeNode[] };
 export function pointCard(i: number, { stage, img, box, pick, marks }: CardParts, signal: AbortSignal) {
-  let list: Hit[] | null = null, over = false;
+  let list: Hit[] | null = null, over = false, shown = img.complete && img.naturalWidth ? img.src : '';
   const load = async () => {
     const c = findCard(store.st?.board, i);
     if (!c || !c.ok || !c.treeUrl) return null;
@@ -261,7 +261,7 @@ export function pointCard(i: number, { stage, img, box, pick, marks }: CardParts
   }, { signal });
   stage.addEventListener('mouseleave', () => { over = false; leave(box, marks); }, { signal });
   img.addEventListener('mousemove', e => { if (list) hover(box, hitIn(list, ...posIn(e, img)) ?? null, scaleOf(img)); }, { signal });
-  img.addEventListener('load', () => { list = null; noteShown({ img, picture: img.src }); }, { signal });
+  img.addEventListener('load', () => { list = null; shown = img.src; noteShown({ img, picture: shown }); }, { signal });
   signal.addEventListener('abort', () => noteShown({ img, picture: null }));
   img.addEventListener('click', async e => {
     setCursor(i);
@@ -271,7 +271,7 @@ export function pointCard(i: number, { stage, img, box, pick, marks }: CardParts
     if (!n) { if (spot?.img === img) clearPick(); return; }
     const c = findCard(store.st?.board, i)!, full = natW(img);
     pointAt({
-      list: l, img, picture: img.src, state: store.st!, hover: box, pick, marks, host: document.getElementById('boardView')!, scale: () => scaleOf(img), previewId: c.previewId,
+      list: l, img, picture: shown, state: store.st!, hover: box, pick, marks, host: document.getElementById('boardView')!, scale: () => scaleOf(img), previewId: c.previewId,
       dpPerPx: c.widthDp && full ? c.widthDp / full : null, seen: { file: store.st?.board?.file ?? null, fn: stage.closest<HTMLElement>('.card')?.dataset.fn ?? null },
     }, n);
   }, { signal });

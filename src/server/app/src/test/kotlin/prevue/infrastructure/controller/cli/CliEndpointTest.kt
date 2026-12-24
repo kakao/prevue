@@ -71,6 +71,21 @@ class CliEndpointTest {
         assertEquals(200, request("PUT", "/selection", emptyMap()).first)
     }
 
+    @Test fun `조작한 화면에서 POST selection 은 최신으로 맞춘 그림을 싣는다`() {
+        runBlocking { uc.boards.focus(0, by = "test") }
+        fx.renderer.moving = true
+        try {
+            runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
+            val before = fx.renderer.rerenders.get()
+            val posted = request("POST", "/selection", mapOf("file" to fx.file.path, "line" to 4, "node" to "Text"))
+            assertEquals(200, posted.first)
+            assertEquals(before + 1, fx.renderer.rerenders.get())
+        } finally {
+            fx.renderer.moving = false
+            request("POST", "/focus", mapOf("index" to 0, "off" to true))
+        }
+    }
+
     @Test fun `scroll 이 빗나가면 422, 후보가 여럿이면 409`() {
         fun n(line: Int, top: Int) = ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
         fx.renderer.liveTree = LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300)))

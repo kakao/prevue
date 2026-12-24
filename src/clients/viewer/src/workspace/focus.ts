@@ -89,7 +89,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       all = flatten(d.composeViewInfo || []).sort(byPick);
       nodes = narrow(all);
       setSummary(store.projectFiles.size ? '' : phrase('focus.noIndex', { n: all.length }));
-      ready = true; hover(box, null, 1); pickBox.hidden = true;
+      ready = true; hover(box, null, 1);
       shownTree = url;
       noteShown({ img: shot, picture: url });
     } catch (err) { setStatus(phrase('focus.tree.failed', { why: (err as Error).message }), 'error'); }
