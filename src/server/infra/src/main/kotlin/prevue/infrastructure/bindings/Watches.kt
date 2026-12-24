@@ -6,23 +6,21 @@ import prevue.infrastructure.render.ApkWithAssets
 import prevue.infrastructure.source.ValueDirs
 import prevue.application.domain.model.ModuleGraph
 
-internal class Watches(
-    val watching: Boolean,
-    val roots: List<File>,
-    val valueDirs: List<File>,
-    val ownOut: List<File>,
-    val depOut: List<File>,
-    val resources: List<File>,
-    val buildFiles: List<File>,
+public class Watches internal constructor(
+    public val watching: Boolean,
+    public val roots: List<File>,
+    public val valueDirs: List<File>,
+    public val ownOut: List<File>,
+    public val depOut: List<File>,
+    public val resources: List<File>,
+    public val buildFiles: List<File>,
 ) {
-    fun buildGroups() = listOf("own" to ownOut, "deps" to depOut, "resources" to resources, "build-files" to buildFiles)
-
-    fun report(graph: ModuleGraph, log: (String) -> Unit) {
+    internal fun report(graph: ModuleGraph, log: (String) -> Unit) {
         log("감시 중: 모듈 ${graph.nodes.size}개 · 루트 ${roots.size}개 (${graph.nodes.joinToString { it.path }})")
         log("밖의 변화 감시: 산출물 ${ownOut.size}+${depOut.size} · 리소스 ${resources.size} · 빌드 파일 ${buildFiles.size}")
     }
 
-    companion object {
+    internal companion object {
         fun of(config: InfraConfig, graph: ModuleGraph, spec: ClasspathSpec): Watches {
             val watching = config.watching
             val roots = if (!watching) emptyList() else

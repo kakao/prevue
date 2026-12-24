@@ -56,8 +56,7 @@ class InfraIntegrationTest {
             graph.startServer()
             val uc = graph
             assertNotNull(uc.status.read().watch)
-            assertNotNull(graph.builds)
-            assertNotNull(graph.values)
+            assertNotNull(graph.client)
             assertEquals(graph.target.outDir.absolutePath, uc.status.read().engine.out)
             uc.resourcePatches.rememberValues()
             val first = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
@@ -79,8 +78,7 @@ class InfraIntegrationTest {
             graph.startServer()
             val uc = graph
             assertNull(uc.status.read().watch)
-            assertNull(graph.builds)
-            assertNull(graph.values)
+            assertNull(graph.client)
             val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
             assertTrue(shown.ok, shown.message.toString())
         }

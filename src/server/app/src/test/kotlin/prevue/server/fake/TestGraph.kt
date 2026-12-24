@@ -24,7 +24,10 @@ import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.bindings.TargetRepo
-import prevue.infrastructure.controller.hotswap.HotSwapRunner
+import prevue.server.HotSwapRunner
+import prevue.watcher.WatchClient
+import prevue.watcher.FileWatcher
+import prevue.watcher.BuildTargets
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.bindings.CompileBindings
 import prevue.infrastructure.bindings.PortBindings
@@ -45,7 +48,6 @@ import prevue.application.service.Status
 import prevue.application.service.Tabs
 import prevue.application.domain.model.LiveFrame
 import prevue.application.domain.model.SettledShot
-import prevue.application.port.BuildWatcher
 import prevue.application.port.Compiler
 import prevue.application.port.EngineLog
 import prevue.application.port.LiveSessionFactory
@@ -57,8 +59,6 @@ import prevue.infrastructure.store.FileGalleryShots
 import prevue.application.port.PreviewRepository
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
-import prevue.application.port.SourceWatcher
-import prevue.application.port.ValueFiles
 import prevue.application.service.Engine
 import prevue.application.service.Live
 import prevue.application.service.QuietFill
@@ -126,9 +126,7 @@ internal class TestPorts(
     private val repoRoot: File,
     private val dispatchers: PrevueDispatchers,
     private val resources: ResourceValues? = null,
-    private val sources: SourceWatcher? = null,
-    private val builds: BuildWatcher? = null,
-    private val values: SourceWatcher? = null,
+    private val client: WatchClient? = null,
     private val memory: MemoryMeter = MemoryMeter { null },
 ) {
     @Provides fun renderer(): PreviewRenderer = renderer
@@ -139,9 +137,7 @@ internal class TestPorts(
     fun sourceFiles(graph: ModuleGraph, dispatchers: PrevueDispatchers, scope: CoroutineScope, workspace: Workspace): SourceFileRepository =
         ProjectFiles(repoRoot, graph, dispatchers, scope, workspace.watchRoots)
     @Provides fun resources(): ResourceValues? = resources
-    @Provides fun sources(): SourceWatcher? = sources
-    @Provides fun builds(): BuildWatcher? = builds
-    @Provides @ValueFiles fun values(): SourceWatcher? = values
+    @Provides fun client(): WatchClient? = client
     @Provides fun memory(): MemoryMeter = memory
     @Provides fun dispatchers(): PrevueDispatchers = dispatchers
     @Provides fun engineLog(): EngineLog = EngineLog { System.err.println("[prevue] $it") }
@@ -163,3 +159,6 @@ internal val TestGraph.frames: StateFlow<LiveLoop.Report> get() = live.frames
 internal val TestGraph.watching: StateFlow<Boolean> get() = live.watching
 internal suspend fun TestGraph.watchScreen(on: Boolean) = live.watch(on)
 internal suspend fun TestGraph.awaitSettled(): SettledShot = engine.settledLatest()
+
+internal fun testWatcher(roots: List<File>): WatchClient =
+    FileWatcher(roots, emptyList(), BuildTargets(), realDispatchers.io, SystemClocks.monotonic::nowNs, SystemClocks.wall::nowMs, SystemClocks.wall::nowInstant)

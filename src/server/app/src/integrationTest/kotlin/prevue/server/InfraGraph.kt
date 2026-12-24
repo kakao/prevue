@@ -15,17 +15,13 @@ import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Status
 import prevue.application.service.Tabs
-import prevue.application.port.BuildWatcher
-import prevue.application.port.SourceWatcher
-import prevue.application.port.ValueFiles
 import prevue.application.lang.PrevueDispatchers
 
 @DependencyGraph(AppScope::class)
 internal interface InfraGraph {
     val workspace: Workspace
     val target: TargetCheckout
-    val builds: BuildWatcher?
-    @ValueFiles val values: SourceWatcher?
+    val client: prevue.watcher.WatchClient?
     val startServer: StartServer
     val entryPoints: EntryPoints
     val status: Status

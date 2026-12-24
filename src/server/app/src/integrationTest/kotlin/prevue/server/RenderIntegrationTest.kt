@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.server.fake.testWatcher
 import prevue.infrastructure.source.sourceRoot
 import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
@@ -54,7 +55,6 @@ import prevue.infrastructure.render.ViewInfoJson
 import prevue.infrastructure.render.ComposeNode
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.store.InMemoryWorkspaceStore
-import prevue.infrastructure.watch.PollingSourceWatcher
 import prevue.application.domain.model.ViewNode
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.ScrollResult
@@ -91,7 +91,6 @@ class RenderIntegrationTest {
     private val appRoot = File(out, "app").canonicalFile
     private lateinit var appFile: File
     private lateinit var screenFile: File
-    private lateinit var watcher: PollingSourceWatcher
     private val logs = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val overlay by lazy { ResourceOverlay.install(engine.renderer) ?: error("렌더러의 리소스 저장소를 감싸지 못했다") }
 
@@ -107,10 +106,9 @@ class RenderIntegrationTest {
         appFile = PearlFixture.appCopy(appRoot)
         screenFile = File(appFile.parentFile, "PearlScreen.kt")
         val watched = listOf(appRoot)
-        watcher = PollingSourceWatcher(SystemClocks.monotonic, SystemClocks.wall, watched, realDispatchers)
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
-            realDispatchers, sources = watcher), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, log = { logs += it }))
+            realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, log = { logs += it }))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)

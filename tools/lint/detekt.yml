@@ -159,12 +159,12 @@ style:
     forbiddenImports:
       - { value: 'prevue.infrastructure.controller.*', reason: *entry }
     allowedImports: ['prevue.infrastructure.controller.browser.*', 'prevue.infrastructure.controller.http.*']
-  ForbiddenImport/hotswap:
+  ForbiddenImport/watcher:
     active: true
-    includes: ['**/prevue/infrastructure/controller/hotswap/**']
+    includes: ['**/prevue/watcher/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: *entry }
-    allowedImports: ['prevue.infrastructure.controller.hotswap.*', 'prevue.infrastructure.controller.http.*']
+      - { value: 'prevue.*', reason: '감시 클라이언트는 서버의 자료형과 구현을 모른다' }
+    allowedImports: ['prevue.watcher.*']
   # 기술 폴더(controller · bindings 밖 전부)는 포트를 구현한다 — 부르는 쪽(controller · service)과 조립(bindings)을 모른다.
   ForbiddenImport/technology:
     active: true
@@ -217,9 +217,9 @@ style:
       # onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백
       '**/src/test/**/prevue/server/fake/Fakes.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
-      '**/src/test/**/prevue/infrastructure/watch/PollingBuildWatcherTest.kt',
+      '**/src/test/**/prevue/watcher/PollingBuildWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
-      '**/src/test/**/prevue/infrastructure/watch/PollingSourceWatcherTest.kt',
+      '**/src/test/**/prevue/watcher/PollingSourceWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
       '**/src/test/**/prevue/application/service/LiveLoopTest.kt',
     ]

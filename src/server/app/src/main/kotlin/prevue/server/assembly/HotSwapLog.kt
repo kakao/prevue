@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.hotswap
+package prevue.server
 
 import prevue.application.domain.model.ExternalResult
 import prevue.application.domain.model.ReloadResult

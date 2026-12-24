@@ -34,6 +34,7 @@ import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceFile
 import prevue.application.domain.model.ResourceId
+import prevue.application.port.WatchMeter
 import prevue.application.domain.model.WatchedId
 import prevue.application.domain.model.Status as StatusView
 
