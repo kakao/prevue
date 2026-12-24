@@ -24,7 +24,7 @@ class FileWatcherTest {
         val output = File(root, "classes.jar").apply { writeText("old") }
         val dispatcher = StandardTestDispatcher(testScheduler)
         val watcher = FileWatcher(listOf(root), listOf(root), BuildTargets(own = listOf(output)), dispatcher,
-            { testScheduler.currentTime * 1_000_000 }, { testScheduler.currentTime })
+            { testScheduler.currentTime * 1_000_000 }, { testScheduler.currentTime }, { java.time.Instant.ofEpochMilli(testScheduler.currentTime) })
         val relay = Job()
         val seed = Job()
         val events = mutableListOf<String>()

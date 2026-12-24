@@ -1,6 +1,8 @@
 package prevue.server
 
 import prevue.application.domain.model.Vacancy
+import prevue.application.port.PreviewRepository
+import prevue.infrastructure.source.SourcePreviewRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import prevue.watcher.WatchClient
@@ -108,6 +110,27 @@ class HotSwapRunnerTest {
         uc.workspace.awaitBoardFilled()
         assertEquals(source, uc.workspace.now.board!!.file.id)
         assertTrue(uc.status.readPreviewFiles()!!.any { it.file.id == source })
+    }
+
+    @Test fun `색인 실패를 저장 결과 다음에 기록하고 다음 변경도 받는다`() {
+        val other = FakeClient()
+        val repository = SourcePreviewRepository(fx.spec.classPath)
+        val broken = object : PreviewRepository by repository {
+            override fun outline(text: String, functions: Collection<String>) = error("index failed")
+        }
+        val graph = fx.graph(client = other, previews = broken, clock = SystemClocks.wall)
+        graph.hotSwap.start(scope)
+        runBlocking { graph.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        graph.workspace.awaitBoardFilled()
+        runBlocking {
+            graph.hotSwap.logs.test {
+                repeat(2) {
+                    other.fire(fx.file)
+                    assertTrue(awaitItem().startsWith("reload ["))
+                    assertEquals("preview-files: java.lang.IllegalStateException: index failed", awaitItem())
+                }
+            }
+        }
     }
 
     private fun firstLog(act: () -> Unit): String {

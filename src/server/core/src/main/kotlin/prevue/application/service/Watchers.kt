@@ -7,8 +7,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import prevue.application.domain.model.WorkspaceEvent
 import prevue.application.domain.rule.AwaitPolicy
 import prevue.application.domain.model.BuildNotice
@@ -28,30 +26,25 @@ class Watchers @Inject internal constructor(
     private val callers: StaleCallers,
     private val catalog: PreviewCatalog,
 ) {
-    suspend fun applySources(change: SourceChange): ReloadResult? {
-        guarded("새 파일을 적지 못했다") {
+    suspend fun applySources(change: SourceChange, log: suspend (String) -> Unit, reloaded: suspend (ReloadResult) -> Unit) {
+        guarded("새 파일을 적지 못했다", { System.err.println("[prevue] $it") }) {
             note(change.created.map { it.id }, removedSources(change))
             if (sourceFiles.update(change.created, change.deleted)) ws.emit(WorkspaceEvent.ProjectFilesChanged)
         }
-        return try {
+        guarded("watch", log) {
             when {
-                change.files.isNotEmpty() -> hotReload.applyWatchedSources(change)
-                change.created.isNotEmpty() -> hotReload.applyCreated(change)
-                else -> null
+                change.files.isNotEmpty() -> reloaded(hotReload.applyWatchedSources(change))
+                change.created.isNotEmpty() -> hotReload.applyCreated(change)?.let { reloaded(it) }
             }
-        } finally {
-            currentCoroutineContext().ensureActive()
-            guarded("preview-files") { indexPreviewFiles(change) }
-            if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files") {
-                tabs.trackFiles(change.created.map { it.id }, change.deleted.map { it.id })
-            }
+        }
+        guarded("preview-files", log) { indexPreviewFiles(change) }
+        if (change.created.isNotEmpty() || change.deleted.isNotEmpty()) guarded("tab-files", log) {
+            tabs.trackFiles(change.created.map { it.id }, change.deleted.map { it.id })
         }
     }
 
-    private suspend fun guarded(tag: String, block: suspend () -> Unit) {
-        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            System.err.println("[prevue] $tag: $e")
-        }
+    private suspend fun guarded(tag: String, log: suspend (String) -> Unit, block: suspend () -> Unit) {
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { log("$tag: $e") }
     }
 
     suspend fun applyResources(change: SourceChange): ReloadResult = hotReload.applyWatchedResources(change)

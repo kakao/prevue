@@ -161,4 +161,4 @@ internal suspend fun TestGraph.watchScreen(on: Boolean) = live.watch(on)
 internal suspend fun TestGraph.awaitSettled(): SettledShot = engine.settledLatest()
 
 internal fun testWatcher(roots: List<File>): WatchClient =
-    FileWatcher(roots, emptyList(), BuildTargets(), realDispatchers.io, SystemClocks.monotonic::nowNs, SystemClocks.wall::nowMs)
+    FileWatcher(roots, emptyList(), BuildTargets(), realDispatchers.io, SystemClocks.monotonic::nowNs, SystemClocks.wall::nowMs, SystemClocks.wall::nowInstant)

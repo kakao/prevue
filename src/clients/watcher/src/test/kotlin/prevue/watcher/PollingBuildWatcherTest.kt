@@ -13,7 +13,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -25,7 +24,7 @@ class PollingBuildWatcherTest {
     private fun file(name: String) = File(directory.toFile(), name).apply { writeText(name); setLastModified(1_000_000) }
 
     private fun TestScope.watcher(own: File, res: File) =
-        PollingBuildWatcher(System::currentTimeMillis, listOf("own" to listOf(own), "resources" to listOf(res)), StandardTestDispatcher(testScheduler))
+        PollingBuildWatcher({ java.time.Instant.parse("2026-12-24T00:00:00.123456Z") }, listOf("own" to listOf(own), "resources" to listOf(res)), StandardTestDispatcher(testScheduler))
 
     @Test fun `처음 본 순간과 조용해진 뒤를 나눠 알리고 그 사이의 변경은 한 번에 묶는다`() = runTest {
         val own = file("own.jar")
@@ -47,7 +46,7 @@ class PollingBuildWatcherTest {
         assertEquals(listOf(own.absolutePath), got.last().own)
         assertEquals(listOf(res.absolutePath), got.last().resources)
         assertEquals(listOf("own", "resources"), w.stats["last"])
-        assertNotNull(w.stats["lastAt"])
+        assertEquals("2026-12-24T00:00:00.123456Z", w.stats["lastAt"])
 
         job.cancel()
         advanceUntilIdle()

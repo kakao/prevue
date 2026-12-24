@@ -57,10 +57,12 @@ internal class HotSwapRunner(
     override fun priorityFiles() = watchers.shownSources().map { it.location }
     override fun alreadyShown(path: String, mtime: Long) = watchers.shows(SourceId(path), mtime)
 
-    override suspend fun sources(batch: FileBatch) = guarded("watch") {
+    override suspend fun sources(batch: FileBatch) {
         val change = batch.change()
-        val files = change.files.ifEmpty { change.created }.distinctBy { it.id }
-        watchers.applySources(change)?.let { HotSwapLog.line(change, it, files) }
+        watchers.applySources(change, _logs::emit) { result ->
+            val files = change.files.distinctBy { it.id }.ifEmpty { change.created }
+            HotSwapLog.line(change, result, files)?.let { _logs.emit(it) }
+        }
     }
 
     override suspend fun resources(batch: FileBatch) = guarded("values-watch") {

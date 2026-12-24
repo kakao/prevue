@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 
 internal class PollingBuildWatcher(
-    private val nowMs: () -> Long,
+    private val nowInstant: () -> java.time.Instant,
     groups: List<Pair<String, List<File>>>,
     private val io: kotlinx.coroutines.CoroutineDispatcher,
 ) {
@@ -75,7 +75,7 @@ internal class PollingBuildWatcher(
 
     private fun notice(outputs: Set<File>, done: Boolean): BuildBatch {
         val changed = outputs.map(source::getValue).groupBy({ it.group }, { it.output })
-        if (done) _stats.update { it + mapOf("lastAt" to java.time.Instant.ofEpochMilli(nowMs()).toString(), "last" to changed.keys.toList()) }
+        if (done) _stats.update { it + mapOf("lastAt" to nowInstant().toString(), "last" to changed.keys.toList()) }
         val own = changed["own"].orEmpty()
         val deps = changed["deps"].orEmpty()
         return BuildBatch(

@@ -27,6 +27,7 @@ import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.ModuleNode
 import prevue.application.port.MemoryMeter
+import prevue.application.port.PreviewRepository
 import prevue.application.port.ResourceValues
 import prevue.application.lang.Clock
 import java.net.BindException
@@ -85,9 +86,10 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         resources: ResourceValues? = null, watchRoots: Boolean = true, quietMs: Long = prevue.application.service.QuietFill.QUIET_MS,
         hooks: EntryHooks = EntryHooks(0), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
         monotonic: MonotonicClock = SystemClocks.monotonic, memory: MemoryMeter = MemoryMeter { null },
+        previews: PreviewRepository = SourcePreviewRepository(spec.classPath),
     ): TestGraph {
         val ws = Workspace(module, clock, graph, if (watchRoots) (graph.roots.map { File(it.location) } + ValueDirs.of(graph.resRoots.map { File(it.location) })).map(File::watchRoot) else emptyList(), store, monotonic)
-        val ports = TestPorts(renderer, renderer, compiler, SourcePreviewRepository(spec.classPath),
+        val ports = TestPorts(renderer, renderer, compiler, previews,
             root, realDispatchers, resources = resources, client = client, memory = memory)
         return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)
     }

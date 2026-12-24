@@ -32,7 +32,7 @@ internal object ServerBindings {
     fun watchClient(watches: Watches, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, clock: Clock): WatchClient? =
         if (!watches.watching) null else FileWatcher(
             watches.roots, watches.valueDirs, BuildTargets(watches.ownOut, watches.depOut, watches.resources, watches.buildFiles),
-            dispatchers.io, monotonic::nowNs, clock::nowMs,
+            dispatchers.io, monotonic::nowNs, clock::nowMs, clock::nowInstant,
         )
 
     @Provides
