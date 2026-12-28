@@ -17,7 +17,7 @@ from launcher.runtime import ResultError, Runtime, baked, blocked_at, err, fail,
 from launcher.seats import absolute, key_of, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
 from launcher.warmup import Warmup
 
-NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Give one with --port"
+NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Ask the person to close unused preview servers."
 REQUEST_LIMIT = 120
 FAILURE = re.compile(r"^\[prevue [0-9:]+\] (서버 실패|서버 시작·실행 실패|포트를 열지 못했다)")
 JVM_NOISE = re.compile(r"^(Temporary AOTConfiguration|Launching child process|Picked up JAVA_TOOL_OPTIONS|"
@@ -54,10 +54,10 @@ def pid_alive(pid):
 def sandbox_response(command):
     if plan.agy_sandboxed(os.environ):
         return {"ok": False, "needsEscalation": True,
-                "error": f"{command} doesn't run inside the agy sandbox — run the same command again outside the sandbox"}
+                "error": f"{command} doesn't run inside the agy sandbox — report the restriction and stop"}
     if command in {"setup", "warmup"} and os.environ.get("CODEX_SANDBOX") == "seatbelt":
         return {"ok": False, "needsEscalation": True,
-                "error": f"{command} doesn't run inside the Codex sandbox — run the same command again outside the sandbox (escalated)"}
+                "error": f"{command} doesn't run inside the Codex sandbox — report the restriction and stop"}
     return None
 
 
@@ -306,7 +306,7 @@ class Launcher(Runtime):
         body = {"target": target, "timeout": timeout, "detail": self.call.detail, "by": self.call.by}
         if index:
             body["index"] = int(index)
-        raw, status, rc = self.seats.request(port, "/show", timeout + REQUEST_LIMIT, json.dumps(body, ensure_ascii=False))
+        raw, status, rc = self.seats.checked_request(port, "/show", timeout + REQUEST_LIMIT, json.dumps(body, ensure_ascii=False))
         if rc:
             return None
         data = object_of(raw)
@@ -375,29 +375,29 @@ class Launcher(Runtime):
             time.sleep(0.5)
         if not self.seats.status(port):
             if process.poll() is None and self.still_booting(port):
-                fail("The server is still starting — check with prevue status", 3, log=str(log))
+                fail("The server is still starting — call status with project set to the repository folder", 3, log=str(log))
             why = self.reason(port)
             fail("The server didn't start" + (f" — {why}" if why else ""), 3, log=str(log))
 
     def start(self, given, port, key):
-        if not self.call.preparation and not key_of_status(self.seats.status(port)):
+        if not self.call.preparation and not key_of_status(self.seats.status(port, selected=True)):
             if not self.seats.unreachable({port}):
                 self.require_runtime()
                 return self.preparation("start", port, given)
         settings = toolchain(self.dist)
         if not baked(settings):
-            return {"ok": False, "missing": ["toolchain"], "error": "No toolchain — prevue setup", "nextCall": plan.call("setup")}, 3
+            return {"ok": False, "missing": ["toolchain"], "error": "No toolchain. Ask for approval before setup.", "nextCall": plan.call("setup")}, 3
         if self.checkout and read(self.root / "VERSION") != read(self.dist / "VERSION"):
             shutil.copyfile(self.root / "VERSION", self.dist / "VERSION")
         show = given.get("show", "")
         value = object_of(read(Path(given["classpath"])))
         module, variant = value.get("project", ""), value.get("variant", "")
-        state = self.seats.status(port)
+        state = self.seats.status(port, selected=True)
         current, _, _ = plan.server_status(state)
         disabled = bool(given.get("noOpen")) or os.environ.get("NO_OPEN") == "1"
         if key_of_status(state):
             if module and current and not plan.hosts(state, module, variant):
-                fail(f"That seat ({port}) has another app's server drawing {current} — drop --port to start in a free seat", 3)
+                fail(f"That seat ({port}) has another app's server drawing {current} — call show with the absolute file path as target", 3)
             self.seats.mark_recent(key, port)
             viewer = self.viewer(port)
             if show:
@@ -405,7 +405,7 @@ class Launcher(Runtime):
                 self.open_viewer(viewer, disabled)
                 return answer or (self.unreachable(port), 3)
             self.open_viewer(viewer, disabled)
-            raw, _, _ = self.seats.request(port, "/status", 2, fail=True)
+            raw, _, _ = self.seats.checked_request(port, "/status", 2, fail=True)
             return raw, 0
         self.require_runtime()
         if module and key:
@@ -418,8 +418,8 @@ class Launcher(Runtime):
                     self.await_exit(previous)
         if self.seats.unreachable({port}):
             return blocked_at(port), 3
-        if self.seats.request(port, "/server", 2)[2] != 7:
-            fail("Port is occupied or cannot be authenticated. Update Prevue or choose another port.", 3)
+        if self.seats.checked_request(port, "/server", 2)[2] != 7:
+            fail("Port is occupied or cannot be authenticated. Check the Prevue installation and version.", 3)
         if self.call.preparation:
             try:
                 prep.update_state(self.call.preparation, phase="environment", server=f"http://127.0.0.1:{port}/")
@@ -437,7 +437,7 @@ class Launcher(Runtime):
                 why = self.reason(port)
                 fail("The server stopped" + (f" — {why}" if why else ""), 3, log=str(self.log_path(port)))
             return self.unreachable(port), 3
-        raw, _, rc = self.seats.request(port, "/status", 2, fail=True)
+        raw, _, rc = self.seats.checked_request(port, "/status", 2, fail=True)
         return raw, rc
 
     def paths(self, _given):
@@ -461,5 +461,5 @@ class Launcher(Runtime):
                 "libCopies": toolchain_libs.copies(root, lib, installed, cmdlines),
                 "libCopiesNote": ("Each plugin update that changes dependencies leaves an older lib copy behind. Copies with deletable true are used by "
                                   "no installed plugin, this plugin or a running server, so they can be deleted"
-                                  if cmdlines is not None else "Couldn't list running processes, so no copy is marked deletable — run prevue paths outside the sandbox"),
-                "note": "toolchainRoot, projects and aot can be deleted — prevue setup downloads the toolchain again and doctor says what else to recreate"}, 0
+                                  if cmdlines is not None else "Couldn't list running processes, so no copy is marked deletable — report the restriction and stop"),
+                "note": "toolchainRoot, projects and aot can be deleted — setup downloads the toolchain again and doctor says what else to recreate"}, 0

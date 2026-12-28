@@ -70,7 +70,7 @@ class WaitAnswerTest {
         assertEquals(listOf("ok", "outcome", "exitCode", "complete", "interactive", "message", "file", "tab", "closedTab", "cards"), answer.keys.toList())
         assertEquals("opened", answer["tab"])
         assertTrue(answer["message"].toString().startsWith("카드 5 가 인터랙티브(사람이 뷰어에서 조작 중일 수 있다)라 다른 카드는"))
-        assertTrue(answer["message"].toString().endsWith("조작이 끝나면(prevue focus 5 --off) 남은 것을 그린다"))
+        assertTrue(answer["message"].toString().endsWith("조작이 끝나면(focus에 index=5, off=true) 남은 것을 그린다"))
     }
 
     @Test fun `옛 그림이 남은 보드는 그림이 모두 성공이어도 1 이다`() {

@@ -6,7 +6,7 @@ src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserM
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserPointing.kt  name/meaningless  3
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserPresenter.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserStates.kt  name/meaningless  16
-src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserTabs.kt  name/meaningless  2
+src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/BrowserTabs.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/CardSpecs.kt  name/meaningless  8
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameEncoder.kt  name/meaningless  9
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameStreamer.kt  name/meaningless  12

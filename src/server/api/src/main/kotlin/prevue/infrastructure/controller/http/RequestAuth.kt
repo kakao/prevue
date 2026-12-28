@@ -71,7 +71,8 @@ public class RequestAuth(cli: String, viewer: String, private val clock: Monoton
 
     private fun refuse(exchange: HttpExchange): HttpExchange? {
         if (exchange.requestURI.path == "/" && exchange.requestMethod == "GET") {
-            val page = "에이전트에게 뷰어를 열어 달라고 하세요. Ask your agent to open the viewer.".toByteArray()
+            val page = ("이 탭은 인증되지 않았어요. 에이전트에게 Prevue 뷰어를 다시 열어 달라고 요청하세요. " +
+                "This tab is not authenticated. Ask your agent to reopen the Prevue viewer.").toByteArray()
             exchange.responseHeaders.add("Content-Type", "text/plain; charset=utf-8")
             exchange.responseHeaders.add("Cache-Control", "no-store")
             exchange.sendResponseHeaders(401, page.size.toLong())

@@ -160,7 +160,7 @@ public class CliEndpoint @Inject internal constructor(
         val systemUi = b.toSystemUi()
         val edgeToEdge = b.toEdgeToEdge()
         val r: FocusResult = if (b.given(Focus.off) != true && b.given(Focus.on) != false) boards.focus(index, by, size, systemUi, edgeToEdge) else {
-            require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — --on과 함께" }
+            require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께" }
             boards.exitInteractive(index, by)
         }
         return Reply(okOr422(r !is FocusResult.On || r.result.ok), r.toJson())

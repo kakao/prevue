@@ -84,7 +84,7 @@ class NoServer(ServerSeat):
         p = subprocess.run(sdk_argv("previews", {"of": "Badge", "file": self.file}), capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
-        self.assertIn("prevue show <file>", json.loads(p.stdout)["error"])
+        self.assertIn("call show with the absolute file path as target", json.loads(p.stdout)["error"])
 
 
 if __name__ == "__main__":

@@ -1,13 +1,26 @@
 failure values on cards and responses
 
   COMPILE        compile failed. Read message and fix the code. The image is then the stale one from before the save — don't conclude it is fixed.
-                 If message suggests prevue warmup <file>, that module's build settings are needed (needs the user's approval)
+                 If another module supplied the compile settings, check stale.compile.remedyCall and follow the preparation approval flow.
+                 A failed dependency may have no preview. Use doctor and warmup for that file. Once doctor confirms preparation is complete,
+                 call show with the original preview target instead of the dependency and check the new image and stale.
   LINKAGE        callers in another file were left on the old class. Usually it recompiles them itself. If not, message says what to do
-  NOT_FOUND      there is no preview with that FQN — see the list with prevue previews <file>
+  NOT_FOUND      there is no preview with that FQN — see the list with previews with file
   DI             the preview needs a DI container. This tool can't fix it — tell the person and stop
   ANDROID_VIEW   the screen relies on a real device, such as AndroidView. This tool can't fix it — tell the person and stop
   TIMEOUT        waiting or drawing took too long. message says what it couldn't wait for
-  EXCEPTION      the render threw. Pass message to the person as is. If it threw because the R class wasn't found, stale.build-files comes with it — the dump is stale, so go to the remedy's warmup
+  EXCEPTION      the render threw. Relay message after redacting secrets. If it threw because the R class wasn't found, stale.build-files comes with it — the dump is stale, so check stale and call doctor for the preview file
                  If message starts with "This Preview needs an Activity", a library looked up an Activity from the context. Previews have none, in Android Studio too — tell the person and stop
 
 An image with stale is not an image of the current code. Read stale's reason (compile · resources · build, etc.) and remedy.
+
+If stale has several reasons, inspect each remedy. Only call a remedyCall when its conditions apply.
+Use its tool and arguments, for example {"tool":"doctor","arguments":{"file":"/repo/src/Example.kt"}}.
+Follow the resulting approval or choice before preparation. If no target is known, identify the file first.
+When a build is pending, let it finish before considering a suggested reload.
+
+If MCP tools are unavailable, check that the plugin is enabled and reconnect its MCP server.
+If authenticationFailed is true, MCP is connected but the local preview server could not be verified.
+Report the error and ask the person to check the Prevue installation and version. Stop without restarting.
+If the browser tab alone lacks authentication, call open with project. Never request or expose a token.
+If a tool approval is denied or access is blocked, explain the issue and stop.

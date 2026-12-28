@@ -9,7 +9,7 @@
   "example": {
     "ok": false,
     "exitCode": 1,
-    "error": "포커스된 텍스트 필드가 없다 — 먼저 prevue touch --at <파일>:<라인> 으로 필드를 누른다",
+    "error": "포커스된 텍스트 필드가 없다 — touch의 at 인자에 파일:라인을 지정해 필드를 먼저 누른다",
     "why": "포커스된 텍스트 필드가 없다"
   }
 }

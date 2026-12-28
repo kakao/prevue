@@ -12,7 +12,7 @@ class CommandListTest {
     private val update = System.getProperty("prevue.contract.update") == "true"
 
     private fun generated(): Map<File, String> {
-        val topics = COMMANDS.associate { File(help, "${it.name}.txt") to CommandTable.help(it, File(bodies, "${it.name}.txt").readText()) }
+        val topics = COMMANDS.associate { File(help, "${it.name}.txt") to File(bodies, "${it.name}.txt").readText() }
         return topics + mapOf(
             table to CommandTable.json(COMMANDS),
             File(help, "index.txt") to CommandTable.index(COMMANDS, File(bodies, "index.txt").readText()),

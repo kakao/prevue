@@ -473,8 +473,8 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
     if choose:
         out["need"] = "choose"
         out["choose"] = choose
-        out["hint"] = ("variant means no debug variant was observed — give one with --variant. "
-                       "resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as --resources-from")
+        out["hint"] = ("variant means no debug variant was observed — give one as variant. "
+                       "resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as resourcesFrom")
         if "resourcesFrom" in choose:
             out["nextCall"] = warmup(choose="resourcesFrom", options=left)
         elif variants:
@@ -503,9 +503,9 @@ def locate_module(repo, file, for_warmup=False):
     mods = settings_modules(repo)
     if for_warmup:
         return None, with_ask({"ok": False, "need": "choose", "choose": ["module"],
-                               "error": "can't decide the module — give a file path or --module", "modules": mods,
+                               "error": "can't decide the module — give a file path or the module argument", "modules": mods,
                                "nextCall": call("warmup", file=file, project=repo, choose="module", options=mods)}, [], "")
-    return None, {"ok": False, "error": "no build.gradle above this file — give the module with --module", "file": file, "modules": mods}
+    return None, {"ok": False, "error": "no build.gradle above this file — give the module as module", "file": file, "modules": mods}
 
 
 ASK_DIR = str(HELP / "ask")
@@ -648,14 +648,20 @@ def server_status(text):
 RESTART_STALE = ("resources", "build-files")
 
 
-def restart_stale(text):
+def restart_stale(text, file=""):
     """서버 status 의 stale 중 warmup 으로만 닫히는 키들. 서버가 없거나 못 읽으면 []."""
     try:
         st = json.loads(text) if text else {}
     except ValueError:
         return []
     stale = st.get("stale") if isinstance(st, dict) else None
-    return [k for k in RESTART_STALE if isinstance(stale, dict) and k in stale]
+    if not isinstance(stale, dict):
+        return []
+    reasons = [k for k in RESTART_STALE if k in stale]
+    compile_error = stale.get("compile")
+    if file and isinstance(compile_error, dict) and compile_error.get("remedyCall") == call("doctor", file=file):
+        reasons.append("compile")
+    return reasons
 
 
 def hosts(status_text, module, variant=""):
@@ -692,6 +698,13 @@ def checkout_version(root):
         return None
 
 
+def same_installation(root, other):
+    if os.path.realpath(other) == os.path.realpath(root):
+        return True
+    release = release_of(root)
+    return release is not None and release_of(other) == release
+
+
 def own(lines, root, any_version=False):
     """서버들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
     남이 띄운 서버를 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 서버도 남이다.
@@ -699,7 +712,6 @@ def own(lines, root, any_version=False):
     같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
     any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 서버까지 이 설치의 것으로 본다."""
     mine = os.path.realpath(root)
-    rel = release_of(root)
     ver = None if any_version else checkout_version(root)
     out = []
     for line in lines:
@@ -714,7 +726,7 @@ def own(lines, root, any_version=False):
         if os.path.realpath(r) == mine:
             if ver is None or v == ver:
                 out.append(line)
-        elif rel is not None and release_of(r) == rel:
+        elif same_installation(root, r):
             out.append(line)
     return out
 
@@ -832,7 +844,8 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
         dump_next = chosen
     if "network" in missing:
-        out["nextCall"] = call("show", target=file, note="in a shell with network access")
+        if not mcp:
+            out["nextCall"] = call("show", target=file, note="in a shell with network access")
     elif runtime:
         out["nextCall"] = call("doctor", file=file)
     elif "toolchain" in missing:
@@ -962,7 +975,7 @@ def dump_failure(err, module, variant, variant_given, resfrom="", file="", repo=
         elif hosts:
             left = sorted(hosts)
             error = ("%s doesn't include %s — " % (resfrom, module) if resfrom else "%s is included by more than one app — " % module) + \
-                "%s is a KMP module drawn from the dump of an app that includes it; choose that app via --resources-from" % module
+                "%s is a KMP module drawn from the dump of an app that includes it; choose that app via resourcesFrom" % module
             return "", "", with_ask({"ok": False, "need": "choose", "choose": ["resourcesFrom"], "module": module, "error": error,
                                      "nextCall": call("warmup", file=file, module=None if file else module, project=repo,
                                                       choose="resourcesFrom", options=left)},
@@ -999,7 +1012,7 @@ def warmup_resources(repo, module, variant, classpath, given, file=""):
         return mod, None
     left = left or [m for m in settings_modules(repo) if m != module]
     return "", with_ask({"ok": False, "need": "choose", "choose": ["resourcesFrom"], "module": module, "variant": variant,
-                         "error": "this module has no resource APK — choose which module's resources to draw with via --resources-from",
+                         "error": "this module has no resource APK — choose which module's resources to draw with via resourcesFrom",
                          "resourceApks": [r for r in rows if r["module"] in left], "classpath": classpath,
                          "nextCall": call("warmup", file=file, module=None if file else module, project=repo,
                                           choose="resourcesFrom", options=left)}, [], "")
@@ -1094,7 +1107,7 @@ def gradle_run(timing, start, end, rc, runs, jdk, targets, err="", repo=""):
     return rec["ms"]
 
 
-def warmup_servers(lines, module, variant, root):
+def warmup_servers(lines, module, variant, root, file=""):
     """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 서버 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
     남의 것은 알리기만 한다. 다른 변형의 서버는 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 서버는
     변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 서버가 라이브러리 debug 를 그리는 경우)."""
@@ -1102,7 +1115,7 @@ def warmup_servers(lines, module, variant, root):
     stop, others = [], []
     for line in lines:
         port, _, st = line.partition("\t")
-        if port and (hosts(st, module, variant) or (hosts(st, module) and restart_stale(st))):
+        if port and (hosts(st, module, variant) or (hosts(st, module) and restart_stale(st, file))):
             (stop if line in mine else others).append(port)
     return stop, others
 
@@ -1129,7 +1142,7 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
 def previews_without_server(d, name):
     if d.get("server") is False:
         d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
-                      "and run prevue show <file>, which starts one" % name)
+                      "and call show with the absolute file path as target to start one" % name)
     return d
 
 

@@ -33,9 +33,9 @@ internal object Focus : Command(
     val edgeToEdge = choice("edgeToEdge", listOf("auto", "on"))
     override val forms = listOf(
         Form(
-            "turns a card interactive on and off · --size / --device change that card's screen size · " +
-                "--orientation selects the device's direction; --system-ui toggles bars for non-device sizes; " +
-                "--edge-to-edge on models apps that opt in",
+            "turns a card interactive on and off · size / device change that card's screen size · " +
+                "orientation selects the device's direction; systemUi toggles bars for non-device sizes; " +
+                "edgeToEdge on models apps that opt in",
             need(index), need(on, off),
         ),
         Form("", need(index), need(size)),
@@ -64,7 +64,7 @@ internal object Touch : Command(
     val noSettle = switch("noSettle")
     override val forms = listOf(
         Form(
-            "presses the node of that line on the interactive card (touch <x> <y> takes PNG pixel coordinates) · long is a long press",
+            "presses the node of that line on the interactive card (x and y take PNG pixel coordinates) · long is a long press",
             need(at), maybe(action), maybe(noSettle),
         ),
         Form("", need(x), need(y), maybe(action), maybe(thumb), maybe(noSettle)),
@@ -89,8 +89,8 @@ internal object Scroll : Command(
     val until = text("until", Kind.TEXT, "<target>", Use("<file>:<line>[#N], or text to find."))
     override val forms = listOf(
         Form(
-            "scrolls by that many screens with the wheel · --horizontal sideways · --at the container to scroll · " +
-                "--until stops when the target is fully visible",
+            "scrolls by that many screens with the wheel · horizontal sideways · at the container to scroll · " +
+                "until stops when the target is fully visible",
             maybe(amount), maybe(horizontal), maybe(at), maybe(until),
         ),
     )
@@ -104,12 +104,12 @@ internal object Type : Command(
     ),
 ) {
     val text = text("text", Kind.TEXT, "\"<text>\"", Use(required = true, positional = true))
-    override val forms = listOf(Form("types into the focused text field — press the field with touch --at first", need(text)))
+    override val forms = listOf(Form("types into the focused text field — press the field with touch using at first", need(text)))
 }
 
 internal object Open : Command(
     "open", Runs.Client, Section.LIVE,
-    Tool("Open the viewer in the browser again. If opened:false, run prevue open outside the sandbox. The viewer address alone cannot authenticate."),
+    Tool("Open the viewer in the browser again. If opened:false, report the failure and stop. The viewer address alone cannot authenticate."),
 ) {
     override val forms = listOf(Form("opens the viewer in the browser again", maybe(Shared.lang)))
 }

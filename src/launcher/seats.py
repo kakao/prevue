@@ -123,23 +123,35 @@ class Seats:
         raw, _, code = result.stdout.rpartition("\n")
         return raw, code, result.returncode
 
+    def checked_request(self, *args, **kwargs):
+        raw, status, rc = self.request(*args, **kwargs)
+        if status == "401":
+            raise auth.AuthenticationFailed()
+        return raw, status, rc
+
     def ports(self):
         return [p.name[7:-4] for p in sorted(self.directory.glob("server-*.pid")) if p.exists()]
 
-    def status(self, port, timeout=2):
-        raw, _, rc = self.request(port, "/status", timeout, fail=True)
+    def status(self, port, timeout=2, *, selected=False):
+        request = self.checked_request if selected else self.request
+        raw, _, rc = request(port, "/status", timeout, fail=True)
         return "" if rc else raw.replace("\n", "")
 
     def repo_servers(self, key, timeout=2, any_version=False):
         return plan.own(self.any_repo_servers(key, timeout), self.root, any_version)
 
     def any_repo_servers(self, key, timeout=2):
-        rows = []
+        return self.probe(key, timeout)[0]
+
+    def probe(self, key, timeout):
+        rows, rejected = [], []
         for port in self.ports():
-            raw = self.status(port, timeout)
-            if raw and key_of_status(raw) == key:
-                rows.append(f"{port}\t{raw}")
-        return rows
+            raw, status, rc = self.request(port, "/status", timeout, fail=True)
+            if status == "401":
+                rejected.append(port)
+            elif not rc and raw and key_of_status(raw) == key:
+                rows.append(port + "\t" + raw.replace("\n", ""))
+        return rows, rejected
 
     def live(self):
         rows = []
@@ -156,13 +168,29 @@ class Seats:
     def unreachable(self, ports=None):
         return [port for port, _ in self.alive(ports) if not self.status(port)]
 
+    def refused(self, port, key, recent):
+        folder = auth.selected(self.directory, port)
+        try:
+            owner = json.loads(read(folder / "target")) if folder else None
+        except ValueError:
+            owner = None
+        if isinstance(owner, list) and len(owner) == 4 and isinstance(owner[0], str):
+            return owner[-1] == key and plan.same_installation(self.root, owner[0])
+        return port == recent and self.alive({port})
+
     def choose(self, key, module="", variant=""):
         recent = read(self.directory / f"recent-{key}").rstrip("\n")
-        chosen = plan.seat(self.repo_servers(key), module, variant, recent)
-        if not chosen and self.alive():
-            chosen = plan.seat(self.repo_servers(key, 10), module, variant, recent)
-        if chosen:
-            return chosen
+        for timeout in (2, 10):
+            rows, rejected = self.probe(key, timeout)
+            chosen = plan.seat(plan.own(rows, self.root), module, variant, recent)
+            if not module and recent in rejected and self.refused(recent, key, recent):
+                raise auth.AuthenticationFailed()
+            if chosen:
+                return chosen
+            if not self.alive():
+                break
+        if any(self.refused(port, key, recent) for port in rejected):
+            raise auth.AuthenticationFailed()
         digest = hashlib.sha256(os.fsencode(key)).hexdigest()[:8]
         start = int(digest, 16)
         for offset in range(10):

@@ -634,6 +634,14 @@ class Doctor(Case):
         self.assertEqual(P.warmup_servers(["8801\t" + st], ":core:ui", "debug", "/r")[0], ["8801"])
         self.assertEqual(P.warmup_servers(["8801\t" + fresh], ":core:ui", "debug", "/r")[0], [])
 
+    def test_빌린_설정으로_실패한_파일만_다른_변형의_앱을_다시_띄운다(self):
+        file = "/repo/Widget.kt"
+        st = json.dumps({"module": ":app", "modules": [":core:ui", ":app"], "variant": "demoDebug", "root": "/r",
+                         "stale": {"compile": {"remedyCall": P.call("doctor", file=file)}}})
+        rows = ["8801\t" + st]
+        self.assertEqual(P.warmup_servers(rows, ":core:ui", "debug", "/r", file)[0], ["8801"])
+        self.assertEqual(P.warmup_servers(rows, ":core:ui", "debug", "/r", "/repo/Other.kt")[0], [])
+
     def test_서버까지_있으면_show(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app")

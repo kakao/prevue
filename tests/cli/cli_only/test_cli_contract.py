@@ -33,7 +33,12 @@ class Surfaces(unittest.TestCase):
                     self.assertIn(arg.get("flag", ""), page.partition("\n\n")[0])
                 for line in spec["usage"]:
                     self.assertEqual("--project " in line, spec["takesProject"])
-                self.assertIn("\n  %s " % name, main.help_text("index"))
+                self.assertRegex(main.help_text("index"), rf"\n  {name}(?: |\n)")
+
+    def test_index_keeps_shell_recovery_and_repository_selection(self):
+        page = main.help_text("index")
+        for term in ("exitCode", "next and then", "prevue failures --help", "--project", "current directory", "single running server"):
+            self.assertIn(term, page)
 
     def test_every_valid_call_is_read(self):
         self.assertEqual(set(VALID), set(COMMANDS))

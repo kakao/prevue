@@ -10,7 +10,7 @@ from launcher.locations import CHECKOUT, DIST, ROOT
 from launcher.seats import Seats, key_of_status, read, repo_key, repo_root
 
 NO_GRADLEW = ("gradlew not found — Prevue reads Gradle builds only (it runs Gradle once to read the classpath). "
-              "If this is a Gradle repository, give its root with --project")
+              "If this is a Gradle repository, pass its root as project")
 
 
 class ResultError(Exception):
@@ -69,7 +69,7 @@ class Runtime:
     def unreachable(self, port):
         if self.seats.alive({port}):
             return blocked_at(port)
-        return {"ok": False, "error": f"No server (http://127.0.0.1:{port}) — see what is missing with prevue doctor <file>",
+        return {"ok": False, "error": f"No server (http://127.0.0.1:{port}) — call doctor with file set to the absolute preview file path",
                 "server": False}
 
     def preparing(self, key):
@@ -167,7 +167,7 @@ class Runtime:
         root = repo_root(file)
         key = repo_key(root) if root else ""
         seat = self.seats.choose(key, out.get("module") or "") if key else None
-        raw = self.seats.status(seat) if seat else ""
+        raw = self.seats.status(seat, selected=True) if seat else ""
         alive = bool(key_of_status(raw))
         blocked = bool(seat and not alive and self.seats.unreachable({seat}))
         viewer = plan.viewer_at(seat, self.call.lang) if alive or blocked else ""
@@ -177,9 +177,8 @@ class Runtime:
         runs = [self.projects.parent / "setup-runs.jsonl"] + ([project / "warmup-runs.jsonl"] if key else [])
         last = [row for path in runs if (row := bg.last_run(str(path), file))]
         return plan.doctor(out, rc, alive, viewer, file, dmod, blocked, NETWORK_BLOCKED, os.environ, dmods,
-                           plan.restart_stale(raw), *self.runtime_missing(), bg.preparing(records), last, self.call.mcp)
+                           plan.restart_stale(raw, file), *self.runtime_missing(), bg.preparing(records), last, self.call.mcp)
 
 
-NETWORK_BLOCKED = ("The server is alive but this shell can't reach 127.0.0.1 — the sandbox is blocking the network. "
-                   "Don't restart the server; run this command again in a shell with network access "
-                   "(Codex: sandbox_workspace_write.network_access=true or escalated)")
+NETWORK_BLOCKED = ("The preview server is running but the MCP server cannot reach 127.0.0.1. "
+                   "Report the local network restriction and stop. Do not restart the preview server.")

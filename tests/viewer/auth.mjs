@@ -24,6 +24,10 @@ try {
   });
   await send('Page.navigate', { url });
   await until("document.body?.innerText.includes('Ask your agent')");
+  const guidance = await evaluate('document.body.innerText');
+  assert.match(guidance, /에이전트에게.*다시 열어/);
+  assert.match(guidance, /Ask your agent to reopen/);
+  assert.doesNotMatch(guidance, /prevue open|[a-f0-9]{64}/);
   await send('Page.navigate', { url: page });
   const drawn = "document.querySelector('#boardView .card img')?.naturalWidth > 0";
   await until(drawn);

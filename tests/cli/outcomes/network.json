@@ -1,1 +1,1 @@
-{"ok":false,"missing":["network"],"networkBlocked":true,"tell":"Run it in a shell with network access","nextCall":{"tool":"show","arguments":{"target":"/r/app/src/main/kotlin/A.kt"},"note":"in a shell with network access"}}
+{"ok":false,"missing":["network"],"networkBlocked":true,"tell":"The preview server is running but the MCP server cannot reach 127.0.0.1."}

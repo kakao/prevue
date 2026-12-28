@@ -59,9 +59,7 @@ internal object CommandTable {
         "of" to rule.groups.map { group -> group.map { it.name } },
     )
 
-    fun help(command: Command, body: String): String = command.forms.joinToString("\n") { usage(command, it) } + "\n\n" + body
-
-    fun usage(command: Command, form: Form): String = 
+    fun usage(command: Command, form: Form): String =
         (listOf("prevue", command.name) + (form.items.toList() + command.shared.filter { it == Shared.project }.map { maybe(it) }).map(::shown)).joinToString(" ")
 
     private fun shown(item: Item): String {
@@ -80,16 +78,7 @@ internal object CommandTable {
     }
 
     private fun rows(command: Command): List<String> = command.forms.filter { it.summary.isNotEmpty() }.map { form ->
-        val label = label(command, form)
-        "  " + label.padEnd(LABEL) + (if (label.length >= LABEL) " " else "") + form.summary.replace("\n", "\n" + " ".repeat(LABEL + 2))
-    }
-
-    private fun label(command: Command, form: Form): String {
-        val needed = form.items.filterNot { it.optional }.fold(command.name) { line, item -> line + " " + shown(item) }
-        return form.items.filter { it.optional }.fold(needed to true) { (line, open), item ->
-            val longer = line + " " + shown(item)
-            if (open && longer.length < LABEL) longer to true else line to false
-        }.first
+        "  " + command.name.padEnd(LABEL) + form.summary
     }
 
     private fun pretty(value: Any?, indent: String): String = when (value) {
@@ -99,6 +88,6 @@ internal object CommandTable {
         else -> Json.str(value)
     }
 
-    private const val LABEL = 27
+    private const val LABEL = 12
     private val REPEATED = setOf(Kind.PAIRS, Kind.FILES)
 }

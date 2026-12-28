@@ -134,7 +134,7 @@ internal class BrowserPresenter(
     sealed interface OpenResult {
         data object Opened : OpenResult
         data class NoPreview(val message: Phrase) : OpenResult
-        data class OtherApp(val command: String) : OpenResult
+        data class OtherApp(val file: String) : OpenResult
     }
 
     sealed interface PointResult {

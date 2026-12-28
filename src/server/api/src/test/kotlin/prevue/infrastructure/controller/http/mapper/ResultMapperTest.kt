@@ -2,6 +2,11 @@ package prevue.infrastructure.controller.http.mapper
 
 import prevue.server.fake.asSourceFile
 import java.io.File
+import java.time.Instant
+import prevue.application.domain.model.SourceId
+import prevue.application.domain.model.CompileResult
+import prevue.application.domain.rule.CompileOrder
+import prevue.application.domain.rule.StaleReasons
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.Progress
@@ -16,6 +21,25 @@ import prevue.application.domain.rule.NodeTarget
 
 class ResultMapperTest {
     private val node = ViewNode("Row", "Cards.kt", 3, 0, 0, 10, 10)
+
+    @Test fun `원인별로 확정된 소스만 복구 호출에 넣는다`() {
+        val now = Instant.EPOCH
+        val preview = SourceId("/repo/Screen.kt")
+        val lib = "/repo/My Lib.kt"
+        val hint = CompileOrder.hint(CompileResult(false, "ERROR", "failed", 1, listOf(lib), ":lib", ":app"))
+        val reasons = mapOf(
+            "compile" to StaleReasons.compileFailed(now, listOf(lib), "failed", hint),
+            "resources" to StaleReasons.resources(now, listOf("icon.png"), preview),
+            "build" to StaleReasons.classPending(now, listOf("output"), preview, null),
+        ).staleJson()
+        fun doctor(file: String) = mapOf("tool" to "doctor", "arguments" to mapOf("file" to file))
+        assertEquals(doctor(preview.location), StaleReasons.buildFiles(now, listOf("build.gradle"), preview).toJson()["remedyCall"])
+        assertEquals(doctor(lib), reasons.getValue("compile")["remedyCall"])
+        assertEquals(doctor(preview.location), reasons.getValue("resources")["remedyCall"])
+        assertEquals(mapOf("tool" to "reload", "arguments" to mapOf("files" to listOf(preview.location))), reasons.getValue("build")["remedyCall"])
+        assertEquals(null, StaleReasons.resources(now, listOf("icon.png"), null).toJson()["remedyCall"])
+        assertEquals(null, StaleReasons.compileFailed(now, listOf(lib), "failed").toJson()["remedyCall"])
+    }
 
     @Test fun `겨냥이 빗나간 문구`() {
         assertEquals(
@@ -37,7 +61,7 @@ class ResultMapperTest {
 
     @Test fun `포커스된 필드가 없을 때의 문구`() {
         assertEquals(
-            mapOf("ok" to false, "error" to "포커스된 텍스트 필드가 없다 — 먼저 prevue touch --at <파일>:<라인> 으로 필드를 누른다", "why" to "x"),
+            mapOf("ok" to false, "error" to "포커스된 텍스트 필드가 없다 — touch의 at 인자에 파일:라인을 지정해 필드를 먼저 누른다", "why" to "x"),
             TypeResult.NoField("x").toJson(),
         )
     }

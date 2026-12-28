@@ -17,7 +17,24 @@ def help_text(topic):
     path = HELP / f"{topic}.txt"
     if topic not in {p.stem for p in HELP.glob("*.txt")}:
         path = HELP / "index.txt"
-    return path.read_text(encoding="utf-8")
+    if path.stem == "index":
+        lines = [line.removeprefix("prevue ") for spec in COMMANDS.values() for line in spec["usage"]]
+        return "Usage: prevue <command> --help\n\n  " + "\n  ".join(lines) + """
+
+Each response is one line of JSON. exitCode matches the CLI exit code.
+  0 success
+  1 failure, incomplete board or timeout
+  2 usage or a choice is needed
+  3 server unavailable or not ready
+Read missing and ask before following next and then. If choose is present, fill in the person's choice.
+nextCall and thenCall carry the same steps as tool names and arguments. Pass --lang on show and open.
+The repository comes from a file path or --project, then the current directory, then a single running server.
+For failure values and recovery, see prevue failures --help.
+"""
+    body = path.read_text(encoding="utf-8")
+    if topic in COMMANDS:
+        return "\n".join(COMMANDS[topic]["usage"]) + "\n\n" + body
+    return body
 
 
 def parse(args):
