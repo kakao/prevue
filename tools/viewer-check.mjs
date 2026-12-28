@@ -10,8 +10,8 @@ import { openFile, requireServer, toBoard } from '../tests/viewer/prevue-server.
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVERLESS = [['isolation'], ['contrast'], ['preview-files'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
-const SERVER = [['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
-const OWN_CHECKOUT_ONLY = ['system-bars'];
+const SERVER = [['auth'], ['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
+const OWN_CHECKOUT_ONLY = ['auth', 'system-bars'];
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'src/server/app/src/test/contract', 'src/server/daemon/src/test/contract', 'plugin/daemon/daemon/src/test/contract'];
 
 const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };

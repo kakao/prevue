@@ -68,10 +68,36 @@ internal class HttpGateway(
     private val activity = MutableStateFlow(monotonic.nowNs())
     val lastActivityNs: Long get() = activity.value
 
-    private suspend fun route(ex: HttpExchange) {
+    private suspend fun route(source: HttpExchange) {
+        RequestGuard.refusal(source, boundPort)?.let { source.json(it.status, mapOf("ok" to false, "error" to it.error)); return }
+        val viewer = source.requestURI.toString() == RequestAuth.VIEWER
+        if (viewer && source.requestHeaders.getFirst("Origin") == "null") {
+            source.responseHeaders.add("Access-Control-Allow-Origin", "null")
+            source.responseHeaders.add("Access-Control-Expose-Headers", "X-Prevue-Reply")
+            if (source.requestMethod == "OPTIONS") {
+                source.responseHeaders.add("Access-Control-Allow-Methods", "POST")
+                source.responseHeaders.add("Access-Control-Allow-Headers", "Content-Type, X-Prevue-Challenge, X-Prevue-Proof")
+                source.sendResponseHeaders(204, -1)
+                source.close()
+                return
+            }
+        }
+        if (viewer && source.requestMethod != "POST") { source.close(); return }
+        val ex = seat.access.authenticate(source, boundPort) ?: return
+        try {
+            dispatch(ex, viewer)
+        } catch (e: Throwable) {
+            if (e is CancellationException || ex.responseCode != -1) throw e
+            val (code, body) = failed(e)
+            if (code == 500) e.printStackTrace()
+            ex.json(code, body)
+        }
+    }
+
+    private suspend fun dispatch(ex: HttpExchange, viewer: Boolean) {
         val path = ex.requestURI.path
         val method = ex.requestMethod
-        RequestGuard.refusal(ex, boundPort)?.let { ex.json(it.status, mapOf("ok" to false, "error" to it.error)); return }
+        if (viewer) return viewerRequest(ex, path, method)
         if (path == "/server") { ex.sendResponseHeaders(200, -1); ex.close(); return }
         activity.value = monotonic.nowNs()
         if (path == "/shutdown" && method == "POST") {
@@ -82,9 +108,20 @@ internal class HttpGateway(
         if (method == "GET") static(ex, path) else ex.json(404, mapOf("ok" to false, "error" to "no route $method $path"))
     }
 
-    private fun static(ex: HttpExchange, path: String) {
+    private suspend fun viewerRequest(ex: HttpExchange, path: String, method: String) {
+        if (method !in setOf("GET", "POST") || ex.requestURI.isAbsolute || ex.requestURI.rawAuthority != null) {
+            ex.json(403, emptyMap<String, String>())
+            return
+        }
+        activity.value = monotonic.nowNs()
+        if (endpoints.any { it.viewer && it.route(ex, path, method) }) return
+        if (method == "GET" && path.matches(ARTIFACT)) static(ex, path, staticRoots.take(1))
+        else ex.json(403, mapOf("error" to "Viewer operation not allowed"))
+    }
+
+    private fun static(ex: HttpExchange, path: String, roots: List<java.nio.file.Path> = staticRoots) {
         val rel = path.trimStart('/').ifEmpty { "index.html" }
-        val f = staticRoots.firstNotNullOfOrNull { root -> File(root.toFile(), rel).canonicalFile.takeIf { it.isFile && it.toPath().startsWith(root) } }
+        val f = roots.firstNotNullOfOrNull { root -> File(root.toFile(), rel).canonicalFile.takeIf { it.isFile && it.toPath().startsWith(root) } }
         if (f == null) { ex.json(404, mapOf("ok" to false, "error" to "not found: $rel")); return }
         ex.responseHeaders.add("Content-Type", CONTENT_TYPES[f.extension] ?: "application/octet-stream")
         ex.responseHeaders.add("Cache-Control", "no-store")
@@ -102,3 +139,5 @@ private val CONTENT_TYPES = mapOf(
 internal fun interface HttpShutdown {
     fun request(restart: Boolean)
 }
+
+private val ARTIFACT = Regex("/[A-Za-z0-9_.-]+[.](png|json)")

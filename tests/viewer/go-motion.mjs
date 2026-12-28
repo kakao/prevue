@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 
 const viewer = process.argv[2];
@@ -32,7 +32,7 @@ try {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#cards .card .cstage img')?.style.width && !!document.querySelector('#cards .card .go .go-t')`, 30_000);
   await move(1, 1);
   await until(settled);

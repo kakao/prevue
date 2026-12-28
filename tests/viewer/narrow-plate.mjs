@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
@@ -21,7 +21,7 @@ try {
     const at = await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
   };
-  const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
+  const post = async (path, body) => { const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   const openMenu = async () => {
     if (await evaluate(`document.querySelector('#pnSum').getAttribute('aria-expanded')!=='true'`)) await click("#pnSum");
     await until(`getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && !document.querySelector('#pnBody').inert`); await pause(250);
@@ -44,7 +44,7 @@ try {
   await toBoard(viewer);
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 400, height: 800, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);

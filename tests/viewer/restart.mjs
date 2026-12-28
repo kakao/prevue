@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireServer } from './prevue-server.mjs';
+import { serverFetch, viewerFile, requireServer } from './prevue-server.mjs';
 import { openChrome, pause } from './browser.mjs';
 
 const [viewer, file, ...extra] = process.argv.slice(2);
@@ -22,7 +22,7 @@ try {
 
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: viewer });
+  await send('Page.navigate', { url: viewerFile(viewer) });
   await until(rendered);
   await evaluate('window.__before = true');
   await check(`document.querySelector('#status').dataset.state !== 'error'`, '보드가 뜬다');
@@ -62,12 +62,12 @@ try {
   await check(`!document.querySelector('#bar').classList.contains('busy')`, '다시 시작 뒤 끊김으로 넘어가면 헤더 진행 막대가 걷힌다');
 
   await run(lostWarm.next.replace(/^prevue /, '').split(' '));
-  await send('Page.navigate', { url: viewer });
+  await send('Page.navigate', { url: viewerFile(viewer) });
   await until(rendered);
 
   // 일부러 내리지 않은 끊김은 지금처럼 바로 끊김이다
   await evaluate('window.__before = true');
-  await fetch(new URL('/shutdown', viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  await serverFetch(new URL('/shutdown', viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   await until(`window.__before && document.querySelector('#statusText').textContent === 'Disconnected'`, 10000);
   console.log(`통과 ${++checked}: 그냥 내린 서버는 바로 끊김이다`);
 } finally {

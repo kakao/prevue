@@ -6,6 +6,9 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import prevue.infrastructure.bindings.SessionFiles
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -52,6 +55,35 @@ class PrevueServerTest {
         assertNull(PrevueServer(monotonic = SystemClocks.monotonic).run { requestStop("stop") })
     }
 
+    @Test fun `자체 복구와 계획한 재시작에서만 전용 파일이 이어진다`() {
+        val root = Files.createTempDirectory("prevue-server-auth").toFile()
+        try {
+            val folder = File(root, "9876-" + "aa".repeat(16)).apply { mkdir() }
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("rwx------"))
+            for (key in listOf("cli", "viewer", "viewer.html")) {
+                val path = File(folder, key).toPath()
+                Files.createFile(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                Files.writeString(path, if (key == "cli") "ab".repeat(32) else "cd".repeat(32))
+            }
+            fun start(): PrevueServer {
+                val session = SessionFiles(folder, 9876, SystemClocks.monotonic)
+                session.publish()
+                return PrevueServer(monotonic = SystemClocks.monotonic, finishSession = session::finish)
+            }
+            start().run { requestRestart("복구", listOf("args")) }
+            assertTrue(File(folder, "respawn").isFile)
+            assertFalse(File(folder, "restart").exists())
+            start().run { requestStop("예정", true) }
+            assertFalse(File(folder, "respawn").exists())
+            assertTrue(File(folder, "restart").delete())
+            assertTrue(File(folder, "viewer.html").isFile)
+            start().run { requestStop("종료"); requestStop("늦은 요청", true) }
+            assertFalse(folder.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun `먼저 온 종료 요청이 이겨 내려가는 서버는 다시 띄우지 않는다`() {
         val server = PrevueServer(monotonic = SystemClocks.monotonic, forceExit = { fail("정리가 멈췄다") })
         assertNull(server.run { requestStop("HTTP /shutdown"); requestRestart("늦게 잃었다", listOf("--show", "A.kt")) })
@@ -65,7 +97,7 @@ class PrevueServerTest {
                 assertThrows(java.net.BindException::class.java) {
                     server.run {
                         closer.own(AutoCloseable { closed.incrementAndGet() })
-                        serve(fx.graph(scope = scope, hooks = EntryHooks(occupied.localPort)).entryPoints) { 0 }
+                        serve(fx.graph(scope = scope, hooks = EntryHooks(occupied.localPort, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex })).entryPoints) { 0 }
                     }
                 }
                 assertFalse(server.scope.isActive)
@@ -84,7 +116,7 @@ class PrevueServerTest {
                 try {
                     server.run {
                         closer.own(AutoCloseable { closed.incrementAndGet() })
-                        val ui = fx.graph(scope = scope, hooks = EntryHooks(0, onShutdown = { requestStop("HTTP") })).entryPoints
+                        val ui = fx.graph(scope = scope, hooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, onShutdown = { requestStop("HTTP") })).entryPoints
                         serve(ui) { 0 }
                         port.complete(ui.gateway.boundPort)
                     }
@@ -143,7 +175,9 @@ class PrevueServerTest {
         during: (port: Int) -> Unit,
     ): String? = Fixture().use { fx ->
         val logs = CopyOnWriteArrayList<String>()
-        val server = PrevueServer(monotonic = monotonic, idleTimeoutMs = idleMs, idleCheckMs = 20, log = { logs += it }, forceExit = { fail("유휴 종료가 멈췄다") })
+        val finished = CompletableFuture<Boolean>()
+        val server = PrevueServer(monotonic = monotonic, idleTimeoutMs = idleMs, idleCheckMs = 20, log = { logs += it },
+            finishSession = { restart, respawn -> finished.complete(restart || respawn) }, forceExit = { fail("유휴 종료가 멈췄다") })
         val port = CompletableFuture<Int>()
         val done = CompletableFuture<Unit>()
         val thread = Thread {
@@ -163,6 +197,7 @@ class PrevueServerTest {
         } finally {
             server.requestStop("test cleanup")
             thread.join(5_000)
+            assertFalse(finished.get(1, TimeUnit.SECONDS))
         }
     }
 

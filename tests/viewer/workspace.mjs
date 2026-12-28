@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { requireServer } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 import { untilOperable, untilStageStill } from "./interaction.mjs";
 
@@ -26,12 +26,12 @@ try {
     for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: name, code: name });
   };
   const post = async (path, body = {}) => {
-    const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     assert(r.ok, path); return r.json();
   };
   let held = [], hold = false;
-  on("Fetch.requestPaused", ({ requestId }) => {
-    if (hold) held.push(requestId);
+  on("Fetch.requestPaused", ({ requestId, request }) => {
+    if (hold && request.postData?.includes(".png?")) held.push(requestId);
     else send("Fetch.continueRequest", { requestId }).catch(() => {});
   });
   const pending = async () => {
@@ -58,9 +58,9 @@ try {
     if(transition) document.startViewTransition=update=>transition(async()=>{await update();__transitions.push({workspace:document.documentElement.classList.contains('vt-workspace'),hero:[...document.querySelectorAll('img')].some(i=>getComputedStyle(i).viewTransitionName==='hero'),duration:getComputedStyle(document.documentElement,'::view-transition-new(root)').animationDuration});});
     const animate=Element.prototype.animate;
     Element.prototype.animate=function(...args){if(this.id==='shot')__arrivals.push(args[1]);return animate.apply(this,args)};
-    const base=window.fetch;window.fetch=async(u,...a)=>{if(/\\/(touch|wheel|resize)$/.test(String(u)))__requests.push(String(u));if(String(u).endsWith('/stream/viewport'))window.__vp=JSON.parse(a[0].body).width;const r=await base(u,...a);if(String(u).endsWith("/exit"))__exits++;return r};
+    const base=window.fetch;window.fetch=async(u,...a)=>{const envelope=JSON.parse(a[0]?.body||"{}");const path=envelope.path||String(u);if(/\\/(touch|wheel|resize)$/.test(path))__requests.push(path);if(path.endsWith('/stream/viewport'))window.__vp=envelope.body.width;const r=await base(u,...a);if(path.endsWith("/exit"))__exits++;return r};
   ` });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('.card .go')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`__store.st?.screen==='board' && document.querySelector('.card img').naturalWidth>0`);
@@ -73,7 +73,7 @@ try {
       if(!document.querySelector('#focusView').hidden&&stage.offsetWidth&&getComputedStyle(document.querySelector('#zoomCtl')).opacity==='1'&&getComputedStyle(bar).translate==='none')__frames.push([...R(stage.getBoundingClientRect()),...R(bar.getBoundingClientRect()).slice(0,2)]);
       requestAnimationFrame(sample)}requestAnimationFrame(sample)`);
   const cardRect = await evaluate(`(()=>{const c=document.querySelector('.card[data-i="0"] .cstage'),r=c.getBoundingClientRect(),i=c.querySelector('img');return {r:[r.x,r.y,r.width,r.height],src:i.src,ratio:i.naturalWidth/i.naturalHeight}})()`);
-  await send("Fetch.enable", { patterns: [{ urlPattern: "*/*.png?*", requestStage: "Response" }] });
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/viewer/request", requestStage: "Response" }] });
   hold = true;
   await click(".card .go");
   await until(`!document.querySelector('#focusView').hidden && document.querySelector('#stage').offsetWidth>0`);
@@ -112,7 +112,7 @@ try {
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
   await pause(650);
   const caught = await post("/viewer/catchup");
-  const tree = await fetch(new URL(caught.treeUrl, viewer)).then(r => r.json());
+  const tree = await serverFetch(new URL(caught.treeUrl, viewer)).then(r => r.json());
   let cards = 0;
   const walk = xs => xs.forEach(n => { if (n.name === "DrinkCard") cards++; walk(n.children || []); }); walk(tree.composeViewInfo);
   assert.equal(cards, 3, "준비 완료 뒤 실제 터치가 필터를 바꾼다"); console.log(`통과 ${++checked}: 준비 완료 뒤 실제 필터 터치`);
@@ -184,7 +184,7 @@ try {
   await click(".card .go"); await pending();
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   await until(`document.hidden`); await resume(); await pause(200);
-  await check(`!document.querySelector('#shot').getAttribute('src')?.startsWith('/stream')`, "준비 중 숨겨진 탭은 늦은 프레임으로 스트림을 열지 않음");
+  await check(`!document.querySelector('#shot').dataset.url?.startsWith('/stream')`, "준비 중 숨겨진 탭은 늦은 프레임으로 스트림을 열지 않음");
   await send("Page.bringToFront"); await ready(); await send("Target.closeTarget", { targetId });
   await check(`!document.querySelector('#rlW').disabled && document.querySelector('#workspaceLoading').hidden`, "탭 복귀 시 준비를 마치고 조작 재개");
   await exit(); hold = true;

@@ -12,7 +12,7 @@ internal object Show : Command(
         "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first " +
             "two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be " +
             "shown: write the preview first, then show the file — that response is the result. " +
-            "viewer is the address to give the person as a link. " +
+            "Use open to launch the viewer. The viewer address alone cannot authenticate. " +
             "complete:false means some cards are still images from before the last save. " +
             "exitCode 3 means it can't draw yet — read missing and ask. " + STOPPED,
         pictures = Pictures.BOARD, outcome = true,

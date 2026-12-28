@@ -149,7 +149,7 @@ internal class TestPorts(
 @Suppress("LongParameterList")
 internal fun testGraph(
     ports: TestPorts, workspace: Workspace, scope: CoroutineScope, checkout: PrevueCheckout, target: TargetRepo,
-    hooks: EntryHooks = EntryHooks(0), quietMs: Long = QuietFill.QUIET_MS,
+    hooks: EntryHooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }), quietMs: Long = QuietFill.QUIET_MS,
     clock: Clock = SystemClocks.wall, monotonic: MonotonicClock = SystemClocks.monotonic,
 ): TestGraph =
     createGraphFactory<TestGraph.Factory>().create(ports, workspace, scope, hooks, checkout, target, clock, monotonic, quietMs).also { it.startServer() }

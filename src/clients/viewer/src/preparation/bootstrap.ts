@@ -1,10 +1,11 @@
+import { query as pageQuery } from '../runtime/access';
 import { bonesOf, CHIP, frameSize, NEUTRAL, roomOf } from './form';
 
 declare const __PREP_HTML__: string;
 
 const PHASES = ['project', 'environment', 'render', 'drawn'];
-const query = new URL(location.href).searchParams;
-if (query.has('prepare')) {
+const query = pageQuery();
+if (query.has('prepare') && location.hash !== '#ready') {
   document.documentElement.classList.add('preparation-cover');
   document.body.classList.add('preparing');
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
@@ -19,11 +19,11 @@ try {
   const key = async name => {
     for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: name, code: name });
   };
-  const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
+  const post = async (path, body) => { const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   // 그 칸의 미리 그린 그림이 뷰어에 디코드돼 있을 때까지 기다린다 — 캐시가 있는 전환을 재려는 것이다.
   const cached = async match => {
     await until(`__store.st.focus.postures?.some(p=>${match})`, 20_000);
-    await evaluate(`Promise.all(__store.st.focus.postures.filter(p=>${match}).map(p=>{const i=new Image();i.src=p.imageUrl;return i.decode()}))`);
+    await evaluate(`Promise.all(__store.st.focus.postures.filter(p=>${match}).map(async p=>{const i=new Image();i.src=await __picture(p.imageUrl);return i.decode()}))`);
     await pause(300);
   };
 
@@ -67,7 +67,7 @@ try {
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);

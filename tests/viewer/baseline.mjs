@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { requireServer, toBoard } from './prevue-server.mjs';
+import { serverFetch, viewerFile, requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome } from './browser.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -111,7 +111,7 @@ function instrument() {
 
 let browser, initial, openedKey;
 const post = async (path, body = {}) => {
-  const response = await fetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await serverFetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert(response.ok, `${path}: HTTP ${response.status}`);
   const result = await response.json();
   assert(result.ok !== false, JSON.stringify(result));
@@ -129,9 +129,9 @@ try {
     await evaluate('__bench.idle()');
     return result;
   };
-  const status = await fetch(new URL('/status', viewer)).then(response => response.json());
+  const status = await serverFetch(new URL('/status', viewer)).then(response => response.json());
   assert.equal(status.root, join(root, 'plugin'), '이 체크아웃의 서버');
-  const current = await fetch(new URL('/viewer/state', viewer)).then(response => response.json());
+  const current = await serverFetch(new URL('/viewer/state', viewer)).then(response => response.json());
   const fixture = resolve(root, 'fixtures/pearl/feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl');
   assert.equal(current.board?.file, join(fixture, 'AdaptivePreviews.kt'), '이 체크아웃의 AdaptivePreviews.kt 전용 서버');
   initial = await toBoard(viewer);
@@ -140,7 +140,7 @@ try {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'prefers-color-scheme', value: 'light' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${instrument.toString()})()` });
   const url = new URL(viewer); url.searchParams.set('lang', 'en');
-  await send('Page.navigate', { url: url.href });
+  await send('Page.navigate', { url: viewerFile(url.href) });
   await stateOf(initial.board.file);
   const boardFile = join(fixture, 'PearlPreviews.kt');
   await evaluate('__bench.states=[]');

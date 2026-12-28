@@ -109,7 +109,7 @@ internal object Type : Command(
 
 internal object Open : Command(
     "open", Runs.Client, Section.LIVE,
-    Tool("Open the viewer in the browser again. opened:false means give the viewer address to the person as a link."),
+    Tool("Open the viewer in the browser again. If opened:false, run prevue open outside the sandbox. The viewer address alone cannot authenticate."),
 ) {
     override val forms = listOf(Form("opens the viewer in the browser again", maybe(Shared.lang)))
 }

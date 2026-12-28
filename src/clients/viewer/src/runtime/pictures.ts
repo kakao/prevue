@@ -1,0 +1,58 @@
+import { access, request } from './access';
+import type { ViewerState } from '../state';
+
+const cache = new Map<string, Promise<string>>();
+export function picture(path: string) {
+  if (!access || !path.startsWith('/')) return Promise.resolve(path);
+  let pending = cache.get(path);
+  if (!pending) {
+    pending = request(path).then(async r => {
+      if (!r.ok) throw Error('Image unavailable');
+      return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'image/png' }));
+    }).catch(error => { cache.delete(path); throw error; });
+  }
+  cache.delete(path);
+  cache.set(path, pending);
+  return pending;
+}
+
+export function retainPictures(state: ViewerState) {
+  const images: { imageUrl: string | null }[] = [...(state.board?.groups.flatMap(group => group.cards) || []), ...(state.focus?.postures || [])];
+  if (state.focus) images.push(state.focus);
+  const keep = new Set(images.map(image => image.imageUrl));
+  for (const [path, value] of cache) {
+    if (cache.size <= 128) break;
+    if (!keep.has(path) && !path.startsWith('/gallery/')) {
+      cache.delete(path);
+      value.then(url => URL.revokeObjectURL(url), () => {});
+    }
+  }
+}
+
+const streams = new WeakMap<HTMLImageElement, AbortController>();
+export function stopStream(img: HTMLImageElement) {
+  streams.get(img)?.abort();
+  streams.delete(img);
+}
+
+export function startStream(img: HTMLImageElement, path: string) {
+  stopStream(img);
+  img.dataset.url = path;
+  if (!access) { img.src = path; return; }
+  const controller = new AbortController();
+  streams.set(img, controller);
+  let previous = '';
+  const run = () => {
+    if (img.dataset.url !== path || controller.signal.aborted || document.hidden) return;
+    request(path, undefined, controller.signal, bytes => {
+      if (img.dataset.url !== path || document.hidden) { controller.abort(); return; }
+      if (bytes[0] !== 0xff && bytes[0] !== 0x89) return;
+      const url = URL.createObjectURL(new Blob([bytes], { type: bytes[0] === 0xff ? 'image/jpeg' : 'image/png' }));
+      img.src = url;
+      if (previous) URL.revokeObjectURL(previous);
+      previous = url;
+    }).catch(() => { if (!controller.signal.aborted) setTimeout(run, 1000); });
+  };
+  controller.signal.addEventListener('abort', () => { if (previous) URL.revokeObjectURL(previous); }, { once: true });
+  run();
+}

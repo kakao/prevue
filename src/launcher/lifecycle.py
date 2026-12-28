@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from launcher import prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
+from launcher import auth, prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
 from launcher.call import worker_argv
 from launcher.prevue_result import exit_code, placed
 from launcher.process import archive_log, cache_args, checksum, mtime
@@ -40,15 +40,7 @@ def server_flags(given):
 
 
 def open_viewer(url, disabled=False):
-    if disabled or os.environ.get("CODEX_SANDBOX") == "seatbelt":
-        return False
-    opener = shutil.which("open") or shutil.which("xdg-open")
-    if opener:
-        try:
-            subprocess.Popen([opener, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError:
-            pass
-    return True
+    return prep.open_browser(url, disabled)
 
 
 def pid_alive(pid):
@@ -259,6 +251,9 @@ class Launcher(Runtime):
         sent = [(p, value, self.post(p, "/shutdown", {})[1:]) for p, value in targets]
         done, failed = [], []
         for p, value, (status, transport) in sent:
+            if status == "401":
+                failed.append(value)
+                continue
             force = not transport and status not in ("200",)
             if (not force and self.await_exit(p)) or self.force_exit(p):
                 self.drop_jars(p)
@@ -346,7 +341,9 @@ class Launcher(Runtime):
                "--layoutlib", settings["PREVUE_LAYOUTLIB"], "--compiler", settings["PREVUE_COMPILER"],
                "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *server_flags(given), "--port", port, "--root", str(self.root)]
         pid_file = directory / f"server-{port}.pid"
-        env = dict(os.environ, PREVUE_PID_FILE=str(pid_file))
+        target = json.dumps([str(self.root), str(Path(given["classpath"]).resolve()), given.get("resourcesFrom")])
+        folder = auth.session(directory, port, target)
+        env = dict(os.environ, PREVUE_PID_FILE=str(pid_file), PREVUE_SESSION=str(folder.resolve()))
         log = self.log_path(port)
         archive_log(log)
         with log.open("w") as writer:
@@ -415,6 +412,8 @@ class Launcher(Runtime):
                     self.await_exit(previous)
         if self.seats.unreachable({port}):
             return blocked_at(port), 3
+        if self.seats.request(port, "/server", 2)[2] != 7:
+            fail("Port is occupied or cannot be authenticated. Update Prevue or choose another port.", 3)
         if self.call.preparation:
             try:
                 prep.update_state(self.call.preparation, phase="environment", server=f"http://127.0.0.1:{port}/")

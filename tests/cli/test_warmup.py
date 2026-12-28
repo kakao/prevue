@@ -148,7 +148,9 @@ class Warmup(unittest.TestCase):
         status = {"module": module, "modules": [module], "variant": variant, "root": root, "version": P.checkout_version(root),
                   "overlay": os.path.join(self.home, ".prevue", "projects", P.repo_key(r.root), "server", "1", "overlay")}
 
-        class H(BaseHTTPRequestHandler):
+        from auth_server import SignedHandler, register
+
+        class H(SignedHandler, BaseHTTPRequestHandler):
             def do_GET(self):
                 body = json.dumps(status, separators=(",", ":")).encode()
                 self.send_response(200)
@@ -170,6 +172,7 @@ class Warmup(unittest.TestCase):
         port = srv.server_address[1]
         d = os.path.join(self.home, ".prevue", "servers")
         os.makedirs(d, exist_ok=True)
+        register(srv, d)
         with open(os.path.join(d, "server-%d.pid" % port), "w") as f:
             f.write("%d\n" % os.getpid())
         return port, got

@@ -30,6 +30,7 @@ public class BrowserEndpoint @Inject internal constructor(
     private val feed: ViewerFeed,
     target: ViewerTarget,
 ) : HttpEndpoint {
+    override val viewer: Boolean get() = true
     private val identity by lazy(target.app)
     private val version = target.version
     private val reveal = target.reveal

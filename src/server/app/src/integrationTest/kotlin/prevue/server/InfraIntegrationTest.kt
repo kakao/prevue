@@ -165,7 +165,7 @@ class InfraIntegrationTest {
         val logs = CopyOnWriteArrayList<String>()
         val closer = Closer { logs += it }
         try {
-            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, {}) {}, closer, realDispatchers)
+            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, {}) {}, closer, realDispatchers)
             scope.block(graph)
         } finally {
             scope.cancel()

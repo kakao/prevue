@@ -7,6 +7,7 @@ import prevue.application.domain.model.TargetCandidates
 import prevue.infrastructure.json.Json
 
 public fun interface HttpEndpoint {
+    public val viewer: Boolean get() = false
     public suspend fun route(ex: HttpExchange, path: String, method: String): Boolean
 }
 

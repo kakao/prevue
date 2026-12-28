@@ -118,7 +118,7 @@ class Overlap(unittest.TestCase):
                 if not getattr(entered, "yes", False):
                     entered.yes = True
                     together.wait()
-                port = argv[-1].split(":")[2].split("/")[0]
+                port = json.loads(argv[-1])[1]
                 time.sleep(0.002)
                 return subprocess.CompletedProcess(argv, 0, repos[port][1] + "\n200")
 
@@ -182,6 +182,11 @@ class StuckServer(unittest.TestCase):
         listener = socket.socket()
         listener.bind(("127.0.0.1", 0))
         listener.listen()
+        from launcher import auth
+        directory = Path(self.dir, "servers")
+        port = listener.getsockname()[1]
+        session = auth.session(directory, port, "test")
+        auth.write(session.parent / str(port), session.name)
         self.addCleanup(listener.close)
         env = mock.patch.dict(os.environ, PREVUE_PORT=str(listener.getsockname()[1]), PREVUE_HOME=self.dir)
         env.start()

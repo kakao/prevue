@@ -403,16 +403,20 @@ class Cli(unittest.TestCase):
         code = textwrap.dedent("""
             import http.server, signal, sys
             if sys.argv[1] == "1": signal.signal(signal.SIGTERM, signal.SIG_IGN)
-            class H(http.server.BaseHTTPRequestHandler):
+            sys.path[:0] = sys.argv[-2:]
+            from auth_server import SignedHandler, register
+            class H(SignedHandler, http.server.BaseHTTPRequestHandler):
                 def log_message(self, *a): pass
                 def reply(self):
                     ok = self.path == "/status"
                     body = b'{"repo":"/r","overlay":"/h/.prevue/projects/r/overlay/app"}' if ok else b"java.lang.NoClassDefFoundError"
                     self.send_response(200 if ok else 500); self.end_headers(); self.wfile.write(body)
                 do_GET = do_POST = reply
-            http.server.HTTPServer(("127.0.0.1", int(sys.argv[3])), H).serve_forever()
+            server = http.server.HTTPServer(("127.0.0.1", int(sys.argv[3])), H)
+            register(server, sys.argv[-3])
+            server.serve_forever()
         """)
-        fake = subprocess.Popen([sys.executable, "-c", code, "1" if ignore_term else "0", "prevue.server.MainKt", str(port), "--port", str(port)])
+        fake = subprocess.Popen([sys.executable, "-c", code, "1" if ignore_term else "0", "prevue.server.MainKt", str(port), "--port", str(port), self.servers, str(SRC), str(Path(__file__).parent)])
         self.addCleanup(fake.kill)
         threading.Thread(target=fake.wait, daemon=True).start()
         with open(os.path.join(self.servers, "server-%d.pid" % port), "w") as f:
@@ -595,7 +599,9 @@ class Launch(unittest.TestCase):
             import os
             import sys
 
-            class Server(BaseHTTPRequestHandler):
+            sys.path[:0] = __TEST_PATHS__
+            from auth_server import SignedHandler, register
+            class Server(SignedHandler, BaseHTTPRequestHandler):
                 def do_GET(self):
                     self.answer({"ok": True, "pid": os.getpid(), "session": os.getsid(0)})
 
@@ -610,8 +616,10 @@ class Launch(unittest.TestCase):
                     self.end_headers()
                     self.wfile.write(payload)
 
-            HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Server).serve_forever()
-            """))
+            server = HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Server)
+            register(server, os.path.join(os.environ["PREVUE_HOME"], "servers"))
+            server.serve_forever()
+            """).replace("__TEST_PATHS__", repr([str(SRC), str(Path(__file__).parent)])))
         env = dict(self.env, HOME=self.home)
         started = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port, "--show", "Fixture.kt", "--no-open"], cwd=self.home, env=env,
                                  capture_output=True, text=True, timeout=20)

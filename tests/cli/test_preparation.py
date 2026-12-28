@@ -1,4 +1,5 @@
 import json
+import secrets
 import io
 import os
 from pathlib import Path
@@ -13,10 +14,10 @@ import unittest
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import urlopen, Request as HttpRequest
 
 from cli_source import copy_client
-from launcher import prevue_prepare as preparation
+from launcher import auth, prevue_prepare as preparation
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -28,18 +29,18 @@ class Request(unittest.TestCase):
     def test_handoff_keeps_request_identity_and_checks_the_checkout(self):
         state = {"phase": "environment", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a b/File.kt", "started": 100,
                  "status": "http://127.0.0.1:54321/preparation/" + "a" * 32}
-        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
+        with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             query = parse_qs(urlsplit(preparation.handoff(state)).query)
         self.assertEqual(query["file"], [state["file"]])
         self.assertEqual(query["id"], [state["id"]])
         self.assertEqual(query["preparationStatus"], [state["status"]])
-        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": "/other-checkout"}))):
+        with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"root": "/other-checkout"}))):
             self.assertIsNone(preparation.handoff(state))
 
     def test_failure_after_the_server_came_up_still_hands_off_to_the_viewer(self):
         state = {"phase": "failure", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/a/File.kt", "started": 100,
                  "error": "File.kt has no @Preview function"}
-        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
+        with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             self.assertTrue(preparation.handoff(state).startswith(state["server"] + "?"))
         self.assertIsNone(preparation.handoff(dict(state, server="")))
 
@@ -123,7 +124,7 @@ else:
         file = str(self.root / "Preview File.kt")
         process = self.launch({"file": file, "noOpen": True}, PREPARATION_TEST_DELAY=".6")
         _, url = self.wait_state()
-        with urlopen(url, timeout=2) as response:
+        with self.poll(url) as response:
             self.assertEqual(json.load(response)["phase"], "project")
         output, error = process.communicate(timeout=5)
         self.assertEqual(process.returncode, 0, error)
@@ -134,7 +135,7 @@ else:
         self.assertEqual(calls[0], ["warmup", {"file": file}])
         self.assertEqual(calls[1], ["start", {"classpath": "/dump with space.json", "resourcesFrom": "/app dump.json",
                                               "show": str(Path(file).resolve()), "noOpen": True}])
-        with urlopen(url, timeout=2) as response:
+        with self.poll(url) as response:
             self.assertEqual(json.load(response)["phase"], "environment")
 
     def test_failure_keeps_the_reason_and_does_not_start_a_preview(self):
@@ -142,7 +143,7 @@ else:
         _, url = self.wait_state()
         process.communicate(timeout=5)
         self.assertEqual(process.returncode, 1)
-        with urlopen(url, timeout=2) as response:
+        with self.poll(url) as response:
             state = json.load(response)
         self.assertEqual((state["phase"], state["error"]), ("failure", "Gradle compile failed"))
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
@@ -156,7 +157,7 @@ else:
         process.send_signal(signal.SIGTERM)
         process.communicate(timeout=5)
         self.assertEqual(process.returncode, 130)
-        with urlopen(url, timeout=2) as response:
+        with self.poll(url) as response:
             state = json.load(response)
         self.assertEqual(state["phase"], "failure")
         self.assertIn("interrupted", state["error"])
@@ -211,35 +212,37 @@ else:
             error.exception.close()
         process.communicate(timeout=5)
 
-    def test_preparation_serves_the_shared_message_formatter(self):
-        for name in ("strings.js", "messages.js"):
-            shutil.copyfile(REPO / "build/plugin/viewer/js" / name, self.root / "viewer/js" / name)
+    def poll(self, url):
+        port = urlsplit(url).port
+        key = (self.directory / "viewer").read_text()
+        endpoint = f"http://127.0.0.1:{port}/viewer/request"
+        headers = {"Content-Type": "application/json", "Origin": "null"}
+        nonce = secrets.token_hex(32)
+        with urlopen(HttpRequest(endpoint, b"{}", {**headers, "X-Prevue-Challenge": nonce}), timeout=2) as response:
+            challenge, proof = response.read().decode().split(":")
+        self.assertEqual(auth.sign(key, f"hello\n{port}\n{nonce}\n{challenge}"), proof)
+        signature = auth.sign(key, f"request\n{port}\n{challenge}\nPOST\n/viewer/request\n", b"{}")
+        headers["X-Prevue-Proof"] = challenge + ":" + signature
+        request = HttpRequest(endpoint, b"{}", headers)
+        with urlopen(request, timeout=2) as response:
+            data = response.read()
+            self.assertEqual(auth.sign(key, f"response\n{challenge}\n200\n", data), response.headers["X-Prevue-Reply"])
+        with self.assertRaises(HTTPError) as replay:
+            urlopen(request, timeout=2)
+        self.assertEqual(replay.exception.code, 401)
+        return io.BytesIO(data)
+
+    def test_preparation_is_a_private_self_contained_page(self):
         process = self.launch({"module": ":ui"})
         _, url = self.wait_state()
         base = url.split("/preparation/")[0]
-        for path in ("/js/strings.js", "/js/messages.js"):
-            with urlopen(base + path, timeout=2) as response:
-                self.assertEqual(response.status, 200)
-                self.assertIn("createMessages", response.read().decode())
-        process.communicate(timeout=5)
-
-    def test_preparation_serves_the_shared_react_chunk(self):
-        # 준비 장면은 뷰어와 같은 React 한 벌(js/react.js)을 import 한다 — 못 받으면 준비 화면이 뜨지 않는다.
-        (self.root / "viewer/js/react.js").write_text("export const react = 1;\n")
-        process = self.launch({"module": ":ui"})
-        _, url = self.wait_state()
-        with urlopen(url.split("/preparation/")[0] + "/js/react.js", timeout=2) as response:
-            self.assertEqual(response.status, 200)
-        process.communicate(timeout=5)
-
-    def test_preparation_serves_the_viewer_font(self):
-        (self.root / "viewer/fonts").mkdir(parents=True, exist_ok=True)
-        (self.root / "viewer/fonts/PretendardVariable.woff2").write_bytes(b"wOF2")
-        process = self.launch({"module": ":ui"})
-        _, url = self.wait_state()
-        with urlopen(url.split("/preparation/")[0] + "/fonts/PretendardVariable.woff2", timeout=2) as response:
-            self.assertEqual(response.status, 200)
-            self.assertEqual(response.read(), b"wOF2")
+        for path in (url, base + "/js/messages.js", base + "/js/react.js", base + "/fonts/PretendardVariable.woff2"):
+            with self.assertRaises(HTTPError) as error:
+                urlopen(path, timeout=2)
+            self.assertEqual(error.exception.code, 404)
+        page = (REPO / "build/plugin/viewer/local-prepare.html").read_text()
+        self.assertIn("data:font/woff2;base64,", page)
+        self.assertNotIn('type="module" src=', page)
         process.communicate(timeout=5)
 
     def test_fileless_start_accepts_the_existing_status_response_and_limits_cors(self):
@@ -249,11 +252,12 @@ else:
         self.assertEqual(process.returncode, 0, error)
         self.assertNotIn("ok", json.loads(output))
         self.assertEqual(preparation.read_state(self.directory)["phase"], "environment")
-        from urllib.request import Request
-        with urlopen(Request(url, headers={"Origin": "http://127.0.0.1:1"}), timeout=2) as response:
-            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), "http://127.0.0.1:1")
-        with urlopen(Request(url, headers={"Origin": "http://127.0.0.1:2"}), timeout=2) as response:
-            self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
+        endpoint = url.split("/preparation/")[0] + "/viewer/request"
+        for origin in ("http://127.0.0.1:1", "http://127.0.0.1:2", "null"):
+            with self.assertRaises(HTTPError) as error:
+                urlopen(HttpRequest(endpoint, b"{}", {"Origin": origin, "Content-Type": "application/json"}), timeout=2)
+            self.assertEqual(error.exception.code, 401 if origin == "null" else 403)
+            self.assertIsNone(error.exception.headers.get("Access-Control-Allow-Origin"))
 
 
 class Reattach(unittest.TestCase):
@@ -280,14 +284,14 @@ class Reattach(unittest.TestCase):
 
     def test_warmup_asks_the_running_server_for_viewers(self):
         for viewers, expected in ((2, True), (0, False)):
-            with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": viewers}))):
+            with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"viewers": viewers}))):
                 self.assertEqual(preparation.reattaching("warmup", "8828"), expected)
         self.assertFalse(preparation.reattaching("warmup", "1"))
 
     def test_reattach_is_confirmed_by_the_new_server_viewers(self):
-        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": 1}))):
+        with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"viewers": 1}))):
             self.assertTrue(preparation.reattached("http://127.0.0.1:8828/"))
-        with mock.patch.object(preparation, "urlopen", side_effect=lambda *a, **k: io.StringIO(json.dumps({"viewers": 0}))):
+        with mock.patch.object(preparation, "read_server", side_effect=lambda *a, **k: io.StringIO(json.dumps({"viewers": 0}))):
             self.assertFalse(preparation.reattached("http://127.0.0.1:8828/", wait=.5))
         self.assertFalse(preparation.reattached(None))
 

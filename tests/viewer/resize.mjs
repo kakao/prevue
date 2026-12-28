@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 import { untilOperable, untilStageStill } from "./interaction.mjs";
 
@@ -62,12 +62,12 @@ try {
     await settledRuler();
     await untilStageStill(evaluate);
   };
-  const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
+  const post = async (path, body) => { const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   await toBoard(viewer);
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errors=[];window.__replaying=false;const ES=EventSource;window.EventSource=class extends ES{constructor(...a){super(...a);window.__events=this;this.addEventListener('message',e=>{if(__replaying&&e.isTrusted)e.stopImmediatePropagation()})}};addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
@@ -208,11 +208,12 @@ try {
   {
     const turned = await evaluate(`__store.st.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait')?.imageUrl`);
     assert(turned, "Fold8 커버 세로 자세 그림");
-    const refreshed = new URL(turned, viewer);
-    refreshed.searchParams.set('rotation-reload', '1');
-    await evaluate(`Promise.all(${JSON.stringify([turned, refreshed.href])}.map(url => {
+    const nextImage = new URL(turned, viewer);
+    nextImage.searchParams.set('rotation-reload', '1');
+    const refreshed = nextImage.pathname + nextImage.search;
+    await evaluate(`Promise.all(${JSON.stringify([turned, refreshed])}.map(async url => {
       const image = new Image();
-      image.src = url;
+      image.src = await __picture(url);
       return image.decode();
     }))`);
     const replayFocus = mutate => `(() => {
@@ -254,8 +255,8 @@ try {
     console.log(`통과 ${++checked}: 돌리는 중 같은 크기 그림 주소가 바뀌어도 회전이 끝나고 장면이 쉰다`);
     await restoreServerState();
 
-    await replaceDuringSpin(refreshed.href);
-    await check(`document.querySelector('#ua .l0').src === ${JSON.stringify(refreshed.href)}`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
+    await replaceDuringSpin(refreshed);
+    await check(`__picture(${JSON.stringify(refreshed)}).then(src => document.querySelector('#ua .l0').src === src)`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
     await restoreServerState();
   }
   const [hingeLabel, hingeHide, hingeShow] = await Promise.all([t("posture.hinge"), t("posture.hinge.hide"), t("posture.hinge.show")]);

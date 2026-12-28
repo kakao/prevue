@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openFile, requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, openFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
@@ -14,18 +14,18 @@ try {
   browser = await openChrome({ timeout: 15_000, wait: 20_000, poll: 80, diagnostics: null });
   const { send, evaluate, until } = browser;
   const check = async (expression, name) => { assert(await evaluate(expression), name); checked++; console.log(`통과 ${checked}: ${name}`); };
-  const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
+  const post = async (path, body) => { const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st?.board`);
   await post("/viewer/focus", { index: 0 });
   await untilOperable(until);
   await evaluate(`window.__minFullW=Infinity;(function watch(){const w=Number(document.querySelector('#shot').dataset.fullW);if(w)__minFullW=Math.min(__minFullW,w);requestAnimationFrame(watch)})()`);
-  const truth = () => evaluate(`(async()=>{const url=__store.st.focus.imageUrl,img=new Image();img.src=url;await img.decode();return {url,w:img.naturalWidth,h:img.naturalHeight,k:__store.st.focus.pxPerDp}})()`);
+  const truth = () => evaluate(`(async()=>{const url=__store.st.focus.imageUrl,img=new Image();img.src=await __picture(url);await img.decode();return {url,w:img.naturalWidth,h:img.naturalHeight,k:__store.st.focus.pxPerDp}})()`);
   let png = await truth(), stepH = 0;
   const fullW = png.w;
   for (let n = 1; n <= CLICKS; n++) {
