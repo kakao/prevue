@@ -167,7 +167,7 @@
   "rail.empty": "No open files",
   "rail.open": "Open file",
   "rail.open.label": "Open a Preview file",
-  "rail.open.tip": "Open file (/ · ⌘K)",
+  "rail.open.tip": "Open file (/)",
   "rail.title": "Open files",
   "rail.toggle": "Show open files",
   "render.androidView": "AndroidView and native views can't be drawn headless",

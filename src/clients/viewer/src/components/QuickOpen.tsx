@@ -249,9 +249,9 @@ export const QuickOpenButton = memo(function QuickOpenButton({ host }: { host?: 
     return () => { element.removeEventListener('click', click); button = null; };
   }, [element, phrase]);
   const body = <>
-    <OpenIcon /><span className="rail-open-t">{phrase('rail.open')}</span><kbd>⌘K</kbd>
+    <OpenIcon /><span className="rail-open-t">{phrase('rail.open')}</span><kbd>/</kbd>
   </>;
-  return place(body, (ref, children) => <button className="rail-open" id="railOpen" ref={ref} type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet">{children}</button>);
+  return place(body, (ref, children) => <button className="rail-open" id="railOpen" ref={ref} type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet" aria-keyshortcuts="/">{children}</button>);
 });
 
 export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerState | null; draw: number; connection: Connection | null; hosts: QuickOpenHosts }) {

@@ -166,7 +166,7 @@
   "rail.empty": "열린 파일 없음",
   "rail.open": "파일 열기",
   "rail.open.label": "Preview 파일 열기",
-  "rail.open.tip": "파일 열기 (/ · ⌘K)",
+  "rail.open.tip": "파일 열기 (/)",
   "rail.title": "열린 파일",
   "rail.toggle": "열린 파일 보기",
   "render.androidView": "AndroidView·네이티브 뷰는 헤드리스에서 그릴 수 없어요",

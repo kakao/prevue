@@ -51,7 +51,7 @@ export function shortcutTable(phrase: (key: string) => string, a: ShortcutAction
     ] },
     { group: phrase('keys.group.anywhere'), rows: [
       // 파일을 여는 것은 화면과 무관하다 — 보드에서도 작업 공간에서도 같은 패널이다(D-56).
-      { keys: ['/'], cap: ['/', '⌘K'], label: phrase('keys.any.open'), when: () => a.screen() !== 'offline', run: () => a.openQuickOpen(document.activeElement) },
+      { keys: ['/'], cap: ['/'], label: phrase('keys.any.open'), when: () => a.screen() !== 'offline', run: () => a.openQuickOpen(document.activeElement) },
       { cap: [phrase('keys.cap.click')], label: phrase('keys.any.point') },
       { keys: ['?'], cap: ['?'], label: phrase('keys.any.help'), when: () => true, run: () => a.toggleHelp(!a.helpOpen(), true) },
     ] },
