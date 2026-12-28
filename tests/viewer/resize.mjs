@@ -154,7 +154,7 @@ try {
   await click("#sysUiBtn"); await until(`__store.st.focus.systemUi.shown===${!sysWas} && !document.querySelector('#sysUiBtn').disabled`);
   await check(sysUi, "시스템 UI 를 누르면 눌린 모양과 툴팁이 함께 바뀐다");
   await click("#sysUiBtn"); await until(`__store.st.focus.systemUi.shown===${sysWas} && !document.querySelector('#sysUiBtn').disabled`);
-  await evaluate(`window.__sizeAsks=0;{const f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__sizeAsks++;return f(u,o)}}`);
+  await evaluate(`window.__sizeAsks=0;{const f=window.fetch;window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/resize')__sizeAsks++;return f(u,o)}}`);
   await choose("size"); await pause(300);
   await check(`__sizeAsks===0 && __store.st.focus.size?.key==='360x800' && document.querySelector('#pnPick [data-sel="size"]').getAttribute('aria-checked')==='true' && document.querySelector('#ruler').classList.contains('dp')`, "기기가 아니면 크기 칸을 눌러도 요청 없이 그대로");
   await click("#rlW"); await evaluate(`document.querySelector('#rlW').value='500'`); await key("Enter");
@@ -282,7 +282,7 @@ try {
   await untilOperable(until, `__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500`);
   await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="size"] .d').textContent==='751×500'`, "기기에서 들어간 dp 숫자를 바로 고친다");
   await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] .v b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "기기가 아니면 폭 · 높이 슬라이더와 지금 값");
-  await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__resizes++;return __f(u,o)}`);
+  await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/resize')__resizes++;return __f(u,o)}`);
   const trackAt = async (axis, v) => evaluate(`(()=>{const r=document.querySelector('#pnSl [data-axis="${axis}"] .sl-track').getBoundingClientRect();return {x:r.left+(${v}-240)/1360*r.width,y:r.top+r.height/2}})()`);
   const w0 = await evaluate(`document.querySelector('#ua .stage').offsetWidth`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", 751)), button: "left", buttons: 1, clickCount: 1 });
@@ -328,8 +328,8 @@ try {
     window.__asked=[]; window.__moves=[]; window.__shots=[]; window.__sampling=true;
     const fetchBefore=window.fetch;
     window.fetch=(url,options)=>{
-      if(String(url).includes('/viewer/resize')) {
-        const [width]=String(JSON.parse(options.body).size).split('x');
+      if(JSON.parse(options?.body||'{}').path==='/viewer/resize') {
+        const [width]=String(JSON.parse(options.body).body.size).split('x');
         __asked.push({w:Number(width),t:performance.now()});
       }
       return fetchBefore(url,options);
@@ -364,7 +364,7 @@ try {
   await pause(300);
   await check(`(clearInterval(__watch),__hidden===0)`, "세션 유지로 점프하면 무대를 숨기지 않고 라이브 그림이 그대로 따라온다");
   // 요청이 실패하면 끌던 틀과 숫자가 지금 크기로 돌아온다
-  await evaluate(`window.__realFetch=window.fetch;window.fetch=(u,o)=>String(u).includes('/viewer/resize')?Promise.resolve(new Response('',{status:500})):__realFetch(u,o)`);
+  await evaluate(`window.__realFetch=window.fetch;window.fetch=(u,o)=>JSON.parse(o?.body||'{}').path==='/viewer/resize'?Promise.resolve(new Response('',{status:500})):__realFetch(u,o)`);
   const wNow = await evaluate(`__store.st.focus.size.widthDp`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", wNow)), button: "left", buttons: 1, clickCount: 1 });
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", 700)), button: "left", buttons: 1 }); await pause(100);
@@ -383,7 +383,7 @@ try {
   await until(`document.querySelector('#rlW').value==='466'`);
   await check(`__store.st.focus.size.orientation==='portrait' && document.querySelector('#rlH').value==='678'`, "Duo 펼친 가로(기본)를 접으면 커버 세로");
   {
-    await evaluate(`window.__touches=[];(f=>{window.fetch=(u,o)=>{if(u==='/viewer/touch')__touches.push(JSON.parse(o.body).type);return f(u,o)}})(window.fetch.bind(window))`);
+    await evaluate(`window.__touches=[];(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/touch')__touches.push(JSON.parse(o.body).body.type);return f(u,o)}})(window.fetch.bind(window))`);
     await choose("s26");
     await until(`__store.st.focus.size?.device==='s26' && document.querySelector('#stage').classList.contains('resize-hidden') && !document.querySelector('#resizeScene').classList.contains('await-live')`);
     const at = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height*0.9}})()`);
@@ -486,7 +486,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
+  await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body).body;s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','fold8','ultra','s26'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
   await untilOperable(until, `__store.st.focus.size?.key==='s26' && document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`);
   await check(`document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`, "연타의 마지막 크기 적용");

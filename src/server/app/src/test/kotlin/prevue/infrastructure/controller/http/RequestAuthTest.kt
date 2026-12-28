@@ -74,6 +74,14 @@ class RequestAuthTest {
         assertEquals(1, stops.get())
     }
 
+    @Test fun viewerCanReadRenderedPostureImages() {
+        val path = "/viewer/request"
+        val name = "AdaptivePearlPreview@original-0.png"
+        directory.resolve(name).writeBytes(byteArrayOf(1))
+        val body = """{"method":"GET","path":"/$name?t=123"}"""
+        assertEquals(200, post(path, viewer, challenge(path, viewer), body))
+    }
+
     @Test fun viewerCannotInvokeCliOrReadArbitraryFiles() {
         val path = "/viewer/request"
         for (target in listOf("/shutdown", "/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {

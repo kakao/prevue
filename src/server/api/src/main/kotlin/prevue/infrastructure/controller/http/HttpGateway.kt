@@ -140,4 +140,4 @@ internal fun interface HttpShutdown {
     fun request(restart: Boolean)
 }
 
-private val ARTIFACT = Regex("/[A-Za-z0-9_.-]+[.](png|json)")
+private val ARTIFACT = Regex("""/[\p{L}\p{N}_@. -]+[.](png|json)""")
