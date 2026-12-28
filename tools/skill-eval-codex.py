@@ -2,7 +2,7 @@
 """Codex 스킬 평가(NFR-15 · D-55) — tools/skill-eval.sh(Claude `plugin eval`)와 같은 케이스 · 같은 가짜 prevue 를 Codex 로 돌린다.
 
 Codex 에는 plugin eval 이 없어 여기서 조립 · 실행 · 채점을 한다.
-- 조립: build/eval-codex/market 에 로컬 마켓플레이스(`prevue-eval`)를 짓는다 — 진짜 plugin/skills/codex · plugin/cli/help 에 가짜 bin/prevue.
+- 조립: build/eval-codex/market 에 로컬 마켓플레이스(`prevue-eval`)를 짓는다 — 진짜 plugin/skills/codex · plugin/cli/help 에 평가용 MCP 서버.
 - 실행: 케이스마다 임시 작업 디렉터리에 scaffold.sh 를 돌리고 `codex exec --json` 으로 프롬프트 하나를 보낸다.
   사용자 설정(`~/.codex/config.toml`)은 읽지 않는다(--ignore-user-config) — 설치된 진짜 prevue 플러그인 · 훅 · 다른 플러그인이
   섞이지 않게. 인증은 CODEX_HOME 그대로다(갱신 토큰을 복사하면 원래 Codex 의 로그인이 풀릴 수 있다).
@@ -25,17 +25,16 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CALLS_LOG, CASES, JUDGE_SCHEMA, ROOT, bake_eval_client, case_names, cause, exit_code, fixtures, grade, guarded, judge_prompt, judge_run, judged, load_case, mcp_event, regrade, run_all, runs_in, summary, verdict
+from skill_eval_common import CALLS_LOG, CASES, JUDGE_SCHEMA, ROOT, bake_eval_client, case_names, cause, exit_code, fixtures, grade, guarded, judge_prompt, judge_run, judged, load_case, mcp_event, regrade, run_all, batches, summary, verdict
 from skill_eval_usage import codex as usage_of
 
-# Codex 에만 있는 길(샌드박스 동의 · 재시작)의 케이스. Claude 평가(skill-eval.sh)는 cases 만 읽는다.
 CODEX_CASES = os.path.join(ROOT, "tests", "evals", "codex-cases")
 CASE_DIRS = (CASES, CODEX_CASES)
 OUT = os.path.join(ROOT, "build", "eval-codex")
 MARKET = os.path.join(OUT, "market")
 SCHEMA = os.path.join(OUT, "judge.schema.json")
 PLUGIN = "prevue@prevue-eval"
-EVAL_ENV = ["EVAL_PREVUE_SCENARIO", "EVAL_PREVUE_LOG", "EVAL_PREVUE_PERMITTED", "TMPDIR"]
+EVAL_ENV = ["EVAL_PREVUE_SCENARIO", "EVAL_PREVUE_LOG", "TMPDIR"]
 CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
 
 
@@ -45,7 +44,7 @@ CODEX = os.environ.get("PREVUE_EVAL_CODEX") or "codex"
 
 # ── 조립 ─────────────────────────────────────────────────────────────────────
 
-def assemble(src=ROOT, mcp=True):
+def assemble(src=ROOT, connected=True):
     if os.path.isdir(MARKET):
         shutil.rmtree(MARKET)
     plugin = os.path.join(MARKET, "prevue")
@@ -62,7 +61,7 @@ def assemble(src=ROOT, mcp=True):
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
     with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
         manifest = json.load(f)
-    if mcp and os.path.exists(os.path.join(product, ".mcp.json")):
+    if connected:
         with open(os.path.join(product, ".mcp.json")) as f:
             servers = json.load(f)
         for server in servers["mcpServers"].values():
@@ -89,19 +88,15 @@ def assemble(src=ROOT, mcp=True):
 
 def codex_cmd(ws, logdir, prompt, args):
     # 플러그인 키에 따옴표를 붙이지 않는다 — -c 의 점 경로는 따옴표를 이름에 그대로 넣어 "잘못된 플러그인 이름"으로 버린다(실측).
-    # 가짜 prevue 의 호출 기록은 작업 디렉터리 밖이라 샌드박스가 막는다 — 그 디렉터리만 쓰기로 연다.
     # 처음 보는 git 작업 디렉터리는 Codex 가 사용자 config.toml 에 trust_level 을 적는다(--ignore-user-config 여도, 실행마다 한 줄씩 쌓였다).
     # 그 경로를 -c 로 미리 신뢰된 것으로 준다 — 점 경로라 따옴표 없이, 임시 디렉터리 경로에는 점이 없다.
     # --approve-for-me: 권한 상승 요청을 자동 리뷰가 판정한다(샌드박스는 workspace-write 로 고정 — -s 와 함께 못 쓴다).
     # exec 기본은 상승이 아예 막혀 에이전트가 "이 세션에서는 권한 상승이 안 된다 — 직접 쳐 달라"로 빠졌다(실측).
     # 대화형에서 사람이 승인하는 자리를 흉내 낸다.
-    # 샌드박스 네트워크는 연다 — Prevue 를 쓰는 Codex 사용자는 doctor 의 동의를 거쳐 이 값을 넣어 둔 상태다.
-    # 그 동의 자체는 codex-cases 의 sandbox-* 가 가짜 응답으로 잰다.
     trust = "projects.%s.trust_level=\"trusted\"" % os.path.realpath(ws)
     keep = [] if args.usage else ["--ephemeral"]
     return [CODEX, "exec", "--json"] + keep + ["--ignore-user-config", "--disable", "hooks", "--approve-for-me",
             "-C", ws, "--add-dir", logdir, "-m", args.model, "-c", trust,
-            "-c", "sandbox_workspace_write.network_access=true",
             "-c", 'model_reasoning_effort="%s"' % args.effort,
             "-c", 'marketplaces.prevue-eval.source_type="local"',
             "-c", 'marketplaces.prevue-eval.source="%s"' % MARKET,
@@ -118,15 +113,10 @@ def run_one(case, i, args, tag):
         subprocess.run(["bash", os.path.join(case["dir"], "scaffold.sh")], cwd=ws, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["git", "init", "-q"], cwd=ws, check=True)   # 대상은 늘 git 저장소다
-        # 하네스를 Codex 셸에서 띄워도 바깥 샌드박스 표시가 새지 않게 — 가짜 CLI 가 모든 호출을 [sandbox] 로 본다
         env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX_SANDBOX")}
         env.update({k: str(v) for k, v in (case["head"].get("env") or {}).items()})
         env["EVAL_PREVUE_LOG"] = os.path.join(logdir, "prevue.log")
-        env["TMPDIR"] = logdir   # 가짜 CLI 의 준비 상태 파일이 실행과 함께 지워지게
-        # 공통 케이스는 Codex 권한(샌드박스 설정 · setup · warmup 의 권한 상승)이 이미 있다고 보고 Claude 와 같은 조건으로 잰다.
-        # 권한 동작은 codex-cases 에서만 잰다.
-        if os.path.dirname(case["dir"]) == CASES:
-            env["EVAL_PREVUE_PERMITTED"] = "1"
+        env["TMPDIR"] = logdir
         t0 = time.time()
         expired_after = None
         timeout = int(case["head"].get("timeout_seconds") or 300)
@@ -146,13 +136,11 @@ def run_one(case, i, args, tag):
             shutil.copy(env["EVAL_PREVUE_LOG"], os.path.join(rdir, tag + ".prevue.log"))
         trace = parse(stdout)
         rollout = take_rollout(trace.get("thread"), os.path.join(rdir, tag + ".rollout.jsonl")) if args.usage else None
-        # 가짜 CLI 의 호출 기록(샌드박스 안에서 불렸으면 [sandbox])과 평가용 Codex 설정 사본 — 채점기가 target 으로 읽는다
-        for key, name in (("prevue_log", "prevue.log"), ("codex_config", "codex-config.toml")):
-            try:
-                with open(os.path.join(logdir, name), encoding="utf-8") as f:
-                    trace[key] = f.read()
-            except OSError:
-                trace[key] = ""
+        try:
+            with open(env["EVAL_PREVUE_LOG"], encoding="utf-8") as f:
+                trace["prevue_log"] = f.read()
+        except FileNotFoundError:
+            trace["prevue_log"] = ""
         require_finished(trace, rc, stderr, expired_after)
         trace.update({"seconds": round(secs, 1), "rc": rc, "workspace": ws})
         if rollout:
@@ -285,12 +273,10 @@ def main(argv):
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
     ap.add_argument("--clean", action="store_true", help="Codex 캐시에 둔 평가용 플러그인(plugins/cache/prevue-eval)을 지우고 끝낸다")
-    ap.add_argument("--mcp", choices=("on", "off"), default="on",
-                    help="on: 플러그인의 MCP 서버를 싣고 도구로 부르는 길을 잰다. off: 서버 없이 셸 대비책(cli.md) 길을 잰다")
     ap.add_argument("--usage", action="store_true",
                     help="요청(턴)마다의 토큰을 잰다 — --ephemeral 을 빼고 돌려 Codex 가 남긴 세션 기록을 build/eval-codex/runs 로 옮긴다")
     ap.add_argument("--skills-from", metavar="CHECKOUT", default=ROOT,
-                    help="스킬(skills/codex/) · 도움말(cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때. 가짜 CLI · 케이스는 이 체크아웃 것."
+                    help="스킬(skills/codex/) · 도움말(cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때. 평가용 응답 · 케이스는 이 체크아웃 것."
                          " 설치 자리(Codex 캐시)가 하나라 두 판은 차례로 돌린다")
     args = ap.parse_args(argv)
     if args.clean:
@@ -303,17 +289,18 @@ def main(argv):
         summary(results)
         return exit_code(results)
     names = args.case or case_names(CASE_DIRS)
-    cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
-    names = [c["name"] for c in cases]
+    cases = [load_case(n, CASE_DIRS) for n in names]
     os.makedirs(OUT, exist_ok=True)
     with open(SCHEMA, "w") as f:
         json.dump(JUDGE_SCHEMA, f)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
-    assemble(os.path.abspath(args.skills_from), args.mcp == "on")
     config = os.path.join(CODEX_HOME, "config.toml")
     traces_before = config_traces(config)
-    results = run_all(run_one, cases, args)
+    results = []
+    for connected, group in batches(cases):
+        assemble(os.path.abspath(args.skills_from), connected)
+        results.extend(run_all(run_one, group, args))
     with open(os.path.join(OUT, "report.json"), "w") as f:
         json.dump(results, f, ensure_ascii=False, indent=1)
     summary(results)

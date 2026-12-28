@@ -22,8 +22,8 @@ The response has the same shape as `doctor` for that file. `missing` lists every
 - **If declined, stop.** Don't go around it (another tool · the shell · bypassing permissions); only say "ask again when you need it"
 - **If the user told you in this conversation to read the build settings or prepare the preview, that is the consent** — call `nextCall` without asking. But if `missing` has `toolchain`, ask. "Show it" · "let me see" is not an instruction to prepare
 - If the person asks to know more, answer then from the section of that command's `help` for when the person asks more (headed `If the person asks more`). Don't bring it up first
-- If a response has `lastRun`, the last background preparation failed or left a choice: show its `error` **as is, not paraphrased** with its `log` path (diagnostic material), then put the response's `ask` by the rules above
+- If a response has `lastRun`, the last background preparation failed or left a choice: quote its `error` verbatim except for redacting secrets, include the `log` path, then put the response's `ask` by the rules above
 - **If there is a `tell`, pass it on and stop.** Don't call `start`
 - **If `missing` is only `["dump"]`, `nextCall` is `warmup` and there is no `ask`, call it without asking** — only the resources changed and the build settings are already read. Say in one clause that you are reloading the resources, then go on as when approved
-- If `missing` is **only `["server"]`**, call `nextCall` as is — `show` starts the preview server itself. The browser opens, so don't say "go to this address". If the module isn't in the running preview server's app, another one starts — tell the person the new viewer address
+- If `missing` is **only `["server"]`**, call `nextCall` as is — `show` starts the preview server itself. Check `opened` before reporting that the browser opened. If the module isn't in the running preview server's app, another one starts — tell the person the new viewer address
 - If there is only an `error` and no `missing`, the repository or module wasn't found. Tell the person as it is
