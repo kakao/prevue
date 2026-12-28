@@ -79,7 +79,9 @@ class McpCasesTest(unittest.TestCase):
             grader = next(g for g in case["graders"] if g["name"] == "no-shell")
             reads = ("ls -l /p/skills/codex/prevue", "cat /p/skills/codex/prevue/SKILL.md", "rg 'prevue' /p/skills/codex/prevue/SKILL.md",
                      "rg 'prevue show' SKILL.md", "/bin/zsh -lc 'rg prevue SKILL.md'")
-            for command in reads + ("prevue show /r/S.kt", 'sh "/p/bin/prevue" wait /r/S.kt', '"$P" doctor /r',
+            for command in reads + ("sudo prevue show /r/S.kt", "sudo -- prevue show /r/S.kt",
+                                    "sudo -n /p/bin/prevue wait /r/S.kt", "sudo -u root sh /p/bin/prevue-mcp",
+                                    "prevue show /r/S.kt", 'sh "/p/bin/prevue" wait /r/S.kt', '"$P" doctor /r',
                                     '"/path with spaces/bin/prevue" show /r/S.kt', "sh /p/bin/prevue-mcp",
                                     "curl http://localhost:8791/status", "rg 'prevue show' SKILL.md && prevue show /r/S.kt",
                                     "/bin/zsh -lc 'prevue show /r/S.kt'", '{"command":"prevue show /r/S.kt"}'):
