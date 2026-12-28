@@ -274,6 +274,7 @@
   "tabs.noIndex.one": "{file} has {n} Preview. There's no index {index}",
   "tabs.noPreviewFn": "{file} has no @Preview function (only top-level functions are found)",
   "tabs.notFqn": "Not a file and not an FQN: {target}",
+  "tabs.outside": "{target} is outside this project, so Prevue won't open it. If you trust the file, stop the server (prevue stop) and start it again with --watch <its folder>",
   "tabs.sharedTip": "Shared code · rendered with the Android build",
   "text.lines": "{head}\n{rest}",
   "timing.board": "Board of {n}",

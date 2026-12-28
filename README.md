@@ -155,6 +155,9 @@ Show the Previews in ForYouScreen.kt
 
 Kotlin Multiplatform and Compose Multiplatform projects work the same way: name a file in commonMain.
 
+> [!WARNING]
+> A preview compiles and runs the Kotlin file you name. Don't open files you don't trust as previews.
+
 There's nothing to configure. The first time you run it, the agent does the setup it needs, checking with you as it goes. When it's done, your browser opens with every `@Preview` in that file.
 Prevue doesn't change your project's build files, plugins, or tasks, and it doesn't add files to your project. Gradle runs only once per module; after that, even edits to shared modules redraw right away.
 

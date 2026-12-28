@@ -71,6 +71,7 @@ internal class HttpGateway(
     private suspend fun route(ex: HttpExchange) {
         val path = ex.requestURI.path
         val method = ex.requestMethod
+        RequestGuard.refusal(ex, boundPort)?.let { ex.json(it.status, mapOf("ok" to false, "error" to it.error)); return }
         if (path == "/server") { ex.sendResponseHeaders(200, -1); ex.close(); return }
         activity.value = monotonic.nowNs()
         if (path == "/shutdown" && method == "POST") {

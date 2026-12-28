@@ -148,7 +148,7 @@ class StaleCallers(
 
     fun text(f: SourceId): String? = sources.read(f)
 
-    fun sourceId(path: String): SourceId = sources.identify(path)
+    fun projectSource(path: String): SourceId = sources.requireInProject(sources.identify(path))
 
     fun sourcesOf(ids: List<SourceId>) = ids.map(sources::source)
 

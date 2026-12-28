@@ -15,7 +15,9 @@ import org.junit.jupiter.api.Test
 import kotlin.coroutines.EmptyCoroutineContext
 import java.net.InetAddress
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +92,7 @@ class ServerTest {
         val port = gateway.boundPort
         try {
             fun raw(target: String) = Socket("127.0.0.1", port).use { s ->
-                s.getOutputStream().write("GET $target HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n".toByteArray())
+                s.getOutputStream().write("GET $target HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nConnection: close\r\n\r\n".toByteArray())
                 String(s.getInputStream().readBytes())
             }
             assertTrue(raw("/js/app.js").let { it.startsWith("HTTP/1.1 200") && it.endsWith("app") })
@@ -101,6 +103,65 @@ class ServerTest {
                 assertTrue(res.startsWith("HTTP/1.1 404"), "$t -> ${res.lineSequence().first()}")
                 assertFalse(res.contains("SECRET"), t)
             }
+        } finally { runBlocking { gateway.stop() } }
+    }
+
+    @Test fun `다른 주소 · 출처 · 사이트의 요청과 JSON이 아닌 POST는 입구에 닿기 전에 거절한다`() {
+        val viewer = File(fx.root, "viewer-static").apply { mkdirs() }
+        File(viewer, "index.html").writeText("index")
+        val reached = CopyOnWriteArrayList<String>()
+        val shutdowns = AtomicInteger()
+        val nowNs = AtomicLong(1)
+        val probe = HttpEndpoint { ex, path, method ->
+            if (path != "/probe") return@HttpEndpoint false
+            reached += method
+            ex.json(200, mapOf("ok" to true))
+            true
+        }
+        val gateway = HttpGateway(nowNs::get, HttpSeat(0, null, viewer, viewer), listOf(probe), EmptyCoroutineContext, realDispatchers) { shutdowns.incrementAndGet() }
+        gateway.start()
+        val port = gateway.boundPort
+        val own = "127.0.0.1:$port"
+        val json = "Content-Type: application/json"
+        try {
+            fun send(method: String, path: String, host: String?, vararg headers: String): Int = Socket("127.0.0.1", port).use { socket ->
+                val lines = listOf("$method $path HTTP/1.1") + listOfNotNull(host?.let { "Host: $it" }) + headers + listOf("Connection: close", "Content-Length: 0")
+                socket.getOutputStream().write((lines.joinToString("\r\n") + "\r\n\r\n").toByteArray())
+                String(socket.getInputStream().readBytes()).substringAfter(' ').take(3).toInt()
+            }
+            nowNs.set(100)
+            for (host in listOf("evil.example:$port", "127.0.0.1", "localhost", "127.0.0.1:${port - 1}", "127.0.0.1.evil.example:$port")) {
+                for (path in listOf("/server", "/", "/probe")) assertEquals(403, send("GET", path, host), "$host $path")
+                assertEquals(403, send("POST", "/shutdown", host, json), host)
+            }
+            assertEquals(400, send("POST", "/shutdown", null, json))
+            for (origin in listOf("https://evil.example", "null", "http://127.0.0.1:${port - 1}", "https://$own", "http://localhost:$port")) {
+                assertEquals(403, send("POST", "/shutdown", own, json, "Origin: $origin"), origin)
+                assertEquals(403, send("OPTIONS", "/probe", own, "Origin: $origin"), origin)
+            }
+            for (site in listOf("cross-site", "same-site")) {
+                for (dest in listOf("image", "empty", "iframe")) {
+                    val mode = if (dest == "iframe") "navigate" else "no-cors"
+                    for (path in listOf("/", "/probe")) assertEquals(403, send("GET", path, own, "Sec-Fetch-Site: $site", "Sec-Fetch-Mode: $mode", "Sec-Fetch-Dest: $dest"), "$site $dest $path")
+                }
+                assertEquals(403, send("GET", "/probe", own, "Sec-Fetch-Site: $site", "Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: document"))
+            }
+            for (type in listOf(emptyArray(), arrayOf("Content-Type: text/plain"), arrayOf("Content-Type: application/x-www-form-urlencoded"), arrayOf("Content-Type: application/jsonp"))) {
+                for (path in listOf("/probe", "/shutdown")) assertEquals(415, send("POST", path, own, *type), "$path ${type.toList()}")
+            }
+            assertEquals(emptyList<String>(), reached)
+            assertEquals(0, shutdowns.get())
+            assertEquals(1, gateway.lastActivityNs)
+
+            for (site in listOf("cross-site", "same-site", "same-origin", "none"))
+                assertEquals(200, send("GET", "/", own, "Sec-Fetch-Site: $site", "Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: document"), site)
+            for (host in listOf(own, "localhost:$port", "LOCALHOST:$port")) {
+                assertEquals(200, send("GET", "/probe", host))
+                assertEquals(200, send("POST", "/probe", host, "content-type: Application/JSON; charset=utf-8", "Origin: http://${host.lowercase()}", "Sec-Fetch-Site: same-origin"))
+            }
+            assertEquals(200, send("GET", "/probe", "127.0.0.1:0$port"))
+            assertEquals(200, send("POST", "/shutdown", own, json))
+            assertEquals(1, shutdowns.get())
         } finally { runBlocking { gateway.stop() } }
     }
 

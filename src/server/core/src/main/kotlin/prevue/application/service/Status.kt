@@ -88,7 +88,7 @@ class Status @Inject internal constructor(
 
     fun lastRenderNs(): Long = ws.now.lastRenderNs
 
-    fun source(path: String): SourceFile = sourceFiles.source(sourceFiles.identify(path))
+    fun projectSource(path: String): SourceId = sourceFiles.requireInProject(sourceFiles.identify(path))
 
     fun findSource(path: String): SourceFile? = sourceFiles.find(path)?.let(sourceFiles::source)
 

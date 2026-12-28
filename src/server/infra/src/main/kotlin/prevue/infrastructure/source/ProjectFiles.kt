@@ -28,7 +28,7 @@ import prevue.application.lang.PrevueDispatchers
 
 internal class ProjectFiles(
     private val repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
-    watchRoots: List<WatchRoot>,
+    watchRoots: List<WatchRoot>, addedDirs: List<File> = emptyList(),
 ) : SourceFileRepository {
     private sealed interface State {
         class Building(val pending: List<List<Change>>) : State
@@ -42,6 +42,8 @@ internal class ProjectFiles(
     private val canonicalRoot = repoRoot.canonicalPath + "/"
     private val watchedDirs = watchRoots.map { File(it.location) }
     private val sourceRoots: List<String> = graph.roots.map { it.location }
+    private val projectDirs = (listOf(repoRoot) + graph.roots.map { File(it.location) } + graph.resRoots.map { File(it.location) } + addedDirs)
+        .map { it.canonicalFile } + watchedDirs
 
     private suspend fun build() {
         runCatchingCancellable { withContext(dispatchers.io) { walk() } }
@@ -90,6 +92,8 @@ internal class ProjectFiles(
             watched = watched,
         )
     }
+
+    override fun inProject(id: SourceId): Boolean = File(id.location).canonicalFile.let { file -> projectDirs.any(file::isUnder) }
 
     override fun read(id: SourceId): String? = read(File(id.location))
 

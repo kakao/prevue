@@ -1,8 +1,11 @@
 package prevue.infrastructure.controller.cli
 
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -97,6 +100,35 @@ class CliEndpointTest {
         }
     }
 
+    @Test fun `프로젝트 밖 파일은 읽지도 컴파일하지도 그리지도 않고 이유를 답한다`() {
+        val outside = Files.createTempDirectory("prevue-outside").toFile().canonicalFile
+        try {
+            val file = File(outside, "Evil.kt").apply { writeText("package evil\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun Evil() {}\n") }
+            val link = Files.createSymbolicLink(File(fx.srcRoot, "demo/Linked.kt").toPath(), file.toPath()).toFile()
+            val values = File(outside, "res/values/strings.xml").apply { parentFile.mkdirs(); writeText("<resources/>") }
+            val compiled = fx.compiler.compiled.size
+            val shown = fx.renderer.shown.size
+            val tabs = uc.workspace.now.tabs.map { it.key }
+            for (path in listOf(file.path, link.path, "${fx.root.path}/../${outside.name}/Evil.kt")) {
+                val answers = listOf(
+                    request("POST", "/show", mapOf("target" to path)),
+                    request("POST", "/reload", mapOf("files" to listOf(fx.file.path, path))),
+                    request("POST", "/previews", mapOf("file" to path)),
+                    request("GET", "/gallery/card?file=" + URLEncoder.encode(path, UTF_8), null),
+                )
+                for ((code, body) in answers) {
+                    assertEquals(400, code, path)
+                    val error = (body as Map<*, *>)["error"].toString()
+                    assertTrue(file.path in error && "--watch" in error, error)
+                }
+            }
+            assertEquals(400, request("POST", "/reload", mapOf("files" to listOf(values.path))).first)
+            assertEquals(compiled, fx.compiler.compiled.size)
+            assertEquals(shown, fx.renderer.shown.size)
+            assertEquals(tabs, uc.workspace.now.tabs.map { it.key })
+        } finally { File(fx.srcRoot, "demo/Linked.kt").delete(); outside.deleteRecursively() }
+    }
+
     @Test fun `scroll 이 빗나가면 422, 후보가 여럿이면 409`() {
         fun n(line: Int, top: Int) = ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
         fx.renderer.liveTree = LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300)))
@@ -111,6 +143,7 @@ class CliEndpointTest {
     private fun request(method: String, path: String, body: Map<String, Any?>?): Pair<Int, Any?> {
         val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         c.requestMethod = method
+        c.setRequestProperty("Content-Type", "application/json")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
         val code = c.responseCode
         val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()

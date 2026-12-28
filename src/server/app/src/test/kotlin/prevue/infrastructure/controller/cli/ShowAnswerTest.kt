@@ -22,6 +22,7 @@ class ShowAnswerTest {
     private fun post(port: Int, path: String, body: Map<String, Any?>): Map<*, *> {
         val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
+        connection.setRequestProperty("Content-Type", "application/json")
         connection.doOutput = true
         connection.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) }
         val text = (if (connection.responseCode < 400) connection.inputStream else connection.errorStream).use { it.readBytes().toString(UTF_8) }

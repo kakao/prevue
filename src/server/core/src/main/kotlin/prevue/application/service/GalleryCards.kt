@@ -36,7 +36,7 @@ class GalleryCards(
     fun image(id: String): RenderArtifact? = gallery.image(id)
 
     suspend fun draw(path: String): Card? {
-        val file = sources.identify(path)
+        val file = sources.requireInProject(sources.identify(path))
         if (sources.modifiedAt(file) == null) return null
         val found = previews.inFile(file)
         val specs = PreviewExpansion.expand(found, engine.instances(found)::getValue).ifEmpty { return null }

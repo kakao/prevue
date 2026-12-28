@@ -347,6 +347,7 @@ class BrowserEndpointTest {
     private fun request(method: String, path: String, body: Map<String, Any?>?, at: Int = port): Pair<Int, Any?> {
         val c = open(path, at)
         c.requestMethod = method
+        c.setRequestProperty("Content-Type", "application/json")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
         val code = c.responseCode
         val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
