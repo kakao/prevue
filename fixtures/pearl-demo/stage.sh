@@ -45,5 +45,4 @@ git -c user.name=Pearl -c user.email=pearl@example.com -c commit.gpgsign=false c
 
 HOME_KT=app/src/main/kotlin/com/example/pearl/ui/home/HomeScreen.kt
 warm=$(demo 'import os, sys; from dev_client import execute, emit; sys.exit(emit(execute("warmup", {"file": os.path.abspath(sys.argv[1]), "noOpen": True})))' "$HOME_KT") || { echo "$warm" >&2; exit 1; }
-# 에이전트의 MCP start 가 여는 뷰어를 cmux 브라우저 판(시안을 띄운 그 판)으로 보낸다 — shim/open
 echo "에이전트  cd $DEST && PATH=$HERE/shim:\$PATH PEARL_VIEWER_SURFACE=${VIEWER_SURFACE:-<cmux 브라우저 판>} claude --plugin-dir $PLUGIN --settings '{\"enabledPlugins\":{\"prevue@prevue\":false}}'"

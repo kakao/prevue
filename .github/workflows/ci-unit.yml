@@ -29,7 +29,6 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      # The launcher runs on macOS's default python3 (3.9).
       - name: Set python3 to 3.9
         uses: actions/setup-python@v5
         with:

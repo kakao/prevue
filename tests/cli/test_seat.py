@@ -86,7 +86,7 @@ class ServerSeat(Case):
         self.home = os.path.join(self.tmp.name, "home")
         own = P.repo_key(os.path.abspath(self.r.root))
         key = own if self.ours else "elsewhere"
-        self.port = PORT_BASE + int(hashlib.sha256(own.encode()).hexdigest()[:8], 16) % PORT_SPAN   # 실행기 port_of
+        self.port = PORT_BASE + int(hashlib.sha256(own.encode()).hexdigest()[:8], 16) % PORT_SPAN
         self.handler.status = {"overlay": f"{self.home}/.prevue/projects/{key}/server/{self.port}/overlay/app",
                                "root": str(ROOT) if self.ours else "/elsewhere", "version": P.checkout_version(str(ROOT)), "module": ":app", "modules": [":app"], "variant": "debug"}
         try:

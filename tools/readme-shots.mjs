@@ -481,7 +481,6 @@ async function loopPair(c, name, before, after, titles) {
   console.log(`${name}.png  ${W * SCALE}×${H * SCALE}`);
 }
 
-// ── 저장 장면(worktrees · match) — 사본에 실제로 저장하고 MCP wait 결과를 창 아래 터미널 띠에 찍는다 ──
 
 /** 고칠 자리가 사본에 그대로 있을 때만 바꾼다 — 픽스처가 바뀌어 맞는 자리가 없으면 그 자리에서 멈춘다. */
 function edit(scene, text, from, to) {
@@ -809,7 +808,6 @@ const SCENES = {
       return [show("ia", ${JSON.stringify(atA(t))}), show("ib", ${JSON.stringify(atB(t))})];`);
   },
   // 시안 맞추기 — 에이전트가 시안(mockup.png)을 보고 저장할 때마다 Preview 가 바뀌어(여백 → 색 → 글자 크기) 세 번 만에 시안과 같아진다.
-  // 시안은 손대지 않은 사본의 PearlListPreview 그림이다. 녹화 전에 세 값을 틀어 두고, 한 값씩 되돌려 저장하며 MCP wait 를 돌린다.
   // 일치 줄은 마지막 그림이 시안과 픽셀까지 같을 때만 찍는다 — 다르면 멈춘다(Prevue 에 비교 명령은 없다. 비교는 에이전트의 일이라 에이전트의 말로 찍는다).
   // 가운데 창은 그 파일의 보드다 — 단일 뷰는 카드가 인터랙티브가 돼 wait 가 다른 카드를 기다리지 않는다. 사람 손(포인터)은 나오지 않는다. --mw · --mh(가운데 창)
   async match(c) {

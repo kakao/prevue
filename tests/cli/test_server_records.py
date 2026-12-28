@@ -21,7 +21,7 @@ import time
 import unittest
 from unittest import mock
 
-from cli_source import sdk_argv, SRC, copy_client
+from cli_source import sdk_argv, SRC, copy_checkout, copy_client
 from launcher.call import Call
 from launcher.lifecycle import Launcher
 from launcher import server_records as R  # noqa: E402
@@ -426,14 +426,22 @@ class Cli(unittest.TestCase):
         return port, fake
 
     def test_워크트리_정리는_같은_홈의_다른_서버를_남긴다(self):
-        _, mine = self.broken_server(root=str(SRC.parent / "plugin"))
-        _, other = self.broken_server(root=str(SRC.parent / "other/plugin"))
+        root = Path(self.home).resolve() / "checkout"
+        copy_checkout(root)
+        (root / "tools").mkdir()
+        for name in ("dev_client.py", "stop-worktree.py"):
+            shutil.copy2(SRC.parent / "tools" / name, root / "tools")
+        copy_client(root / "build/plugin")
+        _, mine = self.broken_server(root=str(root / "plugin"))
+        _, demo = self.broken_server(root=str(root / "build/plugin"))
+        _, other = self.broken_server(root=str(root.parent / "other/plugin"))
         for expected in (1, 0):
-            result = subprocess.run([sys.executable, str(SRC.parent / "tools/stop-worktree.py")],
+            result = subprocess.run([sys.executable, str(root / "tools/stop-worktree.py")],
                                     cwd=self.home, env=prevue_env(self.home, HOME=self.home),
                                     capture_output=True, text=True, timeout=30, check=True)
-            self.assertEqual(json.loads(result.stdout)["stopped"], expected)
+            self.assertEqual([json.loads(line)["stopped"] for line in result.stdout.splitlines()], [expected, expected])
             self.assertIsNotNone(mine.poll())
+            self.assertIsNotNone(demo.poll())
             self.assertIsNone(other.poll())
 
     def test_종료_요청을_처리하지_못하는_서버도_내리고_센다(self):
