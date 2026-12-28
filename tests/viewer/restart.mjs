@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { prevue } from '../../tools/prevue-mcp.mjs';
 import { fileURLToPath } from 'node:url';
 import { requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome, pause } from './browser.mjs';
 
-const [viewer, file, variant, resourcesFrom] = process.argv.slice(2);
-assert(viewer && file, 'node tests/viewer/restart.mjs <URL> <absolute file> [variant] [resourcesFrom]');
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { variant: { type: 'string' }, 'resources-from': { type: 'string' } },
+});
+assert.equal(positionals.length, 2, 'node tests/viewer/restart.mjs <URL> <file> [--variant debug] [--resources-from :app]');
+const [viewer, path] = positionals;
+const file = resolve(path);
+const { variant, 'resources-from': resourcesFrom } = values;
 await requireServer(viewer);
 await toBoard(viewer);
 function warmup() {

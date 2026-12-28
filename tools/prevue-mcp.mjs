@@ -34,3 +34,28 @@ export async function prevue(name, args) {
     lines.close();
   }
 }
+
+export async function previewCards(name, args) {
+  if (!['show', 'wait', 'board'].includes(name)) throw new Error(name);
+  const started = Date.now();
+  const code = [
+    'import json, sys',
+    'from dev_client import checkout',
+    'answer = checkout(sys.argv[1], json.load(sys.stdin))',
+    'print(json.dumps(answer._asdict(), ensure_ascii=False))',
+  ].join('\n');
+  const child = spawn('python3', ['-c', code, name], { cwd: import.meta.dirname, timeout: 360_000, stdio: ['pipe', 'pipe', 'inherit'] });
+  const out = await new Promise((resolve, reject) => {
+    let data = '';
+    child.on('error', reject);
+    child.stdin.on('error', reject);
+    child.stdout.setEncoding('utf8').on('data', chunk => { data += chunk; });
+    child.on('close', (status, signal) => {
+      if (status === 0) resolve(data);
+      else reject(new Error(name + ' SDK failed: ' + (signal ?? status)));
+    });
+    child.stdin.end(JSON.stringify(args));
+  });
+  const answer = JSON.parse(out);
+  return { json: answer.data, code: answer.code, text: answer.text || answer.log || out, ms: Date.now() - started };
+}

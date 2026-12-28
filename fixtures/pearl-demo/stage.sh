@@ -8,7 +8,8 @@ DEST=${1:-$HOME/Desktop/pearl}
 REPO=$(cd "$HERE/../.." && pwd)
 PLUGIN="$REPO/build/plugin"
 [ -x "$PLUGIN/bin/prevue-mcp" ] || { echo "먼저 python3 tools/setup-offline.py 로 개발판을 굽는다" >&2; exit 2; }
-cp -R "$REPO/plugin/.claude-plugin" "$REPO/plugin/devices" "$PLUGIN/"
+unset PREVUE_PORT
+cp -R "$REPO/plugin/VERSION" "$REPO/plugin/.claude-plugin" "$REPO/plugin/devices" "$PLUGIN/"
 demo() {
   PYTHONPATH="$REPO/tools:$PLUGIN/cli" python3 -c "$@"
 }
@@ -25,7 +26,18 @@ if [ -e "$DEST" ]; then
   # 이 스크립트가 깐 폴더만 지운다
   [ -f "$DEST/.git/pearl-demo" ] || { echo "$DEST 가 이미 있고 이 스크립트가 만든 폴더가 아니다" >&2; exit 2; }
   if [ -x "$DEST/gradlew" ]; then
-    (cd "$DEST" && demo 'import os, sys; from dev_client import execute, emit; sys.exit(emit(execute("stop", {"project": os.getcwd()})))')
+    (cd "$DEST" && demo '
+import os, sys
+from clients.sdk import commands
+from dev_client import emit, execute
+from launcher.lifecycle import Launcher
+from launcher.seats import repo_key
+
+project = os.getcwd()
+launcher = Launcher(commands.call_of(project, os.environ))
+if launcher.seats.repo_servers(repo_key(project), any_version=True):
+    sys.exit(emit(execute("stop", {"project": project})))
+')
   fi
   rm -rf "$DEST"
 fi

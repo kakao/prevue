@@ -132,7 +132,13 @@ class Bench:
     def request(self, name, timeout=120, **arguments):
         t = time.monotonic()
         p = subprocess.run(sdk_argv(name, arguments, port=self.port), capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout, ms_since(t)
+        return p.returncode, p.stdout or p.stderr, ms_since(t)
+
+    def checked(self, name, **arguments):
+        code, out, elapsed = self.request(name, timeout=60, **arguments)
+        if code:
+            sys.exit("%s 실패(%d): %s" % (name, code, out[-600:]))
+        return elapsed
 
     def get(self, path):
         with _http.open(self.base + path, timeout=5) as r:
@@ -241,21 +247,18 @@ class Bench:
     def switch(self):
         other, ms = self.a.other, []
         for _ in range(self.a.switches):
-            rc, out, t = self.request("show", target=other, timeout=60)
-            if rc != 0:
-                sys.exit("전환 실패(%d): %s" % (rc, out[-600:]))
-            ms.append(t)
-            self.request("show", target=self.file, timeout=60)
+            ms.append(self.checked("show", target=other))
+            self.checked("show", target=self.file)
         self.raw["switch"] = ms
         self.row("NFR-12", statistics.median(ms), "%s → %s · SDK 프로세스 벽시계 %s" % (os.path.basename(self.file), os.path.basename(other), ms))
 
     def memory(self):
         rss, heap = [], []
         for i in range(self.a.rounds):
-            self.request("show", target=self.a.other, timeout=60)
-            self.request("show", target=self.file, timeout=60)
-            self.save(1000 + i)
-            self.request("wait", files=[self.file], timeout=60)
+            self.checked("show", target=self.a.other)
+            self.checked("show", target=self.file)
+            saved = self.save(1000 + i)
+            self.checked("wait", files=[saved])
             m = self.get("/status")["memory"]
             rss.append(m["rssMb"])
             heap.append(m["heapUsedMb"])
@@ -357,7 +360,7 @@ class Bench:
         stale_first, stale_board, fresh = [], [], []
         for i in range(self.a.switches):
             self.save(2000 + i)                                  # 컴포넌트 탭을 보는 중에 화면 파일을 저장 — 화면 탭이 낡는다
-            self.request("wait", files=[self.file], timeout=60)
+            self.checked("wait", files=[self.file])
             first, whole, _ = self.show_timed(self.file)
             stale_first.append(first)
             stale_board.append(whole)
@@ -779,9 +782,9 @@ def run(b, steps):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--repo", default=NIA)
-    ap.add_argument("--file", default=NIA + "/feature/foryou/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreen.kt")
-    ap.add_argument("--other", default=NIA + "/core/ui/src/main/kotlin/com/google/samples/apps/nowinandroid/core/ui/NewsResourceCard.kt")
+    ap.add_argument("--repo", type=os.path.abspath, default=NIA)
+    ap.add_argument("--file", type=os.path.abspath, default=NIA + "/feature/foryou/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreen.kt")
+    ap.add_argument("--other", type=os.path.abspath, default=NIA + "/core/ui/src/main/kotlin/com/google/samples/apps/nowinandroid/core/ui/NewsResourceCard.kt")
     ap.add_argument("--dump", default="feature_foryou_impl-demoDebug.json", help="~/.prevue/projects/<키>/ 아래 이름")
     ap.add_argument("--resources-from", default="app-demoDebug.json")
     ap.add_argument("--port", type=int, default=0)
@@ -794,7 +797,7 @@ def main():
     ap.add_argument("--tab-rounds", type=int, default=5)
     ap.add_argument("--literal-at", default="", help="저장마다 이 조각의 첫 정수만 바꾼다(D-67 리터럴 빠른 경로). 비우면 끝 주석 한 줄")
     ap.add_argument("--resource-at", default="", help="저장마다 --values 파일의 이 조각 뒤에 번호를 붙인다(D-68 리소스 값 핫리로드). 끝에 되돌린다")
-    ap.add_argument("--values", default=NIA + "/feature/foryou/api/src/main/res/values/strings.xml")
+    ap.add_argument("--values", type=os.path.abspath, default=NIA + "/feature/foryou/api/src/main/res/values/strings.xml")
     ap.add_argument("--stream-seeds", default="1,2", help="NFR-6 스트림 — 쉼표로, 시드마다 --stream-ops 번 조작한다(한 서버에 잇달아)")
     ap.add_argument("--stream-ops", type=int, default=300)
     ap.add_argument("--stream-every", type=int, default=10, help="footprint 를 재는 간격(초)")

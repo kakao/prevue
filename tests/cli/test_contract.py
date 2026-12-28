@@ -177,7 +177,7 @@ class Callers(unittest.TestCase):
                 keys = args[1].keys
                 readable = all(isinstance(key, ast.Constant) for key in keys)
                 yield "body", node.lineno, self.body(args[0].value, [key.value for key in keys] if readable else None)
-            elif name in ("request", "prevue", "checkout") and args and isinstance(args[0], ast.Constant):
+            elif name in ("request", "checked", "prevue", "checkout") and args and isinstance(args[0], ast.Constant):
                 if name == "checkout" and len(args) == 2 and isinstance(args[1], ast.Dict):
                     keys = [key.value for key in args[1].keys if isinstance(key, ast.Constant)]
                 elif len(args) == 1 and all(item.arg for item in node.keywords):
@@ -215,7 +215,7 @@ class Callers(unittest.TestCase):
         return next(group for group in quoted.groups() if group is not None) if quoted else self.VALUE
 
     def javascript(self, text):
-        for call in re.finditer(r"\b(post|prevue)\(", text):
+        for call in re.finditer(r"\b(post|prevue|previewCards)\(", text):
             line, args = text.count("\n", 0, call.start()) + 1, self.elements(text, call.end(), ")")
             if len(args) != 2 or not args[1].startswith("{") or not args[1].endswith("}"):
                 continue

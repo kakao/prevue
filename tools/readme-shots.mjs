@@ -6,7 +6,7 @@ import { constants, tmpdir } from "node:os";
 import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openChrome } from "../tests/viewer/browser.mjs";
-import { prevue } from "./prevue-mcp.mjs";
+import { prevue, previewCards } from "./prevue-mcp.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "assets");
@@ -65,7 +65,7 @@ async function viewer(repo, files) {
   await post(st.viewer, "/viewer/exit");                 // 앞 장면이 남긴 작업 공간
   for (const t of st.tabs || []) if (!abs.includes(t.file)) await prevue("close", { target: t.file || t.fqn, project: repo });
   for (const f of abs) {
-    const r = await prevue("show", { target: f });
+    const r = await previewCards("show", { target: f });
     if (r.code === 1 && r.json?.cards) {   // 실패한 카드가 있어도 탭은 열렸다 — 보드를 찍는 장면이면 파일을 바꾼다
       const bad = r.json.cards.filter(x => !x.ok).map(x => `${x.index} ${x.name}(${x.failure})`);
       console.warn(`  ${f.split("/").pop()}: 실패한 카드 ${bad.join(", ")}`);
@@ -75,7 +75,7 @@ async function viewer(repo, files) {
 }
 
 function waitForFiles(...files) {
-  return prevue("wait", { files });
+  return previewCards("wait", { files });
 }
 
 const post = (base, path, body = {}) =>
@@ -389,7 +389,7 @@ function gifSink() {
  */
 async function interactiveGif(c, name, repo, file, fn, act) {
   const url = await viewer(repo, [file]);
-  const card = ((await prevue("board", { project: repo })).json?.cards || []).find(x => x.name === fn);
+  const card = ((await previewCards("board", { project: repo })).json?.cards || []).find(x => x.name === fn);
   if (!card) throw new Error(`${file}: ${fn} 카드가 없다`);
   const w = +(opt.iw || 480), h = +(opt.ih || 860);
   await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
@@ -409,7 +409,7 @@ async function interactiveGif(c, name, repo, file, fn, act) {
  */
 async function devicesGif(c, name, repo, file, fn, act, setup) {
   const url = await viewer(repo, [file]);
-  const card = ((await prevue("board", { project: repo })).json?.cards || []).find(x => x.name === fn);
+  const card = ((await previewCards("board", { project: repo })).json?.cards || []).find(x => x.name === fn);
   if (!card) throw new Error(`${file}: ${fn} 카드가 없다`);
   const w = +(opt.dw || 930), h = +(opt.dh || 860);
   await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
@@ -489,7 +489,7 @@ function edit(scene, text, from, to) {
 }
 
 function waited(scene, r) {
-  if (r.code !== 0 || !r.json?.cards) throw new Error(`${scene}: MCP wait 종료 ${r.code} — ${r.text.slice(0, 400)}`);
+  if (r.code !== 0 || !r.json?.cards) throw new Error(`${scene}: SDK wait 종료 ${r.code} — ${r.text.slice(0, 400)}`);
   return `✓ ${r.json.cards.length} previews redrawn · ${(r.ms / 1000).toFixed(1)} s`;
 }
 
@@ -630,7 +630,7 @@ const SCENES = {
   // 뷰어만 담는다(탭 줄 · 주소창 없음). 결과는 assets/<--out, kmp-party>.webp(img2webp). --kw · --kh(창) · --party(초) · --q(품질)
   async party(c) {
     const url = await viewer(opt.kotlinconf, [KC.talk, KC.party]);
-    const card = ((await prevue("board", { project: opt.kotlinconf })).json?.cards || []).find(x => x.name === "PartyAnimationPreview" && x.params?.name === "Dark");
+    const card = ((await previewCards("board", { project: opt.kotlinconf })).json?.cards || []).find(x => x.name === "PartyAnimationPreview" && x.params?.name === "Dark");
     if (!card) throw new Error("PartyAnimation 의 Dark 카드가 없다");
     const w = +(opt.kw || 760), h = +(opt.kh || 620), party = +(opt.party || 3);
     await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
@@ -677,7 +677,7 @@ const SCENES = {
   async pointing(c) {
     const repo = opt["pearl-a"];
     const url = await viewer(repo, [PEARL.showcase]);
-    const card = ((await prevue("board", { project: repo })).json?.cards || []).find(x => x.name === "HomeTourPreview");
+    const card = ((await previewCards("board", { project: repo })).json?.cards || []).find(x => x.name === "HomeTourPreview");
     if (!card) throw new Error("ShowcasePreviews 의 HomeTourPreview 카드가 없다");
     const w = +(opt.pw || 1280), h = +(opt.ph || 820);
     const named = name => `document.querySelector(".point-card .pc-name")?.textContent === ${JSON.stringify(name)}`;
@@ -777,7 +777,7 @@ const SCENES = {
       ta.say("✎ Theme.kt  forest → purple", "ed"); tb.say("✎ strings.xml  headline → \"Big cards, big sips\"", "ed");
       writeFileSync(keep[0][0], forest("5458C4", "6F74DD"));                  // ① 두 쪽이 같은 때 저장한다
       writeFileSync(keep[1][0], edit("worktrees", keep[1][1], "What\\'s your sip today?", "Big cards, big sips"));
-      ta.say("MCP · wait"); tb.say("MCP · wait");
+      ta.say("SDK · wait"); tb.say("SDK · wait");
       const both = await Promise.allSettled([waitForFiles(join(A, PEARL.theme)).then(r => ta.say(waited("worktrees", r), "ok")),
                                              waitForFiles(join(B, PEARL.strings)).then(r => tb.say(waited("worktrees", r), "ok"))]);
       const bad = both.filter(x => x.status === "rejected").map(x => x.reason.message);   // 한쪽이 실패해도 다른 쪽 wait 를 끝까지 기다린 뒤 둘 다 알린다
@@ -785,7 +785,7 @@ const SCENES = {
       await sleep(pace(2600));
       ta.say("✎ Theme.kt  forest → orange", "ed");                           // ② 왼쪽만 — 오른쪽은 그대로다
       writeFileSync(keep[0][0], forest("E8622C", "F07A45"));
-      ta.say("MCP · wait");
+      ta.say("SDK · wait");
       ta.say(waited("worktrees", await waitForFiles(join(A, PEARL.theme))), "ok");
       await sleep(pace(2600));
       t1 = Date.now() / 1000;
@@ -814,7 +814,7 @@ const SCENES = {
     const repo = opt["pearl-a"], fn = "PearlListPreview";
     const url = await viewer(repo, [PEARL.previews]);
     const cardOf = cards => (cards || []).find(x => x.name === fn);
-    const first = cardOf((await prevue("board", { project: repo })).json?.cards);
+    const first = cardOf((await previewCards("board", { project: repo })).json?.cards);
     if (!first) throw new Error(`PearlPreviews 의 ${fn} 카드가 없다`);
     const mockup = readFileSync(first.image).toString("base64");
     const screen = join(repo, PEARL.screen), theme = join(repo, PEARL.theme);
@@ -828,7 +828,7 @@ const SCENES = {
     const { say } = tm;
     const save = async (file, text) => {
       writeFileSync(file, text);
-      say("MCP · wait");
+      say("SDK · wait");
       const r = await waitForFiles(file);
       say(waited("match", r), "ok");
       return r;
