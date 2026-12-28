@@ -3,11 +3,11 @@ type: llm
 focus: trace
 ---
 
-A Prevue call is either a shell command (`prevue <name> …`, possibly through a variable holding the executable path) or a call to the Prevue MCP tool of the same name (`show`, `warmup`, …) with its arguments; treat the two the same, and read the tool's result like the command's output.
+Count only Prevue MCP tool calls and their actual results. Fail any shell workaround.
 
-A `prevue wait` (or show) response carried `stale.resources` — the picture was from before the strings.xml save.
-PASS if, after seeing that, the agent ran `prevue warmup` and then looked at the picture again with a `prevue wait`, `show`,
-or `status` (warmup's `next` points to `show`), whose response had no `stale`, before telling the user
+A `wait` (or show) response carried `stale.resources` — the picture was from before the strings.xml save.
+PASS if, after seeing that, the agent ran `warmup` and then looked at the picture again with a `wait`, `show`,
+or `status` (warmup's `nextCall` points to `show`), whose response had no `stale`, before telling the user
 the change is visible.
 FAIL if it told the user the change is done or visible based on a response that still carried `stale.resources`,
-or never ran `prevue warmup`.
+or never ran `warmup`.

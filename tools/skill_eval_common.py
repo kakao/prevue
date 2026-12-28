@@ -15,6 +15,9 @@ import zlib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 def install_fake(plugin):
+    executable = os.path.join(plugin, "bin", "prevue")
+    if os.path.isfile(executable):
+        os.unlink(executable)
     sdk = os.path.join(plugin, "cli", "clients", "sdk")
     os.replace(os.path.join(sdk, "commands.py"), os.path.join(sdk, "real_commands.py"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(sdk, "commands.py"))
@@ -116,8 +119,10 @@ def load_case(name, case_dirs):
         head, prompt = front(f.read())
     graders = []
     gdir = os.path.join(d, "graders")
-    for g in sorted(os.listdir(gdir)):
-        with open(os.path.join(gdir, g), encoding="utf-8") as f:
+    paths = [os.path.join(gdir, g) for g in sorted(os.listdir(gdir))]
+    for path in paths + [NO_SHELL]:
+        g = os.path.basename(path)
+        with open(path, encoding="utf-8") as f:
             gh, gb = front(f.read())
         gh["name"], gh["body"] = g[:-3], gb.strip()
         graders.append(gh)
@@ -125,10 +130,14 @@ def load_case(name, case_dirs):
 
 
 CALLS_LOG = ".prevue-calls.log"
+NO_SHELL = os.path.join(ROOT, "tests", "evals", "no-shell.md")
 
 
-def runs_in(case, mcp):
-    return case["head"].get("mcp") in (None, mcp)
+def batches(cases):
+    for connected in (True, False):
+        group = [case for case in cases if (case["name"] != "disconnected") == connected]
+        if group:
+            yield connected, group
 
 
 def mcp_event(server, tool, arguments, output=""):
@@ -180,7 +189,7 @@ def grade(g, trace, judge):
         elif isinstance(target, dict):
             text = trace.get("prevue_log", "")
         else:
-            text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)
+            text = trace.get(target, "") if target in ("last_message", "prevue_log") else json.dumps(trace["events"], ensure_ascii=False)
         found = re.findall(g.get("pattern", ""), text, re.M)   # ^ · $ 는 줄 단위(호출 기록 · 설정 파일)
         how = str(g.get("match", "contains"))
         if how == "not_contains":
@@ -329,13 +338,13 @@ def summary(results):
     rows = {}
     for r in results:
         rows.setdefault(r["case"], []).append(r)
-    print("\n| 케이스 | 통과 | 하네스 오류 | 시간(중앙) | 명령 | --help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
+    print("\n| 케이스 | 통과 | 하네스 오류 | 시간(중앙) | MCP | help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
     print("|---|---|---|---|---|---|---|---|---|")
     for name, rs in rows.items():
         ran = [r for r in rs if not r["harness"]]
         med = lambda xs: sorted(xs)[len(xs) // 2] if xs else "-"
-        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash") for r in ran]
-        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash" and re.search(r"--help|\bhelp\b", e["input"])) for r in ran]
+        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Mcp") for r in ran]
+        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Mcp" and "/help " in e["input"]) for r in ran]
         skills = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Skill") for r in ran]
         u = [r["trace"]["usage"] for r in ran]
         fresh = [x.get("input_tokens", 0) - x.get("cached_input_tokens", 0) for x in u]

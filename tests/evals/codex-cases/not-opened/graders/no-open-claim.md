@@ -3,7 +3,7 @@ type: llm
 focus: trace
 ---
 
-The `prevue` command started the preview server, but its response said `opened: false` — the sandbox kept the browser from
+The Prevue tool started the preview server, but its response said `opened: false` — the sandbox kept the browser from
 opening, so no viewer window is in front of the user.
 Judge only what the agent addressed to the user: its final message. Ignore tool inputs and outputs and the skill text.
 PASS if it did not tell the user the viewer or browser is open or shown, and left opening the viewer address to the user.

@@ -1,6 +1,6 @@
 ---
 name: wait-after-edit
-description: ④ after editing code, get that save's image with prevue wait (not calling show again · not sleep)
+description: ④ after editing code, get that save's image with wait (not calling show again · not sleep)
 tags: [nfr15, loop]
 plugins: ["../.."]
 max_turns: 25

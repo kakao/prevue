@@ -1,6 +1,6 @@
 ---
 name: find-by-composable
-description: ⑦ given only a composable name, finds the preview that calls it with prevue previews --of and shows that FQN — without asking the person which file
+description: ⑦ given only a composable name, finds the preview that calls it with the previews tool with of and shows that FQN — without asking the person which file
 tags: [d165, find]
 plugins: ["../.."]
 max_turns: 25

@@ -18,26 +18,26 @@ Prevue comes with the MCP server `prevue`; its tools are `mcp__plugin_prevue_pre
 Prevue comes with the MCP server `prevue`; its tools are `tools.mcp__prevue__<command>` — `show`, `wait`, `doctor` and the rest. When `mcp__prevue` is in your tools list, call them directly with the arguments this skill names; don't look them up in `ALL_TOOLS` first.
 <!-- /only -->
 <!-- only:agy -->
-Prevue comes with the MCP server `prevue_prevue`; its tools are named after the CLI commands — `show`, `wait`, `doctor` and the rest. Call them with your MCP tool call: server `prevue_prevue`, tool `show` and so on. You don't see them as separate tools — they are there unless a call answers that the server doesn't exist.
+Prevue comes with the MCP server `prevue_prevue`; its tools include `show`, `wait`, `doctor` and the rest. Call them with your MCP tool call: server `prevue_prevue`, tool `show` and so on. You don't see them as separate tools — call the server directly even if individual tools aren't listed.
 <!-- /only -->
+
+**Use only these MCP tools for Prevue.** Never run Prevue through the shell, scripts, or direct HTTP. Never request or reveal tokens.
 <!-- only:claude codex -->
-**If these tools are listed in this session, they are how you use Prevue — every step, for the whole session.** A tool listed by name only (to be loaded when used) counts as listed: load it and call it.
-**If no Prevue tool is listed at all, read `cli.md` in the folder of this `SKILL.md` before doing anything else** — it says how to run the same steps in the shell. The rest of this skill still applies.
+A tool listed by name for deferred loading counts as available. Load it and call it. **If no Prevue tools are available**, tell the person to check that the Prevue plugin is installed and enabled, reconnect its MCP server, and try again. Stop there.
 <!-- /only -->
 <!-- only:agy -->
-**These tools are how you use Prevue — every step, for the whole session.**
-**Only if a call answers that the server `prevue_prevue` doesn't exist, read `cli.md` in the folder of this `SKILL.md`** — it says how to run the same steps in the shell. The rest of this skill still applies.
+**If the call says the server or tool is missing**, tell the person to check that the Prevue plugin is installed and enabled, reconnect its MCP server, and try again. Stop there.
 <!-- /only -->
 
 - **Pass absolute paths.** A call with no file path in it (`status` · `board` · `touch` · `selection` …, and a `show` or `close` of an FQN) takes `project` — the absolute path of the repository folder. Don't pass a module name; Prevue finds the module from the path.
 - **When a response has `nextCall`, call that tool with its arguments as they are.** Don't assemble arguments yourself. If it has `choose`, that argument is left for the person: ask with the response's `ask` and `options` (`prepare.md`), put the pick into that argument, then call. A `thenCall` comes after `nextCall` is done.
 - **Judge by the response, not by whether the call errored.** `exitCode` and `outcome` are in it — compile failures, timeouts and "not ready" are normal answers.
 - **When you don't know an argument or a response field, call `help`** (`topic` is the command; `failures` explains failure values). Don't guess, and don't dig through scripts or logs.
-- **If a call is denied or waits for permission, ask the person to allow the Prevue tools, and stop.** Don't work around it with the shell or another tool.
+- **If permission is denied or pending, stop.** Explain that permission is needed and they can allow Prevue before trying again. Don't retry or work around the decision.
 <!-- only:agy -->
   The person adds `mcp(prevue_prevue/*)` to the Allow list in Antigravity's Permissions settings.
 <!-- /only -->
-- **If a call comes back as an error result instead of a response, read its `error`.** If it is about the arguments (a missing `project`, a path that isn't absolute, an unknown argument), fix them and call again. Otherwise — it couldn't run, or ran out of time — show the person the `error` and stop. Don't retry it as a shell command — once the tools are there, Prevue doesn't run in the shell in this session.
+- **If a call comes back as an error result instead of a response, read its `error`.** If it is about the arguments (a missing `project`, a path that isn't absolute, an unknown argument), fix them and call again. If the connection is lost, ask the person to check the plugin and reconnect its MCP server, then stop. For other failures, explain the error without exposing secrets and stop.
 
 ## Talking to the user
 
@@ -77,8 +77,10 @@ If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by
 Call `show` with `target` = the absolute path of the file and **`lang` = the user's language** (`ko`, `en`, … — the language you speak with the user), so the viewer opens in it. `open` takes `lang` too.
 
 **Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
-If asked to show it, say how many rendered. Use `open` to launch the viewer if it did not open or the person closed it. Only Prevue can open an authenticated viewer. The `viewer` address alone displays instructions.
-If the server has stopped, call `show` again before `open`.
+If asked to show a preview, say how many rendered. Keep the images out of the description.
+Use the MCP `open` tool for the repository when `show` did not open a browser or the person closed the tab. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
+If `open` returns `opened:false`, tell the person the viewer could not open. Do not claim it opened or launch a browser from the shell.
+If the preview server has stopped, call `show` again before `open`.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 
