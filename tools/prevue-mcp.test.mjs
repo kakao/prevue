@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { prevue } from './prevue-mcp.mjs';
 
-test('MCP가 잘못된 입력을 거절하면 개발 도구가 실패한다', async () => {
-  await assert.rejects(prevue('status', { unknown: true }), /unknown argument: unknown/);
+test('MCP가 프로젝트 상대 경로를 거절하면 개발 도구가 실패한다', async () => {
+  await assert.rejects(prevue('status', { project: 'relative/path' }), /project must be an absolute path/);
 });
 
 test('서버가 없으면 MCP 응답의 종료 코드 3을 돌려준다', async t => {
