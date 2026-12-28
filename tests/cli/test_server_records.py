@@ -1,6 +1,6 @@
 """cli/server_records.py — 서버 기록이 살아 있는 서버를 가리키는가. 실행: python3 -m unittest discover -s tests/cli
 
-판정(state)은 kill -0 · 명령줄을 주입해 본다. 끝의 CLI 묶음은 PREVUE_HOME 을 임시 디렉터리로 돌려 진짜 bin/prevue 를 친다 —
+판정(state)은 kill -0 · 명령줄을 주입해 본다. 끝의 통합 검사는 PREVUE_HOME 을 임시 디렉터리로 돌려 공용 실행 함수를 친다 —
 재부팅 뒤 남은 기록이 남의 pid 를 산 서버로 읽어 networkBlocked 를 내던 회귀(2026-10-05)를 그대로 재현한다.
 """
 
@@ -9,7 +9,6 @@ import itertools
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import signal
 import socket
@@ -22,7 +21,7 @@ import time
 import unittest
 from unittest import mock
 
-from cli_source import CLI, SRC, copy_client
+from cli_source import sdk_argv, SRC, copy_checkout, copy_client
 from launcher.call import Call
 from launcher.lifecycle import Launcher
 from launcher import server_records as R  # noqa: E402
@@ -282,7 +281,7 @@ class LinuxProc(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    """진짜 bin/prevue 를 친다. PREVUE_HOME 을 임시 디렉터리로 돌려 사용자의 ~/.prevue 는 건드리지 않는다.
+    """공용 실행 함수를 친다. PREVUE_HOME 을 임시 디렉터리로 돌려 사용자의 ~/.prevue 는 건드리지 않는다.
     pid 1(launchd · init)은 늘 살아 있고 서버가 아니다 — 재부팅 뒤 기록의 pid 를 물려받은 남의 프로세스 자리다."""
 
     def setUp(self):
@@ -291,9 +290,9 @@ class Cli(unittest.TestCase):
         self.servers = os.path.join(self.home, "servers")
         os.makedirs(self.servers)
 
-    def prevue(self, *args, home=None, **extra):
+    def prevue(self, name, arguments=None, *, port="", home=None, **extra):
         # 저장소 밖(gradlew 없음)에서 친다 — 이 저장소의 자리를 계산하지 않게
-        p = subprocess.run([str(CLI)] + list(args), cwd=self.home, env=prevue_env(home or self.home, **extra),
+        p = subprocess.run(sdk_argv(name, arguments or {}, port=port), cwd=self.home, env=prevue_env(home or self.home, **extra),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         return p.returncode, json.loads(p.stdout.decode().strip().splitlines()[-1])
 
@@ -327,7 +326,7 @@ class Cli(unittest.TestCase):
 
     def test_자리를_준_status_도_서버가_없다고_답한다(self):
         port, _ = self.record(1, self.boot() - DAY)
-        rc, out = self.prevue("status", "--port", str(port))
+        rc, out = self.prevue("status", port=port)
         self.assertEqual((rc, out.get("server"), "networkBlocked" in out), (3, False, False))
 
     def test_이번_부팅의_기록이라도_남의_pid_면_서버가_아니다(self):
@@ -370,7 +369,7 @@ class Cli(unittest.TestCase):
         with open(os.path.join(self.servers, "server-%d.pid" % port), "w") as f:
             f.write("%d\n" % other.pid)
         t0 = time.time()
-        rc, out = self.prevue("stop", "--port", str(port))
+        rc, out = self.prevue("stop", port=port)
         self.assertEqual((rc, out.get("ok")), (0, True))
         self.assertLess(time.time() - t0, 10)
         self.assertIsNone(other.poll())
@@ -382,7 +381,7 @@ class Cli(unittest.TestCase):
         self.addCleanup(fake.kill)
         with open(os.path.join(self.servers, "server-%d.pid" % port), "w") as f:
             f.write("%d\n" % fake.pid)
-        stop = subprocess.Popen([str(CLI), "stop", "--port", str(port)], cwd=self.home,
+        stop = subprocess.Popen(sdk_argv("stop", {}, port=port), cwd=self.home,
                                 env=prevue_env(self.home), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.addCleanup(stop.wait)
         self.addCleanup(stop.kill)
@@ -396,23 +395,23 @@ class Cli(unittest.TestCase):
         self.assertLess(time.time() - t0, 10, "서버가 끝나면 stop 도 곧 끝난다")
         self.assertEqual((stop.returncode, json.loads(out.decode().strip().splitlines()[-1]).get("ok")), (0, True))
 
-    def broken_server(self, ignore_term=False):
+    def broken_server(self, ignore_term=False, root=""):
         """/status 에는 답하고 /shutdown 에는 500 을 내는 가짜 서버 — 클래스를 못 읽는 서버가 그랬다(NoClassDefFoundError).
         거두는 스레드를 붙인다 — 진짜 서버는 launchd · init 이 바로 거두고, 좀비에는 kill -0 이 성공한다."""
         port = free_port()
         code = textwrap.dedent("""
-            import http.server, signal, sys
+            import http.server, json, signal, sys
             if sys.argv[1] == "1": signal.signal(signal.SIGTERM, signal.SIG_IGN)
             class H(http.server.BaseHTTPRequestHandler):
                 def log_message(self, *a): pass
                 def reply(self):
                     ok = self.path == "/status"
-                    body = b'{"repo":"/r","overlay":"/h/.prevue/projects/r/overlay/app"}' if ok else b"java.lang.NoClassDefFoundError"
+                    body = json.dumps(dict(repo="/r", overlay="/h/.prevue/projects/r/overlay/app", root=sys.argv[-1])).encode() if ok else b"java.lang.NoClassDefFoundError"
                     self.send_response(200 if ok else 500); self.end_headers(); self.wfile.write(body)
                 do_GET = do_POST = reply
             http.server.HTTPServer(("127.0.0.1", int(sys.argv[3])), H).serve_forever()
         """)
-        fake = subprocess.Popen([sys.executable, "-c", code, "1" if ignore_term else "0", "prevue.server.MainKt", str(port), "--port", str(port)])
+        fake = subprocess.Popen([sys.executable, "-c", code, "1" if ignore_term else "0", "prevue.server.MainKt", str(port), "--port", str(port), root])
         self.addCleanup(fake.kill)
         threading.Thread(target=fake.wait, daemon=True).start()
         with open(os.path.join(self.servers, "server-%d.pid" % port), "w") as f:
@@ -425,6 +424,25 @@ class Cli(unittest.TestCase):
                 time.sleep(0.05)
         self.need_command(fake.pid)
         return port, fake
+
+    def test_워크트리_정리는_같은_홈의_다른_서버를_남긴다(self):
+        root = Path(self.home).resolve() / "checkout"
+        copy_checkout(root)
+        (root / "tools").mkdir()
+        for name in ("dev_client.py", "stop-worktree.py"):
+            shutil.copy2(SRC.parent / "tools" / name, root / "tools")
+        copy_client(root / "build/plugin")
+        _, mine = self.broken_server(root=str(root / "plugin"))
+        _, demo = self.broken_server(root=str(root / "build/plugin"))
+        _, other = self.broken_server(root=str(root.parent / "other/plugin"))
+        for expected in (1, 0):
+            result = subprocess.run([sys.executable, str(root / "tools/stop-worktree.py")],
+                                    cwd=self.home, env=prevue_env(self.home, HOME=self.home),
+                                    capture_output=True, text=True, timeout=30, check=True)
+            self.assertEqual([json.loads(line)["stopped"] for line in result.stdout.splitlines()], [expected, expected])
+            self.assertIsNotNone(mine.poll())
+            self.assertIsNotNone(demo.poll())
+            self.assertIsNone(other.poll())
 
     def test_종료_요청을_처리하지_못하는_서버도_내리고_센다(self):
         port, fake = self.broken_server()
@@ -439,7 +457,7 @@ class Cli(unittest.TestCase):
         old = time.time() - 3600
         os.utime(jars, (old, old))
         t0 = time.time()
-        rc, out = self.prevue("stop", "--all")
+        rc, out = self.prevue("stop", {"all": True})
         self.assertEqual((rc, out.get("ok"), out.get("stopped")), (0, True, 1))
         self.assertLess(time.time() - t0, 10, "HTTP 오류면 기다리지 않고 신호로 내린다")
         self.assertIsNotNone(fake.wait(timeout=5))
@@ -451,15 +469,15 @@ class Cli(unittest.TestCase):
         port, fake = self.broken_server()
         isolated = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, isolated)
-        rc, out = self.prevue("stop", "--all", home=isolated, HOME=self.home)
+        rc, out = self.prevue("stop", {"all": True}, home=isolated, HOME=self.home)
         self.assertEqual((rc, out.get("stopped")), (0, 0), out)
         self.assertIsNone(fake.poll())
-        rc, out = self.prevue("stop", "--all", HOME=self.home)
+        rc, out = self.prevue("stop", {"all": True}, HOME=self.home)
         self.assertEqual((rc, out.get("stopped")), (0, 1), out)
 
     def test_TERM_을_무시하는_서버는_KILL_로_내린다(self):
         port, fake = self.broken_server(ignore_term=True)
-        rc, out = self.prevue("stop", "--port", str(port))
+        rc, out = self.prevue("stop", port=port)
         self.assertEqual((rc, out.get("ok"), out.get("ports")), (0, True, [port]))
         self.assertEqual(fake.wait(timeout=5), -signal.SIGKILL)
 
@@ -476,7 +494,7 @@ class Cli(unittest.TestCase):
 
 
 class MainClass(unittest.TestCase):
-    """ours() 가 찾는 메인 클래스는 서버를 띄우는 두 곳이 넘긴다 — bin/prevue start 의 RUN, 렌더 스레드를 잃은 서버가 자기를
+    """ours() 가 찾는 메인 클래스는 서버를 띄우는 두 곳이 넘긴다 — 실행기 start 의 RUN, 렌더 스레드를 잃은 서버가 자기를
     다시 띄우는 Respawn.start(Main.kt). 한 곳만 바꾸면 산 서버가 모두 gone 이 되어, 닿지 못하는 산 서버 자리에 둘째 서버를 띄우고
     stop 이 끝나기를 기다리지 않는다. 명령줄이 실제로 그렇게 짜이는지는 Launch 가 본다(명령줄을 읽을 수 있을 때)."""
 
@@ -502,7 +520,7 @@ class ForceExit(unittest.TestCase):
 
 
 class Launch(unittest.TestCase):
-    """진짜 bin/prevue start 를 친다. 플러그인 디렉터리를 임시로 꾸며 server/prevue-env 를 둔다 — CI 는 툴체인을 굽기 전에
+    """공용 실행 함수 start 를 친다. 플러그인 디렉터리를 임시로 꾸며 server/prevue-env 를 둔다 — CI 는 툴체인을 굽기 전에
     이 테스트를 돌린다. PREVUE_JDK 의 java 는 HTTP 를 열지 않고 받은 인자를 문 채 잔다 — start 가 그것을 띄우면 뜨기를 30초
     기다리므로 기록을 보고 끊는다."""
 
@@ -527,7 +545,7 @@ class Launch(unittest.TestCase):
         with open(self.java, "w") as f:
             f.write("#!/bin/sh\nexec '%s' -c '%s' \"$0\" \"$@\"\n" % (sys.executable, self.SLEEP))
         os.chmod(self.java, 0o755)
-        self.cli = os.path.join(plugin, "bin", "prevue")
+        self.tree = os.path.join(plugin, "cli")
         self.servers = os.path.join(self.home, "servers")
         os.makedirs(self.servers)
         self.env = prevue_env(self.home, PREVUE_JDK=os.path.dirname(os.path.dirname(self.java)),
@@ -572,7 +590,7 @@ class Launch(unittest.TestCase):
         if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
         port = str(free_port())
-        start = subprocess.Popen([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=self.env,
+        start = subprocess.Popen(sdk_argv("start", dict(classpath="/dump.json"), tree=self.tree, port=port), cwd=self.home, env=self.env,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(start.wait)
         self.addCleanup(start.kill)
@@ -582,12 +600,12 @@ class Launch(unittest.TestCase):
     def test_start_reports_log_when_the_child_exits_before_becoming_ready(self):
         Path(self.java).write_text('#!/bin/sh\nprintf "%s\\n" "JVM refused the command" >&2\nexit 1\n')
         port = str(free_port())
-        result = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port, "--no-open"], cwd=self.home,
+        result = subprocess.run(sdk_argv("start", dict(classpath="/dump.json", noOpen=True), tree=self.tree, port=port), cwd=self.home,
                                 env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 3, result.stderr)
         self.assertEqual(json.loads(result.stdout)["error"], "The server didn't start — JVM refused the command")
 
-    def test_server_outlives_start_and_answers_a_new_cli_process(self):
+    def test_server_outlives_start_and_answers_a_new_client_process(self):
         port = str(free_port())
         Path(self.java).write_text(f"#!{sys.executable}\n" + textwrap.dedent("""
             from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -613,18 +631,18 @@ class Launch(unittest.TestCase):
             HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Server).serve_forever()
             """))
         env = dict(self.env, HOME=self.home)
-        started = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port, "--show", "Fixture.kt", "--no-open"], cwd=self.home, env=env,
+        started = subprocess.run(sdk_argv("start", dict(classpath="/dump.json", show=os.path.join(self.home, "Fixture.kt"), noOpen=True), tree=self.tree, port=port), cwd=self.home, env=env,
                                  capture_output=True, text=True, timeout=20)
         self.assertEqual(started.returncode, 0, started.stderr or started.stdout)
-        queried = subprocess.run([self.cli, "status", "--port", port], cwd=self.home, env=env,
+        queried = subprocess.run(sdk_argv("status", {}, tree=self.tree, port=port), cwd=self.home, env=env,
                                  capture_output=True, text=True, timeout=5)
         self.assertEqual(queried.returncode, 0, queried.stderr or queried.stdout)
         launch, status = json.loads(started.stdout), json.loads(queried.stdout)
-        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", "Fixture.kt"]))
+        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", os.path.join(self.home, "Fixture.kt")]))
         self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):
-        start = subprocess.Popen([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=cwd, env=self.env,
+        start = subprocess.Popen(sdk_argv("start", dict(classpath="/dump.json"), tree=self.tree, port=port), cwd=cwd, env=self.env,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(start.wait)
         self.addCleanup(start.kill)
@@ -695,7 +713,7 @@ class Launch(unittest.TestCase):
     def test_java_가_없으면_start_는_서버를_띄우지_않고_JDK_를_말한다(self):
         port = str(free_port())
         env = dict(self.env, PREVUE_JDK=os.path.join(self.home, "no-jdk"))
-        p = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=env,
+        p = subprocess.run(sdk_argv("start", dict(classpath="/dump.json"), tree=self.tree, port=port), cwd=self.home, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         out = json.loads(p.stdout.decode().splitlines()[-1])
         self.assertEqual((p.returncode, out["ok"], out["missing"]), (3, False, ["jdk"]))
@@ -706,7 +724,7 @@ class Launch(unittest.TestCase):
     def test_java_가_21_미만이면_start_는_서버를_띄우지_않고_찾은_버전을_말한다(self):
         port = str(free_port())
         jdk = fake_jdk(os.path.join(self.home, "jdk17"), "17.0.12")
-        p = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=dict(self.env, PREVUE_JDK=jdk),
+        p = subprocess.run(sdk_argv("start", dict(classpath="/dump.json"), tree=self.tree, port=port), cwd=self.home, env=dict(self.env, PREVUE_JDK=jdk),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         out = json.loads(p.stdout.decode().splitlines()[-1])
         self.assertEqual((p.returncode, out["missing"], out["jdkVersion"]), (3, ["jdk"], "17"))
@@ -721,7 +739,7 @@ class Launch(unittest.TestCase):
         path = os.path.join(self.servers, "server-%s.pid" % port)
         with open(path, "w") as f:
             f.write("%d\n" % first.pid)
-        p = subprocess.run([self.cli, "start", "--classpath", "/dump.json", "--port", port], cwd=self.home, env=self.env,
+        p = subprocess.run(sdk_argv("start", dict(classpath="/dump.json"), tree=self.tree, port=port), cwd=self.home, env=self.env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         # 응답의 port 가 0 으로 시작해 JSON 수가 아니다(옛 판도 같다) — 글자로 본다
         self.assertEqual((p.returncode, '"networkBlocked":true' in p.stdout.decode()), (3, True))

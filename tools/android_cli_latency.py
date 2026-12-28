@@ -7,7 +7,7 @@
   python3 tools/android_cli_latency.py target <spec.json>   # 다른 저장소의 한 화면. 그 저장소의 Gradle 을 돌리고 파일을 고쳤다 되돌린다
   python3 tools/android_cli_latency.py report <기록.jsonl>…
 
-먼저 src/clients/cli/bin/prevue setup --offline 으로 build/plugin 을 굽고 ANDROID_HOME 을 준비한다. 측정 자리는
+먼저 python3 tools/setup-offline.py 로 build/plugin 을 굽고 ANDROID_HOME 을 준비한다. 측정 자리는
 Prevue 가 ~/.cache/prevue-compare-latency, Android CLI 가 ~/.cache/android-cli-latency 다 — 경로에 남의 도구 이름이 보이지 않게 나눈다.
 Android CLI 는 그 안의 ANDROID_USER_HOME 에 최신판을 받아 쓰고 설치된 판은 건드리지 않는다.
 끝점은 새 결과를 받은 때다 — 명령이 끝나 PNG · 트리를 쓸 수 있거나, 에이전트가 그 PNG · 트리를 읽은 때다.
@@ -189,6 +189,8 @@ class Record(E.Record):
 
     def sample(self, layer, tool, condition, kind, number, **raw):
         row = dict(type="sample", layer=layer, tool=tool, condition=condition, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=self.slept(), **raw)
+        if layer == "script" and tool == "prevue":
+            row["client"] = "sdk-subprocess"
         self.write(row)
         seen = judged(row)
         took = "-" if seen["requestToResult"] is None else f"{seen['requestToResult'] / 1000:.2f}s"
@@ -299,10 +301,11 @@ def answer_images(answer):
 
 def prevue_steps(steps, watch=None):
     calls, answer = [], {}
-    for step in steps:
+    for name, arguments in steps:
         at = E.now_ms()
-        answer = E.prevue(*step, watch=watch, check=False)
-        calls.append({"args": list(map(str, step)), "at": at, "done": E.now_ms(), "code": answer.get("exitCode", 1), "outcome": answer.get("outcome"),
+        answer = E.prevue(name, **arguments, watch=watch, check=False)
+        calls.append({"args": [name, json.loads(json.dumps(arguments, default=os.fspath))], "at": at, "done": E.now_ms(),
+                      "code": answer.get("exitCode", 1), "outcome": answer.get("outcome"),
                       "images": {str(i): v for i, v in enumerate(answer_images(answer))}, "trees": {}})
         if answer.get("exitCode", 1):
             break
@@ -310,12 +313,12 @@ def prevue_steps(steps, watch=None):
 
 
 def prevue_start(path, resources):
-    return [["warmup", path, *(["--resources-from", resources] if resources else [])], ["show", path]]
+    return [("warmup", {"file": path, **({"resourcesFrom": resources} if resources else {})}), ("show", {"target": path})]
 
 
 def prevue_fresh(watch, path, resources):
     """빌드 설정을 다시 읽고 새로 띄운 서버로 지금 소스를 그린 것. 서버만 다시 띄우면 꺼진 동안 바뀐 문자열 값이 빠진다."""
-    E.prevue("stop", "--project", E.REPO, check=False)
+    E.prevue("stop", project=E.REPO, check=False)
     calls = prevue_steps(prevue_start(path, resources), watch)
     images = sorted(calls[-1]["images"].values())
     if calls[-1]["code"] or not images:
@@ -342,25 +345,25 @@ def prevue_sample(record, watch, side, table, kind, number, gap):
     if kind == "new-string":
         side.label = LABELS[0]
         side.put()
-        E.prevue("wait", E.STRINGS, E.SCREEN, watch=watch, check=False)
+        E.prevue("wait", files=[E.STRINGS, E.SCREEN], watch=watch, check=False)
     E.settled(watch, E.SCREEN)
     before = table[side.state("now")]
     change = side.turn(kind, number)
     if kind == "recover":
         side.put(broken=True)
-        if E.prevue("wait", E.SCREEN, watch=watch, check=False).get("outcome") != "CompileFailed":
+        if E.prevue("wait", files=[E.SCREEN], watch=watch, check=False).get("outcome") != "CompileFailed":
             raise SystemExit("오류 저장이 실패로 끝나지 않았다")
     time.sleep(gap)
     request = E.now_ms()
     saved = change()
     edited = {"text": [E.STRINGS], "new-string": [E.STRINGS, E.SCREEN]}.get(kind, [E.SCREEN])
-    calls = prevue_steps([["wait", *edited]], watch)
+    calls = prevue_steps([("wait", {"files": edited})], watch)
     if kind == "new-string" and calls[-1]["code"]:
         calls += prevue_steps(prevue_start(E.SCREEN, ":app"), watch)
     finished = E.now_ms()
     if calls[-1]["code"]:
         time.sleep(1)
-        E.prevue("wait", *edited, watch=watch, check=False)
+        E.prevue("wait", files=edited, watch=watch, check=False)
     prevue_record(record, watch, kind, number, request, saved, finished, calls, table[side.state(kind)], before)
 
 
@@ -376,7 +379,7 @@ def prevue_record(record, watch, kind, number, request, saved, finished, calls, 
 
 def open_prevue(watch, side):
     side.put()
-    E.prevue("show", E.SCREEN, watch=watch)
+    E.prevue("show", target=E.SCREEN, watch=watch)
     E.settled(watch, E.SCREEN)
     if not watch.shown:
         watch.go(f"http://127.0.0.1:{watch.port}/")
@@ -392,7 +395,7 @@ def cold(record, watch, tables, number, gap):
     time.sleep(gap)
     request = E.now_ms()
     saved = side.put()
-    calls = prevue_steps([["show", E.SCREEN]], watch)
+    calls = prevue_steps([("show", {"target": E.SCREEN})], watch)
     prevue_record(record, watch, "cold", number, request, saved, E.now_ms(), calls, tables[0][side.state("cold")], empty)
     E.stop(watch)
     side = Side(SCREEN, STRINGS)
@@ -700,7 +703,7 @@ def target(args):
     repo = Path(spec["repo"]).resolve()
     path, module, fqn = repo / spec["file"], spec["module"], spec["fqn"]
     E.REPO = repo
-    if "prevue" in args.tools and E.prevue("status", "--project", repo, check=False).get("exitCode") != 3:
+    if "prevue" in args.tools and E.prevue("status", project=repo, check=False).get("exitCode") != 3:
         raise SystemExit("이 저장소의 Prevue 서버가 이미 떠 있다 — 남의 서버와 섞이지 않게 멈춘다")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     file = Borrowed(path)
@@ -716,7 +719,7 @@ def target(args):
             file.put(file.origin)
     finally:
         kept = file.give_back()
-        E.prevue("stop", "--project", repo, check=False)
+        E.prevue("stop", project=repo, check=False)
         release(repo)
         report([record.path])
         if not kept:
@@ -773,7 +776,7 @@ def target_prevue(args, record, path, resources, file, edits):
         record.clock = time.time(), time.monotonic()
         request = E.now_ms()
         saved = file.put(text)
-        call = prevue_steps([["wait", path]])[0]
+        call = prevue_steps([("wait", {"files": [path]})])[0]
         if at:
             record.sample("script", "prevue", "server", name, number, request=request, save=saved, finished=E.now_ms(), calls=[call],
                           reference=table[name, 1], before=table[name, 0])
@@ -793,7 +796,7 @@ def grouped(rows):
     groups = {}
     for row in rows:
         if not (row["layer"] == "script" and row["n"] == 0):
-            groups.setdefault((row["layer"], row["kind"], row["tool"], row["condition"]), []).append((row, judged(row)))
+            groups.setdefault((E.layer_name(row), row["kind"], row["tool"], row["condition"]), []).append((row, judged(row)))
     return dict(sorted(groups.items()))
 
 

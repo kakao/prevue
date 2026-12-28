@@ -131,7 +131,8 @@ class Scope(unittest.TestCase):
         self.assertTrue(lint.script_file("src/clients/cli/bin/prevue"))
         self.assertTrue(lint.script_file("src/launcher/prevue_plan.py"))
         self.assertFalse(lint.script_file("src/clients/cli/help/wait.txt"))
-        for path in ("src/clients/cli/bin/prevue", "src/launcher/a.py", "src/clients/cli/a.py", "src/clients/sdk/a.py", "src/clients/mcp/a.py"):
+        for path in ("tools/dev_client.py", "tools/fixture-warmup.py", "tools/setup-offline.py", "tools/stop-worktree.py",
+                     "src/clients/cli/bin/prevue-mcp", "src/clients/cli/bin/prevue", "src/launcher/a.py", "src/clients/cli/a.py", "src/clients/sdk/a.py", "src/clients/mcp/a.py"):
             self.assertTrue(lint.script_source(path))
         self.assertFalse(lint.script_source("plugin/bin/prevue"))
         self.assertFalse(lint.script_source("plugin/cli/launcher/a.py"))

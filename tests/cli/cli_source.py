@@ -6,8 +6,8 @@ import sys
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
-CLI = SRC / "clients/cli/bin/prevue"
-sys.path.insert(0, str(SRC))
+sys.path[:0] = [str(SRC), str(REPO / "tools")]
+from dev_client import sdk_argv
 
 
 def copy_client(output):
@@ -15,16 +15,15 @@ def copy_client(output):
 
 
 def copy_checkout(root):
-    for folder in ("clients/cli", "clients/sdk", "clients/mcp", "contract", "launcher"):
+    for folder in ("clients/cli/help", "clients/sdk", "clients/mcp", "contract", "launcher"):
         shutil.copytree(SRC / folder, Path(root) / "src" / folder,
                         ignore=shutil.ignore_patterns("__pycache__"))
     (Path(root) / "src/server").mkdir(exist_ok=True)
-    return str(Path(root) / "src/clients/cli/bin/prevue")
+    return Path(root) / "src"
 
 
-def drawn_call(out, key="next"):
-    from clients.cli.next_line import line
+def next_call(out, key="next"):
     from clients.sdk.commands import addressed
     slot = json.loads(json.dumps(out[key + "Call"]))
     addressed(slot, out.get("repo"), "")
-    return line(slot)
+    return slot

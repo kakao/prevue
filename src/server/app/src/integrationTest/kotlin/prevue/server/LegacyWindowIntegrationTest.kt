@@ -32,7 +32,7 @@ internal class LegacyWindowIntegrationTest {
 
 private suspend fun checkLegacyWindows() {
     val source = File(PearlFixture.dir, "legacy/src/main/kotlin/com/example/pearl/legacy/LegacyWindow.kt")
-    val json = PearlFixture.warmupJson(source, "--variant", "debug")
+    val json = PearlFixture.warmupJson(source, variant = "debug")
     val home = PearlFixture.dumpOf(json)
     assertEquals(34, ApkManifest.targetSdk(File(home.resourceApkPath)))
     val out = Files.createTempDirectory("prevue-legacy-window").toFile()

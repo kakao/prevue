@@ -16,7 +16,7 @@ import prevue.infrastructure.render.RenderEngine
 internal class LoadingIndicatorIntegrationTest {
     @Test fun `View 무한 로딩 원은 갤러리로 그려도 보드로 열어 틱을 돌려도 프로세스가 살아 있다`() = runBlocking {
         val source = File(PearlFixture.dir, "app/src/main/kotlin/com/example/pearl/LoadingIndicator.kt")
-        val json = PearlFixture.warmupJson(source, "--variant", "debug")
+        val json = PearlFixture.warmupJson(source, variant = "debug")
         val home = PearlFixture.dumpOf(json)
         val out = Files.createTempDirectory("prevue-loading").toFile()
         try {

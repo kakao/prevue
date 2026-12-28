@@ -12,7 +12,8 @@ import threading
 import time
 from unittest.mock import patch
 
-from cli_source import CLI
+from cli_source import sdk_argv
+from clients.sdk.contract import validate, Refusal
 from test_plan import PORT_BASE, PORT_SPAN, Case, P
 from launcher.seats import absolute, working_directory
 
@@ -34,7 +35,7 @@ class LogicalCwd(Case):
 
 
 class SlowServer(BaseHTTPRequestHandler):
-    """첫 status 는 CLI 의 2초 상한을 넘겨 답한다 — 렌더 줄 뒤에 선 서버. 그다음부터는 바로 답한다."""
+    """첫 status 는 실행기의 2초 상한을 넘겨 답한다 — 렌더 줄 뒤에 선 서버. 그다음부터는 바로 답한다."""
     status = {}
     statuses = 0
     waited = []
@@ -85,7 +86,7 @@ class ServerSeat(Case):
         self.home = os.path.join(self.tmp.name, "home")
         own = P.repo_key(os.path.abspath(self.r.root))
         key = own if self.ours else "elsewhere"
-        self.port = PORT_BASE + int(hashlib.sha256(own.encode()).hexdigest()[:8], 16) % PORT_SPAN   # bin/prevue port_of
+        self.port = PORT_BASE + int(hashlib.sha256(own.encode()).hexdigest()[:8], 16) % PORT_SPAN
         self.handler.status = {"overlay": f"{self.home}/.prevue/projects/{key}/server/{self.port}/overlay/app",
                                "root": str(ROOT) if self.ours else "/elsewhere", "version": P.checkout_version(str(ROOT)), "module": ":app", "modules": [":app"], "variant": "debug"}
         try:
@@ -105,7 +106,6 @@ class ServerSeat(Case):
         Path(servers, f"server-{self.port}.pid").write_text(str(stand_in.pid))
 
 
-
 class Seat(ServerSeat):
     handler = SlowServer
 
@@ -115,13 +115,13 @@ class Seat(ServerSeat):
 
     def test_첫_status_가_늦어도_같은_저장소의_서버에게_말한다(self):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(CLI), "wait", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run(sdk_argv("wait", {"files": [self.file]}), capture_output=True, text=True, cwd=self.tmp.name, env=env)
         self.assertEqual(SlowServer.waited, ["/wait"], p.stdout + p.stderr)
         self.assertGreaterEqual(SlowServer.statuses, 2, "첫 물음이 시간을 넘겨야 이 경우다")
 
 
 class BusyNeighbor(SlowServer):
-    """다른 워크트리의 서버가 렌더 · 기동 중이라 status 가 늘 CLI 의 2초 상한을 넘긴다."""
+    """다른 워크트리의 서버가 렌더 · 기동 중이라 status 가 늘 실행기의 2초 상한을 넘긴다."""
 
     def do_GET(self):
         time.sleep(2.5)
@@ -138,7 +138,7 @@ class NeighborSeat(ServerSeat):
 
     def test_자리에_앉은_바쁜_남의_서버에게_말하지_않는다(self):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(CLI), "show", self.file], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run(sdk_argv("show", {"target": self.file}), capture_output=True, text=True, cwd=self.tmp.name, env=env)
         self.assertEqual(BusyNeighbor.waited, [], p.stdout + p.stderr)
 
 
@@ -146,7 +146,7 @@ class PortBase(Case):
     def test_대역_시작이_수가_아니면_사용법이다(self):
         for value in ("87x1", "08791"):
             with self.subTest(value=value):
-                p = subprocess.run([str(CLI), "status"], capture_output=True, text=True, cwd=self.tmp.name,
+                p = subprocess.run(sdk_argv("status", {}), capture_output=True, text=True, cwd=self.tmp.name,
                                    env=dict(os.environ, PREVUE_PORT_BASE=value, PREVUE_HOME=self.tmp.name))
                 self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
                 self.assertIn("PREVUE_PORT_BASE", json.loads(p.stdout)["error"])
@@ -169,16 +169,12 @@ class FocusOptions(ServerSeat):
         FocusServer.waited = []
         env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
         cases = [
-            (["--device", "duo", "--folded", "--orientation", "landscape-right"],
-             {"device": "duo", "folded": True, "orientation": "landscape-right"}),
-            (["--size", "fold8-folded-land"], {"size": "fold8-folded-land"}),
-            (["--system-ui", "off"], {"systemUi": "off"}),
-            (["--edge-to-edge", "on"], {"edgeToEdge": "on"}),
-            (["--edge-to-edge", "auto"], {"edgeToEdge": "auto"}),
+            {"device": "duo", "folded": True, "orientation": "landscape-right"},
+            {"size": "fold8-folded-land"}, {"systemUi": "off"}, {"edgeToEdge": "on"}, {"edgeToEdge": "auto"},
         ]
-        for args, expected in cases:
-            with self.subTest(args=args):
-                result = subprocess.run([str(CLI), "focus", "0", *args], cwd=self.r.root, env=env, capture_output=True, text=True)
+        for expected in cases:
+            with self.subTest(arguments=expected):
+                result = subprocess.run(sdk_argv("focus", dict(index=0, **expected)), cwd=self.r.root, env=env, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                 path, body = FocusServer.waited[-1]
                 self.assertEqual("/focus", path)
@@ -188,21 +184,7 @@ class FocusOptions(ServerSeat):
                 self.assertNotIn("deviceInsets", body)
                 self.assertNotIn("landscape", body)
 
-    def test_기기_인셋_켬끔_옵션은_없어_사용법_오류다(self):
-        FocusServer.waited = []
-        env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        for value in ("on", "off"):
-            with self.subTest(value=value):
-                result = subprocess.run([str(CLI), "focus", "0", "--device", "s26", "--device-insets", value],
-                                        cwd=self.r.root, env=env, capture_output=True, text=True)
-                self.assertEqual(2, result.returncode, result.stdout + result.stderr)
-                self.assertNotIn("--device-insets", result.stderr)
-        self.assertEqual([], FocusServer.waited)
-
-    def test_상대_가로_옵션은_없어_사용법_오류다(self):
-        FocusServer.waited = []
-        env = dict(os.environ, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        result = subprocess.run([str(CLI), "focus", "0", "--device", "tablet", "--landscape"],
-                                cwd=self.r.root, env=env, capture_output=True, text=True)
-        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
-        self.assertEqual([], FocusServer.waited)
+    def test_removed_options_are_refused(self):
+        for key in ("deviceInsets", "landscape"):
+            with self.assertRaises(Refusal):
+                validate("focus", {"index": 0, key: "on"})

@@ -31,6 +31,10 @@ def row(layer="script", **changes):
 
 
 class JudgedTest(unittest.TestCase):
+    def test_only_prevue_script_samples_are_split_by_client(self):
+        groups = A.grouped([row(tool="prevue"), row(tool="prevue", client="sdk-subprocess"), row(), row("agent", tool="prevue")])
+        self.assertEqual({key[0] for key in groups}, {"script · cli", "script · sdk-subprocess", "script", "agent"})
+
     def test_script_ends_when_the_command_hands_over_the_new_result(self):
         seen = A.judged(row())
         self.assertEqual((seen["requestToResult"], seen["saveToResult"], seen["evidence"], seen["problems"]), (3000, 1000, "image", []))

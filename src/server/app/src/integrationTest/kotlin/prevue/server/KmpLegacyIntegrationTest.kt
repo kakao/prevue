@@ -17,7 +17,7 @@ import prevue.server.fake.realDispatchers
 @EnabledIf("prevue.server.KmpLegacyIntegrationTest#available")
 class KmpLegacyIntegrationTest {
     @Test fun `옛 모양 KMP 모듈 파일로 warmup한 덤프에 그 모듈의 Kotlin 산출물이 있고 프리뷰가 그려진다`() = runBlocking {
-        val json = PearlFixture.warmupJson(KmpLegacyFixture.badge, "--resources-from", ":app")
+        val json = PearlFixture.warmupJson(KmpLegacyFixture.badge, resourcesFrom = ":app")
         val home = PearlFixture.dumpOf(json)
         val app = PearlFixture.dumpOf(json, "resourcesClasspath")
         assertEquals(KmpLegacyFixture.LIB, home.project)
@@ -37,7 +37,7 @@ class KmpLegacyIntegrationTest {
     }
 
     @Test fun `앱과 플레이버가 다른 옛 모양 라이브러리는 앱 덤프가 앱이 고른 플레이버의 소스 세트를 감시한다`() {
-        val app = PearlFixture.dumpOf(PearlFixture.warmupJson(KmpLegacyFixture.app, "--variant", "devDebug"))
+        val app = PearlFixture.dumpOf(PearlFixture.warmupJson(KmpLegacyFixture.app, variant = "devDebug"))
         val roots = app.kmpSourceRoots[KmpLegacyFixture.LIB].orEmpty().map { File(it).canonicalFile }
         assertTrue(KmpLegacyFixture.paidRoot.canonicalFile in roots, "${KmpLegacyFixture.LIB} 감시 루트 — $roots")
         val sets = roots.map { it.relativeTo(KmpLegacyFixture.libSrc.canonicalFile).path.substringBefore('/') }

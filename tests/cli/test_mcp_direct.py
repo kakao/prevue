@@ -59,13 +59,13 @@ def replies(out):
 
 
 class WithoutTheCli(unittest.TestCase):
-    def test_every_tool_answers_while_the_cli_entry_only_fails(self):
+    def test_every_tool_answers_without_cli_files(self):
         with tempfile.TemporaryDirectory() as folder:
             home = os.path.realpath(folder)
-            plugin, trace = Path(home, "plugin"), Path(home, "cli-ran")
+            plugin = Path(home, "plugin")
             copy_client(plugin)
             for entry in (plugin / "bin/prevue", plugin / "cli/clients/cli/main.py"):
-                entry.write_text("#!/bin/sh\ntouch '%s'\nexit 99\n" % trace)
+                self.assertFalse(entry.exists())
             (plugin / "toolchain").mkdir()
             repo = Path(home, "repo")
             repo.mkdir()
@@ -93,7 +93,6 @@ class WithoutTheCli(unittest.TestCase):
                 with self.subTest(calls[reply["id"]]["params"]["name"]):
                     self.assertFalse(reply["result"]["isError"], reply)
                     self.assertNotRegex(reply["result"]["content"][0]["text"], r'"(next|then)":')
-            self.assertFalse(trace.exists())
 
 
 class Overlap(unittest.TestCase):

@@ -387,7 +387,8 @@ def changed_lines(base):
     return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
 
 
-SCRIPT_PATHS = ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
+DEV_SCRIPTS = ("tools/dev_client.py", "tools/setup-offline.py", "tools/fixture-warmup.py", "tools/stop-worktree.py")
+SCRIPT_PATHS = DEV_SCRIPTS + ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
 BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/cli/*/**",)
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
@@ -395,11 +396,11 @@ VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storyb
 
 
 def script_file(path):
-    return re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
+    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
 
 
 def script_source(path):
-    return path.startswith("src/") and script_file(path)
+    return path in DEV_SCRIPTS or (path.startswith("src/") and script_file(path))
 
 
 def viewer_file(path):

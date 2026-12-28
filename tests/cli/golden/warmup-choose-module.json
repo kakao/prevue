@@ -13,7 +13,6 @@
       ":app",
       ":wear"
     ],
-    "next": "prevue warmup --project <tmp>/<case>/repo --module <:app|:wear> --background",
     "nextCall": {
       "tool": "warmup",
       "arguments": {

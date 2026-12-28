@@ -1,4 +1,4 @@
-"""bin/prevue warmup — Gradle 을 몇 번 부르나와 회차 기록. 가짜 gradlew 가 부름을 적고 대상마다 덤프를 쓴다.
+"""실행기 warmup — Gradle 을 몇 번 부르나와 회차 기록. 가짜 gradlew 가 부름을 적고 대상마다 덤프를 쓴다.
 실행: python3 -m unittest discover -s tests/cli
 """
 
@@ -7,8 +7,6 @@ import io
 import json
 import os
 from pathlib import Path
-import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,17 +17,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from cli_source import CLI
+from cli_source import sdk_argv
 from launcher import prevue_plan as P  # noqa: E402
-from test_plan import Repo, fake_jdk, search_path  # noqa: E402
+from test_plan import Repo, fake_jdk  # noqa: E402
 from launcher.locations import ROOT
 from launcher.call import Call
 from launcher.lifecycle import Launcher
 from launcher import warmup as warmup_module
-from clients.cli.next_line import SELF
 from launcher import jdk_rule  # noqa: E402
 
-PREVUE = str(CLI)
 
 # 가짜 gradlew — 부를 때마다 대상(-Dprevue.project.N · variant.N · out.N)을 한 줄 적고, 대상마다 덤프를, -Dprevue.timing 에 단계 시각을 쓴다.
 # FAKE_FAIL_BOTH 가 있으면 대상이 둘인 부름은 실패한다(합친 호출이 실패하는 경우). FAKE_NO_CLASSPATH 면 덤프에 classPath 가 없다
@@ -95,7 +91,7 @@ class Warmup(unittest.TestCase):
         os.chmod(g, 0o755)
         return r
 
-    def warmup(self, r, *args, fail_both=False, no_perl=False, old_date=False, no_classpath=False, file=None, cwd=None, kmp=None,
+    def warmup(self, r, *, resources=False, output=None, fail_both=False, no_perl=False, old_date=False, no_classpath=False, file=None, cwd=None, kmp=None,
                extra_env=None):
         env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX")}
         env.update(HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), FAKE_LOG=self.log,
@@ -109,7 +105,12 @@ class Warmup(unittest.TestCase):
             env["PATH"] = self.without_perl() + os.pathsep + env["PATH"]
         if old_date:
             env["PATH"] = self.date_without_nanos() + os.pathsep + env["PATH"]
-        p = subprocess.run([PREVUE, "warmup", file or r.src(":core:ui"), *args], capture_output=True, text=True, env=env,
+        arguments = {"file": file or r.src(":core:ui")}
+        if resources:
+            arguments["resourcesFrom"] = ":app"
+        if output:
+            arguments["out"] = os.path.join(cwd, output)
+        p = subprocess.run(sdk_argv("warmup", arguments), capture_output=True, text=True, env=env,
                            cwd=cwd, timeout=60)
         lines = p.stdout.strip().splitlines()
         return p.returncode, json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {"stdout": p.stdout, "stderr": p.stderr}
@@ -143,7 +144,7 @@ class Warmup(unittest.TestCase):
             return [json.loads(line) for line in f]
 
     def server(self, r, module, root, variant="debug"):
-        """status · shutdown 만 답하는 가짜 서버. 기록(pid 파일)을 남겨 bin/prevue 가 찾게 한다. 받은 shutdown 을 센다."""
+        """status · shutdown 만 답하는 가짜 서버. 기록(pid 파일)을 남겨 실행기가 찾게 한다. 받은 shutdown 을 센다."""
         got = []
         status = {"module": module, "modules": [module], "variant": variant, "root": root, "version": P.checkout_version(root),
                   "overlay": os.path.join(self.home, ".prevue", "projects", P.repo_key(r.root), "server", "1", "overlay")}
@@ -180,7 +181,7 @@ class Warmup(unittest.TestCase):
         other, got_other = self.server(r, ":core:ui", "/somewhere/else")
         _, got_app = self.server(r, ":app", str(ROOT))
         _, got_variant = self.server(r, ":core:ui", str(ROOT), variant="release")
-        rc, out = self.warmup(r, "--resources-from", ":app")
+        rc, out = self.warmup(r, resources=True)
         self.assertEqual(rc, 0, out)
         self.assertEqual((out["stoppedServers"], got), ([mine], ["/shutdown"]))
         # 남의 것 · 다른 모듈 · 다른 변형의 것은 그대로 — 그 덤프는 이번에 뜨지 않았다
@@ -188,7 +189,7 @@ class Warmup(unittest.TestCase):
         self.assertIn("note", out)
 
     def test_서버가_없으면_내린_것도_없다(self):
-        rc, out = self.warmup(self.repo(), "--resources-from", ":app")
+        rc, out = self.warmup(self.repo(), resources=True)
         self.assertEqual(rc, 0, out)
         self.assertNotIn("stoppedServers", out)
         self.assertNotIn("otherServers", out)
@@ -196,22 +197,22 @@ class Warmup(unittest.TestCase):
     def test_응답을_못_만들어도_옛_덤프를_쥔_내_서버는_내린다(self):
         r = self.repo()
         _, got = self.server(r, ":core:ui", str(ROOT))
-        rc, out = self.warmup(r, "--resources-from", ":app", no_classpath=True)
+        rc, out = self.warmup(r, resources=True, no_classpath=True)
         self.assertEqual((rc, got), (1, ["/shutdown"]), out)
 
     def test_파일_끝의_슬래시는_없는_것으로_본다(self):
         r = self.repo()
-        rc, out = self.warmup(r, "--resources-from", ":app", file=r.src(":core:ui") + "/")
+        rc, out = self.warmup(r, resources=True, file=r.src(":core:ui") + "/")
         self.assertEqual((rc, out.get("module")), (0, ":core:ui"), out)
 
     def test_out_이_파일_이름뿐이면_그_자리에_디렉터리를_만들지_않는다(self):
         r = self.repo()
-        self.warmup(r, "--resources-from", ":app", "--out", "cp.json", cwd=r.root)
+        self.warmup(r, resources=True, output="cp.json", cwd=r.root)
         self.assertTrue(os.path.isfile(os.path.join(r.root, "cp.json")))   # 디렉터리가 아니라 Gradle 이 쓴 덤프다
 
     def test_뜬_덤프에_빌드_파일_지문을_적는다(self):
         r = self.repo()
-        rc, out = self.warmup(r, "--resources-from", ":app")
+        rc, out = self.warmup(r, resources=True)
         self.assertEqual(rc, 0, out)
         for p in (out["classpath"], out["resourcesClasspath"]):
             with open(p) as f:
@@ -220,26 +221,26 @@ class Warmup(unittest.TestCase):
             self.assertIn("settings.gradle.kts", d["buildFiles"])
 
     def test_리소스를_빌릴_앱을_알면_두_덤프를_한_번에(self):
-        rc, out = self.warmup(self.repo(), "--resources-from", ":app")
+        rc, out = self.warmup(self.repo(), resources=True)
         self.assertEqual(rc, 0, out)
         self.assertEqual([c.count("|") for c in self.calls()], [4])          # 한 번에 대상 둘
         self.assertEqual((out["gradle"]["calls"], out["module"]), (1, ":core:ui"))
         self.assertTrue(out["resourcesClasspath"].endswith("app-debug.json"))
-        self.assertIn("--resources-from " + out["resourcesClasspath"], out["next"])   # show 는 고른 것을 받지 못한다 — start 가 덤프를 쥔다
+        self.assertEqual(out["nextCall"]["arguments"]["resourcesFrom"], out["resourcesClasspath"])   # show 는 고른 것을 받지 못한다 — start 가 덤프를 쥔다
         run = self.runs(out)[-1]
         self.assertEqual(run["targets"], [":core:ui/debug", ":app/debug"])
         self.assertEqual(set(run["phases"]), {"startup", "settings", "configure", "graph", "execute", "finish"})
         self.assertEqual(run["tasks"], {"graphTasks": 12, "ran": 2, "upToDate": 9, "fromCache": 1})
 
     def test_합친_호출이_실패하면_하나씩_다시_뜬다(self):
-        rc, out = self.warmup(self.repo(), "--resources-from", ":app", fail_both=True)
+        rc, out = self.warmup(self.repo(), resources=True, fail_both=True)
         self.assertEqual(rc, 0, out)
         self.assertEqual([c.count("|") for c in self.calls()], [4, 2, 2])
         self.assertEqual(out["gradle"]["calls"], 3)
         self.assertEqual([r["ok"] for r in self.runs(out)], [False, True, True])
 
     def test_perl_이_없어도_회차를_남긴다(self):
-        rc, out = self.warmup(self.repo(), "--resources-from", ":app", no_perl=True)
+        rc, out = self.warmup(self.repo(), resources=True, no_perl=True)
         self.assertEqual(rc, 0, out)
         run = self.runs(out)[-1]
         self.assertTrue(run["ok"])
@@ -247,7 +248,7 @@ class Warmup(unittest.TestCase):
         self.assertEqual(run["targets"], [":core:ui/debug", ":app/debug"])
 
     def test_date_가_N_을_모르면_python_으로_잰다(self):
-        rc, out = self.warmup(self.repo(), "--resources-from", ":app", old_date=True)
+        rc, out = self.warmup(self.repo(), resources=True, old_date=True)
         self.assertEqual(rc, 0, out)
         run = self.runs(out)[-1]
         at = time.mktime(time.strptime(run["at"], "%Y-%m-%dT%H:%M:%S"))
@@ -267,7 +268,7 @@ class Warmup(unittest.TestCase):
         java_log = os.path.join(self.tmp.name, "java.log")
         env = {"FAKE_JDK_FAIL": jbr, "FAKE_JAVA_LOG": java_log, "PREVUE_JDK_SEARCH": os.path.join(self.tmp.name, "machine", "*"),
                "GRADLE_USER_HOME": os.path.join(self.tmp.name, "gradle-home"), "PREVUE_JDK": jdk21}
-        first = subprocess.run([PREVUE, "warmup", r.src(":core:ui")], capture_output=True, text=True, timeout=60,
+        first = subprocess.run(sdk_argv("warmup", {"file": r.src(":core:ui")}), capture_output=True, text=True, timeout=60,
                                env=dict({k: v for k, v in os.environ.items() if k not in ("JAVA_HOME",) and not k.startswith("CODEX")},
                                         HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
                                         FAKE_LOG=self.log, FAKE_APKS=json.dumps({":app": self.apk}), **env))
@@ -293,14 +294,14 @@ class Warmup(unittest.TestCase):
         self.assertEqual(out["gradle"]["calls"], 2)
 
     def test_변형을_짐작했으면_합치지_않는다(self):
-        rc, out = self.warmup(self.repo(built=False), "--resources-from", ":app")
+        rc, out = self.warmup(self.repo(built=False), resources=True)
         self.assertEqual(rc, 0, out)
         self.assertEqual([c.split("|")[0] for c in self.calls()], [":core:ui", ":app"])
 
     def test_출력_경로에_구분_글자가_있어도_뜬다(self):
         self.home = os.path.join(self.tmp.name, "ho;me|x")
         os.makedirs(self.home)
-        rc, out = self.warmup(self.repo(), "--resources-from", ":app")
+        rc, out = self.warmup(self.repo(), resources=True)
         self.assertEqual((rc, out["gradle"]["calls"]), (0, 1), out)
         self.assertTrue(out["classpath"].startswith(self.home) and os.path.exists(out["resourcesClasspath"]))
 
@@ -324,14 +325,14 @@ class Warmup(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual([c.split("|")[:2] for c in self.calls()], [[":app", "debug"]])
         self.assertEqual((out["module"], out["gradle"]["calls"]), (":app", 1))
-        self.assertTrue(out["next"].endswith("--show " + f), out["next"])
-        self.assertNotIn("--resources-from", out["next"])
+        self.assertEqual(out["nextCall"]["arguments"]["show"], f)
+        self.assertNotIn("resourcesFrom", out["nextCall"]["arguments"])
 
     def test_KMP_모듈의_리소스_APK_앱이_그_모듈을_담는지_모르면_모듈_덤프의_실패로_가린다(self):
-        for given in ((), ("--resources-from", ":app")):
+        for given in (False, True):
             with self.subTest(given=given):
                 open(self.log, "w").close()
-                rc, out = self.warmup(self.kmp_repo(app_holds=False), *given, kmp={":core:ui": ":app [debug]"})
+                rc, out = self.warmup(self.kmp_repo(app_holds=False), resources=given, kmp={":core:ui": ":app [debug]"})
                 self.assertEqual(rc, 0, out)
                 self.assertEqual([c.split("|")[:2] for c in self.calls()], [[":core:ui", "androidMain"], [":app", "debug"]])
 
@@ -345,10 +346,9 @@ class Warmup(unittest.TestCase):
         self.assertTrue(out["classpath"].endswith("app-debug.json"))
 
     def test_KMP_모듈을_담은_앱이_여럿이면_고르게_하고_멈춘다(self):
-        with mock.patch.dict(os.environ, {"PATH": search_path()}):     # PATH 에 prevue 가 없다 — next 는 이 체크아웃의 경로다
-            rc, out = self.warmup(self.repo(built=False), kmp={":core:ui": ":app [debug]; :tb [debug]"})
+        rc, out = self.warmup(self.repo(built=False), kmp={":core:ui": ":app [debug]; :tb [debug]"})
         self.assertEqual((rc, out.get("need")), (2, "choose"), out)
-        self.assertEqual(shlex.split(out["next"])[0], SELF, out)
+        self.assertEqual(out["nextCall"]["choose"], "resourcesFrom", out)
         self.assertEqual(len(self.calls()), 1)
 
     def test_KMP_모듈의_앱을_못_찾으면_지금_안내로_멈춘다(self):
@@ -479,29 +479,8 @@ class NotGradle(unittest.TestCase):
             kt = os.path.join(t, "Main.kt")
             open(kt, "w").close()
             env = dict(os.environ, HOME=t, PREVUE_HOME=os.path.join(t, ".prevue"))
-            w = subprocess.run([PREVUE, "warmup", kt], capture_output=True, text=True, env=env, timeout=60)
+            w = subprocess.run(sdk_argv("warmup", {"file": kt}), capture_output=True, text=True, env=env, timeout=60)
             self.assertEqual(w.returncode, 2, w.stdout + w.stderr)
-            h = subprocess.run([PREVUE, "doctor", kt], capture_output=True, text=True, env=env, timeout=60)
+            h = subprocess.run(sdk_argv("doctor", {"file": kt}), capture_output=True, text=True, env=env, timeout=60)
             for out in (w.stdout, h.stdout):
                 self.assertIn("Gradle builds only", json.loads(out.strip().splitlines()[-1])["error"])
-
-
-class NoPython(unittest.TestCase):
-    """python3 가 없는 맥(Command Line Tools 없음). bin/prevue 가 python 없이 답해야 한다 — 물을 문장(ask)까지 JSON 으로."""
-
-    def test_python3_가_없으면_설치_동의를_묻는다(self):
-        with tempfile.TemporaryDirectory() as t:
-            for c in ("sed", "tr", "dirname", "cat", "uname", "readlink", "basename", "head", "grep", "cut", "mkdir"):
-                p = shutil.which(c)
-                if p:
-                    os.symlink(p, os.path.join(t, c))
-            p = subprocess.run(["/bin/bash", PREVUE, "doctor", "/x/Screen.kt"], capture_output=True, text=True,
-                               env={"HOME": t, "PATH": t}, timeout=30)
-            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
-            out = json.loads(p.stdout)
-            self.assertEqual(out["missing"], ["python3"])
-            self.assertEqual(out["ask"], P.say("python3"))
-
-
-if __name__ == "__main__":
-    unittest.main()
