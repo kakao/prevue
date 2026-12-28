@@ -9,8 +9,7 @@ internal object Doctor : Command(
     val file = text("file", Kind.PATH, "<file>", Use(ABSOLUTE, required = true, positional = true))
     override val forms = listOf(
         Form(
-            "what is missing among toolchain, dump and server (missing) and the next command (next)\n" +
-                "next · then begin with the prevue that answered — plain prevue when it is the one on PATH, otherwise its full path",
+            "checks what is missing and returns nextCall and thenCall when needed",
             need(file),
         ),
     )
@@ -32,7 +31,7 @@ internal object Start : Command(
     val noOpen = switch("noOpen")
     override val forms = listOf(
         Form(
-            "starts the server — show starts it itself; run start only when a next carries it as is",
+            "starts the server — show starts it itself; use start only as provided by nextCall",
             need(classpath), maybe(resourcesFrom), maybe(show), maybe(watch), maybe(noWatch), maybe(idle), maybe(noOpen),
         ),
     )
@@ -50,8 +49,7 @@ internal object Setup : Command(
     val background = switch("background")
     override val forms = listOf(
         Form(
-            "downloads the toolchain. Needs the user's approval.\n" +
-                "--background answers Started right away; show waits for it",
+            "downloads the toolchain. Needs the user's approval. Answers Started in the background.",
             maybe(offline), maybe(background),
         ),
     )
@@ -78,8 +76,7 @@ internal object Warmup : Command(
     val background = switch("background")
     override val forms = listOf(
         Form(
-            "takes the target repository's classpath dump (Gradle once). Needs the user's approval.\n" +
-                "--background answers Started right away; show waits for it",
+            "takes the target repository's classpath dump (Gradle once). Needs the user's approval. Answers Started in the background.",
             need(file), maybe(variant), maybe(resourcesFrom), maybe(module), maybe(out),
             maybe(background), maybe(show), maybe(noOpen),
         ),
@@ -120,7 +117,7 @@ internal object Stop : Command(
     val mine = switch("mine", Use(everyRepository = true))
     val all = switch("all", Use(everyRepository = true))
     override val forms = listOf(
-        Form("stops this repository's servers · --mine every one this install started · --all every running one", maybe(mine, all)),
+        Form("stops this repository's servers · mine every one this install started · all every running one", maybe(mine, all)),
     )
     override val rules = listOf(Rule.NotBoth(listOf(listOf(mine), listOf(all))))
 }

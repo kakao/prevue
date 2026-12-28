@@ -1,9 +1,11 @@
 {
   "status": 200,
   "schema": {
-    "command": "string",
     "kind": "string",
     "message": {
+      "a": {
+        "file": "string"
+      },
       "t": "string"
     },
     "ok": "boolean"
@@ -11,9 +13,11 @@
   "example": {
     "ok": false,
     "kind": "other",
-    "command": "prevue show <repo>/other-app/src/X.kt",
     "message": {
-      "t": "open.otherApp"
+      "t": "open.otherApp",
+      "a": {
+        "file": "<repo>/other-app/src/X.kt"
+      }
     }
   }
 }

@@ -1,5 +1,5 @@
 Where the person last pointed in the viewer (⌥+click · capsule).
-  --ref      one line, @<absolute path>#L<line>
+  ref      one line, @<absolute path>#L<line>
   default    node name · origin · file:line · userChain · chain · that preview's PNG
 
 origin says where that composable is defined, not where file:line calls it. No origin means unknown.

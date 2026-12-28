@@ -14,7 +14,7 @@ card-redrawn	server	card	card.force	200	0	Done	-	false
 card-aside	server	card	card.aside	200	0	Done	-	false
 show-approve	cli	show	approve	-	3	NeedsApproval	setup	-
 show-choose	cli	show	choose	-	3	NeedsChoice	warmup?resourcesFrom	-
-show-network	cli	show	network	-	3	Blocked	show	-
+show-network	cli	show	network	-	3	Blocked	-	-
 show-no-server	cli	show	no-server	-	3	NoServer	-	-
 warmup-escalation	cli	warmup	escalation	-	1	NeedsEscalation	-	-
 warmup-done	cli	warmup	warmup-done	-	0	Done	start	-

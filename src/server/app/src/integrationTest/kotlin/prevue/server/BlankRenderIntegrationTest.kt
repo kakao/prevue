@@ -85,7 +85,7 @@ class BlankRenderIntegrationTest {
         val fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview"
         val o = runBlocking { engine.written(engine.show(base.copy(fqn = fqn, previewId = "BlankStubPreview", file = stub.observedSource().id))) }
         assertEquals(FailureKind.NOT_FOUND, o.failure, "ok=${o.ok} message=${o.message?.text}")
-        assertTrue("BlankStubPreview" in o.message!!.text && "prevue reload" in o.message!!.text, o.message!!.text)
+        assertTrue("BlankStubPreview" in o.message!!.text && "Ask your agent to recompile" in o.message!!.text, o.message!!.text)
     }
 
     @Test @Order(2) fun `빌드에 있던 스텁의 시그니처를 바꾸고 프리뷰를 더해 저장하자마자 열면 제 그림이다`() {

@@ -8,6 +8,6 @@
   "example": {
     "ok": false,
     "exitCode": 1,
-    "error": "java.lang.IllegalArgumentException: 크기 · 시스템 UI는 인터랙티브 카드에만 준다 — --on과 함께"
+    "error": "java.lang.IllegalArgumentException: 크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께"
   }
 }

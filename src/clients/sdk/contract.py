@@ -88,7 +88,7 @@ def from_word(arg, text):
     return checked_text(arg, text, name)
 
 
-def checked_text(arg, text, name):
+def checked_text(arg, text, name, structured=False):
     kind = arg["kind"]
     if kind == "choice" and text not in arg["choices"]:
         raise Refusal(f"{name} must be one of " + ", ".join(arg["choices"]))
@@ -98,6 +98,8 @@ def checked_text(arg, text, name):
         raise Refusal(f"{name} takes a language tag such as ko, en or pt-BR")
     if kind == "text":
         if text in GLOBAL_WORDS:
+            if structured:
+                raise Refusal(f"{name} cannot be a reserved option")
             raise Refusal(f"{name} must be a string other than " + ", ".join(GLOBAL_WORDS))
         return text
     return plain(arg, text, name)
@@ -174,7 +176,7 @@ def check(arg, value):
         raise Refusal(f"{name} must be an absolute file path, a function FQN or a function name")
     if not isinstance(value, str):
         raise Refusal(f"{name} must be a string")
-    return checked_text(arg, value, name)
+    return checked_text(arg, value, name, structured=True)
 
 
 def validate(name, arguments):
@@ -190,13 +192,13 @@ def validate(name, arguments):
             given[key] = value
         elif known[key].get("opposite"):
             given[known[key]["opposite"]] = True
-    return completed(spec, given)
+    return completed(spec, given, structured=True)
 
 
-def completed(spec, given):
+def completed(spec, given, structured=False):
     if "project" in given and not os.path.isdir(given["project"]):
         raise Refusal("project must be the absolute path of an existing directory")
-    labels = {arg["name"]: label(arg) for arg in spec["args"]}
+    labels = {arg["name"]: arg["name"] if structured else label(arg) for arg in spec["args"]}
     missing = [labels[arg["name"]] for arg in spec["args"] if arg["required"] and arg["name"] not in given]
     if missing:
         raise Refusal(f"{spec['name']} needs " + ", ".join(missing))

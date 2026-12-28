@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.http.mapper
 
+import prevue.application.domain.model.Keyed
 import prevue.application.domain.model.LastResult
 import prevue.application.domain.model.ReloadResult
 import prevue.application.domain.model.ScreenSize
@@ -63,9 +64,30 @@ internal fun LastResult.toJson(): Map<String, Any?> = when (this) {
 
 internal fun StaleReason.toJson(): Map<String, Any?> =
     mapOf("files" to files, "what" to what.text) + (message?.let { mapOf("message" to it.text) } ?: emptyMap()) +
-        mapOf("remedy" to remedy.text, "since" to since) + if (pending) mapOf("pending" to true) else emptyMap()
+        mapOf("remedy" to remedy.text, "since" to since) + remedyCall() + if (pending) mapOf("pending" to true) else emptyMap()
 
-internal fun Map<String, StaleReason>.staleJson(): Map<String, Any?> = mapValues { it.value.toJson() }
+private val RECOVERY_TARGETS = mapOf(
+    "compile.borrowedArgs" to "target",
+    "stale.resources.remedy" to "file",
+    "stale.buildFiles.remedy" to "file",
+    "stale.rClass.remedy" to "file",
+    "stale.classPending.remedy" to "file",
+)
+
+private fun StaleReason.remedyCall(): Map<String, Any> {
+    val action = remedy as? Keyed ?: return emptyMap()
+    val argument = RECOVERY_TARGETS[action.key] ?: return emptyMap()
+    val target = action.args[argument] as? String ?: return emptyMap()
+    if (!target.startsWith("/")) return emptyMap()
+    val call = if (action.key == "stale.classPending.remedy") {
+        mapOf("tool" to "reload", "arguments" to mapOf("files" to listOf(target)))
+    } else {
+        mapOf("tool" to "doctor", "arguments" to mapOf("file" to target))
+    }
+    return mapOf("remedyCall" to call)
+}
+
+internal fun Map<String, StaleReason>.staleJson(): Map<String, Map<String, Any?>> = mapValues { it.value.toJson() }
 
 internal fun Work.toJson(): Map<String, Any?> = when (this) {
     is Work.Compiling -> mapOf("kind" to "compiling", "files" to files.map { it.id.location }, "by" to by)

@@ -30,6 +30,8 @@ A tool listed by name for deferred loading counts as available. Load it and call
 <!-- /only -->
 
 - **Pass absolute paths.** A call with no file path in it (`status` · `board` · `touch` · `selection` …, and a `show` or `close` of an FQN) takes `project` — the absolute path of the repository folder. Don't pass a module name; Prevue finds the module from the path.
+- **If `authenticationFailed` is true, stop.** MCP is connected, but the local preview server could not be verified. Ask the person to check the Prevue installation and version. Do not restart it, reconnect MCP, request credentials or try another port.
+- **If `networkBlocked` or `needsEscalation` is true, report the restriction and stop.** Relay any `tell` in the person's language.
 - **When a response has `nextCall`, call that tool with its arguments as they are.** Don't assemble arguments yourself. If it has `choose`, that argument is left for the person: ask with the response's `ask` and `options` (`prepare.md`), put the pick into that argument, then call. A `thenCall` comes after `nextCall` is done.
 - **Judge by the response, not by whether the call errored.** `exitCode` and `outcome` are in it — compile failures, timeouts and "not ready" are normal answers.
 - **When you don't know an argument or a response field, call `help`** (`topic` is the command; `failures` explains failure values). Don't guess, and don't dig through scripts or logs.
@@ -78,7 +80,7 @@ Call `show` with `target` = the absolute path of the file and **`lang` = the use
 
 **Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
 If asked to show a preview, say how many rendered. Keep the images out of the description.
-Use the MCP `open` tool for the repository when `show` did not open a browser or the person closed the tab. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
+Use the MCP `open` tool for the repository when `show` did not open a browser or the person closed the tab, or when a tab says it is not authenticated. Pass `project` and `lang`. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
 If `open` returns `opened:false`, tell the person the viewer could not open. Do not claim it opened or launch a browser from the shell.
 If the preview server has stopped, call `show` again before `open`.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
@@ -93,7 +95,8 @@ The file watcher catches the save and redraws. **After saving, call `wait` with 
 `wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save. A file with no `@Preview` yet is the exception: write the preview first, then `show` the file — that response is the result.
 If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
 **`complete:false` is also 1, even with every card `ok`** — a card is interactive and the others may still be old images. Call `wait` again a little later and judge by the response with `complete:true`.
-For `CompileFailed`, fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
+Inspect each reason in `stale`. A `remedyCall` gives the tool and arguments for that reason. Use it only when the remedy applies. Wait for a pending build to finish before trying a suggested reload. Recheck after each step. For `doctor`, follow `prepare.md` and its approval rules. If the target is uncertain, identify the file first.
+For `CompileFailed`, check `stale.compile.remedyCall` for missing module settings. Otherwise fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
 **If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md`. Move on only when the redrawn image has no `stale`.
 
 When matching a mockup (Figma frame · screenshot · mock), compare the rendered image with it and fix again if they differ. Fetching the mockup is not Prevue's job.
@@ -113,5 +116,5 @@ When the user uses **words that point at the screen** like "this", "the padding 
 
 - **Don't call Gradle.** Once Gradle is in the save loop, the one-second budget is gone on the spot
 - **Don't edit build files.** This tool rests on planting nothing in the target repository
-- **Don't restart the preview server by hand** (`stop` · `start`). The exception is when `stale.remedy` says so — if it says `warmup`, call `doctor` for the file and follow `prepare.md`. Moving to another module is not a restart (`show` handles it)
+- **Don't restart the preview server by hand** (`stop` · `start`). For stale build settings, call `doctor` for the preview file and follow `prepare.md`. Moving to another module is not a restart (`show` handles it)
 - Don't say "fixed" based on an image that has `stale` on it

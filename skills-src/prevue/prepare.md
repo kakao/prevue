@@ -2,6 +2,8 @@
 
 Read this when `show` or `doctor` answers `exitCode` 3, or a response carries an `ask` or a `tell`. Everything in `SKILL.md` still applies.
 
+If `authenticationFailed` is true, stop as described in `SKILL.md`. Do not treat it as missing preparation.
+
 The response has the same shape as `doctor` for that file. `missing` lists everything missing, `nextCall` (and `thenCall`) are the calls to make, and **the response also carries what to say to the person** — `ask` (the question to put) · `options` (the choices) · `tell` (the message to pass on, then stop).
 
 ```json

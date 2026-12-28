@@ -14,7 +14,7 @@ internal object Show : Command(
             "shown: write the preview first, then show the file — that response is the result. " +
             "Use open to launch the viewer. The viewer address alone cannot authenticate. " +
             "complete:false means some cards are still images from before the last save. " +
-            "exitCode 3 means it can't draw yet — read missing and ask. " + STOPPED,
+            "On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. " + STOPPED,
         pictures = Pictures.BOARD, outcome = true,
     ),
 ) {
@@ -45,7 +45,7 @@ internal object Wait : Command(
         "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one " +
             "redrawn card's image comes inline, see another with card. Judge the edit by this response; " +
             "don't call show again or read status after a sleep. outcome " +
-            "CompileFailed: fix the code, the images are from before the save. TimedOut: read message. complete:false: a card is " +
+            "CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. complete:false: a card is " +
             "interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
         readOnly = true, pictures = Pictures.CHANGED, limitSeconds = 0, outcome = true,
     ),
@@ -86,8 +86,8 @@ internal object Previews : Command(
     val file = text("file", Kind.PATH, "<file>", Use(ABSOLUTE, positional = true))
     val of = text("of", Kind.WORD, "<composable>", Use("Composable name."))
     override val forms = listOf(
-        Form("the file's @Preview list", need(file)),
-        Form("the @Preview functions that call that composable — their FQNs, to show without asking", need(of), maybe(file)),
+        Form("lists a file's @Previews or, with of, the previews that call a composable directly", need(file)),
+        Form("", need(of), maybe(file)),
     )
     override val rules = listOf(Rule.AtLeastOne(listOf(listOf(file), listOf(of))))
 }
@@ -110,7 +110,7 @@ internal object Card : Command(
     val index = count("index", "<index>", Limits(min = 0), CARD_INDEX)
     val force = switch("force")
     override val forms = listOf(
-        Form("draws just one card of the board — --force redraws a card already drawn", need(index), maybe(force)),
+        Form("draws just one card of the board — force redraws a card already drawn", need(index), maybe(force)),
     )
 }
 
@@ -134,7 +134,7 @@ internal object Render : Command(
     val at = count("at", "<ms>", Limits(min = 0, unit = "ms"))
     override val forms = listOf(
         Form(
-            "redraws the current preview (status's preview). --at is the animation frame at that time",
+            "redraws the current preview (status's preview). at is the animation frame at that time",
             maybe(fresh), maybe(at),
         ),
     )

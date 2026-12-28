@@ -473,8 +473,8 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
     if choose:
         out["need"] = "choose"
         out["choose"] = choose
-        out["hint"] = ("variant means no debug variant was observed — give one with --variant. "
-                       "resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as --resources-from")
+        out["hint"] = ("variant means no debug variant was observed — give one as variant. "
+                       "resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as resourcesFrom")
         if "resourcesFrom" in choose:
             out["nextCall"] = warmup(choose="resourcesFrom", options=left)
         elif variants:
@@ -503,9 +503,9 @@ def locate_module(repo, file, for_warmup=False):
     mods = settings_modules(repo)
     if for_warmup:
         return None, with_ask({"ok": False, "need": "choose", "choose": ["module"],
-                               "error": "can't decide the module — give a file path or --module", "modules": mods,
+                               "error": "can't decide the module — give a file path or the module argument", "modules": mods,
                                "nextCall": call("warmup", file=file, project=repo, choose="module", options=mods)}, [], "")
-    return None, {"ok": False, "error": "no build.gradle above this file — give the module with --module", "file": file, "modules": mods}
+    return None, {"ok": False, "error": "no build.gradle above this file — give the module as module", "file": file, "modules": mods}
 
 
 ASK_DIR = str(HELP / "ask")
@@ -648,14 +648,20 @@ def server_status(text):
 RESTART_STALE = ("resources", "build-files")
 
 
-def restart_stale(text):
+def restart_stale(text, file=""):
     """서버 status 의 stale 중 warmup 으로만 닫히는 키들. 서버가 없거나 못 읽으면 []."""
     try:
         st = json.loads(text) if text else {}
     except ValueError:
         return []
     stale = st.get("stale") if isinstance(st, dict) else None
-    return [k for k in RESTART_STALE if isinstance(stale, dict) and k in stale]
+    if not isinstance(stale, dict):
+        return []
+    reasons = [k for k in RESTART_STALE if k in stale]
+    compile_error = stale.get("compile")
+    if file and isinstance(compile_error, dict) and compile_error.get("remedyCall") == call("doctor", file=file):
+        reasons.append("compile")
+    return reasons
 
 
 def hosts(status_text, module, variant=""):
@@ -832,7 +838,8 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
     if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
         dump_next = chosen
     if "network" in missing:
-        out["nextCall"] = call("show", target=file, note="in a shell with network access")
+        if not mcp:
+            out["nextCall"] = call("show", target=file, note="in a shell with network access")
     elif runtime:
         out["nextCall"] = call("doctor", file=file)
     elif "toolchain" in missing:
@@ -962,7 +969,7 @@ def dump_failure(err, module, variant, variant_given, resfrom="", file="", repo=
         elif hosts:
             left = sorted(hosts)
             error = ("%s doesn't include %s — " % (resfrom, module) if resfrom else "%s is included by more than one app — " % module) + \
-                "%s is a KMP module drawn from the dump of an app that includes it; choose that app via --resources-from" % module
+                "%s is a KMP module drawn from the dump of an app that includes it; choose that app via resourcesFrom" % module
             return "", "", with_ask({"ok": False, "need": "choose", "choose": ["resourcesFrom"], "module": module, "error": error,
                                      "nextCall": call("warmup", file=file, module=None if file else module, project=repo,
                                                       choose="resourcesFrom", options=left)},
@@ -999,7 +1006,7 @@ def warmup_resources(repo, module, variant, classpath, given, file=""):
         return mod, None
     left = left or [m for m in settings_modules(repo) if m != module]
     return "", with_ask({"ok": False, "need": "choose", "choose": ["resourcesFrom"], "module": module, "variant": variant,
-                         "error": "this module has no resource APK — choose which module's resources to draw with via --resources-from",
+                         "error": "this module has no resource APK — choose which module's resources to draw with via resourcesFrom",
                          "resourceApks": [r for r in rows if r["module"] in left], "classpath": classpath,
                          "nextCall": call("warmup", file=file, module=None if file else module, project=repo,
                                           choose="resourcesFrom", options=left)}, [], "")
@@ -1129,7 +1136,7 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
 def previews_without_server(d, name):
     if d.get("server") is False:
         d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
-                      "and run prevue show <file>, which starts one" % name)
+                      "and call show with the absolute file path as target to start one" % name)
     return d
 
 

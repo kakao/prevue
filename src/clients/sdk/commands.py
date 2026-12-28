@@ -8,7 +8,7 @@ from launcher import prevue_plan as plan
 from launcher.call import Call
 from launcher.lifecycle import open_viewer
 from launcher.prevue_result import placed, sealed
-from launcher.seats import object_of
+from launcher.seats import AuthenticationFailed, object_of
 
 
 class Answer(NamedTuple):
@@ -92,6 +92,8 @@ def start_for(client, given):
     if not attempted:
         return reply
     shown = object_of(reply.text)
+    if shown.get("authenticationFailed"):
+        return reply
     if "outcome" in shown and given.get("index") is None and not given.get("params"):
         extra = {"preparationViewer", "reattached", "log"}
         own = {key: value for key, value in shown.items() if key not in extra}
@@ -112,7 +114,7 @@ def open_command(client, given):
     url = client.viewer()
     out = {"ok": True, "viewer": url}
     if not open_viewer(url, os.environ.get("NO_OPEN") == "1"):
-        out.update(opened=False, message="Use the MCP open tool or run prevue open outside the sandbox.")
+        out.update(opened=False, message="The browser could not open the viewer. Report this and stop. The address alone cannot authenticate.")
     return respond(out)
 
 
@@ -144,5 +146,8 @@ def run(command, given, call, port="", spawn=None):
     if not re.fullmatch(r"[1-9][0-9]*", str(call.port_base)):
         return answered(command, error("PREVUE_PORT_BASE takes a port number"), call.lang)
     call = call._replace(port_base=int(call.port_base))
-    reply = sandbox_reply(command) or replied(Client(call, port or os.environ.get("PREVUE_PORT", ""), spawn), command, given)
+    try:
+        reply = sandbox_reply(command) or replied(Client(call, port or os.environ.get("PREVUE_PORT", ""), spawn), command, given)
+    except AuthenticationFailed as failure:
+        reply = respond(failure.response(), 3)
     return answered(command, reply, call.lang)

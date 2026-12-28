@@ -22,7 +22,7 @@ internal class BrowserTabs(
     fun open(path: String, function: String?): OpenResult {
         val f = File(path)
         val source = status.findSource(path) ?: return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
-        if (!source.hosted) return OpenResult.OtherApp("prevue show ${shellQuote(f.absolutePath)}")
+        if (!source.hosted) return OpenResult.OtherApp(f.absolutePath)
         val specs = status.listPreviews(source.id)
         if (specs.isEmpty()) return OpenResult.NoPreview(phrase("open.noPreview", "file" to f.name))
         if (function != null && specs.none { it.functionName == function }) {
@@ -31,8 +31,6 @@ internal class BrowserTabs(
         core.post { tabs.openFile(source.id, function, by = "viewer") }
         return OpenResult.Opened
     }
-
-    private fun shellQuote(s: String) = if (s.all { it.isLetterOrDigit() || it in "/._-+:@" }) s else "'" + s.replace("'", "'\\''") + "'"
 
     fun sourceIndex(): SourceIndex? = status.readSourceIndex()
 

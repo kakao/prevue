@@ -14,7 +14,7 @@ object CompileOrder {
             .map { it.key to it.value.map { file -> file.id } }
 
     fun hint(failed: CompileResult): Phrase? = failed.argsFrom?.let { from ->
-        val target = failed.files.firstOrNull() ?: "--module ${failed.module}"
+        val target = failed.files.firstOrNull() ?: failed.module
         phrase("compile.borrowedArgs", "module" to failed.module, "from" to from, "target" to target)
     }
 

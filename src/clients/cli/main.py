@@ -17,7 +17,10 @@ def help_text(topic):
     path = HELP / f"{topic}.txt"
     if topic not in {p.stem for p in HELP.glob("*.txt")}:
         path = HELP / "index.txt"
-    return path.read_text(encoding="utf-8")
+    body = path.read_text(encoding="utf-8")
+    if topic in COMMANDS:
+        return "\n".join(COMMANDS[topic]["usage"]) + "\n\n" + body
+    return body
 
 
 def parse(args):

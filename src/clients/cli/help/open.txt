@@ -1,5 +1,5 @@
-prevue open [--lang <code>] [--project <directory>]
-
-Opens the viewer in the browser again (when the person closed the tab). Doesn't restart the server.
-If opened:false, use the MCP open tool or run prevue open outside the sandbox. The address alone cannot authenticate.
---lang is the viewer language (the conversation's language) — it goes on the opened address and on viewer.
+Reopen a closed or unauthenticated viewer tab with open, for example {"project":"/repo","lang":"en"}.
+The viewer address alone cannot authenticate. Never request, pass or share a token.
+If the preview server has stopped, call show with the file's absolute path as target first.
+If authenticationFailed is true, stop and report the local server error. Do not restart it.
+If opened is false, report that the browser could not open and stop. Do not retry with the viewer address.

@@ -108,6 +108,12 @@ def start_paths(arguments):
     return [arguments[name] for name in ("classpath", "resourcesFrom", "show") if arguments.get(name)]
 
 
+class AuthenticationFailed(Exception):
+    def response(self):
+        return {"ok": False, "authenticationFailed": True, "outcome": "Blocked",
+                "error": "Cannot authenticate the local preview server. Check the Prevue installation and version. Do not restart the server."}
+
+
 class Seats:
     def __init__(self, root, home, port_base, run=subprocess.run):
         self.root = str(root)
@@ -123,22 +129,31 @@ class Seats:
         raw, _, code = result.stdout.rpartition("\n")
         return raw, code, result.returncode
 
+    def checked_request(self, *args, **kwargs):
+        raw, status, rc = self.request(*args, **kwargs)
+        if status == "401":
+            raise AuthenticationFailed()
+        return raw, status, rc
+
     def ports(self):
         return [p.name[7:-4] for p in sorted(self.directory.glob("server-*.pid")) if p.exists()]
 
-    def status(self, port, timeout=2):
-        raw, _, rc = self.request(port, "/status", timeout, fail=True)
+    def status(self, port, timeout=2, *, selected=False):
+        request = self.checked_request if selected else self.request
+        raw, _, rc = request(port, "/status", timeout, fail=True)
         return "" if rc else raw.replace("\n", "")
 
-    def repo_servers(self, key, timeout=2, any_version=False):
-        return plan.own(self.any_repo_servers(key, timeout), self.root, any_version)
+    def repo_servers(self, key, timeout=2, any_version=False, rejected=None):
+        return plan.own(self.any_repo_servers(key, timeout, rejected), self.root, any_version)
 
-    def any_repo_servers(self, key, timeout=2):
+    def any_repo_servers(self, key, timeout=2, rejected=None):
         rows = []
         for port in self.ports():
-            raw = self.status(port, timeout)
-            if raw and key_of_status(raw) == key:
-                rows.append(f"{port}\t{raw}")
+            raw, status, rc = self.request(port, "/status", timeout, fail=True)
+            if status == "401" and rejected is not None:
+                rejected.add(port)
+            if not rc and raw and key_of_status(raw) == key:
+                rows.append(port + "\t" + raw.replace("\n", ""))
         return rows
 
     def live(self):
@@ -158,11 +173,23 @@ class Seats:
 
     def choose(self, key, module="", variant=""):
         recent = read(self.directory / f"recent-{key}").rstrip("\n")
-        chosen = plan.seat(self.repo_servers(key), module, variant, recent)
+        rejected = set()
+        chosen = plan.seat(self.repo_servers(key, rejected=rejected), module, variant, recent)
         if not chosen and self.alive():
-            chosen = plan.seat(self.repo_servers(key, 10), module, variant, recent)
+            rejected.clear()
+            chosen = plan.seat(self.repo_servers(key, 10, rejected=rejected), module, variant, recent)
         if chosen:
             return chosen
+        for port in rejected:
+            folder = auth.selected(self.directory, port)
+            try:
+                owner = json.loads(read(folder / "target")) if folder else None
+            except ValueError:
+                owner = None
+            if isinstance(owner, list) and len(owner) == 4 and owner[0] == self.root and owner[-1] == key:
+                raise AuthenticationFailed()
+            if not owner and port == recent and self.alive({port}):
+                raise AuthenticationFailed()
         digest = hashlib.sha256(os.fsencode(key)).hexdigest()[:8]
         start = int(digest, 16)
         for offset in range(10):

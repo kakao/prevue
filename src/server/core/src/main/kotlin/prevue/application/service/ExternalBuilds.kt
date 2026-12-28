@@ -33,7 +33,8 @@ class ExternalBuilds(
     suspend fun applyBuild(change: BuildChange, done: Boolean): ExternalResult = ws.exclusive { ed ->
         if (change.resources.isNotEmpty())
             ed.markStaleOnce(StaleReasons.RESOURCES, StaleReasons.resources(ws.nowInstant(), change.resources, ws.now.current?.file))
-        if (change.buildFiles.isNotEmpty()) ed.markStaleOnce(StaleReasons.BUILD_FILES, StaleReasons.buildFiles(ws.nowInstant(), change.buildFiles))
+        if (change.buildFiles.isNotEmpty())
+            ed.markStaleOnce(StaleReasons.BUILD_FILES, StaleReasons.buildFiles(ws.nowInstant(), change.buildFiles, ws.now.current?.file))
         if (done && change.built.isNotEmpty()) forgetGalleryFailures()
         if (ws.now.current == null) return@exclusive ExternalResult.NoPreview
 

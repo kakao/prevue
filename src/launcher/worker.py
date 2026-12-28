@@ -9,14 +9,17 @@ sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 from launcher.call import Call
 from launcher.lifecycle import NO_FREE_SEAT, Launcher
 from launcher.prevue_result import envelope
-from launcher.seats import key_of, start_paths, target_of
+from launcher.seats import AuthenticationFailed, key_of, start_paths, target_of
 
 
 def main(request):
     command, arguments, port, key = (request[name] for name in ("command", "arguments", "port", "key"))
     launcher = Launcher(Call(**request["call"]))
     if command == "autostart":
-        result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port)
+        try:
+            result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port)
+        except AuthenticationFailed as failure:
+            result, code, port = failure.response(), 3, None
         print(json.dumps({"result": result, "code": code, "port": port}, ensure_ascii=False))
         return code
     if command == "start":
@@ -43,5 +46,8 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupted)
     try:
         sys.exit(main(json.loads(sys.argv[1])))
+    except AuthenticationFailed as failure:
+        print(json.dumps(failure.response()))
+        sys.exit(3)
     except KeyboardInterrupt:
         sys.exit(130)

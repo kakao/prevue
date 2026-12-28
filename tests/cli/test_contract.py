@@ -12,7 +12,8 @@ from clients.mcp import prevue_mcp
 from clients.sdk import commands
 from clients.sdk.client import Client, Reply
 from clients.sdk.contract import COMMANDS, Refusal, all_args, validate
-from launcher import lifecycle
+from launcher import lifecycle, prevue_plan as plan
+from launcher.seats import AuthenticationFailed, Seats
 
 
 class Surfaces(unittest.TestCase):
@@ -47,6 +48,79 @@ class Surfaces(unittest.TestCase):
             answer = prevue_mcp.call("stop", {"project": folder})
             self.assertEqual(json.loads(answer["content"][0]["text"])["exitCode"], 2)
             ran.assert_not_called()
+
+
+class Recovery(unittest.TestCase):
+    def test_mcp_help_and_viewer_recovery_have_no_shell_syntax(self):
+        texts = [json.dumps(prevue_mcp.TOOLS)]
+        for topic in prevue_mcp.topics():
+            page = prevue_mcp.call("help", {"topic": topic})["content"][0]["text"]
+            texts.append(page)
+            if topic in COMMANDS:
+                schema = json.loads(page.splitlines()[0].split(": ", 1)[1])
+                self.assertEqual(set(schema["properties"]), {arg["name"] for arg in all_args(COMMANDS[topic])})
+            for line in page.splitlines():
+                if line.strip().startswith('{"tool":'):
+                    call = json.loads(line)
+                    arguments = call["arguments"]
+                    if "project" in arguments:
+                        arguments["project"] = tempfile.gettempdir()
+                    prevue_mcp.command(call["tool"], arguments)
+        for lang in ("ko", "en"):
+            texts.append((SRC / f"clients/viewer/assets/strings/{lang}.json").read_text())
+        for text in texts:
+            self.assertNotRegex(text, r"\bprevue (?:[a-z]+|<)|--[a-z]|outside the sandbox")
+
+    def test_unauthenticated_server_never_starts_or_opens(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, PREVUE_PORT="12345"):
+            file = Path(folder).resolve() / "Preview.kt"
+            file.touch()
+            for name, args in [("show", {"target": str(file)}), ("open", {"project": folder}), ("status", {"project": folder})]:
+                with self.subTest(name), mock.patch.object(Seats, "request", return_value=("", "401", 22)), \
+                        mock.patch.object(Client, "start_for") as start, mock.patch.object(commands, "open_viewer") as opened:
+                    answer = json.loads(prevue_mcp.call(name, args)["content"][0]["text"])
+                    self.assertTrue(answer["authenticationFailed"])
+                    self.assertEqual(answer["outcome"], "Blocked")
+                    self.assertNotIn("nextCall", answer)
+                    start.assert_not_called()
+                    opened.assert_not_called()
+
+    def test_only_a_rejection_for_the_selected_repository_blocks_startup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            seats = Seats("/install", Path(folder), 12345)
+            session = Path(folder)
+            with mock.patch.object(seats, "ports", return_value=["12345"]), mock.patch.object(seats, "alive", return_value=[]), \
+                    mock.patch("launcher.seats.auth.selected", return_value=session), mock.patch.object(seats, "request") as probe:
+                probe.side_effect = [("", "401", 22), ("", "401", 22), ("", "000", 7)]
+                (session / "target").write_text(json.dumps(["/install", "/dump", None, "repo"]))
+                with self.assertRaises(AuthenticationFailed):
+                    seats.choose("repo")
+                self.assertTrue(seats.choose("other"))
+
+    def test_open_failure_is_terminal(self):
+        with mock.patch.dict(os.environ, PREVUE_PORT="12345"), mock.patch.object(Client, "alive", return_value=True), \
+                mock.patch.object(commands, "open_viewer", return_value=False):
+            answer = json.loads(prevue_mcp.call("open", {"project": tempfile.gettempdir()})["content"][0]["text"])
+            self.assertFalse(answer["opened"])
+            self.assertIn("stop", answer["message"])
+            self.assertNotIn("nextCall", answer)
+
+    def test_recovery_preserves_approval_and_resource_provider(self):
+        file = "/repo/Lib.kt"
+        raw = json.dumps({"stale": {"compile": {"remedyCall": plan.call("doctor", file=file)}, "resources": {}}})
+        self.assertEqual(plan.restart_stale(raw, "/repo/Other.kt"), ["resources"])
+        for stale, ask in [(["resources"], False), (plan.restart_stale(raw, file), True), (["compile"], True)]:
+            result, _ = plan.doctor({"module": ":lib", "classpath": "/cp", "resourcesFrom": ":app", "resourcesClasspath": "/app"},
+                                    0, True, "", file, ":lib", False, "", {}, dstale=stale, mcp=True)
+            self.assertEqual("ask" in result, ask)
+            self.assertEqual(result["nextCall"], plan.call("warmup", file=file, resourcesFrom=":app"))
+            prevue_mcp.command("warmup", result["nextCall"]["arguments"])
+
+    def test_blocked_network_has_no_retry_instruction(self):
+        result, _ = plan.doctor({}, 0, False, "", "/A.kt", "", True, "blocked", {}, mcp=True)
+        self.assertTrue(result["networkBlocked"])
+        self.assertIn("tell", result)
+        self.assertNotIn("nextCall", result)
 
 
 class Forwarding(unittest.TestCase):

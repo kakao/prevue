@@ -191,7 +191,7 @@ class ResourcePatchesTest {
         val r = uc.watch(f)
         assertTrue(r is ReloadResult.ResourcesStale, "$r")
         val s = uc.workspace.now.stale[StaleReasons.RESOURCES]!!
-        assertTrue("prevue warmup ${uc.workspace.now.current!!.file!!.location}" in s.remedy.text, s.remedy.text)
+        assertTrue("Ask your agent to refresh the resources for ${uc.workspace.now.current!!.file!!.location}" in s.remedy.text, s.remedy.text)
         assertTrue("new entry" in s.message?.text.orEmpty(), s.message?.text)
         assertTrue(fx.renderer.shown.isEmpty(), "다시 그렸다")
         val w = runBlocking { uc.status.awaitRender(listOf(f.path), timeoutMs = 2_000) }

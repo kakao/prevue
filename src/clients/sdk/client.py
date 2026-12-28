@@ -72,7 +72,7 @@ class Client:
             self.port = servers[0][0]
             return None
         if servers:
-            return error("Can't tell which repository — point at it with a file path or --project",
+            return error("Can't tell which repository — point at it with a file path or the project argument",
                          servers=[{"port": int(port), "repo": repo} for port, _, repo in servers])
         unreachable = self.seats.unreachable()
         if unreachable:
@@ -81,14 +81,14 @@ class Client:
             of = given.get("of")
             if of:
                 return respond(plan.previews_without_server({"ok": False, "server": False}, of), 3)
-        return error("No running server — point at a file path or --project to find that repository's seat", 3)
+        return error("No running server — point at a file path or the project argument to find that repository's seat", 3)
 
     def unreachable(self):
         response = self.launcher.unreachable(self.port)
         return respond(response, 3) if isinstance(response, dict) else Reply(response, 3)
 
     def alive(self):
-        return not self.seats.request(self.port, "/status", 2, fail=True)[2]
+        return not self.seats.checked_request(self.port, "/status", 2, fail=True)[2]
 
     def request(self, command, given):
         method, path = (COMMANDS[command]["route"][key] for key in ("method", "path"))
@@ -98,9 +98,7 @@ class Client:
             if self.call.detail and any(arg["name"] == "detail" for arg in COMMANDS[command]["args"]):
                 sent["detail"] = True
             body, limit = json.dumps(dict(sent, by=self.call.by), ensure_ascii=False), REQUEST_LIMIT + given.get("timeout", 0)
-        raw, status, rc = self.seats.request(self.port, path, limit, body)
-        if rc == 22 and status == "401":
-            return error("Cannot authenticate this port. Update Prevue or choose another port.", 3)
+        raw, status, rc = self.seats.checked_request(self.port, path, limit, body)
         data = object_of(raw)
         if rc or (method == "GET" and status != "200" and "exitCode" not in data):
             return self.unreachable()
@@ -127,7 +125,7 @@ class Client:
         if not root:
             return False
         module, problem = plan.locate_module(root, target)
-        status = self.seats.status(self.port) if not problem else ""
+        status = self.seats.status(self.port, selected=True) if not problem else ""
         return bool(status and not plan.hosts(status, module))
 
     def with_servers(self, raw):

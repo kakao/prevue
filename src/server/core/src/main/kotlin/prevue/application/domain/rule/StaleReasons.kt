@@ -27,8 +27,8 @@ object StaleReasons {
     fun expectActual(at: Instant, files: List<String>) = reason(at, files,
         phrase("stale.expectActual"), phrase("stale.expectActual.remedy"))
 
-    fun buildFiles(at: Instant, files: List<String>) = reason(at, files,
-        phrase("stale.buildFiles"), phrase("stale.buildFiles.remedy"))
+    fun buildFiles(at: Instant, files: List<String>, shown: SourceId? = null) = reason(at, files,
+        phrase("stale.buildFiles"), phrase("stale.buildFiles.remedy", "file" to placeholder(shown)))
 
     fun missingRClass(at: Instant, out: RenderOutput): StaleReason? {
         if (out.failure != FailureKind.EXCEPTION) return null

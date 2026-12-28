@@ -202,7 +202,7 @@ class Live @Inject internal constructor(
     private fun overrideTarget(): PreviewSpec {
         val state = ws.now
         val board = requireNotNull(state.board) { "보여 주는 프리뷰가 없다 — 먼저 show" }
-        require(state.interactive) { "인터랙티브 카드에서만 크기 · 시스템 UI를 바꾼다 — prevue focus <index> --on" }
+        require(state.interactive) { "인터랙티브 카드에서만 크기 · 시스템 UI를 바꾼다 — focus에 index와 on=true를 지정한다" }
         return board.focusCard.spec
     }
 

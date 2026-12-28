@@ -549,13 +549,13 @@ class UseCaseTest {
         assertEquals(listOf(":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
-    @Test fun `R 클래스를 못 찾은 렌더는 덤프가 낡았다고 세우고 warmup 을 말한다`() {
+    @Test fun `R 클래스를 못 찾은 렌더는 낡은 빌드 설정을 다시 읽도록 안내한다`() {
         val uc = fx.graph(FakeClock())
         fx.renderer.exceptions += "java.lang.ClassNotFoundException: com.example.share.common.R\$color\n    at com.example.domain.line.LineResUtils.getLineBgColorId(LineResUtils.kt:62)"
         val r = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         assertEquals(FailureKind.EXCEPTION, r.shot.out.failure)
         val why = r.stale["build-files"]
-        assertTrue(why != null && "prevue warmup ${fx.file.path}" in why.remedy.text, r.stale.toString())
+        assertTrue(why != null && "Ask your agent to refresh the build settings for ${fx.file.path}" in why.remedy.text, r.stale.toString())
     }
 
     @Test fun `보드 카드가 R 클래스를 못 찾아도 덤프가 낡았다고 세운다`() {
@@ -585,7 +585,7 @@ class UseCaseTest {
         fx.compiler.derived = setOf(":lib")
         fx.compiler.fails = { m, _ -> m == ":lib" }
         val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") } as ReloadResult.CompileFailed
-        assertTrue("prevue warmup ${fx.libFile.path} " in r.compile.hint?.text.orEmpty(), r.compile.hint?.text)
+        assertTrue("Ask your agent to read the build settings for ${fx.libFile.path}" in r.compile.hint?.text.orEmpty(), r.compile.hint?.text)
         assertEquals(r.compile.hint, uc.workspace.now.stale.getValue("compile").remedy)
     }
 

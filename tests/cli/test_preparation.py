@@ -178,7 +178,7 @@ else:
         result = json.loads(output)
         self.assertFalse(result["ok"])
         self.assertNotIn("Errno", result["error"])
-        self.assertIn("prevue show", result["error"])
+        self.assertIn("Ask your agent", result["error"])
         self.assertEqual(Path(result["log"]).name, "preparation-server-%s.log" % self.port)
         self.assertIn("slow boot", Path(result["log"]).read_text())
         self.assertFalse(self.log.exists())
@@ -236,6 +236,13 @@ else:
         process = self.launch({"module": ":ui"})
         _, url = self.wait_state()
         base = url.split("/preparation/")[0]
+        with self.assertRaises(HTTPError) as denied:
+            urlopen(base + "/", timeout=2)
+        self.assertEqual(denied.exception.code, 401)
+        guidance = denied.exception.read().decode()
+        self.assertIn("다시 열어", guidance)
+        self.assertIn("Ask your agent to reopen", guidance)
+        self.assertNotRegex(guidance, "prevue open|[a-f0-9]{64}")
         for path in (url, base + "/js/messages.js", base + "/js/react.js", base + "/fonts/PretendardVariable.woff2"):
             with self.assertRaises(HTTPError) as error:
                 urlopen(path, timeout=2)

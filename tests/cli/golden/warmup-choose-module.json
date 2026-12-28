@@ -8,7 +8,7 @@
     "choose": [
       "module"
     ],
-    "error": "can't decide the module — give a file path or --module",
+    "error": "can't decide the module — give a file path or the module argument",
     "modules": [
       ":app",
       ":wear"

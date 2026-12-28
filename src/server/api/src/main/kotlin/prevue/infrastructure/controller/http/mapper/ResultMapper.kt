@@ -123,7 +123,7 @@ internal fun Miss.toJson(): Map<String, Any?> {
 }
 
 private const val NTH = "#N 으로 고른다(목록 아이템은 목록 전체에서 N번째, 아니면 읽는 순서)"
-private const val MIXED_LISTS = "%s 이 목록 여러 개에 있다 — 어느 목록의 #N 인지 가릴 수 없다. matches 의 bounds 로 touch <x> <y>"
+private const val MIXED_LISTS = "%s 이 목록 여러 개에 있다 — 어느 목록의 #N 인지 가릴 수 없다. matches의 bounds에서 좌표를 골라 touch의 x와 y로 전달한다"
 
 private fun Miss.NoSuch.noSuch() = if (total != null) "$at — 목록은 ${total}개다" else {
     val last = at.substringBefore('#') + "#${candidates.size}"
@@ -138,7 +138,7 @@ internal fun Miss.status() = if (this is Miss.Choose) 409 else 422
 internal fun TypeResult.toJson(): Map<String, Any?> = when (this) {
     is TypeResult.Settled -> result.toJson()
     is TypeResult.NoField -> mapOf(
-        "ok" to false, "error" to "포커스된 텍스트 필드가 없다 — 먼저 prevue touch --at <파일>:<라인> 으로 필드를 누른다", "why" to why,
+        "ok" to false, "error" to "포커스된 텍스트 필드가 없다 — touch의 at 인자에 파일:라인을 지정해 필드를 먼저 누른다", "why" to why,
     )
 }
 

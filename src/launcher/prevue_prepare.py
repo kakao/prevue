@@ -135,7 +135,7 @@ def serve(directory):
 
         def do_GET(self):
             if urlsplit(self.path).path == "/":
-                self.reply("에이전트에게 뷰어를 열어 달라고 하세요. Ask your agent to open the viewer.".encode(), status=401)
+                self.reply("이 탭은 인증되지 않았어요. 에이전트에게 Prevue 뷰어를 다시 열어 달라고 요청하세요. This tab is not authenticated. Ask your agent to reopen the Prevue viewer.".encode(), status=401)
             else:
                 self.send_error(404)
 
@@ -344,7 +344,7 @@ def run(mode, port, given, call):
                 server_failed = True
                 server.kill()
                 server.wait()
-                raise RuntimeError("The preparation screen server didn't respond within %g seconds. Run `prevue show` to try again." % SERVER_WAIT)
+                raise RuntimeError("The preparation screen server didn't respond within %g seconds. Ask your agent to show the preview again." % SERVER_WAIT)
             time.sleep(.02)
         info = json.loads((directory / "server.json").read_text())
         url = "http://127.0.0.1:%d/?%s" % (info["port"], urlencode(dict(id=state["id"], **language(call.lang))))
