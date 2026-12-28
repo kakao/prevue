@@ -67,7 +67,7 @@ try {
 
   // 일부러 내리지 않은 끊김은 지금처럼 바로 끊김이다
   await evaluate('window.__before = true');
-  await fetch(new URL('/shutdown', viewer), { method: 'POST', body: '{}' });
+  await fetch(new URL('/shutdown', viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   await until(`window.__before && document.querySelector('#statusText').textContent === 'Disconnected'`, 10000);
   console.log(`통과 ${++checked}: 그냥 내린 서버는 바로 끊김이다`);
 } finally {

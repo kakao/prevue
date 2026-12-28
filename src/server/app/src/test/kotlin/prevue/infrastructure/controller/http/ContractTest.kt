@@ -371,6 +371,7 @@ class ContractTest {
     private fun request(method: String, path: String, body: String?): Pair<Int, Any?> {
         val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         c.requestMethod = method
+        c.setRequestProperty("Content-Type", "application/json")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray(UTF_8)) } }
         val code = c.responseCode
         val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()

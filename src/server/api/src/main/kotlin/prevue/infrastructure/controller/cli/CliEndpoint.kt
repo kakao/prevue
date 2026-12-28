@@ -186,7 +186,7 @@ public class CliEndpoint @Inject internal constructor(
             return composablePreviews(of, indexed(of), File(status.module().repo).canonicalPath)
         }
         val f = File(requireNotNull(b.given(Previews.file)) { "file 또는 of가 필요하다" })
-        return Reply(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.source(f.path).id).map { it.toJson() }))
+        return Reply(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.projectSource(f.path)).map { it.toJson() }))
     }
 
     private suspend fun indexed(of: String) = withTimeoutOrNull(INDEX_MS) {

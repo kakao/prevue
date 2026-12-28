@@ -1,0 +1,31 @@
+package prevue.infrastructure.controller.http
+
+import com.sun.net.httpserver.HttpExchange
+
+internal class Refusal(val status: Int, val error: String)
+
+internal object RequestGuard {
+    fun refusal(ex: HttpExchange, port: Int): Refusal? {
+        val host = ex.header("Host")?.lowercase()
+        val origin = ex.header("Origin")
+        return when {
+            host != "127.0.0.1:$port" && host != "localhost:$port" -> Refusal(FORBIDDEN, "이 서버의 주소가 아니다: Host ${host ?: "없음"}")
+            origin != null && origin != "http://$host" -> Refusal(FORBIDDEN, "다른 출처의 요청은 받지 않는다: $origin")
+            ex.fromOtherSite() && !ex.opensViewer() -> Refusal(FORBIDDEN, "다른 사이트의 요청은 받지 않는다")
+            ex.requestMethod == "POST" && !ex.isJson() -> Refusal(UNSUPPORTED_TYPE, "POST는 Content-Type: application/json만 받는다")
+            else -> null
+        }
+    }
+
+    private fun HttpExchange.header(name: String): String? = requestHeaders.getFirst(name)
+
+    private fun HttpExchange.fromOtherSite() = header("Sec-Fetch-Site").let { it != null && it != "same-origin" && it != "none" }
+
+    private fun HttpExchange.opensViewer() = requestMethod == "GET" && requestURI.path == "/" &&
+        header("Sec-Fetch-Mode") == "navigate" && header("Sec-Fetch-Dest") == "document"
+
+    private fun HttpExchange.isJson() = header("Content-Type")?.substringBefore(';')?.trim().equals("application/json", ignoreCase = true)
+
+    private const val FORBIDDEN = 403
+    private const val UNSUPPORTED_TYPE = 415
+}

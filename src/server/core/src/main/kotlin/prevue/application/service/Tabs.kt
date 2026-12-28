@@ -45,7 +45,7 @@ class Tabs @Inject internal constructor(
         val link = deepLink(target, index)
         val source = link?.first ?: sources.find(target) ?: find(target)?.file?.id
             ?: throw PhraseException(phrase("tabs.noFile", "target" to target))
-        switchTo(ed, source, link?.second ?: Pick(index), params, by, since)
+        switchTo(ed, sources.requireInProject(source), link?.second ?: Pick(index), params, by, since)
     }
 
     suspend fun openFile(source: SourceId, function: String?, by: String): ShowResult? = ws.exclusive { ed ->

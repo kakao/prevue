@@ -95,6 +95,7 @@ class PrevueServerTest {
                 val c = URI("http://127.0.0.1:${port.get(5, TimeUnit.SECONDS)}/shutdown").toURL().openConnection() as HttpURLConnection
                 try {
                     c.requestMethod = "POST"
+                    c.setRequestProperty("Content-Type", "application/json")
                     c.connectTimeout = 2_000; c.readTimeout = 2_000
                     assertEquals(200, c.responseCode)
                     assertEquals(mapOf("ok" to true), Json.parse(c.inputStream.bufferedReader().use { it.readText() }))

@@ -3,6 +3,7 @@ package prevue.application.service
 import prevue.server.fake.realDispatchers
 import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.source.sourceRoot
+import prevue.infrastructure.source.resourceRoot
 import prevue.infrastructure.source.ProjectFiles
 import prevue.server.fake.asSourceFile
 import prevue.infrastructure.bindings.SystemClocks
@@ -21,6 +22,7 @@ import prevue.application.domain.model.Board
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
+import prevue.application.domain.model.ModuleNode
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.Verbatim
 import prevue.server.fake.FakeClock
@@ -56,6 +58,19 @@ class WorkspaceTest {
             assertTrue(sources.source(sources.identify(File(link, "src/A.kt").path)).hosted)
             assertFalse(sources.source(sources.identify(File(tmp, "other/A.kt").path)).hosted)
         } finally { File(tmp, "link").delete(); tmp.deleteRecursively() }
+    }
+
+    @Test fun `프로젝트 안은 저장소 · 저장소 밖 모듈의 소스와 리소스 루트 · 더한 폴더다`() = runBlocking {
+        val tmp = Files.createTempDirectory("prevue-scope").toFile()
+        try {
+            val dirs = listOf("repo", "included/src", "included/res", "watched", "added", "repo-evil").map { File(tmp, it).apply { mkdirs() } }
+            val (repo, src, res, watched, added) = dirs
+            val graph = ModuleGraph(":a", listOf(ModuleNode(":a", listOf(src.sourceRoot()), emptyList(), resRoots = listOf(res.resourceRoot()))))
+            val sources = ProjectFiles(repo, graph, realDispatchers, this, listOf(watched.watchRoot()), listOf(added))
+            fun holds(file: File) = sources.inProject(sources.identify(file.path))
+            for (dir in listOf(repo, src, res, watched, added)) assertTrue(holds(File(dir, "x/A.kt")), dir.path)
+            for (file in listOf(File(tmp, "A.kt"), File(dirs.last(), "A.kt"), File(repo, "../A.kt"), File(src.parentFile, "A.kt"))) assertFalse(holds(file), file.path)
+        } finally { tmp.deleteRecursively() }
     }
 
     @Test fun `줄 밖의 카드 기록이 동시에 와도 하나도 잃지 않는다`() {
