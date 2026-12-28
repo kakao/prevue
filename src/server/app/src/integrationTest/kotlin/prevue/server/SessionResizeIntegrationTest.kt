@@ -278,7 +278,7 @@ class SessionResizeIntegrationTest {
 
     @Test fun `시스템 UI 켬 dp 세션 유지 그림은 targetSdk 35 미만 앱에서 세로와 가로 전환 포함 상태 바 밖이 새 세션과 같다`() = runBlocking {
         val source = File(PearlFixture.dir, "legacy/src/main/kotlin/com/example/pearl/legacy/LegacyWindow.kt")
-        val legacySpec = PearlFixture.dumpOf(PearlFixture.warmupJson(source, "--variant", "debug"))
+        val legacySpec = PearlFixture.dumpOf(PearlFixture.warmupJson(source, variant = "debug"))
         assertTrue(ApkManifest.targetSdk(File(legacySpec.resourceApkPath)) < 35)
         val legacyOut = Files.createTempDirectory("prevue-resize-legacy").toFile()
         try {

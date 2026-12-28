@@ -50,7 +50,7 @@ class Check:
     def board(self, target):
         """[target]의 저장을 기다려 지금 보드의 카드마다 PNG 해시와 reload 줄을 낸다."""
         off = self.b.offset()
-        rc, out, _ = self.b.cli("wait", target, timeout=90)
+        rc, out, _ = self.b.request("wait", files=[target], timeout=90)
         j = json.loads(out)
         if rc != 0 or "cards" not in j:
             sys.exit("wait 실패(%d): %s" % (rc, out[:600]))

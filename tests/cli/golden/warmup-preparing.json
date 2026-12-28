@@ -12,7 +12,6 @@
       }
     ],
     "error": "warmup is already running in the background — wait for it with show, or stop it with stop",
-    "next": "prevue show <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
     "nextCall": {
       "tool": "show",
       "arguments": {

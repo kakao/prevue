@@ -9,7 +9,7 @@
   python3 tools/edit_latency.py report <기록.jsonl>…
   python3 tools/edit_latency.py build-report <기록.jsonl>… [--labels 라벨.json]
 
-먼저 src/clients/cli/bin/prevue setup --offline 으로 build/plugin 을 굽는다. 측정 자리는 ~/.cache/prevue-edit-latency 다 —
+먼저 python3 tools/setup-offline.py 로 build/plugin 을 굽는다. 측정 자리는 ~/.cache/prevue-edit-latency 다 —
 저장소 밖이라 에이전트가 이 저장소의 지침을 읽지 않는다. 서버는 그 자리의 홈과 따로 둔 포트에서 돌아 다른 작업의 서버와
 섞이지 않는다. 시각은 모두 epoch ms 다.
 표시는 headless Chrome 이 새 그림을 처음 그린 프레임이고, 그 그림의 바이트가 정착한 보드의 그림과 같을 때만 센다.
@@ -30,6 +30,8 @@ import threading
 import time
 from fixture_http import request
 from pathlib import Path
+
+from dev_client import sdk_argv
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(os.environ.get("EDIT_LATENCY_HOME") or Path.home() / ".cache/prevue-edit-latency")
@@ -309,14 +311,14 @@ def child_env(watch=None):
     return env
 
 
-def prevue(*args, watch=None, check=True):
-    done = subprocess.run([str(PLUGIN / "bin/prevue"), *map(str, args)], cwd=REPO, env=child_env(watch), capture_output=True, text=True)
+def prevue(name, *, watch=None, check=True, **arguments):
+    done = subprocess.run(sdk_argv(name, arguments, tree=PLUGIN / "cli"), cwd=REPO, env=child_env(watch), capture_output=True, text=True)
     try:
         answer = json.loads(done.stdout.strip().rpartition("\n")[2])
     except ValueError:
         answer = {}
     if check and done.returncode:
-        raise SystemExit(f"prevue {' '.join(map(str, args))} ({done.returncode}): {done.stdout[-800:]} {done.stderr[-400:]}")
+        raise SystemExit(f"prevue {name} ({done.returncode}): {done.stdout[-800:]} {done.stderr[-400:]}")
     return answer
 
 
@@ -375,7 +377,7 @@ def expected_port():
 
 
 def stop(watch):
-    prevue("stop", "--project", REPO, check=False)
+    prevue("stop", project=REPO, check=False)
     shutil.rmtree(PROJECTS / key() / "server", ignore_errors=True)
     watch.go("about:blank")
     time.sleep(0.5)
@@ -410,7 +412,7 @@ def shas(cards):
 
 def broken_save(watch, text):
     save(SCREEN, text)
-    failed = prevue("wait", SCREEN, watch=watch, check=False)
+    failed = prevue("wait", files=[SCREEN], watch=watch, check=False)
     if failed.get("outcome") != "CompileFailed":
         raise SystemExit(f"오류 저장이 실패로 끝나지 않았다: {failed}")
 
@@ -457,6 +459,8 @@ class Record:
     def turn(self, layer, kind, number, turn):
         turn["kind"] = kind
         row = dict(type="turn", layer=layer, kind=kind, n=number, load=os.getloadavg()[0], sleptMs=self.slept(), raw=turn, **measured(turn))
+        if layer == "script":
+            row["client"] = "sdk-subprocess"
         self.write(row)
         fmt = lambda v: "-" if v is None else f"{v / 1000:.2f}s"
         print(f"  {layer} {kind} {number}: 요청→표시 {fmt(row['requestToShown'])} · 저장→표시 {fmt(row['saveToShown'])} · "
@@ -466,15 +470,15 @@ class Record:
 
 def prepare(args):
     if not (ROOT / "build/plugin/server/prevue-env").is_file():
-        raise SystemExit("build/plugin 이 없다 — src/clients/cli/bin/prevue setup --offline 을 먼저 돌린다")
+        raise SystemExit("build/plugin 이 없다 — python3 tools/setup-offline.py 를 먼저 돌린다")
     WORK.mkdir(parents=True, exist_ok=True)
     for old in (REPO, PLUGIN):
         if old.exists():
             if old == REPO and PLUGIN.exists():
-                prevue("stop", "--project", REPO, check=False)
+                prevue("stop", project=REPO, check=False)
             shutil.rmtree(old)
     shutil.copytree(ROOT / "build/plugin", PLUGIN, symlinks=True)
-    shutil.copytree(ROOT / "plugin/.claude-plugin", PLUGIN / ".claude-plugin")
+    shutil.copytree(ROOT / "plugin/.claude-plugin", PLUGIN / ".claude-plugin", dirs_exist_ok=True)
     shutil.copytree(ROOT / "plugin/devices", PLUGIN / "devices", dirs_exist_ok=True)
     shutil.copy2(ROOT / "plugin/VERSION", PLUGIN / "VERSION")
     REPO.mkdir()
@@ -492,7 +496,7 @@ def prepare(args):
     for number in range(1, args.runs + 1):
         shutil.rmtree(PROJECTS / key(), ignore_errors=True)
         started = now_ms()
-        prevue("warmup", SCREEN, "--resources-from", ":app")
+        prevue("warmup", file=SCREEN, resourcesFrom=":app")
         record.write({"type": "warmup", "n": number, "ms": now_ms() - started, "load": os.getloadavg()[0]})
         print(f"  빌드 설정 읽기 {number}: {(now_ms() - started) / 1000:.1f}s", file=sys.stderr)
 
@@ -501,7 +505,7 @@ def script_turn(watch, start, want, answer, before=None):
     if answer.get("exitCode", 1):
         saved = sorted({s["path"] for s in watch.since(start)["saves"]})
         time.sleep(1)
-        prevue("wait", *(saved or [want]), watch=watch, check=False)
+        prevue("wait", files=saved or [want], watch=watch, check=False)
     cards = settled(watch, want)
     until_shown(watch, cards, start)
     turn = dict(request=start, finished=now_ms(), cards=cards, before=before, memory=memory(watch), **watch.since(start))
@@ -527,12 +531,12 @@ def script(args):
             time.sleep(args.gap)
             start = now_ms()
             save(SCREEN, with_preview(screen, 40 if i % 2 else 24))
-            answer = prevue("show", SCREEN, watch=watch, check=False)
+            answer = prevue("show", target=SCREEN, watch=watch, check=False)
             record.turn("script", "cold", i + 1, script_turn(watch, start, SCREEN, answer))
         pristine()
         top = 24
         save(SCREEN, with_preview(screen, top))
-        prevue("show", SCREEN, watch=watch)
+        prevue("show", target=SCREEN, watch=watch)
         settled(watch, SCREEN)
         if not watch.shown:
             watch.go(f"http://127.0.0.1:{watch.port}/")
@@ -541,7 +545,7 @@ def script(args):
             for i in range(args.runs + 1):
                 time.sleep(args.gap)
                 if kind == "open":
-                    prevue("show", SCREEN, watch=watch)
+                    prevue("show", target=SCREEN, watch=watch)
                     settled(watch, SCREEN)
                     time.sleep(args.gap)
                 before = shas(settled(watch))
@@ -558,9 +562,9 @@ def script(args):
                 elif kind in ("padding", "recover"):
                     save(SCREEN, with_preview(screen, top))
                 else:
-                    answer = prevue("show", OPENED_FQN, "--project", REPO, watch=watch, check=False)
+                    answer = prevue("show", target=OPENED_FQN, project=REPO, watch=watch, check=False)
                 if kind != "open":
-                    answer = prevue("wait", STRINGS if kind == "text" else SCREEN, watch=watch, check=False)
+                    answer = prevue("wait", files=[STRINGS if kind == "text" else SCREEN], watch=watch, check=False)
                 turn = script_turn(watch, start, TABS if kind == "open" else SCREEN, answer, before)
                 record.turn("script", kind if i else kind + "-first", i, turn)
     finally:
@@ -689,7 +693,7 @@ def ask(agent, watch, record, kind, number, want, before):
     finished = next((at for at, e in events if e.get("type") == "result"), None)
     saved = sorted({s["path"] for s in watch.since(start)["saves"]})
     if saved:
-        prevue("wait", *saved, watch=watch, check=False)
+        prevue("wait", files=saved, watch=watch, check=False)
     cards = settled(watch, want)
     until_shown(watch, cards, start, 5)
     turn = dict(request=start, finished=finished, cards=cards, calls=calls, before=before, answer=(result or {}).get("result"),
@@ -725,8 +729,8 @@ def previewed(watch, screen):
     stop(watch)
     pristine()
     save(SCREEN, with_preview(screen))
-    prevue("show", SCREEN, watch=watch)
-    prevue("wait", SCREEN, STRINGS, watch=watch)
+    prevue("show", target=SCREEN, watch=watch)
+    prevue("wait", files=[SCREEN, STRINGS], watch=watch)
 
 
 def lap(watch, args, record, number):
@@ -764,10 +768,16 @@ def agent(args):
     report([record.path])
 
 
+def layer_name(row):
+    if row["layer"] == "script" and row.get("tool", "prevue") == "prevue":
+        return "script · " + row.get("client", "cli")
+    return row["layer"]
+
+
 def summary(rows):
     groups = {}
     for row in rows:
-        groups.setdefault((row["layer"], row["kind"]), []).append(row)
+        groups.setdefault((layer_name(row), row["kind"]), []).append(row)
     out = []
     for (layer, kind), group in groups.items():
         line = {"layer": layer, "kind": kind, "n": len(group), "problems": sum(bool(r["problems"]) for r in group),
@@ -985,7 +995,7 @@ def build_turn(watch, args, record, number, kind, condition=""):
     result = results[-1][1] if results else {}
     saved = sorted({s["path"] for s in watch.since(start)["saves"]})
     if saved:
-        prevue("wait", *saved, watch=watch, check=False)
+        prevue("wait", files=saved, watch=watch, check=False)
     cards = settled(watch)
     until_shown(watch, cards, start, 5)
     try:

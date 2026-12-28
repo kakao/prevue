@@ -1,21 +1,18 @@
-"""cli/prevue_plan.py — CLI 의 판정. 가짜 저장소 트리를 임시 디렉터리에 짓고 본다. 실행: python3 -m unittest discover -s tests/cli
+"""launcher/prevue_plan.py — 실행기의 판정. 가짜 저장소 트리를 임시 디렉터리에 짓고 본다. 실행: python3 -m unittest discover -s tests/cli
 
 트리를 커밋하지 않고 짓는 이유: build/ 는 gitignore 이고, 판정이 보는 것은 대개 빈 디렉터리라 git 이 담지 못한다.
 """
 
 import json
 import os
-from pathlib import Path
 import random
 import re
 import socket
-import sys
 import tempfile
 import time
 import unittest
 
-from cli_source import SRC as _SRC, drawn_call
-from clients.cli.next_line import SELF  # noqa: E402
+from cli_source import next_call
 from launcher import prevue_plan as P  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
@@ -44,17 +41,6 @@ def quiet_port_base():
 
 os.environ.setdefault("PREVUE_PORT_BASE", str(quiet_port_base()))
 PORT_BASE = int(os.environ["PREVUE_PORT_BASE"])
-
-
-def search_path(*first):
-    """PATH 를 고정한다 — 응답의 next 머리가 PATH 의 prevue 에 따라 달라진다(test_caller). 원래 PATH 의 prevue 는 뺀다."""
-    rest = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d and not os.path.exists(os.path.join(d, "prevue"))]
-    return os.pathsep.join([*first, *rest])
-
-
-def installed_path():
-    """이 체크아웃의 bin/prevue 가 PATH 의 prevue 다 — 설치본을 PATH 로 부르는 사용자와 같다."""
-    return search_path(os.path.dirname(SELF))
 
 
 def fixture(name):
@@ -355,7 +341,7 @@ class DumpValidity(Case):
         self.assertIsNone(out["classpath"])
         self.assertEqual(out["dumpOutdated"], p)
         self.assertIn("build files changed", out["why"])
-        self.assertTrue(drawn_call(out).startswith("prevue warmup"))
+        self.assertEqual(next_call(out)["tool"], "warmup")
 
 
 # ── plan ────────────────────────────────────────────────────────────────────
@@ -369,7 +355,7 @@ class Plan(Case):
         out, rc = r.plan(":app", f)
         self.assertEqual(rc, 0)
         self.assertEqual(out["variantChosenBy"], "rule")
-        self.assertEqual(drawn_call(out), "prevue start --classpath %s --show %s" % (dump, f))
+        self.assertEqual(next_call(out), P.call("start", classpath=dump, show=f))
 
     def test_덤프가_없으면_warmup(self):
         r = self.repo(":app")
@@ -377,7 +363,7 @@ class Plan(Case):
         r.built(":app", "debug")
         out, rc = r.plan(":app", f)
         self.assertEqual((rc, out["need"], out["classpath"]), (1, "setup", None))
-        self.assertEqual(drawn_call(out), "prevue warmup " + f + " --background")
+        self.assertEqual(next_call(out), P.call("warmup", file=f))
 
     def test_툴체인이_없으면_준비되지_않았다(self):
         r = self.repo(":app")
@@ -403,7 +389,7 @@ class Plan(Case):
         out, rc = r.plan(":core:ui")
         self.assertEqual(rc, 0)
         self.assertEqual((out["resourcesFrom"], out["moduleHasResourceApk"]), (":app", False))
-        self.assertEqual(drawn_call(out), "prevue start --classpath %s --resources-from %s" % (lib, app))
+        self.assertEqual(next_call(out), P.call("start", classpath=lib, resourcesFrom=app))
 
     def test_리소스_후보가_여럿이면_묻는다(self):
         r = self.repo(":app", ":wear", ":core:ui")
@@ -412,7 +398,7 @@ class Plan(Case):
         r.apk(":wear", "debug")
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["choose"]), (2, ["resourcesFrom"]))
-        self.assertIn("--resources-from <:app|:wear>", drawn_call(out))
+        self.assertEqual((next_call(out)["choose"], next_call(out)["options"]), ("resourcesFrom", [":app", ":wear"]))
 
     def app_dump(self, r, app, *holds):
         """앱 덤프. 클래스패스에 담은 모듈들의 산출물을 싣는다(nowinandroid :app 은 feature 모듈을 담고 catalog 는 안 담는다)."""
@@ -426,7 +412,7 @@ class Plan(Case):
         app = self.app_dump(r, ":app", ":core:ui")
         out, rc = r.plan(":core:ui", f)
         self.assertEqual((rc, out["classpath"], out["host"], out["hostChosenBy"]), (0, app, ":app", "only"))
-        self.assertEqual(drawn_call(out), "prevue start --classpath %s --show %s" % (app, f))
+        self.assertEqual(next_call(out), P.call("start", classpath=app, show=f))
         self.assertNotIn("resourcesFrom", out)
         h, _ = P.doctor(out, rc, False, "", f, "", False, "", {"HOME": self.tmp.name})
         self.assertEqual((h["missing"], P.autostart(h)), (["server"], {"classpath": app}))   # show 가 스스로 띄운다
@@ -439,7 +425,7 @@ class Plan(Case):
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["classpath"], out["resourcesFrom"]), (0, lib, ":app"))
         self.assertNotIn("host", out)
-        self.assertTrue(drawn_call(out).endswith("--resources-from %s" % app))
+        self.assertEqual(next_call(out)["arguments"]["resourcesFrom"], app)
 
     def test_앱_덤프가_안_담으면_warmup(self):
         r = self.repo(":app", ":core:ui")
@@ -448,7 +434,7 @@ class Plan(Case):
         self.app_dump(r, ":app")
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["need"], out["classpath"]), (1, "setup", None))
-        self.assertEqual(drawn_call(out), "prevue warmup --module :core:ui --resources-from :app --project " + r.root + " --background")
+        self.assertEqual(next_call(out), P.call("warmup", module=":core:ui", resourcesFrom=":app", project=r.root))
 
     def test_담은_산출물이_사라졌으면_warmup(self):
         # 그 모듈만 clean 했다 — 앱 덤프가 가리키는 jar 가 없으면 첫 렌더가 ClassNotFound 로 죽는다
@@ -477,7 +463,7 @@ class Plan(Case):
         r.dump(":feature", "debug")
         out, rc = r.plan(":feature")
         self.assertEqual((rc, out["resourcesFrom"], out["resourcesFromBy"]), (0, ":app", "contains"))
-        self.assertTrue(drawn_call(out).endswith("--resources-from %s" % app))
+        self.assertEqual(next_call(out)["arguments"]["resourcesFrom"], app)
 
     def test_두_앱이_다_담으면_묻는다(self):
         r = self.repo(":app", ":catalog", ":core:ui")
@@ -488,7 +474,7 @@ class Plan(Case):
         r.dump(":core:ui", "debug")
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["choose"]), (2, ["resourcesFrom"]))
-        self.assertIn("--resources-from <:app|:catalog>", drawn_call(out))
+        self.assertEqual((next_call(out)["choose"], next_call(out)["options"]), ("resourcesFrom", [":app", ":catalog"]))
 
     def test_덤프가_없는_앱은_빼지_않는다(self):
         r = self.repo(":app", ":wear", ":feature")
@@ -497,7 +483,7 @@ class Plan(Case):
         self.app_dump(r, ":app", ":feature")   # :wear 는 덤프가 없어 담는지 모른다
         r.dump(":feature", "debug")
         out, rc = r.plan(":feature")
-        self.assertIn("--resources-from <:app|:wear>", drawn_call(out))
+        self.assertEqual((next_call(out)["choose"], next_call(out)["options"]), ("resourcesFrom", [":app", ":wear"]))
 
     def test_어느_앱도_안_담으면_좁히지_않는다(self):
         r = self.repo(":app", ":catalog", ":feature")
@@ -507,7 +493,7 @@ class Plan(Case):
         self.app_dump(r, ":catalog")
         r.dump(":feature", "debug")
         out, rc = r.plan(":feature")
-        self.assertIn("--resources-from <:app|:catalog>", drawn_call(out))
+        self.assertEqual((next_call(out)["choose"], next_call(out)["options"]), ("resourcesFrom", [":app", ":catalog"]))
 
     def test_고른_것을_기억해_다시_묻지_않는다(self):
         r = self.repo(":app", ":catalog", ":core:ui")
@@ -519,7 +505,7 @@ class Plan(Case):
         self.assertEqual(P.warmup_resources(r.root, ":core:ui", "debug", lib, ":app")[0], ":app")
         out, rc = r.plan(":core:ui")
         self.assertEqual((rc, out["resourcesFrom"], out["resourcesFromBy"]), (0, ":app", "remembered"))
-        self.assertTrue(drawn_call(out).endswith("--resources-from %s" % app))
+        self.assertEqual(next_call(out)["arguments"]["resourcesFrom"], app)
 
     def test_기억한_것이_후보에서_빠지면_다시_묻는다(self):
         r = self.repo(":app", ":catalog", ":wear", ":core:ui")
@@ -535,7 +521,7 @@ class Plan(Case):
         r.built(":app", "devRelease")
         out, rc = r.plan(":app")
         self.assertEqual((rc, out["choose"]), (2, ["variant"]))
-        self.assertIn("--variant <devRelease>", drawn_call(out))
+        self.assertEqual((next_call(out)["choose"], next_call(out)["options"]), ("variant", ["devRelease"]))
 
     def test_안_빌드된_모듈은_다른_모듈에서_이름을_본다(self):
         r = self.repo(":app", ":core:ui")
@@ -583,7 +569,7 @@ class Plan(Case):
         err = P.locate_module(r.root, "", for_warmup=True)[1]
         self.assertEqual(err["choose"], ["module"])
         self.assertEqual((err["ask"], err["options"]), (P.say("choose-module"), err["modules"]))
-        self.assertEqual(drawn_call(err), "prevue warmup --project %s --module <%s> --background" % (r.root, "|".join(err["modules"])))
+        self.assertEqual(next_call(err), P.call("warmup", project=r.root, choose="module", options=err["modules"]))
 
 
 # ── doctor ──────────────────────────────────────────────────────────────────
@@ -605,7 +591,7 @@ class Doctor(Case):
     def test_빌드_설정을_읽어_둔_모듈의_리소스만_낡으면_묻지_않고_다시_읽는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app", dstale=["resources"])
-        self.assertEqual((rc, out["ok"], out["missing"], drawn_call(out)), (1, False, ["dump"], "prevue warmup " + f + " --background"))
+        self.assertEqual((rc, out["ok"], out["missing"], next_call(out)), (1, False, ["dump"], P.call("warmup", file=f)))
         self.assertFalse({"ask", "options", "tell"} & set(out))
 
     def test_리소스와_빌드_파일이_함께_낡으면_묻는다(self):
@@ -624,7 +610,7 @@ class Doctor(Case):
         r.built(":core:ui", "debug")
         r.apk(":app", "debug")
         out, _ = self.doctor(r.plan(":core:ui", f), f, alive=True, dmod=":app", dmods=(":core:ui", ":app"), dstale=["resources"])
-        self.assertEqual((out["missing"], drawn_call(out)), (["dump"], "prevue warmup %s --resources-from :app --background" % f))
+        self.assertEqual((out["missing"], next_call(out)), (["dump"], P.call("warmup", file=f, resourcesFrom=":app")))
 
     def test_빌드_파일이_낡은_서버는_설정이_바뀌었다고_묻는다(self):
         plan, f = self.ready_plan()
@@ -639,7 +625,7 @@ class Doctor(Case):
     def test_툴체인도_없으면_then_이_다시_뜨기다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor((dict(plan[0], toolchain=False), plan[1]), f, alive=True, dmod=":app", dstale=["resources"])
-        self.assertEqual((out["missing"], drawn_call(out), drawn_call(out, "then")), (["toolchain", "dump"], "prevue setup --background", "prevue warmup " + f + " --background"))
+        self.assertEqual((out["missing"], next_call(out), next_call(out, "then")), (["toolchain", "dump"], P.call("setup"), P.call("warmup", file=f)))
 
     def test_낡음을_쥔_서버는_변형이_달라도_warmup_이_내린다(self):
         st = json.dumps({"module": ":app", "modules": [":core:ui", ":app"], "variant": "demoDebug", "root": "/r",
@@ -651,17 +637,17 @@ class Doctor(Case):
     def test_서버까지_있으면_show(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, alive=True, dmod=":app")
-        self.assertEqual((rc, out["missing"], drawn_call(out)), (0, [], "prevue show " + f))
+        self.assertEqual((rc, out["missing"], next_call(out)), (0, [], P.call("show", target=f)))
 
     def test_서버만_없으면_show(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f)
-        self.assertEqual((rc, out["missing"], drawn_call(out)), (1, ["server"], "prevue show " + f))
+        self.assertEqual((rc, out["missing"], next_call(out)), (1, ["server"], P.call("show", target=f)))
 
     def test_java_가_없으면_띄우지_않고_JDK_를_말한다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, nojdk="/Applications/Android Studio.app/Contents/jbr/Contents/Home")
-        self.assertEqual((rc, out["missing"], drawn_call(out)), (1, ["jdk", "server"], "prevue doctor " + f))
+        self.assertEqual((rc, out["missing"], next_call(out)), (1, ["jdk", "server"], P.call("doctor", file=f)))
         self.assertEqual(out["tell"], P.runtime_tell({"jdk": "/Applications/Android Studio.app/Contents/jbr/Contents/Home"}))
         self.assertIsNone(P.autostart(out))
 
@@ -670,7 +656,7 @@ class Doctor(Case):
         f = r.src(":app")
         r.built(":app", "debug")
         out, _ = self.doctor(r.plan(":app", f, toolchain=False), f, nojdk="/nope")
-        self.assertEqual((out["missing"], drawn_call(out)), (["jdk", "toolchain", "dump", "server"], "prevue doctor " + f))
+        self.assertEqual((out["missing"], next_call(out)), (["jdk", "toolchain", "dump", "server"], P.call("doctor", file=f)))
         self.assertEqual((out["tell"], "ask" in out, "thenCall" in out), (P.runtime_tell({"jdk": "/nope"}), False, False))
 
     def test_저장소를_못_찾은_이유가_java_보다_먼저다(self):
@@ -719,8 +705,8 @@ class Doctor(Case):
         f = r.src(":app")
         r.built(":app", "debug")
         out, rc = self.doctor(r.plan(":app", f, toolchain=False), f, nosdk="/sdk")
-        self.assertEqual((rc, out["missing"], out["sdk"], drawn_call(out)),
-                         (1, ["sdk", "toolchain", "dump", "server"], "/sdk", "prevue doctor " + f))
+        self.assertEqual((rc, out["missing"], out["sdk"], next_call(out)),
+                         (1, ["sdk", "toolchain", "dump", "server"], "/sdk", P.call("doctor", file=f)))
         self.assertEqual((out["tell"], "ask" in out, "thenCall" in out), (P.runtime_tell({"sdk": "/sdk"}), False, False))
 
     # 지킬 것: 둘 다 없으면 한 번에 말한다 — java 만 깔고 다시 물었을 때 SDK 로 또 막히면 대화가 두 번 끊긴다
@@ -769,13 +755,13 @@ class Doctor(Case):
         f = r.src(":core:ui")
         r.built(":core:ui", "debug")
         out, rc = self.doctor(r.plan(":core:ui", f), f, alive=True, dmod=":app", dmods=(":core:ui", ":app"))
-        self.assertEqual((rc, out["missing"], drawn_call(out), out["server"]), (0, [], "prevue show " + f, True))
+        self.assertEqual((rc, out["missing"], next_call(out), out["server"]), (0, [], P.call("show", target=f), True))
         self.assertNotIn("serverModule", out)
 
     def test_앱에_없는_모듈은_새_자리에_띄운다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f, alive=True, dmod=":feature:x", dmods=(":feature:x", ":demo"))
-        self.assertEqual((out["missing"], drawn_call(out)), (["server"], "prevue show " + f))
+        self.assertEqual((out["missing"], next_call(out)), (["server"], P.call("show", target=f)))
         self.assertNotIn("serverModule", out)
 
     def test_툴체인과_덤프가_없으면_한_번에(self):
@@ -784,7 +770,7 @@ class Doctor(Case):
         r.built(":app", "debug")
         out, rc = self.doctor(r.plan(":app", f, toolchain=False), f)
         self.assertEqual((rc, out["missing"]), (1, ["toolchain", "dump", "server"]))
-        self.assertEqual((drawn_call(out), drawn_call(out, "then")), ("prevue setup --background", "prevue warmup " + f + " --background"))
+        self.assertEqual((next_call(out), next_call(out, "then")), (P.call("setup"), P.call("warmup", file=f)))
 
     def test_닿지_못하면_셸을_바꾼다(self):
         plan, f = self.ready_plan()
@@ -809,7 +795,7 @@ class Doctor(Case):
     def test_판올림_뒤에도_첫_프리뷰는_두_번(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "CODEX_SANDBOX": "seatbelt"})
-        self.assertEqual((rc, out["missing"], drawn_call(out)), (1, ["server"], "prevue show " + f))
+        self.assertEqual((rc, out["missing"], next_call(out)), (1, ["server"], P.call("show", target=f)))
         self.assertNotIn("thenCall", out)
 
     def test_고를_것이_남으면_2(self):
@@ -895,7 +881,7 @@ class Doctor(Case):
         self.assertEqual(out["options"], [":app", ":wear"])
         self.assertEqual(out["ask"], P.say("choose-app") + " " + P.say("dump"))
         self.assertNotIn(P.say("proceed"), out["ask"])        # 후보 하나를 고르는 것이 곧 승인이다
-        self.assertIn("--resources-from <:app|:wear>", drawn_call(out))
+        self.assertEqual((next_call(out)["choose"], next_call(out)["options"]), ("resourcesFrom", [":app", ":wear"]))
 
     def test_툴체인도_없으면_고르기는_then_의_자리에서(self):
         r = self.repo(":app", ":wear", ":core:ui")
@@ -904,7 +890,7 @@ class Doctor(Case):
         r.apk(":app", "debug")
         r.apk(":wear", "debug")
         out, _ = self.doctor(r.plan(":core:ui", f, toolchain=False), f)
-        self.assertEqual((drawn_call(out), out["options"]), ("prevue setup --background", [":app", ":wear"]))
+        self.assertEqual((next_call(out), out["options"]), (P.call("setup"), [":app", ":wear"]))
         self.assertEqual(out["ask"], P.say("choose-app") + " " + P.say("toolchain-dump"))
 
     def test_닿지_못하면_전하고_멈춘다(self):
@@ -933,9 +919,7 @@ class Doctor(Case):
     def test_문장_파일은_모두_쓰인다(self):
         with open(P.__file__, encoding="utf-8") as fh:
             src = fh.read()
-        with open(SELF, encoding="utf-8") as fh:
-            src += fh.read()             # python3 문장은 bin/prevue 가 python 없이 읽는다
-        for name in sorted(n[:-4] for n in os.listdir(P.ASK_DIR)):
+        for name in sorted(n[:-4] for n in os.listdir(P.ASK_DIR) if n != "python3.txt"):
             with self.subTest(name=name):
                 self.assertRegex(src, r'"%s"|ask/%s\.txt' % (re.escape(name), re.escape(name)))
 
@@ -943,7 +927,7 @@ class Doctor(Case):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f)
         self.assertEqual(P.autostart(out), {"classpath": out["classpath"]})
-        self.assertEqual(drawn_call(out), "prevue show " + f)
+        self.assertEqual(next_call(out), P.call("show", target=f))
 
     def test_승인이_드는_것이_남으면_띄우지_않는다(self):
         r = self.repo(":app")
@@ -969,7 +953,7 @@ class Doctor(Case):
             fh.write("// 개명\n")
         out, rc = self.doctor(r.plan(":app", f), f)
         self.assertEqual((rc, out["missing"]), (1, ["dump", "server"]))
-        self.assertTrue(drawn_call(out).startswith("prevue warmup "))
+        self.assertEqual(next_call(out)["tool"], "warmup")
         self.assertIsNone(P.autostart(out))
 
 
@@ -1123,7 +1107,7 @@ class GradleFailure(Case):
     def test_KMP_모듈을_담은_앱이_여럿이면_고르게_한다(self):
         retry, host, resp = self.kmp(":k9 [debug]; :tb [debug]")
         self.assertEqual((retry, host, resp["need"], resp["choose"]), ("", "", "choose", ["resourcesFrom"]))
-        self.assertEqual(drawn_call(resp), "prevue warmup /r/app/ui/src/commonMain/kotlin/A.kt --resources-from <:k9|:tb> --background")
+        self.assertEqual(next_call(resp), P.call("warmup", file="/r/app/ui/src/commonMain/kotlin/A.kt", choose="resourcesFrom", options=[":k9", ":tb"]))
         self.assertIn("ask", resp)
 
     def test_KMP_모듈의_앱을_사람이_골랐으면_그것을_뜬다(self):
@@ -1163,13 +1147,13 @@ class WarmupResources(Case):
         r.apk(":wear", "debug")
         out = P.warmup_resources(r.root, ":core:ui", "debug", dump, "", "/abs/Screen.kt")[1]
         self.assertEqual((out["ask"], out["options"]), (P.say("choose-app"), [":app", ":wear"]))   # 승인은 이미 받았다
-        self.assertEqual(drawn_call(out), "prevue warmup /abs/Screen.kt --resources-from <:app|:wear> --background")
+        self.assertEqual(next_call(out), P.call("warmup", file="/abs/Screen.kt", choose="resourcesFrom", options=[":app", ":wear"]))
 
     def test_빌드된_APK가_하나도_없으면_include_목록에서_고른다(self):
         r = self.repo(":app", ":wear", ":core:ui")
         out = P.warmup_resources(r.root, ":core:ui", "debug", r.dump(":core:ui", "debug"), "", "/abs/Screen.kt")[1]
         self.assertEqual(out["options"], [":app", ":wear"])
-        self.assertEqual(drawn_call(out), "prevue warmup /abs/Screen.kt --resources-from <:app|:wear> --background")
+        self.assertEqual(next_call(out), P.call("warmup", file="/abs/Screen.kt", choose="resourcesFrom", options=[":app", ":wear"]))
 
     def test_리소스_모듈의_변형은_그_모듈의_것(self):
         r = self.repo(":app", ":core:ui")

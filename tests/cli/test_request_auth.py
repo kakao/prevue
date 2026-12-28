@@ -46,7 +46,7 @@ class Sessions(unittest.TestCase):
         folder = self.publish(port)
         auth.write(folder / "target", json.dumps(["checkout", "app", "", "repo"]))
         auth.write(folder / "restart", "restart")
-        result = subprocess.run([cli_source.CLI, "stop", "--port", str(port)],
+        result = subprocess.run(cli_source.sdk_argv("stop", {}, port=port),
                                 env=dict(os.environ, PREVUE_HOME=str(self.directory.parent)),
                                 capture_output=True, text=True)
         self.assertEqual(0, result.returncode, result.stdout)

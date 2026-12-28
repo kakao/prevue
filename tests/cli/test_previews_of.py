@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from cli_source import CLI
+from cli_source import sdk_argv
 from auth_server import SignedHandler
 from test_seat import ROOT, ServerSeat
 
@@ -46,15 +46,15 @@ class Waiting(ServerSeat):
         SlowIndex.asked = []
         super().setUp()
 
-    def run_cli(self, *args):
+    def previews(self, **arguments):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        return subprocess.run([str(CLI), "previews", *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        return subprocess.run(sdk_argv("previews", arguments), capture_output=True, text=True, cwd=self.tmp.name, env=env)
 
     def test_서버의_판정과_종료_코드를_한_번_물어_그대로_낸다(self):
         for name, code in (("previews.of", 0), ("previews.of.none", 1), ("previews.of.pending", 3)):
             with self.subTest(name):
                 SlowIndex.asked, SlowIndex.answer = [], recorded(name)
-                p = self.run_cli("--of", "lib.Badge", self.file)
+                p = self.previews(of="lib.Badge", file=self.file)
                 self.assertEqual((p.returncode, json.loads(p.stdout)), (code, recorded(name)), p.stderr)
                 self.assertEqual(SlowIndex.asked, [{"of": "lib.Badge", "file": self.file, "by": "cli"}])
 
@@ -66,7 +66,7 @@ class Waiting(ServerSeat):
         gradlew.touch()
         gradlew.chmod(0o755)
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(CLI), "previews", "--of", "Badge"], capture_output=True, text=True, cwd=other, env=env)
+        p = subprocess.run(sdk_argv("previews", {"of": "Badge"}), capture_output=True, text=True, cwd=other, env=env)
         self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
         self.assertEqual(SlowIndex.asked, [])
 
@@ -81,7 +81,7 @@ class NoServer(ServerSeat):
         for f in Path(self.home, ".prevue", "servers").glob("server-*.pid"):
             f.unlink()
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        p = subprocess.run([str(CLI), "previews", "--of", "Badge", self.file], capture_output=True, text=True,
+        p = subprocess.run(sdk_argv("previews", {"of": "Badge", "file": self.file}), capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
         self.assertIn("prevue show <file>", json.loads(p.stdout)["error"])

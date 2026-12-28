@@ -7,9 +7,9 @@ import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { viewerFile, serverFetch } from "../tests/viewer/prevue-server.mjs";
 import { openChrome } from "../tests/viewer/browser.mjs";
+import { prevue, previewCards } from "./prevue-mcp.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PREVUE = join(ROOT, "src/clients/cli/bin/prevue");
 const OUT = join(ROOT, "assets");
 const FAVICON = `data:image/svg+xml;base64,${readFileSync(join(ROOT, "assets/icon.svg")).toString("base64")}`;
 const SCALE = 2;   // 1x 는 레티나에서 글자가 뭉개진다
@@ -44,35 +44,29 @@ const KC = {
 
 const opt = {}, only = [];
 for (let a = process.argv.slice(2), i = 0; i < a.length; i++) a[i].startsWith("--") ? (opt[a[i].slice(2)] = a[++i]) : only.push(a[i]);
+for (const key of ["nia", "kotlinconf", "pearl-a", "pearl-b"]) if (opt[key]) opt[key] = resolve(opt[key]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const pace = ms => ms * +(opt.pace || PACE);
 
 // ── prevue ───────────────────────────────────────────────────────────────
 
-function prevue(cwd, ...args) {
-  const r = spawnSync(PREVUE, args, { cwd, encoding: "utf8", timeout: 240_000 });
-  let json = null;
-  try { json = JSON.parse(r.stdout); } catch { /* 사용법 등은 JSON 이 아니다 */ }
-  return { code: r.status, json, text: (r.stdout || "") + (r.stderr || "") };
-}
-
 async function viewer(repo, files) {
   if (!repo) throw new Error("저장소 경로가 없다 — --nia · --pearl-a · --pearl-b · --kotlinconf");
   const abs = files.map(f => join(repo, f));
-  const h = prevue(repo, "doctor", abs[0]).json;
+  const h = (await prevue("doctor", { file: abs[0] })).json;
   if (!h) throw new Error(`${abs[0]}: doctor 가 답하지 않는다`);
   if (!h.server) {
     const lack = (h.missing || []).filter(m => m !== "server");
     if (lack.length || !h.classpath) throw new Error(`${repo}: 준비가 덜 됐다(${lack.join(", ") || "덤프"}) — 에이전트로 이 저장소의 프리뷰를 한 번 띄운다`);
-    const s = prevue(repo, "start", "--classpath", h.classpath, ...(h.resourcesClasspath ? ["--resources-from", h.resourcesClasspath] : []), "--no-open");
+    const s = await prevue("start", { classpath: h.classpath, resourcesFrom: h.resourcesClasspath || undefined, noOpen: true });
     if (s.code) throw new Error(`서버를 못 띄웠다: ${s.text.slice(0, 400)}`);
   }
-  const st = prevue(repo, "status").json;
+  const st = (await prevue("status", { project: repo })).json;
   await post(st.viewer, "/viewer/exit");                 // 앞 장면이 남긴 작업 공간
-  for (const t of st.tabs || []) if (!abs.includes(t.file)) prevue(repo, "close", t.file || t.fqn);
+  for (const t of st.tabs || []) if (!abs.includes(t.file)) await prevue("close", { target: t.file || t.fqn, project: repo });
   for (const f of abs) {
-    const r = prevue(repo, "show", f);
+    const r = await previewCards("show", { target: f });
     if (r.code === 1 && r.json?.cards) {   // 실패한 카드가 있어도 탭은 열렸다 — 보드를 찍는 장면이면 파일을 바꾼다
       const bad = r.json.cards.filter(x => !x.ok).map(x => `${x.index} ${x.name}(${x.failure})`);
       console.warn(`  ${f.split("/").pop()}: 실패한 카드 ${bad.join(", ")}`);
@@ -81,16 +75,8 @@ async function viewer(repo, files) {
   return st.viewer;
 }
 
-/** prevue 를 기다리지 않고 띄운다 — 두 워크트리의 wait 를 같은 때 돌리려고. 벽시계 ms 와 JSON 을 낸다. */
-function prevueAsync(cwd, ...args) {
-  return new Promise((ok, no) => {
-    const t = Date.now(), p = spawn(PREVUE, args, { cwd, timeout: 240_000 });
-    let out = "", err = "";
-    p.stdout.on("data", d => (out += d));
-    p.stderr.on("data", d => (err += d));
-    p.on("error", no);
-    p.on("close", code => { let json = null; try { json = JSON.parse(out); } catch { /* 사용법 등 */ } ok({ code, json, ms: Date.now() - t, text: out + err }); });
-  });
+function waitForFiles(...files) {
+  return previewCards("wait", { files });
 }
 
 const post = (base, path, body = {}) =>
@@ -404,7 +390,7 @@ function gifSink() {
  */
 async function interactiveGif(c, name, repo, file, fn, act) {
   const url = await viewer(repo, [file]);
-  const card = (prevue(repo, "board").json?.cards || []).find(x => x.name === fn);
+  const card = ((await previewCards("board", { project: repo })).json?.cards || []).find(x => x.name === fn);
   if (!card) throw new Error(`${file}: ${fn} 카드가 없다`);
   const w = +(opt.iw || 480), h = +(opt.ih || 860);
   await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
@@ -424,7 +410,7 @@ async function interactiveGif(c, name, repo, file, fn, act) {
  */
 async function devicesGif(c, name, repo, file, fn, act, setup) {
   const url = await viewer(repo, [file]);
-  const card = (prevue(repo, "board").json?.cards || []).find(x => x.name === fn);
+  const card = ((await previewCards("board", { project: repo })).json?.cards || []).find(x => x.name === fn);
   if (!card) throw new Error(`${file}: ${fn} 카드가 없다`);
   const w = +(opt.dw || 930), h = +(opt.dh || 860);
   await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
@@ -496,7 +482,6 @@ async function loopPair(c, name, before, after, titles) {
   console.log(`${name}.png  ${W * SCALE}×${H * SCALE}`);
 }
 
-// ── 저장 장면(worktrees · match) — 사본에 실제로 저장하고 prevue wait 결과를 창 아래 터미널 띠에 찍는다 ──
 
 /** 고칠 자리가 사본에 그대로 있을 때만 바꾼다 — 픽스처가 바뀌어 맞는 자리가 없으면 그 자리에서 멈춘다. */
 function edit(scene, text, from, to) {
@@ -505,7 +490,7 @@ function edit(scene, text, from, to) {
 }
 
 function waited(scene, r) {
-  if (r.code !== 0 || !r.json?.cards) throw new Error(`${scene}: prevue wait 종료 ${r.code} — ${r.text.slice(0, 400)}`);
+  if (r.code !== 0 || !r.json?.cards) throw new Error(`${scene}: SDK wait 종료 ${r.code} — ${r.text.slice(0, 400)}`);
   return `✓ ${r.json.cards.length} previews redrawn · ${(r.ms / 1000).toFixed(1)} s`;
 }
 
@@ -646,7 +631,7 @@ const SCENES = {
   // 뷰어만 담는다(탭 줄 · 주소창 없음). 결과는 assets/<--out, kmp-party>.webp(img2webp). --kw · --kh(창) · --party(초) · --q(품질)
   async party(c) {
     const url = await viewer(opt.kotlinconf, [KC.talk, KC.party]);
-    const card = (prevue(opt.kotlinconf, "board").json?.cards || []).find(x => x.name === "PartyAnimationPreview" && x.params?.name === "Dark");
+    const card = ((await previewCards("board", { project: opt.kotlinconf })).json?.cards || []).find(x => x.name === "PartyAnimationPreview" && x.params?.name === "Dark");
     if (!card) throw new Error("PartyAnimation 의 Dark 카드가 없다");
     const w = +(opt.kw || 760), h = +(opt.kh || 620), party = +(opt.party || 3);
     await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
@@ -693,7 +678,7 @@ const SCENES = {
   async pointing(c) {
     const repo = opt["pearl-a"];
     const url = await viewer(repo, [PEARL.showcase]);
-    const card = (prevue(repo, "board").json?.cards || []).find(x => x.name === "HomeTourPreview");
+    const card = ((await previewCards("board", { project: repo })).json?.cards || []).find(x => x.name === "HomeTourPreview");
     if (!card) throw new Error("ShowcasePreviews 의 HomeTourPreview 카드가 없다");
     const w = +(opt.pw || 1280), h = +(opt.ph || 820);
     const named = name => `document.querySelector(".point-card .pc-name")?.textContent === ${JSON.stringify(name)}`;
@@ -793,22 +778,22 @@ const SCENES = {
       ta.say("✎ Theme.kt  forest → purple", "ed"); tb.say("✎ strings.xml  headline → \"Big cards, big sips\"", "ed");
       writeFileSync(keep[0][0], forest("5458C4", "6F74DD"));                  // ① 두 쪽이 같은 때 저장한다
       writeFileSync(keep[1][0], edit("worktrees", keep[1][1], "What\\'s your sip today?", "Big cards, big sips"));
-      ta.say("$ prevue wait"); tb.say("$ prevue wait");
-      const both = await Promise.allSettled([prevueAsync(A, "wait", join(A, PEARL.theme)).then(r => ta.say(waited("worktrees", r), "ok")),
-                                             prevueAsync(B, "wait", join(B, PEARL.strings)).then(r => tb.say(waited("worktrees", r), "ok"))]);
+      ta.say("SDK · wait"); tb.say("SDK · wait");
+      const both = await Promise.allSettled([waitForFiles(join(A, PEARL.theme)).then(r => ta.say(waited("worktrees", r), "ok")),
+                                             waitForFiles(join(B, PEARL.strings)).then(r => tb.say(waited("worktrees", r), "ok"))]);
       const bad = both.filter(x => x.status === "rejected").map(x => x.reason.message);   // 한쪽이 실패해도 다른 쪽 wait 를 끝까지 기다린 뒤 둘 다 알린다
       if (bad.length) throw new Error(bad.join(" / "));
       await sleep(pace(2600));
       ta.say("✎ Theme.kt  forest → orange", "ed");                           // ② 왼쪽만 — 오른쪽은 그대로다
       writeFileSync(keep[0][0], forest("E8622C", "F07A45"));
-      ta.say("$ prevue wait");
-      ta.say(waited("worktrees", await prevueAsync(A, "wait", join(A, PEARL.theme))), "ok");
+      ta.say("SDK · wait");
+      ta.say(waited("worktrees", await waitForFiles(join(A, PEARL.theme))), "ok");
       await sleep(pace(2600));
       t1 = Date.now() / 1000;
       [fa, fb] = await Promise.all([ra.stop(), rb.stop()]);
     } finally {
       for (const [f, t] of keep) writeFileSync(f, t);
-      for (const r of await Promise.all([prevueAsync(A, "wait", join(A, PEARL.theme)), prevueAsync(B, "wait", join(B, PEARL.strings))]))   // 다음 장면이 되돌리는 중의 그림을 찍지 않게
+      for (const r of await Promise.all([waitForFiles(join(A, PEARL.theme)), waitForFiles(join(B, PEARL.strings))]))   // 다음 장면이 되돌리는 중의 그림을 찍지 않게
         if (r.code !== 0) console.warn(`  worktrees: 되돌린 뒤 wait 종료 ${r.code} — 다음 장면 전에 서버를 본다: ${r.text.slice(0, 200)}`);
       await Promise.all(browsers.map(b => b.close()));
     }
@@ -824,14 +809,13 @@ const SCENES = {
       return [show("ia", ${JSON.stringify(atA(t))}), show("ib", ${JSON.stringify(atB(t))})];`);
   },
   // 시안 맞추기 — 에이전트가 시안(mockup.png)을 보고 저장할 때마다 Preview 가 바뀌어(여백 → 색 → 글자 크기) 세 번 만에 시안과 같아진다.
-  // 시안은 손대지 않은 사본의 PearlListPreview 그림이다. 녹화 전에 세 값을 틀어 두고, 한 값씩 되돌려 저장하며 prevue wait 를 돌린다.
   // 일치 줄은 마지막 그림이 시안과 픽셀까지 같을 때만 찍는다 — 다르면 멈춘다(Prevue 에 비교 명령은 없다. 비교는 에이전트의 일이라 에이전트의 말로 찍는다).
   // 가운데 창은 그 파일의 보드다 — 단일 뷰는 카드가 인터랙티브가 돼 wait 가 다른 카드를 기다리지 않는다. 사람 손(포인터)은 나오지 않는다. --mw · --mh(가운데 창)
   async match(c) {
     const repo = opt["pearl-a"], fn = "PearlListPreview";
     const url = await viewer(repo, [PEARL.previews]);
     const cardOf = cards => (cards || []).find(x => x.name === fn);
-    const first = cardOf(prevue(repo, "board").json?.cards);
+    const first = cardOf((await previewCards("board", { project: repo })).json?.cards);
     if (!first) throw new Error(`PearlPreviews 의 ${fn} 카드가 없다`);
     const mockup = readFileSync(first.image).toString("base64");
     const screen = join(repo, PEARL.screen), theme = join(repo, PEARL.theme);
@@ -845,8 +829,8 @@ const SCENES = {
     const { say } = tm;
     const save = async (file, text) => {
       writeFileSync(file, text);
-      say("$ prevue wait");
-      const r = await prevueAsync(repo, "wait", file);
+      say("SDK · wait");
+      const r = await waitForFiles(file);
       say(waited("match", r), "ok");
       return r;
     };
@@ -854,7 +838,7 @@ const SCENES = {
     try {
       writeFileSync(screen, screenWith(true, true));                         // 녹화 전 — 시안과 세 군데가 다른 화면
       writeFileSync(theme, forestOff);
-      waited("match", await prevueAsync(repo, "wait", screen, theme));
+      waited("match", await waitForFiles(screen, theme));
       cc = await chrome();
       rec = await screencast(cc, url, ww, vh);
       await sleep(1200);
@@ -887,7 +871,7 @@ const SCENES = {
       frames = await rec.stop();
     } finally {
       for (const [f, t] of keep) writeFileSync(f, t);
-      const r = await prevueAsync(repo, "wait", screen, theme);
+      const r = await waitForFiles(screen, theme);
       if (r.code !== 0) console.warn(`  match: 되돌린 뒤 wait 종료 ${r.code} — 다음 장면 전에 서버를 본다: ${r.text.slice(0, 200)}`);
       await cc?.close();
     }

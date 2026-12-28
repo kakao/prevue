@@ -8,18 +8,19 @@ PARTS = ("bin", "cli", "skills")
 REPO = Path(__file__).resolve().parent.parent
 
 
-def copy_client(repo, output):
+def copy_client(repo, output, *, release=False):
     src = repo / "src"
     cli = src / "clients/cli"
     (output / "bin").mkdir(parents=True, exist_ok=True)
-    for command in ("prevue", "prevue-mcp"):
+    for command in (("prevue", "prevue-mcp") if release else ("prevue-mcp",)):
         shutil.copy2(cli / "bin" / command, output / "bin" / command)
     libraries = {
-        "clients/cli": cli,
         "clients/sdk": src / "clients/sdk",
         "clients/mcp": src / "clients/mcp",
         "launcher": src / "launcher",
     }
+    if release:
+        libraries["clients/cli"] = cli
     for target, directory in libraries.items():
         dest = output / "cli" / target
         dest.mkdir(parents=True, exist_ok=True)
@@ -29,10 +30,10 @@ def copy_client(repo, output):
     shutil.copytree(src / "contract", output / "cli/contract", dirs_exist_ok=True)
 
 
-def bake(repo, output):
+def bake(repo, output, *, release=False):
     with tempfile.TemporaryDirectory(prefix="prevue-client-") as scratch:
         staging = Path(scratch)
-        copy_client(repo, staging)
+        copy_client(repo, staging, release=release)
         subprocess.run(["sh", str(repo / "tools/gen-agents.sh"), "--product", str(staging / "skills")], check=True)
         for part in PARTS:
             target, source = output / part, staging / part
@@ -50,8 +51,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("--client-only", action="store_true")
+    parser.add_argument("--release", action="store_true")
     args = parser.parse_args()
     if args.client_only:
-        copy_client(REPO, args.output)
+        copy_client(REPO, args.output, release=args.release)
     else:
-        bake(REPO, args.output)
+        bake(REPO, args.output, release=args.release)

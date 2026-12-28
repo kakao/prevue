@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.infrastructure.json.Json
 import prevue.infrastructure.source.sourceRoot
 import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
@@ -139,10 +140,14 @@ class KmpRenderIntegrationTest {
     }
 
     @Test @Order(9) fun `KMP 모듈 파일로 warmup하면 그 모듈을 담은 앱 덤프를 뜬다`() {
-        for (args in listOf(emptyArray(), arrayOf("--variant", "debug"))) {
-            val json = PearlFixture.warmupJson(PearlKmpFixture.board, *args, env = noKonan)
-            assertTrue("\"ok\": true" in json && "\"module\": \":app\"" in json, "${args.toList()} — $json")
-            assertTrue(json.contains("--show ") && json.contains(PearlKmpFixture.board.name), json)
+        for (variant in listOf(null, "debug")) {
+            val json = PearlFixture.warmupJson(PearlKmpFixture.board, variant = variant, env = noKonan)
+            val response = Json.parse(json) as Map<*, *>
+            assertEquals(true, response["ok"], "$variant — $json")
+            assertEquals(":app", response["module"])
+            val next = response["nextCall"] as Map<*, *>
+            assertEquals("start", next["tool"])
+            assertEquals(PearlKmpFixture.board.absolutePath, (next["arguments"] as Map<*, *>)["show"])
         }
     }
 
@@ -165,7 +170,7 @@ class KmpRenderIntegrationTest {
     }
 
     private fun appDump(env: Map<String, String>): ClasspathSpec {
-        val json = PearlFixture.warmupJson(PearlKmpFixture.app, "--variant", "debug", env = env)
+        val json = PearlFixture.warmupJson(PearlKmpFixture.app, variant = "debug", env = env)
         return PearlFixture.dumpOf(json)
     }
 

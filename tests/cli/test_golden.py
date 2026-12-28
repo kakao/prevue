@@ -9,12 +9,12 @@ import time
 import unittest
 from unittest.mock import Mock
 
-from cli_source import CLI
+from cli_source import sdk_argv
 from clients.sdk.client import respond
 from clients.sdk.commands import show
-from clients.sdk.contract import parse
-from test_lang import CliCase
-from test_plan import P, installed_path
+from clients.sdk.contract import validate
+from test_lang import ClientCase
+from test_plan import P
 from test_seat import ServerSeat, SlowServer
 from launcher import prevue_background as B
 
@@ -86,16 +86,16 @@ class ServerGolden(Golden, ServerSeat):
         ContractServer.replies, ContractServer.bodies = {}, []
         super().setUp()
 
-    def run_cli(self, *args):
-        env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PATH=installed_path())
-        for name in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_DETAIL"):
-            env.pop(name, None)
-        p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.r.root, env=env)
+    def run_client(self, name, **arguments):
+        env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
+        for variable in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_DETAIL"):
+            env.pop(variable, None)
+        p = subprocess.run(sdk_argv(name, arguments), capture_output=True, text=True, cwd=self.r.root, env=env)
         return json.loads(p.stdout), p.returncode
 
-    def scenario(self, name, replies, *args):
+    def scenario(self, name, replies, tool, **arguments):
         ContractServer.replies = {path: contract(c) for path, c in replies.items()}
-        out, code = self.run_cli(*args)
+        out, code = self.run_client(tool, **arguments)
         self.check(name, out, code)
         return out
 
@@ -103,10 +103,10 @@ class ServerGolden(Golden, ServerSeat):
         for name, c in (("wait-done", "wait"), ("wait-interactive", "wait.interactive"),
                         ("wait-compile", "wait.compile-failure"), ("wait-timeout", "wait.timeout")):
             with self.subTest(name):
-                self.scenario(name, {"/wait": c}, "wait", self.file)
+                self.scenario(name, {"/wait": c}, "wait", files=[self.file])
 
     def test_show_는_보드를_다_그린_wait_모양이고_한도를_넘긴다(self):
-        out = self.scenario("show-file", {"/show": "show.file"}, "show", self.file, "--timeout", "7")
+        out = self.scenario("show-file", {"/show": "show.file"}, "show", target=self.file, timeout=7)
         self.assertEqual(out["outcome"], "BoardDone")
         self.assertEqual([("/show", 7, None)], [(p, b.get("timeout"), b.get("detail")) for p, b in ContractServer.bodies])
         self.assertEqual("cards", list(out)[-1])
@@ -119,22 +119,22 @@ class ServerGolden(Golden, ServerSeat):
             with self.subTest(command):
                 ContractServer.bodies.clear()
                 ContractServer.replies = {"/" + command: contract("wait.detail")}
-                out, code = self.run_cli(command, self.file, "--detail")
+                out, code = self.run_client(command, detail=True, **({"target": self.file} if command == "show" else {"files": [self.file]}))
                 self.assertEqual(code, 0)
                 self.assertTrue(ContractServer.bodies[0][1]["detail"])
                 self.assertLessEqual({"image", "thumb", "tree", "changed"}, set(out["cards"][0]))
 
     def test_show_의_기본_한도는_50초다(self):
-        self.scenario("show-file", {"/show": "show.file"}, "show", self.file)
+        self.scenario("show-file", {"/show": "show.file"}, "show", target=self.file)
         self.assertEqual([("/show", 50)], [(p, b.get("timeout")) for p, b in ContractServer.bodies])
 
     def test_reload_render_card(self):
-        for name, path, c, args in (("reload-done", "/reload", "reload", ("reload", self.file)),
-                                    ("reload-compile", "/reload", "reload.compile-failure", ("reload", self.file)),
-                                    ("render-done", "/render", "render", ("render",)),
-                                    ("card-redrawn", "/card", "card.force", ("card", "1", "--force"))):
+        for name, path, c, args in (("reload-done", "/reload", "reload", ("reload", {"files": [self.file]})),
+                                    ("reload-compile", "/reload", "reload.compile-failure", ("reload", {"files": [self.file]})),
+                                    ("render-done", "/render", "render", ("render", {})),
+                                    ("card-redrawn", "/card", "card.force", ("card", {"index": 1, "force": True}))):
             with self.subTest(name):
-                self.scenario(name, {path: c}, *args)
+                self.scenario(name, {path: c}, args[0], **args[1])
 
 
 class AutoStart(unittest.TestCase):
@@ -148,7 +148,7 @@ class AutoStart(unittest.TestCase):
 
     def test_show_hands_over_the_board_the_start_already_drew(self):
         drawn = {"ok": True, "outcome": "BoardDone", "exitCode": 0, "tab": "opened", "viewer": "v", "opened": False, "cards": [], "preparationViewer": "p"}
-        for given in (parse("show", ["/project/Preview.kt"]), {"target": "/project/Preview.kt", "timeout": 50, "params": {}}):
+        for given in (validate("show", {"target": "/project/Preview.kt"}), {"target": "/project/Preview.kt", "timeout": 50, "params": {}}):
             with self.subTest(given):
                 client = self.client(drawn)
 
@@ -162,7 +162,7 @@ class AutoStart(unittest.TestCase):
         refused = {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no @Preview", "opened": False}
         client = self.client(dict(refused, viewer="v", preparationViewer="p"))
 
-        result = show(client, parse("show", ["/project/Preview.kt"]))
+        result = show(client, validate("show", {"target": "/project/Preview.kt"}))
 
         client.request.assert_not_called()
         self.assertEqual((json.loads(result.text), result.code), (dict(refused, viewer="v", started=True), 1))
@@ -170,7 +170,7 @@ class AutoStart(unittest.TestCase):
     def test_an_error_to_the_second_question_says_it_started(self):
         client = self.client({"ok": True, "outcome": "BoardDone", "opened": False})
         client.request.return_value = respond({"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9"}, 1)
-        result = show(client, parse("show", ["/project/Preview.kt", "--index", "9"]))
+        result = show(client, validate("show", {"target": "/project/Preview.kt", "index": 9}))
         self.assertEqual(json.loads(result.text), {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9", "viewer": "v",
                                                     "started": True, "opened": False})
         self.assertEqual(result.code, 1)
@@ -178,7 +178,7 @@ class AutoStart(unittest.TestCase):
     def test_show_asks_again_when_the_start_could_not_know_its_arguments(self):
         client = self.client({"ok": True, "tab": "opened", "opened": False})
 
-        result = show(client, parse("show", ["/project/Preview.kt", "--index", "4", "--param", "theme=dark"]))
+        result = show(client, validate("show", {"target": "/project/Preview.kt", "index": 4, "params": {"theme": "dark"}}))
 
         command, given = client.request.call_args.args
         self.assertEqual((command, given["index"], given["params"]), ("show", 4, {"theme": "dark"}))
@@ -189,37 +189,32 @@ class AutoStart(unittest.TestCase):
         client = self.client({})
         client.needs_start.side_effect = None
         client.needs_start.return_value = False
-        result = show(client, parse("show", ["a.AKt.APreview"]))
+        result = show(client, validate("show", {"target": "a.AKt.APreview"}))
         self.assertEqual(json.loads(result.text)["viewer"], "v")
 
     def test_a_start_that_failed_is_the_answer(self):
         client = self.client({"ok": False, "error": "The server didn't start"})
         client.needs_start.side_effect = [True, True]
-        self.assertEqual(json.loads(show(client, parse("show", ["/project/Preview.kt"])).text)["error"], "The server didn't start")
+        self.assertEqual(json.loads(show(client, validate("show", {"target": "/project/Preview.kt"})).text)["error"], "The server didn't start")
 
 
-class PrepareGolden(Golden, CliCase):
+class PrepareGolden(Golden, ClientCase):
     def test_준비가_안_됐으면_show_가_승인을_묻는다(self):
-        out, code = self.run_cli("show", self.file)
+        out, code = self.run_client("show", target=self.file)
         self.check("show-approve", out, code)
         self.assertEqual(out["nextCall"]["tool"], "setup")
         self.assertEqual(out["nextCall"]["arguments"], {"background": True})
 
     def test_doctor_는_다음과_그다음을_구조로_싣는다(self):
-        out, code = self.run_cli("doctor", self.file)
+        out, code = self.run_client("doctor", file=self.file)
         self.check("doctor-approve", out, code)
 
     def test_agy_셸의_doctor_는_도구_허용_규칙을_싣는다(self):
         self.agent_env = {"ANTIGRAVITY_AGENT": "1"}
-        out, code = self.run_cli("doctor", self.file)
+        out, code = self.run_client("doctor", file=self.file)
         self.check("doctor-agy-shell", out, code)
         self.assertEqual(out["mcpAllow"]["rule"], "mcp(prevue_prevue/*)")
         self.assertNotIn("tell", out)
-
-    def test_setup_에_덤프_인자가_오면_warmup_호출을_싣는다(self):
-        out, code = self.run_cli("setup", self.file, "--module", ":app")
-        self.check("setup-refused", out, code)
-        self.assertEqual(out["nextCall"], {"tool": "warmup", "arguments": {"file": os.path.abspath(self.file), "module": ":app", "background": True}})
 
     def running(self, command):
         sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
@@ -235,29 +230,29 @@ class PrepareGolden(Golden, CliCase):
     def test_준비가_도는_동안의_doctor_show_warmup(self):
         self.running("setup")
         self.running("warmup")
-        out, code = self.run_cli("doctor", self.file)
+        out, code = self.run_client("doctor", file=self.file)
         self.check("doctor-preparing", out, code)
         self.assertEqual(out["missing"], ["preparing", "server"])
-        out, code = self.run_cli("show", self.file, "--timeout", "1")
+        out, code = self.run_client("show", target=self.file, timeout=1)
         self.check("show-preparing", out, code)
         self.assertEqual(out["outcome"], "Preparing")
-        out, code = self.run_cli("warmup", self.file)
+        out, code = self.run_client("warmup", file=self.file)
         self.check("warmup-preparing", out, code)
         self.assertEqual(out["outcome"], "Preparing")
 
     def test_백그라운드_warmup_은_Started_로_돌아온다(self):
         record = os.path.join(self.home, ".prevue", "projects", P.repo_key(self.r.root), "preparing.json")
         self.addCleanup(B.stop, [record])
-        out, code = self.run_cli("warmup", self.file, "--background")
+        out, code = self.run_client("warmup", file=self.file, background=True)
         self.check("warmup-started", out, code)
         self.assertEqual((out["outcome"], out["nextCall"]["tool"]), ("Started", "show"))
 
     def test_모듈을_못_정하면_고를_칸을_비운다(self):
         self.r = self.repo(":app", ":wear")
         os.chmod(os.path.join(self.r.root, "gradlew"), 0o755)
-        p = subprocess.run([str(CLI), "warmup"], capture_output=True, text=True, cwd=self.r.root,
+        p = subprocess.run(sdk_argv("warmup", {}), capture_output=True, text=True, cwd=self.r.root,
                            env=dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=self.jdk,
-                                    ANDROID_HOME=self.sdk, PATH=installed_path()))
+                                    ANDROID_HOME=self.sdk))
         out = json.loads(p.stdout)
         self.check("warmup-choose-module", out, p.returncode)
         self.assertEqual(out["outcome"], "NeedsChoice")

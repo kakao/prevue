@@ -126,6 +126,11 @@ class ToolsTest(unittest.TestCase):
         for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
             self.assertEqual((line["n"], line["problems"], line[name]["n"]), (2, 1, 1))
 
+    def test_shell_and_sdk_measurements_are_separate(self):
+        old = dict(layer="script", kind="text", **E.measured(turn()))
+        lines = E.summary([old, dict(old, client="sdk-subprocess")])
+        self.assertEqual([(line["layer"], line["n"]) for line in lines], [("script · cli", 1), ("script · sdk-subprocess", 1)])
+
     def test_memory_after_each_request_is_summarized_with_problem_samples(self):
         rows = [dict(layer="script", kind="text", **E.measured(turn(memory={"rssMb": mb, "heapUsedMb": mb // 2, "heapMaxMb": 3072})))
                 for mb in (900, 1000, 1400)]

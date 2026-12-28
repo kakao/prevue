@@ -14,7 +14,6 @@
     "classpath": null,
     "gradleJdk": "<jdk>",
     "gradleJdkFrom": "<jdk>",
-    "next": "prevue show <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt",
     "nextCall": {
       "tool": "show",
       "arguments": {

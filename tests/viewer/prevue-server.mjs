@@ -57,7 +57,7 @@ export async function requireServer(viewer) {
     await serverFetch(new URL('/status', viewer));
   } catch (error) {
     if (error?.cause?.code !== 'ECONNREFUSED') throw error;
-    console.error(`서버가 떠 있지 않다 — prevue status 확인 (${viewer})`);
+    console.error(`서버가 떠 있지 않다 — MCP status 확인 (${viewer})`);
     process.exit(3);
   }
 }

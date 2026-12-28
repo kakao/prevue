@@ -24,7 +24,7 @@ import prevue.infrastructure.render.ViewInfoJson
 internal class StaleBoundsIntegrationTest {
     @Test fun `첫 배치 뒤 onGloballyPositioned로 높이를 바꾸는 화면도 첫 PNG와 트리 좌표가 맞는다`() = runBlocking {
         val source = File(PearlFixture.dir, "app/src/main/kotlin/com/example/pearl/StaleBounds.kt")
-        val json = PearlFixture.warmupJson(source, "--variant", "debug")
+        val json = PearlFixture.warmupJson(source, variant = "debug")
         val home = PearlFixture.dumpOf(json)
         assertTrue(
             ApkManifest.targetSdk(File(home.resourceApkPath)) >= 35,
