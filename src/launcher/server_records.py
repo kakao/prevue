@@ -17,6 +17,8 @@ import time
 SERVER_MAIN = "prevue.server.MainKt"
 BOOT_SLACK = 60
 RECORD = re.compile(r"^server-(\d+)\.pid$")
+SYNCHRONIZE = 0x00100000
+ERROR_INVALID_PARAMETER = 87
 
 
 def boot_time():
@@ -51,6 +53,20 @@ def before_boot(mtime, boot):
 def signal0(pid):
     """kill -0 의 답 — "ok" · "eperm"(있다. 남의 프로세스이거나, 샌드박스가 밖의 프로세스로 가는 신호를 막는다) · "esrch"(없다).
     종료 코드만 보면 eperm 과 esrch 가 같아(셸의 kill 은 둘 다 1) 샌드박스 밖에서 띄운 산 서버가 죽은 것으로 읽힌다."""
+    if os.name == "nt":
+        import _winapi
+        if not 0 < pid <= 0xffffffff:
+            return "esrch"
+        try:
+            handle = _winapi.OpenProcess(SYNCHRONIZE, False, pid)
+        except PermissionError:
+            return "eperm"
+        except OSError as error:
+            return "esrch" if error.winerror == ERROR_INVALID_PARAMETER else "unknown"
+        try:
+            return "ok" if _winapi.WaitForSingleObject(handle, 0) == _winapi.WAIT_TIMEOUT else "esrch"
+        finally:
+            _winapi.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return "ok"
@@ -85,18 +101,40 @@ def ours(command, port):
     return SERVER_MAIN in words and any(a == "--port" and b.isdecimal() and int(b) == port for a, b in zip(words, words[1:]))
 
 
+def read_pid_file(path):
+    if os.name == "nt":
+        from launcher.windows_permissions import open_shared_file
+
+        with open_shared_file(path) as stream:
+            return stream.read()
+    with open(path, encoding="utf-8", errors="replace") as stream:
+        return stream.read()
+
+
+def record_identity(text):
+    words = text.split()
+    if not words or len(words) > 2 or not all(len(word) <= limit and word.isdecimal()
+                                                for word, limit in zip(words, (10, 19))):
+        return None, None
+    pid = int(words[0])
+    return (pid, int(words[1]) if len(words) == 2 else None) if 0 < pid <= 0xffffffff else (None, None)
+
+
 def state(pid_text, port, mtime, boot, kill=signal0, command=command_of):
     """기록 하나 — "server"(그 포트의 서버임을 명령줄로 봤다) · "unknown"(프로세스는 있는데 무엇인지 못 봤다) ·
     "gone"(죽었다 — pid 가 없거나 남의 것) · "stale"(무엇인지 못 봤지만 이번 부팅 전에 쓴 기록이다).
     명령줄을 읽을 수 있으면 그것이 답이다. 쓴 시각은 시계를 고치거나 NFS 처럼 다른 시계로 찍히면 어긋나 마지막에만 본다."""
-    try:
-        pid = int(pid_text.strip())
-    except ValueError:
-        return "gone"
-    if pid <= 0:
+    pid, recorded_start = record_identity(pid_text)
+    if pid is None:
         return "gone"
     if kill(pid) == "esrch":
         return "gone"
+    if os.name == "nt" and recorded_start is not None:
+        from launcher.windows_process import start_time
+
+        started = start_time(pid)
+        if started is not None and started != recorded_start:
+            return "gone"
     cmd = command(pid)
     if cmd is not None:
         return "server" if ours(cmd, port) else "gone"
@@ -152,8 +190,7 @@ def scan(server_dir, ports=None, boot=None, kill=signal0, command=command_of, cl
         port, path = int(m.group(1)), os.path.join(server_dir, name)
         try:
             mtime = os.stat(path).st_mtime
-            with open(path, encoding="utf-8", errors="replace") as f:
-                text = f.read()
+            text = read_pid_file(path)
         except OSError:
             continue
         try:

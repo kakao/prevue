@@ -10,8 +10,10 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from cli_source import copy_client, sdk_argv
@@ -29,6 +31,44 @@ time.sleep(float(os.environ.get("FAKE_SLEEP") or 0))
 if os.environ.get("FAKE_BROKEN"):
     sys.stderr.write("FAILURE: Build failed with an exception.\\n> Could not resolve com.example:lib:1.0\\n"); sys.exit(1)
 """, 1)
+
+
+@unittest.skipUnless(os.name == "nt", "uses the Windows background start gate")
+class WindowsBackground(unittest.TestCase):
+    def test_stop_mine_between_reservation_and_release_does_not_run_worker(self):
+        with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=1) as pool:
+            directory = Path(tmp)
+            record, log, runs, ran = (str(directory / name) for name in ("preparing.json", "log", "runs", "ran"))
+            owner, other = (str(directory / name) for name in ("installation", "other"))
+            launch, write = subprocess.Popen, os.write
+            supervisors = []
+            stopping = None
+
+            def launch_supervisor(*args, **kwargs):
+                if Path(record).exists():
+                    self.assertEqual(json.loads(Path(record).read_text(encoding="utf-8"))["root"], owner)
+                supervisor = launch(*args, **kwargs)
+                supervisors.append(supervisor)
+                return supervisor
+
+            def stop_before_release(fd, data):
+                nonlocal stopping
+                self.assertEqual(B.stop([record], root=other), ([], []))
+                stopping = pool.submit(B.stop, [record], root=owner)
+                deadline = time.monotonic() + 5
+                while not any(directory.glob("*.stop")) and not stopping.done() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                return write(fd, data)
+
+            with patch.object(B.subprocess, "Popen", side_effect=launch_supervisor), \
+                    patch.object(B.os, "write", side_effect=stop_before_release):
+                B.start(record, log, runs, "warmup", owner, "Preview.kt",
+                        [sys.executable, "-c", f"from pathlib import Path; Path({ran!r}).touch()"], tmp)
+            self.assertEqual(stopping.result(timeout=10), ([{"command": "warmup", "file": "Preview.kt"}], []))
+            for supervisor in supervisors:
+                supervisor.wait(timeout=5)
+            self.assertFalse(Path(ran).exists())
+            self.assertEqual(B.last_run(runs, "Preview.kt")["outcome"], "Stopped")
 
 
 class WorkerOutcomes(unittest.TestCase):

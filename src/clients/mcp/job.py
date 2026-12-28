@@ -4,6 +4,8 @@ import subprocess
 import threading
 import time
 
+from launcher.owned_process import release_owned, start_owned
+
 GRACE_SECONDS = 3
 DRAIN_SECONDS = 5
 POLL_SECONDS = 1
@@ -45,6 +47,9 @@ class Job:
                     self.end(self.child)
 
     def end(self, child):
+        if os.name == "nt":
+            child.terminate()
+            return
         signal_group(child, signal.SIGTERM)
         timer = threading.Timer(GRACE_SECONDS, signal_group, (child, signal.SIGKILL))
         timer.daemon = True
@@ -62,14 +67,18 @@ class Job:
     def run(self, argv, **options):
         with self.lock:
             self.check()
-            child = self.child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True, **options)
+            child = self.child = start_owned(argv, start_new_session=True, **options)
         try:
             stdout, stderr = self.finish(child)
+            with self.lock:
+                if os.name == "nt" and self.stopped_at is None and self.late():
+                    self.end(child)
+                self.check()
+                return subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
         finally:
             with self.lock:
                 self.child = None
-        self.check()
-        return subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
+                release_owned(child)
 
     def finish(self, child):
         ended = None

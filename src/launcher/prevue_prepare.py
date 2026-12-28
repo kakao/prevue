@@ -11,7 +11,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +23,7 @@ if not __package__:
 from launcher import auth
 from launcher.call import worker_argv
 from launcher.locations import DIST, ROOT
+from launcher.owned_process import release_owned, service_options, start_owned
 
 
 def viewer_dir():
@@ -54,15 +54,13 @@ def language(lang):
 
 
 def read_state(directory):
-    return json.loads((Path(directory) / "state.json").read_text(encoding="utf-8"))
+    return json.loads(auth.read_shared_text(Path(directory) / "state.json"))
 
 
 def update_state(directory, **changes):
     directory = Path(directory)
     state = dict(read_state(directory), **changes)
-    temporary = directory / (uuid.uuid4().hex + ".tmp")
-    temporary.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(directory / "state.json")
+    auth.write(directory / "state.json", json.dumps(state, ensure_ascii=False))
     return state
 
 
@@ -95,7 +93,7 @@ def handoff(state):
 
 def checked(directory):
     auth.trusted(directory.parent)
-    return auth.private(directory)
+    return auth.private(directory, create=False)
 
 
 def serve(directory):
@@ -200,7 +198,7 @@ def serve(directory):
     server.daemon_threads = True
     auth.write(directory / "server.json", json.dumps({"port": server.server_port, "pid": os.getpid()}))
     try:
-        while time.monotonic() < deadline:
+        while time.monotonic() < deadline and not (directory / "stop").exists():
             server.handle_request()
             current = read_state(directory)
             if current.get("finished") and acknowledged is not None and time.monotonic() - acknowledged > 10:
@@ -213,11 +211,9 @@ def serve(directory):
 
 
 def process_alive(pid):
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
+    from launcher.server_records import signal0
+
+    return signal0(pid) != "esrch"
 
 
 def target_file(mode, given):
@@ -228,9 +224,6 @@ def target_file(mode, given):
 def open_browser(url, disabled, directory=None):
     if disabled or os.environ.get("CODEX_SANDBOX") == "seatbelt":
         return False
-    command = shutil.which("open") or shutil.which("xdg-open")
-    if not command:
-        return False
     try:
         if directory:
             checked(directory)
@@ -239,7 +232,12 @@ def open_browser(url, disabled, directory=None):
             url = auth.local_page(directory, "prepare", config, parsed.query)
         else:
             url = auth.viewer_file(url)
-        return subprocess.run([command, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        if os.name == "nt":
+            os.startfile(url)
+            return True
+        command = shutil.which("open") or shutil.which("xdg-open")
+        return bool(command and subprocess.run([command, url], stdout=subprocess.DEVNULL,
+                                               stderr=subprocess.DEVNULL).returncode == 0)
     except (OSError, ValueError):
         return False
 
@@ -259,14 +257,10 @@ def stop_servers():
     home = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue")))
     for directory in (home / "preparations").glob("request-*"):
         try:
+            checked(directory)
             if read_state(directory).get("root") != str(ROOT):
                 continue
-            info = json.loads((directory / "server.json").read_text())
-            process = subprocess.run(["ps", "-p", str(info["pid"]), "-o", "args="], capture_output=True, text=True).stdout
-            if str(Path(__file__).resolve()) not in process or " serve " not in process or str(directory) not in process:
-                continue
-            os.kill(info["pid"], signal.SIGTERM)
-            shutil.rmtree(directory)
+            (directory / "stop").touch()
         except (OSError, ValueError):
             pass
 
@@ -310,15 +304,15 @@ def start_arguments(result, file):
 def run(mode, port, given, call):
     home = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue")))
     parent = auth.trusted(home / "preparations")
-    directory = Path(tempfile.mkdtemp(prefix="request-", dir=parent))
+    directory = auth.private(parent / ("request-" + uuid.uuid4().hex))
     file = target_file(mode, given)
     state = {"id": uuid.uuid4().hex, "started": round(time.time() * 1000), "file": file,
              "phase": "project" if mode == "warmup" else "environment", "owner": os.getpid(), "root": str(ROOT), "lang": call.lang}
-    (directory / "state.json").write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    auth.write(directory / "state.json", json.dumps(state, ensure_ascii=False))
     log = home / "servers" / ("preparation-server-%s.log" % port)
     auth.trusted(log.parent)
     with log.open("w") as server_log:
-        server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], start_new_session=True,
+        server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], **service_options(),
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=server_log)
     child = None
     opened = False
@@ -330,7 +324,10 @@ def run(mode, port, given, call):
         nonlocal interrupted
         interrupted = True
         if child and child.poll() is None:
-            os.killpg(child.pid, signal.SIGTERM)
+            if os.name == "nt":
+                child.terminate()
+            else:
+                os.killpg(child.pid, signal.SIGTERM)
 
     previous_term = signal.signal(signal.SIGTERM, stop)
     previous_int = signal.signal(signal.SIGINT, stop)
@@ -360,12 +357,16 @@ def run(mode, port, given, call):
             nonlocal child
             if interrupted:
                 raise InterruptedError(say("prep.stopped"))
-            child = subprocess.Popen(worker_argv(inner, command, arguments, seat), stdout=subprocess.PIPE,
-                                     text=True, start_new_session=True)
-            output, _ = child.communicate()
-            if interrupted:
-                raise InterruptedError(say("prep.stopped"))
-            return result_of(output), child.returncode
+            process = child = start_owned(worker_argv(inner, command, arguments, seat), stdout=subprocess.PIPE,
+                                          text=True, encoding="utf-8", start_new_session=True)
+            try:
+                output, _ = process.communicate()
+                if interrupted:
+                    raise InterruptedError(say("prep.stopped"))
+                return result_of(output), process.returncode
+            finally:
+                child = None
+                release_owned(process)
 
         arguments = {name: value for name, value in given.items() if name not in ("show", "noOpen")} if mode == "warmup" else given
         result, code = invoke(mode, arguments, port if mode == "start" else "")

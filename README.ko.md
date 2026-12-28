@@ -125,6 +125,8 @@ Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
 ## 시작하기
 
+Windows에서는 아래 macOS 설치 절차 대신 [Windows 실험 지원 안내](WINDOWS.md)를 따르세요.
+
 ### 요구 사항
 
 - **macOS**와 Command Line Tools(`python3`) — 없으면 에이전트가 설치 창을 열어 줍니다.

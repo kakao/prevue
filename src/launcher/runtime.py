@@ -35,8 +35,16 @@ def blocked_at(port):
     return response
 
 
-def binary(path):
-    return os.access(path, os.X_OK)
+def android_sdk():
+    default = Path.home() / ("AppData/Local/Android/Sdk" if os.name == "nt" else "Library/Android/sdk")
+    return Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or default)
+
+
+def android_env(**settings):
+    env = dict(os.environ, **settings)
+    if os.name == "nt" and android_sdk().is_dir():
+        env.setdefault("ANDROID_HOME", str(android_sdk()))
+    return env
 
 
 def toolchain(dist):
@@ -46,6 +54,8 @@ def toolchain(dist):
         match = re.fullmatch(r'(PREVUE_[A-Z]+)="([^"]*)"', line)
         if match:
             name, value = match.groups()
+            if name == "PREVUE_CP":
+                value = value.replace(":", os.pathsep)
             settings[name] = re.sub(r"\$(DIST|HOME)(?![A-Za-z0-9_])", lambda token: variables[token[1]], value)
     return settings
 
@@ -80,18 +90,19 @@ class Runtime:
             if os.environ.get("PREVUE_JDK"):
                 self._jdk = os.environ["PREVUE_JDK"], "PREVUE_JDK"
                 return self._jdk
-            self._jdk = jdk_find.find(*jdk_find.search_places(os.environ))
+            preferred, found = jdk_find.search_places(os.environ)
+            self._jdk = jdk_find.find(preferred, found)
             if not self._jdk[0]:
-                self._jdk = ("/Applications/Android Studio.app/Contents/jbr/Contents/Home", "error")
+                self._jdk = (preferred[0] if preferred else str(Path.home()), "error")
         return self._jdk
 
     def runtime_missing(self, sdk_required=True):
         java, source = self.jdk()
         parsed = jdk_find.version(java)
         version = parsed[0] if parsed else None
-        found = str(version or "") if binary(Path(java) / "bin/java") else ""
-        missing_jdk = "" if binary(Path(java) / "bin/java") and (not version or version >= 21) else java
-        sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or Path.home() / "Library/Android/sdk")
+        found = str(version or "") if jdk_find.has_java(java) else ""
+        missing_jdk = "" if jdk_find.has_java(java) and (not version or version >= 21) else java
+        sdk = android_sdk()
         missing_sdk = str(sdk) if sdk_required and not any(path.is_file() for path in sdk.glob("platforms/*/android.jar")) else ""
         return missing_jdk, found, missing_sdk, source
 
@@ -133,20 +144,20 @@ class Runtime:
                 path = home if filename == ".idea/gradle.xml" and match[1] == "#JAVA_HOME" else match[1]
                 if filename == ".gradle/config.properties":
                     path = path.replace("\\:", ":").replace("\\=", "=")
-                if path and binary(Path(path) / "bin/java"):
+                if path and jdk_find.has_java(path):
                     source = ".idea/gradle.xml (#JAVA_HOME)" if match[1] == "#JAVA_HOME" else filename
                     return f"{path}\t{source}"
-        if home and binary(Path(home) / "bin/java"):
+        if home and jdk_find.has_java(home):
             return f"{home}\tJAVA_HOME (guessed — no project record or build log)"
         try:
             probe = subprocess.run(["java", "-XshowSettings:properties", "-version"], capture_output=True, text=True)
             match = re.search(r"^\s*java\.home = (.*)$", probe.stderr, re.M)
-            if match and binary(Path(match[1]) / "bin/java"):
+            if match and jdk_find.has_java(match[1]):
                 return f"{match[1]}\tjava on PATH (guessed — no project record or build log)"
         except OSError:
             pass
         java, _ = self.jdk()
-        if binary(Path(java) / "bin/java"):
+        if jdk_find.has_java(java):
             return f"{java}\tthe server's JDK (guessed — no java in the shell)"
         return "\tnone"
 

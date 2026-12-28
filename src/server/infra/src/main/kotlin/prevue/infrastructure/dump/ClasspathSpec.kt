@@ -96,7 +96,7 @@ internal class ClasspathSpec(
     val ownClassPath: List<String> = derivation.compileOwnClassPath
         ?: projectClassPath.filter { p -> declaredModuleDir?.let { p.startsWith("$it/build/") } ?: p.contains("/$modulePath/build/") }
 
-    fun kotlinOutputs(): List<File> = ownClassPath.map(::File).filter { it.name != "R.jar" && it.path !in rClassJars }
+    fun kotlinOutputs(): List<File> = ownClassPath.filterNot(rClassJars::contains).map(::File).filter { it.name != "R.jar" }
 
     fun kotlinBuildMarkers(): List<File> = kotlinOutputs().mapNotNull { f ->
         if (f.isDirectory) File(f, "META-INF").listFiles { x -> x.name.endsWith(".kotlin_module") }?.firstOrNull()
@@ -106,7 +106,7 @@ internal class ClasspathSpec(
     val moduleDir: File = ownClassPath.firstOrNull()?.let { File(declaredModuleDir ?: it.substringBefore("/build/")) }
         ?: error("$project 의 자기 산출물이 클래스패스에 없다 — 모듈이 컴파일된 적이 없거나 덤프가 낡았다")
 
-    val repoRoot: File = File(declaredRepoRoot ?: moduleDir.absolutePath.removeSuffix("/$modulePath"))
+    val repoRoot: File = File(declaredRepoRoot ?: moduleDir.absoluteFile.invariantSeparatorsPath.removeSuffix("/$modulePath"))
 
     val kotlinModuleName: String by lazy {
         ownClassPath.firstNotNullOfOrNull { findKotlinModuleName(File(it)) }
@@ -200,7 +200,7 @@ internal class ClasspathSpec(
     }
 
     fun dependency(project: String): ClasspathSpec {
-        val dir = moduleDirs[project] ?: (repoRoot.path + "/" + project.trim(':').replace(':', '/'))
+        val dir = moduleDirs[project] ?: (repoRoot.invariantSeparatorsPath + "/" + project.trim(':').replace(':', '/'))
         val own = projectClassPath.filter { it.startsWith("$dir/build/") && it !in rClassJars }
         require(own.isNotEmpty()) { "$project 의 산출물이 ${this.project} 덤프에 없다" }
         val exact = moduleCompileClassPaths[project]?.takeIf { it.isNotEmpty() }
@@ -220,13 +220,14 @@ internal class ClasspathSpec(
             return projectClassPath.asSequence()
                 .filter { File(it).isUnder(repoRoot) && "/build/" in it }
                 .map { it.substringBefore("/build/") }
-                .map { dir -> byDir[dir] ?: (":" + dir.removePrefix(repoRoot.path + "/").replace('/', ':')) }
+                .map { dir -> byDir[dir] ?: (":" + dir.removePrefix(repoRoot.invariantSeparatorsPath + "/").replace('/', ':')) }
                 .filter { it != ":" && it != project }
                 .distinct().toList()
         }
 
     companion object {
-        fun appHolds(home: ClasspathSpec, app: ClasspathSpec): Boolean = app.classPath.any { it.startsWith(home.moduleDir.path + "/build/") }
+        fun appHolds(home: ClasspathSpec, app: ClasspathSpec): Boolean =
+            app.classPath.any { File(it).isUnder(File(home.moduleDir, "build")) }
 
         fun forRender(home: ClasspathSpec, app: ClasspathSpec?, overlay: File): Pair<ClasspathSpec, Boolean> {
             val onApp = app != null && appHolds(home, app)

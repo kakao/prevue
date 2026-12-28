@@ -12,7 +12,7 @@ def copy_client(repo, output, *, release=False):
     src = repo / "src"
     cli = src / "clients/cli"
     (output / "bin").mkdir(parents=True, exist_ok=True)
-    for command in (("prevue", "prevue-mcp") if release else ("prevue-mcp",)):
+    for command in (("prevue", "prevue.cmd", "prevue-mcp", "prevue-mcp.cmd") if release else ("prevue-mcp", "prevue-mcp.cmd")):
         shutil.copy2(cli / "bin" / command, output / "bin" / command)
     libraries = {
         "clients/sdk": src / "clients/sdk",

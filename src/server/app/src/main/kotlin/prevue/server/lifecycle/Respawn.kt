@@ -2,8 +2,10 @@ package prevue.server
 
 import java.io.File
 import java.lang.management.ManagementFactory
-import prevue.application.lang.runCatchingCancellable
+import java.nio.file.Files
 import prevue.application.lang.Clock
+import prevue.application.lang.runCatchingCancellable
+import prevue.infrastructure.bindings.replaceSessionFile
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"
@@ -26,7 +28,8 @@ object Respawn {
     }
 
     fun start(mainClass: String, args: List<String>, clock: Clock) {
-        val java = File(System.getProperty("java.home"), "bin/java").path
+        val home = File(System.getProperty("java.home"))
+        val java = File(home, "bin/java.exe").takeIf(File::isFile)?.path ?: File(home, "bin/java").path
         val cmd = listOf(java) + jvmArgs(ManagementFactory.getRuntimeMXBean().inputArguments) +
             listOf("-cp", System.getProperty("java.class.path"), mainClass) + args
         ProcessBuilder(cmd).inheritIO().apply { environment()[ENV_AT] = clock.nowMs().toString() }.start()
@@ -36,7 +39,26 @@ object Respawn {
 
     fun writePid(env: Map<String, String> = System.getenv()) {
         val f = env["PREVUE_PID_FILE"]?.let(::File) ?: return
-        runCatchingCancellable { f.writeText(ProcessHandle.current().pid().toString() + "\n") }
-            .onFailure { System.err.println("[prevue] pid 파일을 못 고쳤다($f): $it") }
+        runCatchingCancellable {
+            val process = ProcessHandle.current()
+            val pid = process.pid()
+            if (System.getProperty("os.name").startsWith("Windows")) {
+                val started = process.info().startInstant().orElse(null)?.toEpochMilli()
+                val path = f.toPath()
+                val temporary = Files.createTempFile(path.parent, "server-pid-", ".tmp")
+                try {
+                    Files.writeString(temporary, if (started == null) "$pid\n" else "$pid $started\n")
+                    replaceSessionFile(temporary, path, retrySharing = true)
+                } finally {
+                    Files.deleteIfExists(temporary)
+                }
+            } else {
+                f.writeText("$pid\n")
+            }
+        }
+            .onFailure {
+                if (System.getProperty("os.name").startsWith("Windows")) throw it
+                System.err.println("[prevue] pid 파일을 못 고쳤다($f): $it")
+            }
     }
 }

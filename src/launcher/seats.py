@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from launcher import auth, prevue_plan as plan, server_records
+from launcher.locations import GRADLE_WRAPPER
 
 PORT_SPAN = 100
 
@@ -27,7 +28,7 @@ def object_of(raw):
 
 
 def repo_key(path):
-    return str(path).replace("/", "_").removeprefix("_")
+    return plan.repo_key(str(path))
 
 
 def working_directory():
@@ -63,24 +64,28 @@ def repo_root(path):
     if not folder.is_dir():
         folder = folder.parent
     for parent in (folder, *folder.parents):
-        if os.access(parent / "gradlew", os.X_OK):
+        if os.access(parent / GRADLE_WRAPPER, os.X_OK):
             return str(parent)
     return None
 
 
+def dump_key(path):
+    match = re.search(r"/\.prevue/projects/([^/]+)/", os.path.normcase(str(path)).replace(os.sep, "/"))
+    return match[1] if match else ""
+
+
 def key_of_status(raw):
     overlay = object_of(raw).get("overlay")
-    match = re.search(r"/\.prevue/projects/([^/]+)/", overlay) if isinstance(overlay, str) else None
-    return match[1] if match else ""
+    return dump_key(overlay) if isinstance(overlay, str) else ""
 
 
 def key_of(paths):
     for path in paths:
         if not os.path.exists(path):
             continue
-        dump = re.search(r"/\.prevue/projects/([^/]+)/", path)
+        dump = dump_key(path)
         if dump:
-            return dump[1]
+            return dump
         root = repo_root(path)
         if root:
             return repo_key(root)
@@ -91,7 +96,7 @@ def target_of(paths):
     for path in paths:
         if not os.path.isfile(path):
             continue
-        if "/.prevue/projects/" in path and path.endswith(".json"):
+        if os.path.normcase(str(path)).endswith(".json") and dump_key(path):
             value = object_of(read(Path(path)))
             if value:
                 return value.get("project", ""), value.get("variant", "")

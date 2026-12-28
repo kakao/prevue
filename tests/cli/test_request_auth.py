@@ -56,7 +56,8 @@ class Sessions(unittest.TestCase):
         parent = self.directory.parent / "preparations"
         mask = os.umask(0o002)
         try:
-            folder = prevue_prepare.checked(parent / "request-test")
+            folder = auth.private(auth.trusted(parent) / "request-test")
+            prevue_prepare.checked(folder)
         finally:
             os.umask(mask)
         self.assertEqual(0o700, parent.stat().st_mode & 0o777)

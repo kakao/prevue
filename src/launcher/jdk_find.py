@@ -30,8 +30,12 @@ def version(home):
     return tuple(nums[1:]) if nums[0] == 1 and len(nums) > 1 else tuple(nums)
 
 
+def java_path(home):
+    return os.path.join(home, "bin", "java.exe" if os.name == "nt" else "java")
+
+
 def has_java(home):
-    return os.access(os.path.join(home, "bin", "java"), os.X_OK)
+    return os.access(java_path(home), os.X_OK) and (os.name != "nt" or os.path.isfile(os.path.join(home, "lib", "jvm.cfg")))
 
 
 def usable(v):
@@ -48,11 +52,14 @@ def rank(v):
 
 
 def search_places(env):
-    """(먼저 볼 자리, 발견할 자리 glob). PREVUE_JDK_SEARCH(콜론으로 나눈 glob)가 있으면 둘 다 그것으로 바꾼다 —
+    """(먼저 볼 자리, 발견할 자리 glob). PREVUE_JDK_SEARCH가 있으면 둘 다 경로 구분자로 나눈 glob으로 바꾼다 —
     테스트가 이 머신의 진짜 설치본을 보지 않게 한다."""
     if env.get("PREVUE_JDK_SEARCH"):
-        return [], [p for p in env["PREVUE_JDK_SEARCH"].split(":") if p]
+        return [], [p for p in env["PREVUE_JDK_SEARCH"].split(os.pathsep) if p]
     home = env.get("HOME", os.path.expanduser("~"))
+    if os.name == "nt":
+        studio = os.path.join(env.get("ProgramFiles", r"C:\Program Files"), "Android", "Android Studio", "jbr")
+        return [studio], [env["JAVA_HOME"]] if env.get("JAVA_HOME") else []
     prefer = ["/" + AS_JBR, os.path.join(home, AS_JBR)]
     brews = [env["HOMEBREW_PREFIX"]] if env.get("HOMEBREW_PREFIX") else ["/opt/homebrew", "/usr/local"]
     found = ([env["JAVA_HOME"]] if env.get("JAVA_HOME") else []) + [

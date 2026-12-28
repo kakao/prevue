@@ -125,6 +125,9 @@ With Prevue, every worktree gets its own lightweight server.
 
 ## Get started
 
+On Windows, follow the [experimental Windows guide](WINDOWS.md) instead of
+the macOS setup below.
+
 ### Requirements
 
 - **macOS** with the Command Line Tools (`python3`) — if they're missing, the agent opens the installer for you.

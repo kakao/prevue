@@ -18,6 +18,10 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from launcher.locations import DIST
+from launcher.server_records import signal0
+
+if os.name == "nt":
+    from launcher import windows_permissions
 
 
 class AuthenticationFailed(Exception):
@@ -30,25 +34,52 @@ def servers():
     return Path(os.environ.get("PREVUE_HOME") or Path.home() / ".prevue") / "servers"
 
 
-def private(folder):
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+def private(folder, *, create=True):
+    if create:
+        if os.name == "nt":
+            windows_permissions.make_private_directory(folder)
+        else:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = folder.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+    if not stat.S_ISDIR(info.st_mode):
+        raise PermissionError("Prevue authentication directory must be private")
+    if os.name == "nt":
+        windows_permissions.check(folder, private=True)
+    elif info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise PermissionError("Prevue authentication directory must be private")
     return folder
 
 
 def write(path, text):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
-        output.write(text)
-    os.replace(output.name, path)
+    if os.name == "nt":
+        temporary = path.with_name(".write-" + secrets.token_hex(16))
+        output = windows_permissions.open_private_file(temporary)
+    else:
+        output = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+        temporary = Path(output.name)
+    try:
+        with output:
+            output.write(text)
+        if os.name == "nt":
+            windows_permissions.replace_file(temporary, path)
+        else:
+            os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def trusted(directory):
     for parent in (directory.parent, directory):
-        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "nt":
+            windows_permissions.make_private_tree(parent)
+        else:
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = parent.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        if not stat.S_ISDIR(info.st_mode):
+            raise PermissionError("Unsafe Prevue server directory")
+        if os.name == "nt":
+            windows_permissions.check(parent, private=False)
+        elif info.st_uid != os.getuid() or info.st_mode & 0o022:
             raise PermissionError("Unsafe Prevue server directory")
     return directory
 
@@ -57,11 +88,30 @@ def auth_root(directory):
     return private(trusted(directory) / "auth")
 
 
-def secret(path):
+def private_file(path):
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+    if not stat.S_ISREG(info.st_mode):
         raise PermissionError("Unsafe Prevue authentication file")
-    key = path.read_text()
+    if os.name == "nt":
+        windows_permissions.check(path, private=True)
+    elif info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        raise PermissionError("Unsafe Prevue authentication file")
+
+
+def read_shared_text(path):
+    if os.name == "nt":
+        with windows_permissions.open_shared_file(path) as stream:
+            return stream.read()
+    return path.read_text(encoding="utf-8")
+
+
+def read_private_file(path):
+    private_file(path)
+    return read_shared_text(path)
+
+
+def secret(path):
+    key = read_private_file(path)
     if not re.fullmatch("[a-f0-9]{64}", key):
         raise ValueError("Invalid Prevue credential")
     return key
@@ -69,13 +119,11 @@ def secret(path):
 
 def current(directory, port):
     root = auth_root(directory)
-    name = (root / str(int(port))).read_text().strip()
+    name = read_private_file(root / str(int(port))).strip()
     if not re.fullmatch(str(int(port)) + "-[a-f0-9]{32}", name):
         raise ValueError("Invalid Prevue session")
     folder = root / name
-    if not folder.is_dir():
-        raise FileNotFoundError(name)
-    return private(folder)
+    return private(folder, create=False)
 
 
 def selected(directory, port):
@@ -113,9 +161,7 @@ def session(directory, port, target):
             continue
         try:
             owner = int((old / "owner").read_text())
-            os.kill(owner, 0)
-        except ProcessLookupError:
-            if not pending(old) and not pending(old, "respawn"):
+            if signal0(owner) == "esrch" and not pending(old) and not pending(old, "respawn"):
                 shutil.rmtree(old, ignore_errors=True)
         except (OSError, ValueError):
             pass
@@ -165,6 +211,18 @@ def read_parts(answer, key, challenge, consume):
         sequence += 1
 
 
+def unused_windows_port(port):
+    if os.name != "nt":
+        return False
+    try:
+        with socket.socket() as candidate:
+            candidate.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            candidate.bind(("127.0.0.1", port))
+        return True
+    except OSError:
+        return False
+
+
 def request(directory, port, path, timeout, body=None, fail=False, consume=None):
     port = int(port)
     rejected = "", "401", 22
@@ -172,6 +230,8 @@ def request(directory, port, path, timeout, body=None, fail=False, consume=None)
         folder = current(directory, port)
         key = secret(folder / "cli")
     except (OSError, ValueError):
+        if unused_windows_port(port):
+            return "", "000", 7
         try:
             with socket.create_connection(("127.0.0.1", port), timeout):
                 return rejected
@@ -207,7 +267,9 @@ def request(directory, port, path, timeout, body=None, fail=False, consume=None)
         return raw.decode("utf-8", "replace"), str(answer.status), 0
     except ConnectionRefusedError:
         return "", "000", 7
-    except (socket.timeout, PermissionError):
+    except socket.timeout:
+        return "", "000", 7 if unused_windows_port(port) else 28
+    except PermissionError:
         return "", "000", 28
     except (OSError, HTTPException, ValueError, TypeError):
         return rejected

@@ -4,6 +4,7 @@ import java.util.zip.ZipFile
 // 산출물: prevue.dumps의 대상마다 그 출력 JSON. 렌더러의 RenderEnvironmentBootstrapper 인자와 1:1로 대응한다.
 
 fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
+fun portablePath(s: String) = s.replace(File.separatorChar, '/')
 fun arr(v: Collection<String>) = v.joinToString(",\n    ", "[\n    ", "\n  ]") { "\"${esc(it)}\"" }
 fun obj(m: Map<String, Collection<String>>) = m.entries.joinToString(",\n    ", "{\n    ", "\n  }") { (k, v) -> "\"${esc(k)}\": ${arr(v)}" }
     .takeIf { m.isNotEmpty() } ?: "{}"
@@ -415,7 +416,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         val resolvedRoot = p.configurations.findByName(runtimeCfg)?.incoming?.resolutionResult?.rootComponent
         val repoRoot = p.rootProject.projectDir.absolutePath
         doLast {
-            fun norm(d: String) = File(d).toPath().normalize().toString()
+            fun norm(d: String) = File(d).normalize().invariantSeparatorsPath
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
             val root = norm(repoRoot) + "/"
             // 그래프를 걷다 실패해도 덤프를 멈추지 않는다 — 변형 이름으로 짐작하던 예전 길로 간다. KMP 모듈이 없으면 걷지 않는다
@@ -469,7 +470,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                 "runtime_r_class_jar",
                 "compile_r_class_jar",
             ).firstNotNullOfOrNull { name ->
-                rJars.filter { it.absolutePath.contains("/intermediates/$name/") }
+                rJars.filter { it.invariantSeparatorsPath.contains("/intermediates/$name/") }
                     .map { it.absolutePath }.takeIf { it.isNotEmpty() }
             } ?: rJars.firstOrNull()?.absolutePath?.let { listOf(it) }.orEmpty()
 
@@ -535,20 +536,20 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                 {
                   "schema": 3,
                   "project": "${esc(targetPath)}",
-                  "repoRoot": "${esc(repoRoot)}",
-                  "moduleDirs": ${dict(moduleDirs)},
+                  "repoRoot": "${esc(portablePath(repoRoot))}",
+                  "moduleDirs": ${dict(moduleDirs.mapValues { portablePath(it.value) })},
                   "variant": "${esc(variant)}",
                   "namespace": "${esc(namespace)}",
-                  "resourceApkPath": "${esc(resourceApk)}",
-                  "classPath": ${arr(classPath)},
-                  "projectClassPath": ${arr(projectClassPath)},
-                  "compileClassPath": ${arr(compileClassPath)},
-                  "rClassJars": ${arr(rClassJars)},
-                  "resourceDirs": ${arr(resDirs)},
-                  "assetsDirs": ${arr(assetsDirs)},
+                  "resourceApkPath": "${esc(portablePath(resourceApk))}",
+                  "classPath": ${arr(classPath.map(::portablePath))},
+                  "projectClassPath": ${arr(projectClassPath.map(::portablePath))},
+                  "compileClassPath": ${arr(compileClassPath.map(::portablePath))},
+                  "rClassJars": ${arr(rClassJars.map(::portablePath))},
+                  "resourceDirs": ${arr(resDirs.map(::portablePath))},
+                  "assetsDirs": ${arr(assetsDirs.map(::portablePath))},
                   "variantsKnown": ${arr(variantsKnown)},
-                  "kmpSourceRoots": ${obj(kmpSourceRoots)},
-                  "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths)},
+                  "kmpSourceRoots": ${obj(kmpSourceRoots.mapValues { it.value.map(::portablePath) })},
+                  "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths.mapValues { it.value.map(::portablePath) })},
                   "defaultHint": { "buildType": "${esc(defaultBuildType)}", "flavors": ${arr(defaultFlavors)} }
                 }
                 """.trimIndent()

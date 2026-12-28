@@ -22,6 +22,9 @@ ENV_LIB = re.compile(r'^PREVUE_LIB="(.*)"\s*$', re.M)
 
 
 def size_mb(path):
+    if os.name == "nt":
+        return round(sum(os.path.getsize(os.path.join(root, name)) for root, _, files in os.walk(path)
+                         for name in files) / (1024 * 1024))
     out = subprocess.run(["du", "-sk", path], capture_output=True, text=True).stdout.split()
     return round(int(out[0]) / 1024) if out else None
 

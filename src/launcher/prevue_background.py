@@ -3,13 +3,15 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from contextlib import redirect_stderr, redirect_stdout
 
-if __package__:
-    from launcher.server_records import signal0
-else:
-    from server_records import signal0
+if not __package__:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from launcher.owned_process import release_owned, service_options, start_owned
+from launcher.server_records import signal0
 
 FRESH = 10
 HANDOFF = 600
@@ -37,13 +39,31 @@ def drop(record):
         pass
 
 
+def runner_state(pid, started):
+    if signal0(pid) == "esrch":
+        return "gone"
+    if os.name == "nt":
+        from launcher.windows_process import start_time
+
+        observed = start_time(pid)
+        if observed is None or not isinstance(started, int):
+            return "unknown"
+        if observed != started:
+            return "gone"
+    return "running"
+
+
+def stop_marker(record, pid, started):
+    return f"{record}.{pid}.{started}.stop"
+
+
 def current(record):
     d = read(record)
     if d is None:
         return None
     pid = d.get("pid")
     if isinstance(pid, int) and pid > 0:
-        if signal0(pid) != "esrch":
+        if runner_state(pid, d.get("processStarted")) != "gone":
             return d
     else:
         try:
@@ -80,12 +100,55 @@ def refuse(record, file):
     return None if d is None else (answer("Preparing", d, file, False), 1)
 
 
+def _start_windows(record, argv, d):
+    from launcher.windows_process import start_time
+
+    file = d["file"]
+    existing = current(record)
+    if existing is not None:
+        return answer("Preparing", existing, file, False), 1
+
+    temporary = None
+    runner = None
+    published = False
+    try:
+        runner = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, **service_options())
+        started = start_time(runner.pid)
+        if started is None:
+            raise OSError("Couldn't identify the background preparation process")
+        d.update(pid=runner.pid, processStarted=started)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=os.path.dirname(record), delete=False) as f:
+            temporary = f.name
+            json.dump(d, f, ensure_ascii=False)
+        try:
+            os.rename(temporary, record)
+        except FileExistsError:
+            return answer("Preparing", read(record) or {"command": d["command"]}, file, False), 1
+        published = True
+        os.write(runner.stdin.fileno(), b"1")
+    except OSError as error:
+        if published:
+            drop(record)
+        return {"ok": False, "error": "Couldn't start %s in the background: %s" % (d["command"], error)}, 1
+    finally:
+        if runner is not None:
+            runner.stdin.close()
+        if temporary is not None and not published:
+            drop(temporary)
+    return answer("Started", d, file, True), 0
+
+
 def start(record, log, runs, command, root, file, argv, home):
     os.makedirs(os.path.dirname(record), exist_ok=True)
+    argv = [sys.executable, os.path.abspath(__file__), "run", record, log, runs, command, "--", *argv]
+    d = {"command": command, "started": time.time(), "log": log, "root": root, "file": file, "home": home}
+    if os.name == "nt":
+        return _start_windows(record, argv, d)
     for _ in range(2):
-        d = current(record)
-        if d is not None:
-            return answer("Preparing", d, file, False), 1
+        existing = current(record)
+        if existing is not None:
+            return answer("Preparing", existing, file, False), 1
         try:
             fd = os.open(record, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
             break
@@ -94,16 +157,14 @@ def start(record, log, runs, command, root, file, argv, home):
     else:
         return answer("Preparing", read(record) or {"command": command}, file, False), 1
     try:
-        with open(log, "w") as out:
-            runner = subprocess.Popen([sys.executable, os.path.abspath(__file__), "run", record, log, runs, command, "--", *argv],
-                                      stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        with os.fdopen(fd, "w", encoding="utf-8") as f, open(log, "w") as out:
+            runner = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out,
+                                      stderr=subprocess.STDOUT, **service_options())
+            d["pid"] = runner.pid
+            json.dump(d, f, ensure_ascii=False)
     except OSError as error:
-        os.close(fd)
         drop(record)
         return {"ok": False, "error": "Couldn't start %s in the background: %s" % (command, error)}, 1
-    d = {"command": command, "started": time.time(), "pid": runner.pid, "log": log, "root": root, "file": file, "home": home}
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
     return answer("Started", d, file, True), 0
 
 
@@ -134,30 +195,57 @@ def limit():
         return 1800.0
 
 
-def run(record, log, runs, command, argv):
-    why = []
+def _stop_requested(marker):
+    if marker and os.path.exists(marker):
+        drop(marker)
+        return True
+    return False
+
+
+def _work(argv, why, stop_file, t0):
     cap = limit()
-    signal.signal(signal.SIGTERM, lambda *_: why.append("Stopped"))
-    signal.signal(signal.SIGINT, lambda *_: why.append("Stopped"))
-    t0 = time.time()
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=sys.stdout)
+    child = start_owned(argv, stdout=subprocess.PIPE, stderr=sys.stdout)
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(child.stdout.read().decode("utf-8", "replace")), daemon=True)
     reader.start()
     while child.poll() is None:
+        if _stop_requested(stop_file) and not why:
+            why.append("Stopped")
         if not why and time.time() - t0 > cap:
             why.append("TimedOut")
-            try:
-                os.killpg(os.getpgrp(), signal.SIGTERM)
-            except OSError:
-                pass
+            if os.name != "nt":
+                try:
+                    os.killpg(os.getpgrp(), signal.SIGTERM)
+                except OSError:
+                    pass
+        if os.name == "nt" and why:
+            child.terminate()
+            child.wait()
+            break
         time.sleep(0.2)
     reader.join(5)
+    release_owned(child)
     text = "".join(chunks)
     sys.stdout.write(text)
     sys.stdout.flush()
-    result = last_json(text)
-    rc = child.returncode
+    return last_json(text), child.returncode
+
+
+def run(record, log, runs, command, argv):
+    why = []
+    signal.signal(signal.SIGTERM, lambda *_: why.append("Stopped"))
+    signal.signal(signal.SIGINT, lambda *_: why.append("Stopped"))
+    t0 = time.time()
+    stop_file = None
+    if os.name == "nt":
+        from launcher.windows_process import start_time
+
+        stop_file = stop_marker(record, os.getpid(), start_time(os.getpid()))
+    if _stop_requested(stop_file):
+        why.append("Stopped")
+        result, rc = {}, 1
+    else:
+        result, rc = _work(argv, why, stop_file, t0)
     outcome = why[0] if why else result.get("outcome") or ("Done" if rc == 0 else "Failed")
     d = read(record) or {}
     line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)), "background": True, "command": command,
@@ -217,30 +305,59 @@ def started_in(d, home, shared):
 
 
 def stop(records, root="", home="", shared=""):
-    stopped, pids = [], []
+    stopped, unconfirmed, pending = [], [], []
     for record in records:
         d = current(record)
         if d is None or (root and d.get("root") != root) or (home and not started_in(d, home, shared)):
             continue
-        pid = d.get("pid")
-        if isinstance(pid, int) and pid > 0:
-            try:
-                os.killpg(pid, signal.SIGTERM)
-            except OSError:
-                pass
-            pids.append((record, pid))
-        stopped.append({k: d[k] for k in ("command", "file") if d.get(k)})
-    deadline = time.time() + GRACE
-    while pids and time.time() < deadline:
-        pids = [(r, p) for r, p in pids if signal0(p) != "esrch"]
+        item = {k: d[k] for k in ("command", "file") if d.get(k)}
+        pid, started = d.get("pid"), d.get("processStarted")
+        if os.name == "nt":
+            state = runner_state(pid, started) if isinstance(pid, int) and pid > 0 else "unknown"
+            if state == "gone":
+                stopped.append(item)
+            elif state == "unknown":
+                unconfirmed.append(item)
+            else:
+                marker = stop_marker(record, pid, started)
+                try:
+                    with open(marker, "w"):
+                        pass
+                except OSError:
+                    unconfirmed.append(item)
+                else:
+                    pending.append((record, pid, started, item, marker))
+        else:
+            if isinstance(pid, int) and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+                pending.append((record, pid, None, item, None))
+            stopped.append(item)
+    deadline = time.monotonic() + GRACE
+    while pending:
+        remaining = []
+        for record, pid, started, item, marker in pending:
+            if runner_state(pid, started) != "gone":
+                remaining.append((record, pid, started, item, marker))
+            elif marker:
+                drop(marker)
+                stopped.append(item)
+        pending = remaining
+        if not pending or time.monotonic() >= deadline:
+            break
         time.sleep(0.2)
-    for record, pid in pids:
+    for record, pid, _, item, marker in pending:
+        if marker:
+            unconfirmed.append(item)
+            continue
         try:
             os.killpg(pid, signal.SIGKILL)
         except OSError:
             pass
         drop(record)
-    return stopped
+    return stopped, unconfirmed
 
 
 def wait(seconds, records):
@@ -253,4 +370,9 @@ def wait(seconds, records):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        if sys.stdin.buffer.read(1) != b"1":
+            sys.exit(1)
+        with open(sys.argv[3], "w") as log, redirect_stdout(log), redirect_stderr(log):
+            sys.exit(run(*sys.argv[2:6], sys.argv[7:]))
     sys.exit(run(*sys.argv[2:6], sys.argv[7:]))

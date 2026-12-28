@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import prevue.application.domain.model.FileMatch
 import prevue.application.lang.PrevueDispatchers
 import prevue.server.fake.realDispatchers
 
@@ -73,6 +74,16 @@ class ProjectFilesTest {
         assertEquals(listOf(source.absolutePath), files.candidates("Main.kt"))
     }
 
+    @Test fun `처음 걸은 파일 중 모듈 소스를 카탈로그와 이름 찾기에 쓴다`() {
+        val (root, src) = repo()
+        File(root, "app/src/main/java-other/Main.kt").apply { parentFile.mkdirs(); writeText("") }
+        val main = File(src, "Main.kt")
+        val files = built(root, src)
+
+        assertEquals(listOf(main.observedSource().id), runBlocking { files.sourceFiles() }.map { it.id })
+        assertEquals(FileMatch.Path(main.absolutePath), files.resolve("Main.kt"))
+    }
+
     @Test fun `띄운 뒤 만든 파일을 푼다`() {
         val (root, src) = repo()
         val files = built(root, src)
@@ -80,7 +91,9 @@ class ProjectFilesTest {
         assertEquals(emptyList<String>(), files.candidates("Card.kt"))
         assertTrue(files.update(listOf(card.observedSource()), emptyList()))
         assertEquals(listOf(card.absolutePath), files.candidates("Card.kt"))
-        assertEquals(setOf("Main.kt", "Card.kt"), files.index()!!.files.keys)
+        val index = files.index()!!
+        assertEquals(listOf("app/src/main/java"), index.roots)
+        assertEquals(mapOf("Main.kt" to listOf("app/src/main/java/Main.kt"), "Card.kt" to listOf("app/src/main/java/ui/Card.kt")), index.files)
         assertEquals(setOf("Main.kt", "Card.kt"), runBlocking { files.sourceFiles() }.map { it.name }.toSet())
     }
 

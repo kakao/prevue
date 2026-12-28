@@ -16,6 +16,9 @@ def mtime(path):
 
 
 def checksum(data):
+    if os.name == "nt":
+        import hashlib
+        return hashlib.sha256(data).hexdigest()[:16]
     return subprocess.run(["cksum"], input=data, stdout=subprocess.PIPE, check=True).stdout.split()[0].decode()
 
 
@@ -35,7 +38,7 @@ def archive_log(log):
 
 
 def cache_args(java, args, directory):
-    if os.environ.get("PREVUE_AOT", "1") == "0":
+    if os.name == "nt" or os.environ.get("PREVUE_AOT", "1") == "0":
         return [], None, None
     release = version(java)
     if release is None or release[0] < 25:

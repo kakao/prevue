@@ -3,6 +3,7 @@ PATH 의 prevue 가 이 bin/prevue 면 지금처럼 "prevue …", 아니면(워�
 """
 
 import os
+from pathlib import Path
 import shlex
 import unittest
 from unittest import mock
@@ -33,6 +34,23 @@ class Drawn(unittest.TestCase):
     def test_지난_준비의_다음_조치도_그린다(self):
         out = self.drawn(SELF, {"lastRun": {"outcome": "NeedsChoice", "nextCall": P.call("warmup", file="/a/B.kt", choose="resourcesFrom", options=[":app", ":wear"])}})
         self.assertEqual(out["lastRun"]["next"], "prevue warmup /a/B.kt --resources-from <:app|:wear> --background")
+
+
+class WindowsDrawn(unittest.TestCase):
+    def test_recovery_invokes_python_directly_with_literal_paths(self):
+        target = r"C:\Work & 테스트\O'Brien\%TEMP% $file.kt"
+        call = P.call("show", target=target)
+        entry = str(Path(next_line.__file__).with_name("main.py").resolve()).replace("'", "''")
+        with mock.patch.object(next_line, "os") as platform, mock.patch.object(
+            next_line.sys, "executable", r"C:\Python's tools\python.exe"
+        ):
+            platform.name = "nt"
+            out = next_line.drawn({"nextCall": call})
+        self.assertEqual(
+            out["next"],
+            rf"& 'C:\Python''s tools\python.exe' -X utf8 '{entry}' show 'C:\Work & 테스트\O''Brien\%TEMP% $file.kt'",
+        )
+        self.assertEqual(out["nextCall"], call)
 
 
 class SetupRefused(unittest.TestCase):
