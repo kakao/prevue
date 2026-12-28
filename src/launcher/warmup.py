@@ -154,7 +154,7 @@ class Warmup:
             self.runs.parent.mkdir(parents=True, exist_ok=True)
             self.runs.with_name("gradle-jdk").write_text(self.java + "\n")
         existing = self.launcher.seats.any_repo_servers(repo_key(self.repo))
-        stop, others = plan.warmup_servers(existing, self.module, self.variant, str(self.launcher.root))
+        stop, others = plan.warmup_servers(existing, self.module, self.variant, str(self.launcher.root), self.file)
         for output in filter(None, (self.out, resources)):
             try:
                 plan.stamp_build_files(output, self.repo, since / 1000)

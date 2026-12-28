@@ -13,7 +13,8 @@ from clients.sdk import commands
 from clients.sdk.client import Client, Reply
 from clients.sdk.contract import COMMANDS, Refusal, all_args, validate
 from launcher import lifecycle, prevue_plan as plan
-from launcher.seats import AuthenticationFailed, Seats
+from launcher.auth import AuthenticationFailed
+from launcher.seats import Seats
 
 
 class Surfaces(unittest.TestCase):
@@ -96,6 +97,37 @@ class Recovery(unittest.TestCase):
                 with self.assertRaises(AuthenticationFailed):
                     seats.choose("repo")
                 self.assertTrue(seats.choose("other"))
+
+    def test_recent_app_rejected_across_installations_of_the_same_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = "/codex/plugins/cache/prevue/prevue/0.27.0"
+            other = "/claude/plugins/cache/prevue/prevue/0.27.0"
+            seats = Seats(root, Path(folder), 12345)
+            seats.directory.mkdir()
+            seats.mark_recent("repo", "12345")
+            (seats.directory / "target").write_text(json.dumps([other, "/dump", None, "repo"]))
+            status = json.dumps({"root": root, "overlay": "/.prevue/projects/repo/app", "module": ":other"})
+            with mock.patch("launcher.seats.auth.selected", return_value=seats.directory), \
+                    mock.patch.object(seats, "probe", return_value=(["12346\t" + status], ["12345"])), \
+                    mock.patch.object(seats, "alive", return_value=[]):
+                with self.assertRaises(AuthenticationFailed):
+                    seats.choose("repo")
+                with self.assertRaises(AuthenticationFailed):
+                    seats.choose("repo", ":rejected")
+                self.assertEqual(seats.choose("repo", ":other"), "12346")
+
+    def test_open_distinguishes_viewer_authentication_from_browser_failure(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, PREVUE_PORT="12345", CODEX_SANDBOX="", NO_OPEN=""), \
+                mock.patch.object(Client, "alive", return_value=True), mock.patch("shutil.which", return_value="open"), \
+                mock.patch("launcher.auth.current", return_value=Path(folder)), mock.patch("subprocess.run") as launch:
+            for response in [("", "401", 22), ("", "200", 0)]:
+                with self.subTest(response=response), mock.patch("launcher.auth.request", return_value=response):
+                    result = prevue_mcp.call("open", {"project": folder})
+                    answer = json.loads(result["content"][0]["text"])
+                    self.assertTrue(answer["authenticationFailed"])
+                    self.assertEqual(answer["exitCode"], 3)
+                    self.assertNotIn("opened", answer)
+                    launch.assert_not_called()
 
     def test_open_failure_is_terminal(self):
         with mock.patch.dict(os.environ, PREVUE_PORT="12345"), mock.patch.object(Client, "alive", return_value=True), \

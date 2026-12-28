@@ -20,6 +20,12 @@ if not __package__:
 from launcher.locations import DIST
 
 
+class AuthenticationFailed(Exception):
+    def response(self):
+        return {"ok": False, "authenticationFailed": True, "outcome": "Blocked",
+                "error": "Cannot authenticate the local preview server. Check the Prevue installation and version. Do not restart the server."}
+
+
 def servers():
     return Path(os.environ.get("PREVUE_HOME") or Path.home() / ".prevue") / "servers"
 
@@ -214,10 +220,16 @@ def viewer_file(url, prep=None):
     if not re.fullmatch(r"127\.0\.0\.1:[0-9]+", parsed.netloc) or parsed.scheme != "http" or parsed.path != "/":
         raise ValueError("Invalid viewer location")
     port = parsed.port
-    folder = current(servers(), port)
-    if request(servers(), port, "/server", 2)[2] or folder != current(servers(), port):
+    try:
+        folder = current(servers(), port)
+        _, status, rc = request(servers(), port, "/server", 2)
+        if status == "401" or folder != current(servers(), port):
+            raise AuthenticationFailed()
+        config = dict(port=port, secret=secret(folder / "viewer"), prep=prep)
+    except (OSError, ValueError) as error:
+        raise AuthenticationFailed() from error
+    if rc:
         raise ValueError("Viewer unavailable")
-    config = dict(port=port, secret=secret(folder / "viewer"), prep=prep)
     return local_page(folder, "viewer", config, parsed.query)
 
 

@@ -189,6 +189,8 @@ def serve(directory):
                 try:
                     current["viewer"] = auth.viewer_file(destination, dict(port=port, secret=key, id=state["id"]))
                     acknowledged = time.monotonic()
+                except auth.AuthenticationFailed as error:
+                    current = update_state(directory, phase="failure", error=error.response()["error"], server="", finished=time.time())
                 except (OSError, ValueError):
                     pass
             self.reply(json.dumps(current, ensure_ascii=False).encode(), challenge)
@@ -392,6 +394,10 @@ def run(mode, port, given, call):
         else:
             result["preparationViewer"] = url
         return result, code
+    except auth.AuthenticationFailed as error:
+        result = error.response()
+        failure(directory, result["error"])
+        return result, 3
     except (OSError, RuntimeError, ValueError) as error:
         failure(directory, str(error))
         if server.poll() is not None:

@@ -96,7 +96,7 @@ The file watcher catches the save and redraws. **After saving, call `wait` with 
 If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
 **`complete:false` is also 1, even with every card `ok`** — a card is interactive and the others may still be old images. Call `wait` again a little later and judge by the response with `complete:true`.
 Inspect each reason in `stale`. A `remedyCall` gives the tool and arguments for that reason. Use it only when the remedy applies. Wait for a pending build to finish before trying a suggested reload. Recheck after each step. For `doctor`, follow `prepare.md` and its approval rules. If the target is uncertain, identify the file first.
-For `CompileFailed`, check `stale.compile.remedyCall` for missing module settings. Otherwise fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
+For `CompileFailed`, check `stale.compile.remedyCall` for missing module settings. If present, keep the original preview target for the final `show`, even if the failed file is a dependency. Otherwise fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
 **If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md`. Move on only when the redrawn image has no `stale`.
 
 When matching a mockup (Figma frame · screenshot · mock), compare the rendered image with it and fix again if they differ. Fetching the mockup is not Prevue's job.

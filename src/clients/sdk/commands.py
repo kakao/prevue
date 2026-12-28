@@ -5,10 +5,11 @@ from typing import NamedTuple
 from clients.sdk.client import SHARED_NAMES, Client, Reply, error, respond, sandbox_reply
 from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS, Refusal, parse
 from launcher import prevue_plan as plan
+from launcher.auth import AuthenticationFailed
 from launcher.call import Call
 from launcher.lifecycle import open_viewer
 from launcher.prevue_result import placed, sealed
-from launcher.seats import AuthenticationFailed, object_of
+from launcher.seats import object_of
 
 
 class Answer(NamedTuple):

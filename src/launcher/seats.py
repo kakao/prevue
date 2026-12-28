@@ -108,12 +108,6 @@ def start_paths(arguments):
     return [arguments[name] for name in ("classpath", "resourcesFrom", "show") if arguments.get(name)]
 
 
-class AuthenticationFailed(Exception):
-    def response(self):
-        return {"ok": False, "authenticationFailed": True, "outcome": "Blocked",
-                "error": "Cannot authenticate the local preview server. Check the Prevue installation and version. Do not restart the server."}
-
-
 class Seats:
     def __init__(self, root, home, port_base, run=subprocess.run):
         self.root = str(root)
@@ -132,7 +126,7 @@ class Seats:
     def checked_request(self, *args, **kwargs):
         raw, status, rc = self.request(*args, **kwargs)
         if status == "401":
-            raise AuthenticationFailed()
+            raise auth.AuthenticationFailed()
         return raw, status, rc
 
     def ports(self):
@@ -143,18 +137,21 @@ class Seats:
         raw, _, rc = request(port, "/status", timeout, fail=True)
         return "" if rc else raw.replace("\n", "")
 
-    def repo_servers(self, key, timeout=2, any_version=False, rejected=None):
-        return plan.own(self.any_repo_servers(key, timeout, rejected), self.root, any_version)
+    def repo_servers(self, key, timeout=2, any_version=False):
+        return plan.own(self.any_repo_servers(key, timeout), self.root, any_version)
 
-    def any_repo_servers(self, key, timeout=2, rejected=None):
-        rows = []
+    def any_repo_servers(self, key, timeout=2):
+        return self.probe(key, timeout)[0]
+
+    def probe(self, key, timeout):
+        rows, rejected = [], []
         for port in self.ports():
             raw, status, rc = self.request(port, "/status", timeout, fail=True)
-            if status == "401" and rejected is not None:
-                rejected.add(port)
-            if not rc and raw and key_of_status(raw) == key:
+            if status == "401":
+                rejected.append(port)
+            elif not rc and raw and key_of_status(raw) == key:
                 rows.append(port + "\t" + raw.replace("\n", ""))
-        return rows
+        return rows, rejected
 
     def live(self):
         rows = []
@@ -171,25 +168,29 @@ class Seats:
     def unreachable(self, ports=None):
         return [port for port, _ in self.alive(ports) if not self.status(port)]
 
+    def refused(self, port, key, recent):
+        folder = auth.selected(self.directory, port)
+        try:
+            owner = json.loads(read(folder / "target")) if folder else None
+        except ValueError:
+            owner = None
+        if isinstance(owner, list) and len(owner) == 4 and isinstance(owner[0], str):
+            return owner[-1] == key and plan.same_installation(self.root, owner[0])
+        return port == recent and self.alive({port})
+
     def choose(self, key, module="", variant=""):
         recent = read(self.directory / f"recent-{key}").rstrip("\n")
-        rejected = set()
-        chosen = plan.seat(self.repo_servers(key, rejected=rejected), module, variant, recent)
-        if not chosen and self.alive():
-            rejected.clear()
-            chosen = plan.seat(self.repo_servers(key, 10, rejected=rejected), module, variant, recent)
-        if chosen:
-            return chosen
-        for port in rejected:
-            folder = auth.selected(self.directory, port)
-            try:
-                owner = json.loads(read(folder / "target")) if folder else None
-            except ValueError:
-                owner = None
-            if isinstance(owner, list) and len(owner) == 4 and owner[0] == self.root and owner[-1] == key:
-                raise AuthenticationFailed()
-            if not owner and port == recent and self.alive({port}):
-                raise AuthenticationFailed()
+        for timeout in (2, 10):
+            rows, rejected = self.probe(key, timeout)
+            chosen = plan.seat(plan.own(rows, self.root), module, variant, recent)
+            if not module and recent in rejected and self.refused(recent, key, recent):
+                raise auth.AuthenticationFailed()
+            if chosen:
+                return chosen
+            if not self.alive():
+                break
+        if any(self.refused(port, key, recent) for port in rejected):
+            raise auth.AuthenticationFailed()
         digest = hashlib.sha256(os.fsencode(key)).hexdigest()[:8]
         start = int(digest, 16)
         for offset in range(10):

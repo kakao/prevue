@@ -2,6 +2,8 @@ failure values on cards and responses
 
   COMPILE        compile failed. Read message and fix the code. The image is then the stale one from before the save — don't conclude it is fixed.
                  If another module supplied the compile settings, check stale.compile.remedyCall and follow the preparation approval flow.
+                 A failed dependency may have no preview. Use doctor and warmup for that file. Once doctor confirms preparation is complete,
+                 call show with the original preview target instead of the dependency and check the new image and stale.
   LINKAGE        callers in another file were left on the old class. Usually it recompiles them itself. If not, message says what to do
   NOT_FOUND      there is no preview with that FQN — see the list with previews with file
   DI             the preview needs a DI container. This tool can't fix it — tell the person and stop
