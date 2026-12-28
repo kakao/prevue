@@ -38,13 +38,17 @@ def write(path, text):
     os.replace(output.name, path)
 
 
-def auth_root(directory):
-    directory.mkdir(parents=True, exist_ok=True)
+def trusted(directory):
     for parent in (directory.parent, directory):
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = parent.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
             raise PermissionError("Unsafe Prevue server directory")
-    return private(directory / "auth")
+    return directory
+
+
+def auth_root(directory):
+    return private(trusted(directory) / "auth")
 
 
 def secret(path):
@@ -66,6 +70,34 @@ def current(directory, port):
     if not folder.is_dir():
         raise FileNotFoundError(name)
     return private(folder)
+
+
+def selected(directory, port):
+    try:
+        return current(directory, port)
+    except (OSError, ValueError):
+        return None
+
+
+def cancel_restarts(directory, port=None, checkout=None, project=None):
+    root = auth_root(directory)
+    for folder in root.glob("*-*"):
+        if not re.fullmatch("[0-9]+-[a-f0-9]{32}", folder.name) or folder.is_symlink():
+            continue
+        if port and folder.name.split("-")[0] != str(int(port)):
+            continue
+        try:
+            if not (folder / "restart").exists():
+                continue
+            target = json.loads((folder / "target").read_text())
+            if checkout and target[0] != checkout:
+                continue
+            if project and target[-1] != project:
+                continue
+            (folder / "restart").unlink()
+            shutil.rmtree(folder, ignore_errors=True)
+        except (OSError, ValueError, IndexError, TypeError):
+            continue
 
 
 def session(directory, port, target):
@@ -108,7 +140,26 @@ def sign(secret, prefix, data=b""):
     return hmac.new(bytes.fromhex(secret), prefix.encode() + data, hashlib.sha256).hexdigest()
 
 
-def request(directory, port, path, timeout, body=None, fail=False):
+def read_parts(answer, key, challenge, consume):
+    sequence = 0
+    while True:
+        size = answer.read(4)
+        if not size:
+            return
+        length = int.from_bytes(size, "big")
+        if len(size) != 4 or length > 64 * 1024 * 1024:
+            raise ValueError("Invalid frame length")
+        proof = answer.read(64)
+        body = answer.read(length)
+        expected = sign(key, f"chunk\n{challenge}\n{sequence}\n", body)
+        if len(body) != length or not hmac.compare_digest(proof, expected.encode()):
+            raise ValueError("Unauthenticated frame")
+        if consume(body) is False:
+            return
+        sequence += 1
+
+
+def request(directory, port, path, timeout, body=None, fail=False, consume=None):
     port = int(port)
     rejected = "", "401", 22
     try:
@@ -138,16 +189,19 @@ def request(directory, port, path, timeout, body=None, fail=False):
         headers = {"X-Prevue-Proof": challenge + ":" + signed, "Content-Type": "application/json"}
         connection.request(method, path, body=data, headers=headers)
         answer = connection.getresponse()
-        raw = answer.read()
+        stream = consume is not None and answer.status == 200
+        raw = b"" if stream else answer.read()
         expected = sign(key, f"response\n{challenge}\n{answer.status}\n", raw)
         if not hmac.compare_digest(expected, answer.getheader("X-Prevue-Reply", "")):
             return rejected
+        if stream:
+            read_parts(answer, key, challenge, consume)
         if fail and answer.status >= 400:
             return "", str(answer.status), 22
         return raw.decode("utf-8", "replace"), str(answer.status), 0
     except ConnectionRefusedError:
         return "", "000", 7
-    except socket.timeout:
+    except (socket.timeout, PermissionError):
         return "", "000", 28
     except (OSError, HTTPException, ValueError, TypeError):
         return rejected
@@ -168,9 +222,11 @@ def viewer_file(url, prep=None):
 
 
 def local_page(folder, kind, config, query):
-    source = (DIST / "viewer" / ("local-" + kind + ".html")).read_text(encoding="utf-8")
     name = kind + ("-" + hashlib.sha256(query.encode()).hexdigest()[:16] if query else "")
     page = folder / (name + ".html")
+    if page.is_file() and kind == "viewer" and config.get("prep"):
+        return page.resolve().as_uri()
+    source = (DIST / "viewer" / ("local-" + kind + ".html")).read_text(encoding="utf-8")
     config["query"] = query
     write(page, source.replace("__PREVUE_ACCESS__", json.dumps(config).replace("<", "\\u003c")))
     return page.resolve().as_uri()

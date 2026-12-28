@@ -40,6 +40,16 @@ try {
   await until("document.querySelector('#shot').dataset.url?.startsWith('/stream') && document.querySelector('#shot').src.startsWith('blob:')");
   await evaluate("document.querySelector('#back').click()");
   await until("document.querySelector('#focusView').hidden");
+  await evaluate("document.querySelector('#railAll').click()");
+  const gallery = "#galleryView .gcard-shot img";
+  await until(`document.querySelector('${gallery}')?.naturalWidth > 0`, 45000);
+  await send('Page.reload');
+  await until(drawn);
+  await evaluate("document.querySelector('#railAll').click()");
+  await until(`document.querySelector('${gallery}')?.naturalWidth > 0`, 30000);
+  await evaluate(`document.querySelector('${gallery}').closest('.gcard-hit').click()`);
+  await until("document.querySelector('.gsheet-shot img')?.naturalWidth > 0");
+  assert(await evaluate("document.querySelector('.gsheet-shot img').src.startsWith('blob:')"));
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes].filter(path => path !== url && path !== url + 'viewer/request' && path !== url + 'favicon.ico'), []);
   console.log('인증 안내 · 새로고침 · 한 장 전환 · 전용 입구 확인');

@@ -1,4 +1,4 @@
-import { requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
+import { viewerFile, serverFetch, requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
 import { openChrome, pause } from '../tests/viewer/browser.mjs';
 
 const viewer = process.argv[2];
@@ -40,7 +40,7 @@ try {
     diagnostics: null,
   });
   const { send, evaluate, until } = browser;
-  const post = (path, body = {}) => fetch(new URL(path, viewer), {
+  const post = (path, body = {}) => serverFetch(new URL(path, viewer), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -49,7 +49,7 @@ try {
   await toBoard(viewer);
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: dpr, mobile: false });
-  await send('Page.navigate', { url: viewer });
+  await send('Page.navigate', { url: viewerFile(viewer) });
   await until('!!document.querySelector("#shot")');
   await evaluate('import("/js/store.js").then(m => window.__store = m.store)');
   await until('!!window.__store && !!__store.st');
@@ -89,8 +89,8 @@ try {
         window.__dragFetchPatched = true;
         const origFetch = window.fetch;
         window.fetch = (url, options) => {
-          if (String(url).includes('/viewer/resize') && window.__drag?.active && options?.body) {
-            const [w, h] = String(JSON.parse(options.body).size).split('x').map(Number);
+          if (JSON.parse(options?.body || '{}').path === '/viewer/resize' && window.__drag?.active && options?.body) {
+            const [w, h] = String(JSON.parse(options.body).body.size).split('x').map(Number);
             if (w > 0 && h > 0) window.__drag.asked.push({ w, h, ratio: w / h, t: performance.now() });
           }
           return origFetch(url, options);

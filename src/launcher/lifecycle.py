@@ -14,7 +14,7 @@ from launcher.call import worker_argv
 from launcher.prevue_result import exit_code, placed
 from launcher.process import archive_log, cache_args, checksum, mtime
 from launcher.runtime import ResultError, Runtime, baked, blocked_at, err, fail, toolchain
-from launcher.seats import absolute, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
+from launcher.seats import absolute, key_of, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
 from launcher.warmup import Warmup
 
 NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Give one with --port"
@@ -248,6 +248,10 @@ class Launcher(Runtime):
             if not ports and not stopped:
                 ports = [port]
             targets = [(p, int(p)) for p in ports]
+        directory = self.seats.directory
+        auth.cancel_restarts(directory, port=None if multi or key else port,
+                             checkout=str(self.root) if mine else None, project=key if not multi else None)
+        sessions = {p: auth.selected(directory, p) for p, _ in targets}
         sent = [(p, value, self.post(p, "/shutdown", {})[1:]) for p, value in targets]
         done, failed = [], []
         for p, value, (status, transport) in sent:
@@ -256,6 +260,8 @@ class Launcher(Runtime):
                 continue
             force = not transport and status not in ("200",)
             if (not force and self.await_exit(p)) or self.force_exit(p):
+                if sessions[p]:
+                    shutil.rmtree(sessions[p], ignore_errors=True)
                 self.drop_jars(p)
                 self.sweep_jars()
                 done.append(value)
@@ -326,7 +332,7 @@ class Launcher(Runtime):
 
     def begin(self, given, settings, port):
         directory = self.seats.directory
-        directory.mkdir(parents=True, exist_ok=True)
+        auth.trusted(directory)
         self.seats.alive(clean=True)
         for path in [*directory.glob("server-*.jarkey"), *directory.glob("server-*.jars")]:
             self.drop_jars(path.stem[len("server-"):])
@@ -341,7 +347,7 @@ class Launcher(Runtime):
                "--layoutlib", settings["PREVUE_LAYOUTLIB"], "--compiler", settings["PREVUE_COMPILER"],
                "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *server_flags(given), "--port", port, "--root", str(self.root)]
         pid_file = directory / f"server-{port}.pid"
-        target = json.dumps([str(self.root), str(Path(given["classpath"]).resolve()), given.get("resourcesFrom")])
+        target = json.dumps([str(self.root), str(Path(given["classpath"]).resolve()), given.get("resourcesFrom"), key_of([given["classpath"]])])
         folder = auth.session(directory, port, target)
         env = dict(os.environ, PREVUE_PID_FILE=str(pid_file), PREVUE_SESSION=str(folder.resolve()))
         log = self.log_path(port)

@@ -1,17 +1,16 @@
 
 import { spawn, execFileSync } from 'node:child_process';
 import { constants } from 'node:os';
-import { createReadStream, linkSync, readFileSync, unlinkSync, mkdirSync, writeFileSync } from 'node:fs';
+import { linkSync, readFileSync, unlinkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, rm, stat, symlink, writeFile, rename } from 'node:fs/promises';
-import { createServer, request } from 'node:http';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openFile, requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVERLESS = [['isolation'], ['contrast'], ['preview-files'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['input']];
 const SERVER = [['auth'], ['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
-const OWN_CHECKOUT_ONLY = ['auth', 'system-bars'];
+const OWN_CHECKOUT_ONLY = SERVER.map(([name]) => name);
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'src/server/app/src/test/contract', 'src/server/daemon/src/test/contract', 'plugin/daemon/daemon/src/test/contract'];
 
 const usage = message => { console.error(`${message}\nnode tools/viewer-check.mjs [<뷰어 URL>] [--ref <ref>] [--runs <N>] [--only <이름,…>]`); process.exit(2); };
@@ -91,32 +90,6 @@ async function extract(rev) {
   return { dir, sha };
 }
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
-
-async function proxy(viewerDir, target) {
-  const upstream = new URL(target);
-  const server = createServer(async (req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (req.method === 'GET' || req.method === 'HEAD') {
-      const file = resolve(viewerDir, '.' + (path === '/' ? '/index.html' : path));
-      if (file.startsWith(viewerDir + '/') && (await stat(file).then(s => s.isFile(), () => false))) {
-        res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-        if (req.method === 'HEAD') res.end(); else createReadStream(file).pipe(res);
-        return;
-      }
-    }
-    const forward = request({ host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: { ...req.headers, host: upstream.host } }, answer => {
-      res.writeHead(answer.statusCode, answer.headers);
-      answer.pipe(res);
-    });
-    res.on('close', () => forward.destroy());
-    forward.on('error', error => { if (!res.headersSent) res.writeHead(502); res.end(String(error)); });
-    req.pipe(forward);
-  });
-  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-  return { url: `http://127.0.0.1:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
-}
-
 function runOnce(tree, [name, ...extra], url, log) {
   return new Promise(done => {
     const child = spawn(process.execPath, [join(tree, 'tests/viewer', `${name}.mjs`), ...(url ? [url] : []), ...extra], { cwd: tree, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -156,7 +129,7 @@ let baseName;
 if (extracted) {
   const { dir, sha } = extracted;
   baseName = `${ref}(${sha.slice(0, 7)})`;
-  const served = viewer && await proxy(join(dir, 'plugin/viewer'), viewer);
+  if (viewer) console.log('--ref는 서버 없이 실행하는 검사만 대조합니다. 이전 뷰어에는 현재 서버의 인증 권한을 넘기지 않습니다.');
   try {
     const missing = [];
     for (const [name] of tests) {
@@ -166,9 +139,8 @@ if (extracted) {
       });
       if (!exists) missing.push(name);
     }
-    base = await suite('ref', dir, served?.url, [...OWN_CHECKOUT_ONLY, ...missing]);
+    base = await suite('ref', dir, undefined, [...OWN_CHECKOUT_ONLY, ...missing]);
   } finally {
-    served?.close();
     if (viewer) { await toBoard(viewer); await openFile(viewer, 'AdaptivePreviews.kt'); }
   }
 }

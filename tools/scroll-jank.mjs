@@ -1,4 +1,4 @@
-import { requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
+import { viewerFile, serverFetch, serverStream, requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
 import { openChrome, pause } from '../tests/viewer/browser.mjs';
 
 const viewer = process.argv[2];
@@ -18,25 +18,25 @@ try {
   const traceEvents = []; let traceDone;
   on('Tracing.dataCollected', ({ value }) => traceEvents.push(...value));
   on('Tracing.tracingComplete', () => traceDone?.());
-  const post = (path, body = {}) => fetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+  const post = (path, body = {}) => serverFetch(new URL(path, viewer), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
 
   await toBoard(viewer);
   await send('Page.enable');
   if (dpr) await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: dpr, mobile: false });
-  await send('Page.navigate', { url: viewer });
+  await send('Page.navigate', { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!window.__store && !!__store.st`);
-  const ready = () => until(`__store.st.focus?.interactive && !__store.st.busy && !__store.st.error && !document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#resizeScene').classList.contains('at-rest') && document.querySelector('#shot').getAttribute('src')?.startsWith('/stream')`);
+  const ready = () => until(`__store.st.focus?.interactive && !__store.st.busy && !__store.st.error && !document.querySelector('#stage').classList.contains('resize-hidden') && document.querySelector('#resizeScene').classList.contains('at-rest') && document.querySelector('#shot').dataset.url?.startsWith('/stream')`);
 
   if (args.css) await send('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(args.css)};document.head.append(s)})` });
-  if (args.css) await send('Page.navigate', { url: viewer });
+  if (args.css) await send('Page.navigate', { url: viewerFile(viewer) });
   if (args.css) { await until(`!!document.querySelector('#shot')`); await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`); await until(`!!window.__store && !!__store.st`); }
   await post('/focus', { index, on: true, ...(size === 'original' ? {} : { size }), ...(args.device ? { device: args.device, folded: !!args.folded } : {}) });
   await ready(); await pause(Number(args.settle || 800)); // --settle=<ms> 진입 뒤 기다림 — 기기 사전 렌더(QuietFill)가 끝난 뒤를 재려면 길게
 
   // 페이지 안에서 rAF 간격을 구간 이름표와 함께 모은다.
-  await evaluate(`(()=>{window.__j={phase:'before',frames:[],tasks:[],posts:[],urls:{}};const f0=window.fetch;window.fetch=function(u,o){const U=String(u);(__j.urls[__j.phase+' '+((o&&o.method)||'GET')+' '+U.split('?')[0]]??=[]).push(Math.round(performance.now()));if(!U.endsWith('/viewer/wheel')&&!U.endsWith('/viewer/touch'))return f0.apply(this,arguments);const t=performance.now(),ph=__j.phase;return f0.apply(this,arguments).then(r=>{__j.posts.push([ph,performance.now()-t,t]);return r})};let last=performance.now();
+  await evaluate(`(()=>{window.__j={phase:'before',frames:[],tasks:[],posts:[],urls:{}};const f0=window.fetch;window.fetch=function(u,o){const U=JSON.parse(o?.body||"{}").path||String(u);(__j.urls[__j.phase+' '+((o&&o.method)||'GET')+' '+U.split('?')[0]]??=[]).push(Math.round(performance.now()));if(!U.endsWith('/viewer/wheel')&&!U.endsWith('/viewer/touch'))return f0.apply(this,arguments);const t=performance.now(),ph=__j.phase;return f0.apply(this,arguments).then(r=>{__j.posts.push([ph,performance.now()-t,t]);return r})};let last=performance.now();
     const tick=t=>{window.__j.frames.push([window.__j.phase,t-last]);last=t;requestAnimationFrame(tick)};requestAnimationFrame(tick);
     new PerformanceObserver(l=>l.getEntries().forEach(e=>window.__j.tasks.push([window.__j.phase,e.duration]))).observe({type:'longtask',buffered:false});})()`);
   const rect = await evaluate(`(()=>{const r=document.querySelector('#shot').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -45,12 +45,12 @@ try {
     const a = list.map(f => f[1]).sort((x, y) => x - y), q = p => a[Math.min(a.length - 1, Math.ceil(a.length * p) - 1)] ?? 0;
     return { n: a.length, median: +q(0.5).toFixed(1), p95: +q(0.95).toFixed(1), max: +(a[a.length - 1] ?? 0).toFixed(1), over50: a.filter(v => v > 50).length };
   };
-  const streamUrl = await evaluate(`document.querySelector('#shot').getAttribute('src')`);
+  const streamUrl = await evaluate(`document.querySelector('#shot').dataset.url`);
   const arrivals = [];
   let phaseNow = 'before';
   abort = new AbortController();
   (async () => {
-    const res = await fetch(new URL(streamUrl, viewer), { signal: abort.signal });
+    const res = serverStream(new URL(streamUrl, viewer), abort.signal);
     const soi = Buffer.from([0xff, 0xd8, 0xff]);
     let tail = Buffer.alloc(0);
     for await (const chunk of res.body) {

@@ -24,7 +24,7 @@ The executable is `$PREVUE/bin/prevue`. `$PREVUE` = the directory this plugin is
 
 ## Codex sandbox
 
-- `start` runs inside the sandbox. `opened: false` means opening the browser was blocked — don't ask for escalation; give the `viewer` address as a link
+- `start` runs inside the sandbox. `opened: false` means the browser could not open. Run `prevue open` outside the sandbox to open the authenticated viewer
 - **Run `setup` · `warmup` outside the sandbox (with escalation) from the start.** Gradle writes to `~/.gradle`, so inside the sandbox it always fails. If any command returns `needsEscalation: true`, run the same command again outside the sandbox. Don't dig through logs or scripts
 
 ### `sandbox` in `missing`

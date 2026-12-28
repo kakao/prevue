@@ -1,4 +1,6 @@
+import json
 import os
+import subprocess
 import secrets
 import tempfile
 import threading
@@ -8,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import cli_source
-from launcher import auth
+from launcher import auth, prevue_prepare
 
 
 class Sessions(unittest.TestCase):
@@ -36,6 +38,36 @@ class Sessions(unittest.TestCase):
         (folder / "cli").chmod(0o644)
         with self.assertRaises(PermissionError):
             auth.secret(folder / "cli")
+
+    def test_stop_during_warmup_revokes_pending_viewer(self):
+        listener = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+        port = listener.server_port
+        listener.server_close()
+        folder = self.publish(port)
+        auth.write(folder / "target", json.dumps(["checkout", "app", "", "repo"]))
+        auth.write(folder / "restart", "restart")
+        result = subprocess.run([cli_source.CLI, "stop", "--port", str(port)],
+                                env=dict(os.environ, PREVUE_HOME=str(self.directory.parent)),
+                                capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout)
+        self.assertFalse(folder.exists())
+
+    def test_preparation_checks_parent_and_ignores_group_writable_umask(self):
+        parent = self.directory.parent / "preparations"
+        mask = os.umask(0o002)
+        try:
+            folder = prevue_prepare.checked(parent / "request-test")
+        finally:
+            os.umask(mask)
+        self.assertEqual(0o700, parent.stat().st_mode & 0o777)
+        parent.chmod(0o770)
+        with self.assertRaises(PermissionError):
+            prevue_prepare.checked(folder)
+
+    def test_sandbox_denial_is_not_an_authentication_failure(self):
+        self.publish(9601)
+        with patch.object(auth.HTTPConnection, "connect", side_effect=PermissionError):
+            self.assertEqual(("", "000", 28), auth.request(self.directory, 9601, "/status", 1))
 
     def test_stale_sessions_are_removed_but_respawn_has_grace_period(self):
         first, second = self.publish(9601), self.publish(9602)

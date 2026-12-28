@@ -93,8 +93,13 @@ def handoff(state):
     return base + "?" + urlencode(dict(query, prepare="1", **language(state.get("lang"))))
 
 
+def checked(directory):
+    auth.trusted(directory.parent)
+    return auth.private(directory)
+
+
 def serve(directory):
-    directory = Path(directory)
+    directory = checked(Path(directory))
     state = read_state(directory)
     deadline = time.monotonic() + 1800
     acknowledged = None
@@ -226,6 +231,7 @@ def open_browser(url, disabled, directory=None):
         return False
     try:
         if directory:
+            checked(directory)
             parsed = urlsplit(url)
             config = dict(port=parsed.port, secret=auth.secret(directory / "viewer"))
             url = auth.local_page(directory, "prepare", config, parsed.query)
@@ -301,15 +307,14 @@ def start_arguments(result, file):
 
 def run(mode, port, given, call):
     home = Path(os.environ.get("PREVUE_HOME", str(Path.home() / ".prevue")))
-    parent = home / "preparations"
-    parent.mkdir(parents=True, exist_ok=True)
+    parent = auth.trusted(home / "preparations")
     directory = Path(tempfile.mkdtemp(prefix="request-", dir=parent))
     file = target_file(mode, given)
     state = {"id": uuid.uuid4().hex, "started": round(time.time() * 1000), "file": file,
              "phase": "project" if mode == "warmup" else "environment", "owner": os.getpid(), "root": str(ROOT), "lang": call.lang}
     (directory / "state.json").write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
     log = home / "servers" / ("preparation-server-%s.log" % port)
-    log.parent.mkdir(parents=True, exist_ok=True)
+    auth.trusted(log.parent)
     with log.open("w") as server_log:
         server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], start_new_session=True,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=server_log)

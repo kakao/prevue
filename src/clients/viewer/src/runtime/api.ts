@@ -1,5 +1,5 @@
 import { access, request } from './access';
-import { picture, retainPictures } from './pictures';
+import { retainPictures } from './pictures';
 import type { CardAnswer } from '../gallery/queue';
 import type { PreviewFile } from '../match';
 import type { Message, ViewerState } from '../state';
@@ -21,9 +21,7 @@ export const fetchPreviewFiles = (): Promise<{ ready: boolean; files: PreviewFil
 export const fetchGalleryCard = (path: string): Promise<CardAnswer | null> =>
   request(`/gallery/card?file=${encodeURIComponent(path)}`).then(async r => {
     if (!r.ok) return null;
-    const result: CardAnswer = await r.json();
-    await Promise.all(result.front.map(async item => { item.image.url = await picture(item.image.url); }));
-    return result;
+    return r.json();
   });
 
 export function connect({ open, state, ui, error }: { open(): void; state(state: ViewerState): void; ui(event: { kind: string; text?: Message }): void; error(event: Event): void }): void {

@@ -2,6 +2,19 @@ import { access, request } from './access';
 import type { ViewerState } from '../state';
 
 const cache = new Map<string, Promise<string>>();
+const displayed = new Map<string, number>();
+export function retainGallery(path: string) {
+  displayed.set(path, (displayed.get(path) || 0) + 1);
+  return () => {
+    const left = (displayed.get(path) || 1) - 1;
+    if (left) { displayed.set(path, left); return; }
+    displayed.delete(path);
+    const url = cache.get(path);
+    cache.delete(path);
+    url?.then(value => URL.revokeObjectURL(value), () => {});
+  };
+}
+
 export function picture(path: string) {
   if (!access || !path.startsWith('/')) return Promise.resolve(path);
   let pending = cache.get(path);
@@ -9,7 +22,7 @@ export function picture(path: string) {
     pending = request(path).then(async r => {
       if (!r.ok) throw Error('Image unavailable');
       return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'image/png' }));
-    }).catch(error => { cache.delete(path); throw error; });
+    }).catch(error => { if (cache.get(path) === pending) cache.delete(path); throw error; });
   }
   cache.delete(path);
   cache.set(path, pending);
@@ -22,7 +35,7 @@ export function retainPictures(state: ViewerState) {
   const keep = new Set(images.map(image => image.imageUrl));
   for (const [path, value] of cache) {
     if (cache.size <= 128) break;
-    if (!keep.has(path) && !path.startsWith('/gallery/')) {
+    if (!keep.has(path) && !displayed.has(path)) {
       cache.delete(path);
       value.then(url => URL.revokeObjectURL(url), () => {});
     }

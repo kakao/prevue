@@ -77,8 +77,8 @@ If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by
 Call `show` with `target` = the absolute path of the file and **`lang` = the user's language** (`ko`, `en`, … — the language you speak with the user), so the viewer opens in it. `open` takes `lang` too.
 
 **Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
-If you were asked to show it, say how many rendered and give **the viewer address (`viewer`) as a link** — don't describe the images. Never end with "check it in your browser" without the address.
-If the person says they can't see it or shows a connection error, the preview server has gone down. `show` the file again.
+If asked to show it, say how many rendered. Use `open` to launch the viewer if it did not open or the person closed it. Only Prevue can open an authenticated viewer. The `viewer` address alone displays instructions.
+If the server has stopped, call `show` again before `open`.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 

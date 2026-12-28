@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { Readable } from 'node:stream';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 function python(script, ...args) {
@@ -13,6 +14,16 @@ export async function serverFetch(url, options = {}) {
     url.port, url.pathname + url.search, options.body || ''));
   if (code) throw Error('Fixture authentication failed', { cause: { code: code === 7 ? 'ECONNREFUSED' : 'AUTH' } });
   return new Response(text, { status: Number(status) });
+}
+
+export function serverStream(url, signal) {
+  if (url.hostname !== '127.0.0.1' || !url.port || url.pathname !== '/stream') throw Error('Expected a local Prevue stream');
+  const child = spawn('python3', ['-u', 'tools/fixture_http.py', url.port, url.pathname + url.search], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const stop = () => { child.kill(); child.stdout.destroy(new DOMException('Stopped', 'AbortError')); };
+  signal.addEventListener('abort', stop, { once: true });
+  child.once('close', () => signal.removeEventListener('abort', stop));
+  child.once('error', error => child.stdout.destroy(error));
+  return new Response(Readable.toWeb(child.stdout));
 }
 
 export function localViewer(url) {

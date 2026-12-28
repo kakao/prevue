@@ -3,20 +3,15 @@
 
 사용법: survey.py <port> <파일 목록 txt> [결과 json]
 """
-import json, sys, time, urllib.request
+import json, sys, time
+from fixture_http import request
 
 port, list_path = sys.argv[1], sys.argv[2]
 out_path = sys.argv[3] if len(sys.argv) > 3 else None
-base = f"http://127.0.0.1:{port}"
 
 
 def post(path, body):
-    req = urllib.request.Request(base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        return json.load(e)
+    return request(port, path, body, timeout=180)
 
 
 rows = []

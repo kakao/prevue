@@ -1,6 +1,23 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { access } from '../runtime/access';
+import { picture, retainGallery } from '../runtime/pictures';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { foldNames, linesOf } from '../gallery/cards';
 import { fit, fontOf, measure } from './fit';
+
+export function GalleryImage({ src, alt, ...props }: ComponentProps<'img'>) {
+  const ref = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const image = ref.current;
+    if (!access || !image || !src) return;
+    let pending = true;
+    const release = retainGallery(src);
+    picture(src).then(url => {
+      if (pending) image.src = url;
+    }, () => { if (pending) image.dispatchEvent(new Event('error')); });
+    return () => { pending = false; release(); };
+  }, [src]);
+  return <img {...props} ref={ref} src={access ? undefined : src} alt={alt} />;
+}
 
 export const Alert = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.5H2z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /><path d="M8 6.5v3M8 11.2v.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 
