@@ -1,3 +1,4 @@
+import { access } from '../runtime/access';
 import { useLayoutEffect } from 'react';
 import type { Connection } from '../session';
 import { useHost } from '../host';
@@ -45,7 +46,7 @@ export function StatusPill({ state, connection = null, host, bar }: {
         <span key={`k${i}`} className={p.over ? 'over' : undefined}>{serverText(p.label)}</span>,
         <b key={`v${i}`} className={p.over ? 'over' : undefined}>{p.text}</b>,
       ])}</div>
-      <div className="where" id="where">{state ? location.host : ''}</div>
+      <div className="where" id="where">{state ? (access ? '127.0.0.1:' + access.port : location.host) : ''}</div>
     </div>
   </>;
   return place(body, (ref, children) => <div className="status" id="status" ref={ref} role="group" tabIndex={0} data-state="none" data-tip-card>{children}</div>);

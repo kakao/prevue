@@ -1,6 +1,7 @@
 package prevue.infrastructure.bindings
 
 import java.io.File
+import prevue.infrastructure.controller.http.RequestAccess
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -28,7 +29,9 @@ public class TargetRepo(
 
 public class EntryHooks(
     internal val port: Int,
+    internal val access: RequestAccess,
     public val log: (String) -> Unit = {},
+    internal val onRestart: (() -> Unit)? = null,
     internal val onShutdown: () -> Unit = {},
 )
 

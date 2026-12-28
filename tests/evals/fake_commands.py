@@ -189,6 +189,11 @@ class Fake:
             apps = [":app", ":wear"]
             return self.unprepared(["dump", "server"], self.warmup_call(choose="resourcesFrom", options=apps), module=":core:ui", need="choose",
                                    choose=["resourcesFrom"], resourceApks=[{"module": app, "variant": "debug"} for app in apps])
+        if command == "open":
+            result = {"ok": True, "viewer": self.viewer}
+            if scenario == "not-opened":
+                result.update(opened=False, message="Use the MCP open tool or run prevue open outside the sandbox.")
+            return respond(result)
         if scenario == "not-opened" and command in ("show", "start", "wait"):
             return self.board(started=True, opened=False)
         if scenario == "no-preview" and command == "show" and Path(self.file).is_file() and "@Preview" not in Path(self.file).read_text(encoding="utf-8"):

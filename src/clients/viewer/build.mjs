@@ -1,3 +1,4 @@
+import { localPages } from './local-page.mjs';
 import { build } from 'vite';
 import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -14,7 +15,7 @@ const check = process.argv.includes('--check');
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
 const server = await mkdtemp(join(tmpdir(), 'prevue-prerender-'));
 const runtimeDir = join(source, 'src/runtime/');
-const runtime = ['api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices', 'input'];
+const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices', 'input'];
 const separate = id => id.startsWith(runtimeDir);
 const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
 
@@ -120,6 +121,7 @@ try {
     await mkdir(dirname(join(temporary, name)), { recursive: true });
     await writeFile(join(temporary, name), await readFile(join(source, 'assets', name)));
   }
+  await localPages(source, temporary);
   const expected = await files(temporary);
   checkChunkNames(expected, runtime);
   const reached = new Set(), pending = ['js/preparation-start.js'];

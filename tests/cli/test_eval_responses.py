@@ -41,6 +41,13 @@ class EvalResponses(Case):
         self.assertNotIn("then", data)
         return data, data["exitCode"]
 
+    def test_open_reports_when_the_browser_could_not_launch(self):
+        opened, _ = self.invoke("ready", "open", project=self.tmp.name)
+        blocked, _ = self.invoke("not-opened", "open", project=self.tmp.name)
+        self.assertNotIn("opened", opened)
+        self.assertFalse(blocked["opened"])
+        self.assertEqual(opened["viewer"], blocked["viewer"])
+
     def test_previews_of_matches_the_server_answer(self):
         actual, code = self.invoke("ready", "previews", of="Nope", project=self.tmp.name)
         self.assertEqual((actual, code), (self.recorded("previews.of.none"), 1))

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requireServer, toBoard } from './prevue-server.mjs';
+import { serverFetch, viewerFile, requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome, pause } from './browser.mjs';
 
 const viewer = process.argv[2];
@@ -27,7 +27,7 @@ try {
   ` });
   let state = await toBoard(viewer);
   if (!state.board) {
-    await send('Page.navigate', { url: bootstrap || viewer });
+    await send('Page.navigate', { url: bootstrap || viewerFile(viewer) });
     await until(`!document.querySelector('#preparation') && document.querySelector('#galleryView')?.hidden===false && !!document.querySelector('#galleryView .gcard')`);
     await check(`!document.querySelector('body>main').inert`, '파일 미지정 준비는 실제 갤러리로 연결');
     await until(`[...document.querySelectorAll('#galleryView .gcard-file')].some(el=>el.dataset.tip==='PearlPreviews'||el.textContent==='PearlPreviews')`);
@@ -36,14 +36,14 @@ try {
     await evaluate(`document.querySelector('.gsheet-go').click()`);
     await until(`import('/js/store.js').then(m=>m.store.st?.screen==='board' && !m.store.st.busy)`);
     await check(`!document.querySelector('#boardView').hidden && document.querySelector('#galleryView').hidden && document.querySelector('.card img').naturalWidth>0`, '갤러리에서 고른 파일이 보드로 열림');
-    state = await fetch(new URL('/viewer/state', viewer)).then(response => response.json());
+    state = await serverFetch(new URL('/viewer/state', viewer)).then(response => response.json());
     bootstrap = null;
   }
   const file = state.board.file;
   const navigate = async (age = 5000) => {
     const url = new URL(viewer);
     Object.entries({ prepare: '1', id: 'browser-check', started: Date.now() - age, file }).forEach(([key, value]) => url.searchParams.set(key, value));
-    await send('Page.navigate', { url: url.href });
+    await send('Page.navigate', { url: viewerFile(url.href) });
   };
   const drawn = () => until(`document.querySelector('#preparation')?.dataset.screen==='drawn' && document.querySelector('#preparation .preview').naturalWidth>0`);
   const done = () => until(`!document.querySelector('#preparation')`);
@@ -61,11 +61,11 @@ try {
 
   // 실제 PNG 응답을 막아 디코드 전에는 완료 화면이 나올 수 없게 한다.
   let hold = true, held = [];
-  on('Fetch.requestPaused', ({ requestId }) => {
-    if (hold) held.push(requestId);
+  on('Fetch.requestPaused', ({ requestId, request }) => {
+    if (hold && request.postData?.includes('.png?')) held.push(requestId);
     else send('Fetch.continueRequest', { requestId }).catch(() => {});
   });
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*/*.png?*', requestStage: 'Response' }] });
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*/viewer/request', requestStage: 'Response' }] });
   await navigate();
   await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);
   await pause(250);

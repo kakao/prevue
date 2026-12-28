@@ -1,3 +1,4 @@
+import { stopStream } from '../runtime/pictures';
 import { get, post, reportStreamWidth, viewerStream } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, hold, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
@@ -53,7 +54,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   }
 
   let fullW = 0, fullH = 0;
-  const streaming = () => (shot.getAttribute('src') || '').startsWith('/stream');
+  const streaming = () => (shot.dataset.url || '').startsWith('/stream');
   function noteFull() {
     if (wrap.classList.contains('resize-wrap') || streaming() || (shot.getAttribute('src') || '').startsWith('data:')) return;
     if (!shot.naturalWidth) return;
@@ -106,6 +107,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (!f) {
       if (flight?.entering) stopFlight();
       resizeUI.disable();
+      stopStream(shot);
       if (shot.hasAttribute('src')) { shot.removeAttribute('src'); shot.dataset.url = ''; }
       for (const g of stage.querySelectorAll('img.ghost')) g.remove();
       return;
@@ -402,6 +404,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       clearTimeout(viewportTimer);
       resizeUI.suspend();
       if (!streaming()) return;
+      stopStream(shot);
       const previous = shot.getAttribute('src');
       freeze(shot);
       if (shot.getAttribute('src') === previous) shot.removeAttribute('src');

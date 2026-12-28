@@ -9,14 +9,22 @@ internal object RequestGuard {
         val host = ex.header("Host")?.lowercase().orEmpty()
         val name = host.substringBeforeLast(':')
         val origin = ex.header("Origin")
+        val localViewer = ex.localViewer(origin)
         return when {
+            ex.header("Host") == null -> Refusal(400, "Missing Host")
+            ex.ambiguous() -> Refusal(FORBIDDEN, "Invalid origin")
             name !in LOOPBACK || host.substringAfterLast(':', "").toIntOrNull() != port -> Refusal(FORBIDDEN, "이 서버의 주소가 아니다: Host $host")
-            origin != null && origin != "http://$name:$port" -> Refusal(FORBIDDEN, "다른 출처의 요청은 받지 않는다: $origin")
-            ex.fromOtherSite() && !ex.opensViewer() -> Refusal(FORBIDDEN, "다른 사이트의 요청은 받지 않는다")
+            !localViewer && origin != null && origin != "http://$name:$port" -> Refusal(FORBIDDEN, "다른 출처의 요청은 받지 않는다: $origin")
+            !localViewer && ex.fromOtherSite() && !ex.opensViewer() -> Refusal(FORBIDDEN, "다른 사이트의 요청은 받지 않는다")
             ex.requestMethod == "POST" && !ex.isJson() -> Refusal(UNSUPPORTED_TYPE, "POST는 Content-Type: application/json만 받는다")
             else -> null
         }
     }
+
+    private fun HttpExchange.ambiguous() = requestHeaders["Host"]?.size != 1 || (requestHeaders["Origin"]?.size ?: 0) > 1
+
+    private fun HttpExchange.localViewer(origin: String?) = requestURI.toString() == RequestAuth.VIEWER &&
+        origin == "null" && requestMethod in setOf("POST", "OPTIONS")
 
     private fun HttpExchange.header(name: String): String? = requestHeaders.getFirst(name)
 

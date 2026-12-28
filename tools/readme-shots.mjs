@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { viewerFile, serverFetch } from "../tests/viewer/prevue-server.mjs";
 import { openChrome } from "../tests/viewer/browser.mjs";
 import { prevue, previewCards } from "./prevue-mcp.mjs";
 
@@ -79,7 +80,7 @@ function waitForFiles(...files) {
 }
 
 const post = (base, path, body = {}) =>
-  fetch(new URL(path, base), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+  serverFetch(new URL(path, base), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
 
 // ── Chrome ───────────────────────────────────────────────────────────────
 
@@ -139,7 +140,7 @@ const FOCUS = `(() => { const v = document.getElementById("focusView"), s = docu
 /** 뷰어 한 화면을 찍는다. act 는 보드가 다 찬 뒤의 조작, crop 이면 창을 그 높이로 자른다(제목 줄 포함). */
 async function window_(c, url, w, h, act, crop) {
   await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: SCALE, mobile: false });
-  await c.send("Page.navigate", { url });
+  await c.send("Page.navigate", { url: viewerFile(url) });
   await c.until(BOARD);
   await sleep(500);
   if (act) await act(c);
@@ -393,7 +394,7 @@ async function interactiveGif(c, name, repo, file, fn, act) {
   if (!card) throw new Error(`${file}: ${fn} 카드가 없다`);
   const w = +(opt.iw || 480), h = +(opt.ih || 860);
   await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
-  await c.send("Page.navigate", { url });
+  await c.send("Page.navigate", { url: viewerFile(url) });
   await c.until(BOARD);
   await enter(c, card.index);
   await c.evaluate(POINTER);
@@ -415,7 +416,7 @@ async function devicesGif(c, name, repo, file, fn, act, setup) {
   await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
   try {
     await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
-    await c.send("Page.navigate", { url });
+    await c.send("Page.navigate", { url: viewerFile(url) });
     await c.until(BOARD);
     await enter(c, card.index);
     await c.evaluate(POINTER);
@@ -496,7 +497,7 @@ function waited(scene, r) {
 /** 따로 띄운 크롬에서 뷰어를 녹화한다 — 시각은 화면 시계(초), 없으면 받은 때 */
 async function screencast(cc, url, w, h) {
   await cc.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-  await cc.send("Page.navigate", { url });
+  await cc.send("Page.navigate", { url: viewerFile(url) });
   await cc.until(BOARD);
   const title = await cc.evaluate("document.title");
   const frames = [];
@@ -586,7 +587,7 @@ const SCENES = {
     await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
     try {
       await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
-      await c.send("Page.navigate", { url });
+      await c.send("Page.navigate", { url: viewerFile(url) });
       await c.until(BOARD, 60_000);
       await c.key("Escape", "Escape");
       await c.until(drawn, 120_000);
@@ -636,7 +637,7 @@ const SCENES = {
     await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
     await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
     try {
-      await c.send("Page.navigate", { url });
+      await c.send("Page.navigate", { url: viewerFile(url) });
       await c.until(BOARD);
       await c.evaluate(`localStorage.setItem("prevue.sharedOnce", "1"); location.reload(); true`);
       await sleep(500);
@@ -706,7 +707,7 @@ const SCENES = {
     await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
     try {
       await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
-      await c.send("Page.navigate", { url });
+      await c.send("Page.navigate", { url: viewerFile(url) });
       await c.until(BOARD);
       await sleep(800);
       await c.evaluate(POINTER);

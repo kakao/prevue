@@ -4,8 +4,9 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
-from launcher import prevue_plan as plan, server_records
+from launcher import auth, prevue_plan as plan, server_records
 
 PORT_SPAN = 100
 
@@ -23,18 +24,6 @@ def object_of(raw):
         return value if isinstance(value, dict) else {}
     except ValueError:
         return {}
-
-
-def request(port, path, timeout, body=None, fail=False, run=subprocess.run):
-    command = ["curl", "-sS", "-m", str(timeout), "-w", "\n%{http_code}"]
-    if fail:
-        command.append("-f")
-    if body is not None:
-        command += ["-H", "Content-Type: application/json", "-d", body]
-    command.append(f"http://127.0.0.1:{port}{path}")
-    result = run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
-    raw, _, code = result.stdout.rpartition("\n")
-    return raw, code, result.returncode
 
 
 def repo_key(path):
@@ -127,7 +116,12 @@ class Seats:
         self.run = run
 
     def request(self, port, path, timeout, body=None, fail=False):
-        return request(port, path, timeout, body, fail, self.run)
+        if self.run is subprocess.run:
+            return auth.request(self.directory, port, path, timeout, body, fail)
+        values = json.dumps([str(self.directory), port, path, timeout, body, fail])
+        result = self.run([sys.executable, auth.__file__, values], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        raw, _, code = result.stdout.rpartition("\n")
+        return raw, code, result.returncode
 
     def ports(self):
         return [p.name[7:-4] for p in sorted(self.directory.glob("server-*.pid")) if p.exists()]
@@ -174,7 +168,7 @@ class Seats:
         for offset in range(10):
             port = str(self.port_base + (start + offset) % PORT_SPAN)
             raw, _, rc = self.request(port, "/status", 2, fail=True)
-            if rc != 28 and not key_of_status(raw.replace("\n", "")):
+            if rc == 7:
                 return port
         return None
 

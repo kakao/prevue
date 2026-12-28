@@ -99,6 +99,8 @@ class Client:
                 sent["detail"] = True
             body, limit = json.dumps(dict(sent, by=self.call.by), ensure_ascii=False), REQUEST_LIMIT + given.get("timeout", 0)
         raw, status, rc = self.seats.request(self.port, path, limit, body)
+        if rc == 22 and status == "401":
+            return error("Cannot authenticate this port. Update Prevue or choose another port.", 3)
         data = object_of(raw)
         if rc or (method == "GET" and status != "200" and "exitCode" not in data):
             return self.unreachable()

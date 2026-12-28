@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
+from fixture_http import request
 from pathlib import Path
 
 from dev_client import sdk_argv
@@ -77,8 +77,6 @@ MCP = "mcp__plugin_prevue_prevue__"
 STAGES = ("request", "firstTool", "save", "built", "rendered", "shown", "agentImage")
 QUESTION = re.compile(r"[?？]\s*$", re.M)
 RELOAD = re.compile(r"reload \[.*?\]: ok=true detect=(\d+)ms wait=(\d+)ms compile=(\d+|null)ms .*saveToScreen=(\d+)ms")
-
-_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def now_ms():
@@ -210,7 +208,7 @@ class Watch:
         self.log.clear()
         extra = [*(["--keep", str(keep / "images")] if keep else []), *(["--record", str(record)] if record else [])]
         self.chrome = subprocess.Popen(["node", str(ROOT / "tools/edit-latency-watch.mjs"), *extra], stdin=subprocess.PIPE,
-                                       stdout=subprocess.PIPE, text=True)
+                                       stdout=subprocess.PIPE, text=True, env=dict(os.environ, PREVUE_HOME=str(PREVUE_HOME)))
         if json.loads(self.chrome.stdout.readline() or "{}").get("type") != "ready":
             raise SystemExit("Chrome 을 띄우지 못했다")
         self.alive = True
@@ -325,8 +323,7 @@ def prevue(name, *, watch=None, check=True, **arguments):
 
 
 def get(port, path):
-    with _http.open(f"http://127.0.0.1:{port}{path}", timeout=5) as response:
-        return json.loads(response.read())
+    return request(port, path, timeout=5, home=PREVUE_HOME)
 
 
 def settled(watch, want=None, timeout=30):

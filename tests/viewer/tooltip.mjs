@@ -2,7 +2,7 @@
 // 공용 툴팁 층 — 브라우저 기본 툴팁이 없고, 첫 지연 · 옆 대상 즉시 · 키보드 포커스 · 닫기 · 뒤집기 · 상태 카드가 맞는지 본다.
 
 import assert from "node:assert/strict";
-import { openFile, requireServer, toBoard } from "./prevue-server.mjs";
+import { viewerFile, openFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 import { untilOperable } from "./interaction.mjs";
 
@@ -24,7 +24,7 @@ try {
   const rest = async () => { await move(640, 420); await pause(ms.warm + 200); };
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('.tip') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('.card .go')`);
   const ms = await evaluate(`(()=>{const s=getComputedStyle(document.documentElement);const v=n=>parseFloat(s.getPropertyValue(n));return {delay:v('--tooltip-delay'),warm:v('--duration-medium2'),grace:v('--duration-short3')}})()`);
   check(ms.delay > 0 && ms.warm > 0 && ms.grace > 0, "지연 · 즉시 창 · 카드 유예가 시간 토큰에서 온다", ms);

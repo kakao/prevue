@@ -4,7 +4,7 @@ import { prevue } from "../../tools/prevue-mcp.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, recordPageErrors } from "./browser.mjs";
 import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay, untilOperable } from "./interaction.mjs";
 
@@ -21,13 +21,13 @@ try {
   const { click: mouse, optionClick } = mouseInput(send);
   const check = async (expression, name) => { assert(await evaluate(expression), name); checked++; console.log(`통과 ${checked}: ${name}`); };
   const post = async (path, body = {}) => {
-    const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     assert(r.ok, path); return r.json();
   };
   const ready = () => untilOperable(until, `!__store.st.busy && !__store.st.error`, 30_000);
   const nodes = async () => {
     const url = await evaluate(`__store.st.focus.treeUrl`);
-    const d = await fetch(new URL(url,viewer)).then(r=>r.json());
+    const d = await serverFetch(new URL(url,viewer)).then(r=>r.json());
     const out=[]; const walk=ns=>ns.forEach(n=>{out.push(n);walk(n.children||[])});walk(d.composeViewInfo||[]);return out;
   };
   const atNode = bounds => evaluate(`(()=>{const b=${JSON.stringify(bounds)},img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return {x:r.x+(b[0]+b[2])/2*k,y:r.y+(b[1]+b[3])/2*k}})()`);
@@ -77,7 +77,7 @@ try {
     return out})()`;
   const evidence = '.cache/system-bars';
   await mkdir(evidence, { recursive: true });
-  const identity = await fetch(new URL('/identity', viewer)).then(r=>r.json());
+  const identity = await serverFetch(new URL('/identity', viewer)).then(r=>r.json());
   assert.equal(identity.root, fileURLToPath(new URL('../../plugin/', import.meta.url)).replace(/\/$/, ''), '이 워크트리 서버');
   console.log("준비: 보드 복귀");
   await toBoard(viewer);
@@ -85,7 +85,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
   await inject(recordPageErrors + captureViewerEvents + recordTouchPosts);
   console.log("준비: 브라우저 이동");
-  await send('Page.navigate', { url: viewer });
+  await send('Page.navigate', { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await attachStore(evaluate);
   await until(`!!__store.st`);
@@ -161,7 +161,7 @@ try {
       const got = await evaluate(`[...document.querySelectorAll('#insetMarks .im-dim')].map(d=>d.dataset.edge+':'+d.querySelector('.im-label').textContent+' '+d.querySelector('.im-val').textContent+(d.dataset.bold==='true'?'*':'')+'@'+d.dataset.side)`);
       for (const w of SPLIT[name]) assert(got.includes(w), `${name} 배지 ${w} 가 서야 한다: ${JSON.stringify(got)}`);
     }
-    const baked = await evaluate(`(async()=>{const st=__store.st.focus,img=new Image();img.src=st.imageUrl;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
+    const baked = await evaluate(`(async()=>{const st=__store.st.focus,img=new Image();img.src=await __picture(st.imageUrl);await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
       const px=(x,y)=>[...g.getImageData(Math.min(c.width-1,Math.max(0,Math.round(x))),Math.min(c.height-1,Math.max(0,Math.round(y))),1,1).data];
       const shot=document.querySelector('#shot').getBoundingClientRect(),k=c.width/shot.width,cams=[...document.querySelectorAll('#ua .cam')].filter(e=>Number(e.style.opacity)>0).map(e=>e.getBoundingClientRect());
       const gap=${JSON.stringify(CUT_GAP[name] ?? null)};
@@ -249,7 +249,7 @@ try {
     await pause(150);
     const touchTree=await nodes();
     const touchBounds=touchTree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57)[1].bounds;
-    const imageBefore=Buffer.from(await fetch(new URL(await evaluate('__store.st.focus.imageUrl'),viewer)).then(r=>r.arrayBuffer()));
+    const imageBefore=Buffer.from(await evaluate("fetch(__store.st.focus.imageUrl).then(r=>r.arrayBuffer()).then(b=>Array.from(new Uint8Array(b)))"));
     await evaluate(`window.__touches=[]`);
     await mouse(await atNode(touchBounds));
     await until(`__touches.some(t=>t.type==='release')`);
@@ -263,7 +263,7 @@ try {
       await pause(150);
       const caught=await post('/viewer/catchup');
       await until(`__store.st.focus.treeUrl===${JSON.stringify(caught.treeUrl)}`);
-      imageAfter=Buffer.from(await fetch(new URL(await evaluate('__store.st.focus.imageUrl'),viewer)).then(r=>r.arrayBuffer()));
+      imageAfter=Buffer.from(await evaluate("fetch(__store.st.focus.imageUrl).then(r=>r.arrayBuffer()).then(b=>Array.from(new Uint8Array(b)))"));
     }
     const changed = await nodes();
     const cards = list => new Set(list.filter(n=>n.name==='DrinkCard').map(n=>n.bounds.join(','))).size;

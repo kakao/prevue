@@ -2,7 +2,7 @@ export function attachStore(evaluate) {
   return evaluate("import('/js/store.js').then(({ store }) => { window.__store = store; })");
 }
 
-export const operable = `(q => !!q('#shot')?.getAttribute('src')?.startsWith('/stream')
+export const operable = `(q => !!q('#shot')?.dataset.url?.startsWith('/stream')
   && !q('#stage').classList.contains('resize-hidden')
   && q('#resizeScene').classList.contains('at-rest')
   && !q('#focusView').classList.contains('morph-hold'))(s => document.querySelector(s))`;
@@ -22,9 +22,10 @@ export const recordTouchPosts = `
     const fetch = window.fetch;
     window.fetch = (url, options) => {
       if (options?.method === 'POST') {
-        const pathname = new URL(url, location.href).pathname;
-        if (pathname === '/viewer/touch') window.__touches.push(JSON.parse(options.body));
-        if (pathname === '/viewer/wheel') window.__wheels.push(JSON.parse(options.body));
+        const envelope = JSON.parse(options.body || "{}");
+        const pathname = envelope.path || new URL(url, location.href).pathname;
+        if (pathname === '/viewer/touch') window.__touches.push(envelope.body || envelope);
+        if (pathname === '/viewer/wheel') window.__wheels.push(envelope.body || envelope);
       }
       return fetch(url, options);
     };

@@ -112,7 +112,7 @@ def open_command(client, given):
     url = client.viewer()
     out = {"ok": True, "viewer": url}
     if not open_viewer(url, os.environ.get("NO_OPEN") == "1"):
-        out.update(opened=False, message="This shell can't open a browser — give the person the viewer address as a link")
+        out.update(opened=False, message="Use the MCP open tool or run prevue open outside the sandbox.")
     return respond(out)
 
 

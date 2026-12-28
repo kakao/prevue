@@ -77,8 +77,10 @@ If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by
 Call `show` with `target` = the absolute path of the file and **`lang` = the user's language** (`ko`, `en`, … — the language you speak with the user), so the viewer opens in it. `open` takes `lang` too.
 
 **Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
-If `opened:false`, give the link without claiming the browser opened or opening it yourself. If you were asked to show it, say how many rendered and give **the viewer address (`viewer`) as a link** — don't describe the images. Never end with "check it in your browser" without the address.
-If the person reports a browser connection error at the viewer address, the preview server has gone down. `show` the file again.
+If asked to show a preview, say how many rendered. Keep the images out of the description.
+Use the MCP `open` tool for the repository when `show` did not open a browser or the person closed the tab. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
+If `open` returns `opened:false`, tell the person the viewer could not open. Do not claim it opened or launch a browser from the shell.
+If the preview server has stopped, call `show` again before `open`.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.
 **Don't ask for the module name, and don't look through the repository structure or build files first.** Prevue finds the repository and module from the file path.
 

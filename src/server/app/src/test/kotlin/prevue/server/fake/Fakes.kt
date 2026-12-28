@@ -84,7 +84,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
     internal fun graph(
         clock: Clock = FakeClock(), client: prevue.watcher.WatchClient? = null, scope: CoroutineScope = this.scope,
         resources: ResourceValues? = null, watchRoots: Boolean = true, quietMs: Long = prevue.application.service.QuietFill.QUIET_MS,
-        hooks: EntryHooks = EntryHooks(0), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
+        hooks: EntryHooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
         monotonic: MonotonicClock = SystemClocks.monotonic, memory: MemoryMeter = MemoryMeter { null },
         previews: PreviewRepository = SourcePreviewRepository(spec.classPath),
     ): TestGraph {
@@ -100,7 +100,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         var lost: BindException? = null
         repeat(5) {
             val port = ServerSocket(0).use { it.localPort }
-            val g = make(EntryHooks(port))
+            val g = make(EntryHooks(port, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }))
             try { g.entryPoints.start() } catch (e: BindException) { lost = e; return@repeat }
             entryPoints(g)
             return Served(port, g)

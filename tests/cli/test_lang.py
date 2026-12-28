@@ -30,11 +30,11 @@ class Helpers(unittest.TestCase):
 
     def test_준비_화면이_넘기는_뷰어_주소에_언어가_실린다(self):
         state = {"phase": "environment", "server": "http://127.0.0.1:12345/", "id": "a" * 32, "file": "/F.kt", "started": 1, "lang": "ko"}
-        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
+        with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"root": str(preparation.ROOT)}))):
             self.assertEqual(parse_qs(urlsplit(preparation.handoff(state)).query)["lang"], ["ko"])
 
     def test_이어받기는_언어가_붙은_뷰어_주소도_읽는다(self):
-        with mock.patch.object(preparation, "urlopen", return_value=io.StringIO(json.dumps({"viewers": 1}))) as opened:
+        with mock.patch.object(preparation, "read_server", return_value=io.StringIO(json.dumps({"viewers": 1}))) as opened:
             self.assertTrue(preparation.reattached("http://127.0.0.1:12345/?lang=ko", wait=1))
         self.assertEqual(opened.call_args[0][0], "http://127.0.0.1:12345/status")
 

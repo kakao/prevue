@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from cli_source import sdk_argv
 from clients.sdk.contract import validate, Refusal
+from auth_server import SignedHandler, register
 from test_plan import PORT_BASE, PORT_SPAN, Case, P
 from launcher.seats import absolute, working_directory
 
@@ -34,7 +35,7 @@ class LogicalCwd(Case):
             self.assertEqual(working_directory(), str(physical))
 
 
-class SlowServer(BaseHTTPRequestHandler):
+class SlowServer(SignedHandler, BaseHTTPRequestHandler):
     """첫 status 는 실행기의 2초 상한을 넘겨 답한다 — 렌더 줄 뒤에 선 서버. 그다음부터는 바로 답한다."""
     status = {}
     statuses = 0
@@ -98,6 +99,7 @@ class ServerSeat(Case):
         self.addCleanup(self.server.shutdown)
         servers = os.path.join(self.home, ".prevue", "servers")
         os.makedirs(servers)
+        register(self.server, servers)
         if not self.ours:
             return
         stand_in = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "prevue.server.MainKt", "--port", str(self.port)])

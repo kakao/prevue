@@ -31,7 +31,7 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
+from fixture_http import request, stream
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from dev_client import sdk_argv
@@ -78,10 +78,6 @@ fun NfrHang() {
 }
 """
 
-# 127.0.0.1 은 NO_PROXY 대상이다 — 환경의 프록시를 타지 않게 연다.
-_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-
 def ms_since(t):
     return round((time.monotonic() - t) * 1000)
 
@@ -94,7 +90,6 @@ def p90(xs):
 class Bench:
     def __init__(self, a):
         self.a, self.port = a, a.port or self.free_port()
-        self.base = "http://127.0.0.1:%d" % self.port
         self.log = os.path.join(os.environ.get("PREVUE_HOME", os.path.expanduser("~/.prevue")), "servers", "server-%d.log" % self.port)
         key = P.repo_key(a.repo)
         src = os.path.expanduser("~/.prevue/projects/" + key)
@@ -141,16 +136,10 @@ class Bench:
         return elapsed
 
     def get(self, path):
-        with _http.open(self.base + path, timeout=5) as r:
-            return json.loads(r.read())
+        return request(self.port, path, timeout=5)
 
     def post(self, path, body, timeout=120):
-        req = urllib.request.Request(self.base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
-        try:
-            with _http.open(req, timeout=timeout) as r:
-                return json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            return json.loads(e.read())
+        return request(self.port, path, body, timeout)
 
     def start(self):
         arguments = dict(classpath=os.path.join(self.home, self.a.dump), watch=[self.spike], noOpen=True, show=self.file)
@@ -443,17 +432,13 @@ class FixtureBench(Bench):
             return None
 
     def watch_stream(self, stop, frames):
+        def consume(chunk):
+            frames[0] += chunk.count(b"Content-Type: image/")
+            return not stop.is_set()
+
         while not stop.is_set():
             try:
-                with _http.open(self.base + "/stream", timeout=30) as r:
-                    tail = b""
-                    while not stop.is_set():
-                        chunk = r.read(65536)
-                        if not chunk:
-                            break
-                        buf = tail + chunk                        # 청크 경계에 걸친 머리도 센다
-                        frames[0] += buf.count(b"Content-Type: image/")
-                        tail = buf[-19:]
+                stream(self.port, "/stream", consume)
             except (OSError, http.client.HTTPException):
                 time.sleep(0.5)
 
@@ -500,8 +485,7 @@ class StreamBench(FixtureBench):
         url = self.post("/viewer/catchup", {}).get("treeUrl")
         if not url:
             raise RuntimeError("catchup 이 treeUrl 을 안 줬다")
-        with _http.open(self.base + url, timeout=10) as r:
-            return json.loads(r.read())
+        return request(self.port, url)
 
     @staticmethod
     def screen(tree):

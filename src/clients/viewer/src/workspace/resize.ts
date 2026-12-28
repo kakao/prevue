@@ -1,3 +1,4 @@
+import { picture, startStream, stopStream } from '../runtime/pictures';
 import { post, viewerStream } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
@@ -57,7 +58,11 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       throw e;
     }
   });
-  const edgeOfUrl = (img: HTMLImageElement) => { if (!edges.has(img.src)) edges.set(img.src, edgeOf(img, img.naturalWidth, img.naturalHeight)); return edges.get(img.src)!; };
+  const edgeOfUrl = (img: HTMLImageElement) => {
+    const path = img.dataset.url || img.src;
+    if (!edges.has(path)) edges.set(path, edgeOf(img, img.naturalWidth, img.naturalHeight));
+    return edges.get(path)!;
+  };
   const scene = createResizeScene(root, {
     request: sel => {
       if (preparing) return Promise.resolve(false);
@@ -108,16 +113,18 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function load(url: string) {
     if (!decoded.has(url)) {
-      const img = new Image(); img.src = url;
-      decoded.set(url, img.decode().then(() => img).catch(e => { decoded.delete(url); throw e; }));
+      decoded.set(url, picture(url).then(async src => {
+        const img = new Image(); img.dataset.url = url; img.src = src;
+        await img.decode();
+        return img;
+      }).catch(e => { decoded.delete(url); throw e; }));
     }
     return decoded.get(url)!;
   }
   function prune(f: Focus) {
     const keep = new Set([f.imageUrl, ...(f.postures || []).map(p => p.imageUrl)]);
     for (const url of decoded.keys()) if (!keep.has(url)) decoded.delete(url);
-    const abs = new Set([...keep].map(u => new URL(u, location.href).href));
-    for (const url of edges.keys()) if (!abs.has(url)) edges.delete(url);
+    for (const url of edges.keys()) if (!keep.has(url)) edges.delete(url);
   }
   function measure(img: HTMLImageElement, f: Focus) {
     const k = f.pxPerDp || 2.625;
@@ -146,7 +153,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (changed || !preview) {
       preview = f.previewId;
       prepare(true);
-      shot.removeAttribute('src'); shot.dataset.url = '';
+      stopStream(shot); shot.removeAttribute('src'); shot.dataset.url = '';
       const base = originalSize(), d = dimensions(), k = f.pxPerDp || 2.625;
       const originalKnown = !!((base?.w && base?.h) || (d.w && d.h));
       original = { w: base?.w || d.w / k || 411, h: base?.h || d.h / k || 891, img: null };
@@ -197,7 +204,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (relayout && insetOverlayView.get().on) scene.relayout(true);
     if (error) {
       shown = false; loading = stream = null;
-      shot.onload = null; shot.removeAttribute('src');
+      shot.onload = null; stopStream(shot); shot.removeAttribute('src');
       prepare(true, true);
       stage.classList.remove('resize-hidden', 'resize-pressable');
       return true;
@@ -221,11 +228,11 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
             prepare(false);
             root.classList.remove('await-live', 'measuring');
             hide(scene.moving());
-            shot.dataset.still = f.imageUrl;
-            shot.src = shot.dataset.url = viewerStream(f.streamUrl!);
+            shot.dataset.still = img.src;
+            startStream(shot, viewerStream(f.streamUrl!));
             if (first && !firstFrame() && !reduced.matches) arrival = shot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--duration-short3'), easing: motionToken('--easing-decelerate') });
           };
-          shot.src = f.imageUrl; shot.dataset.url = f.imageUrl;
+          stopStream(shot); shot.src = img.src; shot.dataset.url = f.imageUrl;
         }).catch(e => { if (gen === epoch) { loading = null; if (preparing) prepare(true, true); flash(phrase('resize.image.failed', { why: (e as Error).message })); } });
       }
     }
