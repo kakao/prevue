@@ -55,7 +55,7 @@ gh pr list --base main --head develop --state open --json number,url
 
 **실린 작업.** `git log --first-parent --format='%s' v$M..origin/develop` — squash 커밋 제목의 `(#N)`이 PR이다. 확인 화면의 "실리는 PR"이 된다.
 
-**스킬 평가.** `git diff --name-only v$M origin/develop -- skills-src src/contract src/clients/cli src/clients/mcp src/clients/sdk src/launcher plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp`가 비어 있지 않으면 스킬 · 도움말이 바뀐 판이다 — 3단계에서 **PR을 연 뒤 CI와 나란히 두 스킬 평가를 돌린다.** 평가는 모델 호출이라 CI에 없다 — 배포 전에 여기서 한 번 잰다. 확인 화면에 한 줄로 싣고, 사용자가 빼라고 하면 뺀다. 바뀐 것이 없으면 평가를 돌리지 않는다 — 그래도 `스킬 평가` 상태는 3단계에서 올린다. main ruleset이 모든 릴리즈 PR에 `CI result`와 `스킬 평가` 둘 다를 요구한다.
+**스킬 평가.** `git diff --name-only v$M origin/develop -- skills-src src/contract src/clients/cli/bin/prevue-mcp src/clients/cli/help src/clients/mcp src/clients/sdk src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh`가 비어 있지 않으면 스킬 · 도움말이 바뀐 판이다 — 3단계에서 **PR을 연 뒤 CI와 나란히 두 스킬 평가를 돌린다.** 평가는 모델 호출이라 CI에 없다 — 배포 전에 여기서 한 번 잰다. 확인 화면에 한 줄로 싣고, 사용자가 빼라고 하면 뺀다. 바뀐 것이 없으면 평가를 돌리지 않는다 — 그래도 `스킬 평가` 상태는 3단계에서 올린다. main ruleset이 모든 릴리즈 PR에 `CI result`와 `스킬 평가` 둘 다를 요구한다.
 
 이것을 한 화면으로 보이고 승인을 받는다.
 
@@ -68,7 +68,7 @@ gh pr list --base main --head develop --state open --json number,url
 ### Fixes — …
 ── 외부 기여 ──  @Dwite #29 수정 · @sergei-lapin #30 제보 · #31 수정 (정리본에 멘션함) | 없음
 ── 실리는 PR ──  #44 … · #45 … · #47 …
-── 스킬 평가 ──  스킬 · 도움말이 바뀌었다(skills-src 3 · cli/help 1) → PR을 연 뒤 CI와 나란히 Claude · Codex 평가를 돌린다(MCP 켬 · 끔 두 길이라 Claude 약 $8 · 10~20분, 빼려면 말씀)
+── 스킬 평가 ──  스킬 · 도움말이 바뀌었다(skills-src 3 · cli/help 1) → PR을 연 뒤 CI와 나란히 Claude · Codex 평가를 돌린다(MCP 호출과 미연결 안내를 검사합니다. 빼려면 말씀해 주세요)
 진행할까요? 버전 커밋 → develop에 밀고 PR → CI ∥ 스킬 평가 → 모두 초록이면 main 머지(배포) → 태그 · Release 순서로 끝까지 갑니다.
 ```
 
@@ -103,10 +103,9 @@ H=$(gh pr view <N> --json headRefOid -q .headRefOid)     # 평가할 커밋 — 
 R=kakao/prevue
 st() { gh api repos/$R/statuses/$H -f context="스킬 평가" -f state="$1" -f description="$2"; }
 st pending "Claude · Codex 평가 중"
-sh tools/skill-eval.sh --mcp on; sh tools/skill-eval.sh --mcp off      # Claude — tests/evals/cases, 도구 길과 셸 대비책 길
-python3 tools/skill-eval-codex.py --mcp on && python3 tools/skill-eval-codex.py --mcp off   # Codex — + codex-cases(끔에서만). 설치 자리가 하나라 차례로. 터미널이 codex 를 감싸면 PREVUE_EVAL_CODEX 로 감싸지 않은 실행 파일을 준다
+sh tools/skill-eval.sh
+python3 tools/skill-eval-codex.py
 python3 tools/skill-eval-codex.py --clean    # 끝나면 Codex 캐시에 둔 평가 플러그인을 지운다
-st success "Claude 켬 12/12 · 끔 12/12 · Codex 켬 36/36 · 끔 54/54"   # 결과대로 — 실패면 failure
 gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 채점기와 이유 · 비용>"
 ```
 
@@ -119,9 +118,10 @@ gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 
 <!-- only:agy -->
 두 평가는 모델을 부르고 네트워크와 각 CLI의 홈 설정을 쓴다. 평가 명령과 Codex 평가의 `--clean`은 Antigravity에서 샌드박스 밖 실행 권한을 요청한다.
 <!-- /only -->
-- Codex 평가의 종료 코드는 **0 전부 통과 · 1 스킬 실패 있음 · 3 스킬 실패 없이 측정하지 못한 것만 남음**이다. 3은 모델 장애 · 시간 초과 · 판정 호출 실패(하네스 오류)이거나 평가 도구가 멈춘 것 · 잰 케이스가 하나도 없는 것이고, 하네스 오류는 도구가 이미 한 번 다시 시도했다. 측정하지 못한 것은 통과가 아니다 — `success`는 0일 때 올린다(예외는 아래의 사람 승인 · 건너뜀 · 뺐다 · 변화 없음뿐이다). `--mcp on`이 0이 아니면 `&&` 뒤의 `--mcp off`가 돌지 않았으니 따로 돌린다.
+- 두 평가는 MCP 호출을 채점한다. 미연결 안내만 서버가 등록되지 않은 환경에서 따로 재며 각 케이스는 한 번씩 집계한다. Claude는 두 결과를 합친다. 두 평가의 종료 코드를 정리 전에 각각 확인한다. 빠진 케이스가 없고 두 평가 모두 통과했을 때만 `st success "Claude <통과/전체> · Codex <통과/전체>"`에 실제 집계를 넣어 올린다. 터미널이 codex를 감싸면 PREVUE_EVAL_CODEX로 감싸지 않은 실행 파일을 준다.
+- Codex 평가의 종료 코드는 **0 전부 통과 · 1 스킬 실패 있음 · 3 스킬 실패 없이 측정하지 못한 것만 남음**이다. 3은 모델 장애 · 시간 초과 · 판정 호출 실패(하네스 오류)이거나 평가 도구가 멈춘 것 · 잰 케이스가 하나도 없는 것이고, 하네스 오류는 도구가 이미 한 번 다시 시도했다. 측정하지 못한 것은 통과가 아니다 — `success`는 0일 때 올린다(예외는 아래의 사람 승인 · 건너뜀 · 뺐다 · 변화 없음뿐이다).
 - 하네스 오류가 남은 케이스도 아래 실패한 케이스처럼 그 케이스만 한 번 다시 돌리고, 그래도 남으면 `failure`(설명 "스킬 실패 0 · 하네스 오류 N")로 올리고 멈춰 이유를 보고한다. 상태 설명과 코멘트에는 보고 표의 합계대로 스킬 실패와 하네스 오류를 따로 적는다.
-- 실패한 케이스는 그 케이스만 한 번 다시 돌린다(`--case <이름>`, `--mcp`는 실패한 실행의 값 그대로 — 한쪽에서만 도는 케이스가 있다) — 모델 행동이라 회차마다 흔들린다. 다시 돌려도 실패하면 `failure`로 올리고 **멈춰** 실패한 채점기 · 트레이스 요지를 보고한다. 사람이 그 결과를 보고 진행하라고 하면 그 말을 코멘트에 남기고 `success`(설명 "사람 승인 — …")로 올려 4단계로 간다.
+- 실패한 케이스는 그 케이스만 한 번 다시 돌린다(`--case <이름>`) — 모델 행동이라 회차마다 흔들린다. 다시 돌려도 실패하면 `failure`로 올리고 **멈춰** 실패한 채점기 · 트레이스 요지를 보고한다. 사람이 그 결과를 보고 진행하라고 하면 그 말을 코멘트에 남기고 `success`(설명 "사람 승인 — …")로 올려 4단계로 간다.
 - `claude` · `codex`가 없거나 로그인이 안 됐으면 그 평가를 건너뛰고 `success`로 올리되 설명을 "건너뜀(…)"으로 **시작한다** — 평가 때문에 릴리즈를 멈추지 않는 대신 체크 목록에서 보이게 한다. 6단계 보고에도 싣는다.
 - 사용자가 2단계에서 평가를 뺐으면 돌리지 않고 `success`(설명 "뺐다(사용자)")를 바로 올린다 — 다시 불렸을 때 1단계가 빠진 평가로 읽지 않게.
 - 스킬 · 도움말이 바뀌지 않은 판이면 PR을 연 직후 `success`(설명 "변화 없음 — v$M 이후 스킬 · 도움말이 같다")를 바로 올린다 — 보증서가 없으면 main ruleset이 머지를 막는다.
@@ -129,7 +129,7 @@ gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 
 **상태가 없는 head.** 평가 도중이나 실패 뒤 고침으로 PR head가 바뀌면(develop이 움직였다) 새 head에는 상태가 없다. 1단계 · 4단계 모두 같은 규칙이다:
 
 ```sh
-git diff --name-only <상태가 있는 앞 head> <새 head> -- skills-src src/contract src/clients/cli src/clients/mcp src/clients/sdk src/launcher plugin/cli/help plugin/bin/help bin/help tests/evals tools/skill-eval.sh tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp
+git diff --name-only <상태가 있는 앞 head> <새 head> -- skills-src src/contract src/clients/cli/bin/prevue-mcp src/clients/cli/help src/clients/mcp src/clients/sdk src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh
 ```
 
 비었으면 앞 결과를 새 head에 그대로 올리고(설명 끝에 "· 앞 커밋 <짧은 sha> 결과"), 아니면 새 head에서 평가를 다시 돌린다. 앞 head는 PR 코멘트의 평가 결과나 `gh api repos/$R/commits/<sha>/status`로 찾는다.

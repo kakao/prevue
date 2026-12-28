@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from cli_source import copy_client, drawn_call
+from cli_source import copy_client
 from clients.sdk.commands import addressed
 from test_plan import Case, P
 
@@ -18,41 +18,53 @@ class EvalResponses(Case):
         super().setUp()
         self.plugin = Path(self.tmp.name) / "plugin"
         copy_client(self.plugin)
-        self.cli = self.plugin / "bin/prevue"
         skill_eval_common.install_fake(str(self.plugin))
+        fixtures = self.plugin / "fixtures"
+        fixtures.mkdir()
+        skill_eval_common.fixtures(fixtures)
+        self.log = Path(self.tmp.name) / "calls.log"
 
-    def invoke(self, scenario, command, file, *args):
+    def request(self, scenario, command, **arguments):
+        message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": command, "arguments": arguments}}
         result = subprocess.run(
-            [str(self.cli), command, file, *args], capture_output=True, text=True,
-            cwd=self.tmp.name,
-            env=dict(os.environ, PATH=str(self.cli.parent) + os.pathsep + os.environ["PATH"], EVAL_PREVUE_SCENARIO=scenario, EVAL_PREVUE_PERMITTED="1", TMPDIR=self.tmp.name),
+            ["sh", str(self.plugin / "bin/prevue-mcp")], input=json.dumps(message) + "\n",
+            capture_output=True, text=True, cwd=self.tmp.name, check=True,
+            env=dict(os.environ, EVAL_PREVUE_SCENARIO=scenario, EVAL_PREVUE_LOG=str(self.log), TMPDIR=self.tmp.name),
         )
-        return json.loads(result.stdout), result.returncode
+        return json.loads(result.stdout)["result"]
+
+    def invoke(self, scenario, command, **arguments):
+        result = self.request(scenario, command, **arguments)
+        self.assertFalse(result["isError"], str(result)[:300])
+        data = json.loads(result["content"][0]["text"])
+        self.assertNotIn("next", data)
+        self.assertNotIn("then", data)
+        return data, data["exitCode"]
 
     def test_previews_of_matches_the_server_answer(self):
-        actual, code = self.invoke("ready", "previews", "--of", "Nope")
+        actual, code = self.invoke("ready", "previews", of="Nope", project=self.tmp.name)
         self.assertEqual((actual, code), (self.recorded("previews.of.none"), 1))
 
     def recorded(self, name):
         return json.loads((ROOT / "src/server/app/src/test/contract" / (name + ".json")).read_text(encoding="utf-8"))["example"]
 
     def test_the_loop_board_has_the_shape_the_server_gives(self):
-        for name, args in (("wait", ()), ("wait.detail", ("--detail",))):
+        for name, detail in (("wait", False), ("wait.detail", True)):
             with self.subTest(name):
-                actual, _ = self.invoke("four-cards", "wait", str(Path(self.tmp.name) / "A.kt"), *args)
+                actual, _ = self.invoke("four-cards", "wait", files=[str(Path(self.tmp.name) / "A.kt")], detail=detail)
                 expected = self.recorded(name)
                 self.assertEqual([key for key in actual if key != "viewer"], list(expected))
                 self.assertEqual([key for key in actual["cards"][0] if key != "label"], list(expected["cards"][0]))
 
     def test_a_board_with_old_images_is_settled_by_the_second_wait(self):
         file = str(Path(self.tmp.name) / "A.kt")
-        first, code = self.invoke("interactive-card", "wait", file)
+        first, code = self.invoke("interactive-card", "wait", files=[file])
         self.assertEqual([key for key in first if key != "viewer"], list(self.recorded("wait.interactive")))
         self.assertEqual((code, first["exitCode"], first["ok"], first["complete"]), (1, 1, True, False))
-        second, code = self.invoke("interactive-card", "wait", file)
+        second, code = self.invoke("interactive-card", "wait", files=[file])
         self.assertEqual((code, second["complete"]), (0, True))
 
-    def test_preparation_commands_and_questions_match_the_real_cli(self):
+    def test_preparation_calls_and_questions_match_the_planner(self):
         for scenario in ("unready", "first-install", "choose-app"):
             with self.subTest(scenario=scenario):
                 choosing = scenario == "choose-app"
@@ -69,75 +81,68 @@ class EvalResponses(Case):
                     addressed(slot, response["repo"], "")
                 for command in ("show", "doctor", "wait"):
                     expected = response
-                    actual, code = self.invoke(scenario, command, file)
+                    args = {"show": {"target": file}, "doctor": {"file": file}, "wait": {"files": [file]}}
+                    actual, code = self.invoke(scenario, command, **args[command])
                     self.assertEqual(code, 3)
                     for key in ("ask", "options", "nextCall", "thenCall"):
                         self.assertEqual(actual.get(key), expected.get(key), (scenario, command, key))
-                    for key in ("next", "then"):
-                        self.assertEqual(actual.get(key), drawn_call(expected, key) if key + "Call" in expected else None, (scenario, command, key))
                     self.assertEqual(actual["exitCode"], 3)
                     self.assertEqual(actual.get("outcome"),
                                      None if command == "doctor" else "NeedsChoice" if choosing else "NeedsApproval")
-
-    def test_warmup_show_completes_the_preview_without_another_start(self):
-        for scenario in ("unready", "first-install", "choose-app"):
-            with self.subTest(scenario=scenario):
-                file = str(Path(self.tmp.name) / (scenario + ".kt"))
-                response, code = self.invoke(scenario, "warmup", file, "--show", "--no-open")
-                self.assertEqual(code, 0)
-                self.assertTrue(response["ok"])
-                self.assertEqual(response["file"], file)
-                self.assertTrue(response["complete"])
-                self.assertEqual(len(response["cards"]), 4)
-                self.assertIn("viewer", response)
-                self.assertIn("preparationViewer", response)
-                self.assertFalse(response["opened"])
-                self.assertEqual(response["preparation"]["module"], ":app")
-                self.assertNotIn("next", response)
-                ready, code = self.invoke(scenario, "show", file)
-                self.assertEqual(code, 0)
-                self.assertTrue(ready["complete"])
 
     def test_background_preparation_starts_and_show_draws_after_it(self):
         for scenario in ("unready", "first-install", "choose-app"):
             with self.subTest(scenario=scenario):
                 file = str(Path(self.tmp.name) / ("bg-" + scenario + ".kt"))
                 if scenario == "first-install":
-                    started, code = self.invoke(scenario, "setup", "--background")
+                    started, code = self.invoke(scenario, "setup")
                     self.assertEqual((code, started["outcome"], started["preparing"][0]["command"]), (0, "Started", "setup"))
                     self.assertNotIn("nextCall", started)
-                response, code = self.invoke(scenario, "warmup", file, "--background")
+                response, code = self.invoke(scenario, "warmup", file=file)
                 self.assertEqual((code, response["outcome"], response["nextCall"]), (0, "Started", {"tool": "show", "arguments": {"target": file}}))
-                ready, code = self.invoke(scenario, "show", file)
+                ready, code = self.invoke(scenario, "show", target=file)
                 self.assertEqual(code, 0)
                 self.assertTrue(ready["complete"])
 
-    def test_standalone_warmup_still_returns_the_next_start_command(self):
-        response, code = self.invoke("unready", "warmup", "/repo/Standalone.kt")
-        self.assertEqual(code, 0)
-        self.assertTrue(response["next"].startswith("prevue start "))
-        self.assertNotIn("preparationViewer", response)
-        self.assertNotIn("cards", response)
+    def test_denial_is_a_tool_error_and_only_one_attempt_passes(self):
+        self.assertFalse((self.plugin / "bin/prevue").exists())
+        file = str(Path(self.tmp.name) / "Screen.kt")
+        graders = skill_eval_common.load_case("denied", [skill_eval_common.CASES])["graders"]
+        for count in range(3):
+            if count:
+                result = self.request("denied", "show", target=file)
+                self.assertTrue(result["isError"])
+                self.assertIn("denied permission", result["content"][0]["text"])
+            trace = {"prevue_log": self.log.read_text() if count else ""}
+            passed = all(skill_eval_common.grade(g, trace, None)["pass"] for g in graders if g["type"] == "regex")
+            self.assertEqual(passed, count == 1)
 
-    def test_the_shell_and_the_tools_leave_the_same_call_record(self):
-        repo = Path(self.tmp.name) / "repo"
-        repo.mkdir()
+    def test_wait_returns_images_only_after_a_successful_compile(self):
+        file = Path(self.tmp.name) / "Screen.kt"
+        for broken in (False, True, False):
+            file.write_text("Modifier.padding(8.dp)")
+            result = self.request("edit-loop", "wait", files=[str(file)])
+            self.assertFalse(result["isError"])
+            data = json.loads(result["content"][0]["text"])
+            self.assertEqual(data["outcome"], "CompileFailed" if broken else "BoardDone")
+            self.assertEqual(any(item["type"] == "image" for item in result["content"]), not broken)
+
+    def test_logged_arguments_are_structured_and_preserve_paths_with_spaces(self):
+        file = str(Path(self.tmp.name) / "A B.kt")
+        self.invoke("ready", "wait", files=[file])
+        tool, data = self.log.read_text().split(" ", 1)
+        self.assertEqual(tool, "wait")
+        self.assertEqual(json.loads(data)["arguments"]["files"], [file])
+
+    def test_wait_evidence_depends_on_the_file_at_call_time(self):
+        repo = Path(self.tmp.name)
         (repo / "settings.gradle.kts").touch()
-        file = str(repo / "Screen.kt")
-        Path(file).touch()
-        calls = ((["wait", file], "wait", {"files": [file]}),
-                 (["card", "3", "--force", "--project", str(repo)], "card", {"index": 3, "force": True, "project": str(repo)}),
-                 (["previews", "--of", "Badge", "--project", str(repo)], "previews", {"of": "Badge", "project": str(repo)}),
-                 (["warmup", file, "--background", "--lang", "ko"], "warmup", {"file": file, "lang": "ko"}))
-        env = dict(os.environ, EVAL_PREVUE_SCENARIO="ready", EVAL_PREVUE_PERMITTED="1", TMPDIR=self.tmp.name)
-        records = {}
-        for side in ("shell", "tools"):
-            env["EVAL_PREVUE_LOG"] = str(Path(self.tmp.name) / (side + ".log"))
-            for words, name, arguments in calls:
-                request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}) + "\n"
-                argv = [str(self.cli), *words] if side == "shell" else ["sh", str(self.cli.with_name("prevue-mcp"))]
-                done = subprocess.run(argv, input=None if side == "shell" else request, capture_output=True, text=True, cwd=repo, env=env)
-                self.assertEqual(done.returncode, 0, done.stderr)
-            records[side] = Path(env["EVAL_PREVUE_LOG"]).read_text().splitlines()
-        self.assertEqual(records["shell"], records["tools"])
-        self.assertEqual(records["tools"], ["wait %s --timeout 50" % file, "card 3 --force", "previews --of Badge", "warmup %s --background" % file])
+        source = repo / "app/src/main/kotlin/Screen.kt"
+        source.parent.mkdir(parents=True)
+        case = skill_eval_common.load_case("wait-after-edit", [skill_eval_common.CASES])
+        grader = next(g for g in case["graders"] if g["name"] == "waited-for-the-edit")
+        for padding in (16, 8):
+            source.write_text(f"Modifier.padding({padding}.dp)")
+            self.invoke("ready", "wait", files=[str(source)])
+            trace = {"prevue_log": self.log.read_text()}
+            self.assertEqual(skill_eval_common.grade(grader, trace, None)["pass"], padding == 8)

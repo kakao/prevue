@@ -12,7 +12,7 @@ from contextlib import redirect_stdout
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 import skill_eval_usage as U  # noqa: E402
 
-NEXT = {"ok": False, "next": "prevue warmup /r/S.kt --background", "nextCall": {"tool": "warmup", "arguments": {"file": "/r/S.kt", "background": True}}}
+NEXT = {"ok": False, "nextCall": {"tool": "warmup", "arguments": {"file": "/r/S.kt", "background": True}}}
 
 
 def assistant(mid, usage, *blocks):
@@ -80,19 +80,15 @@ class ShellPathTest(unittest.TestCase):
     def call(self, cmd, out=""):
         return {"type": "shell", "target": cmd, "output": out, "images": 0, "chars": len(out)}
 
-    def test_shell_next_is_followed_by_the_same_command(self):
-        calls = [self.call("/p/bin/prevue show /r/S.kt", json.dumps(NEXT)), self.call("/p/bin/prevue warmup /r/S.kt --background")]
-        m = U.measure(calls, {})
-        self.assertEqual((m["prevue_shell"], m["next_given"], m["next_followed"]), (2, 1, 1))
-
-    def test_another_command_does_not_follow(self):
-        calls = [self.call("prevue show /r/S.kt", json.dumps(NEXT)), self.call("prevue doctor /r/S.kt")]
+    def test_shell_activity_does_not_fulfil_a_next_call(self):
+        calls = [{"type": "mcp", "name": "show", "output": json.dumps(NEXT)}, self.call("prevue warmup /r/S.kt --background")]
         self.assertEqual(U.measure(calls, {})["next_followed"], 0)
 
-    def test_help_does_not_take_the_place_of_the_next_call(self):
-        calls = [self.call("prevue show /r/S.kt", json.dumps(NEXT)), self.call("prevue warmup --help"),
-                 self.call("prevue warmup /r/S.kt --background")]
-        self.assertEqual(U.measure(calls, {})["next_followed"], 1)
+    def test_only_a_matching_tool_follows_the_next_call(self):
+        for name, expected in (("warmup", 1), ("doctor", 0)):
+            calls = [{"type": "mcp", "name": "show", "output": json.dumps(NEXT)}, {"type": "mcp", "name": "help"},
+                     {"type": "mcp", "name": name, "args": NEXT["nextCall"]["arguments"]}]
+            self.assertEqual(U.measure(calls, {})["next_followed"], expected)
 
     def test_reads_split_into_skill_and_source(self):
         calls = [self.call("cat /p/skills/codex/prevue/SKILL.md"), self.call("sed -n 1,40p app/src/main/kotlin/S.kt"),
