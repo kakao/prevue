@@ -34,6 +34,13 @@ else
   FAIL=1
 fi
 
+if node --test tools/prevue-mcp.test.mjs tools/readme-shots.test.mjs; then
+  echo "통과  개발 도구 MCP 호출과 캡처 정리"
+else
+  echo "실패  개발 도구 MCP 호출과 캡처 정리"
+  FAIL=1
+fi
+
 if [ ! -x src/clients/viewer/node_modules/.bin/vitest ]; then
   echo "실패  뷰어 단위 테스트 — src/clients/viewer 에 vitest 가 없다: npm ci --prefix src/clients/viewer"
   FAIL=1

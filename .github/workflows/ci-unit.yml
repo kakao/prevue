@@ -58,6 +58,9 @@ jobs:
       - name: MCP, SDK and launcher unit tests
         run: python3 -m unittest discover -s tests/cli
 
+      - name: Exercise the development MCP client and capture cleanup
+        run: node --test tools/prevue-mcp.test.mjs tools/readme-shots.test.mjs
+
       - name: Viewer unit tests
         working-directory: src/clients/viewer
         run: npm test
