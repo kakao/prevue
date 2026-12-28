@@ -2,6 +2,9 @@ package prevue.server
 
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.SecureRandom
+import java.util.HexFormat
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -150,7 +153,17 @@ class InfraIntegrationTest {
             "--out", File(dir, "failed-out").path, "--overlay", File(dir, "failed-overlay").path,
             "--port", "0", "--no-watch",
         ) + extra
-        val process = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(output).start()
+        val random = SecureRandom()
+        fun hex(size: Int) = HexFormat.of().formatHex(ByteArray(size).also(random::nextBytes))
+        val session = Files.createDirectory(dir.toPath().resolve("0-${hex(16)}"),
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        val privateFile = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+        for (name in listOf("cli", "viewer")) {
+            Files.writeString(Files.createFile(session.resolve(name), privateFile), hex(32))
+        }
+        val builder = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(output)
+        builder.environment()["PREVUE_SESSION"] = session.toString()
+        val process = builder.start()
         try {
             assertTrue(process.waitFor(60, TimeUnit.SECONDS), "실패한 서버가 끝나지 않았다: ${output.readText()}")
             assertEquals(exitCode, process.exitValue(), output.readText())
