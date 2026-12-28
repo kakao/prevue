@@ -216,6 +216,7 @@ try {
       image.src = await __picture(url);
       return image.decode();
     }))`);
+    const turnedSrc = await evaluate(`__picture(${JSON.stringify(turned)})`);
     const replayFocus = mutate => `(() => {
       const state = structuredClone(__store.st);
       state.version++;
@@ -230,7 +231,7 @@ try {
         const shot = document.querySelector('#shot');
         const deadline = performance.now() + 3000;
         const replace = () => {
-          if (shot.dataset.still === ${JSON.stringify(turned)} && document.querySelector('#ua').style.transform.includes('rotate')) {
+          if (shot.dataset.still === ${JSON.stringify(turnedSrc)} && document.querySelector('#ua').style.transform.includes('rotate')) {
             ${replayFocus(`f => { f.imageUrl = ${JSON.stringify(imageUrl)}; }`)};
             resolve(true);
           } else if (performance.now() < deadline) {
