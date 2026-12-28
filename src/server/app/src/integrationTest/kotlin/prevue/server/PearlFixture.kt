@@ -84,19 +84,20 @@ object PearlFixture {
     internal fun warmup(): Pair<ClasspathSpec, ClasspathSpec> {
         val versions = listOf("pearlComposeBom", "pearlCompileSdkMinor")
             .mapNotNull { key -> System.getProperty("prevue.$key")?.let { "ORG_GRADLE_PROJECT_$key" to it } }.toMap()
-        val json = warmupJson(board!!, "--variant", "debug", "--resources-from", ":app", env = versions)
+        val json = warmupJson(board!!, variant = "debug", resourcesFrom = ":app", env = versions)
         return dumpOf(json) to dumpOf(json, "resourcesClasspath")
     }
 
     internal fun dumpOf(json: String, field: String = "classpath"): ClasspathSpec =
-        ClasspathSpec.load(File(Regex("\"$field\": \"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: error("warmup 이 덤프를 뜨지 못했다: $json")))
+        ClasspathSpec.load(File((Json.parse(json) as Map<*, *>)[field] as? String ?: error("warmup 이 덤프를 뜨지 못했다: $json")))
 
-    fun warmupJson(file: File, vararg args: String, env: Map<String, String> = emptyMap()): String {
+    fun warmupJson(file: File, variant: String? = null, resourcesFrom: String? = null, env: Map<String, String> = emptyMap()): String {
         val inits = File(gradleHome, "init.d").listFiles().orEmpty().filter { it.isFile }
         check(inits.isEmpty()) { "${gradleHome}/init.d 에 init 스크립트가 있다(${inits.map { it.name }}) — 픽스처 Gradle이 공개 Maven 밖으로 갈 수 있어 뜨지 않는다" }
         val log = File.createTempFile("prevue-warmup", ".json")
         try {
-            val p = ProcessBuilder(listOf(File(ROOT, "../src/clients/cli/bin/prevue").path, "warmup", file.path) + args)
+            val arguments = mapOf("file" to file.absolutePath, "variant" to variant, "resourcesFrom" to resourcesFrom).filterValues { it != null }
+            val p = ProcessBuilder("python3", File(ROOT, "../tools/fixture-warmup.py").path)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .redirectOutput(log)
                 .apply {
@@ -105,6 +106,7 @@ object PearlFixture {
                     environment().putAll(env)
                 }
                 .start()
+            p.outputStream.bufferedWriter().use { it.write(Json.str(arguments)) }
             if (!p.waitFor(10, TimeUnit.MINUTES)) { p.destroyForcibly(); error("warmup 이 10분 안에 끝나지 않았다") }
             val out = log.readText()
             return out.lineSequence().lastOrNull { it.startsWith("{") } ?: error("warmup 응답이 없다(종료 ${p.exitValue()}): $out")

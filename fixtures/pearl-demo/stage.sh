@@ -6,10 +6,14 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 DEST=${1:-$HOME/Desktop/pearl}
 REPO=$(cd "$HERE/../.." && pwd)
-PREVUE=${PREVUE:-$REPO/src/clients/cli/bin/prevue}
+PLUGIN="$REPO/build/plugin"
+[ -x "$PLUGIN/bin/prevue-mcp" ] || { echo "먼저 python3 tools/setup-offline.py 로 개발판을 굽는다" >&2; exit 2; }
+cp -R "$REPO/plugin/.claude-plugin" "$REPO/plugin/devices" "$PLUGIN/"
+demo() {
+  PYTHONPATH="$REPO/tools:$PLUGIN/cli" python3 -c "$@"
+}
 # 영상은 영어판이다 — 뷰어 주소에 ?lang=en 을 실어 녹화하는 사람의 언어와 상관없이 영어로 연다
 export PREVUE_LANG=en
-[ -x "$PREVUE" ] || { echo "$PREVUE 가 없다 — 저장소에서 src/clients/cli/bin/prevue setup --offline 을 먼저 돌린다" >&2; exit 2; }
 
 # init 스크립트는 저장소를 공개 Maven 밖으로 돌릴 수 있다 — 공개 Maven만 쓴다는 전제로 승인 없이 도는 것이라 그때는 멈춘다
 INIT_D=${GRADLE_USER_HOME:-$HOME/.gradle}/init.d
@@ -20,7 +24,9 @@ fi
 if [ -e "$DEST" ]; then
   # 이 스크립트가 깐 폴더만 지운다
   [ -f "$DEST/.git/pearl-demo" ] || { echo "$DEST 가 이미 있고 이 스크립트가 만든 폴더가 아니다" >&2; exit 2; }
-  (cd "$DEST" && "$PREVUE" stop >/dev/null 2>&1) || true
+  if [ -x "$DEST/gradlew" ]; then
+    (cd "$DEST" && demo 'import os, sys; from dev_client import execute, emit; sys.exit(emit(execute("stop", {"project": os.getcwd()})))')
+  fi
   rm -rf "$DEST"
 fi
 mkdir -p "$DEST"
@@ -38,6 +44,6 @@ git add -A
 git -c user.name=Pearl -c user.email=pearl@example.com -c commit.gpgsign=false commit -qm "Pearl skeleton"
 
 HOME_KT=app/src/main/kotlin/com/example/pearl/ui/home/HomeScreen.kt
-warm=$("$PREVUE" warmup "$HOME_KT" --no-open) || { echo "$warm" >&2; exit 1; }
-# 에이전트의 prevue start 가 여는 뷰어를 cmux 브라우저 판(시안을 띄운 그 판)으로 보낸다 — shim/open
-echo "에이전트  cd $DEST && PATH=$HERE/shim:\$PATH PEARL_VIEWER_SURFACE=${VIEWER_SURFACE:-<cmux 브라우저 판>} claude --plugin-dir $REPO --settings '{\"enabledPlugins\":{\"prevue@prevue\":false}}'"
+warm=$(demo 'import os, sys; from dev_client import execute, emit; sys.exit(emit(execute("warmup", {"file": os.path.abspath(sys.argv[1]), "noOpen": True})))' "$HOME_KT") || { echo "$warm" >&2; exit 1; }
+# 에이전트의 MCP start 가 여는 뷰어를 cmux 브라우저 판(시안을 띄운 그 판)으로 보낸다 — shim/open
+echo "에이전트  cd $DEST && PATH=$HERE/shim:\$PATH PEARL_VIEWER_SURFACE=${VIEWER_SURFACE:-<cmux 브라우저 판>} claude --plugin-dir $PLUGIN --settings '{\"enabledPlugins\":{\"prevue@prevue\":false}}'"

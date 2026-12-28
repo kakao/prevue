@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../tools"))
 SPEC = importlib.util.spec_from_file_location("viewer_up", os.path.join(os.path.dirname(__file__), "..", "..", "tools", "viewer-up.py"))
 viewer_up = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(viewer_up)
@@ -24,7 +25,6 @@ class StartTest(unittest.TestCase):
             "classpath": "/tmp/feature pearl.json",
             "resourcesClasspath": "/tmp/app resources.json",
             "nextCall": {"tool": "show", "arguments": {"target": board}},
-            "next": f"prevue show {board}",
         }
         with patch.object(viewer_up, "prevue", side_effect=[
             (0, {}, ""),
@@ -34,10 +34,9 @@ class StartTest(unittest.TestCase):
         ]) as prevue, patch("builtins.print") as output:
             viewer_up.main()
 
-        self.assertEqual(prevue.call_args_list[2].args, (
-            "start", "--classpath", cold["classpath"], "--resources-from", cold["resourcesClasspath"],
-            "--show", board, "--no-watch", "--no-open",
-        ))
+        self.assertEqual(prevue.call_args_list[2].args, ("start",))
+        self.assertEqual(prevue.call_args_list[2].kwargs, dict(classpath=cold["classpath"], resourcesFrom=cold["resourcesClasspath"],
+                                                               show=board, noWatch=True, noOpen=True))
         output.assert_called_with(viewer)
 
 

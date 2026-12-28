@@ -15,7 +15,6 @@
     "classpath": null,
     "gradleJdk": "<jdk>",
     "gradleJdkFrom": "<jdk>",
-    "next": "prevue setup --background",
     "nextCall": {
       "tool": "setup",
       "arguments": {
@@ -28,7 +27,6 @@
       "dump",
       "server"
     ],
-    "then": "prevue warmup <tmp>/<case>/repo/app/src/main/kotlin/Screen.kt --background",
     "thenCall": {
       "tool": "warmup",
       "arguments": {

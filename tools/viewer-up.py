@@ -4,16 +4,16 @@
 이미 준비된 단계는 건너뛰어, 다시 부르면 warmup 없이 같은 URL 을 준다.
 픽스처 소스가 서버보다 새로우면(브랜치 병합) 그 서버만 내리고 다시 띄운다 — viewer-check 가 그 서버를 쥐고 있으면 멈춘다. 진행은 stderr 로 낸다.
 종료 0 URL 을 냈다 · 1 준비하지 못했다(그 응답을 stderr 에 싣는다).
-툴체인이 없으면 내려받지 않고 멈춘다 — prevue setup 은 내려받기라 사람의 승인이 든다.
+툴체인이 없으면 내려받지 않고 멈춘다 — MCP setup 은 내려받기라 사람의 승인이 든다.
 """
 import json
 import os
-import subprocess
 import sys
 from urllib.parse import urlparse
 
+from dev_client import checkout
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVUE = os.path.join(ROOT, "src/clients/cli/bin/prevue")
 FIXTURE = os.path.join(ROOT, "fixtures/pearl")
 BOARD = os.path.join(FIXTURE, "feature/pearl/src/main/kotlin/com/example/pearl/feature/pearl/AdaptivePreviews.kt")
 LOCKS = os.path.join(ROOT, ".cache/viewer-check")
@@ -30,18 +30,13 @@ def fail(line, answer=""):
     sys.exit(1)
 
 
-def prevue(*args):
-    run = subprocess.run([PREVUE, *args], cwd=ROOT, stdout=subprocess.PIPE, text=True)
-    out = run.stdout.strip()
-    try:
-        answer = json.loads(out.splitlines()[-1]) if out else {}
-    except ValueError:
-        answer = {}
-    return run.returncode, answer, out
+def prevue(name, **arguments):
+    answer = checkout(name, arguments)
+    return answer.code, answer.data or {}, answer.text or json.dumps(answer.data, ensure_ascii=False)
 
 
 def doctor():
-    _, answer, out = prevue("doctor", BOARD)
+    _, answer, out = prevue("doctor", file=BOARD)
     if not isinstance(answer.get("missing"), list):
         fail("doctor 응답을 읽지 못했다", out)
     return answer, out
@@ -51,10 +46,10 @@ def start_args(answer):
     classpath = answer.get("classpath")
     if not classpath:
         fail("doctor 응답에 클래스패스가 없다")
-    argv = ["start", "--classpath", classpath]
+    arguments = dict(classpath=classpath, show=BOARD, noWatch=True, noOpen=True)
     if resources := answer.get("resourcesClasspath"):
-        argv += ["--resources-from", resources]
-    return argv + ["--show", BOARD, "--no-watch", "--no-open"]
+        arguments["resourcesFrom"] = resources
+    return arguments
 
 
 def newest_source(fixture):
@@ -97,14 +92,14 @@ def is_stale(port, fixture=FIXTURE, home=None):
 
 
 def main():
-    rc, _, out = prevue("setup", "--offline")
+    rc, _, out = prevue("setup", offline=True)
     if rc != 0:
-        fail("setup --offline 이 실패했다 — 받아 둔 툴체인이 없으면 사람이 prevue setup 을 승인해야 한다", out)
+        fail("오프라인 setup 이 실패했다 — 받아 둔 툴체인이 없으면 사람이 MCP setup 을 승인해야 한다", out)
 
     answer, out = doctor()
     if "dump" in answer["missing"]:
-        say("덤프가 없다 — warmup --resources-from :app (Gradle 한 번)")
-        rc, _, wout = prevue("warmup", BOARD, "--resources-from", ":app")
+        say("덤프가 없다 — warmup(resourcesFrom=:app) (Gradle 한 번)")
+        rc, _, wout = prevue("warmup", file=BOARD, resourcesFrom=":app", noOpen=True)
         if rc != 0:
             fail("warmup 이 실패했다", wout)
         answer, out = doctor()
@@ -115,13 +110,13 @@ def main():
             if holder:
                 fail(f"픽스처 소스가 서버({port})보다 새롭지만 viewer-check(pid {holder})가 그 서버를 쓰고 있어 다시 띄우지 않는다 — 끝난 뒤 다시 부른다")
             say(f"픽스처 소스가 서버({port})보다 새롭다 — 내리고 다시 띄운다")
-            rc, _, tout = prevue("stop", "--project", FIXTURE)
+            rc, _, tout = prevue("stop", project=FIXTURE)
             if rc != 0:
                 fail("stop 이 실패했다", tout)
             answer, out = doctor()
     if answer["missing"] == ["server"]:
-        say("서버가 없다 — start --no-watch --no-open")
-        rc, _, sout = prevue(*start_args(answer))
+        say("서버가 없다 — 감시와 브라우저 열기를 끄고 start")
+        rc, _, sout = prevue("start", **start_args(answer))
         if rc != 0:
             fail("start 가 실패했다", sout)
         answer, out = doctor()

@@ -65,7 +65,7 @@ jobs:
           npm run typecheck
           npm run build-storybook
 
-      # The CLI runs on macOS's default python3 (3.9).
+      # The launcher runs on macOS's default python3 (3.9).
       - name: Set python3 to 3.9
         uses: actions/setup-python@v5
         with:

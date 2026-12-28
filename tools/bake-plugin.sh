@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 PINNED=""
+WANT=""
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() { echo "사용법: sh tools/bake-plugin.sh <출력 폴더> | --check [<구운 폴더>]" >&2; exit 2; }
@@ -11,27 +12,29 @@ bake() {
   mkdir -p "$OUT"
   OUT="$(cd "$OUT" && pwd)"
   [ "$OUT" = "$ROOT/plugin" ] && PINNED=1
+  RELEASE=1
+  [ "${WANT:-$OUT}" != "$ROOT/build/plugin" ] || RELEASE=""
   J="$(python3 "$ROOT/tools/lint/gradle_jdk.py")"
   [ -n "$J" ] && export JAVA_HOME="$J"
   (cd "$ROOT/src/server" && ./gradlew -q ${GRADLE_FLAGS:-} bakePlugin -PbakeTo="$OUT" ${PINNED:+-Pprevue.bakeJavac=21} -Pkotlin.compiler.execution.strategy=in-process)
   [ -x "$ROOT/src/clients/viewer/node_modules/.bin/vite" ] || { echo "뷰어를 구울 node_modules 가 없다 — npm ci --prefix src/clients/viewer" >&2; exit 1; }
   node "$ROOT/src/clients/viewer/build.mjs" --out "$OUT/viewer" >/dev/null
-  python3 "$ROOT/tools/bake-client.py" "$OUT"
+  python3 "$ROOT/tools/bake-client.py" "$OUT" ${RELEASE:+--release}
 }
 
 case "${1:-}" in
   "") usage ;;
   --check)
-    WANT="${2:-$ROOT/plugin}"
+    WANT="$(cd "${2:-$ROOT/plugin}" && pwd)"
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT
-    PINNED=1
+    [ "$WANT" = "$ROOT/build/plugin" ] || PINNED=1
     bake "$TMP"
     FAIL=0
     for part in bin cli skills; do
       diff -rq -x __pycache__ "$TMP/$part" "$WANT/$part" || FAIL=1
     done
-    for entry in prevue prevue-mcp; do
+    for entry in ${RELEASE:+prevue} prevue-mcp; do
       [ -x "$WANT/bin/$entry" ] || { echo "$WANT/bin/$entry is not executable"; FAIL=1; }
     done
     for part in server toolchain viewer; do
