@@ -17,6 +17,9 @@ def help_text(topic):
     path = HELP / f"{topic}.txt"
     if topic not in {p.stem for p in HELP.glob("*.txt")}:
         path = HELP / "index.txt"
+    if path.stem == "index":
+        lines = [line.removeprefix("prevue ") for spec in COMMANDS.values() for line in spec["usage"]]
+        return "Usage: prevue <command> --help\n\n  " + "\n  ".join(lines) + "\n"
     body = path.read_text(encoding="utf-8")
     if topic in COMMANDS:
         return "\n".join(COMMANDS[topic]["usage"]) + "\n\n" + body
