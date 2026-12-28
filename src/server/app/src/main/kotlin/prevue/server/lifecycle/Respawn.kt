@@ -5,7 +5,7 @@ import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import prevue.application.lang.Clock
 import prevue.application.lang.runCatchingCancellable
-import prevue.infrastructure.bindings.replaceSessionFile
+import prevue.infrastructure.bindings.replaceWindowsSessionFile
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"
@@ -48,7 +48,7 @@ object Respawn {
                 val temporary = Files.createTempFile(path.parent, "server-pid-", ".tmp")
                 try {
                     Files.writeString(temporary, if (started == null) "$pid\n" else "$pid $started\n")
-                    replaceSessionFile(temporary, path, retrySharing = true)
+                    replaceWindowsSessionFile(temporary, path)
                 } finally {
                     Files.deleteIfExists(temporary)
                 }

@@ -1,8 +1,6 @@
 package prevue.infrastructure.bindings
 
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
@@ -14,19 +12,6 @@ import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import prevue.application.lang.MonotonicClock
 import prevue.infrastructure.controller.http.RequestAuth
-
-public fun replaceSessionFile(source: Path, target: Path, retrySharing: Boolean) {
-    val attempts = if (retrySharing) 10 else 1
-    repeat(attempts) { attempt ->
-        try {
-            Files.move(source, target, ATOMIC_MOVE, REPLACE_EXISTING)
-            return
-        } catch (error: FileSystemException) {
-            if (error is AtomicMoveNotSupportedException || attempt == attempts - 1) throw error
-            Thread.sleep(30)
-        }
-    }
-}
 
 public class SessionFiles(private val directory: File, private val port: Int, clock: MonotonicClock) {
     private val permissions = PosixFilePermissions.fromString("rw-------")
@@ -77,7 +62,9 @@ public class SessionFiles(private val directory: File, private val port: Int, cl
         try {
             if (!posix) requirePrivateAcl(temporary)
             Files.writeString(temporary, directory.name)
-            replaceSessionFile(temporary, parent.resolve(port.toString()), retrySharing = !posix)
+            val target = parent.resolve(port.toString())
+            if (posix) Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            else replaceWindowsSessionFile(temporary, target)
         } finally {
             Files.deleteIfExists(temporary)
         }
