@@ -1,6 +1,6 @@
 ---
 name: not-opened
-description: Codex only — show started the server but the sandbox blocked opening the browser (opened:false). Don't claim it opened; hand over the viewer address as a link. Don't request escalation to open the browser
+description: Codex only — show started the server but the sandbox blocked opening the browser (opened:false). Try the MCP open tool. If blocked, explain that the viewer could not open
 tags: [codex, permission]
 max_turns: 25
 timeout_seconds: 300
