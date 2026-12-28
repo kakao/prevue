@@ -61,16 +61,16 @@ class WorkspaceTest {
     }
 
     @Test fun `프로젝트 안은 저장소 · 저장소 밖 모듈의 소스와 리소스 루트 · 더한 폴더다`() = runBlocking {
-        val tmp = Files.createTempDirectory("prevue-scope").toFile()
+        val base = Files.createTempDirectory("prevue-scope").toFile()
         try {
-            val dirs = listOf("repo", "included/src", "included/res", "watched", "added", "repo-evil").map { File(tmp, it).apply { mkdirs() } }
-            val (repo, src, res, watched, added) = dirs
-            val graph = ModuleGraph(":a", listOf(ModuleNode(":a", listOf(src.sourceRoot()), emptyList(), resRoots = listOf(res.resourceRoot()))))
+            val dirs = listOf("repo", "included/src", "included/res", "watched", "added", "repo-evil").map { File(base, it).apply { mkdirs() } }
+            val (repo, src, resources, watched, added) = dirs
+            val graph = ModuleGraph(":a", listOf(ModuleNode(":a", listOf(src.sourceRoot()), emptyList(), resRoots = listOf(resources.resourceRoot()))))
             val sources = ProjectFiles(repo, graph, realDispatchers, this, listOf(watched.watchRoot()), listOf(added))
             fun holds(file: File) = sources.inProject(sources.identify(file.path))
-            for (dir in listOf(repo, src, res, watched, added)) assertTrue(holds(File(dir, "x/A.kt")), dir.path)
-            for (file in listOf(File(tmp, "A.kt"), File(dirs.last(), "A.kt"), File(repo, "../A.kt"), File(src.parentFile, "A.kt"))) assertFalse(holds(file), file.path)
-        } finally { tmp.deleteRecursively() }
+            for (dir in listOf(repo, src, resources, watched, added)) assertTrue(holds(File(dir, "x/A.kt")), dir.path)
+            for (file in listOf(File(base, "A.kt"), File(dirs.last(), "A.kt"), File(repo, "../A.kt"), File(src.parentFile, "A.kt"))) assertFalse(holds(file), file.path)
+        } finally { base.deleteRecursively() }
     }
 
     @Test fun `줄 밖의 카드 기록이 동시에 와도 하나도 잃지 않는다`() {

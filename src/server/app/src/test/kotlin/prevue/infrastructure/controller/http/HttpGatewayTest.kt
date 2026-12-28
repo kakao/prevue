@@ -124,16 +124,17 @@ class ServerTest {
         val own = "127.0.0.1:$port"
         val json = "Content-Type: application/json"
         try {
-            fun send(method: String, path: String, host: String?, vararg headers: String): Int = Socket("127.0.0.1", port).use { s ->
+            fun send(method: String, path: String, host: String?, vararg headers: String): Int = Socket("127.0.0.1", port).use { socket ->
                 val lines = listOf("$method $path HTTP/1.1") + listOfNotNull(host?.let { "Host: $it" }) + headers + listOf("Connection: close", "Content-Length: 0")
-                s.getOutputStream().write((lines.joinToString("\r\n") + "\r\n\r\n").toByteArray())
-                String(s.getInputStream().readBytes()).substringAfter(' ').take(3).toInt()
+                socket.getOutputStream().write((lines.joinToString("\r\n") + "\r\n\r\n").toByteArray())
+                String(socket.getInputStream().readBytes()).substringAfter(' ').take(3).toInt()
             }
             nowNs.set(100)
             for (host in listOf("evil.example:$port", "127.0.0.1", "localhost", "127.0.0.1:${port - 1}", "127.0.0.1.evil.example:$port")) {
                 for (path in listOf("/server", "/", "/probe")) assertEquals(403, send("GET", path, host), "$host $path")
                 assertEquals(403, send("POST", "/shutdown", host, json), host)
             }
+            assertEquals(400, send("POST", "/shutdown", null, json))
             for (origin in listOf("https://evil.example", "null", "http://127.0.0.1:${port - 1}", "https://$own", "http://localhost:$port")) {
                 assertEquals(403, send("POST", "/shutdown", own, json, "Origin: $origin"), origin)
                 assertEquals(403, send("OPTIONS", "/probe", own, "Origin: $origin"), origin)
