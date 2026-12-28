@@ -59,7 +59,7 @@ class Warmup:
             tasks.append(f"{module}:prevueDumpClasspath")
         wrapper = gradle_command(self.repo)
         env = android_env(JAVA_HOME=self.java or os.environ.get("JAVA_HOME", ""))
-        with tempfile.TemporaryDirectory() as tmp, open(Path(tmp) / "log", "wb") as log:
+        with tempfile.TemporaryDirectory() as tmp, open(Path(tmp) / "gradle.log", "wb") as log:
             timing = str(Path(tmp) / "timing")
             Path(timing).touch()
             start = now_ms()

@@ -198,7 +198,7 @@ def serve(directory):
     server.daemon_threads = True
     auth.write(directory / "server.json", json.dumps({"port": server.server_port, "pid": os.getpid()}))
     try:
-        while time.monotonic() < deadline and not (directory / "stop").exists():
+        while time.monotonic() < deadline and not (directory / "stop.request").exists():
             server.handle_request()
             current = read_state(directory)
             if current.get("finished") and acknowledged is not None and time.monotonic() - acknowledged > 10:
@@ -260,7 +260,7 @@ def stop_servers():
             checked(directory)
             if read_state(directory).get("root") != str(ROOT):
                 continue
-            (directory / "stop").touch()
+            (directory / "stop.request").touch()
         except (OSError, ValueError):
             pass
 
