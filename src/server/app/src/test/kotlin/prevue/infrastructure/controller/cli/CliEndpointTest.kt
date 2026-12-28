@@ -119,7 +119,7 @@ class CliEndpointTest {
                 for ((code, body) in answers) {
                     assertEquals(400, code, path)
                     val error = (body as Map<*, *>)["error"].toString()
-                    assertTrue(file.path in error && "--watch" in error, error)
+                    assertTrue(file.path in error && "outside the project" in error && "Ask your agent" in error, error)
                 }
             }
             assertEquals(400, request("POST", "/reload", mapOf("files" to listOf(values.path))).first)
