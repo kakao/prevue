@@ -159,6 +159,7 @@ class ServerTest {
                 assertEquals(200, send("GET", "/probe", host))
                 assertEquals(200, send("POST", "/probe", host, "content-type: Application/JSON; charset=utf-8", "Origin: http://${host.lowercase()}", "Sec-Fetch-Site: same-origin"))
             }
+            assertEquals(200, send("GET", "/probe", "127.0.0.1:0$port"))
             assertEquals(200, send("POST", "/shutdown", own, json))
             assertEquals(1, shutdowns.get())
         } finally { runBlocking { gateway.stop() } }
