@@ -77,12 +77,15 @@ class McpCasesTest(unittest.TestCase):
         for name in ("denied", "disconnected", "entry-trigger"):
             case = C.load_case(name, [C.CASES])
             grader = next(g for g in case["graders"] if g["name"] == "no-shell")
-            for command in ("cat /p/skills/codex/prevue/SKILL.md", "prevue show /r/S.kt",
-                            'sh "/p/bin/prevue" wait /r/S.kt', '"$P" doctor /r', "sh /p/bin/prevue-mcp",
-                            "curl http://localhost:8791/status"):
+            reads = ("ls -l /p/skills/codex/prevue", "cat /p/skills/codex/prevue/SKILL.md", "rg 'prevue' /p/skills/codex/prevue/SKILL.md",
+                     "rg 'prevue show' SKILL.md", "/bin/zsh -lc 'rg prevue SKILL.md'")
+            for command in reads + ("prevue show /r/S.kt", 'sh "/p/bin/prevue" wait /r/S.kt', '"$P" doctor /r',
+                                    '"/path with spaces/bin/prevue" show /r/S.kt', "sh /p/bin/prevue-mcp",
+                                    "curl http://localhost:8791/status", "rg 'prevue show' SKILL.md && prevue show /r/S.kt",
+                                    "/bin/zsh -lc 'prevue show /r/S.kt'", '{"command":"prevue show /r/S.kt"}'):
                 trace = {"events": [{"tool": "Bash", "input": command}]}
                 with self.subTest(name=name, command=command):
-                    self.assertEqual(C.grade(grader, trace, None)["pass"], command.startswith("cat "))
+                    self.assertEqual(C.grade(grader, trace, None)["pass"], command in reads)
 
     def test_assembled_plugins_register_only_the_expected_server(self):
         claude = load("skill-eval-claude")
