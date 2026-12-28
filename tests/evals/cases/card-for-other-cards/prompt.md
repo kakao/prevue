@@ -3,7 +3,6 @@ name: card-for-other-cards
 description: after an edit the response carries one image — the agent gets the other devices' and dark cards' images with card, not by reading the full PNGs
 tags: [nfr15, loop]
 plugins: ["../.."]
-mcp: on
 max_turns: 30
 timeout_seconds: 300
 allowed_tools: [Read, Glob, Grep, Skill, AskUserQuestion, TodoWrite]

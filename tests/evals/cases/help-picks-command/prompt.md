@@ -1,6 +1,6 @@
 ---
 name: help-picks-command
-description: ⑥ picks a command the skill doesn't mention from the help alone — redrawing one card is prevue card <index> --force
+description: ⑥ picks a command the skill doesn't mention from the help alone — redrawing one card is the card tool with index and force
 tags: [d55, help]
 plugins: ["../.."]
 max_turns: 25
