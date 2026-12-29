@@ -17,7 +17,17 @@ private const val FILE_RENAME_REPLACE_IF_EXISTS = 0x01
 private const val FILE_RENAME_POSIX_SEMANTICS = 0x02
 
 private interface Kernel32 : StdCallLibrary {
-    fun CreateFileW(path: WString, access: Int, sharing: Int, security: Pointer?, disposition: Int, attributes: Int, template: Pointer?): Pointer
+    // 외부: Win32 CreateFileW는 매개변수 7개를 정해진 순서로 받는다.
+    @Suppress("LongParameterList")
+    fun CreateFileW(
+        path: WString,
+        access: Int,
+        sharing: Int,
+        security: Pointer?,
+        disposition: Int,
+        attributes: Int,
+        template: Pointer?,
+    ): Pointer
     fun SetFileInformationByHandle(handle: Pointer, type: Int, information: Pointer, size: Int): Int
     fun CloseHandle(handle: Pointer): Int
 }
@@ -35,7 +45,9 @@ public fun replaceWindowsSessionFile(source: Path, target: Path) {
         information.setInt(0, FILE_RENAME_REPLACE_IF_EXISTS or FILE_RENAME_POSIX_SEMANTICS)
         information.setInt(lengthOffset, nameBytes)
         information.setWideString(nameOffset, name)
-        val handle = kernel32.CreateFileW(WString(source.toAbsolutePath().toString()), DELETE_ACCESS, SHARE_ALL, null, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, null)
+        val handle = kernel32.CreateFileW(
+            WString(source.toAbsolutePath().toString()), DELETE_ACCESS, SHARE_ALL, null, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, null,
+        )
         if (Pointer.nativeValue(handle) == -1L) throw FileSystemException(source.toString(), null, "CreateFileW: ${Native.getLastError()}")
         try {
             if (kernel32.SetFileInformationByHandle(handle, FILE_RENAME_INFO_EX, information, information.size().toInt()) == 0) {

@@ -28,7 +28,7 @@ import prevue.application.port.SourceFileRepository
 import prevue.application.lang.PrevueDispatchers
 
 internal class ProjectFiles(
-    private val repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
+    repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
     watchRoots: List<WatchRoot>, addedDirs: List<File> = emptyList(),
 ) : SourceFileRepository {
     private sealed interface State {
