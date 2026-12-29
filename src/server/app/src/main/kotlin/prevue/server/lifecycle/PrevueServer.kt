@@ -79,7 +79,7 @@ class PrevueServer(
         Runtime.getRuntime().addShutdownHook(hook)
         try {
             assemble()
-            val stop = runBlocking { requested.await() }
+            val stop = runBlocking { requested.await().also { life.value.inputs?.flushRestart() } }
             log("서버 종료 요청: ${stop.reason}")
             stop.failure?.let { throw it }
             return stop.respawn
