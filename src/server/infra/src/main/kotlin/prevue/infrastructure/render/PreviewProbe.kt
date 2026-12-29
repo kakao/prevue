@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal class PreviewProbe(private val loader: ClassLoader?) {
     enum class Presence { FOUND, NO_CLASS, NO_METHOD }

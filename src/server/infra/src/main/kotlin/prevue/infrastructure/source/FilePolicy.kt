@@ -1,6 +1,6 @@
 package prevue.infrastructure.source
 
-import prevue.application.domain.model.FileMatch
+import prevue.domain.model.FileMatch
 
 internal object FilePolicy {
     fun match(candidates: List<String>, sourceRoots: List<String>): FileMatch {

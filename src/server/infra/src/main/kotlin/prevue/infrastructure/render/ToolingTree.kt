@@ -2,7 +2,7 @@ package prevue.infrastructure.render
 
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal class ComposeNode(
     val name: String,

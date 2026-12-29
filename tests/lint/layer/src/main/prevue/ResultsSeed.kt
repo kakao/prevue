@@ -1,6 +1,6 @@
 package prevue
 
-import prevue.application.lang.runCatchingCancellable as catching
+import prevue.common.runCatchingCancellable as catching
 import java.io.File
 
 fun moveFile(file: File, target: File) {

@@ -10,18 +10,24 @@ object Sources {
 
     private val modules: List<String> = LAYERS.map { "../$it" } + "../app"
 
+    val CORE_PACKAGES = setOf("application", "domain", "common")
+
     val PACKAGES: List<String> by lazy {
-        LAYERS.map { packageOf(File("../$it", "src/main/kotlin")) }
+        LAYERS.flatMap { packagesOf(it, File("../$it", "src/main/kotlin")) }
             .distinct()
     }
 
-    fun packageOf(root: File): String {
+    fun packagesOf(layer: String, root: File): Set<String> {
         val base = File(root, "prevue")
         val top = base.walkTopDown().filter { it.isFile && it.extension == "kt" }
             .map { it.relativeTo(base).invariantSeparatorsPath.substringBefore('/', missingDelimiterValue = "(prevue 바로 아래 ${it.name})") }
             .toSortedSet()
-        check(top.size == 1 && !top.single().startsWith("(")) { "층 모듈 $root 의 prevue/ 아래 패키지가 하나가 아니다: $top" }
-        return top.single()
+        if (layer == "core") {
+            check(top == CORE_PACKAGES) { "Core 패키지 구성이 달라졌다: $top" }
+        } else {
+            check(top.size == 1 && !top.single().startsWith("(")) { "층 모듈 $root 의 prevue/ 아래 패키지가 하나가 아니다: $top" }
+        }
+        return top
     }
 
     val kotlinRoots: List<File> = modules.map { File(it, "src/main/kotlin") }

@@ -1,8 +1,8 @@
 package prevue.application.service
 
 import prevue.application.port.LiveLook
-import prevue.application.domain.model.Cover
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.Cover
+import prevue.domain.model.ViewNode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -21,16 +21,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.PreviewSpec
+import prevue.common.runCatchingCancellable
 import prevue.application.port.EngineLog
 import prevue.application.port.LiveSessionFactory
-import prevue.application.lang.MonotonicClock
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.MonotonicClock
+import prevue.common.PrevueDispatchers
 import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.LiveFrame
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.LiveFrame
 
 @SingleIn(AppScope::class)
 @Inject

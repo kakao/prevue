@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import prevue.infrastructure.render.toBitmap
-import prevue.application.domain.model.Bitmap
+import prevue.domain.model.Bitmap
 
 class BitmapImageTest {
     @Test fun `Bitmap 을 복사 없이 ARGB 그림으로 감싼다`() {

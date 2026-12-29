@@ -3,13 +3,13 @@ package prevue.infrastructure.controller.browser
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.phrase
+import prevue.domain.model.phrase
 import prevue.application.service.Live
 import prevue.application.service.Status
 import prevue.application.service.Tabs
-import prevue.application.domain.model.FileMatch
-import prevue.application.domain.model.Pointed
-import prevue.application.domain.model.Selection
+import prevue.domain.model.FileMatch
+import prevue.domain.model.Pointed
+import prevue.domain.model.Selection
 import prevue.infrastructure.controller.browser.BrowserPresenter.PointResult
 
 @SingleIn(AppScope::class)

@@ -1,24 +1,24 @@
 package prevue.application.service
 
-import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.ResourceId
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.WatchedId
+import prevue.domain.model.ResourceFile
+import prevue.domain.model.ResourceId
+import prevue.domain.model.SourceId
+import prevue.domain.model.WatchedId
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.phrase
+import prevue.domain.model.Phrase
+import prevue.domain.model.phrase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import prevue.application.domain.model.CompileResult
-import prevue.application.lang.MonotonicClock
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
+import prevue.domain.model.CompileResult
+import prevue.common.MonotonicClock
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.rule.ResourcePolicy
+import prevue.domain.policy.ResourcePolicy
 
 @SingleIn(AppScope::class)
 @Inject

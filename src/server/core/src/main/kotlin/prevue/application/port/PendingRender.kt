@@ -1,7 +1,7 @@
 package prevue.application.port
 
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.RenderOutput
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.RenderOutput
 
 class RenderFiles(
     val image: RenderArtifact?, val tree: RenderArtifact?, val thumbnail: RenderArtifact? = image, val phases: Map<String, Long> = emptyMap(),

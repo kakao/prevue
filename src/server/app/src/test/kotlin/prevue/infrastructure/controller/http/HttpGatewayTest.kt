@@ -29,7 +29,7 @@ import kotlinx.coroutines.withTimeout
 import prevue.server.fake.Fixture
 import prevue.server.fake.realDispatchers
 import prevue.server.fake.LaneSpy
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 class ServerTest {
     private val fx = Fixture()
@@ -228,12 +228,12 @@ class ServerTest {
         val probe = HttpEndpoint { ex, path, _ ->
             when (path) {
                 "/bad-arg" -> throw IllegalArgumentException("잘못된 인자")
-                "/bad-phrase" -> throw prevue.application.domain.model.PhraseException(
-                    prevue.application.domain.model.phrase("tabs.fqnNoSource", "target" to "demo.Missing"),
+                "/bad-phrase" -> throw prevue.domain.model.PhraseException(
+                    prevue.domain.model.phrase("tabs.fqnNoSource", "target" to "demo.Missing"),
                 )
-                "/many" -> throw prevue.application.domain.model.TargetCandidates(
+                "/many" -> throw prevue.domain.model.TargetCandidates(
                     listOf("a.AKt.Card", "b.BKt.Card"),
-                    prevue.application.domain.model.phrase("tabs.fqnMany", "target" to "Card", "candidates" to "a.AKt.Card, b.BKt.Card"),
+                    prevue.domain.model.phrase("tabs.fqnMany", "target" to "Card", "candidates" to "a.AKt.Card, b.BKt.Card"),
                 )
                 "/bad-body" -> {
                     ex.body()

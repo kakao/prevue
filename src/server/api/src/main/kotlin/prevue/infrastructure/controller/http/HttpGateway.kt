@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.http
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -14,8 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.runCatchingCancellable
+import prevue.common.PrevueDispatchers
 
 internal class HttpGateway(
     private val monotonic: MonotonicClock,

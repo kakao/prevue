@@ -1,9 +1,9 @@
 package prevue.infrastructure.source
 
 import java.io.File
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.SourceId
+import prevue.domain.model.PreviewSpec
+import prevue.common.runCatchingCancellable
 
 internal object PreviewLocator {
     private val pkgRe = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)

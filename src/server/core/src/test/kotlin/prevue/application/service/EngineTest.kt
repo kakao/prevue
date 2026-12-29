@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 import prevue.server.fake.FakePreviewRenderer
 import prevue.server.fake.LaneSpy
 import prevue.server.fake.realDispatchers

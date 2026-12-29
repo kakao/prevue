@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.domain.model.phrase
+import prevue.domain.model.phrase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

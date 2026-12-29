@@ -15,8 +15,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
-import prevue.application.lang.Clock
-import prevue.application.lang.MonotonicClock
+import prevue.common.Clock
+import prevue.common.MonotonicClock
 import prevue.server.fake.awaitUntil
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation

@@ -4,10 +4,10 @@ import android.view.View
 import android.view.ViewGroup
 import java.lang.reflect.Method
 import kotlin.math.roundToInt
-import prevue.application.domain.model.Progress
-import prevue.application.domain.model.SemanticNode
-import prevue.application.domain.model.Semantics
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.Progress
+import prevue.domain.model.SemanticNode
+import prevue.domain.model.Semantics
+import prevue.common.runCatchingCancellable
 
 internal object SemanticsTree {
     class Read(val nodes: List<SemanticNode>, val failure: Throwable?)

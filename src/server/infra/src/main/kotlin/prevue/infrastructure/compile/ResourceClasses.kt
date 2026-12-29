@@ -7,7 +7,7 @@ import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.FieldVisitor
 import org.objectweb.asm.Opcodes
-import prevue.application.domain.model.ResourceKey
+import prevue.domain.model.ResourceKey
 
 internal class ResourceClasses(val compileDir: File, private val renderDir: File) {
     private val owners = HashMap<String, List<String>>()

@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.WorkspaceState
+import prevue.domain.model.CardResult
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.ShowResult
+import prevue.domain.model.WorkspaceState
 import prevue.application.port.WorkspaceStore
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph

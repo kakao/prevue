@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 
 internal class PreviewShapes {
     private val layouts = HashMap<Triple<String, List<Map<String, String>>, Map<String, String>>, List<String>>()

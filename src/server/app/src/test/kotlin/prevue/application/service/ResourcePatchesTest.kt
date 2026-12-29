@@ -15,14 +15,14 @@ import org.junit.jupiter.api.Test
 import prevue.server.fake.FakeResourceValues
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
-import prevue.application.domain.model.CompileResult
-import prevue.application.lang.MonotonicClock
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.SourceChange
+import prevue.domain.model.CompileResult
+import prevue.common.MonotonicClock
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.SourceChange
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.rule.StaleReasons
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.WaitResult
+import prevue.domain.policy.StaleReasons
 import prevue.server.fake.TestGraph
 
 class ResourcePatchesTest {
@@ -282,7 +282,7 @@ class ResourcePatchesTest {
 
     private class UnsettledReads(private val real: SourceFileRepository, private val file: File, private val unsettled: String?) : SourceFileRepository by real {
         var left = 0
-        override fun read(resource: prevue.application.domain.model.ResourceFile): String? =
+        override fun read(resource: prevue.domain.model.ResourceFile): String? =
             if (resource.path == file.absolutePath && left-- > 0) unsettled else real.read(resource)
     }
 

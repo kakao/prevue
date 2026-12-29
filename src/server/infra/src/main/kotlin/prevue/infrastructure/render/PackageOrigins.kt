@@ -3,8 +3,8 @@ package prevue.infrastructure.render
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.abs
-import prevue.application.domain.model.ComposableOrigin
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.ComposableOrigin
+import prevue.common.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
 
 internal class PackageOrigins(private val projectPath: List<String>, private val libraryPath: List<String>) {

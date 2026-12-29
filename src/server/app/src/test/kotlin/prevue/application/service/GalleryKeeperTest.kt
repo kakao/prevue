@@ -8,10 +8,10 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.CardOverride
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.lang.Clock
+import prevue.domain.model.CardOverride
+import prevue.domain.model.ScreenSize
+import prevue.domain.policy.StaleReasons
+import prevue.common.Clock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
@@ -42,7 +42,7 @@ class GalleryKeeperTest {
     @Test fun `보드가 못 그린 장은 실패로 남고 남기면 갤러리에 알린다`() {
         val events = java.util.concurrent.atomic.AtomicInteger()
         val uc = fx.graph(Clock(System::currentTimeMillis))
-        val off = uc.workspace.onEvent { if (it == prevue.application.domain.model.WorkspaceEvent.GalleryShotsChanged) events.incrementAndGet() }
+        val off = uc.workspace.onEvent { if (it == prevue.domain.model.WorkspaceEvent.GalleryShotsChanged) events.incrementAndGet() }
         fx.renderer.exceptions.add("가짜 실패")
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         uc.workspace.awaitBoardFilled()

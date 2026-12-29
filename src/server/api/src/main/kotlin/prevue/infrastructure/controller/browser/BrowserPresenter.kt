@@ -1,13 +1,13 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.lang.Clock
+import prevue.common.Clock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.PhraseException
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.phrase
+import prevue.domain.model.Phrase
+import prevue.domain.model.PhraseException
+import prevue.domain.model.Verbatim
+import prevue.domain.model.phrase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -33,12 +33,12 @@ import kotlinx.coroutines.withContext
 import prevue.infrastructure.controller.http.Relay
 import prevue.application.service.Live
 import prevue.application.service.Status
-import prevue.application.domain.model.Selection
-import prevue.application.domain.model.Status as StatusView
-import prevue.application.domain.model.Tab
-import prevue.application.domain.model.VacantTab
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.lang.PrevueDispatchers
+import prevue.domain.model.Selection
+import prevue.domain.model.Status as StatusView
+import prevue.domain.model.Tab
+import prevue.domain.model.VacantTab
+import prevue.domain.model.WorkspaceEvent
+import prevue.common.PrevueDispatchers
 
 @SingleIn(AppScope::class)
 @Inject

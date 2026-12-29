@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.KtTypeReference
 
 class BlockingFuture(config: Config) :
-    Rule(config, "application에서 Future를 쓴다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다"), RequiresAnalysisApi {
+    Rule(config, "Core에서 Future를 쓴다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다"), RequiresAnalysisApi {
     override fun visitImportDirective(importDirective: KtImportDirective) {
         super.visitImportDirective(importDirective)
         val imported = importDirective.importedFqName?.asString() ?: return

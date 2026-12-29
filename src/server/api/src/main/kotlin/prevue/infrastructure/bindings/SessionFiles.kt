@@ -5,7 +5,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.attribute.PosixFilePermissions
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import prevue.infrastructure.controller.http.RequestAuth
 
 public class SessionFiles(private val directory: File, private val port: Int, clock: MonotonicClock) {

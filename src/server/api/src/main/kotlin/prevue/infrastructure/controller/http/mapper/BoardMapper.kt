@@ -2,10 +2,10 @@ package prevue.infrastructure.controller.http.mapper
 
 import prevue.infrastructure.controller.http.artifactUrl
 
-import prevue.application.domain.model.BoardView
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.CardView
-import prevue.application.domain.model.FailureKind
+import prevue.domain.model.BoardView
+import prevue.domain.model.CardResult
+import prevue.domain.model.CardView
+import prevue.domain.model.FailureKind
 
 internal fun BoardView.toJson(): Map<String, Any?> = mapOf(
     "file" to file.id.location, "focus" to focus, "gen" to gen, "cards" to cards.map { it.toJson() },

@@ -7,36 +7,36 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
-import prevue.application.domain.model.BoardView
-import prevue.application.domain.model.EngineStats
-import prevue.application.domain.model.FileMatch
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.PreviewFile
-import prevue.application.domain.model.ComposablePreviews
-import prevue.application.domain.model.PreviewIndex
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.Selection
-import prevue.application.domain.model.SourceIndex
-import prevue.application.domain.model.Tab
-import prevue.application.domain.model.VacantTab
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.model.WorkspaceState
-import prevue.application.domain.rule.AwaitPolicy
-import prevue.application.domain.rule.SessionResize
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.domain.rule.buildPending
+import prevue.domain.model.BoardView
+import prevue.domain.model.EngineStats
+import prevue.domain.model.FileMatch
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.PreviewFile
+import prevue.domain.model.ComposablePreviews
+import prevue.domain.model.PreviewIndex
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.Selection
+import prevue.domain.model.SourceIndex
+import prevue.domain.model.Tab
+import prevue.domain.model.VacantTab
+import prevue.domain.model.WaitResult
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.WorkspaceState
+import prevue.domain.policy.AwaitPolicy
+import prevue.domain.policy.SessionResize
+import prevue.domain.policy.StaleReasons
+import prevue.domain.policy.buildPending
 import prevue.application.port.Compiler
 import prevue.application.port.MemoryMeter
 import prevue.application.port.PreviewRenderer
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.SourceFile
-import prevue.application.domain.model.ResourceId
+import prevue.domain.model.SourceId
+import prevue.domain.model.SourceFile
+import prevue.domain.model.ResourceId
 import prevue.application.port.WatchMeter
-import prevue.application.domain.model.WatchedId
-import prevue.application.domain.model.Status as StatusView
+import prevue.domain.model.WatchedId
+import prevue.domain.model.Status as StatusView
 
 @SingleIn(AppScope::class)
 class Status @Inject internal constructor(

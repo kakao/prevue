@@ -1,6 +1,6 @@
 package prevue.infrastructure.store
 
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.SourceId
 import prevue.server.fake.testFile
 import java.awt.image.BufferedImage
 import java.io.File
@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
 import prevue.server.fake.realDispatchers
 
 class FileGalleryShotsTest {

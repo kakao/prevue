@@ -1,6 +1,6 @@
 package prevue.server.fake
 
-import prevue.application.lang.Clock
+import prevue.common.Clock
 import prevue.infrastructure.bindings.SystemClocks
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -41,19 +41,19 @@ import prevue.server.StartServer
 import prevue.application.service.Boards
 import prevue.application.service.CardWrites
 import prevue.application.service.ExternalBuilds
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.ModuleGraph
 import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Watchers
 import prevue.application.service.Status
 import prevue.application.service.Tabs
-import prevue.application.domain.model.LiveFrame
+import prevue.domain.model.LiveFrame
 import prevue.application.service.SettledShot
 import prevue.application.port.Compiler
 import prevue.application.port.EngineLog
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.MemoryMeter
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import prevue.application.port.PreviewRenderer
 import prevue.application.port.GalleryShots
 import prevue.infrastructure.store.FileGalleryShots
@@ -64,7 +64,7 @@ import prevue.application.service.Engine
 import prevue.application.service.Live
 import prevue.application.service.QuietFill
 import prevue.application.service.LiveLoop
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 @DependencyGraph(
     AppScope::class,

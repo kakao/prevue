@@ -1,9 +1,9 @@
 package prevue.infrastructure.source
 
 import java.io.File
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.SourceOutline
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.SourceOutline
+import prevue.domain.model.SourceId
 import prevue.application.port.PreviewRepository
 
 internal class SourcePreviewRepository(classPath: List<String>) : PreviewRepository {

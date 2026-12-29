@@ -1,9 +1,9 @@
 package prevue.infrastructure.controller.browser
 
 import prevue.server.fake.asSourceFile
-import prevue.application.domain.model.phrase
-import prevue.application.domain.model.lines
-import prevue.application.domain.model.RenderArtifact
+import prevue.domain.model.phrase
+import prevue.domain.model.lines
+import prevue.domain.model.RenderArtifact
 import java.io.File
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -11,28 +11,28 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.StaleReason
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.BoardFill
-import prevue.application.domain.model.BoardView
-import prevue.application.domain.model.CardView
-import prevue.application.domain.model.EngineStats
-import prevue.application.domain.model.LastResult
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SaveTiming
-import prevue.application.domain.model.Settled
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.Shot
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.Status
-import prevue.application.domain.model.Vacancy
-import prevue.application.domain.model.TabView
-import prevue.application.domain.model.Work
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.StaleReason
+import prevue.domain.model.Verbatim
+import prevue.domain.model.CompileResult
+import prevue.domain.model.FailureKind
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.BoardFill
+import prevue.domain.model.BoardView
+import prevue.domain.model.CardView
+import prevue.domain.model.EngineStats
+import prevue.domain.model.LastResult
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SaveTiming
+import prevue.domain.model.Settled
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.Shot
+import prevue.domain.model.ShowResult
+import prevue.domain.model.Status
+import prevue.domain.model.Vacancy
+import prevue.domain.model.TabView
+import prevue.domain.model.Work
 
 class BrowserStatesTest {
     private val side = ViewerSide(stillStamp = 11)

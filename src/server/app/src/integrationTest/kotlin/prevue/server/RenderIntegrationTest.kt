@@ -34,33 +34,33 @@ import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine
 import prevue.infrastructure.render.RendererSurfaces
 import prevue.infrastructure.render.ResourceOverlay
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.ResourceLookup
 import prevue.infrastructure.source.SourcePreviewRepository
-import prevue.application.domain.model.DeviceInsetInputs
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.DeviceOrientation
-import prevue.application.domain.model.FocusResult
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.systemBars
-import prevue.application.domain.model.Semantics
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.FailureKind
+import prevue.domain.model.DeviceInsetInputs
+import prevue.domain.model.CardResult
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.DeviceOrientation
+import prevue.domain.model.FocusResult
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.SystemUi
+import prevue.domain.model.SystemBars
+import prevue.domain.model.systemBars
+import prevue.domain.model.Semantics
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.FailureKind
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.render.ViewInfoJson
 import prevue.infrastructure.render.ComposeNode
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.store.InMemoryWorkspaceStore
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.ScrollResult
-import prevue.application.domain.model.TouchResult
-import prevue.application.domain.rule.NodeTarget
-import prevue.application.domain.rule.ScrollReport
+import prevue.domain.model.ViewNode
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.ScrollResult
+import prevue.domain.model.TouchResult
+import prevue.domain.policy.NodeTarget
+import prevue.domain.policy.ScrollReport
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitState
 import prevue.server.fake.awaitUntil
@@ -224,7 +224,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    private fun assertSettled(d: ScreenSize.Device, opened: prevue.application.domain.model.RenderOutput): java.awt.image.BufferedImage {
+    private fun assertSettled(d: ScreenSize.Device, opened: prevue.domain.model.RenderOutput): java.awt.image.BufferedImage {
         val side = DeviceInsetInputs.of(d).values.displayCutout
         assertTrue(side.left + side.right > 0, "${d.key} 에 옆 인셋이 없다 — 이 회귀를 잴 수 없다")
         assertTrue(opened.warnings.isEmpty(), "${d.key} 켠 첫 그림 경고: ${opened.warnings}")
@@ -447,9 +447,9 @@ class RenderIntegrationTest {
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
-    private fun visible(at: String): List<prevue.application.domain.model.Numbered> =
+    private fun visible(at: String): List<prevue.domain.model.Numbered> =
         when (val t = runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) }) {
-            is TouchResult.Missed -> (t.miss as prevue.application.domain.model.Miss.Choose).candidates
+            is TouchResult.Missed -> (t.miss as prevue.domain.model.Miss.Choose).candidates
             else -> error("한 화면에 카드가 하나뿐이다 — $t")
         }
 
@@ -589,7 +589,7 @@ class RenderIntegrationTest {
         assertTrue(from in text, "${file.name}에 '$from'이 없다")
         file.writeText(text.replaceFirst(from, to))
         val w = runBlocking { uc.status.awaitRender(listOf(file.path), 60_000) }
-        assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
+        assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         return awaitValue({ "저장의 감시 로그 — ${logs.drop(before)}" }, 10_000, pollMs = 100) { logs.drop(before).firstOrNull { it.startsWith("reload [${file.name}]") } }
     }
 
@@ -610,7 +610,7 @@ class RenderIntegrationTest {
         for (n in 1..6) {
             wheel(settled("list", "#$n 앞"), if (n % 2 == 1) 300f else -150f)
             val list = settled("list", "#$n 앞 굴림")
-            val seen = (runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) } as? TouchResult.Missed)?.miss as? prevue.application.domain.model.Miss.Choose
+            val seen = (runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) } as? TouchResult.Missed)?.miss as? prevue.domain.model.Miss.Choose
                 ?: error("굴린 뒤 카드 줄이 하나뿐이다")
             val k = seen.candidates.getOrNull(n - 1)?.n ?: error("화면 안 카드가 ${seen.candidates.size}개라 ${n}번째가 없다")
             val t = runBlocking { uc.live.touchAt("$at#$k", "tap", "test", settle = true) }
@@ -888,7 +888,7 @@ class RenderIntegrationTest {
                 val out = if (viewer) {
                     runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) }
                     awaitValue("뷰어 경로의 상세 정착", 10_000) {
-                        (ws.now.lastResult as? prevue.application.domain.model.Settled)?.shot?.out
+                        (ws.now.lastResult as? prevue.domain.model.Settled)?.shot?.out
                             ?.takeIf { o -> runCatching { PearlFixture.tree(o.tree!!.asFile()).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
                     }
                 } else {
@@ -982,13 +982,13 @@ class RenderIntegrationTest {
         }
     }
 
-    private fun single(fqn: String): prevue.application.domain.model.PreviewSpec {
+    private fun single(fqn: String): prevue.domain.model.PreviewSpec {
         assertTrue(runBlocking { uc.tabs.openPreview(fqn, null, emptyMap(), "test") }.ok, fqn)
         runBlocking { engine.awaitWrites() }
         return ws.now.current!!
     }
 
-    private fun forDirectEngine(fqn: String): prevue.application.domain.model.PreviewSpec {
+    private fun forDirectEngine(fqn: String): prevue.domain.model.PreviewSpec {
         val p = single(fqn)
         runBlocking { awaitDirectEngine() }
         return p
@@ -1001,12 +1001,12 @@ class RenderIntegrationTest {
         engine.awaitWrites()
     }
 
-    private fun redShare(img: prevue.application.domain.model.Bitmap): Double {
+    private fun redShare(img: prevue.domain.model.Bitmap): Double {
         val y = img.height / 2
         return (0 until img.width).count { x -> img.pixels[y * img.width + x].let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }.toDouble() / img.width
     }
 
-    private fun aside(p: prevue.application.domain.model.PreviewSpec): prevue.application.domain.model.RenderOutput {
+    private fun aside(p: prevue.domain.model.PreviewSpec): prevue.domain.model.RenderOutput {
         val out = runBlocking { engine.showAside(p.copy(previewId = p.previewId + "@aside")).out }
         assertTrue(out.ok, out.message?.text)
         return out
@@ -1227,7 +1227,7 @@ class RenderIntegrationTest {
     private fun samePixels(a: java.awt.image.BufferedImage, b: java.awt.image.BufferedImage): Boolean =
         samePixels(a.toBitmap(), b.toBitmap())
 
-    private fun samePixels(a: prevue.application.domain.model.Bitmap, b: prevue.application.domain.model.Bitmap): Boolean =
+    private fun samePixels(a: prevue.domain.model.Bitmap, b: prevue.domain.model.Bitmap): Boolean =
         a.width == b.width && a.height == b.height && (0 until a.height step 4).all { y -> (0 until a.width step 4).all { x -> a.pixels[y * a.width + x] == b.pixels[y * b.width + x] } }
 
     @Test @Order(42) fun `직접 지은 가리키기 트리는 어댑터의 viewInfos 와 노드 · 파일 줄 · 영역이 같다`() = runBlocking {

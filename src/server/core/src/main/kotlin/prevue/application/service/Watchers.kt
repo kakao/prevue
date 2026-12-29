@@ -7,13 +7,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.rule.AwaitPolicy
-import prevue.application.domain.model.BuildNotice
-import prevue.application.domain.model.ExternalResult
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.policy.AwaitPolicy
+import prevue.domain.model.BuildNotice
+import prevue.domain.model.ExternalResult
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SourceChange
+import prevue.domain.model.SourceId
 import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)

@@ -2,7 +2,7 @@ package prevue.application.service
 
 import app.cash.turbine.test
 import kotlinx.coroutines.flow.filterIsInstance
-import prevue.application.domain.model.Pointed
+import prevue.domain.model.Pointed
 import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -20,15 +20,15 @@ import prevue.server.fake.observedSource
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.TabMove
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.model.VacantTab
-import prevue.application.domain.model.Vacancy
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.domain.rule.TabPolicy
+import prevue.domain.model.CardResult
+import prevue.domain.model.TabMove
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.VacantTab
+import prevue.domain.model.Vacancy
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.WaitResult
+import prevue.domain.policy.StaleReasons
+import prevue.domain.policy.TabPolicy
 
 class TabsTest {
     private val fx = Fixture()

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine

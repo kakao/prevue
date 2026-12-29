@@ -15,7 +15,7 @@ import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Status
 import prevue.application.service.Tabs
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 @DependencyGraph(AppScope::class)
 internal interface InfraGraph {

@@ -2,7 +2,7 @@ package prevue.infrastructure.controller.browser
 
 import prevue.server.fake.realMonotonic
 import java.awt.image.BufferedImage
-import prevue.application.domain.model.Bitmap
+import prevue.domain.model.Bitmap
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -26,12 +26,12 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import prevue.application.domain.model.LiveFrame
+import prevue.domain.model.LiveFrame
 import prevue.server.fake.awaitUntil
 import prevue.server.fake.realDispatchers
 import prevue.server.fake.dispatchersOn
 import prevue.server.fake.LaneSpy
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 import kotlinx.coroutines.CoroutineDispatcher
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -7,14 +7,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import javax.imageio.ImageIO
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
-/**
- * 대상 앱이 폰에서 보이는 모습 — 런처 아이콘(PNG)과 이름. 뷰어 헤더의 닻 · 파비콘이다. 두 앱을 나란히 띄워도 아이콘과 이름으로 가른다.
- * 매니페스트의 `<application>`이 가리키는 것을 덤프의 res 디렉터리(원본 XML이 있는 `packaged_res` 포함)에서 찾는다.
- * 그리지 않고 파일만 읽는다 — 렌더 스레드를 쓰지 않는다. 못 읽는 꼴(벡터 · WebP 전경)이면 null이고 뷰어는 Prevue 마크를 쓴다.
- * [manifests]는 앞의 것이 이긴다(flavor → main).
- */
 internal class AppIdentity(private val manifests: List<File>, resDirs: List<File>) {
     private val dirs = resDirs.filter { it.isDirectory }
 
@@ -23,7 +17,6 @@ internal class AppIdentity(private val manifests: List<File>, resDirs: List<File
         .mapNotNull { Regex("""android:$name="([^"]+)"""").find(it)?.groupValues?.get(1) }
         .firstOrNull()
 
-    /** 런처에 보이는 이름. 문자열 리소스는 이 기계의 언어(`values-ko`)를 먼저, 없으면 기본(`values`)을 쓴다. */
     val name: String? by lazy {
         val v = attr("label") ?: return@lazy null
         if (v.startsWith("@string/")) string(v.removePrefix("@string/")) else v
@@ -51,7 +44,6 @@ internal class AppIdentity(private val manifests: List<File>, resDirs: List<File
         return null
     }
 
-    /** 배경 · 전경 두 겹(108dp)을 합치고 마스크가 보이는 가운데 72dp만 남긴다 — 모양(둥근 사각)은 뷰어가 깎는다. */
     private fun adaptive(name: String, size: Int = SIZE): BufferedImage? {
         val xml = dirs.asSequence().flatMap { d -> d.listFiles { f -> f.isDirectory && f.name.startsWith("mipmap-anydpi") }.orEmpty().asSequence() }
             .map { File(it, "$name.xml") }.firstOrNull { it.isFile }?.readText() ?: return null
@@ -72,7 +64,6 @@ internal class AppIdentity(private val manifests: List<File>, resDirs: List<File
         return out
     }
 
-    /** 가장 촘촘한 밀도의 PNG. 한정자(`-v4` · `-v26`)는 가리지 않는다. */
     private fun bitmap(type: String, name: String): BufferedImage? {
         if (type != "mipmap" && type != "drawable") return null
         for (density in DENSITY) for (d in dirs) {
@@ -83,7 +74,6 @@ internal class AppIdentity(private val manifests: List<File>, resDirs: List<File
         return null
     }
 
-    /** values 디렉터리의 `<color name=…>` — 다른 색을 가리키면 한 번 더 따라간다. */
     private fun color(name: String, hops: Int = 2): Color? {
         val pattern = Regex("""<color name="$name"[^>]*>\s*([^<\s]+)\s*</color>""")
         val v = dirs.asSequence()

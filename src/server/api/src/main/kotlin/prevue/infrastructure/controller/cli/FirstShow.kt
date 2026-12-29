@@ -5,8 +5,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import prevue.application.domain.model.ShowResult
-import prevue.application.lang.MonotonicClock
+import prevue.domain.model.ShowResult
+import prevue.common.MonotonicClock
 import prevue.application.service.Status
 import prevue.application.service.Tabs
 

@@ -3,7 +3,7 @@ package prevue.infrastructure.render
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import java.lang.reflect.Method
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal object TextInput {
     fun insert(view: View, text: String): String? {

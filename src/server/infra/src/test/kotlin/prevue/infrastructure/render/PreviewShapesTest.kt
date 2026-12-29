@@ -2,7 +2,7 @@ package prevue.infrastructure.render
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 
 class PreviewShapesTest {
     private fun spec(provider: String, fn: String = "Card") =

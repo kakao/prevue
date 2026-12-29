@@ -1,8 +1,8 @@
 package prevue.infrastructure.render
 
-import prevue.application.lang.MonotonicClock
-import prevue.application.domain.model.phrase
-import prevue.application.domain.model.Phrase
+import prevue.common.MonotonicClock
+import prevue.domain.model.phrase
+import prevue.domain.model.Phrase
 import com.android.tools.rendering.RenderService
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 
 internal class Lost(val reason: Phrase, val preview: PreviewSpec)
 

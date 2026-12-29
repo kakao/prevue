@@ -1,9 +1,9 @@
 package prevue.infrastructure.render
 
 import com.android.ide.common.rendering.api.ViewInfo
-import prevue.application.domain.model.ComposableOrigin
-import prevue.application.domain.model.ViewNode
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.ComposableOrigin
+import prevue.domain.model.ViewNode
+import prevue.common.runCatchingCancellable
 
 internal object ViewInfoJson {
     fun layoutlib(vi: ViewInfo): Map<String, Any?> = mapOf(

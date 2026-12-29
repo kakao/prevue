@@ -9,7 +9,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import dev.zacsweers.metro.Inject
 import prevue.infrastructure.compile.HotCompiler
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.ModuleGraph
 
 @Inject
 public class CompilerWarmUp internal constructor(

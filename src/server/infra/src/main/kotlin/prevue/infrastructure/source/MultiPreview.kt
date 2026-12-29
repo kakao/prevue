@@ -4,7 +4,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal class MultiPreview(classPath: List<String>) {
     private val dirs = classPath.map(::File).filter { it.isDirectory }

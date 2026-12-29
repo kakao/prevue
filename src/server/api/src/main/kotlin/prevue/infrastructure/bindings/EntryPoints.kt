@@ -7,7 +7,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.ShowResult
+import prevue.domain.model.ShowResult
 import prevue.infrastructure.controller.cli.FirstShow
 import prevue.infrastructure.controller.http.EntryLog
 import prevue.infrastructure.controller.http.Relay

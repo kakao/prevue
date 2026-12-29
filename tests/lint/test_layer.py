@@ -12,7 +12,7 @@ PATHS = [
     "src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/HttpGateway.kt",
 ]
 CONFIG = """style:
-  ForbiddenImport/application:
+  ForbiddenImport/core:
     includes: ['**/prevue/application/**']
   ForbiddenImport/technology:
     includes: ['**/prevue/infrastructure/controller/**',
@@ -75,7 +75,7 @@ class LayerSeeds(unittest.TestCase):
     def test_줄_끝_표시만_기대로_읽는다(self):
         expected = lint.seed_expectations()
         self.assertIn(("tests/lint/layer/prevue/infrastructure/controller/http/Seed.kt", 5, "ForbiddenImport/http"), expected)
-        self.assertIn(("tests/lint/layer/prevue/application/service/Seed.kt", 4, "ForbiddenImport/application"), expected)
+        self.assertIn(("tests/lint/layer/prevue/application/service/Seed.kt", 4, "ForbiddenImport/core"), expected)
         self.assertFalse(any(path.endswith("bindings/Seed.kt") for path, _, _ in expected))
         self.assertIn(("tests/lint/layer/prevue/infrastructure/controller/Seed.kt", 6, "ForbiddenImport/controller"), expected)
 

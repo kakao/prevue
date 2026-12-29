@@ -9,10 +9,10 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.SourceChange
+import prevue.domain.model.BuildChange
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.SourceChange
 import prevue.infrastructure.json.Json
 import prevue.server.fake.FakeResourceValues
 import prevue.server.fake.Fixture

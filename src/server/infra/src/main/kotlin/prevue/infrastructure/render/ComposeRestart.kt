@@ -5,7 +5,7 @@ import android.view.ViewGroup
 import com.android.tools.rendering.classloading.ModuleClassLoader
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal object ComposeRestart {
     fun withPlacedInsets(root: View): String? {

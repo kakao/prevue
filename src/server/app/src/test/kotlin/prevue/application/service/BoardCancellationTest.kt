@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.CardResult
+import prevue.domain.model.CardResult
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled

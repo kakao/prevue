@@ -1,10 +1,10 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.model.LazyItem
-import prevue.application.domain.model.LazyList
-import prevue.application.domain.model.ListItem
-import prevue.application.domain.model.ListState
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.LazyItem
+import prevue.domain.model.LazyList
+import prevue.domain.model.ListItem
+import prevue.domain.model.ListState
+import prevue.domain.model.ViewNode
 import prevue.infrastructure.render.LazyListReflection.Cell
 import prevue.infrastructure.render.LazyListReflection.Raw
 

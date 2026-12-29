@@ -2,8 +2,8 @@ package prevue.infrastructure.render
 
 import com.android.tools.preview.ParametrizedComposePreviewElementTemplate
 import com.android.tools.render.StandaloneRenderModelModule
-import prevue.application.domain.rule.ParamLabels
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.policy.ParamLabels
+import prevue.common.runCatchingCancellable
 
 internal object ProviderValues {
     fun labels(module: StandaloneRenderModelModule, provider: String?, n: Int): List<String?> =

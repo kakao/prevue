@@ -32,10 +32,10 @@ import java.nio.file.Path
 import java.util.EnumMap
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.domain.model.ResourceEntry
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
+import prevue.common.runCatchingCancellable
+import prevue.domain.model.ResourceEntry
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.ResourceLookup
 
 internal class ResourceOverlay private constructor(
     private val base: CacheableResourceRepository, private val layered: Layered, private val ids: ResourceIdManager,

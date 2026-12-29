@@ -96,7 +96,7 @@ class Comments(unittest.TestCase):
         self.assertEqual(len(reports), len(set(reports)))
 
     def test_헥사고날로_옮긴_파일은_옛_자리와_짝짓는다(self):
-        for old, new in (("entity/src/main/kotlin/prevue/entity/Bitmap.kt", "core/src/main/kotlin/prevue/application/domain/model/Bitmap.kt"),
+        for old, new in (("entity/src/main/kotlin/prevue/entity/Bitmap.kt", "core/src/main/kotlin/prevue/domain/model/Bitmap.kt"),
                          ("adapter/entry/src/main/kotlin/prevue/adapter/http/Server.kt", "api/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt"),
                          ("app/src/bridge/kotlin/prevue/compiler/B.kt", "app/src/bridge/kotlin/prevue/compiler/B.kt")):
             old, new = "plugin/daemon/" + old, "src/server/" + new

@@ -1,6 +1,6 @@
 package prevue.server
 
-import prevue.application.domain.model.Vacancy
+import prevue.domain.model.Vacancy
 import prevue.application.port.PreviewRepository
 import prevue.infrastructure.source.SourcePreviewRepository
 import kotlinx.coroutines.Job

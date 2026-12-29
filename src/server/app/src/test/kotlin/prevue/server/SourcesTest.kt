@@ -10,23 +10,33 @@ import org.junit.jupiter.api.io.TempDir
 class SourcesTest {
     @TempDir lateinit var tmp: File
 
-    @Test fun `층 모듈마다 패키지 하나를 그 모듈의 소스에서 끌어낸다`() {
+    @Test fun `층 모듈마다 패키지를 그 모듈의 소스에서 끌어낸다`() {
         Sources.LAYERS.forEach { layer ->
-            val pkg = Sources.packageOf(File("../$layer/src/main/kotlin"))
-            assertTrue(pkg in Sources.PACKAGES)
-            assertTrue(File("../$layer/src/main/kotlin/prevue/$pkg").isDirectory, "$layer → $pkg")
+            val root = File("../$layer/src/main/kotlin")
+            Sources.packagesOf(layer, root).forEach { pkg ->
+                assertTrue(pkg in Sources.PACKAGES)
+                assertTrue(File(root, "prevue/$pkg").isDirectory, "$layer → $pkg")
+            }
         }
     }
 
     @Test fun `폴더와 패키지 이름이 갈려도 패키지를 따른다`() {
         val root = module("adapter/infra", "prevue/infrastructure/render/A.kt", "prevue/old/.DS_Store")
-        assertEquals("infrastructure", Sources.packageOf(root))
+        assertEquals(setOf("infrastructure"), Sources.packagesOf("adapter/infra", root))
     }
 
-    @Test fun `패키지가 둘이거나 없거나 prevue 에 바로 둔 층 모듈은 멈춘다`() {
-        assertThrows<IllegalStateException> { Sources.packageOf(module("two", "prevue/a/A.kt", "prevue/b/B.kt")) }
-        assertThrows<IllegalStateException> { Sources.packageOf(module("none", "prevue/a/.DS_Store")) }
-        assertThrows<IllegalStateException> { Sources.packageOf(module("bare", "prevue/a/A.kt", "prevue/Foo.kt")) }
+    @Test fun `Core만 애플리케이션과 도메인과 공통 패키지를 함께 둔다`() {
+        val root = module("core", "prevue/application/service/A.kt", "prevue/domain/model/B.kt", "prevue/common/C.kt")
+        assertEquals(setOf("application", "domain", "common"), Sources.packagesOf("core", root))
+        assertThrows<IllegalStateException> { Sources.packagesOf("infra", root) }
+        module("core", "prevue/other/D.kt")
+        assertThrows<IllegalStateException> { Sources.packagesOf("core", root) }
+    }
+
+    @Test fun `다른 층에 패키지가 둘이거나 없거나 prevue 에 바로 둔 층 모듈은 멈춘다`() {
+        assertThrows<IllegalStateException> { Sources.packagesOf("infra", module("two", "prevue/a/A.kt", "prevue/b/B.kt")) }
+        assertThrows<IllegalStateException> { Sources.packagesOf("infra", module("none", "prevue/a/.DS_Store")) }
+        assertThrows<IllegalStateException> { Sources.packagesOf("infra", module("bare", "prevue/a/A.kt", "prevue/Foo.kt")) }
     }
 
     @Test fun `층은 패키지부터 조립은 그 아래 이름으로 단다`() {

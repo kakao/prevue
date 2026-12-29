@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.updateAndGet
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.model.WorkspaceState
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.WorkspaceState
 import prevue.application.port.WorkspaceStore
 
 public class InMemoryWorkspaceStore : WorkspaceStore {

@@ -8,17 +8,17 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
-import prevue.application.domain.model.ComposableDefinition
-import prevue.application.domain.model.ComposablePreview
-import prevue.application.domain.model.ComposablePreviews
-import prevue.application.domain.model.PreviewFile
-import prevue.application.domain.model.PreviewIndex
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.SourceFile
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.ComposableDefinition
+import prevue.domain.model.ComposablePreview
+import prevue.domain.model.ComposablePreviews
+import prevue.domain.model.PreviewFile
+import prevue.domain.model.PreviewIndex
+import prevue.domain.model.SourceId
+import prevue.domain.model.SourceFile
+import prevue.common.runCatchingCancellable
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.model.WorkspaceEvent
+import prevue.domain.model.WorkspaceEvent
 
 @SingleIn(AppScope::class)
 @Inject

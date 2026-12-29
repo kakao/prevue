@@ -1,18 +1,18 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.ComposableDefinition
-import prevue.application.domain.model.ComposableOrigin
-import prevue.application.domain.model.ComposablePreviews
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.Selection
-import prevue.application.domain.model.SelectionOrigin
-import prevue.application.domain.model.SourceIndex
-import prevue.application.domain.model.SourceFile
+import prevue.domain.model.CompileResult
+import prevue.domain.model.ComposableDefinition
+import prevue.domain.model.ComposableOrigin
+import prevue.domain.model.ComposablePreviews
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.Selection
+import prevue.domain.model.SelectionOrigin
+import prevue.domain.model.SourceIndex
+import prevue.domain.model.SourceFile
 import prevue.infrastructure.json.string
 import prevue.infrastructure.json.strings
-import prevue.application.domain.model.Pointed
+import prevue.domain.model.Pointed
 
 internal fun PreviewSpec.toJson(): Map<String, Any?> = mapOf(
     "fqn" to fqn, "previewId" to previewId, "params" to params, "file" to file?.location, "index" to index,

@@ -1,8 +1,8 @@
 package prevue.application.service
 
 import prevue.application.port.LiveLook
-import prevue.application.domain.model.Cover
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.Cover
+import prevue.domain.model.ViewNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -12,15 +12,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
-import prevue.application.domain.model.Bitmap
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.domain.model.Frame
+import prevue.domain.model.Bitmap
+import prevue.domain.model.PreviewSpec
+import prevue.common.runCatchingCancellable
+import prevue.domain.model.Frame
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PendingRender
-import prevue.application.domain.model.LiveFrame
-import prevue.application.domain.rule.Pacing
+import prevue.domain.model.LiveFrame
+import prevue.domain.policy.Pacing
 
 class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> Long, private val log: (String) -> Unit) {
     private var session: LiveSession? = null

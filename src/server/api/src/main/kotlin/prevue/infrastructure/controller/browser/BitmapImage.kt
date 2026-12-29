@@ -6,7 +6,7 @@ import java.awt.image.DataBuffer
 import java.awt.image.DataBufferInt
 import java.awt.image.DirectColorModel
 import java.awt.image.Raster
-import prevue.application.domain.model.Bitmap
+import prevue.domain.model.Bitmap
 
 private val MASKS = intArrayOf(0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000.toInt())
 

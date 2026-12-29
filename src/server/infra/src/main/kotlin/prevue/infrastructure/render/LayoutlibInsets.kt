@@ -8,8 +8,8 @@ import android.view.ViewRootImpl
 import android.view.WindowInsets
 import com.android.layoutlib.bridge.impl.Layout
 import kotlin.math.roundToInt
-import prevue.application.domain.model.AppInsets
-import prevue.application.domain.model.InsetEdges
+import prevue.domain.model.AppInsets
+import prevue.domain.model.InsetEdges
 
 internal object LayoutlibInsets {
     fun apply(root: ViewGroup, insets: AppInsets?, fitContent: Boolean = false) {

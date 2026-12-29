@@ -1,13 +1,13 @@
 package prevue.application.port
 
-import prevue.application.domain.model.Cover
-import prevue.application.domain.model.LiveTree
-import prevue.application.domain.model.Frame
-import prevue.application.domain.model.ListState
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.SemanticNode
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.Cover
+import prevue.domain.model.LiveTree
+import prevue.domain.model.Frame
+import prevue.domain.model.ListState
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.SemanticNode
+import prevue.domain.model.ViewNode
 
 fun interface LiveSessionFactory {
     suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean): LiveSession

@@ -1,17 +1,17 @@
 package prevue.application.service
 
-import prevue.application.domain.model.GalleryShot
-import prevue.application.lang.MonotonicClock
+import prevue.domain.model.GalleryShot
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.RenderArtifact
+import prevue.domain.model.SourceId
+import prevue.domain.model.RenderArtifact
 import kotlinx.coroutines.CancellationException
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.phrase
-import prevue.application.domain.rule.PreviewExpansion
+import prevue.domain.model.Phrase
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.phrase
+import prevue.domain.policy.PreviewExpansion
 import prevue.application.port.GalleryShots
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository

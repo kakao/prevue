@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleNode
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleNode
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.dump.DumpPaths
 

@@ -2,7 +2,7 @@ package prevue.infrastructure.render
 
 import java.awt.image.BufferedImage
 import java.awt.image.DataBufferInt
-import prevue.application.domain.model.Bitmap
+import prevue.domain.model.Bitmap
 
 internal fun BufferedImage.toBitmap(): Bitmap {
     val premultiplied = when (type) {

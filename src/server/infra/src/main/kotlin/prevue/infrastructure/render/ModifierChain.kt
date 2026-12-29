@@ -4,7 +4,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.Locale
 import kotlin.math.roundToInt
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal object ModifierChain {
     fun of(layout: Any?): List<Map<String, Any?>> {

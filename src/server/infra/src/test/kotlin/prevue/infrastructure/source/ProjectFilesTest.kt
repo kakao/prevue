@@ -1,7 +1,7 @@
 package prevue.infrastructure.source
 
 import prevue.server.fake.observedSource
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.ModuleGraph
 
 import java.io.File
 import java.io.IOException
@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 import prevue.server.fake.realDispatchers
 
 class ProjectFilesTest {

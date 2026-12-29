@@ -1,18 +1,18 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.domain.model.Keyed
-import prevue.application.domain.model.LastResult
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.Settled
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.StaleReason
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.EdgeToEdge
-import prevue.application.domain.model.BarInsets
-import prevue.application.domain.model.SystemUiState
-import prevue.application.domain.model.Status
-import prevue.application.domain.model.Work
+import prevue.domain.model.Keyed
+import prevue.domain.model.LastResult
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.Settled
+import prevue.domain.model.ShowResult
+import prevue.domain.model.StaleReason
+import prevue.domain.model.SystemUi
+import prevue.domain.model.EdgeToEdge
+import prevue.domain.model.BarInsets
+import prevue.domain.model.SystemUiState
+import prevue.domain.model.Status
+import prevue.domain.model.Work
 import prevue.infrastructure.json.string
 
 internal fun Status.toJson(): Map<String, Any?> = mapOf(

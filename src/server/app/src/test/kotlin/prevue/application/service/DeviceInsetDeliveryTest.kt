@@ -5,7 +5,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import prevue.application.domain.model.*
+import prevue.domain.model.*
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 

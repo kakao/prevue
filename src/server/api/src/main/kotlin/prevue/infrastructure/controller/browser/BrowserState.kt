@@ -1,10 +1,10 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.DeviceInsetState
-import prevue.application.domain.model.SystemUiState
-import prevue.application.domain.model.Selection
+import prevue.domain.model.Phrase
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.DeviceInsetState
+import prevue.domain.model.SystemUiState
+import prevue.domain.model.Selection
 
 internal data class BrowserState(
     val version: Long,

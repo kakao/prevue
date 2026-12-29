@@ -2,8 +2,8 @@ package prevue.infrastructure.controller.http
 
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets.UTF_8
-import prevue.application.domain.model.PhraseException
-import prevue.application.domain.model.TargetCandidates
+import prevue.domain.model.PhraseException
+import prevue.domain.model.TargetCandidates
 import prevue.infrastructure.json.Json
 
 public fun interface HttpEndpoint {

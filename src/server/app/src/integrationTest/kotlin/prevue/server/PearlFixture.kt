@@ -10,12 +10,12 @@ import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.compile.CompilerClasspath
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.ViewInfoJson
-import prevue.application.domain.model.LiveTree
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.rule.NodeTarget
+import prevue.domain.model.LiveTree
+import prevue.domain.model.ViewNode
+import prevue.domain.policy.NodeTarget
 import prevue.infrastructure.json.Json
 import prevue.server.fake.realDispatchers
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 object PearlFixture {
     private val HOME = System.getProperty("user.home")
@@ -137,4 +137,4 @@ object PearlFixture {
     fun visibleCards(tree: File): List<ViewNode> = tree(tree).let { t -> t.cards.filter { NodeTarget.shown(it, t.live) } }
 }
 
-internal fun prevue.application.domain.model.RenderArtifact.asFile(): File = File(absolutePath)
+internal fun prevue.domain.model.RenderArtifact.asFile(): File = File(absolutePath)

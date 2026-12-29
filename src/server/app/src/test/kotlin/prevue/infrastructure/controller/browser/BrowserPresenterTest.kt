@@ -2,7 +2,7 @@ package prevue.infrastructure.controller.browser
 
 import prevue.infrastructure.bindings.SystemClocks
 import app.cash.turbine.test
-import prevue.application.domain.model.Pointed
+import prevue.domain.model.Pointed
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -24,10 +24,10 @@ import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
 import prevue.server.fake.LaneSpy
 import prevue.server.fake.realDispatchers
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 import prevue.infrastructure.controller.http.Relay
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.ScreenSize
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.ScreenSize
 import prevue.server.fake.awaitState
 import prevue.server.fake.observedSource
 import prevue.server.fake.awaitUntil
@@ -149,7 +149,7 @@ class BrowserPresenterTest {
     @Test fun `라이브 프레임 크기가 바뀌면 정착 전에도 상태에 새 크기가 실린다`() {
         opened()
         input.enterFocus(0); runBlocking { presenter.drain() }
-        fx.renderer.frames.add(prevue.application.domain.model.Frame(true, false, prevue.application.domain.model.Bitmap(630, 520, IntArray(630 * 520)), 0, 0, 0))
+        fx.renderer.frames.add(prevue.domain.model.Frame(true, false, prevue.domain.model.Bitmap(630, 520, IntArray(630 * 520)), 0, 0, 0))
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         val updated = awaitState { it.focus?.liveWidth == 630 && it.focus?.liveHeight == 520 }
         assertEquals(630, updated.focus!!.liveWidth)

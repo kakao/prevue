@@ -5,11 +5,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.CardView
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.WaitResult
+import prevue.domain.model.CardView
+import prevue.domain.model.FailureKind
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.Verbatim
+import prevue.domain.model.WaitResult
 import prevue.infrastructure.controller.cli.command.Wait
 import prevue.infrastructure.json.Json
 import prevue.server.fake.asSourceFile

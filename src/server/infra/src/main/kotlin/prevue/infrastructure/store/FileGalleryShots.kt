@@ -3,7 +3,7 @@ package prevue.infrastructure.store
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
-import prevue.application.lang.Clock
+import prevue.common.Clock
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -16,12 +16,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import prevue.application.port.GalleryShots
-import prevue.application.domain.model.GalleryShot
-import prevue.application.domain.model.KeptGallery
-import prevue.application.lang.PrevueDispatchers
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.GalleryShot
+import prevue.domain.model.KeptGallery
+import prevue.common.PrevueDispatchers
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.SourceId
 import prevue.infrastructure.render.artifact
 import prevue.infrastructure.json.Json
 

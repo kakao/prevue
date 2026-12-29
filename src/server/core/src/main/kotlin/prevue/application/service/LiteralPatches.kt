@@ -1,14 +1,14 @@
 package prevue.application.service
 
-import prevue.application.domain.model.SourceId
-import prevue.application.lang.MonotonicClock
+import prevue.domain.model.SourceId
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.LiteralSite
+import prevue.domain.model.CompileResult
+import prevue.domain.model.LiteralSite
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.rule.LiteralPolicy
+import prevue.domain.policy.LiteralPolicy
 
 @SingleIn(AppScope::class)
 @Inject

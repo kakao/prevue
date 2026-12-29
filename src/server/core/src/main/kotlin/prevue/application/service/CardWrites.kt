@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.Board
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.CardWrite
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.Board
+import prevue.domain.model.CardResult
+import prevue.domain.model.CardWrite
+import prevue.domain.model.PreviewSpec
 
 @SingleIn(AppScope::class)
 @Inject

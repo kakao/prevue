@@ -12,9 +12,9 @@ import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
-import prevue.application.lang.PrevueDispatchers
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.PreviewSpec
+import prevue.common.PrevueDispatchers
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.PreviewSpec
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class BootingEngine(

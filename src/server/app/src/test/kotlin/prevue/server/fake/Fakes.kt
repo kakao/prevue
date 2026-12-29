@@ -1,12 +1,12 @@
 package prevue.server.fake
 
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.infrastructure.source.sourceRoot
 import prevue.infrastructure.source.resourceRoot
 import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
-import prevue.application.lang.MonotonicClock
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.MonotonicClock
+import prevue.common.PrevueDispatchers
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
@@ -14,7 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.WorkspaceEvent
+import prevue.domain.model.WorkspaceEvent
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -23,14 +23,14 @@ import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.dump.DumpPaths
 import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.infrastructure.source.ValueDirs
-import prevue.application.domain.model.Card
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.ModuleNode
+import prevue.domain.model.Card
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.ModuleNode
 import prevue.application.port.MemoryMeter
 import prevue.application.port.PreviewRepository
 import prevue.application.port.ResourceValues
-import prevue.application.lang.Clock
+import prevue.common.Clock
 import java.net.BindException
 import java.net.ServerSocket
 import prevue.infrastructure.bindings.EntryHooks

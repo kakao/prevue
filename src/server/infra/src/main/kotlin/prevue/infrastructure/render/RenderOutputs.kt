@@ -1,16 +1,16 @@
 package prevue.infrastructure.render
 
 import java.io.File
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
-import prevue.application.domain.model.ComposableOrigin
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.phrase
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.RenderOutput
+import prevue.domain.model.ComposableOrigin
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.Phrase
+import prevue.domain.model.Verbatim
+import prevue.domain.model.phrase
+import prevue.domain.model.FailureKind
+import prevue.domain.model.RenderOutput
 import prevue.application.port.PendingRender
 import prevue.application.port.RenderFiles
 import prevue.infrastructure.dump.ClasspathSpec

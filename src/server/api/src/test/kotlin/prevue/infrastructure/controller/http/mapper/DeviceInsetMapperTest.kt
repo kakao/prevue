@@ -2,8 +2,8 @@ package prevue.infrastructure.controller.http.mapper
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.DeviceOrientation
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.DeviceOrientation
 import prevue.infrastructure.json.Json
 
 class DeviceInsetMapperTest {

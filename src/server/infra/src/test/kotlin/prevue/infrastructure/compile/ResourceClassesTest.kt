@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
-import prevue.application.domain.model.ResourceKey
+import prevue.domain.model.ResourceKey
 
 class ResourceClassesTest {
     @TempDir lateinit var dir: File

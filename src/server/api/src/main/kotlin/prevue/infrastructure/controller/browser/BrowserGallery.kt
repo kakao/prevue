@@ -1,9 +1,9 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.domain.model.GalleryShot
+import prevue.domain.model.GalleryShot
 import dev.zacsweers.metro.Inject
 import java.io.File
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.SourceId
 import prevue.application.service.GalleryCards
 
 @Inject

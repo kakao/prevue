@@ -2,9 +2,9 @@ package prevue.infrastructure.controller.browser
 
 import dev.zacsweers.metro.Inject
 import java.io.File
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.SourceIndex
-import prevue.application.domain.model.phrase
+import prevue.domain.model.SourceId
+import prevue.domain.model.SourceIndex
+import prevue.domain.model.phrase
 import prevue.application.service.Status
 import prevue.application.service.Tabs
 import prevue.infrastructure.controller.browser.BrowserPresenter.OpenResult

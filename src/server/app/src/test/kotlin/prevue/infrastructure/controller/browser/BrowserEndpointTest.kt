@@ -3,7 +3,7 @@ package prevue.infrastructure.controller.browser
 import prevue.server.fake.testFile
 import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
-import prevue.application.domain.model.Verbatim
+import prevue.domain.model.Verbatim
 import com.sun.net.httpserver.Headers
 import com.sun.net.httpserver.HttpContext
 import com.sun.net.httpserver.HttpExchange

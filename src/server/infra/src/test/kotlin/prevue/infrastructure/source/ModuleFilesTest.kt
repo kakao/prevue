@@ -1,7 +1,7 @@
 package prevue.infrastructure.source
 
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleNode
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleNode
 
 import java.io.File
 import java.nio.file.Files

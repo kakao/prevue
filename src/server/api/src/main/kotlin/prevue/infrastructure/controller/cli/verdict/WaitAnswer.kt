@@ -1,10 +1,10 @@
 package prevue.infrastructure.controller.cli.verdict
 
-import prevue.application.domain.model.CardView
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.model.missesSave
+import prevue.domain.model.CardView
+import prevue.domain.model.FailureKind
+import prevue.domain.model.ShowResult
+import prevue.domain.model.WaitResult
+import prevue.domain.model.missesSave
 import prevue.infrastructure.controller.http.mapper.staleJson
 import prevue.infrastructure.controller.http.mapper.toJson
 

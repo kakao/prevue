@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -13,18 +13,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
-import prevue.application.domain.model.Board
-import prevue.application.domain.model.BoardFill
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.FocusResult
-import prevue.application.domain.model.EdgeToEdge
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.SkipReason
-import prevue.application.domain.model.phrase
-import prevue.application.domain.rule.CardPolicy
-import prevue.application.domain.rule.CardPolicy.Decision
+import prevue.domain.model.Board
+import prevue.domain.model.BoardFill
+import prevue.domain.model.CardResult
+import prevue.domain.model.FocusResult
+import prevue.domain.model.EdgeToEdge
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemUi
+import prevue.domain.model.ShowResult
+import prevue.domain.model.SkipReason
+import prevue.domain.model.phrase
+import prevue.domain.policy.CardPolicy
+import prevue.domain.policy.CardPolicy.Decision
 
 @SingleIn(AppScope::class)
 @Inject

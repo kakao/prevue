@@ -1,7 +1,7 @@
 package prevue.server
 
-import prevue.application.domain.model.WatchRoot
-import prevue.application.lang.PrevueDispatchers
+import prevue.domain.model.WatchRoot
+import prevue.common.PrevueDispatchers
 import prevue.infrastructure.bindings.Watches
 import prevue.watcher.FileWatcher
 import prevue.watcher.BuildTargets
@@ -18,11 +18,11 @@ import prevue.infrastructure.bindings.TargetRepo
 import prevue.infrastructure.bindings.InfraLog
 import prevue.infrastructure.bindings.TargetCheckout
 import prevue.infrastructure.bindings.WatchRoots
-import prevue.application.lang.Clock
+import prevue.common.Clock
 import prevue.application.port.EngineLog
-import prevue.application.lang.MonotonicClock
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleInfo
+import prevue.common.MonotonicClock
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 
 @ContributesTo(AppScope::class)

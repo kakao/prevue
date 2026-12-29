@@ -2,8 +2,8 @@ package prevue.server
 
 import java.io.File
 import java.lang.management.ManagementFactory
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.lang.Clock
+import prevue.common.runCatchingCancellable
+import prevue.common.Clock
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"

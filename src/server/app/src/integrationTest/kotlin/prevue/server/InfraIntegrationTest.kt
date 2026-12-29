@@ -32,7 +32,7 @@ import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.InfraConfig
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
-import prevue.application.domain.model.ReloadResult
+import prevue.domain.model.ReloadResult
 import prevue.infrastructure.json.Json
 import prevue.server.fake.realDispatchers
 

@@ -8,7 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 import prevue.server.fake.realDispatchers
 import prevue.infrastructure.render.RenderEngine
 

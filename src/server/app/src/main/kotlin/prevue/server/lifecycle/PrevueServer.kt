@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.Closer
-import prevue.application.lang.PrevueDispatchers
-import prevue.application.lang.MonotonicClock
+import prevue.common.PrevueDispatchers
+import prevue.common.MonotonicClock
 
 class PrevueServer(
     private val idleTimeoutMs: Long = 0,

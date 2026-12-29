@@ -1,13 +1,13 @@
 package prevue.infrastructure.process
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 import prevue.application.port.MemoryMeter
 
 @ContributesBinding(AppScope::class)

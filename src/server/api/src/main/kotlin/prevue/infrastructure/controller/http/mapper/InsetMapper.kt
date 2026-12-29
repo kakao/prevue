@@ -1,9 +1,9 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.domain.model.DeviceInsetProfile
-import prevue.application.domain.model.InsetEdges
-import prevue.application.domain.model.DeviceInsetState
-import prevue.application.domain.model.AppInsets
+import prevue.domain.model.DeviceInsetProfile
+import prevue.domain.model.InsetEdges
+import prevue.domain.model.DeviceInsetState
+import prevue.domain.model.AppInsets
 
 internal fun DeviceInsetProfile.toJson(): Map<String, Any?> = mapOf(
     "safeArea" to safeArea?.toJson(),

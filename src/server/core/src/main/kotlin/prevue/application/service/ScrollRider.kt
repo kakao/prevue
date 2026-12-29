@@ -1,8 +1,8 @@
 package prevue.application.service
 
-import prevue.application.domain.rule.ScrollPassed
-import prevue.application.domain.rule.ScrollUntil
-import prevue.application.domain.rule.Scrolling
+import prevue.domain.policy.ScrollPassed
+import prevue.domain.policy.ScrollUntil
+import prevue.domain.policy.Scrolling
 import prevue.application.port.LiveSession
 
 internal class ScrollRider(private val passage: ScrollPassed, private val seek: Scrolling.Seek?) : LiveLoop.Rider {

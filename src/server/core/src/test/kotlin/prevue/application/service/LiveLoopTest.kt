@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.Bitmap
+import prevue.domain.model.Bitmap
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,12 +17,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 import prevue.server.fake.FakePreviewRenderer
 import prevue.application.port.LiveSession
-import prevue.application.domain.model.Frame
+import prevue.domain.model.Frame
 import prevue.server.fake.dispatchersOn
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import prevue.application.port.EngineLog
 
 @OptIn(ExperimentalCoroutinesApi::class)
