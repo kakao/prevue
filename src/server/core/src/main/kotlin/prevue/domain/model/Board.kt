@@ -34,7 +34,11 @@ data class Board(
 
     fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { index -> lost.any { it === cards[index].result } })
 
-    fun view(): BoardView = BoardView(file, focus, gen, cards.mapIndexed { i, card -> card.view(i, gen) }, cards.map { it.spec })
+    val hasAllResults: Boolean get() = cards.all { it.hasResultFor(gen) }
+
+    internal fun cardViews(): List<CardView> = cards.mapIndexed { index, card -> card.view(index, gen) }
+
+    fun view(): BoardView = BoardView(file, focus, gen, cardViews(), cards.map { it.spec })
 
     private fun withCard(index: Int, edit: (Card) -> Card): Board = copy(cards = cards.toMutableList().also { it[index] = edit(it[index]) })
 
@@ -55,13 +59,13 @@ data class Card(
     val writing: CardWrite? = null,
     val changed: Boolean = true,
 ) {
-    fun fresh(boardGen: Int): Boolean = gen == boardGen && result != null
+    fun hasResultFor(boardGen: Int): Boolean = gen == boardGen && result != null
 
-    fun hasImage(boardGen: Int): Boolean = fresh(boardGen) && (result as? CardResult.Drawn)?.shot?.out?.ok == true
+    fun hasImage(boardGen: Int): Boolean = hasResultFor(boardGen) && result?.renderSucceeded == true
 
     fun writing(boardGen: Int): CardWrite? = writing?.takeIf { it.gen == boardGen }
 
-    fun undrawn(boardGen: Int): Boolean = !fresh(boardGen) && writing(boardGen) == null
+    fun undrawn(boardGen: Int): Boolean = !hasResultFor(boardGen) && writing(boardGen) == null
 
     fun begin(write: CardWrite): Card = copy(writing = write)
 
@@ -90,7 +94,7 @@ data class Card(
             index = index, previewId = spec.previewId, fqn = spec.fqn, name = spec.functionName,
             params = spec.params, gen = gen, stale = gen != boardGen, rendered = latest != null,
             paramIndex = spec.paramIndex, paramCount = spec.paramCount, paramLabel = spec.paramLabel,
-            ok = out?.ok ?: failed?.let { false }, failure = out?.failure ?: failed?.let { FailureKind.EXCEPTION },
+            ok = latest?.renderSucceeded, failure = out?.failure ?: failed?.let { FailureKind.EXCEPTION },
             message = out?.message ?: failed?.message,
             width = out?.width, height = out?.height, artifactRevision = shot?.artifactRevision,
             image = out?.image, tree = out?.tree, taskMs = out?.taskMs, renderMs = out?.renderMs, phases = out?.phases,

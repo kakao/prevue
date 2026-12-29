@@ -35,7 +35,7 @@ class AsideWaitTest {
 
     private fun TestGraph.waited(timeoutMs: Long) = waiting(timeoutMs).get(10, TimeUnit.SECONDS) as WaitResult.BoardDone
 
-    private fun TestGraph.stale() = workspace.now.board!!.let { board -> board.cards.indices.filterNot { board.cards[it].fresh(board.gen) } }
+    private fun TestGraph.stale() = workspace.now.board!!.let { board -> board.cards.indices.filterNot { board.cards[it].hasResultFor(board.gen) } }
 
     @Test fun `조작 중 저장하면 옆 카드가 다 그려진 뒤에 한 번에 답한다`() {
         val uc = interactive(quietMs = 0)

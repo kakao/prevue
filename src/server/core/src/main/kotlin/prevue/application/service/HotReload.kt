@@ -6,7 +6,6 @@ import dev.zacsweers.metro.SingleIn
 import prevue.domain.model.SourceId
 import prevue.domain.model.ResourceFile
 import prevue.domain.model.WatchedId
-import prevue.domain.model.CardResult
 import prevue.domain.model.Phrase
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.ReloadResult
@@ -228,7 +227,7 @@ class HotReload(
         return prev?.let { next.copy(files = (it.files + next.files).distinct(), since = it.since) } ?: next
     }
 
-    private fun failing(): Boolean = ws.now.let { s -> s.lastResult?.ok == false || s.board?.cards.orEmpty().any { c ->
-        when (val r = c.result) { is CardResult.Drawn -> !r.shot.ok; is CardResult.WriteFailed -> true; else -> false }
-    } }
+    private fun failing(): Boolean = ws.now.let { s ->
+        s.lastResult?.ok == false || s.board?.cards.orEmpty().any { it.result?.renderSucceeded == false }
+    }
 }

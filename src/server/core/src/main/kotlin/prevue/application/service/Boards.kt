@@ -65,7 +65,7 @@ class Boards(
         while (i < board.cards.size) {
             val now = sameRound(board)?.takeUnless { ws.now.interactive } ?: return null
             val index = i++
-            if (now.cards[index].fresh(board.gen)) continue
+            if (now.cards[index].hasResultFor(board.gen)) continue
             val tc = monotonic.nowNs()
             val result = try { drawCard(index, false, by, await = false) } catch (e: CancellationException) { throw e }
                     catch (e: Throwable) { System.err.println("[prevue] 보드 카드 $index 그리기 실패: $e"); null }
@@ -102,7 +102,7 @@ class Boards(
         val gen = board.gen
         val running = board.cards[index].writing(gen)?.let(writes::running)
         val card = if (running == null) boardWith(index).cards[index] else board.cards[index]
-        return when (val decision = CardPolicy.decide(card.fresh(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)) {
+        return when (val decision = CardPolicy.decide(card.hasResultFor(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)) {
             Decision.Fresh -> CompletableDeferred(when (val result = card.result!!) {
                 is CardResult.Drawn -> result.copy(index = index, cached = true)
                 is CardResult.WriteFailed -> result.copy(index = index, cached = true)

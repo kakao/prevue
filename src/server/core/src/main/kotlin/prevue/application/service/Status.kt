@@ -157,7 +157,7 @@ class Status @Inject internal constructor(
     }
 
     private fun answered(s: WorkspaceState) = !s.buildPending && s.board.let { b ->
-        b == null || AwaitPolicy.boardAnswered(b.cards.all { it.fresh(b.gen) }, s.asidesEnded())
+        b == null || AwaitPolicy.boardAnswered(b.hasAllResults, s.asidesEnded())
     }
 
     private fun fillsAside(state: WorkspaceState, want: Set<SourceId>) =
@@ -203,8 +203,6 @@ class Status @Inject internal constructor(
 
     private fun drawn(s: WorkspaceState, waited: Long): WaitResult {
         val b = s.board ?: return WaitResult.Single(s.lastResult, waited)
-        val gen = b.gen
-        return WaitResult.BoardDone(b.file, gen, b.cards.all { it.fresh(gen) }, waited, s.stale, b.cards.mapIndexed { i, c -> c.view(i, gen) },
-            interactiveCard = b.focus.takeIf { s.interactive }, asidesEnded = s.asidesEnded())
+        return WaitResult.BoardDone(b, waited, s.stale, s.interactive, s.asidesEnded())
     }
 }

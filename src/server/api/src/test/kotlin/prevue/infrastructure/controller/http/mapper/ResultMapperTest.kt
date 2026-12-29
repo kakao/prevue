@@ -3,6 +3,15 @@ package prevue.infrastructure.controller.http.mapper
 import prevue.server.fake.asSourceFile
 import java.io.File
 import java.time.Instant
+import prevue.domain.model.LastResult
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.Settled
+import prevue.domain.model.Shot
+import prevue.domain.model.ShowResult
+import prevue.domain.model.TabMove
 import prevue.domain.model.Coverer
 import prevue.domain.model.SourceId
 import prevue.domain.model.CompileResult
@@ -22,6 +31,37 @@ import prevue.domain.policy.NodeTarget
 
 class ResultMapperTest {
     private val node = ViewNode("Row", "Cards.kt", 3, 0, 0, 10, 10)
+
+    @Test fun `같은 그림에서도 탭 이동과 정착 통계와 컴파일 오류는 해당 결과에만 남는다`() {
+        val preview = PreviewSpec("com.x.A", "A", emptyMap(), null, 0)
+        val out = RenderOutput(
+            true, preview, RenderArtifact("/out/A.png", "A.png"), RenderArtifact("/out/A.json", "A.json"),
+            10, 20, 1, 2, "SUCCESS", null, null, false,
+        )
+        val shot = Shot(out, null, 3, "viewer", 7)
+        val stats = mapOf("frames" to 42)
+        val shown: LastResult = ShowResult(shot, emptyMap(), tab = TabMove.SWITCHED, closedTab = "old", frames = 3)
+        val settled: LastResult = Settled(shot, emptyMap(), stats)
+        val show = shown.toJson()
+        val settle = settled.toJson()
+        for (result in listOf(show, settle)) {
+            assertEquals("/A.png?t=7", result["imageUrl"])
+            assertEquals("/A.json?t=7", result["treeUrl"])
+            assertEquals(true, result["ok"])
+        }
+        assertEquals("switched", show["tab"])
+        assertEquals("old", show["closedTab"])
+        assertEquals(3, show["frames"])
+        assertEquals(stats, settle["frames"])
+        assertEquals(emptySet<String>(), settle.keys.intersect(setOf("tab", "closedTab", "compile")))
+
+        val compile = CompileResult(false, "ERROR", "unresolved", 1, emptyList())
+        val failed: LastResult = ReloadResult.CompileFailed(preview, compile, emptyMap(), 1, "save", null)
+        val error = failed.toJson()
+        assertEquals("COMPILE", error["failure"])
+        assertEquals("unresolved", error["message"])
+        assertEquals(emptySet<String>(), error.keys.intersect(setOf("imageUrl", "treeUrl", "tab", "frames")))
+    }
 
     @Test fun `원인별로 확정된 소스만 복구 호출에 넣는다`() {
         val now = Instant.EPOCH
