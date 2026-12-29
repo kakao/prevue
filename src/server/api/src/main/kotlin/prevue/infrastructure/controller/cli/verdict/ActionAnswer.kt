@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.cli.verdict
 
+import prevue.domain.model.ActionAssessment
 import prevue.domain.model.ActionOutcome
 import prevue.domain.model.InputDelivery
 import prevue.application.service.LivePreview
@@ -22,21 +23,7 @@ internal fun ActionResult.assessedReply(): Reply {
         is TypeResult.InputFailed -> toJson() + ("error" to why)
         is TypeResult -> toJson()
     }
-    val body = details + mapOf(
-        "ok" to assessment.ok,
-        "inputSent" to when (assessment.delivery) {
-            InputDelivery.SENT -> true
-            InputDelivery.NOT_SENT -> false
-            InputDelivery.UNKNOWN, InputDelivery.NOT_REQUIRED -> null
-        },
-        "actionSucceeded" to when (assessment.action) {
-            ActionOutcome.SUCCEEDED -> true
-            ActionOutcome.FAILED -> false
-            ActionOutcome.UNKNOWN -> null
-        },
-        "rendered" to assessment.render.overall.rendered.toBooleanOrNull(),
-        "fresh" to assessment.render.overall.fresh.toBooleanOrNull(),
-    )
+    val body = details + assessment.fields()
     val miss = when (this) {
         is TouchResult.Missed -> miss
         is ScrollResult.Missed -> miss
@@ -50,6 +37,22 @@ internal fun ActionResult.assessedReply(): Reply {
     }
     return Reply(status, body)
 }
+
+private fun ActionAssessment.fields() = mapOf(
+    "ok" to ok,
+    "inputSent" to when (delivery) {
+        InputDelivery.SENT -> true
+        InputDelivery.NOT_SENT -> false
+        InputDelivery.UNKNOWN, InputDelivery.NOT_REQUIRED -> null
+    },
+    "actionSucceeded" to when (action) {
+        ActionOutcome.SUCCEEDED -> true
+        ActionOutcome.FAILED -> false
+        ActionOutcome.UNKNOWN -> null
+    },
+    "rendered" to render.overall.rendered.toBooleanOrNull(),
+    "fresh" to render.overall.fresh.toBooleanOrNull(),
+)
 
 private fun RenderFact.toBooleanOrNull(): Boolean? = when (this) {
     RenderFact.YES -> true

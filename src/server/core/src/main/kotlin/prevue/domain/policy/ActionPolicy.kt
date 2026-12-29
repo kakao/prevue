@@ -26,16 +26,18 @@ object ActionPolicy {
         is TouchResult.Missed, is TypeResult.NoField -> assess(NOT_SENT, FAILED)
         is TypeResult.InputFailed -> assess(result.delivery, FAILED)
         is TouchResult.Settled -> afterInput(result.inputSent, result.result)
-        is TypeResult.Settled -> when (result.commit) {
-            null -> assess(NOT_SENT, FAILED)
-            TextEntry.Commit.DECLINED -> assess(NOT_SENT, FAILED, result.result)
-            TextEntry.Commit.ACCEPTED -> assess(SENT, SUCCEEDED, result.result)
-        }
+        is TypeResult.Settled -> typed(result)
         is ScrollResult.Missed -> assess((result.miss as? Miss.Broken)?.delivery ?: NOT_SENT, FAILED)
         is ScrollResult.Settled -> when (val target = result.target) {
             null -> afterInput(result.inputSent, result.result)
             else -> assess(if (result.inputSent) SENT else NOT_SENT, target, result.result)
         }
+    }
+
+    private fun typed(result: TypeResult.Settled) = when (result.commit) {
+        null -> assess(NOT_SENT, FAILED)
+        TextEntry.Commit.DECLINED -> assess(NOT_SENT, FAILED, result.result)
+        TextEntry.Commit.ACCEPTED -> assess(SENT, SUCCEEDED, result.result)
     }
 
     private fun afterInput(sent: Boolean, image: ShowResult) =
