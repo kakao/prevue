@@ -4,7 +4,7 @@ import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkChunkNames, servedDuringPreparation } from './chunk-names.mjs';
+import { checkChunkNames, moduleStyles, servedDuringPreparation } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
@@ -42,6 +42,7 @@ try {
         entry: { viewer: join(source, 'src/main.tsx'), 'preparation-start': join(source, 'src/preparation/entry-start.ts'), 'preparation-scene': join(source, 'src/preparation/entry-scene.ts') },
         formats: ['es'],
         fileName: (_, name) => `js/${name}.js`,
+        cssFileName: moduleStyles,
       },
       rolldownOptions: {
         external: separate,
@@ -56,6 +57,7 @@ try {
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   });
   const mainChunks = new Set(await files(temporary));
+  if (!mainChunks.has(`${moduleStyles}.css`)) throw Error('뷰어 CSS Modules 출력이 없다');
   for (const name of runtime) if (mainChunks.has(`js/${name}.js`)) throw Error(`번들 청크와 런타임 모듈의 이름이 겹친다: js/${name}.js`);
   for (const name of runtime) await build({
     configFile: false,

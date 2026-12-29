@@ -98,6 +98,7 @@ try {
   await check(`[...document.querySelectorAll('#resizeScene input,#panel button,#zoomCtl button')].every(b=>b.disabled) && !document.querySelector('#back').disabled`, "준비 중 조작 도구만 비활성화하고 출구 유지");
   await click("#stage"); await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').click()`); await key("+");
   await check(`__requests.length===0`, "준비 중 터치와 크기 변경 전송 차단");
+  await check(`document.querySelector('#workspaceLoading [data-spinner]')?.getAnimations().length===1`, "첫 프레임을 기다리는 동안 스피너 회전");
   const loadingShot = await send("Page.captureScreenshot", { format: "png" });
   await writeFile(join(tmpdir(), "prevue-workspace-loading.png"), Buffer.from(loadingShot.data, "base64"));
   await resume(); await ready(); await pause(400);
@@ -191,11 +192,11 @@ try {
   await click(".card .go"); await pending();
   hold = false;
   await Promise.all(held.splice(0).map(requestId => send("Fetch.failRequest", { requestId, errorReason: "Failed" })));
-  await until(`document.querySelector('#workspaceLoading').classList.contains('failed')`);
   // 기본 언어는 영어이고 ?lang= 으로 바뀐다(D-110) — 문장을 박지 않고 페이지의 phrase 로 읽는다.
   const failed = await evaluate(`import('/js/strings.js').then(m=>m.phrase('workspace.loading.failed'))`);
   assert(failed && failed !== "workspace.loading.failed", `${await evaluate("document.documentElement.lang")} 사전에 workspace.loading.failed 가 없다`);
-  await check(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failed)}) && !document.querySelector('#back').disabled`, "첫 프레임 실패를 표시하고 복귀 가능");
+  await until(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failed)})`);
+  await check(`!document.querySelector('#workspaceLoading [data-spinner]') && !document.querySelector('#back').disabled`, "첫 프레임 실패 시 스피너가 사라지고 복귀 가능");
   await exit();
   // 헤더가 아직 들어오지 않은 동안(모프 70% 전)에도 esc · 브라우저 뒤로 가기는 바로 나간다.
   // 창이 짧아 CDP 왕복으로 겨누지 않고 페이지 안에서 기다렸다 바로 누르며, 누른 순간 헤더가 숨어 있었는지 적는다.

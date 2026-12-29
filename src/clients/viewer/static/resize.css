@@ -16,16 +16,9 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene input:disabled { cursor: default; }
 .workspace-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-8);
   padding: var(--space-8); color: var(--on-surface-variant); font: var(--type-body-small); pointer-events: none; }
-.workspace-spinner { flex: 0 0 auto; display: block; width: 14px; height: 14px; animation: workspace-wait var(--duration-long3) linear infinite; }
-.workspace-spinner circle { fill: none; stroke-width: 2px; stroke-linecap: round; transform-origin: center; }
-.workspace-spinner .track { stroke: var(--skeleton); }
-.workspace-spinner .arc { stroke: var(--on-surface-variant); stroke-dasharray: 11.781 19.635; transform: rotate(-90deg); }
-.workspace-loading.failed .workspace-spinner { display: none; }
 .resize-scene.preparing.measuring #stage { background: transparent; box-shadow: none; }
 .resize-scene.measuring .ruler { visibility: hidden; }
 .resize-scene.measuring .workspace-loading { position: fixed; inset: 0; }
-@keyframes workspace-wait { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .workspace-spinner { animation: none; } }
 .resize-scene .stage { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 0;
          box-shadow: 0 0 0 calc(2px / var(--z, 1) / var(--spin-s, 1)) var(--live); }
 .resize-scene .ly { position: absolute; left: 0; top: 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
