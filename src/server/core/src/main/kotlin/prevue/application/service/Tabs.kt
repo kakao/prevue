@@ -91,6 +91,9 @@ class Tabs @Inject internal constructor(
         if (ws.now.current == null) null else live.catchUp(ed, by)
     }
 
+    suspend fun catchUpIfFree(by: String): Boolean =
+        !engine.busy && ws.exclusiveIfFree { ed -> if (ws.now.current != null) live.catchUp(ed, by) }
+
     internal fun find(key: String): Tab? = ws.now.tabs.firstOrNull { it.key == key }
 
     internal suspend fun activateOrVacant(ed: WorkspaceEditor, source: SourceId, by: String, since: Long? = null): ShowResult? =

@@ -6,6 +6,11 @@ import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -65,6 +70,37 @@ class CliEndpointTest {
         assertTrue("version" in body)
         assertEquals(200, request("POST", "/board", emptyMap()).first)
     }
+
+    @Test fun `작업 줄이 바쁘면 status 는 기다리지 않고 busy 를 싣고 비면 싣지 않는다`() {
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holding = fx.scope.launch { uc.workspace.exclusive { held.complete(Unit); release.await() } }
+        try {
+            runBlocking { held.await() }
+            assertEquals(true, status()["busy"])
+        } finally { release.complete(Unit); runBlocking { holding.join() } }
+        assertFalse("busy" in status())
+    }
+
+    @Test fun `갤러리 카드가 엔진 줄을 쓰는 동안에도 status 는 기다리지 않고 busy 를 싣는다`() {
+        val gate = CountDownLatch(1)
+        val other = File(fx.srcRoot, "demo/Gallery.kt").apply { writeText(fx.file.readText()) }
+        fx.renderer.asideEntered.drainPermits()
+        fx.renderer.asideGate = gate
+        val drawing = CompletableFuture.supplyAsync { request("GET", "/gallery/card?file=" + URLEncoder.encode(other.path, UTF_8), null) }
+        try {
+            assertTrue(fx.renderer.asideEntered.tryAcquire(5, TimeUnit.SECONDS))
+            assertEquals(true, status()["busy"])
+        } finally {
+            fx.renderer.asideGate = null
+            gate.countDown()
+            drawing.get(5, TimeUnit.SECONDS)
+            other.delete()
+        }
+        assertFalse("busy" in status())
+    }
+
+    private fun status(): Map<*, *> = CompletableFuture.supplyAsync { request("GET", "/status", null).second as Map<*, *> }.get(3, TimeUnit.SECONDS)
 
     @Test fun `selection 은 POST 면 가리킨 곳을 적고 그 밖의 메서드면 읽는다`() {
         val posted = request("POST", "/selection", mapOf("file" to fx.file.path, "line" to 4, "node" to "Text"))

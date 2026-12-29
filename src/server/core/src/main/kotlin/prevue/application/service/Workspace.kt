@@ -81,11 +81,19 @@ class Workspace(
     private val turn = Mutex()
     private val savesWaiting = MutableStateFlow(0)
 
-    suspend fun <T> exclusive(block: suspend (WorkspaceEditor) -> T): T = turn.withLock {
+    suspend fun <T> exclusive(block: suspend (WorkspaceEditor) -> T): T = turn.withLock { edited(block) }
+
+    suspend fun exclusiveIfFree(block: suspend (WorkspaceEditor) -> Unit): Boolean {
+        if (!turn.tryLock()) return false
+        try { edited(block) } finally { turn.unlock() }
+        return true
+    }
+
+    private suspend fun <T> edited(block: suspend (WorkspaceEditor) -> T): T {
         yield()
         var open = true
         val ed = WorkspaceEditor(clock) { f -> check(open) { "줄 밖에서 쓴다" }; store.edit(f) }
-        try { block(ed) } finally {
+        try { return block(ed) } finally {
             open = false
             if (store.state.value.work != null) store.edit { it.copy(work = null) }
         }

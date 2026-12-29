@@ -53,6 +53,11 @@ class ContractTest {
 
     @AfterAll fun down() { runBlocking { server.stop() }; fx.close() }
 
+    private fun settledStatus(): Pair<Int, Any?> {
+        runBlocking { ws.exclusive { } }
+        return get("/status")
+    }
+
     @Test fun `HTTP 계약`() {
         val f = fx.file.path
         val misses = ArrayList<String>()
@@ -62,7 +67,7 @@ class ContractTest {
         check("show.file", post("/show", mapOf("target" to f, "by" to "cli")))
         check("identity", get("/identity"))
         ws.awaitBoardFilled()
-        check("status", get("/status"))
+        check("status", settledStatus())
         check("board", get("/board"))
         check("previews", post("/previews", mapOf("file" to f)))
         check("project-files", awaitIndex())
@@ -100,7 +105,7 @@ class ContractTest {
         fx.renderer.typeError = null
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
-        check("status.settled", get("/status"))
+        check("status.settled", settledStatus())
         check("board.settled", get("/board"))
         check("selection.none", get("/selection"))
         check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10), "origin" to "compose")))
@@ -122,18 +127,18 @@ class ContractTest {
         runBlocking { viewer.drain() }
         awaitDevice("s26")
         check("viewer.state.device-android", get("/viewer/state"))
-        check("status.device-android", get("/status"))
+        check("status.device-android", settledStatus())
         post("/viewer/resize", mapOf("device" to "duo", "folded" to true))
         runBlocking { viewer.drain() }
         awaitDevice("duo")
         check("viewer.state.device-ios", get("/viewer/state"))
-        check("status.device-ios", get("/status"))
+        check("status.device-ios", settledStatus())
         post("/viewer/resize", mapOf("size" to "original"))
         runBlocking { viewer.drain() }
         post("/viewer/systemUi", mapOf("systemUi" to "on"))
         runBlocking { viewer.drain() }
         check("viewer.state.system-ui-common", get("/viewer/state"))
-        check("status.system-ui-common", get("/status"))
+        check("status.system-ui-common", settledStatus())
         check("viewer.touch", post("/viewer/touch", mapOf("type" to "tap", "x" to 5, "y" to 5)))
         check("viewer.exit", post("/viewer/exit", emptyMap()))
         runBlocking { viewer.drain() }
@@ -183,7 +188,7 @@ class ContractTest {
         misses += checkState("busy") { it["busy"] == true && ((it["boardNote"] as? Map<*, *>)?.get("a") as? Map<*, *>)?.get("drawn") == 1L }
         fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()
-        check("status.tabs", get("/status"))
+        check("status.tabs", settledStatus())
         check("viewer.tab", post("/viewer/tab", mapOf("key" to fx.file.canonicalPath)))
         runBlocking { viewer.drain() }
         check("viewer.state.tabs", get("/viewer/state"))

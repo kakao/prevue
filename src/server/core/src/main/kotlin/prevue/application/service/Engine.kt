@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -41,6 +42,7 @@ class Engine(
     private val log: EngineLog,
 ) {
     private val inbox = Channel<Command<*>>(Channel.UNLIMITED) { it.reply.cancel() }
+    private val running = MutableStateFlow(false)
     private val loop = LiveLoop(sessions, clock::nowMs, log::invoke)
 
     init {
@@ -50,7 +52,8 @@ class Engine(
                 while (isActive) {
                     val c = next() ?: continue
                     if (!isActive) { c.reply.cancel(); break }
-                    c.run()
+                    running.value = true
+                    try { c.run() } finally { running.value = false }
                 }
             } finally {
                 inbox.cancel()
@@ -106,6 +109,7 @@ class Engine(
         }
     }
 
+    val busy: Boolean get() = running.value
     val screen: StateFlow<LiveFrame?> get() = loop.screen
     val shots: SharedFlow<SettledShot> get() = loop.shots
     val watching: StateFlow<Boolean> get() = loop.watching
