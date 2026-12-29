@@ -22,8 +22,7 @@ class BuildOutputRetentionTest {
             val image = store.imageFile("card").readBytes()
             val tree = store.treeFile("card").readBytes()
             val outputs = RenderOutputs(SystemClocks.monotonic, store, DeviceChromePainter(TimeGlyphs.ios)).apply { afterBuild = true }
-            val failed = outputs.failed(preview, FailureKind.NOT_FOUND, Verbatim("missing"), RenderTiming.failedBeforeRender(true))
-            failed.written.await()
+            val failed = outputs.failed(preview, FailureKind.NOT_FOUND, Verbatim("missing"), RenderTiming.failedBeforeRender(true)).written()
             assertNull(failed.image)
             assertNull(failed.tree)
             assertArrayEquals(image, store.imageFile("card").readBytes())
@@ -35,8 +34,7 @@ class BuildOutputRetentionTest {
         RenderArtifactStore(SystemClocks.monotonic, directory.toFile(), realDispatchers).closing { store ->
             store.write("card", BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), emptyMap(), false).await()
             val outputs = RenderOutputs(SystemClocks.monotonic, store, DeviceChromePainter(TimeGlyphs.ios)).apply { afterBuild = true }
-            val failed = outputs.failed(preview, FailureKind.EXCEPTION, Verbatim("actual"), RenderTiming.failedBeforeRender(true))
-            failed.written.await()
+            outputs.failed(preview, FailureKind.EXCEPTION, Verbatim("actual"), RenderTiming.failedBeforeRender(true)).written()
             assertFalse(store.imageFile("card").exists())
             assertTrue(store.treeFile("card").readText().contains("EXCEPTION"))
             assertFalse(outputs.afterBuild)

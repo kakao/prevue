@@ -47,7 +47,7 @@ import prevue.application.service.Watchers
 import prevue.application.service.Status
 import prevue.application.service.Tabs
 import prevue.application.domain.model.LiveFrame
-import prevue.application.domain.model.SettledShot
+import prevue.application.service.SettledShot
 import prevue.application.port.Compiler
 import prevue.application.port.EngineLog
 import prevue.application.port.LiveSessionFactory

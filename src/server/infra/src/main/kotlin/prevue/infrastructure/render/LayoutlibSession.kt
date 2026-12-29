@@ -25,7 +25,7 @@ import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.Frame
-import prevue.application.domain.model.RenderOutput
+import prevue.application.port.PendingRender
 
 internal class LayoutlibSession(
     private val monotonic: MonotonicClock,
@@ -60,10 +60,10 @@ internal class LayoutlibSession(
         anchored = true
     }
 
-    fun withPlacedWarning(out: RenderOutput): RenderOutput {
-        val why = placedWarning ?: return out
+    fun withPlacedWarning(pending: PendingRender): PendingRender {
+        val why = placedWarning ?: return pending
         placedWarning = null
-        return if (out.ok) out.copy(warnings = out.warnings + why) else out
+        return if (pending.out.ok) pending.changed { it.copy(warnings = it.warnings + why) } else pending
     }
 
     fun renderPlaced(): RenderResult {

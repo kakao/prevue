@@ -94,7 +94,7 @@ class SessionResizeIntegrationTest {
         val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeList")
         val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             session.settle()
             val before = session.look().tree
             assertEquals(2, columns(before))
@@ -110,7 +110,7 @@ class SessionResizeIntegrationTest {
             assertTrue(cards(look.tree).any { NodeTarget.shown(it, look.tree) }, "넓힌 뒤 보이는 카드가 없다")
             val frame = session.tick(forceImage = true).image!!
             assertEquals(px(700) to px(780), frame.width to frame.height)
-            assertEquals(px(700), engine.written(look.out).let { javax.imageio.ImageIO.read(it.image!!.asFile()).width })
+            assertEquals(px(700), look.pending.written().let { javax.imageio.ImageIO.read(it.image!!.asFile()).width })
 
             session.resizeTo(base, 360, 780)
             assertEquals(2, columns(session.look().tree))
@@ -124,7 +124,7 @@ class SessionResizeIntegrationTest {
         val base = preview("com.example.pearl.MainActivityKt.MainActivityPreview", "ResizeApp", file = app)
         val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             session.settle()
             val list = session.look().tree
             val card = cards(list).first { NodeTarget.shown(it, list) }
@@ -152,7 +152,7 @@ class SessionResizeIntegrationTest {
         val base = preview("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "ResizeFirstTick")
         val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             session.settle()
             for ((widthDp, expected) in listOf(700 to 3, 360 to 2, 720 to 3)) {
                 assertTrue(session.resize(ScreenSize.Dp(widthDp, 780).applyTo(base), widthDp, 780), "세션이 크기 바꾸기를 거절했다")
@@ -175,8 +175,8 @@ class SessionResizeIntegrationTest {
         val base = preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.AdaptiveScaffoldPearlPreview", "ResizeScaffold")
         val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
-            assertTrue(!session.opened.reopensToResize, "값으로 칸을 정하는 틀이 다시 열어야 한다고 알렸다")
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
+            assertTrue(!session.opened.out.reopensToResize, "값으로 칸을 정하는 틀이 다시 열어야 한다고 알렸다")
             session.settle()
             assertEquals(0, chips(session.look().tree))
             session.resizeTo(base, 900, 780)
@@ -193,8 +193,8 @@ class SessionResizeIntegrationTest {
     @Test fun `내비게이터가 칸 상태를 쥔 두 칸 틀은 크기를 바꿀 때 다시 열어야 한다고 첫 그림에 싣는다`() = runBlocking {
         val session = engine.open(preview("com.example.pearl.feature.pearl.AdaptiveScaffoldPreviewsKt.NavigableScaffoldPearlPreview", "ResizeNavigable"), interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
-            assertTrue(session.opened.reopensToResize, "내비게이터 틀이 다시 열어야 한다고 알리지 않았다")
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
+            assertTrue(session.opened.out.reopensToResize, "내비게이터 틀이 다시 열어야 한다고 알리지 않았다")
         } finally {
             session.close()
         }
@@ -209,7 +209,7 @@ class SessionResizeIntegrationTest {
             val (widthDp, heightDp) = size
             val session = engine.open(base, interactive = true, ownLoader = false)
             val kept = try {
-                assertTrue(session.opened.ok, session.opened.message?.text)
+                assertTrue(session.opened.out.ok, session.opened.out.message?.text)
                 session.settle()
                 session.resizeTo(base, widthDp, heightDp)
                 session.look().out
@@ -218,7 +218,7 @@ class SessionResizeIntegrationTest {
             }
             val fresh = engine.open(ScreenSize.Dp(widthDp, heightDp).applyTo(base), interactive = true, ownLoader = false)
             try {
-                assertTrue(fresh.opened.ok, fresh.opened.message?.text)
+                assertTrue(fresh.opened.out.ok, fresh.opened.out.message?.text)
                 fresh.settle()
                 val opened = fresh.look().out
                 assertEquals(px(widthDp) to px(heightDp), kept.width to kept.height, "${base.previewId} 크기가 다르다")
@@ -234,7 +234,7 @@ class SessionResizeIntegrationTest {
         val base = unsized("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview", "UnsizedScroll")
         val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             session.settle()
             val grid = cards(session.look().tree).first()
             repeat(SCROLL_STEPS) { session.scroll((grid.left + grid.right) / 2, (grid.top + grid.bottom) / 2, 0f, SCROLL_PX); session.settle() }
@@ -251,7 +251,7 @@ class SessionResizeIntegrationTest {
         val base = unsized("com.example.pearl.feature.pearl.CafeCounterPreviewsKt.CafeCounterPreview", "UnsizedCafe")
         val session = engine.open(base, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             session.settle()
             val next = ScreenSize.Dp(700, 780).applyTo(base)
             assertTrue(session.resize(next, 700, 780), "세션이 크기 바꾸기를 거절했다")
@@ -305,7 +305,7 @@ class SessionResizeIntegrationTest {
         for (kept in keptShots) {
             val fresh = target.open(kept.spec, interactive = true, ownLoader = false)
             val (freshImage, freshStatusBottom) = try {
-                assertTrue(fresh.opened.ok, fresh.opened.message?.text)
+                assertTrue(fresh.opened.out.ok, fresh.opened.out.message?.text)
                 fresh.settle()
                 checkNotNull(fresh.tick(forceImage = true).image) to statusBarBottom(target)
             } finally {
@@ -327,7 +327,7 @@ class SessionResizeIntegrationTest {
     ): List<SystemUiShot> {
         val session = target.open(initial, interactive = true, ownLoader = false)
         return try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             session.settle()
             var current = initial
             steps.map { (widthDp, heightDp) ->

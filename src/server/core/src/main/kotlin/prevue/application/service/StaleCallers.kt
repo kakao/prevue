@@ -21,6 +21,7 @@ import prevue.application.domain.rule.LinkagePolicy
 import prevue.application.domain.rule.StaleReasons
 import prevue.application.port.Compiler
 import prevue.application.port.SourceFileRepository
+import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
 @Inject
@@ -178,16 +179,15 @@ class StaleCallers(
 
     fun ours(out: RenderOutput): Boolean = LinkagePolicy.missingMember(out)?.let { (owner, _) -> compiler.inOverlay(owner) } == true
 
-    suspend fun repair(ed: WorkspaceEditor, out: RenderOutput, p: PreviewSpec, changed: List<SourceId>): RenderOutput {
-        val (owner, member) = LinkagePolicy.missingMember(out) ?: return out
-        if (!compiler.inOverlay(owner)) return out
+    suspend fun repair(ed: WorkspaceEditor, pending: PendingRender, p: PreviewSpec, changed: List<SourceId>): PendingRender {
+        val (owner, member) = LinkagePolicy.missingMember(pending.out) ?: return pending
+        if (!compiler.inOverlay(owner)) return pending
         val scan = monotonic.nowNs()
         val callers = compiler.callersOf(member, changed, ws.graph.roots)
         val scanMs = monotonic.elapsedMs(scan)
-        if (callers.isEmpty()) return out.copy(
-            failure = FailureKind.LINKAGE,
-            message = lines(phrase("linkage.noCallers", "member" to member), out.message),
-        )
+        if (callers.isEmpty()) return pending.changed {
+            it.copy(failure = FailureKind.LINKAGE, message = lines(phrase("linkage.noCallers", "member" to member), it.message))
+        }
         val before = ws.now.work
         ed.update { it.copy(work = Work.Compiling(sourcesOf(callers), "linkage")) }
         println("[prevue] 옛 호출자 ${callers.size}개를 ${scanMs}ms에 찾았다: ${sourcesOf(callers).joinToString { it.name }}")
@@ -196,15 +196,16 @@ class StaleCallers(
         if (c.ok) engine.codeChanged()
         val names = sourcesOf(callers).joinToString(", ") { it.name }
         val rerunGradle = phrase("linkage.rerunGradle")
-        if (!c.ok) return out.copy(
-            failure = FailureKind.LINKAGE,
-            message = lines(phrase("linkage.compileFailed", "member" to member, "names" to names, "hint" to (c.hint ?: rerunGradle)), c.messages),
-        )
+        if (!c.ok) return pending.changed {
+            it.copy(
+                failure = FailureKind.LINKAGE,
+                message = lines(phrase("linkage.compileFailed", "member" to member, "names" to names, "hint" to (c.hint ?: rerunGradle)), c.messages),
+            )
+        }
         val again = engine.show(p, ws.now.interactive)
-        if (again.ok) return again
-        return again.copy(
-            failure = FailureKind.LINKAGE,
-            message = lines(phrase("linkage.persisted", "member" to member, "names" to names), again.message),
-        )
+        if (again.out.ok) return again
+        return again.changed {
+            it.copy(failure = FailureKind.LINKAGE, message = lines(phrase("linkage.persisted", "member" to member, "names" to names), it.message))
+        }
     }
 }

@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.LiveLook
+import prevue.application.port.LiveLook
 import prevue.application.domain.model.Cover
 import prevue.application.domain.model.ViewNode
 import kotlinx.coroutines.CancellationException
@@ -18,10 +18,9 @@ import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.Frame
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
-import prevue.application.domain.model.RenderOutput
+import prevue.application.port.PendingRender
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.LiveFrame
-import prevue.application.domain.model.SettledShot
 import prevue.application.domain.rule.Pacing
 
 class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> Long, private val log: (String) -> Unit) {
@@ -60,10 +59,10 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     val changed: Boolean get() = session != null && dirty
     val lastInput: Long get() = inputSeq
 
-    suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean = false): RenderOutput {
+    suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean = false): PendingRender {
         close()
         val s = sessions.open(p, interactive, ownLoader)
-        if (!s.opened.ok) { closeQuietly(s); return s.opened }
+        if (!s.opened.out.ok) { closeQuietly(s); return s.opened }
         session = s
         dirty = false
         lastShot = null
@@ -71,7 +70,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         return s.opened
     }
 
-    suspend fun ensure(p: PreviewSpec, interactive: Boolean): RenderOutput? = if (session?.preview == p) null else open(p, interactive)
+    suspend fun ensure(p: PreviewSpec, interactive: Boolean): PendingRender? = if (session?.preview == p) null else open(p, interactive)
 
     suspend fun close() {
         val s = session ?: return
@@ -87,11 +86,11 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         runCatchingCancellable { s.close() }.onFailure { log("세션을 닫지 못했다: $it") }
     }
 
-    suspend fun renderAt(p: PreviewSpec, ms: Long): RenderOutput {
+    suspend fun renderAt(p: PreviewSpec, ms: Long): PendingRender {
         close()
         val s = sessions.open(p, interactive = false, ownLoader = true)
         try {
-            return if (s.opened.ok) s.renderAt(ms) else s.opened
+            return if (s.opened.out.ok) s.renderAt(ms) else s.opened
         } finally {
             closeQuietly(s)
         }

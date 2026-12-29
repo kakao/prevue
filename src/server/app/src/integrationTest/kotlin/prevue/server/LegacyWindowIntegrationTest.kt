@@ -45,8 +45,8 @@ private suspend fun checkLegacyWindows() {
                 val p = CardOverride(base.previewId, if (device) ScreenSize.Device(DeviceModel.GALAXY_S26) else ScreenSize.Original, edgeToEdge = edge).applyTo(base)
                 val handle = engine.open(p, interactive = true, ownLoader = false)
                 try {
-                    assertTrue(handle.opened.ok, handle.opened.message?.text)
-                    val written = engine.written(handle.opened)
+                    assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
+                    val written = handle.opened.written()
                     val png = ImageIO.read(written.image!!.asFile())
                     val nodes = handle.semantics()
                     val app = nodes.first { it.semantics.contentDescription == "app" }

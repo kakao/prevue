@@ -662,7 +662,7 @@ class UseCaseTest {
                 async(start = CoroutineStart.UNDISPATCHED) { uc.tabs.catchUp("viewer"); ws.now.lastResult }.also { settled.await(); drawn = fx.renderer.rerenders.get() }
             }.await()
             assertTrue(caught !== before)
-            assertEquals(settled.await().out.preview, (caught as prevue.application.domain.model.Settled).shot.out.preview)
+            assertEquals(settled.await().pending.out.preview, (caught as prevue.application.domain.model.Settled).shot.out.preview)
             assertEquals(drawn, fx.renderer.rerenders.get())
             ws.exclusive { }
             assertSame(caught, ws.now.lastResult)

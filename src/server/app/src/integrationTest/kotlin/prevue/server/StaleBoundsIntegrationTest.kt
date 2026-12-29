@@ -43,8 +43,8 @@ internal class StaleBoundsIntegrationTest {
                 val preview = CardOverride(base.previewId, ScreenSize.Original, edgeToEdge = EdgeToEdge.AUTO).applyTo(base)
                 val handle = engine.open(preview, interactive = true, ownLoader = false)
                 try {
-                    assertTrue(handle.opened.ok, handle.opened.message?.text)
-                    val written = engine.written(handle.opened)
+                    assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
+                    val written = handle.opened.written()
                     val image = ImageIO.read(written.image!!.asFile())
                     @Suppress("UNCHECKED_CAST")
                     val tree = Json.parse(written.tree!!.asFile().readText()) as Map<String, Any?>

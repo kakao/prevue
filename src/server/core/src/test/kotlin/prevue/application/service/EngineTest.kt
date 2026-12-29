@@ -67,7 +67,7 @@ class EngineTest {
         val boom = IllegalStateException("렌더러가 죽었다")
         fake.showThrows = boom
         assertEquals(boom.message, assertThrows<IllegalStateException> { runBlocking { actor.show(card) } }.message)
-        assertTrue(actor.show(card).ok)
+        assertTrue(actor.show(card).out.ok)
     }
 
     @Test fun `액터가 멈추면 줄 선 명령은 엔진에 닿지 않고 취소된다`() = runBlocking {
@@ -77,7 +77,7 @@ class EngineTest {
         val pending = async(Dispatchers.Default, CoroutineStart.UNDISPATCHED) { actor.codeChanged() }
         scope.cancel()
         gate.countDown()
-        assertTrue(shown.await().ok)
+        assertTrue(shown.await().out.ok)
         val failed = runCatching { withTimeout(5_000) { pending.await() } }.exceptionOrNull()
         assertTrue(failed is CancellationException && failed !is TimeoutCancellationException) { "줄 선 명령이 풀리지 않았다: $failed" }
         assertEquals(0, fake.codeChanges)

@@ -117,19 +117,19 @@ class Boards(
         val c = b.cards[index]
         val gen = b.gen
         val t = monotonic.nowNs()
-        val out = if (aside) engine.showAside(c.spec, tree = true)
+        val pending = if (aside) engine.showAside(c.spec, tree = true)
                   else callers.repair(ed, engine.show(c.spec, ws.now.interactive), c.spec, emptyList())
-        if (aside && callers.ours(out)) {
+        if (aside && callers.ours(pending.out)) {
             ed.updateBoard(b.epoch) { it.forget(listOf(index)) }
             return CompletableDeferred(CardResult.Skipped(index, SkipReason.INTERACTIVE))
         }
-        live.dumpOutdated(ed, out)
+        live.dumpOutdated(ed, pending.out)
         val done = CompletableDeferred<CardResult>()
         ed.update { s ->
             s.copy(current = if (aside) s.current else c.spec, board = s.board?.takeIf { it.epoch == b.epoch }?.begin(index, gen, done) ?: s.board)
         }
         scope.launch {
-            val r = try { CardResult.Drawn(index, live.shot(out, null, t, by)) }
+            val r = try { CardResult.Drawn(index, live.shot(pending, null, t, by)) }
                     catch (e: CancellationException) { done.cancel(e); throw e }
                     catch (e: Exception) { CardResult.WriteFailed(index, phrase("render.writeFailed", "why" to e)) }
             ws.recordCard(b.epoch, index, gen, r)

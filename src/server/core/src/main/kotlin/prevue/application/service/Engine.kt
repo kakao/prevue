@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.LiveLook
+import prevue.application.port.LiveLook
 import prevue.application.domain.model.Cover
 import prevue.application.domain.model.ViewNode
 import dev.zacsweers.metro.AppScope
@@ -27,11 +27,11 @@ import prevue.application.port.EngineLog
 import prevue.application.port.LiveSessionFactory
 import prevue.application.lang.MonotonicClock
 import prevue.application.lang.PrevueDispatchers
+import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
 import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.LiveFrame
-import prevue.application.domain.model.SettledShot
 
 @SingleIn(AppScope::class)
 @Inject
@@ -121,17 +121,17 @@ class Engine(
 
     private var drewOnce = false
 
-    suspend fun show(p: PreviewSpec, interactive: Boolean = false, ownLoader: Boolean = false): RenderOutput = call {
+    suspend fun show(p: PreviewSpec, interactive: Boolean = false, ownLoader: Boolean = false): PendingRender = call {
         drewOnce = true
         loop.close()
         if (interactive) loop.open(p, interactive = true) else renderer.show(p, ownLoader)
     }
-    suspend fun showAside(p: PreviewSpec, tree: Boolean = false): RenderOutput = call { drewOnce = true; renderer.showAside(p, tree) }
-    suspend fun warmIfCold(p: PreviewSpec): RenderOutput? = call { if (drewOnce) null else { drewOnce = true; renderer.showAside(p) } }
-    fun keepImage(out: RenderOutput, previewId: String): RenderOutput = renderer.copyImage(out, previewId)
+    suspend fun showAside(p: PreviewSpec, tree: Boolean = false): PendingRender = call { drewOnce = true; renderer.showAside(p, tree) }
+    suspend fun warmIfCold(p: PreviewSpec): PendingRender? = call { if (drewOnce) null else { drewOnce = true; renderer.showAside(p) } }
+    fun keepImage(out: RenderOutput, previewId: String): PendingRender = renderer.copyImage(out, previewId)
     fun msSinceInput(): Long = loop.lastInputAt.value?.let { clock.nowMs() - it } ?: Long.MAX_VALUE
-    suspend fun rerender(p: PreviewSpec): RenderOutput = call { drewOnce = true; if (loop.preview != null) loop.look(false).out else renderer.show(p) }
-    suspend fun renderAt(p: PreviewSpec, ms: Long): RenderOutput = call { drewOnce = true; loop.renderAt(p, ms) }
+    suspend fun rerender(p: PreviewSpec): PendingRender = call { drewOnce = true; if (loop.preview != null) loop.look(false).pending else renderer.show(p) }
+    suspend fun renderAt(p: PreviewSpec, ms: Long): PendingRender = call { drewOnce = true; loop.renderAt(p, ms) }
     suspend fun codeChanged() = call { loop.close(); renderer.codeChanged() }
     suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean = call { renderer.patchLiterals(owner, values) }
     suspend fun dropLiterals(owners: Collection<String>) = call { renderer.dropLiterals(owners) }
@@ -140,7 +140,7 @@ class Engine(
     suspend fun instances(found: List<PreviewSpec>): Map<PreviewSpec, List<String?>> =
         if (found.none { it.methodParams.isNotEmpty() }) found.associateWith { listOf(null) } else call { found.associateWith(renderer::instances) }
 
-    suspend fun ensure(p: PreviewSpec, interactive: Boolean): RenderOutput? = call { drewOnce = true; loop.ensure(p, interactive) }
+    suspend fun ensure(p: PreviewSpec, interactive: Boolean): PendingRender? = call { drewOnce = true; loop.ensure(p, interactive) }
     suspend fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = call { loop.resize(next, widthDp, heightDp) }
     suspend fun changed(): Boolean = call { loop.changed }
     suspend fun look(semantics: Boolean = false): LiveLook = call { loop.look(semantics) }
@@ -154,7 +154,6 @@ class Engine(
     suspend fun settled(seq: Long, semantics: Boolean = false): SettledShot = call { loop.await(seq, semantics) }.await()
     suspend fun settledLatest(semantics: Boolean = false): SettledShot = call { loop.await(loop.lastInput, semantics) }.await()
 
-    suspend fun written(out: RenderOutput) = renderer.written(out)
     suspend fun awaitWrites() = renderer.awaitWrites()
     fun discard(out: RenderOutput) = renderer.discard(out)
     fun lost(out: RenderOutput): Boolean = renderer.lost(out)

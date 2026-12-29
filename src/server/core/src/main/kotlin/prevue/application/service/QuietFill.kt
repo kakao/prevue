@@ -21,7 +21,7 @@ import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.phrase
-import prevue.application.domain.model.RenderOutput
+import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
 @Inject
@@ -55,7 +55,7 @@ class QuietFill(
     private sealed interface Step {
         data object Done : Step
         data object Later : Step
-        class Posture(val round: Long, val d: ScreenSize, val out: RenderOutput, val t: Long) : Step
+        class Posture(val round: Long, val d: ScreenSize, val pending: PendingRender, val t: Long) : Step
         class Missed(val round: Long, val d: ScreenSize, val why: String?) : Step
         class Card(val next: Int) : Step
     }
@@ -101,20 +101,21 @@ class QuietFill(
         val (_, shown) = ws.now.shownTarget() ?: return null
         val d = ps.next(shown) ?: return null
         val t = monotonic.nowNs()
-        val out = try { engine.showAside(ps.specOf(d)) } catch (e: Exception) {
+        val pending = try { engine.showAside(ps.specOf(d)) } catch (e: Exception) {
             if (e is CancellationException) throw e
             return Step.Missed(ps.round, d, e.toString())
         }
+        val out = pending.out
         if (!out.ok) return Step.Missed(ps.round, d, out.message?.text)
         println("[prevue] 자세 ${d.key} 미리 그림 ${monotonic.elapsedMs(t)}ms ${out.width}x${out.height}")
-        return Step.Posture(ps.round, d, out, t)
+        return Step.Posture(ps.round, d, pending, t)
     }
 
     private suspend fun postureShot(s: Step.Posture): Shot = try {
-        live.shot(s.out, null, s.t, LiveShot.POSTURE)
+        live.shot(s.pending, null, s.t, LiveShot.POSTURE)
     } catch (e: Exception) {
         if (e is CancellationException) throw e
-        Shot(s.out.copy(ok = false, message = phrase("render.writeFailed", "why" to e)), null, 0, LiveShot.POSTURE, 0)
+        Shot(s.pending.out.copy(ok = false, message = phrase("render.writeFailed", "why" to e)), null, 0, LiveShot.POSTURE, 0)
     }
 
     private fun quietFor(): Long = minOf(engine.msSinceInput(), monotonic.elapsedMs(ws.now.lastRenderNs))
