@@ -14,7 +14,8 @@ const viewerId = Math.random().toString(36).slice(2, 10);
 export const viewerStream = (url: string) => `${url}${url.includes("?") ? "&" : "?"}v=${viewerId}`;
 export const reportStreamWidth = (width: number) => post("/stream/viewport", { width, viewer: viewerId });
 
-export const fetchProjectFiles = (): Promise<{ files?: Record<string, string[]> }> => request("/project-files.json").then(r => r.json());
+export const fetchProjectFiles = (signal: AbortSignal): Promise<{ files?: Record<string, string[]> }> =>
+  request("/project-files.json", undefined, signal).then(r => r.json());
 
 export const fetchPreviewFiles = (): Promise<{ ready: boolean; files: PreviewFile[] }> => request("/preview-files.json").then(r => r.json());
 

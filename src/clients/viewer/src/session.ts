@@ -92,7 +92,7 @@ export function startViewer({ workspace, onPreviewFiles, onGalleryShots, onStrea
 
   function loadProjectFiles() {
     const n = ++filesAsked;
-    fetchProjectFiles().then(d => {
+    fetchProjectFiles(signal).then(d => {
       if (signal.aborted || n !== filesAsked || session.connection()) return;
       store.projectFiles = new Map(Object.entries(d.files || {}));
       clearTrees();
@@ -139,6 +139,7 @@ export function startViewer({ workspace, onPreviewFiles, onGalleryShots, onStrea
     lifetime.abort();
     stopPrevious = undefined;
     disconnect();
+    workspace.resetSession();
     clearTimeout(tabTimer);
     clearTimeout(restartTimer);
     clearTimeout(reattachTimer);

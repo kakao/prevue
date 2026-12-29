@@ -63,8 +63,8 @@ try { for (const k of Object.keys(localStorage)) if (k.startsWith('prevue.search
 
 addEventListener('pagehide', event => {
   if (event.persisted) return;
+  stopViewer();
   lifetime.abort();
   removeShortcuts();
   viewer.dispose();
-  stopViewer();
 }, { signal });

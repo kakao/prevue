@@ -4,6 +4,7 @@ import { startViewer } from '../session';
 import { session, store } from '../runtime/store';
 import { transition } from '../runtime/motion';
 import { connect } from '../runtime/api';
+import { startStream, stopStream } from '../runtime/pictures';
 import type { Workspace } from '../workspace/focus';
 
 const feed = vi.hoisted(() => ({ access: false, request: vi.fn() }));
@@ -17,6 +18,7 @@ vi.mock('../workspace/focus', () => ({}));
 class Source {
   static opened: Source[] = [];
   closed = false;
+  onopen?: () => void;
   onmessage?: (e: MessageEvent) => void;
   onerror?: (e: Event) => void;
   constructor() { Source.opened.push(this); }
@@ -29,8 +31,8 @@ class Source {
   }
 }
 
-const start = () => startViewer({
-  workspace: { renarrow: vi.fn() } as unknown as Workspace,
+const start = (resetSession = vi.fn()) => startViewer({
+  workspace: { renarrow: vi.fn(), resetSession } as unknown as Workspace,
   onStreamOpen: vi.fn(), onPreviewFiles: vi.fn(), onGalleryShots: vi.fn(),
 });
 const page = Object.assign(new EventTarget(), {
@@ -85,6 +87,21 @@ it('keeps one visible stream, closes on replacement and ignores retired callback
   expect(store.st).toBeNull();
 });
 
+it('releases the workspace and pending file request before the next session receives data', () => {
+  const reset = vi.fn();
+  feed.request.mockReturnValueOnce(new Promise(() => {}));
+  const first = start(reset);
+  Source.opened[0].onopen!();
+  const [url, , signal] = feed.request.mock.calls[0];
+  const last = start();
+  try {
+    first();
+    expect(reset).toHaveBeenCalledOnce();
+    expect(url).toBe('/project-files.json');
+    expect(signal.aborted).toBe(true);
+  } finally { last(); }
+});
+
 it.each(['completed', 'cancelled'])('flushes only the latest frame on a %s transition', outcome => {
   const stop = start();
   try {
@@ -129,4 +146,16 @@ it('aborts signed streams, discards late events and cancels a scheduled retry', 
   expect(vi.getTimerCount()).toBe(0);
   hide(false);
   expect(feed.request).toHaveBeenCalledTimes(2);
+});
+
+it('cancels the image stream retry when the workspace releases the image', async () => {
+  feed.access = true;
+  const shot = { dataset: {} } as HTMLImageElement;
+  feed.request.mockRejectedValueOnce(Error('lost'));
+  startStream(shot, '/stream');
+  await Promise.resolve();
+  expect(vi.getTimerCount()).toBe(1);
+  stopStream(shot);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(feed.request.mock.calls[0][2].aborted).toBe(true);
 });

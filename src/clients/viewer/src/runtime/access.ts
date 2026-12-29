@@ -78,5 +78,5 @@ export function preparationStatus(url: string, signal?: AbortSignal) {
 export function request(url: string, body?: unknown, signal?: AbortSignal, part?: Part, ready?: () => void) {
   const method = body === undefined ? 'GET' : 'POST';
   if (access) return signed(access, { path: url, method, body }, signal, part, ready);
-  return fetch(url, body === undefined ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return fetch(url, body === undefined ? { signal } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
 }

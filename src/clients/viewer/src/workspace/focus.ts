@@ -117,7 +117,8 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       if (flight?.entering) stopFlight();
       resizeUI.disable();
       stopStream(shot);
-      if (shot.hasAttribute('src')) { shot.removeAttribute('src'); shot.dataset.url = ''; }
+      shot.removeAttribute('src');
+      shot.dataset.url = '';
       for (const g of stage.querySelectorAll('img.ghost')) g.remove();
       return;
     }
@@ -190,18 +191,21 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     const frozen = streaming() && shot.naturalWidth ? freeze(shot) : null;
     let timer = 0;
     const delay = new Promise<void>(resolve => { timer = window.setTimeout(resolve, motionMs('--duration-short2')); });
-    const cancel = () => { clearTimeout(timer); decorations(true, 0); };
-    motion.addEventListener('abort', cancel, { once: true });
+    const restore = () => {
+      motion.removeEventListener('abort', restore);
+      clearTimeout(timer);
+      decorations(true, 0);
+    };
+    motion.addEventListener('abort', restore, { once: true });
     Promise.all([frozen, delay]).then(() => {
-      motion.removeEventListener('abort', cancel);
       if (motion.aborted) return;
       stage.style.setProperty('--z', '1');
       const src = frameOf(stage)!;
       stage.style.removeProperty('--z');
-      if (!still()) { decorations(true, 0); update(); done(); return; }
+      if (!still()) { restore(); update(); done(); return; }
       transition(() => {
         update();
-        decorations(true, 0);
+        restore();
         let t = target();
         const dst = t && frameOf(t);
         if (!t || !dst || !dst.rect.width || !src.url) { miss(); return; }
@@ -431,18 +435,16 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     } else if (store.st?.screen === 'focus') render(store.st.focus);
   }, { signal });
 
-  signal.addEventListener('abort', () => {
-    clearTimeout(viewportTimer);
+  function resetSession() {
     stopFlight();
-    dropPress();
-    resizeUI.dispose();
-    stopStream(shot);
-    shot.removeAttribute('src');
-    shot.dataset.url = '';
-  }, { once: true });
+    render(null);
+    clearTimeout(viewportTimer);
+  }
+
+  signal.addEventListener('abort', resizeUI.dispose, { once: true });
 
   return {
-    render, fitStage, renarrow, syncHistory, morphIn, morphOut,
+    render, resetSession, fitStage, renarrow, syncHistory, morphIn, morphOut,
     image: () => shot,
     zoomIn, zoomOut, zoomFit, zoomMenuPick, toggleZoomMenu, closeZoomMenu,
     closeDeviceMenu: () => resizeUI.closeMenu(),
