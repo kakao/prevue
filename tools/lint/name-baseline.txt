@@ -126,7 +126,7 @@ src/server/core/src/test/kotlin/prevue/application/service/EngineTest.kt  name/m
 src/server/core/src/test/kotlin/prevue/application/service/LiveLoopTest.kt  name/meaningless  20
 src/server/core/src/test/kotlin/prevue/application/service/ServiceScopeRuleTest.kt  name/meaningless  1
 src/server/fake/src/main/kotlin/prevue/server/fake/Await.kt  name/meaningless  1
-src/server/fake/src/main/kotlin/prevue/server/fake/Fakes.kt  name/meaningless  6
+src/server/fake/src/main/kotlin/prevue/server/fake/Fakes.kt  name/meaningless  5
 src/server/infra/src/main/kotlin/prevue/infrastructure/bindings/CompilerWarmUp.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/bindings/ServerPaths.kt  name/meaningless  3
 src/server/infra/src/main/kotlin/prevue/infrastructure/bindings/RenderBindings.kt  name/meaningless  1

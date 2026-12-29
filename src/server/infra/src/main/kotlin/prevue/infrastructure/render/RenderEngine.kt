@@ -275,7 +275,8 @@ internal class RenderEngine(
             val raws = lazyListReader.readIn(l, outputs.lastAdapter)
             held = raws.mapNotNull { it.handle.state }
             val (lists, states) = LazyListPlacement.placeAll(raws, nodes)
-            return LiveLook(pending, LiveTree(pending.out.width, pending.out.height, nodes, lists, states, if (semantics) semanticsReader.readIn(l) else emptyList()))
+            val spoken = if (semantics) semanticsReader.readIn(l) else emptyList()
+            return LiveLook(pending, LiveTree(pending.out.width, pending.out.height, nodes, lists, states, spoken))
         }
 
         private var held: List<Any> = emptyList()

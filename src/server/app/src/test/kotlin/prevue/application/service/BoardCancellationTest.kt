@@ -88,9 +88,9 @@ class BoardCancellationTest {
         uc.workspace.awaitBoardFilled()
         fx.renderer.writeThrows = uc.workspace.now.board!!.cards[2].spec.previewId to IOException("디스크 가득")
 
-        val r = runBlocking { uc.boards.drawCard(2, force = true, by = "test") }
+        val failed = runBlocking { uc.boards.drawCard(2, force = true, by = "test") }
 
-        assertTrue(r is CardResult.WriteFailed, "쓰기 실패 대신 $r 를 받았다")
+        assertTrue(failed is CardResult.WriteFailed, "쓰기 실패 대신 $failed 를 받았다")
         assertTrue(uc.workspace.now.board!!.cards[2].result is CardResult.WriteFailed)
     }
 
