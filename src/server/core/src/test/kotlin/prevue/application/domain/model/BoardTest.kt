@@ -27,9 +27,9 @@ class BoardTest {
 
     @Test fun `진행 표시는 그 그리기의 완료만 지우고 결과를 적는다`() {
         val write = CardWrite(1, 1)
-        val c = Card(specs[0]).begin(write)
-        assertEquals(write, c.writing(1)); assertNull(c.writing(2))
-        val done = c.end(write, drawn(0))
+        val card = Card(specs[0]).begin(write)
+        assertEquals(write, card.writing(1)); assertNull(card.writing(2))
+        val done = card.end(write, drawn(0))
         assertNull(done.writing); assertTrue(done.fresh(1))
         assertSame(done, done.end(write, drawn(1)))
     }
@@ -47,9 +47,9 @@ class BoardTest {
     @Test fun `같은 회차를 다시 그리면 먼저 시작한 완료는 버린다`() {
         val first = CardWrite(1, 0)
         val second = CardWrite(2, 0)
-        val c = Card(specs[0]).begin(first).begin(second).end(first, drawn(0))
-        assertEquals(second, c.writing(0)); assertNull(c.result)
-        assertEquals(drawn(1), c.end(second, drawn(1)).end(first, drawn(0)).result)
+        val card = Card(specs[0]).begin(first).begin(second).end(first, drawn(0))
+        assertEquals(second, card.writing(0)); assertNull(card.result)
+        assertEquals(drawn(1), card.end(second, drawn(1)).end(first, drawn(0)).result)
     }
 
     @Test fun `취소는 제 진행 표시만 지우고 앞 결과와 다음 회차의 표시를 남긴다`() {
@@ -62,16 +62,16 @@ class BoardTest {
 
     @Test fun `직접 적은 결과는 그 전에 시작한 그리기의 완료가 덮지 못한다`() {
         val write = CardWrite(1, 0)
-        val c = Card(specs[0]).begin(write).record(0, drawn(1))
-        assertNull(c.writing)
-        assertEquals(drawn(1), c.end(write, drawn(0)).result)
+        val card = Card(specs[0]).begin(write).record(0, drawn(1))
+        assertNull(card.writing)
+        assertEquals(drawn(1), card.end(write, drawn(0)).result)
     }
 
     @Test fun `잃은 그림을 비울 때 그 사이 새로 적힌 결과는 남긴다`() {
         val lost = shot(0, 1)
-        val b = Board.open(File("A.kt").asSourceFile(), specs, 0).record(0, 0, lost).record(1, 0, shot(1, 1))
-        assertNull(b.forgetLost(listOf(lost)).cards[0].result)
-        val redrawn = b.record(0, 0, shot(0, 1))
+        val board = Board.open(File("A.kt").asSourceFile(), specs, 0).record(0, 0, lost).record(1, 0, shot(1, 1))
+        assertNull(board.forgetLost(listOf(lost)).cards[0].result)
+        val redrawn = board.record(0, 0, shot(0, 1))
         assertSame(redrawn.cards[0], redrawn.forgetLost(listOf(lost)).cards[0])
     }
 

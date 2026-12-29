@@ -47,7 +47,7 @@ class WorkspaceStateTest {
         assertNull(other.cardOverride)
     }
 
-    private fun tab(b: Board?) = Tab("A.kt", board.file, emptyMap(), b, seenAtMs = 0)
+    private fun tab(parked: Board) = Tab("A.kt", board.file, emptyMap(), parked, seenAtMs = 0)
 
     @Test fun `카드의 완료는 지금 보드와 숨은 탭의 같은 보드에 모두 적고 다른 보드는 두지 않는다`() {
         val write = CardWrite(1, 0)

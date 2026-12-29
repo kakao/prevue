@@ -710,8 +710,8 @@ class UseCaseTest {
         assertTrue(ws.now.board!!.cards[0].result === before)
     }
 
-    private fun Workspace.failWriting(i: Int) = runBlocking {
-        exclusive { ed -> ed.updateBoard { it.record(i, it.gen, CardResult.WriteFailed(i, prevue.application.domain.model.Verbatim("디스크 가득"))) } }
+    private fun Workspace.failWriting(index: Int) = runBlocking {
+        exclusive { ed -> ed.updateBoard { it.record(index, it.gen, CardResult.WriteFailed(index, prevue.application.domain.model.Verbatim("디스크 가득"))) } }
     }
 
     @Test fun `그림이 없는 카드는 정착한 그림을 제 그림으로 갖는다`() {
@@ -935,14 +935,14 @@ class UseCaseTest {
         }
     }
 
-    private fun TestGraph.heldCard(i: Int, gate: CountDownLatch): CompletableFuture<CardResult> {
-        fx.renderer.writeHold = workspace.now.board!!.cards[i].spec.previewId to gate
-        val held = async { boards.drawCard(i, force = true, by = "old") }
+    private fun TestGraph.heldCard(index: Int, gate: CountDownLatch): CompletableFuture<CardResult> {
+        fx.renderer.writeHold = workspace.now.board!!.cards[index].spec.previewId to gate
+        val held = async { boards.drawCard(index, force = true, by = "old") }
         assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
         return held
     }
 
-    private fun TestGraph.drawnBy(i: Int) = (workspace.now.board!!.cards[i].result as CardResult.Drawn).shot.by
+    private fun TestGraph.drawnBy(index: Int) = (workspace.now.board!!.cards[index].result as CardResult.Drawn).shot.by
 
     @Test fun `저장 전에 시작한 쓰기가 늦게 끝나도 새 회차의 카드를 덮지 않는다`() {
         val uc = opened()

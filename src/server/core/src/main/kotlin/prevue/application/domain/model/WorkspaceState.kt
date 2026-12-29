@@ -84,8 +84,8 @@ data class WorkspaceState(
     fun withTab(t: Tab): WorkspaceState =
         copy(tabs = if (tabs.any { it.key == t.key }) tabs.map { if (it.key == t.key) t else it } else tabs + t, activeTab = t.key)
 
-    fun withCard(epoch: BoardEpoch, index: Int, write: CardWrite, r: CardResult?): WorkspaceState {
-        fun ended(b: Board?): Board? = if (b?.epoch == epoch) b.end(index, write, r) else b
+    fun withCard(epoch: BoardEpoch, index: Int, write: CardWrite, result: CardResult?): WorkspaceState {
+        fun ended(shown: Board?): Board? = if (shown?.epoch == epoch) shown.end(index, write, result) else shown
         return copy(board = ended(board), tabs = if (tabs.any { it.board?.epoch == epoch }) tabs.map { it.copy(board = ended(it.board)) } else tabs)
     }
 

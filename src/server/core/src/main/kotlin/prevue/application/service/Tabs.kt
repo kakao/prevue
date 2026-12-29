@@ -181,9 +181,9 @@ class Tabs @Inject internal constructor(
         val lost = hidden.cards.mapNotNull { it.result as? CardResult.Drawn }.filter { engine.lost(it.shot.out) }
         val focus = pick.of(hidden.cards.map { it.spec }, hidden.file.name) ?: hidden.focus
         val at = ws.nowMs()
-        val b = checkNotNull(ed.update { s ->
-            val parked = checkNotNull(s.tabs.first { it.key == tab.key }.board).forgetLost(lost).focusOn(focus)
-            s.withTab(tab.copy(board = null, stale = false, seenAtMs = at))
+        val b = checkNotNull(ed.update { state ->
+            val parked = checkNotNull(state.tabs.first { it.key == tab.key }.board).forgetLost(lost).focusOn(focus)
+            state.withTab(tab.copy(board = null, stale = false, seenAtMs = at))
                 .copy(board = parked, current = parked.focusCard.spec, openedAtMs = at)
         }.board)
         return showFocus(ed, b, pick.interactive, by, since)

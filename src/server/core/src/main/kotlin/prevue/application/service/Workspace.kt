@@ -48,8 +48,8 @@ class Workspace(
 
     internal fun nowInstant(): Instant = clock.nowInstant()
 
-    fun recordCard(epoch: BoardEpoch, index: Int, write: CardWrite, r: CardResult?) {
-        store.edit { it.withCard(epoch, index, write, r) }
+    fun recordCard(epoch: BoardEpoch, index: Int, write: CardWrite, result: CardResult?) {
+        store.edit { it.withCard(epoch, index, write, result) }
     }
 
     fun recordFill(fill: BoardFill) {

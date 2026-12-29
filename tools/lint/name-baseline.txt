@@ -47,7 +47,7 @@ src/server/app/src/test/kotlin/prevue/application/service/LiteralPatchesTest.kt 
 src/server/app/src/test/kotlin/prevue/application/service/LiveShotOrderTest.kt  name/meaningless  2
 src/server/app/src/test/kotlin/prevue/application/service/ResourcePatchesTest.kt  name/meaningless  31
 src/server/app/src/test/kotlin/prevue/application/service/TabsTest.kt  name/meaningless  14
-src/server/app/src/test/kotlin/prevue/application/service/UseCaseTest.kt  name/meaningless  39
+src/server/app/src/test/kotlin/prevue/application/service/UseCaseTest.kt  name/meaningless  37
 src/server/app/src/test/kotlin/prevue/application/service/WorkspaceSnapshotTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/application/service/WorkspaceTest.kt  name/meaningless  3
 src/server/app/src/test/kotlin/prevue/server/ServerArgsTest.kt  name/meaningless  3
@@ -62,7 +62,7 @@ src/server/app/src/test/kotlin/prevue/infrastructure/controller/cli/CliEndpointT
 src/server/app/src/test/kotlin/prevue/server/HotSwapRunnerTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/http/ContractTest.kt  name/meaningless  15
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/http/HttpGatewayTest.kt  name/meaningless  4
-src/server/core/src/main/kotlin/prevue/application/domain/model/Board.kt  name/meaningless  11
+src/server/core/src/main/kotlin/prevue/application/domain/model/Board.kt  name/meaningless  7
 src/server/core/src/main/kotlin/prevue/application/domain/model/CardOverride.kt  name/meaningless  4
 src/server/core/src/main/kotlin/prevue/application/domain/model/DeviceChrome.kt  name/meaningless  5
 src/server/core/src/main/kotlin/prevue/application/domain/model/EdgeToEdge.kt  name/meaningless  2
@@ -72,7 +72,7 @@ src/server/core/src/main/kotlin/prevue/application/domain/model/Postures.kt  nam
 src/server/core/src/main/kotlin/prevue/application/domain/model/ScreenSize.kt  name/meaningless  9
 src/server/core/src/main/kotlin/prevue/application/domain/model/ScreenText.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/domain/model/ViewNode.kt  name/meaningless  3
-src/server/core/src/main/kotlin/prevue/application/domain/model/WorkspaceState.kt  name/meaningless  7
+src/server/core/src/main/kotlin/prevue/application/domain/model/WorkspaceState.kt  name/meaningless  6
 src/server/core/src/main/kotlin/prevue/application/domain/rule/Aiming.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/domain/rule/CompileOrder.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/domain/rule/DeviceChrome.kt  name/meaningless  14
@@ -91,7 +91,7 @@ src/server/core/src/main/kotlin/prevue/application/domain/rule/Scrolling.kt  nam
 src/server/core/src/main/kotlin/prevue/application/port/LiveSession.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/port/PreviewRenderer.kt  name/meaningless  3
 src/server/core/src/main/kotlin/prevue/application/port/WorkspaceStore.kt  name/meaningless  1
-src/server/core/src/main/kotlin/prevue/application/service/Boards.kt  name/meaningless  24
+src/server/core/src/main/kotlin/prevue/application/service/Boards.kt  name/meaningless  22
 src/server/core/src/main/kotlin/prevue/application/service/Engine.kt  name/meaningless  8
 src/server/core/src/main/kotlin/prevue/application/service/ExternalBuilds.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/service/GalleryCards.kt  name/meaningless  3
@@ -107,8 +107,8 @@ src/server/core/src/main/kotlin/prevue/application/service/ResourcePatches.kt  n
 src/server/core/src/main/kotlin/prevue/application/service/StaleCallers.kt  name/meaningless  10
 src/server/core/src/main/kotlin/prevue/application/service/Status.kt  name/meaningless  17
 src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt  name/meaningless  30
-src/server/core/src/main/kotlin/prevue/application/service/Workspace.kt  name/meaningless  10
-src/server/core/src/test/kotlin/prevue/application/domain/model/BoardTest.kt  name/meaningless  4
+src/server/core/src/main/kotlin/prevue/application/service/Workspace.kt  name/meaningless  9
+src/server/core/src/test/kotlin/prevue/application/domain/model/BoardTest.kt  name/meaningless  2
 src/server/core/src/test/kotlin/prevue/application/domain/model/DeviceInsetsTest.kt  name/meaningless  6
 src/server/core/src/test/kotlin/prevue/application/domain/model/DeviceSpecTest.kt  name/meaningless  11
 src/server/core/src/test/kotlin/prevue/application/domain/model/PosturesTest.kt  name/meaningless  6

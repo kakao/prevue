@@ -25,14 +25,14 @@ data class Board(
 
     fun begin(index: Int, write: CardWrite): Board = withCard(index) { it.begin(write) }
 
-    fun end(index: Int, write: CardWrite, r: CardResult?): Board = withCard(index) { it.end(write, r) }
+    fun end(index: Int, write: CardWrite, result: CardResult?): Board = withCard(index) { it.end(write, result) }
 
     fun record(index: Int, boardGen: Int, r: CardResult): Board = withCard(index) { it.record(boardGen, r) }
 
     fun forget(indices: Collection<Int>): Board =
         if (indices.isEmpty()) this else copy(cards = cards.mapIndexed { i, c -> if (i in indices) Card(c.spec) else c })
 
-    fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { i -> lost.any { it === cards[i].result } })
+    fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { index -> lost.any { it === cards[index].result } })
 
     fun view(): BoardView = BoardView(file, focus, gen, cards.mapIndexed { i, c -> c.view(i, gen) }, cards.map { it.spec })
 
@@ -63,10 +63,10 @@ data class Card(
 
     fun begin(write: CardWrite): Card = copy(writing = write)
 
-    fun end(write: CardWrite, r: CardResult?): Card = when {
+    fun end(write: CardWrite, result: CardResult?): Card = when {
         writing != write -> this
-        r == null -> copy(writing = null)
-        else -> record(write.gen, r)
+        result == null -> copy(writing = null)
+        else -> record(write.gen, result)
     }
 
     fun record(boardGen: Int, r: CardResult): Card = copy(result = r, gen = boardGen, writing = null, changed = differs(result, r))
