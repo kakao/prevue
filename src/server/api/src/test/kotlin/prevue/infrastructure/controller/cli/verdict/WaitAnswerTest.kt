@@ -5,11 +5,20 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.domain.model.BoardView
 import prevue.domain.model.CardView
+import prevue.domain.model.CompileResult
 import prevue.domain.model.FailureKind
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ReloadResult
 import prevue.domain.model.RenderArtifact
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.Shot
+import prevue.domain.model.ShowResult
+import prevue.domain.model.StaleReason
 import prevue.domain.model.Verbatim
 import prevue.domain.model.WaitResult
+import prevue.infrastructure.controller.cli.command.Show
 import prevue.infrastructure.controller.cli.command.Wait
 import prevue.infrastructure.json.Json
 import prevue.server.fake.asSourceFile
@@ -40,7 +49,88 @@ class WaitAnswerTest {
     private fun answer(result: WaitResult, detail: Boolean = false, moved: Map<String, Any?> = tab) =
         Verdict.of(Wait, result.reply(moved, detail))
 
-    private fun cards(answer: Map<String, Any?>) = (answer["cards"] as List<*>).map { it as Map<*, *> }
+    private fun cards(answer: Map<*, *>) = (answer["cards"] as List<*>).map { it as Map<*, *> }
+
+    private val preview = PreviewSpec("demo.A", "A", emptyMap(), file.asSourceFile().id, 0)
+    private val output = RenderOutput(true, preview, card(0).image, null, 100, 100, 1, 1, "SUCCESS", null, null, false)
+    private val reason = StaleReason(listOf("A.kt"), Verbatim("저장 미반영"), Verbatim("다시 빌드"), "now")
+
+    private fun assessed(result: WaitResult) = Verdict.of(Wait, result.reply(tab, detail = false, includeAssessment = true))
+
+    private fun facts(body: Map<*, *>): List<Any?> {
+        assertTrue("rendered" in body && "fresh" in body)
+        return listOf(body["rendered"], body["fresh"])
+    }
+
+    @Test fun `같은 그림은 바로 열거나 한 장과 보드를 기다려도 성공과 최신성이 같다`() {
+        val resources = mapOf("resources" to reason.copy(missesSave = true))
+        val failed = output.copy(ok = false, image = null, thumbnail = null, failure = FailureKind.EXCEPTION)
+        for ((out, stale, expected) in listOf(
+            Triple(output, emptyMap(), listOf(true, true)),
+            Triple(output, resources, listOf(true, null)),
+            Triple(failed, emptyMap(), listOf(false, null)),
+        )) {
+            val shown = ShowResult(Shot(out, null, 1, "cli", 1), stale)
+            val immediate = shown.reply(includeAssessment = true)
+            val single = WaitResult.Single(shown, 5).reply(tab, detail = false, includeAssessment = true)
+            val done = board(listOf(card(0).copy(ok = out.ok, image = out.image, failure = out.failure))).copy(stale = stale)
+            assertEquals(if (out.ok) 200 else 422, immediate.status)
+            assertEquals(immediate.status, single.status)
+            val answers = listOf(Verdict.of(Show, immediate), Verdict.of(Wait, single), assessed(done))
+            for (body in answers) {
+                assertEquals(expected, facts(body))
+                assertEquals(expected.last() == true, body["ok"])
+                assertEquals(if (expected.last() == true) 0 else 1, body["exitCode"])
+                if (stale.isNotEmpty()) assertEquals(stale.keys, (body["stale"] as Map<*, *>).keys)
+            }
+            assertEquals(expected, facts(cards(answers.last()).single()))
+        }
+    }
+
+    @Test fun `옆 카드가 저장 전 그림이면 조작을 끝내야 하는지와 함께 실패를 답한다`() {
+        val result = board(listOf(card(3).copy(stale = true, gen = 0), card(1)), complete = false, interactive = 1)
+        for (ended in listOf(false, true)) {
+            val waiting = result.copy(asidesEnded = ended)
+            val body = assessed(waiting)
+            assertEquals(listOf(false, "BoardDone", 1), Verdict.HEAD.map(body::get))
+            assertEquals(listOf(true, false), facts(body))
+            assertEquals(listOf(listOf(true, false), listOf(true, true)), cards(body).map(::facts))
+            assertEquals(answer(waiting)["message"], body["message"])
+            assertEquals(body, Verdict.of(Show, waiting.reply(tab, detail = false, includeAssessment = true)))
+        }
+    }
+
+    @Test fun `그리기 전 컴파일 실패와 대기 시간 초과는 실패한 그림과 구별한다`() {
+        val compile = CompileResult(false, "ERROR", "unresolved", 1, emptyList())
+        val failed = ReloadResult.CompileFailed(preview, compile, emptyMap(), 1, "save", null)
+        val error = WaitResult.CompileFailed(failed, 5, mapOf("compile" to reason))
+        val late = WaitResult.TimedOut("compile", 5, emptyMap(), null)
+        for (result in listOf(error, late, WaitResult.Single(null, 5), WaitResult.Single(failed, 5))) {
+            val body = assessed(result)
+            assertEquals(listOf(null, null), facts(body))
+            assertEquals(false, body["ok"])
+            assertEquals(1, body["exitCode"])
+        }
+        assertEquals("CompileFailed", assessed(error)["outcome"])
+        assertEquals(setOf("compile"), (assessed(error)["stale"] as Map<*, *>).keys)
+        assertEquals("TimedOut", assessed(late)["outcome"])
+    }
+
+    @Test fun `보드 시간 초과는 확인한 카드만 싣고 빌드 대기 중인 이전 보드는 이번 결과로 세지 않는다`() {
+        val partial = listOf(card(2), card(0).copy(ok = false, image = null), card(1).copy(ok = null, rendered = false, image = null))
+        val board = BoardView(file.asSourceFile(), 0, 1, partial, emptyList())
+        val late = WaitResult.TimedOut("board", 5, emptyMap(), board)
+        val body = assessed(late)
+        assertEquals(listOf(false, null), facts(body))
+        val unknown = listOf(null, null)
+        assertEquals(listOf(listOf(true, true), listOf(false, null), unknown), cards(body["board"] as Map<*, *>).map(::facts))
+        val pending = assessed(late.copy(stale = mapOf("build" to reason.copy(pending = true))))
+        assertEquals(unknown, facts(pending))
+        assertEquals(List(3) { unknown }, cards(pending["board"] as Map<*, *>).map(::facts))
+        val finished = assessed(late.copy(board = board.copy(cards = listOf(card(0)))))
+        assertEquals(listOf(true, true), facts(finished))
+        assertEquals(listOf(false, "TimedOut", 1), Verdict.HEAD.map(finished::get))
+    }
 
     @Test fun `다섯 장 보드가 카드당 1KB 를 넘지 않는다`() {
         val bytes = Json.str(answer(board(List(5, ::card)))).toByteArray().size

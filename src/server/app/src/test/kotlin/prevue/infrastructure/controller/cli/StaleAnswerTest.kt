@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.domain.model.BuildChange
@@ -69,7 +70,12 @@ class StaleAnswerTest {
 
         val single = show(uc.workspace.now.current!!.fqn)
         assertEquals(listOf("true", "Done", "1"), verdict(single).take(3))
-        assertEquals(setOf("resources"), (single["stale"] as Map<*, *>).keys)
+        val waited = wait(fx.file)
+        assertEquals(listOf("true", "Single", "1"), verdict(waited).take(3))
+        for (answer in listOf(single, waited)) {
+            assertEquals(setOf("resources"), (answer["stale"] as Map<*, *>).keys)
+            assertFalse("rendered" in answer || "fresh" in answer)
+        }
     }
 
     @Test fun `그림에 넣은 리소스 저장은 0 이다`() {

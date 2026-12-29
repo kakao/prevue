@@ -40,6 +40,23 @@ class CliEndpointTest {
 
     @AfterAll fun down() { runBlocking { server.stop() }; fx.close() }
 
+    @Test fun `같은 보드를 열고 기다리면 현재 공개 판정과 카드 형식이 같다`() {
+        val shown = post("/show", mapOf("target" to fx.file.path))
+        val waited = post("/wait", mapOf("files" to listOf(fx.file.path), "timeout" to 5))
+        for ((code, json) in listOf(shown, waited)) {
+            assertEquals(200, code)
+            val body = json as Map<*, *>
+            assertEquals(listOf("true", "BoardDone", "0", "true"), listOf("ok", "outcome", "exitCode", "complete").map { body[it].toString() })
+            assertFalse("rendered" in body || "fresh" in body)
+            val cards = body["cards"] as List<*>
+            assertEquals(2, cards.size)
+            for (card in cards) {
+                assertEquals(true, (card as Map<*, *>)["ok"])
+                assertFalse("rendered" in card || "fresh" in card)
+            }
+        }
+    }
+
     @Test fun `빠진 인자는 400으로 무엇이 필요한지 답한다`() {
         fun error(path: String, body: Map<String, Any?>): Pair<Int, String> =
             request("POST", path, body).let { (code, json) -> code to (json as Map<*, *>)["error"].toString() }
