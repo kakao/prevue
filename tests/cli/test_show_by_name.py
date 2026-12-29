@@ -64,6 +64,11 @@ class Finding(unittest.TestCase):
         write(self.root, "A.kt", "@x.DevicePreviews\nfun Card() {}\n")
         self.assertEqual(list(find(self.root, "Card")), ["AKt.Card"])
 
+    def test_a_multipreview_without_preview_in_its_name_is_read_from_its_declaration(self):
+        write(self.root, "V.kt", "@Preview(name = \"dark\")\nannotation class ThemeVariants\n@ThemeVariants\nannotation class AllVariants\nannotation class Plain\n")
+        write(self.root, "A.kt", "@ThemeVariants\nfun APreview() {}\n@x.AllVariants\nfun BPreview() {}\n@Plain\nfun CPreview() {}\n")
+        self.assertEqual([len(find(self.root, name)) for name in ("APreview", "BPreview", "CPreview")], [1, 1, 0])
+
     def test_tests_outputs_and_nested_repositories_are_left_out(self):
         for relative in ("app/src/test/A.kt", "app/src/androidTest/A.kt", "app/src/testDebug/A.kt", "shared/src/commonTest/A.kt",
                          "app/build/A.kt", ".worktrees/x/A.kt", "sample/A.kt"):

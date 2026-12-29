@@ -54,9 +54,9 @@ def show(client, given, started=None):
     if client.needs_start(given["target"]):
         return started or start_for(client, given)
     reply = client.request("show", given)
-    if reply.code == 3 and os.path.isfile(given["target"]):
+    if reply.code == 3 and (started or os.path.isfile(given["target"])):
         return started or start_for(client, given)
-    if not started and not os.path.isabs(given["target"]) and object_of(reply.text).get("server") is False:
+    if not os.path.isabs(given["target"]) and object_of(reply.text).get("server") is False:
         return show_by_name(client, given) or reply
     shown, more = object_of(reply.text), {}
     if shown.get("tab"):

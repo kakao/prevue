@@ -8,7 +8,8 @@ PACKAGE = re.compile(r"^\s*package\s+([\w.]+)", re.M)
 FACADE = re.compile(r'@file:JvmName\("([^"]+)"\)')
 FUNCTION = re.compile(r"\bfun\s+(?:<[^>]*>\s*)?(\w+)\s*\(")
 DECLARATION = re.compile(r"\b(?:fun|class|object|interface|val|var)\b")
-PREVIEW = re.compile(r"@(?:[\w.]+\.)?\w*Preview\w*")
+ANNOTATION = re.compile(r"@(?:\w+\.)*(\w+)")
+ANNOTATION_CLASS = re.compile(r"\bannotation\s+class\s+(\w+)")
 STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
 
 
@@ -23,14 +24,27 @@ def kotlin_files(root):
         yield from (os.path.join(folder, name) for name in sorted(names) if name.endswith(".kt"))
 
 
-def previewed(text, function):
+def annotations(bare, end):
+    before = [found.end() for found in DECLARATION.finditer(bare, 0, end)]
+    return set(ANNOTATION.findall(bare, before[-1] if before else 0, end))
+
+
+def marks(pattern, text, name=""):
     bare = STRING.sub('""', text)
-    for match in FUNCTION.finditer(bare):
-        if match[1] == function:
-            before = [found.end() for found in DECLARATION.finditer(bare, 0, match.start())]
-            if PREVIEW.search(bare, before[-1] if before else 0, match.start()):
-                return True
-    return False
+    return [(match[1], annotations(bare, match.start())) for match in pattern.finditer(bare) if name in ("", match[1])]
+
+
+def multipreviews(declared):
+    known = set()
+    while True:
+        more = {name for name, used in declared if name not in known and previews(used, known)}
+        if not more:
+            return known
+        known |= more
+
+
+def previews(used, known):
+    return any("Preview" in name or name in known for name in used)
 
 
 def facade(path, text):
@@ -47,14 +61,18 @@ def within(owner, scope):
 
 def find(root, target):
     scope, _, function = target.rpartition(".")
-    found = {}
+    declared, functions = [], []
     for path in kotlin_files(root):
         try:
             text = Path(path).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if function in text and "Preview" in text and previewed(text, function):
-            owner = facade(path, text)
-            if within(owner, scope):
-                found.setdefault(owner + "." + function, path)
+        if "annotation class" in text:
+            declared += marks(ANNOTATION_CLASS, text)
+        if function in text and "Preview" in text and within(facade(path, text), scope):
+            functions += [(facade(path, text), path, used) for _, used in marks(FUNCTION, text, function)]
+    known, found = multipreviews(declared), {}
+    for owner, path, used in functions:
+        if previews(used, known):
+            found.setdefault(owner + "." + function, path)
     return {target: found[target]} if target in found else found
