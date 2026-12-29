@@ -45,6 +45,7 @@ CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 
 - 프리뷰 만들기 · 연속 수정의 요청 · 저장 → 화면 표시: `python3 tools/edit_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(Claude를 실제로 돌려 비용이 든다)
 - Pearl에 새 화면 · 개선 · 한 줄 수정을 맡겨 첫 변화 · 가장 긴 정체 · 중간 화면까지: `python3 tools/edit_latency.py prepare` 뒤 `build`(비용이 든다) · `build-report <기록> --labels <라벨.json>`. 시안과 참고 이미지는 `tools/edit-latency/`에 있다
 - 같은 편집을 Android CLI와 나란히: `python3 tools/android_cli_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(비용이 든다) · `target <spec.json>`(그 저장소의 Gradle을 돌리므로 먼저 승인받는다)
+- 에이전트가 MCP 호출 하나를 기다리는 한도: `python3 tools/mcp_call_limit.py` (약 32분, Claude Code · Codex · agy의 모델을 한 번씩 불러 비용이 든다. `--agent` · `--seconds`로 줄인다)
 - 서버 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
 
 ### 린트
