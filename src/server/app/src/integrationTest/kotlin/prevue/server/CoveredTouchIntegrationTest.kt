@@ -125,6 +125,16 @@ class CoveredTouchIntegrationTest {
         assertTrue(seen("above 1") != null && seen("below 0") != null, "위 글자만 눌려야 한다")
     }
 
+    @Test fun `팝업이 받는 자리는 누르고 덮였는지 모른다고 경고한다`() {
+        open("CoveredTouchPreviewsKt.CoveredByPopupPreview")
+        val file = "CoveredTouchPreviews.kt"
+        pressed(line(file, "Text(\"clear"))
+        for (marker in listOf("Text(\"under", "Text(\"popup\"")) {
+            val touched = touch(line(file, marker)) as TouchResult.Settled
+            assertTrue(touched.result.shot.out.warnings.single().contains("다른 창"), "$marker: ${touched.result.shot.out.warnings}")
+        }
+    }
+
     companion object {
         private const val DARK = 100
 
