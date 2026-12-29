@@ -45,9 +45,12 @@ import prevue.domain.model.ModuleGraph
 import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Watchers
-import prevue.application.service.Status
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.RenderWait
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.domain.model.LiveFrame
+import prevue.domain.model.FrameReport
 import prevue.application.service.SettledShot
 import prevue.application.port.Compiler
 import prevue.application.port.EngineLog
@@ -61,9 +64,8 @@ import prevue.application.port.PreviewRepository
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
 import prevue.application.service.Engine
-import prevue.application.service.Live
+import prevue.application.service.LivePreview
 import prevue.application.service.QuietFill
-import prevue.application.service.LiveLoop
 import prevue.common.PrevueDispatchers
 
 @DependencyGraph(
@@ -76,7 +78,7 @@ internal interface TestGraph {
     val sourceFiles: SourceFileRepository
     val engine: Engine
     val startServer: StartServer
-    val live: Live
+    val live: LivePreview
 
     val hotReload: HotReload
     val resourcePatches: ResourcePatches
@@ -85,7 +87,9 @@ internal interface TestGraph {
     val boards: Boards
     val cardWrites: CardWrites
     val quietFill: QuietFill
-    val status: Status
+    val status: WorkspaceStatus
+    val renderWait: RenderWait
+    val catalog: PreviewCatalog
     val tabs: Tabs
     val firstShow: prevue.infrastructure.controller.cli.FirstShow
 
@@ -157,7 +161,7 @@ internal fun testGraph(
     createGraphFactory<TestGraph.Factory>().create(ports, workspace, scope, hooks, checkout, target, clock, monotonic, quietMs).also { it.startServer() }
 
 internal val TestGraph.screen: StateFlow<LiveFrame?> get() = live.screen
-internal val TestGraph.frames: StateFlow<LiveLoop.Report> get() = live.frames
+internal val TestGraph.frames: StateFlow<FrameReport> get() = live.frames
 internal val TestGraph.watching: StateFlow<Boolean> get() = live.watching
 internal suspend fun TestGraph.watchScreen(on: Boolean) = live.watch(on)
 internal suspend fun TestGraph.awaitSettled(): SettledShot = engine.settledLatest()

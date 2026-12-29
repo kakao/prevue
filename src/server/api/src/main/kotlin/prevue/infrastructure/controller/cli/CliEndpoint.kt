@@ -17,8 +17,9 @@ import prevue.domain.model.TypeResult
 import prevue.domain.model.ScrollResult
 import prevue.application.service.Boards
 import prevue.application.service.HotReload
-import prevue.application.service.Live
-import prevue.application.service.Status as StatusService
+import prevue.application.service.LivePreview
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.infrastructure.controller.http.mapper.status
 import prevue.infrastructure.controller.http.mapper.toJson
@@ -43,7 +44,6 @@ import prevue.infrastructure.controller.cli.command.Show
 import prevue.infrastructure.controller.cli.command.Status
 import prevue.infrastructure.controller.cli.command.Touch
 import prevue.infrastructure.controller.cli.command.Type
-import prevue.infrastructure.controller.cli.command.WAIT_SECONDS
 import prevue.infrastructure.controller.cli.command.Wait
 import prevue.infrastructure.controller.cli.command.given
 import prevue.infrastructure.controller.cli.verdict.CHOOSE
@@ -51,10 +51,7 @@ import prevue.infrastructure.controller.cli.verdict.FAILED
 import prevue.infrastructure.controller.cli.verdict.Reply
 import prevue.infrastructure.controller.cli.verdict.Verdict
 import prevue.infrastructure.controller.cli.verdict.composablePreviews
-import prevue.infrastructure.controller.cli.verdict.reply
 import prevue.infrastructure.controller.http.HttpEndpoint
-import prevue.infrastructure.controller.http.HttpSeat
-import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.body
 import prevue.infrastructure.controller.http.failed
 import prevue.infrastructure.controller.http.int
@@ -62,23 +59,19 @@ import prevue.infrastructure.controller.http.json
 
 @ContributesIntoSet(AppScope::class)
 public class CliEndpoint @Inject internal constructor(
-    private val status: StatusService,
+    private val status: WorkspaceStatus,
+    private val catalog: PreviewCatalog,
     private val tabs: Tabs,
     private val boards: Boards,
-    private val live: Live,
+    private val live: LivePreview,
     private val hotReload: HotReload,
-    private val firstShow: FirstShow,
-    seat: HttpSeat,
-    private val observed: LiveStats,
+    renderWait: CliRenderWait,
+    private val server: CliStatus,
 ) : HttpEndpoint {
-    private val port = seat.port
-    private val root = seat.root
-    private val version = seat.version
-
     private val handlers: Map<Command, suspend (Map<String, Any?>) -> Reply> = mapOf(
-        Show to ::show, Wait to ::await, Close to ::close, Previews to ::previews, Board to { board() }, Card to ::card,
+        Show to renderWait::show, Wait to renderWait::await, Close to ::close, Previews to ::previews, Board to { board() }, Card to ::card,
         Reload to ::reload, Render to ::renderNow, Selection to { selection() }, Focus to ::focus, Touch to ::touch,
-        Scroll to ::scroll, Type to ::type, Status to { readStatus() },
+        Scroll to ::scroll, Type to ::type, Status to { server.reply() },
     )
     private val posted = routes("POST")
     private val read = routes("GET")
@@ -94,7 +87,7 @@ public class CliEndpoint @Inject internal constructor(
         .mapNotNull { command -> (command.runs as? Runs.Route)?.takeIf { it.method == method }?.let { it.path to command } }.toMap()
 
     override suspend fun route(ex: HttpExchange, path: String, method: String): Boolean {
-        if (path == "/identity") { ex.json(200, mapOf("root" to root)); return true }
+        if (path == "/identity") { ex.json(200, server.identity()); return true }
         if (method == "POST" && path == (Selection.runs as Runs.Route).path) { select(ex); return true }
         val command = posted[path].takeIf { method == "POST" } ?: read[path] ?: return false
         val reply = handled(command, ex)
@@ -110,28 +103,6 @@ public class CliEndpoint @Inject internal constructor(
         if (code == 500) e.printStackTrace()
         Reply(code, body)
     }
-
-    private suspend fun readStatus(): Reply {
-        val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
-        val busy = if (tabs.catchUpIfFree("status")) emptyMap() else mapOf("busy" to true)
-        return Reply(200, busy + status.read().toJson() + observed.observed() + where)
-    }
-
-    private suspend fun show(b: Map<String, Any?>): Reply {
-        val target = requireNotNull(b.given(Show.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
-        val index = b.given(Show.index)?.toInt()
-        val params = b.given(Show.params).orEmpty()
-        val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
-            ?: tabs.openPreview(target, index, params, b.string("by") ?: "http")
-        if (status.board() == null || status.interactive()) return shown.reply()
-        val waited = status.awaitBoard(timeoutMs(b.given(Show.timeout)))
-        return waited.reply(moved(shown), b.given(Show.detail) == true)
-    }
-
-    private fun moved(shown: ShowResult): Map<String, Any?> =
-        mapOf("tab" to (shown.tab?.name?.lowercase() ?: activeFile())) + (shown.closedTab?.let { mapOf("closedTab" to it) } ?: emptyMap())
-
-    private fun activeFile() = status.activeTab()?.file?.id?.location
 
     private suspend fun close(b: Map<String, Any?>): Reply {
         val target = requireNotNull(b.given(Close.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
@@ -185,12 +156,12 @@ public class CliEndpoint @Inject internal constructor(
             return composablePreviews(of, indexed(of), File(status.module().repo).canonicalPath)
         }
         val f = File(requireNotNull(b.given(Previews.file)) { "file 또는 of가 필요하다" })
-        return Reply(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.projectSource(f.path)).map { it.toJson() }))
+        return Reply(200, mapOf("file" to f.absolutePath, "previews" to catalog.listPreviews(f.path).map { it.toJson() }))
     }
 
     private suspend fun indexed(of: String) = withTimeoutOrNull(INDEX_MS) {
-        while (status.findPreviews(of) == null) delay(INDEX_STEP_MS)
-        status.findPreviews(of)
+        while (catalog.previewsOf(of) == null) delay(INDEX_STEP_MS)
+        catalog.previewsOf(of)
     }
 
     private suspend fun renderNow(b: Map<String, Any?>): Reply {
@@ -208,13 +179,6 @@ public class CliEndpoint @Inject internal constructor(
         val r = hotReload.applySave(b.given(Reload.files).orEmpty(), b.string("by") ?: "http")
         return Reply(okOr422(r.ok), r.toJson())
     }
-
-    private suspend fun await(b: Map<String, Any?>): Reply {
-        val r = status.awaitRender(b.given(Wait.files).orEmpty(), timeoutMs(b.given(Wait.timeout)))
-        return r.reply(mapOf("tab" to activeFile()), b.given(Wait.detail) == true)
-    }
-
-    private fun timeoutMs(seconds: Number?) = ((seconds ?: WAIT_SECONDS).toDouble() * 1000).toLong()
 
     private suspend fun touch(b: Map<String, Any?>): Reply {
         val type = b.given(Touch.action) ?: "tap"

@@ -1,4 +1,5 @@
 import { useMessages } from '../messages';
+import { Spinner } from '../shared/ui/Spinner';
 
 export function PreparationProgress() {
   const { phrase } = useMessages();
@@ -6,7 +7,7 @@ export function PreparationProgress() {
     <h1 id="headline" role="status" aria-live="polite">{phrase('prep.phase.project')}</h1>
     <p id="detail">{phrase('prep.detail')}</p>
     <p className="prep-pill">
-      <svg className="prep-spinner" viewBox="0 0 14 14" aria-hidden="true"><circle className="prep-track" cx="7" cy="7" r="5" /><circle className="prep-arc" cx="7" cy="7" r="5" /></svg>
+      <Spinner />
       <span id="now"></span>
       <span className="prep-clock" id="clock"></span>
       <span className="prep-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>

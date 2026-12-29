@@ -12,7 +12,7 @@ import prevue.domain.policy.LiteralPolicy
 
 @SingleIn(AppScope::class)
 @Inject
-class LiteralPatches(private val monotonic: MonotonicClock, private val engine: Engine, private val sources: SourceFileRepository) {
+internal class LiteralPatches(private val monotonic: MonotonicClock, private val engine: Engine, private val sources: SourceFileRepository) {
     private class Known(val text: String, val owner: String?, val sites: List<LiteralSite>, val epoch: Int)
     private val known = HashMap<SourceId, Known>()
     private var epoch = 0

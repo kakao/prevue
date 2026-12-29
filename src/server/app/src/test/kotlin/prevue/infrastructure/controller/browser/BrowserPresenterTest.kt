@@ -419,5 +419,5 @@ class BrowserPresenterTest {
     private fun awaitState(timeoutMs: Long = 5_000, ok: (BrowserState) -> Boolean): BrowserState =
         awaitValue({ now().let { state -> "상태: busy=${state.busy} note=${state.boardNote} timing=${state.timing}" } }, timeoutMs) { now().takeIf(ok) }
 
-    private fun awaitIndex() = awaitUntil("색인이 서기") { uc.status.readSourceIndex() != null }
+    private fun awaitIndex() = awaitUntil("색인이 서기") { uc.catalog.sourceIndex() != null }
 }

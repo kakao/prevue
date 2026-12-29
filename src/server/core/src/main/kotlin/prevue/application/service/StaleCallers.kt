@@ -25,7 +25,7 @@ import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
 @Inject
-class StaleCallers(
+internal class StaleCallers(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
@@ -149,7 +149,7 @@ class StaleCallers(
 
     fun text(f: SourceId): String? = sources.read(f)
 
-    fun projectSource(path: String): SourceId = sources.requireInProject(sources.identify(path))
+    fun projectSource(path: String): SourceId = sources.requireProjectSource(path)
 
     fun sourcesOf(ids: List<SourceId>) = ids.map(sources::source)
 

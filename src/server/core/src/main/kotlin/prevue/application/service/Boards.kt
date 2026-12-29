@@ -27,14 +27,13 @@ import prevue.domain.policy.CardPolicy
 import prevue.domain.policy.CardPolicy.Decision
 
 @SingleIn(AppScope::class)
-@Inject
-class Boards(
+class Boards @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
     private val callers: StaleCallers,
-    private val liveService: Live,
+    private val liveService: LivePreview,
     private val scope: CoroutineScope,
     private val writes: CardWrites,
 ) {
@@ -42,7 +41,7 @@ class Boards(
 
     private val filling = MutableStateFlow(0)
 
-    fun fill(by: String, since: Long? = null) {
+    internal fun fill(by: String, since: Long? = null) {
         val board = ws.now.board ?: return
         val t0 = monotonic.nowNs()
         filling.update { it + 1 }
@@ -65,7 +64,7 @@ class Boards(
         while (i < board.cards.size) {
             val now = sameRound(board)?.takeUnless { ws.now.interactive } ?: return null
             val index = i++
-            if (now.cards[index].fresh(board.gen)) continue
+            if (now.cards[index].hasResultFor(board.gen)) continue
             val tc = monotonic.nowNs()
             val result = try { drawCard(index, false, by, await = false) } catch (e: CancellationException) { throw e }
                     catch (e: Throwable) { System.err.println("[prevue] 보드 카드 $index 그리기 실패: $e"); null }
@@ -102,11 +101,11 @@ class Boards(
         val gen = board.gen
         val running = board.cards[index].writing(gen)?.let(writes::running)
         val card = if (running == null) boardWith(index).cards[index] else board.cards[index]
-        return when (val decision = CardPolicy.decide(card.fresh(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)) {
+        val decision = CardPolicy.decide(card.hasResultFor(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)
+        return when (decision) {
             Decision.Fresh -> CompletableDeferred(when (val result = card.result!!) {
                 is CardResult.Drawn -> result.copy(index = index, cached = true)
                 is CardResult.WriteFailed -> result.copy(index = index, cached = true)
-                else -> result
             })
             Decision.Writing -> running!!
             is Decision.Skip -> CompletableDeferred(CardResult.Skipped(index, decision.reason))

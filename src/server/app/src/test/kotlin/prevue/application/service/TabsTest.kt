@@ -145,7 +145,7 @@ class TabsTest {
         val card = fx.previewFile("NewsCard")
         show(card); show(screen)
         runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
-        val answer = runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) }
+        val answer = runBlocking { uc.renderWait.awaitRender(listOf(card.path), 2_000) }
         assertTrue(answer is WaitResult.BoardDone, "$answer")
         assertEquals(screen.canonicalPath, (answer as WaitResult.BoardDone).file.id.location)
     }
@@ -513,7 +513,7 @@ class TabsTest {
         ws.noteCreated(listOf(card.observedSource().id), emptyList())
         fx.compiler.ok = false
         show(link)
-        val answer = runBlocking { uc.status.awaitRender(listOf(link.path), 2_000) }
+        val answer = runBlocking { uc.renderWait.awaitRender(listOf(link.path), 2_000) }
         assertTrue(answer is WaitResult.CompileFailed, "$answer")
         assertEquals(setOf(card.observedSource().id), ws.now.newFiles, "남의 탓일 수 있는 실패면 다음 컴파일이 다시 싣는다")
 
@@ -601,7 +601,7 @@ class TabsTest {
         show(card)
         card.writeText("package demo\nfun NewsCard0() {}\n")
         runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
-        val vacant = runCatching { runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) } }.exceptionOrNull()
+        val vacant = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(card.path), 2_000) } }.exceptionOrNull()
         assertTrue(vacant is VacantTab, "빈 탭은 지난 그림이 아니라 그 까닭으로 답한다: $vacant")
 
         fx.compiler.ok = false
@@ -609,7 +609,7 @@ class TabsTest {
         assertEquals(ReloadResult.NothingShown, runBlocking { uc.hotReload.applySave(listOf(card.path), "test") })
         assertTrue("compile" in ws.now.stale)
         assertNull(ws.now.board)
-        val failed = runCatching { runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) } }.exceptionOrNull()
+        val failed = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(card.path), 2_000) } }.exceptionOrNull()
         assertTrue(failed != null && failed !is VacantTab, "컴파일 실패로 답한다: $failed")
     }
 

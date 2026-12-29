@@ -69,7 +69,7 @@ class BoardAsideFillTest {
         uc.quietFill.quietWaitGen.awaitState("새 회차의 잠잠함 대기") { it == uc.workspace.now.board!!.gen }
         assertEquals(emptyList<Any>(), cardAsides())
         val board = uc.workspace.now.board!!
-        assertFalse(board.cards[1].fresh(board.gen))
+        assertFalse(board.cards[1].hasResultFor(board.gen))
 
         runBlocking { uc.boards.exitInteractiveCurrent("test") }
         uc.workspace.awaitBoardFilled()

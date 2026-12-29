@@ -25,7 +25,7 @@ import prevue.domain.policy.StaleReasons
 
 @SingleIn(AppScope::class)
 @Inject
-class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine) {
+internal class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine) {
     suspend fun show(ed: WorkspaceEditor, spec: PreviewSpec, by: String, draw: Draw = Draw(), save: SaveDraw? = null): ShowResult = try {
         paint(ed, spec, by, draw, save)
     } finally {

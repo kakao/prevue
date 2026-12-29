@@ -81,7 +81,7 @@ class HotSwapRunnerTest {
         val fresh = fx.previewFile("Fresh")
         val line = firstLog {
             client.fireStructure(created = listOf(fresh))
-            awaitUntil("목록에 오기") { uc.status.readPreviewFiles()!!.any { it.file.id == fresh.observedSource().id } }
+            awaitUntil("목록에 오기") { uc.catalog.list()!!.any { it.file.id == fresh.observedSource().id } }
             client.fire(fx.file)
         }
         assertTrue(line.startsWith("reload [${fx.file.name}]"), line)
@@ -104,12 +104,12 @@ class HotSwapRunnerTest {
         assertTrue(fx.file.delete())
         client.fireStructure(deleted = listOf(fx.file))
         assertEquals(Vacancy.DELETED, uc.workspace.now.activeTabOrNull()?.vacant)
-        assertTrue(uc.status.readPreviewFiles()!!.none { it.file.id == source })
+        assertTrue(uc.catalog.list()!!.none { it.file.id == source })
         fx.file.writeText(content)
         client.fireStructure(created = listOf(fx.file))
         uc.workspace.awaitBoardFilled()
         assertEquals(source, uc.workspace.now.board!!.file.id)
-        assertTrue(uc.status.readPreviewFiles()!!.any { it.file.id == source })
+        assertTrue(uc.catalog.list()!!.any { it.file.id == source })
     }
 
     @Test fun `색인 실패를 저장 결과 다음에 기록하고 다음 변경도 받는다`() {

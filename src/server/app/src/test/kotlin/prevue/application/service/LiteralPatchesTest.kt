@@ -45,7 +45,7 @@ class LiteralPatchesTest {
     private fun TestGraph.watch(vararg files: File = arrayOf(fx.file)): ReloadResult = runBlocking {
         hotReload.applySave(files.map(File::getPath), "watch", SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     }
-    private fun TestGraph.waited(): WaitResult = runBlocking { status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+    private fun TestGraph.waited(): WaitResult = runBlocking { renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
 
     @Test fun `같은 내용의 감시 저장은 컴파일도 렌더도 하지 않는다`() {
         val uc = opened()

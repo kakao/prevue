@@ -1,0 +1,13 @@
+.spinner {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  animation: spin var(--duration-long3) linear infinite;
+  animation-delay: var(--spin-offset, 0ms);
+}
+.spinner circle { fill: none; stroke-width: 2px; stroke-linecap: round; transform-origin: center; }
+.track { stroke: var(--skeleton); }
+.arc { stroke: var(--on-surface-variant); stroke-dasharray: 11.781 19.635; transform: rotate(-90deg); }
+@keyframes spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

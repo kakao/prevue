@@ -18,7 +18,7 @@ internal class BrowserGallery(
 
     private fun GalleryCards.Card.toJson(): Map<String, Any?> = mapOf(
         "sheets" to sheets,
-        "front" to front.map { d -> d.shot.let { mapOf("i" to it.index, "name" to it.name, "variant" to it.variant, "image" to it.toImage()) } },
+        "front" to front.map { mapOf("i" to it.index, "name" to it.name, "variant" to it.variant, "image" to it.toImage()) },
         "failure" to failure?.toJson(),
     )
 }

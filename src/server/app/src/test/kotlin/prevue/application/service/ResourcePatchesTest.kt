@@ -102,7 +102,7 @@ class ResourcePatchesTest {
         val (uc, f) = opened()
         write(f, xml("title" to "B", "done" to "Done"))
         uc.watch(f)
-        val w = runBlocking { uc.status.awaitRender(listOf(f.path), timeoutMs = 5_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(f.path), timeoutMs = 5_000) }
         assertTrue(w is WaitResult.BoardDone && w.complete, "$w")
     }
 
@@ -131,7 +131,7 @@ class ResourcePatchesTest {
         write(file, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         assertTrue(uc.watch(file) is ReloadResult.Rendered)
         assertEquals(listOf(fx.file), fx.compiler.compiled.last())
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(file.path, fx.file.path), timeoutMs = 2_000) } is WaitResult.BoardDone)
+        assertTrue(runBlocking { uc.renderWait.awaitRender(listOf(file.path, fx.file.path), timeoutMs = 2_000) } is WaitResult.BoardDone)
     }
 
     @Test fun `감시가 values 저장을 아직 알리지 않았어도 코드 저장이 먼저 읽는다`() {
@@ -194,7 +194,7 @@ class ResourcePatchesTest {
         assertTrue("Ask your agent to refresh the resources for ${uc.workspace.now.current!!.file!!.location}" in s.remedy.text, s.remedy.text)
         assertTrue("new entry" in s.message?.text.orEmpty(), s.message?.text)
         assertTrue(fx.renderer.shown.isEmpty(), "다시 그렸다")
-        val w = runBlocking { uc.status.awaitRender(listOf(f.path), timeoutMs = 2_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(f.path), timeoutMs = 2_000) }
         assertTrue(w is WaitResult.BoardDone && w.stale.containsKey(StaleReasons.RESOURCES), "$w")
     }
 

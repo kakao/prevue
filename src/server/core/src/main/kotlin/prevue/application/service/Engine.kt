@@ -31,6 +31,7 @@ import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
 import prevue.domain.model.RenderOutput
 import prevue.domain.model.LiveFrame
+import prevue.domain.model.FrameReport
 
 @SingleIn(AppScope::class)
 @Inject
@@ -53,8 +54,7 @@ class Engine(
                 while (isActive) {
                     val c = next() ?: continue
                     if (!isActive) { c.reply.cancel(); break }
-                    running.value = true
-                    try { c.run() } finally { running.value = false }
+                    c.run()
                 }
             } finally {
                 inbox.cancel()
@@ -84,12 +84,18 @@ class Engine(
         }
     }
 
-    private class Command<T>(private val block: suspend () -> T) {
+    private inner class Command<T>(private val block: suspend () -> T) {
         val reply = CompletableDeferred<T>()
+
+        private suspend fun execute(): T {
+            running.value = true
+            try { return block() } finally { running.value = false }
+        }
+
         suspend fun run() {
             if (reply.isCancelled) return
             try {
-                reply.complete(block())
+                reply.complete(execute())
             } catch (e: CancellationException) {
                 reply.cancel(e)
                 throw e
@@ -114,7 +120,7 @@ class Engine(
     val screen: StateFlow<LiveFrame?> get() = loop.screen
     val shots: SharedFlow<SettledShot> get() = loop.shots
     val watching: StateFlow<Boolean> get() = loop.watching
-    val frames: StateFlow<LiveLoop.Report> get() = loop.report
+    val frames: StateFlow<FrameReport> get() = loop.report
     val unrecorded: SettledShot? get() = loop.unrecorded
     fun take(shot: SettledShot): Boolean = loop.take(shot)
 
@@ -147,7 +153,7 @@ class Engine(
     suspend fun touch(type: String, x: Int, y: Int): Long = call { loop.touch(type, x, y) }
     suspend fun type(text: String): Pair<Long, String?> = call { loop.type(text) }
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> = call { loop.wheel(x, y, dx, dy) }
-    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: LiveLoop.Rider): Pair<Long, Boolean> =
+    internal suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: LiveLoop.Rider): Pair<Long, Boolean> =
         call { loop.seek(x, y, dx, dy, pieces, rider) }
     suspend fun watch(on: Boolean) = call { loop.watch(on) }
     suspend fun settled(seq: Long, semantics: Boolean = false): SettledShot = call { loop.await(seq, semantics) }.await()

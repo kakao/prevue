@@ -114,7 +114,6 @@
   ],
   "src/components/Veil.tsx": [],
   "src/components/Workspace.tsx": [
-    "architecture/no-effect useLayoutEffect WorkspaceLoading 4529172c196c",
     "architecture/no-effect useLayoutEffect ZoomControls 3c68fba63dea",
     "architecture/no-effect useLayoutEffect SystemUiControl 1dfcc398d14b",
     "architecture/no-effect useLayoutEffect SystemUiControl eb7dd80f3182",

@@ -20,9 +20,10 @@ import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PendingRender
 import prevue.domain.model.LiveFrame
+import prevue.domain.model.FrameReport
 import prevue.domain.policy.Pacing
 
-class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> Long, private val log: (String) -> Unit) {
+internal class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> Long, private val log: (String) -> Unit) {
     private var session: LiveSession? = null
     private var pacing: Pacing? = null
     private var nextAt: Long? = null
@@ -49,10 +50,8 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit): Boolean
     }
 
-    data class Report(val stats: Map<String, Any?>, val trace: List<Map<String, Any?>>)
-
-    private val _report = MutableStateFlow(Report(emptyMap(), emptyList()))
-    val report: StateFlow<Report> = _report
+    private val _report = MutableStateFlow(FrameReport(emptyMap(), emptyList()))
+    val report: StateFlow<FrameReport> = _report
     private val _latest = MutableStateFlow<SettledShot?>(null)
     val unrecorded: SettledShot? get() = _latest.value?.takeUnless { it.claimed }
     fun take(shot: SettledShot): Boolean = _latest.compareAndSet(shot, null)
@@ -299,7 +298,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     }
 
     private fun report(p: Pacing, t: Long) {
-        _report.value = Report(p.stats(t), p.trace.toList())
+        _report.value = FrameReport(p.stats(t), p.trace.toList())
     }
 
     private fun rest() {

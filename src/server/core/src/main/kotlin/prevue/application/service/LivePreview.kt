@@ -5,6 +5,7 @@ import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import prevue.domain.model.Aim
 import prevue.domain.model.Card
@@ -13,6 +14,7 @@ import prevue.domain.model.CardResult
 import prevue.domain.model.ComposableOrigin
 import prevue.domain.model.Cover
 import prevue.domain.model.LiveFrame
+import prevue.domain.model.FrameReport
 import prevue.domain.model.LiveTree
 import prevue.domain.model.Miss
 import prevue.domain.model.Pointed
@@ -39,7 +41,7 @@ import prevue.domain.policy.Thumbnails
 import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
-class Live @Inject internal constructor(
+class LivePreview @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
@@ -48,7 +50,7 @@ class Live @Inject internal constructor(
     private val catalog: PreviewCatalog,
 ) {
     val screen: StateFlow<LiveFrame?> get() = engine.screen
-    val frames: StateFlow<LiveLoop.Report> get() = engine.frames
+    val frames: StateFlow<FrameReport> get() = engine.frames
     val watching: StateFlow<Boolean> get() = engine.watching
 
     suspend fun watch(on: Boolean) = engine.watch(on)
@@ -151,7 +153,18 @@ class Live @Inject internal constructor(
         )
     }
 
-    suspend fun settle(settled: SettledShot): Unit = ws.exclusive { ed -> live.settle(ed, settled) }
+    suspend fun recordSettledShots() {
+        engine.shots.collect { shot ->
+            if (shot.claimed) return@collect
+            try {
+                ws.exclusive { ed -> live.settle(ed, shot) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                System.err.println("[prevue] 정착을 기록하지 못했다: $failed")
+            }
+        }
+    }
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
         val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
@@ -173,7 +186,7 @@ class Live @Inject internal constructor(
 
     suspend fun setSystemUi(systemUi: SystemUi, by: String): ShowResult? = ws.exclusive { ed -> overrideWithin(ed, by, systemUi = systemUi) }
 
-    suspend fun overrideWithin(
+    internal suspend fun overrideWithin(
         ed: WorkspaceEditor, by: String, size: ScreenSize? = null, systemUi: SystemUi? = null, edgeToEdge: EdgeToEdge? = null,
     ): ShowResult? = when (val adjusted = adjust(ed, by, size, systemUi, edgeToEdge, settle = true)) {
         Adjusted.Unchanged, Adjusted.Sent -> null

@@ -195,7 +195,7 @@ class UseCaseTest {
         uc.save()
         runBlocking { uc.boards.awaitFills() }
         assertEquals(listOf(ws.now.board!!.cards[0].spec), fx.renderer.shown.toList())
-        assertFalse(ws.now.board!!.cards[1].fresh(ws.now.board!!.gen))
+        assertFalse(ws.now.board!!.cards[1].hasResultFor(ws.now.board!!.gen))
     }
 
     @Test fun `current는 live 태스크이고 reload는 board focus부터 그린다`() {
@@ -434,13 +434,13 @@ class UseCaseTest {
         uc.save()
 
         fx.file.setLastModified(40_000_000)
-        val stale = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 20) }
+        val stale = runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 20) }
         assertTrue(stale is WaitResult.TimedOut)
 
         uc.save()
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }.ok)
+        assertTrue(runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }.ok)
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        val waiting = queued { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         fx.file.setLastModified(60_000_000)
         uc.save()
         assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
@@ -449,7 +449,7 @@ class UseCaseTest {
     @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
         var wallMs = 10_000_000L
         val uc = fx.graph(clock = { wallMs }, monotonic = { testScheduler.currentTime * 1_000_000 })
-        val waiting = async { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 50) }
+        val waiting = async { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 50) }
         runCurrent()
 
         wallMs += 10_000
@@ -466,18 +466,18 @@ class UseCaseTest {
 
     @Test fun `기다릴 수 없는 파일은 기다리지 않고 거절한다`() {
         val idle = fx.graph()
-        val none = runCatching { runBlocking { idle.status.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
+        val none = runCatching { runBlocking { idle.renderWait.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(none is IllegalArgumentException && "기다릴 파일이 없다" in none.message!!, "$none")
 
         val uc = opened()
-        val gone = runCatching { runBlocking { uc.status.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
+        val gone = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(gone is IllegalArgumentException && "파일이 없다" in gone.message!!, "$gone")
         val outside = java.io.File(fx.root, "elsewhere/Out.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
-        val out = runCatching { runBlocking { uc.status.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
+        val out = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(out is IllegalArgumentException && "감시하지 않는 파일" in out.message!! && "Out.kt" in out.message!!, "$out")
 
         val unwatched = fx.graph(watchRoots = false)
-        val off = runCatching { runBlocking { unwatched.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
+        val off = runCatching { runBlocking { unwatched.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(off is IllegalArgumentException && "감시가 꺼져 있다" in off.message!!, "$off")
     }
 
@@ -491,7 +491,7 @@ class UseCaseTest {
         val uc = fx.graph()
         runBlocking { uc.tabs.openPreview("demo.CardsKt.Card0", null, emptyMap(), "test") }
         uc.save()
-        val answer = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        val answer = runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         assertEquals(fx.file.canonicalPath, (answer as WaitResult.BoardDone).file.id.location)
     }
 
@@ -502,7 +502,7 @@ class UseCaseTest {
         val reload = async { uc.hotReload.applySave(listOf(fx.file.path), "test") }
         assertTrue(fx.renderer.codeEntered.tryAcquire(5, TimeUnit.SECONDS))
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        val waiting = queued { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         assertFalse(waiting.isDone, "세대가 오르기 전에 await가 답했다")
 
         gate.countDown()
@@ -841,7 +841,7 @@ class UseCaseTest {
         runBlocking { uc.boards.focus(0, by = "test") }
         uc.save()
         val board = ws.now.board!!
-        assertTrue(board.cards.drop(1).none { it.fresh(board.gen) })
+        assertTrue(board.cards.drop(1).none { it.hasResultFor(board.gen) })
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
         ws.awaitBoardFilled()
     }
@@ -887,17 +887,17 @@ class UseCaseTest {
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
         fx.compiler.ok = true
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.libFile.path), timeoutMs = 2_000) } is WaitResult.CompileFailed)
+        assertTrue(runBlocking { uc.renderWait.awaitRender(listOf(fx.libFile.path), timeoutMs = 2_000) } is WaitResult.CompileFailed)
 
         fx.file.setLastModified(1_000)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        val answer = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
+        val answer = runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
         assertTrue(answer is WaitResult.BoardDone, "$answer")
         assertTrue("compile" in (answer as WaitResult.BoardDone).stale)
 
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
-        assertTrue(runBlocking { uc.status.awaitRender(emptyList(), timeoutMs = 2_000) } is WaitResult.CompileFailed)
+        assertTrue(runBlocking { uc.renderWait.awaitRender(emptyList(), timeoutMs = 2_000) } is WaitResult.CompileFailed)
     }
 
     @Test fun `채우기는 다 쓴 뒤 연 시각 기점으로 보드 시간을 한 번 알린다`() {
