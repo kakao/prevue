@@ -281,7 +281,8 @@ try {
   await ready();
   await replay.begin();
   await replay.replay(state => { state.error = '기기 인셋 적용 실패 검증'; });
-  await until(`document.querySelector('#workspaceLoading').classList.contains('failed')`);
+  const failure = await evaluate(`import('/js/strings.js').then(m=>m.phrase('workspace.loading.failed'))`);
+  await until(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failure)})`);
   await check(`!document.querySelector('#shot').hasAttribute('src') && getComputedStyle(document.querySelector('#insetOverlay')).visibility==='hidden' && getComputedStyle(document.querySelector('#insetMarks')).visibility==='hidden' && !document.querySelector('#workspaceLoading').hidden`, '인셋 렌더 실패는 옛 그림 · 인셋 띠를 숨기고 실패를 표시');
   const beforeFailureInput = await evaluate(`__touches.length`);
   const middle = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);

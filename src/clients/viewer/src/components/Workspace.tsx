@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
 import { Spinner } from '../shared/ui/Spinner';
@@ -27,12 +27,15 @@ export function WorkspaceLoading({ host }: { host?: HTMLElement }) {
   const { phrase } = useMessages();
   const { element, place } = useHost(host);
   const { on, failed } = useSyncExternalStore(loadingView.subscribe, loadingView.get);
-  useLayoutEffect(() => {
-    if (!element) return;
-    element.hidden = !on;
-    element.classList.toggle('failed', failed);
-  }, [element, on, failed]);
-  const body = <>{!failed && <Spinner />}<span id="workspaceLoadingText">{phrase(failed ? 'workspace.loading.failed' : 'workspace.loading')}</span></>;
+  const show = useCallback((label: HTMLSpanElement | null) => {
+    if (!label || !element) return;
+    element.hidden = false;
+    return () => { element.hidden = true; };
+  }, [element]);
+  const body = <>
+    {!failed && <Spinner />}
+    <span id="workspaceLoadingText" ref={on ? show : undefined}>{phrase(failed ? 'workspace.loading.failed' : 'workspace.loading')}</span>
+  </>;
   return place(body, loadingHost);
 }
 

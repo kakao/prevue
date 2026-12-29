@@ -3,12 +3,9 @@ const preparationStyles = ['tokens.css', 'preparation.css', `${moduleStyles}.css
 export const globalStyles = ['tokens.css', 'style.css', 'resize.css', 'preparation.css'];
 const viewerStyles = [...globalStyles, `${moduleStyles}.css`];
 
-export function checkPageStyles(template, html) {
-  const allowed = template === 'prepare.html' ? preparationStyles : viewerStyles;
-  const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]);
-  if (sheets.length !== allowed.length || !allowed.every((name, index) => sheets[index] === name)) {
-    throw Error(`${template} 스타일 경로가 예상과 다르다: ${sheets.join(', ')}`);
-  }
+export function styleLinks(template) {
+  const sheets = template === 'prepare.html' ? preparationStyles : viewerStyles;
+  return sheets.map(name => `<link rel="stylesheet" href="${name}">`).join('\n');
 }
 
 export function servedDuringPreparation(name) {

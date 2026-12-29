@@ -4,7 +4,7 @@ import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkChunkNames, checkPageStyles, moduleStyles, servedDuringPreparation } from './chunk-names.mjs';
+import { checkChunkNames, moduleStyles, servedDuringPreparation, styleLinks } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
@@ -108,11 +108,11 @@ try {
     if (built.has(name)) throw Error(`빌드 출력과 정적 파일의 이름이 겹친다: ${name}`);
     await mkdir(dirname(join(temporary, name)), { recursive: true });
     let body = await readFile(join(source, 'static', name));
-    if (name === 'index.html' || name === 'prepare.html') checkPageStyles(name, body.toString('utf8'));
-    if (name === 'index.html') {
+    if (name === 'index.html' || name === 'prepare.html') {
       let html = body.toString('utf8');
-      for (const [slot, markup] of Object.entries(shells)) {
-        if (!html.includes(`<!-- prerender:${slot} -->`)) throw Error(`index.html 에 prerender:${slot} 자리가 없다`);
+      const slots = { styles: styleLinks(name), ...(name === 'index.html' ? shells : {}) };
+      for (const [slot, markup] of Object.entries(slots)) {
+        if (!html.includes(`<!-- prerender:${slot} -->`)) throw Error(`${name} 에 prerender:${slot} 자리가 없다`);
         html = html.replace(`<!-- prerender:${slot} -->`, () => markup);
       }
       body = Buffer.from(html);
