@@ -48,7 +48,8 @@ class RenderWaitTest {
     }
 
     @Test fun `상태 조회는 대기를 시작하지 않고 컴파일과 보드 대기는 취소하면 구독을 푼다`() = runTest {
-        val graph = fixture.graph(store = store, monotonic = { testScheduler.currentTime * 1_000_000 })
+        val graph = fixture.graph(store = store, scope = backgroundScope, monotonic = { testScheduler.currentTime * 1_000_000 })
+        runCurrent()
         val subscribers = (store.state as MutableStateFlow<*>).subscriptionCount
         val baseline = subscribers.value
         val compiling = async { graph.renderWait.awaitRender(listOf(fixture.file.path), 500) }
