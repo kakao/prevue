@@ -133,15 +133,17 @@ sealed interface Miss {
     data class OffScreen(override val at: String, val candidates: List<Numbered>) : Miss
     data class Covered(override val at: String, val by: Coverer?) : Miss
     data class Missing(override val at: String) : Miss
-    data class Broken(override val at: String) : Miss
+    data class Broken(override val at: String, val delivery: InputDelivery) : Miss
 }
 
 sealed interface ScrollResult : ActionResult {
     data class Settled(
         val result: ShowResult, val inputSent: Boolean, val container: Container?, val moved: Boolean,
         val appeared: List<SeenItem> = emptyList(), val disappeared: List<GoneItem> = emptyList(),
-        val sought: Boolean = false, val found: SeenItem? = null, val passed: List<GoneItem> = emptyList(),
-    ) : ScrollResult
+        val target: ActionOutcome? = null, val found: SeenItem? = null, val passed: List<GoneItem> = emptyList(),
+    ) : ScrollResult {
+        val sought get() = target != null
+    }
     data class Missed(val miss: Miss) : ScrollResult
 }
 
@@ -153,9 +155,15 @@ data class SeenItem(val index: Int?, val key: Any?, val box: List<Int>?, val vis
 
 data class GoneItem(val index: Int?, val key: Any?, val semantics: Semantics?)
 
+sealed interface TextEntry {
+    enum class Commit : TextEntry { ACCEPTED, DECLINED }
+}
+
 sealed interface TypeResult : ActionResult {
-    data class Settled(val result: ShowResult, val inputSent: Boolean) : TypeResult
-    data class NoField(val why: String) : TypeResult
+    data class Settled(val result: ShowResult, val commit: TextEntry.Commit?) : TypeResult
+    sealed interface Rejected : TypeResult, TextEntry { val why: String }
+    data class NoField(override val why: String) : Rejected
+    data class InputFailed(override val why: String, val delivery: InputDelivery) : Rejected
 }
 
 sealed interface ExternalResult {

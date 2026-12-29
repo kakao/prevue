@@ -8,6 +8,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import prevue.domain.model.ActionAssessment
+import prevue.domain.model.ActionOutcome
 import prevue.domain.model.ActionResult
 import prevue.domain.model.Aim
 import prevue.domain.model.Card
@@ -30,6 +31,7 @@ import prevue.domain.model.Selection
 import prevue.domain.model.SelectionOrigin
 import prevue.domain.model.ShowResult
 import prevue.domain.model.TouchResult
+import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.model.WorkspaceEvent
 import prevue.domain.policy.ActionPolicy
@@ -106,10 +108,12 @@ class LivePreview @Inject internal constructor(
 
     suspend fun type(text: String, by: String): TypeResult = ws.exclusive { ed ->
         val startNs = monotonic.nowNs()
-        live.session(ed, startNs, by)?.let { return@exclusive TypeResult.Settled(it, inputSent = false) }
-        val (seq, why) = engine.type(text)
-        why?.let { return@exclusive TypeResult.NoField(it) }
-        TypeResult.Settled(live.settled(ed, engine.settled(seq), startNs, by), inputSent = true)
+        live.session(ed, startNs, by)?.let { return@exclusive TypeResult.Settled(it, commit = null) }
+        val (seq, entry) = engine.type(text)
+        when (entry) {
+            is TypeResult.Rejected -> entry
+            is TextEntry.Commit -> TypeResult.Settled(live.settled(ed, engine.settled(seq), startNs, by), entry)
+        }
     }
 
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float, by: String): Boolean = ws.exclusive { ed ->
@@ -139,16 +143,16 @@ class LivePreview @Inject internal constructor(
         if (seek?.whole == true) {
             val shot = engine.settledLatest(semantics = true)
             val shown = live.settled(ed, shot, startNs, by)
-            val result = ScrollResult.Settled(shown, inputSent = false, found.container, moved = false, sought = true)
+            val result = ScrollResult.Settled(shown, inputSent = false, found.container, moved = false, target = seek.observed)
             return@exclusive result.reported(passage, shot.look, side, seek)
         }
         val roll = Scrolling.roll(box, amount, horizontal)
-        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
-        if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
-        val shot = engine.settled(seq, semantics = true)
+        val wheel = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
+        if (!wheel.ok) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: "", wheel.delivery))
+        val shot = engine.settled(wheel.seq, semantics = true)
         val shown = live.settled(ed, shot, startNs, by)
         val moved = Scrolling.moved(before.tree, shot.look.tree, box)
-        val result = ScrollResult.Settled(shown, inputSent = true, found.container, moved, sought = seek != null)
+        val result = ScrollResult.Settled(shown, inputSent = true, found.container, moved, target = seek?.observed)
         result.reported(passage, shot.look, side, seek)
     }
 
@@ -158,9 +162,11 @@ class LivePreview @Inject internal constructor(
         if (!after.out.ok) return this
         val ours = { file: String -> sources.candidates(file).isNotEmpty() }
         val report = ScrollReport.of(passage.before, after.tree, pane.copy(moved = moved), ours, passage)
+        val match = seek?.found(after.tree, ours)
         return copy(
+            target = seek?.let { if (match?.whole == true) ActionOutcome.SUCCEEDED else ActionOutcome.FAILED },
             container = container?.copy(list = report.list), appeared = report.appeared, disappeared = report.disappeared,
-            found = seek?.found(after.tree, ours), passed = report.passed,
+            found = match?.item, passed = report.passed,
         )
     }
 

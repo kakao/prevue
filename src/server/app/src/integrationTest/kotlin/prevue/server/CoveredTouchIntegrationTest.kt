@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
+import prevue.domain.model.ActionOutcome
+import prevue.domain.model.InputDelivery
 import prevue.domain.model.Miss
 import prevue.domain.model.RenderFact
 import prevue.domain.policy.ActionPolicy
@@ -83,7 +85,7 @@ class CoveredTouchIntegrationTest {
     private fun pressed(at: String): TouchResult.Settled {
         val touched = touch(at) as? TouchResult.Settled ?: error("$at 을 누르지 못했다")
         assertTrue(touched.result.ok, touched.result.shot.out.message?.text)
-        assertEquals(true, ActionPolicy.assess(touched).actionSucceeded)
+        assertEquals(ActionOutcome.SUCCEEDED, ActionPolicy.assess(touched).action)
         assertEquals(emptyList<String>(), touched.result.shot.out.warnings)
         return touched
     }
@@ -98,7 +100,7 @@ class CoveredTouchIntegrationTest {
     private fun covered(at: String): Miss.Covered {
         val result = touch(at) as TouchResult.Missed
         val assessment = ActionPolicy.assess(result)
-        assertEquals(false, assessment.inputSent)
+        assertEquals(InputDelivery.NOT_SENT, assessment.delivery)
         assertEquals(false, assessment.ok)
         assertEquals(RenderFact.UNKNOWN, assessment.render.overall.rendered)
         return result.miss as Miss.Covered

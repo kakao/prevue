@@ -1,6 +1,7 @@
 package prevue.application.service
 
 import prevue.domain.model.Bitmap
+import prevue.domain.model.InputDelivery
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -181,6 +182,19 @@ class LiveLoopTest {
         assertEquals(listOf(0, 1, 2, 3, 4).map { before + it }, at)
         assertEquals(listOf(200f, 200f, 200f, 200f, 0f), fake.scrolls.map { it[3] })
         assertTrue(a.settled(seq).settled)
+    }
+
+    @Test fun `첫 휠 조각을 보낸 뒤 프레임이 실패해도 전달 사실이 남는다`() = runTest {
+        val engine = actor()
+        engine.ensure(card, interactive = false)
+        fake.tickThrows = IllegalStateException("프레임 실패")
+        val result = engine.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
+            override suspend fun frame(session: LiveSession) = Unit
+            override suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit) = false
+        })
+        assertFalse(result.ok)
+        assertEquals(listOf(200f), fake.scrolls.map { it[3] })
+        assertEquals(InputDelivery.SENT, result.delivery)
     }
 
     @Test fun `멈춤 훅이 참이면 남은 조각을 버리고 끝에 0 을 넣으며, 따라잡기는 그림이 두 번 그대로일 때까지 돈다`() = runTest {

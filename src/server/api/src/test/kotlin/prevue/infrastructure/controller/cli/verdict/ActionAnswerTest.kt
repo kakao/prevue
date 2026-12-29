@@ -4,6 +4,8 @@ import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.domain.model.ActionOutcome
+import prevue.domain.model.InputDelivery
 import prevue.domain.model.Container
 import prevue.domain.model.FailureKind
 import prevue.domain.model.FocusResult
@@ -15,6 +17,7 @@ import prevue.domain.model.ScrollResult
 import prevue.domain.model.Shot
 import prevue.domain.model.ShowResult
 import prevue.domain.model.TouchResult
+import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.policy.StaleReasons
 import prevue.infrastructure.controller.cli.command.Focus
@@ -67,7 +70,7 @@ class ActionAnswerTest {
     }
 
     @Test fun `scroll 은 정상 그림에서도 목표가 없으면 실패하고 그림이 실패하면 찾았는지 모른다`() {
-        val scroll = ScrollResult.Settled(shown, inputSent = true, container, moved = true, sought = true)
+        val scroll = ScrollResult.Settled(shown, inputSent = true, container, moved = true, target = ActionOutcome.FAILED)
         val missed = scroll.assessedReply()
         assertEquals(404, missed.status)
         val answer = Verdict.of(Scroll, missed)
@@ -75,16 +78,39 @@ class ActionAnswerTest {
         assertEquals(null, answer.getValue("found"))
         assertEquals("/A.png?t=7", answer["imageUrl"])
         assertEquals(true, scroll.toJson()["ok"])
-        val broken = scroll.copy(result = failed).assessedReply()
+        val broken = scroll.copy(result = failed, target = ActionOutcome.UNKNOWN).assessedReply()
         assertEquals(422, broken.status)
         Verdict.of(Scroll, broken).checkResult(ok = false, action = null, rendered = false, fresh = null)
+    }
+
+    @Test fun `입력 전 실패의 진단은 남기고 후속 그림은 미시도다`() {
+        val touch = TouchResult.Settled(failed, inputSent = false)
+        val scroll = ScrollResult.Settled(failed, inputSent = false, container = null, moved = false)
+        val type = TypeResult.Settled(failed, commit = null)
+        for (reply in listOf(touch.assessedReply(), scroll.assessedReply(), type.assessedReply())) {
+            assertEquals(422, reply.status)
+            assertEquals("EXCEPTION", reply.body["failure"])
+            assertEquals(false, reply.body["inputSent"])
+            assertEquals(null, reply.body.getValue("rendered"))
+            assertEquals(null, reply.body.getValue("fresh"))
+        }
+    }
+
+    @Test fun `글자를 보낸 뒤 실패한 경우와 전달 여부를 모르는 오류를 구분한다`() {
+        for ((delivery, sent) in listOf(InputDelivery.UNKNOWN to null, InputDelivery.SENT to true)) {
+            val result = TypeResult.InputFailed("입력 처리 오류", delivery)
+            val answer = Verdict.of(Type, result.assessedReply())
+            answer.checkResult(ok = false, action = false, rendered = null, fresh = null)
+            assertEquals(sent, answer.getValue("inputSent"))
+            assertEquals("입력 처리 오류", answer["error"])
+        }
     }
 
     @Test fun `type 은 필드 없음과 그림 실패와 저장 반영을 모르는 경우를 구분한다`() {
         val missing = Verdict.of(Type, TypeResult.NoField("no focus").assessedReply())
         missing.checkResult(ok = false, action = false, rendered = null, fresh = null)
         assertEquals("no focus", missing["why"])
-        val typed = TypeResult.Settled(failed, inputSent = true)
+        val typed = TypeResult.Settled(failed, TextEntry.Commit.ACCEPTED)
         Verdict.of(Type, typed.assessedReply()).checkResult(ok = false, action = true, rendered = false, fresh = null)
         val stale = mapOf("resources" to StaleReasons.resources(Instant.EPOCH, listOf("icon.png"), null))
         val uncertain = Verdict.of(Type, typed.copy(result = shown.copy(stale = stale)).assessedReply())

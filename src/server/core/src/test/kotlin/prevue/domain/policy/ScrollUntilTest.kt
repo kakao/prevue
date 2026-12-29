@@ -60,7 +60,7 @@ class ScrollUntilTest {
         assertEquals(Source.LISTS, watch.needs(Observed()))
         assertNull(watch.needs(seen))
         assertEquals(Sight.WHOLE, watch.sight(seen))
-        val found = watch.found(tree(rows(4, 8, 900)))!!
+        val found = watch.found(tree(rows(4, 8, 900)))!!.item
         assertEquals(7, found.index)
         assertEquals("Rows.kt:9#8", found.at)
         assertEquals("8번", found.semantics?.text)
@@ -80,16 +80,16 @@ class ScrollUntilTest {
         assertEquals(Sight.NONE, ScrollUntil.watch(ScrollUntil.Target.Text("합계"), t, down).sight(Observed(t)))
         val whole = ScrollUntil.whole(ScrollUntil.Target.Text("합계"), down)
         assertEquals(Sight.WHOLE, whole.sight(Observed(t)))
-        assertEquals("합계", whole.found(t)?.semantics?.text)
+        assertEquals("합계", whole.found(t)?.item?.semantics?.text)
     }
 
     @Test fun `여럿 맞으면 굴리는 방향에서 먼저 들어온 것이다`() {
         val items = rows(10, 14, 2000)
         val semantics = items.map { SemanticNode(0, it.y, 1000, it.y + 200, Semantics(text = "칸 ${it.index}")) }
         val t = LiveTree(1000, 1000, emptyList(), states = listOf(state(items)), semantics = semantics)
-        val forward = ScrollUntil.watch(ScrollUntil.Target.Text("칸 1"), t, down).found(t)!!
+        val forward = ScrollUntil.watch(ScrollUntil.Target.Text("칸 1"), t, down).found(t)!!.item
         assertEquals(10, forward.index)
-        val backward = ScrollUntil.watch(ScrollUntil.Target.Text("칸 1"), t, down.copy(forward = false)).found(t)!!
+        val backward = ScrollUntil.watch(ScrollUntil.Target.Text("칸 1"), t, down.copy(forward = false)).found(t)!!.item
         assertEquals(14, backward.index)
     }
 
@@ -116,7 +116,7 @@ class ScrollUntilTest {
         val t = LiveTree(1000, 1000, col)
         val watch = ScrollUntil.watch(ScrollUntil.Target.Line(NodeTarget.Spec("Col.kt", 5, 5)), t, down)
         assertEquals(Sight.WHOLE, watch.sight(Observed(t)))
-        val found = watch.found(t)!!
+        val found = watch.found(t)!!.item
         assertEquals(listOf(0, 200, 1000, 400), found.box)
         assertEquals("Col.kt:5#2", found.at)
     }

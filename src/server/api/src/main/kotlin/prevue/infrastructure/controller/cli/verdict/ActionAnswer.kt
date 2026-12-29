@@ -1,5 +1,7 @@
 package prevue.infrastructure.controller.cli.verdict
 
+import prevue.domain.model.ActionOutcome
+import prevue.domain.model.InputDelivery
 import prevue.application.service.LivePreview
 import prevue.domain.model.ActionResult
 import prevue.domain.model.FocusResult
@@ -17,12 +19,21 @@ internal fun ActionResult.assessedReply(): Reply {
         is FocusResult -> toJson()
         is TouchResult -> toJson()
         is ScrollResult -> toJson()
+        is TypeResult.InputFailed -> toJson() + ("error" to why)
         is TypeResult -> toJson()
     }
     val body = details + mapOf(
         "ok" to assessment.ok,
-        "inputSent" to assessment.inputSent,
-        "actionSucceeded" to assessment.actionSucceeded,
+        "inputSent" to when (assessment.delivery) {
+            InputDelivery.SENT -> true
+            InputDelivery.NOT_SENT -> false
+            InputDelivery.UNKNOWN, InputDelivery.NOT_REQUIRED -> null
+        },
+        "actionSucceeded" to when (assessment.action) {
+            ActionOutcome.SUCCEEDED -> true
+            ActionOutcome.FAILED -> false
+            ActionOutcome.UNKNOWN -> null
+        },
         "rendered" to assessment.render.overall.rendered.toBooleanOrNull(),
         "fresh" to assessment.render.overall.fresh.toBooleanOrNull(),
     )
@@ -34,7 +45,7 @@ internal fun ActionResult.assessedReply(): Reply {
     if (miss != null) return Reply(miss.status(), body, if (miss is Miss.Choose) CHOOSE else FAILED)
     val status = when {
         assessment.ok -> 200
-        this is ScrollResult.Settled && sought && assessment.actionSucceeded == false -> 404
+        this is ScrollResult.Settled && target == ActionOutcome.FAILED -> 404
         else -> 422
     }
     return Reply(status, body)
