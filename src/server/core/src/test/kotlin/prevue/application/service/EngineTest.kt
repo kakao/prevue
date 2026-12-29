@@ -48,37 +48,37 @@ class EngineTest {
     @AfterEach fun down() { scope.cancel(); fake.outDir.deleteRecursively() }
 
     @Test fun `터치 응답을 받는 순간에는 엔진이 비어 있다`() = runTest {
-        val a = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
-        a.ensure(card, interactive = false)
+        val engine = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
+        engine.ensure(card, interactive = false)
         withContext(Dispatchers.Unconfined) {
-            assertEquals(1L, a.touch("tap", 1, 2))
-            assertFalse(a.busy)
+            assertEquals(1L, engine.touch("tap", 1, 2))
+            assertFalse(engine.busy)
         }
     }
 
     @Test fun `명령의 예외를 받는 순간에는 엔진이 비어 있다`() = runTest {
-        val a = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
+        val engine = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
         fake.showThrows = IllegalStateException("렌더 실패")
         withContext(Dispatchers.Unconfined) {
-            val failure = runCatching { a.show(card) }.exceptionOrNull()
+            val failure = runCatching { engine.show(card) }.exceptionOrNull()
             assertTrue(failure is IllegalStateException)
-            assertFalse(a.busy)
+            assertFalse(engine.busy)
         }
     }
 
     @Test fun `앞 명령의 호출자가 재개될 때 다음 명령이 실행 중이면 엔진은 바쁘다`() = runTest {
-        val a = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
-        a.ensure(card, interactive = false)
+        val engine = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
+        engine.ensure(card, interactive = false)
         val release = CompletableDeferred<Unit>()
         fake.onTouch = { _, _, _ -> release.await() }
-        val first = async(start = CoroutineStart.UNDISPATCHED) { a.changed(); a.busy }
-        val next = async(start = CoroutineStart.UNDISPATCHED) { a.touch("tap", 1, 2) }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { engine.changed(); engine.busy }
+        val next = async(start = CoroutineStart.UNDISPATCHED) { engine.touch("tap", 1, 2) }
         assertTrue(first.await())
         next.cancelAndJoin()
-        assertTrue(a.busy)
+        assertTrue(engine.busy)
         release.complete(Unit)
         runCurrent()
-        assertFalse(a.busy)
+        assertFalse(engine.busy)
     }
 
     @Test fun `앞 명령이 끝나기 전에는 다음 명령이 엔진에 닿지 않는다`() = runBlocking {
