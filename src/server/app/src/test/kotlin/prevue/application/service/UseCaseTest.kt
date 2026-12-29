@@ -195,7 +195,7 @@ class UseCaseTest {
         uc.save()
         runBlocking { uc.boards.awaitFills() }
         assertEquals(listOf(ws.now.board!!.cards[0].spec), fx.renderer.shown.toList())
-        assertFalse(ws.now.board!!.cards[1].fresh(ws.now.board!!.gen))
+        assertFalse(ws.now.board!!.cards[1].hasResultFor(ws.now.board!!.gen))
     }
 
     @Test fun `current는 live 태스크이고 reload는 board focus부터 그린다`() {
@@ -841,7 +841,7 @@ class UseCaseTest {
         runBlocking { uc.boards.focus(0, by = "test") }
         uc.save()
         val board = ws.now.board!!
-        assertTrue(board.cards.drop(1).none { it.fresh(board.gen) })
+        assertTrue(board.cards.drop(1).none { it.hasResultFor(board.gen) })
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
         ws.awaitBoardFilled()
     }

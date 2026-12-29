@@ -1,6 +1,7 @@
-import { memo, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
+import { Spinner } from '../shared/ui/Spinner';
 import { findCard, type DeviceInsets, type Focus, type Size, type SystemUi, type ViewerState } from '../state';
 import type { SceneDock } from '../runtime/resize-scene';
 import { loadingView, zoomView, type ZoomView } from '../workspace/view';
@@ -26,12 +27,15 @@ export function WorkspaceLoading({ host }: { host?: HTMLElement }) {
   const { phrase } = useMessages();
   const { element, place } = useHost(host);
   const { on, failed } = useSyncExternalStore(loadingView.subscribe, loadingView.get);
-  useLayoutEffect(() => {
-    if (!element) return;
-    element.hidden = !on;
-    element.classList.toggle('failed', failed);
-  }, [element, on, failed]);
-  const body = <><svg className="workspace-spinner" viewBox="0 0 14 14" aria-hidden="true"><circle className="track" cx="7" cy="7" r="5" /><circle className="arc" cx="7" cy="7" r="5" /></svg><span id="workspaceLoadingText">{phrase(failed ? 'workspace.loading.failed' : 'workspace.loading')}</span></>;
+  const show = useCallback((label: HTMLSpanElement | null) => {
+    if (!label || !element) return;
+    element.hidden = false;
+    return () => { element.hidden = true; };
+  }, [element]);
+  const body = <>
+    {!failed && <Spinner />}
+    <span id="workspaceLoadingText" ref={on ? show : undefined}>{phrase(failed ? 'workspace.loading.failed' : 'workspace.loading')}</span>
+  </>;
   return place(body, loadingHost);
 }
 

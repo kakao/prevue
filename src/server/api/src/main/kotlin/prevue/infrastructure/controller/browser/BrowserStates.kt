@@ -23,6 +23,7 @@ import prevue.domain.model.SaveTiming
 import prevue.domain.model.ScreenSize
 import prevue.domain.model.Settled
 import prevue.domain.model.Shot
+import prevue.domain.model.ShotResult
 import prevue.domain.model.ShowResult
 import prevue.domain.model.Status
 import prevue.domain.model.TabView
@@ -160,7 +161,7 @@ internal object BrowserStates {
     }
 
     private fun drawnAt(now: Status): Long = listOfNotNull(
-        (now.last as? ShowResult)?.shot?.artifactRevision, (now.last as? Settled)?.shot?.artifactRevision,
+        (now.last as? ShotResult)?.shot?.artifactRevision,
         (now.lastShown as? ShowResult)?.shot?.artifactRevision,
     ).maxOrNull() ?: 0L
 

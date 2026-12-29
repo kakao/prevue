@@ -23,7 +23,9 @@ class CardWrites(private val ws: Workspace, private val scope: CoroutineScope) {
 
     fun running(write: CardWrite): Deferred<CardResult>? = running.value[write]
 
-    internal fun start(ed: WorkspaceEditor, board: Board, index: Int, current: PreviewSpec?, work: suspend () -> CardResult): Deferred<CardResult> {
+    internal fun start(
+        ed: WorkspaceEditor, board: Board, index: Int, current: PreviewSpec?, work: suspend () -> CardResult.Completed,
+    ): Deferred<CardResult> {
         val write = CardWrite(lastId.updateAndGet { it + 1 }, board.gen)
         val done = CompletableDeferred<CardResult>()
         running.update { it + (write to done) }
@@ -33,7 +35,7 @@ class CardWrites(private val ws: Workspace, private val scope: CoroutineScope) {
                 board = state.board?.takeIf { it.epoch == board.epoch }?.begin(index, write) ?: state.board,
             )
         }
-        var result: CardResult? = null
+        var result: CardResult.Completed? = null
         scope.launch { result = work() }.invokeOnCompletion { cause ->
             ws.recordCard(board.epoch, index, write, result)
             running.update { it - write }

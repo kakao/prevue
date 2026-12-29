@@ -108,6 +108,8 @@ class ChunkNames(unittest.TestCase):
               'js/react.js', 'js/strings.js', 'js/messages.js', 'js/motion.js'];
             checkChunkNames(valid, ['motion']);
             assert.throws(() => checkChunkNames([...valid, 'js/shared.js'], ['motion']), /js\/shared\.js/);
+            checkChunkNames([...valid, 'modules.css', 'preparation.css'], ['motion']);
+            assert.throws(() => checkChunkNames([...valid, 'shared.css'], ['motion']), /shared\.css/);
         """
         result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=viewer.REPO, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

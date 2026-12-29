@@ -1,6 +1,5 @@
 package prevue.domain.policy
 
-import prevue.domain.model.Board
 import prevue.domain.model.SourceId
 import prevue.domain.model.VacantTab
 import prevue.domain.model.WaitResult
@@ -43,9 +42,9 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
 
     private fun drawn(state: WorkspaceState, waitedMs: Long): Decision {
         val board = state.board ?: return Decision.Answer(WaitResult.Single(state.lastResult, waitedMs))
-        val round = BoardRound(board, state.asidesEnded())
-        if (!round.complete && !round.asidesEnded) return Decision.Pending
-        return Decision.Answer(round.result(state, waitedMs))
+        val asidesEnded = state.asidesEnded()
+        if (!board.hasAllResults && !asidesEnded) return Decision.Pending
+        return Decision.Answer(WaitResult.BoardDone(board, waitedMs, state.stale, state.interactive, asidesEnded))
     }
 
     private fun failure(state: WorkspaceState, modified: Map<SourceId, Long?>) =
@@ -57,18 +56,9 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
     private fun atDeadline(state: WorkspaceState, failure: Failure, waitedMs: Long): WaitResult {
         val board = state.board
         if (board != null && state.interactive && !state.buildPending && failure == Failure.NONE) {
-            return BoardRound(board, state.asidesEnded()).result(state, waitedMs)
+            return WaitResult.BoardDone(board, waitedMs, state.stale, state.interactive, state.asidesEnded())
         }
         return timedOut(state, waitedMs, Timeout.BOARD)
-    }
-
-    private class BoardRound(val board: Board, val asidesEnded: Boolean) {
-        val complete = board.cards.all { it.fresh(board.gen) }
-
-        fun result(state: WorkspaceState, waitedMs: Long) = WaitResult.BoardDone(
-            board.file, board.gen, complete, waitedMs, state.stale, board.cards.mapIndexed { index, card -> card.view(index, board.gen) },
-            interactiveCard = board.focus.takeIf { state.interactive }, asidesEnded = asidesEnded,
-        )
     }
 
     private fun checkVacancy(state: WorkspaceState) {
