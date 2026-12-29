@@ -1,6 +1,5 @@
 package prevue.application.service
 
-import prevue.application.port.LiveLook
 import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -138,29 +137,21 @@ class LivePreview @Inject internal constructor(
         val side = ScrollReport.Pane(box, !horizontal, amount > 0, found.frame)
         val seek = target?.let { Scrolling.Seek(it, before.tree, side) }
         val passage = ScrollPassed(before.tree, side)
-        if (seek?.whole == true) {
-            val shot = engine.settledLatest(semantics = true)
-            return@exclusive reported(live.settled(ed, shot, startNs, by), passage, shot.look, found, side.copy(moved = false), seek, inputSent = false)
-        }
-        val roll = Scrolling.roll(box, amount, horizontal)
-        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
-        if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
-        val shot = engine.settled(seq, semantics = true)
+        val inputSent = seek?.whole != true
+        val shot = if (inputSent) {
+            val roll = Scrolling.roll(box, amount, horizontal)
+            val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
+            if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
+            engine.settled(seq, semantics = true)
+        } else engine.settledLatest(semantics = true)
         val after = shot.look
         val shown = live.settled(ed, shot, startNs, by)
-        val moved = Scrolling.moved(before.tree, after.tree, box)
-        reported(shown, passage, after, found, side.copy(moved = moved), seek, inputSent = true)
-    }
-
-    private fun reported(
-        shot: ShowResult, passage: ScrollPassed, after: LiveLook, found: Scrolling.Picked.Found, pane: ScrollReport.Pane, seek: Scrolling.Seek?,
-        inputSent: Boolean,
-    ): ScrollResult {
-        if (!after.out.ok) return ScrollResult.Settled(shot, inputSent, found.container, pane.moved, sought = seek != null)
+        val moved = inputSent && Scrolling.moved(before.tree, after.tree, box)
+        if (!after.out.ok) return@exclusive ScrollResult.Settled(shown, inputSent, found.container, moved, sought = seek != null)
         val ours = { file: String -> sources.candidates(file).isNotEmpty() }
-        val report = ScrollReport.of(passage.before, after.tree, pane, ours, passage)
-        return ScrollResult.Settled(
-            shot, inputSent, found.container.copy(list = report.list), pane.moved, report.appeared, report.disappeared,
+        val report = ScrollReport.of(before.tree, after.tree, side.copy(moved = moved), ours, passage)
+        ScrollResult.Settled(
+            shown, inputSent, found.container.copy(list = report.list), moved, report.appeared, report.disappeared,
             sought = seek != null, found = seek?.found(after.tree, ours), passed = report.passed,
         )
     }
