@@ -588,7 +588,7 @@ class RenderIntegrationTest {
         val text = file.readText()
         assertTrue(from in text, "${file.name}에 '$from'이 없다")
         file.writeText(text.replaceFirst(from, to))
-        val w = runBlocking { uc.status.awaitRender(listOf(file.path), 60_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(file.path), 60_000) }
         assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         return awaitValue({ "저장의 감시 로그 — ${logs.drop(before)}" }, 10_000, pollMs = 100) { logs.drop(before).firstOrNull { it.startsWith("reload [${file.name}]") } }
     }

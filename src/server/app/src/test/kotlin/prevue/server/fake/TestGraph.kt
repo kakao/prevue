@@ -46,6 +46,7 @@ import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Watchers
 import prevue.application.service.PreviewCatalog
+import prevue.application.service.RenderWait
 import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.domain.model.LiveFrame
@@ -87,6 +88,7 @@ internal interface TestGraph {
     val cardWrites: CardWrites
     val quietFill: QuietFill
     val status: WorkspaceStatus
+    val renderWait: RenderWait
     val catalog: PreviewCatalog
     val tabs: Tabs
     val firstShow: prevue.infrastructure.controller.cli.FirstShow

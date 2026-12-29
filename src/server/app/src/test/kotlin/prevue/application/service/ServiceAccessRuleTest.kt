@@ -13,7 +13,7 @@ class ServiceAccessRuleTest {
     @Test fun `API는 요청을 처리하는 서비스만 참조한다`() {
         val files = Sources.under(listOf(File("../api/src/main/kotlin")), "kt")
         assertEquals(
-            setOf("WorkspaceStatus", "PreviewCatalog", "Tabs", "Boards", "LivePreview", "HotReload", "GalleryCards"),
+            setOf("WorkspaceStatus", "RenderWait", "PreviewCatalog", "Tabs", "Boards", "LivePreview", "HotReload", "GalleryCards"),
             files.values.flatMap(::services).toSet(),
         )
     }

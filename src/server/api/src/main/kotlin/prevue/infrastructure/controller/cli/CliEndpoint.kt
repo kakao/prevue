@@ -44,7 +44,6 @@ import prevue.infrastructure.controller.cli.command.Show
 import prevue.infrastructure.controller.cli.command.Status
 import prevue.infrastructure.controller.cli.command.Touch
 import prevue.infrastructure.controller.cli.command.Type
-import prevue.infrastructure.controller.cli.command.WAIT_SECONDS
 import prevue.infrastructure.controller.cli.command.Wait
 import prevue.infrastructure.controller.cli.command.given
 import prevue.infrastructure.controller.cli.verdict.CHOOSE
@@ -52,7 +51,6 @@ import prevue.infrastructure.controller.cli.verdict.FAILED
 import prevue.infrastructure.controller.cli.verdict.Reply
 import prevue.infrastructure.controller.cli.verdict.Verdict
 import prevue.infrastructure.controller.cli.verdict.composablePreviews
-import prevue.infrastructure.controller.cli.verdict.reply
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.body
 import prevue.infrastructure.controller.http.failed
@@ -67,11 +65,11 @@ public class CliEndpoint @Inject internal constructor(
     private val boards: Boards,
     private val live: LivePreview,
     private val hotReload: HotReload,
-    private val firstShow: FirstShow,
+    renderWait: CliRenderWait,
     private val server: CliStatus,
 ) : HttpEndpoint {
     private val handlers: Map<Command, suspend (Map<String, Any?>) -> Reply> = mapOf(
-        Show to ::show, Wait to ::await, Close to ::close, Previews to ::previews, Board to { board() }, Card to ::card,
+        Show to renderWait::show, Wait to renderWait::await, Close to ::close, Previews to ::previews, Board to { board() }, Card to ::card,
         Reload to ::reload, Render to ::renderNow, Selection to { selection() }, Focus to ::focus, Touch to ::touch,
         Scroll to ::scroll, Type to ::type, Status to { server.reply() },
     )
@@ -105,22 +103,6 @@ public class CliEndpoint @Inject internal constructor(
         if (code == 500) e.printStackTrace()
         Reply(code, body)
     }
-
-    private suspend fun show(b: Map<String, Any?>): Reply {
-        val target = requireNotNull(b.given(Show.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
-        val index = b.given(Show.index)?.toInt()
-        val params = b.given(Show.params).orEmpty()
-        val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
-            ?: tabs.openPreview(target, index, params, b.string("by") ?: "http")
-        if (status.board() == null || status.interactive()) return shown.reply()
-        val waited = status.awaitBoard(timeoutMs(b.given(Show.timeout)))
-        return waited.reply(moved(shown), b.given(Show.detail) == true)
-    }
-
-    private fun moved(shown: ShowResult): Map<String, Any?> =
-        mapOf("tab" to (shown.tab?.name?.lowercase() ?: activeFile())) + (shown.closedTab?.let { mapOf("closedTab" to it) } ?: emptyMap())
-
-    private fun activeFile() = status.activeTab()?.file?.id?.location
 
     private suspend fun close(b: Map<String, Any?>): Reply {
         val target = requireNotNull(b.given(Close.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
@@ -197,13 +179,6 @@ public class CliEndpoint @Inject internal constructor(
         val r = hotReload.applySave(b.given(Reload.files).orEmpty(), b.string("by") ?: "http")
         return Reply(okOr422(r.ok), r.toJson())
     }
-
-    private suspend fun await(b: Map<String, Any?>): Reply {
-        val r = status.awaitRender(b.given(Wait.files).orEmpty(), timeoutMs(b.given(Wait.timeout)))
-        return r.reply(mapOf("tab" to activeFile()), b.given(Wait.detail) == true)
-    }
-
-    private fun timeoutMs(seconds: Number?) = ((seconds ?: WAIT_SECONDS).toDouble() * 1000).toLong()
 
     private suspend fun touch(b: Map<String, Any?>): Reply {
         val type = b.given(Touch.action) ?: "tap"
