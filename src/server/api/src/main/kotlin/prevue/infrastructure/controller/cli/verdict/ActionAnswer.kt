@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.cli.verdict
 
-import prevue.application.service.assessment
+import prevue.application.service.LivePreview
 import prevue.domain.model.ActionResult
 import prevue.domain.model.FocusResult
 import prevue.domain.model.Miss
@@ -12,7 +12,7 @@ import prevue.infrastructure.controller.http.mapper.status
 import prevue.infrastructure.controller.http.mapper.toJson
 
 internal fun ActionResult.assessedReply(): Reply {
-    val assessment = assessment()
+    val assessment = LivePreview.assess(this)
     val details = when (this) {
         is FocusResult -> toJson()
         is TouchResult -> toJson()

@@ -43,8 +43,6 @@ import prevue.domain.policy.SessionResize
 import prevue.domain.policy.Thumbnails
 import prevue.application.port.SourceFileRepository
 
-fun ActionResult.assessment(): ActionAssessment = ActionPolicy.assess(this)
-
 @SingleIn(AppScope::class)
 class LivePreview @Inject internal constructor(
     private val monotonic: MonotonicClock,
@@ -268,5 +266,9 @@ class LivePreview @Inject internal constructor(
         val result = card?.result ?: return ws.now.lastResult?.image to ws.now.lastResult?.tree
         val out = (result as? CardResult.Drawn)?.shot?.out
         return out?.image to out?.tree
+    }
+
+    companion object {
+        fun assess(result: ActionResult): ActionAssessment = ActionPolicy.assess(result)
     }
 }
