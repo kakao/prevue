@@ -13,20 +13,22 @@ START = {"event": "start", "seconds": 660, "at": 100.0}
 
 class MeasureTest(unittest.TestCase):
     def test_answer_before_result_is_survived(self):
-        measured = M.measure([START, {"event": "end", "at": 760.0}], [99.0, 760.1], 660)
-        self.assertEqual(measured, {"limit": None, "cancelled": False})
-        self.assertEqual(M.row("claude", "1", measured, 660), "| claude | 1 | 660초 통과 | - |")
+        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [99.0, 760.1], 660), M.Survived(660))
 
     def test_result_without_answer_is_cut(self):
-        measured = M.measure([START, {"event": "cancel", "at": 400.0}], [400.0], 660)
-        self.assertEqual(M.row("codex", "1", measured, 660), "| codex | 1 | 300.0초에 끊김 | 받음 |")
+        self.assertEqual(M.measure([START, {"event": "cancel", "at": 400.0}], [400.0], 660), M.Cut(300.0, True))
 
     def test_cut_without_cancel_notice_still_has_limit(self):
-        measured = M.measure([START], [99.0, 400.0], 660)
-        self.assertEqual(M.row("claude", "1", measured, 660), "| claude | 1 | 300.0초에 끊김 | 없음 |")
+        self.assertEqual(M.measure([START], [99.0, 400.0], 660), M.Cut(300.0, False))
 
     def test_answer_after_cut_is_not_survived(self):
-        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [400.0], 660)["limit"], 300.0)
+        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [400.0], 660), M.Cut(300.0, False))
+
+    def test_rows_tell_limit_and_cancel_notice(self):
+        for measured, cells in ((M.Survived(660), "660초 통과 | -"), (M.Cut(300.04, True), "300.0초에 끊김 | 받음"),
+                                (M.Cut(1800.0, False), "1800.0초에 끊김 | 없음")):
+            with self.subTest(measured=measured):
+                self.assertEqual(M.row("codex", "1", measured), "| codex | 1 | %s |" % cells)
 
     def test_missing_call_result_or_seconds_is_unmeasured(self):
         for events, results in (([], [400.0]), ([START], [99.0]), ([dict(START, seconds=6)], [400.0])):
@@ -44,6 +46,7 @@ class ResultLineTest(unittest.TestCase):
                 (M.codex_result, {"type": "item.completed", "item": call}, True),
                 (M.codex_result, {"type": "item.started", "item": call}, False),
                 (M.agy_result, {"event": "step_update", "step_update": step}, True),
+                (M.agy_result, {"event": "step_update", "step_update": dict(step, tool_name="mcp_nap_nap_nap")}, True),
                 (M.agy_result, {"event": "step_update", "step_update": dict(step, state="ACTIVE")}, False)):
             with self.subTest(event=event):
                 self.assertEqual(M.is_result(json.dumps(event), found), expected)

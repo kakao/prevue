@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import shutil
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from typing import NamedTuple
 
 SECONDS = 1900
 SPARE_SECONDS = 180
@@ -21,6 +23,15 @@ RAISED_LIMITS = ("MCP_TOOL_TIMEOUT", "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", "CLAUD
 
 class Unmeasured(Exception):
     pass
+
+
+class Survived(NamedTuple):
+    seconds: int
+
+
+class Cut(NamedTuple):
+    after: float
+    cancelled: bool
 
 
 class NapServer:
@@ -110,7 +121,7 @@ def codex_result(event):
 
 def agy_result(event):
     step = event.get("step_update") or {}
-    return step.get("tool_name") == "call_mcp_tool" and step.get("state") != "ACTIVE"
+    return step.get("tool_name") in ("call_mcp_tool", "mcp_nap_nap_nap") and step.get("state") != "ACTIVE"
 
 
 AGENTS = {"claude": (claude_argv, claude_result), "codex": (codex_argv, codex_result), "agy": (agy_argv, agy_result)}
@@ -125,14 +136,17 @@ def measure(events, results, seconds):
     result = next((at for at in results if at >= start["at"]), None)
     if result is None:
         raise Unmeasured("에이전트가 도구 결과를 내지 않고 끝났다")
-    survived = any(event["event"] == "end" and event["at"] <= result for event in events)
-    return {"limit": None if survived else result - start["at"], "cancelled": any(event["event"] == "cancel" for event in events)}
+    if any(event["event"] == "end" and event["at"] <= result for event in events):
+        return Survived(seconds)
+    return Cut(result - start["at"], any(event["event"] == "cancel" for event in events))
 
 
-def row(name, version, measured, seconds):
-    limit = "%d초 통과" % seconds if measured["limit"] is None else "%.1f초에 끊김" % measured["limit"]
-    notice = "-" if measured["limit"] is None else "받음" if measured["cancelled"] else "없음"
-    return "| %s | %s | %s | %s |" % (name, version, limit, notice)
+def row(name, version, measured):
+    if isinstance(measured, Survived):
+        cells = ("%d초 통과" % measured.seconds, "-")
+    else:
+        cells = ("%.1f초에 끊김" % measured.after, "받음" if measured.cancelled else "없음")
+    return "| %s | %s | %s | %s |" % ((name, version) + cells)
 
 
 def is_result(line, found):
@@ -162,41 +176,41 @@ def version_of(name):
     return next((word for word in done.stdout.split() if word[0].isdigit()), "?")
 
 
+def result_times(child, found):
+    times, last = [], ""
+    for line in child.stdout:
+        last = line.strip() or last
+        if is_result(line, found):
+            times.append(time.time())
+    return times, last
+
+
 def run(name, seconds, folder, children):
+    if not shutil.which(name):
+        raise Unmeasured("명령이 없다")
     build, found = AGENTS[name]
     workspace, log, errors = (os.path.join(folder, name + suffix) for suffix in ("", ".log", ".err"))
     os.makedirs(workspace)
     subprocess.run(["git", "init", "-q", workspace], check=True)
     env = {key: value for key, value in os.environ.items() if key not in RAISED_LIMITS}
-    results, last = [], ""
     with open(errors, "w", encoding="utf-8") as err:
         child = subprocess.Popen(build(workspace, log, PROMPT % seconds), cwd=workspace, env=env, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=err, text=True, start_new_session=True)
-    children.append(child)
+    children[name] = child
     timer = threading.Timer(seconds + SPARE_SECONDS, stop, (child,))
-    timer.daemon = True
     timer.start()
-    for line in child.stdout:
-        last = line.strip() or last
-        if is_result(line, found):
-            results.append(time.time())
-    child.wait()
-    timer.cancel()
     try:
-        return measure(read_events(log), results, seconds)
+        times, last = result_times(child, found)
+    finally:
+        child.wait()
+        timer.cancel()
+        del children[name]
+        stop(child)
+    try:
+        return row(name, version_of(name), measure(read_events(log), times, seconds))
     except Unmeasured as reason:
         with open(errors, encoding="utf-8") as err:
             raise Unmeasured("%s(종료 %d)\n%s\n%s" % (reason, child.returncode, last[-600:], err.read().strip()[-600:]))
-
-
-def report(name, seconds, folder, children, failed):
-    try:
-        if not shutil.which(name):
-            raise Unmeasured("명령이 없다")
-        print(row(name, version_of(name), run(name, seconds, folder, children), seconds), flush=True)
-    except Exception as error:
-        failed.append(name)
-        print("측정 실패 %s — %s" % (name, error), file=sys.stderr, flush=True)
 
 
 def main():
@@ -207,20 +221,21 @@ def main():
     args = parser.parse_args()
     if args.serve:
         return serve(args.serve)
-    children, failed = [], []
+    children, code = {}, 0
     print("| 에이전트 | 판 | 호출 하나 | 취소 알림 |\n|---|---|---|---|", flush=True)
-    with tempfile.TemporaryDirectory(prefix="mcp-call-limit-") as folder:
-        workers = [threading.Thread(target=report, args=(name, args.seconds, os.path.realpath(folder), children, failed), daemon=True)
-                   for name in dict.fromkeys(args.agent or AGENTS)]
+    with tempfile.TemporaryDirectory(prefix="mcp-call-limit-") as folder, ThreadPoolExecutor(len(AGENTS)) as pool:
+        runs = {pool.submit(run, name, args.seconds, os.path.realpath(folder), children): name for name in dict.fromkeys(args.agent or AGENTS)}
         try:
-            for worker in workers:
-                worker.start()
-            for worker in workers:
-                worker.join()
+            for done in as_completed(runs):
+                if done.exception():
+                    code = 1
+                    print("측정 실패 %s — %s" % (runs[done], done.exception()), file=sys.stderr, flush=True)
+                else:
+                    print(done.result(), flush=True)
         finally:
-            for child in children:
+            for child in list(children.values()):
                 stop(child)
-    return 1 if failed else 0
+    return code
 
 
 if __name__ == "__main__":
