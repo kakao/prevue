@@ -2,14 +2,22 @@ package prevue.infrastructure.controller.cli.verdict
 
 import prevue.application.domain.model.CardView
 import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.WaitResult
+import prevue.application.domain.model.missesSave
 import prevue.infrastructure.controller.http.mapper.staleJson
 import prevue.infrastructure.controller.http.mapper.toJson
 
 internal fun WaitResult.reply(tab: Map<String, Any?>, detail: Boolean): Reply {
     val status = if (ok) 200 else 422
-    val old = this is WaitResult.BoardDone && !complete
+    val old = (this is WaitResult.BoardDone && !complete) || stale.missesSave
     return Reply(status, answer(tab, detail), if (ok && !old) DONE else FAILED)
+}
+
+internal fun ShowResult.reply(): Reply {
+    val body = toJson() + mapOf("board" to null, "previews" to emptyList<Any>())
+    if (!ok) return Reply(422, body)
+    return Reply(200, body + ("outcome" to Outcome.Done.name), if (stale.missesSave) FAILED else DONE)
 }
 
 private fun WaitResult.answer(tab: Map<String, Any?>, detail: Boolean): Map<String, Any?> = when (this) {

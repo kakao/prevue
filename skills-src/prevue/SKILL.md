@@ -78,7 +78,7 @@ If `exitCode` is 1 or 3 (nothing found, no preview server yet), find the file by
 
 Call `show` with `target` = the absolute path of the file and **`lang` = the user's language** (`ko`, `en`, … — the language you speak with the user), so the viewer opens in it. `open` takes `lang` too.
 
-**Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
+**Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them. With every card `ok` and `complete` not false, read `stale`: a save isn't in the images (see "After editing").
 If asked to show a preview, say how many rendered. Keep the images out of the description.
 Use the MCP `open` tool for the repository when `show` did not open a browser or the person closed the tab, or when a tab says it is not authenticated. Pass `project` and `lang`. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
 If `open` returns `opened:false`, tell the person the viewer could not open. Do not claim it opened or launch a browser from the shell.
@@ -93,8 +93,9 @@ Look at the images **only when you need to see them** — when fixing UI or matc
 
 The file watcher catches the save and redraws. **After saving, call `wait` with `files` = the saved files and judge by the images in that response** — don't call `show` again, or read `status` after a sleep.
 `wait` waits for the board that is open. If this file's preview isn't open yet in this conversation, `show` it first — before editing if you can — and still call `wait` after saving: a `show` is not the result of a save. A file with no `@Preview` yet is the exception: write the preview first, then `show` the file — that response is the result.
-If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` (`help` with `wait`).
+If `exitCode` isn't 0, the images may not be from this save — read `outcome` · `failure` · `message` · `stale` (`help` with `wait`).
 **`complete:false` is also 1, even with every card `ok`** — a card is interactive and the others may still be old images. Call `wait` again a little later and judge by the response with `complete:true`.
+**`stale.resources` and `stale.expect-actual` are also 1, even with every card `ok` and `complete:true`** — a save isn't in the images, and waiting again doesn't clear it. Follow that reason. It stays 1 for every file until it is cleared. For `stale.expect-actual` that takes a Gradle build by the person: tell them, don't run it yourself.
 Inspect each reason in `stale`. A `remedyCall` gives the tool and arguments for that reason. Use it only when the remedy applies. Wait for a pending build to finish before trying a suggested reload. Recheck after each step. For `doctor`, follow `prepare.md` and its approval rules. If the target is uncertain, identify the file first.
 For `CompileFailed`, check `stale.compile.remedyCall` for missing module settings. If present, keep the original preview target for the final `show`, even if the failed file is a dependency. Otherwise fix the code. For failures this tool can't fix, like `DI` · `ANDROID_VIEW`, tell the person and stop (`help` with `failures`).
 **If you added or changed resources (values such as strings.xml under `res/`), check the response's `stale.resources`.** If it is there, the image is from before the save — don't move on; call `doctor` for the preview file and follow `prepare.md`. Move on only when the redrawn image has no `stale`.

@@ -13,7 +13,7 @@ internal object Show : Command(
             "two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be " +
             "shown: write the preview first, then show the file — that response is the result. " +
             "Use open to launch the viewer. The viewer address alone cannot authenticate. " +
-            "complete:false means some cards are still images from before the last save. " +
+            "complete:false, or exitCode 1 with stale.resources or stale.expect-actual, means some images are from before the last save. " +
             "On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. " + STOPPED,
         pictures = Pictures.BOARD, outcome = true,
     ),
@@ -41,7 +41,9 @@ internal object Wait : Command(
             "redrawn card's image comes inline, see another with card. Judge the edit by this response; " +
             "don't call show again or read status after a sleep. outcome " +
             "CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. complete:false: a card is " +
-            "interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
+            "interactive and others are still old — call wait again a little later. exitCode 1 with every card ok and complete:true: a save " +
+            "isn't in the images — follow stale.resources or stale.expect-actual, waiting again won't clear it. " +
+            "stale on a card means it isn't the current code.",
         readOnly = true, pictures = Pictures.CHANGED, limitSeconds = 0, outcome = true,
     ),
 ) {

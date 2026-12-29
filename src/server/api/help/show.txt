@@ -28,7 +28,8 @@ If preparation (toolchain · dump) is done, it starts the server itself and draw
 the running server draws it (about 1 second).
 
 If authenticationFailed is true, stop and report the local server error. Do not try to start it again.
-Exit codes: 0 everything rendered · 1 there are ok:false cards, or complete:false (some images are old) · 3 this file can't be drawn now — the response has doctor's shape (missing · nextCall · ask · options · tell,
+Exit codes: 0 everything rendered · 1 there are ok:false cards, or complete:false (some images are old), or stale.resources · stale.expect-actual
+(a save isn't in the images — help with topic "wait") · 3 this file can't be drawn now — the response has doctor's shape (missing · nextCall · ask · options · tell,
 help with topic "doctor"). If something needing approval is missing, put the ask, and if approved follow nextCall and thenCall.
 While a background setup · warmup runs, show waits for it up to timeout and then starts the server and draws. If it is still running it answers
 outcome Preparing (missing has preparing, exit 3) with nextCall pointing to show again — no ask. Right after a background warmup it starts with that warmup's dump.

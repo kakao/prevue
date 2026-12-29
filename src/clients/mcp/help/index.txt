@@ -10,7 +10,7 @@ Use absolute paths. Pass project (the repository folder) for calls that need a r
 Pass the person's language as lang on show and open. Only open can reopen an unauthenticated viewer tab. Never request or share tokens.
 
 Results
-  exitCode   0 success, 1 failure, timeout or incomplete board, 2 invalid input or choice needed, 3 unavailable or not ready.
+  exitCode   0 success, 1 failure, timeout, incomplete board or a save missing from the images (stale), 2 invalid input or choice needed, 3 unavailable or not ready.
   outcome    BoardDone, Single, CompileFailed, TimedOut, Done, Failed, NeedsApproval, NeedsChoice, Blocked,
              NeedsEscalation, NoServer, Pending, Skipped, Started or Preparing.
   tell       Relay to the person and stop. If access is denied, stop.
