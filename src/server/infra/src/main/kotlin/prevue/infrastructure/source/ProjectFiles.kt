@@ -5,6 +5,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.attribute.BasicFileAttributes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,7 +23,6 @@ import prevue.application.domain.model.ResourceFile
 import prevue.application.domain.model.ResourceId
 import prevue.application.domain.model.WatchRoot
 import prevue.application.domain.model.ModuleGraph
-import prevue.application.lang.runCatchingCancellable
 import prevue.application.port.SourceFileRepository
 import prevue.application.lang.PrevueDispatchers
 
@@ -46,9 +46,16 @@ internal class ProjectFiles(
         .map { it.canonicalFile } + watchedDirs
 
     private suspend fun build() {
-        runCatchingCancellable { withContext(dispatchers.io) { walk() } }
-            .onSuccess { walked -> state.update { s -> State.Ready(s.pendingOrEmpty().fold(walked) { m, changes -> m.applied(changes) ?: m }) } }
-            .onFailure { state.value = State.Failed(IllegalStateException("소스 색인을 짓지 못했다", it)) }
+        val walked = try {
+            withContext(dispatchers.io) { walk() }
+        } catch (e: CancellationException) {
+            state.value = State.Failed(e)
+            throw e
+        } catch (e: Throwable) {
+            state.value = State.Failed(IllegalStateException("소스 색인을 짓지 못했다", e))
+            return
+        }
+        state.update { s -> State.Ready(s.pendingOrEmpty().fold(walked) { m, changes -> m.applied(changes) ?: m }) }
     }
 
     private fun State.pendingOrEmpty() = (this as? State.Building)?.pending.orEmpty()

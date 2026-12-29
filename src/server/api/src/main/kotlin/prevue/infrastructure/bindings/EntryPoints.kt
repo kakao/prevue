@@ -60,6 +60,7 @@ public class EntryPoints @Inject internal constructor(
     public fun start(): Unit { gateway.start(); startWatching() }
     internal fun startWatching() = hotSwap.start(relay.scope)
     public fun announceRestart(): Unit = feed.announceRestart()
+    public suspend fun flushRestart(): Unit = feed.flushRestart()
     public fun stopInputs(): Unit {
         try { gateway.stopAccepting() } finally {
             try { feed.close() } finally { frames.stop() }

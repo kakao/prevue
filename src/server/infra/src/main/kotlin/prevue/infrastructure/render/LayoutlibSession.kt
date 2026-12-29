@@ -235,6 +235,8 @@ internal class LayoutlibSession(
         task.runAsyncRenderActionWithSession(block, seconds, TimeUnit.SECONDS).get(seconds, TimeUnit.SECONDS)
     }
 
+    fun renderSession(): Any? = surfaces.renderSession.value.get(task)
+
     fun viewRoot(): ViewGroup? = onRenderSession(::readViewRoot)
 
     fun readTree(result: RenderResult): TreeRead {

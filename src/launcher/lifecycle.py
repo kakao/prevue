@@ -86,7 +86,7 @@ class Launcher(Runtime):
             fail(f"No such file: {given['file']}")
         return self.doctor(file)
 
-    def start_for(self, file, timeout, explicit_port=""):
+    def start_for(self, file, timeout, explicit_port="", name=""):
         out, _ = self.doctor(file)
         root = repo_root(file)
         record = self.preparing(repo_key(root))
@@ -96,7 +96,7 @@ class Launcher(Runtime):
             out, _ = self.doctor(file)
         arguments = plan.autostart(out, str(record.with_name("warmup-runs.jsonl")), file)
         if arguments:
-            arguments = dict(arguments, show=file, timeout=timeout)
+            arguments = dict(arguments, show=name or file, file=file, timeout=timeout)
             key = repo_key(root)
             port = explicit_port or self.seats.choose(key, *target_of(start_paths(arguments)))
             if not port:
@@ -109,14 +109,14 @@ class Launcher(Runtime):
             out["outcome"] = "Preparing"
         return out, 3, None
 
-    def background(self, command, record, log, runs, file, given, enabled):
+    def background(self, command, record, log, runs, file, given, enabled, following=None):
         if self.call.background == str(record):
             return None
         if not enabled:
-            return bg.refuse(str(record), file)
+            return bg.refuse(str(record), following)
         child = self.call._replace(background=str(record), jdk=self.jdk())
         return bg.start(str(record), str(log), str(runs), command, str(self.root), file, worker_argv(child, command, given),
-                        os.path.realpath(self.home))
+                        os.path.realpath(self.home), following)
 
     def setup(self, given):
         offline = bool(given.get("offline"))
@@ -163,7 +163,8 @@ class Launcher(Runtime):
             return self.preparation("warmup", port, given)
         warmup = Warmup(self, given)
         started = self.background("warmup", warmup.record, warmup.record.with_name("warmup-background.log"), warmup.runs, warmup.file,
-                                  {name: value for name, value in given.items() if name not in ("show", "background")}, background)
+                                  {name: value for name, value in given.items() if name not in ("show", "target", "background")}, background,
+                                  bg.show_call(warmup.file, given.get("target", ""), warmup.repo))
         return started or warmup.run()
 
     def log_path(self, port):

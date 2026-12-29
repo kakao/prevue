@@ -130,6 +130,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
             val out = rerender(preview).let { rendered -> lookWidth?.let { rendered.copy(width = it) } ?: rendered }.let { o -> lookFails?.let { o.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: o }
             return LiveLook(out, liveTree)
         }
+        override fun cover(target: prevue.application.domain.model.ViewNode, x: Int, y: Int) = cover
         override fun lists(): List<prevue.application.domain.model.ListState> { probes.incrementAndGet(); return liveTree.states }
         override fun semantics(): List<prevue.application.domain.model.SemanticNode> { probes.incrementAndGet(); return liveTree.semantics }
         override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput = rerender(preview)
@@ -144,6 +145,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var onTouch: suspend (String, Int, Int) -> Unit = { _, _, _ -> }
     @Volatile var onLook: suspend () -> Unit = {}
     @Volatile var liveTree = prevue.application.domain.model.LiveTree(1080, 1920, emptyList())
+    @Volatile var cover: prevue.application.domain.model.Cover = prevue.application.domain.model.Cover.Clear
     val looks = java.util.concurrent.atomic.AtomicInteger()
     val probes = java.util.concurrent.atomic.AtomicInteger()
     @Volatile var lookFails: String? = null

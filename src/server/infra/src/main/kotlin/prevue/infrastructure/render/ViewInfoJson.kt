@@ -93,6 +93,6 @@ internal object ViewInfoJson {
         c.packageHash?.let(::listOf) ?: if (depth > 1) located(c.children, depth - 1) else emptyList()
     }
 
-    private fun isPlaced(layout: Any): Boolean =
+    fun isPlaced(layout: Any): Boolean =
         runCatchingCancellable { layout.javaClass.getMethod("isPlaced").invoke(layout) as? Boolean }.getOrNull() ?: true
 }

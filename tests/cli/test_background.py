@@ -54,7 +54,7 @@ class WorkerOutcomes(unittest.TestCase):
         ran.assert_called_once_with("start", {"classpath": "/d.json"}, "18999", "")
 
 
-class Background(unittest.TestCase):
+class Prepared(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = os.path.realpath(os.path.join(self.tmp.name, "home"))
@@ -112,6 +112,8 @@ class Background(unittest.TestCase):
         with open(self.runs) as f:
             return json.loads(f.read().strip().splitlines()[-1])
 
+
+class Background(Prepared):
     def test_백그라운드_warmup_은_바로_Started_로_돌아오고_다음은_show_다(self):
         out, took = self.begin()
         self.assertLess(took, 5)
