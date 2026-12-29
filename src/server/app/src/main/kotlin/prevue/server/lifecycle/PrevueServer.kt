@@ -79,7 +79,7 @@ class PrevueServer(
         Runtime.getRuntime().addShutdownHook(hook)
         try {
             assemble()
-            val stop = runBlocking { requested.await() }
+            val stop = runBlocking { requested.await().also { life.value.inputs?.flushRestart() } }
             log("서버 종료 요청: ${stop.reason}")
             stop.failure?.let { throw it }
             return stop.respawn
@@ -102,7 +102,6 @@ class PrevueServer(
         startWatchdog()
         try {
             val ui = before.inputs
-            clean("다시 시작 알림") { runBlocking { ui?.flushRestart() } }
             clean("입구") { ui?.stopInputs() }
             scope.cancel()
             clean("서버 작업·프레임·HTTP") { runBlocking { job.join(); ui?.awaitStopped() } }

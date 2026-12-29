@@ -11,9 +11,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -33,49 +31,49 @@ import prevue.server.fake.realDispatchers
 
 @Timeout(20)
 class RestartNoticeTest {
-    @Test fun `다시 시작을 요청받은 서버는 늦게 쓰이는 알림까지 보낸 뒤 연결을 끊는다`() = served { s ->
-        val viewers = List(3) { Viewer(s.port) }
+    @Test fun `다시 시작을 요청받은 서버는 늦게 쓰이는 알림까지 보낸 뒤 연결을 끊는다`() = served { running ->
+        val viewers = List(3) { Viewer(running.port) }
         viewers.forEach(Viewer::awaitState)
-        s.io.late.set(true)
-        val c = URI("http://127.0.0.1:${s.port}/shutdown").toURL().openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.setRequestProperty("Content-Type", "application/json")
-        c.doOutput = true
-        c.outputStream.use { it.write("""{"restart":true}""".toByteArray(UTF_8)) }
-        assertEquals(200, c.responseCode)
+        running.io.late.set(true)
+        val connection = URI("http://127.0.0.1:${running.port}/shutdown").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.doOutput = true
+        connection.outputStream.use { it.write("""{"restart":true}""".toByteArray(UTF_8)) }
+        assertEquals(200, connection.responseCode)
         viewers.forEach { assertTrue(it.restarted(), "다시 시작 알림을 받지 못하고 끊겼다") }
-        s.awaitClosed()
+        running.awaitClosed()
     }
 
-    @Test fun `알림 뒤 내려가기 전에 붙은 뷰어도 다시 시작 알림을 받는다`() = served { s ->
-        s.ui.announceRestart()
-        val viewer = Viewer(s.port)
+    @Test fun `알림 뒤 내려가기 전에 붙은 뷰어도 다시 시작 알림을 받는다`() = served { running ->
+        running.ui.announceRestart()
+        val viewer = Viewer(running.port)
         viewer.awaitState()
-        s.server.requestStop("다시 시작", restart = true)
+        running.server.requestStop("다시 시작", restart = true)
         assertTrue(viewer.restarted(), "늦게 붙은 뷰어가 다시 시작 알림을 받지 못했다")
-        s.awaitClosed()
+        running.awaitClosed()
     }
 
-    @Test fun `읽지 않는 뷰어는 1초만 기다리고 다른 뷰어는 알림을 받는다`() = served { s ->
-        stuckViewer(s).use {
-            val live = Viewer(s.port)
+    @Test fun `읽지 않는 뷰어는 1초만 기다리고 다른 뷰어는 알림을 받는다`() = served { running ->
+        stuckViewer(running).use {
+            val live = Viewer(running.port)
             live.awaitState()
-            jam(s)
-            s.ui.announceRestart()
+            jam(running)
+            running.ui.announceRestart()
             val startedNs = System.nanoTime()
-            s.server.requestStop("다시 시작", restart = true)
+            running.server.requestStop("다시 시작", restart = true)
             assertTrue(live.restarted(), "멈춘 뷰어 때문에 다른 뷰어가 알림을 받지 못했다")
-            s.awaitClosed()
+            running.awaitClosed()
             val tookMs = (System.nanoTime() - startedNs) / 1_000_000
             assertTrue(tookMs in 900..5_000, "멈춘 뷰어를 기다린 시간이 ${tookMs}ms 다")
         }
     }
 
-    @Test fun `다시 시작이 아니면 뷰어를 기다리지도 끊지도 않고 지나간다`() = served { s ->
-        stuckViewer(s).use {
-            jam(s)
-            runBlocking { s.ui.flushRestart() }
-            assertEquals(1, s.ui.feed.viewerCount)
+    @Test fun `다시 시작이 아니면 뷰어를 기다리지도 끊지도 않고 지나간다`() = served { running ->
+        stuckViewer(running).use {
+            jam(running)
+            runBlocking { running.ui.flushRestart() }
+            assertEquals(1, running.ui.feed.viewerCount)
         }
     }
 
@@ -109,23 +107,23 @@ class RestartNoticeTest {
         }
     }
 
-    private fun stuckViewer(s: Served): Socket {
-        val socket = Socket(InetAddress.getByName("127.0.0.1"), s.port)
-        socket.getOutputStream().write("GET /events HTTP/1.1\r\nHost: 127.0.0.1:${s.port}\r\n\r\n".toByteArray(UTF_8))
-        awaitUntil("읽지 않는 뷰어가 붙기") { s.ui.feed.viewerCount == 1 }
+    private fun stuckViewer(running: Served): Socket {
+        val socket = Socket(InetAddress.getByName("127.0.0.1"), running.port)
+        socket.getOutputStream().write("GET /events HTTP/1.1\r\nHost: 127.0.0.1:${running.port}\r\n\r\n".toByteArray(UTF_8))
+        awaitUntil("읽지 않는 뷰어가 붙기") { running.ui.feed.viewerCount == 1 }
         return socket
     }
 
-    private fun jam(s: Served) {
+    private fun jam(running: Served) {
         val big = Verbatim("x".repeat(500_000))
-        repeat(40) { s.ui.feed.pushUi(UiEvent.Flash(big)) }
+        repeat(40) { running.ui.feed.pushUi(UiEvent.Flash(big)) }
     }
 
     private class LateDispatcher : CoroutineDispatcher() {
         val late = AtomicBoolean(false)
-        private val timer = CoroutineScope(realDispatchers.default)
+        private val delayed = CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS, realDispatchers.io.asExecutor())
         override fun dispatch(context: CoroutineContext, block: Runnable) {
-            if (late.get()) timer.launch { delay(100); realDispatchers.io.dispatch(context, block) }
+            if (late.get()) delayed.execute(block)
             else realDispatchers.io.dispatch(context, block)
         }
     }
@@ -138,8 +136,8 @@ class RestartNoticeTest {
             Thread {
                 var seen = false
                 try {
-                    val c = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
-                    c.inputStream.bufferedReader(UTF_8).forEachLine {
+                    val connection = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
+                    connection.inputStream.bufferedReader(UTF_8).forEachLine {
                         if ("\"type\":\"state\"" in it) state.complete(Unit)
                         if ("\"kind\":\"restart\"" in it) seen = true
                     }
