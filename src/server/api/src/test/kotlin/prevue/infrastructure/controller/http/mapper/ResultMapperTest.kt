@@ -3,8 +3,8 @@ package prevue.infrastructure.controller.http.mapper
 import prevue.server.fake.asSourceFile
 import java.io.File
 import java.time.Instant
-import prevue.application.service.BoardSnapshot
-import prevue.application.service.CardSnapshot
+import prevue.application.service.WorkspaceStatus.BoardSnapshot
+import prevue.application.service.Boards.CardSnapshot
 import prevue.domain.model.Board
 import prevue.domain.model.Card
 import prevue.domain.model.CardResult
@@ -111,7 +111,12 @@ class ResultMapperTest {
         )
         val body = status.assessedJson()
         assertEquals(true, body["ok"])
-        image(body["last"] as Map<*, *>, false, true, null)
+        image(body["last"] as Map<*, *>, false, true, false)
+        val independent = status.copy(last = Settled(shot.copy(artifactRevision = 2), emptyMap(), emptyMap())).assessedJson()
+        image(independent["last"] as Map<*, *>, false, true, null)
+        val empty = status.copy(last = null, board = null).assessedJson()
+        assertEquals(true, empty["ok"])
+        image(empty["last"] as Map<*, *>, false, null, null)
         val board = body["board"] as Map<*, *>
         assertEquals(BoardSnapshot(view, stale).assessedJson(), board)
         image(board, true, false, false)

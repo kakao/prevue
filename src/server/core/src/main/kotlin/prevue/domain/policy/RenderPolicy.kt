@@ -4,6 +4,7 @@ import prevue.domain.model.CardResult
 import prevue.domain.model.CardView
 import prevue.domain.model.LastResult
 import prevue.domain.model.ReloadResult
+import prevue.domain.model.RenderAnswer
 import prevue.domain.model.RenderAssessment
 import prevue.domain.model.RenderFact
 import prevue.domain.model.RenderFact.NO
@@ -13,6 +14,7 @@ import prevue.domain.model.RenderGoal
 import prevue.domain.model.RenderState
 import prevue.domain.model.ShotResult
 import prevue.domain.model.StaleReason
+import prevue.domain.model.Status
 import prevue.domain.model.WaitResult
 import prevue.domain.model.missesSave
 
@@ -22,15 +24,29 @@ object RenderPolicy {
         RenderGoal.LATEST_IMAGE -> state.rendered == YES && state.fresh == YES
     }
 
-    fun single(result: LastResult?, stale: Map<String, StaleReason> = result?.stale.orEmpty()): RenderAssessment =
-        singleImage((result as? ShotResult)?.ok.fact(), stale)
+    fun single(result: LastResult?): RenderAssessment =
+        singleImage((result as? ShotResult)?.ok.fact(), result?.stale.orEmpty())
 
-    fun reload(result: ReloadResult): RenderAssessment = when (result) {
-        is ReloadResult.Rendered -> single(result.result)
-        is ReloadResult.CompileFailed -> single(result)
-        is ReloadResult.ResourcesStale -> singleImage(UNKNOWN, result.stale)
-        is ReloadResult.NeedsGradleBuild -> singleImage(UNKNOWN, result.stale)
-        is ReloadResult.Unchanged, ReloadResult.NothingShown -> single(null)
+    fun last(status: Status): RenderAssessment {
+        val result = status.last
+        val shot = (result as? ShotResult)?.shot
+        val card = if (shot?.out?.image == null) null else status.board?.cards?.firstOrNull {
+            it.previewId == shot.out.preview.previewId && it.artifactRevision == shot.artifactRevision && it.image == shot.out.image
+        }
+        val reasons = if (card == null) result?.stale.orEmpty() + status.stale else status.stale
+        return singleImage(shot?.ok.fact(), reasons, previous = card?.stale == true)
+    }
+
+    fun latest(assessment: RenderAssessment): RenderAnswer =
+        RenderAnswer(achieved(RenderGoal.LATEST_IMAGE, actionSucceeded = true, state = assessment.overall), assessment)
+
+    fun reload(result: ReloadResult): RenderAnswer = when (result) {
+        is ReloadResult.Rendered -> latest(single(result.result))
+        is ReloadResult.CompileFailed -> latest(single(result))
+        is ReloadResult.ResourcesStale -> latest(singleImage(UNKNOWN, result.stale))
+        is ReloadResult.NeedsGradleBuild -> latest(singleImage(UNKNOWN, result.stale))
+        is ReloadResult.Unchanged -> RenderAnswer(true, single(null))
+        ReloadResult.NothingShown -> latest(single(null))
     }
 
     fun card(result: CardResult, stale: Map<String, StaleReason>, previous: Boolean = false): RenderAssessment =

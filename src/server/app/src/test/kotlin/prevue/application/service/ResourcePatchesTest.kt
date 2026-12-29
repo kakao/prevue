@@ -20,6 +20,7 @@ import prevue.common.MonotonicClock
 import prevue.domain.model.ResourceKey
 import prevue.domain.model.SourceChange
 import prevue.application.port.SourceFileRepository
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.ReloadResult
 import prevue.domain.model.RenderFact.NO
 import prevue.domain.model.RenderFact.UNKNOWN

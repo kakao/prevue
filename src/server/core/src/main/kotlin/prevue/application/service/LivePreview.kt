@@ -39,6 +39,8 @@ import prevue.domain.policy.Scrolling
 import prevue.domain.policy.SessionResize
 import prevue.domain.policy.Thumbnails
 import prevue.application.port.SourceFileRepository
+import prevue.domain.model.RenderAnswer
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
 class LivePreview @Inject internal constructor(
@@ -255,5 +257,9 @@ class LivePreview @Inject internal constructor(
         val result = card?.result ?: return ws.now.lastResult?.image to ws.now.lastResult?.tree
         val out = (result as? CardResult.Drawn)?.shot?.out
         return out?.image to out?.tree
+    }
+
+    companion object {
+        fun ShowResult.renderAnswer(): RenderAnswer = RenderPolicy.latest(RenderPolicy.single(this))
     }
 }

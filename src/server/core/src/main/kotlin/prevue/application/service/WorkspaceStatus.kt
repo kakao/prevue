@@ -19,6 +19,10 @@ import prevue.domain.model.Tab
 import prevue.domain.model.WorkspaceEvent
 import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.SessionResize
+import prevue.domain.model.RenderAnswer
+import prevue.domain.model.RenderAssessment
+import prevue.domain.model.StaleReason
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
 class WorkspaceStatus @Inject internal constructor(
@@ -80,5 +84,13 @@ class WorkspaceStatus @Inject internal constructor(
         val m = file.module
         val owner = if (m == ws.module.module) ws.module else ws.module.copy(module = m, kotlinModule = ws.graph.node(m)?.kotlinModule ?: "")
         return owner.copy(sourceSet = file.sourceSet)
+    }
+
+    data class BoardSnapshot(val board: BoardView, val stale: Map<String, StaleReason>) {
+        fun assessment(): RenderAssessment = RenderPolicy.board(board.cards, stale)
+    }
+
+    companion object {
+        fun Status.lastAnswer(): RenderAnswer = RenderPolicy.latest(RenderPolicy.last(this))
     }
 }

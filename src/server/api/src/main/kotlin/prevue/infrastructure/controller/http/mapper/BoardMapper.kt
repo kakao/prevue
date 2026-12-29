@@ -2,8 +2,8 @@ package prevue.infrastructure.controller.http.mapper
 
 import prevue.infrastructure.controller.http.artifactUrl
 
-import prevue.application.service.BoardSnapshot
-import prevue.application.service.CardSnapshot
+import prevue.application.service.WorkspaceStatus.BoardSnapshot
+import prevue.application.service.Boards.CardSnapshot
 import prevue.domain.model.BoardView
 import prevue.domain.model.CardResult
 import prevue.domain.model.CardView

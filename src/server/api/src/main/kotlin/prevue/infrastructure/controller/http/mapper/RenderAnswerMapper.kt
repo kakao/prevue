@@ -1,8 +1,8 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.service.RenderAnswer
-import prevue.application.service.reloadAnswer
-import prevue.application.service.renderAnswer
+import prevue.domain.model.RenderAnswer
+import prevue.application.service.HotReload.Companion.reloadAnswer
+import prevue.application.service.LivePreview.Companion.renderAnswer
 import prevue.domain.model.ReloadResult
 import prevue.domain.model.RenderFact
 import prevue.domain.model.RenderState

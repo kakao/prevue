@@ -1,7 +1,7 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.service.BoardSnapshot
-import prevue.application.service.renderAnswer
+import prevue.application.service.WorkspaceStatus.BoardSnapshot
+import prevue.application.service.WorkspaceStatus.Companion.lastAnswer
 import prevue.domain.model.Keyed
 import prevue.domain.model.LastResult
 import prevue.domain.model.ReloadResult
@@ -21,7 +21,7 @@ internal fun Status.toJson(): Map<String, Any?> = fields(board?.toJson(), last?.
 
 internal fun Status.assessedJson(): Map<String, Any?> {
     val cards = board?.let { BoardSnapshot(it, stale).assessedJson() }
-    val latest = last?.let { it.toJson() + it.renderAnswer(stale).fields() }
+    val latest = last?.toJson().orEmpty() + lastAnswer().fields()
     return mapOf("ok" to true) + fields(cards, latest)
 }
 
