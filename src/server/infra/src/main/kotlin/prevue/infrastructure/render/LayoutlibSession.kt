@@ -243,7 +243,9 @@ internal class LayoutlibSession(
         val t = monotonic.nowNs()
         var read: TreeRead = TreeRead.NotCompose
         try {
-            onSession(TREE_REFRESH_SEC) { read = runCatchingCancellable { ComposeWindows.place(ViewInfoJson.read(result.rootViews), readViewRoot()) }.getOrElse(::failedRead) }
+            onSession(TREE_REFRESH_SEC) {
+                read = runCatchingCancellable { ComposeWindows.place(ViewInfoJson.read(result.rootViews), readViewRoot()) }.getOrElse(::failedRead)
+            }
         } catch (e: Throwable) {
             read = failedRead(e)
         }

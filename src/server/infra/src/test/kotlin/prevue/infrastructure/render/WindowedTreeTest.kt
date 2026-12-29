@@ -19,7 +19,7 @@ class WindowedTreeTest {
         ComposeNode(name, "A.kt", 1, box, null, layout, children.toList())
 
     private fun placed(vararg tree: ComposeNode): Map<String, Pair<Int, List<Int>>> = buildMap {
-        fun walk(nodes: List<ComposeNode>) { for (n in nodes) { put(n.name, n.window to n.bounds); walk(n.children) } }
+        fun walk(nodes: List<ComposeNode>) { for (node in nodes) { put(node.name, node.window to node.bounds); walk(node.children) } }
         walk(WindowedTree(windows) { (it as Layout).parent }.place(tree.toList()))
     }
 

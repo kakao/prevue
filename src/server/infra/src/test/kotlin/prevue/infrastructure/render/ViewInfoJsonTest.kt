@@ -91,7 +91,7 @@ class ViewInfoJsonTest {
     }
 
     @Test fun `팝업 창 안의 노드는 바깥 창의 조상 박스로 자르지 않는다`() {
-        fun inPopup(name: String, b: List<Int>, vararg children: Map<String, Any?>) = node(name, b, *children) + ("window" to 1)
+        fun inPopup(name: String, box: List<Int>, vararg children: Map<String, Any?>) = node(name, box, *children) + ("window" to 1)
         val tree = listOf(
             node("Anchor", listOf(0, 0, 300, 150),
                 inPopup("Popup", listOf(0, 0, 0, 0),
