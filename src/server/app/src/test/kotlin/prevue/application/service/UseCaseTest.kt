@@ -640,9 +640,9 @@ class UseCaseTest {
         val uc = opened()
         fx.renderer.moving = true
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        val n = fx.renderer.rerenders.get()
+        val before = fx.renderer.rerenders.get()
         assertFalse(runBlocking { uc.workspace.exclusive { uc.tabs.catchUpIfFree("status") } })
-        assertEquals(n, fx.renderer.rerenders.get())
+        assertEquals(before, fx.renderer.rerenders.get())
         assertTrue(runBlocking { uc.tabs.catchUpIfFree("status") })
         assertEquals("status", (uc.workspace.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
     }
