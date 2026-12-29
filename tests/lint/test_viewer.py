@@ -103,16 +103,16 @@ class ChunkNames(unittest.TestCase):
     def test_준비_서버가_내주지_않는_추가_청크는_실패다(self):
         script = r"""
             import assert from 'node:assert/strict';
-            import { checkChunkNames, pageStyles } from './src/clients/viewer/chunk-names.mjs';
+            import { checkChunkNames, checkPageStyles } from './src/clients/viewer/chunk-names.mjs';
             const valid = ['js/viewer.js', 'js/preparation-start.js', 'js/preparation-scene.js',
               'js/react.js', 'js/strings.js', 'js/messages.js', 'js/motion.js'];
             checkChunkNames(valid, ['motion']);
             assert.throws(() => checkChunkNames([...valid, 'js/shared.js'], ['motion']), /js\/shared\.js/);
             const links = (...names) => names.map(name => `<link rel="stylesheet" href="${name}.css">`).join('');
             const prep = links('tokens', 'preparation', 'modules');
-            assert.deepEqual(pageStyles('prepare.html', prep), ['tokens.css', 'preparation.css', 'modules.css']);
-            assert.throws(() => pageStyles('prepare.html', prep + links('style')), /prepare.html/);
-            assert.throws(() => pageStyles('index.html', links('tokens', 'style', 'resize', 'preparation')), /index.html/);
+            checkPageStyles('prepare.html', prep);
+            assert.throws(() => checkPageStyles('prepare.html', prep + links('style')), /prepare.html/);
+            assert.throws(() => checkPageStyles('index.html', links('tokens', 'style', 'resize', 'preparation')), /index.html/);
             checkChunkNames([...valid, 'modules.css', 'preparation.css'], ['motion']);
             assert.throws(() => checkChunkNames([...valid, 'shared.css'], ['motion']), /shared\.css/);
         """

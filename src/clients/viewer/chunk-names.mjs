@@ -1,14 +1,14 @@
 export const moduleStyles = 'modules';
 const preparationStyles = ['tokens.css', 'preparation.css', `${moduleStyles}.css`];
-const viewerStyles = [...preparationStyles, 'style.css', 'resize.css'];
+export const globalStyles = ['tokens.css', 'style.css', 'resize.css', 'preparation.css'];
+const viewerStyles = [...globalStyles, `${moduleStyles}.css`];
 
-export function pageStyles(template, html) {
+export function checkPageStyles(template, html) {
   const allowed = template === 'prepare.html' ? preparationStyles : viewerStyles;
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]);
-  if (sheets.length !== allowed.length || !allowed.every(name => sheets.includes(name))) {
+  if (sheets.length !== allowed.length || !allowed.every((name, index) => sheets[index] === name)) {
     throw Error(`${template} 스타일 경로가 예상과 다르다: ${sheets.join(', ')}`);
   }
-  return sheets;
 }
 
 export function servedDuringPreparation(name) {

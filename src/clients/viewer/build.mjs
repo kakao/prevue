@@ -4,7 +4,7 @@ import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkChunkNames, moduleStyles, servedDuringPreparation } from './chunk-names.mjs';
+import { checkChunkNames, checkPageStyles, moduleStyles, servedDuringPreparation } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
@@ -108,6 +108,7 @@ try {
     if (built.has(name)) throw Error(`빌드 출력과 정적 파일의 이름이 겹친다: ${name}`);
     await mkdir(dirname(join(temporary, name)), { recursive: true });
     let body = await readFile(join(source, 'static', name));
+    if (name === 'index.html' || name === 'prepare.html') checkPageStyles(name, body.toString('utf8'));
     if (name === 'index.html') {
       let html = body.toString('utf8');
       for (const [slot, markup] of Object.entries(shells)) {
