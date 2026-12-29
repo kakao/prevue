@@ -32,11 +32,17 @@ internal object Aiming {
     fun coverer(path: List<ViewNode>, tree: LiveTree, ours: (String) -> Boolean): Coverer? {
         val named = path.filter { it.name.isNotEmpty() }
         val mine = named.filter { it.line > 0 && ours(it.file) }
-        val inner = mine.lastOrNull() ?: return named.lastOrNull()?.let { Coverer(null, it.name, it.sameBox) }
+        val inner = mine.lastOrNull() ?: named.lastOrNull() ?: return null
+        if (mine.isEmpty() || !inner.hasArea) return Coverer(null, inner.name, boxFrom(inner, path))
         val node = mine.first { it.sameBox == inner.sameBox }
         val spec = NodeTarget.Spec(node.file, node.line, null)
         return Coverer(ScrollReport.touchAt(tree, node.sameBox, spec) ?: spec.toString(), node.name, node.sameBox)
     }
+
+    private fun boxFrom(inner: ViewNode, path: List<ViewNode>) =
+        (path.dropWhile { it !== inner }.firstOrNull { it.hasArea } ?: inner).sameBox
+
+    private val ViewNode.hasArea get() = right > left && bottom > top
 
     private val CONTINUING = setOf("drag", "release")
 
