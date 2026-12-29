@@ -29,9 +29,9 @@ def annotations(bare, end):
     return set(ANNOTATION.findall(bare, before[-1] if before else 0, end))
 
 
-def marks(pattern, text, name=""):
+def marks(pattern, text, name=None):
     bare = STRING.sub('""', text)
-    return [(match[1], annotations(bare, match.start())) for match in pattern.finditer(bare) if name in ("", match[1])]
+    return [(match[1], annotations(bare, match.start())) for match in pattern.finditer(bare) if name in (None, match[1])]
 
 
 def multipreviews(declared):
@@ -69,8 +69,8 @@ def find(root, target):
             continue
         if "annotation class" in text:
             declared += marks(ANNOTATION_CLASS, text)
-        if function in text and "Preview" in text and within(facade(path, text), scope):
-            functions += [(facade(path, text), path, used) for _, used in marks(FUNCTION, text, function)]
+        if function in text and within(owner := facade(path, text), scope) and ("Preview" in text or owner == scope):
+            functions += [(owner, path, used) for _, used in marks(FUNCTION, text, function)]
     known, found = multipreviews(declared), {}
     for owner, path, used in functions:
         if previews(used, known):

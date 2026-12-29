@@ -69,6 +69,15 @@ class Finding(unittest.TestCase):
         write(self.root, "A.kt", "@ThemeVariants\nfun APreview() {}\n@x.AllVariants\nfun BPreview() {}\n@Plain\nfun CPreview() {}\n")
         self.assertEqual([len(find(self.root, name)) for name in ("APreview", "BPreview", "CPreview")], [1, 1, 0])
 
+    def test_a_file_without_the_word_preview_is_found_only_by_the_full_name_as_on_the_server(self):
+        write(self.root, "V.kt", "@Preview\nannotation class ThemeVariants\n")
+        path = write(self.root, "A.kt", "package a\n@ThemeVariants\nfun Card() {}\n")
+        self.assertEqual((find(self.root, "Card"), find(self.root, "a.Card"), find(self.root, "a.AKt.Card")), ({}, {}, {"a.AKt.Card": path}))
+
+    def test_a_name_that_ends_with_a_dot_matches_nothing(self):
+        self.screen("A.kt")
+        self.assertEqual(find(self.root, "a.b.AKt."), {})
+
     def test_tests_outputs_and_nested_repositories_are_left_out(self):
         for relative in ("app/src/test/A.kt", "app/src/androidTest/A.kt", "app/src/testDebug/A.kt", "shared/src/commonTest/A.kt",
                          "app/build/A.kt", ".worktrees/x/A.kt", "sample/A.kt"):
