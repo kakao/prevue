@@ -217,16 +217,51 @@ try {
   await evaluate(`__record=false`);
   await check(`__arrivals.length===__arrivalCount && __frames.length>5 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5)) && !document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !window.__lateHead`, "움직임 줄이기·View Transitions 미지원에서는 모프 없이 배치 고정, 헤더도 늦추지 않음");
   await exit();
+  const recordRestore = () => evaluate(`(()=>{
+    const shot=document.querySelector('#shot'),stage=document.querySelector('#stage'),own=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),revoke=URL.revokeObjectURL;
+    const old=shot.naturalWidth/shot.naturalHeight,frames=[];let on=true;
+    Object.defineProperty(shot,'src',{configurable:true,get(){return own.get.call(shot)},set(v){setTimeout(()=>own.set.call(shot,v),150)}});
+    URL.revokeObjectURL=v=>setTimeout(()=>revoke.call(URL,v),1000);
+    requestAnimationFrame(function frame(){
+      if(!on)return;
+      setTimeout(()=>{const r=shot.getBoundingClientRect(),s=stage.getBoundingClientRect();
+        frames.push({frame:s.width/s.height,shot:r.width/r.height,image:shot.naturalWidth/shot.naturalHeight,hidden:stage.classList.contains('resize-hidden')})});
+      requestAnimationFrame(frame);
+    });
+    window.__restore=()=>{on=false;delete shot.src;URL.revokeObjectURL=revoke;return {old,frames}};
+  })()`);
+  const keptOldPicture = async name => {
+    const { old, frames } = await evaluate(`__restore()`);
+    const waiting = frames.filter(f => !f.hidden && Math.abs(f.image - old) < .01 && Math.abs(f.frame - old) > .01);
+    assert(waiting.length >= 3, `${name}: 틀이 먼저 바뀐 프레임 ${waiting.length}`);
+    assert(waiting.every(f => Math.abs(f.shot - f.image) < .01), `${name}: 옛 그림이 틀에 맞춰 바뀐 프레임 ${waiting.filter(f => Math.abs(f.shot - f.image) >= .01).length}/${waiting.length}`);
+    checked++; console.log(`통과 ${checked}: ${name}`);
+  };
+  const restored = `(()=>{const f=__store.st.focus,shot=document.querySelector('#shot'),r=shot.getBoundingClientRect(),want=f?.liveWidth/f?.liveHeight,near=v=>Math.abs(v-want)<.002;return !!f && !f.size && Math.abs(want-.5)>.01 && near(r.width/r.height) && near(shot.naturalWidth/shot.naturalHeight) && !document.querySelector('#stage').classList.contains('pinned')})()`;
+  const atDp = `(()=>{const f=__store.st.focus,shot=document.querySelector('#shot');return f?.size?.widthDp===320 && Math.abs(f.liveWidth/f.liveHeight-.5)<.002 && Math.abs(shot.naturalWidth/shot.naturalHeight-.5)<.01 && !document.querySelector('#stage').classList.contains('pinned')})()`;
   await post("/focus", { index: 0, on: true, size: "320x640" });
   await send("Page.reload");
   await until(`!!document.querySelector('#shot')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await ready();
-  await until(`!!__store.st.focus?.liveWidth && !!__store.st.focus.liveHeight`);
-  const dpRatio = await evaluate(`__store.st.focus.liveWidth/__store.st.focus.liveHeight`);
-  await post("/viewer/resize", { size: "original" });
-  await untilOperable(until, `(()=>{const f=__store.st.focus,shot=document.querySelector('#shot'),r=shot.getBoundingClientRect(),want=f?.liveWidth/f?.liveHeight,near=v=>Math.abs(v-want)<.002;return !!f && !f.size && Math.abs(want-${dpRatio})>.01 && near(r.width/r.height) && near(shot.naturalWidth/shot.naturalHeight)})()`);
-  checked++; console.log(`통과 ${checked}: 크기를 바꾼 상태로 새로 열어도 원래 프리뷰의 비율 복원`);
+  await untilOperable(until, atDp);
+  await check(`document.querySelector('#pnPick [data-sel="original"]').ariaChecked==='false'`, "크기를 바꾼 채 새로고침하면 @Preview가 골라져 있지 않다");
+  await recordRestore();
+  await evaluate(`document.querySelector('#pnPick [data-sel="original"]').click()`);
+  await untilOperable(until, restored);
+  checked++; console.log(`통과 ${checked}: 크기를 바꾼 상태로 새로 열어도 @Preview로 원래 비율 복원`);
+  await keptOldPicture("새로 연 뒤 복원할 때 새 그림이 오기 전까지 옛 그림을 늘리지 않는다");
+  for (const [motion, name] of [["reduce", "움직임을 줄인"], ["no-preference", "움직임을 줄이지 않은"]]) {
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
+    await post("/viewer/resize", { size: "320x640" });
+    await untilOperable(until, atDp);
+    await untilStageStill(evaluate);
+    await recordRestore();
+    await post("/viewer/resize", { size: "original" });
+    await untilOperable(until, restored);
+    await keptOldPicture(`${name} 복원에서 새 그림이 오기 전까지 옛 그림을 늘리지 않는다`);
+  }
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await exit();
   // D-155 — FQN 딥링크도 그 파일 보드 위의 한 장이다. 늘 조작이고 뒤로 버튼이 있으며, esc 가 그 파일 보드의 그 카드 자리로 돌아간다.
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });

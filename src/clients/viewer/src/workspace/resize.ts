@@ -31,6 +31,8 @@ function edgeOf(src: CanvasImageSource, w: number, h: number) {
 
 const LAND_MS = 300;
 
+const sameSize = (a: { w: number; h: number }, b: { w: number; h: number }) => Math.abs(a.w - b.w) < 1 && Math.abs(a.h - b.h) < 1;
+
 export type ResizeController = ReturnType<typeof createResizeController>;
 
 export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame }: {
@@ -130,6 +132,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const k = f.pxPerDp || 2.625;
     const measured = { w: img.naturalWidth / k, h: img.naturalHeight / k, img: spec(img, null) };
     const changed = original?.w !== measured.w || original.h !== measured.h;
+    awaitOriginal(measured.w, measured.h);
     original = measured;
     scene.setOriginal(original.w, original.h, original.img, true);
     return changed;
@@ -138,6 +141,14 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (!f.size && (measure(img, f) || instant)) scene.update(target(f), instant);
     scene.image(next, spec(img, f.size));
     dimensions(img.naturalWidth, img.naturalHeight);
+    pin();
+  }
+  function awaitOriginal(w: number, h: number) {
+    const last = due.at(-1);
+    if (last?.at === Infinity) { due[due.length - 1] = { w, h, at: performance.now() }; return; }
+    if (last || !shown || !original || sameSize(original, { w, h })) return;
+    pictured = { w: original.w, h: original.h };
+    due.push({ w, h, at: performance.now() });
   }
   function target(f: Focus) {
     const s = f.size;
@@ -155,8 +166,9 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       prepare(true);
       stopStream(shot); shot.removeAttribute('src'); shot.dataset.url = '';
       const base = originalSize(), d = dimensions(), k = f.pxPerDp || 2.625;
-      const originalKnown = !!((base?.w && base?.h) || (d.w && d.h));
       original = { w: base?.w || d.w / k || 411, h: base?.h || d.h / k || 891, img: null };
+      const resized = !!f.size && sameSize(original, { w: f.size.widthDp, h: f.size.heightDp });
+      const originalKnown = !resized && !!((base?.w && base?.h) || (d.w && d.h));
       root.classList.toggle('measuring', !f.size && !originalKnown);
       scene.setOriginal(original.w, original.h, null, originalKnown);
       scene.enable(true);
@@ -169,7 +181,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const k = f.pxPerDp || 2.625, to = target(f);
       dimensions(Math.round(to.w * k), Math.round(to.h * k));
       pictured ??= current && original ? target(current) : null;
-      due.push({ w: to.w, h: to.h, at: performance.now() });
+      due.push({ w: to.w, h: to.h, at: f.size || f.liveWidth ? performance.now() : Infinity });
     } else if (sized) {
       pictured = null; due = [];
     }
@@ -182,12 +194,12 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const gen = epoch, url = f.imageUrl;
       load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) adopt(img, f, next, false); }).catch(() => {});
     }
-    if (shown && !error && !sized && !following && !due.length && f.liveWidth && f.liveHeight) {
-      const d = dimensions();
+    if (shown && !error && !sized && !following && (!due.length || due.at(-1)!.at === Infinity) && f.liveWidth && f.liveHeight) {
+      const d = dimensions(), k = f.pxPerDp || 2.625, w = f.liveWidth / k, h = f.liveHeight / k;
+      if (!f.size) awaitOriginal(w, h);
       if (d.w !== f.liveWidth || d.h !== f.liveHeight) {
         dimensions(f.liveWidth, f.liveHeight);
         if (!f.size) {
-          const k = f.pxPerDp || 2.625, w = f.liveWidth / k, h = f.liveHeight / k;
           if (original?.w !== w || original.h !== h) {
             original = { w, h, img: original?.img ?? null };
             scene.setOriginal(w, h, original.img, true);
@@ -203,7 +215,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     pin();
     if (relayout && insetOverlayView.get().on) scene.relayout(true);
     if (error) {
-      shown = false; loading = stream = null;
+      shown = false; loading = stream = null; pictured = null; due = [];
       shot.onload = null; stopStream(shot); shot.removeAttribute('src');
       prepare(true, true);
       stage.classList.remove('resize-hidden', 'resize-pressable');
@@ -259,7 +271,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (!pictured || performance.now() - last.at > LAND_MS) { pictured = null; due = []; return; }
     const got = shot.naturalWidth / shot.naturalHeight, off = (d: { w: number; h: number }) => Math.abs(got - d.w / d.h);
     let nearest = -1, least = off(pictured);
-    due.forEach((d, i) => { if (off(d) <= least) { nearest = i; least = off(d); } });
+    due.forEach((d, i) => { if (off(d) < least || (off(d) === least && d.at !== Infinity)) { nearest = i; least = off(d); } });
     if (nearest < 0) return;
     pictured = nearest < due.length - 1 ? due[nearest] : null;
     due = due.slice(nearest + 1);
