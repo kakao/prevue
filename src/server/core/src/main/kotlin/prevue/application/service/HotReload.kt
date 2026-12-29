@@ -228,6 +228,6 @@ class HotReload(
     }
 
     private fun failing(): Boolean = ws.now.let { s ->
-        s.lastResult?.ok == false || s.board?.cards.orEmpty().any { it.result?.renderSucceeded == false }
+        s.lastResult?.ok == false || s.board?.cards.orEmpty().any { it.result?.ok == false }
     }
 }

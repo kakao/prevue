@@ -89,15 +89,18 @@ sealed interface ReloadResult {
 
 sealed interface CardResult {
     val index: Int
-    val renderSucceeded: Boolean? get() = when (this) {
-        is Drawn -> shot.ok
-        is WriteFailed -> false
-        is Pending, is Skipped -> null
+
+    sealed interface Completed : CardResult {
+        val ok: Boolean
     }
 
-    data class Drawn(override val index: Int, val shot: Shot, val cached: Boolean = false) : CardResult
+    data class Drawn(override val index: Int, val shot: Shot, val cached: Boolean = false) : Completed {
+        override val ok get() = shot.ok
+    }
 
-    data class WriteFailed(override val index: Int, val message: Phrase, val cached: Boolean = false) : CardResult
+    data class WriteFailed(override val index: Int, val message: Phrase, val cached: Boolean = false) : Completed {
+        override val ok = false
+    }
 
     data class Skipped(override val index: Int, val reason: SkipReason) : CardResult
 

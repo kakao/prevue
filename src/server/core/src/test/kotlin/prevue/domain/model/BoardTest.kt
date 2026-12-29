@@ -126,8 +126,6 @@ class BoardTest {
         assertFalse(untouched.rendered)
         assertNull(untouched.ok)
         assertNull(untouched.image)
-        assertNull(CardResult.Pending(0).renderSucceeded)
-        assertNull(CardResult.Skipped(0, SkipReason.RELOAD).renderSucceeded)
     }
 
     @Test fun `직전 그림과 픽셀이 같으면 바뀌지 않은 카드다`() {

@@ -107,7 +107,6 @@ class Boards(
             Decision.Fresh -> CompletableDeferred(when (val result = card.result!!) {
                 is CardResult.Drawn -> result.copy(index = index, cached = true)
                 is CardResult.WriteFailed -> result.copy(index = index, cached = true)
-                else -> result
             })
             Decision.Writing -> running!!
             is Decision.Skip -> CompletableDeferred(CardResult.Skipped(index, decision.reason))
