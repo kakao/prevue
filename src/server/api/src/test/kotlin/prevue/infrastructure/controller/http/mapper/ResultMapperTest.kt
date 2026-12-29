@@ -3,6 +3,7 @@ package prevue.infrastructure.controller.http.mapper
 import prevue.server.fake.asSourceFile
 import java.io.File
 import java.time.Instant
+import prevue.application.domain.model.Coverer
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.rule.CompileOrder
@@ -57,6 +58,24 @@ class ResultMapperTest {
         )
         assertEquals("Cards.kt:3#30 — 목록은 25개다", Miss.NoSuch("Cards.kt:3#30", 30, NodeTarget.inReadingOrder(listOf(node)), 25).toJson()["error"])
         assertEquals("Cards.kt:3 의 노드가 지금 화면의 트리에 없다", Miss.Missing("Cards.kt:3").toJson()["error"])
+    }
+
+    @Test fun `덮인 겨냥은 덮은 요소를 싣고 코드 위치를 모르면 뺀다`() {
+        val covered = "Chips.kt:3#1 의 가운데를 다른 요소가 덮고 있어 누르지 않았다 — scroll로 드러낸 뒤 다시 누른다"
+        val box = listOf(0, 0, 10, 10)
+        assertEquals(
+            mapOf(
+                "ok" to false, "error" to "$covered. 덮은 요소를 누르려면 coveredBy의 at으로 겨냥한다",
+                "coveredBy" to mapOf("at" to "Bar.kt:7", "name" to "Button", "bounds" to box),
+            ),
+            Miss.Covered("Chips.kt:3#1", Coverer("Bar.kt:7", "Button", box)).toJson(),
+        )
+        assertEquals(
+            mapOf("ok" to false, "error" to covered, "coveredBy" to mapOf("name" to "Surface", "bounds" to box)),
+            Miss.Covered("Chips.kt:3#1", Coverer(null, "Surface", box)).toJson(),
+        )
+        assertEquals(mapOf("ok" to false, "error" to covered), Miss.Covered("Chips.kt:3#1", null).toJson())
+        assertEquals(422, Miss.Covered("Chips.kt:3#1", null).status())
     }
 
     @Test fun `포커스된 필드가 없을 때의 문구`() {
