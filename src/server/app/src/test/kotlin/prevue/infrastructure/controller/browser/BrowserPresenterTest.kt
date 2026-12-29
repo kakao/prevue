@@ -95,10 +95,8 @@ class BrowserPresenterTest {
         fx.renderer.writeHold = "Card1" to gate
         val held = CoroutineScope(Dispatchers.Default).launch { uc.boards.drawCard(1, force = true, by = "test") }
         assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
-        runBlocking {
-            uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test")
-            uc.boards.awaitFills()
-        }
+        runBlocking { uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test") }
+        uc.workspace.awaitBoardFilled()
         val hidden = { uc.workspace.now.tabs.first().board!!.cards[1] }
         val before = hidden().result
         val shown = now()

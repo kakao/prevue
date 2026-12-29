@@ -316,7 +316,7 @@ class TabsTest {
         val gate = CountDownLatch(1)
         openedWritingCard1(gate)
         val held = queued { uc.boards.drawCard(1, force = false, by = "held") }
-        runBlocking { ws.exclusive { }; uc.boards.awaitFills() }
+        runBlocking { ws.exclusive { } }
         assertFalse(held.isDone)
         show(fx.previewFile("B"))
         runBlocking { uc.tabs.closeTab(fx.file.path, "test") }

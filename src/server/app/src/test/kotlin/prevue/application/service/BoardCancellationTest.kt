@@ -106,6 +106,7 @@ class BoardCancellationTest {
         assertSame(before, uc.workspace.now.board!!.cards[2].result)
 
         gate.countDown()
+        awaitUntil("새 결과가 카드에 실리기") { uc.workspace.now.board!!.cards[2].result !== before }
         val drawn = runBlocking { uc.boards.drawCard(2, force = false, by = "test") } as CardResult.Drawn
         assertEquals("again", drawn.shot.by)
         assertTrue(drawn.shot.out.image != null)
