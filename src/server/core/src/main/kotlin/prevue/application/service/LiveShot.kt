@@ -12,12 +12,12 @@ import prevue.application.domain.model.Work
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.rule.buildPending
 import prevue.application.lang.runCatchingCancellable
+import prevue.application.port.PendingRender
 import prevue.application.domain.model.CompileResult
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.RenderOutput
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.Settled
-import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.WorkspaceEvent
@@ -42,10 +42,11 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         if (!draw.quiet) rendering(ed, sized, by)
         if (!draw.keepPostures) dropPostures(ed)
         val shown = engine.show(sized, ws.now.interactive)
-        val out = save?.repair?.invoke(shown) ?: shown
+        val pending = save?.repair?.invoke(shown) ?: shown
+        val out = pending.out
         if (draw.deferMissing && out.failure == FailureKind.NOT_FOUND) {
             ed.update { it.copy(work = null) }
-            return ShowResult(shot(out, null, startedNs, by), ws.now.stale)
+            return ShowResult(shot(pending, null, startedNs, by), ws.now.stale)
         }
         if (draw.newRound) ed.updateBoard { it.advance() }
         val kept = keepPosture(out)
@@ -53,7 +54,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
             val reopens = if (out.reopensToResize) sized.previewId else state.reopensToResize.takeUnless { it == sized.previewId }
             state.copy(current = sized, reopensToResize = reopens)
         }
-        val result = finish(ed, out, save?.compile, startedNs, by) { drawn ->
+        val result = finish(ed, pending, save?.compile, startedNs, by) { drawn ->
             drawn.copy(startedAtMs = at).let { save?.extra?.invoke(it) ?: it }
         }
         if (draw.attach) println("[prevue] 인터랙티브 그림 ${sized.previewId} ${monotonic.elapsedMs(startedNs)}ms ${out.width}x${out.height} ($by)")
@@ -75,7 +76,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         return shown
     }
 
-    private fun keepPosture(out: RenderOutput): RenderOutput? {
+    private fun keepPosture(out: RenderOutput): PendingRender? {
         if (!out.ok) return null
         val (base, size) = ws.now.shownTarget()?.takeIf { Postures.planned(it.second) } ?: return null
         return engine.keepImage(out, Postures.idOf(base, size))
@@ -85,7 +86,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         if (ws.now.postures != null) ed.update { it.copy(postures = null) }
     }
 
-    private suspend fun seedPostures(ed: WorkspaceEditor, liveOk: Boolean, kept: RenderOutput?, keep: Boolean) {
+    private suspend fun seedPostures(ed: WorkspaceEditor, liveOk: Boolean, kept: PendingRender?, keep: Boolean) {
         val (base, size) = ws.now.shownTarget() ?: return dropPostures(ed)
         if (!liveOk && !keep) return dropPostures(ed)
         val shot = kept?.let { k ->
@@ -101,25 +102,25 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
 
     suspend fun fresh(ed: WorkspaceEditor, spec: PreviewSpec, by: String): Shot? = runCatchingCancellable {
         val startedNs = monotonic.nowNs()
-        val out = engine.show(spec, ws.now.interactive)
+        val pending = engine.show(spec, ws.now.interactive)
         ed.update { it.copy(current = spec) }
-        shot(out, null, startedNs, by).takeIf { out.ok }
+        shot(pending, null, startedNs, by).takeIf { it.out.ok }
     }.getOrNull()
 
-    suspend fun shot(out: RenderOutput, compile: CompileResult?, t0: Long, by: String): Shot {
-        val written = engine.written(out)
+    suspend fun shot(pending: PendingRender, compile: CompileResult?, t0: Long, by: String): Shot {
+        val written = pending.written()
         val revision = ws.nowMs()
         return Shot(written, compile, monotonic.elapsedMs(t0), by, artifactRevision = revision)
     }
 
     suspend fun finish(
-        ed: WorkspaceEditor, out: RenderOutput, compile: CompileResult?, t0: Long, by: String, extra: (ShowResult) -> ShowResult = { it },
+        ed: WorkspaceEditor, pending: PendingRender, compile: CompileResult?, t0: Long, by: String, extra: (ShowResult) -> ShowResult = { it },
     ): ShowResult {
         val at = ws.nowMs()
         val renderedNs = monotonic.nowNs()
         if (compile?.ok == true && ws.now.buildPending) ed.markStale(StaleReasons.BUILD, null)
-        dumpOutdated(ed, out)
-        val drawn = extra(ShowResult(shot(out, compile, t0, by), ws.now.stale))
+        dumpOutdated(ed, pending.out)
+        val drawn = extra(ShowResult(shot(pending, compile, t0, by), ws.now.stale))
         val result = if (ws.now.warm) drawn else drawn.copy(coldMs = drawn.startedAtMs?.let { drawn.shot.artifactRevision - it } ?: drawn.shot.totalMs)
         val stamp = ws.nowInstant().toString()
         ed.update {
@@ -165,9 +166,9 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
 
     suspend fun settle(ed: WorkspaceEditor, settled: SettledShot) {
         val current = ws.now.current ?: return
-        val out = settled.out
+        val out = settled.pending.out
         if (out.preview.previewId != current.previewId || !engine.take(settled)) return
-        val body = Settled(shot(out, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
+        val body = Settled(shot(settled.pending, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
         ed.update { it.copy(lastResult = body) }
         if (ws.now.interactive || !out.ok) return
         ed.updateBoard { board ->
@@ -182,12 +183,12 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
 
     suspend fun session(ed: WorkspaceEditor, startedNs: Long, by: String): ShowResult? {
         val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다" }
-        val out = engine.ensure(current, ws.now.interactive) ?: return null
-        return if (out.ok) null else finish(ed, out, null, startedNs, by)
+        val opened = engine.ensure(current, ws.now.interactive) ?: return null
+        return if (opened.out.ok) null else finish(ed, opened, null, startedNs, by)
     }
 
     suspend fun settled(ed: WorkspaceEditor, shot: SettledShot, startedNs: Long, by: String): ShowResult =
-        finish(ed, shot.out, null, startedNs, by) { it.copy(frames = shot.frames, settled = shot.settled) }
+        finish(ed, shot.pending, null, startedNs, by) { it.copy(frames = shot.frames, settled = shot.settled) }
 
     fun recordFocus(ed: WorkspaceEditor, shot: Shot) {
         ed.updateBoard { it.record(it.focus, it.gen, CardResult.Drawn(it.focus, shot)) }
@@ -201,7 +202,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
     )
 
     class SaveDraw(
-        val compile: CompileResult?, val t0: Long, val repair: suspend (RenderOutput) -> RenderOutput, val extra: (ShowResult) -> ShowResult,
+        val compile: CompileResult?, val t0: Long, val repair: suspend (PendingRender) -> PendingRender, val extra: (ShowResult) -> ShowResult,
     )
 
     companion object {

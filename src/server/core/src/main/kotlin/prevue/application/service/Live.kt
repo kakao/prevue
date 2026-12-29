@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.LiveLook
+import prevue.application.port.LiveLook
 import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -24,7 +24,6 @@ import prevue.application.domain.model.SystemUi
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.Selection
 import prevue.application.domain.model.SelectionOrigin
-import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.TouchResult
 import prevue.application.domain.model.TypeResult
@@ -59,7 +58,7 @@ class Live @Inject internal constructor(
         live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
         if (!thumb) return@exclusive press(ed, Press(type, x, y, by, settle, startNs), aim = null)
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by))
         val width = look.out.width
         press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, startNs), aim = null)
     }
@@ -69,7 +68,7 @@ class Live @Inject internal constructor(
         val startNs = monotonic.nowNs()
         live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by))
         when (val target = Aiming.aim(at, spec, look.tree)) {
             is Aiming.Target.Missed -> TouchResult.Missed(target.miss)
             is Aiming.Target.Hit -> pressUncovered(ed, at, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim, look.tree)
@@ -118,7 +117,7 @@ class Live @Inject internal constructor(
         val startNs = monotonic.nowNs()
         live.session(ed, startNs, by)?.let { return@exclusive ScrollResult.Settled(it, null, moved = false) }
         val before = engine.look(semantics = true)
-        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.out, null, startNs, by), null, moved = false)
+        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.pending, null, startNs, by), null, moved = false)
         val found = when (val picked = Scrolling.pick(at, spec, horizontal, before.tree)) {
             is Scrolling.Picked.Missed -> return@exclusive ScrollResult.Missed(picked.miss)
             is Scrolling.Picked.Found -> picked
@@ -128,13 +127,12 @@ class Live @Inject internal constructor(
         val side = ScrollReport.Pane(box, !horizontal, amount > 0, found.frame)
         val seek = target?.let { Scrolling.Seek(it, before.tree, side) }
         val passage = ScrollPassed(before.tree, side)
-        if (seek != null && seek.whole(before.tree)) {
+        if (seek?.whole == true) {
             val shot = engine.settledLatest(semantics = true)
             return@exclusive reported(live.settled(ed, shot, startNs, by), passage, shot.look, found, side.copy(moved = false), seek)
         }
-        val seeker = Scrolling.Seeker(passage, seek, near = seek?.near(before.tree) == true)
         val roll = Scrolling.roll(box, amount, horizontal)
-        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, seeker)
+        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
         if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
         val shot = engine.settled(seq, semantics = true)
         val after = shot.look
@@ -159,8 +157,8 @@ class Live @Inject internal constructor(
         val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
         val startNs = monotonic.nowNs()
         live.rendering(ed, current, by)
-        val out = engine.renderAt(current, ms)
-        live.finish(ed, out, null, startNs, by) { if (out.ok) it.copy(atMs = ms) else it }
+        val pending = engine.renderAt(current, ms)
+        live.finish(ed, pending, null, startNs, by) { if (pending.out.ok) it.copy(atMs = ms) else it }
     }
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->

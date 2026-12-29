@@ -43,4 +43,33 @@ class ScrollingTest {
         val after = LiveTree(1000, 1400, boxes, states = listOf(list(0), away(5)), semantics = listOf(busy("40%")))
         assertFalse(Scrolling.moved(before, after, pane), "끝에 닿은 목록을 굴렀다고 답하면 에이전트가 끝에서 scroll 을 되풀이한다")
     }
+
+    private val down = ScrollReport.Pane(listOf(0, 0, 1000, 1000), vertical = true, forward = true)
+    private fun column(top: Int) = LiveTree(1000, 1000, listOf(ViewNode("Text", "Col.kt", 5, 0, top, 1000, top + 200)))
+    private fun seek(top: Int) = Scrolling.Seek(ScrollUntil.Target.Line(NodeTarget.Spec("Col.kt", 5, null)), column(top), down)
+
+    @Test
+    fun `대상이 안 보이면 한 화면마다, 일부라도 보이면 조각마다 확인하고 다 보여야 멈춘다`() {
+        val seek = seek(top = 2000)
+        assertEquals(listOf(false, false, false, true, false, false, false, true), List(8) { seek.due() })
+        assertFalse(seek.stops(ScrollUntil.Observed(column(1200))))
+        assertFalse(seek.due())
+        assertFalse(seek.stops(ScrollUntil.Observed(column(900))))
+        assertEquals(listOf(true, true), List(2) { seek.due() })
+        assertTrue(seek.stops(ScrollUntil.Observed(column(800))))
+    }
+
+    @Test
+    fun `굴리기 전에 일부 보이면 첫 조각부터 확인하고, 다 보이면 굴릴 것이 없다`() {
+        assertTrue(seek(top = 900).due())
+        assertFalse(seek(top = 900).whole)
+        assertTrue(seek(top = 800).whole)
+    }
+
+    @Test
+    fun `화면 수가 없으면 한 화면, 대상이 있으면 10화면이고 더 달라고 해도 10화면에서 자른다`() {
+        assertEquals(listOf(1.0, 10.0, 3.0), listOf(Scrolling.screens(null, false), Scrolling.screens(null, true), Scrolling.screens(3.0, true)))
+        assertEquals(Scrolling.roll(pane, 10.0, horizontal = false), Scrolling.roll(pane, 100.0, horizontal = false))
+        assertEquals(Scrolling.Roll(500, 700, 0f, -8000f, 40), Scrolling.roll(pane, -100.0, horizontal = false))
+    }
 }

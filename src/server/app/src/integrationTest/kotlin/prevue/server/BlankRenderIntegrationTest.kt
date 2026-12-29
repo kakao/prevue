@@ -83,7 +83,7 @@ class BlankRenderIntegrationTest {
     @Test @Order(1) fun `옛 클래스에 프리뷰 메서드가 없으면 성공이 아니라 클래스 없음이다`() {
         val base = ws.now.board!!.focusCard.spec
         val fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview"
-        val o = runBlocking { engine.written(engine.show(base.copy(fqn = fqn, previewId = "BlankStubPreview", file = stub.observedSource().id))) }
+        val o = runBlocking { engine.show(base.copy(fqn = fqn, previewId = "BlankStubPreview", file = stub.observedSource().id)).written() }
         assertEquals(FailureKind.NOT_FOUND, o.failure, "ok=${o.ok} message=${o.message?.text}")
         assertTrue("BlankStubPreview" in o.message!!.text && "Ask your agent to recompile" in o.message!!.text, o.message!!.text)
     }
@@ -132,8 +132,8 @@ class BlankRenderIntegrationTest {
         val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
         runBlocking { engine.awaitWrites() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
-        val shared = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
-        val own = runBlocking { engine.written(engine.show(spec, ownLoader = true)) }
+        val shared = runBlocking { engine.show(spec, ownLoader = false).written() }
+        val own = runBlocking { engine.show(spec, ownLoader = true).written() }
         val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
         assertTrue(!shared.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(shared)}")
         assertEquals(FailureKind.EXCEPTION, own.failure, "새 로더 · ${seen(own)} · wait=$w")
@@ -219,8 +219,8 @@ class ShadowedOverloadRenderIntegrationTest {
         runBlocking { engine.codeChanged() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
-        val first = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
-        val again = runBlocking { engine.written(engine.show(spec, ownLoader = false)) }
+        val first = runBlocking { engine.show(spec, ownLoader = false).written() }
+        val again = runBlocking { engine.show(spec, ownLoader = false).written() }
         assertTrue(!again.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(again)}")
         assertEquals(FailureKind.EXCEPTION, first.failure, "첫 렌더 · ${seen(first)}")
         assertEquals(FailureKind.EXCEPTION, again.failure, "다시 그린 렌더 · ${seen(again)}")
@@ -265,7 +265,7 @@ class NoPreloadRenderIntegrationTest {
         compileAndKeep(home.project, BlankRenderIntegrationTest.FILLED, SHADOWED)
         runBlocking { shared.codeChanged() }
         preloaded[SHADOWED] = sharedAgain(shared)
-        ownShadowed = report(runBlocking { shared.written(shared.show(base, ownLoader = true)) })
+        ownShadowed = report(runBlocking { shared.show(base, ownLoader = true).written() })
 
         compileAndKeep(home.project, BlankRenderIntegrationTest.THROWING, THROWN)
         runBlocking { shared.codeChanged() }
@@ -294,8 +294,8 @@ class NoPreloadRenderIntegrationTest {
     }
 
     private fun sharedAgain(shared: RenderEngine): Report {
-        runBlocking { shared.written(shared.show(base, ownLoader = false)) }
-        val again = runBlocking { shared.written(shared.show(base, ownLoader = false)) }
+        runBlocking { shared.show(base, ownLoader = false).written() }
+        val again = runBlocking { shared.show(base, ownLoader = false).written() }
         assertTrue(!again.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${report(again)}")
         return report(again)
     }
@@ -304,7 +304,7 @@ class NoPreloadRenderIntegrationTest {
         restore(name)
         val e = engine!!
         runBlocking { e.codeChanged() }
-        return report(runBlocking { e.written(e.show(base)) })
+        return report(runBlocking { e.show(base).written() })
     }
 
     @Test fun `옛 오버로드로 풀린 호출은 no-preload 엔진도 공유 로더와 같은 보고를 낸다`() {

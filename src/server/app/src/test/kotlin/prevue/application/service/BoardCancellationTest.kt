@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -12,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.CardResult
@@ -89,6 +91,35 @@ class BoardCancellationTest {
         awaitUntil("취소 전달") { late.isCompleted }
         assertTrue(runBlocking { late.await() }.exceptionOrNull() is CancellationException)
         assertEquals(null, uc.workspace.now.board!!.cards[2].writing)
+    }
+
+    @Test fun `그리기는 저장을 기다리지 않고 저장이 끝나야 새 결과를 카드에 싣는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        val before = uc.workspace.now.board!!.cards[2].result
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = uc.workspace.now.board!!.cards[2].spec.previewId to gate
+
+        val started = runBlocking { uc.boards.drawCard(2, force = true, by = "again", await = false) }
+        assertTrue(started is CardResult.Pending, "저장을 기다리고 돌아왔다: $started")
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS), "카드 2의 쓰기가 시작하지 않았다")
+        assertSame(before, uc.workspace.now.board!!.cards[2].result)
+
+        gate.countDown()
+        val drawn = runBlocking { uc.boards.drawCard(2, force = false, by = "test") } as CardResult.Drawn
+        assertEquals("again", drawn.shot.by)
+        assertTrue(drawn.shot.out.image != null)
+    }
+
+    @Test fun `저장에 실패한 카드는 쓰기 실패로 남는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        fx.renderer.writeThrows = uc.workspace.now.board!!.cards[2].spec.previewId to IOException("디스크 가득")
+
+        val failed = runBlocking { uc.boards.drawCard(2, force = true, by = "test") }
+
+        assertTrue(failed is CardResult.WriteFailed, "쓰기 실패 대신 $failed 를 받았다")
+        assertTrue(uc.workspace.now.board!!.cards[2].result is CardResult.WriteFailed)
     }
 
     @Test fun `한 카드에서 예외나 Error가 나도 채우기는 남은 카드를 그리고 끝까지 간다`() {

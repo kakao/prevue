@@ -45,7 +45,7 @@ internal object Touch : Command(
             "image; the settled response's point is the PNG pixel pressed). The settled image comes inline; " +
             "settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again " +
             "with a matches entry's at. exitCode 1 with at means it wasn't pressed: it isn't on screen (scroll first), " +
-            "or coveredBy takes the touch there (scroll it clear, or aim at coveredBy's at).",
+            "or coveredBy takes the touch there (scroll it clear, close the popup or dialog, or aim at coveredBy's at).",
         pictures = Pictures.LIVE,
     ),
 ) {

@@ -210,8 +210,8 @@ class Tabs @Inject internal constructor(
     private suspend fun warmRenderer(source: SourceId) {
         val preview = runCatchingCancellable { previews.inFile(source) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
         try {
-            val out = engine.warmIfCold(preview.copy(previewId = preview.previewId + WARM_SUFFIX)) ?: return
-            engine.discard(engine.written(out))
+            val pending = engine.warmIfCold(preview.copy(previewId = preview.previewId + WARM_SUFFIX)) ?: return
+            engine.discard(pending.written())
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { System.err.println("[prevue] 렌더러를 미리 데우지 못했다 — 첫 그림이 데우기를 맡는다: $e") }
     }
@@ -237,7 +237,9 @@ class Tabs @Inject internal constructor(
     private fun park(ed: WorkspaceEditor) {
         val at = ws.nowMs()
         ed.update { state ->
-            val parked = state.tabs.map { if (it.key == state.activeTab) it.copy(board = state.board ?: it.board.takeIf { _ -> it.vacant != null }, seenAtMs = at) else it }
+            val parked = state.tabs.map { tab ->
+                if (tab.key == state.activeTab) tab.copy(board = state.board ?: tab.board.takeIf { tab.vacant != null }, seenAtMs = at) else tab
+            }
             state.copy(tabs = parked).withoutInteractive()
         }
     }
@@ -262,7 +264,8 @@ class Tabs @Inject internal constructor(
 
     private suspend fun rereadBoard(ed: WorkspaceEditor, board: Board): Board? {
         val kept = ws.now.activeTabOrNull()?.params.orEmpty()
-        val found = previews.inFile(board.file.id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }.map { it.copy(params = it.params + kept) }
+        val found = previews.inFile(board.file.id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }
+            .map { it.copy(params = it.params + kept) }
         if (found.isEmpty() || found == board.cards.map { it.spec }) return board
         return ed.updateBoard(board.epoch) { it.reread(found) }
     }

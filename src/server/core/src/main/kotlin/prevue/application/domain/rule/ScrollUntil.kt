@@ -26,21 +26,16 @@ object ScrollUntil {
 
     fun whole(shown: Double, size: Int, viewport: Int): Boolean = size > 0 && shown >= minOf(1.0, viewport.toDouble() / size) - SLACK
 
-    interface Probe {
-        fun lists(): List<ListState>
-        fun semantics(): List<SemanticNode>
-        suspend fun look(): LiveTree
-    }
+    enum class Source { LISTS, SEMANTICS, TREE }
 
-    class Still(private val tree: LiveTree) : Probe {
-        override fun lists() = tree.states
-        override fun semantics() = tree.semantics
-        override suspend fun look() = tree
+    data class Observed(val lists: List<ListState>? = null, val semantics: List<SemanticNode>? = null, val tree: LiveTree? = null) {
+        constructor(tree: LiveTree) : this(tree.states, tree.semantics, tree)
     }
 
     sealed interface Watch {
         val span: Int
-        suspend fun sight(p: Probe): Sight
+        fun needs(seen: Observed): Source?
+        fun sight(seen: Observed): Sight
         fun found(after: LiveTree, ours: (String) -> Boolean = { true }): SeenItem?
     }
 
@@ -86,15 +81,21 @@ object ScrollUntil {
         private val settled = HashMap<Any, Boolean>()
         override val span = minOf(if (list.vertical) list.height else list.width, main(pane.box, pane.vertical))
 
-        override suspend fun sight(p: Probe): Sight {
-            val s = p.lists().firstOrNull { it.id == id } ?: return Sight.NONE
-            val seen = s.items.filter { shown(s, origin, it) > 0 }
+        override fun needs(seen: Observed): Source? {
+            val lists = seen.lists ?: return Source.LISTS
+            val open = want is Want.Text && seen.semantics == null &&
+                lists.firstOrNull { it.id == id }?.let(::inView).orEmpty().any { ScrollReport.identity(it) !in settled }
+            return Source.SEMANTICS.takeIf { open }
+        }
+
+        override fun sight(seen: Observed): Sight {
+            val s = checkNotNull(seen.lists).firstOrNull { it.id == id } ?: return Sight.NONE
+            val items = inView(s)
             val hits = when (want) {
-                is Want.Index -> seen.filter { it.index == want.index }
+                is Want.Index -> items.filter { it.index == want.index }
                 is Want.Text -> {
-                    val open = seen.filter { ScrollReport.identity(it) !in settled }
-                    val nodes = if (open.isEmpty()) emptyList() else p.semantics()
-                    seen.filter { item ->
+                    val nodes by lazy { checkNotNull(seen.semantics) }
+                    items.filter { item ->
                         val id = ScrollReport.identity(item)
                         settled[id] ?: says(ScrollReport.within(nodes, ScrollReport.screen(origin, item)), want.text).also { hit ->
                             if (hit || full(s, origin, item)) settled[id] = hit
@@ -124,6 +125,8 @@ object ScrollUntil {
             return SeenItem(pick.index, pick.key, box, round(shown(s, o, pick)), at, ScrollReport.within(after.semantics, box))
         }
 
+        private fun inView(s: ListState) = s.items.filter { shown(s, origin, it) > 0 }
+
         private fun shown(s: ListState, o: Pair<Int, Int>, item: ListItem) =
             minOf(ScrollReport.visible(s, item), ScrollReport.inPane(ScrollReport.screen(o, item), pane.box, s.vertical))
 
@@ -137,8 +140,10 @@ object ScrollUntil {
     private class BySemantics(val text: String, val pane: ScrollReport.Pane) : Watch {
         override val span = main(pane.box, pane.vertical)
 
-        override suspend fun sight(p: Probe): Sight {
-            val hits = hits(p.semantics())
+        override fun needs(seen: Observed): Source? = Source.SEMANTICS.takeIf { seen.semantics == null }
+
+        override fun sight(seen: Observed): Sight {
+            val hits = hits(checkNotNull(seen.semantics))
             return sight(hits.isNotEmpty(), hits.any(::full))
         }
 
@@ -168,10 +173,12 @@ object ScrollUntil {
     private class ByLook(val spec: NodeTarget.Spec, val pane: ScrollReport.Pane) : Watch {
         override val span = main(pane.box, pane.vertical)
 
-        override suspend fun sight(p: Probe): Sight {
-            val tree = p.look()
-            val seen = pool(tree)
-            return sight(seen.isNotEmpty(), seen.any { NodeTarget.shown(it.node, tree) })
+        override fun needs(seen: Observed): Source? = Source.TREE.takeIf { seen.tree == null }
+
+        override fun sight(seen: Observed): Sight {
+            val tree = checkNotNull(seen.tree)
+            val all = pool(tree)
+            return sight(all.isNotEmpty(), all.any { NodeTarget.shown(it.node, tree) })
         }
 
         override fun found(after: LiveTree, ours: (String) -> Boolean): SeenItem? {

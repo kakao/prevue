@@ -90,7 +90,7 @@ class Boards(
 
     internal suspend fun startNextAside(ed: WorkspaceEditor, from: Int, by: String): Int? {
         val board = ws.now.board ?: return null
-        val index = (from until board.cards.size).firstOrNull { it != board.focus && !board.cards[it].fresh(board.gen) && board.cards[it].writing(board.gen) == null }
+        val index = (from until board.cards.size).firstOrNull { it != board.focus && board.cards[it].undrawn(board.gen) }
             ?: return null
         val startedNs = monotonic.nowNs()
         startCard(ed, board, index, force = false, by)
@@ -118,15 +118,15 @@ class Boards(
     private suspend fun draw(ed: WorkspaceEditor, board: Board, index: Int, aside: Boolean, by: String): Deferred<CardResult> {
         val card = board.cards[index]
         val startedNs = monotonic.nowNs()
-        val out = if (aside) engine.showAside(card.spec, tree = true)
+        val pending = if (aside) engine.showAside(card.spec, tree = true)
                   else callers.repair(ed, engine.show(card.spec, ws.now.interactive), card.spec, emptyList())
-        if (aside && callers.ours(out)) {
+        if (aside && callers.ours(pending.out)) {
             ed.updateBoard(board.epoch) { it.forget(listOf(index)) }
             return CompletableDeferred(CardResult.Skipped(index, SkipReason.INTERACTIVE))
         }
-        live.dumpOutdated(ed, out)
+        live.dumpOutdated(ed, pending.out)
         return writes.start(ed, board, index, current = card.spec.takeUnless { aside }) {
-            try { CardResult.Drawn(index, live.shot(out, null, startedNs, by)) }
+            try { CardResult.Drawn(index, live.shot(pending, null, startedNs, by)) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { CardResult.WriteFailed(index, phrase("render.writeFailed", "why" to e)) }
         }

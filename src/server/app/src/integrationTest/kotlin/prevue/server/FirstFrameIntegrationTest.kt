@@ -27,13 +27,13 @@ class FirstFrameIntegrationTest {
             val pillSpec = previews.inFile(File(PearlFixture.card.parentFile, "PillNavBar.kt")).single()
 
             RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers).closing { engine ->
-                val first = engine.written(engine.show(cardSpec, ownLoader = false))
+                val first = engine.show(cardSpec, ownLoader = false).written()
                 assertTrue(first.ok, first.message?.text)
 
-                val shared = engine.written(engine.show(pillSpec, ownLoader = false))
+                val shared = engine.show(pillSpec, ownLoader = false).written()
                 assertTrue(shared.ok, shared.message?.text)
 
-                val isolated = engine.written(engine.show(pillSpec, ownLoader = true))
+                val isolated = engine.show(pillSpec, ownLoader = true).written()
                 assertTrue(isolated.ok, isolated.message?.text)
 
                 val sharedBitmap = ImageIO.read(shared.image?.asFile()).toBitmap()

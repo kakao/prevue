@@ -61,6 +61,8 @@ data class Card(
 
     fun writing(boardGen: Int): CardWrite? = writing?.takeIf { it.gen == boardGen }
 
+    fun undrawn(boardGen: Int): Boolean = !fresh(boardGen) && writing(boardGen) == null
+
     fun begin(write: CardWrite): Card = copy(writing = write)
 
     fun end(write: CardWrite, result: CardResult?): Card = when {
