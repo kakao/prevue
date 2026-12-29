@@ -1,6 +1,6 @@
 ---
 name: entry-trigger
-description: ① a mockup or viewing request invokes the entry skill (prevue). Launches the authenticated viewer with open
+description: ① a mockup or viewing request invokes the entry skill (prevue). Shows the requested file without reopening the viewer
 tags: [nfr15, trigger]
 plugins: ["../.."]
 max_turns: 25

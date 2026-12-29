@@ -12,7 +12,8 @@ internal object Show : Command(
         "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first " +
             "two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be " +
             "shown: write the preview first, then show the file — that response is the result. " +
-            "Use open to launch the viewer. The viewer address alone cannot authenticate. " +
+            "Use open only if the browser failed to open (opened:false), the user closed the tab, or the tab lost authentication. " +
+            "The viewer address alone cannot authenticate. Never offer it as a preview link. " +
             "complete:false means some cards are still images from before the last save. " +
             "On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. " + STOPPED,
         pictures = Pictures.BOARD, outcome = true,
