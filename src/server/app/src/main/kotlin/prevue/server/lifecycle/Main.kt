@@ -109,7 +109,7 @@ private fun PrevueServer.indexPreviewFiles(boot: Boot, graph: PrevueGraph) {
     scope.launch(dispatchers.io + CoroutineName("prevue-preview-files")) {
         val t = boot.monotonic.nowNs()
         runCatchingCancellable { graph.watchers.indexPreviewFiles() }.onSuccess {
-            boot.log("프리뷰 파일 ${graph.status.readPreviewFiles()?.size ?: 0}개 (${boot.monotonic.elapsedMs(t)}ms)")
+            boot.log("프리뷰 파일 ${graph.catalog.list()?.size ?: 0}개 (${boot.monotonic.elapsedMs(t)}ms)")
         }.onFailure { boot.log("프리뷰 파일 색인 실패: $it") }
     }
 }

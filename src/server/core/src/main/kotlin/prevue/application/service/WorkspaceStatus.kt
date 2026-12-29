@@ -9,14 +9,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import prevue.domain.model.BoardView
 import prevue.domain.model.EngineStats
-import prevue.domain.model.FileMatch
 import prevue.domain.model.ModuleInfo
-import prevue.domain.model.PreviewFile
-import prevue.domain.model.ComposablePreviews
-import prevue.domain.model.PreviewIndex
-import prevue.domain.model.PreviewSpec
 import prevue.domain.model.Selection
-import prevue.domain.model.SourceIndex
 import prevue.domain.model.Tab
 import prevue.domain.model.VacantTab
 import prevue.domain.model.WaitResult
@@ -29,30 +23,27 @@ import prevue.domain.policy.buildPending
 import prevue.application.port.Compiler
 import prevue.application.port.MemoryMeter
 import prevue.application.port.PreviewRenderer
-import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
 import prevue.domain.model.SourceId
 import prevue.domain.model.SourceFile
 import prevue.domain.model.ResourceId
 import prevue.application.port.WatchMeter
 import prevue.domain.model.WatchedId
-import prevue.domain.model.Status as StatusView
+import prevue.domain.model.Status
 
 @SingleIn(AppScope::class)
-class Status @Inject internal constructor(
+class WorkspaceStatus @Inject internal constructor(
     private val ws: Workspace,
     private val engine: PreviewRenderer,
     private val compiler: Compiler,
     private val memory: MemoryMeter,
     private val watch: WatchMeter,
     private val sourceFiles: SourceFileRepository,
-    private val previews: PreviewRepository,
-    private val catalog: PreviewCatalog,
 ) {
-    fun read(): StatusView {
+    fun read(): Status {
         val rt = Runtime.getRuntime()
         val s = ws.now
-        return StatusView(
+        return Status(
             module = shownModule(s),
             preview = s.current, shownBy = s.shownBy, shownAt = s.shownAt,
             board = s.board?.view(), interactive = s.interactive, reloadPending = ws.reloadPending,
@@ -88,25 +79,9 @@ class Status @Inject internal constructor(
 
     fun lastRenderNs(): Long = ws.now.lastRenderNs
 
-    fun projectSource(path: String): SourceId = sourceFiles.requireInProject(sourceFiles.identify(path))
-
-    fun findSource(path: String): SourceFile? = sourceFiles.find(path)?.let(sourceFiles::source)
-
     fun observe(): Flow<WorkspaceEvent> = ws.events
 
     fun observeChanges(): Flow<Unit> = ws.state.map { }
-
-    fun listPreviews(file: SourceId): List<PreviewSpec> = previews.inFile(file)
-
-    fun readPreviewFiles(): List<PreviewFile>? = catalog.list()
-
-    fun readPreviewIndex(): PreviewIndex? = catalog.index()
-
-    fun findPreviews(composable: String): ComposablePreviews? = catalog.previewsOf(composable)
-
-    fun readSourceIndex(): SourceIndex? = sourceFiles.index()
-
-    fun resolveFile(fileName: String): FileMatch = sourceFiles.resolve(fileName)
 
     suspend fun awaitRender(files: List<String>, timeoutMs: Long): WaitResult {
         val t0 = ws.nowMs()

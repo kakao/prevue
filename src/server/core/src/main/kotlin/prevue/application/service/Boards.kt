@@ -27,14 +27,13 @@ import prevue.domain.policy.CardPolicy
 import prevue.domain.policy.CardPolicy.Decision
 
 @SingleIn(AppScope::class)
-@Inject
-class Boards(
+class Boards @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
     private val callers: StaleCallers,
-    private val liveService: Live,
+    private val liveService: LivePreview,
     private val scope: CoroutineScope,
     private val writes: CardWrites,
 ) {
@@ -42,7 +41,7 @@ class Boards(
 
     private val filling = MutableStateFlow(0)
 
-    fun fill(by: String, since: Long? = null) {
+    internal fun fill(by: String, since: Long? = null) {
         val board = ws.now.board ?: return
         val t0 = monotonic.nowNs()
         filling.update { it + 1 }

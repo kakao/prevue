@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import prevue.domain.model.phrase
 import prevue.application.service.Boards
-import prevue.application.service.Live
-import prevue.application.service.Status
+import prevue.application.service.LivePreview
+import prevue.application.service.WorkspaceStatus
 import prevue.domain.model.ScreenSize
 import prevue.domain.model.SystemUi
 import prevue.common.PrevueDispatchers
@@ -21,8 +21,8 @@ import prevue.common.PrevueDispatchers
 internal class BrowserInput(
     private val core: BrowserPresenter,
     private val boards: Boards,
-    private val live: Live,
-    private val status: Status,
+    private val live: LivePreview,
+    private val status: WorkspaceStatus,
     dispatchers: PrevueDispatchers,
 ) {
     private val sizes = Channel<ScreenSize>(Channel.CONFLATED)
