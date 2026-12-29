@@ -41,7 +41,6 @@ def _run_child(request):
 
 
 def plugin_sdk(plugin):
-    # 소스만 갱신한 뒤에도 이전에 구운 서버를 그 설치의 SDK로 정리한다.
     runtime = plugin / "runtime"
     if not runtime.exists() and (plugin / "cli/launcher/locations.py").is_file():
         return plugin / "cli"
