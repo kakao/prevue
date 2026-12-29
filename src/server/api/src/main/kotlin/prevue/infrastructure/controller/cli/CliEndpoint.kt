@@ -65,7 +65,7 @@ public class CliEndpoint @Inject internal constructor(
     private val boards: Boards,
     private val live: LivePreview,
     private val hotReload: HotReload,
-    private val renderWait: CliRenderWait,
+    renderWait: CliRenderWait,
     private val server: CliStatus,
 ) : HttpEndpoint {
     private val handlers: Map<Command, suspend (Map<String, Any?>) -> Reply> = mapOf(
