@@ -2,6 +2,7 @@ package prevue.infrastructure.controller.cli
 
 import dev.zacsweers.metro.Inject
 import prevue.application.service.RenderWait
+import prevue.application.service.RenderWait.BoardWait
 import prevue.application.service.Tabs
 import prevue.application.service.WorkspaceStatus
 import prevue.domain.model.ShowResult
@@ -26,8 +27,10 @@ internal class CliRenderWait(
         val params = body.given(Show.params).orEmpty()
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
             ?: tabs.openPreview(target, index, params, body.string("by") ?: "http")
-        val waited = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout))) ?: return shown.reply()
-        return waited.reply(moved(shown), body.given(Show.detail) == true)
+        return when (val board = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout)))) {
+            BoardWait.Immediate -> shown.reply()
+            is BoardWait.Waited -> board.result.reply(moved(shown), body.given(Show.detail) == true)
+        }
     }
 
     private fun moved(shown: ShowResult): Map<String, Any?> =

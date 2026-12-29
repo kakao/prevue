@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import prevue.domain.model.Board
 import prevue.domain.model.CardResult
 import prevue.domain.model.CompileResult
@@ -14,10 +15,15 @@ import prevue.domain.model.ReloadResult
 import prevue.domain.model.ResourceId
 import prevue.domain.model.SourceFile
 import prevue.domain.model.SourceId
+import prevue.domain.model.Tab
+import prevue.domain.model.Vacancy
+import prevue.domain.model.VacantTab
 import prevue.domain.model.Verbatim
 import prevue.domain.model.WaitResult
 import prevue.domain.model.WorkspaceState
+import prevue.domain.policy.AwaitPolicy.Decision
 import prevue.domain.policy.AwaitPolicy.Failure
+import prevue.domain.policy.AwaitPolicy.Observation
 
 class AwaitPolicyTest {
     @Test fun `연 뒤로 안 바뀐 파일은 연 그림이고 뒤로 간 mtime은 요청 뒤의 컴파일만 믿는다`() {
@@ -62,30 +68,36 @@ class AwaitPolicyTest {
         assertTrue(policy.compiled(state.copy(compiledMtime = state.compiledMtime + (translated to (20L to 5L))), targets, 5))
     }
 
+    private fun change(state: WorkspaceState, waitedMs: Long, modified: Map<SourceId, Long?> = emptyMap()) =
+        policy.decide(state, modified, waitedMs, Observation.CHANGE)
+
+    private fun answer(state: WorkspaceState, waitedMs: Long, modified: Map<SourceId, Long?> = emptyMap()) =
+        (change(state, waitedMs, modified) as Decision.Answer).result
+
     @Test fun `이번 회차 결과는 실패도 완료로 세고 다음 회차는 새로 기다린다`() {
         val recorded = board.record(0, 0, CardResult.WriteFailed(0, Verbatim("error")))
         val state = WorkspaceState(board = recorded)
-        val done = policy.result(state, emptyMap(), 10) as WaitResult.BoardDone
+        val done = answer(state, 10) as WaitResult.BoardDone
         assertTrue(done.complete)
         assertFalse(done.ok)
         val next = state.copy(board = recorded.advance())
-        assertNull(policy.result(next, emptyMap(), 49))
-        assertTrue(policy.result(next, emptyMap(), 50) is WaitResult.TimedOut)
+        assertEquals(Decision.Pending, change(next, 49))
+        assertTrue(answer(next, 50) is WaitResult.TimedOut)
         assertNull(policy.compileTimeout(next, 50).board)
     }
 
     @Test fun `옆 채우기가 끝났거나 시간이 다 되면 부분 결과를 주고 빌드 중에는 시간 초과로 답한다`() {
         val state = WorkspaceState(board = board, interactive = true)
-        assertNull(policy.result(state, emptyMap(), 49))
-        val partial = policy.result(state, emptyMap(), 50) as WaitResult.BoardDone
+        assertEquals(Decision.Pending, change(state, 49))
+        val partial = answer(state, 50) as WaitResult.BoardDone
         assertFalse(partial.complete)
         assertFalse(partial.asidesEnded)
         val ended = state.copy(asidesEndedAt = state.asideRound())
-        assertTrue((policy.result(ended, emptyMap(), 10) as WaitResult.BoardDone).asidesEnded)
-        assertNull(policy.result(ended.copy(board = board.advance()), emptyMap(), 10))
+        assertTrue((answer(ended, 10) as WaitResult.BoardDone).asidesEnded)
+        assertEquals(Decision.Pending, change(ended.copy(board = board.advance()), 10))
         val pending = ended.copy(stale = building)
-        assertNull(policy.result(pending, emptyMap(), 10))
-        assertTrue(policy.result(pending, emptyMap(), 50) is WaitResult.TimedOut)
+        assertEquals(Decision.Pending, change(pending, 10))
+        assertTrue(answer(pending, 50) is WaitResult.TimedOut)
         assertEquals(board.view(), policy.compileTimeout(pending, 50).board)
     }
 
@@ -95,12 +107,22 @@ class AwaitPolicyTest {
         val failed = ReloadResult.CompileFailed(preview, CompileResult(false, "error", "", 0, emptyList()), emptyMap(), 0, "watch", null, read = read)
         val state = WorkspaceState(lastCompileFailure = failed, openedAtMs = 10, lastCompileFailureAtMs = 10)
         assertTrue(policy.failureSources(state).isEmpty())
-        assertTrue(policy.result(state, emptyMap(), 1) is WaitResult.Single)
+        assertTrue(answer(state, 1) is WaitResult.Single)
         val after = state.copy(lastCompileFailureAtMs = 11)
         assertEquals(read.keys, policy.failureSources(after))
-        assertTrue(policy.result(after.copy(stale = building), read, 1) is WaitResult.CompileFailed)
+        assertTrue(answer(after.copy(stale = building), 1, read) is WaitResult.CompileFailed)
+        assertTrue(policy.boardTimeout(after, read, 50) is WaitResult.TimedOut)
         val changed = mapOf(shared to 12L)
-        assertNull(policy.result(after, changed, 1))
-        assertTrue(policy.result(after.copy(board = board, interactive = true), changed, 50) is WaitResult.TimedOut)
+        assertEquals(Decision.Pending, change(after, 1, changed))
+        assertTrue(answer(after.copy(board = board, interactive = true), 50, changed) is WaitResult.TimedOut)
+    }
+
+    @Test fun `처음부터 빈 탭이면 알리고 빌드 도중 비면 복구나 마감까지 기다린다`() {
+        val tab = Tab("card", file, emptyMap(), null, seenAtMs = 1, vacant = Vacancy.DELETED)
+        val vacant = WorkspaceState(stale = building).withTab(tab)
+        assertThrows<VacantTab> { policy.decide(vacant, emptyMap(), 0, Observation.START) }
+        assertEquals(Decision.Pending, change(vacant, 10))
+        assertThrows<VacantTab> { change(vacant.copy(stale = emptyMap()), 20) }
+        assertTrue(policy.boardTimeout(vacant, emptyMap(), 50) is WaitResult.TimedOut)
     }
 }

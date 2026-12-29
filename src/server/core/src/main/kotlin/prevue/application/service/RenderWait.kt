@@ -3,8 +3,10 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import prevue.application.port.SourceFileRepository
 import prevue.domain.model.SourceId
@@ -12,6 +14,8 @@ import prevue.domain.model.WaitResult
 import prevue.domain.model.WatchedId
 import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.AwaitPolicy
+import prevue.domain.policy.AwaitPolicy.Decision
+import prevue.domain.policy.AwaitPolicy.Observation
 
 @SingleIn(AppScope::class)
 class RenderWait @Inject internal constructor(
@@ -30,21 +34,30 @@ class RenderWait @Inject internal constructor(
         return settled(policy, startedNs)
     }
 
-    suspend fun awaitBoard(timeoutMs: Long): WaitResult? {
+    sealed interface BoardWait {
+        data object Immediate : BoardWait
+        data class Waited(val result: WaitResult) : BoardWait
+    }
+
+    suspend fun awaitBoard(timeoutMs: Long): BoardWait {
         val state = ws.now
-        val board = state.board?.takeUnless { state.interactive } ?: return null
-        return settled(AwaitPolicy(setOf(board.file.id), timeoutMs), ws.monotonic.nowNs())
+        val board = state.board?.takeUnless { state.interactive } ?: return BoardWait.Immediate
+        val policy = AwaitPolicy(setOf(board.file.id), timeoutMs)
+        return BoardWait.Waited(settled(policy, ws.monotonic.nowNs()))
     }
 
     private suspend fun settled(policy: AwaitPolicy, startedNs: Long): WaitResult {
         fun waited() = ws.monotonic.elapsedMs(startedNs)
-        fun observe(state: WorkspaceState, expired: Boolean): WaitResult? {
-            val modified = policy.failureSources(state).associateWith(sourceFiles::modifiedAt)
-            return policy.result(state, modified, waited(), expired)
-        }
+        fun modified(state: WorkspaceState) = policy.failureSources(state).associateWith(sourceFiles::modifiedAt)
+
+        val initial = ws.now
+        val decision = policy.decide(initial, modified(initial), waited(), Observation.START)
+        if (decision is Decision.Answer) return decision.result
         return withTimeoutOrNull(policy.timeoutMs - waited()) {
-            ws.state.mapNotNull { observe(it, expired = false) }.first()
-        } ?: checkNotNull(observe(ws.now, expired = true))
+            ws.state.dropWhile { it === initial }
+                .map { policy.decide(it, modified(it), waited(), Observation.CHANGE) }
+                .filterIsInstance<Decision.Answer>().first().result
+        } ?: ws.now.let { policy.boardTimeout(it, modified(it), waited()) }
     }
 
     private data class Targets(val sources: Set<SourceId>, val mtimes: Map<WatchedId, Long>)

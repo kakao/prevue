@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +10,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.domain.model.Board
@@ -19,6 +19,7 @@ import prevue.infrastructure.store.InMemoryWorkspaceStore
 import prevue.server.fake.Fixture
 import prevue.server.fake.observedSource
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RenderWaitTest {
     private val fixture = Fixture()
     private val store = InMemoryWorkspaceStore()
@@ -73,10 +74,10 @@ class RenderWaitTest {
     @Test fun `단일 그림과 조작 중인 보드는 열자마자 답한다`() = runTest {
         val graph = fixture.graph(store = store)
         store.edit { it.copy(current = preview) }
-        assertNull(graph.renderWait.awaitBoard(500))
+        assertEquals(RenderWait.BoardWait.Immediate, graph.renderWait.awaitBoard(500))
         val board = Board.open(graph.sourceFiles.source(source), listOf(preview), 0)
         store.edit { it.copy(board = board, interactive = true) }
-        assertNull(graph.renderWait.awaitBoard(500))
+        assertEquals(RenderWait.BoardWait.Immediate, graph.renderWait.awaitBoard(500))
         assertEquals(0L, testScheduler.currentTime)
     }
 }
