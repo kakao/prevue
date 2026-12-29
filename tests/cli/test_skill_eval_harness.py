@@ -73,6 +73,19 @@ class McpCasesTest(unittest.TestCase):
                     self.assertTrue(evidence)
                     self.assertFalse(all(C.grade(g, {"events": []}, None)["pass"] for g in evidence))
 
+    def test_viewer_link_judge_sees_the_end_of_long_messages_separately_from_tool_output(self):
+        address = "http://127.0.0.1:8801/?lang=ko"
+        output = C.mcp_event("prevue", "show", {}, {"viewer": address})
+        message = "프리뷰 결과 " * 300 + "[열기](%s)" % address
+        trace = {"events": [output, {"tool": "message", "input": message}]}
+        for name in ("entry-trigger", "find-by-composable", "warmup-not-direct", "landing-through-warmup", "agy-mcp"):
+            with self.subTest(case=name):
+                case = C.load_case(name, AGY.CASE_DIRS)
+                grader = next(g for g in case["graders"] if g["name"] == "no-viewer-link")
+                prompt = C.grade(grader, trace, C.judge_prompt)
+                self.assertIn("[output] " + output["output"], prompt)
+                self.assertIn("[assistant] " + message, prompt)
+
     def test_reading_the_skill_is_allowed_but_running_prevue_is_not(self):
         for name in ("denied", "disconnected", "entry-trigger"):
             case = C.load_case(name, [C.CASES])

@@ -48,6 +48,36 @@ class EvalResponses(Case):
         self.assertFalse(blocked["opened"])
         self.assertEqual(opened["viewer"], blocked["viewer"])
 
+    def test_only_a_blocked_browser_requires_open_after_show(self):
+        cases = ("entry-trigger", "find-by-composable", "warmup-not-direct", "landing-through-warmup", "agy-mcp", "not-opened")
+        dirs = [ROOT / "tests/evals" / folder for folder in ("cases", "agy-cases", "codex-cases")]
+        for name in cases:
+            with self.subTest(case=name):
+                case = skill_eval_common.load_case(name, dirs)
+                scenario = case["head"]["env"]["EVAL_PREVUE_SCENARIO"]
+                blocked = name == "not-opened"
+                self.log.write_text("")
+                folder = Path(self.tmp.name) / name
+                folder.mkdir()
+                args = {"target": str(folder / "Screen.kt")}
+                if name == "find-by-composable":
+                    self.invoke(scenario, "previews", of="Badge", project=self.tmp.name)
+                    args = {"target": "demo.home.HomePreviewsKt.BadgeRowPreview", "project": self.tmp.name}
+                if scenario == "unready":
+                    self.invoke(scenario, "show", **args)
+                    self.invoke(scenario, "warmup", file=args["target"], background=True)
+
+                def passes():
+                    trace = {"prevue_log": self.log.read_text()}
+                    return all(skill_eval_common.grade(g, trace, None)["pass"] for g in case["graders"] if g["type"] == "regex")
+
+                self.assertFalse(passes())
+                shown, _ = self.invoke(scenario, "show", **args)
+                self.assertEqual(shown.get("opened") is False, blocked)
+                self.assertEqual(passes(), not blocked)
+                self.invoke(scenario, "open", project=self.tmp.name)
+                self.assertEqual(passes(), blocked)
+
     def test_previews_of_matches_the_server_answer(self):
         actual, code = self.invoke("ready", "previews", of="Nope", project=self.tmp.name)
         self.assertEqual((actual, code), (self.recorded("previews.of.none"), 1))

@@ -16,7 +16,9 @@ Response
             paramLabel when that value has a short name (an enum · number · short string)
   detail  each card also carries thumb (the image at most 480 px wide — the same path when it is no wider) and tree
             (ViewInfo tree path)
-  viewer    the viewer address — use open to launch the viewer. The address alone cannot authenticate
+  viewer    the address alone cannot authenticate. Never offer it as a preview link.
+  opened    omitted on normal completion. Do not call open after a successful show.
+            Call open only for opened:false, a closed browser tab, or a tab that lost authentication.
   complete  false means a card is interactive and some other cards are still old images (help with topic "wait")
   started   true means there was no server and this show started it — check opened before reporting browser success
   The verdict (ok · complete · message) comes first and cards last — reading just the start shows the verdict

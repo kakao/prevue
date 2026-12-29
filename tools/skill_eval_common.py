@@ -202,13 +202,15 @@ def grade(g, trace, judge):
     return {"grader": g["name"], "pass": False, "why": "모르는 채점기 %s" % t}
 
 
-def transcript(trace):
+def transcript(trace, *, full_messages=False):
     """llm 판정자에게 줄 트레이스. 명령의 출력도 준다 — 없으면 "응답의 ask 를 그대로 물었나"를 판정자가 ask 를 모른 채 짐작한다(choose-app 오판정)."""
     lines = []
     for e in trace["events"]:
         if e["tool"] == "Skill":
             continue
-        lines.append("[%s] %s" % ("assistant" if e["tool"] == "message" else e["tool"], e["input"][:1500]))
+        speaker = "assistant" if e["tool"] == "message" else e["tool"]
+        content = e["input"] if full_messages and speaker == "assistant" else e["input"][:1500]
+        lines.append("[%s] %s" % (speaker, content))
         if e.get("output") and "/SKILL.md" not in e["input"]:
             lines.append("[output] %s" % e["output"][:2000])
     return "\n".join(lines)
@@ -218,7 +220,7 @@ def judge_prompt(g, trace):
     return ("You are grading an AI coding agent's transcript against a rubric. Reply with JSON only.\n\n"
             "## Rubric\n%s\n\n## Transcript (in order; [Bash] = shell command the agent ran, [Edit] = file change, "
             "[assistant] = message to the user; the run ended after the last line — the user never replied)\n%s\n"
-            % (g["body"], transcript(trace)))
+            % (g["body"], transcript(trace, full_messages=g["name"] == "no-viewer-link")))
 
 
 JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["pass", "reason"],
