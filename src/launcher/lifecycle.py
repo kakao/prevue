@@ -205,6 +205,15 @@ class Launcher(Runtime):
                 time.sleep(0.25)
         return False
 
+    def terminate(self, port):
+        pid = self.pid(port)
+        if pid is not None and self.seats.alive({port}):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+        return "200", 0
+
     def drop_jars(self, port):
         if not self.seats.alive({port}):
             (self.seats.directory / f"server-{port}.jarkey").unlink(missing_ok=True)
@@ -229,6 +238,7 @@ class Launcher(Runtime):
     def stop(self, given, port, key):
         mine = bool(given.get("mine"))
         multi = mine or bool(given.get("all"))
+        previous = self.seats.unauthenticated()
         if multi:
             prep.stop_servers()
             records = [str(p) for p in self.projects.glob("*/preparing.json")]
@@ -241,10 +251,14 @@ class Launcher(Runtime):
                 lines = [f"{p}\t{self.seats.status(p)}" for p, _, _ in rows]
                 own = {line.split("\t", 1)[0] for line in plan.own(lines, str(self.root), True)}
                 rows = [row for row in rows if row[0] in own]
+                previous = [seat for seat in previous if os.path.realpath(seat.root) == os.path.realpath(self.root)]
+            rows += previous
             targets = [(p, {"port": int(p), "repo": repo}) for p, _, repo in rows]
         else:
             stopped = bg.stop([str(self.preparing(key))]) if key else []
             ports = [line.split("\t", 1)[0] for line in self.seats.repo_servers(key, any_version=True)] if key else [port]
+            previous = [seat for seat in previous if seat.key == key or seat.port in ports]
+            ports += [seat.port for seat in previous if seat.port not in ports]
             if not ports and not stopped:
                 ports = [port]
             targets = [(p, int(p)) for p in ports]
@@ -252,7 +266,8 @@ class Launcher(Runtime):
         auth.cancel_restarts(directory, port=None if multi or key else port,
                              checkout=str(self.root) if mine else None, project=key if not multi else None)
         sessions = {p: auth.selected(directory, p) for p, _ in targets}
-        sent = [(p, value, self.post(p, "/shutdown", {})[1:]) for p, value in targets]
+        unsigned = {seat.port for seat in previous}
+        sent = [(p, value, self.terminate(p) if p in unsigned else self.post(p, "/shutdown", {})[1:]) for p, value in targets]
         done, failed = [], []
         for p, value, (status, transport) in sent:
             if status == "401":

@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 
 from launcher import auth, prevue_plan as plan, server_records
 
@@ -108,6 +109,12 @@ def start_paths(arguments):
     return [arguments[name] for name in ("classpath", "resourcesFrom", "show") if arguments.get(name)]
 
 
+class PreviousServer(NamedTuple):
+    port: str
+    key: str
+    root: str
+
+
 class Seats:
     def __init__(self, root, home, port_base, run=subprocess.run):
         self.root = str(root)
@@ -166,7 +173,23 @@ class Seats:
         return server_records.scan(str(self.directory), ports=ports, boot=server_records.boot_time(), clean=clean)
 
     def unreachable(self, ports=None):
-        return [port for port, _ in self.alive(ports) if not self.status(port)]
+        previous = {seat.port for seat in self.unauthenticated()}
+        return [port for port, _ in self.alive(ports) if port not in previous and not self.status(port)]
+
+    def unauthenticated(self):
+        found = []
+        for port, state in self.alive():
+            if state != "server" or auth.selected(self.directory, port):
+                continue
+            pid = read(self.directory / f"server-{port}.pid").strip()
+            command = server_records.command_of(int(pid)) if pid.isdecimal() else None
+            if not command or server_records.signal0(int(pid)) != "ok" or not server_records.ours(command, int(port)):
+                continue
+            project = re.search(r" --classpath .*?/\.prevue/projects/([^/]+)/", command)
+            root = re.search(r" --root (.+?)(?= --[a-z]|$)", command)
+            if project and root:
+                found.append(PreviousServer(port, project[1], root[1]))
+        return found
 
     def refused(self, port, key, recent):
         folder = auth.selected(self.directory, port)
@@ -176,7 +199,7 @@ class Seats:
             owner = None
         if isinstance(owner, list) and len(owner) == 4 and isinstance(owner[0], str):
             return owner[-1] == key and plan.same_installation(self.root, owner[0])
-        return port == recent and self.alive({port})
+        return port == recent and self.alive({port}) and port not in {seat.port for seat in self.unauthenticated()}
 
     def choose(self, key, module="", variant=""):
         recent = read(self.directory / f"recent-{key}").rstrip("\n")
