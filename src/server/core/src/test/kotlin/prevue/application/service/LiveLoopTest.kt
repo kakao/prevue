@@ -175,8 +175,8 @@ class LiveLoopTest {
         fake.onScroll = { _, _ -> at += fake.ticks.get() }
         val before = fake.ticks.get()
         val (seq, ok) = a.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
-            override suspend fun frame(s: LiveSession) = Unit
-            override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit) = false
+            override suspend fun frame(session: LiveSession) = Unit
+            override suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit) = false
         })
         assertTrue(ok)
         assertEquals(listOf(0, 1, 2, 3, 4).map { before + it }, at)
@@ -191,8 +191,8 @@ class LiveLoopTest {
         val seen = ArrayList<Int>()
         var frames = 0
         val (seq, ok) = a.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
-            override suspend fun frame(s: LiveSession) { frames++ }
-            override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit): Boolean {
+            override suspend fun frame(session: LiveSession) { frames++ }
+            override suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit): Boolean {
                 val t = fake.ticks.get()
                 catchUp()
                 seen += fake.ticks.get() - t
@@ -212,8 +212,8 @@ class LiveLoopTest {
         changed(5)
         fake.tickSteps.clear()
         a.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
-            override suspend fun frame(s: LiveSession) = Unit
-            override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit) = false
+            override suspend fun frame(session: LiveSession) = Unit
+            override suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit) = false
         })
         assertEquals(listOf<Long?>(16L), fake.tickSteps.distinct(), "느린 프레임 하나가 밀린 휠 애니메이션을 한꺼번에 흘려 지나간 칸을 건너뛰지 않는다")
     }
@@ -224,8 +224,8 @@ class LiveLoopTest {
         fake.moving = true
         val before = fake.ticks.get()
         val (_, ok) = a.seek(5, 6, 0f, 800f, pieces = 1, object : LiveLoop.Rider {
-            override suspend fun frame(s: LiveSession) = Unit
-            override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit) = false
+            override suspend fun frame(session: LiveSession) = Unit
+            override suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit) = false
         })
         fake.moving = false
         assertTrue(ok)

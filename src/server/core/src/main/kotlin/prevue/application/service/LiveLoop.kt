@@ -46,8 +46,8 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     val watching: StateFlow<Boolean> = _watching
 
     interface Rider {
-        suspend fun frame(s: LiveSession)
-        suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit): Boolean
+        suspend fun frame(session: LiveSession)
+        suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit): Boolean
     }
 
     data class Report(val stats: Map<String, Any?>, val trace: List<Map<String, Any?>>)

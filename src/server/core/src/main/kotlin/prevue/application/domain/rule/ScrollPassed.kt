@@ -21,27 +21,27 @@ class ScrollPassed(val before: LiveTree, private val pane: ScrollReport.Pane) {
 
     fun sample(seen: ScrollUntil.Observed) {
         val nodes by lazy { checkNotNull(seen.semantics) }
-        for (s in along(checkNotNull(seen.lists))) {
-            val o = ScrollReport.origin(s, pane.frame)
-            val fuller = fuller(s)
-            val kept = lists.getOrPut(s.id) { LinkedHashMap() }
+        for (state in along(checkNotNull(seen.lists))) {
+            val origin = ScrollReport.origin(state, pane.frame)
+            val fuller = fuller(state)
+            val kept = lists.getOrPut(state.id) { LinkedHashMap() }
             for (item in ordered(fuller.keys)) {
-                val semantics = o?.let { ScrollReport.within(nodes, ScrollReport.screen(it, item)) }
+                val semantics = origin?.let { ScrollReport.within(nodes, ScrollReport.screen(it, item)) }
                 kept[ScrollReport.identity(item)] = Seen(GoneItem(item.index, item.key, semantics), fuller.getValue(item))
             }
         }
         if (!noList) return
         val shown = ScrollReport.seen(nodes, pane)
-        for (n in if (pane.forward) shown else shown.asReversed()) n.id?.let { semantic.putIfAbsent(it, n) }
+        for (node in if (pane.forward) shown else shown.asReversed()) node.id?.let { semantic.putIfAbsent(it, node) }
     }
 
     private fun along(states: List<ListState>) = states.filter { it.vertical == pane.vertical }
 
-    private fun fuller(s: ListState): Map<ListItem, Double> {
-        val o = ScrollReport.origin(s, pane.frame)
-        val kept = lists[s.id].orEmpty()
-        return s.items.associateWith { ScrollReport.shown(s, o, it, pane) }.filter { (item, v) ->
-            v > 0 && kept[ScrollReport.identity(item)].let { it == null || (it.shown < 1.0 && v > it.shown) }
+    private fun fuller(state: ListState): Map<ListItem, Double> {
+        val origin = ScrollReport.origin(state, pane.frame)
+        val kept = lists[state.id].orEmpty()
+        return state.items.associateWith { ScrollReport.shown(state, origin, it, pane) }.filter { (item, shown) ->
+            shown > 0 && kept[ScrollReport.identity(item)].let { it == null || (it.shown < 1.0 && shown > it.shown) }
         }
     }
 
