@@ -102,6 +102,7 @@ class PrevueServer(
         startWatchdog()
         try {
             val ui = before.inputs
+            clean("다시 시작 알림") { runBlocking { ui?.flushRestart() } }
             clean("입구") { ui?.stopInputs() }
             scope.cancel()
             clean("서버 작업·프레임·HTTP") { runBlocking { job.join(); ui?.awaitStopped() } }

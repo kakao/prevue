@@ -6,6 +6,7 @@ import prevue.infrastructure.source.resourceRoot
 import prevue.infrastructure.source.watchRoot
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.application.lang.MonotonicClock
+import prevue.application.lang.PrevueDispatchers
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
@@ -86,11 +87,11 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         resources: ResourceValues? = null, watchRoots: Boolean = true, quietMs: Long = prevue.application.service.QuietFill.QUIET_MS,
         hooks: EntryHooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
         monotonic: MonotonicClock = SystemClocks.monotonic, memory: MemoryMeter = MemoryMeter { null },
-        previews: PreviewRepository = SourcePreviewRepository(spec.classPath),
+        previews: PreviewRepository = SourcePreviewRepository(spec.classPath), dispatchers: PrevueDispatchers = realDispatchers,
     ): TestGraph {
         val ws = Workspace(module, clock, graph, if (watchRoots) (graph.roots.map { File(it.location) } + ValueDirs.of(graph.resRoots.map { File(it.location) })).map(File::watchRoot) else emptyList(), store, monotonic)
         val ports = TestPorts(renderer, renderer, compiler, previews,
-            root, realDispatchers, resources = resources, client = client, memory = memory)
+            root, dispatchers, resources = resources, client = client, memory = memory)
         return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)
     }
 

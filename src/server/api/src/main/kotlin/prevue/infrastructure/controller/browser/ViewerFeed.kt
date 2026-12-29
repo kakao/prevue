@@ -8,6 +8,7 @@ import java.io.OutputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.lang.PrevueDispatchers
 import prevue.infrastructure.controller.http.EntryLog
@@ -36,28 +38,37 @@ internal class ViewerFeed(
     private class Viewer(val out: OutputStream) {
         val state = MutableStateFlow<ByteArray?>(null)
         val ui = Channel<ByteArray>(UI_BACKLOG)
+        val done = CompletableDeferred<Unit>()
         fun hangUp() { ui.close() }
     }
 
-    private class Snapshot(val viewers: List<Viewer>?, val latest: ByteArray?)
+    private data class Snapshot(val viewers: List<Viewer>?, val latest: ByteArray?, val restarting: Boolean = false)
 
     private val feed = MutableStateFlow(Snapshot(emptyList(), null))
     private val boot = UUID.randomUUID().toString()
+    private val restartLine = line(mapOf("type" to "ui", "event" to mapOf("kind" to "restart")))
 
     val viewerCount get() = feed.value.viewers.orEmpty().size
 
     fun announceRestart() {
-        val line = line(mapOf("type" to "ui", "event" to mapOf("kind" to "restart")))
-        for (v in feed.value.viewers.orEmpty()) v.ui.trySend(line)
+        val snapshot = feed.updateAndGet { it.copy(restarting = true) }
+        for (v in snapshot.viewers.orEmpty()) v.ui.trySend(restartLine)
     }
 
-    fun close() {
-        feed.getAndUpdate { Snapshot(null, it.latest) }.viewers?.forEach(Viewer::hangUp)
+    suspend fun flushRestart() {
+        if (!feed.value.restarting) return
+        val viewers = hangUpAll()
+        withTimeoutOrNull(RESTART_FLUSH_MS) { viewers.forEach { it.done.join() } }
     }
+
+    fun close() { hangUpAll() }
+
+    private fun hangUpAll(): List<Viewer> =
+        feed.getAndUpdate { it.copy(viewers = null) }.viewers.orEmpty().onEach(Viewer::hangUp)
 
     fun pushState(st: BrowserState) {
         val line = stateLine(st)
-        val snapshot = feed.updateAndGet { Snapshot(it.viewers, line) }
+        val snapshot = feed.updateAndGet { it.copy(latest = line) }
         for (v in snapshot.viewers.orEmpty()) v.state.value = line
     }
 
@@ -69,8 +80,9 @@ internal class ViewerFeed(
     fun attach(out: OutputStream) {
         val v = Viewer(out)
         val snapshot = feed.updateAndGet { cur ->
-            if (cur.viewers == null) cur else Snapshot(cur.viewers + v, cur.latest)
+            if (cur.viewers == null) cur else cur.copy(viewers = cur.viewers + v)
         }
+        if (snapshot.restarting) v.ui.trySend(restartLine)
         if (snapshot.viewers == null) v.hangUp()
         else v.state.compareAndSet(null, snapshot.latest ?: stateLine(presenter.state.value))
         relay.scope.launch(dispatchers.io + CoroutineName("prevue-sse-out"), CoroutineStart.ATOMIC) { pump(v) }
@@ -111,11 +123,12 @@ internal class ViewerFeed(
         } finally {
             drop(v)
             closeQuietly(v.out)
+            v.done.complete(Unit)
         }
     }
 
     private fun drop(v: Viewer) {
-        feed.update { if (it.viewers == null) it else Snapshot(it.viewers - v, it.latest) }
+        feed.update { if (it.viewers == null) it else it.copy(viewers = it.viewers - v) }
         v.hangUp()
     }
 
@@ -125,5 +138,6 @@ internal class ViewerFeed(
 
     private companion object {
         const val UI_BACKLOG = 64
+        const val RESTART_FLUSH_MS = 1_000L
     }
 }
