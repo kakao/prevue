@@ -12,17 +12,17 @@ import org.junit.jupiter.api.Test
 
 class BoardTest {
     private val specs = (0 until 4).map { PreviewSpec("com.x.P$it", "P$it", emptyMap(), null, it) }
-    private fun drawn(i: Int) = CardResult.WriteFailed(i, prevue.application.domain.model.Verbatim("x$i"))
+    private fun drawn(index: Int) = CardResult.WriteFailed(index, prevue.application.domain.model.Verbatim("x$index"))
 
     @Test fun `바꾸면 새 값이고 옛 값은 그대로다`() {
-        val b = Board.open(File("A.kt").asSourceFile(), specs, 9)
-        assertEquals(3, b.focus)
-        val next = b.record(1, 0, drawn(1)).advance().focusOn(2)
-        assertNull(b.cards[1].result); assertEquals(0, b.gen); assertEquals(3, b.focus)
+        val board = Board.open(File("A.kt").asSourceFile(), specs, 9)
+        assertEquals(3, board.focus)
+        val next = board.record(1, 0, drawn(1)).advance().focusOn(2)
+        assertNull(board.cards[1].result); assertEquals(0, board.gen); assertEquals(3, board.focus)
         assertTrue(next.cards[1].fresh(0)); assertFalse(next.cards[1].fresh(next.gen))
         assertEquals(1, next.gen); assertEquals(2, next.focus)
-        assertEquals(b.epoch, next.epoch)
-        assertNotEquals(b.epoch, Board.open(File("A.kt").asSourceFile(), specs, 0).epoch)
+        assertEquals(board.epoch, next.epoch)
+        assertNotEquals(board.epoch, Board.open(File("A.kt").asSourceFile(), specs, 0).epoch)
     }
 
     @Test fun `진행 표시는 그 그리기의 완료만 지우고 결과를 적는다`() {

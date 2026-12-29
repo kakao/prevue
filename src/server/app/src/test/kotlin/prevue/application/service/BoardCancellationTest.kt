@@ -58,8 +58,8 @@ class BoardCancellationTest {
 
         runBlocking { job.cancelAndJoin() }
 
-        val r = runBlocking { waiting.await() }
-        assertTrue(r.exceptionOrNull() is CancellationException, "기다리던 쪽이 취소 대신 $r 를 받았다")
+        val result = runBlocking { waiting.await() }
+        assertTrue(result.exceptionOrNull() is CancellationException, "기다리던 쪽이 취소 대신 $result 를 받았다")
         assertFalse(uc.workspace.now.board!!.cards[2].result is CardResult.WriteFailed, "취소를 쓰기 실패로 적었다")
         assertEquals(null, uc.workspace.now.board!!.cards[2].writing, "취소된 카드가 쓰는 중으로 남았다")
     }
@@ -92,8 +92,8 @@ class BoardCancellationTest {
     }
 
     @Test fun `한 카드에서 예외나 Error가 나도 채우기는 남은 카드를 그리고 끝까지 간다`() {
-        fx.renderer.showThrowsIf = { p ->
-            when (p.functionName) {
+        fx.renderer.showThrowsIf = { spec ->
+            when (spec.functionName) {
                 "Card1" -> IllegalStateException("렌더러가 죽었다")
                 "Card2" -> NoClassDefFoundError("demo/Gone")
                 else -> null
@@ -103,8 +103,8 @@ class BoardCancellationTest {
 
         awaitUntil("채움 기록") { uc.workspace.now.boardFill != null }
         awaitUntil("예외 뒤 남은 카드") { uc.workspace.now.board!!.let { it.cards[3].fresh(it.gen) } }
-        val b = uc.workspace.now.board!!
-        assertFalse(b.cards[1].fresh(b.gen), "예외 난 카드가 그린 것으로 적혔다")
-        assertFalse(b.cards[2].fresh(b.gen), "Error 난 카드가 그린 것으로 적혔다")
+        val board = uc.workspace.now.board!!
+        assertFalse(board.cards[1].fresh(board.gen), "예외 난 카드가 그린 것으로 적혔다")
+        assertFalse(board.cards[2].fresh(board.gen), "Error 난 카드가 그린 것으로 적혔다")
     }
 }

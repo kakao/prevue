@@ -58,10 +58,10 @@ class Tabs @Inject internal constructor(
 
     private suspend fun switchTo(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
         val move = if (find(source.location) == null) TabMove.OPENED else TabMove.SWITCHED
-        val r = enter(ed, source, pick, params, by, since)
+        val shown = enter(ed, source, pick, params, by, since)
         val evicted = TabPolicy.evict(ws.now.tabs, ws.now.activeTab)?.also { drop(ed, it) }
         evicted?.let { ws.emit(WorkspaceEvent.TabEvicted(it)) }
-        return r.copy(tab = move, closedTab = evicted?.key)
+        return shown.copy(tab = move, closedTab = evicted?.key)
     }
 
     suspend fun closeTab(target: String, by: String): CloseResult = ws.exclusive { ed ->
@@ -113,7 +113,7 @@ class Tabs @Inject internal constructor(
             return mine[nth]
         }
 
-        private fun noIndex(file: String, n: Int, index: Int) = phrase("tabs.noIndex", "file" to file, "n" to n, "index" to index)
+        private fun noIndex(file: String, count: Int, index: Int) = phrase("tabs.noIndex", "file" to file, "n" to count, "index" to index)
     }
 
     private suspend fun deepLink(target: String, index: Int?): Pair<SourceId, Pick>? {
@@ -125,10 +125,10 @@ class Tabs @Inject internal constructor(
 
     private suspend fun enter(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
         val key = source.location
-        val b = ws.now.board?.takeIf { pick.interactive && key == ws.now.activeTab && params.isEmpty() }
-        val specs = b?.cards?.map { it.spec }
-        val i = specs?.takeIf(pick::within)?.let { pick.of(it, key) }
-        return if (b != null && i != null) showFocus(ed, b, true, by, since, i) else activate(ed, source, pick, params, by, since)
+        val board = ws.now.board?.takeIf { pick.interactive && key == ws.now.activeTab && params.isEmpty() }
+        val specs = board?.cards?.map { it.spec }
+        val index = specs?.takeIf(pick::within)?.let { pick.of(it, key) }
+        return if (board != null && index != null) showFocus(ed, board, true, by, since, index) else activate(ed, source, pick, params, by, since)
     }
 
     private suspend fun activate(ed: WorkspaceEditor, source: SourceId, pick: Pick, params: Map<String, String>, by: String, since: Long?): ShowResult {
@@ -147,149 +147,149 @@ class Tabs @Inject internal constructor(
     }
 
     private fun vacateIfLost(ed: WorkspaceEditor, tab: Tab, restoring: Boolean) {
-        val f = tab.file
-        val why = if (restoring) Vacancy.DELETED.takeIf { sources.modifiedAt(f.id) == null } else vacancy(f)
+        val file = tab.file
+        val why = if (restoring) Vacancy.DELETED.takeIf { sources.modifiedAt(file.id) == null } else vacancy(file)
         why?.let { vacate(ed, tab, it) }
     }
 
     private class Opening(val source: SourceId, val pick: Pick, val focusId: String?, val kept: Map<String, String>)
 
-    private suspend fun open(ed: WorkspaceEditor, o: Opening, by: String, since: Long?): ShowResult {
+    private suspend fun open(ed: WorkspaceEditor, opening: Opening, by: String, since: Long?): ShowResult {
         engine.forgetShapes()
         val openedAt = ws.nowMs()
         ed.update { it.copy(openedAtMs = openedAt) }
-        val compiled = compileBeforeOpen(ed, o.source, by)
-        val (file, all) = locate(o.source)
-        val i = o.pick.of(all, file.name) ?: all.indexOfFirst { it.previewId == o.focusId }.coerceAtLeast(0)
-        val board = Board.open(file, all.map { it.copy(params = it.params + o.kept) }, i)
+        val compiled = compileBeforeOpen(ed, opening.source, by)
+        val (file, all) = locate(opening.source)
+        val index = opening.pick.of(all, file.name) ?: all.indexOfFirst { it.previewId == opening.focusId }.coerceAtLeast(0)
+        val board = Board.open(file, all.map { it.copy(params = it.params + opening.kept) }, index)
         val shown = board.focusCard.spec
-        val tab = Tab(o.source.location, board.file, o.kept, null, seenAtMs = ws.nowMs())
-        ed.update { s -> s.withTab(tab).copy(board = board, current = shown, renderModules = s.renderModules + file.module) }
-        compiled?.let { (batch, t) -> recordOpenCompile(ed, batch, t, shown, by) }
-        return showFocus(ed, board, o.pick.interactive, by, since)
+        val tab = Tab(opening.source.location, board.file, opening.kept, null, seenAtMs = ws.nowMs())
+        ed.update { state -> state.withTab(tab).copy(board = board, current = shown, renderModules = state.renderModules + file.module) }
+        compiled?.let { (batch, startedNs) -> recordOpenCompile(ed, batch, startedNs, shown, by) }
+        return showFocus(ed, board, opening.pick.interactive, by, since)
     }
 
-    private suspend fun showFocus(ed: WorkspaceEditor, b: Board, interactive: Boolean, by: String, since: Long?, index: Int = b.focus): ShowResult {
+    private suspend fun showFocus(ed: WorkspaceEditor, board: Board, interactive: Boolean, by: String, since: Long?, index: Int = board.focus): ShowResult {
         if (interactive) ed.update { it.focusInteractive(index) }
-        val quiet = interactive && b.cards[index].hasImage(b.gen)
-        val r = live.show(ed, b.cards[index].spec, by, LiveShot.Draw(since = since, attach = interactive, quiet = quiet))
-        if (!interactive) boards.fill(by, r.startedAtMs)
-        return r
+        val quiet = interactive && board.cards[index].hasImage(board.gen)
+        val shown = live.show(ed, board.cards[index].spec, by, LiveShot.Draw(since = since, attach = interactive, quiet = quiet))
+        if (!interactive) boards.fill(by, shown.startedAtMs)
+        return shown
     }
 
     private suspend fun restore(ed: WorkspaceEditor, tab: Tab, hidden: Board, pick: Pick, by: String, since: Long?): ShowResult {
         val lost = hidden.cards.mapNotNull { it.result as? CardResult.Drawn }.filter { engine.lost(it.shot.out) }
         val focus = pick.of(hidden.cards.map { it.spec }, hidden.file.name) ?: hidden.focus
         val at = ws.nowMs()
-        val b = checkNotNull(ed.update { state ->
+        val board = checkNotNull(ed.update { state ->
             val parked = checkNotNull(state.tabs.first { it.key == tab.key }.board).forgetLost(lost).focusOn(focus)
             state.withTab(tab.copy(board = null, stale = false, seenAtMs = at))
                 .copy(board = parked, current = parked.focusCard.spec, openedAtMs = at)
         }.board)
-        return showFocus(ed, b, pick.interactive, by, since)
+        return showFocus(ed, board, pick.interactive, by, since)
     }
 
-    private suspend fun compileBeforeOpen(ed: WorkspaceEditor, f: SourceId, by: String): Pair<StaleCallers.Batch, Long>? {
-        if (sources.modifiedAt(f) == null) return null
+    private suspend fun compileBeforeOpen(ed: WorkspaceEditor, source: SourceId, by: String): Pair<StaleCallers.Batch, Long>? {
+        if (sources.modifiedAt(source) == null) return null
         ws.seedsNoted()
-        val due = modules.dueOnOpen(f) { previewClasses(f) }
-        val opening = if (due) modules.holdExpectActual(ed, listOf(f)) else listOf(f).filterNot(modules::declaresExpectActual)
-        if ((!due || opening.isEmpty()) && !modules.newWaiting(listOf(f))) return null
-        val warm = f !in ws.now.newFiles || modules.drawnByGradle(f) { previewClasses(f) }
-        val t = ws.monotonic.nowNs()
-        live.compiling(ed, listOf(sources.source(f)), by)
+        val due = modules.dueOnOpen(source) { previewClasses(source) }
+        val opening = if (due) modules.holdExpectActual(ed, listOf(source)) else listOf(source).filterNot(modules::declaresExpectActual)
+        if ((!due || opening.isEmpty()) && !modules.newWaiting(listOf(source))) return null
+        val warm = source !in ws.now.newFiles || modules.drawnByGradle(source) { previewClasses(source) }
+        val startedNs = ws.monotonic.nowNs()
+        live.compiling(ed, listOf(sources.source(source)), by)
         val batch = coroutineScope {
-            if (warm) launch { warmRenderer(f) }
+            if (warm) launch { warmRenderer(source) }
             modules.compileWithNew(ed, opening)
         }
         if (batch.result.ok) engine.codeChanged()
         ed.markCompiled(batch.seen)
-        return batch to t
+        return batch to startedNs
     }
 
-    private suspend fun warmRenderer(f: SourceId) {
-        val p = runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
+    private suspend fun warmRenderer(source: SourceId) {
+        val preview = runCatchingCancellable { previews.inFile(source) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
         try {
-            val out = engine.warmIfCold(p.copy(previewId = p.previewId + WARM_SUFFIX)) ?: return
+            val out = engine.warmIfCold(preview.copy(previewId = preview.previewId + WARM_SUFFIX)) ?: return
             engine.discard(engine.written(out))
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { System.err.println("[prevue] 렌더러를 미리 데우지 못했다 — 첫 그림이 데우기를 맡는다: $e") }
     }
 
-    private fun previewClasses(f: SourceId): List<String> =
-        runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
+    private fun previewClasses(source: SourceId): List<String> =
+        runCatchingCancellable { previews.inFile(source) }.getOrDefault(emptyList()).map { it.fqn.substringBeforeLast('.') }.distinct()
 
-    private fun recordOpenCompile(ed: WorkspaceEditor, batch: StaleCallers.Batch, t: Long, p: PreviewSpec, by: String) {
-        val c = batch.result
-        if (c.ok) {
+    private fun recordOpenCompile(ed: WorkspaceEditor, batch: StaleCallers.Batch, startedNs: Long, spec: PreviewSpec, by: String) {
+        val result = batch.result
+        if (result.ok) {
             ed.markHiddenTabsStale()
             modules.releaseHeld(ed, batch.files)
-            batch.unresolved?.let { modules.recordUnresolved(ed, it, p, by, ws.now.openedAtMs) }
+            batch.unresolved?.let { modules.recordUnresolved(ed, it, spec, by, ws.now.openedAtMs) }
             return
         }
-        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
+        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, result.messages, result.hint))
         val failed = ReloadResult.CompileFailed(
-            p, c, ws.now.stale, ws.monotonic.elapsedMs(t), by, null, Lines.of(batch.files, sources::read), batch.read,
+            spec, result, ws.now.stale, ws.monotonic.elapsedMs(startedNs), by, null, Lines.of(batch.files, sources::read), batch.read,
         )
         live.failed(ed, failed, recordLast = false)
     }
 
     private fun park(ed: WorkspaceEditor) {
         val at = ws.nowMs()
-        ed.update { s ->
-            val parked = s.tabs.map { if (it.key == s.activeTab) it.copy(board = s.board ?: it.board.takeIf { _ -> it.vacant != null }, seenAtMs = at) else it }
-            s.copy(tabs = parked).withoutInteractive()
+        ed.update { state ->
+            val parked = state.tabs.map { if (it.key == state.activeTab) it.copy(board = state.board ?: it.board.takeIf { _ -> it.vacant != null }, seenAtMs = at) else it }
+            state.copy(tabs = parked).withoutInteractive()
         }
     }
 
-    internal fun drop(ed: WorkspaceEditor, t: Tab) {
-        ed.update { s ->
-            val mine = s.selectionTab == t.key
-            val left = s.copy(
-                tabs = s.tabs.filter { it.key != t.key },
-                activeTab = s.activeTab.takeIf { it != t.key },
-                selection = s.selection.takeUnless { mine },
-                selectionTab = s.selectionTab.takeUnless { mine },
+    internal fun drop(ed: WorkspaceEditor, tab: Tab) {
+        ed.update { state ->
+            val mine = state.selectionTab == tab.key
+            val left = state.copy(
+                tabs = state.tabs.filter { it.key != tab.key },
+                activeTab = state.activeTab.takeIf { it != tab.key },
+                selection = state.selection.takeUnless { mine },
+                selectionTab = state.selectionTab.takeUnless { mine },
             )
-            if (s.activeTab == t.key) left.withNothingShown() else left
+            if (state.activeTab == tab.key) left.withNothingShown() else left
         }
     }
 
-    internal suspend fun reread(ed: WorkspaceEditor, p: PreviewSpec): PreviewSpec {
-        val b = ws.now.board ?: return p
-        return ws.now.sized(rereadBoard(ed, b)?.focusCard?.spec ?: p)
+    internal suspend fun reread(ed: WorkspaceEditor, spec: PreviewSpec): PreviewSpec {
+        val board = ws.now.board ?: return spec
+        return ws.now.sized(rereadBoard(ed, board)?.focusCard?.spec ?: spec)
     }
 
-    private suspend fun rereadBoard(ed: WorkspaceEditor, b: Board): Board? {
+    private suspend fun rereadBoard(ed: WorkspaceEditor, board: Board): Board? {
         val kept = ws.now.activeTabOrNull()?.params.orEmpty()
-        val found = previews.inFile(b.file.id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }.map { it.copy(params = it.params + kept) }
-        if (found.isEmpty() || found == b.cards.map { it.spec }) return b
-        return ed.updateBoard(b.epoch) { it.reread(found) }
+        val found = previews.inFile(board.file.id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }.map { it.copy(params = it.params + kept) }
+        if (found.isEmpty() || found == board.cards.map { it.spec }) return board
+        return ed.updateBoard(board.epoch) { it.reread(found) }
     }
 
-    internal fun vacancy(f: SourceFile): Vacancy? = when {
-        sources.modifiedAt(f.id) == null -> Vacancy.DELETED
-        previews.inFile(f.id).isEmpty() -> Vacancy.NO_PREVIEWS
+    internal fun vacancy(file: SourceFile): Vacancy? = when {
+        sources.modifiedAt(file.id) == null -> Vacancy.DELETED
+        previews.inFile(file.id).isEmpty() -> Vacancy.NO_PREVIEWS
         else -> null
     }
 
     internal fun vacate(ed: WorkspaceEditor, tab: Tab, why: Vacancy): Nothing = throw VacantTab(markVacant(ed, tab, why))
 
     internal fun markVacant(ed: WorkspaceEditor, tab: Tab, why: Vacancy): Tab {
-        val s = ws.now
-        val kept = s.board?.takeIf { tab.key == s.activeTab } ?: tab.board
-        val t = tab.copy(board = kept, stale = true, vacant = why, seenAtMs = ws.nowMs())
-        ed.update { it.withTab(t).withNothingShown() }
-        if (tab.vacant != why) ws.emit(WorkspaceEvent.TabVacated(t))
-        return t
+        val state = ws.now
+        val kept = state.board?.takeIf { tab.key == state.activeTab } ?: tab.board
+        val vacated = tab.copy(board = kept, stale = true, vacant = why, seenAtMs = ws.nowMs())
+        ed.update { it.withTab(vacated).withNothingShown() }
+        if (tab.vacant != why) ws.emit(WorkspaceEvent.TabVacated(vacated))
+        return vacated
     }
 
     private suspend fun locate(id: SourceId): Pair<SourceFile, List<PreviewSpec>> {
         ensure(sources.modifiedAt(id) != null) { phrase("tabs.noFile", "target" to id.location) }
-        val f = sources.source(id)
+        val file = sources.source(id)
         val found = previews.inFile(id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }
-        ensure(found.isNotEmpty()) { phrase("tabs.noPreviewFn", "file" to f.name) }
-        return f to found
+        ensure(found.isNotEmpty()) { phrase("tabs.noPreviewFn", "file" to file.name) }
+        return file to found
     }
 
     private suspend fun fqnTarget(target: String): Pair<SourceFile, String>? {

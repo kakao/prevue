@@ -83,10 +83,10 @@ class UseCaseTest {
         val uc = opened()
         fx.compiler.ok = false
         uc.save(by = "watch")
-        val s = uc.status.read()
-        assertEquals(null, s.work)
-        assertTrue(s.lastShown is ReloadResult.CompileFailed)
-        assertEquals("watch", s.shownBy)
+        val status = uc.status.read()
+        assertEquals(null, status.work)
+        assertTrue(status.lastShown is ReloadResult.CompileFailed)
+        assertEquals("watch", status.shownBy)
     }
     private fun TestGraph.boardFills(): Flow<BoardFill> = workspace.state.map { it.boardFill }.distinctUntilChanged().filterNotNull()
     private fun <T> async(block: suspend () -> T): CompletableFuture<T> = CompletableFuture.supplyAsync { runBlocking { block() } }
@@ -125,9 +125,9 @@ class UseCaseTest {
         fx.compiler.needs = setOf(before.canonicalFile)
         fx.compiler.compiled.clear()
 
-        val r = uc.save()
+        val result = uc.save()
 
-        assertTrue(r is ReloadResult.Rendered, "$r")
+        assertTrue(result is ReloadResult.Rendered, "$result")
         assertEquals(1, fx.compiler.compiled.size, "한 번에 함께 싣는다 — 실패하고 다시 하지 않는다")
         assertTrue(before.canonicalFile in fx.compiler.compiled.single())
         assertTrue(before.observedSource().id !in uc.workspace.now.newFiles)
@@ -160,8 +160,8 @@ class UseCaseTest {
         fx.compiler.broken = setOf(half)
         fx.compiler.compiled.clear()
 
-        val r = uc.save()
-        assertTrue(r is ReloadResult.Rendered, "$r")
+        val result = uc.save()
+        assertTrue(result is ReloadResult.Rendered, "$result")
         assertEquals(listOf(listOf(fx.file, half), listOf(fx.file)), fx.compiler.compiled.toList())
         assertTrue(ws.now.newFiles.isEmpty(), "자기 오류로 실패한 새 파일은 더 싣지 않는다 — 고치면 저장으로 온다")
     }
@@ -185,8 +185,8 @@ class UseCaseTest {
         val current = ws.now.current
         val shownBefore = fx.renderer.shown.toList()
 
-        val r = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
-        assertTrue(r is CardResult.Drawn, "$r")
+        val result = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
+        assertTrue(result is CardResult.Drawn, "$result")
         assertEquals(listOf(ws.now.board!!.cards[1].spec), fx.renderer.treeAsides.toList())
         assertEquals(shownBefore, fx.renderer.shown.toList())
         assertEquals(current, ws.now.current)
@@ -200,20 +200,20 @@ class UseCaseTest {
 
     @Test fun `current는 live 태스크이고 reload는 board focus부터 그린다`() {
         val uc = opened()
-        val b = uc.workspace.now.board!!
-        assertEquals(b.cards.last().spec, uc.workspace.now.current)
+        val board = uc.workspace.now.board!!
+        assertEquals(board.cards.last().spec, uc.workspace.now.current)
 
         fx.renderer.shown.clear()
         uc.save()
-        assertEquals(b.cards[b.focus].spec, fx.renderer.shown.first())
+        assertEquals(board.cards[board.focus].spec, fx.renderer.shown.first())
     }
 
     @Test fun `render --at 은 자기 로더의 새 태스크에서 시계를 민다`() {
         val uc = opened()
-        val p = uc.workspace.now.current!!
-        val r = runBlocking { uc.live.renderAt(1600, "test") }
-        assertTrue(r.ok, r.shot.out.message?.text)
-        assertEquals(listOf(p), fx.renderer.ownLoaderShown.toList())
+        val current = uc.workspace.now.current!!
+        val result = runBlocking { uc.live.renderAt(1600, "test") }
+        assertTrue(result.ok, result.shot.out.message?.text)
+        assertEquals(listOf(current), fx.renderer.ownLoaderShown.toList())
     }
 
     @Test fun `저장은 프리뷰 인자를 다시 읽어 그 인자로 그린다`() {
@@ -222,8 +222,8 @@ class UseCaseTest {
         runBlocking { uc.boards.exitInteractive(1, "test") }
         fx.renderer.shown.clear()
         uc.save()
-        val b = uc.workspace.now.board!!
-        assertEquals("480", b.focusCard.spec.params["widthDp"])
+        val board = uc.workspace.now.board!!
+        assertEquals("480", board.focusCard.spec.params["widthDp"])
         assertEquals("480", fx.renderer.shown.first().params["widthDp"])
     }
 
@@ -233,25 +233,25 @@ class UseCaseTest {
         val focused = uc.workspace.now.board!!.focusCard.spec.previewId
         fx.file.writeText(fx.file.readText().replaceFirst("@Preview\nfun Card0() {}\n", "") + "@Preview\nfun Card3() {}\n@Preview\nfun Card4() {}\n")
         uc.save()
-        val b = uc.workspace.now.board!!
-        assertEquals(listOf("Card1", "Card2", "Card3", "Card4"), b.cards.map { it.spec.functionName })
-        assertEquals(focused, b.focusCard.spec.previewId)
-        assertTrue(b.cards.take(2).all { it.result != null })
+        val board = uc.workspace.now.board!!
+        assertEquals(listOf("Card1", "Card2", "Card3", "Card4"), board.cards.map { it.spec.functionName })
+        assertEquals(focused, board.focusCard.spec.previewId)
+        assertTrue(board.cards.take(2).all { it.result != null })
         uc.workspace.awaitBoardFilled()
     }
 
     @Test fun `FQN은 그 파일의 보드를 깔고 그 카드로 조작에 들어간다`() {
         fx.file.writeText(fx.file.readText().replaceFirst("@Preview\nfun Card1", "@Preview(widthDp = 480)\nfun Card1"))
         val uc = fx.graph()
-        val r = runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", null, emptyMap(), "test") }
-        val s = uc.workspace.now
-        assertEquals(TabMove.OPENED, r.tab)
-        assertEquals(fx.file.canonicalPath, s.activeTab)
-        assertEquals(fx.file.canonicalPath, s.activeTabOrNull()!!.file.id.location)
-        assertEquals(1, s.board!!.focus)
-        assertTrue(s.interactive)
-        assertNotNull(s.focusAttachedAt)
-        assertEquals("480", s.current!!.params["widthDp"])
+        val shown = runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", null, emptyMap(), "test") }
+        val state = uc.workspace.now
+        assertEquals(TabMove.OPENED, shown.tab)
+        assertEquals(fx.file.canonicalPath, state.activeTab)
+        assertEquals(fx.file.canonicalPath, state.activeTabOrNull()!!.file.id.location)
+        assertEquals(1, state.board!!.focus)
+        assertTrue(state.interactive)
+        assertNotNull(state.focusAttachedAt)
+        assertEquals("480", state.current!!.params["widthDp"])
         assertEquals(listOf("Card1"), fx.renderer.shown.map { it.previewId }.filterNot { it.endsWith("-warm") })
 
         fx.file.writeText(fx.file.readText().replace("widthDp = 480", "widthDp = 600"))
@@ -263,13 +263,13 @@ class UseCaseTest {
     @Test fun `이미 보는 파일의 FQN은 보드를 다시 열지 않고 그 카드로 들어간다`() {
         val uc = opened()
         val before = uc.workspace.now.board!!
-        val r = runBlocking { uc.tabs.openPreview("demo.CardsKt.Card2", null, emptyMap(), "test") }
-        val b = uc.workspace.now.board!!
-        assertEquals(TabMove.SWITCHED, r.tab)
-        assertSame(before.epoch, b.epoch)
-        assertEquals(2, b.focus)
+        val shown = runBlocking { uc.tabs.openPreview("demo.CardsKt.Card2", null, emptyMap(), "test") }
+        val board = uc.workspace.now.board!!
+        assertEquals(TabMove.SWITCHED, shown.tab)
+        assertSame(before.epoch, board.epoch)
+        assertEquals(2, board.focus)
         assertTrue(uc.workspace.now.interactive)
-        assertTrue(b.cards.all { it.result != null })
+        assertTrue(board.cards.all { it.result != null })
     }
 
     @Test fun `보드에 아직 없는 함수의 FQN은 보드를 다시 읽어 그 카드로 들어간다`() {
@@ -295,13 +295,13 @@ class UseCaseTest {
         val other = fx.previewFile("NewsCard")
         runBlocking { uc.tabs.openPreview(other.path, null, emptyMap(), "test") }
         uc.workspace.awaitBoardFilled()
-        val r = runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", null, emptyMap(), "test") }
-        val s = uc.workspace.now
-        assertEquals(TabMove.SWITCHED, r.tab)
-        assertEquals(fx.file.canonicalPath, s.activeTab)
-        assertEquals(1, s.board!!.focus)
-        assertTrue(s.interactive)
-        assertEquals(2, s.tabs.size)
+        val shown = runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", null, emptyMap(), "test") }
+        val state = uc.workspace.now
+        assertEquals(TabMove.SWITCHED, shown.tab)
+        assertEquals(fx.file.canonicalPath, state.activeTab)
+        assertEquals(1, state.board!!.focus)
+        assertTrue(state.interactive)
+        assertEquals(2, state.tabs.size)
     }
 
     @Test fun `FQN의 index는 그 함수의 카드 중 몇째다 — 제공자 값으로 나뉜 카드도 센다`() {
@@ -310,15 +310,15 @@ class UseCaseTest {
         fx.renderer.providerValues["demo.Names"] = 2
         val uc = fx.graph()
         runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", 1, emptyMap(), "test") }
-        val b = uc.workspace.now.board!!
-        assertEquals(2, b.focus)
-        assertEquals(1, b.focusCard.spec.paramIndex)
+        val board = uc.workspace.now.board!!
+        assertEquals(2, board.focus)
+        assertEquals(1, board.focusCard.spec.paramIndex)
     }
 
     @Test fun `소스를 못 찾은 FQN은 보드 없는 한 장으로 그리지 않고 파일 경로를 권한다`() {
         val uc = fx.graph()
-        val e = runCatching { runBlocking { uc.tabs.openPreview("demo.NowhereKt.Card0", null, emptyMap(), "test") } }.exceptionOrNull()
-        assertEquals("tabs.fqnNoSource", ((e as PhraseException).phrase as Keyed).key)
+        val failure = runCatching { runBlocking { uc.tabs.openPreview("demo.NowhereKt.Card0", null, emptyMap(), "test") } }.exceptionOrNull()
+        assertEquals("tabs.fqnNoSource", ((failure as PhraseException).phrase as Keyed).key)
         assertNull(uc.workspace.now.board)
         assertTrue(uc.workspace.now.tabs.isEmpty())
     }
@@ -399,8 +399,8 @@ class UseCaseTest {
 
     @Test fun `FQN의 index가 그 함수의 프리뷰 수를 넘으면 첫 장으로 바꾸지 않고 거절한다`() {
         val uc = fx.graph()
-        val e = runCatching { runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", 5, emptyMap(), "test") } }.exceptionOrNull()
-        assertTrue(e is IllegalArgumentException, "$e")
+        val failure = runCatching { runBlocking { uc.tabs.openPreview("demo.CardsKt.Card1", 5, emptyMap(), "test") } }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException, "$failure")
     }
 
     @Test fun `저장으로 프리뷰 함수가 다 사라지면 글자가 주석에 남아도 탭을 비운다`() {
@@ -491,8 +491,8 @@ class UseCaseTest {
         val uc = fx.graph()
         runBlocking { uc.tabs.openPreview("demo.CardsKt.Card0", null, emptyMap(), "test") }
         uc.save()
-        val w = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
-        assertEquals(fx.file.canonicalPath, (w as WaitResult.BoardDone).file.id.location)
+        val answer = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        assertEquals(fx.file.canonicalPath, (answer as WaitResult.BoardDone).file.id.location)
     }
 
     @Test fun `컴파일 시각은 세대를 올린 뒤에 적는다`() {
@@ -506,10 +506,10 @@ class UseCaseTest {
         assertFalse(waiting.isDone, "세대가 오르기 전에 await가 답했다")
 
         gate.countDown()
-        val r = waiting.get(5, TimeUnit.SECONDS) as WaitResult.BoardDone
+        val answer = waiting.get(5, TimeUnit.SECONDS) as WaitResult.BoardDone
         reload.get(5, TimeUnit.SECONDS)
-        assertTrue(r.ok)
-        assertEquals(1, r.gen)
+        assertTrue(answer.ok)
+        assertEquals(1, answer.gen)
     }
 
     @Test fun `밖의 빌드는 끝나면 스스로 닫고 닫은 뒤의 낡음을 싣는다`() {
@@ -518,17 +518,17 @@ class UseCaseTest {
         assertEquals(ExternalResult.BuildPending, runBlocking { uc.externalBuilds.applyBuild(built, done = false) })
         assertTrue("build" in uc.workspace.now.stale)
 
-        val r = runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
-        assertTrue(r is ExternalResult.Redrawn && r.result.ok)
+        val result = runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
+        assertTrue(result is ExternalResult.Redrawn && result.result.ok)
         assertFalse("build" in uc.workspace.now.stale)
-        assertTrue((r as ExternalResult.Redrawn).result.stale.isEmpty())
+        assertTrue((result as ExternalResult.Redrawn).result.stale.isEmpty())
         assertEquals(listOf(":app"), fx.compiler.cleared.toList())
     }
 
     @Test fun `의존 모듈의 빌드는 그 모듈의 오버레이만 버리고 엔진을 새로 받게 한다`() {
         val uc = opened()
-        val r = runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(BuildOutput(fx.libOut.absolutePath)), outputsExist = true), done = true) }
-        assertTrue(r is ExternalResult.Redrawn)
+        val result = runBlocking { uc.externalBuilds.applyBuild(BuildChange(own = listOf(BuildOutput(fx.libOut.absolutePath)), outputsExist = true), done = true) }
+        assertTrue(result is ExternalResult.Redrawn)
         assertEquals(listOf(":lib"), fx.compiler.cleared.toList())
         assertEquals(1, fx.renderer.buildChanges)
     }
@@ -544,18 +544,18 @@ class UseCaseTest {
         fx.compiler.overlay = setOf("lib.ThemeKt")
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "View layout failed\njava.lang.NoSuchMethodError: 'void lib.ThemeKt.Wheel(java.lang.String, androidx.compose.runtime.Composer, int)'"
-        val r = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
-        assertTrue(r is CardResult.Drawn && r.shot.out.ok, r.toString())
+        val result = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
+        assertTrue(result is CardResult.Drawn && result.shot.out.ok, result.toString())
         assertEquals(listOf(":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
     @Test fun `R 클래스를 못 찾은 렌더는 낡은 빌드 설정을 다시 읽도록 안내한다`() {
         val uc = fx.graph(FakeClock())
         fx.renderer.exceptions += "java.lang.ClassNotFoundException: com.example.share.common.R\$color\n    at com.example.domain.line.LineResUtils.getLineBgColorId(LineResUtils.kt:62)"
-        val r = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        assertEquals(FailureKind.EXCEPTION, r.shot.out.failure)
-        val why = r.stale["build-files"]
-        assertTrue(why != null && "Ask your agent to refresh the build settings for ${fx.file.path}" in why.remedy.text, r.stale.toString())
+        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        assertEquals(FailureKind.EXCEPTION, shown.shot.out.failure)
+        val why = shown.stale["build-files"]
+        assertTrue(why != null && "Ask your agent to refresh the build settings for ${fx.file.path}" in why.remedy.text, shown.stale.toString())
     }
 
     @Test fun `보드 카드가 R 클래스를 못 찾아도 덤프가 낡았다고 세운다`() {
@@ -568,25 +568,25 @@ class UseCaseTest {
     @Test fun `R 이 아닌 클래스를 못 찾은 렌더는 낡음이 아니다`() {
         val uc = fx.graph(FakeClock())
         fx.renderer.exceptions += "java.lang.ClassNotFoundException: com.foo.Rx\$color"
-        val r = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        assertTrue(r.stale.isEmpty(), r.stale.toString())
+        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        assertTrue(shown.stale.isEmpty(), shown.stale.toString())
     }
 
     @Test fun `프리뷰가 없을 때의 리소스 · 빌드 파일 변화도 다음 show 가 싣는다`() {
         val uc = fx.graph(FakeClock())
         val change = BuildChange(resources = listOf(java.io.File(fx.root, "app/x.ap_").absolutePath), buildFiles = listOf(java.io.File(fx.root, "settings.gradle.kts").absolutePath), outputsExist = false)
         assertEquals(ExternalResult.NoPreview, runBlocking { uc.externalBuilds.applyBuild(change, done = true) })
-        val r = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        assertEquals(setOf("resources", "build-files"), r.stale.keys)
+        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        assertEquals(setOf("resources", "build-files"), shown.stale.keys)
     }
 
     @Test fun `끌어낸 인자로 실패하면 그 모듈의 덤프를 권한다`() {
         val uc = opened()
         fx.compiler.derived = setOf(":lib")
-        fx.compiler.fails = { m, _ -> m == ":lib" }
-        val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") } as ReloadResult.CompileFailed
-        assertTrue("Ask your agent to read the build settings for ${fx.libFile.path}" in r.compile.hint?.text.orEmpty(), r.compile.hint?.text)
-        assertEquals(r.compile.hint, uc.workspace.now.stale.getValue("compile").remedy)
+        fx.compiler.fails = { module, _ -> module == ":lib" }
+        val failed = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") } as ReloadResult.CompileFailed
+        assertTrue("Ask your agent to read the build settings for ${fx.libFile.path}" in failed.compile.hint?.text.orEmpty(), failed.compile.hint?.text)
+        assertEquals(failed.compile.hint, uc.workspace.now.stale.getValue("compile").remedy)
     }
 
     @Test fun `의존 모듈의 시그니처 변경은 다른 모듈의 호출자까지 함께 컴파일한다`() {
@@ -594,8 +594,8 @@ class UseCaseTest {
         fx.compiler.overlay = setOf("lib.ThemeKt")
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "Exception raised during rendering: 'long lib.ThemeKt.accent(int, androidx.compose.runtime.Composer, int)'"
-        val r = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
-        assertTrue(r.ok, (r as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
+        val result = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
+        assertTrue(result.ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
         assertEquals(uc.workspace.graph.roots, fx.compiler.callerRoots)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
@@ -623,14 +623,14 @@ class UseCaseTest {
 
     @Test fun `live가 바뀌었을 때만 읽기 전에 한 장 맞춘다`() {
         val uc = opened()
-        val n = fx.renderer.rerenders.get()
+        val rerendered = fx.renderer.rerenders.get()
         assertEquals(null, runBlocking { uc.tabs.catchUp("status") })
-        assertEquals(n, fx.renderer.rerenders.get())
+        assertEquals(rerendered, fx.renderer.rerenders.get())
 
         fx.renderer.moving = true
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        val r = runBlocking { uc.tabs.catchUp("status") }
-        assertEquals("status", r?.shot?.by)
+        val caughtUp = runBlocking { uc.tabs.catchUp("status") }
+        assertEquals("status", caughtUp?.shot?.by)
         fx.renderer.moving = false
         runBlocking { uc.awaitSettled() }
         assertEquals(null, runBlocking { uc.tabs.catchUp("status") })
@@ -677,9 +677,9 @@ class UseCaseTest {
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         val id = ws.now.board!!.focusCard.spec.previewId
         runBlocking { uc.tabs.catchUp("viewer") }
-        val n = fx.renderer.rerenders.get()
+        val rerendered = fx.renderer.rerenders.get()
         val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, id), "viewer") }
-        assertEquals(n, fx.renderer.rerenders.get())
+        assertEquals(rerendered, fx.renderer.rerenders.get())
         assertEquals("viewer", (ws.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
         assertEquals(ws.now.lastResult!!.image!!.absolutePath, sel.image)
     }
@@ -687,12 +687,12 @@ class UseCaseTest {
     @Test fun `인터랙티브 밖에서 정착하면 그 카드가 정착한 상태를 새 주소로 가리킨다`() {
         val uc = opened()
         val ws = uc.workspace
-        val i = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
-        val before = ws.now.board!!.cards[i].result
+        val index = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
+        val before = ws.now.board!!.cards[index].result
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
         runBlocking { ws.exclusive { } }
-        val after = ws.now.board!!.cards[i].result as CardResult.Drawn
+        val after = ws.now.board!!.cards[index].result as CardResult.Drawn
         assertTrue(after !== before)
         assertEquals((before as CardResult.Drawn).shot.out, after.shot.out)
     }
@@ -717,13 +717,13 @@ class UseCaseTest {
     @Test fun `그림이 없는 카드는 정착한 그림을 제 그림으로 갖는다`() {
         val uc = opened()
         val ws = uc.workspace
-        val i = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
-        ws.failWriting(i)
+        val index = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
+        ws.failWriting(index)
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
         runBlocking { ws.exclusive { } }
         val settled = ws.now.lastResult as prevue.application.domain.model.Settled
-        assertEquals(settled.shot.out, (ws.now.board!!.cards[i].result as CardResult.Drawn).shot.out)
+        assertEquals(settled.shot.out, (ws.now.board!!.cards[index].result as CardResult.Drawn).shot.out)
     }
 
     @Test fun `크기를 주고 켜면 그 크기로 열고 끄면 소스 그대로 다시 그린다`() {
@@ -840,8 +840,8 @@ class UseCaseTest {
         val ws = uc.workspace
         runBlocking { uc.boards.focus(0, by = "test") }
         uc.save()
-        val b = ws.now.board!!
-        assertTrue(b.cards.drop(1).none { it.fresh(b.gen) })
+        val board = ws.now.board!!
+        assertTrue(board.cards.drop(1).none { it.fresh(board.gen) })
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
         ws.awaitBoardFilled()
     }
@@ -862,11 +862,11 @@ class UseCaseTest {
     @Test fun `쓰기에 실패한 카드를 가리키면 그림이 없고 마지막 한 장으로 대신하지 않는다`() {
         val uc = opened()
         val ws = uc.workspace
-        val i = ws.now.board!!.cards.lastIndex
-        ws.failWriting(i)
+        val index = ws.now.board!!.cards.lastIndex
+        ws.failWriting(index)
         assertTrue(ws.now.lastResult?.image != null)
-        val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, ws.now.board!!.cards[i].spec.previewId), "viewer") }
-        assertEquals(ws.now.board!!.cards[i].spec, sel.preview)
+        val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, ws.now.board!!.cards[index].spec.previewId), "viewer") }
+        assertEquals(ws.now.board!!.cards[index].spec, sel.preview)
         assertEquals(null to null, sel.image to sel.tree)
     }
 
@@ -891,9 +891,9 @@ class UseCaseTest {
 
         fx.file.setLastModified(1_000)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        val r = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
-        assertTrue(r is WaitResult.BoardDone, "$r")
-        assertTrue("compile" in (r as WaitResult.BoardDone).stale)
+        val answer = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
+        assertTrue(answer is WaitResult.BoardDone, "$answer")
+        assertTrue("compile" in (answer as WaitResult.BoardDone).stale)
 
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }

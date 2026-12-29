@@ -17,7 +17,7 @@ data class Board(
         val kept = cards.associateBy { it.spec.previewId }
         val at = specs.indexOfFirst { it.previewId == focusCard.spec.previewId }
         return copy(
-            cards = specs.map { s -> kept[s.previewId]?.copy(spec = s, writing = null) ?: Card(s) },
+            cards = specs.map { spec -> kept[spec.previewId]?.copy(spec = spec, writing = null) ?: Card(spec) },
             focus = if (at >= 0) at else focus.coerceAtMost(specs.size - 1),
             epoch = BoardEpoch(),
         )
@@ -27,16 +27,16 @@ data class Board(
 
     fun end(index: Int, write: CardWrite, result: CardResult?): Board = withCard(index) { it.end(write, result) }
 
-    fun record(index: Int, boardGen: Int, r: CardResult): Board = withCard(index) { it.record(boardGen, r) }
+    fun record(index: Int, boardGen: Int, result: CardResult): Board = withCard(index) { it.record(boardGen, result) }
 
     fun forget(indices: Collection<Int>): Board =
         if (indices.isEmpty()) this else copy(cards = cards.mapIndexed { index, card -> if (index in indices) card.forget() else card })
 
     fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { index -> lost.any { it === cards[index].result } })
 
-    fun view(): BoardView = BoardView(file, focus, gen, cards.mapIndexed { i, c -> c.view(i, gen) }, cards.map { it.spec })
+    fun view(): BoardView = BoardView(file, focus, gen, cards.mapIndexed { i, card -> card.view(i, gen) }, cards.map { it.spec })
 
-    private fun withCard(index: Int, f: (Card) -> Card): Board = copy(cards = cards.toMutableList().also { it[index] = f(it[index]) })
+    private fun withCard(index: Int, edit: (Card) -> Card): Board = copy(cards = cards.toMutableList().also { it[index] = edit(it[index]) })
 
     companion object {
         fun open(file: SourceFile, specs: List<PreviewSpec>, focus: Int): Board =
@@ -71,7 +71,7 @@ data class Card(
 
     fun forget(): Card = Card(spec, writing = writing)
 
-    fun record(boardGen: Int, r: CardResult): Card = copy(result = r, gen = boardGen, writing = null, changed = differs(result, r))
+    fun record(boardGen: Int, recorded: CardResult): Card = copy(result = recorded, gen = boardGen, writing = null, changed = differs(result, recorded))
 
     private fun differs(before: CardResult?, after: CardResult): Boolean {
         val old = (before as? CardResult.Drawn)?.shot?.out?.pixels
@@ -80,13 +80,13 @@ data class Card(
     }
 
     fun view(index: Int, boardGen: Int): CardView {
-        val r = result
-        val shot = (r as? CardResult.Drawn)?.shot
+        val latest = result
+        val shot = (latest as? CardResult.Drawn)?.shot
         val out = shot?.out
-        val failed = r as? CardResult.WriteFailed
+        val failed = latest as? CardResult.WriteFailed
         return CardView(
             index = index, previewId = spec.previewId, fqn = spec.fqn, name = spec.functionName,
-            params = spec.params, gen = gen, stale = gen != boardGen, rendered = r != null,
+            params = spec.params, gen = gen, stale = gen != boardGen, rendered = latest != null,
             paramIndex = spec.paramIndex, paramCount = spec.paramCount, paramLabel = spec.paramLabel,
             ok = out?.ok ?: failed?.let { false }, failure = out?.failure ?: failed?.let { FailureKind.EXCEPTION },
             message = out?.message ?: failed?.message,

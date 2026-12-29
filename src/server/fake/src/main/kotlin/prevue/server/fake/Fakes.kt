@@ -78,18 +78,18 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         return Session(p, render(p, ownLoader))
     }
 
-    private fun render(p: PreviewSpec, ownLoader: Boolean): RenderOutput {
-        onShow?.invoke(p)
-        shown += p
-        if (ownLoader) ownLoaderShown += p
+    private fun render(spec: PreviewSpec, ownLoader: Boolean): RenderOutput {
+        onShow?.invoke(spec)
+        shown += spec
+        if (ownLoader) ownLoaderShown += spec
         showEntered.release()
         showGate?.let { check(it.await(5, TimeUnit.SECONDS)) { "showGate가 안 풀렸다" } }
         showThrows?.let { showThrows = null; throw it }
-        showThrowsIf?.invoke(p)?.let { throw it }
+        showThrowsIf?.invoke(spec)?.let { throw it }
         if (shown.size > holdAfter) check(hold.await(5, TimeUnit.SECONDS)) { "hold가 안 풀렸다" }
-        exceptions.poll()?.let { return output(p).copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) }
-        failures.poll()?.let { return output(p).copy(ok = false, failure = it, message = Verbatim("가짜 $it")) }
-        return output(p)
+        exceptions.poll()?.let { return output(spec).copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) }
+        failures.poll()?.let { return output(spec).copy(ok = false, failure = it, message = Verbatim("가짜 $it")) }
+        return output(spec)
     }
 
     val exceptions = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -127,7 +127,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         override suspend fun look(semantics: Boolean): LiveLook {
             looks.incrementAndGet()
             onLook()
-            val out = rerender(preview).let { rendered -> lookWidth?.let { rendered.copy(width = it) } ?: rendered }.let { o -> lookFails?.let { o.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: o }
+            val out = rerender(preview).let { rendered -> lookWidth?.let { rendered.copy(width = it) } ?: rendered }.let { look -> lookFails?.let { look.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: look }
             return LiveLook(out, liveTree)
         }
         override fun cover(target: prevue.application.domain.model.ViewNode, x: Int, y: Int) = cover
@@ -141,7 +141,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         }
     }
 
-    private fun rerender(p: PreviewSpec): RenderOutput { rerenders.incrementAndGet(); return output(p) }
+    private fun rerender(spec: PreviewSpec): RenderOutput { rerenders.incrementAndGet(); return output(spec) }
     @Volatile var onTouch: suspend (String, Int, Int) -> Unit = { _, _, _ -> }
     @Volatile var onLook: suspend () -> Unit = {}
     @Volatile var liveTree = prevue.application.domain.model.LiveTree(1080, 1920, emptyList())
@@ -222,12 +222,12 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
 
     @Volatile var pixels: (PreviewSpec) -> Long? = { it.previewId.hashCode().toLong() }
 
-    private fun output(p: PreviewSpec) = RenderOutput(
-        ok = true, preview = p,
-        image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }.let { RenderArtifact(it.absolutePath, it.name) },
-        tree = File(outDir, "${p.previewId}-0.viewinfo.json").let { RenderArtifact(it.absolutePath, it.name) },
+    private fun output(spec: PreviewSpec) = RenderOutput(
+        ok = true, preview = spec,
+        image = File(outDir, "${spec.previewId}-0.png").apply { createNewFile() }.let { RenderArtifact(it.absolutePath, it.name) },
+        tree = File(outDir, "${spec.previewId}-0.viewinfo.json").let { RenderArtifact(it.absolutePath, it.name) },
         width = 100, height = 100, taskMs = 1, renderMs = 1, status = "SUCCESS", failure = null, message = null, freshLoader = false,
-        pixels = pixels(p), reopensToResize = reopensToResize,
+        pixels = pixels(spec), reopensToResize = reopensToResize,
     )
 }
 
@@ -291,8 +291,8 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
     override suspend fun parse(file: ResourceFile, text: String): List<ResourceEntry>? = entriesOf(file, text)
     private fun entriesOf(file: ResourceFile, text: String): List<ResourceEntry>? {
         if ("<resources" !in text || "</resources>" !in text) return null
-        val q = File(file.path).parentFile.name.removePrefix("values").removePrefix("-")
-        return Regex("""<(\w+) name="([^"]+)">([^<]*)</\1>""").findAll(text).map { ResourceEntry(ResourceKey(it.groupValues[1], it.groupValues[2], q), it.groupValues[3]) }.toList()
+        val qualifier = File(file.path).parentFile.name.removePrefix("values").removePrefix("-")
+        return Regex("""<(\w+) name="([^"]+)">([^<]*)</\1>""").findAll(text).map { ResourceEntry(ResourceKey(it.groupValues[1], it.groupValues[2], qualifier), it.groupValues[3]) }.toList()
     }
     override suspend fun lookup(keys: Collection<ResourceKey>): Map<ResourceKey, ResourceLookup> = keys.associateWith(::lookup).also { lookups += keys.toList() }
     private fun lookup(key: ResourceKey): ResourceLookup {
@@ -301,8 +301,8 @@ class FakeResourceValues(val apk: MutableMap<ResourceKey, String> = HashMap()) :
     }
     override suspend fun put(file: ResourceFile, text: String, keys: Collection<ResourceKey>): Boolean {
         if (!putOk) return false
-        val e = entriesOf(file, text)!!.associate { it.key to it.value }
-        keys.forEach { over[it] = e.getValue(it) }
+        val entries = entriesOf(file, text)!!.associate { it.key to it.value }
+        keys.forEach { over[it] = entries.getValue(it) }
         puts += keys
         return true
     }
