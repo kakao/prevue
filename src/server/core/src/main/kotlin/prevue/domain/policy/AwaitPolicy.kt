@@ -23,11 +23,14 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
         val failure = failed?.let { failure(it.read, modified) } ?: Failure.NONE
         if (failed != null && failure == Failure.STANDS) return WaitResult.CompileFailed(failed, waitedMs, state.stale)
 
-        val board = state.board
-        if (board == null) checkVacancy(state)
+        if (state.board == null) checkVacancy(state)
         if (state.buildPending || failure == Failure.SUPERSEDED) return if (expired) boardTimeout(state, waitedMs) else null
-        if (expired && (board == null || !state.interactive)) return boardTimeout(state, waitedMs)
-        if (board == null) return WaitResult.Single(state.lastResult, waitedMs)
+        return drawn(state, waitedMs, expired)
+    }
+
+    private fun drawn(state: WorkspaceState, waitedMs: Long, expired: Boolean): WaitResult? {
+        if (expired && (state.board == null || !state.interactive)) return boardTimeout(state, waitedMs)
+        val board = state.board ?: return WaitResult.Single(state.lastResult, waitedMs)
 
         val complete = board.cards.all { it.fresh(board.gen) }
         val asidesEnded = state.asidesEnded()
