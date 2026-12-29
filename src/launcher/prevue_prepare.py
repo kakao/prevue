@@ -376,12 +376,15 @@ def run(mode, port, given, call):
             reattaching("start", port)
             for key in ("outcome", "exitCode"):
                 result.pop(key, None)
+            if result.get("ok") is True:
+                result["outcome"] = "Done"
             result["preparation"] = {key: warmup[key] for key in ("classpath", "module", "variant", "gradle") if key in warmup}
         code = code or (1 if result.get("ok") is False else 0)
-        if reattach and (code or not reattached(result.get("viewer"))):
+        undrawn = code != 0 and result.get("ok") is not True
+        if reattach and (undrawn or not reattached(result.get("viewer"))):
             reattach = False
-            opened = open_browser(url, no_open, directory) if code or not result.get("viewer") else open_browser(result["viewer"], no_open)
-        if code:
+            opened = open_browser(url, no_open, directory) if undrawn or not result.get("viewer") else open_browser(result["viewer"], no_open)
+        if undrawn:
             failure(directory, result.get("error") or result.get("message") or say("prep.render.cannot"))
         else:
             update_state(directory, finished=time.time())

@@ -22,10 +22,10 @@ object StaleReasons {
         messages.lineSequence().firstOrNull { it.isNotBlank() }?.let(::Verbatim))
 
     fun resources(at: Instant, files: List<String>, shown: SourceId?, why: Phrase? = null) = reason(at, files,
-        phrase("stale.resources"), phrase("stale.resources.remedy", "file" to placeholder(shown)), why)
+        phrase("stale.resources"), phrase("stale.resources.remedy", "file" to placeholder(shown)), why).copy(missesSave = true)
 
     fun expectActual(at: Instant, files: List<String>) = reason(at, files,
-        phrase("stale.expectActual"), phrase("stale.expectActual.remedy"))
+        phrase("stale.expectActual"), phrase("stale.expectActual.remedy")).copy(missesSave = true)
 
     fun buildFiles(at: Instant, files: List<String>, shown: SourceId? = null) = reason(at, files,
         phrase("stale.buildFiles"), phrase("stale.buildFiles.remedy", "file" to placeholder(shown)))

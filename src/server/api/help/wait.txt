@@ -5,7 +5,9 @@ If an external build is updating the outputs, it waits for the new result within
   exit 0   cards[]'s images are the images of this save
   exit 1   read failure — for COMPILE check stale.compile.remedyCall or fix the code (the image is from before the save). TIMEOUT means message says what it couldn't wait for
            complete:false means a card is interactive and some other cards are still images from before the save — they're redrawn
-           once input is quiet for a second, so wait again a little later; complete:true means every card is new. Read message
+           once input is quiet for a second, so wait again a little later; complete:true means every card was drawn again. Read message
+           stale.resources or stale.expect-actual means a save isn't in the images, even with every card ok and complete:true. It stays 1
+           for every file until that is cleared — follow the reason's remedy (remedyCall when present); waiting again doesn't clear it
   exit 3   couldn't reach the server. networkBlocked:true means the environment blocks local access. authenticationFailed:true means the local server could not be verified. Stop in either case
 
 The verdict (ok · complete · interactive · message · failure) comes first and cards last — reading just the start shows the verdict.

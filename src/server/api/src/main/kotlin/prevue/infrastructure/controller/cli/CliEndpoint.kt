@@ -123,8 +123,7 @@ public class CliEndpoint @Inject internal constructor(
         val params = b.given(Show.params).orEmpty()
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
             ?: tabs.openPreview(target, index, params, b.string("by") ?: "http")
-        if (status.board() == null || status.interactive())
-            return Reply(okOr422(shown.ok), shown.toJson() + mapOf("board" to null, "previews" to emptyList<Any>()))
+        if (status.board() == null || status.interactive()) return shown.reply()
         val waited = status.awaitBoard(timeoutMs(b.given(Show.timeout)))
         return waited.reply(moved(shown), b.given(Show.detail) == true)
     }
