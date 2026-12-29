@@ -32,6 +32,6 @@ description: Prevue 작업 PR 상태 조회, 생성·갱신, CI와 GitHub 승인
 
 ## merge
 
-`python3 tools/ci_wait.py <번호> --check-approved <승인받은 전체 SHA>`로 필수 CI와 GitHub 승인을 대기 없이 다시 확인한다. 종료 10은 승인 철회 또는 필수 CI 미확인이다. implement에 반환해 승인·CI 기록을 지우고 PR 반영을 다시 연다. 나머지 종료 코드는 위 wait와 같다.
-
-종료 5 직후 머지 직전에 status를 다시 조회한다. **승인 대상과 같은 PR 번호·develop·전체 SHA인 열린 PR**일 때만 `gh pr merge <번호> --squash --match-head-commit <확인한 전체 SHA>`를 실행한다. 이전 기록이나 대화상의 승인만으로 머지하지 않는다. 다른 결과는 그대로 반환한다. 명령이 끝나거나 도중에 끊기면 status로 실제 머지 여부를 확인한다. 머지·닫힘에 `--delete-branch`를 붙이지 않는다.
+1. status로 현재 PR을 조회한다. 승인 대상과 같은 PR 번호·develop·전체 SHA인 열린 PR이고 원격 브랜치도 일치할 때만 계속한다. 그 밖에는 조회 결과를 반환한다.
+2. 머지 직전에 `python3 tools/ci_wait.py <번호> --check-approved <승인받은 전체 SHA>`로 기준 브랜치·커밋·GitHub 승인·필수 CI를 대기 없이 다시 확인한다. 종료 10은 승인 철회 또는 필수 CI 미확인이다. implement에 반환해 승인·CI 기록을 지우고 PR 반영을 다시 연다. 종료 5 외의 다른 결과도 머지하지 않고 위 wait대로 반환한다.
+3. **종료 5일 때만 즉시** `gh pr merge <번호> --squash --match-head-commit <확인한 전체 SHA>`를 실행한다. 이전 기록이나 대화상의 승인만으로 머지하지 않는다. 명령이 끝나거나 도중에 끊기면 status로 실제 머지 여부를 확인한다. 머지·닫힘에 `--delete-branch`를 붙이지 않는다.
