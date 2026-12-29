@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 
 from launcher import auth, prevue_plan as plan, server_records
 
@@ -108,6 +109,12 @@ def start_paths(arguments):
     return [arguments[name] for name in ("classpath", "resourcesFrom", "show") if arguments.get(name)]
 
 
+class PreviousServer(NamedTuple):
+    port: str
+    key: str
+    root: str
+
+
 class Seats:
     def __init__(self, root, home, port_base, run=subprocess.run):
         self.root = str(root)
@@ -166,9 +173,28 @@ class Seats:
         return server_records.scan(str(self.directory), ports=ports, boot=server_records.boot_time(), clean=clean)
 
     def unreachable(self, ports=None):
-        return [port for port, _ in self.alive(ports) if not self.status(port)]
+        previous = {seat.port for seat in self.unauthenticated()}
+        return [port for port, _ in self.alive(ports) if not self.status(port)
+                and not (port in previous and self.request(port, "/status", 2)[1] == "401")]
+
+    def unauthenticated(self):
+        found = []
+        for port, state in self.alive():
+            if state != "server" or auth.claimed(self.directory, port):
+                continue
+            pid = read(self.directory / f"server-{port}.pid").strip()
+            command = server_records.command_of(int(pid)) if pid.isdecimal() else None
+            if not command or server_records.signal0(int(pid)) != "ok" or not server_records.ours(command, int(port)):
+                continue
+            project = re.search(r" --classpath .*?/\.prevue/projects/([^/]+)/", command)
+            root = re.search(r" --root (.+?)(?= --[a-z]|\s*$)", command)
+            if project and root:
+                found.append(PreviousServer(port, project[1], root[1]))
+        return found
 
     def refused(self, port, key, recent):
+        if port in {seat.port for seat in self.unauthenticated()}:
+            return False
         folder = auth.selected(self.directory, port)
         try:
             owner = json.loads(read(folder / "target")) if folder else None

@@ -135,6 +135,24 @@ def session(directory, port, target):
     return folder
 
 
+def claimed(directory, port):
+    try:
+        folders = list(auth_root(directory).glob(f"{int(port)}-*"))
+    except OSError:
+        return True
+    for folder in folders:
+        if pending(folder) or pending(folder, "respawn"):
+            return True
+        try:
+            os.kill(int((folder / "owner").read_text()), 0)
+            return True
+        except ProcessLookupError:
+            continue
+        except (OSError, ValueError):
+            return True
+    return False
+
+
 def pending(folder, marker="restart"):
     try:
         return 0 <= time.time() - (folder / marker).stat().st_mtime < 120

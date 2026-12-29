@@ -1,4 +1,5 @@
 Stops servers. With project, every server this install started for that repository · mine is every one this install started, whatever the repository · all is every running one.
+A server left running by an earlier version that has no request authentication is stopped by project for that repository and by all.
 A background warmup is stopped with them — that repository's (even with no server) · the ones this install started · all; a background setup only by all.
 What was stopped is in stoppedPreparing ({command, file}).
 For stale resources or build settings, call doctor for the preview file and follow the preparation flow.

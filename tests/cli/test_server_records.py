@@ -22,8 +22,11 @@ import unittest
 from unittest import mock
 
 from cli_source import sdk_argv, SRC, copy_checkout, copy_client
+from launcher import auth
+from launcher.auth import AuthenticationFailed
 from launcher.call import Call
 from launcher.lifecycle import Launcher
+from launcher.seats import Seats, repo_key
 from launcher import server_records as R  # noqa: E402
 from test_plan import fake_jdk, fake_sdk  # noqa: E402
 
@@ -455,6 +458,111 @@ class Cli(unittest.TestCase):
             self.assertIsNotNone(mine.poll())
             self.assertIsNotNone(demo.poll())
             self.assertIsNone(other.poll())
+
+    def previous_server(self, repo, root="/previous/plugin", main="prevue.server.MainKt"):
+        port = free_port()
+        got = os.path.join(self.home, "got-%d" % port)
+        code = textwrap.dedent("""
+            import socketserver, sys
+            class H(socketserver.BaseRequestHandler):
+                def handle(self):
+                    self.request.settimeout(5)
+                    data = self.request.recv(65536)
+                    if data: open(sys.argv[1], "ab").write(data)
+            socketserver.ThreadingTCPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()
+        """)
+        key = repo_key(repo)
+        fake = subprocess.Popen([sys.executable, "-c", code, got, str(port), main, "--classpath", "/h/.prevue/projects/%s/app-debug.json" % key,
+                                 "--port", str(port), "--root", root])
+        self.addCleanup(fake.kill)
+        threading.Thread(target=fake.wait, daemon=True).start()
+        Path(self.servers, "server-%d.pid" % port).write_text("%d\n" % fake.pid)
+        Path(self.servers, "recent-" + key).write_text(str(port))
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", port), 0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        self.need_command(fake.pid)
+        return port, fake, got
+
+    def repository(self, name):
+        root = Path(self.home).resolve() / name
+        root.mkdir()
+        (root / "gradlew").touch(mode=0o755)
+        return str(root)
+
+    def test_project_stop_ends_the_previous_version_only_for_that_repository(self):
+        mine, other = self.repository("mine app"), self.repository("other")
+        port, fake, got = self.previous_server(mine)
+        kept_port, kept, kept_got = self.previous_server(other)
+        rc, out = self.prevue("stop", {"project": mine})
+        self.assertEqual((rc, out.get("ok"), out.get("ports")), (0, True, [port]), out)
+        self.assertIsNotNone(fake.wait(timeout=5))
+        self.assertIsNone(kept.poll())
+        rc, out = self.prevue("stop", {"mine": True})
+        self.assertEqual((rc, out.get("stopped")), (0, 0), out)
+        rc, out = self.prevue("stop", {"all": True})
+        self.assertEqual((rc, out.get("servers")), (0, [{"port": kept_port, "repo": repo_key(other)}]), out)
+        self.assertIsNotNone(kept.wait(timeout=5))
+        self.assertEqual([os.path.exists(path) for path in (got, kept_got)], [False, False])
+
+    def test_previous_version_does_not_block_the_repository(self):
+        repo = self.repository("app")
+        port, fake, got = self.previous_server(repo)
+        rc, out = self.prevue("status", {"project": repo})
+        self.assertEqual((rc, out.get("server")), (3, False), out)
+        self.assertNotIn("authenticationFailed", out)
+        rc, out = self.prevue("status")
+        self.assertNotIn("networkBlocked", out)
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        self.assertNotIn(seats.choose(repo_key(repo)), (None, str(port)))
+        self.assertIsNone(fake.poll())
+        self.assertFalse(os.path.exists(got))
+
+    def test_current_server_is_not_mistaken_for_the_previous_version_while_starting(self):
+        repo = self.repository("app")
+        port, fake, _ = self.previous_server(repo)
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        self.assertEqual([seat.port for seat in seats.unauthenticated()], [str(port)])
+        folder = auth.session(Path(self.servers), port, "[]")
+        for owner in (os.getpid(), fake.pid):
+            auth.write(folder / "owner", str(owner))
+            self.assertEqual(seats.unauthenticated(), [])
+            self.assertEqual(seats.unreachable({str(port)}), [str(port)])
+            with self.assertRaises(AuthenticationFailed):
+                seats.choose(repo_key(repo))
+        auth.write(folder / "owner", "99999999")
+        (folder / "respawn").touch()
+        self.assertEqual(seats.unauthenticated(), [])
+        (folder / "respawn").unlink()
+        self.assertEqual([seat.port for seat in seats.unauthenticated()], [str(port)])
+
+    def test_closing_server_without_a_session_keeps_its_seat(self):
+        port, fake, _ = self.previous_server(self.repository("app"))
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        self.assertEqual(seats.unreachable({str(port)}), [])
+        with mock.patch.object(seats, "request", return_value=("", "000", 7)):
+            self.assertEqual(seats.unreachable({str(port)}), [str(port)])
+
+    def test_previous_version_root_ignores_trailing_space(self):
+        port, _, _ = self.previous_server(self.repository("app"))
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        command = R.command_of
+        with mock.patch.object(R, "command_of", lambda pid: command(pid).strip() + " "):
+            self.assertEqual([seat.root for seat in seats.unauthenticated()], ["/previous/plugin"])
+
+    def test_unidentified_program_on_the_recent_port_blocks_and_survives(self):
+        repo = self.repository("app")
+        port, fake, got = self.previous_server(repo, main="someone.else.Main")
+        with mock.patch.object(Seats, "alive", return_value=[(str(port), "unknown")]):
+            with self.assertRaises(AuthenticationFailed):
+                Seats("/current/plugin", Path(self.home), 20000).choose(repo_key(repo))
+        self.prevue("stop", {"project": repo})
+        self.prevue("stop", {"all": True})
+        self.assertIsNone(fake.poll())
+        self.assertFalse(os.path.exists(got))
 
     def test_종료_요청을_처리하지_못하는_서버도_내리고_센다(self):
         port, fake = self.broken_server()
