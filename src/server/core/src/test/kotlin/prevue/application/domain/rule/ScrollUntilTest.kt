@@ -1,6 +1,5 @@
 package prevue.application.domain.rule
 
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -12,7 +11,9 @@ import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Semantics
 import prevue.application.domain.model.ViewNode
+import prevue.application.domain.rule.ScrollUntil.Observed
 import prevue.application.domain.rule.ScrollUntil.Sight
+import prevue.application.domain.rule.ScrollUntil.Source
 
 class ScrollUntilTest {
     private val screen = listOf(0, 0, 1000, 1000)
@@ -27,14 +28,6 @@ class ScrollUntilTest {
     private fun tree(items: List<ListItem>, nodes: List<ViewNode> = emptyList(), lists: List<LazyList> = emptyList()) =
         LiveTree(1000, 1000, nodes, lists, listOf(state(items)), labels(items))
 
-    private class Counting(private val tree: LiveTree) : ScrollUntil.Probe {
-        var semantics = 0
-        var looks = 0
-        override fun lists() = tree.states
-        override fun semantics() = tree.semantics.also { semantics++ }
-        override suspend fun look() = tree.also { looks++ }
-    }
-
     @Test fun `파일 라인 모양이면 소스 줄, 아니면 글자다`() {
         assertEquals(ScrollUntil.Target.Line(NodeTarget.Spec("Card.kt", 12, 87)), ScrollUntil.parse("ui/Card.kt:12#87"))
         assertEquals(ScrollUntil.Target.Text("87번"), ScrollUntil.parse("87번"))
@@ -42,53 +35,51 @@ class ScrollUntilTest {
         assertNull(ScrollUntil.parse(" "))
     }
 
-    @Test fun `게으른 목록의 글자 대상은 들어오면 가깝고 다 보이면 멈춘다`() = runTest {
+    @Test fun `게으른 목록의 글자 대상은 들어오면 가깝고 다 보이면 멈춘다`() {
         val watch = ScrollUntil.watch(ScrollUntil.Target.Text("6번"), tree(rows(0, 4, 0)), down)
-        assertEquals(Sight.NONE, watch.sight(ScrollUntil.Still(tree(rows(0, 4, 0)))))
-        assertEquals(Sight.NEAR, watch.sight(ScrollUntil.Still(tree(rows(0, 5, 100)))))
-        assertEquals(Sight.WHOLE, watch.sight(ScrollUntil.Still(tree(rows(1, 5, 200)))))
+        assertEquals(Sight.NONE, watch.sight(Observed(tree(rows(0, 4, 0)))))
+        assertEquals(Sight.NEAR, watch.sight(Observed(tree(rows(0, 5, 100)))))
+        assertEquals(Sight.WHOLE, watch.sight(Observed(tree(rows(1, 5, 200)))))
     }
 
-    @Test fun `다 보고 아니라고 판정한 아이템은 시맨틱을 다시 읽지 않는다`() = runTest {
+    @Test fun `다 보고 아니라고 판정한 아이템은 시맨틱을 다시 읽지 않는다`() {
         val watch = ScrollUntil.watch(ScrollUntil.Target.Text("없는 칸"), tree(rows(0, 4, 0)), down)
-        val first = Counting(tree(rows(0, 4, 0)))
-        watch.sight(first)
-        val again = Counting(tree(rows(0, 4, 0)))
-        assertEquals(Sight.NONE, watch.sight(again))
-        assertEquals(1, first.semantics)
-        assertEquals(0, again.semantics)
+        val seen = Observed(lists = listOf(state(rows(1, 5, 200))))
+        assertEquals(Source.SEMANTICS, watch.needs(seen))
+        watch.sight(Observed(tree(rows(1, 5, 200))))
+        assertNull(watch.needs(seen))
+        assertEquals(Sight.NONE, watch.sight(seen))
     }
 
-    @Test fun `목록 안 소스 줄 #N 은 목록 순번으로 목록 상태만 보고 찾는다`() = runTest {
+    @Test fun `목록 안 소스 줄 #N 은 목록 순번으로 목록 상태만 보고 찾는다`() {
         val before = rows(0, 4, 0)
         val nodes = before.map { ViewNode("Text", "Rows.kt", 9, 0, it.y, 1000, it.y + 200) }
         val lists = listOf(LazyList(0, 0, 1000, 1000, true, 100, before.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + 200) }))
         val watch = ScrollUntil.watch(ScrollUntil.Target.Line(NodeTarget.Spec("Rows.kt", 9, 8)), tree(before, nodes, lists), down)
-        val probe = Counting(tree(rows(4, 8, 900)))
-        assertEquals(Sight.WHOLE, watch.sight(probe))
-        assertEquals(0, probe.looks + probe.semantics)
+        val seen = Observed(lists = listOf(state(rows(4, 8, 900))))
+        assertEquals(Source.LISTS, watch.needs(Observed()))
+        assertNull(watch.needs(seen))
+        assertEquals(Sight.WHOLE, watch.sight(seen))
         val found = watch.found(tree(rows(4, 8, 900)))!!
         assertEquals(7, found.index)
         assertEquals("Rows.kt:9#8", found.at)
         assertEquals("8번", found.semantics?.text)
     }
 
-    @Test fun `줄의 목록이 굴리는 목록이 아니면 #N 을 굴리는 목록의 순번으로 읽지 않는다`() = runTest {
+    @Test fun `줄의 목록이 굴리는 목록이 아니면 #N 을 굴리는 목록의 순번으로 읽지 않는다`() {
         val before = rows(0, 4, 0)
         val inner = LazyList(0, 200, 1000, 400, false, 30, (0 until 4).map { LazyItem(it, it, it * 250, 200, it * 250 + 250, 400) })
         val nodes = (0 until 4).map { ViewNode("Chip", "Rows.kt", 20, it * 250, 200, it * 250 + 250, 400) }
         val watch = ScrollUntil.watch(ScrollUntil.Target.Line(NodeTarget.Spec("Rows.kt", 20, 3)), tree(before, nodes, listOf(inner)), down)
-        val probe = Counting(tree(before, nodes, listOf(inner)))
-        watch.sight(probe)
-        assertEquals(1, probe.looks)
+        assertEquals(Source.TREE, watch.needs(Observed()))
     }
 
-    @Test fun `목록 밖 글자(머리글)는 전체 트리로 본다`() = runTest {
+    @Test fun `목록 밖 글자(머리글)는 전체 트리로 본다`() {
         val header = SemanticNode(0, 0, 1000, 100, Semantics(text = "합계"))
         val t = tree(rows(0, 3, -200)).let { it.copy(semantics = it.semantics + header) }
-        assertEquals(Sight.NONE, ScrollUntil.watch(ScrollUntil.Target.Text("합계"), t, down).sight(ScrollUntil.Still(t)))
+        assertEquals(Sight.NONE, ScrollUntil.watch(ScrollUntil.Target.Text("합계"), t, down).sight(Observed(t)))
         val whole = ScrollUntil.whole(ScrollUntil.Target.Text("합계"), down)
-        assertEquals(Sight.WHOLE, whole.sight(ScrollUntil.Still(t)))
+        assertEquals(Sight.WHOLE, whole.sight(Observed(t)))
         assertEquals("합계", whole.found(t)?.semantics?.text)
     }
 
@@ -102,20 +93,29 @@ class ScrollUntilTest {
         assertEquals(14, backward.index)
     }
 
-    @Test fun `목록 상태가 없으면 시맨틱 노드의 잘리지 않은 크기로 다 보임을 잰다`() = runTest {
+    @Test fun `목록 상태가 없으면 시맨틱 노드의 잘리지 않은 크기로 다 보임을 잰다`() {
+        val away = LiveTree(1000, 1000, emptyList(), semantics = listOf(SemanticNode(0, 900, 1000, 1000, Semantics(text = "26번"))))
         val cut = SemanticNode(0, 900, 1000, 1000, Semantics(text = "27번"), fullWidth = 1000, fullHeight = 200)
         val t = LiveTree(1000, 1000, emptyList(), semantics = listOf(cut))
         val watch = ScrollUntil.watch(ScrollUntil.Target.Text("27번"), t, down)
-        assertEquals(Sight.NEAR, watch.sight(ScrollUntil.Still(t)))
+        assertEquals(Source.SEMANTICS, watch.needs(Observed()))
+        assertEquals(Sight.NONE, watch.sight(Observed(away)))
+        assertEquals(Sight.NEAR, watch.sight(Observed(t)))
         val whole = LiveTree(1000, 1000, emptyList(), semantics = listOf(SemanticNode(0, 700, 1000, 900, Semantics(text = "27번"))))
-        assertEquals(Sight.WHOLE, watch.sight(ScrollUntil.Still(whole)))
+        assertEquals(Sight.WHOLE, watch.sight(Observed(whole)))
     }
 
-    @Test fun `목록 밖 소스 줄은 화면 밖까지 센 읽는 순서이고, found 의 at 은 touch 의 화면 안 순서다`() = runTest {
+    @Test fun `목록 밖 소스 줄은 트리에서 화면 밖 · 일부 · 전부를 가린다`() {
+        fun at(top: Int) = LiveTree(1000, 1000, listOf(ViewNode("Text", "Col.kt", 5, 0, top, 1000, top + 200)))
+        val watch = ScrollUntil.watch(ScrollUntil.Target.Line(NodeTarget.Spec("Col.kt", 5, null)), at(1200), down)
+        assertEquals(listOf(Sight.NONE, Sight.NEAR, Sight.WHOLE), listOf(1200, 900, 800).map { watch.sight(Observed(at(it))) })
+    }
+
+    @Test fun `목록 밖 소스 줄은 화면 밖까지 센 읽는 순서이고, found 의 at 은 touch 의 화면 안 순서다`() {
         val col = (0 until 10).map { ViewNode("Text", "Col.kt", 5, 0, it * 200 - 600, 1000, it * 200 - 400, screen) }
         val t = LiveTree(1000, 1000, col)
         val watch = ScrollUntil.watch(ScrollUntil.Target.Line(NodeTarget.Spec("Col.kt", 5, 5)), t, down)
-        assertEquals(Sight.WHOLE, watch.sight(ScrollUntil.Still(t)))
+        assertEquals(Sight.WHOLE, watch.sight(Observed(t)))
         val found = watch.found(t)!!
         assertEquals(listOf(0, 200, 1000, 400), found.box)
         assertEquals("Col.kt:5#2", found.at)

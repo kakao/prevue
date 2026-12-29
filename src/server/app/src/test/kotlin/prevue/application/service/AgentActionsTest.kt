@@ -9,6 +9,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.Cover
 import prevue.application.domain.model.Coverer
+import prevue.application.domain.model.LazyItem
+import prevue.application.domain.model.LazyList
+import prevue.application.domain.model.ListItem
+import prevue.application.domain.model.ListState
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Semantics
@@ -211,6 +215,52 @@ class AgentActionsTest {
             assertEquals(0f to px, wheeled(), "until='$until'")
             assertEquals(until.isNotBlank(), scrolled.sought, "until='$until'")
         }
+    }
+
+    private data class Reads(val looks: Int, val lists: Int, val semantics: Int)
+
+    private fun readsBetweenWheels(scroll: () -> Unit): Reads = with(fx.renderer) {
+        val roll = onScroll
+        val at = ArrayList<Reads>()
+        onScroll = { dx, dy -> at += Reads(looks.get(), listReads.get(), semanticsReads.get()); roll(dx, dy) }
+        scroll()
+        Reads(at.last().looks - at.first().looks, at.last().lists - at.first().lists, at.last().semantics - at.first().semantics)
+    }
+
+    private fun rows(count: Int) {
+        var offset = 0
+        fun redraw() {
+            val items = (0 until count).map { ListItem(it, null, 0, it * 400 - offset, 1000, 400) }.filter { it.y + it.h > 0 && it.y < 2000 }
+            fx.renderer.liveTree = LiveTree(
+                1000, 2000, items.map { ViewNode("Row", "Card.kt", 20, 0, it.y, 1000, it.y + it.h) },
+                listOf(LazyList(0, 0, 1000, 2000, true, count, items.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + it.h) })),
+                listOf(ListState(1, true, count, 1000, 2000, 0, true, true, items, 0 to 0)),
+                items.map { SemanticNode(0, it.y, 1000, it.y + it.h, Semantics(text = "${it.index + 1}번")) },
+            )
+        }
+        fx.renderer.onScroll = { _, dy -> offset = (offset + dy.toInt()).coerceIn(0, count * 400 - 2000); redraw() }
+        redraw()
+    }
+
+    @Test fun `굴리는 동안 화면을 읽는 횟수는 대상이 요구하는 만큼이다`() {
+        val uc = opened()
+        fun reads(until: String?) = readsBetweenWheels { runBlocking { uc.live.scroll(2.0, horizontal = false, at = null, by = "test", until = until) } }
+        scrollable(listOf(node("Text", 5, 0)))
+        assertEquals(Reads(0, 16, 16), reads(null), "목록 없는 화면")
+        scrollable(listOf(node("Text", 5, 0)))
+        assertEquals(Reads(2, 20, 20), reads("Card.kt:99"), "목록 밖 소스 줄")
+        scrollable(listOf(node("Text", 5, 0)))
+        assertEquals(Reads(0, 20, 22), reads("없는 글자"), "목록 밖 글자")
+        rows(30)
+        assertEquals(Reads(0, 16, 16), reads(null), "목록")
+        rows(30)
+        assertEquals(Reads(0, 22, 16), reads("Card.kt:20#30"), "목록 안 소스 줄")
+        rows(30)
+        assertEquals(Reads(0, 22, 18), reads("없는 글자"), "목록 안 글자")
+        rows(30)
+        assertEquals(Reads(0, 11, 9), reads("8번"), "목록 안에서 찾은 글자")
+        rows(10)
+        assertEquals(Reads(0, 16, 10), reads(null), "도중에 끝에 닿은 목록")
     }
 
     @Test fun `음수는 위로, 가로는 가로로, 끝이면 moved 가 거짓이다`() {

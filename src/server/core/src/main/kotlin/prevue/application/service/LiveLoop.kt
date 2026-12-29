@@ -19,7 +19,6 @@ import prevue.application.domain.model.Frame
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.LiveFrame
 import prevue.application.domain.model.SettledShot
 import prevue.application.domain.rule.Pacing
@@ -45,6 +44,11 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     val shots: SharedFlow<SettledShot> = _shots
     private val _watching = MutableStateFlow(false)
     val watching: StateFlow<Boolean> = _watching
+
+    interface Rider {
+        suspend fun frame(session: LiveSession)
+        suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit): Boolean
+    }
 
     data class Report(val stats: Map<String, Any?>, val trace: List<Map<String, Any?>>)
 
@@ -122,10 +126,10 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         return seq to s.scroll(x, y, dx, dy)
     }
 
-    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Scrolling.Rider): Pair<Long, Boolean> {
+    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Rider): Pair<Long, Boolean> {
         val s = current()
         val seq = input("wheel")
-        val sample = { rider.frame(s) }
+        val sample = suspend { rider.frame(s) }
         for (i in 0 until pieces) {
             if (!s.scroll(x, y, dx / pieces, dy / pieces)) return seq to false
             // 외부: Compose의 휠 스크롤은 프레임 시계로 이어 가는 애니메이션이라 조각 사이에 프레임이 돌아야 움직인다
@@ -138,7 +142,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         return seq to ended
     }
 
-    private suspend fun catchUp(each: () -> Unit) {
+    private suspend fun catchUp(each: suspend () -> Unit) {
         var still = 0
         repeat(CATCH_UP_FRAMES) {
             if (still >= 2) return
