@@ -44,7 +44,8 @@ internal class RenderOutputs(
     var afterBuild = false
     var lastCompose: List<Map<String, Any?>> = emptyList()
     var lastAdapter: Any? = null
-    private var lastTree: List<ComposeNode> = emptyList()
+    var lastTree: List<ComposeNode> = emptyList()
+        private set
     private var readBroken: String? = null
 
     fun forgetTree() {

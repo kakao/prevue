@@ -118,6 +118,7 @@ sealed interface Miss {
     data class Choose(override val at: String, val candidates: List<Numbered>, val mixedLists: Boolean = false, val total: Int? = null) : Miss
     data class NoSuch(override val at: String, val nth: Int, val candidates: List<Numbered>, val total: Int? = null) : Miss
     data class OffScreen(override val at: String, val candidates: List<Numbered>) : Miss
+    data class Covered(override val at: String, val by: Coverer?) : Miss
     data class Missing(override val at: String) : Miss
     data class Broken(override val at: String) : Miss
 }

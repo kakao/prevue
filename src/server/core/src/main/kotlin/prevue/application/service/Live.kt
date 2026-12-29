@@ -11,7 +11,9 @@ import prevue.application.domain.model.Card
 import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.ComposableOrigin
+import prevue.application.domain.model.Cover
 import prevue.application.domain.model.LiveFrame
+import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.Pointed
 import prevue.application.domain.model.PreviewSpec
@@ -70,8 +72,23 @@ class Live @Inject internal constructor(
         if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
         when (val target = Aiming.aim(at, spec, look.tree)) {
             is Aiming.Target.Missed -> TouchResult.Missed(target.miss)
-            is Aiming.Target.Hit -> press(ed, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim)
+            is Aiming.Target.Hit -> pressUncovered(ed, at, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim, look.tree)
         }
+    }
+
+    private suspend fun pressUncovered(ed: WorkspaceEditor, at: String, press: Press, aim: Aim, tree: LiveTree): TouchResult {
+        val cover = if (Aiming.startsPress(press.type)) engine.cover(aim.node, press.x, press.y) else Cover.Clear
+        return when (cover) {
+            Cover.Clear -> press(ed, press, aim)
+            is Cover.By -> TouchResult.Missed(Miss.Covered(at, Aiming.coverer(cover.path, tree) { sources.candidates(it).isNotEmpty() }))
+            is Cover.Unknown -> press(ed, press, aim).warned("다른 요소에 덮였는지 확인하지 못하고 눌렀다 — 그림에서 확인한다: ${cover.why}")
+        }
+    }
+
+    private fun TouchResult.warned(why: String): TouchResult {
+        if (this !is TouchResult.Settled) return this
+        val out = result.shot.out
+        return copy(result = result.copy(shot = result.shot.copy(out = out.copy(warnings = out.warnings + why))))
     }
 
     private class Press(val type: String, val x: Int, val y: Int, val by: String, val settle: Boolean, val startNs: Long)

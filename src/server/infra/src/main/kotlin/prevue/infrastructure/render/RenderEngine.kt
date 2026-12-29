@@ -1,6 +1,8 @@
 package prevue.infrastructure.render
 
 import prevue.application.domain.model.LiveLook
+import prevue.application.domain.model.Cover
+import prevue.application.domain.model.ViewNode
 import prevue.application.lang.MonotonicClock
 import com.android.resources.ResourceFolderType
 import com.android.tools.configurations.Configuration
@@ -80,6 +82,7 @@ internal class RenderEngine(
 
     private val lazyListReader = LazyListReader()
     private val semanticsReader = SemanticsReader()
+    private val touchReceivers = TouchReceivers()
     private val ripples = RippleCalmer { System.err.println("[prevue] $it") }
     val calmedRipples: Int get() = ripples.calmed
     private val stretch = StretchCalmer(log = { System.err.println("[prevue] $it") })
@@ -278,9 +281,8 @@ internal class RenderEngine(
 
         private var held: List<Any> = emptyList()
         override fun lists(): List<ListState> = LazyListPlacement.unplaced(lazyListReader.rereadIn(l(), held))
-
         override fun semantics(): List<SemanticNode> = semanticsReader.readIn(l())
-
+        override fun cover(target: ViewNode, x: Int, y: Int): Cover = touchReceivers.cover(l(), outputs.lastTree, target, x, y)
         override fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean {
             val l = l()
             if (scrollBroken != null) return false

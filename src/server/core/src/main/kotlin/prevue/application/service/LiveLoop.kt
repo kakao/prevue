@@ -1,6 +1,8 @@
 package prevue.application.service
 
 import prevue.application.domain.model.LiveLook
+import prevue.application.domain.model.Cover
+import prevue.application.domain.model.ViewNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -101,6 +103,8 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     }
 
     private suspend fun render(semantics: Boolean): LiveLook = current().look(semantics).also { dirty = false }
+
+    fun cover(target: ViewNode, x: Int, y: Int): Cover = current().cover(target, x, y)
 
     suspend fun touch(type: String, x: Int, y: Int): Long {
         current().touch(type, x, y)
