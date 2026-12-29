@@ -312,7 +312,7 @@ def child_env(watch=None):
 
 
 def prevue(name, *, watch=None, check=True, **arguments):
-    done = subprocess.run(sdk_argv(name, arguments, tree=PLUGIN / "cli"), cwd=REPO, env=child_env(watch), capture_output=True, text=True)
+    done = subprocess.run(sdk_argv(name, arguments, tree=PLUGIN / "runtime"), cwd=REPO, env=child_env(watch), capture_output=True, text=True)
     try:
         answer = json.loads(done.stdout.strip().rpartition("\n")[2])
     except ValueError:

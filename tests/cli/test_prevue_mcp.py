@@ -109,7 +109,7 @@ class NextCallTest(unittest.TestCase):
         self.assertEqual(M.command("wait", {"files": [file]})[0], {"files": [file], "timeout": 50})
         self.assertEqual(M.command("show", {"target": file, "timeout": 7})[0]["timeout"], 7)
 
-    def test_show_takes_a_bare_function_name_like_the_cli(self):
+    def test_show_takes_a_bare_function_name(self):
         for target in ("OrdersScreenPreview", "OrdersScreenPreview#1", "a.OrdersScreenPreview"):
             with self.subTest(target):
                 self.assertEqual(M.command("show", {"target": target, "project": self.tmp})[0]["target"], target)
@@ -136,11 +136,14 @@ class NextCallTest(unittest.TestCase):
         self.assertEqual(M.command("focus", {"index": 0, "on": False, "project": self.tmp})[0], {"index": 0, "off": True, "project": self.tmp})
         self.assertEqual(M.command("focus", {"index": 0, "off": False, "project": self.tmp})[0], {"index": 0, "on": True, "project": self.tmp})
 
-    def test_typed_text_may_look_like_a_flag_but_not_like_a_global_one(self):
-        self.assertEqual(M.command("type", {"text": "--timeout", "project": self.tmp})[0]["text"], "--timeout")
-        for text in ("-h", "--help", "--port", "--lang", "--project"):
+    def test_former_options_are_literal_text(self):
+        for tool, key in (("type", "text"), ("scroll", "until")):
+            for text in ("--timeout", "-h", "--help", "--port", "--lang", "--project"):
+                with self.subTest(tool=tool, text=text):
+                    given, _ = M.command(tool, {key: text, "project": self.tmp})
+                    self.assertEqual(given[key], text)
             with self.assertRaises(M.Refusal):
-                M.command("type", {"text": text, "project": self.tmp})
+                M.command(tool, {key: 1, "project": self.tmp})
 
     def test_refuses_bad_arguments(self):
         file = os.path.join(self.tmp, "Screen.kt")
@@ -465,7 +468,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
 
     def test_launcher_starts_the_server_or_stops_without_python(self):
-        launcher = str(SRC / "clients/cli/bin/prevue-mcp")
+        launcher = str(SRC / "clients/mcp/bin/prevue-mcp")
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
         done = subprocess.run(["sh", launcher], input=request, stdout=subprocess.PIPE, universal_newlines=True, timeout=30)
         self.assertEqual(json.loads(done.stdout)["result"], {})

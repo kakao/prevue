@@ -209,13 +209,6 @@ class PrepareGolden(Golden, ClientCase):
         out, code = self.run_client("doctor", file=self.file)
         self.check("doctor-approve", out, code)
 
-    def test_agy_셸의_doctor_는_도구_허용_규칙을_싣는다(self):
-        self.agent_env = {"ANTIGRAVITY_AGENT": "1"}
-        out, code = self.run_client("doctor", file=self.file)
-        self.check("doctor-agy-shell", out, code)
-        self.assertEqual(out["mcpAllow"]["rule"], "mcp(prevue_prevue/*)")
-        self.assertNotIn("tell", out)
-
     def running(self, command):
         sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
         self.addCleanup(lambda: sleeper.poll() is None and os.killpg(sleeper.pid, signal.SIGKILL))

@@ -64,7 +64,7 @@ class WithoutTheCli(unittest.TestCase):
             home = os.path.realpath(folder)
             plugin = Path(home, "plugin")
             copy_client(plugin)
-            for entry in (plugin / "bin/prevue", plugin / "cli/clients/cli/main.py"):
+            for entry in (plugin / "bin/prevue", plugin / "runtime/clients/cli/main.py"):
                 self.assertFalse(entry.exists())
             (plugin / "toolchain").mkdir()
             repo = Path(home, "repo")
@@ -270,7 +270,7 @@ class PreparationCancel(unittest.TestCase):
 
     def workers(self):
         listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout
-        mine = os.path.join(self.home, "plugin", "cli", "launcher", "worker.py")
+        mine = os.path.join(self.home, "plugin", "runtime", "launcher", "worker.py")
         return [int(line.split()[0]) for line in listed.splitlines() if mine in line]
 
     def test_cancelling_a_start_stops_the_worker_and_the_worker_it_started(self):

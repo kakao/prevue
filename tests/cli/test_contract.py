@@ -143,13 +143,13 @@ class Recovery(unittest.TestCase):
         self.assertEqual(plan.restart_stale(raw, "/repo/Other.kt"), ["resources"])
         for stale, ask in [(["resources"], False), (plan.restart_stale(raw, file), True), (["compile"], True)]:
             result, _ = plan.doctor({"module": ":lib", "classpath": "/cp", "resourcesFrom": ":app", "resourcesClasspath": "/app"},
-                                    0, True, "", file, ":lib", False, "", {}, dstale=stale, mcp=True)
+                                    0, True, "", file, ":lib", False, "", {}, dstale=stale)
             self.assertEqual("ask" in result, ask)
             self.assertEqual(result["nextCall"], plan.call("warmup", file=file, resourcesFrom=":app"))
             prevue_mcp.command("warmup", result["nextCall"]["arguments"])
 
     def test_blocked_network_has_no_retry_instruction(self):
-        result, _ = plan.doctor({}, 0, False, "", "/A.kt", "", True, "blocked", {}, mcp=True)
+        result, _ = plan.doctor({}, 0, False, "", "/A.kt", "", True, "blocked", {})
         self.assertTrue(result["networkBlocked"])
         self.assertIn("tell", result)
         self.assertNotIn("nextCall", result)
@@ -158,7 +158,7 @@ class Recovery(unittest.TestCase):
 class Forwarding(unittest.TestCase):
     def test_a_plain_command_needs_only_its_declaration(self):
         spec = dict(COMMANDS["card"], name="ping", route={"method": "POST", "path": "/ping"}, runs="server", rules=[],
-                    args=[{"name": "noteText", "kind": "text", "flag": "--note-text", "required": True}])
+                    args=[{"name": "noteText", "kind": "text", "required": True}])
         client = mock.Mock(spec=Client)
         client.request.return_value = Reply("{}")
         with mock.patch.dict(COMMANDS, ping=spec):
@@ -222,7 +222,7 @@ class HandWritten(unittest.TestCase):
 
     def test_command_names_are_written_by_hand_only_where_listed(self):
         found = {}
-        for path in sorted([*SRC.glob("clients/cli/*.py"), *SRC.glob("clients/mcp/*.py"), *SRC.glob("clients/sdk/*.py"), *SRC.glob("launcher/*.py")]):
+        for path in sorted([*SRC.glob("clients/mcp/*.py"), *SRC.glob("clients/sdk/*.py"), *SRC.glob("launcher/*.py")]):
             names = self.written(path)
             if names:
                 found[str(path.relative_to(SRC))] = names
@@ -230,7 +230,8 @@ class HandWritten(unittest.TestCase):
                           if names - self.ALLOWED.get(file, set())}, {})
 
     def test_the_launcher_reads_no_command_arguments(self):
-        flags = {arg["flag"] for spec in COMMANDS.values() for arg in all_args(spec) if "flag" in arg}
+        flags = {"--" + re.sub("[A-Z]", lambda match: "-" + match[0].lower(), arg["name"])
+                 for spec in COMMANDS.values() for arg in all_args(spec)}
         sent_to_the_server = {flag for _, flag in lifecycle.SERVER_FLAGS} | {"--port", "--root", "--viewer"}
         for path in sorted(SRC.glob("launcher/*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -240,8 +241,8 @@ class HandWritten(unittest.TestCase):
                 self.assertLessEqual(found, allowed | {"--offline"})
 
     def test_the_server_flags_are_the_declared_ones(self):
-        declared = {arg["name"]: arg["flag"] for arg in COMMANDS["start"]["args"]}
-        self.assertEqual(dict(lifecycle.SERVER_FLAGS), {name: flag for name, flag in declared.items() if name != "noOpen"})
+        declared = {arg["name"] for arg in COMMANDS["start"]["args"]}
+        self.assertEqual(set(dict(lifecycle.SERVER_FLAGS)), declared - {"noOpen"})
         self.assertEqual(lifecycle.server_flags({"classpath": "/cp.json", "show": "/A.kt", "watch": ["/a", "/b"], "noWatch": True, "idle": "5m", "noOpen": True}),
                          ["--classpath", "/cp.json", "--show", "/A.kt", "--watch", "/a", "--watch", "/b", "--no-watch", "--idle", "5m"])
 

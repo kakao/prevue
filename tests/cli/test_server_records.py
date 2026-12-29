@@ -549,7 +549,7 @@ class Launch(unittest.TestCase):
         with open(self.java, "w") as f:
             f.write("#!/bin/sh\nexec '%s' -c '%s' \"$0\" \"$@\"\n" % (sys.executable, self.SLEEP))
         os.chmod(self.java, 0o755)
-        self.tree = os.path.join(plugin, "cli")
+        self.tree = os.path.join(plugin, "runtime")
         self.servers = os.path.join(self.home, "servers")
         os.makedirs(self.servers)
         self.env = prevue_env(self.home, PREVUE_JDK=os.path.dirname(os.path.dirname(self.java)),

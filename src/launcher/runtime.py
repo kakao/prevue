@@ -177,7 +177,7 @@ class Runtime:
         runs = [self.projects.parent / "setup-runs.jsonl"] + ([project / "warmup-runs.jsonl"] if key else [])
         last = [row for path in runs if (row := bg.last_run(str(path), file))]
         return plan.doctor(out, rc, alive, viewer, file, dmod, blocked, NETWORK_BLOCKED, os.environ, dmods,
-                           plan.restart_stale(raw, file), *self.runtime_missing(), bg.preparing(records), last, self.call.mcp)
+                           plan.restart_stale(raw, file), *self.runtime_missing(), bg.preparing(records), last)
 
 
 NETWORK_BLOCKED = ("The preview server is running but the MCP server cannot reach 127.0.0.1. "

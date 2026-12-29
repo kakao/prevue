@@ -388,15 +388,15 @@ def changed_lines(base):
 
 
 DEV_SCRIPTS = ("tools/dev_client.py", "tools/setup-offline.py", "tools/fixture-warmup.py", "tools/stop-worktree.py")
-SCRIPT_PATHS = DEV_SCRIPTS + ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
-BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/cli/*/**",)
+SCRIPT_PATHS = DEV_SCRIPTS + ("src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/runtime")
+BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/runtime/*/**",)
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
 VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
 
 
 def script_file(path):
-    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
+    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/clients/mcp)/bin/[^/]+|(?:plugin/runtime|src/(?:launcher|clients/(?:sdk|mcp)))/[^/]+\.py", path) is not None
 
 
 def script_source(path):
@@ -456,7 +456,7 @@ def new_script_comments(base):
         try:
             previous = git("show", f"{base}:{moved.get(path, path)}", check=False)
             if not previous and path.startswith("src/"):
-                old_dir = "bin" if "/bin/" in path else "cli"
+                old_dir = "bin" if "/bin/" in path else "runtime"
                 previous = git("show", f"{base}:plugin/{old_dir}/{os.path.basename(path)}", check=False)
             hits = comments.new_script_comments(path, text, lines, previous)
         except ValueError as error:

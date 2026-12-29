@@ -2,8 +2,8 @@ import os
 import re
 from typing import NamedTuple
 
-from clients.sdk.client import SHARED_NAMES, Client, Reply, error, respond, sandbox_reply
-from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS, Refusal, parse
+from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
+from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS
 from launcher import prevue_plan as plan
 from launcher.auth import AuthenticationFailed
 from launcher.call import Call
@@ -43,24 +43,6 @@ def answered(command, reply, lang):
             if isinstance(holder, dict) and isinstance(holder.get(key), dict):
                 addressed(holder[key], holder.get("repo"), lang)
     return Answer(text, data, reply.code, reply.log)
-
-
-def redirected(command, words, lang=""):
-    other = COMMANDS[command]["insteadOf"]
-    if not other:
-        return None
-    own = {arg.get("flag") for arg in COMMANDS[command]["args"]}
-    try:
-        given = parse(other["command"], [word for word in words if word not in own])
-    except Refusal:
-        return None
-    if not set(given) - SHARED_NAMES:
-        return None
-    return answered(command, respond({"ok": False, "error": other["reason"], "nextCall": plan.call(other["command"], **given)}, 2), lang)
-
-
-def refused(command, reason, lang=""):
-    return answered(command, error(str(reason)), lang)
 
 
 def show(client, given, started=None):

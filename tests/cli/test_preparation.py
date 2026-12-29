@@ -56,8 +56,8 @@ class PreparationProcess(unittest.TestCase):
         (self.root / "viewer/strings").mkdir()
         for dictionary in ("en.json", "ko.json"):
             shutil.copyfile(REPO / "src/clients/viewer/assets/strings" / dictionary, self.root / "viewer/strings" / dictionary)
-        self.script = self.root / "cli/launcher/prevue_prepare.py"
-        self.runner = self.root / "cli/run.py"
+        self.script = self.root / "runtime/launcher/prevue_prepare.py"
+        self.runner = self.root / "runtime/run.py"
         self.runner.write_text("""
 import json, sys
 from launcher import prevue_prepare
@@ -70,8 +70,8 @@ sys.exit(code)
         self.env = dict(os.environ, PREVUE_HOME=str(self.home), NO_OPEN="1")
         self.log = Path(self.tmp.name) / "calls.jsonl"
         self.env["PREPARATION_TEST_LOG"] = str(self.log)
-        cli = self.root / "cli/launcher/worker.py"
-        cli.write_text("#!" + sys.executable + "\n" + '''
+        worker = self.root / "runtime/launcher/worker.py"
+        worker.write_text("#!" + sys.executable + "\n" + '''
 import json, os, pathlib, sys, time
 request = json.loads(sys.argv[1])
 with open(os.environ['PREPARATION_TEST_LOG'], 'a') as out:
@@ -89,7 +89,7 @@ else:
     if not os.environ.get('PREPARATION_TEST_STATUS_ONLY'): result['ok']=True
     print(json.dumps(result))
 ''')
-        cli.chmod(0o755)
+        worker.chmod(0o755)
         self.addCleanup(self.stop_servers)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
@@ -205,7 +205,7 @@ else:
         process = self.launch({"module": ":ui"})
         state, url = self.wait_state()
         base = url.split("/preparation/")[0]
-        for path in ("/state.json", "/js/preparation/../../cli/prevue_prepare.py", "/preparation/wrong-request"):
+        for path in ("/state.json", "/js/preparation/../../runtime/launcher/prevue_prepare.py", "/preparation/wrong-request"):
             with self.assertRaises(HTTPError) as error:
                 urlopen(base + path, timeout=2)
             self.assertEqual(error.exception.code, 404)
