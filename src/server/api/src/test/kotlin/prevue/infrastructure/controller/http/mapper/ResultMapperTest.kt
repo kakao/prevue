@@ -68,7 +68,7 @@ class ResultMapperTest {
             val board = BoardSnapshot(view, shown.stale).assessedJson()
             image(board, true, shown.ok, fresh)
             val row = (board["cards"] as List<*>).single() as Map<*, *>
-            image(row, shown.ok, shown.ok, fresh)
+            image(row, fresh == true, shown.ok, fresh)
             assertEquals(true, cached.assessedJson()["cached"])
             assertEquals(true, card.assessedJson()["changed"])
         }
@@ -106,13 +106,13 @@ class ResultMapperTest {
         val status = Status(
             module = ModuleInfo("/repo", ":app", "debug", "app", null, null),
             preview = preview, shownBy = "", shownAt = "", board = view, interactive = false, reloadPending = false,
-            selection = null, tabs = emptyList(), renderModules = emptyList(), stale = stale, last = Settled(shot, emptyMap(), emptyMap()),
+            selection = null, tabs = emptyList(), renderModules = emptyList(), stale = stale, last = Settled(shot, emptyMap(), emptyMap()), lastPrevious = true,
             engine = EngineStats(false, 0, 0, 0, "", "", 0, 0, null, 0, 0), watch = null, lastRenderMs = 0,
         )
         val body = status.assessedJson()
         assertEquals(true, body["ok"])
         image(body["last"] as Map<*, *>, false, true, false)
-        val independent = status.copy(last = Settled(shot.copy(artifactRevision = 2), emptyMap(), emptyMap())).assessedJson()
+        val independent = status.copy(lastPrevious = false).assessedJson()
         image(independent["last"] as Map<*, *>, false, true, null)
         val empty = status.copy(last = null, board = null).assessedJson()
         assertEquals(true, empty["ok"])
@@ -121,7 +121,7 @@ class ResultMapperTest {
         assertEquals(BoardSnapshot(view, stale).assessedJson(), board)
         image(board, true, false, false)
         image(CardSnapshot(drawn, stale, previous = true, changed = null).assessedJson(), false, true, false)
-        assertEquals(false, ((board["cards"] as List<*>).first() as Map<*, *>)["fresh"])
+        image((board["cards"] as List<*>).first() as Map<*, *>, false, true, false)
         val failed = status.copy(last = ShowResult(shot.copy(out = shot.out.copy(ok = false)), stale)).assessedJson()
         assertEquals(true, failed["ok"])
         image(failed["last"] as Map<*, *>, false, false, null)

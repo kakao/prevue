@@ -19,6 +19,7 @@ import prevue.domain.model.Tab
 import prevue.domain.model.WorkspaceEvent
 import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.SessionResize
+import prevue.domain.model.RenderGoal
 import prevue.domain.model.RenderAnswer
 import prevue.domain.model.RenderAssessment
 import prevue.domain.model.StaleReason
@@ -41,6 +42,7 @@ class WorkspaceStatus @Inject internal constructor(
             preview = s.current, shownBy = s.shownBy, shownAt = s.shownAt,
             board = s.board?.view(), interactive = s.interactive, reloadPending = ws.reloadPending,
             selection = s.selection, tabs = s.tabViews(), renderModules = s.renderModules.toList(), stale = s.stale, last = s.lastResult,
+            lastPrevious = s.lastResultRound != null && s.lastResultRound != s.board?.round,
             engine = EngineStats(
                 compilerWarm = compiler.warm, bootstrapMs = engine.bootstrapMs,
                 loaderGen = engine.loaderGen, tasksOnLoader = engine.tasksOnLoader,
@@ -86,8 +88,11 @@ class WorkspaceStatus @Inject internal constructor(
         return owner.copy(sourceSet = file.sourceSet)
     }
 
-    data class BoardSnapshot(val board: BoardView, val stale: Map<String, StaleReason>) {
-        fun assessment(): RenderAssessment = RenderPolicy.board(board.cards, stale)
+    class BoardSnapshot(val board: BoardView, stale: Map<String, StaleReason>) {
+        val assessment: RenderAssessment = RenderPolicy.board(board.cards, stale)
+
+        fun cardOk(index: Int): Boolean =
+            RenderPolicy.achieved(RenderGoal.LATEST_IMAGE, actionSucceeded = true, state = assessment.cards.getValue(index))
     }
 
     companion object {

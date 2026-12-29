@@ -7,6 +7,7 @@ data class Board(
     val gen: Int = 0,
     val epoch: BoardEpoch = BoardEpoch(),
 ) {
+    val round: BoardRound get() = BoardRound(epoch, gen)
     val focusCard: Card get() = cards[focus]
 
     fun advance(): Board = copy(gen = gen + 1)
@@ -49,6 +50,8 @@ data class Board(
 }
 
 class BoardEpoch
+
+data class BoardRound(val epoch: BoardEpoch, val gen: Int)
 
 data class CardWrite(val id: Long, val gen: Int)
 

@@ -14,9 +14,10 @@ internal fun BoardView.toJson(): Map<String, Any?> = boardFields() + ("cards" to
 private fun BoardView.boardFields() = mapOf("file" to file.id.location, "focus" to focus, "gen" to gen)
 
 internal fun BoardSnapshot.assessedJson(): Map<String, Any?> {
-    val assessment = assessment()
-    return board.boardFields() + mapOf("ok" to true, "stale" to assessment.stale.staleJson()) + assessment.overall.imageFields() +
-        ("cards" to board.cards.map { it.toJson() + assessment.cards.getValue(it.index).imageFields() })
+    val rows = board.cards.map { card ->
+        card.toJson() + ("ok" to cardOk(card.index)) + assessment.cards.getValue(card.index).imageFields()
+    }
+    return board.boardFields() + mapOf("ok" to true, "stale" to assessment.stale.staleJson()) + assessment.overall.imageFields() + ("cards" to rows)
 }
 
 internal fun CardSnapshot.assessedJson(): Map<String, Any?> =

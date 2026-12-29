@@ -124,7 +124,7 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
         val result = if (ws.now.warm) drawn else drawn.copy(coldMs = drawn.startedAtMs?.let { drawn.shot.artifactRevision - it } ?: drawn.shot.totalMs)
         val stamp = ws.nowInstant().toString()
         ed.update {
-            it.copy(lastRenderMs = at, lastRenderNs = renderedNs, lastResult = result, lastShown = result,
+            it.withLastResult(result).copy(lastRenderMs = at, lastRenderNs = renderedNs, lastShown = result,
                 boardFill = null, work = null, shownBy = by, shownAt = stamp, warm = true)
         }
         return result
@@ -147,8 +147,9 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
         val stamp = ws.nowInstant().toString()
         val at = ws.nowMs()
         ed.update { state ->
-            state.copy(
-                lastResult = if (recordLast) failed else state.lastResult, lastShown = failed, boardFill = null, shownBy = failed.by, shownAt = stamp,
+            val next = if (recordLast) state.withLastResult(failed) else state
+            next.copy(
+                lastShown = failed, boardFill = null, shownBy = failed.by, shownAt = stamp,
                 lastCompileFailure = failed, lastCompileFailureAtMs = at, work = null,
             )
         }
@@ -169,7 +170,7 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
         val out = settled.pending.out
         if (out.preview.previewId != current.previewId || !engine.take(settled)) return
         val body = Settled(shot(settled.pending, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
-        ed.update { it.copy(lastResult = body) }
+        ed.update { it.withLastResult(body) }
         if (ws.now.interactive || !out.ok) return
         ed.updateBoard { board ->
             val index = board.cards.indexOfFirst { it.spec.previewId == current.previewId }

@@ -124,7 +124,7 @@ class CliEndpointTest {
             val card = runBlocking { uc.boards.drawCardSnapshot(index, false, "test") }
             assertFalse(card.renderAnswer().ok)
             assertEquals(RenderState(NO, UNKNOWN), card.renderAnswer().assessment.overall)
-            assertEquals(card.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment().cards[index])
+            assertEquals(card.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment.cards[index])
             val board = status()["board"] as Map<*, *>
             val row = (board["cards"] as List<*>)[index] as Map<*, *>
             assertEquals(false, row["ok"])
@@ -156,7 +156,7 @@ class CliEndpointTest {
         val cached = runBlocking { uc.boards.drawCardSnapshot(index, false, "test") }
         assertEquals(first.renderAnswer(), cached.renderAnswer())
         assertEquals(RenderState(YES, YES), first.renderAnswer().assessment.overall)
-        assertEquals(first.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment().cards[index])
+        assertEquals(first.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment.cards[index])
     }
 
     private fun status(): Map<*, *> = CompletableFuture.supplyAsync { request("GET", "/status", null).second as Map<*, *> }.get(3, TimeUnit.SECONDS)

@@ -84,15 +84,15 @@ class Boards @Inject internal constructor(
         drawCardSnapshot(index, force, by, await).result
 
     suspend fun drawCardSnapshot(index: Int, force: Boolean, by: String, await: Boolean = true): CardSnapshot {
-        val (board, pending, stale) = ws.exclusive { ed ->
+        val (round, pending, stale) = ws.exclusive { ed ->
             val board = boardWith(index)
             val pending = startCard(ed, board, index, force, by)
-            Triple(board, pending, ws.now.stale)
+            Triple(board.round, pending, ws.now.stale)
         }
         val result = if (await || pending.isCompleted) pending.await() else CardResult.Pending(index)
         val state = ws.now
-        val current = state.board?.takeIf { it.epoch == board.epoch }
-        val previous = current?.gen != board.gen
+        val current = state.board?.takeIf { it.epoch == round.epoch }
+        val previous = current?.gen != round.gen
         val changed = current?.cards?.getOrNull(index)?.takeIf { result is CardResult.Drawn && it.result === result }?.changed
         return CardSnapshot(result, if (current == null) stale else state.stale, previous, changed)
     }

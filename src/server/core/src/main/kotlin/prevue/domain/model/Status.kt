@@ -26,6 +26,7 @@ data class Status(
     val postures: Map<ScreenSize, Shot> = emptyMap(),
     val kmp: Boolean = false,
     val inPlace: Boolean = false,
+    val lastPrevious: Boolean = false,
 )
 
 data class WatchStats(val source: Map<String, Any?>, val build: Map<String, Any?>, val values: Map<String, Any?> = emptyMap())

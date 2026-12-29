@@ -78,7 +78,7 @@ class ExternalBuilds @Inject internal constructor(
         ed.markStale(StaleReasons.BUILD, failure)
         if (r.ok) ed.markStale(StaleReasons.EXPECT_ACTUAL, null)
         val out = r.copy(stale = ws.now.stale)
-        ed.update { it.copy(lastResult = out) }
+        ed.update { it.withLastResult(out) }
         ed.markHiddenTabsStale()
         boards.fill("gradle", out.startedAtMs)
         return ExternalResult.Redrawn(out)

@@ -343,7 +343,7 @@ class ResourcePatchesTest {
         assertFalse(answer.ok)
         assertEquals(RenderState(UNKNOWN, UNKNOWN), answer.assessment.overall)
         assertEquals(uc.workspace.now.stale, answer.assessment.stale)
-        val board = uc.status.boardSnapshot()!!.assessment()
+        val board = uc.status.boardSnapshot()!!.assessment
         assertEquals(RenderState(YES, UNKNOWN), board.overall)
         assertEquals(answer.assessment.stale, board.stale)
     }

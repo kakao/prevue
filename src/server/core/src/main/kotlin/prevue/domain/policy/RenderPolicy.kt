@@ -29,12 +29,7 @@ object RenderPolicy {
 
     fun last(status: Status): RenderAssessment {
         val result = status.last
-        val shot = (result as? ShotResult)?.shot
-        val card = if (shot?.out?.image == null) null else status.board?.cards?.firstOrNull {
-            it.previewId == shot.out.preview.previewId && it.artifactRevision == shot.artifactRevision && it.image == shot.out.image
-        }
-        val reasons = if (card == null) result?.stale.orEmpty() + status.stale else status.stale
-        return singleImage(shot?.ok.fact(), reasons, previous = card?.stale == true)
+        return singleImage((result as? ShotResult)?.ok.fact(), result?.stale.orEmpty() + status.stale, status.lastPrevious)
     }
 
     fun latest(assessment: RenderAssessment): RenderAnswer =
