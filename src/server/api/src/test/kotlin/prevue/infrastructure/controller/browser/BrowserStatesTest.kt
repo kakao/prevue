@@ -17,6 +17,11 @@ import prevue.domain.model.Verbatim
 import prevue.domain.model.CompileResult
 import prevue.domain.model.FailureKind
 import prevue.domain.model.RenderOutput
+import prevue.domain.model.Board
+import prevue.domain.model.CardResult
+import prevue.domain.model.CardWrite
+import prevue.domain.model.RenderFact
+import prevue.domain.policy.RenderPolicy
 import prevue.domain.model.BoardFill
 import prevue.domain.model.BoardView
 import prevue.domain.model.CardView
@@ -105,6 +110,68 @@ class BrowserStatesTest {
         assertEquals("Needs dependency injection\nHilt 필요\n둘째 줄", b.failure?.text)
         assertEquals(1, s.board!!.groups[1].failed)
         assertNull(c.failure?.text); assertFalse(c.stale)
+    }
+
+    @Test fun `첫 쓰기까지는 기다리고 쓰기에 실패하면 그림 없이도 준비를 끝내고 원인을 보낸다`() {
+        val opened = Board.open(File("A.kt").asSourceFile(), listOf(spec("A")), 0)
+        val write = CardWrite(1, opened.gen)
+        val writing = opened.begin(0, write)
+        for (pending in listOf(opened, writing)) {
+            val state = build(status(board = pending.view()))
+            assertTrue(state.busy)
+            assertEquals("0/1", state.boardNote?.text)
+            val card = state.board!!.groups.single().cards.single().toJson()
+            assertEquals(false, card["rendered"])
+            assertEquals(false, card["stale"])
+            assertTrue("ok" in card && card["ok"] == null)
+            assertNull(card["failure"])
+        }
+        val failed = writing.end(0, write, CardResult.WriteFailed(0, Verbatim("disk full")))
+        val assessment = RenderPolicy.board(failed.view().cards, emptyMap())
+        assertEquals(RenderFact.NO, assessment.cards.getValue(0).rendered)
+        val state = build(status(board = failed.view()))
+        assertFalse(state.busy)
+        val group = state.board!!.groups.single()
+        assertEquals(1, group.failed)
+        val card = group.cards.single()
+        assertEquals(true, card.toJson()["rendered"])
+        assertEquals(false, card.toJson()["ok"])
+        assertFalse(card.stale)
+        assertNull(card.imageUrl)
+        assertTrue(card.failure!!.text.contains("disk full"))
+        val next = build(status(board = failed.advance().view()))
+        assertTrue(next.busy)
+        assertEquals("0/1", next.boardNote?.text)
+        assertEquals(true, next.board!!.groups.single().cards.single().toJson()["stale"])
+    }
+
+    @Test fun `이번 실패는 세고 이전 그림은 새 쓰기가 끝나야 센다 — 저장 반영 여부는 준비와 별개다`() {
+        val preview = spec("A")
+        val image = out(preview, true).copy(image = RenderArtifact("/o/A.png", "A.png"))
+        fun drawn(revision: Long) = CardResult.Drawn(0, Shot(image, null, 10, "viewer", revision))
+        val next = Board.open(File("A.kt").asSourceFile(), listOf(preview, spec("B")), 1).record(0, 0, drawn(1)).advance()
+        val write = CardWrite(2, next.gen)
+        val writing = next.record(1, next.gen, CardResult.WriteFailed(1, Verbatim("disk full"))).begin(0, write)
+        val state = build(status(board = writing.view()))
+        assertTrue(state.busy)
+        assertEquals("1/2", state.boardNote?.text)
+        val previous = state.board!!.groups.first().cards.single()
+        assertTrue(previous.stale)
+        assertEquals(true, previous.toJson()["rendered"])
+        assertEquals(true, previous.toJson()["ok"])
+        assertEquals("/A.png?t=1", previous.imageUrl)
+
+        val done = writing.end(0, write, drawn(2)).view()
+        val stale = mapOf("resources" to StaleReason(emptyList(), "resources", "rebuild", "now").copy(missesSave = true))
+        val assessment = RenderPolicy.board(done.cards, stale)
+        assertEquals(RenderFact.YES, assessment.cards.getValue(0).rendered)
+        assertEquals(RenderFact.UNKNOWN, assessment.cards.getValue(0).fresh)
+        val ready = build(status(board = done, stale = stale))
+        assertFalse(ready.busy)
+        val updated = ready.board!!.groups.first().cards.single()
+        assertEquals(true, updated.renderSucceeded)
+        assertFalse(updated.stale)
+        assertEquals("/A.png?t=2", updated.imageUrl)
     }
 
     @Test fun `인터랙티브 — 보드의 포커스 장이 한 장 화면이 되고, 들어가는 중에는 스트림 주소를 내지 않는다`() {
