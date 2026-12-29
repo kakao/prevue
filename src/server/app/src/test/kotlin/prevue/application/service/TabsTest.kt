@@ -256,6 +256,7 @@ class TabsTest {
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
         fx.renderer.onShow = null
+        runBlocking { uc.boards.awaitFills() }
     }
 
     @Test fun `되살리는 도중에 끝난 쓰기도 잃지 않고 보드가 다 찬다`() {
