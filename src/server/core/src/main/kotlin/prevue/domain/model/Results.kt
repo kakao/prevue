@@ -1,6 +1,5 @@
 package prevue.domain.model
 
-
 data class Shot(
     val out: RenderOutput,
     val compile: CompileResult?,
@@ -20,8 +19,15 @@ sealed interface LastResult {
     val tree: RenderArtifact?
 }
 
+sealed interface ShotResult : LastResult {
+    val shot: Shot
+    override val ok get() = shot.ok
+    override val image get() = shot.out.image
+    override val tree get() = shot.out.tree
+}
+
 data class ShowResult(
-    val shot: Shot,
+    override val shot: Shot,
     override val stale: Map<String, StaleReason>,
     val atMs: Long? = null,
     val frames: Int? = null,
@@ -33,17 +39,13 @@ data class ShowResult(
     val startedAtMs: Long? = null,
     val coldMs: Long? = null,
     val lines: Int? = null,
-) : LastResult {
-    override val ok get() = shot.ok
-    override val image get() = shot.out.image
-    override val tree get() = shot.out.tree
-}
+) : ShotResult
 
-data class Settled(val shot: Shot, override val stale: Map<String, StaleReason>, val frameStats: Map<String, Any?>) : LastResult {
-    override val ok get() = shot.ok
-    override val image get() = shot.out.image
-    override val tree get() = shot.out.tree
-}
+data class Settled(
+    override val shot: Shot,
+    override val stale: Map<String, StaleReason>,
+    val frameStats: Map<String, Any?>,
+) : ShotResult
 
 sealed interface ReloadResult {
     val ok: Boolean
@@ -88,9 +90,17 @@ sealed interface ReloadResult {
 sealed interface CardResult {
     val index: Int
 
-    data class Drawn(override val index: Int, val shot: Shot, val cached: Boolean = false) : CardResult
+    sealed interface Completed : CardResult {
+        val ok: Boolean
+    }
 
-    data class WriteFailed(override val index: Int, val message: Phrase, val cached: Boolean = false) : CardResult
+    data class Drawn(override val index: Int, val shot: Shot, val cached: Boolean = false) : Completed {
+        override val ok get() = shot.ok
+    }
+
+    data class WriteFailed(override val index: Int, val message: Phrase, val cached: Boolean = false) : Completed {
+        override val ok = false
+    }
 
     data class Skipped(override val index: Int, val reason: SkipReason) : CardResult
 
@@ -164,6 +174,13 @@ sealed interface WaitResult {
         override val stale: Map<String, StaleReason>, val cards: List<CardView>, val interactiveCard: Int? = null,
         val asidesEnded: Boolean = false,
     ) : WaitResult {
+        internal constructor(
+            board: Board, waitedMs: Long, stale: Map<String, StaleReason>, interactive: Boolean, asidesEnded: Boolean,
+        ) : this(
+            board.file, board.gen, board.hasAllResults, waitedMs, stale, board.cardViews(),
+            interactiveCard = board.focus.takeIf { interactive }, asidesEnded = asidesEnded,
+        )
+
         override val ok get() = cards.all { it.ok == true }
     }
 

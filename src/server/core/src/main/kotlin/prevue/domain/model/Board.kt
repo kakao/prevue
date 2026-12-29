@@ -25,16 +25,20 @@ data class Board(
 
     fun begin(index: Int, write: CardWrite): Board = withCard(index) { it.begin(write) }
 
-    fun end(index: Int, write: CardWrite, result: CardResult?): Board = withCard(index) { it.end(write, result) }
+    fun end(index: Int, write: CardWrite, result: CardResult.Completed?): Board = withCard(index) { it.end(write, result) }
 
-    fun record(index: Int, boardGen: Int, result: CardResult): Board = withCard(index) { it.record(boardGen, result) }
+    fun record(index: Int, boardGen: Int, result: CardResult.Completed): Board = withCard(index) { it.record(boardGen, result) }
 
     fun forget(indices: Collection<Int>): Board =
         if (indices.isEmpty()) this else copy(cards = cards.mapIndexed { index, card -> if (index in indices) card.forget() else card })
 
-    fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { index -> lost.any { it === cards[index].result } })
+    fun forgetLost(lost: Collection<CardResult.Completed>): Board = forget(cards.indices.filter { index -> lost.any { it === cards[index].result } })
 
-    fun view(): BoardView = BoardView(file, focus, gen, cards.mapIndexed { i, card -> card.view(i, gen) }, cards.map { it.spec })
+    val hasAllResults: Boolean get() = cards.all { it.hasResultFor(gen) }
+
+    internal fun cardViews(): List<CardView> = cards.mapIndexed { index, card -> card.view(index, gen) }
+
+    fun view(): BoardView = BoardView(file, focus, gen, cardViews(), cards.map { it.spec })
 
     private fun withCard(index: Int, edit: (Card) -> Card): Board = copy(cards = cards.toMutableList().also { it[index] = edit(it[index]) })
 
@@ -51,21 +55,21 @@ data class CardWrite(val id: Long, val gen: Int)
 data class Card(
     val spec: PreviewSpec,
     val gen: Int = -1,
-    val result: CardResult? = null,
+    val result: CardResult.Completed? = null,
     val writing: CardWrite? = null,
     val changed: Boolean = true,
 ) {
-    fun fresh(boardGen: Int): Boolean = gen == boardGen && result != null
+    fun hasResultFor(boardGen: Int): Boolean = gen == boardGen && result != null
 
-    fun hasImage(boardGen: Int): Boolean = fresh(boardGen) && (result as? CardResult.Drawn)?.shot?.out?.ok == true
+    fun hasImage(boardGen: Int): Boolean = hasResultFor(boardGen) && result?.ok == true
 
     fun writing(boardGen: Int): CardWrite? = writing?.takeIf { it.gen == boardGen }
 
-    fun undrawn(boardGen: Int): Boolean = !fresh(boardGen) && writing(boardGen) == null
+    fun undrawn(boardGen: Int): Boolean = !hasResultFor(boardGen) && writing(boardGen) == null
 
     fun begin(write: CardWrite): Card = copy(writing = write)
 
-    fun end(write: CardWrite, result: CardResult?): Card = when {
+    fun end(write: CardWrite, result: CardResult.Completed?): Card = when {
         writing != write -> this
         result == null -> copy(writing = null)
         else -> record(write.gen, result)
@@ -73,9 +77,10 @@ data class Card(
 
     fun forget(): Card = Card(spec, writing = writing)
 
-    fun record(boardGen: Int, recorded: CardResult): Card = copy(result = recorded, gen = boardGen, writing = null, changed = differs(result, recorded))
+    fun record(boardGen: Int, recorded: CardResult.Completed): Card =
+        copy(result = recorded, gen = boardGen, writing = null, changed = differs(result, recorded))
 
-    private fun differs(before: CardResult?, after: CardResult): Boolean {
+    private fun differs(before: CardResult.Completed?, after: CardResult.Completed): Boolean {
         val old = (before as? CardResult.Drawn)?.shot?.out?.pixels
         val new = (after as? CardResult.Drawn)?.shot?.out?.pixels
         return old == null || new == null || old != new
@@ -90,7 +95,7 @@ data class Card(
             index = index, previewId = spec.previewId, fqn = spec.fqn, name = spec.functionName,
             params = spec.params, gen = gen, stale = gen != boardGen, rendered = latest != null,
             paramIndex = spec.paramIndex, paramCount = spec.paramCount, paramLabel = spec.paramLabel,
-            ok = out?.ok ?: failed?.let { false }, failure = out?.failure ?: failed?.let { FailureKind.EXCEPTION },
+            ok = latest?.ok, failure = out?.failure ?: failed?.let { FailureKind.EXCEPTION },
             message = out?.message ?: failed?.message,
             width = out?.width, height = out?.height, artifactRevision = shot?.artifactRevision,
             image = out?.image, tree = out?.tree, taskMs = out?.taskMs, renderMs = out?.renderMs, phases = out?.phases,

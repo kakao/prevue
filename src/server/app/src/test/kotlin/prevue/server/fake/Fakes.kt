@@ -120,7 +120,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
 }
 
 fun Workspace.awaitBoardFilled(timeoutMs: Long = 5_000) {
-    state.awaitState("보드가 다 차기", timeoutMs) { s -> (s.board ?: error("보드 없음")).let { b -> b.cards.all { it.fresh(b.gen) } } }
+    state.awaitState("보드가 다 차기", timeoutMs) { s -> (s.board ?: error("보드 없음")).hasAllResults }
 }
 
 fun Workspace.onEvent(l: (WorkspaceEvent) -> Unit): () -> Unit {

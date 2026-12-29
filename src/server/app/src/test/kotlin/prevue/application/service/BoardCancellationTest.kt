@@ -134,9 +134,9 @@ class BoardCancellationTest {
         val uc = opened()
 
         awaitUntil("채움 기록") { uc.workspace.now.boardFill != null }
-        awaitUntil("예외 뒤 남은 카드") { uc.workspace.now.board!!.let { it.cards[3].fresh(it.gen) } }
+        awaitUntil("예외 뒤 남은 카드") { uc.workspace.now.board!!.let { it.cards[3].hasResultFor(it.gen) } }
         val board = uc.workspace.now.board!!
-        assertFalse(board.cards[1].fresh(board.gen), "예외 난 카드가 그린 것으로 적혔다")
-        assertFalse(board.cards[2].fresh(board.gen), "Error 난 카드가 그린 것으로 적혔다")
+        assertFalse(board.cards[1].hasResultFor(board.gen), "예외 난 카드가 그린 것으로 적혔다")
+        assertFalse(board.cards[2].hasResultFor(board.gen), "Error 난 카드가 그린 것으로 적혔다")
     }
 }

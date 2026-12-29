@@ -49,7 +49,7 @@ src/server/app/src/test/kotlin/prevue/server/EntryPointsTest.kt  name/meaningles
 src/server/app/src/test/kotlin/prevue/server/PrevueServerTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/server/SkillBudgetTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/server/SourcesTest.kt  name/meaningless  1
-src/server/app/src/test/kotlin/prevue/server/fake/Fakes.kt  name/meaningless  7
+src/server/app/src/test/kotlin/prevue/server/fake/Fakes.kt  name/meaningless  6
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/browser/BrowserEndpointTest.kt  name/meaningless  14
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/cli/CliEndpointTest.kt  name/meaningless  2
 src/server/app/src/test/kotlin/prevue/server/HotSwapRunnerTest.kt  name/meaningless  1
@@ -85,7 +85,7 @@ src/server/core/src/main/kotlin/prevue/application/service/Engine.kt  name/meani
 src/server/core/src/main/kotlin/prevue/application/service/ExternalBuilds.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/service/GalleryCards.kt  name/meaningless  3
 src/server/core/src/main/kotlin/prevue/application/service/GalleryKeeper.kt  name/meaningless  6
-src/server/core/src/main/kotlin/prevue/application/service/HotReload.kt  name/meaningless  19
+src/server/core/src/main/kotlin/prevue/application/service/HotReload.kt  name/meaningless  17
 src/server/core/src/main/kotlin/prevue/application/service/Lines.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/service/LiteralPatches.kt  name/meaningless  9
 src/server/core/src/main/kotlin/prevue/application/service/LiveLoop.kt  name/meaningless  29
@@ -93,7 +93,7 @@ src/server/core/src/main/kotlin/prevue/application/service/PreviewCatalog.kt  na
 src/server/core/src/main/kotlin/prevue/application/service/QuietFill.kt  name/meaningless  7
 src/server/core/src/main/kotlin/prevue/application/service/ResourcePatches.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/service/StaleCallers.kt  name/meaningless  10
-src/server/core/src/main/kotlin/prevue/application/service/WorkspaceStatus.kt  name/meaningless  17
+src/server/core/src/main/kotlin/prevue/application/service/WorkspaceStatus.kt  name/meaningless  16
 src/server/core/src/test/kotlin/prevue/domain/model/DeviceInsetsTest.kt  name/meaningless  6
 src/server/core/src/test/kotlin/prevue/domain/model/DeviceSpecTest.kt  name/meaningless  11
 src/server/core/src/test/kotlin/prevue/domain/model/PosturesTest.kt  name/meaningless  6
