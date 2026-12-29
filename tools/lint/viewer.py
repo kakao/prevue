@@ -1,27 +1,27 @@
-"""뷰어 날값 린트(D-96 · D-97)의 입구 — node 의존을 판정하고 린트를 불러 위반을 돌려준다."""
+"""뷰어 린트의 입구 — node 의존을 판정하고 린트를 불러 위반을 돌려준다."""
 
 import json
 import os
 import shutil
 import subprocess
 import sys
+from collections import Counter
 
 SOURCES = "src/clients/viewer"
-# 린트는 사용자의 cwd 에서 불린다 — 의존은 이 파일이 든 저장소에서 찾는다
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-PACKAGES = ("typescript", "stylelint", "eslint", "typescript-eslint", "postcss", "postcss-html")
+PACKAGES = ("typescript", "stylelint", "eslint", "typescript-eslint", "postcss", "postcss-html",
+            "steiger", "@feature-sliced/filesystem", "@eslint-community/eslint-utils")
 RUNNER = SOURCES + "/lint/run.mjs"
+MIGRATION = SOURCES + "/lint/migration.json"
 COMMENTS = SOURCES + "/lint/comments.mjs"
 
 
 def _entry(package):
-    main = package.get("main")
-    if main:
-        return main
-    target = package.get("exports", {}).get(".")
+    exports = package.get("exports", {})
+    target = exports.get(".", exports) if isinstance(exports, dict) else exports
     while isinstance(target, dict):
         target = target.get("default") or target.get("import")
-    return target or "index.js"
+    return target or package.get("main") or "index.js"
 
 
 def node_deps_problem(root=REPO, which=shutil.which):
@@ -39,19 +39,30 @@ def node_deps_problem(root=REPO, which=shutil.which):
     return None
 
 
-def check(root=".", deps_problem=node_deps_problem, node="node"):
+def added_exceptions(previous, current):
+    return [name for name, uses in current.items()
+            if name not in previous or Counter(uses) - Counter(previous[name])]
+
+
+def check(root=".", deps_problem=node_deps_problem, node="node", previous=None):
     """[(경로, 줄, 규칙, 처방)]. 검사를 못 하면 RuntimeError."""
     problem = deps_problem()
     if problem:
         raise RuntimeError(problem)
     result = subprocess.run([node, os.path.join(REPO, RUNNER), os.path.abspath(root)], text=True, capture_output=True)
     if result.returncode:
-        raise RuntimeError("뷰어 날값 린트를 돌리지 못했다 — node 판이 src/clients/viewer/.node-version 과 다르거나 의존이 깨졌으면 "
+        raise RuntimeError("뷰어 린트를 돌리지 못했다 — node 판이 src/clients/viewer/.node-version 과 다르거나 의존이 깨졌으면 "
                            "npm ci --prefix src/clients/viewer 로 다시 받는다\n" + result.stderr.strip())
     try:
-        return [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+        found = [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+        baseline = os.path.join(root, MIGRATION)
+        if previous is not None and os.path.exists(baseline):
+            with open(baseline, encoding="utf-8") as f:
+                added = added_exceptions(json.loads(previous), json.load(f))
+            found.extend((MIGRATION, 1, "fsd/new-exception", name + " — 이전 예외는 줄일 수만 있다") for name in added)
+        return found
     except (ValueError, KeyError, TypeError) as error:
-        raise RuntimeError("뷰어 날값 린트의 출력을 읽지 못했다 — %s" % error)
+        raise RuntimeError("뷰어 린트의 출력을 읽지 못했다 — %s" % error)
 
 
 def stale_comments(root, files, node="node"):

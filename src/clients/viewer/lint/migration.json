@@ -1,0 +1,239 @@
+{
+  "src/ViewerRoot.tsx": [
+    "architecture/no-effect useLayoutEffect ViewerRoot 3c4b554b77d7",
+    "architecture/ui-network get createViewerRoot a6973b003aa0"
+  ],
+  "src/components/BuildNotice.tsx": [
+    "architecture/no-effect useLayoutEffect BuildNotice e9137c15ab69"
+  ],
+  "src/components/Dock.tsx": [
+    "architecture/no-effect useLayoutEffect DeviceMenu bc47e05fb94c",
+    "architecture/no-effect useLayoutEffect DeviceMenu 22ac6f5ebd8d",
+    "architecture/no-effect useLayoutEffect DevicePosture 725f463110c2",
+    "architecture/no-effect useLayoutEffect DevicePosture c8f9aec28ee4",
+    "architecture/no-effect useLayoutEffect SizeSliders dbc9345ab0e0"
+  ],
+  "src/components/FileIcon.tsx": [],
+  "src/components/FileRail.tsx": [
+    "architecture/ui-network post stepTab f8bed19ce38f",
+    "architecture/ui-network post jumpTab f8bed19ce38f",
+    "architecture/no-effect useLayoutEffect RailRow fcb9b5423c95",
+    "architecture/no-effect useLayoutEffect RailRow 5fbb5dc37b67",
+    "architecture/ui-network post close 79150bcaeb8e",
+    "architecture/ui-network post RailRow c5c2d95ee46b",
+    "architecture/no-effect useEffect FileRail 41ba68970d2a",
+    "architecture/no-effect useEffect FileRail 12c666328f5f",
+    "architecture/no-effect useEffect FileRail 3ed055821271",
+    "architecture/no-effect useEffect FileRail 70c2af7b6d42",
+    "architecture/no-effect useLayoutEffect FileRail 66f28adbdab8",
+    "architecture/no-effect useLayoutEffect FileRail 669ad2c9ab68",
+    "architecture/no-effect useLayoutEffect FileRail 287d39b5012c"
+  ],
+  "src/components/Gallery.tsx": [
+    "architecture/ui-network fetchGalleryCard queue 791eaf8b2c70",
+    "architecture/no-effect useEffect LiveCard 0009cdc654c9",
+    "architecture/ui-network post r ce6d847abfdc",
+    "architecture/no-effect useLayoutEffect Gallery e69109196574",
+    "architecture/no-effect useLayoutEffect Gallery 69839c9a030a",
+    "architecture/no-effect useLayoutEffect Gallery d128fcc2a422",
+    "architecture/no-effect useEffect Gallery 197c25a5f533",
+    "architecture/no-effect useEffect SheetHost a865923ce57d",
+    "architecture/no-effect useLayoutEffect GalleryEntry 9910ec3d9af0",
+    "architecture/no-effect useLayoutEffect GalleryEntry 8a7fb80ff4dd"
+  ],
+  "src/components/GalleryParts.tsx": [
+    "architecture/no-effect useLayoutEffect GalleryImage 3f988569acd1",
+    "architecture/no-effect useLayoutEffect useRemeasure e9653bf8bb38"
+  ],
+  "src/components/GallerySheet.tsx": [
+    "architecture/no-effect useLayoutEffect GallerySheet c4ab6cf56730",
+    "architecture/no-effect useLayoutEffect GallerySheet 9527b4cfe321",
+    "architecture/no-effect useLayoutEffect GallerySheet fe7e399653d3",
+    "architecture/no-effect useLayoutEffect GallerySheet f6f84123e3e4",
+    "architecture/no-effect useLayoutEffect GallerySheet 5dcb1e3ad5e5"
+  ],
+  "src/components/InsetOverlay.tsx": [
+    "architecture/no-effect useLayoutEffect InsetOverlay ba3752273612",
+    "architecture/no-effect useLayoutEffect InsetMarks ba3752273612"
+  ],
+  "src/components/NotificationCapsule.tsx": [
+    "architecture/no-effect useLayoutEffect NotificationCapsule 53d3728ff6e8"
+  ],
+  "src/components/PointOverlay.tsx": [
+    "architecture/no-effect useLayoutEffect Tree 33187b6a8924",
+    "architecture/no-effect useLayoutEffect PointCard ca2b68bac249",
+    "architecture/no-effect useEffect PointCard 2ab5106c7967",
+    "architecture/no-effect useLayoutEffect PointCardFloat 43654eb6dcff",
+    "architecture/no-effect useLayoutEffect PointCardFloat 17b28aa04c0c",
+    "architecture/no-effect useEffect PointCardFloat 81ae09185a65",
+    "architecture/no-effect useLayoutEffect ChoicePopover 65020ab50c33"
+  ],
+  "src/components/PreviewBoard.tsx": [
+    "architecture/no-effect useEffect Copy 0abbd3066cb7",
+    "architecture/no-effect useLayoutEffect PreviewCard 9b5cc4213784",
+    "architecture/no-effect useLayoutEffect PreviewCard 7ec8cb996924",
+    "architecture/no-effect useLayoutEffect PreviewBoard 190557119da2",
+    "architecture/no-effect useLayoutEffect PreviewBoard 18bff79897a3",
+    "architecture/no-effect useEffect PreviewBoard 42bd70d38bf4"
+  ],
+  "src/components/Primitives.tsx": [],
+  "src/components/ProjectHeader.tsx": [
+    "architecture/no-effect useLayoutEffect ProjectHeader ac2aafd8c341",
+    "architecture/no-effect useLayoutEffect ProjectHeader f11e6d72fb94",
+    "architecture/no-effect useLayoutEffect ProjectHeader 23683d3e8aee",
+    "architecture/no-effect useEffect ProjectHeader 9866cdd44d48",
+    "architecture/no-effect useEffect ProjectHeader a3b5eecab736",
+    "architecture/ui-network post popover 2b34a65a5a6a"
+  ],
+  "src/components/QuickOpen.tsx": [
+    "architecture/no-effect useLayoutEffect FileSearch df551f9d9543",
+    "architecture/no-effect useLayoutEffect FileSearch 2f4f09db32f9",
+    "architecture/no-effect useLayoutEffect FileSearch 683b9b637d03",
+    "architecture/ui-network fetchPreviewFiles next cf8d8c08ada4",
+    "architecture/no-effect useLayoutEffect QuickOpenButton b66ebbe71a9a",
+    "architecture/no-effect useLayoutEffect QuickOpen b58885f656eb",
+    "architecture/no-effect useLayoutEffect QuickOpen 0f8cc47f27c2",
+    "architecture/no-effect useLayoutEffect QuickOpen 38a744c8822e"
+  ],
+  "src/components/ShortcutHelp.tsx": [
+    "architecture/no-effect useLayoutEffect ShortcutHelp 060e3159c3ad",
+    "architecture/no-effect useLayoutEffect HelpButton d52bf3fe8948"
+  ],
+  "src/components/StaleBanner.tsx": [
+    "architecture/no-effect useLayoutEffect StaleBanner 03030725e0be"
+  ],
+  "src/components/StatusPill.tsx": [
+    "architecture/no-effect useLayoutEffect StatusPill cff2c84eb70c",
+    "architecture/no-effect useLayoutEffect StatusPill 2b5d8578233f"
+  ],
+  "src/components/Tooltip.tsx": [
+    "architecture/no-effect useEffect TooltipLayer 76bc6e4e0d87"
+  ],
+  "src/components/VacantTab.tsx": [
+    "architecture/no-effect useLayoutEffect VacantTab fb6947ba8c80"
+  ],
+  "src/components/Veil.tsx": [],
+  "src/components/Workspace.tsx": [
+    "architecture/no-effect useLayoutEffect WorkspaceLoading 4529172c196c",
+    "architecture/no-effect useLayoutEffect ZoomControls 3c68fba63dea",
+    "architecture/no-effect useLayoutEffect SystemUiControl 1dfcc398d14b",
+    "architecture/no-effect useLayoutEffect SystemUiControl eb7dd80f3182",
+    "architecture/no-effect useLayoutEffect WorkspaceHeader 6705d86b714e",
+    "architecture/no-effect useLayoutEffect WorkspaceHeader 0a82ff2c096f",
+    "architecture/no-effect useLayoutEffect WorkspaceHeader 159c9e80ecfa",
+    "architecture/no-effect useLayoutEffect WorkspaceHeader 4a1ece491a41",
+    "architecture/no-effect useLayoutEffect Workspace 1abbb8ec01df"
+  ],
+  "src/components/WorkspaceShell.tsx": [],
+  "src/components/board-scale.test.ts": [],
+  "src/components/board-scale.ts": [],
+  "src/components/fit.ts": [],
+  "src/components/primitives.css": [],
+  "src/contract-state.ts": [],
+  "src/gallery/cards.test.ts": [],
+  "src/gallery/cards.ts": [],
+  "src/gallery/layer.ts": [],
+  "src/gallery/morph.test.ts": [],
+  "src/gallery/morph.ts": [],
+  "src/gallery/queue.test.ts": [],
+  "src/gallery/queue.ts": [],
+  "src/host.tsx": [],
+  "src/main.tsx": [],
+  "src/match.test.ts": [],
+  "src/match.ts": [],
+  "src/messages.ts": [],
+  "src/module-name.test.ts": [],
+  "src/module-name.ts": [],
+  "src/preparation/PreparationProgress.tsx": [],
+  "src/preparation/PreparationScene.tsx": [],
+  "src/preparation/PreparationScreen.ts": [],
+  "src/preparation/bootstrap.ts": [],
+  "src/preparation/entry-scene.ts": [],
+  "src/preparation/entry-start.ts": [],
+  "src/preparation/form.test.ts": [],
+  "src/preparation/form.ts": [],
+  "src/preparation/landing-math.test.ts": [],
+  "src/preparation/landing-math.ts": [],
+  "src/preparation/landing.ts": [],
+  "src/preparation/scene.tsx": [],
+  "src/prerender.tsx": [],
+  "src/runtime/access.ts": [],
+  "src/runtime/api.ts": [],
+  "src/runtime/board.ts": [],
+  "src/runtime/capsule.test.ts": [],
+  "src/runtime/capsule.ts": [],
+  "src/runtime/devices.ts": [],
+  "src/runtime/input.ts": [],
+  "src/runtime/messages.ts": [],
+  "src/runtime/motion.ts": [],
+  "src/runtime/pictures.ts": [],
+  "src/runtime/resize-scene.ts": [],
+  "src/runtime/store.ts": [],
+  "src/runtime/strings.ts": [],
+  "src/scene/calc.test.ts": [],
+  "src/scene/calc.ts": [],
+  "src/scene/dock.ts": [],
+  "src/scene/draw.ts": [],
+  "src/scene/engine.ts": [],
+  "src/scene/state.ts": [],
+  "src/scene/still.test.ts": [],
+  "src/scene/still.ts": [],
+  "src/scene/types.ts": [],
+  "src/session-decision.test.ts": [],
+  "src/session-decision.ts": [],
+  "src/session.ts": [],
+  "src/shortcuts.ts": [],
+  "src/state.ts": [],
+  "src/tooltip-place.test.ts": [],
+  "src/tooltip-place.ts": [],
+  "src/tooltip-timing.test.ts": [],
+  "src/tooltip-timing.ts": [],
+  "src/workspace/card-place.test.ts": [],
+  "src/workspace/card-place.ts": [],
+  "src/workspace/card.test.ts": [],
+  "src/workspace/card.ts": [],
+  "src/workspace/focus.ts": [],
+  "src/workspace/input.ts": [],
+  "src/workspace/insets.ts": [],
+  "src/workspace/open.ts": [],
+  "src/workspace/pick-life.test.ts": [],
+  "src/workspace/pick-life.ts": [],
+  "src/workspace/point.ts": [],
+  "src/workspace/resize-request.test.ts": [],
+  "src/workspace/resize-request.ts": [],
+  "src/workspace/resize.ts": [],
+  "src/workspace/view.ts": [],
+  "src/workspace/wheel-queue.test.ts": [],
+  "src/workspace/wheel-queue.ts": [],
+  "src/workspace/zoom.test.ts": [],
+  "src/workspace/zoom.ts": [],
+  "stories/GallerySheet.stories.tsx": [
+    "architecture/no-effect useEffect Arriving c804ff74112a"
+  ],
+  "stories/PointCard.stories.tsx": [
+    "architecture/no-effect useEffect Height d1f5d715e24a",
+    "architecture/no-effect useEffect Board c761d524c7b0"
+  ],
+  "stories/PreviewCard.stories.tsx": [
+    "architecture/no-effect useEffect ForcedCard 256d6a109e81"
+  ],
+  "stories/ShortcutHelp.stories.tsx": [
+    "architecture/no-effect useEffect Open d81a96574db7"
+  ],
+  "stories/Tokens.stories.tsx": [
+    "architecture/no-effect useEffect useCssHmr 392746e651ac",
+    "architecture/no-effect useLayoutEffect Sheet 7de9883e568d"
+  ],
+  "stories/ViewerRoot.stories.tsx": [
+    "architecture/no-effect useLayoutEffect Viewer 6caf6c738486"
+  ],
+  "stories/preparation.tsx": [
+    "architecture/no-effect useEffect SceneStory 3787c6f67445"
+  ],
+  "stories/workspace.tsx": [
+    "architecture/no-effect useLayoutEffect useShot 61c696e9aa56",
+    "architecture/no-effect useLayoutEffect WorkspaceBody 8bfb2f293165",
+    "architecture/no-effect useLayoutEffect WithView 07bee4c9cfc6",
+    "architecture/no-effect useLayoutEffect useLiveScene 6d0dac9cdce2"
+  ]
+}

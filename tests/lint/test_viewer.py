@@ -62,10 +62,32 @@ class NodeDeps(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def test_위반은_경로_줄_규칙_처방으로_돌려준다(self):
-        root = tree({"src/clients/viewer/static/a.css": ".a {\n  padding: 12px;\n}\n", "src/clients/viewer/src/b.ts": "export const b = 1;\n"})
+        root = tree({"src/clients/viewer/static/a.css": ".a {\n  padding: 12px;\n}\n", "src/clients/viewer/src/app/b.ts": "export const b = 1;\n"})
         found = viewer.check(root)
         self.assertEqual([(p, n, r) for p, n, r, _ in found], [("src/clients/viewer/static/a.css", 2, "viewer/raw-space")])
         self.assertTrue(found[0][3].startswith("간격 날값 12px — --space-*"))
+
+    def test_뷰어_경계와_훅도_날값과_함께_돌려준다(self):
+        root = tree({
+            "src/clients/viewer/src/features/open/index.ts": "",
+            "src/clients/viewer/src/shared/lib/format.ts": "import '../../features/open';\ndocument.title",
+            "src/clients/viewer/src/shared/ui/Panel.tsx": "new EventSource('/events')",
+            "src/clients/viewer/static/a.css": ".a { padding: 10px }",
+            "src/clients/viewer/stories/a.ts": "import {useEffect as run} from 'react'; run(fn)",
+        })
+        self.assertEqual([(os.path.basename(p), n, r) for p, n, r, _ in viewer.check(root)], [
+            ("format.ts", 1, "fsd/forbidden-imports"),
+            ("format.ts", 2, "architecture/pure-logic"),
+            ("Panel.tsx", 1, "architecture/ui-network"),
+            ("a.css", 1, "viewer/raw-space"),
+            ("a.ts", 1, "architecture/no-effect"),
+        ])
+
+    def test_이전_예외는_줄일_수만_있다(self):
+        old = {"src/a.ts": ["hook", "call"], "src/b.ts": []}
+        self.assertEqual(viewer.added_exceptions(old, {"src/a.ts": ["call"]}), [])
+        additions = viewer.added_exceptions(old, {"src/a.ts": ["call", "call"], "src/new.ts": []})
+        self.assertEqual(additions, ["src/a.ts", "src/new.ts"])
 
     def test_린트가_돌지_못하면_검사를_못_한_것이다(self):
         with self.assertRaises(RuntimeError) as caught:

@@ -33,14 +33,14 @@ test('원본만 훑고 번들과 개발 출력은 뺀다', () => {
 test('심은 위반을 경로 · 줄 · 처방으로 낸다', () => {
   const root = tree({
     'src/clients/viewer/static/a.css': '.a {\n  padding: 12px;\n}\n',
-    'src/clients/viewer/src/b.tsx': 'export const B = () => <div style={{ color: "#fff" }} />;\n',
+    'src/clients/viewer/src/app/b.tsx': 'export const B = () => <div style={{ color: "#fff" }} />;\n',
     'src/clients/viewer/static/c.css': '.c { gap: var(--gap); }\n',
     'src/clients/viewer/static/d.css': ':root { --gap: 24px; }\n',
   });
   const { code, findings, stderr } = run(root);
   assert.equal(code, 0, stderr);
   assert.deepEqual(findings.map(f => [f.path, f.line, f.rule]), [
-    ['src/clients/viewer/src/b.tsx', 1, 'viewer/raw-color'],
+    ['src/clients/viewer/src/app/b.tsx', 1, 'viewer/raw-color'],
     ['src/clients/viewer/static/a.css', 2, 'viewer/raw-space'],
     ['src/clients/viewer/static/d.css', 1, 'viewer/raw-space'],
   ]);
@@ -49,7 +49,7 @@ test('심은 위반을 경로 · 줄 · 처방으로 낸다', () => {
 });
 
 test('지켜진 원본은 위반이 없다', () => {
-  const { code, findings } = run(tree({ 'src/clients/viewer/static/a.css': '.a { padding: var(--space-8); }\n', 'src/clients/viewer/src/b.ts': 'export const b = 1;\n' }));
+  const { code, findings } = run(tree({ 'src/clients/viewer/static/a.css': '.a { padding: var(--space-8); }\n', 'src/clients/viewer/src/app/b.ts': 'export const b = 1;\n' }));
   assert.equal(code, 0);
   assert.deepEqual(findings, []);
 });
@@ -57,7 +57,7 @@ test('지켜진 원본은 위반이 없다', () => {
 test('읽지 못하면 위반이 아니라 검사를 못 한 것이다', () => {
   for (const files of [
     { 'src/clients/viewer/static/a.css': '.a { padding: 12px' },
-    { 'src/clients/viewer/src/b.ts': 'const = ;' },
+    { 'src/clients/viewer/src/app/b.ts': 'const = ;' },
     { 'src/clients/viewer/README.md': '' },
   ]) {
     const { code, stderr } = run(tree(files));
@@ -76,7 +76,7 @@ test('심링크 경로로 불러도 돈다', () => {
 });
 
 test('주석으로 끈 규칙도 위반이다', () => {
-  const { code, findings } = run(tree({ 'src/clients/viewer/src/a.ts': '/* eslint viewer/raw-color: "off" */\nel.style.color = "red";\n' }));
+  const { code, findings } = run(tree({ 'src/clients/viewer/src/app/a.ts': '/* eslint viewer/raw-color: "off" */\nel.style.color = "red";\n' }));
   assert.equal(code, 0);
   assert.deepEqual(findings.map(f => [f.line, f.rule]), [[1, 'viewer/inline-config']]);
 });
