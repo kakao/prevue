@@ -91,7 +91,8 @@ class Fake:
     def stale_resources(self):
         strings = str(self.repo / "app/src/main/res/values/strings.xml")
         remedy = "Reload resources with warmup"
-        return self.board(1 if self.command in ("wait", "show") else 0, stale={"resources": {"files": [strings], "what": "리소스가 바뀌었어요. 렌더러에 든 리소스 APK는 부트스트랩 때의 것이에요",
+        judged = {"code": 1, "outcome": "BoardDone"} if self.command in ("wait", "show") else {}
+        return self.board(**judged, stale={"resources": {"files": [strings], "what": "리소스가 바뀌었어요. 렌더러에 든 리소스 APK는 부트스트랩 때의 것이에요",
                                                "message": "strings.xml: @string/welcome이(가) 빠졌어요", "remedy": remedy}})
 
     def previews(self):
