@@ -3,9 +3,24 @@ import os
 import signal
 import subprocess
 import threading
+import time
 
 
-EXIT_SIGNALS = (signal.SIGTERM, signal.SIGKILL)
+def terminate_server(pid, *, force):
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.kill(pid, sig)
+        except ProcessLookupError:
+            return True
+        except OSError:
+            return False
+        if not force:
+            return True
+        for _ in range(20):
+            if signal0(pid) == "esrch":
+                return True
+            time.sleep(0.25)
+    return False
 
 
 def service_options(env=None):

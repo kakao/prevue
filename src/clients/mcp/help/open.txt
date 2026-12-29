@@ -1,0 +1,5 @@
+Reopen a closed or unauthenticated viewer tab with open, for example {"project":"/repo","lang":"en"}.
+The viewer address alone cannot authenticate. Never request, pass or share a token.
+If the preview server has stopped, call show with the file's absolute path as target first.
+If authenticationFailed is true, stop and report the local server error. Do not restart it.
+If opened is false, report that the browser could not open and stop. Do not retry with the viewer address.

@@ -5,9 +5,9 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 
-from launcher import auth, prevue_plan as plan, server_records
-from launcher.host import GRADLE_WRAPPER
+from launcher import auth, host, prevue_plan as plan, server_records
 
 PORT_SPAN = 100
 
@@ -64,7 +64,7 @@ def repo_root(path):
     if not folder.is_dir():
         folder = folder.parent
     for parent in (folder, *folder.parents):
-        if os.access(parent / GRADLE_WRAPPER, os.X_OK):
+        if os.access(parent / host.GRADLE_WRAPPER, os.X_OK):
             return str(parent)
     return None
 
@@ -111,6 +111,12 @@ def target_of(paths):
 
 def start_paths(arguments):
     return [arguments[name] for name in ("classpath", "resourcesFrom", "show") if arguments.get(name)]
+
+
+class PreviousServer(NamedTuple):
+    port: str
+    key: str
+    root: str
 
 
 class Seats:
@@ -168,12 +174,31 @@ class Seats:
         return rows
 
     def alive(self, ports=None, clean=False):
-        return server_records.scan(str(self.directory), ports=ports, boot=server_records.boot_time(), clean=clean)
+        return server_records.scan(str(self.directory), ports=ports, boot=host.boot_time(), clean=clean)
 
     def unreachable(self, ports=None):
-        return [port for port, _ in self.alive(ports) if not self.status(port)]
+        previous = {seat.port for seat in self.unauthenticated()}
+        return [port for port, _ in self.alive(ports) if not self.status(port)
+                and not (port in previous and self.request(port, "/status", 2)[1] == "401")]
+
+    def unauthenticated(self):
+        found = []
+        for port, state in self.alive():
+            if state != "server" or auth.claimed(self.directory, port):
+                continue
+            pid = read(self.directory / f"server-{port}.pid").strip()
+            command = host.command_of(int(pid)) if pid.isdecimal() else None
+            if not command or host.processes.signal0(int(pid)) != "ok" or not server_records.ours(command, int(port)):
+                continue
+            project = re.search(r" --classpath .*?/\.prevue/projects/([^/]+)/", command)
+            root = re.search(r" --root (.+?)(?= --[a-z]|\s*$)", command)
+            if project and root:
+                found.append(PreviousServer(port, project[1], root[1]))
+        return found
 
     def refused(self, port, key, recent):
+        if port in {seat.port for seat in self.unauthenticated()}:
+            return False
         folder = auth.selected(self.directory, port)
         try:
             owner = json.loads(read(folder / "target")) if folder else None

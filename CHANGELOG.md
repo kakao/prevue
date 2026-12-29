@@ -8,6 +8,25 @@ Only changes users can see go here.
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-29
+
+Prevue now works only through its MCP tools, and the preview server only answers its own viewer and tools. `render` with `at` reaches more of your timers and `selection` says where a composable comes from, with a few viewer fixes on top.
+
+### MCP only, and a locked-down server
+
+- **The `prevue` command is gone; Prevue now works only through its MCP tools** — restart your agent after updating, and if a server from 0.26 or earlier is running, stop it before you update.
+- **The preview server only answers its own viewer and MCP tools** — other web pages can no longer stop it or run files through it, and the viewer now opens only through your agent, not from its address, an iframe or a forwarded port.
+- **Files outside your project no longer open as previews** — previews run the code in the file, so to open a folder you trust, have your agent restart the server with `watch` set to it.
+
+### Inspecting previews
+
+- **`render` with `at` also advances `delay()` and `withTimeout`**, but not work on `Dispatchers.IO` or `Default`.
+- **`selection` says where a composable is defined** — Compose, your project (with its module when known) or a library.
+
+### Fixes
+
+- Also: a card opened with ⌥+click on a moving preview stays open, a press right after switching devices reaches the app, a closed iPhone Duo has its real corners, and the viewer no longer stays blank when the board finishes as the server starts.
+
 ## [0.27.0] — 2026-12-18
 
 The plugin now ships the built server, so updating no longer compiles Prevue on your Mac, and the preview process is called the server everywhere — run `prevue stop --all` before updating. New resources show up on save without a restart, and edits and resizing redraw faster. Agents open a preview by its short name in fewer calls, and the CLI rejects bad input and no longer answers with an old result as if it were current.

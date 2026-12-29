@@ -15,10 +15,7 @@ import zlib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 def install_fake(plugin):
-    executable = os.path.join(plugin, "bin", "prevue")
-    if os.path.isfile(executable):
-        os.unlink(executable)
-    sdk = os.path.join(plugin, "cli", "clients", "sdk")
+    sdk = os.path.join(plugin, "runtime", "clients", "sdk")
     os.replace(os.path.join(sdk, "commands.py"), os.path.join(sdk, "real_commands.py"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(sdk, "commands.py"))
 
@@ -28,7 +25,7 @@ def bake_eval_client(source, output, manifest):
     install_fake(output)
     if os.path.realpath(source) == os.path.realpath(ROOT):
         return
-    for folder in (os.path.join(output, "skills"), os.path.join(output, "cli", "help")):
+    for folder in (os.path.join(output, "skills"), os.path.join(output, "runtime", "help")):
         shutil.rmtree(folder)
     product = os.path.join(source, "plugin") if os.path.isdir(os.path.join(source, "plugin")) else source
     with tempfile.TemporaryDirectory() as scratch:
@@ -40,8 +37,9 @@ def bake_eval_client(source, output, manifest):
         for folder in skills if isinstance(skills, list) else [skills]:
             folder = os.path.normpath(folder)
             shutil.copytree(os.path.join(product, folder), os.path.join(output, folder))
-        helps = os.path.join(product, "cli", "help")
-        shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(output, "cli", "help"))
+        helps = next(os.path.join(product, folder, "help") for folder in ("runtime", "cli", "bin")
+                     if os.path.isdir(os.path.join(product, folder, "help")))
+        shutil.copytree(helps, os.path.join(output, "runtime", "help"))
 
 
 CASES = os.path.join(ROOT, "tests", "evals", "cases")

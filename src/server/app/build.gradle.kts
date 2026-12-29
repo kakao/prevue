@@ -239,7 +239,7 @@ val toolchainCoordinates = tasks.register("toolchainCoordinates") {
 }
 
 val prevueEnv = tasks.register("prevueEnv") {
-    description = "bin/prevue가 읽을 경로들을 써 둔다"
+    description = "실행기가 읽을 경로들을 써 둔다"
     val envFile = layout.buildDirectory.file("prevue-env")
     inputs.files(externalArtifacts.artifactFiles)
     outputs.file(envFile)
@@ -254,7 +254,7 @@ val prevueEnv = tasks.register("prevueEnv") {
         envFile.get().asFile.writeText(
             buildString {
                 appendLine("# 릴리즈와 setup 이 굽는다. 직접 고치지 않는다.")
-                appendLine("# ${d}DIST 는 구운 플러그인 폴더, ${d}HOME 은 공유 툴체인 자리다 — bin/prevue 가 읽을 때 풀린다.")
+                appendLine("# ${d}DIST 는 구운 플러그인 폴더, ${d}HOME 은 공유 툴체인 자리다.")
                 appendLine("PREVUE_CP=\"${cp.joinToString(":")}\"")
                 appendLine("PREVUE_BRIDGE=\"${d}DIST/server/prevue-bridge.jar\"")
                 appendLine("PREVUE_LAYOUTLIB=\"${d}HOME/$layoutlibRel\"")
@@ -297,6 +297,6 @@ val syncToolchain = tasks.register<GradleBuild>("syncToolchain") {
 
 tasks.register("installPrevue") {
     group = "build"
-    description = "서버와 툴체인을 구워 bin/prevue가 쓸 수 있는 상태로 만든다"
+    description = "서버와 툴체인을 구워 실행기가 쓸 수 있는 상태로 만든다"
     dependsOn(bakeServer, syncToolchain)
 }

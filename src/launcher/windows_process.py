@@ -35,7 +35,6 @@ set_job_limits = bind("SetInformationJobObject", w.BOOL, w.HANDLE, c.c_int, c.c_
 terminate_job = bind("TerminateJobObject", w.BOOL, w.HANDLE, w.UINT)
 get_times = bind("GetProcessTimes", w.BOOL, w.HANDLE, *([c.POINTER(w.FILETIME)] * 4))
 
-EXIT_SIGNALS = ()
 SYNCHRONIZE = 0x00100000
 ERROR_INVALID_PARAMETER = 87
 OPEN_FOR_JOB = 0x0101

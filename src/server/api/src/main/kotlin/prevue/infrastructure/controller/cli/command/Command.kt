@@ -7,19 +7,15 @@ internal data class Limits(
     val max: Number? = null,
     val choices: List<String> = emptyList(),
     val default: Number? = null,
-    val unit: String? = null,
 )
 
-internal class Arg<T>(val name: String, val kind: Kind, val hint: String, val use: Use, val limits: Limits, private val read: (Any?) -> T?) {
+internal class Arg<T>(val name: String, val kind: Kind, val use: Use, val limits: Limits, private val read: (Any?) -> T?) {
     data class Use(
         val note: String = "",
         val required: Boolean = false,
-        val positional: Boolean = false,
         val opposite: String? = null,
         val everyRepository: Boolean = false,
     )
-
-    val flag: String = "--" + name.removeSuffix(if (kind == Kind.PAIRS) "s" else "").replace(Regex("[A-Z]")) { "-" + it.value.lowercase() }
 
     fun from(body: Map<String, Any?>): T? = read(body[name])
 }
@@ -44,10 +40,6 @@ internal data class Tool(
     val outcome: Boolean = false,
 )
 
-internal data class Item(val args: List<Arg<*>>, val optional: Boolean)
-
-internal class Form(val summary: String, vararg val items: Item)
-
 internal sealed interface Rule {
     val groups: List<List<Arg<*>>>
 
@@ -62,42 +54,33 @@ internal sealed interface Rule {
 internal abstract class Command(val name: String, val runs: Runs, val section: Section, val tool: Tool) {
     private val declared = mutableListOf<Arg<*>>()
     val args: List<Arg<*>> get() = declared
-    abstract val forms: List<Form>
+    abstract val summary: String
     open val rules: List<Rule> = emptyList()
-    open val insteadOf: Redirect? = null
-
-    data class Redirect(val command: Command, val reason: String)
 
     private fun <T> declare(arg: Arg<T>): Arg<T> = arg.also { declared += it }
 
-    protected fun text(name: String, kind: Kind, hint: String, use: Arg.Use = Arg.Use()): Arg<String> =
-        declare(Arg(name, kind, hint, use, Limits()) { it?.toString() })
+    protected fun text(name: String, kind: Kind, use: Arg.Use = Arg.Use()): Arg<String> =
+        declare(Arg(name, kind, use, Limits()) { it?.toString() })
 
     protected fun choice(name: String, choices: List<String>, use: Arg.Use = Arg.Use()): Arg<String> =
-        declare(Arg(name, Kind.CHOICE, choices.joinToString("|"), use, Limits(choices = choices)) { it?.toString() })
+        declare(Arg(name, Kind.CHOICE, use, Limits(choices = choices)) { it?.toString() })
 
     protected fun switch(name: String, use: Arg.Use = Arg.Use()): Arg<Boolean> =
-        declare(Arg(name, Kind.SWITCH, "", use, Limits()) { it as? Boolean })
+        declare(Arg(name, Kind.SWITCH, use, Limits()) { it as? Boolean })
 
-    protected fun count(name: String, hint: String, limits: Limits, use: Arg.Use = Arg.Use()): Arg<Number> =
-        declare(Arg(name, Kind.COUNT, hint, use, limits) { it as? Number })
+    protected fun count(name: String, limits: Limits, use: Arg.Use = Arg.Use()): Arg<Number> =
+        declare(Arg(name, Kind.COUNT, use, limits) { it as? Number })
 
-    protected fun number(name: String, hint: String, limits: Limits = Limits(), use: Arg.Use = Arg.Use()): Arg<Number> =
-        declare(Arg(name, Kind.NUMBER, hint, use, limits) { it as? Number })
+    protected fun number(name: String, limits: Limits = Limits(), use: Arg.Use = Arg.Use()): Arg<Number> =
+        declare(Arg(name, Kind.NUMBER, use, limits) { it as? Number })
 
-    val shared: List<Arg<*>> get() = Shared.args.filter { tool.takesProject || it != Shared.project }
+    protected fun files(name: String, use: Arg.Use = Arg.Use()): Arg<List<String>> =
+        declare(Arg(name, Kind.FILES, use, Limits()) { given -> (given as? List<*>)?.map { it.toString() } })
 
-    protected fun files(name: String, hint: String, use: Arg.Use): Arg<List<String>> =
-        declare(Arg(name, Kind.FILES, hint, use, Limits()) { given -> (given as? List<*>)?.map { it.toString() } })
-
-    protected fun pairs(name: String, hint: String, use: Arg.Use): Arg<Map<String, String>> =
-        declare(Arg(name, Kind.PAIRS, hint, use, Limits()) { given ->
+    protected fun pairs(name: String, use: Arg.Use): Arg<Map<String, String>> =
+        declare(Arg(name, Kind.PAIRS, use, Limits()) { given ->
             (given as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }
         })
 }
-
-internal fun need(vararg args: Arg<*>) = Item(args.toList(), optional = false)
-
-internal fun maybe(vararg args: Arg<*>) = Item(args.toList(), optional = true)
 
 internal fun <T> Map<String, Any?>.given(arg: Arg<T>): T? = arg.from(this)

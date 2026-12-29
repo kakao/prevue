@@ -34,7 +34,7 @@ Your agent can edit a Compose screen, but it can't see it. So after every edit y
 Prevue redraws the Preview about a second after each save and shows it to your agent. The agent edits and checks on its own, and you only look at the finished screen.
 
 <p align="center">
-  <img src="assets/agent-loop.png" width="720"
+  <img src="assets/agent-loop.png" width="1000"
        alt="The UI fix loop, before and after Prevue">
 </p>
 
@@ -164,18 +164,25 @@ Kotlin Multiplatform and Compose Multiplatform projects work the same way: name 
 There's nothing to configure. The first time you run it, the agent does the setup it needs, checking with you as it goes. When it's done, your browser opens with every `@Preview` in that file.
 Prevue doesn't change your project's build files, plugins, or tasks, and it doesn't add files to your project. Gradle runs only once per module; after that, even edits to shared modules redraw right away.
 
-### MCP support
+### How your agent runs it
 
-The plugin brings Prevue's tools (an MCP server) along, and the agent calls Prevue through them first; without them it falls back to the `prevue` command. A compile failure comes back as a normal answer, so the agent fixes the code and calls again instead of stopping.
+The plugin brings Prevue's tools (an MCP server) along, and your agent runs Prevue only through them. There is no command to type. `show` attaches the first two renders and `wait` the card that changed, and a compile failure comes back as a normal answer, so the agent fixes the code and calls again instead of stopping.
 
-| | `prevue` command | MCP tools |
+**Check the connection** if your agent says it can't find Prevue.
+
+| | See whether it's connected | If it isn't |
 |---|---|---|
-| Seeing the result | The agent opens the PNG files | `show` attaches the first two renders and `wait` the card that changed, 480 px wide |
-| Codex setup | Global sandbox settings, then a restart | Nothing to add — **Always allow** once for `setup` · `warmup` |
-| Long edit loop, Claude Code | 14 turns · 447k input tokens | 11 turns · 317k (−29%) |
-| Long edit loop, Codex | 20 turns · 660k input tokens | 15 turns · 468k (−29%) |
+| Claude Code | `claude mcp list` shows `plugin:prevue:prevue` as connected | Reconnect it in `/mcp`, or restart Claude Code |
+| Codex | `codex mcp list` shows `prevue` as enabled | Restart Codex |
 
-<sub>Edit-loop numbers are from our skill evals: edits with three `wait`s and one compile failure, median of 5 runs, input tokens include cached ones.</sub>
+If it still doesn't connect, run `xcode-select -p`. Without the Command Line Tools the tools can't start.
+
+**If you decline a permission request**, the agent stops there and doesn't try another way. Ask again when you're ready and allow it. In Codex, choose **Always allow** once for `setup` and `warmup`.
+
+**Known limits**
+
+- The viewer opens only through your agent. Its address alone shows a note instead of your previews, and a new viewer can't be opened in a remote browser over SSH port forwarding.
+- Scripts and terminals can't run Prevue on their own.
 
 ### Update
 
@@ -191,8 +198,14 @@ codex plugin marketplace upgrade
 codex plugin add prevue@prevue
 ```
 
+**Coming from 0.27 or earlier**
+
+- **The `prevue` command is gone.** Scripts that call it stop working. Ask your agent instead, as in [Ask your agent](#ask-your-agent).
+- **Restart your agent after updating.** A session that was already open keeps the old version.
+- **A preview server from 0.27 may still be running.** It doesn't get in the way, but it uses memory until it has been idle for an hour. Ask your agent to stop all Prevue servers to end it now. For 0.26 or earlier, do this before you update, because newer versions can't see those servers.
+
 Changes are in [CHANGELOG.md](CHANGELOG.md).
-If you get stuck, ask your agent to read `prevue log`. If that doesn't help, [let us know in an issue](https://github.com/kakao/prevue/issues/new?template=not-working.yml).
+If you get stuck, ask your agent to read the Prevue server log. If that doesn't help, [let us know in an issue](https://github.com/kakao/prevue/issues/new?template=not-working.yml).
 
 ## Supported
 
@@ -223,21 +236,20 @@ The top chart compares the same work in Android Studio and Prevue. The bottom ch
 
 - **Setup** — Apple Silicon, 14 cores · 36GB RAM. Android Studio 2026.1.3 was measured on 2026-09-22 and Prevue (develop `feb5c6e`) on 2026-10-23
 - **First Preview** — Android Studio from opening the project, Prevue from starting the server
-- **Memory** — Android Studio is the IDE plus the Gradle daemon. Going back and forth between modules for a long time, Prevue peaked at 1.6GB, and it shuts itself down after an hour without use (`prevue start --idle <minutes>` changes this)
+- **Memory** — Android Studio is the IDE plus the Gradle daemon. Going back and forth between modules for a long time, Prevue peaked at 1.6GB, and it shuts itself down after an hour without use (ask your agent for a different time)
 - **Disk** — With JDK 25 or later, a class cache of about 200MB in `~/.prevue/aot` adds to this
 - **Literal and resource-value saves** skip compilation, so they're faster
 
-## Commands
+## Ask your agent
 
-These are the commands behind the agent's Prevue tools (one tool per command), so you rarely type them. The executable is `bin/prevue` in the directory where the plugin is installed.
-See every command and exit code with `prevue --help`, and each command with `prevue <command> --help`. Four are worth typing yourself.
+You don't need to know the tool names. Say what you want in your own words.
 
-| Command | What it does |
+| Say | What happens |
 |---|---|
-| `prevue open` | Reopens a closed viewer in the browser |
-| `prevue stop` | Stops the server started in that repository (`--all` stops every running one) |
-| `prevue log` | The server log — ask your agent to read it when you're stuck |
-| `prevue paths` | Where the toolchain, dumps, and outputs live and how much space they take — for finding what to delete |
+| "Open the Prevue viewer again" | Reopens a closed viewer in the browser |
+| "Stop the Prevue server" | Stops the server for that repository. Say "all Prevue servers" to stop every running one |
+| "Read the Prevue server log" | Finds out why it's stuck |
+| "How much space does Prevue use?" | Lists where downloads, build settings and renders live and how big they are, so you can pick what to delete |
 
 ## Contributors
 

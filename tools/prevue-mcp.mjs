@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const launcher = fileURLToPath(new URL('../src/clients/cli/bin/prevue-mcp', import.meta.url));
+const launcher = fileURLToPath(new URL('../src/clients/mcp/bin/prevue-mcp', import.meta.url));
 
 export async function prevue(name, args) {
   const started = Date.now();

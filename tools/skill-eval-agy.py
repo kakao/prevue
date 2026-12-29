@@ -308,7 +308,7 @@ def main(argv):
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
     ap.add_argument("--skills-from", metavar="CHECKOUT", default=ROOT,
-                    help="스킬(plugin/skills/agy) · 도움말(plugin/cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때")
+                    help="스킬(plugin/skills/agy) · 도움말(plugin/runtime/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때")
     args = ap.parse_args(argv)
     if args.regrade:
         with open(args.regrade) as f:

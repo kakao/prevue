@@ -2,14 +2,14 @@
 import subprocess
 import sys
 
-from dev_client import SRC, checkout, emit, sdk_argv
+from dev_client import SRC, checkout, emit, plugin_sdk, sdk_argv
 
 
 def stop():
     if len(sys.argv) != 1:
         sys.exit("usage: tools/stop-worktree.py")
     code = emit(checkout("stop", {"mine": True}))
-    tree = SRC.parent / "build/plugin/cli"
+    tree = plugin_sdk(SRC.parent / "build/plugin")
     if tree.resolve() == tree and (tree / "launcher/locations.py").is_file():
         baked = subprocess.run(sdk_argv("stop", {"mine": True}, tree=tree))
         return code or baked.returncode

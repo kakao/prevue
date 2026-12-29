@@ -68,7 +68,7 @@ class PrevueServer(
             delay(idleCheckMs)
             val nowNs = monotonic.nowNs()
             val idle = minOf(nowNs - ui.lastActivityNs, nowNs - lastRenderNs()) / 1_000_000
-            if (idle >= idleTimeoutMs) return requestStop("${idle / 60_000}분 유휴 — 다시 쓰려면 prevue start")
+            if (idle >= idleTimeoutMs) return requestStop("${idle / 60_000}분 유휴 — 다시 쓰려면 show 도구로 프리뷰를 연다")
         }
     }
 

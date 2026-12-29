@@ -3,12 +3,11 @@ from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import hashlib
 import os
 from pathlib import Path
-import re
-import shlex
 import shutil
 import socket
 import subprocess
 import sys
+import time
 
 WINDOWS = os.name == "nt"
 if WINDOWS:
@@ -17,7 +16,7 @@ else:
     from launcher import posix_permissions as permissions, posix_process as processes
 
 GRADLE_WRAPPER = "gradlew.bat" if WINDOWS else "gradlew"
-CLI = "prevue.cmd" if WINDOWS else "prevue"
+MCP_COMMAND = "prevue-mcp.cmd" if WINDOWS else "prevue-mcp"
 JAVA = "java.exe" if WINDOWS else "java"
 ANDROID_SDK = "AppData/Local/Android/Sdk" if WINDOWS else "Library/Android/sdk"
 SUPPORTS_AOT = not WINDOWS
@@ -51,23 +50,6 @@ def jdk_search(env):
     found.extend(os.path.join(b, "opt/openjdk*/libexec/openjdk.jdk/Contents/Home") for b in brews)
     found.append(os.path.join(env.get("SDKMAN_DIR") or os.path.join(home, ".sdkman"), "candidates/java/*"))
     return ["/" + studio, os.path.join(home, studio)], found
-
-
-def powershell_literal(word):
-    return "'" + re.sub(r"['\u2018-\u201b]", lambda match: match[0] * 2, word) + "'"
-
-
-def cli_caller(executable, entry):
-    if WINDOWS:
-        return f"& {powershell_literal(sys.executable)} -X utf8 {powershell_literal(str(entry))}"
-    found = shutil.which("prevue")
-    return "prevue" if found and os.path.realpath(found) == executable else shlex.quote(executable)
-
-
-def quote(word):
-    if not WINDOWS:
-        return shlex.quote(word)
-    return word if re.fullmatch(r"[a-zA-Z0-9_./:\\-]+", word) else powershell_literal(word)
 
 
 def gradle_command(directory):
@@ -183,6 +165,50 @@ def background_output(log):
         sys.exit(1)
     with open(log, "w") as output, redirect_stdout(output), redirect_stderr(output):
         yield
+
+
+def boot_time():
+    if sys.platform.startswith("linux"):
+        try:
+            with open("/proc/stat") as stream:
+                for line in stream:
+                    if line.startswith("btime "):
+                        return float(line.split()[1])
+        except (OSError, ValueError, IndexError):
+            pass
+        clock = getattr(time, "CLOCK_BOOTTIME", None)
+    elif sys.platform == "darwin":
+        clock = getattr(time, "CLOCK_MONOTONIC", None)
+    else:
+        return None
+    try:
+        return time.time() - time.clock_gettime(clock) if clock is not None else None
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def command_of(pid):
+    if WINDOWS:
+        return None
+    if os.path.isdir("/proc/self"):
+        try:
+            with open("/proc/%d/cmdline" % pid, "rb") as stream:
+                return stream.read().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            return None
+    try:
+        result = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    out = result.stdout.decode("utf-8", "replace").strip()
+    return out if result.returncode == 0 and out else None
+
+
+def terminate_server(pid, *, force=False):
+    if WINDOWS:
+        return False
+    return processes.terminate_server(pid, force=force)
 
 
 def process_start(pid):

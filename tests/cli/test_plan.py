@@ -583,10 +583,10 @@ class Doctor(Case):
         return r.plan(":app", f), f
 
     def doctor(self, plan, f, alive=False, dmod="", blocked=False, env=None, dmods=(), dstale=(), nojdk="",
-               jdkver="", nosdk="", mcp=False):
+               jdkver="", nosdk=""):
         (out, rc) = plan
         return P.doctor(out, rc, alive, "http://127.0.0.1:8800/" if alive or blocked else "", f, dmod, blocked, "막혔다",
-                        env or {"HOME": self.tmp.name}, dmods, dstale, nojdk, jdkver, nosdk, mcp=mcp)
+                        env or {"HOME": self.tmp.name}, dmods, dstale, nojdk, jdkver, nosdk)
 
     def test_빌드_설정을_읽어_둔_모듈의_리소스만_낡으면_묻지_않고_다시_읽는다(self):
         plan, f = self.ready_plan()
@@ -780,9 +780,10 @@ class Doctor(Case):
         self.assertEqual((rc, out["missing"]), (1, ["toolchain", "dump", "server"]))
         self.assertEqual((next_call(out), next_call(out, "then")), (P.call("setup"), P.call("warmup", file=f)))
 
-    def test_닿지_못하면_셸을_바꾼다(self):
+    def test_닿지_못하면_재시도하지_않는다(self):
         plan, f = self.ready_plan()
         out, rc = self.doctor(plan, f, blocked=True)
+        self.assertNotIn("nextCall", out)
         self.assertEqual((rc, out["missing"], out["networkBlocked"]), (1, ["network"], True))
 
     def test_Codex_샌드박스_설정_전(self):
@@ -812,19 +813,6 @@ class Doctor(Case):
         out, rc = self.doctor(r.plan(":app"), "")
         self.assertEqual(rc, 2)
         self.assertEqual(out["need"], "choose")
-
-    def test_agy_셸에서_부르면_허용_규칙을_싣되_진행을_막지_않는다(self):
-        plan, f = self.ready_plan()
-        out, rc = self.doctor(plan, f, env={"HOME": self.tmp.name, "ANTIGRAVITY_AGENT": "1"})
-        self.assertEqual(out["mcpAllow"], {"rule": "mcp(prevue_prevue/*)", "say": P.say("agy-mcp-allow", rule="mcp(prevue_prevue/*)")})
-        self.assertEqual((out["missing"], rc), (["server"], 1))
-        self.assertFalse({"ask", "tell"} & set(out))
-
-    def test_MCP_서버가_부르거나_agy가_아니면_허용_규칙이_없다(self):
-        plan, f = self.ready_plan()
-        for env, mcp in (({"ANTIGRAVITY_AGENT": "1"}, True), ({}, False), ({"CODEX_SANDBOX": "seatbelt"}, False)):
-            out, _ = self.doctor(plan, f, env=dict(env, HOME=self.tmp.name), mcp=mcp)
-            self.assertNotIn("mcpAllow", out, env)
 
     # D-86. 준비가 덜 되면 응답이 사람에게 물을 문장(ask)을 싣는다 — 상황마다 문장이 하나로 정해지고, 승인 둘을 섞지 않는다.
     def test_서버만_없으면_묻지_않는다(self):

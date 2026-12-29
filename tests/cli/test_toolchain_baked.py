@@ -35,7 +35,7 @@ class Baked(Case):
         super().setUp()
         self.plugin = os.path.join(self.tmp.name, "plugin")
         copy_client(self.plugin)
-        self.tree = os.path.join(self.plugin, "cli")
+        self.tree = os.path.join(self.plugin, "runtime")
         self.assertTrue(os.access(os.path.join(self.plugin, "bin/prevue-mcp"), os.X_OK))
         self.assertFalse(os.path.exists(os.path.join(self.plugin, "bin/prevue")))
         self.assertFalse(os.path.exists(os.path.join(self.tree, "clients/cli")))
@@ -84,14 +84,14 @@ class Baked(Case):
         return trace
 
     def test_start_says_setup_instead_of_launching_on_missing_jars(self):
-        code, out = self.prepared_start(os.path.join(self.plugin, "cli/launcher"))
+        code, out = self.prepared_start(os.path.join(self.plugin, "runtime/launcher"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]))
         self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "servers")))
 
     def test_start_after_an_update_sends_a_missing_lib_bundle_to_setup_without_gradle(self):
         self.toolchain(LAYOUTLIB, COMPILER)
         gradle = self.traced(os.path.join(self.plugin, "toolchain", "gradlew"))
-        code, out = self.prepared_start(os.path.join(self.plugin, "cli/launcher"),
+        code, out = self.prepared_start(os.path.join(self.plugin, "runtime/launcher"),
                                         PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-start"), "21.0.12"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]), out)
         self.assertEqual(out["nextCall"], {"tool": "setup", "arguments": {"background": True}})
