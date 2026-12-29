@@ -11,7 +11,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(__file__))
 from cli_source import SRC as _SRC
-from launcher import jdk_rule  # noqa: E402
+import ntpath
+from launcher import host, jdk_rule  # noqa: E402
 from test_plan import fake_jdk  # noqa: E402
 
 
@@ -117,7 +118,7 @@ class RepoBuilds(unittest.TestCase):
             ("2026-09-28T09:45:00", r"C:\WORKSPACE\My App-old\app"),
         ], self.at("09:50:00"))
         repo = "C:/Workspace/My App/"
-        with patch.object(jdk_rule, "_WINDOWS", True):
+        with patch.object(host, "BUILD_PATHS", ntpath):
             self.assertEqual(jdk_rule.repo_builds(self.dir, repo), [(76560, self.at("09:40:00"), r"C:\Java\jdk")])
             self.assertEqual(jdk_rule.repo_builds(self.dir, repo, before=self.at("09:38:00")),
                              [(76560, self.at("09:35:00"), r"C:\Java\jdk")])

@@ -20,10 +20,9 @@ from urllib.parse import urlencode, urlsplit
 if not __package__:
     sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
-from launcher import auth
+from launcher import auth, host
 from launcher.call import worker_argv
 from launcher.locations import DIST, ROOT
-from launcher.owned_process import release_owned, service_options, start_owned
 
 
 def viewer_dir():
@@ -54,7 +53,7 @@ def language(lang):
 
 
 def read_state(directory):
-    return json.loads(auth.read_shared_text(Path(directory) / "state.json"))
+    return json.loads(host.permissions.read_text(Path(directory) / "state.json"))
 
 
 def update_state(directory, **changes):
@@ -211,9 +210,7 @@ def serve(directory):
 
 
 def process_alive(pid):
-    from launcher.server_records import signal0
-
-    return signal0(pid) != "esrch"
+    return host.processes.signal0(pid) != "esrch"
 
 
 def target_file(mode, given):
@@ -232,12 +229,7 @@ def open_browser(url, disabled, directory=None):
             url = auth.local_page(directory, "prepare", config, parsed.query)
         else:
             url = auth.viewer_file(url)
-        if os.name == "nt":
-            os.startfile(url)
-            return True
-        command = shutil.which("open") or shutil.which("xdg-open")
-        return bool(command and subprocess.run([command, url], stdout=subprocess.DEVNULL,
-                                               stderr=subprocess.DEVNULL).returncode == 0)
+        return host.open_browser(url)
     except (OSError, ValueError):
         return False
 
@@ -312,7 +304,7 @@ def run(mode, port, given, call):
     log = home / "servers" / ("preparation-server-%s.log" % port)
     auth.trusted(log.parent)
     with log.open("w") as server_log:
-        server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], **service_options(),
+        server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], **host.processes.service_options(),
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=server_log)
     child = None
     opened = False
@@ -324,10 +316,7 @@ def run(mode, port, given, call):
         nonlocal interrupted
         interrupted = True
         if child and child.poll() is None:
-            if os.name == "nt":
-                child.terminate()
-            else:
-                os.killpg(child.pid, signal.SIGTERM)
+            host.processes.terminate(child)
 
     previous_term = signal.signal(signal.SIGTERM, stop)
     previous_int = signal.signal(signal.SIGINT, stop)
@@ -357,7 +346,7 @@ def run(mode, port, given, call):
             nonlocal child
             if interrupted:
                 raise InterruptedError(say("prep.stopped"))
-            process = child = start_owned(worker_argv(inner, command, arguments, seat), stdout=subprocess.PIPE,
+            process = child = host.start_owned(worker_argv(inner, command, arguments, seat), stdout=subprocess.PIPE,
                                           text=True, encoding="utf-8", start_new_session=True)
             try:
                 output, _ = process.communicate()
@@ -366,7 +355,7 @@ def run(mode, port, given, call):
                 return result_of(output), process.returncode
             finally:
                 child = None
-                release_owned(process)
+                host.release_owned(process)
 
         arguments = {name: value for name, value in given.items() if name not in ("show", "noOpen")} if mode == "warmup" else given
         result, code = invoke(mode, arguments, port if mode == "start" else "")

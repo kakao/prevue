@@ -19,7 +19,7 @@ SELF = os.path.realpath(CLI)
 
 class Drawn(unittest.TestCase):
     def drawn(self, found, resp):
-        with mock.patch.object(next_line.shutil, "which", return_value=found):
+        with mock.patch("shutil.which", return_value=found):
             return next_line.drawn(resp)
 
     def test_PATH_의_prevue_가_남이면_이_바이너리_경로다(self):
@@ -41,10 +41,9 @@ class WindowsDrawn(unittest.TestCase):
         target = r"C:\Work & 테스트\O'Brien\%TEMP% $file.kt"
         call = P.call("show", target=target)
         entry = str(Path(next_line.__file__).with_name("main.py").resolve()).replace("'", "''")
-        with mock.patch.object(next_line, "os") as platform, mock.patch.object(
-            next_line.sys, "executable", r"C:\Python's tools\python.exe"
+        with mock.patch.object(next_line.host, "WINDOWS", True), mock.patch(
+            "sys.executable", r"C:\Python's tools\python.exe"
         ):
-            platform.name = "nt"
             out = next_line.drawn({"nextCall": call})
         self.assertEqual(
             out["next"],

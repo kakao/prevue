@@ -3,8 +3,8 @@ from ctypes import wintypes as w
 from functools import lru_cache
 import msvcrt
 import os
+import secrets
 import stat
-import time
 
 
 advapi = c.WinDLL("advapi32", use_last_error=True)
@@ -16,6 +16,17 @@ LPDWORD = c.POINTER(w.DWORD)
 
 class SecurityAttributes(c.Structure):
     _fields_ = [("length", w.DWORD), ("descriptor", PVOID), ("inherit", w.BOOL)]
+
+
+FILE_RENAME_INFO_EX = 22
+FILE_RENAME_REPLACE_IF_EXISTS = 0x01
+FILE_RENAME_POSIX_SEMANTICS = 0x02
+DELETE_ACCESS = 0x10000
+SHARE_ALL = 7
+
+
+class FileRenameInfo(c.Structure):
+    _fields_ = [("flags", w.DWORD), ("root", w.HANDLE), ("length", w.DWORD), ("name", w.WCHAR * 1)]
 
 
 class Acl(c.Structure):
@@ -36,6 +47,7 @@ free = bind(kernel, "LocalFree", PVOID, PVOID)
 create_directory = bind(kernel, "CreateDirectoryW", w.BOOL, w.LPCWSTR, c.POINTER(SecurityAttributes))
 create_file = bind(kernel, "CreateFileW", w.HANDLE, w.LPCWSTR, w.DWORD, w.DWORD,
                    c.POINTER(SecurityAttributes), w.DWORD, w.DWORD, w.HANDLE)
+set_file_information = bind(kernel, "SetFileInformationByHandle", w.BOOL, w.HANDLE, c.c_int, PVOID, w.DWORD)
 open_token = bind(advapi, "OpenProcessToken", w.BOOL, w.HANDLE, w.DWORD, c.POINTER(w.HANDLE))
 token_info = bind(advapi, "GetTokenInformation", w.BOOL, w.HANDLE, c.c_int, PVOID, w.DWORD, LPDWORD)
 sid_string = bind(advapi, "ConvertSidToStringSidW", w.BOOL, PVOID, PPVOID)
@@ -102,6 +114,33 @@ def make_private_tree(path):
         make_private_directory(path)
 
 
+def ensure_directory(folder, *, private, create=True):
+    if create:
+        if private:
+            make_private_directory(folder)
+        else:
+            make_private_tree(folder)
+    if not stat.S_ISDIR(folder.lstat().st_mode):
+        raise PermissionError("Prevue authentication directory must be private" if private else "Unsafe Prevue server directory")
+    check(folder, private=private)
+
+
+def check_private_file(path):
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise PermissionError("Unsafe Prevue authentication file")
+    check(path, private=True)
+
+
+def private_output(path):
+    temporary = path.with_name(".write-" + secrets.token_hex(16))
+    return temporary, open_private_file(temporary)
+
+
+def read_text(path):
+    with open_shared_file(path) as stream:
+        return stream.read()
+
+
 def text_io(handle, flags, mode):
     if handle == PVOID(-1).value:
         raise c.WinError(c.get_last_error())
@@ -114,18 +153,24 @@ def text_io(handle, flags, mode):
 
 
 def replace_file(temporary, path):
-    for attempt in range(10):
-        try:
-            os.replace(temporary, path)
-            return
-        except OSError as error:
-            if error.winerror not in (5, 32, 33) or attempt == 9:
-                raise
-            time.sleep(0.03)
+    name = str(path.absolute()).encode("utf-16-le")
+    buffer = c.create_string_buffer(c.sizeof(FileRenameInfo) + len(name))
+    info = FileRenameInfo.from_buffer(buffer)
+    info.flags = FILE_RENAME_REPLACE_IF_EXISTS | FILE_RENAME_POSIX_SEMANTICS
+    info.length = len(name)
+    c.memmove(c.addressof(buffer) + FileRenameInfo.name.offset, name, len(name))
+    handle = create_file(str(temporary), DELETE_ACCESS, SHARE_ALL, None, 3, 0x80, None)
+    if handle == PVOID(-1).value:
+        raise c.WinError(c.get_last_error())
+    try:
+        if not set_file_information(handle, FILE_RENAME_INFO_EX, buffer, len(buffer)):
+            raise c.WinError(c.get_last_error())
+    finally:
+        close_handle(handle)
 
 
 def open_shared_file(path):
-    handle = create_file(str(path), 0x80000000, 7, None, 3, 0x80, None)
+    handle = create_file(str(path), 0x80000000, SHARE_ALL, None, 3, 0x80, None)
     return text_io(handle, os.O_RDONLY, "r")
 
 

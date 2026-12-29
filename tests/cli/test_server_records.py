@@ -97,7 +97,7 @@ class State(unittest.TestCase):
                 self.assertEqual(self.state(kill_says("ok"), command_is(SERVER % 49319), text=text), "gone")
 
     def test_pid_로_쓸_수_없는_큰_수는_없는_것(self):
-        self.assertEqual(R.signal0(99999999999), "esrch")
+        self.assertEqual(R.host.processes.signal0(99999999999), "esrch")
 
     def test_명령줄의_낱말로_가른다(self):
         self.assertTrue(R.ours(SERVER % 8792, 8792))

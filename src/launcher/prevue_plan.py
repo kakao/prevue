@@ -11,6 +11,7 @@ import time
 
 from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
 from launcher import prevue_background as background
+from launcher.host import repo_key
 from launcher.locations import HELP
 
 SCHEMA = 3
@@ -19,16 +20,6 @@ PROJECTS = os.path.join(os.path.expanduser("~"), ".prevue", "projects")
 
 VARIANT_DIRS = ("compile_symbol_list javac runtime_library_classes_jar runtime_library_classes_dir compile_library_classes_jar "
                 "built_in_kotlinc packaged_res merged_res classes").split()
-
-
-def repo_key(repo):
-    """저장소 루트 → ~/.prevue/projects 아래의 키. bash repo_key 와 같은 문자열이다."""
-    if os.name == "nt":
-        import hashlib
-
-        root = os.path.normcase(os.path.normpath(repo))
-        return "win-" + hashlib.sha256(os.fsencode(root)).hexdigest()
-    return repo.lstrip("/").replace("/", "_")
 
 
 _layouts = {}

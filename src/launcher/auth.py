@@ -8,20 +8,15 @@ import re
 import secrets
 import shutil
 import socket
-import stat
 import sys
-import tempfile
 import time
 from urllib.parse import urlsplit
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from launcher import host
 from launcher.locations import DIST
-from launcher.server_records import signal0
-
-if os.name == "nt":
-    from launcher import windows_permissions
 
 
 class AuthenticationFailed(Exception):
@@ -35,52 +30,23 @@ def servers():
 
 
 def private(folder, *, create=True):
-    if create:
-        if os.name == "nt":
-            windows_permissions.make_private_directory(folder)
-        else:
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    info = folder.lstat()
-    if not stat.S_ISDIR(info.st_mode):
-        raise PermissionError("Prevue authentication directory must be private")
-    if os.name == "nt":
-        windows_permissions.check(folder, private=True)
-    elif info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise PermissionError("Prevue authentication directory must be private")
+    host.permissions.ensure_directory(folder, private=True, create=create)
     return folder
 
 
 def write(path, text):
-    if os.name == "nt":
-        temporary = path.with_name(".write-" + secrets.token_hex(16))
-        output = windows_permissions.open_private_file(temporary)
-    else:
-        output = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
-        temporary = Path(output.name)
+    temporary, output = host.permissions.private_output(path)
     try:
         with output:
             output.write(text)
-        if os.name == "nt":
-            windows_permissions.replace_file(temporary, path)
-        else:
-            os.replace(temporary, path)
+        host.permissions.replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
 
 def trusted(directory):
     for parent in (directory.parent, directory):
-        if os.name == "nt":
-            windows_permissions.make_private_tree(parent)
-        else:
-            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        info = parent.lstat()
-        if not stat.S_ISDIR(info.st_mode):
-            raise PermissionError("Unsafe Prevue server directory")
-        if os.name == "nt":
-            windows_permissions.check(parent, private=False)
-        elif info.st_uid != os.getuid() or info.st_mode & 0o022:
-            raise PermissionError("Unsafe Prevue server directory")
+        host.permissions.ensure_directory(parent, private=False)
     return directory
 
 
@@ -88,26 +54,9 @@ def auth_root(directory):
     return private(trusted(directory) / "auth")
 
 
-def private_file(path):
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode):
-        raise PermissionError("Unsafe Prevue authentication file")
-    if os.name == "nt":
-        windows_permissions.check(path, private=True)
-    elif info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
-        raise PermissionError("Unsafe Prevue authentication file")
-
-
-def read_shared_text(path):
-    if os.name == "nt":
-        with windows_permissions.open_shared_file(path) as stream:
-            return stream.read()
-    return path.read_text(encoding="utf-8")
-
-
 def read_private_file(path):
-    private_file(path)
-    return read_shared_text(path)
+    host.permissions.check_private_file(path)
+    return host.permissions.read_text(path)
 
 
 def secret(path):
@@ -160,8 +109,8 @@ def session(directory, port, target):
         if not re.fullmatch("[0-9]+-[a-f0-9]{32}", old.name) or old.is_symlink():
             continue
         try:
-            owner = int((old / "owner").read_text())
-            if signal0(owner) == "esrch" and not pending(old) and not pending(old, "respawn"):
+            owner = int(host.permissions.read_text(old / "owner"))
+            if host.processes.signal0(owner) == "esrch" and not pending(old) and not pending(old, "respawn"):
                 shutil.rmtree(old, ignore_errors=True)
         except (OSError, ValueError):
             pass
@@ -211,18 +160,6 @@ def read_parts(answer, key, challenge, consume):
         sequence += 1
 
 
-def unused_windows_port(port):
-    if os.name != "nt":
-        return False
-    try:
-        with socket.socket() as candidate:
-            candidate.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            candidate.bind(("127.0.0.1", port))
-        return True
-    except OSError:
-        return False
-
-
 def request(directory, port, path, timeout, body=None, fail=False, consume=None):
     port = int(port)
     rejected = "", "401", 22
@@ -230,7 +167,7 @@ def request(directory, port, path, timeout, body=None, fail=False, consume=None)
         folder = current(directory, port)
         key = secret(folder / "cli")
     except (OSError, ValueError):
-        if unused_windows_port(port):
+        if host.port_known_unused(port):
             return "", "000", 7
         try:
             with socket.create_connection(("127.0.0.1", port), timeout):
@@ -268,7 +205,7 @@ def request(directory, port, path, timeout, body=None, fail=False, consume=None)
     except ConnectionRefusedError:
         return "", "000", 7
     except socket.timeout:
-        return "", "000", 7 if unused_windows_port(port) else 28
+        return "", "000", 7 if host.port_known_unused(port) else 28
     except PermissionError:
         return "", "000", 28
     except (OSError, HTTPException, ValueError, TypeError):

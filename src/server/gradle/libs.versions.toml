@@ -8,6 +8,7 @@ kotlin = "2.4.10"
 coroutines = "1.8.0"
 coroutines-renderer = "1.10.2"
 annotations = "13.0"
+jna = "5.17.0"
 # 테스트만. 오프라인 캐시에 있는 판이다 — kotlin-test 는 2.4 판이 없어 쓰지 않는다.
 junit = "6.0.3"
 # 테스트만. 오프라인 캐시에 있는 판이다(1.2.1 은 메타데이터가 없다). 끌고 오는 코루틴은 끊는다 — build.gradle.kts
@@ -34,6 +35,7 @@ kotlinx-coroutines-renderer = { module = "org.jetbrains.kotlinx:kotlinx-coroutin
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm", version.ref = "coroutines-renderer" }
 # 코드 생성 단계가 @NotNull을 찾는다. embeddable의 POM 의존성에 없어 따로 둔다.
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "annotations" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 
 junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
 junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }

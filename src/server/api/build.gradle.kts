@@ -6,6 +6,7 @@ dependencies {
     compileOnly(project(path = ":core", configuration = "apiSurface"))
     runtimeOnly(project(":core"))
     implementation(project(":json"))
+    implementation(libs.jna)
 }
 
 tasks.named<Test>("test") {

@@ -8,8 +8,9 @@ import tempfile
 import time
 
 from launcher import prevue_plan as plan
-from launcher.locations import DUMP_INIT, gradle_command
-from launcher.runtime import NO_GRADLEW, ResultError, android_env, err, fail
+from launcher.host import android_env, gradle_command
+from launcher.locations import DUMP_INIT
+from launcher.runtime import NO_GRADLEW, ResultError, err, fail
 from launcher.seats import absolute, repo_key, repo_root
 
 

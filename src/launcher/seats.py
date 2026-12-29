@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from launcher import auth, prevue_plan as plan, server_records
-from launcher.locations import GRADLE_WRAPPER
+from launcher.host import GRADLE_WRAPPER
 
 PORT_SPAN = 100
 

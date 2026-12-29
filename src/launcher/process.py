@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import time
 
+from launcher import host
 from launcher.jdk_find import version
 from launcher.seats import read
 
@@ -13,13 +14,6 @@ def mtime(path):
         return path.stat().st_mtime
     except OSError:
         return 0
-
-
-def checksum(data):
-    if os.name == "nt":
-        import hashlib
-        return hashlib.sha256(data).hexdigest()[:16]
-    return subprocess.run(["cksum"], input=data, stdout=subprocess.PIPE, check=True).stdout.split()[0].decode()
 
 
 def archive_log(log):
@@ -38,7 +32,7 @@ def archive_log(log):
 
 
 def cache_args(java, args, directory):
-    if os.name == "nt" or os.environ.get("PREVUE_AOT", "1") == "0":
+    if not host.SUPPORTS_AOT or os.environ.get("PREVUE_AOT", "1") == "0":
         return [], None, None
     release = version(java)
     if release is None or release[0] < 25:
@@ -49,7 +43,7 @@ def cache_args(java, args, directory):
         return [], None, None
     release_sum = subprocess.run(["cksum"], input=(Path(java) / "release").read_bytes(),
                                  stdout=subprocess.PIPE, check=True).stdout
-    key = checksum(os.fsencode("\n".join([java, *args]) + "\n") + release_sum)
+    key = host.checksum(os.fsencode("\n".join([java, *args]) + "\n") + release_sum)
     cache = directory / f"{key}.aot"
     output = cache.with_suffix(".aot.tmp")
     config = cache.with_suffix(".aot.tmp.config")

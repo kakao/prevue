@@ -72,6 +72,14 @@ class WindowsBackground(unittest.TestCase):
 
 
 class WorkerOutcomes(unittest.TestCase):
+    def test_reservation_winner_finishes_before_the_loser_can_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record, log, runs = (str(Path(tmp, name)) for name in ("preparing.json", "log", "runs"))
+            with patch.object(B.host.processes, "start_background", side_effect=[False, True]):
+                reply, code = B.start(record, log, runs, "warmup", tmp, "Preview.kt", ["gradle"], tmp)
+            expected = ("Preparing", 1) if os.name == "nt" else ("Started", 0)
+            self.assertEqual((reply["outcome"], code), expected)
+
     def test_background_child_outputs_choice_outcome(self):
         from launcher import worker
 

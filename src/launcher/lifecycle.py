@@ -1,24 +1,20 @@
-from collections import deque
 import json
 import os
 from pathlib import Path
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
 
-from launcher import auth, jdk_find, prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
+from launcher import auth, host, prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
 from launcher.call import worker_argv
-from launcher.locations import gradle_command
-from launcher.owned_process import service_options
 from launcher.prevue_result import exit_code, placed
-from launcher.process import archive_log, cache_args, checksum, mtime
-from launcher.runtime import ResultError, Runtime, android_env, baked, blocked_at, err, fail, toolchain
+from launcher.process import archive_log, cache_args, mtime
+from launcher.runtime import ResultError, Runtime, baked, blocked_at, err, fail, toolchain
 from launcher.seats import absolute, key_of, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
-from launcher.server_records import read_pid_file, record_identity, signal0
+from launcher.server_records import record_identity
 from launcher.warmup import Warmup
 
 NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Ask the person to close unused preview servers."
@@ -48,7 +44,7 @@ def open_viewer(url, disabled=False):
 
 
 def pid_alive(pid):
-    return signal0(pid) != "esrch"
+    return host.processes.signal0(pid) != "esrch"
 
 
 def sandbox_response(command):
@@ -124,9 +120,7 @@ class Launcher(Runtime):
         had = baked(toolchain(self.dist))
         self.require_runtime(False)
         java, _ = self.jdk()
-        env = dict(os.environ, JAVA_HOME=java)
-        if os.name == "nt":
-            env["HOME"] = str(Path.home())
+        env = host.toolchain_env(java)
         started = self.background("setup", self.setup_record, self.setup_record.with_name("setup-background.log"),
                                   self.setup_record.with_name("setup-runs.jsonl"), "", {"offline": offline}, given.get("background"))
         if started:
@@ -136,7 +130,7 @@ class Launcher(Runtime):
                                     env=dict(env, GRADLE_FLAGS=" ".join(opts)), stdout=sys.stderr)
             if result.returncode:
                 fail("Couldn't build this checkout's executable — the cause is in the output above", 1)
-        command = [gradle_command(self.dist / "toolchain"), "-q", "syncToolchain", *opts]
+        command = [host.gradle_command(self.dist / "toolchain"), "-q", "syncToolchain", *opts]
         try:
             result = subprocess.run(command, cwd=self.dist / "toolchain", env=env,
                                     stdout=subprocess.PIPE if offline else sys.stderr,
@@ -172,20 +166,11 @@ class Launcher(Runtime):
         return self.seats.directory / f"server-{port}.log"
 
     def log(self, given, port):
-        count = int(given.get("lines", 40))
-        if os.name != "nt":
-            result = subprocess.run(["tail", "-n", str(count), str(self.log_path(port))],
-                                    stdout=subprocess.PIPE, text=True)
-            return result.stdout.rstrip("\n"), result.returncode
-        try:
-            with self.log_path(port).open(encoding="utf-8", errors="replace") as lines:
-                return "".join(deque(lines, maxlen=count)).rstrip("\n") if count else "", 0
-        except (OSError, ValueError):
-            return "", 1
+        return host.tail(self.log_path(port), int(given.get("lines", 40)))
 
     def pid(self, port):
         try:
-            return record_identity(read_pid_file(self.seats.directory / f"server-{port}.pid"))[0]
+            return record_identity(host.read_pid_file(self.seats.directory / f"server-{port}.pid"))[0]
         except OSError:
             return None
 
@@ -203,9 +188,7 @@ class Launcher(Runtime):
         pid = self.pid(port)
         if pid is None or not self.seats.alive({port}):
             return True
-        if os.name == "nt":
-            return False
-        for sig in (signal.SIGTERM, signal.SIGKILL):
+        for sig in host.processes.EXIT_SIGNALS:
             try:
                 os.kill(pid, sig)
             except ProcessLookupError:
@@ -295,12 +278,9 @@ class Launcher(Runtime):
         jar_path, separator, rest = cp.partition(os.pathsep)
         jar = Path(jar_path)
         bridge = Path(settings["PREVUE_BRIDGE"])
-        if os.name == "nt":
-            checks = "".join(checksum(item.read_bytes()) for item in (jar, bridge)).encode()
-        else:
-            checks = subprocess.run(["cksum", str(jar), str(bridge)], stdout=subprocess.PIPE, check=False).stdout
+        checks = host.jar_checksums(jar, bridge)
         stamps = f"{int(mtime(jar))}\n{int(mtime(bridge))}\n".encode()
-        key = checksum(checks + stamps)
+        key = host.checksum(checks + stamps)
         directory = self.seats.directory
         (directory / f"server-{port}.jarkey").write_text(key + "\n")
         jars = directory / f"jars-{key}"
@@ -362,37 +342,30 @@ class Launcher(Runtime):
                "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=30000", "-Djava.awt.headless=true",
                *[f"--add-opens={pkg}=ALL-UNNAMED" for pkg in ("java.base/java.lang", "java.base/java.util",
                                                             "java.desktop/sun.awt.image", "java.base/java.nio")]]
-        if os.name == "nt":
-            jvm += ["-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8"]
+        jvm.extend(host.server_jvm_args())
         aot, cache, lock = cache_args(java, [*jvm, cp], self.home / "aot")
-        run = [jdk_find.java_path(java), *jvm, *aot, "-cp", cp, "prevue.server.MainKt",
+        run = [os.path.join(java, "bin", host.JAVA), *jvm, *aot, "-cp", cp, "prevue.server.MainKt",
                "--layoutlib", settings["PREVUE_LAYOUTLIB"], "--compiler", settings["PREVUE_COMPILER"],
                "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *server_flags(given), "--port", port, "--root", str(self.root)]
         pid_file = directory / f"server-{port}.pid"
         target = json.dumps([str(self.root), str(Path(given["classpath"]).resolve()), given.get("resourcesFrom"), key_of([given["classpath"]])])
         folder = auth.session(directory, port, target)
-        env = android_env(PREVUE_PID_FILE=str(pid_file), PREVUE_SESSION=str(folder.resolve()))
+        env = host.android_env(PREVUE_PID_FILE=str(pid_file), PREVUE_SESSION=str(folder.resolve()))
         log = self.log_path(port)
         archive_log(log)
         with log.open("w") as writer:
             try:
                 process = subprocess.Popen(run, stdout=writer, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                           **service_options(env))
+                                           **host.processes.service_options(env))
             except OSError as cause:
                 writer.write(str(cause) + "\n")
                 fail(f"The server didn't start — {cause}", 3, log=str(log))
-        if os.name == "nt":
-            from launcher.windows_process import start_time
-
-            started = start_time(process.pid)
-            try:
-                auth.write(pid_file, f"{process.pid} {started}\n" if started is not None else f"{process.pid}\n")
-            except OSError as cause:
-                process.terminate()
-                process.wait(timeout=5)
-                fail(f"Couldn't publish the preview server's PID: {cause}", 3, log=str(log))
-        else:
-            pid_file.write_text(f"{process.pid}\n")
+        try:
+            host.write_pid(pid_file, process.pid, auth.write)
+        except OSError as cause:
+            process.terminate()
+            process.wait(timeout=5)
+            fail(f"Couldn't publish the preview server's PID: {cause}", 3, log=str(log))
         if lock:
             (lock / "pid").write_text(f"{process.pid}\n")
         for _ in range(60):
@@ -490,7 +463,7 @@ class Launcher(Runtime):
         installed = toolchain_libs.installed_libs(str(Path.home()), toolchain_libs.plugin_installs(str(Path.home())))
         root = str(home / "toolchain")
         return {"ok": True, "paths": [{"what": what, "path": path or None,
-                                      "mb": toolchain_libs.size_mb(path) if path and os.path.exists(path) else None, "note": note}
+                                      "mb": host.size_mb(path) if path and os.path.exists(path) else None, "note": note}
                                      for what, path, note in items], "toolchainRoot": root,
                 "libCopies": toolchain_libs.copies(root, lib, installed, cmdlines),
                 "libCopiesNote": ("Each plugin update that changes dependencies leaves an older lib copy behind. Copies with deletable true are used by "

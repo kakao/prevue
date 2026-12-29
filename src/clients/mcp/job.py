@@ -1,10 +1,8 @@
-import os
-import signal
 import subprocess
 import threading
 import time
 
-from launcher.owned_process import release_owned, start_owned
+from launcher import host
 
 GRACE_SECONDS = 3
 DRAIN_SECONDS = 5
@@ -17,15 +15,6 @@ class Stopped(Exception):
 
 class TimedOut(Stopped):
     pass
-
-
-def signal_group(child, number):
-    if child.poll() is not None:
-        return
-    try:
-        os.killpg(child.pid, number)
-    except OSError:
-        pass
 
 
 class Job:
@@ -47,13 +36,7 @@ class Job:
                     self.end(self.child)
 
     def end(self, child):
-        if os.name == "nt":
-            child.terminate()
-            return
-        signal_group(child, signal.SIGTERM)
-        timer = threading.Timer(GRACE_SECONDS, signal_group, (child, signal.SIGKILL))
-        timer.daemon = True
-        timer.start()
+        host.processes.cancel_job(child, GRACE_SECONDS)
 
     def late(self):
         return self.deadline is not None and time.monotonic() >= self.deadline
@@ -67,18 +50,18 @@ class Job:
     def run(self, argv, **options):
         with self.lock:
             self.check()
-            child = self.child = start_owned(argv, start_new_session=True, **options)
+            child = self.child = host.start_owned(argv, start_new_session=True, **options)
         try:
             stdout, stderr = self.finish(child)
             with self.lock:
-                if os.name == "nt" and self.stopped_at is None and self.late():
-                    self.end(child)
+                if self.stopped_at is None and self.late():
+                    host.cancel_late_job(child)
                 self.check()
                 return subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
         finally:
             with self.lock:
                 self.child = None
-                release_owned(child)
+                host.release_owned(child)
 
     def finish(self, child):
         ended = None

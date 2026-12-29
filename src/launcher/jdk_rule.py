@@ -23,14 +23,12 @@ JDK 문구(너무 새것 · 너무 낡은 것 둘 다)일 때만 붙는다. 변�
 import datetime
 import glob
 import json
-import ntpath
 import os
 import re
 
-from launcher import jdk_find
+from launcher import host, jdk_find
 
 DAEMON_MAIN = "org.gradle.launcher.daemon.bootstrap.GradleDaemon"
-_WINDOWS = os.name == "nt"
 
 
 def parse_daemons(ps_text, gradle_version=None):
@@ -67,17 +65,11 @@ def _epoch(stamp, offset=None):
 
 def repo_build_times(log_text, repo):
     """데몬 로그에서 이 저장소(또는 그 아래)의 빌드를 시작한 시각들(epoch)."""
-    if _WINDOWS:
-        repo = ntpath.normcase(ntpath.normpath(repo))
-        prefix = repo.rstrip(ntpath.sep) + ntpath.sep
-    else:
-        repo = repo.rstrip("/")
-        prefix = repo + "/"
+    repo = host.build_path(repo)
+    prefix = repo.rstrip(host.BUILD_PATHS.sep) + host.BUILD_PATHS.sep
     out = []
     for m in BUILD_COMMAND.finditer(log_text):
-        d = m.group(1)
-        if _WINDOWS:
-            d = ntpath.normcase(ntpath.normpath(d))
+        d = host.build_path(m.group(1))
         if d != repo and not d.startswith(prefix):
             continue
         t = LINE_TIME.match(log_text, log_text.rfind("\n", 0, m.start()) + 1)
@@ -130,7 +122,7 @@ def repo_builds(log_dir, repo, before=None):
             except OSError:
                 pass
     out, best = [], None
-    needle = None if _WINDOWS else repo.rstrip("/")
+    needle = host.build_log_needle(repo)
     for mtime, pid, p in sorted(logs, reverse=True):
         if best is not None and mtime < best:
             break
@@ -262,8 +254,8 @@ def main(argv, ps_text, env):
     before = max(stamps) if stamps else None
     alive = [d[0] for d in parse_daemons(ps_text, ver or None)]
     daemons = [d for d in (repo_builds(os.path.join(gradle_home, "daemon", ver), repo, before) if repo and ver else [])
-               if jdk_find.has_java(d[2])]
-    if last and not jdk_find.has_java(last):
+               if host.has_java(d[2])]
+    if last and not host.has_java(last):
         last = None
     failed = failed_majors(read_runs(os.path.join(os.path.dirname(last_file), "warmup-runs.jsonl")), build_fingerprint(repo)) if repo else set()
     home, src = choose(daemons, last, alive, failed)
