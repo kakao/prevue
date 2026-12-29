@@ -131,16 +131,16 @@ class Client:
     def with_servers(self, raw):
         return plan.with_servers(raw, self.seats.repo_servers(self.key), self.call.lang) if self.key else raw
 
-    def start_for(self, file, timeout):
+    def start_for(self, file, timeout, name=""):
         seat, log = self.port if self.explicit_port else "", ""
         if self.spawn:
-            done = self.work("autostart", {"file": file, "timeout": timeout}, seat)
+            done = self.work("autostart", {"file": file, "timeout": timeout, "name": name}, seat)
             answer = object_of(done.stdout)
             if not answer:
                 return Reply(done.stdout, done.returncode or 1, done.stderr), False
             result, code, port, log = answer["result"], answer["code"], answer["port"], done.stderr
         else:
-            result, code, port = self.launcher.start_for(file, timeout, seat)
+            result, code, port = self.launcher.start_for(file, timeout, seat, name)
         if port:
             self.port = port
         return respond(result, code, log), port is not None

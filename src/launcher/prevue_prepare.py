@@ -40,8 +40,11 @@ def dictionary():
         return {}
 
 
-def say(key):
-    return dictionary().get(key, key)
+def say(key, **slots):
+    text = dictionary().get(key, key)
+    for name, value in slots.items():
+        text = text.replace("{" + name + "}", value)
+    return text
 
 
 def failure(directory, error):
@@ -221,7 +224,7 @@ def process_alive(pid):
 
 
 def target_file(mode, given):
-    file = given.get("show", "").split("#")[0] if mode == "start" else given.get("file", "")
+    file = given.get("file") or (given.get("show", "").split("#")[0] if mode == "start" else "")
     return str(Path(file).resolve()) if file and (mode == "warmup" or Path(file).exists()) else file
 
 

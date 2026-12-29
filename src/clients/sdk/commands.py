@@ -4,12 +4,13 @@ from typing import NamedTuple
 
 from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
 from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS
-from launcher import prevue_plan as plan
+from launcher import preview_names, prevue_plan as plan
 from launcher.auth import AuthenticationFailed
 from launcher.call import Call
 from launcher.lifecycle import open_viewer
+from launcher.prevue_prepare import say
 from launcher.prevue_result import placed, sealed
-from launcher.seats import object_of
+from launcher.seats import object_of, repo_root
 
 
 class Answer(NamedTuple):
@@ -26,9 +27,13 @@ def call_of(cwd, env, lang="", detail=False, mcp=False):
                 port_base=env.get("PREVUE_PORT_BASE") or "8791")
 
 
+def located(value):
+    return bool(value) and (isinstance(value, list) or os.path.isabs(value))
+
+
 def addressed(slot, repo, lang):
     arguments, spec = slot["arguments"], COMMANDS[slot["tool"]]
-    if not spec["takesProject"] or any(arguments.get(arg["name"]) for arg in spec["args"] if arg["kind"] in LOCATORS):
+    if not spec["takesProject"] or any(located(arguments.get(arg["name"])) for arg in spec["args"] if arg["kind"] in LOCATORS):
         arguments.pop("project", None)
     elif repo:
         arguments.setdefault("project", repo)
@@ -51,6 +56,8 @@ def show(client, given, started=None):
     reply = client.request("show", given)
     if reply.code == 3 and os.path.isfile(given["target"]):
         return started or start_for(client, given)
+    if not started and not os.path.isabs(given["target"]) and object_of(reply.text).get("server") is False:
+        return show_by_name(client, given) or reply
     shown, more = object_of(reply.text), {}
     if shown.get("tab"):
         client.mark_recent()
@@ -70,14 +77,32 @@ def unopened(answer):
     return {"opened": False} if answer.get("opened") is False else {}
 
 
-def start_for(client, given):
-    reply, attempted = client.start_for(given["target"], given["timeout"])
+def show_by_name(client, given):
+    name = given["target"]
+    root = repo_root(given.get("project") or client.call.cwd)
+    if not root:
+        return None
+    found = preview_names.find(root, name)
+    if not found:
+        return error(say("tabs.fqnNoSource" if "." in name else "tabs.notFqn", target=name), 1)
+    if len(found) > 1:
+        return error(say("tabs.fqnMany", target=name, candidates=", ".join(found)), 1, candidates=list(found))
+    file, = found.values()
+    reply = start_for(client, given, file)
+    answer = object_of(reply.text)
+    return respond(plan.by_name(answer, file, name, root, **kept(given, "index", "params")), reply.code, reply.log) if answer else reply
+
+
+def start_for(client, given, file=""):
+    index = given.get("index")
+    name = given["target"] + ("" if index is None else f"#{index}") if file else ""
+    reply, attempted = client.start_for(file or given["target"], given["timeout"], name)
     if not attempted:
         return reply
     shown = object_of(reply.text)
     if shown.get("authenticationFailed"):
         return reply
-    if "outcome" in shown and given.get("index") is None and not given.get("params"):
+    if "outcome" in shown and (name or index is None) and not given.get("params"):
         extra = {"preparationViewer", "reattached", "log"}
         own = {key: value for key, value in shown.items() if key not in extra}
         return respond(placed(own, started=True, **unopened(shown)), reply.code, reply.log)

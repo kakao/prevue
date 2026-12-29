@@ -60,39 +60,40 @@ def body(d):
     return {"command": d.get("command"), "elapsedSeconds": max(0, int(time.time() - started)), "log": d.get("log")}
 
 
-def show_call(file):
+def show_call(file, name="", project=""):
+    if name:
+        return {"tool": "show", "arguments": {"target": name, "project": project}}
     return {"tool": "show", "arguments": {"target": file}} if file else None
 
 
-def answer(outcome, d, file, ok):
+def answer(outcome, d, ok, following):
     command = d.get("command") or "preparation"
     r = {"ok": ok, "outcome": outcome, "preparing": [body(d)]}
     if outcome == "Preparing":
         r["error"] = "%s is already running in the background — wait for it with show, or stop it with stop" % command
-    nxt = show_call(file)
-    if nxt:
-        r["nextCall"] = nxt
+    if following:
+        r["nextCall"] = following
     return r
 
 
-def refuse(record, file):
+def refuse(record, following):
     d = current(record)
-    return None if d is None else (answer("Preparing", d, file, False), 1)
+    return None if d is None else (answer("Preparing", d, False, following), 1)
 
 
-def start(record, log, runs, command, root, file, argv, home):
+def start(record, log, runs, command, root, file, argv, home, following):
     os.makedirs(os.path.dirname(record), exist_ok=True)
     for _ in range(2):
         d = current(record)
         if d is not None:
-            return answer("Preparing", d, file, False), 1
+            return answer("Preparing", d, False, following), 1
         try:
             fd = os.open(record, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
             break
         except FileExistsError:
             continue
     else:
-        return answer("Preparing", read(record) or {"command": command}, file, False), 1
+        return answer("Preparing", read(record) or {"command": command}, False, following), 1
     try:
         with open(log, "w") as out:
             runner = subprocess.Popen([sys.executable, os.path.abspath(__file__), "run", record, log, runs, command, "--", *argv],
@@ -104,7 +105,7 @@ def start(record, log, runs, command, root, file, argv, home):
     d = {"command": command, "started": time.time(), "pid": runner.pid, "log": log, "root": root, "file": file, "home": home}
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
-    return answer("Started", d, file, True), 0
+    return answer("Started", d, True, following), 0
 
 
 def last_json(text):

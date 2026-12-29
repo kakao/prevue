@@ -18,7 +18,7 @@ def main(request):
     launcher = Launcher(Call(**request["call"]))
     if command == "autostart":
         try:
-            result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port)
+            result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port, arguments["name"])
         except AuthenticationFailed as failure:
             result, code, port = failure.response(), 3, None
         print(json.dumps({"result": result, "code": code, "port": port}, ensure_ascii=False))

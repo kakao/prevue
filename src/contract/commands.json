@@ -622,6 +622,12 @@
           "note": "Absolute path."
         },
         {
+          "name": "target",
+          "kind": "target",
+          "required": false,
+          "note": "Preview function name the following show opens instead of the whole file. Given by a nextCall."
+        },
+        {
           "name": "variant",
           "kind": "word",
           "required": false
