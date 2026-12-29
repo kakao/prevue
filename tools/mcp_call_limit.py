@@ -127,12 +127,14 @@ def agy_result(event):
 AGENTS = {"claude": (claude_argv, claude_result), "codex": (codex_argv, codex_result), "agy": (agy_argv, agy_result)}
 
 
-def measure(events, results, seconds):
+def measure(events, results, seconds, code):
     start = next((event for event in events if event["event"] == "start"), None)
     if start is None:
         raise Unmeasured("도구 호출이 서버에 오지 않았다")
     if start["seconds"] != seconds:
         raise Unmeasured("에이전트가 %s초를 넘겼다(%d초여야 한다)" % (start["seconds"], seconds))
+    if code != 0:
+        raise Unmeasured("에이전트가 재는 도중 비정상으로 끝났다")
     result = next((at for at in results if at >= start["at"]), None)
     if result is None:
         raise Unmeasured("에이전트가 도구 결과를 내지 않고 끝났다")
@@ -207,7 +209,7 @@ def run(name, seconds, folder, children):
         del children[name]
         stop(child)
     try:
-        return row(name, version_of(name), measure(read_events(log), times, seconds))
+        return row(name, version_of(name), measure(read_events(log), times, seconds, child.returncode))
     except Unmeasured as reason:
         with open(errors, encoding="utf-8") as err:
             raise Unmeasured("%s(종료 %d)\n%s\n%s" % (reason, child.returncode, last[-600:], err.read().strip()[-600:]))
