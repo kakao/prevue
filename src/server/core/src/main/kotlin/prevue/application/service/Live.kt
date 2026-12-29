@@ -124,7 +124,7 @@ class Live @Inject internal constructor(
             is Scrolling.Picked.Found -> picked
         }
         val box = found.container.box
-        val amount = Scrolling.screens(screens, until != null)
+        val amount = Scrolling.screens(screens, target != null)
         val side = ScrollReport.Pane(box, !horizontal, amount > 0, found.frame)
         val seek = target?.let { Scrolling.Seek(it, before.tree, side) }
         val passage = ScrollPassed(before.tree, side)
