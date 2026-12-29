@@ -116,18 +116,17 @@ style:
       - { value: 'java.io.*', reason: ':core는 JDK 파일 입출력을 모른다 — 파일 역할별 값과 포트로' }
       - { value: 'java.nio.file.*', reason: &nio ':core는 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
       - { value: 'kotlin.io.path.*', reason: *nio }
+  ForbiddenImport/domain:
+    active: true
+    includes: ['**/prevue/domain/**']
+    forbiddenImports:
+      - { value: 'prevue.*', reason: '도메인은 모델과 정책, 공통 보조만 쓴다' }
+    allowedImports: ['prevue.domain.model.*', 'prevue.domain.policy.*', 'prevue.common.*']
   ForbiddenImport/model:
     active: true
     includes: ['**/prevue/domain/model/**']
     forbiddenImports:
-      - { value: 'prevue.*', reason: '모델은 다른 모델과 공통 보조만 쓴다' }
-    allowedImports: ['prevue.domain.model.*', 'prevue.common.*']
-  ForbiddenImport/policy:
-    active: true
-    includes: ['**/prevue/domain/policy/**']
-    forbiddenImports:
-      - { value: 'prevue.*', reason: '정책은 모델과 정책, 공통 보조만 쓴다' }
-    allowedImports: ['prevue.domain.model.*', 'prevue.domain.policy.*', 'prevue.common.*']
+      - { value: 'prevue.domain.policy.*', reason: '모델은 정책을 모른다' }
   ForbiddenImport/port:
     active: true
     includes: ['**/prevue/application/port/**']
