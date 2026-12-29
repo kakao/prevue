@@ -116,6 +116,12 @@ class AgentActionsTest {
         assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer(null, "Surface", listOf(0, 300, 200, 400)))), touched)
     }
 
+    @Test fun `덮은 프로젝트 코드가 팝업을 여는 호출이라 넓이가 없으면 코드 위치 없이 팝업의 상자로 알린다`() {
+        val uc = covered(Cover.By(listOf(ours("AlertDialog", 21, 0, height = 0), ViewNode("", "", -1, 0, 300, 200, 400))))
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer(null, "AlertDialog", listOf(0, 300, 200, 400)))), touched)
+    }
+
     @Test fun `덮인 자리에서도 끌기와 떼기는 보낸다`() {
         val uc = covered(Cover.By(listOf(node("Button", 21, 300))))
         for (type in listOf("drag", "release")) runBlocking { uc.live.touchAt("Card.kt:10", type, "test", settle = true) }

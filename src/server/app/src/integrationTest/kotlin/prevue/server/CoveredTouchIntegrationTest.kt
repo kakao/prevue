@@ -125,14 +125,45 @@ class CoveredTouchIntegrationTest {
         assertTrue(seen("above 1") != null && seen("below 0") != null, "위 글자만 눌려야 한다")
     }
 
-    @Test fun `팝업이 받는 자리는 누르고 덮였는지 모른다고 경고한다`() {
+    private val popups = "CoveredTouchPreviews.kt"
+
+    @Test fun `팝업이 덮은 글자를 겨냥하면 누르지 않고 팝업 안의 글자를 알린다`() {
         open("CoveredTouchPreviewsKt.CoveredByPopupPreview")
-        val file = "CoveredTouchPreviews.kt"
-        pressed(line(file, "Text(\"clear"))
-        for (marker in listOf("Text(\"under", "Text(\"popup\"")) {
-            val touched = touch(line(file, marker)) as TouchResult.Settled
-            assertTrue(touched.result.shot.out.warnings.single().contains("다른 창"), "$marker: ${touched.result.shot.out.warnings}")
-        }
+        pressed(line(popups, "Text(\"clear"))
+        assertEquals(line(popups, "Text(\"popup\""), covered(line(popups, "Text(\"under")).by?.at)
+        assertTrue(seen("clear 1 popup 0") != null, "덮은 팝업이 눌렸다")
+        pressed(line(popups, "Text(\"popup\""))
+        assertTrue(seen("clear 1 popup 1") != null && seen("under 0") != null, "팝업의 글자가 눌리지 않았다")
+    }
+
+    @Test fun `화면 아래에 뜬 팝업의 글자를 겨냥하면 그 글자가 눌린다`() {
+        open("CoveredTouchPreviewsKt.PlacedPopupPreview")
+        assertEquals(line(popups, "Text(\"placed\""), covered(line(popups, "Text(\"lower")).by?.at)
+        val node = pressed(line(popups, "Text(\"placed\"")).aim!!.node
+        assertTrue(node.left > 0 && node.top > 0, "팝업의 글자가 창 안 좌표로 실렸다: $node")
+        assertTrue(seen("upper 0 placed 1") != null, "팝업의 글자가 눌리지 않았다")
+    }
+
+    @Test fun `누를 것이 없는 팝업이 덮어도 누르지 않는다`() {
+        open("CoveredTouchPreviewsKt.HintPopupPreview")
+        assertEquals(line(popups, "Text(\"hint\""), covered(line(popups, "Text(\"beneath")).by?.at)
+    }
+
+    @Test fun `다이얼로그 바깥의 글자는 누르지 않고 다이얼로그 안의 버튼은 누른다`() {
+        open("CoveredTouchPreviewsKt.CoveredByDialogPreview")
+        val by = covered(line(popups, "Text(\"outside")).by!!
+        assertEquals(null to "AlertDialog", by.at to by.name)
+        assertTrue(by.bounds[2] > by.bounds[0] && by.bounds[1] > 0, "다이얼로그의 상자가 아니다: ${by.bounds}")
+        assertTrue(seen("outside 0 confirmed 0 open true") != null, "다이얼로그가 닫혔다")
+        pressed(line(popups, "TextButton("))
+        assertTrue(seen("outside 0 confirmed 1 open true") != null, "다이얼로그의 버튼이 눌리지 않았다")
+    }
+
+    @Test fun `메뉴를 연 상자 밖으로 나온 항목도 겨냥하면 눌린다`() {
+        open("CoveredTouchPreviewsKt.CoveredByMenuPreview")
+        assertTrue(covered(line(popups, "Text(\"far")).by != null, "메뉴가 덮은 것으로 나오지 않았다")
+        pressed(line(popups, "Text(\"second"))
+        assertTrue(seen("picked 2 open true") != null, "둘째 항목이 눌리지 않았다")
     }
 
     companion object {
