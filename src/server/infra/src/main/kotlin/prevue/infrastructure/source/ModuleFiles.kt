@@ -1,11 +1,11 @@
 package prevue.infrastructure.source
 
 import java.io.File
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleNode
-import prevue.application.domain.model.ResourceRoot
-import prevue.application.domain.model.SourceRoot
-import prevue.application.domain.model.WatchRoot
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleNode
+import prevue.domain.model.ResourceRoot
+import prevue.domain.model.SourceRoot
+import prevue.domain.model.WatchRoot
 
 internal fun File.isUnder(root: File): Boolean = path.startsWith(root.path + File.separator)
 

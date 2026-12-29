@@ -55,7 +55,7 @@ class DiscardedCatchingResult(config: Config) :
     }
 
     private companion object {
-        val catchingFunctions = setOf("kotlin.runCatching", "prevue.application.lang.runCatchingCancellable")
+        val catchingFunctions = setOf("kotlin.runCatching", "prevue.common.runCatchingCancellable")
         val catchingNames = catchingFunctions.map { it.substringAfterLast('.') }.toSet()
         val handledTails = setOf(
             "kotlin.onFailure", "kotlin.getOrElse", "kotlin.getOrThrow", "kotlin.getOrDefault",

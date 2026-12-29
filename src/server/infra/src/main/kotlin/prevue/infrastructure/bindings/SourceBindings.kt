@@ -1,7 +1,7 @@
 package prevue.infrastructure.bindings
 
 import java.io.File
-import prevue.application.domain.model.WatchRoot
+import prevue.domain.model.WatchRoot
 import prevue.infrastructure.source.watchRoot
 import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.AppScope
@@ -12,8 +12,8 @@ import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
 import prevue.infrastructure.source.ProjectFiles
 import prevue.application.port.SourceFileRepository
-import prevue.application.lang.PrevueDispatchers
-import prevue.application.domain.model.ModuleGraph
+import prevue.common.PrevueDispatchers
+import prevue.domain.model.ModuleGraph
 
 @Qualifier
 public annotation class WatchRoots

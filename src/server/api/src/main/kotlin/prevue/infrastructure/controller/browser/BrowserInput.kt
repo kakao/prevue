@@ -8,13 +8,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.phrase
+import prevue.domain.model.phrase
 import prevue.application.service.Boards
 import prevue.application.service.Live
 import prevue.application.service.Status
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemUi
-import prevue.application.lang.PrevueDispatchers
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemUi
+import prevue.common.PrevueDispatchers
 
 @SingleIn(AppScope::class)
 @Inject

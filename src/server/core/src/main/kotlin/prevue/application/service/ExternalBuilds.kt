@@ -4,17 +4,17 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
-import prevue.application.domain.model.ExternalResult
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.phrase
-import prevue.application.domain.rule.ExternalPolicy
-import prevue.application.domain.rule.ExternalPolicy.Plan
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.domain.model.BuildChange
+import prevue.domain.model.ExternalResult
+import prevue.domain.model.Phrase
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.Verbatim
+import prevue.domain.model.phrase
+import prevue.domain.policy.ExternalPolicy
+import prevue.domain.policy.ExternalPolicy.Plan
+import prevue.domain.policy.StaleReasons
+import prevue.domain.model.BuildChange
 import prevue.application.port.Compiler
-import prevue.application.domain.model.FailureKind
+import prevue.domain.model.FailureKind
 import prevue.application.port.GalleryShots
 import prevue.application.port.SourceFileRepository
 

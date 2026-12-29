@@ -8,13 +8,13 @@ import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ChromeLayout
-import prevue.application.domain.model.ChromeMark
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.DpBox
-import prevue.application.domain.model.InkBand
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.rule.DeviceChrome
+import prevue.domain.model.ChromeLayout
+import prevue.domain.model.ChromeMark
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.DpBox
+import prevue.domain.model.InkBand
+import prevue.domain.model.ScreenSize
+import prevue.domain.policy.DeviceChrome
 
 class DeviceChromePainterTest {
     private val camera = 0xff050505.toInt()

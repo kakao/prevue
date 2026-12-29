@@ -1,15 +1,15 @@
 package prevue.infrastructure.render
 
 import prevue.infrastructure.bindings.SystemClocks
-import prevue.application.domain.model.Verbatim
+import prevue.domain.model.Verbatim
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.FailureKind
+import prevue.domain.model.PreviewSpec
 import prevue.server.fake.realDispatchers
 
 class BuildOutputRetentionTest {

@@ -15,16 +15,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import prevue.application.domain.model.SourceIndex
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.ObservedSource
-import prevue.application.domain.model.SourceFile
-import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.ResourceId
-import prevue.application.domain.model.WatchRoot
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.SourceIndex
+import prevue.domain.model.SourceId
+import prevue.domain.model.ObservedSource
+import prevue.domain.model.SourceFile
+import prevue.domain.model.ResourceFile
+import prevue.domain.model.ResourceId
+import prevue.domain.model.WatchRoot
+import prevue.domain.model.ModuleGraph
 import prevue.application.port.SourceFileRepository
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 internal class ProjectFiles(
     private val repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,

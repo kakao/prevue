@@ -1,12 +1,12 @@
 package prevue.infrastructure.dump
 
 import java.io.File
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.infrastructure.source.sourceRoot
 import prevue.infrastructure.source.resourceRoot
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleNode
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleNode
+import prevue.common.runCatchingCancellable
 
 internal object WatchGraph {
     fun of(home: ClasspathSpec, base: ClasspathSpec): ModuleGraph {

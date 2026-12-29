@@ -2,7 +2,7 @@ package prevue.infrastructure.source
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.FileMatch
+import prevue.domain.model.FileMatch
 
 class FilePolicyTest {
     @Test fun `모듈 소스 루트 안쪽을 먼저 보고 거기서도 갈리면 묻는다`() {

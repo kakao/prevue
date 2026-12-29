@@ -1,13 +1,13 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.Keyed
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.phrase
+import prevue.domain.model.SourceId
+import prevue.domain.model.Keyed
+import prevue.domain.model.Phrase
+import prevue.domain.model.Verbatim
+import prevue.domain.model.phrase
 import prevue.infrastructure.controller.http.mapper.relTo
 import prevue.infrastructure.controller.http.mapper.toJson
-import prevue.application.domain.model.PreviewIndex
+import prevue.domain.model.PreviewIndex
 
 internal fun BrowserState.toJson(): Map<String, Any?> = mapOf(
     "version" to version,

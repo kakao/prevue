@@ -3,12 +3,12 @@ package prevue.infrastructure.render
 import com.android.tools.rendering.ProblemSeverity
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.lines
-import prevue.application.domain.model.phrase
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.FailureKind
+import prevue.domain.model.Phrase
+import prevue.domain.model.Verbatim
+import prevue.domain.model.lines
+import prevue.domain.model.phrase
 
 internal data class RenderVerdict(val failure: FailureKind?, val message: Phrase?, val warnings: List<String>, val blank: Blank? = null) {
     enum class Blank { NO_METHOD, EMPTY_TREE }

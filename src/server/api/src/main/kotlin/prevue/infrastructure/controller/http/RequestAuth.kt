@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 
 public fun interface RequestAccess {
     public suspend fun authenticate(exchange: HttpExchange, port: Int): HttpExchange?

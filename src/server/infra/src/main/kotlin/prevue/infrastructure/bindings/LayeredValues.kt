@@ -2,10 +2,10 @@ package prevue.infrastructure.bindings
 
 import dev.zacsweers.metro.Inject
 import java.io.File
-import prevue.application.domain.model.ResourceEntry
-import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
+import prevue.domain.model.ResourceEntry
+import prevue.domain.model.ResourceFile
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.dump.ClasspathSpec

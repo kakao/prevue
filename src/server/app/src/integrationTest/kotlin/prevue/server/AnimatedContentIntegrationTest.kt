@@ -11,10 +11,10 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.Bitmap
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.rule.NodeTarget
+import prevue.domain.model.Bitmap
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
+import prevue.domain.policy.NodeTarget
 import prevue.server.fake.realDispatchers
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.dump.ClasspathSpec

@@ -11,10 +11,10 @@ import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
 import prevue.infrastructure.controller.browser.previewFilesJson
 import prevue.infrastructure.controller.http.mapper.toJson
-import prevue.application.domain.model.ComposableOrigin
-import prevue.application.domain.model.Pointed
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.WorkspaceEvent
+import prevue.domain.model.ComposableOrigin
+import prevue.domain.model.Pointed
+import prevue.domain.model.SourceChange
+import prevue.domain.model.WorkspaceEvent
 
 class PreviewCatalogTest {
     private val fx = Fixture(previews = 2)

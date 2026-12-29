@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 
 internal class SessionClock(private val monotonic: MonotonicClock) {
     private var lastReal = monotonic.nowNs()

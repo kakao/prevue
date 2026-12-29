@@ -7,13 +7,13 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.render.BootingEngine
-import prevue.application.lang.Clock
+import prevue.common.Clock
 import prevue.application.port.Compiler
 import prevue.application.port.GalleryShots
 import prevue.infrastructure.store.FileGalleryShots
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 import prevue.application.port.ResourceValues
 
 @ContributesTo(AppScope::class)

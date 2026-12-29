@@ -1,6 +1,6 @@
 package prevue.infrastructure.dump
 
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.infrastructure.source.contains
 import prevue.infrastructure.source.ownerOf
 import prevue.infrastructure.source.sourceRoot

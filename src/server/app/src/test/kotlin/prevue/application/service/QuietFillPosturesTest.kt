@@ -11,10 +11,10 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.DeviceInsetInputs
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.ScreenSize
-import prevue.application.lang.Clock
+import prevue.domain.model.DeviceInsetInputs
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.ScreenSize
+import prevue.common.Clock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
@@ -230,7 +230,7 @@ class QuietFillPosturesTest {
         assertEquals(setOf("fold8"), uc.drawn().keys.map { it.key }.toSet(), "라이브 첫 장의 복사본만 싣는다")
     }
 
-    private fun firstTry(key: String): (prevue.application.domain.model.PreviewSpec) -> Boolean {
+    private fun firstTry(key: String): (prevue.domain.model.PreviewSpec) -> Boolean {
         val seen = java.util.concurrent.atomic.AtomicBoolean()
         return { it.previewId.endsWith("@$key") && seen.compareAndSet(false, true) }
     }

@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -10,11 +10,11 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ExternalResult
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.rule.buildPending
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.FailureKind
+import prevue.domain.model.ExternalResult
+import prevue.domain.model.WaitResult
+import prevue.domain.policy.buildPending
+import prevue.domain.model.BuildChange
+import prevue.domain.model.FailureKind
 import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled

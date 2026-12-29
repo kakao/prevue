@@ -1,9 +1,9 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.rule.Thumbnails
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.RenderOutput
-import prevue.application.lang.MonotonicClock
+import prevue.domain.policy.Thumbnails
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.RenderOutput
+import prevue.common.MonotonicClock
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
@@ -22,7 +22,7 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 import prevue.application.port.PendingRender
 import prevue.application.port.RenderFiles
 import prevue.infrastructure.json.Json

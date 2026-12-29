@@ -1,8 +1,8 @@
 package prevue.infrastructure.bindings
 
 import java.time.Instant
-import prevue.application.lang.Clock
-import prevue.application.lang.MonotonicClock
+import prevue.common.Clock
+import prevue.common.MonotonicClock
 
 public object SystemClocks {
     public val wall: Clock = object : Clock {

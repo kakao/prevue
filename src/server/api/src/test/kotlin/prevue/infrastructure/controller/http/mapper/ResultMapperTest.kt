@@ -3,22 +3,22 @@ package prevue.infrastructure.controller.http.mapper
 import prevue.server.fake.asSourceFile
 import java.io.File
 import java.time.Instant
-import prevue.application.domain.model.Coverer
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.rule.CompileOrder
-import prevue.application.domain.rule.StaleReasons
+import prevue.domain.model.Coverer
+import prevue.domain.model.SourceId
+import prevue.domain.model.CompileResult
+import prevue.domain.policy.CompileOrder
+import prevue.domain.policy.StaleReasons
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.Progress
-import prevue.application.domain.model.Semantics
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.model.GoneItem
-import prevue.application.domain.model.TabView
-import prevue.application.domain.model.SeenItem
-import prevue.application.domain.model.Miss
-import prevue.application.domain.model.TypeResult
-import prevue.application.domain.rule.NodeTarget
+import prevue.domain.model.Progress
+import prevue.domain.model.Semantics
+import prevue.domain.model.ViewNode
+import prevue.domain.model.GoneItem
+import prevue.domain.model.TabView
+import prevue.domain.model.SeenItem
+import prevue.domain.model.Miss
+import prevue.domain.model.TypeResult
+import prevue.domain.policy.NodeTarget
 
 class ResultMapperTest {
     private val node = ViewNode("Row", "Cards.kt", 3, 0, 0, 10, 10)

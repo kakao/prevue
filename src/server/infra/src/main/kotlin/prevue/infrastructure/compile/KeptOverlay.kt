@@ -2,7 +2,7 @@ package prevue.infrastructure.compile
 
 import java.io.File
 import prevue.infrastructure.source.isUnder
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 import prevue.infrastructure.json.Json
 
 internal class KeptModule(

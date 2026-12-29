@@ -18,14 +18,14 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import prevue.application.domain.model.Board
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.CardWrite
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.ModuleNode
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.Verbatim
+import prevue.domain.model.Board
+import prevue.domain.model.CardResult
+import prevue.domain.model.CardWrite
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.ModuleNode
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.Verbatim
 import prevue.server.fake.FakeClock
 import prevue.infrastructure.store.InMemoryWorkspaceStore
 

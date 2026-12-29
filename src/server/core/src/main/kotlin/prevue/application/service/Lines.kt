@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.SourceId
 
 internal object Lines {
     fun of(files: List<SourceId>, text: (SourceId) -> String?): Int? =

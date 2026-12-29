@@ -1,26 +1,26 @@
 package prevue.infrastructure.controller.http.mapper
 
-import prevue.application.domain.model.Coverer
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.CloseResult
-import prevue.application.domain.model.FocusResult
-import prevue.application.domain.model.TabView
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SaveTiming
-import prevue.application.domain.model.Settled
-import prevue.application.domain.model.Shot
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.Aim
-import prevue.application.domain.model.Miss
-import prevue.application.domain.model.Numbered
-import prevue.application.domain.model.Container
-import prevue.application.domain.model.ScrollResult
-import prevue.application.domain.model.SeenItem
-import prevue.application.domain.model.GoneItem
-import prevue.application.domain.model.Progress
-import prevue.application.domain.model.Semantics
-import prevue.application.domain.model.TouchResult
-import prevue.application.domain.model.TypeResult
+import prevue.domain.model.Coverer
+import prevue.domain.model.FailureKind
+import prevue.domain.model.CloseResult
+import prevue.domain.model.FocusResult
+import prevue.domain.model.TabView
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SaveTiming
+import prevue.domain.model.Settled
+import prevue.domain.model.Shot
+import prevue.domain.model.ShowResult
+import prevue.domain.model.Aim
+import prevue.domain.model.Miss
+import prevue.domain.model.Numbered
+import prevue.domain.model.Container
+import prevue.domain.model.ScrollResult
+import prevue.domain.model.SeenItem
+import prevue.domain.model.GoneItem
+import prevue.domain.model.Progress
+import prevue.domain.model.Semantics
+import prevue.domain.model.TouchResult
+import prevue.domain.model.TypeResult
 import prevue.infrastructure.controller.http.artifactUrl
 
 internal fun Shot.toJson(): Map<String, Any?> = out.toJson() + mapOf(

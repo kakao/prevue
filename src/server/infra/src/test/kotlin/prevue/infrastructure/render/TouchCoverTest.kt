@@ -3,8 +3,8 @@ package prevue.infrastructure.render
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.Cover
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.Cover
+import prevue.domain.model.ViewNode
 
 class TouchCoverTest {
     private class Layout(val parent: Layout?, val placed: Boolean = true)

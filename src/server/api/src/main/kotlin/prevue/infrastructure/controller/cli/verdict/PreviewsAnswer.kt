@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.cli.verdict
 
-import prevue.application.domain.model.ComposablePreviews
+import prevue.domain.model.ComposablePreviews
 import prevue.infrastructure.controller.http.mapper.composablePreviewsJson
 
 internal fun composablePreviews(of: String, found: ComposablePreviews?, repoRoot: String): Reply {

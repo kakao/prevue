@@ -1,14 +1,14 @@
 package prevue.application.service
 
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNotNull
-import prevue.application.domain.model.Keyed
-import prevue.application.domain.model.PhraseException
-import prevue.application.domain.model.TabMove
-import prevue.application.domain.model.TargetCandidates
+import prevue.domain.model.Keyed
+import prevue.domain.model.PhraseException
+import prevue.domain.model.TabMove
+import prevue.domain.model.TargetCandidates
 import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.future
-import prevue.application.domain.model.BoardFill
-import prevue.application.domain.model.Pointed
+import prevue.domain.model.BoardFill
+import prevue.domain.model.Pointed
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -34,21 +34,21 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.SystemUiState
+import prevue.domain.model.BuildChange
+import prevue.domain.model.FailureKind
+import prevue.domain.model.CardResult
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemUi
+import prevue.domain.model.SystemBars
+import prevue.domain.model.SystemUiState
 import org.junit.jupiter.api.assertThrows
-import prevue.application.domain.model.ExternalResult
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SkipReason
-import prevue.application.domain.model.Vacancy
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.model.WorkspaceEvent
+import prevue.domain.model.ExternalResult
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SkipReason
+import prevue.domain.model.Vacancy
+import prevue.domain.model.WaitResult
+import prevue.domain.model.WorkspaceEvent
 import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
@@ -72,11 +72,11 @@ class UseCaseTest {
         val during = CopyOnWriteArrayList<Any?>()
         fx.compiler.fails = { _, _ -> during += uc.status.read().work; false }
         uc.save(by = "watch")
-        assertEquals(listOf(prevue.application.domain.model.Work.Compiling(listOf(uc.sourceFiles.source(fx.file.observedSource().id)), "watch")), during.distinct())
+        assertEquals(listOf(prevue.domain.model.Work.Compiling(listOf(uc.sourceFiles.source(fx.file.observedSource().id)), "watch")), during.distinct())
         val after = uc.status.read()
         assertEquals("watch", after.shownBy)
         assertEquals(null, after.work)
-        assertTrue(after.lastShown is prevue.application.domain.model.ShowResult)
+        assertTrue(after.lastShown is prevue.domain.model.ShowResult)
     }
 
     @Test fun `컴파일이 실패해도 진행을 걷고 실패가 마지막으로 보여 준 것이다`() {
@@ -644,7 +644,7 @@ class UseCaseTest {
         assertFalse(runBlocking { uc.workspace.exclusive { uc.tabs.catchUpIfFree("status") } })
         assertEquals(before, fx.renderer.rerenders.get())
         assertTrue(runBlocking { uc.tabs.catchUpIfFree("status") })
-        assertEquals("status", (uc.workspace.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
+        assertEquals("status", (uc.workspace.now.lastResult as prevue.domain.model.ShowResult).shot.by)
     }
 
     @Test fun `정착 그림을 아직 싣지 않았을 때 맞추면 다시 그리지 않고 그 그림을 싣는다`() {
@@ -662,7 +662,7 @@ class UseCaseTest {
                 async(start = CoroutineStart.UNDISPATCHED) { uc.tabs.catchUp("viewer"); ws.now.lastResult }.also { settled.await(); drawn = fx.renderer.rerenders.get() }
             }.await()
             assertTrue(caught !== before)
-            assertEquals(settled.await().pending.out.preview, (caught as prevue.application.domain.model.Settled).shot.out.preview)
+            assertEquals(settled.await().pending.out.preview, (caught as prevue.domain.model.Settled).shot.out.preview)
             assertEquals(drawn, fx.renderer.rerenders.get())
             ws.exclusive { }
             assertSame(caught, ws.now.lastResult)
@@ -680,7 +680,7 @@ class UseCaseTest {
         val rerendered = fx.renderer.rerenders.get()
         val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, id), "viewer") }
         assertEquals(rerendered, fx.renderer.rerenders.get())
-        assertEquals("viewer", (ws.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
+        assertEquals("viewer", (ws.now.lastResult as prevue.domain.model.ShowResult).shot.by)
         assertEquals(ws.now.lastResult!!.image!!.absolutePath, sel.image)
     }
 
@@ -690,7 +690,7 @@ class UseCaseTest {
         val index = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
         val before = ws.now.board!!.cards[index].result
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         runBlocking { ws.exclusive { } }
         val after = ws.now.board!!.cards[index].result as CardResult.Drawn
         assertTrue(after !== before)
@@ -705,13 +705,13 @@ class UseCaseTest {
         val before = ws.now.board!!.cards[0].result
         val shown = ws.now.lastResult
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("터치의 정착", 2_000) { it.lastResult is prevue.application.domain.model.Settled && it.lastResult !== shown }
+        ws.state.awaitState("터치의 정착", 2_000) { it.lastResult is prevue.domain.model.Settled && it.lastResult !== shown }
         runBlocking { ws.exclusive { } }
         assertTrue(ws.now.board!!.cards[0].result === before)
     }
 
     private fun Workspace.failWriting(index: Int) = runBlocking {
-        exclusive { ed -> ed.updateBoard { it.record(index, it.gen, CardResult.WriteFailed(index, prevue.application.domain.model.Verbatim("디스크 가득"))) } }
+        exclusive { ed -> ed.updateBoard { it.record(index, it.gen, CardResult.WriteFailed(index, prevue.domain.model.Verbatim("디스크 가득"))) } }
     }
 
     @Test fun `그림이 없는 카드는 정착한 그림을 제 그림으로 갖는다`() {
@@ -720,9 +720,9 @@ class UseCaseTest {
         val index = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
         ws.failWriting(index)
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         runBlocking { ws.exclusive { } }
-        val settled = ws.now.lastResult as prevue.application.domain.model.Settled
+        val settled = ws.now.lastResult as prevue.domain.model.Settled
         assertEquals(settled.shot.out, (ws.now.board!!.cards[index].result as CardResult.Drawn).shot.out)
     }
 
@@ -830,7 +830,7 @@ class UseCaseTest {
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
         assertEquals(ws.now.board!!.focusCard.spec, fx.renderer.shown[entered])
-        val after = (ws.now.board!!.focusCard.result as prevue.application.domain.model.CardResult.Drawn).shot
+        val after = (ws.now.board!!.focusCard.result as prevue.domain.model.CardResult.Drawn).shot
         assertEquals("viewer", after.by)
         assertEquals(fx.renderer.opened.size, fx.renderer.closes.get())
     }
@@ -975,9 +975,9 @@ class UseCaseTest {
         val old = uc.heldCard(1, gate)
         assertEquals(ws.now.board!!.cards[1].spec, ws.now.current)
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         runBlocking { ws.exclusive { } }
-        val settled = (ws.now.lastResult as prevue.application.domain.model.Settled).shot.out
+        val settled = (ws.now.lastResult as prevue.domain.model.Settled).shot.out
 
         gate.countDown()
         old.get(5, TimeUnit.SECONDS)

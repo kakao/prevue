@@ -2,12 +2,12 @@ package prevue.infrastructure.controller.http.mapper
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.BarInsets
-import prevue.application.domain.model.BarLook
-import prevue.application.domain.model.InsetSource
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.SystemUiState
+import prevue.domain.model.BarInsets
+import prevue.domain.model.BarLook
+import prevue.domain.model.InsetSource
+import prevue.domain.model.SystemBars
+import prevue.domain.model.SystemUi
+import prevue.domain.model.SystemUiState
 
 class SystemUiJsonTest {
     @Test fun `기기 바는 모양 · 상태바 · 하단 dp 와 출처 사이트 · 측정 방식 · 주소를 싣는다`() {

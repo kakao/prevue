@@ -11,10 +11,10 @@ import com.android.layoutlib.bridge.impl.Layout
 import com.android.layoutlib.bridge.util.InsetUtil
 import com.android.tools.rendering.RenderTask
 import kotlin.math.roundToInt
-import prevue.application.domain.model.BarInsets
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.systemBars
+import prevue.domain.model.BarInsets
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.SystemBars
+import prevue.domain.model.systemBars
 
 internal object LayoutlibBars {
     private const val LIGHT_BARS_THEME = "@android:style/Theme.Material.Light.NoActionBar"

@@ -4,7 +4,7 @@ import java.io.File
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.ApkWithAssets
 import prevue.infrastructure.source.ValueDirs
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.ModuleGraph
 
 public class Watches internal constructor(
     public val watching: Boolean,

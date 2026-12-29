@@ -2,7 +2,7 @@ package prevue.infrastructure.render
 
 import java.lang.reflect.InvocationTargetException
 import java.util.WeakHashMap
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal class LiteralLedger {
     private val values = LinkedHashMap<String, LinkedHashMap<String, Any>>()

@@ -30,9 +30,9 @@ import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.RenderEngine
 import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.infrastructure.store.InMemoryWorkspaceStore
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.FailureKind
+import prevue.domain.model.ModuleGraph
 import prevue.server.fake.awaitBoardFilled
 import prevue.infrastructure.json.Json
 import javax.imageio.ImageIO
@@ -110,7 +110,7 @@ class BlankRenderIntegrationTest {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("Color.Blue", "Color.Green"))
         val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
-        assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
+        assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         assertEquals(before, compiler.recompiled)
     }
 
@@ -118,7 +118,7 @@ class BlankRenderIntegrationTest {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("fun BlankStub(modifier: Modifier = Modifier)", "fun BlankStub(modifier: Modifier = Modifier, tall: Boolean = true)"))
         val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
-        assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
+        assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         runBlocking { engine.awaitWrites() }
         val last = ws.now.lastResult!!
         val tree = Json.parse(last.tree!!.asFile().readText()) as Map<*, *>
@@ -134,7 +134,7 @@ class BlankRenderIntegrationTest {
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         val shared = runBlocking { engine.show(spec, ownLoader = false).written() }
         val own = runBlocking { engine.show(spec, ownLoader = true).written() }
-        val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
+        val seen = { o: prevue.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
         assertTrue(!shared.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(shared)}")
         assertEquals(FailureKind.EXCEPTION, own.failure, "새 로더 · ${seen(own)} · wait=$w")
         assertEquals(FailureKind.EXCEPTION, shared.failure, "공유 로더 · ${seen(shared)} · wait=$w")
@@ -218,7 +218,7 @@ class ShadowedOverloadRenderIntegrationTest {
         assertEquals(0, compiler.recompiled, "보정을 껐으면 다시 컴파일하지 않는다")
         runBlocking { engine.codeChanged() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
-        val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
+        val seen = { o: prevue.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
         val first = runBlocking { engine.show(spec, ownLoader = false).written() }
         val again = runBlocking { engine.show(spec, ownLoader = false).written() }
         assertTrue(!again.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(again)}")
@@ -239,7 +239,7 @@ class NoPreloadRenderIntegrationTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val appRoot = File(out, "app").canonicalFile
     private lateinit var stub: File
-    private lateinit var base: prevue.application.domain.model.PreviewSpec
+    private lateinit var base: prevue.domain.model.PreviewSpec
     private val preloaded = mutableMapOf<String, Report>()
     private var ownShadowed: Report? = null
 
@@ -326,6 +326,6 @@ class NoPreloadRenderIntegrationTest {
         const val SHADOWED = "shadowed"
         const val THROWN = "thrown"
 
-        fun report(o: prevue.application.domain.model.RenderOutput) = Report(o.ok, o.failure, o.warnings, o.message?.text?.lineSequence()?.first())
+        fun report(o: prevue.domain.model.RenderOutput) = Report(o.ok, o.failure, o.warnings, o.message?.text?.lineSequence()?.first())
     }
 }

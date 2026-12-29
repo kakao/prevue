@@ -8,9 +8,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.Work
-import prevue.application.domain.model.WorkspaceState
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.Work
+import prevue.domain.model.WorkspaceState
 import prevue.application.port.WorkspaceStore
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph

@@ -16,8 +16,8 @@ import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.HttpGateway
 import prevue.application.service.Live
-import prevue.application.lang.PrevueDispatchers
-import prevue.application.lang.MonotonicClock
+import prevue.common.PrevueDispatchers
+import prevue.common.MonotonicClock
 
 @ContributesTo(AppScope::class)
 @BindingContainer

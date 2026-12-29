@@ -5,9 +5,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ComposableDefinition
-import prevue.application.domain.model.ComposablePreview
-import prevue.application.domain.model.ComposablePreviews
+import prevue.domain.model.ComposableDefinition
+import prevue.domain.model.ComposablePreview
+import prevue.domain.model.ComposablePreviews
 import prevue.infrastructure.controller.cli.command.Card
 import prevue.infrastructure.controller.cli.command.Previews
 import prevue.infrastructure.controller.cli.command.Reload

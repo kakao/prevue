@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.domain.model.SemanticNode
+import prevue.domain.model.SemanticNode
 
 internal class SemanticsReader {
     private val warnOnce = WarnOnce("시맨틱 트리를 읽지 못했다 — scroll 응답에 semantics 가 빠진다")

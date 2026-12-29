@@ -10,11 +10,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SkipReason
-import prevue.application.lang.Clock
+import prevue.domain.model.CardResult
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SkipReason
+import prevue.common.Clock
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled

@@ -1,8 +1,8 @@
 package prevue.application.port
 
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.SourceRoot
+import prevue.domain.model.SourceId
+import prevue.domain.model.CompileResult
+import prevue.domain.model.SourceRoot
 
 interface Compiler {
     suspend fun compileSources(module: String, files: List<SourceId>): CompileResult

@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import prevue.application.domain.model.Verbatim
-import prevue.application.lang.PrevueDispatchers
+import prevue.domain.model.Verbatim
+import prevue.common.PrevueDispatchers
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.SystemClocks

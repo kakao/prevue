@@ -3,7 +3,7 @@ package prevue.infrastructure.dump
 import java.io.File
 import java.util.zip.ZipFile
 import prevue.infrastructure.source.isUnder
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal class GradleOriginals(private val files2: File, private val outDir: File) {
 

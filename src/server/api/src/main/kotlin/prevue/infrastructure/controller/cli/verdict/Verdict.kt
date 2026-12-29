@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.cli.verdict
 
-import prevue.application.domain.model.FailureKind
+import prevue.domain.model.FailureKind
 import prevue.infrastructure.controller.cli.command.Command
 
 internal const val DONE = 0

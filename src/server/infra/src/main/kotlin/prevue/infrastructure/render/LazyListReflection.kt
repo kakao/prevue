@@ -3,7 +3,7 @@ package prevue.infrastructure.render
 import java.lang.reflect.Method
 import java.util.IdentityHashMap
 import java.util.Optional
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 
 internal object LazyListReflection {
     private const val LIST_STATE = "androidx.compose.foundation.lazy.LazyListState"

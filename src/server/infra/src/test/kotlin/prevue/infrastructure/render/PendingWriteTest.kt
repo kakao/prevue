@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.Verbatim
+import prevue.domain.model.FailureKind
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.Verbatim
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.server.fake.dispatchersOn
 

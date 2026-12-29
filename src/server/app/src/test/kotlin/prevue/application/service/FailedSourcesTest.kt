@@ -10,10 +10,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.rule.StaleReasons
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SourceChange
+import prevue.domain.model.WaitResult
+import prevue.domain.policy.StaleReasons
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled

@@ -20,8 +20,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
-import prevue.application.domain.model.LiveTree
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.LiveTree
+import prevue.domain.model.ViewNode
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 

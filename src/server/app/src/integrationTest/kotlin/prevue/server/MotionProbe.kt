@@ -15,11 +15,11 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.Bitmap
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.rule.NodeTarget
+import prevue.domain.model.Bitmap
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.ViewNode
+import prevue.domain.policy.NodeTarget
 import prevue.application.port.LiveSession
 import prevue.server.fake.realDispatchers
 import prevue.infrastructure.bindings.SystemClocks

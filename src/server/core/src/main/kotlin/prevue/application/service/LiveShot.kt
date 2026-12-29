@@ -1,27 +1,27 @@
 package prevue.application.service
 
-import prevue.application.domain.model.SourceFile
-import prevue.application.lang.MonotonicClock
+import prevue.domain.model.SourceFile
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
-import prevue.application.domain.model.Postures
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.Work
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.rule.buildPending
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.Postures
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.Work
+import prevue.domain.model.CardResult
+import prevue.domain.policy.buildPending
+import prevue.common.runCatchingCancellable
 import prevue.application.port.PendingRender
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.Settled
-import prevue.application.domain.model.Shot
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.rule.StaleReasons
+import prevue.domain.model.CompileResult
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.FailureKind
+import prevue.domain.model.Settled
+import prevue.domain.model.Shot
+import prevue.domain.model.ShowResult
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.policy.StaleReasons
 
 @SingleIn(AppScope::class)
 @Inject

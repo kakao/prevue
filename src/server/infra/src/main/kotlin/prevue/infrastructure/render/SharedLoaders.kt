@@ -5,7 +5,7 @@ import com.android.tools.rendering.classloading.ModuleClassLoader
 import java.io.File
 import kotlin.concurrent.withLock
 import prevue.infrastructure.dump.ClasspathSpec
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 
 internal class SharedLoaders(private val spec: ClasspathSpec, surfaces: RendererSurfaces) {
     enum class Role { LIVE, ASIDE, ISOLATED }

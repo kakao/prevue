@@ -2,8 +2,8 @@ package prevue.infrastructure.render
 
 import java.util.Collections
 import java.util.IdentityHashMap
-import prevue.application.domain.model.Cover
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.Cover
+import prevue.domain.model.ViewNode
 
 internal class TouchCover(
     private val tree: List<ComposeNode>, private val top: Any, private val placed: (Any) -> Boolean, private val parent: (Any) -> Any?,

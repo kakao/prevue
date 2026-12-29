@@ -3,7 +3,7 @@ package prevue.infrastructure.render
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.ViewNode
 
 class LazyListPlacementTest {
     private fun node(l: Int, t: Int, r: Int, b: Int, name: String = "Item") = ViewNode(name, "A.kt", 1, l, t, r, b)

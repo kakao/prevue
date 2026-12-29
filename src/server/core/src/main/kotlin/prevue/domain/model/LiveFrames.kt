@@ -1,0 +1,3 @@
+package prevue.domain.model
+
+class LiveFrame(val seq: Long, val image: Bitmap, val rest: Boolean)

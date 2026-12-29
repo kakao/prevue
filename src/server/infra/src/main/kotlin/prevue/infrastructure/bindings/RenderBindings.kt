@@ -1,6 +1,6 @@
 package prevue.infrastructure.bindings
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.AppScope
@@ -9,7 +9,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.runCatchingCancellable
 import prevue.infrastructure.compile.HotCompiler
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.render.ApkWithAssets
@@ -17,7 +17,7 @@ import prevue.infrastructure.render.BootingEngine
 import prevue.infrastructure.render.RenderEngine
 import prevue.infrastructure.source.SourcePreviewRepository
 import prevue.application.port.PreviewRepository
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 @ContributesTo(AppScope::class)
 @BindingContainer

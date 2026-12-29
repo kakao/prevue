@@ -1,7 +1,7 @@
 package prevue.infrastructure.source
 
 import java.util.regex.Pattern
-import prevue.application.domain.model.SourceOutline
+import prevue.domain.model.SourceOutline
 
 internal object ComposableCalls {
     private val definitionRe = Regex(

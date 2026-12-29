@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -10,13 +10,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.LiteralSite
-import prevue.application.domain.model.LiteralTable
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.WaitResult
+import prevue.domain.model.BuildChange
+import prevue.domain.model.CompileResult
+import prevue.domain.model.LiteralSite
+import prevue.domain.model.LiteralTable
+import prevue.domain.model.SourceChange
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.WaitResult
 import prevue.server.fake.TestGraph
 
 class LiteralPatchesTest {

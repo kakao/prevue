@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.http
 
-import prevue.application.domain.model.BuildOutput
+import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import java.io.File
 import java.net.HttpURLConnection
@@ -15,9 +15,9 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
-import prevue.application.domain.model.Bitmap
-import prevue.application.lang.Clock
-import prevue.application.domain.model.Frame
+import prevue.domain.model.Bitmap
+import prevue.common.Clock
+import prevue.domain.model.Frame
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitState
 import prevue.server.fake.awaitUntil
@@ -92,8 +92,8 @@ class ContractTest {
         check("render.at", post("/render", mapOf("at" to 100)))
         check("touch", post("/touch", mapOf("x" to 10, "y" to 10)))
         check("touch.no-settle", post("/touch", mapOf("x" to 10, "y" to 10, "noSettle" to true)))
-        fun n(line: Int, top: Int) = prevue.application.domain.model.ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
-        fx.renderer.liveTree = prevue.application.domain.model.LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300), n(4, 500), n(5, 3000)))
+        fun n(line: Int, top: Int) = prevue.domain.model.ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
+        fx.renderer.liveTree = prevue.domain.model.LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300), n(4, 500), n(5, 3000)))
         check("touch.at", post("/touch", mapOf("at" to "Cards.kt:4")))
         check("touch.at.choose", post("/touch", mapOf("at" to "Cards.kt:3")))
         check("touch.at.offscreen", post("/touch", mapOf("at" to "Cards.kt:5")))
@@ -105,7 +105,7 @@ class ContractTest {
         check("type.no-field", post("/type", mapOf("text" to "x")))
         fx.renderer.typeError = null
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         check("status.settled", settledStatus())
         check("board.settled", get("/board"))
         check("selection.none", get("/selection"))
@@ -165,7 +165,7 @@ class ContractTest {
         ws.awaitBoardFilled()
         post("/focus", mapOf("index" to 0, "on" to true))
         post("/reload", mapOf("files" to listOf(f)))
-        ws.state.awaitState("다시 읽은 한 장의 정착") { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("다시 읽은 한 장의 정착") { it.lastResult is prevue.domain.model.Settled }
         fx.compiler.ok = false
         post("/reload", mapOf("files" to listOf(f)))
         misses += checkState("error") { it["screen"] == "focus" && it["error"] != null }
@@ -181,7 +181,7 @@ class ContractTest {
         fx.compiler.ok = true
         post("/reload", mapOf("files" to listOf(f))); ws.awaitBoardFilled()
 
-        val built = prevue.application.domain.model.BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
+        val built = prevue.domain.model.BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         runBlocking { uc.externalBuilds.applyBuild(built, done = false) }
         check("wait.build-pending", post("/wait", mapOf("files" to listOf(f), "timeout" to 0.05)))
         runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
@@ -247,7 +247,7 @@ class ContractTest {
 
     private fun awaitDevice(id: String) = awaitUntil("$id 자세와 응답 준비") {
         val s = uc.status.read()
-        val size = s.size as? prevue.application.domain.model.ScreenSize.Device
+        val size = s.size as? prevue.domain.model.ScreenSize.Device
         size?.model?.id == id && s.work == null && ws.now.postures?.next(size) == null && ws.now.postures != null
     }
 

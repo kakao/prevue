@@ -7,7 +7,7 @@ import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import prevue.application.domain.model.ComposableOrigin
+import prevue.domain.model.ComposableOrigin
 
 class PackageOriginsTest {
     @TempDir lateinit var dir: Path

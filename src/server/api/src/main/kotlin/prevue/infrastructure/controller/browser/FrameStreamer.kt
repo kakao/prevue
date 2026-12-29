@@ -1,6 +1,6 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -15,9 +15,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.LiveFrame
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.lang.PrevueDispatchers
+import prevue.domain.model.LiveFrame
+import prevue.common.runCatchingCancellable
+import prevue.common.PrevueDispatchers
 
 internal data class StreamStats(
     val encoded: Long = 0,

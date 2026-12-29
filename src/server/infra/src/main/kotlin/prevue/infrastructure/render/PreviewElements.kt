@@ -3,8 +3,8 @@ package prevue.infrastructure.render
 import com.android.tools.render.StandaloneRenderModelModule
 import com.android.tools.render.compose.ComposeScreenshot
 import java.io.File
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.PreviewSpec
+import prevue.common.runCatchingCancellable
 
 internal class PreviewElements(
     private val module: StandaloneRenderModelModule,

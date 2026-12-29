@@ -2,8 +2,8 @@ package prevue.infrastructure.render
 
 import android.view.View
 import java.lang.reflect.Method
-import prevue.application.domain.model.Cover
-import prevue.application.domain.model.ViewNode
+import prevue.domain.model.Cover
+import prevue.domain.model.ViewNode
 
 internal class TouchReceivers {
     fun cover(session: LayoutlibSession, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {

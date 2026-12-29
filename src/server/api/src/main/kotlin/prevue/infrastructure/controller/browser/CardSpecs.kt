@@ -1,9 +1,9 @@
 package prevue.infrastructure.controller.browser
 
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.Verbatim
-import prevue.application.domain.model.phrase
+import prevue.domain.model.Phrase
+import prevue.domain.model.SystemBars
+import prevue.domain.model.Verbatim
+import prevue.domain.model.phrase
 import kotlin.math.roundToInt
 
 internal data class CardSpec(val kind: String, val text: Phrase) {

@@ -1,7 +1,7 @@
 package prevue.application.port
 
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.PreviewSpec
 
 interface PreviewRenderer {
     suspend fun ready() {}

@@ -1,6 +1,6 @@
 package prevue.infrastructure.render
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.InputDevice
@@ -19,12 +19,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.Callable
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import prevue.application.domain.model.AppInsets
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.systemBars
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.domain.model.Frame
+import prevue.domain.model.AppInsets
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.SystemBars
+import prevue.domain.model.systemBars
+import prevue.common.runCatchingCancellable
+import prevue.domain.model.Frame
 import prevue.application.port.PendingRender
 
 internal class LayoutlibSession(

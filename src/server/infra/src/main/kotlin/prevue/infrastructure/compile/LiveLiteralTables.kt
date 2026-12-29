@@ -6,9 +6,9 @@ import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
-import prevue.application.lang.runCatchingCancellable
-import prevue.application.domain.model.LiteralSite
-import prevue.application.domain.model.LiteralTable
+import prevue.common.runCatchingCancellable
+import prevue.domain.model.LiteralSite
+import prevue.domain.model.LiteralTable
 
 internal object LiveLiteralTables {
     fun read(dir: File, sources: List<File>, since: Long): List<LiteralTable> {

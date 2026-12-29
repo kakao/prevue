@@ -10,8 +10,8 @@ import com.android.tools.rendering.RenderService
 import com.android.tools.rendering.RenderTask
 import java.lang.reflect.Field
 import java.util.concurrent.locks.Lock
-import prevue.application.domain.model.phrase
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.phrase
+import prevue.common.runCatchingCancellable
 
 internal class Surface<T>(val label: String, val needs: Surface<*>? = null, open: () -> T) {
     val value: T by lazy(open)

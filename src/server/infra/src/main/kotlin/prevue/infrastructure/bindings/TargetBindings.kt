@@ -8,8 +8,8 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import prevue.infrastructure.dump.ClasspathSpec
 import prevue.infrastructure.dump.WatchGraph
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleInfo
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
 
 internal class CompilerToolchain(val compilerDir: File, val bridge: File, val androidJar: File)
 

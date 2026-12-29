@@ -10,10 +10,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.CardOverride
-import prevue.application.domain.model.EdgeToEdge
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
+import prevue.domain.model.CardOverride
+import prevue.domain.model.EdgeToEdge
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
 import prevue.server.fake.realDispatchers
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.render.ApkManifest

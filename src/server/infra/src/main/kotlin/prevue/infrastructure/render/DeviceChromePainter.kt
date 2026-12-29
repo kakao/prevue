@@ -11,18 +11,18 @@ import java.awt.geom.Ellipse2D
 import java.awt.geom.Rectangle2D
 import java.awt.image.BufferedImage
 import java.io.File
-import prevue.application.domain.model.BarLook
-import prevue.application.domain.model.ChromeLayout
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.ChromeMark
-import prevue.application.domain.model.DpBox
-import prevue.application.domain.model.IconSet
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.systemBars
-import prevue.application.domain.rule.DeviceChrome
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.BarLook
+import prevue.domain.model.ChromeLayout
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.ChromeMark
+import prevue.domain.model.DpBox
+import prevue.domain.model.IconSet
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemBars
+import prevue.domain.model.systemBars
+import prevue.domain.policy.DeviceChrome
+import prevue.common.runCatchingCancellable
 
 internal class DeviceChromePainter(private val android: TimeGlyphs) {
     companion object {
