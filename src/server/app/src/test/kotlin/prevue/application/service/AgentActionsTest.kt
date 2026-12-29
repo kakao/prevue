@@ -164,9 +164,9 @@ class AgentActionsTest {
         for ((until, px) in listOf("" to 1600f, " " to 1600f, "Card.kt:99" to 16000f)) {
             scrollable(listOf(node("Text", 5, 0)))
             fx.renderer.scrolls.clear()
-            val r = runBlocking { uc.live.scroll(null, horizontal = false, at = null, by = "test", until = until) } as ScrollResult.Settled
+            val scrolled = runBlocking { uc.live.scroll(null, horizontal = false, at = null, by = "test", until = until) } as ScrollResult.Settled
             assertEquals(0f to px, wheeled(), "until='$until'")
-            assertEquals(until.isNotBlank(), r.sought, "until='$until'")
+            assertEquals(until.isNotBlank(), scrolled.sought, "until='$until'")
         }
     }
 
