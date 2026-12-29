@@ -1,6 +1,7 @@
 package prevue.application.service
 
 import prevue.application.lang.MonotonicClock
+import prevue.application.lang.runCatchingCancellable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -90,12 +91,9 @@ class QuietFill(
         if (ws.now.asideRound() != round) return@exclusive Step.Done
         if (ws.reloadPending || quietFor() < quietMs) return@exclusive Step.Later
         postureStep()?.let { return@exclusive it }
-        val drawn = try { boards.startNextAside(ed, from, QUIET_BY) } catch (e: Exception) {
-            if (e !is CancellationException) ed.update { it.copy(asidesEndedAt = round) }
-            throw e
-        }
-        if (drawn == null) ed.update { it.copy(asidesEndedAt = round) }
-        drawn?.let { Step.Card(it + 1) } ?: Step.Done
+        val drawn = runCatchingCancellable { boards.startNextAside(ed, from, QUIET_BY) }
+        if (drawn.getOrNull() == null) ed.update { it.copy(asidesEndedAt = round) }
+        drawn.getOrThrow()?.let { Step.Card(it + 1) } ?: Step.Done
     }
 
     private suspend fun postureStep(): Step? {
