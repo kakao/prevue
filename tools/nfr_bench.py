@@ -449,7 +449,6 @@ class FixtureBench(Bench):
 
     def wait_saved(self, path):
         rc, out, _ = self.request("wait", files=[path], timeout=90)
-        # 인터랙티브 동안은 다른 카드를 안 그려 complete:false 가 정상이다 — 그 카드 자신이 ok 일 때만 성공으로 본다
         try:
             j = json.loads(out.strip().splitlines()[-1])
             cards, focus = j.get("cards") or [], j.get("interactive")

@@ -73,6 +73,16 @@ class WaitAnswerTest {
         assertTrue(answer["message"].toString().endsWith("조작이 끝나면(focus에 index=5, off=true) 남은 것을 그린다"))
     }
 
+    @Test fun `기다려도 그려지지 않을 카드가 남으면 다시 기다리라 하지 않고 조작을 끝내라 한다`() {
+        val late = answer(board(listOf(card(0)), complete = false, interactive = 0))["message"].toString()
+        val ended = answer(board(listOf(card(0)), complete = false, interactive = 0).copy(asidesEnded = true))
+        assertTrue("다시 wait 하면 이어서 기다리고" in late, late)
+        assertTrue("다시 wait 해도 그려지지 않는다" in ended["message"].toString(), "${ended["message"]}")
+        assertTrue(ended["message"].toString().endsWith("조작이 끝나면(focus에 index=0, off=true) 남은 것을 그린다"))
+        assertEquals(listOf(true, "BoardDone", 1, false), listOf("ok", "outcome", "exitCode", "complete").map(ended::get))
+        assertFalse("message" in answer(board(listOf(card(0)), interactive = 0).copy(asidesEnded = true)))
+    }
+
     @Test fun `옛 그림이 남은 보드는 그림이 모두 성공이어도 1 이다`() {
         val old = answer(board(listOf(card(0)), complete = false, interactive = 0))
         assertEquals(listOf(true, "BoardDone", 1), listOf("ok", "outcome", "exitCode").map(old::get))

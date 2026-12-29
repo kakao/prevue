@@ -1,6 +1,7 @@
 package prevue.application.service
 
 import prevue.application.lang.MonotonicClock
+import prevue.application.lang.runCatchingCancellable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -15,7 +16,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.BoardEpoch
+import prevue.application.domain.model.AsideRound
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.WorkspaceState
@@ -41,7 +42,7 @@ class QuietFill(
 
     fun start() {
         scope.launch {
-            ws.state.map(::roundOf).distinctUntilChanged().collectLatest { round ->
+            ws.state.map(WorkspaceState::asideRound).distinctUntilChanged().collectLatest { round ->
                 if (round == null) return@collectLatest
                 try { fill(round) } catch (e: Exception) {
                     if (e is CancellationException) throw e
@@ -51,11 +52,6 @@ class QuietFill(
         }
     }
 
-    private data class Round(val epoch: BoardEpoch, val gen: Int, val focus: Int, val postures: Long?, val shown: ScreenSize?)
-
-    private fun roundOf(s: WorkspaceState): Round? =
-        s.board?.takeIf { s.interactive }?.let { Round(it.epoch, it.gen, it.focus, s.livePostures()?.round, s.shownTarget()?.second) }
-
     private sealed interface Step {
         data object Done : Step
         data object Later : Step
@@ -64,7 +60,7 @@ class QuietFill(
         class Card(val next: Int) : Step
     }
 
-    private suspend fun fill(round: Round) {
+    private suspend fun fill(round: AsideRound) {
         var from = 0
         while (true) {
             if (ws.reloadPending) { waitQuiet(round, maxOf(quietMs, MIN_RETRY_MS)); continue }
@@ -83,7 +79,7 @@ class QuietFill(
         }
     }
 
-    private suspend fun waitQuiet(round: Round, ms: Long) {
+    private suspend fun waitQuiet(round: AsideRound, ms: Long) {
         waiting.value = round.gen
         try { delay(ms) } finally {
             waiting.value = null
@@ -91,11 +87,13 @@ class QuietFill(
         }
     }
 
-    private suspend fun step(round: Round, from: Int): Step = ws.exclusive { ed ->
-        if (roundOf(ws.now) != round) return@exclusive Step.Done
+    private suspend fun step(round: AsideRound, from: Int): Step = ws.exclusive { ed ->
+        if (ws.now.asideRound() != round) return@exclusive Step.Done
         if (ws.reloadPending || quietFor() < quietMs) return@exclusive Step.Later
         postureStep()?.let { return@exclusive it }
-        boards.startNextAside(ed, from, QUIET_BY)?.let { Step.Card(it + 1) } ?: Step.Done
+        val drawn = runCatchingCancellable { boards.startNextAside(ed, from, QUIET_BY) }
+        if (drawn.getOrNull() == null) ed.update { it.copy(asidesEndedAt = round) }
+        drawn.getOrThrow()?.let { Step.Card(it + 1) } ?: Step.Done
     }
 
     private suspend fun postureStep(): Step? {

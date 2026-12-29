@@ -1,5 +1,5 @@
 Attaches a task to the card to make it interactive (on) and back to the board (off) — including cards opened by function name. While it is on, other cards are redrawn on a separate task
-once input has been quiet for a second — until they all are, wait answers complete:false. Turning it off draws whatever is still old.
+once input has been quiet for a second — wait waits for them, and answers complete:false if some are still old when its time runs out. Turning it off draws whatever is still old.
 The person may have turned it on in the viewer — before turning it off, consider whether the person is using it.
 
 size · device change the interactive card's screen size. They don't edit the source — the size survives saves, and goes back when turned off or when the tab changes.
