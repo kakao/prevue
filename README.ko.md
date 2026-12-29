@@ -34,7 +34,7 @@
 Prevue는 저장할 때마다 1초 안팎으로 Preview를 다시 그려 에이전트에게 보여 줍니다. 에이전트가 혼자 고치고 확인하니, 사람은 다 된 화면만 보면 됩니다.
 
 <p align="center">
-  <img src="assets/agent-loop.ko.png" width="720"
+  <img src="assets/agent-loop.ko.png" width="1000"
        alt="Prevue 이전과 이후의 UI 수정 루프 비교">
 </p>
 

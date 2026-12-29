@@ -34,7 +34,7 @@ Your agent can edit a Compose screen, but it can't see it. So after every edit y
 Prevue redraws the Preview about a second after each save and shows it to your agent. The agent edits and checks on its own, and you only look at the finished screen.
 
 <p align="center">
-  <img src="assets/agent-loop.png" width="720"
+  <img src="assets/agent-loop.png" width="1000"
        alt="The UI fix loop, before and after Prevue">
 </p>
 
