@@ -114,7 +114,7 @@ public class CliEndpoint @Inject internal constructor(
     private suspend fun readStatus(): Reply {
         val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
         val busy = if (tabs.catchUpIfFree("status")) emptyMap() else mapOf("busy" to true)
-        return Reply(200, status.read().toJson() + observed.observed() + where + busy)
+        return Reply(200, busy + status.read().toJson() + observed.observed() + where)
     }
 
     private suspend fun show(b: Map<String, Any?>): Reply {

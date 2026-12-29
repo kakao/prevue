@@ -54,8 +54,9 @@ class ContractTest {
     @AfterAll fun down() { runBlocking { server.stop() }; fx.close() }
 
     private fun settledStatus(): Pair<Int, Any?> {
-        runBlocking { ws.exclusive { } }
-        return get("/status")
+        lateinit var settled: Pair<Int, Any?>
+        prevue.server.fake.awaitUntil("바쁘지 않은 status") { get("/status").also { settled = it }.let { "busy" !in it.second as Map<*, *> } }
+        return settled
     }
 
     @Test fun `HTTP 계약`() {

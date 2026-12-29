@@ -28,7 +28,7 @@ import prevue.server.fake.awaitBoardFilled
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CliEndpointTest {
     private val fx = Fixture(previews = 2)
-    private val served = fx.served()
+    private val served = fx.served { fx.graph(hooks = it, quietMs = 60_000) }
     private val port = served.port
     private val uc = served.graph
     private val server = uc.entryPoints
@@ -77,7 +77,9 @@ class CliEndpointTest {
         val holding = fx.scope.launch { uc.workspace.exclusive { held.complete(Unit); release.await() } }
         try {
             runBlocking { held.await() }
-            assertEquals(true, status()["busy"])
+            val waiting = status()
+            assertEquals(true, waiting["busy"])
+            assertEquals("busy", waiting.keys.first { it != "exitCode" })
         } finally { release.complete(Unit); runBlocking { holding.join() } }
         assertFalse("busy" in status())
     }
