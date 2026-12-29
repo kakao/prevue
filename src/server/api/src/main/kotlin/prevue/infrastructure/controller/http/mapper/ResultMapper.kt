@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.http.mapper
 
+import prevue.application.domain.model.Coverer
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.CloseResult
 import prevue.application.domain.model.FocusResult
@@ -117,6 +118,7 @@ internal fun Miss.toJson(): Map<String, Any?> {
             else fail("$at 에 노드가 ${candidates.size}개다 — $NTH", "need" to "choose", "matches" to list(candidates), *total(total))
         is Miss.NoSuch -> fail(noSuch(), "matches" to list(candidates), *total(total))
         is Miss.OffScreen -> fail("$at 은 지금 화면에 없다", "matches" to list(candidates))
+        is Miss.Covered -> fail(covered(), *by?.let { arrayOf("coveredBy" to it.toJson()) }.orEmpty())
         is Miss.Missing -> fail("$at $NOT_IN_TREE")
         is Miss.Broken -> fail("휠을 넣지 못했다 — 렌더러의 모양이 다르다(서버 로그)")
     }
@@ -131,6 +133,11 @@ private fun Miss.NoSuch.noSuch() = if (total != null) "$at — 목록은 ${total
 }
 
 private fun total(n: Int?): Array<Pair<String, Any?>> = if (n != null) arrayOf("total" to n) else emptyArray()
+private fun Coverer.toJson(): Map<String, Any> = listOfNotNull(at?.let { "at" to it }, "name" to name, "bounds" to bounds).toMap()
+
+private fun Miss.Covered.covered() = "$at 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러낸 뒤 다시 누른다" +
+    if (by?.at != null) ". 그 요소를 누르려면 coveredBy의 at으로 겨냥한다" else ""
+
 private const val NOT_IN_TREE = "의 노드가 지금 화면의 트리에 없다"
 
 internal fun Miss.status() = if (this is Miss.Choose) 409 else 422

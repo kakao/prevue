@@ -30,7 +30,7 @@ internal object SemanticsTree {
         return Read(nodes, failure)
     }
 
-    private fun composeView(v: View): View? {
+    fun composeView(v: View): View? {
         if (runCatchingCancellable { v.javaClass.getMethod("getSemanticsOwner") }.isSuccess) return v
         if (v !is ViewGroup) return null
         return (0 until v.childCount).firstNotNullOfOrNull { composeView(v.getChildAt(it)) }

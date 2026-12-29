@@ -7,6 +7,9 @@ at presses the center of the node that line drew — found in the current screen
   The list index counts every item, headers (item { }) included — take N from matches, don't count items on screen yourself
   If that line has several nodes on screen (the same line for every list item), it doesn't press and exits 2 · need:"choose" — run it again with a matches entry's at
   If it isn't on screen now, it doesn't press and exits 1 — scroll it into view with scroll and run it again
+  If another element takes the touch at that center, it doesn't press and exits 1 — coveredBy is that element (at when it is project code · name · bounds)
+    Hidden behind it (a bottom bar): scroll the node clear and run it again. Not hidden (a badge on a tappable image): aim at coveredBy's at
+  If that can't be checked, or a popup or dialog window is there, it presses anyway and warnings says so — check the image. drag and release aren't checked
 x and y are PNG pixel coordinates. With thumb they are read from thumb (the image at most 480 px wide) — the server scales them to the PNG.
   The settled response's point is the PNG pixel it pressed (with noSettle, x · y are).
 
