@@ -139,7 +139,7 @@ class Status @Inject internal constructor(
                 AwaitPolicy.Failure.SUPERSEDED -> false
             }
         } }
-            ?: return timedOut(timeoutMs, waited(), "보드를 다 그리지 못했다")
+            ?: return ws.now.let { if (fillsAside(it, want)) drawn(it, waited()) else timedOut(timeoutMs, waited(), "보드를 다 그리지 못했다") }
         failedOrVacant(want, waited())?.let { return it }
         return drawn(s, waited())
     }
@@ -157,8 +157,11 @@ class Status @Inject internal constructor(
     }
 
     private fun answered(s: WorkspaceState) = !s.buildPending && s.board.let { b ->
-        b == null || AwaitPolicy.boardAnswered(b.cards.all { it.fresh(b.gen) }, s.interactive)
+        b == null || AwaitPolicy.boardAnswered(b.cards.all { it.fresh(b.gen) }, s.asidesEnded())
     }
+
+    private fun fillsAside(state: WorkspaceState, want: Set<SourceId>) =
+        state.board != null && state.interactive && !state.buildPending && failure(state, want) == AwaitPolicy.Failure.NONE
 
     private fun timedOut(timeoutMs: Long, waited: Long, why: String, includeBoard: Boolean = true): WaitResult.TimedOut = ws.now.let { s ->
         val message = if (s.buildPending)
@@ -202,6 +205,6 @@ class Status @Inject internal constructor(
         val b = s.board ?: return WaitResult.Single(s.lastResult, waited)
         val gen = b.gen
         return WaitResult.BoardDone(b.file, gen, b.cards.all { it.fresh(gen) }, waited, s.stale, b.cards.mapIndexed { i, c -> c.view(i, gen) },
-            interactiveCard = b.focus.takeIf { s.interactive })
+            interactiveCard = b.focus.takeIf { s.interactive }, asidesEnded = s.asidesEnded())
     }
 }

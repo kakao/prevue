@@ -155,8 +155,16 @@ class ContractTest {
         check("wait.detail", post("/wait", mapOf("files" to listOf(f), "timeout" to 5, "detail" to true)))
 
         post("/focus", mapOf("index" to 0, "on" to true))
+        val asides = java.util.concurrent.CountDownLatch(1)
+        fx.renderer.asideGate = asides
         post("/reload", mapOf("files" to listOf(f)))
-        check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeout" to 1)))
+        fx.renderer.asideGate = null
+        asides.countDown()
+        post("/focus", mapOf("index" to 0, "off" to true))
+        ws.awaitBoardFilled()
+        post("/focus", mapOf("index" to 0, "on" to true))
+        post("/reload", mapOf("files" to listOf(f)))
         ws.state.awaitState("다시 읽은 한 장의 정착") { it.lastResult is prevue.application.domain.model.Settled }
         fx.compiler.ok = false
         post("/reload", mapOf("files" to listOf(f)))

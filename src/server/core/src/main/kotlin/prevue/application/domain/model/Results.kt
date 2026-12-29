@@ -161,6 +161,7 @@ sealed interface WaitResult {
     data class BoardDone(
         val file: SourceFile, val gen: Int, val complete: Boolean, override val waitedMs: Long,
         override val stale: Map<String, StaleReason>, val cards: List<CardView>, val interactiveCard: Int? = null,
+        val asidesEnded: Boolean = false,
     ) : WaitResult {
         override val ok get() = cards.all { it.ok == true }
     }
