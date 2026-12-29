@@ -21,9 +21,9 @@ internal fun ShowResult.reply(includeAssessment: Boolean = false): Reply {
     return Assessment(this).reply(ok, if (ok) body + ("outcome" to Outcome.Done.name) else body, includeAssessment)
 }
 
-private fun Assessment.reply(success: Boolean, body: Map<String, Any?>, includeAssessment: Boolean): Reply {
+private fun Assessment.reply(httpOk: Boolean, body: Map<String, Any?>, includeAssessment: Boolean): Reply {
     val answer = if (includeAssessment) render.overall.fields() + body + ("ok" to ok) else body
-    return Reply(if (success) 200 else 422, answer, if (ok) DONE else FAILED)
+    return Reply(if (httpOk) 200 else 422, answer, if (ok) DONE else FAILED)
 }
 
 private fun RenderFact.value(): Boolean? = when (this) {

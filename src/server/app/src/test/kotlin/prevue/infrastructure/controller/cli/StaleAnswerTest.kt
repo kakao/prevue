@@ -71,7 +71,7 @@ class StaleAnswerTest {
         val single = show(uc.workspace.now.current!!.fqn)
         assertEquals(listOf("true", "Done", "1"), verdict(single).take(3))
         val waited = wait(fx.file)
-        assertEquals(listOf("true", "Single", "1"), verdict(waited).take(3))
+        assertEquals(missed, verdict(waited))
         for (answer in listOf(single, waited)) {
             assertEquals(setOf("resources"), (answer["stale"] as Map<*, *>).keys)
             assertFalse("rendered" in answer || "fresh" in answer)
