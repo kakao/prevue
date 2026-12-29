@@ -636,6 +636,17 @@ class UseCaseTest {
         assertEquals(null, runBlocking { uc.tabs.catchUp("status") })
     }
 
+    @Test fun `줄이 비었을 때만 맞추면 바쁠 때는 그리지 않고 비었을 때는 한 장 맞춘다`() {
+        val uc = opened()
+        fx.renderer.moving = true
+        runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
+        val before = fx.renderer.rerenders.get()
+        assertFalse(runBlocking { uc.workspace.exclusive { uc.tabs.catchUpIfFree("status") } })
+        assertEquals(before, fx.renderer.rerenders.get())
+        assertTrue(runBlocking { uc.tabs.catchUpIfFree("status") })
+        assertEquals("status", (uc.workspace.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
+    }
+
     @Test fun `정착 그림을 아직 싣지 않았을 때 맞추면 다시 그리지 않고 그 그림을 싣는다`() {
         val uc = opened()
         val ws = uc.workspace

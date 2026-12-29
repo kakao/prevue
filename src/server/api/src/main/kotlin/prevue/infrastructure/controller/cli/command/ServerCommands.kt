@@ -64,7 +64,8 @@ internal object Warmup : Command(
 
 internal object Status : Command(
     "status", Runs.Route("GET", "/status"), Section.SERVER,
-    Tool("The server's state — module, board, tabs, last render, stale (reason and remedy), viewer.", readOnly = true),
+    Tool("The server's state — module, board, tabs, last render, stale (reason and remedy), viewer. " +
+        "busy: true means it answered while compiling or drawing, so the image may be one step behind — call again shortly.", readOnly = true),
 ) {
     override val summary = "the server's state — module, board, tabs, last render, stale and the viewer address"
 }
