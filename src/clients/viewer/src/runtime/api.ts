@@ -24,48 +24,57 @@ export const fetchGalleryCard = (path: string): Promise<CardAnswer | null> =>
     return r.json();
   });
 
-export function connect({ open, state, ui, error }: { open(): void; state(state: ViewerState): void; ui(event: { kind: string; text?: Message }): void; error(event: Event): void }): void {
-  if (access) {
-    let active: AbortController | undefined;
-    const decoder = new TextDecoder();
-    const reconnect = () => {
-      if (document.hidden) { active?.abort(); active = undefined; return; }
-      if (active) return;
-      const connection = active = new AbortController();
-      request('/events', undefined, connection.signal, bytes => {
-        const line = decoder.decode(bytes);
-        if (!line.startsWith('data: ')) return;
-        const ev = JSON.parse(line.slice(6));
-        if (ev.type === 'state') {
-          retainPictures(ev.state);
-          if (!connection.signal.aborted) state(ev.state);
-        } else if (ev.type === 'ui') ui(ev.event);
-      }, open).catch(() => {
-        if (connection.signal.aborted) return;
-        active = undefined;
-        error(new Event('error'));
-        setTimeout(reconnect, 1000);
-      });
-    };
-    document.addEventListener('visibilitychange', reconnect);
-    reconnect();
-    return;
-  }
-  let es: EventSource | null = null;
+type Handlers = {
+  open(): void;
+  state(state: ViewerState): void;
+  ui(event: { kind: string; text?: Message }): void;
+  error(event: Event): void;
+};
+
+export function connect({ open, state, ui, error }: Handlers) {
+  let active: AbortController | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const close = () => {
+    clearTimeout(retry);
+    active?.abort();
+    active = undefined;
+  };
   function visible() {
-    if (document.hidden) { es?.close(); es = null; return; }
-    if (es) return;
-    const next = new EventSource("/events");
-    es = next;
-    next.onopen = () => { if (es === next) open(); };
-    next.onmessage = e => {
-      if (es !== next) return;
-      const ev = JSON.parse(e.data);
-      if (ev.type === "state") state(ev.state);
-      else if (ev.type === "ui") ui(ev.event);
+    if (document.hidden) { close(); return; }
+    if (active) return;
+    const { signal } = active = new AbortController();
+    const receive = (data: string) => {
+      if (signal.aborted) return;
+      const ev = JSON.parse(data);
+      if (ev.type === 'state') {
+        if (access) retainPictures(ev.state);
+        state(ev.state);
+      } else if (ev.type === 'ui') ui(ev.event);
     };
-    next.onerror = e => { if (es === next) error(e); };
+    const ready = () => { if (!signal.aborted) open(); };
+    if (!access) {
+      const source = new EventSource('/events');
+      signal.addEventListener('abort', () => source.close(), { once: true });
+      source.onopen = ready;
+      source.onmessage = e => receive(e.data);
+      source.onerror = e => { if (!signal.aborted) error(e); };
+      return;
+    }
+    const decoder = new TextDecoder();
+    request('/events', undefined, signal, bytes => {
+      const line = decoder.decode(bytes);
+      if (line.startsWith('data: ')) receive(line.slice(6));
+    }, ready).catch(() => {
+      if (signal.aborted) return;
+      close();
+      retry = setTimeout(visible, 1000);
+      error(new Event('error'));
+    });
   }
-  document.addEventListener("visibilitychange", visible);
+  document.addEventListener('visibilitychange', visible);
   visible();
+  return () => {
+    document.removeEventListener('visibilitychange', visible);
+    close();
+  };
 }

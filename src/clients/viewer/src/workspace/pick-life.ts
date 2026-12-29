@@ -1,4 +1,4 @@
-import { transitionOf } from '../session-decision';
+import { transitionOf } from '../entities/session';
 import type { ViewerState } from '../state';
 
 export type PickOrigin<Image> = { img: Image; picture: string | null; state: ViewerState };

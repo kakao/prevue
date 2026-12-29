@@ -47,7 +47,10 @@ export async function loadFiles() {
 }
 export function galleryFilesChanged() { if (shown) loadFiles(); }
 
-addEventListener('visibilitychange', () => { if (shown && document.visibilityState === 'visible') loadFiles(); });
+export function watchGallery(signal: AbortSignal) {
+  addEventListener('visibilitychange', () => { if (shown && document.visibilityState === 'visible') loadFiles(); }, { signal });
+  signal.addEventListener('abort', () => { asked++; }, { once: true });
+}
 
 export function useGalleryShown(state: ViewerState | null, connection: Connection | null) {
   const s = useLayer();

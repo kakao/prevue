@@ -181,13 +181,13 @@ export function clearPick() {
 export function noteShown(shown: Shown<HTMLImageElement>) { if (spot && outlived(spot, shown)) clearPick(); }
 export function closeCard() { if (!spot) return false; clearPick(); return true; }
 
-export function watchBlankClicks() {
+export function watchBlankClicks(signal: AbortSignal) {
   addEventListener('pointerdown', e => {
     if (!spot || e.button !== 0) return;
     const t = e.target as Element | null;
     if (!t?.closest || !t.closest('main') || t.closest('.point-card, .cstage, #stage')) return;
     clearPick();
-  }, true);
+  }, { capture: true, signal });
 }
 
 export async function choose(path: string) {

@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import tabs from '../../../../server/app/src/test/contract/viewer.state.tabs.json';
+import { startViewer } from '../session';
+import { session, store } from '../runtime/store';
+import { transition } from '../runtime/motion';
+import { connect } from '../runtime/api';
+import type { Workspace } from '../workspace/focus';
+
+const feed = vi.hoisted(() => ({ access: false, request: vi.fn() }));
+vi.mock('../runtime/access', () => feed);
+vi.mock('../runtime/board', () => ({ clearTrees: vi.fn() }));
+vi.mock('../runtime/strings', () => ({ phrase: (key: string) => key }));
+vi.mock('../runtime/motion', () => ({ transition: vi.fn() }));
+vi.mock('../workspace/point', () => ({ noteShown: vi.fn() }));
+vi.mock('../workspace/focus', () => ({}));
+
+class Source {
+  static opened: Source[] = [];
+  closed = false;
+  onmessage?: (e: MessageEvent) => void;
+  onerror?: (e: Event) => void;
+  constructor() { Source.opened.push(this); }
+  close() { this.closed = true; }
+  send(data: object) { this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(data) })); }
+  state(version: number, swap = false) {
+    const state = { ...tabs.example, screen: 'board', boot: 'one', version };
+    if (swap) state.tabs = state.tabs.map((tab, i) => ({ ...tab, active: i === 1 }));
+    this.send({ type: 'state', state });
+  }
+}
+
+const start = () => startViewer({
+  workspace: { renarrow: vi.fn() } as unknown as Workspace,
+  onStreamOpen: vi.fn(), onPreviewFiles: vi.fn(), onGalleryShots: vi.fn(),
+});
+const page = Object.assign(new EventTarget(), {
+  hidden: false, getElementById: () => ({ hidden: true }),
+  documentElement: { style: { setProperty: vi.fn() }, classList: { add: vi.fn(), remove: vi.fn() } },
+});
+function hide(hidden: boolean) {
+  page.hidden = hidden;
+  page.dispatchEvent(new Event('visibilitychange'));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('document', page);
+  vi.stubGlobal('EventSource', Source);
+  Source.opened = [];
+  feed.access = false;
+  page.hidden = false;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+it('keeps one visible stream, closes on replacement and ignores retired callbacks and timers', () => {
+  const first = start();
+  const last = start();
+  first();
+  hide(false);
+  expect(Source.opened.map(s => s.closed)).toEqual([true, false]);
+  hide(true);
+  expect(Source.opened.every(s => s.closed)).toBe(true);
+  hide(false);
+  hide(false);
+  expect(Source.opened.map(s => s.closed)).toEqual([true, true, false]);
+  Source.opened[1].state(99);
+  Source.opened[1].onerror?.(new Event('error'));
+  expect(session.server.getState().latest).toBeNull();
+  const live = Source.opened[2];
+  live.state(1);
+  expect(store.st?.version).toBe(1);
+  live.send({ type: 'ui', event: { kind: 'restart' } });
+  expect(session.connection()).toBe('restarting');
+  last();
+  last();
+  live.state(2);
+  hide(false);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(Source.opened.map(s => s.closed)).toEqual([true, true, true]);
+  expect(store.st).toBeNull();
+});
+
+it.each(['completed', 'cancelled'])('flushes only the latest frame on a %s transition', outcome => {
+  const stop = start();
+  try {
+    const source = Source.opened[0];
+    source.state(1);
+    source.state(2, true);
+    const [update, finish] = vi.mocked(transition).mock.calls[0];
+    source.state(4, true);
+    source.state(3, true);
+    expect(store.st?.version).toBe(1);
+    expect(session.server.getState().latest?.version).toBe(4);
+    if (outcome === 'completed') update();
+    finish!();
+    expect(store.st?.version).toBe(4);
+    expect(session.display.getState().draw).toBe(2);
+    source.state(5);
+    const stale = vi.mocked(transition).mock.calls[1];
+    stop();
+    stale[0]();
+    stale[1]!();
+    expect(store.st).toBeNull();
+  } finally { stop(); }
+});
+
+it('aborts signed streams, discards late events and cancels a scheduled retry', async () => {
+  feed.access = true;
+  const handlers = { open: vi.fn(), state: vi.fn(), ui: vi.fn(), error: vi.fn() };
+  feed.request.mockReturnValueOnce(new Promise(() => {})).mockRejectedValueOnce(Error('lost'));
+  const stop = connect(handlers);
+  const [, , signal, receive, open] = feed.request.mock.calls[0];
+  hide(true);
+  expect(signal.aborted).toBe(true);
+  open();
+  receive(new TextEncoder().encode('data: {"type":"ui","event":{"kind":"restart"}}'));
+  expect(handlers.open).not.toHaveBeenCalled();
+  expect(handlers.ui).not.toHaveBeenCalled();
+  hide(false);
+  await Promise.resolve();
+  expect(handlers.error).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(1);
+  stop();
+  expect(vi.getTimerCount()).toBe(0);
+  hide(false);
+  expect(feed.request).toHaveBeenCalledTimes(2);
+});

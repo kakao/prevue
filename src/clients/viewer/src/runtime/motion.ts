@@ -80,8 +80,6 @@ export function freeze(img: HTMLImageElement): Promise<unknown> {
   return Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 150))]);
 }
 
-export const transitioning = () => running;
-
 export function hold(): () => void { running = true; return () => { running = false; }; }
 
 

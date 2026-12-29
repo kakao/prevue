@@ -1,10 +1,12 @@
-import type { ViewerState } from '../state';
+import { createSession } from '../entities/session';
 
 export const $ = (id: string) => document.getElementById(id);
 
-export const store: { st: ViewerState | null; projectFiles: Map<string, string[]> } = {
-  st: null,
-  projectFiles: new Map(),
+export const session = createSession();
+
+export const store = {
+  get st() { return session.connection() === 'lost' ? null : session.display.getState().state; },
+  projectFiles: new Map<string, string[]>(),
 };
 
 export type Store<T> = { get(): T; set(next: Partial<T>): void; subscribe(listener: () => void): () => void };

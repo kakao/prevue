@@ -39,7 +39,7 @@ export function resizeStatusOf(before: Focus | null | undefined, after: Focus | 
 }
 
 export function statusHeld(s: ViewerState, resize: ResizeStatus | null): boolean {
-  if (!resize || s.error || s.screen !== 'focus' || s.focus?.previewId !== resize.id) return false;
+  if (!resize || !s.focus?.interactive || s.error || s.screen !== 'focus' || s.focus.previewId !== resize.id) return false;
   return s.busy || !s.focus.streamUrl || (s.focus.streamUrl === resize.stream && s.focus.imageUrl === resize.image);
 }
 
@@ -50,4 +50,29 @@ export function receiveDecision(s: ViewerState, boot: string | null | undefined,
     return settled ? 'reattach-reload' : 'reattach-wait';
   }
   return boot && s.boot !== boot ? 'reload' : 'apply';
+}
+
+export type Connection = 'lost' | 'restarting';
+export type Server = { latest: ViewerState | null; connection: Connection | null; restartFrom?: string };
+export type Display = { state: ViewerState | null; statusState: ViewerState | null; resize: ResizeStatus | null; draw: number };
+
+export function acceptState({ latest, connection, restartFrom }: Server, next: ViewerState, transitioning: boolean) {
+  if (connection === 'lost') return 'ignore';
+  if (latest && latest.boot === next.boot && next.version <= latest.version) return 'ignore';
+  const restarting = connection === 'restarting';
+  const action = receiveDecision(next, restarting ? restartFrom : latest?.boot, restarting);
+  if (action !== 'apply') return action;
+  return transitioning ? 'hold' : 'apply';
+}
+
+export function nextDisplay({ latest, connection }: Server, current: Display): Display {
+  if (connection || !latest || current.state === latest) return current;
+  const resize = resizeStatusOf(current.state?.focus, latest.focus) ?? current.resize;
+  const held = statusHeld(latest, resize);
+  return {
+    state: latest,
+    statusState: held && current.statusState ? current.statusState : latest,
+    resize: held ? resize : null,
+    draw: current.draw + 1,
+  };
 }
