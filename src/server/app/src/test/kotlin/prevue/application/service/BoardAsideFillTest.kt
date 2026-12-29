@@ -58,8 +58,8 @@ class BoardAsideFillTest {
         assertEquals(closes, fx.renderer.closes.get(), "카드를 그리느라 라이브를 닫았다")
         assertTrue(uc.workspace.now.interactive)
         assertEquals(cards[0], uc.workspace.now.current)
-        val b = uc.workspace.now.board!!
-        assertTrue(b.cards.drop(1).all { (it.result as CardResult.Drawn).shot.by == QuietFill.QUIET_BY })
+        val board = uc.workspace.now.board!!
+        assertTrue(board.cards.drop(1).all { (it.result as CardResult.Drawn).shot.by == QuietFill.QUIET_BY })
     }
 
     @Test fun `입력이 잠잠하지 않으면 그리지 않고 나갈 때 채우기가 그린다`() {
@@ -68,8 +68,8 @@ class BoardAsideFillTest {
         uc.save()
         uc.quietFill.quietWaitGen.awaitState("새 회차의 잠잠함 대기") { it == uc.workspace.now.board!!.gen }
         assertEquals(emptyList<Any>(), cardAsides())
-        val b = uc.workspace.now.board!!
-        assertFalse(b.cards[1].fresh(b.gen))
+        val board = uc.workspace.now.board!!
+        assertFalse(board.cards[1].fresh(board.gen))
 
         runBlocking { uc.boards.exitInteractiveCurrent("test") }
         uc.workspace.awaitBoardFilled()
@@ -163,11 +163,31 @@ class BoardAsideFillTest {
         fx.compiler.overlay = setOf("demo.CardsKt")
         fx.renderer.asideFails = "java.lang.NoSuchMethodError: 'void demo.CardsKt.Shape(int)'"
 
-        val r = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
+        val result = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
 
-        assertEquals(CardResult.Skipped(1, SkipReason.INTERACTIVE), r)
+        assertEquals(CardResult.Skipped(1, SkipReason.INTERACTIVE), result)
         assertEquals(null, uc.workspace.now.board!!.cards[1].result)
         assertTrue(uc.workspace.now.interactive)
+    }
+
+    @Test fun `앞 회차의 옆 그림이 늦게 끝나도 새 회차의 옆 그림과 채우기 끝 표시가 남는다`() {
+        val uc = opened()
+        uc.focus()
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = uc.cardSpecs()[1].previewId to gate
+        fx.renderer.writeEntered.drainPermits()
+        uc.save()
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS), "옆 그림 쓰기가 시작하지 않았다")
+        val old = uc.workspace.now.board!!.cards[1].writing!!
+        uc.save()
+        uc.workspace.awaitBoardFilled()
+        uc.workspace.state.awaitState("옆 채우기 끝") { it.asidesEnded() }
+        val redrawn = uc.workspace.now.board!!.cards[1]
+
+        gate.countDown()
+        awaitUntil("앞 회차의 완료") { uc.cardWrites.running(old) == null }
+        assertTrue(uc.workspace.now.board!!.cards[1] === redrawn, "앞 회차가 새 옆 그림을 덮었다")
+        assertTrue(uc.workspace.now.asidesEnded())
     }
 
     @Test fun `앱 자신의 링크 오류는 오버레이 탓이 아니라 그대로 실패로 적는다`() {
@@ -175,9 +195,9 @@ class BoardAsideFillTest {
         uc.focus()
         fx.renderer.asideFails = "java.lang.NoSuchMethodError: 'void lib.Outside.call(int)'"
 
-        val r = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
+        val result = runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
 
-        assertTrue(r is CardResult.Drawn && !r.shot.ok, "$r")
+        assertTrue(result is CardResult.Drawn && !result.shot.ok, "$result")
         assertTrue(uc.workspace.now.interactive)
     }
 }
