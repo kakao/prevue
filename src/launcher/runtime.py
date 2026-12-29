@@ -109,14 +109,14 @@ class Runtime:
                                        env=dict(os.environ, LC_ALL="C")).stdout
         except OSError:
             processes = ""
-        value, code = jdk_rule.main([version[1] if version else "", str(project / "gradle-jdk"), repo,
-                                     os.environ.get("GRADLE_USER_HOME") or str(Path.home() / ".gradle"), module_dir],
-                                    processes, os.environ)
-        if value:
-            return value
+        (home, source), failed = jdk_rule.from_history(
+            version[1] if version else "", project / "gradle-jdk", repo,
+            os.environ.get("GRADLE_USER_HOME") or str(Path.home() / ".gradle"), module_dir, processes)
+        if home:
+            return f"{home}\t{source}"
         guessed = self.gradle_jdk_guess(repo)
-        if code == 2:
-            return jdk_rule.main(["fallback", repo, str(project / "warmup-runs.jsonl"), guessed], "", os.environ)[0]
+        if failed:
+            return "\t".join(jdk_rule.fallback(guessed, failed, os.environ))
         return guessed
 
     def gradle_jdk_guess(self, repo):
@@ -177,7 +177,7 @@ class Runtime:
         runs = [self.projects.parent / "setup-runs.jsonl"] + ([project / "warmup-runs.jsonl"] if key else [])
         last = [row for path in runs if (row := bg.last_run(str(path), file))]
         return plan.doctor(out, rc, alive, viewer, file, dmod, blocked, NETWORK_BLOCKED, os.environ, dmods,
-                           plan.restart_stale(raw, file), *self.runtime_missing(), bg.preparing(records), last, self.call.mcp)
+                           plan.restart_stale(raw, file), *self.runtime_missing(), bg.preparing(records), last)
 
 
 NETWORK_BLOCKED = ("The preview server is running but the MCP server cannot reach 127.0.0.1. "

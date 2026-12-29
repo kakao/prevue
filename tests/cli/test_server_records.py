@@ -1,4 +1,4 @@
-"""cli/server_records.py — 서버 기록이 살아 있는 서버를 가리키는가. 실행: python3 -m unittest discover -s tests/cli
+"""launcher/server_records.py — 서버 기록이 살아 있는 서버를 가리키는가. 실행: python3 -m unittest discover -s tests/cli
 
 판정(state)은 kill -0 · 명령줄을 주입해 본다. 끝의 통합 검사는 PREVUE_HOME 을 임시 디렉터리로 돌려 공용 실행 함수를 친다 —
 재부팅 뒤 남은 기록이 남의 pid 를 산 서버로 읽어 networkBlocked 를 내던 회귀(2026-10-05)를 그대로 재현한다.
@@ -430,12 +430,20 @@ class Cli(unittest.TestCase):
         return port, fake
 
     def test_워크트리_정리는_같은_홈의_다른_서버를_남긴다(self):
+        self.clean_worktree(legacy=False)
+
+    def test_소스만_갱신해도_이전_배포본의_서버를_정리한다(self):
+        self.clean_worktree(legacy=True)
+
+    def clean_worktree(self, legacy):
         root = Path(self.home).resolve() / "checkout"
         copy_checkout(root)
         (root / "tools").mkdir()
         for name in ("dev_client.py", "stop-worktree.py"):
             shutil.copy2(SRC.parent / "tools" / name, root / "tools")
         copy_client(root / "build/plugin")
+        if legacy:
+            (root / "build/plugin/runtime").rename(root / "build/plugin/cli")
         _, mine = self.broken_server(root=str(root / "plugin"))
         _, demo = self.broken_server(root=str(root / "build/plugin"))
         _, other = self.broken_server(root=str(root.parent / "other/plugin"))
@@ -491,9 +499,7 @@ class Cli(unittest.TestCase):
         _, ended = self.record(99999998)                 # 이번 부팅에 끝났다
         log = old[:-len(".pid")] + ".log"
         open(log, "w").close()
-        out = subprocess.run([sys.executable, str(SRC / "launcher/server_records.py"), "--clean", self.servers],
-                             stdout=subprocess.PIPE, timeout=60).stdout.decode()
-        self.assertEqual(out, "")
+        self.assertEqual(R.scan(self.servers, boot=boot, clean=True), [])
         self.assertEqual((os.path.exists(old), os.path.exists(ended), os.path.exists(log)), (False, True, True))
 
 
@@ -549,7 +555,7 @@ class Launch(unittest.TestCase):
         with open(self.java, "w") as f:
             f.write("#!/bin/sh\nexec '%s' -c '%s' \"$0\" \"$@\"\n" % (sys.executable, self.SLEEP))
         os.chmod(self.java, 0o755)
-        self.tree = os.path.join(plugin, "cli")
+        self.tree = os.path.join(plugin, "runtime")
         self.servers = os.path.join(self.home, "servers")
         os.makedirs(self.servers)
         self.env = prevue_env(self.home, PREVUE_JDK=os.path.dirname(os.path.dirname(self.java)),

@@ -26,7 +26,7 @@ python3 tools/viewer-up.py
 python3 tools/stop-worktree.py
 ```
 
-- MCP 응답을 볼 때는 위 두 변수를 물려받은 이 체크아웃의 `src/clients/cli/bin/prevue-mcp`를 stdio 클라이언트로 연결한다. `tools/prevue-mcp.mjs`의 `prevue`가 이 연결을 연다. 세션에 이미 붙은 MCP는 셸 변수를 모르고 공용 홈을 쓴다.
+- MCP 응답을 볼 때는 위 두 변수를 물려받은 이 체크아웃의 `src/clients/mcp/bin/prevue-mcp`를 stdio 클라이언트로 연결한다. `tools/prevue-mcp.mjs`의 `prevue`가 이 연결을 연다. 세션에 이미 붙은 MCP는 셸 변수를 모르고 공용 홈을 쓴다.
 - `status` 등 파일 인자가 없는 호출에는 `project`로 픽스처의 절대 경로를 준다. `root`가 이 체크아웃의 `plugin`인지 확인한다.
 - 격리한 서버를 끌 때도 같은 두 변수를 준다. 공용 홈에서 워크트리를 정리하면 격리한 서버는 남는다.
 - 픽스처 소스를 고쳐 봐야 하면 `.cache/spike/src/` 복사본을 감시한다. 픽스처에 실험 산출물을 남기지 않는다.

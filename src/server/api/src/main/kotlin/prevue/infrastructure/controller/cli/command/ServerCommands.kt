@@ -6,13 +6,8 @@ internal object Doctor : Command(
     "doctor", Runs.Launcher, Section.SERVER,
     Tool("What is missing to draw this file (missing) and what to do next. $STOPPED", readOnly = true, takesProject = false),
 ) {
-    val file = text("file", Kind.PATH, "<file>", Use(ABSOLUTE, required = true, positional = true))
-    override val forms = listOf(
-        Form(
-            "checks what is missing and returns nextCall and thenCall when needed",
-            need(file),
-        ),
-    )
+    val file = text("file", Kind.PATH, Use(ABSOLUTE, required = true))
+    override val summary = "checks what is missing and returns nextCall and thenCall when needed"
 }
 
 internal object Start : Command(
@@ -22,19 +17,14 @@ internal object Start : Command(
         pictures = Pictures.BOARD, limitSeconds = 300, takesProject = false,
     ),
 ) {
-    val classpath = text("classpath", Kind.PATH, "<dump json>", Use(ABSOLUTE, required = true))
-    val resourcesFrom = text("resourcesFrom", Kind.PATH, "<provider dump json>", Use(ABSOLUTE))
-    val show = text("show", Kind.TARGET, "<file|FQN>[#index]")
-    val watch = files("watch", "<directory>", Use("Directories to watch besides the repository's own sources."))
+    val classpath = text("classpath", Kind.PATH, Use(ABSOLUTE, required = true))
+    val resourcesFrom = text("resourcesFrom", Kind.PATH, Use(ABSOLUTE))
+    val show = text("show", Kind.TARGET)
+    val watch = files("watch", Use("Directories to watch besides the repository's own sources."))
     val noWatch = switch("noWatch")
-    val idle = text("idle", Kind.MINUTES, "<minutes>")
+    val idle = text("idle", Kind.MINUTES)
     val noOpen = switch("noOpen")
-    override val forms = listOf(
-        Form(
-            "starts the server — show starts it itself; use start only as provided by nextCall",
-            need(classpath), maybe(resourcesFrom), maybe(show), maybe(watch), maybe(noWatch), maybe(idle), maybe(noOpen),
-        ),
-    )
+    override val summary = "starts the server — show starts it itself; use start only as provided by nextCall"
 }
 
 internal object Setup : Command(
@@ -47,13 +37,7 @@ internal object Setup : Command(
 ) {
     val offline = switch("offline")
     val background = switch("background")
-    override val forms = listOf(
-        Form(
-            "downloads the toolchain. Needs the user's approval. Answers Started in the background.",
-            maybe(offline), maybe(background),
-        ),
-    )
-    override val insteadOf get() = Redirect(Warmup, "setup only downloads the toolchain — the dump is warmup")
+    override val summary = "downloads the toolchain. Needs the user's approval. Answers Started in the background."
 }
 
 internal object Warmup : Command(
@@ -66,35 +50,30 @@ internal object Warmup : Command(
         openWorld = true, outcome = true,
     ),
 ) {
-    val file = text("file", Kind.PATH, "<file>", Use(ABSOLUTE, positional = true))
-    val variant = text("variant", Kind.WORD, "V")
-    val resourcesFrom = text("resourcesFrom", Kind.WORD, ":m")
-    val module = text("module", Kind.WORD, ":m")
-    val out = text("out", Kind.OUTPUT, "<dump json>", Use(ABSOLUTE))
+    val file = text("file", Kind.PATH, Use(ABSOLUTE))
+    val variant = text("variant", Kind.WORD)
+    val resourcesFrom = text("resourcesFrom", Kind.WORD)
+    val module = text("module", Kind.WORD)
+    val out = text("out", Kind.OUTPUT, Use(ABSOLUTE))
     val show = switch("show")
     val noOpen = switch("noOpen")
     val background = switch("background")
-    override val forms = listOf(
-        Form(
-            "takes the target repository's classpath dump (Gradle once). Needs the user's approval. Answers Started in the background.",
-            need(file), maybe(variant), maybe(resourcesFrom), maybe(module), maybe(out),
-            maybe(background), maybe(show), maybe(noOpen),
-        ),
-    )
+    override val summary =
+        "takes the target repository's classpath dump (Gradle once). Needs the user's approval. Answers Started in the background."
 }
 
 internal object Status : Command(
     "status", Runs.Route("GET", "/status"), Section.SERVER,
     Tool("The server's state — module, board, tabs, last render, stale (reason and remedy), viewer.", readOnly = true),
 ) {
-    override val forms = listOf(Form("the server's state — module, board, tabs, last render, stale and the viewer address"))
+    override val summary = "the server's state — module, board, tabs, last render, stale and the viewer address"
 }
 
 internal object Log : Command(
     "log", Runs.Launcher, Section.SERVER, Tool("The end of the server log.", readOnly = true),
 ) {
-    val lines = count("lines", "lines", Limits(min = 1, max = 2000), Use(positional = true))
-    override val forms = listOf(Form("the end of the server log", maybe(lines)))
+    val lines = count("lines", Limits(min = 1, max = 2000))
+    override val summary = "the end of the server log"
 }
 
 internal object Paths : Command(
@@ -104,7 +83,7 @@ internal object Paths : Command(
         readOnly = true, takesProject = false,
     ),
 ) {
-    override val forms = listOf(Form("where the toolchain, dumps and outputs are, and how much space they use"))
+    override val summary = "where the toolchain, dumps and outputs are, and how much space they use"
 }
 
 internal object Stop : Command(
@@ -116,8 +95,6 @@ internal object Stop : Command(
 ) {
     val mine = switch("mine", Use(everyRepository = true))
     val all = switch("all", Use(everyRepository = true))
-    override val forms = listOf(
-        Form("stops this repository's servers · mine every one this install started · all every running one", maybe(mine, all)),
-    )
+    override val summary = "stops this repository's servers · mine every one this install started · all every running one"
     override val rules = listOf(Rule.NotBoth(listOf(listOf(mine), listOf(all))))
 }

@@ -34,13 +34,6 @@ jobs:
         with:
           python-version: "3.9"
 
-      - name: Remove the user CLI from the test checkout
-        run: |
-          rm -f src/clients/cli/bin/prevue plugin/bin/prevue
-          for dir in src/clients/cli plugin/cli/clients/cli; do
-            rm -f "$dir/main.py" "$dir/next_line.py"
-          done
-
       - name: Set up Node for viewer development
         uses: actions/setup-node@v4
         with:

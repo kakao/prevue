@@ -1,4 +1,4 @@
-"""CLI 의 판정. 무엇이 있는지 보고(관찰) 무엇을 할지 정한다 — 모듈 · 변형 · 덤프 유효성 · 리소스 제공자 · doctor 병합 · Gradle 오류.
+"""실행기의 판정. 무엇이 있는지 보고(관찰) 무엇을 할지 정한다 — 모듈 · 변형 · 덤프 유효성 · 리소스 제공자 · doctor 병합 · Gradle 오류.
 
 실행기가 모은 관찰로 판정합니다. 파일 기반 판정은 가짜 저장소 트리로 시험할 수 있습니다(tests/cli).
 macOS 기본 python3(3.9)에서 돈다.
@@ -383,7 +383,7 @@ def pick_provider(rows, module, projects_dir):
 def plan(repo, module, file, toolchain, gradle_jdk, projects):
     """(응답, 종료 코드). 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다). Gradle 을 부르지 않는다.
 
-    gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. ps 를 봐야 해서 bash 가 정해 넘긴다.
+    gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. 실행기가 정해 넘긴다.
     """
     moddir = module_dir(repo, module)
     variants = variants_observed(repo, module)
@@ -519,7 +519,6 @@ def say(name, **slots):
     return text
 
 
-AGY_MCP_RULE = "mcp(prevue_prevue/*)"
 CHOOSE_ASK = {"module": "choose-module", "resourcesFrom": "choose-app", "variant": "choose-variant"}
 
 
@@ -764,7 +763,7 @@ def with_servers(status_text, lines, lang=""):
 
 
 def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=(), dstale=(), nojdk="", jdkver="",
-           nosdk="", jdkfrom="", preparing=(), last_runs=(), mcp=False):
+           nosdk="", jdkfrom="", preparing=(), last_runs=()):
     """(응답, 종료 코드). plan 의 판정에 서버 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
     하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
     종료 0 준비됨(서버까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
@@ -839,34 +838,30 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
         out.pop("need", None)
     plan_next = out.pop("nextCall", None)
     out.pop("thenCall", None)
-    dump_next = plan_next if not stale or (plan_next or {}).get("tool") == "warmup" else warmup_cmd(file, out)
-    chosen = (last or {}).get("nextCall")
-    if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
-        dump_next = chosen
-    if "network" in missing:
-        if not mcp:
-            out["nextCall"] = call("show", target=file, note="in a shell with network access")
-    elif runtime:
-        out["nextCall"] = call("doctor", file=file)
-    elif "toolchain" in missing:
-        out["nextCall"] = call("setup")
-        if "dump" in missing and dump_next:
-            out["thenCall"] = dump_next
-        elif file:
-            out["thenCall"] = call("show", target=file)
-    elif "dump" in missing:
-        if dump_next:
-            out["nextCall"] = dump_next
-    elif "preparing" in missing:
-        out["nextCall"] = call("show", target=file)
-    elif "server" in missing:
-        if plan_next:
+    if not blocked:
+        dump_next = plan_next if not stale or (plan_next or {}).get("tool") == "warmup" else warmup_cmd(file, out)
+        chosen = (last or {}).get("nextCall")
+        if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
+            dump_next = chosen
+        if runtime:
+            out["nextCall"] = call("doctor", file=file)
+        elif "toolchain" in missing:
+            out["nextCall"] = call("setup")
+            if "dump" in missing and dump_next:
+                out["thenCall"] = dump_next
+            elif file:
+                out["thenCall"] = call("show", target=file)
+        elif "dump" in missing:
+            if dump_next:
+                out["nextCall"] = dump_next
+        elif "preparing" in missing:
             out["nextCall"] = call("show", target=file)
-    else:
-        out["nextCall"] = call("show", target=file)
+        elif "server" in missing:
+            if plan_next:
+                out["nextCall"] = call("show", target=file)
+        else:
+            out["nextCall"] = call("show", target=file)
     with_ask(out, missing, env.get("HOME") or os.path.expanduser("~"))
-    if env.get("ANTIGRAVITY_AGENT") == "1" and not mcp:
-        out["mcpAllow"] = {"rule": AGY_MCP_RULE, "say": say("agy-mcp-allow", rule=AGY_MCP_RULE)}
     out["ok"] = not missing and "error" not in out
     return out, (2 if (rc == 2 or ("error" in out and not blocked)) else (1 if missing else 0))
 
@@ -1162,13 +1157,11 @@ def viewer_at(port, lang=""):
     return "http://127.0.0.1:%s/" % port + ("?lang=" + lang if lang else "")
 
 
-def call(tool, choose=None, options=None, note=None, **arguments):
+def call(tool, choose=None, options=None, **arguments):
     if tool in ("setup", "warmup"):
         arguments["background"] = True
     slot = {"tool": tool, "arguments": {k: v for k, v in arguments.items() if v not in (None, "", False, [])}}
     if choose:
         slot["choose"] = choose
         slot["options"] = [o for o in options or [] if o]
-    if note:
-        slot["note"] = note
     return slot

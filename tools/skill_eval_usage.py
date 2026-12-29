@@ -11,7 +11,7 @@ import stat
 import sys
 
 MCP_PREFIXES = ("mcp__plugin_prevue_prevue__", "prevue/", "prevue_prevue/")
-SKILL_FILE = re.compile(r"/skills/(?:\w+/)?prevue[\w-]*/|/cli/help/|SKILL\.md")
+SKILL_FILE = re.compile(r"/skills/(?:\w+/)?prevue[\w-]*/|/(?:runtime|cli)/help/|SKILL\.md")
 READ_CMD = re.compile(r"(?:^|[\s;&|(\"'])(cat|sed|head|tail|nl|less|rg|grep|ls|find|wc|awk)\s")
 IMAGE = re.compile(r"\.png\b", re.I)
 DECLARED = re.compile(r"(mcp__prevue__\w+)\(args")

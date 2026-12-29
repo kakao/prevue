@@ -11,7 +11,7 @@ internal object Selection : Command(
     ),
 ) {
     val ref = switch("ref")
-    override val forms = listOf(Form("where the person last pointed in the viewer — file:line and ancestor chain", maybe(ref)))
+    override val summary = "where the person last pointed in the viewer — file:line and ancestor chain"
 }
 
 internal object Focus : Command(
@@ -22,27 +22,19 @@ internal object Focus : Command(
         pictures = Pictures.LIVE,
     ),
 ) {
-    val index = count("index", "<index>", Limits(min = 0), CARD_INDEX)
+    val index = count("index", Limits(min = 0), CARD_INDEX)
     val on = switch("on", Use(opposite = "off"))
     val off = switch("off", Use(opposite = "on"))
-    val size = text("size", Kind.WORD, "original|<W>x<H>|<status size.key>")
-    val device = text("device", Kind.WORD, "<device>")
+    val size = text("size", Kind.WORD)
+    val device = text("device", Kind.WORD)
     val folded = switch("folded")
     val orientation = choice("orientation", listOf("portrait", "landscape-left", "landscape-right"))
     val systemUi = choice("systemUi", listOf("annotated", "on", "off"))
     val edgeToEdge = choice("edgeToEdge", listOf("auto", "on"))
-    override val forms = listOf(
-        Form(
-            "turns a card interactive on and off · size / device change that card's screen size · " +
-                "orientation selects the device's direction; systemUi toggles bars for non-device sizes; " +
-                "edgeToEdge on models apps that opt in",
-            need(index), need(on, off),
-        ),
-        Form("", need(index), need(size)),
-        Form("", need(index), need(device), maybe(folded), maybe(orientation)),
-        Form("", need(index), need(systemUi)),
-        Form("", need(index), need(edgeToEdge)),
-    )
+    override val summary =
+        "turns a card interactive on and off · size / device change that card's screen size · " +
+        "orientation selects the device's direction; systemUi toggles bars for non-device sizes; " +
+        "edgeToEdge on models apps that opt in"
     override val rules = listOf(Rule.NotBoth(listOf(listOf(on), listOf(off))))
 }
 
@@ -56,19 +48,14 @@ internal object Touch : Command(
         pictures = Pictures.LIVE,
     ),
 ) {
-    val at = text("at", Kind.WORD, "<file>:<line>[#N]", Use(LINE_TARGET))
-    val x = number("x", "<x>", use = Use(positional = true))
-    val y = number("y", "<y>", use = Use(positional = true))
+    val at = text("at", Kind.WORD, Use(LINE_TARGET))
+    val x = number("x")
+    val y = number("y")
     val thumb = switch("thumb", Use("x · y are read from the inline image."))
-    val action = choice("action", listOf("tap", "press", "drag", "release", "long"), Use(positional = true))
+    val action = choice("action", listOf("tap", "press", "drag", "release", "long"))
     val noSettle = switch("noSettle")
-    override val forms = listOf(
-        Form(
-            "presses the node of that line on the interactive card (x and y take PNG pixel coordinates) · long is a long press",
-            need(at), maybe(action), maybe(noSettle),
-        ),
-        Form("", need(x), need(y), maybe(action), maybe(thumb), maybe(noSettle)),
-    )
+    override val summary =
+        "presses the node of that line on the interactive card (x and y take PNG pixel coordinates) · long is a long press"
     override val rules = listOf(
         Rule.ExactlyOne(listOf(listOf(at), listOf(x, y))),
         Rule.OnlyWith(thumb, listOf(x, y)),
@@ -83,17 +70,13 @@ internal object Scroll : Command(
         pictures = Pictures.LIVE,
     ),
 ) {
-    val amount = number("amount", "<amount>", Limits(min = -10, max = 10), Use(positional = true))
+    val amount = number("amount", Limits(min = -10, max = 10))
     val horizontal = switch("horizontal")
-    val at = text("at", Kind.WORD, "<file>:<line>[#N]", Use(LINE_TARGET))
-    val until = text("until", Kind.TEXT, "<target>", Use("<file>:<line>[#N], or text to find."))
-    override val forms = listOf(
-        Form(
-            "scrolls by that many screens with the wheel · horizontal sideways · at the container to scroll · " +
-                "until stops when the target is fully visible",
-            maybe(amount), maybe(horizontal), maybe(at), maybe(until),
-        ),
-    )
+    val at = text("at", Kind.WORD, Use(LINE_TARGET))
+    val until = text("until", Kind.TEXT, Use("<file>:<line>[#N], or text to find."))
+    override val summary =
+        "scrolls by that many screens with the wheel · horizontal sideways · at the container to scroll · " +
+        "until stops when the target is fully visible"
 }
 
 internal object Type : Command(
@@ -103,13 +86,13 @@ internal object Type : Command(
         pictures = Pictures.LIVE,
     ),
 ) {
-    val text = text("text", Kind.TEXT, "\"<text>\"", Use(required = true, positional = true))
-    override val forms = listOf(Form("types into the focused text field — press the field with touch using at first", need(text)))
+    val text = text("text", Kind.TEXT, Use(required = true))
+    override val summary = "types into the focused text field — press the field with touch using at first"
 }
 
 internal object Open : Command(
     "open", Runs.Client, Section.LIVE,
     Tool("Open the viewer in the browser again. If opened:false, report the failure and stop. The viewer address alone cannot authenticate."),
 ) {
-    override val forms = listOf(Form("opens the viewer in the browser again", maybe(Shared.lang)))
+    override val summary = "opens the viewer in the browser again"
 }

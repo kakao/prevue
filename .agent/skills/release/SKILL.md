@@ -59,7 +59,7 @@ gh pr list --base main --head develop --state open --json number,url
 **스킬 평가.** 아래 두 명령으로 평가 입력의 변경을 확인한다. 매니페스트에서 버전만 바뀐 줄은 제외한다.
 
 ```sh
-git diff --name-only v$M origin/develop -- skills-src src/contract src/clients/cli/bin/prevue-mcp src/clients/cli/help src/clients/mcp src/clients/sdk src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh
+git diff --name-only v$M origin/develop -- skills-src src/contract src/clients/mcp src/clients/sdk src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh
 git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop -- plugin/.claude-plugin/plugin.json plugin/.codex-plugin/plugin.json
 ```
 
@@ -76,7 +76,7 @@ git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop 
 ### Fixes — …
 ── 외부 기여 ──  @Dwite #29 수정 · @sergei-lapin #30 제보 · #31 수정 (정리본에 멘션함) | 없음
 ── 실리는 PR ──  #44 … · #45 … · #47 …
-── 스킬 평가 ──  스킬 · 도움말이 바뀌었다(skills-src 3 · cli/help 1) → PR을 연 뒤 CI와 나란히 Claude · Codex 평가를 돌린다(MCP 호출과 미연결 안내를 검사합니다. 빼려면 말씀해 주세요)
+── 스킬 평가 ──  스킬 · 도움말이 바뀌었다(skills-src 3 · mcp/help 1) → PR을 연 뒤 CI와 나란히 Claude · Codex 평가를 돌린다(MCP 호출과 미연결 안내를 검사합니다. 빼려면 말씀해 주세요)
 진행할까요? 버전 커밋 → develop에 밀고 PR → CI ∥ 스킬 평가 → 모두 초록이면 main 머지(배포) → 태그 · Release 순서로 끝까지 갑니다.
 ```
 
@@ -84,17 +84,17 @@ git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop 
 
 ## 3. 버전 커밋 → PR → CI ∥ 스킬 평가
 
-**로컬 검증은 돌지 않는다.** develop에 코드가 들어오는 길은 `implement` PR뿐이고(그 코딩은 `dev-skills-src/coding.md` "검증"으로 린트 · 단위 테스트 · 생성물을 통과해야 끝난다), PR 없이 들어오는 것은 버전 커밋과 릴리즈 뒤 fast-forward뿐이다. PR끼리 합쳐져 깨지는 것과 고지 사본의 어긋남은 릴리즈 PR의 `CI`가 빌드 · CLI 계약 · 최신 Compose 렌더(`Release only`)까지 더해 **머지 전에** 잡는다. 그때 버전 커밋은 이미 develop에 있지만 배포 전이라, 4단계의 실패 경로대로 고침 PR로 이어 간다.
+**로컬 검증은 돌지 않는다.** develop에 코드가 들어오는 길은 `implement` PR뿐이고(그 코딩은 `dev-skills-src/coding.md` "검증"으로 린트 · 단위 테스트 · 생성물을 통과해야 끝난다), PR 없이 들어오는 것은 버전 커밋과 릴리즈 뒤 fast-forward뿐이다. PR끼리 합쳐져 깨지는 것과 고지 사본의 어긋남은 릴리즈 PR의 `CI`가 빌드 · MCP 계약 · 최신 Compose 렌더(`Release only`)까지 더해 **머지 전에** 잡는다. 그때 버전 커밋은 이미 develop에 있지만 배포 전이라, 4단계의 실패 경로대로 고침 PR로 이어 간다.
 
 ```sh
 # CHANGELOG.md 의 [Unreleased] 를 승인받은 정리본으로 바꾼 뒤
 printf '%s\n' 0.11.0 > plugin/VERSION
 sh tools/sync-version.sh            # 매니페스트 셋 · CHANGELOG 제목([Unreleased] → [0.11.0] — 날짜) · plugin/ 의 고지 사본. README 배지는 Release를 읽는 동적 배지다
 sh tools/sync-version.sh --check
-sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/cli · plugin/skills(D-254). JDK 21 툴체인과 src/clients/viewer 의 node_modules 가 든다
+sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills(D-254). JDK 21 툴체인과 src/clients/viewer 의 node_modules 가 든다
 sh tools/bake-plugin.sh --check
 git add plugin
-git diff HEAD --stat                # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/cli · plugin/skills, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다
+git diff HEAD --stat                # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills와 이전 plugin/cli 삭제, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다
 git commit -am "0.11.0 릴리즈 — VERSION · 매니페스트 · 구운 배포물, CHANGELOG 정리(<무엇을 합치고 고쳤나>)"
 git push origin HEAD:develop        # fast-forward 만
 gh pr create --base main --head develop --title "0.11.0 릴리즈" --body "<본문>"
@@ -145,8 +145,8 @@ gh pr checks <N> --watch
 ```sh
 git pull --ff-only origin develop
 sh tools/bake-plugin.sh plugin
-git status --short                  # plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/cli · plugin/skills 뿐이다
-git add -A -- plugin/server plugin/toolchain plugin/viewer plugin/bin plugin/cli plugin/skills
+git status --short                  # plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills 뿐이다
+git add -A -- plugin/server plugin/toolchain plugin/viewer plugin/bin plugin/runtime plugin/skills
 git commit -m "<버전> 릴리즈 — 배포물 다시 굽기"
 git push origin HEAD:develop        # fast-forward 만
 ```

@@ -94,7 +94,7 @@ class Background(unittest.TestCase):
 
     def prevue(self, name, arguments=None, *, cwd=None, **extra):
         t0 = time.time()
-        p = subprocess.run(sdk_argv(name, arguments or {}, tree=os.path.join(self.plugin, "cli")), capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
+        p = subprocess.run(sdk_argv(name, arguments or {}, tree=os.path.join(self.plugin, "runtime")), capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
         lines = p.stdout.strip().splitlines()
         out = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {"stdout": p.stdout, "stderr": p.stderr}
         return p.returncode, out, time.time() - t0

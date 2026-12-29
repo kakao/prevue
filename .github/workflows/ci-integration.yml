@@ -35,13 +35,6 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Remove the user CLI from the test checkout
-        run: |
-          rm -f src/clients/cli/bin/prevue plugin/bin/prevue
-          for dir in src/clients/cli plugin/cli/clients/cli; do
-            rm -f "$dir/main.py" "$dir/next_line.py"
-          done
-
       - name: Pick this shard's classes
         id: shard
         env:

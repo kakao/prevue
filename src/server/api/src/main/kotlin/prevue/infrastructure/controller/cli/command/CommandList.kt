@@ -2,10 +2,10 @@ package prevue.infrastructure.controller.cli.command
 
 internal object Shared {
     val lang = Arg(
-        "lang", Kind.LANGUAGE, "<code>", Arg.Use("Viewer language — the conversation's language (ko, en, …)."), Limits(),
+        "lang", Kind.LANGUAGE, Arg.Use("Viewer language — the conversation's language (ko, en, …)."), Limits(),
     ) { it?.toString() }
     val project = Arg(
-        "project", Kind.PATH, "<directory>",
+        "project", Kind.PATH,
         Arg.Use("Absolute path of the repository folder. Needed when no other argument is a file."), Limits(),
     ) { it?.toString() }
     val args: List<Arg<*>> = listOf(lang, project)
