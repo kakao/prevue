@@ -33,7 +33,7 @@ object RenderPolicy {
         is WaitResult.CompileFailed -> singleImage(UNKNOWN, result.stale)
         is WaitResult.TimedOut -> {
             val partial = result.board
-            if (partial == null || result.stale.buildPending) singleImage(UNKNOWN, result.stale)
+            if (partial == null || result.compileBlocked || result.stale.buildPending) singleImage(UNKNOWN, result.stale)
             else board(partial.cards, result.stale)
         }
     }

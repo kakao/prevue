@@ -193,7 +193,10 @@ sealed interface WaitResult {
         override val ok = false
     }
 
-    data class TimedOut(val message: String, override val waitedMs: Long, override val stale: Map<String, StaleReason>, val board: BoardView?) : WaitResult {
+    data class TimedOut(
+        val message: String, override val waitedMs: Long, override val stale: Map<String, StaleReason>, val board: BoardView?,
+        val compileBlocked: Boolean = false,
+    ) : WaitResult {
         override val ok = false
     }
 }
