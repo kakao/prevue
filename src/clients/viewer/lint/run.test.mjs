@@ -48,6 +48,13 @@ test('심은 위반을 경로 · 줄 · 처방으로 낸다', () => {
   assert.match(findings[0].advice, /^날색 #fff — /);
 });
 
+test('공통 UI의 CSS Modules도 토큰을 검사한다', () => {
+  const file = 'src/clients/viewer/src/shared/ui/Spinner.module.css';
+  const { code, findings, stderr } = run(tree({ [file]: '.track { stroke: #fff; } .arc { stroke: var(--on-surface); }' }));
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(findings.map(f => [f.path, f.rule]), [[file, 'viewer/raw-color']]);
+});
+
 test('지켜진 원본은 위반이 없다', () => {
   const { code, findings } = run(tree({ 'src/clients/viewer/static/a.css': '.a { padding: var(--space-8); }\n', 'src/clients/viewer/src/app/b.ts': 'export const b = 1;\n' }));
   assert.equal(code, 0);

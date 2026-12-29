@@ -69,15 +69,9 @@
   transition: opacity var(--duration-medium2) var(--easing-standard); }
 #preparation[data-screen="drawn"] .prep-pill { opacity: 0; }
 #preparation .prep-clock { font: var(--type-code-small); font-variant-numeric: tabular-nums; }
-#preparation .prep-spinner { flex: none; width: 14px; height: 14px; animation: prep-spin var(--duration-long3) linear infinite; animation-delay: var(--spin-offset, 0ms); }
-#preparation .prep-spinner circle { fill: none; stroke-width: 2px; stroke-linecap: round; transform-origin: center; }
-#preparation .prep-track { stroke: var(--skeleton); }
-#preparation .prep-arc { stroke: var(--on-surface-variant); stroke-dasharray: 11.781 19.635; transform: rotate(-90deg); }
-@keyframes prep-spin { to { rotate: 1turn; } }
 #preparation .prep-dots { display: inline-flex; gap: var(--space-4); }
 #preparation .prep-dots i { width: 4px; height: 4px; border-radius: var(--corner-full); background: var(--outline-variant); transition: background var(--duration-medium2) var(--easing-standard); }
 #preparation .prep-dots i[data-on="true"] { background: var(--on-surface-variant); }
-#preparation[data-reduced="true"] .prep-spinner { animation: none; }
 #preparation .failure-help { margin: var(--space-24) auto 0; padding: var(--space-12) var(--space-16); max-width: 410px; background: var(--surface-container-high); border-radius: var(--corner-large); text-align: left; }
 #preparation .failure-help > span { color: var(--on-surface-variant); font: var(--type-label-medium); }
 #preparation .failure-help p { font: var(--type-body-small); margin: var(--space-8) 0 0; word-break: keep-all; }
