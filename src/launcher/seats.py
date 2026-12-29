@@ -174,7 +174,8 @@ class Seats:
 
     def unreachable(self, ports=None):
         previous = {seat.port for seat in self.unauthenticated()}
-        return [port for port, _ in self.alive(ports) if port not in previous and not self.status(port)]
+        return [port for port, _ in self.alive(ports) if not self.status(port)
+                and not (port in previous and self.request(port, "/status", 2)[1] == "401")]
 
     def unauthenticated(self):
         found = []

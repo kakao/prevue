@@ -539,6 +539,13 @@ class Cli(unittest.TestCase):
         (folder / "respawn").unlink()
         self.assertEqual([seat.port for seat in seats.unauthenticated()], [str(port)])
 
+    def test_closing_server_without_a_session_keeps_its_seat(self):
+        port, fake, _ = self.previous_server(self.repository("app"))
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        self.assertEqual(seats.unreachable({str(port)}), [])
+        with mock.patch.object(seats, "request", return_value=("", "000", 7)):
+            self.assertEqual(seats.unreachable({str(port)}), [str(port)])
+
     def test_previous_version_root_ignores_trailing_space(self):
         port, _, _ = self.previous_server(self.repository("app"))
         seats = Seats("/current/plugin", Path(self.home), 20000)
