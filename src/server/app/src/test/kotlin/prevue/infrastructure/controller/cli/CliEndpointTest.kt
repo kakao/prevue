@@ -22,13 +22,14 @@ import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
 import prevue.domain.model.LiveTree
 import prevue.domain.model.ViewNode
+import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CliEndpointTest {
     private val fx = Fixture(previews = 2)
-    private val served = fx.served { fx.graph(hooks = it, quietMs = 60_000) }
+    private val served = fx.served { fx.graph(clock = FakeClock(start = fx.file.lastModified()), hooks = it, quietMs = 60_000) }
     private val port = served.port
     private val uc = served.graph
     private val server = uc.entryPoints
@@ -44,7 +45,7 @@ class CliEndpointTest {
         val shown = post("/show", mapOf("target" to fx.file.path))
         val waited = post("/wait", mapOf("files" to listOf(fx.file.path), "timeout" to 5))
         for ((code, json) in listOf(shown, waited)) {
-            assertEquals(200, code)
+            assertEquals(200, code, json.toString())
             val body = json as Map<*, *>
             assertEquals(listOf("true", "BoardDone", "0", "true"), listOf("ok", "outcome", "exitCode", "complete").map { body[it].toString() })
             assertFalse("rendered" in body || "fresh" in body)
