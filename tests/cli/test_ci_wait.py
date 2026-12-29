@@ -328,7 +328,8 @@ class CiWait(unittest.TestCase):
         self.assertEqual(code, 4)
 
     def review_view(self, state="OPEN", reviews=()):
-        return {"out": {"state": state, "headRefOid": SHA, "mergeable": "MERGEABLE", "reviews": list(reviews)}}
+        return {"out": {"state": state, "headRefOid": SHA, "baseRefName": "develop",
+                        "mergeable": "MERGEABLE", "reviews": list(reviews)}}
 
     def review(self, login, state, oid=SHA, at="2026-12-03T01:00:00Z"):
         return {"author": {"login": login}, "state": state, "submittedAt": at, "commit": {"oid": oid}}
@@ -369,10 +370,32 @@ class CiWait(unittest.TestCase):
                                          "pr checks": [{"out": PASS}]}, "--until-approved")
                 self.assertEqual(code, want)
 
+    def test_머지_직전_대기_없이_현재_승인과_CI를_대조한다(self):
+        approved = self.review_view(reviews=[self.review("me", "APPROVED")])
+        dismissed = self.review_view(reviews=[self.review("me", "DISMISSED")])
+        requested = self.review_view(reviews=[self.review("me", "CHANGES_REQUESTED")])
+        for view, checks, expected, want in (
+                (approved, PASS, SHA, 5), (approved, PASS, "b" * 40, 9), (approved, FAIL, SHA, 10),
+                (approved, [], SHA, 10), (dismissed, PASS, SHA, 10), (self.review_view(), PASS, SHA, 10),
+                (requested, PASS, SHA, 8), (self.review_view(state="MERGED"), [], SHA, 6),
+                (self.review_view(state="CLOSED"), [], SHA, 7)):
+            with self.subTest(view=view, checks=checks, expected=expected):
+                code, _ = self.run_with({"pr view": [view], "pr checks": [{"out": checks}]},
+                                        "--check-approved", expected)
+                self.assertEqual(code, want)
+                self.assertEqual(sum(c.startswith("pr view") for c in self.calls()), 1)
+
     def test_승인_대상_커밋이_없으면_기다린다(self):
         for commit in (None, {}, {"oid": None}):
             review = dict(self.review("me", "APPROVED"), commit=commit)
             self.assertIsNone(ci_wait.review_verdict(self.review_view(reviews=[review])["out"]))
+
+    def test_승인_대기_중_기준_브랜치만_바뀌어도_머지하지_않는다(self):
+        changed = self.review_view(reviews=[self.review("me", "APPROVED")])
+        changed["out"]["baseRefName"] = "main"
+        code, _ = self.run_with({"pr view": self.until_green(changed), "run list": [{"out": RUN}],
+                                 "pr checks": [{"out": PASS}]}, "--until-approved")
+        self.assertEqual(code, 9)
 
     def test_승인_대기_중_새_head에_승인해도_이전_CI로_통과하지_않는다(self):
         new = "b" * 40
