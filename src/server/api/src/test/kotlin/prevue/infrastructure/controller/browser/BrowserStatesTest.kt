@@ -146,10 +146,10 @@ class BrowserStatesTest {
     }
 
     @Test fun `이번 실패는 세고 이전 그림은 새 쓰기가 끝나야 센다 — 저장 반영 여부는 준비와 별개다`() {
-        val a = spec("A")
-        val image = out(a, true).copy(image = RenderArtifact("/o/A.png", "A.png"))
+        val preview = spec("A")
+        val image = out(preview, true).copy(image = RenderArtifact("/o/A.png", "A.png"))
         fun drawn(revision: Long) = CardResult.Drawn(0, Shot(image, null, 10, "viewer", revision))
-        val next = Board.open(File("A.kt").asSourceFile(), listOf(a, spec("B")), 1).record(0, 0, drawn(1)).advance()
+        val next = Board.open(File("A.kt").asSourceFile(), listOf(preview, spec("B")), 1).record(0, 0, drawn(1)).advance()
         val write = CardWrite(2, next.gen)
         val writing = next.record(1, next.gen, CardResult.WriteFailed(1, Verbatim("disk full"))).begin(0, write)
         val state = build(status(board = writing.view()))
