@@ -115,7 +115,7 @@ export function startViewer({ workspace, onPreviewFiles, onGalleryShots, onStrea
       onStreamOpen();
     },
     state(s) {
-      const action = session.receive(s, holding);
+      const action = session.receive(s, holding, prepared?.canResume(s));
       if (action === 'apply') apply(s);
       else if (action === 'reload' || action === 'reattach-reload') location.reload();
       else if (action === 'reattach-wait' && !reattachTimer) {

@@ -148,6 +148,20 @@ describe('server and display snapshots', () => {
     expect(session.receive(fresh, false)).toBe('apply');
   });
 
+  it('only resumes failed preparation on a newer retry and retains version ordering', () => {
+    const session = createSession();
+    session.receive({ ...board, version: 10 }, false);
+    session.show();
+    session.disconnect('lost');
+    expect(session.receive({ ...board, version: 11 }, false)).toBe('ignore');
+    expect(session.receive({ ...board, version: 9 }, false, true)).toBe('ignore');
+    expect(session.connection()).toBe('lost');
+    expect(session.receive({ ...board, version: 12 }, false, true)).toBe('apply');
+    session.show();
+    expect(session.connection()).toBeNull();
+    expect(session.display.getState().state?.version).toBe(12);
+  });
+
   it.each(['image', 'cancel', 'error'])('holds just the resize status until %s', reason => {
     const session = createSession();
     const first = { ...focused, version: 1 };

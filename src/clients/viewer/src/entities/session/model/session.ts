@@ -9,9 +9,13 @@ export function createSession() {
     server: { subscribe: server.subscribe, getState: server.getState },
     display: { subscribe: display.subscribe, getState: display.getState },
     connection: () => server.getState().connection,
-    receive(next: ViewerState, transitioning: boolean) {
-      const action = acceptState(server.getState(), next, transitioning);
-      if (action === 'hold' || action === 'apply' || action === 'reattach-wait') server.setState({ latest: next });
+    receive(next: ViewerState, transitioning: boolean, retryPreparation = false) {
+      const current = server.getState();
+      const retry = current.connection === 'lost' && retryPreparation;
+      const previous = retry ? { latest: display.getState().state, connection: null } : current;
+      const action = acceptState(previous, next, transitioning);
+      if (action === 'hold' || action === 'apply') server.setState({ latest: next, connection: null });
+      else if (action === 'reattach-wait') server.setState({ latest: next });
       return action;
     },
     show() {

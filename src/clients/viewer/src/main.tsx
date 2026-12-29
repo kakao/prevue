@@ -21,7 +21,7 @@ const lifetime = new AbortController();
 const { signal } = lifetime;
 watchInput(signal);
 watchGallery(signal);
-const preparation = prepareViewer();
+const preparation = prepareViewer(signal);
 const workspace = createWorkspace(findWorkspaceParts(), signal);
 const renderScreens = (state: ViewerState) => { drawScreens(workspace, state); preparation?.update(state); };
 const openCursor = () => { const { cursor } = boardMarks(); if (cursor != null) enterFocus(cursor); };
