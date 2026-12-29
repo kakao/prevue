@@ -178,7 +178,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; hide(true); }
     const live = f.liveWidth && f.liveHeight ? { w: f.liveWidth / (f.pxPerDp || 2.625), h: f.liveHeight / (f.pxPerDp || 2.625) } : null;
-    const announced = !!live && (f.liveWidth !== current?.liveWidth || f.liveHeight !== current?.liveHeight);
+    const passing = [pictured, following && original ? target(current!) : null, ...due.filter(d => d.at !== Infinity)];
+    const announced = !!live && (f.liveWidth !== current?.liveWidth || f.liveHeight !== current?.liveHeight) && !passing.some(size => size && sameSize(size, live));
     if (following) {
       const k = f.pxPerDp || 2.625, to = target(f);
       dimensions(Math.round(to.w * k), Math.round(to.h * k));

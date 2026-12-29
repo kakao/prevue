@@ -219,7 +219,7 @@ try {
   await exit();
   const recordRestore = () => evaluate(`(()=>{
     const shot=document.querySelector('#shot'),stage=document.querySelector('#stage'),own=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),revoke=URL.revokeObjectURL;
-    const old=shot.naturalWidth/shot.naturalHeight,frames=[];let on=true;
+    const frames=[];let on=true;
     Object.defineProperty(shot,'src',{configurable:true,get(){return own.get.call(shot)},set(v){setTimeout(()=>own.set.call(shot,v),150)}});
     URL.revokeObjectURL=v=>setTimeout(()=>revoke.call(URL,v),1000);
     requestAnimationFrame(function frame(){
@@ -228,10 +228,10 @@ try {
         frames.push({frame:s.width/s.height,shot:r.width/r.height,image:shot.naturalWidth/shot.naturalHeight,hidden:stage.classList.contains('resize-hidden')})});
       requestAnimationFrame(frame);
     });
-    window.__restore=()=>{on=false;delete shot.src;URL.revokeObjectURL=revoke;return {old,frames}};
+    window.__restore=()=>{on=false;delete shot.src;URL.revokeObjectURL=revoke;return frames};
   })()`);
   const keptOldPicture = async name => {
-    const { old, frames } = await evaluate(`__restore()`);
+    const old = 320 / 640, frames = await evaluate(`__restore()`);
     const waiting = frames.filter(f => !f.hidden && Math.abs(f.image - old) < .01 && Math.abs(f.frame - old) > .01);
     assert(waiting.length >= 3, `${name}: 틀이 먼저 바뀐 프레임 ${waiting.length}`);
     assert(waiting.every(f => Math.abs(f.shot - f.image) < .01), `${name}: 옛 그림이 틀에 맞춰 바뀐 프레임 ${waiting.filter(f => Math.abs(f.shot - f.image) >= .01).length}/${waiting.length}`);
