@@ -95,25 +95,25 @@ class AgentActionsTest {
     }
 
     private fun covered(cover: Cover) = opened().also {
-        scrollable(listOf(node("Chip", 10, 300), ours("AddBar", 20, 280, h = 200), ours("Button", 21, 300)))
+        scrollable(listOf(node("Chip", 10, 300), ours("AddBar", 20, 280, height = 200), ours("Button", 21, 300)))
         fx.renderer.cover = cover
     }
 
-    private fun ours(name: String, line: Int, top: Int, h: Int = 100) = node(name, line, top, h).copy(file = fx.file.name)
+    private fun ours(name: String, line: Int, top: Int, height: Int = 100) = node(name, line, top, height).copy(file = fx.file.name)
 
     @Test fun `덮인 노드면 누르지 않고 덮은 요소를 알린다`() {
-        val uc = covered(Cover.By(listOf(ours("AddBar", 20, 280, h = 200), ours("Button", 21, 300), ViewNode("Surface", "Surface.kt", 9, 0, 300, 200, 400))))
+        val uc = covered(Cover.By(listOf(ours("AddBar", 20, 280, height = 200), ours("Button", 21, 300), ViewNode("Surface", "Surface.kt", 9, 0, 300, 200, 400))))
         for (type in listOf("tap", "long", "press")) {
-            val r = runBlocking { uc.live.touchAt("Card.kt:10", type, "test", settle = true) }
-            assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer("${fx.file.name}:21", "Button", listOf(0, 300, 200, 400)))), r, type)
+            val touched = runBlocking { uc.live.touchAt("Card.kt:10", type, "test", settle = true) }
+            assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer("${fx.file.name}:21", "Button", listOf(0, 300, 200, 400)))), touched, type)
         }
         assertTrue(fx.renderer.touches.isEmpty())
     }
 
     @Test fun `덮은 요소가 프로젝트 코드에 없으면 코드 위치 없이 알린다`() {
         val uc = covered(Cover.By(listOf(ViewNode("Surface", "Surface.kt", 9, 0, 300, 200, 400))))
-        val r = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
-        assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer(null, "Surface", listOf(0, 300, 200, 400)))), r)
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer(null, "Surface", listOf(0, 300, 200, 400)))), touched)
     }
 
     @Test fun `덮인 자리에서도 끌기와 떼기는 보낸다`() {
@@ -124,9 +124,9 @@ class AgentActionsTest {
 
     @Test fun `덮였는지 모르면 누르고 warnings 에 이유를 싣는다`() {
         val uc = covered(Cover.Unknown("히트 테스트가 없다"))
-        val r = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) } as TouchResult.Settled
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) } as TouchResult.Settled
         assertEquals(listOf(Triple("tap", 100, 350)), fx.renderer.touches)
-        assertTrue(r.result.shot.out.warnings.single().endsWith("히트 테스트가 없다"), "${r.result.shot.out.warnings}")
+        assertTrue(touched.result.shot.out.warnings.single().endsWith("히트 테스트가 없다"), "${touched.result.shot.out.warnings}")
     }
 
     @Test fun `정착 없는 touch 는 정착하지 않고 Touched 만 알린다`() {

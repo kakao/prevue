@@ -13,8 +13,8 @@ class TouchCoverTest {
     private val scroll = Layout(root)
     private val chip = Layout(scroll)
     private val chipText = Layout(chip)
-    private val bar = Layout(root)
-    private val button = Layout(bar)
+    private val addBar = Layout(root)
+    private val button = Layout(addBar)
     private val hidden = Layout(button)
 
     private fun node(name: String, line: Int, layout: Layout?, vararg children: ComposeNode) =
@@ -23,7 +23,7 @@ class TouchCoverTest {
     private val tree = listOf(
         node("Screen", 1, root,
             node("Column", 2, scroll, node("Chip", 3, null, node("Box", 4, chip, node("Text", 5, chipText)))),
-            node("AddBar", 6, null, node("Box", 7, bar, node("Button", 8, null, node("Surface", 9, button)))),
+            node("AddBar", 6, null, node("Box", 7, addBar, node("Button", 8, null, node("Surface", 9, button)))),
         ),
     )
 

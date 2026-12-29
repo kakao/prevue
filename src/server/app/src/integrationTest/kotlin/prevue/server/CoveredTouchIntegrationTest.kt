@@ -2,6 +2,7 @@ package prevue.server
 
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,8 +67,8 @@ class CoveredTouchIntegrationTest {
     }
 
     private fun open(preview: String) {
-        val r = runBlocking { uc.tabs.openPreview("com.example.pearl.feature.pearl.$preview", null, emptyMap(), "test") }
-        assertTrue(r.ok, r.shot.out.message?.text)
+        val shown = runBlocking { uc.tabs.openPreview("com.example.pearl.feature.pearl.$preview", null, emptyMap(), "test") }
+        assertTrue(shown.ok, shown.shot.out.message?.text)
     }
 
     private fun line(file: String, marker: String): String {
@@ -77,10 +78,18 @@ class CoveredTouchIntegrationTest {
 
     private fun touch(at: String): TouchResult = runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) }
 
-    private fun pressed(at: String) {
-        val r = touch(at) as? TouchResult.Settled ?: error("$at 을 누르지 못했다")
-        assertTrue(r.result.ok, r.result.shot.out.message?.text)
-        assertEquals(emptyList<String>(), r.result.shot.out.warnings)
+    private fun pressed(at: String): TouchResult.Settled {
+        val touched = touch(at) as? TouchResult.Settled ?: error("$at 을 누르지 못했다")
+        assertTrue(touched.result.ok, touched.result.shot.out.message?.text)
+        assertEquals(emptyList<String>(), touched.result.shot.out.warnings)
+        return touched
+    }
+
+    private fun edgeLuma(touched: TouchResult.Settled): Int {
+        runBlocking { engine.awaitWrites() }
+        val chip = touched.aim!!.node
+        val argb = ImageIO.read(touched.result.shot.out.image!!.asFile()).getRGB(chip.left + 2, (chip.top + chip.bottom) / 2)
+        return ((argb shr 16 and 0xff) + (argb shr 8 and 0xff) + (argb and 0xff)) / 3
     }
 
     private fun covered(at: String) = (touch(at) as TouchResult.Missed).miss as Miss.Covered
@@ -92,15 +101,15 @@ class CoveredTouchIntegrationTest {
         open("PearlPreviewsKt.DrinkDetailPreview")
         val chips = line("DrinkDetailScreen.kt", "sweetness.forEachIndexed")
         val add = line("DrinkDetailScreen.kt", "PearlButton(stringResource(R.string.pearl_add")
-        for (n in listOf(1, 5)) {
-            val by = covered("$chips#$n").by!!
+        for (nth in listOf(1, 5)) {
+            val by = covered("$chips#$nth").by!!
             assertEquals(add to "PearlButton", by.at to by.name)
         }
         assertTrue(seen("Bag, 2 drinks") != null, "덮은 버튼이 눌렸다")
         val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
         assertTrue(scrolled.moved, "당도 칸까지 굴리지 못했다")
-        pressed("$chips#5")
-        assertEquals(true, seen("100%")?.semantics?.selected, "당도가 바뀌지 않았다")
+        assertTrue(edgeLuma(pressed("$chips#1")) < DARK, "고른 칸이 어두워지지 않았다")
+        assertTrue(edgeLuma(pressed("$chips#5")) < DARK, "당도가 바뀌지 않았다")
         assertTrue(seen("Bag, 2 drinks") != null, "당도 칸 대신 담기가 눌렸다")
     }
 
@@ -117,6 +126,8 @@ class CoveredTouchIntegrationTest {
     }
 
     companion object {
+        private const val DARK = 100
+
         @JvmStatic fun available(): Boolean = PearlFixture.available()
     }
 }

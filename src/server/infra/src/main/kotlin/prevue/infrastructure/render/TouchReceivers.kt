@@ -34,7 +34,7 @@ internal class TouchReceivers {
         return (result as List<*>).filterNotNull().map { layoutOf.invoke(null, it) }
     }
 
-    private fun isHitTest(m: Method) = m.name.startsWith("hitTest-") && m.parameterCount == HIT_TEST_PARAMS
+    private fun isHitTest(method: Method) = method.name.startsWith("hitTest-") && method.parameterCount == HIT_TEST_PARAMS
 
     // 외부: Offset 은 x(위 32비트)·y(아래 32비트)의 float 비트를 묶은 long 이다
     private fun offset(x: Int, y: Int): Long =
