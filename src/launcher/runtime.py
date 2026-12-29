@@ -109,14 +109,14 @@ class Runtime:
                                        env=dict(os.environ, LC_ALL="C")).stdout
         except OSError:
             processes = ""
-        value, code = jdk_rule.main([version[1] if version else "", str(project / "gradle-jdk"), repo,
-                                     os.environ.get("GRADLE_USER_HOME") or str(Path.home() / ".gradle"), module_dir],
-                                    processes, os.environ)
-        if value:
-            return value
+        (home, source), failed = jdk_rule.from_history(
+            version[1] if version else "", project / "gradle-jdk", repo,
+            os.environ.get("GRADLE_USER_HOME") or str(Path.home() / ".gradle"), module_dir, processes)
+        if home:
+            return f"{home}\t{source}"
         guessed = self.gradle_jdk_guess(repo)
-        if code == 2:
-            return jdk_rule.main(["fallback", repo, str(project / "warmup-runs.jsonl"), guessed], "", os.environ)[0]
+        if failed:
+            return "\t".join(jdk_rule.fallback(guessed, failed, os.environ))
         return guessed
 
     def gradle_jdk_guess(self, repo):

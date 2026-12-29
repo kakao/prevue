@@ -1,4 +1,4 @@
-"""cli/server_records.py — 서버 기록이 살아 있는 서버를 가리키는가. 실행: python3 -m unittest discover -s tests/cli
+"""launcher/server_records.py — 서버 기록이 살아 있는 서버를 가리키는가. 실행: python3 -m unittest discover -s tests/cli
 
 판정(state)은 kill -0 · 명령줄을 주입해 본다. 끝의 통합 검사는 PREVUE_HOME 을 임시 디렉터리로 돌려 공용 실행 함수를 친다 —
 재부팅 뒤 남은 기록이 남의 pid 를 산 서버로 읽어 networkBlocked 를 내던 회귀(2026-10-05)를 그대로 재현한다.
@@ -491,9 +491,7 @@ class Cli(unittest.TestCase):
         _, ended = self.record(99999998)                 # 이번 부팅에 끝났다
         log = old[:-len(".pid")] + ".log"
         open(log, "w").close()
-        out = subprocess.run([sys.executable, str(SRC / "launcher/server_records.py"), "--clean", self.servers],
-                             stdout=subprocess.PIPE, timeout=60).stdout.decode()
-        self.assertEqual(out, "")
+        self.assertEqual(R.scan(self.servers, boot=boot, clean=True), [])
         self.assertEqual((os.path.exists(old), os.path.exists(ended), os.path.exists(log)), (False, True, True))
 
 

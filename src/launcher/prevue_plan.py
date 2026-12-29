@@ -383,7 +383,7 @@ def pick_provider(rows, module, projects_dir):
 def plan(repo, module, file, toolchain, gradle_jdk, projects):
     """(응답, 종료 코드). 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다). Gradle 을 부르지 않는다.
 
-    gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. ps 를 봐야 해서 bash 가 정해 넘긴다.
+    gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. 실행기가 정해 넘긴다.
     """
     moddir = module_dir(repo, module)
     variants = variants_observed(repo, module)

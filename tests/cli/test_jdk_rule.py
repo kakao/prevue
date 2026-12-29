@@ -1,4 +1,4 @@
-"""cli/jdk_rule.py — warmup 이 Gradle 을 부를 JDK. 실행: python3 -m unittest discover -s tests/cli"""
+"""launcher/jdk_rule.py — warmup 이 Gradle 을 부를 JDK. 실행: python3 -m unittest discover -s tests/cli"""
 
 import datetime
 import json
@@ -178,7 +178,7 @@ class FailedJdk(unittest.TestCase):
     def test_후보가_다_실패한_주_버전이면_비운다(self):
         self.assertEqual(jdk_rule.choose([(202, 2000.0, self.jbr25)], self.temurin25, failed={25}), (None, None))
 
-    def test_셸의_폴백도_거른다(self):
+    def test_실행기의_폴백도_거른다(self):
         # AS 가 동기화한 저장소는 .gradle/config.properties 가 실패한 그 JBR 을 다시 준다
         home, src = jdk_rule.fallback(self.jbr25 + "\t.gradle/config.properties", {25}, self.env)
         self.assertEqual(home, self.temurin21)
@@ -192,19 +192,19 @@ class FailedJdk(unittest.TestCase):
         self.assertEqual(home, self.jbr25)
         self.assertIn("no JDK of another version", src)
 
-    def test_답이_없는데_실패가_있으면_종료_2(self):
+    def test_답이_없으면_폴백에서_피할_주_버전을_넘긴다(self):
         self.record(self.jbr25, False, jdk_failed=True)
         last = os.path.join(self.dir, "gradle-jdk")
         with open(last, "w") as f:
             f.write(self.jbr25)
-        self.assertEqual(jdk_rule.main(["", last, self.repo, self.dir], "", self.env), (None, 2))
+        self.assertEqual(jdk_rule.from_history("", last, self.repo, self.dir, "", ""), ((None, None), {25}))
 
     def test_실패가_없으면_지금처럼(self):
         last = os.path.join(self.dir, "gradle-jdk")
         with open(last, "w") as f:
             f.write(self.jbr25)
-        self.assertEqual(jdk_rule.main(["", last, self.repo, self.dir], "", self.env),
-                         ("%s\tthe JDK Prevue used last time" % self.jbr25, 0))
+        self.assertEqual(jdk_rule.from_history("", last, self.repo, self.dir, "", ""),
+                         ((self.jbr25, "the JDK Prevue used last time"), set()))
 
 
 def kst(stamp):
