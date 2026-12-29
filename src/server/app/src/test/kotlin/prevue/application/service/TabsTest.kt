@@ -293,8 +293,7 @@ class TabsTest {
     }
 
     @Test fun `다시 쓰는 중에 앞 그림이 지워진 카드도 되살릴 때 그 쓰기를 기다리고 다시 그리지 않는다`() {
-        val a = fx.file
-        show(a)
+        show(fx.file)
         val gate = CountDownLatch(1)
         val card = ws.now.board!!.cards[1]
         fx.renderer.writeHold = card.spec.previewId to gate
@@ -304,7 +303,7 @@ class TabsTest {
         java.io.File((card.result as CardResult.Drawn).shot.out.image!!.absolutePath).delete()
         fx.renderer.shown.clear()
 
-        runBlocking { uc.tabs.openPreview(a.path, null, emptyMap(), "test"); uc.boards.awaitFills() }
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test"); uc.boards.awaitFills() }
         assertNull(ws.now.board!!.cards[1].result)
         gate.countDown()
         held.get(5, TimeUnit.SECONDS)

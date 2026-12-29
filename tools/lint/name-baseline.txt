@@ -62,7 +62,7 @@ src/server/app/src/test/kotlin/prevue/infrastructure/controller/cli/CliEndpointT
 src/server/app/src/test/kotlin/prevue/server/HotSwapRunnerTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/http/ContractTest.kt  name/meaningless  15
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/http/HttpGatewayTest.kt  name/meaningless  4
-src/server/core/src/main/kotlin/prevue/application/domain/model/Board.kt  name/meaningless  7
+src/server/core/src/main/kotlin/prevue/application/domain/model/Board.kt  name/meaningless  6
 src/server/core/src/main/kotlin/prevue/application/domain/model/CardOverride.kt  name/meaningless  4
 src/server/core/src/main/kotlin/prevue/application/domain/model/DeviceChrome.kt  name/meaningless  5
 src/server/core/src/main/kotlin/prevue/application/domain/model/EdgeToEdge.kt  name/meaningless  2
