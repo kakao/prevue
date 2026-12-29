@@ -1,7 +1,7 @@
 #!/bin/sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MCP="$ROOT/../mcp/prevue_mcp.py"
-[ -f "$MCP" ] || MCP="$ROOT/cli/clients/mcp/prevue_mcp.py"
+MCP="$ROOT/prevue_mcp.py"
+[ -f "$MCP" ] || MCP="$ROOT/runtime/clients/mcp/prevue_mcp.py"
 PY3="$(command -v python3 2>/dev/null)"
 if [ -z "$PY3" ] || { [ "$PY3" = /usr/bin/python3 ] && [ "$(uname)" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; }; then
   echo "prevue: no python3 — macOS Command Line Tools are needed (xcode-select --install)" >&2
