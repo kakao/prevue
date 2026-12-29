@@ -3,7 +3,7 @@ Showing another file keeps the previous screen as a tab. Up to 10 tabs; beyond t
 For a file it answers after the whole board is drawn, in the same shape as wait.
 For an FQN it opens that function's file as a board too and enters that card interactive (as with focus and on=true) — it answers with that one card,
 and the other cards are drawn on a separate task once input is quiet (help with topic "focus"). focus with off=true goes back to the board.
-index picks which of that function's cards (0 first) when it makes several. An FQN whose source file isn't found is refused — show the file path.
+index picks which of that function's cards (0 first) when it makes several. An FQN whose source file isn't found is refused (exit 1) — show the file path.
 The FQN may be short — package.Function or just Function — when one top-level @Preview function has that name. When several do, it opens
 nothing and answers candidates (their full FQNs, exit 1) — show one of them.
 timeout caps how long it waits for the whole board (default 50, at most 110 seconds) — past it the response is wait's TimedOut.
@@ -27,7 +27,8 @@ There can be more cards than functions — an annotation carrying @Preview on it
 and @PreviewParameter one card per value. E.g. @DevicePreviews(5) × 5 functions = 25 cards.
 
 If preparation (toolchain · dump) is done, it starts the server itself and draws even without one (started:true, a few seconds to the first PNG). For a module of the same app,
-the running server draws it (about 1 second).
+the running server draws it (about 1 second). By FQN too: without a server it finds the function in the repository's sources (test sources aside), starts the
+server for that file and opens that card. When several match it starts nothing and answers candidates from the whole repository, not just one app.
 
 If authenticationFailed is true, stop and report the local server error. Do not try to start it again.
 Exit codes: 0 everything rendered · 1 there are ok:false cards, or complete:false (some images are old), or stale.resources · stale.expect-actual

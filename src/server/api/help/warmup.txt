@@ -5,6 +5,7 @@ if it failed or left a choice, doctor and show carry it as lastRun. It is stoppe
 
 Runs Gradle once in the target repository to take that module's classpath dump (once per module). Requests for company dependencies may go out, so it needs the user's approval —
 the question to put is the ask in the doctor response. When that response has no ask (only the resources changed and the build settings are already read), run it without asking. Use the arguments from the call, filling only the requested choice.
+target is the preview function name a show by name asked for — the nextCall for show then opens that function instead of the whole file. Pass it on as given.
 out writes the dump to that path instead of ~/.prevue/projects/<key>/.
 It doesn't change the target repository's build files (the script is injected from outside). The variant is the debug variant compiled most recently in that module —
 if that's wrong it shows the moment the screen comes up, and then change it with variant. A clean repository guesses debug, and if Gradle names candidates it picks once more by the same rule.
