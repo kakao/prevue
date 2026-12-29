@@ -61,7 +61,7 @@ class ResultMapperTest {
     }
 
     @Test fun `덮인 겨냥은 덮은 요소를 싣고 코드 위치를 모르면 뺀다`() {
-        val covered = "Chips.kt:3#1 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러낸 뒤 다시 누른다"
+        val covered = "Chips.kt:3#1 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러내거나 덮은 팝업을 닫은 뒤 다시 누른다"
         val box = listOf(0, 0, 10, 10)
         assertEquals(
             mapOf(

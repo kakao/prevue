@@ -133,8 +133,8 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
             return LiveLook(lookFails?.let { drawn.failed(FailureKind.EXCEPTION, it) } ?: drawn, liveTree)
         }
         override fun cover(target: prevue.application.domain.model.ViewNode, x: Int, y: Int) = cover
-        override fun lists(): List<prevue.application.domain.model.ListState> { probes.incrementAndGet(); return liveTree.states }
-        override fun semantics(): List<prevue.application.domain.model.SemanticNode> { probes.incrementAndGet(); return liveTree.semantics }
+        override fun lists(): List<prevue.application.domain.model.ListState> { listReads.incrementAndGet(); return liveTree.states }
+        override fun semantics(): List<prevue.application.domain.model.SemanticNode> { semanticsReads.incrementAndGet(); return liveTree.semantics }
         override suspend fun renderAt(ms: Long, frameMs: Long): PendingRender = rerender(preview)
         override suspend fun close() {
             onClose()
@@ -149,7 +149,8 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var liveTree = prevue.application.domain.model.LiveTree(1080, 1920, emptyList())
     @Volatile var cover: prevue.application.domain.model.Cover = prevue.application.domain.model.Cover.Clear
     val looks = java.util.concurrent.atomic.AtomicInteger()
-    val probes = java.util.concurrent.atomic.AtomicInteger()
+    val listReads = java.util.concurrent.atomic.AtomicInteger()
+    val semanticsReads = java.util.concurrent.atomic.AtomicInteger()
     @Volatile var lookFails: String? = null
     @Volatile var lookWidth: Int? = null
     val scrolls = CopyOnWriteArrayList<List<Float>>()

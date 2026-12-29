@@ -12,7 +12,17 @@ internal class ComposeNode(
     val packageHash: Int?,
     val layoutInfo: Any?,
     val children: List<ComposeNode>,
-)
+    val window: Int = 0,
+) {
+    val hasArea: Boolean get() = bounds[2] > bounds[0] && bounds[3] > bounds[1]
+
+    fun placedIn(on: ComposeWindow, children: List<ComposeNode>): ComposeNode {
+        val moved = if (hasArea || layoutInfo != null) listOf(bounds[0] + on.left, bounds[1] + on.top, bounds[2] + on.left, bounds[3] + on.top) else bounds
+        return ComposeNode(name, fileName, lineNumber, moved, packageHash, layoutInfo, children, on.id)
+    }
+
+    fun unnamed(): ComposeNode = ComposeNode("", "", -1, bounds, null, layoutInfo, emptyList(), window)
+}
 
 internal sealed interface TreeRead {
     class Built(val tree: List<ComposeNode>) : TreeRead

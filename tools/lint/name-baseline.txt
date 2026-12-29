@@ -84,10 +84,9 @@ src/server/core/src/main/kotlin/prevue/application/domain/rule/Pacing.kt  name/m
 src/server/core/src/main/kotlin/prevue/application/domain/rule/ParamLabels.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/domain/rule/PreviewExpansion.kt  name/meaningless  2
 src/server/core/src/main/kotlin/prevue/application/domain/rule/ResourcePolicy.kt  name/meaningless  7
-src/server/core/src/main/kotlin/prevue/application/domain/rule/ScrollPassed.kt  name/meaningless  5
 src/server/core/src/main/kotlin/prevue/application/domain/rule/ScrollReport.kt  name/meaningless  23
 src/server/core/src/main/kotlin/prevue/application/domain/rule/ScrollUntil.kt  name/meaningless  17
-src/server/core/src/main/kotlin/prevue/application/domain/rule/Scrolling.kt  name/meaningless  15
+src/server/core/src/main/kotlin/prevue/application/domain/rule/Scrolling.kt  name/meaningless  11
 src/server/core/src/main/kotlin/prevue/application/port/LiveSession.kt  name/meaningless  1
 src/server/core/src/main/kotlin/prevue/application/port/PreviewRenderer.kt  name/meaningless  3
 src/server/core/src/main/kotlin/prevue/application/port/WorkspaceStore.kt  name/meaningless  1

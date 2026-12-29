@@ -127,13 +127,12 @@ class Live @Inject internal constructor(
         val side = ScrollReport.Pane(box, !horizontal, amount > 0, found.frame)
         val seek = target?.let { Scrolling.Seek(it, before.tree, side) }
         val passage = ScrollPassed(before.tree, side)
-        if (seek != null && seek.whole(before.tree)) {
+        if (seek?.whole == true) {
             val shot = engine.settledLatest(semantics = true)
             return@exclusive reported(live.settled(ed, shot, startNs, by), passage, shot.look, found, side.copy(moved = false), seek)
         }
-        val seeker = Scrolling.Seeker(passage, seek, near = seek?.near(before.tree) == true)
         val roll = Scrolling.roll(box, amount, horizontal)
-        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, seeker)
+        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
         if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
         val shot = engine.settled(seq, semantics = true)
         val after = shot.look
