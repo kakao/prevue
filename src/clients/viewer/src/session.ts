@@ -7,7 +7,7 @@ import { transition } from './runtime/motion';
 import { session, store } from './runtime/store';
 import { serverText, phrase } from './runtime/strings';
 import type { Preparation } from './preparation/PreparationScreen';
-import { insetScopeChanged, transitionOf } from './entities/session';
+import { insetScopeChanged, sameTarget, transitionOf } from './entities/session';
 import type { ViewerState } from './state';
 import { frameOf, type Workspace } from './workspace/focus';
 import { noteShown } from './workspace/point';
@@ -49,9 +49,11 @@ export function startViewer({ workspace, onPreviewFiles, onGalleryShots, onStrea
   prepared?: Preparation | null;
 }) {
   stopPrevious?.();
-  let stopped = false, holding = false, filesAsked = 0;
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  let holding = false, filesAsked = 0;
   let restartTimer = 0, reattachTimer = 0, tabTimer = 0;
-  const pending = () => stopped || session.connection() ? null : session.server.getState().latest;
+  const pending = () => signal.aborted || session.connection() ? null : session.server.getState().latest;
   function draw() {
     const next = pending();
     if (!next || next === store.st) return;
@@ -70,28 +72,28 @@ export function startViewer({ workspace, onPreviewFiles, onGalleryShots, onStrea
       const root = document.documentElement;
       root.style.setProperty('--tab-dir', String(decision.direction));
       root.classList.add('vt-tab');
-      transition(draw, release);
+      transition(draw, release, { signal });
       clearTimeout(tabTimer);
       tabTimer = window.setTimeout(() => root.classList.remove('vt-tab'), 500);
     } else if (decision.kind === 'morph-in') {
       const src = s.board ? frameOf(cardStage(cardAt(s.board.focus))) : null;
       transition(() => {
         draw();
-        if (pending()?.screen === 'focus') workspace.morphIn(src);
-      }, release, { workspace: true });
+        if (sameTarget(s, pending())) workspace.morphIn(src);
+      }, release, { workspace: true, signal });
     } else if (decision.kind === 'morph-out') {
       let card: HTMLElement | null = null;
-      workspace.morphOut(draw, release, () => {
-        const current = stopped ? null : store.st;
-        return cardStage(card = current?.screen === 'board' ? returnCard(current.board!.focus) : null);
-      }, () => { if (!stopped) ringCard(card); }, () => pending()?.screen === 'board');
-    } else transition(draw, release, { workspace: true });
+      workspace.morphOut(signal, draw, release, () => {
+        const current = signal.aborted ? null : store.st;
+        return cardStage(card = current && sameTarget(s, current) ? returnCard(current.board!.focus) : null);
+      }, () => { if (!signal.aborted) ringCard(card); }, () => sameTarget(s, pending()));
+    } else transition(draw, release, { workspace: true, signal });
   }
 
   function loadProjectFiles() {
     const n = ++filesAsked;
     fetchProjectFiles().then(d => {
-      if (stopped || n !== filesAsked || session.connection()) return;
+      if (signal.aborted || n !== filesAsked || session.connection()) return;
       store.projectFiles = new Map(Object.entries(d.files || {}));
       clearTrees();
       workspace.renarrow();
@@ -133,8 +135,8 @@ export function startViewer({ workspace, onPreviewFiles, onGalleryShots, onStrea
     error() { if (!session.connection()) lost(); },
   });
   return stopPrevious = () => {
-    if (stopped) return;
-    stopped = true;
+    if (signal.aborted) return;
+    lifetime.abort();
     stopPrevious = undefined;
     disconnect();
     clearTimeout(tabTimer);

@@ -2,7 +2,7 @@ import { createSession } from './session';
 import { describe, expect, it } from 'vitest';
 import focusContract from '../../../../../../server/app/src/test/contract/viewer.state.focus.json';
 import tabsContract from '../../../../../../server/app/src/test/contract/viewer.state.tabs.json';
-import { insetScopeChanged, receiveDecision, resizeStatusOf, statusHeld, transitionOf } from './decision';
+import { insetScopeChanged, receiveDecision, resizeStatusOf, sameTarget, statusHeld, transitionOf } from './decision';
 import type { ViewerState } from './state';
 
 const focus = focusContract.example.focus;
@@ -20,6 +20,15 @@ describe('screen transition', () => {
     const remaining = { ...board, tabs: first.slice(0, 1) };
     expect(transitionOf(closed, remaining)).toEqual({ kind: 'tab', direction: -1 });
     expect(transitionOf(remaining, { ...focused, tabs: [...second].reverse() })).toEqual({ kind: 'tab', direction: 1 });
+  });
+
+  it('only morphs the requested card even when the latest state is also a workspace', () => {
+    expect(sameTarget(focused, { ...focused, version: 42 })).toBe(true);
+    expect(sameTarget(focused, nextCard)).toBe(false);
+    expect(sameTarget(focused, { ...focused, focus: { ...focus, previewId: 'different' } })).toBe(false);
+    expect(sameTarget(board, { ...board, tabs: second })).toBe(false);
+    expect(sameTarget(board, { ...board, board: { ...board.board!, file: 'different' } })).toBe(false);
+    expect(sameTarget(focused, null)).toBe(false);
   });
 
   it('morphs into and out of the workspace on the same tab', () => {
@@ -152,14 +161,15 @@ describe('server and display snapshots', () => {
     const session = createSession();
     session.receive({ ...board, version: 10 }, false);
     session.show();
+    session.receive({ ...board, version: 12 }, true);
     session.disconnect('lost');
     expect(session.receive({ ...board, version: 11 }, false)).toBe('ignore');
-    expect(session.receive({ ...board, version: 9 }, false, true)).toBe('ignore');
+    expect(session.receive({ ...board, version: 11 }, false, true)).toBe('ignore');
     expect(session.connection()).toBe('lost');
-    expect(session.receive({ ...board, version: 12 }, false, true)).toBe('apply');
+    expect(session.receive({ ...board, version: 13 }, false, true)).toBe('apply');
     session.show();
     expect(session.connection()).toBeNull();
-    expect(session.display.getState().state?.version).toBe(12);
+    expect(session.display.getState().state?.version).toBe(13);
   });
 
   it.each(['image', 'cancel', 'error'])('holds just the resize status until %s', reason => {

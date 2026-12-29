@@ -88,8 +88,9 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
     stage.classList.toggle('resize-pressable', moving && shown && !preparing && !due.length && scene.finishable());
   }
-  insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
-  new ResizeObserver(() => { if (active) pin(); }).observe(shot);
+  const unsubscribe = insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
+  const observer = new ResizeObserver(() => { if (active) pin(); });
+  observer.observe(shot);
   function prepare(on: boolean, failed = false) {
     preparing = on;
     root.classList.toggle('preparing', on);
@@ -295,6 +296,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   return {
     update, disable,
+    dispose() { unsubscribe(); observer.disconnect(); disable(); },
     dock: scene.dock,
     preparing: () => preparing,
     suspend() { epoch++; stream = loading = null; shot.onload = null; },

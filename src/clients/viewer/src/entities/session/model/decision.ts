@@ -53,11 +53,24 @@ export function receiveDecision(s: ViewerState, boot: string | null | undefined,
 }
 
 export type Connection = 'lost' | 'restarting';
-export type Server = { latest: ViewerState | null; connection: Connection | null; restartFrom?: string };
+export type Server = {
+  latest: ViewerState | null;
+  connection: Connection | null;
+  restartFrom?: string;
+  lastReceived?: Pick<ViewerState, 'boot' | 'version'>;
+};
 export type Display = { state: ViewerState | null; statusState: ViewerState | null; resize: ResizeStatus | null; draw: number };
 
-export function acceptState({ latest, connection, restartFrom }: Server, next: ViewerState, transitioning: boolean) {
-  if (connection === 'lost') return 'ignore';
+export function sameTarget(before: ViewerState, after: ViewerState | null) {
+  return !!after && before.screen === after.screen && tabOf(before) === tabOf(after)
+    && before.board?.file === after.board?.file && before.board?.focus === after.board?.focus
+    && before.focus?.previewId === after.focus?.previewId;
+}
+
+export function acceptState(server: Server, next: ViewerState, transitioning: boolean, retryPreparation: boolean) {
+  const { connection, restartFrom } = server;
+  if (connection === 'lost' && !retryPreparation) return 'ignore';
+  const latest = server.latest ?? server.lastReceived;
   if (latest && latest.boot === next.boot && next.version <= latest.version) return 'ignore';
   const restarting = connection === 'restarting';
   const action = receiveDecision(next, restarting ? restartFrom : latest?.boot, restarting);

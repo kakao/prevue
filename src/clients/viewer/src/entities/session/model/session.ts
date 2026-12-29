@@ -10,10 +10,7 @@ export function createSession() {
     display: { subscribe: display.subscribe, getState: display.getState },
     connection: () => server.getState().connection,
     receive(next: ViewerState, transitioning: boolean, retryPreparation = false) {
-      const current = server.getState();
-      const retry = current.connection === 'lost' && retryPreparation;
-      const previous = retry ? { latest: display.getState().state, connection: null } : current;
-      const action = acceptState(previous, next, transitioning);
+      const action = acceptState(server.getState(), next, transitioning, retryPreparation);
       if (action === 'hold' || action === 'apply') server.setState({ latest: next, connection: null });
       else if (action === 'reattach-wait') server.setState({ latest: next });
       return action;
@@ -22,8 +19,11 @@ export function createSession() {
       display.setState(current => nextDisplay(server.getState(), current), true);
     },
     disconnect(connection: Connection) {
-      if (connection === 'lost') server.setState({ connection, latest: null });
-      else server.setState({ connection, restartFrom: server.getState().latest?.boot });
+      const { latest } = server.getState();
+      if (connection === 'lost') {
+        const lastReceived = latest ? { boot: latest.boot, version: latest.version } : undefined;
+        server.setState({ connection, latest: null, lastReceived });
+      } else server.setState({ connection, restartFrom: latest?.boot });
     },
     reset() {
       server.setState(server.getInitialState(), true);

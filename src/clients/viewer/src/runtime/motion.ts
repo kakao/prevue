@@ -38,30 +38,33 @@ function replaceImage(img: HTMLImageElement, url: string, src: string) {
   });
 }
 
-let running = false, active: ViewTransition | null = null;
-export function transition(update: () => void, done?: (() => void) | null, { workspace = false, image = null }: { workspace?: boolean; image?: HTMLImageElement | null } = {}) {
+let active: ViewTransition | null = null;
+export function transition(update: () => void, done: () => void, { signal, workspace = false, image = null }: { signal: AbortSignal; workspace?: boolean; image?: HTMLImageElement | null }) {
   const root = document.documentElement;
   if (workspace) root.classList.remove("vt-tab");
-  if (!document.startViewTransition || document.hidden || running) {
+  if (!document.startViewTransition || document.hidden) {
     root.classList.toggle("vt-workspace", workspace);
     update();
     if (workspace) void root.offsetWidth;
     root.classList.remove("vt-workspace");
-    done && done();
+    done();
     return;
   }
-  running = true;
   if (image && isStream(image.dataset.url) && image.naturalWidth) freeze(image).then(start);
   else start();
   function start() {
+    if (signal.aborted) return;
     active?.skipTransition();
     root.classList.toggle("vt-workspace", workspace);
-    const vt = document.startViewTransition(update);
+    const vt = document.startViewTransition(() => { if (!signal.aborted) update(); });
     active = vt;
 
+    const skip = () => vt.skipTransition();
+    signal.addEventListener('abort', skip, { once: true });
     vt.ready.catch(() => {});
-    vt.updateCallbackDone.catch(() => {}).finally(() => { running = false; done && done(); });
+    vt.updateCallbackDone.catch(() => {}).finally(() => { if (!signal.aborted) done(); });
     vt.finished.catch(() => {}).finally(() => {
+      signal.removeEventListener('abort', skip);
       if (active !== vt) return;
       active = null;
       root.classList.remove("vt-workspace");
@@ -79,9 +82,6 @@ export function freeze(img: HTMLImageElement): Promise<unknown> {
   } catch { return Promise.resolve(); }
   return Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 150))]);
 }
-
-export function hold(): () => void { running = true; return () => { running = false; }; }
-
 
 const MORPH_W0 = 2 * Math.PI / .55;
 export const MORPH_LEAD = 385;
