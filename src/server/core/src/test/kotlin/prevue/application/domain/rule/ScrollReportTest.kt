@@ -128,7 +128,7 @@ class ScrollReportTest {
         fun at(shift: Int) = rows(shift / 200, shift / 200 + 4, shift).let { tree(list(it), semantics = labelled(it)) }
         val pane = ScrollReport.Pane(screen, vertical = true, forward = true)
         val passage = ScrollPassed(at(0), pane)
-        listOf(800, 1600).forEach { passage.sample(ScrollUntil.Still(at(it))) }
+        listOf(800, 1600).forEach { passage.sample(ScrollUntil.Observed(at(it))) }
         val r = ScrollReport.of(at(0), at(2400), pane, passage = passage)
         assertEquals((5..11).map { "k$it" }, r.passed.map { it.key })
         assertEquals("5", r.passed.first().semantics?.text)
@@ -141,7 +141,7 @@ class ScrollReportTest {
         fun at(shift: Int) = tree(semantics = (0 until 20).map { row(it, it * 200 - shift) })
         val pane = ScrollReport.Pane(screen, vertical = true, forward = true)
         val passage = ScrollPassed(at(0), pane)
-        listOf(800, 1600).forEach { passage.sample(ScrollUntil.Still(at(it))) }
+        listOf(800, 1600).forEach { passage.sample(ScrollUntil.Observed(at(it))) }
         val r = ScrollReport.of(at(0), at(2400), pane, passage = passage)
         assertEquals(7, r.passed.size)
         assertEquals(listOf("x"), r.passed.map { it.semantics!!.text }.distinct())
@@ -149,14 +149,28 @@ class ScrollReportTest {
         assertEquals(5, r.appeared.size)
     }
 
+    @Test fun `passed 표본은 새로 더 보인 칸이 있거나 목록 상태가 없을 때만 시맨틱을 읽게 한다`() {
+        val pane = ScrollReport.Pane(screen, vertical = true, forward = true)
+        val start = tree(list(rows(0, 4, 0)))
+        val passage = ScrollPassed(start, pane)
+        assertEquals(ScrollUntil.Source.LISTS, passage.needs(ScrollUntil.Observed()))
+        val lists = ScrollUntil.Observed(lists = start.states)
+        assertEquals(ScrollUntil.Source.SEMANTICS, passage.needs(lists))
+        passage.sample(lists.copy(semantics = emptyList()))
+        assertNull(passage.needs(lists), "그대로인 화면")
+        passage.sample(lists)
+        assertEquals(5, passage.items(1).size)
+        assertEquals(ScrollUntil.Source.SEMANTICS, ScrollPassed(tree(), pane).needs(ScrollUntil.Observed(lists = emptyList())))
+    }
+
     @Test fun `passed 의 시맨틱은 더 많이 보인 프레임의 것으로 바뀐다 — 처음 걸친 띠의 것에 머물지 않는다`() {
         val pane = ScrollReport.Pane(screen, vertical = true, forward = true)
         val passage = ScrollPassed(tree(list(rows(0, 4, 0))), pane)
         val edge = rows(5, 5, 50).map { it.copy(y = 950) }
-        passage.sample(ScrollUntil.Still(tree(list(edge), semantics = listOf(SemanticNode(0, 950, 1000, 1000, Semantics(text = "제목"))))))
+        passage.sample(ScrollUntil.Observed(tree(list(edge), semantics = listOf(SemanticNode(0, 950, 1000, 1000, Semantics(text = "제목"))))))
         val whole = rows(5, 5, 0).map { it.copy(y = 400) }
         val both = listOf(SemanticNode(0, 400, 1000, 500, Semantics(text = "제목")), SemanticNode(0, 500, 1000, 600, Semantics(text = "부제")))
-        passage.sample(ScrollUntil.Still(tree(list(whole), semantics = both)))
+        passage.sample(ScrollUntil.Observed(tree(list(whole), semantics = both)))
         assertEquals("제목\n부제", passage.items(1).values.single().semantics?.text)
     }
 }

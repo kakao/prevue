@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test
 import prevue.application.domain.model.PreviewSpec
 import prevue.server.fake.FakePreviewRenderer
 import prevue.application.port.LiveSession
-import prevue.application.domain.rule.Scrolling
 import prevue.application.domain.model.Frame
 import prevue.application.domain.model.SettledShot
 import prevue.server.fake.dispatchersOn
@@ -175,8 +174,8 @@ class LiveLoopTest {
         val at = ArrayList<Int>()
         fake.onScroll = { _, _ -> at += fake.ticks.get() }
         val before = fake.ticks.get()
-        val (seq, ok) = a.seek(5, 6, 0f, 800f, pieces = 4, object : Scrolling.Rider {
-            override fun frame(s: LiveSession) = Unit
+        val (seq, ok) = a.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
+            override suspend fun frame(s: LiveSession) = Unit
             override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit) = false
         })
         assertTrue(ok)
@@ -191,8 +190,8 @@ class LiveLoopTest {
         changed(3)
         val seen = ArrayList<Int>()
         var frames = 0
-        val (seq, ok) = a.seek(5, 6, 0f, 800f, pieces = 4, object : Scrolling.Rider {
-            override fun frame(s: LiveSession) { frames++ }
+        val (seq, ok) = a.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
+            override suspend fun frame(s: LiveSession) { frames++ }
             override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit): Boolean {
                 val t = fake.ticks.get()
                 catchUp()
@@ -212,8 +211,8 @@ class LiveLoopTest {
         a.ensure(card, interactive = false)
         changed(5)
         fake.tickSteps.clear()
-        a.seek(5, 6, 0f, 800f, pieces = 4, object : Scrolling.Rider {
-            override fun frame(s: LiveSession) = Unit
+        a.seek(5, 6, 0f, 800f, pieces = 4, object : LiveLoop.Rider {
+            override suspend fun frame(s: LiveSession) = Unit
             override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit) = false
         })
         assertEquals(listOf<Long?>(16L), fake.tickSteps.distinct(), "느린 프레임 하나가 밀린 휠 애니메이션을 한꺼번에 흘려 지나간 칸을 건너뛰지 않는다")
@@ -224,8 +223,8 @@ class LiveLoopTest {
         a.ensure(card, interactive = false)
         fake.moving = true
         val before = fake.ticks.get()
-        val (_, ok) = a.seek(5, 6, 0f, 800f, pieces = 1, object : Scrolling.Rider {
-            override fun frame(s: LiveSession) = Unit
+        val (_, ok) = a.seek(5, 6, 0f, 800f, pieces = 1, object : LiveLoop.Rider {
+            override suspend fun frame(s: LiveSession) = Unit
             override suspend fun stop(s: LiveSession, catchUp: suspend () -> Unit) = false
         })
         fake.moving = false
