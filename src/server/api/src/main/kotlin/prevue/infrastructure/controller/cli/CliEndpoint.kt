@@ -54,8 +54,6 @@ import prevue.infrastructure.controller.cli.verdict.Verdict
 import prevue.infrastructure.controller.cli.verdict.composablePreviews
 import prevue.infrastructure.controller.cli.verdict.reply
 import prevue.infrastructure.controller.http.HttpEndpoint
-import prevue.infrastructure.controller.http.HttpSeat
-import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.body
 import prevue.infrastructure.controller.http.failed
 import prevue.infrastructure.controller.http.int
@@ -70,17 +68,12 @@ public class CliEndpoint @Inject internal constructor(
     private val live: LivePreview,
     private val hotReload: HotReload,
     private val firstShow: FirstShow,
-    seat: HttpSeat,
-    private val observed: LiveStats,
+    private val server: CliStatus,
 ) : HttpEndpoint {
-    private val port = seat.port
-    private val root = seat.root
-    private val version = seat.version
-
     private val handlers: Map<Command, suspend (Map<String, Any?>) -> Reply> = mapOf(
         Show to ::show, Wait to ::await, Close to ::close, Previews to ::previews, Board to { board() }, Card to ::card,
         Reload to ::reload, Render to ::renderNow, Selection to { selection() }, Focus to ::focus, Touch to ::touch,
-        Scroll to ::scroll, Type to ::type, Status to { readStatus() },
+        Scroll to ::scroll, Type to ::type, Status to { server.reply() },
     )
     private val posted = routes("POST")
     private val read = routes("GET")
@@ -96,7 +89,7 @@ public class CliEndpoint @Inject internal constructor(
         .mapNotNull { command -> (command.runs as? Runs.Route)?.takeIf { it.method == method }?.let { it.path to command } }.toMap()
 
     override suspend fun route(ex: HttpExchange, path: String, method: String): Boolean {
-        if (path == "/identity") { ex.json(200, mapOf("root" to root)); return true }
+        if (path == "/identity") { ex.json(200, server.identity()); return true }
         if (method == "POST" && path == (Selection.runs as Runs.Route).path) { select(ex); return true }
         val command = posted[path].takeIf { method == "POST" } ?: read[path] ?: return false
         val reply = handled(command, ex)
@@ -111,12 +104,6 @@ public class CliEndpoint @Inject internal constructor(
         val (code, body) = failed(e)
         if (code == 500) e.printStackTrace()
         Reply(code, body)
-    }
-
-    private suspend fun readStatus(): Reply {
-        val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
-        val busy = if (tabs.catchUpIfFree("status")) emptyMap() else mapOf("busy" to true)
-        return Reply(200, busy + status.read().toJson() + observed.observed() + where)
     }
 
     private suspend fun show(b: Map<String, Any?>): Reply {
