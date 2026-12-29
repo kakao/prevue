@@ -503,7 +503,7 @@ class Cli(unittest.TestCase):
         rc, out = self.prevue("stop", {"mine": True})
         self.assertEqual((rc, out.get("stopped")), (0, 0), out)
         rc, out = self.prevue("stop", {"all": True})
-        self.assertEqual((rc, [item["port"] for item in out["servers"]]), (0, [kept_port]), out)
+        self.assertEqual((rc, out.get("servers")), (0, [{"port": kept_port, "repo": repo_key(other)}]), out)
         self.assertIsNotNone(kept.wait(timeout=5))
         self.assertEqual([os.path.exists(path) for path in (got, kept_got)], [False, False])
 

@@ -252,7 +252,7 @@ class Launcher(Runtime):
                 own = {line.split("\t", 1)[0] for line in plan.own(lines, str(self.root), True)}
                 rows = [row for row in rows if row[0] in own]
                 previous = [seat for seat in previous if os.path.realpath(seat.root) == os.path.realpath(self.root)]
-            rows += previous
+            rows += [(seat.port, seat.key, seat.key) for seat in previous]
             targets = [(p, {"port": int(p), "repo": repo}) for p, _, repo in rows]
         else:
             stopped = bg.stop([str(self.preparing(key))]) if key else []
