@@ -262,6 +262,45 @@ try {
     await keptOldPicture(`${name} 복원에서 새 그림이 오기 전까지 옛 그림을 늘리지 않는다`);
   }
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const replay = change => evaluate(`(()=>{const st=structuredClone(__store.st);st.version+=1;(${change})(st);__events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:st})}))})()`);
+  const pinnedStage = () => evaluate(`(()=>{const s=document.querySelector('#stage'),r=s.getBoundingClientRect();return {ratio:r.width/r.height,pinned:s.classList.contains('pinned')}})()`);
+  const originalRatio = await evaluate(`__store.st.focus.liveWidth/__store.st.focus.liveHeight`);
+  const heldAtDp = async () => {
+    await post("/viewer/resize", { size: "320x640" });
+    await untilOperable(until, atDp);
+    await untilStageStill(evaluate);
+    await pause(500);
+    await evaluate(`window.__stable=structuredClone(__store.st);window.__replaying=true`);
+  };
+  const back = `st=>{st.focus.size=null;st.focus.liveWidth=null;st.focus.liveHeight=null}`;
+  await heldAtDp();
+  await replay(`st=>{st.focus.size={...st.focus.size,key:'360x640',widthDp:360}}`);
+  await replay(`st=>{st.focus.size=null}`);
+  await replay(`st=>{st.focus.liveWidth=945;st.focus.liveHeight=1680}`);
+  await pause(600);
+  const passing = await pinnedStage();
+  assert(passing.pinned && Math.abs(passing.ratio - originalRatio) < .01, `지나간 크기의 늦은 알림 ${JSON.stringify(passing)}`);
+  checked++; console.log(`통과 ${checked}: 지나간 크기의 늦은 알림을 원래 크기로 받아들이지 않는다`);
+  await until(`!document.querySelector('#stage').classList.contains('pinned')`, 4000);
+  await evaluate(`__requests.length=0`);
+  await click("#stage");
+  await until(`__requests.some(p=>p.endsWith('/touch'))`);
+  checked++; console.log(`통과 ${checked}: 서버가 크기를 알리지 않아도 기다림을 끝내고 누를 수 있다`);
+  await replay(`(st=>{Object.assign(st.focus,structuredClone(__stable.focus))})`);
+  await untilOperable(until, atDp);
+  await replay(back);
+  await until(`document.querySelector('#stage').classList.contains('pinned')`);
+  await replay(`st=>{st.error={t:'focus.failed',a:{kind:{t:'fail.render'},message:'x'}}}`);
+  await check(`!document.querySelector('#stage').classList.contains('pinned') && document.querySelector('#resizeScene').classList.contains('preparing')`, "기다리는 중 렌더가 실패하면 붙잡은 그림을 놓고 실패를 표시한다");
+  await replay(`st=>{st.error=null;Object.assign(st.focus,structuredClone(__stable.focus))}`);
+  await untilOperable(until, atDp);
+  await evaluate(`__store.st.version=__stable.version;window.__replaying=false`);
+  await post("/viewer/resize", { size: "original" });
+  await untilOperable(until, restored);
+  await evaluate(`__requests.length=0`);
+  await click("#stage");
+  await until(`__requests.some(p=>p.endsWith('/touch'))`);
+  checked++; console.log(`통과 ${checked}: 실패에서 복구하고 원래 크기로 되돌린 뒤 누를 수 있다`);
   await exit();
   // D-155 — FQN 딥링크도 그 파일 보드 위의 한 장이다. 늘 조작이고 뒤로 버튼이 있으며, esc 가 그 파일 보드의 그 카드 자리로 돌아간다.
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });

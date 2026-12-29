@@ -29,7 +29,7 @@ function edgeOf(src: CanvasImageSource, w: number, h: number) {
   } catch { return 'var(--surface-container)'; }
 }
 
-const LAND_MS = 300;
+const LAND_MS = 300, ANNOUNCE_MS = 3000;
 
 const sameSize = (a: { w: number; h: number }, b: { w: number; h: number }) => Math.abs(a.w - b.w) < 1 && Math.abs(a.h - b.h) < 1;
 
@@ -49,7 +49,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let stream: string | null = null, loading: string | null = null, epoch = 0;
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
   let preparing = false, arrival: Animation | null = null;
-  let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number }[] = [], watching = 0;
+  let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number; announced: boolean }[] = [], watching = 0;
   const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>(), below = new Map<string, boolean>();
   const requestSize = createResizeQueue(async body => {
     try {
@@ -145,10 +145,10 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function awaitOriginal(w: number, h: number) {
     const last = due.at(-1);
-    if (last?.at === Infinity) { due[due.length - 1] = { w, h, at: performance.now() }; return; }
+    if (last && !last.announced) { due[due.length - 1] = { w, h, at: performance.now(), announced: true }; return; }
     if (last || !shown || !original || sameSize(original, { w, h })) return;
     pictured = { w: original.w, h: original.h };
-    due.push({ w, h, at: performance.now() });
+    due.push({ w, h, at: performance.now(), announced: true });
   }
   function target(f: Focus) {
     const s = f.size;
@@ -178,13 +178,13 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const sized = !!current && next !== key && !following;
     if (sized) { snapshot(); pending = true; shown = false; hide(true); }
     const live = f.liveWidth && f.liveHeight ? { w: f.liveWidth / (f.pxPerDp || 2.625), h: f.liveHeight / (f.pxPerDp || 2.625) } : null;
-    const passing = [pictured, following && original ? target(current!) : null, ...due.filter(d => d.at !== Infinity)];
+    const passing = [pictured, following && original ? target(current!) : null, ...due.filter(d => d.announced)];
     const announced = !!live && (f.liveWidth !== current?.liveWidth || f.liveHeight !== current?.liveHeight) && !passing.some(size => size && sameSize(size, live));
     if (following) {
       const k = f.pxPerDp || 2.625, to = target(f);
       dimensions(Math.round(to.w * k), Math.round(to.h * k));
       pictured ??= current && original ? target(current) : null;
-      due.push({ w: to.w, h: to.h, at: f.size || announced || (live && sameSize(live, to)) ? performance.now() : Infinity });
+      due.push({ w: to.w, h: to.h, at: performance.now(), announced: !!f.size || announced || (!!live && sameSize(live, to)) });
     } else if (sized) {
       pictured = null; due = [];
     }
@@ -197,7 +197,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       const gen = epoch, url = f.imageUrl;
       load(url).then(img => { if (active && gen === epoch && key === next && current?.imageUrl === url) adopt(img, f, next, false); }).catch(() => {});
     }
-    if (shown && !error && !sized && !following && (!due.length || (due.at(-1)!.at === Infinity && announced)) && live) {
+    if (shown && !error && !sized && !following && (!due.length || (!due.at(-1)!.announced && announced)) && live) {
       const d = dimensions();
       if (!f.size) awaitOriginal(live.w, live.h);
       if (d.w !== f.liveWidth || d.h !== f.liveHeight) {
@@ -269,10 +269,10 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   function land() {
     const last = due.at(-1);
     if (!last) return;
-    if (!pictured || performance.now() - last.at > LAND_MS) { pictured = null; due = []; return; }
+    if (!pictured || performance.now() - last.at > (last.announced ? LAND_MS : ANNOUNCE_MS)) { pictured = null; due = []; return; }
     const got = shot.naturalWidth / shot.naturalHeight, off = (d: { w: number; h: number }) => Math.abs(got - d.w / d.h);
     let nearest = -1, least = off(pictured);
-    due.forEach((d, i) => { if (off(d) < least || (off(d) === least && d.at !== Infinity)) { nearest = i; least = off(d); } });
+    due.forEach((d, i) => { if (off(d) < least || (off(d) === least && d.announced)) { nearest = i; least = off(d); } });
     if (nearest < 0) return;
     pictured = nearest < due.length - 1 ? due[nearest] : null;
     due = due.slice(nearest + 1);
