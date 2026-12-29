@@ -14,7 +14,7 @@ export default [
     rules: { 'architecture/no-effect': 'error' },
   },
   {
-    files: [`src/**/{ui,components}/**/${scripts}`, 'src/**/*.{jsx,tsx}'],
+    files: [`src/**/{ui,components}/**/${scripts}`, 'src/**/ui.{js,jsx,ts,tsx,mjs,mts,cjs,cts}', 'src/**/*.{jsx,tsx}'],
     ignores: pure,
     languageOptions: { globals: uiGlobals },
     rules: { 'architecture/ui-network': 'error' },

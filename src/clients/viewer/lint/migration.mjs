@@ -4,8 +4,7 @@ import { layers } from './fsd.mjs';
 
 export function migrationFindings(dir, files, findings) {
   const baseline = path.join(dir, 'lint/migration.json');
-  if (!fs.existsSync(baseline)) return findings;
-  const remaining = JSON.parse(fs.readFileSync(baseline, 'utf8'));
+  const remaining = fs.existsSync(baseline) ? JSON.parse(fs.readFileSync(baseline, 'utf8')) : {};
   const out = [];
   for (const file of files) {
     const name = path.relative(dir, file);
@@ -16,7 +15,8 @@ export function migrationFindings(dir, files, findings) {
   }
   for (const finding of findings) {
     const [file, , rule, evidence] = finding;
-    const allowed = remaining[path.relative(dir, file)];
+    const eligible = rule === 'architecture/no-effect' || rule === 'architecture/ui-network';
+    const allowed = eligible ? remaining[path.relative(dir, file)] : null;
     const index = allowed?.indexOf(rule + ' ' + evidence) ?? -1;
     if (index < 0) out.push(finding);
     else allowed.splice(index, 1);

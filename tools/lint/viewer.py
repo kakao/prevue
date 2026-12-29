@@ -5,12 +5,14 @@ import os
 import shutil
 import subprocess
 import sys
+from collections import Counter
 
 SOURCES = "src/clients/viewer"
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PACKAGES = ("typescript", "stylelint", "eslint", "typescript-eslint", "postcss", "postcss-html",
-            "steiger", "@feature-sliced/steiger-plugin", "@eslint-community/eslint-utils")
+            "steiger", "@feature-sliced/filesystem", "@eslint-community/eslint-utils")
 RUNNER = SOURCES + "/lint/run.mjs"
+MIGRATION = SOURCES + "/lint/migration.json"
 COMMENTS = SOURCES + "/lint/comments.mjs"
 
 
@@ -37,7 +39,12 @@ def node_deps_problem(root=REPO, which=shutil.which):
     return None
 
 
-def check(root=".", deps_problem=node_deps_problem, node="node"):
+def added_exceptions(previous, current):
+    return [name for name, uses in current.items()
+            if name not in previous or Counter(uses) - Counter(previous[name])]
+
+
+def check(root=".", deps_problem=node_deps_problem, node="node", previous=None):
     """[(경로, 줄, 규칙, 처방)]. 검사를 못 하면 RuntimeError."""
     problem = deps_problem()
     if problem:
@@ -47,7 +54,13 @@ def check(root=".", deps_problem=node_deps_problem, node="node"):
         raise RuntimeError("뷰어 린트를 돌리지 못했다 — node 판이 src/clients/viewer/.node-version 과 다르거나 의존이 깨졌으면 "
                            "npm ci --prefix src/clients/viewer 로 다시 받는다\n" + result.stderr.strip())
     try:
-        return [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+        found = [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+        baseline = os.path.join(root, MIGRATION)
+        if previous is not None and os.path.exists(baseline):
+            with open(baseline, encoding="utf-8") as f:
+                added = added_exceptions(json.loads(previous), json.load(f))
+            found.extend((MIGRATION, 1, "fsd/new-exception", name + " — 이전 예외는 줄일 수만 있다") for name in added)
+        return found
     except (ValueError, KeyError, TypeError) as error:
         raise RuntimeError("뷰어 린트의 출력을 읽지 못했다 — %s" % error)
 

@@ -57,6 +57,7 @@ test('한 파일짜리 슬라이스도 역참조와 동급 참조, 내부 경로
 
 test('이전 중인 화면도 하위 공개 진입점을 쓰며 하위가 기존 화면을 다시 부르지 않는다', async t => {
   assert.deepEqual(await fixture(t, {
+    'lint/migration.json': '{"src/components/Old.tsx":[]}',
     'src/components/Old.tsx': "import '../features/open';\nimport '../features/open/ui/Button'",
     'src/features/open/index.ts': "export * from './ui/Button'",
     'src/features/open/ui/Button.tsx': "import '../../../components/Old'",
@@ -76,6 +77,9 @@ test('별칭, 네임스페이스, 구조 분해, 재노출과 감싼 훅도 막�
     "export { useEffect as run } from 'react'",
     "import { useEffect } from 'react'; const useOnMount = fn => useEffect(fn, [])",
     "import { useEffect } from 'react'; const effect = useEffect; effect(fn)",
+    "import R from 'react'; Reflect.get(R, 'useEffect')(fn)",
+    "import R from 'react'; let run; ({useEffect: run} = R); run(fn)",
+    "const R = await import('react'); R.useEffect(fn)",
     'useLayoutEffect(fn)',
   ]) {
     const messages = await lint('stories/Demo.stories.tsx', code);
@@ -87,27 +91,32 @@ test('주석으로 끈 훅과 다른 확장자의 스토리도 검사한다', as
   assert.deepEqual(await fixture(t, {
     'stories/a.mjs': '// eslint-disable-next-line architecture/no-effect -- 임시\nuseEffect(fn)',
     'stories/b.jsx': 'React.useLayoutEffect(fn)',
-  }), [['a.mjs', 2, 'architecture/no-effect'], ['b.jsx', 1, 'architecture/no-effect']]);
+    'stories/assets/c.ts': 'React.useEffect(fn)',
+  }), [['a.mjs', 2, 'architecture/no-effect'], ['c.ts', 1, 'architecture/no-effect'], ['b.jsx', 1, 'architecture/no-effect']]);
 });
 
 test('콜백 ref, 외부 구독, 통신 모듈과 순수 계산은 허용한다', async () => {
   assert.deepEqual(await lint('src/widgets/a/ui/Panel.tsx',
     "import { useSyncExternalStore } from 'react'; const A = () => <div ref={node => bind(node)}>{useSyncExternalStore(sub, read)}</div>"), []);
+  assert.deepEqual(await lint('src/features/open/ui.ts', "const settings = { useEffect: true }; settings.useEffect"), []);
   assert.deepEqual(await lint('src/shared/api/live.ts', "new EventSource('/events')"), []);
   assert.deepEqual(await lint('src/entities/a/model/size.ts', 'const size = (window: number) => window * 2'), []);
 });
 
 test('UI는 직접 요청과 스트림 연결을 열지 않는다', async () => {
   for (const code of [
-    "fetch('/')", 'new EventSource(url)', 'new window.WebSocket(url)', 'new XMLHttpRequest()',
+    'globalThis.navigator.sendBeacon(url)', "fetch('/')", 'new EventSource(url)', 'new window.WebSocket(url)', 'new XMLHttpRequest()',
     'const browser = window; new browser.EventSource(url)', 'const {fetch: send} = globalThis; send(url)', "import { post as send } from '../api'; send(url)",
   ]) {
-    assert.deepEqual((await lint('src/features/open/ui/action.ts', code)).map(m => m.ruleId), ['architecture/ui-network'], code);
+    for (const file of ['src/features/open/ui.ts', 'src/features/open/ui/action.ts']) {
+      assert.deepEqual((await lint(file, code)).map(m => m.ruleId), ['architecture/ui-network'], code);
+    }
   }
 });
 
 test('순수 로직은 DOM과 React를 타입으로도 읽지 않는다', async () => {
   for (const code of [
+    "new CustomEvent('change')", 'const platform = globalThis; platform.document.title',
     'document.body', 'window.innerWidth', 'globalThis.document', 'new ResizeObserver(fn)',
     "import type { ReactNode } from 'react'", "type A = import('react').ReactNode",
     "export * from 'react-dom/client'", 'type A = HTMLDivElement', 'const a = <div />',
@@ -126,4 +135,31 @@ test('기존 호출 하나만 허용하며 같은 파일에서 복제하거나 �
   assert.deepEqual(await fixture(t, { ...baseline, [name]: hook.replace('fn', 'next'), 'src/new.ts': '' }), [
     ['migration.json', 1, 'fsd/unused-exception'], ['new.ts', 1, 'fsd/layer'], ['old.ts', 2, 'architecture/no-effect'],
   ]);
+});
+
+test('슬라이스의 index.ts만 공개하며 shared와 app에는 슬라이스를 강제하지 않는다', async t => {
+  assert.deepEqual(await fixture(t, {
+    'src/app/main.ts': "import '../shared/api/request'; import '../features/a';\nimport '../features/a/index.internal.js'",
+    'src/shared/api/request.ts': '',
+    'src/features/a/index.ts': '',
+    'src/features/a/index.internal.js': '',
+    'src/features/a/model.ts': "import '../b'",
+    'src/features/a/model/read.mts': "import '../../b'",
+    'src/features/b/index.ts': '',
+    'src/entities/card/index.ts': '',
+    'src/entities/card/load.cts': "import '../../features/a'",
+  }), [
+    ['main.ts', 2, 'fsd/no-public-api-sidestep'],
+    ['load.cts', 1, 'fsd/forbidden-imports'],
+    ['model.ts', 1, 'fsd/forbidden-imports'],
+    ['read.mts', 1, 'fsd/forbidden-imports'],
+  ]);
+});
+
+test('예외 파일이 없어도 레이어를 강제하고 예외로 토큰 검사를 끌 수 없다', async t => {
+  assert.deepEqual(await fixture(t, { 'src/new.ts': '' }), [['new.ts', 1, 'fsd/layer']]);
+  assert.deepEqual(await fixture(t, {
+    'src/bad.css': '.a { padding: 12px }',
+    'lint/migration.json': '{"src/bad.css":["viewer/raw-space 12px"]}',
+  }), [['migration.json', 1, 'fsd/unused-exception'], ['bad.css', 1, 'viewer/raw-space']]);
 });

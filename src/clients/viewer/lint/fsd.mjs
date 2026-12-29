@@ -1,69 +1,72 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import fsd from '@feature-sliced/steiger-plugin';
+import ts from 'typescript';
+import { isSliced, layerSequence, resolveImport } from '@feature-sliced/filesystem';
 import { linter, processScopedConfiguration } from 'steiger';
 
-const sliced = new Set(['pages', 'widgets', 'features', 'entities']);
-export const layers = new Set(['app', ...sliced, 'shared']);
+export const layers = new Set(layerSequence);
 
-function withSegment(slice) {
-  if (slice.type !== 'folder' || slice.children.some(item => path.parse(item.path).name === 'model')) return slice;
-  // 외부: Steiger는 표준 세그먼트가 없으면 index.ts만 가진 슬라이스도 슬라이스 그룹으로 읽는다.
-  const model = { type: 'folder', path: path.join(slice.path, 'model'), children: [] };
-  return { ...slice, children: [...slice.children, model] };
+function location(src, file) {
+  const [name, slice] = path.relative(src, file).split(path.sep);
+  const layer = layers.has(name) ? name : 'app';
+  return { layer, slice: isSliced(layer) ? slice : null };
 }
 
-function viewerLayers(root) {
-  const children = [];
-  const legacy = [];
-  const app = { type: 'folder', path: path.join(root.path, 'app'), children: [] };
+function violation(from, to, target, src) {
+  if (from.layer === to.layer) return from.slice !== to.slice ? 'fsd/forbidden-imports' : null;
+  if (layerSequence.indexOf(from.layer) < layerSequence.indexOf(to.layer)) return 'fsd/forbidden-imports';
+  if (to.slice && target !== path.join(src, to.layer, to.slice, 'index.ts')) return 'fsd/no-public-api-sidestep';
+}
+
+function* files(folder) {
+  for (const child of folder.children) {
+    if (child.type === 'folder') yield* files(child);
+    else yield child.path;
+  }
+}
+
+function boundaries(root) {
+  const diagnostics = [];
+  const src = root.path;
+  const config = path.resolve(src, '../tsconfig.json');
+  const options = fs.existsSync(config) ? ts.readConfigFile(config, ts.sys.readFile).config.compilerOptions ?? {} : {};
+  const { options: compiler } = ts.convertCompilerOptionsFromJson(options, path.dirname(config));
   for (const layer of root.children) {
     const name = path.basename(layer.path);
-    if (!layers.has(name)) legacy.push(layer);
-    else if (name === 'app') app.children.push(...layer.children);
-    else if (sliced.has(name)) children.push({ ...layer, children: layer.children.map(withSegment) });
-    else children.push(layer);
+    if (!layers.has(name) || !isSliced(name)) continue;
+    for (const slice of layer.children) {
+      if (slice.type !== 'folder' || !slice.children.some(c => c.type === 'file' && path.basename(c.path) === 'index.ts')) {
+        diagnostics.push({ code: 'fsd/public-api', message: '슬라이스마다 공개 진입점 index.ts 를 둔다', location: { path: slice.path } });
+      }
+    }
   }
-  if (legacy.length) app.children.push({ type: 'folder', path: path.join(app.path, '__legacy__'), children: legacy });
-  return { ...root, children: [...children, app] };
+  for (const file of files(root)) {
+    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const from = location(src, file);
+    for (const { fileName, pos } of ts.preProcessFile(text, true, true).importedFiles) {
+      const spec = fileName.split(/[?#]/)[0];
+      const target = resolveImport(spec, file, compiler, ts.sys.fileExists, ts.sys.directoryExists)
+        ?? (spec.startsWith('.') ? path.resolve(path.dirname(file), spec) : null);
+      if (!target?.startsWith(src + path.sep)) continue;
+      const code = violation(from, location(src, target), target, src);
+      if (!code) continue;
+      const line = text.slice(0, pos).split('\n').length;
+      diagnostics.push({ code, message: fileName, location: { path: file, start: { line } } });
+    }
+  }
+  return { diagnostics };
 }
 
-const rules = {
-  'fsd/forbidden-imports': 'error',
-  'fsd/no-public-api-sidestep': 'error',
-  'fsd/no-segments-on-sliced-layers': 'error',
-};
 const plugin = {
-  ...fsd.plugin,
-  ruleDefinitions: fsd.plugin.ruleDefinitions.filter(rule => rule.name in rules).map(rule => ({
-    ...rule, check: (root, options) => rule.check(viewerLayers(root), options),
-  })),
+  meta: { name: 'viewer', version: '1' },
+  ruleDefinitions: [{ name: 'fsd/boundaries', check: boundaries }],
 };
-const config = processScopedConfiguration([plugin, { rules }], null);
+const config = processScopedConfiguration([plugin, { rules: { 'fsd/boundaries': 'error' } }], null);
 
 export async function fsdFindings(dir) {
   const src = path.join(dir, 'src');
   if (!fs.existsSync(src) || !fs.readdirSync(src).some(name => layers.has(name))) return [];
-  const out = [];
-  for (const layer of sliced) {
-    const folder = path.join(src, layer);
-    if (!fs.existsSync(folder)) continue;
-    for (const slice of fs.readdirSync(folder, { withFileTypes: true })) {
-      const base = path.join(folder, slice.name);
-      if (!slice.isDirectory() || !fs.existsSync(path.join(base, 'index.ts'))) {
-        out.push([base, 1, 'fsd/public-api', '슬라이스마다 공개 진입점 index.ts 를 둔다']);
-      } else if (fs.existsSync(path.join(base, '@x'))) {
-        out.push([base, 1, 'fsd/forbidden-imports', '동급 슬라이스는 @x 대신 상위 레이어에서 조합한다']);
-      }
-    }
-  }
-  const diagnostics = await linter.run(src, { config });
-  const position = d => JSON.stringify([d.location.path, d.location.start]);
-  const forbidden = new Set(diagnostics.filter(d => d.ruleName === 'fsd/forbidden-imports').map(position));
-  for (const issue of diagnostics) {
-    const { location, ruleName, message } = issue;
-    if (ruleName === 'fsd/no-public-api-sidestep' && forbidden.has(position(issue))) continue;
-    out.push([location.path, location.start?.line ?? 1, ruleName, message]);
-  }
-  return out;
+  const issues = await linter.run(src, { config });
+  return issues.map(({ location, code, message }) => [location.path, location.start?.line ?? 1, code, message]);
 }

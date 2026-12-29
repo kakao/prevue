@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { getPropertyName, getStaticValue, ReferenceTracker } from '@eslint-community/eslint-utils';
+import { findVariable, getPropertyName, getStaticValue, ReferenceTracker } from '@eslint-community/eslint-utils';
 
 const effects = new Set(['useEffect', 'useLayoutEffect']);
 const network = new Set(['fetch', 'EventSource', 'WebSocket', 'XMLHttpRequest', 'WebTransport', 'sendBeacon']);
 const browser = ['window', 'self', 'globalThis', 'navigator'];
 export const uiGlobals = Object.fromEntries([...browser, ...network].map(name => [name, 'readonly']));
 const transportGlobals = Object.fromEntries([...network].map(name => [name, { [ReferenceTracker.READ]: name }]));
-const dom = /^(?:window|document|self|navigator|location|history|localStorage|sessionStorage|matchMedia|getComputedStyle|requestAnimationFrame|cancelAnimationFrame|addEventListener|removeEventListener|dispatchEvent|Node|NodeList|Element|Document|Window|Image|DOM\w+|(?:HTML|SVG)\w*Element|(?:Resize|Intersection|Mutation)Observer|React|JSX)$/;
+transportGlobals.navigator = { sendBeacon: transportGlobals.sendBeacon };
+const dom = /^(?:window|document|self|navigator|location|history|localStorage|sessionStorage|matchMedia|getComputedStyle|requestAnimationFrame|cancelAnimationFrame|addEventListener|removeEventListener|dispatchEvent|Node|NodeList|Element|EventTarget|(?:Custom|Mouse|Pointer|Keyboard|Touch|Focus|Input|Wheel|Drag|UI)?Event|Document|Window|Image|DOM\w+|(?:HTML|SVG)\w*Element|(?:Resize|Intersection|Mutation)Observer|React|JSX)$/;
 const react = /^react(?:-dom)?(?:\/|$)/;
 const transport = /(?:^|\/)(?:api(?:\/|\.[cm]?[jt]s|$)|runtime\/(?:api|access)(?:\.[cm]?[jt]s)?$)/;
 
@@ -26,24 +27,55 @@ function references(context, specifier) {
   return context.sourceCode.getDeclaredVariables(specifier).flatMap(v => v.references.map(r => r.identifier));
 }
 
+function pointsTo(context, node, name, seen = new Set()) {
+  if (!node || seen.has(node)) return false;
+  seen.add(node);
+  if (['TSAsExpression', 'TSNonNullExpression', 'ChainExpression'].includes(node.type)) return pointsTo(context, node.expression, name, seen);
+  if (name === 'React') {
+    if (node.type === 'AwaitExpression') return pointsTo(context, node.argument, name, seen);
+    if (node.type === 'ImportExpression') return value(context, node.source) === 'react';
+    if (node.type === 'CallExpression' && node.callee.name === 'require') return node.arguments[0]?.value === 'react';
+    if (node.type === 'MemberExpression') {
+      const member = getPropertyName(node, context.sourceCode.getScope(node));
+      if (member === 'default') return pointsTo(context, node.object, name, seen);
+      return member === 'React' && ['window', 'globalThis'].includes(node.object.name);
+    }
+  }
+  if (node.type !== 'Identifier') return false;
+  const definition = findVariable(context.sourceCode.getScope(node), node)?.defs[0];
+  if (!definition) return node.name === name;
+  if (definition.type === 'ImportBinding') return name === 'React' && definition.parent.source.value === 'react';
+  return definition.type === 'Variable' && pointsTo(context, definition.node.init, name, seen);
+}
+
 function forbiddenEffect(context) {
   function check(node, name) {
     if (effects.has(name)) use(context, node, name);
   }
   return {
     ImportSpecifier(node) {
+      if (node.parent.source.value !== 'react') return;
       const name = node.imported.name ?? node.imported.value;
       if (effects.has(name)) for (const ref of references(context, node)) use(context, ref, name);
     },
     ExportSpecifier(node) {
-      if (node.parent.source) check(node, node.local.name ?? node.local.value);
+      if (node.parent.source?.value === 'react') check(node, node.local.name ?? node.local.value);
     },
     ExportAllDeclaration(node) {
       if (node.source.value === 'react') use(context, node, 'react');
     },
-    MemberExpression(node) { check(node, getPropertyName(node, context.sourceCode.getScope(node))); },
+    MemberExpression(node) {
+      const name = getPropertyName(node, context.sourceCode.getScope(node));
+      if (effects.has(name) && pointsTo(context, node.object, 'React')) use(context, node, name);
+    },
     Property(node) {
-      if (node.parent.type === 'ObjectPattern') check(node, getPropertyName(node, context.sourceCode.getScope(node)));
+      if (node.parent.type !== 'ObjectPattern') return;
+      const source = node.parent.parent;
+      if (pointsTo(context, source.init ?? source.right, 'React')) check(node, getPropertyName(node, context.sourceCode.getScope(node)));
+    },
+    CallExpression(node) {
+      if (node.callee.object?.name === 'Reflect' && node.callee.property.name === 'get' && node.arguments.length >= 2 &&
+          pointsTo(context, node.arguments[0], 'React')) check(node, value(context, node.arguments[1]));
     },
     'Program:exit'() {
       for (const { identifier } of context.sourceCode.scopeManager.globalScope.through) check(identifier, identifier.name);
@@ -90,10 +122,10 @@ function pureLogic(context) {
     },
     'JSXOpeningElement, JSXOpeningFragment'(node) { context.report({ node, message: 'JSX' }); },
     MemberExpression(node) {
-      if (node.object.name === 'globalThis') global(node, getPropertyName(node, context.sourceCode.getScope(node)));
+      if (pointsTo(context, node.object, 'globalThis')) global(node, getPropertyName(node, context.sourceCode.getScope(node)));
     },
     Property(node) {
-      if (node.parent.type === 'ObjectPattern' && node.parent.parent.init?.name === 'globalThis') {
+      if (node.parent.type === 'ObjectPattern' && pointsTo(context, node.parent.parent.init ?? node.parent.parent.right, 'globalThis')) {
         global(node, getPropertyName(node, context.sourceCode.getScope(node)));
       }
     },
