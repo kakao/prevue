@@ -102,7 +102,8 @@ class Boards(
         val gen = board.gen
         val running = board.cards[index].writing(gen)?.let(writes::running)
         val card = if (running == null) boardWith(index).cards[index] else board.cards[index]
-        return when (val decision = CardPolicy.decide(card.hasResultFor(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)) {
+        val decision = CardPolicy.decide(card.hasResultFor(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)
+        return when (decision) {
             Decision.Fresh -> CompletableDeferred(when (val result = card.result!!) {
                 is CardResult.Drawn -> result.copy(index = index, cached = true)
                 is CardResult.WriteFailed -> result.copy(index = index, cached = true)
