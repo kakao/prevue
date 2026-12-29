@@ -15,7 +15,7 @@ import prevue.infrastructure.controller.http.HttpShutdown
 import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.Relay
 import prevue.infrastructure.controller.http.HttpGateway
-import prevue.application.service.Live
+import prevue.application.service.LivePreview
 import prevue.common.PrevueDispatchers
 import prevue.common.MonotonicClock
 
@@ -34,11 +34,11 @@ public object EntryBindings {
         ViewerTarget(target.app, checkout.version, target.branch, target.reveal)
 
     @Provides @SingleIn(AppScope::class)
-    internal fun frames(live: Live, relay: Relay, log: EntryLog, dispatchers: PrevueDispatchers, monotonic: MonotonicClock): FrameStreamer =
+    internal fun frames(live: LivePreview, relay: Relay, log: EntryLog, dispatchers: PrevueDispatchers, monotonic: MonotonicClock): FrameStreamer =
         FrameStreamer(monotonic, live.screen, live.watching, relay.scope, log::invoke, dispatchers)
 
     @Provides
-    internal fun liveStats(live: Live, frames: FrameStreamer, feed: ViewerFeed): LiveStats = LiveStats {
+    internal fun liveStats(live: LivePreview, frames: FrameStreamer, feed: ViewerFeed): LiveStats = LiveStats {
         val report = live.frames.value
         mapOf(
             "frames" to report.stats, "frameTrace" to report.trace,

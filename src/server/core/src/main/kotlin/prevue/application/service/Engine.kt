@@ -31,6 +31,7 @@ import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
 import prevue.domain.model.RenderOutput
 import prevue.domain.model.LiveFrame
+import prevue.domain.model.FrameReport
 
 @SingleIn(AppScope::class)
 @Inject
@@ -114,7 +115,7 @@ class Engine(
     val screen: StateFlow<LiveFrame?> get() = loop.screen
     val shots: SharedFlow<SettledShot> get() = loop.shots
     val watching: StateFlow<Boolean> get() = loop.watching
-    val frames: StateFlow<LiveLoop.Report> get() = loop.report
+    val frames: StateFlow<FrameReport> get() = loop.report
     val unrecorded: SettledShot? get() = loop.unrecorded
     fun take(shot: SettledShot): Boolean = loop.take(shot)
 
@@ -147,7 +148,7 @@ class Engine(
     suspend fun touch(type: String, x: Int, y: Int): Long = call { loop.touch(type, x, y) }
     suspend fun type(text: String): Pair<Long, String?> = call { loop.type(text) }
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> = call { loop.wheel(x, y, dx, dy) }
-    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: LiveLoop.Rider): Pair<Long, Boolean> =
+    internal suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: LiveLoop.Rider): Pair<Long, Boolean> =
         call { loop.seek(x, y, dx, dy, pieces, rider) }
     suspend fun watch(on: Boolean) = call { loop.watch(on) }
     suspend fun settled(seq: Long, semantics: Boolean = false): SettledShot = call { loop.await(seq, semantics) }.await()

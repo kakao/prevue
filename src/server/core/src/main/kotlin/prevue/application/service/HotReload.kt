@@ -21,8 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @SingleIn(AppScope::class)
-@Inject
-class HotReload(
+class HotReload @Inject internal constructor(
     private val ws: Workspace,
     private val engine: Engine,
     private val modules: StaleCallers,
@@ -41,18 +40,22 @@ class HotReload(
 
     suspend fun applySave(paths: List<String>, by: String, change: SourceChange? = null): ReloadResult {
         val found = paths.map { modules.projectSource(it) to resources.resource(it) }
-        val code = found.filter { it.second == null }.map { it.first }.distinct()
-        return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, by, change)
+        return saveChanges(found, by, change)
     }
 
-    suspend fun applyWatchedSources(change: SourceChange): ReloadResult =
+    internal suspend fun applyWatchedSources(change: SourceChange): ReloadResult =
         save(change.files.map { it.id }.distinct(), emptyList(), "watch", change)
 
-    suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
+    internal suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
         val events = change.files + change.created + change.deleted
         val found = events.map { it.id to resources.resource(it.path, it.id) }
+        return saveChanges(found, "watch", change)
+    }
+
+    private suspend fun saveChanges(found: List<Pair<SourceId, ResourceFile?>>, by: String, change: SourceChange?): ReloadResult {
         val code = found.filter { it.second == null }.map { it.first }.distinct()
-        return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, "watch", change)
+        val values = found.mapNotNull { it.second }.distinctBy { it.id }
+        return save(code, values, by, change)
     }
 
     suspend fun applyCreated(change: SourceChange): ReloadResult? =

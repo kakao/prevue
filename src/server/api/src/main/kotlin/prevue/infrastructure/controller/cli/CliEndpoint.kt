@@ -17,8 +17,9 @@ import prevue.domain.model.TypeResult
 import prevue.domain.model.ScrollResult
 import prevue.application.service.Boards
 import prevue.application.service.HotReload
-import prevue.application.service.Live
-import prevue.application.service.Status as StatusService
+import prevue.application.service.LivePreview
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.infrastructure.controller.http.mapper.status
 import prevue.infrastructure.controller.http.mapper.toJson
@@ -62,10 +63,11 @@ import prevue.infrastructure.controller.http.json
 
 @ContributesIntoSet(AppScope::class)
 public class CliEndpoint @Inject internal constructor(
-    private val status: StatusService,
+    private val status: WorkspaceStatus,
+    private val catalog: PreviewCatalog,
     private val tabs: Tabs,
     private val boards: Boards,
-    private val live: Live,
+    private val live: LivePreview,
     private val hotReload: HotReload,
     private val firstShow: FirstShow,
     seat: HttpSeat,
@@ -185,12 +187,12 @@ public class CliEndpoint @Inject internal constructor(
             return composablePreviews(of, indexed(of), File(status.module().repo).canonicalPath)
         }
         val f = File(requireNotNull(b.given(Previews.file)) { "file 또는 of가 필요하다" })
-        return Reply(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.projectSource(f.path)).map { it.toJson() }))
+        return Reply(200, mapOf("file" to f.absolutePath, "previews" to catalog.listPreviews(f.path).map { it.toJson() }))
     }
 
     private suspend fun indexed(of: String) = withTimeoutOrNull(INDEX_MS) {
-        while (status.findPreviews(of) == null) delay(INDEX_STEP_MS)
-        status.findPreviews(of)
+        while (catalog.previewsOf(of) == null) delay(INDEX_STEP_MS)
+        catalog.previewsOf(of)
     }
 
     private suspend fun renderNow(b: Map<String, Any?>): Reply {

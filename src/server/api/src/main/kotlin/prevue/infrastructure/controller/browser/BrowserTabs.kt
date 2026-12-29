@@ -5,7 +5,8 @@ import java.io.File
 import prevue.domain.model.SourceId
 import prevue.domain.model.SourceIndex
 import prevue.domain.model.phrase
-import prevue.application.service.Status
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.infrastructure.controller.browser.BrowserPresenter.OpenResult
 
@@ -13,7 +14,8 @@ import prevue.infrastructure.controller.browser.BrowserPresenter.OpenResult
 internal class BrowserTabs(
     private val core: BrowserPresenter,
     private val tabs: Tabs,
-    private val status: Status,
+    private val status: WorkspaceStatus,
+    private val catalog: PreviewCatalog,
 ) {
     fun switchTab(key: String) = core.post { tabs.openPreview(key, null, emptyMap(), by = "viewer") }
 
@@ -21,9 +23,9 @@ internal class BrowserTabs(
 
     fun open(path: String, function: String?): OpenResult {
         val f = File(path)
-        val source = status.findSource(path) ?: return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
+        val source = catalog.findSource(path) ?: return OpenResult.NoPreview(phrase("open.missing", "file" to f.name))
         if (!source.hosted) return OpenResult.OtherApp(f.absolutePath)
-        val specs = status.listPreviews(source.id)
+        val specs = catalog.listPreviews(source.id)
         if (specs.isEmpty()) return OpenResult.NoPreview(phrase("open.noPreview", "file" to f.name))
         if (function != null && specs.none { it.functionName == function }) {
             return OpenResult.NoPreview(phrase("open.noFunction", "file" to f.name, "fn" to function))
@@ -32,8 +34,8 @@ internal class BrowserTabs(
         return OpenResult.Opened
     }
 
-    fun sourceIndex(): SourceIndex? = status.readSourceIndex()
+    fun sourceIndex(): SourceIndex? = catalog.sourceIndex()
 
     fun previewFiles(kept: (SourceId) -> Map<String, Any?>?): Map<String, Any?> =
-        previewFilesJson(status.readPreviewIndex(), File(status.module().repo).canonicalPath, kept)
+        previewFilesJson(catalog.index(), File(status.module().repo).canonicalPath, kept)
 }

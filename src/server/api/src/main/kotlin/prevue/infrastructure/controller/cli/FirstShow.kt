@@ -7,13 +7,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import prevue.domain.model.ShowResult
 import prevue.common.MonotonicClock
-import prevue.application.service.Status
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 
 @SingleIn(AppScope::class)
 internal class FirstShow @Inject constructor(
     private val tabs: Tabs,
-    private val status: Status,
+    private val status: WorkspaceStatus,
     private val monotonic: MonotonicClock,
 ) {
     private class Drawn(val result: ShowResult, val atNs: Long)

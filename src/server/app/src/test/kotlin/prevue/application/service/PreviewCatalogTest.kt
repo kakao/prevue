@@ -23,12 +23,12 @@ class PreviewCatalogTest {
     @AfterEach fun tearDown() = fx.close()
 
     private fun filesChanged() = uc.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }
-    private fun names() = uc.status.readPreviewFiles()!!.map { it.file.name }.sorted()
+    private fun names() = uc.catalog.list()!!.map { it.file.name }.sorted()
     private fun change(changed: List<File> = emptyList(), created: List<File> = emptyList(), deleted: List<File> = emptyList()) =
         runBlocking { uc.watchers.indexPreviewFiles(SourceChange(changed.map(File::observedSource), 0, 0, 0, created.map(File::observedSource), deleted.map(File::observedSource))) }
 
     @Test fun `처음 훑으면 프리뷰가 있는 파일만 함수와 함께 실린다`() {
-        assertNull(uc.status.readPreviewFiles())
+        assertNull(uc.catalog.list())
         fx.libFile
         runBlocking {
             filesChanged().test {
@@ -36,7 +36,7 @@ class PreviewCatalogTest {
                 awaitItem()
             }
         }
-        val files = uc.status.readPreviewFiles()!!
+        val files = uc.catalog.list()!!
         assertEquals(listOf("Cards.kt"), files.map { it.file.name })
         assertEquals(listOf("Card0", "Card1"), files.single().functions)
         assertEquals(":app", files.single().file.module)
@@ -59,7 +59,7 @@ class PreviewCatalogTest {
 
                 fx.file.appendText("@Preview\nfun Card9() {}\n")
                 change(changed = listOf(fx.file))
-                assertEquals(listOf("Card0", "Card1", "Card9"), uc.status.readPreviewFiles()!!.first { it.file.name == "Cards.kt" }.functions)
+                assertEquals(listOf("Card0", "Card1", "Card9"), uc.catalog.list()!!.first { it.file.name == "Cards.kt" }.functions)
                 awaitItem()
 
                 other.delete()
@@ -70,7 +70,7 @@ class PreviewCatalogTest {
         }
     }
 
-    private fun calls(name: String) = uc.status.readPreviewFiles()!!.single { it.file.name == name }.calls
+    private fun calls(name: String) = uc.catalog.list()!!.single { it.file.name == name }.calls
 
     private fun screens() = File(fx.srcRoot, "demo/Screens.kt").apply {
         writeText("""
@@ -86,7 +86,7 @@ class PreviewCatalogTest {
         runBlocking { uc.watchers.indexPreviewFiles() }
         change(created = listOf(screens(), lib("Chips", "@Composable fun Chip() {}\n")))
         assertEquals(mapOf("ScreenPreview" to listOf("Banner", "Chip")), calls("Screens.kt"))
-        val defs = uc.status.readPreviewIndex()!!.composables
+        val defs = uc.catalog.index()!!.composables
         assertEquals(":app", defs.getValue("Banner").single().file.module)
         assertEquals(":lib", defs.getValue("Chip").single().file.module)
         assertEquals(listOf("Banner", "Chip", "ScreenPreview"), defs.keys.sorted())
@@ -109,13 +109,13 @@ class PreviewCatalogTest {
             """.trimIndent())
         }
         change(created = listOf(detail, lib("Chips", "@Composable fun Chip() {}\n")))
-        val index = uc.status.readPreviewIndex()!!
+        val index = uc.catalog.index()!!
         assertEquals(listOf("AddBar", "Local"), index.innerComposables.keys.sorted())
         assertEquals(":app", index.innerComposables.getValue("AddBar").single().file.module)
         assertEquals(":lib", index.composables.getValue("Chip").single().file.module)
         assertFalse("AddBar" in index.composables)
         assertEquals(listOf("DetailScreen"), calls("Detail.kt")["DetailPreview"])
-        assertEquals(emptyList<Any>(), uc.status.findPreviews("AddBar")!!.definitions)
+        assertEquals(emptyList<Any>(), uc.catalog.previewsOf("AddBar")!!.definitions)
         @Suppress("UNCHECKED_CAST")
         val sent = previewFilesJson(index, fx.srcRoot.path)["composables"] as List<Map<String, Any?>>
         assertEquals(listOf(":app", ":lib"), sent.filter { it["name"] in setOf("AddBar", "Chip") }.map { it["module"] as String }.sorted())
@@ -169,10 +169,10 @@ class PreviewCatalogTest {
         }
     }
 
-    private fun previewsOf(name: String) = uc.status.findPreviews(name)!!
+    private fun previewsOf(name: String) = uc.catalog.previewsOf(name)!!
 
     @Test fun `컴포저블 이름으로 본문이 직접 부르는 Preview 의 FQN 을 찾고, 점이 든 이름은 마지막 마디로 찾는다`() {
-        assertNull(uc.status.findPreviews("Banner"))
+        assertNull(uc.catalog.previewsOf("Banner"))
         runBlocking { uc.watchers.indexPreviewFiles() }
         change(created = listOf(screens(), lib("Chips", "@Composable fun Chip() {}\n")))
         val banner = previewsOf("Banner")
