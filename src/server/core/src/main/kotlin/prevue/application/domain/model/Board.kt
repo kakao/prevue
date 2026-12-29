@@ -1,7 +1,5 @@
 package prevue.application.domain.model
 
-import kotlinx.coroutines.CompletableDeferred
-
 data class Board(
     val file: SourceFile,
     val cards: List<Card>,
@@ -19,24 +17,22 @@ data class Board(
         val kept = cards.associateBy { it.spec.previewId }
         val at = specs.indexOfFirst { it.previewId == focusCard.spec.previewId }
         return copy(
-            cards = specs.map { s -> kept[s.previewId]?.copy(spec = s, pending = null, pendingGen = -1) ?: Card(s) },
+            cards = specs.map { s -> kept[s.previewId]?.copy(spec = s, writing = null) ?: Card(s) },
             focus = if (at >= 0) at else focus.coerceAtMost(specs.size - 1),
             epoch = BoardEpoch(),
         )
     }
 
-    fun begin(index: Int, boardGen: Int, f: CompletableDeferred<CardResult>): Board = withCard(index) { it.begin(boardGen, f) }
+    fun begin(index: Int, write: CardWrite): Board = withCard(index) { it.begin(write) }
+
+    fun end(index: Int, write: CardWrite, r: CardResult?): Board = withCard(index) { it.end(write, r) }
 
     fun record(index: Int, boardGen: Int, r: CardResult): Board = withCard(index) { it.record(boardGen, r) }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun settled(): Board = copy(cards = cards.map { c ->
-        val p = c.pending?.takeIf { it.isCompleted } ?: return@map c
-        try { c.record(c.pendingGen, p.getCompleted()) } catch (e: Throwable) { c.copy(pending = null) }
-    })
-
     fun forget(indices: Collection<Int>): Board =
         if (indices.isEmpty()) this else copy(cards = cards.mapIndexed { i, c -> if (i in indices) Card(c.spec) else c })
+
+    fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { i -> lost.any { it === cards[i].result } })
 
     fun view(): BoardView = BoardView(file, focus, gen, cards.mapIndexed { i, c -> c.view(i, gen) }, cards.map { it.spec })
 
@@ -50,24 +46,30 @@ data class Board(
 
 class BoardEpoch
 
+data class CardWrite(val id: Long, val gen: Int)
+
 data class Card(
     val spec: PreviewSpec,
     val gen: Int = -1,
     val result: CardResult? = null,
-    val pending: CompletableDeferred<CardResult>? = null,
-    val pendingGen: Int = -1,
+    val writing: CardWrite? = null,
     val changed: Boolean = true,
 ) {
     fun fresh(boardGen: Int): Boolean = gen == boardGen && result != null
 
     fun hasImage(boardGen: Int): Boolean = fresh(boardGen) && (result as? CardResult.Drawn)?.shot?.out?.ok == true
 
-    fun writing(boardGen: Int): CompletableDeferred<CardResult>? = pending?.takeIf { pendingGen == boardGen }
+    fun writing(boardGen: Int): CardWrite? = writing?.takeIf { it.gen == boardGen }
 
-    fun begin(boardGen: Int, f: CompletableDeferred<CardResult>): Card = copy(pendingGen = boardGen, pending = f)
+    fun begin(write: CardWrite): Card = copy(writing = write)
 
-    fun record(boardGen: Int, r: CardResult): Card =
-        copy(result = r, gen = boardGen, pending = if (pendingGen == boardGen) null else pending, changed = differs(result, r))
+    fun end(write: CardWrite, r: CardResult?): Card = when {
+        writing != write -> this
+        r == null -> copy(writing = null)
+        else -> record(write.gen, r)
+    }
+
+    fun record(boardGen: Int, r: CardResult): Card = copy(result = r, gen = boardGen, writing = null, changed = differs(result, r))
 
     private fun differs(before: CardResult?, after: CardResult): Boolean {
         val old = (before as? CardResult.Drawn)?.shot?.out?.pixels

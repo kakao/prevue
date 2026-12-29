@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import prevue.application.domain.model.Board
 import prevue.application.domain.model.CardResult
+import prevue.application.domain.model.CardWrite
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.ModuleNode
@@ -76,12 +77,12 @@ class WorkspaceTest {
     @Test fun `줄 밖의 카드 기록이 동시에 와도 하나도 잃지 않는다`() {
         val ws = workspace()
         val many = (0 until 64).map { PreviewSpec("com.x.P$it", "P$it", emptyMap(), null, it) }
-        val b = Board.open(File("A.kt").asSourceFile(), many, 0)
+        val b = many.indices.fold(Board.open(File("A.kt").asSourceFile(), many, 0)) { board, i -> board.begin(i, CardWrite(i.toLong(), 0)) }
         runBlocking { ws.exclusive { it.openBoard(b) } }
         val pool = Executors.newFixedThreadPool(8)
         val go = CountDownLatch(1)
         try {
-            val jobs = many.indices.map { i -> pool.submit { go.await(); ws.recordCard(b.epoch, i, b.gen, CardResult.WriteFailed(i, Verbatim("x$i"))) } }
+            val jobs = many.indices.map { i -> pool.submit { go.await(); ws.recordCard(b.epoch, i, b.cards[i].writing!!, CardResult.WriteFailed(i, Verbatim("x$i"))) } }
             go.countDown()
             jobs.forEach { it.get(5, TimeUnit.SECONDS) }
         } finally { pool.shutdown() }

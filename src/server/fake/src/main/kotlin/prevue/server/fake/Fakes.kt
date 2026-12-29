@@ -207,7 +207,11 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     }
 
     override fun discard(out: RenderOutput) = listOfNotNull(out.image, out.thumbnail, out.tree).distinct().forEach { File(it.absolutePath).delete() }
-    override fun lost(out: RenderOutput): Boolean = out.image?.let { File(it.absolutePath).isFile } == false
+    @Volatile var onLost: (() -> Unit)? = null
+    override fun lost(out: RenderOutput): Boolean {
+        onLost?.invoke()
+        return out.image?.let { File(it.absolutePath).isFile } == false
+    }
 
     override val bootstrapMs = 0L
     override val loaderGen = 0

@@ -170,6 +170,26 @@ class BoardAsideFillTest {
         assertTrue(uc.workspace.now.interactive)
     }
 
+    @Test fun `앞 회차의 옆 그림이 늦게 끝나도 새 회차의 옆 그림과 채우기 끝 표시가 남는다`() {
+        val uc = opened()
+        uc.focus()
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = uc.cardSpecs()[1].previewId to gate
+        fx.renderer.writeEntered.drainPermits()
+        uc.save()
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS), "옆 그림 쓰기가 시작하지 않았다")
+        val old = uc.workspace.now.board!!.cards[1].writing!!
+        uc.save()
+        uc.workspace.awaitBoardFilled()
+        uc.workspace.state.awaitState("옆 채우기 끝") { it.asidesEnded() }
+        val redrawn = uc.workspace.now.board!!.cards[1]
+
+        gate.countDown()
+        awaitUntil("앞 회차의 완료") { uc.cardWrites.running(old) == null }
+        assertTrue(uc.workspace.now.board!!.cards[1] === redrawn, "앞 회차가 새 옆 그림을 덮었다")
+        assertTrue(uc.workspace.now.asidesEnded())
+    }
+
     @Test fun `앱 자신의 링크 오류는 오버레이 탓이 아니라 그대로 실패로 적는다`() {
         val uc = opened(quietMs = 60_000)
         uc.focus()

@@ -36,6 +36,7 @@ class Boards(
     private val callers: StaleCallers,
     private val liveService: Live,
     private val scope: CoroutineScope,
+    private val writes: CardWrites,
 ) {
     private class Filled(val drawn: Int, val renderNs: Long)
 
@@ -98,15 +99,16 @@ class Boards(
     }
 
     private suspend fun startCard(ed: WorkspaceEditor, b: Board, index: Int, force: Boolean, by: String): Deferred<CardResult> {
-        val c = b.cards[index]
         val gen = b.gen
-        return when (val d = CardPolicy.decide(c.fresh(gen), c.writing(gen) != null, index == b.focus, force, ws.now.interactive, ws.reloadPending)) {
+        val running = b.cards[index].writing(gen)?.let(writes::running)
+        val c = if (running == null) boardWith(index).cards[index] else b.cards[index]
+        return when (val d = CardPolicy.decide(c.fresh(gen), running != null, index == b.focus, force, ws.now.interactive, ws.reloadPending)) {
             Decision.Fresh -> CompletableDeferred(when (val r = c.result!!) {
                 is CardResult.Drawn -> r.copy(index = index, cached = true)
                 is CardResult.WriteFailed -> r.copy(index = index, cached = true)
                 else -> r
             })
-            Decision.Writing -> c.writing(gen)!!
+            Decision.Writing -> running!!
             is Decision.Skip -> CompletableDeferred(CardResult.Skipped(index, d.reason))
             Decision.Draw -> draw(ed, b, index, aside = false, by)
             Decision.Aside -> draw(ed, b, index, aside = true, by)
@@ -115,7 +117,6 @@ class Boards(
 
     private suspend fun draw(ed: WorkspaceEditor, b: Board, index: Int, aside: Boolean, by: String): Deferred<CardResult> {
         val c = b.cards[index]
-        val gen = b.gen
         val t = monotonic.nowNs()
         val out = if (aside) engine.showAside(c.spec, tree = true)
                   else callers.repair(ed, engine.show(c.spec, ws.now.interactive), c.spec, emptyList())
@@ -124,18 +125,11 @@ class Boards(
             return CompletableDeferred(CardResult.Skipped(index, SkipReason.INTERACTIVE))
         }
         live.dumpOutdated(ed, out)
-        val done = CompletableDeferred<CardResult>()
-        ed.update { s ->
-            s.copy(current = if (aside) s.current else c.spec, board = s.board?.takeIf { it.epoch == b.epoch }?.begin(index, gen, done) ?: s.board)
+        return writes.start(ed, b, index, current = c.spec.takeUnless { aside }) {
+            try { CardResult.Drawn(index, live.shot(out, null, t, by)) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { CardResult.WriteFailed(index, phrase("render.writeFailed", "why" to e)) }
         }
-        scope.launch {
-            val r = try { CardResult.Drawn(index, live.shot(out, null, t, by)) }
-                    catch (e: CancellationException) { done.cancel(e); throw e }
-                    catch (e: Exception) { CardResult.WriteFailed(index, phrase("render.writeFailed", "why" to e)) }
-            ws.recordCard(b.epoch, index, gen, r)
-            done.complete(r)
-        }
-        return done
     }
 
     suspend fun focus(

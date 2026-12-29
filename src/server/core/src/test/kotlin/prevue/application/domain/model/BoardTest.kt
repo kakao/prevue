@@ -2,7 +2,6 @@ package prevue.application.domain.model
 
 import prevue.server.fake.asSourceFile
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -26,21 +25,54 @@ class BoardTest {
         assertNotEquals(b.epoch, Board.open(File("A.kt").asSourceFile(), specs, 0).epoch)
     }
 
-    @Test fun `쓰는 중 표시는 같은 세대의 기록만 지운다`() {
-        val f = CompletableDeferred<CardResult>()
-        val c = Card(specs[0]).begin(1, f)
-        assertSame(f, c.writing(1)); assertNull(c.writing(2))
-        assertSame(f, c.record(0, drawn(0)).pending)
-        val done = c.record(1, drawn(0))
-        assertNull(done.pending); assertTrue(done.fresh(1))
+    @Test fun `진행 표시는 그 그리기의 완료만 지우고 결과를 적는다`() {
+        val write = CardWrite(1, 1)
+        val c = Card(specs[0]).begin(write)
+        assertEquals(write, c.writing(1)); assertNull(c.writing(2))
+        val done = c.end(write, drawn(0))
+        assertNull(done.writing); assertTrue(done.fresh(1))
+        assertSame(done, done.end(write, drawn(1)))
     }
 
-    @Test fun `숨은 사이에 취소된 쓰기는 쓰는 중 표시만 지운다`() {
-        val cancelled = CompletableDeferred<CardResult>().apply { cancel() }
-        val finished = CompletableDeferred<CardResult>().apply { complete(drawn(1)) }
-        val settled = Board.open(File("A.kt").asSourceFile(), specs, 0).begin(0, 0, cancelled).begin(1, 0, finished).settled()
-        assertNull(settled.cards[0].pending); assertNull(settled.cards[0].result)
-        assertNull(settled.cards[1].pending); assertTrue(settled.cards[1].fresh(0))
+    @Test fun `늦게 끝난 앞 회차는 다음 회차의 진행 표시와 결과를 건드리지 않는다`() {
+        val old = CardWrite(1, 0)
+        val next = CardWrite(2, 1)
+        val writing = Card(specs[0]).begin(old).begin(next)
+        assertSame(writing, writing.end(old, drawn(0)))
+        val done = writing.end(next, drawn(1))
+        assertSame(done, done.end(old, drawn(0)))
+        assertTrue(done.fresh(1))
+    }
+
+    @Test fun `같은 회차를 다시 그리면 먼저 시작한 완료는 버린다`() {
+        val first = CardWrite(1, 0)
+        val second = CardWrite(2, 0)
+        val c = Card(specs[0]).begin(first).begin(second).end(first, drawn(0))
+        assertEquals(second, c.writing(0)); assertNull(c.result)
+        assertEquals(drawn(1), c.end(second, drawn(1)).end(first, drawn(0)).result)
+    }
+
+    @Test fun `취소는 제 진행 표시만 지우고 앞 결과와 다음 회차의 표시를 남긴다`() {
+        val old = CardWrite(1, 0)
+        val cancelled = Card(specs[0]).record(0, drawn(0)).begin(old).end(old, null)
+        assertNull(cancelled.writing); assertEquals(drawn(0), cancelled.result); assertTrue(cancelled.fresh(0))
+        val next = CardWrite(2, 1)
+        assertEquals(next, Card(specs[0]).begin(old).begin(next).end(old, null).writing(1))
+    }
+
+    @Test fun `직접 적은 결과는 그 전에 시작한 그리기의 완료가 덮지 못한다`() {
+        val write = CardWrite(1, 0)
+        val c = Card(specs[0]).begin(write).record(0, drawn(1))
+        assertNull(c.writing)
+        assertEquals(drawn(1), c.end(write, drawn(0)).result)
+    }
+
+    @Test fun `잃은 그림을 비울 때 그 사이 새로 적힌 결과는 남긴다`() {
+        val lost = shot(0, 1)
+        val b = Board.open(File("A.kt").asSourceFile(), specs, 0).record(0, 0, lost).record(1, 0, shot(1, 1))
+        assertNull(b.forgetLost(listOf(lost)).cards[0].result)
+        val redrawn = b.record(0, 0, shot(0, 1))
+        assertSame(redrawn.cards[0], redrawn.forgetLost(listOf(lost)).cards[0])
     }
 
     private fun shot(index: Int, pixels: Long?) = CardResult.Drawn(index, Shot(

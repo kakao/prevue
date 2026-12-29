@@ -15,6 +15,7 @@ import prevue.application.domain.model.Board
 import prevue.application.domain.model.BoardEpoch
 import prevue.application.domain.model.BoardFill
 import prevue.application.domain.model.CardResult
+import prevue.application.domain.model.CardWrite
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.ScreenSize
@@ -47,8 +48,8 @@ class Workspace(
 
     internal fun nowInstant(): Instant = clock.nowInstant()
 
-    fun recordCard(epoch: BoardEpoch, index: Int, gen: Int, r: CardResult) {
-        store.edit { it.withCard(epoch, index, gen, r) }
+    fun recordCard(epoch: BoardEpoch, index: Int, write: CardWrite, r: CardResult?) {
+        store.edit { it.withCard(epoch, index, write, r) }
     }
 
     fun recordFill(fill: BoardFill) {

@@ -89,6 +89,26 @@ class BrowserPresenterTest {
         assertEquals(420.0 / 160, now().focus!!.pxPerDp)
     }
 
+    @Test fun `숨은 탭의 카드 완료는 뷰어에 보이는 상태를 바꾸지 않는다`() {
+        opened()
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = "Card1" to gate
+        val held = CoroutineScope(Dispatchers.Default).launch { uc.boards.drawCard(1, force = true, by = "test") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        runBlocking {
+            uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test")
+            uc.boards.awaitFills()
+        }
+        val hidden = { uc.workspace.now.tabs.first().board!!.cards[1] }
+        val before = hidden().result
+        val shown = now()
+
+        gate.countDown()
+        runBlocking { held.join() }
+        assertTrue(hidden().result !== before)
+        assertEquals(shown.copy(version = 0), now().copy(version = 0))
+    }
+
     @Test fun `에이전트가 켜도 태스크가 걸리기 전에는 스트림 주소를 내지 않는다`() {
         opened()
         val gate = CountDownLatch(1)

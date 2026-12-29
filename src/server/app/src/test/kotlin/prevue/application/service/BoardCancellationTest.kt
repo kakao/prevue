@@ -61,6 +61,34 @@ class BoardCancellationTest {
         val r = runBlocking { waiting.await() }
         assertTrue(r.exceptionOrNull() is CancellationException, "기다리던 쪽이 취소 대신 $r 를 받았다")
         assertFalse(uc.workspace.now.board!!.cards[2].result is CardResult.WriteFailed, "취소를 쓰기 실패로 적었다")
+        assertEquals(null, uc.workspace.now.board!!.cards[2].writing, "취소된 카드가 쓰는 중으로 남았다")
+    }
+
+    @Test fun `숨은 탭의 쓰기가 취소되면 기다리던 쪽은 취소를 받고 그 탭의 진행 표시도 지운다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        val before = uc.workspace.now.board!!.cards[2].result
+        fx.renderer.writeParks = uc.workspace.now.board!!.cards[2].spec.previewId
+        val waiting = fx.scope.async { runCatching { uc.boards.drawCard(2, force = true, by = "test") } }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS), "카드 2의 쓰기가 시작하지 않았다")
+        runBlocking { uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test") }
+
+        runBlocking { job.cancelAndJoin() }
+
+        assertTrue(runBlocking { waiting.await() }.exceptionOrNull() is CancellationException)
+        val hidden = uc.workspace.now.tabs.single { it.key == fx.file.canonicalPath }.board!!.cards[2]
+        assertEquals(null, hidden.writing)
+        assertTrue(hidden.result === before)
+    }
+
+    @Test fun `서버가 이미 닫힌 뒤에 청한 그리기도 멈추지 않고 취소를 받는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        runBlocking { job.cancelAndJoin() }
+        val late = fx.scope.async { runCatching { uc.boards.drawCard(2, force = true, by = "test") } }
+        awaitUntil("취소 전달") { late.isCompleted }
+        assertTrue(runBlocking { late.await() }.exceptionOrNull() is CancellationException)
+        assertEquals(null, uc.workspace.now.board!!.cards[2].writing)
     }
 
     @Test fun `한 카드에서 예외나 Error가 나도 채우기는 남은 카드를 그리고 끝까지 간다`() {

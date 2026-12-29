@@ -39,6 +39,7 @@ import prevue.infrastructure.source.ProjectFiles
 import prevue.server.ServerBindings
 import prevue.server.StartServer
 import prevue.application.service.Boards
+import prevue.application.service.CardWrites
 import prevue.application.service.ExternalBuilds
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.service.HotReload
@@ -82,6 +83,7 @@ internal interface TestGraph {
     val externalBuilds: ExternalBuilds
     val watchers: Watchers
     val boards: Boards
+    val cardWrites: CardWrites
     val quietFill: QuietFill
     val status: Status
     val tabs: Tabs

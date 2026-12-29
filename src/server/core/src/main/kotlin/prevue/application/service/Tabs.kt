@@ -178,15 +178,14 @@ class Tabs @Inject internal constructor(
     }
 
     private suspend fun restore(ed: WorkspaceEditor, tab: Tab, hidden: Board, pick: Pick, by: String, since: Long?): ShowResult {
-        var b = hidden.settled()
-        val gone = b.cards.indices.filter { i -> (b.cards[i].result as? CardResult.Drawn)?.shot?.out?.let(engine::lost) == true }
-        b = b.forget(gone)
-        pick.of(b.cards.map { it.spec }, b.file.name)?.let { b = b.focusOn(it) }
+        val lost = hidden.cards.mapNotNull { it.result as? CardResult.Drawn }.filter { engine.lost(it.shot.out) }
+        val focus = pick.of(hidden.cards.map { it.spec }, hidden.file.name) ?: hidden.focus
         val at = ws.nowMs()
-        ed.update {
-            it.withTab(tab.copy(board = null, stale = false, seenAtMs = at))
-                .copy(board = b, current = b.focusCard.spec, openedAtMs = at)
-        }
+        val b = checkNotNull(ed.update { s ->
+            val parked = checkNotNull(s.tabs.first { it.key == tab.key }.board).forgetLost(lost).focusOn(focus)
+            s.withTab(tab.copy(board = null, stale = false, seenAtMs = at))
+                .copy(board = parked, current = parked.focusCard.spec, openedAtMs = at)
+        }.board)
         return showFocus(ed, b, pick.interactive, by, since)
     }
 

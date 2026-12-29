@@ -710,11 +710,15 @@ class UseCaseTest {
         assertTrue(ws.now.board!!.cards[0].result === before)
     }
 
+    private fun Workspace.failWriting(i: Int) = runBlocking {
+        exclusive { ed -> ed.updateBoard { it.record(i, it.gen, CardResult.WriteFailed(i, prevue.application.domain.model.Verbatim("디스크 가득"))) } }
+    }
+
     @Test fun `그림이 없는 카드는 정착한 그림을 제 그림으로 갖는다`() {
         val uc = opened()
         val ws = uc.workspace
         val i = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
-        ws.now.board!!.let { b -> ws.recordCard(b.epoch, i, b.gen, CardResult.WriteFailed(i, prevue.application.domain.model.Verbatim("디스크 가득"))) }
+        ws.failWriting(i)
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
         runBlocking { ws.exclusive { } }
@@ -859,7 +863,7 @@ class UseCaseTest {
         val uc = opened()
         val ws = uc.workspace
         val i = ws.now.board!!.cards.lastIndex
-        ws.now.board!!.let { b -> ws.recordCard(b.epoch, i, b.gen, prevue.application.domain.model.CardResult.WriteFailed(i, prevue.application.domain.model.Verbatim("디스크 가득"))) }
+        ws.failWriting(i)
         assertTrue(ws.now.lastResult?.image != null)
         val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, ws.now.board!!.cards[i].spec.previewId), "viewer") }
         assertEquals(ws.now.board!!.cards[i].spec, sel.preview)
@@ -929,6 +933,74 @@ class UseCaseTest {
                 expectNoEvents()
             }
         }
+    }
+
+    private fun TestGraph.heldCard(i: Int, gate: CountDownLatch): CompletableFuture<CardResult> {
+        fx.renderer.writeHold = workspace.now.board!!.cards[i].spec.previewId to gate
+        val held = async { boards.drawCard(i, force = true, by = "old") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        return held
+    }
+
+    private fun TestGraph.drawnBy(i: Int) = (workspace.now.board!!.cards[i].result as CardResult.Drawn).shot.by
+
+    @Test fun `저장 전에 시작한 쓰기가 늦게 끝나도 새 회차의 카드를 덮지 않는다`() {
+        val uc = opened()
+        val gate = CountDownLatch(1)
+        val old = uc.heldCard(1, gate)
+        uc.save()
+        uc.workspace.awaitBoardFilled()
+        val redrawn = uc.workspace.now.board!!.cards[1]
+
+        gate.countDown()
+        assertEquals("old", (old.get(5, TimeUnit.SECONDS) as CardResult.Drawn).shot.by)
+        assertTrue(uc.workspace.now.board!!.cards[1] === redrawn, "앞 회차가 새 회차의 카드를 덮었다")
+    }
+
+    @Test fun `같은 회차를 다시 그리면 먼저 시작한 쓰기가 늦게 끝나도 나중 결과가 남는다`() {
+        val uc = opened()
+        val gate = CountDownLatch(1)
+        val old = uc.heldCard(1, gate)
+        runBlocking { uc.boards.drawCard(1, force = true, by = "new") }
+
+        gate.countDown()
+        assertEquals("old", (old.get(5, TimeUnit.SECONDS) as CardResult.Drawn).shot.by)
+        assertEquals("new", uc.drawnBy(1))
+    }
+
+    @Test fun `쓰는 중인 카드를 정착이 먼저 적으면 정착한 그림이 남는다`() {
+        val uc = opened()
+        val ws = uc.workspace
+        val gate = CountDownLatch(1)
+        val old = uc.heldCard(1, gate)
+        assertEquals(ws.now.board!!.cards[1].spec, ws.now.current)
+        runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        runBlocking { ws.exclusive { } }
+        val settled = (ws.now.lastResult as prevue.application.domain.model.Settled).shot.out
+
+        gate.countDown()
+        old.get(5, TimeUnit.SECONDS)
+        assertEquals(settled, (ws.now.board!!.cards[1].result as CardResult.Drawn).shot.out)
+    }
+
+    @Test fun `쓰는 중인 카드를 여럿이 청하면 한 번만 그리고 같은 결과를 받는다`() {
+        val uc = opened()
+        runBlocking { uc.workspace.exclusive { ed -> ed.updateBoard { it.advance() } } }
+        fx.renderer.shown.clear()
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = uc.workspace.now.board!!.cards[1].spec.previewId to gate
+        val first = async { uc.boards.drawCard(1, force = false, by = "first") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        assertEquals(CardResult.Pending(1), runBlocking { uc.boards.drawCard(1, force = false, by = "peek", await = false) })
+        val second = queued { uc.boards.drawCard(1, force = false, by = "second") }
+        runBlocking { uc.workspace.exclusive { } }
+
+        gate.countDown()
+        val shared = first.get(5, TimeUnit.SECONDS)
+        assertTrue(shared === second.get(5, TimeUnit.SECONDS), "쓰는 중인 작업에 합류하지 않았다")
+        assertEquals("first", uc.drawnBy(1))
+        assertEquals(1, fx.renderer.shown.size)
     }
 
     @Test fun `다시 연 보드에는 옛 보드의 쓰기 완료를 적지 않는다`() {

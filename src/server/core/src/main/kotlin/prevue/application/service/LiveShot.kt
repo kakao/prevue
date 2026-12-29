@@ -173,7 +173,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         ed.updateBoard { board ->
             val index = board.cards.indexOfFirst { it.spec.previewId == current.previewId }
             if (index < 0) board else {
-                val before = (board.cards[index].result as? CardResult.Drawn)?.shot ?: body.shot
+                val before = (board.cards[index].takeIf { it.writing == null }?.result as? CardResult.Drawn)?.shot ?: body.shot
                 val redrawn = restamped(before).let { it.copy(out = it.out.copy(pixels = out.pixels)) }
                 board.record(index, board.gen, CardResult.Drawn(index, redrawn))
             }

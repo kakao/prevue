@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test
 import prevue.server.fake.observedSource
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.TabMove
 import prevue.application.domain.model.WorkspaceEvent
@@ -226,7 +227,7 @@ class TabsTest {
         assertFalse(ws.now.interactive)
     }
 
-    @Test fun `숨은 사이에 끝난 쓰기는 되살릴 때 적는다`() {
+    @Test fun `숨은 사이에 끝난 쓰기는 그 탭의 보드에 바로 적고 되살릴 때 다시 그리지 않는다`() {
         val a = fx.file
         show(a)
         val gate = CountDownLatch(1)
@@ -236,10 +237,67 @@ class TabsTest {
         show(fx.previewFile("B"))
         gate.countDown()
         assertEquals("held", (pending.get(5, TimeUnit.SECONDS) as CardResult.Drawn).shot.by)
+        val hidden = ws.now.tabs.single { it.key == a.canonicalPath }.board!!.cards[1]
+        assertEquals("held", (hidden.result as CardResult.Drawn).shot.by)
+        fx.renderer.shown.clear()
 
         show(a)
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
         assertEquals("held", (ws.now.board!!.cards[1].result as CardResult.Drawn).shot.by)
-        assertNull(ws.now.board!!.cards[1].pending)
+        assertNull(ws.now.board!!.cards[1].writing)
+    }
+
+    private fun openedWritingCard1(gate: CountDownLatch) {
+        fx.renderer.onShow = { if (it.functionName == "Card1") fx.renderer.writeHold = it.previewId to gate }
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        fx.renderer.onShow = null
+    }
+
+    @Test fun `되살리는 도중에 끝난 쓰기도 잃지 않고 보드가 다 찬다`() {
+        val gate = CountDownLatch(1)
+        openedWritingCard1(gate)
+        show(fx.previewFile("B"))
+        val hidden = { ws.now.tabs.single { it.key == fx.file.canonicalPath }.board!!.cards[1] }
+        assertNull(hidden().result)
+        fx.renderer.onLost = {
+            fx.renderer.onLost = null
+            gate.countDown()
+            awaitUntil("되살리는 도중의 완료") { hidden().result != null }
+        }
+        fx.renderer.shown.clear()
+
+        show(fx.file)
+        assertNull(fx.renderer.onLost)
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
+    }
+
+    @Test fun `쓰는 중에 숨었다 돌아온 카드는 다시 그리지 않고 그 쓰기에 합류한다`() {
+        val gate = CountDownLatch(1)
+        openedWritingCard1(gate)
+        show(fx.previewFile("B"))
+        fx.renderer.shown.clear()
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        val joined = CompletableFuture.supplyAsync { runBlocking { uc.boards.drawCard(1, force = false, by = "back") } }
+
+        gate.countDown()
+        assertEquals(1, (joined.get(5, TimeUnit.SECONDS) as CardResult.Drawn).index)
+        ws.awaitBoardFilled()
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
+    }
+
+    @Test fun `닫은 탭의 늦은 완료는 버린다`() {
+        val gate = CountDownLatch(1)
+        openedWritingCard1(gate)
+        val held = CompletableFuture.supplyAsync { runBlocking { uc.boards.drawCard(1, force = false, by = "held") } }
+        runBlocking { uc.boards.awaitFills() }
+        show(fx.previewFile("B"))
+        runBlocking { uc.tabs.closeTab(fx.file.path, "test") }
+        val before = ws.now
+
+        gate.countDown()
+        assertTrue(held.get(5, TimeUnit.SECONDS) is CardResult.Drawn)
+        assertEquals(before, ws.now)
     }
 
     @Test fun `숨은 사이에 지워진 그림만 다시 그린다`() {
