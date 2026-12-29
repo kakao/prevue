@@ -13,6 +13,7 @@ const { positionals: [viewer], values: options } = parseArgs({ allowPositionals:
 assert(viewer, 'node tests/viewer/record-scenes.mjs <전용 Pearl 뷰어 URL> [--output 폴더] [--compare 이전 기록 폴더]');
 await requireServer(viewer);
 const output = resolve(options.output ?? join(root, '.cache/viewer-scenes', String(Date.now())));
+assert(!options.compare || resolve(options.compare) !== output, '--output과 --compare는 다른 폴더여야 한다');
 const SIZES = [{ width: 1440, height: 900 }, { width: 480, height: 800 }];
 
 function describeScreen() {
@@ -97,6 +98,11 @@ try {
     if (action !== 'hold') await Promise.all(held.splice(0).map(requestId => settleRequest(requestId, action)));
   };
 
+  const heldRequest = async () => {
+    for (const end = Date.now() + 10_000; !held.length && Date.now() < end;) await pause(50);
+    assert(held.length, `붙잡은 요청이 없다: ${network.match}`);
+  };
+
   let inputs = [], size;
   const focusName = () => evaluate(`(${describeScreen})().focus`);
   const pressKey = async (key, modifiers = 0) => {
@@ -119,15 +125,18 @@ try {
     inputs.at(-1).duringMotion = true;
   };
   const still = () => until(`!document.getAnimations().some(a=>a.playState==='running' && a.effect?.getTiming().iterations!==Infinity) && !document.querySelector('.morph') && !['vt-tab','vt-workspace'].some(name=>document.documentElement.classList.contains(name))`);
+  const noPageErrors = async () => assert.deepEqual(await evaluate(`(window.__errors ?? []).filter(message=>message!=='ResizeObserver loop completed with undelivered notifications.')`), [], '브라우저 오류 0');
   const record = async name => {
     await still();
     await pause(250);
     await still();
+    await noPageErrors();
     scenes.push({ name, width: size.width, inputs, screen: await evaluate(`(${describeScreen})()`) });
     await writeFile(join(output, `${name}-${size.width}.png`), Buffer.from(await screenshot(), 'base64'));
     inputs = [];
   };
   const load = async query => {
+    await noPageErrors();
     const url = new URL(viewer);
     Object.entries({ lang: 'en', ...query }).forEach(([key, value]) => url.searchParams.set(key, value));
     await send('Page.navigate', { url: viewerFile(url.href) });
@@ -208,6 +217,7 @@ try {
     await intercept(/\.png\?/, 'hold');
     await load();
     await until(`document.querySelector('#resizeScene').classList.contains('preparing')`);
+    await heldRequest();
     await record('workspace-waiting');
     await intercept(null, 'continue');
     await untilOperable(until);
@@ -234,6 +244,7 @@ try {
     await load();
     await boardOf('PearlPreviews.kt');
     await pressKey('/');
+    await heldRequest();
     await record('quickopen-waiting');
     await pressKey('Escape');
     await evaluate('window.__forgetShots=true');
@@ -242,6 +253,7 @@ try {
     await pressKey('Escape');
     await visibleGallery(`card.dataset.state!=='done'`);
     await until(`!!document.querySelector('.gcard[data-state="loading"]')`);
+    await heldRequest();
     await record('gallery-waiting');
     await intercept(/gallery\/card/, 'fail');
     await visibleGallery(`card.dataset.state==='failed'`);
@@ -253,6 +265,7 @@ try {
     await intercept(/\.png\?/, 'hold');
     await prepare();
     await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);
+    await heldRequest();
     await record('preparation-waiting');
     await evaluate(`__events.dispatchEvent(new Event('error'))`);
     await until(`document.querySelector('#preparation')?.dataset.screen==='failure'`);
