@@ -7,20 +7,28 @@ import prevue.application.domain.model.ViewNode
 
 internal class TouchReceivers {
     fun cover(session: LayoutlibSession, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {
-        val cover = judged(session) { root -> read(root, tree, target, x, y) }
+        val cover = judged(session, x, y) { root -> read(root, tree, target, x, y) }
         if (cover is Cover.Unknown) System.err.println("[prevue] 겨냥이 덮였는지 모른 채 누른다: ${cover.why}")
         return cover
     }
 
-    private fun judged(session: LayoutlibSession, read: (View) -> Cover): Cover {
+    private fun judged(session: LayoutlibSession, x: Int, y: Int, read: (View) -> Cover): Cover {
         var cover: Cover = Cover.Unknown("렌더 세션에 들어가지 못했다")
         try {
             val root = session.viewRoot() ?: return Cover.Unknown("화면 뷰가 없다")
-            session.onSession { cover = read(root) }
+            val rendered = session.renderSession() ?: return Cover.Unknown("렌더 세션이 없다")
+            session.onSession { cover = if (windowAt(rendered, x, y)?.rootView === root) read(root) else Cover.Unknown(OTHER_WINDOW) }
         } catch (e: Throwable) {
             return Cover.Unknown((e.cause ?: e).toString())
         }
         return cover
+    }
+
+    private fun windowAt(rendered: Any, x: Int, y: Int): View? {
+        val session = RendererSurfaces.field(rendered.javaClass, "mSession").get(rendered)
+        val resolve = session.javaClass.getDeclaredMethod("resolveTouchTarget", java.lang.Float.TYPE, java.lang.Float.TYPE)
+        val window = resolve.apply { isAccessible = true }.invoke(session, x.toFloat(), y.toFloat()) ?: return null
+        return window.javaClass.getMethod("root").apply { isAccessible = true }.invoke(window) as? View
     }
 
     private fun read(root: View, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {
@@ -46,6 +54,7 @@ internal class TouchReceivers {
         (x.toFloat().toRawBits().toLong() shl 32) or (y.toFloat().toRawBits().toLong() and 0xFFFFFFFFL)
 
     private companion object {
+        const val OTHER_WINDOW = "그 자리의 터치를 다른 창(팝업 · 다이얼로그)이 받는다"
         const val HIT_TEST_PARAMS = 4
         const val RESULT_AT = 1
         // 외부: PointerType.Touch — layoutlib 의 dispatchTouchEvent 가 손가락(TOOL_TYPE_FINGER)으로 넣는다

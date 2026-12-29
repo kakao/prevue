@@ -135,8 +135,8 @@ private fun Miss.NoSuch.noSuch() = if (total != null) "$at — 목록은 ${total
 private fun total(n: Int?): Array<Pair<String, Any?>> = if (n != null) arrayOf("total" to n) else emptyArray()
 private fun Coverer.toJson(): Map<String, Any> = listOfNotNull(at?.let { "at" to it }, "name" to name, "bounds" to bounds).toMap()
 
-private fun Miss.Covered.covered() = "$at 의 가운데를 다른 요소가 덮고 있어 누르지 않았다 — scroll로 드러낸 뒤 다시 누른다" +
-    if (by?.at != null) ". 덮은 요소를 누르려면 coveredBy의 at으로 겨냥한다" else ""
+private fun Miss.Covered.covered() = "$at 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러낸 뒤 다시 누른다" +
+    if (by?.at != null) ". 그 요소를 누르려면 coveredBy의 at으로 겨냥한다" else ""
 
 private const val NOT_IN_TREE = "의 노드가 지금 화면의 트리에 없다"
 

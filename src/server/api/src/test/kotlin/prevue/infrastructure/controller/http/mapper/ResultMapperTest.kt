@@ -61,11 +61,11 @@ class ResultMapperTest {
     }
 
     @Test fun `덮인 겨냥은 덮은 요소를 싣고 코드 위치를 모르면 뺀다`() {
-        val covered = "Chips.kt:3#1 의 가운데를 다른 요소가 덮고 있어 누르지 않았다 — scroll로 드러낸 뒤 다시 누른다"
+        val covered = "Chips.kt:3#1 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러낸 뒤 다시 누른다"
         val box = listOf(0, 0, 10, 10)
         assertEquals(
             mapOf(
-                "ok" to false, "error" to "$covered. 덮은 요소를 누르려면 coveredBy의 at으로 겨냥한다",
+                "ok" to false, "error" to "$covered. 그 요소를 누르려면 coveredBy의 at으로 겨냥한다",
                 "coveredBy" to mapOf("at" to "Bar.kt:7", "name" to "Button", "bounds" to box),
             ),
             Miss.Covered("Chips.kt:3#1", Coverer("Bar.kt:7", "Button", box)).toJson(),

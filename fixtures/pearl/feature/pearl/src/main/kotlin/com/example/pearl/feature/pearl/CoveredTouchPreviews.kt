@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 
 @Preview(widthDp = 300, heightDp = 400)
 @Composable
@@ -37,5 +39,20 @@ fun CoveredTouchPreview() {
             Text("below $below", Modifier.matchParentSize().clickable { below++ })
             Text("above $above", Modifier.matchParentSize().clickable { above++ })
         }
+    }
+}
+
+@Preview(widthDp = 300, heightDp = 400)
+@Composable
+fun CoveredByPopupPreview() {
+    var under by remember { mutableIntStateOf(0) }
+    var popup by remember { mutableIntStateOf(0) }
+    var clear by remember { mutableIntStateOf(0) }
+    Column(Modifier.background(Color.White)) {
+        Text("under $under", Modifier.fillMaxWidth().height(100.dp).clickable { under++ })
+        Text("clear $clear popup $popup", Modifier.fillMaxWidth().height(100.dp).clickable { clear++ })
+    }
+    Popup {
+        Text("popup", Modifier.width(300.dp).height(100.dp).background(Color.Yellow).clickable { popup++ })
     }
 }
