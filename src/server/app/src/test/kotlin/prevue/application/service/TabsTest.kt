@@ -7,6 +7,8 @@ import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.future.future
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -247,6 +249,8 @@ class TabsTest {
         assertNull(ws.now.board!!.cards[1].writing)
     }
 
+    private fun <T> queued(block: suspend () -> T): CompletableFuture<T> = fx.scope.future(start = CoroutineStart.UNDISPATCHED) { block() }
+
     private fun openedWritingCard1(gate: CountDownLatch) {
         fx.renderer.onShow = { if (it.functionName == "Card1") fx.renderer.writeHold = it.previewId to gate }
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
@@ -278,7 +282,9 @@ class TabsTest {
         show(fx.previewFile("B"))
         fx.renderer.shown.clear()
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        val joined = CompletableFuture.supplyAsync { runBlocking { uc.boards.drawCard(1, force = false, by = "back") } }
+        val joined = queued { uc.boards.drawCard(1, force = false, by = "back") }
+        runBlocking { ws.exclusive { } }
+        assertFalse(joined.isDone)
 
         gate.countDown()
         assertEquals(1, (joined.get(5, TimeUnit.SECONDS) as CardResult.Drawn).index)
@@ -286,11 +292,32 @@ class TabsTest {
         assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
     }
 
+    @Test fun `다시 쓰는 중에 앞 그림이 지워진 카드도 되살릴 때 그 쓰기를 기다리고 다시 그리지 않는다`() {
+        val a = fx.file
+        show(a)
+        val gate = CountDownLatch(1)
+        val card = ws.now.board!!.cards[1]
+        fx.renderer.writeHold = card.spec.previewId to gate
+        val held = queued { uc.boards.drawCard(1, force = true, by = "held") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        show(fx.previewFile("B"))
+        java.io.File((card.result as CardResult.Drawn).shot.out.image!!.absolutePath).delete()
+        fx.renderer.shown.clear()
+
+        runBlocking { uc.tabs.openPreview(a.path, null, emptyMap(), "test"); uc.boards.awaitFills() }
+        assertNull(ws.now.board!!.cards[1].result)
+        gate.countDown()
+        held.get(5, TimeUnit.SECONDS)
+        assertEquals("held", (ws.now.board!!.cards[1].result as CardResult.Drawn).shot.by)
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
+    }
+
     @Test fun `닫은 탭의 늦은 완료는 버린다`() {
         val gate = CountDownLatch(1)
         openedWritingCard1(gate)
-        val held = CompletableFuture.supplyAsync { runBlocking { uc.boards.drawCard(1, force = false, by = "held") } }
-        runBlocking { uc.boards.awaitFills() }
+        val held = queued { uc.boards.drawCard(1, force = false, by = "held") }
+        runBlocking { ws.exclusive { }; uc.boards.awaitFills() }
+        assertFalse(held.isDone)
         show(fx.previewFile("B"))
         runBlocking { uc.tabs.closeTab(fx.file.path, "test") }
         val before = ws.now

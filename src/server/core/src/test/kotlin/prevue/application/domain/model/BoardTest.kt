@@ -67,6 +67,13 @@ class BoardTest {
         assertEquals(drawn(1), card.end(write, drawn(0)).result)
     }
 
+    @Test fun `그림을 비워도 쓰는 중인 그리기의 결과는 받는다`() {
+        val write = CardWrite(1, 0)
+        val card = Card(specs[0]).record(0, drawn(0)).begin(write).forget()
+        assertNull(card.result); assertFalse(card.fresh(0)); assertEquals(write, card.writing(0))
+        assertEquals(drawn(1), card.end(write, drawn(1)).result)
+    }
+
     @Test fun `잃은 그림을 비울 때 그 사이 새로 적힌 결과는 남긴다`() {
         val lost = shot(0, 1)
         val board = Board.open(File("A.kt").asSourceFile(), specs, 0).record(0, 0, lost).record(1, 0, shot(1, 1))

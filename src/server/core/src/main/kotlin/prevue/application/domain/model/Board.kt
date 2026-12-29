@@ -30,7 +30,7 @@ data class Board(
     fun record(index: Int, boardGen: Int, r: CardResult): Board = withCard(index) { it.record(boardGen, r) }
 
     fun forget(indices: Collection<Int>): Board =
-        if (indices.isEmpty()) this else copy(cards = cards.mapIndexed { i, c -> if (i in indices) Card(c.spec) else c })
+        if (indices.isEmpty()) this else copy(cards = cards.mapIndexed { index, card -> if (index in indices) card.forget() else card })
 
     fun forgetLost(lost: Collection<CardResult>): Board = forget(cards.indices.filter { index -> lost.any { it === cards[index].result } })
 
@@ -68,6 +68,8 @@ data class Card(
         result == null -> copy(writing = null)
         else -> record(write.gen, result)
     }
+
+    fun forget(): Card = Card(spec, writing = writing)
 
     fun record(boardGen: Int, r: CardResult): Card = copy(result = r, gen = boardGen, writing = null, changed = differs(result, r))
 
