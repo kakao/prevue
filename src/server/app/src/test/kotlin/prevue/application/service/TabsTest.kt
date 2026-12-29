@@ -256,6 +256,7 @@ class TabsTest {
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
         assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
         fx.renderer.onShow = null
+        runBlocking { uc.boards.awaitFills() }
     }
 
     @Test fun `되살리는 도중에 끝난 쓰기도 잃지 않고 보드가 다 찬다`() {
@@ -315,7 +316,7 @@ class TabsTest {
         val gate = CountDownLatch(1)
         openedWritingCard1(gate)
         val held = queued { uc.boards.drawCard(1, force = false, by = "held") }
-        runBlocking { ws.exclusive { }; uc.boards.awaitFills() }
+        runBlocking { ws.exclusive { } }
         assertFalse(held.isDone)
         show(fx.previewFile("B"))
         runBlocking { uc.tabs.closeTab(fx.file.path, "test") }

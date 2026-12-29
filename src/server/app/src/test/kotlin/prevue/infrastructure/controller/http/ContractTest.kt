@@ -199,7 +199,7 @@ class ContractTest {
         ws.awaitBoardFilled()
         check("status.tabs", settledStatus())
         check("viewer.tab", post("/viewer/tab", mapOf("key" to fx.file.canonicalPath)))
-        runBlocking { viewer.drain() }
+        runBlocking { viewer.drain(); uc.boards.awaitFills() }
         check("viewer.state.tabs", get("/viewer/state"))
         check("close", post("/close", mapOf("target" to other.path)))
         ws.awaitBoardFilled()
