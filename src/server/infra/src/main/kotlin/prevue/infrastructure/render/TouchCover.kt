@@ -11,19 +11,24 @@ internal class TouchCover(
     fun over(target: ViewNode, receivers: List<Any>, x: Int, y: Int): Cover {
         val aimed = path { it.isAt(target) && layouts(it).isNotEmpty() } ?: return Cover.Unknown("겨냥한 노드가 지금 트리에 없다")
         val own = identities(layouts(aimed.last()))
-        val shared = identities(aimed)
-        if (own.none(::isOnTop)) return Cover.By(windowPath(receivers, x, y).filter { it !in shared }.map { it.view() })
+        if (own.none(::isOnTop)) return overWindow(aimed, receivers, x, y)
         if (receivers.any { receiver -> up(receiver).any { it in own } }) return Cover.Clear
         val around = identities(own.flatMap { up(it).toList() })
         val over = receivers.lastOrNull { it !in around } ?: return Cover.Clear
+        val shared = identities(aimed)
         return Cover.By(pathTo(over).orEmpty().filter { it !in shared }.map { it.view() })
     }
 
-    private fun windowPath(receivers: List<Any>, x: Int, y: Int): List<ComposeNode> =
-        receivers.lastOrNull()?.let(::pathTo) ?: innermost(tree) { it.isOnTop() && it.has(x, y) } ?: opener()
+    private fun overWindow(aimed: List<ComposeNode>, receivers: List<Any>, x: Int, y: Int): Cover {
+        val entry = path { it.isOnTop() } ?: return Cover.By(emptyList())
+        val window = entry.last().window
+        if (window == aimed.last().window) return Cover.Unknown("겨냥한 노드가 그 창의 다른 Compose 뷰에 있다")
+        val path = receivers.lastOrNull()?.let(::pathTo) ?: innermost(tree) { it.has(x, y) && it.isOnTop() } ?: opener(entry)
+        val shared = identities(aimed)
+        return Cover.By(path.filter { it !in shared && (it.window == window || !it.hasArea) }.map { it.view() })
+    }
 
-    private fun opener(): List<ComposeNode> {
-        val path = path { it.isOnTop() } ?: return emptyList()
+    private fun opener(path: List<ComposeNode>): List<ComposeNode> {
         val content = path.last()
         return path.takeWhile { it.window != content.window || !it.hasArea } + content.unnamed()
     }

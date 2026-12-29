@@ -14,12 +14,12 @@ internal object ViewInfoJson {
     )
 
     fun nodes(compose: List<Map<String, Any?>>): List<ViewNode> = buildList {
-        fun walk(list: List<*>, outer: List<List<Int>>, within: Int) {
+        fun walk(list: List<*>, outer: List<List<Int>>, outerWindow: Int) {
             for (n in list) {
                 val m = n as? Map<*, *> ?: continue
                 val b = (m["bounds"] as? List<*>)?.map { (it as Number).toInt() } ?: listOf(0, 0, 0, 0)
                 val window = (m["window"] as? Number)?.toInt() ?: 0
-                val ancestors = if (window == within) outer else emptyList()
+                val ancestors = if (window == outerWindow) outer else emptyList()
                 val line = (m["lineNumber"] as? Number)?.toInt() ?: -1
                 val beyond = ancestors.filterNot { within(it, b) }.reduceOrNull(::intersect)
                 add(ViewNode(m["name"]?.toString() ?: "", m["fileName"]?.toString() ?: "", line, b[0], b[1], b[2], b[3], beyond))

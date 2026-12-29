@@ -30,7 +30,7 @@ internal class TouchReceivers {
         val resolve = session.javaClass.getDeclaredMethod("resolveTouchTarget", java.lang.Float.TYPE, java.lang.Float.TYPE)
         val target = resolve.apply { isAccessible = true }.invoke(session, x.toFloat(), y.toFloat()) ?: return null
         fun read(name: String) = target.javaClass.getMethod(name).apply { isAccessible = true }.invoke(target)
-        return Receiver((read("root") as View).rootView, read("offsetX") as Int, read("offsetY") as Int)
+        return Receiver(read("root") as View, read("offsetX") as Int, read("offsetY") as Int)
     }
 
     private fun read(on: Receiver, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {

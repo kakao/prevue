@@ -95,6 +95,20 @@ class TouchCoverTest {
         assertEquals(Cover.By(emptyList()), over(aimed, Layout(unknown), top = unknown))
     }
 
+    @Test fun `같은 창의 다른 Compose 뷰에 있는 노드면 모른다`() {
+        val embedded = Layout(null)
+        val both = listOf(node("Screen", 1, root, node("Bar", 2, addBar), node("Embedded", 3, embedded)))
+        val cover = TouchCover(both, root, { true }) { (it as Layout).parent }.over(ViewNode("Embedded", "Card.kt", 3, 0, 3, 10, 13), listOf(root, addBar), 5, 8)
+        assertTrue(cover is Cover.Unknown)
+    }
+
+    @Test fun `다른 창이 덮으면 팝업을 감싼 본문의 노드는 덮은 것에 넣지 않는다`() {
+        val wrapped = listOf(node("Screen", 1, root, node("Chip", 3, chip), node("Picker", 6, null,
+            node("Anchor", 7, addBar), inPopup("Popup", 20, listOf(0, 0, 0, 0), null, inPopup("Label", 22, listOf(0, 0, 40, 40), popup)))))
+        val cover = TouchCover(wrapped, popup, { true }) { (it as Layout).parent }.over(ViewNode("Chip", "Card.kt", 3, 0, 3, 10, 13), listOf(popup), 5, 8)
+        assertEquals(listOf("Popup", "Label"), names(cover))
+    }
+
     @Test fun `팝업 안의 노드를 겨냥하면 그 창에서 판정한다`() {
         val label = ViewNode("Label", "Card.kt", 22, 10, 10, 40, 40)
         fun cover(vararg receivers: Layout) = TouchCover(tree, popup, { (it as Layout).placed }) { (it as Layout).parent }.over(label, receivers.toList(), 25, 25)

@@ -3,6 +3,7 @@ package prevue.infrastructure.render
 import android.view.View
 import android.view.ViewRootImpl_Accessor
 import android.view.WindowManagerGlobal
+import com.android.layoutlib.bridge.android.BridgeContext
 import java.util.IdentityHashMap
 
 internal class ComposeWindow(val id: Int, val left: Int, val top: Int)
@@ -19,8 +20,9 @@ internal object ComposeWindows {
     fun parentOf(layout: Any): Any? = layout.javaClass.getMethod("getParentInfo").invoke(layout)
 
     private fun others(content: View): Map<Any, ComposeWindow> = IdentityHashMap<Any, ComposeWindow>().apply {
+        val session = BridgeContext.getBaseContext(content.context)
         for (view in WindowManagerGlobal.getInstance().windowViews) {
-            if (view === content) continue
+            if (view === content || BridgeContext.getBaseContext(view.context) !== session) continue
             val compose = SemanticsTree.composeView(view) ?: continue
             val frame = view.viewRootImpl?.let(ViewRootImpl_Accessor::getWindowFrame) ?: continue
             put(rootOf(compose), ComposeWindow(size + 1, frame.left, frame.top))
