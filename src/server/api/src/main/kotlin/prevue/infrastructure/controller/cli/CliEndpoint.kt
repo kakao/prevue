@@ -19,6 +19,7 @@ import prevue.application.service.Boards
 import prevue.application.service.HotReload
 import prevue.application.service.LivePreview
 import prevue.application.service.PreviewCatalog
+import prevue.application.service.RenderWait
 import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.infrastructure.controller.http.mapper.status
@@ -62,6 +63,7 @@ import prevue.infrastructure.controller.http.json
 @ContributesIntoSet(AppScope::class)
 public class CliEndpoint @Inject internal constructor(
     private val status: WorkspaceStatus,
+    private val renderWait: RenderWait,
     private val catalog: PreviewCatalog,
     private val tabs: Tabs,
     private val boards: Boards,
@@ -112,8 +114,7 @@ public class CliEndpoint @Inject internal constructor(
         val params = b.given(Show.params).orEmpty()
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
             ?: tabs.openPreview(target, index, params, b.string("by") ?: "http")
-        if (status.board() == null || status.interactive()) return shown.reply()
-        val waited = status.awaitBoard(timeoutMs(b.given(Show.timeout)))
+        val waited = renderWait.awaitBoard(timeoutMs(b.given(Show.timeout))) ?: return shown.reply()
         return waited.reply(moved(shown), b.given(Show.detail) == true)
     }
 
@@ -199,7 +200,7 @@ public class CliEndpoint @Inject internal constructor(
     }
 
     private suspend fun await(b: Map<String, Any?>): Reply {
-        val r = status.awaitRender(b.given(Wait.files).orEmpty(), timeoutMs(b.given(Wait.timeout)))
+        val r = renderWait.awaitRender(b.given(Wait.files).orEmpty(), timeoutMs(b.given(Wait.timeout)))
         return r.reply(mapOf("tab" to activeFile()), b.given(Wait.detail) == true)
     }
 

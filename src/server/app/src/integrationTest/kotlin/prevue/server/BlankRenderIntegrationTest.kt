@@ -109,7 +109,7 @@ class BlankRenderIntegrationTest {
     @Test @Order(3) fun `같은 파일의 다음 저장은 한 번만 컴파일한다`() {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("Color.Blue", "Color.Green"))
-        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(stub.path), 60_000) }
         assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         assertEquals(before, compiler.recompiled)
     }
@@ -117,7 +117,7 @@ class BlankRenderIntegrationTest {
     @Test @Order(4) fun `핫 컴파일한 함수의 시그니처를 또 바꿔도 제 그림이다`() {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("fun BlankStub(modifier: Modifier = Modifier)", "fun BlankStub(modifier: Modifier = Modifier, tall: Boolean = true)"))
-        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(stub.path), 60_000) }
         assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         runBlocking { engine.awaitWrites() }
         val last = ws.now.lastResult!!
@@ -129,7 +129,7 @@ class BlankRenderIntegrationTest {
 
     @Test @Order(5) fun `렌더 중 NoSuchMethodError는 공유 로더에서도 새 로더에서도 EXCEPTION이다`() {
         stub.writeText(THROWING)
-        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(stub.path), 60_000) }
         runBlocking { engine.awaitWrites() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         val shared = runBlocking { engine.show(spec, ownLoader = false).written() }

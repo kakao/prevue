@@ -39,7 +39,7 @@ class FailedSourcesTest {
     }
 
     private fun TestGraph.await(vararg files: File, timeoutMs: Long = 2_000): WaitResult =
-        runBlocking { status.awaitRender(files.map(File::getPath), timeoutMs) }
+        runBlocking { renderWait.awaitRender(files.map(File::getPath), timeoutMs) }
 
     private fun TestGraph.failed(): TestGraph = also {
         fx.compiler.broken = setOf(fx.file)
@@ -53,7 +53,7 @@ class FailedSourcesTest {
         fx.compiler.broken = emptySet()
         touch(fx.file)
         runBlocking {
-            val waiting = async(start = CoroutineStart.UNDISPATCHED) { uc.status.awaitRender(listOf(fx.file.path), 5_000) }
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) { uc.renderWait.awaitRender(listOf(fx.file.path), 5_000) }
             assertFalse(waiting.isCompleted, "컴파일 전에 답했다")
             uc.watch(fx.file)
             assertTrue(waiting.await() is WaitResult.BoardDone)

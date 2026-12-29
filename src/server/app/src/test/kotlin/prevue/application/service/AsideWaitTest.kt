@@ -31,7 +31,7 @@ class AsideWaitTest {
     private fun TestGraph.save() = runBlocking { hotReload.applySave(listOf(fx.file.path), "test") }
 
     private fun TestGraph.waiting(timeoutMs: Long) =
-        fx.scope.future(start = CoroutineStart.UNDISPATCHED) { status.awaitRender(listOf(fx.file.path), timeoutMs) }
+        fx.scope.future(start = CoroutineStart.UNDISPATCHED) { renderWait.awaitRender(listOf(fx.file.path), timeoutMs) }
 
     private fun TestGraph.waited(timeoutMs: Long) = waiting(timeoutMs).get(10, TimeUnit.SECONDS) as WaitResult.BoardDone
 

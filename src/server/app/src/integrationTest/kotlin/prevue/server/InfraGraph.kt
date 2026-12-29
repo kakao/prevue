@@ -13,6 +13,7 @@ import prevue.infrastructure.bindings.InfraConfig
 import prevue.infrastructure.bindings.TargetCheckout
 import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
+import prevue.application.service.RenderWait
 import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.common.PrevueDispatchers
@@ -25,6 +26,7 @@ internal interface InfraGraph {
     val startServer: StartServer
     val entryPoints: EntryPoints
     val status: WorkspaceStatus
+    val renderWait: RenderWait
     val tabs: Tabs
     val hotReload: HotReload
     val resourcePatches: ResourcePatches
