@@ -24,6 +24,11 @@ import prevue.domain.model.Miss
 import prevue.domain.model.ScrollResult
 import prevue.domain.model.TouchResult
 import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.RenderFact.NO
+import prevue.domain.model.RenderFact.UNKNOWN
+import prevue.domain.model.RenderFact.YES
+import prevue.domain.model.RenderState
+import prevue.domain.policy.ActionPolicy
 import prevue.domain.policy.Scrolling
 import prevue.server.fake.TestGraph
 
@@ -144,7 +149,12 @@ class AgentActionsTest {
         scrollable(listOf(node("Button", 10, 300)))
         runBlocking {
             uc.workspace.events.filterIsInstance<WorkspaceEvent.Touched>().test {
-                assertEquals(TouchResult.Sent("tap", 5, 6, "viewer"), uc.live.touch("tap", 5, 6, "viewer", settle = false))
+                val sent = uc.live.touch("tap", 5, 6, "viewer", settle = false)
+                assertEquals(TouchResult.Sent("tap", 5, 6, "viewer"), sent)
+                val assessment = ActionPolicy.assess(sent)
+                assertEquals(true, assessment.inputSent)
+                assertTrue(assessment.ok)
+                assertEquals(RenderState(UNKNOWN, UNKNOWN), assessment.render.overall)
                 assertEquals(TouchResult.Sent("tap", 100, 350, "viewer"), uc.live.touchAt("Card.kt:10", "tap", "viewer", settle = false))
                 assertEquals(WorkspaceEvent.Touched("tap", "viewer"), awaitItem())
                 assertEquals(WorkspaceEvent.Touched("tap", "viewer"), awaitItem())
@@ -170,7 +180,39 @@ class AgentActionsTest {
         val r = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
         assertEquals("흔들리는 렌더", ((r as TouchResult.Settled).result.shot.out.message?.text))
         assertEquals(null, r.aim)
+        val assessment = ActionPolicy.assess(r)
+        assertEquals(false, assessment.inputSent)
+        assertEquals(false, assessment.actionSucceeded)
+        assertEquals(RenderState(NO, UNKNOWN), assessment.render.overall)
         assertTrue(fx.renderer.touches.isEmpty())
+    }
+
+    @Test fun `누른 뒤 그림이 실패해도 터치 전달은 성공이다`() {
+        val uc = opened()
+        fx.renderer.onTouch = { _, _, _ -> fx.renderer.lookFails = "그리기 실패" }
+        val result = runBlocking { uc.live.touch("tap", 5, 6, "test", settle = true) }
+        val assessment = ActionPolicy.assess(result)
+        assertEquals(listOf(Triple("tap", 5, 6)), fx.renderer.touches)
+        assertEquals(true, assessment.inputSent)
+        assertEquals(true, assessment.actionSucceeded)
+        assertEquals(RenderState(NO, UNKNOWN), assessment.render.overall)
+        assertEquals(false, assessment.ok)
+    }
+
+    @Test fun `필드가 없을 때와 입력한 뒤 그림이 실패했을 때를 구분한다`() {
+        val uc = opened()
+        fx.renderer.typeError = "no field"
+        val missing = ActionPolicy.assess(runBlocking { uc.live.type("text", "test") })
+        assertEquals(false, missing.inputSent)
+        assertEquals(false, missing.actionSucceeded)
+        assertEquals(RenderState(UNKNOWN, UNKNOWN), missing.render.overall)
+        fx.renderer.typeError = null
+        fx.renderer.lookFails = "그리기 실패"
+        val typed = ActionPolicy.assess(runBlocking { uc.live.type("text", "test") })
+        assertEquals(true, typed.inputSent)
+        assertEquals(true, typed.actionSucceeded)
+        assertEquals(RenderState(NO, UNKNOWN), typed.render.overall)
+        assertEquals(false, typed.ok)
     }
 
     private fun wheeled(): Pair<Float, Float> = fx.renderer.scrolls.fold(0f to 0f) { (x, y), (_, _, dx, dy) -> (x + dx) to (y + dy) }
@@ -201,9 +243,17 @@ class AgentActionsTest {
         val here = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test", until = "Card.kt:5") } as ScrollResult.Settled
         assertTrue(fx.renderer.scrolls.isEmpty() && !here.moved, "$here")
         assertEquals("Card.kt:5", here.found?.at)
+        val visible = ActionPolicy.assess(here)
+        assertEquals(false, visible.inputSent)
+        assertTrue(visible.ok)
         val none = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test", until = "Card.kt:99") } as ScrollResult.Settled
         assertEquals(0f to 1600f, wheeled())
         assertTrue(none.sought && none.found == null, "$none")
+        val missed = ActionPolicy.assess(none)
+        assertEquals(true, missed.inputSent)
+        assertEquals(false, missed.actionSucceeded)
+        assertEquals(RenderState(YES, YES), missed.render.overall)
+        assertEquals(false, missed.ok)
     }
 
     @Test fun `화면 수 없이 빈 --until 은 한 화면만, 대상이 있으면 10화면까지 굴린다`() {
@@ -270,6 +320,9 @@ class AgentActionsTest {
         assertEquals(-400f to 0f, wheeled())
         assertEquals("horizontal", up.container!!.axis)
         assertTrue(!up.moved, "$up")
+        val assessment = ActionPolicy.assess(up)
+        assertEquals(true, assessment.inputSent)
+        assertTrue(assessment.ok)
     }
 
     @Test fun `굴린 뒤 화면을 못 그렸으면 나타남 · 사라짐을 싣지 않는다`() {
@@ -279,6 +332,10 @@ class AgentActionsTest {
         val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
         assertEquals("흔들리는 렌더", r.result.shot.out.message?.text)
         assertTrue(r.appeared.isEmpty() && r.disappeared.isEmpty(), "$r")
+        val assessment = ActionPolicy.assess(r)
+        assertEquals(true, assessment.actionSucceeded)
+        assertEquals(RenderState(NO, UNKNOWN), assessment.render.overall)
+        assertEquals(false, assessment.ok)
     }
 
     @Test fun `한 번에 10화면까지만 굴린다`() {
