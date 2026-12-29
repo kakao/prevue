@@ -38,12 +38,13 @@ internal object BrowserStates {
         val focusId = focusIdOf(now)
         val focusScreen = focusId?.let { focusScreen(it, now, side) }
         val empty = screen == BrowserState.Screen.EMPTY || screen == BrowserState.Screen.VACANT
-        val fill = fillOf(screen, board)
+        val boardScreen = board?.let { BoardScreen(it.file.id.location, it.gen, it.focus, groups(it.cards, it.focus)) }
+        val fill = fillOf(screen, boardScreen)
         return BrowserState(
             version = version,
             header = header(now, side, board?.file?.name ?: activeTab?.file?.name, focusId),
             screen = screen,
-            board = board?.let { b -> BoardScreen(b.file.id.location, b.gen, b.focus, groups(b.cards, b.focus)) },
+            board = boardScreen,
             focus = focusScreen,
             stale = if (screen == BrowserState.Screen.EMPTY) emptyList() else staleRows(now.stale.filterValues { !it.pending }),
             busy = now.work != null || fill.filling || now.stale.values.any { it.pending },
@@ -60,15 +61,16 @@ internal object BrowserStates {
         )
     }
 
-    private class Fill(val drawn: Int, val total: Int, val filling: Boolean) {
-        val note: Phrase? get() = if (filling) phrase("status.fill", "drawn" to drawn, "total" to total) else null
-        val nothingYet: Boolean get() = filling && drawn == 0
+    private class Fill(val completed: Int, val total: Int) {
+        val filling: Boolean get() = completed < total
+        val note: Phrase? get() = if (filling) phrase("status.fill", "drawn" to completed, "total" to total) else null
+        val nothingYet: Boolean get() = filling && completed == 0
     }
 
-    private fun fillOf(screen: BrowserState.Screen, board: BoardView?): Fill {
-        val drawn = board?.cards?.count { it.rendered && !it.stale } ?: 0
-        val total = board?.cards?.size ?: 0
-        return Fill(drawn, total, screen == BrowserState.Screen.BOARD && board != null && drawn < total)
+    private fun fillOf(screen: BrowserState.Screen, board: BoardScreen?): Fill {
+        if (screen != BrowserState.Screen.BOARD || board == null) return Fill(0, 0)
+        val completed = board.groups.sumOf { it.cards.count(CardState::hasCurrentResult) }
+        return Fill(completed, board.groups.sumOf { it.cards.size })
     }
 
     private fun timingLine(now: Status, empty: Boolean, fill: Fill): List<TimingPart> {
@@ -199,7 +201,7 @@ internal object BrowserStates {
             var end = start
             while (end < cards.size && cards[end].name == cards[start].name) end++
             val run = cards.subList(start, end).map { card(it, focus) }
-            out += CardGroup(cards[start].name, run, run.count { it.ok == false })
+            out += CardGroup(cards[start].name, run, run.count { it.renderSucceeded == false })
             start = end
         }
         return out
@@ -213,7 +215,8 @@ internal object BrowserStates {
             named == null -> c.paramLabel ?: "#$nth"
             else -> "$named · ${c.paramLabel ?: "#$nth"}"
         }
-        val drawn = c.ok == true && c.image != null
+        val hasResult = c.rendered
+        val hasImage = c.ok == true && c.image != null
         val w = c.width?.takeIf { it > 0 }
         val h = c.height?.takeIf { it > 0 }
         val dp = CardSpecs.dpSize(c.params, w, h)
@@ -221,9 +224,9 @@ internal object BrowserStates {
             index = c.index, previewId = c.previewId, label = label, title = "${c.fqn}\n${c.previewId}",
             args = c.params.filterKeys { it != "name" }.entries.joinToString(" · ") { "${it.key}=${it.value}" },
             specs = CardSpecs.of(c.params, w, h),
-            ok = c.ok, rendered = c.rendered, stale = c.stale && c.rendered, isFocus = c.index == focus,
+            renderSucceeded = c.ok, hasResult = hasResult, stale = hasResult && c.stale, isFocus = c.index == focus,
             imageUrl = artifactUrl(c.image, c.artifactRevision), treeUrl = artifactUrl(c.tree, c.artifactRevision),
-            failure = if (c.rendered && !drawn) failureText(c.failure?.name, c.message, 400) else null,
+            failure = if (hasResult && !hasImage) failureText(c.failure?.name, c.message, 400) else null,
             widthDp = dp.width, heightDp = dp.height, dpGuess = dp.guess,
         )
     }

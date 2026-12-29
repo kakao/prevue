@@ -49,8 +49,8 @@ internal data class CardState(
     val title: String,
     val args: String,
     val specs: List<CardSpec>,
-    val ok: Boolean?,
-    val rendered: Boolean,
+    val renderSucceeded: Boolean?,
+    val hasResult: Boolean,
     val stale: Boolean,
     val isFocus: Boolean,
     val imageUrl: String?,
@@ -59,7 +59,9 @@ internal data class CardState(
     val widthDp: Double?,
     val heightDp: Double?,
     val dpGuess: Boolean,
-)
+) {
+    val hasCurrentResult: Boolean get() = hasResult && !stale
+}
 
 internal data class FocusScreen(
     val previewId: String,
