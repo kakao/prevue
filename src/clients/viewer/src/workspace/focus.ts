@@ -1,5 +1,5 @@
 import { stopStream } from '../runtime/pictures';
-import { get, post, reportStreamWidth, viewerStream } from '../runtime/api';
+import { get, post } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../runtime/board';
@@ -73,7 +73,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     viewportTimer = window.setTimeout(() => {
       if (resizeUI.moving()) { reportViewport(); return; }
       const w = Math.round(shot.offsetWidth * devicePixelRatio * zoom.z);
-      if (w && w !== sentW) { sentW = w; reportStreamWidth(w).catch(() => {}); }
+      if (w && w !== sentW) { sentW = w; resizeUI.reportWidth(w); }
     }, 120);
   }
 
@@ -112,7 +112,15 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (!f) closeZoomMenu();
     stage.classList.toggle('live', interactive);
     ppd = f ? f.pxPerDp || null : null;
-    if (!f || f.previewId !== zoomFor) { resizeUI.disable(); zoomFor = f ? f.previewId : null; fullW = fullH = 0; delete shot.dataset.fullW; delete shot.dataset.fullH; shot.style.width = ''; setZoom(1, 0, 0, false); }
+    if (!f || f.previewId !== zoomFor) {
+      resizeUI.disable();
+      zoomFor = f?.previewId ?? null;
+      fullW = fullH = sentW = 0;
+      clearTimeout(viewportTimer);
+      delete shot.dataset.fullW; delete shot.dataset.fullH;
+      shot.style.width = '';
+      setZoom(1, 0, 0, false);
+    }
     if (!f) {
       if (flight?.entering) stopFlight();
       resizeUI.disable();
@@ -127,8 +135,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (f.treeUrl !== treeUrl) loadFocusTree(f.treeUrl);
     if (resizeUI.update(f, st.error)) return;
     setZoom(zoom.z, zoom.x, zoom.y, false);
-    const want = interactive ? (f.streamUrl ? viewerStream(f.streamUrl) : findCard(st.board, st.board?.focus)?.imageUrl || '') : f.imageUrl;
-    if (shot.dataset.url !== want) { if (want.startsWith('/stream')) sentW = 0; swapImage(shot, want); }
+    if (shot.dataset.url !== f.imageUrl) swapImage(shot, f.imageUrl);
   }
 
   let flight: Flight | null = null;
@@ -438,7 +445,6 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   function resetSession() {
     stopFlight();
     render(null);
-    clearTimeout(viewportTimer);
   }
 
   signal.addEventListener('abort', resizeUI.dispose, { once: true });

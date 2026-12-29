@@ -3,7 +3,7 @@ import tabs from '../../../../server/app/src/test/contract/viewer.state.tabs.jso
 import { startViewer } from '../session';
 import { session, store } from '../runtime/store';
 import { transition } from '../runtime/motion';
-import { connect } from '../runtime/api';
+import { connect, createViewerStream } from '../runtime/api';
 import { startStream, stopStream } from '../runtime/pictures';
 import type { Workspace } from '../workspace/focus';
 
@@ -158,4 +158,21 @@ it('cancels the image stream retry when the workspace releases the image', async
   stopStream(shot);
   expect(vi.getTimerCount()).toBe(0);
   expect(feed.request.mock.calls[0][2].aborted).toBe(true);
+});
+
+it('retires viewport and resize requests together and gives the next stream a new identity', () => {
+  const first = createViewerStream();
+  const id = new URLSearchParams(first.url('/stream').split('?')[1]).get('v');
+  first.reportWidth(400);
+  first.resize({ size: '320x640' });
+  expect(feed.request.mock.calls).toEqual([
+    ['/stream/viewport', { width: 400, viewer: id }, first.signal],
+    ['/viewer/resize', { size: '320x640' }, first.signal],
+  ]);
+  first.close();
+  expect(first.signal.aborted).toBe(true);
+  const next = createViewerStream();
+  expect(next.url('/stream')).not.toBe(first.url('/stream'));
+  expect(next.signal.aborted).toBe(false);
+  next.close();
 });

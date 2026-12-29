@@ -3,25 +3,32 @@ type ResizeBody = { size: string };
 type ResizeResult = 'sent' | 'superseded' | 'failed';
 type PendingResize = { body: ResizeBody; settle(result: ResizeResult): void };
 
-export function createResizeQueue(send: (body: ResizeBody) => Promise<void>) {
-  let sending = false;
+export function createResizeQueue(send: (body: ResizeBody) => Promise<void>, signal: AbortSignal) {
+  let sending: PendingResize | null = null;
   let queued: PendingResize | null = null;
 
-  async function sendSize({ body, settle }: PendingResize) {
-    sending = true;
+  signal.addEventListener('abort', () => {
+    sending?.settle('superseded');
+    queued?.settle('superseded');
+    queued = sending = null;
+  }, { once: true });
+
+  async function sendSize(item: PendingResize) {
+    sending = item;
     try {
-      await send(body);
-      settle('sent');
+      await send(item.body);
+      item.settle('sent');
     } catch {
-      settle('failed');
+      item.settle('failed');
     }
     const next = queued;
     queued = null;
-    sending = false;
+    sending = null;
     if (next) void sendSize(next);
   }
 
   return (body: ResizeBody) => new Promise<ResizeResult>(settle => {
+    if (signal.aborted) return settle('superseded');
     if (sending) {
       queued?.settle('superseded');
       queued = { body, settle };

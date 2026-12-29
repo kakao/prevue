@@ -10,9 +10,18 @@ export function post(path: string, body?: unknown): Promise<Response> {
 
 export const get = (url: string) => request(url);
 
-const viewerId = Math.random().toString(36).slice(2, 10);
-export const viewerStream = (url: string) => `${url}${url.includes("?") ? "&" : "?"}v=${viewerId}`;
-export const reportStreamWidth = (width: number) => post("/stream/viewport", { width, viewer: viewerId });
+export function createViewerStream() {
+  const viewer = Math.random().toString(36).slice(2, 10);
+  const controller = new AbortController();
+  const { signal } = controller;
+  return {
+    signal,
+    url: (path: string) => `${path}${path.includes("?") ? "&" : "?"}v=${viewer}`,
+    reportWidth: (width: number) => request("/stream/viewport", { width, viewer }, signal),
+    resize: (body: { size: string }) => request("/viewer/resize", body, signal),
+    close: () => controller.abort(),
+  };
+}
 
 export const fetchProjectFiles = (signal: AbortSignal): Promise<{ files?: Record<string, string[]> }> =>
   request("/project-files.json", undefined, signal).then(r => r.json());
