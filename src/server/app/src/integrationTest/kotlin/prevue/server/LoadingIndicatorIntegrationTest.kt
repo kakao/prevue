@@ -28,11 +28,11 @@ internal class LoadingIndicatorIntegrationTest {
                     source.observedSource().id,
                     0,
                 )
-                val aside = engine.showAside(preview, tree = false)
+                val aside = engine.showAside(preview, tree = false).out
                 assertTrue(aside.ok, aside.message?.text)
                 val handle = engine.open(preview, interactive = true, ownLoader = false)
                 try {
-                    assertTrue(handle.opened.ok, handle.opened.message?.text)
+                    assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
                     repeat(3) { handle.tick(forceImage = true, stepMs = 16) }
                 } finally {
                     handle.close()

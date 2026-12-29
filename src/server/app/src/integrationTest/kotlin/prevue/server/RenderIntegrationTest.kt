@@ -125,7 +125,7 @@ class RenderIntegrationTest {
     @Test @Order(32) fun `외부 빌드의 클래스 누락은 정상 산출물을 보존하고 새 렌더로 복구된다`() = runBlocking {
         awaitDirectEngine()
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
-        val initial = engine.written(engine.show(preview))
+        val initial = engine.show(preview).written()
         assertTrue(initial.ok, initial.message?.text)
         val image = initial.image!!.asFile()
         val tree = initial.tree!!.asFile()
@@ -133,19 +133,19 @@ class RenderIntegrationTest {
         val beforeTree = tree.readBytes()
         engine.buildChanged()
         val missing = engine.show(preview.copy(fqn = "missing.DuringBuildKt.Preview"))
-        engine.written(missing)
-        assertEquals(FailureKind.NOT_FOUND, missing.failure)
+        missing.written()
+        assertEquals(FailureKind.NOT_FOUND, missing.out.failure)
         assertTrue(beforeImage.contentEquals(image.readBytes()))
         assertTrue(beforeTree.contentEquals(tree.readBytes()))
         engine.buildChanged()
-        val recovered = engine.written(engine.show(preview))
+        val recovered = engine.show(preview).written()
         assertTrue(recovered.ok, recovered.message?.text)
         assertTrue(beforeImage.contentEquals(recovered.image!!.asFile().readBytes()))
         engine.codeChanged()
-        val realFailure = engine.written(engine.show(preview.copy(fqn = "missing.PermanentKt.Preview")))
+        val realFailure = engine.show(preview.copy(fqn = "missing.PermanentKt.Preview")).written()
         assertEquals(FailureKind.NOT_FOUND, realFailure.failure)
         assertFalse(image.exists())
-        assertTrue(engine.written(engine.show(preview)).ok)
+        assertTrue(engine.show(preview).written().ok)
     }
 
     @Test @Order(33) fun `showSystemUi 프리뷰는 같은 크기에 상태바 · 내비바를 실제로 그리고 야간 uiMode 면 바를 어두운 테마로 그린다`() = runBlocking {
@@ -161,9 +161,9 @@ class RenderIntegrationTest {
         }
         awaitDirectEngine()
         assertTrue((nightCard.params["uiMode"]?.toIntOrNull() ?: 0) and 0x30 == 0x20 && nightCard.params["showSystemUi"] == "true", "야간 카드 spec ${nightCard.params}")
-        val bars = engine.written(engine.show(phone))
-        val bare = engine.written(engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")))
-        val night = engine.written(engine.show(nightCard))
+        val bars = engine.show(phone).written()
+        val bare = engine.show(SystemUi.OFF.applyTo(phone).copy(previewId = "PearlPhonePreview@bare")).written()
+        val night = engine.show(nightCard).written()
         assertTrue(bars.ok && bare.ok && night.ok, listOf(bars, bare, night).mapNotNull { it.message?.text }.joinToString())
         val (withBars, without) = ImageIO.read(bars.image!!.asFile()) to ImageIO.read(bare.image!!.asFile())
         assertEquals(without.width to without.height, withBars.width to withBars.height)
@@ -188,7 +188,7 @@ class RenderIntegrationTest {
         for (device in listOf(ScreenSize.Device(DeviceModel.GALAXY_S26), ScreenSize.Device(DeviceModel.IPHONE_17))) {
             val spec = device.applyTo(phone).copy(previewId = "PearlPhonePreview@${device.key}")
             val insets = (spec.systemBars as SystemBars.Shown).insets!!
-            val out = engine.written(engine.show(spec))
+            val out = engine.show(spec).written()
             assertTrue(out.ok, out.message?.text)
             val k = device.dpi / 160.0
             val row = PearlFixture.lineOf(screenFile, HEADER_ROW)
@@ -228,7 +228,7 @@ class RenderIntegrationTest {
         val side = DeviceInsetInputs.of(d).values.displayCutout
         assertTrue(side.left + side.right > 0, "${d.key} 에 옆 인셋이 없다 — 이 회귀를 잴 수 없다")
         assertTrue(opened.warnings.isEmpty(), "${d.key} 켠 첫 그림 경고: ${opened.warnings}")
-        val first = runBlocking { engine.written(opened) }
+        val first = opened
         val firstImage = ImageIO.read(first.image!!.asFile())
         val firstCards = PearlFixture.cards(first.tree!!.asFile()).map { it.sameBox }
         @Suppress("UNCHECKED_CAST")
@@ -236,7 +236,7 @@ class RenderIntegrationTest {
         assertEquals(1, roots.size, "${d.key} 켠 첫 그림 트리의 컴포지션 루트가 ${roots.size}개 — 버린 컴포지션이 남았다")
         val settled = runBlocking { uc.live.renderAt(SETTLE_MS, "test") }
         assertTrue(settled.ok, settled.shot.out.message?.text)
-        val out = runBlocking { engine.written(settled.shot.out) }
+        val out = settled.shot.out
         val image = ImageIO.read(out.image!!.asFile())
         assertTrue(samePixels(image, firstImage), "${d.key} 켠 첫 그림이 정착한 그림과 다르다 — 인셋 전 배치에서 칸이 움직이는 중이다")
         assertEquals(PearlFixture.cards(out.tree!!.asFile()).map { it.sameBox }, firstCards, "${d.key} 켠 첫 그림 트리의 카드 자리가 정착한 그림과 다르다")
@@ -275,14 +275,14 @@ class RenderIntegrationTest {
         val preview = ws.now.board!!.focusCard.spec
         val surfaces = RendererSurfaces(engine.renderer).opened()
         fun shared() = surfaces.sharedLoader.value.get(surfaces.manager.value) as ClassLoader
-        assertTrue(engine.show(preview).ok)
+        assertTrue(engine.show(preview).out.ok)
         val before = shared()
         val name = preview.fqn.substringBeforeLast('.')
         val project = Class.forName(name, false, before)
         val library = Class.forName("androidx.compose.runtime.Composer", false, before)
         val hits = engine.cacheHits
         engine.codeChanged()
-        assertTrue(engine.show(preview).ok)
+        assertTrue(engine.show(preview).out.ok)
         val after = shared()
         assertTrue(before !== after)
         assertTrue(project !== Class.forName(name, false, after))
@@ -304,9 +304,9 @@ class RenderIntegrationTest {
             uc.live.touch("release", x, y - 8 * 150, "test", settle = false)
             uc.awaitSettled()
         }
-        assertTrue(now.out.ok, "정착한 그림이 없다")
+        assertTrue(now.pending.out.ok, "정착한 그림이 없다")
         runBlocking { engine.awaitWrites() }
-        assertFalse(before.contentEquals(now.out.image!!.asFile().readBytes()), "끈 뒤에도 그림이 같다")
+        assertFalse(before.contentEquals(runBlocking { now.pending.written() }.image!!.asFile().readBytes()), "끈 뒤에도 그림이 같다")
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
@@ -344,7 +344,7 @@ class RenderIntegrationTest {
         }
         runBlocking { engine.awaitWrites() }
         assertTrue(engine.stilledStretches > stilled, "애니메이터를 끄지 못했다 — 렌더러의 ValueAnimator 배율 표면이 바뀌었다")
-        assertTrue(before.contentEquals(held.out.image!!.asFile().readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
+        assertTrue(before.contentEquals(runBlocking { held.pending.written() }.image!!.asFile().readBytes()), "목록 끝을 끄는 동안 그림이 늘어났다")
         runBlocking {
             uc.live.touch("release", x, y + 8 * 40, "test", settle = false)
             uc.awaitSettled()
@@ -362,7 +362,7 @@ class RenderIntegrationTest {
         assertTrue(ok, "휠을 넣지 못했다")
         val now = runBlocking { uc.awaitSettled() }
         runBlocking { engine.awaitWrites() }
-        assertFalse(before.contentEquals(now.out.image!!.asFile().readBytes()), "휠 뒤에도 그림이 같다")
+        assertFalse(before.contentEquals(runBlocking { now.pending.written() }.image!!.asFile().readBytes()), "휠 뒤에도 그림이 같다")
         assertEquals(ripples, engine.calmedRipples, "휠이 누름을 만들었다")
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
@@ -376,7 +376,7 @@ class RenderIntegrationTest {
         entries.forEach { assertEquals(ResourceLookup.Value(it.value), overlay.lookup(it.key), "${it.key}") }
         val card = ws.now.board!!.cards.first { it.spec.functionName == "PearlListPreview" }.spec
         fun draw(): ByteArray {
-            val o = runBlocking { engine.show(card).also { engine.awaitWrites() } }
+            val o = runBlocking { engine.show(card).written() }
             assertTrue(o.ok, o.message?.text)
             return o.image!!.asFile().readBytes()
         }
@@ -415,7 +415,7 @@ class RenderIntegrationTest {
         assertTrue(compiled.ok, compiled.messages)
         engine.codeChanged()
         val images = listOf("FreshFromResource", "FreshLiteral").map { name ->
-            val drawn = engine.written(engine.show(PreviewSpec("com.example.pearl.feature.pearl.FreshStringKt.$name", name, emptyMap(), null, 0)))
+            val drawn = engine.show(PreviewSpec("com.example.pearl.feature.pearl.FreshStringKt.$name", name, emptyMap(), null, 0)).written()
             assertTrue(drawn.ok, drawn.message?.text)
             drawn.image!!.asFile().readBytes()
         }
@@ -469,7 +469,7 @@ class RenderIntegrationTest {
             engine.open(button, interactive = true, ownLoader = false)
         }
         try {
-            assertTrue(session.opened.ok)
+            assertTrue(session.opened.out.ok)
             repeat(20) { session.tick() }
             assertEquals(null, engine.touchModeError)
             assertEquals(null, engine.focusedView())
@@ -487,9 +487,9 @@ class RenderIntegrationTest {
                 uc.live.touch("release", x, y - 6 * 120, "test", settle = false)
                 uc.awaitSettled()
             }
-            assertTrue(now.out.ok, "정착한 그림이 없다")
+            assertTrue(now.pending.out.ok, "정착한 그림이 없다")
             runBlocking { engine.awaitWrites() }
-            val cards = PearlFixture.cards(now.out.tree!!.asFile())
+            val cards = PearlFixture.cards(runBlocking { now.pending.written() }.tree!!.asFile())
             assertTrue(cards.size >= 4, "트리의 목록 카드가 ${cards.size}개")
             assertTrue(cards.none { it.left == 0 }, "왼쪽이 0인 카드 — ${cards.filter { it.left == 0 }.map { it.sameBox }}")
             val overlaps = cards.flatMapIndexed { i, a -> cards.drop(i + 1).filter { b -> a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }.map { a.sameBox to it.sameBox } }
@@ -1007,7 +1007,7 @@ class RenderIntegrationTest {
     }
 
     private fun aside(p: prevue.application.domain.model.PreviewSpec): prevue.application.domain.model.RenderOutput {
-        val out = runBlocking { engine.showAside(p.copy(previewId = p.previewId + "@aside")) }
+        val out = runBlocking { engine.showAside(p.copy(previewId = p.previewId + "@aside")).out }
         assertTrue(out.ok, out.message?.text)
         return out
     }
@@ -1017,7 +1017,7 @@ class RenderIntegrationTest {
         val other = forDirectEngine("com.example.pearl.feature.pearl.AnimationPreviewsKt.TransitionBarPreview")
         val s = runBlocking { engine.open(bar, interactive = true, ownLoader = false) }
         try {
-            assertTrue(s.opened.ok, s.opened.message?.text)
+            assertTrue(s.opened.out.ok, s.opened.out.message?.text)
             val before = redShare(s.tick(forceImage = true).image!!)
             aside(other)
             val after = redShare(s.tick(forceImage = true).image!!)
@@ -1035,15 +1035,15 @@ class RenderIntegrationTest {
         val other = forDirectEngine("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlEmptyPreview")
         val s = runBlocking { engine.open(list, interactive = true, ownLoader = false) }
         try {
-            assertTrue(s.opened.ok, s.opened.message?.text)
+            assertTrue(s.opened.out.ok, s.opened.out.message?.text)
             runBlocking { engine.awaitWrites() }
-            val c = PearlFixture.visibleCards(s.opened.tree!!.asFile()).maxBy { it.bottom }
+            val c = PearlFixture.visibleCards(runBlocking { s.opened.written() }.tree!!.asFile()).maxBy { it.bottom }
             val (x, y) = (c.left + c.right) / 2 to (c.top + c.bottom) / 2
             val first = s.tick(forceImage = true).image!!
             repeat(3) { aside(other) }
             // 외부: Compose 속도 추적은 터치 사이가 40ms를 넘으면 멈춤으로 보고 관성을 버린다 — 걸음 시계로 부하와 떼어 놓는다
             runBlocking {
-                suspend fun step(ms: Long) = s.renderAt(ms, 16).also { assertTrue(it.ok, it.message?.text) }
+                suspend fun step(ms: Long) = s.renderAt(ms, 16).out.also { assertTrue(it.ok, it.message?.text) }
                 step(16)
                 s.touch("press", x, y)
                 for (i in 1..8) { step(16); s.touch("drag", x, y - i * 150) }
@@ -1089,7 +1089,7 @@ class RenderIntegrationTest {
                 uc.awaitSettled()
             }
             runBlocking { engine.awaitWrites() }
-            assertFalse(samePixels(before, javax.imageio.ImageIO.read(now.out.image!!.asFile())), "자세별 그림을 그린 뒤 끌어도 그림이 같다")
+            assertFalse(samePixels(before, javax.imageio.ImageIO.read(runBlocking { now.pending.written() }.image!!.asFile())), "자세별 그림을 그린 뒤 끌어도 그림이 같다")
         } finally {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }
@@ -1163,13 +1163,13 @@ class RenderIntegrationTest {
     @Test @Order(39) fun `세대를 교체해도 살아 있는 공유 세션은 해제할 때까지 로더를 쥔다`() = runBlocking {
         awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
-        assertTrue(engine.show(preview).ok)
+        assertTrue(engine.show(preview).out.ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
         fun shared() = surfaces.sharedLoader.value.get(surfaces.manager.value) as com.android.tools.rendering.classloading.ModuleClassLoader
         val previous = shared()
         engine.codeChanged()
         assertFalse(previous.isDisposed, "살아 있는 세션의 로더가 먼저 폐기됐다")
-        assertTrue(engine.showAside(preview, tree = true).ok)
+        assertTrue(engine.showAside(preview, tree = true).out.ok)
         val replacement = shared()
         assertTrue(previous !== replacement, "세대가 바뀌었는데 같은 로더를 받았다")
         assertTrue(previous.parent !== replacement.parent, "옆 그림이 옛 라이브의 라이브러리를 공유한다")
@@ -1177,21 +1177,21 @@ class RenderIntegrationTest {
         engine.disposeLive()
         assertTrue(previous.isDisposed, "마지막 세션을 해제해도 옛 공유 로더가 남았다")
         assertFalse(replacement.isDisposed, "현재 세대 로더까지 폐기됐다")
-        val liveAgain = engine.show(preview)
+        val liveAgain = engine.show(preview).out
         assertTrue(liveAgain.ok && liveAgain.freshLoader, "옆 그림에서 라이브로 돌아오면 새 로더다")
-        assertFalse(engine.show(preview).freshLoader, "같은 라이브 로더를 다시 썼다")
+        assertFalse(engine.show(preview).out.freshLoader, "같은 라이브 로더를 다시 썼다")
         val latest = shared()
         engine.disposeLive()
         engine.buildChanged()
         assertTrue(latest.isDisposed, "외부 빌드 뒤 사용하지 않는 옛 로더가 남았다")
-        assertTrue(engine.show(preview).ok)
+        assertTrue(engine.show(preview).out.ok)
         assertTrue(shared().parent !== latest.parent)
     }
 
     @Test @Order(40) fun `렌더에 쓴 프로젝트 클래스 경로는 라이브러리 바이트 캐시 의존에서 빠진다`() = runBlocking {
         awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
-        assertTrue(engine.show(preview).ok)
+        assertTrue(engine.show(preview).out.ok)
         val surfaces = RendererSurfaces(engine.renderer).opened()
         val shared = surfaces.sharedLoader.value.get(surfaces.manager.value)
         val identities = RendererSurfaces.field(com.android.tools.render.LibraryClassBinaryCache::class.java, "currentLibraryIdentities").get(null) as Map<*, *>
@@ -1205,13 +1205,13 @@ class RenderIntegrationTest {
         awaitDirectEngine()
         val preview = ws.now.board!!.focusCard.spec
         val owner = preview.fqn.substringBeforeLast('.')
-        val initial = engine.show(preview)
+        val initial = engine.show(preview).out
         assertTrue(initial.ok, initial.message?.text)
         engine.preloadNext = false
         try { engine.patchLiterals(owner, mapOf("Int\$seed" to 1)) } finally { engine.preloadNext = true }
         engine.codeChanged()
         try {
-            assertFalse(engine.showAside(preview).ok, "enabled 필드가 없는 클래스에 리터럴을 넣었는데 태스크가 만들어졌다")
+            assertFalse(engine.showAside(preview).out.ok, "enabled 필드가 없는 클래스에 리터럴을 넣었는데 태스크가 만들어졌다")
             val surfaces = RendererSurfaces(engine.renderer).opened()
             val failedOn = surfaces.sharedLoader.value.get(surfaces.manager.value) as com.android.tools.rendering.classloading.ModuleClassLoader
             engine.dropLiterals(listOf(owner))
@@ -1221,7 +1221,7 @@ class RenderIntegrationTest {
             engine.dropLiterals(listOf(owner))
             engine.disposeLive()
         }
-        assertTrue(engine.show(preview).ok)
+        assertTrue(engine.show(preview).out.ok)
     }
 
     private fun samePixels(a: java.awt.image.BufferedImage, b: java.awt.image.BufferedImage): Boolean =
@@ -1234,7 +1234,7 @@ class RenderIntegrationTest {
         assertTrue(uc.tabs.openPreview(PearlFixture.until.path, null, emptyMap(), "test").ok)
         awaitDirectEngine()
         val preview = ws.now.board?.focusCard?.spec ?: ws.now.current!!
-        val out = engine.written(engine.show(preview))
+        val out = engine.show(preview).written()
         assertTrue(out.ok, out.message?.text)
         val ours = PearlFixture.tree(out.tree!!.asFile()).nodes
         val adapter = engine.shownAdapter()!!

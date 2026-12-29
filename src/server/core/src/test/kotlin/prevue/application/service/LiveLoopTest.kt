@@ -21,7 +21,6 @@ import prevue.application.domain.model.PreviewSpec
 import prevue.server.fake.FakePreviewRenderer
 import prevue.application.port.LiveSession
 import prevue.application.domain.model.Frame
-import prevue.application.domain.model.SettledShot
 import prevue.server.fake.dispatchersOn
 import prevue.application.lang.MonotonicClock
 import prevue.application.port.EngineLog
@@ -105,8 +104,8 @@ class LiveLoopTest {
         fake.tickThrows = StackOverflowError("렌더러")
         a.ensure(card, interactive = false)
         advanceTimeBy(100)
-        assertTrue(a.show(card).ok)
-        assertTrue(a.ensure(card, interactive = false)!!.ok, "세션을 닫았으니 다시 연다")
+        assertTrue(a.show(card).out.ok)
+        assertTrue(a.ensure(card, interactive = false)!!.out.ok, "세션을 닫았으니 다시 연다")
     }
 
     @Test fun `정착 그림은 한 번만 가져간다`() = runTest {
@@ -250,7 +249,7 @@ class LiveLoopTest {
         a.renderAt(card, 300)
         assertEquals(2, fake.closes.get(), "앞 세션과 --at 세션")
         assertFalse(a.changed())
-        assertTrue(a.ensure(card, interactive = false)!!.ok, "다음 조작은 새 세션을 연다")
+        assertTrue(a.ensure(card, interactive = false)!!.out.ok, "다음 조작은 새 세션을 연다")
         assertEquals(3, fake.opened.size)
     }
 

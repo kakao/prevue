@@ -1,7 +1,7 @@
 package prevue.server.fake
 
 import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.LiveLook
+import prevue.application.port.LiveLook
 import prevue.application.domain.model.Verbatim
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -22,7 +22,9 @@ import prevue.application.domain.model.RenderArtifact
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceRoot
 import prevue.application.port.Compiler
+import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RenderFiles
 import prevue.application.domain.model.ResourceEntry
 import prevue.application.domain.model.ResourceKey
 import prevue.application.domain.model.ResourceLookup
@@ -43,27 +45,27 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var codeChanges = 0
     @Volatile var holdAfter = Int.MAX_VALUE
     @Volatile var hold = CountDownLatch(0)
-    override suspend fun show(p: PreviewSpec, ownLoader: Boolean): RenderOutput = render(p, ownLoader)
+    override suspend fun show(p: PreviewSpec, ownLoader: Boolean): PendingRender = render(p, ownLoader)
 
     val asides = CopyOnWriteArrayList<PreviewSpec>()
     @Volatile var asideGate: CountDownLatch? = null
     val asideEntered = Semaphore(0)
     val treeAsides = CopyOnWriteArrayList<PreviewSpec>()
-    override suspend fun showAside(p: PreviewSpec, tree: Boolean): RenderOutput {
+    override suspend fun showAside(p: PreviewSpec, tree: Boolean): PendingRender {
         val gate = asideGate
         asides += p
         if (tree) treeAsides += p
         asideEntered.release()
         gate?.let { check(it.await(5, TimeUnit.SECONDS)) { "asideGate가 안 풀렸다" } }
         asideThrows?.let { check(!it(p)) { "옆 태스크 예외 — ${p.previewId}" } }
-        return asideFails?.takeIf { asideFailsIf(p) }?.let { output(p).copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: output(p)
+        return asideFails?.takeIf { asideFailsIf(p) }?.let { output(p).failed(FailureKind.EXCEPTION, it) } ?: output(p)
     }
     @Volatile var asideFails: String? = null
     @Volatile var asideFailsIf: (PreviewSpec) -> Boolean = { true }
     @Volatile var asideThrows: ((PreviewSpec) -> Boolean)? = null
 
     val copies = CopyOnWriteArrayList<Pair<String, String>>()
-    override fun copyImage(out: RenderOutput, previewId: String): RenderOutput {
+    override fun copyImage(out: RenderOutput, previewId: String): PendingRender {
         copies += out.preview.previewId to previewId
         return output(out.preview.copy(previewId = previewId))
     }
@@ -78,7 +80,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         return Session(p, render(p, ownLoader))
     }
 
-    private fun render(p: PreviewSpec, ownLoader: Boolean): RenderOutput {
+    private fun render(p: PreviewSpec, ownLoader: Boolean): PendingRender {
         onShow?.invoke(p)
         shown += p
         if (ownLoader) ownLoaderShown += p
@@ -87,8 +89,8 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         showThrows?.let { showThrows = null; throw it }
         showThrowsIf?.invoke(p)?.let { throw it }
         if (shown.size > holdAfter) check(hold.await(5, TimeUnit.SECONDS)) { "hold가 안 풀렸다" }
-        exceptions.poll()?.let { return output(p).copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) }
-        failures.poll()?.let { return output(p).copy(ok = false, failure = it, message = Verbatim("가짜 $it")) }
+        exceptions.poll()?.let { return output(p).failed(FailureKind.EXCEPTION, it) }
+        failures.poll()?.let { return output(p).failed(it, "가짜 $it") }
         return output(p)
     }
 
@@ -106,7 +108,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var resizeRefused = false
     @Volatile var reopensToResize = false
 
-    inner class Session(preview: PreviewSpec, override val opened: RenderOutput) : LiveSession {
+    inner class Session(preview: PreviewSpec, override val opened: PendingRender) : LiveSession {
         override var preview: PreviewSpec = preview
             private set
         override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean {
@@ -127,13 +129,13 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         override suspend fun look(semantics: Boolean): LiveLook {
             looks.incrementAndGet()
             onLook()
-            val out = rerender(preview).let { rendered -> lookWidth?.let { rendered.copy(width = it) } ?: rendered }.let { o -> lookFails?.let { o.copy(ok = false, failure = FailureKind.EXCEPTION, message = Verbatim(it)) } ?: o }
-            return LiveLook(out, liveTree)
+            val drawn = rerender(preview).changed { it.copy(width = lookWidth ?: it.width) }
+            return LiveLook(lookFails?.let { drawn.failed(FailureKind.EXCEPTION, it) } ?: drawn, liveTree)
         }
         override fun cover(target: prevue.application.domain.model.ViewNode, x: Int, y: Int) = cover
         override fun lists(): List<prevue.application.domain.model.ListState> { listReads.incrementAndGet(); return liveTree.states }
         override fun semantics(): List<prevue.application.domain.model.SemanticNode> { semanticsReads.incrementAndGet(); return liveTree.semantics }
-        override suspend fun renderAt(ms: Long, frameMs: Long): RenderOutput = rerender(preview)
+        override suspend fun renderAt(ms: Long, frameMs: Long): PendingRender = rerender(preview)
         override suspend fun close() {
             onClose()
             lifecycle += "close ${preview.previewId}"
@@ -141,7 +143,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
         }
     }
 
-    private fun rerender(p: PreviewSpec): RenderOutput { rerenders.incrementAndGet(); return output(p) }
+    private fun rerender(p: PreviewSpec): PendingRender { rerenders.incrementAndGet(); return output(p) }
     @Volatile var onTouch: suspend (String, Int, Int) -> Unit = { _, _, _ -> }
     @Volatile var onLook: suspend () -> Unit = {}
     @Volatile var liveTree = prevue.application.domain.model.LiveTree(1080, 1920, emptyList())
@@ -184,17 +186,18 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var writeHold: Pair<String, CountDownLatch>? = null
     val writeEntered = Semaphore(0)
     @Volatile var writeParks: String? = null
-    override suspend fun written(out: RenderOutput): RenderOutput {
-        if (writeParks == out.preview.previewId) {
+    @Volatile var writeThrows: Pair<String, Exception>? = null
+    private suspend fun awaitWrite(previewId: String) {
+        writeThrows?.takeIf { it.first == previewId }?.let { writeThrows = null; throw it.second }
+        if (writeParks == previewId) {
             writeParks = null
             writeEntered.release()
             kotlinx.coroutines.awaitCancellation()
         }
-        val (id, gate) = writeHold?.takeIf { it.first == out.preview.previewId } ?: return out
+        val (id, gate) = writeHold?.takeIf { it.first == previewId } ?: return
         writeHold = null
         writeEntered.release()
         check(gate.await(5, TimeUnit.SECONDS)) { "writeHold가 안 풀렸다" }
-        return out
     }
     @Volatile var protected: () -> Set<String> = { emptySet() }
     override fun protect(keep: () -> Set<String>) { protected = keep }
@@ -219,13 +222,21 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
 
     @Volatile var pixels: (PreviewSpec) -> Long? = { it.previewId.hashCode().toLong() }
 
-    private fun output(p: PreviewSpec) = RenderOutput(
-        ok = true, preview = p,
-        image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }.let { RenderArtifact(it.absolutePath, it.name) },
-        tree = File(outDir, "${p.previewId}-0.viewinfo.json").let { RenderArtifact(it.absolutePath, it.name) },
-        width = 100, height = 100, taskMs = 1, renderMs = 1, status = "SUCCESS", failure = null, message = null, freshLoader = false,
-        pixels = pixels(p), reopensToResize = reopensToResize,
-    )
+    private fun PendingRender.failed(kind: FailureKind, why: String) = changed { it.copy(ok = false, failure = kind, message = Verbatim(why)) }
+
+    private fun output(p: PreviewSpec): PendingRender {
+        val image = File(outDir, "${p.previewId}-0.png").apply { createNewFile() }.let { RenderArtifact(it.absolutePath, it.name) }
+        val tree = File(outDir, "${p.previewId}-0.viewinfo.json").let { RenderArtifact(it.absolutePath, it.name) }
+        val out = RenderOutput(
+            ok = true, preview = p, image = null, tree = null,
+            width = 100, height = 100, taskMs = 1, renderMs = 1, status = "SUCCESS", failure = null, message = null, freshLoader = false,
+            pixels = pixels(p), reopensToResize = reopensToResize,
+        )
+        return PendingRender(out) {
+            awaitWrite(p.previewId)
+            RenderFiles(image, tree)
+        }
+    }
 }
 
 class FakeCompiler(val overlayDir: File) : Compiler {

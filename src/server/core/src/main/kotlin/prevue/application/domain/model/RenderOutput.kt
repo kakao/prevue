@@ -1,8 +1,5 @@
 package prevue.application.domain.model
 
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-
 enum class FailureKind {
     COMPILE, NOT_FOUND, DI, ANDROID_VIEW, TIMEOUT, EXCEPTION,
     LINKAGE,
@@ -24,7 +21,6 @@ data class RenderOutput(
     val message: Phrase?,
     val freshLoader: Boolean,
     val warnings: List<String> = emptyList(),
-    val written: Deferred<Map<String, Long>> = CompletableDeferred(emptyMap()),
     val phases: Map<String, Long> = emptyMap(),
     val pixels: Long? = null,
     val reopensToResize: Boolean = false,

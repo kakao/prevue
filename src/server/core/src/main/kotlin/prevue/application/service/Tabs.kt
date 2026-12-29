@@ -211,8 +211,8 @@ class Tabs @Inject internal constructor(
     private suspend fun warmRenderer(f: SourceId) {
         val p = runCatchingCancellable { previews.inFile(f) }.getOrDefault(emptyList()).firstOrNull { it.methodParams.isEmpty() } ?: return
         try {
-            val out = engine.warmIfCold(p.copy(previewId = p.previewId + WARM_SUFFIX)) ?: return
-            engine.discard(engine.written(out))
+            val pending = engine.warmIfCold(p.copy(previewId = p.previewId + WARM_SUFFIX)) ?: return
+            engine.discard(pending.written())
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { System.err.println("[prevue] 렌더러를 미리 데우지 못했다 — 첫 그림이 데우기를 맡는다: $e") }
     }

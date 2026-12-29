@@ -5,9 +5,9 @@ import prevue.application.domain.model.PreviewSpec
 
 interface PreviewRenderer {
     suspend fun ready() {}
-    suspend fun show(p: PreviewSpec, ownLoader: Boolean = false): RenderOutput
-    suspend fun showAside(p: PreviewSpec, tree: Boolean = false): RenderOutput
-    fun copyImage(out: RenderOutput, previewId: String): RenderOutput
+    suspend fun show(p: PreviewSpec, ownLoader: Boolean = false): PendingRender
+    suspend fun showAside(p: PreviewSpec, tree: Boolean = false): PendingRender
+    fun copyImage(out: RenderOutput, previewId: String): PendingRender
 
     suspend fun codeChanged()
     suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean
@@ -16,7 +16,6 @@ interface PreviewRenderer {
     fun forgetShapes()
     fun instances(p: PreviewSpec): List<String?>
     fun protect(keep: () -> Set<String>)
-    suspend fun written(out: RenderOutput): RenderOutput
     suspend fun awaitWrites()
     fun discard(out: RenderOutput)
     fun lost(out: RenderOutput): Boolean
