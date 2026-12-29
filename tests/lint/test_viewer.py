@@ -67,6 +67,22 @@ class Check(unittest.TestCase):
         self.assertEqual([(p, n, r) for p, n, r, _ in found], [("src/clients/viewer/static/a.css", 2, "viewer/raw-space")])
         self.assertTrue(found[0][3].startswith("간격 날값 12px — --space-*"))
 
+    def test_뷰어_경계와_훅도_날값과_함께_돌려준다(self):
+        root = tree({
+            "src/clients/viewer/src/features/open/index.ts": "",
+            "src/clients/viewer/src/shared/lib/format.ts": "import '../../features/open';\ndocument.title",
+            "src/clients/viewer/src/shared/ui/Panel.tsx": "new EventSource('/events')",
+            "src/clients/viewer/static/a.css": ".a { padding: 10px }",
+            "src/clients/viewer/stories/a.ts": "import {useEffect as run} from 'react'; run(fn)",
+        })
+        self.assertEqual([(os.path.basename(p), n, r) for p, n, r, _ in viewer.check(root)], [
+            ("format.ts", 1, "fsd/forbidden-imports"),
+            ("format.ts", 2, "architecture/pure-logic"),
+            ("Panel.tsx", 1, "architecture/ui-network"),
+            ("a.css", 1, "viewer/raw-space"),
+            ("a.ts", 1, "architecture/no-effect"),
+        ])
+
     def test_린트가_돌지_못하면_검사를_못_한_것이다(self):
         with self.assertRaises(RuntimeError) as caught:
             viewer.check(tree({"src/clients/viewer/static/a.css": ".a { padding: 12px"}))

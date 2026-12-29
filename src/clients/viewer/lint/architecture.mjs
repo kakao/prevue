@@ -1,0 +1,113 @@
+import { createHash } from 'node:crypto';
+import { getPropertyName, getStaticValue, ReferenceTracker } from '@eslint-community/eslint-utils';
+
+const effects = new Set(['useEffect', 'useLayoutEffect']);
+const network = new Set(['fetch', 'EventSource', 'WebSocket', 'XMLHttpRequest', 'WebTransport', 'sendBeacon']);
+const browser = ['window', 'self', 'globalThis', 'navigator'];
+export const uiGlobals = Object.fromEntries([...browser, ...network].map(name => [name, 'readonly']));
+const transportGlobals = Object.fromEntries([...network].map(name => [name, { [ReferenceTracker.READ]: name }]));
+const dom = /^(?:window|document|self|navigator|location|history|localStorage|sessionStorage|matchMedia|getComputedStyle|requestAnimationFrame|cancelAnimationFrame|addEventListener|removeEventListener|dispatchEvent|Node|NodeList|Element|Document|Window|Image|DOM\w+|(?:HTML|SVG)\w*Element|(?:Resize|Intersection|Mutation)Observer|React|JSX)$/;
+const react = /^react(?:-dom)?(?:\/|$)/;
+const transport = /(?:^|\/)(?:api(?:\/|\.[cm]?[jt]s|$)|runtime\/(?:api|access)(?:\.[cm]?[jt]s)?$)/;
+
+function value(context, node) {
+  return getStaticValue(node, context.sourceCode.getScope(node))?.value;
+}
+
+function use(context, node, name) {
+  const call = node.parent.type === 'CallExpression' && node.parent.callee === node ? node.parent : node;
+  const owner = context.sourceCode.getAncestors(node).reverse().find(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator');
+  const text = context.sourceCode.getText(call).replaceAll('\r\n', '\n');
+  const id = createHash('sha256').update(text).digest('hex').slice(0, 12);
+  context.report({ node, message: [name, owner?.id?.name, id].filter(Boolean).join(' ') });
+}
+
+function references(context, specifier) {
+  return context.sourceCode.getDeclaredVariables(specifier).flatMap(v => v.references.map(r => r.identifier));
+}
+
+function forbiddenEffect(context) {
+  function check(node, name) {
+    if (effects.has(name)) use(context, node, name);
+  }
+  return {
+    ImportSpecifier(node) {
+      const name = node.imported.name ?? node.imported.value;
+      if (effects.has(name)) for (const ref of references(context, node)) use(context, ref, name);
+    },
+    ExportSpecifier(node) {
+      if (node.parent.source) check(node, node.local.name ?? node.local.value);
+    },
+    ExportAllDeclaration(node) {
+      if (node.source.value === 'react') use(context, node, 'react');
+    },
+    MemberExpression(node) { check(node, getPropertyName(node, context.sourceCode.getScope(node))); },
+    Property(node) {
+      if (node.parent.type === 'ObjectPattern') check(node, getPropertyName(node, context.sourceCode.getScope(node)));
+    },
+    'Program:exit'() {
+      for (const { identifier } of context.sourceCode.scopeManager.globalScope.through) check(identifier, identifier.name);
+    },
+  };
+}
+
+function uiNetwork(context) {
+  return {
+    ImportDeclaration(node) {
+      if (!transport.test(node.source.value) || node.importKind === 'type') return;
+      for (const spec of node.specifiers) {
+        if (spec.importKind === 'type' || (spec.imported?.name === 'access' && /\/runtime\/access$/.test(node.source.value))) continue;
+        for (const ref of references(context, spec)) use(context, ref, spec.imported?.name ?? node.source.value);
+      }
+    },
+    ImportExpression(node) {
+      const name = value(context, node.source);
+      if (transport.test(name)) use(context, node, name);
+    },
+    'Program:exit'() {
+      const tracker = new ReferenceTracker(context.sourceCode.scopeManager.globalScope, { globalObjectNames: browser });
+      for (const { node, info } of tracker.iterateGlobalReferences(transportGlobals)) use(context, node, info);
+    },
+  };
+}
+
+function pureLogic(context) {
+  function dependency(node) {
+    const name = value(context, node);
+    if (react.test(name) || /(?:^|\/)ui(?:\/|$)/.test(name)) context.report({ node, message: name });
+  }
+  function global(node, name) {
+    if (dom.test(name) || network.has(name)) context.report({ node, message: name });
+  }
+  return {
+    ImportDeclaration(node) { dependency(node.source); },
+    ExportNamedDeclaration(node) { if (node.source) dependency(node.source); },
+    ExportAllDeclaration(node) { dependency(node.source); },
+    ImportExpression(node) { dependency(node.source); },
+    TSImportType(node) { dependency(node.source); },
+    CallExpression(node) {
+      if (node.callee.name === 'require' && node.arguments.length) dependency(node.arguments[0]);
+    },
+    'JSXOpeningElement, JSXOpeningFragment'(node) { context.report({ node, message: 'JSX' }); },
+    MemberExpression(node) {
+      if (node.object.name === 'globalThis') global(node, getPropertyName(node, context.sourceCode.getScope(node)));
+    },
+    Property(node) {
+      if (node.parent.type === 'ObjectPattern' && node.parent.parent.init?.name === 'globalThis') {
+        global(node, getPropertyName(node, context.sourceCode.getScope(node)));
+      }
+    },
+    'Program:exit'() {
+      for (const { identifier } of context.sourceCode.scopeManager.globalScope.through) global(identifier, identifier.name);
+    },
+  };
+}
+
+const problem = create => ({ meta: { type: 'problem', schema: [] }, create });
+export const architecture = {
+  rules: {
+    'no-effect': problem(forbiddenEffect),
+    'ui-network': problem(uiNetwork),
+    'pure-logic': problem(pureLogic),
+  },
+};

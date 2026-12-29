@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { check, scriptLinter } from './run.mjs';
+
+const eslint = scriptLinter();
+
+async function lint(filePath, code) {
+  const [result] = await eslint.lintText(code, { filePath });
+  for (const m of result.messages) if (m.fatal) assert.fail(m.message);
+  return result.messages;
+}
+
+async function fixture(t, files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'viewer-architecture-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const [file, text] of Object.entries(files)) {
+    const target = path.join(root, 'src/clients/viewer', file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, text);
+  }
+  return (await check(root)).map(f => [path.basename(f.path), f.line, f.rule]);
+}
+
+test('동급 기능을 상위에서 조합하고 하위 공개 API와 자기 내부만 참조한다', async t => {
+  assert.deepEqual(await fixture(t, {
+    'src/app/start.ts': "import '../pages/workspace'",
+    'src/pages/workspace/index.ts': "import '../../features/open'; import '../../features/close/index'",
+    'src/features/open/index.ts': "export * from './model/choose'",
+    'src/features/open/model/choose.ts': "import '../../../entities/file'; import '../../../shared/lib'",
+    'src/features/close/index.ts': '',
+    'src/entities/file/index.ts': '',
+    'src/shared/lib/index.ts': "import './format'",
+    'src/shared/lib/format.ts': '',
+  }), []);
+});
+
+test('한 파일짜리 슬라이스도 역참조와 동급 참조, 내부 경로 우회, 진입점 누락을 잡는다', async t => {
+  assert.deepEqual(await fixture(t, {
+    'src/app/start.ts': "import '../features/open/hidden'",
+    'src/pages/workspace/index.ts': '',
+    'src/features/open/index.ts': "export * from '../close';\nimport('../../pages/workspace')",
+    'src/features/open/hidden.ts': '',
+    'src/features/close/index.ts': '',
+    'src/entities/item/model/data.ts': '',
+    'src/shared/lib/format.ts': "import type { Item } from '../../features/open'",
+  }), [
+    ['start.ts', 1, 'fsd/no-public-api-sidestep'],
+    ['item', 1, 'fsd/public-api'],
+    ['index.ts', 1, 'fsd/forbidden-imports'],
+    ['index.ts', 2, 'fsd/forbidden-imports'],
+    ['format.ts', 1, 'fsd/forbidden-imports'],
+  ]);
+});
+
+test('이전 중인 화면도 하위 공개 진입점을 쓰며 하위가 기존 화면을 다시 부르지 않는다', async t => {
+  assert.deepEqual(await fixture(t, {
+    'src/components/Old.tsx': "import '../features/open';\nimport '../features/open/ui/Button'",
+    'src/features/open/index.ts': "export * from './ui/Button'",
+    'src/features/open/ui/Button.tsx': "import '../../../components/Old'",
+  }), [
+    ['Old.tsx', 2, 'fsd/no-public-api-sidestep'],
+    ['Button.tsx', 1, 'fsd/forbidden-imports'],
+  ]);
+});
+
+test('별칭, 네임스페이스, 구조 분해, 재노출과 감싼 훅도 막는다', async () => {
+  for (const code of [
+    "import { useEffect as run } from 'react'; run(fn)",
+    "import * as R from 'react'; R.useLayoutEffect(fn)",
+    "import React from 'react'; React['useEffect'](fn)",
+    "import R from 'react'; const {useLayoutEffect: run} = R; run(fn)",
+    "import * as React from 'react'; const name = 'useLayout' + 'Effect'; React[name](fn)",
+    "export { useEffect as run } from 'react'",
+    "import { useEffect } from 'react'; const useOnMount = fn => useEffect(fn, [])",
+    "import { useEffect } from 'react'; const effect = useEffect; effect(fn)",
+    'useLayoutEffect(fn)',
+  ]) {
+    const messages = await lint('stories/Demo.stories.tsx', code);
+    assert.deepEqual(messages.map(m => m.ruleId), ['architecture/no-effect'], code);
+  }
+});
+
+test('주석으로 끈 훅과 다른 확장자의 스토리도 검사한다', async t => {
+  assert.deepEqual(await fixture(t, {
+    'stories/a.mjs': '// eslint-disable-next-line architecture/no-effect -- 임시\nuseEffect(fn)',
+    'stories/b.jsx': 'React.useLayoutEffect(fn)',
+  }), [['a.mjs', 2, 'architecture/no-effect'], ['b.jsx', 1, 'architecture/no-effect']]);
+});
+
+test('콜백 ref, 외부 구독, 통신 모듈과 순수 계산은 허용한다', async () => {
+  assert.deepEqual(await lint('src/widgets/a/ui/Panel.tsx',
+    "import { useSyncExternalStore } from 'react'; const A = () => <div ref={node => bind(node)}>{useSyncExternalStore(sub, read)}</div>"), []);
+  assert.deepEqual(await lint('src/shared/api/live.ts', "new EventSource('/events')"), []);
+  assert.deepEqual(await lint('src/entities/a/model/size.ts', 'const size = (window: number) => window * 2'), []);
+});
+
+test('UI는 직접 요청과 스트림 연결을 열지 않는다', async () => {
+  for (const code of [
+    "fetch('/')", 'new EventSource(url)', 'new window.WebSocket(url)', 'new XMLHttpRequest()',
+    'const browser = window; new browser.EventSource(url)', 'const {fetch: send} = globalThis; send(url)', "import { post as send } from '../api'; send(url)",
+  ]) {
+    assert.deepEqual((await lint('src/features/open/ui/action.ts', code)).map(m => m.ruleId), ['architecture/ui-network'], code);
+  }
+});
+
+test('순수 로직은 DOM과 React를 타입으로도 읽지 않는다', async () => {
+  for (const code of [
+    'document.body', 'window.innerWidth', 'globalThis.document', 'new ResizeObserver(fn)',
+    "import type { ReactNode } from 'react'", "type A = import('react').ReactNode",
+    "export * from 'react-dom/client'", 'type A = HTMLDivElement', 'const a = <div />',
+  ]) {
+    assert.deepEqual((await lint('src/entities/file/model/logic.tsx', code)).map(m => m.ruleId), ['architecture/pure-logic'], code);
+  }
+});
+
+test('기존 호출 하나만 허용하며 같은 파일에서 복제하거나 교체할 수 없다', async t => {
+  const name = 'src/old.ts';
+  const hook = "import {useEffect} from 'react';\nuseEffect(fn)";
+  const [message] = await lint(name, hook);
+  const baseline = { 'lint/migration.json': JSON.stringify({ [name]: [message.ruleId + ' ' + message.message] }) };
+  assert.deepEqual(await fixture(t, { ...baseline, [name]: '\n' + hook }), []);
+  assert.deepEqual(await fixture(t, { ...baseline, [name]: hook + ';\nuseEffect(fn)' }), [['old.ts', 3, 'architecture/no-effect']]);
+  assert.deepEqual(await fixture(t, { ...baseline, [name]: hook.replace('fn', 'next'), 'src/new.ts': '' }), [
+    ['migration.json', 1, 'fsd/unused-exception'], ['new.ts', 1, 'fsd/layer'], ['old.ts', 2, 'architecture/no-effect'],
+  ]);
+});

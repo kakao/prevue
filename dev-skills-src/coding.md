@@ -10,7 +10,11 @@
 ## 뷰어 구조
 
 - 무대와 기기 장면의 껍데기는 빌드 때 SSR로 그린다. 작업 공간과 기기 장면이 실행 중에 그 요소를 직접 갱신한다.
-- 실행 중 React는 `index.html`의 기존 바깥 요소 안에 포털로 그린다. 바깥 요소의 속성은 효과에서 맞춘다.
+- 실행 중 React는 `index.html`의 기존 바깥 요소 안에 포털로 그린다. 기존 화면은 기능을 옮길 때까지 유지한다.
+- 새 원본은 `src/clients/viewer/src`에서 `app`(시작과 종료) → `pages`(화면 조합) → `widgets`(화면 블록) → `features`(사용자 동작) → `entities`(업무 데이터와 규칙) → `shared`(공통 기반) 순으로 하위만 참조한다. 가운데 네 레이어는 기능별 슬라이스를 두고 외부에 `index.ts`만 공개한다. 파일 열기와 갤러리 닫기처럼 동급 기능은 상위에서 조합한다.
+- 화면(`ui` · 컴포넌트)은 통신을 `api`에 맡긴다. 순수 계산(`model` · `lib`)은 DOM과 React에서 읽은 값을 인자로 받는다.
+- 뷰어와 스토리에서 `useEffect` · `useLayoutEffect`를 쓰거나 감싸지 않는다. 파생값은 렌더 중 계산하고, 사용자 동작은 이벤트로, 노드 연결과 해제는 콜백 ref로, 외부 구독은 `useSyncExternalStore`로 처리한다.
+- `src/clients/viewer/lint/migration.json`은 아직 옮기지 않은 파일과 기존 호출만 기록한다. 호출을 없애면 해당 항목을, 파일을 옮기면 그 경로를 지운다. 새 예외는 추가하지 않는다. 이전 중인 원본은 의존 방향을 검사할 때 `app`으로 본다.
 - 화면 없이 계산만 하는 모듈은 원본 옆에 Vitest 단위 테스트를 두고, 불러오는 순간 브라우저 기능(`matchMedia` · `document`)을 부르는 모듈을 import하지 않는다 — 테스트가 그 모듈을 불러올 수 없다.
 
 ## 검증
@@ -54,7 +58,7 @@ CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 
 - **1 위반.** 출력의 조언대로 고친다. 거짓 양성으로 보이거나 변경 범위 밖에서 위반이 나면 사용자에게 묻는다.
 - **2 실행 실패.** 출력에 나온 원인을 해결한 뒤 다시 실행한다.
 
-린트 규칙을 추가하거나 바꿀 때는 심은 위반도 함께 갱신한다 — Kotlin · 입구는 `tests/lint`, 뷰어 날값(Stylelint · ESLint 로컬 플러그인)은 `src/clients/viewer/lint/*.test.mjs`다. 뷰어 날값을 데이터라서 그대로 둘 때는 그 줄에 `stylelint-disable-next-line <규칙> -- <이유>` · `eslint-disable-next-line <규칙> -- <이유>`를 단다.
+린트 규칙을 추가하거나 바꿀 때는 심은 위반도 함께 갱신한다 — Kotlin · 입구는 `tests/lint`, 뷰어 규칙(Stylelint · ESLint · Steiger)은 `src/clients/viewer/lint/*.test.mjs`다. 뷰어 날값을 데이터라서 그대로 둘 때는 그 줄에 `stylelint-disable-next-line <규칙> -- <이유>` · `eslint-disable-next-line <규칙> -- <이유>`를 단다.
 
 ## 코멘트 컨벤션
 

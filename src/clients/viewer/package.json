@@ -16,6 +16,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@eslint-community/eslint-utils": "4.10.1",
+    "@feature-sliced/steiger-plugin": "0.10.0",
     "@storybook/react-vite": "10.6.5",
     "@types/node": "26.6.11",
     "@types/react": "19.3.0",
@@ -24,6 +26,7 @@
     "eslint": "10.16.0",
     "postcss": "8.5.34",
     "postcss-html": "2.0.1",
+    "steiger": "0.11.1",
     "storybook": "10.6.5",
     "stylelint": "18.2.0",
     "typescript": "5.9.3",

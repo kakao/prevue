@@ -11,6 +11,8 @@ export function sources(dir) {
       const full = path.join(at, entry.name);
       if (entry.isDirectory()) {
         if (!SKIPPED.has(entry.name)) walk(full);
+      } else if (/^(src|stories)\//.test(path.relative(dir, full)) && /\.(?:jsx|[cm][jt]s)$/.test(entry.name)) {
+        out.push(full);
       } else if (EXTENSIONS.includes(path.extname(entry.name)) && !entry.name.endsWith('.d.ts')) {
         out.push(full);
       }
