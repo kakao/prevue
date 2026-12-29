@@ -54,8 +54,7 @@ class Engine(
                 while (isActive) {
                     val c = next() ?: continue
                     if (!isActive) { c.reply.cancel(); break }
-                    running.value = true
-                    try { c.run() } finally { running.value = false }
+                    c.run()
                 }
             } finally {
                 inbox.cancel()
@@ -85,12 +84,18 @@ class Engine(
         }
     }
 
-    private class Command<T>(private val block: suspend () -> T) {
+    private inner class Command<T>(private val block: suspend () -> T) {
         val reply = CompletableDeferred<T>()
+
+        private suspend fun execute(): T {
+            running.value = true
+            try { return block() } finally { running.value = false }
+        }
+
         suspend fun run() {
             if (reply.isCancelled) return
             try {
-                reply.complete(block())
+                reply.complete(execute())
             } catch (e: CancellationException) {
                 reply.cancel(e)
                 throw e

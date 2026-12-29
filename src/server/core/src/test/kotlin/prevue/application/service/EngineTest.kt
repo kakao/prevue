@@ -23,9 +23,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -44,6 +46,40 @@ class EngineTest {
     private val card = PreviewSpec("demo.CardKt.Card0", "Card0", emptyMap(), null, 0)
 
     @AfterEach fun down() { scope.cancel(); fake.outDir.deleteRecursively() }
+
+    @Test fun `터치 응답을 받는 순간에는 엔진이 비어 있다`() = runTest {
+        val a = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
+        a.ensure(card, interactive = false)
+        withContext(Dispatchers.Unconfined) {
+            assertEquals(1L, a.touch("tap", 1, 2))
+            assertFalse(a.busy)
+        }
+    }
+
+    @Test fun `명령의 예외를 받는 순간에는 엔진이 비어 있다`() = runTest {
+        val a = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
+        fake.showThrows = IllegalStateException("렌더 실패")
+        withContext(Dispatchers.Unconfined) {
+            val failure = runCatching { a.show(card) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertFalse(a.busy)
+        }
+    }
+
+    @Test fun `앞 명령의 호출자가 재개될 때 다음 명령이 실행 중이면 엔진은 바쁘다`() = runTest {
+        val a = Engine(fake, fake, backgroundScope, dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
+        a.ensure(card, interactive = false)
+        val release = CompletableDeferred<Unit>()
+        fake.onTouch = { _, _, _ -> release.await() }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { a.changed(); a.busy }
+        val next = async(start = CoroutineStart.UNDISPATCHED) { a.touch("tap", 1, 2) }
+        assertTrue(first.await())
+        next.cancelAndJoin()
+        assertTrue(a.busy)
+        release.complete(Unit)
+        runCurrent()
+        assertFalse(a.busy)
+    }
 
     @Test fun `앞 명령이 끝나기 전에는 다음 명령이 엔진에 닿지 않는다`() = runBlocking {
         val gate = CountDownLatch(1).also { fake.showGate = it }
@@ -131,7 +167,9 @@ class EngineTest {
         val a = Engine(fake, fake, CoroutineScope(job), dispatchersOn(StandardTestDispatcher(testScheduler)), realMonotonic, EngineLog {})
         a.ensure(card, interactive = false)
         fake.onTouch = { _, _, _ -> awaitCancellation() }
-        val touched = async { a.touch("long", 1, 2) }
+        val touched = async(Dispatchers.Unconfined) {
+            try { a.touch("long", 1, 2) } finally { assertFalse(a.busy) }
+        }
         runCurrent()
         val pending = async { a.codeChanged() }
         runCurrent()
