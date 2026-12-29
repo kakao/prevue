@@ -13,16 +13,16 @@ START = {"event": "start", "seconds": 660, "at": 100.0}
 
 class MeasureTest(unittest.TestCase):
     def test_answer_before_result_is_survived(self):
-        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [99.0, 760.1], 660), M.Survived(660))
+        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [99.0, 760.1], 660, 0), M.Survived(660))
 
     def test_result_without_answer_is_cut(self):
-        self.assertEqual(M.measure([START, {"event": "cancel", "at": 400.0}], [400.0], 660), M.Cut(300.0, True))
+        self.assertEqual(M.measure([START, {"event": "cancel", "at": 400.0}], [400.0], 660, 0), M.Cut(300.0, True))
 
     def test_cut_without_cancel_notice_still_has_limit(self):
-        self.assertEqual(M.measure([START], [99.0, 400.0], 660), M.Cut(300.0, False))
+        self.assertEqual(M.measure([START], [99.0, 400.0], 660, 0), M.Cut(300.0, False))
 
     def test_answer_after_cut_is_not_survived(self):
-        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [400.0], 660), M.Cut(300.0, False))
+        self.assertEqual(M.measure([START, {"event": "end", "at": 760.0}], [400.0], 660, 0), M.Cut(300.0, False))
 
     def test_rows_tell_limit_and_cancel_notice(self):
         for measured, cells in ((M.Survived(660), "660초 통과 | -"), (M.Cut(300.04, True), "300.0초에 끊김 | 받음"),
@@ -33,7 +33,11 @@ class MeasureTest(unittest.TestCase):
     def test_missing_call_result_or_seconds_is_unmeasured(self):
         for events, results in (([], [400.0]), ([START], [99.0]), ([dict(START, seconds=6)], [400.0])):
             with self.subTest(events=events, results=results), self.assertRaises(M.Unmeasured):
-                M.measure(events, results, 660)
+                M.measure(events, results, 660, 0)
+
+    def test_killed_agent_leaving_a_result_is_unmeasured(self):
+        with self.assertRaises(M.Unmeasured):
+            M.measure([START], [400.0], 660, 143)
 
 
 class ResultLineTest(unittest.TestCase):

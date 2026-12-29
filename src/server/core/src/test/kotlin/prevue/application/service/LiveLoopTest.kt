@@ -139,6 +139,24 @@ class LiveLoopTest {
         assertEquals(ticks, fake.ticks.get(), "아무도 안 보는데 돈다")
     }
 
+    @Test fun `그림이 멎고 프레임 콜백만 남으면 에이전트는 settled true 를 바로 받고 루프는 입력 3초 뒤 쉰다`() = runTest {
+        val engine = actor()
+        changed(2)
+        repeat(400) { fake.frames += Frame(false, false, null, 0, 1, 0) }
+        engine.ensure(card, interactive = false)
+        val seq = engine.touch("tap", 1, 2)
+        assertTrue(engine.settled(seq).settled)
+        assertTrue(testScheduler.currentTime in 500L..560L, "${testScheduler.currentTime}")
+        val ticks = fake.ticks.get()
+        advanceTimeBy(1_000)
+        assertTrue(fake.ticks.get() > ticks, "콜백이 남았는데 쉬었다")
+        advanceTimeBy(2_000)
+        val rested = fake.ticks.get()
+        advanceTimeBy(1_000)
+        assertEquals(rested, fake.ticks.get(), "아무도 안 보는데 돈다")
+        assertTrue(engine.settled(seq).settled, "쉬며 낸 그림이 멎지 않았다고 한다")
+    }
+
     @Test fun `보는 이가 있으면 끝나지 않는 애니메이션을 계속 그린다`() = runTest {
         val a = actor()
         fake.moving = true

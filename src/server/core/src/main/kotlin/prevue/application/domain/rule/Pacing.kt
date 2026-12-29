@@ -7,6 +7,7 @@ class Pacing(private val startMs: Long) {
     private var tickMs = 0L
     private var stillMs = 0L
     private var idleMs = 0L
+    private var quietMs = 0L
     private var lastInputMs = startMs
     private var firstChangeMs = -1L
     private var firstChangeTick = -1
@@ -23,6 +24,7 @@ class Pacing(private val startMs: Long) {
     fun input(at: Long, reason: String, pointer: Boolean? = null) {
         lastInputMs = at
         idleMs = 0
+        quietMs = 0
         pointer?.let { pointerDown = it }
         mark(at, reason)
     }
@@ -40,8 +42,8 @@ class Pacing(private val startMs: Long) {
             traceLog += mapOf("ms" to at - startMs, "n" to frames, "changed" to f.changed,
                 "hq" to f.handlerQueue, "cq" to f.choreographerQueue, "tickMs" to f.ms, "gapMs" to interval)
         }
-        val calm = idleMs >= SETTLE_MS
-        val settled = calm && idleMs >= if (pointerDown) POINTER_IDLE_MS else SETTLE_MS
+        val calm = idleMs >= SETTLE_MS || quietMs >= QUIET_MS
+        val settled = idleMs >= if (pointerDown) POINTER_IDLE_MS else SETTLE_MS
         if (settled && restDue) { rest = true; restDue = false }
         return Step(interval, rest, settled, calm)
     }
@@ -50,6 +52,7 @@ class Pacing(private val startMs: Long) {
         if (firstChangeMs < 0) { firstChangeMs = at - startMs; firstChangeTick = frames }
         changedAny = true
         idleMs = 0
+        quietMs = 0
         stillMs = 0
         restDue = true
         return false
@@ -58,6 +61,7 @@ class Pacing(private val startMs: Long) {
     private fun still(f: Frame, interval: Long): Boolean {
         stillMs += interval
         if (f.idle) idleMs += interval
+        if (f.handlerQueue == 0) quietMs += interval
         if (!restDue || stillMs < REST_MS) return false
         restDue = false
         return true
@@ -79,6 +83,7 @@ class Pacing(private val startMs: Long) {
     companion object {
         const val HOT_MS = 500L
         const val SETTLE_MS = 100L
+        const val QUIET_MS = 500L
         const val POINTER_IDLE_MS = 3_000L
         const val WARM_MS = 2_000L
         const val REST_MS = 100L

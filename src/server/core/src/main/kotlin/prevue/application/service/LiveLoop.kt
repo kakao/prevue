@@ -236,7 +236,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     private suspend fun next(p: Pacing, step: Pacing.Step, t: Long) {
         when {
             step.settled -> settle(p, settled = true)
-            !_watching.value && p.sinceInput(t) >= Pacing.UNWATCHED_MS -> settle(p, settled = false)
+            !_watching.value && p.sinceInput(t) >= Pacing.UNWATCHED_MS -> settle(p, settled = step.calm)
             else -> {
                 nextAt = t + step.intervalMs
                 if (step.calm && waiters.isNotEmpty()) answer(waiters.toList(), settled = true)

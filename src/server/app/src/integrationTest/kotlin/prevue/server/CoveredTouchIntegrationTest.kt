@@ -129,10 +129,10 @@ class CoveredTouchIntegrationTest {
 
     @Test fun `팝업이 덮은 글자를 겨냥하면 누르지 않고 팝업 안의 글자를 알린다`() {
         open("CoveredTouchPreviewsKt.CoveredByPopupPreview")
-        pressed(line(popups, "Text(\"clear"))
+        assertEquals(true, pressed(line(popups, "Text(\"clear")).result.settled)
         assertEquals(line(popups, "Text(\"popup\""), covered(line(popups, "Text(\"under")).by?.at)
         assertTrue(seen("clear 1 popup 0") != null, "덮은 팝업이 눌렸다")
-        pressed(line(popups, "Text(\"popup\""))
+        assertEquals(true, pressed(line(popups, "Text(\"popup\"")).result.settled)
         assertTrue(seen("clear 1 popup 1") != null && seen("under 0") != null, "팝업의 글자가 눌리지 않았다")
     }
 
