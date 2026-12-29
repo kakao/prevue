@@ -58,6 +58,11 @@ class WorkspaceStatus @Inject internal constructor(
 
     fun board(): BoardView? = ws.now.board?.view()
 
+    fun boardSnapshot(): BoardSnapshot? {
+        val state = ws.now
+        return state.board?.let { BoardSnapshot(it.view(), state.stale) }
+    }
+
     fun selection(): Selection? = ws.now.selection
 
     fun activeTab(): Tab? = ws.now.activeTabOrNull()

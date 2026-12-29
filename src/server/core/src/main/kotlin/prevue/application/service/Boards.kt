@@ -77,14 +77,21 @@ class Boards @Inject internal constructor(
 
     private fun sameRound(board: Board): Board? = ws.now.board?.takeIf { it.epoch == board.epoch && it.gen == board.gen }
 
-    suspend fun drawCard(index: Int, force: Boolean, by: String, await: Boolean = true): CardResult {
-        val pending: Deferred<CardResult> = ws.exclusive { ed ->
-            val board = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
-            require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
-            startCard(ed, board, index, force, by)
+    suspend fun drawCard(index: Int, force: Boolean, by: String, await: Boolean = true): CardResult =
+        drawCardSnapshot(index, force, by, await).result
+
+    suspend fun drawCardSnapshot(index: Int, force: Boolean, by: String, await: Boolean = true): CardSnapshot {
+        val (board, pending, stale) = ws.exclusive { ed ->
+            val board = boardWith(index)
+            val pending = startCard(ed, board, index, force, by)
+            Triple(board, pending, ws.now.stale)
         }
-        if (await || pending.isCompleted) return pending.await()
-        return CardResult.Pending(index)
+        val result = if (await || pending.isCompleted) pending.await() else CardResult.Pending(index)
+        val state = ws.now
+        val current = state.board?.takeIf { it.epoch == board.epoch }
+        val previous = current?.gen != board.gen
+        val changed = current?.cards?.getOrNull(index)?.takeIf { result is CardResult.Drawn && it.result === result }?.changed
+        return CardSnapshot(result, if (current == null) stale else state.stale, previous, changed)
     }
 
     internal suspend fun startNextAside(ed: WorkspaceEditor, from: Int, by: String): Int? {

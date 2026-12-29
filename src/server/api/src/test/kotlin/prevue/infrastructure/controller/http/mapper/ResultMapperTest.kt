@@ -3,7 +3,17 @@ package prevue.infrastructure.controller.http.mapper
 import prevue.server.fake.asSourceFile
 import java.io.File
 import java.time.Instant
+import prevue.application.service.BoardSnapshot
+import prevue.application.service.CardSnapshot
+import prevue.domain.model.Board
+import prevue.domain.model.Card
+import prevue.domain.model.CardResult
+import prevue.domain.model.EngineStats
 import prevue.domain.model.LastResult
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.SkipReason
+import prevue.domain.model.Status
+import prevue.domain.model.Verbatim
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.ReloadResult
 import prevue.domain.model.RenderArtifact
@@ -31,6 +41,86 @@ import prevue.domain.policy.NodeTarget
 
 class ResultMapperTest {
     private val node = ViewNode("Row", "Cards.kt", 3, 0, 0, 10, 10)
+
+    private val file = File("/repo/A.kt").asSourceFile()
+    private val preview = PreviewSpec("com.x.A", "A", emptyMap(), file.id, 0)
+    private val shot = Shot(
+        RenderOutput(true, preview, RenderArtifact("/A.png", "A.png"), null, 1, 1, 1, 1, "SUCCESS", null, null, false),
+        null, 1, "cli", 1,
+    )
+    private val stale = mapOf(StaleReasons.RESOURCES to StaleReasons.resources(Instant.EPOCH, listOf("icon.png"), file.id))
+
+    private fun image(body: Map<*, *>, ok: Boolean, rendered: Boolean?, fresh: Boolean?) {
+        assertEquals(mapOf("ok" to ok, "rendered" to rendered, "fresh" to fresh), body.filterKeys { it == "ok" || it == "rendered" || it == "fresh" })
+    }
+
+    @Test fun `최신 그림과 저장 영향 불명과 실패는 직접 렌더와 갱신과 카드 캐시와 보드에서 일치한다`() {
+        val failure = shot.copy(out = shot.out.copy(ok = false, image = null, thumbnail = null, status = "ERROR"))
+        for ((shown, fresh) in listOf(ShowResult(shot, emptyMap()) to true, ShowResult(shot, stale) to null, ShowResult(failure, stale) to null)) {
+            val drawn = CardResult.Drawn(0, shown.shot)
+            val card = CardSnapshot(drawn, shown.stale, previous = false, changed = true)
+            val cached = card.copy(result = drawn.copy(cached = true), changed = null)
+            for (body in listOf(shown.assessedJson(), ReloadResult.Rendered(shown).assessedJson(), card.assessedJson(), cached.assessedJson())) {
+                image(body, fresh == true, shown.ok, fresh)
+                assertEquals(shown.stale.staleJson(), body["stale"])
+            }
+            val view = Board(file, listOf(Card(preview).record(0, drawn)), 0).view()
+            val board = BoardSnapshot(view, shown.stale).assessedJson()
+            image(board, true, shown.ok, fresh)
+            val row = (board["cards"] as List<*>).single() as Map<*, *>
+            image(row, shown.ok, shown.ok, fresh)
+            assertEquals(true, cached.assessedJson()["cached"])
+            assertEquals(true, card.assessedJson()["changed"])
+        }
+    }
+
+    @Test fun `미시도는 명시적인 null이고 변경 없음만 갱신에 성공한다`() {
+        val files = listOf("Common.kt")
+        val reason = StaleReasons.expectActual(Instant.EPOCH, files)
+        val shared = mapOf(StaleReasons.EXPECT_ACTUAL to reason)
+        val compile = CompileResult(false, "ERROR", "failed", 1, files)
+        for (result in listOf(
+            ReloadResult.CompileFailed(preview, compile, stale, 1, "save", null),
+            ReloadResult.ResourcesStale(files, Verbatim("resources"), stale),
+            ReloadResult.NeedsGradleBuild(files, reason.what, shared),
+        )) {
+            val body = result.assessedJson()
+            image(body, false, null, null)
+            assertEquals(if (result is ReloadResult.NeedsGradleBuild) shared.staleJson() else stale.staleJson(), body["stale"])
+        }
+        image(ReloadResult.NothingShown.assessedJson(), false, null, null)
+        val same = ReloadResult.Unchanged(files).assessedJson()
+        image(same, true, null, null)
+        assertEquals(true, same["unchanged"])
+        val pending = CardSnapshot(CardResult.Pending(0), stale, previous = false, changed = null)
+        image(pending.assessedJson(), false, null, null)
+        image(pending.copy(result = CardResult.Skipped(0, SkipReason.RELOAD)).assessedJson(), false, null, null)
+        image(pending.copy(result = CardResult.WriteFailed(0, Verbatim("write"), cached = true)).assessedJson(), false, false, null)
+    }
+
+    @Test fun `상태 조회는 마지막 그림과 보드의 실패와 무관하게 성공하고 최신 저장 사유를 반영한다`() {
+        val drawn = CardResult.Drawn(0, shot)
+        val old = Card(preview).record(0, drawn)
+        val broken = Card(preview).record(1, CardResult.WriteFailed(1, Verbatim("write")))
+        val view = Board(file, listOf(old, broken), 0, gen = 1).view()
+        val status = Status(
+            module = ModuleInfo("/repo", ":app", "debug", "app", null, null),
+            preview = preview, shownBy = "", shownAt = "", board = view, interactive = false, reloadPending = false,
+            selection = null, tabs = emptyList(), renderModules = emptyList(), stale = stale, last = Settled(shot, emptyMap(), emptyMap()),
+            engine = EngineStats(false, 0, 0, 0, "", "", 0, 0, null, 0, 0), watch = null, lastRenderMs = 0,
+        )
+        val body = status.assessedJson()
+        assertEquals(true, body["ok"])
+        image(body["last"] as Map<*, *>, false, true, null)
+        val board = body["board"] as Map<*, *>
+        assertEquals(BoardSnapshot(view, stale).assessedJson(), board)
+        image(board, true, false, false)
+        image(CardSnapshot(drawn, stale, previous = true, changed = null).assessedJson(), false, true, false)
+        assertEquals(false, ((board["cards"] as List<*>).first() as Map<*, *>)["fresh"])
+        val failed = status.copy(last = ShowResult(shot.copy(out = shot.out.copy(ok = false)), stale)).assessedJson()
+        assertEquals(true, failed["ok"])
+        image(failed["last"] as Map<*, *>, false, false, null)
+    }
 
     @Test fun `같은 그림에서도 탭 이동과 정착 통계와 컴파일 오류는 해당 결과에만 남는다`() {
         val preview = PreviewSpec("com.x.A", "A", emptyMap(), null, 0)
