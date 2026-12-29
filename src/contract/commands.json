@@ -3,14 +3,12 @@
     {
       "name": "lang",
       "kind": "language",
-      "flag": "--lang",
       "required": false,
       "note": "Viewer language — the conversation's language (ko, en, …)."
     },
     {
       "name": "project",
       "kind": "path",
-      "flag": "--project",
       "required": false,
       "note": "Absolute path of the repository folder. Needed when no other argument is a file."
     }
@@ -27,15 +25,13 @@
         "method": "POST",
         "path": "/show"
       },
-      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be shown: write the preview first, then show the file — that response is the result. viewer is the address to give the person as a link. complete:false means some cards are still images from before the last save. exitCode 3 means it can't draw yet — read missing and ask. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be shown: write the preview first, then show the file — that response is the result. After a successful show, do not call open. An absent opened field is normal. Call open only for opened:false, a closed browser tab, or a tab that lost authentication. The viewer address alone cannot authenticate. Never offer it as a preview link. complete:false means some cards are still images from before the last save. On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "board",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
-      "insteadOf": null,
-      "usage": ["prevue show <file|FQN> [--index N] [--param k=v]... [--timeout <seconds>] [--detail] [--lang <code>] [--project <directory>]"],
       "args": [
         {
           "name": "target",
@@ -46,7 +42,6 @@
         {
           "name": "index",
           "kind": "count",
-          "flag": "--index",
           "required": false,
           "note": "Which card of an FQN that makes several.",
           "min": 0
@@ -54,25 +49,21 @@
         {
           "name": "params",
           "kind": "pairs",
-          "flag": "--param",
           "required": false,
           "note": "Preview parameters as key/value."
         },
         {
           "name": "timeout",
           "kind": "count",
-          "flag": "--timeout",
           "required": false,
           "note": "Seconds to wait for the board. Default 50.",
           "min": 1,
           "max": 110,
-          "default": 50,
-          "unit": "s"
+          "default": 50
         },
         {
           "name": "detail",
           "kind": "switch",
-          "flag": "--detail",
           "required": false,
           "note": "Also each card's thumb and tree paths."
         }
@@ -86,15 +77,13 @@
         "method": "POST",
         "path": "/wait"
       },
-      "description": "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome CompileFailed: fix the code, the images are from before the save. TimedOut: read message. complete:false: a card is interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
+      "description": "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. complete:false: a card is interactive and others are still old — call wait again a little later. stale on a card means it isn't the current code.",
       "readOnly": true,
       "openWorld": false,
       "pictures": "changed",
       "limitSeconds": 0,
       "takesProject": true,
       "outcome": true,
-      "insteadOf": null,
-      "usage": ["prevue wait [file...] [--timeout <seconds>] [--detail] [--project <directory>]"],
       "args": [
         {
           "name": "files",
@@ -105,18 +94,15 @@
         {
           "name": "timeout",
           "kind": "count",
-          "flag": "--timeout",
           "required": false,
           "note": "Seconds to wait. Default 50.",
           "min": 1,
           "max": 110,
-          "default": 50,
-          "unit": "s"
+          "default": 50
         },
         {
           "name": "detail",
           "kind": "switch",
-          "flag": "--detail",
           "required": false,
           "note": "Also each card's thumb and tree paths."
         }
@@ -137,8 +123,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue close <file|FQN> [--project <directory>]"],
       "args": [
         {
           "name": "target",
@@ -163,8 +147,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue previews <file> [--project <directory>]","prevue previews --of <composable> [<file>] [--project <directory>]"],
       "args": [
         {
           "name": "file",
@@ -175,7 +157,6 @@
         {
           "name": "of",
           "kind": "word",
-          "flag": "--of",
           "required": false,
           "note": "Composable name."
         }
@@ -201,8 +182,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue board [--project <directory>]"],
       "args": [],
       "rules": []
     },
@@ -220,8 +199,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
-      "insteadOf": null,
-      "usage": ["prevue card <index> [--force] [--project <directory>]"],
       "args": [
         {
           "name": "index",
@@ -233,7 +210,6 @@
         {
           "name": "force",
           "kind": "switch",
-          "flag": "--force",
           "required": false
         }
       ],
@@ -253,8 +229,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
-      "insteadOf": null,
-      "usage": ["prevue reload [file...] [--project <directory>]"],
       "args": [
         {
           "name": "files",
@@ -278,22 +252,17 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
-      "insteadOf": null,
-      "usage": ["prevue render [--fresh] [--at <ms>] [--project <directory>]"],
       "args": [
         {
           "name": "fresh",
           "kind": "switch",
-          "flag": "--fresh",
           "required": false
         },
         {
           "name": "at",
           "kind": "count",
-          "flag": "--at",
           "required": false,
-          "min": 0,
-          "unit": "ms"
+          "min": 0
         }
       ],
       "rules": []
@@ -312,13 +281,10 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue selection [--ref] [--project <directory>]"],
       "args": [
         {
           "name": "ref",
           "kind": "switch",
-          "flag": "--ref",
           "required": false
         }
       ],
@@ -338,8 +304,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue focus <index> --on|--off [--project <directory>]","prevue focus <index> --size original|<W>x<H>|<status size.key> [--project <directory>]","prevue focus <index> --device <device> [--folded] [--orientation portrait|landscape-left|landscape-right] [--project <directory>]","prevue focus <index> --system-ui annotated|on|off [--project <directory>]","prevue focus <index> --edge-to-edge auto|on [--project <directory>]"],
       "args": [
         {
           "name": "index",
@@ -351,53 +315,45 @@
         {
           "name": "on",
           "kind": "switch",
-          "flag": "--on",
           "required": false,
           "opposite": "off"
         },
         {
           "name": "off",
           "kind": "switch",
-          "flag": "--off",
           "required": false,
           "opposite": "on"
         },
         {
           "name": "size",
           "kind": "word",
-          "flag": "--size",
           "required": false
         },
         {
           "name": "device",
           "kind": "word",
-          "flag": "--device",
           "required": false
         },
         {
           "name": "folded",
           "kind": "switch",
-          "flag": "--folded",
           "required": false
         },
         {
           "name": "orientation",
           "kind": "choice",
-          "flag": "--orientation",
           "required": false,
           "choices": ["portrait","landscape-left","landscape-right"]
         },
         {
           "name": "systemUi",
           "kind": "choice",
-          "flag": "--system-ui",
           "required": false,
           "choices": ["annotated","on","off"]
         },
         {
           "name": "edgeToEdge",
           "kind": "choice",
-          "flag": "--edge-to-edge",
           "required": false,
           "choices": ["auto","on"]
         }
@@ -423,13 +379,10 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue touch --at <file>:<line>[#N] [tap|press|drag|release|long] [--no-settle] [--project <directory>]","prevue touch <x> <y> [tap|press|drag|release|long] [--thumb] [--no-settle] [--project <directory>]"],
       "args": [
         {
           "name": "at",
           "kind": "word",
-          "flag": "--at",
           "required": false,
           "note": "<file>:<line>[#N] — the node that line drew."
         },
@@ -446,7 +399,6 @@
         {
           "name": "thumb",
           "kind": "switch",
-          "flag": "--thumb",
           "required": false,
           "note": "x · y are read from the inline image."
         },
@@ -459,7 +411,6 @@
         {
           "name": "noSettle",
           "kind": "switch",
-          "flag": "--no-settle",
           "required": false
         }
       ],
@@ -488,8 +439,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue scroll [<amount>] [--horizontal] [--at <file>:<line>[#N]] [--until <target>] [--project <directory>]"],
       "args": [
         {
           "name": "amount",
@@ -501,20 +450,17 @@
         {
           "name": "horizontal",
           "kind": "switch",
-          "flag": "--horizontal",
           "required": false
         },
         {
           "name": "at",
           "kind": "word",
-          "flag": "--at",
           "required": false,
           "note": "<file>:<line>[#N] — the node that line drew."
         },
         {
           "name": "until",
           "kind": "text",
-          "flag": "--until",
           "required": false,
           "note": "<file>:<line>[#N], or text to find."
         }
@@ -535,8 +481,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue type \"<text>\" [--project <directory>]"],
       "args": [
         {
           "name": "text",
@@ -550,15 +494,13 @@
       "name": "open",
       "runs": "client",
       "route": null,
-      "description": "Open the viewer in the browser again. opened:false means give the viewer address to the person as a link.",
+      "description": "Open the viewer in the browser again. If opened:false, report the failure and stop. The viewer address alone cannot authenticate.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue open [--lang <code>] [--project <directory>]"],
       "args": [],
       "rules": []
     },
@@ -573,8 +515,6 @@
       "limitSeconds": 120,
       "takesProject": false,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue doctor <file>"],
       "args": [
         {
           "name": "file",
@@ -596,52 +536,43 @@
       "limitSeconds": 300,
       "takesProject": false,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue start --classpath <dump json> [--resources-from <provider dump json>] [--show <file|FQN>[#index]] [--watch <directory>]... [--no-watch] [--idle <minutes>] [--no-open]"],
       "args": [
         {
           "name": "classpath",
           "kind": "path",
-          "flag": "--classpath",
           "required": true,
           "note": "Absolute path."
         },
         {
           "name": "resourcesFrom",
           "kind": "path",
-          "flag": "--resources-from",
           "required": false,
           "note": "Absolute path."
         },
         {
           "name": "show",
           "kind": "target",
-          "flag": "--show",
           "required": false
         },
         {
           "name": "watch",
           "kind": "files",
-          "flag": "--watch",
           "required": false,
           "note": "Directories to watch besides the repository's own sources."
         },
         {
           "name": "noWatch",
           "kind": "switch",
-          "flag": "--no-watch",
           "required": false
         },
         {
           "name": "idle",
           "kind": "minutes",
-          "flag": "--idle",
           "required": false
         },
         {
           "name": "noOpen",
           "kind": "switch",
-          "flag": "--no-open",
           "required": false
         }
       ],
@@ -658,22 +589,15 @@
       "limitSeconds": 120,
       "takesProject": false,
       "outcome": true,
-      "insteadOf": {
-        "command": "warmup",
-        "reason": "setup only downloads the toolchain — the dump is warmup"
-      },
-      "usage": ["prevue setup [--offline] [--background]"],
       "args": [
         {
           "name": "offline",
           "kind": "switch",
-          "flag": "--offline",
           "required": false
         },
         {
           "name": "background",
           "kind": "switch",
-          "flag": "--background",
           "required": false
         }
       ],
@@ -690,8 +614,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
-      "insteadOf": null,
-      "usage": ["prevue warmup <file> [--variant V] [--resources-from :m] [--module :m] [--out <dump json>] [--background] [--show] [--no-open] [--project <directory>]"],
       "args": [
         {
           "name": "file",
@@ -702,44 +624,37 @@
         {
           "name": "variant",
           "kind": "word",
-          "flag": "--variant",
           "required": false
         },
         {
           "name": "resourcesFrom",
           "kind": "word",
-          "flag": "--resources-from",
           "required": false
         },
         {
           "name": "module",
           "kind": "word",
-          "flag": "--module",
           "required": false
         },
         {
           "name": "out",
           "kind": "output",
-          "flag": "--out",
           "required": false,
           "note": "Absolute path."
         },
         {
           "name": "show",
           "kind": "switch",
-          "flag": "--show",
           "required": false
         },
         {
           "name": "noOpen",
           "kind": "switch",
-          "flag": "--no-open",
           "required": false
         },
         {
           "name": "background",
           "kind": "switch",
-          "flag": "--background",
           "required": false
         }
       ],
@@ -759,8 +674,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue status [--project <directory>]"],
       "args": [],
       "rules": []
     },
@@ -775,8 +688,6 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue log [lines] [--project <directory>]"],
       "args": [
         {
           "name": "lines",
@@ -799,8 +710,6 @@
       "limitSeconds": 120,
       "takesProject": false,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue paths"],
       "args": [],
       "rules": []
     },
@@ -815,20 +724,16 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
-      "insteadOf": null,
-      "usage": ["prevue stop [--mine|--all] [--project <directory>]"],
       "args": [
         {
           "name": "mine",
           "kind": "switch",
-          "flag": "--mine",
           "required": false,
           "everyRepository": true
         },
         {
           "name": "all",
           "kind": "switch",
-          "flag": "--all",
           "required": false,
           "everyRepository": true
         }

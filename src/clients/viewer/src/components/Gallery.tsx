@@ -12,7 +12,7 @@ import { byChanged, cachedView, cardKey, commonHead, groupsOf, majorityModule, m
 import { createCardQueue, type CardImage, type CardQueue, type CardView } from '../gallery/queue';
 import { closeGallery, closeSheet, currentLayer, galleryShown, loadFiles, markShown, openGallery, openSheet, reopenSheet, sheetClosed, useLayer } from '../gallery/layer';
 import { GallerySheet, type SheetText } from './GallerySheet';
-import { Alert, FileName, Names } from './GalleryParts';
+import { Alert, FileName, GalleryImage, Names } from './GalleryParts';
 import { useVeil } from './Veil';
 
 const queue = createCardQueue(fetchGalleryCard);
@@ -54,9 +54,9 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
           : view.status === 'done' && <span className="gcard-stack" data-o={tall ? 'tall' : 'wide'}>
               {(['r', 'l'] as const).slice(0, ghosts.filter(Boolean).length).map(g => {
                 const img = shown ? ghosts[g === 'r' ? 0 : 1] : null;
-                return <span key={g} className="gcard-ghost" data-g={g}>{img && <img src={img.url} width={img.w} height={img.h} alt="" decoding="async" />}</span>;
+                return <span key={g} className="gcard-ghost" data-g={g}>{img && <GalleryImage src={img.url} width={img.w} height={img.h} alt="" decoding="async" />}</span>;
               })}
-              <span className="gcard-shot">{near && <img src={view.image.url} width={view.image.w} height={view.image.h} alt="" decoding="async"
+              <span className="gcard-shot">{near && <GalleryImage src={view.image.url} width={view.image.w} height={view.image.h} alt="" decoding="async"
                 onLoad={e => { e.currentTarget.classList.add('in'); setSettled(true); }}
                 onError={() => { setSettled(true); onLost?.(); }} />}</span>
             </span>}

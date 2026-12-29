@@ -1,8 +1,8 @@
-"""bin/prevue 의 툴체인 판정 — 구운 prevue-env 가 있어도 그것이 가리키는 공유 툴체인이 비면 없는 것이다.
+"""실행기의 툴체인 판정 — 구운 prevue-env 가 있어도 그것이 가리키는 공유 툴체인이 비면 없는 것이다.
 실행: python3 -m unittest discover -s tests/cli
 
 ~/.prevue/toolchain 을 지웠거나 같은 설치를 다른 계정이 쓰면 prevue-env 만 남는다. 파일만 보던 판정은 없는 jar 로
-서버를 띄워 JVM 이 "JavaFX 런타임 구성요소 누락"을 내며 죽었다(SDK 없는 맥 사람 확인 1회차). 진짜 bin/prevue 를
+서버를 띄워 JVM 이 "JavaFX 런타임 구성요소 누락"을 내며 죽었다(SDK 없는 맥 사람 확인 1회차). SDK와 실행기를
 임시 플러그인 디렉터리에 옮겨 HOME 을 비운 채 친다 — 사용자의 ~/.prevue 와 이 체크아웃의 build/ 는 건드리지 않는다.
 """
 
@@ -14,7 +14,7 @@ import sys
 import unittest
 
 from test_server_records import free_port
-from cli_source import copy_checkout, copy_client
+from cli_source import copy_checkout, copy_client, sdk_argv
 from launcher.call import Call, worker_argv
 from test_plan import Case, P, fake_jdk, fake_sdk
 
@@ -35,18 +35,21 @@ class Baked(Case):
         super().setUp()
         self.plugin = os.path.join(self.tmp.name, "plugin")
         copy_client(self.plugin)
-        self.cli = os.path.join(self.plugin, "bin", "prevue")
+        self.tree = os.path.join(self.plugin, "runtime")
+        self.assertTrue(os.access(os.path.join(self.plugin, "bin/prevue-mcp"), os.X_OK))
+        self.assertFalse(os.path.exists(os.path.join(self.plugin, "bin/prevue")))
+        self.assertFalse(os.path.exists(os.path.join(self.tree, "clients/cli")))
         write_env(os.path.join(self.plugin, "server", "prevue-env"))
         os.makedirs(os.path.join(self.plugin, "toolchain"))
         self.home = os.path.join(self.tmp.name, "home")
         os.makedirs(self.home)
 
-    def prevue(self, *args, **extra):
+    def prevue(self, name, arguments=None, **extra):
         env = {k: v for k, v in os.environ.items()
                if k not in ("PREVUE_PORT", "PREVUE_JDK", "CODEX_SANDBOX")}
         env.update(HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"),
                    GRADLE_USER_HOME=os.path.join(self.home, ".gradle"), NO_OPEN="1", **extra)
-        return self.answered([self.cli, *args], env)
+        return self.answered(sdk_argv(name, arguments or {}, tree=self.tree), env)
 
     def prepared_start(self, launcher, **extra):
         request = worker_argv(Call(self.tmp.name, preparation=os.path.join(self.tmp.name, "prep")), "start",
@@ -81,14 +84,14 @@ class Baked(Case):
         return trace
 
     def test_start_says_setup_instead_of_launching_on_missing_jars(self):
-        code, out = self.prepared_start(os.path.join(self.plugin, "cli/launcher"))
+        code, out = self.prepared_start(os.path.join(self.plugin, "runtime/launcher"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]))
         self.assertFalse(os.path.exists(os.path.join(self.home, ".prevue", "servers")))
 
     def test_start_after_an_update_sends_a_missing_lib_bundle_to_setup_without_gradle(self):
         self.toolchain(LAYOUTLIB, COMPILER)
         gradle = self.traced(os.path.join(self.plugin, "toolchain", "gradlew"))
-        code, out = self.prepared_start(os.path.join(self.plugin, "cli/launcher"),
+        code, out = self.prepared_start(os.path.join(self.plugin, "runtime/launcher"),
                                         PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-start"), "21.0.12"))
         self.assertEqual((code, out["missing"]), (3, ["toolchain"]), out)
         self.assertEqual(out["nextCall"], {"tool": "setup", "arguments": {"background": True}})
@@ -97,7 +100,7 @@ class Baked(Case):
     def setup_calls(self, *setup_args, body=""):
         jdk = fake_jdk(os.path.join(self.tmp.name, "jdk-setup%d" % len(os.listdir(self.tmp.name))), "21.0.12")
         trace = self.traced(os.path.join(self.plugin, "toolchain", "gradlew"), body)
-        code, out = self.prevue("setup", *setup_args, PREVUE_JDK=jdk)
+        code, out = self.prevue("setup", {"offline": bool(setup_args)}, PREVUE_JDK=jdk)
         with open(trace) as f:
             return code, out, [line.split() for line in f.read().splitlines()]
 
@@ -119,7 +122,7 @@ class Baked(Case):
     def test_offline_setup_asks_for_a_download_only_when_the_cache_lacks_it(self):
         code, out = self.offline_setup("No cached version of org.jetbrains.kotlin:kotlin-stdlib:2.0.0 available for offline mode")
         self.assertEqual((code, out["missing"]), (1, ["toolchain"]), out)
-        self.assertTrue(out["next"].endswith("prevue setup --background"), out)
+        self.assertEqual(out["nextCall"], {"tool": "setup", "arguments": {"background": True}})
 
     def test_offline_setup_points_at_the_gradle_output_when_the_download_fails_for_another_reason(self):
         code, out = self.offline_setup("Could not resolve all files for configuration ':lib'")
@@ -129,21 +132,21 @@ class Baked(Case):
         self.assertIn("Gradle output above", out["error"])
 
     def test_source_checkout_setup_bakes_from_source_then_runs_the_same_download(self):
-        self.cli = copy_checkout(self.tmp.name)
+        self.tree = copy_checkout(self.tmp.name)
         dist = os.path.join(self.tmp.name, "build", "plugin")
         os.makedirs(os.path.join(self.tmp.name, "tools"))
         bake = os.path.join(self.tmp.name, "tools", "bake-plugin.sh")
         with open(bake, "w") as f:
             f.write('echo "$*" >> "%s.ran"\nmkdir -p "$1/toolchain"\nprintf "#!/bin/sh\\necho \\"\\$*\\" >> %s/sync.ran\\n" > "$1/toolchain/gradlew"\n'
                     'chmod +x "$1/toolchain/gradlew"\n' % (bake, self.tmp.name))
-        self.prevue("setup", "--offline", PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-dev"), "21.0.12"))
+        self.prevue("setup", {"offline": True}, PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-dev"), "21.0.12"))
         with open(bake + ".ran") as f:
             self.assertEqual(f.read().split(), [dist])
         with open(os.path.join(self.tmp.name, "sync.ran")) as f:
             self.assertEqual(f.read().split(), ["-q", "syncToolchain", "--offline"])
 
     def test_source_checkout_start_serves_the_checkout_version_not_the_one_baked_at_setup(self):
-        self.cli = copy_checkout(self.tmp.name)
+        self.tree = copy_checkout(self.tmp.name)
         dist = os.path.join(self.tmp.name, "build", "plugin")
         write_env(os.path.join(dist, "server", "prevue-env"))
         with open(os.path.join(dist, "VERSION"), "w") as f:
@@ -160,7 +163,7 @@ class Baked(Case):
         for present, missing in (((LAYOUTLIB, COMPILER), True), ((LIB,), False)):
             with self.subTest(present=present):
                 self.toolchain(*present)
-                _, out = self.prevue("doctor", f)
+                _, out = self.prevue("doctor", {"file": f})
                 self.assertEqual("toolchain" in out["missing"], missing)
 
     def test_show_answers_any_start_failure_that_left_no_server_as_start_gave_it(self):
@@ -172,7 +175,7 @@ class Baked(Case):
         with open(path, "w") as f:
             json.dump({"schema": P.SCHEMA, "project": ":app", "variant": "debug", "resourceApkPath": r.apk(":app", "debug"),
                        "projectClassPath": [r.built(":app", "debug")], "classPath": ["a.jar"]}, f)
-        code, out = self.prevue("show", r.src(":app"), PREVUE_PORT=str(free_port()),
+        code, out = self.prevue("show", {"target": r.src(":app")}, PREVUE_PORT=str(free_port()),
                                 PREVUE_JDK=fake_jdk(os.path.join(self.tmp.name, "jdk-show"), "21.0.12"),
                                 ANDROID_HOME=fake_sdk(os.path.join(self.tmp.name, "sdk")))
         self.assertEqual(code, 1, out)

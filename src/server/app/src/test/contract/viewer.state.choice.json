@@ -44,6 +44,7 @@
       },
       "t": "string"
     },
+    "boot": "string",
     "buildPending": "boolean",
     "busy": "boolean",
     "choice": {
@@ -70,7 +71,9 @@
     "screen": "string",
     "selection": {
       "at": "string",
-      "bounds": "null",
+      "bounds": [
+        "number"
+      ],
       "by": "string",
       "chain": [
         "string"
@@ -288,7 +291,12 @@
         "Box",
         "Text"
       ],
-      "bounds": null,
+      "bounds": [
+        0,
+        0,
+        10,
+        10
+      ],
       "preview": {
         "fqn": "demo.CardsKt.Card1",
         "previewId": "Card1",
@@ -325,6 +333,7 @@
       }
     ],
     "settle": null,
-    "vacant": null
+    "vacant": null,
+    "boot": "<boot>"
   }
 }

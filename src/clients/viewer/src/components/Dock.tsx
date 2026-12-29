@@ -73,12 +73,16 @@ export function DeviceMenu({ dock, host }: { dock: SceneDock; host?: HTMLElement
     element?.classList.toggle('open', menu);
     if (!menu && body.current?.contains(document.activeElement)) sum.current?.focus({ preventScroll: true });
   }, [element, menu]);
+  useLayoutEffect(() => {
+    element?.toggleAttribute('data-tip-side', side);
+    return () => element?.removeAttribute('data-tip-side');
+  }, [element, side]);
   return place(<>
     <button className="tb-btn pn-sum" id="pnSum" type="button" aria-haspopup="true" aria-expanded={menu} aria-controls="pnBody"
       data-tip={sumTitle || phrase('panel.pick')} disabled={locked} ref={sum} onClick={() => dock.setMenu(!menu)}>
       <span className="pn-sum-sil">{DEVICES[checked] && <Silhouette dev={checked} />}</span><span className="nm">{checked && itemName(checked)}</span>{CHEVRON}
     </button>
-    <div className="pn-body" id="pnBody" inert={!menu && !side} ref={body}><SizePicker dock={dock} /></div>
+    <div className="pn-body" id="pnBody" inert={!menu && !side} data-tip-side={side ? undefined : ''} ref={body}><SizePicker dock={dock} /></div>
   </>, menuHost);
 }
 

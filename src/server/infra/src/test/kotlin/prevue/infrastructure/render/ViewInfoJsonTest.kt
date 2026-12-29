@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import prevue.application.domain.model.ComposableOrigin
 
 class ViewInfoJsonTest {
     @TempDir lateinit var dir: Path

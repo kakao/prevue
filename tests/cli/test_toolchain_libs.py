@@ -1,7 +1,7 @@
 """cli/toolchain_libs.py — 판올림마다 남는 lib 사본 중 어느 것을 지워도 되는가. 실행: python3 -m unittest discover -s tests/cli
 
 쓰는 곳이 보이는 사본(이 체크아웃 · 깔린 플러그인의 prevue-env, 떠 있는 서버의 클래스패스)은 지워도 된다고 하지 않는다.
-떠 있는 것을 못 보면 아무것도 지워도 된다고 하지 않는다. 진짜 bin/prevue paths 는 test_toolchain_baked 가 친다.
+떠 있는 것을 못 보면 아무것도 지워도 된다고 하지 않는다. 실행기의 paths 는 test_toolchain_baked 가 친다.
 """
 
 import os

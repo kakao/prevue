@@ -1,3 +1,4 @@
+import { stopStream } from '../runtime/pictures';
 import { get, post, reportStreamWidth, viewerStream } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, hold, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
@@ -6,7 +7,7 @@ import { store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
 import { drag, dropPress, letGo, press, pressing, release, wheel } from './input';
-import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
+import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, noteShown, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
 import { createResizeController } from './resize';
 import { zoomView } from './view';
 import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomLabel, zoomTransform, type Zoom } from './zoom';
@@ -53,7 +54,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   }
 
   let fullW = 0, fullH = 0;
-  const streaming = () => (shot.getAttribute('src') || '').startsWith('/stream');
+  const streaming = () => (shot.dataset.url || '').startsWith('/stream');
   function noteFull() {
     if (wrap.classList.contains('resize-wrap') || streaming() || (shot.getAttribute('src') || '').startsWith('data:')) return;
     if (!shot.naturalWidth) return;
@@ -75,7 +76,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     }, 120);
   }
 
-  let treeUrl: string | null = null, treeLoad: Promise<void> = Promise.resolve();
+  let treeUrl: string | null = null, shownTree: string | null = null, treeLoad: Promise<void> = Promise.resolve();
   function loadFocusTree(url: string) {
     if (url === treeUrl) return treeLoad;
     treeUrl = url;
@@ -89,8 +90,9 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       all = flatten(d.composeViewInfo || []).sort(byPick);
       nodes = narrow(all);
       setSummary(store.projectFiles.size ? '' : phrase('focus.noIndex', { n: all.length }));
-      ready = true; hover(box, null, 1); pickBox.hidden = true;
-      if (pointedImage() === shot) clearPick();
+      ready = true; hover(box, null, 1);
+      shownTree = url;
+      noteShown({ img: shot, picture: url });
     } catch (err) { setStatus(phrase('focus.tree.failed', { why: (err as Error).message }), 'error'); }
   }
 
@@ -105,6 +107,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (!f) {
       if (flight?.entering) stopFlight();
       resizeUI.disable();
+      stopStream(shot);
       if (shot.hasAttribute('src')) { shot.removeAttribute('src'); shot.dataset.url = ''; }
       for (const g of stage.querySelectorAll('img.ghost')) g.remove();
       return;
@@ -232,12 +235,14 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   stage.addEventListener('mouseleave', () => leave(box, marks));
 
   stage.addEventListener('mousedown', e => {
-    if (e.button !== 0 || resizeUI.moving()) return;
+    if (e.button !== 0) return;
+    const at = pos(e);
+    if (resizeUI.moving() && (spaceHeld || !interactiveNow() || e.altKey || !resizeUI.settle())) return;
     if (spaceHeld || (!interactiveNow() && zoom.z > 1 && !e.altKey)) { startPan(e); return; }
     if (!interactiveNow() || e.altKey) return;
     e.preventDefault();
     dropCard();
-    press(...pos(e));
+    press(...at);
   });
   window.addEventListener('mousemove', e => { if (pressing()) drag(...pos(e)); });
   window.addEventListener('mouseup', e => { if (pressing()) release(...pos(e)); });
@@ -258,7 +263,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (!n) { if (pointedImage() === shot) clearPick(); return; }
     const st = store.st, f = st.focus!, b = st.board;
     pointAt({
-      list: nodes, img: shot, hover: box, pick: pickBox, marks, host: focusView, scale: layoutScale, previewId: f.previewId,
+      list: nodes, img: shot, picture: shownTree, state: st, hover: box, pick: pickBox, marks, host: focusView, scale: layoutScale, previewId: f.previewId,
       dpPerPx: f.pxPerDp ? 1 / f.pxPerDp : null,
       seen: { file: b?.file ?? null, fn: b?.groups.find(g => g.cards.some(c => c.index === b.focus))?.name ?? null },
     }, n);
@@ -399,6 +404,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       clearTimeout(viewportTimer);
       resizeUI.suspend();
       if (!streaming()) return;
+      stopStream(shot);
       const previous = shot.getAttribute('src');
       freeze(shot);
       if (shot.getAttribute('src') === previous) shot.removeAttribute('src');

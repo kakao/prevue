@@ -23,8 +23,8 @@ public annotation class WatchRoots
 public object SourceBindings {
     @Provides @SingleIn(AppScope::class)
     internal fun sourceFiles(
-        dumps: Dumps, graph: ModuleGraph, scope: CoroutineScope, dispatchers: PrevueDispatchers, @WatchRoots roots: List<WatchRoot>,
-    ): SourceFileRepository = ProjectFiles(dumps.target.repoRoot, graph, dispatchers, scope, roots)
+        config: InfraConfig, dumps: Dumps, graph: ModuleGraph, scope: CoroutineScope, dispatchers: PrevueDispatchers, @WatchRoots roots: List<WatchRoot>,
+    ): SourceFileRepository = ProjectFiles(dumps.target.repoRoot, graph, dispatchers, scope, roots, config.extraWatch)
 
     @Provides @SingleIn(AppScope::class)
     internal fun watches(config: InfraConfig, graph: ModuleGraph, dumps: Dumps, log: InfraLog): Watches =

@@ -37,5 +37,14 @@
   { "fg": ["inset-nav"], "bg": ["surface-container"], "need": 0 },
   { "fg": ["inset-caption"], "bg": ["surface-container"], "need": 0 },
   { "fg": ["inset-cutout"], "bg": ["surface-container"], "need": 0 },
-  { "fg": ["inset-overlays"], "bg": ["surface-container"], "need": 0 }
+  { "fg": ["inset-overlays"], "bg": ["surface-container"], "need": 0 },
+  { "fg": ["on-avatar"], "bg": ["avatar-1"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-2"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-3"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-4"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-5"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-6"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-7"], "need": 3 },
+  { "fg": ["on-avatar"], "bg": ["avatar-8"], "need": 3 },
+  { "fg": ["on-surface-variant"], "bg": ["state-hover", "primary-container", "surface"], "need": 4.5 }
 ]

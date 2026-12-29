@@ -6,7 +6,7 @@ import { useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
 
-export type AppInfo = { name?: string; icon?: boolean; reveal?: boolean; prevue?: string };
+export type AppInfo = { name?: string; icon?: boolean; iconUrl?: string; reveal?: boolean; prevue?: string };
 
 const TILES = 8;
 const tileOf = (title: string) => [...title].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % TILES + 1;

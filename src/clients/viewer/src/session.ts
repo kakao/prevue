@@ -6,10 +6,10 @@ import { transition, transitioning } from './runtime/motion';
 import { store } from './runtime/store';
 import { serverText, phrase } from './runtime/strings';
 import type { Preparation } from './preparation/PreparationScreen';
-import { insetScopeChanged, receiveDecision, resizeStatusOf, screenDecision, statusHeld, type ResizeStatus } from './session-decision';
+import { insetScopeChanged, receiveDecision, resizeStatusOf, statusHeld, transitionOf, type ResizeStatus } from './session-decision';
 import type { ViewerState } from './state';
 import { frameOf, type Workspace } from './workspace/focus';
-import { clearPick } from './workspace/point';
+import { noteShown } from './workspace/point';
 import { insetOverlayView } from './workspace/view';
 
 export type Connection = 'restarting' | 'lost';
@@ -51,8 +51,8 @@ function apply(s: ViewerState) {
   store.st = s;
   if (insetScopeChanged(prev, s)) insetOverlayView.set({ on: false });
   if (transitioning()) { held = true; return; }
-  const { transition: decision, clearPick: shouldClearPick } = screenDecision(prev, s);
-  if (shouldClearPick) clearPick();
+  const decision = transitionOf(prev, s);
+  noteShown({ state: s });
   const release = () => { if (held) { held = false; draw(store.st!); } };
   const now = () => store.st!;
   if (decision.kind === 'tab') {

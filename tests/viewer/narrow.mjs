@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openFile, requireServer, toBoard } from "./prevue-server.mjs";
+import { viewerFile, openFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause } from "./browser.mjs";
 
 const viewer = process.argv[2];
@@ -47,7 +47,7 @@ try {
   await send("Page.enable");
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await size(360);
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`document.querySelectorAll('#cards > .group').length > 0 && [...document.querySelectorAll('#cards .card')].some(c => c.querySelector('.cstage img')?.style.width)`, 30_000);
 
   for (const width of [360, 480, 640]) {
@@ -118,7 +118,7 @@ try {
     const url = new URL(viewer);
     url.searchParams.set('lang', lang);
     await move(1, 1);
-    await send("Page.navigate", { url: url.href });
+    await send("Page.navigate", { url: viewerFile(url.href) });
     await until(`location.href === ${JSON.stringify(url.href)} && document.documentElement.lang === '${lang}'
       && document.querySelector(${JSON.stringify(drinkCards)})?.style.width`, 30_000);
     await evaluate('document.fonts.ready.then(() => true)');

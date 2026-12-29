@@ -31,6 +31,16 @@
       "else": { "properties": { "look": { "properties": { "status": false } } } }
     },
     {
+      "if": {
+        "properties": {
+          "look": { "properties": { "bar": { "const": "ios" } } },
+          "measured": { "properties": { "screens": { "required": ["cover"] } } }
+        }
+      },
+      "then": { "properties": { "look": { "properties": { "open": { "required": ["status"] }, "cover": { "required": ["status"] } } } } },
+      "else": { "properties": { "look": { "properties": { "open": { "properties": { "status": false } }, "cover": { "properties": { "status": false } } } } } }
+    },
+    {
       "if": { "properties": { "look": { "properties": { "bar": { "const": "ios" } } } } },
       "then": { "properties": { "measured": { "$ref": "#/definitions/iosMeasured" } } },
       "else": { "properties": { "measured": { "$ref": "#/definitions/androidMeasured" } } }
@@ -106,7 +116,7 @@
         "conditions": { "type": "object", "description": "사이트의 측정 조건 원문이다. 출처마다 키가 달라 모양을 정하지 않는다." },
         "safeArea": { "$ref": "#/definitions/edges", "description": "dp. Android 는 변마다 insets 넷의 max 다(DeviceSpecTest 가 검산)." },
         "cornerRadius": {
-          "description": "화면 모서리 반경, 사이트 값이다. 있으면 look 의 radius 를 두지 않는다 — 측정이 없는 기기(tablet)만 look.radius 다. Android 는 원 측정 roundedCorners 를 {px, dp} 로(네 모서리가 다르면 둘 다 [좌상, 우상, 우하, 좌하]), iOS 는 safearea.info 의 그 자세 conditions 그대로의 값(Display Zoom 끔 · Duo 는 SDK 와 자세)을 {pt} 로 적는다(pt = dp). px ÷ 밀도 = dp 는 생성기가 검산한다.",
+          "description": "화면 모서리 반경, 사이트 값이다. 있으면 look 의 radius 를 두지 않는다 — 측정이 없는 기기(tablet)만 look.radius 다. Android 는 원 측정 roundedCorners 를 {px, dp} 로(네 모서리가 다르면 둘 다 [좌상, 우상, 우하, 좌하]), iOS 는 safearea.info 의 그 자세 conditions 그대로의 값(Display Zoom 끔 · Duo 는 SDK 와 자세)을 {pt} 로 적는다(pt = dp). 예외는 Duo 커버 하나다 — 사이트의 세로 · 가로 값은 네 모서리를 하나로 뭉친 59 라, Apple 기기 정의(Xcode 의 iPhone Duo.simdevicetype capabilities.plist displays[0] cornerRadiusUL · UR · LR · LL)의 네 값을 세로 자세 기준으로 적는다. px ÷ 밀도 = dp 는 생성기가 검산한다.",
           "oneOf": [
             { "type": "object", "additionalProperties": false, "required": ["px", "dp"], "properties": { "px": { "$ref": "#/definitions/corners" }, "dp": { "$ref": "#/definitions/corners" } } },
             { "type": "object", "additionalProperties": false, "required": ["pt"], "properties": { "pt": { "$ref": "#/definitions/corners" } } }
@@ -150,6 +160,12 @@
         { "type": "number", "minimum": 0 },
         { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 4, "maxItems": 4 }
       ]
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
     },
     "look": {
       "description": "사이트에 없는 그림 값이다. 뷰어 빌드가 이것과 measured 의 크기로 기기 표를 만들고, 서버 빌드도 bar · 화면마다의 cutouts · radius · status 를 읽어 기기 PNG 에 바 · 카메라를 굽고 둥근 모서리 밖을 비운다(D-189, 자리는 DeviceChrome). 서버가 굽는 자리 중 눈대중인 것 — iPhone SE 3세대 status 는 시뮬레이터가 없어 눈대중한 근사다(사람 확인 전). 아래 변에 붙은 배제 상자(edge: bottom, Flip8 커버) 옆의 내비 핸들은 남은 띠 중 넓은 쪽 가운데에 둔다 — 사이트에 핸들 자리가 없다. 돌린 자세에서 아래로 온 위 카메라는 베젤 쪽이라 핸들이 비키지 않는다.",
@@ -196,6 +212,18 @@
           "description": "컷아웃 목록, 카메라 없는 화면은 []. 항목 하나가 시스템이 보고하는 컷아웃 하나다.",
           "type": "array",
           "items": { "$ref": "#/definitions/cutout" }
+        },
+        "status": {
+          "description": "iOS 접는 기기만. 자세마다의 시각 · 상태 점 중심 자리(그 자세의 화면 왼쪽 위 기준 dp). 적지 않은 자세는 상태 표시를 그리지 않고, 이 필드가 있는 화면은 홈 막대를 그리지 않는다. Duo 는 safearea.info Reserved Regions 의 시스템 자리 안에 둔다(DeviceChromeTest 가 검사).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "enum": ["portrait", "landscape-left", "landscape-right"] },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["time", "dot"],
+            "properties": { "time": { "$ref": "#/definitions/point" }, "dot": { "$ref": "#/definitions/point" } }
+          }
         },
         "btn": {
           "description": "옆 버튼 [변(1 또는 -1), 위치, 길이] 1~5개.",

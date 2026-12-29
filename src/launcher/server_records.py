@@ -1,4 +1,4 @@
-"""서버 기록(<PREVUE_HOME>/servers/server-<포트>.pid)이 살아 있는 서버를 가리키는가. bin/prevue 가 부르고, 단위 테스트는 관찰을 주입해 state 를 부른다.
+"""서버 기록(<PREVUE_HOME>/servers/server-<포트>.pid)이 살아 있는 서버를 가리키는가. 실행기가 부르고, 단위 테스트는 관찰을 주입해 state 를 부른다.
 
 기록은 서버가 끝나도 남는다. pid 는 재부팅하면 처음부터 다시 나눠 주고 같은 부팅에서도 돌아오므로, 기록의 pid 가 지금은 남의 프로세스일 수 있다 —
 kill -0 만 보면 그것을 산 서버로 읽는다(실측 2026-10-05: 재부팅 뒤 기록의 pid 419 가 root 의 systemsoundserverd 라 EPERM,
@@ -14,9 +14,7 @@ import subprocess
 import sys
 import time
 
-# bin/prevue start 의 RUN 과 Respawn.start 가 띄우는 메인 클래스. 이름을 바꾸면 여기도 바꾼다.
 SERVER_MAIN = "prevue.server.MainKt"
-# 부팅 뒤 시계가 조금 고쳐져도(NTP) 이번 부팅의 기록을 부팅 전으로 읽지 않게 둔다
 BOOT_SLACK = 60
 RECORD = re.compile(r"^server-(\d+)\.pid$")
 
@@ -58,7 +56,7 @@ def signal0(pid):
         return "ok"
     except PermissionError:
         return "eperm"
-    except (ProcessLookupError, OverflowError):   # pid 로 쓸 수 없는 큰 수도 없는 것이다
+    except (ProcessLookupError, OverflowError):
         return "esrch"
 
 
@@ -81,7 +79,7 @@ def command_of(pid):
 
 def ours(command, port):
     """그 명령줄이 그 포트의 서버인가. 포트까지 본다 — 끝난 서버의 pid 를 다른 자리의 서버가 물려받을 수 있다.
-    bin/prevue 가 --port 를 늘 넘기고 Respawn 도 인자를 그대로 잇는다. 좀비는 <defunct> 라 여기서 걸러진다.
+    실행기가 --port 를 늘 넘기고 Respawn 도 인자를 그대로 잇는다. 좀비는 <defunct> 라 여기서 걸러진다.
     포트는 수로 견준다 — --port 08792 도 8792 자리다(서버는 toInt, curl 도 10진으로 읽는다). 글자로 견주면 그 산 서버가 죽은 것이 된다."""
     words = command.split()
     return SERVER_MAIN in words and any(a == "--port" and b.isdecimal() and int(b) == port for a, b in zip(words, words[1:]))
@@ -95,14 +93,14 @@ def state(pid_text, port, mtime, boot, kill=signal0, command=command_of):
         pid = int(pid_text.strip())
     except ValueError:
         return "gone"
-    if pid <= 0:               # kill -0 은 0 · 음수를 프로세스 그룹으로 읽어 늘 성공한다
+    if pid <= 0:
         return "gone"
     if kill(pid) == "esrch":
         return "gone"
     cmd = command(pid)
     if cmd is not None:
         return "server" if ours(cmd, port) else "gone"
-    if kill(pid) == "esrch":   # 명령줄을 읽는 사이에 끝났다
+    if kill(pid) == "esrch":
         return "gone"
     return "stale" if before_boot(mtime, boot) else "unknown"
 
@@ -123,7 +121,7 @@ def sweep(path, boot):
         try:
             os.link(aside, path)
         except FileExistsError:
-            pass                   # 옮긴 뒤에 또 쓴 기록이 있다 — 그쪽이 더 새롭다
+            pass
         except OSError:
             if not os.path.exists(path):
                 try:
@@ -139,8 +137,8 @@ def sweep(path, boot):
 
 def scan(server_dir, ports=None, boot=None, kill=signal0, command=command_of, clean=False):
     """[(포트, 상태)] — 살아 있는 서버를 가리킬 수 있는 기록(server · unknown)만. ports(문자열 집합)를 주면 그 포트만 본다.
-    포트는 기록 이름의 글자 그대로다 — bin/prevue 는 server-$PORT.pid 로 쓰고 받은 줄을 grep -x "$PORT" 로 찾는다(08792 를 8792 로 주면 못 찾는다).
-    clean 이면 부팅 전에 쓴 기록 중 죽은 것이 확실한 것(gone)을 지운다 — 쌓인 기록마다 CLI 가 curl 을 친다(실측 57개에 2초).
+    포트는 기록 이름의 글자 그대로다 — 실행기가 기록 이름으로 포트를 찾는다(08792 를 8792 로 주면 못 찾는다).
+    clean 이면 부팅 전에 쓴 기록 중 죽은 것이 확실한 것(gone)을 지운다 — 쌓인 기록마다 실행기가 서버에 연결한다(실측 57개에 2초).
     pid 를 못 봐 시각으로만 죽었다고 본 것(stale)은 남긴다 — 그 판정은 시계에 기댄다."""
     out = []
     try:
@@ -160,24 +158,10 @@ def scan(server_dir, ports=None, boot=None, kill=signal0, command=command_of, cl
             continue
         try:
             s = state(text, port, mtime, boot, kill, command)
-        except Exception:          # 판정이 깨져도 죽었다고 단정하지 않는다
+        except Exception:
             s = "unknown"
         if s in ("server", "unknown"):
             out.append((m.group(1), s))
         elif clean and s == "gone" and before_boot(mtime, boot):
             sweep(path, boot)
     return out
-
-
-def main(argv):
-    """bin/prevue 만 부른다. [--clean] <servers 디렉터리> [포트…] — 한 줄에 포트\\t상태."""
-    clean = bool(argv) and argv[0] == "--clean"
-    if clean:
-        argv = argv[1:]
-    server_dir, ports = argv[0], (set(argv[1:]) or None)
-    for port, s in scan(server_dir, ports, boot_time(), clean=clean):
-        print("%s\t%s" % (port, s))
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

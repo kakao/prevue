@@ -14,7 +14,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-from cli_source import copy_client
+from cli_source import copy_client, sdk_argv
 from launcher import prevue_plan as P  # noqa: E402
 from launcher import prevue_background as B  # noqa: E402
 from launcher.call import Call, worker_argv  # noqa: E402
@@ -92,15 +92,15 @@ class Background(unittest.TestCase):
         env.update(extra)
         return env
 
-    def prevue(self, *args, cwd=None, **extra):
+    def prevue(self, name, arguments=None, *, cwd=None, **extra):
         t0 = time.time()
-        p = subprocess.run([os.path.join(self.plugin, "bin", "prevue"), *args], capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
+        p = subprocess.run(sdk_argv(name, arguments or {}, tree=os.path.join(self.plugin, "runtime")), capture_output=True, text=True, env=self.env(**extra), cwd=cwd or self.tmp.name, timeout=60)
         lines = p.stdout.strip().splitlines()
         out = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {"stdout": p.stdout, "stderr": p.stderr}
         return p.returncode, out, time.time() - t0
 
     def begin(self, sleep="20", **extra):
-        code, out, took = self.prevue("warmup", self.file, "--resources-from", ":app", "--background", FAKE_SLEEP=sleep, **extra)
+        code, out, took = self.prevue("warmup", dict(file=self.file, resourcesFrom=":app", background=True), FAKE_SLEEP=sleep, **extra)
         self.assertEqual((code, out.get("outcome")), (0, "Started"), out)
         return out, took
 
@@ -122,15 +122,15 @@ class Background(unittest.TestCase):
 
     def test_도는_동안_두_번째_warmup_은_백그라운드든_아니든_Preparing_으로_거절한다(self):
         self.begin()
-        for extra in ((), ("--background",)):
-            code, out, _ = self.prevue("warmup", self.file, *extra)
+        for background in (False, True):
+            code, out, _ = self.prevue("warmup", dict(file=self.file, background=background))
             self.assertEqual((code, out["outcome"], out["preparing"][0]["command"]), (1, "Preparing", "warmup"), out)
             self.assertEqual(out["nextCall"]["tool"], "show")
 
     def test_도는_동안_doctor_는_바로_준비_중과_경과_초를_답하고_묻지_않는다(self):
         self.begin()
         time.sleep(1.2)
-        code, out, took = self.prevue("doctor", self.file)
+        code, out, took = self.prevue("doctor", {"file": self.file})
         self.assertLess(took, 5)
         self.assertEqual((code, out["missing"], out["nextCall"]["tool"]), (1, ["preparing", "server"], "show"), out)
         self.assertGreaterEqual(out["preparing"][0]["elapsedSeconds"], 1)
@@ -138,7 +138,7 @@ class Background(unittest.TestCase):
 
     def test_도는_동안_show_는_기다렸다가_아직이면_Preparing_으로_답한다(self):
         self.begin()
-        code, out, took = self.prevue("show", self.file, "--timeout", "1")
+        code, out, took = self.prevue("show", {"target": self.file, "timeout": 1})
         self.assertEqual((code, out["outcome"]), (3, "Preparing"), out)
         self.assertIn("preparing", out["missing"])
         self.assertNotIn("ask", out)
@@ -150,14 +150,14 @@ class Background(unittest.TestCase):
         self.assertEqual((line["background"], line["command"], line["outcome"], line["exitCode"]), (True, "warmup", "Done", 0))
         self.assertTrue(os.path.isfile(line["start"]["classpath"]))
         self.assertEqual(B.handoff(self.runs, self.file), {key: line["start"][key] for key in ("classpath", "resourcesFrom")})
-        code, out, _ = self.prevue("doctor", self.file)
+        code, out, _ = self.prevue("doctor", {"file": self.file})
         self.assertEqual((out["missing"], out["nextCall"]["tool"]), (["server"], "show"), out)
         self.assertNotIn("lastRun", out)
 
     def test_실패하면_다음_doctor_가_lastRun_과_다시_묻는_질문을_싣는다(self):
         self.begin(sleep="0", FAKE_BROKEN="1")
         self.assertEqual(self.finished()["outcome"], "Failed")
-        code, out, _ = self.prevue("doctor", self.file)
+        code, out, _ = self.prevue("doctor", {"file": self.file})
         self.assertIn("dump", out["missing"])
         self.assertEqual((out["lastRun"]["command"], out["lastRun"]["outcome"]), ("warmup", "Failed"))
         self.assertTrue(out["lastRun"]["error"])
@@ -168,7 +168,7 @@ class Background(unittest.TestCase):
     def test_상한을_넘기면_멈추고_TimedOut_을_남긴다(self):
         self.begin(sleep="30", PREVUE_BACKGROUND_LIMIT="1")
         self.assertEqual(self.finished(seconds=15)["outcome"], "TimedOut")
-        code, out, _ = self.prevue("doctor", self.file)
+        code, out, _ = self.prevue("doctor", {"file": self.file})
         self.assertEqual(out["lastRun"]["outcome"], "TimedOut")
 
     def test_프로세스가_죽어_남은_기록은_다음_호출이_치운다(self):
@@ -177,7 +177,7 @@ class Background(unittest.TestCase):
         os.makedirs(self.project, exist_ok=True)
         with open(self.record, "w") as f:
             json.dump({"command": "warmup", "started": time.time(), "pid": gone.pid, "log": "x", "root": self.plugin}, f)
-        code, out, _ = self.prevue("doctor", self.file)
+        code, out, _ = self.prevue("doctor", {"file": self.file})
         self.assertNotIn("preparing", out["missing"])
         self.assertFalse(os.path.exists(self.record))
 
@@ -199,11 +199,11 @@ class Background(unittest.TestCase):
     def test_stop_mine_은_이_체크아웃의_warmup_만_setup_은_all_만_멈춘다(self):
         record, sleeper = self.setup_running()
         self.begin()
-        code, out, _ = self.prevue("stop", "--mine")
+        code, out, _ = self.prevue("stop", {"mine": True})
         self.assertEqual(out["stoppedPreparing"], [{"command": "warmup", "file": self.file}], out)
         self.assertTrue(os.path.exists(record))
         self.assertIsNone(sleeper.poll())
-        code, out, _ = self.prevue("stop", "--all")
+        code, out, _ = self.prevue("stop", {"all": True})
         self.assertEqual(out["stoppedPreparing"], [{"command": "setup"}], out)
         sleeper.wait(10)
         self.assertFalse(os.path.exists(record))
@@ -212,17 +212,17 @@ class Background(unittest.TestCase):
         record, sleeper = self.setup_running()
         self.begin()
         isolated = os.path.join(self.tmp.name, "isolated")
-        code, out, _ = self.prevue("stop", "--all", PREVUE_HOME=isolated)
+        code, out, _ = self.prevue("stop", {"all": True}, PREVUE_HOME=isolated)
         self.assertEqual((code, out.get("stoppedPreparing")), (0, None), out)
         self.assertIsNone(sleeper.poll())
         self.assertTrue(os.path.exists(record) and os.path.exists(self.record))
-        code, out, _ = self.prevue("stop", "--all")
+        code, out, _ = self.prevue("stop", {"all": True})
         self.assertEqual(sorted(item["command"] for item in out["stoppedPreparing"]), ["setup", "warmup"], out)
         self.begin(PREVUE_HOME=isolated)
-        code, out, _ = self.prevue("stop", "--all")
+        code, out, _ = self.prevue("stop", {"all": True})
         self.assertEqual((code, out.get("stoppedPreparing")), (0, None), out)
         self.assertTrue(os.path.exists(self.record))
-        code, out, _ = self.prevue("stop", "--all", PREVUE_HOME=isolated)
+        code, out, _ = self.prevue("stop", {"all": True}, PREVUE_HOME=isolated)
         self.assertEqual(out["stoppedPreparing"], [{"command": "warmup", "file": self.file}], out)
 
     def test_도는_동안_두_번째_setup_은_Preparing_으로_거절한다(self):
@@ -278,14 +278,14 @@ class Background(unittest.TestCase):
     def test_setup_만_돌고_덤프가_없으면_show_는_Preparing_이_아니라_덤프를_묻는다(self):
         record, _ = self.setup_running()
         shutil.rmtree(os.path.join(self.home, ".prevue", "toolchain"))
-        code, out, _ = self.prevue("show", self.file, "--timeout", "1")
+        code, out, _ = self.prevue("show", {"target": self.file, "timeout": 1})
         self.assertEqual(out["missing"][:2], ["preparing", "dump"], out)
         self.assertEqual(code, 3)
         self.assertNotEqual(out.get("outcome"), "Preparing", out)
         self.assertIn("ask", out)
 
     def test_상한_값이_숫자가_아니어도_명령이_죽지_않는다(self):
-        code, out, _ = self.prevue("doctor", self.file, PREVUE_BACKGROUND_LIMIT="30m")
+        code, out, _ = self.prevue("doctor", {"file": self.file}, PREVUE_BACKGROUND_LIMIT="30m")
         self.assertIn("missing", out)
 
     def test_덤프는_떴지만_고를_것이_남았으면_서버를_띄우지_않고_고르기를_묻는다(self):

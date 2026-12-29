@@ -1,6 +1,7 @@
 package prevue.infrastructure.bindings
 
 import java.io.File
+import prevue.infrastructure.controller.http.RequestAccess
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -14,7 +15,6 @@ import prevue.infrastructure.controller.http.HttpGateway
 import prevue.infrastructure.controller.browser.FrameStreamer
 import prevue.infrastructure.controller.browser.ViewerFeed
 import prevue.infrastructure.controller.browser.BrowserPresenter
-import prevue.infrastructure.controller.hotswap.HotSwapRunner
 
 public class PrevueCheckout(internal val viewer: File, internal val root: String? = null) {
     internal val version: String? = File(viewer.absoluteFile.parentFile, "VERSION").takeIf { it.isFile }?.readText()?.trim()
@@ -29,7 +29,9 @@ public class TargetRepo(
 
 public class EntryHooks(
     internal val port: Int,
+    internal val access: RequestAccess,
     public val log: (String) -> Unit = {},
+    internal val onRestart: (() -> Unit)? = null,
     internal val onShutdown: () -> Unit = {},
 )
 
@@ -39,7 +41,7 @@ public class EntryPoints @Inject internal constructor(
     internal val feed: ViewerFeed,
     internal val frames: FrameStreamer,
     presenter: BrowserPresenter,
-    internal val hotSwap: HotSwapRunner,
+    internal val hotSwap: WatchInput,
     private val relay: Relay,
     private val firstShow: FirstShow,
     log: EntryLog,

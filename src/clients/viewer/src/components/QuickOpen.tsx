@@ -1,7 +1,5 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
-import { fetchPreviewFiles, post } from '../runtime/api';
-import { applyReveal, cancelReveal, reveal } from '../runtime/board';
-import { flash } from '../runtime/capsule';
+import { fetchPreviewFiles } from '../runtime/api';
 import type { Connection } from '../session';
 import { store } from '../runtime/store';
 import { hideReactKeys, useHost } from '../host';
@@ -9,7 +7,7 @@ import { matchFile, type FileEntry, type FileMatch, type PreviewFile } from '../
 import { moduleOf } from '../module-name';
 import { useMessages, type Messages } from '../messages';
 import { activeKey, type ViewerState } from '../state';
-import { closeGallery } from '../gallery/layer';
+import { openPreview } from '../workspace/open';
 import { OpenIcon } from './FileIcon';
 
 
@@ -225,22 +223,11 @@ function arm() {
   setTimeout(() => { if (closeOnDraw === t) closeQuickOpen(); }, 1500);
 }
 
-async function pick(it: SearchRow, { phrase, serverText }: Messages) {
-  const f = it.f, st = store.st, fn = it.fn ? it.fn.fn : null;
-  remember(f.path, true);
-  if (f.path === activeKey(st)) {
-    closeGallery();
-    reveal(f.path, fn);
-    if (st?.screen === 'focus' && st.focus) { arm(); post('/viewer/exit'); }
-    else { closeQuickOpen(); applyReveal(); }
-    return;
-  }
-  reveal(f.path, fn);
-  arm();
-  const r = await post('/viewer/open', { file: f.path }).then(r => r.json()).catch((e: Error) => ({ ok: false, message: phrase('open.failed', { why: e.message }) }));
-  if (r.ok) return;
-  closeOnDraw = 0; cancelReveal();
-  flash(serverText(r.message) || phrase('open.cannot'));
+function pick(it: SearchRow, messages: Messages) {
+  remember(it.f.path, true);
+  return openPreview({ file: it.f.path }, it.fn?.fn ?? null, messages, {
+    revealing: closeQuickOpen, leaving: arm, failed: () => { closeOnDraw = 0; },
+  });
 }
 
 const bindField = (el: HTMLInputElement | null) => { if (el) field = el; else if (field && !field.isConnected) field = null; };

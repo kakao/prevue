@@ -34,7 +34,7 @@
 Prevue는 저장할 때마다 1초 안팎으로 Preview를 다시 그려 에이전트에게 보여 줍니다. 에이전트가 혼자 고치고 확인하니, 사람은 다 된 화면만 보면 됩니다.
 
 <p align="center">
-  <img src="assets/agent-loop.ko.png" width="720"
+  <img src="assets/agent-loop.ko.png" width="1000"
        alt="Prevue 이전과 이후의 UI 수정 루프 비교">
 </p>
 
@@ -155,21 +155,31 @@ ForYouScreen.kt Preview 실행해줘
 
 Kotlin Multiplatform · Compose Multiplatform 프로젝트라면 commonMain의 파일 이름을 똑같이 말하면 됩니다.
 
+> [!WARNING]
+> 미리보기는 지정한 Kotlin 파일을 컴파일해 실행합니다. 출처를 알 수 없는 파일은 미리보기로 열지 마세요.
+
 따로 설정할 것은 없습니다. 처음 실행할 때 필요한 준비는 에이전트가 진행하고, 단계마다 확인을 받습니다. 준비가 끝나면 브라우저가 열리고 그 파일의 `@Preview`가 모두 뜹니다.
 Prevue는 프로젝트의 빌드 파일 · 플러그인 · 태스크를 바꾸지 않고, 프로젝트 안에 파일도 만들지 않습니다. Gradle은 모듈마다 처음 한 번만 돌고, 그 뒤로는 공용 모듈을 고쳐도 바로 다시 그립니다.
 
-### MCP를 지원합니다
+### 에이전트가 실행합니다
 
-플러그인이 Prevue 도구(MCP 서버)를 함께 싣고, 에이전트는 Prevue를 이 도구로 먼저 부릅니다. 도구가 없을 때만 `prevue` 명령으로 돕니다. 컴파일 실패도 정상 응답으로 돌아와, 에이전트가 멈추지 않고 코드를 고쳐 다시 부릅니다.
+플러그인이 Prevue 도구(MCP 서버)를 함께 싣고, 에이전트는 이 도구로만 Prevue를 실행합니다. 직접 입력할 명령은 없습니다. `show`는 처음 두 장, `wait`는 바뀐 카드를 응답에 붙입니다. 컴파일 실패도 정상 응답으로 돌아와, 에이전트가 멈추지 않고 코드를 고쳐 다시 부릅니다.
 
-| | `prevue` 명령 | MCP 도구 |
+에이전트가 Prevue를 찾지 못한다고 하면 **연결을 확인하세요.**
+
+| | 연결됐는지 보기 | 연결되지 않았다면 |
 |---|---|---|
-| 결과 보기 | 에이전트가 PNG 파일을 엽니다 | `show`는 처음 두 장, `wait`는 바뀐 카드를 480px 폭으로 응답에 붙입니다 |
-| Codex 설정 | 전역 샌드박스 설정을 넣고 다시 시작 | 넣을 것 없음 — `setup` · `warmup`에서 **Always allow** 한 번 |
-| 긴 편집 루프, Claude Code | 14턴 · 입력 토큰 447k | 11턴 · 317k (−29%) |
-| 긴 편집 루프, Codex | 20턴 · 입력 토큰 660k | 15턴 · 468k (−29%) |
+| Claude Code | `claude mcp list`에 `plugin:prevue:prevue`가 연결됨으로 나옵니다 | `/mcp`에서 다시 연결하거나 Claude Code를 다시 시작합니다 |
+| Codex | `codex mcp list`에 `prevue`가 enabled로 나옵니다 | Codex를 다시 시작합니다 |
 
-<sub>편집 루프 수치는 스킬 평가 결과입니다 — 편집과 `wait` 세 번 · 컴파일 실패 한 번, 5회 중앙값, 입력 토큰은 캐시 포함.</sub>
+그래도 연결되지 않으면 `xcode-select -p`를 실행해 보세요. Command Line Tools가 없으면 도구가 시작되지 않습니다.
+
+**권한 요청을 거절하면** 에이전트는 거기서 멈추고 다른 방법으로 실행하지 않습니다. 준비되면 다시 부탁하고 허용해 주세요. Codex에서는 `setup`과 `warmup`에서 **Always allow**를 한 번 고르면 됩니다.
+
+**알려진 제약**
+
+- 뷰어는 에이전트를 통해서만 열립니다. 주소만 열면 프리뷰 대신 안내가 나옵니다. SSH 포트 포워딩으로 원격 브라우저에서 새 뷰어를 열 수도 없습니다.
+- 스크립트나 터미널에서 Prevue를 따로 실행할 수 없습니다.
 
 ### 업데이트
 
@@ -185,8 +195,14 @@ codex plugin marketplace upgrade
 codex plugin add prevue@prevue
 ```
 
+**0.27 이하에서 업데이트한다면**
+
+- **`prevue` 명령이 없어졌습니다.** 이 명령을 부르던 스크립트는 동작하지 않습니다. 대신 [에이전트에게 부탁하기](#에이전트에게-부탁하기)처럼 에이전트에게 말하세요.
+- **업데이트한 뒤 에이전트를 다시 시작하세요.** 열려 있던 세션은 옛 버전을 계속 씁니다.
+- **0.27에서 띄운 프리뷰 서버가 남아 있을 수 있습니다.** 새 버전을 막지는 않지만 1시간 동안 쓰지 않아 스스로 꺼질 때까지 메모리를 씁니다. 바로 끄려면 에이전트에게 Prevue 서버를 모두 꺼 달라고 하세요. 0.26 이하라면 업데이트하기 전에 꺼 주세요. 새 버전은 그 서버를 찾지 못합니다.
+
 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
-막히면 에이전트에게 `prevue log`를 읽어 달라고 하세요. 그래도 안 되면 [이슈로 알려 주세요](https://github.com/kakao/prevue/issues/new?template=not-working.yml).
+막히면 에이전트에게 Prevue 서버 로그를 읽어 달라고 하세요. 그래도 안 되면 [이슈로 알려 주세요](https://github.com/kakao/prevue/issues/new?template=not-working.yml).
 
 ## 지원 범위
 
@@ -217,21 +233,20 @@ codex plugin add prevue@prevue
 
 - **측정 사양** — Apple Silicon 14코어 · RAM 36GB. Android Studio 2026.1.3은 2026-09-22에, Prevue(develop `feb5c6e`)는 2026-10-23에 측정했습니다
 - **First Preview** — Android Studio는 프로젝트를 연 때부터, Prevue는 서버를 띄운 때부터 잽니다
-- **Memory** — Android Studio는 IDE와 Gradle 데몬의 합계입니다. Prevue는 모듈을 오가며 오래 써도 최대 1.6GB였고, 1시간 쓰지 않으면 스스로 종료됩니다(`prevue start --idle <분>`으로 조절)
+- **Memory** — Android Studio는 IDE와 Gradle 데몬의 합계입니다. Prevue는 모듈을 오가며 오래 써도 최대 1.6GB였고, 1시간 쓰지 않으면 스스로 종료됩니다(시간은 에이전트에게 말해 바꿀 수 있습니다)
 - **Disk** — JDK 25 이상에서는 `~/.prevue/aot`에 클래스 캐시 200MB 안팎이 더 듭니다
 - **리터럴 · 리소스 값 저장**은 컴파일을 건너뛰어 더 빠릅니다
 
-## 명령
+## 에이전트에게 부탁하기
 
-에이전트가 쓰는 Prevue 도구 뒤의 명령(명령마다 도구 하나)이라 직접 입력할 일은 드뭅니다. 실행 파일은 플러그인이 설치된 디렉터리의 `bin/prevue`입니다.
-전체 명령과 종료 코드는 `prevue --help`로, 명령별 설명은 `prevue <명령> --help`로 봅니다. 직접 쓸 만한 명령은 네 가지입니다.
+도구 이름은 몰라도 됩니다. 하고 싶은 일을 편하게 말하세요.
 
-| 명령 | 하는 일 |
+| 이렇게 말하면 | 하는 일 |
 |---|---|
-| `prevue open` | 닫은 뷰어를 브라우저에 다시 엽니다 |
-| `prevue stop` | 그 저장소에서 띄운 서버를 끕니다(`--all`이면 떠 있는 서버 전부) |
-| `prevue log` | 서버 로그 — 막혔을 때 에이전트에게 읽어 달라고 합니다 |
-| `prevue paths` | 툴체인 · 덤프 · 산출물의 위치와 크기 — 지울 곳을 찾을 때 |
+| "Prevue 뷰어 다시 열어줘" | 닫은 뷰어를 브라우저에 다시 엽니다 |
+| "Prevue 서버 꺼줘" | 그 저장소의 서버를 끕니다. "모두 꺼줘"라고 하면 떠 있는 서버를 전부 끕니다 |
+| "Prevue 서버 로그 읽어줘" | 왜 막혔는지 찾습니다 |
+| "Prevue가 용량을 얼마나 써?" | 내려받은 구성 요소, 빌드 설정, 그림의 위치와 크기를 알려 줍니다. 지울 곳을 고를 때 씁니다 |
 
 ## Contributors
 

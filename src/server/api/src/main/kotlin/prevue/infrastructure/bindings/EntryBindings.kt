@@ -24,7 +24,7 @@ import prevue.application.lang.MonotonicClock
 public object EntryBindings {
     @Provides
     internal fun seat(hooks: EntryHooks, checkout: PrevueCheckout, target: TargetRepo): HttpSeat =
-        HttpSeat(hooks.port, checkout.root, checkout.viewer, target.outDir, checkout.version)
+        HttpSeat(hooks.port, checkout.root, checkout.viewer, target.outDir, hooks.access, checkout.version)
 
     @Provides
     internal fun log(hooks: EntryHooks): EntryLog = EntryLog(hooks.log)
@@ -49,8 +49,7 @@ public object EntryBindings {
 
     @Provides
     internal fun shutdown(hooks: EntryHooks, feed: ViewerFeed): HttpShutdown = HttpShutdown { restart ->
-        if (restart) feed.announceRestart()
-        hooks.onShutdown()
+        if (restart) { feed.announceRestart(); (hooks.onRestart ?: hooks.onShutdown)() } else hooks.onShutdown()
     }
 
     @Provides @SingleIn(AppScope::class)

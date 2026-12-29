@@ -44,6 +44,7 @@
       },
       "t": "string"
     },
+    "boot": "string",
     "buildPending": "boolean",
     "busy": "boolean",
     "choice": "null",
@@ -63,12 +64,9 @@
     "screen": "string",
     "selection": {
       "at": "string",
-      "bounds": {
-        "h": "number",
-        "w": "number",
-        "x": "number",
-        "y": "number"
-      },
+      "bounds": [
+        "number"
+      ],
       "by": "string",
       "chain": [
         "string"
@@ -79,6 +77,9 @@
       "line": "number",
       "node": "string",
       "ok": "boolean",
+      "origin": {
+        "kind": "string"
+      },
       "preview": {
         "file": "string",
         "fqn": "string",
@@ -285,12 +286,12 @@
         "Box",
         "Text"
       ],
-      "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 10,
-        "h": 10
-      },
+      "bounds": [
+        0,
+        0,
+        10,
+        10
+      ],
       "preview": {
         "fqn": "demo.CardsKt.Card0",
         "previewId": "Card0",
@@ -303,7 +304,10 @@
       "tree": "<repo>/out/Card0-0.viewinfo.json",
       "interactive": false,
       "by": "viewer",
-      "at": "<at>"
+      "at": "<at>",
+      "origin": {
+        "kind": "compose"
+      }
     },
     "choice": null,
     "tabs": [
@@ -319,6 +323,7 @@
       }
     ],
     "settle": null,
-    "vacant": null
+    "vacant": null,
+    "boot": "<boot>"
   }
 }

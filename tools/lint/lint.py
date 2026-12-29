@@ -47,7 +47,7 @@ def read_layers(properties):
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
 # build-logic(D-140)의 convention plugin 도 제품 소스다.
-ROOTS = ("src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
+ROOTS = ("src/clients/watcher/src/main/kotlin/", "src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
     "src/server/%s/src/main/kotlin/" % m for m in MODULES)
 # 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
 # 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
@@ -58,7 +58,7 @@ OLD_ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
 TEST_SETS = tuple((m, s) for m in ("app", "fake") + MODULES for s in ("test", "integrationTest")) + (("fake", "main"),)
-TEST_ROOTS = tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+TEST_ROOTS = ("src/clients/watcher/src/test/kotlin/",) + tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
 OLD_TEST_ROOTS = ("src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("daemon", "test"), ("daemon", "integrationTest")))
 TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/|/fake/src/main/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
@@ -72,12 +72,12 @@ def detekt_reports(modules):
         "%s/%s/%s/reports/detekt/main.xml" % (PLUGIN, LINT_BUILD, m) for m in modules)
 
 
-DETEKT_REPORTS = detekt_reports(MODULES)
+DETEKT_REPORTS = detekt_reports(MODULES + ("watcher",))
 
 
 def test_reports():
     return tuple("%s/%s/%s/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, m, s)
-                 for (m, s), root in zip(TEST_SETS, TEST_ROOTS) if os.path.isdir(root))
+                 for (m, s), root in zip((("watcher", "test"),) + TEST_SETS, TEST_ROOTS) if os.path.isdir(root))
 
 
 BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep",
@@ -387,15 +387,20 @@ def changed_lines(base):
     return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
 
 
-SCRIPT_PATHS = ("src/clients/cli", "src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/cli")
-BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/cli/*/**",)
+DEV_SCRIPTS = ("tools/dev_client.py", "tools/setup-offline.py", "tools/fixture-warmup.py", "tools/stop-worktree.py")
+SCRIPT_PATHS = DEV_SCRIPTS + ("src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/runtime")
+BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/runtime/*/**",)
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
 VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storybook-static/", "src/clients/viewer/assets/")
 
 
 def script_file(path):
-    return re.fullmatch(r"(?:plugin|src/clients/cli)/bin/[^/]+|(?:plugin/cli|src/(?:launcher|clients/(?:cli|sdk|mcp)))/[^/]+\.py", path) is not None
+    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/clients/mcp)/bin/[^/]+|(?:plugin/runtime|src/(?:launcher|clients/(?:sdk|mcp)))/[^/]+\.py", path) is not None
+
+
+def script_source(path):
+    return path in DEV_SCRIPTS or (path.startswith("src/") and script_file(path))
 
 
 def viewer_file(path):
@@ -408,23 +413,30 @@ def kotlin_file(path):
 
 
 def touched_files(base):
-    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH)
+    pathspecs = ROOTS + OLD_ROOTS + TEST_ROOTS + OLD_TEST_ROOTS + (VIEWER_PATH, OLD_VIEWER_PATH) + SCRIPT_PATHS + BAKED_SCRIPT_COPIES
     out = set()
     for ln in git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs).splitlines():
         parts = ln.split("\t")
         if parts[0] in ("A", "M", "T") or parts[0].startswith("R") and parts[0] != "R100":
             out.add(parts[-1])
     out.update(git("ls-files", "--others", "--exclude-standard", "--", *pathspecs).splitlines())
-    return sorted(p for p in out if os.path.exists(p) and (kotlin_file(p) or viewer_file(p)))
+    return sorted(p for p in out if os.path.exists(p) and (kotlin_file(p) or viewer_file(p) or script_source(p)))
 
 
 def stale_comments(touched, new):
     found = []
-    for path in (p for p in touched if kotlin_file(p)):
+    for path in (p for p in touched if kotlin_file(p) or script_source(p)):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skip = {f.line for f in new if f.path == path}
-        found.extend(Finding(path, line, "comment/stale", comments.STALE_ADVICE) for line in comments.kotlin_stale(text, skip))
+        if kotlin_file(path):
+            lines, advice = comments.kotlin_stale(text, skip), comments.STALE_ADVICE
+        else:
+            try:
+                lines, advice = comments.script_stale(path, text, skip), comments.SCRIPT_STALE_ADVICE
+            except ValueError as error:
+                raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
+        found.extend(Finding(path, line, "comment/stale", advice) for line in lines)
     try:
         found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p)]))
     except RuntimeError as error:
@@ -444,7 +456,7 @@ def new_script_comments(base):
         try:
             previous = git("show", f"{base}:{moved.get(path, path)}", check=False)
             if not previous and path.startswith("src/"):
-                old_dir = "bin" if "/bin/" in path else "cli"
+                old_dir = "bin" if "/bin/" in path else "runtime"
                 previous = git("show", f"{base}:plugin/{old_dir}/{os.path.basename(path)}", check=False)
             hits = comments.new_script_comments(path, text, lines, previous)
         except ValueError as error:
@@ -532,9 +544,9 @@ def main(argv):
     changed = changed_lines(base)
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *(ROOTS + OLD_ROOTS)))
     new = new_comments(srcs, changed, lambda path: git("show", "%s:%s" % (base, moved.get(path, path)), check=False))
+    new += new_script_comments(base)
     findings.extend(new)
     findings.extend(stale_comments(touched_files(base), new))
-    findings.extend(new_script_comments(base))
 
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print("%s:%d  %s  %s" % (f.path, f.line, f.rule, f.advice))

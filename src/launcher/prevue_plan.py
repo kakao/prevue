@@ -1,4 +1,4 @@
-"""CLI 의 판정. 무엇이 있는지 보고(관찰) 무엇을 할지 정한다 — 모듈 · 변형 · 덤프 유효성 · 리소스 제공자 · doctor 병합 · Gradle 오류.
+"""실행기의 판정. 무엇이 있는지 보고(관찰) 무엇을 할지 정한다 — 모듈 · 변형 · 덤프 유효성 · 리소스 제공자 · doctor 병합 · Gradle 오류.
 
 실행기가 모은 관찰로 판정합니다. 파일 기반 판정은 가짜 저장소 트리로 시험할 수 있습니다(tests/cli).
 macOS 기본 python3(3.9)에서 돈다.
@@ -13,23 +13,13 @@ from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
 from launcher import prevue_background as background
 from launcher.locations import HELP
 
-# 덤프 규약 번호. 덤프에 적히는 경로 규칙이 바뀌면 여기와 init 스크립트를 함께 올린다.
-# 도구 버전이 아니라 이 숫자로 판정하므로, 규약이 그대로인 패치에서는 아무도 다시 뜨지 않는다.
-# 옛 규약을 받아 주는 길은 없다 — 번호가 다르면 다시 뜬다.
 SCHEMA = 3
 
-# 덤프 JSON 의 자리. 테스트가 가짜 홈으로 바꾼다.
 PROJECTS = os.path.join(os.path.expanduser("~"), ".prevue", "projects")
 
-# AGP가 변형별로 가르는 디렉터리들. 여기 있는 이름이 그 모듈에 **실재하는** 변형이다.
-# 어느 것이 debug 계열인지는 여기서 고르지 않는다 — 이름을 그대로 올려 보낸다.
 VARIANT_DIRS = ("compile_symbol_list javac runtime_library_classes_jar runtime_library_classes_dir compile_library_classes_jar "
                 "built_in_kotlinc packaged_res merged_res classes").split()
 
-
-# ── 관찰 ────────────────────────────────────────────────────────────────────
-# 여기서 하는 일은 **무엇이 있는지 보는 것**뿐이다. 무엇이 앱 모듈인지는 판정하지 않는다 —
-# 저장소마다 다르고, 규칙으로 박으면 남의 프로젝트에서 틀린다. 관찰된 후보가 하나뿐일 때만 코드가 넘긴다.
 
 def repo_key(repo):
     """저장소 루트 → ~/.prevue/projects 아래의 키. bash repo_key 와 같은 문자열이다."""
@@ -78,7 +68,6 @@ def module_of(repo, path):
     return None
 
 
-# include( … ) 의 괄호 안, 괄호가 없는 Groovy 는 쉼표로 끝나는 줄까지. includeBuild 는 \b 에서 걸러진다.
 INCLUDE = re.compile(r"\binclude\b\s*(?:\(([^)]*)\)|((?:[^\n]*,[ \t]*\n)*[^\n]*))")
 
 
@@ -97,7 +86,7 @@ def settings_modules(repo):
         if os.path.isfile(p):
             with open(p, encoding="utf-8", errors="ignore") as f:
                 t = f.read()
-            t = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", t, flags=re.S))   # 주석 처리한 include 는 없는 모듈이다
+            t = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", t, flags=re.S))
             mods = []
             for m in INCLUDE.finditer(t):
                 for s in re.findall(r"[\"']([A-Za-z0-9_.:-]+)[\"']", m.group(1) if m.group(1) is not None else m.group(2)):
@@ -117,7 +106,6 @@ def variants_observed(repo, module):
 
 
 def _first_apk(d, depth):
-    # find -maxdepth 2 의 첫 결과와 같은 순서 — 디렉터리 순서대로 깊이 우선
     try:
         entries = list(os.scandir(d))
     except OSError:
@@ -150,20 +138,10 @@ def resource_apks(repo):
     return rows
 
 
-# ── 변형 규칙 ────────────────────────────────────────────────────────────────
-# 사람에게 묻지 않고 찍되, 무엇으로 찍었는지(by)를 함께 돌려준다.
-# 1순위는 **최신성**이다 — 이미 구워 둔 변형을 고르면 warmup 이 산출물을 재사용해 몇 초로 끝나고, 아니면 의존 모듈까지
-# 처음부터 컴파일한다(이슈 #3: 알파벳 첫째 dev2Debug 를 골라 23개 모듈 6분, 개발자가 빌드하던 것은 devDebug).
-# flavor 가 많은 저장소에서 개발자가 쓰는 변형은 브랜치마다 달라 정렬 규칙으로는 따라가지 못한다.
-# 최신성이 없으면(한 번도 빌드 안 됨) Android Studio 의 기본 규칙으로 찍는다 — isDefault, 없으면 debug + 차원마다 알파벳 첫째.
-# 여기서는 debug 계열만 받는다(하드 제약: 릴리스·minify 는 클릭을 코드로 잇는 소스 정보를 지운다). 틀리면 --variant 로 바꾼다.
-
 def _cap(s):
     return s[:1].upper() + s[1:]
 
 
-# KMP 의 Android 라이브러리 플러그인은 변형이 이것 하나뿐이다(빌드 타입이 없다). debug 가 아니어도 소스 정보가 들어 있어(Kotlin 2.1.20 기본값)
-# 클릭을 코드로 잇는 데 문제가 없다(D-108).
 KMP_VARIANT = "androidMain"
 
 
@@ -192,8 +170,6 @@ def last_built(module_dir_, name):
     안을 다 뒤지면 대형 앱 모듈에서 3초라 doctor 마다 치를 수 없다. 코틀린 플러그인 내부 경로라 바뀔 수 있다 — 바뀌면 None 이 되어
     다음 순위로 넘어갈 뿐이다.
     """
-    # KMP 는 태스크 이름이 다르다 — 새 플러그인 compileAndroidMain, 옛 조합 compile<변형>KotlinAndroid
-    # 둘이 함께 있으면(KMP 로 옮긴 모듈의 옛 기록) 새것을 본다
     times = []
     for task in ("compile%sKotlin" % _cap(name), "compile%sKotlinAndroid" % _cap(name), "compile%s" % _cap(name)):
         try:
@@ -239,8 +215,6 @@ def resource_variant(repo, module, want):
     return v or pick(names)[0] or want
 
 
-# ── 덤프 ─────────────────────────────────────────────────────────────────────
-
 def dump_path(projects, repo, module, variant):
     """덤프 JSON 은 저장소 밖에 둔다(NFR-2). bash dump_out 과 같은 경로다."""
     return os.path.join(projects, repo_key(repo), "%s-%s.json" % (module.lstrip(":").replace(":", "_"), variant))
@@ -277,7 +251,7 @@ def dump_why(path):
 def build_files(repo, module):
     """저장소 상대 경로 목록. 없는 파일도 싣는다 — 새로 생긴 것도 바뀐 것이다."""
     mod = os.path.relpath(module_dir(repo, module), repo) if module.strip(":") else ""
-    own = [mod + "/build.gradle.kts", mod + "/build.gradle"] if mod else []   # 루트 프로젝트(":")는 루트 파일이 곧 제 것이다
+    own = [mod + "/build.gradle.kts", mod + "/build.gradle"] if mod else []
     return own + list(ROOT_BUILD_FILES)
 
 
@@ -329,11 +303,6 @@ def build_files_changed(path, d):
 def dump_ok(path):
     return bool(path) and os.path.exists(path) and dump_why(path) is None
 
-
-# ── 리소스 제공자 ─────────────────────────────────────────────────────────────
-# 관찰로만 좁힌다 — 틀린 테마는 화면이 뜨긴 뜨는데 다르게 떠서 알아채기 어렵다. 앱 덤프가 이 모듈을 담지 않으면
-# 그 앱의 테마는 이 화면의 것이 아니므로 뺀다. 그래도 둘 이상이면(core:ui 처럼 두 앱이 함께 담는 모듈) 사람이 고르고, 그 답을 기억한다.
-# 변형 이름이 맞는 앱을 고르는 식의 짐작은 하지 않는다.
 
 REMEMBERED = "resources-from.json"
 
@@ -402,7 +371,6 @@ def pick_provider(rows, module, projects_dir):
     if len(mods) == 1:
         return mods[0], "only", mods
     holds = _app_holds(projects_dir, module)
-    # 어느 앱도 담지 않았다면 덤프가 이 모듈보다 낡은 것이다 — 좁힐 근거가 못 되니 전부 남긴다
     left = [m for m in mods if holds.get(m) is not False] or mods
     if len(left) == 1:
         return left[0], "contains", left
@@ -415,12 +383,11 @@ def pick_provider(rows, module, projects_dir):
 def plan(repo, module, file, toolchain, gradle_jdk, projects):
     """(응답, 종료 코드). 0 준비됨 · 1 툴체인·덤프 없음 · 2 고를 것이 남았다(스킬이 사람에게 묻는다). Gradle 을 부르지 않는다.
 
-    gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. ps 를 봐야 해서 bash 가 정해 넘긴다.
+    gradle_jdk 는 "<경로>\\t<출처>" — warmup 이 Gradle 을 부를 JDK 다. 실행기가 정해 넘긴다.
     """
     moddir = module_dir(repo, module)
     variants = variants_observed(repo, module)
     vfrom = ""
-    # 이 모듈이 아직 한 번도 안 빌드됐으면 변형 이름이 없다. 그때는 저장소의 다른 모듈에서 이름을 본다.
     if not variants:
         for m in settings_modules(repo):
             variants = variants_observed(repo, m)
@@ -430,13 +397,6 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
     rows = resource_apks(repo)
     projects_dir = os.path.join(projects, repo_key(repo))
 
-    # 변형은 묻지 않고 찍는다. 근거는 순서대로 —
-    #   fresh     이 모듈에서 가장 최근에 컴파일된 debug 변형. 구워 둔 것을 골라야 warmup 이 몇 초로 끝난다(이슈 #3)
-    #   isDefault 이 저장소의 어느 덤프가 적어 둔 빌드 파일의 isDefault
-    #   rule      관찰된 이름 중 debug 계열·차원마다 플레이버 알파벳 첫째(AS 규칙). 관찰이 없으면 다른 덤프가 적어 둔 variantsKnown 에서
-    #   assumed   아무것도 관찰되지 않은 clean 저장소 — "debug" 로 두고 Gradle 이 후보를 말하면 warmup 이 규칙으로 다시 고른다
-    # 전에 뜬 덤프(record)는 고르는 근거로 쓰지 않는다 — 브랜치를 바꿔 다른 변형을 빌드하면 옛 덤프는 묵은 산출물을 가리켜,
-    # 느린 게 아니라 조용히 틀린 화면이 된다. 옛 덤프는 지우지 않고 variantChanged 로만 알린다.
     pre = module.lstrip(":").replace(":", "_") + "-"
     records, known, default_hint = [], [], None
     if os.path.isdir(projects_dir):
@@ -467,21 +427,20 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
     out = {"ok": False, "repo": repo, "module": module, "toolchain": toolchain,
            "variant": chosen or None, "variantChosenBy": chosen_by or None, "variantsObserved": variants,
            "classpath": dump if dump_ok(dump) else None,
-           "gradleJdk": gj_path or None, "gradleJdkFrom": gj_from}   # warmup 이 Gradle 을 부를 JDK — 산출물을 구운 JDK 와 같아야 재사용한다
+           "gradleJdk": gj_path or None, "gradleJdkFrom": gj_from}
     if fresh_at:
         import datetime
         out["variantBuiltAt"] = datetime.datetime.fromtimestamp(fresh_at).isoformat(timespec="seconds")
-    # 이 모듈의 덤프가 다른 변형으로만 있다 — 브랜치를 바꿔 빌드 변형이 달라졌다. ask 가 그 문장(dump-changed)으로 다시 묻는다.
     others = [r for r in records if r != chosen]
     if chosen and others and not dump_ok(dump):
         out["variantChanged"] = {"from": others}
     if not variants and known:
-        out["variantsKnown"] = sorted(set(known))   # 산출물이 없어 관찰이 아니라 덤프 기록에서 읽었다
-    why = dump_why(dump) if dump and os.path.exists(dump) else None   # 없는 것은 classpath: null 이 말한다
+        out["variantsKnown"] = sorted(set(known))
+    why = dump_why(dump) if dump and os.path.exists(dump) else None
     if why:
-        out["dumpOutdated"] = dump   # 있지만 못 쓴다. 다시 떠야 한다
+        out["dumpOutdated"] = dump
     if vfrom:
-        out["variantsObservedFrom"] = vfrom   # 이 모듈은 안 빌드됐다 — 이름을 저기서 봤다
+        out["variantsObservedFrom"] = vfrom
     if rows:
         out["resourceApks"] = rows
         mine = [r for r in rows if r["module"] == module and (not chosen or r["variant"] == chosen)]
@@ -491,8 +450,6 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
     if not chosen:
         choose.append("variant")
 
-    # 자기 리소스 APK가 관찰되지 않으면 어디서 빌릴지가 남는다. "앱 모듈"이 무엇인지는 정하지 않고,
-    # 디스크에 APK가 실재하는 곳을 관찰로 좁힌다(pick_provider). 하나로 좁혀지면 고를 것이 없으므로 그대로 쓴다.
     resfrom, resdump, left = "", "", []
     if chosen and rows and not out.get("moduleHasResourceApk"):
         resfrom, by, left = pick_provider(rows, module, projects_dir)
@@ -516,8 +473,8 @@ def plan(repo, module, file, toolchain, gradle_jdk, projects):
     if choose:
         out["need"] = "choose"
         out["choose"] = choose
-        out["hint"] = ("variant means no debug variant was observed — give one with --variant. "
-                       "resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as --resources-from")
+        out["hint"] = ("variant means no debug variant was observed — give one as variant. "
+                       "resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as resourcesFrom")
         if "resourcesFrom" in choose:
             out["nextCall"] = warmup(choose="resourcesFrom", options=left)
         elif variants:
@@ -546,12 +503,10 @@ def locate_module(repo, file, for_warmup=False):
     mods = settings_modules(repo)
     if for_warmup:
         return None, with_ask({"ok": False, "need": "choose", "choose": ["module"],
-                               "error": "can't decide the module — give a file path or --module", "modules": mods,
+                               "error": "can't decide the module — give a file path or the module argument", "modules": mods,
                                "nextCall": call("warmup", file=file, project=repo, choose="module", options=mods)}, [], "")
-    return None, {"ok": False, "error": "no build.gradle above this file — give the module with --module", "file": file, "modules": mods}
+    return None, {"ok": False, "error": "no build.gradle above this file — give the module as module", "file": file, "modules": mods}
 
-
-# ── 사람에게 할 말 ───────────────────────────────────────────────────────────
 
 ASK_DIR = str(HELP / "ask")
 
@@ -564,7 +519,6 @@ def say(name, **slots):
     return text
 
 
-AGY_MCP_RULE = "mcp(prevue_prevue/*)"
 CHOOSE_ASK = {"module": "choose-module", "resourcesFrom": "choose-app", "variant": "choose-variant"}
 
 
@@ -628,8 +582,6 @@ def with_ask(out, missing, home):
     return out
 
 
-# ── doctor ──────────────────────────────────────────────────────────────────
-
 def loopback_blocked():
     import socket
     server = socket.socket()
@@ -649,7 +601,6 @@ def loopback_blocked():
         server.close()
 
 
-# agy 는 샌드박스 표지 변수를 주지 않고(1.5.20) 홈 아래 파일은 첫 설치에 아직 없을 수 있어 localhost 접속 거부로 가린다.
 def agy_sandboxed(env, blocked=loopback_blocked):
     return env.get("ANTIGRAVITY_AGENT") == "1" and blocked()
 
@@ -669,7 +620,6 @@ def codex_sandbox(env):
             text = f.read()
     except OSError:
         text = ""
-    # tomllib 은 3.11+ 라 macOS 기본 python3(3.9)에 없다 — 테이블 하나만 보면 되므로 정규식으로 읽는다.
     m = re.search(r"^\[sandbox_workspace_write\][ \t]*$(.*?)(?=^\[|\Z)", text, re.M | re.S)
     body = (m.group(1) if m else "") + "\n" + "\n".join(re.findall(r"^sandbox_workspace_write\.(.*)$", text, re.M))
     net = re.search(r"^\s*network_access\s*=\s*true\b", body, re.M) is not None
@@ -677,7 +627,6 @@ def codex_sandbox(env):
     roots = re.search(r"^\s*writable_roots\s*=\s*\[(.*?)\]", body, re.M | re.S)
     writable = roots is not None and any(r.rstrip("/") in (prevue_home, "~/.prevue") for r in re.findall(r'"([^"]*)"', roots.group(1)))
     s = {"agent": "codex", "networkDisabled": True, "configured": net and writable, "config": cfg}
-    # 설정이 들어갔어도 이 셸은 아직 막혀 있다 — 재시작 전이다. missing 에 두어야 응답의 tell 이 재시작을 안내한다.
     if net and writable:
         s["restartNeeded"] = True
     return s
@@ -698,14 +647,20 @@ def server_status(text):
 RESTART_STALE = ("resources", "build-files")
 
 
-def restart_stale(text):
+def restart_stale(text, file=""):
     """서버 status 의 stale 중 warmup 으로만 닫히는 키들. 서버가 없거나 못 읽으면 []."""
     try:
         st = json.loads(text) if text else {}
     except ValueError:
         return []
     stale = st.get("stale") if isinstance(st, dict) else None
-    return [k for k in RESTART_STALE if isinstance(stale, dict) and k in stale]
+    if not isinstance(stale, dict):
+        return []
+    reasons = [k for k in RESTART_STALE if k in stale]
+    compile_error = stale.get("compile")
+    if file and isinstance(compile_error, dict) and compile_error.get("remedyCall") == call("doctor", file=file):
+        reasons.append("compile")
+    return reasons
 
 
 def hosts(status_text, module, variant=""):
@@ -742,6 +697,13 @@ def checkout_version(root):
         return None
 
 
+def same_installation(root, other):
+    if os.path.realpath(other) == os.path.realpath(root):
+        return True
+    release = release_of(root)
+    return release is not None and release_of(other) == release
+
+
 def own(lines, root, any_version=False):
     """서버들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
     남이 띄운 서버를 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 서버도 남이다.
@@ -749,7 +711,6 @@ def own(lines, root, any_version=False):
     같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
     any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 서버까지 이 설치의 것으로 본다."""
     mine = os.path.realpath(root)
-    rel = release_of(root)
     ver = None if any_version else checkout_version(root)
     out = []
     for line in lines:
@@ -764,7 +725,7 @@ def own(lines, root, any_version=False):
         if os.path.realpath(r) == mine:
             if ver is None or v == ver:
                 out.append(line)
-        elif rel is not None and release_of(r) == rel:
+        elif same_installation(root, r):
             out.append(line)
     return out
 
@@ -802,7 +763,7 @@ def with_servers(status_text, lines, lang=""):
 
 
 def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=(), dstale=(), nojdk="", jdkver="",
-           nosdk="", jdkfrom="", preparing=(), last_runs=(), mcp=False):
+           nosdk="", jdkfrom="", preparing=(), last_runs=()):
     """(응답, 종료 코드). plan 의 판정에 서버 생존을 더한다. 빠진 것을 **전부** missing 에 순서대로 싣는다 —
     하나씩 말하면 툴체인을 승인받고 30초 뒤 덤프를 또 물어 대화가 두 번 끊긴다. 한 번에 알면 한 번에 묻는다.
     종료 0 준비됨(서버까지) · 1 빠진 것 있음 · 2 고를 것이 남았다.
@@ -877,33 +838,30 @@ def doctor(out, rc, alive, viewer, file, dmod, blocked, blocked_msg, env, dmods=
         out.pop("need", None)
     plan_next = out.pop("nextCall", None)
     out.pop("thenCall", None)
-    dump_next = plan_next if not stale or (plan_next or {}).get("tool") == "warmup" else warmup_cmd(file, out)
-    chosen = (last or {}).get("nextCall")
-    if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
-        dump_next = chosen
-    if "network" in missing:
-        out["nextCall"] = call("show", target=file, note="in a shell with network access")
-    elif runtime:
-        out["nextCall"] = call("doctor", file=file)
-    elif "toolchain" in missing:
-        out["nextCall"] = call("setup")
-        if "dump" in missing and dump_next:
-            out["thenCall"] = dump_next
-        elif file:
-            out["thenCall"] = call("show", target=file)
-    elif "dump" in missing:
-        if dump_next:
-            out["nextCall"] = dump_next
-    elif "preparing" in missing:
-        out["nextCall"] = call("show", target=file)
-    elif "server" in missing:
-        if plan_next:
+    if not blocked:
+        dump_next = plan_next if not stale or (plan_next or {}).get("tool") == "warmup" else warmup_cmd(file, out)
+        chosen = (last or {}).get("nextCall")
+        if isinstance(chosen, dict) and chosen.get("tool") == "warmup" and chosen.get("choose"):
+            dump_next = chosen
+        if runtime:
+            out["nextCall"] = call("doctor", file=file)
+        elif "toolchain" in missing:
+            out["nextCall"] = call("setup")
+            if "dump" in missing and dump_next:
+                out["thenCall"] = dump_next
+            elif file:
+                out["thenCall"] = call("show", target=file)
+        elif "dump" in missing:
+            if dump_next:
+                out["nextCall"] = dump_next
+        elif "preparing" in missing:
             out["nextCall"] = call("show", target=file)
-    else:
-        out["nextCall"] = call("show", target=file)
+        elif "server" in missing:
+            if plan_next:
+                out["nextCall"] = call("show", target=file)
+        else:
+            out["nextCall"] = call("show", target=file)
     with_ask(out, missing, env.get("HOME") or os.path.expanduser("~"))
-    if env.get("ANTIGRAVITY_AGENT") == "1" and not mcp:
-        out["mcpAllow"] = {"rule": AGY_MCP_RULE, "say": say("agy-mcp-allow", rule=AGY_MCP_RULE)}
     out["ok"] = not missing and "error" not in out
     return out, (2 if (rc == 2 or ("error" in out and not blocked)) else (1 if missing else 0))
 
@@ -956,8 +914,6 @@ def runtime_missing(jdk, found="", sdk="", jdkfrom=""):
 def warmup_cmd(file, out):
     return call("warmup", file=file, resourcesFrom=out.get("resourcesFrom"))
 
-
-# ── warmup ──────────────────────────────────────────────────────────────────
 
 def gradle_why(err):
     """Gradle stderr 에서 실패 이유 한 줄. 못 찾으면 "".
@@ -1014,14 +970,13 @@ def dump_failure(err, module, variant, variant_given, resfrom="", file="", repo=
         elif hosts:
             left = sorted(hosts)
             error = ("%s doesn't include %s — " % (resfrom, module) if resfrom else "%s is included by more than one app — " % module) + \
-                "%s is a KMP module drawn from the dump of an app that includes it; choose that app via --resources-from" % module
+                "%s is a KMP module drawn from the dump of an app that includes it; choose that app via resourcesFrom" % module
             return "", "", with_ask({"ok": False, "need": "choose", "choose": ["resourcesFrom"], "module": module, "error": error,
                                      "nextCall": call("warmup", file=file, module=None if file else module, project=repo,
                                                       choose="resourcesFrom", options=left)},
                                     [], "")
         else:
             return "", "", resp
-        # 앱을 못 찾았는데(configure-on-demand) 사람이 골랐으면 후보가 없다 — 그 앱에서 관찰된 변형을 본다
         hv = pick(hosts.get(host, []))[0] or (resource_variant(repo, host, "debug") if repo else "") or "debug"
         return "", "%s|%s" % (host, hv), resp
     retry = ""
@@ -1041,7 +996,7 @@ def warmup_resources(repo, module, variant, classpath, given, file=""):
     with open(classpath, encoding="utf-8") as f:
         if json.load(f).get("resourceApkPath"):
             return "", None
-    projects_dir = os.path.dirname(classpath)   # 덤프는 projects/<저장소 키>/ 아래에 있다
+    projects_dir = os.path.dirname(classpath)
     if given:
         given = given if given.startswith(":") else ":" + given
         remember(projects_dir, module, given)
@@ -1050,10 +1005,9 @@ def warmup_resources(repo, module, variant, classpath, given, file=""):
     mod, _, left = pick_provider(rows, module, projects_dir)
     if mod:
         return mod, None
-    # 아무것도 빌드되지 않은 저장소에는 APK가 하나도 없다 — 관찰할 후보가 없으면 include 목록에서 사람이 고른다
     left = left or [m for m in settings_modules(repo) if m != module]
     return "", with_ask({"ok": False, "need": "choose", "choose": ["resourcesFrom"], "module": module, "variant": variant,
-                         "error": "this module has no resource APK — choose which module's resources to draw with via --resources-from",
+                         "error": "this module has no resource APK — choose which module's resources to draw with via resourcesFrom",
                          "resourceApks": [r for r in rows if r["module"] in left], "classpath": classpath,
                          "nextCall": call("warmup", file=file, module=None if file else module, project=repo,
                                           choose="resourcesFrom", options=left)}, [], "")
@@ -1097,16 +1051,14 @@ def warmup_target(repo, module, variant, resfrom, plan_text, gradle_jdk):
         hv = hv if hv != KMP_VARIANT else "debug"
         if host and (host == _colon(d.get("host") or "") or dump_hosts(dump_path(PROJECTS, repo, host, hv), repo, module)):
             return variant, by, gj, gj_from, "", host, hv
-        return variant, by, gj, gj_from, "", "", ""   # 모듈 덤프는 실패할 것이라 합치면 Gradle 만 한 번 더 든다
+        return variant, by, gj, gj_from, "", "", ""
     try:
         both = combine_provider(repo, module, variant, by, resfrom)
     except OSError:
-        both = ""   # 합치는 것은 고정비를 아낄 뿐이다 — 판정이 깨져도 하나씩 뜨면 된다
+        both = ""
     return variant, by, gj, gj_from, both, "", ""
 
 
-# 단계 — (이름, 앞 시각, 뒤 시각). 시각은 init 스크립트가 남긴 것이고 start · end 는 CLI 의 벽시계다.
-# startup 은 gradlew 래퍼 · 데몬 기동/접속, finish 는 덤프를 쓴 뒤 빌드가 끝나 셸로 돌아오기까지다.
 GRADLE_PHASES = [("startup", "start", "initAt"), ("settings", "initAt", "settingsAt"), ("configure", "settingsAt", "configuredAt"),
                  ("graph", "configuredAt", "graphAt"), ("execute", "graphAt", "dumpedAt"), ("finish", "dumpedAt", "end")]
 GRADLE_TASKS = ["graphTasks", "ran", "upToDate", "fromCache", "noSource", "skipped"]
@@ -1135,7 +1087,6 @@ def gradle_run(timing, start, end, rc, runs, jdk, targets, err="", repo=""):
         except OSError:
             pass
     try:
-        # 덧붙이기다 — 같은 저장소의 warmup 둘이 함께 끝나도 줄을 잃지 않는다. 두 배로 불면 최근 것만 남겨 통째로 바꾼다.
         os.makedirs(os.path.dirname(runs), exist_ok=True)
         with open(runs, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -1151,7 +1102,7 @@ def gradle_run(timing, start, end, rc, runs, jdk, targets, err="", repo=""):
     return rec["ms"]
 
 
-def warmup_servers(lines, module, variant, root):
+def warmup_servers(lines, module, variant, root, file=""):
     """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 서버 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
     남의 것은 알리기만 한다. 다른 변형의 서버는 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 서버는
     변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 서버가 라이브러리 debug 를 그리는 경우)."""
@@ -1159,7 +1110,7 @@ def warmup_servers(lines, module, variant, root):
     stop, others = [], []
     for line in lines:
         port, _, st = line.partition("\t")
-        if port and (hosts(st, module, variant) or (hosts(st, module) and restart_stale(st))):
+        if port and (hosts(st, module, variant) or (hosts(st, module) and restart_stale(st, file))):
             (stop if line in mine else others).append(port)
     return stop, others
 
@@ -1174,7 +1125,7 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
     if resout:
         r["resourcesClasspath"] = resout
     if calls:
-        r["gradle"] = {"calls": int(calls), "ms": int(ms or 0), "runs": runs or None}   # 고정비 내역은 runs 의 줄마다
+        r["gradle"] = {"calls": int(calls), "ms": int(ms or 0), "runs": runs or None}
     if stopped.split():
         r["stoppedServers"] = [int(p) for p in stopped.split()]
     if others.split():
@@ -1186,7 +1137,7 @@ def warmup_result(out, resout, file, gj, gj_from, calls="", ms="", runs="", stop
 def previews_without_server(d, name):
     if d.get("server") is False:
         d["error"] = ("No server — the composable index lives in it. Find the file that defines or previews %s "
-                      "and run prevue show <file>, which starts one" % name)
+                      "and call show with the absolute file path as target to start one" % name)
     return d
 
 
@@ -1206,13 +1157,11 @@ def viewer_at(port, lang=""):
     return "http://127.0.0.1:%s/" % port + ("?lang=" + lang if lang else "")
 
 
-def call(tool, choose=None, options=None, note=None, **arguments):
+def call(tool, choose=None, options=None, **arguments):
     if tool in ("setup", "warmup"):
         arguments["background"] = True
     slot = {"tool": tool, "arguments": {k: v for k, v in arguments.items() if v not in (None, "", False, [])}}
     if choose:
         slot["choose"] = choose
         slot["options"] = [o for o in options or [] if o]
-    if note:
-        slot["note"] = note
     return slot

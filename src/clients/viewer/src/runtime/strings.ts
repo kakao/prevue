@@ -1,12 +1,13 @@
+import { query } from './access';
 import { createMessages } from "./messages.js";
 
 const LANGUAGES = ["en", "ko"];
-const asked = (new URL(location.href).searchParams.get("lang") || "").split("-")[0].toLowerCase();
+const asked = (query().get("lang") || "").split("-")[0].toLowerCase();
 const language = LANGUAGES.includes(asked) ? asked : "en";
 document.documentElement.lang = language;
 
 const here = import.meta.url;
-const dict: Record<string, string> = await fetch(new URL(`../strings/${language}.json`, here))
+const dict: Record<string, string> = (globalThis as { prevueStrings?: Record<string, Record<string, string>> }).prevueStrings?.[language] ?? await fetch(new URL(`../strings/${language}.json`, here))
   .then(r => (r.ok ? r.json() : {}))
   .catch(() => ({}));
 

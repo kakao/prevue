@@ -1,6 +1,4 @@
 import ast
-import contextlib
-import io
 import json
 import os
 from pathlib import Path
@@ -10,169 +8,162 @@ import unittest
 from unittest import mock
 
 from cli_source import REPO, SRC
-from clients.cli import main
 from clients.mcp import prevue_mcp
 from clients.sdk import commands
 from clients.sdk.client import Client, Reply
-from clients.sdk.contract import COMMANDS, Refusal, all_args, parse, validate
-from launcher import lifecycle
-
-VALID = {
-    "show": ["demo.X"], "wait": [], "close": ["demo.X"], "previews": ["--of", "X"], "board": [], "card": ["0"], "reload": [],
-    "render": [], "selection": [], "focus": ["0"], "touch": ["--at", "A.kt:1"], "scroll": [], "type": ["글자"], "open": [],
-    "doctor": ["A.kt"], "start": ["--classpath", "/cp.json"], "setup": [], "warmup": [], "status": [], "log": [], "paths": [], "stop": [],
-}
+from clients.sdk.contract import COMMANDS, Refusal, all_args, validate
+from launcher import lifecycle, prevue_plan as plan
+from launcher.auth import AuthenticationFailed
+from launcher.seats import Seats
 
 
 class Surfaces(unittest.TestCase):
-    def test_every_command_and_argument_is_in_the_cli_the_tools_and_the_help(self):
-        tools = {tool["name"]: tool["inputSchema"]["properties"] for tool in prevue_mcp.TOOLS if tool["name"] != "help"}
+    def test_the_tools_accept_the_declared_arguments(self):
+        tools = {tool["name"]: tool["inputSchema"] for tool in prevue_mcp.TOOLS if tool["name"] != "help"}
         self.assertEqual(list(tools), list(COMMANDS))
         for name, spec in COMMANDS.items():
             with self.subTest(name):
-                self.assertEqual(set(tools[name]), {arg["name"] for arg in all_args(spec)})
-                page = main.help_text(name)
-                self.assertTrue(page.startswith("\n".join(spec["usage"]) + "\n"))
+                self.assertEqual(set(tools[name]["properties"]), {arg["name"] for arg in all_args(spec)})
+                self.assertFalse(tools[name]["additionalProperties"])
+                self.assertTrue(prevue_mcp.call(name, {"unknown": True})["isError"])
                 for arg in spec["args"]:
-                    self.assertIn(arg.get("flag", ""), page.partition("\n\n")[0])
-                for line in spec["usage"]:
-                    self.assertEqual("--project " in line, spec["takesProject"])
-                self.assertIn("\n  %s " % name, main.help_text("index"))
+                    if arg["kind"] in ("number", "count"):
+                        for value in ["two", True] + ([arg["min"] - 1] if "min" in arg else []) + ([arg["max"] + 1] if "max" in arg else []):
+                            with self.assertRaisesRegex(Refusal, arg["name"]):
+                                validate(name, {arg["name"]: value})
 
-    def test_every_valid_call_is_read(self):
-        self.assertEqual(set(VALID), set(COMMANDS))
-        for name, words in VALID.items():
-            with self.subTest(name):
-                parse(name, words + ["--lang", "ko"] + (["--project", tempfile.gettempdir()] if COMMANDS[name]["takesProject"] else []))
+    def test_missing_server_is_a_tool_result(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, PREVUE_HOME=folder):
+            repo = Path(folder).resolve() / "repo"
+            repo.mkdir()
+            (repo / "gradlew").touch(mode=0o755)
+            result = prevue_mcp.call("status", {"project": str(repo)})
+            self.assertFalse(result["isError"])
+            answer = json.loads(result["content"][0]["text"])
+            self.assertEqual((answer["exitCode"], answer["server"]), (3, False))
 
-
-class Refusals(unittest.TestCase):
-    def refuses(self, name, words):
-        with self.assertRaises(Refusal, msg=(name, words)) as caught:
-            parse(name, words)
-        return str(caught.exception)
-
-    def test_every_command_refuses_an_unknown_option(self):
-        for name, words in VALID.items():
-            if name != "type":
-                with self.subTest(name):
-                    self.assertIn("--bogus", self.refuses(name, words + ["--bogus"]))
-
-    def test_every_command_refuses_a_left_over_argument(self):
-        repeated = {name for name, spec in COMMANDS.items() if any(arg["kind"] == "files" for arg in spec["args"])}
-        for name in set(VALID) - repeated:
-            with self.subTest(name):
-                self.refuses(name, VALID[name] + ["남음"] * 4)
-
-    def test_a_left_over_path_is_told_to_go_with_project(self):
-        self.assertIn("--project", self.refuses("stop", [__file__]))
-        self.assertNotIn("--project", self.refuses("stop", ["/없는/A.kt"]))
-
-    def test_every_number_refuses_letters_and_its_limits(self):
-        for name, spec in COMMANDS.items():
-            for arg in spec["args"]:
-                if arg["kind"] not in ("count", "number"):
-                    continue
-                words = [word for word in VALID[name] if word != "0"]
-                lead = [arg["flag"]] if "flag" in arg else []
-                with self.subTest(name, arg=arg["name"]):
-                    self.refuses(name, words + lead + ["abc"])
-                    if "max" in arg:
-                        self.refuses(name, words + lead + [str(arg["max"] + 1)])
-
-    def test_every_option_refuses_to_end_without_a_value(self):
-        for name, spec in COMMANDS.items():
-            for arg in all_args(spec):
-                if "flag" in arg and arg["kind"] != "switch" and name != "type":
-                    with self.subTest(name, arg=arg["name"]):
-                        self.assertIn(arg["flag"], self.refuses(name, VALID[name] + [arg["flag"]]))
-
-    def test_arguments_that_do_not_go_together(self):
-        for name, words in (("focus", ["0", "--on", "--off"]), ("stop", ["--mine", "--all"]), ("previews", []), ("touch", []),
-                            ("touch", ["1"]), ("touch", ["1", "2", "--at", "A.kt:1"]), ("touch", ["--at", "A.kt:1", "--thumb"]),
-                            ("show", ["demo.X", "--param", "x"]), ("show", []), ("start", []), ("card", [])):
-            with self.subTest(name, words=words):
-                self.assertTrue(self.refuses(name, words))
-
-    def outcome(self, *words):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()), mock.patch.dict(os.environ):
-            code = main.main(list(words))
-        return code, json.loads(out.getvalue())
-
-    def test_a_project_that_is_not_a_repository_never_falls_back_to_another(self):
+    def test_an_invalid_project_never_falls_back_to_another(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(Client, "run_lifecycle") as ran:
-            for project in (folder, os.path.join(folder, "gone")):
-                with self.subTest(project):
-                    code, answer = self.outcome("stop", "--project", project)
-                    self.assertEqual((code, answer["ok"]), (2, False))
+            with self.assertRaises(Refusal):
+                prevue_mcp.command("stop", {"project": os.path.join(folder, "gone")})
+            answer = prevue_mcp.call("stop", {"project": folder})
+            self.assertEqual(json.loads(answer["content"][0]["text"])["exitCode"], 2)
             ran.assert_not_called()
 
-    def test_setup_points_at_warmup_only_when_given_something_for_it(self):
-        for words in (["--lang", "ko_KR"], ["--offline", "--lang"], ["--port"], ["--project", tempfile.gettempdir()]):
-            with self.subTest(words):
-                code, answer = self.outcome("setup", *words)
-                self.assertEqual(code, 2)
-                self.assertNotIn("nextCall", answer)
 
-    def test_a_command_that_does_not_use_project_refuses_it(self):
-        for name, spec in COMMANDS.items():
-            if not spec["takesProject"]:
-                with self.subTest(name):
-                    self.assertIn("--project", self.refuses(name, VALID[name] + ["--project", tempfile.gettempdir()]))
+class Recovery(unittest.TestCase):
+    def test_mcp_help_and_viewer_recovery_have_no_shell_syntax(self):
+        texts = [json.dumps(prevue_mcp.TOOLS)]
+        for topic in prevue_mcp.topics():
+            page = prevue_mcp.call("help", {"topic": topic})["content"][0]["text"]
+            texts.append(page)
+            if topic in COMMANDS:
+                schema = json.loads(page.splitlines()[0].split(": ", 1)[1])
+                self.assertEqual(set(schema["properties"]), {arg["name"] for arg in all_args(COMMANDS[topic])})
+            for line in page.splitlines():
+                if line.strip().startswith('{"tool":'):
+                    call = json.loads(line)
+                    arguments = call["arguments"]
+                    if "project" in arguments:
+                        arguments["project"] = tempfile.gettempdir()
+                    prevue_mcp.command(call["tool"], arguments)
+        for lang in ("ko", "en"):
+            texts.append((SRC / f"clients/viewer/assets/strings/{lang}.json").read_text())
+        for text in texts:
+            self.assertNotRegex(text, r"\bprevue (?:[a-z]+|<)|--[a-z]|outside the sandbox")
 
-    def test_the_cli_says_why_shows_the_usage_and_ends_with_two(self):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch.dict(os.environ):
-            code = main.main(["status", "--bogus"])
-        self.assertEqual(code, 2)
-        self.assertEqual(json.loads(out.getvalue()), {"ok": False, "exitCode": 2, "error": "status has no option --bogus"})
-        self.assertEqual(err.getvalue(), "prevue status [--project <directory>]\n")
+    def test_unauthenticated_server_never_starts_or_opens(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, PREVUE_PORT="12345"):
+            file = Path(folder).resolve() / "Preview.kt"
+            file.touch()
+            for name, args in [("show", {"target": str(file)}), ("open", {"project": folder}), ("status", {"project": folder})]:
+                with self.subTest(name), mock.patch.object(Seats, "request", return_value=("", "401", 22)), \
+                        mock.patch.object(Client, "start_for") as start, mock.patch.object(commands, "open_viewer") as opened:
+                    answer = json.loads(prevue_mcp.call(name, args)["content"][0]["text"])
+                    self.assertTrue(answer["authenticationFailed"])
+                    self.assertEqual(answer["outcome"], "Blocked")
+                    self.assertNotIn("nextCall", answer)
+                    start.assert_not_called()
+                    opened.assert_not_called()
 
-
-class Values(unittest.TestCase):
-    def test_words_become_the_values_the_server_takes(self):
-        self.assertEqual(parse("scroll", ["-.5", "--horizontal"]), {"amount": -0.5, "horizontal": True})
-        self.assertEqual(parse("scroll", ["2"]), {"amount": 2})
-        self.assertEqual(parse("touch", ["long", "10", "20.5", "--thumb", "--no-settle"]),
-                         {"action": "long", "x": 10, "y": 20.5, "thumb": True, "noSettle": True})
-        self.assertEqual(parse("render", ["--at", "300ms"]), {"at": 300})
-        self.assertEqual(parse("show", ["demo.X", "--param", "a=1", "--param", "b=x=y", "--timeout", "7s"]),
-                         {"target": "demo.X", "params": {"a": "1", "b": "x=y"}, "timeout": 7})
-        self.assertEqual(parse("type", ["--timeout"]), {"text": "--timeout"})
-
-    def test_relative_paths_become_absolute(self):
+    def test_only_a_rejection_for_the_selected_repository_blocks_startup(self):
         with tempfile.TemporaryDirectory() as folder:
-            real = os.path.realpath(folder)
-            Path(real, "A.kt").touch()
-            with contextlib.ExitStack() as stack:
-                stack.callback(os.chdir, os.getcwd())
-                os.chdir(real)
-                self.assertEqual(parse("show", ["A.kt"])["target"], os.path.join(real, "A.kt"))
-                self.assertEqual(parse("show", ["demo.A"])["target"], "demo.A")
-                for shown, read in (("A.kt#2", os.path.join(real, "A.kt#2")), ("demo.A#2", "demo.A#2"), ("B.kt#2", "B.kt#2")):
-                    self.assertEqual(parse("start", ["--classpath", "/cp.json", "--show", shown])["show"], read)
-                self.assertEqual(parse("wait", ["B.kt"])["files"], [os.path.join(real, "B.kt")])
+            seats = Seats("/install", Path(folder), 12345)
+            session = Path(folder)
+            with mock.patch.object(seats, "ports", return_value=["12345"]), mock.patch.object(seats, "alive", return_value=[]), \
+                    mock.patch("launcher.seats.auth.selected", return_value=session), mock.patch.object(seats, "request") as probe:
+                probe.side_effect = [("", "401", 22), ("", "401", 22), ("", "000", 7)]
+                (session / "target").write_text(json.dumps(["/install", "/dump", None, "repo"]))
+                with self.assertRaises(AuthenticationFailed):
+                    seats.choose("repo")
+                self.assertTrue(seats.choose("other"))
 
-    def test_tools_and_words_give_the_same_values(self):
-        for name, words, arguments in (
-                ("focus", ["2", "--device", "fold8", "--folded"], {"index": 2, "device": "fold8", "folded": True}),
-                ("focus", ["2", "--off"], {"index": 2, "on": False}),
-                ("wait", ["/a/B.kt"], {"files": ["/a/B.kt"]}),
-                ("card", ["1"], {"index": 1, "force": False})):
-            with self.subTest(name, words=words):
-                self.assertEqual(parse(name, words), validate(name, arguments))
+    def test_recent_app_rejected_across_installations_of_the_same_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = "/codex/plugins/cache/prevue/prevue/0.27.0"
+            other = "/claude/plugins/cache/prevue/prevue/0.27.0"
+            seats = Seats(root, Path(folder), 12345)
+            seats.directory.mkdir()
+            seats.mark_recent("repo", "12345")
+            (seats.directory / "target").write_text(json.dumps([other, "/dump", None, "repo"]))
+            status = json.dumps({"root": root, "overlay": "/.prevue/projects/repo/app", "module": ":other"})
+            with mock.patch("launcher.seats.auth.selected", return_value=seats.directory), \
+                    mock.patch.object(seats, "probe", return_value=(["12346\t" + status], ["12345"])), \
+                    mock.patch.object(seats, "alive", return_value=[]):
+                with self.assertRaises(AuthenticationFailed):
+                    seats.choose("repo")
+                with self.assertRaises(AuthenticationFailed):
+                    seats.choose("repo", ":rejected")
+                self.assertEqual(seats.choose("repo", ":other"), "12346")
+
+    def test_open_distinguishes_viewer_authentication_from_browser_failure(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, PREVUE_PORT="12345", CODEX_SANDBOX="", NO_OPEN=""), \
+                mock.patch.object(Client, "alive", return_value=True), mock.patch("shutil.which", return_value="open"), \
+                mock.patch("launcher.auth.current", return_value=Path(folder)), mock.patch("subprocess.run") as launch:
+            for response in [("", "401", 22), ("", "200", 0)]:
+                with self.subTest(response=response), mock.patch("launcher.auth.request", return_value=response):
+                    result = prevue_mcp.call("open", {"project": folder})
+                    answer = json.loads(result["content"][0]["text"])
+                    self.assertTrue(answer["authenticationFailed"])
+                    self.assertEqual(answer["exitCode"], 3)
+                    self.assertNotIn("opened", answer)
+                    launch.assert_not_called()
+
+    def test_open_failure_is_terminal(self):
+        with mock.patch.dict(os.environ, PREVUE_PORT="12345"), mock.patch.object(Client, "alive", return_value=True), \
+                mock.patch.object(commands, "open_viewer", return_value=False):
+            answer = json.loads(prevue_mcp.call("open", {"project": tempfile.gettempdir()})["content"][0]["text"])
+            self.assertFalse(answer["opened"])
+            self.assertIn("stop", answer["message"])
+            self.assertNotIn("nextCall", answer)
+
+    def test_recovery_preserves_approval_and_resource_provider(self):
+        file = "/repo/Lib.kt"
+        raw = json.dumps({"stale": {"compile": {"remedyCall": plan.call("doctor", file=file)}, "resources": {}}})
+        self.assertEqual(plan.restart_stale(raw, "/repo/Other.kt"), ["resources"])
+        for stale, ask in [(["resources"], False), (plan.restart_stale(raw, file), True), (["compile"], True)]:
+            result, _ = plan.doctor({"module": ":lib", "classpath": "/cp", "resourcesFrom": ":app", "resourcesClasspath": "/app"},
+                                    0, True, "", file, ":lib", False, "", {}, dstale=stale)
+            self.assertEqual("ask" in result, ask)
+            self.assertEqual(result["nextCall"], plan.call("warmup", file=file, resourcesFrom=":app"))
+            prevue_mcp.command("warmup", result["nextCall"]["arguments"])
+
+    def test_blocked_network_has_no_retry_instruction(self):
+        result, _ = plan.doctor({}, 0, False, "", "/A.kt", "", True, "blocked", {})
+        self.assertTrue(result["networkBlocked"])
+        self.assertIn("tell", result)
+        self.assertNotIn("nextCall", result)
 
 
 class Forwarding(unittest.TestCase):
     def test_a_plain_command_needs_only_its_declaration(self):
         spec = dict(COMMANDS["card"], name="ping", route={"method": "POST", "path": "/ping"}, runs="server", rules=[],
-                    args=[{"name": "noteText", "kind": "text", "flag": "--note-text", "required": True}])
+                    args=[{"name": "noteText", "kind": "text", "required": True}])
         client = mock.Mock(spec=Client)
         client.request.return_value = Reply("{}")
         with mock.patch.dict(COMMANDS, ping=spec):
             client.resolve.return_value = None
-            given = parse("ping", ["--note-text", "안녕", "--project", tempfile.gettempdir()])
+            given = validate("ping", {"noteText": "안녕", "project": tempfile.gettempdir()})
             with mock.patch.object(commands, "Client", return_value=client):
                 self.assertEqual(commands.run("ping", given, commands.call_of("/", {})).data, {"exitCode": 0})
             self.assertEqual(prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()}), (given, tempfile.gettempdir()))
@@ -231,7 +222,7 @@ class HandWritten(unittest.TestCase):
 
     def test_command_names_are_written_by_hand_only_where_listed(self):
         found = {}
-        for path in sorted([*SRC.glob("clients/cli/*.py"), *SRC.glob("clients/mcp/*.py"), *SRC.glob("clients/sdk/*.py"), *SRC.glob("launcher/*.py")]):
+        for path in sorted([*SRC.glob("clients/mcp/*.py"), *SRC.glob("clients/sdk/*.py"), *SRC.glob("launcher/*.py")]):
             names = self.written(path)
             if names:
                 found[str(path.relative_to(SRC))] = names
@@ -239,7 +230,8 @@ class HandWritten(unittest.TestCase):
                           if names - self.ALLOWED.get(file, set())}, {})
 
     def test_the_launcher_reads_no_command_arguments(self):
-        flags = {arg["flag"] for spec in COMMANDS.values() for arg in all_args(spec) if "flag" in arg}
+        flags = {"--" + re.sub("[A-Z]", lambda match: "-" + match[0].lower(), arg["name"])
+                 for spec in COMMANDS.values() for arg in all_args(spec)}
         sent_to_the_server = {flag for _, flag in lifecycle.SERVER_FLAGS} | {"--port", "--root", "--viewer"}
         for path in sorted(SRC.glob("launcher/*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -249,19 +241,19 @@ class HandWritten(unittest.TestCase):
                 self.assertLessEqual(found, allowed | {"--offline"})
 
     def test_the_server_flags_are_the_declared_ones(self):
-        declared = {arg["name"]: arg["flag"] for arg in COMMANDS["start"]["args"]}
-        self.assertEqual(dict(lifecycle.SERVER_FLAGS), {name: flag for name, flag in declared.items() if name != "noOpen"})
+        declared = {arg["name"] for arg in COMMANDS["start"]["args"]}
+        self.assertEqual(set(dict(lifecycle.SERVER_FLAGS)), declared - {"noOpen"})
         self.assertEqual(lifecycle.server_flags({"classpath": "/cp.json", "show": "/A.kt", "watch": ["/a", "/b"], "noWatch": True, "idle": "5m", "noOpen": True}),
                          ["--classpath", "/cp.json", "--show", "/A.kt", "--watch", "/a", "--watch", "/b", "--no-watch", "--idle", "5m"])
 
 
 class Callers(unittest.TestCase):
     FOUND = {
-        ("tools/nfr_bench.py", "cli"), ("tools/nfr_bench.py", "body"), ("tools/edit_latency.py", "cli"), ("tools/android_cli_latency.py", "cli"),
-        ("tools/viewer-up.py", "cli"), ("tools/survey.py", "body"), ("tools/literal_check.py", "cli"), ("tools/literal_check.py", "body"),
-        ("tools/resource_check.py", "cli"), ("tools/resource_check.py", "body"), ("tools/resize-drag-lag.mjs", "body"),
-        ("tools/readme-shots.mjs", "cli"), ("tests/viewer/workspace.mjs", "body"), ("tests/viewer/tabs.mjs", "body"),
-        ("tests/viewer/system-bars.mjs", "cli"),
+        ("tools/nfr_bench.py", "tool"), ("tools/nfr_bench.py", "body"), ("tools/edit_latency.py", "tool"), ("tools/android_cli_latency.py", "tool"),
+        ("tools/viewer-up.py", "tool"), ("tools/survey.py", "body"), ("tools/literal_check.py", "tool"), ("tools/literal_check.py", "body"),
+        ("tools/resource_check.py", "tool"), ("tools/resource_check.py", "body"), ("tools/resize-drag-lag.mjs", "body"),
+        ("tools/readme-shots.mjs", "tool"), ("tests/viewer/workspace.mjs", "body"), ("tests/viewer/tabs.mjs", "body"),
+        ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.py", "tool"), ("tools/setup-offline.py", "tool"),
     }
     ROUTES = {spec["route"]["path"]: name for name, spec in COMMANDS.items() if (spec.get("route") or {}).get("method") == "POST"}
     VALUE = type("Value", (str,), {})("1")
@@ -273,15 +265,14 @@ class Callers(unittest.TestCase):
         unknown = set(keys) - {arg["name"] for arg in all_args(COMMANDS[name])} - {"by"}
         return "%s takes no %s" % (path, sorted(unknown)) if unknown else ""
 
-    def cli(self, words):
-        if not words or words[0] not in COMMANDS or None in words:
+    def tool(self, name, keys):
+        if name not in COMMANDS or keys is None:
             return None
-        paths = {arg["flag"] for arg in all_args(COMMANDS[words[0]]) if arg["kind"] == "path" and "flag" in arg}
-        words = [str(REPO) if word is self.VALUE and before in paths else word for before, word in zip([None, *words], words)]
-        try:
-            parse(words[0], words[1:])
-        except Refusal as refusal:
-            return "%s: %s" % (" ".join(words), refusal)
+        spec = COMMANDS[name]
+        unknown = set(keys) - {arg["name"] for arg in all_args(spec)}
+        missing = {arg["name"] for arg in spec["args"] if arg["required"]} - set(keys)
+        if unknown or missing:
+            return f"{name}: unknown {sorted(unknown)}, missing {sorted(missing)}"
         return ""
 
     def python(self, text):
@@ -293,9 +284,15 @@ class Callers(unittest.TestCase):
                 keys = args[1].keys
                 readable = all(isinstance(key, ast.Constant) for key in keys)
                 yield "body", node.lineno, self.body(args[0].value, [key.value for key in keys] if readable else None)
-            elif name in ("cli", "prevue") and args:
-                yield "cli", node.lineno, self.cli([None if isinstance(arg, ast.Starred) else arg.value if isinstance(arg, ast.Constant)
-                                                    and isinstance(arg.value, str) else self.VALUE for arg in args])
+            elif name in ("request", "checked", "prevue", "checkout") and args and isinstance(args[0], ast.Constant):
+                if name == "checkout" and len(args) == 2 and isinstance(args[1], ast.Dict):
+                    keys = [key.value for key in args[1].keys if isinstance(key, ast.Constant)]
+                elif len(args) == 1 and all(item.arg for item in node.keywords):
+                    controls = {"request": {"timeout"}, "prevue": {"watch", "check"}}.get(name, set())
+                    keys = [item.arg for item in node.keywords if item.arg not in controls]
+                else:
+                    continue
+                yield "tool", node.lineno, self.tool(args[0].value, keys)
 
     @staticmethod
     def elements(text, start, close):
@@ -325,21 +322,16 @@ class Callers(unittest.TestCase):
         return next(group for group in quoted.groups() if group is not None) if quoted else self.VALUE
 
     def javascript(self, text):
-        for call in re.finditer(r"\b(post|prevue|run|execFile)\(", text):
+        for call in re.finditer(r"\b(post|prevue|previewCards)\(", text):
             line, args = text.count("\n", 0, call.start()) + 1, self.elements(text, call.end(), ")")
-            if call.group(1) == "post":
-                if len(args) == 2 and args[1].startswith("{") and args[1].endswith("}"):
-                    fields = self.elements(args[1], 1, "}")
-                    keys = None if any(field.startswith("...") for field in fields) else [re.match(r"['\"]?([\w$]+)", field).group(1) for field in fields]
-                    yield "body", line, self.body(self.word(args[0]), keys)
+            if len(args) != 2 or not args[1].startswith("{") or not args[1].endswith("}"):
                 continue
-            for at, arg in enumerate(args[:2]):
-                if arg.startswith("["):
-                    yield "cli", line, self.cli([self.word(element) for element in self.elements(arg, 1, "]")])
-                    break
-                if self.word(arg) in COMMANDS:
-                    yield "cli", line, self.cli([self.word(element) for element in args[at:]])
-                    break
+            fields = self.elements(args[1], 1, "}")
+            if any(field.startswith("...") for field in fields):
+                continue
+            keys = [re.match(r"['\"]?([\w$]+)", field).group(1) for field in fields]
+            kind, check = ("body", self.body) if call.group(1) == "post" else ("tool", self.tool)
+            yield kind, line, check(self.word(args[0]), keys)
 
     def calls(self):
         for folder in ("tools", "tests/viewer"):
@@ -358,16 +350,16 @@ class Callers(unittest.TestCase):
     def test_a_call_the_declaration_no_longer_takes_is_caught(self):
         for read, text in [(self.python, 'self.post("/focus", {"index": 0, "interactive": True, "by": "nfr"})'),
                            (self.javascript, 'await post("/focus", { index: 0, interactive: true, size: "original" });'),
-                           (self.python, 'prevue("stop", BOARD)'),
-                           (self.javascript, 'prevue(repo, "stop", file)'),
-                           (self.python, 'self.cli("start", "--classpath", dump, "--watched", spike)'),
-                           (self.javascript, "run(['warmup', file, '--varient', 'debug'])")]:
+                           (self.python, 'prevue("stop", file=BOARD)'),
+                           (self.javascript, 'prevue("stop", { file })'),
+                           (self.python, 'self.request("start", classpath=dump, watched=spike)'),
+                           (self.javascript, "prevue('warmup', { file, varient: 'debug' })")]:
             with self.subTest(text):
                 self.assertTrue([problem for _, _, problem in read(text) if problem])
 
     def test_a_call_it_cannot_read_is_left_out(self):
         for read, text in [(self.python, 'post("/focus", {"index": 0, **extra})'), (self.python, 'prevue(*argv)'),
-                           (self.javascript, "post('/focus', { index, ...(device ? { device } : {}) })"), (self.javascript, "run(['warmup', ...extra])")]:
+                           (self.javascript, "post('/focus', { index, ...(device ? { device } : {}) })"), (self.javascript, "prevue('warmup', { file, ...extra })")]:
             with self.subTest(text):
                 self.assertEqual([problem for _, _, problem in read(text) if problem is not None], [])
 

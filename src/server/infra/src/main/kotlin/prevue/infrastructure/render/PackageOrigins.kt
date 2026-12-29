@@ -3,10 +3,9 @@ package prevue.infrastructure.render
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.abs
+import prevue.application.domain.model.ComposableOrigin
 import prevue.application.lang.runCatchingCancellable
 import prevue.infrastructure.dump.ClasspathSpec
-
-internal enum class ComposableOrigin(val json: String) { COMPOSE("compose"), PROJECT("project"), LIBRARY("library") }
 
 internal class PackageOrigins(private val projectPath: List<String>, private val libraryPath: List<String>) {
     constructor(spec: ClasspathSpec) : this(spec.projectClassPath - spec.rClassJars.toSet(), spec.classPath)

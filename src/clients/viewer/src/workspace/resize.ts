@@ -1,3 +1,4 @@
+import { picture, startStream, stopStream } from '../runtime/pictures';
 import { post, viewerStream } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
@@ -47,7 +48,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let original: { w: number; h: number; img: SceneImage | null } | null = null, shown = false, pending = false;
   let preparing = false, arrival: Animation | null = null;
   let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number }[] = [], watching = 0;
-  const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>();
+  const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>(), below = new Map<string, boolean>();
   const requestSize = createResizeQueue(async body => {
     try {
       const response = await post('/viewer/resize', body);
@@ -57,14 +58,18 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       throw e;
     }
   });
-  const edgeOfUrl = (img: HTMLImageElement) => { if (!edges.has(img.src)) edges.set(img.src, edgeOf(img, img.naturalWidth, img.naturalHeight)); return edges.get(img.src)!; };
+  const edgeOfUrl = (img: HTMLImageElement) => {
+    const path = img.dataset.url || img.src;
+    if (!edges.has(path)) edges.set(path, edgeOf(img, img.naturalWidth, img.naturalHeight));
+    return edges.get(path)!;
+  };
   const scene = createResizeScene(root, {
     request: sel => {
       if (preparing) return Promise.resolve(false);
       return requestSize({ size: sel }).then(result => result !== 'failed');
     },
     insetOn: () => insetOverlayView.get().on,
-    insetBelow: () => marksBelow(current?.deviceInsets),
+    insetBelow: sel => below.get(sel) ?? false,
     inPlace: () => !!current?.inPlace,
     layout: (rect, moving) => {
       if (!active) return;
@@ -73,10 +78,14 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
       layout(rect, previous);
       pin();
       transform();
-      stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
+      hide(moving);
       root.classList.toggle('await-live', !shown);
     },
   });
+  function hide(moving: boolean) {
+    stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
+    stage.classList.toggle('resize-pressable', moving && shown && !preparing && !due.length && scene.finishable());
+  }
   insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
   new ResizeObserver(() => { if (active) pin(); }).observe(shot);
   function prepare(on: boolean, failed = false) {
@@ -104,16 +113,18 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function load(url: string) {
     if (!decoded.has(url)) {
-      const img = new Image(); img.src = url;
-      decoded.set(url, img.decode().then(() => img).catch(e => { decoded.delete(url); throw e; }));
+      decoded.set(url, picture(url).then(async src => {
+        const img = new Image(); img.dataset.url = url; img.src = src;
+        await img.decode();
+        return img;
+      }).catch(e => { decoded.delete(url); throw e; }));
     }
     return decoded.get(url)!;
   }
   function prune(f: Focus) {
     const keep = new Set([f.imageUrl, ...(f.postures || []).map(p => p.imageUrl)]);
     for (const url of decoded.keys()) if (!keep.has(url)) decoded.delete(url);
-    const abs = new Set([...keep].map(u => new URL(u, location.href).href));
-    for (const url of edges.keys()) if (!abs.has(url)) edges.delete(url);
+    for (const url of edges.keys()) if (!keep.has(url)) edges.delete(url);
   }
   function measure(img: HTMLImageElement, f: Focus) {
     const k = f.pxPerDp || 2.625;
@@ -142,7 +153,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (changed || !preview) {
       preview = f.previewId;
       prepare(true);
-      shot.removeAttribute('src'); shot.dataset.url = '';
+      stopStream(shot); shot.removeAttribute('src'); shot.dataset.url = '';
       const base = originalSize(), d = dimensions(), k = f.pxPerDp || 2.625;
       const originalKnown = !!((base?.w && base?.h) || (d.w && d.h));
       original = { w: base?.w || d.w / k || 411, h: base?.h || d.h / k || 891, img: null };
@@ -153,7 +164,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     const next = sizeKey(f.size);
     const following = !!current?.inPlace && next !== key && (f.size ? f.size.kind !== 'device' : f.inPlace) && shown && f.streamUrl === stream;
     const sized = !!current && next !== key && !following;
-    if (sized) { snapshot(); pending = true; shown = false; stage.classList.add('resize-hidden'); }
+    if (sized) { snapshot(); pending = true; shown = false; hide(true); }
     if (following) {
       const k = f.pxPerDp || 2.625, to = target(f);
       dimensions(Math.round(to.w * k), Math.round(to.h * k));
@@ -164,6 +175,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     }
     const previous = current;
     current = f; key = next;
+    below.set(next, marksBelow(f.deviceInsets));
     const relayout = !sized && !!previous && marksBelow(previous.deviceInsets) !== marksBelow(f.deviceInsets);
     if (previous && !sized && f.imageUrl !== previous.imageUrl) {
       scene.clearImages();
@@ -192,9 +204,9 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (relayout && insetOverlayView.get().on) scene.relayout(true);
     if (error) {
       shown = false; loading = stream = null;
-      shot.onload = null; shot.removeAttribute('src');
+      shot.onload = null; stopStream(shot); shot.removeAttribute('src');
       prepare(true, true);
-      stage.classList.remove('resize-hidden');
+      stage.classList.remove('resize-hidden', 'resize-pressable');
       return true;
     }
     if (preparing) prepare(true, !!error);
@@ -215,12 +227,12 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
             const first = preparing;
             prepare(false);
             root.classList.remove('await-live', 'measuring');
-            stage.classList.toggle('resize-hidden', scene.moving());
-            shot.dataset.still = f.imageUrl;
-            shot.src = shot.dataset.url = viewerStream(f.streamUrl!);
+            hide(scene.moving());
+            shot.dataset.still = img.src;
+            startStream(shot, viewerStream(f.streamUrl!));
             if (first && !firstFrame() && !reduced.matches) arrival = shot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--duration-short3'), easing: motionToken('--easing-decelerate') });
           };
-          shot.src = f.imageUrl; shot.dataset.url = f.imageUrl;
+          stopStream(shot); shot.src = img.src; shot.dataset.url = f.imageUrl;
         }).catch(e => { if (gen === epoch) { loading = null; if (preparing) prepare(true, true); flash(phrase('resize.image.failed', { why: (e as Error).message })); } });
       }
     }
@@ -234,10 +246,10 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     pictured = null; due = []; cancelAnimationFrame(watching); watching = 0; stage.classList.remove('pinned');
     prepare(false);
     wrap.append(stage);
-    scene.enable(false); decoded.clear(); edges.clear();
+    scene.enable(false); decoded.clear(); edges.clear(); below.clear();
     root.classList.remove('measuring');
     geometry.style.transform = '';
-    document.body.classList.remove('resizing-ui'); wrap.classList.remove('resize-wrap'); stage.classList.remove('resize-hidden');
+    document.body.classList.remove('resizing-ui'); wrap.classList.remove('resize-wrap'); stage.classList.remove('resize-hidden', 'resize-pressable');
     shot.onload = null;
     for (const name of ['left', 'top', 'width', 'height', 'border-radius']) stage.style.removeProperty(name);
   }
@@ -277,5 +289,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     closeMenu: () => scene.closeMenu(),
     pxPerDp: () => active && frameRect ? frameRect.s : null,
     moving: () => active && (!shown || scene.moving() || due.length > 0),
+    settle: () => active && shown && !preparing && !due.length && scene.finish() && !scene.moving(),
   };
 }

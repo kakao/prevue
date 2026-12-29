@@ -160,7 +160,7 @@ public class CliEndpoint @Inject internal constructor(
         val systemUi = b.toSystemUi()
         val edgeToEdge = b.toEdgeToEdge()
         val r: FocusResult = if (b.given(Focus.off) != true && b.given(Focus.on) != false) boards.focus(index, by, size, systemUi, edgeToEdge) else {
-            require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — --on과 함께" }
+            require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께" }
             boards.exitInteractive(index, by)
         }
         return Reply(okOr422(r !is FocusResult.On || r.result.ok), r.toJson())
@@ -172,7 +172,9 @@ public class CliEndpoint @Inject internal constructor(
         val b = ex.body()
         val file = requireNotNull(b.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
         val line = requireNotNull((b["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
-        val sel = live.select(file, line, b.toPointed(), b.string("by") ?: "viewer")
+        val by = b.string("by") ?: "viewer"
+        tabs.catchUp(by)
+        val sel = live.select(file, line, b.toPointed(), by)
         ex.json(200, sel.toJson())
     }
 
@@ -184,7 +186,7 @@ public class CliEndpoint @Inject internal constructor(
             return composablePreviews(of, indexed(of), File(status.module().repo).canonicalPath)
         }
         val f = File(requireNotNull(b.given(Previews.file)) { "file 또는 of가 필요하다" })
-        return Reply(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.source(f.path).id).map { it.toJson() }))
+        return Reply(200, mapOf("file" to f.absolutePath, "previews" to status.listPreviews(status.projectSource(f.path)).map { it.toJson() }))
     }
 
     private suspend fun indexed(of: String) = withTimeoutOrNull(INDEX_MS) {

@@ -1,3 +1,4 @@
+import { localViewer, serverFetch, serverStream } from '../tests/viewer/prevue-server.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -116,7 +117,7 @@ async function captureWebFrames(opts) {
         features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
       });
     }
-    await send('Page.navigate', { url: opts.url });
+    await send('Page.navigate', { url: /^http:\/\/127\.0\.0\.1:\d+\/(?:[?].*)?$/.test(opts.url) ? localViewer(opts.url) : opts.url });
     await until(`document.readyState === 'complete'`);
     if (opts.settle > 0) await pause(opts.settle);
 
@@ -201,11 +202,11 @@ async function captureStreamFrames(opts) {
   const timer = setTimeout(() => controller.abort(), opts.duration + 1000);
   const saved = [];
   try {
-    const response = await fetch(streamUrl, { signal: controller.signal });
+    const response = serverStream(new URL(streamUrl), controller.signal);
     if (!response.ok || !response.body) throw Error(`stream HTTP ${response.status}`);
     if (opts.touch) {
       const touchUrl = new URL('/viewer/touch', opts.url).toString();
-      const touchRes = await fetch(touchUrl, {
+      const touchRes = await serverFetch(new URL(touchUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'tap', x: opts.touch.x, y: opts.touch.y }),

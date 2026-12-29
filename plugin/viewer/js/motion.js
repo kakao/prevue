@@ -1,49 +1,58 @@
+import { picture as e, startStream as t, stopStream as n } from "./pictures.js";
 // src/clients/viewer/src/runtime/motion.ts
-var e = matchMedia("(prefers-reduced-motion: reduce)"), t = (e) => getComputedStyle(document.documentElement).getPropertyValue(e).trim(), n = (e) => {
-	let n = /^([\d.]+)(ms|s)$/.exec(t(e));
-	return n ? parseFloat(n[1]) * (n[2] === "s" ? 1e3 : 1) : 0;
-}, r = (e) => !!e && e.startsWith("/stream");
-function i(e, t) {
-	let n = e.getAttribute("src");
-	if (e.dataset.url = t, !n || e.hidden || !e.naturalWidth || r(t) || r(n)) {
-		e.src = t;
+var r = matchMedia("(prefers-reduced-motion: reduce)"), i = (e) => getComputedStyle(document.documentElement).getPropertyValue(e).trim(), a = (e) => {
+	let t = /^([\d.]+)(ms|s)$/.exec(i(e));
+	return t ? parseFloat(t[1]) * (t[2] === "s" ? 1e3 : 1) : 0;
+}, o = (e) => !!e && e.startsWith("/stream");
+function s(r, i) {
+	o(i) ? t(r, i) : (n(r), r.dataset.url = i, e(i).then((e) => {
+		r.dataset.url === i && c(r, i, e);
+	}).catch(() => {
+		r.dataset.url === i && r.removeAttribute("src");
+	}));
+}
+function c(e, t, n) {
+	let r = e.getAttribute("src");
+	if (!r || e.hidden || !e.naturalWidth || o(t) || o(r)) {
+		e.src = n;
 		return;
 	}
 	let i = new Image();
-	i.src = t, i.decode().catch(() => {}).then(() => {
+	i.src = n, i.decode().catch(() => {}).then(() => {
 		if (e.dataset.url !== t || e.hidden) return;
-		let n = e.cloneNode();
-		n.removeAttribute("id"), n.classList.add("ghost"), n.alt = "", Object.assign(n.style, {
+		let r = e.cloneNode();
+		r.removeAttribute("id"), r.classList.add("ghost"), r.alt = "", Object.assign(r.style, {
 			left: e.offsetLeft + "px",
 			top: e.offsetTop + "px",
 			width: e.offsetWidth + "px",
 			height: e.offsetHeight + "px"
-		}), e.after(n), e.src = t;
-		let r = () => n.remove();
+		}), e.after(r), e.src = n;
+		let i = () => r.remove();
 		requestAnimationFrame(() => requestAnimationFrame(() => {
-			n.style.opacity = "0";
-		})), n.addEventListener("transitionend", r, { once: !0 }), setTimeout(r, 800);
+			r.style.opacity = "0";
+		})), r.addEventListener("transitionend", i, { once: !0 }), setTimeout(i, 800);
 	});
 }
-var a = !1, o = null;
-function s(e, t, { workspace: n = !1, image: i = null } = {}) {
-	let s = document.documentElement;
-	if (n && s.classList.remove("vt-tab"), !document.startViewTransition || document.hidden || a) {
-		s.classList.toggle("vt-workspace", n), e(), n && s.offsetWidth, s.classList.remove("vt-workspace"), t && t();
+var l = !1, u = null;
+function d(e, t, { workspace: n = !1, image: r = null } = {}) {
+	let i = document.documentElement;
+	if (n && i.classList.remove("vt-tab"), !document.startViewTransition || document.hidden || l) {
+		i.classList.toggle("vt-workspace", n), e(), n && i.offsetWidth, i.classList.remove("vt-workspace"), t && t();
 		return;
 	}
-	a = !0, i && r(i.dataset.url) && i.naturalWidth ? c(i).then(l) : l();
-	function l() {
-		o?.skipTransition(), s.classList.toggle("vt-workspace", n);
+	l = !0, r && o(r.dataset.url) && r.naturalWidth ? f(r).then(a) : a();
+	function a() {
+		u?.skipTransition(), i.classList.toggle("vt-workspace", n);
 		let r = document.startViewTransition(e);
-		o = r, r.ready.catch(() => {}), r.updateCallbackDone.catch(() => {}).finally(() => {
-			a = !1, t && t();
+		u = r, r.ready.catch(() => {}), r.updateCallbackDone.catch(() => {}).finally(() => {
+			l = !1, t && t();
 		}), r.finished.catch(() => {}).finally(() => {
-			o === r && (o = null, s.classList.remove("vt-workspace"));
+			u === r && (u = null, i.classList.remove("vt-workspace"));
 		});
 	}
 }
-function c(e) {
+function f(e) {
+	n(e);
 	try {
 		let t = document.createElement("canvas");
 		t.width = e.naturalWidth, t.height = e.naturalHeight, t.getContext("2d").drawImage(e, 0, 0), e.src = t.toDataURL("image/jpeg", .92);
@@ -52,22 +61,22 @@ function c(e) {
 	}
 	return Promise.race([e.decode().catch(() => {}), new Promise((e) => setTimeout(e, 150))]);
 }
-var l = () => a;
-function u() {
-	return a = !0, () => {
-		a = !1;
+var p = () => l;
+function m() {
+	return l = !0, () => {
+		l = !1;
 	};
 }
-var d = 2 * Math.PI / .55, f = 385, p = (e) => [
+var h = 2 * Math.PI / .55, g = 385, _ = (e) => [
 	e.borderTopLeftRadius,
 	e.borderTopRightRadius,
 	e.borderBottomRightRadius,
 	e.borderBottomLeftRadius
 ].map((e) => parseFloat(e) || 0);
-function m({ from: e, to: n, radius: r, shadow: i, a, b: o = null, swapAt: s = 0, swapMs: c = 150, ceiling: l = null }) {
-	let u = document.createElement("div"), f = new Image(), p = new Image();
-	u.className = "morph", f.alt = p.alt = "", p.style.opacity = "0", a ? f.src = a : f.style.opacity = "0", u.append(f, p), u.style.boxShadow = i[0], document.body.append(u);
-	let m = 0, h = performance.now(), g = 0, _ = !1, v, y, b = !1, x = new Promise((e) => {
+function v({ from: e, to: t, radius: n, shadow: r, a, b: o = null, swapAt: s = 0, swapMs: c = 150, ceiling: l = null }) {
+	let u = document.createElement("div"), d = new Image(), f = new Image();
+	u.className = "morph", d.alt = f.alt = "", f.style.opacity = "0", a ? d.src = a : d.style.opacity = "0", u.append(d, f), u.style.boxShadow = r[0], document.body.append(u);
+	let p = 0, m = performance.now(), g = 0, _ = !1, v, y, b = !1, x = new Promise((e) => {
 		v = e;
 	}), S = (e, t) => Object.assign(u.style, {
 		left: e.x + "px",
@@ -79,11 +88,11 @@ function m({ from: e, to: n, radius: r, shadow: i, a, b: o = null, swapAt: s = 0
 		let t = l && l(), n = t ? t.bottom - e : 0;
 		u.style.maskImage = n > 0 ? `linear-gradient(transparent ${(t.top - e).toFixed(1)}px, #000 ${n.toFixed(1)}px)` : "";
 	};
-	function w(t) {
+	function w(r) {
 		if (g = 0, b) return;
-		let i = n();
-		m += Math.min(Math.max(0, t - h), 34) / 1e3, h = t;
-		let a = _ ? 0 : Math.exp(-d * m) * (1 + d * m), o = Math.max(Math.abs(e.x - i.x), Math.abs(e.y - i.y), Math.abs(e.width - i.width), Math.abs(e.height - i.height)) * a;
+		let i = t();
+		p += Math.min(Math.max(0, r - m), 34) / 1e3, m = r;
+		let a = _ ? 0 : Math.exp(-h * p) * (1 + h * p), o = Math.max(Math.abs(e.x - i.x), Math.abs(e.y - i.y), Math.abs(e.width - i.width), Math.abs(e.height - i.height)) * a;
 		!_ && o < .5 && (a = 0, _ = !0, v());
 		let s = i.y + (e.y - i.y) * a;
 		S({
@@ -91,15 +100,15 @@ function m({ from: e, to: n, radius: r, shadow: i, a, b: o = null, swapAt: s = 0
 			y: s,
 			width: i.width + (e.width - i.width) * a,
 			height: i.height + (e.height - i.height) * a
-		}, r[1].map((e, t) => e + (r[0][t] - e) * a)), C(s), g = requestAnimationFrame(w);
+		}, n[1].map((e, t) => e + (n[0][t] - e) * a)), C(s), g = requestAnimationFrame(w);
 	}
-	w(h), requestAnimationFrame(() => {
-		u.style.transition = "box-shadow var(--duration-long3) var(--easing-standard)", u.style.boxShadow = i[1];
+	w(m), requestAnimationFrame(() => {
+		u.style.transition = "box-shadow var(--duration-long3) var(--easing-standard)", u.style.boxShadow = r[1];
 	}), o !== null && (y = setTimeout(() => {
-		o && (p.src = o);
-		for (let [e, n] of [[f, 0], [p, +!!o]]) e.animate([{ opacity: e.style.opacity || 1 }, { opacity: n }], {
+		o && (f.src = o);
+		for (let [e, t] of [[d, 0], [f, +!!o]]) e.animate([{ opacity: e.style.opacity || 1 }, { opacity: t }], {
 			duration: c,
-			easing: t("--easing-standard"),
+			easing: i("--easing-standard"),
 			fill: "forwards"
 		});
 	}, s));
@@ -116,11 +125,11 @@ function m({ from: e, to: n, radius: r, shadow: i, a, b: o = null, swapAt: s = 0
 		finish(e = 0) {
 			b || (e ? (u.animate([{ opacity: 1 }, { opacity: 0 }], {
 				duration: e,
-				easing: t("--easing-decelerate"),
+				easing: i("--easing-decelerate"),
 				fill: "forwards"
 			}).finished.catch(() => {}).then(D), setTimeout(D, e + 400)) : D());
 		},
 		cancel: D
 	};
 }
-export { f as MORPH_LEAD, m as frameMorph, c as freeze, u as hold, n as motionMs, t as motionToken, p as radiiOf, e as reduced, i as swapImage, s as transition, l as transitioning };
+export { g as MORPH_LEAD, v as frameMorph, f as freeze, m as hold, a as motionMs, i as motionToken, _ as radiiOf, r as reduced, s as swapImage, d as transition, p as transitioning };

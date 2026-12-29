@@ -1,14 +1,15 @@
+import { query, preparationStatus } from '../runtime/access';
 import { phrase } from '../runtime/strings';
 import { createScene } from './entry-scene';
 import type { Scene } from './scene';
 
 type PreparationRequest = { id: string; phase: string; viewer?: string; error?: string; errorKey?: string; file?: string; started?: number };
 
-const id = new URL(location.href).searchParams.get('id') ?? '';
+const id = query().get('id') ?? '';
 let scene: Scene | undefined;
 async function poll() {
   try {
-    const response = await fetch(`/preparation/${encodeURIComponent(id)}`);
+    const response = await preparationStatus(`/preparation/${encodeURIComponent(id)}`);
     if (!response.ok) throw Error(phrase('prep.poll.failed'));
     const state: PreparationRequest = await response.json();
     if (state.id !== id) throw Error(phrase('prep.poll.changed'));
@@ -18,7 +19,7 @@ async function poll() {
     if (!failed) scene.setPhase(state.phase);
     if (state.viewer) {
       const target = new URL(state.viewer);
-      if (!failed) target.searchParams.set('phase', state.phase);
+      if (!failed && target.protocol !== 'file:') target.searchParams.set('phase', state.phase);
       try {
         window.name = JSON.stringify({
           id,

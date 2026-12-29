@@ -10,7 +10,7 @@ from launcher.locations import CHECKOUT, DIST, ROOT
 from launcher.seats import Seats, key_of_status, read, repo_key, repo_root
 
 NO_GRADLEW = ("gradlew not found — Prevue reads Gradle builds only (it runs Gradle once to read the classpath). "
-              "If this is a Gradle repository, give its root with --project")
+              "If this is a Gradle repository, pass its root as project")
 
 
 class ResultError(Exception):
@@ -69,7 +69,7 @@ class Runtime:
     def unreachable(self, port):
         if self.seats.alive({port}):
             return blocked_at(port)
-        return {"ok": False, "error": f"No server (http://127.0.0.1:{port}) — see what is missing with prevue doctor <file>",
+        return {"ok": False, "error": f"No server (http://127.0.0.1:{port}) — call doctor with file set to the absolute preview file path",
                 "server": False}
 
     def preparing(self, key):
@@ -109,14 +109,14 @@ class Runtime:
                                        env=dict(os.environ, LC_ALL="C")).stdout
         except OSError:
             processes = ""
-        value, code = jdk_rule.main([version[1] if version else "", str(project / "gradle-jdk"), repo,
-                                     os.environ.get("GRADLE_USER_HOME") or str(Path.home() / ".gradle"), module_dir],
-                                    processes, os.environ)
-        if value:
-            return value
+        (home, source), failed = jdk_rule.from_history(
+            version[1] if version else "", project / "gradle-jdk", repo,
+            os.environ.get("GRADLE_USER_HOME") or str(Path.home() / ".gradle"), module_dir, processes)
+        if home:
+            return f"{home}\t{source}"
         guessed = self.gradle_jdk_guess(repo)
-        if code == 2:
-            return jdk_rule.main(["fallback", repo, str(project / "warmup-runs.jsonl"), guessed], "", os.environ)[0]
+        if failed:
+            return "\t".join(jdk_rule.fallback(guessed, failed, os.environ))
         return guessed
 
     def gradle_jdk_guess(self, repo):
@@ -167,7 +167,7 @@ class Runtime:
         root = repo_root(file)
         key = repo_key(root) if root else ""
         seat = self.seats.choose(key, out.get("module") or "") if key else None
-        raw = self.seats.status(seat) if seat else ""
+        raw = self.seats.status(seat, selected=True) if seat else ""
         alive = bool(key_of_status(raw))
         blocked = bool(seat and not alive and self.seats.unreachable({seat}))
         viewer = plan.viewer_at(seat, self.call.lang) if alive or blocked else ""
@@ -177,9 +177,8 @@ class Runtime:
         runs = [self.projects.parent / "setup-runs.jsonl"] + ([project / "warmup-runs.jsonl"] if key else [])
         last = [row for path in runs if (row := bg.last_run(str(path), file))]
         return plan.doctor(out, rc, alive, viewer, file, dmod, blocked, NETWORK_BLOCKED, os.environ, dmods,
-                           plan.restart_stale(raw), *self.runtime_missing(), bg.preparing(records), last, self.call.mcp)
+                           plan.restart_stale(raw, file), *self.runtime_missing(), bg.preparing(records), last)
 
 
-NETWORK_BLOCKED = ("The server is alive but this shell can't reach 127.0.0.1 — the sandbox is blocking the network. "
-                   "Don't restart the server; run this command again in a shell with network access "
-                   "(Codex: sandbox_workspace_write.network_access=true or escalated)")
+NETWORK_BLOCKED = ("The preview server is running but the MCP server cannot reach 127.0.0.1. "
+                   "Report the local network restriction and stop. Do not restart the preview server.")

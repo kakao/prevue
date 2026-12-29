@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import prevue.application.domain.model.Pointed
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -348,6 +349,28 @@ class BrowserPresenterTest {
                 assertEquals(before, presenter.state.value.version)
             }
         }
+    }
+
+    @Test fun `첫 상태를 읽는 도중 보드가 다 차도 그 보드를 발행한다`() {
+        val firstRead = AtomicBoolean(false)
+        val readEntered = CountDownLatch(1)
+        val boardFilled = CountDownLatch(1)
+        val raced = fx.graph(memory = {
+            if (firstRead.compareAndSet(true, false)) {
+                readEntered.countDown()
+                boardFilled.await(10, TimeUnit.SECONDS)
+            }
+            null
+        })
+        firstRead.set(true)
+        val published = raced.presenter.state
+        try {
+            assertTrue(readEntered.await(5, TimeUnit.SECONDS), "첫 상태를 읽지 않았다")
+            runBlocking { raced.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+            raced.workspace.awaitBoardFilled()
+            raced.workspace.state.awaitState("보드 시간") { it.boardFill != null }
+        } finally { boardFilled.countDown() }
+        published.awaitState("다 찬 보드 발행") { it.screen == BrowserState.Screen.BOARD && !it.busy }
     }
 
     @Test fun `탭이 넘쳐 오래 안 본 탭을 닫으면 그 파일 이름으로 알린다`() {

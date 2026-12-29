@@ -4,7 +4,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,6 +34,7 @@ import prevue.application.port.SourceFileRepository
 import prevue.application.domain.model.SourceId
 import prevue.application.domain.model.SourceFile
 import prevue.application.domain.model.ResourceId
+import prevue.application.port.WatchMeter
 import prevue.application.domain.model.WatchedId
 import prevue.application.domain.model.Status as StatusView
 
@@ -88,13 +88,13 @@ class Status @Inject internal constructor(
 
     fun lastRenderNs(): Long = ws.now.lastRenderNs
 
-    fun source(path: String): SourceFile = sourceFiles.source(sourceFiles.identify(path))
+    fun projectSource(path: String): SourceId = sourceFiles.requireInProject(sourceFiles.identify(path))
 
     fun findSource(path: String): SourceFile? = sourceFiles.find(path)?.let(sourceFiles::source)
 
     fun observe(): Flow<WorkspaceEvent> = ws.events
 
-    fun observeChanges(): Flow<Unit> = ws.state.drop(1).map { }
+    fun observeChanges(): Flow<Unit> = ws.state.map { }
 
     fun listPreviews(file: SourceId): List<PreviewSpec> = previews.inFile(file)
 
@@ -181,7 +181,7 @@ class Status @Inject internal constructor(
         require(ws.watchRoots.isNotEmpty()) { "파일 감시가 꺼져 있다(--no-watch) — reload 로 다시 그린다" }
         val outside = want.filterNot { it.first.watched }
         require(outside.isEmpty()) {
-            "이 서버가 감시하지 않는 파일이다 — 이 서버가 그리는 모듈 밖이다(그 파일로 prevue show 하면 그 앱의 서버를 찾거나 새로 띄운다): " +
+            "이 서버가 감시하지 않는 파일이다 — 이 서버가 그리는 모듈 밖이다(show의 target에 그 파일의 절대 경로를 주면 그 앱의 서버를 찾거나 새로 띄운다): " +
                 outside.joinToString { it.first.name }
         }
         return want

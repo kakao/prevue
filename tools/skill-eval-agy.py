@@ -12,9 +12,8 @@ import sys
 import tempfile
 import time
 
-from skill_eval_common import CASES, JUDGE_SCHEMA, ROOT, bake_eval_client, case_names, cause, exit_code, fixtures, grade, guarded, judge_prompt, judge_run, judged, load_case, mcp_event, regrade, run_all, runs_in, summary, verdict
+from skill_eval_common import CASES, JUDGE_SCHEMA, ROOT, bake_eval_client, case_names, cause, exit_code, fixtures, grade, guarded, judge_prompt, judge_run, judged, load_case, mcp_event, regrade, run_all, batches, summary, verdict
 
-# agy 에만 있는 길(샌드박스 밖 실행)의 케이스. 공통 케이스는 샌드박스 권한이 이미 있다고 보고 돈다.
 AGY_CASES = os.path.join(ROOT, "tests", "evals", "agy-cases")
 CASE_DIRS = (CASES, AGY_CASES)
 OUT = os.path.join(ROOT, "build", "eval-agy")
@@ -25,7 +24,7 @@ MCP_ALLOW = "mcp(prevue_prevue/*)"
 
 # ── 조립 ─────────────────────────────────────────────────────────────────────
 
-def assemble(src=ROOT, mcp=True):
+def assemble(src=ROOT, connected=True):
     """심볼릭 링크가 아니라 사본이다 — 플러그인 트리 밖을 가리키는 링크는 실리지 않는다(Claude 평가에서 실측)."""
     if os.path.isdir(PLUGIN):
         shutil.rmtree(PLUGIN)
@@ -36,7 +35,7 @@ def assemble(src=ROOT, mcp=True):
     manifest = os.path.join(PLUGIN, ".antigravity-plugin", "plugin.json")
     shutil.copy(os.path.join(product, ".antigravity-plugin", "plugin.json"), manifest)
     bake_eval_client(src, PLUGIN, manifest)
-    if mcp:
+    if connected:
         shutil.copy(os.path.join(product, "mcp_config.json"), os.path.join(PLUGIN, "mcp_config.json"))
     fixtures(os.path.join(PLUGIN, "fixtures"))
 
@@ -60,10 +59,10 @@ def installed_plugins():
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 
-def allowed(case, mcp):
+def allowed(case):
     rules = case["head"].get("agy_allow") or []
     rules = [rules] if isinstance(rules, str) else list(rules)
-    return rules + [MCP_ALLOW] if mcp and MCP_ALLOW not in rules else rules
+    return rules + [MCP_ALLOW] if MCP_ALLOW not in rules else rules
 
 
 def agy_cmd(prompt, timeout, args, allow=()):
@@ -87,18 +86,15 @@ def run_one(case, i, args, tag):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["git", "init", "-q"], cwd=ws, check=True)
         shutil.copytree(PLUGIN, os.path.join(ws, ".agents", "plugins", "prevue"))
-        # 하네스를 agy · Codex 셸에서 띄워도 바깥 표시가 새지 않게 — 가짜 CLI 가 모든 호출을 [sandbox] 로 본다
         env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX_SANDBOX") and k != "ANTIGRAVITY_AGENT"}
         env.update({k: str(v) for k, v in (case["head"].get("env") or {}).items()})
         env["EVAL_PREVUE_LOG"] = os.path.join(logdir, "prevue.log")
         env["TMPDIR"] = logdir
-        if os.path.dirname(case["dir"]) == CASES:
-            env["EVAL_PREVUE_PERMITTED"] = "1"
         t0 = time.time()
         expired_after = None
         timeout = int(case["head"].get("timeout_seconds") or 300)
         try:
-            p = subprocess.run(agy_cmd(case["prompt"], timeout, args, allowed(case, args.mcp == "on")), cwd=ws, env=env, capture_output=True, text=True,
+            p = subprocess.run(agy_cmd(case["prompt"], timeout, args, allowed(case)), cwd=ws, env=env, capture_output=True, text=True,
                                timeout=timeout + 60)
             stdout, stderr, rc = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
@@ -311,10 +307,8 @@ def main(argv):
     ap.add_argument("--effort", default=os.environ.get("PREVUE_EVAL_AGY_EFFORT"))
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
-    ap.add_argument("--mcp", choices=("on", "off"), default="on",
-                    help="on: 플러그인의 MCP 서버를 싣고 도구 허용 규칙을 준다. off: 서버 없이 셸 대비책(cli.md) 길을 잰다")
     ap.add_argument("--skills-from", metavar="CHECKOUT", default=ROOT,
-                    help="스킬(plugin/skills/agy) · 도움말(plugin/cli/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때")
+                    help="스킬(plugin/skills/agy) · 도움말(plugin/runtime/help)을 이 체크아웃에서 가져온다 — 다른 판과 견줄 때")
     args = ap.parse_args(argv)
     if args.regrade:
         with open(args.regrade) as f:
@@ -323,16 +317,17 @@ def main(argv):
         return exit_code(results)
     shadow = shadowing_plugin(installed_plugins())
     if shadow:
-        raise SystemExit("전역 prevue 플러그인(%s)이 평가를 가린다 — MCP 서버를 실었으면 가짜 CLI 대신 진짜 CLI 를 부르고, 꺼져 있으면 같은 이름의 평가 플러그인까지 꺼진다. "
-                         "`agy plugin uninstall prevue` 뒤 다시 돌리고, 끝나면 다시 설치한다" % shadow)
+        raise SystemExit("전역 prevue 플러그인(%s)이 평가를 가린다 — MCP 서버를 실었으면 평가용 서버 대신 설치한 서버 를 부르고, 꺼져 있으면 같은 이름의 평가 플러그인까지 꺼진다. "
+                         "전역 Prevue 플러그인이 없는 평가 환경에서 다시 실행하세요" % shadow)
     names = args.case or case_names(CASE_DIRS)
-    cases = [c for c in (load_case(n, CASE_DIRS) for n in names) if runs_in(c, args.mcp)]
-    names = [c["name"] for c in cases]
+    cases = [load_case(n, CASE_DIRS) for n in names]
     os.makedirs(OUT, exist_ok=True)
     for n in names:   # 지난 실행의 트레이스가 이번 보고에 섞이지 않게
         shutil.rmtree(os.path.join(OUT, "runs", n), ignore_errors=True)
-    assemble(os.path.abspath(args.skills_from), args.mcp == "on")
-    results = run_all(run_one, cases, args)
+    results = []
+    for connected, group in batches(cases):
+        assemble(os.path.abspath(args.skills_from), connected)
+        results.extend(run_all(run_one, group, args))
     with open(os.path.join(OUT, "report.json"), "w") as f:
         json.dump(results, f, ensure_ascii=False, indent=1)
     summary(results)

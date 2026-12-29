@@ -1,10 +1,10 @@
 
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { prevue } from "../../tools/prevue-mcp.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, recordPageErrors } from "./browser.mjs";
 import { attachStore, captureViewerEvents, mouseInput, recordTouchPosts, stateReplay, untilOperable } from "./interaction.mjs";
 
@@ -21,13 +21,13 @@ try {
   const { click: mouse, optionClick } = mouseInput(send);
   const check = async (expression, name) => { assert(await evaluate(expression), name); checked++; console.log(`통과 ${checked}: ${name}`); };
   const post = async (path, body = {}) => {
-    const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     assert(r.ok, path); return r.json();
   };
   const ready = () => untilOperable(until, `!__store.st.busy && !__store.st.error`, 30_000);
   const nodes = async () => {
     const url = await evaluate(`__store.st.focus.treeUrl`);
-    const d = await fetch(new URL(url,viewer)).then(r=>r.json());
+    const d = await serverFetch(new URL(url,viewer)).then(r=>r.json());
     const out=[]; const walk=ns=>ns.forEach(n=>{out.push(n);walk(n.children||[])});walk(d.composeViewInfo||[]);return out;
   };
   const atNode = bounds => evaluate(`(()=>{const b=${JSON.stringify(bounds)},img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return {x:r.x+(b[0]+b[2])/2*k,y:r.y+(b[1]+b[3])/2*k}})()`);
@@ -77,7 +77,7 @@ try {
     return out})()`;
   const evidence = '.cache/system-bars';
   await mkdir(evidence, { recursive: true });
-  const identity = await fetch(new URL('/identity', viewer)).then(r=>r.json());
+  const identity = await serverFetch(new URL('/identity', viewer)).then(r=>r.json());
   assert.equal(identity.root, fileURLToPath(new URL('../../plugin/', import.meta.url)).replace(/\/$/, ''), '이 워크트리 서버');
   console.log("준비: 보드 복귀");
   await toBoard(viewer);
@@ -85,7 +85,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
   await inject(recordPageErrors + captureViewerEvents + recordTouchPosts);
   console.log("준비: 브라우저 이동");
-  await send('Page.navigate', { url: viewer });
+  await send('Page.navigate', { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await attachStore(evaluate);
   await until(`!!__store.st`);
@@ -119,8 +119,7 @@ try {
   };
   // Android 화면 모서리 반경(dp) — 같은 evidence 파일의 roundedCorners 다. 자세마다 같아 기기 · 화면마다 하나이고, 네 모서리가 다르면 [좌상, 우상, 우하, 좌하](세로 자세)다. Pixel Tablet 은 원자료가 비어 뺀다.
   const RAW_RADIUS = { 'pixel9-open': 50.29, 'pixelfold-cover': 47.18, 'pixelfold-open': 34.87, 's26-open': 28, 'fold8-cover': 9.9, 'fold8-open': 6.86, 'ultra-cover': 5, 'ultra-open': 5, 's26ultra-open': 28.09, 'pixel10xl-open': 50.46, 'a07-open': 36.27, 's11ultra-open': 25.14, 'flip8-open': 22, 'flip8-cover': [5.05, 5.05, 40.84, 40.84],
-    // safearea.info 의 그 자세 조건 그대로의 값(pt = dp) — 스펙이 아니라 사이트에서 옮겨 적은 정답지다.
-    'ip17-open': 62, 'ipair-open': 62, 'ip17pm-open': 62, 'ip18pro-open': 62, 'ip17e-open': 47.33, 'ipse3-open': 0, 'duo-cover': 59, 'duo-open': 59 };
+    'ip17-open': 62, 'ipair-open': 62, 'ip17pm-open': 62, 'ip18pro-open': 62, 'ip17e-open': 47.33, 'ipse3-open': 0, 'duo-cover': [8, 59, 59, 8], 'duo-open': 59 };
   // 화면 모서리 반경 — 둥근 스테이지의 border-radius 다.
   const cornerOf = () => evaluate(`(()=>{const st=__store.st.focus,r=document.querySelector('#shot').getBoundingClientRect(),k=r.width/st.size.widthPx*st.pxPerDp;
     const cs=getComputedStyle(document.querySelector('#ua .stage'));
@@ -162,7 +161,7 @@ try {
       const got = await evaluate(`[...document.querySelectorAll('#insetMarks .im-dim')].map(d=>d.dataset.edge+':'+d.querySelector('.im-label').textContent+' '+d.querySelector('.im-val').textContent+(d.dataset.bold==='true'?'*':'')+'@'+d.dataset.side)`);
       for (const w of SPLIT[name]) assert(got.includes(w), `${name} 배지 ${w} 가 서야 한다: ${JSON.stringify(got)}`);
     }
-    const baked = await evaluate(`(async()=>{const st=__store.st.focus,img=new Image();img.src=st.imageUrl;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
+    const baked = await evaluate(`(async()=>{const st=__store.st.focus,img=new Image();img.src=await __picture(st.imageUrl);await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
       const px=(x,y)=>[...g.getImageData(Math.min(c.width-1,Math.max(0,Math.round(x))),Math.min(c.height-1,Math.max(0,Math.round(y))),1,1).data];
       const shot=document.querySelector('#shot').getBoundingClientRect(),k=c.width/shot.width,cams=[...document.querySelectorAll('#ua .cam')].filter(e=>Number(e.style.opacity)>0).map(e=>e.getBoundingClientRect());
       const gap=${JSON.stringify(CUT_GAP[name] ?? null)};
@@ -177,8 +176,8 @@ try {
     if (corner.radii[0] > 2) assert.equal(baked.corner[3], 0, `${name} PNG의 둥근 화면 모서리 밖은 비어 있다: ${JSON.stringify(baked)}`);
     const rawR = RAW_RADIUS[`${device}-${folded?'cover':'open'}`];
     if (rawR != null) {
-      // 원자료는 세로(자연) 자세의 네 모서리다 — 고정 화면만 넷이 달라 돌린 자세를 따로 맞출 일이 없다.
-      const raw = Array.isArray(rawR) ? rawR : [rawR, rawR, rawR, rawR], got = corner.radii.map(r => r / corner.k);
+      const upright = Array.isArray(rawR) ? rawR : [rawR, rawR, rawR, rawR], shift = { portrait: 0, 'landscape-left': 1, 'landscape-right': 3 }[orientation];
+      const raw = upright.map((_, i) => upright[(i + shift) % 4]), got = corner.radii.map(r => r / corner.k);
       assert(raw.every((v, i) => Math.abs(got[i] - v) <= .5), `${name} 화면 모서리 반경이 원자료 ±0.5dp: ${JSON.stringify({ got, raw })}`);
     }
     if (device==='ipse3') {
@@ -250,7 +249,7 @@ try {
     await pause(150);
     const touchTree=await nodes();
     const touchBounds=touchTree.filter(n=>n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57)[1].bounds;
-    const imageBefore=Buffer.from(await fetch(new URL(await evaluate('__store.st.focus.imageUrl'),viewer)).then(r=>r.arrayBuffer()));
+    const imageBefore=Buffer.from(await evaluate("fetch(__store.st.focus.imageUrl).then(r=>r.arrayBuffer()).then(b=>Array.from(new Uint8Array(b)))"));
     await evaluate(`window.__touches=[]`);
     await mouse(await atNode(touchBounds));
     await until(`__touches.some(t=>t.type==='release')`);
@@ -264,7 +263,7 @@ try {
       await pause(150);
       const caught=await post('/viewer/catchup');
       await until(`__store.st.focus.treeUrl===${JSON.stringify(caught.treeUrl)}`);
-      imageAfter=Buffer.from(await fetch(new URL(await evaluate('__store.st.focus.imageUrl'),viewer)).then(r=>r.arrayBuffer()));
+      imageAfter=Buffer.from(await evaluate("fetch(__store.st.focus.imageUrl).then(r=>r.arrayBuffer()).then(b=>Array.from(new Uint8Array(b)))"));
     }
     const changed = await nodes();
     const cards = list => new Set(list.filter(n=>n.name==='DrinkCard').map(n=>n.bounds.join(','))).size;
@@ -295,6 +294,10 @@ try {
   // 실제 자료의 captionBar · systemOverlays 는 모두 0 이라 가짜 값을 재생해 띠 · 배지 · 치수선 · SAFE AREA 를 본다.
   // captionBar.top 은 statusBars.top 보다 크게 둬 위 변의 배지가 다른 종류로 넘어가는지도 본다.
   // 오른쪽 변 배지는 몸체 아래에 선다 — 창 높이를 채우는 Pixel 9 세로에서 조작 독에 가리지 않는지 보고, 채우지 않는 Duo 커버 세로로 끝낸다.
+  await post('/viewer/resize', { device: 'pixel9', folded: false, orientation: 'landscape-left' });
+  await until(`__store.st.focus.size?.device==='pixel9' && __store.st.focus.size.orientation==='landscape-left'`);
+  await ready();
+  const landscape = await evaluate(`(({ size, deviceInsets }) => ({ size, deviceInsets }))(__store.st.focus)`);
   for (const [device, folded] of [['pixel9', false], ['duo', true]]) {
     const name = `${device}-${folded ? 'cover' : 'open'}-portrait 가짜 인셋`;
     await post('/viewer/resize', { device, folded, orientation: 'portrait' });
@@ -312,6 +315,17 @@ try {
     await check(`document.querySelector('#insetMarks .im-dim[data-edge="right"]')?.dataset.kind==='systemOverlays'`, `${name} 오른쪽 변 배지가 systemOverlays`);
     await check(`(d=>d?.dataset.kind==='captionBar' && d.dataset.bold==='true' && d.querySelector('.im-label').textContent==='CAPTION')(document.querySelector('#insetMarks .im-dim[data-edge="top"][data-side="right"]'))`, `${name} 위 변 오른쪽 배지가 가장 큰 captionBar 로 넘어가 굵다`);
     await check(`document.querySelectorAll('#insetMarks .im-dim[data-edge="top"]:not([data-kind="displayCutout"])').length===1`, `${name} 한쪽에 컷아웃 아닌 종류가 둘이어도 최댓값 하나만`);
+    if (device === 'pixel9') {
+      await evaluate(`{ window.__spin = []; const ua = document.querySelector('#ua'); (function frame() {
+        const { width, height } = ua.querySelector('.shell').getBoundingClientRect(), turning = !!ua.style.transform;
+        if (turning || __spin.length) __spin.push({ width, height, turning });
+        if (turning || !__spin.length) requestAnimationFrame(frame); })(); }`);
+      await replay.replay(`state => Object.assign(state.focus, ${JSON.stringify(landscape)}, { imageUrl: state.focus.imageUrl + '&turned' })`);
+      await until(`window.__spin.at(-1)?.turning === false`);
+      const [last, end] = await evaluate(`__spin.slice(-2)`);
+      assert(Math.abs(last.width - end.width) <= 8 && Math.abs(last.height - end.height) <= 8, `${name} 가로로 돌린 마지막 프레임이 도착 틀로 튀지 않는다: ${JSON.stringify({ last, end })}`);
+      await ready();
+    }
     await replay.end();
     await until(`!document.querySelector('#insetOverlay [data-kind="systemOverlays"] [data-edge="right"]')`);
     await ready();
@@ -319,7 +333,8 @@ try {
   // 수명 — 소스 저장(다시 그리기)에도 남고, 인터랙티브를 나갔다 오면 꺼진다. 탭 전환도 한 장을 떠나 보드로 가므로 같은 길이다.
   const version = await evaluate(`__store.st.version`);
   const file = await evaluate('__store.st.board.file');
-  await new Promise((resolve, reject) => execFile(fileURLToPath(new URL('../../src/clients/cli/bin/prevue', import.meta.url)), ['reload', file], e => e ? reject(e) : resolve()));
+  const reloaded = await prevue("reload", { files: [file] });
+  assert.equal(reloaded.code, 0, reloaded.text);
   await until(`__store.st.version>${version}`);
   await ready();
   await check(`document.querySelector('#insetBtn').getAttribute('aria-pressed')==='true' && !document.querySelector('#insetOverlay').hidden && (${insetGeometry}).length===0`, '소스를 다시 그려도 켜 둔 채 유지');

@@ -40,8 +40,8 @@ class HotReload(
     }
 
     suspend fun applySave(paths: List<String>, by: String, change: SourceChange? = null): ReloadResult {
-        val found = paths.map { it to resources.resource(it) }
-        val code = found.filter { it.second == null }.map { modules.sourceId(it.first) }.distinct()
+        val found = paths.map { modules.projectSource(it) to resources.resource(it) }
+        val code = found.filter { it.second == null }.map { it.first }.distinct()
         return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, by, change)
     }
 

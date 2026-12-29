@@ -44,6 +44,7 @@
       },
       "t": "string"
     },
+    "boot": "string",
     "buildPending": "boolean",
     "busy": "boolean",
     "choice": "null",
@@ -282,7 +283,9 @@
     "screen": "string",
     "selection": {
       "at": "string",
-      "bounds": "null",
+      "bounds": [
+        "number"
+      ],
       "by": "string",
       "chain": [
         "empty"
@@ -773,7 +776,12 @@
       "node": null,
       "chain": [],
       "userChain": [],
-      "bounds": null,
+      "bounds": [
+        0,
+        0,
+        10,
+        10
+      ],
       "preview": {
         "fqn": "demo.CardsKt.Card0",
         "previewId": "Card0",
@@ -808,6 +816,7 @@
         "tick": 0
       }
     },
-    "vacant": null
+    "vacant": null,
+    "boot": "<boot>"
   }
 }

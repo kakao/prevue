@@ -6,6 +6,7 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+python3 "$ROOT/tools/lint/node_version.py" sh "$0" "$@" || exit 2
 python3 "$ROOT/tools/lint/viewer.py" --deps || exit 2
 
 # CI 는 python 3.9 로 도므로 자기 검사도 3.9 가 있으면 그것으로 돈다 — 새 python 으로만 보면 3.10+ 문법이 로컬을 지나 CI 에서 깨진다

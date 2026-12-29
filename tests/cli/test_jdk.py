@@ -1,4 +1,4 @@
-"""서버 JDK 판정 — 진짜 bin/prevue doctor 가 PREVUE_JDK 의 release 를 읽어 21 미만을 jdk 없음으로 말하는가.
+"""서버 JDK 판정 — 공용 실행 함수 doctor 가 PREVUE_JDK 의 release 를 읽어 21 미만을 jdk 없음으로 말하는가.
 서버를 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
 """
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from cli_source import CLI
+from cli_source import sdk_argv
 from test_plan import Case, P, fake_jdk, fake_sdk
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
@@ -36,7 +36,7 @@ class ServerJdk(JdkCase):
         # Codex 샌드박스 안에서 돌면 sandbox 가 missing 첫 자리를 차지한다 — 이 테스트가 보는 것은 jdk 다
         for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
-        p = subprocess.run([str(CLI), "doctor", self.file], capture_output=True, text=True,
+        p = subprocess.run(sdk_argv("doctor", {"file": self.file}), capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         return json.loads(p.stdout)
 
@@ -90,7 +90,7 @@ class SetupJdk(JdkCase):
                    JAVA_HOME=old, ANDROID_HOME=self.sdk)
         for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
-        p = subprocess.run([str(CLI), "setup", "--offline"], capture_output=True, text=True,
+        p = subprocess.run(sdk_argv("setup", {"offline": True}), capture_output=True, text=True,
                            cwd=self.tmp.name, env=env, timeout=60)
         out = json.loads(p.stdout)
         self.assertEqual((p.returncode, out["missing"], out["jdkVersion"]), (3, ["jdk"], "11"), out)
@@ -107,7 +107,7 @@ class FoundJdk(JdkCase):
                    PREVUE_JDK_SEARCH=os.path.join(self.tmp.name, "jvms", "*"))
         for k in ("PREVUE_JDK", "PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             env.pop(k, None)
-        p = subprocess.run([str(CLI), "doctor", self.file], capture_output=True, text=True,
+        p = subprocess.run(sdk_argv("doctor", {"file": self.file}), capture_output=True, text=True,
                            cwd=self.tmp.name, env=env)
         return json.loads(p.stdout)
 

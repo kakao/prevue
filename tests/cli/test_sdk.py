@@ -1,4 +1,4 @@
-"""Android SDK 판정 — 진짜 bin/prevue 가 서버와 같은 순서(ANDROID_HOME → ANDROID_SDK_ROOT → ~/Library/Android/sdk)로
+"""Android SDK 판정 — 공용 실행 함수가 서버와 같은 순서(ANDROID_HOME → ANDROID_SDK_ROOT → ~/Library/Android/sdk)로
 platforms/*/android.jar 를 찾고, 없으면 doctor 는 sdk 를 말하고 start 는 서버를 띄우기 전에 멈추는가.
 서버를 띄우지 않는다. 실행: python3 -m unittest discover -s tests/cli
 """
@@ -9,8 +9,8 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from cli_source import CLI
-from test_plan import Case, fake_jdk, fake_sdk, installed_path
+from cli_source import sdk_argv
+from test_plan import Case, fake_jdk, fake_sdk
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
 
@@ -29,23 +29,23 @@ class AndroidSdk(Case):
     def sdk(self, name, platforms=("android-36",)):
         return fake_sdk(os.path.join(self.tmp.name, name), platforms)
 
-    def run_prevue(self, *args, **sdk_env):
+    def run_prevue(self, name, arguments, port="", **sdk_env):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"), PREVUE_JDK=self.jdk,
-                   NO_OPEN="1", PATH=installed_path())
+                   NO_OPEN="1")
         # Codex 샌드박스 안에서 돌면 sandbox 가 missing 첫 자리를 차지한다 — 이 테스트가 보는 것은 sdk 다
         for k in ("PREVUE_LANG", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "ANDROID_HOME", "ANDROID_SDK_ROOT"):
             env.pop(k, None)
         env.update(sdk_env)
-        p = subprocess.run([str(CLI), *args], capture_output=True, text=True, cwd=self.tmp.name, env=env)
+        p = subprocess.run(sdk_argv(name, arguments, port=port), capture_output=True, text=True, cwd=self.tmp.name, env=env)
         return p.returncode, json.loads(p.stdout)
 
     def doctor(self, **sdk_env):
-        return self.run_prevue("doctor", self.file, **sdk_env)[1]
+        return self.run_prevue("doctor", {"file": self.file}, **sdk_env)[1]
 
     def test_없으면_기본_자리를_말하고_멈춘다(self):
         out = self.doctor()
         default = os.path.join(self.home, "Library/Android/sdk")
-        self.assertEqual((out["missing"][0], out["sdk"], out["next"]), ("sdk", default, "prevue doctor " + self.file))
+        self.assertEqual((out["missing"][0], out["sdk"], out["nextCall"]), ("sdk", default, {"tool": "doctor", "arguments": {"file": self.file}}))
         self.assertIn(default, out["tell"])
         self.assertIn("ANDROID_HOME", out["tell"])
 
@@ -70,7 +70,7 @@ class AndroidSdk(Case):
 
     def test_start_는_서버를_띄우기_전에_멈춘다(self):
         sdk = self.sdk("empty", platforms=())
-        rc, out = self.run_prevue("start", "--classpath", os.path.join(self.tmp.name, "dump.json"), "--port", "8899",
+        rc, out = self.run_prevue("start", {"classpath": os.path.join(self.tmp.name, "dump.json")}, port="8899",
                                   ANDROID_HOME=sdk)
         self.assertEqual((rc, out["ok"], out["missing"], out["sdk"]), (3, False, ["sdk"], sdk))
         self.assertIn("ANDROID_HOME", out["tell"])

@@ -15,7 +15,7 @@ import zlib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 def install_fake(plugin):
-    sdk = os.path.join(plugin, "cli", "clients", "sdk")
+    sdk = os.path.join(plugin, "runtime", "clients", "sdk")
     os.replace(os.path.join(sdk, "commands.py"), os.path.join(sdk, "real_commands.py"))
     shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(sdk, "commands.py"))
 
@@ -25,7 +25,7 @@ def bake_eval_client(source, output, manifest):
     install_fake(output)
     if os.path.realpath(source) == os.path.realpath(ROOT):
         return
-    for folder in (os.path.join(output, "skills"), os.path.join(output, "cli", "help")):
+    for folder in (os.path.join(output, "skills"), os.path.join(output, "runtime", "help")):
         shutil.rmtree(folder)
     product = os.path.join(source, "plugin") if os.path.isdir(os.path.join(source, "plugin")) else source
     with tempfile.TemporaryDirectory() as scratch:
@@ -37,8 +37,9 @@ def bake_eval_client(source, output, manifest):
         for folder in skills if isinstance(skills, list) else [skills]:
             folder = os.path.normpath(folder)
             shutil.copytree(os.path.join(product, folder), os.path.join(output, folder))
-        helps = os.path.join(product, "cli", "help")
-        shutil.copytree(helps if os.path.isdir(helps) else os.path.join(product, "bin", "help"), os.path.join(output, "cli", "help"))
+        helps = next(os.path.join(product, folder, "help") for folder in ("runtime", "cli", "bin")
+                     if os.path.isdir(os.path.join(product, folder, "help")))
+        shutil.copytree(helps, os.path.join(output, "runtime", "help"))
 
 
 CASES = os.path.join(ROOT, "tests", "evals", "cases")
@@ -116,8 +117,10 @@ def load_case(name, case_dirs):
         head, prompt = front(f.read())
     graders = []
     gdir = os.path.join(d, "graders")
-    for g in sorted(os.listdir(gdir)):
-        with open(os.path.join(gdir, g), encoding="utf-8") as f:
+    paths = [os.path.join(gdir, g) for g in sorted(os.listdir(gdir))]
+    for path in paths + [NO_SHELL]:
+        g = os.path.basename(path)
+        with open(path, encoding="utf-8") as f:
             gh, gb = front(f.read())
         gh["name"], gh["body"] = g[:-3], gb.strip()
         graders.append(gh)
@@ -125,10 +128,14 @@ def load_case(name, case_dirs):
 
 
 CALLS_LOG = ".prevue-calls.log"
+NO_SHELL = os.path.join(ROOT, "tests", "evals", "no-shell.md")
 
 
-def runs_in(case, mcp):
-    return case["head"].get("mcp") in (None, mcp)
+def batches(cases):
+    for connected in (True, False):
+        group = [case for case in cases if (case["name"] != "disconnected") == connected]
+        if group:
+            yield connected, group
 
 
 def mcp_event(server, tool, arguments, output=""):
@@ -180,7 +187,7 @@ def grade(g, trace, judge):
         elif isinstance(target, dict):
             text = trace.get("prevue_log", "")
         else:
-            text = trace.get(target, "") if target in ("last_message", "prevue_log", "codex_config") else json.dumps(trace["events"], ensure_ascii=False)
+            text = trace.get(target, "") if target in ("last_message", "prevue_log") else json.dumps(trace["events"], ensure_ascii=False)
         found = re.findall(g.get("pattern", ""), text, re.M)   # ^ · $ 는 줄 단위(호출 기록 · 설정 파일)
         how = str(g.get("match", "contains"))
         if how == "not_contains":
@@ -195,13 +202,15 @@ def grade(g, trace, judge):
     return {"grader": g["name"], "pass": False, "why": "모르는 채점기 %s" % t}
 
 
-def transcript(trace):
+def transcript(trace, *, full_messages=False):
     """llm 판정자에게 줄 트레이스. 명령의 출력도 준다 — 없으면 "응답의 ask 를 그대로 물었나"를 판정자가 ask 를 모른 채 짐작한다(choose-app 오판정)."""
     lines = []
     for e in trace["events"]:
         if e["tool"] == "Skill":
             continue
-        lines.append("[%s] %s" % ("assistant" if e["tool"] == "message" else e["tool"], e["input"][:1500]))
+        speaker = "assistant" if e["tool"] == "message" else e["tool"]
+        content = e["input"] if full_messages and speaker == "assistant" else e["input"][:1500]
+        lines.append("[%s] %s" % (speaker, content))
         if e.get("output") and "/SKILL.md" not in e["input"]:
             lines.append("[output] %s" % e["output"][:2000])
     return "\n".join(lines)
@@ -211,7 +220,7 @@ def judge_prompt(g, trace):
     return ("You are grading an AI coding agent's transcript against a rubric. Reply with JSON only.\n\n"
             "## Rubric\n%s\n\n## Transcript (in order; [Bash] = shell command the agent ran, [Edit] = file change, "
             "[assistant] = message to the user; the run ended after the last line — the user never replied)\n%s\n"
-            % (g["body"], transcript(trace)))
+            % (g["body"], transcript(trace, full_messages=g["name"] == "no-viewer-link")))
 
 
 JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["pass", "reason"],
@@ -329,13 +338,13 @@ def summary(results):
     rows = {}
     for r in results:
         rows.setdefault(r["case"], []).append(r)
-    print("\n| 케이스 | 통과 | 하네스 오류 | 시간(중앙) | 명령 | --help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
+    print("\n| 케이스 | 통과 | 하네스 오류 | 시간(중앙) | MCP | help | 스킬 읽기 | 입력 토큰(캐시 제외) | 출력 토큰 |")
     print("|---|---|---|---|---|---|---|---|---|")
     for name, rs in rows.items():
         ran = [r for r in rs if not r["harness"]]
         med = lambda xs: sorted(xs)[len(xs) // 2] if xs else "-"
-        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash") for r in ran]
-        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Bash" and re.search(r"--help|\bhelp\b", e["input"])) for r in ran]
+        cmds = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Mcp") for r in ran]
+        helps = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Mcp" and "/help " in e["input"]) for r in ran]
         skills = [sum(1 for e in r["trace"]["events"] if e["tool"] == "Skill") for r in ran]
         u = [r["trace"]["usage"] for r in ran]
         fresh = [x.get("input_tokens", 0) - x.get("cached_input_tokens", 0) for x in u]

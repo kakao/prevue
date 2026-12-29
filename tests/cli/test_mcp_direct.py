@@ -59,13 +59,13 @@ def replies(out):
 
 
 class WithoutTheCli(unittest.TestCase):
-    def test_every_tool_answers_while_the_cli_entry_only_fails(self):
+    def test_every_tool_answers_without_cli_files(self):
         with tempfile.TemporaryDirectory() as folder:
             home = os.path.realpath(folder)
-            plugin, trace = Path(home, "plugin"), Path(home, "cli-ran")
+            plugin = Path(home, "plugin")
             copy_client(plugin)
-            for entry in (plugin / "bin/prevue", plugin / "cli/clients/cli/main.py"):
-                entry.write_text("#!/bin/sh\ntouch '%s'\nexit 99\n" % trace)
+            for entry in (plugin / "bin/prevue", plugin / "runtime/clients/cli/main.py"):
+                self.assertFalse(entry.exists())
             (plugin / "toolchain").mkdir()
             repo = Path(home, "repo")
             repo.mkdir()
@@ -93,7 +93,6 @@ class WithoutTheCli(unittest.TestCase):
                 with self.subTest(calls[reply["id"]]["params"]["name"]):
                     self.assertFalse(reply["result"]["isError"], reply)
                     self.assertNotRegex(reply["result"]["content"][0]["text"], r'"(next|then)":')
-            self.assertFalse(trace.exists())
 
 
 class Overlap(unittest.TestCase):
@@ -118,7 +117,7 @@ class Overlap(unittest.TestCase):
                 if not getattr(entered, "yes", False):
                     entered.yes = True
                     together.wait()
-                port = argv[-1].split(":")[2].split("/")[0]
+                port = json.loads(argv[-1])[1]
                 time.sleep(0.002)
                 return subprocess.CompletedProcess(argv, 0, repos[port][1] + "\n200")
 
@@ -182,6 +181,11 @@ class StuckServer(unittest.TestCase):
         listener = socket.socket()
         listener.bind(("127.0.0.1", 0))
         listener.listen()
+        from launcher import auth
+        directory = Path(self.dir, "servers")
+        port = listener.getsockname()[1]
+        session = auth.session(directory, port, "test")
+        auth.write(session.parent / str(port), session.name)
         self.addCleanup(listener.close)
         env = mock.patch.dict(os.environ, PREVUE_PORT=str(listener.getsockname()[1]), PREVUE_HOME=self.dir)
         env.start()
@@ -266,7 +270,7 @@ class PreparationCancel(unittest.TestCase):
 
     def workers(self):
         listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout
-        mine = os.path.join(self.home, "plugin", "cli", "launcher", "worker.py")
+        mine = os.path.join(self.home, "plugin", "runtime", "launcher", "worker.py")
         return [int(line.split()[0]) for line in listed.splitlines() if mine in line]
 
     def test_cancelling_a_start_stops_the_worker_and_the_worker_it_started(self):

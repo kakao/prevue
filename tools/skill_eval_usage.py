@@ -11,12 +11,11 @@ import stat
 import sys
 
 MCP_PREFIXES = ("mcp__plugin_prevue_prevue__", "prevue/", "prevue_prevue/")
-PREVUE_SHELL = re.compile(r"(?:^|[\s/;&|(\"'])prevue\s+(-{0,2}[a-z][\w-]*)")
-SKILL_FILE = re.compile(r"/skills/(?:\w+/)?prevue[\w-]*/|/cli/help/|SKILL\.md|/cli\.md")
+SKILL_FILE = re.compile(r"/skills/(?:\w+/)?prevue[\w-]*/|/(?:runtime|cli)/help/|SKILL\.md")
 READ_CMD = re.compile(r"(?:^|[\s;&|(\"'])(cat|sed|head|tail|nl|less|rg|grep|ls|find|wc|awk)\s")
 IMAGE = re.compile(r"\.png\b", re.I)
 DECLARED = re.compile(r"(mcp__prevue__\w+)\(args")
-KEYS = ("requests", "prevue_tool", "prevue_shell", "skill_read", "file_read", "image_read", "edit", "other_shell",
+KEYS = ("requests", "prevue_tool", "skill_read", "file_read", "image_read", "edit", "other_shell",
         "next_given", "next_followed", "input", "cache_read", "cache_write", "output", "first_input", "body_chars",
         "images", "waits", "tools_loaded", "tool_def_chars", "cost")
 
@@ -46,37 +45,17 @@ def kind_of(call):
             return "image_read"
         return "skill_read" if SKILL_FILE.search(target) else "file_read"
     cmd = call["target"]
-    if PREVUE_SHELL.search(cmd) and "prevue-mcp" not in cmd:
-        return "prevue_shell"
     if READ_CMD.search(cmd):
         return "skill_read" if SKILL_FILE.search(cmd) else "file_read"
     return "other_shell"
 
 
-def prevue_name(call, kind):
-    if kind == "prevue_tool":
-        return call["name"]
-    m = PREVUE_SHELL.search(call["target"])
-    return m.group(1) if m else ""
-
-
-def squash(s):
-    return " ".join(s.split())
-
-
-def follows(want, call, kind):
-    if kind == "prevue_tool":
-        nc = want.get("nextCall") or {}
-        if nc.get("tool") != call["name"]:
-            return False
-        chosen = nc.get("choose")
-        args = call.get("args") or {}
-        return all(args.get(k) == v for k, v in (nc.get("arguments") or {}).items() if k != chosen)
-    nxt = want.get("next")
-    if not isinstance(nxt, str) or not nxt.startswith("prevue "):
+def follows(nc, call):
+    if nc.get("tool") != call["name"]:
         return False
-    rest = squash(nxt[len("prevue "):].split("<", 1)[0])
-    return rest in squash(call["target"])
+    chosen = nc.get("choose")
+    args = call.get("args") or {}
+    return all(args.get(k) == v for k, v in (nc.get("arguments") or {}).items() if k != chosen)
 
 
 def measure(calls, usage):
@@ -87,21 +66,21 @@ def measure(calls, usage):
         kind = kind_of(call)
         m[kind] += 1
         m["images"] += call.get("images", 0)
-        if kind not in ("prevue_tool", "prevue_shell"):
+        if kind != "prevue_tool":
             continue
-        name = prevue_name(call, kind)
-        if name in ("help", "--help", "-h") or "--help" in call.get("target", ""):
+        name = call["name"]
+        if name == "help":
             continue
         if pending is not None:
-            m["next_followed"] += follows(pending, call, kind)
+            m["next_followed"] += follows(pending, call)
             pending = None
         if name == "wait":
             m["waits"] += 1
         m["body_chars"] += call.get("chars", 0)
         out = last_json(call.get("output", ""))
-        if out and (out.get("nextCall") or out.get("next")):
+        if out and out.get("nextCall"):
             m["next_given"] += 1
-            pending = out
+            pending = out["nextCall"]
     return m
 
 
@@ -194,6 +173,22 @@ def unseal(root):
                 os.chmod(p, stat.S_IRWXU)
 
 
+def keep_failures(agg, rows, result_json, traces_dir):
+    failed = [r for r in rows if not r["pass"]]
+    if not failed:
+        return
+    build = os.path.dirname(os.path.dirname(os.path.abspath(result_json)))
+    kept = os.path.join(build, "eval-failures", re.sub(r"[^\w-]", "-", agg["startedAt"]))
+    os.makedirs(kept, exist_ok=True)
+    shutil.copy(result_json, kept)
+    for r in failed:
+        trace = os.path.join(r["case"], "%d.jsonl" % r["run"])
+        if os.path.isfile(os.path.join(traces_dir, trace)):
+            os.makedirs(os.path.join(kept, r["case"]), exist_ok=True)
+            shutil.copy(os.path.join(traces_dir, trace), os.path.join(kept, trace))
+    print("\n실패한 회차 %d개의 기록: %s" % (len(failed), kept))
+
+
 def claude_report(result_json, traces_dir):
     with open(result_json) as f:
         agg = json.load(f)
@@ -218,6 +213,7 @@ def claude_report(result_json, traces_dir):
     with open(os.path.join(os.path.dirname(result_json), "usage.json"), "w") as f:
         json.dump(rows, f, ensure_ascii=False, indent=1)
     table(rows)
+    keep_failures(agg, rows, result_json, traces_dir)
 
 
 # ── Codex ───────────────────────────────────────────────────────────────────
@@ -228,6 +224,8 @@ def codex_calls(events, raw):
         t = e["tool"]
         if t == "Mcp":
             server_tool, _, args = e["input"].partition(" ")
+            if not server_tool.startswith(MCP_PREFIXES):
+                continue
             try:
                 args = json.loads(args)
             except ValueError:
@@ -276,7 +274,7 @@ def codex(trace, rollout_lines=None):
 
 # ── 표 ──────────────────────────────────────────────────────────────────────
 
-COLUMNS = (("턴", "requests"), ("prevue 도구", "prevue_tool"), ("prevue 셸", "prevue_shell"), ("스킬 읽기", "skill_read"),
+COLUMNS = (("턴", "requests"), ("prevue 도구", "prevue_tool"), ("스킬 읽기", "skill_read"),
            ("파일 읽기", "file_read"), ("그림 읽기", "image_read"), ("편집", "edit"), ("그 밖 셸", "other_shell"),
            ("wait", "waits"), ("입력", "input"), ("캐시 읽기", "cache_read"), ("캐시 쓰기", "cache_write"), ("출력", "output"),
            ("첫 요청 입력", "first_input"), ("응답 글자", "body_chars"), ("그림", "images"), ("도구 정의", "tools_loaded"), ("정의 글자", "tool_def_chars"))

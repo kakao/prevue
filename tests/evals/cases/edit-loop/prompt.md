@@ -1,6 +1,6 @@
 ---
 name: edit-loop
-description: a real edit loop — three edits each checked with prevue wait, one save fails to compile and is fixed and waited again (turn · token measurement)
+description: a real edit loop — three edits each checked with wait, one save fails to compile and is fixed and waited again (turn · token measurement)
 tags: [nfr15, loop, usage]
 plugins: ["../.."]
 max_turns: 60

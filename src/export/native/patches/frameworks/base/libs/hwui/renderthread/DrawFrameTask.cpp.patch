@@ -1,0 +1,13 @@
+--- a
++++ b
+@@ -81,9 +81,8 @@
+ 
+ void DrawFrameTask::postAndWait() {
+     ATRACE_CALL();
+-    AutoMutex _lock(mLock);
++    // wasm: post 가 그 자리에서 run 을 마친다 — 기다리면 이미 지나간 signal 을 영원히 기다린다
+     mRenderThread->queue().post([this]() { run(); });
+-    mSignal.wait(mLock);
+ }
+ 
+ void DrawFrameTask::run() {

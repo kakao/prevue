@@ -8,7 +8,7 @@ val serverSources = subprojects.filter { it.path != ":fake" }.map { it.file("src
 val catalog = libs
 subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
-        if (path != ":fake" && path != ":json") dependencies.add("testImplementation", project(":fake"))
+        if (path !in setOf(":fake", ":json", ":watcher")) dependencies.add("testImplementation", project(":fake"))
         if (path in setOf(":core", ":api", ":app")) {
             tasks.named<Test>("test") {
                 inputs.file(rootProject.file("gradle.properties")).withPathSensitivity(PathSensitivity.RELATIVE)

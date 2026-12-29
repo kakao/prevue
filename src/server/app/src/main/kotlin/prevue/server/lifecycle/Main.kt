@@ -14,7 +14,7 @@ import prevue.application.lang.Clock
 import prevue.application.lang.MonotonicClock
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.EntryHooks
+import prevue.infrastructure.bindings.SessionFiles
 import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.bindings.InfraConfig
 import prevue.infrastructure.bindings.RendererLoss
@@ -34,6 +34,7 @@ private fun usage(): Nothing {
 }
 
 private class Boot(val argv: List<String>, val args: ServerArgs, val clock: Clock, val monotonic: MonotonicClock) {
+    val session = SessionFiles(File(requireNotNull(System.getenv("PREVUE_SESSION"))), args.port, monotonic)
     val startedNs = monotonic.nowNs()
     val infra = InfraConfig(args.classpath, args.layoutlib, args.compiler, args.bridge, args.port,
         resourcesFrom = args.resourcesFrom, out = args.out, overlay = args.overlay, androidJar = args.androidJar,
@@ -49,7 +50,7 @@ fun main(argv: Array<String>) {
     val args = try { ServerArgs.parse(argv) } catch (e: UsageException) { usage() }
     Respawn.writePid()
     val boot = Boot(argv.toList(), args, SystemClocks.wall, SystemClocks.monotonic)
-    val server = PrevueServer(idleTimeoutMs = args.idleMinutes * 60_000, log = boot::log, monotonic = boot.monotonic)
+    val server = PrevueServer(idleTimeoutMs = args.idleMinutes * 60_000, log = boot::log, monotonic = boot.monotonic, finishSession = boot.session::finish)
     runServer(server, boot)?.let { boot.respawn(it) }
     kotlin.system.exitProcess(0)
 }
@@ -71,11 +72,11 @@ private fun runServer(server: PrevueServer, boot: Boot): List<String>? {
 
 private fun Boot.respawn(args: List<String>) {
     log("같은 자리에 다시 띄운다: ${args.windowed(2).firstOrNull { it[0] == "--show" }?.get(1) ?: "보드 없이"}")
-    runCatchingCancellable { Respawn.start("prevue.server.MainKt", args, clock) }.onFailure { log("다시 띄우지 못했다: $it") }
+    runCatchingCancellable { Respawn.start("prevue.server.MainKt", args, clock) }.onFailure { session.finish(false, false); log("다시 띄우지 못했다: $it") }
 }
 
 private fun PrevueServer.assemble(boot: Boot) {
-    val hooks = EntryHooks(boot.infra.port, boot::log) { requestStop("HTTP /shutdown") }
+    val hooks = boot.session.hooks(boot::log) { requestStop("HTTP /shutdown", it) }
     val graph = createGraphFactory<PrevueGraph.Factory>()
         .create(boot.infra, scope, PrevueCheckout(boot.args.viewer, root = boot.args.root), hooks, closer, dispatchers)
     val renderer = graph.rendererLoss
@@ -89,6 +90,7 @@ private fun PrevueServer.assemble(boot: Boot) {
     val first = boot.args.show
     first?.let { ui.expectFirstShow(it.substringBefore('#'), it.substringAfter('#', "").toIntOrNull()) }
     serve(ui) { status.lastRenderNs() }
+    boot.session.publish()
     boot.log("http://127.0.0.1:${boot.args.port}/  (${boot.monotonic.elapsedMs(boot.startedNs)}ms)")
     val initial = first?.let { drawFirst(graph, boot::log) }
     graph.compilerWarmUp.start(first, after = initial)
@@ -125,7 +127,7 @@ private fun PrevueServer.respawnLater(
         val board = runCatchingCancellable { graph.status.board()?.file?.id?.location?.let(::File) }.getOrNull()
         val respawn = if (Respawn.allowed(now = boot.clock.nowMs())) Respawn.args(boot.argv, board, hung) else null
         if (respawn != null) { ui.announceRestart(); requestRestart(reason, respawn) }
-        else requestStop("1분 안에 또 렌더 스레드를 잃었다 — 다시 띄우지 않는다. 루프를 고치고 prevue start")
+        else requestStop("1분 안에 또 렌더 스레드를 잃었다 — 다시 띄우지 않는다. 루프를 고친 뒤 show 도구로 프리뷰를 다시 연다")
     }
 }
 

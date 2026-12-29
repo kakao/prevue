@@ -3,14 +3,16 @@
 import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 import skill_eval_usage as U  # noqa: E402
 
-NEXT = {"ok": False, "next": "prevue warmup /r/S.kt --background", "nextCall": {"tool": "warmup", "arguments": {"file": "/r/S.kt", "background": True}}}
+NEXT = {"ok": False, "nextCall": {"tool": "warmup", "arguments": {"file": "/r/S.kt", "background": True}}}
 
 
 def assistant(mid, usage, *blocks):
@@ -78,19 +80,15 @@ class ShellPathTest(unittest.TestCase):
     def call(self, cmd, out=""):
         return {"type": "shell", "target": cmd, "output": out, "images": 0, "chars": len(out)}
 
-    def test_shell_next_is_followed_by_the_same_command(self):
-        calls = [self.call("/p/bin/prevue show /r/S.kt", json.dumps(NEXT)), self.call("/p/bin/prevue warmup /r/S.kt --background")]
-        m = U.measure(calls, {})
-        self.assertEqual((m["prevue_shell"], m["next_given"], m["next_followed"]), (2, 1, 1))
-
-    def test_another_command_does_not_follow(self):
-        calls = [self.call("prevue show /r/S.kt", json.dumps(NEXT)), self.call("prevue doctor /r/S.kt")]
+    def test_shell_activity_does_not_fulfil_a_next_call(self):
+        calls = [{"type": "mcp", "name": "show", "output": json.dumps(NEXT)}, self.call("prevue warmup /r/S.kt --background")]
         self.assertEqual(U.measure(calls, {})["next_followed"], 0)
 
-    def test_help_does_not_take_the_place_of_the_next_call(self):
-        calls = [self.call("prevue show /r/S.kt", json.dumps(NEXT)), self.call("prevue warmup --help"),
-                 self.call("prevue warmup /r/S.kt --background")]
-        self.assertEqual(U.measure(calls, {})["next_followed"], 1)
+    def test_only_a_matching_tool_follows_the_next_call(self):
+        for name, expected in (("warmup", 1), ("doctor", 0)):
+            calls = [{"type": "mcp", "name": "show", "output": json.dumps(NEXT)}, {"type": "mcp", "name": "help"},
+                     {"type": "mcp", "name": name, "args": NEXT["nextCall"]["arguments"]}]
+            self.assertEqual(U.measure(calls, {})["next_followed"], expected)
 
     def test_reads_split_into_skill_and_source(self):
         calls = [self.call("cat /p/skills/codex/prevue/SKILL.md"), self.call("sed -n 1,40p app/src/main/kotlin/S.kt"),
@@ -129,6 +127,46 @@ class WorkspaceFileGradeTest(unittest.TestCase):
             self.assertTrue(C.grade(g, {"events": [], "workspace": ws}, None)["pass"])
             self.assertFalse(C.grade(dict(g, match="contains"), {"events": [], "workspace": ws}, None)["pass"])
             self.assertFalse(C.grade(g, {"events": []}, None)["pass"])
+
+
+class ClaudeFailureTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.build = scratch.name
+        self.kept = os.path.join(self.build, "eval-failures")
+
+    def report(self, started, *passed):
+        plugin = os.path.join(self.build, "eval-plugin")
+        shutil.rmtree(plugin, ignore_errors=True)
+        os.makedirs(plugin)
+        runs = []
+        for i, ok in enumerate(passed, 1):
+            trace = os.path.join(plugin, "trace-%d.jsonl" % i)
+            with open(trace, "w") as f:
+                f.write("\n".join(CLAUDE))
+            runs.append({"passed": ok, "tracePath": trace})
+        path = os.path.join(plugin, "result.json")
+        with open(path, "w") as f:
+            json.dump({"startedAt": started, "cases": [{"name": "a", "arms": {"with": runs}}]}, f)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            U.claude_report(path, os.path.join(plugin, "traces"))
+        return out.getvalue()
+
+    def files(self):
+        return sorted(os.path.relpath(os.path.join(d, n), self.kept) for d, _, names in os.walk(self.kept) for n in names)
+
+    def test_only_failed_runs_are_kept_and_outlive_the_next_run(self):
+        first = ["2026-12-23T06-39-33-548Z/a/2.jsonl", "2026-12-23T06-39-33-548Z/result.json"]
+        self.assertIn(os.path.join(self.kept, "2026-12-23T06-39-33-548Z"), self.report("2026-12-23T06:39:33.548Z", True, False))
+        self.assertEqual(self.files(), first)
+        self.report("2026-12-23T07:00:00.000Z", False)
+        self.assertEqual(self.files(), first + ["2026-12-23T07-00-00-000Z/a/1.jsonl", "2026-12-23T07-00-00-000Z/result.json"])
+
+    def test_a_passing_run_keeps_nothing(self):
+        self.assertNotIn("실패한 회차", self.report("2026-12-23T06:39:33.548Z", True, True))
+        self.assertEqual(self.files(), [])
 
 
 class TableTest(unittest.TestCase):

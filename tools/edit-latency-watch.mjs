@@ -1,3 +1,4 @@
+import { localViewer } from '../tests/viewer/prevue-server.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,8 +26,10 @@ if (record) {
   });
   await page.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1 });
 }
-page.on('Network.responseReceived', ({ requestId, response }) => {
-  if (response.url.includes('.png?t=')) images.set(requestId, new URL(response.url));
+page.on('Network.requestWillBeSent', ({ requestId, request }) => {
+  if (!request.url.endsWith('/viewer/request') || !request.postData) return;
+  const path = JSON.parse(request.postData).path;
+  if (path?.includes('.png?t=')) images.set(requestId, new URL(path, request.url));
 });
 page.on('Network.loadingFinished', async ({ requestId }) => {
   const url = images.get(requestId);
@@ -48,7 +51,7 @@ await page.inject(`(() => {
     const fresh = [], cover = document.getElementById('preparation');
     for (const img of document.images) {
       if (cover && !cover.contains(img)) continue;
-      const src = img.getAttribute('src');
+      const src = img.dataset.url || img.getAttribute('src');
       if (!src?.includes('.png?t=')) continue;
       const { pathname, search } = new URL(src, location.href), url = pathname + search;
       if (last.get(img) === url || img.classList.contains('ghost')) continue;
@@ -63,7 +66,7 @@ await page.inject(`(() => {
         const at = Date.now();
         for (const url of fresh) __shown(JSON.stringify({ url, at }));
         if (${keep ? 'true' : 'false'}) for (const img of document.images) {
-          const src = img.getAttribute('src');
+          const src = img.dataset.url || img.getAttribute('src');
           if (!src) continue;
           const { pathname, search } = new URL(src, location.href);
           if (!fresh.includes(pathname + search)) continue;
@@ -87,7 +90,7 @@ emit({ type: 'ready' });
 
 for await (const line of createInterface({ input: process.stdin })) {
   const { open } = JSON.parse(line);
-  await page.send('Page.navigate', { url: open });
+  await page.send('Page.navigate', { url: open.startsWith('http:') ? localViewer(open) : open });
   emit({ type: 'opened', url: open, at: Date.now() });
 }
 await page.close();

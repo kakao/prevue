@@ -521,7 +521,7 @@ internal class KmpInsetsIntegrationTest : InsetsRenderChecks(
     detailPostures = listOf(duoInnerRight),
 ) {
     override fun warmup(): Pair<ClasspathSpec, ClasspathSpec> {
-        val json = PearlFixture.warmupJson(PearlKmpFixture.app, "--variant", "debug")
+        val json = PearlFixture.warmupJson(PearlKmpFixture.app, variant = "debug")
         val app = PearlFixture.dumpOf(json)
         return app.dependency(":feature:pearl") to app
     }

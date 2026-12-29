@@ -6,7 +6,7 @@ import type { PreviewFile } from '../match';
 import { stale, stemOf } from '../gallery/cards';
 import { backLit, frames, leave, lit, plate, shot, shownAt, words, type Look, type Rect } from '../gallery/morph';
 import type { CardImage, CardView } from '../gallery/queue';
-import { Alert, FileName, Names } from './GalleryParts';
+import { Alert, FileName, GalleryImage, Names } from './GalleryParts';
 import { useVeil } from './Veil';
 
 export type SheetText = { title: string; file: string; names: string[]; pkg: string; mod: string };
@@ -269,7 +269,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
         {slots.map((s, i) => { const old = stale(file, s.shot); return <span key={i} className="gsheet-fig" data-stale={old || undefined} style={{ zIndex: slots.length - i }}>
           <span className="gsheet-shot">
             {old && <span className="gsheet-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
-            <img src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
+            <GalleryImage src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
           {s.label && <span className="gsheet-cap">{s.label}</span>}</span>; })}
       </div>
       <div className="gsheet-body" inert={!active}>

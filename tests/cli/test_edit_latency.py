@@ -126,6 +126,20 @@ class ToolsTest(unittest.TestCase):
         for name in ("requestToShown", "saveToShown", "requestToImage", "requestToDone"):
             self.assertEqual((line["n"], line["problems"], line[name]["n"]), (2, 1, 1))
 
+    def test_shell_and_sdk_measurements_are_separate(self):
+        old = dict(layer="script", kind="text", **E.measured(turn()))
+        lines = E.summary([old, dict(old, client="sdk-subprocess")])
+        self.assertEqual([(line["layer"], line["n"]) for line in lines], [("script · cli", 1), ("script · sdk-subprocess", 1)])
+
+    def test_memory_after_each_request_is_summarized_with_problem_samples(self):
+        rows = [dict(layer="script", kind="text", **E.measured(turn(memory={"rssMb": mb, "heapUsedMb": mb // 2, "heapMaxMb": 3072})))
+                for mb in (900, 1000, 1400)]
+        rows.append(dict(layer="script", kind="text", **E.measured(turn(shown=[], memory={"rssMb": 1100, "heapUsedMb": 550}))))
+        rows.append(dict(layer="script", kind="text", **E.measured(turn())))
+        line = E.summary(rows)[0]
+        self.assertEqual(line["rssMb"], {"n": 4, "median": 1050, "max": 1400})
+        self.assertEqual(line["heapMb"], {"n": 4, "median": 525, "max": 700})
+
     def test_removes_only_named_previews(self):
         text = "@Preview(a = 1)\n@Composable\nfun A() = T { }\n\n@Preview\n@Composable\nfun B() = T { }\n"
         self.assertEqual(E.without_previews(text, ["A"]), "\n@Preview\n@Composable\nfun B() = T { }\n")
@@ -157,6 +171,52 @@ def build_turn(**changes):
 
 
 class ProgressTest(unittest.TestCase):
+    def test_progressive_alternates_pairs_and_keeps_the_default_single_run(self):
+        self.assertEqual(list(E.build_cases(["order", "padding"], 1, False)), [("order", ""), ("padding", "")])
+        self.assertEqual(list(E.build_cases(["order", "padding"], 1, True)),
+                         [("order", "A"), ("order", "B"), ("padding", "A"), ("padding", "B")])
+        self.assertEqual(list(E.build_cases(["order"], 2, True)), [("order", "B"), ("order", "A")])
+
+    def test_edits_count_calls_and_compile_failures_count_failed_reloads(self):
+        got = E.progress(build_turn(calls=[{"name": name} for name in ("Write", "Read", "Edit")],
+                                    log=[{"text": text} for text in ("reload [S.kt]: ok=false COMPILE error",
+                                                                     "reload [S.kt]: ok=false RENDER", "show S.kt")]))
+        self.assertEqual((got["edits"], got["compileFailures"], got["verify"]), (2, 1, None))
+
+    def test_only_complete_pairs_in_the_same_record_task_and_round_are_compared(self):
+        def entry(kind, n, record="one", failed=False):
+            return dict(kind=kind, n=n, record=record), dict(problems=["failed"] if failed else [])
+        good = [entry("order-B", 2), entry("order-A", 2)]
+        others = [entry("order-A", 1), entry("order-B", 1, "two"), entry("coupon-B", 1),
+                  entry("order-A", 3), entry("order-B", 3, failed=True)]
+        self.assertEqual(E.paired_turns(others + good), (good, 4))
+        plain = [entry("order", 1)]
+        self.assertEqual(E.paired_turns(plain), (plain, 0))
+
+    def test_progressive_requires_a_successful_complete_response_for_the_target_board(self):
+        import json
+        def result(at, **overrides):
+            answer = {"exitCode": 0, "complete": True, "file": "/r/O.kt", **overrides}
+            block = {"type": "tool_result", "content": json.dumps(answer)}
+            return at, {"type": "user", "message": {"content": [block]}}
+        events = [result(16000, complete=False), result(17000, file="/r/X.kt"), result(18000, exitCode=1), result(19000)]
+        completed = E.board_completions(events, "/r/O.kt")
+        self.assertEqual(completed, {19000})
+        turn = build_turn()
+        self.assertIsNone(E.progress(turn, completed=completed)["verify"])
+        turn["calls"][0].update(done=19000, imageShas=[])
+        self.assertEqual(E.progress(turn, completed=completed)["verify"], 18000)
+
+    def test_comparison_separates_conditions_and_excludes_failed_runs(self):
+        import io
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            E.comparison([({"kind": kind}, dict(E.progress(build_turn(calls=[])), tokens=tokens, problems=errors))
+                          for kind, tokens, errors in [("order-A", 40, []), ("order-B", 10, []),
+                                                       ("order-B", 20, []), ("order-B", 100, ["시간 초과"])]])
+        self.assertIn("| order-A | - | 0 | 0 | 40 | 1/1 |", output.getvalue())
+        self.assertIn("| order-B | - | 0 | 0 | 15 | 2/2 |", output.getvalue())
+
+
     def test_a_repeated_picture_is_one_change_linked_to_the_save_before_it(self):
         found = E.changes(build_turn())
         self.assertEqual([(c["at"], c["sha"], c["fromSave"]) for c in found], [(8000, "a", 0), (15000, "c", 1)])

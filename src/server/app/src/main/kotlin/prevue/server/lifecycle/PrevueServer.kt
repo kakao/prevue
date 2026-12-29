@@ -26,11 +26,12 @@ class PrevueServer(
     private val log: (String) -> Unit = {},
     private val forceExit: (Int) -> Unit = { Runtime.getRuntime().halt(it) },
     val dispatchers: PrevueDispatchers = realDispatchers,
+    private val finishSession: (Boolean, Boolean) -> Unit = { _, _ -> },
     private val monotonic: MonotonicClock,
 ) : AutoCloseable {
     private enum class Phase { READY, RUNNING, CLOSING }
     private data class Life(val phase: Phase = Phase.READY, val inputs: EntryPoints? = null)
-    private class StopRequest(val reason: String, val respawn: List<String>? = null, val failure: Throwable? = null)
+    private class StopRequest(val reason: String, val respawn: List<String>? = null, val failure: Throwable? = null, val restart: Boolean = false)
 
     private val job = SupervisorJob()
     val scope = CoroutineScope(job + dispatchers.default + CoroutineExceptionHandler { _, e -> log("서버 작업 실패: $e") })
@@ -46,7 +47,7 @@ class PrevueServer(
         val realDispatchers = PrevueDispatchers(Dispatchers.IO, Dispatchers.Default)
     }
 
-    fun requestStop(reason: String) { requested.complete(StopRequest(reason)) }
+    fun requestStop(reason: String, restart: Boolean = false) { requested.complete(StopRequest(reason, restart = restart)) }
 
     fun requestFailure(reason: String, failure: Throwable) { requested.complete(StopRequest(reason, failure = failure)) }
 
@@ -67,7 +68,7 @@ class PrevueServer(
             delay(idleCheckMs)
             val nowNs = monotonic.nowNs()
             val idle = minOf(nowNs - ui.lastActivityNs, nowNs - lastRenderNs()) / 1_000_000
-            if (idle >= idleTimeoutMs) return requestStop("${idle / 60_000}분 유휴 — 다시 쓰려면 prevue start")
+            if (idle >= idleTimeoutMs) return requestStop("${idle / 60_000}분 유휴 — 다시 쓰려면 show 도구로 프리뷰를 연다")
         }
     }
 
@@ -104,7 +105,11 @@ class PrevueServer(
             clean("입구") { ui?.stopInputs() }
             scope.cancel()
             clean("서버 작업·프레임·HTTP") { runBlocking { job.join(); ui?.awaitStopped() } }
-            clean("자원") { runBlocking { closer.close() } }
+            clean("자원과 인증") { runBlocking {
+                try { closer.close() } finally {
+                    requested.await().let { finishSession(it.restart, it.respawn != null) }
+                }
+            } }
         } finally {
             closed.complete(Unit)
         }

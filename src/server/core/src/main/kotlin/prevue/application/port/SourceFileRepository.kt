@@ -12,6 +12,7 @@ interface SourceFileRepository {
     fun isPathTarget(target: String): Boolean
     fun identify(path: String): SourceId
     fun source(id: SourceId): SourceFile
+    fun inProject(id: SourceId): Boolean
     fun index(): SourceIndex?
     fun candidates(fileName: String): List<String>
     fun resolve(fileName: String): FileMatch

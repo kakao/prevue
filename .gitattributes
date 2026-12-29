@@ -8,3 +8,5 @@ plugin/NOTICE.md linguist-generated=true
 .agents/skills/** linguist-generated=true
 .agent/skills/** linguist-generated=true
 CLAUDE.md linguist-generated=true
+# 내보내기 그리기 모듈은 src/export/native/build.py 가 굽는다.
+src/export/native/dist/** linguist-generated=true

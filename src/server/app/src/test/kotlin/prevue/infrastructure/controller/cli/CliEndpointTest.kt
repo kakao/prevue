@@ -1,11 +1,15 @@
 package prevue.infrastructure.controller.cli
 
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -42,12 +46,12 @@ class CliEndpointTest {
         assertEquals(400 to "java.lang.IllegalArgumentException: file 또는 of가 필요하다", error("/previews", emptyMap()))
     }
 
-    @Test fun `focus 를 끄면서 크기나 시스템 UI를 주면 400으로 --on과 함께 주라고 답한다`() {
+    @Test fun `focus 를 끄면서 크기나 시스템 UI를 주면 400으로 on=true와 함께 주라고 답한다`() {
         val sized = request("POST", "/focus", mapOf("index" to 0, "off" to true, "size" to "320x640"))
         val bars = request("POST", "/focus", mapOf("index" to 0, "off" to true, "systemUi" to "off"))
         for ((code, json) in listOf(sized, bars)) {
             assertEquals(400, code)
-            assertTrue((json as Map<*, *>)["error"].toString().contains("--on과 함께"))
+            assertTrue((json as Map<*, *>)["error"].toString().contains("on=true와 함께"))
         }
     }
 
@@ -71,6 +75,60 @@ class CliEndpointTest {
         assertEquals(200, request("PUT", "/selection", emptyMap()).first)
     }
 
+    @Test fun `가리킨 출처를 selection 이 싣고, 모르는 출처면 싣지 않는다`() {
+        fun read(origin: String?): Map<*, *> {
+            request("POST", "/selection", mapOf("file" to fx.file.path, "line" to 4, "node" to "Unindexed", "origin" to origin))
+            return request("GET", "/selection", null).second as Map<*, *>
+        }
+        for (kind in listOf("compose", "project", "library")) assertEquals(mapOf("kind" to kind), read(kind)["origin"])
+        assertFalse("origin" in read(null))
+        assertFalse("origin" in read("somewhere"))
+    }
+
+    @Test fun `조작한 화면에서 POST selection 은 최신으로 맞춘 그림을 싣는다`() {
+        runBlocking { uc.boards.focus(0, by = "test") }
+        fx.renderer.moving = true
+        try {
+            runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
+            val before = fx.renderer.rerenders.get()
+            val posted = request("POST", "/selection", mapOf("file" to fx.file.path, "line" to 4, "node" to "Text"))
+            assertEquals(200, posted.first)
+            assertEquals(before + 1, fx.renderer.rerenders.get())
+        } finally {
+            fx.renderer.moving = false
+            request("POST", "/focus", mapOf("index" to 0, "off" to true))
+        }
+    }
+
+    @Test fun `프로젝트 밖 파일은 읽지도 컴파일하지도 그리지도 않고 이유를 답한다`() {
+        val outside = Files.createTempDirectory("prevue-outside").toFile().canonicalFile
+        try {
+            val file = File(outside, "Evil.kt").apply { writeText("package evil\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun Evil() {}\n") }
+            val link = Files.createSymbolicLink(File(fx.srcRoot, "demo/Linked.kt").toPath(), file.toPath()).toFile()
+            val values = File(outside, "res/values/strings.xml").apply { parentFile.mkdirs(); writeText("<resources/>") }
+            val compiled = fx.compiler.compiled.size
+            val shown = fx.renderer.shown.size
+            val tabs = uc.workspace.now.tabs.map { it.key }
+            for (path in listOf(file.path, link.path, "${fx.root.path}/../${outside.name}/Evil.kt")) {
+                val answers = listOf(
+                    request("POST", "/show", mapOf("target" to path)),
+                    request("POST", "/reload", mapOf("files" to listOf(fx.file.path, path))),
+                    request("POST", "/previews", mapOf("file" to path)),
+                    request("GET", "/gallery/card?file=" + URLEncoder.encode(path, UTF_8), null),
+                )
+                for ((code, body) in answers) {
+                    assertEquals(400, code, path)
+                    val error = (body as Map<*, *>)["error"].toString()
+                    assertTrue(file.path in error && "outside the project" in error && "Ask your agent" in error, error)
+                }
+            }
+            assertEquals(400, request("POST", "/reload", mapOf("files" to listOf(values.path))).first)
+            assertEquals(compiled, fx.compiler.compiled.size)
+            assertEquals(shown, fx.renderer.shown.size)
+            assertEquals(tabs, uc.workspace.now.tabs.map { it.key })
+        } finally { File(fx.srcRoot, "demo/Linked.kt").delete(); outside.deleteRecursively() }
+    }
+
     @Test fun `scroll 이 빗나가면 422, 후보가 여럿이면 409`() {
         fun n(line: Int, top: Int) = ViewNode("Row", "Cards.kt", line, 0, top, 100, top + 50)
         fx.renderer.liveTree = LiveTree(1080, 1920, listOf(n(3, 100), n(3, 300)))
@@ -85,6 +143,7 @@ class CliEndpointTest {
     private fun request(method: String, path: String, body: Map<String, Any?>?): Pair<Int, Any?> {
         val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         c.requestMethod = method
+        c.setRequestProperty("Content-Type", "application/json")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
         val code = c.responseCode
         val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()

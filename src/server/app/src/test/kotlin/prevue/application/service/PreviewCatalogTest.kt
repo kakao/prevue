@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
 import prevue.infrastructure.controller.browser.previewFilesJson
+import prevue.infrastructure.controller.http.mapper.toJson
+import prevue.application.domain.model.ComposableOrigin
+import prevue.application.domain.model.Pointed
 import prevue.application.domain.model.SourceChange
 import prevue.application.domain.model.WorkspaceEvent
 
@@ -116,6 +119,26 @@ class PreviewCatalogTest {
         @Suppress("UNCHECKED_CAST")
         val sent = previewFilesJson(index, fx.srcRoot.path)["composables"] as List<Map<String, Any?>>
         assertEquals(listOf(":app", ":lib"), sent.filter { it["name"] in setOf("AddBar", "Chip") }.map { it["module"] as String }.sorted())
+    }
+
+    @Test fun `가리킨 프로젝트 컴포저블의 정의 모듈은 하나로 정해질 때만 싣는다`() {
+        fun origin(node: String?, kind: ComposableOrigin? = ComposableOrigin.PROJECT) =
+            runBlocking { uc.live.select(fx.file.path, 3, Pointed(node, emptyList(), null, "Card0", origin = kind), "viewer") }.toJson()["origin"]
+        fun project(module: String?) = if (module == null) mapOf("kind" to "project") else mapOf("kind" to "project", "module" to module)
+        val twin = "@Composable fun Twin() {}\n"
+        val chips = "@Composable fun Chip() {\n    @Composable fun Dot() {}\n    Dot()\n}\n"
+        val app = File(fx.srcRoot, "demo/Twin.kt").apply { writeText("package demo\n$twin") }
+        change(created = listOf(app, lib("Chips", chips), lib("Twin", twin)))
+        assertEquals(project(null), origin("Chip"))
+
+        runBlocking { uc.watchers.indexPreviewFiles() }
+        assertEquals(project(":lib"), origin("Chip"))
+        assertEquals(project(":lib"), origin("Dot"))
+        assertEquals(project(null), origin("Twin"))
+        assertEquals(project(null), origin("Missing"))
+        assertEquals(project(null), origin(null))
+        assertEquals(mapOf("kind" to "compose"), origin("Chip", ComposableOrigin.COMPOSE))
+        assertNull(origin("Chip", null))
     }
 
     @Test fun `다른 파일에 정의가 생기면 그 파일만 읽고도 호출이 늘고, 정의만 바뀐 저장도 알린다`() {

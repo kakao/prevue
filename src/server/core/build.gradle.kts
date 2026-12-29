@@ -61,11 +61,15 @@ val deviceTable = tasks.register("deviceTable") {
             obj(c).let { e -> "CutoutSpec(${camera(obj(e["box"]))}, " +
                 (e["holes"] as List<*>?).orEmpty().joinToString(",\n                    ", "listOf(\n                    ", "))") { hole(obj(it)) } }
         }
+        fun point(v: Any?) = obj(v).let { "${num(it["x"])}, ${num(it["y"])}" }
+        fun placed(v: Any?) = v?.let { obj(it) }?.entries?.joinToString(",\n                ", ", mapOf(\n                ", "\n            )") { (orientation, s) ->
+            "DeviceOrientation.${orientation.uppercase().replace('-', '_')} to PlacedStatus(${point(obj(s)["time"])}, ${point(obj(s)["dot"])})"
+        }.orEmpty()
         // 화면마다 밀도가 다를 수 있고(없으면 기기 dpi), 측정한 자세가 하나뿐인 화면은 돌리지 않는다(fixed).
         fun panel(s: Any?, dpi: Any?, look: Any?) = obj(s).let { p ->
             "Panel(${p["widthPx"]}, ${p["heightPx"]}, ${p["dpi"] ?: dpi}" + (p["hingePx"]?.let { ", hingePx = ${num(it)}" } ?: "") +
                 (if (obj(p["postures"]).size == 1) ", fixed = true" else "") +
-                ",\n            face = PanelFace(${corners(radius(p, obj(look)))}, ${cutouts(obj(look)["cutouts"])}))"
+                ",\n            face = PanelFace(${corners(radius(p, obj(look)))}, ${cutouts(obj(look)["cutouts"])}${placed(obj(look)["status"])}))"
         }
         fun status(v: Any?) = v?.let { obj(it) }?.let { s ->
             val t = obj(s["time"])

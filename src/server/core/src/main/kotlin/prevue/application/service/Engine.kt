@@ -110,7 +110,8 @@ class Engine(
     val shots: SharedFlow<SettledShot> get() = loop.shots
     val watching: StateFlow<Boolean> get() = loop.watching
     val frames: StateFlow<LiveLoop.Report> get() = loop.report
-    fun isLatest(shot: SettledShot): Boolean = loop.isLatest(shot)
+    val unrecorded: SettledShot? get() = loop.unrecorded
+    fun take(shot: SettledShot): Boolean = loop.take(shot)
 
     private var drewOnce = false
 

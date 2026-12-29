@@ -1,5 +1,4 @@
 #!/bin/sh
-# 구현 검증의 단위 테스트 — CLI 판정(tests/cli) · 뷰어 단위 테스트(Vitest) · 서버 단위 테스트(Gradle test).
 # 서버 단위 테스트는 느려서, 그 테스트가 읽는 입력(INPUTS)이 develop 과 같으면(문서만 고쳤다) 건너뛴다.
 # 커밋하지 않은 변경과 새 파일도 본다.
 #
@@ -8,12 +7,15 @@
 #
 # 종료 코드: 0 통과 · 1 실패
 set -u
+SELF="$0"
 cd "$(dirname "$0")/.."
 
-INPUTS="src/server src/contract plugin/devices src/launcher src/clients/cli src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
+INPUTS="src/clients/watcher src/server src/contract plugin/devices src/launcher src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0
+
+python3 tools/lint/node_version.py sh "$SELF" "$@" || exit 1
 
 if [ ! -x src/clients/viewer/node_modules/.bin/vite ]; then
   echo "실패  뷰어 굽기 — src/clients/viewer 에 vite 가 없다: npm ci --prefix src/clients/viewer"
@@ -26,9 +28,16 @@ fi
 # CI 는 python 3.9 로 돈다 — 있으면 그것으로 돌려 3.9 에서만 깨지는 문법을 밀기 전에 잡는다
 PY="$(command -v python3.9 || command -v python3)"
 if "$PY" -m unittest discover -s tests/cli; then
-  echo "통과  CLI 판정($("$PY" --version 2>&1))"
+  echo "통과  MCP · SDK · 실행기($("$PY" --version 2>&1))"
 else
-  echo "실패  CLI 판정"
+  echo "실패  MCP · SDK · 실행기"
+  FAIL=1
+fi
+
+if node --test tools/prevue-mcp.test.mjs tools/readme-shots.test.mjs; then
+  echo "통과  개발 도구 MCP 호출과 캡처 정리"
+else
+  echo "실패  개발 도구 MCP 호출과 캡처 정리"
   FAIL=1
 fi
 
@@ -49,7 +58,7 @@ if git diff --quiet "$BASE" -- $INPUTS && [ -z "$(git status --porcelain -- $INP
 else
   GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
-    TESTS="$(for module in src/server/*; do
+    TESTS="$(for module in src/server/* src/clients/watcher; do
       [ -f "$module/build.gradle.kts" ] && [ -d "$module/src/test/kotlin" ] || continue
       cat "$module"/build/test-results/test/*.xml 2>/dev/null
     done \

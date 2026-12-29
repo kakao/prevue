@@ -1,3 +1,4 @@
+import { picture } from './runtime/pictures';
 import { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -61,7 +62,7 @@ export function ViewerRoot({ state, draw = 0, statusState = state, connection = 
   const screen = gallery ? 'gallery' : state?.screen ?? null;
   if (!hosts) return null;
   return <>
-    <ProjectHeader header={state?.header ?? null} tabs={state?.tabs ?? []} app={app} host={hosts.app} brand={hosts.brand} />
+    <ProjectHeader header={state?.header ?? null} tabs={state?.tabs ?? []} app={app} iconUrl={app?.iconUrl} host={hosts.app} brand={hosts.brand} />
     <StatusPill state={statusState} connection={connection} host={hosts.status} bar={hosts.bar} />
     <HelpButton host={hosts.helpButton} />
     <FileRail tabs={state?.tabs ?? null} screen={state?.screen ?? null} gallery={gallery} hosts={hosts.rail} />
@@ -101,7 +102,7 @@ export function createViewerRoot({ afterCommit, messages, hosts, shortcuts, boar
     <ViewerRoot state={state} draw={draw} statusState={statusState} connection={connection} app={app} shortcuts={shortcuts} hosts={hosts} board={board} workspace={workspace} dock={dock} point={point} afterCommit={afterCommit} />
   </MessagesContext.Provider>);
   flushSync(render);
-  get('/app.json').then(r => r.json()).then((a: AppInfo) => { app = a; render(); }).catch(() => { app = {}; render(); });
+  get('/app.json').then(r => r.json()).then(async (a: AppInfo) => { if (a.icon) a.iconUrl = await picture('/app-icon.png'); app = a; render(); }).catch(() => { app = {}; render(); });
   return {
     apply(next: ViewerState, holdStatus = false) {
       state = next;

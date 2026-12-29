@@ -30,6 +30,7 @@ public class BrowserEndpoint @Inject internal constructor(
     private val feed: ViewerFeed,
     target: ViewerTarget,
 ) : HttpEndpoint {
+    override val viewer: Boolean get() = true
     private val identity by lazy(target.app)
     private val version = target.version
     private val reveal = target.reveal
@@ -52,7 +53,7 @@ public class BrowserEndpoint @Inject internal constructor(
         when {
             path == "/project-files.json" -> ex.json(200, tabs.sourceIndex()?.toJson() ?: emptyMap<String, Any?>())
             path == "/preview-files.json" -> ex.json(200, tabs.previewFiles(gallery::keptOf))
-            path == "/viewer/state" -> ex.json(200, presenter.current().toJson())
+            path == "/viewer/state" -> ex.json(200, feed.stateJson(presenter.current()))
             path == "/app.json" -> ex.json(200, appJson())
             path == "/app-icon.png" && method == "GET" -> png(ex, identity.second, "max-age=3600")
             else -> return false

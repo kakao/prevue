@@ -56,8 +56,8 @@ def command_tool(spec):
 
 
 TOOLS = [command_tool(spec) for spec in COMMANDS.values()]
-TOOLS.append(tool("help", "A command's arguments and response fields (prevue <topic> --help); failures explains failure values; "
-                  "without topic, the command list and exit codes.",
+TOOLS.append(tool("help", "Tool arguments and response fields. Use topic failures for recovery advice. "
+                  "Omit topic for the tool list and result codes.",
                   {"topic": {"type": "string", "enum": topics()}}, read_only=True))
 
 
@@ -176,7 +176,11 @@ def help_text(arguments):
     if topic not in topics():
         raise Refusal("topic must be one of " + ", ".join(topics()))
     with open(os.path.join(HELP, topic + ".txt"), encoding="utf-8") as stream:
-        return text_result(stream.read())
+        body = stream.read()
+    if topic in COMMANDS:
+        schema = command_tool(COMMANDS[topic])["inputSchema"]
+        body = f"{topic} inputSchema: {json.dumps(schema, ensure_ascii=False)}\n\n{body}"
+    return text_result(body)
 
 
 def call(name, arguments, job=None):
@@ -195,7 +199,7 @@ def call(name, arguments, job=None):
     try:
         answer = commands.run(name, given, commands.call_of(cwd, os.environ, detail=True, mcp=True), spawn=job.run)
     except TimedOut:
-        return refusal(f"prevue {name} did not finish in {limit} seconds and was stopped")
+        return refusal(f"The {name} tool did not finish in {limit} seconds and was stopped")
     except OSError as error:
         return refusal(f"could not run prevue: {error}")
     return result_of(name, answer, arguments.get("detail") is True)

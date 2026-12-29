@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { requireServer, toBoard } from "./prevue-server.mjs";
+import { serverFetch, viewerFile, requireServer, toBoard } from "./prevue-server.mjs";
 import { openChrome, pause, tokenValue } from "./browser.mjs";
 import { untilOperable, untilStageStill } from "./interaction.mjs";
 
@@ -62,12 +62,12 @@ try {
     await settledRuler();
     await untilStageStill(evaluate);
   };
-  const post = async (path, body) => { const r = await fetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
+  const post = async (path, body) => { const r = await serverFetch(new URL(path, viewer), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); assert(r.ok, path); };
   await toBoard(viewer);
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errors=[];window.__replaying=false;const ES=EventSource;window.EventSource=class extends ES{constructor(...a){super(...a);window.__events=this;this.addEventListener('message',e=>{if(__replaying&&e.isTrusted)e.stopImmediatePropagation()})}};addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
-  await send("Page.navigate", { url: viewer });
+  await send("Page.navigate", { url: viewerFile(viewer) });
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
@@ -87,26 +87,26 @@ try {
   await check(`document.querySelector('#pnSum .nm').textContent==='@Preview' && [...document.querySelectorAll('#pnPick .pn-sec:first-child .pn-it')].map(b=>b.dataset.sel).join()==='original,size' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "@Preview 면 메뉴 버튼은 @Preview · 메뉴 첫 구역은 @Preview 와 Size 두 줄 · @Preview 선택 · 메뉴는 닫혀 있다");
   await openMenu();
   await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().top>=document.querySelector('#pnSum').getBoundingClientRect().bottom && document.querySelector('#pnBody').getBoundingClientRect().bottom<=innerHeight`, "메뉴는 독 아래로 창 안에 열린다");
+  const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
+  const shadeOf = async selector => {
+    const s = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);return {hover:el.matches(':hover'),bg:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow}})()`);
+    const first = v => (v.match(/rgba?\([^)]+\)/g) || []).slice(0, 1);
+    const layers = [s.bg, ...first(s.image), ...(s.shadow.includes("inset") ? first(s.shadow) : [])];
+    return { hover: s.hover, bg: s.bg, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
+  };
+  const settled = (selector, hover) => until(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el.matches(':hover')===${hover} && el.getAnimations().length===0})()`);
+  const hoverAt = async selector => {
+    const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await settled(selector, true);
+    return shadeOf(selector);
+  };
+  const near = (a, b) => Math.abs(a - b) < 0.01;
   {
-    const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
-    const shadeOf = async selector => {
-      const s = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(el);return {hover:el.matches(':hover'),bg:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow}})()`);
-      const first = v => (v.match(/rgba?\([^)]+\)/g) || []).slice(0, 1);
-      const layers = [s.bg, ...first(s.image), ...(s.shadow.includes("inset") ? first(s.shadow) : [])];
-      return { hover: s.hover, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
-    };
-    const settled = (selector, hover) => until(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el.matches(':hover')===${hover} && el.getAnimations().length===0})()`);
-    const hoverAt = async selector => {
-      const at = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }); await settled(selector, true);
-      return shadeOf(selector);
-    };
     const on = `#pnPick .pn-it[aria-checked="true"]`, off = `#pnPick .pn-it[aria-checked="false"]`;
     const onHover = await hoverAt(on), offHover = await hoverAt(off);
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
     const rest = await shadeOf(on), restAlpha = rest.a;
     const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
-    const near = (a, b) => Math.abs(a - b) < 0.01;
     assert(hover > 0, `호버 토큰을 읽었다: ${hover}`);
     assert(onHover.hover && offHover.hover && !rest.hover, "호버 이동이 칸에 닿고 떠난다");
     assert(near(restAlpha, 0), `고른 칸은 바탕이 없고 라디오 점이 말한다: ${restAlpha}`);
@@ -154,7 +154,7 @@ try {
   await click("#sysUiBtn"); await until(`__store.st.focus.systemUi.shown===${!sysWas} && !document.querySelector('#sysUiBtn').disabled`);
   await check(sysUi, "시스템 UI 를 누르면 눌린 모양과 툴팁이 함께 바뀐다");
   await click("#sysUiBtn"); await until(`__store.st.focus.systemUi.shown===${sysWas} && !document.querySelector('#sysUiBtn').disabled`);
-  await evaluate(`window.__sizeAsks=0;{const f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__sizeAsks++;return f(u,o)}}`);
+  await evaluate(`window.__sizeAsks=0;{const f=window.fetch;window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/resize')__sizeAsks++;return f(u,o)}}`);
   await choose("size"); await pause(300);
   await check(`__sizeAsks===0 && __store.st.focus.size?.key==='360x800' && document.querySelector('#pnPick [data-sel="size"]').getAttribute('aria-checked')==='true' && document.querySelector('#ruler').classList.contains('dp')`, "기기가 아니면 크기 칸을 눌러도 요청 없이 그대로");
   await click("#rlW"); await evaluate(`document.querySelector('#rlW').value='500'`); await key("Enter");
@@ -208,13 +208,15 @@ try {
   {
     const turned = await evaluate(`__store.st.focus.postures.find(p=>p.size.device==='fold8'&&p.size.folded&&p.size.orientation==='portrait')?.imageUrl`);
     assert(turned, "Fold8 커버 세로 자세 그림");
-    const refreshed = new URL(turned, viewer);
-    refreshed.searchParams.set('rotation-reload', '1');
-    await evaluate(`Promise.all(${JSON.stringify([turned, refreshed.href])}.map(url => {
+    const nextImage = new URL(turned, viewer);
+    nextImage.searchParams.set('rotation-reload', '1');
+    const refreshed = nextImage.pathname + nextImage.search;
+    await evaluate(`Promise.all(${JSON.stringify([turned, refreshed])}.map(async url => {
       const image = new Image();
-      image.src = url;
+      image.src = await __picture(url);
       return image.decode();
     }))`);
+    const turnedSrc = await evaluate(`__picture(${JSON.stringify(turned)})`);
     const replayFocus = mutate => `(() => {
       const state = structuredClone(__store.st);
       state.version++;
@@ -229,7 +231,7 @@ try {
         const shot = document.querySelector('#shot');
         const deadline = performance.now() + 3000;
         const replace = () => {
-          if (shot.dataset.still === ${JSON.stringify(turned)} && document.querySelector('#ua').style.transform.includes('rotate')) {
+          if (shot.dataset.still === ${JSON.stringify(turnedSrc)} && document.querySelector('#ua').style.transform.includes('rotate')) {
             ${replayFocus(`f => { f.imageUrl = ${JSON.stringify(imageUrl)}; }`)};
             resolve(true);
           } else if (performance.now() < deadline) {
@@ -254,12 +256,25 @@ try {
     console.log(`통과 ${++checked}: 돌리는 중 같은 크기 그림 주소가 바뀌어도 회전이 끝나고 장면이 쉰다`);
     await restoreServerState();
 
-    await replaceDuringSpin(refreshed.href);
-    await check(`document.querySelector('#ua .l0').src === ${JSON.stringify(refreshed.href)}`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
+    await replaceDuringSpin(refreshed);
+    await check(`__picture(${JSON.stringify(refreshed)}).then(src => document.querySelector('#ua .l0').src === src)`, "회전이 끝난 장면에 같은 크기의 새 그림을 다시 넘긴다");
     await restoreServerState();
   }
   const [hingeLabel, hingeHide, hingeShow] = await Promise.all([t("posture.hinge"), t("posture.hinge.hide"), t("posture.hinge.show")]);
   await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='true' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeHide)} && document.querySelector('#dcHinge').getAttribute('aria-label')===${JSON.stringify(hingeLabel)}`, "힌지 선은 켜지면 눌린 모양 · 툴팁은 할 동작");
+  {
+    const hinge = '#dcHinge';
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(hinge, false);
+    const rest = await shadeOf(hinge);
+    const hovered = await hoverAt(hinge);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(hinge, false);
+    const base = alpha(await evaluate(tokenValue("background-color", "--primary-container")));
+    const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
+    const expected = 1 - (1 - base) * (1 - hover);
+    assert(hovered.hover && !rest.hover && near(rest.a, base) && near(hovered.a, expected) && hovered.a > rest.a && hovered.bg === rest.bg,
+      `눌린 독 토글 호버는 고름 바탕 위에 --state-hover 겹이다: rest=${rest.a} hover=${hovered.a} expected=${expected}`);
+    console.log(`통과 ${++checked}: 눌린 독 토글은 고름 바탕을 유지한 채 호버에 진해진다(${rest.a.toFixed(3)} → ${hovered.a.toFixed(3)})`);
+  }
   await click("#dcHinge"); await check(`document.querySelector('#dcHinge').getAttribute('aria-pressed')==='false' && document.querySelector('#dcHinge').dataset.tip===${JSON.stringify(hingeShow)}`, "힌지 선 전환");
   await click("#rlH"); await until(`!__store.st.focus.size?.device && __store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===475 && document.activeElement===document.querySelector('#rlH')`);
   await check(`document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "기기에서 숫자를 누르면 그 크기로 dp · 자세 칸은 걷히고 슬라이더가 온다");
@@ -268,7 +283,7 @@ try {
   await untilOperable(until, `__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500`);
   await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="size"] .d').textContent==='751×500'`, "기기에서 들어간 dp 숫자를 바로 고친다");
   await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] .v b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "기기가 아니면 폭 · 높이 슬라이더와 지금 값");
-  await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(String(u).includes('/viewer/resize'))__resizes++;return __f(u,o)}`);
+  await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/resize')__resizes++;return __f(u,o)}`);
   const trackAt = async (axis, v) => evaluate(`(()=>{const r=document.querySelector('#pnSl [data-axis="${axis}"] .sl-track').getBoundingClientRect();return {x:r.left+(${v}-240)/1360*r.width,y:r.top+r.height/2}})()`);
   const w0 = await evaluate(`document.querySelector('#ua .stage').offsetWidth`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", 751)), button: "left", buttons: 1, clickCount: 1 });
@@ -314,8 +329,8 @@ try {
     window.__asked=[]; window.__moves=[]; window.__shots=[]; window.__sampling=true;
     const fetchBefore=window.fetch;
     window.fetch=(url,options)=>{
-      if(String(url).includes('/viewer/resize')) {
-        const [width]=String(JSON.parse(options.body).size).split('x');
+      if(JSON.parse(options?.body||'{}').path==='/viewer/resize') {
+        const [width]=String(JSON.parse(options.body).body.size).split('x');
         __asked.push({w:Number(width),t:performance.now()});
       }
       return fetchBefore(url,options);
@@ -350,7 +365,7 @@ try {
   await pause(300);
   await check(`(clearInterval(__watch),__hidden===0)`, "세션 유지로 점프하면 무대를 숨기지 않고 라이브 그림이 그대로 따라온다");
   // 요청이 실패하면 끌던 틀과 숫자가 지금 크기로 돌아온다
-  await evaluate(`window.__realFetch=window.fetch;window.fetch=(u,o)=>String(u).includes('/viewer/resize')?Promise.resolve(new Response('',{status:500})):__realFetch(u,o)`);
+  await evaluate(`window.__realFetch=window.fetch;window.fetch=(u,o)=>JSON.parse(o?.body||'{}').path==='/viewer/resize'?Promise.resolve(new Response('',{status:500})):__realFetch(u,o)`);
   const wNow = await evaluate(`__store.st.focus.size.widthDp`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", wNow)), button: "left", buttons: 1, clickCount: 1 });
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", 700)), button: "left", buttons: 1 }); await pause(100);
@@ -368,13 +383,38 @@ try {
   await endFoldProbe('Duo landscape-left');
   await until(`document.querySelector('#rlW').value==='466'`);
   await check(`__store.st.focus.size.orientation==='portrait' && document.querySelector('#rlH').value==='678'`, "Duo 펼친 가로(기본)를 접으면 커버 세로");
-  await pick("s26", "device==='s26'");
+  {
+    await evaluate(`window.__touches=[];(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/touch')__touches.push(JSON.parse(o.body).body.type);return f(u,o)}})(window.fetch.bind(window))`);
+    await choose("s26");
+    await until(`__store.st.focus.size?.device==='s26' && document.querySelector('#stage').classList.contains('resize-hidden') && !document.querySelector('#resizeScene').classList.contains('await-live')`);
+    const at = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height*0.9}})()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+    await until(`__touches.join()==='press,release'`);
+    await check(`!document.querySelector('#stage').classList.contains('resize-hidden')`, "새 기기 그림이 온 뒤 모프 중에 누르면 모프를 끝내고 그 누름이 앱에 간다");
+    await settledRuler();
+  }
   await check(`__store.st.focus.deviceInsets.posture.startsWith('s26') && __store.st.focus.deviceInsets.values.statusBars.top>0`, "기기 · 접기 · 원본과 dp 크기를 거쳐 돌아와도 인셋 전달");
   await orient('landscape-left');
   const cameraLeft = await evaluate(`document.querySelector('#ua .cam').getBoundingClientRect().left`);
   await orient('landscape-right');
   await check(`document.querySelector('#dcOrientMenu [aria-checked="true"]').dataset.orientation==='landscape-right' && __store.st.focus.size.insetProfile.measured.displayCutout.right===37`, "오른쪽 가로 메뉴와 응답 · 비대칭 프로필 일치");
   await check(`document.querySelector('#ua .cam').getBoundingClientRect().left>${cameraLeft}`, "반대 가로는 카메라도 반대편");
+  {
+    await click("#dcRot");
+    await until(`document.querySelector('#dcRot').getAttribute('aria-expanded')==='true'`);
+    await pause(250);
+    const on = `#dcOrientMenu [aria-checked="true"]`, off = `#dcOrientMenu [aria-checked="false"]`;
+    const onHover = await hoverAt(on), offHover = await hoverAt(off);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
+    const rest = await shadeOf(on);
+    const hover = alpha(await evaluate(tokenValue("background-color", "--state-hover")));
+    const dot = await evaluate(`(()=>{const c=s=>getComputedStyle(document.querySelector(s),'::before').backgroundImage;return {on:c(${JSON.stringify(on)}),off:c(${JSON.stringify(off)})}})()`);
+    assert(onHover.hover && offHover.hover && !rest.hover && near(rest.a, 0) && near(onHover.a, hover) && near(offHover.a, hover) && dot.on.includes("radial-gradient") && dot.off === "none",
+      `방향 메뉴 고른 칸은 라디오 점을 유지한 채 호버에 진해진다: rest=${rest.a} on=${onHover.a} off=${offHover.a} hover=${hover}`);
+    await key("Escape");
+    await until(`document.querySelector('#dcRot').getAttribute('aria-expanded')==='false'`);
+    console.log(`통과 ${++checked}: 방향 메뉴 고른 칸은 라디오 점을 유지한 채 호버에 반응한다(${onHover.a.toFixed(3)})`);
+  }
   const orientTip = async o => t("posture.orientation.tip", { orientation: await t(`posture.${o}`) });
   await check(`(b=>b.dataset.orientation==='landscape-right' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-right"))} && getComputedStyle(b.querySelector('.turn')).rotate==='90deg')(document.querySelector('#dcRot'))`, "가로 오른쪽은 돌리기 그림이 반대로 눕는다");
   await evaluate(`document.querySelector('#dcRot').focus()`);
@@ -447,7 +487,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(u!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body);s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
+  await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body).body;s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','fold8','ultra','s26'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
   await untilOperable(until, `__store.st.focus.size?.key==='s26' && document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`);
   await check(`document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`, "연타의 마지막 크기 적용");

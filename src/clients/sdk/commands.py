@@ -2,9 +2,10 @@ import os
 import re
 from typing import NamedTuple
 
-from clients.sdk.client import SHARED_NAMES, Client, Reply, error, respond, sandbox_reply
-from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS, Refusal, parse
+from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
+from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS
 from launcher import prevue_plan as plan
+from launcher.auth import AuthenticationFailed
 from launcher.call import Call
 from launcher.lifecycle import open_viewer
 from launcher.prevue_result import placed, sealed
@@ -44,24 +45,6 @@ def answered(command, reply, lang):
     return Answer(text, data, reply.code, reply.log)
 
 
-def redirected(command, words, lang=""):
-    other = COMMANDS[command]["insteadOf"]
-    if not other:
-        return None
-    own = {arg.get("flag") for arg in COMMANDS[command]["args"]}
-    try:
-        given = parse(other["command"], [word for word in words if word not in own])
-    except Refusal:
-        return None
-    if not set(given) - SHARED_NAMES:
-        return None
-    return answered(command, respond({"ok": False, "error": other["reason"], "nextCall": plan.call(other["command"], **given)}, 2), lang)
-
-
-def refused(command, reason, lang=""):
-    return answered(command, error(str(reason)), lang)
-
-
 def show(client, given, started=None):
     if client.needs_start(given["target"]):
         return started or start_for(client, given)
@@ -92,6 +75,8 @@ def start_for(client, given):
     if not attempted:
         return reply
     shown = object_of(reply.text)
+    if shown.get("authenticationFailed"):
+        return reply
     if "outcome" in shown and given.get("index") is None and not given.get("params"):
         extra = {"preparationViewer", "reattached", "log"}
         own = {key: value for key, value in shown.items() if key not in extra}
@@ -112,7 +97,7 @@ def open_command(client, given):
     url = client.viewer()
     out = {"ok": True, "viewer": url}
     if not open_viewer(url, os.environ.get("NO_OPEN") == "1"):
-        out.update(opened=False, message="This shell can't open a browser — give the person the viewer address as a link")
+        out.update(opened=False, message="The browser could not open the viewer. Report this and stop. The address alone cannot authenticate.")
     return respond(out)
 
 
@@ -144,5 +129,8 @@ def run(command, given, call, port="", spawn=None):
     if not re.fullmatch(r"[1-9][0-9]*", str(call.port_base)):
         return answered(command, error("PREVUE_PORT_BASE takes a port number"), call.lang)
     call = call._replace(port_base=int(call.port_base))
-    reply = sandbox_reply(command) or replied(Client(call, port or os.environ.get("PREVUE_PORT", ""), spawn), command, given)
+    try:
+        reply = sandbox_reply(command) or replied(Client(call, port or os.environ.get("PREVUE_PORT", ""), spawn), command, given)
+    except AuthenticationFailed as failure:
+        reply = respond(failure.response(), 3)
     return answered(command, reply, call.lang)

@@ -75,8 +75,8 @@ internal fun previewFilesJson(index: PreviewIndex?, repoRoot: String, kept: (Sou
 internal fun BrowserPresenter.OpenResult.toJson(): Map<String, Any?> = when (this) {
     BrowserPresenter.OpenResult.Opened -> mapOf("ok" to true)
     is BrowserPresenter.OpenResult.NoPreview -> mapOf("ok" to false, "kind" to "none", "message" to message.toJson())
-    is BrowserPresenter.OpenResult.OtherApp -> mapOf("ok" to false, "kind" to "other", "command" to command,
-        "message" to phrase("open.otherApp").toJson())
+    is BrowserPresenter.OpenResult.OtherApp -> mapOf("ok" to false, "kind" to "other",
+        "message" to phrase("open.otherApp", "file" to file).toJson())
 }
 
 internal fun BrowserPresenter.PointResult.toJson(): Map<String, Any?> = when (this) {

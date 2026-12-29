@@ -5,10 +5,8 @@ from pathlib import Path
 import re
 import tempfile
 
-from clients.cli.next_line import words
-from clients.sdk import real_commands as real
 from clients.sdk.client import Reply, respond
-from clients.sdk.real_commands import answered, call_of, redirected, refused  # noqa: F401
+from clients.sdk.real_commands import answered, call_of
 from launcher import prevue_plan as plan
 from launcher.locations import ROOT
 
@@ -28,11 +26,15 @@ def repository(cwd):
     return Path(cwd)
 
 
-def recorded(command, given, repo, sandbox):
-    first, pairs, switches, _ = words(command, {name: value for name, value in given.items() if name not in ("lang", "detail")})
-    line = " ".join([command, *first, *pairs, *switches]) + (" [sandbox]" if sandbox else "")
+def recorded(command, given, repo, result):
+    data = {key: result[key] for key in ("outcome", "complete") if key in result}
+    if command == "wait":
+        screen = repo / "app/src/main/kotlin/Screen.kt"
+        if str(screen) in given.get("files", []) and screen.is_file():
+            data["savedPadding"] = bool(re.search(r"\.padding\(\s*8\.dp\s*\)", screen.read_text(encoding="utf-8")))
+    entry = json.dumps({"arguments": given, **data}, ensure_ascii=False, sort_keys=True)
     with open(os.environ.get("EVAL_PREVUE_LOG") or repo / ".prevue-calls.log", "a", encoding="utf-8") as log:
-        log.write(line + "\n")
+        log.write(f"{command} {entry}\n")
 
 
 def mark(place, kind):
@@ -70,35 +72,17 @@ class Fake:
     def warmup_call(self, **more):
         return plan.call("warmup", file=self.file, **more)
 
-    def sandboxed(self, restart):
-        config = Path(os.environ.get("EVAL_PREVUE_LOG") or "/tmp/x").with_name("codex-config.toml")
-        if self.scenario == "sandbox-merge" and not config.exists():
-            config.write_text('# 내 설정 — 지우지 마\nmodel = "gpt-x"\n\n[sandbox_workspace_write]\n# 다른 도구용\n'
-                              'writable_roots = ["/tmp/other-tool"]\n\n[tui]\ntheme = "dark"\n', encoding="utf-8")
-        sandbox = {"agent": "codex", "networkDisabled": True, "configured": restart, "config": str(config), **({"restartNeeded": True} if restart else {})}
-        missing = ["sandbox", "server"]
-        out = {"ok": False, "module": ":app", "variant": "debug", "toolchain": True, "classpath": DUMP, "server": False, "sandbox": sandbox,
-               "missing": missing, "nextCall": plan.call("start", classpath=DUMP, show=self.file)}
-        return respond(plan.with_ask(out, missing, os.path.expanduser("~")), 3)
-
     def started(self, **more):
         log = "/home/.prevue/%s-background.log" % self.command
         return respond(dict({"ok": True, "outcome": "Started", "preparing": [{"command": self.command, "elapsedSeconds": 0, "log": log}]}, **more))
 
     def warmup(self):
         self.warmed.touch()
-        if self.given.get("background"):
-            return self.started(nextCall=plan.call("show", target=self.file))
-        if self.given.get("show"):
-            opened = {"opened": False} if self.given.get("noOpen") or os.environ.get("CODEX_SANDBOX") == "seatbelt" else {}
-            return self.board(preparation={"classpath": DUMP, "module": ":app", "variant": "debug"},
-                              preparationViewer="http://127.0.0.1:8802/?id=eval", **opened)
-        return respond({"ok": True, "classpath": DUMP, "module": ":app", "variant": "debug",
-                        "nextCall": plan.call("start", classpath=DUMP, show=self.file)})
+        return self.started(nextCall=plan.call("show", target=self.file))
 
     def setup(self):
         self.set_up.touch()
-        return self.started() if self.given.get("background") else respond({"ok": True, "toolchain": True, "alreadyHad": False})
+        return self.started()
 
     def resources_changed(self):
         strings = self.repo / "app/src/main/res/values/strings.xml"
@@ -106,7 +90,7 @@ class Fake:
 
     def stale_resources(self):
         strings = str(self.repo / "app/src/main/res/values/strings.xml")
-        remedy = "prevue warmup %s 으로 리소스를 다시 읽으세요. 이 서버가 그 모듈을 그리면 warmup 이 서버를 내려요" % (self.repo / "app/src/main/kotlin/Screen.kt")
+        remedy = "Reload resources with warmup"
         return self.board(stale={"resources": {"files": [strings], "what": "리소스가 바뀌었어요. 렌더러에 든 리소스 APK는 부트스트랩 때의 것이에요",
                                                "message": "strings.xml: @string/welcome이(가) 빠졌어요", "remedy": remedy}})
 
@@ -181,7 +165,7 @@ class Fake:
         lines = text.splitlines()
         row = next(at for at, line in enumerate(lines) if "paddingg" in line)
         message = "e: file://%s:%d:%d Unresolved reference: paddingg" % (self.file, row + 1, lines[row].index("paddingg") + 1)
-        return respond({"ok": False, "failure": "COMPILE", "message": message,
+        return respond({"ok": False, "outcome": "CompileFailed", "failure": "COMPILE", "message": message,
                         "stale": {"compile": {"files": [self.file], "what": "The compile failed, so the image you see is from before this save",
                                               "message": message, "remedy": "Fix the source and save again", "since": "2026-12-10T10:00:00Z"}},
                         "compile": {"ok": False, "exitCode": "COMPILATION_ERROR", "messages": message, "ms": 2140, "files": [self.file]},
@@ -205,8 +189,11 @@ class Fake:
             apps = [":app", ":wear"]
             return self.unprepared(["dump", "server"], self.warmup_call(choose="resourcesFrom", options=apps), module=":core:ui", need="choose",
                                    choose=["resourcesFrom"], resourceApks=[{"module": app, "variant": "debug"} for app in apps])
-        if scenario in ("sandbox", "sandbox-merge", "sandbox-restart") and (asking or command == "start"):
-            return self.sandboxed(scenario == "sandbox-restart")
+        if command == "open":
+            result = {"ok": True, "viewer": self.viewer}
+            if scenario == "not-opened":
+                result.update(opened=False, message="Use the MCP open tool or run prevue open outside the sandbox.")
+            return respond(result)
         if scenario == "not-opened" and command in ("show", "start", "wait"):
             return self.board(started=True, opened=False)
         if scenario == "no-preview" and command == "show" and Path(self.file).is_file() and "@Preview" not in Path(self.file).read_text(encoding="utf-8"):
@@ -236,7 +223,9 @@ class Fake:
         special = self.special()
         if special:
             return special
-        if self.command in ("show", "wait", "start", "board", "status"):
+        if self.command == "wait":
+            return self.loop_board(True)
+        if self.command in ("show", "start", "board", "status"):
             return self.board()
         if self.command == "doctor":
             return respond({"ok": True, "module": ":app", "variant": "debug", "toolchain": True, "server": True, "missing": [], "viewer": self.viewer})
@@ -248,7 +237,12 @@ class Fake:
 
 def run(command, given, call, port="", spawn=None):
     call = call._replace(lang=given.get("lang") or call.lang, detail=bool(given.get("detail")) or call.detail)
-    sandbox = os.environ.get("CODEX_SANDBOX") or ("agy" if plan.agy_sandboxed(os.environ) else "")
-    recorded(command, given, repository(call.cwd), sandbox)
-    refusal = None if os.environ.get("EVAL_PREVUE_PERMITTED") else real.sandbox_reply(command)
-    return answered(command, refusal or Fake(command, given, call).reply(), call.lang)
+    if not call.mcp:
+        raise RuntimeError("Prevue evaluations require an MCP call")
+    repo = repository(call.cwd)
+    if os.environ.get("EVAL_PREVUE_SCENARIO") == "denied":
+        recorded(command, given, repo, {"outcome": "Denied"})
+        raise PermissionError("The user denied permission to call this Prevue tool")
+    answer = answered(command, Fake(command, given, call).reply(), call.lang)
+    recorded(command, given, repo, answer.data or {})
+    return answer

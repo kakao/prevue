@@ -19,7 +19,7 @@ document.querySelector('#focusView').style.cssText='position:absolute;inset:0';
 document.querySelector('#focusView .wrap').style.cssText='position:absolute;inset:0;height:100%;margin:0;padding:0';
 ${frameClock}
 window.requests=[];
-window.scene=createResizeScene(document.querySelector('#resizeScene'), {request(sel){requests.push(sel);scene.update(states[sel])},layout(rect,moving){window.layout={...rect,moving}}});
+window.scene=createResizeScene(document.querySelector('#resizeScene'), {request(sel){requests.push(sel);scene.update(states[sel])},insetOn:()=>!!window.below,insetBelow:sel=>window.below===sel,layout(rect,moving){window.layout={...rect,moving}}});
 window.spec=(w,h)=>({url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="white"/><path d="M0 0H80V160H0Z" fill="tomato"/><path d="M'+(w/2-60)+' '+(h/2)+'h120l-40 -40m40 40l-40 40" fill="none" stroke="teal" stroke-width="20"/><circle cx="'+(w-50)+'" cy="'+(h-50)+'" r="40" fill="teal"/></svg>'),dpW:w,dpH:h,edge:'rgb(255,255,255)'});
 scene.setOriginal(360,740,spec(360,740));
 scene.enable(true);
@@ -199,6 +199,9 @@ try {
               const spread=getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)?.map(parseFloat)[3];st.classList.remove('live');
               return {ring:Math.max(c.x-r.x,c.y-r.y,r.x+r.w-c.x-c.w,r.y+r.h-c.y-c.h),stageRing:spread}})()`);
             assert(stageRing>0&&Math.abs(ring-stageRing)<=.1,`${name}: 착지 면의 링 ${ring}px / 멈춘 무대 ${stageRing}px`);
+            const corners=await evaluate(`(()=>{const r=q=>(c=>['TopLeft','TopRight','BottomRight','BottomLeft'].map(k=>parseFloat(c['border'+k+'Radius'])))(getComputedStyle(document.querySelector('#rig '+q)));
+              const base=r('.base .front'),leaf=r(${JSON.stringify(to===cover?'.leaf .rear':'.leaf .front')});return {plate:r('.plate'),body:[leaf[0],base[1],base[2],leaf[3]]}})()`);
+            assert(corners.plate.every((v,i)=>Math.abs(v-corners.body[i])<=.1),`${name}: 착지한 그림자 모서리 ${JSON.stringify(corners)}`);
             const hinge=sel=>evaluate(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(e=>({op:Number(e.style.opacity)*1,...box(e)}))`);
             const rigMarks=to===open?{crease:await hinge('#rig .crease'),ticks:await hinge('#rig .tick')}:null;
             await evaluate(`document.head.insertAdjacentHTML('beforeend','<style id=landing>#ruler,#rig .ring{visibility:hidden}</style>');decodeAll()`);
@@ -320,6 +323,11 @@ try {
   await evaluate(`window.zoomTo=z=>{document.querySelector('#focusView .wrap').style.setProperty('--z',String(z));document.querySelector('#resizeGeometry').style.transform=z===1?'':'scale('+z+')'};
     window.unitRing=()=>{const st=document.querySelector('#ua .stage'),m=new DOMMatrix(getComputedStyle(document.querySelector('#ua')).transform),g=new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a,
       sp=(getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)||[]).map(parseFloat)[3]??0;return {spin:Math.hypot(m.a,m.b),screen:sp*Math.hypot(m.a,m.b)*g}};
+    window.unitLines=()=>{const g=new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a,m=new DOMMatrix(getComputedStyle(document.querySelector('#ua')).transform),k=Math.hypot(m.a,m.b)*g,
+      shown=sel=>[...document.querySelectorAll('#ua '+sel)].filter(e=>Number(e.style.opacity)>0).map(e=>getComputedStyle(e)),
+      rings=sel=>shown(sel).map(c=>c.boxShadow.split(/,(?![^(]*\\))/).map(part=>part.match(/-?[\\d.]+px/g).map(parseFloat)).filter(([x,y,blur,spread])=>!x&&!y&&!blur&&spread).map(v=>v[3]*k)),
+      shell=rings('.shell');
+      return {rim:shell.map(v=>v[0]),hairline:shell.map(v=>v[1]),button:rings('.btn').flat(),home:rings('.home').flat(),tick:shown('.tick').map(c=>{const t=new DOMMatrix(c.transform);return Math.min(parseFloat(c.width)*t.a,parseFloat(c.height)*t.d)*k})}};
     window.liveRing=()=>{const st=document.querySelector('#stage');st.classList.add('live');const sp=parseFloat(getComputedStyle(st).boxShadow.match(/(-?[\\d.]+)px/g)[3]);st.classList.remove('live');
       return sp*new DOMMatrix(getComputedStyle(document.querySelector('#resizeGeometry')).transform).a}`);
   for (const z of [.5, 2]) {
@@ -339,11 +347,17 @@ try {
     for (const [device, ...size] of devices) for (const [oa, ob] of [['portrait','landscape-left'],['landscape-left','portrait']]) {
       const a = pose(device,false,oa,size), b = pose(device,false,ob,size), name = `확대 ${z} ${device} 돌리기 ${oa} → ${ob} 링`;
       await evaluate(`states=${JSON.stringify({[a.sel]:a,[b.sel]:b})};reset(${JSON.stringify(a)});scene.image(${JSON.stringify(b.sel)},spec(${b.w},${b.h}))`);
-      const frames = await evaluate(`(()=>{const start=time,out=[];scene.update(${JSON.stringify(b)});for(let t=0;t<=700;t+=16){step(start+t);out.push(unitRing())}return out})()`);
+      const {rest, frames} = await evaluate(`(()=>{const start=time,rest=unitLines(),frames=[];scene.update(${JSON.stringify(b)});for(let t=0;t<=700;t+=16){step(start+t);frames.push({...unitRing(),lines:unitLines()})}return {rest,frames}})()`);
       const drawn = frames.filter(f => f.screen > 0), spread = drawn.map(f => f.screen);
       assert(drawn.some(f => Math.abs(f.spin-1) > .02), `${name}: 회전 배율이 바뀌는 프레임이 없다`);
       assert(drawn.every(f => Math.abs(f.screen-2) <= .05), `${name}: 회전 중 링 ${Math.min(...spread).toFixed(3)}~${Math.max(...spread).toFixed(3)}px`);
-      console.log(`통과 ${++checked}: ${name}`);
+      for (const [line, width] of Object.entries({rim: 1, hairline: .5, button: .5, tick: 1, ...(SYNTH[device] && {home: 1})})) {
+        const still = rest[line], turning = frames.flatMap(f => f.lines[line]);
+        assert(still.length && still.every(v => Math.abs(v-width*z) <= .01), `${name}: 멈춘 ${line} ${still}px / ${width*z}px`);
+        assert(frames.every(f => f.lines[line].length === still.length), `${name}: ${line} 이 보이지 않는 프레임이 있다`);
+        assert(turning.every(v => Math.abs(v-width*z) <= .05), `${name}: 회전 중 ${line} ${Math.min(...turning).toFixed(3)}~${Math.max(...turning).toFixed(3)}px / 멈춘 ${width*z}px`);
+      }
+      console.log(`통과 ${++checked}: ${name} · 몸체 선`);
     }
   }
   await evaluate('zoomTo(1)');
@@ -356,6 +370,27 @@ try {
     await evaluate(`step(time+350);Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode().catch(()=>{})))`);
     await writeFile(join(root,'.cache/fold',device+'-motion.png'),Buffer.from(await shoot(),'base64'));
   }
+  const turned = [{ sel: 'pixel9', w: 411.43, h: 923.43 }, { sel: 'pixel9-land', w: 923.43, h: 411.43 }];
+  const folded = [{ sel: 'ultra', w: 752, h: 834.67 }, { sel: 'ultra-folded', w: 360, h: 840 }];
+  const start = (from, to, below) => evaluate(`(()=>{window.below=${JSON.stringify(below)};window.states=${JSON.stringify({ [from.sel]: from, [to.sel]: to })};
+    reset(states[${JSON.stringify(from.sel)}]);scene.image(${JSON.stringify(to.sel)},spec(${to.w},${to.h}));window.cached=true;return snapshot()})()`);
+  for (const pair of [turned, folded]) for (const [from, to] of [pair, [...pair].reverse()]) for (const below of pair.map(st => st.sel)) {
+    const name = `${from.sel} → ${to.sel}, 아래 줄은 ${below}`;
+    const rest = await start(from, to, below);
+    if (pair === folded) {
+      const first = await evaluate(`(()=>{window.phase=${from.sel === 'ultra' ? 0 : 1};window.atStart=true;scene.update(states[${JSON.stringify(to.sel)}]);step(time);const s=sample();window.atStart=false;return s})()`);
+      near(first.body, rest.body, `${name}: 접기 첫 프레임`, 1);
+      continue;
+    }
+    const landing = await evaluate(`(()=>{const ua=document.querySelector('#ua'),shell=()=>box(ua.querySelector('.shell'));let last=null;
+      scene.update(states[${JSON.stringify(to.sel)}]);step(time);
+      for(let i=0;i<3000&&ua.style.transform;i++){last=shell();step(time+1)}
+      return {last,end:shell(),done:!ua.style.transform}})()`);
+    assert(landing.last && landing.done, `${name}: 돌리기가 돌고 끝난다`);
+    near(landing.last, landing.end, `${name}: 돌리기 마지막 프레임`, 1);
+  }
+  await evaluate('window.below=null');
+  await check('__errors.length===0', '돌리기 · 접기의 시작 · 끝 틀은 각 자세의 아래 줄 판정을 따른다');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   for (const [device,...size] of devices) {
     for(const orientation of ['portrait','landscape-left','landscape-right']) for(const folded of [false,true]) {

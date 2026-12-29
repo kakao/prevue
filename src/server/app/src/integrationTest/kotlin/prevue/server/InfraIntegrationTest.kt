@@ -2,6 +2,9 @@ package prevue.server
 
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.SecureRandom
+import java.util.HexFormat
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -56,8 +59,7 @@ class InfraIntegrationTest {
             graph.startServer()
             val uc = graph
             assertNotNull(uc.status.read().watch)
-            assertNotNull(graph.builds)
-            assertNotNull(graph.values)
+            assertNotNull(graph.client)
             assertEquals(graph.target.outDir.absolutePath, uc.status.read().engine.out)
             uc.resourcePatches.rememberValues()
             val first = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
@@ -79,8 +81,7 @@ class InfraIntegrationTest {
             graph.startServer()
             val uc = graph
             assertNull(uc.status.read().watch)
-            assertNull(graph.builds)
-            assertNull(graph.values)
+            assertNull(graph.client)
             val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
             assertTrue(shown.ok, shown.message.toString())
         }
@@ -152,7 +153,17 @@ class InfraIntegrationTest {
             "--out", File(dir, "failed-out").path, "--overlay", File(dir, "failed-overlay").path,
             "--port", "0", "--no-watch",
         ) + extra
-        val process = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(output).start()
+        val random = SecureRandom()
+        fun hex(size: Int) = HexFormat.of().formatHex(ByteArray(size).also(random::nextBytes))
+        val session = Files.createDirectory(dir.toPath().resolve("0-${hex(16)}"),
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        val privateFile = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+        for (name in listOf("cli", "viewer")) {
+            Files.writeString(Files.createFile(session.resolve(name), privateFile), hex(32))
+        }
+        val builder = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(output)
+        builder.environment()["PREVUE_SESSION"] = session.toString()
+        val process = builder.start()
         try {
             assertTrue(process.waitFor(60, TimeUnit.SECONDS), "실패한 서버가 끝나지 않았다: ${output.readText()}")
             assertEquals(exitCode, process.exitValue(), output.readText())
@@ -167,7 +178,7 @@ class InfraIntegrationTest {
         val logs = CopyOnWriteArrayList<String>()
         val closer = Closer { logs += it }
         try {
-            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, {}) {}, closer, realDispatchers)
+            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, {}) {}, closer, realDispatchers)
             scope.block(graph)
         } finally {
             scope.cancel()

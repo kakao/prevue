@@ -34,7 +34,7 @@ export function room(S: Scene, st?: St) {
   const side = Math.max(lerp(P.gap + RULER_RAIL + Math.ceil(S.badge.w / 2) + PLATE_EDGE, RULER_SIDE, k), st && shelled(st) && S.hooks.insetOn?.() ? RIGHT_NEED : 0);
   return { W, side, cx: W / 2, top: FRAME_TOP, maxW: Math.max(60, W - 2 * side), maxH: Math.max(60, S.root.clientHeight - FRAME_TOP - S.below) };
 }
-const belowOf = (S: Scene, st: St) => shelled(st) && S.hooks.insetOn?.() && S.hooks.insetBelow?.() ? BELOW_H : 0;
+const belowOf = (S: Scene, st: St) => shelled(st) && S.hooks.insetOn?.() && S.hooks.insetBelow?.(st.sel) ? BELOW_H : 0;
 const cutLaneOf = (S: Scene, st: St, side: number) => {
   if (!shelled(st) || !S.hooks.insetOn?.()) return { w: 0, h: 0 };
   const edges = cutEdgesOf(st);

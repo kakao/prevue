@@ -4,32 +4,34 @@ import shutil
 import subprocess
 import tempfile
 
-PARTS = ("bin", "cli", "skills")
+PARTS = ("bin", "runtime", "skills")
 REPO = Path(__file__).resolve().parent.parent
 
 
 def copy_client(repo, output):
     src = repo / "src"
-    cli = src / "clients/cli"
+    mcp = src / "clients/mcp"
     (output / "bin").mkdir(parents=True, exist_ok=True)
-    for command in ("prevue", "prevue-mcp"):
-        shutil.copy2(cli / "bin" / command, output / "bin" / command)
-    libraries = {
-        "clients/cli": cli,
-        "clients/sdk": src / "clients/sdk",
-        "clients/mcp": src / "clients/mcp",
-        "launcher": src / "launcher",
-    }
-    for target, directory in libraries.items():
-        dest = output / "cli" / target
+    shutil.copy2(mcp / "bin/prevue-mcp", output / "bin/prevue-mcp")
+    runtime = output / "runtime"
+    for folder in ("clients/sdk", "clients/mcp", "launcher"):
+        dest = runtime / folder
         dest.mkdir(parents=True, exist_ok=True)
-        for script in directory.glob("*.py"):
+        for script in (src / folder).glob("*.py"):
             shutil.copy2(script, dest / script.name)
-    shutil.copytree(cli / "help", output / "cli/help", dirs_exist_ok=True)
-    shutil.copytree(src / "contract", output / "cli/contract", dirs_exist_ok=True)
+    shutil.copytree(mcp / "help", runtime / "help", dirs_exist_ok=True)
+    shutil.copytree(src / "contract", runtime / "contract", dirs_exist_ok=True)
 
 
 def bake(repo, output):
+    for part in PARTS:
+        target = output / part
+        if target.is_symlink() or target.exists() and not target.is_dir():
+            raise ValueError(f"Cannot replace output directory: {target}")
+    legacy = output / "cli"
+    if legacy.exists() and not legacy.is_symlink():
+        if not (legacy / "launcher/locations.py").is_file() and not (legacy / "clients/cli/main.py").is_file():
+            raise ValueError(f"Unrecognized cli directory: {legacy}")
     with tempfile.TemporaryDirectory(prefix="prevue-client-") as scratch:
         staging = Path(scratch)
         copy_client(repo, staging)
@@ -38,20 +40,19 @@ def bake(repo, output):
             target, source = output / part, staging / part
             target.mkdir(parents=True, exist_ok=True)
             for old in target.rglob("*"):
-                if (old.is_file() or old.is_symlink()) and not (source / old.relative_to(target)).is_file():
+                if old.is_symlink() or old.is_file() and not (source / old.relative_to(target)).is_file():
                     old.unlink()
             for old in sorted(target.rglob("*"), key=lambda p: len(p.parts), reverse=True):
                 if old.is_dir() and not old.is_symlink() and not any(old.iterdir()):
                     old.rmdir()
             shutil.copytree(source, target, dirs_exist_ok=True)
+        if legacy.is_symlink():
+            legacy.unlink()
+        elif legacy.exists():
+            shutil.rmtree(legacy)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
-    parser.add_argument("--client-only", action="store_true")
-    args = parser.parse_args()
-    if args.client_only:
-        copy_client(REPO, args.output)
-    else:
-        bake(REPO, args.output)
+    bake(REPO, parser.parse_args().output)

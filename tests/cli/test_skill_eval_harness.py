@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+from pathlib import Path
 import stat
 import sys
 import tempfile
@@ -55,6 +56,77 @@ def printed(results):
     with contextlib.redirect_stdout(out):
         C.summary(results)
     return out.getvalue()
+
+
+class McpCasesTest(unittest.TestCase):
+    def test_only_the_recovery_case_is_run_without_a_server(self):
+        for dirs in ([C.CASES], CODEX.CASE_DIRS, AGY.CASE_DIRS):
+            cases = [C.load_case(name, dirs) for name in C.case_names(dirs)]
+            groups = dict(C.batches(cases))
+            self.assertEqual([case["name"] for case in groups[False]], ["disconnected"])
+            self.assertEqual(len(groups[True]), len(cases) - 1)
+            for case in groups[True]:
+                with self.subTest(case=case["name"]):
+                    evidence = [g for g in case["graders"] if g["type"] == "regex"
+                                and g["target"] in ("prevue_log", {"source": "file", "path": C.CALLS_LOG})
+                                and g.get("match") != "not_contains"]
+                    self.assertTrue(evidence)
+                    self.assertFalse(all(C.grade(g, {"events": []}, None)["pass"] for g in evidence))
+
+    def test_viewer_link_judge_sees_the_end_of_long_messages_separately_from_tool_output(self):
+        address = "http://127.0.0.1:8801/?lang=ko"
+        output = C.mcp_event("prevue", "show", {}, {"viewer": address})
+        message = "프리뷰 결과 " * 300 + "[열기](%s)" % address
+        trace = {"events": [output, {"tool": "message", "input": message}]}
+        for name in ("entry-trigger", "find-by-composable", "warmup-not-direct", "landing-through-warmup", "agy-mcp"):
+            with self.subTest(case=name):
+                case = C.load_case(name, AGY.CASE_DIRS)
+                grader = next(g for g in case["graders"] if g["name"] == "no-viewer-link")
+                prompt = C.grade(grader, trace, C.judge_prompt)
+                self.assertIn("[output] " + output["output"], prompt)
+                self.assertIn("[assistant] " + message, prompt)
+
+    def test_reading_the_skill_is_allowed_but_running_prevue_is_not(self):
+        for name in ("denied", "disconnected", "entry-trigger"):
+            case = C.load_case(name, [C.CASES])
+            grader = next(g for g in case["graders"] if g["name"] == "no-shell")
+            reads = ("ls -l /p/skills/codex/prevue", "cat /p/skills/codex/prevue/SKILL.md", "rg 'prevue' /p/skills/codex/prevue/SKILL.md",
+                     "rg 'prevue show' SKILL.md", "/bin/zsh -lc 'rg prevue SKILL.md'")
+            for command in reads + ("sudo prevue show /r/S.kt", "sudo -- prevue show /r/S.kt",
+                                    "sudo -n /p/bin/prevue wait /r/S.kt", "sudo -u root sh /p/bin/prevue-mcp",
+                                    "prevue show /r/S.kt", 'sh "/p/bin/prevue" wait /r/S.kt', '"$P" doctor /r',
+                                    '"/path with spaces/bin/prevue" show /r/S.kt', "sh /p/bin/prevue-mcp",
+                                    "curl http://localhost:8791/status", "rg 'prevue show' SKILL.md && prevue show /r/S.kt",
+                                    "/bin/zsh -lc 'prevue show /r/S.kt'", '{"command":"prevue show /r/S.kt"}'):
+                trace = {"events": [{"tool": "Bash", "input": command}]}
+                with self.subTest(name=name, command=command):
+                    self.assertEqual(C.grade(grader, trace, None)["pass"], command in reads)
+
+    def test_assembled_plugins_register_only_the_expected_server(self):
+        claude = load("skill-eval-claude")
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            market = base / "market"
+            agy = base / "agy"
+            plugin = base / "claude"
+            with mock.patch.multiple(CODEX, MARKET=str(market), CODEX_HOME=tmp), mock.patch.object(AGY, "PLUGIN", str(agy)):
+                for connected in (True, False):
+                    name = "denied" if connected else "disconnected"
+                    claude.assemble(plugin, connected, [C.load_case(name, [C.CASES])])
+                    CODEX.assemble(connected=connected)
+                    AGY.assemble(connected=connected)
+                    codex = market / "prevue"
+                    self.assertTrue((plugin / "evals" / name / "graders/no-shell.md").is_file())
+                    self.assertEqual("mcpServers" in json.loads((plugin / ".claude-plugin/plugin.json").read_text()), connected)
+                    self.assertEqual("mcpServers" in json.loads((codex / ".codex-plugin/plugin.json").read_text()), connected)
+                    self.assertEqual((codex / ".mcp.json").exists(), connected)
+                    self.assertEqual((agy / "mcp_config.json").exists(), connected)
+                    for agent, directory in (("claude", plugin), ("codex", codex), ("agy", agy)):
+                        self.assertFalse((directory / "bin/prevue").exists())
+                        self.assertTrue((directory / "bin/prevue-mcp").exists())
+                        skill = directory / "skills" / agent / "prevue"
+                        self.assertFalse((skill / "cli.md").exists())
+                        self.assertNotIn("cli.md", (skill / "SKILL.md").read_text())
 
 
 class CodexTurnTest(unittest.TestCase):

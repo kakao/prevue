@@ -1,3 +1,5 @@
+import { picture } from '../runtime/pictures';
+import { access, query as pageQuery, preparationStatus } from '../runtime/access';
 import { motionMs } from '../runtime/motion';
 import { serverText, phrase } from '../runtime/strings';
 import type { Card, ViewerState } from '../state';
@@ -7,8 +9,8 @@ import { land } from './landing';
 export type Preparation = { update(state: ViewerState): void; fail(reason: string): void };
 type Chosen = { card: Card; stage: HTMLElement; distance: number };
 export function prepareViewer(): Preparation | null {
-  const query = new URL(location.href).searchParams;
-  if (!query.has('prepare')) return null;
+  const query = pageQuery();
+  if (!query.has('prepare') || location.hash === '#ready') return null;
   const request = Object.fromEntries(query);
   const scene = createScene(request);
   const content = [...document.querySelectorAll<HTMLElement>('body > header, #rail, body > main, #staleBar')];
@@ -50,6 +52,7 @@ export function prepareViewer(): Preparation | null {
     document.removeEventListener('wheel', pointer, true);
     const url = new URL(location.href);
     ['prepare', 'started', 'id', 'file', 'phase', 'preparationStatus'].forEach(name => url.searchParams.delete(name));
+    if (access) url.hash = 'ready';
     history.replaceState(null, '', url);
   }
   function finish(immediate = false) {
@@ -82,7 +85,7 @@ export function prepareViewer(): Preparation | null {
   async function watchFailure() {
     if (!active || ready || !/^http:\/\/127\.0\.0\.1:\d+\/preparation\/[a-f0-9]{32}$/.test(request.preparationStatus || '')) return;
     try {
-      const response = await fetch(request.preparationStatus, { signal: failureRequest.signal });
+      const response = await preparationStatus(request.preparationStatus, failureRequest.signal);
       const state = await response.json();
       if (state.id !== request.id) return;
       if (state.phase === 'failure') { fail(state.errorKey ? phrase(state.errorKey) : state.error); return; }
@@ -111,8 +114,7 @@ export function prepareViewer(): Preparation | null {
     const chosen = center(s, true);
     if (!chosen) { fail(phrase('prep.image.missing')); return; }
     const decoded = new Image();
-    decoded.src = chosen.card.imageUrl!;
-    try { await decoded.decode(); }
+    try { decoded.src = await picture(chosen.card.imageUrl!); await decoded.decode(); }
     catch { if (active && turn === revision) fail(phrase('prep.image.unreadable')); return; }
     if (!active || turn !== revision || boardKey(latest) !== boardKey(s)) return;
     selection = chosen;

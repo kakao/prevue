@@ -45,7 +45,7 @@ data class CardOverride(
 
     fun with(size: ScreenSize? = null, systemUi: SystemUi? = null, edgeToEdge: EdgeToEdge? = null): CardOverride? {
         val target = size ?: this.size
-        require(systemUi == null || target !is ScreenSize.Device) { "기기는 시스템 UI를 항상 표시하고 기기 인셋을 늘 전달한다 — --system-ui는 기기가 아닌 크기에만 쓴다" }
+        require(systemUi == null || target !is ScreenSize.Device) { "기기는 시스템 UI를 항상 표시하고 기기 인셋을 늘 전달한다 — systemUi는 기기가 아닌 크기에만 쓴다" }
         return of(previewId, target, systemUi ?: this.systemUi, edgeToEdge ?: this.edgeToEdge)
     }
 

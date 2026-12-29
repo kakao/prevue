@@ -12,7 +12,7 @@ internal class Dumps(val home: ClasspathSpec, val app: ClasspathSpec?) {
     init {
         require(target.resourceApkPath.isNotBlank()) {
             "${target.project}(${target.variant})에 리소스 APK가 없다 — 라이브러리 모듈은 혼자서는 못 그린다. " +
-                "이 모듈을 포함하는 앱 모듈의 덤프를 --resources-from <app.json>으로 준다"
+                "이 모듈을 포함하는 앱 모듈의 덤프를 resourcesFrom 인자로 준다"
         }
     }
 

@@ -28,8 +28,6 @@ internal object CommandTable {
         "limitSeconds" to command.tool.limitSeconds,
         "takesProject" to command.tool.takesProject,
         "outcome" to command.tool.outcome,
-        "insteadOf" to command.insteadOf?.let { mapOf("command" to it.command.name, "reason" to it.reason) },
-        "usage" to command.forms.map { usage(command, it) },
         "args" to command.args.map(::arg),
         "rules" to command.rules.map(::rule),
     )
@@ -37,7 +35,6 @@ internal object CommandTable {
     private fun arg(arg: Arg<*>): Map<String, Any?> = mapOf(
         "name" to arg.name,
         "kind" to arg.kind.name.lowercase(),
-        "flag" to arg.flag.takeUnless { arg.use.positional },
         "required" to arg.use.required,
         "note" to arg.use.note.ifEmpty { null },
         "opposite" to arg.use.opposite,
@@ -46,7 +43,6 @@ internal object CommandTable {
         "max" to arg.limits.max,
         "choices" to arg.limits.choices.ifEmpty { null },
         "default" to arg.limits.default,
-        "unit" to arg.limits.unit,
     ).filterValues { it != null }
 
     private fun rule(rule: Rule): Map<String, Any?> = mapOf(
@@ -59,38 +55,11 @@ internal object CommandTable {
         "of" to rule.groups.map { group -> group.map { it.name } },
     )
 
-    fun help(command: Command, body: String): String = command.forms.joinToString("\n") { usage(command, it) } + "\n\n" + body
-
-    fun usage(command: Command, form: Form): String = 
-        (listOf("prevue", command.name) + (form.items.toList() + command.shared.filter { it == Shared.project }.map { maybe(it) }).map(::shown)).joinToString(" ")
-
-    private fun shown(item: Item): String {
-        val words = item.args.joinToString("|", transform = ::word)
-        return (if (item.optional) "[$words]" else words) + if (item.args.any { !it.use.positional && it.kind in REPEATED }) "..." else ""
-    }
-
-    private fun word(arg: Arg<*>): String = when {
-        arg.use.positional -> arg.hint
-        arg.kind == Kind.SWITCH -> arg.flag
-        else -> "${arg.flag} ${arg.hint}"
-    }
-
     fun index(commands: List<Command>, body: String): String = Section.entries.fold(body) { text, section ->
-        text.replace("{${section.name.lowercase()}}", commands.filter { it.section == section }.flatMap(::rows).joinToString("\n"))
+        text.replace("{${section.name.lowercase()}}", commands.filter { it.section == section }.joinToString("\n") { row(it) })
     }
 
-    private fun rows(command: Command): List<String> = command.forms.filter { it.summary.isNotEmpty() }.map { form ->
-        val label = label(command, form)
-        "  " + label.padEnd(LABEL) + (if (label.length >= LABEL) " " else "") + form.summary.replace("\n", "\n" + " ".repeat(LABEL + 2))
-    }
-
-    private fun label(command: Command, form: Form): String {
-        val needed = form.items.filterNot { it.optional }.fold(command.name) { line, item -> line + " " + shown(item) }
-        return form.items.filter { it.optional }.fold(needed to true) { (line, open), item ->
-            val longer = line + " " + shown(item)
-            if (open && longer.length < LABEL) longer to true else line to false
-        }.first
-    }
+    private fun row(command: Command): String = "  " + command.name.padEnd(LABEL) + command.summary
 
     private fun pretty(value: Any?, indent: String): String = when (value) {
         is Map<*, *> if value.isNotEmpty() ->
@@ -99,6 +68,5 @@ internal object CommandTable {
         else -> Json.str(value)
     }
 
-    private const val LABEL = 27
-    private val REPEATED = setOf(Kind.PAIRS, Kind.FILES)
+    private const val LABEL = 12
 }

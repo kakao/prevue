@@ -1,11 +1,13 @@
 #!/bin/sh
 set -eu
 PINNED=""
+WANT=""
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() { echo "사용법: sh tools/bake-plugin.sh <출력 폴더> | --check [<구운 폴더>]" >&2; exit 2; }
 
 bake() {
+  python3 "$ROOT/tools/lint/node_version.py" || exit 1
   OUT="$1"
   mkdir -p "$OUT"
   OUT="$(cd "$OUT" && pwd)"
@@ -21,18 +23,20 @@ bake() {
 case "${1:-}" in
   "") usage ;;
   --check)
-    WANT="${2:-$ROOT/plugin}"
+    WANT="$(cd "${2:-$ROOT/plugin}" && pwd)"
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT
-    PINNED=1
+    [ "$WANT" = "$ROOT/build/plugin" ] || PINNED=1
     bake "$TMP"
     FAIL=0
-    for part in bin cli skills; do
+    for part in bin runtime skills; do
       diff -rq -x __pycache__ "$TMP/$part" "$WANT/$part" || FAIL=1
     done
-    for entry in prevue prevue-mcp; do
-      [ -x "$WANT/bin/$entry" ] || { echo "$WANT/bin/$entry is not executable"; FAIL=1; }
-    done
+    [ -x "$WANT/bin/prevue-mcp" ] || { echo "$WANT/bin/prevue-mcp is not executable"; FAIL=1; }
+    if [ -e "$WANT/cli" ] || [ -L "$WANT/cli" ]; then
+      echo "Unexpected directory: $WANT/cli"
+      FAIL=1
+    fi
     for part in server toolchain viewer; do
       diff -rq -x .gradle -x build -x '*.jar' "$TMP/$part" "$WANT/$part" || FAIL=1
       for jar in $(cd "$TMP/$part" && find . -name '*.jar'); do

@@ -9,8 +9,8 @@
 import json
 import sys
 import time
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
+from fixture_http import request
 
 flags = [a for a in sys.argv[1:] if a.startswith('--')]
 plain = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -18,16 +18,14 @@ device = next((f.split('=', 1)[1] for f in flags if f.startswith('--device=')), 
 folded = '--folded' in flags
 if not plain or any(f != '--folded' and not f.startswith('--device=') for f in flags) or (folded and not device):
     sys.exit('python3 tools/drag-lag.py <URL> [끌기 개수=30] [--device=<id> [--folded]]')
-base = plain[0].rstrip('/')
+base = urlsplit(plain[0])
+if base.hostname != "127.0.0.1" or not base.port:
+    sys.exit("Expected a local fixture URL")
 count = int(plain[1]) if len(plain) > 1 else 30
 
 
 def post(path, body):
-    request = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-    try:
-        return json.load(urllib.request.urlopen(request, timeout=10))
-    except urllib.error.HTTPError as error:
-        sys.exit(f'{path} 응답 {error.code}: {error.read().decode(errors="replace")}')
+    return request(base.port, path, body)
 
 
 def touch(kind, x, y):
@@ -54,7 +52,7 @@ gesture = int((time.time() - pressed) * 1000)
 trace = []
 for _ in range(150):
     time.sleep(0.1)
-    trace = json.load(urllib.request.urlopen(base + '/status')).get('frameTrace') or []
+    trace = request(base.port, '/status').get('frameTrace') or []
     kinds = {entry.get('wake') for entry in trace}
     if 'touch:release' in kinds and 'touch:press' in kinds:
         break

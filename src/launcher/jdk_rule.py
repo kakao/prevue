@@ -1,4 +1,4 @@
-"""warmup 이 Gradle 을 부를 JDK. 셸이 입력을 모아 주고 여기서는 고르기만 한다(단위 테스트가 이 모듈을 부른다).
+"""warmup 이 Gradle 을 부를 JDK. 실행기가 입력을 모아 주고 여기서는 고르기만 한다(단위 테스트가 이 모듈을 부른다).
 
 산출물을 구운 JDK 와 같아야 재사용한다 — 툴체인을 고정하지 않은 저장소에서는 Gradle 의 JDK 가 compileKotlin·JavaCompile 의
 입력이라, 다른 JDK 로 부르면 같은 변형이라도 전부 다시 컴파일한다(0.7.2 실측, 대형 앱 모듈). 무엇으로 구웠는지는 산출물에 남지 않으므로
@@ -13,7 +13,7 @@
      — Prevue 의 warmup 도 빼지 않는다. 그것이 마지막으로 컴파일했다면 디스크의 산출물이 그 JDK 것이다. 컴파일 없이 끝난
        warmup 은 last-build.bin 을 움직이지 않아 기준 시각 뒤로 밀려 고르지 않는다.
   2. Prevue 가 이 저장소에서 지난번에 쓴 JDK — 로그가 지워졌을 때(Gradle 이 오래된 로그를 치운다)
-  3. 없으면 셸의 gradle_jdk_of(프로젝트 설정 → …)
+  3. 없으면 실행기의 gradle_jdk_guess(프로젝트 설정 → …)
 JDK 탓으로 실패한 JDK 는 위 순서 어디서 나오든 건너뛴다(D-188, D-36 의 예외). 판정은 warmup-runs.jsonl 의 jdkFailed — Gradle stderr 가
 JDK 문구(너무 새것 · 너무 낡은 것 둘 다)일 때만 붙는다. 변형 다시 뜨기 · KMP 앱 찾기 · 사용자 컴파일 오류도 ok:false 라 그것까지 세면 JDK 가 바뀌어 산출물을 통째로
 다시 굽는다. 같은 주 버전이면 다른 설치본도 같이 실패하므로(jvmTarget 과 어긋나는 것은 판이다) 주 버전으로 거른다. 다 걸리면 이
@@ -37,7 +37,6 @@ def parse_daemons(ps_text, gradle_version=None):
     for line in ps_text.splitlines():
         if DAEMON_MAIN not in line:
             continue
-        # 실행 파일은 공백으로 자르지 않는다 — AS 번들 JBR 이 "/Applications/Android Studio.app/…" 라 거기서 끊긴다
         m = re.match(r"\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+?/bin/java)\s+(.*)$", line)
         if not m:
             continue
@@ -53,7 +52,6 @@ def parse_daemons(ps_text, gradle_version=None):
     return out
 
 
-# 빌드 줄은 고정 문구로 먼저 찾고 그 줄 머리의 시각을 읽는다 — 줄마다 정규식을 걸면 수 MB 로그 하나에 수십 ms 다(실측 8배).
 BUILD_COMMAND = re.compile(r"Received command: Build\{[^\n]*?currentDir=([^,}\n]+)")
 LINE_TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d{4}|Z)?\S*[^\S\n]")
 CONTEXT_HOME = re.compile(r"DefaultDaemonContext\[[^\]]*?javaHome=([^,\]]+)")
@@ -129,7 +127,8 @@ def repo_builds(log_dir, repo, before=None):
         if before is not None and started_after(p, before):
             continue
         try:
-            text = open(p, encoding="utf-8", errors="replace").read()
+            with open(p, encoding="utf-8", errors="replace") as stream:
+                text = stream.read()
         except OSError:
             continue
         if repo.rstrip("/") not in text:
@@ -154,7 +153,7 @@ def jdk_error(err_text):
 
 def build_fingerprint(repo):
     """루트 빌드 파일 내용의 지문. Kotlin · AGP 를 올리면 바뀌어, 그 전에 실패한 JDK 를 다시 시험하게 한다."""
-    import hashlib   # prevue_plan 이 이 모듈을 부를 때마다 드는 import 를 피한다(2ms)
+    import hashlib
     h = hashlib.sha1()
     for rel in ROOT_BUILD_FILES:
         try:
@@ -190,7 +189,7 @@ def read_runs(path):
 def failed_majors(records, fingerprint):
     """지금 피할 주 버전들. 기록은 오래된 것부터 — 같은 주 버전의 뒤 성공이 앞 실패를 지운다. 지문이 지금과 다른 실패는 세지 않는다."""
     if not any(r.get("jdkFailed") and r.get("buildFiles") == fingerprint for r in records):
-        return set()   # 실패가 없으면 성공 기록마다 release 를 읽지 않는다
+        return set()
     failed = set()
     for r in records:
         home = r.get("gradleJdk")
@@ -210,7 +209,7 @@ def other_jdk(failed, env):
 
 
 def fallback(given, failed, env):
-    """셸의 gradle_jdk_of 답("<경로>\t<출처>")을 failed 로 거른다. (java home, 출처)."""
+    """실행기의 gradle_jdk_guess 답("<경로>\t<출처>")을 failed 로 거른다. (java home, 출처)."""
     home, _, src = given.partition("\t")
     if home and major(home) not in failed:
         return home, src
@@ -223,7 +222,7 @@ def fallback(given, failed, env):
 
 
 def choose(daemons, last_used, alive=(), failed=()):
-    """(java home, 출처) 또는 (None, None) — 셸이 gradle_jdk_of 로 넘어간다.
+    """(java home, 출처) 또는 (None, None) — 실행기가 gradle_jdk_guess 로 넘어간다.
 
     daemons 는 [(pid, 이 저장소 빌드 시작 시각, java home)] — 이 저장소를 빌드한 적 없는 데몬은 넣지 않는다.
     alive 는 떠 있는 데몬 pid 로, 출처 문구에만 쓴다 — 내려간 데몬이라도 그 JDK 로 구운 산출물은 그대로 있다.
@@ -239,18 +238,12 @@ def choose(daemons, last_used, alive=(), failed=()):
     return None, None
 
 
-def main(argv, ps_text, env):
-    """(출력 줄, 종료 코드). 종료 2 는 답이 없는데 실패 기록이 있다 — 셸이 gradle_jdk_of 를 fallback 으로 다시 거른다."""
-    if argv[:1] == ["fallback"]:
-        repo, runs, given = (argv[1:4] + [""] * 3)[:3]
-        home, src = fallback(given, failed_majors(read_runs(runs), build_fingerprint(repo)), env)
-        return "%s\t%s" % (home, src), 0
-    ver, last_file, repo, gradle_home, moddir = (argv + [""] * 5)[:5]
+def from_history(ver, last_file, repo, gradle_home, moddir, ps_text):
     try:
-        last = open(last_file, encoding="utf-8").read().strip() or None
+        with open(last_file, encoding="utf-8") as stream:
+            last = stream.read().strip() or None
     except OSError:
         last = None
-    # 모듈의 마지막 컴파일 — 코틀린 플러그인이 실제로 컴파일할 때만 갱신한다(prevue_plan.last_built 와 같은 파일)
     stamps = [os.path.getmtime(p) for p in glob.glob(os.path.join(moddir, "build", "kotlin", "*", "cacheable", "last-build.bin"))] if moddir else []
     before = max(stamps) if stamps else None
     alive = [d[0] for d in parse_daemons(ps_text, ver or None)]
@@ -259,18 +252,4 @@ def main(argv, ps_text, env):
     if last and not os.access(os.path.join(last, "bin", "java"), os.X_OK):
         last = None
     failed = failed_majors(read_runs(os.path.join(os.path.dirname(last_file), "warmup-runs.jsonl")), build_fingerprint(repo)) if repo else set()
-    home, src = choose(daemons, last, alive, failed)
-    if home:
-        return "%s\t%s" % (home, src), 0
-    return None, 2 if failed else 0
-
-
-if __name__ == "__main__":
-    import sys
-    # jdk_rule.py <gradle 버전> <지난번 JDK 파일> <저장소> <Gradle 사용자 홈> [<모듈 디렉터리>]  (stdin: ps 출력)
-    # jdk_rule.py fallback <저장소> <회차 기록> "<gradle_jdk_of 답>"
-    # → "<home>\t<출처>"
-    line, code = main(sys.argv[1:], "" if sys.argv[1:2] == ["fallback"] else sys.stdin.read(), os.environ)
-    if line:
-        print(line)
-    sys.exit(code)
+    return choose(daemons, last, alive, failed), failed

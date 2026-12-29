@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NFR 통합 측정 — 진짜 서버를 CLI 로 몰아 목표 상한(LIMITS)을 재고, 넘으면 종료 1. 실행: python3 tools/nfr_bench.py
+"""NFR 통합 측정 — 공용 실행 함수로 서버를 띄워 목표 상한(LIMITS)을 재고, 넘으면 종료 1. 실행: python3 tools/nfr_bench.py
 
 재는 것: NFR-11 콜드 · NFR-1 저장 → 첫 카드(중앙값 · p90) · NFR-1b 저장 → 보드 전부 · NFR-12 다른 모듈 전환 ·
 NFR-6 반복 뒤 RSS · NFR-14 유휴 감시 CPU · NFR-4 무한 루프 컴포저블의 상한과 서버 생존.
@@ -7,14 +7,14 @@ NFR-6 큰 기기: 같은 픽스처의 폭으로 갈리는 카드를 인터랙티
 번갈아 고르고 저장하며 footprint 를 잰다.
 NFR-6 스트림: 앞 단계의 서버를 내린 뒤 `fixtures/pearl` 서버를 따로 띄워, 카드를 인터랙티브로 켜고 `/stream`을 연 채
 시드로 섞은 조작(탭 · ← · 스크롤 · 저장)을 돌리며 서버의 phys_footprint(`footprint`)를 잰다. 덤프는 이 체크아웃의
-`bin/prevue warmup`이 뜬다(저장소 안 픽스처라 승인 밖).
+`tools/viewer-up.py`이 뜬다(저장소 안 픽스처라 승인 밖).
 뷰어 탭(D-54): NFR-19 탭 전환(낡은 탭 · 낡지 않은 탭) · NFR-20 탭 10개의 RSS 증분 · NFR-1 탭 10개의 저장 → 첫 카드 증분.
 결과는 마크다운 요약으로 찍고 `.cache/nfr/<시각>.json` 에 원값을 남긴다.
 
 격리: 대상 저장소는 읽기만 한다. 저장은 `.cache/spike/nfr/` 복사본에 하고 `--watch` 로 감시한다. `--resource-at` 만 예외다 —
 values 는 그래프의 진짜 `res/values` 만 감시해(D-68) 그 파일(`--values`)을 고치고 끝에 되돌린다(개인 체크아웃 nowinandroid 만). 덤프를 `.cache/nfr/.prevue/projects/<키>/`
 로 복사해 띄워 산출물 · 오버레이가 그 아래에 생긴다 — 같은 대상을 보는 다른 워크트리의 서버와 PNG 를 나눠 쓰지 않는다.
-이 격리를 따르지 않고 서버를 띄울 때는 dev-skills-src/implement/tools/screen.md 의 개발 위생을 따른다.
+이 격리를 따르지 않고 서버를 띄울 때는 dev-skills-src/screen/SKILL.md 의 개발 위생을 따른다.
 기본 대상은 nowinandroid(`ForYouScreen.kt` 620줄 · 25장 ↔ `core:ui` `NewsResourceCard.kt`). 덤프는 미리 떠 둔 것을 쓰고 Gradle 은 부르지 않는다.
 """
 
@@ -31,10 +31,10 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
+from fixture_http import request, stream
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLI = os.path.join(ROOT, "src/clients/cli/bin/prevue")
+from dev_client import sdk_argv
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from launcher import prevue_plan as P  # noqa: E402
 
@@ -78,10 +78,6 @@ fun NfrHang() {
 }
 """
 
-# 127.0.0.1 은 NO_PROXY 대상이다 — 환경의 프록시를 타지 않게 연다.
-_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-
 def ms_since(t):
     return round((time.monotonic() - t) * 1000)
 
@@ -94,7 +90,6 @@ def p90(xs):
 class Bench:
     def __init__(self, a):
         self.a, self.port = a, a.port or self.free_port()
-        self.base = "http://127.0.0.1:%d" % self.port
         self.log = os.path.join(os.environ.get("PREVUE_HOME", os.path.expanduser("~/.prevue")), "servers", "server-%d.log" % self.port)
         key = P.repo_key(a.repo)
         src = os.path.expanduser("~/.prevue/projects/" + key)
@@ -103,7 +98,7 @@ class Bench:
         os.makedirs(self.home, exist_ok=True)
         for d in (a.dump, a.resources_from):
             if d and not os.path.isfile(os.path.join(src, d)):
-                sys.exit("덤프가 없다: %s — prevue warmup 으로 먼저 뜬다(대상 Gradle, 승인 필요)" % os.path.join(src, d))
+                sys.exit("덤프가 없다: %s — MCP warmup 으로 먼저 뜬다(대상 Gradle, 승인 필요)" % os.path.join(src, d))
             if d:
                 shutil.copy(os.path.join(src, d), self.home)
         self.spike = os.path.join(ROOT, ".cache", "spike", "nfr")
@@ -129,29 +124,29 @@ class Bench:
             s.bind(("127.0.0.1", 0))
             return s.getsockname()[1]
 
-    def cli(self, *args, timeout=120):
+    def request(self, name, timeout=120, **arguments):
         t = time.monotonic()
-        p = subprocess.run([CLI, *args, "--port", str(self.port)], capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout, ms_since(t)
+        p = subprocess.run(sdk_argv(name, arguments, port=self.port), capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout or p.stderr, ms_since(t)
+
+    def checked(self, name, **arguments):
+        code, out, elapsed = self.request(name, timeout=60, **arguments)
+        if code:
+            sys.exit("%s 실패(%d): %s" % (name, code, out[-600:]))
+        return elapsed
 
     def get(self, path):
-        with _http.open(self.base + path, timeout=5) as r:
-            return json.loads(r.read())
+        return request(self.port, path, timeout=5)
 
     def post(self, path, body, timeout=120):
-        req = urllib.request.Request(self.base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
-        try:
-            with _http.open(req, timeout=timeout) as r:
-                return json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            return json.loads(e.read())
+        return request(self.port, path, body, timeout)
 
     def start(self):
-        args = ["start", "--classpath", os.path.join(self.home, self.a.dump), "--watch", self.spike, "--no-open", "--show", self.file]
+        arguments = dict(classpath=os.path.join(self.home, self.a.dump), watch=[self.spike], noOpen=True, show=self.file)
         if self.a.resources_from:
-            args[3:3] = ["--resources-from", os.path.join(self.home, self.a.resources_from)]
+            arguments["resourcesFrom"] = os.path.join(self.home, self.a.resources_from)
         t = time.monotonic()
-        proc = subprocess.Popen([CLI, *args, "--port", str(self.port)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(sdk_argv("start", arguments, port=self.port), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         first = None
         while proc.poll() is None and first is None:
             try:
@@ -166,7 +161,7 @@ class Bench:
         return first or ms_since(t), ms_since(t)
 
     def stop(self):
-        self.cli("stop", timeout=60)
+        self.request("stop", timeout=60)
 
     def save(self, i):
         """파일 끝 주석 한 줄을 바꿔 제자리 덮어쓴다(지난 회차들과 같은 저장).
@@ -210,7 +205,7 @@ class Bench:
             firsts.append(first)
             boards.append(board)
         self.raw["cold"] = {"firstMs": firsts, "boardMs": boards}
-        self.row("NFR-11", statistics.median(firsts), "%d회 %s · 보드 25장까지 %s" % (len(firsts), firsts, boards))
+        self.row("NFR-11", statistics.median(firsts), "%d회 %s · 보드 완료까지 %s" % (len(firsts), firsts, boards))
 
     def hot(self):
         first, board, fast = [], [], 0
@@ -219,7 +214,7 @@ class Bench:
             off = self.offset()
             saved = self.save(i)
             t = time.monotonic()
-            rc, out, _ = self.cli("wait", saved, timeout=60)
+            rc, out, _ = self.request("wait", files=[saved], timeout=60)
             done = ms_since(t)
             lines, _ = self.reload_lines(off)
             m = [re.search(r"ok=true .*saveToScreen=(\d+)ms", l) for l in lines]
@@ -241,21 +236,18 @@ class Bench:
     def switch(self):
         other, ms = self.a.other, []
         for _ in range(self.a.switches):
-            rc, out, t = self.cli("show", other, timeout=60)
-            if rc != 0:
-                sys.exit("전환 실패(%d): %s" % (rc, out[-600:]))
-            ms.append(t)
-            self.cli("show", self.file, timeout=60)
+            ms.append(self.checked("show", target=other))
+            self.checked("show", target=self.file)
         self.raw["switch"] = ms
-        self.row("NFR-12", statistics.median(ms), "%s → %s · CLI 벽시계 %s" % (os.path.basename(self.file), os.path.basename(other), ms))
+        self.row("NFR-12", statistics.median(ms), "%s → %s · SDK 프로세스 벽시계 %s" % (os.path.basename(self.file), os.path.basename(other), ms))
 
     def memory(self):
         rss, heap = [], []
         for i in range(self.a.rounds):
-            self.cli("show", self.a.other, timeout=60)
-            self.cli("show", self.file, timeout=60)
-            self.save(1000 + i)
-            self.cli("wait", self.file, timeout=60)
+            self.checked("show", target=self.a.other)
+            self.checked("show", target=self.file)
+            saved = self.save(1000 + i)
+            self.checked("wait", files=[saved])
             m = self.get("/status")["memory"]
             rss.append(m["rssMb"])
             heap.append(m["heapUsedMb"])
@@ -281,14 +273,14 @@ class Bench:
         루프는 감시가 컴파일해 다시 그릴 때 돈다(`show` 는 컴파일 전이라 빈 이미지로 끝난다). 렌더 스레드는 되찾을 수 없어 서버가 자기를 다시 띄운다."""
         open(self.hang, "w", encoding="utf-8").write(HANG)
         t = time.monotonic()
-        rc, out, shown = self.cli("show", self.hang, timeout=120)
+        rc, out, shown = self.request("show", target=self.hang, timeout=120)
         failed_at = back = None
         tries = []
         while back is None and ms_since(t) < 120_000:
             try:
-                r, o, w = self.cli("show", self.file, timeout=60)
+                r, o, w = self.request("show", target=self.file, timeout=60)
             except subprocess.TimeoutExpired:
-                r, o, w = -1, "CLI 60초 무응답", 60_000
+                r, o, w = -1, "SDK 60초 무응답", 60_000
             tries.append({"rc": r, "ms": w, "out": o[-300:]})
             if r == 0 and '"ok": true' in o:
                 back = ms_since(t)
@@ -302,7 +294,7 @@ class Bench:
     # ── 뷰어 탭(D-54) ──
 
     def show_timed(self, target):
-        """탭 전환을 서버 쪽에서 잰다 — CLI 기동(셸 · python)이 0.2초 상한을 먹지 않게 `/show`를 바로 친다.
+        """탭 전환을 서버 쪽에서 잰다 — SDK 프로세스 기동이 0.2초 상한을 먹지 않게 `/show`를 바로 친다.
         첫 카드는 보드가 그 파일이 되고 지금 세대의 그림이 한 장이라도 있는 순간, 보드 전부는 카드가 다 지금 세대인 순간이다."""
         t = time.monotonic()
         res = {}
@@ -357,7 +349,7 @@ class Bench:
         stale_first, stale_board, fresh = [], [], []
         for i in range(self.a.switches):
             self.save(2000 + i)                                  # 컴포넌트 탭을 보는 중에 화면 파일을 저장 — 화면 탭이 낡는다
-            self.cli("wait", self.file, timeout=60)
+            self.checked("wait", files=[self.file])
             first, whole, _ = self.show_timed(self.file)
             stale_first.append(first)
             stale_board.append(whole)
@@ -381,7 +373,7 @@ class Bench:
                             self.post("/close", {"target": b})
             off = self.offset()
             self.save(3000 + i + (100 if keep else 0))
-            rc, out, _ = self.cli("wait", self.file, timeout=60)
+            rc, out, _ = self.request("wait", files=[self.file], timeout=60)
             m = [re.search(r"ok=true .*saveToScreen=(\d+)ms", l) for l in self.reload_lines(off)[0]]
             m = [x for x in m if x]
             if rc != 0 or not m:
@@ -440,17 +432,13 @@ class FixtureBench(Bench):
             return None
 
     def watch_stream(self, stop, frames):
+        def consume(chunk):
+            frames[0] += chunk.count(b"Content-Type: image/")
+            return not stop.is_set()
+
         while not stop.is_set():
             try:
-                with _http.open(self.base + "/stream", timeout=30) as r:
-                    tail = b""
-                    while not stop.is_set():
-                        chunk = r.read(65536)
-                        if not chunk:
-                            break
-                        buf = tail + chunk                        # 청크 경계에 걸친 머리도 센다
-                        frames[0] += buf.count(b"Content-Type: image/")
-                        tail = buf[-19:]
+                stream(self.port, "/stream", consume)
             except (OSError, http.client.HTTPException):
                 time.sleep(0.5)
 
@@ -460,7 +448,7 @@ class FixtureBench(Bench):
             return [l for l in f.read().splitlines() if re.search(r"Exception|Error|at [a-z]+\.[A-Za-z.]+\(", l)]
 
     def wait_saved(self, path):
-        rc, out, _ = self.cli("wait", path, timeout=90)
+        rc, out, _ = self.request("wait", files=[path], timeout=90)
         # 인터랙티브 동안은 다른 카드를 안 그려 complete:false 가 정상이다 — 그 카드 자신이 ok 일 때만 성공으로 본다
         try:
             j = json.loads(out.strip().splitlines()[-1])
@@ -489,16 +477,15 @@ class StreamBench(FixtureBench):
         return ["- 스트림: `fixtures/pearl` `PearlApp.kt` 카드 0 인터랙티브 · `/stream` 연 채 · 시드 %s × 조작 %d번 · footprint %d초마다. "
                 "복사본 `.cache/spike/nfr/`를 `--watch`, 덤프는 `.cache/nfr/`로 격리" % (self.a.stream_seeds, self.a.stream_ops, self.a.stream_every)]
 
-    def touch(self, *args):
-        rc, out, _ = self.cli("touch", *args, timeout=90)
+    def touch(self, **arguments):
+        rc, out, _ = self.request("touch", timeout=90, **arguments)
         return rc, out
 
     def tree_now(self):
         url = self.post("/viewer/catchup", {}).get("treeUrl")
         if not url:
             raise RuntimeError("catchup 이 treeUrl 을 안 줬다")
-        with _http.open(self.base + url, timeout=10) as r:
-            return json.loads(r.read())
+        return request(self.port, url)
 
     @staticmethod
     def screen(tree):
@@ -548,7 +535,7 @@ class StreamBench(FixtureBench):
 
     @staticmethod
     def middle(b):
-        return str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)
+        return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
 
     def ops(self, seed, fails):
         """스트레스 테스트의 픽스처 시나리오 — 조작마다 기대 화면을 판정하고, 틀려도 실제 화면으로 맞추고 이어 간다."""
@@ -564,8 +551,7 @@ class StreamBench(FixtureBench):
                 kind = "tap" if r < 0.55 else "scroll" if r < 0.85 else "long"
             else:
                 kind = "back"
-            op = "%d#%d %s/%s%s" % (seed, i, kind, "viewer" if viewer else "cli", "/burst" if burst else "")
-            nosettle = ["--no-settle"] if burst else []
+            op = "%d#%d %s/%s%s" % (seed, i, kind, "viewer" if viewer else "sdk", "/burst" if burst else "")
             expect, pred, rc, out = cur["name"], None, 0, ""
             try:
                 if kind in ("tap", "long"):
@@ -577,7 +563,7 @@ class StreamBench(FixtureBench):
                     if viewer:
                         self.post("/viewer/touch", {"x": int(x), "y": int(y), "type": kind})
                     else:
-                        rc, out = self.touch(x, y, kind, *nosettle)
+                        rc, out = self.touch(x=x, y=y, action=kind, noSettle=burst)
                 elif kind == "back":
                     if not cur["back"]:
                         cur = self.screen(self.tree_now())
@@ -586,9 +572,9 @@ class StreamBench(FixtureBench):
                     if viewer:
                         self.post("/viewer/touch", {"x": int(x), "y": int(y), "type": "tap"})
                     elif rnd.random() < 0.5:
-                        rc, out = self.touch("--at", "DrinkDetailScreen.kt:%d" % cur["backLine"], *nosettle)
+                        rc, out = self.touch(at="DrinkDetailScreen.kt:%d" % cur["backLine"], noSettle=burst)
                     else:
-                        rc, out = self.touch(x, y, "tap", *nosettle)
+                        rc, out = self.touch(x=x, y=y, action="tap", noSettle=burst)
                     expect, want = "list", before_detail
                     pred = lambda s, want=want: want is None or s["cards"] == want
                 elif kind == "scroll":
@@ -599,9 +585,9 @@ class StreamBench(FixtureBench):
                     else:                                        # 스와이프 — press · drag 여섯 번 · release
                         y0 = max(300, min(1900, gy + dy // 2 if dy > 0 else gy - (-dy) // 2))
                         y1 = max(300, min(1900, y0 - dy))
-                        steps = [("press", y0, ["--no-settle"])] + [("drag", y0 + (y1 - y0) * k // 6, ["--no-settle"]) for k in range(1, 7)]
-                        for t, yy, extra in steps + [("release", y1, nosettle)]:
-                            r2, o2 = self.touch(str(gx), str(yy), t, *extra)
+                        steps = [("press", y0, True)] + [("drag", y0 + (y1 - y0) * k // 6, True) for k in range(1, 7)]
+                        for t, yy, extra in steps + [("release", y1, burst)]:
+                            r2, o2 = self.touch(x=gx, y=yy, action=t, noSettle=extra)
                             if r2:
                                 rc, out = r2, o2
                     expect = "list"
@@ -754,7 +740,7 @@ class BigBench(FixtureBench):
 
 def report(benches, sha):
     when = time.strftime("%Y-%m-%d")
-    print("## %s · %s · `%s` · NFR 통합 측정(`tools/nfr_bench.py`)\n" % (when, " · ".join(os.path.basename(b.a.repo) for b in benches), sha))
+    print("## %s · %s · `%s` · NFR 통합 측정(SDK 프로세스 기동 포함, 셸 제외 · `tools/nfr_bench.py`)\n" % (when, " · ".join(os.path.basename(b.a.repo) for b in benches), sha))
     print("\n".join(l for b in benches for l in b.describe()) + "\n")
     rows = [r for b in benches for r in b.rows]
     print("| NFR | 무엇 | 상한 | 값 | 판정 | 비고 |\n|---|---|---|---|---|---|")
@@ -762,7 +748,7 @@ def report(benches, sha):
         print("| %s | %s | %s | %s | %s | %s |" % (nfr, what, limit, value, "통과" if ok else "**넘음**", note))
     path = os.path.join(ROOT, ".cache", "nfr", time.strftime("%Y%m%d-%H%M%S") + ".json")
     raw = {k: v for b in benches for k, v in b.raw.items()}
-    json.dump({"sha": sha, "raw": raw, "rows": rows}, open(path, "w"), ensure_ascii=False, indent=1, default=str)
+    json.dump({"sha": sha, "client": "sdk-subprocess", "raw": raw, "rows": rows}, open(path, "w"), ensure_ascii=False, indent=1, default=str)
     print("\n원값: `%s`" % os.path.relpath(path, ROOT))
     return all(r[4] for r in rows)
 
@@ -780,9 +766,9 @@ def run(b, steps):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--repo", default=NIA)
-    ap.add_argument("--file", default=NIA + "/feature/foryou/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreen.kt")
-    ap.add_argument("--other", default=NIA + "/core/ui/src/main/kotlin/com/google/samples/apps/nowinandroid/core/ui/NewsResourceCard.kt")
+    ap.add_argument("--repo", type=os.path.abspath, default=NIA)
+    ap.add_argument("--file", type=os.path.abspath, default=NIA + "/feature/foryou/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreen.kt")
+    ap.add_argument("--other", type=os.path.abspath, default=NIA + "/core/ui/src/main/kotlin/com/google/samples/apps/nowinandroid/core/ui/NewsResourceCard.kt")
     ap.add_argument("--dump", default="feature_foryou_impl-demoDebug.json", help="~/.prevue/projects/<키>/ 아래 이름")
     ap.add_argument("--resources-from", default="app-demoDebug.json")
     ap.add_argument("--port", type=int, default=0)
@@ -795,7 +781,7 @@ def main():
     ap.add_argument("--tab-rounds", type=int, default=5)
     ap.add_argument("--literal-at", default="", help="저장마다 이 조각의 첫 정수만 바꾼다(D-67 리터럴 빠른 경로). 비우면 끝 주석 한 줄")
     ap.add_argument("--resource-at", default="", help="저장마다 --values 파일의 이 조각 뒤에 번호를 붙인다(D-68 리소스 값 핫리로드). 끝에 되돌린다")
-    ap.add_argument("--values", default=NIA + "/feature/foryou/api/src/main/res/values/strings.xml")
+    ap.add_argument("--values", type=os.path.abspath, default=NIA + "/feature/foryou/api/src/main/res/values/strings.xml")
     ap.add_argument("--stream-seeds", default="1,2", help="NFR-6 스트림 — 쉼표로, 시드마다 --stream-ops 번 조작한다(한 서버에 잇달아)")
     ap.add_argument("--stream-ops", type=int, default=300)
     ap.add_argument("--stream-every", type=int, default=10, help="footprint 를 재는 간격(초)")
@@ -810,8 +796,8 @@ def main():
     fixture_dumps = os.path.expanduser("~/.prevue/projects/" + P.repo_key(FIXTURE))
     if not skip.issuperset(("stream", "big")) and not all(os.path.isfile(os.path.join(fixture_dumps, d)) for d in ("feature_pearl-debug.json", "app-debug.json")):
         # 앞 단계를 다 돈 뒤에 멈추지 않게 미리 본다
-        sys.exit("픽스처 덤프가 없다: %s — bin/prevue warmup %s --variant debug --resources-from :app (저장소 안 픽스처라 승인 밖)"
-                 " 또는 --skip stream,big" % (fixture_dumps, os.path.join(FIXTURE_SRC, "PearlPreviews.kt")))
+        sys.exit("픽스처 덤프가 없다: %s — python3 tools/viewer-up.py (저장소 안 픽스처라 승인 밖)"
+                 " 또는 --skip stream,big" % fixture_dumps)
     if not skip.issuperset(steps):
         b = Bench(a)
         benches.append(b)
