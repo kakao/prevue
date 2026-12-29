@@ -159,6 +159,17 @@ class AgentActionsTest {
         assertTrue(none.sought && none.found == null, "$none")
     }
 
+    @Test fun `화면 수 없이 빈 --until 은 한 화면만, 대상이 있으면 10화면까지 굴린다`() {
+        val uc = opened()
+        for ((until, px) in listOf("" to 1600f, " " to 1600f, "Card.kt:99" to 16000f)) {
+            scrollable(listOf(node("Text", 5, 0)))
+            fx.renderer.scrolls.clear()
+            val r = runBlocking { uc.live.scroll(null, horizontal = false, at = null, by = "test", until = until) } as ScrollResult.Settled
+            assertEquals(0f to px, wheeled(), "until='$until'")
+            assertEquals(until.isNotBlank(), r.sought, "until='$until'")
+        }
+    }
+
     @Test fun `음수는 위로, 가로는 가로로, 끝이면 moved 가 거짓이다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)), end = 0)
