@@ -13,6 +13,9 @@ import prevue.domain.model.FailureKind
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.ReloadResult
 import prevue.domain.model.RenderArtifact
+import prevue.domain.model.RenderFact.NO
+import prevue.domain.model.RenderFact.UNKNOWN
+import prevue.domain.model.RenderFact.YES
 import prevue.domain.model.RenderGoal
 import prevue.domain.model.RenderOutput
 import prevue.domain.model.RenderState
@@ -42,11 +45,11 @@ class RenderPolicyTest {
     private val missing = Card(spec)
     private val resources = mapOf(StaleReasons.RESOURCES to StaleReasons.resources(Instant.EPOCH, listOf("icon.png"), file.id))
     private val shared = mapOf(StaleReasons.EXPECT_ACTUAL to StaleReasons.expectActual(Instant.EPOCH, listOf("Common.kt")))
-    private val latest = RenderState(true, true)
-    private val old = RenderState(true, false)
-    private val uncertain = RenderState(true, null)
-    private val failure = RenderState(false, null)
-    private val unknown = RenderState(null, null)
+    private val latest = RenderState(YES, YES)
+    private val old = RenderState(YES, NO)
+    private val uncertain = RenderState(YES, UNKNOWN)
+    private val failure = RenderState(NO, UNKNOWN)
+    private val unknown = RenderState(UNKNOWN, UNKNOWN)
 
     private fun board(vararg cards: Card) = Board(file, cards.toList(), focus = 0, gen = 1)
 
@@ -88,7 +91,7 @@ class RenderPolicyTest {
             assertEquals(uncertain, RenderPolicy.card(drawn, stale).overall)
             val mixed = RenderPolicy.board(board(current, previous, broken).view().cards, stale)
             assertEquals(mapOf(0 to uncertain, 1 to old, 2 to failure), mixed.cards)
-            assertEquals(RenderState(false, false), mixed.overall)
+            assertEquals(RenderState(NO, NO), mixed.overall)
         }
     }
 
@@ -112,7 +115,7 @@ class RenderPolicyTest {
         val pending = mapOf(StaleReasons.BUILD to StaleReasons.outputsGone(Instant.EPOCH, listOf("A.class")))
         for (result in listOf(
             WaitResult.Single(null, 1), WaitResult.Single(error, 1), WaitResult.CompileFailed(error, 1, resources),
-            WaitResult.TimedOut("build", 1, pending, board(current).view()),
+            WaitResult.TimedOut("compile", 1, emptyMap(), null), WaitResult.TimedOut("build", 1, pending, board(current).view()),
         )) {
             val answer = RenderPolicy.waited(result)
             assertEquals(unknown, answer.overall)
@@ -121,11 +124,19 @@ class RenderPolicyTest {
         }
     }
 
+    @Test fun `보드를 그리다 시간이 끝나면 이미 확인한 카드 판정과 원인을 보존한다`() {
+        val partial = board(current, previous, broken, missing).view()
+        val answer = RenderPolicy.waited(WaitResult.TimedOut("board", 1, resources, partial))
+        assertEquals(RenderPolicy.board(partial.cards, resources), answer)
+        assertEquals(mapOf(0 to uncertain, 1 to old, 2 to failure, 3 to unknown), answer.cards)
+        assertEquals(RenderState(NO, NO), answer.overall)
+    }
+
     @Test fun `보드 두 속성을 독립적으로 집계하고 빈 보드는 성공하지 않는다`() {
         for ((cards, expected) in listOf(
             board() to unknown, board(current, current) to latest, board(current, missing) to unknown,
             board(current, previous) to old, board(current, broken) to failure, board(broken, missing) to failure,
-            board(previous, missing) to RenderState(null, false),
+            board(previous, missing) to RenderState(UNKNOWN, NO),
         )) {
             val result = RenderPolicy.board(cards.view().cards, emptyMap())
             assertEquals(expected, result.overall)
@@ -140,7 +151,7 @@ class RenderPolicyTest {
             for (order in listOf(rest, rest.reversed())) {
                 val result = RenderPolicy.board(listOf(first) + order, emptyMap())
                 assertEquals(mapOf(0 to latest, 1 to old, 2 to failure), result.cards)
-                assertEquals(RenderState(false, false), result.overall)
+                assertEquals(RenderState(NO, NO), result.overall)
             }
         }
     }

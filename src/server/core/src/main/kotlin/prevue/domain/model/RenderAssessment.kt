@@ -1,6 +1,12 @@
 package prevue.domain.model
 
-data class RenderState(val rendered: Boolean?, val fresh: Boolean?)
+enum class RenderFact { YES, NO, UNKNOWN }
+
+data class RenderState(val rendered: RenderFact, val fresh: RenderFact) {
+    init {
+        require(fresh != RenderFact.YES || rendered == RenderFact.YES)
+    }
+}
 
 data class RenderAssessment(
     val overall: RenderState,

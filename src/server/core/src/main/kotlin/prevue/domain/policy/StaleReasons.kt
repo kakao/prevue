@@ -64,4 +64,6 @@ object StaleReasons {
         StaleReason(files, what, remedy, at.toString(), message, pending)
 }
 
-val WorkspaceState.buildPending: Boolean get() = stale[StaleReasons.BUILD]?.pending == true
+internal val Map<String, StaleReason>.buildPending: Boolean get() = this[StaleReasons.BUILD]?.pending == true
+
+val WorkspaceState.buildPending: Boolean get() = stale.buildPending
