@@ -5,11 +5,12 @@ import java.util.IdentityHashMap
 import prevue.application.domain.model.Cover
 import prevue.application.domain.model.ViewNode
 
-internal class TouchCover(private val tree: List<ComposeNode>, private val top: Any, private val parent: (Any) -> Any?) {
+internal class TouchCover(
+    private val tree: List<ComposeNode>, private val top: Any, private val placed: (Any) -> Boolean, private val parent: (Any) -> Any?,
+) {
     fun over(target: ViewNode, receivers: List<Any>): Cover {
-        val aimed = path { it.isAt(target) } ?: return Cover.Unknown("겨냥한 노드가 지금 트리에 없다")
+        val aimed = path { it.isAt(target) && layouts(it).isNotEmpty() } ?: return Cover.Unknown("겨냥한 노드가 지금 트리에 없다")
         val own = identities(layouts(aimed.last()))
-        if (own.isEmpty()) return Cover.Unknown("겨냥한 노드의 레이아웃을 읽지 못했다")
         if (own.any { up(it).last() !== top }) return Cover.Unknown("겨냥한 노드가 다른 창에 있다")
         if (receivers.any { receiver -> up(receiver).any { it in own } }) return Cover.Clear
         val around = identities(own.flatMap { up(it).toList() })
@@ -21,7 +22,7 @@ internal class TouchCover(private val tree: List<ComposeNode>, private val top: 
 
     private fun up(layout: Any): Sequence<Any> = generateSequence(layout) { parent(it) }
 
-    private fun layouts(node: ComposeNode): List<Any> = node.layoutInfo?.let(::listOf) ?: node.children.flatMap(::layouts)
+    private fun layouts(node: ComposeNode): List<Any> = node.layoutInfo?.takeIf(placed)?.let(::listOf) ?: node.children.flatMap(::layouts)
 
     private fun path(matches: (ComposeNode) -> Boolean): List<ComposeNode>? = path(tree, matches)
 

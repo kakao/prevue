@@ -6,22 +6,27 @@ import prevue.application.domain.model.Cover
 import prevue.application.domain.model.ViewNode
 
 internal class TouchReceivers {
-    private val warnOnce = WarnOnce("터치를 받을 요소를 읽지 못했다 — 겨냥이 덮였는지 모른 채 누른다")
+    fun cover(session: LayoutlibSession, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {
+        val cover = judged(session) { root -> read(root, tree, target, x, y) }
+        if (cover is Cover.Unknown) System.err.println("[prevue] 겨냥이 덮였는지 모른 채 누른다: ${cover.why}")
+        return cover
+    }
 
-    fun cover(session: LayoutlibSession, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover = try {
-        val root = session.viewRoot() ?: error("화면 뷰가 없다")
-        var cover: Cover = Cover.Clear
-        session.onSession { cover = read(root, tree, target, x, y) }
-        cover
-    } catch (e: Throwable) {
-        warnOnce.invoke(e)
-        Cover.Unknown((e.cause ?: e).toString())
+    private fun judged(session: LayoutlibSession, read: (View) -> Cover): Cover {
+        var cover: Cover = Cover.Unknown("렌더 세션에 들어가지 못했다")
+        try {
+            val root = session.viewRoot() ?: return Cover.Unknown("화면 뷰가 없다")
+            session.onSession { cover = read(root) }
+        } catch (e: Throwable) {
+            return Cover.Unknown((e.cause ?: e).toString())
+        }
+        return cover
     }
 
     private fun read(root: View, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {
         val view = SemanticsTree.composeView(root) ?: error("Compose 뷰가 없다")
         val top = view.javaClass.getMethod("getRoot").invoke(view)
-        return TouchCover(tree, top) { it.javaClass.getMethod("getParentInfo").invoke(it) }.over(target, hits(view, top, x, y))
+        return TouchCover(tree, top, ViewInfoJson::isPlaced) { it.javaClass.getMethod("getParentInfo").invoke(it) }.over(target, hits(view, top, x, y))
     }
 
     private fun hits(view: View, top: Any, x: Int, y: Int): List<Any> {
