@@ -22,6 +22,7 @@ import unittest
 from unittest import mock
 
 from cli_source import sdk_argv, SRC, copy_checkout, copy_client
+from launcher import auth
 from launcher.auth import AuthenticationFailed
 from launcher.call import Call
 from launcher.lifecycle import Launcher
@@ -519,6 +520,31 @@ class Cli(unittest.TestCase):
         self.assertNotIn(seats.choose(repo_key(repo)), (None, str(port)))
         self.assertIsNone(fake.poll())
         self.assertFalse(os.path.exists(got))
+
+    def test_current_server_is_not_mistaken_for_the_previous_version_while_starting(self):
+        repo = self.repository("app")
+        port, fake, _ = self.previous_server(repo)
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        self.assertEqual([seat.port for seat in seats.unauthenticated()], [str(port)])
+        folder = auth.session(Path(self.servers), port, "[]")
+        for owner in (os.getpid(), fake.pid):
+            auth.write(folder / "owner", str(owner))
+            self.assertEqual(seats.unauthenticated(), [])
+            self.assertEqual(seats.unreachable({str(port)}), [str(port)])
+            with self.assertRaises(AuthenticationFailed):
+                seats.choose(repo_key(repo))
+        auth.write(folder / "owner", "99999999")
+        (folder / "respawn").touch()
+        self.assertEqual(seats.unauthenticated(), [])
+        (folder / "respawn").unlink()
+        self.assertEqual([seat.port for seat in seats.unauthenticated()], [str(port)])
+
+    def test_previous_version_root_ignores_trailing_space(self):
+        port, _, _ = self.previous_server(self.repository("app"))
+        seats = Seats("/current/plugin", Path(self.home), 20000)
+        command = R.command_of
+        with mock.patch.object(R, "command_of", lambda pid: command(pid).strip() + " "):
+            self.assertEqual([seat.root for seat in seats.unauthenticated()], ["/previous/plugin"])
 
     def test_unidentified_program_on_the_recent_port_blocks_and_survives(self):
         repo = self.repository("app")

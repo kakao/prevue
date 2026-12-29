@@ -179,19 +179,21 @@ class Seats:
     def unauthenticated(self):
         found = []
         for port, state in self.alive():
-            if state != "server" or auth.selected(self.directory, port):
+            if state != "server" or auth.claimed(self.directory, port):
                 continue
             pid = read(self.directory / f"server-{port}.pid").strip()
             command = server_records.command_of(int(pid)) if pid.isdecimal() else None
             if not command or server_records.signal0(int(pid)) != "ok" or not server_records.ours(command, int(port)):
                 continue
             project = re.search(r" --classpath .*?/\.prevue/projects/([^/]+)/", command)
-            root = re.search(r" --root (.+?)(?= --[a-z]|$)", command)
+            root = re.search(r" --root (.+?)(?= --[a-z]|\s*$)", command)
             if project and root:
                 found.append(PreviousServer(port, project[1], root[1]))
         return found
 
     def refused(self, port, key, recent):
+        if port in {seat.port for seat in self.unauthenticated()}:
+            return False
         folder = auth.selected(self.directory, port)
         try:
             owner = json.loads(read(folder / "target")) if folder else None
@@ -199,7 +201,7 @@ class Seats:
             owner = None
         if isinstance(owner, list) and len(owner) == 4 and isinstance(owner[0], str):
             return owner[-1] == key and plan.same_installation(self.root, owner[0])
-        return port == recent and self.alive({port}) and port not in {seat.port for seat in self.unauthenticated()}
+        return port == recent and self.alive({port})
 
     def choose(self, key, module="", variant=""):
         recent = read(self.directory / f"recent-{key}").rstrip("\n")
