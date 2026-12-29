@@ -90,6 +90,20 @@ class ViewInfoJsonTest {
         assertEquals(listOf(489, 213, 903, 225), boxes["Name"])
     }
 
+    @Test fun `팝업 창 안의 노드는 바깥 창의 조상 박스로 자르지 않는다`() {
+        fun inPopup(name: String, box: List<Int>, vararg children: Map<String, Any?>) = node(name, box, *children) + ("window" to 1)
+        val tree = listOf(
+            node("Anchor", listOf(0, 0, 300, 150),
+                inPopup("Popup", listOf(0, 0, 0, 0),
+                    inPopup("Menu", listOf(0, 150, 200, 400), inPopup("Item", listOf(0, 200, 200, 450)))),
+                node("Label", listOf(0, 100, 300, 200))),
+        )
+        val boxes = ViewInfoJson.nodes(tree).associate { it.name to it.ancestorsBox }
+        assertEquals(null, boxes["Menu"])
+        assertEquals(listOf(0, 150, 200, 400), boxes["Item"])
+        assertEquals(listOf(0, 0, 300, 150), boxes["Label"])
+    }
+
     private fun view(name: String, viewObject: Any?, vararg children: ViewInfo) =
         ViewInfo(name, null, 0, 0, 100, 100, viewObject, null, null).apply { setChildren(children.toList()) }
 

@@ -1,0 +1,103 @@
+package prevue.infrastructure.controller.cli
+
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import java.nio.charset.StandardCharsets.UTF_8
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import prevue.application.domain.model.BuildChange
+import prevue.application.domain.model.ReloadResult
+import prevue.application.domain.model.ResourceKey
+import prevue.application.domain.model.SourceChange
+import prevue.infrastructure.json.Json
+import prevue.server.fake.FakeResourceValues
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.observedSource
+
+class StaleAnswerTest {
+    private val fx = Fixture(previews = 2)
+    private val strings = fx.valuesFile(xml("A"))
+    private val served = fx.served { fx.graph(hooks = it, resources = FakeResourceValues(hashMapOf(ResourceKey("string", "title", "") to "A"))) }
+    private val uc = served.graph.also { it.resourcePatches.rememberValues() }
+
+    @AfterEach fun down() = fx.close()
+
+    private fun xml(title: String, more: String = "") = "<resources>\n    <string name=\"title\">$title</string>\n$more</resources>\n"
+
+    private fun save(file: File, text: String): ReloadResult {
+        file.writeText(text)
+        file.setLastModified(file.lastModified() + 1_000)
+        val change = SourceChange(listOf(file.observedSource()), file.lastModified(), System.currentTimeMillis(), System.nanoTime())
+        return runBlocking { uc.hotReload.applySave(listOf(file.path), "watch", change) }
+    }
+
+    private fun post(path: String, body: Map<String, Any?>): Map<*, *> {
+        val connection = URI("http://127.0.0.1:${served.port}$path").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.doOutput = true
+        connection.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) }
+        val text = (if (connection.responseCode < 400) connection.inputStream else connection.errorStream).use { it.readBytes().toString(UTF_8) }
+        connection.disconnect()
+        return Json.parse(text) as Map<*, *>
+    }
+
+    private fun show(target: String = fx.file.path) = post("/show", mapOf("target" to target))
+
+    private fun wait(file: File) = post("/wait", mapOf("files" to listOf(file.path), "timeout" to 5))
+
+    private fun verdict(answer: Map<*, *>) = listOf("ok", "outcome", "exitCode", "complete").map { answer[it].toString() }
+
+    private fun opened() {
+        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(show()))
+        uc.workspace.awaitBoardFilled()
+    }
+
+    @Test fun `반영하지 못한 리소스 저장 뒤에는 어느 파일을 기다리거나 열어도 1 이다`() {
+        opened()
+        val missed = listOf("true", "BoardDone", "1", "true")
+        assertTrue(save(strings, xml("A", "    <style name=\"Big\"><item name=\"android:textSize\">12sp</item></style>\n")) is ReloadResult.ResourcesStale)
+        assertEquals(missed, verdict(wait(strings)))
+        assertEquals(missed, verdict(show()))
+        assertTrue(save(fx.file, fx.file.readText() + "val added = 1\n") is ReloadResult.Rendered)
+        assertEquals(missed, verdict(wait(fx.file)))
+
+        val single = show(uc.workspace.now.current!!.fqn)
+        assertEquals(listOf("true", "Done", "1"), verdict(single).take(3))
+        assertEquals(setOf("resources"), (single["stale"] as Map<*, *>).keys)
+    }
+
+    @Test fun `그림에 넣은 리소스 저장은 0 이다`() {
+        opened()
+        assertTrue(save(strings, xml("B")) is ReloadResult.Rendered)
+        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(wait(strings)))
+        assertEquals(listOf("true", "Done", "0"), verdict(show(uc.workspace.now.current!!.fqn)).take(3))
+    }
+
+    @Test fun `expect 선언을 저장하면 그리지 않았으므로 1 이고 선언을 걷으면 0 이다`() {
+        opened()
+        val before = fx.file.readText()
+        assertTrue(save(fx.file, before + "expect fun other(): String\n") is ReloadResult.NeedsGradleBuild)
+        assertEquals(listOf("true", "BoardDone", "1", "true"), verdict(wait(fx.file)))
+        assertTrue(save(fx.file, before + "val added = 1\n") is ReloadResult.Rendered)
+        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(wait(fx.file)))
+    }
+
+    @Test fun `빌드 파일 변경과 연 전의 다른 파일 컴파일 실패는 낡음이 있어도 0 이다`() {
+        opened()
+        fx.compiler.ok = false
+        runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
+        fx.compiler.ok = true
+        fx.file.setLastModified(1_000)
+        show()
+        runBlocking { uc.externalBuilds.applyBuild(BuildChange(buildFiles = listOf(File(fx.root, "build.gradle.kts").path), outputsExist = true), done = true) }
+        val answer = wait(fx.file)
+        assertEquals(setOf("compile", "build-files"), (answer["stale"] as Map<*, *>).keys)
+        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(answer))
+    }
+}

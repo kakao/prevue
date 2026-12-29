@@ -36,114 +36,108 @@ class Boards(
     private val callers: StaleCallers,
     private val liveService: Live,
     private val scope: CoroutineScope,
+    private val writes: CardWrites,
 ) {
     private class Filled(val drawn: Int, val renderNs: Long)
 
     private val filling = MutableStateFlow(0)
 
     fun fill(by: String, since: Long? = null) {
-        val b = ws.now.board ?: return
+        val board = ws.now.board ?: return
         val t0 = monotonic.nowNs()
         filling.update { it + 1 }
         scope.launch {
-            val filled = drawStale(b, by) ?: return@launch
+            val filled = drawStale(board, by) ?: return@launch
             engine.awaitWrites()
             val ms = monotonic.elapsedMs(t0)
-            println("[prevue] 보드 ${b.cards.size}장 채움(새로 ${filled.drawn}장) ${ms}ms(렌더 ${filled.renderNs / 1_000_000}ms) gen=${b.gen}")
-            if (since != null && sameRound(b) != null)
-                ws.recordFill(BoardFill(since, ws.nowMs() - since, b.cards.size))
+            println("[prevue] 보드 ${board.cards.size}장 채움(새로 ${filled.drawn}장) ${ms}ms(렌더 ${filled.renderNs / 1_000_000}ms) gen=${board.gen}")
+            if (since != null && sameRound(board) != null)
+                ws.recordFill(BoardFill(since, ws.nowMs() - since, board.cards.size))
         }.invokeOnCompletion { filling.update { it - 1 } }
     }
 
     suspend fun awaitFills() { filling.first { it == 0 } }
 
-    private suspend fun drawStale(b: Board, by: String): Filled? {
+    private suspend fun drawStale(board: Board, by: String): Filled? {
         var drawn = 0
         var renderNs = 0L
         var i = 0
-        while (i < b.cards.size) {
-            val now = sameRound(b)?.takeUnless { ws.now.interactive } ?: return null
-            val idx = i++
-            if (now.cards[idx].fresh(b.gen)) continue
+        while (i < board.cards.size) {
+            val now = sameRound(board)?.takeUnless { ws.now.interactive } ?: return null
+            val index = i++
+            if (now.cards[index].fresh(board.gen)) continue
             val tc = monotonic.nowNs()
-            val r = try { drawCard(idx, false, by, await = false) } catch (e: CancellationException) { throw e }
-                    catch (e: Throwable) { System.err.println("[prevue] 보드 카드 $idx 그리기 실패: $e"); null }
+            val result = try { drawCard(index, false, by, await = false) } catch (e: CancellationException) { throw e }
+                    catch (e: Throwable) { System.err.println("[prevue] 보드 카드 $index 그리기 실패: $e"); null }
             renderNs += monotonic.nowNs() - tc
-            if (r is CardResult.Skipped && r.reason == SkipReason.RELOAD) { i = idx; yield(); continue }
-            if (r !is CardResult.Skipped) drawn++
+            if (result is CardResult.Skipped && result.reason == SkipReason.RELOAD) { i = index; yield(); continue }
+            if (result !is CardResult.Skipped) drawn++
         }
         return Filled(drawn, renderNs)
     }
 
-    private fun sameRound(b: Board): Board? = ws.now.board?.takeIf { it.epoch == b.epoch && it.gen == b.gen }
+    private fun sameRound(board: Board): Board? = ws.now.board?.takeIf { it.epoch == board.epoch && it.gen == board.gen }
 
     suspend fun drawCard(index: Int, force: Boolean, by: String, await: Boolean = true): CardResult {
         val pending: Deferred<CardResult> = ws.exclusive { ed ->
-            val b = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
-            require(index in b.cards.indices) { "카드 $index 없음 — ${b.cards.size}장" }
-            startCard(ed, b, index, force, by)
+            val board = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
+            require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
+            startCard(ed, board, index, force, by)
         }
         if (await || pending.isCompleted) return pending.await()
         return CardResult.Pending(index)
     }
 
     internal suspend fun startNextAside(ed: WorkspaceEditor, from: Int, by: String): Int? {
-        val b = ws.now.board ?: return null
-        val idx = (from until b.cards.size).firstOrNull { it != b.focus && !b.cards[it].fresh(b.gen) && b.cards[it].writing(b.gen) == null }
+        val board = ws.now.board ?: return null
+        val index = (from until board.cards.size).firstOrNull { it != board.focus && board.cards[it].undrawn(board.gen) }
             ?: return null
-        val t = monotonic.nowNs()
-        startCard(ed, b, idx, force = false, by)
-        println("[prevue] 조작 중 카드 $idx 옆 그림 ${monotonic.elapsedMs(t)}ms gen=${b.gen}")
-        return idx
+        val startedNs = monotonic.nowNs()
+        startCard(ed, board, index, force = false, by)
+        println("[prevue] 조작 중 카드 $index 옆 그림 ${monotonic.elapsedMs(startedNs)}ms gen=${board.gen}")
+        return index
     }
 
-    private suspend fun startCard(ed: WorkspaceEditor, b: Board, index: Int, force: Boolean, by: String): Deferred<CardResult> {
-        val c = b.cards[index]
-        val gen = b.gen
-        return when (val d = CardPolicy.decide(c.fresh(gen), c.writing(gen) != null, index == b.focus, force, ws.now.interactive, ws.reloadPending)) {
-            Decision.Fresh -> CompletableDeferred(when (val r = c.result!!) {
-                is CardResult.Drawn -> r.copy(index = index, cached = true)
-                is CardResult.WriteFailed -> r.copy(index = index, cached = true)
-                else -> r
+    private suspend fun startCard(ed: WorkspaceEditor, board: Board, index: Int, force: Boolean, by: String): Deferred<CardResult> {
+        val gen = board.gen
+        val running = board.cards[index].writing(gen)?.let(writes::running)
+        val card = if (running == null) boardWith(index).cards[index] else board.cards[index]
+        return when (val decision = CardPolicy.decide(card.fresh(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)) {
+            Decision.Fresh -> CompletableDeferred(when (val result = card.result!!) {
+                is CardResult.Drawn -> result.copy(index = index, cached = true)
+                is CardResult.WriteFailed -> result.copy(index = index, cached = true)
+                else -> result
             })
-            Decision.Writing -> c.writing(gen)!!
-            is Decision.Skip -> CompletableDeferred(CardResult.Skipped(index, d.reason))
-            Decision.Draw -> draw(ed, b, index, aside = false, by)
-            Decision.Aside -> draw(ed, b, index, aside = true, by)
+            Decision.Writing -> running!!
+            is Decision.Skip -> CompletableDeferred(CardResult.Skipped(index, decision.reason))
+            Decision.Draw -> draw(ed, board, index, aside = false, by)
+            Decision.Aside -> draw(ed, board, index, aside = true, by)
         }
     }
 
-    private suspend fun draw(ed: WorkspaceEditor, b: Board, index: Int, aside: Boolean, by: String): Deferred<CardResult> {
-        val c = b.cards[index]
-        val gen = b.gen
-        val t = monotonic.nowNs()
-        val out = if (aside) engine.showAside(c.spec, tree = true)
-                  else callers.repair(ed, engine.show(c.spec, ws.now.interactive), c.spec, emptyList())
-        if (aside && callers.ours(out)) {
-            ed.updateBoard(b.epoch) { it.forget(listOf(index)) }
+    private suspend fun draw(ed: WorkspaceEditor, board: Board, index: Int, aside: Boolean, by: String): Deferred<CardResult> {
+        val card = board.cards[index]
+        val startedNs = monotonic.nowNs()
+        val pending = if (aside) engine.showAside(card.spec, tree = true)
+                  else callers.repair(ed, engine.show(card.spec, ws.now.interactive), card.spec, emptyList())
+        if (aside && callers.ours(pending.out)) {
+            ed.updateBoard(board.epoch) { it.forget(listOf(index)) }
             return CompletableDeferred(CardResult.Skipped(index, SkipReason.INTERACTIVE))
         }
-        live.dumpOutdated(ed, out)
-        val done = CompletableDeferred<CardResult>()
-        ed.update { s ->
-            s.copy(current = if (aside) s.current else c.spec, board = s.board?.takeIf { it.epoch == b.epoch }?.begin(index, gen, done) ?: s.board)
+        live.dumpOutdated(ed, pending.out)
+        return writes.start(ed, board, index, current = card.spec.takeUnless { aside }) {
+            try { CardResult.Drawn(index, live.shot(pending, null, startedNs, by)) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { CardResult.WriteFailed(index, phrase("render.writeFailed", "why" to e)) }
         }
-        scope.launch {
-            val r = try { CardResult.Drawn(index, live.shot(out, null, t, by)) }
-                    catch (e: CancellationException) { done.cancel(e); throw e }
-                    catch (e: Exception) { CardResult.WriteFailed(index, phrase("render.writeFailed", "why" to e)) }
-            ws.recordCard(b.epoch, index, gen, r)
-            done.complete(r)
-        }
-        return done
     }
 
     suspend fun focus(
         index: Int, by: String, size: ScreenSize? = null, systemUi: SystemUi? = null, edgeToEdge: EdgeToEdge? = null,
     ): FocusResult.On = ws.exclusive { ed ->
-        val b = ws.now.board
+        val board = ws.now.board
         val adjusts = size != null || systemUi != null || edgeToEdge != null
-        val shown = if (adjusts && b != null && ws.now.interactive && b.focus == index) overridden(ed, by, size, systemUi, edgeToEdge)
+        val shown = if (adjusts && board != null && ws.now.interactive && board.focus == index) overridden(ed, by, size, systemUi, edgeToEdge)
                     else focusOn(ed, index, by, size, systemUi, edgeToEdge)
         FocusResult.On(index, shown, ws.now.shownSize())
     }
@@ -156,30 +150,30 @@ class Boards(
     suspend fun exitInteractiveCurrent(by: String): Unit = ws.exclusive { ed -> leave(ed, by) }
 
     internal suspend fun leave(ed: WorkspaceEditor, by: String) {
-        val b = ws.now.board ?: return
-        focusOff(ed, b.focus, by)
+        val board = ws.now.board ?: return
+        focusOff(ed, board.focus, by)
     }
 
     private suspend fun focusOn(
         ed: WorkspaceEditor, index: Int, by: String, size: ScreenSize?, systemUi: SystemUi?, edgeToEdge: EdgeToEdge?,
     ): ShowResult {
-        val b = boardWith(index)
-        val quiet = size == null && systemUi == null && edgeToEdge == null && b.cards[index].hasImage(b.gen)
+        val board = boardWith(index)
+        val quiet = size == null && systemUi == null && edgeToEdge == null && board.cards[index].hasImage(board.gen)
         ed.update { it.focusInteractive(index, size, systemUi, edgeToEdge) }
-        return live.show(ed, b.cards[index].spec, by, LiveShot.Draw(attach = true, quiet = quiet))
+        return live.show(ed, board.cards[index].spec, by, LiveShot.Draw(attach = true, quiet = quiet))
     }
 
     private suspend fun focusOff(ed: WorkspaceEditor, index: Int, by: String): FocusResult.Off {
-        val b = boardWith(index)
-        ed.update { s -> s.copy(board = s.board?.focusOn(index)).withoutInteractive() }
-        live.fresh(ed, b.cards[index].spec, by)?.let { live.recordFocus(ed, it) }
+        val board = boardWith(index)
+        ed.update { state -> state.copy(board = state.board?.focusOn(index)).withoutInteractive() }
+        live.fresh(ed, board.cards[index].spec, by)?.let { live.recordFocus(ed, it) }
         fill(by)
         return FocusResult.Off(index)
     }
 
     private fun boardWith(index: Int): Board {
-        val b = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
-        require(index in b.cards.indices) { "카드 $index 없음 — ${b.cards.size}장" }
-        return b
+        val board = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
+        require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
+        return board
     }
 }

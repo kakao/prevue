@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import prevue.application.domain.model.Board
 import prevue.application.domain.model.CardResult
+import prevue.application.domain.model.CardWrite
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.ModuleNode
@@ -33,31 +34,31 @@ class WorkspaceTest {
         ModuleGraph.single(":a", emptyList(), emptyList()), roots.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
 
     @Test fun `링크를 거친 날 경로로 감시 루트를 넘겨도 그 안의 파일을 품는다`() = runBlocking {
-        val tmp = Files.createTempDirectory("prevue-hosts").toFile()
+        val folder = Files.createTempDirectory("prevue-hosts").toFile()
         try {
-            val real = File(tmp, "real/src").apply { mkdirs() }
-            val link = Files.createSymbolicLink(File(tmp, "link").toPath(), real.parentFile.toPath()).toFile()
+            val real = File(folder, "real/src").apply { mkdirs() }
+            val link = Files.createSymbolicLink(File(folder, "link").toPath(), real.parentFile.toPath()).toFile()
             val ws = workspace(listOf(File(link, "src"), real))
-            val sources = ProjectFiles(tmp, ws.graph, realDispatchers, this, ws.watchRoots)
+            val sources = ProjectFiles(folder, ws.graph, realDispatchers, this, ws.watchRoots)
             assertTrue(sources.source(sources.identify(File(link, "src/A.kt").path)).hosted)
             assertTrue(sources.source(sources.identify(File(real, "A.kt").path)).hosted)
-            assertFalse(sources.source(sources.identify(File(tmp, "other/A.kt").path)).hosted)
+            assertFalse(sources.source(sources.identify(File(folder, "other/A.kt").path)).hosted)
             assertEquals(listOf(real.watchRoot()), ws.watchRoots)
-        } finally { File(tmp, "link").delete(); tmp.deleteRecursively() }
+        } finally { File(folder, "link").delete(); folder.deleteRecursively() }
     }
 
     @Test fun `감시 루트가 없어도 링크 경로 소스 루트로 만든 그래프의 파일을 품는다`() = runBlocking {
-        val tmp = Files.createTempDirectory("prevue-hosts").toFile()
+        val folder = Files.createTempDirectory("prevue-hosts").toFile()
         try {
-            val real = File(tmp, "real/src").apply { mkdirs() }
-            val link = Files.createSymbolicLink(File(tmp, "link").toPath(), real.parentFile.toPath()).toFile()
+            val real = File(folder, "real/src").apply { mkdirs() }
+            val link = Files.createSymbolicLink(File(folder, "link").toPath(), real.parentFile.toPath()).toFile()
             val ws = Workspace(ModuleInfo("/r", ":a", "debug", "a", null, null), FakeClock(),
                 ModuleGraph.single(":a", listOf(File(link, "src").sourceRoot()), emptyList()), emptyList(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-            val sources = ProjectFiles(tmp, ws.graph, realDispatchers, this, ws.watchRoots)
+            val sources = ProjectFiles(folder, ws.graph, realDispatchers, this, ws.watchRoots)
             assertTrue(sources.source(sources.identify(File(real, "A.kt").path)).hosted)
             assertTrue(sources.source(sources.identify(File(link, "src/A.kt").path)).hosted)
-            assertFalse(sources.source(sources.identify(File(tmp, "other/A.kt").path)).hosted)
-        } finally { File(tmp, "link").delete(); tmp.deleteRecursively() }
+            assertFalse(sources.source(sources.identify(File(folder, "other/A.kt").path)).hosted)
+        } finally { File(folder, "link").delete(); folder.deleteRecursively() }
     }
 
     @Test fun `프로젝트 안은 저장소 · 저장소 밖 모듈의 소스와 리소스 루트 · 더한 폴더다`() = runBlocking {
@@ -76,12 +77,12 @@ class WorkspaceTest {
     @Test fun `줄 밖의 카드 기록이 동시에 와도 하나도 잃지 않는다`() {
         val ws = workspace()
         val many = (0 until 64).map { PreviewSpec("com.x.P$it", "P$it", emptyMap(), null, it) }
-        val b = Board.open(File("A.kt").asSourceFile(), many, 0)
-        runBlocking { ws.exclusive { it.openBoard(b) } }
+        val opened = many.indices.fold(Board.open(File("A.kt").asSourceFile(), many, 0)) { board, i -> board.begin(i, CardWrite(i.toLong(), 0)) }
+        runBlocking { ws.exclusive { it.openBoard(opened) } }
         val pool = Executors.newFixedThreadPool(8)
         val go = CountDownLatch(1)
         try {
-            val jobs = many.indices.map { i -> pool.submit { go.await(); ws.recordCard(b.epoch, i, b.gen, CardResult.WriteFailed(i, Verbatim("x$i"))) } }
+            val jobs = many.indices.map { i -> pool.submit { go.await(); ws.recordCard(opened.epoch, i, opened.cards[i].writing!!, CardResult.WriteFailed(i, Verbatim("x$i"))) } }
             go.countDown()
             jobs.forEach { it.get(5, TimeUnit.SECONDS) }
         } finally { pool.shutdown() }

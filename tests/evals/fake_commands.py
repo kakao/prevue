@@ -58,9 +58,9 @@ class Fake:
         if self.scenario == "first-install" and self.set_up.exists():
             self.scenario = "unready"
 
-    def board(self, **more):
+    def board(self, code=0, **more):
         cards = [{"index": at, "name": name, "ok": True, "label": device, "image": PNG} for at, (name, device) in enumerate(CARDS)]
-        return respond(dict({"ok": True, "file": self.file, "complete": True, "viewer": self.viewer}, **more, cards=cards))
+        return respond(dict({"ok": True, "file": self.file, "complete": True, "viewer": self.viewer}, **more, cards=cards), code)
 
     def unprepared(self, missing, next_call, then_call=None, **fields):
         out = {"ok": False, "module": ":app", "variant": "debug", "variantChosenBy": "fresh", "toolchain": "toolchain" not in missing,
@@ -91,7 +91,8 @@ class Fake:
     def stale_resources(self):
         strings = str(self.repo / "app/src/main/res/values/strings.xml")
         remedy = "Reload resources with warmup"
-        return self.board(stale={"resources": {"files": [strings], "what": "리소스가 바뀌었어요. 렌더러에 든 리소스 APK는 부트스트랩 때의 것이에요",
+        judged = {"code": 1, "outcome": "BoardDone"} if self.command in ("wait", "show") else {}
+        return self.board(**judged, stale={"resources": {"files": [strings], "what": "리소스가 바뀌었어요. 렌더러에 든 리소스 APK는 부트스트랩 때의 것이에요",
                                                "message": "strings.xml: @string/welcome이(가) 빠졌어요", "remedy": remedy}})
 
     def previews(self):
@@ -149,7 +150,7 @@ class Fake:
             return self.loop_board(True)
         reply = json.loads(self.loop_board(False).text)
         message = ("Card 0 is interactive (a person may be using it in the viewer), so the other cards are redrawn once input is quiet for a second — "
-                   "cards other than 0 may still be images from before the save. Wait again a little later")
+                   "the time ran out, so cards other than 0 may still be images from before the save. Wait again to keep waiting")
         head = {"ok": True, "outcome": "BoardDone", "exitCode": 1, "complete": False, "interactive": 0, "message": message}
         return respond({**head, **{key: value for key, value in reply.items() if key not in head}}, 1)
 

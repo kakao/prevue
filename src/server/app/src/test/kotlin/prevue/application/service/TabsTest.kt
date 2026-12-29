@@ -7,6 +7,8 @@ import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.future.future
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test
 import prevue.server.fake.observedSource
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.TabMove
 import prevue.application.domain.model.WorkspaceEvent
@@ -34,8 +37,8 @@ class TabsTest {
 
     @AfterEach fun tearDown() = fx.close()
 
-    private fun show(f: java.io.File, index: Int? = null, params: Map<String, String> = emptyMap()) =
-        runBlocking { uc.tabs.openPreview(f.path, index, params, "test") }.also { ws.awaitBoardFilled() }
+    private fun show(file: java.io.File, index: Int? = null, params: Map<String, String> = emptyMap()) =
+        runBlocking { uc.tabs.openPreview(file.path, index, params, "test") }.also { ws.awaitBoardFilled() }
 
     @Test fun `다른 파일을 show 하면 새 탭이 열리고 앞 탭은 남는다`() {
         val screen = fx.file
@@ -142,51 +145,51 @@ class TabsTest {
         val card = fx.previewFile("NewsCard")
         show(card); show(screen)
         runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
-        val r = runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) }
-        assertTrue(r is WaitResult.BoardDone, "$r")
-        assertEquals(screen.canonicalPath, (r as WaitResult.BoardDone).file.id.location)
+        val answer = runBlocking { uc.status.awaitRender(listOf(card.path), 2_000) }
+        assertTrue(answer is WaitResult.BoardDone, "$answer")
+        assertEquals(screen.canonicalPath, (answer as WaitResult.BoardDone).file.id.location)
     }
 
     @Test fun `상한을 넘으면 가장 오래 안 본 탭을 닫는다`() {
         val files = (0 until TabPolicy.LIMIT).map { fx.previewFile("F$it", 1) }
         files.forEach { show(it) }
         show(files[0])
-        val r = show(fx.previewFile("F10", 1))
-        assertEquals(files[1].canonicalPath, r.closedTab)
+        val shown = show(fx.previewFile("F10", 1))
+        assertEquals(files[1].canonicalPath, shown.closedTab)
         assertEquals(TabPolicy.LIMIT, ws.now.tabs.size)
         assertFalse(ws.now.tabs.any { it.key == files[1].canonicalPath })
     }
 
     @Test fun `지금 탭을 닫으면 바로 아래 탭으로 가고 맨 아래면 위 탭이며 마지막 탭을 닫으면 빈 화면이다`() {
-        val a = fx.file
-        val b = fx.previewFile("B")
-        val c = fx.previewFile("C")
-        show(a); show(b); show(c); show(a)
+        val first = fx.file
+        val second = fx.previewFile("B")
+        val third = fx.previewFile("C")
+        show(first); show(second); show(third); show(first)
 
-        val r = runBlocking { uc.tabs.closeTab(a.path, "test") }
-        assertEquals(b.canonicalPath, r.active)
-        assertEquals(b.canonicalPath, ws.now.board!!.file.id.location)
-        show(c)
-        runBlocking { uc.tabs.closeTab(c.path, "test") }
-        assertEquals(b.canonicalPath, ws.now.activeTab)
-        assertEquals(b.canonicalPath, ws.now.board!!.file.id.location)
-        show(c)
-        runBlocking { uc.tabs.closeTab(b.path, "test") }
-        assertEquals(c.canonicalPath, ws.now.board!!.file.id.location)
-        runBlocking { uc.tabs.closeTab(c.path, "test") }
+        val closed = runBlocking { uc.tabs.closeTab(first.path, "test") }
+        assertEquals(second.canonicalPath, closed.active)
+        assertEquals(second.canonicalPath, ws.now.board!!.file.id.location)
+        show(third)
+        runBlocking { uc.tabs.closeTab(third.path, "test") }
+        assertEquals(second.canonicalPath, ws.now.activeTab)
+        assertEquals(second.canonicalPath, ws.now.board!!.file.id.location)
+        show(third)
+        runBlocking { uc.tabs.closeTab(second.path, "test") }
+        assertEquals(third.canonicalPath, ws.now.board!!.file.id.location)
+        runBlocking { uc.tabs.closeTab(third.path, "test") }
         assertNull(ws.now.board); assertNull(ws.now.current); assertNull(ws.now.activeTab)
     }
 
     @Test fun `선택은 탭을 옮겨도 남고 그 탭을 닫을 때만 지운다`() {
-        val a = fx.file
-        val b = fx.previewFile("B")
-        show(a)
-        runBlocking { uc.live.select(a.path, 3, Pointed("Text", listOf("Text"), null, "Card0"), "viewer") }
-        show(b)
-        assertEquals(a.path, ws.now.selection?.file)
-        runBlocking { uc.tabs.closeTab(b.path, "test") }
-        assertEquals(a.path, ws.now.selection?.file)
-        runBlocking { uc.tabs.closeTab(a.path, "test") }
+        val first = fx.file
+        val second = fx.previewFile("B")
+        show(first)
+        runBlocking { uc.live.select(first.path, 3, Pointed("Text", listOf("Text"), null, "Card0"), "viewer") }
+        show(second)
+        assertEquals(first.path, ws.now.selection?.file)
+        runBlocking { uc.tabs.closeTab(second.path, "test") }
+        assertEquals(first.path, ws.now.selection?.file)
+        runBlocking { uc.tabs.closeTab(first.path, "test") }
         assertNull(ws.now.selection)
     }
 
@@ -226,9 +229,9 @@ class TabsTest {
         assertFalse(ws.now.interactive)
     }
 
-    @Test fun `숨은 사이에 끝난 쓰기는 되살릴 때 적는다`() {
-        val a = fx.file
-        show(a)
+    @Test fun `숨은 사이에 끝난 쓰기는 그 탭의 보드에 바로 적고 되살릴 때 다시 그리지 않는다`() {
+        val screen = fx.file
+        show(screen)
         val gate = CountDownLatch(1)
         fx.renderer.writeHold = ws.now.board!!.cards[1].spec.previewId to gate
         val pending = CompletableFuture.supplyAsync { runBlocking { uc.boards.drawCard(1, force = true, by = "held") } }
@@ -236,22 +239,104 @@ class TabsTest {
         show(fx.previewFile("B"))
         gate.countDown()
         assertEquals("held", (pending.get(5, TimeUnit.SECONDS) as CardResult.Drawn).shot.by)
+        val hidden = ws.now.tabs.single { it.key == screen.canonicalPath }.board!!.cards[1]
+        assertEquals("held", (hidden.result as CardResult.Drawn).shot.by)
+        fx.renderer.shown.clear()
 
-        show(a)
+        show(screen)
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
         assertEquals("held", (ws.now.board!!.cards[1].result as CardResult.Drawn).shot.by)
-        assertNull(ws.now.board!!.cards[1].pending)
+        assertNull(ws.now.board!!.cards[1].writing)
+    }
+
+    private fun <T> queued(block: suspend () -> T): CompletableFuture<T> = fx.scope.future(start = CoroutineStart.UNDISPATCHED) { block() }
+
+    private fun openedWritingCard1(gate: CountDownLatch) {
+        fx.renderer.onShow = { if (it.functionName == "Card1") fx.renderer.writeHold = it.previewId to gate }
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        fx.renderer.onShow = null
+        runBlocking { uc.boards.awaitFills() }
+    }
+
+    @Test fun `되살리는 도중에 끝난 쓰기도 잃지 않고 보드가 다 찬다`() {
+        val gate = CountDownLatch(1)
+        openedWritingCard1(gate)
+        show(fx.previewFile("B"))
+        val hidden = { ws.now.tabs.single { it.key == fx.file.canonicalPath }.board!!.cards[1] }
+        assertNull(hidden().result)
+        fx.renderer.onLost = {
+            fx.renderer.onLost = null
+            gate.countDown()
+            awaitUntil("되살리는 도중의 완료") { hidden().result != null }
+        }
+        fx.renderer.shown.clear()
+
+        show(fx.file)
+        assertNull(fx.renderer.onLost)
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
+    }
+
+    @Test fun `쓰는 중에 숨었다 돌아온 카드는 다시 그리지 않고 그 쓰기에 합류한다`() {
+        val gate = CountDownLatch(1)
+        openedWritingCard1(gate)
+        show(fx.previewFile("B"))
+        fx.renderer.shown.clear()
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        val joined = queued { uc.boards.drawCard(1, force = false, by = "back") }
+        runBlocking { ws.exclusive { } }
+        assertFalse(joined.isDone)
+
+        gate.countDown()
+        assertEquals(1, (joined.get(5, TimeUnit.SECONDS) as CardResult.Drawn).index)
+        ws.awaitBoardFilled()
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
+    }
+
+    @Test fun `다시 쓰는 중에 앞 그림이 지워진 카드도 되살릴 때 그 쓰기를 기다리고 다시 그리지 않는다`() {
+        show(fx.file)
+        val gate = CountDownLatch(1)
+        val card = ws.now.board!!.cards[1]
+        fx.renderer.writeHold = card.spec.previewId to gate
+        val held = queued { uc.boards.drawCard(1, force = true, by = "held") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        show(fx.previewFile("B"))
+        java.io.File((card.result as CardResult.Drawn).shot.out.image!!.absolutePath).delete()
+        fx.renderer.shown.clear()
+
+        runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test"); uc.boards.awaitFills() }
+        assertNull(ws.now.board!!.cards[1].result)
+        gate.countDown()
+        held.get(5, TimeUnit.SECONDS)
+        assertEquals("held", (ws.now.board!!.cards[1].result as CardResult.Drawn).shot.by)
+        assertEquals(listOf(ws.now.board!!.focusCard.spec), fx.renderer.shown.toList())
+    }
+
+    @Test fun `닫은 탭의 늦은 완료는 버린다`() {
+        val gate = CountDownLatch(1)
+        openedWritingCard1(gate)
+        val held = queued { uc.boards.drawCard(1, force = false, by = "held") }
+        runBlocking { ws.exclusive { } }
+        assertFalse(held.isDone)
+        show(fx.previewFile("B"))
+        runBlocking { uc.tabs.closeTab(fx.file.path, "test") }
+        val before = ws.now
+
+        gate.countDown()
+        assertTrue(held.get(5, TimeUnit.SECONDS) is CardResult.Drawn)
+        assertEquals(before, ws.now)
     }
 
     @Test fun `숨은 사이에 지워진 그림만 다시 그린다`() {
-        val a = fx.file
-        show(a)
+        val screen = fx.file
+        show(screen)
         val gone = ws.now.board!!.cards[2]
         show(fx.previewFile("B"))
         assertFalse(gone.spec.previewId in ws.now.keepIds())
         java.io.File((gone.result as CardResult.Drawn).shot.out.image!!.absolutePath).delete()
         fx.renderer.shown.clear()
 
-        show(a)
+        show(screen)
         assertEquals(listOf(ws.now.board!!.focusCard.spec, gone.spec), fx.renderer.shown.toList())
     }
 
@@ -428,8 +513,8 @@ class TabsTest {
         ws.noteCreated(listOf(card.observedSource().id), emptyList())
         fx.compiler.ok = false
         show(link)
-        val r = runBlocking { uc.status.awaitRender(listOf(link.path), 2_000) }
-        assertTrue(r is WaitResult.CompileFailed, "$r")
+        val answer = runBlocking { uc.status.awaitRender(listOf(link.path), 2_000) }
+        assertTrue(answer is WaitResult.CompileFailed, "$answer")
         assertEquals(setOf(card.observedSource().id), ws.now.newFiles, "남의 탓일 수 있는 실패면 다음 컴파일이 다시 싣는다")
 
         fx.compiler.ok = true
@@ -482,8 +567,8 @@ class TabsTest {
         show(screen); show(card)
         runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }; ws.awaitBoardFilled()
         screen.delete()
-        val e = runCatching { runBlocking { uc.tabs.openPreview(screen.path, null, emptyMap(), "viewer") } }.exceptionOrNull()
-        assertTrue(e is VacantTab, "빈 탭은 VacantTab 으로 답한다: $e")
+        val failure = runCatching { runBlocking { uc.tabs.openPreview(screen.path, null, emptyMap(), "viewer") } }.exceptionOrNull()
+        assertTrue(failure is VacantTab, "빈 탭은 VacantTab 으로 답한다: $failure")
         assertEquals(screen.canonicalPath, ws.now.activeTab)
         assertNull(ws.now.board); assertNull(ws.now.current)
         assertEquals(Vacancy.DELETED, ws.now.tabViews().first { it.active }.vacant)
@@ -570,8 +655,8 @@ class TabsTest {
 
         card.writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\nactual fun platform(): String = \"android\"\n@Preview\nfun NewsCard0() {}\n")
         fx.compiler.compiled.clear()
-        val r = runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
-        assertTrue(r is ReloadResult.Rendered, "$r")
+        val result = runBlocking { uc.hotReload.applySave(listOf(card.path), "test") }
+        assertTrue(result is ReloadResult.Rendered, "$result")
         assertTrue(fx.compiler.compiled.isEmpty(), "핫 컴파일로 보냈다: ${fx.compiler.compiled}")
         assertEquals(listOf(card.absolutePath), ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.files)
         assertFalse(StaleReasons.COMPILE in ws.now.stale)

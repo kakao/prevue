@@ -25,7 +25,7 @@ import prevue.application.domain.model.SystemBars
 import prevue.application.domain.model.systemBars
 import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.Frame
-import prevue.application.domain.model.RenderOutput
+import prevue.application.port.PendingRender
 
 internal class LayoutlibSession(
     private val monotonic: MonotonicClock,
@@ -60,10 +60,10 @@ internal class LayoutlibSession(
         anchored = true
     }
 
-    fun withPlacedWarning(out: RenderOutput): RenderOutput {
-        val why = placedWarning ?: return out
+    fun withPlacedWarning(pending: PendingRender): PendingRender {
+        val why = placedWarning ?: return pending
         placedWarning = null
-        return if (out.ok) out.copy(warnings = out.warnings + why) else out
+        return if (pending.out.ok) pending.changed { it.copy(warnings = it.warnings + why) } else pending
     }
 
     fun renderPlaced(): RenderResult {
@@ -235,13 +235,17 @@ internal class LayoutlibSession(
         task.runAsyncRenderActionWithSession(block, seconds, TimeUnit.SECONDS).get(seconds, TimeUnit.SECONDS)
     }
 
+    fun renderSession(): Any? = surfaces.renderSession.value.get(task)
+
     fun viewRoot(): ViewGroup? = onRenderSession(::readViewRoot)
 
     fun readTree(result: RenderResult): TreeRead {
         val t = monotonic.nowNs()
         var read: TreeRead = TreeRead.NotCompose
         try {
-            onSession(TREE_REFRESH_SEC) { read = runCatchingCancellable { ViewInfoJson.read(result.rootViews) }.getOrElse(::failedRead) }
+            onSession(TREE_REFRESH_SEC) {
+                read = runCatchingCancellable { ComposeWindows.place(ViewInfoJson.read(result.rootViews), readViewRoot()) }.getOrElse(::failedRead)
+            }
         } catch (e: Throwable) {
             read = failedRead(e)
         }

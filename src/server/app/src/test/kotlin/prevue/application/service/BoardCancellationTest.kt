@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -12,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.application.domain.model.CardResult
@@ -58,14 +60,72 @@ class BoardCancellationTest {
 
         runBlocking { job.cancelAndJoin() }
 
-        val r = runBlocking { waiting.await() }
-        assertTrue(r.exceptionOrNull() is CancellationException, "기다리던 쪽이 취소 대신 $r 를 받았다")
+        val result = runBlocking { waiting.await() }
+        assertTrue(result.exceptionOrNull() is CancellationException, "기다리던 쪽이 취소 대신 $result 를 받았다")
         assertFalse(uc.workspace.now.board!!.cards[2].result is CardResult.WriteFailed, "취소를 쓰기 실패로 적었다")
+        assertEquals(null, uc.workspace.now.board!!.cards[2].writing, "취소된 카드가 쓰는 중으로 남았다")
+    }
+
+    @Test fun `숨은 탭의 쓰기가 취소되면 기다리던 쪽은 취소를 받고 그 탭의 진행 표시도 지운다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        val before = uc.workspace.now.board!!.cards[2].result
+        fx.renderer.writeParks = uc.workspace.now.board!!.cards[2].spec.previewId
+        val waiting = fx.scope.async { runCatching { uc.boards.drawCard(2, force = true, by = "test") } }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS), "카드 2의 쓰기가 시작하지 않았다")
+        runBlocking { uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test") }
+
+        runBlocking { job.cancelAndJoin() }
+
+        assertTrue(runBlocking { waiting.await() }.exceptionOrNull() is CancellationException)
+        val hidden = uc.workspace.now.tabs.single { it.key == fx.file.canonicalPath }.board!!.cards[2]
+        assertEquals(null, hidden.writing)
+        assertTrue(hidden.result === before)
+    }
+
+    @Test fun `서버가 이미 닫힌 뒤에 청한 그리기도 멈추지 않고 취소를 받는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        runBlocking { job.cancelAndJoin() }
+        val late = fx.scope.async { runCatching { uc.boards.drawCard(2, force = true, by = "test") } }
+        awaitUntil("취소 전달") { late.isCompleted }
+        assertTrue(runBlocking { late.await() }.exceptionOrNull() is CancellationException)
+        assertEquals(null, uc.workspace.now.board!!.cards[2].writing)
+    }
+
+    @Test fun `그리기는 저장을 기다리지 않고 저장이 끝나야 새 결과를 카드에 싣는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        val before = uc.workspace.now.board!!.cards[2].result
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = uc.workspace.now.board!!.cards[2].spec.previewId to gate
+
+        val started = runBlocking { uc.boards.drawCard(2, force = true, by = "again", await = false) }
+        assertTrue(started is CardResult.Pending, "저장을 기다리고 돌아왔다: $started")
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS), "카드 2의 쓰기가 시작하지 않았다")
+        assertSame(before, uc.workspace.now.board!!.cards[2].result)
+
+        gate.countDown()
+        awaitUntil("새 결과가 카드에 실리기") { uc.workspace.now.board!!.cards[2].result !== before }
+        val drawn = runBlocking { uc.boards.drawCard(2, force = false, by = "test") } as CardResult.Drawn
+        assertEquals("again", drawn.shot.by)
+        assertTrue(drawn.shot.out.image != null)
+    }
+
+    @Test fun `저장에 실패한 카드는 쓰기 실패로 남는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        fx.renderer.writeThrows = uc.workspace.now.board!!.cards[2].spec.previewId to IOException("디스크 가득")
+
+        val failed = runBlocking { uc.boards.drawCard(2, force = true, by = "test") }
+
+        assertTrue(failed is CardResult.WriteFailed, "쓰기 실패 대신 $failed 를 받았다")
+        assertTrue(uc.workspace.now.board!!.cards[2].result is CardResult.WriteFailed)
     }
 
     @Test fun `한 카드에서 예외나 Error가 나도 채우기는 남은 카드를 그리고 끝까지 간다`() {
-        fx.renderer.showThrowsIf = { p ->
-            when (p.functionName) {
+        fx.renderer.showThrowsIf = { spec ->
+            when (spec.functionName) {
                 "Card1" -> IllegalStateException("렌더러가 죽었다")
                 "Card2" -> NoClassDefFoundError("demo/Gone")
                 else -> null
@@ -75,8 +135,8 @@ class BoardCancellationTest {
 
         awaitUntil("채움 기록") { uc.workspace.now.boardFill != null }
         awaitUntil("예외 뒤 남은 카드") { uc.workspace.now.board!!.let { it.cards[3].fresh(it.gen) } }
-        val b = uc.workspace.now.board!!
-        assertFalse(b.cards[1].fresh(b.gen), "예외 난 카드가 그린 것으로 적혔다")
-        assertFalse(b.cards[2].fresh(b.gen), "Error 난 카드가 그린 것으로 적혔다")
+        val board = uc.workspace.now.board!!
+        assertFalse(board.cards[1].fresh(board.gen), "예외 난 카드가 그린 것으로 적혔다")
+        assertFalse(board.cards[2].fresh(board.gen), "Error 난 카드가 그린 것으로 적혔다")
     }
 }

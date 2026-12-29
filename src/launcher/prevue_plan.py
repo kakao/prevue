@@ -1159,6 +1159,20 @@ def autostart(h, runs="", file=""):
     return call("start", classpath=h["classpath"], resourcesFrom=h["resourcesClasspath"] if h.get("resourcesFrom") else None)["arguments"]
 
 
+def by_name(answer, file, name, repo, **card):
+    def renamed(slot):
+        arguments = slot["arguments"]
+        if slot["tool"] == "warmup":
+            return dict(slot, arguments=dict(arguments, target=name))
+        return call("show", target=name, project=repo, **card) if file in (arguments.get("target"), arguments.get("file")) else slot
+
+    def followed(holder):
+        return {key: renamed(value) if key in ("nextCall", "thenCall") and value else value for key, value in holder.items()}
+
+    answer = followed(answer)
+    return dict(answer, lastRun=followed(answer["lastRun"])) if answer.get("lastRun") else answer
+
+
 def viewer_at(port, lang=""):
     return "http://127.0.0.1:%s/" % port + ("?lang=" + lang if lang else "")
 

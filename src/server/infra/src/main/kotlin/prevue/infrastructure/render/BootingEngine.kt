@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
+import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
 import prevue.application.lang.PrevueDispatchers
 import prevue.application.domain.model.RenderOutput
@@ -47,10 +48,10 @@ internal class BootingEngine(
         booted.invokeOnCompletion { bootedNow?.closeUnstarted() }
     }
 
-    override suspend fun show(p: PreviewSpec, ownLoader: Boolean): RenderOutput = await().show(p, ownLoader)
-    override suspend fun showAside(p: PreviewSpec, tree: Boolean): RenderOutput = await().showAside(p, tree)
+    override suspend fun show(p: PreviewSpec, ownLoader: Boolean): PendingRender = await().show(p, ownLoader)
+    override suspend fun showAside(p: PreviewSpec, tree: Boolean): PendingRender = await().showAside(p, tree)
     override suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean): LiveSession = await().open(p, interactive, ownLoader)
-    override fun copyImage(out: RenderOutput, previewId: String): RenderOutput = ready.copyImage(out, previewId)
+    override fun copyImage(out: RenderOutput, previewId: String): PendingRender = ready.copyImage(out, previewId)
     override suspend fun codeChanged() = ready.codeChanged()
     override suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean = ready.patchLiterals(owner, values)
     override fun dropLiterals(owners: Collection<String>) = ready.dropLiterals(owners)
@@ -58,7 +59,6 @@ internal class BootingEngine(
     override fun forgetShapes() = ready.forgetShapes()
     override fun instances(p: PreviewSpec): List<String?> = ready.instances(p)
     override fun protect(keep: () -> Set<String>) { scope.launch { await().protect(keep) } }
-    override suspend fun written(out: RenderOutput): RenderOutput = await().written(out)
     override suspend fun awaitWrites() = await().awaitWrites()
     override fun discard(out: RenderOutput) = RenderOutputs.discard(out)
     override fun lost(out: RenderOutput): Boolean = RenderOutputs.lost(out)

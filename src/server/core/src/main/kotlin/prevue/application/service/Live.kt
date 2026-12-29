@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.domain.model.LiveLook
+import prevue.application.port.LiveLook
 import prevue.application.lang.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -11,7 +11,9 @@ import prevue.application.domain.model.Card
 import prevue.application.domain.model.CardOverride
 import prevue.application.domain.model.CardResult
 import prevue.application.domain.model.ComposableOrigin
+import prevue.application.domain.model.Cover
 import prevue.application.domain.model.LiveFrame
+import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.Miss
 import prevue.application.domain.model.Pointed
 import prevue.application.domain.model.PreviewSpec
@@ -22,7 +24,6 @@ import prevue.application.domain.model.SystemUi
 import prevue.application.domain.model.ScrollResult
 import prevue.application.domain.model.Selection
 import prevue.application.domain.model.SelectionOrigin
-import prevue.application.domain.model.SettledShot
 import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.TouchResult
 import prevue.application.domain.model.TypeResult
@@ -57,7 +58,7 @@ class Live @Inject internal constructor(
         live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
         if (!thumb) return@exclusive press(ed, Press(type, x, y, by, settle, startNs), aim = null)
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by))
         val width = look.out.width
         press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, startNs), aim = null)
     }
@@ -67,11 +68,26 @@ class Live @Inject internal constructor(
         val startNs = monotonic.nowNs()
         live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.out, null, startNs, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by))
         when (val target = Aiming.aim(at, spec, look.tree)) {
             is Aiming.Target.Missed -> TouchResult.Missed(target.miss)
-            is Aiming.Target.Hit -> press(ed, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim)
+            is Aiming.Target.Hit -> pressUncovered(ed, at, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim, look.tree)
         }
+    }
+
+    private suspend fun pressUncovered(ed: WorkspaceEditor, at: String, press: Press, aim: Aim, tree: LiveTree): TouchResult {
+        val cover = if (Aiming.startsPress(press.type)) engine.cover(aim.node, press.x, press.y) else Cover.Clear
+        return when (cover) {
+            Cover.Clear -> press(ed, press, aim)
+            is Cover.By -> TouchResult.Missed(Miss.Covered(at, Aiming.coverer(cover.path, tree) { sources.candidates(it).isNotEmpty() }))
+            is Cover.Unknown -> press(ed, press, aim).warned("다른 요소에 덮였는지 확인하지 못하고 눌렀다 — 그림에서 확인한다: ${cover.why}")
+        }
+    }
+
+    private fun TouchResult.warned(why: String): TouchResult {
+        if (this !is TouchResult.Settled) return this
+        val out = result.shot.out
+        return copy(result = result.copy(shot = result.shot.copy(out = out.copy(warnings = out.warnings + why))))
     }
 
     private class Press(val type: String, val x: Int, val y: Int, val by: String, val settle: Boolean, val startNs: Long)
@@ -101,23 +117,22 @@ class Live @Inject internal constructor(
         val startNs = monotonic.nowNs()
         live.session(ed, startNs, by)?.let { return@exclusive ScrollResult.Settled(it, null, moved = false) }
         val before = engine.look(semantics = true)
-        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.out, null, startNs, by), null, moved = false)
+        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.pending, null, startNs, by), null, moved = false)
         val found = when (val picked = Scrolling.pick(at, spec, horizontal, before.tree)) {
             is Scrolling.Picked.Missed -> return@exclusive ScrollResult.Missed(picked.miss)
             is Scrolling.Picked.Found -> picked
         }
         val box = found.container.box
-        val amount = Scrolling.screens(screens, until != null)
+        val amount = Scrolling.screens(screens, target != null)
         val side = ScrollReport.Pane(box, !horizontal, amount > 0, found.frame)
         val seek = target?.let { Scrolling.Seek(it, before.tree, side) }
         val passage = ScrollPassed(before.tree, side)
-        if (seek != null && seek.whole(before.tree)) {
+        if (seek?.whole == true) {
             val shot = engine.settledLatest(semantics = true)
             return@exclusive reported(live.settled(ed, shot, startNs, by), passage, shot.look, found, side.copy(moved = false), seek)
         }
-        val seeker = Scrolling.Seeker(passage, seek, near = seek?.near(before.tree) == true)
         val roll = Scrolling.roll(box, amount, horizontal)
-        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, seeker)
+        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
         if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
         val shot = engine.settled(seq, semantics = true)
         val after = shot.look
@@ -142,8 +157,8 @@ class Live @Inject internal constructor(
         val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
         val startNs = monotonic.nowNs()
         live.rendering(ed, current, by)
-        val out = engine.renderAt(current, ms)
-        live.finish(ed, out, null, startNs, by) { if (out.ok) it.copy(atMs = ms) else it }
+        val pending = engine.renderAt(current, ms)
+        live.finish(ed, pending, null, startNs, by) { if (pending.out.ok) it.copy(atMs = ms) else it }
     }
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->

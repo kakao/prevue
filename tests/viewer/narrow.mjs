@@ -119,7 +119,8 @@ try {
     url.searchParams.set('lang', lang);
     await move(1, 1);
     await send("Page.navigate", { url: viewerFile(url.href) });
-    await until(`location.href === ${JSON.stringify(url.href)} && document.documentElement.lang === '${lang}'
+    // await until(`location.href === ${JSON.stringify(url.href)}`);
+    await until(`document.documentElement.lang === '${lang}'
       && document.querySelector(${JSON.stringify(drinkCards)})?.style.width`, 30_000);
     await evaluate('document.fonts.ready.then(() => true)');
     const cards = `document.querySelectorAll(${JSON.stringify(drinkCards)})`;

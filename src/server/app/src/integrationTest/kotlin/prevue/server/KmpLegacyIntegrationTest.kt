@@ -28,7 +28,7 @@ class KmpLegacyIntegrationTest {
             val (spec, _) = ClasspathSpec.forRender(home, app, File(out, "overlay"))
             RenderEngine(SystemClocks.monotonic, spec, PearlFixture.layoutlib()!!, out, realDispatchers).closing { engine ->
                 val preview = PreviewSpec(KmpLegacyFixture.PREVIEW, "tier-badge", mapOf("showBackground" to "true"), KmpLegacyFixture.badge.observedSource().id, 0)
-                val shot = engine.showAside(preview, tree = false)
+                val shot = engine.showAside(preview, tree = false).out
                 assertTrue(shot.ok, shot.message?.text)
             }
         } finally {

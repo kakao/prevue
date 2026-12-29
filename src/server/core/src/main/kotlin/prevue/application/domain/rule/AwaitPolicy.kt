@@ -24,5 +24,5 @@ object AwaitPolicy {
         }
     }
 
-    fun boardAnswered(allFresh: Boolean, interactive: Boolean): Boolean = allFresh || interactive
+    fun boardAnswered(allFresh: Boolean, asidesEnded: Boolean): Boolean = allFresh || asidesEnded
 }

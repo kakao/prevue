@@ -4,15 +4,20 @@ import prevue.server.fake.observedSource
 import prevue.application.domain.model.ModuleGraph
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.cancel
@@ -152,11 +157,41 @@ class ProjectFilesTest {
         assertEquals(emptyList<String>(), files.candidates("Gen.kt"))
     }
 
-    @Test fun `짓기가 취소되면 기다리던 쪽이 멈추지 않고 실패를 받는다`() {
+    @Test fun `짓기가 취소되면 기다리던 쪽도 곧바로 취소를 받는다`() {
         val (root, src) = repo()
-        val files = ProjectFiles(root, graph(src), realDispatchers, CoroutineScope(Job()).apply { cancel() }, emptyList())
-        assertThrows(IllegalStateException::class.java) { runBlocking { withTimeout(5_000) { files.sourceFiles() } } }
+        val gate = CountDownLatch(1)
+        val io = Executors.newSingleThreadExecutor()
+        val building = CoroutineScope(Job())
+        try {
+            io.execute { gate.await() }
+            val files = ProjectFiles(root, graph(src), PrevueDispatchers(io.asCoroutineDispatcher(), Dispatchers.Default), building, emptyList())
+            val waiting = scope.async(start = CoroutineStart.UNDISPATCHED) { files.sourceFiles() }
+            assertFalse(waiting.isCompleted)
+            building.cancel()
+            gate.countDown()
+            assertCancelled { waiting.await() }
+            assertCancelled { files.sourceFiles() }
+            assertNull(files.index())
+            assertFalse(files.update(listOf(File(src, "Main.kt").observedSource()), emptyList()))
+        } finally {
+            gate.countDown()
+            io.shutdownNow()
+        }
+    }
+
+    @Test fun `짓기가 실패하면 기다리던 쪽이 색인을 짓지 못했다는 실패를 받는다`() {
+        val (root, src) = repo()
+        val unreadable = object : File(root.path) {
+            override fun listFiles(): Array<File> = throw IOException("폴더를 읽지 못했다")
+        }
+        val files = files(unreadable, src)
+        val failed = assertThrows(IllegalStateException::class.java) { runBlocking { withTimeout(5_000) { files.sourceFiles() } } }
+        assertEquals("소스 색인을 짓지 못했다", failed.message)
         assertNull(files.index())
-        assertFalse(files.update(listOf(File(src, "Main.kt").observedSource()), emptyList()))
+    }
+
+    private fun assertCancelled(wait: suspend () -> Unit) {
+        val failed = assertThrows(CancellationException::class.java) { runBlocking { withTimeout(5_000) { wait() } } }
+        assertFalse(failed is TimeoutCancellationException) { "기다리던 쪽이 풀리지 않았다: $failed" }
     }
 }

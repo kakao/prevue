@@ -63,7 +63,7 @@ class WindowsBackground(unittest.TestCase):
             with patch.object(B.subprocess, "Popen", side_effect=launch_supervisor), \
                     patch.object(B.os, "write", side_effect=stop_before_release):
                 B.start(record, log, runs, "warmup", owner, "Preview.kt",
-                        [sys.executable, "-c", f"from pathlib import Path; Path({ran!r}).touch()"], tmp)
+                        [sys.executable, "-c", f"from pathlib import Path; Path({ran!r}).touch()"], tmp, B.show_call("Preview.kt"))
             self.assertEqual(stopping.result(timeout=10), ([{"command": "warmup", "file": "Preview.kt"}], []))
             for supervisor in supervisors:
                 supervisor.wait(timeout=5)
@@ -75,10 +75,12 @@ class WorkerOutcomes(unittest.TestCase):
     def test_reservation_winner_finishes_before_the_loser_can_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             record, log, runs = (str(Path(tmp, name)) for name in ("preparing.json", "log", "runs"))
+            following = B.show_call("Preview.kt", "example.Preview", tmp)
             with patch.object(B.host.processes, "start_background", side_effect=[False, True]):
-                reply, code = B.start(record, log, runs, "warmup", tmp, "Preview.kt", ["gradle"], tmp)
-            expected = ("Preparing", 1) if os.name == "nt" else ("Started", 0)
+                reply, code = B.start(record, log, runs, "warmup", tmp, "Preview.kt", ["gradle"], tmp, following)
+            expected = ("Preparing", 1) if B.host.WINDOWS else ("Started", 0)
             self.assertEqual((reply["outcome"], code), expected)
+            self.assertEqual(reply["nextCall"], {"tool": "show", "arguments": {"target": "example.Preview", "project": tmp}})
 
     def test_background_child_outputs_choice_outcome(self):
         from launcher import worker
@@ -102,7 +104,7 @@ class WorkerOutcomes(unittest.TestCase):
         ran.assert_called_once_with("start", {"classpath": "/d.json"}, "18999", "")
 
 
-class Background(unittest.TestCase):
+class Prepared(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = os.path.realpath(os.path.join(self.tmp.name, "home"))
@@ -160,6 +162,8 @@ class Background(unittest.TestCase):
         with open(self.runs) as f:
             return json.loads(f.read().strip().splitlines()[-1])
 
+
+class Background(Prepared):
     def test_백그라운드_warmup_은_바로_Started_로_돌아오고_다음은_show_다(self):
         out, took = self.begin()
         self.assertLess(took, 5)

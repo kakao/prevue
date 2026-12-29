@@ -61,10 +61,10 @@ class BrowserPresenterTest {
 
         gate.countDown(); fx.renderer.showGate = null
         runBlocking { presenter.drain() }
-        val s = now()
-        assertEquals(BrowserState.Screen.FOCUS, s.screen)
-        assertEquals("Card1", s.focus!!.previewId)
-        assertNotNull(s.focus!!.streamUrl)
+        val state = now()
+        assertEquals(BrowserState.Screen.FOCUS, state.screen)
+        assertEquals("Card1", state.focus!!.previewId)
+        assertNotNull(state.focus!!.streamUrl)
 
         input.exitFocus(); runBlocking { presenter.drain() }
         assertEquals(BrowserState.Screen.BOARD, now().screen)
@@ -87,6 +87,25 @@ class BrowserPresenterTest {
         assertEquals("spec:width=2448px,height=1848px,dpi=420,orientation=landscape", fx.renderer.opened.last().params["device"])
         assertTrue(now().focus!!.interactive)
         assertEquals(420.0 / 160, now().focus!!.pxPerDp)
+    }
+
+    @Test fun `숨은 탭의 카드 완료는 뷰어에 보이는 상태를 바꾸지 않는다`() {
+        opened()
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = "Card1" to gate
+        val held = CoroutineScope(Dispatchers.Default).launch { uc.boards.drawCard(1, force = true, by = "test") }
+        assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+        runBlocking { uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test") }
+        uc.workspace.awaitBoardFilled()
+        runBlocking { uc.boards.awaitFills() }
+        val hidden = { uc.workspace.now.tabs.first().board!!.cards[1] }
+        val before = hidden().result
+        val shown = now()
+
+        gate.countDown()
+        runBlocking { held.join() }
+        assertTrue(hidden().result !== before)
+        assertEquals(shown.copy(version = 0), now().copy(version = 0))
     }
 
     @Test fun `에이전트가 켜도 태스크가 걸리기 전에는 스트림 주소를 내지 않는다`() {
@@ -139,9 +158,9 @@ class BrowserPresenterTest {
 
     @Test fun `이름이 하나뿐인 파일은 바로 풀패스로 남는다`() {
         opened(); awaitIndex()
-        val r = runBlocking { pointing.point("Cards.kt", 3, Pointed("Text", listOf("Text"), null, "Card0")) }
-        assertTrue(r is BrowserPresenter.PointResult.Selected)
-        assertEquals("@${fx.file.path}#L3", (r as BrowserPresenter.PointResult.Selected).selection.ref)
+        val result = runBlocking { pointing.point("Cards.kt", 3, Pointed("Text", listOf("Text"), null, "Card0")) }
+        assertTrue(result is BrowserPresenter.PointResult.Selected)
+        assertEquals("@${fx.file.path}#L3", (result as BrowserPresenter.PointResult.Selected).selection.ref)
     }
 
     @Test fun `이름이 갈리면 고르게 하고 고른 것은 기억한다`() {
@@ -151,8 +170,8 @@ class BrowserPresenterTest {
         assertEquals(2, choice.candidates.size)
 
         val picked = choice.candidates.last()
-        val r = runBlocking { pointing.choose(picked) } as BrowserPresenter.PointResult.Selected
-        assertEquals("@$picked#L1", r.selection.ref)
+        val result = runBlocking { pointing.choose(picked) } as BrowserPresenter.PointResult.Selected
+        assertEquals("@$picked#L1", result.selection.ref)
         assertNull(now().choice)
 
         val again = runBlocking { pointing.point("Dup.kt", 7, Pointed(null, emptyList(), null, "Card0")) } as BrowserPresenter.PointResult.Selected
@@ -177,10 +196,10 @@ class BrowserPresenterTest {
         opened()
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "watch") }
-        val s = now()
-        assertEquals(listOf("The compile failed, so the image you see is from before this save"), s.stale.map { it.head.text })
-        assertTrue(s.boardNote!!.text.startsWith("Compile failed"), s.boardNote?.text)
-        assertEquals(listOf("Compile", "Total"), s.timing.map { it.label.text })
+        val state = now()
+        assertEquals(listOf("The compile failed, so the image you see is from before this save"), state.stale.map { it.head.text })
+        assertTrue(state.boardNote!!.text.startsWith("Compile failed"), state.boardNote?.text)
+        assertEquals(listOf("Compile", "Total"), state.timing.map { it.label.text })
     }
 
     @Test fun `인터랙티브에 들어가면 스트림을 켜고 나오면 끈다`() {
@@ -224,8 +243,8 @@ class BrowserPresenterTest {
             input.exitFocus()
         } finally { gate.countDown(); fx.renderer.showGate = null }
         runBlocking { agent.join(); presenter.drain() }
-        val s = now()
-        assertEquals(BrowserState.Screen.BOARD, s.screen)
+        val state = now()
+        assertEquals(BrowserState.Screen.BOARD, state.screen)
         assertEquals(2, runBlocking { uc.status.read() }.board!!.focus)
     }
 
@@ -265,9 +284,9 @@ class BrowserPresenterTest {
                 expectNoEvents()
             }
         }
-        val s = now()
-        assertTrue(Regex("Settled · frames \\d+ · tick \\d+ms").matches(s.settle?.text.orEmpty()), s.settle?.text)
-        assertNotNull(s.timing.singleOrNull { it.head }, s.timing.toString())
+        val state = now()
+        assertTrue(Regex("Settled · frames \\d+ · tick \\d+ms").matches(state.settle?.text.orEmpty()), state.settle?.text)
+        assertNotNull(state.timing.singleOrNull { it.head }, state.timing.toString())
     }
 
     @Test fun `보드가 다 찰 때까지 바쁘고 다 차면 보드 시간이 선다`() {
@@ -279,14 +298,14 @@ class BrowserPresenterTest {
             val mid = awaitState { it.boardNote?.text == "1/3" }
             assertTrue(mid.busy)
         } finally { fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown() }
-        val done = awaitState { !it.busy && it.timing.any { p -> p.label.text == "Board of 3" } }
+        val done = awaitState { !it.busy && it.timing.any { row -> row.label.text == "Board of 3" } }
         assertEquals("First", done.timing.single { it.head }.label.text)
         assertEquals("3 previews · Cards.kt", done.boardNote?.text)
     }
 
     @Test fun `다음 일이 첫 장을 그리는 동안에는 지난 일의 시간 줄을 싣지 않는다`() {
         opened()
-        awaitState { it.timing.any { p -> p.label.text == "Board of 3" } }
+        awaitState { it.timing.any { row -> row.label.text == "Board of 3" } }
         val gate = CountDownLatch(1)
         fx.renderer.showGate = gate
         fx.renderer.showEntered.drainPermits()
@@ -296,7 +315,7 @@ class BrowserPresenterTest {
             awaitState { it.busy && it.timing.isEmpty() }
         } finally { gate.countDown(); fx.renderer.showGate = null }
         runBlocking { save.join() }
-        val done = awaitState { !it.busy && it.timing.any { p -> p.label.text == "Board of 3" } }
+        val done = awaitState { !it.busy && it.timing.any { row -> row.label.text == "Board of 3" } }
         assertEquals("First", done.timing.single { it.head }.label.text)
     }
 
@@ -309,12 +328,12 @@ class BrowserPresenterTest {
     @Test fun `마지막 탭을 닫으면 빈 화면이고 오류도 알약 재료도 없다`() {
         opened()
         runBlocking { uc.tabs.closeTab(fx.file.path, "test") }
-        val s = now()
-        assertEquals(BrowserState.Screen.EMPTY, s.screen)
-        assertNull(s.error)
-        assertTrue(s.timing.isEmpty())
-        assertNull(s.who)
-        assertFalse(s.busy)
+        val state = now()
+        assertEquals(BrowserState.Screen.EMPTY, state.screen)
+        assertNull(state.error)
+        assertTrue(state.timing.isEmpty())
+        assertNull(state.who)
+        assertFalse(state.busy)
     }
 
     @Test fun `카드의 옛 호출자 고치기가 끝나면 진행을 걷는다`() {
@@ -323,8 +342,8 @@ class BrowserPresenterTest {
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "View layout failed\njava.lang.NoSuchMethodError: 'void lib.ThemeKt.Wheel(java.lang.String, androidx.compose.runtime.Composer, int)'"
         runBlocking { uc.boards.drawCard(1, force = true, by = "test") }
-        val s = awaitState { !it.busy }
-        assertEquals("3 previews · Cards.kt", s.boardNote?.text)
+        val state = awaitState { !it.busy }
+        assertEquals("3 previews · Cards.kt", state.boardNote?.text)
     }
 
     @Test fun `렌더가 실패하면 보드 한 줄이 그 실패를 말하고 다음 성공이 걷는다`() {
@@ -398,7 +417,7 @@ class BrowserPresenterTest {
     private fun now() = runBlocking { presenter.current() }
 
     private fun awaitState(timeoutMs: Long = 5_000, ok: (BrowserState) -> Boolean): BrowserState =
-        awaitValue({ now().let { s -> "상태: busy=${s.busy} note=${s.boardNote} timing=${s.timing}" } }, timeoutMs) { now().takeIf(ok) }
+        awaitValue({ now().let { state -> "상태: busy=${state.busy} note=${state.boardNote} timing=${state.timing}" } }, timeoutMs) { now().takeIf(ok) }
 
     private fun awaitIndex() = awaitUntil("색인이 서기") { uc.status.readSourceIndex() != null }
 }

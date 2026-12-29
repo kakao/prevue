@@ -10,6 +10,7 @@ class PacingTest {
     private val still = Frame(false, false, null, 1, 0, 0)
     private val idle = Frame(false, true, null, 0, 0, 0)
     private val moving = Frame(true, false, null, 0, 0, 0)
+    private val polling = Frame(false, false, null, 0, 1, 0)
 
     private fun run(p: Pacing, f: Frame, from: Long, until: Long): List<Pacing.Step> {
         val out = ArrayList<Pacing.Step>()
@@ -43,6 +44,21 @@ class PacingTest {
         val steps = run(held, idle, 0, 3_200)
         val at = steps.indexOfFirst { it.settled }
         assertTrue(at > 0 && at * Pacing.FAST_MS >= Pacing.POINTER_IDLE_MS - Pacing.FAST_MS, "$at")
+    }
+
+    @Test fun `프레임 콜백만 남은 채 그림이 500ms 그대로면 잠잠하지만 정착하지는 않는다`() {
+        val pacing = Pacing(0)
+        pacing.record(moving, 0)
+        val steps = run(pacing, polling, 16, 4_000)
+        assertEquals(32, steps.indexOfFirst { it.calm } + 1)
+        assertTrue(steps.none { it.settled })
+        pacing.input(4_000, "touch:tap")
+        assertEquals(32, run(pacing, polling, 4_000, 5_000).indexOfFirst { it.calm } + 1)
+        assertFalse(pacing.record(moving, 5_000).calm)
+    }
+
+    @Test fun `남은 메시지가 있으면 그림이 그대로여도 잠잠하지 않다`() {
+        assertTrue(run(Pacing(0), still, 0, 4_000).none { it.calm })
     }
 
     @Test fun `바뀐 뒤 멎으면 쉰 그림을 한 번만 낸다`() {

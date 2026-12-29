@@ -47,6 +47,26 @@ class WorkspaceStateTest {
         assertNull(other.cardOverride)
     }
 
+    private fun tab(parked: Board) = Tab("A.kt", board.file, emptyMap(), parked, seenAtMs = 0)
+
+    @Test fun `카드의 완료는 지금 보드와 숨은 탭의 같은 보드에 모두 적고 다른 보드는 두지 않는다`() {
+        val write = CardWrite(1, 0)
+        val writing = board.begin(0, write)
+        val result = CardResult.WriteFailed(0, Verbatim("x"))
+
+        val leaving = WorkspaceState(board = writing, tabs = listOf(tab(writing))).withCard(board.epoch, 0, write, result)
+        assertEquals(result, leaving.board!!.cards[0].result)
+        assertEquals(result, leaving.tabs.single().board!!.cards[0].result)
+
+        val other = Board.open(File("B.kt").asSourceFile(), specs, 0).begin(0, write)
+        val hidden = WorkspaceState(board = other, tabs = listOf(tab(writing))).withCard(board.epoch, 0, write, result)
+        assertEquals(other, hidden.board)
+        assertEquals(result, hidden.tabs.single().board!!.cards[0].result)
+
+        val closed = WorkspaceState(board = other)
+        assertEquals(closed, closed.withCard(board.epoch, 0, write, result))
+    }
+
     @Test fun `인터랙티브를 껐다 켜면 앞서 준 조정 없이 시작한다`() {
         assertNull(live.withoutInteractive().focusInteractive(1).cardOverride)
     }

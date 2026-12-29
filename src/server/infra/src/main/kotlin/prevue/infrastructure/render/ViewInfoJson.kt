@@ -14,19 +14,21 @@ internal object ViewInfoJson {
     )
 
     fun nodes(compose: List<Map<String, Any?>>): List<ViewNode> = buildList {
-        fun walk(list: List<*>, ancestors: List<List<Int>>) {
+        fun walk(list: List<*>, outer: List<List<Int>>, outerWindow: Int) {
             for (n in list) {
                 val m = n as? Map<*, *> ?: continue
                 val b = (m["bounds"] as? List<*>)?.map { (it as Number).toInt() } ?: listOf(0, 0, 0, 0)
+                val window = (m["window"] as? Number)?.toInt() ?: 0
+                val ancestors = if (window == outerWindow) outer else emptyList()
                 val line = (m["lineNumber"] as? Number)?.toInt() ?: -1
                 val beyond = ancestors.filterNot { within(it, b) }.reduceOrNull(::intersect)
                 add(ViewNode(m["name"]?.toString() ?: "", m["fileName"]?.toString() ?: "", line, b[0], b[1], b[2], b[3], beyond))
                 val hasArea = b[2] > b[0] && b[3] > b[1]
                 val next = if (hasArea && ancestors.lastOrNull() != b) ancestors + listOf(b) else ancestors
-                walk(m["children"] as? List<*> ?: emptyList<Any>(), next)
+                walk(m["children"] as? List<*> ?: emptyList<Any>(), next, window)
             }
         }
-        walk(compose, emptyList())
+        walk(compose, emptyList(), 0)
     }
 
     private fun within(inner: List<Int>, outer: List<Int>) =
@@ -77,9 +79,10 @@ internal object ViewInfoJson {
             put("lineNumber", o.lineNumber)
             putAll(originOf(o, origins))
             put("bounds", box)
+            if (o.window != 0) put("window", o.window)
             if (layout != null) put("modifiers", ModifierChain.of(layout))
             put("children", children.map { it.json })
-        }, holdsPlacedLayout, box[2] > box[0] && box[3] > box[1]))
+        }, holdsPlacedLayout, o.hasArea))
     }
 
     private fun originOf(node: ComposeNode, origins: (Int) -> ComposableOrigin?): Map<String, String> {
@@ -93,6 +96,6 @@ internal object ViewInfoJson {
         c.packageHash?.let(::listOf) ?: if (depth > 1) located(c.children, depth - 1) else emptyList()
     }
 
-    private fun isPlaced(layout: Any): Boolean =
+    fun isPlaced(layout: Any): Boolean =
         runCatchingCancellable { layout.javaClass.getMethod("isPlaced").invoke(layout) as? Boolean }.getOrNull() ?: true
 }

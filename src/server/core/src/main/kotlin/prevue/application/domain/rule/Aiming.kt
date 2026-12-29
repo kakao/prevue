@@ -2,7 +2,9 @@ package prevue.application.domain.rule
 
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.Aim
+import prevue.application.domain.model.Coverer
 import prevue.application.domain.model.Miss
+import prevue.application.domain.model.ViewNode
 import prevue.application.domain.rule.NodeTarget.Pick
 
 internal object Aiming {
@@ -24,6 +26,25 @@ internal object Aiming {
         }
         return Target.Missed(miss)
     }
+
+    fun startsPress(type: String) = type.lowercase() !in CONTINUING
+
+    fun coverer(path: List<ViewNode>, tree: LiveTree, ours: (String) -> Boolean): Coverer? {
+        val named = path.filter { it.name.isNotEmpty() }
+        val mine = named.filter { it.line > 0 && ours(it.file) }
+        val inner = mine.lastOrNull() ?: named.lastOrNull() ?: return null
+        if (mine.isEmpty() || !inner.hasArea) return Coverer(null, inner.name, boxFrom(inner, path))
+        val node = mine.first { it.sameBox == inner.sameBox }
+        val spec = NodeTarget.Spec(node.file, node.line, null)
+        return Coverer(ScrollReport.touchAt(tree, node.sameBox, spec) ?: spec.toString(), node.name, node.sameBox)
+    }
+
+    private fun boxFrom(inner: ViewNode, path: List<ViewNode>) =
+        (path.dropWhile { it !== inner }.firstOrNull { it.hasArea } ?: inner).sameBox
+
+    private val ViewNode.hasArea get() = right > left && bottom > top
+
+    private val CONTINUING = setOf("drag", "release")
 
     private fun aimInList(at: String, spec: NodeTarget.Spec, tree: LiveTree, num: NodeTarget.Numbering): Target {
         val seen = num.all.filter { NodeTarget.visible(it.node, tree) }

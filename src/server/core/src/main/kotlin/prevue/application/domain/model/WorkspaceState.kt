@@ -30,8 +30,17 @@ data class WorkspaceState(
     val postures: Postures? = null,
     val postureRound: Long = 0,
     val reopensToResize: String? = null,
+    val asidesEndedAt: AsideRound? = null,
 ) {
-    fun sized(p: PreviewSpec): PreviewSpec = overrideOf(p)?.applyTo(p) ?: p
+    fun asideRound(): AsideRound? =
+        board?.takeIf { interactive }?.let { AsideRound(it.epoch, it.gen, it.focus, livePostures()?.round, shownTarget()?.second) }
+
+    fun asidesEnded(): Boolean {
+        val round = asidesEndedAt?.takeIf { it == asideRound() } ?: return false
+        return board?.cards.orEmpty().none { it.writing(round.gen) != null }
+    }
+
+    fun sized(spec: PreviewSpec): PreviewSpec = overrideOf(spec)?.applyTo(spec) ?: spec
 
     private fun shownOverride(): CardOverride? = (board?.focusCard?.spec ?: current)?.let(::overrideOf)
 
@@ -49,12 +58,12 @@ data class WorkspaceState(
     fun shownDeviceInsets(): DeviceInsetState? = (shownSize() as? ScreenSize.Device)?.takeIf { interactive }?.let(::DeviceInsetState)
 
     fun shownTarget(): Pair<PreviewSpec, ScreenSize>? {
-        val b = board?.takeIf { interactive } ?: return null
-        val spec = b.focusCard.spec
+        val shown = board?.takeIf { interactive } ?: return null
+        val spec = shown.focusCard.spec
         return (overrideOf(spec)?.base(spec) ?: spec) to (shownSize() ?: ScreenSize.Original)
     }
 
-    private fun overrideOf(p: PreviewSpec): CardOverride? = cardOverride?.takeIf { it.previewId == p.previewId }
+    private fun overrideOf(spec: PreviewSpec): CardOverride? = cardOverride?.takeIf { it.previewId == spec.previewId }
 
     fun livePostures(): Postures? {
         val (base, _) = shownTarget() ?: return null
@@ -72,17 +81,19 @@ data class WorkspaceState(
     fun keepIds(): Set<String> =
         (board?.cards?.map { it.spec.previewId }.orEmpty() + listOfNotNull(current?.previewId) + livePostures()?.ids().orEmpty()).toSet()
 
-    fun withTab(t: Tab): WorkspaceState =
-        copy(tabs = if (tabs.any { it.key == t.key }) tabs.map { if (it.key == t.key) t else it } else tabs + t, activeTab = t.key)
+    fun withTab(tab: Tab): WorkspaceState =
+        copy(tabs = if (tabs.any { it.key == tab.key }) tabs.map { if (it.key == tab.key) tab else it } else tabs + tab, activeTab = tab.key)
 
-    fun withCard(epoch: BoardEpoch, index: Int, gen: Int, r: CardResult): WorkspaceState =
-        board?.takeIf { it.epoch == epoch }?.let { copy(board = it.record(index, gen, r)) } ?: this
+    fun withCard(epoch: BoardEpoch, index: Int, write: CardWrite, result: CardResult?): WorkspaceState {
+        fun ended(shown: Board?): Board? = if (shown?.epoch == epoch) shown.end(index, write, result) else shown
+        return copy(board = ended(board), tabs = if (tabs.any { it.board?.epoch == epoch }) tabs.map { it.copy(board = ended(it.board)) } else tabs)
+    }
 
     fun withFill(fill: BoardFill): WorkspaceState = copy(boardFill = fill)
 
-    fun withPosture(round: Long, d: ScreenSize, shot: Shot): WorkspaceState = withPostures(round) { ps, shown -> ps.with(shown, d, shot) }
+    fun withPosture(round: Long, size: ScreenSize, shot: Shot): WorkspaceState = withPostures(round) { ps, shown -> ps.with(shown, size, shot) }
 
-    fun withMiss(round: Long, d: ScreenSize): WorkspaceState = withPostures(round) { ps, shown -> ps.missed(shown, d) }
+    fun withMiss(round: Long, size: ScreenSize): WorkspaceState = withPostures(round) { ps, shown -> ps.missed(shown, size) }
 
     private fun withPostures(round: Long, edit: (Postures, ScreenSize) -> Postures): WorkspaceState =
         postures?.takeIf { it.round == round }?.let { ps -> shownTarget()?.let { copy(postures = edit(ps, it.second)) } } ?: this
@@ -98,7 +109,8 @@ data class WorkspaceState(
     fun adjustedOverride(previewId: String, size: ScreenSize?, systemUi: SystemUi?, edgeToEdge: EdgeToEdge?): CardOverride? =
         (cardOverride?.takeIf { it.previewId == previewId } ?: CardOverride(previewId)).with(size, systemUi, edgeToEdge)
 
-    fun withoutInteractive(): WorkspaceState = copy(interactive = false, focusAttachedAt = null, cardOverride = null)
+    fun withoutInteractive(): WorkspaceState =
+        copy(interactive = false, focusAttachedAt = null, cardOverride = null, asidesEndedAt = null)
 
     fun withNothingShown(): WorkspaceState = withoutInteractive().copy(board = null, current = null)
 
@@ -110,3 +122,5 @@ data class WorkspaceState(
 
     fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)
 }
+
+data class AsideRound(val epoch: BoardEpoch, val gen: Int, val focus: Int, val postures: Long?, val shown: ScreenSize?)

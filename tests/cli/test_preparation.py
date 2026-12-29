@@ -87,7 +87,9 @@ else:
     update_state(request['call']['preparation'], phase='environment', server='http://127.0.0.1:1/')
     result={'viewer':'http://127.0.0.1:1/', 'opened':False}
     if not os.environ.get('PREPARATION_TEST_STATUS_ONLY'): result['ok']=True
-    print(json.dumps(result))
+    judged = json.loads(os.environ.get('PREPARATION_TEST_JUDGED', '{}'))
+    print(json.dumps(dict(result, **judged)))
+    sys.exit(judged.get('exitCode', 0))
 ''')
         worker.chmod(0o755)
         self.addCleanup(self.stop_servers)
@@ -147,6 +149,22 @@ else:
             state = json.load(response)
         self.assertEqual((state["phase"], state["error"]), ("failure", "Gradle compile failed"))
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
+
+    def judged(self, **answer):
+        process = self.launch({"module": ":ui"}, PREPARATION_TEST_JUDGED=json.dumps(answer))
+        _, url = self.wait_state()
+        output, error = process.communicate(timeout=5)
+        self.assertEqual(process.returncode, answer["exitCode"], error)
+        with self.poll(url) as response:
+            return json.loads(output), json.load(response)["phase"]
+
+    def test_board_drawn_with_a_save_missing_is_not_a_failed_preparation(self):
+        result, phase = self.judged(ok=True, outcome="BoardDone", exitCode=1, complete=True, stale={"resources": {}})
+        self.assertEqual((result["ok"], result["outcome"], phase), (True, "Done", "environment"))
+
+    def test_board_that_could_not_be_drawn_is_a_failed_preparation(self):
+        result, phase = self.judged(ok=False, outcome="BoardDone", exitCode=1)
+        self.assertEqual((result["ok"], phase), (False, "failure"))
 
     def test_interrupt_does_not_start_a_preview_and_is_visible_in_the_browser(self):
         process = self.launch({"module": ":ui"}, PREPARATION_TEST_DELAY="30")

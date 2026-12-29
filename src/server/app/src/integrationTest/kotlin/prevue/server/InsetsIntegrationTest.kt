@@ -88,7 +88,7 @@ internal abstract class InsetsRenderChecks(
         val common = preview.copy(params = mapOf("showSystemUi" to "true"))
         for (interactive in listOf(false, true)) {
             val handle = engine.open(common, interactive, ownLoader = false)
-            assertTrue(handle.opened.ok, handle.opened.message?.text)
+            assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
             val raw = reads(handle)
             val status = raw.getValue("status").split(",").map(String::toInt)
             val nav = raw.getValue("nav").split(",").map(String::toInt)
@@ -109,7 +109,7 @@ internal abstract class InsetsRenderChecks(
         val portrait = ScreenSize.Dp(360, 780).applyTo(preview.copy(params = mapOf("showSystemUi" to "true")))
         val handle = engine.open(portrait, interactive = true, ownLoader = false)
         try {
-            assertTrue(handle.opened.ok, handle.opened.message?.text)
+            assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
             val before = reads(handle)
             assertTrue(before.getValue("nav").split(",")[3].toInt() > 0, before.toString())
             for ((width, height) in listOf(780 to 360, 360 to 780)) {
@@ -127,7 +127,7 @@ internal abstract class InsetsRenderChecks(
         for (interactive in listOf(false, true)) {
             val sized = CardOverride(preview.previewId, ScreenSize.Device(DeviceModel.GALAXY_S26), SystemUi.ON)
             val on = engine.open(sized.applyTo(preview).copy(appInsets = appInsets), interactive, ownLoader = false)
-            assertTrue(on.opened.ok, on.opened.message?.text)
+            assertTrue(on.opened.out.ok, on.opened.out.message?.text)
             val raw = reads(on)
             assertEquals("0,111,0,0", raw.getValue("status"))
             assertEquals("0,0,0,45", raw.getValue("nav"))
@@ -139,19 +139,19 @@ internal abstract class InsetsRenderChecks(
             bounds(on, 111, 45, right = 27)
             val bare = box(on, "bare")
             val bars = decorations(session())
-            val onImage = ImageIO.read(engine.written(on.opened).image!!.asFile())
+            val onImage = ImageIO.read(on.opened.written().image!!.asFile())
             val paddedTop = box(on, "padded")[1]
             on.close()
 
             val off = engine.open(sized.applyTo(preview).copy(appInsets = AppInsets.NONE), interactive, ownLoader = false)
-            assertTrue(off.opened.ok, off.opened.message?.text)
+            assertTrue(off.opened.out.ok, off.opened.out.message?.text)
             for (key in listOf("status", "nav", "caption", "system", "cutout", "drawing")) assertEquals("0,0,0,0", reads(off).getValue(key), key)
             assertIgnoringVisibility(reads(off))
             bounds(off, 0, 0)
             assertEquals(bare, box(off, "bare"))
             assertEquals(bars, decorations(session()))
             assertEquals(0, off.semantics().first { it.semantics.contentDescription?.startsWith("status=") == true }.top)
-            val offImage = ImageIO.read(engine.written(off.opened).image!!.asFile())
+            val offImage = ImageIO.read(off.opened.written().image!!.asFile())
             assertEquals(0xffffff, onImage.getRGB(540, 1) and 0xffffff)
             assertEquals(onImage.getRGB(540, 1), offImage.getRGB(540, 1))
             assertNotEquals(onImage.getRGB(500, paddedTop + 1), offImage.getRGB(500, paddedTop + 1))
@@ -164,7 +164,7 @@ internal abstract class InsetsRenderChecks(
         for (interactive in listOf(false, true)) {
             for (override in listOf(appInsets, AppInsets.NONE)) {
                 val adjusted = engine.open(preview.copy(appInsets = override), interactive, ownLoader = false)
-                assertTrue(adjusted.opened.ok, adjusted.opened.message?.text)
+                assertTrue(adjusted.opened.out.ok, adjusted.opened.out.message?.text)
                 val session = session()
                 var native: Insets? = null
                 val root = session.viewRoot()!!
@@ -205,7 +205,7 @@ internal abstract class InsetsRenderChecks(
             for (spec in compared(withDeviceInsets).distinctBy { it.appInsets }) {
                 val choice = if (spec.appInsets == AppInsets.NONE) "zero" else "device"
                 val handle = engine.open(spec, interactive = true, ownLoader = false)
-                assertTrue(handle.opened.ok, "${device.key} $choice: ${handle.opened.message}")
+                assertTrue(handle.opened.out.ok, "${device.key} $choice: ${handle.opened.out.message}")
                 val values = reads(handle)
                 val density = session().viewRoot()!!.context.resources.displayMetrics.density
                 assertEquals(device.dpi / 160f, density, "${device.key} 렌더 밀도는 스펙 dpi 그대로")
@@ -238,11 +238,11 @@ internal abstract class InsetsRenderChecks(
             val backgrounds = mutableListOf<Int>()
             for (spec in compared(CardOverride(menu.previewId, device).applyTo(menu))) {
                 val handle = engine.open(spec, interactive = true, ownLoader = false)
-                assertTrue(handle.opened.ok, handle.opened.message?.text)
+                assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
                 val nodes = handle.look().tree.nodes
                 grids += nodes.single { it.name == "LazyVerticalGrid" }
                 titles += nodes.filter { it.name == "Text" && it.file.endsWith("FilterScreen.kt") }.minBy { it.top }
-                backgrounds += ImageIO.read(engine.written(handle.opened).image!!.asFile()).getRGB(0, 0)
+                backgrounds += ImageIO.read(handle.opened.written().image!!.asFile()).getRGB(0, 0)
                 handle.close()
             }
             val (on, off) = grids
@@ -267,11 +267,11 @@ internal abstract class InsetsRenderChecks(
             val pictures = mutableListOf<java.awt.image.BufferedImage>()
             for (spec in compared(CardOverride(detail.previewId, device).applyTo(detail))) {
                 val handle = engine.open(spec, interactive = true, ownLoader = false)
-                assertTrue(handle.opened.ok, handle.opened.message?.text)
+                assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
                 val nodes = handle.look().tree.nodes
                 buttons += nodes.singleOrNull { it.name == "PearlButton" } ?: error("${device.key} purchase node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
                 backs += nodes.singleOrNull { it.name == "BackButton" } ?: error("${device.key} back node: ${nodes.filter { "Button" in it.name }.map { it.name to it.file }}")
-                pictures += ImageIO.read(engine.written(handle.opened).image!!.asFile())
+                pictures += ImageIO.read(handle.opened.written().image!!.asFile())
                 handle.close()
             }
             val area = device.insetProfile.safeArea!!
@@ -377,8 +377,8 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         for (device in postures) {
             val chrome = DeviceChrome.of(device)
             val handle = engine.open(CardOverride(preview.previewId, device).applyTo(preview), interactive = true, ownLoader = false)
-            assertTrue(handle.opened.ok, "${device.key}: ${handle.opened.message}")
-            val png = ImageIO.read(engine.written(handle.opened).image!!.asFile())
+            assertTrue(handle.opened.out.ok, "${device.key}: ${handle.opened.out.message}")
+            val png = ImageIO.read(handle.opened.written().image!!.asFile())
             val frame = handle.tick(forceImage = true).image!!
             assertEquals(listOf(device.widthPx, device.heightPx), listOf(png.width, png.height), "${device.key} PNG 크기는 기기 화면")
             val k = png.width / device.widthDp
@@ -404,15 +404,15 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         for (spec in listOf(ScreenSize.Dp(360, 780).applyTo(preview), preview.copy(params = mapOf("showSystemUi" to "true")))) {
             assertNull(DeviceChromePainter.layoutOf(spec), spec.params.toString())
             val handle = engine.open(spec, interactive = false, ownLoader = false)
-            assertTrue(handle.opened.ok, handle.opened.message?.text)
-            assertEquals(0xff, ImageIO.read(engine.written(handle.opened).image!!.asFile()).getRGB(0, 0) ushr 24, "모서리를 비우지 않는다")
+            assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
+            assertEquals(0xff, ImageIO.read(handle.opened.written().image!!.asFile()).getRGB(0, 0) ushr 24, "모서리를 비우지 않는다")
             handle.close()
         }
     }
 
     @Test fun `기기 없는 크기는 렌더러 바를 그대로 그린다`() = runBlocking {
         val handle = engine.open(ScreenSize.Dp(360, 780).applyTo(preview), interactive = true, ownLoader = false)
-        assertTrue(handle.opened.ok, handle.opened.message?.text)
+        assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
         assertTrue(decorations(session()).any { it.endsWith(",${View.VISIBLE}") })
         handle.close()
     }
@@ -421,13 +421,13 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         val size = ScreenSize.Device(DeviceModel.IPHONE_17)
         val card = CardOverride(preview.previewId, size)
         val on = engine.open(card.applyTo(preview), interactive = true, ownLoader = false)
-        assertTrue(on.opened.ok, on.opened.message?.text)
+        assertTrue(on.opened.out.ok, on.opened.out.message?.text)
         assertEquals("0,186,0,0", reads(on).getValue("status"))
         assertEquals("0,0,0,102", reads(on).getValue("nav"))
         val bars = decorations(session())
         on.close()
         val off = engine.open(card.applyTo(preview).zeroed(), interactive = true, ownLoader = false)
-        assertTrue(off.opened.ok, off.opened.message?.text)
+        assertTrue(off.opened.out.ok, off.opened.out.message?.text)
         assertEquals("0,0,0,0", reads(off).getValue("system"))
         assertEquals("0,0,0,0", reads(off).getValue("cutout"))
         assertEquals(bars, decorations(session()))
@@ -438,7 +438,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         for (dpi in listOf(450, 390)) {
             val spec = preview.copy(params = preview.params + ("device" to "spec:width=1080px,height=2340px,dpi=$dpi"))
             val handle = engine.open(spec, interactive = true, ownLoader = false)
-            assertTrue(handle.opened.ok, handle.opened.message?.text)
+            assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
             assertEquals(dpi / 160f, session().viewRoot()!!.context.resources.displayMetrics.density, "dpi=$dpi")
             handle.close()
         }
@@ -449,7 +449,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         for (model in listOf(DeviceModel.PIXEL_9_PRO_FOLD)) {
             val device = ScreenSize.Device(model)
             val handle = engine.open(device.applyTo(hidden), interactive = true, ownLoader = false)
-            assertTrue(handle.opened.ok, handle.opened.message?.text)
+            assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
             val root = session().viewRoot()!!
             val density = root.context.resources.displayMetrics.density
             assertEquals(device.dpi / 160f, density, model.id)
@@ -463,7 +463,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         for (dpi in listOf(450, 390)) {
             val spec = preview.copy(params = mapOf("device" to "spec:width=1080px,height=2340px,dpi=$dpi", "widthDp" to "360", "heightDp" to "780"))
             val handle = engine.open(spec, interactive = true, ownLoader = false)
-            assertTrue(handle.opened.ok, handle.opened.message?.text)
+            assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
             val root = session().viewRoot()!!
             val density = root.context.resources.displayMetrics.density
             assertEquals(dpi / 160f, density, "dpi=$dpi")
@@ -474,7 +474,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
 
     @Test fun `공개 API로 얻은 세션 루트는 창에 붙은 맨 위 뷰다`() = runBlocking {
         val handle = engine.open(preview, interactive = true, ownLoader = false)
-        assertTrue(handle.opened.ok, handle.opened.message?.text)
+        assertTrue(handle.opened.out.ok, handle.opened.out.message?.text)
         val session = session()
         val root = session.viewRoot()!!
         session.onSession {
@@ -488,7 +488,7 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
     @Test fun `인셋을 적용할 레이아웃이 없으면 실패하고 앱 렌더 실패는 성공 그림을 내지 않는다`() = runBlocking {
         val card = CardOverride(preview.previewId, ScreenSize.Device(DeviceModel.IPHONE_DUO, folded = true))
         val handle = engine.open(card.applyTo(preview), interactive = true, ownLoader = false)
-        assertTrue(handle.opened.ok)
+        assertTrue(handle.opened.out.ok)
         val session = session()
         val root = session.viewRoot()!!
         session.onSession {
@@ -499,11 +499,11 @@ internal class InsetsIntegrationTest : InsetsRenderChecks(
         val failure = preview.copy(fqn = "com.example.pearl.feature.pearl.InsetProbeKt.InsetFailure", previewId = "InsetFailure")
         for (spec in compared(card.applyTo(failure))) {
             val result = engine.open(spec, interactive = true, ownLoader = false)
-            assertFalse(result.opened.ok)
-            assertNull(result.opened.image)
-            assertTrue(result.opened.message!!.text.contains("system UI render failure probe"), result.opened.message!!.text)
+            assertFalse(result.opened.out.ok)
+            assertNull(result.opened.written().image)
+            assertTrue(result.opened.out.message!!.text.contains("system UI render failure probe"), result.opened.out.message!!.text)
             result.close()
-            val aside = engine.showAside(spec, tree = false)
+            val aside = engine.showAside(spec, tree = false).out
             assertFalse(aside.ok, "트리를 쓰지 않는 옆 그림이 앱 오류를 성공으로 냈다")
             assertTrue(aside.message!!.text.contains("system UI render failure probe"), aside.message!!.text)
         }

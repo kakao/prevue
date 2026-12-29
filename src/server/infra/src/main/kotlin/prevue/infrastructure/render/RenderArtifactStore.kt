@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import prevue.application.lang.PrevueDispatchers
+import prevue.application.port.PendingRender
+import prevue.application.port.RenderFiles
 import prevue.infrastructure.json.Json
 
 internal fun pruneOut(dir: File, maxBytes: Long, keep: () -> Set<String>) {
@@ -86,11 +88,13 @@ internal class RenderArtifactStore(private val monotonic: MonotonicClock, val di
         }
     }
 
-    fun copyImage(out: RenderOutput, previewId: String): RenderOutput = out.copy(
-        preview = out.preview.copy(previewId = previewId), tree = null,
-        image = imageFile(previewId).artifact(), thumbnail = thumbnail(previewId, out.width),
-        written = copyImage(out.preview.previewId, previewId), phases = emptyMap(),
-    )
+    fun copyImage(out: RenderOutput, previewId: String): PendingRender {
+        val writing = copyImage(out.preview.previewId, previewId)
+        val copied = out.copy(preview = out.preview.copy(previewId = previewId), image = null, tree = null, thumbnail = null, phases = emptyMap())
+        return PendingRender(copied) {
+            RenderFiles(imageFile(previewId).artifact(), tree = null, thumbnail(previewId, out.width), writing.await())
+        }
+    }
 
     fun copyImage(fromId: String, toId: String): Deferred<Map<String, Long>> {
         val queued = monotonic.nowNs()

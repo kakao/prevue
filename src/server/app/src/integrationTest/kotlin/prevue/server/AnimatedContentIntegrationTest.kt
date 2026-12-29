@@ -43,7 +43,7 @@ class AnimatedContentIntegrationTest {
         val spec = PreviewSpec("com.example.pearl.feature.pearl.SharedTransitionPreviewsKt.SharedTransitionPreview", "AnimatedShared", emptyMap(), file.observedSource().id, 0)
         val session = engine.open(spec, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             val before = session.tick(forceImage = true, stepMs = 16).image!!
             val look = session.look()
             val ballLine = PearlFixture.lineOf(file, "Box(")
@@ -73,7 +73,7 @@ class AnimatedContentIntegrationTest {
         ).let { ScreenSize.Dp(360, 780).applyTo(it) }
         val session = engine.open(spec, interactive = true, ownLoader = false)
         try {
-            assertTrue(session.opened.ok, session.opened.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             val before = session.tick(forceImage = true, stepMs = 16).image!!
             val wide = ScreenSize.Dp(700, 780).applyTo(spec)
             assertTrue(session.resize(wide, 700, 780), "세션이 크기 바꾸기를 거절했다")

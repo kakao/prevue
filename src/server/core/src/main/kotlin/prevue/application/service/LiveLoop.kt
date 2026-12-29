@@ -1,6 +1,8 @@
 package prevue.application.service
 
-import prevue.application.domain.model.LiveLook
+import prevue.application.port.LiveLook
+import prevue.application.domain.model.Cover
+import prevue.application.domain.model.ViewNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -16,10 +18,8 @@ import prevue.application.lang.runCatchingCancellable
 import prevue.application.domain.model.Frame
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.rule.Scrolling
+import prevue.application.port.PendingRender
 import prevue.application.domain.model.LiveFrame
-import prevue.application.domain.model.SettledShot
 import prevue.application.domain.rule.Pacing
 
 class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> Long, private val log: (String) -> Unit) {
@@ -44,6 +44,11 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     private val _watching = MutableStateFlow(false)
     val watching: StateFlow<Boolean> = _watching
 
+    interface Rider {
+        suspend fun frame(session: LiveSession)
+        suspend fun stop(session: LiveSession, catchUp: suspend () -> Unit): Boolean
+    }
+
     data class Report(val stats: Map<String, Any?>, val trace: List<Map<String, Any?>>)
 
     private val _report = MutableStateFlow(Report(emptyMap(), emptyList()))
@@ -58,10 +63,10 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     val changed: Boolean get() = session != null && dirty
     val lastInput: Long get() = inputSeq
 
-    suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean = false): RenderOutput {
+    suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean = false): PendingRender {
         close()
         val s = sessions.open(p, interactive, ownLoader)
-        if (!s.opened.ok) { closeQuietly(s); return s.opened }
+        if (!s.opened.out.ok) { closeQuietly(s); return s.opened }
         session = s
         dirty = false
         lastShot = null
@@ -69,7 +74,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         return s.opened
     }
 
-    suspend fun ensure(p: PreviewSpec, interactive: Boolean): RenderOutput? = if (session?.preview == p) null else open(p, interactive)
+    suspend fun ensure(p: PreviewSpec, interactive: Boolean): PendingRender? = if (session?.preview == p) null else open(p, interactive)
 
     suspend fun close() {
         val s = session ?: return
@@ -85,11 +90,11 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         runCatchingCancellable { s.close() }.onFailure { log("세션을 닫지 못했다: $it") }
     }
 
-    suspend fun renderAt(p: PreviewSpec, ms: Long): RenderOutput {
+    suspend fun renderAt(p: PreviewSpec, ms: Long): PendingRender {
         close()
         val s = sessions.open(p, interactive = false, ownLoader = true)
         try {
-            return if (s.opened.ok) s.renderAt(ms) else s.opened
+            return if (s.opened.out.ok) s.renderAt(ms) else s.opened
         } finally {
             closeQuietly(s)
         }
@@ -101,6 +106,8 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     }
 
     private suspend fun render(semantics: Boolean): LiveLook = current().look(semantics).also { dirty = false }
+
+    fun cover(target: ViewNode, x: Int, y: Int): Cover = current().cover(target, x, y)
 
     suspend fun touch(type: String, x: Int, y: Int): Long {
         current().touch(type, x, y)
@@ -118,10 +125,10 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         return seq to s.scroll(x, y, dx, dy)
     }
 
-    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Scrolling.Rider): Pair<Long, Boolean> {
+    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Rider): Pair<Long, Boolean> {
         val s = current()
         val seq = input("wheel")
-        val sample = { rider.frame(s) }
+        val sample = suspend { rider.frame(s) }
         for (i in 0 until pieces) {
             if (!s.scroll(x, y, dx / pieces, dy / pieces)) return seq to false
             // 외부: Compose의 휠 스크롤은 프레임 시계로 이어 가는 애니메이션이라 조각 사이에 프레임이 돌아야 움직인다
@@ -134,7 +141,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
         return seq to ended
     }
 
-    private suspend fun catchUp(each: () -> Unit) {
+    private suspend fun catchUp(each: suspend () -> Unit) {
         var still = 0
         repeat(CATCH_UP_FRAMES) {
             if (still >= 2) return
@@ -232,7 +239,7 @@ class LiveLoop(private val sessions: LiveSessionFactory, private val now: () -> 
     private suspend fun next(p: Pacing, step: Pacing.Step, t: Long) {
         when {
             step.settled -> settle(p, settled = true)
-            !_watching.value && p.sinceInput(t) >= Pacing.UNWATCHED_MS -> settle(p, settled = false)
+            !_watching.value && p.sinceInput(t) >= Pacing.UNWATCHED_MS -> settle(p, settled = step.calm)
             else -> {
                 nextAt = t + step.intervalMs
                 if (step.calm && waiters.isNotEmpty()) answer(waiters.toList(), settled = true)

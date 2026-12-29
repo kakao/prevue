@@ -2,14 +2,22 @@ package prevue.infrastructure.controller.cli.verdict
 
 import prevue.application.domain.model.CardView
 import prevue.application.domain.model.FailureKind
+import prevue.application.domain.model.ShowResult
 import prevue.application.domain.model.WaitResult
+import prevue.application.domain.model.missesSave
 import prevue.infrastructure.controller.http.mapper.staleJson
 import prevue.infrastructure.controller.http.mapper.toJson
 
 internal fun WaitResult.reply(tab: Map<String, Any?>, detail: Boolean): Reply {
     val status = if (ok) 200 else 422
-    val old = this is WaitResult.BoardDone && !complete
+    val old = (this is WaitResult.BoardDone && !complete) || stale.missesSave
     return Reply(status, answer(tab, detail), if (ok && !old) DONE else FAILED)
+}
+
+internal fun ShowResult.reply(): Reply {
+    val body = toJson() + mapOf("board" to null, "previews" to emptyList<Any>())
+    if (!ok) return Reply(422, body)
+    return Reply(200, body + ("outcome" to Outcome.Done.name), if (stale.missesSave) FAILED else DONE)
 }
 
 private fun WaitResult.answer(tab: Map<String, Any?>, detail: Boolean): Map<String, Any?> = when (this) {
@@ -29,7 +37,7 @@ private fun WaitResult.BoardDone.verdict(): Map<String, Any?> = buildMap {
     put("complete", complete)
     interactiveCard?.takeIf { !complete }?.let {
         put("interactive", it)
-        put("message", othersAreOld(it))
+        put("message", if (asidesEnded) othersNeedExit(it) else othersAreOld(it))
     }
     put("file", file.id.location)
     if (stale.isNotEmpty()) put("stale", stale.staleJson())
@@ -37,7 +45,11 @@ private fun WaitResult.BoardDone.verdict(): Map<String, Any?> = buildMap {
 
 private fun othersAreOld(card: Int) =
     "카드 $card 가 인터랙티브(사람이 뷰어에서 조작 중일 수 있다)라 다른 카드는 입력이 1초 잠잠할 때 옆 태스크로 다시 그린다 — " +
-        "카드 $card 말고는 저장 전 그림이 남아 있을 수 있다. 잠시 뒤 다시 wait 해 complete:true 면 전부 새 그림이고, 조작이 끝나면(focus에 index=$card, off=true) 남은 것을 그린다"
+        "시간 안에 다 그리지 못해 카드 $card 말고는 저장 전 그림이 남아 있을 수 있다. 다시 wait 하면 이어서 기다리고, 조작이 끝나면(focus에 index=$card, off=true) 남은 것을 그린다"
+
+private fun othersNeedExit(card: Int) =
+    "카드 $card 가 인터랙티브(사람이 뷰어에서 조작 중일 수 있다)라 다른 카드를 옆 태스크로 다시 그렸지만 그리지 못한 카드가 남았다 — " +
+        "그 카드는 저장 전 그림이거나 그림이 없고, 다시 wait 해도 그려지지 않는다. 조작이 끝나면(focus에 index=$card, off=true) 남은 것을 그린다"
 
 internal fun CardView.digest(detail: Boolean): Map<String, Any?> = buildMap {
     put("index", index)

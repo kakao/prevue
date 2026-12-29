@@ -15,6 +15,7 @@ import prevue.application.domain.model.Board
 import prevue.application.domain.model.BoardEpoch
 import prevue.application.domain.model.BoardFill
 import prevue.application.domain.model.CardResult
+import prevue.application.domain.model.CardWrite
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.domain.model.ModuleInfo
 import prevue.application.domain.model.ScreenSize
@@ -47,20 +48,20 @@ class Workspace(
 
     internal fun nowInstant(): Instant = clock.nowInstant()
 
-    fun recordCard(epoch: BoardEpoch, index: Int, gen: Int, r: CardResult) {
-        store.edit { it.withCard(epoch, index, gen, r) }
+    fun recordCard(epoch: BoardEpoch, index: Int, write: CardWrite, result: CardResult?) {
+        store.edit { it.withCard(epoch, index, write, result) }
     }
 
     fun recordFill(fill: BoardFill) {
         store.edit { it.withFill(fill) }
     }
 
-    fun recordPosture(round: Long, d: ScreenSize, shot: Shot) {
-        store.edit { it.withPosture(round, d, shot) }
+    fun recordPosture(round: Long, size: ScreenSize, shot: Shot) {
+        store.edit { it.withPosture(round, size, shot) }
     }
 
-    fun recordMiss(round: Long, d: ScreenSize) {
-        store.edit { it.withMiss(round, d) }
+    fun recordMiss(round: Long, size: ScreenSize) {
+        store.edit { it.withMiss(round, size) }
     }
 
     fun noteCreated(created: List<SourceId>, deleted: List<SourceId>) {
@@ -81,11 +82,19 @@ class Workspace(
     private val turn = Mutex()
     private val savesWaiting = MutableStateFlow(0)
 
-    suspend fun <T> exclusive(block: suspend (WorkspaceEditor) -> T): T = turn.withLock {
+    suspend fun <T> exclusive(block: suspend (WorkspaceEditor) -> T): T = turn.withLock { edited(block) }
+
+    suspend fun exclusiveIfFree(block: suspend (WorkspaceEditor) -> Unit): Boolean {
+        if (!turn.tryLock()) return false
+        try { edited(block) } finally { turn.unlock() }
+        return true
+    }
+
+    private suspend fun <T> edited(block: suspend (WorkspaceEditor) -> T): T {
         yield()
         var open = true
-        val ed = WorkspaceEditor(clock) { f -> check(open) { "줄 밖에서 쓴다" }; store.edit(f) }
-        try { block(ed) } finally {
+        val ed = WorkspaceEditor(clock) { edit -> check(open) { "줄 밖에서 쓴다" }; store.edit(edit) }
+        try { return block(ed) } finally {
             open = false
             if (store.state.value.work != null) store.edit { it.copy(work = null) }
         }
@@ -105,16 +114,16 @@ class WorkspaceEditor internal constructor(
     private val clock: Clock,
     private val write: ((WorkspaceState) -> WorkspaceState) -> WorkspaceState,
 ) {
-    fun update(f: (WorkspaceState) -> WorkspaceState): WorkspaceState = write(f)
+    fun update(edit: (WorkspaceState) -> WorkspaceState): WorkspaceState = write(edit)
 
-    fun openBoard(b: Board?) { update { it.copy(board = b) } }
+    fun openBoard(board: Board?) { update { it.copy(board = board) } }
 
-    fun updateBoard(epoch: BoardEpoch? = null, f: (Board) -> Board): Board? =
-        update { s -> s.board?.takeIf { epoch == null || it.epoch == epoch }?.let { s.copy(board = f(it)) } ?: s }.board
+    fun updateBoard(epoch: BoardEpoch? = null, edit: (Board) -> Board): Board? =
+        update { state -> state.board?.takeIf { epoch == null || it.epoch == epoch }?.let { state.copy(board = edit(it)) } ?: state }.board
 
     fun markCompiled(seen: Map<WatchedId, Long>) {
         val now = clock.nowMs()
-        update { it.copy(compiledMtime = it.compiledMtime + seen.mapValues { (_, m) -> m to now }) }
+        update { it.copy(compiledMtime = it.compiledMtime + seen.mapValues { (_, mtime) -> mtime to now }) }
     }
 
     fun forgetNew(files: List<SourceId>) {
@@ -143,6 +152,6 @@ class WorkspaceEditor internal constructor(
     }
 
     fun markHiddenTabsStale() {
-        update { s -> s.copy(tabs = s.tabs.map { if (it.key != s.activeTab && !it.stale) it.copy(stale = true) else it }) }
+        update { state -> state.copy(tabs = state.tabs.map { if (it.key != state.activeTab && !it.stale) it.copy(stale = true) else it }) }
     }
 }

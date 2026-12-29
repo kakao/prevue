@@ -4,7 +4,6 @@ import java.io.File
 import prevue.application.lang.MonotonicClock
 import com.android.tools.rendering.RenderLogger
 import com.android.tools.rendering.RenderResult
-import kotlinx.coroutines.CompletableDeferred
 import prevue.application.domain.model.ComposableOrigin
 import prevue.application.domain.model.PreviewSpec
 import prevue.application.domain.model.Phrase
@@ -12,6 +11,8 @@ import prevue.application.domain.model.Verbatim
 import prevue.application.domain.model.phrase
 import prevue.application.domain.model.FailureKind
 import prevue.application.domain.model.RenderOutput
+import prevue.application.port.PendingRender
+import prevue.application.port.RenderFiles
 import prevue.infrastructure.dump.ClasspathSpec
 
 internal data class RenderTiming(
@@ -44,7 +45,8 @@ internal class RenderOutputs(
     var afterBuild = false
     var lastCompose: List<Map<String, Any?>> = emptyList()
     var lastAdapter: Any? = null
-    private var lastTree: List<ComposeNode> = emptyList()
+    var lastTree: List<ComposeNode> = emptyList()
+        private set
     private var readBroken: String? = null
 
     fun forgetTree() {
@@ -53,9 +55,9 @@ internal class RenderOutputs(
         lastTree = emptyList()
     }
 
-    fun written(
+    fun drawn(
         p: PreviewSpec, result: RenderResult, logger: RenderLogger, timing: RenderTiming, loader: ClassLoader?, trees: TreeIn,
-    ): RenderOutput {
+    ): PendingRender {
         val ph = timing.phases
         var t = monotonic.nowNs()
         val tree = trees.out
@@ -91,14 +93,17 @@ internal class RenderOutputs(
         )
         ph["treeMs"] = monotonic.elapsedMs(t)
         val ok = verdict.failure == null
-        val written = artifacts.write(p.previewId, copy, treeJson, !ok)
+        val writing = artifacts.write(p.previewId, copy, treeJson, !ok)
         val pixels = copy?.takeIf { ok }?.let { pixelHash(it.toBitmap().pixels) }
-        return RenderOutput(
-            ok, p, png.takeIf { ok }?.artifact(), artifacts.treeFile(p.previewId).artifact(), img.width, img.height, timing.taskMs, timing.renderMs,
-            status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, written, ph.toMap(), pixels,
+        val width = img.width
+        val out = RenderOutput(
+            ok, p, null, null, width, img.height, timing.taskMs, timing.renderMs,
+            status, verdict.failure, verdict.message, timing.freshLoader, verdict.warnings, ph.toMap(), pixels,
             reopensToResize = StickyScaffolds.among(nodes),
-            thumbnail = artifacts.thumbnail(p.previewId, img.width, ok),
         )
+        return PendingRender(out) {
+            RenderFiles(png.takeIf { ok }?.artifact(), artifacts.treeFile(p.previewId).artifact(), artifacts.thumbnail(p.previewId, width, ok), writing.await())
+        }
     }
 
     private fun forgetLiveTree(tree: TreeOut) {
@@ -139,17 +144,20 @@ internal class RenderOutputs(
 
     fun isNewAdapter(result: RenderResult): Boolean = ViewInfoJson.adapter(result.rootViews) !== lastAdapter
 
-    fun failed(p: PreviewSpec, kind: FailureKind, message: Phrase, timing: RenderTiming): RenderOutput {
+    fun failed(p: PreviewSpec, kind: FailureKind, message: Phrase, timing: RenderTiming): PendingRender {
         afterBuild = afterBuild && kind == FailureKind.NOT_FOUND
         val treeJson = mapOf(
             "fqn" to p.fqn, "previewId" to p.previewId, "failure" to kind.name, "message" to message.text,
             "composeViewInfo" to emptyList<Any>(), "layoutlibViewInfo" to emptyList<Any>(),
         )
-        val written = if (afterBuild) CompletableDeferred(emptyMap()) else artifacts.write(p.previewId, null, treeJson, failed = true)
-        return RenderOutput(
-            false, p, null, artifacts.treeFile(p.previewId).takeUnless { afterBuild }?.artifact(), 0, 0, timing.taskMs, timing.renderMs,
-            "FAILED", kind, message, timing.freshLoader, written = written,
+        val writing = if (afterBuild) null else artifacts.write(p.previewId, null, treeJson, failed = true)
+        val out = RenderOutput(
+            false, p, null, null, 0, 0, timing.taskMs, timing.renderMs,
+            "FAILED", kind, message, timing.freshLoader,
         )
+        return PendingRender(out) {
+            RenderFiles(image = null, tree = writing?.let { artifacts.treeFile(p.previewId).artifact() }, phases = writing?.await().orEmpty())
+        }
     }
 
     companion object {

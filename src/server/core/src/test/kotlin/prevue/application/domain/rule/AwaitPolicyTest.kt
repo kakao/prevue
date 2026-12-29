@@ -33,4 +33,10 @@ class AwaitPolicyTest {
         assertTrue(AwaitPolicy.shows(mtime = 300, seen = 300, openedAtMs = 200))
         assertFalse(AwaitPolicy.shows(mtime = 300, seen = 250, openedAtMs = 200))
     }
+
+    @Test fun `보드는 다 새 그림이거나 옆 채우기가 더 그릴 것이 없을 때 답한다`() {
+        assertTrue(AwaitPolicy.boardAnswered(allFresh = true, asidesEnded = false))
+        assertTrue(AwaitPolicy.boardAnswered(allFresh = false, asidesEnded = true))
+        assertFalse(AwaitPolicy.boardAnswered(allFresh = false, asidesEnded = false))
+    }
 }

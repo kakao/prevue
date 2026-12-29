@@ -58,7 +58,8 @@ Call `show` with `target` = the absolute path of the file and **`lang` = the use
 
 **Judge success by `exitCode`.** 0 means everything rendered. 1 means: say the names of the cards whose `ok` is false, with their `failure` · `message` — or, with `complete:false`, some images are old: call `wait` before you judge them.
 If asked to show a preview, say how many rendered. Keep the images out of the description.
-Use the MCP `open` tool for the repository when `show` did not open a browser or the person closed the tab, or when a tab says it is not authenticated. Pass `project` and `lang`. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
+**When `show` succeeds and omits `opened`, do not call `open`.** This is normal even when the response includes `viewer`. An extra `open` can create a duplicate browser tab.
+Use the MCP `open` tool only if `show` reports `opened:false`, the person says the browser did not open or the tab was closed, or the tab says it is not authenticated. Pass `project` and `lang`. The `viewer` address alone displays instructions. Never give it as a way to open the preview.
 If `open` returns `opened:false`, tell the person the viewer could not open. Do not claim it opened or launch a browser from the shell.
 If the preview server has stopped, call `show` again before `open`.
 Look at the images **only when you need to see them** — when fixing UI or matching a mockup, or when the user asks how it looks. Only the first two cards (after `wait`, one redrawn card) come inline in the response; for another, call `card` with its `index` — only the relevant cards.

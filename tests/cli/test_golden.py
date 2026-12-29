@@ -5,9 +5,10 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from cli_source import sdk_argv
 from clients.sdk.client import respond
@@ -196,6 +197,17 @@ class AutoStart(unittest.TestCase):
         client = self.client({"ok": False, "error": "The server didn't start"})
         client.needs_start.side_effect = [True, True]
         self.assertEqual(json.loads(show(client, validate("show", {"target": "/project/Preview.kt"})).text)["error"], "The server didn't start")
+
+    def test_a_start_by_name_that_failed_is_the_answer(self):
+        client = self.client({"ok": False, "exitCode": 3, "error": "The server didn't start", "log": "/server.log"})
+        client.request.return_value = respond({"ok": False, "error": "No server", "server": False}, 3)
+        client.needs_start.side_effect = None
+        client.needs_start.return_value = False
+        with tempfile.TemporaryDirectory() as root, patch("clients.sdk.commands.preview_names.find", return_value={"a.AKt.APreview": "/A.kt"}):
+            Path(root, "gradlew").touch(0o755)
+            reply = show(client, validate("show", {"target": "APreview", "project": root}))
+        self.assertEqual((reply.code, json.loads(reply.text)),
+                         (3, {"ok": False, "exitCode": 3, "error": "The server didn't start", "log": "/server.log"}))
 
 
 class PrepareGolden(Golden, ClientCase):

@@ -113,8 +113,8 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun readStatus(): Reply {
         val where = mapOf("port" to port, "viewer" to "http://127.0.0.1:$port/", "root" to root, "version" to version)
-        tabs.catchUp("status")
-        return Reply(200, status.read().toJson() + observed.observed() + where)
+        val busy = if (tabs.catchUpIfFree("status")) emptyMap() else mapOf("busy" to true)
+        return Reply(200, busy + status.read().toJson() + observed.observed() + where)
     }
 
     private suspend fun show(b: Map<String, Any?>): Reply {
@@ -123,8 +123,7 @@ public class CliEndpoint @Inject internal constructor(
         val params = b.given(Show.params).orEmpty()
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
             ?: tabs.openPreview(target, index, params, b.string("by") ?: "http")
-        if (status.board() == null || status.interactive())
-            return Reply(okOr422(shown.ok), shown.toJson() + mapOf("board" to null, "previews" to emptyList<Any>()))
+        if (status.board() == null || status.interactive()) return shown.reply()
         val waited = status.awaitBoard(timeoutMs(b.given(Show.timeout)))
         return waited.reply(moved(shown), b.given(Show.detail) == true)
     }

@@ -7,6 +7,12 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.application.domain.model.Cover
+import prevue.application.domain.model.Coverer
+import prevue.application.domain.model.LazyItem
+import prevue.application.domain.model.LazyList
+import prevue.application.domain.model.ListItem
+import prevue.application.domain.model.ListState
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.SemanticNode
 import prevue.application.domain.model.Semantics
@@ -92,6 +98,47 @@ class AgentActionsTest {
         assertEquals(Triple("tap", 200, 102), fx.renderer.touches.last())
     }
 
+    private fun covered(cover: Cover) = opened().also {
+        scrollable(listOf(node("Chip", 10, 300), ours("AddBar", 20, 280, height = 200), ours("Button", 21, 300)))
+        fx.renderer.cover = cover
+    }
+
+    private fun ours(name: String, line: Int, top: Int, height: Int = 100) = node(name, line, top, height).copy(file = fx.file.name)
+
+    @Test fun `덮인 노드면 누르지 않고 덮은 요소를 알린다`() {
+        val uc = covered(Cover.By(listOf(ours("AddBar", 20, 280, height = 200), ours("Button", 21, 300), ViewNode("Surface", "Surface.kt", 9, 0, 300, 200, 400))))
+        for (type in listOf("tap", "long", "press")) {
+            val touched = runBlocking { uc.live.touchAt("Card.kt:10", type, "test", settle = true) }
+            assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer("${fx.file.name}:21", "Button", listOf(0, 300, 200, 400)))), touched, type)
+        }
+        assertTrue(fx.renderer.touches.isEmpty())
+    }
+
+    @Test fun `덮은 요소가 프로젝트 코드에 없으면 코드 위치 없이 알린다`() {
+        val uc = covered(Cover.By(listOf(ViewNode("Surface", "Surface.kt", 9, 0, 300, 200, 400))))
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer(null, "Surface", listOf(0, 300, 200, 400)))), touched)
+    }
+
+    @Test fun `덮은 프로젝트 코드가 팝업을 여는 호출이라 넓이가 없으면 코드 위치 없이 팝업의 상자로 알린다`() {
+        val uc = covered(Cover.By(listOf(ours("AlertDialog", 21, 0, height = 0), ViewNode("", "", -1, 0, 300, 200, 400))))
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertEquals(TouchResult.Missed(Miss.Covered("Card.kt:10", Coverer(null, "AlertDialog", listOf(0, 300, 200, 400)))), touched)
+    }
+
+    @Test fun `덮인 자리에서도 끌기와 떼기는 보낸다`() {
+        val uc = covered(Cover.By(listOf(node("Button", 21, 300))))
+        for (type in listOf("drag", "release")) runBlocking { uc.live.touchAt("Card.kt:10", type, "test", settle = true) }
+        assertEquals(listOf("drag", "release"), fx.renderer.touches.map { it.first })
+    }
+
+    @Test fun `덮였는지 모르면 누르고 warnings 에 이유를 싣는다`() {
+        val uc = covered(Cover.Unknown("히트 테스트가 없다"))
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) } as TouchResult.Settled
+        assertEquals(listOf(Triple("tap", 100, 350)), fx.renderer.touches)
+        assertTrue(touched.result.shot.out.warnings.single().endsWith("히트 테스트가 없다"), "${touched.result.shot.out.warnings}")
+    }
+
     @Test fun `정착 없는 touch 는 정착하지 않고 Touched 만 알린다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
@@ -157,6 +204,63 @@ class AgentActionsTest {
         val none = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test", until = "Card.kt:99") } as ScrollResult.Settled
         assertEquals(0f to 1600f, wheeled())
         assertTrue(none.sought && none.found == null, "$none")
+    }
+
+    @Test fun `화면 수 없이 빈 --until 은 한 화면만, 대상이 있으면 10화면까지 굴린다`() {
+        val uc = opened()
+        for ((until, px) in listOf("" to 1600f, " " to 1600f, "Card.kt:99" to 16000f)) {
+            scrollable(listOf(node("Text", 5, 0)))
+            fx.renderer.scrolls.clear()
+            val scrolled = runBlocking { uc.live.scroll(null, horizontal = false, at = null, by = "test", until = until) } as ScrollResult.Settled
+            assertEquals(0f to px, wheeled(), "until='$until'")
+            assertEquals(until.isNotBlank(), scrolled.sought, "until='$until'")
+        }
+    }
+
+    private data class Reads(val looks: Int, val lists: Int, val semantics: Int)
+
+    private fun readsBetweenWheels(scroll: () -> Unit): Reads = with(fx.renderer) {
+        val roll = onScroll
+        val at = ArrayList<Reads>()
+        onScroll = { dx, dy -> at += Reads(looks.get(), listReads.get(), semanticsReads.get()); roll(dx, dy) }
+        scroll()
+        Reads(at.last().looks - at.first().looks, at.last().lists - at.first().lists, at.last().semantics - at.first().semantics)
+    }
+
+    private fun rows(count: Int) {
+        var offset = 0
+        fun redraw() {
+            val items = (0 until count).map { ListItem(it, null, 0, it * 400 - offset, 1000, 400) }.filter { it.y + it.h > 0 && it.y < 2000 }
+            fx.renderer.liveTree = LiveTree(
+                1000, 2000, items.map { ViewNode("Row", "Card.kt", 20, 0, it.y, 1000, it.y + it.h) },
+                listOf(LazyList(0, 0, 1000, 2000, true, count, items.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + it.h) })),
+                listOf(ListState(1, true, count, 1000, 2000, 0, true, true, items, 0 to 0)),
+                items.map { SemanticNode(0, it.y, 1000, it.y + it.h, Semantics(text = "${it.index + 1}번")) },
+            )
+        }
+        fx.renderer.onScroll = { _, dy -> offset = (offset + dy.toInt()).coerceIn(0, count * 400 - 2000); redraw() }
+        redraw()
+    }
+
+    @Test fun `굴리는 동안 화면을 읽는 횟수는 대상이 요구하는 만큼이다`() {
+        val uc = opened()
+        fun reads(until: String?) = readsBetweenWheels { runBlocking { uc.live.scroll(2.0, horizontal = false, at = null, by = "test", until = until) } }
+        scrollable(listOf(node("Text", 5, 0)))
+        assertEquals(Reads(0, 16, 16), reads(null), "목록 없는 화면")
+        scrollable(listOf(node("Text", 5, 0)))
+        assertEquals(Reads(2, 20, 20), reads("Card.kt:99"), "목록 밖 소스 줄")
+        scrollable(listOf(node("Text", 5, 0)))
+        assertEquals(Reads(0, 20, 22), reads("없는 글자"), "목록 밖 글자")
+        rows(30)
+        assertEquals(Reads(0, 16, 16), reads(null), "목록")
+        rows(30)
+        assertEquals(Reads(0, 22, 16), reads("Card.kt:20#30"), "목록 안 소스 줄")
+        rows(30)
+        assertEquals(Reads(0, 22, 18), reads("없는 글자"), "목록 안 글자")
+        rows(30)
+        assertEquals(Reads(0, 11, 9), reads("8번"), "목록 안에서 찾은 글자")
+        rows(10)
+        assertEquals(Reads(0, 16, 10), reads(null), "도중에 끝에 닿은 목록")
     }
 
     @Test fun `음수는 위로, 가로는 가로로, 끝이면 moved 가 거짓이다`() {

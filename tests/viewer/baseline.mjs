@@ -9,6 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { serverFetch, viewerFile, requireServer, toBoard } from './prevue-server.mjs';
 import { openChrome } from './browser.mjs';
+import { attachStore } from './interaction.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -35,31 +36,14 @@ const size = {
   assets,
 };
 
-// 테스트의 메시지 재생만 가로챈다. 실제 SSE의 boot와 상태 모양은 그대로 쓴다.
 function instrument() {
-  window.__bench = { states: [], errors: [], warnings: [], replaying: false, serial: 0 };
+  window.__bench = { errors: [], warnings: [], serial: 0 };
   const bench = window.__bench;
   addEventListener('error', event => {
     const list = event.message === 'ResizeObserver loop completed with undelivered notifications.' ? bench.warnings : bench.errors;
     list.push(event.message);
   });
   addEventListener('unhandledrejection', event => bench.errors.push(String(event.reason)));
-  const NativeSource = EventSource;
-  window.EventSource = class extends NativeSource {
-    constructor(...args) {
-      super(...args);
-      bench.source = this;
-      this.addEventListener('message', event => {
-        if (bench.replaying && event.isTrusted) { event.stopImmediatePropagation(); return; }
-        const arrived = performance.now();
-        const message = JSON.parse(event.data);
-        if (message.type !== 'state') return;
-        bench.latest = message.state;
-        if (!bench.replaying) bench.states.push(message.state);
-        if (bench.pending && message.state.who === bench.pending.marker) bench.pending.arrived = arrived;
-      });
-    }
-  };
   const matches = state => {
     const board = document.querySelector('#boardView');
     const focus = document.querySelector('#focusView');
@@ -71,16 +55,16 @@ function instrument() {
       return cards.every(card => {
         const node = document.querySelector('#cards .card[data-i="' + card.index + '"]');
         return node && (node.querySelector('.fn')?.textContent ?? '') === card.label &&
-          (!card.ok || node.querySelector('.cstage img')?.getAttribute('src') === card.imageUrl);
+          (!card.ok || node.querySelector('.cstage img')?.dataset.url === card.imageUrl);
       });
     }
     return state.screen === 'focus' && focus && !focus.hidden && board?.hidden &&
       document.querySelector('#wsName')?.textContent === (state.focus.name || state.focus.fn || state.focus.previewId) &&
-      document.querySelector('#shot')?.getAttribute('src')?.startsWith(state.focus.streamUrl || state.focus.imageUrl);
+      document.querySelector('#shot')?.dataset.url?.startsWith(state.focus.streamUrl || state.focus.imageUrl);
   };
   const observe = () => {
     const p = bench.pending;
-    if (!p?.arrived || document.querySelector('#who')?.textContent !== p.marker || !matches(p.state)) return;
+    if (!p || document.querySelector('#who')?.textContent !== p.marker || !matches(p.state)) return;
     const domMs = performance.now() - p.arrived;
     bench.pending = null;
     clearTimeout(p.timer);
@@ -89,12 +73,13 @@ function instrument() {
   new MutationObserver(observe).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   bench.replay = state => new Promise((resolve, reject) => {
     if (bench.pending) throw Error('겹친 측정');
-    bench.replaying = true;
     const marker = 'viewer-baseline-' + ++bench.serial;
-    const next = { ...state, boot: bench.latest.boot, version: bench.latest.version + 1, who: marker };
+    const next = { ...state, boot: window.__boot, version: window.__store.st.version + 1, who: marker };
     const timer = setTimeout(() => { bench.pending = null; reject(Error('DOM 반영 시간 초과: ' + marker)); }, 10000);
     bench.pending = { marker, state: next, timer, resolve };
-    bench.source.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'state', state: next }) }));
+    const data = JSON.stringify({ type: 'state', state: next });
+    bench.pending.arrived = performance.now();
+    window.__events.dispatchEvent(new MessageEvent('message', { data }));
   });
   bench.idle = () => new Promise((resolve, reject) => {
     const end = performance.now() + 10000;
@@ -120,10 +105,11 @@ const post = async (path, body = {}) => {
 try {
   browser = await openChrome({ timeout: 30_000, wait: 30_000, diagnostics: null, shared: false });
   const { send, evaluate, until } = browser;
-  const stateOf = async file => {
-    await until(`__bench.states.some(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);
-    return evaluate(`__bench.states.findLast(s=>s.board?.file===${JSON.stringify(file)} && s.screen==='board' && !s.busy && s.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok)))`);
+  const settledState = async condition => {
+    await until(`(state=>!!state && !state.busy && (${condition}))(__store.st)`);
+    return evaluate('structuredClone(__store.st)');
   };
+  const stateOf = file => settledState(`state.screen==='board' && state.board?.file===${JSON.stringify(file)} && state.board.groups.every(g=>g.cards.every(c=>c.rendered && c.ok))`);
   const replay = async state => {
     const result = await evaluate(`__bench.replay(${JSON.stringify(state)})`);
     await evaluate('__bench.idle()');
@@ -141,26 +127,22 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${instrument.toString()})()` });
   const url = new URL(viewer); url.searchParams.set('lang', 'en');
   await send('Page.navigate', { url: viewerFile(url.href) });
+  await until(`document.readyState==='complete' && !!window.__events`);
+  await attachStore(evaluate);
   await stateOf(initial.board.file);
   const boardFile = join(fixture, 'PearlPreviews.kt');
-  await evaluate('__bench.states=[]');
   await post('/viewer/open', { file: boardFile });
   const board = await stateOf(boardFile);
   const active = board.tabs.find(tab => tab.active);
   if (!initial.tabs.some(tab => tab.key === active.key)) openedKey = active.key;
   assert.equal(board.board.groups.flatMap(group => group.cards).length, 30, 'Pearl 보드 30장');
-  await evaluate('__bench.states=[]');
   await post('/viewer/focus', { index: board.board.groups[0].cards[0].index });
-  await until(`__bench.states.some(s=>s.screen==='focus' && !s.busy && s.focus?.streamUrl)`);
-  const focus = await evaluate(`__bench.states.findLast(s=>s.screen==='focus' && !s.busy && s.focus?.streamUrl)`);
-  await evaluate('__bench.states=[]');
+  const focus = await settledState(`state.screen==='focus' && state.focus?.streamUrl`);
   await post('/viewer/exit');
   await stateOf(boardFile);
-  await evaluate('__bench.states=[]');
   await post('/viewer/tab', { key: initial.tabs.find(tab => tab.active).key });
   const other = await stateOf(initial.board.file);
-  // 이후에는 원래 SSE가 새 버전을 끼워 넣지 않도록 재생 모드에서만 잰다.
-  await evaluate('__bench.replaying=true');
+  await evaluate('window.__replaying=true');
   const scenarios = { board: [board], focus: [focus], tab: [board, other] };
   const results = {};
   for (const [name, states] of Object.entries(scenarios)) {
@@ -183,7 +165,7 @@ try {
     format: 1, measuredAt: new Date().toISOString(), revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     environment: { platform: platform(), arch: arch(), cpu: cpus()[0].model, node: process.version, browser: (await send('Browser.getVersion')).product, viewport: [1440, 900], deviceScaleFactor: 1, reducedMotion: false },
     harnessSha256: createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),
-    method: 'synthetic message replay through native EventSource; real Pearl SSE states; version and who marker replaced; arrival to matching DOM MutationObserver; decode and animation completion excluded',
+    method: 'synthetic message replay through the viewer state handler; real Pearl states; version and who marker replaced; arrival before JSON parse to matching DOM MutationObserver; signature check, image load and animation completion excluded',
     size, scenarios: results, warnings: await evaluate('__bench.warnings'),
   };
   await mkdir(dirname(output), { recursive: true });

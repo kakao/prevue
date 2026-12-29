@@ -76,9 +76,9 @@ class GalleryCards(
         val spec = specs[index]
         gallery.fail(file, specs.size, index)
         val t = monotonic.nowNs()
-        val out = engine.showAside(spec.copy(previewId = spec.previewId + SUFFIX))
+        val pending = engine.showAside(spec.copy(previewId = spec.previewId + SUFFIX))
         val why = try {
-            val shot = live.shot(out, null, t, BY)
+            val shot = live.shot(pending, null, t, BY)
             if (shot.out.ok && shot.out.image != null) return Sheet.Drawn(gallery.keep(file, specs.size, index, shot.out))
             shot.out.message
         } catch (e: Exception) {

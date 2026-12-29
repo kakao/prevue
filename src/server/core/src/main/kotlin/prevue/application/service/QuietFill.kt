@@ -1,6 +1,7 @@
 package prevue.application.service
 
 import prevue.application.lang.MonotonicClock
+import prevue.application.lang.runCatchingCancellable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -15,12 +16,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.BoardEpoch
+import prevue.application.domain.model.AsideRound
 import prevue.application.domain.model.ScreenSize
 import prevue.application.domain.model.Shot
 import prevue.application.domain.model.WorkspaceState
 import prevue.application.domain.model.phrase
-import prevue.application.domain.model.RenderOutput
+import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
 @Inject
@@ -41,7 +42,7 @@ class QuietFill(
 
     fun start() {
         scope.launch {
-            ws.state.map(::roundOf).distinctUntilChanged().collectLatest { round ->
+            ws.state.map(WorkspaceState::asideRound).distinctUntilChanged().collectLatest { round ->
                 if (round == null) return@collectLatest
                 try { fill(round) } catch (e: Exception) {
                     if (e is CancellationException) throw e
@@ -51,20 +52,15 @@ class QuietFill(
         }
     }
 
-    private data class Round(val epoch: BoardEpoch, val gen: Int, val focus: Int, val postures: Long?, val shown: ScreenSize?)
-
-    private fun roundOf(s: WorkspaceState): Round? =
-        s.board?.takeIf { s.interactive }?.let { Round(it.epoch, it.gen, it.focus, s.livePostures()?.round, s.shownTarget()?.second) }
-
     private sealed interface Step {
         data object Done : Step
         data object Later : Step
-        class Posture(val round: Long, val d: ScreenSize, val out: RenderOutput, val t: Long) : Step
+        class Posture(val round: Long, val d: ScreenSize, val pending: PendingRender, val t: Long) : Step
         class Missed(val round: Long, val d: ScreenSize, val why: String?) : Step
         class Card(val next: Int) : Step
     }
 
-    private suspend fun fill(round: Round) {
+    private suspend fun fill(round: AsideRound) {
         var from = 0
         while (true) {
             if (ws.reloadPending) { waitQuiet(round, maxOf(quietMs, MIN_RETRY_MS)); continue }
@@ -83,7 +79,7 @@ class QuietFill(
         }
     }
 
-    private suspend fun waitQuiet(round: Round, ms: Long) {
+    private suspend fun waitQuiet(round: AsideRound, ms: Long) {
         waiting.value = round.gen
         try { delay(ms) } finally {
             waiting.value = null
@@ -91,11 +87,13 @@ class QuietFill(
         }
     }
 
-    private suspend fun step(round: Round, from: Int): Step = ws.exclusive { ed ->
-        if (roundOf(ws.now) != round) return@exclusive Step.Done
+    private suspend fun step(round: AsideRound, from: Int): Step = ws.exclusive { ed ->
+        if (ws.now.asideRound() != round) return@exclusive Step.Done
         if (ws.reloadPending || quietFor() < quietMs) return@exclusive Step.Later
         postureStep()?.let { return@exclusive it }
-        boards.startNextAside(ed, from, QUIET_BY)?.let { Step.Card(it + 1) } ?: Step.Done
+        val drawn = runCatchingCancellable { boards.startNextAside(ed, from, QUIET_BY) }
+        if (drawn.getOrNull() == null) ed.update { it.copy(asidesEndedAt = round) }
+        drawn.getOrThrow()?.let { Step.Card(it + 1) } ?: Step.Done
     }
 
     private suspend fun postureStep(): Step? {
@@ -103,20 +101,21 @@ class QuietFill(
         val (_, shown) = ws.now.shownTarget() ?: return null
         val d = ps.next(shown) ?: return null
         val t = monotonic.nowNs()
-        val out = try { engine.showAside(ps.specOf(d)) } catch (e: Exception) {
+        val pending = try { engine.showAside(ps.specOf(d)) } catch (e: Exception) {
             if (e is CancellationException) throw e
             return Step.Missed(ps.round, d, e.toString())
         }
+        val out = pending.out
         if (!out.ok) return Step.Missed(ps.round, d, out.message?.text)
         println("[prevue] 자세 ${d.key} 미리 그림 ${monotonic.elapsedMs(t)}ms ${out.width}x${out.height}")
-        return Step.Posture(ps.round, d, out, t)
+        return Step.Posture(ps.round, d, pending, t)
     }
 
     private suspend fun postureShot(s: Step.Posture): Shot = try {
-        live.shot(s.out, null, s.t, LiveShot.POSTURE)
+        live.shot(s.pending, null, s.t, LiveShot.POSTURE)
     } catch (e: Exception) {
         if (e is CancellationException) throw e
-        Shot(s.out.copy(ok = false, message = phrase("render.writeFailed", "why" to e)), null, 0, LiveShot.POSTURE, 0)
+        Shot(s.pending.out.copy(ok = false, message = phrase("render.writeFailed", "why" to e)), null, 0, LiveShot.POSTURE, 0)
     }
 
     private fun quietFor(): Long = minOf(engine.msSinceInput(), monotonic.elapsedMs(ws.now.lastRenderNs))
