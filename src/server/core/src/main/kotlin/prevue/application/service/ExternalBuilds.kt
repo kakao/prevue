@@ -19,8 +19,7 @@ import prevue.application.port.GalleryShots
 import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
-@Inject
-class ExternalBuilds(
+class ExternalBuilds @Inject internal constructor(
     private val ws: Workspace,
     private val engine: Engine,
     private val compiler: Compiler,

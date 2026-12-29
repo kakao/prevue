@@ -9,3 +9,5 @@ internal fun SourceFileRepository.requireInProject(id: SourceId): SourceId {
     ensure(inProject(id)) { phrase("tabs.outside", "target" to id.location) }
     return id
 }
+
+internal fun SourceFileRepository.requireProjectSource(path: String): SourceId = requireInProject(identify(path))

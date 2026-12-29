@@ -24,8 +24,7 @@ import prevue.domain.model.phrase
 import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
-@Inject
-class QuietFill(
+class QuietFill @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,

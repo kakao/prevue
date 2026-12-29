@@ -13,7 +13,7 @@ class EngineAccessRuleTest {
     @Test fun `Core · 조립에서 엔진 포트를 쥐는 곳은 액터 · 프레임 루프 · status · 조립 시작뿐이다`() {
         assertTrue(files.size > 50, "본체를 못 찾았다 — 작업 디렉터리: ${File("").absolutePath}")
         assertEquals(
-            listOf("application/service/Engine.kt", "application/service/LiveLoop.kt", "application/service/Status.kt", "assembly/StartServer.kt"),
+            listOf("application/service/Engine.kt", "application/service/LiveLoop.kt", "application/service/WorkspaceStatus.kt", "assembly/StartServer.kt"),
             EngineRule.holders(files),
         )
     }
@@ -32,7 +32,7 @@ class EngineAccessRuleTest {
             "domain/model/D.kt" to "class D(private val r: PreviewRenderer)\n",
             "common/C.kt" to "class C(private val r: LiveSessionFactory)\n",
             "B.kt" to "class B(private val r: PreviewRenderer)\n",
-            "application/service/Status.kt" to "val s = engine.loaderGen + engine.codeChanged()\n",
+            "application/service/WorkspaceStatus.kt" to "val s = engine.loaderGen + engine.codeChanged()\n",
             "assembly/StartServer.kt" to "renderer.protect { k }; renderer.buildChanged()\n",
             "infrastructure/bindings/RenderBindings.kt" to "val engine = RenderEngine(s, l, o)\nlog(engine.bootstrapMs); engine.codeChanged()\n",
             "infrastructure/bindings/RendererLoss.kt" to "engine.await().lost; engine.buildChanged()\n",
@@ -40,7 +40,7 @@ class EngineAccessRuleTest {
         )
         assertEquals(listOf("B.kt", "application/service/A.kt", "common/C.kt", "domain/model/D.kt"), EngineRule.holders(planted))
         assertEquals(
-            listOf("application/service/Status.kt → codeChanged", "assembly/StartServer.kt → buildChanged", "infrastructure/bindings/RenderBindings.kt → codeChanged",
+            listOf("application/service/WorkspaceStatus.kt → codeChanged", "assembly/StartServer.kt → buildChanged", "infrastructure/bindings/RenderBindings.kt → codeChanged",
                 "infrastructure/bindings/RendererLoss.kt → buildChanged"),
             EngineRule.outOfQueue(planted),
         )
@@ -52,7 +52,7 @@ object EngineRule {
     private val port = Regex("""\b(PreviewRenderer|LiveSessionFactory)\b""")
     private val observed = setOf("bootstrapMs", "loaderGen", "tasksOnLoader", "outputLocation", "outBytes", "outMaxBytes", "touchModeError")
     private val outside = mapOf(
-        "application/service/Status.kt" to (Regex("""\bengine\.(\w+)""") to observed),
+        "application/service/WorkspaceStatus.kt" to (Regex("""\bengine\.(\w+)""") to observed),
         "assembly/StartServer.kt" to (Regex("""\brenderer\.(\w+)""") to setOf("protect")),
         "infrastructure/bindings/RenderBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("bootstrapMs")),
         "infrastructure/bindings/RendererLoss.kt" to (Regex("""\bengine\.(\w+)""") to setOf("await")),

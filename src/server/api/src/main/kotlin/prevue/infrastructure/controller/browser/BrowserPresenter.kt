@@ -31,10 +31,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import prevue.infrastructure.controller.http.Relay
-import prevue.application.service.Live
-import prevue.application.service.Status
+import prevue.application.service.LivePreview
+import prevue.application.service.WorkspaceStatus
 import prevue.domain.model.Selection
-import prevue.domain.model.Status as StatusView
+import prevue.domain.model.Status
 import prevue.domain.model.Tab
 import prevue.domain.model.VacantTab
 import prevue.domain.model.WorkspaceEvent
@@ -45,8 +45,8 @@ import prevue.common.PrevueDispatchers
 internal class BrowserPresenter(
     clock: Clock,
     relay: Relay,
-    private val status: Status,
-    private val live: Live,
+    private val status: WorkspaceStatus,
+    private val live: LivePreview,
     target: ViewerTarget,
     private val dispatchers: PrevueDispatchers,
 ) {
@@ -57,7 +57,7 @@ internal class BrowserPresenter(
     private val statuses = status.observeChanges().map { status.read() }
     private val liveSizes = live.screen.map { it?.image?.let { img -> img.width to img.height } }.distinctUntilChanged()
 
-    private class Frame(val state: BrowserState, val now: StatusView)
+    private class Frame(val state: BrowserState, val now: Status)
 
     val state: StateFlow<BrowserState> = combine(statuses, side, liveSizes) { now, viewer, liveSize ->
         Frame(BrowserStates.build(now, viewer.copy(liveSize = liveSize), ++version), now)

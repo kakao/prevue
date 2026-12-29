@@ -4,8 +4,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import prevue.domain.model.phrase
-import prevue.application.service.Live
-import prevue.application.service.Status
+import prevue.application.service.LivePreview
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.domain.model.FileMatch
 import prevue.domain.model.Pointed
@@ -16,15 +17,16 @@ import prevue.infrastructure.controller.browser.BrowserPresenter.PointResult
 @Inject
 internal class BrowserPointing(
     private val core: BrowserPresenter,
-    private val status: Status,
-    private val live: Live,
+    private val status: WorkspaceStatus,
+    private val catalog: PreviewCatalog,
+    private val live: LivePreview,
     private val tabs: Tabs,
 ) {
     private var pending: Pointed? = null
     private val chosen = HashMap<String, String>()
 
     suspend fun point(fileName: String, line: Int, at: Pointed): PointResult {
-        val match = status.resolveFile(fileName)
+        val match = catalog.resolveFile(fileName)
         val path = core.onLine { remembered(fileName, match) } ?: when (match) {
             is FileMatch.Path -> match.path
             is FileMatch.Ambiguous -> return core.onLine {

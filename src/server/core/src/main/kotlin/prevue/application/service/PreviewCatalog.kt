@@ -12,6 +12,9 @@ import prevue.domain.model.ComposableDefinition
 import prevue.domain.model.ComposablePreview
 import prevue.domain.model.ComposablePreviews
 import prevue.domain.model.PreviewFile
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.FileMatch
+import prevue.domain.model.SourceIndex
 import prevue.domain.model.PreviewIndex
 import prevue.domain.model.SourceId
 import prevue.domain.model.SourceFile
@@ -21,8 +24,7 @@ import prevue.application.port.SourceFileRepository
 import prevue.domain.model.WorkspaceEvent
 
 @SingleIn(AppScope::class)
-@Inject
-internal class PreviewCatalog(
+class PreviewCatalog @Inject internal constructor(
     private val ws: Workspace,
     private val previews: PreviewRepository,
     private val sources: SourceFileRepository,
@@ -56,6 +58,16 @@ internal class PreviewCatalog(
 
     private val catalog = MutableStateFlow(Catalog())
 
+    fun findSource(path: String): SourceFile? = sources.find(path)?.let(sources::source)
+
+    fun resolveFile(fileName: String): FileMatch = sources.resolve(fileName)
+
+    fun sourceIndex(): SourceIndex? = sources.index()
+
+    fun listPreviews(path: String): List<PreviewSpec> = listPreviews(sources.requireProjectSource(path))
+
+    fun listPreviews(file: SourceId): List<PreviewSpec> = previews.inFile(file)
+
     fun list(): List<PreviewFile>? = index()?.files
 
     fun index(): PreviewIndex? = catalog.value.takeIf { it.ready }?.index
@@ -70,13 +82,13 @@ internal class PreviewCatalog(
         return ComposablePreviews(name, index.composables[name].orEmpty(), found)
     }
 
-    fun moduleOf(composable: String): String? {
+    internal fun moduleOf(composable: String): String? {
         val index = index() ?: return null
         val definitions = index.composables[composable] ?: index.innerComposables[composable]
         return definitions.orEmpty().map { it.file.module }.distinct().singleOrNull()
     }
 
-    suspend fun build() {
+    internal suspend fun build() {
         for (f in sources.sourceFiles()) {
             currentCoroutineContext().ensureActive()
             scan(f)
@@ -85,7 +97,7 @@ internal class PreviewCatalog(
         ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
 
-    fun update(changed: List<SourceId>, deleted: List<SourceId>) {
+    internal fun update(changed: List<SourceId>, deleted: List<SourceId>) {
         var hit = false
         for (f in deleted) hit = put(f, null) or hit
         for (f in changed) hit = scan(sources.source(f)) or hit
