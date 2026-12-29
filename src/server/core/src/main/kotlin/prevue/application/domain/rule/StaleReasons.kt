@@ -22,10 +22,10 @@ object StaleReasons {
         messages.lineSequence().firstOrNull { it.isNotBlank() }?.let(::Verbatim))
 
     fun resources(at: Instant, files: List<String>, shown: SourceId?, why: Phrase? = null) = reason(at, files,
-        phrase("stale.resources"), phrase("stale.resources.remedy", "file" to placeholder(shown)), why, missesSave = true)
+        phrase("stale.resources"), phrase("stale.resources.remedy", "file" to placeholder(shown)), why).copy(missesSave = true)
 
     fun expectActual(at: Instant, files: List<String>) = reason(at, files,
-        phrase("stale.expectActual"), phrase("stale.expectActual.remedy"), missesSave = true)
+        phrase("stale.expectActual"), phrase("stale.expectActual.remedy")).copy(missesSave = true)
 
     fun buildFiles(at: Instant, files: List<String>, shown: SourceId? = null) = reason(at, files,
         phrase("stale.buildFiles"), phrase("stale.buildFiles.remedy", "file" to placeholder(shown)))
@@ -60,9 +60,8 @@ object StaleReasons {
 
     private fun who(own: Boolean) = if (own) phrase("stale.who.own") else phrase("stale.who.deps")
 
-    private fun reason(
-        at: Instant, files: List<String>, what: Phrase, remedy: Phrase, message: Phrase? = null, pending: Boolean = false, missesSave: Boolean = false,
-    ) = StaleReason(files, what, remedy, at.toString(), message, pending, missesSave)
+    private fun reason(at: Instant, files: List<String>, what: Phrase, remedy: Phrase, message: Phrase? = null, pending: Boolean = false) =
+        StaleReason(files, what, remedy, at.toString(), message, pending)
 }
 
 val WorkspaceState.buildPending: Boolean get() = stale[StaleReasons.BUILD]?.pending == true
