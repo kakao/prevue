@@ -97,6 +97,7 @@ class BrowserPresenterTest {
         assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
         runBlocking { uc.tabs.openPreview(fx.previewFile("B").path, null, emptyMap(), "test") }
         uc.workspace.awaitBoardFilled()
+        runBlocking { uc.boards.awaitFills() }
         val hidden = { uc.workspace.now.tabs.first().board!!.cards[1] }
         val before = hidden().result
         val shown = now()
