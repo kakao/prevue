@@ -24,14 +24,20 @@ def copy_client(repo, output):
 
 
 def bake(repo, output):
+    for part in PARTS:
+        target = output / part
+        if target.is_symlink() or target.exists() and not target.is_dir():
+            raise ValueError(f"Cannot replace output directory: {target}")
+    legacy = output / "cli"
+    if legacy.exists() and not legacy.is_symlink():
+        if not (legacy / "launcher/locations.py").is_file() and not (legacy / "clients/cli/main.py").is_file():
+            raise ValueError(f"Unrecognized cli directory: {legacy}")
     with tempfile.TemporaryDirectory(prefix="prevue-client-") as scratch:
         staging = Path(scratch)
         copy_client(repo, staging)
         subprocess.run(["sh", str(repo / "tools/gen-agents.sh"), "--product", str(staging / "skills")], check=True)
         for part in PARTS:
             target, source = output / part, staging / part
-            if target.is_symlink():
-                raise ValueError(f"Cannot replace linked directory: {target}")
             target.mkdir(parents=True, exist_ok=True)
             for old in target.rglob("*"):
                 if old.is_symlink() or old.is_file() and not (source / old.relative_to(target)).is_file():
@@ -40,12 +46,9 @@ def bake(repo, output):
                 if old.is_dir() and not old.is_symlink() and not any(old.iterdir()):
                     old.rmdir()
             shutil.copytree(source, target, dirs_exist_ok=True)
-        legacy = output / "cli"
         if legacy.is_symlink():
             legacy.unlink()
         elif legacy.exists():
-            if not (legacy / "launcher/locations.py").is_file() and not (legacy / "clients/cli/main.py").is_file():
-                raise ValueError(f"Unrecognized cli directory: {legacy}")
             shutil.rmtree(legacy)
 
 

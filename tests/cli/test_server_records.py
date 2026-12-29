@@ -430,12 +430,20 @@ class Cli(unittest.TestCase):
         return port, fake
 
     def test_워크트리_정리는_같은_홈의_다른_서버를_남긴다(self):
+        self.clean_worktree(legacy=False)
+
+    def test_소스만_갱신해도_이전_배포본의_서버를_정리한다(self):
+        self.clean_worktree(legacy=True)
+
+    def clean_worktree(self, legacy):
         root = Path(self.home).resolve() / "checkout"
         copy_checkout(root)
         (root / "tools").mkdir()
         for name in ("dev_client.py", "stop-worktree.py"):
             shutil.copy2(SRC.parent / "tools" / name, root / "tools")
         copy_client(root / "build/plugin")
+        if legacy:
+            (root / "build/plugin/runtime").rename(root / "build/plugin/cli")
         _, mine = self.broken_server(root=str(root / "plugin"))
         _, demo = self.broken_server(root=str(root / "build/plugin"))
         _, other = self.broken_server(root=str(root.parent / "other/plugin"))

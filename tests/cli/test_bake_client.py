@@ -21,7 +21,7 @@ class McpDistribution(unittest.TestCase):
         return {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
 
     def test_rebaking_an_old_install_matches_a_clean_install(self):
-        self.assertFalse((SRC / "clients/cli").exists())
+        self.assertFalse([p for p in (SRC / "clients/cli").rglob("*") if p.is_file() and "__pycache__" not in p.parts])
         with tempfile.TemporaryDirectory() as tmp:
             clean = self.bake(Path(tmp) / "fresh")
             old = Path(tmp) / "old"
@@ -31,6 +31,21 @@ class McpDistribution(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("old")
             self.assertEqual(self.bake(old), clean)
+
+    def test_invalid_output_leaves_the_previous_client_untouched(self):
+        for invalid in ("runtime", "cli"):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as tmp:
+                old = Path(tmp) / "plugin"
+                (old / "bin").mkdir(parents=True)
+                (old / "bin/prevue").write_text("old")
+                if invalid == "runtime":
+                    (old / "runtime").symlink_to(Path(tmp))
+                else:
+                    (old / "cli").mkdir()
+                done = subprocess.run([sys.executable, str(REPO / "tools/bake-client.py"), str(old)], capture_output=True)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertEqual((old / "bin/prevue").read_text(), "old")
+                self.assertFalse((old / "bin/prevue-mcp").exists())
 
     def test_source_and_baked_entrypoints_offer_the_same_tools_and_help(self):
         with tempfile.TemporaryDirectory() as tmp:

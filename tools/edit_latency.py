@@ -31,7 +31,7 @@ import time
 from fixture_http import request
 from pathlib import Path
 
-from dev_client import sdk_argv
+from dev_client import plugin_sdk, sdk_argv
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(os.environ.get("EDIT_LATENCY_HOME") or Path.home() / ".cache/prevue-edit-latency")
@@ -312,7 +312,7 @@ def child_env(watch=None):
 
 
 def prevue(name, *, watch=None, check=True, **arguments):
-    done = subprocess.run(sdk_argv(name, arguments, tree=PLUGIN / "runtime"), cwd=REPO, env=child_env(watch), capture_output=True, text=True)
+    done = subprocess.run(sdk_argv(name, arguments, tree=plugin_sdk(PLUGIN)), cwd=REPO, env=child_env(watch), capture_output=True, text=True)
     try:
         answer = json.loads(done.stdout.strip().rpartition("\n")[2])
     except ValueError:
