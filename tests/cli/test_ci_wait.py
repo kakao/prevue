@@ -369,6 +369,27 @@ class CiWait(unittest.TestCase):
                                          "pr checks": [{"out": PASS}]}, "--until-approved")
                 self.assertEqual(code, want)
 
+    def test_승인_대상_커밋이_없으면_기다린다(self):
+        for commit in (None, {}, {"oid": None}):
+            review = dict(self.review("me", "APPROVED"), commit=commit)
+            self.assertIsNone(ci_wait.review_verdict(self.review_view(reviews=[review])["out"]))
+
+    def test_승인_대기_중_새_head에_승인해도_이전_CI로_통과하지_않는다(self):
+        new = "b" * 40
+        changed = self.review_view(reviews=[self.review("me", "APPROVED", oid=new)])
+        changed["out"]["headRefOid"] = new
+        code, _ = self.run_with({"pr view": self.until_green(changed), "run list": [{"out": RUN}],
+                                 "pr checks": [{"out": PASS}]}, "--until-approved")
+        self.assertEqual(code, 9)
+
+    def test_승인_대기_중_같은_head의_CI가_실패하면_머지하지_않는다(self):
+        approved = self.review_view(reviews=[self.review("me", "APPROVED")])
+        code, _ = self.run_with({"pr view": self.until_green(approved, {"out": OPEN}),
+                                 "run list": [{"out": RUN}], "run view": [{"out": JOBS}],
+                                 "pr checks": [{"out": PASS}, {"out": FAIL}],
+                                 "api --allow-escape-sequences": [{"out": LOG}]}, "--until-approved")
+        self.assertEqual(code, 1)
+
     def test_until_approved_는_예전_head_의_approve_로_끝나지_않는다(self):
         self.assertIsNone(ci_wait.review_verdict(self.review_view(reviews=[self.review("me", "APPROVED", oid="b" * 40)])["out"]))
 

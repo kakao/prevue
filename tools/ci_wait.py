@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""작업 PR 의 필수 CI(CI 의 CI result)를 한 번에 기다려 판정한다 — implement 의 PR 올리기 도구가 부른다.
+"""작업 PR 의 필수 CI(CI 의 CI result)를 한 번에 기다려 판정한다 — submit 스킬이 부른다.
 
     python3 tools/ci_wait.py <PR 번호> [--appear-timeout 600] [--poll 15]
-    python3 tools/ci_wait.py <PR 번호> --until-approved     초록 뒤에도 머지 · approve 까지 기다린다(implement 의 승인)
+    python3 tools/ci_wait.py <PR 번호> --until-approved     초록 뒤에도 머지 · approve 까지 기다린다(사용자 PR 검토)
 
 종료 코드: 0 초록 · 1 CI 실패(실패 job 과 로그 요지를 찍는다) · 2 develop 과 충돌(CI 가 뜨지 않는다)
           · 3 상한 안에 run 이 생기지 않았다 · 4 도구 오류(gh 실패 · PR 이 열려 있지 않다 · API 한도가 풀리지 않는다)
-          · 9 PR head 가 브랜치 head(또는 그 브랜치를 체크아웃한 로컬 HEAD)와 끝내 다르다
+          · 9 PR head 가 브랜치 head(또는 그 브랜치를 체크아웃한 로컬 HEAD)와 끝내 다르거나 승인 대기 대상이 바뀌었다
           --until-approved 이면 0 대신: 5 head 에 approve 가 있다 · 6 머지됐다 · 7 닫혔다 · 8 변경 요청이 있다
 
 왜 스크립트인가: `gh pr checks --required --watch` 는 CI result 가 생기기 전이면 "no required checks reported"로
@@ -221,9 +221,15 @@ def await_verdict(pr, sha, run, timeout, poll):
         time.sleep(poll)
 
 
-def wait(pr, timeout, poll):
+def check_target(expected, actual):
+    if expected and actual != expected:
+        raise HeadMismatch(f"승인 대상 변경 — {expected} → {actual}. 새 대상의 검증과 PR을 대조한다.")
+
+
+def wait(pr, timeout, poll, expected_head=None):
     while True:
         sha = settled_head(pr, poll)
+        check_target(expected_head, sha)
         run = find_run(pr, sha, timeout, poll)
         if run is None:
             print(f"run 없음 — {timeout}초 안에 head {sha[:8]} 의 {WORKFLOW} run 이 생기지 않았다.")
@@ -252,13 +258,13 @@ def review_verdict(view):
     if any(r["state"] == "CHANGES_REQUESTED" for r in latest.values()):
         return 8
     head = view["headRefOid"]
-    if any(r["state"] == "APPROVED" and (r.get("commit") or {}).get("oid", head) == head for r in latest.values()):
+    if head and any(r["state"] == "APPROVED" and (r.get("commit") or {}).get("oid") == head for r in latest.values()):
         return 5
     return None
 
 
-REVIEW_MESSAGES = {5: "approve — head 에 approve 가 있다. 머지한다.", 6: "머지됨", 7: "닫힘 — 머지되지 않고 닫혔다.",
-                   8: "변경 요청 — 리뷰를 읽고 만들기로 돌아간다."}
+REVIEW_MESSAGES = {5: "approve — 현재 head 의 필수 CI와 승인을 확인했다.", 6: "머지됨", 7: "닫힘 — 머지되지 않고 닫혔다.",
+                   8: "변경 요청 — 리뷰를 읽고 구현으로 돌아간다."}
 
 
 def pr_review_view(pr):
@@ -266,11 +272,13 @@ def pr_review_view(pr):
 
 
 def until_approved(pr, timeout, poll):
-    verdict = review_verdict(pr_review_view(pr))
+    initial = pr_review_view(pr)
+    verdict = review_verdict(initial)
     if verdict in (6, 7):
         print(REVIEW_MESSAGES[verdict])
         return verdict
-    code = wait(pr, timeout, poll)
+    head = initial["headRefOid"]
+    code = wait(pr, timeout, poll, head)
     if code != 0:
         return code
     print("머지 · approve 를 기다린다", flush=True)
@@ -278,9 +286,21 @@ def until_approved(pr, timeout, poll):
     while True:
         view = pr_review_view(pr)
         verdict = review_verdict(view)
-        if verdict is not None:
+        if verdict in (6, 7):
             print(REVIEW_MESSAGES[verdict])
             return verdict
+        check_target(head, view["headRefOid"])
+        if verdict == 8:
+            print(REVIEW_MESSAGES[verdict])
+            return verdict
+        if verdict == 5 and view["mergeable"] != "CONFLICTING":
+            if (required_check(pr) or {}).get("bucket") == "pass":
+                print(REVIEW_MESSAGES[verdict], head)
+                return verdict
+            code = wait(pr, timeout, poll, head)
+            if code:
+                return code
+            continue
         conflicts = conflicts + 1 if view.get("mergeable") == "CONFLICTING" else 0
         if conflicts >= CONFLICT_READS:
             raise Conflict
