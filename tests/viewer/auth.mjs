@@ -81,8 +81,8 @@ try {
   await evaluate("document.querySelector('#railAll').click()");
   await until(`document.querySelector('${gallery}')?.naturalWidth > 0`, 30000);
   await evaluate(`document.querySelector('${gallery}').closest('[data-gallery=open]').click()`);
-  await until("document.querySelector('.gsheet-shot img')?.naturalWidth > 0");
-  assert(await evaluate("document.querySelector('.gsheet-shot img').src.startsWith('blob:')"));
+  await until("document.querySelector('[data-sheet=shot] img')?.naturalWidth > 0");
+  assert(await evaluate("document.querySelector('[data-sheet=shot] img').src.startsWith('blob:')"));
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes].filter(path => path !== url && path !== url + 'viewer/request' && path !== url + 'favicon.ico'), []);
   console.log('인증 안내 · 새로고침 · 한 장 전환 · 전용 입구 확인');

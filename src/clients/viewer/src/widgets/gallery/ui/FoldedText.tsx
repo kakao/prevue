@@ -1,6 +1,8 @@
-import { useCallback, useState, type DependencyList } from 'react';
+import { useCallback, useState, type ComponentProps, type DependencyList } from 'react';
 import { fit, fontOf, measure } from '../../../shared/ui/fit';
 import { foldNames, linesOf } from '../model/cards';
+
+type Text = Omit<ComponentProps<'span'>, 'ref' | 'children'>;
 
 function useMeasured(measureText: (el: HTMLElement) => void, deps: DependencyList) {
   return useCallback((el: HTMLElement | null) => {
@@ -14,13 +16,13 @@ function useMeasured(measureText: (el: HTMLElement) => void, deps: DependencyLis
   }, deps);
 }
 
-export function FileName({ title, file, className, part }: { title: string; file: string; className: string; part?: string }) {
+export function FileName({ title, file, ...text }: Text & { title: string; file: string }) {
   const [clipped, setClipped] = useState(false);
   const measured = useMeasured(el => setClipped(el.scrollWidth > el.clientWidth), [title]);
-  return <span ref={measured} className={className} data-gallery={part} data-tip={clipped || title !== file ? file : undefined}>{title}</span>;
+  return <span {...text} ref={measured} data-tip={clipped || title !== file ? file : undefined}>{title}</span>;
 }
 
-export function Names({ names, lines = 1, className, part }: { names: string[]; lines?: number; className: string; part?: string }) {
+export function Names({ names, lines = 1, ...text }: Text & { names: string[]; lines?: number }) {
   const all = names.join(', ');
   const [shownText, setShown] = useState(all);
   const measured = useMeasured(el => {
@@ -29,5 +31,5 @@ export function Names({ names, lines = 1, className, part }: { names: string[]; 
     const more = names.length > 1 ? ` +${names.length - 1}` : '';
     setShown(folded ?? (lines > 1 ? names[0] + more : fit(names[0], room - width(more), font) + more));
   }, [all, lines]);
-  return <span ref={measured} className={className} data-gallery={part} data-tip={shownText === all ? undefined : all}>{shownText}</span>;
+  return <span {...text} ref={measured} data-tip={shownText === all ? undefined : all}>{shownText}</span>;
 }

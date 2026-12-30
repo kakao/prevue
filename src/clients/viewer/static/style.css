@@ -532,82 +532,14 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
       color: var(--on-surface); font: var(--type-label-small); user-select: none; }
 
 @keyframes gcard-breathe { to { opacity: 1; } }
-.gsheet-fig[data-stale] .gsheet-shot img { opacity: var(--gallery-stale); }
-.gsheet-old { position: absolute; left: var(--space-8); top: var(--space-8); z-index: 1; display: inline-flex; align-items: center;
-               padding: 0 var(--space-6); border-radius: var(--corner-full); background: var(--surface); box-shadow: 0 0 0 1px var(--outline-faint);
-               color: var(--on-surface-variant); font: var(--type-label-small); }
-.gsheet-mediabg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--state-hover); opacity: 0; }
-.gsheet[data-veil="wait"] > .gsheet-mediabg::before { animation: gcard-breathe var(--duration-long1) var(--easing-skeleton) infinite alternate; }
-.gsheet[data-veil="wait"] > :is(.gsheet-stage, .gsheet-failed) { visibility: hidden; }
-.gsheet[data-veil="clear"] > :is(.gsheet-stage, .gsheet-failed) { animation: gveil-in var(--duration-long1) var(--easing-decelerate) both; }
 @keyframes gveil-in { from { opacity: 0; scale: var(--motion-enter-scale); } }
-
-.gsheet-layer { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: transparent; color: inherit; overflow: visible; }
-.gsheet-layer::backdrop { display: none; }
-.gsheet-scrim { position: absolute; inset: 0; background: var(--scrim); }
-.gsheet { --cap-h: 0px; position: absolute; display: flex; flex-direction: column; color: var(--on-surface); transform-origin: 0 0; }
-.gsheet[data-morph][data-veil="clear"] > :is(.gsheet-stage, .gsheet-failed) { animation: none; }
-.gsheet-shade { position: absolute; border-radius: var(--corner-large); box-shadow: var(--elevation-4); opacity: 0; transform-origin: 0 0; pointer-events: none; }
-.gsheet-fly { position: absolute; inset: 0; pointer-events: none; color: var(--on-surface); }
-.gsheet-fly-item { position: absolute; display: flex; transform-origin: 0 0; }
-.gsheet-fly-item[data-kind="shot"] { align-items: flex-start; }
-.gsheet-fly-item > * { flex: 1 1 auto; min-width: 0; max-width: none; margin: 0; }
-.gsheet-fly-frame { overflow: hidden; background: var(--surface); box-shadow: var(--elevation-2); }
-.gsheet-fly-frame > .gsheet-shot { display: block; width: 100%; max-width: none; border-radius: 0; box-shadow: none; }
-.gsheet-fly .gsheet-shot img { width: 100%; height: 100%; max-width: none; max-height: none; }
-.gsheet-fly-item[data-stale] .gsheet-shot img { opacity: var(--gallery-stale); }
-.gsheet[data-cap] { --cap-h: calc(var(--space-16) + var(--space-6)); }
-.gsheet-shell { position: absolute; inset: 0; border-radius: var(--corner-large); background: var(--surface); box-shadow: var(--elevation-4); }
-.gsheet-mediabg, .gsheet-failed { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--stage-h) + var(--space-20) * 2); border-radius: var(--corner-large) var(--corner-large) 0 0; }
-.gsheet-mediabg { background: var(--surface-container-high); }
-.gsheet-stage { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-12); height: calc(var(--stage-h) + var(--space-20) * 2); padding: var(--space-20); }
-.gsheet-stage[data-flow="col"] { flex-direction: column; }
-.gsheet-fig { position: relative; flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-6); min-width: 0;
-              max-width: calc((100% - var(--space-12) * (var(--k) - 1)) / var(--k)); }
-.gsheet-stage[data-flow="col"] .gsheet-fig { max-width: 100%; }
-.gsheet-shot { position: relative; max-width: 100%; overflow: hidden; border-radius: var(--corner-medium); background: var(--surface); box-shadow: var(--elevation-2); }
-.gsheet-shot img { display: block; max-width: 100%; width: auto; height: auto; max-height: calc(var(--stage-h) - var(--cap-h)); }
-.gsheet-stage[data-flow="col"] .gsheet-shot img { max-height: calc((var(--stage-h) - var(--space-12) * (var(--k) - 1)) / var(--k) - var(--cap-h)); }
-.gsheet-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-20); text-align: center; }
-.gsheet-failed svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); margin-bottom: var(--space-4); color: var(--error); }
-.gsheet-failed-t { color: var(--on-surface); font: var(--type-label-large); }
-.gsheet-failed-why { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-                     color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
-.gsheet-cap { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface-variant); font: var(--type-label-small); }
-.gsheet-body { position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-20); }
-.gsheet-head { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
-.gsheet-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-title-medium); }
-.gsheet-n { flex: 0 0 auto; color: var(--on-surface-variant); font: var(--type-label-medium); }
-.gsheet-fns { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
-              color: var(--on-surface-variant); font: var(--type-body-medium); overflow-wrap: anywhere; }
-.gsheet-loc { margin-top: var(--space-6); color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
-.gsheet-mod { color: var(--on-surface); font-weight: var(--weight-medium); }
-.gsheet-foot { display: flex; justify-content: flex-end; margin-top: var(--space-8); }
-.gsheet-go { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-8); height: var(--control-medium); margin-right: calc(var(--space-12) * -1); padding: 0 var(--space-12);
-             border: 0; border-radius: var(--corner-medium); background: none; color: var(--on-surface); font: var(--type-label-large); font-weight: var(--weight-semibold); cursor: pointer;
-             transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
-.gsheet-go svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--on-surface-variant); transition: transform var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard); }
-.gsheet-go:hover { background: var(--state-hover); }
-.gsheet-go:hover svg { color: var(--on-surface); transform: translateX(var(--space-4)); }
-.gsheet-go:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.gsheet[data-pointer] .gsheet-go:focus-visible { outline: none; }
-.gsheet.closing > * { pointer-events: none; }
-.gsheet.closing .gsheet-go { background: none; }
-.gsheet-x { position: absolute; top: var(--space-12); right: var(--space-12); z-index: 3; border-radius: var(--corner-full);
-            background: var(--surface); box-shadow: var(--elevation-1); color: var(--on-surface-variant); }
-.gsheet-x:hover { background: var(--surface); box-shadow: var(--elevation-2); color: var(--on-surface); }
-@media (prefers-reduced-motion: reduce) {
-  .gsheet[data-veil="wait"] > .gsheet-mediabg::before { animation: none; opacity: 1; }
-  .gsheet-go:hover svg { transform: none; }
-}
-
 
 .orientation-pick { position: relative; }
 .orientation-pick .zoom-menu { min-width: var(--dock-slider-w); }
 .panel .zoom-menu { bottom: auto; top: calc(100% + var(--space-12)); transform-origin: top right; }
 .orientation-pick .zoom-menu button { justify-content: flex-start; gap: var(--space-8); }
 
-:is(.back, .tb-btn, .zoom > button, .icon-btn, .pc-close, .pc-jump, .chooser .cancel, .gsheet-go):active:not(:disabled) {
+:is(.back, .tb-btn, .zoom > button, .icon-btn, .pc-close, .pc-jump, .chooser .cancel):active:not(:disabled) {
   background: var(--state-pressed); scale: var(--motion-press-scale);
 }
 .bar :is(.rail-toggle, .back):active:not(:disabled) { background: linear-gradient(var(--state-pressed) 0 0), var(--capsule-bg); }

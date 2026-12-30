@@ -550,7 +550,7 @@ const SCENES = {
     const hit = f => `[data-gallery=slot][data-path$="/${f}"] [data-gallery=open]`;
     const drawn = `(() => { const cs = [...document.querySelectorAll("#galleryView [data-gallery=card]")].filter(e => e.getBoundingClientRect().top < innerHeight);
       return cs.length > 0 && cs.every(e => e.dataset.state !== "loading") && [...document.querySelectorAll("#galleryView img")].every(i => i.complete && i.naturalWidth > 0); })()`;
-    const sheet = `[...document.querySelectorAll(".gsheet img")].length >= 3 && [...document.querySelectorAll(".gsheet img")].every(i => i.complete && i.naturalWidth > 0)`;
+    const sheet = `[...document.querySelectorAll("[data-sheet=panel] img")].length >= 3 && [...document.querySelectorAll("[data-sheet=panel] img")].every(i => i.complete && i.naturalWidth > 0)`;
     await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
     try {
       await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
@@ -564,7 +564,7 @@ const SCENES = {
       await c.click(sc.x + sc.w / 2, sc.y + sc.h / 2);
       await c.until(sheet, 60_000);
       await c.key("Escape", "Escape");
-      await c.until(`!document.querySelector(".gsheet")`, 5_000);
+      await c.until(`!document.querySelector("[data-sheet=panel]")`, 5_000);
       await c.evaluate("document.activeElement?.blur(); true");
       await sleep(800);
       await c.evaluate(POINTER);
@@ -580,7 +580,7 @@ const SCENES = {
         await g.press(hit(basename(PEARL.showcase)));
         await c.until(sheet, 10_000);
         await sleep(pace(2400));
-        await g.press(".gsheet-go");
+        await g.press("[data-sheet=go]");
         await c.until(BOARD, 20_000);
         await sleep(pace(2000));
         await c.key("Escape", "Escape");
