@@ -103,9 +103,9 @@ class ServerTest {
             assertTrue(raw("/mod/p.png").let { it.startsWith("HTTP/1.1 200") && it.endsWith("png") })
             for (path in listOf("/../secret.txt", "/../../../secret.txt", "/%2e%2e/secret.txt", "/%2e%2e/%2e%2e/%2e%2e/secret.txt",
                 "/js/../../secret.txt", "/../viewer-static-evil/x.txt", "/..%2fsecret.txt", "/link/secret.txt")) {
-                val res = raw(path)
-                assertTrue(res.startsWith("HTTP/1.1 404"), "$path -> ${res.lineSequence().first()}")
-                assertFalse(res.contains("SECRET"), path)
+                val response = raw(path)
+                assertTrue(response.startsWith("HTTP/1.1 404"), "$path -> ${response.lineSequence().first()}")
+                assertFalse(response.contains("SECRET"), path)
             }
         } finally { runBlocking { gateway.stop() } }
     }
