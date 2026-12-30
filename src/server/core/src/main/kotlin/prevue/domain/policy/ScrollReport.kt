@@ -13,7 +13,10 @@ import prevue.domain.model.SeenItem
 object ScrollReport {
     data class Report(val list: ListSummary?, val appeared: List<SeenItem>, val disappeared: List<GoneItem>, val passed: List<GoneItem> = emptyList())
 
-    data class Pane(val box: List<Int>, val vertical: Boolean, val forward: Boolean, val frame: List<Int> = box, val moved: Boolean = true)
+    data class Pane(
+        val box: List<Int>, val vertical: Boolean, val forward: Boolean, val frame: List<Int> = box, val moved: Boolean = true,
+        val window: Int = 0,
+    )
 
     fun of(before: LiveTree, after: LiveTree, pane: Pane, ours: (String) -> Boolean = { true }, passage: ScrollPassed? = null): Report {
         val now = pickList(before, after, pane) ?: return bySemantics(before, after, pane, ours, passage)
@@ -27,11 +30,11 @@ object ScrollReport {
         val nowIds = seenNow.map(::identity).toSet()
         val appeared = seenNow.filter { identity(it) !in wasIds }.map { item ->
             val box = nowOrigin?.let { screen(it, item) }
-            val at = box?.let { at(after, it, ours) }
-            SeenItem(item.index, item.key, box, round(shown(now, nowOrigin, item)), at, box?.let { within(after.semantics, it) })
+            val at = box?.let { at(after, it, ours, pane.window) }
+            SeenItem(item.index, item.key, box, round(shown(now, nowOrigin, item)), at, box?.let { within(after.semantics, it, pane.window) })
         }
         val disappeared = seenWas.filter { identity(it) !in nowIds }.map { item ->
-            GoneItem(item.index, item.key, wasOrigin?.let { within(before.semantics, screen(it, item)) })
+            GoneItem(item.index, item.key, wasOrigin?.let { within(before.semantics, screen(it, item), pane.window) })
         }
         val summary = ListSummary(now.total, seenNow.minOfOrNull { it.index }, seenNow.maxOfOrNull { it.index }, now.canForward, now.canBackward)
         val passed = passage?.items(now.id).orEmpty().filterKeys { it !in wasIds && it !in nowIds }.values.toList()
@@ -42,7 +45,7 @@ object ScrollReport {
         minOf(visible(s, item), o?.let { inPane(screen(it, item), pane.box, s.vertical) } ?: 1.0)
 
     fun pickList(before: LiveTree, after: LiveTree, pane: Pane): ListState? {
-        val axis = after.states.filter { it.vertical == pane.vertical }
+        val axis = after.states.filter { it.vertical == pane.vertical && it.window == pane.window }
         val changed = axis.filter { s -> before.states.firstOrNull { it.id == s.id }?.let { positions(it) != positions(s) } ?: false }
         changed.singleOrNull()?.let { return it }
         val pool = changed.ifEmpty { if (pane.moved) return null else axis }
@@ -86,8 +89,8 @@ object ScrollReport {
 
     private fun round(v: Double) = (v * 100).roundToInt() / 100.0
 
-    fun at(tree: LiveTree, box: List<Int>, ours: (String) -> Boolean = { true }): String? =
-        tree.nodes.filter { it.sameBox == box && it.line > 0 && it.name.isNotEmpty() && ours(it.file) }
+    fun at(tree: LiveTree, box: List<Int>, ours: (String) -> Boolean = { true }, window: Int = 0): String? =
+        tree.nodes.filter { it.window == window && it.sameBox == box && it.line > 0 && it.name.isNotEmpty() && ours(it.file) }
             .map { NodeTarget.Spec(it.file, it.line, null) }.distinct()
             .firstNotNullOfOrNull { touchAt(tree, box, it) }
 
@@ -100,8 +103,8 @@ object ScrollReport {
         return NodeTarget.Spec(spec.file, spec.line, null).toString() + if (pool.size > 1 || num.list != null) "#${hit.n}" else ""
     }
 
-    fun within(nodes: List<SemanticNode>, box: List<Int>): Semantics? {
-        val inside = nodes.filter { n ->
+    fun within(nodes: List<SemanticNode>, box: List<Int>, window: Int): Semantics? {
+        val inside = nodes.filter { it.window == window }.filter { n ->
             val cx = (n.left + n.right) / 2
             val cy = (n.top + n.bottom) / 2
             cx in box[0] until box[2] && cy in box[1] until box[3] && n.right - n.left <= box[2] - box[0] && n.bottom - n.top <= box[3] - box[1]
@@ -126,7 +129,7 @@ object ScrollReport {
     fun seen(nodes: List<SemanticNode>, pane: Pane): List<SemanticNode> {
         val b = pane.box
         fun covers(n: SemanticNode) = n.left <= b[0] && n.top <= b[1] && n.right >= b[2] && n.bottom >= b[3]
-        return nodes.filter { n -> part(n, pane) > 0 && !covers(n) }.sortedWith(compareBy({ it.top }, { it.left }))
+        return nodes.filter { n -> n.window == pane.window && part(n, pane) > 0 && !covers(n) }.sortedWith(compareBy({ it.top }, { it.left }))
     }
 
     private fun bySemantics(before: LiveTree, after: LiveTree, pane: Pane, ours: (String) -> Boolean, passage: ScrollPassed?): Report {
@@ -137,7 +140,7 @@ object ScrollReport {
             if (byId) theirs.mapTo(HashSet()) { it.id }.let { ids -> mine.filter { it.id !in ids } } else extra(mine, theirs, takeLast)
         val appeared = beyond(now, was, pane.forward).map { n ->
             val box = listOf(n.left, n.top, n.right, n.bottom)
-            SeenItem(null, null, box, round(part(n, pane)), at(after, box, ours), n.semantics)
+            SeenItem(null, null, box, round(part(n, pane)), at(after, box, ours, n.window), n.semantics)
         }
         val disappeared = beyond(was, now, !pane.forward).map { GoneItem(null, null, it.semantics) }
         val shownIds = (was + now).mapNotNull { it.id }.toSet()

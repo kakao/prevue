@@ -4,6 +4,7 @@ import prevue.domain.model.TextEntry
 import prevue.domain.model.InputDelivery
 import prevue.application.port.LiveLook
 import prevue.domain.model.Cover
+import prevue.domain.model.Popup
 import prevue.domain.model.ViewNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -109,6 +110,8 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
     private suspend fun render(semantics: Boolean): LiveLook = current().look(semantics).also { dirty = false }
 
     fun cover(target: ViewNode, x: Int, y: Int): Cover = current().cover(target, x, y)
+
+    fun popupAt(x: Int, y: Int): Popup? = current().popupAt(x, y)
 
     suspend fun touch(type: String, x: Int, y: Int): Long {
         current().touch(type, x, y)

@@ -26,6 +26,7 @@ import prevue.domain.model.EdgeToEdge
 import prevue.domain.model.ListState
 import prevue.domain.model.LiveTree
 import prevue.domain.model.PreviewSpec
+import prevue.domain.model.Popup
 import prevue.domain.model.SemanticNode
 import prevue.domain.model.Phrase
 import prevue.domain.model.phrase
@@ -276,16 +277,17 @@ internal class RenderEngine(
             val pending = renderLive(RenderTiming(0, 0, false), relayout = true)
             val nodes = ViewInfoJson.nodes(outputs.lastCompose)
             val raws = lazyListReader.readIn(l, outputs.lastAdapter)
-            held = raws.mapNotNull { it.handle.state }
+            held = raws.map { it.handle }
             val (lists, states) = LazyListPlacement.placeAll(raws, nodes)
             val spoken = if (semantics) semanticsReader.readIn(l) else emptyList()
             return LiveLook(pending, LiveTree(pending.out.width, pending.out.height, nodes, lists, states, spoken))
         }
 
-        private var held: List<Any> = emptyList()
+        private var held: List<LazyListReflection.Handle> = emptyList()
         override fun lists(): List<ListState> = LazyListPlacement.unplaced(lazyListReader.rereadIn(l(), held))
         override fun semantics(): List<SemanticNode> = semanticsReader.readIn(l())
         override fun cover(target: ViewNode, x: Int, y: Int): Cover = touchReceivers.cover(l(), outputs.lastTree, target, x, y)
+        override fun popupAt(x: Int, y: Int): Popup? = l().popupAt(x, y)
         override fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean {
             val l = l()
             if (scrollBroken != null) return false
@@ -300,13 +302,11 @@ internal class RenderEngine(
             }
         }
         override suspend fun touch(type: String, x: Int, y: Int) {
-            val l = l()
-            l.anchor()
+            val l = l().also { it.anchor() }
             stretch.still { l.touch(type, x, y) }
         }
         override fun type(text: String): TextEntry {
-            val l = l()
-            l.anchor()
+            val l = l().also { it.anchor() }
             val root = l.viewRoot() ?: return TypeResult.InputFailed(NO_ROOT, InputDelivery.NOT_SENT)
             return stretch.still { l.type(root, text) }
         }

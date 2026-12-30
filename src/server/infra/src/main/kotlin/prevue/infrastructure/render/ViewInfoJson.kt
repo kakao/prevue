@@ -22,7 +22,7 @@ internal object ViewInfoJson {
                 val ancestors = if (window == outerWindow) outer else emptyList()
                 val line = (m["lineNumber"] as? Number)?.toInt() ?: -1
                 val beyond = ancestors.filterNot { within(it, b) }.reduceOrNull(::intersect)
-                add(ViewNode(m["name"]?.toString() ?: "", m["fileName"]?.toString() ?: "", line, b[0], b[1], b[2], b[3], beyond))
+                add(ViewNode(m["name"]?.toString() ?: "", m["fileName"]?.toString() ?: "", line, b[0], b[1], b[2], b[3], beyond, window))
                 val hasArea = b[2] > b[0] && b[3] > b[1]
                 val next = if (hasArea && ancestors.lastOrNull() != b) ancestors + listOf(b) else ancestors
                 walk(m["children"] as? List<*> ?: emptyList<Any>(), next, window)

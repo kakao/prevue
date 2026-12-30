@@ -3,11 +3,9 @@ package prevue.infrastructure.render
 import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.model.InputDelivery
+import prevue.domain.model.Popup
 import prevue.common.MonotonicClock
 import android.content.res.Configuration
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -49,7 +47,7 @@ internal class LayoutlibSession(
     private var lastHash = 0L
     private var anchored = false
     private var pressUnseen = false
-    private var lastWheelMs = Long.MIN_VALUE
+    private val wheelInput = WheelInput(::renderSession)
     private var pendingConfig: Configuration? = null
     private var delays: DelayClock = RealDelayClock
 
@@ -316,30 +314,9 @@ internal class LayoutlibSession(
         }
     }
 
-    fun wheel(root: ViewGroup, x: Int, y: Int, dx: Float, dy: Float) {
-        onSession {
-            val ms = maxOf(SystemClock.uptimeMillis(), lastWheelMs + 1).also { lastWheelMs = it }
-            val cfg = ViewConfiguration.get(root.context)
-            val wheel = mouseEvent(ms, MotionEvent.ACTION_SCROLL, x, y) {
-                setAxisValue(MotionEvent.AXIS_VSCROLL, -dy / cfg.scaledVerticalScrollFactor)
-                setAxisValue(MotionEvent.AXIS_HSCROLL, dx / cfg.scaledHorizontalScrollFactor)
-            }
-            dispatch(root, wheel)
-            for (action in intArrayOf(MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT)) {
-                dispatch(root, mouseEvent(ms, action, x, y))
-            }
-        }
-    }
+    fun wheel(content: ViewGroup, x: Int, y: Int, dx: Float, dy: Float) = onSession { wheelInput.roll(content, x, y, dx, dy) }
 
-    private fun mouseEvent(ms: Long, action: Int, x: Int, y: Int, axes: MotionEvent.PointerCoords.() -> Unit = {}): MotionEvent {
-        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
-        val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = x.toFloat(); this.y = y.toFloat(); axes() })
-        return MotionEvent.obtain(ms, ms, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
-    }
-
-    private fun dispatch(root: ViewGroup, ev: MotionEvent) {
-        try { root.dispatchGenericMotionEvent(ev) } finally { ev.recycle() }
-    }
+    fun popupAt(x: Int, y: Int): Popup? = onRenderSession { readViewRoot()?.let { wheelInput.popupAt(it, x, y) } }
 
     fun type(root: ViewGroup, text: String): TextEntry {
         lateinit var entry: TextEntry

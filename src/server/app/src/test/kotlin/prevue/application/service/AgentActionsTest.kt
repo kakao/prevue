@@ -14,6 +14,7 @@ import prevue.domain.model.LazyList
 import prevue.domain.model.ListItem
 import prevue.domain.model.ListState
 import prevue.domain.model.LiveTree
+import prevue.domain.model.Popup
 import prevue.domain.model.SemanticNode
 import prevue.domain.model.Semantics
 import prevue.domain.model.ViewNode
@@ -239,6 +240,25 @@ class AgentActionsTest {
         assertTrue(fx.renderer.scrolls.dropLast(1).all { it[3] <= Scrolling.WHEEL && it[0] == 500f && it[1] == 1000f })
         assertEquals(listOf(500f, 1000f, 0f, 0f), fx.renderer.scrolls.last())
         assertEquals(Container(null, listOf(0, 0, 1000, 2000), "vertical"), scrolled.container)
+    }
+
+    @Test fun `앞에 뜬 창이 있으면 at 없이 그 창의 가운데를 굴린다`() {
+        val uc = opened()
+        scrollable(listOf(node("Text", 5, 0)))
+        fx.renderer.popup = { _, _ -> Popup(1, listOf(100, 400, 500, 1400)) }
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertEquals(0f to 800f, wheeled())
+        assertEquals(listOf(300f, 900f, 0f, 0f), fx.renderer.scrolls.last())
+        assertEquals(Container(null, listOf(100, 400, 500, 1400), "vertical"), scrolled.container)
+    }
+
+    @Test fun `at 으로 겨냥한 목록이 다른 창에 덮였으면 굴리지 않고 그 창을 알린다`() {
+        val uc = covered(Cover.By(listOf(ViewNode("Dialog", "Dialog.kt", 9, 0, 300, 200, 400, window = 1))))
+        fx.renderer.popup = { _, _ -> Popup(1, listOf(0, 300, 200, 400)) }
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:10", by = "test") }
+        assertEquals(ScrollResult.Missed(Miss.Behind("Card.kt:10", Coverer(null, "Dialog", listOf(0, 300, 200, 400)))), scrolled)
+        assertTrue(fx.renderer.scrolls.isEmpty())
+        assertEquals(InputDelivery.NOT_SENT, ActionPolicy.assess(scrolled).delivery)
     }
 
     @Test fun `until 은 한 화면마다 보고, 들어오면 조각마다 보다가 다 보이면 멈춘다`() {

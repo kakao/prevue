@@ -5,6 +5,7 @@ import prevue.domain.model.Cover
 import prevue.domain.model.LiveTree
 import prevue.domain.model.Frame
 import prevue.domain.model.ListState
+import prevue.domain.model.Popup
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.RenderOutput
 import prevue.domain.model.SemanticNode
@@ -29,6 +30,7 @@ interface LiveSession {
     fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean
     suspend fun look(semantics: Boolean = false): LiveLook
     fun cover(target: ViewNode, x: Int, y: Int): Cover
+    fun popupAt(x: Int, y: Int): Popup?
     fun lists(): List<ListState>
     fun semantics(): List<SemanticNode>
     suspend fun renderAt(ms: Long, frameMs: Long = 16): PendingRender

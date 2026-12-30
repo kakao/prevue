@@ -2,6 +2,7 @@ package prevue.domain.policy
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.domain.model.LazyItem
 import prevue.domain.model.LazyList
@@ -119,5 +120,37 @@ class ScrollUntilTest {
         val found = watch.found(t)!!.item
         assertEquals(listOf(0, 200, 1000, 400), found.box)
         assertEquals("Col.kt:5#2", found.at)
+    }
+
+    private fun said(text: String, top: Int, window: Int = 0) = SemanticNode(0, top, 500, top + 100, Semantics(text = text), window = window)
+
+    @Test fun `같은 글자가 팝업과 뒤 화면에 있으면 자리와 상관없이 팝업 것을 먼저 답한다`() {
+        val t = LiveTree(1000, 1000, emptyList(), semantics = listOf(said("확인", 100), said("확인", 700, window = 1)))
+        val match = ScrollUntil.whole(ScrollUntil.Target.Text("확인"), down).found(t)!!
+        assertEquals(listOf(0, 700, 500, 800), match.item.box)
+        assertTrue(match.above)
+        assertEquals(100, ScrollUntil.whole(ScrollUntil.Target.Text("확인"), down).found(t.copy(semantics = t.semantics.take(1)))!!.item.box!![1])
+    }
+
+    @Test fun `목록 칸에는 그 위에 뜬 팝업의 글자가 섞이지 않고, 팝업의 글자는 따로 찾는다`() {
+        val t = LiveTree(1000, 1000, emptyList(), states = listOf(state(rows(0, 4, 0))), semantics = listOf(said("1번", 50), said("알림", 50, window = 1)))
+        assertEquals(Sight.NONE, ScrollUntil.watch(ScrollUntil.Target.Text("알림"), t, down).sight(Observed(t)))
+        assertEquals("1번", ScrollUntil.watch(ScrollUntil.Target.Text("1번"), t, down).found(t)!!.item.semantics?.text)
+        val found = Scrolling.Seek(ScrollUntil.Target.Text("알림"), t, down).found(t) { true }!!
+        assertEquals("알림" to null, found.item.semantics?.text to found.item.index)
+    }
+
+    @Test fun `목록의 칸과 팝업에 같은 글자가 있어도 팝업 것을 답한다`() {
+        val t = LiveTree(1000, 1000, emptyList(), states = listOf(state(rows(0, 4, 0))), semantics = listOf(said("확인", 50), said("확인", 700, window = 1)))
+        assertEquals(700, Scrolling.Seek(ScrollUntil.Target.Text("확인"), t, down).found(t) { true }!!.item.box!![1])
+    }
+
+    @Test fun `팝업을 굴리면 뒤 화면의 목록이 아니라 팝업의 목록에서 찾는다`() {
+        val back = state(rows(0, 4, 0))
+        val front = back.copy(id = 9, window = 1)
+        val t = LiveTree(1000, 1000, emptyList(), states = listOf(back, front), semantics = listOf(said("뒤", 50), said("앞", 50, window = 1)))
+        val pane = down.copy(window = 1)
+        assertEquals("앞", ScrollUntil.watch(ScrollUntil.Target.Text("앞"), t, pane).found(t)!!.item.semantics?.text)
+        assertEquals(9, ScrollReport.pickList(t, t, pane.copy(moved = false))!!.id)
     }
 }

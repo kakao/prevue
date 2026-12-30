@@ -10,18 +10,22 @@ import prevue.infrastructure.render.LazyListReflection.Raw
 
 internal object LazyListPlacement {
     fun placeAll(raws: List<Raw>, nodes: List<ViewNode>): Pair<List<LazyList>, List<ListState>> {
-        val claimed = HashSet<List<Int>>()
-        val placed = raws.map { r -> r to place(r, nodes, claimed) }
-        return placed.mapNotNull { it.second?.list } to placed.map { (r, p) -> state(r, p?.origin) }
+        val claimed = HashMap<Int?, HashSet<List<Int>>>()
+        val placed = raws.map { raw ->
+            val on = raw.handle.window
+            raw to place(raw, if (on == null) nodes else nodes.filter { it.window == on }, claimed.getOrPut(on, ::HashSet))
+        }
+        return placed.mapNotNull { it.second?.list } to placed.map { (r, p) -> state(r, p) }
     }
 
     fun unplaced(raws: List<Raw>): List<ListState> = raws.map { state(it, null) }
 
     private class Placed(val list: LazyList, val origin: Pair<Int, Int>?)
 
-    private fun state(r: Raw, origin: Pair<Int, Int>?) = ListState(
+    private fun state(r: Raw, placed: Placed?) = ListState(
         r.handle.id, r.vertical, r.total, r.width, r.height, r.start, r.handle.canForward, r.handle.canBackward,
-        r.cells.map { ListItem(it.index, it.key, it.x, it.y, it.w, it.h) }, origin,
+        r.cells.map { ListItem(it.index, it.key, it.x, it.y, it.w, it.h) }, placed?.origin,
+        r.handle.window ?: placed?.list?.window ?: 0,
     )
 
     private class Fit(val dx: Int, val dy: Int, val matched: List<ViewNode>)
@@ -31,7 +35,7 @@ internal object LazyListPlacement {
         val byBox = HashMap<List<Int>, ViewNode>()
         free.forEach { n -> byBox.putIfAbsent(key(r, n.left, n.top, n.right, n.bottom), n) }
         val fit = bestFit(r, free, byBox, nodes)
-        if (fit == null || fit.matched.isEmpty()) return if (r.cells.isEmpty()) emptyList(r, nodes)?.let { Placed(it, null) } else null
+        if (fit == null || fit.matched.isEmpty()) return if (r.cells.isEmpty()) emptyList(r, nodes) else null
         fit.matched.forEach { claimed += it.sameBox }
         val box = viewport(r, fit, nodes)
         val items = r.cells.map { c ->
@@ -43,17 +47,18 @@ internal object LazyListPlacement {
                 else -> LazyItem(c.index, c.line, l, box[1], l + c.w, box[3])
             }
         }
+        val on = fit.matched.first().window
         val origin = when {
             !r.crossFills -> fit.dx to fit.dy
             r.vertical -> box[0] to fit.dy
             else -> fit.dx to box[1]
         }
-        return Placed(LazyList(box[0], box[1], box[2], box[3], r.vertical, r.total, items), origin)
+        return Placed(LazyList(box[0], box[1], box[2], box[3], r.vertical, r.total, items, on), origin)
     }
 
-    private fun emptyList(r: Raw, nodes: List<ViewNode>): LazyList? {
+    private fun emptyList(r: Raw, nodes: List<ViewNode>): Placed? {
         val f = nodes.filter { it.right - it.left == r.width && it.bottom - it.top == r.height }.distinctBy { it.sameBox }.singleOrNull() ?: return null
-        return LazyList(f.left, f.top, f.right, f.bottom, r.vertical, r.total, emptyList())
+        return Placed(LazyList(f.left, f.top, f.right, f.bottom, r.vertical, r.total, emptyList(), f.window), null)
     }
 
     private fun bestFit(r: Raw, free: List<ViewNode>, byBox: Map<List<Int>, ViewNode>, all: List<ViewNode>): Fit? {

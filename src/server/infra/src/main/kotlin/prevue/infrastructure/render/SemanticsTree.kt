@@ -12,7 +12,7 @@ import prevue.common.runCatchingCancellable
 internal object SemanticsTree {
     class Read(val nodes: List<SemanticNode>, val failure: Throwable?)
 
-    fun read(root: View): Read {
+    fun read(root: View, window: ComposeWindow = ComposeWindow.CONTENT): Read {
         val view = composeView(root) ?: return Read(emptyList(), null)
         val keys = Keys(view.javaClass.classLoader)
         val owner = view.javaClass.getMethod("getSemanticsOwner").invoke(view)
@@ -21,7 +21,7 @@ internal object SemanticsTree {
         val nodes = buildList {
             fun walk(node: Any) {
                 if (!placed(node)) return
-                runCatchingCancellable { semantics(node, keys)?.let { s -> box(node)?.let { b -> add(node(b, s, size(node), id(node))) } } }
+                runCatchingCancellable { semantics(node, keys)?.let { s -> box(node)?.let { b -> add(node(b, s, size(node), id(node)).on(window)) } } }
                     .onFailure { failure = failure ?: it }
                 children(node).forEach { walk(it) }
             }
@@ -111,6 +111,10 @@ internal object SemanticsTree {
 
     private fun node(b: List<Int>, s: Semantics, size: Pair<Int, Int>?, id: Int?) =
         SemanticNode(b[0], b[1], b[2], b[3], s, size?.first ?: (b[2] - b[0]), size?.second ?: (b[3] - b[1]), id)
+
+    private fun SemanticNode.on(window: ComposeWindow) = copy(
+        left = left + window.left, top = top + window.top, right = right + window.left, bottom = bottom + window.top, window = window.id,
+    )
 
     private fun id(node: Any): Int? = runCatchingCancellable { method(node, "getId", 0).invoke(node) as Int }.getOrNull()
 

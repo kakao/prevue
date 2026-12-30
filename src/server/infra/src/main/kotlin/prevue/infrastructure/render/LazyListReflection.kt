@@ -17,9 +17,9 @@ internal object LazyListReflection {
         val handle: Handle = Handle(),
     )
 
-    class Handle(val id: Int = 0, val canForward: Boolean? = null, val canBackward: Boolean? = null, val state: Any? = null)
+    class Handle(val id: Int = 0, val canForward: Boolean? = null, val canBackward: Boolean? = null, val state: Any? = null, val window: Int? = null)
 
-    fun read(adapter: Any?): List<Raw> {
+    fun read(adapter: Any?, windowOf: (Any) -> Int): List<Raw> {
         val record = adapter?.let { field(it, "slotTableRecord") } ?: return emptyList()
         val states = IdentityHashMap<Any, Unit>()
         fun walk(group: Any) {
@@ -27,12 +27,17 @@ internal object LazyListReflection {
             iterable(call(group, "getCompositionGroups")).forEach { c -> if (c != null) walk(c) }
         }
         iterable(call(record, "getStore")).forEach { data -> if (data != null) walk(data) }
-        return reread(states.keys.toList())
+        return reread(states.keys.map { Handle(state = it, window = window(it, windowOf)) })
     }
 
-    fun reread(states: List<Any>): List<Raw> = states.mapNotNull { runCatchingCancellable { raw(it) }.getOrNull() }
+    fun reread(handles: List<Handle>): List<Raw> =
+        handles.mapNotNull { held -> held.state?.let { runCatchingCancellable { raw(it, held.window) }.getOrNull() } }
 
-    private fun raw(state: Any): Raw? {
+    // 외부: LazyListState · LazyGridState 의 remeasurement 는 목록을 배치한 LayoutNode 다
+    private fun window(state: Any, windowOf: (Any) -> Int): Int? =
+        field(state, "remeasurement")?.let { layout -> runCatchingCancellable { windowOf(layout) }.getOrNull() }
+
+    private fun raw(state: Any, window: Int?): Raw? {
         val info = call(state, "getLayoutInfo") ?: return null
         val vertical = call(info, "getOrientation")?.toString() == "Vertical"
         val (w, h) = unpack(packed(info, "getViewportSize") ?: return null)
@@ -44,7 +49,10 @@ internal object LazyListReflection {
         }
         return Raw(
             vertical, total, w, h, start, crossFills = !grid, cells,
-            Handle(System.identityHashCode(state), call(state, "getCanScrollForward") as? Boolean, call(state, "getCanScrollBackward") as? Boolean, state),
+            Handle(
+                System.identityHashCode(state), call(state, "getCanScrollForward") as? Boolean, call(state, "getCanScrollBackward") as? Boolean,
+                state, window,
+            ),
         )
     }
 

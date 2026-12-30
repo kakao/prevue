@@ -119,6 +119,7 @@ internal fun Miss.toJson(): Map<String, Any?> {
         is Miss.NoSuch -> fail(noSuch(), "matches" to list(candidates), *total(total))
         is Miss.OffScreen -> fail("$at 은 지금 화면에 없다", "matches" to list(candidates))
         is Miss.Covered -> fail(covered(), *by?.let { arrayOf("coveredBy" to it.toJson()) }.orEmpty())
+        is Miss.Behind -> fail("$at $BEHIND", *by?.let { arrayOf("coveredBy" to it.toJson()) }.orEmpty())
         is Miss.Missing -> fail("$at $NOT_IN_TREE")
         is Miss.Broken -> fail("휠을 넣지 못했다 — 렌더러의 모양이 다르다(서버 로그)")
     }
@@ -137,6 +138,8 @@ private fun Coverer.toJson(): Map<String, Any> = listOfNotNull(at?.let { "at" to
 
 private fun Miss.Covered.covered() = "$at 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러내거나 덮은 팝업을 닫은 뒤 다시 누른다" +
     if (by?.at != null) ". 그 요소를 누르려면 coveredBy의 at으로 겨냥한다" else ""
+
+private const val BEHIND = "위에 다른 창(팝업 · 다이얼로그)이 떠 있어 굴리지 않았다 — 그 창을 닫거나, at 없이 불러 그 창을 굴린다"
 
 private const val NOT_IN_TREE = "의 노드가 지금 화면의 트리에 없다"
 

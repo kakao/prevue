@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import prevue.domain.model.ListItem
 import prevue.domain.model.ListState
 import prevue.domain.model.LiveTree
+import prevue.domain.model.Popup
 import prevue.domain.model.SemanticNode
 import prevue.domain.model.Semantics
 import prevue.domain.model.ViewNode
@@ -71,5 +72,18 @@ class ScrollingTest {
         assertEquals(listOf(1.0, 10.0, 3.0), listOf(Scrolling.screens(null, false), Scrolling.screens(null, true), Scrolling.screens(3.0, true)))
         assertEquals(Scrolling.roll(pane, 10.0, horizontal = false), Scrolling.roll(pane, 100.0, horizontal = false))
         assertEquals(Scrolling.Roll(500, 700, 0f, -8000f, 40), Scrolling.roll(pane, -100.0, horizontal = false))
+    }
+
+    @Test fun `at 없이 굴리면 앞에 뜬 팝업의 화면 안 상자를 굴린다`() {
+        val screen = LiveTree(1000, 2000, emptyList())
+        val picked = Scrolling.pick(null, null, false, screen, Popup(2, listOf(-50, 300, 400, 2100))) as Scrolling.Picked.Found
+        assertEquals(listOf(0, 300, 400, 2000) to 2, picked.container.box to picked.window)
+        assertEquals(listOf(0, 0, 1000, 2000) to 0, (Scrolling.pick(null, null, false, screen) as Scrolling.Picked.Found).let { it.container.box to it.window })
+    }
+
+    @Test fun `다른 창에서 움직인 것은 굴러간 것으로 세지 않는다`() {
+        fun at(top: Int) = LiveTree(1000, 1000, listOf(ViewNode("Row", "Col.kt", 5, 0, top, 1000, top + 100, window = 1)))
+        assertFalse(Scrolling.moved(at(0), at(50), listOf(0, 0, 1000, 1000)))
+        assertTrue(Scrolling.moved(at(0), at(50), listOf(0, 0, 1000, 1000), window = 1))
     }
 }

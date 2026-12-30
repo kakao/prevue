@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.domain.model.LazyItem
+import prevue.domain.model.LazyList
 import prevue.domain.model.LiveTree
 import prevue.domain.model.ViewNode
 import prevue.domain.policy.NodeTarget.Pick
@@ -73,5 +75,13 @@ class NodeTargetTest {
         val grid = listOf(0, 213, 1000, 2000)
         assertEquals(listOf(489, 213, 903, 225), NodeTarget.visibleBox(ViewNode("Cut", "Grid.kt", 1, 489, -93, 903, 225, grid), screen))
         assertEquals(listOf(0, 1950, 100, 2000), NodeTarget.visibleBox(n("C", 1, 0, 1950, 100, 2050), screen))
+    }
+
+    @Test fun `목록 위에 뜬 팝업의 노드는 뒤 목록의 순번으로 세지 않는다`() {
+        val back = LazyList(0, 0, 1000, 2000, true, 40, (0 until 10).map { LazyItem(it, it, 0, it * 200, 1000, it * 200 + 200) })
+        val front = LazyList(200, 500, 800, 1100, true, 9, listOf(LazyItem(3, 3, 200, 500, 800, 1100)), window = 1)
+        val row = n("Row", 7, 200, 500, 800, 1100).copy(window = 1)
+        assertNull(NodeTarget.number(listOf(row), listOf(back)).list)
+        assertEquals(4 to front, NodeTarget.number(listOf(row), listOf(back, front)).let { it.all.single().n to it.list })
     }
 }

@@ -173,4 +173,13 @@ class ScrollReportTest {
         passage.sample(ScrollUntil.Observed(tree(list(whole), semantics = both)))
         assertEquals("제목\n부제", passage.items(1).values.single().semantics?.text)
     }
+
+    @Test fun `굴린 창의 것만 보고한다`() {
+        fun said(text: String, top: Int, window: Int) = SemanticNode(0, top, 500, top + 100, Semantics(text = text), window = window)
+        val before = tree(semantics = listOf(said("뒤 1", 0, 0), said("앞 1", 0, 1)))
+        val after = tree(semantics = listOf(said("뒤 2", 0, 0), said("앞 2", 0, 1)))
+        fun appeared(window: Int) = ScrollReport.of(before, after, ScrollReport.Pane(screen, true, true, window = window)).appeared.map { it.semantics?.text }
+        assertEquals(listOf("뒤 2") to listOf("앞 2"), appeared(0) to appeared(1))
+        assertEquals(listOf("앞 1"), ScrollReport.seen(before.semantics, ScrollReport.Pane(screen, true, true, window = 1)).map { it.semantics.text })
+    }
 }

@@ -113,4 +113,14 @@ class LazyListPlacementTest {
         val raw = LazyListReflection.Raw(true, 10, 500, 500, 0, crossFills = false, cells = listOf(LazyListReflection.Cell(0, 0, 0, 0, 123, 45)))
         assertTrue(LazyListPlacement.placeAll(listOf(raw), listOf(node(0, 0, 500, 500))).first.isEmpty())
     }
+
+    @Test fun `뒤 화면과 칸 자리가 같은 팝업의 목록도 제 창의 노드에 놓는다`() {
+        fun raw(window: Int) = LazyListReflection.Raw(true, 10, 1000, 900, 0, crossFills = true,
+            cells = (0 until 3).map { LazyListReflection.Cell(it, it, 0, it * 300, 1000, 300) }, LazyListReflection.Handle(id = window, window = window))
+        val nodes = (0..1).flatMap { window -> (0 until 3).map { node(0, it * 300, 1000, it * 300 + 300).copy(window = window) } }
+        val (lists, states) = LazyListPlacement.placeAll(listOf(raw(0), raw(1)), nodes)
+        assertEquals(listOf(0, 1), lists.map { it.window })
+        assertEquals(listOf(0, 1), states.map { it.window })
+        assertEquals(listOf(0 to 0, 0 to 0), states.map { it.origin })
+    }
 }

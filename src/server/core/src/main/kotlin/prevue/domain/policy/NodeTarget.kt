@@ -72,7 +72,7 @@ object NodeTarget {
 
     private fun home(n: ViewNode, lists: List<LazyList>): LazyList? {
         val (x, y) = center(n)
-        return lists.filter { l -> l.items.any { it.has(x, y) } }.minByOrNull { it.area }
+        return lists.filter { l -> l.window == n.window && l.items.any { it.has(x, y) } }.minByOrNull { it.area }
     }
 
     private fun itemOf(n: ViewNode, list: LazyList): Int {

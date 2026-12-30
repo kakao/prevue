@@ -32,7 +32,7 @@ object ScrollUntil {
         constructor(tree: LiveTree) : this(tree.states, tree.semantics, tree)
     }
 
-    data class Match(val item: SeenItem, val whole: Boolean)
+    data class Match(val item: SeenItem, val whole: Boolean, val above: Boolean = false)
 
     sealed interface Watch {
         val span: Int
@@ -64,7 +64,7 @@ object ScrollUntil {
     private fun same(home: LazyList, list: ListState, origin: Pair<Int, Int>): Boolean {
         val (x, y) = origin
         val (l, t) = if (list.vertical) x to y + list.start else x + list.start to y
-        return home.vertical == list.vertical && home.total == list.total && home.left == l && home.top == t
+        return home.window == list.window && home.vertical == list.vertical && home.total == list.total && home.left == l && home.top == t
     }
 
     private fun sight(near: Boolean, whole: Boolean) = when {
@@ -99,7 +99,7 @@ object ScrollUntil {
                     val nodes by lazy { checkNotNull(seen.semantics) }
                     items.filter { item ->
                         val id = ScrollReport.identity(item)
-                        settled[id] ?: says(ScrollReport.within(nodes, ScrollReport.screen(origin, item)), want.text).also { hit ->
+                        settled[id] ?: says(ScrollReport.within(nodes, ScrollReport.screen(origin, item), pane.window), want.text).also { hit ->
                             if (hit || full(s, origin, item)) settled[id] = hit
                         }
                     }
@@ -114,7 +114,7 @@ object ScrollUntil {
             val match = s.items.filter { shown(s, o, it) > 0 }.filter { item ->
                 when (want) {
                     is Want.Index -> item.index == want.index
-                    is Want.Text -> says(ScrollReport.within(after.semantics, ScrollReport.screen(o, item)), want.text)
+                    is Want.Text -> says(ScrollReport.within(after.semantics, ScrollReport.screen(o, item), pane.window), want.text)
                 }
             }
             val ordered = if (pane.forward) match.sortedBy { it.index } else match.sortedByDescending { it.index }
@@ -122,9 +122,9 @@ object ScrollUntil {
             val box = ScrollReport.screen(o, pick)
             val at = when (want) {
                 is Want.Index -> want.spec.toString()
-                is Want.Text -> ScrollReport.at(after, box, ours)
+                is Want.Text -> ScrollReport.at(after, box, ours, pane.window)
             }
-            val item = SeenItem(pick.index, pick.key, box, round(shown(s, o, pick)), at, ScrollReport.within(after.semantics, box))
+            val item = SeenItem(pick.index, pick.key, box, round(shown(s, o, pick)), at, ScrollReport.within(after.semantics, box, pane.window))
             return Match(item, full(s, o, pick))
         }
 
@@ -151,11 +151,11 @@ object ScrollUntil {
         }
 
         override fun found(after: LiveTree, ours: (String) -> Boolean): Match? {
-            val ordered = ordered(hits(after.semantics), pane) { listOf(it.left, it.top, it.right, it.bottom) }
+            val ordered = ordered(hits(after.semantics), pane) { listOf(it.left, it.top, it.right, it.bottom) }.sortedByDescending { it.window }
             val pick = ordered.firstOrNull(::full) ?: ordered.firstOrNull() ?: return null
             val box = listOf(pick.left, pick.top, pick.right, pick.bottom)
-            val item = SeenItem(null, null, box, round(shown(pick)), ScrollReport.at(after, box, ours), pick.semantics)
-            return Match(item, full(pick))
+            val item = SeenItem(null, null, box, round(shown(pick)), ScrollReport.at(after, box, ours, pick.window), pick.semantics)
+            return Match(item, full(pick), above = pick.window > pane.window)
         }
 
         private fun hits(nodes: List<SemanticNode>) = nodes.filter { n ->
@@ -195,7 +195,7 @@ object ScrollUntil {
             val shown = main(seen, pane.vertical).coerceAtLeast(0).toDouble() / main(node.sameBox, pane.vertical).coerceAtLeast(1)
             val item = SeenItem(
                 if (inList) n.n - 1 else null, null, node.sameBox, round(minOf(1.0, shown)),
-                ScrollReport.touchAt(after, node.sameBox, spec), ScrollReport.within(after.semantics, node.sameBox),
+                ScrollReport.touchAt(after, node.sameBox, spec), ScrollReport.within(after.semantics, node.sameBox, node.window),
             )
             return Match(item, NodeTarget.shown(node, after))
         }
