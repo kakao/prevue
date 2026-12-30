@@ -144,7 +144,7 @@ internal fun Miss.status() = if (this is Miss.Choose) 409 else 422
 
 internal fun TypeResult.toJson(): Map<String, Any?> = when (this) {
     is TypeResult.Settled -> result.toJson()
-    is TypeResult.NoField -> mapOf(
+    is TypeResult.Rejected -> mapOf(
         "ok" to false, "error" to "포커스된 텍스트 필드가 없다 — touch의 at 인자에 파일:라인을 지정해 필드를 먼저 누른다", "why" to why,
     )
 }

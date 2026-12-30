@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.domain.model.TextEntry
 import prevue.application.port.LiveLook
 import prevue.domain.model.Cover
 import prevue.domain.model.ViewNode
@@ -151,9 +152,9 @@ class Engine(
     suspend fun look(semantics: Boolean = false): LiveLook = call { loop.look(semantics) }
     suspend fun cover(target: ViewNode, x: Int, y: Int): Cover = call { loop.cover(target, x, y) }
     suspend fun touch(type: String, x: Int, y: Int): Long = call { loop.touch(type, x, y) }
-    suspend fun type(text: String): Pair<Long, String?> = call { loop.type(text) }
+    suspend fun type(text: String): Pair<Long, TextEntry> = call { loop.type(text) }
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> = call { loop.wheel(x, y, dx, dy) }
-    internal suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: LiveLoop.Rider): Pair<Long, Boolean> =
+    internal suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: LiveLoop.Rider): LiveLoop.WheelResult =
         call { loop.seek(x, y, dx, dy, pieces, rider) }
     suspend fun watch(on: Boolean) = call { loop.watch(on) }
     suspend fun settled(seq: Long, semantics: Boolean = false): SettledShot = call { loop.await(seq, semantics) }.await()

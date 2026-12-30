@@ -1,5 +1,8 @@
 package prevue.infrastructure.render
 
+import prevue.domain.model.TextEntry
+import prevue.domain.model.TypeResult
+import prevue.domain.model.InputDelivery
 import prevue.common.MonotonicClock
 import android.content.res.Configuration
 import android.os.SystemClock
@@ -338,14 +341,14 @@ internal class LayoutlibSession(
         try { root.dispatchGenericMotionEvent(ev) } finally { ev.recycle() }
     }
 
-    fun type(root: ViewGroup, text: String): String? {
-        var why: String? = null
+    fun type(root: ViewGroup, text: String): TextEntry {
+        lateinit var entry: TextEntry
         onSession {
             val focused = root.findFocus()
-            why = if (focused == null) "포커스된 텍스트 필드가 없다"
-                else try { TextInput.insert(focused, text) } catch (e: Exception) { "글자를 넣지 못했다: $e" }
+            entry = if (focused == null) TypeResult.NoField("포커스된 텍스트 필드가 없다")
+                else try { TextInput.insert(focused, text) } catch (e: Exception) { TypeResult.InputFailed("글자를 넣지 못했다: $e", InputDelivery.UNKNOWN) }
         }
-        return why
+        return entry
     }
 
     fun focusedViewName(): String? {

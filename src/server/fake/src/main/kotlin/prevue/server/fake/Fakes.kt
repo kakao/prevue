@@ -1,5 +1,7 @@
 package prevue.server.fake
 
+import prevue.domain.model.TextEntry
+import prevue.domain.model.TypeResult
 import prevue.domain.model.ResourceFile
 import prevue.application.port.LiveLook
 import prevue.domain.model.Verbatim
@@ -118,7 +120,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
             return true
         }
         override suspend fun touch(type: String, x: Int, y: Int) { touches += Triple(type, x, y); onTouch(type, x, y) }
-        override fun type(text: String): String? = typeError
+        override fun type(text: String): TextEntry = typeError?.let { TypeResult.NoField(it) } ?: textEntry
         override fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean { scrolls += listOf(x.toFloat(), y.toFloat(), dx, dy); onScroll(dx, dy); return true }
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame {
             ticks.incrementAndGet()
@@ -157,6 +159,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var onScroll: (Float, Float) -> Unit = { _, _ -> }
     val touches = CopyOnWriteArrayList<Triple<String, Int, Int>>()
     @Volatile var typeError: String? = null
+    @Volatile var textEntry: TextEntry = TextEntry.Commit.ACCEPTED
 
     override suspend fun codeChanged() {
         codeChanges++
