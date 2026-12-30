@@ -8,8 +8,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const systemUi = examples[1].focus?.systemUi ?? null;
 function Live() {
-  const dock = useLiveScene();
-  return <><section id="focusView"><WorkspaceStage /></section><WorkspacePanel shown dock={dock} systemUi={systemUi} /><ZoomControls shown /></>;
+  const { attach, dock } = useLiveScene();
+  return <><section id="focusView" ref={attach}><WorkspaceStage /></section><WorkspacePanel shown dock={dock} systemUi={systemUi} /><ZoomControls shown /></>;
 }
 export const Device: Story = { render: () => <div className="story-stage"><WorkspaceBody><Live /></WorkspaceBody></div> };
 export const MenuOpen: Story = { ...Device, play: () => { document.getElementById('pnSum')!.click(); } };

@@ -79,7 +79,6 @@
   "stories/workspace.tsx": [
     "architecture/no-effect useLayoutEffect useShot 61c696e9aa56",
     "architecture/no-effect useLayoutEffect WorkspaceBody 8bfb2f293165",
-    "architecture/no-effect useLayoutEffect WithView 07bee4c9cfc6",
-    "architecture/no-effect useLayoutEffect useLiveScene 6d0dac9cdce2"
+    "architecture/no-effect useLayoutEffect WithView 07bee4c9cfc6"
   ]
 }

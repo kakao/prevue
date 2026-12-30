@@ -25,7 +25,7 @@ function ZoomButtons({ actions, menu }: { actions?: ZoomActions; menu: boolean }
   return <>
     <button type="button" id="zoomOutBtn" className={styles.out} aria-label={phrase('zoom.out')} data-tip={phrase('zoom.out.tip')} disabled={disabled} onClick={actions?.zoomOut}>{MINUS}</button>
     <button type="button" id="zoomPct" className={styles.percent} aria-haspopup="menu" aria-expanded={menu} disabled={disabled}
-      data-tip={phrase(real ? 'zoom.tip.real' : 'zoom.tip.fit')} onClick={e => menus.toggle('zoom', e.detail === 0)}>{pct}%</button>
+      data-tip={phrase(real ? 'zoom.tip.real' : 'zoom.tip.fit')} onClick={e => menus.toggle('zoom', e.detail === 0)}>{actions ? null : pct + '%'}</button>
     <button type="button" id="zoomInBtn" className={styles.in} aria-label={phrase('zoom.in')} data-tip={phrase('zoom.in.tip')} disabled={disabled} onClick={actions?.zoomIn}>{PLUS}</button>
     <button type="button" id="zoomFitBtn" className={styles.fit} data-tip={phrase('zoom.fit.tip')} disabled={disabled}
       tabIndex={atFit ? -1 : 0} aria-hidden={atFit} onClick={actions?.zoomFit}>{phrase('zoom.fit')}</button>

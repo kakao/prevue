@@ -61,10 +61,12 @@ export type Server = {
 };
 export type Display = { state: ViewerState | null; statusState: ViewerState | null; resize: ResizeStatus | null; draw: number };
 
+export function focusTarget(s: ViewerState) {
+  return JSON.stringify([tabOf(s), s.board?.file, s.board?.focus, s.focus?.previewId]);
+}
+
 export function sameTarget(before: ViewerState, after: ViewerState | null) {
-  return !!after && before.screen === after.screen && tabOf(before) === tabOf(after)
-    && before.board?.file === after.board?.file && before.board?.focus === after.board?.focus
-    && before.focus?.previewId === after.focus?.previewId;
+  return !!after && before.screen === after.screen && focusTarget(before) === focusTarget(after);
 }
 
 export function acceptState(server: Server, next: ViewerState, transitioning: boolean, retryPreparation: boolean) {
@@ -80,7 +82,9 @@ export function acceptState(server: Server, next: ViewerState, transitioning: bo
 
 export function nextDisplay({ latest, connection }: Server, current: Display): Display {
   if (connection || !latest || current.state === latest) return current;
-  const resize = resizeStatusOf(current.state?.focus, latest.focus) ?? current.resize;
+  const resize = current.state && !current.state.error && sameTarget(current.state, latest)
+    ? resizeStatusOf(current.state.focus, latest.focus) ?? current.resize
+    : null;
   const held = statusHeld(latest, resize);
   return {
     state: latest,

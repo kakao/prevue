@@ -1,3 +1,3 @@
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-8);
   padding: var(--space-8); color: var(--on-surface-variant); font: var(--type-body-small); pointer-events: none; }
-:global(.resize-scene.measuring) .loading { position: fixed; inset: 0; }
+:global(.resize-scene.measuring + .stage) .loading { position: fixed; inset: 0; }

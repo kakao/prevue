@@ -35,17 +35,20 @@ describe('createResizeQueue', () => {
     await expect(latest).resolves.toBe('sent');
   });
 
-  it('continues with the waiting request after a send fails', async () => {
+  it('reports only the latest failure and continues after a stale failure', async () => {
     const first = deferredSend();
-    const send = vi.fn().mockReturnValueOnce(first.result).mockResolvedValueOnce(undefined);
-    const request = createResizeQueue(send, new AbortController().signal);
+    const report = vi.fn();
+    const latest = new Error('latest');
+    const send = vi.fn().mockReturnValueOnce(first.result).mockRejectedValueOnce(latest);
+    const request = createResizeQueue(send, new AbortController().signal, report);
     const sent = request({ size: 'original' });
     const waiting = request({ size: '320x640' });
 
     first.reject(new Error('network error'));
 
     await expect(sent).resolves.toBe('failed');
-    await expect(waiting).resolves.toBe('sent');
+    await expect(waiting).resolves.toBe('failed');
+    expect(report.mock.calls).toEqual([[latest]]);
     expect(send.mock.calls).toEqual([[{ size: 'original' }], [{ size: '320x640' }]]);
   });
 

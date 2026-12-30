@@ -187,6 +187,19 @@ try {
   await check(`!document.querySelector('#shot').dataset.url?.startsWith('/stream')`, "준비 중 숨겨진 탭은 늦은 프레임으로 스트림을 열지 않음");
   await send("Page.bringToFront"); await ready(); await send("Target.closeTarget", { targetId });
   await check(`!document.querySelector('#rlW').disabled && document.querySelector('#workspaceLoading').hidden`, "탭 복귀 시 준비를 마치고 조작 재개");
+  await exit();
+  await until(`!document.querySelector('.morph')`);
+  await click(".card .go");
+  await until(`(() => {
+    const fade = document.querySelector('.morph')?.getAnimations().find(a => a.effect.getKeyframes().some(k => k.opacity==='0'));
+    if (!fade) return false;
+    fade.pause();
+    return true;
+  })()`);
+  const cover = await send("Target.createTarget", { url: "about:blank" });
+  await until(`document.hidden`);
+  await check(`!document.querySelector('.morph')`, "첫 그림을 넘기는 도중 탭을 떠나도 자리 표시가 남지 않음");
+  await send("Page.bringToFront"); await ready(); await send("Target.closeTarget", { targetId: cover.targetId });
   await exit(); hold = true;
   await click(".card .go"); await pending();
   hold = false;

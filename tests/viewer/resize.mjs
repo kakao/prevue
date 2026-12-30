@@ -71,9 +71,10 @@ try {
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
+  await evaluate("window.__stage = document.querySelector('#stage'); window.__parent = __stage.parentElement; void 0");
   await post("/viewer/focus", { index: 0 });
   await untilOperable(until, `document.querySelector('#shot').naturalWidth > 0`);
-  await check(`!document.querySelector('#resizeScene').hidden`, "인터랙티브에서 피커 표시");
+  await check(`!document.querySelector('#resizeScene').hidden && document.querySelector('#stage')===__stage && __stage.parentElement===__parent`, "인터랙티브에서 무대와 부모를 유지하고 피커 표시");
   await post("/viewer/resize", { size: "original" });
   await untilOperable(until, `!__store.st.focus.size`);
   // 기기 독의 폭 상한 — 독의 조작 버튼이 아이콘만이라 가장 넓은 독(펼친 접는 기기, 영어)이 인셋 영역 보기 칸까지 522px 안팎이다(1000 창 실측). 버튼에 글자가 돌아오면 넘는다.
@@ -194,7 +195,12 @@ try {
   await check(`!('choice' in __store.st.focus.deviceInsets) && !('applied' in __store.st.focus.deviceInsets) && !('supported' in __store.st.focus.deviceInsets) && __store.st.focus.deviceInsets.values.statusBars.top>0`, "켬끔 필드 없이 인셋을 늘 전달");
   await orient('portrait');
   await beginFoldProbe();
-  await click("#dcFold"); await untilOperable(until, `__store.st.focus.size.folded`);
+  await click("#dcFold");
+  await until(`!document.querySelector('#rig').hidden`);
+  await evaluate(`document.querySelector('#zoomInBtn').click()`);
+  await check(`!document.querySelector('#rig').hidden && document.querySelector('#zoomFitBtn').tabIndex===0 && document.querySelector('#zoomFitBtn').getAttribute('aria-hidden')!=='true'`, "접는 중 확대해도 맞춤 단추에 바로 초점을 옮길 수 있다");
+  await evaluate(`document.querySelector('#zoomFitBtn').click()`);
+  await untilOperable(until, `__store.st.focus.size.folded`);
   await endFoldProbe("Fold8 portrait");
   // 장면이 쉬어도 치수 숫자는 잠시 굴러간다 — 다 굴러간 값을 읽는다
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
@@ -311,6 +317,7 @@ try {
   const gripFrom = await gripAt(), gripW = await evaluate(`__store.st.focus.size.widthDp`), gripH = await evaluate(`__store.st.focus.size.heightDp`);
   await evaluate(`window.__resizes=0`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripFrom, button: "left", buttons: 1, clickCount: 1 });
+  await evaluate(`document.querySelector('#rlGrip').dispatchEvent(new PointerEvent('pointerdown',{pointerId:99,pointerType:'touch',button:0,bubbles:true}))`);
   for (let i = 1; i <= 5; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gripFrom.x - 12 * i, y: gripFrom.y + 16 * i, button: "left", buttons: 1 }); await pause(80); }
   await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
   await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 서버까지 가고 라이브 그림이 그대로 보인다");
@@ -529,7 +536,7 @@ try {
   if (screenshot) { const r = await send("Page.captureScreenshot", { format: "png" }); await writeFile(screenshot, Buffer.from(r.data, "base64")); }
   await post("/viewer/exit", {});
   await until(`__store.st.screen==='board' && document.querySelector('#resizeScene').hidden`);
-  await check(`!document.body.classList.contains('resizing-ui') && document.querySelector('#stage').parentElement.classList.contains('wrap')`, "보드 복귀 때 피커와 크기 해제");
+  await check(`!document.body.classList.contains('resizing-ui') && document.querySelector('#stage')===__stage && __stage.parentElement===__parent && !__stage.closest('.resize-wrap')`, "보드 복귀 때 피커와 크기 해제");
   console.log(`총 ${checked}개 통과`);
 } finally {
   await browser?.close();

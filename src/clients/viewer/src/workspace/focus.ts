@@ -3,7 +3,8 @@ import { get, post } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../widgets/preview-board';
-import { store } from '../runtime/store';
+import { focusTarget } from '../entities/session';
+import { session, store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
 import { byPick, clearPick, flatten, hitIn, hover, imageSize, leave, narrow, noteShown, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
@@ -22,13 +23,13 @@ export function findWorkspaceParts(viewer: HTMLElement): WorkspaceParts {
   const $ = <T extends HTMLElement>(id: string) => viewer.querySelector<T>('#' + id)!;
   const stage = $('stage');
   return {
-    focusView: $('focusView'), wrap: stage.parentElement!, stage, shot: $<HTMLImageElement>('shot'), box: $('box'), pickBox: $('pickBox'), marks: $('marks'),
+    focusView: $('focusView'), wrap: stage.closest<HTMLElement>('.wrap')!, stage, shot: $<HTMLImageElement>('shot'), box: $('box'), pickBox: $('pickBox'), marks: $('marks'),
     scene: $('resizeScene'), insetMarks: $('insetMarks'), geometry: $('resizeGeometry'), panel: $('panel'), zoomCtl: $('zoomCtl'), header: [$('back'), $('wsTitle')],
   };
 }
 
 export type Frame = { el: HTMLElement; rect: DOMRect; radius: Radii; shadow: string; url: string; ratio: number };
-type Flight = { m: ReturnType<typeof frameMorph>; same: boolean; hidden: HTMLElement[]; entering?: boolean; ready?: boolean; landed?: boolean; lead?: number; giveUp?: number };
+type Flight = { m: ReturnType<typeof frameMorph>; same: boolean; hidden: HTMLElement[]; entering?: boolean; ready?: boolean; landed?: boolean; lead?: number; giveUp?: number; raf?: number };
 
 export type Workspace = ReturnType<typeof createWorkspace>;
 
@@ -75,7 +76,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
 
   let sentW = 0, viewportTimer = 0;
   function reportViewport() {
-    if (document.hidden || !streaming() || focusView.hidden || !fullW) return;
+    if (document.hidden || resizeUI.preparing() || !streaming() || focusView.hidden || !fullW) return;
     clearTimeout(viewportTimer);
     viewportTimer = window.setTimeout(() => {
       if (resizeUI.moving()) { reportViewport(); return; }
@@ -107,7 +108,13 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     } catch (err) { if (valid()) setStatus(phrase('focus.tree.failed', { why: (err as Error).message }), 'error'); }
   }
 
+  let stillImage: AbortController | undefined;
   function render(f: Focus | null) {
+    const next = f && store.st ? focusTarget(store.st) : null;
+    if (next !== zoomFor || f?.interactive || stillImage && shot.dataset.url !== f?.imageUrl) {
+      stillImage?.abort();
+      stillImage = undefined;
+    }
     if (picks.change(f ? store.st : null)) {
       treeRequest++;
       treeUrl = shownTree = null;
@@ -117,10 +124,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (!interactive) { device.drop(); menus.close('device'); }
     stage.classList.toggle('live', interactive);
     ppd = f ? f.pxPerDp || null : null;
-    if (!f || f.previewId !== zoomFor) {
+    if (!f || next !== zoomFor) {
+      if (flight?.entering || fading) stopFlight();
       menus.closeAll();
       resizeUI.disable();
-      zoomFor = f?.previewId ?? null;
+      zoomFor = next;
       fullW = fullH = sentW = 0;
       clearTimeout(viewportTimer);
       delete shot.dataset.fullW; delete shot.dataset.fullH;
@@ -128,32 +136,38 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       setZoom(1, 0, 0, false);
     }
     if (!f) {
-      if (flight?.entering) stopFlight();
-      resizeUI.disable();
       stopStream(shot);
       shot.removeAttribute('src');
       shot.dataset.url = '';
-      for (const g of stage.querySelectorAll('img.ghost')) g.remove();
       return;
     }
     const st = store.st!;
     stage.style.cursor = interactive ? 'pointer' : 'crosshair';
     if (f.treeUrl !== treeUrl) loadFocusTree(f.treeUrl);
-    if (resizeUI.update(f, st.error)) return;
+    if (resizeUI.update(f, st.error, !!session.display.getState().resize)) return;
     setZoom(zoom.z, zoom.x, zoom.y, false);
-    if (shot.dataset.url !== f.imageUrl) swapImage(shot, f.imageUrl);
+    if (!stillImage) {
+      stillImage = new AbortController();
+      swapImage(shot, f.imageUrl, stillImage.signal);
+    }
   }
 
   let flight: Flight | null = null;
+  let fading: Flight | null = null;
+  let skipDeparture: (() => void) | undefined;
   const sameRatio = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a / b - 1) < .01;
   const decorations = (on: boolean, ms: number) => {
     for (const el of [scene, panel, zoomCtl, ...header]) { el.style.setProperty('--deco-dur', ms + 'ms'); el.classList.toggle('deco-off', !on); }
   };
   function stopFlight() {
+    skipDeparture?.();
+    fading?.m.cancel();
+    fading = null;
     if (!flight) return;
     const f = flight;
     flight = null;
     clearTimeout(f.lead); clearTimeout(f.giveUp);
+    if (f.raf) cancelAnimationFrame(f.raf);
     f.m.cancel();
     for (const el of f.hidden) el.classList.remove('morph-target');
     focusView.classList.remove('morph-hold');
@@ -165,7 +179,17 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     clearTimeout(f.lead); clearTimeout(f.giveUp);
     focusView.classList.remove('morph-hold');
     decorations(true, motionMs('--duration-short4'));
-    f.m.finish(f.same ? 150 : 0);
+    const fade = f.m.finish(f.same ? 150 : 0);
+    if (fade) {
+      fading = f;
+      fade.then(() => { if (fading === f) fading = null; });
+    }
+  }
+  function onLanding(f: Flight, run: () => void) {
+    f.m.landed.then(() => {
+      if (flight !== f) return;
+      f.raf = requestAnimationFrame(() => { if (flight === f) run(); });
+    });
   }
   function morphIn(src: Frame | null) {
     stopFlight();
@@ -179,12 +203,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       shadow: [src.shadow, cs.boxShadow], a: src.url, b: same ? null : '', swapAt: 0, swapMs: 250 });
     const f: Flight = flight = { m, same, hidden: [], entering: true, ready: !resizeUI.preparing(), landed: false };
     f.lead = window.setTimeout(() => { if (flight === f) decorations(true, motionMs('--duration-short4')); }, MORPH_LEAD);
-    m.landed.then(() => requestAnimationFrame(() => {
-      if (flight !== f) return;
+    onLanding(f, () => {
       f.landed = true;
       if (!f.same || f.ready) { handOver(f); return; }
       f.giveUp = window.setTimeout(() => handOver(f), 5000);
-    }));
+    });
   }
   function prepareFailed() { if (flight?.entering) handOver(flight); }
   function firstFrame() {
@@ -204,14 +227,22 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     const frozen = streaming() && shot.naturalWidth ? freeze(shot) : null;
     let timer = 0;
     const delay = new Promise<void>(resolve => { timer = window.setTimeout(resolve, motionMs('--duration-short2')); });
+    let skipped = false, started = false;
     const restore = () => {
+      skipDeparture = undefined;
       motion.removeEventListener('abort', restore);
       clearTimeout(timer);
       decorations(true, 0);
     };
+    skipDeparture = () => {
+      skipped = true;
+      restore();
+      if (!started && !motion.aborted) { update(); done(); }
+    };
     motion.addEventListener('abort', restore, { once: true });
     Promise.all([frozen, delay]).then(() => {
-      if (motion.aborted) return;
+      if (motion.aborted || skipped) return;
+      started = true;
       stage.style.setProperty('--z', '1');
       const src = frameOf(stage)!;
       stage.style.removeProperty('--z');
@@ -219,6 +250,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       transition(() => {
         update();
         restore();
+        if (skipped || document.hidden) return;
         let t = target();
         const dst = t && frameOf(t);
         if (!t || !dst || !dst.rect.width || !src.url) { miss(); return; }
@@ -233,7 +265,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
         const m = frameMorph({ from: src.rect, to, radius: [src.radius, dst.radius], shadow: [src.shadow, dst.shadow],
           a: src.url, b: dst.url, swapAt: same ? 400 : 0, swapMs: same ? 150 : 250, ceiling: () => stuckHead(t) });
         const f: Flight = flight = { m, same, hidden: [t] };
-        m.landed.then(() => requestAnimationFrame(() => { if (flight !== f) return; flight = null; for (const el of f.hidden) el.classList.remove('morph-target'); m.finish(0); }));
+        onLanding(f, () => {
+          flight = null;
+          for (const el of f.hidden) el.classList.remove('morph-target');
+          m.finish(0);
+        });
       }, done, { workspace: true, signal: motion });
     });
   }
@@ -314,11 +350,20 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     stage.style.transform = resizeUI.zoom(animate) || zoom.z === 1 ? '' : zoomTransform(zoom);
     wrap.style.setProperty('--z', String(zoom.z));
     stage.classList.toggle('zoomed', zoom.z > 1);
-    showZoom();
+    zoomView.set(drawPercent());
     reportViewport();
   }
+  let animating = false;
+  function drawPercent() {
+    const label = zoomLabel(zoom, realZ());
+    const button = zoomCtl.querySelector('#zoomPct');
+    const text = label.pct + '%';
+    if (button && button.textContent !== text) button.textContent = text;
+    return label;
+  }
   function showZoom() {
-    zoomView.set(zoomLabel(zoom, realZ()));
+    const label = drawPercent();
+    if (!animating) zoomView.set(label);
   }
   function zoomAround(z: number, cx: number, cy: number, animate: boolean) {
     if (resizeUI.preparing()) return;
@@ -347,13 +392,17 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     preparation(on, failed) {
       if (failed) prepareFailed();
       zoomView.set({ disabled: on });
-      if (on) menus.close('zoom');
+      if (on) { clearTimeout(viewportTimer); menus.close('zoom'); }
     },
     firstFrame,
     originalSize() { const c = findCard(store.st?.board, store.st?.board?.focus); return c ? { w: c.widthDp, h: c.heightDp } : null; },
     dimensions(w, h) {
       if (w && h) { fullW = w; fullH = h; shot.dataset.fullW = String(w); shot.dataset.fullH = String(h); sentW = 0; reportViewport(); }
       return { w: fullW, h: fullH };
+    },
+    motion(moving) {
+      animating = moving;
+      if (!moving) { showZoom(); reportViewport(); }
     },
     layout(r, previous) {
       zoom = rebaseZoom(zoom, previous, r);
@@ -365,12 +414,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       stage.style.borderRadius = r.radius.map(v => v + 'px').join(' ');
       Object.assign(insetMarks.style, { left: stage.style.left, top: stage.style.top, width: stage.style.width, height: stage.style.height });
       insetMarks.style.setProperty('--im-bezel', r.bezel + 'px');
-      showZoom();
-      reportViewport();
+      drawPercent();
     },
   });
 
-  resizeUI.dock.view.subscribe(() => {
+  const unsubscribeDock = resizeUI.dock.view.subscribe(() => {
     const { posture, orientFixed } = resizeUI.dock.view.get();
     if (!posture || orientFixed) menus.close('orientation');
   });
@@ -396,7 +444,8 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       clearTimeout(viewportTimer);
-      resizeUI.suspend();
+      stopFlight();
+      resizeUI.disable();
       if (!streaming()) return;
       stopStream(shot);
       const previous = shot.getAttribute('src');
@@ -411,7 +460,13 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     render(null);
   }
 
-  signal.addEventListener('abort', resizeUI.dispose, { once: true });
+  signal.addEventListener('abort', () => {
+    stillImage?.abort();
+    unsubscribeDock();
+    stopFlight();
+    resizeUI.dispose();
+    clearTimeout(viewportTimer);
+  }, { once: true });
 
   return {
     render, resetSession, fitStage, renarrow, syncHistory, morphIn, morphOut,

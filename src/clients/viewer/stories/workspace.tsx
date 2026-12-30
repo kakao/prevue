@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import '../static/style.css';
 import '../static/resize.css';
 import { catalog, createResizeScene, DOCK_START, type DockView, type SceneDock } from '../src/runtime/resize-scene';
@@ -34,12 +34,12 @@ export function idleDock(view: Partial<DockView> = {}): SceneDock {
 
 export function useLiveScene() {
   const [dock, setDock] = useState<SceneDock>();
-  useLayoutEffect(() => {
-    const root = document.getElementById('resizeScene'), stage = document.getElementById('stage');
+  const attach = useCallback((node: HTMLElement | null) => {
+    const root = node?.querySelector<HTMLElement>('#resizeScene'), stage = node?.querySelector('#stage');
     if (!root || !stage) return;
-    document.body.classList.add('resizing-ui'); root.parentElement!.classList.add('resize-wrap'); stage.classList.add('resize-hidden');
+    document.body.classList.add('resizing-ui'); root.closest('.wrap')!.classList.add('resize-wrap'); stage.classList.add('resize-hidden');
     root.classList.add('await-live');
-    const scene = createResizeScene(root, { request: sel => { const size = scene.sizeOf(sel); if (size) scene.update({ sel, ...size }); return Promise.resolve(true); }, layout() {} });
+    const scene = createResizeScene(root, { request: sel => { const size = scene.sizeOf(sel); if (size) scene.update({ sel, ...size }); return Promise.resolve('sent'); }, layout() {} });
     const image = { url: pearlCard.imageUrl!, dpW: pearlCard.widthDp!, dpH: pearlCard.heightDp!, edge: 'var(--surface-container)' };
     scene.setOriginal(image.dpW, image.dpH, image, true);
     scene.image('original', image);
@@ -48,5 +48,5 @@ export function useLiveScene() {
     setDock(scene.dock);
     return () => { scene.enable(false); document.body.classList.remove('resizing-ui'); };
   }, []);
-  return dock;
+  return { attach, dock };
 }

@@ -1,3 +1,4 @@
+import { arcSegments, blurLayers, cameraSlots } from '../../../shared/lib/scene-parts';
 import { memo } from 'react';
 import type { DeviceInsets, Size } from '../../../entities/session';
 import { useMessages } from '../../../shared/i18n/context';
@@ -14,10 +15,30 @@ function useT() {
   };
 }
 
+const cameras = Array.from({ length: cameraSlots }, (_, i) => <div className="cam" key={i} />);
+const buttons = Array.from({ length: 5 }, (_, i) => <div className="btn" key={i} />);
+const strips = Array.from({ length: 4 * (1 + arcSegments) }, (_, i) => <div className="strip" key={i} />);
+
+function Face({ leaf, rear }: { leaf?: boolean; rear?: boolean }) {
+  const screen = leaf || !rear;
+  return <div className={rear ? 'face rear' : 'face front'}>
+    <div className="gloss" /><div className="rim" />
+    {screen && <div className="clip">
+      <img className="ly old" alt="" /><div className="veil" /><img className="ly neu" alt="" />
+      {leaf ? <>
+        {Array.from({ length: blurLayers }, (_, i) => <div key={i} className="smear"><div className="unstretch"><img className="ly" alt="" /></div></div>)}
+        <div className="smear" />
+      </> : <div className="cast" />}
+      {cameras}
+    </div>}
+    <div className="lit" />{screen && <div className="edge ring" />}<div className="home" />
+  </div>;
+}
+
 const Unit = ({ id, hidden }: { id: string; hidden?: boolean }) => <div className="unit" id={id} hidden={hidden}>
-  <div className="btn" /><div className="btn" /><div className="btn" /><div className="btn" /><div className="btn" />
+  {buttons}
   <div className="shell" /><div className="home" /><div className="outline" />
-  <div className="stage"><img className="ly l0" alt="" /><div className="veil" /><img className="ly l1" alt="" /><div className="crease" /><div className="cam" /></div>
+  <div className="stage"><img className="ly l0" alt="" /><div className="veil" /><img className="ly l1" alt="" /><div className="crease" />{cameras}</div>
   <div className="tick t-top" /><div className="tick t-bot" />
 </div>;
 
@@ -32,27 +53,22 @@ export function Ruler() {
 }
 
 export function ResizeScene(insets: StageProps) {
-  return <div className="resize-scene" id="resizeScene" hidden><div className="resize-geometry" id="resizeGeometry">
+  return <div className="resize-scene" id="resizeScene" hidden>
     <Unit id="ua" /><Unit id="ub" hidden />
     <Ruler />
     <InsetMarks {...insets} />
     <div className="rig" id="rig" hidden>
       <div className="lift"><div className="space">
         <div className="plate" />
-        <div className="slab base">
-          <div className="face front"><div className="clip"><img className="ly old" alt="" /><div className="veil" /><img className="ly neu" alt="" /><div className="cast" /><div className="cam" /></div><div className="lit" /><div className="edge ring" /></div>
-          <div className="face rear"><div className="lit" /></div>
-        </div>
-        <div className="slab leaf">
-          <div className="face front"><div className="clip"><img className="ly old" alt="" /><div className="veil" /><img className="ly neu" alt="" /><div className="cam" /></div><div className="lit" /><div className="edge ring" /></div>
-          <div className="face rear"><div className="clip"><img className="ly old" alt="" /><div className="veil" /><img className="ly neu" alt="" /><div className="cam" /></div><div className="lit" /><div className="edge ring" /></div>
-        </div>
+        <div className="slab base"><Face /><Face rear />{strips}</div>
+        <div className="slab leaf"><Face leaf /><Face leaf rear />{strips}</div>
         <div className="spine" />
         <div className="crease" />
         <div className="tick r-top" /><div className="tick r-bot" />
+        {buttons}
       </div></div>
     </div>
-  </div></div>;
+  </div>;
 }
 
 // 외부: WebKit 은 다시 붙인 img 의 옛 MJPEG 연결을 닫지 않는다
@@ -66,5 +82,7 @@ export function PreviewStage(insets: StageProps) {
 }
 
 export const WorkspaceStage = memo(function WorkspaceStage(insets: StageProps) {
-  return <div className="wrap"><ResizeScene {...insets} /><PreviewStage {...insets} /></div>;
+  return <div className="wrap">
+    <div className="resize-geometry" id="resizeGeometry"><ResizeScene {...insets} /><PreviewStage {...insets} /></div>
+  </div>;
 });

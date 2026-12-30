@@ -1,3 +1,4 @@
+import { arcSegments, blurLayers } from "../shared/lib/scene-parts";
 import { DEVICES } from "../runtime/devices";
 import { LENS, P, bump, camBox, castShadow, clamp, edgeOf, endsOf, glintAt, holdSize, homeBox, isOpen, lerp, lightOf, lined, litOf, lookOf, perimeter, plateOf, px, radii, rgbOf, rigCrease, shade, shelled, smooth, splitTop, stripPaint, swapAt, swapBlurAt, tallOf, toned, turnR } from "./calc";
 import { lookAt, rigAt, rigCamera, rigEdges, room, spinAt } from "./engine";
@@ -15,7 +16,7 @@ export function paintShades(S: Scene) {
   S.RG.F.base.cast.style.background = `linear-gradient(90deg, ${shade(1)}, ${shade(.35)} 45%, ${shade(0)} 90%)`;
   for (const [f, dir] of [[S.RG.F.inner, "to left"], [S.RG.F.outer, "to right"]] as [Face, string][]) {
     f.dark!.style.background = `linear-gradient(${dir}, ${[0, .2, .4, .6, .8, 1].map(dd => `${shade(Math.min(1, 2 * Math.pow(Math.max(0, (dd - .2) / .8), 1.35)) * P.foldDark)} ${dd * 100}%`).join(", ")})`;
-    f.blurs.forEach(({ el }, i) => { el.style.webkitMaskImage = el.style.maskImage = `linear-gradient(${dir}, transparent ${((i + .5) / 4 * 100).toFixed(1)}%, var(--device-shade) ${((i + 1) / 4 * 100).toFixed(1)}%)`; });
+    f.blurs.forEach(({ el }, i) => { el.style.webkitMaskImage = el.style.maskImage = `linear-gradient(${dir}, transparent ${((i + .5) / blurLayers * 100).toFixed(1)}%, var(--device-shade) ${((i + 1) / blurLayers * 100).toFixed(1)}%)`; });
   }
 }
 function foldImage(S: Scene, img: HTMLImageElement, spec: SceneImage | null, size: { w: number; h: number }, folded: boolean, du: number, s: number, now: number, blur = 0, opacity = 1) {
@@ -67,8 +68,7 @@ function drawPanel(S: Scene, p: Panel, { body, span, bodyR, scr, scrR, backScrR,
     stretch(S, f.gloss, back ? W : span[1] - span[0], H);
     for (const el of f.fit) stretch(S, el, sw, sh);
   }
-  const segs = perimeter(body, R, P.arcSegs);
-  while (p.strips.length < segs.length) { const el = document.createElement("div"); el.className = "strip"; p.el.append(el); p.strips.push(el); }
+  const segs = perimeter(body, R, arcSegments);
   p.strips.forEach((el, i) => {
     const g = segs[i];
     if (!g || g.len < .05 || T < .05) { el.style.display = "none"; return; }
@@ -81,7 +81,7 @@ function drawPanel(S: Scene, p: Panel, { body, span, bodyR, scr, scrR, backScrR,
 function smear(S: Scene, f: Face, lift: number, u: number) {
   const on = S.rig.d.plate.blur && lift > .01, top = Number(f.neu.style.opacity) > .5 ? f.neu : f.old;
   f.blurs.forEach(({ el, inv, img }, i) => {
-    const blur = P.foldBlur * lift * Math.pow((i + 1) / 4, 1.35) * u, base = parseFloat((/blur\(([\d.]+)px\)/.exec(top.style.filter) || ["0", "0"])[1]);
+    const blur = P.foldBlur * lift * Math.pow((i + 1) / blurLayers, 1.35) * u, base = parseFloat((/blur\(([\d.]+)px\)/.exec(top.style.filter) || ["0", "0"])[1]);
     el.style.opacity = on && blur > .2 ? "1" : "0";
     if (!on || blur <= .2) return;
     if (img.src !== top.src) img.src = top.src;

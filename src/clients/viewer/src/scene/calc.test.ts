@@ -1,3 +1,4 @@
+import { cameraSlots } from '../shared/lib/scene-parts';
 import { describe, expect, it } from 'vitest';
 import { DEVICES } from '../runtime/devices';
 import { P, Tw, Val, bezier, camBox, devSel, holdSize, padsOf, springOf, swapBlurAt, turnOf, turnR } from './calc';
@@ -142,4 +143,10 @@ describe('image swap', () => {
     expect(holdSize(spec, { w: 300, h: 300 }, false)).toEqual({ w: 100, h: 200 });
     expect(holdSize(spec, { w: 300, h: 300 }, true)).toEqual({ w: 300, h: 600 });
   });
+});
+
+it('fits every device camera in the scene markup', () => {
+  for (const device of Object.values(DEVICES)) {
+    for (const body of Object.values(device.look)) expect(body!.cams.length).toBeLessThanOrEqual(cameraSlots);
+  }
 });

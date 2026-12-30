@@ -107,7 +107,8 @@ const nearRest = (S: Scene, now: number) => { const f = fit(S, S.cur!); return M
 export function go(S: Scene, sel: string) {
   const now = performance.now(), to = resolve(S, sel);
   S.clock.t = now;
-  if (!to || !S.cur || to.sel === S.cur.sel) return;
+  if (!to || !S.cur) return;
+  if (to.sel === S.cur.sel) { S.queued = null; return; }
   if (S.rig.on || S.spin.on) { S.queued = to.sel; return; }
   const from = S.cur, same = from.kind === "device" && to.kind === "device" && from.dev === to.dev;
   const folding = !reduced.matches && same && from.folded !== to.folded;
@@ -331,7 +332,7 @@ export function tick(S: Scene) {
 
     }
   }
-  if (S.queued && !S.rig.on && !S.spin.on && (!S.tr || S.tr.kind === "size")) {
+  if (S.queued && !S.rig.on && !S.spin.on) {
     const qs = S.queued, st = resolve(S, qs)!;
     const here = S.cur!, posing = here.kind === "device" && st.kind === "device" && here.dev === st.dev;
     if (!posing || atRest(S, now)) { S.queued = null; go(S, qs); }
@@ -342,20 +343,36 @@ export function tick(S: Scene) {
     sendLive(S);
   }
   draw(S, now);
-  S.root.classList.toggle("at-rest", !S.tr && !S.queued && !S.draft);
-  S.root.classList.toggle("live-held", !!S.draft && !S.tr && !S.queued && !S.rig.on && !S.spin.on && !!S.hooks.inPlace?.());
+  const transitioning = !!S.tr || !!S.queued || S.rig.on || S.spin.on;
+  const liveDraft = !!S.draft && !!S.hooks.inPlace?.();
+  S.root.classList.toggle("at-rest", !transitioning && !S.draft);
+  S.root.classList.toggle("live-held", !transitioning && liveDraft);
   drawRuler(S, now);
-  S.hooks.layout({ w: S.V.w.at(now), h: S.V.h.at(now), s: S.V.s.at(now), y: S.V.y.at(now), cx: room(S).cx, radius: turnR(lookAt(S, now).radius, (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0)).map(r => r * S.V.s.at(now) * S.shellOp.at(now)) as Radii, bezel: edgeOf(lookAt(S, now)) * S.V.s.at(now) * S.shellOp.at(now) }, !!S.tr || !!S.queued || S.rig.on || S.spin.on || (!!S.draft && !S.hooks.inPlace?.()));
+  const moving = transitioning || !!S.draft || !atRest(S, now);
+  const changed = S.motion !== moving;
+  S.motion = moving;
+  const look = lookAt(S, now), scale = S.V.s.at(now), shell = scale * S.shellOp.at(now);
+  const turns = (S.cur?.rot ? 1 : 0) + (S.cur?.mirrored ? 2 : 0);
+  S.hooks.layout({
+    w: S.V.w.at(now), h: S.V.h.at(now), s: scale, y: S.V.y.at(now), cx: room(S).cx,
+    radius: turnR(look.radius, turns).map(r => r * shell) as Radii,
+    bezel: edgeOf(look) * shell,
+  }, transitioning || (!!S.draft && !liveDraft));
+  if (changed) S.hooks.motion?.(moving);
 }
-export function animate(S: Scene, ts: number) {
+function animate(S: Scene, ts: number) {
   S.raf = 0;
   if (!S.enabled || !S.cur) return;
   S.clock.t = ts;
   tick(S);
   const tweens = [S.outlineOp, S.creaseOp, S.rulerOp, S.shellOp, S.hingeOp, S.unitOp.a, S.unitOp.b, S.layer.old.grow, S.layer.old.blur, S.layer.old.veil, S.layer.old.op, S.layer.neu.op, S.layer.neu.blur, S.roll.w, S.roll.h];
-  if (S.tr || S.queued || S.rig.on || S.spin.on || !atRest(S, ts) || ts < S.look.t0 + S.look.dur || tweens.some(v => !v.done(ts))) wake(S);
+  const transitioning = S.tr && (S.tr.arrived || S.tr.arriveAt !== Infinity || S.tr.deepAt || S.layer.swap);
+  if (transitioning || S.queued || S.rig.on || S.spin.on || !atRest(S, ts) || !S.O.w.done(ts) || !S.O.h.done(ts) || ts < S.look.t0 + S.look.dur || tweens.some(v => !v.done(ts))) wake(S);
 }
-export function wake(S: Scene) { if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts)); }
+export function wake(S: Scene) {
+  if (!S.enabled || S.raf) return;
+  const id = S.raf = requestAnimationFrame(ts => { if (S.raf === id) animate(S, ts); });
+}
 export function request(S: Scene, sel: string) { return Promise.resolve(S.hooks.request(sel)); }
 function fitAt(S: Scene, st: St, s: number): Frame {
   const r = room(S, st), [, ph] = padsOf(st), h = st.h * s;
@@ -363,12 +380,13 @@ function fitAt(S: Scene, st: St, s: number): Frame {
 }
 export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
   const sent = S.draft!, sel = dpSel(to.w, to.h);
-  if (sel === S.liveSent) return;
-  S.liveSent = sel;
-  request(S, sel).then(ok => {
+  if (sel === S.liveSent?.sel) return;
+  const attempt = S.liveSent = { sel };
+  request(S, sel).then(result => {
+    if (S.liveSent !== attempt || result === "superseded") return;
     const held = S.dragging || S.grip || S.draft !== sent;
-    if (ok) { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
-    if (S.liveSent === sel) S.liveSent = null;
+    if (result === "sent") { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
+    S.liveSent = null;
     if (!held) dropDraft(S);
   });
 }
