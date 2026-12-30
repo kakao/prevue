@@ -32,8 +32,6 @@ import prevue.infrastructure.controller.http.int
 import prevue.infrastructure.controller.http.mapper.toEdgeToEdge
 import prevue.infrastructure.controller.http.mapper.toJson
 import prevue.infrastructure.controller.http.mapper.toPointed
-import prevue.infrastructure.controller.http.mapper.toScreenSize
-import prevue.infrastructure.controller.http.mapper.toSystemUi
 import prevue.infrastructure.json.string
 
 @Inject
@@ -55,27 +53,27 @@ internal class WorkspaceController(
         command(Close, handle = ::close)
         command(Selection, post = ::select) { selection() }
         anyMethod("/identity", viewer = false) { ok(server.identity()) }
-        anyMethod("/app.json", viewer = true) {
+        read(ViewerRoute.APP) {
             val (name, icon) = target.identity
             ok(mapOf("name" to name, "icon" to (icon != null), "prevue" to target.version, "reveal" to (target.reveal != null)))
         }
-        exceptPost("/viewer/state", viewer = true) { ok(feed.current()) }
-        intent("reveal") {
+        read(ViewerRoute.STATE) { ok(feed.current()) }
+        intent(ViewerRoute.REVEAL) {
             val open = target.reveal ?: return@intent HttpReply.Json(404, mapOf("ok" to false, "error" to "열 수 없다"))
             open()
             accepted
         }
-        enqueue("focus") { input.enterFocus(it.int("index")) }
-        enqueue("exit") { input.exitFocus() }
-        enqueue("tab") { browser.switchTab(requireNotNull(it.string("key")) { "key가 필요하다" }) }
-        enqueue("close") { browser.closeTab(requireNotNull(it.string("key")) { "key가 필요하다" }) }
-        enqueue("cancel") { pointing.cancelChoice() }
-        intent("point") { body ->
+        enqueue(ViewerRoute.FOCUS) { input.enterFocus(it.int(Focus.index.name)) }
+        enqueue(ViewerRoute.EXIT) { input.exitFocus() }
+        enqueue(ViewerRoute.TAB) { browser.switchTab(requireNotNull(it.string("key")) { "key가 필요하다" }) }
+        enqueue(ViewerRoute.CLOSE) { browser.closeTab(requireNotNull(it.string("key")) { "key가 필요하다" }) }
+        enqueue(ViewerRoute.CANCEL) { pointing.cancelChoice() }
+        intent(ViewerRoute.POINT) { body ->
             val name = requireNotNull(body.string("fileName")) { "fileName이 필요하다" }
             ok(pointing.point(name, body.int("line"), body.toPointed()).toJson())
         }
-        intent("choose") { ok(pointing.choose(requireNotNull(it.string("path")) { "path가 필요하다" }).toJson()) }
-        intent("catchup") { ok(mapOf("ok" to true, "treeUrl" to pointing.catchUp())) }
+        intent(ViewerRoute.CHOOSE) { ok(pointing.choose(requireNotNull(it.string("path")) { "path가 필요하다" }).toJson()) }
+        intent(ViewerRoute.CATCHUP) { ok(mapOf("ok" to true, "treeUrl" to pointing.catchUp())) }
     }
 
     private suspend fun close(body: Body): Reply {

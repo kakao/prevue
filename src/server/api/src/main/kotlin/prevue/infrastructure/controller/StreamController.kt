@@ -15,14 +15,13 @@ internal class StreamController(
     private val target: ViewerTarget,
 ) {
     fun register(routes: Routes) = with(routes) {
-        get("/events") { HttpReply.Stream("text/event-stream", feed.subscribe()) }
-        get("/stream") { HttpReply.Stream(FrameStreamer.CONTENT_TYPE, frames.subscribe(it.query("v"))) }
-        post("/stream/viewport") { body ->
+        read(ViewerRoute.EVENTS) { HttpReply.Stream("text/event-stream", feed.subscribe()) }
+        read(ViewerRoute.STREAM) { HttpReply.Stream(FrameStreamer.CONTENT_TYPE, frames.subscribe(it.query("v"))) }
+        enqueue(ViewerRoute.VIEWPORT) { body ->
             frames.viewport((body["width"] as? Number)?.toInt(), body["viewer"] as? String)
-            accepted
         }
-        get("/app-icon.png") { png(target.identity.second, "max-age=3600") }
-        getFiles("/gallery/shot/", ".png") { id ->
+        read(ViewerRoute.ICON) { png(target.identity.second, "max-age=3600") }
+        images(ViewerRoute.SHOT) { id ->
             png(gallery.image(id)?.readBytes(), "max-age=31536000, immutable")
         }
     }

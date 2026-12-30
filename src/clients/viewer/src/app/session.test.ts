@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from 'vitest';
 import tabs from '../../../../server/app/src/test/contract/viewer.state.tabs.json';
 import { startViewer } from '../session';
 import { session, store } from '../runtime/store';
 import { transition } from '../runtime/motion';
-import { connect, createViewerStream } from '../runtime/api';
+import { connect, createViewerStream, fetchGalleryCard, post } from '../runtime/api';
 import { startStream, stopStream } from '../runtime/pictures';
 import type { Workspace } from '../workspace/focus';
 
@@ -158,6 +158,21 @@ it('cancels the image stream retry when the workspace releases the image', async
   stopStream(shot);
   expect(vi.getTimerCount()).toBe(0);
   expect(feed.request.mock.calls[0][2].aborted).toBe(true);
+});
+
+it('sends only viewer intents and preserves the gallery file query', async () => {
+  expectTypeOf(post<'/viewer/touch'>).parameter(1).toEqualTypeOf<{ x: number; y: number; type?: 'tap' | 'press' | 'drag' | 'release' | 'long' }>();
+  expectTypeOf<{ size: string; device: string }>().not.toExtend<Parameters<typeof post<'/viewer/resize'>>[1]>();
+  expectTypeOf(post<'/viewer/point'>).parameter(1).toHaveProperty('node').toEqualTypeOf<string | null | undefined>();
+  feed.request.mockResolvedValue(new Response('{}'));
+  await post('/viewer/exit');
+  await post('/viewer/point', { fileName: 'Card.kt', line: 5, node: null });
+  await fetchGalleryCard('/Cards & #1.kt');
+  expect(feed.request.mock.calls).toEqual([
+    ['/viewer/exit', {}],
+    ['/viewer/point', { fileName: 'Card.kt', line: 5, node: null }],
+    ['/gallery/card?file=%2FCards%20%26%20%231.kt'],
+  ]);
 });
 
 it('retires viewport and resize requests together and gives the next stream a new identity', () => {

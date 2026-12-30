@@ -4,7 +4,7 @@ import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
 import { containScale, imagePoint } from '../shared/lib/image-point';
-import { findCard, type Message, type ViewerState } from '../state';
+import { findCard, type ViewerState } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
 import type { OpenRequest } from './open';
 import { outlived, type Shown } from './pick-life';
@@ -76,12 +76,11 @@ export function outline(marks: HTMLElement, list: Hit[], s: number) {
 }
 
 type Say = (msg: string | null, ref?: string, copied?: boolean, file?: string, again?: () => void) => void;
-type PointReply = { ref?: string; file?: string; needChoice?: boolean; message?: Message };
 
 async function point(n: Hit, previewId: string, say: Say) {
   const g = ++gen;
   try {
-    const r: PointReply = await post('/viewer/point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId, origin: n.origin }).then(r => r.json());
+    const r = await post('/viewer/point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId, origin: n.origin }).then(r => r.json());
     if (g !== gen) return;
     if (r.ref) copy(r.ref, say, r.file); else if (!r.needChoice) say(serverText(r.message ?? null) || `${n.fileName}:${n.lineNumber}`);
   } catch (e) { if (g === gen) { const why = (e as Error).message; say(phrase('point.failed', { why })); flash(phrase('point.failed', { why })); } }

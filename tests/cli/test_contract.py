@@ -255,12 +255,28 @@ class Callers(unittest.TestCase):
         ("tools/viewer-up.py", "tool"), ("tools/survey.py", "body"), ("tools/literal_check.py", "tool"), ("tools/literal_check.py", "body"),
         ("tools/resource_check.py", "tool"), ("tools/resource_check.py", "body"), ("tools/resize-drag-lag.mjs", "body"),
         ("tools/readme-shots.mjs", "tool"), ("tests/viewer/workspace.mjs", "body"), ("tests/viewer/tabs.mjs", "body"),
-        ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.py", "tool"), ("tools/setup-offline.py", "tool"),
+        ("tests/viewer/resize.mjs", "body"), ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.py", "tool"), ("tools/setup-offline.py", "tool"),
     }
     ROUTES = {spec["route"]["path"]: name for name, spec in COMMANDS.items() if (spec.get("route") or {}).get("method") == "POST"}
+    VIEWER = {route["path"]: route for route in json.loads((SRC / "contract/viewer.json").read_text())["routes"] if route["method"] == "POST"}
     VALUE = type("Value", (str,), {})("1")
 
     def body(self, path, keys):
+        if keys is not None and isinstance(path, str) and path.startswith(("/viewer/", "/stream/")) and path not in self.VIEWER:
+            return f"unknown viewer POST {path}"
+        if keys is not None and path in self.VIEWER:
+            route = self.VIEWER[path]
+            fields = route.get("body", {})
+            unknown = set(keys) - fields.keys()
+            missing = {key for key, field in fields.items() if not field.get("optional")} - set(keys)
+            if unknown or missing:
+                return f"{path}: unknown {sorted(unknown)}, missing {sorted(missing)}"
+            if "variants" in route and not any(
+                variant["required"] in keys and set(keys) <= {variant["required"], *variant["optional"]}
+                for variant in route["variants"]
+            ):
+                return f"{path}: invalid combination {sorted(keys)}"
+            return ""
         name = self.ROUTES.get(path)
         if name is None or keys is None:
             return None
@@ -326,6 +342,9 @@ class Callers(unittest.TestCase):
     def javascript(self, text):
         for call in re.finditer(r"\b(post|prevue|previewCards)\(", text):
             line, args = text.count("\n", 0, call.start()) + 1, self.elements(text, call.end(), ")")
+            if call.group(1) == "post" and len(args) == 1:
+                yield "body", line, self.body(self.word(args[0]), [])
+                continue
             if len(args) != 2 or not args[1].startswith("{") or not args[1].endswith("}"):
                 continue
             fields = self.elements(args[1], 1, "}")
@@ -348,6 +367,31 @@ class Callers(unittest.TestCase):
         calls = list(self.calls())
         self.assertEqual([(where, problem) for where, _, problem in calls if problem], [])
         self.assertEqual(self.FOUND - {(where.rpartition(":")[0], kind) for where, kind, _ in calls}, set())
+
+    def test_viewer_examples_use_viewer_keys_and_resize_variants(self):
+        self.assertEqual(self.body("/viewer/touch", ["x", "y", "type"]), "")
+        self.assertEqual(self.body("/viewer/resize", ["size"]), "")
+        self.assertEqual(self.body("/viewer/resize", ["device", "orientation"]), "")
+        self.assertTrue(self.body("/viewer/touch", ["x", "y", "action"]))
+        self.assertTrue(self.body("/viewer/touch", ["x"]))
+        self.assertTrue(self.body("/viewer/resize", ["size", "device"]))
+        self.assertTrue(self.body("/viewer/resize", ["orientation"]))
+        self.assertTrue(self.body("/viewer/unknown", []))
+
+    def test_viewer_replies_match_recorded_examples(self):
+        folder = SRC / "server/app/src/test/contract"
+        for route in self.VIEWER.values():
+            for file in folder.glob(f"viewer.{route['name']}*.json"):
+                recorded = json.loads(file.read_text())
+                self.assertEqual(recorded["status"], 200, file.name)
+                example = recorded["example"]
+                self.assertNotIn("exitCode", example, file.name)
+                if route["completion"] == "accepted":
+                    self.assertEqual(example, {"ok": True}, file.name)
+                elif route["reply"] == "open" and not example["ok"]:
+                    self.assertIn("message", example, file.name)
+                elif route["reply"] == "point" and example["ok"]:
+                    self.assertIn("ref", example, file.name)
 
     def test_a_call_the_declaration_no_longer_takes_is_caught(self):
         for read, text in [(self.python, 'self.post("/focus", {"index": 0, "interactive": True, "by": "nfr"})'),

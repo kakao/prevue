@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.controller.http.GALLERY_SHOT
 import prevue.domain.model.GalleryShot
 import dev.zacsweers.metro.Inject
 import java.io.File
@@ -24,4 +25,4 @@ internal class BrowserGallery(
 }
 
 private fun GalleryShot.toImage(): Map<String, Any?> =
-    mapOf("url" to "/gallery/shot/$id.png?t=$drawnAt", "w" to width, "h" to height, "at" to drawnAt)
+    mapOf("url" to GALLERY_SHOT.replace("{id}", id) + "?t=$drawnAt", "w" to width, "h" to height, "at" to drawnAt)

@@ -12,8 +12,6 @@ import prevue.infrastructure.controller.agent.verdict.reply
 import prevue.infrastructure.controller.browser.BrowserInput
 import prevue.infrastructure.controller.http.float
 import prevue.infrastructure.controller.http.int
-import prevue.infrastructure.controller.http.mapper.toScreenSize
-import prevue.infrastructure.controller.http.mapper.toSystemUi
 import prevue.infrastructure.json.string
 
 @Inject
@@ -25,21 +23,21 @@ internal class InteractionController(
         command(Touch, handle = ::touch)
         command(Scroll, handle = ::scroll)
         command(Type, handle = ::type)
-        enqueue("touch") { body -> body.coordinates(body.string("type"), "x", "y", input::touch) }
-        enqueue("wheel") { input.wheel(it.int("x"), it.int("y"), it.float("dx"), it.float("dy")) }
-        enqueue("resize") { input.resize(requireNotNull(it.toScreenSize()) { "size나 device가 필요하다" }) }
-        enqueue("systemUi") { input.systemUi(requireNotNull(it.toSystemUi()) { "systemUi가 필요하다" }) }
+        enqueue(ViewerRoute.TOUCH) { body -> body.coordinates(body.string("type"), input::touch) }
+        enqueue(ViewerRoute.WHEEL) { input.wheel(it.int(Touch.x.name), it.int(Touch.y.name), it.float("dx"), it.float("dy")) }
+        enqueue(ViewerRoute.RESIZE) { input.resize(requireNotNull(it.toScreenSize()) { "size나 device가 필요하다" }) }
+        enqueue(ViewerRoute.SYSTEM_UI) { input.systemUi(requireNotNull(it.toSystemUi()) { "systemUi가 필요하다" }) }
     }
 
-    private inline fun <T> Body.coordinates(action: String?, xKey: String, yKey: String, send: (String, Int, Int) -> T): T =
-        send(action ?: "tap", int(xKey), int(yKey))
+    private inline fun <T> Body.coordinates(action: String?, send: (String, Int, Int) -> T): T =
+        send(action ?: "tap", int(Touch.x.name), int(Touch.y.name))
 
     private suspend fun touch(body: Body): Reply {
         val action = body.given(Touch.action)
         val by = body.requester()
         val settle = body.given(Touch.noSettle) != true
         val touched = body.given(Touch.at)?.let { live.touchAt(it, action ?: "tap", by, settle) }
-            ?: body.coordinates(action, Touch.x.name, Touch.y.name) { type, x, y ->
+            ?: body.coordinates(action) { type, x, y ->
                 live.touch(type, x, y, by, settle, thumb = body.given(Touch.thumb) == true)
             }
         return touched.reply()

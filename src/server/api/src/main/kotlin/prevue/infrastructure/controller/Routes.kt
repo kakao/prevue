@@ -28,6 +28,7 @@ internal class Routes {
 
     private val files = mutableListOf<FilePattern>()
     private val routes = mutableMapOf<Key, Route>()
+    private val viewerRoutes = mutableSetOf<ViewerRoute>()
     private val commands = mutableSetOf<Command>()
 
     private fun register(method: String, path: String, viewer: Boolean, handle: Handler) {
@@ -73,10 +74,37 @@ internal class Routes {
         files.add(pattern)
     }
 
-    fun intent(name: String, handle: suspend (Body) -> HttpReply) =
-        post("/viewer/$name", handle)
+    fun read(route: ViewerRoute, handle: Handler) {
+        when (route.verb) {
+            ViewerMethod.GET -> get(route.path, handle)
+            ViewerMethod.ANY -> anyMethod(route.path, viewer = true, handle)
+            ViewerMethod.EXCEPT_POST -> exceptPost(route.path, viewer = true, handle)
+            else -> error("조회 경로가 아니다: $route")
+        }
+        viewerRoutes.add(route)
+    }
 
-    fun enqueue(name: String, send: (Body) -> Unit) = intent(name) { send(it); accepted }
+    fun images(route: ViewerRoute, handle: suspend (String) -> HttpReply) {
+        check(route.verb == ViewerMethod.FILE)
+        getFiles(route.path.substringBefore("{id}"), route.path.substringAfter("{id}"), handle)
+        viewerRoutes.add(route)
+    }
+
+    fun intent(route: ViewerRoute, handle: suspend (Body) -> HttpReply) {
+        check(route.reply != ViewerReply.ACCEPTED)
+        bind(route, handle)
+    }
+
+    private fun bind(route: ViewerRoute, handle: suspend (Body) -> HttpReply) {
+        check(route.verb == ViewerMethod.POST)
+        post(route.path, handle)
+        viewerRoutes.add(route)
+    }
+
+    fun enqueue(route: ViewerRoute, send: (Body) -> Unit) {
+        check(route.reply == ViewerReply.ACCEPTED)
+        bind(route) { send(it); accepted }
+    }
 
     fun post(path: String, handle: suspend (Body) -> HttpReply) = register("POST", path, true) { handle(it.body()) }
 
@@ -90,6 +118,7 @@ internal class Routes {
         check(commands == declared) {
             "선언과 처리 코드의 짝이 다르다: ${((declared - commands) + (commands - declared)).map { it.name }}"
         }
+        check(viewerRoutes.size == ViewerRoute.entries.size) { "빠진 뷰어 경로: ${ViewerRoute.entries - viewerRoutes}" }
         val table = routes.toMap()
         val patterns = files.toList()
         return HttpEndpoint { request ->

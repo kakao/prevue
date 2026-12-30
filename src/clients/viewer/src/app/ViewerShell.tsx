@@ -1,3 +1,4 @@
+import type { SystemUiChoice } from '../entities/session';
 import type { ReactNode, Ref } from 'react';
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
@@ -8,7 +9,7 @@ import { GalleryEntry } from '../widgets/gallery';
 import { WorkspaceBack, WorkspacePanel, WorkspaceStage, WorkspaceTitle, ZoomControls, type SceneDock, type ZoomActions } from '../widgets/workspace';
 import type { WorkspaceView } from './workspace-view';
 
-export type WorkspaceActions = ZoomActions & { exit(): void; pickSystemUi(choice: string): void };
+export type WorkspaceActions = ZoomActions & { exit(): void; pickSystemUi(choice: SystemUiChoice): void };
 
 export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule, workspace = null, dock, actions }: {
   attach?: Ref<HTMLElement>;

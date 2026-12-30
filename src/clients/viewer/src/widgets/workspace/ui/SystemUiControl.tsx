@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { DeviceInsets, SystemUi } from '../../../entities/session';
+import type { DeviceInsets, SystemUi, SystemUiChoice } from '../../../entities/session';
 import { useMessages } from '../../../shared/i18n/context';
 import { insetOverlayView, loadingView } from '../model/view';
 import { toolIcon } from './DeviceDock';
@@ -16,7 +16,7 @@ function InsetOverlayButton({ waiting }: { waiting: boolean }) {
     onClick={() => insetOverlayView.set({ on: !on })}>{INSETS}</button>;
 }
 
-function SystemBarsButton({ systemUi, waiting, onPick }: { systemUi: SystemUi | null; waiting: boolean; onPick?(choice: string): void }) {
+function SystemBarsButton({ systemUi, waiting, onPick }: { systemUi: SystemUi | null; waiting: boolean; onPick?(choice: SystemUiChoice): void }) {
   const { phrase } = useMessages();
   const shown = !!systemUi?.shown, insets = shown ? systemUi?.bars?.insets : null;
   const tip = [
@@ -28,7 +28,7 @@ function SystemBarsButton({ systemUi, waiting, onPick }: { systemUi: SystemUi | 
   return <button type="button" id="sysUiBtn" className={styles.button} aria-pressed={shown} aria-label={phrase('systemUi.label')} disabled={waiting} data-tip={tip} onClick={flip}>{BARS}</button>;
 }
 
-export function SystemUiControl({ systemUi, deviceInsets = null, onPick }: { systemUi: SystemUi | null; deviceInsets?: DeviceInsets | null; onPick?(choice: string): void }) {
+export function SystemUiControl({ systemUi, deviceInsets = null, onPick }: { systemUi: SystemUi | null; deviceInsets?: DeviceInsets | null; onPick?(choice: SystemUiChoice): void }) {
   const { phrase } = useMessages();
   const { on: waiting } = useSyncExternalStore(loadingView.subscribe, loadingView.get, loadingView.get);
   return <div role="group" className={styles.system} id="sysUiCtl" aria-label={phrase(deviceInsets ? 'insetOverlay.label' : 'systemUi.label')} hidden={!systemUi && !deviceInsets}>

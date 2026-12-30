@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.browser
 
+import prevue.infrastructure.controller.http.STREAM_PATH
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -120,7 +121,7 @@ internal object BrowserStates {
         return FocusScreen(
             previewId = id, interactive = now.interactive,
             imageUrl = "/$id-0.png?t=$stamp", treeUrl = "/$id-0.viewinfo.json?t=$stamp",
-            streamUrl = now.focusAttachedAt?.takeIf { now.interactive }?.let { "/stream?t=$it" },
+            streamUrl = now.focusAttachedAt?.takeIf { now.interactive }?.let { "$STREAM_PATH?t=$it" },
             pxPerDp = CardSpecs.pxPerDp((if (now.size != null) current?.params else card?.params) ?: current?.params.orEmpty()),
             name = name, fn = fn, size = now.size, systemUi = now.systemUi, deviceInsets = now.deviceInsets,
             postures = now.postures.mapNotNull { (size, shot) -> postureImage(size, shot) },

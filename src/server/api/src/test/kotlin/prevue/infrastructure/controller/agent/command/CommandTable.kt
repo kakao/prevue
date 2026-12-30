@@ -62,7 +62,7 @@ internal object CommandTable {
 
     private fun row(command: Command): String = "  " + command.name.padEnd(LABEL) + command.summary
 
-    private fun pretty(value: Any?, indent: String): String = when (value) {
+    fun pretty(value: Any?, indent: String): String = when (value) {
         is Map<*, *> if value.isNotEmpty() ->
             value.entries.joinToString(",\n", "{\n", "\n$indent}") { (key, item) -> "$indent  ${Json.str(key)}: ${pretty(item, "$indent  ")}" }
         is List<*> if value.any { it is Map<*, *> } -> value.joinToString(",\n", "[\n", "\n$indent]") { "$indent  ${pretty(it, "$indent  ")}" }

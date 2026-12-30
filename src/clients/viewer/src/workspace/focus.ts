@@ -1,9 +1,9 @@
 import { stopStream } from '../runtime/pictures';
 import { get, post } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
-import { frameMorph, freeze, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
+import { frameMorph, freeze, isStream, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../widgets/preview-board';
-import { focusTarget } from '../entities/session';
+import { focusTarget, type SystemUiChoice } from '../entities/session';
 import { session, store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
@@ -63,7 +63,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   }
 
   let fullW = 0, fullH = 0;
-  const streaming = () => (shot.dataset.url || '').startsWith('/stream');
+  const streaming = () => isStream(shot.dataset.url);
   function noteFull() {
     if (wrap.classList.contains('resize-wrap') || streaming() || (shot.getAttribute('src') || '').startsWith('data:')) return;
     if (!shot.naturalWidth) return;
@@ -307,7 +307,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     const valid = () => !signal.aborted && latest() && !!store.st?.focus;
     if (interactiveNow()) {
       try {
-        const r: { treeUrl?: string } = await post('/viewer/catchup').then(r => r.json());
+        const r = await post('/viewer/catchup').then(r => r.json());
         if (!valid()) return;
         if (r.treeUrl) loadFocusTree(r.treeUrl);
       } catch (err) { if (valid()) flash(phrase('point.sync.failed', { why: (err as Error).message })); return; }
@@ -488,9 +488,9 @@ export function frameOf(el: HTMLElement | null): Frame | null {
   if (!el) return null;
   const img = el.querySelector('img'), cs = getComputedStyle(el), url = img ? img.getAttribute('src') || '' : '';
   return { el, rect: el.getBoundingClientRect(), radius: radiiOf(cs), shadow: cs.boxShadow,
-    url: !img ? '' : url.startsWith('/stream') ? img.dataset.still || '' : img.currentSrc || url, ratio: ratioOf(img) || ratioOf(still(img)) };
+    url: !img ? '' : isStream(url) ? img.dataset.still || '' : img.currentSrc || url, ratio: ratioOf(img) || ratioOf(still(img)) };
 }
 
 export function enterFocus(i: number) { post('/viewer/focus', { index: i }).catch(e => setStatus(phrase('focus.enter.failed', { why: (e as Error).message }), 'error')); }
 export function exitFocus() { if (store.st && store.st.focus) post('/viewer/exit'); }
-export function pickSystemUi(choice: string) { post('/viewer/systemUi', { systemUi: choice }).catch(e => flash(phrase('request.failed', { why: (e as Error).message }))); }
+export function pickSystemUi(choice: SystemUiChoice) { post('/viewer/systemUi', { systemUi: choice }).catch(e => flash(phrase('request.failed', { why: (e as Error).message }))); }
