@@ -2,12 +2,13 @@ import { memo, type ReactNode, type Ref } from 'react';
 import { WorkspacePanel, WorkspaceStage, zoomHost } from '../components/WorkspaceShell';
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
+import { BoardFrame } from '../widgets/preview-board';
 import { Glyph } from '../preparation/PreparationScene';
 import { FileRail, RailToggle, type RailView } from '../widgets/file-rail';
 
 const Stage = memo(WorkspaceStage);
 
-export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, openFile = <QuickOpenButton />, controls, banner, notice, children, capsule }: {
+export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
   busy?: boolean;
@@ -19,6 +20,7 @@ export function ViewerShell({ attach, commit, busy, stale, version, rail = null,
   controls?: ReactNode;
   banner?: ReactNode;
   notice?: ReactNode;
+  board?: ReactNode;
   children?: ReactNode;
   capsule?: ReactNode;
 }) {
@@ -44,7 +46,7 @@ export function ViewerShell({ attach, commit, busy, stale, version, rail = null,
     {notice}
     <main ref={commit} data-stale={stale || undefined}>
       {children}
-      <section id="boardView" hidden><div className="board" id="cards" /></section>
+      {board}
       <section id="focusView" hidden><Stage /></section>
     </main>
     {capsule}

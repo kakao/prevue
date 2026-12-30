@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { openFile, requireServer, toBoard } from '../tests/viewer/prevue-server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SERVERLESS = [['isolation'], ['local-pages'], ['contrast'], ['preview-files'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['rail'], ['input'], ['notices']];
+const SERVERLESS = [['isolation'], ['local-pages'], ['contrast'], ['preview-files'], ['quickopen'], ['layers'], ['fold'], ['gallery'], ['rail'], ['input'], ['board'], ['notices']];
 const SERVER = [['auth'], ['preparation'], ['tabs'], ['workspace'], ['content'], ['narrow'], ['narrow-plate'], ['go-motion'], ['resize'], ['grow'], ['restless'], ['tooltip'], ['system-bars', '--smoke']];
 const OWN_CHECKOUT_ONLY = SERVER.map(([name]) => name);
 const ARCHIVED = ['plugin/viewer', 'tests/viewer', 'src/server/app/src/test/contract', 'src/server/daemon/src/test/contract', 'plugin/daemon/daemon/src/test/contract'];

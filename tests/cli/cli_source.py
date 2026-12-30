@@ -15,7 +15,7 @@ def copy_client(output):
 
 
 def copy_checkout(root):
-    for folder in ("clients/sdk", "clients/mcp", "contract", "launcher"):
+    for folder in ("clients/agent", "mcp", "contract", "launcher"):
         shutil.copytree(SRC / folder, Path(root) / "src" / folder,
                         ignore=shutil.ignore_patterns("__pycache__"))
     (Path(root) / "src/server").mkdir(exist_ok=True)
@@ -23,7 +23,7 @@ def copy_checkout(root):
 
 
 def next_call(out, key="next"):
-    from clients.sdk.commands import addressed
+    from clients.agent.commands import addressed
     slot = json.loads(json.dumps(out[key + "Call"]))
     addressed(slot, out.get("repo"), "")
     return slot

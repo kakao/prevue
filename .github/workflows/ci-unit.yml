@@ -48,7 +48,7 @@ jobs:
       - name: Bake the viewer
         run: sh tools/gen-viewer.sh
 
-      - name: MCP, SDK and launcher unit tests
+      - name: MCP, agent client and launcher unit tests
         run: python3 -m unittest discover -s tests/cli
 
       - name: Exercise the development MCP client and capture cleanup

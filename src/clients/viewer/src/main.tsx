@@ -5,7 +5,6 @@ import { MessagesContext } from './messages';
 import { loadApp } from './app/loadApp';
 import { openFile, quickOpen } from './app/openFile';
 import { followRail, jumpTab, stepTab, tabCount } from './app/rail';
-import { boardMarks, moveCursor } from './runtime/board';
 import { serverText, phrase } from './runtime/strings';
 import type { PointActions } from './components/PointOverlay';
 import type { WorkspaceActions } from './components/Workspace';
@@ -19,6 +18,7 @@ import { session, store } from './runtime/store';
 import { activeKey, type ViewerState } from './state';
 import { ViewerRoot } from './ViewerRoot';
 import { closeRailDrawer } from './widgets/file-rail';
+import { boardMarks, moveCursor, setCursor } from './widgets/preview-board';
 import { closeDirPop } from './widgets/project-header';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
 import { cancelChoice, choose, clearPick, closeCard, followChooser, forgetPreviewIndex, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
@@ -43,7 +43,8 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     drawScreens(workspace, state);
     preparation?.update(state);
   };
-  const openCursor = () => { const { cursor } = boardMarks(); if (cursor != null) enterFocus(cursor); };
+  const openCard = (index: number) => { setCursor(index); enterFocus(index); };
+  const openCursor = () => { const { cursor } = boardMarks(); if (cursor !== null) openCard(cursor); };
   const workspaceActions: WorkspaceActions = {
     exit: exitFocus,
     zoomIn: workspace.zoomIn, zoomOut: workspace.zoomOut, zoomFit: workspace.zoomFit,
@@ -71,7 +72,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     sheetOpen,
     openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
   });
-  const bindings = { onDraw: renderScreens, shortcuts, board: { open: enterFocus, point: pointCard },
+  const bindings = { onDraw: renderScreens, shortcuts, board: { open: openCard, point: pointCard },
     workspace: workspaceActions, dock: workspace.dock, point: pointActions };
   flushSync(() => render(bindings));
   loadApp().then(app => { if (!signal.aborted) render({ ...bindings, app }); });

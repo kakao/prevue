@@ -9,7 +9,7 @@ import type { Workspace } from '../workspace/focus';
 
 const feed = vi.hoisted(() => ({ access: false, request: vi.fn() }));
 vi.mock('../runtime/access', () => feed);
-vi.mock('../runtime/board', () => ({ clearTrees: vi.fn() }));
+vi.mock('../widgets/preview-board', () => ({ clearTrees: vi.fn() }));
 vi.mock('../runtime/strings', () => ({ phrase: (key: string) => key }));
 vi.mock('../runtime/motion', () => ({ transition: vi.fn() }));
 vi.mock('../workspace/point', () => ({ noteShown: vi.fn() }));

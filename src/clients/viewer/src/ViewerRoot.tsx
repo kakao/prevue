@@ -7,7 +7,6 @@ import { findHosts } from './host';
 import { Gallery, GalleryEntry } from './components/Gallery';
 import { useGalleryShown, useLayer } from './gallery/layer';
 import { HelpButton, ShortcutHelp } from './features/shortcut-help';
-import { PreviewBoard, type BoardActions } from './components/PreviewBoard';
 import { QuickOpen, QuickOpenToggle, type QuickOpenModel } from './features/quick-open';
 import { ChoicePopover, PointOverlay, type PointActions } from './components/PointOverlay';
 import { Workspace, WorkspaceHeader, type WorkspaceActions } from './components/Workspace';
@@ -17,9 +16,11 @@ import { capsuleContent, dismissToast, subscribeCapsule } from './runtime/capsul
 import type { Connection } from './session';
 import { TooltipLayer } from './shared/ui/Tooltip';
 import type { ShortcutGroup } from './shortcuts';
+import { swapImage } from './runtime/motion';
 import type { SceneDock } from './runtime/resize-scene';
 import type { ViewerState } from './state';
 import { NotificationCapsule } from './widgets/notification-capsule';
+import { PreviewBoard, type BoardActions } from './widgets/preview-board';
 import { ProjectHeader } from './widgets/project-header';
 import { BuildNotice, StaleBanner, StatusPill, statusOf } from './widgets/session-status';
 import { VacantTab } from './widgets/vacant-tab';
@@ -74,6 +75,7 @@ export function ViewerRoot(props: ViewerProps) {
     </>}
     banner={hosts && <StaleBanner rows={state?.stale ?? NOTHING_STALE} serverText={serverText} />}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} text={phrase('build.notice')} />}
+    board={<PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={gallery} swapImage={swapImage} actions={props.board} />}
     capsule={hosts && <Notifications />}>
     {hosts && <Screens {...props} hosts={hosts} gallery={gallery} />}
   </ViewerShell>;
@@ -85,7 +87,7 @@ function Notifications() {
   return <NotificationCapsule toasts={toasts} dismissLabel={phrase('capsule.dismiss')} onDismiss={dismissToast} />;
 }
 
-function Screens({ state, quickOpen, draw = 0, shortcuts = [], hosts, gallery, board, workspace, dock, point }:
+function Screens({ state, quickOpen, draw = 0, shortcuts = [], hosts, gallery, workspace, dock, point }:
   ViewerProps & { hosts: ReturnType<typeof findHosts>; gallery: boolean }) {
   const { files, ready } = useLayer();
   const { phrase, serverText } = useMessages();
@@ -94,7 +96,6 @@ function Screens({ state, quickOpen, draw = 0, shortcuts = [], hosts, gallery, b
     <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.railAll} />
     <Gallery shown={gallery} state={state} draw={draw} />
     <VacantTab shown={screen === 'vacant'} message={serverText(state?.vacant ?? null)} hint={phrase('vacant.hint')} />
-    <PreviewBoard board={state?.board ?? null} screen={screen} hosts={hosts.board} actions={board} />
     <QuickOpen quickOpen={quickOpen} />
     <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />
     <WorkspaceHeader state={state} hosts={hosts.workspaceHeader} actions={workspace} />

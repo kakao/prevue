@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from cli_source import sdk_argv
 from test_plan import Case, P, fake_sdk
-from clients.sdk.commands import call_of
+from clients.agent.commands import call_of
 from launcher import prevue_prepare as preparation
 
 ROOT = Path(__file__).resolve().parents[2] / "plugin"
