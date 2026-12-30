@@ -19,7 +19,9 @@ document.querySelector('#focusView').style.cssText='position:absolute;inset:0';
 document.querySelector('#focusView .wrap').style.cssText='position:absolute;inset:0;height:100%;margin:0;padding:0';
 ${frameClock}
 window.requests=[];
-window.scene=createResizeScene(document.querySelector('#resizeScene'), {request(sel){requests.push(sel);scene.update(states[sel])},insetOn:()=>!!window.below,insetBelow:sel=>window.below===sel,layout(rect,moving){window.layout={...rect,moving}}});
+window.pendingFrames=()=>frames.size;
+window.motion=[];
+window.scene=createResizeScene(document.querySelector('#resizeScene'), {motion(on){motion.push(on)},request(sel){requests.push(sel);scene.update(states[sel])},insetOn:()=>!!window.below,insetBelow:sel=>window.below===sel,layout(rect,moving){window.layout={...rect,moving}}});
 window.spec=(w,h)=>({url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="white"/><path d="M0 0H80V160H0Z" fill="tomato"/><path d="M'+(w/2-60)+' '+(h/2)+'h120l-40 -40m40 40l-40 40" fill="none" stroke="teal" stroke-width="20"/><circle cx="'+(w-50)+'" cy="'+(h-50)+'" r="40" fill="teal"/></svg>'),dpW:w,dpH:h,edge:'rgb(255,255,255)'});
 scene.setOriginal(360,740,spec(360,740));
 scene.enable(true);
@@ -391,6 +393,27 @@ try {
   }
   await evaluate('window.below=null');
   await check('__errors.length===0', '돌리기 · 접기의 시작 · 끝 틀은 각 자세의 아래 줄 판정을 따른다');
+  await evaluate(`window.openPanel={sel:'ultra',w:752,h:834.67};window.coverPanel={sel:'ultra-folded',w:360,h:840};
+    window.runFrames=()=>{for(let i=0;i<190;i++)step(time+16)};
+    reset(openPanel);motion.length=0;
+    scene.update(coverPanel);step(time+350);scene.update(openPanel);runFrames()`);
+  await check(`!scene.moving() && !pendingFrames() && document.querySelector('#rlW').value==='752' && motion.join()==='true,false'`,
+    '접힘 도중 반전하면 오지 않는 표지 그림을 기다리지 않고 원래 크기로 돌아온다');
+  await evaluate(`reset(openPanel);scene.update(coverPanel);runFrames()`);
+  await check(`scene.moving() && !pendingFrames()`, '그림만 기다리는 동안에는 프레임을 예약하지 않는다');
+  await evaluate(`scene.image(coverPanel.sel,spec(360,840));runFrames()`);
+  await check(`!scene.moving() && !pendingFrames() && document.querySelector('#rlW').value==='360'`,
+    '늦은 표지 그림이 도착하면 다시 그린 뒤 멈춘다');
+  await evaluate(`reset(openPanel);scene.image(coverPanel.sel,spec(360,840));scene.update(coverPanel);step(time+200);
+    scene.update(openPanel);scene.update(coverPanel);runFrames()`);
+  await check(`!scene.moving() && !pendingFrames() && document.querySelector('#rlW').value==='360'`,
+    '접힘 도중 마지막 선택이 진행 중인 자세라면 이전 대기를 버린다');
+  await evaluate(`reset(openPanel);scene.update(coverPanel);step(time+150);scene.enable(false)`);
+  await check(`!scene.moving() && !pendingFrames()`, '접힘을 취소하면 예약한 프레임이 남지 않는다');
+  await evaluate(`reset(openPanel);scene.update({sel:'ultra-land',w:834.67,h:752});step(time+200);scene.enable(false);
+    reset(coverPanel);runFrames()`);
+  await check(`!pendingFrames() && !scene.moving() && !document.querySelector('#ua').style.transform && document.querySelector('#rig').hidden && document.querySelector('#rlW').value==='360'`,
+    '회전을 중단하고 다시 들어오면 새 장면에 변형이 남지 않는다');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   for (const [device,...size] of devices) {
     for(const orientation of ['portrait','landscape-left','landscape-right']) for(const folded of [false,true]) {

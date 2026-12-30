@@ -71,9 +71,10 @@ try {
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
+  await evaluate("window.__stage = document.querySelector('#stage'); window.__parent = __stage.parentElement; void 0");
   await post("/viewer/focus", { index: 0 });
   await untilOperable(until, `document.querySelector('#shot').naturalWidth > 0`);
-  await check(`!document.querySelector('#resizeScene').hidden`, "인터랙티브에서 피커 표시");
+  await check(`!document.querySelector('#resizeScene').hidden && document.querySelector('#stage')===__stage && __stage.parentElement===__parent`, "인터랙티브에서 무대와 부모를 유지하고 피커 표시");
   await post("/viewer/resize", { size: "original" });
   await untilOperable(until, `!__store.st.focus.size`);
   // 기기 독의 폭 상한 — 독의 조작 버튼이 아이콘만이라 가장 넓은 독(펼친 접는 기기, 영어)이 인셋 영역 보기 칸까지 522px 안팎이다(1000 창 실측). 버튼에 글자가 돌아오면 넘는다.
@@ -529,7 +530,7 @@ try {
   if (screenshot) { const r = await send("Page.captureScreenshot", { format: "png" }); await writeFile(screenshot, Buffer.from(r.data, "base64")); }
   await post("/viewer/exit", {});
   await until(`__store.st.screen==='board' && document.querySelector('#resizeScene').hidden`);
-  await check(`!document.body.classList.contains('resizing-ui') && document.querySelector('#stage').parentElement.classList.contains('wrap')`, "보드 복귀 때 피커와 크기 해제");
+  await check(`!document.body.classList.contains('resizing-ui') && document.querySelector('#stage')===__stage && __stage.parentElement===__parent && !__stage.closest('.resize-wrap')`, "보드 복귀 때 피커와 크기 해제");
   console.log(`총 ${checked}개 통과`);
 } finally {
   await browser?.close();

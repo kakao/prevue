@@ -8,15 +8,15 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-wrap #stage.pinned > #shot { width: auto !important; height: auto; transform-origin: 0 0; transform: scale(var(--pin-x), var(--pin-y)); }
 .resize-wrap #stage.resize-hidden { opacity: 0; pointer-events: none; }
 .resize-wrap #stage.resize-hidden.resize-pressable { pointer-events: auto; }
-.resize-scene.preparing #stage { cursor: default !important; }
-.resize-scene.preparing #shot, .resize-scene.preparing .unit .stage > img { visibility: hidden; }
-.resize-scene.preparing :is(#insetOverlay, #marks, #box, #pickBox) { visibility: hidden; }
+.resize-scene.preparing + #stage { cursor: default !important; }
+.resize-scene.preparing + #stage #shot, .resize-scene.preparing .unit .stage > img { visibility: hidden; }
+.resize-scene.preparing + #stage :is(#insetOverlay, #marks, #box, #pickBox) { visibility: hidden; }
 .resize-scene.preparing #insetMarks, #resizeGeometry:has(> #stage.resize-hidden) #insetMarks, #focusView.morph-hold #insetMarks { visibility: hidden; }
 .resize-scene.preparing .ruler { opacity: .45; }
 .resize-scene input:disabled { cursor: default; }
-.resize-scene.preparing.measuring #stage { background: transparent; box-shadow: none; }
+.resize-scene.preparing.measuring + #stage { background: transparent; box-shadow: none; }
 .resize-scene.measuring .ruler { visibility: hidden; }
-.resize-scene .stage { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 0;
+.resize-scene .stage, .resize-wrap #stage { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 0;
          box-shadow: 0 0 0 calc(2px / var(--z, 1) / var(--spin-s, 1)) var(--live); }
 .resize-scene .ly { position: absolute; left: 0; top: 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 /* 그림 시작 — 기기 몸체(틀 · 버튼 · 카메라 · 접는 선). 실제 기기의 모양이라 날값 린트가 색만 본다(D-97) */
@@ -75,11 +75,11 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene .rl-grip:hover { background-color: var(--state-hover); }
 .resize-scene .rl-grip:active { background-color: var(--state-pressed); }
 .resize-scene .ruler.device .rl-grip, .resize-scene.preparing .rl-grip { display: none; }
-.resize-scene .stage { min-width: 0; min-height: 0; max-width: none; transition: none; }
-.resize-scene .stage img { border-radius: 0; max-width: none; max-height: none; }
+.resize-scene .stage, .resize-wrap #stage { min-width: 0; min-height: 0; max-width: none; transition: none; }
+.resize-scene .stage img, .resize-wrap #stage img { border-radius: 0; max-width: none; max-height: none; }
 .resize-scene .ly { display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .resize-scene *, .resize-scene *::after { transition: opacity var(--duration-short4) var(--easing-standard) !important; }
+  .resize-geometry, .resize-geometry *, .resize-geometry *::after { transition: opacity var(--duration-short4) var(--easing-standard) !important; }
 }
 .resize-wrap #stage { z-index: 3; pointer-events: auto; }
 .resize-scene .unit .stage { z-index: 4; }
@@ -87,6 +87,7 @@ body.resizing-ui main { padding-bottom: 0; }
 .resize-scene:is(.at-rest, .live-held) .unit .stage { background: transparent !important; box-shadow: none; }
 .resize-scene:is(.at-rest, .live-held) .unit .stage > img, .resize-scene:is(.at-rest, .live-held) .unit .stage > .veil { visibility: hidden; }
 .resize-geometry { position: absolute; inset: 0; transform-origin: 0 0; }
+.resize-geometry:has(> .resize-scene[hidden]) { display: contents; }
 .resize-geometry.zoom-anim { transition: transform var(--duration-medium1) var(--easing-standard); }
 .resize-scene:is(.at-rest, .live-held).await-live .unit .stage > img { visibility: visible; }
 

@@ -89,7 +89,6 @@ export const glintAt = (turn: number) => {
   const at = (v: number) => (.5 + v - LENS.glint / 2) * 100 + "%";
   return [at(x * c + y * s), at(-x * s + y * c)];
 };
-export const CAM_MAX = Math.max(1, ...Object.values(DEVICES).flatMap(d => Object.values(d.look).map(l => l!.cams.length)));
 const HOME_K = .62;
 export const P = { rotDur: .6, rotLift: .42, rotLand: .18, rotDip: .12, shellK: 1.6,
   frameDur: .45, frameBounce: 0, outlineBounce: 0, outlineLead: 0, veil: .06,
@@ -97,7 +96,7 @@ export const P = { rotDur: .6, rotLift: .42, rotLand: .18, rotDip: .12, shellK: 
   swapDur: 220, swapBlur: 8, swapNear: .15, spinSwapA: .35, spinSwapB: .65,
   holdBlur: 24, holdRise: 150, holdLight: 8, holdDeepAfter: 250, holdDeepen: 200, fastReveal: 120, revealFade: 240, revealDur: 280, swapZoom: .03, moveBlur: 6, settleSharp: 220,
   reducedFade: 240, reducedDim: .62, gap: 7, crease: .35,
-  foldBlur: 24, foldDark: .85, shrinkFrom: 90, ambient: .35, screenDim: .6, lightAz: 125, lightEl: 55, arcSegs: 4 };
+  foldBlur: 24, foldDark: .85, shrinkFrom: 90, ambient: .35, screenDim: .6, lightAz: 125, lightEl: 55 };
 export const DP_MIN = 240;
 export const DP_MAX = 1600;
 export const stepOf = (e: { shiftKey: boolean }) => e.shiftKey ? 10 : 1;

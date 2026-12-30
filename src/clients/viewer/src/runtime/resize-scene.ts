@@ -1,7 +1,7 @@
 import { P, springOf } from "../scene/calc";
-import { dropDraft, installDock, paintPick } from "../scene/dock";
-import { animate, fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
-import { createState } from "../scene/state";
+import { bindDock, dropDraft, installDock, paintPick } from "../scene/dock";
+import { fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
+import { clearSceneImages, createState } from "../scene/state";
 import type { ResizeScene, SceneHooks } from "../scene/types";
 
 export type { DockView, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
@@ -11,6 +11,7 @@ export { catalog } from "../scene/dock";
 export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeScene {
   const S = createState(root, hooks);
   const dock = installDock(S);
+  let unbind: (() => void) | undefined;
   const finishable = () => !!S.target && !S.draft && !S.queued && !S.rig.on && !S.spin.on;
   return {
     dock,
@@ -47,14 +48,35 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
       if (S.draft && !S.dragging && !S.grip && Math.round(st.w) === S.draft.w && Math.round(st.h) === S.draft.h) dropDraft(S);
       if (!following) { if (!S.cur || instant) snapTo(S, st.sel); else go(S, st.sel); }
       if (instant) { S.clock.t = performance.now(); tick(S); }
-      if (S.enabled && !S.raf) S.raf = requestAnimationFrame((ts: number) => animate(S, ts));
+      wake(S);
     },
     enable(on) {
-      S.enabled = on; S.root.hidden = !on;
-      if (!on) { S.dock.set({ posture: false, sliders: false, atOriginal: false }); document.body.classList.remove("size-sliders"); }
-      if (!on) S.roomSize = "";
-      if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); }
-      else if (!S.raf) S.raf=requestAnimationFrame((ts: number) => animate(S, ts));
+      if (S.enabled === on) return;
+      S.enabled = on;
+      if (on) {
+        S.root.hidden = false;
+        unbind = bindDock(S);
+        wake(S);
+        return;
+      }
+      unbind?.();
+      unbind = undefined;
+      S.root.hidden = true;
+      S.dock.set({ posture: false, sliders: false, atOriginal: false });
+      document.body.classList.remove("size-sliders");
+      cancelAnimationFrame(S.raf);
+      cancelAnimationFrame(S.layoutFrame);
+      S.raf = S.layoutFrame = 0;
+      S.roomSize = "";
+      clearSceneImages(S);
+      S.cur = null;
+      S.tr = null;
+      S.queued = null;
+      S.target = null;
+      S.fadeB = null;
+      dropDraft(S);
+      if (S.motion) hooks.motion?.(false);
+      S.motion = false;
     },
     relayout: (force?: boolean) => relayout(S, force),
     moving: () => !!S.tr || !!S.queued || S.rig.on || S.spin.on || !!S.draft,

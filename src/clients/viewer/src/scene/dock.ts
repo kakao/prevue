@@ -1,4 +1,5 @@
 import { DEVICES, DEVICE_MENU } from "../runtime/devices";
+import { reduced } from "../runtime/motion";
 import { phrase } from "../runtime/strings";
 import { DP_MAX, DP_MIN, P, clamp, devSel, dims, dpSel, lookOf, openDims, silhouette, springOf, stepOf } from "./calc";
 import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, wake } from "./engine";
@@ -62,7 +63,15 @@ export function paintPick(S: Scene) {
   S.RL.el.classList.toggle("dp", here.kind === "dp" || S.editing || !!S.grip);
   S.RL.el.classList.toggle("device", posture);
   S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, atOriginal: atOriginal(S, here) });
-  if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); requestAnimationFrame(() => relayout(S)); }
+  if (document.body.classList.contains("size-sliders") === posture) {
+    document.body.classList.toggle("size-sliders", !posture);
+    cancelAnimationFrame(S.layoutFrame);
+    const id = S.layoutFrame = requestAnimationFrame(() => {
+      if (S.layoutFrame !== id) return;
+      S.layoutFrame = 0;
+      relayout(S);
+    });
+  }
   paintSum(S, key);
   paintSlider(S);
 }
@@ -117,19 +126,20 @@ function settle(S: Scene) { clearTimeout(S.stillTimer); S.stillTimer = 0; S.move
 function commit(S: Scene) {
   if (!S.draft || S.dragging || S.grip) return;
   const { w, h } = S.draft;
-  if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h) && (!S.liveSent || S.liveSent === dpSel(w, h))) { dropDraft(S); return; }
+  if (w === Math.round(S.cur!.w) && h === Math.round(S.cur!.h) && (!S.liveSent || S.liveSent.sel === dpSel(w, h))) { dropDraft(S); return; }
   sendDraft(S);
 }
 export function dropDraft(S: Scene) {
+  if (S.grip && S.RL.grip.hasPointerCapture(S.grip.pointer)) S.RL.grip.releasePointerCapture(S.grip.pointer);
   S.dragging = null; S.grip = null; S.liveSent = null; settle(S);
   if (!S.draft) return;
   S.draft = null; S.dragScale = null;
-  if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur), performance.now(), springOf(P.frameDur, P.frameBounce));
+  if (S.cur && !S.rig.on && !S.spin.on) setFrame(S, fit(S, S.cur), performance.now(), reduced.matches ? null : springOf(P.frameDur, P.frameBounce));
   if (S.cur) { S.roll.w.snap(S.cur.w); S.roll.h.snap(S.cur.h); paintSlider(S); }
   wake(S);
 }
 
-function installGrip(S: Scene, live: () => boolean) {
+function installGrip(S: Scene, live: () => boolean, signal: AbortSignal) {
   const el = S.RL.grip;
   el.addEventListener("pointerdown", e => {
     if (e.button !== 0 || !live()) return;
@@ -137,14 +147,14 @@ function installGrip(S: Scene, live: () => boolean) {
     el.setPointerCapture(e.pointerId);
     const w = clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), h = clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX), s = S.V.s.at(performance.now());
     const zoom = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
-    S.grip = { x: e.clientX, y: e.clientY, w, h, s, zoom };
+    S.grip = { pointer: e.pointerId, x: e.clientX, y: e.clientY, w, h, s, zoom };
     S.dragScale = s;
     S.draft = { w, h };
     paintPick(S); wake(S);
-  });
+  }, { signal });
   el.addEventListener("pointermove", e => {
     const g = S.grip;
-    if (!g) return;
+    if (!g || g.pointer !== e.pointerId) return;
     const r = room(S, S.cur!), k = g.s * g.zoom;
     const maxW = Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxW / g.s))), maxH = Math.max(DP_MIN, Math.min(DP_MAX, Math.floor(r.maxH / g.s)));
     const w = clamp(Math.round(g.w + 2 * (e.clientX - g.x) / k), DP_MIN, maxW);
@@ -153,23 +163,25 @@ function installGrip(S: Scene, live: () => boolean) {
     S.draft = { w, h };
     trace(S);
     paintSlider(S); wake(S);
-  });
+  }, { signal });
   const end = (e: PointerEvent) => {
-    if (!S.grip) return;
+    if (S.grip?.pointer !== e.pointerId) return;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     S.grip = null; settle(S);
     commit(S);
     paintPick(S); wake(S);
   };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
+  el.addEventListener("pointerup", end, { signal });
+  el.addEventListener("pointercancel", end, { signal });
 }
 
-export function installDock(S: Scene): SceneDock {
+export function bindDock(S: Scene) {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   for (const [axis, el] of [["w", S.RL.w], ["h", S.RL.h]] as [Axis, HTMLInputElement][]) {
-    el.addEventListener("focus", () => { el.select(); if (S.cur!.kind !== "device") editSize(S); });
-    el.addEventListener("pointerdown", () => editSize(S));
-    el.addEventListener("input", () => editSize(S, true));
+    el.addEventListener("focus", () => { el.select(); if (S.cur!.kind !== "device") editSize(S); }, { signal });
+    el.addEventListener("pointerdown", () => editSize(S), { signal });
+    el.addEventListener("input", () => editSize(S, true), { signal });
     el.addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); el.blur(); }
       else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); el.dataset.cancel = "1"; el.blur(); }
@@ -178,7 +190,7 @@ export function installDock(S: Scene): SceneDock {
         const d = (e.key === "ArrowUp" ? 1 : -1) * stepOf(e);
         el.value = String(clamp((parseInt(el.value, 10) || 0) + d, DP_MIN, DP_MAX));
       }
-    });
+    }, { signal });
     el.addEventListener("blur", e => {
       if (el.dataset.cancel) delete el.dataset.cancel;
       else applyRuler(S, axis, el.value);
@@ -187,10 +199,27 @@ export function installDock(S: Scene): SceneDock {
       S.editing = false;
       paintPick(S);
       wake(S);
-    });
+    }, { signal });
   }
-  installGrip(S, () => !!S.cur && !S.dock.get().locked && S.cur.kind !== "device");
-  new ResizeObserver(() => { const w = S.RL.h.offsetWidth; if (w && w !== S.badge.w) { S.badge.w = w; relayout(S); } }).observe(S.RL.h, { box: "border-box" });
+  installGrip(S, () => !!S.cur && !S.dock.get().locked && S.cur.kind !== "device", signal);
+  const observer = new ResizeObserver(() => {
+    if (signal.aborted) return;
+    const w = S.RL.h.offsetWidth; if (w && w !== S.badge.w) { S.badge.w = w; relayout(S); }
+  });
+  observer.observe(S.RL.h, { box: "border-box" });
+  return () => {
+    lifetime.abort();
+    observer.disconnect();
+    S.editing = S.focusW = false;
+    for (const input of [S.RL.w, S.RL.h]) {
+      delete input.dataset.cancel;
+      input.blur();
+    }
+    S.RL.shown = { w: "", h: "" };
+  };
+}
+
+export function installDock(S: Scene): SceneDock {
   const live = () => !!S.cur && !S.dock.get().locked;
   return {
     catalog,

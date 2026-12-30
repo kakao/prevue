@@ -22,7 +22,8 @@ export type ResizeScene = {
   finish(): boolean;
 };
 export type SceneHooks = {
-  request(sel: string): Promise<boolean>;
+  request(sel: string): Promise<boolean | undefined>;
+  motion?(moving: boolean): void;
   layout(rect: SceneRect, moving: boolean): void;
   insetOn?(): boolean;
   insetBelow?(sel: string): boolean;
@@ -49,7 +50,7 @@ export type Rig = { on: boolean; turn: number; q: number; z: number; t0: number;
 export type FoldDevice = DeviceEntry & { plate: NonNullable<DeviceEntry["plate"]>; cover: NonNullable<DeviceEntry["cover"]>; look: { open: DeviceBody; cover: DeviceBody } };
 export type Side = { body: HTMLElement; gloss: HTMLElement; home: HTMLElement; clip: HTMLElement | null; ring: HTMLElement | null; lit: HTMLElement | null; fit: HTMLElement[] };
 type Smear = { el: HTMLElement; inv: HTMLElement; img: HTMLImageElement };
-export type Face = { el: HTMLElement; cam: HTMLElement; cams: HTMLElement[]; old: HTMLImageElement; veil: HTMLElement; neu: HTMLImageElement; cast: HTMLElement; blurs: Smear[]; dark: HTMLElement | null };
+export type Face = { el: HTMLElement; cams: HTMLElement[]; old: HTMLImageElement; veil: HTMLElement; neu: HTMLImageElement; cast: HTMLElement; blurs: Smear[]; dark: HTMLElement | null };
 export type Panel = { el: HTMLElement; front: Side; back: Side; strips: HTMLElement[] };
 export type PanelSpec = { body: number[]; span: number[]; bodyR: number[]; scr: number[]; scrR: number[]; backScrR?: number[]; T: number; normal: (v: number[]) => number[]; tone: number[]; hk: number; hingeLeft: boolean; u: number };
 export type Shadow = [number, number, number, number, string];

@@ -3,7 +3,7 @@ type ResizeBody = { size: string };
 type ResizeResult = 'sent' | 'superseded' | 'failed';
 type PendingResize = { body: ResizeBody; settle(result: ResizeResult): void };
 
-export function createResizeQueue(send: (body: ResizeBody) => Promise<void>, signal: AbortSignal) {
+export function createResizeQueue(send: (body: ResizeBody) => Promise<void>, signal: AbortSignal, onFailure?: (reason: unknown) => void) {
   let sending: PendingResize | null = null;
   let queued: PendingResize | null = null;
 
@@ -18,8 +18,9 @@ export function createResizeQueue(send: (body: ResizeBody) => Promise<void>, sig
     try {
       await send(item.body);
       item.settle('sent');
-    } catch {
+    } catch (reason) {
       item.settle('failed');
+      if (!signal.aborted && !queued) onFailure?.(reason);
     }
     const next = queued;
     queued = null;

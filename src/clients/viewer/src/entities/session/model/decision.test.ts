@@ -172,6 +172,27 @@ describe('server and display snapshots', () => {
     expect(session.display.getState().state?.version).toBe(13);
   });
 
+  it.each([{ tabs: second }, { board: nextCard.board }])('drops the old resize hold across targets with the same preview ID', change => {
+    const session = createSession();
+    for (const state of [focused, { ...focused, focus: resized, busy: true }, { ...focused, ...change, focus: resized, busy: true }]) {
+      session.receive({ ...state, version: session.display.getState().draw + 1 }, false);
+      session.show();
+    }
+    const { resize, state, statusState } = session.display.getState();
+    expect(resize).toBeNull();
+    expect(statusState).toBe(state);
+  });
+
+  it('accepts recovery at a different size even when the stream and image URLs are reused', () => {
+    const session = createSession();
+    const recovered = { ...focused, focus: resized, version: 2 };
+    session.receive({ ...focused, error: 'failed', version: 1 }, false);
+    session.show();
+    session.receive(recovered, false);
+    session.show();
+    expect(session.display.getState()).toMatchObject({ statusState: recovered, resize: null });
+  });
+
   it.each(['image', 'cancel', 'error'])('holds just the resize status until %s', reason => {
     const session = createSession();
     const first = { ...focused, version: 1 };

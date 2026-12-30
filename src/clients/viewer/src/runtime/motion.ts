@@ -7,31 +7,40 @@ export { motionMs, motionToken };
 
 const isStream = (u: string | null | undefined) => !!u && u.startsWith("/stream");
 
-export function swapImage(img: HTMLImageElement, url: string) {
+export function swapImage(img: HTMLImageElement, url: string, signal?: AbortSignal) {
   if (isStream(url)) { startStream(img, url); return; }
   stopStream(img);
   img.dataset.url = url;
   picture(url).then(src => {
-    if (img.dataset.url === url) replaceImage(img, url, src);
-  }).catch(() => { if (img.dataset.url === url) img.removeAttribute('src'); });
+    if (!signal?.aborted && img.dataset.url === url) replaceImage(img, url, src, signal);
+  }).catch(() => { if (!signal?.aborted && img.dataset.url === url) img.removeAttribute('src'); });
 }
 
-function replaceImage(img: HTMLImageElement, url: string, src: string) {
+function replaceImage(img: HTMLImageElement, url: string, src: string, signal?: AbortSignal) {
   const old = img.getAttribute("src");
   if (!old || img.hidden || !img.naturalWidth || isStream(url) || isStream(old)) { img.src = src; return; }
   const pre = new Image();
   pre.src = src;
   pre.decode().catch(() => {}).then(() => {
-    if (img.dataset.url !== url || img.hidden) return;
+    if (signal?.aborted || img.dataset.url !== url || img.hidden) return;
     const ghost = img.cloneNode() as HTMLImageElement;
     ghost.removeAttribute("id"); ghost.classList.add("ghost"); ghost.alt = "";
     Object.assign(ghost.style, { left: img.offsetLeft + "px", top: img.offsetTop + "px", width: img.offsetWidth + "px", height: img.offsetHeight + "px" });
     img.after(ghost);
     img.src = src;
-    const drop = () => ghost.remove();
-    requestAnimationFrame(() => requestAnimationFrame(() => { ghost.style.opacity = "0"; }));
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => { ghost.style.opacity = "0"; });
+    });
+    const timer = window.setTimeout(drop, 800);
+    function drop() {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      signal?.removeEventListener("abort", drop);
+      ghost.removeEventListener("transitionend", drop);
+      ghost.remove();
+    }
+    signal?.addEventListener("abort", drop, { once: true });
     ghost.addEventListener("transitionend", drop, { once: true });
-    setTimeout(drop, 800);
   });
 }
 
@@ -69,15 +78,22 @@ export function transition(update: () => void, done: () => void, { signal, works
   }
 }
 
+export function captureFrame(img: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  canvas.getContext("2d")!.drawImage(img, 0, 0);
+  return { canvas, url: canvas.toDataURL("image/jpeg", 0.92) };
+}
+
 export function freeze(img: HTMLImageElement): Promise<unknown> {
   stopStream(img);
   try {
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    c.getContext("2d")!.drawImage(img, 0, 0);
-    img.src = c.toDataURL("image/jpeg", 0.92);
+    img.src = captureFrame(img).url;
   } catch { return Promise.resolve(); }
-  return Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 150))]);
+  let timer: number;
+  const timeout = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 150); });
+  return Promise.race([img.decode().catch(() => {}), timeout]).finally(() => clearTimeout(timer));
 }
 
 const MORPH_W0 = 2 * Math.PI / .55;
@@ -124,7 +140,7 @@ export function frameMorph({ from, to, radius, shadow, a, b = null, swapAt = 0, 
   }
   frame(last);
 
-  requestAnimationFrame(() => { el.style.transition = "box-shadow var(--duration-long3) var(--easing-standard)"; el.style.boxShadow = shadow[1]; });
+  const shadowFrame = requestAnimationFrame(() => { el.style.transition = "box-shadow var(--duration-long3) var(--easing-standard)"; el.style.boxShadow = shadow[1]; });
   if (b !== null) timer = setTimeout(() => {
     if (b) ib.src = b;
     for (const [img, op] of [[ia, 0], [ib, b ? 1 : 0]] as [HTMLImageElement, number][]) img.animate([{ opacity: img.style.opacity || 1 }, { opacity: op }], { duration: swapMs, easing: motionToken("--easing-standard"), fill: "forwards" });
@@ -134,7 +150,19 @@ export function frameMorph({ from, to, radius, shadow, a, b = null, swapAt = 0, 
   const check = () => { late = undefined; if (landed || gone) return; if (document.hidden) { landed = true; land(); } else late = setTimeout(check, 1200); };
   late = setTimeout(check, 1200);
 
-  function remove() { gone = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(late); el.remove(); if (!landed) { landed = true; land(); } }
+  let fallback: number | undefined;
+  function remove() {
+    if (gone) return;
+    gone = true;
+    cancelAnimationFrame(raf);
+    cancelAnimationFrame(shadowFrame);
+    clearTimeout(timer);
+    clearTimeout(late);
+    clearTimeout(fallback);
+    for (const animation of el.getAnimations({ subtree: true })) animation.cancel();
+    el.remove();
+    if (!landed) { landed = true; land(); }
+  }
   return {
     el, landed: landedP,
 
@@ -143,7 +171,7 @@ export function frameMorph({ from, to, radius, shadow, a, b = null, swapAt = 0, 
       if (!ms) { remove(); return; }
       const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: motionToken("--easing-decelerate"), fill: "forwards" });
       fade.finished.catch(() => {}).then(remove);
-      setTimeout(remove, ms + 400);
+      fallback = window.setTimeout(remove, ms + 400);
     },
     cancel: remove,
   };
