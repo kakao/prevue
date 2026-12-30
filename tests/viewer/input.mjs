@@ -25,6 +25,7 @@ const touches = [];
 const wheels = [];
 let wheelHold = null;
 let online = true;
+let exits = 0;
 
 const push = (screen, focus) => {
   state = { ...state, screen, focus, version: state.version + 1 };
@@ -65,6 +66,7 @@ const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(roo
       break;
     }
     case '/viewer/exit':
+      exits++;
       push('board', null);
       json(response, { ok: true });
       break;
@@ -91,7 +93,11 @@ try {
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await inject(recordPageErrors + recordTouchPosts);
+  await inject(recordPageErrors + recordTouchPosts + `
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'interactive') window.initialShot = document.querySelector('#shot');
+    });
+  `);
   await send('Page.navigate', { url: server.url });
   await until("!!document.querySelector('#shot')");
   await attachStore(evaluate);
@@ -106,6 +112,25 @@ try {
       document.querySelector('#shot').naturalWidth > 0 && stage.contains(document.elementFromPoint(x, y));
   })()`);
   await ready();
+  assert.ok(await evaluate("!!initialShot && initialShot === document.querySelector('#shot')"), '첫 상태를 받은 뒤에도 미리 그린 기기 이미지 노드 유지');
+  await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
+  assert.ok(await evaluate('initialShot.isConnected'), '뒤로 가기 캐시에 들어간 화면은 유지');
+  await evaluate(`(async () => {
+    const { session } = await import('/js/store.js');
+    const first = __store.st;
+    dispatchEvent(new PageTransitionEvent('pagehide'));
+    if (initialShot.isConnected || __store.st) throw Error('이전 화면이 남음');
+    window.oldWrites = [];
+    new MutationObserver(records => oldWrites.push(...records)).observe(initialShot, { attributes: true });
+    session.receive({ ...first, version: first.version - 1, screen: 'board', focus: null }, false);
+    session.show();
+    session.receive(first, false);
+    session.show();
+    await import('/js/viewer.js?remount');
+  })()`);
+  await ready();
+  assert.ok(await evaluate(`['#viewer', '#viewer > main', '#shot', '#rail', '#help .sheet'].every(s => document.querySelectorAll(s).length === 1)
+    && !document.querySelector('#panel').hidden && document.querySelector('#boardView').hidden`), '노드 연결 전 도착한 두 회차 중 최신 집중 화면 하나만 표시');
   const at = await evaluate(center);
   const moved = { ...at, y: at.y + 30 };
   const observed = async () => (await evaluate('window.__touches')).map(touch => touch.type);
@@ -144,6 +169,8 @@ try {
   push('focus', focus);
   await ready();
   const reopened = await evaluate(center);
+  assert.equal(exits, 1, '재마운트 뒤 Esc 한 번에 나가기 한 번');
+  assert.equal(await evaluate('oldWrites.length'), 0, '해제한 기기 이미지에 다시 쓰지 않음');
   await mouse.click(reopened);
   await expect(esc, ['press', 'press', 'release'], 'Esc 뒤 mouseup은 추가 터치를 보내지 않는다');
 

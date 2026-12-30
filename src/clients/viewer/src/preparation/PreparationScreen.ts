@@ -8,12 +8,12 @@ import { land } from './landing';
 
 export type Preparation = { canResume(state: ViewerState): boolean; update(state: ViewerState): void; fail(reason: string): void };
 type Chosen = { card: Card; stage: HTMLElement; distance: number };
-export function prepareViewer(signal: AbortSignal): Preparation | null {
+export function prepareViewer(viewer: HTMLElement, signal: AbortSignal): Preparation | null {
   const query = pageQuery();
   if (!query.has('prepare') || location.hash === '#ready') return null;
   const request = Object.fromEntries(query);
   const scene = createScene(request);
-  const content = [...document.querySelectorAll<HTMLElement>('body > header, #rail, body > main, #staleBar')];
+  const content = [...viewer.querySelectorAll<HTMLElement>('header, #rail, main, #staleBar')];
   let active = true, ready = false, key: string | null = null, latest: ViewerState | null = null, selection: Chosen | null = null, leaving = false;
   let timers: number[] = [], revision = 0;
   let failed = false;
@@ -21,10 +21,11 @@ export function prepareViewer(signal: AbortSignal): Preparation | null {
   let fast = false;
   let landing: (() => void) | null = null;
   const failureRequest = new AbortController();
-  const waiting = new Set<() => void>();
+  const waiting = new Map<number, () => void>();
   const nextFrame = () => new Promise<void>(resolve => {
-    waiting.add(resolve);
-    requestAnimationFrame(() => { waiting.delete(resolve); resolve(); });
+    if (!active) return resolve();
+    const frame = requestAnimationFrame(() => { waiting.delete(frame); resolve(); });
+    waiting.set(frame, resolve);
   });
   const boardKey = (s: ViewerState | null) => s?.board ? JSON.stringify([s.board.file, s.board.gen, s.board.groups.flatMap(g => g.cards.map(c => [c.previewId, c.imageUrl]))]) : null;
   const schedule = (fn: () => void, ms: number) => { timers.push(window.setTimeout(fn, ms)); };
@@ -44,7 +45,8 @@ export function prepareViewer(signal: AbortSignal): Preparation | null {
     failureRequest.abort();
     timers.forEach(clearTimeout);
     landing?.(); landing = null;
-    waiting.forEach(resolve => resolve()); waiting.clear();
+    waiting.forEach((resolve, frame) => { cancelAnimationFrame(frame); resolve(); });
+    waiting.clear();
     scene.destroy(); block(false);
     document.documentElement.classList.remove('preparation-cover');
     document.removeEventListener('keydown', keyboard, true);

@@ -1,8 +1,5 @@
 {
-  "src/ViewerRoot.tsx": [
-    "architecture/no-effect useLayoutEffect ViewerRoot 3c4b554b77d7",
-    "architecture/ui-network get createViewerRoot a6973b003aa0"
-  ],
+  "src/ViewerRoot.tsx": [],
   "src/components/BuildNotice.tsx": [
     "architecture/no-effect useLayoutEffect BuildNotice e9137c15ab69"
   ],
@@ -219,9 +216,6 @@
   "stories/Tokens.stories.tsx": [
     "architecture/no-effect useEffect useCssHmr 392746e651ac",
     "architecture/no-effect useLayoutEffect Sheet 7de9883e568d"
-  ],
-  "stories/ViewerRoot.stories.tsx": [
-    "architecture/no-effect useLayoutEffect Viewer 6caf6c738486"
   ],
   "stories/preparation.tsx": [
     "architecture/no-effect useEffect SceneStory 3787c6f67445"
