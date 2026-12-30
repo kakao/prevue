@@ -1,6 +1,6 @@
 import board from './pearl/board.json';
 import files from './pearl/preview-files.json';
-import type { PreviewFile } from '../src/match';
+import type { PreviewFile } from '../src/widgets/gallery';
 import type { Board } from '../src/state';
 
 const images = import.meta.glob<string>('./pearl/*.jpg', { eager: true, query: '?url', import: 'default' });

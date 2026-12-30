@@ -1,11 +1,26 @@
-import type { PreviewFile } from '../match';
-import { viewOf, type CardView } from './queue';
+import { moduleOf } from '../../../shared/lib/module-name';
+import type { Message } from '../../../shared/i18n/messages';
+
+export type CardImage = { url: string; w: number; h: number; at?: number };
+type FrontSheet = { i: number; name: string; variant: string | null; image: CardImage };
+export type CardAnswer = { sheets: number; front: FrontSheet[]; failure: Message | null };
+export type PreviewFile = { path: string; rel: string; module: string; mtime: number; functions: string[]; shots?: CardAnswer | null };
+export type CardView =
+  | { status: 'loading' }
+  | { status: 'done'; sheets: number; front: FrontSheet[]; image: CardImage }
+  | { status: 'error'; sheets: number; failure: Message | null };
+
+export function viewOf(a: CardAnswer | null): CardView {
+  const first = a?.front[0];
+  return a && first ? { status: 'done', sheets: a.sheets, front: a.front, image: first.image }
+    : { status: 'error', sheets: a?.sheets ?? 0, failure: a?.failure ?? null };
+}
 
 export const stemOf = (f: Pick<PreviewFile, 'rel'>) => f.rel.slice(f.rel.lastIndexOf('/') + 1).replace(/\.kts?$/, '');
 
 const segsOf = (f: Pick<PreviewFile, 'rel'>) => f.rel.match(/(?:^|\/)src\/[^/]+\/(?:java|kotlin)\/(.+)\/[^/]+$/)?.[1].split('/') ?? [];
 
-export function commonHead(files: Array<Pick<PreviewFile, 'rel'>>): string[] {
+function commonHead(files: Array<Pick<PreviewFile, 'rel'>>): string[] {
   const all = files.map(segsOf).filter(s => s.length);
   if (!all.length) return [];
   return all.reduce((head, s) => { let i = 0; while (i < head.length && i < s.length && head[i] === s[i]) i++; return head.slice(0, i); });
@@ -17,11 +32,7 @@ export function packageOf(f: Pick<PreviewFile, 'rel'>, head: string[]): string {
   return s.slice(head.length).join('.') || s.join('.');
 }
 
-export const byChanged = (files: PreviewFile[]) => [...files].sort((a, b) => b.mtime - a.mtime || a.rel.localeCompare(b.rel));
-
-export const cardKey = (f: Pick<PreviewFile, 'path' | 'mtime'>) => `${f.mtime} ${f.path}`;
-
-export const cachedView = (f: Pick<PreviewFile, 'shots'>): CardView | null => (f.shots ? viewOf(f.shots) : null);
+const byChanged = (files: PreviewFile[]) => [...files].sort((a, b) => b.mtime - a.mtime || a.rel.localeCompare(b.rel));
 
 export const stale = (f: Pick<PreviewFile, 'mtime'>, image: { at?: number } | null | undefined) => image?.at != null && f.mtime > image.at;
 
@@ -72,7 +83,7 @@ export function moduleShown(mod: string, module: string, pkg: string, major: str
   return path === mod || path.startsWith(`${mod}/`) ? '' : mod;
 }
 
-export type Group<T> = { name: string | null; items: T[] };
+type Group<T> = { name: string | null; items: T[] };
 
 export function groupsOf<T extends { pkg: string }>(list: T[]): Group<T>[] {
   const key = (t: T, depth: number) => t.pkg.split('.').slice(0, depth).join('.');
@@ -86,4 +97,25 @@ export function groupsOf<T extends { pkg: string }>(list: T[]): Group<T>[] {
   const rest = new Set(other);
   if (rest.size) named.push({ name: null, items: list.filter(t => rest.has(t)) });
   return named;
+}
+
+export type CardText = { title: string; file: string; names: string[]; mod: string; pkg: string | null };
+export type Section = { name: string | null; cards: Array<{ file: PreviewFile; text: CardText }> };
+
+const textOf = (f: PreviewFile, mod: string, pkg: string | null): CardText => {
+  const file = stemOf(f);
+  return { title: titleOf(file), file, names: previewNames(f.functions, file), mod, pkg };
+};
+
+export function sectionsOf(files: PreviewFile[]): Section[] {
+  const head = commonHead(files), major = majorityModule(files.map(f => f.module));
+  return groupsOf(byChanged(files).map(file => ({ file, pkg: packageOf(file, head) }))).map(({ name, items }) => ({
+    name,
+    cards: items.map(({ file, pkg }) => ({ file, text: name == null ? textOf(file, moduleShown(moduleOf(file.module), file.module, pkg, major), pkg) : textOf(file, '', null) })),
+  }));
+}
+
+export function detailText(file: PreviewFile, files: PreviewFile[]): CardText {
+  const major = majorityModule(files.map(f => f.module));
+  return textOf(file, moduleShown(moduleOf(file.module), file.module, packageOf(file, commonHead(files)), major), packageOf(file, []));
 }

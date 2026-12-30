@@ -1,7 +1,6 @@
 import { access, request } from './access';
 import { retainPictures } from './pictures';
-import type { CardAnswer } from '../gallery/queue';
-import type { PreviewFile } from '../match';
+import type { CardAnswer, PreviewFile } from '../widgets/gallery';
 import type { Message, ViewerState } from '../state';
 
 export function post(path: string, body?: unknown): Promise<Response> {

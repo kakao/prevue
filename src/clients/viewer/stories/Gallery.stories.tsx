@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import '../static/style.css';
-import { GalleryCard, GalleryGrid, type CardText } from '../src/components/Gallery';
-import { createCardQueue, viewOf, type CardAnswer, type CardView } from '../src/gallery/queue';
+import { createCardRequests, GalleryCard, GalleryGrid, sectionsOf, viewOf, type CardAnswer, type CardText, type CardView } from '../src/widgets/gallery';
 import { pearlBoard, pearlFiles } from './pearl';
 
 const meta = { title: '파일/Gallery' } satisfies Meta;
@@ -28,16 +27,16 @@ function fakeAsk(delay: number) {
   }, delay));
 }
 
+const sections = sectionsOf(pearlFiles);
 export const Pearl: Story = { render: () => {
-  const cards = useMemo(() => createCardQueue(fakeAsk(500)), []);
-  return <div className="story-shell gallery"><GalleryGrid files={pearlFiles} ready cards={cards} onOpen={() => {}} /></div>;
+  const [cards] = useState(() => { const requests = createCardRequests(fakeAsk(500)); requests.update(pearlFiles); return requests; });
+  return <div className="story-shell"><GalleryGrid sections={sections} ready cards={cards} onOpen={() => {}} /></div>;
 } };
 
-export const Loading: Story = { render: () => {
-  const cards = useMemo(() => createCardQueue(() => new Promise<null>(() => {})), []);
-  return <div className="story-shell gallery"><GalleryGrid files={null} ready={false} cards={cards} onOpen={() => {}} /></div>;
-} };
+const idle = createCardRequests(async () => null);
+export const Loading: Story = { render: () => <div className="story-shell"><GalleryGrid sections={null} ready={false} cards={idle} onOpen={() => {}} /></div> };
 
+const grid = { display: 'grid', gap: 'var(--space-24) var(--space-16)', gridTemplateColumns: 'repeat(auto-fill, minmax(var(--gallery-card-min), 1fr))' };
 const text: CardText = { title: 'SearchScreenWithAVeryLongNameThatNeedsCutting', file: 'SearchScreenWithAVeryLongNameThatNeedsCuttingPreviews',
   names: ['Empty', 'Loading', 'Results', 'NoNetwork', 'Dark'], mod: '', pkg: null };
 const views: Array<[string, CardView, Partial<CardText>?, boolean?]> = [
@@ -50,7 +49,7 @@ const views: Array<[string, CardView, Partial<CardText>?, boolean?]> = [
   ['other', viewOf(answer(2, 2, 360, 780)), { title: 'MainActivity', file: 'MainActivity', names: ['Main', 'Splash'], mod: 'app', pkg: 'app.main' }],
   ['stale', viewOf(answer(3, 3, 360, 780)), { title: 'Pearl', file: 'PearlPreviews', names: ['Ring', 'Drop'] }, true],
 ];
-export const Cards: Story = { render: () => <div className="story-shell gallery"><div className="gallery-grid">
+export const Cards: Story = { render: () => <div className="story-shell"><div style={grid}>
   {views.map(([k, v, t, stale]) => <GalleryCard key={k} text={{ ...text, ...t }} view={v} stale={stale} />)}
 </div></div> };
 
@@ -60,10 +59,10 @@ function VeilDemo({ outcome }: VeilArgs) {
   const [round, setRound] = useState(0);
   const [arrived, setArrived] = useState(false);
   const view: CardView = !arrived ? { status: 'loading' } : outcome === 'done' ? viewOf(answer(3, round, 360, 780)) : viewOf(null);
-  return <div className="story-shell gallery">
+  return <div className="story-shell">
     <p><button type="button" onClick={() => setArrived(true)} disabled={arrived}>그림 도착</button>{' '}
       <button type="button" onClick={() => { setArrived(false); setRound(r => r + 1); }}>다시</button></p>
-    <div className="gallery-grid">{[0, 1, 2].map(i => <GalleryCard key={`${round}-${i}`} text={{ ...text, title: `${text.title}${i}` }} view={view} />)}</div>
+    <div style={grid}>{[0, 1, 2].map(i => <GalleryCard key={`${round}-${i}`} text={{ ...text, title: `${text.title}${i}` }} view={view} />)}</div>
   </div>;
 }
 
