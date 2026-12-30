@@ -15,18 +15,18 @@
     "classpath": null,
     "gradleJdk": "<jdk>",
     "gradleJdkFrom": "<jdk>",
-    "server": false,
-    "missing": [
-      "toolchain",
-      "dump",
-      "server"
-    ],
     "nextCall": {
       "tool": "setup",
       "arguments": {
         "background": true
       }
     },
+    "server": false,
+    "missing": [
+      "toolchain",
+      "dump",
+      "server"
+    ],
     "thenCall": {
       "tool": "warmup",
       "arguments": {

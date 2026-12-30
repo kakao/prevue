@@ -15,6 +15,12 @@
     "classpath": null,
     "gradleJdk": "<jdk>",
     "gradleJdkFrom": "<jdk>",
+    "nextCall": {
+      "tool": "show",
+      "arguments": {
+        "target": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt"
+      }
+    },
     "preparing": [
       {
         "command": "setup",
@@ -31,12 +37,6 @@
     "missing": [
       "preparing",
       "server"
-    ],
-    "nextCall": {
-      "tool": "show",
-      "arguments": {
-        "target": "<tmp>/<case>/repo/app/src/main/kotlin/Screen.kt"
-      }
-    }
+    ]
   }
 }
