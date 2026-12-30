@@ -3,7 +3,7 @@ import os
 import subprocess
 from typing import NamedTuple
 
-from clients.sdk.contract import COMMANDS, SHARED, paths_of
+from clients.agent.contract import COMMANDS, SHARED, paths_of
 from launcher import prevue_plan as plan
 from launcher.call import worker_argv
 from launcher.lifecycle import NO_FREE_SEAT, REQUEST_LIMIT, Launcher, sandbox_response
