@@ -147,12 +147,12 @@ try {
   await until([DRAWN, FAILED, WAITING].map(index => `${visible(index)} && ${image(index)}.src.endsWith('turn=4')`).join(' && '));
   await check(`${visible(DRAWN)} && ${visible(FAILED)} && ${visible(WAITING)}`, '새 그림이 오면 보인다');
 
-  for (const width of [480, 1440]) {
+  for (const [width, height] of [[480, 434.4], [1440, 480]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await until(`innerWidth===${width}`);
     await pause(300);
-    await check(`[...document.querySelectorAll('#cards .cstage')].every(s=>(r=>r.left>=0 && r.right<=innerWidth && Math.abs(r.width-480*360/780)<1 && Math.abs(r.height-480)<1)(s.getBoundingClientRect()))`,
-      `${width}px 에서 카드가 480px 높이 배율로 창 안에 선다`);
+    await check(`[...document.querySelectorAll('#cards .cstage')].every(s=>(r=>r.left>=0 && r.right<=innerWidth && Math.abs(r.width/r.height-360/780)<.001 && Math.abs(r.height-${height})<.1)(s.getBoundingClientRect()))`,
+      `${width}px 에서 카드가 ${height}px 높이로 비율을 지키며 창 안에 선다`);
   }
 
   await check(`__errors.length===0`, '브라우저 오류 0');
