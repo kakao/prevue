@@ -480,7 +480,7 @@ class UseCaseTest {
 
         val unwatched = fx.graph(watchRoots = false)
         val off = runCatching { runBlocking { unwatched.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(off is IllegalArgumentException && "감시가 꺼져 있다" in off.message!!, "$off")
+        assertEquals(Blocker.WatchOff, (off as BlockedRequest).blocker)
     }
 
     @Test fun `조립이 화면이 든 그림을 산출물 상한에서 지킨다`() {

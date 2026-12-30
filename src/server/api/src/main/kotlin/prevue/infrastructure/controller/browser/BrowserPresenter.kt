@@ -114,11 +114,11 @@ internal class BrowserPresenter(
 
     private fun tabName(tab: Tab) = tab.file.name
 
-    fun why(e: Exception): Phrase = when (e) {
-        is PhraseException -> e.phrase
-        is BlockedRequest -> BrowserStates.blockedText(e.blocker)
-        is VacantTab -> BrowserStates.vacantText(tabName(e.tab), e.tab.vacant!!)
-        else -> Verbatim(e.toString())
+    fun why(cause: Exception): Phrase = when (cause) {
+        is PhraseException -> cause.phrase
+        is BlockedRequest -> BrowserStates.blockedText(cause.blocker)
+        is VacantTab -> BrowserStates.vacantText(tabName(cause.tab), cause.tab.vacant!!)
+        else -> Verbatim(cause.toString())
     }
 
     fun flash(message: Phrase) { _events.tryEmit(UiEvent.Flash(message)) }

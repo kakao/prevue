@@ -80,7 +80,7 @@ internal fun Container.toJson(): Map<String, Any?> = mapOf("at" to at, "box" to 
     mapOf(
         "total" to it.total, "first" to it.first, "last" to it.last,
         "canScrollForward" to it.canScrollForward, "canScrollBackward" to it.canScrollBackward,
-    ).filterValues { v -> v != null }
+    ).filterValues { value -> value != null }
 } ?: emptyMap())
 
 internal fun SeenItem.toJson(): Map<String, Any?> = mapOf(
@@ -94,7 +94,7 @@ internal fun Semantics.toJson(): Map<String, Any?> = mapOf(
     "heading" to heading.takeIf { it }, "role" to role, "testTag" to testTag,
     "selected" to selected, "toggleableState" to toggleableState, "disabled" to disabled.takeIf { it }, "focused" to focused.takeIf { it },
     "progress" to progress?.toJson(),
-    "actions" to actions.takeIf { it.isNotEmpty() }?.let { a -> ACTIONS.filter { it in a } },
+    "actions" to actions.takeIf { it.isNotEmpty() }?.let { supported -> ACTIONS.filter { it in supported } },
 ).filterValues { it != null }
 
 private val ACTIONS = listOf("click", "longClick", "scrollBy", "setText")
@@ -107,9 +107,9 @@ internal fun Aim.toJson(): Map<String, Any?> =
 
 internal fun Miss.toJson(): Map<String, Any?> {
     val bare = at.substringBefore('#')
-    fun list(ns: List<Numbered>, numbered: Boolean = true) = ns.map { (n, k) ->
+    fun list(ns: List<Numbered>, numbered: Boolean = true) = ns.map { (node, k) ->
         val name = bare + if (numbered) "#$k" else ""
-        mapOf("at" to name, "item" to k.takeUnless { numbered }, "name" to n.name, "bounds" to n.sameBox).filterValues { it != null }
+        mapOf("at" to name, "item" to k.takeUnless { numbered }, "name" to node.name, "bounds" to node.sameBox).filterValues { it != null }
     }
     fun fail(error: String, vararg more: Pair<String, Any?>) = mapOf("ok" to false, "error" to error) + more
     return when (this) {
@@ -132,7 +132,7 @@ private fun Miss.NoSuch.noSuch() = if (total != null) "$at — 목록은 ${total
     "$at — 그 줄의 후보는 ${candidates.size}개다(읽는 순서, 마지막 $last). 게으른 목록의 아이템이면 목록 순번을 못 읽은 것이다 — matches 에서 다시 고른다"
 }
 
-private fun total(n: Int?): Array<Pair<String, Any?>> = if (n != null) arrayOf("total" to n) else emptyArray()
+private fun total(count: Int?): Array<Pair<String, Any?>> = if (count != null) arrayOf("total" to count) else emptyArray()
 private fun Coverer.toJson(): Map<String, Any> = listOfNotNull(at?.let { "at" to it }, "name" to name, "bounds" to bounds).toMap()
 
 private fun Miss.Covered.covered() = "$at 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러내거나 덮은 팝업을 닫은 뒤 다시 누른다" +

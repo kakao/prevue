@@ -48,7 +48,7 @@ internal fun ScreenSize.toJson(): Map<String, Any?>? = when (this) {
 
 internal fun SystemUiState.toJson(): Map<String, Any?> = mapOf(
     "choice" to choice.key, "edgeToEdge" to edgeToEdge.key, "annotated" to annotated, "shown" to shown,
-    "bars" to bars?.let { b -> mapOf("look" to b.look.key, "insets" to b.insets?.toJson()) },
+    "bars" to bars?.let { drawn -> mapOf("look" to drawn.look.key, "insets" to drawn.insets?.toJson()) },
 )
 
 private fun BarInsets.toJson(): Map<String, Any?> =

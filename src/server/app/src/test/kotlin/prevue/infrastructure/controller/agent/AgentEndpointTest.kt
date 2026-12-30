@@ -138,7 +138,7 @@ class AgentEndpointTest {
             assertEquals(422, cachedCode)
             assertEquals(true, (cached as Map<*, *>)["cached"])
             assertEquals(false, cached["ok"])
-            for (answer in listOf(first, cached)) assertEquals(listOf(false, null, 1L), listOf("rendered", "fresh", "exitCode").map { answer[it].let { v -> (v as? Number)?.toLong() ?: v } })
+            for (answer in listOf(first, cached)) assertEquals(listOf("false", "null", "1"), listOf("rendered", "fresh", "exitCode").map { answer[it].toString() })
             val card = runBlocking { uc.boards.drawCardSnapshot(index, false, "test") }
             assertFalse(card.renderAnswer().ok)
             assertEquals(RenderState(NO, UNKNOWN), card.renderAnswer().assessment.overall)
