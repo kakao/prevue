@@ -91,7 +91,7 @@ function build(card: HTMLElement, sheet: HTMLElement, layer: HTMLElement, shadow
   const out: Pair[] = [[sheet, box], [shadow, shade]];
   const shots = [...sheet.querySelectorAll<HTMLElement>('.gsheet-shot')];
   const caps: Pair[] = [];
-  const from = ['ghost][data-g=l', 'ghost][data-g=r', 'shot'].map(name => part(card, name));
+  const from = [card.querySelector<HTMLElement>('[data-g=l]'), card.querySelector<HTMLElement>('[data-g=r]'), part(card, 'shot')];
   ([[from[0], shots[2]], [from[1], shots[1]], [from[2], shots[0]]] as const).forEach(([a, z], k) => {
     if (a && z) out.push(...flyShot(layer, a, z, k < 2, cover.top + cover.height, spill, hide, caps));
   });
