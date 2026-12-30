@@ -58,6 +58,7 @@ import prevue.application.port.LiveSessionFactory
 import prevue.application.port.MemoryMeter
 import prevue.common.MonotonicClock
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.application.port.GalleryShots
 import prevue.infrastructure.store.FileGalleryShots
 import prevue.application.port.PreviewRepository
@@ -127,6 +128,7 @@ internal interface TestGraph {
 internal class TestPorts(
     private val renderer: PreviewRenderer,
     private val sessions: LiveSessionFactory,
+    private val rendererMeter: RendererMeter,
     private val compiler: Compiler,
     private val previews: PreviewRepository,
     private val repoRoot: File,
@@ -137,6 +139,7 @@ internal class TestPorts(
 ) {
     @Provides fun renderer(): PreviewRenderer = renderer
     @Provides fun sessions(): LiveSessionFactory = sessions
+    @Provides fun rendererMeter(): RendererMeter = rendererMeter
     @Provides fun compiler(): Compiler = compiler
     @Provides fun previews(): PreviewRepository = previews
     @Provides @SingleIn(AppScope::class)

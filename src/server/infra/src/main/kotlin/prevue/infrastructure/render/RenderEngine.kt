@@ -35,6 +35,7 @@ import prevue.common.PrevueDispatchers
 import prevue.application.port.LiveSession as SessionPort
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.domain.model.RenderOutput
 import prevue.application.port.PendingRender
 
@@ -45,7 +46,7 @@ internal class RenderEngine(
     private val outDir: File,
     dispatchers: PrevueDispatchers,
     private val resourceApk: File = File(spec.resourceApkPath),
-) : PreviewRenderer, LiveSessionFactory {
+) : PreviewRenderer, RendererMeter, LiveSessionFactory {
     override val outputLocation: String get() = outDir.absolutePath
     val renderer: Renderer
     override val bootstrapMs: Long
@@ -60,7 +61,6 @@ internal class RenderEngine(
     private val loaderCount = MutableStateFlow(LoaderCount(0, 0))
     override val loaderGen: Int get() = loaderCount.value.gen
     override val tasksOnLoader: Int get() = loaderCount.value.tasks
-
     private val fonts = File(layoutlibDir, "data/fonts")
     private val artifacts = RenderArtifactStore(monotonic, outDir, dispatchers)
     private val chrome = DeviceChromePainter.of(fonts)
