@@ -126,7 +126,7 @@ try {
   for (const name of await files(join(source, 'assets'))) {
     if (built.has(name)) throw Error(`빌드 출력과 정적 파일의 이름이 겹친다: ${name}`);
     await mkdir(dirname(join(temporary, name)), { recursive: true });
-    await writeFile(join(temporary, name), minified(name, await readFile(join(source, 'assets', name))));
+    await writeFile(join(temporary, name), await readFile(join(source, 'assets', name)));
   }
   await localPages(source, temporary);
   const expected = await files(temporary);

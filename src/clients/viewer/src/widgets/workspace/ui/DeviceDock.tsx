@@ -21,8 +21,8 @@ const useMenu = (name: 'device' | 'orientation') => {
 
 export const toolIcon = (drawing: ReactNode) => <svg className={styles.icon} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawing}</svg>;
 const ROTATE = toolIcon(<g className={styles.turn} data-part="turn"><rect x="6.5" y="3" width="7" height="14" rx="1.6" /><circle cx="10" cy="5.8" r=".6" fill="currentColor" /></g>);
-const FOLD = toolIcon(<g className={styles.folding}><path d="M10 3.5v13" /><path d="M3 10h4.5M5.5 7.8 7.7 10l-2.2 2.2M17 10h-4.5M14.5 7.8 12.3 10l2.2 2.2" /></g>);
-const UNFOLD = toolIcon(<g className={styles.unfolding}><path d="M10 3.5v13" /><path d="M7.5 10H3M5.2 7.8 3 10l2.2 2.2M12.5 10H17M14.8 7.8 17 10l-2.2 2.2" /></g>);
+const FOLD = toolIcon(<g className={styles.folding} data-part="fold"><path d="M10 3.5v13" /><path d="M3 10h4.5M5.5 7.8 7.7 10l-2.2 2.2M17 10h-4.5M14.5 7.8 12.3 10l2.2 2.2" /></g>);
+const UNFOLD = toolIcon(<g className={styles.unfolding} data-part="unfold"><path d="M10 3.5v13" /><path d="M7.5 10H3M5.2 7.8 3 10l2.2 2.2M12.5 10H17M14.8 7.8 17 10l-2.2 2.2" /></g>);
 const HINGE = toolIcon(<><rect x="3.5" y="4" width="13" height="12" rx="1.5" /><path d="M10 4v12" strokeDasharray="1.6 1.6" /></>);
 const CHEVRON = <svg className={styles.chevron} data-part="chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>;
 const Silhouette = ({ drawing }: { drawing: string }) => <svg className={styles.silhouette} data-part="silhouette" viewBox="0 0 20 20" aria-hidden="true" dangerouslySetInnerHTML={{ __html: drawing }} />;
