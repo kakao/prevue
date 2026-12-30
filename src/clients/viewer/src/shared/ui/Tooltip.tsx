@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
-import { placeTooltip } from '../tooltip-place';
-import { createTipClock, type TipKind } from '../tooltip-timing';
+import { createPortal } from 'react-dom';
+import { placeTooltip } from '../lib/tooltip-place';
+import { createTipClock, type TipKind } from '../lib/tooltip-timing';
+import { motionMs } from './motion-token';
+import styles from './Tooltip.module.css';
 
 const TARGET = '[data-tip], [data-tip-card]';
 const GAP = 6;
@@ -14,14 +16,16 @@ function targetOf(node: EventTarget | null): HTMLElement | null {
   return kindOf(el) === 'card' || el.dataset.tip ? el : null;
 }
 
-export function installTooltips(mount: HTMLElement = document.body) {
+function installTooltips(mount: HTMLElement | null) {
+  if (!mount) return;
   const doc = mount.ownerDocument;
   const win = doc.defaultView!;
   const root = doc.documentElement;
-  if (root.hasAttribute('data-tip-layer')) return () => {};
+  if (root.hasAttribute('data-tip-layer')) return;
   root.setAttribute('data-tip-layer', '');
   const bubble = doc.createElement('div');
-  bubble.className = 'tip';
+  bubble.className = styles.tip;
+  bubble.dataset.tipBubble = '';
   bubble.setAttribute('aria-hidden', 'true');
   const description = doc.createElement('div');
   description.id = 'pvTipText';
@@ -64,13 +68,12 @@ export function installTooltips(mount: HTMLElement = document.body) {
     shown = null;
     if (frame) win.cancelAnimationFrame(frame);
     frame = 0;
-    bubble.classList.toggle('instant', instant);
+    bubble.toggleAttribute('data-instant', instant);
     delete bubble.dataset.open;
     if (bubble.parentElement !== mount) mount.append(bubble);
   };
 
-  const token = (name: string) => parseFloat(win.getComputedStyle(root).getPropertyValue(name)) || 0;
-  const times = { delay: token('--tooltip-delay'), warm: token('--duration-medium2'), grace: token('--duration-short3') };
+  const times = { delay: motionMs('--tooltip-delay'), warm: motionMs('--duration-medium2'), grace: motionMs('--duration-short3') };
   const clock = createTipClock<HTMLElement>(times, {
     set: (run, ms) => win.setTimeout(run, ms),
     clear: handle => win.clearTimeout(handle as number),
@@ -88,12 +91,12 @@ export function installTooltips(mount: HTMLElement = document.body) {
       const host = el.closest('dialog') ?? mount;
       if (bubble.parentElement !== host) host.append(bubble);
       bubble.textContent = el.dataset.tip ?? '';
-      bubble.classList.toggle('instant', instant);
+      bubble.toggleAttribute('data-instant', instant);
       if (!instant) {
-        bubble.classList.add('from');
+        bubble.dataset.from = '';
         place(el);
         void bubble.offsetWidth;
-        bubble.classList.remove('from');
+        delete bubble.dataset.from;
       }
       bubble.dataset.open = '';
       follow();
@@ -168,7 +171,4 @@ export function installTooltips(mount: HTMLElement = document.body) {
   };
 }
 
-export function TooltipLayer() {
-  useEffect(() => installTooltips(), []);
-  return null;
-}
+export const TooltipLayer = () => createPortal(<div ref={installTooltips} />, document.body);

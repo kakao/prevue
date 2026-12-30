@@ -1,0 +1,4 @@
+.popover { position: absolute; top: calc(100% + var(--space-8)); right: 0; min-width: 220px; max-width: 420px; padding: var(--space-12); border-radius: var(--corner-large);
+       background: var(--surface-container); box-shadow: var(--elevation-3); color: var(--on-surface); font: var(--type-body-small); font-variant-numeric: tabular-nums; cursor: auto;
+       opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: top right;
+       transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate), visibility 0s linear var(--duration-short3); }

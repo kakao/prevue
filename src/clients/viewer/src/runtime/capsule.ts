@@ -1,5 +1,5 @@
-export type ToastKind = 'once' | 'error' | 'flash' | 'summary';
-export type ToastItem = { id: string; kind: ToastKind; text: string };
+import type { ToastItem } from '../widgets/notification-capsule';
+
 export type CapsuleContent = {
   error: string;
   log: string;

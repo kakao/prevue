@@ -30,7 +30,7 @@ const holdReconnect = () => {
 };
 const drop = () => { for (const stream of streams) stream.end(); };
 const json = (response, value) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
-const server = await serveViewer(join(root, 'build/plugin/viewer'), async (path, request, response) => {
+const server = await serveViewer(process.env.PREVUE_NOTICES_VIEWER_DIR || join(root, 'build/plugin/viewer'), async (path, request, response) => {
   if (path === '/events') {
     await reconnect?.promise;
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -69,7 +69,7 @@ try {
   const views = `['galleryView','vacantView','boardView','focusView'].filter(id=>{const e=document.getElementById(id);return e&&!e.hidden}).join()`;
   const toasts = `[...document.querySelector('#strip').children].map(e=>e.textContent)`;
   const opacity = `getComputedStyle(document.querySelector('.card .cstage img')).opacity`;
-  const bubble = `document.querySelector('.tip')`;
+  const bubble = `document.querySelector('[data-tip-bubble]')`;
   const focused = selector => `document.activeElement===document.querySelector('${selector}')`;
   const vacant = { screen: 'vacant', board: null, vacant: { t: 'vacant.deleted', a: { file: 'Cards.kt' } } };
   const board = { screen: 'board', board: example.board, vacant: null };
@@ -150,7 +150,7 @@ try {
   await escape();
   await until(`!document.querySelector('#help').open`);
   await click('#helpBtn');
-  await until(`document.querySelector('#help').open && document.querySelector('#help').contains(document.activeElement)`);
+  await until(`document.querySelector('#help').open && getComputedStyle(document.querySelector('#help')).opacity==='1'`);
   await command('Input.dispatchMouseEvent', { type: 'mousePressed', x: 20, y: 20, button: 'left', clickCount: 1 });
   await command('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 20, y: 20, button: 'left', clickCount: 1 });
   await until(`!document.querySelector('#help').open`);

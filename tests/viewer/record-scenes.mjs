@@ -38,7 +38,7 @@ function describeScreen() {
     tab: document.querySelector('#railList [aria-selected="true"]')?.dataset.name ?? null,
     drawer: document.body.classList.contains('rail-drawer'),
     status: document.querySelector('#status').dataset.state,
-    notices: { strip: text('#strip.on'), build: text('#buildNotice'), vacant: text('#vacantMsg') },
+    notices: { strip: text('#strip[data-open]'), build: text('#buildNotice'), vacant: text('#vacantMsg') },
     board: shown(document.querySelector('#boardView')) ? {
       cards: document.querySelectorAll('#cards .card').length,
       images: [...document.querySelectorAll('#cards .cstage img:not(.ghost)')].filter(image => !image.hidden && image.naturalWidth).length,

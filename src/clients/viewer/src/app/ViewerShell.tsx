@@ -5,17 +5,22 @@ import { Glyph } from '../preparation/PreparationScene';
 
 const Stage = memo(WorkspaceStage);
 
-export function ViewerShell({ attach, commit, controls, notice, children, capsule }: {
+export function ViewerShell({ attach, commit, busy, stale, version, project, controls, banner, notice, children, capsule }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
+  busy?: boolean;
+  stale?: boolean;
+  version?: string;
+  project?: ReactNode;
   controls?: ReactNode;
+  banner?: ReactNode;
   notice?: ReactNode;
   children?: ReactNode;
   capsule?: ReactNode;
 }) {
   const { phrase } = useMessages();
   return <>
-    <header className="bar" id="bar" ref={attach}>
+    <header className={busy ? 'bar busy' : 'bar'} id="bar" ref={attach}>
       <div className="bar-row">
         <div className="bar-l">
           <button className="icon-btn rail-toggle" id="railToggle" type="button" aria-controls="rail" aria-expanded="false"
@@ -33,20 +38,19 @@ export function ViewerShell({ attach, commit, controls, notice, children, capsul
       <div className="progress" />
     </header>
     <nav className="rail" id="rail" data-t-aria-label="rail.title" aria-label={phrase('rail.title')} hidden>
-      <div className="app" id="app" />
+      {project}
       <button className="rail-all" id="railAll" type="button" />
       <button className="rail-open" id="railOpen" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet" />
       <h4 className="rail-h" data-t="rail.title">{phrase('rail.title')}</h4>
       <div className="rail-list" id="railList" role="tablist" aria-orientation="vertical" />
       <p className="rail-empty" id="railEmpty" data-t="rail.empty" hidden>{phrase('rail.empty')}</p>
-      <span className="brand" id="brand" data-tip="Prevue"><Glyph /><span className="brand-name">Prevue</span></span>
+      <span className="brand" id="brand" data-tip={version ? `Prevue ${version}` : 'Prevue'}><Glyph /><span className="brand-name">Prevue</span></span>
     </nav>
     <div className="rail-scrim" id="railScrim" aria-hidden="true" />
-    <div className="stalebar" id="staleBar" />
+    {banner}
     {notice}
-    <main ref={commit}>
+    <main ref={commit} data-stale={stale || undefined}>
       {children}
-      <section id="vacantView" className="vacant" hidden />
       <section id="boardView" hidden><div className="board" id="cards" /></section>
       <section id="focusView" hidden><Stage /></section>
     </main>
@@ -62,6 +66,5 @@ export function GlobalPanels() {
     <div className="chooser" id="chooser" role="dialog" data-t-aria-label="choose.label" aria-label={phrase('choose.label')} aria-hidden="true" />
     <div className="qo-curtain" id="qoCurtain" hidden />
     <div className="qo-sheet" id="qoSheet" hidden />
-    <dialog className="scrim" id="help" />
   </>;
 }

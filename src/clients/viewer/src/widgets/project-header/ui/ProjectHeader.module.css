@@ -1,0 +1,25 @@
+.app { position: relative; flex: 0 0 auto; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-4) var(--space-4) var(--space-12); }
+/* 그림 시작 — 앱 아이콘 · 이니셜 타일. 반경이 아이콘 문법이라 날값 린트가 색만 본다(D-97) */
+.icon, .tile { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 6.3px; box-shadow: 0 0 0 1px var(--outline-variant), var(--elevation-1); }
+.tile { display: grid; place-items: center; color: var(--on-avatar); font: var(--type-title-small); }
+/* 그림 끝 */
+.text { min-width: 0; display: flex; flex-direction: column; }
+.name { font: var(--type-title-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); font: var(--type-label-small); color: var(--on-surface-variant); white-space: nowrap; overflow: hidden;
+        font-variant-numeric: tabular-nums; }
+.link { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: 16px; margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-4); border: 0; border-radius: var(--corner-small);
+      background: transparent; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+      transition: background var(--duration-short4) var(--easing-standard), color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+.link:hover, .link[aria-expanded="true"] { background: var(--state-hover); color: var(--on-surface); }
+.branch svg { flex: 0 0 auto; width: var(--icon-small); height: var(--icon-small); }
+.branch span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rest { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dir { position: fixed; z-index: var(--layer-popover); right: auto; max-width: min(460px, calc(100vw - 32px)); transform-origin: top left; }
+.dir[data-open] { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
+.path { font: var(--type-code-small); color: var(--on-surface); user-select: text; }
+.actions { display: flex; gap: var(--space-8); margin-top: var(--space-8); }
+.actions button { height: var(--control-medium); padding: 0 var(--space-12); border: 0; border-radius: var(--corner-medium); background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-medium); cursor: pointer;
+                  transition: background var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+.actions button:hover { background: var(--state-hover); }
+.actions button[hidden] { display: none; }
+.link:active:not(:disabled), .actions button:active:not(:disabled) { background: var(--state-pressed); scale: var(--motion-press-scale); }

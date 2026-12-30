@@ -106,7 +106,7 @@ try {
   const leaves = `(document.__leaves??0)`;
   const head = `(${card}?.querySelector('.pc-name')?.textContent ?? '')`;
   const ref = `(${card}?.querySelector('.pc-ref')?.textContent ?? '')`;
-  const capsuleQuiet = `!document.querySelector('#strip').classList.contains('on') && document.querySelector('#strip').textContent.trim()===''`;
+  const capsuleQuiet = `!document.querySelector('#strip').hasAttribute('data-open') && document.querySelector('#strip').textContent.trim()===''`;
 
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -309,7 +309,7 @@ try {
   // 10. 오류는 캡슐이 말하고 카드도 성공인 척하지 않는다
   failPoint = true;
   await pointAt(0, 12);
-  await until(`document.querySelector('#strip').classList.contains('on')`);
+  await until(`document.querySelector('#strip').hasAttribute('data-open')`);
   await check(`document.querySelector('#strip').textContent.includes('Pointing failed') && ${card}.querySelector('.pc-msg').textContent.startsWith('Pointing failed') && !${card}.querySelector('.pc-ref')`, '가리키기 오류는 캡슐이 알리고, 카드도 성공인 척하지 않는다');
   failPoint = false;
 
