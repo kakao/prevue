@@ -336,7 +336,7 @@ try {
       await key("/");
       await until(`document.querySelector('#q')?.checkVisibility()`);
       await evaluate(`(()=>{const q=document.querySelector('#q');q.value='DrinkFilterPreview';q.dispatchEvent(new Event('input',{bubbles:true}))})()`);
-      await until(`!!document.querySelector('#qoIn .qo-row')`);
+      await until(`!!document.querySelector('#qoIn [role=option]')`);
       await key("Enter");
     }
     await until(`__store.st.screen==='board' && __exits>${before} && !document.querySelector('#boardView').hidden`);

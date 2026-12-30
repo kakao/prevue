@@ -5,7 +5,7 @@ import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
 import { findCard, type Message, type ViewerState } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
-import { openPreview } from './open';
+import type { OpenRequest } from './open';
 import { outlived, type Shown } from './pick-life';
 import { pointView, type CardModifier, type CardPreview, type CardRow, type PointCardData, type PointNode, type PointSay } from './view';
 
@@ -166,9 +166,9 @@ export function peekRow(row: CardRow | null) {
   spot.marks.classList.toggle('peek', !!n);
 }
 
-export function jump(p: CardPreview) {
+export function jump(p: CardPreview, open: (request: OpenRequest, fn: string) => unknown) {
   clearPick();
-  return openPreview({ file: p.file, fn: p.fn }, p.fn, { phrase, serverText });
+  return open({ file: p.file, fn: p.fn }, p.fn);
 }
 
 export function clearPick() {
