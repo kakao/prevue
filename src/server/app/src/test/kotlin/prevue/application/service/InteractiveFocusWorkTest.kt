@@ -15,7 +15,7 @@ import prevue.application.port.WorkspaceStore
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.outbound.store.InMemoryWorkspaceStore
 
 class InteractiveFocusWorkTest {
     private val fx = Fixture()

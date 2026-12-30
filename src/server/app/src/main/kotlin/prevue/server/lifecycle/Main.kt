@@ -12,12 +12,12 @@ import dev.zacsweers.metro.createGraphFactory
 import prevue.common.runCatchingCancellable
 import prevue.common.Clock
 import prevue.common.MonotonicClock
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.SessionFiles
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.InfraConfig
-import prevue.infrastructure.bindings.RendererLoss
+import prevue.outbound.bindings.SystemClocks
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.SessionFiles
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.bindings.InfraConfig
+import prevue.outbound.bindings.RendererLoss
 
 private fun usage(): Nothing {
     System.err.println(

@@ -39,12 +39,12 @@ class WorkspaceWriteRuleTest {
             "application/service/B.kt" to "fun b() { ws.noteCreated(c, d); ws.noteCreated(c, d) }\n",
             "application/service/C.kt" to "val ed = WorkspaceEditor (clock) { it }\n",
             "application/service/D.kt" to "class D(private val store: WorkspaceStore)\n",
-            "infrastructure/controller/http/E.kt" to "class E(private val store: WorkspaceStore)\n",
-            "infrastructure/store/InMemoryWorkspaceStore.kt" to "class InMemoryWorkspaceStore : WorkspaceStore\n",
+            "inbound/http/controller/http/E.kt" to "class E(private val store: WorkspaceStore)\n",
+            "outbound/store/InMemoryWorkspaceStore.kt" to "class InMemoryWorkspaceStore : WorkspaceStore\n",
         )
         assertEquals(listOf("application/service/A.kt → recordCard", "application/service/B.kt → noteCreated", "application/service/B.kt → noteCreated"), WriteRule.outOfQueue(planted))
         assertEquals(listOf("application/service/C.kt → WorkspaceEditor("), WriteRule.leaks(planted))
-        assertEquals(listOf("application/service/D.kt → WorkspaceStore", "infrastructure/controller/http/E.kt → WorkspaceStore"), WriteRule.storeHolders(planted))
+        assertEquals(listOf("application/service/D.kt → WorkspaceStore", "inbound/http/controller/http/E.kt → WorkspaceStore"), WriteRule.storeHolders(planted))
     }
 }
 
@@ -53,7 +53,7 @@ object WriteRule {
     private val EDITOR = Regex("""\bWorkspaceEditor\s*\(""")
     private val STORE = Regex("""\bWorkspaceStore\b""")
     val MAKERS = setOf("application/service/Workspace.kt")
-    const val STORE_IMPL = "infrastructure/store/InMemoryWorkspaceStore.kt"
+    const val STORE_IMPL = "outbound/store/InMemoryWorkspaceStore.kt"
     private val STORE_HOLDERS = MAKERS + "application/port/WorkspaceStore.kt" + STORE_IMPL
 
     fun outOfQueue(files: Map<String, String>): List<String> =

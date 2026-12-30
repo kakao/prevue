@@ -17,8 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import prevue.common.runCatchingCancellable
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.Closer
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.outbound.bindings.Closer
 import prevue.common.PrevueDispatchers
 import prevue.common.MonotonicClock
 

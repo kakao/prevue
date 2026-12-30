@@ -9,8 +9,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
-import prevue.infrastructure.controller.browser.previewFilesJson
-import prevue.infrastructure.controller.http.mapper.toJson
+import prevue.inbound.http.controller.browser.previewFilesJson
+import prevue.inbound.http.controller.http.mapper.toJson
 import prevue.domain.model.ComposableOrigin
 import prevue.domain.model.Pointed
 import prevue.domain.model.SourceChange

@@ -1,19 +1,19 @@
 package prevue.server
 
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.bindings.InfraConfig
-import prevue.infrastructure.bindings.CompilerJars
-import prevue.infrastructure.bindings.AndroidPlatforms
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.bindings.InfraConfig
+import prevue.outbound.bindings.CompilerJars
+import prevue.outbound.bindings.AndroidPlatforms
 import java.io.File
 import java.util.concurrent.TimeUnit
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.compile.CompilerClasspath
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ViewInfoJson
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.compile.CompilerClasspath
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ViewInfoJson
 import prevue.domain.model.LiveTree
 import prevue.domain.model.ViewNode
 import prevue.domain.policy.NodeTarget
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 import prevue.server.fake.realDispatchers
 import prevue.common.PrevueDispatchers
 

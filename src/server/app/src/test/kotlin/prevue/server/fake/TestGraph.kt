@@ -1,7 +1,7 @@
 package prevue.server.fake
 
 import prevue.common.Clock
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.DependencyGraph
@@ -14,27 +14,27 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import prevue.application.service.Workspace
-import prevue.infrastructure.controller.browser.BrowserGallery
-import prevue.infrastructure.controller.browser.BrowserInput
-import prevue.infrastructure.controller.browser.BrowserPointing
-import prevue.infrastructure.controller.browser.BrowserPresenter
-import prevue.infrastructure.controller.browser.BrowserTabs
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.controller.browser.BrowserGallery
+import prevue.inbound.http.controller.browser.BrowserInput
+import prevue.inbound.http.controller.browser.BrowserPointing
+import prevue.inbound.http.controller.browser.BrowserPresenter
+import prevue.inbound.http.controller.browser.BrowserTabs
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.HotSwapRunner
-import prevue.watcher.WatchClient
-import prevue.watcher.FileWatcher
-import prevue.watcher.BuildTargets
-import prevue.infrastructure.controller.http.HttpEndpoint
-import prevue.infrastructure.bindings.CompileBindings
-import prevue.infrastructure.bindings.PortBindings
-import prevue.infrastructure.bindings.RenderBindings
-import prevue.infrastructure.bindings.SourceBindings
-import prevue.infrastructure.bindings.TargetBindings
-import prevue.infrastructure.process.ProcessMemory
-import prevue.infrastructure.source.ProjectFiles
+import prevue.inbound.watcher.WatchClient
+import prevue.inbound.watcher.FileWatcher
+import prevue.inbound.watcher.BuildTargets
+import prevue.inbound.http.controller.http.HttpEndpoint
+import prevue.outbound.bindings.CompileBindings
+import prevue.outbound.bindings.PortBindings
+import prevue.outbound.bindings.RenderBindings
+import prevue.outbound.bindings.SourceBindings
+import prevue.outbound.bindings.TargetBindings
+import prevue.outbound.process.ProcessMemory
+import prevue.outbound.source.ProjectFiles
 import prevue.server.ServerBindings
 import prevue.server.StartServer
 import prevue.application.service.Boards
@@ -59,7 +59,7 @@ import prevue.common.MonotonicClock
 import prevue.application.port.PreviewRenderer
 import prevue.application.port.RendererMeter
 import prevue.application.port.GalleryShots
-import prevue.infrastructure.store.FileGalleryShots
+import prevue.outbound.store.FileGalleryShots
 import prevue.application.port.PreviewRepository
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
@@ -91,7 +91,7 @@ internal interface TestGraph {
     val renderWait: RenderWait
     val catalog: PreviewCatalog
     val tabs: Tabs
-    val firstShow: prevue.infrastructure.controller.agent.FirstShow
+    val firstShow: prevue.inbound.http.controller.agent.FirstShow
 
     val entryPoints: EntryPoints
     val presenter: BrowserPresenter
@@ -156,7 +156,7 @@ internal class TestPorts(
 @Suppress("LongParameterList")
 internal fun testGraph(
     ports: TestPorts, workspace: Workspace, scope: CoroutineScope, checkout: PrevueCheckout, target: TargetRepo,
-    hooks: EntryHooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }), quietMs: Long = QuietFill.QUIET_MS,
+    hooks: EntryHooks = EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }), quietMs: Long = QuietFill.QUIET_MS,
     clock: Clock = SystemClocks.wall, monotonic: MonotonicClock = SystemClocks.monotonic,
 ): TestGraph =
     createGraphFactory<TestGraph.Factory>().create(ports, workspace, scope, hooks, checkout, target, clock, monotonic, quietMs).also { it.startServer() }

@@ -20,11 +20,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import prevue.domain.model.Verbatim
 import prevue.common.PrevueDispatchers
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.controller.browser.UiEvent
-import prevue.infrastructure.controller.http.RequestAccess
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.outbound.bindings.SystemClocks
+import prevue.inbound.http.controller.browser.UiEvent
+import prevue.inbound.http.controller.http.RequestAccess
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitUntil
 import prevue.server.fake.realDispatchers

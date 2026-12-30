@@ -58,7 +58,7 @@ if git diff --quiet "$BASE" -- $INPUTS && [ -z "$(git status --porcelain -- $INP
 else
   GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
-    TESTS="$(for module in src/server/* src/server/inbound/watcher; do
+    TESTS="$(for module in src/server/* src/server/inbound/*; do
       [ -f "$module/build.gradle.kts" ] && [ -d "$module/src/test/kotlin" ] || continue
       cat "$module"/build/test-results/test/*.xml 2>/dev/null
     done \

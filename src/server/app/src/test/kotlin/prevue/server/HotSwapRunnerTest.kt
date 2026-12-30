@@ -2,16 +2,16 @@ package prevue.server
 
 import prevue.domain.model.Vacancy
 import prevue.application.port.PreviewRepository
-import prevue.infrastructure.source.SourcePreviewRepository
+import prevue.outbound.source.SourcePreviewRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import prevue.watcher.WatchClient
-import prevue.watcher.WatchReceiver
-import prevue.watcher.WatchQueries
-import prevue.watcher.BuildBatch
-import prevue.watcher.FileBatch
-import prevue.watcher.ObservedFile
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.inbound.watcher.WatchClient
+import prevue.inbound.watcher.WatchReceiver
+import prevue.inbound.watcher.WatchQueries
+import prevue.inbound.watcher.BuildBatch
+import prevue.inbound.watcher.FileBatch
+import prevue.inbound.watcher.ObservedFile
+import prevue.outbound.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
 import kotlinx.coroutines.runBlocking

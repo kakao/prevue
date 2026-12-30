@@ -50,15 +50,15 @@ dependencies {
     // 그 옛것은 stdlib 2.4의 @Metadata를 못 읽어 `@PreviewParameter` 경로에서 죽는다 —
     // RenderSandboxTransformTrampoline의 static 초기화가 reflect로 FilesKt.readText를 찾는다.
     // 같은 버전 reflect를 **앞에** 둬서 이기게 한다. 순서가 곧 해결책이라 이 줄은 renderer 위에 있어야 한다.
-    // 조립(:app 본체)은 렌더러를 컴파일 때 모른다 — 렌더러 · layoutlib 은 :infra 만 안다. 실행 차례를 위해서만 여기 둔다.
+    // 조립(:app 본체)은 렌더러를 컴파일 때 모른다 — 렌더러 · layoutlib 은 :outbound 만 안다. 실행 차례를 위해서만 여기 둔다.
     runtimeOnly(libs.kotlin.reflect)
     runtimeOnly(libs.renderer)
     runtimeOnly(libs.layoutlib)
     // 층 모듈은 서드파티 뒤에 둔다 — 서드파티의 클래스패스 차례가 모듈로 나누기 전과 같다.
-    implementation(project(":watcher"))
+    implementation(project(":inbound:watcher"))
     implementation(project(":core"))
-    implementation(project(":infra"))
-    implementation(project(":api"))
+    implementation(project(":outbound"))
+    implementation(project(":inbound:http"))
     implementation(project(":json"))
     // 테스트는 렌더러 · layoutlib 타입을 직접 만진다(통합 테스트 · 렌더 어댑터 테스트).
     testImplementation(libs.kotlin.reflect)

@@ -22,9 +22,9 @@ import prevue.domain.model.ViewNode
 import prevue.domain.policy.NodeTarget
 import prevue.application.port.LiveSession
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
 
 @Tag("manual")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

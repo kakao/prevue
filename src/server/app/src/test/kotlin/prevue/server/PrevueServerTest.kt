@@ -1,6 +1,6 @@
 package prevue.server
 
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetAddress
@@ -8,7 +8,7 @@ import java.net.ServerSocket
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
-import prevue.infrastructure.bindings.SessionFiles
+import prevue.inbound.http.bindings.SessionFiles
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -25,9 +25,9 @@ import kotlinx.coroutines.launch
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import prevue.infrastructure.bindings.EntryHooks
+import prevue.inbound.http.bindings.EntryHooks
 import prevue.server.fake.Fixture
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 
 @Timeout(10)
 class PrevueServerTest {
@@ -97,7 +97,7 @@ class PrevueServerTest {
                 assertThrows(java.net.BindException::class.java) {
                     server.run {
                         closer.own(AutoCloseable { closed.incrementAndGet() })
-                        serve(fx.graph(scope = scope, hooks = EntryHooks(occupied.localPort, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex })).entryPoints) { 0 }
+                        serve(fx.graph(scope = scope, hooks = EntryHooks(occupied.localPort, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex })).entryPoints) { 0 }
                     }
                 }
                 assertFalse(server.scope.isActive)
@@ -116,7 +116,7 @@ class PrevueServerTest {
                 try {
                     server.run {
                         closer.own(AutoCloseable { closed.incrementAndGet() })
-                        val ui = fx.graph(scope = scope, hooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, onShutdown = { requestStop("HTTP") })).entryPoints
+                        val ui = fx.graph(scope = scope, hooks = EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }, onShutdown = { requestStop("HTTP") })).entryPoints
                         serve(ui) { 0 }
                         port.complete(ui.gateway.boundPort)
                     }

@@ -23,7 +23,7 @@ class EngineAccessRuleTest {
     }
 
     @Test fun `구체 엔진은 조립만 쥐고 조립 때 읽는 것만 읽는다`() {
-        assertEquals(listOf("infrastructure/bindings/RenderBindings.kt"), EngineRule.concreteHolders(files))
+        assertEquals(listOf("outbound/bindings/RenderBindings.kt"), EngineRule.concreteHolders(files))
     }
 
     @Test fun `일부러 넣은 위반을 잡는다`() {
@@ -34,20 +34,20 @@ class EngineAccessRuleTest {
             "B.kt" to "class B(private val r: PreviewRenderer)\n",
             "application/service/WorkspaceStatus.kt" to "class WorkspaceStatus(private val renderer: PreviewRenderer)\n",
             "assembly/StartServer.kt" to "renderer.protect { k }; renderer.buildChanged()\n",
-            "infrastructure/bindings/RenderBindings.kt" to "val engine = RenderEngine(s, l, o)\nlog(engine.bootstrapMs); engine.codeChanged()\n",
-            "infrastructure/bindings/RendererLoss.kt" to "engine.await().lost; engine.buildChanged()\n",
-            "infrastructure/controller/http/HttpGateway.kt" to "// RenderEngine 은 액터가 쥔다\nclass HttpGateway(private val e: RenderEngine)\n",
+            "outbound/bindings/RenderBindings.kt" to "val engine = RenderEngine(s, l, o)\nlog(engine.bootstrapMs); engine.codeChanged()\n",
+            "outbound/bindings/RendererLoss.kt" to "engine.await().lost; engine.buildChanged()\n",
+            "inbound/http/controller/http/HttpGateway.kt" to "// RenderEngine 은 액터가 쥔다\nclass HttpGateway(private val e: RenderEngine)\n",
         )
         assertEquals(
             listOf("B.kt", "application/service/A.kt", "application/service/WorkspaceStatus.kt", "common/C.kt", "domain/model/D.kt"),
             EngineRule.holders(planted),
         )
         assertEquals(
-            listOf("assembly/StartServer.kt → buildChanged", "infrastructure/bindings/RenderBindings.kt → codeChanged",
-                "infrastructure/bindings/RendererLoss.kt → buildChanged"),
+            listOf("assembly/StartServer.kt → buildChanged", "outbound/bindings/RenderBindings.kt → codeChanged",
+                "outbound/bindings/RendererLoss.kt → buildChanged"),
             EngineRule.outOfQueue(planted),
         )
-        assertEquals(listOf("infrastructure/bindings/RenderBindings.kt", "infrastructure/controller/http/HttpGateway.kt"), EngineRule.concreteHolders(planted))
+        assertEquals(listOf("inbound/http/controller/http/HttpGateway.kt", "outbound/bindings/RenderBindings.kt"), EngineRule.concreteHolders(planted))
     }
 }
 
@@ -55,15 +55,15 @@ object EngineRule {
     private val port = Regex("""\b(PreviewRenderer|LiveSessionFactory)\b""")
     private val outside = mapOf(
         "assembly/StartServer.kt" to (Regex("""\brenderer\.(\w+)""") to setOf("protect")),
-        "infrastructure/bindings/RenderBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("bootstrapMs")),
-        "infrastructure/bindings/RendererLoss.kt" to (Regex("""\bengine\.(\w+)""") to setOf("await")),
-        "infrastructure/bindings/PortBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("resources")),
+        "outbound/bindings/RenderBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("bootstrapMs")),
+        "outbound/bindings/RendererLoss.kt" to (Regex("""\bengine\.(\w+)""") to setOf("await")),
+        "outbound/bindings/PortBindings.kt" to (Regex("""\bengine\.(\w+)""") to setOf("resources")),
     )
     private val concrete = Regex("""\bRenderEngine\b""")
     private fun code(text: String) = text.lineSequence().filterNot { it.trimStart().let { l -> l.startsWith("*") || l.startsWith("//") || l.startsWith("/*") } }
 
     fun concreteHolders(files: Map<String, String>): List<String> =
-        files.filter { (path, text) -> !path.startsWith("infrastructure/render/") && code(text).any(concrete::containsMatchIn) }.keys.sorted()
+        files.filter { (path, text) -> !path.startsWith("outbound/render/") && code(text).any(concrete::containsMatchIn) }.keys.sorted()
 
     fun holders(files: Map<String, String>): List<String> =
         files.filter { (path, text) ->

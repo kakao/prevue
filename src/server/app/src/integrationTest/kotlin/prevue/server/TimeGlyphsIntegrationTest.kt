@@ -6,7 +6,7 @@ import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.infrastructure.render.TimeGlyphs
+import prevue.outbound.render.TimeGlyphs
 
 @EnabledIf("prevue.server.TimeGlyphsIntegrationTest#available")
 class TimeGlyphsIntegrationTest {

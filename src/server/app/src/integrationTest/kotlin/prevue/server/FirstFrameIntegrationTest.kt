@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.render.toBitmap
-import prevue.infrastructure.source.SourcePreviewRepository
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.render.toBitmap
+import prevue.outbound.source.SourcePreviewRepository
 
 @EnabledIf("prevue.server.FirstFrameIntegrationTest#available")
 class FirstFrameIntegrationTest {

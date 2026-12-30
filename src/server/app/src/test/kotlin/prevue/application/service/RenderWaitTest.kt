@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 import prevue.domain.model.Board
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.WaitResult
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.outbound.store.InMemoryWorkspaceStore
 import prevue.server.fake.Fixture
 import prevue.server.fake.observedSource
 

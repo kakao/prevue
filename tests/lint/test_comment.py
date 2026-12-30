@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comments  # noqa: E402
 import lint  # noqa: E402
 
-KT = "src/server/infra/src/main/kotlin/prevue/infrastructure/A.kt"
+KT = "src/server/outbound/src/main/kotlin/prevue/outbound/A.kt"
 KT_TEST = "src/server/app/src/test/kotlin/prevue/server/ATest.kt"
 
 

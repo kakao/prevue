@@ -1,13 +1,13 @@
 package prevue.server
 
 import prevue.server.fake.testWatcher
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.watchRoot
+import prevue.outbound.bindings.SystemClocks
 import prevue.application.service.Workspace
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.render.toBitmap
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.render.toBitmap
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.lang.ref.WeakReference
@@ -32,13 +32,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestMethodOrder
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.render.RendererSurfaces
-import prevue.infrastructure.render.ResourceOverlay
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.render.RendererSurfaces
+import prevue.outbound.render.ResourceOverlay
 import prevue.domain.model.ResourceKey
 import prevue.domain.model.ResourceLookup
-import prevue.infrastructure.source.SourcePreviewRepository
+import prevue.outbound.source.SourcePreviewRepository
 import prevue.domain.model.DeviceInsetInputs
 import prevue.domain.model.CardResult
 import prevue.domain.model.DeviceModel
@@ -52,11 +52,11 @@ import prevue.domain.model.systemBars
 import prevue.domain.model.Semantics
 import prevue.domain.model.ModuleInfo
 import prevue.domain.model.FailureKind
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.render.ViewInfoJson
-import prevue.infrastructure.render.ComposeNode
-import prevue.infrastructure.json.Json
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.render.ViewInfoJson
+import prevue.outbound.render.ComposeNode
+import prevue.json.Json
+import prevue.outbound.store.InMemoryWorkspaceStore
 import prevue.domain.model.ViewNode
 import prevue.domain.model.ScreenSize
 import prevue.domain.model.ScrollResult
@@ -72,8 +72,8 @@ import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitSettled
 import prevue.server.fake.frames
 import prevue.server.fake.screen
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.TestPorts
 import prevue.server.fake.testGraph
 import prevue.server.fake.realDispatchers
@@ -110,7 +110,7 @@ class RenderIntegrationTest {
         val watched = listOf(appRoot)
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
-            realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, log = { logs += it }))
+            realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }, log = { logs += it }))
         val opened = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(opened.ok, opened.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)

@@ -1,10 +1,10 @@
 package prevue.server.fake
 
 import prevue.domain.model.BuildOutput
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.resourceRoot
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.resourceRoot
+import prevue.outbound.source.watchRoot
+import prevue.outbound.bindings.SystemClocks
 import prevue.common.MonotonicClock
 import prevue.common.PrevueDispatchers
 import java.io.File
@@ -19,10 +19,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import prevue.application.service.Workspace
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.dump.DumpPaths
-import prevue.infrastructure.source.SourcePreviewRepository
-import prevue.infrastructure.source.ValueDirs
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.dump.DumpPaths
+import prevue.outbound.source.SourcePreviewRepository
+import prevue.outbound.source.ValueDirs
 import prevue.domain.model.Card
 import prevue.domain.model.ModuleGraph
 import prevue.domain.model.ModuleInfo
@@ -33,11 +33,11 @@ import prevue.application.port.ResourceValues
 import prevue.common.Clock
 import java.net.BindException
 import java.net.ServerSocket
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.TargetRepo
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.inbound.http.bindings.TargetRepo
+import prevue.outbound.store.InMemoryWorkspaceStore
 import prevue.application.port.WorkspaceStore
 
 internal data class Served(val port: Int, val graph: TestGraph)
@@ -83,9 +83,9 @@ class Fixture(previews: Int = 3) : AutoCloseable {
 
     @Suppress("LongParameterList")
     internal fun graph(
-        clock: Clock = FakeClock(), client: prevue.watcher.WatchClient? = null, scope: CoroutineScope = this.scope,
+        clock: Clock = FakeClock(), client: prevue.inbound.watcher.WatchClient? = null, scope: CoroutineScope = this.scope,
         resources: ResourceValues? = null, watchRoots: Boolean = true, quietMs: Long = prevue.application.service.QuietFill.QUIET_MS,
-        hooks: EntryHooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
+        hooks: EntryHooks = EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }), target: TargetRepo = TargetRepo(renderer.outDir), store: WorkspaceStore = InMemoryWorkspaceStore(),
         monotonic: MonotonicClock = SystemClocks.monotonic, memory: MemoryMeter = MemoryMeter { null },
         previews: PreviewRepository = SourcePreviewRepository(spec.classPath), dispatchers: PrevueDispatchers = realDispatchers,
     ): TestGraph {
@@ -101,7 +101,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         var lost: BindException? = null
         repeat(5) {
             val port = ServerSocket(0).use { it.localPort }
-            val g = make(EntryHooks(port, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }))
+            val g = make(EntryHooks(port, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }))
             try { g.entryPoints.start() } catch (e: BindException) { lost = e; return@repeat }
             entryPoints(g)
             return Served(port, g)
