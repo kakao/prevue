@@ -8,8 +8,9 @@ import { previewFilesReply } from './preview-files-contract.mjs';
 import { serveViewer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const contract = join(root, 'src/server/app/src/test/contract/viewer.state.focus.json');
-const { example } = JSON.parse(await readFile(contract, 'utf8'));
+const contract = name => readFile(join(root, `src/server/app/src/test/contract/viewer.state.${name}.json`), 'utf8').then(text => JSON.parse(text).example);
+const example = await contract('focus');
+const onDevice = (await contract('device-android')).focus;
 const image = await readFile(new URL('./img/PearlListPreview.jpg', import.meta.url));
 for (const group of example.board.groups) {
   for (const card of group.cards) {
@@ -18,6 +19,7 @@ for (const group of example.board.groups) {
   }
 }
 const focus = { ...example.focus, imageUrl: '/shot.jpg', streamUrl: '/shot.jpg', treeUrl: '/tree.json' };
+const deviceFocus = { ...focus, imageUrl: '/shot.jpg?device', streamUrl: '/shot.jpg?device', pxPerDp: onDevice.pxPerDp, size: onDevice.size, systemUi: onDevice.systemUi, deviceInsets: onDevice.deviceInsets };
 let state = { ...example, focus, boot: 'input-fixture' };
 const previewFiles = previewFilesReply('input', { ready: true, files: [], composables: [] });
 const streams = new Set();
@@ -243,6 +245,182 @@ try {
   });
   assert.deepEqual(wheels, await evaluate('window.__wheels'), '브라우저가 보낸 휠 POST 순서와 서버가 받은 순서가 같다');
 
+  const deviceSpot = () => evaluate(`(() => {
+    const shot = document.querySelector('#shot'), box = shot.getBoundingClientRect();
+    const width = Number(shot.dataset.fullW) || shot.naturalWidth, height = Number(shot.dataset.fullH) || shot.naturalHeight;
+    const scale = Math.min(box.width / width, box.height / height);
+    return { x: box.left + width * .3 * scale, y: box.top + height * .4 * scale, devicePxPerPixel: 1 / scale };
+  })()`);
+  const pct = () => evaluate("document.querySelector('#zoomPct').textContent");
+  const tapSpot = async () => {
+    const start = touches.length, spot = await deviceSpot();
+    await mouse.click({ x: spot.x, y: spot.y });
+    await expect(start, ['press', 'release'], '한 번 눌러 누름과 뗌이 한 번씩');
+    return { ...touches[start], allowed: spot.devicePxPerPixel + 1 };
+  };
+  const wheelSpot = async deltaY => {
+    const start = wheels.length, spot = await deviceSpot();
+    await mouse.wheel({ x: spot.x, y: spot.y }, 0, deltaY);
+    await waitWheels(start + 1);
+    await pause(100);
+    assert.equal(wheels.length, start + 1, '한 번 굴려 휠이 한 번');
+    return { ...wheels[start], devicePxPerPixel: spot.devicePxPerPixel, allowed: spot.devicePxPerPixel + 1 };
+  };
+  const pinch = async deltaY => {
+    const before = await pct(), { x, y } = await deviceSpot();
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, modifiers: 2 });
+    await until(`document.querySelector('#zoomPct').textContent !== ${JSON.stringify(before)}`);
+  };
+  const sameSpot = (actual, wanted, label) => {
+    for (const axis of ['x', 'y']) assert.ok(Math.abs(actual[axis] - wanted[axis]) <= Math.max(actual.allowed, wanted.allowed), `${label} ${axis}: ${actual[axis]} ${wanted[axis]}`);
+  };
+  const fitted = await tapSpot();
+  for (const [deltaY, name] of [[-60, '확대'], [200, '축소']]) {
+    await pinch(deltaY);
+    sameSpot(await tapSpot(), fitted, `${name}한 뒤 같은 지점의 터치`);
+    const rolled = await wheelSpot(30);
+    sameSpot(rolled, fitted, `${name}한 뒤 같은 지점의 휠`);
+    assert.ok(Math.abs(rolled.dy - 30 * rolled.devicePxPerPixel) < .5, `${name}한 배율만큼 굴린 거리: ${rolled.dy} ${rolled.devicePxPerPixel}`);
+  }
+  for (let entry = 0; entry < 3; entry++) {
+    push('board', null);
+    await until("document.querySelector('#focusView').hidden");
+    push('focus', focus);
+    await ready();
+  }
+  sameSpot(await tapSpot(), fitted, '여러 번 다시 들어온 뒤 같은 지점의 터치');
+  sameSpot(await wheelSpot(30), fitted, '여러 번 다시 들어온 뒤 같은 지점의 휠');
+
+  const pressKey = async (name, code = name) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: name, code, ...(name === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); };
+  const press = async id => {
+    const at = await evaluate(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await mouse.click(at);
+  };
+  const byKeyboard = async id => { await evaluate(`document.getElementById('${id}').focus()`); await pressKey('Enter'); };
+  const menus = { zoomPct: 'zoomMenu', pnSum: 'pnBody', dcRot: 'dcOrientMenu' };
+  const opened = (id, on = true) => until(`(() => {
+    const button = document.getElementById('${id}'), menu = getComputedStyle(document.getElementById('${menus[id]}'));
+    return button.getAttribute('aria-expanded') === '${on}' && (menu.visibility === 'visible') === ${on};
+  })()`);
+  const focused = id => until(`document.activeElement === ${id ? `document.getElementById('${id}')` : 'document.body'}`);
+  const inFocusScreen = async label => assert.ok(await evaluate("!document.querySelector('#focusView').hidden && __store.st.screen === 'focus'"), label);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+  push('focus', deviceFocus);
+  await until("!document.querySelector('#devCtl').hidden && !document.querySelector('#dcRot').disabled && !document.querySelector('#resizeScene').classList.contains('preparing')");
+  await ready();
+
+  const titlePlace = () => evaluate("['--ws-left', '--ws-max'].map(name => parseFloat(document.querySelector('#wsTitle').style.getPropertyValue(name)))");
+  const width = async value => {
+    await send('Emulation.setDeviceMetricsOverride', { width: value, height: 800, deviceScaleFactor: 1, mobile: false });
+    await until(`innerWidth === ${value}`);
+    await pause(150);
+  };
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  push('board', null);
+  await until("document.querySelector('#focusView').hidden");
+  push('focus', deviceFocus);
+  await ready();
+  await until("['#back', '#wsTitle'].every(id => document.querySelector(id).getAnimations().every(animation => animation.playState === 'finished')) && document.querySelector('#resizeScene').classList.contains('at-rest')");
+  await pause(300);
+  const entered = await titlePlace();
+  await width(990);
+  await width(1000);
+  const refitted = await titlePlace();
+  assert.ok(entered.every((value, i) => Number.isFinite(value) && Math.abs(value - refitted[i]) < .1), `들어오는 모션이 끝난 뒤 제목 자리: ${entered} ${refitted}`);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+
+  await evaluate("window.started = []; addEventListener('animationstart', event => started.push(event.target.id))");
+  push('board', null);
+  await until("document.querySelector('#focusView').hidden");
+  push('focus', deviceFocus);
+  await ready();
+  await until("['back', 'wsTitle'].every(id => started.includes(id))");
+
+  for (const type of ['keyDown', 'keyUp']) {
+    if (type === 'keyUp') {
+      await mouse.press(await evaluate(center));
+      assert.ok(await evaluate("document.querySelector('#stage').classList.contains('panning')"), 'Space를 누른 채 끌면 그림을 옮긴다');
+    }
+    await send('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space' });
+  }
+  const unpanned = touches.length;
+  await mouse.press(await evaluate(center));
+  await expect(unpanned, ['press'], '뗌을 놓친 이동 뒤의 누름');
+  assert.ok(!await evaluate("document.querySelector('#stage').classList.contains('panning')"), '뗌을 놓친 이동은 다음 누름에서 끝난다');
+  await mouse.release(await evaluate(center));
+  await expect(unpanned, ['press', 'release'], '뗌을 놓친 이동 뒤에도 한 번 눌러 한 번씩');
+
+  await press('zoomPct');
+  await opened('zoomPct');
+  await evaluate("document.querySelector('#zoomMenu [data-z=\"fit\"]').focus()");
+  await pressKey('Escape');
+  await opened('zoomPct', false);
+  await focused(null);
+  await byKeyboard('zoomPct');
+  await opened('zoomPct');
+  await evaluate("document.querySelector('#zoomMenu [data-z=\"fit\"]').focus()");
+  await pressKey('Escape');
+  await opened('zoomPct', false);
+  await focused('zoomPct');
+  await inFocusScreen('Esc는 배율 메뉴만 닫는다');
+
+  await byKeyboard('pnSum');
+  await opened('pnSum');
+  await byKeyboard('zoomPct');
+  await opened('zoomPct');
+  await pressKey('Escape');
+  await opened('zoomPct', false);
+  await opened('pnSum');
+  await evaluate("document.querySelector('#pnPick [data-sel=\"size\"]').focus()");
+  await pressKey('Escape');
+  await opened('pnSum', false);
+  await focused('pnSum');
+  await inFocusScreen('Esc는 배율 메뉴 다음에 기기 메뉴를 닫는다');
+
+  await byKeyboard('pnSum');
+  await opened('pnSum');
+  await byKeyboard('dcRot');
+  await opened('dcRot');
+  await opened('pnSum', false);
+  await until("document.activeElement.getAttribute('aria-checked') === 'true' && !!document.activeElement.dataset.orientation");
+  await byKeyboard('pnSum');
+  await opened('pnSum');
+  await opened('dcRot', false);
+
+  const blank = { x: 500, y: 790 };
+  await mouse.click(blank);
+  await opened('pnSum', false);
+  for (const id of ['zoomPct', 'dcRot']) {
+    await press(id);
+    await opened(id);
+    await mouse.click(blank);
+    await opened(id, false);
+  }
+
+  await press('dcRot');
+  await opened('dcRot');
+  push('focus', { ...deviceFocus, size: null, deviceInsets: null });
+  await until("document.querySelector('#devCtl').hidden && document.querySelector('#dcRot').getAttribute('aria-expanded') === 'false'");
+  push('focus', deviceFocus);
+  await until("!document.querySelector('#devCtl').hidden");
+  await opened('dcRot', false);
+
+  await until("!document.querySelector('#pnSum').disabled");
+  await byKeyboard('pnSum');
+  await opened('pnSum');
+  push('board', null);
+  await until("document.querySelector('#focusView').hidden && document.querySelector('#panel').hidden && document.querySelector('#zoomCtl').hidden");
+  push('focus', focus);
+  await ready();
+  await opened('pnSum', false);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await ready();
+
+  const zoomBottom = "document.querySelector('#zoomCtl').getBoundingClientRect().bottom";
+  await evaluate("import('/js/capsule.js').then(({ flash }) => flash('알림'))");
+  await until("document.querySelector('#strip')?.checkVisibility({ visibilityProperty: true }) && document.querySelector('#strip').getBoundingClientRect().height > 0");
+  await until(`${zoomBottom} <= document.querySelector('#strip').getBoundingClientRect().top + 1`);
+
   const disconnected = touches.length;
   online = false;
   for (const stream of streams) stream.end();
@@ -251,7 +429,7 @@ try {
   assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
   assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
   assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
-  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 서버 연결 종료');
+  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 확대한 좌표 · 다시 들어온 입력 · 메뉴 닫기 · 제목 자리 · 알림을 비키는 배율 · 서버 연결 종료');
 } finally {
   try { await browser?.close(); }
   finally { await server.close(); }

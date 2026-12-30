@@ -1,31 +1,23 @@
 import { DEVICES, DEVICE_MENU } from "../runtime/devices";
 import { phrase } from "../runtime/strings";
-import { DP_MAX, DP_MIN, P, clamp, devSel, dims, dpSel, lookOf, openDims, springOf, stepOf } from "./calc";
+import { DP_MAX, DP_MIN, P, clamp, devSel, dims, dpSel, lookOf, openDims, silhouette, springOf, stepOf } from "./calc";
 import { fit, relayout, request, resolve, room, sendDraft, setFrame, setLook, wake } from "./engine";
 import { STILL_MS } from "./still";
-import type { Scene } from "./state";
-import type { Axis, Dev, SceneDock, St } from "./types";
+import { JUMPS, type Scene } from "./state";
+import type { Axis, Dev, DeviceCatalog, SceneDock, St } from "./types";
 
 const ROW_SELS = ["original", "size", ...DEVICE_MENU.flatMap(g => g.ids)];
-export const itemName = (sel: string) => sel === "original" ? "@Preview" : DEVICES[sel] ? DEVICES[sel].short : phrase("panel.size");
 
-export const orientationOpen = (S: Scene) => S.dock.get().orientMenu;
-export function setOrientationOpen(S: Scene, on: boolean) {
-  if (on) setOpen(S, false);
-  S.dock.set({ orientMenu: on });
-}
-export const menuOpen = (S: Scene) => S.dock.get().menu;
-export function setOpen(S: Scene, on: boolean) {
-  if (on) setOrientationOpen(S, false);
-  S.dock.set({ menu: on });
-}
-export const outside = (S: Scene, e: PointerEvent) => {
-  const at = e.target instanceof Element ? e.target : null;
-  if (menuOpen(S) && !at?.closest("#pnFold")) setOpen(S, false);
-  if (orientationOpen(S) && !at?.closest("#dcOrientation")) setOrientationOpen(S, false);
+export const catalog: DeviceCatalog = {
+  groups: DEVICE_MENU, jumps: JUMPS, range: { min: DP_MIN, max: DP_MAX }, stepOf,
+  device(sel) {
+    const found = DEVICES[sel];
+    return found ? { name: found.name, short: found.short, silhouette: silhouette(found) } : null;
+  },
 };
+
 function paintSum(S: Scene, key: string) {
-  S.dock.set({ sumTitle: `${DEVICES[key] ? DEVICES[key].name : itemName(key)} · ${dims(S.cur!)}` });
+  S.dock.set({ sumTitle: `${DEVICES[key] ? DEVICES[key].name : key === "original" ? "@Preview" : phrase("panel.size")} · ${dims(S.cur!)}` });
 }
 function pick(S: Scene, sel: string, byKey?: boolean) {
   S.focusW = false;
@@ -56,7 +48,6 @@ export function paintBar(S: Scene, st: St, instant?: boolean) {
     setLook(S, lookOf(st), instant);
     const orientFixed = !!DEVICES[st.dev][st.folded ? "cover" : "open"]!.fixed;
     S.dock.set({ foldable: !!DEVICES[st.dev].fold, folded: st.folded, orientFixed, orientation: st.orientation });
-    if (orientFixed) setOrientationOpen(S, false);
   }
   paintPick(S);
 }
@@ -72,7 +63,6 @@ export function paintPick(S: Scene) {
   S.RL.el.classList.toggle("device", posture);
   S.dock.set({ checked: key, rows: same ? before : rows, posture, sliders: !posture, atOriginal: atOriginal(S, here) });
   if (document.body.classList.contains("size-sliders") === posture) { document.body.classList.toggle("size-sliders", !posture); requestAnimationFrame(() => relayout(S)); }
-  if (!posture) setOrientationOpen(S, false);
   paintSum(S, key);
   paintSlider(S);
 }
@@ -203,14 +193,12 @@ export function installDock(S: Scene): SceneDock {
   new ResizeObserver(() => { const w = S.RL.h.offsetWidth; if (w && w !== S.badge.w) { S.badge.w = w; relayout(S); } }).observe(S.RL.h, { box: "border-box" });
   const live = () => !!S.cur && !S.dock.get().locked;
   return {
+    catalog,
     view: S.dock,
-    setMenu: on => setOpen(S, on),
-    setOrientMenu: on => setOrientationOpen(S, on),
     pick: (sel, byKey) => { if (S.cur) pick(S, sel, byKey); },
     orient(orientation) {
       const here = S.cur;
       if (here?.kind === "device") request(S, devSel(here, here.folded, orientation));
-      setOrientationOpen(S, false);
     },
     fold: () => { if (S.cur) toggleFold(S); },
     hinge: () => { if (S.cur) toggleHinge(S); },

@@ -5,9 +5,8 @@ import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { createResizeScene, type SceneImage, type SceneRect } from '../runtime/resize-scene';
 import { phrase } from '../runtime/strings';
 import type { Focus, Size } from '../state';
-import { marksBelow } from './insets';
 import { createResizeQueue } from './resize-request';
-import { insetOverlayView, loadingView } from './view';
+import { insetOverlayView, loadingView, marksBelow } from '../widgets/workspace';
 import { frameOrigin, zoomTransform, type Zoom } from './zoom';
 
 type AnySize = Focus['postures'][number]['size'] | Size | null;
@@ -312,7 +311,6 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     suspend() { epoch++; stream = loading = null; shot.onload = null; },
     zoom(animate: boolean) { if (!active) return false; geometry.classList.toggle('zoom-anim', !!animate); transform(); return true; },
     relayout: () => { if (active) scene.relayout(); },
-    closeMenu: () => scene.closeMenu(),
     pxPerDp: () => active && frameRect ? frameRect.s : null,
     moving: () => active && (!shown || scene.moving() || due.length > 0),
     settle: () => active && shown && !preparing && !due.length && scene.finish() && !scene.moving(),

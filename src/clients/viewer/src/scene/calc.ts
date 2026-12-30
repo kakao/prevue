@@ -100,7 +100,7 @@ export const P = { rotDur: .6, rotLift: .42, rotLand: .18, rotDip: .12, shellK: 
   foldBlur: 24, foldDark: .85, shrinkFrom: 90, ambient: .35, screenDim: .6, lightAz: 125, lightEl: 55, arcSegs: 4 };
 export const DP_MIN = 240;
 export const DP_MAX = 1600;
-export const stepOf = (e: KeyboardEvent) => e.shiftKey ? 10 : 1;
+export const stepOf = (e: { shiftKey: boolean }) => e.shiftKey ? 10 : 1;
 export const lined = (st: St) => st.kind === "dp";
 export const shelled = (st: St): st is Dev => st.kind === "device";
 export const dpSel = (w: number, h: number) => `${w}x${h}`;
@@ -210,6 +210,5 @@ export const silhouette = (d: DeviceEntry) => {
   return `${glass}<rect x="${f(x + sw / 2)}" y="${f(y + sw / 2)}" width="${f(W - sw)}" height="${f(H - sw)}" rx="${f(r)}" fill="none" stroke="currentColor" stroke-width="${sw}"/>${hinge}${cam}`;
 };
 export const openDims = (d: DeviceEntry) => `${Math.round(d.open.w)}×${Math.round(d.open.h)}`;
-export const DOCK_START: DockView = { menu: false, orientMenu: false, locked: false, checked: "", rows: {}, sumTitle: "",
+export const DOCK_START: DockView = { locked: false, checked: "", rows: {}, sumTitle: "",
   posture: false, sliders: false, atOriginal: false, foldable: false, folded: false, orientFixed: false, orientation: "portrait", hinge: true, slW: DP_MIN, slH: DP_MIN };
-export const slAt = (v: number) => `${((v - DP_MIN) / (DP_MAX - DP_MIN) * 100).toFixed(3)}%`;

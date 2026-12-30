@@ -116,8 +116,8 @@ try {
   await until(`!document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`);
   await pause(200);
   const narrowPanel = await at("#pnBody");
-  const narrowRow = await at('#pnPick .pn-it[data-sel="original"]');
-  const narrowNext = await at('#pnPick .pn-it[data-sel="size"]');
+  const narrowRow = await at('#pnPick [data-sel="original"]');
+  const narrowNext = await at('#pnPick [data-sel="size"]');
   await move(narrowRow.x, narrowRow.y);
   await pause(ms.delay + 200);
   const narrowTip = await bubble();
@@ -130,8 +130,8 @@ try {
   await pause(200);
   await rest();
   const widePanel = await at("#pnFold");
-  const wideRow = await at('#pnPick .pn-it[data-sel="original"]');
-  const wideNext = await at('#pnPick .pn-it[data-sel="size"]');
+  const wideRow = await at('#pnPick [data-sel="original"]');
+  const wideNext = await at('#pnPick [data-sel="size"]');
   await move(wideRow.x, wideRow.y);
   await pause(ms.delay + 200);
   const wideTip = await bubble();

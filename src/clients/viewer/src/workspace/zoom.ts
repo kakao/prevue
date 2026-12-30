@@ -59,17 +59,3 @@ export function zoomTransform(zoom: Zoom, origin?: Point) {
   const y = origin ? zoom.y + (1 - zoom.z) * origin.y : zoom.y;
   return `translate(${x}px, ${y}px) scale(${zoom.z})`;
 }
-
-export function wheelInput(
-  { deltaMode, deltaX, deltaY }: { deltaMode: number; deltaX: number; deltaY: number },
-  [x, y]: [number, number], image: Size, pageHeight: number, layoutScale: number, z: number,
-) {
-  const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? pageHeight : 1;
-  const per = layoutScale * z || 1;
-  return {
-    x: Math.max(0, Math.min(image.w, x)),
-    y: Math.max(0, Math.min(image.h, y)),
-    dx: deltaX * unit / per,
-    dy: deltaY * unit / per,
-  };
-}

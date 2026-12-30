@@ -1,6 +1,8 @@
 import type { DeviceBody, DeviceEntry } from "../runtime/devices";
-import type { Store } from "../runtime/store";
+import type { Orientation, SceneDock } from "../widgets/workspace";
 import { Tw } from "./calc";
+
+export type { Axis, DeviceCatalog, DockView, Orientation, SceneDock } from "../widgets/workspace";
 
 export type SceneRect = { cx: number; y: number; w: number; h: number; s: number; radius: Radii; bezel: number };
 export type SceneImage = { url: string; dpW: number; dpH: number; edge: string };
@@ -11,7 +13,6 @@ export type ResizeScene = {
   update(target: SceneTarget, instant?: boolean, inPlace?: boolean): void;
   enable(on: boolean): void;
   clearImages(): void;
-  closeMenu(): boolean;
   sizeOf(sel: string): { w: number; h: number } | null;
   dock: SceneDock;
   relayout(force?: boolean): void;
@@ -19,29 +20,6 @@ export type ResizeScene = {
   drafting(): boolean;
   finishable(): boolean;
   finish(): boolean;
-};
-export type DockView = {
-  menu: boolean; orientMenu: boolean; locked: boolean;
-  checked: string; rows: Readonly<Record<string, string>>;
-  sumTitle: string;
-  posture: boolean; sliders: boolean; atOriginal: boolean;
-  foldable: boolean; folded: boolean; orientFixed: boolean; orientation: Orientation; hinge: boolean;
-  slW: number; slH: number;
-};
-export type SceneDock = {
-  view: Pick<Store<DockView>, "get" | "subscribe">;
-  setMenu(open: boolean): void;
-  setOrientMenu(open: boolean): void;
-  pick(sel: string, byKey?: boolean): void;
-  orient(orientation: string): void;
-  fold(): void;
-  hinge(): void;
-  cancelRuler(): void;
-  grab(axis: Axis, v: number): void;
-  drag(axis: Axis, v: number): void;
-  release(axis: Axis): void;
-  step(axis: Axis, v: number): void;
-  lock(on: boolean): void;
 };
 export type SceneHooks = {
   request(sel: string): Promise<boolean>;
@@ -55,7 +33,6 @@ export type Shape = { w: number; h: number; y: number; x?: number; notch?: numbe
 type Btn = { side: number; at: number; len: number };
 export type Body = { tone: string; bezel: number; ends?: number; home?: boolean | number; radius: Radii; cams: Shape[]; btn: Btn[] };
 export type Box = { left: number; top: number; width: number; height: number; corners: string; on: boolean; lens: number };
-export type Orientation = "portrait" | "landscape-left" | "landscape-right";
 export type Plain = { sel: string; kind: "original" | "dp"; w: number; h: number; img: SceneImage | null; rot?: undefined; mirrored?: undefined };
 export type Dev = { sel: string; kind: "device"; dev: string; folded: boolean; rot: boolean; right: boolean; orientation: Orientation; angle: number; mirrored: boolean; name: string; short: string; w: number; h: number; hinge?: number; img: SceneImage | null };
 export type St = Plain | Dev;
@@ -75,7 +52,6 @@ type Smear = { el: HTMLElement; inv: HTMLElement; img: HTMLImageElement };
 export type Face = { el: HTMLElement; cam: HTMLElement; cams: HTMLElement[]; old: HTMLImageElement; veil: HTMLElement; neu: HTMLImageElement; cast: HTMLElement; blurs: Smear[]; dark: HTMLElement | null };
 export type Panel = { el: HTMLElement; front: Side; back: Side; strips: HTMLElement[] };
 export type PanelSpec = { body: number[]; span: number[]; bodyR: number[]; scr: number[]; scrR: number[]; backScrR?: number[]; T: number; normal: (v: number[]) => number[]; tone: number[]; hk: number; hingeLeft: boolean; u: number };
-export type Axis = "w" | "h";
 export type Shadow = [number, number, number, number, string];
 export type Outline = { w: number; h: number; op: number; crease: number; shell: number; rot: boolean; mirrored: boolean; tall: boolean; look: Body };
 export type Spin = { on: boolean; t0: number; dur: number; from: Dev; to: Dev; f0: Frame; f1: Frame; dir: number; cached: boolean };

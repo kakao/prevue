@@ -3,6 +3,7 @@ import { setCursor, trees, type CardParts } from '../widgets/preview-board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
+import { containScale, imagePoint } from '../shared/lib/image-point';
 import { findCard, type Message, type ViewerState } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
 import type { OpenRequest } from './open';
@@ -43,17 +44,10 @@ export const byPick = (a: Hit, b: Hit) => a.area - b.area || b.chain.length - a.
 export function narrow(list: Hit[]) { return store.projectFiles.size ? list.filter(n => store.projectFiles.has(n.fileName)) : list; }
 export function hitIn(list: Hit[], x: number, y: number) { return list.find(n => { const [l, t, r, b] = n.bounds; return x >= l && x < r && y >= t && y < b; }); }
 const natW = (img: HTMLImageElement) => +(img.dataset.fullW ?? 0) || img.naturalWidth;
-const natH = (img: HTMLImageElement) => +(img.dataset.fullH ?? 0) || img.naturalHeight;
-export function containScale(w: number, h: number, img: HTMLImageElement) {
-  const nw = natW(img), nh = natH(img);
-  if (!nw || !nh) return 0;
-  return Math.min(w / nw, h / nh);
-}
-export function scaleOf(img: HTMLImageElement) { const r = img.getBoundingClientRect(); return containScale(r.width, r.height, img) || 1; }
-export function posIn(e: MouseEvent, img: HTMLImageElement): [number, number] {
-  const r = img.getBoundingClientRect(), s = scaleOf(img) || 1;
-  return [Math.round((e.clientX - r.left) / s), Math.round((e.clientY - r.top) / s)];
-}
+export const imageSize = (img: HTMLImageElement) => ({ w: natW(img), h: +(img.dataset.fullH ?? 0) || img.naturalHeight });
+const imageBox = (img: HTMLImageElement) => { const { left: x, top: y, width: w, height: h } = img.getBoundingClientRect(); return { x, y, w, h }; };
+export const scaleOf = (img: HTMLImageElement) => containScale(imageBox(img), imageSize(img)) || 1;
+export const posIn = (e: MouseEvent, img: HTMLImageElement) => imagePoint({ x: e.clientX, y: e.clientY }, imageBox(img), imageSize(img));
 function place(el: HTMLElement, n: PointNode, s: number) {
   const [l, t, r, b] = n.bounds;
   el.style.translate = `${l * s}px ${t * s}px`;

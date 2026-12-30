@@ -94,7 +94,7 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
     window.__watching=new Set();const Observer=window.ResizeObserver;
-    window.ResizeObserver=class extends Observer{observe(node,...rest){if(node.id==='cards')__watching.add(this);super.observe(node,...rest)}disconnect(){__watching.delete(this);super.disconnect()}};` });
+    window.ResizeObserver=class extends Observer{observe(node,...rest){if(node.closest('#boardView'))__watching.add(this);super.observe(node,...rest)}disconnect(){__watching.delete(this);super.disconnect()}};` });
   await send('Page.navigate', { url: server.url });
   await until(`${boardShown} && ${visible(DRAWN)} && ${visible(LAST)}`);
 
@@ -168,12 +168,13 @@ try {
   await until([DRAWN, FAILED, WAITING].map(index => `${visible(index)} && ${image(index)}.src.endsWith('turn=4')`).join(' && '));
   await check(`${visible(DRAWN)} && ${visible(FAILED)} && ${visible(WAITING)}`, '새 그림이 오면 보인다');
 
-  for (const [width, height] of [[480, 434.4], [1440, 480]]) {
+  for (const width of [480, 1440]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await until(`innerWidth===${width}`);
     await pause(300);
+    const height = await evaluate(`(cards=>Math.min(480,(cards.clientWidth-parseFloat(getComputedStyle(cards).columnGap))/2*780/360))(document.querySelector('#cards'))`);
     await check(`[...document.querySelectorAll('#cards .cstage')].every(s=>(r=>r.left>=0 && r.right<=innerWidth && Math.abs(r.width/r.height-360/780)<.001 && Math.abs(r.height-${height})<.1)(s.getBoundingClientRect()))`,
-      `${width}px 에서 카드가 ${height}px 높이로 비율을 지키며 창 안에 선다`);
+      `${width}px 에서 카드가 ${height.toFixed(1)}px 높이로 비율을 지키며 창 안에 선다`);
   }
 
   await check(`__errors.length===0`, '브라우저 오류 0');

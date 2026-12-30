@@ -1,0 +1,47 @@
+.back { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-xlarge); padding: 0 var(--space-12) 0 var(--space-8); border: 0; color: var(--on-surface); font: var(--type-label-large); cursor: pointer;
+        transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard),
+                    opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+.back svg { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); }
+.back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.title { position: absolute; left: var(--ws-left, 50%); top: var(--space-6); z-index: 1; height: var(--control-xlarge); max-width: var(--ws-max, 34%); padding: 0 var(--space-16); transform: translateX(-50%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0;
+            pointer-events: auto; cursor: default; }
+.title > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { font: var(--type-label-large); font-weight: var(--weight-semibold); }
+.fn { font: var(--type-label-small); color: var(--on-surface-variant); }
+.title, :global(body.ws) .back { animation: push var(--duration-medium2) var(--easing-standard); }
+@keyframes push { from { opacity: 0; translate: var(--motion-enter-shift) 0; } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .title, :global(body.ws) .back { animation-name: fade; }
+}
+.title { transition: opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
+:is(.back, .title):global(.deco-off) { opacity: 0 !important; }
+:global(.bar) :is(.back, .title) { pointer-events: auto; border-radius: var(--corner-full); background: var(--capsule-bg);
+  box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-2); }
+:global(.bar) .back:is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0), var(--capsule-bg); }
+@media (max-width: 1179px) {
+  :global(body.ws.resizing-ui) .title { position: absolute; transform: translateX(-50%); max-width: var(--ws-max, 0px); align-items: flex-start; }
+}
+@media (min-width: 1180px) {
+  :global(body.ws.resizing-ui) .back { position: fixed; top: calc(var(--space-8) + var(--space-4)); left: calc(var(--space-8) + var(--space-4)); height: var(--control-medium); max-width: calc(var(--rail-size) - var(--space-8) - 2px);
+                  padding: 0 var(--space-8) 0 var(--space-6); border-radius: var(--corner-small); background: transparent; box-shadow: none; color: var(--on-surface-variant); font: var(--type-label-small); }
+  :global(body.ws.resizing-ui) .back span { max-width: none; }
+  :global(body.ws.resizing-ui) .title { position: fixed; top: calc(var(--space-8) + var(--space-4) + var(--control-medium)); left: calc(var(--space-8) + var(--space-4)); box-sizing: border-box;
+                      width: calc(var(--rail-size) - var(--space-8) - 2px); max-width: none; height: var(--control-medium); transform: none; align-items: flex-start;
+                      padding: 0 var(--space-8); border-radius: 0; background: transparent; box-shadow: none; }
+  :global(body.ws.resizing-ui) .fn { display: none; }
+  :global(body.ws.resizing-ui) :is(.back, .title) { animation: none; }
+  :global(body.ws.resizing-ui) :is(.back, .title):global(.deco-off) { opacity: 1 !important; }
+  :global(:root.vt-workspace) :global(body.ws.resizing-ui) :is(.back, .title) { view-transition-name: match-element; view-transition-class: panel-item; }
+}
+@media (max-width: 640px) {
+  .title { position: static; transform: none; max-width: none; flex: 1 1 auto; min-width: 0; align-items: flex-start; }
+  :global(body.ws) .back span { display: none; }
+  :global(body.ws) .back { width: var(--control-xlarge); padding: 0; justify-content: center; }
+}
+@media (prefers-contrast: more) {
+  :global(.bar) :is(.back, .title) { box-shadow: 0 0 0 1px var(--outline), var(--elevation-2); }
+}
+.back:active:not(:disabled) { scale: var(--motion-press-scale); }
+:global(.bar) .back:active:not(:disabled) { background: linear-gradient(var(--state-pressed) 0 0), var(--capsule-bg); }

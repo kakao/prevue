@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ResizeScene } from '../src/components/WorkspaceShell';
+import { ResizeScene } from '../src/widgets/workspace';
 import './workspace';
 
 const meta = { title: '작업공간/ResizeScene' } satisfies Meta;
