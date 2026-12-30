@@ -5,7 +5,7 @@ import app.cash.turbine.TurbineContext
 import app.cash.turbine.turbineScope
 import prevue.server.fake.testFile
 import prevue.server.fake.observedSource
-import prevue.inbound.http.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import prevue.domain.model.Verbatim
 import java.io.IOException
 import java.net.HttpURLConnection

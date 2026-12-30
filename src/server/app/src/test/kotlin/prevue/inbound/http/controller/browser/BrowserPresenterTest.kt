@@ -1,6 +1,6 @@
 package prevue.inbound.http.controller.browser
 
-import prevue.inbound.http.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import app.cash.turbine.test
 import prevue.domain.model.Pointed
 import java.util.concurrent.CountDownLatch

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
 import prevue.domain.model.Bitmap
 import prevue.domain.model.Frame
 import prevue.inbound.http.bindings.EntryHooks
-import prevue.inbound.http.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import prevue.json.Json
 import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture

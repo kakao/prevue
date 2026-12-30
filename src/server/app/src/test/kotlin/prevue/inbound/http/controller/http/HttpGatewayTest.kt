@@ -1,6 +1,6 @@
 package prevue.inbound.http.controller.http
 
-import prevue.inbound.http.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.ServerSocket
