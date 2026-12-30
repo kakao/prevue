@@ -8,7 +8,7 @@ internal object CommandTable {
     fun json(commands: List<Command>): String = pretty(
         mapOf(
             "shared" to Shared.args.map(::arg),
-            "answer" to mapOf("head" to Verdict.HEAD, "outcomes" to Outcome.entries.map { it.name }),
+            "answer" to mapOf("head" to Verdict.HEAD, "image" to Verdict.IMAGE, "outcomes" to Outcome.entries.map { it.name }),
             "commands" to commands.map(::command),
         ), "",
     ) + "\n"
@@ -28,6 +28,7 @@ internal object CommandTable {
         "limitSeconds" to command.tool.limitSeconds,
         "takesProject" to command.tool.takesProject,
         "outcome" to command.tool.outcome,
+        "draws" to command.tool.draws,
         "args" to command.args.map(::arg),
         "rules" to command.rules.map(::rule),
     )

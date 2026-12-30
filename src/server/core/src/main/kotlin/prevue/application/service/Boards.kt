@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import prevue.domain.model.Blocker
 import prevue.domain.model.Board
 import prevue.domain.model.BoardFill
 import prevue.domain.model.CardResult
@@ -22,6 +23,7 @@ import prevue.domain.model.ScreenSize
 import prevue.domain.model.SystemUi
 import prevue.domain.model.ShowResult
 import prevue.domain.model.SkipReason
+import prevue.domain.model.orBlocked
 import prevue.domain.model.phrase
 import prevue.domain.policy.CardPolicy
 import prevue.domain.policy.CardPolicy.Decision
@@ -181,7 +183,7 @@ class Boards @Inject internal constructor(
     }
 
     private fun boardWith(index: Int): Board {
-        val board = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
+        val board = ws.now.board.orBlocked(Blocker.NoBoard)
         require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
         return board
     }

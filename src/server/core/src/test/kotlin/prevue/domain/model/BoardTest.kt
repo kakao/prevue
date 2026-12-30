@@ -100,7 +100,6 @@ class BoardTest {
             .record(2, 0, CardResult.Drawn(2, failed.copy(out = failure)))
         val wait = WaitResult.BoardDone(board, 10, emptyMap(), interactive = true, asidesEnded = true)
         assertTrue(wait.complete)
-        assertFalse(wait.ok)
         assertEquals(1, wait.interactiveCard)
         assertTrue(wait.asidesEnded)
         assertEquals(board.view().cards, wait.cards)

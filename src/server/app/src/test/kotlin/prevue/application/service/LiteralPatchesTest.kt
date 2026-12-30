@@ -1,11 +1,13 @@
 package prevue.application.service
 
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
@@ -49,7 +51,7 @@ class LiteralPatchesTest {
 
     @Test fun `같은 내용의 감시 저장은 컴파일도 렌더도 하지 않는다`() {
         val uc = opened()
-        uc.write(source(16)); assertTrue(uc.watch().ok)
+        uc.write(source(16)); assertTrue(uc.watch().reloadAnswer().ok)
         assertEquals(1, fx.compiler.compiled.size)
         uc.workspace.awaitBoardFilled()
         val gen = uc.workspace.now.board!!.gen
@@ -60,7 +62,7 @@ class LiteralPatchesTest {
         assertEquals(1, fx.compiler.compiled.size)
         assertEquals(emptyList<Any>(), fx.renderer.shown.toList())
         assertEquals(gen, uc.workspace.now.board!!.gen)
-        assertTrue(uc.waited().ok)
+        assertTrue(RenderWait.Assessment(uc.waited()).ok)
     }
 
     @Test fun `리터럴만 바꾼 감시 저장은 컴파일 없이 값을 넣고 세대를 올린다`() {
@@ -75,7 +77,7 @@ class LiteralPatchesTest {
         assertEquals(1, fx.compiler.compiled.size)
         assertEquals(listOf(owner to mapOf<String, Any>(key to 24)), fx.renderer.patched.toList())
         val waited = uc.waited() as WaitResult.BoardDone
-        assertTrue(waited.ok)
+        assertTrue(RenderWait.Assessment(waited).ok)
         assertEquals(gen + 1, waited.gen)
 
         uc.write(source(16))
@@ -111,7 +113,7 @@ class LiteralPatchesTest {
         uc.write(source(16)); uc.watch()
         uc.workspace.awaitBoardFilled()
         fx.renderer.exceptions.add("흔들리는 렌더")
-        uc.write(source(16, "// 코드가 바뀌었다\n")); assertTrue(!uc.watch().ok)
+        uc.write(source(16, "// 코드가 바뀌었다\n")); assertFalse(uc.watch().reloadAnswer().ok)
         uc.write(source(16, "// 코드가 바뀌었다\n"))
         assertTrue(uc.watch() is ReloadResult.Rendered)
         assertEquals(3, fx.compiler.compiled.size)

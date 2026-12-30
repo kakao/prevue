@@ -3,8 +3,10 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import prevue.domain.model.Blocker
 import prevue.domain.model.PhraseException
 import prevue.domain.model.ensure
+import prevue.domain.model.orBlocked
 import prevue.domain.model.phrase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -75,7 +77,7 @@ class Tabs @Inject internal constructor(
     }
 
     suspend fun showPreview(by: String): ShowResult = ws.exclusive { ed ->
-        live.show(ed, requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }, by)
+        live.show(ed, ws.now.current.orBlocked(Blocker.NothingShown), by)
     }
 
     suspend fun trackFiles(created: Collection<SourceId>, deleted: Collection<SourceId>, by: String = "watch"): Unit = ws.exclusive { ed ->

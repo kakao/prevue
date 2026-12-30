@@ -196,10 +196,10 @@ class ProgressTest(unittest.TestCase):
     def test_progressive_requires_a_successful_complete_response_for_the_target_board(self):
         import json
         def result(at, **overrides):
-            answer = {"exitCode": 0, "complete": True, "file": "/r/O.kt", **overrides}
+            answer = {"exitCode": 0, "file": "/r/O.kt", **overrides}
             block = {"type": "tool_result", "content": json.dumps(answer)}
             return at, {"type": "user", "message": {"content": [block]}}
-        events = [result(16000, complete=False), result(17000, file="/r/X.kt"), result(18000, exitCode=1), result(19000)]
+        events = [result(16000, exitCode=1, rendered=True, fresh=False), result(17000, file="/r/X.kt"), result(18000, exitCode=1), result(19000)]
         completed = E.board_completions(events, "/r/O.kt")
         self.assertEqual(completed, {19000})
         turn = build_turn()

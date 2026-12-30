@@ -20,6 +20,7 @@ import prevue.domain.model.Vacancy
 import prevue.domain.model.VacantTab
 import prevue.domain.model.Verbatim
 import prevue.domain.model.WaitResult
+import prevue.domain.model.WaitResult.TimedOut.Stage
 import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.AwaitPolicy.Decision
 import prevue.domain.policy.AwaitPolicy.Failure
@@ -74,15 +75,22 @@ class AwaitPolicyTest {
     private fun answer(state: WorkspaceState, waitedMs: Long, modified: Map<SourceId, Long?> = emptyMap()) =
         (change(state, waitedMs, modified) as Decision.Answer).result
 
+    private fun late(result: WaitResult): Pair<Stage, Boolean> {
+        val timedOut = result as WaitResult.TimedOut
+        assertEquals(50L, timedOut.limitMs)
+        return timedOut.stage to timedOut.buildPending
+    }
+
     @Test fun `이번 회차 결과는 실패도 완료로 세고 다음 회차는 새로 기다린다`() {
         val recorded = board.record(0, 0, CardResult.WriteFailed(0, Verbatim("error")))
         val state = WorkspaceState(board = recorded)
         val done = answer(state, 10) as WaitResult.BoardDone
         assertTrue(done.complete)
-        assertFalse(done.ok)
+        assertEquals(listOf(false), done.cards.map { it.ok })
         val next = state.copy(board = recorded.advance())
         assertEquals(Decision.Pending, change(next, 49))
-        assertTrue(answer(next, 50) is WaitResult.TimedOut)
+        assertEquals(Stage.BOARD to false, late(answer(next, 50)))
+        assertEquals(Stage.COMPILE to false, late(policy.compileTimeout(next, 50)))
         assertNull(policy.compileTimeout(next, 50).board)
     }
 
@@ -97,7 +105,8 @@ class AwaitPolicyTest {
         assertEquals(Decision.Pending, change(ended.copy(board = board.advance()), 10))
         val pending = ended.copy(stale = building)
         assertEquals(Decision.Pending, change(pending, 10))
-        assertTrue(answer(pending, 50) is WaitResult.TimedOut)
+        assertEquals(Stage.BOARD to true, late(answer(pending, 50)))
+        assertEquals(Stage.COMPILE to true, late(policy.compileTimeout(pending, 50)))
         assertEquals(board.view(), policy.compileTimeout(pending, 50).board)
     }
 
@@ -111,10 +120,10 @@ class AwaitPolicyTest {
         val after = state.copy(lastCompileFailureAtMs = 11)
         assertEquals(read.keys, policy.failureSources(after))
         assertTrue(answer(after.copy(stale = building), 1, read) is WaitResult.CompileFailed)
-        assertTrue(policy.boardTimeout(after, read, 50) is WaitResult.TimedOut)
+        assertEquals(Stage.RECOMPILE to false, late(policy.boardTimeout(after, read, 50)))
         val changed = mapOf(shared to 12L)
         assertEquals(Decision.Pending, change(after, 1, changed))
-        assertTrue(answer(after.copy(board = board, interactive = true), 50, changed) is WaitResult.TimedOut)
+        assertEquals(Stage.RECOMPILE to false, late(answer(after.copy(board = board, interactive = true), 50, changed)))
     }
 
     @Test fun `처음부터 빈 탭이면 알리고 빌드 도중 비면 복구나 마감까지 기다린다`() {
@@ -123,6 +132,6 @@ class AwaitPolicyTest {
         assertThrows<VacantTab> { policy.decide(vacant, emptyMap(), 0, Observation.START) }
         assertEquals(Decision.Pending, change(vacant, 10))
         assertThrows<VacantTab> { change(vacant.copy(stale = emptyMap()), 20) }
-        assertTrue(policy.boardTimeout(vacant, emptyMap(), 50) is WaitResult.TimedOut)
+        assertEquals(Stage.BOARD to true, late(policy.boardTimeout(vacant, emptyMap(), 50)))
     }
 }

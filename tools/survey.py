@@ -26,12 +26,12 @@ for f in files:
         t = time.time()
         r = post("/card", {"index": p["index"], "force": True, "by": "survey"}) if opened.get("tab") else opened
         rows.append({
-            "file": f, "previewId": p["previewId"], "params": p.get("params"), "ok": r.get("ok"), "failure": r.get("failure") or r.get("error"),
+            "file": f, "previewId": p["previewId"], "params": p.get("params"), "ok": r.get("rendered") is True, "failure": r.get("failure") or r.get("error"),
             "message": (r.get("message") or "")[:400], "ms": int((time.time() - t) * 1000), "renderMs": r.get("renderMs"),
             "size": [r.get("width"), r.get("height")],
         })
         short = f.split("/src/")[-1]
-        print(f"{'OK ' if r.get('ok') else 'ERR'} {rows[-1]['ms']:5d}ms {short}#{p['index']} {p['previewId']} {rows[-1]['failure'] or ''}")
+        print(f"{'OK ' if r.get('rendered') else 'ERR'} {rows[-1]['ms']:5d}ms {short}#{p['index']} {p['previewId']} {rows[-1]['failure'] or ''}")
 
 ok = sum(1 for r in rows if r["ok"])
 kinds = {}

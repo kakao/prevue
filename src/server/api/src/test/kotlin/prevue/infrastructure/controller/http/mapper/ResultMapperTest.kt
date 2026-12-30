@@ -60,17 +60,17 @@ class ResultMapperTest {
             val drawn = CardResult.Drawn(0, shown.shot)
             val card = CardSnapshot(drawn, shown.stale, previous = false, changed = true)
             val cached = card.copy(result = drawn.copy(cached = true), changed = null)
-            for (body in listOf(shown.assessedJson(), ReloadResult.Rendered(shown).assessedJson(), card.assessedJson(), cached.assessedJson())) {
+            for (body in listOf(shown.assessedJson(), ReloadResult.Rendered(shown).assessedJson(), card.toJson(), cached.toJson())) {
                 image(body, fresh == true, shown.ok, fresh)
                 assertEquals(shown.stale.staleJson(), body["stale"])
             }
             val view = Board(file, listOf(Card(preview).record(0, drawn)), 0).view()
-            val board = BoardSnapshot(view, shown.stale).assessedJson()
+            val board = BoardSnapshot(view, shown.stale).toJson()
             image(board, true, shown.ok, fresh)
             val row = (board["cards"] as List<*>).single() as Map<*, *>
-            image(row, fresh == true, shown.ok, fresh)
-            assertEquals(true, cached.assessedJson()["cached"])
-            assertEquals(true, card.assessedJson()["changed"])
+            assertEquals(mapOf("rendered" to shown.ok, "fresh" to fresh), row.filterKeys { it in setOf("ok", "stale", "rendered", "fresh") })
+            assertEquals(true, cached.toJson()["cached"])
+            assertEquals(true, card.toJson()["changed"])
         }
     }
 
@@ -93,9 +93,9 @@ class ResultMapperTest {
         image(same, true, null, null)
         assertEquals(true, same["unchanged"])
         val pending = CardSnapshot(CardResult.Pending(0), stale, previous = false, changed = null)
-        image(pending.assessedJson(), false, null, null)
-        image(pending.copy(result = CardResult.Skipped(0, SkipReason.RELOAD)).assessedJson(), false, null, null)
-        image(pending.copy(result = CardResult.WriteFailed(0, Verbatim("write"), cached = true)).assessedJson(), false, false, null)
+        image(pending.toJson(), false, null, null)
+        image(pending.copy(result = CardResult.Skipped(0, SkipReason.RELOAD)).toJson(), false, null, null)
+        image(pending.copy(result = CardResult.WriteFailed(0, Verbatim("write"), cached = true)).toJson(), false, false, null)
     }
 
     @Test fun `상태 조회는 마지막 그림과 보드의 실패와 무관하게 성공하고 최신 저장 사유를 반영한다`() {
@@ -109,20 +109,20 @@ class ResultMapperTest {
             selection = null, tabs = emptyList(), renderModules = emptyList(), stale = stale, last = Settled(shot, emptyMap(), emptyMap()), lastPrevious = true,
             engine = EngineStats(false, 0, 0, 0, "", "", 0, 0, null, 0, 0), watch = null, lastRenderMs = 0,
         )
-        val body = status.assessedJson()
+        val body = status.toJson()
         assertEquals(true, body["ok"])
         image(body["last"] as Map<*, *>, false, true, false)
-        val independent = status.copy(lastPrevious = false).assessedJson()
+        val independent = status.copy(lastPrevious = false).toJson()
         image(independent["last"] as Map<*, *>, false, true, null)
-        val empty = status.copy(last = null, board = null).assessedJson()
+        val empty = status.copy(last = null, board = null).toJson()
         assertEquals(true, empty["ok"])
         image(empty["last"] as Map<*, *>, false, null, null)
         val board = body["board"] as Map<*, *>
-        assertEquals(BoardSnapshot(view, stale).assessedJson(), board)
-        image(board, true, false, false)
-        image(CardSnapshot(drawn, stale, previous = true, changed = null).assessedJson(), false, true, false)
-        image((board["cards"] as List<*>).first() as Map<*, *>, false, true, false)
-        val failed = status.copy(last = ShowResult(shot.copy(out = shot.out.copy(ok = false)), stale)).assessedJson()
+        assertEquals(BoardSnapshot(view, stale).toJson() - setOf("ok", "stale"), board)
+        assertEquals(listOf(false, false), listOf(board["rendered"], board["fresh"]))
+        image(CardSnapshot(drawn, stale, previous = true, changed = null).toJson(), false, true, false)
+        assertEquals(listOf(true, false), ((board["cards"] as List<*>).first() as Map<*, *>).let { listOf(it["rendered"], it["fresh"]) })
+        val failed = status.copy(last = ShowResult(shot.copy(out = shot.out.copy(ok = false)), stale)).toJson()
         assertEquals(true, failed["ok"])
         image(failed["last"] as Map<*, *>, false, false, null)
     }

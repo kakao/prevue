@@ -15,7 +15,8 @@ internal object Show : Command(
             "After a successful show, do not call open. An absent opened field is normal. " +
             "Call open only for opened:false, a closed browser tab, or a tab that lost authentication. " +
             "The viewer address alone cannot authenticate. Never offer it as a preview link. " +
-            "complete:false, or exitCode 1 with stale.resources or stale.expect-actual, means some images are from before the last save. " +
+            "ok means every image was drawn and shows the last save. rendered:false means a card failed. fresh is false when an image is " +
+            "from before the last save and null when that can't be told — read message and stale. " +
             "On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. " + STOPPED,
         pictures = Pictures.BOARD, outcome = true,
     ),
@@ -42,11 +43,11 @@ internal object Wait : Command(
         "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one " +
             "redrawn card's image comes inline, see another with card. Judge the edit by this response; " +
             "don't call show again or read status after a sleep. outcome " +
-            "CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. complete:false: a card is " +
-            "interactive and others are still old — read message: wait again, or they need the card turned off. " +
-            "exitCode 1 with every card ok and complete:true: a save isn't in the images — " +
-            "follow stale.resources or stale.expect-actual, waiting again won't clear it. " +
-            "stale on a card means it isn't the current code.",
+            "CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. " +
+            "rendered:false: a card failed — read its failure and message. interactive with message: a card is interactive and others " +
+            "are still old (fresh:false on those cards) — wait again, or they need the card turned off. " +
+            "rendered:true with fresh:null: a save isn't in the images — " +
+            "follow stale.resources or stale.expect-actual, waiting again won't clear it.",
         readOnly = true, pictures = Pictures.CHANGED, limitSeconds = 0, outcome = true,
     ),
 ) {
@@ -86,16 +87,20 @@ internal object Previews : Command(
 
 internal object Board : Command(
     "board", Runs.Route("GET", "/board"), Section.VIEW,
-    Tool("The board: each card's generation, success, staleness and PNG path.", readOnly = true),
+    Tool(
+        "The board: each card's generation, PNG path, and whether its image was drawn (rendered) and is current (fresh). " +
+            "ok is only that the board was read.",
+        readOnly = true, draws = true,
+    ),
 ) {
-    override val summary = "each card's generation, success and PNG"
+    override val summary = "each card's generation, rendered, fresh and PNG"
 }
 
 internal object Card : Command(
     "card", Runs.Route("POST", "/card"), Section.VIEW,
     Tool(
         "Draw one card of the board — also how to see a card show or wait left out; force redraws a card already drawn. " +
-            "Its image comes inline.",
+            "Its image comes inline. exitCode 1 with rendered:true means the image isn't known to be current — read fresh and stale.",
         pictures = Pictures.SINGLE, outcome = true,
     ),
 ) {
@@ -106,7 +111,7 @@ internal object Card : Command(
 
 internal object Reload : Command(
     "reload", Runs.Route("POST", "/reload"), Section.VIEW,
-    Tool("Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so.", outcome = true),
+    Tool("Recompile and redraw when the watcher missed a save — only when wait's TIMEOUT says so.", outcome = true, draws = true),
 ) {
     val files = files("files")
     override val summary = "recompiles and redraws when the watcher missed a save"
@@ -116,7 +121,8 @@ internal object Render : Command(
     "render", Runs.Route("POST", "/render"), Section.VIEW,
     Tool(
         "Redraw the interactive card (the one focus turned on); fresh uses a new task, at is the animation frame at that many ms. " +
-            "To redraw one card of the board, use card with force instead. Its image comes inline.",
+            "To redraw one card of the board, use card with force instead. Its image comes inline. " +
+            "exitCode 1 with rendered:true means the image isn't known to be current — read stale.",
         pictures = Pictures.LIVE, outcome = true,
     ),
 ) {

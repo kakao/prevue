@@ -19,7 +19,6 @@ import prevue.domain.model.Tab
 import prevue.domain.model.WorkspaceEvent
 import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.SessionResize
-import prevue.domain.model.RenderGoal
 import prevue.domain.model.RenderAnswer
 import prevue.domain.model.RenderAssessment
 import prevue.domain.model.StaleReason
@@ -90,9 +89,6 @@ class WorkspaceStatus @Inject internal constructor(
 
     class BoardSnapshot(val board: BoardView, stale: Map<String, StaleReason>) {
         val assessment: RenderAssessment = RenderPolicy.board(board.cards, stale)
-
-        fun cardOk(index: Int): Boolean =
-            RenderPolicy.achieved(RenderGoal.LATEST_IMAGE, actionSucceeded = true, state = assessment.cards.getValue(index))
     }
 
     companion object {

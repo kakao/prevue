@@ -14,8 +14,8 @@ private fun RenderFact.value(): Boolean? = when (this) {
     RenderFact.UNKNOWN -> null
 }
 
-internal fun RenderState.imageFields(): Map<String, Boolean?> =
-    mapOf("rendered" to rendered.value(), "fresh" to fresh.value())
+internal fun RenderState?.imageFields(): Map<String, Boolean?> =
+    mapOf("rendered" to this?.rendered?.value(), "fresh" to this?.fresh?.value())
 
 internal fun RenderAnswer.fields(): Map<String, Any?> =
     mapOf("ok" to ok, "stale" to assessment.stale.staleJson()) + assessment.overall.imageFields()

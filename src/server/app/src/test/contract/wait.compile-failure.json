@@ -13,6 +13,7 @@
     },
     "exitCode": "number",
     "failure": "string",
+    "fresh": "null",
     "lines": "number",
     "message": "string",
     "ok": "boolean",
@@ -27,6 +28,7 @@
       "params": {},
       "previewId": "string"
     },
+    "rendered": "null",
     "stale": {
       "compile": {
         "files": [
@@ -46,6 +48,8 @@
     "ok": false,
     "outcome": "CompileFailed",
     "exitCode": 1,
+    "rendered": null,
+    "fresh": null,
     "failure": "COMPILE",
     "message": "e: 가짜 실패",
     "stale": {

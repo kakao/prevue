@@ -46,19 +46,19 @@ class AgentEndpointTest {
 
     @AfterAll fun down() { runBlocking { server.stop() }; fx.close() }
 
-    @Test fun `같은 보드를 열고 기다리면 현재 공개 판정과 카드 형식이 같다`() {
+    @Test fun `같은 보드를 열고 기다리면 공개 판정과 카드 형식이 같다`() {
         val shown = post("/show", mapOf("target" to fx.file.path))
         val waited = post("/wait", mapOf("files" to listOf(fx.file.path), "timeout" to 5))
         for ((code, json) in listOf(shown, waited)) {
             assertEquals(200, code, json.toString())
             val body = json as Map<*, *>
-            assertEquals(listOf("true", "BoardDone", "0", "true"), listOf("ok", "outcome", "exitCode", "complete").map { body[it].toString() })
-            assertFalse("rendered" in body || "fresh" in body)
+            assertEquals(listOf("true", "BoardDone", "0", "true", "true"), listOf("ok", "outcome", "exitCode", "rendered", "fresh").map { body[it].toString() })
+            assertFalse("complete" in body)
             val cards = body["cards"] as List<*>
             assertEquals(2, cards.size)
             for (card in cards) {
-                assertEquals(true, (card as Map<*, *>)["ok"])
-                assertFalse("rendered" in card || "fresh" in card)
+                assertEquals(listOf(true, true), listOf("rendered", "fresh").map((card as Map<*, *>)::get))
+                assertFalse("ok" in card || "stale" in card)
             }
         }
     }
@@ -102,7 +102,7 @@ class AgentEndpointTest {
             runBlocking { held.await() }
             val waiting = status()
             assertEquals(true, waiting["busy"])
-            assertEquals("busy", waiting.keys.first { it != "exitCode" })
+            assertEquals("busy", waiting.keys.first { it != "ok" && it != "exitCode" })
         } finally { release.complete(Unit); runBlocking { holding.join() } }
         assertFalse("busy" in status())
     }
@@ -125,7 +125,7 @@ class AgentEndpointTest {
         assertFalse("busy" in status())
     }
 
-    @Test fun `카드 쓰기 실패는 캐시와 보드에서도 실패이고 기존 HTTP 응답은 유지된다`() {
+    @Test fun `카드 쓰기 실패는 캐시와 보드에서도 실패다`() {
         val index = 1
         val body = mapOf("index" to index)
         val id = uc.workspace.now.board!!.cards[index].spec.previewId
@@ -135,18 +135,18 @@ class AgentEndpointTest {
             assertEquals(422, firstCode)
             assertEquals(false, (first as Map<*, *>)["ok"])
             val (cachedCode, cached) = post("/card", body)
-            assertEquals(200, cachedCode)
+            assertEquals(422, cachedCode)
             assertEquals(true, (cached as Map<*, *>)["cached"])
             assertEquals(false, cached["ok"])
-            assertFalse("fresh" in cached)
+            for (answer in listOf(first, cached)) assertEquals(listOf("false", "null", "1"), listOf("rendered", "fresh", "exitCode").map { answer[it].toString() })
             val card = runBlocking { uc.boards.drawCardSnapshot(index, false, "test") }
             assertFalse(card.renderAnswer().ok)
             assertEquals(RenderState(NO, UNKNOWN), card.renderAnswer().assessment.overall)
             assertEquals(card.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment.cards[index])
             val board = status()["board"] as Map<*, *>
             val row = (board["cards"] as List<*>)[index] as Map<*, *>
-            assertEquals(false, row["ok"])
-            assertEquals(true, row["rendered"])
+            assertEquals(listOf(false, null, "EXCEPTION"), listOf("rendered", "fresh", "failure").map(row::get))
+            assertFalse("ok" in row || "stale" in row)
         } finally {
             fx.renderer.writeThrows = null
             post("/card", body + ("force" to true))

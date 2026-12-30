@@ -337,8 +337,8 @@ def settled(watch, want=None, timeout=30):
         except (OSError, ValueError, TypeError):
             board = {}
         cards = board.get("cards") or []
-        state = [(c.get("imageUrl"), c.get("ok"), c.get("stale"), c.get("rendered")) for c in cards]
-        done = cards and all(c.get("rendered") and not c.get("stale") for c in cards)
+        state = [(c.get("imageUrl"), c.get("rendered"), c.get("gen")) for c in cards]
+        done = cards and all(c.get("rendered") is not None and c.get("gen") == board.get("gen") for c in cards)
         if done and (want is None or os.path.realpath(board["file"]) == os.path.realpath(want)):
             quiet = quiet + 1 if state == last else 0
             if quiet >= 5:
@@ -348,7 +348,7 @@ def settled(watch, want=None, timeout=30):
         last = state
         time.sleep(0.05)
     cards = [c for c in cards if board.get("focus") in (None, c.get("index"))]
-    return [{"index": c.get("index"), "url": c.get("imageUrl"), "previewId": c.get("previewId"), "ok": c.get("ok"), "failure": c.get("failure"),
+    return [{"index": c.get("index"), "url": c.get("imageUrl"), "previewId": c.get("previewId"), "ok": c.get("rendered"), "failure": c.get("failure"),
              "width": c.get("width"), "height": c.get("height"), "sha": digest(c.get("image")), "thumbSha": digest(c.get("thumb"))}
             for c in (cards if quiet >= 5 else [])]
 
@@ -603,7 +603,7 @@ def board_completions(events, board):
     return {at for at, event in events for block in blocks_of(event)
             if block.get("type") == "tool_result" and not block.get("is_error")
             for answer in result_objects(block)
-            if answer.get("exitCode") == 0 and answer.get("complete") is True
+            if answer.get("exitCode") == 0
             and isinstance(answer.get("file"), str) and os.path.realpath(answer["file"]) == os.path.realpath(board)}
 
 

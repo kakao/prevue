@@ -6,6 +6,7 @@
     "compile": "null",
     "exitCode": "number",
     "failure": "null",
+    "fresh": "boolean",
     "freshLoader": "boolean",
     "height": "number",
     "image": "string",
@@ -28,6 +29,7 @@
       "empty"
     ],
     "renderMs": "number",
+    "rendered": "boolean",
     "stale": {},
     "status": "string",
     "tab": "string",
@@ -45,6 +47,8 @@
     "ok": true,
     "outcome": "Done",
     "exitCode": 0,
+    "rendered": true,
+    "fresh": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card0",
