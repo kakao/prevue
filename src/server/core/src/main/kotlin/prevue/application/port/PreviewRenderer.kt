@@ -19,12 +19,4 @@ interface PreviewRenderer {
     suspend fun awaitWrites()
     fun discard(out: RenderOutput)
     fun lost(out: RenderOutput): Boolean
-
-    val bootstrapMs: Long
-    val loaderGen: Int
-    val tasksOnLoader: Int
-    val outputLocation: String
-    val outBytes: Long
-    val outMaxBytes: Long
-    val touchModeError: String?
 }

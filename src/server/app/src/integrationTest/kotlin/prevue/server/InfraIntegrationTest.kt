@@ -82,6 +82,15 @@ class InfraIntegrationTest {
             val uc = graph
             assertNull(uc.status.read().watch)
             assertNull(graph.client)
+            val engine = graph.renderer.await()
+            val stats = uc.status.read().engine
+            assertEquals(engine.bootstrapMs, stats.bootstrapMs)
+            assertEquals(engine.loaderGen, stats.loaderGen)
+            assertEquals(engine.tasksOnLoader, stats.tasksOnLoader)
+            assertEquals(engine.outputLocation, stats.out)
+            assertEquals(engine.outBytes, stats.outBytes)
+            assertEquals(engine.outMaxBytes, stats.outMaxBytes)
+            assertEquals(engine.touchModeError, stats.touchModeError)
             val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
             assertTrue(shown.ok, shown.message.toString())
         }

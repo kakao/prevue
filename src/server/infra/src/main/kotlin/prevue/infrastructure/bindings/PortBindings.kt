@@ -13,6 +13,7 @@ import prevue.application.port.GalleryShots
 import prevue.infrastructure.store.FileGalleryShots
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.common.PrevueDispatchers
 import prevue.application.port.ResourceValues
 
@@ -21,6 +22,9 @@ import prevue.application.port.ResourceValues
 public object PortBindings {
     @Provides
     internal fun renderer(engine: BootingEngine): PreviewRenderer = engine
+
+    @Provides
+    internal fun rendererMeter(engine: BootingEngine): RendererMeter = engine
 
     @Provides
     internal fun sessions(engine: BootingEngine): LiveSessionFactory = engine

@@ -26,6 +26,7 @@ import prevue.domain.model.SourceRoot
 import prevue.application.port.Compiler
 import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.application.port.RenderFiles
 import prevue.domain.model.ResourceEntry
 import prevue.domain.model.ResourceKey
@@ -33,7 +34,7 @@ import prevue.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
 import prevue.common.Clock
 
-class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactory {
+class FakePreviewRenderer(val outDir: File) : PreviewRenderer, RendererMeter, LiveSessionFactory {
     override val outputLocation: String get() = outDir.absolutePath
     val shown = CopyOnWriteArrayList<PreviewSpec>()
     val ownLoaderShown = CopyOnWriteArrayList<PreviewSpec>()
