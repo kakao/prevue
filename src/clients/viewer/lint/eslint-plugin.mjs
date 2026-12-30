@@ -17,7 +17,7 @@ const ATTR_COLOR = /(?<![\w-])(?:fill|stroke|stop-color|flood-color|lighting-col
 const SPACING = /^(padding|margin|gap|row-gap|column-gap|border.*radius)/;
 const SCENE_DIR = 'src/scene';
 const SCENE_ENTRY = 'src/runtime/resize-scene.ts';
-const BOARD = 'src/components/PreviewBoard.tsx';
+const BOARD = 'src/widgets/preview-board/ui/PreviewCard.tsx';
 const COMPONENT = /^src\/(?:components\/|preparation\/.*\.tsx$|ViewerRoot\.tsx$)/;
 
 export function scriptsOnly(html) {

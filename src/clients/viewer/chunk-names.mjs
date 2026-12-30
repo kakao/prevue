@@ -1,4 +1,5 @@
 export const moduleStyles = 'modules';
+export const moduleNames = { modules: { generateScopedName: '[hash:base64:5]' } };
 const preparationStyles = ['tokens.css', 'preparation.css', `${moduleStyles}.css`];
 export const globalStyles = ['tokens.css', 'style.css', 'resize.css', 'preparation.css'];
 const viewerStyles = [...globalStyles, `${moduleStyles}.css`];

@@ -1,7 +1,7 @@
 import { closeGallery } from '../gallery/layer';
 import type { Messages } from '../messages';
 import { post } from '../runtime/api';
-import { applyReveal, cancelReveal, reveal } from '../runtime/board';
+import { applyReveal, cancelReveal, reveal } from '../widgets/preview-board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { activeKey, type Message } from '../state';

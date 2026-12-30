@@ -4,7 +4,7 @@ import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkChunkNames, moduleStyles, servedDuringPreparation, styleLinks } from './chunk-names.mjs';
+import { checkChunkNames, moduleNames, moduleStyles, servedDuringPreparation, styleLinks } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
@@ -15,7 +15,7 @@ const check = process.argv.includes('--check');
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
 const server = await mkdtemp(join(tmpdir(), 'prevue-prerender-'));
 const runtimeDir = join(source, 'src/runtime/');
-const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices', 'input'];
+const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'motion', 'resize-scene', 'devices', 'input'];
 const separate = id => id.startsWith(runtimeDir);
 const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
 
@@ -33,6 +33,7 @@ try {
     configFile: false,
     root: source,
     publicDir: false,
+    css: moduleNames,
     build: {
       outDir: temporary,
       emptyOutDir: false,
@@ -82,6 +83,7 @@ try {
     publicDir: false,
     logLevel: 'warn',
     ssr: { noExternal: true },
+    css: moduleNames,
     build: { ssr: join(source, 'src/prerender.tsx'), outDir: server, emptyOutDir: true, target: 'node22', minify: false,
       rolldownOptions: { output: { entryFileNames: 'prerender.mjs' } } },
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
