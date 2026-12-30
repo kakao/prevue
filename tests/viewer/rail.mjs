@@ -148,6 +148,8 @@ try {
   await check(ALIGNED(ACTIVE), '선택 표시가 처음부터 활성 탭에 있다');
   await check(FITTED, '긴 이름은 칸 안에 맞게 줄인다');
 
+  await check(`(()=>{const shown=()=>['#bar','#rail','main'].map(selector=>getComputedStyle(document.querySelector(selector)).opacity).join();document.body.classList.add('preparing');const covered=shown();document.body.classList.remove('preparing');return covered==='0,0,0'&&shown()==='1,1,1'})()`, '준비 화면이 덮는 동안 레일도 머리 · 본문과 함께 숨는다');
+
   tabDelay = 400;
   const orders = await at(rowOf('Orders'));
   await mouse('mousePressed', orders);
