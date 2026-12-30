@@ -113,6 +113,9 @@ try {
   })()`);
   await ready();
   assert.ok(await evaluate("!!initialShot && initialShot === document.querySelector('#shot')"), '첫 상태를 받은 뒤에도 미리 그린 기기 이미지 노드 유지');
+  const groupLabels = "['devCtl', 'pnSl', 'zoomCtl'].map(id => document.getElementById(id).getAttribute('aria-label'))";
+  const initialLabels = await evaluate(groupLabels);
+  assert.ok(initialLabels.every(Boolean), '기기 조작부의 접근성 이름');
   await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
   assert.ok(await evaluate('initialShot.isConnected'), '뒤로 가기 캐시에 들어간 화면은 유지');
   await evaluate(`(async () => {
@@ -129,6 +132,7 @@ try {
     await import('/js/viewer.js?remount');
   })()`);
   await ready();
+  assert.deepEqual(await evaluate(groupLabels), initialLabels, '재마운트 뒤에도 기기 조작부의 접근성 이름 유지');
   assert.ok(await evaluate(`['#viewer', '#viewer > main', '#shot', '#rail', '#help .sheet'].every(s => document.querySelectorAll(s).length === 1)
     && !document.querySelector('#panel').hidden && document.querySelector('#boardView').hidden`), '노드 연결 전 도착한 두 회차 중 최신 집중 화면 하나만 표시');
   const at = await evaluate(center);

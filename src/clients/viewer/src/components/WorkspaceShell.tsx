@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref } from 'react';
+import { type ComponentProps, type ReactNode, type Ref } from 'react';
 import { useMessages } from '../messages';
 
 function useT() {
@@ -58,10 +58,15 @@ export const insetOverlayHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode
 export const insetMarksHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
   <div className="inset-marks" id="insetMarks" aria-hidden="true" hidden ref={ref}>{children}</div>;
 
+function ControlGroup({ label, ...props }: ComponentProps<'div'> & { label: string }) {
+  const t = useT();
+  return <div role="group" {...t.label(label)} {...props} />;
+}
+
 export const systemUiHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="sys-ui" id="sysUiCtl" role="group" data-t-aria-label="systemUi.label" hidden ref={ref}>{children}</div>;
+  <ControlGroup className="sys-ui" id="sysUiCtl" label="systemUi.label" hidden ref={ref}>{children}</ControlGroup>;
 export const zoomHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode, hidden?: boolean) =>
-  <div className="zoom at-fit" id="zoomCtl" role="group" data-t-aria-label="zoom.label" hidden={hidden} ref={ref}>{children}</div>;
+  <ControlGroup className="zoom at-fit" id="zoomCtl" label="zoom.label" hidden={hidden} ref={ref}>{children}</ControlGroup>;
 
 // 외부: WebKit 은 다시 붙인 img 의 옛 MJPEG 연결을 닫지 않는다
 export function PreviewStage({ loading = loadingHost(), inset = insetOverlayHost() }: { loading?: ReactNode; inset?: ReactNode }) {
@@ -80,9 +85,9 @@ export function WorkspaceStage({ loading, inset, marks }: { loading?: ReactNode;
 export const menuHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
   <div className="pn-fold" id="pnFold" ref={ref}>{children}</div>;
 export const postureHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="dock-seg" id="devCtl" role="group" data-t-aria-label="posture.label" hidden ref={ref}>{children}</div>;
+  <ControlGroup className="dock-seg" id="devCtl" label="posture.label" hidden ref={ref}>{children}</ControlGroup>;
 export const slidersHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="pn-sl" id="pnSl" role="group" data-t-aria-label="size.label" hidden ref={ref}>{children}</div>;
+  <ControlGroup className="pn-sl" id="pnSl" label="size.label" hidden ref={ref}>{children}</ControlGroup>;
 
 export function WorkspacePanel({ menu = menuHost(), posture = postureHost(), sliders = slidersHost(), systemUi = systemUiHost() }:
   { menu?: ReactNode; posture?: ReactNode; sliders?: ReactNode; systemUi?: ReactNode }) {
