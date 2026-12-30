@@ -1,13 +1,6 @@
 {
   "src/ViewerRoot.tsx": [],
-  "src/components/PointOverlay.tsx": [
-    "architecture/no-effect useLayoutEffect Tree 33187b6a8924",
-    "architecture/no-effect useLayoutEffect PointCard ca2b68bac249",
-    "architecture/no-effect useEffect PointCard 2ab5106c7967",
-    "architecture/no-effect useLayoutEffect PointCardFloat 43654eb6dcff",
-    "architecture/no-effect useLayoutEffect PointCardFloat 17b28aa04c0c",
-    "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
-  ],
+  "src/components/PointOverlay.tsx": [],
   "src/components/Primitives.tsx": [],
   "src/components/primitives.css": [],
   "src/gallery/layer.ts": [],
@@ -69,10 +62,6 @@
   "src/workspace/zoom.ts": [],
   "stories/GallerySheet.stories.tsx": [
     "architecture/no-effect useEffect Arriving c804ff74112a"
-  ],
-  "stories/PointCard.stories.tsx": [
-    "architecture/no-effect useEffect Height d1f5d715e24a",
-    "architecture/no-effect useEffect Board c761d524c7b0"
   ],
   "stories/PreviewCard.stories.tsx": [
     "architecture/no-effect useEffect ForcedCard 256d6a109e81"
