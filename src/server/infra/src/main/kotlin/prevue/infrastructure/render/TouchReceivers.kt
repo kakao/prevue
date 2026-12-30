@@ -5,6 +5,18 @@ import java.lang.reflect.Method
 import prevue.domain.model.Cover
 import prevue.domain.model.ViewNode
 
+internal class Receiver(val root: View, val left: Int, val top: Int) {
+    companion object {
+        fun at(rendered: Any, x: Int, y: Int): Receiver? {
+            val session = RendererSurfaces.field(rendered.javaClass, "mSession").get(rendered)
+            val resolve = session.javaClass.getDeclaredMethod("resolveTouchTarget", java.lang.Float.TYPE, java.lang.Float.TYPE)
+            val target = resolve.apply { isAccessible = true }.invoke(session, x.toFloat(), y.toFloat()) ?: return null
+            fun read(name: String) = target.javaClass.getMethod(name).apply { isAccessible = true }.invoke(target)
+            return Receiver(read("root") as View, read("offsetX") as Int, read("offsetY") as Int)
+        }
+    }
+}
+
 internal class TouchReceivers {
     fun cover(session: LayoutlibSession, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {
         val cover = judged(session, x, y) { on -> read(on, tree, target, x, y) }
@@ -16,21 +28,11 @@ internal class TouchReceivers {
         var cover: Cover = Cover.Unknown("렌더 세션에 들어가지 못했다")
         try {
             val rendered = session.renderSession() ?: return Cover.Unknown("렌더 세션이 없다")
-            session.onSession { cover = receiverAt(rendered, x, y)?.let(read) ?: Cover.Unknown("그 자리의 터치를 받는 창이 없다") }
+            session.onSession { cover = Receiver.at(rendered, x, y)?.let(read) ?: Cover.Unknown("그 자리의 터치를 받는 창이 없다") }
         } catch (e: Throwable) {
             return Cover.Unknown((e.cause ?: e).toString())
         }
         return cover
-    }
-
-    private class Receiver(val root: View, val left: Int, val top: Int)
-
-    private fun receiverAt(rendered: Any, x: Int, y: Int): Receiver? {
-        val session = RendererSurfaces.field(rendered.javaClass, "mSession").get(rendered)
-        val resolve = session.javaClass.getDeclaredMethod("resolveTouchTarget", java.lang.Float.TYPE, java.lang.Float.TYPE)
-        val target = resolve.apply { isAccessible = true }.invoke(session, x.toFloat(), y.toFloat()) ?: return null
-        fun read(name: String) = target.javaClass.getMethod(name).apply { isAccessible = true }.invoke(target)
-        return Receiver(read("root") as View, read("offsetX") as Int, read("offsetY") as Int)
     }
 
     private fun read(on: Receiver, tree: List<ComposeNode>, target: ViewNode, x: Int, y: Int): Cover {

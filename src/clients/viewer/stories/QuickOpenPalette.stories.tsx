@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
-import { QuickOpenPalette } from '../src/components/QuickOpen';
+import { QuickOpenPalette } from '../src/features/quick-open';
 import { pearlFiles, pearlRecent } from './pearl';
 import { Search } from './search';
 

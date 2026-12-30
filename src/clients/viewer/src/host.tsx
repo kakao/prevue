@@ -1,12 +1,11 @@
 import type { RailHosts } from './components/FileRail';
 import type { BoardHosts } from './components/PreviewBoard';
-import type { QuickOpenHosts } from './components/QuickOpen';
 import type { WorkspaceHeaderHosts, WorkspaceHosts } from './components/Workspace';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
-  rail: RailHosts; board: BoardHosts; quickOpen: QuickOpenHosts;
+  rail: RailHosts; board: BoardHosts;
   workspace: WorkspaceHosts; workspaceHeader: WorkspaceHeaderHosts; chooser: HTMLElement;
 };
 
@@ -16,7 +15,6 @@ export function findHosts(viewer: HTMLElement): Hosts {
   return {
     rail: { rail: $('rail'), list: $('railList'), empty: $('railEmpty'), open: $('railOpen'), all: $('railAll'), toggle: $('railToggle'), scrim: $('railScrim') },
     board: { view: $('boardView'), cards: $('cards') },
-    quickOpen: { sheet: panel('qoSheet'), curtain: panel('qoCurtain') },
     chooser: panel('chooser'),
     workspaceHeader: { back: $('back'), title: $('wsTitle') },
     workspace: {

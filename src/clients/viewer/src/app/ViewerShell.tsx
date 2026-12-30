@@ -1,17 +1,19 @@
 import { memo, type ReactNode, type Ref } from 'react';
 import { WorkspacePanel, WorkspaceStage, zoomHost } from '../components/WorkspaceShell';
+import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
 import { Glyph } from '../preparation/PreparationScene';
 
 const Stage = memo(WorkspaceStage);
 
-export function ViewerShell({ attach, commit, busy, stale, version, project, controls, banner, notice, children, capsule }: {
+export function ViewerShell({ attach, commit, busy, stale, version, project, openFile = <QuickOpenButton />, controls, banner, notice, children, capsule }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
   busy?: boolean;
   stale?: boolean;
   version?: string;
   project?: ReactNode;
+  openFile?: ReactNode;
   controls?: ReactNode;
   banner?: ReactNode;
   notice?: ReactNode;
@@ -40,7 +42,7 @@ export function ViewerShell({ attach, commit, busy, stale, version, project, con
     <nav className="rail" id="rail" data-t-aria-label="rail.title" aria-label={phrase('rail.title')} hidden>
       {project}
       <button className="rail-all" id="railAll" type="button" />
-      <button className="rail-open" id="railOpen" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="qoSheet" />
+      {openFile}
       <h4 className="rail-h" data-t="rail.title">{phrase('rail.title')}</h4>
       <div className="rail-list" id="railList" role="tablist" aria-orientation="vertical" />
       <p className="rail-empty" id="railEmpty" data-t="rail.empty" hidden>{phrase('rail.empty')}</p>
@@ -64,7 +66,5 @@ export function GlobalPanels() {
   const { phrase } = useMessages();
   return <>
     <div className="chooser" id="chooser" role="dialog" data-t-aria-label="choose.label" aria-label={phrase('choose.label')} aria-hidden="true" />
-    <div className="qo-curtain" id="qoCurtain" hidden />
-    <div className="qo-sheet" id="qoSheet" hidden />
   </>;
 }

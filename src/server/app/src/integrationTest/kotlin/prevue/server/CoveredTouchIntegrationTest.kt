@@ -178,6 +178,57 @@ class CoveredTouchIntegrationTest {
         assertTrue(seen("picked 2 open true") != null, "둘째 항목이 눌리지 않았다")
     }
 
+    private fun scroll(amount: Double = 1.0, at: String? = null, until: String? = null) =
+        runBlocking { uc.live.scroll(amount, horizontal = false, at = at, by = "test", until = until) }
+
+    private fun texts(items: List<SeenItem>) = items.mapNotNull { it.semantics?.text }
+
+    @Test fun `떠 있는 창의 글자를 찾고 그 상자는 소스 줄로 찾은 상자와 같다`() {
+        for ((preview, text, marker) in listOf(
+            Triple("CoveredByDialogPreview", "dialog body", "Text(\"dialog body"), Triple("PlacedPopupPreview", "placed", "Text(\"placed\""),
+            Triple("HintPopupPreview", "hint", "Text(\"hint\""),
+        )) {
+            open("CoveredTouchPreviewsKt.$preview")
+            val found = seen(text)!!
+            assertEquals(text, found.semantics?.text)
+            assertEquals(line(popups, marker) to seen(line(popups, marker))!!.box, found.at to found.box, preview)
+        }
+        open("CoveredTouchPreviewsKt.CoveredByMenuPreview")
+        val (left, top, right, bottom) = seen("second")!!.box!!
+        val label = seen(line(popups, "Text(\"second"))!!.box!!
+        assertTrue(label[0] >= left && label[1] >= top && label[2] <= right && label[3] <= bottom, "메뉴 항목의 상자가 그 글자를 담지 않는다")
+    }
+
+    private val lists = "PopupScrollPreviews.kt"
+
+    @Test fun `다이얼로그가 떠 있으면 그 안의 목록을 굴려 찾고 뒤 목록은 움직이지 않는다`() {
+        open("PopupScrollPreviewsKt.ListInDialogPreview")
+        val sought = scroll(10.0, until = "city 17") as ScrollResult.Settled
+        assertEquals("city 17" to 17, sought.found?.semantics?.text to sought.found?.index)
+        assertTrue(sought.found!!.box!!.let { it[0] > 0 && it[1] > 0 && it[3] <= sought.container!!.box[3] }, "${sought.found}")
+        assertEquals("city 5", sought.passed.first().semantics?.text)
+        assertTrue(sought.appeared.isNotEmpty() && sought.appeared.all { it.semantics?.text == "city ${it.index}" }, "뒤 화면의 글자가 섞였다: ${sought.appeared}")
+        assertEquals(0, seen("back 0")!!.box!![1])
+        val missed = (scroll(at = line(lists, "LazyColumn(Modifier.fillMaxSize()")) as ScrollResult.Missed).miss as Miss.Behind
+        assertEquals(line(lists, "LazyColumn(Modifier.fillMaxWidth()"), missed.by?.at)
+        assertEquals(0, seen("back 0")!!.box!![1])
+    }
+
+    @Test fun `열린 메뉴의 아래쪽 항목을 굴려 찾고 뒤 목록은 움직이지 않는다`() {
+        open("PopupScrollPreviewsKt.LongMenuPreview")
+        val sought = scroll(10.0, until = "choice 22") as ScrollResult.Settled
+        assertTrue(sought.moved && sought.found?.semantics?.text == "choice 22", "$sought")
+        assertEquals(0, seen("back 0")!!.box!![1])
+    }
+
+    @Test fun `목록 위에 뜬 알림은 뒤 칸의 글자에 섞이지 않고 가운데를 덮지 않으면 목록이 굴러간다`() {
+        open("PopupScrollPreviewsKt.NoticeOverListPreview")
+        assertEquals("notice", seen("notice")?.semantics?.text)
+        val scrolled = scroll() as ScrollResult.Settled
+        assertTrue(scrolled.moved && "back 0" in scrolled.disappeared.map { it.semantics?.text }, "${scrolled.disappeared}")
+        assertTrue(texts(scrolled.appeared).all { it.startsWith("back") }, "${scrolled.appeared}")
+    }
+
     companion object {
         private const val DARK = 100
 

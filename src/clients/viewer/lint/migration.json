@@ -67,14 +67,6 @@
     "architecture/no-effect useEffect PreviewBoard 42bd70d38bf4"
   ],
   "src/components/Primitives.tsx": [],
-  "src/components/QuickOpen.tsx": [
-    "architecture/no-effect useLayoutEffect FileSearch df551f9d9543",
-    "architecture/no-effect useLayoutEffect FileSearch 683b9b637d03",
-    "architecture/ui-network fetchPreviewFiles next cf8d8c08ada4",
-    "architecture/no-effect useLayoutEffect QuickOpenButton b66ebbe71a9a",
-    "architecture/no-effect useLayoutEffect QuickOpen 0f8cc47f27c2",
-    "architecture/no-effect useLayoutEffect QuickOpen 38a744c8822e"
-  ],
   "src/components/Veil.tsx": [],
   "src/components/Workspace.tsx": [
     "architecture/no-effect useLayoutEffect ZoomControls 3c68fba63dea",
@@ -100,10 +92,8 @@
   "src/gallery/queue.ts": [],
   "src/host.tsx": [],
   "src/main.tsx": [],
-  "src/match.test.ts": [],
   "src/match.ts": [],
   "src/messages.ts": [],
-  "src/module-name.test.ts": [],
   "src/module-name.ts": [],
   "src/preparation/PreparationProgress.tsx": [],
   "src/preparation/PreparationScene.tsx": [],

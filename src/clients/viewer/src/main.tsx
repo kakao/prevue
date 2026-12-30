@@ -3,20 +3,20 @@ import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { MessagesContext } from './messages';
 import { loadApp } from './app/loadApp';
+import { openFile, quickOpen } from './app/openFile';
 import { boardMarks, moveCursor } from './runtime/board';
 import { serverText, phrase } from './runtime/strings';
 import { closeRailDrawer, jumpTab, stepTab, tabCount } from './components/FileRail';
 import type { PointActions } from './components/PointOverlay';
 import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
-import { openQuickOpen, previewFilesChanged } from './components/QuickOpen';
 import { closeGallery, closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
 import { helpOpen, toggleHelp } from './features/shortcut-help';
 import { drawScreens, startViewer } from './session';
 import { installShortcuts, shortcutTable, type ShortcutActions } from './shortcuts';
 import { watchInput } from './runtime/input';
 import { session, store } from './runtime/store';
-import type { ViewerState } from './state';
+import { activeKey, type ViewerState } from './state';
 import { ViewerRoot } from './ViewerRoot';
 import { closeDirPop } from './widgets/project-header';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
@@ -28,7 +28,7 @@ function ConnectedViewer(bindings: Bindings) {
   const { display, server, connection } = session;
   const screen = useSyncExternalStore(display.subscribe, display.getState, display.getState);
   const status = useSyncExternalStore(server.subscribe, connection, connection);
-  return <ViewerRoot {...screen} {...bindings} connection={status} />;
+  return <ViewerRoot {...screen} {...bindings} quickOpen={quickOpen} connection={status} />;
 }
 
 function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindings: Bindings) => void) {
@@ -36,7 +36,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   watchGallery(signal);
   const preparation = prepareViewer(container, signal);
   const workspace = createWorkspace(findWorkspaceParts(container), signal);
-  const renderScreens = (state: ViewerState) => { drawScreens(workspace, state); preparation?.update(state); };
+  const renderScreens = (state: ViewerState) => { quickOpen.shown(activeKey(state), state.screen === 'empty'); drawScreens(workspace, state); preparation?.update(state); };
   const openCursor = () => { const { cursor } = boardMarks(); if (cursor != null) enterFocus(cursor); };
   const workspaceActions: WorkspaceActions = {
     exit: exitFocus,
@@ -44,11 +44,12 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     zoomMenuPick: workspace.zoomMenuPick, toggleZoomMenu: workspace.toggleZoomMenu,
     pickSystemUi,
   };
-  const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump, close: clearPick };
+  const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump: preview => jump(preview, openFile), close: clearPick };
   watchBlankClicks(signal);
   const actions: ShortcutActions = {
     screen: () => !store.st ? 'offline' : galleryShown() ? 'gallery' : store.st.screen,
-    tabCount, moveCursor, openCursor, exitFocus, openGallery, stepTab, jumpTab, openQuickOpen, helpOpen, toggleHelp,
+    tabCount, moveCursor, openCursor, exitFocus, openGallery, stepTab, jumpTab, helpOpen, toggleHelp,
+    openQuickOpen: opener => quickOpen.open(opener instanceof HTMLElement && opener !== document.body ? opener : null),
     zoomIn: workspaceActions.zoomIn, zoomOut: workspaceActions.zoomOut, zoomFit: workspaceActions.zoomFit,
   };
   const shortcuts = shortcutTable(phrase, actions);
@@ -68,7 +69,8 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     workspace: workspaceActions, dock: workspace.dock, point: pointActions };
   flushSync(() => render(bindings));
   loadApp().then(app => { if (!signal.aborted) render({ ...bindings, app }); });
-  const stopViewer = startViewer({ workspace, onPreviewFiles: () => { previewFilesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
+  const closeWhenLost = session.server.subscribe(() => { if (session.connection() === 'lost') quickOpen.close(); });
+  const stopViewer = startViewer({ workspace, onPreviewFiles: () => { quickOpen.filesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
 
   for (const id of ['bar', 'rail', 'panel', 'zoomCtl', 'strip', 'chooser']) {
     document.getElementById(id)?.addEventListener('mousedown', e => { if (e.button === 0 && (e.target as Element).closest('button, [role=button]')) e.preventDefault(); }, { signal });
@@ -78,6 +80,8 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
 
   return () => {
     removeShortcuts();
+    closeWhenLost();
+    quickOpen.reset();
     clearPick();
     closeGallery();
     closeRailDrawer();
