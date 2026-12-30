@@ -21,7 +21,7 @@ function flyer(layer: HTMLElement, at: Rect, kind: string) {
   return el;
 }
 
-function flyShot({ layer, hide }: Stage, from: HTMLElement, dst: HTMLElement, back: boolean, edge: number, spill: number, caps: Moving[]): Moving[] {
+function flyShot({ layer, hide }: Stage, from: HTMLElement, dst: HTMLElement, back: boolean, edge: number, spill: number): { moving: Moving[]; cap?: Moving } {
   const s = rect(from), d = rect(dst), box = flyer(layer, d, 'shot'), frame = document.createElement('div'), copy = dst.cloneNode(true) as HTMLElement;
   if (dst.closest('[data-stale]')) box.dataset.stale = '';
   frame.className = styles.flyerFrame;
@@ -33,17 +33,15 @@ function flyShot({ layer, hide }: Stage, from: HTMLElement, dst: HTMLElement, ba
   const fs = getComputedStyle(from), ds = getComputedStyle(dst);
   const m = shot(s, d, { top: [px(fs.borderTopLeftRadius), px(ds.borderTopLeftRadius)], bottom: [px(fs.borderBottomLeftRadius), px(ds.borderBottomLeftRadius)] });
   const shade = m.shade(s.top + s.height >= edge - 1, spill);
-  const out: Moving[] = [[box, p => ({ ...m.move(p), ...shade(p), ...(back ? { opacity: backLit(p) } : {}) })], [frame, m.frame]];
+  const moving: Moving[] = [[box, p => ({ ...m.move(p), ...shade(p), ...(back ? { opacity: backLit(p) } : {}) })], [frame, m.frame]];
   const old = sheetPart(copy, 'old');
-  if (old) out.push([old, p => ({ opacity: lit(p) })]);
+  if (old) moving.push([old, p => ({ opacity: lit(p) })]);
   const cap = dst.parentElement && sheetPart(dst.parentElement, 'cap');
-  if (cap) {
-    const c = rect(cap), tag = flyer(layer, c, 'cap');
-    tag.append(cap.cloneNode(true));
-    hide(cap);
-    caps.push([tag, m.under(c)]);
-  }
-  return out;
+  if (!cap) return { moving };
+  const c = rect(cap), tag = flyer(layer, c, 'cap');
+  tag.append(cap.cloneNode(true));
+  hide(cap);
+  return { moving, cap: [tag, m.under(c)] };
 }
 
 function flyText({ layer, hide }: Stage, from: HTMLElement, dst: HTMLElement): Moving {
@@ -71,7 +69,10 @@ export function flight(stage: Stage): Moving[] {
   const shots = sheetParts(panel, 'shot');
   const from = [card.querySelector<HTMLElement>('[data-g=l]'), card.querySelector<HTMLElement>('[data-g=r]'), cardPart(card, 'shot')];
   ([[from[0], shots[2]], [from[1], shots[1]], [from[2], shots[0]]] as const).forEach(([a, z], k) => {
-    if (a && z) out.push(...flyShot(stage, a, z, k < 2, cover.top + cover.height, spill, caps));
+    if (!a || !z) return;
+    const { moving, cap } = flyShot(stage, a, z, k < 2, cover.top + cover.height, spill);
+    out.push(...moving);
+    if (cap) caps.push(cap);
   });
   const file = cardPart(card, 'file'), sheetFile = sheetPart(panel, 'file')!;
   const shift = file ? { x: rect(sheetFile).left - rect(file).left, y: rect(sheetFile).top - rect(file).top } : { x: 0, y: 0 };
