@@ -1,5 +1,7 @@
 package prevue.infrastructure.controller.agent.command
 
+import prevue.domain.model.DeviceOrientation
+import prevue.domain.model.SystemUi
 import prevue.infrastructure.controller.agent.command.Arg.Use
 
 internal object Selection : Command(
@@ -29,8 +31,8 @@ internal object Focus : Command(
     val size = text("size", Kind.WORD)
     val device = text("device", Kind.WORD)
     val folded = switch("folded")
-    val orientation = choice("orientation", listOf("portrait", "landscape-left", "landscape-right"))
-    val systemUi = choice("systemUi", listOf("annotated", "on", "off"))
+    val orientation = choice("orientation", DeviceOrientation.entries.map { it.key })
+    val systemUi = choice("systemUi", SystemUi.entries.map { it.key })
     val edgeToEdge = choice("edgeToEdge", listOf("auto", "on"))
     override val summary =
         "turns a card interactive on and off · size / device change that card's screen size · " +

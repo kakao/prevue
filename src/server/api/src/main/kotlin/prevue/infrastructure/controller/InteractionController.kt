@@ -12,8 +12,6 @@ import prevue.infrastructure.controller.agent.verdict.reply
 import prevue.infrastructure.controller.browser.BrowserInput
 import prevue.infrastructure.controller.http.float
 import prevue.infrastructure.controller.http.int
-import prevue.infrastructure.controller.http.mapper.toScreenSize
-import prevue.infrastructure.controller.http.mapper.toSystemUi
 import prevue.infrastructure.json.string
 
 @Inject

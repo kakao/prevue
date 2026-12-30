@@ -9,7 +9,6 @@ import prevue.domain.model.ScreenSize
 import prevue.domain.model.Settled
 import prevue.domain.model.ShowResult
 import prevue.domain.model.StaleReason
-import prevue.domain.model.SystemUi
 import prevue.domain.model.EdgeToEdge
 import prevue.domain.model.BarInsets
 import prevue.domain.model.SystemUiState
@@ -53,11 +52,6 @@ internal fun SystemUiState.toJson(): Map<String, Any?> = mapOf(
 
 private fun BarInsets.toJson(): Map<String, Any?> =
     mapOf("statusDp" to statusDp, "navDp" to navDp, "source" to source.site, "kind" to source.kind, "sourceUrl" to url)
-
-internal fun Map<String, Any?>.toSystemUi(): SystemUi? = SystemUi.parse(string("systemUi"))
-
-internal fun Map<String, Any?>.toScreenSize(): ScreenSize? =
-    ScreenSize.parse(string("size"), string("device"), this["folded"] == true, string("orientation"))
 
 internal fun LastResult.toJson(): Map<String, Any?> = when (this) {
     is ShowResult -> toJson()
