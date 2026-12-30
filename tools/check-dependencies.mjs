@@ -42,8 +42,12 @@ export function violations(folder, program) {
   const source = join(root, folder, 'src') + sep;
   const allowed = projects[folder];
   const node = folder === 'src/clients/agent' || folder === 'src/launcher';
+  const agentSdk = join(root, 'src/clients/sdk/src/agent') + sep;
   const errors = [];
   for (const file of program.getSourceFiles()) {
+    if (folder === 'src/clients/viewer' && file.fileName.startsWith(agentSdk)) {
+      errors.push(folder + ': agent SDK in viewer dependency graph: ' + relative(root, file.fileName));
+    }
     if (!node && file.fileName.endsWith('/@types/node/index.d.ts')) {
       errors.push(folder + ': Node.js types in a browser or shared project');
     }
@@ -52,7 +56,10 @@ export function violations(folder, program) {
       const spec = path.text.split(/[?#]/)[0];
       if (spec.startsWith('.') && resolve(dirname(file.fileName), spec).startsWith(source)) continue;
       if (node && isBuiltin(spec)) continue;
-      if (allowed.some(name => spec === name || spec.startsWith(name + '/'))) continue;
+      if (spec === '@prevue/sdk' && allowed.includes(spec)) continue;
+      if (spec === '@prevue/sdk/viewer' && folder === 'src/clients/viewer') continue;
+      if (spec === '@prevue/sdk/agent' && folder === 'src/clients/agent') continue;
+      if (allowed.some(name => name !== '@prevue/sdk' && (spec === name || spec.startsWith(name + '/')))) continue;
       const line = file.getLineAndCharacterOfPosition(path.getStart(file)).line + 1;
       errors.push(`${relative(root, file.fileName)}:${line}: forbidden dependency ${path.text}`);
     }

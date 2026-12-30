@@ -15,15 +15,16 @@ test('all workspace runtime dependencies follow the import rules', () => {
   }
 });
 
-function check(folder, text) {
+function check(folder, text, files = {}) {
   const { options } = configuration(folder);
   const sample = resolve(folder, 'src/sample.ts');
   const host = ts.createCompilerHost(options);
   const read = host.readFile;
-  host.readFile = path => path === sample ? text : read(path);
+  host.readFile = path => path === sample ? text : files[path] ?? read(path);
   const program = ts.createProgram([sample], options, host);
+  const source = program.getSourceFile(sample);
   return {
-    errors: program.getSemanticDiagnostics(program.getSourceFile(sample)).map(error => error.code),
+    errors: program.getSemanticDiagnostics(source).map(error => error.code),
     violations: violations(folder, program),
   };
 }
@@ -99,4 +100,65 @@ test('Vitest files belong to the test type check only', t => {
     assert.ok(!inputs('tsconfig.json').includes(example), folder);
     assert.ok(inputs(tests).includes(example), folder);
   }
+});
+
+for (const client of ['agent', 'viewer']) {
+  test(client + ' checks shared touch input and preserves its own completion type', () => {
+    const agent = client === 'agent';
+    const send = agent ? 'sendAgent' : 'sendViewer';
+    const folder = 'src/clients/' + client;
+    const imports = `
+      import type { TouchInput } from '@prevue/sdk';
+      import { ${send} } from '@prevue/sdk/${client}';
+      declare const transport: Parameters<typeof ${send}>[0];
+    `;
+    const good = check(folder, imports + `
+      ${agent ? `
+        import { validateAgentInput, type AgentInput } from '@prevue/sdk/agent';
+        const stop: AgentInput<'stop'> = { all: false, mine: false };
+        const focus: AgentInput<'focus'> = { index: 1, on: true, off: false };
+        validateAgentInput('stop', stop);
+      ` : ''}
+      const point: TouchInput = { x: 1, y: 2, action: "press" };
+      const reply = await ${send}(transport, "touch", point);
+      if (reply.completion === "${agent ? 'result' : 'accepted'}") {
+        ${agent ? 'const sent: boolean | null | undefined = reply.body.inputSent;' : 'const ok: boolean = reply.body.ok;'}
+      }
+    `);
+    assert.deepEqual(good, { errors: [], violations: [] });
+    const invalid = [
+      `${send}(transport, "touch", { x: "1", y: 2 });`,
+      `${send}(transport, "touch", { x: 1, y: 2, action: "hover" });`,
+      `${send}(transport, "touch", { x: 1 });`,
+      `${send}(transport, "touch", { x: null, y: 2 });`,
+      `${send}(transport, "touch", { x: 1, y: 2, type: "tap" });`,
+      `const completion: "${agent ? 'accepted' : 'result'}" = reply.completion;`,
+      ...agent ? [
+        'sendAgent(transport, "focus", { index: 1, on: false, off: false });',
+        'sendAgent(transport, "start", { classpath: "/app" });',
+        'sendAgent(transport, "touch", { at: "A.kt:1", x: 1, y: 2 });',
+        'sendAgent(transport, "touch", { at: "A.kt:1", thumb: true });',
+      ] : [
+        'sendViewer(transport, "show", { target: "A" });',
+        'sendViewer(transport, "resize", { size: "original", device: "Duo" });',
+        'if (reply.completion === "accepted") reply.body.settled;',
+      ],
+    ];
+    const cases = invalid.map(line => '// @ts-expect-error\n' + line).join('\n');
+    assert.deepEqual(check(folder, imports + `
+      const reply = await ${send}(transport, "touch", { x: 1, y: 2 });
+      ${cases}
+    `), { errors: [], violations: [] });
+  });
+}
+
+test('viewer cannot reference agent capabilities directly or through re-exports', () => {
+  const result = check('src/clients/viewer', "export * as agent from '@prevue/sdk/agent';");
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.violations.some(error => error.endsWith(' @prevue/sdk/agent')));
+  const indirect = check('src/clients/viewer', "import * as sdk from '@prevue/sdk';", {
+    [resolve('src/clients/sdk/src/index.ts')]: "export * from './agent/index.js';",
+  });
+  assert.deepEqual(indirect.errors, []);
+  assert.ok(indirect.violations.some(error => error.endsWith('sdk/src/agent/index.ts')));
 });
