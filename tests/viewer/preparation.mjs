@@ -94,7 +94,7 @@ try {
   await check(narrow, '360px 창에서 그림이 가운데 놓이고 문구와 진행 표시, 워드마크가 잘리거나 겹치지 않음');
   await check(`__handoff.initial !== document.querySelector('#preparation') && !__handoff.initial.isConnected
     && document.querySelector('#viewer > main').inert && getComputedStyle(document.querySelector('#viewer > main')).opacity === '0'`,
-  '초기 장면을 런타임 장면으로 바꾸고 준비 중인 보드의 표시와 입력을 차단');
+    '초기 장면을 런타임 장면으로 바꾸고 준비 중인 보드의 표시와 입력을 차단');
   await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 680, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await until(`document.querySelector('#preparation')?.dataset.theme==='dark'`);
