@@ -18,6 +18,8 @@ AGY_CASES = os.path.join(ROOT, "tests", "evals", "agy-cases")
 CASE_DIRS = (CASES, AGY_CASES)
 OUT = os.path.join(ROOT, "build", "eval-agy")
 PLUGIN = os.path.join(OUT, "plugin")
+GEMINI = os.path.join(OUT, "gemini")
+USER_SETTINGS = os.path.expanduser("~/.gemini/antigravity-cli/settings.json")
 AGY = os.environ.get("PREVUE_EVAL_AGY") or "agy"
 MCP_ALLOW = "mcp(prevue_prevue/*)"
 
@@ -40,6 +42,25 @@ def assemble(src=ROOT, connected=True):
     fixtures(os.path.join(PLUGIN, "fixtures"))
 
 
+def isolate():
+    if os.path.isdir(GEMINI):
+        shutil.rmtree(GEMINI)
+    app = os.path.join(GEMINI, "antigravity-cli")
+    os.makedirs(app)
+    try:
+        with open(USER_SETTINGS, encoding="utf-8") as f:
+            model = json.load(f).get("model")
+    except FileNotFoundError:
+        return
+    if model:
+        with open(os.path.join(app, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"model": model}, f, ensure_ascii=False)
+
+
+def isolated_agy(*args):
+    return [AGY, "--gemini_dir=" + GEMINI, *args]
+
+
 def shadowing_plugin(listing):
     for plugin in listing:
         carries_mcp = any("mcp" in key.lower() and value for key, value in plugin.items())
@@ -49,7 +70,7 @@ def shadowing_plugin(listing):
 
 
 def installed_plugins():
-    p = subprocess.run([AGY, "plugin", "list", "--json"], capture_output=True, text=True, timeout=60)
+    p = subprocess.run(isolated_agy("plugin", "list", "--json"), capture_output=True, text=True, timeout=60)
     try:
         listing = json.loads(p.stdout)
     except ValueError:
@@ -66,7 +87,7 @@ def allowed(case):
 
 
 def agy_cmd(prompt, timeout, args, allow=()):
-    cmd = [AGY, "-p", prompt, "--output-format", "stream-json", "--print-timeout", "%ds" % timeout]
+    cmd = isolated_agy("-p", prompt, "--output-format", "stream-json", "--print-timeout", "%ds" % timeout)
     if allow:
         cmd += ["--settings", json.dumps({"permissions": {"allow": list(allow)}})]
     if args.model:
@@ -173,11 +194,9 @@ def _proto_strings(b, out):
     return True
 
 
-# stream-json 은 질문 도구(ask_question) 단계를 내용 없는 unknown 으로 내서, agy 가 대화를 남기는 DB 에서 질문 · 선택지를 읽는다.
 def asked(conversation, step):
-    home = os.environ.get("ANTIGRAVITY_APP_DATA_DIR") or os.path.expanduser("~/.gemini/antigravity-cli")
     try:
-        db = sqlite3.connect("file:%s?mode=ro" % os.path.join(home, "conversations", conversation + ".db"), uri=True)
+        db = sqlite3.connect("file:%s?mode=ro" % os.path.join(GEMINI, "antigravity-cli", "conversations", conversation + ".db"), uri=True)
         row = db.execute("select step_payload from steps where idx = ?", (step,)).fetchone()
         db.close()
     except sqlite3.Error:
@@ -278,8 +297,8 @@ def require_finished(trace, rc, stderr, expired_after):
 
 def judge(g, trace, args):
     """llm 채점기. agy 에게 트레이스를 주고 PASS/FAIL 을 받는다 — 빈 디렉터리에서 슬래시 명령 · 스킬 없이 한 번."""
-    cmd = [AGY, "-p", judge_prompt(g, trace), "--output-format", "json", "--json-schema", json.dumps(JUDGE_SCHEMA),
-           "--disable-slash-commands", "--print-timeout", "180s"]
+    cmd = isolated_agy("-p", judge_prompt(g, trace), "--output-format", "json", "--json-schema", json.dumps(JUDGE_SCHEMA),
+                       "--disable-slash-commands", "--print-timeout", "180s")
     if args.model:
         cmd += ["--model", args.model]
 
@@ -303,7 +322,7 @@ def main(argv):
     ap.add_argument("--case", action="append", help="케이스 이름(여러 번). 없으면 전부")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=3)
-    ap.add_argument("--model", default=os.environ.get("PREVUE_EVAL_AGY_MODEL"), help="없으면 agy 기본 모델")
+    ap.add_argument("--model", default=os.environ.get("PREVUE_EVAL_AGY_MODEL"), help="없으면 사용자 agy 설정의 모델")
     ap.add_argument("--effort", default=os.environ.get("PREVUE_EVAL_AGY_EFFORT"))
     ap.add_argument("--keep", action="store_true", help="작업 디렉터리를 지우지 않는다(디버깅)")
     ap.add_argument("--regrade", metavar="REPORT", help="모델을 다시 부르지 않고 저장된 report.json 의 트레이스를 지금 채점기로 다시 채점한다(llm 채점은 그대로 둔다)")
@@ -315,10 +334,11 @@ def main(argv):
             results = regrade(json.load(f), CASE_DIRS, lambda g: g.get("type") == "llm")
         summary(results)
         return exit_code(results)
+    isolate()
     shadow = shadowing_plugin(installed_plugins())
     if shadow:
-        raise SystemExit("전역 prevue 플러그인(%s)이 평가를 가린다 — MCP 서버를 실었으면 평가용 서버 대신 설치한 서버 를 부르고, 꺼져 있으면 같은 이름의 평가 플러그인까지 꺼진다. "
-                         "전역 Prevue 플러그인이 없는 평가 환경에서 다시 실행하세요" % shadow)
+        raise SystemExit("격리한 agy 설정 폴더(%s)에서도 전역 prevue 플러그인(%s)이 보인다 — 평가용 서버 대신 설치한 서버를 부를 수 있어 멈춘다. "
+                         "agy 가 --gemini_dir 를 따르는지 확인하세요" % (GEMINI, shadow))
     names = args.case or case_names(CASE_DIRS)
     cases = [load_case(n, CASE_DIRS) for n in names]
     os.makedirs(OUT, exist_ok=True)
