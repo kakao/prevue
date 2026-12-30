@@ -1,6 +1,8 @@
 package prevue.watcher
 
 import java.io.File
+import kotlin.coroutines.ContinuationInterceptor
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -23,6 +25,7 @@ class FileWatcherTest {
         val values = File(root, "values.xml").apply { writeText("<resources/>") }
         val output = File(root, "classes.jar").apply { writeText("old") }
         val dispatcher = StandardTestDispatcher(testScheduler)
+        val delivery = StandardTestDispatcher(testScheduler)
         val watcher = FileWatcher(listOf(root), listOf(root), BuildTargets(own = listOf(output)), dispatcher,
             { testScheduler.currentTime * 1_000_000 }, { testScheduler.currentTime }, { java.time.Instant.ofEpochMilli(testScheduler.currentTime) })
         val relay = Job()
@@ -32,13 +35,17 @@ class FileWatcherTest {
             override fun priorityFiles() = listOf(source.path)
             override fun alreadyShown(path: String, mtime: Long) = false
         }
+        suspend fun receive(event: String) {
+            assertEquals(delivery, currentCoroutineContext()[ContinuationInterceptor])
+            events += event
+        }
         val receiver = object : WatchReceiver {
-            override suspend fun sources(batch: FileBatch) { events += batch.files.single().path }
-            override suspend fun resources(batch: FileBatch) { events += batch.files.single().path }
-            override suspend fun build(batch: BuildBatch) { events += "build ${batch.done}" }
+            override suspend fun sources(batch: FileBatch) = receive(batch.files.single().path)
+            override suspend fun resources(batch: FileBatch) = receive(batch.files.single().path)
+            override suspend fun build(batch: BuildBatch) = receive("build ${batch.done}")
         }
         try {
-            watcher.start(CoroutineScope(relay + dispatcher), seed, queries, receiver)
+            watcher.start(CoroutineScope(relay + delivery), seed, queries, receiver)
             runCurrent()
             assertTrue(values.setLastModified(values.lastModified() + 2_000))
             assertTrue(output.setLastModified(output.lastModified() + 2_000))

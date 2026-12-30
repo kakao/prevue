@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 internal class PollingBuildWatcher(
     private val nowInstant: () -> java.time.Instant,
     groups: List<Pair<String, List<File>>>,
-    private val io: kotlinx.coroutines.CoroutineDispatcher,
+    private val dispatcher: kotlinx.coroutines.CoroutineDispatcher,
 ) {
     var periodMs = 2_000L
     var quietMs = 1_500L
@@ -53,7 +53,7 @@ internal class PollingBuildWatcher(
             awaitQuiet(seen, all)
             emit(notice(all, done = true))
         }
-    }.buffer(Channel.RENDEZVOUS).flowOn(io)
+    }.buffer(Channel.RENDEZVOUS).flowOn(dispatcher)
 
     private suspend fun FlowCollector<BuildBatch>.awaitQuiet(seen: Seen, all: MutableSet<File>) {
         var quiet = 0L
