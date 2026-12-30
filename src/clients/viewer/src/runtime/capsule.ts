@@ -1,12 +1,5 @@
 import type { ToastItem } from '../widgets/notification-capsule';
 
-export type CapsuleContent = {
-  error: string;
-  log: string;
-  once: { key: string; text: string } | null;
-  toasts: ToastItem[];
-};
-
 let errorText = '';
 let dismissedError = '';
 let summary = '';
@@ -17,7 +10,7 @@ let flashSeq = 0;
 const MAX_FLASHES = 5;
 const FLASH_MS = 2500;
 
-let content: CapsuleContent = { error: '', log: '', once: null, toasts: [] };
+let content: { toasts: ToastItem[] } = { toasts: [] };
 const listeners = new Set<() => void>();
 
 function buildToasts(): ToastItem[] {
@@ -30,13 +23,7 @@ function buildToasts(): ToastItem[] {
 }
 
 function emit() {
-  const latestFlash = flashes.length ? flashes[flashes.length - 1].text : summary;
-  content = {
-    error: errorText !== dismissedError ? errorText : '',
-    log: latestFlash,
-    once: onceItem,
-    toasts: buildToasts(),
-  };
+  content = { toasts: buildToasts() };
   for (const listener of listeners) listener();
 }
 

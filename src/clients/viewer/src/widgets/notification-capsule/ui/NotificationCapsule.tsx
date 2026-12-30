@@ -1,8 +1,7 @@
 import { memo, useRef, useState, type PointerEvent } from 'react';
 import styles from './NotificationCapsule.module.css';
 
-export type ToastKind = 'once' | 'error' | 'flash' | 'summary';
-export type ToastItem = { id: string; kind: ToastKind; text: string };
+export type ToastItem = { id: string; kind: 'once' | 'error' | 'flash' | 'summary'; text: string };
 
 const SWIPE_START = 6;
 const SWIPE_DISMISS = 80;

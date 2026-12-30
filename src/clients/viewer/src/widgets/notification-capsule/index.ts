@@ -1,1 +1,1 @@
-export { NotificationCapsule, type ToastItem, type ToastKind } from './ui/NotificationCapsule';
+export { NotificationCapsule, type ToastItem } from './ui/NotificationCapsule';
