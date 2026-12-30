@@ -1,0 +1,26 @@
+.zoom { position: fixed; right: var(--space-12); bottom: var(--space-12); z-index: var(--layer-dock); display: flex; align-items: center; padding: var(--space-4);
+        border: 1px solid var(--material-edge); border-radius: var(--corner-medium); background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); box-shadow: var(--elevation-2);
+        transition: bottom var(--duration-medium1) var(--easing-standard), opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
+:global(body:has(#strip[data-open])) .zoom { bottom: calc(var(--cap-room) + var(--space-4)); }
+.zoom:global(.deco-off) { opacity: 0; pointer-events: none; }
+.zoom button:disabled { opacity: .5; cursor: default; pointer-events: none; }
+.zoom > button { display: inline-grid; place-items: center; height: var(--control-medium); min-width: var(--control-medium); padding: 0 var(--space-12); border: 0; border-radius: 0;
+                 background: transparent; color: var(--on-surface); font: var(--type-label-large); font-variant-numeric: tabular-nums; white-space: nowrap;
+                 cursor: pointer; transition: color var(--duration-short4) var(--easing-standard), background var(--duration-short4) var(--easing-standard), opacity var(--duration-short4) var(--easing-standard),
+                 max-width var(--duration-short4) var(--easing-standard), padding var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+.zoom > button:hover { background: var(--state-hover); }
+.zoom > button svg { width: var(--icon-medium); height: var(--icon-medium); }
+.zoom > button:not(:first-child) { border-left: 1px solid var(--outline-variant); }
+.zoom .out, .zoom .in { padding: 0; }
+.zoom .out { border-start-start-radius: var(--corner-small); border-end-start-radius: var(--corner-small); }
+.zoom .fit, .zoom[data-at-fit] .in { border-start-end-radius: var(--corner-small); border-end-end-radius: var(--corner-small); }
+.zoom .percent { min-width: calc(var(--control-medium) + var(--space-16)); }
+.zoom .fit { max-width: 96px; overflow: hidden; }
+.zoom[data-at-fit] .fit { max-width: 0; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .zoom { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .zoom { border-color: var(--outline); }
+}
+.zoom > button:active:not(:disabled) { background: var(--state-pressed); scale: var(--motion-press-scale); }

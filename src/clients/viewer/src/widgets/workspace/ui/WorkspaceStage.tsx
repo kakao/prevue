@@ -1,10 +1,14 @@
-import { type ComponentProps, type ReactNode, type Ref } from 'react';
-import { useMessages } from '../messages';
+import { memo } from 'react';
+import type { DeviceInsets, Size } from '../../../entities/session';
+import { useMessages } from '../../../shared/i18n/context';
+import { InsetMarks, InsetOverlay } from './InsetOverlay';
+import { WorkspaceLoading } from './WorkspaceLoading';
+
+type StageProps = { deviceInsets?: DeviceInsets | null; size?: Size | null };
 
 function useT() {
   const { phrase } = useMessages();
   return {
-    text: (key: string) => ({ 'data-t': key, children: phrase(key) }),
     tip: (key: string) => ({ 'data-t-data-tip': key, 'data-tip': phrase(key) }),
     label: (key: string) => ({ 'data-t-aria-label': key, 'aria-label': phrase(key) }),
   };
@@ -27,11 +31,11 @@ export function Ruler() {
   </div>;
 }
 
-export function ResizeScene({ marks = insetMarksHost() }: { marks?: ReactNode }) {
+export function ResizeScene(insets: StageProps) {
   return <div className="resize-scene" id="resizeScene" hidden><div className="resize-geometry" id="resizeGeometry">
     <Unit id="ua" /><Unit id="ub" hidden />
     <Ruler />
-    {marks}
+    <InsetMarks {...insets} />
     <div className="rig" id="rig" hidden>
       <div className="lift"><div className="space">
         <div className="plate" />
@@ -51,45 +55,16 @@ export function ResizeScene({ marks = insetMarksHost() }: { marks?: ReactNode })
   </div></div>;
 }
 
-export const loadingHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="workspace-loading" id="workspaceLoading" role="status" hidden ref={ref}>{children}</div>;
-export const insetOverlayHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="inset-overlay" id="insetOverlay" aria-hidden="true" hidden ref={ref}>{children}</div>;
-export const insetMarksHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="inset-marks" id="insetMarks" aria-hidden="true" hidden ref={ref}>{children}</div>;
-
-function ControlGroup({ label, ...props }: ComponentProps<'div'> & { label: string }) {
-  const t = useT();
-  return <div role="group" {...t.label(label)} {...props} />;
-}
-
-export const systemUiHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <ControlGroup className="sys-ui" id="sysUiCtl" label="systemUi.label" hidden ref={ref}>{children}</ControlGroup>;
-export const zoomHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode, hidden?: boolean) =>
-  <ControlGroup className="zoom at-fit" id="zoomCtl" label="zoom.label" hidden={hidden} ref={ref}>{children}</ControlGroup>;
-
 // 외부: WebKit 은 다시 붙인 img 의 옛 MJPEG 연결을 닫지 않는다
-export function PreviewStage({ loading = loadingHost(), inset = insetOverlayHost() }: { loading?: ReactNode; inset?: ReactNode }) {
+export function PreviewStage(insets: StageProps) {
   return <div className="stage" id="stage">
     <img id="shot" alt="preview" />
-    {loading}
-    {inset}
+    <WorkspaceLoading />
+    <InsetOverlay {...insets} />
     <div className="marks" id="marks" aria-hidden="true" /><div className="box" id="box" /><div className="box pick" id="pickBox" hidden />
   </div>;
 }
 
-export function WorkspaceStage({ loading, inset, marks }: { loading?: ReactNode; inset?: ReactNode; marks?: ReactNode }) {
-  return <div className="wrap"><ResizeScene marks={marks} /><PreviewStage loading={loading} inset={inset} /></div>;
-}
-
-export const menuHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <div className="pn-fold" id="pnFold" ref={ref}>{children}</div>;
-export const postureHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <ControlGroup className="dock-seg" id="devCtl" label="posture.label" hidden ref={ref}>{children}</ControlGroup>;
-export const slidersHost = (ref?: Ref<HTMLDivElement>, children?: ReactNode) =>
-  <ControlGroup className="pn-sl" id="pnSl" label="size.label" hidden ref={ref}>{children}</ControlGroup>;
-
-export function WorkspacePanel({ menu = menuHost(), posture = postureHost(), sliders = slidersHost(), systemUi = systemUiHost() }:
-  { menu?: ReactNode; posture?: ReactNode; sliders?: ReactNode; systemUi?: ReactNode }) {
-  return <>{menu}{posture}{sliders}{systemUi}</>;
-}
+export const WorkspaceStage = memo(function WorkspaceStage(insets: StageProps) {
+  return <div className="wrap"><ResizeScene {...insets} /><PreviewStage {...insets} /></div>;
+});

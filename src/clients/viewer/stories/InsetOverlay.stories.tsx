@@ -2,9 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import '../static/resize.css';
 import device from '../../../server/app/src/test/contract/viewer.state.device-android.json';
-import { InsetMarks, InsetOverlay } from '../src/components/InsetOverlay';
 import type { DeviceInsets, Size } from '../src/state';
-import { insetOverlayView } from '../src/workspace/view';
+import { InsetMarks, InsetOverlay, insetOverlayView } from '../src/widgets/workspace';
 import { pearlCard, WithView } from './workspace';
 
 const meta = { title: '작업공간/InsetOverlay' } satisfies Meta;

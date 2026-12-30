@@ -53,7 +53,7 @@ export function createBoardLayout() {
         const width = widthOf(node);
         if (width && width !== laid) lay();
       });
-      observer.observe(node);
+      observer.observe(node.previousElementSibling ?? node);
       onRelayout(lay);
       return () => {
         observer.disconnect();

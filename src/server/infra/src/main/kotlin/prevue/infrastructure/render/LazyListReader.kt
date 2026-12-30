@@ -8,7 +8,7 @@ internal class LazyListReader {
 
     fun readIn(session: LayoutlibSession, adapter: Any?): List<Raw> = guarded {
         val root = session.viewRoot()
-        session.read { LazyListReflection.read(adapter, ComposeWindows.windowOf(root?.let(ComposeWindows::floating).orEmpty())) }
+        session.read { LazyListReflection.read(adapter, root?.let(ComposeWindows::floating).orEmpty()) }
     }
 
     fun rereadIn(session: LayoutlibSession, handles: List<Handle>): List<Raw> =

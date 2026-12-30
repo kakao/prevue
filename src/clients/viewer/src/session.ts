@@ -11,7 +11,7 @@ import type { ViewerState } from './state';
 import { applyReveal, cardAt, cardStage, clearTrees, returnCard, ringCard } from './widgets/preview-board';
 import { frameOf, type Workspace } from './workspace/focus';
 import { noteShown } from './workspace/point';
-import { insetOverlayView } from './workspace/view';
+import { insetOverlayView } from './widgets/workspace';
 
 export type { Connection } from './entities/session';
 

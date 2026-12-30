@@ -111,7 +111,6 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/render/SessionDisposal.kt
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/SharedLoaders.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TextInput.kt  name/meaningless  6
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TimeGlyphs.kt  name/meaningless  2
-src/server/infra/src/main/kotlin/prevue/infrastructure/render/ToolingTree.kt  name/meaningless  9
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/TouchModeWindow.kt  name/meaningless  2
 src/server/infra/src/main/kotlin/prevue/infrastructure/render/WarnOnce.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/source/ComposableCalls.kt  name/meaningless  13
@@ -135,7 +134,6 @@ src/server/infra/src/test/kotlin/prevue/infrastructure/render/PackageOriginsTest
 src/server/infra/src/test/kotlin/prevue/infrastructure/render/PreviewShapesTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/render/RenderArtifactStoreTest.kt  name/meaningless  1
 src/server/infra/src/test/kotlin/prevue/infrastructure/render/ResourceOverlayTest.kt  name/meaningless  4
-src/server/infra/src/test/kotlin/prevue/infrastructure/render/ViewInfoJsonTest.kt  name/meaningless  4
 src/server/infra/src/test/kotlin/prevue/infrastructure/source/PreviewLocatorTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/source/ProjectFilesTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/store/FileGalleryShotsTest.kt  name/meaningless  12
