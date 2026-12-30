@@ -25,6 +25,7 @@ const touches = [];
 const wheels = [];
 let wheelHold = null;
 let online = true;
+let exits = 0;
 
 const push = (screen, focus) => {
   state = { ...state, screen, focus, version: state.version + 1 };
@@ -65,6 +66,7 @@ const server = await serveViewer(process.env.PREVUE_INPUT_VIEWER_DIR || join(roo
       break;
     }
     case '/viewer/exit':
+      exits++;
       push('board', null);
       json(response, { ok: true });
       break;
@@ -91,7 +93,11 @@ try {
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await inject(recordPageErrors + recordTouchPosts);
+  await inject(recordPageErrors + recordTouchPosts + `
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'interactive') window.initialShot = document.querySelector('#shot');
+    });
+  `);
   await send('Page.navigate', { url: server.url });
   await until("!!document.querySelector('#shot')");
   await attachStore(evaluate);
@@ -106,6 +112,39 @@ try {
       document.querySelector('#shot').naturalWidth > 0 && stage.contains(document.elementFromPoint(x, y));
   })()`);
   await ready();
+  assert.ok(await evaluate("!!initialShot && initialShot === document.querySelector('#shot')"), '첫 상태를 받은 뒤에도 미리 그린 기기 이미지 노드 유지');
+  const groupLabels = "['devCtl', 'pnSl', 'zoomCtl'].map(id => document.getElementById(id).getAttribute('aria-label'))";
+  const initialLabels = await evaluate(groupLabels);
+  assert.ok(initialLabels.every(Boolean), '기기 조작부의 접근성 이름');
+  await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
+  assert.ok(await evaluate('initialShot.isConnected'), '뒤로 가기 캐시에 들어간 화면은 유지');
+  await evaluate("document.querySelector('#helpBtn').click()");
+  await until("document.querySelector('#help').open");
+  await evaluate(`(async () => {
+    const { session } = await import('/js/store.js');
+    const first = __store.st;
+    dispatchEvent(new PageTransitionEvent('pagehide'));
+    if (document.querySelector('#help[open], #help.on')) throw Error('해제한 뷰어의 도움말이 남음');
+    if (initialShot.isConnected || __store.st) throw Error('이전 화면이 남음');
+    window.oldWrites = [];
+    new MutationObserver(records => oldWrites.push(...records)).observe(initialShot, { attributes: true });
+    session.receive({ ...first, version: first.version - 1, screen: 'board', focus: null }, false);
+    session.show();
+    session.receive(first, false);
+    session.show();
+    await import('/js/viewer.js?remount');
+  })()`);
+  await ready();
+  assert.deepEqual(await evaluate(groupLabels), initialLabels, '재마운트 뒤에도 기기 조작부의 접근성 이름 유지');
+  assert.ok(await evaluate(`['#viewer', '#viewer > main', '#shot', '#rail', '#help .sheet'].every(s => document.querySelectorAll(s).length === 1)
+    && !document.querySelector('#panel').hidden && document.querySelector('#boardView').hidden`), '노드 연결 전 도착한 두 회차 중 최신 집중 화면 하나만 표시');
+  await evaluate("document.querySelector('#railOpen').click()");
+  await until("!document.querySelector('#qoSheet').hidden && document.activeElement.id === 'q'");
+  await evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))");
+  assert.ok(await evaluate("document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden"), '해제와 함께 빠른 열기와 가림막 닫기');
+  await evaluate("import('/js/viewer.js?again').then(() => true)");
+  await ready();
+  assert.ok(await evaluate(`['helpBtn', 'railOpen'].every(id => document.getElementById(id).getAttribute('aria-expanded') === 'false')`), '다시 연결한 두 버튼의 닫힘 상태');
   const at = await evaluate(center);
   const moved = { ...at, y: at.y + 30 };
   const observed = async () => (await evaluate('window.__touches')).map(touch => touch.type);
@@ -144,6 +183,8 @@ try {
   push('focus', focus);
   await ready();
   const reopened = await evaluate(center);
+  assert.equal(exits, 1, '재마운트 뒤 Esc 한 번에 나가기 한 번');
+  assert.equal(await evaluate('oldWrites.length'), 0, '해제한 기기 이미지에 다시 쓰지 않음');
   await mouse.click(reopened);
   await expect(esc, ['press', 'press', 'release'], 'Esc 뒤 mouseup은 추가 터치를 보내지 않는다');
 

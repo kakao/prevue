@@ -140,7 +140,7 @@ try {
   await check(`document.querySelector('.pc-float').dataset.side==='right' && getComputedStyle(document.querySelector('.pc-float')).transformOrigin.startsWith('0px 0px')`, '그림 오른쪽에 선 카드는 그림 쪽 위 모서리(왼쪽 위)에서 커진다');
   await check(`!document.querySelector('.tag') && ${ref}==='Cards.kt:12' && __copied.at(-1)==='@${FILE}#L12'`, '카드가 파일:라인을 말하고 멘션이 클립보드에 간다 — 꼬리표는 없다');
   await check(capsuleQuiet, '가리킨 결과는 캡슐에 뜨지 않는다');
-  await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && ${card}.closest('#boardView')})()`,
+  await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && !!${card}.closest('#boardView')})()`,
     '카드는 가리킨 그림 밖 오른쪽에, 위쪽을 그림 위쪽에 맞춰 선다');
   await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(서버가 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
   await check(`[...${card}.querySelectorAll('.pc-mods li')].map(l=>l.querySelector('.pc-mod-name').textContent).join()==='padding,background' && !!${card}.querySelector('.pc-shape.padded') && !!${card}.querySelector('.pc-swatch')`,
@@ -348,6 +348,13 @@ try {
   console.log(`통과 ${++checked}: 걷을 것이 없으면 보드의 Esc 가 갤러리로`);
   const capRoom = ['--space-20', '--control-xlarge', '--space-16'].map(token => `parseFloat(${tokenValue('width', token)})`).join('+');
   await check(`getComputedStyle(document.documentElement).getPropertyValue('--cap-room')===(${capRoom})+'px'`, '캡슐 자리(토큰의 합)가 px 로 풀려 읽힌다');
+  await evaluate(`document.querySelector('#rail [role=tab][aria-selected=true]').click()`);
+  await until(`!document.querySelector('#boardView').hidden`);
+  await pointAt(0, 31);
+  await until(`!!${card} && document.querySelector('#chooser').classList.contains('on')`);
+  await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide'))`);
+  await check(`${gone} && !document.querySelector('#chooser.on') && document.querySelector('#chooser').getAttribute('aria-hidden')==='true'`, '해제할 때 가리킨 카드와 파일 선택 창을 함께 걷는다');
+  await evaluate(`new Promise(ok => requestAnimationFrame(() => ok(true)))`);
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {

@@ -1,6 +1,6 @@
 import { useMessages } from '../messages';
 
-function Glyph({ className }: { className?: string }) {
+export function Glyph({ className }: { className?: string }) {
   return <svg className={className} viewBox="0 0 240 240" aria-hidden="true">
     <polygon points="120,40 189.3,80 120,120 50.7,80" fill="currentColor" />
     <polygon points="189.3,80 189.3,160 120,200 120,120" fill="currentColor" opacity=".62" />

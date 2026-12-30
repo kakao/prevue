@@ -18,8 +18,8 @@ export type WorkspaceParts = {
   scene: HTMLElement; insetMarks: HTMLElement; geometry: HTMLElement; panel: HTMLElement; zoomCtl: HTMLElement; header: HTMLElement[];
 };
 
-export function findWorkspaceParts(): WorkspaceParts {
-  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+export function findWorkspaceParts(viewer: HTMLElement): WorkspaceParts {
+  const $ = <T extends HTMLElement>(id: string) => viewer.querySelector<T>('#' + id)!;
   const stage = $('stage');
   return {
     focusView: $('focusView'), wrap: stage.parentElement!, stage, shot: $<HTMLImageElement>('shot'), box: $('box'), pickBox: $('pickBox'), marks: $('marks'),

@@ -1,3 +1,8 @@
+import { useSyncExternalStore, type ComponentProps } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { MessagesContext } from './messages';
+import { loadApp } from './app/loadApp';
 import { boardMarks, moveCursor } from './runtime/board';
 import { serverText, phrase } from './runtime/strings';
 import { closeRailDrawer, jumpTab, stepTab, tabCount } from './components/FileRail';
@@ -6,65 +11,103 @@ import { closeDirPop } from './components/ProjectHeader';
 import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
 import { openQuickOpen, previewFilesChanged } from './components/QuickOpen';
-import { closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
+import { closeGallery, closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
 import { helpOpen, toggleHelp } from './components/ShortcutHelp';
 import { drawScreens, startViewer } from './session';
 import { installShortcuts, shortcutTable, type ShortcutActions } from './shortcuts';
 import { watchInput } from './runtime/input';
-import { store } from './runtime/store';
+import { session, store } from './runtime/store';
 import type { ViewerState } from './state';
-import { createViewerRoot, findHosts } from './ViewerRoot';
+import { ViewerRoot } from './ViewerRoot';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
 import { cancelChoice, choose, clearPick, closeCard, followChooser, forgetPreviewIndex, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
 
-const lifetime = new AbortController();
-const { signal } = lifetime;
-watchInput(signal);
-watchGallery(signal);
-const preparation = prepareViewer(signal);
-const workspace = createWorkspace(findWorkspaceParts(), signal);
-const renderScreens = (state: ViewerState) => { drawScreens(workspace, state); preparation?.update(state); };
-const openCursor = () => { const { cursor } = boardMarks(); if (cursor != null) enterFocus(cursor); };
-const workspaceActions: WorkspaceActions = {
-  exit: exitFocus,
-  zoomIn: workspace.zoomIn, zoomOut: workspace.zoomOut, zoomFit: workspace.zoomFit,
-  zoomMenuPick: workspace.zoomMenuPick, toggleZoomMenu: workspace.toggleZoomMenu,
-  pickSystemUi,
-};
-const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump, close: clearPick };
-watchBlankClicks(signal);
-const actions: ShortcutActions = {
-  screen: () => !store.st ? 'offline' : galleryShown() ? 'gallery' : store.st.screen,
-  tabCount, moveCursor, openCursor, exitFocus, openGallery, stepTab, jumpTab, openQuickOpen, helpOpen, toggleHelp,
-  zoomIn: workspaceActions.zoomIn, zoomOut: workspaceActions.zoomOut, zoomFit: workspaceActions.zoomFit,
-};
-const shortcuts = shortcutTable(phrase, actions);
-const removeShortcuts = installShortcuts(shortcuts, actions, {
-  chooserOpen: () => !!document.getElementById('chooser')?.classList.contains('on'),
-  cancelChoice,
-  closeZoomMenu: workspace.closeZoomMenu,
-  closeDeviceMenu: workspace.closeDeviceMenu,
-  closeDirPop,
-  closeRailDrawer,
-  closeCard,
-  closeSheet,
-  sheetOpen,
-  openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
-});
-const viewer = createViewerRoot({ afterCommit: renderScreens, messages: { phrase, serverText }, hosts: findHosts(), shortcuts,
-  board: { open: enterFocus, point: pointCard }, workspace: workspaceActions, dock: workspace.dock, point: pointActions });
-const stopViewer = startViewer({ workspace, onPreviewFiles: () => { previewFilesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
+type Bindings = Pick<ComponentProps<typeof ViewerRoot>, 'app' | 'onReady' | 'onDraw' | 'shortcuts' | 'board' | 'workspace' | 'dock' | 'point'>;
 
-for (const id of ['bar', 'rail', 'panel', 'zoomCtl', 'strip', 'chooser']) {
-  document.getElementById(id)?.addEventListener('mousedown', e => { if (e.button === 0 && (e.target as Element).closest('button, [role=button]')) e.preventDefault(); }, { signal });
+function ConnectedViewer(bindings: Bindings) {
+  const { display, server, connection } = session;
+  const screen = useSyncExternalStore(display.subscribe, display.getState, display.getState);
+  const status = useSyncExternalStore(server.subscribe, connection, connection);
+  return <ViewerRoot {...screen} {...bindings} connection={status} />;
 }
 
-try { for (const k of Object.keys(localStorage)) if (k.startsWith('prevue.search:')) localStorage.removeItem(k); } catch { }
+function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindings: Bindings) => void) {
+  watchInput(signal);
+  watchGallery(signal);
+  const preparation = prepareViewer(container, signal);
+  const workspace = createWorkspace(findWorkspaceParts(container), signal);
+  const renderScreens = (state: ViewerState) => { drawScreens(workspace, state); preparation?.update(state); };
+  const openCursor = () => { const { cursor } = boardMarks(); if (cursor != null) enterFocus(cursor); };
+  const workspaceActions: WorkspaceActions = {
+    exit: exitFocus,
+    zoomIn: workspace.zoomIn, zoomOut: workspace.zoomOut, zoomFit: workspace.zoomFit,
+    zoomMenuPick: workspace.zoomMenuPick, toggleZoomMenu: workspace.toggleZoomMenu,
+    pickSystemUi,
+  };
+  const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump, close: clearPick };
+  watchBlankClicks(signal);
+  const actions: ShortcutActions = {
+    screen: () => !store.st ? 'offline' : galleryShown() ? 'gallery' : store.st.screen,
+    tabCount, moveCursor, openCursor, exitFocus, openGallery, stepTab, jumpTab, openQuickOpen, helpOpen, toggleHelp,
+    zoomIn: workspaceActions.zoomIn, zoomOut: workspaceActions.zoomOut, zoomFit: workspaceActions.zoomFit,
+  };
+  const shortcuts = shortcutTable(phrase, actions);
+  const removeShortcuts = installShortcuts(shortcuts, actions, {
+    chooserOpen: () => !!document.getElementById('chooser')?.classList.contains('on'),
+    cancelChoice,
+    closeZoomMenu: workspace.closeZoomMenu,
+    closeDeviceMenu: workspace.closeDeviceMenu,
+    closeDirPop,
+    closeRailDrawer,
+    closeCard,
+    closeSheet,
+    sheetOpen,
+    openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
+  });
+  const bindings = { onDraw: renderScreens, shortcuts, board: { open: enterFocus, point: pointCard },
+    workspace: workspaceActions, dock: workspace.dock, point: pointActions };
+  flushSync(() => render(bindings));
+  loadApp().then(app => { if (!signal.aborted) render({ ...bindings, app }); });
+  const stopViewer = startViewer({ workspace, onPreviewFiles: () => { previewFilesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
 
-addEventListener('pagehide', event => {
-  if (event.persisted) return;
-  stopViewer();
-  lifetime.abort();
-  removeShortcuts();
-  viewer.dispose();
-}, { signal });
+  for (const id of ['bar', 'rail', 'panel', 'zoomCtl', 'strip', 'chooser']) {
+    document.getElementById(id)?.addEventListener('mousedown', e => { if (e.button === 0 && (e.target as Element).closest('button, [role=button]')) e.preventDefault(); }, { signal });
+  }
+
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('prevue.search:')) localStorage.removeItem(k); } catch { }
+
+  return () => {
+    removeShortcuts();
+    clearPick();
+    closeGallery();
+    closeRailDrawer();
+    stopViewer();
+  };
+}
+
+const messages = { phrase, serverText };
+
+function mountViewer(container: HTMLElement) {
+  const onReady = () => {
+    const lifetime = new AbortController();
+    let stop: (() => void) | undefined;
+    queueMicrotask(() => {
+      if (!lifetime.signal.aborted) stop = bindViewer(container, lifetime.signal, bindings => root.render(tree(bindings)));
+    });
+    return () => { stop?.(); lifetime.abort(); };
+  };
+  const tree = (bindings: Bindings = {}) => <MessagesContext.Provider value={messages}>
+    <ConnectedViewer {...bindings} onReady={onReady} />
+  </MessagesContext.Provider>;
+  const prerendered = container.hasChildNodes();
+  const root = prerendered ? hydrateRoot(container, tree()) : createRoot(container);
+  if (!prerendered) root.render(tree());
+  function hide(event: PageTransitionEvent) {
+    if (event.persisted) return;
+    removeEventListener('pagehide', hide);
+    root.unmount();
+  }
+  addEventListener('pagehide', hide);
+}
+
+mountViewer(document.getElementById('viewer')!);

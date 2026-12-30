@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
@@ -9,7 +9,7 @@ import { pointView, type CardBox, type CardModifier, type CardOrigin, type CardP
 export type PointActions = {
   choose(path: string): void;
   cancel(): void;
-  follow(chooser: HTMLElement): void;
+  follow(chooser: HTMLElement): void | (() => void);
   pick(row: CardRow): void;
   peek(row: CardRow | null): void;
   jump(preview: CardPreview): void;
@@ -260,19 +260,25 @@ export function PointOverlay({ actions }: { actions?: PointActions }) {
 
 export function ChoicePopover({ choice, repo, host, actions = NO_ACTIONS }: { choice: ViewerState['choice'] | null; repo?: string | null; host?: HTMLElement; actions?: PointActions }) {
   const { phrase } = useMessages();
-  const { element, place } = useHost(host);
+  const { place } = useHost(host);
   const last = useRef(choice);
   if (choice) last.current = choice;
   const shown = last.current;
-  useLayoutEffect(() => {
-    if (!element) return;
-    element.classList.toggle('on', !!choice);
-    element.setAttribute('aria-hidden', String(!choice));
-    if (choice) { actions.follow(element); return; }
-    if (element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  }, [choice, element]);
+  const attach = useCallback((title: HTMLHeadingElement | null) => {
+    if (!title) return;
+    const element = title.parentElement!;
+    element.classList.add('on');
+    element.setAttribute('aria-hidden', 'false');
+    const stop = actions.follow(element);
+    return () => {
+      stop?.();
+      element.classList.remove('on');
+      element.setAttribute('aria-hidden', 'true');
+      if (element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    };
+  }, [actions]);
   const body = shown && <>
-    <h2>{phrase('choose.title', { file: shown.fileName, n: shown.candidates.length })}</h2>
+    <h2 ref={choice ? attach : null}>{phrase('choose.title', { file: shown.fileName, n: shown.candidates.length })}</h2>
     <p>{phrase('choose.sub')}</p>
     {shown.candidates.map(p => <button type="button" className="opt" data-tip={p} key={p} onClick={() => actions.choose(p)}>
       {shortPath(p.startsWith(shown.repoRoot + '/') ? p.slice(shown.repoRoot.length + 1) : p, repo)}
