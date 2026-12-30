@@ -9,6 +9,11 @@ import prevue.infrastructure.controller.browser.FrameStreamer
 import prevue.infrastructure.controller.browser.ViewerFeed
 import prevue.infrastructure.controller.browser.ViewerTarget
 import prevue.infrastructure.controller.http.EntryLog
+import prevue.infrastructure.controller.InteractionController
+import prevue.infrastructure.controller.PreviewController
+import prevue.infrastructure.controller.Routes
+import prevue.infrastructure.controller.StreamController
+import prevue.infrastructure.controller.WorkspaceController
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.HttpSeat
 import prevue.infrastructure.controller.http.HttpShutdown
@@ -53,7 +58,20 @@ public object EntryBindings {
     }
 
     @Provides @SingleIn(AppScope::class)
+    internal fun router(
+        preview: PreviewController, workspace: WorkspaceController, interaction: InteractionController,
+        stream: StreamController, feed: ViewerFeed, target: ViewerTarget,
+    ): HttpEndpoint {
+        val routes = Routes()
+        preview.register(routes)
+        workspace.register(routes, feed, target)
+        interaction.register(routes)
+        stream.register(routes)
+        return routes.build()
+    }
+
+    @Provides @SingleIn(AppScope::class)
     internal fun gateway(
-        endpoints: Set<HttpEndpoint>, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
-    ): HttpGateway = HttpGateway(monotonic, seat, endpoints.toList(), relay.scope.coroutineContext, dispatchers, shutdown)
+        router: HttpEndpoint, seat: HttpSeat, relay: Relay, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, shutdown: HttpShutdown,
+    ): HttpGateway = HttpGateway(monotonic, seat, router, relay.scope.coroutineContext, dispatchers, shutdown)
 }

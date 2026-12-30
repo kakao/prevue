@@ -14,7 +14,6 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import prevue.application.service.Workspace
-import prevue.infrastructure.controller.browser.BrowserEndpoint
 import prevue.infrastructure.controller.browser.BrowserGallery
 import prevue.infrastructure.controller.browser.BrowserInput
 import prevue.infrastructure.controller.browser.BrowserPointing
@@ -101,9 +100,8 @@ internal interface TestGraph {
     val browserGallery: BrowserGallery
     val galleryShots: GalleryShots
     val browserPointing: BrowserPointing
-    val browserEndpoint: BrowserEndpoint
     val hotSwap: HotSwapRunner
-    val endpoints: Set<HttpEndpoint>
+    val router: HttpEndpoint
 
     @Provides fun moduleGraph(workspace: Workspace): ModuleGraph = workspace.graph
 

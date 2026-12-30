@@ -41,6 +41,8 @@ internal class ViewerFeed(
 
     val viewerCount get() = feed.value.viewers.orEmpty().size
 
+    suspend fun current() = stateJson(presenter.current())
+
     fun announceRestart() {
         val snapshot = feed.updateAndGet { it.copy(restarting = true) }
         for (viewer in snapshot.viewers.orEmpty()) viewer.ui.trySend(restartLine)
@@ -89,7 +91,7 @@ internal class ViewerFeed(
         return viewer
     }
 
-    fun stateJson(state: BrowserState): Map<String, Any?> = state.toJson() + ("boot" to boot)
+    private fun stateJson(state: BrowserState): Map<String, Any?> = state.toJson() + ("boot" to boot)
 
     private fun stateLine(state: BrowserState) = line(mapOf("type" to "state", "state" to stateJson(state)))
 

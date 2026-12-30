@@ -1,0 +1,34 @@
+package prevue.infrastructure.controller
+
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import prevue.infrastructure.controller.agent.command.Status
+
+class RoutesTest {
+    @Test fun `빠진 명령은 서버를 띄우기 전에 드러난다`() {
+        val failure = assertThrows<IllegalStateException> { Routes().build() }
+        assertTrue("status" in failure.message.orEmpty())
+    }
+
+    @Test fun `같은 명령에 처리 코드를 두 번 연결할 수 없다`() {
+        val routes = Routes()
+        routes.command(Status) { error("호출하지 않는다") }
+        assertThrows<IllegalStateException> { routes.command(Status) { error("호출하지 않는다") } }
+    }
+
+    @Test fun `권한이 달라도 같은 요청을 두 곳에서 받을 수 없다`() {
+        val routes = Routes()
+        routes.command(Status) { error("호출하지 않는다") }
+        assertThrows<IllegalStateException> { routes.get("/status") { accepted } }
+        assertThrows<IllegalStateException> { routes.post("/status") { accepted } }
+    }
+
+    @Test fun `뷰어 의도와 그림 경로도 중복 등록할 수 없다`() {
+        val routes = Routes()
+        routes.intent("touch") { accepted }
+        assertThrows<IllegalStateException> { routes.enqueue("touch") {} }
+        routes.get(Routes.SHOT_PATTERN) { accepted }
+        assertThrows<IllegalStateException> { routes.get("/gallery/shot/example.png") { accepted } }
+    }
+}
