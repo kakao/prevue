@@ -15,7 +15,7 @@
     "type": "tap",
     "x": 10,
     "y": 10,
-    "by": "viewer",
+    "by": "agent",
     "settled": false
   }
 }

@@ -37,7 +37,7 @@ class OutcomeTable(unittest.TestCase):
     def test_서버와_실행기의_응답이_선언한_앞머리와_갈래를_지킨다(self):
         declared = json.loads((SRC / "contract/commands.json").read_text(encoding="utf-8"))["answer"]
         seen = {row["side"] for row in rows()}
-        self.assertEqual(seen, {"server", "cli"})
+        self.assertEqual(seen, {"server", "launcher"})
         for row in rows():
             with self.subTest(scenario=row["scenario"]):
                 out = answer(row)

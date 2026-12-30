@@ -212,7 +212,7 @@
       "index": 1,
       "methodParams": []
     },
-    "shownBy": "cli",
+    "shownBy": "agent",
     "shownAt": "<at>",
     "board": {
       "file": "<repo>/app/src/main/kotlin/demo/Other.kt",
@@ -361,7 +361,7 @@
       "phases": {},
       "compile": null,
       "totalMs": 0,
-      "by": "cli",
+      "by": "agent",
       "imageUrl": "/Other0-0.png?t=<t>",
       "treeUrl": "/Other0-0.viewinfo.json?t=<t>",
       "stale": {}

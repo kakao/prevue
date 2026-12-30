@@ -86,7 +86,7 @@ class BoardTest {
         RenderOutput(
             ok = true, preview = specs[index], image = RenderArtifact("/P$index-0.png", "P$index-0.png"), tree = null, width = 1, height = 1, taskMs = 1, renderMs = 1,
             status = "SUCCESS", failure = null, message = null, freshLoader = false, pixels = pixels,
-        ), null, 1, "cli", 0,
+        ), null, 1, "agent", 0,
     ))
 
     @Test fun `조회와 대기는 성공과 두 실패를 같은 순서로 담고 실패도 이번 회차 응답으로 센다`() {

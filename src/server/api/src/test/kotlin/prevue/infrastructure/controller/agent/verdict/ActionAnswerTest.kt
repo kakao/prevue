@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -20,10 +20,10 @@ import prevue.domain.model.TouchResult
 import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.policy.StaleReasons
-import prevue.infrastructure.controller.cli.command.Focus
-import prevue.infrastructure.controller.cli.command.Scroll
-import prevue.infrastructure.controller.cli.command.Touch
-import prevue.infrastructure.controller.cli.command.Type
+import prevue.infrastructure.controller.agent.command.Focus
+import prevue.infrastructure.controller.agent.command.Scroll
+import prevue.infrastructure.controller.agent.command.Touch
+import prevue.infrastructure.controller.agent.command.Type
 import prevue.infrastructure.controller.http.mapper.toJson
 
 class ActionAnswerTest {

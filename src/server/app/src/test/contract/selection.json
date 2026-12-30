@@ -67,7 +67,7 @@
     "image": "<repo>/out/Card0-0.png",
     "tree": "<repo>/out/Card0-0.viewinfo.json",
     "interactive": false,
-    "by": "viewer",
+    "by": "agent",
     "at": "<at>",
     "origin": {
       "kind": "compose"

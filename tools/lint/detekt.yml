@@ -152,12 +152,12 @@ style:
     forbiddenImports:
       - { value: 'prevue.infrastructure.controller.*', reason: &entry '입구끼리는 http 만 함께 쓴다' }
     allowedImports: ['prevue.infrastructure.controller.http.*']
-  ForbiddenImport/cli:
+  ForbiddenImport/agent:
     active: true
-    includes: ['**/prevue/infrastructure/controller/cli/**']
+    includes: ['**/prevue/infrastructure/controller/agent/**']
     forbiddenImports:
       - { value: 'prevue.infrastructure.controller.*', reason: *entry }
-    allowedImports: ['prevue.infrastructure.controller.cli.*', 'prevue.infrastructure.controller.http.*']
+    allowedImports: ['prevue.infrastructure.controller.agent.*', 'prevue.infrastructure.controller.http.*']
   ForbiddenImport/browser:
     active: true
     includes: ['**/prevue/infrastructure/controller/browser/**']

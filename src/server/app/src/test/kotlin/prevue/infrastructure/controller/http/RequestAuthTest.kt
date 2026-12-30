@@ -15,11 +15,11 @@ import prevue.server.fake.realDispatchers
 
 class RequestAuthTest {
     private val directory = Files.createTempDirectory("prevue-auth").toFile()
-    private val cli = "12".repeat(32)
+    private val agent = "12".repeat(32)
     private val viewer = "ab".repeat(32)
     private val stops = AtomicInteger()
     private val clock = SystemClocks.monotonic
-    private val seat = HttpSeat(0, null, directory, directory, RequestAuth(cli, viewer, clock))
+    private val seat = HttpSeat(0, null, directory, directory, RequestAuth(agent, viewer, clock))
     private val gateway = HttpGateway(clock, seat, emptyList(), EmptyCoroutineContext, realDispatchers) { stops.incrementAndGet() }
     private val port = gateway.run { start(); boundPort }
 
@@ -59,16 +59,16 @@ class RequestAuthTest {
         for (path in listOf("/", "/status", "/identity", "/server", "/events", "/stream", "/viewer/state", "/index.html")) {
             assertEquals(401, connection(path).responseCode, path)
         }
-        val id = challenge("/server", cli)
+        val id = challenge("/server", agent)
         assertEquals(401, post("/shutdown", viewer, id, "{}"))
-        assertEquals(401, post("/shutdown", cli, challenge("/server", cli), "{}", "{ }"))
+        assertEquals(401, post("/shutdown", agent, challenge("/server", agent), "{}", "{ }"))
         assertEquals(0, stops.get())
         assertEquals(initial, gateway.lastActivityNs)
     }
 
     @Test fun oneUseEvenWhenTwoRequestsRace() {
-        val id = challenge("/server", cli)
-        val calls = (1..2).map { java.util.concurrent.CompletableFuture.supplyAsync { post("/shutdown", cli, id, "{}") } }
+        val id = challenge("/server", agent)
+        val calls = (1..2).map { java.util.concurrent.CompletableFuture.supplyAsync { post("/shutdown", agent, id, "{}") } }
         val codes = calls.map { it.get() }
         assertEquals(listOf(200, 401), codes.sorted())
         assertEquals(1, stops.get())
@@ -82,7 +82,7 @@ class RequestAuthTest {
         assertEquals(200, post(path, viewer, challenge(path, viewer), body))
     }
 
-    @Test fun viewerCannotInvokeCliOrReadArbitraryFiles() {
+    @Test fun viewerCannotInvokeAgentOrReadArbitraryFiles() {
         val path = "/viewer/request"
         for (target in listOf("/shutdown", "/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {
             val method = if (target == "/shutdown") "POST" else "GET"

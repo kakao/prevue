@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import prevue.application.service.RenderWait.Assessment
 import prevue.domain.model.CardView

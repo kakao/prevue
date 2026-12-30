@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.command
+package prevue.infrastructure.controller.agent.command
 
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals

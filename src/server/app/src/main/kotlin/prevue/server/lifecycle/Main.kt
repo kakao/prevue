@@ -27,7 +27,7 @@ private fun usage(): Nothing {
                           [--android-jar <path>] [--show <file|FQN>[#index]] [--no-watch] [--watch <extra dir>]... [--no-preload]
                           [--idle <분>[m]]   쓰지 않은 지 그만큼 지나면 내린다(기본 ${PrevueServer.DEFAULT_IDLE_MIN}, 0 은 끄기)
                           [--resources-from <app-classpath.json>]   라이브러리 모듈용: 앱 모듈의 리소스 APK와 R.jar를 빌려 쓴다
-                          [--root <prevue 체크아웃>]   status 에 싣는다 — CLI 는 자기 체크아웃이 띄운 서버만 쓴다
+                          [--root <prevue 체크아웃>]   status 에 싣는다 — 실행기는 자기 체크아웃이 띄운 서버만 쓴다
         """.trimIndent(),
     )
     System.exit(2); throw IllegalStateException()
@@ -40,9 +40,9 @@ private class Boot(val argv: List<String>, val args: ServerArgs, val clock: Cloc
         resourcesFrom = args.resourcesFrom, out = args.out, overlay = args.overlay, androidJar = args.androidJar,
         watching = args.watching, extraWatch = args.extraWatch, preload = args.preload)
 
-    fun log(s: String) {
+    fun log(message: String) {
         val time = LocalTime.ofInstant(clock.nowInstant(), ZoneId.systemDefault()).withNano(0)
-        println("[prevue $time] $s")
+        println("[prevue $time] $message")
     }
 }
 
@@ -107,9 +107,9 @@ private fun PrevueServer.watchRenderer(loss: RendererLoss, boot: Boot, graph: Pr
 
 private fun PrevueServer.indexPreviewFiles(boot: Boot, graph: PrevueGraph) {
     scope.launch(dispatchers.io + CoroutineName("prevue-preview-files")) {
-        val t = boot.monotonic.nowNs()
+        val startedNs = boot.monotonic.nowNs()
         runCatchingCancellable { graph.watchers.indexPreviewFiles() }.onSuccess {
-            boot.log("프리뷰 파일 ${graph.catalog.list()?.size ?: 0}개 (${boot.monotonic.elapsedMs(t)}ms)")
+            boot.log("프리뷰 파일 ${graph.catalog.list()?.size ?: 0}개 (${boot.monotonic.elapsedMs(startedNs)}ms)")
         }.onFailure { boot.log("프리뷰 파일 색인 실패: $it") }
     }
 }
@@ -134,10 +134,10 @@ private fun PrevueServer.respawnLater(
 private fun PrevueServer.drawFirst(graph: PrevueGraph, log: (String) -> Unit): Job =
     scope.launch(CoroutineName("prevue-initial-preview")) {
         try {
-            val r = graph.entryPoints.drawFirstShow(ManagementFactory.getRuntimeMXBean().startTime).shot.out
-            val n = graph.status.board()?.cards?.size
-            log("show ${r.preview.previewId}: ok=${r.ok} task=${r.taskMs}ms render=${r.renderMs}ms" +
-                (n?.let { " board=${it}장" } ?: "") + " ${r.failure ?: ""} ${r.image ?: r.message?.text}")
+            val output = graph.entryPoints.drawFirstShow(ManagementFactory.getRuntimeMXBean().startTime).shot.out
+            val cardCount = graph.status.board()?.cards?.size
+            log("show ${output.preview.previewId}: ok=${output.ok} task=${output.taskMs}ms render=${output.renderMs}ms" +
+                (cardCount?.let { " board=${it}장" } ?: "") + " ${output.failure ?: ""} ${output.image ?: output.message?.text}")
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { log("show 실패: $e"); e.printStackTrace() }
     }

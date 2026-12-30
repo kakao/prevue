@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,8 +18,8 @@ import prevue.domain.model.ShowResult
 import prevue.domain.model.StaleReason
 import prevue.domain.model.Verbatim
 import prevue.domain.model.WaitResult
-import prevue.infrastructure.controller.cli.command.Show
-import prevue.infrastructure.controller.cli.command.Wait
+import prevue.infrastructure.controller.agent.command.Show
+import prevue.infrastructure.controller.agent.command.Wait
 import prevue.infrastructure.json.Json
 import prevue.server.fake.asSourceFile
 
@@ -70,7 +70,7 @@ class WaitAnswerTest {
             Triple(output, resources, listOf(true, null)),
             Triple(failed, emptyMap(), listOf(false, null)),
         )) {
-            val shown = ShowResult(Shot(out, null, 1, "cli", 1), stale)
+            val shown = ShowResult(Shot(out, null, 1, "agent", 1), stale)
             val immediate = shown.reply(includeAssessment = true)
             val single = WaitResult.Single(shown, 5).reply(tab, detail = false, includeAssessment = true)
             val done = board(listOf(card(0).copy(ok = out.ok, image = out.image, failure = out.failure))).copy(stale = stale)

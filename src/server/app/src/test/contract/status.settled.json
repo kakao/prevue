@@ -188,7 +188,7 @@
       "index": 1,
       "methodParams": []
     },
-    "shownBy": "cli",
+    "shownBy": "agent",
     "shownAt": "<at>",
     "board": {
       "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",

@@ -35,7 +35,7 @@ class RenderPolicyTest {
     private val spec = PreviewSpec("com.x.A", "A", emptyMap(), file.id, 0)
     private val shot = Shot(
         RenderOutput(true, spec, RenderArtifact("/A.png", "A.png"), null, 1, 1, 1, 1, "SUCCESS", null, null, false),
-        null, 1, "cli", 1,
+        null, 1, "agent", 1,
     )
     private val failed = shot.copy(out = shot.out.copy(ok = false, image = null, thumbnail = null, status = "ERROR", failure = FailureKind.DI))
     private val drawn = CardResult.Drawn(0, shot)

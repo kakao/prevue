@@ -46,7 +46,7 @@ class ResultMapperTest {
     private val preview = PreviewSpec("com.x.A", "A", emptyMap(), file.id, 0)
     private val shot = Shot(
         RenderOutput(true, preview, RenderArtifact("/A.png", "A.png"), null, 1, 1, 1, 1, "SUCCESS", null, null, false),
-        null, 1, "cli", 1,
+        null, 1, "agent", 1,
     )
     private val stale = mapOf(StaleReasons.RESOURCES to StaleReasons.resources(Instant.EPOCH, listOf("icon.png"), file.id))
 
@@ -221,7 +221,7 @@ class ResultMapperTest {
     }
 
     @Test fun `시맨틱은 Compose 이름 그대로, 값 있는 키만, 동작은 배열 하나`() {
-        val s = Semantics(
+        val semantics = Semantics(
             text = "행 3", role = "Checkbox", toggleableState = "Off", selected = false,
             progress = Progress(0.3f, 0f, 1f, 0), actions = setOf("setText", "click"),
         )
@@ -230,16 +230,16 @@ class ResultMapperTest {
                 "text" to "행 3", "role" to "Checkbox", "selected" to false, "toggleableState" to "Off",
                 "progress" to mapOf("current" to 0.3f, "min" to 0f, "max" to 1f), "actions" to listOf("click", "setText"),
             ),
-            s.toJson(),
+            semantics.toJson(),
         )
         assertEquals(mapOf("heading" to true, "disabled" to true, "focused" to true), Semantics(heading = true, disabled = true, focused = true).toJson())
         assertEquals(mapOf("current" to 2f, "min" to 0f, "max" to 4f, "steps" to 3), Semantics(progress = Progress(2f, 0f, 4f, 3)).toJson()["progress"])
     }
 
     @Test fun `탭은 KMP 소스 세트가 있을 때만 싣는다`() {
-        val f = File("/r/feature/a/src/commonMain/kotlin/Screen.kt")
-        assertEquals("commonMain", TabView(f.path, f.asSourceFile(":feature:a"), ":feature:a", active = true, stale = false, sourceSet = "commonMain").toJson()["sourceSet"])
-        assertEquals(false, TabView(f.path, f.asSourceFile(":app"), ":app", active = true, stale = false).toJson().containsKey("sourceSet"))
+        val file = File("/r/feature/a/src/commonMain/kotlin/Screen.kt")
+        assertEquals("commonMain", TabView(file.path, file.asSourceFile(":feature:a"), ":feature:a", active = true, stale = false, sourceSet = "commonMain").toJson()["sourceSet"])
+        assertEquals(false, TabView(file.path, file.asSourceFile(":app"), ":app", active = true, stale = false).toJson().containsKey("sourceSet"))
     }
 
     @Test fun `아이템은 없는 값을 싣지 않는다`() {

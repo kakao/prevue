@@ -92,7 +92,7 @@ class PreviewCatalogTest {
         assertEquals(listOf("Banner", "Chip", "ScreenPreview"), defs.keys.sorted())
     }
 
-    @Test fun `안쪽 정의는 출처 칩용으로만 모듈을 달고, 호출 거르기와 --of 에는 들지 않으며 최상위 이름에 진다`() {
+    @Test fun `안쪽 정의는 출처 칩용으로만 모듈을 달고, 호출 거르기와 of 에는 들지 않으며 최상위 이름에 진다`() {
         runBlocking { uc.watchers.indexPreviewFiles() }
         val detail = File(fx.srcRoot, "demo/Detail.kt").apply {
             writeText("""

@@ -1,6 +1,6 @@
-package prevue.infrastructure.controller.cli.command
+package prevue.infrastructure.controller.agent.command
 
-import prevue.infrastructure.controller.cli.command.Arg.Use
+import prevue.infrastructure.controller.agent.command.Arg.Use
 
 private val waitLimits = Limits(min = 1, max = 110, default = WAIT_SECONDS)
 internal val CARD_INDEX = Use("Card index on the board.", required = true)

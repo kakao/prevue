@@ -20,14 +20,14 @@ internal sealed interface DelayClock {
     companion object {
         fun install(loader: ClassLoader, monotonic: MonotonicClock): DelayClock = runCatchingCancellable { SteppedDelayClock(loader, monotonic) }
             .getOrElse {
-                System.err.println("[prevue] delay 를 세션 시계에 태우지 못했다 — render --at 이 실제 시계 대기를 알리기만 한다: $it")
+                System.err.println("[prevue] delay 를 세션 시계에 태우지 못했다 — render 의 at 이 실제 시계 대기를 알리기만 한다: $it")
                 RealDelayClock
             }
     }
 }
 
 internal data object RealDelayClock : DelayClock {
-    private const val WAITING = "delay() · withTimeout처럼 실제 시계로 기다리는 코루틴이 있다 — 이 세션에서는 --at이 kotlinx delay를 밀지 못해 그 뒤의 변화는 이 그림에 없거나 실행마다 다를 수 있다. " +
+    private const val WAITING = "delay() · withTimeout처럼 실제 시계로 기다리는 코루틴이 있다 — 이 세션에서는 render의 at이 kotlinx delay를 밀지 못해 그 뒤의 변화는 이 그림에 없거나 실행마다 다를 수 있다. " +
         "보려면 delay 대신 tween의 delayMillis 같은 애니메이션 API로 기다리거나, 프리뷰에서 그 상태를 바로 주어라"
 
     override fun untilDue(): Long = Long.MAX_VALUE
@@ -38,7 +38,7 @@ internal data object RealDelayClock : DelayClock {
         val timers = CoroutineTimers(loader)
         listOfNotNull(WAITING.takeIf { timers.untilNext() != Long.MAX_VALUE }, timers.backgroundWarning(loaded))
     }.getOrElse {
-        System.err.println("[prevue] 실제 시계 대기를 읽지 못했다 — render --at 이 delay 를 알리지 못한다: $it")
+        System.err.println("[prevue] 실제 시계 대기를 읽지 못했다 — render 의 at 이 delay 를 알리지 못한다: $it")
         emptyList()
     }
 }
@@ -106,7 +106,7 @@ private class CoroutineTimers(loader: ClassLoader) {
         BACKGROUND.takeIf { loaded("${type.packageName}.scheduling.CoroutineScheduler\$Worker") }
 
     private companion object {
-        const val BACKGROUND = "Dispatchers.IO · Default 같은 백그라운드에서 도는 코루틴이 있다 — --at은 백그라운드 일이 끝나기를 기다리지 않아 그 결과는 이 그림에 없거나 실행마다 다를 수 있다. " +
+        const val BACKGROUND = "Dispatchers.IO · Default 같은 백그라운드에서 도는 코루틴이 있다 — render의 at은 백그라운드 일이 끝나기를 기다리지 않아 그 결과는 이 그림에 없거나 실행마다 다를 수 있다. " +
             "보려면 프리뷰에서 그 상태를 바로 주어라"
     }
 }

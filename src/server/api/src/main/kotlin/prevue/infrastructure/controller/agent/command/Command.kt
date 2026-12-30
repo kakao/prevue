@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.command
+package prevue.infrastructure.controller.agent.command
 
 internal enum class Kind { PATH, OUTPUT, TARGET, WORD, TEXT, CHOICE, MINUTES, COUNT, NUMBER, SWITCH, FILES, PAIRS, LANGUAGE }
 

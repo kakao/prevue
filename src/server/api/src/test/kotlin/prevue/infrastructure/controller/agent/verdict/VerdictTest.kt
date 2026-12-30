@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test
 import prevue.domain.model.ComposableDefinition
 import prevue.domain.model.ComposablePreview
 import prevue.domain.model.ComposablePreviews
-import prevue.infrastructure.controller.cli.command.Card
-import prevue.infrastructure.controller.cli.command.Previews
-import prevue.infrastructure.controller.cli.command.Reload
-import prevue.infrastructure.controller.cli.command.Status
+import prevue.infrastructure.controller.agent.command.Card
+import prevue.infrastructure.controller.agent.command.Previews
+import prevue.infrastructure.controller.agent.command.Reload
+import prevue.infrastructure.controller.agent.command.Status
 import prevue.server.fake.asSourceFile
 
 class VerdictTest {

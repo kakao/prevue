@@ -27,7 +27,7 @@
     "phases": {},
     "compile": null,
     "totalMs": 0,
-    "by": "http",
+    "by": "agent",
     "imageUrl": "/Card1-0.png?t=<t>",
     "treeUrl": "/Card1-0.viewinfo.json?t=<t>",
     "stale": {}

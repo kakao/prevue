@@ -68,7 +68,7 @@
     "phases": {},
     "compile": null,
     "totalMs": 0,
-    "by": "http",
+    "by": "agent",
     "imageUrl": "/Card0-0.png?t=<t>",
     "treeUrl": "/Card0-0.viewinfo.json?t=<t>",
     "tab": "switched",

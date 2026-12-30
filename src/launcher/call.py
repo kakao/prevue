@@ -4,6 +4,7 @@ import sys
 from typing import NamedTuple
 
 WORKER = Path(__file__).with_name("worker.py")
+AGENT = "agent"
 
 
 class Call(NamedTuple):
@@ -11,7 +12,7 @@ class Call(NamedTuple):
     lang: str = ""
     detail: bool = False
     mcp: bool = False
-    by: str = "cli"
+    by: str = AGENT
     port_base: int = 8791
     preparation: str = ""
     background: str = ""

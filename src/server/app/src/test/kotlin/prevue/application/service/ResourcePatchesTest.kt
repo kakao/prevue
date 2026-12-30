@@ -37,7 +37,7 @@ class ResourcePatchesTest {
 
     @AfterEach fun tearDown() = fx.close()
 
-    private fun xml(vararg items: Pair<String, String>) = "<resources>\n" + items.joinToString("") { (n, v) -> "    <string name=\"$n\">$v</string>\n" } + "</resources>\n"
+    private fun xml(vararg items: Pair<String, String>) = "<resources>\n" + items.joinToString("") { (name, text) -> "    <string name=\"$name\">$text</string>\n" } + "</resources>\n"
 
     private fun opened(file: File = fx.valuesFile(xml("title" to "A", "done" to "Done"))): Pair<TestGraph, File> {
         val uc = fx.graph(resources = values)
@@ -47,7 +47,7 @@ class ResourcePatchesTest {
         return uc to file
     }
 
-    private fun write(f: File, text: String) { f.writeText(text); f.setLastModified(f.lastModified() + 1_000) }
+    private fun write(valuesFile: File, text: String) { valuesFile.writeText(text); valuesFile.setLastModified(valuesFile.lastModified() + 1_000) }
     private fun TestGraph.watch(vararg files: File): ReloadResult = runBlocking {
         hotReload.applySave(files.map(File::getPath), "watch", SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     }
@@ -70,29 +70,29 @@ class ResourcePatchesTest {
     }
 
     @Test fun `한 묶음의 판정은 넣기 전의 값과 견준다 — 앞 파일에 넣은 값이 뒤 파일의 지금 값이 되지 않는다`() {
-        val a = fx.valuesFile(xml("title" to "A"))
-        val b = File(fx.root, "app/src/debug/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(xml("title" to "A")) }
+        val main = fx.valuesFile(xml("title" to "A"))
+        val debug = File(fx.root, "app/src/debug/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(xml("title" to "A")) }
         val repo = fx.graph().sourceFiles
         val sources = object : SourceFileRepository by repo {
-            override fun valueFiles() = listOf(a, b).map { requireNotNull(repo.resource(it.path)) }
+            override fun valueFiles() = listOf(main, debug).map { requireNotNull(repo.resource(it.path)) }
         }
         val patches = ResourcePatches(values, sources, SystemClocks.monotonic)
         assertEquals(2, patches.rememberValues())
-        a.writeText(xml("title" to "B"))
-        b.writeText(xml("title" to "C"))
-        val out = runBlocking { patches.apply(listOf(a, b).map { requireNotNull(patches.resource(it.path)) }) }
+        main.writeText(xml("title" to "B"))
+        debug.writeText(xml("title" to "C"))
+        val out = runBlocking { patches.apply(listOf(main, debug).map { requireNotNull(patches.resource(it.path)) }) }
         assertNull(out.stale, "뒤 파일이 앞 파일에 넣은 값과 견줘 낡음이 됐다")
         assertEquals(2, values.puts.size)
     }
 
     @Test fun `기존 값을 고쳐 저장하면 컴파일 없이 그 값으로 보드를 다시 그린다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         val gen = uc.workspace.now.board!!.gen
         val codeChanges = fx.renderer.codeChanges
         fx.renderer.shown.clear()
-        write(f, xml("title" to "B", "done" to "Done"))
-        val r = uc.watch(f) as ReloadResult.Rendered
-        assertEquals(CompileResult.RESOURCES, r.result.shot.compile?.exitCode)
+        write(valuesFile, xml("title" to "B", "done" to "Done"))
+        val reloaded = uc.watch(valuesFile) as ReloadResult.Rendered
+        assertEquals(CompileResult.RESOURCES, reloaded.result.shot.compile?.exitCode)
         assertEquals(listOf(listOf(title)), values.puts.toList())
         assertEquals("B", values.over[title])
         assertTrue(fx.compiler.compiled.isEmpty(), "컴파일했다")
@@ -104,11 +104,11 @@ class ResourcePatchesTest {
     }
 
     @Test fun `wait가 values 저장을 기다려 새 그림으로 답한다`() {
-        val (uc, f) = opened()
-        write(f, xml("title" to "B", "done" to "Done"))
-        uc.watch(f)
-        val w = runBlocking { uc.renderWait.awaitRender(listOf(f.path), timeoutMs = 5_000) }
-        assertTrue(w is WaitResult.BoardDone && w.complete, "$w")
+        val (uc, valuesFile) = opened()
+        write(valuesFile, xml("title" to "B", "done" to "Done"))
+        uc.watch(valuesFile)
+        val waited = runBlocking { uc.renderWait.awaitRender(listOf(valuesFile.path), timeoutMs = 5_000) }
+        assertTrue(waited is WaitResult.BoardDone && waited.complete, "$waited")
     }
 
     @Test fun `값 하나를 고친 저장은 그 항목만 렌더러에서 찾는다`() {
@@ -189,27 +189,27 @@ class ResourcePatchesTest {
     }
 
     @Test fun `R id를 붙이지 못한 새 항목은 그리지 않고 낡음과 할 일을 세운다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         values.declareOk = false
         fx.renderer.shown.clear()
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        val r = uc.watch(f)
-        assertTrue(r is ReloadResult.ResourcesStale, "$r")
-        val s = uc.workspace.now.stale[StaleReasons.RESOURCES]!!
-        assertTrue("Ask your agent to refresh the resources for ${uc.workspace.now.current!!.file!!.location}" in s.remedy.text, s.remedy.text)
-        assertTrue("new entry" in s.message?.text.orEmpty(), s.message?.text)
+        write(valuesFile, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        val reloaded = uc.watch(valuesFile)
+        assertTrue(reloaded is ReloadResult.ResourcesStale, "$reloaded")
+        val stale = uc.workspace.now.stale[StaleReasons.RESOURCES]!!
+        assertTrue("Ask your agent to refresh the resources for ${uc.workspace.now.current!!.file!!.location}" in stale.remedy.text, stale.remedy.text)
+        assertTrue("new entry" in stale.message?.text.orEmpty(), stale.message?.text)
         assertTrue(fx.renderer.shown.isEmpty(), "다시 그렸다")
-        val w = runBlocking { uc.renderWait.awaitRender(listOf(f.path), timeoutMs = 2_000) }
-        assertTrue(w is WaitResult.BoardDone && w.stale.containsKey(StaleReasons.RESOURCES), "$w")
+        val waited = runBlocking { uc.renderWait.awaitRender(listOf(valuesFile.path), timeoutMs = 2_000) }
+        assertTrue(waited is WaitResult.BoardDone && waited.stale.containsKey(StaleReasons.RESOURCES), "$waited")
     }
 
     @Test fun `낡음이 선 뒤에도 값만 바뀐 저장은 계속 넣는다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         values.declareOk = false
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        uc.watch(f)
-        write(f, xml("title" to "C", "done" to "Done", "fresh" to "New"))
-        val result = uc.watch(f)
+        write(valuesFile, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        uc.watch(valuesFile)
+        write(valuesFile, xml("title" to "C", "done" to "Done", "fresh" to "New"))
+        val result = uc.watch(valuesFile)
         assertTrue(result is ReloadResult.Rendered)
         val answer = result.reloadAnswer()
         assertFalse(answer.ok)
@@ -220,11 +220,11 @@ class ResourcePatchesTest {
     }
 
     @Test fun `값이 그대로인 저장은 그리지 않는다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         fx.renderer.shown.clear()
-        write(f, "<!-- 주석 -->\n" + xml("title" to "A", "done" to "Done"))
-        val result = uc.watch(f)
-        assertEquals(ReloadResult.Unchanged(listOf(f.path)), result)
+        write(valuesFile, "<!-- 주석 -->\n" + xml("title" to "A", "done" to "Done"))
+        val result = uc.watch(valuesFile)
+        assertEquals(ReloadResult.Unchanged(listOf(valuesFile.path)), result)
         val answer = result.reloadAnswer()
         assertTrue(answer.ok)
         assertEquals(RenderState(UNKNOWN, UNKNOWN), answer.assessment.overall)
@@ -240,57 +240,57 @@ class ResourcePatchesTest {
     }
 
     @Test fun `렌더러에 넣지 못하면 낡음이다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         values.putOk = false
-        write(f, xml("title" to "B", "done" to "Done"))
-        assertTrue(uc.watch(f) is ReloadResult.ResourcesStale)
+        write(valuesFile, xml("title" to "B", "done" to "Done"))
+        assertTrue(uc.watch(valuesFile) is ReloadResult.ResourcesStale)
         assertTrue("Couldn't put" in uc.workspace.now.stale[StaleReasons.RESOURCES]!!.message?.text.orEmpty())
     }
 
     @Test fun `렌더러가 값을 얹을 수 없으면 지금처럼 낡음이다`() {
-        val f = fx.valuesFile(xml("title" to "A"))
+        val valuesFile = fx.valuesFile(xml("title" to "A"))
         val uc = fx.graph(resources = null).also { it.resourcePatches.rememberValues() }
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        write(f, xml("title" to "B"))
-        assertTrue(uc.watch(f) is ReloadResult.ResourcesStale)
+        write(valuesFile, xml("title" to "B"))
+        assertTrue(uc.watch(valuesFile) is ReloadResult.ResourcesStale)
     }
 
     @Test fun `보여 주는 것이 없어도 값은 얹는다`() {
-        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
         val uc = fx.graph(resources = values).also { it.resourcePatches.rememberValues() }
-        write(f, xml("title" to "B", "done" to "Done"))
-        assertEquals(ReloadResult.NothingShown, uc.watch(f))
+        write(valuesFile, xml("title" to "B", "done" to "Done"))
+        assertEquals(ReloadResult.NothingShown, uc.watch(valuesFile))
         assertEquals("B", values.over[title])
     }
 
     @Test fun `깨진 XML을 저장했다 고치면 다시 값만 넣는다`() {
-        val (uc, f) = opened()
-        write(f, "<resources>\n    <string name=\"title\">B</string>\n")
-        assertTrue(uc.watch(f) is ReloadResult.ResourcesStale)
-        write(f, xml("title" to "B", "done" to "Done"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        val (uc, valuesFile) = opened()
+        write(valuesFile, "<resources>\n    <string name=\"title\">B</string>\n")
+        assertTrue(uc.watch(valuesFile) is ReloadResult.ResourcesStale)
+        write(valuesFile, xml("title" to "B", "done" to "Done"))
+        assertTrue(uc.watch(valuesFile) is ReloadResult.Rendered)
         assertEquals("B", values.over[title])
     }
 
     @Test fun `넣지 못한 값은 다음 저장의 기준이 되지 않는다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         values.putOk = false
-        write(f, xml("title" to "B", "done" to "Done"))
-        uc.watch(f)
+        write(valuesFile, xml("title" to "B", "done" to "Done"))
+        uc.watch(valuesFile)
         values.putOk = true
-        write(f, xml("title" to "C", "done" to "Done"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered, "넣지 못한 B를 저장 전 값으로 삼았다")
+        write(valuesFile, xml("title" to "C", "done" to "Done"))
+        assertTrue(uc.watch(valuesFile) is ReloadResult.Rendered, "넣지 못한 B를 저장 전 값으로 삼았다")
         assertEquals("C", values.over[title])
     }
 
     @Test fun `낡음의 이유는 이번 저장의 것이다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         values.declareOk = false
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        uc.watch(f)
-        write(f, xml("title" to "A", "fresh" to "New"))
-        val r = uc.watch(f) as ReloadResult.ResourcesStale
-        assertTrue("was removed" in r.why.text, r.why.text)
+        write(valuesFile, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        uc.watch(valuesFile)
+        write(valuesFile, xml("title" to "A", "fresh" to "New"))
+        val reloaded = uc.watch(valuesFile) as ReloadResult.ResourcesStale
+        assertTrue("was removed" in reloaded.why.text, reloaded.why.text)
         assertTrue("was removed" in uc.workspace.now.stale[StaleReasons.RESOURCES]!!.message?.text.orEmpty())
     }
 
@@ -300,46 +300,46 @@ class ResourcePatchesTest {
             if (resource.path == file.absolutePath && left-- > 0) unsettled else real.read(resource)
     }
 
-    private fun unsettledPatches(f: File, unsettled: String?, reads: Int, clock: MonotonicClock): ResourcePatches {
-        val sources = UnsettledReads(fx.graph().sourceFiles, f, unsettled)
+    private fun unsettledPatches(valuesFile: File, unsettled: String?, reads: Int, clock: MonotonicClock): ResourcePatches {
+        val sources = UnsettledReads(fx.graph().sourceFiles, valuesFile, unsettled)
         return ResourcePatches(values, sources, clock).also { it.rememberValues(); sources.left = reads }
     }
 
     @Test fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() = runTest {
-        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
-        val patches = unsettledPatches(f, unsettled = null, reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
-        f.writeText(xml("title" to "B", "done" to "Done"))
-        val out = patches.apply(listOf(f).map { requireNotNull(patches.resource(it.path)) })
+        val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = unsettledPatches(valuesFile, unsettled = null, reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
+        valuesFile.writeText(xml("title" to "B", "done" to "Done"))
+        val out = patches.apply(listOf(valuesFile).map { requireNotNull(patches.resource(it.path)) })
         assertNull(out.stale, "${out.stale}")
         assertEquals("B", values.over[title])
         assertEquals(150, testScheduler.currentTime)
     }
 
     @Test fun `쓰는 도중이라 비어 있는 values 파일은 채워질 때까지 기다린다`() = runTest {
-        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
-        val patches = unsettledPatches(f, unsettled = "", reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
-        f.writeText(xml("title" to "B", "done" to "Done"))
-        val out = patches.apply(listOf(f).map { requireNotNull(patches.resource(it.path)) })
+        val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = unsettledPatches(valuesFile, unsettled = "", reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
+        valuesFile.writeText(xml("title" to "B", "done" to "Done"))
+        val out = patches.apply(listOf(valuesFile).map { requireNotNull(patches.resource(it.path)) })
         assertNull(out.stale, "${out.stale}")
         assertEquals("B", values.over[title])
         assertEquals(150, testScheduler.currentTime)
     }
 
     @Test fun `유예가 끝나도 비어 있는 values 파일은 읽지 못한 것으로 낡음이다`() = runTest {
-        val f = fx.valuesFile(xml("title" to "A", "done" to "Done"))
-        val patches = unsettledPatches(f, unsettled = "", reads = Int.MAX_VALUE, clock = { testScheduler.currentTime * 1_000_000 })
-        val out = patches.apply(listOf(f).map { requireNotNull(patches.resource(it.path)) })
+        val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
+        val patches = unsettledPatches(valuesFile, unsettled = "", reads = Int.MAX_VALUE, clock = { testScheduler.currentTime * 1_000_000 })
+        val out = patches.apply(listOf(valuesFile).map { requireNotNull(patches.resource(it.path)) })
         assertTrue("Couldn't read the XML" in out.stale?.text.orEmpty(), "${out.stale}")
         assertEquals(500, testScheduler.currentTime)
     }
 
     @Test fun `values reload가 낡음이면 다시 그리지 않고 낡음으로 답한다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         values.declareOk = false
-        write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "cli") }
-        assertTrue(r is ReloadResult.ResourcesStale, "$r")
-        val answer = r.reloadAnswer()
+        write(valuesFile, xml("title" to "A", "done" to "Done", "fresh" to "New"))
+        val reloaded = runBlocking { uc.hotReload.applySave(listOf(valuesFile.path), "agent") }
+        assertTrue(reloaded is ReloadResult.ResourcesStale, "$reloaded")
+        val answer = reloaded.reloadAnswer()
         assertFalse(answer.ok)
         assertEquals(RenderState(UNKNOWN, UNKNOWN), answer.assessment.overall)
         assertEquals(uc.workspace.now.stale, answer.assessment.stale)
@@ -349,22 +349,22 @@ class ResourcePatchesTest {
     }
 
     @Test fun `지금 그림에 실패가 있으면 값이 그대로인 values 저장도 다시 그린다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         fx.renderer.exceptions.add("흔들린 렌더")
-        val failed = runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }.reloadAnswer()
+        val failed = runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "agent") }.reloadAnswer()
         assertFalse(failed.ok)
         assertEquals(RenderState(NO, UNKNOWN), failed.assessment.overall)
         fx.renderer.shown.clear()
-        write(f, "<!-- 다시 -->\n" + xml("title" to "A", "done" to "Done"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        write(valuesFile, "<!-- 다시 -->\n" + xml("title" to "A", "done" to "Done"))
+        assertTrue(uc.watch(valuesFile) is ReloadResult.Rendered)
         assertFalse(fx.renderer.shown.isEmpty())
     }
 
     @Test fun `reload는 바뀐 값이 없어도 다시 그린다`() {
-        val (uc, f) = opened()
+        val (uc, valuesFile) = opened()
         fx.renderer.shown.clear()
-        val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "cli") }
-        assertTrue(r is ReloadResult.Rendered, "$r")
+        val reloaded = runBlocking { uc.hotReload.applySave(listOf(valuesFile.path), "agent") }
+        assertTrue(reloaded is ReloadResult.Rendered, "$reloaded")
         assertFalse(fx.renderer.shown.isEmpty())
         assertNull(uc.workspace.now.stale[StaleReasons.RESOURCES])
     }

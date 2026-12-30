@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import java.io.File
 import java.net.HttpURLConnection
@@ -32,7 +32,7 @@ import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class CliEndpointTest {
+class AgentEndpointTest {
     private val fx = Fixture(previews = 2)
     private val served = fx.served { fx.graph(clock = FakeClock(start = fx.file.lastModified()), hooks = it, quietMs = 60_000) }
     private val port = served.port
@@ -40,7 +40,7 @@ class CliEndpointTest {
     private val server = uc.entryPoints
 
     @BeforeAll fun up() {
-        post("/show", mapOf("target" to fx.file.path, "by" to "cli"))
+        post("/show", mapOf("target" to fx.file.path, "by" to "agent"))
         uc.workspace.awaitBoardFilled()
     }
 
@@ -66,11 +66,11 @@ class CliEndpointTest {
     @Test fun `빠진 인자는 400으로 무엇이 필요한지 답한다`() {
         fun error(path: String, body: Map<String, Any?>): Pair<Int, String> =
             request("POST", path, body).let { (code, json) -> code to (json as Map<*, *>)["error"].toString() }
-        val f = fx.file.path
+        val path = fx.file.path
         assertEquals(400 to "java.lang.IllegalArgumentException: target(파일 경로 또는 FQN)이 필요하다", error("/show", emptyMap()))
         assertEquals(400 to "java.lang.IllegalArgumentException: target(파일 경로 또는 FQN)이 필요하다", error("/close", mapOf("fqn" to "demo.X")))
         assertEquals(400 to "java.lang.IllegalArgumentException: file(풀패스)이 필요하다", error("/selection", mapOf("file" to " ", "line" to 3)))
-        assertEquals(400 to "java.lang.IllegalArgumentException: line이 필요하다", error("/selection", mapOf("file" to f, "line" to 0)))
+        assertEquals(400 to "java.lang.IllegalArgumentException: line이 필요하다", error("/selection", mapOf("file" to path, "line" to 0)))
         assertEquals(400 to "java.lang.IllegalArgumentException: file 또는 of가 필요하다", error("/previews", emptyMap()))
     }
 
@@ -254,13 +254,13 @@ class CliEndpointTest {
     private fun post(path: String, body: Map<String, Any?>) = request("POST", path, body)
 
     private fun request(method: String, path: String, body: Map<String, Any?>?): Pair<Int, Any?> {
-        val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
-        c.requestMethod = method
-        c.setRequestProperty("Content-Type", "application/json")
-        if (body != null) { c.doOutput = true; c.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
-        val code = c.responseCode
-        val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
-        c.disconnect()
+        val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.setRequestProperty("Content-Type", "application/json")
+        if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
+        val code = connection.responseCode
+        val text = (if (code < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
+        connection.disconnect()
         return code to (if (text.isBlank()) null else Json.parse(text))
     }
 }

@@ -1,7 +1,7 @@
-package prevue.infrastructure.controller.cli.command
+package prevue.infrastructure.controller.agent.command
 
-import prevue.infrastructure.controller.cli.verdict.Outcome
-import prevue.infrastructure.controller.cli.verdict.Verdict
+import prevue.infrastructure.controller.agent.verdict.Outcome
+import prevue.infrastructure.controller.agent.verdict.Verdict
 import prevue.infrastructure.json.Json
 
 internal object CommandTable {
