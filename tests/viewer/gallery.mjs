@@ -180,6 +180,11 @@ try {
   await hover(tall);
   const tallGhosts = await evaluate(ghostsOf(tall));
   ok(tilted(tallGhosts), `세로 그림 호버 — 뒤 그림은 ±2° ${JSON.stringify(tallGhosts)}`);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await hover(tall);
+  const stillGhosts = await evaluate(ghostsOf(tall));
+  ok(stillGhosts.length === 2 && stillGhosts.every(x => x.deg === 0), `움직임 줄이기에서는 호버해도 뒤 그림이 기울지 않는다 ${JSON.stringify(stillGhosts)}`);
+  await send('Emulation.setEmulatedMedia', { features: [] });
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
   await evaluate(`scrollTo(0, 0)`);
   const before = asked.length;

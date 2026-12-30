@@ -39,5 +39,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cover[data-veil="wait"]::before { animation: none; opacity: 1; }
   .ghost { transition: none; }
-  .open:hover .ghost { transform: none; }
+  .open:hover .ghost[data-g] { transform: none; }
 }
