@@ -4,6 +4,7 @@ import prevue.domain.model.TextEntry
 import prevue.domain.model.InputDelivery
 import prevue.application.port.LiveLook
 import prevue.domain.model.Cover
+import prevue.domain.model.Popup
 import prevue.domain.model.ViewNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -64,40 +65,40 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
     val changed: Boolean get() = session != null && dirty
     val lastInput: Long get() = inputSeq
 
-    suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean = false): PendingRender {
+    suspend fun open(wanted: PreviewSpec, interactive: Boolean, ownLoader: Boolean = false): PendingRender {
         close()
-        val s = sessions.open(p, interactive, ownLoader)
-        if (!s.opened.out.ok) { closeQuietly(s); return s.opened }
-        session = s
+        val opened = sessions.open(wanted, interactive, ownLoader)
+        if (!opened.opened.out.ok) { closeQuietly(opened); return opened.opened }
+        session = opened
         dirty = false
         lastShot = null
         wake("open")
-        return s.opened
+        return opened.opened
     }
 
-    suspend fun ensure(p: PreviewSpec, interactive: Boolean): PendingRender? = if (session?.preview == p) null else open(p, interactive)
+    suspend fun ensure(wanted: PreviewSpec, interactive: Boolean): PendingRender? = if (session?.preview == wanted) null else open(wanted, interactive)
 
     suspend fun close() {
-        val s = session ?: return
+        val held = session ?: return
         session = null
         _latest.value = null
         _screen.value = null
         rest()
         fail(IllegalStateException(CLOSED))
-        closeQuietly(s)
+        closeQuietly(held)
     }
 
-    private suspend fun closeQuietly(s: LiveSession) = withContext(NonCancellable) {
-        runCatchingCancellable { s.close() }.onFailure { log("세션을 닫지 못했다: $it") }
+    private suspend fun closeQuietly(closing: LiveSession) = withContext(NonCancellable) {
+        runCatchingCancellable { closing.close() }.onFailure { log("세션을 닫지 못했다: $it") }
     }
 
-    suspend fun renderAt(p: PreviewSpec, ms: Long): PendingRender {
+    suspend fun renderAt(wanted: PreviewSpec, ms: Long): PendingRender {
         close()
-        val s = sessions.open(p, interactive = false, ownLoader = true)
+        val opened = sessions.open(wanted, interactive = false, ownLoader = true)
         try {
-            return if (s.opened.out.ok) s.renderAt(ms) else s.opened
+            return if (opened.opened.out.ok) opened.renderAt(ms) else opened.opened
         } finally {
-            closeQuietly(s)
+            closeQuietly(opened)
         }
     }
 
@@ -110,6 +111,8 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
 
     fun cover(target: ViewNode, x: Int, y: Int): Cover = current().cover(target, x, y)
 
+    fun popupAt(x: Int, y: Int): Popup? = current().popupAt(x, y)
+
     suspend fun touch(type: String, x: Int, y: Int): Long {
         current().touch(type, x, y)
         return input("touch:$type", when (type.lowercase()) { "press" -> true; "drag" -> null; else -> false })
@@ -121,27 +124,27 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
     }
 
     fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> {
-        val s = current()
+        val live = current()
         val seq = input("wheel")
-        return seq to s.scroll(x, y, dx, dy)
+        return seq to live.scroll(x, y, dx, dy)
     }
 
     data class WheelResult(val seq: Long, val ok: Boolean, val delivery: InputDelivery)
 
     suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Rider): WheelResult {
-        val s = current()
+        val live = current()
         val seq = input("wheel")
-        val sample = suspend { rider.frame(s) }
+        val sample = suspend { rider.frame(live) }
         for (i in 0 until pieces) {
-            if (!s.scroll(x, y, dx / pieces, dy / pieces)) {
+            if (!live.scroll(x, y, dx / pieces, dy / pieces)) {
                 return WheelResult(seq, false, if (i == 0) InputDelivery.UNKNOWN else InputDelivery.SENT)
             }
             // 외부: Compose의 휠 스크롤은 프레임 시계로 이어 가는 애니메이션이라 조각 사이에 프레임이 돌아야 움직인다
             frame(now(), SEEK_FRAME_MS) ?: return WheelResult(seq, false, InputDelivery.SENT)
             sample()
-            if (rider.stop(s) { catchUp(sample) }) break
+            if (rider.stop(live) { catchUp(sample) }) break
         }
-        val ended = s.scroll(x, y, 0f, 0f)
+        val ended = live.scroll(x, y, 0f, 0f)
         catchUp(sample)
         return WheelResult(seq, ended, InputDelivery.SENT)
     }
@@ -150,9 +153,9 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         var still = 0
         repeat(CATCH_UP_FRAMES) {
             if (still >= 2) return
-            val f = frame(now(), SEEK_FRAME_MS) ?: return
+            val drawn = frame(now(), SEEK_FRAME_MS) ?: return
             each()
-            still = if (f.changed) 0 else still + 1
+            still = if (drawn.changed) 0 else still + 1
         }
     }
 
@@ -192,11 +195,11 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
     }
 
     suspend fun step() {
-        val t = now()
+        val time = now()
         val at = nextAt ?: return
-        if (at > t) return expire(t)
-        val f = frame(t) ?: return
-        next(f.pacing, f.step, t)
+        if (at > time) return expire(time)
+        val ticked = frame(time) ?: return
+        next(ticked.pacing, ticked.step, time)
     }
 
     private fun current(): LiveSession = session ?: error(CLOSED)
@@ -204,36 +207,36 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
     private fun input(reason: String, pointer: Boolean? = null): Long {
         inputSeq++
         dirty = true
-        val t = now()
-        _lastInputAt.value = t
-        wake(reason, t)
-        pacing!!.input(t, reason, pointer)
+        val time = now()
+        _lastInputAt.value = time
+        wake(reason, time)
+        pacing!!.input(time, reason, pointer)
         return inputSeq
     }
 
-    private fun wake(reason: String, t: Long = now()) {
-        val p = pacing
-        if (p != null) { p.mark(t, reason); return }
-        pacing = Pacing(t).also { it.mark(t, reason) }
-        nextAt = t
+    private fun wake(reason: String, time: Long = now()) {
+        val pace = pacing
+        if (pace != null) { pace.mark(time, reason); return }
+        pacing = Pacing(time).also { it.mark(time, reason) }
+        nextAt = time
     }
 
     private class Ticked(val pacing: Pacing, val step: Pacing.Step, val changed: Boolean)
 
-    private suspend fun frame(t: Long, stepMs: Long? = null): Ticked? {
-        val s = session ?: return null.also { rest() }
-        val p = pacing ?: Pacing(t).also { pacing = it }
-        val f = tick(s, stepMs) ?: return null
+    private suspend fun frame(time: Long, stepMs: Long? = null): Ticked? {
+        val live = session ?: return null.also { rest() }
+        val pace = pacing ?: Pacing(time).also { pacing = it }
+        val drawn = tick(live, stepMs) ?: return null
         frameSeq++
-        if (f.changed) dirty = true
-        f.image?.let { lastImage = it; publish(it, rest = false) }
-        val step = p.record(f, t)
+        if (drawn.changed) dirty = true
+        drawn.image?.let { lastImage = it; publish(it, rest = false) }
+        val step = pace.record(drawn, time)
         if (step.rest) lastImage?.let { publish(it, rest = true) }
-        return Ticked(p, step, f.changed)
+        return Ticked(pace, step, drawn.changed)
     }
 
-    private suspend fun tick(s: LiveSession, stepMs: Long?): Frame? = try {
-        s.tick(stepMs = stepMs)
+    private suspend fun tick(live: LiveSession, stepMs: Long?): Frame? = try {
+        live.tick(stepMs = stepMs)
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
         log("프레임 루프 틱 실패: $e")
@@ -241,12 +244,12 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         null
     }
 
-    private suspend fun next(p: Pacing, step: Pacing.Step, t: Long) {
+    private suspend fun next(pace: Pacing, step: Pacing.Step, time: Long) {
         when {
-            step.settled -> settle(p, settled = true)
-            !_watching.value && p.sinceInput(t) >= Pacing.UNWATCHED_MS -> settle(p, settled = step.calm)
+            step.settled -> settle(pace, settled = true)
+            !_watching.value && pace.sinceInput(time) >= Pacing.UNWATCHED_MS -> settle(pace, settled = step.calm)
             else -> {
-                nextAt = t + step.intervalMs
+                nextAt = time + step.intervalMs
                 if (step.calm && waiters.isNotEmpty()) answer(waiters.toList(), settled = true)
                 expire(now())
             }
@@ -257,10 +260,10 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         _screen.value = LiveFrame(++screenSeq, img, rest)
     }
 
-    private suspend fun settle(p: Pacing, settled: Boolean) {
+    private suspend fun settle(pace: Pacing, settled: Boolean) {
         val claim = waiters.toList()
         waiters.clear()
-        if (p.changedAny || claim.isNotEmpty() || inputSeq > (lastShot?.inputSeq ?: 0)) {
+        if (pace.changedAny || claim.isNotEmpty() || inputSeq > (lastShot?.inputSeq ?: 0)) {
             val shot = try {
                 shot(claim.any { it.semantics }, settled, claimed = claim.isNotEmpty())
             } catch (e: Exception) {
@@ -272,13 +275,13 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
             }
             claim.forEach { it.reply.complete(shot) }
             _shots.tryEmit(shot)
-        } else report(p, now())
+        } else report(pace, now())
         rest()
     }
 
     private suspend fun shot(semantics: Boolean, settled: Boolean, claimed: Boolean): SettledShot {
-        val t = now()
-        pacing?.let { report(it, t) }
+        val time = now()
+        pacing?.let { report(it, time) }
         val shot = SettledShot(inputSeq, frameSeq, render(semantics), _report.value.stats, settled, claimed)
         lastShot = shot
         lastShotSemantics = semantics
@@ -286,25 +289,25 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         return shot
     }
 
-    private suspend fun expire(t: Long) {
-        val late = waiters.filter { it.deadline <= t }
+    private suspend fun expire(time: Long) {
+        val late = waiters.filter { it.deadline <= time }
         if (late.isNotEmpty()) answer(late, settled = false)
     }
 
     private suspend fun answer(those: List<Waiter>, settled: Boolean) {
         waiters -= those.toSet()
-        val s = try {
+        val shown = try {
             shot(those.any { it.semantics }, settled, claimed = true)
         } catch (e: Throwable) {
             those.forEach { it.reply.completeExceptionally(e) }
             if (e is CancellationException) throw e
             return
         }
-        those.forEach { it.reply.complete(s) }
+        those.forEach { it.reply.complete(shown) }
     }
 
-    private fun report(p: Pacing, t: Long) {
-        _report.value = FrameReport(p.stats(t), p.trace.toList())
+    private fun report(pace: Pacing, time: Long) {
+        _report.value = FrameReport(pace.stats(time), pace.trace.toList())
     }
 
     private fun rest() {
@@ -312,8 +315,8 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         nextAt = null
     }
 
-    private fun fail(e: Exception) {
-        waiters.forEach { it.reply.completeExceptionally(e) }
+    private fun fail(cause: Exception) {
+        waiters.forEach { it.reply.completeExceptionally(cause) }
         waiters.clear()
     }
 

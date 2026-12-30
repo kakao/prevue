@@ -61,7 +61,7 @@ internal class TouchCover(
 
     private fun ComposeNode.has(x: Int, y: Int) = x in bounds[0] until bounds[2] && y in bounds[1] until bounds[3]
 
-    private fun ComposeNode.view() = ViewNode(name, fileName, lineNumber, bounds[0], bounds[1], bounds[2], bounds[3])
+    private fun ComposeNode.view() = ViewNode(name, fileName, lineNumber, bounds[0], bounds[1], bounds[2], bounds[3], window = window)
 
     private fun identities(of: List<Any>): Set<Any> = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>()).apply { addAll(of) }
 }

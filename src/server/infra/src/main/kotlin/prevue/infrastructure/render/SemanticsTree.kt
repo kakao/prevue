@@ -12,7 +12,7 @@ import prevue.common.runCatchingCancellable
 internal object SemanticsTree {
     class Read(val nodes: List<SemanticNode>, val failure: Throwable?)
 
-    fun read(root: View): Read {
+    fun read(root: View, window: ComposeWindow = ComposeWindow.CONTENT): Read {
         val view = composeView(root) ?: return Read(emptyList(), null)
         val keys = Keys(view.javaClass.classLoader)
         val owner = view.javaClass.getMethod("getSemanticsOwner").invoke(view)
@@ -21,8 +21,9 @@ internal object SemanticsTree {
         val nodes = buildList {
             fun walk(node: Any) {
                 if (!placed(node)) return
-                runCatchingCancellable { semantics(node, keys)?.let { s -> box(node)?.let { b -> add(node(b, s, size(node), id(node))) } } }
-                    .onFailure { failure = failure ?: it }
+                runCatchingCancellable {
+                    semantics(node, keys)?.let { said -> box(node)?.let { box -> add(node(box, said, size(node), id(node)).on(window)) } }
+                }.onFailure { failure = failure ?: it }
                 children(node).forEach { walk(it) }
             }
             walk(top)
@@ -30,17 +31,17 @@ internal object SemanticsTree {
         return Read(nodes, failure)
     }
 
-    fun composeView(v: View): View? {
-        if (runCatchingCancellable { v.javaClass.getMethod("getSemanticsOwner") }.isSuccess) return v
-        if (v !is ViewGroup) return null
-        return (0 until v.childCount).firstNotNullOfOrNull { composeView(v.getChildAt(it)) }
+    fun composeView(view: View): View? {
+        if (runCatchingCancellable { view.javaClass.getMethod("getSemanticsOwner") }.isSuccess) return view
+        if (view !is ViewGroup) return null
+        return (0 until view.childCount).firstNotNullOfOrNull { composeView(view.getChildAt(it)) }
     }
 
     private class Keys(cl: ClassLoader?) {
         private val props = holder(cl, "SemanticsProperties")
         private val acts = holder(cl, "SemanticsActions")
         private fun holder(cl: ClassLoader?, name: String) = Class.forName("androidx.compose.ui.semantics.$name", true, cl).getField("INSTANCE").get(null)
-        private fun of(o: Any, getter: String): Any? = runCatchingCancellable { o.javaClass.getMethod(getter).invoke(o) }.getOrNull()
+        private fun of(holder: Any, getter: String): Any? = runCatchingCancellable { holder.javaClass.getMethod(getter).invoke(holder) }.getOrNull()
         val text = of(props, "getText")
         val contentDescription = of(props, "getContentDescription")
         val stateDescription = of(props, "getStateDescription")
@@ -54,52 +55,52 @@ internal object SemanticsTree {
         val focused = of(props, "getFocused")
         val progress = of(props, "getProgressBarRangeInfo")
         val actions = listOf("click" to "getOnClick", "longClick" to "getOnLongClick", "scrollBy" to "getScrollBy", "setText" to "getSetText")
-            .mapNotNull { (n, g) -> of(acts, g)?.let { n to it } }
+            .mapNotNull { (name, getter) -> of(acts, getter)?.let { name to it } }
     }
 
-    private fun semantics(node: Any, k: Keys): Semantics? {
+    private fun semantics(node: Any, keys: Keys): Semantics? {
         val config = method(node, "getConfig", 0).invoke(node)
         val contains = method(config, "contains", 1)
         val get = method(config, "get", 1)
         fun has(key: Any?) = key != null && contains.invoke(config, key) as Boolean
         fun value(key: Any?): Any? = if (has(key)) get.invoke(config, key) else null
         fun texts(key: Any?) = (value(key) as? List<*>)?.mapNotNull { it?.toString() }?.takeIf { it.isNotEmpty() }?.joinToString("\n")
-        val s = Semantics(
-            text = texts(k.text),
-            contentDescription = texts(k.contentDescription),
-            stateDescription = value(k.stateDescription)?.toString(),
-            editableText = value(k.editableText)?.toString(),
-            heading = has(k.heading),
-            role = value(k.role)?.toString(),
-            testTag = value(k.testTag)?.toString(),
-            selected = value(k.selected) as? Boolean,
-            toggleableState = (value(k.toggleableState) as? Enum<*>)?.name,
-            disabled = has(k.disabled),
-            focused = value(k.focused) == true,
-            progress = value(k.progress)?.let { progress(it) },
-            actions = k.actions.filter { (_, key) -> has(key) }.map { it.first }.toSet(),
+        val read = Semantics(
+            text = texts(keys.text),
+            contentDescription = texts(keys.contentDescription),
+            stateDescription = value(keys.stateDescription)?.toString(),
+            editableText = value(keys.editableText)?.toString(),
+            heading = has(keys.heading),
+            role = value(keys.role)?.toString(),
+            testTag = value(keys.testTag)?.toString(),
+            selected = value(keys.selected) as? Boolean,
+            toggleableState = (value(keys.toggleableState) as? Enum<*>)?.name,
+            disabled = has(keys.disabled),
+            focused = value(keys.focused) == true,
+            progress = value(keys.progress)?.let { progress(it) },
+            actions = keys.actions.filter { (_, key) -> has(key) }.map { it.first }.toSet(),
         )
-        return s.takeUnless { it == Semantics() }
+        return read.takeUnless { it == Semantics() }
     }
 
-    private fun progress(info: Any): Progress? = runCatchingCancellable {
-        val current = info.javaClass.getMethod("getCurrent").invoke(info) as Float
-        val range = info.javaClass.getMethod("getRange").invoke(info)
+    private fun progress(progress: Any): Progress? = runCatchingCancellable {
+        val current = progress.javaClass.getMethod("getCurrent").invoke(progress) as Float
+        val range = progress.javaClass.getMethod("getRange").invoke(progress)
         fun end(name: String) = (range.javaClass.getMethod(name).invoke(range) as Number).toFloat()
-        val steps = info.javaClass.getMethod("getSteps").invoke(info) as Int
+        val steps = progress.javaClass.getMethod("getSteps").invoke(progress) as Int
         Progress(current, end("getStart"), end("getEndInclusive"), steps)
     }.getOrNull()
 
     private fun box(node: Any): List<Int>? = runCatchingCancellable {
-        val r = method(node, "getBoundsInWindow", 0).invoke(node)
-        listOf("getLeft", "getTop", "getRight", "getBottom").map { (method(r, it, 0).invoke(r) as Float).roundToInt() }
+        val bounds = method(node, "getBoundsInWindow", 0).invoke(node)
+        listOf("getLeft", "getTop", "getRight", "getBottom").map { (method(bounds, it, 0).invoke(bounds) as Float).roundToInt() }
     }.getOrNull()?.takeIf { it[2] > it[0] && it[3] > it[1] }
 
     // 외부: 게으른 목록은 재사용을 기다리는 아이템을 배치하지 않은 채(isDeactivated) 시맨틱 트리에 남겨 두고, 그 박스가 보이는 아이템과 겹친다
     private fun placed(node: Any): Boolean = runCatchingCancellable {
-        val info = method(node, "getLayoutInfo", 0).invoke(node)
-        val (isPlaced, isDeactivated) = flags.get(info.javaClass)
-        (isPlaced?.invoke(info) as? Boolean ?: true) && !(isDeactivated?.invoke(info) as? Boolean ?: false)
+        val layout = method(node, "getLayoutInfo", 0).invoke(node)
+        val (isPlaced, isDeactivated) = flags.get(layout.javaClass)
+        (isPlaced?.invoke(layout) as? Boolean ?: true) && !(isDeactivated?.invoke(layout) as? Boolean ?: false)
     }.getOrDefault(true)
 
     private val flags = object : ClassValue<Pair<Method?, Method?>>() {
@@ -109,16 +110,20 @@ internal object SemanticsTree {
         }
     }
 
-    private fun node(b: List<Int>, s: Semantics, size: Pair<Int, Int>?, id: Int?) =
-        SemanticNode(b[0], b[1], b[2], b[3], s, size?.first ?: (b[2] - b[0]), size?.second ?: (b[3] - b[1]), id)
+    private fun node(box: List<Int>, semantics: Semantics, size: Pair<Int, Int>?, id: Int?) =
+        SemanticNode(box[0], box[1], box[2], box[3], semantics, size?.first ?: (box[2] - box[0]), size?.second ?: (box[3] - box[1]), id)
+
+    private fun SemanticNode.on(window: ComposeWindow) = copy(
+        left = left + window.left, top = top + window.top, right = right + window.left, bottom = bottom + window.top, window = window.id,
+    )
 
     private fun id(node: Any): Int? = runCatchingCancellable { method(node, "getId", 0).invoke(node) as Int }.getOrNull()
 
     // 외부: SemanticsNode.size 는 IntSize 값 클래스라 JVM 에서 너비(위 32비트)·높이(아래 32비트)를 묶은 long 이고 게터 이름이 맹글링된다
     private fun size(node: Any): Pair<Int, Int>? = runCatchingCancellable {
         val get = sizes.get(node.javaClass) ?: return null
-        val v = get.invoke(node) as Long
-        (v shr 32).toInt() to (v and 0xFFFFFFFFL).toInt()
+        val packed = get.invoke(node) as Long
+        (packed shr 32).toInt() to (packed and 0xFFFFFFFFL).toInt()
     }.getOrNull()
 
     private val sizes = object : ClassValue<Method?>() {

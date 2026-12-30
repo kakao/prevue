@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.domain.model.LazyItem
+import prevue.domain.model.LazyList
 import prevue.domain.model.LiveTree
 import prevue.domain.model.ViewNode
 import prevue.domain.policy.NodeTarget.Pick
 
 class NodeTargetTest {
-    private fun n(name: String, line: Int, l: Int, t: Int, r: Int, b: Int, file: String = "Card.kt") = ViewNode(name, file, line, l, t, r, b)
+    private fun n(name: String, line: Int, left: Int, top: Int, right: Int, bottom: Int, file: String = "Card.kt") = ViewNode(name, file, line, left, top, right, bottom)
     private val screen = LiveTree(1000, 2000, emptyList())
 
     @Test fun `파일은 베이스네임으로 맞추고 번호는 1부터`() {
@@ -29,9 +31,9 @@ class NodeTargetTest {
             n("Button", 30, 0, 100, 200, 200), n("Text", 30, 20, 120, 180, 180),
             n("remember", 30, 0, 0, 0, 0), n("Button", 31, 0, 0, 10, 10),
         )
-        val c = NodeTarget.candidates(nodes, NodeTarget.Spec("Card.kt", 30, null))
-        assertEquals(listOf(100, 900), c.map { it.top })
-        assertTrue(c.all { it.name == "Button" })
+        val candidates = NodeTarget.candidates(nodes, NodeTarget.Spec("Card.kt", 30, null))
+        assertEquals(listOf(100, 900), candidates.map { it.top })
+        assertTrue(candidates.all { it.name == "Button" })
     }
 
     @Test fun `이름 있는 노드가 있으면 이름 없는 그룹은 뺀다`() {
@@ -41,11 +43,11 @@ class NodeTargetTest {
     }
 
     @Test fun `하나면 그것 · 여럿이면 고르게 · 번호가 넘치면 없다`() {
-        val a = n("A", 1, 0, 0, 10, 10); val b = n("B", 1, 0, 50, 10, 60)
-        assertEquals(Pick.Hit(a, 1, 1), NodeTarget.pick(listOf(a), null))
-        assertEquals(Pick.Choose(listOf(a, b)), NodeTarget.pick(listOf(a, b), null))
-        assertEquals(Pick.Hit(b, 2, 2), NodeTarget.pick(listOf(a, b), 2))
-        assertEquals(Pick.NoSuch(3, listOf(a, b)), NodeTarget.pick(listOf(a, b), 3))
+        val first = n("A", 1, 0, 0, 10, 10); val second = n("B", 1, 0, 50, 10, 60)
+        assertEquals(Pick.Hit(first, 1, 1), NodeTarget.pick(listOf(first), null))
+        assertEquals(Pick.Choose(listOf(first, second)), NodeTarget.pick(listOf(first, second), null))
+        assertEquals(Pick.Hit(second, 2, 2), NodeTarget.pick(listOf(first, second), 2))
+        assertEquals(Pick.NoSuch(3, listOf(first, second)), NodeTarget.pick(listOf(first, second), 3))
         assertEquals(Pick.Missing, NodeTarget.pick(emptyList(), null))
     }
 
@@ -73,5 +75,13 @@ class NodeTargetTest {
         val grid = listOf(0, 213, 1000, 2000)
         assertEquals(listOf(489, 213, 903, 225), NodeTarget.visibleBox(ViewNode("Cut", "Grid.kt", 1, 489, -93, 903, 225, grid), screen))
         assertEquals(listOf(0, 1950, 100, 2000), NodeTarget.visibleBox(n("C", 1, 0, 1950, 100, 2050), screen))
+    }
+
+    @Test fun `목록 위에 뜬 팝업의 노드는 뒤 목록의 순번으로 세지 않는다`() {
+        val back = LazyList(0, 0, 1000, 2000, true, 40, (0 until 10).map { LazyItem(it, it, 0, it * 200, 1000, it * 200 + 200) })
+        val front = LazyList(200, 500, 800, 1100, true, 9, listOf(LazyItem(3, 3, 200, 500, 800, 1100)), window = 1)
+        val row = n("Row", 7, 200, 500, 800, 1100).copy(window = 1)
+        assertNull(NodeTarget.number(listOf(row), listOf(back)).list)
+        assertEquals(4 to front, NodeTarget.number(listOf(row), listOf(back, front)).let { it.all.single().n to it.list })
     }
 }

@@ -41,9 +41,21 @@ try {
   await check(first, `!document.hidden && document.querySelector('#shot').dataset.url?.startsWith('/stream')`, "4개 탭 중 보이는 탭만 스트림 유지");
   await first.evaluate(`window.__touches=[];const base=window.fetch;window.fetch=async(u,...a)=>{const envelope=JSON.parse(a[0]?.body||'{}');const entry=envelope.path?.endsWith('/touch')?{done:false,body:envelope.body}:null;if(entry)__touches.push(entry);const r=await base(u,...a);if(entry)entry.done=r.ok;return r};`);
   const point = await first.evaluate(`fetch('/viewer/catchup',{method:'POST',headers:{'Content-Type':'application/json'}}).then(r=>r.json()).then(d=>fetch(d.treeUrl)).then(r=>r.json()).then(d=>{const nodes=[];const walk=ns=>ns.forEach(n=>{if(n.name==='Text'&&n.fileName==='FilterScreen.kt'&&n.lineNumber===57)nodes.push(n);walk(n.children||[])});walk(d.composeViewInfo);const n=nodes.sort((a,b)=>a.bounds[0]-b.bounds[0])[1].bounds;const img=document.querySelector('#shot'),r=img.getBoundingClientRect(),k=r.width/Number(img.dataset.fullW);return{x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})`);
+  await first.evaluate(`{
+    const shot = document.querySelector('#shot');
+    window.__frameTypes = [];
+    shot.addEventListener('load', async function track() {
+      if (!__touches.length || !shot.dataset.url?.startsWith('/stream')) return;
+      const index = __frameTypes.push(null) - 1;
+      const frame = await fetch(shot.currentSrc);
+      __frameTypes[index] = frame.headers.get('Content-Type');
+      if (__frameTypes[index] === 'image/png' && __frameTypes.includes('image/jpeg')) shot.removeEventListener('load', track);
+    });
+  }`);
   for (const type of ["mousePressed", "mouseReleased"]) await first.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
   await first.until(`__touches.length===2 && __touches.every(t=>t.done)`, 2500);
   await check(first, `__touches[0].body.type==='press' && __touches[1].body.type==='release'`, "여러 탭에서도 실제 누름과 뗌의 응답 완료");
+  await first.until(`__frameTypes.includes('image/jpeg') && __frameTypes.at(-1)==='image/png'`);
   let cards = 0;
   const walk = ns => { for (const n of ns) { if (n.name === "DrinkCard" && n.fileName === "FilterScreen.kt") cards++; walk(n.children || []); } };
   for (const end = Date.now() + 3000; Date.now() < end;) {

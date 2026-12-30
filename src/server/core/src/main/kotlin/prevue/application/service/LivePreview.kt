@@ -22,6 +22,7 @@ import prevue.domain.model.FrameReport
 import prevue.domain.model.LiveTree
 import prevue.domain.model.Miss
 import prevue.domain.model.Pointed
+import prevue.domain.model.Popup
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.RenderArtifact
 import prevue.domain.model.EdgeToEdge
@@ -91,7 +92,7 @@ class LivePreview @Inject internal constructor(
         val cover = if (Aiming.startsPress(press.type)) engine.cover(aim.node, press.x, press.y) else Cover.Clear
         return when (cover) {
             Cover.Clear -> press(ed, press, aim)
-            is Cover.By -> TouchResult.Missed(Miss.Covered(at, Aiming.coverer(cover.path, tree) { sources.candidates(it).isNotEmpty() }))
+            is Cover.By -> TouchResult.Missed(Miss.Covered(at, Aiming.coverer(cover.path, tree, ::isOurs)))
             is Cover.Unknown -> press(ed, press, aim).warned("다른 요소에 덮였는지 확인하지 못하고 눌렀다 — 그림에서 확인한다: ${cover.why}")
         }
     }
@@ -128,7 +129,7 @@ class LivePreview @Inject internal constructor(
 
     suspend fun scroll(screens: Double?, horizontal: Boolean, at: String?, by: String, until: String? = null): ScrollResult = ws.exclusive { ed ->
         val spec = at?.let { NodeTarget.parse(it) ?: return@exclusive ScrollResult.Missed(Miss.BadAt(it)) }
-        val target = until?.takeIf { it.isNotBlank() }?.let(ScrollUntil::parse)
+        val target = until?.let(ScrollUntil::parse)
         val startNs = monotonic.nowNs()
         live.session(ed, startNs, by)?.let { return@exclusive ScrollResult.Settled(it, inputSent = false, container = null, moved = false) }
         val before = engine.look(semantics = true)
@@ -136,38 +137,58 @@ class LivePreview @Inject internal constructor(
             val failed = live.finish(ed, before.pending, null, startNs, by)
             return@exclusive ScrollResult.Settled(failed, inputSent = false, container = null, moved = false)
         }
-        val found = when (val picked = Scrolling.pick(at, spec, horizontal, before.tree)) {
+        val found = when (val picked = Scrolling.pick(at, spec, horizontal, before.tree, front(spec, before.tree))) {
             is Scrolling.Picked.Missed -> return@exclusive ScrollResult.Missed(picked.miss)
             is Scrolling.Picked.Found -> picked
         }
-        val box = found.container.box
-        val amount = Scrolling.screens(screens, target != null)
-        val side = ScrollReport.Pane(box, !horizontal, amount > 0, found.frame)
-        val seek = target?.let { Scrolling.Seek(it, before.tree, side) }
-        val passage = ScrollPassed(before.tree, side)
-        if (seek?.whole == true) {
-            val shot = engine.settledLatest(semantics = true)
-            val shown = live.settled(ed, shot, startNs, by)
-            val result = ScrollResult.Settled(shown, inputSent = false, found.container, moved = false, target = seek.observed)
-            return@exclusive result.reported(passage, shot.look, side, seek)
+        val course = Scrolling.course(found, Scrolling.screens(screens, target != null), horizontal, before.tree)
+        val seek = target?.let { Scrolling.Seek(it, before.tree, course.pane, course.around) }
+        val ride = Ride(ed, by, startNs, found, course, ScrollPassed(before.tree, course.pane), seek)
+        when {
+            seek?.whole == true -> ride.landed(engine.settledLatest(semantics = true), inputSent = false)
+            rollsElsewhere(found, course.roll) -> ScrollResult.Missed(behind(found, course.roll, before.tree))
+            else -> ride.rolled()
         }
-        val roll = Scrolling.roll(box, amount, horizontal)
-        val wheel = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
-        if (!wheel.ok) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: "", wheel.delivery))
-        val shot = engine.settled(wheel.seq, semantics = true)
-        val shown = live.settled(ed, shot, startNs, by)
-        val moved = Scrolling.moved(before.tree, shot.look.tree, box)
-        val result = ScrollResult.Settled(shown, inputSent = true, found.container, moved, target = seek?.observed)
-        result.reported(passage, shot.look, side, seek)
     }
+
+    private class Ride(
+        val ed: WorkspaceEditor, val by: String, val startNs: Long, val found: Scrolling.Picked.Found, val course: Scrolling.Course,
+        val passage: ScrollPassed, val seek: Scrolling.Seek?,
+    )
+
+    private suspend fun Ride.rolled(): ScrollResult {
+        val roll = course.roll
+        val wheel = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
+        if (!wheel.ok) return ScrollResult.Missed(Miss.Broken(found.container.at.orEmpty(), wheel.delivery))
+        return landed(engine.settled(wheel.seq, semantics = true), inputSent = true)
+    }
+
+    private suspend fun Ride.landed(shot: SettledShot, inputSent: Boolean): ScrollResult {
+        val shown = live.settled(ed, shot, startNs, by)
+        val pane = course.pane
+        val moved = inputSent && Scrolling.moved(passage.before, shot.look.tree, pane.box, pane.window)
+        return ScrollResult.Settled(shown, inputSent, found.container, moved, target = seek?.observed).reported(passage, shot.look, pane, seek)
+    }
+
+    private suspend fun front(aimed: NodeTarget.Spec?, tree: LiveTree): Popup? =
+        if (aimed == null) engine.popupAt(tree.width / 2, tree.height / 2) else null
+
+    private suspend fun rollsElsewhere(found: Scrolling.Picked.Found, roll: Scrolling.Roll): Boolean =
+        found.node != null && (engine.popupAt(roll.x, roll.y)?.id ?: 0) != found.window
+
+    private suspend fun behind(found: Scrolling.Picked.Found, roll: Scrolling.Roll, tree: LiveTree): Miss.Behind {
+        val cover = found.node?.let { engine.cover(it, roll.x, roll.y) } as? Cover.By
+        return Miss.Behind(found.container.at.orEmpty(), cover?.let { by -> Aiming.coverer(by.path, tree, ::isOurs) })
+    }
+
+    private fun isOurs(file: String) = sources.candidates(file).isNotEmpty()
 
     private fun ScrollResult.Settled.reported(
         passage: ScrollPassed, after: LiveLook, pane: ScrollReport.Pane, seek: Scrolling.Seek?,
     ): ScrollResult.Settled {
         if (!after.out.ok) return this
-        val ours = { file: String -> sources.candidates(file).isNotEmpty() }
-        val report = ScrollReport.of(passage.before, after.tree, pane.copy(moved = moved), ours, passage)
-        val match = seek?.found(after.tree, ours)
+        val report = ScrollReport.of(passage.before, after.tree, pane.copy(moved = moved), ::isOurs, passage)
+        val match = seek?.found(after.tree, ::isOurs)
         return copy(
             target = seek?.let { if (match?.whole == true) ActionOutcome.SUCCEEDED else ActionOutcome.FAILED },
             container = container?.copy(list = report.list), appeared = report.appeared, disappeared = report.disappeared,

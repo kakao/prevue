@@ -1,35 +1,42 @@
 package prevue.infrastructure.controller.http
 
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
-import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.SystemClocks
-import prevue.server.fake.realDispatchers
+import prevue.infrastructure.json.Json
+import prevue.server.fake.FakeClock
+import prevue.server.fake.Fixture
+import prevue.server.fake.awaitBoardFilled
 
 class RequestAuthTest {
-    private val directory = Files.createTempDirectory("prevue-auth").toFile()
-    private val agent = "12".repeat(32)
-    private val viewer = "ab".repeat(32)
+    private val fx = Fixture(previews = 2)
+    private val agentKey = "12".repeat(32)
+    private val viewerKey = "ab".repeat(32)
     private val stops = AtomicInteger()
-    private val clock = SystemClocks.monotonic
-    private val seat = HttpSeat(0, null, directory, directory, RequestAuth(agent, viewer, clock))
-    private val gateway = HttpGateway(clock, seat, emptyList(), EmptyCoroutineContext, realDispatchers) { stops.incrementAndGet() }
-    private val port = gateway.run { start(); boundPort }
-
-    @AfterEach fun close() {
-        runBlocking { gateway.stop() }
-        directory.deleteRecursively()
+    private val served = fx.served {
+        val hooks = EntryHooks(it.port, RequestAuth(agentKey, viewerKey, SystemClocks.monotonic)) { stops.incrementAndGet() }
+        fx.graph(clock = FakeClock(start = fx.file.lastModified()), hooks = hooks)
     }
+    private val port = served.port
+    private val gateway = served.graph.entryPoints.gateway
+
+    @AfterEach fun close() = fx.close()
 
     private fun connection(path: String, post: Boolean = false): HttpURLConnection =
         (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).apply {
+            connectTimeout = 3000
+            readTimeout = 3000
             if (post) {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
@@ -46,12 +53,37 @@ class RequestAuthTest {
         return id
     }
 
-    private fun post(path: String, key: String, id: String, body: String, actual: String = body): Int {
-        val signature = Signer(key).sign("request\n$port\n$id\nPOST\n$path\n", body.toByteArray())
-        val response = connection(path, true)
+    private fun signed(path: String, key: String, id: String, body: String?, actual: String? = body): HttpURLConnection {
+        val method = if (body == null) "GET" else "POST"
+        val signature = Signer(key).sign("request\n$port\n$id\n$method\n$path\n", body.orEmpty().toByteArray())
+        val response = connection(path, body != null)
         response.setRequestProperty("X-Prevue-Proof", "$id:$signature")
-        response.outputStream.use { it.write(actual.toByteArray()) }
-        return response.responseCode.also { response.disconnect() }
+        if (actual != null) response.outputStream.use { it.write(actual.toByteArray()) }
+        return response
+    }
+
+    private fun post(path: String, key: String, id: String, body: String, actual: String = body): Int =
+        signed(path, key, id, body, actual).run { responseCode.also { disconnect() } }
+
+    private fun json(path: String, key: String, body: String?, code: Int): Map<*, *> {
+        val id = challenge(if (key == agentKey) "/server" else "/viewer/request", key)
+        val response = signed(path, key, id, body)
+        try {
+            assertEquals(code, response.responseCode, path)
+            val bytes = (if (code < 400) response.inputStream else response.errorStream).use { it.readBytes() }
+            assertTrue(Signer(key).matches(response.getHeaderField("X-Prevue-Reply"), "response\n$id\n$code\n", bytes))
+            return Json.parse(bytes.decodeToString()) as Map<*, *>
+        } finally {
+            response.disconnect()
+        }
+    }
+
+    private fun agent(path: String, body: Map<String, Any>? = null, code: Int = 200) =
+        json(path, agentKey, body?.let { Json.str(it) }, code)
+
+    private fun viewer(path: String, body: Map<String, Any>? = null, code: Int = 200): Map<*, *> {
+        val request = mapOf("path" to path, "method" to if (body == null) "GET" else "POST")
+        return json("/viewer/request", viewerKey, Json.str(if (body == null) request else request + ("body" to body)), code)
     }
 
     @Test fun missingAndForgedRequestsNeverReachRoutes() {
@@ -59,16 +91,16 @@ class RequestAuthTest {
         for (path in listOf("/", "/status", "/identity", "/server", "/events", "/stream", "/viewer/state", "/index.html")) {
             assertEquals(401, connection(path).responseCode, path)
         }
-        val id = challenge("/server", agent)
-        assertEquals(401, post("/shutdown", viewer, id, "{}"))
-        assertEquals(401, post("/shutdown", agent, challenge("/server", agent), "{}", "{ }"))
+        val id = challenge("/server", agentKey)
+        assertEquals(401, post("/shutdown", viewerKey, id, "{}"))
+        assertEquals(401, post("/shutdown", agentKey, challenge("/server", agentKey), "{}", "{ }"))
         assertEquals(0, stops.get())
         assertEquals(initial, gateway.lastActivityNs)
     }
 
     @Test fun oneUseEvenWhenTwoRequestsRace() {
-        val id = challenge("/server", agent)
-        val calls = (1..2).map { java.util.concurrent.CompletableFuture.supplyAsync { post("/shutdown", agent, id, "{}") } }
+        val id = challenge("/server", agentKey)
+        val calls = (1..2).map { java.util.concurrent.CompletableFuture.supplyAsync { post("/shutdown", agentKey, id, "{}") } }
         val codes = calls.map { it.get() }
         assertEquals(listOf(200, 401), codes.sorted())
         assertEquals(1, stops.get())
@@ -77,18 +109,109 @@ class RequestAuthTest {
     @Test fun viewerCanReadRenderedPostureImages() {
         val path = "/viewer/request"
         val name = "AdaptivePearlPreview@original-0.png"
-        directory.resolve(name).writeBytes(byteArrayOf(1))
+        fx.renderer.outDir.resolve(name).writeBytes(byteArrayOf(1))
         val body = """{"method":"GET","path":"/$name?t=123"}"""
-        assertEquals(200, post(path, viewer, challenge(path, viewer), body))
+        assertEquals(200, post(path, viewerKey, challenge(path, viewerKey), body))
     }
 
     @Test fun viewerCannotInvokeAgentOrReadArbitraryFiles() {
-        val path = "/viewer/request"
-        for (target in listOf("/shutdown", "/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {
-            val method = if (target == "/shutdown") "POST" else "GET"
-            val body = """{"method":"$method","path":"$target","body":{}}"""
-            assertEquals(403, post(path, viewer, challenge(path, viewer), body), target)
+        val refused = mapOf("error" to "Viewer operation not allowed")
+        for (path in listOf("/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {
+            assertEquals(refused, viewer(path, code = 403), path)
+        }
+        for (path in listOf("/shutdown", "/show", "/wait", "/touch")) {
+            assertEquals(refused, viewer(path, emptyMap(), 403), path)
         }
         assertEquals(0, stops.get())
+    }
+
+    @Test fun onlyAgentInputErrorsCarryAnExitCode() {
+        val missingTarget = agent("/show", emptyMap(), 400)
+        val missingFile = viewer("/viewer/open", emptyMap(), 400)
+        for (body in listOf(missingTarget, missingFile)) {
+            assertEquals(false, body["ok"])
+            assertTrue(body["error"] is String)
+        }
+        assertEquals("Failed", missingTarget["outcome"])
+        assertEquals(1L, missingTarget["exitCode"])
+        assertEquals(setOf("ok", "error"), missingFile.keys)
+    }
+
+    @Test fun agentOpensBoard() = checkBoard(fromViewer = false, partial = false)
+    @Test fun viewerOpensBoard() = checkBoard(fromViewer = true, partial = false)
+    @Test fun agentOpensPartiallyFailedBoard() = checkBoard(fromViewer = false, partial = true)
+    @Test fun viewerOpensPartiallyFailedBoard() = checkBoard(fromViewer = true, partial = true)
+
+    private fun openFromViewer() {
+        val gate = CountDownLatch(1)
+        fx.renderer.showGate = gate
+        try {
+            assertEquals(mapOf("ok" to true), viewer("/viewer/open", mapOf("file" to fx.file.path)))
+            assertTrue(fx.renderer.showEntered.tryAcquire(3, TimeUnit.SECONDS))
+            assertEquals(true, agent("/status")["busy"])
+        } finally {
+            gate.countDown()
+        }
+        runBlocking { served.graph.presenter.drain() }
+    }
+
+    private fun checkBoard(fromViewer: Boolean, partial: Boolean) {
+        if (partial) fx.renderer.writeThrows = "Card1" to IOException("disk full")
+        val code = if (partial) 422 else 200
+        val expected = listOf(true, !partial)
+        fun checkResult(result: Map<*, *>) {
+            assertEquals(fx.file.path, result["file"])
+            assertEquals("BoardDone", result["outcome"])
+            assertEquals(!partial, result["ok"])
+            assertEquals(listOf(!partial, if (partial) null else true), listOf(result["rendered"], result["fresh"]))
+            assertEquals(if (partial) 1L else 0L, result["exitCode"])
+            val cards = result["cards"] as List<*>
+            assertEquals(expected, cards.map { (it as Map<*, *>)["rendered"] })
+            if (partial) assertEquals("EXCEPTION", (cards[1] as Map<*, *>)["failure"])
+        }
+        if (fromViewer) openFromViewer()
+        else checkResult(agent("/show", mapOf("target" to fx.file.path, "by" to "agent"), code))
+        served.graph.workspace.awaitBoardFilled()
+        checkResult(agent("/wait", mapOf("files" to listOf(fx.file.path), "timeout" to 2, "by" to "agent"), code))
+        val board = agent("/status")["board"] as Map<*, *>
+        val displayed = viewer("/viewer/state")["board"] as Map<*, *>
+        assertEquals(fx.file.path, board["file"])
+        assertEquals(board["file"], displayed["file"])
+        val cards = board["cards"] as List<*>
+        val visible = (displayed["groups"] as List<*>).flatMap { (it as Map<*, *>)["cards"] as List<*> }
+        assertEquals(expected, cards.map { (it as Map<*, *>)["rendered"] })
+        assertEquals(expected, visible.map { (it as Map<*, *>)["ok"] })
+        visible.forEachIndexed { index, row ->
+            val card = row as Map<*, *>
+            assertEquals("Card$index", card["previewId"])
+            assertEquals(true, card["rendered"])
+            assertEquals((cards[index] as Map<*, *>)["imageUrl"], card["imageUrl"])
+            assertEquals(expected[index], card["imageUrl"] is String)
+            assertEquals(!expected[index], card["failure"] != null)
+        }
+    }
+
+    @Test fun sameTouchReachesRendererWithDifferentReplies() {
+        agent("/show", mapOf("target" to fx.file.path))
+        val point = mapOf("x" to 12, "y" to 34)
+        val settled = agent("/touch", point + ("action" to "long"))
+        assertEquals(true, settled["settled"])
+        assertEquals(listOf(12L, 34L), settled["point"])
+        assertTrue(settled["image"] is String)
+        assertEquals(listOf(Triple("long", 12, 34)), fx.renderer.touches)
+        val sent = agent("/touch", point + mapOf("action" to "long", "noSettle" to true))
+        assertEquals(false, sent["settled"])
+        assertEquals(listOf(0L, true), listOf(sent["exitCode"], sent["inputSent"]))
+        assertTrue("image" !in sent)
+        assertEquals(List(2) { Triple("long", 12, 34) }, fx.renderer.touches)
+        val release = CompletableDeferred<Unit>()
+        fx.renderer.onTouch = { _, _, _ -> release.await() }
+        try {
+            assertEquals(mapOf("ok" to true), viewer("/viewer/touch", point + ("type" to "long")))
+        } finally {
+            release.complete(Unit)
+        }
+        runBlocking { served.graph.presenter.drain() }
+        assertEquals(List(3) { Triple("long", 12, 34) }, fx.renderer.touches)
     }
 }

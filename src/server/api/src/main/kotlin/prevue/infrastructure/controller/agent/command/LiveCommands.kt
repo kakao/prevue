@@ -68,8 +68,9 @@ internal object Touch : Command(
 internal object Scroll : Command(
     "scroll", Runs.Route("POST", "/scroll"), Section.LIVE,
     Tool(
-        "Scroll the interactive card by screens (default 1, negative is up · left). until stops when that target is fully " +
-            "visible. The settled image comes inline; settled:false means it didn't stop in 3 seconds. " +
+        "Scroll the interactive card by screens (default 1, negative is up · left). While a dialog or menu is open, that is what " +
+            "scrolls; exitCode 1 with coveredBy means it is over the at container — close it, or scroll it without at. until stops " +
+            "when that target is fully visible, in a popup too. The settled image comes inline; settled:false means it didn't stop in 3 seconds. " +
             "exitCode 1 with actionSucceeded:true means it scrolled but the image failed or isn't current — don't scroll again for that.",
         pictures = Pictures.LIVE,
     ),

@@ -213,6 +213,17 @@ class ResultMapperTest {
         assertEquals(422, Miss.Covered("Chips.kt:3#1", null).status())
     }
 
+    @Test fun `다른 창 뒤의 목록이라 굴리지 않으면 그 창을 알린다`() {
+        val box = listOf(0, 10, 20, 30)
+        val behind = "List.kt:3 위에 다른 창(팝업 · 다이얼로그)이 떠 있어 굴리지 않았다 — 그 창을 닫거나, at 없이 불러 그 창을 굴린다"
+        assertEquals(
+            mapOf("ok" to false, "error" to behind, "coveredBy" to mapOf("name" to "Dialog", "bounds" to box)),
+            Miss.Behind("List.kt:3", Coverer(null, "Dialog", box)).toJson(),
+        )
+        assertEquals(mapOf("ok" to false, "error" to behind), Miss.Behind("List.kt:3", null).toJson())
+        assertEquals(422, Miss.Behind("List.kt:3", null).status())
+    }
+
     @Test fun `포커스된 필드가 없을 때의 문구`() {
         assertEquals(
             mapOf("ok" to false, "error" to "포커스된 텍스트 필드가 없다 — touch의 at 인자에 파일:라인을 지정해 필드를 먼저 누른다", "why" to "x"),
