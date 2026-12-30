@@ -320,12 +320,21 @@ internal class LayoutlibSession(
 
     fun type(root: ViewGroup, text: String): TextEntry {
         lateinit var entry: TextEntry
-        onSession {
-            val focused = root.findFocus()
-            entry = if (focused == null) TypeResult.NoField("포커스된 텍스트 필드가 없다")
-                else try { TextInput.insert(focused, text) } catch (e: Exception) { TypeResult.InputFailed("글자를 넣지 못했다: $e", InputDelivery.UNKNOWN) }
-        }
+        onSession { entry = insert(root, text) }
         return entry
+    }
+
+    private fun insert(root: ViewGroup, text: String): TextEntry {
+        val focused = try {
+            ComposeWindows.takingKeys(root).findFocus()
+        } catch (e: Exception) {
+            return TypeResult.InputFailed("글자를 넣지 못했다 — 키 입력을 받는 창을 가리지 못했다: $e", InputDelivery.NOT_SENT)
+        } ?: return TypeResult.NoField("포커스된 텍스트 필드가 없다")
+        return try {
+            TextInput.insert(focused, text)
+        } catch (e: Exception) {
+            TypeResult.InputFailed("글자를 넣지 못했다: $e", InputDelivery.UNKNOWN)
+        }
     }
 
     fun focusedViewName(): String? {

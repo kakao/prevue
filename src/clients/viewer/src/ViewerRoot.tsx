@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { attachPicture, gallery, openGallery, useGallery, useGalleryShown } from './app/gallery';
+import { GalleryDetail } from './app/GalleryDetail';
 import type { AppInfo } from './app/loadApp';
 import { copyText, revealProject } from './app/project-actions';
 import { railView } from './app/rail';
 import { ViewerShell } from './app/ViewerShell';
 import { findHosts } from './host';
-import { Gallery, GalleryEntry } from './components/Gallery';
-import { useGalleryShown, useLayer } from './gallery/layer';
 import { HelpButton, ShortcutHelp } from './features/shortcut-help';
 import { QuickOpen, QuickOpenToggle, type QuickOpenModel } from './features/quick-open';
 import { ChoicePopover, PointOverlay, type PointActions } from './components/PointOverlay';
@@ -18,7 +18,8 @@ import { TooltipLayer } from './shared/ui/Tooltip';
 import type { ShortcutGroup } from './shortcuts';
 import { swapImage } from './runtime/motion';
 import type { SceneDock } from './runtime/resize-scene';
-import type { ViewerState } from './state';
+import { activeKey, type ViewerState } from './state';
+import { Gallery, GalleryEntry } from './widgets/gallery';
 import { NotificationCapsule } from './widgets/notification-capsule';
 import { PreviewBoard, type BoardActions } from './widgets/preview-board';
 import { ProjectHeader } from './widgets/project-header';
@@ -46,7 +47,7 @@ const NOTHING_STALE: ViewerState['stale'] = [];
 export function ViewerRoot(props: ViewerProps) {
   const { state, quickOpen, statusState = state, connection = null, app = null, draw = 0, onDraw, onReady } = props;
   const { phrase, serverText } = useMessages();
-  const gallery = useGalleryShown(state, connection);
+  const covered = useGalleryShown(state, connection);
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
@@ -62,7 +63,8 @@ export function ViewerRoot(props: ViewerProps) {
   const header = state?.header ?? null;
   const name = header ? app?.name || header.repoLeaf : '';
   const tab = state?.tabs.find(tab => tab.active);
-  return <ViewerShell attach={attach} commit={commit} version={app?.prevue} rail={state && railView(state, gallery)} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
+  return <ViewerShell attach={attach} commit={commit} version={app?.prevue} rail={state && railView(state, covered)}
+    galleryEntry={<Entry on={covered} />} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     busy={statusOf(statusState, connection) === 'busy'} stale={!!state?.stale.length}
     project={hosts && <>
       {header && <title>{tab ? `${tab.name} — ${name}` : name}</title>}
@@ -75,9 +77,9 @@ export function ViewerRoot(props: ViewerProps) {
     </>}
     banner={hosts && <StaleBanner rows={state?.stale ?? NOTHING_STALE} serverText={serverText} />}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} text={phrase('build.notice')} />}
-    board={<PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={gallery} swapImage={swapImage} actions={props.board} />}
+    board={<PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={covered} swapImage={swapImage} actions={props.board} />}
     capsule={hosts && <Notifications />}>
-    {hosts && <Screens {...props} hosts={hosts} gallery={gallery} />}
+    {hosts && <Screens {...props} hosts={hosts} covered={covered} />}
   </ViewerShell>;
 }
 
@@ -87,14 +89,19 @@ function Notifications() {
   return <NotificationCapsule toasts={toasts} dismissLabel={phrase('capsule.dismiss')} onDismiss={dismissToast} />;
 }
 
-function Screens({ state, quickOpen, draw = 0, shortcuts = [], hosts, gallery, workspace, dock, point }:
-  ViewerProps & { hosts: ReturnType<typeof findHosts>; gallery: boolean }) {
-  const { files, ready } = useLayer();
+function Entry({ on }: { on: boolean }) {
+  const { files, ready } = useGallery();
+  return <GalleryEntry on={on} count={ready && files ? files.length : null} onOpen={openGallery} />;
+}
+
+function Screens({ state, quickOpen, covered, shortcuts = [], hosts, workspace, dock, point }:
+  ViewerProps & { hosts: ReturnType<typeof findHosts>; covered: boolean }) {
   const { phrase, serverText } = useMessages();
-  const screen = gallery ? 'gallery' : state?.screen ?? null;
+  const boardTab = state?.screen === 'board' || state?.screen === 'vacant' ? activeKey(state) : null;
+  const screen = covered ? 'gallery' : state?.screen ?? null;
   return <>
-    <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.railAll} />
-    <Gallery shown={gallery} state={state} draw={draw} />
+    <Gallery gallery={gallery} shown={covered} boardTab={boardTab} attach={attachPicture} />
+    <GalleryDetail shown={covered} />
     <VacantTab shown={screen === 'vacant'} message={serverText(state?.vacant ?? null)} hint={phrase('vacant.hint')} />
     <QuickOpen quickOpen={quickOpen} />
     <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />

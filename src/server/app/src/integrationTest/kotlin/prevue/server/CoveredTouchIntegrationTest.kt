@@ -25,6 +25,7 @@ import prevue.domain.model.ModuleInfo
 import prevue.domain.model.ScrollResult
 import prevue.domain.model.SeenItem
 import prevue.domain.model.TouchResult
+import prevue.domain.model.TypeResult
 import prevue.application.service.Workspace
 import prevue.infrastructure.bindings.PrevueCheckout
 import prevue.infrastructure.bindings.SystemClocks
@@ -227,6 +228,44 @@ class CoveredTouchIntegrationTest {
         val scrolled = scroll() as ScrollResult.Settled
         assertTrue(scrolled.moved && "back 0" in scrolled.disappeared.map { it.semantics?.text }, "${scrolled.disappeared}")
         assertTrue(texts(scrolled.appeared).all { it.startsWith("back") }, "${scrolled.appeared}")
+    }
+
+    private val fields = "PopupTypePreviews.kt"
+
+    private fun type(text: String): TypeResult = runBlocking { uc.live.type(text, "test") }
+
+    private fun typed(text: String) = assertEquals(ActionOutcome.SUCCEEDED, ActionPolicy.assess(type(text)).action, "'$text' 를 넣지 못했다")
+
+    @Test fun `다이얼로그 안의 필드를 누르면 그 필드에 글자가 들어가고 뒤 필드는 그대로다`() {
+        open("PopupTypePreviewsKt.FieldsInDialogPreview")
+        pressed(line(fields, "BasicTextField(back"))
+        typed("뒤")
+        pressed(line(fields, "Text(\"back"))
+        pressed(line(fields, "BasicTextField(name"))
+        typed("이름")
+        pressed(line(fields, "BasicTextField(memo"))
+        typed("메모")
+        assertTrue(seen("back <뒤> name <이름> memo <메모>") != null, "누른 필드에만 들어가지 않았다")
+    }
+
+    @Test fun `다이얼로그 안의 필드를 누르지 않으면 뒤 필드에 넣지 않고 다이얼로그를 닫으면 다시 뒤 필드에 넣는다`() {
+        open("PopupTypePreviewsKt.FieldsInDialogPreview")
+        pressed(line(fields, "BasicTextField(back"))
+        pressed(line(fields, "Text(\"back"))
+        assertTrue(type("샌 글자") is TypeResult.NoField, "다이얼로그가 떠 있는데 글자를 넣었다")
+        assertTrue(seen("back <> name <> memo <>") != null, "뒤 필드가 바뀌었다")
+        pressed(line(fields, "Text(\"close"))
+        typed("뒤")
+        assertTrue(seen("back <뒤> name <> memo <>") != null, "다이얼로그를 닫은 뒤 뒤 필드에 들어가지 않았다")
+    }
+
+    @Test fun `키 입력을 받지 않는 추천 목록이 떠 있으면 누른 필드에 이어서 글자를 넣는다`() {
+        open("PopupTypePreviewsKt.SuggestionsUnderFieldPreview")
+        pressed(line(fields, "BasicTextField(city"))
+        typed("서")
+        assertTrue(seen("suggestion for 서") != null, "추천 목록이 뜨지 않았다")
+        typed("울")
+        assertTrue(seen("city <서울>") != null, "추천 목록이 뜬 뒤 필드에 들어가지 않았다")
     }
 
     companion object {
