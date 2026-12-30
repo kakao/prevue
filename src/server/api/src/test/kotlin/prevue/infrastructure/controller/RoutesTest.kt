@@ -28,7 +28,16 @@ class RoutesTest {
         val routes = Routes()
         routes.intent("touch") { accepted }
         assertThrows<IllegalStateException> { routes.enqueue("touch") {} }
-        routes.get(Routes.SHOT_PATTERN) { accepted }
+        routes.getFiles("/gallery/shot/", ".png") { accepted }
         assertThrows<IllegalStateException> { routes.get("/gallery/shot/example.png") { accepted } }
+    }
+
+    @Test fun `그림 패턴은 등록할 때만 기존 경로와 겹치는지 검사한다`() {
+        val routes = Routes()
+        routes.get("/gallery/shot/example.png") { accepted }
+        routes.getFiles("/gallery/shot/", ".jpg") { accepted }
+        routes.getFiles("/other/", ".png") { accepted }
+        assertThrows<IllegalStateException> { routes.getFiles("/gallery/shot/", ".png") { accepted } }
+        assertThrows<IllegalStateException> { routes.getFiles("/other/nested/", "preview.png") { accepted } }
     }
 }

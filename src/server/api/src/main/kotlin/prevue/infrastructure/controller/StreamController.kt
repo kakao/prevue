@@ -22,8 +22,7 @@ internal class StreamController(
             accepted
         }
         get("/app-icon.png") { png(target.identity.second, "max-age=3600") }
-        get(Routes.SHOT_PATTERN) { request ->
-            val id = request.path.removePrefix(Routes.SHOT).removeSuffix(".png")
+        getFiles("/gallery/shot/", ".png") { id ->
             png(gallery.image(id)?.readBytes(), "max-age=31536000, immutable")
         }
     }

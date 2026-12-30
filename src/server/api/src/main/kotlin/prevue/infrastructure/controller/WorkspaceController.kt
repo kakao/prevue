@@ -65,7 +65,7 @@ internal class WorkspaceController(
             open()
             accepted
         }
-        enqueue("focus") { input.enterFocus(it.int(Focus.index.name)) }
+        enqueue("focus") { input.enterFocus(it.int("index")) }
         enqueue("exit") { input.exitFocus() }
         enqueue("tab") { browser.switchTab(requireNotNull(it.string("key")) { "key가 필요하다" }) }
         enqueue("close") { browser.closeTab(requireNotNull(it.string("key")) { "key가 필요하다" }) }

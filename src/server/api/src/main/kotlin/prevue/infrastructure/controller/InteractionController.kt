@@ -25,21 +25,23 @@ internal class InteractionController(
         command(Touch, handle = ::touch)
         command(Scroll, handle = ::scroll)
         command(Type, handle = ::type)
-        enqueue("touch") { body -> body.coordinates(body.string("type")) { type, x, y -> input.touch(type, x, y) } }
+        enqueue("touch") { body -> body.coordinates(body.string("type"), "x", "y", input::touch) }
         enqueue("wheel") { input.wheel(it.int("x"), it.int("y"), it.float("dx"), it.float("dy")) }
         enqueue("resize") { input.resize(requireNotNull(it.toScreenSize()) { "size나 device가 필요하다" }) }
         enqueue("systemUi") { input.systemUi(requireNotNull(it.toSystemUi()) { "systemUi가 필요하다" }) }
     }
 
-    private inline fun <T> Body.coordinates(action: String?, send: (String, Int, Int) -> T): T =
-        send(action ?: "tap", int(Touch.x.name), int(Touch.y.name))
+    private inline fun <T> Body.coordinates(action: String?, xKey: String, yKey: String, send: (String, Int, Int) -> T): T =
+        send(action ?: "tap", int(xKey), int(yKey))
 
     private suspend fun touch(body: Body): Reply {
         val action = body.given(Touch.action)
         val by = body.requester()
         val settle = body.given(Touch.noSettle) != true
         val touched = body.given(Touch.at)?.let { live.touchAt(it, action ?: "tap", by, settle) }
-            ?: body.coordinates(action) { type, x, y -> live.touch(type, x, y, by, settle, thumb = body.given(Touch.thumb) == true) }
+            ?: body.coordinates(action, Touch.x.name, Touch.y.name) { type, x, y ->
+                live.touch(type, x, y, by, settle, thumb = body.given(Touch.thumb) == true)
+            }
         return touched.reply()
     }
 
