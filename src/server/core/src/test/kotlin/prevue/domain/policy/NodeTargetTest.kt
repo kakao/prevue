@@ -84,4 +84,18 @@ class NodeTargetTest {
         assertNull(NodeTarget.number(listOf(row), listOf(back)).list)
         assertEquals(4 to front, NodeTarget.number(listOf(row), listOf(back, front)).let { it.all.single().n to it.list })
     }
+
+    @Test fun `목록을 감싼 노드는 가운데에 놓인 칸의 순번을 받지 않고 바깥 목록의 칸이면 그 순번을 받는다`() {
+        val inner = LazyList(100, 400, 900, 1000, true, 40, (0 until 3).map { LazyItem(it, it, 100, 400 + it * 200, 900, 600 + it * 200) })
+        val outer = LazyList(0, 0, 1000, 2000, true, 9, listOf(LazyItem(5, 5, 0, 300, 1000, 1200)))
+        val frame = n("LazyColumn", 7, 100, 400, 900, 1000)
+        assertNull(NodeTarget.number(listOf(frame), listOf(inner)).list)
+        assertNull(NodeTarget.number(listOf(n("Column", 6, 100, 300, 900, 1100)), listOf(inner)).list)
+        assertEquals(6 to outer, NodeTarget.number(listOf(frame), listOf(inner, outer)).let { it.all.single().n to it.list })
+    }
+
+    @Test fun `목록 틀을 꽉 채우거나 넘치는 칸의 노드는 그 칸의 순번을 받는다`() {
+        val page = LazyList(0, 0, 1000, 2000, true, 5, listOf(LazyItem(2, 2, 0, -100, 1000, 2300)))
+        assertEquals(3 to page, NodeTarget.number(listOf(n("Page", 7, 0, -100, 1000, 2300)), listOf(page)).let { it.all.single().n to it.list })
+    }
 }
