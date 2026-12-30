@@ -9,7 +9,7 @@ import { pointView, type CardBox, type CardModifier, type CardOrigin, type CardP
 export type PointActions = {
   choose(path: string): void;
   cancel(): void;
-  follow(chooser: HTMLElement): void;
+  follow(chooser: HTMLElement): void | (() => void);
   pick(row: CardRow): void;
   peek(row: CardRow | null): void;
   jump(preview: CardPreview): void;
@@ -268,9 +268,16 @@ export function ChoicePopover({ choice, repo, host, actions = NO_ACTIONS }: { ch
     if (!element) return;
     element.classList.toggle('on', !!choice);
     element.setAttribute('aria-hidden', String(!choice));
-    if (choice) { actions.follow(element); return; }
+    if (choice) {
+      const stop = actions.follow(element);
+      return () => {
+        stop?.();
+        element.classList.remove('on');
+        element.setAttribute('aria-hidden', 'true');
+      };
+    }
     if (element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  }, [choice, element]);
+  }, [choice, element, actions]);
   const body = shown && <>
     <h2>{phrase('choose.title', { file: shown.fileName, n: shown.candidates.length })}</h2>
     <p>{phrase('choose.sub')}</p>

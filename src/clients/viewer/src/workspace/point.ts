@@ -216,17 +216,14 @@ function placeChooser(chooser: HTMLElement) {
   if (chooser.style.top !== t) chooser.style.top = t;
   chooser.classList.toggle('up', up);
 }
-let following = false;
 export function followChooser(chooser: HTMLElement) {
-  placeChooser(chooser);
-  if (following) return;
-  following = true;
+  let frame: number;
   const follow = () => {
-    if (!chooser.classList.contains('on')) { following = false; return; }
     placeChooser(chooser);
-    requestAnimationFrame(follow);
+    frame = requestAnimationFrame(follow);
   };
-  requestAnimationFrame(follow);
+  follow();
+  return () => cancelAnimationFrame(frame);
 }
 
 export type CardParts = { stage: HTMLElement; img: HTMLImageElement; box: HTMLElement; pick: HTMLElement; marks: HTMLElement };

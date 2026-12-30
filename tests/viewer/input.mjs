@@ -118,10 +118,13 @@ try {
   assert.ok(initialLabels.every(Boolean), '기기 조작부의 접근성 이름');
   await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
   assert.ok(await evaluate('initialShot.isConnected'), '뒤로 가기 캐시에 들어간 화면은 유지');
+  await evaluate("document.querySelector('#helpBtn').click()");
+  await until("document.querySelector('#help').open");
   await evaluate(`(async () => {
     const { session } = await import('/js/store.js');
     const first = __store.st;
     dispatchEvent(new PageTransitionEvent('pagehide'));
+    if (document.querySelector('#help[open], #help.on')) throw Error('해제한 뷰어의 도움말이 남음');
     if (initialShot.isConnected || __store.st) throw Error('이전 화면이 남음');
     window.oldWrites = [];
     new MutationObserver(records => oldWrites.push(...records)).observe(initialShot, { attributes: true });
@@ -135,6 +138,13 @@ try {
   assert.deepEqual(await evaluate(groupLabels), initialLabels, '재마운트 뒤에도 기기 조작부의 접근성 이름 유지');
   assert.ok(await evaluate(`['#viewer', '#viewer > main', '#shot', '#rail', '#help .sheet'].every(s => document.querySelectorAll(s).length === 1)
     && !document.querySelector('#panel').hidden && document.querySelector('#boardView').hidden`), '노드 연결 전 도착한 두 회차 중 최신 집중 화면 하나만 표시');
+  await evaluate("document.querySelector('#railOpen').click()");
+  await until("!document.querySelector('#qoSheet').hidden && document.activeElement.id === 'q'");
+  await evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))");
+  assert.ok(await evaluate("document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden"), '해제와 함께 빠른 열기와 가림막 닫기');
+  await evaluate("import('/js/viewer.js?again').then(() => true)");
+  await ready();
+  assert.ok(await evaluate(`['helpBtn', 'railOpen'].every(id => document.getElementById(id).getAttribute('aria-expanded') === 'false')`), '다시 연결한 두 버튼의 닫힘 상태');
   const at = await evaluate(center);
   const moved = { ...at, y: at.y + 30 };
   const observed = async () => (await evaluate('window.__touches')).map(touch => touch.type);

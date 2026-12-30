@@ -11,7 +11,7 @@ import { closeDirPop } from './components/ProjectHeader';
 import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
 import { openQuickOpen, previewFilesChanged } from './components/QuickOpen';
-import { closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
+import { closeGallery, closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
 import { helpOpen, toggleHelp } from './components/ShortcutHelp';
 import { drawScreens, startViewer } from './session';
 import { installShortcuts, shortcutTable, type ShortcutActions } from './shortcuts';
@@ -76,7 +76,13 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
 
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('prevue.search:')) localStorage.removeItem(k); } catch { }
 
-  return () => { stopViewer(); removeShortcuts(); };
+  return () => {
+    removeShortcuts();
+    clearPick();
+    closeGallery();
+    closeRailDrawer();
+    stopViewer();
+  };
 }
 
 const messages = { phrase, serverText };

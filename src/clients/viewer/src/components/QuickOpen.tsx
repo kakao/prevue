@@ -60,9 +60,6 @@ function Marked({ text, idx }: { text: string; idx?: Set<number> }) {
 
 const ARROW = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4" /></svg>;
 
-let px = -1, py = -1, real = false;
-addEventListener('mousemove', e => { real = e.screenX !== px || e.screenY !== py; px = e.screenX; py = e.screenY; }, true);
-
 export const FileSearch = memo(function FileSearch({ files, ready, query, sel, recent = NO_RECENT, fieldRef, onQuery, onSelect, onPick, onEscape, onLeave }: {
   files: PreviewFile[] | null;
   ready: boolean;
@@ -82,6 +79,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   const latest = useRef({ fieldRef, onQuery });
   latest.current = { fieldRef, onQuery };
   const bind = useCallback((el: HTMLInputElement | null) => { setField(el); latest.current.fieldRef?.(el); }, []);
+  const real = useRef(false);
   const entries = useMemo(() => files && named(files), [files]);
   const { sections, more, empty, loading } = useMemo(() => compute(entries, query, recent), [entries, query, recent]);
   const items = useMemo(() => sections.flatMap(s => s.rows), [sections]);
@@ -91,8 +89,17 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   useLayoutEffect(() => {
     if (!field) return;
     const input = () => latest.current.onQuery(field.value, field.value.trim() ? 0 : -1);
+    let px = -1, py = -1;
+    const move = (e: MouseEvent) => {
+      real.current = e.screenX !== px || e.screenY !== py;
+      px = e.screenX; py = e.screenY;
+    };
+    addEventListener('mousemove', move, true);
     field.addEventListener('input', input);
-    return () => field.removeEventListener('input', input);
+    return () => {
+      removeEventListener('mousemove', move, true);
+      field.removeEventListener('input', input);
+    };
   }, [field]);
   useLayoutEffect(() => {
     hideReactKeys(col.current!);
@@ -120,7 +127,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   const row = (it: SearchRow, i: number) => <div key={it.f.path} className={i === at ? 'qo-row sel' : 'qo-row'} role="option" aria-selected={i === at}
     data-i={i} data-tip={it.f.rel}
     onMouseDown={e => e.preventDefault()}
-    onMouseMove={() => { if (real && at !== i) onSelect(i); }}
+    onMouseMove={() => { if (real.current && at !== i) onSelect(i); }}
     onClick={() => onPick?.(it)}>
     <span className="qo-arrow">{ARROW}</span>
     <span className="qo-name"><Marked text={it.f.name} idx={it.m?.name} /></span>
@@ -162,7 +169,8 @@ export function QuickOpenPalette({ hosts, children }: { hosts?: { sheet: HTMLEle
 
 export type QuickOpenHosts = { sheet: HTMLElement; curtain: HTMLElement };
 type Search = { open: boolean; files: PreviewFile[] | null; ready: boolean; query: string; sel: number; recent: string[] };
-let search: Search = { open: false, files: null, ready: false, query: '', sel: -1, recent: [] };
+const initialSearch: Search = { open: false, files: null, ready: false, query: '', sel: -1, recent: [] };
+let search = initialSearch;
 const listeners = new Set<() => void>();
 function update(next: Partial<Search>, quiet = false) {
   if ((Object.keys(next) as Array<keyof Search>).every(k => search[k] === next[k])) return;
@@ -204,8 +212,13 @@ export function openQuickOpen(opener: Element | null = null) {
   field?.focus({ preventScroll: true }); field?.select();
 }
 
-export function closeQuickOpen(back = false) {
+function disarm() {
+  clearTimeout(closeOnDraw);
   closeOnDraw = 0;
+}
+
+export function closeQuickOpen(back = false) {
+  disarm();
   if (!search.open || !parts) return;
   const { sheet, curtain } = parts;
   if (field) { field.value = ''; field.blur(); }
@@ -219,14 +232,15 @@ export function closeQuickOpen(back = false) {
 export function previewFilesChanged() { if (search.open) load(); }
 
 function arm() {
-  const t = closeOnDraw = performance.now();
-  setTimeout(() => { if (closeOnDraw === t) closeQuickOpen(); }, 1500);
+  disarm();
+  closeOnDraw = window.setTimeout(closeQuickOpen, 1500);
 }
 
 function pick(it: SearchRow, messages: Messages) {
+  const owner = parts;
   remember(it.f.path, true);
   return openPreview({ file: it.f.path }, it.fn?.fn ?? null, messages, {
-    revealing: closeQuickOpen, leaving: arm, failed: () => { closeOnDraw = 0; },
+    revealing: closeQuickOpen, leaving: arm, failed: () => { if (owner === parts) disarm(); },
   });
 }
 
@@ -270,6 +284,11 @@ export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerSta
     return () => {
       document.removeEventListener('pointerdown', outside, true);
       hosts.curtain.removeEventListener('click', curtain);
+      closeQuickOpen();
+      asked++;
+      search = initialSearch;
+      field = null;
+      lastActive = null;
       parts = null;
     };
   }, [hosts]);

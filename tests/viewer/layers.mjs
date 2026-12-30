@@ -348,6 +348,13 @@ try {
   console.log(`통과 ${++checked}: 걷을 것이 없으면 보드의 Esc 가 갤러리로`);
   const capRoom = ['--space-20', '--control-xlarge', '--space-16'].map(token => `parseFloat(${tokenValue('width', token)})`).join('+');
   await check(`getComputedStyle(document.documentElement).getPropertyValue('--cap-room')===(${capRoom})+'px'`, '캡슐 자리(토큰의 합)가 px 로 풀려 읽힌다');
+  await evaluate(`document.querySelector('#rail [role=tab][aria-selected=true]').click()`);
+  await until(`!document.querySelector('#boardView').hidden`);
+  await pointAt(0, 31);
+  await until(`!!${card} && document.querySelector('#chooser').classList.contains('on')`);
+  await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide'))`);
+  await check(`${gone} && !document.querySelector('#chooser.on') && document.querySelector('#chooser').getAttribute('aria-hidden')==='true'`, '해제할 때 가리킨 카드와 파일 선택 창을 함께 걷는다');
+  await evaluate(`new Promise(ok => requestAnimationFrame(() => ok(true)))`);
   await check(`__errors.length===0`, '브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
