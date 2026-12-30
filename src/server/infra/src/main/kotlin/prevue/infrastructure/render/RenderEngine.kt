@@ -35,6 +35,7 @@ import prevue.common.PrevueDispatchers
 import prevue.application.port.LiveSession as SessionPort
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.domain.model.RenderOutput
 import prevue.application.port.PendingRender
 
@@ -45,7 +46,7 @@ internal class RenderEngine(
     private val outDir: File,
     dispatchers: PrevueDispatchers,
     private val resourceApk: File = File(spec.resourceApkPath),
-) : PreviewRenderer, LiveSessionFactory {
+) : PreviewRenderer, RendererMeter, LiveSessionFactory {
     override val outputLocation: String get() = outDir.absolutePath
     val renderer: Renderer
     override val bootstrapMs: Long

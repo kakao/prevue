@@ -16,6 +16,7 @@ import prevue.application.service.ResourcePatches
 import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
 import prevue.common.PrevueDispatchers
+import prevue.infrastructure.render.BootingEngine
 
 @DependencyGraph(AppScope::class)
 internal interface InfraGraph {
@@ -25,6 +26,7 @@ internal interface InfraGraph {
     val startServer: StartServer
     val entryPoints: EntryPoints
     val status: WorkspaceStatus
+    val renderer: BootingEngine
     val tabs: Tabs
     val hotReload: HotReload
     val resourcePatches: ResourcePatches

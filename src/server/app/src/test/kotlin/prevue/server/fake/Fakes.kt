@@ -90,7 +90,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         previews: PreviewRepository = SourcePreviewRepository(spec.classPath), dispatchers: PrevueDispatchers = realDispatchers,
     ): TestGraph {
         val ws = Workspace(module, clock, graph, if (watchRoots) (graph.roots.map { File(it.location) } + ValueDirs.of(graph.resRoots.map { File(it.location) })).map(File::watchRoot) else emptyList(), store, monotonic)
-        val ports = TestPorts(renderer, renderer, compiler, previews,
+        val ports = TestPorts(renderer, renderer, renderer, compiler, previews,
             root, dispatchers, resources = resources, client = client, memory = memory)
         return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)
     }

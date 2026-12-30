@@ -12,6 +12,7 @@ import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.common.PrevueDispatchers
 import prevue.domain.model.RenderOutput
 import prevue.domain.model.PreviewSpec
@@ -22,7 +23,7 @@ internal class BootingEngine(
     private val outDir: File,
     dispatchers: PrevueDispatchers,
     boot: () -> RenderEngine,
-) : PreviewRenderer, LiveSessionFactory {
+) : PreviewRenderer, RendererMeter, LiveSessionFactory {
     override val outputLocation: String get() = outDir.absolutePath
     private class Booted(val engine: RenderEngine, val overlay: ResourceOverlay?)
 

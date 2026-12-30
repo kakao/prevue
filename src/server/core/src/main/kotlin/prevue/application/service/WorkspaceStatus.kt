@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import prevue.application.port.Compiler
 import prevue.application.port.MemoryMeter
-import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.application.port.SourceFileRepository
 import prevue.application.port.WatchMeter
 import prevue.domain.model.BoardView
@@ -28,7 +28,7 @@ import prevue.domain.policy.RenderPolicy
 @SingleIn(AppScope::class)
 class WorkspaceStatus @Inject internal constructor(
     private val ws: Workspace,
-    private val engine: PreviewRenderer,
+    private val renderer: RendererMeter,
     private val compiler: Compiler,
     private val memory: MemoryMeter,
     private val watch: WatchMeter,
@@ -44,10 +44,10 @@ class WorkspaceStatus @Inject internal constructor(
             selection = s.selection, tabs = s.tabViews(), renderModules = s.renderModules.toList(), stale = s.stale, last = s.lastResult,
             lastPrevious = s.lastResultRound != null && s.lastResultRound != s.board?.round,
             engine = EngineStats(
-                compilerWarm = compiler.warm, bootstrapMs = engine.bootstrapMs,
-                loaderGen = engine.loaderGen, tasksOnLoader = engine.tasksOnLoader,
-                overlay = compiler.overlayLocation, out = engine.outputLocation,
-                outBytes = engine.outBytes, outMaxBytes = engine.outMaxBytes, touchModeError = engine.touchModeError,
+                compilerWarm = compiler.warm, bootstrapMs = renderer.bootstrapMs,
+                loaderGen = renderer.loaderGen, tasksOnLoader = renderer.tasksOnLoader,
+                overlay = compiler.overlayLocation, out = renderer.outputLocation,
+                outBytes = renderer.outBytes, outMaxBytes = renderer.outMaxBytes, touchModeError = renderer.touchModeError,
                 heapUsedMb = (rt.totalMemory() - rt.freeMemory()) / 1024 / 1024, heapMaxMb = rt.maxMemory() / 1024 / 1024,
                 rssMb = memory.rssMb(),
             ),
