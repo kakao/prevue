@@ -99,18 +99,40 @@ test('콜백 ref, 외부 구독, 통신 모듈과 순수 계산은 허용한다'
   assert.deepEqual(await lint('src/widgets/a/ui/Panel.tsx',
     "import { useSyncExternalStore } from 'react'; const A = () => <div ref={node => bind(node)}>{useSyncExternalStore(sub, read)}</div>"), []);
   assert.deepEqual(await lint('src/features/open/ui.ts', "const settings = { useEffect: true }; settings.useEffect"), []);
-  assert.deepEqual(await lint('src/shared/api/live.ts', "new EventSource('/events')"), []);
+  assert.deepEqual(await lint('src/runtime/api.ts', 'new EventSource(viewerGet.events)'), []);
   assert.deepEqual(await lint('src/entities/a/model/size.ts', 'const size = (window: number) => window * 2'), []);
 });
 
-test('UI는 직접 요청과 스트림 연결을 열지 않는다', async () => {
+test('UI는 통신 API를 직접 호출하지 않는다', async () => {
+  const code = "import { post as send } from '../api'; send(url)";
+  for (const file of ['src/features/open/ui.ts', 'src/features/open/ui/action.ts']) {
+    assert.deepEqual((await lint(file, code)).map(m => m.ruleId), ['architecture/ui-network']);
+  }
+});
+
+test('뷰어 전체에서 브라우저 전송과 저수준 요청 우회를 막는다', async () => {
   for (const code of [
     'globalThis.navigator.sendBeacon(url)', "fetch('/')", 'new EventSource(url)', 'new window.WebSocket(url)', 'new XMLHttpRequest()',
-    'const browser = window; new browser.EventSource(url)', 'const {fetch: send} = globalThis; send(url)', "import { post as send } from '../api'; send(url)",
+    'const browser = window; new browser.EventSource(url)', 'const {fetch: send} = globalThis; send(url)',
+    "import { preparationStatus } from '../runtime/access'; preparationStatus(url)",
+    "import { request as send } from '../runtime/access'; send(url)",
+    "import * as http from '../runtime/access.js'", "export { signed } from '../runtime/access'",
+    "export * from '../runtime/access'", "import('../runtime/access')", "require('../runtime/access')",
   ]) {
-    for (const file of ['src/features/open/ui.ts', 'src/features/open/ui/action.ts']) {
-      assert.deepEqual((await lint(file, code)).map(m => m.ruleId), ['architecture/ui-network'], code);
+    for (const file of ['src/app/start.ts', 'src/workspace/focus.ts', 'src/components/Panel.tsx']) {
+      assert.ok((await lint(file, code)).some(m => m.ruleId === 'architecture/direct-network'), code);
     }
+  }
+});
+
+test('전송과 그림 요청, 번역 파일 읽기만 역할별로 허용한다', async () => {
+  assert.deepEqual(await lint('src/runtime/access.ts', 'fetch(url)'), []);
+  assert.deepEqual(await lint('src/preparation/entry-start.ts', "import {preparationStatus} from '../runtime/access'"), []);
+  assert.deepEqual(await lint('src/runtime/pictures.ts', "import {request} from './access'; request(path)"), []);
+  assert.deepEqual(await lint('src/app/start.ts', "import {post} from '../runtime/api'; post(url)"), []);
+  assert.deepEqual(await lint('src/runtime/strings.ts', 'fetch(new URL(`../strings/${language}.json`, here))'), []);
+  for (const file of ['src/runtime/strings.ts', 'src/runtime/pictures.ts', 'src/runtime/api.ts', 'src/shared/api/live.ts']) {
+    assert.deepEqual((await lint(file, "fetch('/status')")).map(m => m.ruleId), ['architecture/direct-network']);
   }
 });
 

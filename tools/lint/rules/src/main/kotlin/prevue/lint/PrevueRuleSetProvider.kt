@@ -12,7 +12,7 @@ class PrevueRuleSetProvider : RuleSetProvider {
         listOf(
             ::BlockingFuture, ::IgnoredRename, ::DiscardedCatchingResult, ::SynchronizedThis,
             ::FormatWithoutLocale, ::UndocumentedEmptyCatch, ::StringWhenDefault, ::InjectedDefault, ::FileLength,
-            ::DirectDispatchers, ::ThreadDevice,
+            ::DirectDispatchers, ::ThreadDevice, ::HttpTransport,
         ),
     )
 }

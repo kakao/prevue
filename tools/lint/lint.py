@@ -18,6 +18,7 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comments  # noqa: E402
 import gradle_jdk  # noqa: E402
+import io_dependencies
 import kotlin_source  # noqa: E402
 import viewer  # noqa: E402
 
@@ -97,6 +98,7 @@ KOTLIN_SOURCE_RULES = {
     "InjectedDefault": "kotlin/inject-default",
     "FileLength": "kotlin/file-length",
     "DirectDispatchers": "kotlin/direct-dispatchers",
+    "HttpTransport": "layer/http-transport",
     "ThreadDevice": "kotlin/thread-device",
 }
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
@@ -174,7 +176,8 @@ class Source:
 
 def detekt_findings(gradle_args):
     tests = test_reports()
-    reports = DETEKT_REPORTS + tests + (SEED_REPORT, BUILD_LOGIC_REPORT)
+    graph = os.path.join(PLUGIN, LINT_BUILD, "server-graph.json")
+    reports = DETEKT_REPORTS + tests + (SEED_REPORT, BUILD_LOGIC_REPORT, graph)
     for r in reports:
         if os.path.exists(r):
             os.remove(r)
@@ -182,7 +185,7 @@ def detekt_findings(gradle_args):
     cmd = ["./gradlew", "-q", "--init-script", INIT_SCRIPT, "-Pprevue.lintBuildDir=" + LINT_BUILD,
            "-Pprevue.layerSeeds=" + os.path.abspath(LAYER_SEEDS),
            "--project-cache-dir", LINT_BUILD + "/.gradle"] + gradle_args + [
-               "detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK, BUILD_LOGIC_TASK]
+               "detektServerGraph", "detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK, BUILD_LOGIC_TASK]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=PLUGIN, env=gradle_jdk.gradle_env(os.environ))
     if r.returncode != 0 or not all(os.path.exists(p) for p in reports):
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
@@ -190,6 +193,7 @@ def detekt_findings(gradle_args):
     found = [f for report in DETEKT_REPORTS for f in report_findings(report)]
     found += [f for report in tests for f in report_findings(report) if f.source in TEST_RULES or f.source in NAME_RULES]
     found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
+    found.extend(Finding(*f) for f in io_dependencies.server_violations(graph))
     check_no_stray_seeds(found)
     seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
     check_seeds(seed_expectations(), seeded)
@@ -535,6 +539,7 @@ def main(argv):
 
     srcs = {p: Source(p) for p in sources()}
     findings = viewer_findings(base) + stray_readmes(repo_files())
+    findings.extend(Finding(*f) for f in io_dependencies.python_violations())
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
         findings.extend(empty_includes(f.read(), list(srcs), test_sources()))

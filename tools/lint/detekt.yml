@@ -4,6 +4,15 @@ config:
 prevue:
   active: true
   includes: ['**/src/main/**', '**/src/bridge/**']
+  HttpTransport:
+    active: true
+    excludes: [
+      '**/prevue/inbound/http/controller/http/Http.kt',
+      '**/prevue/inbound/http/controller/http/HttpGateway.kt',
+      '**/prevue/inbound/http/controller/http/RequestAuth.kt',
+      '**/prevue/inbound/http/controller/http/RequestGuard.kt',
+      '**/prevue/inbound/http/controller/http/SignedExchange.kt',
+    ]
   BlockingFuture:
     active: true
     includes: ['**/prevue/application/**', '**/prevue/domain/**', '**/prevue/common/**']
@@ -140,6 +149,18 @@ style:
     forbiddenImports:
       - { value: 'prevue.*', reason: '공통 보조는 다른 층을 모른다' }
     allowedImports: ['prevue.common.*']
+  ForbiddenImport/service:
+    active: true
+    includes: ['**/prevue/application/service/**']
+    forbiddenImports:
+      - { value: 'prevue.inbound.*', reason: 'Core 서비스는 HTTP와 감시 구현을 모른다' }
+      - { value: 'prevue.outbound.*', reason: 'Core 서비스는 출력 포트를 쓴다' }
+  ForbiddenImport/input:
+    active: true
+    includes: ['**/prevue/inbound/http/**']
+    forbiddenImports:
+      - { value: 'prevue.outbound.*', reason: 'HTTP 입력은 출력 구현을 직접 참조할 수 없다' }
+      - { value: 'prevue.application.port.*', reason: 'HTTP 입력은 Core 서비스를 거친다' }
   ForbiddenImport/controller:
     active: true
     includes: ['**/prevue/inbound/http/controller/**']

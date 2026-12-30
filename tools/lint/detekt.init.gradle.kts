@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
 // tools/lint.sh 만 --init-script 로 건다. 제품 빌드(build.gradle.kts)에 두면 사용자의 `prevue setup --offline`이
 // 이 플러그인을 캐시에서 못 찾아 깨진다 — 린트 도구가 부트스트랩을 막으면 안 된다.
 // 플러그인은 프로젝트의 buildscript 클래스패스에 싣는다. init script 자기 클래스패스에 실으면 Kotlin 플러그인의 클래스를 못 본다.
@@ -39,6 +41,27 @@ if (gradle.parent != null) {
             }
             dependencies {
                 classpath("dev.detekt:detekt-gradle-plugin:$detektVersion")
+            }
+        }
+        tasks.register("detektServerGraph") {
+            val surface = project(":core").tasks.named<Jar>("apiSurface").flatMap { it.archiveFile }
+            dependsOn(surface)
+            doLast {
+                val graph = subprojects.filter { it.plugins.hasPlugin("org.jetbrains.kotlin.jvm") && it.path != ":fake" }
+                    .associate { module ->
+                        module.path to listOf("compileClasspath", "runtimeClasspath").associateWith { scope ->
+                            val incoming = module.configurations.getByName(scope).incoming
+                            val artifacts = incoming.artifactView {
+                                componentFilter { it is ProjectComponentIdentifier }
+                            }.artifacts.artifacts
+                            artifacts.map { artifact ->
+                                val target = (artifact.id.componentIdentifier as ProjectComponentIdentifier).projectPath
+                                if (artifact.file == surface.get().asFile) "$target:apiSurface" else target
+                            }.distinct().sorted()
+                        }
+                    }
+                val report = mapOf("graph" to graph, "surface" to surface.get().asFile.absolutePath)
+                layout.buildDirectory.file("server-graph.json").get().asFile.writeText(groovy.json.JsonOutput.toJson(report))
             }
         }
         // Kotlin 소스가 있는 프로젝트에만 싣는다 — 빌드 파일뿐인 루트 · 빈 부모(:a)는 판정 대상이 아니다
