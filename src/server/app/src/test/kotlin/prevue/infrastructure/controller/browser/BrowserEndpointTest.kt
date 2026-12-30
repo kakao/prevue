@@ -46,8 +46,8 @@ class BrowserEndpointTest {
     private val fx = Fixture(previews = 1)
     private val served = fx.served()
     private val port = served.port
-    private val g = served.graph
-    private val server = g.entryPoints
+    private val servedGraph = served.graph
+    private val server = servedGraph.entryPoints
 
     @AfterAll fun down() = fx.close()
 
@@ -58,11 +58,11 @@ class BrowserEndpointTest {
     }
 
     @Test fun `파일 목록과 앱 정보는 메서드를 가리지 않는다`() {
-        for (m in listOf("GET", "POST")) {
-            assertEquals(200, request(m, "/project-files.json", if (m == "POST") emptyMap() else null).first, m)
-            assertEquals(200, request(m, "/preview-files.json", if (m == "POST") emptyMap() else null).first, m)
+        for (method in listOf("GET", "POST")) {
+            assertEquals(200, request(method, "/project-files.json", if (method == "POST") emptyMap() else null).first, method)
+            assertEquals(200, request(method, "/preview-files.json", if (method == "POST") emptyMap() else null).first, method)
             assertEquals(200 to mapOf("name" to null, "icon" to false, "prevue" to null, "reveal" to false),
-                request(m, "/app.json", if (m == "POST") emptyMap() else null), m)
+                request(method, "/app.json", if (method == "POST") emptyMap() else null), method)
         }
     }
 
@@ -72,9 +72,9 @@ class BrowserEndpointTest {
 
     @Test fun `갤러리 카드는 앞 세 장을 옆에서 그리고 장마다 이름과 센 장 수를 준다`() {
         Fixture(previews = 4).use { own ->
-            val (p, graph) = own.served()
+            val (port, graph) = own.served()
             val before = own.renderer.asides.size
-            val (code, body) = card(own.file.path, p)
+            val (code, body) = card(own.file.path, port)
             assertEquals(200, code)
             assertEquals(4L, (body as Map<*, *>)["sheets"])
             val front = front(body)
@@ -92,15 +92,15 @@ class BrowserEndpointTest {
 
     @Test fun `갤러리가 그린 앞 장은 파일 목록에 같은 모양으로 실리고 그림 주소로 받는다`() {
         Fixture(previews = 2).use { own ->
-            val (p, graph) = own.served()
+            val (port, graph) = own.served()
             runBlocking { graph.watchers.indexPreviewFiles() }
-            val drawn = front(card(own.file.path, p).second)
-            val files = ((request("GET", "/preview-files.json", null, p).second as Map<*, *>)["files"] as List<*>).map { it as Map<*, *> }
+            val drawn = front(card(own.file.path, port).second)
+            val files = ((request("GET", "/preview-files.json", null, port).second as Map<*, *>)["files"] as List<*>).map { it as Map<*, *> }
             val shots = files.single { it["path"] == own.file.path }["shots"] as Map<*, *>
             assertEquals(2L, shots["sheets"])
             assertEquals(drawn, front(shots))
-            assertEquals(200, open((drawn[0]["image"] as Map<*, *>)["url"] as String, p).responseCode)
-            assertEquals(404, open("/gallery/shot/nope-0.png", p).responseCode)
+            assertEquals(200, open((drawn[0]["image"] as Map<*, *>)["url"] as String, port).responseCode)
+            assertEquals(404, open("/gallery/shot/nope-0.png", port).responseCode)
             assertTrue(files.filter { it["path"] != own.file.path }.all { it["shots"] == null })
             graph.entryPoints.stopInputs()
         }
@@ -108,11 +108,11 @@ class BrowserEndpointTest {
 
     @Test fun `캐시에 남은 장은 갤러리가 다시 그리지 않는다`() {
         Fixture(previews = 3).use { own ->
-            val (p, graph) = own.served()
-            card(own.file.path, p)
+            val (port, graph) = own.served()
+            card(own.file.path, port)
             graph.galleryShots.image(graph.galleryShots.kept(own.file.observedSource().id)!!.shots[1].id)!!.testFile().delete()
             val before = own.renderer.asides.size
-            assertEquals(3, front(card(own.file.path, p).second).count { it["image"] != null })
+            assertEquals(3, front(card(own.file.path, port).second).count { it["image"] != null })
             assertEquals(listOf("Card1@gallery"), own.renderer.asides.drop(before).map { it.previewId })
             graph.entryPoints.stopInputs()
         }
@@ -132,23 +132,23 @@ class BrowserEndpointTest {
 
     @Test fun `못 그린 장은 건너뛰고 여섯 장 안에서 그려진 세 장을 모은다`() {
         Fixture(previews = 8).use { own ->
-            val (p, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            val (port, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideFails = "가짜 실패"
             own.renderer.asideFailsIf = { it.functionName in setOf("Card0", "Card2") }
             val before = own.renderer.asides.size
-            val (_, body) = card(own.file.path, p)
+            val (_, body) = card(own.file.path, port)
             assertEquals(listOf("Card1", "Card3", "Card4"), front(body).map { it["name"] })
             assertEquals("가짜 실패", (body as Map<*, *>)["failure"])
             assertEquals((0..4).map { "Card$it@gallery" }, own.renderer.asides.drop(before).map { it.previewId })
 
             val again = own.renderer.asides.size
-            assertEquals(listOf("Card1", "Card3", "Card4"), front(card(own.file.path, p).second).map { it["name"] })
+            assertEquals(listOf("Card1", "Card3", "Card4"), front(card(own.file.path, port).second).map { it["name"] })
             assertEquals(again, own.renderer.asides.size, "파일이 그대로면 못 그린 장도 다시 그리지 않는다")
 
             own.renderer.asideFailsIf = { true }
             own.file.setLastModified(System.currentTimeMillis() + 60_000)
             val after = own.renderer.asides.size
-            front(card(own.file.path, p).second)
+            front(card(own.file.path, port).second)
             assertEquals(listOf("Card0@gallery", "Card2@gallery"), own.renderer.asides.drop(after).map { it.previewId }, "파일이 바뀌면 못 그린 장만 다시")
             graph.entryPoints.stopInputs()
         }
@@ -156,12 +156,12 @@ class BrowserEndpointTest {
 
     @Test fun `그리다 서버가 죽은 장은 실패로 남아 다음에는 건너뛴다`() {
         Fixture(previews = 4).use { own ->
-            val (p, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            val (port, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideThrows = { it.functionName == "Card2" }
-            assertTrue(card(own.file.path, p).first >= 500, "그리던 장에서 렌더러가 죽는다")
+            assertTrue(card(own.file.path, port).first >= 500, "그리던 장에서 렌더러가 죽는다")
             own.renderer.asideThrows = null
             val before = own.renderer.asides.size
-            assertEquals(listOf("Card0", "Card1", "Card3"), front(card(own.file.path, p).second).map { it["name"] })
+            assertEquals(listOf("Card0", "Card1", "Card3"), front(card(own.file.path, port).second).map { it["name"] })
             assertEquals(listOf("Card3@gallery"), own.renderer.asides.drop(before).map { it.previewId })
             graph.entryPoints.stopInputs()
         }
@@ -169,10 +169,10 @@ class BrowserEndpointTest {
 
     @Test fun `여섯 장이 모두 실패하면 그 뒤는 시도하지 않고 실패 카드다`() {
         Fixture(previews = 8).use { own ->
-            val (p, graph) = own.served()
+            val (port, graph) = own.served()
             own.renderer.asideFails = "가짜 실패"
             val before = own.renderer.asides.size
-            val (_, body) = card(own.file.path, p)
+            val (_, body) = card(own.file.path, port)
             assertTrue(front(body).isEmpty())
             assertEquals(8L to "가짜 실패", (body as Map<*, *>)["sheets"] to body["failure"])
             assertEquals(6, own.renderer.asides.size - before)
@@ -187,19 +187,19 @@ class BrowserEndpointTest {
     }
 
     @Test fun `stream 은 multipart 로 답하고 닫지 않는다`() {
-        val c = open("/stream")
-        assertEquals(200, c.responseCode)
-        assertEquals("multipart/x-mixed-replace; boundary=${FrameStreamer.BOUNDARY}", c.contentType)
-        assertEquals("no-store", c.getHeaderField("Cache-Control"))
-        c.disconnect()
+        val connection = open("/stream")
+        assertEquals(200, connection.responseCode)
+        assertEquals("multipart/x-mixed-replace; boundary=${FrameStreamer.BOUNDARY}", connection.contentType)
+        assertEquals("no-store", connection.getHeaderField("Cache-Control"))
+        connection.disconnect()
     }
 
     @Test fun `SSE 는 연결하자마자 지금 상태를 받고 입구를 닫으면 끝난다`() {
         Fixture(previews = 1).use { own ->
-            val (p, graph) = own.served()
-            val c = URI("http://127.0.0.1:$p/events").toURL().openConnection() as HttpURLConnection
-            assertEquals("text/event-stream", c.contentType)
-            val reader = c.inputStream.bufferedReader(UTF_8)
+            val (port, graph) = own.served()
+            val connection = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
+            assertEquals("text/event-stream", connection.contentType)
+            val reader = connection.inputStream.bufferedReader(UTF_8)
             val first = generateSequence { reader.readLine() }.first { it.startsWith("data: ") }
             assertEquals("state", (Json.parse(first.removePrefix("data: ")) as Map<*, *>)["type"])
             graph.entryPoints.stopInputs()
@@ -209,10 +209,10 @@ class BrowserEndpointTest {
 
     @Test fun `뷰어가 새로 붙어도 인터랙티브는 그대로다`() {
         Fixture(previews = 2).use { own ->
-            val (p, uc) = own.served()
+            val (port, uc) = own.served()
             runBlocking { uc.tabs.openPreview(own.file.path, null, emptyMap(), "test"); uc.boards.focus(1, by = "agent") }
-            val c = URI("http://127.0.0.1:$p/events").toURL().openConnection() as HttpURLConnection
-            val reader = c.inputStream.bufferedReader(UTF_8)
+            val connection = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
+            val reader = connection.inputStream.bufferedReader(UTF_8)
             val first = generateSequence { reader.readLine() }.first { it.startsWith("data: ") }
             assertEquals("state", (Json.parse(first.removePrefix("data: ")) as Map<*, *>)["type"])
             assertTrue(uc.status.read().interactive)
@@ -273,7 +273,7 @@ class BrowserEndpointTest {
         try {
             repeat(100) { round ->
                 val nextVersion = round + 1L
-                val feed = ViewerFeed(g.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
+                val feed = ViewerFeed(servedGraph.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
                 val live = Lines()
                 val gate = CyclicBarrier(2)
                 try {
@@ -301,8 +301,8 @@ class BrowserEndpointTest {
     private class Side(val endpoint: BrowserEndpoint, val feed: ViewerFeed)
 
     private fun sideEndpoint(scope: CoroutineScope): Side {
-        val feed = ViewerFeed(g.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
-        return Side(BrowserEndpoint(g.presenter, g.browserTabs, g.browserGallery, g.browserInput, g.browserPointing, server.frames, feed, ViewerTarget({ null to null }, null, null, null)), feed)
+        val feed = ViewerFeed(servedGraph.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
+        return Side(BrowserEndpoint(servedGraph.presenter, servedGraph.browserTabs, servedGraph.browserGallery, servedGraph.browserInput, servedGraph.browserPointing, server.frames, feed, ViewerTarget({ null to null }, null, null, null)), feed)
     }
 
     private class StuckStream : OutputStream() {
@@ -345,13 +345,13 @@ class BrowserEndpointTest {
         request(method, path, body).let { (code, json) -> code to (json as Map<*, *>)["error"].toString() }
 
     private fun request(method: String, path: String, body: Map<String, Any?>?, at: Int = port): Pair<Int, Any?> {
-        val c = open(path, at)
-        c.requestMethod = method
-        c.setRequestProperty("Content-Type", "application/json")
-        if (body != null) { c.doOutput = true; c.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
-        val code = c.responseCode
-        val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
-        c.disconnect()
+        val connection = open(path, at)
+        connection.requestMethod = method
+        connection.setRequestProperty("Content-Type", "application/json")
+        if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(Json.str(body).toByteArray(UTF_8)) } }
+        val code = connection.responseCode
+        val text = (if (code < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
+        connection.disconnect()
         return code to (if (text.isBlank()) null else Json.parse(text))
     }
 }

@@ -46,7 +46,7 @@ class AgentActionsTest {
         runBlocking { it.boards.focus(0, by = "test") }
     }
 
-    private fun node(name: String, line: Int, top: Int, h: Int = 100) = ViewNode(name, "Card.kt", line, 0, top, 200, top + h)
+    private fun node(name: String, line: Int, top: Int, height: Int = 100) = ViewNode(name, "Card.kt", line, 0, top, 200, top + height)
 
     private fun scrollable(nodes: List<ViewNode>, late: ViewNode? = null, at: Int = Int.MAX_VALUE, end: Int = Int.MAX_VALUE) {
         var offset = 0
@@ -61,17 +61,17 @@ class AgentActionsTest {
     @Test fun `touch at 은 그 노드의 가운데를 누른다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
-        val r = runBlocking { uc.live.touchAt("src/Card.kt:10", "tap", "test", settle = true) }
-        assertTrue(r is TouchResult.Settled, "$r")
+        val touched = runBlocking { uc.live.touchAt("src/Card.kt:10", "tap", "test", settle = true) }
+        assertTrue(touched is TouchResult.Settled, "$touched")
         assertEquals(listOf(Triple("tap", 100, 350)), fx.renderer.touches)
-        assertEquals("Card.kt:10", (r as TouchResult.Settled).aim!!.at)
+        assertEquals("Card.kt:10", (touched as TouchResult.Settled).aim!!.at)
     }
 
     @Test fun `여럿이면 누르지 않고 고르게 하고 번호로 누른다`() {
         val uc = opened()
         scrollable(listOf(node("Row", 10, 900), node("Row", 10, 100)))
-        val r = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
-        assertEquals(listOf(100, 900), ((r as TouchResult.Missed).miss as Miss.Choose).candidates.map { it.node.top })
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertEquals(listOf(100, 900), ((touched as TouchResult.Missed).miss as Miss.Choose).candidates.map { it.node.top })
         assertTrue(fx.renderer.touches.isEmpty())
         runBlocking { uc.live.touchAt("Card.kt:10#2", "long", "test", settle = true) }
         assertEquals(listOf(Triple("long", 100, 950)), fx.renderer.touches)
@@ -80,8 +80,8 @@ class AgentActionsTest {
     @Test fun `화면 밖이면 누르지 않는다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 2500)))
-        val r = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
-        assertTrue((r as TouchResult.Missed).miss is Miss.OffScreen)
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertTrue((touched as TouchResult.Missed).miss is Miss.OffScreen)
         assertTrue(fx.renderer.touches.isEmpty())
         assertTrue((runBlocking { uc.live.touchAt("Card.kt:99", "tap", "test", settle = true) } as TouchResult.Missed).miss is Miss.Missing)
     }
@@ -180,10 +180,10 @@ class AgentActionsTest {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
         fx.renderer.lookFails = "흔들리는 렌더"
-        val r = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
-        assertEquals("흔들리는 렌더", ((r as TouchResult.Settled).result.shot.out.message?.text))
-        assertEquals(null, r.aim)
-        val assessment = ActionPolicy.assess(r)
+        val touched = runBlocking { uc.live.touchAt("Card.kt:10", "tap", "test", settle = true) }
+        assertEquals("흔들리는 렌더", ((touched as TouchResult.Settled).result.shot.out.message?.text))
+        assertEquals(null, touched.aim)
+        val assessment = ActionPolicy.assess(touched)
         assertEquals(InputDelivery.NOT_SENT, assessment.delivery)
         assertEquals(ActionOutcome.FAILED, assessment.action)
         assertEquals(RenderState(UNKNOWN, UNKNOWN), assessment.render.overall)
@@ -233,21 +233,21 @@ class AgentActionsTest {
     @Test fun `scroll 은 그림 가운데에 한 화면의 0_8 을 조각으로 넣고 끝에 0 을 넣는다`() {
         val uc = opened()
         scrollable(listOf(node("Text", 5, 0), node("Button", 10, 2500)))
-        val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
-        assertTrue(r.moved, "$r")
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertTrue(scrolled.moved, "$scrolled")
         assertEquals(0f to 1600f, wheeled())
         assertTrue(fx.renderer.scrolls.dropLast(1).all { it[3] <= Scrolling.WHEEL && it[0] == 500f && it[1] == 1000f })
         assertEquals(listOf(500f, 1000f, 0f, 0f), fx.renderer.scrolls.last())
-        assertEquals(Container(null, listOf(0, 0, 1000, 2000), "vertical"), r.container)
+        assertEquals(Container(null, listOf(0, 0, 1000, 2000), "vertical"), scrolled.container)
     }
 
     @Test fun `until 은 한 화면마다 보고, 들어오면 조각마다 보다가 다 보이면 멈춘다`() {
         val uc = opened()
         scrollable(listOf(node("Text", 5, 0), node("Button", 10, 3550)))
-        val r = runBlocking { uc.live.scroll(10.0, horizontal = false, at = null, by = "test", until = "Card.kt:10") } as ScrollResult.Settled
+        val scrolled = runBlocking { uc.live.scroll(10.0, horizontal = false, at = null, by = "test", until = "Card.kt:10") } as ScrollResult.Settled
         assertEquals(0f to 1800f, wheeled())
-        assertEquals(listOf(0, 1750, 200, 1850), r.found?.box)
-        assertEquals("Card.kt:10", r.found?.at)
+        assertEquals(listOf(0, 1750, 200, 1850), scrolled.found?.box)
+        assertEquals("Card.kt:10", scrolled.found?.at)
     }
 
     @Test fun `until 대상이 이미 다 보이면 굴리지 않고, 못 찾으면 상한까지 굴려 found 가 빈다`() {
@@ -365,10 +365,10 @@ class AgentActionsTest {
         val uc = opened()
         fx.renderer.liveTree = LiveTree(1000, 2000, emptyList(), semantics = listOf(SemanticNode(0, 100, 200, 200, Semantics(text = "행"))))
         fx.renderer.onScroll = { _, _ -> fx.renderer.lookFails = "흔들리는 렌더"; fx.renderer.liveTree = LiveTree(1000, 2000, emptyList()) }
-        val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
-        assertEquals("흔들리는 렌더", r.result.shot.out.message?.text)
-        assertTrue(r.appeared.isEmpty() && r.disappeared.isEmpty(), "$r")
-        val assessment = ActionPolicy.assess(r)
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertEquals("흔들리는 렌더", scrolled.result.shot.out.message?.text)
+        assertTrue(scrolled.appeared.isEmpty() && scrolled.disappeared.isEmpty(), "$scrolled")
+        val assessment = ActionPolicy.assess(scrolled)
         assertEquals(ActionOutcome.SUCCEEDED, assessment.action)
         assertEquals(RenderState(NO, UNKNOWN), assessment.render.overall)
         assertEquals(false, assessment.ok)
@@ -384,17 +384,17 @@ class AgentActionsTest {
     @Test fun `at 은 그 노드의 박스 가운데에 넣고 한 화면도 그 박스 기준이다`() {
         val uc = opened()
         scrollable(listOf(ViewNode("LazyColumn", "Card.kt", 30, 600, 200, 800, 700)))
-        val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:30", by = "test") } as ScrollResult.Settled
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:30", by = "test") } as ScrollResult.Settled
         assertEquals(0f to 400f, wheeled())
         assertTrue(fx.renderer.scrolls.all { it[0] == 700f && it[1] == 450f }, "${fx.renderer.scrolls}")
-        assertEquals(Container("Card.kt:30", listOf(600, 200, 800, 700), "vertical"), r.container)
+        assertEquals(Container("Card.kt:30", listOf(600, 200, 800, 700), "vertical"), scrolled.container)
     }
 
     @Test fun `at 이 여럿이면 굴리지 않고 고르게 한다`() {
         val uc = opened()
         scrollable(listOf(node("Row", 10, 100), node("Row", 10, 500)))
-        val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:10", by = "test") }
-        assertTrue((r as ScrollResult.Missed).miss is Miss.Choose)
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:10", by = "test") }
+        assertTrue((scrolled as ScrollResult.Missed).miss is Miss.Choose)
         assertTrue(fx.renderer.scrolls.isEmpty())
     }
 

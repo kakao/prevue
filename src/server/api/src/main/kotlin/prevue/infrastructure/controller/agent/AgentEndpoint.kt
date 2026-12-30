@@ -104,59 +104,59 @@ public class AgentEndpoint @Inject internal constructor(
         Reply(code, body)
     }
 
-    private suspend fun close(b: Map<String, Any?>): Reply {
-        val target = requireNotNull(b.given(Close.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
-        return Reply(200, tabs.closeTab(target, b.requester()).toJson())
+    private suspend fun close(body: Map<String, Any?>): Reply {
+        val target = requireNotNull(body.given(Close.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
+        return Reply(200, tabs.closeTab(target, body.requester()).toJson())
     }
 
-    private suspend fun card(b: Map<String, Any?>): Reply {
-        val index = b.int(Card.index.name)
-        val r = boards.drawCard(index, b.given(Card.force) == true, b.requester())
-        val changed = (r as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
-        return Reply(cardCode(r), r.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
+    private suspend fun card(body: Map<String, Any?>): Reply {
+        val index = body.int(Card.index.name)
+        val drawn = boards.drawCard(index, body.given(Card.force) == true, body.requester())
+        val changed = (drawn as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
+        return Reply(cardCode(drawn), drawn.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
     }
 
-    private fun cardCode(r: CardResult) = when (r) {
+    private fun cardCode(result: CardResult) = when (result) {
         is CardResult.Skipped -> 409
-        is CardResult.Drawn -> okOr422(r.shot.ok || r.cached)
-        is CardResult.WriteFailed -> okOr422(r.cached)
+        is CardResult.Drawn -> okOr422(result.shot.ok || result.cached)
+        is CardResult.WriteFailed -> okOr422(result.cached)
         is CardResult.Pending -> 200
     }
 
-    private suspend fun focus(b: Map<String, Any?>): Reply {
-        val index = b.int(Focus.index.name)
-        val by = b.requester()
-        val size = b.toScreenSize()
-        val systemUi = b.toSystemUi()
-        val edgeToEdge = b.toEdgeToEdge()
-        val r: FocusResult = if (b.given(Focus.off) != true && b.given(Focus.on) != false) boards.focus(index, by, size, systemUi, edgeToEdge) else {
+    private suspend fun focus(body: Map<String, Any?>): Reply {
+        val index = body.int(Focus.index.name)
+        val by = body.requester()
+        val size = body.toScreenSize()
+        val systemUi = body.toSystemUi()
+        val edgeToEdge = body.toEdgeToEdge()
+        val focused: FocusResult = if (body.given(Focus.off) != true && body.given(Focus.on) != false) boards.focus(index, by, size, systemUi, edgeToEdge) else {
             require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께" }
             boards.exitInteractive(index, by)
         }
-        return Reply(okOr422(r !is FocusResult.On || r.result.ok), r.toJson())
+        return Reply(okOr422(focused !is FocusResult.On || focused.result.ok), focused.toJson())
     }
 
     private fun board() = Reply(200, status.board()?.toJson() ?: mapOf("ok" to false, "error" to "보드가 없다 — 파일 경로로 show 한다"))
 
     private suspend fun select(ex: HttpExchange) {
-        val b = ex.body()
-        val file = requireNotNull(b.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
-        val line = requireNotNull((b["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
-        val by = b.requester()
+        val body = ex.body()
+        val file = requireNotNull(body.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
+        val line = requireNotNull((body["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
+        val by = body.requester()
         tabs.catchUp(by)
-        val sel = live.select(file, line, b.toPointed(), by)
+        val sel = live.select(file, line, body.toPointed(), by)
         ex.json(200, sel.toJson())
     }
 
     private fun selection() = status.selection()?.let { Reply(200, it.toJson()) }
         ?: Reply(404, mapOf("ok" to false, "error" to "선택이 없다 — 뷰어에서 화면의 요소를 클릭한다"))
 
-    private suspend fun previews(b: Map<String, Any?>): Reply {
-        b.given(Previews.of)?.takeIf { it.isNotBlank() }?.let { of ->
+    private suspend fun previews(body: Map<String, Any?>): Reply {
+        body.given(Previews.of)?.takeIf { it.isNotBlank() }?.let { of ->
             return composablePreviews(of, indexed(of), File(status.module().repo).canonicalPath)
         }
-        val f = File(requireNotNull(b.given(Previews.file)) { "file 또는 of가 필요하다" })
-        return Reply(200, mapOf("file" to f.absolutePath, "previews" to catalog.listPreviews(f.path).map { it.toJson() }))
+        val source = File(requireNotNull(body.given(Previews.file)) { "file 또는 of가 필요하다" })
+        return Reply(200, mapOf("file" to source.absolutePath, "previews" to catalog.listPreviews(source.path).map { it.toJson() }))
     }
 
     private suspend fun indexed(of: String) = withTimeoutOrNull(INDEX_MS) {
@@ -164,9 +164,9 @@ public class AgentEndpoint @Inject internal constructor(
         catalog.previewsOf(of)
     }
 
-    private suspend fun renderNow(b: Map<String, Any?>): Reply {
-        val r = draw(b.given(Render.at)?.toLong(), b.given(Render.fresh) == true, b.requester())
-        return Reply(okOr422(r.ok), r.toJson())
+    private suspend fun renderNow(body: Map<String, Any?>): Reply {
+        val shown = draw(body.given(Render.at)?.toLong(), body.given(Render.fresh) == true, body.requester())
+        return Reply(okOr422(shown.ok), shown.toJson())
     }
 
     private suspend fun draw(at: Long?, fresh: Boolean, by: String): ShowResult = when {
@@ -175,40 +175,40 @@ public class AgentEndpoint @Inject internal constructor(
         else -> live.rerender(by)
     }
 
-    private suspend fun reload(b: Map<String, Any?>): Reply {
-        val r = hotReload.applySave(b.given(Reload.files).orEmpty(), b.requester())
-        return Reply(okOr422(r.ok), r.toJson())
+    private suspend fun reload(body: Map<String, Any?>): Reply {
+        val reloaded = hotReload.applySave(body.given(Reload.files).orEmpty(), body.requester())
+        return Reply(okOr422(reloaded.ok), reloaded.toJson())
     }
 
-    private suspend fun touch(b: Map<String, Any?>): Reply {
-        val type = b.given(Touch.action) ?: "tap"
-        val by = b.requester()
-        val settle = b.given(Touch.noSettle) != true
-        val r = b.given(Touch.at)?.let { live.touchAt(it, type, by, settle) }
-            ?: live.touch(type, b.int(Touch.x.name), b.int(Touch.y.name), by, settle, thumb = b.given(Touch.thumb) == true)
-        return when (r) {
-            is TouchResult.Missed -> missed(r.miss)
-            is TouchResult.Settled -> Reply(okOr422(r.result.ok), r.toJson())
-            is TouchResult.Sent -> Reply(200, r.toJson())
+    private suspend fun touch(body: Map<String, Any?>): Reply {
+        val type = body.given(Touch.action) ?: "tap"
+        val by = body.requester()
+        val settle = body.given(Touch.noSettle) != true
+        val touched = body.given(Touch.at)?.let { live.touchAt(it, type, by, settle) }
+            ?: live.touch(type, body.int(Touch.x.name), body.int(Touch.y.name), by, settle, thumb = body.given(Touch.thumb) == true)
+        return when (touched) {
+            is TouchResult.Missed -> missed(touched.miss)
+            is TouchResult.Settled -> Reply(okOr422(touched.result.ok), touched.toJson())
+            is TouchResult.Sent -> Reply(200, touched.toJson())
         }
     }
 
-    private suspend fun scroll(b: Map<String, Any?>): Reply {
-        val r = live.scroll(
-            b.given(Scroll.amount)?.toDouble(), b.given(Scroll.horizontal) == true, b.given(Scroll.at),
-            b.requester(), b.given(Scroll.until),
+    private suspend fun scroll(body: Map<String, Any?>): Reply {
+        val scrolled = live.scroll(
+            body.given(Scroll.amount)?.toDouble(), body.given(Scroll.horizontal) == true, body.given(Scroll.at),
+            body.requester(), body.given(Scroll.until),
         )
-        return when (r) {
-            is ScrollResult.Missed -> missed(r.miss)
-            is ScrollResult.Settled -> Reply(if (r.result.ok && r.sought && r.found == null) 404 else okOr422(r.result.ok), r.toJson())
+        return when (scrolled) {
+            is ScrollResult.Missed -> missed(scrolled.miss)
+            is ScrollResult.Settled -> Reply(if (scrolled.result.ok && scrolled.sought && scrolled.found == null) 404 else okOr422(scrolled.result.ok), scrolled.toJson())
         }
     }
 
     private fun missed(miss: Miss) = Reply(miss.status(), miss.toJson(), if (miss is Miss.Choose) CHOOSE else FAILED)
 
-    private suspend fun type(b: Map<String, Any?>): Reply {
-        val r = live.type(b.given(Type.text) ?: "", b.requester())
-        return Reply(okOr422(r is TypeResult.Settled && r.result.ok), r.toJson())
+    private suspend fun type(body: Map<String, Any?>): Reply {
+        val typed = live.type(body.given(Type.text) ?: "", body.requester())
+        return Reply(okOr422(typed is TypeResult.Settled && typed.result.ok), typed.toJson())
     }
 
     private fun okOr422(ok: Boolean) = if (ok) 200 else 422

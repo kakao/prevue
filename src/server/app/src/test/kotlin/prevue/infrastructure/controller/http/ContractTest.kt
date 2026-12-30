@@ -42,10 +42,10 @@ class ContractTest {
 
     @BeforeAll fun up() {
         Thread({
-            val c = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
-            c.inputStream.bufferedReader(UTF_8).forEachLine { l ->
+            val connection = URI("http://127.0.0.1:$port/events").toURL().openConnection() as HttpURLConnection
+            connection.inputStream.bufferedReader(UTF_8).forEachLine { line ->
                 @Suppress("UNCHECKED_CAST")
-                if (l.startsWith("data: ")) events += Json.parse(l.removePrefix("data: ")) as Map<String, Any?>
+                if (line.startsWith("data: ")) events += Json.parse(line.removePrefix("data: ")) as Map<String, Any?>
             }
         }, "contract-sse").apply { isDaemon = true }.start()
         awaitUntil("SSE 의 state") { events.any { it["type"] == "state" } }
@@ -60,25 +60,25 @@ class ContractTest {
     }
 
     @Test fun `HTTP 계약`() {
-        val f = fx.file.path
+        val path = fx.file.path
         val misses = ArrayList<String>()
-        fun check(name: String, r: Pair<Int, Any?>) { misses += compare(name, r.first, r.second) }
+        fun check(name: String, response: Pair<Int, Any?>) { misses += compare(name, response.first, response.second) }
 
         check("board.none", get("/board"))
-        check("show.file", post("/show", mapOf("target" to f, "by" to "agent")))
+        check("show.file", post("/show", mapOf("target" to path, "by" to "agent")))
         check("identity", get("/identity"))
         ws.awaitBoardFilled()
         check("status", settledStatus())
         check("board", get("/board"))
-        check("previews", post("/previews", mapOf("file" to f)))
+        check("previews", post("/previews", mapOf("file" to path)))
         check("project-files", awaitIndex())
         check("preview-files.pending", get("/preview-files.json"))
         check("previews.of.pending", post("/previews", mapOf("of" to "Badge")))
         runBlocking { uc.watchers.indexPreviewFiles() }
-        prevue.server.fake.awaitUntil("보드가 그린 앞 장이 갤러리 캐시에 남기") { uc.galleryShots.kept(File(f).observedSource().id) != null }
+        prevue.server.fake.awaitUntil("보드가 그린 앞 장이 갤러리 캐시에 남기") { uc.galleryShots.kept(File(path).observedSource().id) != null }
         check("preview-files", get("/preview-files.json"))
         check("previews.of", post("/previews", mapOf("of" to "lib.Badge")))
-        val card = "/gallery/card?file=" + java.net.URLEncoder.encode(f, UTF_8)
+        val card = "/gallery/card?file=" + java.net.URLEncoder.encode(path, UTF_8)
         check("gallery.card", get(card))
         fx.renderer.asideFails = "그리지 못했다"
         check("gallery.card.failed", get("/gallery/card?file=" + java.net.URLEncoder.encode(File(fx.srcRoot, "demo/Badges.kt").path, UTF_8)))
@@ -109,7 +109,7 @@ class ContractTest {
         check("status.settled", settledStatus())
         check("board.settled", get("/board"))
         check("selection.none", get("/selection"))
-        check("selection.post", post("/selection", mapOf("file" to f, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10), "origin" to "compose")))
+        check("selection.post", post("/selection", mapOf("file" to path, "line" to 3, "previewId" to "Card0", "node" to "Text", "chain" to listOf("Box", "Text"), "bounds" to listOf(0, 0, 10, 10), "origin" to "compose")))
         check("selection", get("/selection"))
 
         check("viewer.state.board", get("/viewer/state"))
@@ -145,50 +145,50 @@ class ContractTest {
         runBlocking { viewer.drain() }
 
         check("focus.on", post("/focus", mapOf("index" to 0, "on" to true)))
-        awaitUntil("SSE 의 정착 줄") { events.any { e -> e["type"] == "state" && (e["state"] as? Map<*, *>)?.get("settle") is Map<*, *> } }
+        awaitUntil("SSE 의 정착 줄") { events.any { event -> event["type"] == "state" && (event["state"] as? Map<*, *>)?.get("settle") is Map<*, *> } }
         check("card.aside", post("/card", mapOf("index" to 1, "force" to true)))
         check("focus.off", post("/focus", mapOf("index" to 0, "off" to true)))
 
-        check("reload", post("/reload", mapOf("files" to listOf(f))))
+        check("reload", post("/reload", mapOf("files" to listOf(path))))
         ws.awaitBoardFilled()
-        check("wait", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
-        check("wait.detail", post("/wait", mapOf("files" to listOf(f), "timeout" to 5, "detail" to true)))
+        check("wait", post("/wait", mapOf("files" to listOf(path), "timeout" to 5)))
+        check("wait.detail", post("/wait", mapOf("files" to listOf(path), "timeout" to 5, "detail" to true)))
 
         post("/focus", mapOf("index" to 0, "on" to true))
         val asides = java.util.concurrent.CountDownLatch(1)
         fx.renderer.asideGate = asides
-        post("/reload", mapOf("files" to listOf(f)))
-        check("wait.interactive", post("/wait", mapOf("files" to listOf(f), "timeout" to 1)))
+        post("/reload", mapOf("files" to listOf(path)))
+        check("wait.interactive", post("/wait", mapOf("files" to listOf(path), "timeout" to 1)))
         fx.renderer.asideGate = null
         asides.countDown()
         post("/focus", mapOf("index" to 0, "off" to true))
         ws.awaitBoardFilled()
         post("/focus", mapOf("index" to 0, "on" to true))
-        post("/reload", mapOf("files" to listOf(f)))
+        post("/reload", mapOf("files" to listOf(path)))
         ws.state.awaitState("다시 읽은 한 장의 정착") { it.lastResult is prevue.domain.model.Settled }
         fx.compiler.ok = false
-        post("/reload", mapOf("files" to listOf(f)))
+        post("/reload", mapOf("files" to listOf(path)))
         misses += checkState("error") { it["screen"] == "focus" && it["error"] != null }
         fx.compiler.ok = true
-        post("/reload", mapOf("files" to listOf(f)))
+        post("/reload", mapOf("files" to listOf(path)))
         post("/focus", mapOf("index" to 0, "off" to true))
         ws.awaitBoardFilled()
 
         fx.compiler.ok = false
-        check("reload.compile-failure", post("/reload", mapOf("files" to listOf(f))))
-        check("wait.compile-failure", post("/wait", mapOf("files" to listOf(f), "timeout" to 5)))
+        check("reload.compile-failure", post("/reload", mapOf("files" to listOf(path))))
+        check("wait.compile-failure", post("/wait", mapOf("files" to listOf(path), "timeout" to 5)))
         misses += checkState("stale") { it["screen"] == "board" && it["busy"] == false && (it["stale"] as List<*>).isNotEmpty() }
         fx.compiler.ok = true
-        post("/reload", mapOf("files" to listOf(f))); ws.awaitBoardFilled()
+        post("/reload", mapOf("files" to listOf(path))); ws.awaitBoardFilled()
 
         val built = prevue.domain.model.BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
         runBlocking { uc.externalBuilds.applyBuild(built, done = false) }
-        check("wait.build-pending", post("/wait", mapOf("files" to listOf(f), "timeout" to 0.05)))
+        check("wait.build-pending", post("/wait", mapOf("files" to listOf(path), "timeout" to 0.05)))
         runBlocking { uc.externalBuilds.applyBuild(built, done = true) }
         ws.awaitBoardFilled()
 
         fx.file.setLastModified(System.currentTimeMillis() + 3_600_000)
-        check("wait.timeout", post("/wait", mapOf("files" to listOf(f), "timeout" to 0.05)))
+        check("wait.timeout", post("/wait", mapOf("files" to listOf(path), "timeout" to 0.05)))
 
         val other = fx.previewFile("Other")
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
@@ -216,10 +216,10 @@ class ContractTest {
         check("viewer.open.current", post("/viewer/open", mapOf("file" to alias.toString(), "fn" to "Other1")))
         runBlocking { viewer.drain() }
         if (ws.now.tabs.map { it.key } != tabKeys) misses += "viewer.open: 같은 소스의 링크가 새 탭을 열었다"
-        check("viewer.open.fn", post("/viewer/open", mapOf("file" to f, "fn" to "Card1")))
+        check("viewer.open.fn", post("/viewer/open", mapOf("file" to path, "fn" to "Card1")))
         runBlocking { viewer.drain() }
         ws.awaitBoardFilled()
-        check("viewer.open.fn.none", post("/viewer/open", mapOf("file" to f, "fn" to "없는함수")))
+        check("viewer.open.fn.none", post("/viewer/open", mapOf("file" to path, "fn" to "없는함수")))
         check("viewer.open.none", post("/viewer/open", mapOf("file" to java.io.File(fx.srcRoot, "a/Dup.kt").path)))
         val elsewhere = java.io.File(fx.root, "other-app/src/X.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
         check("viewer.open.other", post("/viewer/open", mapOf("file" to elsewhere.path)))
@@ -246,9 +246,9 @@ class ContractTest {
     }
 
     private fun awaitDevice(id: String) = awaitUntil("$id 자세와 응답 준비") {
-        val s = uc.status.read()
-        val size = s.size as? prevue.domain.model.ScreenSize.Device
-        size?.model?.id == id && s.work == null && ws.now.postures?.next(size) == null && ws.now.postures != null
+        val status = uc.status.read()
+        val size = status.size as? prevue.domain.model.ScreenSize.Device
+        size?.model?.id == id && status.work == null && ws.now.postures?.next(size) == null && ws.now.postures != null
     }
 
     private fun awaitIndex(): Pair<Int, Any?> {
@@ -298,11 +298,11 @@ class ContractTest {
     }
 
     private fun fits(at: String, want: Any?, got: Any?, out: MutableList<String>) {
-        fun types(v: Any?) = when (v) {
-            is String -> v.split('|').toSet()
-            is Map<*, *> -> (v["|"] as? String)?.split('|')?.toSet().orEmpty() + "object"
+        fun types(value: Any?) = when (value) {
+            is String -> value.split('|').toSet()
+            is Map<*, *> -> (value["|"] as? String)?.split('|')?.toSet().orEmpty() + "object"
             is List<*> -> setOf("array")
-            else -> setOf(v.toString())
+            else -> setOf(value.toString())
         }
         when {
             want is Map<*, *> && got is Map<*, *> -> got.keys.map { it.toString() }.sorted().forEach { k ->
@@ -332,64 +332,64 @@ class ContractTest {
         else if (want != got) out += "${at.removeSuffix(".")} ${Json.str(want)} → ${Json.str(got)}"
     }
 
-    private fun schema(v: Any?): Any = when (v) {
+    private fun schema(value: Any?): Any = when (value) {
         null -> "null"
         is String -> "string"
         is Boolean -> "boolean"
         is Number -> "number"
-        is Map<*, *> -> v.entries.associate { it.key.toString() to schema(it.value) }.toSortedMap()
-        is List<*> -> listOf(v.map { schema(it) }.reduceOrNull(::union) ?: "empty")
-        else -> v.javaClass.simpleName
+        is Map<*, *> -> value.entries.associate { it.key.toString() to schema(it.value) }.toSortedMap()
+        is List<*> -> listOf(value.map { schema(it) }.reduceOrNull(::union) ?: "empty")
+        else -> value.javaClass.simpleName
     }
 
-    private fun union(a: Any, b: Any): Any = when {
-        a == b -> a
-        a is Map<*, *> && b is Map<*, *> -> (a.keys + b.keys).associate { k ->
-            k.toString() to (if (k in a && k in b) union(a[k]!!, b[k]!!) else (a[k] ?: b[k])!!)
+    private fun union(one: Any, other: Any): Any = when {
+        one == other -> one
+        one is Map<*, *> && other is Map<*, *> -> (one.keys + other.keys).associate { k ->
+            k.toString() to (if (k in one && k in other) union(one[k]!!, other[k]!!) else (one[k] ?: other[k])!!)
         }.toSortedMap()
-        a is List<*> && b is List<*> -> listOf(union(a.single()!!, b.single()!!))
-        a is String && b is String -> (a.split('|') + b.split('|')).distinct().sorted().joinToString("|")
-        a is Map<*, *> && b is String -> union(a, mapOf("|" to b))
-        a is String && b is Map<*, *> -> union(mapOf("|" to a), b)
-        else -> error("합칠 수 없는 스키마: $a / $b")
+        one is List<*> && other is List<*> -> listOf(union(one.single()!!, other.single()!!))
+        one is String && other is String -> (one.split('|') + other.split('|')).distinct().sorted().joinToString("|")
+        one is Map<*, *> && other is String -> union(one, mapOf("|" to other))
+        one is String && other is Map<*, *> -> union(mapOf("|" to one), other)
+        else -> error("합칠 수 없는 스키마: $one / $other")
     }
 
-    private fun normalize(v: Any?): Any? = when (v) {
-        is String -> v.replace(fx.root.path, "<repo>").replace(fx.root.parent, "<tmp>").replace(fx.root.name, "<repo-name>").replace(Regex("""\?t=\d+"""), "?t=<t>").replace(Regex("""/gallery/shot/[0-9a-f]{16}-"""), "/gallery/shot/<key>-")
+    private fun normalize(value: Any?): Any? = when (value) {
+        is String -> value.replace(fx.root.path, "<repo>").replace(fx.root.parent, "<tmp>").replace(fx.root.name, "<repo-name>").replace(Regex("""\?t=\d+"""), "?t=<t>").replace(Regex("""/gallery/shot/[0-9a-f]{16}-"""), "/gallery/shot/<key>-")
             .replace(Regex("""[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"""), "<boot>")
             .replace(Regex("""\d{4}-\d\d-\d\dT[\d:.]+Z"""), "<at>").replace("127.0.0.1:$port", "127.0.0.1:<port>")
             .replace(Regex("""\b\d\d:\d\d:\d\d\b"""), "<hh:mm:ss>").replace(Regex("""\b\d+(ms|(\.\d+)?s)\b"""), "<took>")
-        is Map<*, *> -> v.entries.associate { (k, x) ->
+        is Map<*, *> -> value.entries.associate { (k, x) ->
             normalize(k).toString() to when {
                 k == "bounds" && x is List<*> -> x.map { normalize(it) }
                 x is Number && x.toLong() >= 0 && k in VOLATILE -> 0
                 else -> normalize(x)
             }
         }
-        is List<*> -> v.take(3).map { normalize(it) }
-        is Number -> if (v == port.toLong()) "<port>" else v
-        else -> v
+        is List<*> -> value.take(3).map { normalize(it) }
+        is Number -> if (value == port.toLong()) "<port>" else value
+        else -> value
     }
 
-    private fun write(f: File, v: Any?) { f.parentFile.mkdirs(); f.writeText(pretty(v, "") + "\n") }
+    private fun write(file: File, value: Any?) { file.parentFile.mkdirs(); file.writeText(pretty(value, "") + "\n") }
 
-    private fun pretty(v: Any?, ind: String): String = when (v) {
-        is Map<*, *> -> if (v.isEmpty()) "{}" else v.entries.joinToString(",\n", "{\n", "\n$ind}") { (k, x) -> "$ind  ${Json.str(k.toString())}: ${pretty(x, "$ind  ")}" }
-        is List<*> -> if (v.isEmpty()) "[]" else v.joinToString(",\n", "[\n", "\n$ind]") { "$ind  ${pretty(it, "$ind  ")}" }
-        else -> Json.str(v)
+    private fun pretty(value: Any?, ind: String): String = when (value) {
+        is Map<*, *> -> if (value.isEmpty()) "{}" else value.entries.joinToString(",\n", "{\n", "\n$ind}") { (k, x) -> "$ind  ${Json.str(k.toString())}: ${pretty(x, "$ind  ")}" }
+        is List<*> -> if (value.isEmpty()) "[]" else value.joinToString(",\n", "[\n", "\n$ind]") { "$ind  ${pretty(it, "$ind  ")}" }
+        else -> Json.str(value)
     }
 
     private fun get(path: String) = request("GET", path, null)
     private fun post(path: String, body: Map<String, Any?>) = request("POST", path, Json.str(body))
 
     private fun request(method: String, path: String, body: String?): Pair<Int, Any?> {
-        val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
-        c.requestMethod = method
-        c.setRequestProperty("Content-Type", "application/json")
-        if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray(UTF_8)) } }
-        val code = c.responseCode
-        val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
-        c.disconnect()
+        val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.setRequestProperty("Content-Type", "application/json")
+        if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(body.toByteArray(UTF_8)) } }
+        val code = connection.responseCode
+        val text = (if (code < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(UTF_8) }.orEmpty()
+        connection.disconnect()
         return code to (if (text.isBlank()) null else Json.parse(text))
     }
 }
