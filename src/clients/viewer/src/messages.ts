@@ -1,8 +1,2 @@
-import { createContext, useContext } from 'react';
-import { createMessages } from './runtime/messages';
-
-export { createMessages };
-export type Messages = ReturnType<typeof createMessages>;
-
-export const MessagesContext = createContext<Messages>(createMessages({}));
-export const useMessages = () => useContext(MessagesContext);
+export { createMessages } from './shared/i18n/messages';
+export { MessagesContext, useMessages, type Messages } from './shared/i18n/context';
