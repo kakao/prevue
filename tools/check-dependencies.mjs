@@ -19,6 +19,25 @@ export function configuration(folder) {
   });
 }
 
+function modulePath(node) {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (ts.isExternalModuleReference(node)) return node.expression;
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) return node.argument.literal;
+  if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) return node.arguments[0];
+}
+
+function imports(file) {
+  const paths = [];
+  function visit(node) {
+    const path = modulePath(node);
+    if (path && ts.isStringLiteralLike(path)) paths.push(path);
+    ts.forEachChild(node, visit);
+  }
+  visit(file);
+  return paths;
+}
+
 export function violations(folder, program) {
   const source = join(root, folder, 'src') + sep;
   const allowed = projects[folder];
@@ -29,13 +48,13 @@ export function violations(folder, program) {
       errors.push(folder + ': Node.js types in a browser or shared project');
     }
     if (!file.fileName.startsWith(source)) continue;
-    for (const { fileName, pos } of ts.preProcessFile(file.text, true, true).importedFiles) {
-      const spec = fileName.split(/[?#]/)[0];
+    for (const path of imports(file)) {
+      const spec = path.text.split(/[?#]/)[0];
       if (spec.startsWith('.') && resolve(dirname(file.fileName), spec).startsWith(source)) continue;
       if (node && isBuiltin(spec)) continue;
       if (allowed.some(name => spec === name || spec.startsWith(name + '/'))) continue;
-      const line = file.getLineAndCharacterOfPosition(pos).line + 1;
-      errors.push(`${relative(root, file.fileName)}:${line}: forbidden dependency ${fileName}`);
+      const line = file.getLineAndCharacterOfPosition(path.getStart(file)).line + 1;
+      errors.push(`${relative(root, file.fileName)}:${line}: forbidden dependency ${path.text}`);
     }
   }
   return errors;

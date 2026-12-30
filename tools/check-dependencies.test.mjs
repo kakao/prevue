@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
@@ -74,4 +75,28 @@ test('Node development version pins agree', () => {
   const pin = readFileSync('.node-version', 'utf8').trim();
   assert.equal(readFileSync('.nvmrc', 'utf8').trim(), pin);
   assert.equal(JSON.parse(readFileSync('package.json')).engines.node, pin);
+});
+
+test('namespace re-exports cannot expose server code through the SDK', () => {
+  const result = check('src/clients/sdk', "export * as agent from '../../agent/src/index.js';");
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.violations.length, 1);
+  assert.match(result.violations[0], /agent\/src\/index.js/);
+});
+
+test('Vitest files belong to the test type check only', t => {
+  const root = mkdtempSync(join(tmpdir(), 'prevue-types-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  copyFileSync('tsconfig.base.json', join(root, 'tsconfig.base.json'));
+  for (const folder of Object.keys(projects)) {
+    const dir = join(root, folder);
+    const tests = folder === 'src/clients/viewer' ? 'tsconfig.tools.json' : 'tsconfig.tests.json';
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    for (const config of ['tsconfig.json', tests]) copyFileSync(join(folder, config), join(dir, config));
+    const example = join(dir, 'src/sample.test.ts');
+    writeFileSync(example, "import { it } from 'vitest';");
+    const inputs = config => ts.getParsedCommandLineOfConfigFile(join(dir, config), {}, ts.sys).fileNames;
+    assert.ok(!inputs('tsconfig.json').includes(example), folder);
+    assert.ok(inputs(tests).includes(example), folder);
+  }
 });

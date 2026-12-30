@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
-  "scripts": { "typecheck": "tsc --noEmit" },
+  "scripts": { "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json" },
   "devDependencies": { "@types/node": "24.19.5" }
 }
