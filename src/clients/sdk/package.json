@@ -2,6 +2,13 @@
   "name": "@prevue/sdk",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
-  "scripts": { "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./agent": "./src/agent/index.ts",
+    "./viewer": "./src/viewer/index.ts"
+  },
+  "scripts": {
+    "generate": "node generate.mjs",
+    "typecheck": "node generate.mjs --check && tsc --noEmit && tsc -p tsconfig.tests.json"
+  }
 }
