@@ -329,6 +329,27 @@ try {
   assert.ok(entered.every((value, i) => Number.isFinite(value) && Math.abs(value - refitted[i]) < .1), `들어오는 모션이 끝난 뒤 제목 자리: ${entered} ${refitted}`);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 
+  await evaluate("window.started = []; addEventListener('animationstart', event => started.push(event.target.id))");
+  push('board', null);
+  await until("document.querySelector('#focusView').hidden");
+  push('focus', deviceFocus);
+  await ready();
+  await until("['back', 'wsTitle'].every(id => started.includes(id))");
+
+  for (const type of ['keyDown', 'keyUp']) {
+    if (type === 'keyUp') {
+      await mouse.press(await evaluate(center));
+      assert.ok(await evaluate("document.querySelector('#stage').classList.contains('panning')"), 'Space를 누른 채 끌면 그림을 옮긴다');
+    }
+    await send('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space' });
+  }
+  const unpanned = touches.length;
+  await mouse.press(await evaluate(center));
+  await expect(unpanned, ['press'], '뗌을 놓친 이동 뒤의 누름');
+  assert.ok(!await evaluate("document.querySelector('#stage').classList.contains('panning')"), '뗌을 놓친 이동은 다음 누름에서 끝난다');
+  await mouse.release(await evaluate(center));
+  await expect(unpanned, ['press', 'release'], '뗌을 놓친 이동 뒤에도 한 번 눌러 한 번씩');
+
   await press('zoomPct');
   await opened('zoomPct');
   await evaluate("document.querySelector('#zoomMenu [data-z=\"fit\"]').focus()");

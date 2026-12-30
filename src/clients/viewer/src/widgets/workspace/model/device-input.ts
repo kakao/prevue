@@ -30,7 +30,6 @@ export function createDeviceInput(send: { touch(type: TouchType, x: number, y: n
   function letGo() { if (pressed) release(...pressed); }
 
   return {
-    pressing: () => !!pressed,
     press(x: number, y: number) {
       letGo();
       pressed = [x, y];

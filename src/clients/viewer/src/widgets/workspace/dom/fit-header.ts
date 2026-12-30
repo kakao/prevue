@@ -63,8 +63,10 @@ export function watchHeader(title: HTMLElement) {
   const observer = new ResizeObserver(fit);
   for (const element of [row, parts.right, panel]) if (element) observer.observe(element);
   row.addEventListener('animationend', fit);
+  document.fonts.addEventListener('loadingdone', fit);
   return () => {
     observer.disconnect();
     row.removeEventListener('animationend', fit);
+    document.fonts.removeEventListener('loadingdone', fit);
   };
 }

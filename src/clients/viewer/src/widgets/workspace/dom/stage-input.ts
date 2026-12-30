@@ -26,13 +26,14 @@ export function connectStageInput({ stage, wrap }: { stage: HTMLElement; wrap: H
   function endHold() {
     held?.abort();
     held = null;
+    stage.classList.remove('panning');
   }
-  function hold(move: (event: MouseEvent) => void, up: (event: MouseEvent) => void) {
+  function hold(move: (event: MouseEvent) => void, up?: (event: MouseEvent) => void) {
     endHold();
     held = new AbortController();
     const whileHeld = { signal: AbortSignal.any([signal, held.signal]) };
     addEventListener('mousemove', move, whileHeld);
-    addEventListener('mouseup', event => { endHold(); up(event); }, whileHeld);
+    addEventListener('mouseup', event => { endHold(); up?.(event); }, whileHeld);
   }
   function press(event: MouseEvent, at: [number, number]) {
     event.preventDefault();
@@ -43,12 +44,12 @@ export function connectStageInput({ stage, wrap }: { stage: HTMLElement; wrap: H
   function pan(event: MouseEvent) {
     event.preventDefault();
     const { clientX, clientY } = event, move = commands.startPan();
-    stage.classList.add('panning');
     hold(next => {
       const dx = next.clientX - clientX, dy = next.clientY - clientY;
       if (Math.abs(dx) + Math.abs(dy) > PAN_SLOP) panned = true;
       move(dx, dy);
-    }, () => stage.classList.remove('panning'));
+    });
+    stage.classList.add('panning');
   }
   function releaseSpace() {
     spaceHeld = false;

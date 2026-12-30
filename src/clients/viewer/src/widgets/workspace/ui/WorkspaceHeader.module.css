@@ -11,6 +11,7 @@
 .fn { font: var(--type-label-small); color: var(--on-surface-variant); }
 .title, :global(body.ws) .back { animation: push var(--duration-medium2) var(--easing-standard); }
 @keyframes push { from { opacity: 0; translate: var(--motion-enter-shift) 0; } }
+@keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .title, :global(body.ws) .back { animation-name: fade; }
 }

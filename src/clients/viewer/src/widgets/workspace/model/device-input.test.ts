@@ -48,7 +48,6 @@ describe('createDeviceInput', () => {
     const { input, sent, settle } = recorded();
     input.press(1, 1);
     input.drop();
-    expect(input.pressing()).toBe(false);
     input.release(1, 1);
     await settle();
     expect(sent).toEqual([['press', 1, 1]]);
