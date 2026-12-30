@@ -4,7 +4,7 @@ import { fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick,
 import { clearSceneImages, createState } from "../scene/state";
 import type { ResizeScene, SceneHooks } from "../scene/types";
 
-export type { DockView, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
+export type { DockView, ResizeResult, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
 export { DOCK_START } from "../scene/calc";
 export { catalog } from "../scene/dock";
 

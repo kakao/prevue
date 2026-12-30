@@ -125,7 +125,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     stage.classList.toggle('live', interactive);
     ppd = f ? f.pxPerDp || null : null;
     if (!f || next !== zoomFor) {
-      if (flight?.entering) stopFlight();
+      if (flight?.entering || fading) stopFlight();
       menus.closeAll();
       resizeUI.disable();
       zoomFor = next;
@@ -153,11 +153,16 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   }
 
   let flight: Flight | null = null;
+  let fading: Flight | null = null;
+  let skipDeparture: (() => void) | undefined;
   const sameRatio = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a / b - 1) < .01;
   const decorations = (on: boolean, ms: number) => {
     for (const el of [scene, panel, zoomCtl, ...header]) { el.style.setProperty('--deco-dur', ms + 'ms'); el.classList.toggle('deco-off', !on); }
   };
   function stopFlight() {
+    skipDeparture?.();
+    fading?.m.cancel();
+    fading = null;
     if (!flight) return;
     const f = flight;
     flight = null;
@@ -174,7 +179,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     clearTimeout(f.lead); clearTimeout(f.giveUp);
     focusView.classList.remove('morph-hold');
     decorations(true, motionMs('--duration-short4'));
-    f.m.finish(f.same ? 150 : 0);
+    const fade = f.m.finish(f.same ? 150 : 0);
+    if (fade) {
+      fading = f;
+      fade.then(() => { if (fading === f) fading = null; });
+    }
   }
   function onLanding(f: Flight, run: () => void) {
     f.m.landed.then(() => {
@@ -218,14 +227,22 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     const frozen = streaming() && shot.naturalWidth ? freeze(shot) : null;
     let timer = 0;
     const delay = new Promise<void>(resolve => { timer = window.setTimeout(resolve, motionMs('--duration-short2')); });
+    let skipped = false, started = false;
     const restore = () => {
+      skipDeparture = undefined;
       motion.removeEventListener('abort', restore);
       clearTimeout(timer);
       decorations(true, 0);
     };
+    skipDeparture = () => {
+      skipped = true;
+      restore();
+      if (!started && !motion.aborted) { update(); done(); }
+    };
     motion.addEventListener('abort', restore, { once: true });
     Promise.all([frozen, delay]).then(() => {
-      if (motion.aborted) return;
+      if (motion.aborted || skipped) return;
+      started = true;
       stage.style.setProperty('--z', '1');
       const src = frameOf(stage)!;
       stage.style.removeProperty('--z');
@@ -233,6 +250,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       transition(() => {
         update();
         restore();
+        if (skipped || document.hidden) return;
         let t = target();
         const dst = t && frameOf(t);
         if (!t || !dst || !dst.rect.width || !src.url) { miss(); return; }
@@ -332,7 +350,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     stage.style.transform = resizeUI.zoom(animate) || zoom.z === 1 ? '' : zoomTransform(zoom);
     wrap.style.setProperty('--z', String(zoom.z));
     stage.classList.toggle('zoomed', zoom.z > 1);
-    showZoom();
+    zoomView.set(drawPercent());
     reportViewport();
   }
   let animating = false;

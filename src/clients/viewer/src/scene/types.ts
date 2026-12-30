@@ -21,8 +21,9 @@ export type ResizeScene = {
   finishable(): boolean;
   finish(): boolean;
 };
+export type ResizeResult = 'sent' | 'superseded' | 'failed';
 export type SceneHooks = {
-  request(sel: string): Promise<boolean | undefined>;
+  request(sel: string): Promise<ResizeResult>;
   motion?(moving: boolean): void;
   layout(rect: SceneRect, moving: boolean): void;
   insetOn?(): boolean;

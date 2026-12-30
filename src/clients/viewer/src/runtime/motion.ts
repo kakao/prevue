@@ -170,8 +170,8 @@ export function frameMorph({ from, to, radius, shadow, a, b = null, swapAt = 0, 
       if (gone) return;
       if (!ms) { remove(); return; }
       const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: motionToken("--easing-decelerate"), fill: "forwards" });
-      fade.finished.catch(() => {}).then(remove);
       fallback = window.setTimeout(remove, ms + 400);
+      return fade.finished.catch(() => {}).then(remove);
     },
     cancel: remove,
   };

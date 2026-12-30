@@ -1,6 +1,6 @@
-type ResizeBody = { size: string };
+import type { ResizeResult } from '../runtime/resize-scene';
 
-type ResizeResult = 'sent' | 'superseded' | 'failed';
+type ResizeBody = { size: string };
 type PendingResize = { body: ResizeBody; settle(result: ResizeResult): void };
 
 export function createResizeQueue(send: (body: ResizeBody) => Promise<void>, signal: AbortSignal, onFailure?: (reason: unknown) => void) {

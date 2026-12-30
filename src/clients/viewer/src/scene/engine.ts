@@ -382,10 +382,10 @@ export function sendDraft(S: Scene, to: { w: number; h: number } = S.draft!) {
   const sent = S.draft!, sel = dpSel(to.w, to.h);
   if (sel === S.liveSent?.sel) return;
   const attempt = S.liveSent = { sel };
-  request(S, sel).then(ok => {
-    if (S.liveSent !== attempt || ok === undefined) return;
+  request(S, sel).then(result => {
+    if (S.liveSent !== attempt || result === "superseded") return;
     const held = S.dragging || S.grip || S.draft !== sent;
-    if (ok) { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
+    if (result === "sent") { if (!held && S.cur && Math.round(S.cur.w) === sent.w && Math.round(S.cur.h) === sent.h) dropDraft(S); return; }
     S.liveSent = null;
     if (!held) dropDraft(S);
   });

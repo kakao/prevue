@@ -142,7 +142,7 @@ export function dropDraft(S: Scene) {
 function installGrip(S: Scene, live: () => boolean, signal: AbortSignal) {
   const el = S.RL.grip;
   el.addEventListener("pointerdown", e => {
-    if (e.button !== 0 || !live()) return;
+    if (e.button !== 0 || S.grip || !live()) return;
     e.preventDefault(); e.stopPropagation();
     el.setPointerCapture(e.pointerId);
     const w = clamp(Math.round(S.cur!.w), DP_MIN, DP_MAX), h = clamp(Math.round(S.cur!.h), DP_MIN, DP_MAX), s = S.V.s.at(performance.now());

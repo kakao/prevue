@@ -39,7 +39,7 @@ export function useLiveScene() {
     if (!root || !stage) return;
     document.body.classList.add('resizing-ui'); root.closest('.wrap')!.classList.add('resize-wrap'); stage.classList.add('resize-hidden');
     root.classList.add('await-live');
-    const scene = createResizeScene(root, { request: sel => { const size = scene.sizeOf(sel); if (size) scene.update({ sel, ...size }); return Promise.resolve(true); }, layout() {} });
+    const scene = createResizeScene(root, { request: sel => { const size = scene.sizeOf(sel); if (size) scene.update({ sel, ...size }); return Promise.resolve('sent'); }, layout() {} });
     const image = { url: pearlCard.imageUrl!, dpW: pearlCard.widthDp!, dpH: pearlCard.heightDp!, edge: 'var(--surface-container)' };
     scene.setOriginal(image.dpW, image.dpH, image, true);
     scene.image('original', image);

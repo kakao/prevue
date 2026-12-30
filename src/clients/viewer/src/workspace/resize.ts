@@ -69,8 +69,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   const scene = createResizeScene(root, {
     motion,
     request: sel => {
-      if (!requests || preparing) return Promise.resolve(false);
-      return requests.requestSize({ size: sel }).then(result => result === 'superseded' ? undefined : result === 'sent');
+      if (!requests || preparing) return Promise.resolve('failed');
+      return requests.requestSize({ size: sel });
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: sel => below.get(sel) ?? false,

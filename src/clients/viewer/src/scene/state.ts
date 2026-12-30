@@ -115,7 +115,6 @@ export function createState(root: HTMLElement, hooks: SceneHooks) {
 
 export type Scene = ReturnType<typeof createState>;
 
-
 export function clearSceneImages(S: Scene) {
   S.images.clear();
   S.ORIGINAL.img = null;
