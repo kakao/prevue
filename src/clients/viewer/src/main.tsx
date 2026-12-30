@@ -22,7 +22,7 @@ import { ViewerRoot } from './ViewerRoot';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
 import { cancelChoice, choose, clearPick, closeCard, followChooser, forgetPreviewIndex, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
 
-type Bindings = Pick<ComponentProps<typeof ViewerRoot>, 'app' | 'onDraw' | 'shortcuts' | 'board' | 'workspace' | 'dock' | 'point'>;
+type Bindings = Pick<ComponentProps<typeof ViewerRoot>, 'app' | 'onReady' | 'onDraw' | 'shortcuts' | 'board' | 'workspace' | 'dock' | 'point'>;
 
 function ConnectedViewer(bindings: Bindings) {
   const { display, server, connection } = session;
