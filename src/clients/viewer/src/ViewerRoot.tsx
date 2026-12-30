@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import type { AppInfo } from './app/loadApp';
 import { copyText, revealProject } from './app/project-actions';
+import { railView } from './app/rail';
 import { ViewerShell } from './app/ViewerShell';
 import { findHosts } from './host';
-import { FileRail } from './components/FileRail';
 import { Gallery, GalleryEntry } from './components/Gallery';
 import { useGalleryShown, useLayer } from './gallery/layer';
 import { HelpButton, ShortcutHelp } from './features/shortcut-help';
@@ -45,6 +45,7 @@ const NOTHING_STALE: ViewerState['stale'] = [];
 export function ViewerRoot(props: ViewerProps) {
   const { state, quickOpen, statusState = state, connection = null, app = null, draw = 0, onDraw, onReady } = props;
   const { phrase, serverText } = useMessages();
+  const gallery = useGalleryShown(state, connection);
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
@@ -60,7 +61,7 @@ export function ViewerRoot(props: ViewerProps) {
   const header = state?.header ?? null;
   const name = header ? app?.name || header.repoLeaf : '';
   const tab = state?.tabs.find(tab => tab.active);
-  return <ViewerShell attach={attach} commit={commit} version={app?.prevue} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
+  return <ViewerShell attach={attach} commit={commit} version={app?.prevue} rail={state && railView(state, gallery)} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     busy={statusOf(statusState, connection) === 'busy'} stale={!!state?.stale.length}
     project={hosts && <>
       {header && <title>{tab ? `${tab.name} — ${name}` : name}</title>}
@@ -74,7 +75,7 @@ export function ViewerRoot(props: ViewerProps) {
     banner={hosts && <StaleBanner rows={state?.stale ?? NOTHING_STALE} serverText={serverText} />}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} text={phrase('build.notice')} />}
     capsule={hosts && <Notifications />}>
-    {hosts && <Screens {...props} hosts={hosts} />}
+    {hosts && <Screens {...props} hosts={hosts} gallery={gallery} />}
   </ViewerShell>;
 }
 
@@ -84,15 +85,13 @@ function Notifications() {
   return <NotificationCapsule toasts={toasts} dismissLabel={phrase('capsule.dismiss')} onDismiss={dismissToast} />;
 }
 
-function Screens({ state, quickOpen, draw = 0, connection = null, shortcuts = [], hosts, board, workspace, dock, point }:
-  ViewerProps & { hosts: ReturnType<typeof findHosts> }) {
-  const gallery = useGalleryShown(state, connection);
+function Screens({ state, quickOpen, draw = 0, shortcuts = [], hosts, gallery, board, workspace, dock, point }:
+  ViewerProps & { hosts: ReturnType<typeof findHosts>; gallery: boolean }) {
   const { files, ready } = useLayer();
   const { phrase, serverText } = useMessages();
   const screen = gallery ? 'gallery' : state?.screen ?? null;
   return <>
-    <FileRail tabs={state?.tabs ?? null} screen={state?.screen ?? null} gallery={gallery} hosts={hosts.rail} />
-    <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.rail.all} />
+    <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.railAll} />
     <Gallery shown={gallery} state={state} draw={draw} />
     <VacantTab shown={screen === 'vacant'} message={serverText(state?.vacant ?? null)} hint={phrase('vacant.hint')} />
     <PreviewBoard board={state?.board ?? null} screen={screen} hosts={hosts.board} actions={board} />
