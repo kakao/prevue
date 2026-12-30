@@ -3,12 +3,14 @@ import { WorkspacePanel, WorkspaceStage, zoomHost } from '../components/Workspac
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
 import { Glyph } from '../preparation/PreparationScene';
+import { GalleryEntry } from '../widgets/gallery';
 
 const Stage = memo(WorkspaceStage);
 
-export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, controls, notice, children, capsule }: {
+export function ViewerShell({ attach, commit, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, notice, children, capsule }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
+  galleryEntry?: ReactNode;
   openFile?: ReactNode;
   controls?: ReactNode;
   notice?: ReactNode;
@@ -36,7 +38,7 @@ export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, co
     </header>
     <nav className="rail" id="rail" data-t-aria-label="rail.title" aria-label={phrase('rail.title')} hidden>
       <div className="app" id="app" />
-      <button className="rail-all" id="railAll" type="button" />
+      {galleryEntry}
       {openFile}
       <h4 className="rail-h" data-t="rail.title">{phrase('rail.title')}</h4>
       <div className="rail-list" id="railList" role="tablist" aria-orientation="vertical" />

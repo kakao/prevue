@@ -8,7 +8,7 @@ import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
 import { QuickOpenButton } from '../features/quick-open';
 import { FileIcon } from './FileIcon';
-import { fit, fontOf, measure } from './fit';
+import { fit, fontOf, measure } from '../shared/ui/fit';
 import { closeGallery } from '../gallery/layer';
 
 type Tab = ViewerState['tabs'][number];

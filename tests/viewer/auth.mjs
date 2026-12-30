@@ -74,13 +74,13 @@ try {
   await evaluate("document.querySelector('#back').click()");
   await until("document.querySelector('#focusView').hidden");
   await evaluate("document.querySelector('#railAll').click()");
-  const gallery = "#galleryView .gcard-shot img";
+  const gallery = "#galleryView [data-gallery=shot] img";
   await until(`document.querySelector('${gallery}')?.naturalWidth > 0`, 45000);
   await send('Page.reload');
   await until(drawn);
   await evaluate("document.querySelector('#railAll').click()");
   await until(`document.querySelector('${gallery}')?.naturalWidth > 0`, 30000);
-  await evaluate(`document.querySelector('${gallery}').closest('.gcard-hit').click()`);
+  await evaluate(`document.querySelector('${gallery}').closest('[data-gallery=open]').click()`);
   await until("document.querySelector('.gsheet-shot img')?.naturalWidth > 0");
   assert(await evaluate("document.querySelector('.gsheet-shot img').src.startsWith('blob:')"));
   assert.deepEqual(errors, []);

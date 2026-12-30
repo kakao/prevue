@@ -2,14 +2,9 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEve
 import { createPortal } from 'react-dom';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { useMessages } from '../messages';
-import type { PreviewFile } from '../match';
-import { stale, stemOf } from '../gallery/cards';
 import { backLit, frames, leave, lit, plate, shot, shownAt, words, type Look, type Rect } from '../gallery/morph';
-import type { CardImage, CardView } from '../gallery/queue';
-import { Alert, FileName, GalleryImage, Names } from './GalleryParts';
-import { useVeil } from './Veil';
-
-export type SheetText = { title: string; file: string; names: string[]; pkg: string; mod: string };
+import { Alert } from '../shared/ui/Alert';
+import { FileName, GalleryImage, Names, stale, stemOf, useVeil, type AttachImage, type CardImage, type CardText, type CardView, type PreviewFile } from '../widgets/gallery';
 
 const SCALE = 1.5, MIN_W = 420, EDGE = 16, STAGE_RATIO = 10 / 16, STAGE_INSET = 40, STAGE_MAX = .6, WIDE = 1.2, NAME_LINES = 3;
 
@@ -33,6 +28,7 @@ const Close = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 
 
 const onScreen = (r: DOMRect) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width > 0;
 const rect = (el: Element): Rect => el.getBoundingClientRect();
+const part = (card: Element, name: string) => card.querySelector<HTMLElement>(`[data-gallery=${name}]`);
 const px = (v: string) => parseFloat(v) || 0;
 type Pair = [Element, Look];
 
@@ -88,29 +84,29 @@ function away(layer: HTMLElement, src: HTMLElement, to: { x: number; y: number }
 
 function build(card: HTMLElement, sheet: HTMLElement, layer: HTMLElement, shadow: HTMLElement, hide: HTMLElement[]): Pair[] {
   const R = px(motionToken('--corner-large')), spill = px(motionToken('--space-12'));
-  const cover = rect(card.querySelector('.gcard-cover')!), media = rect(sheet.querySelector('.gsheet-mediabg')!);
+  const cover = rect(part(card, 'cover')!), media = rect(sheet.querySelector('.gsheet-mediabg')!);
   const area = { left: sheet.offsetLeft, top: sheet.offsetTop, width: sheet.offsetWidth, height: sheet.offsetHeight };
   Object.assign(shadow.style, { left: `${area.left}px`, top: `${area.top}px`, width: `${area.width}px`, height: `${area.height}px` });
   const { box, shade } = plate(cover, area, media.height, R);
   const out: Pair[] = [[sheet, box], [shadow, shade]];
   const shots = [...sheet.querySelectorAll<HTMLElement>('.gsheet-shot')];
   const caps: Pair[] = [];
-  const from = ['.gcard-ghost[data-g="l"]', '.gcard-ghost[data-g="r"]', '.gcard-shot'].map(q => card.querySelector<HTMLElement>(q));
+  const from = ['ghost][data-g=l', 'ghost][data-g=r', 'shot'].map(name => part(card, name));
   ([[from[0], shots[2]], [from[1], shots[1]], [from[2], shots[0]]] as const).forEach(([a, z], k) => {
     if (a && z) out.push(...flyShot(layer, a, z, k < 2, cover.top + cover.height, spill, hide, caps));
   });
-  const file = card.querySelector<HTMLElement>('.gcard-file'), dfile = sheet.querySelector<HTMLElement>('.gsheet-file')!;
+  const file = part(card, 'file'), dfile = sheet.querySelector<HTMLElement>('.gsheet-file')!;
   const shift = file ? { x: rect(dfile).left - rect(file).left, y: rect(dfile).top - rect(file).top } : { x: 0, y: 0 };
   if (file) out.push(flyText(layer, file, dfile, hide));
-  const n = card.querySelector<HTMLElement>('.gcard-n'), dn = sheet.querySelector<HTMLElement>('.gsheet-n');
+  const n = part(card, 'count'), dn = sheet.querySelector<HTMLElement>('.gsheet-n');
   if (n && dn) out.push(flyText(layer, n, dn, hide));
-  for (const [q, z] of [['.gcard-fns', '.gsheet-fns'], ['.gcard-loc', '.gsheet-loc'], ['.gcard-old', '']]) {
-    const src = card.querySelector<HTMLElement>(q);
+  for (const [q, z] of [['names', '.gsheet-fns'], ['place', '.gsheet-loc'], ['stale', '']]) {
+    const src = part(card, q);
     if (!src) continue;
     const dst = z ? sheet.querySelector(z) : null, s = rect(src);
     out.push(away(layer, src, dst ? { x: rect(dst).left, y: rect(dst).top } : { x: s.left + shift.x, y: s.top + shift.y }));
   }
-  const fail = card.querySelector<HTMLElement>('.gcard-fail');
+  const fail = part(card, 'fail');
   if (fail) {
     const r = rect(fail);
     out.push(away(layer, fail, { x: media.left + media.width / 2 - r.width / 2, y: media.top + media.height / 2 - r.height / 2 }));
@@ -133,7 +129,7 @@ function cycleFocus(e: KeyboardEvent<HTMLElement>) {
   next.focus();
 }
 
-const cardOf = (path: string) => document.querySelector<HTMLElement>(`#galleryView .gcard-slot[data-path="${CSS.escape(path)}"] .gcard`);
+const cardOf = (path: string) => document.querySelector<HTMLElement>(`#galleryView [data-path="${CSS.escape(path)}"] [data-gallery=card]`);
 
 function placeOf(path: string, el: HTMLElement): CSSProperties {
   const r = cardOf(path)?.getBoundingClientRect();
@@ -147,8 +143,8 @@ function placeOf(path: string, el: HTMLElement): CSSProperties {
     ['--stage-h' as string]: stage };
 }
 
-export function GallerySheet({ file, text, view, closing, byKey = false, onClose, onClosed, onOpen, onReopen }: {
-  file: PreviewFile; text: SheetText; view: CardView; closing: boolean; byKey?: boolean; onClose(): void; onClosed(): void; onOpen(): void; onReopen(): void;
+export function GallerySheet({ file, text, view, closing, byKey = false, attach, onClose, onClosed, onOpen, onReopen }: {
+  file: PreviewFile; text: CardText; view: CardView; closing: boolean; byKey?: boolean; attach?: AttachImage; onClose(): void; onClosed(): void; onOpen(): void; onReopen(): void;
 }) {
   const { phrase, serverText } = useMessages();
   const layer = useRef<HTMLDialogElement>(null);
@@ -187,7 +183,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
     const c = cardOf(file.path);
     layer.current!.style.visibility = 'hidden';
     if (layer.current!.open) layer.current!.close();
-    if (c) { c.style.visibility = ''; c.querySelector<HTMLElement>('.gcard-hit')?.focus({ preventScroll: true }); }
+    if (c) { c.style.visibility = ''; part(c, 'open')?.focus({ preventScroll: true }); }
     onClosed();
   };
   const run = (to: number) => {
@@ -269,7 +265,7 @@ export function GallerySheet({ file, text, view, closing, byKey = false, onClose
         {slots.map((s, i) => { const old = stale(file, s.shot); return <span key={i} className="gsheet-fig" data-stale={old || undefined} style={{ zIndex: slots.length - i }}>
           <span className="gsheet-shot">
             {old && <span className="gsheet-old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
-            <GalleryImage src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
+            <GalleryImage attach={attach} src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
           {s.label && <span className="gsheet-cap">{s.label}</span>}</span>; })}
       </div>
       <div className="gsheet-body" inert={!active}>

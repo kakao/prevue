@@ -283,7 +283,7 @@ try {
 
   const empty = { ...state, version: state.version + 1, screen: 'empty', tabs: [], board: null, focus: null };
   for (const response of streams) response.write(`data: ${JSON.stringify({ type: 'state', state: empty })}\n\n`);
-  await until(`document.querySelector('#galleryView').hidden===false && !!document.querySelector('#galleryView .gcard')`);
+  await until(`document.querySelector('#galleryView').hidden===false && !!document.querySelector('#galleryView [data-gallery=card]')`);
   await check(`!document.querySelector('#galleryView input') && document.querySelector('#qoSheet').hidden`, '탭 0개의 시작 화면은 검색 상자가 아니라 갤러리(D-198)');
   await key('/');
   await until(`!document.querySelector('#qoSheet').hidden && !!document.querySelector('#qoIn [role=option]')`);

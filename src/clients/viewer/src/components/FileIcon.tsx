@@ -7,7 +7,3 @@ const glyph = {
 export function FileIcon({ shared }: { shared: boolean }) {
   return <svg className="rt-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{glyph[shared ? 'kmp' : 'file']}</svg>;
 }
-
-export function AllIcon() {
-  return <svg className="rt-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5h-4.5zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5h-4.5z" /></svg>;
-}

@@ -1,0 +1,43 @@
+.slot, .card { min-width: 0; }
+.open { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.open:focus-visible { outline: none; }
+.cover { position: relative; display: flex; aspect-ratio: var(--gallery-cover); overflow: hidden; padding: var(--space-20) var(--space-20) 0; border-radius: var(--corner-large); background: var(--surface-container-high); transition: scale var(--duration-short4) var(--easing-standard), box-shadow var(--duration-short4) var(--easing-standard); }
+.cover::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--state-hover); opacity: 0; }
+.cover::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; transition: background-color var(--duration-short4) var(--easing-standard); }
+.open:hover .cover::after { background: var(--state-hover); }
+.open:active .cover { scale: var(--motion-press-scale); transition-duration: var(--duration-short1); }
+.open:focus-visible .cover { box-shadow: 0 0 0 var(--space-2) var(--surface), 0 0 0 var(--space-4) var(--focus-ring); }
+.cover[data-veil="wait"]::before { animation: global(gcard-breathe) var(--duration-long1) var(--easing-skeleton) infinite alternate; }
+.cover[data-veil="wait"] > :is(.stack, .fail) { visibility: hidden; }
+.cover[data-veil="clear"] > :is(.stack, .fail) { animation: global(gveil-in) var(--duration-long1) var(--easing-decelerate) both; }
+.stack { position: relative; display: block; margin-inline: auto; }
+.stack[data-o="tall"] { width: var(--gallery-tall-w); height: 100%; }
+.stack[data-o="wide"] { align-self: center; width: fit-content; max-width: var(--gallery-wide-w); height: fit-content; max-height: calc(100% - var(--space-20)); margin-bottom: var(--space-20); }
+.shot { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: var(--corner-medium) var(--corner-medium) 0 0; background: var(--surface); box-shadow: var(--elevation-2); }
+.stack[data-o="wide"] .shot { height: auto; }
+.stack[data-o="wide"] :is(.shot, .ghost) { border-radius: var(--corner-medium); }
+.shot img { display: block; width: 100%; height: auto; opacity: 0; transition: opacity var(--duration-medium2) var(--easing-standard); }
+.shot img[data-in] { opacity: 1; }
+.stack[data-o="wide"] .shot img { width: auto; max-width: 100%; }
+.ghost { position: absolute; inset: 0; overflow: hidden; border-radius: var(--corner-medium) var(--corner-medium) 0 0; background: var(--surface-container); box-shadow: var(--elevation-1); transform-origin: 50% 100%; transition: transform var(--duration-medium2) var(--easing-decelerate); }
+.stack:has(.ghost) .shot { position: relative; }
+.open:hover .ghost[data-g="l"] { transform: translateX(calc(var(--space-6) * -1)) rotate(calc(var(--gallery-tilt) * -1)); }
+.open:hover .ghost[data-g="r"] { transform: translateX(var(--space-6)) rotate(var(--gallery-tilt)); }
+.ghost img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.card[data-stale] :is(.shot, .ghost) img { opacity: var(--gallery-stale); }
+.fail { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-20); text-align: center; }
+.fail svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); margin-bottom: var(--space-4); color: var(--error); }
+.failTitle { color: var(--on-surface); font: var(--type-label-large); }
+.failWhy { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
+.body { display: flex; flex-direction: column; min-width: 0; padding: var(--space-8) var(--space-2) 0; }
+.heading { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
+.file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface); font: var(--type-title-small); }
+.count, .stale { flex: 0 0 auto; color: var(--on-surface-variant); font: var(--type-label-medium); }
+.names { display: block; overflow: hidden; white-space: nowrap; color: var(--on-surface-variant); font: var(--type-body-small); }
+.place { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface-variant); font: var(--type-body-small); }
+.module { color: var(--on-surface); font-weight: var(--weight-medium); }
+@media (prefers-reduced-motion: reduce) {
+  .cover[data-veil="wait"]::before { animation: none; opacity: 1; }
+  .ghost { transition: none; }
+  .open:hover .ghost { transform: none; }
+}

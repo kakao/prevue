@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
+import { attachPicture, gallery, openGallery, useGallery, useGalleryShown } from './app/gallery';
+import { GalleryDetail } from './app/GalleryDetail';
 import { ViewerShell } from './app/ViewerShell';
 import { findHosts } from './host';
 import { BuildNotice } from './components/BuildNotice';
 import { FileRail } from './components/FileRail';
-import { Gallery, GalleryEntry } from './components/Gallery';
-import { useGalleryShown, useLayer } from './gallery/layer';
 import { ProjectHeader, type AppInfo } from './components/ProjectHeader';
 import { HelpButton, ShortcutHelp } from './components/ShortcutHelp';
 import { NotificationCapsule } from './components/NotificationCapsule';
@@ -19,7 +19,8 @@ import { Workspace, WorkspaceHeader, type WorkspaceActions } from './components/
 import type { Connection } from './session';
 import type { ShortcutGroup } from './shortcuts';
 import type { SceneDock } from './runtime/resize-scene';
-import type { ViewerState } from './state';
+import { activeKey, type ViewerState } from './state';
+import { Gallery, GalleryEntry } from './widgets/gallery';
 
 type ViewerProps = {
   state: ViewerState | null;
@@ -38,7 +39,8 @@ type ViewerProps = {
 };
 
 export function ViewerRoot(props: ViewerProps) {
-  const { state, quickOpen, statusState = state, connection, draw = 0, onDraw, onReady } = props;
+  const { state, quickOpen, statusState = state, connection = null, draw = 0, onDraw, onReady } = props;
+  const covered = useGalleryShown(state, connection);
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
@@ -51,25 +53,29 @@ export function ViewerRoot(props: ViewerProps) {
     lastDraw.current = draw;
     onDraw(state);
   }, [hosts, state, draw, onDraw]);
-  return <ViewerShell attach={attach} commit={commit} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
+  return <ViewerShell attach={attach} commit={commit} galleryEntry={<Entry on={covered} />} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
     capsule={hosts && <NotificationCapsule />}>
-    {hosts && <Screens {...props} hosts={hosts} />}
+    {hosts && <Screens {...props} hosts={hosts} covered={covered} />}
   </ViewerShell>;
 }
 
-function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, board, workspace, dock, point }:
-  ViewerProps & { hosts: ReturnType<typeof findHosts> }) {
-  const gallery = useGalleryShown(state, connection);
-  const { files, ready } = useLayer();
-  const screen = gallery ? 'gallery' : state?.screen ?? null;
+function Entry({ on }: { on: boolean }) {
+  const { files, ready } = useGallery();
+  return <GalleryEntry on={on} count={ready && files ? files.length : null} onOpen={openGallery} />;
+}
+
+function Screens({ state, quickOpen, covered, app = null, shortcuts = [], hosts, board, workspace, dock, point }:
+  ViewerProps & { hosts: ReturnType<typeof findHosts>; covered: boolean }) {
+  const boardTab = state?.screen === 'board' || state?.screen === 'vacant' ? activeKey(state) : null;
+  const screen = covered ? 'gallery' : state?.screen ?? null;
   return <>
     <ProjectHeader header={state?.header ?? null} tabs={state?.tabs ?? []} app={app} iconUrl={app?.iconUrl} host={hosts.app} brand={hosts.brand} />
-    <FileRail tabs={state?.tabs ?? null} screen={state?.screen ?? null} gallery={gallery} hosts={hosts.rail} />
-    <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.rail.all} />
+    <FileRail tabs={state?.tabs ?? null} screen={state?.screen ?? null} gallery={covered} hosts={hosts.rail} />
     <StaleBanner rows={state?.stale ?? null} host={hosts.stale} />
-    <Gallery shown={gallery} state={state} draw={draw} />
+    <Gallery gallery={gallery} shown={covered} boardTab={boardTab} attach={attachPicture} />
+    <GalleryDetail shown={covered} />
     <PreviewBoard board={state?.board ?? null} screen={screen} hosts={hosts.board} actions={board} />
     <QuickOpen quickOpen={quickOpen} />
     <VacantTab screen={screen} vacant={state?.vacant ?? null} host={hosts.vacant} />
