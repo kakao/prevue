@@ -11,9 +11,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 from cli_source import sdk_argv
-from clients.agent.client import respond
 from clients.agent.commands import show
 from clients.agent.contract import validate
+from clients.agent.discovery import Target
+from clients.agent.reply import respond
 from test_lang import ClientCase
 from test_plan import P
 from test_seat import ServerSeat, SlowServer
@@ -165,73 +166,76 @@ class ServerGolden(Golden, ServerSeat):
 
 
 class AutoStart(unittest.TestCase):
-    def client(self, started):
-        client = Mock()
-        client.needs_start.side_effect = [True, False]
-        client.start_for.return_value = respond(started, started.get("exitCode", 0)), True
-        client.request.return_value = respond({"ok": True, "tab": "opened", "board": None, "image": "/image.png"})
-        client.viewer.return_value = "v"
-        return client
+    TARGET = Target("9001", "repo")
 
-    def test_show_hands_over_the_board_the_start_already_drew(self):
+    def execution(self, started):
+        execution = Mock()
+        execution.needs_start.side_effect = [True, False]
+        execution.start.return_value = respond(started, started.get("exitCode", 0)), self.TARGET._replace(port="9002")
+        execution.request.return_value = respond({"ok": True, "tab": "opened", "board": None, "image": "/image.png"})
+        execution.viewer.return_value = "v"
+        return execution
+
+    def show(self, execution, **given):
+        return show(execution, self.TARGET, validate("show", given))
+
+    def test_show_hands_over_what_the_start_already_drew(self):
         drawn = {"ok": True, "outcome": "BoardDone", "exitCode": 0, "tab": "opened", "viewer": "v", "opened": False, "cards": [], "preparationViewer": "p"}
-        for given in (validate("show", {"target": "/project/Preview.kt"}), {"target": "/project/Preview.kt", "timeout": 50, "params": {}}):
-            with self.subTest(given):
-                client = self.client(drawn)
+        for more in ({}, {"params": {}}, {"index": 4}, {"params": {"theme": "dark"}}, {"index": 4, "params": {"theme": "dark"}}):
+            with self.subTest(more):
+                execution = self.execution(drawn)
 
-                data = json.loads(show(client, given).text)
+                data = json.loads(self.show(execution, target="/project/Preview.kt", **more).text)
 
-                client.request.assert_not_called()
+                execution.request.assert_not_called()
                 self.assertEqual(list(data), ["ok", "outcome", "exitCode", "tab", "viewer", "started", "opened", "cards"])
                 self.assertEqual((data["started"], data["opened"]), (True, False))
 
     def test_an_error_after_the_start_is_the_answer_and_still_gives_the_viewer_it_started(self):
         refused = {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no @Preview", "opened": False}
-        client = self.client(dict(refused, viewer="v", preparationViewer="p"))
+        execution = self.execution(dict(refused, viewer="v", preparationViewer="p"))
 
-        result = show(client, validate("show", {"target": "/project/Preview.kt"}))
+        result = self.show(execution, target="/project/Preview.kt")
 
-        client.request.assert_not_called()
+        execution.request.assert_not_called()
         self.assertEqual((json.loads(result.text), result.code), (dict(refused, viewer="v", started=True), 1))
 
-    def test_an_error_to_the_second_question_says_it_started(self):
-        client = self.client({"ok": True, "outcome": "BoardDone", "opened": False})
-        client.request.return_value = respond({"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9"}, 1)
-        result = show(client, validate("show", {"target": "/project/Preview.kt", "index": 9}))
-        self.assertEqual(json.loads(result.text), {"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9", "viewer": "v",
-                                                    "started": True, "opened": False})
-        self.assertEqual(result.code, 1)
+    def test_a_start_without_a_verdict_is_asked_once_more_on_its_own_port(self):
+        execution = self.execution({"ok": False, "error": "still starting", "opened": False})
+        execution.request.return_value = respond({"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9"}, 1)
 
-    def test_show_asks_again_when_the_start_could_not_know_its_arguments(self):
-        client = self.client({"ok": True, "tab": "opened", "opened": False})
+        result = self.show(execution, target="/project/Preview.kt", index=9)
 
-        result = show(client, validate("show", {"target": "/project/Preview.kt", "index": 4, "params": {"theme": "dark"}}))
+        (target, command, given), = [call.args for call in execution.request.call_args_list]
+        self.assertEqual((target.port, command, given["index"]), ("9002", "show", 9))
+        self.assertEqual((json.loads(result.text), result.code), ({"ok": False, "outcome": "Failed", "exitCode": 1, "error": "no card 9",
+                                                                   "viewer": "v", "started": True, "opened": False}, 1))
 
-        command, given = client.request.call_args.args
-        self.assertEqual((command, given["index"], given["params"]), ("show", 4, {"theme": "dark"}))
-        self.assertEqual(json.loads(result.text), {"ok": True, "tab": "opened", "board": None, "image": "/image.png", "viewer": "v", "started": True,
-                                                    "opened": False})
+    def test_a_start_the_authentication_rejects_asks_nothing_more(self):
+        execution = self.execution({"ok": False, "authenticationFailed": True})
+        self.assertTrue(json.loads(self.show(execution, target="/project/Preview.kt").text)["authenticationFailed"])
+        execution.request.assert_not_called()
 
     def test_show_by_name_on_a_running_server_gives_the_viewer(self):
-        client = self.client({})
-        client.needs_start.side_effect = None
-        client.needs_start.return_value = False
-        result = show(client, validate("show", {"target": "a.AKt.APreview"}))
-        self.assertEqual(json.loads(result.text)["viewer"], "v")
+        execution = self.execution({})
+        execution.needs_start.side_effect = None
+        execution.needs_start.return_value = False
+        self.assertEqual(json.loads(self.show(execution, target="a.AKt.APreview").text)["viewer"], "v")
+        execution.seats.mark_recent.assert_called_once_with("repo", "9001")
 
     def test_a_start_that_failed_is_the_answer(self):
-        client = self.client({"ok": False, "error": "The server didn't start"})
-        client.needs_start.side_effect = [True, True]
-        self.assertEqual(json.loads(show(client, validate("show", {"target": "/project/Preview.kt"})).text)["error"], "The server didn't start")
+        execution = self.execution({"ok": False, "error": "The server didn't start"})
+        execution.needs_start.side_effect = [True, True]
+        self.assertEqual(json.loads(self.show(execution, target="/project/Preview.kt").text)["error"], "The server didn't start")
 
     def test_a_start_by_name_that_failed_is_the_answer(self):
-        client = self.client({"ok": False, "exitCode": 3, "error": "The server didn't start", "log": "/server.log"})
-        client.request.return_value = respond({"ok": False, "error": "No server", "server": False}, 3)
-        client.needs_start.side_effect = None
-        client.needs_start.return_value = False
+        execution = self.execution({"ok": False, "exitCode": 3, "error": "The server didn't start", "log": "/server.log"})
+        execution.request.return_value = respond({"ok": False, "error": "No server", "server": False}, 3)
+        execution.needs_start.side_effect = None
+        execution.needs_start.return_value = False
         with tempfile.TemporaryDirectory() as root, patch("clients.agent.commands.preview_names.find", return_value={"a.AKt.APreview": "/A.kt"}):
             Path(root, "gradlew").touch(0o755)
-            reply = show(client, validate("show", {"target": "APreview", "project": root}))
+            reply = self.show(execution, target="APreview", project=root)
         self.assertEqual((reply.code, json.loads(reply.text)),
                          (3, {"ok": False, "exitCode": 3, "error": "The server didn't start", "log": "/server.log"}))
 

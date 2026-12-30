@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from clients.agent.client import Reply, respond
+from clients.agent.reply import Reply, respond
 from clients.agent.real_commands import answered, call_of
 from launcher import prevue_plan as plan
 from launcher.locations import ROOT
