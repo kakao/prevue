@@ -72,7 +72,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem(${JSON.stringify('prevue.fold:'+state.board.file)},${JSON.stringify(JSON.stringify(state.board.groups.map(g=>g.name)))});window.__clicks=[];document.addEventListener('click',e=>__clicks.push({id:e.target.closest('[id]')?.id,trusted:e.isTrusted}),true);window.__sent=[];const send=window.fetch;window.fetch=(url,options)=>{if(/^\\/viewer\\/(open|exit)$/.test(url))__sent.push({url,body:JSON.parse(options.body),open:!document.querySelector('#qoSheet').hidden,at:performance.now()});const sent=__sent.at(-1),reply=send(url,options);if(sent?.url===url)reply.then(r=>r.clone().text()).then(()=>setTimeout(()=>{sent.answered=true}));return reply};window.__captured=[];const start=document.startViewTransition;document.startViewTransition=function(update){const watch=call=>async()=>{await call();__captured.push(['qoSheet','qoCurtain'].every(id=>document.getElementById(id).hidden))};return start.call(this,typeof update==='function'?watch(update):{...update,update:watch(update.update)})};window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
-  await until(`document.querySelector('#rail')?.hidden===false && document.querySelector('#railList .rt')`);
+  await until(`document.querySelector('#rail')?.hidden===false && !!document.querySelector('#railList [role=tab]')`);
   await evaluate(`document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))`);
   await check(`document.querySelector('#panel').hidden`, '보드는 패널(확대 조절)을 숨김');
   const allOpen = `document.querySelectorAll('#cards .card').length===${state.board.groups.reduce((n,g)=>n+g.cards.length,0)} && [...document.querySelectorAll('#cards .card')].every(el=>el.getBoundingClientRect().height>0 && !el.closest('.collapsed'))`;
@@ -113,7 +113,7 @@ try {
   await check(`document.activeElement.id!=='q'`, '막을 누르면 팔레트가 닫힌다');
   await key('/');
   await until(`!document.querySelector('#qoSheet').hidden`);
-  await click('#railList .rt');
+  await click('#railList [role=tab]');
   await until(`document.querySelector('#qoSheet').hidden`);
   await check(`(()=>{const c=__clicks.at(-1);return c && c.trusted && document.querySelector('#rail').contains(document.getElementById(c.id))})()`, '막이 덮지 않는 레일을 눌러도 팔레트가 닫히고 누름은 레일에 닿는다');
   await key('/');

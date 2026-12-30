@@ -3,13 +3,15 @@ import { WorkspacePanel, WorkspaceStage, zoomHost } from '../components/Workspac
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
 import { Glyph } from '../preparation/PreparationScene';
+import { FileRail, RailToggle, type RailView } from '../widgets/file-rail';
 import { GalleryEntry } from '../widgets/gallery';
 
 const Stage = memo(WorkspaceStage);
 
-export function ViewerShell({ attach, commit, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, notice, children, capsule }: {
+export function ViewerShell({ attach, commit, rail = null, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, notice, children, capsule }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
+  rail?: RailView | null;
   galleryEntry?: ReactNode;
   openFile?: ReactNode;
   controls?: ReactNode;
@@ -22,13 +24,7 @@ export function ViewerShell({ attach, commit, galleryEntry = <GalleryEntry />, o
     <header className="bar" id="bar" ref={attach}>
       <div className="bar-row">
         <div className="bar-l">
-          <button className="icon-btn rail-toggle" id="railToggle" type="button" aria-controls="rail" aria-expanded="false"
-            data-t-aria-label="rail.toggle" aria-label={phrase('rail.toggle')} data-t-data-tip="rail.toggle" data-tip={phrase('rail.toggle')}>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true">
-              <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.25" />
-              <path d="M6 2.75v10.5M3.5 5.5h1M3.5 7.5h1" strokeLinecap="round" />
-            </svg>
-          </button>
+          <RailToggle phrase={phrase} />
           <button className="back" id="back" type="button" hidden />
         </div>
         <div className="ws-title" id="wsTitle" hidden />
@@ -36,16 +32,11 @@ export function ViewerShell({ attach, commit, galleryEntry = <GalleryEntry />, o
       </div>
       <div className="progress" />
     </header>
-    <nav className="rail" id="rail" data-t-aria-label="rail.title" aria-label={phrase('rail.title')} hidden>
+    <FileRail view={rail} phrase={phrase} footer={<span className="brand" id="brand" data-tip="Prevue"><Glyph /><span className="brand-name">Prevue</span></span>}>
       <div className="app" id="app" />
       {galleryEntry}
       {openFile}
-      <h4 className="rail-h" data-t="rail.title">{phrase('rail.title')}</h4>
-      <div className="rail-list" id="railList" role="tablist" aria-orientation="vertical" />
-      <p className="rail-empty" id="railEmpty" data-t="rail.empty" hidden>{phrase('rail.empty')}</p>
-      <span className="brand" id="brand" data-tip="Prevue"><Glyph /><span className="brand-name">Prevue</span></span>
-    </nav>
-    <div className="rail-scrim" id="railScrim" aria-hidden="true" />
+    </FileRail>
     <div className="stalebar" id="staleBar" />
     {notice}
     <main ref={commit}>

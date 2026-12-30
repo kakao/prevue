@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import { attachPicture, gallery, openGallery, useGallery, useGalleryShown } from './app/gallery';
 import { GalleryDetail } from './app/GalleryDetail';
+import { railView } from './app/rail';
 import { ViewerShell } from './app/ViewerShell';
 import { findHosts } from './host';
 import { BuildNotice } from './components/BuildNotice';
-import { FileRail } from './components/FileRail';
 import { ProjectHeader, type AppInfo } from './components/ProjectHeader';
 import { HelpButton, ShortcutHelp } from './components/ShortcutHelp';
 import { NotificationCapsule } from './components/NotificationCapsule';
@@ -53,7 +53,8 @@ export function ViewerRoot(props: ViewerProps) {
     lastDraw.current = draw;
     onDraw(state);
   }, [hosts, state, draw, onDraw]);
-  return <ViewerShell attach={attach} commit={commit} galleryEntry={<Entry on={covered} />} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
+  return <ViewerShell attach={attach} commit={commit} rail={state && railView(state, covered)}
+    galleryEntry={<Entry on={covered} />} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
     capsule={hosts && <NotificationCapsule />}>
@@ -72,7 +73,6 @@ function Screens({ state, quickOpen, covered, app = null, shortcuts = [], hosts,
   const screen = covered ? 'gallery' : state?.screen ?? null;
   return <>
     <ProjectHeader header={state?.header ?? null} tabs={state?.tabs ?? []} app={app} iconUrl={app?.iconUrl} host={hosts.app} brand={hosts.brand} />
-    <FileRail tabs={state?.tabs ?? null} screen={state?.screen ?? null} gallery={covered} hosts={hosts.rail} />
     <StaleBanner rows={state?.stale ?? null} host={hosts.stale} />
     <Gallery gallery={gallery} shown={covered} boardTab={boardTab} attach={attachPicture} />
     <GalleryDetail shown={covered} />

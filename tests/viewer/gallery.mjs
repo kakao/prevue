@@ -352,8 +352,8 @@ try {
   await click('#railAll');
   await until(`document.querySelector('#galleryView').hidden===false && document.querySelector('#boardView').hidden`);
   await check(`document.querySelector('#railAll').classList.contains('on') && document.querySelector('#railGlider').hidden`, '레일 「모든 Preview」로 갤러리, 그 줄이 고른 줄');
-  await until(`document.querySelector('#railList .rt').getBoundingClientRect().height>0`);
-  await click('#railList .rt');
+  await until(`document.querySelector('#railList [role=tab]').getBoundingClientRect().height>0`);
+  await click('#railList [role=tab]');
   await until(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false`);
   ok(true, '레일의 지금 탭을 누르면 보드로');
 
@@ -442,7 +442,7 @@ try {
   const count = p => asked.filter(x => x === p).length;
   const settled = () => until(`!document.querySelector('.vt-tab')`);
   const toGallery = async () => { await settled(); await click('#railAll'); await until(`document.querySelector('#galleryView').hidden===false`); };
-  const toBoard = async () => { await settled(); await until(`document.querySelector('#railList .rt.active')?.getBoundingClientRect().height>0`); await click('#railList .rt.active'); await until(`document.querySelector('#galleryView').hidden`); };
+  const toBoard = async () => { await settled(); await until(`document.querySelector('#railList [aria-selected=true]')?.getBoundingClientRect().height>0`); await click('#railList [aria-selected=true]'); await until(`document.querySelector('#galleryView').hidden`); };
   await toGallery();
   await evaluate(`scrollTo(0, 0)`);
   await until(`document.querySelector('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=card]').dataset.state==='done'`);
@@ -493,7 +493,7 @@ try {
   brokenImage = null;
 
   push({ ...boardOf(files[2].path), tabs: [tabOf(files[2].path), { ...tabOf(files[6].path), active: false }] });
-  await until(`document.querySelectorAll('#railList .rt').length===2`);
+  await until(`document.querySelectorAll('#railList [role=tab]').length===2`);
   await toGallery();
   await settled();
   await key('1', 'Digit1');
