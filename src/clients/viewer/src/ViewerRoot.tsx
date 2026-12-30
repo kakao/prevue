@@ -48,11 +48,13 @@ export function ViewerRoot(props: ViewerProps) {
   const { state, quickOpen, statusState = state, connection = null, app = null, draw = 0, onDraw, onReady, workspace, dock } = props;
   const { phrase, serverText } = useMessages();
   const covered = useGalleryShown(state, connection);
-  const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
+  const [hosts, setHosts] = useState<ReturnType<typeof findHosts> & { signal: AbortSignal }>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
-    setHosts(findHosts(bar.parentElement!));
-    return onReady?.();
+    const lifetime = new AbortController();
+    setHosts({ ...findHosts(bar.parentElement!), signal: lifetime.signal });
+    const stop = onReady?.();
+    return () => { lifetime.abort(); stop?.(); };
   }, [onReady]);
   const lastDraw = useRef<number | null>(null);
   const commit = useCallback((main: HTMLElement | null) => {
@@ -69,7 +71,7 @@ export function ViewerRoot(props: ViewerProps) {
     project={hosts && <>
       {header && <title>{tab ? `${tab.name} — ${name}` : name}</title>}
       <ProjectHeader header={header} name={name} iconUrl={app?.icon ? app.iconUrl : undefined} canReveal={!app || !!app.reveal}
-        phrase={phrase} onCopy={copyText} onReveal={revealProject} />
+        phrase={phrase} onCopy={(text, notice) => copyText(text, notice, hosts.signal)} onReveal={revealProject} />
     </>}
     controls={hosts && <>
       <StatusPill state={statusState} connection={connection} address={access ? `127.0.0.1:${access.port}` : location.host} phrase={phrase} serverText={serverText} />

@@ -3,6 +3,9 @@ import { flash } from '../runtime/capsule';
 
 export const revealProject = () => { post('/viewer/reveal'); };
 
-export function copyText(text: string, notice: string) {
-  navigator.clipboard.writeText(text).then(() => flash(notice), () => flash(text));
+export async function copyText(text: string, notice: string, signal: AbortSignal) {
+  let message = notice;
+  try { await navigator.clipboard.writeText(text); }
+  catch { message = text; }
+  if (!signal.aborted) flash(message);
 }

@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react';
 import '../static/style.css';
 import '../static/resize.css';
 import { gallery } from '../src/app/gallery';
-import { attachRail } from './rail';
 import { stemOf } from '../src/widgets/gallery';
 import { capsuleContent, dismissToast } from '../src/runtime/capsule';
 import type { ViewerState } from '../src/state';
@@ -45,7 +44,7 @@ function Example({ board = false }: { board?: boolean }) {
     for (const toast of capsuleContent().toasts) dismissToast(toast.id);
   }, [quickOpen]);
   return <>
-    <div className="story-viewer" ref={attachRail}><ViewerRoot app={board ? { name: 'Pearl' } : null} quickOpen={quickOpen} state={board ? pearlState : state} onReady={ready}
+    <div className="story-viewer"><ViewerRoot app={board ? { name: 'Pearl' } : null} quickOpen={quickOpen} state={board ? pearlState : state} onReady={ready}
       onDraw={board ? undefined : value => setVersion(value.version)} /></div>
     <GlobalPanels />
     {!board && <output data-version={version ?? ''}>apply(state): {version ?? '…'}</output>}
