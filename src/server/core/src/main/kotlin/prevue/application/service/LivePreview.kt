@@ -44,6 +44,8 @@ import prevue.domain.policy.Scrolling
 import prevue.domain.policy.SessionResize
 import prevue.domain.policy.Thumbnails
 import prevue.application.port.SourceFileRepository
+import prevue.domain.model.RenderAnswer
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
 class LivePreview @Inject internal constructor(
@@ -276,5 +278,7 @@ class LivePreview @Inject internal constructor(
 
     companion object {
         fun assess(result: ActionResult): ActionAssessment = ActionPolicy.assess(result)
+
+        fun ShowResult.renderAnswer(): RenderAnswer = RenderPolicy.latest(RenderPolicy.single(this))
     }
 }

@@ -18,6 +18,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import prevue.domain.model.RenderAnswer
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
 class HotReload @Inject internal constructor(
@@ -232,5 +234,9 @@ class HotReload @Inject internal constructor(
 
     private fun failing(): Boolean = ws.now.let { s ->
         s.lastResult?.ok == false || s.board?.cards.orEmpty().any { it.result?.ok == false }
+    }
+
+    companion object {
+        fun ReloadResult.reloadAnswer(): RenderAnswer = RenderPolicy.reload(this)
     }
 }

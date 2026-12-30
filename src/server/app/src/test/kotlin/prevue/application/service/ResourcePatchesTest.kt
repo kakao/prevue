@@ -20,7 +20,12 @@ import prevue.common.MonotonicClock
 import prevue.domain.model.ResourceKey
 import prevue.domain.model.SourceChange
 import prevue.application.port.SourceFileRepository
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.ReloadResult
+import prevue.domain.model.RenderFact.NO
+import prevue.domain.model.RenderFact.UNKNOWN
+import prevue.domain.model.RenderFact.YES
+import prevue.domain.model.RenderState
 import prevue.domain.model.WaitResult
 import prevue.domain.policy.StaleReasons
 import prevue.server.fake.TestGraph
@@ -204,7 +209,12 @@ class ResourcePatchesTest {
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         uc.watch(f)
         write(f, xml("title" to "C", "done" to "Done", "fresh" to "New"))
-        assertTrue(uc.watch(f) is ReloadResult.Rendered)
+        val result = uc.watch(f)
+        assertTrue(result is ReloadResult.Rendered)
+        val answer = result.reloadAnswer()
+        assertFalse(answer.ok)
+        assertEquals(RenderState(YES, UNKNOWN), answer.assessment.overall)
+        assertEquals(uc.workspace.now.stale, answer.assessment.stale)
         assertEquals("C", values.over[title])
         assertTrue(uc.workspace.now.stale.containsKey(StaleReasons.RESOURCES), "낡음은 사람이 Gradle로 닫는다 — 남아야 한다")
     }
@@ -213,7 +223,11 @@ class ResourcePatchesTest {
         val (uc, f) = opened()
         fx.renderer.shown.clear()
         write(f, "<!-- 주석 -->\n" + xml("title" to "A", "done" to "Done"))
-        assertEquals(ReloadResult.Unchanged(listOf(f.path)), uc.watch(f))
+        val result = uc.watch(f)
+        assertEquals(ReloadResult.Unchanged(listOf(f.path)), result)
+        val answer = result.reloadAnswer()
+        assertTrue(answer.ok)
+        assertEquals(RenderState(UNKNOWN, UNKNOWN), answer.assessment.overall)
         assertTrue(fx.renderer.shown.isEmpty())
         assertTrue(uc.workspace.now.stale.isEmpty())
     }
@@ -325,12 +339,21 @@ class ResourcePatchesTest {
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
         val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "cli") }
         assertTrue(r is ReloadResult.ResourcesStale, "$r")
+        val answer = r.reloadAnswer()
+        assertFalse(answer.ok)
+        assertEquals(RenderState(UNKNOWN, UNKNOWN), answer.assessment.overall)
+        assertEquals(uc.workspace.now.stale, answer.assessment.stale)
+        val board = uc.status.boardSnapshot()!!.assessment
+        assertEquals(RenderState(YES, UNKNOWN), board.overall)
+        assertEquals(answer.assessment.stale, board.stale)
     }
 
     @Test fun `지금 그림에 실패가 있으면 값이 그대로인 values 저장도 다시 그린다`() {
         val (uc, f) = opened()
         fx.renderer.exceptions.add("흔들린 렌더")
-        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }
+        val failed = runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }.reloadAnswer()
+        assertFalse(failed.ok)
+        assertEquals(RenderState(NO, UNKNOWN), failed.assessment.overall)
         fx.renderer.shown.clear()
         write(f, "<!-- 다시 -->\n" + xml("title" to "A", "done" to "Done"))
         assertTrue(uc.watch(f) is ReloadResult.Rendered)

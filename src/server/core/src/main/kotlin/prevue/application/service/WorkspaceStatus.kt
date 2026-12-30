@@ -19,6 +19,11 @@ import prevue.domain.model.Tab
 import prevue.domain.model.WorkspaceEvent
 import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.SessionResize
+import prevue.domain.model.RenderGoal
+import prevue.domain.model.RenderAnswer
+import prevue.domain.model.RenderAssessment
+import prevue.domain.model.StaleReason
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
 class WorkspaceStatus @Inject internal constructor(
@@ -37,6 +42,7 @@ class WorkspaceStatus @Inject internal constructor(
             preview = s.current, shownBy = s.shownBy, shownAt = s.shownAt,
             board = s.board?.view(), interactive = s.interactive, reloadPending = ws.reloadPending,
             selection = s.selection, tabs = s.tabViews(), renderModules = s.renderModules.toList(), stale = s.stale, last = s.lastResult,
+            lastPrevious = s.lastResultRound != null && s.lastResultRound != s.board?.round,
             engine = EngineStats(
                 compilerWarm = compiler.warm, bootstrapMs = engine.bootstrapMs,
                 loaderGen = engine.loaderGen, tasksOnLoader = engine.tasksOnLoader,
@@ -58,6 +64,11 @@ class WorkspaceStatus @Inject internal constructor(
 
     fun board(): BoardView? = ws.now.board?.view()
 
+    fun boardSnapshot(): BoardSnapshot? {
+        val state = ws.now
+        return state.board?.let { BoardSnapshot(it.view(), state.stale) }
+    }
+
     fun selection(): Selection? = ws.now.selection
 
     fun activeTab(): Tab? = ws.now.activeTabOrNull()
@@ -75,5 +86,16 @@ class WorkspaceStatus @Inject internal constructor(
         val m = file.module
         val owner = if (m == ws.module.module) ws.module else ws.module.copy(module = m, kotlinModule = ws.graph.node(m)?.kotlinModule ?: "")
         return owner.copy(sourceSet = file.sourceSet)
+    }
+
+    class BoardSnapshot(val board: BoardView, stale: Map<String, StaleReason>) {
+        val assessment: RenderAssessment = RenderPolicy.board(board.cards, stale)
+
+        fun cardOk(index: Int): Boolean =
+            RenderPolicy.achieved(RenderGoal.LATEST_IMAGE, actionSucceeded = true, state = assessment.cards.getValue(index))
+    }
+
+    companion object {
+        fun Status.lastAnswer(): RenderAnswer = RenderPolicy.latest(RenderPolicy.last(this))
     }
 }

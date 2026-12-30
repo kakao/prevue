@@ -31,6 +31,7 @@ data class WorkspaceState(
     val postureRound: Long = 0,
     val reopensToResize: String? = null,
     val asidesEndedAt: AsideRound? = null,
+    val lastResultRound: BoardRound? = null,
 ) {
     fun asideRound(): AsideRound? =
         board?.takeIf { interactive }?.let { AsideRound(it.epoch, it.gen, it.focus, livePostures()?.round, shownTarget()?.second) }
@@ -88,6 +89,8 @@ data class WorkspaceState(
         fun ended(shown: Board?): Board? = if (shown?.epoch == epoch) shown.end(index, write, result) else shown
         return copy(board = ended(board), tabs = if (tabs.any { it.board?.epoch == epoch }) tabs.map { it.copy(board = ended(it.board)) } else tabs)
     }
+
+    fun withLastResult(result: LastResult): WorkspaceState = copy(lastResult = result, lastResultRound = board?.round)
 
     fun withFill(fill: BoardFill): WorkspaceState = copy(boardFill = fill)
 

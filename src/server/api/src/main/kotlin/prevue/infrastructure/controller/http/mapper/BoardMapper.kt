@@ -2,6 +2,8 @@ package prevue.infrastructure.controller.http.mapper
 
 import prevue.infrastructure.controller.http.artifactUrl
 
+import prevue.application.service.WorkspaceStatus.BoardSnapshot
+import prevue.application.service.Boards.CardSnapshot
 import prevue.domain.model.BoardView
 import prevue.domain.model.CardResult
 import prevue.domain.model.CardView
@@ -10,6 +12,14 @@ import prevue.domain.model.FailureKind
 internal fun BoardView.toJson(cardJson: (CardView) -> Map<String, Any?> = { it.toJson() }): Map<String, Any?> = mapOf(
     "file" to file.id.location, "focus" to focus, "gen" to gen, "cards" to cards.map(cardJson),
 )
+
+internal fun BoardSnapshot.assessedJson(): Map<String, Any?> =
+    mapOf("ok" to true, "stale" to assessment.stale.staleJson()) + assessment.overall.imageFields() + board.toJson { card ->
+        card.toJson() + ("ok" to cardOk(card.index)) + assessment.cards.getValue(card.index).imageFields()
+    }
+
+internal fun CardSnapshot.assessedJson(): Map<String, Any?> =
+    result.toJson() + renderAnswer().fields() + (changed?.let { mapOf("changed" to it) } ?: emptyMap())
 
 internal fun CardView.toJson(): Map<String, Any?> = mapOf(
     "index" to index, "previewId" to previewId, "fqn" to fqn, "name" to name,

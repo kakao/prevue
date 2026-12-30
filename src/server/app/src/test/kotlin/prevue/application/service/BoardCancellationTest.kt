@@ -16,7 +16,11 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.application.service.WorkspaceStatus.Companion.lastAnswer
 import prevue.domain.model.CardResult
+import prevue.domain.model.RenderFact.NO
+import prevue.domain.model.RenderFact.YES
+import prevue.domain.model.RenderState
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled
@@ -110,6 +114,50 @@ class BoardCancellationTest {
         val drawn = runBlocking { uc.boards.drawCard(2, force = false, by = "test") } as CardResult.Drawn
         assertEquals("again", drawn.shot.by)
         assertTrue(drawn.shot.out.image != null)
+    }
+
+    @Test fun `포커스 카드만 강제로 다시 그려도 상태의 마지막 그림은 저장 전 회차로 남는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        val board = uc.workspace.now.board!!
+        val before = uc.status.read().last
+        runBlocking { uc.boards.drawCard(board.focus, force = true, by = "force") }
+        assertSame(before, uc.status.read().last)
+        assertTrue(uc.status.read().lastAnswer().ok)
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = board.focusCard.spec.previewId to gate
+        val saving = fx.scope.async { uc.hotReload.applySave(listOf(fx.file.path), "save") }
+        try {
+            assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+            val during = uc.status.read()
+            assertSame(before, during.last)
+            assertEquals(RenderState(YES, NO), during.lastAnswer().assessment.overall)
+            assertFalse(during.lastAnswer().ok)
+        } finally {
+            gate.countDown()
+            runBlocking { saving.await() }
+        }
+        assertTrue(uc.status.read().lastAnswer().ok)
+    }
+
+    @Test fun `저장 뒤에 끝난 이전 회차의 카드 응답은 새 그림의 변경 여부를 가져오지 않는다`() {
+        val uc = opened()
+        uc.workspace.awaitBoardFilled()
+        val gate = CountDownLatch(1)
+        fx.renderer.writeHold = uc.workspace.now.board!!.cards[2].spec.previewId to gate
+        val late = fx.scope.async { uc.boards.drawCardSnapshot(2, force = true, by = "old") }
+        try {
+            assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+            runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "save") }
+            uc.workspace.awaitBoardFilled()
+        } finally {
+            gate.countDown()
+        }
+        val old = runBlocking { late.await() }
+        assertEquals(null, old.changed)
+        assertFalse(old.renderAnswer().ok)
+        assertEquals(RenderState(YES, NO), old.renderAnswer().assessment.overall)
+        assertEquals(RenderState(YES, YES), uc.status.boardSnapshot()!!.assessment.cards[2])
     }
 
     @Test fun `저장에 실패한 카드는 쓰기 실패로 남는다`() {

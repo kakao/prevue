@@ -20,11 +20,16 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import prevue.infrastructure.json.Json
+import prevue.domain.model.RenderFact.NO
+import prevue.domain.model.RenderFact.UNKNOWN
+import prevue.domain.model.RenderFact.YES
+import prevue.domain.model.RenderState
 import prevue.domain.model.LiveTree
 import prevue.domain.model.ViewNode
 import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CliEndpointTest {
@@ -118,6 +123,58 @@ class CliEndpointTest {
             other.delete()
         }
         assertFalse("busy" in status())
+    }
+
+    @Test fun `카드 쓰기 실패는 캐시와 보드에서도 실패이고 기존 HTTP 응답은 유지된다`() {
+        val index = 1
+        val body = mapOf("index" to index)
+        val id = uc.workspace.now.board!!.cards[index].spec.previewId
+        fx.renderer.writeThrows = id to java.io.IOException("disk full")
+        try {
+            val (firstCode, first) = post("/card", body + ("force" to true))
+            assertEquals(422, firstCode)
+            assertEquals(false, (first as Map<*, *>)["ok"])
+            val (cachedCode, cached) = post("/card", body)
+            assertEquals(200, cachedCode)
+            assertEquals(true, (cached as Map<*, *>)["cached"])
+            assertEquals(false, cached["ok"])
+            assertFalse("fresh" in cached)
+            val card = runBlocking { uc.boards.drawCardSnapshot(index, false, "test") }
+            assertFalse(card.renderAnswer().ok)
+            assertEquals(RenderState(NO, UNKNOWN), card.renderAnswer().assessment.overall)
+            assertEquals(card.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment.cards[index])
+            val board = status()["board"] as Map<*, *>
+            val row = (board["cards"] as List<*>)[index] as Map<*, *>
+            assertEquals(false, row["ok"])
+            assertEquals(true, row["rendered"])
+        } finally {
+            fx.renderer.writeThrows = null
+            post("/card", body + ("force" to true))
+        }
+    }
+
+    @Test fun `카드를 쓰는 동안 상태는 마지막 보드로 답하고 완료 뒤 캐시도 같은 그림을 판정한다`() {
+        val index = 1
+        val gate = CountDownLatch(1)
+        val before = uc.status.boardSnapshot()!!.board.cards[index]
+        fx.renderer.writeHold = before.previewId to gate
+        val pending = runBlocking { uc.boards.drawCardSnapshot(index, true, "test", await = false) }
+        try {
+            assertTrue(fx.renderer.writeEntered.tryAcquire(5, TimeUnit.SECONDS))
+            assertEquals(RenderState(UNKNOWN, UNKNOWN), pending.renderAnswer().assessment.overall)
+            assertFalse(pending.renderAnswer().ok)
+            val board = status()["board"] as Map<*, *>
+            val row = (board["cards"] as List<*>)[index] as Map<*, *>
+            assertEquals(before.artifactRevision, (row["imageUrl"] as String).substringAfterLast("?t=").toLong())
+        } finally {
+            gate.countDown()
+        }
+        awaitUntil("카드 쓰기 완료") { uc.workspace.now.board!!.cards[index].writing == null }
+        val first = runBlocking { uc.boards.drawCardSnapshot(index, true, "test") }
+        val cached = runBlocking { uc.boards.drawCardSnapshot(index, false, "test") }
+        assertEquals(first.renderAnswer(), cached.renderAnswer())
+        assertEquals(RenderState(YES, YES), first.renderAnswer().assessment.overall)
+        assertEquals(first.renderAnswer().assessment.overall, uc.status.boardSnapshot()!!.assessment.cards[index])
     }
 
     private fun status(): Map<*, *> = CompletableFuture.supplyAsync { request("GET", "/status", null).second as Map<*, *> }.get(3, TimeUnit.SECONDS)
