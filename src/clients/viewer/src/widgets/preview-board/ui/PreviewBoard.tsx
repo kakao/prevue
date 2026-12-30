@@ -10,7 +10,7 @@ import { PreviewGroup } from './PreviewGroup';
 import css from './PreviewBoard.module.css';
 
 export function BoardFrame({ view, cards, children }: { view?: Ref<HTMLElement>; cards?: Ref<HTMLDivElement>; children?: ReactNode }) {
-  return <section id="boardView" className={css.view} hidden ref={view}><div className={`board ${css.board}`} id="cards" ref={cards}>{children}</div></section>;
+  return <section id="boardView" className={css.view} hidden ref={view}><div data-part="width" /><div className={`board ${css.board}`} id="cards" ref={cards}>{children}</div></section>;
 }
 
 export function PreviewBoard({ board, screen, covered = false, swapImage, actions }: {

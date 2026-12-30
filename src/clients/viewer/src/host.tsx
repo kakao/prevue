@@ -1,21 +1,14 @@
-import type { WorkspaceHeaderHosts, WorkspaceHosts } from './components/Workspace';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
-  workspace: WorkspaceHosts; workspaceHeader: WorkspaceHeaderHosts; chooser: HTMLElement;
+  chooser: HTMLElement;
 };
 
 export function findHosts(viewer: HTMLElement): Hosts {
-  const $ = (id: string) => viewer.querySelector<HTMLElement>('#' + id)!;
   const panel = (id: string) => viewer.parentElement!.querySelector<HTMLElement>(':scope > #' + id)!;
   return {
     chooser: panel('chooser'),
-    workspaceHeader: { back: $('back'), title: $('wsTitle') },
-    workspace: {
-      view: $('focusView'), panel: $('panel'), menu: $('pnFold'), posture: $('devCtl'), sliders: $('pnSl'), systemUi: $('sysUiCtl'),
-      inset: $('insetOverlay'), insetMarks: $('insetMarks'), zoom: $('zoomCtl'), loading: $('workspaceLoading'),
-    },
   };
 }
 

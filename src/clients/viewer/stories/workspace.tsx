@@ -1,9 +1,8 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import '../static/style.css';
 import '../static/resize.css';
-import { createResizeScene, DOCK_START, type DockView, type SceneDock } from '../src/runtime/resize-scene';
-import { createStore } from '../src/runtime/store';
-import type { Store } from '../src/workspace/view';
+import { catalog, createResizeScene, DOCK_START, type DockView, type SceneDock } from '../src/runtime/resize-scene';
+import { createStore, type Store } from '../src/shared/lib/store';
 import { examples } from './examples';
 import { pearlBoard } from './pearl';
 
@@ -30,8 +29,7 @@ export function WithView<T extends object>({ store, value, children }: { store: 
 
 export function idleDock(view: Partial<DockView> = {}): SceneDock {
   const store = createStore<DockView>({ ...DOCK_START, ...view }), none = () => {};
-  return { view: store, setMenu: menu => store.set({ menu }), setOrientMenu: orientMenu => store.set({ orientMenu }),
-    pick: none, orient: none, fold: none, hinge: none, cancelRuler: none, grab: none, drag: none, release: none, step: none, lock: none };
+  return { catalog, view: store, pick: none, orient: none, fold: none, hinge: none, cancelRuler: none, grab: none, drag: none, release: none, step: none, lock: none };
 }
 
 export function useLiveScene() {

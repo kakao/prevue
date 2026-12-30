@@ -1,16 +1,5 @@
 {
   "src/ViewerRoot.tsx": [],
-  "src/components/Dock.tsx": [
-    "architecture/no-effect useLayoutEffect DeviceMenu bc47e05fb94c",
-    "architecture/no-effect useLayoutEffect DeviceMenu 22ac6f5ebd8d",
-    "architecture/no-effect useLayoutEffect DevicePosture 725f463110c2",
-    "architecture/no-effect useLayoutEffect DevicePosture c8f9aec28ee4",
-    "architecture/no-effect useLayoutEffect SizeSliders dbc9345ab0e0"
-  ],
-  "src/components/InsetOverlay.tsx": [
-    "architecture/no-effect useLayoutEffect InsetOverlay ba3752273612",
-    "architecture/no-effect useLayoutEffect InsetMarks ba3752273612"
-  ],
   "src/components/PointOverlay.tsx": [
     "architecture/no-effect useLayoutEffect Tree 33187b6a8924",
     "architecture/no-effect useLayoutEffect PointCard ca2b68bac249",
@@ -20,17 +9,6 @@
     "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
   ],
   "src/components/Primitives.tsx": [],
-  "src/components/Workspace.tsx": [
-    "architecture/no-effect useLayoutEffect ZoomControls 3c68fba63dea",
-    "architecture/no-effect useLayoutEffect SystemUiControl 1dfcc398d14b",
-    "architecture/no-effect useLayoutEffect SystemUiControl eb7dd80f3182",
-    "architecture/no-effect useLayoutEffect WorkspaceHeader 6705d86b714e",
-    "architecture/no-effect useLayoutEffect WorkspaceHeader 0a82ff2c096f",
-    "architecture/no-effect useLayoutEffect WorkspaceHeader 159c9e80ecfa",
-    "architecture/no-effect useLayoutEffect WorkspaceHeader 4a1ece491a41",
-    "architecture/no-effect useLayoutEffect Workspace 1abbb8ec01df"
-  ],
-  "src/components/WorkspaceShell.tsx": [],
   "src/components/primitives.css": [],
   "src/gallery/layer.ts": [],
   "src/host.tsx": [],
@@ -79,8 +57,6 @@
   "src/workspace/card.test.ts": [],
   "src/workspace/card.ts": [],
   "src/workspace/focus.ts": [],
-  "src/workspace/input.ts": [],
-  "src/workspace/insets.ts": [],
   "src/workspace/open.ts": [],
   "src/workspace/pick-life.test.ts": [],
   "src/workspace/pick-life.ts": [],
@@ -89,8 +65,6 @@
   "src/workspace/resize-request.ts": [],
   "src/workspace/resize.ts": [],
   "src/workspace/view.ts": [],
-  "src/workspace/wheel-queue.test.ts": [],
-  "src/workspace/wheel-queue.ts": [],
   "src/workspace/zoom.test.ts": [],
   "src/workspace/zoom.ts": [],
   "stories/GallerySheet.stories.tsx": [

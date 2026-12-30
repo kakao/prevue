@@ -4,12 +4,12 @@ import { GalleryDetail } from './app/GalleryDetail';
 import type { AppInfo } from './app/loadApp';
 import { copyText, revealProject } from './app/project-actions';
 import { railView } from './app/rail';
-import { ViewerShell } from './app/ViewerShell';
+import { ViewerShell, type WorkspaceActions } from './app/ViewerShell';
+import { workspaceView } from './app/workspace-view';
 import { findHosts } from './host';
 import { HelpButton, ShortcutHelp } from './features/shortcut-help';
 import { QuickOpen, QuickOpenToggle, type QuickOpenModel } from './features/quick-open';
 import { ChoicePopover, PointOverlay, type PointActions } from './components/PointOverlay';
-import { Workspace, WorkspaceHeader, type WorkspaceActions } from './components/Workspace';
 import { useMessages } from './messages';
 import { access } from './runtime/access';
 import { capsuleContent, dismissToast, subscribeCapsule } from './runtime/capsule';
@@ -17,7 +17,6 @@ import type { Connection } from './session';
 import { TooltipLayer } from './shared/ui/Tooltip';
 import type { ShortcutGroup } from './shortcuts';
 import { swapImage } from './runtime/motion';
-import type { SceneDock } from './runtime/resize-scene';
 import { activeKey, type ViewerState } from './state';
 import { Gallery, GalleryEntry } from './widgets/gallery';
 import { NotificationCapsule } from './widgets/notification-capsule';
@@ -25,6 +24,7 @@ import { PreviewBoard, type BoardActions } from './widgets/preview-board';
 import { ProjectHeader } from './widgets/project-header';
 import { BuildNotice, StaleBanner, StatusPill, statusOf } from './widgets/session-status';
 import { VacantTab } from './widgets/vacant-tab';
+import type { SceneDock } from './widgets/workspace';
 
 type ViewerProps = {
   state: ViewerState | null;
@@ -45,7 +45,7 @@ type ViewerProps = {
 const NOTHING_STALE: ViewerState['stale'] = [];
 
 export function ViewerRoot(props: ViewerProps) {
-  const { state, quickOpen, statusState = state, connection = null, app = null, draw = 0, onDraw, onReady } = props;
+  const { state, quickOpen, statusState = state, connection = null, app = null, draw = 0, onDraw, onReady, workspace, dock } = props;
   const { phrase, serverText } = useMessages();
   const covered = useGalleryShown(state, connection);
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
@@ -78,7 +78,8 @@ export function ViewerRoot(props: ViewerProps) {
     banner={hosts && <StaleBanner rows={state?.stale ?? NOTHING_STALE} serverText={serverText} />}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} text={phrase('build.notice')} />}
     board={<PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={covered} swapImage={swapImage} actions={props.board} />}
-    capsule={hosts && <Notifications />}>
+    capsule={hosts && <Notifications />}
+    workspace={workspaceView(hosts ? state : null)} dock={dock} actions={workspace}>
     {hosts && <Screens {...props} hosts={hosts} covered={covered} />}
   </ViewerShell>;
 }
@@ -94,7 +95,7 @@ function Entry({ on }: { on: boolean }) {
   return <GalleryEntry on={on} count={ready && files ? files.length : null} onOpen={openGallery} />;
 }
 
-function Screens({ state, quickOpen, covered, shortcuts = [], hosts, workspace, dock, point }:
+function Screens({ state, quickOpen, covered, shortcuts = [], hosts, point }:
   ViewerProps & { hosts: ReturnType<typeof findHosts>; covered: boolean }) {
   const { phrase, serverText } = useMessages();
   const boardTab = state?.screen === 'board' || state?.screen === 'vacant' ? activeKey(state) : null;
@@ -104,8 +105,6 @@ function Screens({ state, quickOpen, covered, shortcuts = [], hosts, workspace, 
     <GalleryDetail shown={covered} />
     <VacantTab shown={screen === 'vacant'} message={serverText(state?.vacant ?? null)} hint={phrase('vacant.hint')} />
     <QuickOpen quickOpen={quickOpen} />
-    <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />
-    <WorkspaceHeader state={state} hosts={hosts.workspaceHeader} actions={workspace} />
     <PointOverlay actions={point} />
     <ChoicePopover choice={state?.choice ?? null} repo={state?.header?.repo} host={hosts.chooser} actions={point} />
     <ShortcutHelp title={phrase('help.title')} table={shortcuts} />

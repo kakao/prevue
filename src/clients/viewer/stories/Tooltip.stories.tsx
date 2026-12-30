@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { examples } from './examples';
 import { ExamplePill } from './status';
+import dock from '../src/widgets/workspace/ui/DeviceDock.module.css';
 
 const meta = { title: '재료/Tooltip' } satisfies Meta;
 export default meta;
@@ -11,9 +12,9 @@ const ZOOM_IN = <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stro
 
 export const IconButtons: Story = {
   render: () => <div className="story-row">
-    <button className="tb-btn" type="button" aria-label="Zoom out" data-tip="Zoom out (⌘−)">{ZOOM_OUT}</button>
-    <button className="tb-btn" type="button" aria-label="Zoom in" data-tip="Zoom in (⌘+)">{ZOOM_IN}</button>
-    <button className="tb-btn" type="button" aria-label="Locked" disabled data-tip="Locked while rendering">{ZOOM_IN}</button>
+    <button className={dock.button} type="button" aria-label="Zoom out" data-tip="Zoom out (⌘−)">{ZOOM_OUT}</button>
+    <button className={dock.button} type="button" aria-label="Zoom in" data-tip="Zoom in (⌘+)">{ZOOM_IN}</button>
+    <button className={dock.button} type="button" aria-label="Locked" disabled data-tip="Locked while rendering">{ZOOM_IN}</button>
   </div>,
 };
 
@@ -28,7 +29,7 @@ export const LongText: Story = {
 
 export const InfoCard: Story = {
   render: () => <div className="story-row" style={{ justifyContent: 'flex-end' }}>
-    <button className="tb-btn" type="button" aria-label="Zoom in" data-tip="Zoom in (⌘+)">{ZOOM_IN}</button>
+    <button className={dock.button} type="button" aria-label="Zoom in" data-tip="Zoom in (⌘+)">{ZOOM_IN}</button>
     <ExamplePill state={examples[0]} />
   </div>,
 };

@@ -1,15 +1,16 @@
-import { memo, type ReactNode, type Ref } from 'react';
-import { WorkspacePanel, WorkspaceStage, zoomHost } from '../components/WorkspaceShell';
+import type { ReactNode, Ref } from 'react';
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
 import { BoardFrame } from '../widgets/preview-board';
 import { Glyph } from '../preparation/PreparationScene';
 import { FileRail, RailToggle, type RailView } from '../widgets/file-rail';
 import { GalleryEntry } from '../widgets/gallery';
+import { WorkspaceBack, WorkspacePanel, WorkspaceStage, WorkspaceTitle, ZoomControls, type SceneDock, type ZoomActions } from '../widgets/workspace';
+import type { WorkspaceView } from './workspace-view';
 
-const Stage = memo(WorkspaceStage);
+export type WorkspaceActions = ZoomActions & { exit(): void; pickSystemUi(choice: string): void };
 
-export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule }: {
+export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule, workspace = null, dock, actions }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
   busy?: boolean;
@@ -25,16 +26,20 @@ export function ViewerShell({ attach, commit, busy, stale, version, rail = null,
   board?: ReactNode;
   children?: ReactNode;
   capsule?: ReactNode;
+  workspace?: WorkspaceView | null;
+  dock?: SceneDock;
+  actions?: WorkspaceActions;
 }) {
   const { phrase } = useMessages();
+  const { header = null, systemUi, deviceInsets, size } = workspace ?? {};
   return <>
     <header className={busy ? 'bar busy' : 'bar'} id="bar" ref={attach}>
       <div className="bar-row">
         <div className="bar-l">
           <RailToggle phrase={phrase} />
-          <button className="back" id="back" type="button" hidden />
+          <WorkspaceBack header={header} onExit={actions?.exit} />
         </div>
-        <div className="ws-title" id="wsTitle" hidden />
+        <WorkspaceTitle header={header} />
         <div className="bar-r" id="barR">{controls}</div>
       </div>
       <div className="progress" />
@@ -49,11 +54,11 @@ export function ViewerShell({ attach, commit, busy, stale, version, rail = null,
     <main ref={commit} data-stale={stale || undefined}>
       {children}
       {board}
-      <section id="focusView" hidden><Stage /></section>
+      <section id="focusView" hidden={!workspace}><WorkspaceStage deviceInsets={deviceInsets} size={size} /></section>
     </main>
     {capsule}
-    <div className="panel" id="panel" role="toolbar" data-t-aria-label="panel.label" aria-label={phrase('panel.label')} hidden><WorkspacePanel /></div>
-    {zoomHost(undefined, undefined, true)}
+    <WorkspacePanel shown={!!workspace} dock={dock} systemUi={systemUi} deviceInsets={deviceInsets} onSystemUi={actions?.pickSystemUi} />
+    <ZoomControls shown={!!workspace} ready={!!dock} actions={actions} />
   </>;
 }
 

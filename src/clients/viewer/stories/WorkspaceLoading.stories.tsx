@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
-import { WorkspaceLoading } from '../src/components/Workspace';
-import { loadingView } from '../src/workspace/view';
+import { loadingView, WorkspaceLoading } from '../src/widgets/workspace';
 import { WithView } from './workspace';
 
 const meta = { title: '작업공간/WorkspaceLoading' } satisfies Meta;

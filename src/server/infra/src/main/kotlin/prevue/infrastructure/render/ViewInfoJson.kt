@@ -44,9 +44,9 @@ internal object ViewInfoJson {
     fun compose(tree: List<ComposeNode>, origins: (Int) -> ComposableOrigin? = { null }): List<Map<String, Any?>> =
         tree.flatMap { nodes(it, origins) }.map { it.json }
 
-    fun read(roots: List<ViewInfo>): TreeRead {
+    fun read(roots: List<ViewInfo>, windowed: Boolean = false): TreeRead {
         val adapter = adapter(roots) ?: return TreeRead.NotCompose
-        return TreeRead.Built(ToolingTree.of(adapter.javaClass).read(adapter))
+        return TreeRead.Built(ToolingTree.of(adapter.javaClass).read(adapter, windowed))
     }
 
     fun adapter(roots: List<ViewInfo>): Any? = roots.firstNotNullOfOrNull { findAdapter(it) }

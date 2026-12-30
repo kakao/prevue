@@ -72,8 +72,12 @@ object NodeTarget {
 
     private fun home(node: ViewNode, lists: List<LazyList>): LazyList? {
         val (x, y) = center(node)
-        return lists.filter { list -> list.window == node.window && list.items.any { it.has(x, y) } }.minByOrNull { it.area }
+        return lists.filter { list -> list.window == node.window && list.items.any { it.has(x, y) } && !wraps(node, list) }.minByOrNull { it.area }
     }
+
+    private fun wraps(node: ViewNode, list: LazyList): Boolean =
+        node.left <= list.left && node.top <= list.top && node.right >= list.right && node.bottom >= list.bottom &&
+            list.items.none { it.left <= node.left && it.top <= node.top && it.right >= node.right && it.bottom >= node.bottom }
 
     private fun itemOf(node: ViewNode, list: LazyList): Int {
         val (x, y) = center(node)

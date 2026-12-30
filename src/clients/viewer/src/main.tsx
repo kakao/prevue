@@ -4,11 +4,11 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { MessagesContext } from './messages';
 import { gallery, openGallery, watchGallery } from './app/gallery';
 import { loadApp } from './app/loadApp';
+import type { WorkspaceActions } from './app/ViewerShell';
 import { openFile, quickOpen } from './app/openFile';
 import { followRail, jumpTab, stepTab, tabCount } from './app/rail';
 import { serverText, phrase } from './runtime/strings';
 import type { PointActions } from './components/PointOverlay';
-import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
 import { helpOpen, toggleHelp } from './features/shortcut-help';
 import { drawScreens, startViewer } from './session';
@@ -20,6 +20,7 @@ import { ViewerRoot } from './ViewerRoot';
 import { closeRailDrawer } from './widgets/file-rail';
 import { boardMarks, moveCursor, setCursor } from './widgets/preview-board';
 import { closeDirPop } from './widgets/project-header';
+import { menus } from './widgets/workspace';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
 import { cancelChoice, choose, clearPick, closeCard, followChooser, forgetPreviewIndex, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
 
@@ -49,7 +50,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   const workspaceActions: WorkspaceActions = {
     exit: exitFocus,
     zoomIn: workspace.zoomIn, zoomOut: workspace.zoomOut, zoomFit: workspace.zoomFit,
-    zoomMenuPick: workspace.zoomMenuPick, toggleZoomMenu: workspace.toggleZoomMenu,
+    zoomReal: workspace.zoomReal,
     pickSystemUi,
   };
   const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump: preview => jump(preview, openFile), close: clearPick };
@@ -64,8 +65,8 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   const removeShortcuts = installShortcuts(shortcuts, actions, {
     chooserOpen: () => !!document.getElementById('chooser')?.classList.contains('on'),
     cancelChoice,
-    closeZoomMenu: workspace.closeZoomMenu,
-    closeDeviceMenu: workspace.closeDeviceMenu,
+    closeZoomMenu: () => menus.close('zoom'),
+    closeDeviceMenu: () => menus.close('orientation') || menus.close('device'),
     closeDirPop,
     closeRailDrawer,
     closeCard,
