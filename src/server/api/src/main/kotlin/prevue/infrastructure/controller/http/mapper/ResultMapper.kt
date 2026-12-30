@@ -118,8 +118,8 @@ internal fun Miss.toJson(): Map<String, Any?> {
             else fail("$at 에 노드가 ${candidates.size}개다 — $NTH", "need" to "choose", "matches" to list(candidates), *total(total))
         is Miss.NoSuch -> fail(noSuch(), "matches" to list(candidates), *total(total))
         is Miss.OffScreen -> fail("$at 은 지금 화면에 없다", "matches" to list(candidates))
-        is Miss.Covered -> fail(covered(), *by?.let { arrayOf("coveredBy" to it.toJson()) }.orEmpty())
-        is Miss.Behind -> fail("$at $BEHIND", *by?.let { arrayOf("coveredBy" to it.toJson()) }.orEmpty())
+        is Miss.Covered -> fail(covered(), *coveredBy(by))
+        is Miss.Behind -> fail("$at $BEHIND", *coveredBy(by))
         is Miss.Missing -> fail("$at $NOT_IN_TREE")
         is Miss.Broken -> fail("휠을 넣지 못했다 — 렌더러의 모양이 다르다(서버 로그)")
     }
@@ -134,6 +134,7 @@ private fun Miss.NoSuch.noSuch() = if (total != null) "$at — 목록은 ${total
 }
 
 private fun total(count: Int?): Array<Pair<String, Any?>> = if (count != null) arrayOf("total" to count) else emptyArray()
+private fun coveredBy(by: Coverer?): Array<Pair<String, Any?>> = if (by != null) arrayOf("coveredBy" to by.toJson()) else emptyArray()
 private fun Coverer.toJson(): Map<String, Any> = listOfNotNull(at?.let { "at" to it }, "name" to name, "bounds" to bounds).toMap()
 
 private fun Miss.Covered.covered() = "$at 가운데의 터치를 다른 요소가 받아 누르지 않았다 — 가려졌으면 scroll로 드러내거나 덮은 팝업을 닫은 뒤 다시 누른다" +

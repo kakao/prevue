@@ -139,33 +139,42 @@ class LivePreview @Inject internal constructor(
             is Scrolling.Picked.Found -> picked
         }
         val course = Scrolling.course(found, Scrolling.screens(screens, target != null), horizontal, before.tree)
-        val side = course.pane
-        val seek = target?.let { Scrolling.Seek(it, before.tree, side, course.around) }
-        val passage = ScrollPassed(before.tree, side)
-        if (seek?.whole == true) {
-            val shot = engine.settledLatest(semantics = true)
-            val shown = live.settled(ed, shot, startNs, by)
-            val result = ScrollResult.Settled(shown, inputSent = false, found.container, moved = false, target = seek.observed)
-            return@exclusive result.reported(passage, shot.look, side, seek)
+        val seek = target?.let { Scrolling.Seek(it, before.tree, course.pane, course.around) }
+        val ride = Ride(ed, by, startNs, found, course, ScrollPassed(before.tree, course.pane), seek)
+        when {
+            seek?.whole == true -> ride.landed(engine.settledLatest(semantics = true), inputSent = false)
+            rollsElsewhere(found, course.roll) -> ScrollResult.Missed(behind(found, course.roll, before.tree))
+            else -> ride.rolled()
         }
+    }
+
+    private class Ride(
+        val ed: WorkspaceEditor, val by: String, val startNs: Long, val found: Scrolling.Picked.Found, val course: Scrolling.Course,
+        val passage: ScrollPassed, val seek: Scrolling.Seek?,
+    )
+
+    private suspend fun Ride.rolled(): ScrollResult {
         val roll = course.roll
-        behind(found, roll, before.tree)?.let { return@exclusive ScrollResult.Missed(it) }
         val wheel = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
-        if (!wheel.ok) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: "", wheel.delivery))
-        val shot = engine.settled(wheel.seq, semantics = true)
+        if (!wheel.ok) return ScrollResult.Missed(Miss.Broken(found.container.at.orEmpty(), wheel.delivery))
+        return landed(engine.settled(wheel.seq, semantics = true), inputSent = true)
+    }
+
+    private suspend fun Ride.landed(shot: SettledShot, inputSent: Boolean): ScrollResult {
         val shown = live.settled(ed, shot, startNs, by)
-        val moved = Scrolling.moved(before.tree, shot.look.tree, side.box, side.window)
-        val result = ScrollResult.Settled(shown, inputSent = true, found.container, moved, target = seek?.observed)
-        result.reported(passage, shot.look, side, seek)
+        val pane = course.pane
+        val moved = inputSent && Scrolling.moved(passage.before, shot.look.tree, pane.box, pane.window)
+        return ScrollResult.Settled(shown, inputSent, found.container, moved, target = seek?.observed).reported(passage, shot.look, pane, seek)
     }
 
     private suspend fun front(aimed: NodeTarget.Spec?, tree: LiveTree): Popup? =
         if (aimed == null) engine.popupAt(tree.width / 2, tree.height / 2) else null
 
-    private suspend fun behind(found: Scrolling.Picked.Found, roll: Scrolling.Roll, tree: LiveTree): Miss.Behind? {
-        val node = found.node ?: return null
-        if ((engine.popupAt(roll.x, roll.y)?.id ?: 0) == found.window) return null
-        val cover = engine.cover(node, roll.x, roll.y) as? Cover.By
+    private suspend fun rollsElsewhere(found: Scrolling.Picked.Found, roll: Scrolling.Roll): Boolean =
+        found.node != null && (engine.popupAt(roll.x, roll.y)?.id ?: 0) != found.window
+
+    private suspend fun behind(found: Scrolling.Picked.Found, roll: Scrolling.Roll, tree: LiveTree): Miss.Behind {
+        val cover = found.node?.let { engine.cover(it, roll.x, roll.y) } as? Cover.By
         return Miss.Behind(found.container.at.orEmpty(), cover?.let { by -> Aiming.coverer(by.path, tree, ::isOurs) })
     }
 
