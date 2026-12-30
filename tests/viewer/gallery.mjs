@@ -550,6 +550,118 @@ try {
   await until(`document.querySelector('#qoSheet').hidden`);
   ok(true, '시트가 닫힌 뒤에는 갤러리 키가 다시 먹는다');
 
+  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const slotOf = path => `#galleryView [data-gallery=slot][data-path="${path}"]`;
+  const flying = `!!document.querySelector('.gsheet-fly-item')`;
+  const sheetState = () => evaluate(`(()=>{const s=document.querySelector('.gsheet'),L=document.querySelectorAll('.gsheet-layer');return {layers:L.length,label:L[0]?.getAttribute('aria-label')??null,ready:!!s?.dataset.ready,fly:document.querySelectorAll('.gsheet-fly-item').length,
+    animations:document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)).length,hidden:[...document.querySelectorAll('[data-gallery=card]')].filter(c=>c.style.visibility==='hidden').map(c=>c.closest('[data-gallery=slot]').dataset.path),
+    veiled:[...(s?.querySelectorAll('*')??[])].filter(e=>e.style.visibility==='hidden').length,locked:document.documentElement.style.overflow==='hidden',scroll:Math.round(scrollY),focus:document.activeElement===document.body?null:document.activeElement.closest('[data-gallery=slot]')?.dataset.path??document.activeElement.className}})()`);
+  const isClosed = (s, path, scroll = 0) => s.layers === 0 && s.fly === 0 && s.animations === 0 && s.hidden.length === 0 && !s.locked && s.focus === path && s.scroll === scroll;
+  const isOpen = (s, path) => s.layers === 1 && s.ready && s.fly === 0 && s.animations === 0 && s.hidden.join() === path && s.veiled === 0 && s.locked;
+  const sheetFile = files[2].path;
+  const openSlot = path => click(`${slotOf(path)} [data-gallery=open]`);
+
+  for (let i = 0; i < 5; i++) {
+    await openSlot(sheetFile);
+    await pause(30 + i * 40);
+    await key('Escape');
+    await pause(20 + i * 30);
+  }
+  await until(sheetGone);
+  let after = await sheetState();
+  ok(isClosed(after, sheetFile), `잇달아 여닫아도 마지막에 닫으면 시트가 남지 않고 누른 카드로 포커스가 돌아온다 ${JSON.stringify(after)}`);
+  await openSlot(sheetFile);
+  await until(flying);
+  await key('Escape');
+  await until(`document.querySelector('.gsheet').classList.contains('closing')`);
+  await click('.gsheet-mediabg');
+  await until(sheetReady);
+  after = await sheetState();
+  ok(isOpen(after, sheetFile), `여는 중에 닫았다가 되돌리면 시트 하나만 다 열린다 ${JSON.stringify(after)}`);
+  await pause(700);
+  ok(isOpen(await sheetState(), sheetFile), '되돌린 뒤 앞선 닫기의 끝이 시트를 닫지 않는다');
+  await key('Escape');
+  await until(sheetGone);
+  after = await sheetState();
+  ok(isClosed(after, sheetFile), `되돌린 시트를 닫아도 누른 카드로 포커스가 돌아온다 ${JSON.stringify(after)}`);
+
+  const placed = () => evaluate(`(()=>{const s=document.querySelector('.gsheet').getBoundingClientRect(),c=document.querySelector('${slotOf(sheetFile)} [data-gallery=card]').getBoundingClientRect();return {left:Math.round(s.left),right:Math.round(innerWidth-s.right),width:Math.round(s.width),top:Math.round(s.top),bottom:Math.round(innerHeight-s.bottom),card:Math.round(c.width),off:Math.round(s.left+s.width/2-c.left-c.width/2)}})()`);
+  const follows = p => p.left >= 16 && p.right >= 16 && p.top >= 16 && p.bottom >= 16 && Math.abs(p.width - Math.max(420, p.card * 1.5)) <= 1 && (Math.abs(p.off) <= 1 || p.left === 16 || p.right === 16);
+  await openSlot(sheetFile);
+  await until(flying);
+  await resize(1100, 800);
+  await until(sheetReady);
+  let at = await placed();
+  ok(isOpen(await sheetState(), sheetFile) && follows(at), `여는 중에 창 크기를 바꾸면 새 카드 자리에 맞춰 열린다 ${JSON.stringify(at)}`);
+  await resize(1300, 850);
+  await until(`document.querySelector('.gsheet').offsetWidth!==${at.width} || document.querySelector('.gsheet').offsetLeft!==${at.left}`);
+  at = await placed();
+  ok(isOpen(await sheetState(), sheetFile) && follows(at), `다 열린 시트도 창 크기를 따라 옮긴다 ${JSON.stringify(at)}`);
+  await key('Escape');
+  await until(flying);
+  await resize(1440, 900);
+  await until(sheetGone);
+  after = await sheetState();
+  ok(isClosed(after, sheetFile), `닫는 중에 창 크기를 바꿔도 시트가 닫히고 포커스가 돌아온다 ${JSON.stringify(after)}`);
+
+  const drop = async path => {
+    const i = files.findIndex(f => f.path === path), [file] = files.splice(i, 1);
+    notifyFiles();
+    await until(`!document.querySelector('${slotOf(path)}')`);
+    return async () => { files.splice(i, 0, file); notifyFiles(); await until(`!!document.querySelector('${slotOf(path)}')`); };
+  };
+  for (const closing of [false, true]) {
+    await openSlot(sheetFile);
+    if (closing) { await until(sheetReady); await key('Escape'); }
+    await until(flying);
+    const restore = await drop(sheetFile);
+    after = await sheetState();
+    ok(isClosed(after, null), `${closing ? '닫는' : '여는'} 중에 파일이 목록에서 빠지면 시트 · 잠금 · 숨긴 카드가 남지 않는다 ${JSON.stringify(after)}`);
+    await restore();
+    await openSlot(sheetFile);
+    await until(sheetReady);
+    await pause(700);
+    ok(isOpen(await sheetState(), sheetFile), `${closing ? '닫다' : '열다'} 사라진 시트의 끝이 새로 연 시트를 닫지 않는다`);
+    await key('Escape');
+    await until(sheetGone);
+  }
+
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await openSlot(sheetFile);
+  await until(sheetReady);
+  await key('Escape');
+  await until(`document.querySelector('.gsheet').classList.contains('closing')`);
+  await click('.gsheet-mediabg');
+  await until(sheetReady);
+  after = await sheetState();
+  ok(after.layers === 1 && after.hidden.length === 0 && after.focus === 'gsheet-go', `움직임 줄이기에서도 닫다가 되돌리면 시트 하나가 열리고 카드는 제자리에 보인다 ${JSON.stringify(after)}`);
+  await key('Escape');
+  await until(sheetGone);
+  after = await sheetState();
+  ok(isClosed(after, sheetFile), `움직임 줄이기에서도 닫으면 누른 카드로 포커스가 돌아온다 ${JSON.stringify(after)}`);
+  await send('Emulation.setEmulatedMedia', { features: [] });
+
+  for (const [width, sheetWidth] of [[480, 420], [360, 328]]) {
+    await resize(width, 800);
+    await until(`innerWidth===${width}`);
+    await evaluate(`document.querySelector('${slotOf(files[4].path)}').scrollIntoView({block:'center'})`);
+    await pause(200);
+    const scroll = await evaluate('Math.round(scrollY)');
+    await openSlot(files[4].path);
+    await until(sheetReady);
+    const box = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),s=R(document.querySelector('.gsheet')),inside=q=>[...document.querySelectorAll(q)].every(e=>{const r=R(e);return r.left>=s.left-1&&r.right<=s.right+1&&r.top>=s.top-1&&r.bottom<=s.bottom+1});
+      return {left:Math.round(s.left),width:Math.round(s.width),top:Math.round(s.top),bottom:Math.round(innerHeight-s.bottom),inside:inside('.gsheet-shot, .gsheet-head, .gsheet-loc, .gsheet-go, .gsheet-x')}})()`);
+    ok(scroll > 0 && box.left >= 16 && box.left + box.width <= width - 16 && box.width === sheetWidth && box.top >= 16 && box.bottom >= 16 && box.inside, `${width}px 창의 시트는 폭 ${sheetWidth} · 창 여백 16 안이고 그림 · 글자 · 단추가 시트 밖으로 넘치지 않는다 ${JSON.stringify(box)}`);
+    await key('Escape');
+    await until(sheetGone);
+    after = await sheetState();
+    ok(isClosed(after, files[4].path, scroll), `${width}px 창에서도 닫으면 포커스와 스크롤 자리가 돌아온다 ${JSON.stringify(after)}`);
+  }
+  await resize(1440, 900);
+  await until('innerWidth===1440');
+  await evaluate('scrollTo(0, 0)');
+  await pause(300);
+
   const kept = (f, i, at, url = '/prevue.svg') => ({ i, name: `${f.path.split('/').pop().replace('.kt', '')}${['', 'Dark', 'Long'][i]}Preview`, variant: null, image: { url, w: 300, h: 650, at } });
   const [fresh, old] = [files[6], files[7]];
   fresh.shots = { sheets: 3, front: [0, 1, 2].map(i => kept(fresh, i, fresh.mtime + 1000)), failure: null };
