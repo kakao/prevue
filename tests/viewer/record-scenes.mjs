@@ -51,10 +51,10 @@ function describeScreen() {
     } : null,
     sheet: text('.gsheet[data-ready] .gsheet-head'),
     quickOpen: shown(document.querySelector('#qoSheet')) ? {
-      query: document.querySelector('#q').value, rows: document.querySelectorAll('.qo-row').length, selected: text('.qo-row.sel .qo-name'), note: text('.qo-none'),
+      query: document.querySelector('#q').value, rows: document.querySelectorAll('#qoIn [role=option]').length, selected: text('#qoIn [aria-selected=true] > :nth-child(2)'), note: document.querySelector('#qoIn [role=option]') ? null : text('#qoIn'),
     } : null,
     workspace: shown(document.querySelector('#focusView')) ? { name: text('#wsName'), preparing: document.querySelector('#resizeScene').classList.contains('preparing') } : null,
-    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards .card', '.gcard', '.gsheet', '#qoSheet .qo-col', '#panel', '#stage'].map(selector => [selector, box(selector)])),
+    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards .card', '.gcard', '.gsheet', '#qoSheet > div', '#panel', '#stage'].map(selector => [selector, box(selector)])),
     scroll: Math.round(scrollY),
     moving: document.getAnimations().filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity).length,
   };
@@ -188,7 +188,7 @@ try {
   };
   const recordQuickOpen = async () => {
     await pressKey('/');
-    await until(`!!document.querySelector('.qo-row')`);
+    await until(`!!document.querySelector('#qoIn [role=option]')`);
     await pressKey('ArrowDown'); await pressKey('ArrowDown'); await pressKey('ArrowUp');
     await record('quickopen-ready');
     await typeText('zzzz');

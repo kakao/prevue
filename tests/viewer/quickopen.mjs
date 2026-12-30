@@ -56,10 +56,11 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser, checked = 0;
 try {
   browser = await openChrome({
-    diagnostics: `({errors:__errors,clicks:window.__clicks,bar:document.querySelector('#bar').className,sheet:{hidden:document.querySelector('#qoSheet').hidden,height:document.querySelector('#qoSheet').getBoundingClientRect().height,parent:document.querySelector('#qoSheet').parentElement.id},rows:document.querySelector('#qoIn').innerHTML,hit:(()=>{const r=document.querySelector('#railOpen').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML})()})`,
+    diagnostics: `({errors:__errors,clicks:window.__clicks,bar:document.querySelector('#bar').className,sheet:{hidden:document.querySelector('#qoSheet').hidden,height:document.querySelector('#qoSheet').getBoundingClientRect().height,parent:document.querySelector('#qoSheet').parentElement.id},rows:document.querySelector('#qoIn')?.innerHTML,sent:window.__sent,captured:window.__captured,hit:(()=>{const r=document.querySelector('#railOpen').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML})()})`,
   });
   const { send, evaluate, until } = browser;
-  const check = async (expression, name) => { assert(await evaluate(expression), name); console.log(`통과 ${++checked}: ${name}`); };
+  const ok = name => console.log(`통과 ${++checked}: ${name}`);
+  const check = async (expression, name) => { assert(await evaluate(expression), name); ok(name); };
   const click = async selector => {
     const point = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
@@ -69,7 +70,7 @@ try {
   };
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem(${JSON.stringify('prevue.fold:'+state.board.file)},${JSON.stringify(JSON.stringify(state.board.groups.map(g=>g.name)))});window.__clicks=[];document.addEventListener('click',e=>__clicks.push({id:e.target.closest('[id]')?.id,trusted:e.isTrusted}),true);window.__sent=[];const send=window.fetch;window.fetch=(url,options)=>{if(/^\\/viewer\\/(open|exit)$/.test(url))__sent.push({url,body:JSON.parse(options.body),open:!document.querySelector('#qoSheet').hidden,at:performance.now()});return send(url,options)};window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem(${JSON.stringify('prevue.fold:'+state.board.file)},${JSON.stringify(JSON.stringify(state.board.groups.map(g=>g.name)))});window.__clicks=[];document.addEventListener('click',e=>__clicks.push({id:e.target.closest('[id]')?.id,trusted:e.isTrusted}),true);window.__sent=[];const send=window.fetch;window.fetch=(url,options)=>{if(/^\\/viewer\\/(open|exit)$/.test(url))__sent.push({url,body:JSON.parse(options.body),open:!document.querySelector('#qoSheet').hidden,at:performance.now()});return send(url,options)};window.__captured=[];const start=document.startViewTransition;document.startViewTransition=function(update){const watch=call=>async()=>{await call();__captured.push(['qoSheet','qoCurtain'].every(id=>document.getElementById(id).hidden))};return start.call(this,typeof update==='function'?watch(update):{...update,update:watch(update.update)})};window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
   await until(`document.querySelector('#rail')?.hidden===false && document.querySelector('#railList .rt')`);
   await evaluate(`document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))`);
@@ -86,10 +87,10 @@ try {
 
   for (const selector of ['#railOpen']) {
     await click(selector);
-    await until(`document.querySelector('#qoSheet').getBoundingClientRect().height>0 && document.querySelector('#qoIn .qo-row')`);
+    await until(`document.querySelector('#qoSheet').getBoundingClientRect().height>0 && document.querySelector('#qoIn [role=option]')`);
     await check(`document.activeElement.id==='q' && document.querySelector('#q').checkVisibility()`, `${selector} 실제 클릭으로 검색 입력에 포커스`);
-    await check(`document.querySelector('#qoIn .qo-row').checkVisibility()`, `${selector} 검색 결과 표시`);
-    await check(`document.querySelector('#qoIn .qo-mod').textContent==='app'`, '모듈은 갤러리처럼 끝의 impl 을 뗀다');
+    await check(`document.querySelector('#qoIn [role=option]').checkVisibility()`, `${selector} 검색 결과 표시`);
+    await check(`document.querySelector('#qoIn [role=option] > :last-child').textContent==='app'`, '모듈은 갤러리처럼 끝의 impl 을 뗀다');
     await key('Escape');
     await until(`document.querySelector('#qoSheet').hidden`);
   }
@@ -101,10 +102,10 @@ try {
   await check(`['chooser','qoSheet','qoCurtain','help'].every(id=>document.getElementById(id).parentElement===document.body)`, '공용 패널이 확대 조절과 독립된 본문에 위치');
 
   await key('/');
-  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn .qo-row')`);
+  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn [role=option]')`);
   await pause(400);
-  await check(`(()=>{const r=document.querySelector('#qoSheet .qo-col').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 캡슐 줄 아래에 뜬다');
-  await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet .qo-col').getBoundingClientRect();
+  await check(`(()=>{const r=document.querySelector('#qoSheet > div').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 캡슐 줄 아래에 뜬다');
+  await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet > div').getBoundingClientRect();
     return getComputedStyle(c).opacity==='1' && Math.round(r.top)===0 && Math.round(r.left)===Math.round(rail.right) && r.right===document.documentElement.clientWidth && r.bottom===document.documentElement.clientHeight
       && document.elementFromPoint(document.documentElement.clientWidth-20,document.documentElement.clientHeight-20)===c && document.querySelector('#qoSheet').contains(document.elementFromPoint(p.left+p.width/2,p.top+p.height/2))})()`, '막이 레일 오른쪽 본문을 덮고 팔레트는 막 위에 있다');
   await click('#qoCurtain');
@@ -117,19 +118,95 @@ try {
   await check(`(()=>{const c=__clicks.at(-1);return c && c.trusted && document.querySelector('#rail').contains(document.getElementById(c.id))})()`, '막이 덮지 않는 레일을 눌러도 팔레트가 닫히고 누름은 레일에 닿는다');
   await key('/');
   await until(`!document.querySelector('#qoSheet').hidden`);
-  await click('#qoSheet .qo-hint');
+  await click('#qoSheet > div > :last-child');
   await check(`document.activeElement.id==='q'`, '상자의 빈 곳을 눌러도 입력이 포커스를 지킨다');
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
 
+  const opened = `!document.querySelector('#qoSheet').hidden && document.activeElement.id==='q'`;
+  const closed = `document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden`;
+  const names = `[...document.querySelectorAll('#qoIn [role=option] > :nth-child(2)')].map(el=>el.textContent).join()`;
+  const selected = `[...document.querySelectorAll('#qoIn [role=option]')].findIndex(el=>el.getAttribute('aria-selected')==='true')`;
+  const query = `document.querySelector('#q').value`;
+  const notifyFiles = () => { for (const response of streams) response.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'previewFiles' } })}\n\n`); };
+  const compose = text => send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  const composingEnter = async () => { for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 }); };
+  const every = allFiles.map(file => file.rel.split('/').pop());
+
+  previewFiles = { ...previewFilesReply('quickopen', previewFilesExample), ready: false, files: [] };
+  await key('/');
+  await until(`${opened} && document.querySelector('#qoIn').textContent.startsWith('Finding')`);
+  await check(`!document.querySelector('#qoIn [role=option]')`, '목록을 찾는 동안 불러오는 중이라고 알린다');
   previewFiles = previewFilesReply('quickopen', { ...previewFilesExample, files: allFiles });
+  notifyFiles();
+  await until(`${names}===${JSON.stringify(every.join())}`);
+  await check(`${selected}===-1`, '목록이 도착해도 고르기 전에는 고른 줄이 없다');
+  await key('ArrowUp');
+  await until(`${selected}===${every.length - 1}`);
+  await key('ArrowDown');
+  await until(`${selected}===0`);
+  await key('ArrowUp');
+  await until(`${selected}===${every.length - 1}`);
+  ok('↑ ↓ 는 처음과 끝을 잇는다');
+  previewFiles = { ...previewFiles, files: allFiles.slice(0, 1) };
+  notifyFiles();
+  await until(`${names}===${JSON.stringify(every[0])}`);
+  await check(`${selected}===0`, '결과가 줄면 고른 줄이 남은 마지막 줄로 온다');
+  previewFiles = { ...previewFiles, files: allFiles };
+  notifyFiles();
+  await until(`${names}===${JSON.stringify(every.join())}`);
+  await send('Input.insertText', { text: 'zzzz' });
+  await until(`!document.querySelector('#qoIn [role=option]')`);
+  await key('Enter');
+  await check(`document.querySelector('#qoIn').textContent.includes('zzzz') && ${opened} && __sent.length===0`, '맞는 파일이 없으면 알리고 Enter 는 아무것도 열지 않는다');
+  await key('Escape');
+  await until(`${query}==='' && ${names}===${JSON.stringify(every.join())}`);
+  await check(opened, '첫 Esc 는 검색어만 지운다');
+  await key('Escape');
+  await until(closed);
+  await key('/');
+  await until(opened);
+  await check(`${query}==='' && ${selected}===-1`, '다시 열면 검색어와 고른 줄이 비어 있다');
+  await compose('Badge');
+  await until(`${selected}===0`);
+  await composingEnter();
+  await pause(100);
+  await check(`${opened} && __sent.length===0`, '글자를 조합하는 동안의 Enter 는 파일을 열지 않는다');
+  await send('Input.insertText', { text: '' });
+  await key('Escape');
+  await evaluate(`document.querySelector('#qoSheet').hidden || document.querySelector('#qoCurtain').click()`);
+  await until(closed);
+  await evaluate(`document.querySelector('#helpBtn').focus()`);
+  await key('/');
+  await until(opened);
+  await key('Escape');
+  await until(closed);
+  await check(`document.activeElement.id==='helpBtn'`, '취소하면 연 자리로 포커스가 돌아간다');
+  await evaluate(`document.querySelector('#railOpen').focus()`);
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+  await until(opened);
+  await check(`document.querySelector('#railOpen').getAttribute('aria-expanded')==='true'`, '키보드로 누른 레일 버튼이 펼친 상태를 알린다');
+  await key('Escape');
+  await until(closed);
+  await check(`document.activeElement.id==='railOpen' && document.querySelector('#railOpen').getAttribute('aria-expanded')==='false'`, '닫으면 레일 버튼으로 돌아가고 접힌 상태를 알린다');
+  await evaluate(`document.activeElement.blur()`);
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: false });
+  await key('/');
+  await until(`${opened} && document.querySelector('#qoIn [role=option]')`);
+  await check(`(()=>{const width=document.documentElement.clientWidth,box=document.querySelector('#qoSheet > div').getBoundingClientRect(),curtain=document.querySelector('#qoCurtain').getBoundingClientRect();
+    return Math.abs(box.left-16)<=1 && Math.abs(width-box.right-16)<=1 && box.top===96 && box.bottom<innerHeight && curtain.left===0 && curtain.right===width
+      && document.documentElement.scrollWidth<=width && !document.querySelector('#qoIn [role=option] > :last-child').checkVisibility()})()`, '좁은 폭에서는 양옆 16px 을 남기고 모듈 이름을 숨긴다');
+  await key('Escape');
+  await until(closed);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const CARDS = state.board.file;
   const cursor = `document.querySelector('#cards .card.cursor')?.dataset.i`;
   const search = async (query, row) => {
     await key('/');
     await until(`!document.querySelector('#qoSheet').hidden && document.activeElement.id==='q'`);
     await send('Input.insertText', { text: query });
-    await until(`document.querySelector('#qoIn .qo-row.sel')?.textContent.includes(${JSON.stringify(row)})`);
+    await until(`document.querySelector('#qoIn [aria-selected=true]')?.textContent.includes(${JSON.stringify(row)})`);
   };
   const watchClose = () => evaluate(`(()=>{const sheet=document.querySelector('#qoSheet');window.__closed=0;new MutationObserver((_,o)=>{if(sheet.hidden){__closed=performance.now();o.disconnect()}}).observe(sheet,{attributes:true,attributeFilter:['hidden']})})()`);
 
@@ -149,6 +226,7 @@ try {
   await key('Enter');
   await until(`__sent.length===1 && document.querySelector('#qoSheet').hidden && !document.querySelector('#boardView').hidden && ${cursor}==='0'`);
   await check(`__sent[0].url==='/viewer/exit' && __sent[0].open && __closed-__sent[0].at<1500`, '한 장에서 지금 탭을 고르면 나가기를 보내고, 보드가 오면 팔레트를 닫고 그 카드에 커서를 둔다');
+  await check(`__captured.length>0 && __captured.every(Boolean)`, '화면 전환이 새 화면을 찍을 때 팔레트와 막은 닫혀 있다');
 
   await search('BadgePreview', 'BadgePreview');
   await watchClose();
@@ -174,9 +252,9 @@ try {
   const empty = { ...state, version: state.version + 1, screen: 'empty', tabs: [], board: null, focus: null };
   for (const response of streams) response.write(`data: ${JSON.stringify({ type: 'state', state: empty })}\n\n`);
   await until(`document.querySelector('#galleryView').hidden===false && !!document.querySelector('#galleryView .gcard')`);
-  await check(`!document.querySelector('#galleryView .qo-col') && document.querySelector('#qoSheet').hidden`, '탭 0개의 시작 화면은 검색 상자가 아니라 갤러리(D-198)');
+  await check(`!document.querySelector('#galleryView input') && document.querySelector('#qoSheet').hidden`, '탭 0개의 시작 화면은 검색 상자가 아니라 갤러리(D-198)');
   await key('/');
-  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn .qo-row')`);
+  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn [role=option]')`);
   await check(`document.activeElement.id==='q' && document.querySelector('#galleryView').hidden===false`, '갤러리 위에서도 / 는 같은 팔레트');
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
