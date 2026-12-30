@@ -38,7 +38,7 @@ internal class HiddenCompositions(private val loader: ClassLoader?) {
 
         fun compositions(held: Any): List<Any> = iterable(composers.invoke(context.invoke(held))).map { composition.invoke(it) }
 
-        // 외부: Compose 1.12 부터 GapComposer 는 자식 컴포저를 Iterable 이 아닌 ScatterSet 에 담는다
+        // 외부: Compose 1.11 부터 GapComposer 는 자식 컴포저를 Iterable 이 아닌 ScatterSet 에 담는다
         private fun iterable(composers: Any): List<Any?> =
             (composers as? Iterable<*> ?: opened(composers.javaClass, "asSet").invoke(composers) as Iterable<*>).toList()
     }

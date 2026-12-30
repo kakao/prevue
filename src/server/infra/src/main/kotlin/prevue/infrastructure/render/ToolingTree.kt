@@ -59,7 +59,7 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
         val listed = record?.get(adapter)?.let { store?.invoke(it) } as? Set<*> ?: return emptySet<Any>()
         if (!windowed) return listed
         return runCatchingCancellable { hidden.getOrThrow().joinedTo(listed) }.getOrElse {
-            hiddenUnread(it)
+            hiddenUnread(it.cause ?: it)
             listed
         }
     }

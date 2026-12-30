@@ -28,7 +28,7 @@ jobs:
       TESTS: >-
         --tests prevue.server.RenderIntegrationTest.고정한*
         --tests prevue.server.RenderIntegrationTest.직접*
-        --tests prevue.server.CoveredTouchIntegrationTest.창*
+        --tests prevue.server.CoveredTouchIntegrationTest.창*안의*목록에서*
 
     steps:
       - name: Check out
@@ -91,7 +91,7 @@ jobs:
             "-PpearlComposeBom=${{ steps.bom.outputs.coordinate }}" \
             "-PpearlCompileSdkMinor=${{ steps.platform.outputs.minor }}"
 
-      - name: Check that exactly the two tests ran with the newest Compose
+      - name: Check that exactly the three tests ran with the newest Compose
         if: always()
         env:
           COORDINATE: ${{ steps.bom.outputs.coordinate }}
