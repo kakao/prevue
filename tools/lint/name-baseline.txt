@@ -34,7 +34,6 @@ src/server/app/src/test/kotlin/prevue/domain/policy/LazyListAimTest.kt  name/mea
 src/server/app/src/test/kotlin/prevue/application/service/DeviceInsetDeliveryTest.kt  name/meaningless  3
 src/server/app/src/test/kotlin/prevue/application/service/EngineAccessRuleTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/application/service/GalleryKeeperTest.kt  name/meaningless  1
-src/server/app/src/test/kotlin/prevue/application/service/LiveShotOrderTest.kt  name/meaningless  2
 src/server/app/src/test/kotlin/prevue/application/service/WorkspaceSnapshotTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/server/ServerArgsTest.kt  name/meaningless  3
 src/server/app/src/test/kotlin/prevue/server/PrevueServerTest.kt  name/meaningless  1

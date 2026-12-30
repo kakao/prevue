@@ -904,10 +904,10 @@ class RenderIntegrationTest {
             }
         }
         val (viewerPng, viewerTree) = tap(viewer = true)
-        val (cliPng, cliTree) = tap(viewer = false)
+        val (agentPng, agentTree) = tap(viewer = false)
         assertTrue(viewerTree.any { it.file == file.name && it.line == detail }, "눌렀는데 상세가 아니다")
-        assertEquals(viewerTree, cliTree, "정착 트리가 경로마다 다르다")
-        assertTrue(viewerPng.contentEquals(cliPng), "정착 그림이 경로마다 다르다")
+        assertEquals(viewerTree, agentTree, "정착 트리가 경로마다 다르다")
+        assertTrue(viewerPng.contentEquals(agentPng), "정착 그림이 경로마다 다르다")
         assertAlive()
     }
 

@@ -58,7 +58,7 @@ try {
   const last = tabs.at(-1);
   await last.send("Page.bringToFront");
   await untilOperable(last.until, `document.querySelector('#rlW')?.value==='673'`);
-  await check(last, `document.querySelector('#rlH').value==='841' && __errors.length===0`, "숨겨진 동안 CLI로 바꾼 크기를 복귀 즉시 반영");
+  await check(last, `document.querySelector('#rlH').value==='841' && __errors.length===0`, "숨겨진 동안 에이전트가 바꾼 크기를 복귀 즉시 반영");
   await first.until(`document.hidden && !document.querySelector('#shot').dataset.url?.startsWith('/stream')`);
   await last.evaluate(`window.__retained=42`);
   await first.send("Page.bringToFront"); await first.until(`document.querySelector('#rlW').value==='673'`);

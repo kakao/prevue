@@ -64,15 +64,15 @@ class LiveShotOrderTest {
         assertSame((first.lastShown as ShowResult).shot, focusShot(uc))
     }
 
-    @Test fun `render --fresh는 current가 포커스 카드일 때만 그 카드에 적는다`() {
+    @Test fun `render fresh는 current가 포커스 카드일 때만 그 카드에 적는다`() {
         val uc = opened()
         val before = uc.workspace.now.board!!.focusCard.result
         runBlocking { uc.tabs.showPreview("test") }
         assertSame(before, uc.workspace.now.board!!.focusCard.result)
 
         runBlocking { uc.boards.focus(0, by = "test") }
-        val r = runBlocking { uc.tabs.showPreview("test") }
-        assertSame(r.shot, focusShot(uc))
+        val shown = runBlocking { uc.tabs.showPreview("test") }
+        assertSame(shown.shot, focusShot(uc))
     }
 
     @Test fun `덮을 것이 없어 다시 그린 포커스 카드도 카드에 적고 스트림 주소는 그대로다`() {
@@ -84,8 +84,8 @@ class LiveShotOrderTest {
         fx.compiler.ok = true
         val attached = uc.workspace.now.focusAttachedAt
 
-        val r = runBlocking { uc.boards.focus(0, by = "test", size = size) }
-        assertSame(r.result.shot, focusShot(uc))
+        val focused = runBlocking { uc.boards.focus(0, by = "test", size = size) }
+        assertSame(focused.result.shot, focusShot(uc))
         assertEquals(attached, uc.workspace.now.focusAttachedAt)
     }
 }

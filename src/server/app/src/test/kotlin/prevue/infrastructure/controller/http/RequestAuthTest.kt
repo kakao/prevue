@@ -82,7 +82,7 @@ class RequestAuthTest {
         assertEquals(200, post(path, viewer, challenge(path, viewer), body))
     }
 
-    @Test fun viewerCannotInvokeCliOrReadArbitraryFiles() {
+    @Test fun viewerCannotInvokeAgentOrReadArbitraryFiles() {
         val path = "/viewer/request"
         for (target in listOf("/shutdown", "/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {
             val method = if (target == "/shutdown") "POST" else "GET"
