@@ -3,7 +3,7 @@ import { fetchGalleryCard, post } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { useHost } from '../host';
-import { AllIcon } from './FileIcon';
+import { AllIcon } from '../shared/ui/FileIcon';
 import { useMessages, type Messages } from '../messages';
 import type { PreviewFile } from '../match';
 import { activeKey, type ViewerState } from '../state';

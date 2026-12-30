@@ -76,5 +76,5 @@
 #preparation .failure-help > span { color: var(--on-surface-variant); font: var(--type-label-medium); }
 #preparation .failure-help p { font: var(--type-body-small); margin: var(--space-8) 0 0; word-break: keep-all; }
 #preparation[data-interactive="true"] { pointer-events: none; }
-body.preparing > #viewer > :is(header, .rail, main, .stalebar) { opacity: 0; }
+body.preparing > #viewer > :is(header, #rail, main, .stalebar) { opacity: 0; }
 html.preparation-cover { overflow: hidden; background: var(--surface); }

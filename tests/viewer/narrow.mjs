@@ -84,26 +84,24 @@ try {
   check(true, "덮개를 누르면 닫힌다");
   await click("#railToggle");
   await until(`${drawer} && ${railShown}`);
-  // 폭이 넓은 창과 같아 줄임 규칙(D-103)이 서랍에서도 이름을 채운다
-  check(await evaluate(`[...document.querySelectorAll('#railList .rt:not(.leaving) .rt-name')].every(n => n.textContent.length > 0 && n.scrollWidth <= n.clientWidth)`), "서랍의 줄 이름이 줄임 규칙대로 들어간다");
-  await click("#railList .rt.active");
+  check(await evaluate(`[...document.querySelectorAll('#railList [role=tab]:not([data-leaving]) [data-part=name]')].every(n => n.textContent.length > 0 && n.scrollWidth <= n.clientWidth)`), "서랍의 줄 이름이 줄임 규칙대로 들어간다");
+  await click("#railList [aria-selected=true]:not([data-leaving])");
   await until(`!${drawer}`);
   check(true, "파일 줄을 누르면 닫힌다");
-  // 단축키 · 빠른 열기로 파일을 바꿔도 닫힌다 — 지금 파일이 바뀌는 길은 하나로 모인다. 탭이 둘 이상일 때만 잰다.
-  if (await evaluate(`document.querySelectorAll('#railList .rt:not(.leaving)').length > 1`)) {
-    const before = await evaluate(`document.querySelector('#railList .rt.active').dataset.key`);
+  if (await evaluate(`document.querySelectorAll('#railList [role=tab]:not([data-leaving])').length > 1`)) {
+    const before = await evaluate(`document.querySelector('#railList [aria-selected=true]:not([data-leaving])').dataset.key`);
     const shiftArrow = async k => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, modifiers: 8, windowsVirtualKeyCode: k === "ArrowLeft" ? 37 : 39 }); };
     await click("#railToggle");
     await until(drawer);
-    const last = await evaluate(`[...document.querySelectorAll('#railList .rt:not(.leaving)')].at(-1).classList.contains('active')`);
+    const last = await evaluate(`[...document.querySelectorAll('#railList [role=tab]:not([data-leaving])')].at(-1).ariaSelected === 'true'`);
     const [away, back] = last ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
     await shiftArrow(away);
-    await until(`document.querySelector('#railList .rt.active')?.dataset.key !== ${JSON.stringify(before)}`);
+    await until(`document.querySelector('#railList [aria-selected=true]:not([data-leaving])')?.dataset.key !== ${JSON.stringify(before)}`);
     await until(`!${drawer}`);
     check(true, "단축키로 탭을 옮기면 닫힌다");
     await shiftArrow(back);
-    await until(`document.querySelector('#railList .rt.active')?.dataset.key === ${JSON.stringify(before)}`);
-    await pause(800);   // 탭 전환의 view transition 동안은 클릭이 페이지에 닿지 않는다
+    await until(`document.querySelector('#railList [aria-selected=true]:not([data-leaving])')?.dataset.key === ${JSON.stringify(before)}`);
+    await pause(800);
   }
   await click("#railToggle");
   await until(drawer);
@@ -119,7 +117,6 @@ try {
     url.searchParams.set('lang', lang);
     await move(1, 1);
     await send("Page.navigate", { url: viewerFile(url.href) });
-    // await until(`location.href === ${JSON.stringify(url.href)}`);
     await until(`document.documentElement.lang === '${lang}'
       && document.querySelector(${JSON.stringify(drinkCards)})?.style.width`, 30_000);
     await evaluate('document.fonts.ready.then(() => true)');
