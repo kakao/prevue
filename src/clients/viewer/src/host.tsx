@@ -2,15 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
-  railAll: HTMLElement;
   chooser: HTMLElement;
 };
 
 export function findHosts(viewer: HTMLElement): Hosts {
-  const $ = (id: string) => viewer.querySelector<HTMLElement>('#' + id)!;
   const panel = (id: string) => viewer.parentElement!.querySelector<HTMLElement>(':scope > #' + id)!;
   return {
-    railAll: $('railAll'),
     chooser: panel('chooser'),
   };
 }

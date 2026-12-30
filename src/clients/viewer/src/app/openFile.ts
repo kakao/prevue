@@ -1,5 +1,5 @@
 import { createQuickOpen, recentFiles } from '../features/quick-open';
-import { closeGallery } from '../gallery/layer';
+import { closeGallery } from './gallery';
 import { fetchPreviewFiles } from '../runtime/api';
 import { store } from '../runtime/store';
 import { openPreview, type OpenRequest, type OpenSteps } from '../workspace/open';

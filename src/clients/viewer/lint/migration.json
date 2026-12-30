@@ -1,21 +1,5 @@
 {
   "src/ViewerRoot.tsx": [],
-  "src/components/Gallery.tsx": [
-    "architecture/ui-network fetchGalleryCard queue 791eaf8b2c70",
-    "architecture/no-effect useEffect LiveCard 0009cdc654c9",
-    "architecture/ui-network post r ce6d847abfdc",
-    "architecture/no-effect useLayoutEffect Gallery e69109196574",
-    "architecture/no-effect useLayoutEffect Gallery 69839c9a030a",
-    "architecture/no-effect useLayoutEffect Gallery d128fcc2a422",
-    "architecture/no-effect useEffect Gallery 197c25a5f533",
-    "architecture/no-effect useEffect SheetHost a865923ce57d",
-    "architecture/no-effect useLayoutEffect GalleryEntry 9910ec3d9af0",
-    "architecture/no-effect useLayoutEffect GalleryEntry 8a7fb80ff4dd"
-  ],
-  "src/components/GalleryParts.tsx": [
-    "architecture/no-effect useLayoutEffect GalleryImage 3f988569acd1",
-    "architecture/no-effect useLayoutEffect useRemeasure e9653bf8bb38"
-  ],
   "src/components/GallerySheet.tsx": [
     "architecture/no-effect useLayoutEffect GallerySheet c4ab6cf56730",
     "architecture/no-effect useLayoutEffect GallerySheet 9527b4cfe321",
@@ -32,18 +16,12 @@
     "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
   ],
   "src/components/Primitives.tsx": [],
-  "src/components/Veil.tsx": [],
   "src/components/primitives.css": [],
-  "src/gallery/cards.test.ts": [],
-  "src/gallery/cards.ts": [],
   "src/gallery/layer.ts": [],
   "src/gallery/morph.test.ts": [],
   "src/gallery/morph.ts": [],
-  "src/gallery/queue.test.ts": [],
-  "src/gallery/queue.ts": [],
   "src/host.tsx": [],
   "src/main.tsx": [],
-  "src/match.ts": [],
   "src/messages.ts": [],
   "src/module-name.ts": [],
   "src/preparation/PreparationProgress.tsx": [],

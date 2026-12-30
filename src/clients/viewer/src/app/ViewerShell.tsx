@@ -4,12 +4,13 @@ import { useMessages } from '../messages';
 import { BoardFrame } from '../widgets/preview-board';
 import { Glyph } from '../preparation/PreparationScene';
 import { FileRail, RailToggle, type RailView } from '../widgets/file-rail';
+import { GalleryEntry } from '../widgets/gallery';
 import { WorkspaceBack, WorkspacePanel, WorkspaceStage, WorkspaceTitle, ZoomControls, type SceneDock, type ZoomActions } from '../widgets/workspace';
 import type { WorkspaceView } from './workspace-view';
 
 export type WorkspaceActions = ZoomActions & { exit(): void; pickSystemUi(choice: string): void };
 
-export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule, workspace = null, dock, actions }: {
+export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule, workspace = null, dock, actions }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
   busy?: boolean;
@@ -17,6 +18,7 @@ export function ViewerShell({ attach, commit, busy, stale, version, rail = null,
   version?: string;
   rail?: RailView | null;
   project?: ReactNode;
+  galleryEntry?: ReactNode;
   openFile?: ReactNode;
   controls?: ReactNode;
   banner?: ReactNode;
@@ -44,7 +46,7 @@ export function ViewerShell({ attach, commit, busy, stale, version, rail = null,
     </header>
     <FileRail view={rail} phrase={phrase} footer={<span className="brand" id="brand" data-tip={version ? `Prevue ${version}` : 'Prevue'}><Glyph /><span className="brand-name">Prevue</span></span>}>
       {project}
-      <button className="rail-all" id="railAll" type="button" />
+      {galleryEntry}
       {openFile}
     </FileRail>
     {banner}

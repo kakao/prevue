@@ -547,8 +547,8 @@ const SCENES = {
     const repo = opt["pearl-a"];
     const url = await viewer(repo, [PEARL.showcase]);
     const w = +(opt.gw || 1280), h = +(opt.gh || 820);
-    const hit = f => `.gcard-slot[data-path$="/${f}"] .gcard-hit`;
-    const drawn = `(() => { const cs = [...document.querySelectorAll("#galleryView .gcard")].filter(e => e.getBoundingClientRect().top < innerHeight);
+    const hit = f => `[data-gallery=slot][data-path$="/${f}"] [data-gallery=open]`;
+    const drawn = `(() => { const cs = [...document.querySelectorAll("#galleryView [data-gallery=card]")].filter(e => e.getBoundingClientRect().top < innerHeight);
       return cs.length > 0 && cs.every(e => e.dataset.state !== "loading") && [...document.querySelectorAll("#galleryView img")].every(i => i.complete && i.naturalWidth > 0); })()`;
     const sheet = `[...document.querySelectorAll(".gsheet img")].length >= 3 && [...document.querySelectorAll(".gsheet img")].every(i => i.complete && i.naturalWidth > 0)`;
     await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
