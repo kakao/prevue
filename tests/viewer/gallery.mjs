@@ -389,6 +389,22 @@ try {
   await until(`document.querySelector('#qoSheet').hidden`);
   await check(`document.querySelector('#galleryView').hidden===false`, '갤러리 위의 팔레트를 닫아도 갤러리');
 
+  for (const width of [480, 360]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false });
+    await until(`innerWidth===${width} && getComputedStyle(document.querySelector('#galleryView .gallery-grid')).gridTemplateColumns.split(' ').length===2`);
+    await evaluate(`scrollTo(0, 0)`);
+    await pause(300);
+    const narrow = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),g=document.querySelector('#galleryView .gallery-grid'),s=getComputedStyle(g),covers=[...g.querySelectorAll('.gcard-cover')].slice(0,4).map(R),main=R(document.querySelector('main'));
+      return {gap:[s.columnGap,s.rowGap],tops:covers.map(r=>Math.round(r.top)),lefts:covers.map(r=>Math.round(r.left)),ratio:covers.map(r=>r.width/r.height),widths:covers.map(r=>r.width),grid:[R(g).left-main.left,main.right-R(g).right],inside:covers.every(r=>r.left>=0&&r.right<=document.documentElement.clientWidth),overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,clipped:[...g.querySelectorAll('.gcard-file')].slice(0,4).every(e=>R(e).right<=R(e.closest('.gcard')).right+1)}})()`);
+    ok(narrow.gap.join() === '12px,12px' && narrow.tops[0] === narrow.tops[1] && narrow.tops[2] === narrow.tops[3] && narrow.tops[2] > narrow.tops[0]
+      && narrow.lefts[0] === narrow.lefts[2] && narrow.lefts[1] === narrow.lefts[3] && Math.abs(narrow.widths[0] - narrow.widths[1]) < 1
+      && narrow.ratio.every(r => Math.abs(r - 4 / 3) < .02) && Math.abs(narrow.grid[0] - narrow.grid[1]) < 2 && narrow.inside && !narrow.overflow && narrow.clipped,
+    `${width}px 폭은 같은 크기 카드 두 열, 사이 12 ${JSON.stringify(narrow)}`);
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until(`innerWidth===1440`);
+  await pause(300);
+
   push(boardOf(files[5].path));
   await until(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false`);
   ok(true, '다른 탭이 열리면(에이전트) 갤러리 층이 닫히고 보드');
