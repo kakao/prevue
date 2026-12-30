@@ -121,6 +121,7 @@ style:
     includes: ['**/prevue/domain/**']
     forbiddenImports:
       - { value: 'prevue.*', reason: '도메인은 모델과 정책, 공통 보조만 쓴다' }
+      - { value: 'kotlinx.coroutines.*', reason: '도메인은 코루틴을 모른다 — 실행과 대기는 서비스가 맡는다' }
     allowedImports: ['prevue.domain.model.*', 'prevue.domain.policy.*', 'prevue.common.*']
   ForbiddenImport/model:
     active: true
