@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useMessages } from '../../../shared/i18n/messages';
+import { useMessages } from '../../../shared/i18n/context';
 import { moduleOf } from '../../../shared/lib/module-name';
 import type { SearchFile } from '../model/match';
 import type { Choice } from '../model/quick-open';

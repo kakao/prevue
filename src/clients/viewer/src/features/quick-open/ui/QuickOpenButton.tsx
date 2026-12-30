@@ -1,5 +1,5 @@
 import { memo, useSyncExternalStore } from 'react';
-import { useMessages } from '../../../shared/i18n/messages';
+import { useMessages } from '../../../shared/i18n/context';
 import type { Opener, QuickOpenModel } from '../model/quick-open';
 
 export const QuickOpenButton = memo(function QuickOpenButton({ open = false, onToggle }: { open?: boolean; onToggle?(opener: Opener | null): void }) {

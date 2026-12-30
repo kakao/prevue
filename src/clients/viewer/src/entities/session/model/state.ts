@@ -1,5 +1,5 @@
 import type { ContractState } from '../../../shared/api/contract-state';
-import type { Message } from '../../../shared/i18n/message';
+import type { Message } from '../../../shared/i18n/messages';
 
 export type { Message };
 
