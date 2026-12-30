@@ -40,7 +40,6 @@ export const firstSelection = (query: string) => query.trim() ? 0 : -1;
 export const selectedAt = (chosen: number, count: number) => Math.min(chosen, count - 1);
 
 export function stepSelection(at: number, direction: 1 | -1, count: number) {
-  if (!count) return -1;
   if (at < 0) return direction > 0 ? 0 : count - 1;
   return (at + direction + count) % count;
 }

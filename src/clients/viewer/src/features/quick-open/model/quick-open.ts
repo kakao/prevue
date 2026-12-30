@@ -71,7 +71,7 @@ export function createQuickOpen({ loadFiles, openPreview, recent }: {
           closeTimer = setTimeout(close, REOPEN_WAIT_MS);
         },
         failed() {
-          if (mine !== attempt || !waiting) return;
+          if (mine !== attempt) return;
           waiting = false;
           disarm();
         },
@@ -88,7 +88,6 @@ export function createQuickOpen({ loadFiles, openPreview, recent }: {
     reset() {
       close();
       loads++;
-      attempt++;
       activeFile = null;
       store.setState(store.getInitialState(), true);
     },
