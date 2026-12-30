@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
+import { railView } from './app/rail';
 import { ViewerShell } from './app/ViewerShell';
 import { findHosts } from './host';
 import { BuildNotice } from './components/BuildNotice';
-import { FileRail } from './components/FileRail';
 import { Gallery, GalleryEntry } from './components/Gallery';
 import { useGalleryShown, useLayer } from './gallery/layer';
 import { ProjectHeader, type AppInfo } from './components/ProjectHeader';
@@ -38,7 +38,8 @@ type ViewerProps = {
 };
 
 export function ViewerRoot(props: ViewerProps) {
-  const { state, quickOpen, statusState = state, connection, draw = 0, onDraw, onReady } = props;
+  const { state, quickOpen, statusState = state, connection = null, draw = 0, onDraw, onReady } = props;
+  const gallery = useGalleryShown(state, connection);
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
@@ -51,23 +52,21 @@ export function ViewerRoot(props: ViewerProps) {
     lastDraw.current = draw;
     onDraw(state);
   }, [hosts, state, draw, onDraw]);
-  return <ViewerShell attach={attach} commit={commit} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
+  return <ViewerShell attach={attach} commit={commit} rail={state && railView(state, gallery)} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
     capsule={hosts && <NotificationCapsule />}>
-    {hosts && <Screens {...props} hosts={hosts} />}
+    {hosts && <Screens {...props} hosts={hosts} gallery={gallery} />}
   </ViewerShell>;
 }
 
-function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, board, workspace, dock, point }:
-  ViewerProps & { hosts: ReturnType<typeof findHosts> }) {
-  const gallery = useGalleryShown(state, connection);
+function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, gallery, board, workspace, dock, point }:
+  ViewerProps & { hosts: ReturnType<typeof findHosts>; gallery: boolean }) {
   const { files, ready } = useLayer();
   const screen = gallery ? 'gallery' : state?.screen ?? null;
   return <>
     <ProjectHeader header={state?.header ?? null} tabs={state?.tabs ?? []} app={app} iconUrl={app?.iconUrl} host={hosts.app} brand={hosts.brand} />
-    <FileRail tabs={state?.tabs ?? null} screen={state?.screen ?? null} gallery={gallery} hosts={hosts.rail} />
-    <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.rail.all} />
+    <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.railAll} />
     <StaleBanner rows={state?.stale ?? null} host={hosts.stale} />
     <Gallery shown={gallery} state={state} draw={draw} />
     <PreviewBoard board={state?.board ?? null} screen={screen} hosts={hosts.board} actions={board} />
