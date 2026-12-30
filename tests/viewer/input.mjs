@@ -141,7 +141,7 @@ try {
   await evaluate("document.querySelector('#railOpen').click()");
   await until("!document.querySelector('#qoSheet').hidden && document.activeElement.id === 'q'");
   await evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))");
-  assert.ok(await evaluate("document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden"), '해제와 함께 빠른 열기와 가림막 닫기');
+  assert.ok(await evaluate("!document.querySelector('#qoSheet, #qoCurtain, #q')"), '해제와 함께 빠른 열기와 가림막 제거');
   await evaluate("import('/js/viewer.js?again').then(() => true)");
   await ready();
   assert.ok(await evaluate(`['helpBtn', 'railOpen'].every(id => document.getElementById(id).getAttribute('aria-expanded') === 'false')`), '다시 연결한 두 버튼의 닫힘 상태');

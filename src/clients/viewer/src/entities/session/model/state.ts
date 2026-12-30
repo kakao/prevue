@@ -1,6 +1,7 @@
 import type { ContractState } from '../../../shared/api/contract-state';
+import type { Message } from '../../../shared/i18n/message';
 
-export type Message = string | { t: string; a?: { [key: string]: Message | number | boolean | null } };
+export type { Message };
 
 type DpSize = { widthDp: number; heightDp: number };
 type InsetEdges = { left: number; top: number; right: number; bottom: number };

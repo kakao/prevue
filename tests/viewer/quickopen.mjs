@@ -32,7 +32,7 @@ const server = createServer(async (request, response) => {
     streams.add(response); request.on('close', () => streams.delete(response));
   } else if (path === '/viewer/open') {
     response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify(answerOpen()));
+    response.end(JSON.stringify(await answerOpen()));
   } else if (path === '/viewer/exit') {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ ok: true }));
@@ -70,7 +70,7 @@ try {
   };
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem(${JSON.stringify('prevue.fold:'+state.board.file)},${JSON.stringify(JSON.stringify(state.board.groups.map(g=>g.name)))});window.__clicks=[];document.addEventListener('click',e=>__clicks.push({id:e.target.closest('[id]')?.id,trusted:e.isTrusted}),true);window.__sent=[];const send=window.fetch;window.fetch=(url,options)=>{if(/^\\/viewer\\/(open|exit)$/.test(url))__sent.push({url,body:JSON.parse(options.body),open:!document.querySelector('#qoSheet').hidden,at:performance.now()});return send(url,options)};window.__captured=[];const start=document.startViewTransition;document.startViewTransition=function(update){const watch=call=>async()=>{await call();__captured.push(['qoSheet','qoCurtain'].every(id=>document.getElementById(id).hidden))};return start.call(this,typeof update==='function'?watch(update):{...update,update:watch(update.update)})};window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem(${JSON.stringify('prevue.fold:'+state.board.file)},${JSON.stringify(JSON.stringify(state.board.groups.map(g=>g.name)))});window.__clicks=[];document.addEventListener('click',e=>__clicks.push({id:e.target.closest('[id]')?.id,trusted:e.isTrusted}),true);window.__sent=[];const send=window.fetch;window.fetch=(url,options)=>{if(/^\\/viewer\\/(open|exit)$/.test(url))__sent.push({url,body:JSON.parse(options.body),open:!document.querySelector('#qoSheet').hidden,at:performance.now()});const sent=__sent.at(-1),reply=send(url,options);if(sent?.url===url)reply.then(r=>r.clone().text()).then(()=>setTimeout(()=>{sent.answered=true}));return reply};window.__captured=[];const start=document.startViewTransition;document.startViewTransition=function(update){const watch=call=>async()=>{await call();__captured.push(['qoSheet','qoCurtain'].every(id=>document.getElementById(id).hidden))};return start.call(this,typeof update==='function'?watch(update):{...update,update:watch(update.update)})};window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
   await until(`document.querySelector('#rail')?.hidden===false && document.querySelector('#railList .rt')`);
   await evaluate(`document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))`);
@@ -124,7 +124,7 @@ try {
   await until(`document.querySelector('#qoSheet').hidden`);
 
   const opened = `!document.querySelector('#qoSheet').hidden && document.activeElement.id==='q'`;
-  const closed = `document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden`;
+  const closed = `document.querySelector('#qoSheet').hidden && document.querySelector('#qoCurtain').hidden && !document.querySelector('#q, #qoIn')`;
   const names = `[...document.querySelectorAll('#qoIn [role=option] > :nth-child(2)')].map(el=>el.textContent).join()`;
   const selected = `[...document.querySelectorAll('#qoIn [role=option]')].findIndex(el=>el.getAttribute('aria-selected')==='true')`;
   const query = `document.querySelector('#q').value`;
@@ -155,6 +155,7 @@ try {
   previewFiles = { ...previewFiles, files: allFiles };
   notifyFiles();
   await until(`${names}===${JSON.stringify(every.join())}`);
+  await check(`${selected}===${every.length - 1}`, '결과가 돌아오면 고른 줄도 원래 자리로 돌아온다');
   await send('Input.insertText', { text: 'zzzz' });
   await until(`!document.querySelector('#qoIn [role=option]')`);
   await key('Enter');
@@ -255,11 +256,24 @@ try {
   await check(`__sent[1].url==='/viewer/open' && __sent[1].open && __closed-__sent[1].at<1500`, '다른 파일을 고르면 파일만 보내고, 보드가 오면 팔레트를 닫고 고른 함수의 카드에 커서를 둔다');
 
   answerOpen = () => ({ ok: false, kind: 'none', message: { t: 'open.noPreview', a: { file: 'Cards.kt' } } });
+  await until(`!['vt-tab','vt-workspace'].some(name=>document.documentElement.classList.contains(name))`);
+  for (let i = 0; i < 5; i++) { await key('/'); await until(opened); await key('Escape'); await until(closed); }
   await search('Card0', 'Card0');
-  await key('Enter');
+  const holdOpen = Promise.withResolvers();
+  const refuse = answerOpen;
+  answerOpen = async () => { await holdOpen.promise; return refuse(); };
+  await key('Enter'); await key('Enter');
+  await click('#qoIn [role=option]');
+  await pause(200);
+  await check(`__sent.length===3 && ${opened}`, '답을 기다리는 동안 Enter 와 누름을 되풀이해도 한 번만 연다');
+  holdOpen.resolve();
+  answerOpen = refuse;
   await until(`__sent.length===3 && document.querySelector('#strip').textContent.includes('Cards.kt')`);
   await pause(1700);
   await check(`!document.querySelector('#qoSheet').hidden && document.querySelector('#q').value==='Card0'`, '열지 못하면 까닭을 알리고 팔레트는 열린 채 남는다');
+  await key('Enter');
+  await until(`__sent[3]?.answered`);
+  ok('열지 못한 뒤에는 다시 고를 수 있다');
   await key('Escape'); await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
   push({ board: boardOf(CARDS, ['Card0', 'Card1']), tabs: [tabOf(CARDS)] });
