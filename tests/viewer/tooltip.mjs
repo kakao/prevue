@@ -20,12 +20,12 @@ try {
   const press = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
   const key = async (k, code, vk) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk }); };
   const at = sel => evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getBoundingClientRect().height>0);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
-  const bubble = () => evaluate(`(()=>{const t=document.querySelector('.tip');const r=t.getBoundingClientRect();return {open:t.hasAttribute('data-open'),instant:t.classList.contains('instant'),text:t.textContent,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
+  const bubble = () => evaluate(`(()=>{const t=document.querySelector('[data-tip-bubble]');const r=t.getBoundingClientRect();return {open:t.hasAttribute('data-open'),instant:t.hasAttribute('data-instant'),text:t.textContent,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
   const rest = async () => { await move(640, 420); await pause(ms.warm + 200); };
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: viewerFile(viewer) });
-  await until(`!!document.querySelector('.tip') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('.card .go')`);
+  await until(`!!document.querySelector('[data-tip-bubble]') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('.card .go')`);
   const ms = await evaluate(`(()=>{const s=getComputedStyle(document.documentElement);const v=n=>parseFloat(s.getPropertyValue(n));return {delay:v('--tooltip-delay'),warm:v('--duration-medium2'),grace:v('--duration-short3')}})()`);
   check(ms.delay > 0 && ms.warm > 0 && ms.grace > 0, "지연 · 즉시 창 · 카드 유예가 시간 토큰에서 온다", ms);
 
@@ -63,7 +63,7 @@ try {
   await move(status.x, status.y);
   await pause(30);
   check(await evaluate(`document.querySelector('#status').hasAttribute('data-tip-open')`), "상태 카드는 지연 없이 열린다");
-  const pop = await at("#status .pop");
+  const pop = await at("#status [role=tooltip]");
   await move(pop.x, status.bottom + 3);
   await pause(ms.grace / 2);
   await move(pop.x, pop.top + 10);

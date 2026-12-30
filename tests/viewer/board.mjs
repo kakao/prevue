@@ -94,7 +94,7 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
     window.__watching=new Set();const Observer=window.ResizeObserver;
-    window.ResizeObserver=class extends Observer{observe(node,...rest){if(node.id==='cards')__watching.add(this);super.observe(node,...rest)}disconnect(){__watching.delete(this);super.disconnect()}};` });
+    window.ResizeObserver=class extends Observer{observe(node,...rest){if(node.closest('#boardView'))__watching.add(this);super.observe(node,...rest)}disconnect(){__watching.delete(this);super.disconnect()}};` });
   await send('Page.navigate', { url: server.url });
   await until(`${boardShown} && ${visible(DRAWN)} && ${visible(LAST)}`);
 

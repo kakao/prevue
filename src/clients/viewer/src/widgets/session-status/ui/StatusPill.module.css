@@ -1,0 +1,30 @@
+.status { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); height: var(--space-20); padding: 0 var(--space-8); border-radius: var(--corner-full);
+          background: var(--surface-container-high); color: var(--on-surface); font: var(--type-label-small); font-variant-numeric: tabular-nums; cursor: default; max-width: 340px; }
+.status[data-state="none"] { display: none; }
+.dot { flex: 0 0 auto; width: var(--space-8); height: var(--space-8); border-radius: var(--corner-full); background: var(--on-surface-variant); }
+.status[data-state="idle"] .dot { background: var(--success); }
+.status[data-state="over"] .dot { background: var(--warning); }
+.status[data-state="busy"] .dot { animation: pulse var(--duration-extra-long3) var(--easing-loop) infinite; }
+.status[data-state="error"] .dot { background: var(--error); }
+.text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes pulse { 50% { opacity: .5; } }
+.status[data-tip-open] .card { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
+.note { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.who { color: var(--on-surface-variant); margin-top: var(--space-2); }
+.settle { color: var(--on-surface-variant); margin-top: var(--space-2); font-variant-numeric: tabular-nums; }
+.settle:empty { display: none; }
+.timing { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-16); margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--outline-variant); }
+.timing:empty { display: none; }
+.timing span { color: var(--on-surface-variant); white-space: nowrap; }
+.timing b { font-weight: var(--weight-medium); text-align: right; }
+.timing .over { color: var(--warning); }
+.where { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--outline-variant); color: var(--on-surface-variant); font: var(--type-body-small); overflow-wrap: anywhere; }
+:global(.bar-r) .status { background: transparent; }
+@media (max-width: 640px) {
+  .status { padding: 0 var(--space-6); }
+  .text { display: none; }
+  .card { right: -40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status[data-state="busy"] .dot { animation: none; }
+}

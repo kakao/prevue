@@ -126,7 +126,7 @@ try {
     const { session } = await import('/js/store.js');
     const first = __store.st;
     dispatchEvent(new PageTransitionEvent('pagehide'));
-    if (document.querySelector('#help[open], #help.on')) throw Error('해제한 뷰어의 도움말이 남음');
+    if (document.querySelector('#help[open], #help[data-open]')) throw Error('해제한 뷰어의 도움말이 남음');
     if (initialShot.isConnected || __store.st) throw Error('이전 화면이 남음');
     window.oldWrites = [];
     new MutationObserver(records => oldWrites.push(...records)).observe(initialShot, { attributes: true });
@@ -138,7 +138,7 @@ try {
   })()`);
   await ready();
   assert.deepEqual(await evaluate(groupLabels), initialLabels, '재마운트 뒤에도 기기 조작부의 접근성 이름 유지');
-  assert.ok(await evaluate(`['#viewer', '#viewer > main', '#shot', '#rail', '#help .sheet'].every(s => document.querySelectorAll(s).length === 1)
+  assert.ok(await evaluate(`['#viewer', '#viewer > main', '#shot', '#rail', '#help'].every(s => document.querySelectorAll(s).length === 1)
     && !document.querySelector('#panel').hidden && document.querySelector('#boardView').hidden`), '노드 연결 전 도착한 두 회차 중 최신 집중 화면 하나만 표시');
   await evaluate("document.querySelector('#railOpen').click()");
   await until("!document.querySelector('#qoSheet').hidden && document.activeElement.id === 'q'");
@@ -416,6 +416,11 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await ready();
 
+  const zoomBottom = "document.querySelector('#zoomCtl').getBoundingClientRect().bottom";
+  await evaluate("import('/js/capsule.js').then(({ flash }) => flash('알림'))");
+  await until("document.querySelector('#strip')?.checkVisibility({ visibilityProperty: true }) && document.querySelector('#strip').getBoundingClientRect().height > 0");
+  await until(`${zoomBottom} <= document.querySelector('#strip').getBoundingClientRect().top + 1`);
+
   const disconnected = touches.length;
   online = false;
   for (const stream of streams) stream.end();
@@ -424,7 +429,7 @@ try {
   assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
   assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
   assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
-  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 확대한 좌표 · 다시 들어온 입력 · 메뉴 닫기 · 제목 자리 · 서버 연결 종료');
+  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 확대한 좌표 · 다시 들어온 입력 · 메뉴 닫기 · 제목 자리 · 알림을 비키는 배율 · 서버 연결 종료');
 } finally {
   try { await browser?.close(); }
   finally { await server.close(); }

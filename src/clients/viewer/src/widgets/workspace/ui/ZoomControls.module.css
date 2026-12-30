@@ -1,7 +1,7 @@
 .zoom { position: fixed; right: var(--space-12); bottom: var(--space-12); z-index: var(--layer-dock); display: flex; align-items: center; padding: var(--space-4);
         border: 1px solid var(--material-edge); border-radius: var(--corner-medium); background: var(--material-panel); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); box-shadow: var(--elevation-2);
         transition: bottom var(--duration-medium1) var(--easing-standard), opacity var(--deco-dur, var(--duration-short4)) var(--easing-standard); }
-:global(body:has(#strip.on)) .zoom { bottom: calc(var(--cap-room) + var(--space-4)); }
+:global(body:has(#strip[data-open])) .zoom { bottom: calc(var(--cap-room) + var(--space-4)); }
 .zoom:global(.deco-off) { opacity: 0; pointer-events: none; }
 .zoom button:disabled { opacity: .5; cursor: default; pointer-events: none; }
 .zoom > button { display: inline-grid; place-items: center; height: var(--control-medium); min-width: var(--control-medium); padding: 0 var(--space-12); border: 0; border-radius: 0;

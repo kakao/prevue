@@ -1,8 +1,5 @@
 {
   "src/ViewerRoot.tsx": [],
-  "src/components/BuildNotice.tsx": [
-    "architecture/no-effect useLayoutEffect BuildNotice e9137c15ab69"
-  ],
   "src/components/Gallery.tsx": [
     "architecture/ui-network fetchGalleryCard queue 791eaf8b2c70",
     "architecture/no-effect useEffect LiveCard 0009cdc654c9",
@@ -26,9 +23,6 @@
     "architecture/no-effect useLayoutEffect GallerySheet f6f84123e3e4",
     "architecture/no-effect useLayoutEffect GallerySheet 5dcb1e3ad5e5"
   ],
-  "src/components/NotificationCapsule.tsx": [
-    "architecture/no-effect useLayoutEffect NotificationCapsule 53d3728ff6e8"
-  ],
   "src/components/PointOverlay.tsx": [
     "architecture/no-effect useLayoutEffect Tree 33187b6a8924",
     "architecture/no-effect useLayoutEffect PointCard ca2b68bac249",
@@ -38,28 +32,6 @@
     "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
   ],
   "src/components/Primitives.tsx": [],
-  "src/components/ProjectHeader.tsx": [
-    "architecture/no-effect useLayoutEffect ProjectHeader ac2aafd8c341",
-    "architecture/no-effect useLayoutEffect ProjectHeader f11e6d72fb94",
-    "architecture/no-effect useLayoutEffect ProjectHeader 23683d3e8aee",
-    "architecture/no-effect useEffect ProjectHeader 9866cdd44d48",
-    "architecture/no-effect useEffect ProjectHeader a3b5eecab736",
-    "architecture/ui-network post popover 2b34a65a5a6a"
-  ],
-  "src/components/ShortcutHelp.tsx": [],
-  "src/components/StaleBanner.tsx": [
-    "architecture/no-effect useLayoutEffect StaleBanner 03030725e0be"
-  ],
-  "src/components/StatusPill.tsx": [
-    "architecture/no-effect useLayoutEffect StatusPill cff2c84eb70c",
-    "architecture/no-effect useLayoutEffect StatusPill 2b5d8578233f"
-  ],
-  "src/components/Tooltip.tsx": [
-    "architecture/no-effect useEffect TooltipLayer 76bc6e4e0d87"
-  ],
-  "src/components/VacantTab.tsx": [
-    "architecture/no-effect useLayoutEffect VacantTab fb6947ba8c80"
-  ],
   "src/components/Veil.tsx": [],
   "src/components/primitives.css": [],
   "src/gallery/cards.test.ts": [],
@@ -111,10 +83,6 @@
   "src/session.ts": [],
   "src/shortcuts.ts": [],
   "src/state.ts": [],
-  "src/tooltip-place.test.ts": [],
-  "src/tooltip-place.ts": [],
-  "src/tooltip-timing.test.ts": [],
-  "src/tooltip-timing.ts": [],
   "src/workspace/card-place.test.ts": [],
   "src/workspace/card-place.ts": [],
   "src/workspace/card.test.ts": [],

@@ -2,20 +2,16 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
-  bar: HTMLElement; brand: HTMLElement; app: HTMLElement;
-  railAll: HTMLElement; stale: HTMLElement; help: HTMLElement;
-  vacant: HTMLElement; chooser: HTMLElement;
+  railAll: HTMLElement;
+  chooser: HTMLElement;
 };
 
 export function findHosts(viewer: HTMLElement): Hosts {
   const $ = (id: string) => viewer.querySelector<HTMLElement>('#' + id)!;
   const panel = (id: string) => viewer.parentElement!.querySelector<HTMLElement>(':scope > #' + id)!;
   return {
-    bar: $('bar'), brand: $('brand'), app: $('app'),
     railAll: $('railAll'),
-    stale: $('staleBar'),
-    help: panel('help'),
-    vacant: $('vacantView'), chooser: panel('chooser'),
+    chooser: panel('chooser'),
   };
 }
 

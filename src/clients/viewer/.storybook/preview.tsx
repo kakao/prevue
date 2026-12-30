@@ -5,7 +5,7 @@ import '../stories/stories.css';
 import en from '../assets/strings/en.json';
 import ko from '../assets/strings/ko.json';
 import { createMessages, MessagesContext } from '../src/messages';
-import { TooltipLayer } from '../src/components/Tooltip';
+import { TooltipLayer } from '../src/shared/ui/Tooltip';
 
 const messages = { en: createMessages(en), ko: createMessages(ko) };
 

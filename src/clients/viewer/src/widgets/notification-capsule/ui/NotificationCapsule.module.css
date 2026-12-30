@@ -1,0 +1,23 @@
+.capsule { position: fixed; left: calc(50% + var(--rail-w) / 2); bottom: var(--space-20); z-index: var(--layer-capsule);
+           width: min(var(--toast-w), calc(100vw - var(--rail-w) - var(--space-32)));
+           display: flex; flex-direction: column; gap: var(--space-8);
+           transform: translateX(-50%); pointer-events: none; }
+.toast { padding: var(--space-16); border-radius: var(--corner-large); background: var(--primary); color: var(--on-primary);
+         box-shadow: var(--elevation-3); font: var(--type-body-medium); touch-action: pan-y; pointer-events: none;
+         transition: opacity var(--duration-medium2) var(--easing-standard), transform var(--duration-medium2) var(--easing-standard); }
+.capsule[data-open] .toast { pointer-events: auto; }
+.toast.swiping { transition: none; user-select: none; }
+.toast.failed { background: var(--error-solid); color: var(--on-error-solid); }
+.log { color: var(--on-primary-variant); white-space: pre-wrap; }
+.toast.failed .log { color: inherit; }
+.once { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-12); }
+.once b { font-weight: var(--weight-semibold); }
+.close { flex: 0 0 auto; width: var(--control-medium); height: var(--control-medium); margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) calc(var(--space-4) * -1) 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--corner-medium);
+         background: none; color: inherit; cursor: pointer; transition: background-color var(--duration-short4) var(--easing-standard), scale var(--duration-short2) var(--easing-decelerate); }
+.close svg { width: var(--icon-medium); height: var(--icon-medium); }
+.close:hover { background: var(--state-hover-on-primary); }
+.close:active { background: var(--state-pressed-on-primary); scale: var(--motion-press-scale); }
+.error { min-width: 0; overflow-wrap: anywhere; color: var(--error); white-space: pre-wrap; font: var(--type-code-small); font-weight: var(--weight-medium); }
+.error::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: var(--space-6); border-radius: var(--corner-full); background: currentColor; vertical-align: 1px; }
+.toast .error { color: inherit; }
+.toast :focus-visible { outline-color: currentColor; }

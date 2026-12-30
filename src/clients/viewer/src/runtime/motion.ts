@@ -1,13 +1,10 @@
+import { motionMs, motionToken } from '../shared/ui/motion-token';
 import { picture, startStream, stopStream } from './pictures';
 
 export const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-export const motionToken = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export { motionMs, motionToken };
 
-export const motionMs = (name: string) => {
-  const m = /^([\d.]+)(ms|s)$/.exec(motionToken(name));
-  return m ? parseFloat(m[1]) * (m[2] === "s" ? 1000 : 1) : 0;
-};
 const isStream = (u: string | null | undefined) => !!u && u.startsWith("/stream");
 
 export function swapImage(img: HTMLImageElement, url: string) {

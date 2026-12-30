@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { StatusPill } from '../src/components/StatusPill';
-import dock from '../src/widgets/workspace/ui/DeviceDock.module.css';
 import { examples } from './examples';
+import { ExamplePill } from './status';
+import dock from '../src/widgets/workspace/ui/DeviceDock.module.css';
 
 const meta = { title: '재료/Tooltip' } satisfies Meta;
 export default meta;
@@ -30,6 +30,6 @@ export const LongText: Story = {
 export const InfoCard: Story = {
   render: () => <div className="story-row" style={{ justifyContent: 'flex-end' }}>
     <button className={dock.button} type="button" aria-label="Zoom in" data-tip="Zoom in (⌘+)">{ZOOM_IN}</button>
-    <StatusPill state={examples[0]} />
+    <ExamplePill state={examples[0]} />
   </div>,
 };
