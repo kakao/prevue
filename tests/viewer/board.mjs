@@ -23,6 +23,7 @@ const boardWith = (cards, at = 0) => ({ ...state.board, focus: at,
   groups: cards.map(c => ({ ...group, name: c.previewId, failed: Number(c.ok === false), cards: [{ ...c, isFocus: c.index === at }] })) });
 state.board = boardWith([drawn(DRAWN), failed(FAILED), waiting(WAITING), drawn(LAST)]);
 
+const LOST = 'lost';
 const streams = new Set(), posts = [], held = new Map();
 const push = patch => {
   Object.assign(state, patch, { version: state.version + 1 });
@@ -43,7 +44,9 @@ const server = await serveViewer(join(root, 'build/plugin/viewer'), async (path,
     return true;
   }
   if (path === '/shot.jpg') {
-    await held.get(new URL(request.url, 'http://localhost').searchParams.get('turn'));
+    const turn = new URL(request.url, 'http://localhost').searchParams.get('turn');
+    await held.get(turn);
+    if (turn === LOST) { response.writeHead(404).end(); return true; }
     response.setHeader('Content-Type', 'image/jpeg');
     response.end(picture);
     return true;
@@ -68,7 +71,7 @@ try {
   const image = index => `${at(index)}.querySelector('.cstage img:not(.ghost)')`;
   const visible = index => `(i=>!i.hidden && i.naturalWidth>0 && getComputedStyle(i).opacity==='1')(${image(index)})`;
   const blank = index => `(i=>!i.hidden && getComputedStyle(i).opacity==='0')(${image(index)}) && !${at(index)}.innerText.includes("Couldn't draw")`;
-  const broken = index => `${image(index)}.hidden && ${at(index)}.innerText.includes("Couldn't draw") && ${at(index)}.innerText.includes('NoSuchElementException')`;
+  const broken = index => `${image(index)}.hidden && !${image(index)}.getAttribute('src') && ${at(index)}.innerText.includes("Couldn't draw") && ${at(index)}.innerText.includes('NoSuchElementException')`;
   const cursor = index => `document.querySelectorAll('#cards .card.cursor').length===1 && ${at(index)}.classList.contains('cursor')`;
   const boardShown = `document.querySelector('#boardView')?.hidden===false && document.querySelector('#focusView').hidden`;
   const posted = async expected => {
@@ -128,6 +131,24 @@ try {
   releaseSwap();
   await until(`${image(DRAWN)}.src.endsWith('turn=2')`);
   await until(`${visible(DRAWN)} && !document.querySelector('#cards .ghost')`);
+
+  const releaseOlder = hold('older');
+  push({ board: boardWith([drawn(DRAWN, 'older'), failed(FAILED), waiting(WAITING), drawn(LAST)]) });
+  await pause(200);
+  push({ board: boardWith([drawn(DRAWN, 'newer'), failed(FAILED), waiting(WAITING), drawn(LAST)]) });
+  await until(`${image(DRAWN)}.src.endsWith('turn=newer') && ${visible(DRAWN)}`);
+  releaseOlder();
+  await pause(500);
+  await check(`${image(DRAWN)}.src.endsWith('turn=newer') && ${visible(DRAWN)}`, '늦게 온 이전 회차의 그림이 새 그림을 덮지 않는다');
+
+  push({ board: boardWith([drawn(DRAWN, LOST), failed(FAILED), waiting(WAITING), drawn(LAST)]) });
+  await until(`${image(DRAWN)}.src.endsWith('turn=${LOST}') && !document.querySelector('#cards .ghost')`);
+  const releaseAfterLost = hold('after-lost');
+  push({ board: boardWith([drawn(DRAWN, 'after-lost'), failed(FAILED), waiting(WAITING), drawn(LAST)]) });
+  await pause(400);
+  await check(blank(DRAWN), '받지 못한 그림 다음의 새 그림은 처음처럼 나타난다');
+  releaseAfterLost();
+  await until(visible(DRAWN));
 
   const releaseLate = hold(3);
   push({ board: boardWith([drawn(DRAWN, 3), failed(FAILED), drawn(WAITING, 3), drawn(LAST)]) });

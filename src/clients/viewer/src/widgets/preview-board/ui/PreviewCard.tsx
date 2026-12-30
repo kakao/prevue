@@ -42,6 +42,7 @@ export const PreviewCard = memo(function PreviewCard({ card, fn, specs = card.sp
       delete node.dataset.url;
       return;
     }
+    if (!node.getAttribute('src') || !node.naturalWidth) setArrived(false);
     swapImage(node, url);
     box.current?.classList.remove('on');
     if (pick.current) pick.current.hidden = true;

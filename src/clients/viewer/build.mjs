@@ -4,7 +4,7 @@ import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkChunkNames, moduleNames, moduleStyles, servedDuringPreparation, styleLinks } from './chunk-names.mjs';
+import { checkChunkNames, moduleStyles, servedDuringPreparation, styleLinks } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
 import { generateDevices } from './generate-devices.mjs';
 
@@ -33,7 +33,6 @@ try {
     configFile: false,
     root: source,
     publicDir: false,
-    css: moduleNames,
     build: {
       outDir: temporary,
       emptyOutDir: false,
@@ -84,7 +83,6 @@ try {
     publicDir: false,
     logLevel: 'warn',
     ssr: { noExternal: true },
-    css: moduleNames,
     build: { ssr: join(source, 'src/prerender.tsx'), outDir: server, emptyOutDir: true, target: 'node22', minify: false,
       rolldownOptions: { output: { entryFileNames: 'prerender.mjs' } } },
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
