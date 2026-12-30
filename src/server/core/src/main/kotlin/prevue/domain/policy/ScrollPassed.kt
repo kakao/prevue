@@ -26,7 +26,7 @@ class ScrollPassed(val before: LiveTree, private val pane: ScrollReport.Pane) {
             val fuller = fuller(state)
             val kept = lists.getOrPut(state.id) { LinkedHashMap() }
             for (item in ordered(fuller.keys)) {
-                val semantics = origin?.let { ScrollReport.within(nodes, ScrollReport.screen(it, item)) }
+                val semantics = origin?.let { ScrollReport.within(nodes, ScrollReport.screen(it, item), pane.window) }
                 kept[ScrollReport.identity(item)] = Seen(GoneItem(item.index, item.key, semantics), fuller.getValue(item))
             }
         }

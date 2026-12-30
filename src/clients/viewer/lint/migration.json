@@ -73,14 +73,6 @@
     "architecture/no-effect useEffect ProjectHeader a3b5eecab736",
     "architecture/ui-network post popover 2b34a65a5a6a"
   ],
-  "src/components/QuickOpen.tsx": [
-    "architecture/no-effect useLayoutEffect FileSearch df551f9d9543",
-    "architecture/no-effect useLayoutEffect FileSearch 683b9b637d03",
-    "architecture/ui-network fetchPreviewFiles next cf8d8c08ada4",
-    "architecture/no-effect useLayoutEffect QuickOpenButton b66ebbe71a9a",
-    "architecture/no-effect useLayoutEffect QuickOpen 0f8cc47f27c2",
-    "architecture/no-effect useLayoutEffect QuickOpen 38a744c8822e"
-  ],
   "src/components/ShortcutHelp.tsx": [],
   "src/components/StaleBanner.tsx": [
     "architecture/no-effect useLayoutEffect StaleBanner 03030725e0be"
@@ -118,10 +110,8 @@
   "src/gallery/queue.ts": [],
   "src/host.tsx": [],
   "src/main.tsx": [],
-  "src/match.test.ts": [],
   "src/match.ts": [],
   "src/messages.ts": [],
-  "src/module-name.test.ts": [],
   "src/module-name.ts": [],
   "src/preparation/PreparationProgress.tsx": [],
   "src/preparation/PreparationScene.tsx": [],

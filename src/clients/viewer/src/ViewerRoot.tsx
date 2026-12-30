@@ -8,7 +8,7 @@ import { useGalleryShown, useLayer } from './gallery/layer';
 import { ProjectHeader, type AppInfo } from './components/ProjectHeader';
 import { HelpButton, ShortcutHelp } from './components/ShortcutHelp';
 import { NotificationCapsule } from './components/NotificationCapsule';
-import { QuickOpen } from './components/QuickOpen';
+import { QuickOpen, QuickOpenToggle, type QuickOpenModel } from './features/quick-open';
 import { StaleBanner } from './components/StaleBanner';
 import { StatusPill } from './components/StatusPill';
 import { TooltipLayer } from './components/Tooltip';
@@ -24,6 +24,7 @@ import { PreviewBoard, type BoardActions } from './widgets/preview-board';
 
 type ViewerProps = {
   state: ViewerState | null;
+  quickOpen: QuickOpenModel;
   draw?: number;
   statusState?: ViewerState | null;
   connection?: Connection | null;
@@ -38,7 +39,7 @@ type ViewerProps = {
 };
 
 export function ViewerRoot(props: ViewerProps) {
-  const { state, statusState = state, connection, draw = 0, onDraw, onReady } = props;
+  const { state, quickOpen, statusState = state, connection, draw = 0, onDraw, onReady } = props;
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
@@ -51,7 +52,7 @@ export function ViewerRoot(props: ViewerProps) {
     lastDraw.current = draw;
     onDraw(state);
   }, [hosts, state, draw, onDraw]);
-  return <ViewerShell attach={attach} commit={commit}
+  return <ViewerShell attach={attach} commit={commit} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
     board={hosts && <Board state={state} connection={connection} actions={props.board} />}
@@ -65,7 +66,7 @@ function Board({ state, connection = null, actions }: Pick<ViewerProps, 'state' 
   return <PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={covered} swapImage={swapImage} actions={actions} />;
 }
 
-function Screens({ state, draw = 0, connection = null, app = null, shortcuts = [], hosts, workspace, dock, point }:
+function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, workspace, dock, point }:
   ViewerProps & { hosts: ReturnType<typeof findHosts> }) {
   const gallery = useGalleryShown(state, connection);
   const { files, ready } = useLayer();
@@ -76,7 +77,7 @@ function Screens({ state, draw = 0, connection = null, app = null, shortcuts = [
     <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.rail.all} />
     <StaleBanner rows={state?.stale ?? null} host={hosts.stale} />
     <Gallery shown={gallery} state={state} draw={draw} />
-    <QuickOpen state={state} draw={draw} connection={connection} hosts={hosts.quickOpen} />
+    <QuickOpen quickOpen={quickOpen} />
     <VacantTab screen={screen} vacant={state?.vacant ?? null} host={hosts.vacant} />
     <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />
     <WorkspaceHeader state={state} hosts={hosts.workspaceHeader} actions={workspace} />

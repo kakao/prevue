@@ -3,11 +3,9 @@ package prevue.infrastructure.render
 import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.model.InputDelivery
+import prevue.domain.model.Popup
 import prevue.common.MonotonicClock
 import android.content.res.Configuration
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -49,7 +47,7 @@ internal class LayoutlibSession(
     private var lastHash = 0L
     private var anchored = false
     private var pressUnseen = false
-    private var lastWheelMs = Long.MIN_VALUE
+    private val wheelInput = WheelInput(::renderSession)
     private var pendingConfig: Configuration? = null
     private var delays: DelayClock = RealDelayClock
 
@@ -160,9 +158,9 @@ internal class LayoutlibSession(
         dispatchPendingConfig()
         chrome?.let { layout -> img?.let { painter.paint(it, layout, clearCorners = false) } }
         val bitmap = img?.toBitmap()
-        val h = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
-        val changed = h != lastHash
-        lastHash = h
+        val hash = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
+        val changed = hash != lastHash
+        lastHash = hash
         val (hq, cq) = queueSizes()
         return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
     }
@@ -243,7 +241,7 @@ internal class LayoutlibSession(
     fun viewRoot(): ViewGroup? = onRenderSession(::readViewRoot)
 
     fun readTree(result: RenderResult): TreeRead {
-        val t = monotonic.nowNs()
+        val startNs = monotonic.nowNs()
         var read: TreeRead = TreeRead.NotCompose
         try {
             onSession(TREE_REFRESH_SEC) {
@@ -252,18 +250,18 @@ internal class LayoutlibSession(
         } catch (e: Throwable) {
             read = failedRead(e)
         }
-        val ms = monotonic.elapsedMs(t)
+        val ms = monotonic.elapsedMs(startNs)
         if (ms > SLOW_TREE_MS) println("[prevue] 트리 짓기 ${ms}ms")
         return read
     }
 
-    private fun failedRead(e: Throwable) = TreeRead.Failed((e.cause ?: e).toString())
+    private fun failedRead(cause: Throwable) = TreeRead.Failed((cause.cause ?: cause).toString())
 
     fun queueSizes(): Pair<Int, Int> {
         var out = 0 to 0
         onSession {
-            val data = RenderAction.getCurrentContext()?.sessionInteractiveData ?: return@onSession
-            out = surfaces.queuedMessages(data.handlerMessageQueue) to surfaces.queuedCallbacks(data.choreographerCallbacks)
+            val interactive = RenderAction.getCurrentContext()?.sessionInteractiveData ?: return@onSession
+            out = surfaces.queuedMessages(interactive.handlerMessageQueue) to surfaces.queuedCallbacks(interactive.choreographerCallbacks)
         }
         return out
     }
@@ -316,30 +314,9 @@ internal class LayoutlibSession(
         }
     }
 
-    fun wheel(root: ViewGroup, x: Int, y: Int, dx: Float, dy: Float) {
-        onSession {
-            val ms = maxOf(SystemClock.uptimeMillis(), lastWheelMs + 1).also { lastWheelMs = it }
-            val cfg = ViewConfiguration.get(root.context)
-            val wheel = mouseEvent(ms, MotionEvent.ACTION_SCROLL, x, y) {
-                setAxisValue(MotionEvent.AXIS_VSCROLL, -dy / cfg.scaledVerticalScrollFactor)
-                setAxisValue(MotionEvent.AXIS_HSCROLL, dx / cfg.scaledHorizontalScrollFactor)
-            }
-            dispatch(root, wheel)
-            for (action in intArrayOf(MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT)) {
-                dispatch(root, mouseEvent(ms, action, x, y))
-            }
-        }
-    }
+    fun wheel(content: ViewGroup, x: Int, y: Int, dx: Float, dy: Float) = onSession { wheelInput.roll(content, x, y, dx, dy) }
 
-    private fun mouseEvent(ms: Long, action: Int, x: Int, y: Int, axes: MotionEvent.PointerCoords.() -> Unit = {}): MotionEvent {
-        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
-        val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = x.toFloat(); this.y = y.toFloat(); axes() })
-        return MotionEvent.obtain(ms, ms, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
-    }
-
-    private fun dispatch(root: ViewGroup, ev: MotionEvent) {
-        try { root.dispatchGenericMotionEvent(ev) } finally { ev.recycle() }
-    }
+    fun popupAt(x: Int, y: Int): Popup? = onRenderSession { readViewRoot()?.let { wheelInput.popupAt(it, x, y) } }
 
     fun type(root: ViewGroup, text: String): TextEntry {
         lateinit var entry: TextEntry

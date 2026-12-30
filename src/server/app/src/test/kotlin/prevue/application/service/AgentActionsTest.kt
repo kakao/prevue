@@ -14,6 +14,7 @@ import prevue.domain.model.LazyList
 import prevue.domain.model.ListItem
 import prevue.domain.model.ListState
 import prevue.domain.model.LiveTree
+import prevue.domain.model.Popup
 import prevue.domain.model.SemanticNode
 import prevue.domain.model.Semantics
 import prevue.domain.model.ViewNode
@@ -241,6 +242,25 @@ class AgentActionsTest {
         assertEquals(Container(null, listOf(0, 0, 1000, 2000), "vertical"), scrolled.container)
     }
 
+    @Test fun `앞에 뜬 창이 있으면 at 없이 그 창의 가운데를 굴린다`() {
+        val uc = opened()
+        scrollable(listOf(node("Text", 5, 0)))
+        fx.renderer.popup = { _, _ -> Popup(1, listOf(100, 400, 500, 1400)) }
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertEquals(0f to 800f, wheeled())
+        assertEquals(listOf(300f, 900f, 0f, 0f), fx.renderer.scrolls.last())
+        assertEquals(Container(null, listOf(100, 400, 500, 1400), "vertical"), scrolled.container)
+    }
+
+    @Test fun `at 으로 겨냥한 목록이 다른 창에 덮였으면 굴리지 않고 그 창을 알린다`() {
+        val uc = covered(Cover.By(listOf(ViewNode("Dialog", "Dialog.kt", 9, 0, 300, 200, 400, window = 1))))
+        fx.renderer.popup = { _, _ -> Popup(1, listOf(0, 300, 200, 400)) }
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:10", by = "test") }
+        assertEquals(ScrollResult.Missed(Miss.Behind("Card.kt:10", Coverer(null, "Dialog", listOf(0, 300, 200, 400)))), scrolled)
+        assertTrue(fx.renderer.scrolls.isEmpty())
+        assertEquals(InputDelivery.NOT_SENT, ActionPolicy.assess(scrolled).delivery)
+    }
+
     @Test fun `until 은 한 화면마다 보고, 들어오면 조각마다 보다가 다 보이면 멈춘다`() {
         val uc = opened()
         scrollable(listOf(node("Text", 5, 0), node("Button", 10, 3550)))
@@ -316,12 +336,12 @@ class AgentActionsTest {
     private fun rows(count: Int) {
         var offset = 0
         fun redraw() {
-            val items = (0 until count).map { ListItem(it, null, 0, it * 400 - offset, 1000, 400) }.filter { it.y + it.h > 0 && it.y < 2000 }
+            val items = (0 until count).map { ListItem(it, null, 0, it * 400 - offset, 1000, 400) }.filter { it.y + it.height > 0 && it.y < 2000 }
             fx.renderer.liveTree = LiveTree(
-                1000, 2000, items.map { ViewNode("Row", "Card.kt", 20, 0, it.y, 1000, it.y + it.h) },
-                listOf(LazyList(0, 0, 1000, 2000, true, count, items.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + it.h) })),
+                1000, 2000, items.map { ViewNode("Row", "Card.kt", 20, 0, it.y, 1000, it.y + it.height) },
+                listOf(LazyList(0, 0, 1000, 2000, true, count, items.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + it.height) })),
                 listOf(ListState(1, true, count, 1000, 2000, 0, true, true, items, 0 to 0)),
-                items.map { SemanticNode(0, it.y, 1000, it.y + it.h, Semantics(text = "${it.index + 1}번")) },
+                items.map { SemanticNode(0, it.y, 1000, it.y + it.height, Semantics(text = "${it.index + 1}번")) },
             )
         }
         fx.renderer.onScroll = { _, dy -> offset = (offset + dy.toInt()).coerceIn(0, count * 400 - 2000); redraw() }

@@ -6,7 +6,7 @@ import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { hideReactKeys, useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
-import { QuickOpenButton } from './QuickOpen';
+import { QuickOpenButton } from '../features/quick-open';
 import { FileIcon } from './FileIcon';
 import { fit, fontOf, measure } from './fit';
 import { closeGallery } from '../gallery/layer';
@@ -247,7 +247,7 @@ export function FileRail({ tabs, screen, gallery = false, hosts }: { tabs: Tab[]
     <div className="rail-glider instant" id="railGlider" ref={glider} hidden />
     {rows.map(({ tab, leaving }) => <RailRow key={tab.key} tab={tab} leaving={leaving} enter={enter} onGone={gone} observe={observe} onPress={onPress} />)}
   </>;
-  if (hosts) return <>{place(body, () => null)}<QuickOpenButton host={hosts.open} /></>;
+  if (hosts) return place(body, () => null);
   return <nav className="rail" id="rail" ref={setRail} aria-label={phrase('rail.title')}>
     <QuickOpenButton />
     <h4 className="rail-h">{phrase('rail.title')}</h4>

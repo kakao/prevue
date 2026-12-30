@@ -26,17 +26,17 @@ object NodeTarget {
     private val AT = Regex("""^(.+):(\d+)(?:#(\d+))?$""")
 
     fun parse(at: String): Spec? {
-        val m = AT.matchEntire(at.trim()) ?: return null
-        val line = m.groupValues[2].toIntOrNull() ?: return null
-        val nth = m.groupValues[3].takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return null }
+        val parts = AT.matchEntire(at.trim()) ?: return null
+        val line = parts.groupValues[2].toIntOrNull() ?: return null
+        val nth = parts.groupValues[3].takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return null }
         if (nth != null && nth < 1) return null
-        return Spec(m.groupValues[1].substringAfterLast('/'), line, nth)
+        return Spec(parts.groupValues[1].substringAfterLast('/'), line, nth)
     }
 
     fun candidates(nodes: List<ViewNode>, spec: Spec): List<ViewNode> {
         val all = nodes.filter { it.file == spec.file && it.line == spec.line && it.right > it.left && it.bottom > it.top }
         val hit = all.filter { it.name.isNotEmpty() }.ifEmpty { all }.distinctBy { it.sameBox }
-        return hit.filter { n -> hit.none { o -> o !== n && o.contains(n) } }
+        return hit.filter { inner -> hit.none { outer -> outer !== inner && outer.contains(inner) } }
             .sortedWith(compareBy({ it.top }, { it.left }))
     }
 
@@ -44,39 +44,39 @@ object NodeTarget {
         val inList: Boolean get() = list != null || mixed
     }
 
-    fun inReadingOrder(nodes: List<ViewNode>) = nodes.mapIndexed { i, n -> Numbered(n, i + 1) }
+    fun inReadingOrder(nodes: List<ViewNode>) = nodes.mapIndexed { i, node -> Numbered(node, i + 1) }
 
     fun number(candidates: List<ViewNode>, lists: List<LazyList>): Numbering {
         val homes = candidates.map { home(it, lists) }
         if (candidates.isEmpty() || homes.any { it == null }) return Numbering(inReadingOrder(candidates), null, false)
-        val numbered = candidates.zip(homes) { n, l -> Numbered(n, itemOf(n, l!!) + 1) }
+        val numbered = candidates.zip(homes) { node, list -> Numbered(node, itemOf(node, list!!) + 1) }
         if (homes.distinct().size > 1) return Numbering(numbered, null, true)
         if (numbered.map { it.n }.distinct().size < numbered.size) return Numbering(inReadingOrder(candidates), null, false)
         return Numbering(numbered.sortedBy { it.n }, homes[0], false)
     }
 
-    fun pickIn(num: Numbering, nth: Int?): Pick {
-        val list = num.list
-        val of = list?.total ?: num.all.size
+    fun pickIn(numbering: Numbering, nth: Int?): Pick {
+        val list = numbering.list
+        val of = list?.total ?: numbering.all.size
         return when {
-            num.all.isEmpty() -> Pick.Missing
-            num.mixed -> Pick.Choose(num.all.map { it.node }, num.all, mixedLists = true)
-            nth != null -> num.all.firstOrNull { it.n == nth }?.let { Pick.Hit(it.node, nth, of) }
-                ?: if (list != null && nth <= list.total) Pick.Away(nth) else Pick.NoSuch(nth, num.all.map { it.node }, num.all, list?.total)
-            num.all.size == 1 -> Pick.Hit(num.all[0].node, num.all[0].n, of)
-            else -> Pick.Choose(num.all.map { it.node }, num.all, total = list?.total)
+            numbering.all.isEmpty() -> Pick.Missing
+            numbering.mixed -> Pick.Choose(numbering.all.map { it.node }, numbering.all, mixedLists = true)
+            nth != null -> numbering.all.firstOrNull { it.n == nth }?.let { Pick.Hit(it.node, nth, of) }
+                ?: if (list != null && nth <= list.total) Pick.Away(nth) else Pick.NoSuch(nth, numbering.all.map { it.node }, numbering.all, list?.total)
+            numbering.all.size == 1 -> Pick.Hit(numbering.all[0].node, numbering.all[0].n, of)
+            else -> Pick.Choose(numbering.all.map { it.node }, numbering.all, total = list?.total)
         }
     }
 
-    private fun center(n: ViewNode) = (n.left + n.right) / 2 to (n.top + n.bottom) / 2
+    private fun center(node: ViewNode) = (node.left + node.right) / 2 to (node.top + node.bottom) / 2
 
-    private fun home(n: ViewNode, lists: List<LazyList>): LazyList? {
-        val (x, y) = center(n)
-        return lists.filter { l -> l.items.any { it.has(x, y) } }.minByOrNull { it.area }
+    private fun home(node: ViewNode, lists: List<LazyList>): LazyList? {
+        val (x, y) = center(node)
+        return lists.filter { list -> list.window == node.window && list.items.any { it.has(x, y) } }.minByOrNull { it.area }
     }
 
-    private fun itemOf(n: ViewNode, list: LazyList): Int {
-        val (x, y) = center(n)
+    private fun itemOf(node: ViewNode, list: LazyList): Int {
+        val (x, y) = center(node)
         return (list.items.firstOrNull { it.has(x, y) } ?: list.items.minBy { abs((it.left + it.right) / 2 - x) + abs((it.top + it.bottom) / 2 - y) }).index
     }
 
@@ -87,29 +87,29 @@ object NodeTarget {
         else -> Pick.Choose(candidates)
     }
 
-    fun visible(n: ViewNode, t: LiveTree): Boolean {
-        val (l, top, r, b) = viewport(n, t)
-        return r > l && b > top && n.right > l && n.bottom > top && n.left < r && n.top < b
+    fun visible(node: ViewNode, tree: LiveTree): Boolean {
+        val (left, top, right, bottom) = viewport(node, tree)
+        return right > left && bottom > top && node.right > left && node.bottom > top && node.left < right && node.top < bottom
     }
 
-    fun shown(n: ViewNode, t: LiveTree): Boolean {
-        val (l, top, r, b) = viewport(n, t)
-        fun axis(a: Int, z: Int, lo: Int, hi: Int) = if (z - a >= hi - lo) a <= lo && z >= hi else a >= lo && z <= hi
-        return axis(n.left, n.right, l, r) && axis(n.top, n.bottom, top, b)
+    fun shown(node: ViewNode, tree: LiveTree): Boolean {
+        val (left, top, right, bottom) = viewport(node, tree)
+        fun axis(start: Int, end: Int, lo: Int, hi: Int) = if (end - start >= hi - lo) start <= lo && end >= hi else start >= lo && end <= hi
+        return axis(node.left, node.right, left, right) && axis(node.top, node.bottom, top, bottom)
     }
 
-    fun point(n: ViewNode, t: LiveTree): Pair<Int, Int> {
-        val (l, top, r, b) = viewport(n, t)
-        return ((maxOf(n.left, l) + minOf(n.right, r)) / 2) to ((maxOf(n.top, top) + minOf(n.bottom, b)) / 2)
+    fun point(node: ViewNode, tree: LiveTree): Pair<Int, Int> {
+        val (left, top, right, bottom) = viewport(node, tree)
+        return ((maxOf(node.left, left) + minOf(node.right, right)) / 2) to ((maxOf(node.top, top) + minOf(node.bottom, bottom)) / 2)
     }
 
-    fun visibleBox(n: ViewNode, t: LiveTree): List<Int> {
-        val (l, top, r, b) = viewport(n, t)
-        return listOf(maxOf(n.left, l), maxOf(n.top, top), minOf(n.right, r), minOf(n.bottom, b))
+    fun visibleBox(node: ViewNode, tree: LiveTree): List<Int> {
+        val (left, top, right, bottom) = viewport(node, tree)
+        return listOf(maxOf(node.left, left), maxOf(node.top, top), minOf(node.right, right), minOf(node.bottom, bottom))
     }
 
-    private fun viewport(n: ViewNode, t: LiveTree): List<Int> {
-        val a = n.ancestorsBox ?: return listOf(0, 0, t.width, t.height)
-        return listOf(maxOf(a[0], 0), maxOf(a[1], 0), minOf(a[2], t.width), minOf(a[3], t.height))
+    private fun viewport(node: ViewNode, tree: LiveTree): List<Int> {
+        val ancestors = node.ancestorsBox ?: return listOf(0, 0, tree.width, tree.height)
+        return listOf(maxOf(ancestors[0], 0), maxOf(ancestors[1], 0), minOf(ancestors[2], tree.width), minOf(ancestors[3], tree.height))
     }
 }

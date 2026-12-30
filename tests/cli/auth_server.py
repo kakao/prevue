@@ -20,6 +20,7 @@ class SignedHandler:
             self.close_connection = True
             return True
         token = secrets.token_hex(32)
+        self.issued = (self.command, self.path, token)
         proof = auth.sign(self.server.key, f"hello\n{self.server.server_port}\n{nonce}\n{token}")
         self.close_connection = False
         self.send_response(200)
