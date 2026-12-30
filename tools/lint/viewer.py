@@ -26,16 +26,16 @@ def _entry(package):
 
 def node_deps_problem(root=REPO, which=shutil.which):
     if not which("node"):
-        return "node 가 PATH 에 없다 — src/clients/viewer/.node-version 의 판을 깐다"
+        return "node 가 PATH 에 없다 — .node-version 의 판을 깐다"
     for name in PACKAGES:
-        folder = os.path.join(root, SOURCES, "node_modules", name)
+        folder = os.path.join(root, "node_modules", name)
         try:
             with open(os.path.join(folder, "package.json"), encoding="utf-8") as f:
                 entry = os.path.isfile(os.path.join(folder, _entry(json.load(f))))
         except (OSError, ValueError, AttributeError, TypeError):
             entry = False
         if not entry:
-            return "src/clients/viewer/node_modules 에 %s 가 없거나 덜 받혔다 — npm ci --prefix src/clients/viewer 를 먼저 돌린다" % name
+            return "node_modules 에 %s 가 없거나 덜 받혔다 — npm ci 를 먼저 돌린다" % name
     return None
 
 
@@ -51,8 +51,8 @@ def check(root=".", deps_problem=node_deps_problem, node="node", previous=None):
         raise RuntimeError(problem)
     result = subprocess.run([node, os.path.join(REPO, RUNNER), os.path.abspath(root)], text=True, capture_output=True)
     if result.returncode:
-        raise RuntimeError("뷰어 린트를 돌리지 못했다 — node 판이 src/clients/viewer/.node-version 과 다르거나 의존이 깨졌으면 "
-                           "npm ci --prefix src/clients/viewer 로 다시 받는다\n" + result.stderr.strip())
+        raise RuntimeError("뷰어 린트를 돌리지 못했다 — node 판이 .node-version 과 다르거나 의존이 깨졌으면 "
+                           "npm ci 로 다시 받는다\n" + result.stderr.strip())
     try:
         found = [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
         baseline = os.path.join(root, MIGRATION)
