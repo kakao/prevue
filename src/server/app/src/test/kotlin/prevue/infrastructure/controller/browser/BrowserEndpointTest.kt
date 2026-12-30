@@ -1,5 +1,8 @@
 package prevue.infrastructure.controller.browser
 
+import app.cash.turbine.ReceiveTurbine
+import app.cash.turbine.TurbineContext
+import app.cash.turbine.turbineScope
 import prevue.server.fake.testFile
 import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
@@ -12,16 +15,13 @@ import java.io.File
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -247,33 +247,25 @@ class BrowserEndpointTest {
         assertEquals(0, feed.viewerCount)
     }
 
-    @Test fun `멈춘 뷰어 연결이 다른 뷰어의 알림을 막지 않는다`() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val feed = ViewerFeed(servedGraph.presenter)
-        try {
-            scope.launch(start = CoroutineStart.UNDISPATCHED) { feed.subscribe().collect { awaitCancellation() } }
-            val live = scope.lines(feed)
-            assertTrue(live.next()!!.contains("\"type\":\"state\""))
-            assertEquals(2, feed.viewerCount)
-            repeat(100) {
-                feed.pushUi(UiEvent.Flash(Verbatim("알림 $it")))
-                assertTrue(live.next()?.contains("알림 $it") == true, "살아 있는 뷰어가 ${it}번째 알림을 받지 못했다")
-            }
-        } finally { feed.close(); scope.cancel() }
+    @Test fun `멈춘 뷰어 연결이 다른 뷰어의 알림을 막지 않는다`() = withFeed { scope, feed ->
+        feed.subscribe().onEach { awaitCancellation() }.testIn(scope)
+        val live = feed.subscribe().testIn(scope)
+        assertEquals("state", live.message()["type"])
+        assertEquals(2, feed.viewerCount)
+        repeat(100) {
+            feed.pushUi(UiEvent.Flash(Verbatim("알림 $it")))
+            assertTrue("알림 $it" in live.message().toString(), "살아 있는 뷰어가 ${it}번째 알림을 받지 못했다")
+        }
     }
 
-    @Test fun `다시 시작 알림은 바로 닫아도 뷰어에 닿고 상태는 서버 실행 id 를 싣는다`() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val feed = ViewerFeed(servedGraph.presenter)
-        try {
-            val live = scope.lines(feed)
-            val state = Json.parse(live.next()!!.removePrefix("data: ").trim()) as Map<*, *>
-            assertTrue(((state["state"] as Map<*, *>)["boot"] as String).isNotEmpty())
-            assertEquals(1, feed.viewerCount)
-            feed.announceRestart()
-            feed.close()
-            assertTrue(live.next()?.contains("\"kind\":\"restart\"") == true, "닫기 전에 보낸 다시 시작 알림이 뷰어에 닿지 않았다")
-        } finally { feed.close(); scope.cancel() }
+    @Test fun `다시 시작 알림은 바로 닫아도 뷰어에 닿고 상태는 서버 실행 id 를 싣는다`() = withFeed { scope, feed ->
+        val live = feed.subscribe().testIn(scope)
+        assertTrue(((live.message()["state"] as Map<*, *>)["boot"] as String).isNotEmpty())
+        assertEquals(1, feed.viewerCount)
+        feed.announceRestart()
+        feed.close()
+        assertEquals(mapOf("kind" to "restart"), live.message()["event"], "닫기 전에 보낸 다시 시작 알림이 뷰어에 닿지 않았다")
+        live.awaitComplete()
     }
 
     @Test fun `viewer state 와 SSE 상태는 같은 서버 실행 id 를 싣는다`() {
@@ -286,46 +278,31 @@ class BrowserEndpointTest {
     }
 
     @Test fun `구독과 pushState 가 겹쳐도 연결이 마지막에 받는 상태는 최신이다`() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val pool = Executors.newFixedThreadPool(2)
         try {
             repeat(100) { round ->
                 val nextVersion = round + 1L
-                val feed = ViewerFeed(servedGraph.presenter)
-                val live = Lines()
-                val gate = CyclicBarrier(2)
-                try {
-                    val joining = pool.submit { gate.await(); scope.lines(feed, live) }
+                withFeed { scope, feed ->
+                    val gate = CyclicBarrier(2)
+                    val joining = pool.submit<ReceiveTurbine<List<ByteArray>>> { gate.await(); feed.subscribe().testIn(scope) }
                     val pushing = pool.submit { gate.await(); feed.pushState(BrowserState.EMPTY.copy(version = nextVersion)) }
-                    joining.get()
                     pushing.get()
+                    val live = joining.get()
                     var lastVersion = -1L
-                    while (lastVersion != nextVersion) {
-                        val raw = live.next() ?: break
-                        val state = (Json.parse(raw.removePrefix("data: ").trim()) as Map<*, *>)["state"] as Map<*, *>
-                        lastVersion = (state["version"] as Number).toLong()
-                    }
-                    assertEquals(nextVersion, lastVersion, "${round}번째 경합에서 최신 상태를 받지 못했다")
-                } finally {
-                    feed.close()
+                    while (lastVersion != nextVersion) lastVersion = ((live.message()["state"] as Map<*, *>)["version"] as Number).toLong()
                 }
             }
-        } finally {
-            pool.shutdownNow()
-            scope.cancel()
-        }
+        } finally { pool.shutdownNow() }
     }
 
-    private class Lines {
-        private val lines = LinkedBlockingQueue<String>()
-        fun next(): String? = lines.poll(5, TimeUnit.SECONDS)
-        fun take(pieces: List<ByteArray>) = pieces.forEach { lines.put(it.toString(UTF_8)) }
+    private fun withFeed(use: suspend TurbineContext.(CoroutineScope, ViewerFeed) -> Unit) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val feed = ViewerFeed(servedGraph.presenter)
+        try { runBlocking { turbineScope { use(scope, feed) } } } finally { scope.cancel(); feed.close() }
     }
 
-    private fun CoroutineScope.lines(feed: ViewerFeed, lines: Lines = Lines()): Lines {
-        launch(start = CoroutineStart.UNDISPATCHED) { feed.subscribe().collect(lines::take) }
-        return lines
-    }
+    private suspend fun ReceiveTurbine<List<ByteArray>>.message(): Map<*, *> =
+        Json.parse(awaitItem().single().toString(UTF_8).removePrefix("data: ").trim()) as Map<*, *>
 
     private fun open(path: String, at: Int = port) = URI("http://127.0.0.1:$at$path").toURL().openConnection() as HttpURLConnection
 

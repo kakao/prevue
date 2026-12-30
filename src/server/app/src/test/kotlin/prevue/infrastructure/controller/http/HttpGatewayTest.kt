@@ -61,7 +61,7 @@ class ServerTest {
     @Test fun `정적 파일은 확장자로 Content-Type 을 고르고 산출물이 뷰어보다 먼저다`() {
         val viewer = File(fx.root, "viewer-static").apply { mkdirs() }
         val out = File(fx.root, "out-static").apply { mkdirs() }
-        for (n in listOf("index.html", "a.png", "a.json", "a.js", "a.css", "a.svg", "a.woff2", "a.bin")) File(viewer, n).writeText(n)
+        for (name in listOf("index.html", "a.png", "a.json", "a.js", "a.css", "a.svg", "a.woff2", "a.bin")) File(viewer, name).writeText(name)
         File(out, "a.json").writeText("from out")
         val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, viewer, out, RequestAccess { ex, _ -> ex }), emptyList(), EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
@@ -95,17 +95,17 @@ class ServerTest {
         gateway.start()
         val port = gateway.boundPort
         try {
-            fun raw(target: String) = Socket("127.0.0.1", port).use { s ->
-                s.getOutputStream().write("GET $target HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nConnection: close\r\n\r\n".toByteArray())
-                String(s.getInputStream().readBytes())
+            fun raw(target: String) = Socket("127.0.0.1", port).use { socket ->
+                socket.getOutputStream().write("GET $target HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nConnection: close\r\n\r\n".toByteArray())
+                String(socket.getInputStream().readBytes())
             }
             assertTrue(raw("/js/app.js").let { it.startsWith("HTTP/1.1 200") && it.endsWith("app") })
             assertTrue(raw("/mod/p.png").let { it.startsWith("HTTP/1.1 200") && it.endsWith("png") })
-            for (t in listOf("/../secret.txt", "/../../../secret.txt", "/%2e%2e/secret.txt", "/%2e%2e/%2e%2e/%2e%2e/secret.txt",
+            for (path in listOf("/../secret.txt", "/../../../secret.txt", "/%2e%2e/secret.txt", "/%2e%2e/%2e%2e/%2e%2e/secret.txt",
                 "/js/../../secret.txt", "/../viewer-static-evil/x.txt", "/..%2fsecret.txt", "/link/secret.txt")) {
-                val res = raw(t)
-                assertTrue(res.startsWith("HTTP/1.1 404"), "$t -> ${res.lineSequence().first()}")
-                assertFalse(res.contains("SECRET"), t)
+                val res = raw(path)
+                assertTrue(res.startsWith("HTTP/1.1 404"), "$path -> ${res.lineSequence().first()}")
+                assertFalse(res.contains("SECRET"), path)
             }
         } finally { runBlocking { gateway.stop() } }
     }

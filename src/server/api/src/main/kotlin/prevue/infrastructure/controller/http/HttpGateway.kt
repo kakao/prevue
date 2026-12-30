@@ -141,7 +141,7 @@ internal class HttpGateway(
                 if (e is CancellationException) throw e
                 if (e !is IOException) System.err.println("[prevue] 스트림을 보내지 못했다: $e")
             } finally {
-                runCatching { output.close() }.onFailure { if (it !is IOException) System.err.println("[prevue] 스트림을 닫지 못했다: $it") }
+                runCatchingCancellable { output.close() }.onFailure { if (it !is IOException) System.err.println("[prevue] 스트림을 닫지 못했다: $it") }
             }
         }
     }
