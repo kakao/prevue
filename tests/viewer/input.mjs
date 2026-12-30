@@ -309,6 +309,26 @@ try {
   await until("!document.querySelector('#devCtl').hidden && !document.querySelector('#dcRot').disabled && !document.querySelector('#resizeScene').classList.contains('preparing')");
   await ready();
 
+  const titlePlace = () => evaluate("['--ws-left', '--ws-max'].map(name => parseFloat(document.querySelector('#wsTitle').style.getPropertyValue(name)))");
+  const width = async value => {
+    await send('Emulation.setDeviceMetricsOverride', { width: value, height: 800, deviceScaleFactor: 1, mobile: false });
+    await until(`innerWidth === ${value}`);
+    await pause(150);
+  };
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  push('board', null);
+  await until("document.querySelector('#focusView').hidden");
+  push('focus', deviceFocus);
+  await ready();
+  await until("['#back', '#wsTitle'].every(id => document.querySelector(id).getAnimations().every(animation => animation.playState === 'finished')) && document.querySelector('#resizeScene').classList.contains('at-rest')");
+  await pause(300);
+  const entered = await titlePlace();
+  await width(990);
+  await width(1000);
+  const refitted = await titlePlace();
+  assert.ok(entered.every((value, i) => Number.isFinite(value) && Math.abs(value - refitted[i]) < .1), `들어오는 모션이 끝난 뒤 제목 자리: ${entered} ${refitted}`);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+
   await press('zoomPct');
   await opened('zoomPct');
   await evaluate("document.querySelector('#zoomMenu [data-z=\"fit\"]').focus()");
@@ -383,7 +403,7 @@ try {
   assert.deepEqual((await observed()).slice(disconnected), [], '연결 종료 후 새 누름은 터치로 전송되지 않는다');
   assert.deepEqual(touches.map(touch => touch.type), await observed(), '브라우저가 보낸 POST 순서와 서버가 받은 순서가 같다');
   assert.deepEqual(await evaluate('window.__errors'), [], '브라우저 예외 없음');
-  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 확대한 좌표 · 다시 들어온 입력 · 메뉴 닫기 · 서버 연결 종료');
+  console.log('완료: blur · 연속 누름 · Esc · 휠 좌표 · 확대한 좌표 · 다시 들어온 입력 · 메뉴 닫기 · 제목 자리 · 서버 연결 종료');
 } finally {
   try { await browser?.close(); }
   finally { await server.close(); }

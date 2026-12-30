@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomLabel, zoomTransform } from './zoom';
+import { clampZoom, frameOrigin, realZoom, rebaseZoom, zoomAt, zoomLabel, zoomTransform } from './zoom';
 
 const bounds = { stage: { x: 30, y: 40, w: 100, h: 80 }, wrap: { w: 400, h: 300 } };
 const fit = { z: 1, x: 0, y: 0 };
@@ -57,12 +57,5 @@ describe('zoom across scene layouts', () => {
     expect(rebaseZoom(fit, before, after)).toBe(fit);
     expect(rebaseZoom(zoom, null, after)).toBe(zoom);
     expect(zoomTransform(zoom)).toBe('translate(-20px, 10px) scale(2)');
-  });
-});
-
-describe('wheel input', () => {
-  it.each([[0, 1], [1, 16], [2, 300]])('converts delta mode %i and clips the position to the image', (deltaMode, unit) => {
-    expect(wheelInput({ deltaMode, deltaX: -3, deltaY: 6 }, [-1, 150], { w: 200, h: 100 }, 300, 0.75, 2))
-      .toEqual({ x: 0, y: 100, dx: -2 * unit, dy: 4 * unit });
   });
 });

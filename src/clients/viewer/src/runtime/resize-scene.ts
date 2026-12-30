@@ -1,18 +1,16 @@
 import { P, springOf } from "../scene/calc";
-import { dropDraft, installDock, menuOpen, orientationOpen, outside, paintPick, setOpen, setOrientationOpen } from "../scene/dock";
+import { dropDraft, installDock, paintPick } from "../scene/dock";
 import { animate, fit, follow, go, relayout, resolve, sceneBelow, setFrame, snapTo, tick, wake } from "../scene/engine";
 import { createState } from "../scene/state";
 import type { ResizeScene, SceneHooks } from "../scene/types";
 
-export type { Axis, DockView, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
-export { DOCK_START, DP_MAX, DP_MIN, silhouette, slAt, stepOf } from "../scene/calc";
-export { itemName } from "../scene/dock";
-export { JUMPS } from "../scene/state";
+export type { DockView, ResizeScene, SceneDock, SceneHooks, SceneImage, SceneRect, SceneTarget } from "../scene/types";
+export { DOCK_START } from "../scene/calc";
+export { catalog } from "../scene/dock";
 
 export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeScene {
   const S = createState(root, hooks);
   const dock = installDock(S);
-  const onOutside = (e: PointerEvent) => outside(S, e);
   const finishable = () => !!S.target && !S.draft && !S.queued && !S.rig.on && !S.spin.on;
   return {
     dock,
@@ -53,8 +51,7 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
     },
     enable(on) {
       S.enabled = on; S.root.hidden = !on;
-      if (on) addEventListener("pointerdown", onOutside, true);
-      if (!on) { S.dock.set({ posture: false, sliders: false, atOriginal: false }); document.body.classList.remove("size-sliders"); setOpen(S, false); setOrientationOpen(S, false); removeEventListener("pointerdown", onOutside, true); }
+      if (!on) { S.dock.set({ posture: false, sliders: false, atOriginal: false }); document.body.classList.remove("size-sliders"); }
       if (!on) S.roomSize = "";
       if (!on) { cancelAnimationFrame(S.raf); S.raf=0; S.images.clear(); S.cur=null; S.tr=null; S.queued=null; dropDraft(S); }
       else if (!S.raf) S.raf=requestAnimationFrame((ts: number) => animate(S, ts));
@@ -70,11 +67,6 @@ export function createResizeScene(root: HTMLElement, hooks: SceneHooks): ResizeS
       return true;
     },
     clearImages() { S.images.clear(); },
-    closeMenu() {
-      if (orientationOpen(S)) { setOrientationOpen(S, false); return true; }
-      if (!menuOpen(S)) return false;
-      setOpen(S, false); return true;
-    },
     sizeOf(sel) { const st = resolve(S, sel); return st && { w: st.w, h: st.h }; },
   };
 }

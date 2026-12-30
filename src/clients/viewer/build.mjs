@@ -1,4 +1,5 @@
 import { localPages } from './local-page.mjs';
+import { transform } from 'lightningcss';
 import { build } from 'vite';
 import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,9 @@ const runtimeDir = join(source, 'src/runtime/');
 const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices', 'input'];
 const separate = id => id.startsWith(runtimeDir);
 const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
+
+const targets = { safari: 17 << 16 | 5 << 8 };
+const minified = (filename, code) => filename.endsWith('.css') ? transform({ filename, code, minify: true, targets }).code : code;
 
 async function files(directory, prefix = '') {
   return (await Promise.all((await readdir(directory, { withFileTypes: true })).map(async entry => {
@@ -117,12 +121,12 @@ try {
       }
       body = Buffer.from(html);
     }
-    await writeFile(join(temporary, name), body);
+    await writeFile(join(temporary, name), minified(name, body));
   }
   for (const name of await files(join(source, 'assets'))) {
     if (built.has(name)) throw Error(`빌드 출력과 정적 파일의 이름이 겹친다: ${name}`);
     await mkdir(dirname(join(temporary, name)), { recursive: true });
-    await writeFile(join(temporary, name), await readFile(join(source, 'assets', name)));
+    await writeFile(join(temporary, name), minified(name, await readFile(join(source, 'assets', name))));
   }
   await localPages(source, temporary);
   const expected = await files(temporary);

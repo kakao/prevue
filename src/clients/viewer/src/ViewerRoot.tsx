@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { ViewerShell } from './app/ViewerShell';
+import { ViewerShell, type WorkspaceActions } from './app/ViewerShell';
+import { workspaceView } from './app/workspace-view';
 import { findHosts } from './host';
 import { BuildNotice } from './components/BuildNotice';
 import { FileRail } from './components/FileRail';
@@ -15,11 +16,10 @@ import { StatusPill } from './components/StatusPill';
 import { TooltipLayer } from './components/Tooltip';
 import { ChoicePopover, PointOverlay, type PointActions } from './components/PointOverlay';
 import { VacantTab } from './components/VacantTab';
-import { Workspace, WorkspaceHeader, type WorkspaceActions } from './components/Workspace';
 import type { Connection } from './session';
 import type { ShortcutGroup } from './shortcuts';
-import type { SceneDock } from './runtime/resize-scene';
 import type { ViewerState } from './state';
+import type { SceneDock } from './widgets/workspace';
 
 type ViewerProps = {
   state: ViewerState | null;
@@ -38,7 +38,7 @@ type ViewerProps = {
 };
 
 export function ViewerRoot(props: ViewerProps) {
-  const { state, quickOpen, statusState = state, connection, draw = 0, onDraw, onReady } = props;
+  const { state, quickOpen, statusState = state, connection, draw = 0, onDraw, onReady, workspace, dock } = props;
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
     if (!bar) return;
@@ -54,12 +54,13 @@ export function ViewerRoot(props: ViewerProps) {
   return <ViewerShell attach={attach} commit={commit} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
-    capsule={hosts && <NotificationCapsule />}>
+    capsule={hosts && <NotificationCapsule />}
+    workspace={workspaceView(hosts ? state : null)} dock={dock} actions={workspace}>
     {hosts && <Screens {...props} hosts={hosts} />}
   </ViewerShell>;
 }
 
-function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, board, workspace, dock, point }:
+function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, board, point }:
   ViewerProps & { hosts: ReturnType<typeof findHosts> }) {
   const gallery = useGalleryShown(state, connection);
   const { files, ready } = useLayer();
@@ -73,8 +74,6 @@ function Screens({ state, quickOpen, draw = 0, connection = null, app = null, sh
     <PreviewBoard board={state?.board ?? null} screen={screen} hosts={hosts.board} actions={board} />
     <QuickOpen quickOpen={quickOpen} />
     <VacantTab screen={screen} vacant={state?.vacant ?? null} host={hosts.vacant} />
-    <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />
-    <WorkspaceHeader state={state} hosts={hosts.workspaceHeader} actions={workspace} />
     <PointOverlay actions={point} />
     <ChoicePopover choice={state?.choice ?? null} repo={state?.header?.repo} host={hosts.chooser} actions={point} />
     <ShortcutHelp table={shortcuts} host={hosts.help} />

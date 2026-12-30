@@ -3,13 +3,13 @@ import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { MessagesContext } from './messages';
 import { loadApp } from './app/loadApp';
+import type { WorkspaceActions } from './app/ViewerShell';
 import { openFile, quickOpen } from './app/openFile';
 import { boardMarks, moveCursor } from './runtime/board';
 import { serverText, phrase } from './runtime/strings';
 import { closeRailDrawer, jumpTab, stepTab, tabCount } from './components/FileRail';
 import type { PointActions } from './components/PointOverlay';
 import { closeDirPop } from './components/ProjectHeader';
-import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
 import { closeGallery, closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
 import { helpOpen, toggleHelp } from './components/ShortcutHelp';
@@ -19,6 +19,7 @@ import { watchInput } from './runtime/input';
 import { session, store } from './runtime/store';
 import { activeKey, type ViewerState } from './state';
 import { ViewerRoot } from './ViewerRoot';
+import { menus } from './widgets/workspace';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
 import { cancelChoice, choose, clearPick, closeCard, followChooser, forgetPreviewIndex, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
 
@@ -41,7 +42,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   const workspaceActions: WorkspaceActions = {
     exit: exitFocus,
     zoomIn: workspace.zoomIn, zoomOut: workspace.zoomOut, zoomFit: workspace.zoomFit,
-    zoomMenuPick: workspace.zoomMenuPick, toggleZoomMenu: workspace.toggleZoomMenu,
+    zoomReal: workspace.zoomReal,
     pickSystemUi,
   };
   const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump: preview => jump(preview, openFile), close: clearPick };
@@ -56,8 +57,8 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   const removeShortcuts = installShortcuts(shortcuts, actions, {
     chooserOpen: () => !!document.getElementById('chooser')?.classList.contains('on'),
     cancelChoice,
-    closeZoomMenu: workspace.closeZoomMenu,
-    closeDeviceMenu: workspace.closeDeviceMenu,
+    closeZoomMenu: () => menus.close('zoom'),
+    closeDeviceMenu: () => menus.close('orientation') || menus.close('device'),
     closeDirPop,
     closeRailDrawer,
     closeCard,

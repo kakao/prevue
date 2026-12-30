@@ -6,12 +6,12 @@ import { stuckHead } from '../runtime/board';
 import { store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
-import { drag, dropPress, letGo, press, pressing, release, wheel } from './input';
-import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, noteShown, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
+import { byPick, clearPick, flatten, hitIn, hover, imageSize, leave, narrow, noteShown, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
 import { createPickRequests } from './pick-life';
 import { createResizeController } from './resize';
-import { zoomView } from './view';
-import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomLabel, zoomTransform, type Zoom } from './zoom';
+import { connectStageInput, createDeviceInput, deviceWheel, menus, zoomView } from '../widgets/workspace';
+import { containScale } from '../shared/lib/image-point';
+import { clampZoom, frameOrigin, realZoom, rebaseZoom, zoomAt, zoomLabel, zoomTransform, type Zoom } from './zoom';
 
 export type WorkspaceParts = {
   focusView: HTMLElement; wrap: HTMLElement; stage: HTMLElement; shot: HTMLImageElement; box: HTMLElement; pickBox: HTMLElement; marks: HTMLElement;
@@ -34,6 +34,13 @@ export type Workspace = ReturnType<typeof createWorkspace>;
 
 export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, marks, scene, insetMarks, geometry, panel, zoomCtl, header }: WorkspaceParts, signal: AbortSignal) {
   let all: Hit[] = [], nodes: Hit[] = [], ready = false;
+  const device = createDeviceInput({
+    async touch(type, x, y) {
+      const response = await post('/viewer/touch', { x, y, type });
+      if (!response.ok) flash(phrase('input.touch.failed', { status: response.status }));
+    },
+    wheel: payload => post('/viewer/wheel', payload),
+  });
 
   function renarrow() { if (ready) nodes = narrow(all); }
 
@@ -107,12 +114,11 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       ready = false;
     }
     const interactive = !!(f && f.interactive);
-    if (!interactive) dropPress();
-    panel.hidden = !f; zoomCtl.hidden = !f;
-    if (!f) closeZoomMenu();
+    if (!interactive) { device.drop(); menus.close('device'); }
     stage.classList.toggle('live', interactive);
     ppd = f ? f.pxPerDp || null : null;
     if (!f || f.previewId !== zoomFor) {
+      menus.closeAll();
       resizeUI.disable();
       zoomFor = f?.previewId ?? null;
       fullW = fullH = sentW = 0;
@@ -251,31 +257,15 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   const interactiveNow = () => !!(store.st && store.st.focus && store.st.focus.interactive);
   const dropCard = () => { if (pointedImage() === shot) clearPick(); };
   const pointing = (e: MouseEvent) => !interactiveNow() || e.altKey;
-  stage.addEventListener('mousemove', e => {
+  function hoverAt(e: MouseEvent | null) {
+    if (!e) { leave(box, marks); return; }
     const on = ready && pointing(e);
     marks.classList.toggle('over', on);
     if (on) outline(marks, nodes, layoutScale());
     hover(box, on ? hitIn(nodes, ...pos(e)) ?? null : null, layoutScale());
-  }, { signal });
-  stage.addEventListener('mouseleave', () => leave(box, marks), { signal });
+  }
 
-  stage.addEventListener('mousedown', e => {
-    if (e.button !== 0) return;
-    const at = pos(e);
-    if (resizeUI.moving() && (spaceHeld || !interactiveNow() || e.altKey || !resizeUI.settle())) return;
-    if (spaceHeld || (!interactiveNow() && zoom.z > 1 && !e.altKey)) { startPan(e); return; }
-    if (!interactiveNow() || e.altKey) return;
-    e.preventDefault();
-    dropCard();
-    press(...at);
-  }, { signal });
-  window.addEventListener('mousemove', e => { if (pressing()) drag(...pos(e)); }, { signal });
-  window.addEventListener('mouseup', e => { if (pressing()) release(...pos(e)); }, { signal });
-
-  stage.addEventListener('click', async e => {
-    if (resizeUI.moving()) return;
-    if (panned) { panned = false; return; }
-    if (interactiveNow() && !e.altKey) return;
+  async function pick(e: MouseEvent) {
     if (!ready || !store.st?.focus) return;
     const latest = picks.begin();
     const valid = () => !signal.aborted && latest() && !!store.st?.focus;
@@ -290,18 +280,18 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     await loading;
     if (!valid() || loading !== treeLoad || !ready || shownTree !== treeUrl) return;
     const n = hitIn(nodes, ...pos(e));
-    if (!n) { if (pointedImage() === shot) clearPick(); return; }
+    if (!n) { dropCard(); return; }
     const st = store.st, f = st.focus!, b = st.board;
     pointAt({
       list: nodes, img: shot, picture: shownTree, state: st, hover: box, pick: pickBox, marks, host: focusView, scale: layoutScale, previewId: f.previewId,
       dpPerPx: f.pxPerDp ? 1 / f.pxPerDp : null,
       seen: { file: b?.file ?? null, fn: b?.groups.find(g => g.cards.some(c => c.index === b.focus))?.name ?? null },
     }, n);
-  }, { signal });
+  }
 
   let zoom: Zoom = { z: 1, x: 0, y: 0 };
-  let zoomFor: string | null = null, spaceHeld = false, panned = false, ppd: number | null = null;
-  function layoutScale() { return containScale(shot.offsetWidth, shot.offsetHeight, shot) || 1; }
+  let zoomFor: string | null = null, ppd: number | null = null;
+  function layoutScale() { return containScale({ w: shot.offsetWidth, h: shot.offsetHeight }, imageSize(shot)) || 1; }
   function realZ() {
     const sceneScale = resizeUI.pxPerDp();
     const imageScale = !sceneScale && ppd && (fullW || shot.naturalWidth) ? layoutScale() : null;
@@ -342,71 +332,22 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   const zoomCenter = (f: number) => zoomTo(zoom.z * f);
   const zoomIn = () => zoomCenter(1.25), zoomOut = () => zoomCenter(1 / 1.25), zoomFit = () => setZoom(1, 0, 0, true);
 
-  let zoomByKey = false;
-  function closeZoomMenu() {
-    if (!zoomView.get().menu) return false;
-    zoomView.set({ menu: false });
-    const menu = document.getElementById('zoomMenu'), active = document.activeElement as HTMLElement | null;
-    if (menu && active && menu.contains(active)) { if (zoomByKey) document.getElementById('zoomPct')?.focus({ preventScroll: true }); else active.blur(); }
-    return true;
-  }
-  function toggleZoomMenu(byKey: boolean) {
-    const on = !zoomView.get().menu;
-    if (on) zoomByKey = byKey;
-    zoomView.set({ menu: on });
-  }
-  function zoomMenuPick(z: string) {
-    closeZoomMenu();
-    if (z === 'fit') zoomFit();
-    else zoomTo((realZ() || 1) * Number(z));
-  }
-  addEventListener('pointerdown', e => { const ctl = document.getElementById('zoomCtl'); if (!ctl || !ctl.contains(e.target as Node)) closeZoomMenu(); }, { signal });
+  const zoomReal = (times: number) => zoomTo((realZ() || 1) * times);
   addEventListener('resize', () => { fitStage(); setZoom(zoom.z, zoom.x, zoom.y, false); }, { signal });
   shot.addEventListener('load', () => { noteFull(); fitStage(); }, { signal });
 
-  wrap.addEventListener('wheel', e => {
-    if (focusView.hidden) return;
-    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomAround(zoom.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY, false); }
-    else if (interactiveNow()) { e.preventDefault(); if (!resizeUI.moving()) { dropCard(); wheelAt(e); } }
-    else if (zoom.z > 1) { e.preventDefault(); setZoom(zoom.z, zoom.x - e.deltaX, zoom.y - e.deltaY, false); }
-  }, { passive: false, signal });
-
   function wheelAt(e: WheelEvent) {
-    const scale = layoutScale(), position = pos(e);
     const image = { w: fullW || shot.naturalWidth, h: fullH || shot.naturalHeight };
-    const { x, y, dx, dy } = wheelInput(e, position, image, e.deltaMode === 2 ? wrap.clientHeight : 0, scale, zoom.z);
-    wheel(x, y, dx, dy);
+    const { x, y, dx, dy } = deviceWheel(e, pos(e), image, e.deltaMode === 2 ? wrap.clientHeight : 0, layoutScale() * zoom.z);
+    device.wheel(x, y, dx, dy);
   }
-
-  function startPan(e: MouseEvent) {
-    e.preventDefault();
-    const sx = e.clientX, sy = e.clientY, ox = zoom.x, oy = zoom.y;
-    stage.classList.add('panning');
-    const move = (ev: MouseEvent) => {
-      if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 3) panned = true;
-      setZoom(zoom.z, ox + ev.clientX - sx, oy + ev.clientY - sy, false);
-    };
-    const up = () => { stage.classList.remove('panning'); removeEventListener('mousemove', move); removeEventListener('mouseup', up); };
-    addEventListener('mousemove', move, { signal });
-    addEventListener('mouseup', up, { signal });
-  }
-
-  const typing = (t: HTMLElement | null) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-  addEventListener('keydown', e => {
-    const t = e.target as HTMLElement | null;
-    if (e.code !== 'Space' || focusView.hidden || typing(t) || (t?.closest && t.closest('button, [role=button]'))) return;
-    e.preventDefault();
-    if (!spaceHeld) { spaceHeld = true; stage.classList.add('grab'); }
-  }, { signal });
-  addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; stage.classList.remove('grab'); } }, { signal });
-  addEventListener('blur', () => { spaceHeld = false; stage.classList.remove('grab'); letGo(); }, { signal });
 
   const resizeUI = createResizeController({
     root: scene, geometry, shot, stage, wrap, getZoom: () => zoom,
     preparation(on, failed) {
       if (failed) prepareFailed();
       zoomView.set({ disabled: on });
-      if (on) closeZoomMenu();
+      if (on) menus.close('zoom');
     },
     firstFrame,
     originalSize() { const c = findCard(store.st?.board, store.st?.board?.focus); return c ? { w: c.widthDp, h: c.heightDp } : null; },
@@ -428,6 +369,29 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       reportViewport();
     },
   });
+
+  resizeUI.dock.view.subscribe(() => {
+    const { posture, orientFixed } = resizeUI.dock.view.get();
+    if (!posture || orientFixed) menus.close('orientation');
+  });
+  connectStageInput({ stage, wrap }, device, {
+    shown: () => !focusView.hidden,
+    interactive: interactiveNow,
+    moving: resizeUI.moving,
+    settle: resizeUI.settle,
+    zoomed: () => zoom.z > 1,
+    toDevice: pos,
+    hover: hoverAt,
+    pick,
+    dismissPick: dropCard,
+    startPan() {
+      const { x, y } = zoom;
+      return (dx, dy) => setZoom(zoom.z, x + dx, y + dy, false);
+    },
+    pan: (dx, dy) => setZoom(zoom.z, zoom.x + dx, zoom.y + dy, false),
+    zoom: (factor, x, y) => zoomAround(zoom.z * factor, x, y, false),
+    wheel: wheelAt,
+  }, signal);
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -452,8 +416,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   return {
     render, resetSession, fitStage, renarrow, syncHistory, morphIn, morphOut,
     image: () => shot,
-    zoomIn, zoomOut, zoomFit, zoomMenuPick, toggleZoomMenu, closeZoomMenu,
-    closeDeviceMenu: () => resizeUI.closeMenu(),
+    zoomIn, zoomOut, zoomFit, zoomReal,
     dock: resizeUI.dock,
   };
 }

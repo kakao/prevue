@@ -1,12 +1,13 @@
-import { memo, type ReactNode, type Ref } from 'react';
-import { WorkspacePanel, WorkspaceStage, zoomHost } from '../components/WorkspaceShell';
+import type { ReactNode, Ref } from 'react';
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
 import { Glyph } from '../preparation/PreparationScene';
+import { WorkspaceBack, WorkspacePanel, WorkspaceStage, WorkspaceTitle, ZoomControls, type SceneDock, type ZoomActions } from '../widgets/workspace';
+import type { WorkspaceView } from './workspace-view';
 
-const Stage = memo(WorkspaceStage);
+export type WorkspaceActions = ZoomActions & { exit(): void; pickSystemUi(choice: string): void };
 
-export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, controls, notice, children, capsule }: {
+export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, controls, notice, children, capsule, workspace = null, dock, actions }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
   openFile?: ReactNode;
@@ -14,8 +15,12 @@ export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, co
   notice?: ReactNode;
   children?: ReactNode;
   capsule?: ReactNode;
+  workspace?: WorkspaceView | null;
+  dock?: SceneDock;
+  actions?: WorkspaceActions;
 }) {
   const { phrase } = useMessages();
+  const { header = null, systemUi, deviceInsets, size } = workspace ?? {};
   return <>
     <header className="bar" id="bar" ref={attach}>
       <div className="bar-row">
@@ -27,9 +32,9 @@ export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, co
               <path d="M6 2.75v10.5M3.5 5.5h1M3.5 7.5h1" strokeLinecap="round" />
             </svg>
           </button>
-          <button className="back" id="back" type="button" hidden />
+          <WorkspaceBack header={header} onExit={actions?.exit} />
         </div>
-        <div className="ws-title" id="wsTitle" hidden />
+        <WorkspaceTitle header={header} />
         <div className="bar-r" id="barR">{controls}</div>
       </div>
       <div className="progress" />
@@ -50,11 +55,11 @@ export function ViewerShell({ attach, commit, openFile = <QuickOpenButton />, co
       {children}
       <section id="vacantView" className="vacant" hidden />
       <section id="boardView" hidden><div className="board" id="cards" /></section>
-      <section id="focusView" hidden><Stage /></section>
+      <section id="focusView" hidden={!workspace}><WorkspaceStage deviceInsets={deviceInsets} size={size} /></section>
     </main>
     {capsule}
-    <div className="panel" id="panel" role="toolbar" data-t-aria-label="panel.label" aria-label={phrase('panel.label')} hidden><WorkspacePanel /></div>
-    {zoomHost(undefined, undefined, true)}
+    <WorkspacePanel shown={!!workspace} dock={dock} systemUi={systemUi} deviceInsets={deviceInsets} onSystemUi={actions?.pickSystemUi} />
+    <ZoomControls shown={!!workspace} ready={!!dock} actions={actions} />
   </>;
 }
 
