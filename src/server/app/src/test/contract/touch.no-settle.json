@@ -18,12 +18,12 @@
     "exitCode": 0,
     "rendered": null,
     "fresh": null,
+    "inputSent": true,
+    "actionSucceeded": true,
     "type": "tap",
     "x": 10,
     "y": 10,
     "by": "agent",
-    "settled": false,
-    "inputSent": true,
-    "actionSucceeded": true
+    "settled": false
   }
 }

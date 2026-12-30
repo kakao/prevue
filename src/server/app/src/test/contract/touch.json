@@ -49,6 +49,8 @@
     "exitCode": 0,
     "rendered": true,
     "fresh": true,
+    "inputSent": true,
+    "actionSucceeded": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",
@@ -81,8 +83,6 @@
     "point": [
       10,
       10
-    ],
-    "inputSent": true,
-    "actionSucceeded": true
+    ]
   }
 }

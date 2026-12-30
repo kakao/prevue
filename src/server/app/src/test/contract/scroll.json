@@ -63,6 +63,8 @@
     "exitCode": 0,
     "rendered": true,
     "fresh": true,
+    "inputSent": true,
+    "actionSucceeded": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",
@@ -104,8 +106,6 @@
     },
     "appeared": [],
     "disappeared": [],
-    "passed": [],
-    "inputSent": true,
-    "actionSucceeded": true
+    "passed": []
   }
 }

@@ -34,9 +34,7 @@
       "focus": "number",
       "fresh": "boolean",
       "gen": "number",
-      "ok": "boolean",
-      "rendered": "boolean",
-      "stale": {}
+      "rendered": "boolean"
     },
     "bootstrapMs": "number",
     "borrowedCount": "null",
@@ -337,8 +335,6 @@
     "shownBy": "viewer",
     "shownAt": "<at>",
     "board": {
-      "ok": true,
-      "stale": {},
       "rendered": true,
       "fresh": true,
       "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",

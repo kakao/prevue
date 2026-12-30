@@ -118,8 +118,8 @@ class ResultMapperTest {
         assertEquals(true, empty["ok"])
         image(empty["last"] as Map<*, *>, false, null, null)
         val board = body["board"] as Map<*, *>
-        assertEquals(BoardSnapshot(view, stale).toJson(), board)
-        image(board, true, false, false)
+        assertEquals(BoardSnapshot(view, stale).toJson() - setOf("ok", "stale"), board)
+        assertEquals(listOf(false, false), listOf(board["rendered"], board["fresh"]))
         image(CardSnapshot(drawn, stale, previous = true, changed = null).toJson(), false, true, false)
         assertEquals(listOf(true, false), ((board["cards"] as List<*>).first() as Map<*, *>).let { listOf(it["rendered"], it["fresh"]) })
         val failed = status.copy(last = ShowResult(shot.copy(out = shot.out.copy(ok = false)), stale)).toJson()

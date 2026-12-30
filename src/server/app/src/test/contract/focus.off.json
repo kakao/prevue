@@ -15,9 +15,9 @@
     "exitCode": 0,
     "rendered": null,
     "fresh": null,
-    "focus": 0,
-    "interactive": false,
     "inputSent": null,
-    "actionSucceeded": true
+    "actionSucceeded": true,
+    "focus": 0,
+    "interactive": false
   }
 }

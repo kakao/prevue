@@ -80,6 +80,8 @@ class ActionAnswerTest {
         assertEquals(true, scroll.toJson()["ok"])
         val broken = scroll.copy(result = failed, target = ActionOutcome.UNKNOWN).reply()
         assertEquals(422, broken.status)
+        val judged = listOf("ok", "exitCode", "rendered", "fresh", "inputSent", "actionSucceeded")
+        assertEquals(judged, Verdict.of(Scroll, broken).keys.take(judged.size))
         Verdict.of(Scroll, broken).checkResult(ok = false, action = null, rendered = false, fresh = null)
     }
 

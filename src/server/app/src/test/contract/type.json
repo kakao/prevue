@@ -46,6 +46,8 @@
     "exitCode": 0,
     "rendered": true,
     "fresh": true,
+    "inputSent": true,
+    "actionSucceeded": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",
@@ -74,8 +76,6 @@
     "treeUrl": "/Card1-0.viewinfo.json?t=<t>",
     "frames": 7,
     "settled": true,
-    "stale": {},
-    "inputSent": true,
-    "actionSucceeded": true
+    "stale": {}
   }
 }

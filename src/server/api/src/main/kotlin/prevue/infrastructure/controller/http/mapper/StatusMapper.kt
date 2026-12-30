@@ -23,7 +23,7 @@ internal fun Status.toJson(): Map<String, Any?> = mapOf(
     "borrowedFrom" to module.borrowedFrom, "borrowedCount" to module.borrowedCount,
     "modules" to module.modules, "renderModules" to renderModules,
     "preview" to preview?.toJson(), "shownBy" to shownBy, "shownAt" to shownAt,
-    "board" to board?.let { BoardSnapshot(it, stale).toJson() }, "interactive" to interactive, "reloadPending" to reloadPending,
+    "board" to board?.let { BoardSnapshot(it, stale).cardsJson() }, "interactive" to interactive, "reloadPending" to reloadPending,
     "compilerWarm" to engine.compilerWarm, "bootstrapMs" to engine.bootstrapMs,
     "loaderGen" to engine.loaderGen, "tasksOnLoader" to engine.tasksOnLoader,
     "overlay" to engine.overlay, "out" to engine.out, "outBytes" to engine.outBytes, "outMaxBytes" to engine.outMaxBytes,

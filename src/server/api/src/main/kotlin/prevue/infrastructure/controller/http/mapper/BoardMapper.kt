@@ -16,7 +16,9 @@ internal fun BoardView.toJson(render: RenderAssessment): Map<String, Any?> = map
 )
 
 internal fun BoardSnapshot.toJson(): Map<String, Any?> =
-    mapOf("ok" to true, "stale" to assessment.stale.staleJson()) + assessment.overall.imageFields() + board.toJson(assessment)
+    mapOf("ok" to true, "stale" to assessment.stale.staleJson()) + cardsJson()
+
+internal fun BoardSnapshot.cardsJson(): Map<String, Any?> = assessment.overall.imageFields() + board.toJson(assessment)
 
 internal fun CardSnapshot.toJson(): Map<String, Any?> =
     result.toJson() + renderAnswer().fields() + (changed?.let { mapOf("changed" to it) } ?: emptyMap())

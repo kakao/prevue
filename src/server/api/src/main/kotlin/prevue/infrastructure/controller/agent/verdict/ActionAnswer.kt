@@ -23,7 +23,7 @@ internal fun ActionResult.reply(): Reply {
         is TypeResult.InputFailed -> toJson() + ("error" to why)
         is TypeResult -> toJson()
     }
-    val body = details + assessment.fields()
+    val body = assessment.fields() + (details - "ok")
     val miss = when (this) {
         is TouchResult.Missed -> miss
         is ScrollResult.Missed -> miss
