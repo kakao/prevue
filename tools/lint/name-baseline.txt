@@ -119,8 +119,8 @@ src/server/infra/src/main/kotlin/prevue/infrastructure/source/PreviewLocator.kt 
 src/server/infra/src/main/kotlin/prevue/infrastructure/source/ProjectFiles.kt  name/meaningless  10
 src/server/infra/src/main/kotlin/prevue/infrastructure/source/ValueDirs.kt  name/meaningless  1
 src/server/infra/src/main/kotlin/prevue/infrastructure/store/FileGalleryShots.kt  name/meaningless  12
-src/clients/watcher/src/main/kotlin/prevue/watcher/PollingBuildWatcher.kt  name/meaningless  3
-src/clients/watcher/src/main/kotlin/prevue/watcher/PollingSourceWatcher.kt  name/meaningless  14
+src/server/inbound/watcher/src/main/kotlin/prevue/watcher/PollingBuildWatcher.kt  name/meaningless  3
+src/server/inbound/watcher/src/main/kotlin/prevue/watcher/PollingSourceWatcher.kt  name/meaningless  14
 src/server/infra/src/test/kotlin/prevue/infrastructure/bindings/WatchesTest.kt  name/meaningless  3
 src/server/infra/src/test/kotlin/prevue/infrastructure/compile/KeptOverlayTest.kt  name/meaningless  3
 src/server/infra/src/test/kotlin/prevue/infrastructure/compile/LiveLiteralTablesTest.kt  name/meaningless  1
@@ -137,7 +137,7 @@ src/server/infra/src/test/kotlin/prevue/infrastructure/render/ResourceOverlayTes
 src/server/infra/src/test/kotlin/prevue/infrastructure/source/PreviewLocatorTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/source/ProjectFilesTest.kt  name/meaningless  2
 src/server/infra/src/test/kotlin/prevue/infrastructure/store/FileGalleryShotsTest.kt  name/meaningless  12
-src/clients/watcher/src/test/kotlin/prevue/watcher/PollingBuildWatcherTest.kt  name/meaningless  9
-src/clients/watcher/src/test/kotlin/prevue/watcher/PollingSourceWatcherTest.kt  name/meaningless  7
+src/server/inbound/watcher/src/test/kotlin/prevue/watcher/PollingBuildWatcherTest.kt  name/meaningless  9
+src/server/inbound/watcher/src/test/kotlin/prevue/watcher/PollingSourceWatcherTest.kt  name/meaningless  7
 src/server/json/src/main/kotlin/prevue/infrastructure/json/Json.kt  name/meaningless  23
 src/server/json/src/test/kotlin/prevue/infrastructure/json/JsonTest.kt  name/meaningless  2

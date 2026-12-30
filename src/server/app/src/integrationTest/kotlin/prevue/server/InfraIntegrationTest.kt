@@ -71,12 +71,12 @@ class InfraIntegrationTest {
             assertTrue((saved as ReloadResult.Rendered).result.ok)
             ws.awaitBoardFilled(timeoutMs = 60_000)
         }
-        assertEquals("닫음: BootingEngine → HotCompiler", logs.last())
+        assertEquals("닫음: WatchPool → BootingEngine → HotCompiler", logs.last())
     }
 
     @Test fun `감시를 끄면 추가 루트를 주어도 감시 포트와 루트가 없다`() = runBlocking {
         val copy = PearlFixture.appCopy(File(dir, "no-watch"))
-        withGraph(config.copy(watching = false, extraWatch = listOf(dir))) { graph ->
+        val logs = withGraph(config.copy(watching = false, extraWatch = listOf(dir))) { graph ->
             assertTrue(graph.workspace.watchRoots.isEmpty())
             graph.startServer()
             val uc = graph
@@ -94,7 +94,7 @@ class InfraIntegrationTest {
             val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
             assertTrue(shown.ok, shown.message.toString())
         }
-        Unit
+        assertEquals("닫음: BootingEngine → HotCompiler", logs.last())
     }
 
     @Test fun `링크로 연 프리뷰는 감시 중인 원본을 저장하면 같은 탭에서 다시 그린다`() = runBlocking {

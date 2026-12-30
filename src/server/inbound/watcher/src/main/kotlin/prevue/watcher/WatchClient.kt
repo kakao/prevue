@@ -47,11 +47,11 @@ class BuildTargets(
 
 class FileWatcher(
     roots: List<File>, valueDirs: List<File>, targets: BuildTargets,
-    io: CoroutineDispatcher, nowNs: () -> Long, nowMs: () -> Long, nowInstant: () -> java.time.Instant,
+    dispatcher: CoroutineDispatcher, nowNs: () -> Long, nowMs: () -> Long, nowInstant: () -> java.time.Instant,
 ) : WatchClient {
-    private val sources = PollingSourceWatcher(nowNs, nowMs, roots, io)
-    private val values = PollingSourceWatcher(nowNs, nowMs, valueDirs, io, extension = "xml").apply { statSliceTicks = 1 }
-    private val builds = PollingBuildWatcher(nowInstant, targets.groups(), io)
+    private val sources = PollingSourceWatcher(nowNs, nowMs, roots, dispatcher)
+    private val values = PollingSourceWatcher(nowNs, nowMs, valueDirs, dispatcher, extension = "xml").apply { statSliceTicks = 1 }
+    private val builds = PollingBuildWatcher(nowInstant, targets.groups(), dispatcher)
 
     override val sourceStats get() = sources.stats
     override val buildStats get() = builds.stats

@@ -47,19 +47,19 @@ def read_layers(properties):
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
 # build-logic(D-140)의 convention plugin 도 제품 소스다.
-ROOTS = ("src/clients/watcher/src/main/kotlin/", "src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
+ROOTS = ("src/server/inbound/watcher/src/main/kotlin/", "src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
     "src/server/%s/src/main/kotlin/" % m for m in MODULES)
 # 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
 # 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
-OLD_ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
+OLD_ROOTS = ("src/clients/watcher/src/main/kotlin/", "src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
              "src/server/application/src/main/kotlin/", "src/server/infrastructure/src/main/kotlin/") + tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("application", "infrastructure", "entity", "domain", "json", "adapter/infra", "adapter/entry", "app") + MODULES) + (
              "plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/",
              "plugin/daemon/app/src/bridge/kotlin/",
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
 TEST_SETS = tuple((m, s) for m in ("app", "fake") + MODULES for s in ("test", "integrationTest")) + (("fake", "main"),)
-TEST_ROOTS = ("src/clients/watcher/src/test/kotlin/",) + tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
-OLD_TEST_ROOTS = ("src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("daemon", "test"), ("daemon", "integrationTest")))
+TEST_ROOTS = ("src/server/inbound/watcher/src/test/kotlin/",) + tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+OLD_TEST_ROOTS = ("src/clients/watcher/src/test/kotlin/", "src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("daemon", "test"), ("daemon", "integrationTest")))
 TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/|/fake/src/main/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
 LINT_BUILD = "build/lint"

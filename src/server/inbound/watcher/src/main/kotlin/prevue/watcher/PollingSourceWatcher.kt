@@ -18,7 +18,7 @@ internal class PollingSourceWatcher(
     private val nowNs: () -> Long,
     private val nowMs: () -> Long,
     private val roots: List<File>,
-    private val io: kotlinx.coroutines.CoroutineDispatcher,
+    private val dispatcher: kotlinx.coroutines.CoroutineDispatcher,
     private val extension: String = "kt",
 ) {
     var hotPeriodMs = 100L
@@ -35,7 +35,7 @@ internal class PollingSourceWatcher(
     val stats: Map<String, Any?> get() = samples.value
 
     fun changes(hot: () -> List<String>, alreadyShown: (String, Long) -> Boolean): Flow<FileBatch> =
-        flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(io)
+        flow { Scan(hot, alreadyShown).run(this) }.buffer(Channel.RENDEZVOUS).flowOn(dispatcher)
 
     private class Batch {
         val changed = LinkedHashSet<File>()

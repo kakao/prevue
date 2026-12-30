@@ -1,7 +1,7 @@
 package prevue.server
 
 import prevue.domain.model.WatchRoot
-import prevue.common.PrevueDispatchers
+import prevue.infrastructure.bindings.Closer
 import prevue.infrastructure.bindings.Watches
 import prevue.watcher.FileWatcher
 import prevue.watcher.BuildTargets
@@ -29,10 +29,10 @@ import prevue.infrastructure.store.InMemoryWorkspaceStore
 @BindingContainer
 internal object ServerBindings {
     @Provides @SingleIn(AppScope::class)
-    fun watchClient(watches: Watches, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, clock: Clock): WatchClient? =
+    fun watchClient(watches: Watches, closer: Closer, monotonic: MonotonicClock, clock: Clock): WatchClient? =
         if (!watches.watching) null else FileWatcher(
             watches.roots, watches.valueDirs, BuildTargets(watches.ownOut, watches.depOut, watches.resources, watches.buildFiles),
-            dispatchers.io, monotonic::nowNs, clock::nowMs, clock::nowInstant,
+            closer.own(WatchPool()).dispatcher, monotonic::nowNs, clock::nowMs, clock::nowInstant,
         )
 
     @Provides

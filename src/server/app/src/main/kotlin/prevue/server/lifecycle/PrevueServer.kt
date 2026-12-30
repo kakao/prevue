@@ -1,5 +1,8 @@
 package prevue.server
 
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
@@ -18,6 +21,16 @@ import prevue.infrastructure.bindings.EntryPoints
 import prevue.infrastructure.bindings.Closer
 import prevue.common.PrevueDispatchers
 import prevue.common.MonotonicClock
+
+internal class WatchPool : AutoCloseable {
+    private val executor = Executors.newFixedThreadPool(2) { Thread(it, "prevue-watcher") }
+    val dispatcher = executor.asCoroutineDispatcher()
+
+    override fun close() {
+        dispatcher.close()
+        executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+    }
+}
 
 class PrevueServer(
     private val idleTimeoutMs: Long = 0,
