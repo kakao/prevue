@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { QuickOpenButton } from '../features/quick-open';
 import { useMessages } from '../messages';
+import { BoardFrame } from '../widgets/preview-board';
 import { Glyph } from '../preparation/PreparationScene';
 import { FileRail, RailToggle, type RailView } from '../widgets/file-rail';
 import { WorkspaceBack, WorkspacePanel, WorkspaceStage, WorkspaceTitle, ZoomControls, type SceneDock, type ZoomActions } from '../widgets/workspace';
@@ -8,13 +9,14 @@ import type { WorkspaceView } from './workspace-view';
 
 export type WorkspaceActions = ZoomActions & { exit(): void; pickSystemUi(choice: string): void };
 
-export function ViewerShell({ attach, commit, rail = null, openFile = <QuickOpenButton />, controls, notice, children, capsule, workspace = null, dock, actions }: {
+export function ViewerShell({ attach, commit, rail = null, openFile = <QuickOpenButton />, controls, notice, board = <BoardFrame />, children, capsule, workspace = null, dock, actions }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
   rail?: RailView | null;
   openFile?: ReactNode;
   controls?: ReactNode;
   notice?: ReactNode;
+  board?: ReactNode;
   children?: ReactNode;
   capsule?: ReactNode;
   workspace?: WorkspaceView | null;
@@ -45,7 +47,7 @@ export function ViewerShell({ attach, commit, rail = null, openFile = <QuickOpen
     <main ref={commit}>
       {children}
       <section id="vacantView" className="vacant" hidden />
-      <section id="boardView" hidden><div className="board" id="cards" /></section>
+      {board}
       <section id="focusView" hidden={!workspace}><WorkspaceStage deviceInsets={deviceInsets} size={size} /></section>
     </main>
     {capsule}

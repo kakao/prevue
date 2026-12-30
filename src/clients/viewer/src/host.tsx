@@ -1,10 +1,9 @@
-import type { BoardHosts } from './components/PreviewBoard';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
   bar: HTMLElement; brand: HTMLElement; app: HTMLElement;
-  railAll: HTMLElement; stale: HTMLElement; board: BoardHosts; help: HTMLElement;
+  railAll: HTMLElement; stale: HTMLElement; help: HTMLElement;
   vacant: HTMLElement; chooser: HTMLElement;
 };
 
@@ -14,7 +13,7 @@ export function findHosts(viewer: HTMLElement): Hosts {
   return {
     bar: $('bar'), brand: $('brand'), app: $('app'),
     railAll: $('railAll'),
-    stale: $('staleBar'), board: { view: $('boardView'), cards: $('cards') },
+    stale: $('staleBar'),
     help: panel('help'),
     vacant: $('vacantView'), chooser: panel('chooser'),
   };

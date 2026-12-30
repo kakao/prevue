@@ -282,7 +282,7 @@ try {
   await evaluate(`document.querySelector('#rlH').value='500'`); await key("Enter");
   await untilOperable(until, `__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500`);
   await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="size"] [data-part="size"]').textContent==='751×500'`, "기기에서 들어간 dp 숫자를 바로 고친다");
-  await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] .v b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "기기가 아니면 폭 · 높이 슬라이더와 지금 값");
+  await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "기기가 아니면 폭 · 높이 슬라이더와 지금 값");
   await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/resize')__resizes++;return __f(u,o)}`);
   const trackAt = async (axis, v) => evaluate(`(()=>{const r=document.querySelector('#pnSl [data-axis="${axis}"] [data-part="track"]').getBoundingClientRect();return {x:r.left+(${v}-240)/1360*r.width,y:r.top+r.height/2}})()`);
   const w0 = await evaluate(`document.querySelector('#ua .stage').offsetWidth`);
@@ -298,7 +298,7 @@ try {
   for (let i = 0; i < 3; i++) await key("ArrowRight");
   for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", modifiers: 8 });
   await pause(100);
-  await check(`__resizes>0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] .v b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누를 때마다 바로 보낸다");
+  await check(`__resizes>0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누를 때마다 바로 보낸다");
   await untilOperable(until, `__store.st.focus.size?.heightDp===513`);
   await key("End");
   await untilOperable(until, `__store.st.focus.size?.heightDp===1600`);
@@ -371,7 +371,7 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", 700)), button: "left", buttons: 1 }); await pause(100);
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await trackAt("w", 700)), button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until);
-  await check(`document.querySelector('#rlW').value===String(${wNow}) && document.querySelector('#pnSl [data-axis="w"] .v b').textContent===String(${wNow})`, "요청이 실패하면 틀 · 숫자 · 슬라이더가 지금 크기로 돌아온다");
+  await check(`document.querySelector('#rlW').value===String(${wNow}) && document.querySelector('#pnSl [data-axis="w"] b').textContent===String(${wNow})`, "요청이 실패하면 틀 · 숫자 · 슬라이더가 지금 크기로 돌아온다");
   await evaluate(`window.fetch=__realFetch;document.activeElement.blur()`);
   await pick("duo", "device==='duo'");
   await check(`document.querySelector('#insetBtn')?.getAttribute('aria-pressed')==='true' && !document.querySelector('#insetOverlay').hidden`, "비기기 크기를 거쳐 기기로 돌아오면 인셋 영역 보기가 켜진 그대로");

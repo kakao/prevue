@@ -1,5 +1,5 @@
 import { fetchPreviewFiles, get, post } from '../runtime/api';
-import { setCursor, trees } from '../runtime/board';
+import { setCursor, trees, type CardParts } from '../widgets/preview-board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
@@ -220,7 +220,6 @@ export function followChooser(chooser: HTMLElement) {
   return () => cancelAnimationFrame(frame);
 }
 
-export type CardParts = { stage: HTMLElement; img: HTMLImageElement; box: HTMLElement; pick: HTMLElement; marks: HTMLElement };
 type TreeReply = { composeViewInfo?: TreeNode[] };
 export function pointCard(i: number, { stage, img, box, pick, marks }: CardParts, signal: AbortSignal) {
   let list: Hit[] | null = null, over = false, shown = img.complete && img.naturalWidth ? img.src : '';

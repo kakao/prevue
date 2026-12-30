@@ -38,7 +38,7 @@ export function viewerFile(url) {
   const dir = 'build/plugin/viewer/js/';
   const imports = {};
   for (const name of readdirSync(dir).filter(x => x.endsWith('.js'))) {
-    const text = readFileSync(dir + name, 'utf8').replace(/(from|import) "\.\//g, '$1 "prevue/');
+    const text = readFileSync(dir + name, 'utf8').replace(/(from|import)\s*"\.\//g, '$1 "prevue/');
     imports['/js/' + name] = imports['prevue/' + name] = moduleUrl(text);
   }
   imports['prevue/api-original'] = imports['prevue/api.js'];
