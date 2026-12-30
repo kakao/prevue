@@ -52,7 +52,7 @@ describe('뷰어 구조', () => {
   test('준비 스타일과 사전을 컴포넌트에서 직접 부르면 실패다', async () => {
     assert.deepEqual(await findings("import '../../static/preparation.css';", 'src/preparation/PreparationScene.tsx'),
       [[1, 'viewer/preparation-css-import', '../../static/preparation.css']]);
-    assert.deepEqual(await findings("export { phrase } from '../runtime/strings.js';\nconst dict = import('../runtime/strings');", 'src/components/PreviewBoard.tsx'),
+    assert.deepEqual(await findings("export { phrase } from '../runtime/strings.js';\nconst dict = import('../runtime/strings');", 'src/components/Dock.tsx'),
       [[1, 'viewer/strings-import', '../runtime/strings.js'], [2, 'viewer/strings-import', '../runtime/strings']]);
     assert.deepEqual(await findings("import '../static/preparation.css';", 'stories/preparation.tsx'), []);
     assert.deepEqual(await findings("import { phrase } from './runtime/strings';", 'src/main.tsx'), []);
@@ -75,7 +75,7 @@ describe('뷰어 구조', () => {
       'const Next = () => <img ref={img} {...{ ...image }} />;',
       'const Good = () => <img ref={img} />;',
     ].join('\n');
-    assert.deepEqual(await findings(board, 'src/components/PreviewBoard.tsx'),
+    assert.deepEqual(await findings(board, 'src/widgets/preview-board/ui/PreviewCard.tsx'),
       [[1, 'viewer/image-src', '보드 카드 img'], [3, 'viewer/image-src', '보드 카드 img']]);
     assert.deepEqual(await findings('const Card = () => <img {...{src: url}} />;', 'src/components/Gallery.tsx'), []);
   });

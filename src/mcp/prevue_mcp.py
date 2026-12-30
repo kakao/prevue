@@ -5,11 +5,11 @@ from pathlib import Path
 import sys
 import threading
 
-sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
-from clients.mcp.job import Job, Stopped, TimedOut
-from clients.sdk import commands
-from clients.sdk.contract import COMMANDS, LOCATORS, Refusal, all_args, validate
+from mcp.job import Job, Stopped, TimedOut
+from clients.agent import commands
+from clients.agent.contract import COMMANDS, LOCATORS, Refusal, all_args, validate
 from launcher.locations import DIST, HELP, ROOT
 
 WAIT_MARGIN = 20

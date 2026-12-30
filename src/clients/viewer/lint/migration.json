@@ -33,14 +33,6 @@
     "architecture/no-effect useLayoutEffect PointCardFloat 17b28aa04c0c",
     "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
   ],
-  "src/components/PreviewBoard.tsx": [
-    "architecture/no-effect useEffect Copy 0abbd3066cb7",
-    "architecture/no-effect useLayoutEffect PreviewCard 9b5cc4213784",
-    "architecture/no-effect useLayoutEffect PreviewCard 7ec8cb996924",
-    "architecture/no-effect useLayoutEffect PreviewBoard 190557119da2",
-    "architecture/no-effect useLayoutEffect PreviewBoard 18bff79897a3",
-    "architecture/no-effect useEffect PreviewBoard 42bd70d38bf4"
-  ],
   "src/components/Primitives.tsx": [],
   "src/components/ProjectHeader.tsx": [
     "architecture/no-effect useLayoutEffect ProjectHeader ac2aafd8c341",
@@ -75,8 +67,6 @@
     "architecture/no-effect useLayoutEffect Workspace 1abbb8ec01df"
   ],
   "src/components/WorkspaceShell.tsx": [],
-  "src/components/board-scale.test.ts": [],
-  "src/components/board-scale.ts": [],
   "src/components/primitives.css": [],
   "src/gallery/layer.ts": [],
   "src/gallery/morph.test.ts": [],
@@ -100,7 +90,6 @@
   "src/prerender.tsx": [],
   "src/runtime/access.ts": [],
   "src/runtime/api.ts": [],
-  "src/runtime/board.ts": [],
   "src/runtime/capsule.test.ts": [],
   "src/runtime/capsule.ts": [],
   "src/runtime/devices.ts": [],

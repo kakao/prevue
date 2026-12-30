@@ -8,7 +8,6 @@ import { BuildNotice } from './components/BuildNotice';
 import { ProjectHeader, type AppInfo } from './components/ProjectHeader';
 import { HelpButton, ShortcutHelp } from './components/ShortcutHelp';
 import { NotificationCapsule } from './components/NotificationCapsule';
-import { PreviewBoard, type BoardActions } from './components/PreviewBoard';
 import { QuickOpen, QuickOpenToggle, type QuickOpenModel } from './features/quick-open';
 import { StaleBanner } from './components/StaleBanner';
 import { StatusPill } from './components/StatusPill';
@@ -18,9 +17,11 @@ import { VacantTab } from './components/VacantTab';
 import { Workspace, WorkspaceHeader, type WorkspaceActions } from './components/Workspace';
 import type { Connection } from './session';
 import type { ShortcutGroup } from './shortcuts';
+import { swapImage } from './runtime/motion';
 import type { SceneDock } from './runtime/resize-scene';
 import { activeKey, type ViewerState } from './state';
 import { Gallery, GalleryEntry } from './widgets/gallery';
+import { PreviewBoard, type BoardActions } from './widgets/preview-board';
 
 type ViewerProps = {
   state: ViewerState | null;
@@ -57,6 +58,7 @@ export function ViewerRoot(props: ViewerProps) {
     galleryEntry={<Entry on={covered} />} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
     controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
     notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
+    board={<PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={covered} swapImage={swapImage} actions={props.board} />}
     capsule={hosts && <NotificationCapsule />}>
     {hosts && <Screens {...props} hosts={hosts} covered={covered} />}
   </ViewerShell>;
@@ -67,7 +69,7 @@ function Entry({ on }: { on: boolean }) {
   return <GalleryEntry on={on} count={ready && files ? files.length : null} onOpen={openGallery} />;
 }
 
-function Screens({ state, quickOpen, covered, app = null, shortcuts = [], hosts, board, workspace, dock, point }:
+function Screens({ state, quickOpen, covered, app = null, shortcuts = [], hosts, workspace, dock, point }:
   ViewerProps & { hosts: ReturnType<typeof findHosts>; covered: boolean }) {
   const boardTab = state?.screen === 'board' || state?.screen === 'vacant' ? activeKey(state) : null;
   const screen = covered ? 'gallery' : state?.screen ?? null;
@@ -76,7 +78,6 @@ function Screens({ state, quickOpen, covered, app = null, shortcuts = [], hosts,
     <StaleBanner rows={state?.stale ?? null} host={hosts.stale} />
     <Gallery gallery={gallery} shown={covered} boardTab={boardTab} attach={attachPicture} />
     <GalleryDetail shown={covered} />
-    <PreviewBoard board={state?.board ?? null} screen={screen} hosts={hosts.board} actions={board} />
     <QuickOpen quickOpen={quickOpen} />
     <VacantTab screen={screen} vacant={state?.vacant ?? null} host={hosts.vacant} />
     <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />

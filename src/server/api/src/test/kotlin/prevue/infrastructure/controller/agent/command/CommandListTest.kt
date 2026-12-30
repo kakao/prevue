@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class CommandListTest {
     private val bodies = File("help")
     private val table = File("../../contract/commands.json")
-    private val help = File("../../clients/mcp/help")
+    private val help = File("../../mcp/help")
     private val update = System.getProperty("prevue.contract.update") == "true"
 
     private fun generated(): Map<File, String> {

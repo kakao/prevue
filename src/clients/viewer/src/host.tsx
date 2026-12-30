@@ -1,11 +1,10 @@
-import type { BoardHosts } from './components/PreviewBoard';
 import type { WorkspaceHeaderHosts, WorkspaceHosts } from './components/Workspace';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
   bar: HTMLElement; brand: HTMLElement; app: HTMLElement;
-  stale: HTMLElement; board: BoardHosts; help: HTMLElement;
+  stale: HTMLElement; help: HTMLElement;
   vacant: HTMLElement; workspace: WorkspaceHosts; workspaceHeader: WorkspaceHeaderHosts; chooser: HTMLElement;
 };
 
@@ -14,7 +13,7 @@ export function findHosts(viewer: HTMLElement): Hosts {
   const panel = (id: string) => viewer.parentElement!.querySelector<HTMLElement>(':scope > #' + id)!;
   return {
     bar: $('bar'), brand: $('brand'), app: $('app'),
-    stale: $('staleBar'), board: { view: $('boardView'), cards: $('cards') },
+    stale: $('staleBar'),
     help: panel('help'),
     vacant: $('vacantView'), chooser: panel('chooser'),
     workspaceHeader: { back: $('back'), title: $('wsTitle') },

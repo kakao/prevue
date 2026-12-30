@@ -15,9 +15,9 @@ import zlib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 def install_fake(plugin):
-    sdk = os.path.join(plugin, "runtime", "clients", "sdk")
-    os.replace(os.path.join(sdk, "commands.py"), os.path.join(sdk, "real_commands.py"))
-    shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(sdk, "commands.py"))
+    agent = os.path.join(plugin, "runtime", "clients", "agent")
+    os.replace(os.path.join(agent, "commands.py"), os.path.join(agent, "real_commands.py"))
+    shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(agent, "commands.py"))
 
 
 def bake_eval_client(source, output, manifest):

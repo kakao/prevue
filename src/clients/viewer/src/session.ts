@@ -1,6 +1,5 @@
 import { flushSync } from 'react-dom';
 import { connect, fetchProjectFiles } from './runtime/api';
-import { applyReveal, cardAt, cardStage, clearTrees, returnCard, ringCard } from './runtime/board';
 import { flash, renderError, setStatus } from './runtime/capsule';
 import { lastInputWasKey } from './runtime/input';
 import { transition } from './runtime/motion';
@@ -9,6 +8,7 @@ import { serverText, phrase } from './runtime/strings';
 import type { Preparation } from './preparation/PreparationScreen';
 import { insetScopeChanged, sameTarget, transitionOf } from './entities/session';
 import type { ViewerState } from './state';
+import { applyReveal, cardAt, cardStage, clearTrees, returnCard, ringCard } from './widgets/preview-board';
 import { frameOf, type Workspace } from './workspace/focus';
 import { noteShown } from './workspace/point';
 import { insetOverlayView } from './workspace/view';

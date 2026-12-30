@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from cli_source import SRC
-from clients.sdk.contract import COMMANDS
+from clients.agent.contract import COMMANDS
 from launcher import prevue_result as P
 
 ROOT = Path(__file__).resolve().parents[2]
