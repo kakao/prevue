@@ -2,7 +2,7 @@ import { stopStream } from '../runtime/pictures';
 import { get, post } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
-import { stuckHead } from '../runtime/board';
+import { stuckHead } from '../widgets/preview-board';
 import { store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';

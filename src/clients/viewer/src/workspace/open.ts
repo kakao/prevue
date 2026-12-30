@@ -1,5 +1,5 @@
 import { post } from '../runtime/api';
-import { applyReveal, cancelReveal, reveal } from '../runtime/board';
+import { applyReveal, cancelReveal, reveal } from '../widgets/preview-board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
 import { phrase, serverText } from '../runtime/strings';

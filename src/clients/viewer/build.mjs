@@ -15,7 +15,7 @@ const check = process.argv.includes('--check');
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
 const server = await mkdtemp(join(tmpdir(), 'prevue-prerender-'));
 const runtimeDir = join(source, 'src/runtime/');
-const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'board', 'motion', 'resize-scene', 'devices', 'input'];
+const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'motion', 'resize-scene', 'devices', 'input'];
 const separate = id => id.startsWith(runtimeDir);
 const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
 
@@ -49,6 +49,7 @@ try {
         preserveEntrySignatures: 'allow-extension',
         output: {
           paths: id => separate(id) ? separatePath(id) : id,
+          minify: true,
           chunkFileNames: 'js/[name].js',
           codeSplitting: { groups: [{ name: 'react', test: /node_modules/ }] },
         },
@@ -72,7 +73,7 @@ try {
       lib: { entry: join(runtimeDir, `${name}.ts`), formats: ['es'], fileName: () => `js/${name}.js` },
       rolldownOptions: {
         external: id => id.startsWith(runtimeDir) && id !== join(runtimeDir, `${name}.ts`),
-        output: { paths: id => separate(id) ? separatePath(id) : id },
+        output: { minify: true, paths: id => separate(id) ? separatePath(id) : id },
       },
     },
   });
