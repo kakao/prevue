@@ -2,7 +2,7 @@ import { useSyncExternalStore, type CSSProperties } from 'react';
 import type { DeviceInsets, Size } from '../../../entities/session';
 import { useMessages } from '../../../shared/i18n/context';
 import { EDGES, INSET_KINDS, sideOf, type Edge, type Kind, type Side } from '../lib/insets';
-import { insetOverlayView } from '../model/view';
+import { useWorkspaceStores } from './stores';
 import styles from './InsetOverlay.module.css';
 
 type InsetProps = { deviceInsets?: DeviceInsets | null; size?: Size | null };
@@ -17,6 +17,7 @@ function insetPlanOf(on: boolean, insets: DeviceInsets | null | undefined, size:
 }
 
 function usePlan({ deviceInsets = null, size = null }: InsetProps) {
+  const { insetOverlayView } = useWorkspaceStores();
   const { on } = useSyncExternalStore(insetOverlayView.subscribe, insetOverlayView.get, insetOverlayView.get);
   return insetPlanOf(on, deviceInsets, size);
 }

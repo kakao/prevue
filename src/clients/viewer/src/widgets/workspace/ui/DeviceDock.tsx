@@ -2,7 +2,7 @@ import { Fragment, useRef, useSyncExternalStore, type KeyboardEvent, type ReactN
 import { useMessages } from '../../../shared/i18n/context';
 import { sliderPosition, sliderValue } from '../lib/slider';
 import type { Axis, DockView, SceneDock } from '../model/dock';
-import { menus } from '../model/menus';
+import { useWorkspaceStores } from './stores';
 import styles from './DeviceDock.module.css';
 import { moveFocus, useOpenMenu } from './menu';
 import menuStyles from './Menu.module.css';
@@ -15,6 +15,7 @@ const useDock = <K extends keyof DockView>({ view }: SceneDock, key: K) => {
   return useSyncExternalStore(view.subscribe, read, read);
 };
 const useMenu = (name: 'device' | 'orientation') => {
+  const { menus } = useWorkspaceStores();
   const read = () => menus.get()[name];
   return useSyncExternalStore(menus.subscribe, read, read);
 };
@@ -34,6 +35,7 @@ const useSizeName = ({ catalog }: SceneDock) => {
 };
 
 export function SizePicker({ dock }: { dock: SceneDock }) {
+  const { menus } = useWorkspaceStores();
   const { phrase } = useMessages();
   const nameOf = useSizeName(dock);
   const checked = useDock(dock, 'checked'), rows = useDock(dock, 'rows'), locked = useDock(dock, 'locked');
@@ -78,6 +80,7 @@ function leaveDeviceMenu(box: HTMLElement) {
 }
 
 export function DeviceMenu({ dock }: { dock: SceneDock }) {
+  const { menus } = useWorkspaceStores();
   const { phrase } = useMessages();
   const nameOf = useSizeName(dock);
   const open = useMenu('device'), locked = useDock(dock, 'locked');
@@ -103,6 +106,7 @@ function leaveOrientations(box: HTMLElement) {
 }
 
 function OrientationMenu({ dock }: { dock: SceneDock }) {
+  const { menus } = useWorkspaceStores();
   const { phrase } = useMessages();
   const open = useMenu('orientation'), locked = useDock(dock, 'locked'), fixed = useDock(dock, 'orientFixed'), orientation = useDock(dock, 'orientation');
   const box = useOpenMenu({ name: 'orientation', open, onOpen: enterOrientations, onClosed: leaveOrientations });

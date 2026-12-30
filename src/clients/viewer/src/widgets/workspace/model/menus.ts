@@ -5,8 +5,8 @@ export type MenuView = Record<MenuName, boolean> & { zoomByKey: boolean };
 
 const closed: MenuView = { zoom: false, device: false, orientation: false, zoomByKey: false };
 
-export function createMenus() {
-  const store = createStore<MenuView>(closed);
+export function createMenus(initial?: Partial<MenuView>) {
+  const store = createStore<MenuView>({ ...closed, ...initial });
   function open(name: MenuName, byKey = false) {
     if (name === 'zoom') store.set({ zoom: true, zoomByKey: byKey });
     else store.set({ device: name === 'device', orientation: name === 'orientation' });
@@ -24,5 +24,3 @@ export function createMenus() {
     closeAll() { store.set({ zoom: false, device: false, orientation: false }); },
   };
 }
-
-export const menus = createMenus();

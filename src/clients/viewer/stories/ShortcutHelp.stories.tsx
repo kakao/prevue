@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect } from 'react';
 import '../static/style.css';
 import logo from '../assets/prevue.svg';
 import { ShortcutHelp, toggleHelp } from '../src/features/shortcut-help';
@@ -13,8 +12,7 @@ const idle: ShortcutActions = {
 const meta = { title: '도움말/ShortcutHelp' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Open: Story = { render: () => {
+export const Open: Story = { play: () => toggleHelp(true), render: () => {
   const { phrase } = useMessages();
-  useEffect(() => { const timer = setTimeout(() => toggleHelp(true)); return () => { clearTimeout(timer); toggleHelp(false); }; }, []);
   return <ShortcutHelp title={phrase('help.title')} table={shortcutTable(phrase, idle)} logo={logo} />;
 } };

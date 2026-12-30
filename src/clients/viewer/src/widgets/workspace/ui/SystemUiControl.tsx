@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { DeviceInsets, SystemUi } from '../../../entities/session';
 import { useMessages } from '../../../shared/i18n/context';
-import { insetOverlayView, loadingView } from '../model/view';
+import { useWorkspaceStores } from './stores';
 import { toolIcon } from './DeviceDock';
 import styles from './DeviceDock.module.css';
 
@@ -10,6 +10,7 @@ const INSETS = toolIcon(<><rect x="4.5" y="2.5" width="11" height="15" rx="1.8" 
 
 function InsetOverlayButton({ waiting }: { waiting: boolean }) {
   const { phrase } = useMessages();
+  const { insetOverlayView } = useWorkspaceStores();
   const { on } = useSyncExternalStore(insetOverlayView.subscribe, insetOverlayView.get, insetOverlayView.get);
   const name = phrase('insetOverlay.now', { value: phrase(on ? 'systemUi.on' : 'systemUi.off') });
   return <button type="button" id="insetBtn" className={styles.button} aria-pressed={on} aria-label={name} data-tip={name} disabled={waiting}
@@ -30,6 +31,7 @@ function SystemBarsButton({ systemUi, waiting, onPick }: { systemUi: SystemUi | 
 
 export function SystemUiControl({ systemUi, deviceInsets = null, onPick }: { systemUi: SystemUi | null; deviceInsets?: DeviceInsets | null; onPick?(choice: string): void }) {
   const { phrase } = useMessages();
+  const { loadingView } = useWorkspaceStores();
   const { on: waiting } = useSyncExternalStore(loadingView.subscribe, loadingView.get, loadingView.get);
   return <div role="group" className={styles.system} id="sysUiCtl" aria-label={phrase(deviceInsets ? 'insetOverlay.label' : 'systemUi.label')} hidden={!systemUi && !deviceInsets}>
     {deviceInsets ? <InsetOverlayButton waiting={waiting} /> : <SystemBarsButton systemUi={systemUi} waiting={waiting} onPick={onPick} />}

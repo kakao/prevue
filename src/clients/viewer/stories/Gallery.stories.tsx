@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import '../static/style.css';
 import { createCardRequests, GalleryCard, GalleryGrid, sectionsOf, viewOf, type CardAnswer, type CardText, type CardView } from '../src/widgets/gallery';
 import { pearlBoard, pearlFiles } from './pearl';
@@ -19,22 +19,30 @@ const cardUrl = (i: number) => pearlBoard.groups.flatMap(g => g.cards).find(c =>
 const WIDE_SHOTS = [{ url: cardUrl(29), w: 1486, h: 685 }, { url: cardUrl(27), w: 2134, h: 1333 }, { url: cardUrl(29), w: 1486, h: 685 }];
 const wideAnswer = (sheets: number): CardAnswer => ({ sheets, front: WIDE_SHOTS.slice(0, sheets).map((image, i) => ({ i, name: `Preview${i}`, variant: null, image })), failure: null });
 
-function fakeAsk(delay: number) {
-  return (path: string) => new Promise<CardAnswer | null>(resolve => setTimeout(() => {
-    const i = pearlFiles.findIndex(f => f.path === path);
-    if (i >= pearlFiles.length - 2) resolve({ sheets: 1, front: [], failure: null });
-    else resolve(answer(pearlFiles[i].functions.length, i, 360, 780));
-  }, delay));
+function createRequests() {
+  let timer: number | undefined;
+  const cards = createCardRequests((path: string) => new Promise<CardAnswer | null>(resolve => {
+    timer = window.setTimeout(() => {
+      const i = pearlFiles.findIndex(f => f.path === path);
+      if (i >= pearlFiles.length - 2) resolve({ sheets: 1, front: [], failure: null });
+      else resolve(answer(pearlFiles[i].functions.length, i, 360, 780));
+    }, 500);
+  }));
+  return { cards, reset() { cards.reset(); clearTimeout(timer); } };
 }
 
 const sections = sectionsOf(pearlFiles);
-export const Pearl: Story = { render: () => {
-  const [cards] = useState(() => { const requests = createCardRequests(fakeAsk(500)); requests.update(pearlFiles); return requests; });
-  return <div className="story-shell"><GalleryGrid sections={sections} ready cards={cards} onOpen={() => {}} /></div>;
-} };
-
-const idle = createCardRequests(async () => null);
-export const Loading: Story = { render: () => <div className="story-shell"><GalleryGrid sections={null} ready={false} cards={idle} onOpen={() => {}} /></div> };
+function Grid({ loading = false }: { loading?: boolean }) {
+  const [{ cards, reset }] = useState(createRequests);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    if (!loading) cards.update(pearlFiles);
+    return reset;
+  }, [cards, reset, loading]);
+  return <div className="story-shell" ref={attach}><GalleryGrid sections={loading ? null : sections} ready={!loading} cards={cards} onOpen={() => {}} /></div>;
+}
+export const Pearl: Story = { render: () => <Grid /> };
+export const Loading: Story = { render: () => <Grid loading /> };
 
 const grid = { display: 'grid', gap: 'var(--space-24) var(--space-16)', gridTemplateColumns: 'repeat(auto-fill, minmax(var(--gallery-card-min), 1fr))' };
 const text: CardText = { title: 'SearchScreenWithAVeryLongNameThatNeedsCutting', file: 'SearchScreenWithAVeryLongNameThatNeedsCuttingPreviews',

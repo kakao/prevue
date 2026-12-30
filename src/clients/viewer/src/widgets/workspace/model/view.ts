@@ -1,10 +1,20 @@
 import { createStore } from '../../../shared/lib/store';
+import { createMenus, type MenuView } from './menus';
 
 export type ZoomView = { pct: number; real: boolean; atFit: boolean; disabled: boolean };
-export const zoomView = createStore<ZoomView>({ pct: 100, real: false, atFit: true, disabled: false });
-
 export type LoadingView = { on: boolean; failed: boolean };
-export const loadingView = createStore<LoadingView>({ on: false, failed: false });
-
 export type InsetOverlayView = { on: boolean };
-export const insetOverlayView = createStore<InsetOverlayView>({ on: false });
+
+export type WorkspaceInitial = { zoom?: ZoomView; loading?: LoadingView; insets?: InsetOverlayView; menus?: Partial<MenuView> };
+
+export function createWorkspaceStores(initial: WorkspaceInitial = {}) {
+  return {
+    menus: createMenus(initial.menus),
+    zoomView: createStore<ZoomView>(initial.zoom ?? { pct: 100, real: false, atFit: true, disabled: false }),
+    loadingView: createStore<LoadingView>(initial.loading ?? { on: false, failed: false }),
+    insetOverlayView: createStore<InsetOverlayView>(initial.insets ?? { on: false }),
+  };
+}
+
+export const workspaceStores = createWorkspaceStores();
+export const { menus, zoomView, loadingView, insetOverlayView } = workspaceStores;
