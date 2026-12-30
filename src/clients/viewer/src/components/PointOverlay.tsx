@@ -148,21 +148,38 @@ function ModifierRows({ modifiers }: { modifiers: CardModifier[] }) {
 function PointHeader({ card, actions }: { card: PointCardData; actions: PointActions }) {
   const { phrase } = useMessages();
   const { node, say, previews, origin } = card;
-  const [listOpen, setListOpen] = useState(false);
+  const jump = useRef<HTMLButtonElement>(null);
+  const attachList = useCallback((list: HTMLUListElement | null) => {
+    const button = jump.current;
+    if (!button || !list) return;
+    const fold = list.parentElement!;
+    const setOpen = (open: boolean) => {
+      button.setAttribute('aria-expanded', String(open));
+      fold.toggleAttribute('data-open', open);
+      fold.inert = !open;
+    };
+    const toggle = () => setOpen(fold.inert);
+    setOpen(false);
+    button.addEventListener('click', toggle);
+    return () => {
+      button.removeEventListener('click', toggle);
+      button.removeAttribute('aria-expanded');
+    };
+  }, []);
   const where = say.file ? `${say.file.slice(say.file.lastIndexOf('/') + 1)}:${node.lineNumber}` : say.ref ? refText(say.ref) : '';
   const many = previews.length > 1;
   const jumpLabel = many ? phrase('point.card.previews', { n: previews.length }) : previews[0] && phrase('point.card.jump', { name: previews[0].fn });
   return <>
     <header className="pc-head">
-      <div className="pc-id pc-swap" data-tip={pointTitle(node, say)}>
+      <div className="pc-id pc-swap" key={node.id} data-tip={pointTitle(node, say)}>
         <span className="pc-nameline"><span className="pc-name">{node.name || node.fileName}</span><OriginChip origin={origin} /></span>
         {say.ref && <span className="pc-refline"><span className="pc-ref">{where}</span><CopyRescue say={say} /></span>}
       </div>
-      {jumpLabel && <button type="button" className="pc-jump" data-tip={jumpLabel} aria-label={jumpLabel} aria-expanded={many ? listOpen : undefined}
-        onClick={() => many ? setListOpen(o => !o) : actions.jump(previews[0])}>{JUMP}{many && <span>{previews.length}</span>}</button>}
+      {jumpLabel && <button type="button" className="pc-jump" data-tip={jumpLabel} aria-label={jumpLabel} ref={jump}
+        onClick={many ? undefined : () => actions.jump(previews[0])}>{JUMP}{many && <span>{previews.length}</span>}</button>}
       <button type="button" className="pc-close" data-tip={phrase('point.card.close')} aria-label={phrase('point.card.close')} onClick={actions.close}>{CLOSE}</button>
     </header>
-    {many && <div className="pc-fold" data-open={listOpen || undefined} inert={!listOpen}><ul className="pc-previews">{previews.map(p => <li key={`${p.file}#${p.fn}`}>
+    {many && <div className="pc-fold"><ul className="pc-previews" key={node.id} ref={attachList}>{previews.map(p => <li key={`${p.file}#${p.fn}`}>
       <button type="button" className="pc-preview" data-tip={`${p.fn} — ${p.rel}`} onClick={() => actions.jump(p)}>{JUMP}<span>{p.fn}</span></button>
     </li>)}</ul></div>}
   </>;
@@ -173,7 +190,7 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
   const { node, say, box, tree, modifiers } = card;
   return <section className="point-card" aria-label={phrase('point.card.label')} onMouseDown={keepFocus}>
     <div className="pc-body">
-      <PointHeader key={node.id} card={card} actions={actions} />
+      <PointHeader card={card} actions={actions} />
       {!say.ref && <p className="pc-msg">{say.msg}</p>}
       {tree && <div className="pc-panel pc-tree-panel"><div className="pc-scroll"><Tree tree={tree} actions={actions} /></div></div>}
       <div className="pc-panel pc-detail">

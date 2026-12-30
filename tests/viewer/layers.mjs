@@ -331,6 +331,10 @@ try {
   await key('Escape');
   await until(`!document.querySelector('#chooser.on')`);
   await check(`document.activeElement===${card}.querySelector('.pc-close')`, '후보 창에서 Esc를 누르면 카드의 이전 버튼으로 돌아온다');
+  await pause(250);
+  await mouse(await evaluate(`(()=>{const r=${row('Label')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
+  await until(`${head}==='Label'`);
+  await check(`document.activeElement===${card}.querySelector('.pc-close')`, '트리에서 다른 줄을 클릭해도 닫기 버튼의 포커스는 유지된다');
   await key('Escape');
   await until(gone);
   await check(`__back!==document.body && document.activeElement===__back`, '카드에서 Esc를 누르면 카드에 들어오기 전 위치로 돌아온다');
@@ -394,6 +398,7 @@ try {
   await check(`${gone} && !document.querySelector('#chooser.on') && document.querySelector('#chooser').getAttribute('aria-hidden')==='true'`, '해제할 때 가리킨 카드와 파일 선택 창을 함께 걷는다');
   await evaluate(`new Promise(ok => requestAnimationFrame(() => ok(true)))`);
   await check(`__errors.length===0`, '브라우저 오류 없음');
+  await send('Emulation.setEmulatedMedia', { features: [] });
   state.choice = null;
   for (const name of Object.keys(projectFiles)) delete projectFiles[name];
   all.push(node('Repeated', 'Cards.kt', 37, [20, 460, 200, 520]), node('Repeated', 'Cards.kt', 37, [220, 460, 420, 520]));
@@ -407,10 +412,13 @@ try {
   await check(`!${card}.querySelector('.pc-tree')`, '프로젝트 파일 색인이 없으면 트리를 표시하지 않는다');
   await evaluate(`${card}.querySelector('.pc-jump').click()`);
   await until(`${list}==='true'`);
+  await until(`getComputedStyle(${card}.querySelector('.pc-fold')).opacity==='1'`);
+  await evaluate(`window.__fold=${card}.querySelector('.pc-fold');window.__closing=false;__fold.addEventListener('transitionrun',e=>{if(e.propertyName==='grid-template-rows' && __fold.inert)__closing=true})`);
   const second = { ...first, x: first.x + await evaluate(`document.querySelector('#cards .card img').getBoundingClientRect().width*210/480`) };
   await mouse(second);
   await until(`${list}==='false'`);
-  await check(`${head}==='Repeated' && ${card}.querySelector('.pc-fold').inert`, '트리가 없어도 같은 줄에서 그린 다른 요소는 목록을 공유하지 않는다');
+  await until(`__closing`);
+  await check(`__fold===${card}.querySelector('.pc-fold') && ${head}==='Repeated' && ${card}.querySelector('.pc-fold').inert`, '트리가 없어도 같은 줄에서 그린 다른 요소는 목록을 공유하지 않는다');
   await evaluate(`${card}.querySelector('.pc-jump').click()`);
   await until(`${list}==='true'`);
   await send('Emulation.setDeviceMetricsOverride', { width: 480, height: 780, deviceScaleFactor: 1, mobile: false });
