@@ -1,6 +1,7 @@
-import type { AppInfo } from '../components/ProjectHeader';
 import { get } from '../runtime/api';
 import { picture } from '../runtime/pictures';
+
+export type AppInfo = { name?: string; icon?: boolean; iconUrl?: string; reveal?: boolean; prevue?: string };
 
 export async function loadApp(): Promise<AppInfo> {
   try {

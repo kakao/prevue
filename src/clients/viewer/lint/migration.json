@@ -1,8 +1,5 @@
 {
   "src/ViewerRoot.tsx": [],
-  "src/components/BuildNotice.tsx": [
-    "architecture/no-effect useLayoutEffect BuildNotice e9137c15ab69"
-  ],
   "src/components/Dock.tsx": [
     "architecture/no-effect useLayoutEffect DeviceMenu bc47e05fb94c",
     "architecture/no-effect useLayoutEffect DeviceMenu 22ac6f5ebd8d",
@@ -10,7 +7,6 @@
     "architecture/no-effect useLayoutEffect DevicePosture c8f9aec28ee4",
     "architecture/no-effect useLayoutEffect SizeSliders dbc9345ab0e0"
   ],
-  "src/components/GalleryParts.tsx": [],
   "src/components/GallerySheet.tsx": [
     "architecture/no-effect useLayoutEffect GallerySheet c4ab6cf56730",
     "architecture/no-effect useLayoutEffect GallerySheet 9527b4cfe321",
@@ -22,9 +18,6 @@
     "architecture/no-effect useLayoutEffect InsetOverlay ba3752273612",
     "architecture/no-effect useLayoutEffect InsetMarks ba3752273612"
   ],
-  "src/components/NotificationCapsule.tsx": [
-    "architecture/no-effect useLayoutEffect NotificationCapsule 53d3728ff6e8"
-  ],
   "src/components/PointOverlay.tsx": [
     "architecture/no-effect useLayoutEffect Tree 33187b6a8924",
     "architecture/no-effect useLayoutEffect PointCard ca2b68bac249",
@@ -34,28 +27,6 @@
     "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
   ],
   "src/components/Primitives.tsx": [],
-  "src/components/ProjectHeader.tsx": [
-    "architecture/no-effect useLayoutEffect ProjectHeader ac2aafd8c341",
-    "architecture/no-effect useLayoutEffect ProjectHeader f11e6d72fb94",
-    "architecture/no-effect useLayoutEffect ProjectHeader 23683d3e8aee",
-    "architecture/no-effect useEffect ProjectHeader 9866cdd44d48",
-    "architecture/no-effect useEffect ProjectHeader a3b5eecab736",
-    "architecture/ui-network post popover 2b34a65a5a6a"
-  ],
-  "src/components/ShortcutHelp.tsx": [],
-  "src/components/StaleBanner.tsx": [
-    "architecture/no-effect useLayoutEffect StaleBanner 03030725e0be"
-  ],
-  "src/components/StatusPill.tsx": [
-    "architecture/no-effect useLayoutEffect StatusPill cff2c84eb70c",
-    "architecture/no-effect useLayoutEffect StatusPill 2b5d8578233f"
-  ],
-  "src/components/Tooltip.tsx": [
-    "architecture/no-effect useEffect TooltipLayer 76bc6e4e0d87"
-  ],
-  "src/components/VacantTab.tsx": [
-    "architecture/no-effect useLayoutEffect VacantTab fb6947ba8c80"
-  ],
   "src/components/Workspace.tsx": [
     "architecture/no-effect useLayoutEffect ZoomControls 3c68fba63dea",
     "architecture/no-effect useLayoutEffect SystemUiControl 1dfcc398d14b",
@@ -112,10 +83,6 @@
   "src/session.ts": [],
   "src/shortcuts.ts": [],
   "src/state.ts": [],
-  "src/tooltip-place.test.ts": [],
-  "src/tooltip-place.ts": [],
-  "src/tooltip-timing.test.ts": [],
-  "src/tooltip-timing.ts": [],
   "src/workspace/card-place.test.ts": [],
   "src/workspace/card-place.ts": [],
   "src/workspace/card.test.ts": [],

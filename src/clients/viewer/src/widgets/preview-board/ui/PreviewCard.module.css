@@ -80,7 +80,7 @@
   .card:hover .go, .go:focus-visible { padding: 0 var(--space-4); }
   .goLabel { max-width: 0 !important; opacity: 0 !important; margin-left: 0 !important; }
 }
-:global(body.stale) .image[data-arrived] { opacity: .4; filter: grayscale(.6); }
+:global(main[data-stale]) .image[data-arrived] { opacity: .4; filter: grayscale(.6); }
 .stage:hover :global(.box.pick) { background: var(--pick-chosen); }
 .card[data-returned] .stage { animation: return-card var(--duration-extra-long2) var(--easing-decelerate); }
 @keyframes return-card { from { box-shadow: 0 0 0 4px var(--outline); } }

@@ -9,13 +9,18 @@ import { GalleryEntry } from '../widgets/gallery';
 
 const Stage = memo(WorkspaceStage);
 
-export function ViewerShell({ attach, commit, rail = null, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, notice, board = <BoardFrame />, children, capsule }: {
+export function ViewerShell({ attach, commit, busy, stale, version, rail = null, project, galleryEntry = <GalleryEntry />, openFile = <QuickOpenButton />, controls, banner, notice, board = <BoardFrame />, children, capsule }: {
   attach?: Ref<HTMLElement>;
   commit?: Ref<HTMLElement>;
+  busy?: boolean;
+  stale?: boolean;
+  version?: string;
   rail?: RailView | null;
+  project?: ReactNode;
   galleryEntry?: ReactNode;
   openFile?: ReactNode;
   controls?: ReactNode;
+  banner?: ReactNode;
   notice?: ReactNode;
   board?: ReactNode;
   children?: ReactNode;
@@ -23,7 +28,7 @@ export function ViewerShell({ attach, commit, rail = null, galleryEntry = <Galle
 }) {
   const { phrase } = useMessages();
   return <>
-    <header className="bar" id="bar" ref={attach}>
+    <header className={busy ? 'bar busy' : 'bar'} id="bar" ref={attach}>
       <div className="bar-row">
         <div className="bar-l">
           <RailToggle phrase={phrase} />
@@ -34,16 +39,15 @@ export function ViewerShell({ attach, commit, rail = null, galleryEntry = <Galle
       </div>
       <div className="progress" />
     </header>
-    <FileRail view={rail} phrase={phrase} footer={<span className="brand" id="brand" data-tip="Prevue"><Glyph /><span className="brand-name">Prevue</span></span>}>
-      <div className="app" id="app" />
+    <FileRail view={rail} phrase={phrase} footer={<span className="brand" id="brand" data-tip={version ? `Prevue ${version}` : 'Prevue'}><Glyph /><span className="brand-name">Prevue</span></span>}>
+      {project}
       {galleryEntry}
       {openFile}
     </FileRail>
-    <div className="stalebar" id="staleBar" />
+    {banner}
     {notice}
-    <main ref={commit}>
+    <main ref={commit} data-stale={stale || undefined}>
       {children}
-      <section id="vacantView" className="vacant" hidden />
       {board}
       <section id="focusView" hidden><Stage /></section>
     </main>
@@ -57,6 +61,5 @@ export function GlobalPanels() {
   const { phrase } = useMessages();
   return <>
     <div className="chooser" id="chooser" role="dialog" data-t-aria-label="choose.label" aria-label={phrase('choose.label')} aria-hidden="true" />
-    <dialog className="scrim" id="help" />
   </>;
 }
