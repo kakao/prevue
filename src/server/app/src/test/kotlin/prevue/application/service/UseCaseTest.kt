@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
@@ -427,7 +428,7 @@ class UseCaseTest {
         fx.renderer.showGate = null; gate.countDown()
         holder.get(5, TimeUnit.SECONDS)
         assertEquals(CardResult.Skipped(1, SkipReason.RELOAD), card.get(5, TimeUnit.SECONDS))
-        assertTrue(reload.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(reload.get(5, TimeUnit.SECONDS).reloadAnswer().ok)
     }
 
     @Test fun `await는 mtime과 컴파일 시각을 함께 본다`() {
@@ -440,12 +441,12 @@ class UseCaseTest {
         assertTrue(stale is WaitResult.TimedOut)
 
         uc.save()
-        assertTrue(runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }.ok)
+        assertTrue(RenderWait.Assessment(runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }).ok)
 
         val waiting = queued { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         fx.file.setLastModified(60_000_000)
         uc.save()
-        assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(RenderWait.Assessment(waiting.get(5, TimeUnit.SECONDS)).ok)
     }
 
     @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
@@ -510,7 +511,7 @@ class UseCaseTest {
         gate.countDown()
         val answer = waiting.get(5, TimeUnit.SECONDS) as WaitResult.BoardDone
         reload.get(5, TimeUnit.SECONDS)
-        assertTrue(answer.ok)
+        assertTrue(RenderWait.Assessment(answer).ok)
         assertEquals(1, answer.gen)
     }
 
@@ -537,7 +538,7 @@ class UseCaseTest {
 
     @Test fun `모듈을 넘는 저장은 모듈마다 의존 먼저 컴파일한다`() {
         val uc = opened()
-        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.ok)
+        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.reloadAnswer().ok)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
@@ -597,7 +598,7 @@ class UseCaseTest {
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "Exception raised during rendering: 'long lib.ThemeKt.accent(int, androidx.compose.runtime.Composer, int)'"
         val result = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
-        assertTrue(result.ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
+        assertTrue(result.reloadAnswer().ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
         assertEquals(uc.workspace.graph.roots, fx.compiler.callerRoots)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }

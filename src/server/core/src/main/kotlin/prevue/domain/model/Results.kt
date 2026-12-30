@@ -48,11 +48,7 @@ data class Settled(
 ) : ShotResult
 
 sealed interface ReloadResult {
-    val ok: Boolean
-
-    data class Rendered(val result: ShowResult) : ReloadResult {
-        override val ok get() = result.ok
-    }
+    data class Rendered(val result: ShowResult) : ReloadResult
 
     data class CompileFailed(
         val preview: PreviewSpec,
@@ -70,21 +66,13 @@ sealed interface ReloadResult {
         override val tree: RenderArtifact? = null
     }
 
-    data object NothingShown : ReloadResult {
-        override val ok = false
-    }
+    data object NothingShown : ReloadResult
 
-    data class Unchanged(val files: List<String>) : ReloadResult {
-        override val ok = true
-    }
+    data class Unchanged(val files: List<String>) : ReloadResult
 
-    data class ResourcesStale(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
-        override val ok = false
-    }
+    data class ResourcesStale(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult
 
-    data class NeedsGradleBuild(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult {
-        override val ok = false
-    }
+    data class NeedsGradleBuild(val files: List<String>, val why: Phrase, val stale: Map<String, StaleReason>) : ReloadResult
 }
 
 sealed interface CardResult {
@@ -175,7 +163,6 @@ sealed interface ExternalResult {
 }
 
 sealed interface WaitResult {
-    val ok: Boolean
     val stale: Map<String, StaleReason>
     val waitedMs: Long
 
@@ -190,25 +177,18 @@ sealed interface WaitResult {
             board.file, board.gen, board.hasAllResults, waitedMs, stale, board.cardViews(),
             interactiveCard = board.focus.takeIf { interactive }, asidesEnded = asidesEnded,
         )
-
-        override val ok get() = cards.all { it.ok == true }
     }
 
     data class Single(val last: LastResult?, override val waitedMs: Long) : WaitResult {
-        override val ok get() = last?.ok == true
         override val stale get() = last?.stale.orEmpty()
     }
 
-    data class CompileFailed(val failure: ReloadResult.CompileFailed, override val waitedMs: Long, override val stale: Map<String, StaleReason>) : WaitResult {
-        override val ok = false
-    }
+    data class CompileFailed(val failure: ReloadResult.CompileFailed, override val waitedMs: Long, override val stale: Map<String, StaleReason>) : WaitResult
 
     data class TimedOut(
         val stage: Stage, val limitMs: Long, override val waitedMs: Long, override val stale: Map<String, StaleReason>,
         val board: BoardView?, val buildPending: Boolean = false,
     ) : WaitResult {
         enum class Stage { COMPILE, RECOMPILE, BOARD }
-
-        override val ok = false
     }
 }

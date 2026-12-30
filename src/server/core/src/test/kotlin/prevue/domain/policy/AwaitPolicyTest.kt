@@ -86,7 +86,7 @@ class AwaitPolicyTest {
         val state = WorkspaceState(board = recorded)
         val done = answer(state, 10) as WaitResult.BoardDone
         assertTrue(done.complete)
-        assertFalse(done.ok)
+        assertEquals(listOf(false), done.cards.map { it.ok })
         val next = state.copy(board = recorded.advance())
         assertEquals(Decision.Pending, change(next, 49))
         assertEquals(Stage.BOARD to false, late(answer(next, 50)))
