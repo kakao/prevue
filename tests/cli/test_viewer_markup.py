@@ -28,7 +28,7 @@ class GlobalPanels(unittest.TestCase):
     def test_global_panels_are_independent_of_contextual_controls(self):
         markup = ViewerMarkup()
         markup.feed((Path(__file__).resolve().parents[2] / "build/plugin/viewer/index.html").read_text())
-        for panel in ("chooser", "qoCurtain", "qoSheet", "help"):
+        for panel in ("chooser", "qoCurtain", "qoSheet"):
             with self.subTest(panel=panel):
                 self.assertEqual(markup.parents[panel], "body")
 

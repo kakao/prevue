@@ -137,7 +137,7 @@ try {
   await evaluate(`document.querySelector('#railOpen').focus()`);
   await key('?', 'Slash', 191, '?');
   await until(`document.querySelector('#help').open && document.querySelector('#help').contains(document.activeElement)`);
-  await check(`document.querySelector('#helpBtn').getAttribute('aria-expanded')==='true' && document.querySelector('#help').getAttribute('aria-labelledby')==='helpTitle'`, '? 로 도움말이 열리고 포커스가 안으로 간다');
+  await check(`document.querySelector('#helpBtn').getAttribute('aria-expanded')==='true' && document.querySelector('#help').getAttribute('aria-labelledby')==='helpTitle' && document.querySelector('#help').parentElement===document.body`, '? 로 도움말이 열리고 포커스가 안으로 간다');
   await escape();
   await until(`!document.querySelector('#help').open`);
   await check(`document.querySelector('#helpBtn').getAttribute('aria-expanded')==='false' && ${focused('#railOpen')}`, '키로 연 도움말을 Esc로 닫으면 보던 자리로 포커스가 돌아간다');
