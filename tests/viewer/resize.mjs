@@ -439,7 +439,7 @@ try {
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1, modifiers: 1 });
   await until(`!document.querySelector('#pickBox').hidden && __store.st.selection?.line===57`);
   await check(`(()=>{const b=document.querySelector('#pickBox').getBoundingClientRect(),r=document.querySelector('#shot').getBoundingClientRect(),n=__pointNode.bounds,k=r.width/Number(document.querySelector('#shot').dataset.fullW);return Math.abs(b.x-(r.x+n[0]*k))<2 && Math.abs(b.y-(r.y+n[1]*k))<2 && Math.abs(b.width-(n[2]-n[0])*k)<2})()`, "확대한 그림에서 가리킨 박스 좌표 일치");
-  await check(`!document.querySelector('#zoomCtl').classList.contains('at-fit') && ${zoomAt} && ${dockAt} && document.elementFromPoint(...(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('#zoomInBtn').getBoundingClientRect()))?.closest('#zoomCtl')`, "확대는 오른쪽 아래 캡슐 · 확대한 그림 위에 뜬다 · 확대 중 맞춤 단추");
+  await check(`!document.querySelector('#zoomCtl').classList.contains('at-fit') && ${zoomAt} && ${dockAt} && !!document.elementFromPoint(...(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('#zoomInBtn').getBoundingClientRect()))?.closest('#zoomCtl')`, "확대는 오른쪽 아래 캡슐 · 확대한 그림 위에 뜬다 · 확대 중 맞춤 단추");
   await click("#zoomFitBtn"); await pause(300);
   await check(`document.querySelector('#zoomCtl').classList.contains('at-fit') && document.querySelector('#zoomPct').textContent!=='' && document.querySelector('#zoomFitBtn').getBoundingClientRect().width<1`, "맞춤 단추로 처음 화면 · 단추는 접힌다");
   // 레터박스 — 틀(#stage)을 그림보다 30% 넓게 늘여 비율을 어긋나게 한다. 그림은 늘지 않고 왼쪽 위에 붙고, 가리키기는 두 축 중 작은(높이) 배율을 쓴다 — 폭 배율만 쓰면 상자가 어긋난다.
