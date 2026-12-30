@@ -1,10 +1,9 @@
 package prevue.infrastructure.render
 
 import com.android.ide.common.rendering.api.ViewInfo
-import java.io.File
-import java.net.URLClassLoader
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.nio.file.Path
-import javax.tools.ToolProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -23,7 +22,7 @@ class ViewInfoJsonTest {
 
     private fun fakeAdapter(fake: Fake): Any {
         val runtime = "androidx.compose.runtime.tooling"
-        val data = "androidx.compose.ui.tooling.data"
+        val tooling = "androidx.compose.ui.tooling.data"
         val sources = mapOf(
             "$runtime.CompositionData" to "public interface CompositionData {}",
             "$runtime.CompositionGroup" to "public interface CompositionGroup { Object getNode(); }",
@@ -31,22 +30,22 @@ class ViewInfoJsonTest {
             "androidx.compose.ui.unit.IntRect" to "public final class IntRect { int[] e; public IntRect(int... e) { this.e = e; }" +
                 " public int getLeft() { return e[0]; } public int getTop() { return e[1]; }" +
                 " public int getRight() { return e[2]; } public int getBottom() { return e[3]; } }",
-            "$data.SourceLocation" to "public final class SourceLocation { int h;" +
+            "$tooling.SourceLocation" to "public final class SourceLocation { int h;" +
                 " public SourceLocation(int h) { this.h = h; } public String getSourceFile() { return \"A.kt\"; }" +
                 (if (fake.lineGetter) " public int getLineNumber() { return h * 10; }" else "") +
                 " public int getPackageHash() { return h; } }",
-            "$data.SourceContext" to "public interface SourceContext { String getName();" +
+            "$tooling.SourceContext" to "public interface SourceContext { String getName();" +
                 " androidx.compose.ui.unit.IntRect getBounds(); SourceLocation getLocation(); }",
-            "$data.ContextCache" to "public final class ContextCache {}",
-            "$data.N" to "import java.util.*; public final class N implements $runtime.CompositionGroup, SourceContext {" +
+            "$tooling.ContextCache" to "public final class ContextCache {}",
+            "$tooling.N" to "import java.util.*; public final class N implements $runtime.CompositionGroup, SourceContext {" +
                 " String name; Integer h; N[] c; N[] s = {};" +
                 " public static N n(String name, Integer h, N... c) { N n = new N(); n.name = name; n.h = h; n.c = c; return n; }" +
                 " public N stitch(N... s) { this.s = s; return this; }" +
                 " public Object getNode() { return null; } public String getName() { return name; }" +
                 " public androidx.compose.ui.unit.IntRect getBounds() { return new androidx.compose.ui.unit.IntRect(0, 0, 10, 10); }" +
                 " public SourceLocation getLocation() { return h == null ? null : new SourceLocation(h); } }",
-            "$data.D" to "public final class D implements $runtime.CompositionData { public final N root; public D(N root) { this.root = root; } }",
-            "$data.CompositionDataTreeKt" to "import java.util.*; import kotlin.jvm.functions.*; public final class CompositionDataTreeKt {" +
+            "$tooling.D" to "public final class D implements $runtime.CompositionData { public final N root; public D(N root) { this.root = root; } }",
+            "$tooling.CompositionDataTreeKt" to "import java.util.*; import kotlin.jvm.functions.*; public final class CompositionDataTreeKt {" +
                 (if (!fake.makeTree) "" else
                     " public static List makeTree(Set set, Function1 prepare, Function4 factory, Function3 result, ContextCache cache) {" +
                         " List out = new ArrayList(); for (Object d : set) out.add(result.invoke(null, build(((D) d).root, factory, result), List.of()));" +
@@ -56,24 +55,15 @@ class ViewInfoJsonTest {
                         " List st = new ArrayList(); for (N c : n.s) st.add(r.invoke(null, build(c, f, r), List.of()));" +
                         " return f.invoke(n, n, kids, st); }") + " }",
             "androidx.compose.ui.tooling.CompositionDataRecord" to "public interface CompositionDataRecord { java.util.Set getStore(); }",
-            "androidx.compose.ui.tooling.ComposeViewAdapter" to "import $data.*; public class ComposeViewAdapter {" +
+            "androidx.compose.ui.tooling.ComposeViewAdapter" to "import $tooling.*; public class ComposeViewAdapter {" +
                 (if (!fake.record) "" else
                     " private final CompositionDataRecord slotTableRecord = () -> java.util.Set.of(new D(${fake.tree}));") + " }",
         )
-        val files = sources.map { (fqn, body) ->
-            val pkg = fqn.substringBeforeLast('.')
-            File(dir.toFile(), fqn.replace('.', '/') + ".java").apply { parentFile.mkdirs(); writeText("package $pkg; $body") }
-        }
-        val stdlib = File(Unit::class.java.protectionDomain.codeSource.location.toURI())
-        val javac = ToolProvider.getSystemJavaCompiler()
-        val args = listOf("-nowarn", "-cp", stdlib.path, "-d", dir.toString()) + files.map { it.path }
-        assertEquals(0, javac.run(null, null, null, *args.toTypedArray()))
-        return URLClassLoader(arrayOf(dir.toUri().toURL(), stdlib.toURI().toURL()), null)
-            .loadClass("androidx.compose.ui.tooling.ComposeViewAdapter").getConstructor().newInstance()
+        return JavaFakes.compiled(dir, sources).loadClass("androidx.compose.ui.tooling.ComposeViewAdapter").getConstructor().newInstance()
     }
 
-    private fun node(name: String, b: List<Int>, vararg children: Map<String, Any?>) =
-        mapOf("name" to name, "fileName" to "A.kt", "lineNumber" to 1, "bounds" to b, "children" to children.toList())
+    private fun node(name: String, box: List<Int>, vararg children: Map<String, Any?>) =
+        mapOf("name" to name, "fileName" to "A.kt", "lineNumber" to 1, "bounds" to box, "children" to children.toList())
 
     @Test fun `노드마다 자기를 넘는 넓이 있는 조상 박스의 교집합을 싣는다`() {
         val tree = listOf(
@@ -114,7 +104,7 @@ class ViewInfoJsonTest {
 
     private fun flat(tree: List<*>): Map<String, Map<*, *>> = buildMap {
         fun walk(list: List<*>) {
-            for (n in list) { val m = n as Map<*, *>; put(m["name"] as String, m); walk(m["children"] as List<*>) }
+            for (each in list) { val fields = each as Map<*, *>; put(fields["name"] as String, fields); walk(fields["children"] as List<*>) }
         }
         walk(tree)
     }
@@ -156,6 +146,20 @@ class ViewInfoJsonTest {
         val roots = roots(Fake(record = false))
         assertEquals("ComposeViewAdapter.slotTableRecord", ViewInfoJson.toolingMismatch(roots))
         assertThrows(IllegalStateException::class.java) { ViewInfoJson.read(roots) }
+    }
+
+    @Test fun `창 안의 컴포지션을 찾을 표면이 없으면 기록에 오른 것만으로 트리를 짓고 한 번만 알린다`() {
+        val roots = roots(Fake())
+        val stderr = System.err
+        val said = ByteArrayOutputStream()
+        val trees = try {
+            System.setErr(PrintStream(said, true, Charsets.UTF_8))
+            List(2) { ViewInfoJson.read(roots, windowed = true) as TreeRead.Built }
+        } finally {
+            System.setErr(stderr)
+        }
+        assertEquals(listOf("Root", "Root"), trees.map { it.tree.single().name })
+        assertEquals(1, said.toString(Charsets.UTF_8).lines().count { "떠 있는 창 안의 서브컴포지션을 찾지 못했다" in it })
     }
 
     @Test fun `ui-tooling-data에 트리 함수가 없으면 그 이름을 판 짝 실패로 낸다`() {

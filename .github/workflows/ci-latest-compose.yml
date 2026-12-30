@@ -28,6 +28,7 @@ jobs:
       TESTS: >-
         --tests prevue.server.RenderIntegrationTest.고정한*
         --tests prevue.server.RenderIntegrationTest.직접*
+        --tests prevue.server.CoveredTouchIntegrationTest.창*안의*목록에서*
 
     steps:
       - name: Check out
@@ -90,7 +91,7 @@ jobs:
             "-PpearlComposeBom=${{ steps.bom.outputs.coordinate }}" \
             "-PpearlCompileSdkMinor=${{ steps.platform.outputs.minor }}"
 
-      - name: Check that exactly the two tests ran with the newest Compose
+      - name: Check that exactly the three tests ran with the newest Compose
         if: always()
         env:
           COORDINATE: ${{ steps.bom.outputs.coordinate }}
@@ -102,8 +103,8 @@ jobs:
           cases = [c for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml") for c in ET.parse(p).getroot().iter("testcase")]
           for c in cases:
               print(c.get("name"), "skipped" if c.find("skipped") is not None else "")
-          if len(cases) != 2 or any(c.find("skipped") is not None for c in cases):
-              print(f"::error::expected the two render tests to run, got {len(cases)}")
+          if len(cases) != 3 or any(c.find("skipped") is not None for c in cases):
+              print(f"::error::expected the three render tests to run, got {len(cases)}")
               sys.exit(1)
           out = "".join(s.text or "" for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml") for s in ET.parse(p).getroot().iter("system-out"))
           seen = [l.strip() for l in out.splitlines() if "[pearl] getViewInfos$" in l]
