@@ -152,7 +152,7 @@ try {
       await until(`document.body.classList.contains('rail-drawer')`);
       await still();
     }
-    await click(`#railList .rt[data-name="${name}"]`);
+    await click(`#railList [role=tab][data-name="${name}"]`);
   };
 
   const recordBoard = async () => {

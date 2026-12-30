@@ -8,7 +8,7 @@ import { moduleOf } from '../module-name';
 import { useMessages, type Messages } from '../messages';
 import { activeKey, type ViewerState } from '../state';
 import { openPreview } from '../workspace/open';
-import { OpenIcon } from './FileIcon';
+import { OpenIcon } from '../shared/ui/FileIcon';
 
 
 const ROWS = 8, CHANGED = 5;

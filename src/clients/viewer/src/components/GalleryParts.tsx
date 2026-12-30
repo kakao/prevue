@@ -2,7 +2,7 @@ import { access } from '../runtime/access';
 import { picture, retainGallery } from '../runtime/pictures';
 import { useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { foldNames, linesOf } from '../gallery/cards';
-import { fit, fontOf, measure } from './fit';
+import { fit, fontOf, measure } from '../shared/ui/fit';
 
 export function GalleryImage({ src, alt, ...props }: ComponentProps<'img'>) {
   const ref = useRef<HTMLImageElement>(null);
