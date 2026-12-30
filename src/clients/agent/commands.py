@@ -206,9 +206,9 @@ OWN = {"show": show, "previews": previews, "open": open_command, "status": statu
 
 
 def replied(execution, command, given, port):
-    target, failure = discover(execution.launcher, command, given, port)
-    if failure:
-        return failure
+    target = discover(execution.launcher, command, given, port)
+    if isinstance(target, Reply):
+        return target
     if COMMANDS[command]["runs"] == "launcher":
         return execution.run_launcher(target, command, given)
     own = OWN.get(command)

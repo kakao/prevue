@@ -18,19 +18,19 @@ class Target(NamedTuple):
 
 def discover(launcher, command, given, port=""):
     if port:
-        return Target(port, explicit=True), None
+        return Target(port, explicit=True)
     default = Target(str(launcher.call.port_base))
     if command in FINDS_REPOSITORY or command == "stop" and (given.get("all") or given.get("mine")):
-        return default, None
+        return default
     paths = paths_of(command, given)
     key = key_of(paths)
     if not key and given.get("project"):
-        return None, error("No Gradle repository at " + given["project"])
+        return error("No Gradle repository at " + given["project"])
     key = key or working_key(launcher, command)
     if not key:
         return only_server(launcher.seats, command, given)
     seat = launcher.seats.choose(key, *target_of(paths))
-    return (Target(seat, key), None) if seat else (None, error(NO_FREE_SEAT, 3))
+    return Target(seat, key) if seat else error(NO_FREE_SEAT, 3)
 
 
 def working_key(launcher, command):
@@ -47,13 +47,13 @@ def working_key(launcher, command):
 def only_server(seats, command, given):
     servers = seats.live()
     if len(servers) == 1:
-        return Target(servers[0][0]), None
+        return Target(servers[0][0])
     if servers:
-        return None, error("Can't tell which repository — point at it with a file path or the project argument",
-                           servers=[{"port": int(port), "repo": repo} for port, _, repo in servers])
+        return error("Can't tell which repository — point at it with a file path or the project argument",
+                     servers=[{"port": int(port), "repo": repo} for port, _, repo in servers])
     unreachable = seats.unreachable()
     if unreachable:
-        return None, error(NETWORK_BLOCKED, 3, unreachable=list(map(int, unreachable)), networkBlocked=True)
+        return error(NETWORK_BLOCKED, 3, unreachable=list(map(int, unreachable)), networkBlocked=True)
     if command == "previews" and given.get("of"):
-        return None, respond(plan.previews_without_server({"ok": False, "server": False}, given["of"]), 3)
-    return None, error("No running server — point at a file path or the project argument to find that repository's seat", 3)
+        return respond(plan.previews_without_server({"ok": False, "server": False}, given["of"]), 3)
+    return error("No running server — point at a file path or the project argument to find that repository's seat", 3)

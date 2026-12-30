@@ -59,8 +59,8 @@ class Repositories(unittest.TestCase):
 class Discovery(Repositories):
     def find(self, command, port="", cwd="/", **given):
         launcher = Launcher(commands.call_of(cwd, {})._replace(port_base=8791))
-        target, failure = discover(launcher, command, validate(command, given), port)
-        return target or json.loads(failure.text)
+        found = discover(launcher, command, validate(command, given), port)
+        return found if isinstance(found, Target) else json.loads(found.text)
 
     def test_each_repository_gets_its_own_server(self):
         self.serve("9101", self.one)
