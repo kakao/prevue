@@ -87,7 +87,7 @@ try {
 
   for (const selector of ['#railOpen']) {
     await click(selector);
-    await until(`document.querySelector('#qoSheet').getBoundingClientRect().height>0 && document.querySelector('#qoIn [role=option]')`);
+    await until(`document.querySelector('#qoSheet').getBoundingClientRect().height>0 && !!document.querySelector('#qoIn [role=option]')`);
     await check(`document.activeElement.id==='q' && document.querySelector('#q').checkVisibility()`, `${selector} 실제 클릭으로 검색 입력에 포커스`);
     await check(`document.querySelector('#qoIn [role=option]').checkVisibility()`, `${selector} 검색 결과 표시`);
     await check(`document.querySelector('#qoIn [role=option] > :last-child').textContent==='app'`, '모듈은 갤러리처럼 끝의 impl 을 뗀다');
@@ -102,7 +102,7 @@ try {
   await check(`['chooser','qoSheet','qoCurtain','help'].every(id=>document.getElementById(id).parentElement===document.body)`, '공용 패널이 확대 조절과 독립된 본문에 위치');
 
   await key('/');
-  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn [role=option]')`);
+  await until(`!document.querySelector('#qoSheet').hidden && !!document.querySelector('#qoIn [role=option]')`);
   await pause(400);
   await check(`(()=>{const r=document.querySelector('#qoSheet > div').getBoundingClientRect(),bar=document.querySelector('#bar').getBoundingClientRect();return Math.abs(r.left+r.width/2-document.documentElement.clientWidth/2)<=1 && r.top>bar.bottom && r.width===640})()`, '팔레트는 창 가로 가운데, 캡슐 줄 아래에 뜬다');
   await check(`(()=>{const c=document.querySelector('#qoCurtain'),r=c.getBoundingClientRect(),rail=document.querySelector('#rail').getBoundingClientRect(),p=document.querySelector('#qoSheet > div').getBoundingClientRect();
@@ -191,9 +191,27 @@ try {
   await check(`document.activeElement.id==='railOpen' && document.querySelector('#railOpen').getAttribute('aria-expanded')==='false'`, '닫으면 레일 버튼으로 돌아가고 접힌 상태를 알린다');
   await evaluate(`document.activeElement.blur()`);
 
+  await key('/');
+  await until(`${opened} && document.querySelectorAll('#qoIn [role=option]').length===${every.length}`);
+  const point = await evaluate(`(()=>{const r=[...document.querySelectorAll('#qoIn [role=option]')].at(-1).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
+  await key('Escape');
+  await until(closed);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+  await key('/');
+  await until(`${opened} && document.querySelectorAll('#qoIn [role=option]').length===${every.length}`);
+  await key('ArrowDown');
+  await until(`${selected}===0`);
+  await pause(400);
+  await check(`${selected}===0 && document.elementFromPoint(${point.x},${point.y}).closest('[role=option]').getAttribute('aria-selected')==='false'`, '가만히 있는 포인터 아래에 줄이 생겨도 고른 줄을 빼앗지 않는다');
+  for (const x of [point.x + 2, point.x + 4]) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: point.y });
+  await until(`${selected}===${every.length - 1}`);
+  ok('포인터를 움직이면 그 줄을 고른다');
+  await key('Escape');
+  await until(closed);
+
   await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: false });
   await key('/');
-  await until(`${opened} && document.querySelector('#qoIn [role=option]')`);
+  await until(`${opened} && !!document.querySelector('#qoIn [role=option]')`);
   await check(`(()=>{const width=document.documentElement.clientWidth,box=document.querySelector('#qoSheet > div').getBoundingClientRect(),curtain=document.querySelector('#qoCurtain').getBoundingClientRect();
     return Math.abs(box.left-16)<=1 && Math.abs(width-box.right-16)<=1 && box.top===96 && box.bottom<innerHeight && curtain.left===0 && curtain.right===width
       && document.documentElement.scrollWidth<=width && !document.querySelector('#qoIn [role=option] > :last-child').checkVisibility()})()`, '좁은 폭에서는 양옆 16px 을 남기고 모듈 이름을 숨긴다');
@@ -254,7 +272,7 @@ try {
   await until(`document.querySelector('#galleryView').hidden===false && !!document.querySelector('#galleryView .gcard')`);
   await check(`!document.querySelector('#galleryView input') && document.querySelector('#qoSheet').hidden`, '탭 0개의 시작 화면은 검색 상자가 아니라 갤러리(D-198)');
   await key('/');
-  await until(`!document.querySelector('#qoSheet').hidden && document.querySelector('#qoIn [role=option]')`);
+  await until(`!document.querySelector('#qoSheet').hidden && !!document.querySelector('#qoIn [role=option]')`);
   await check(`document.activeElement.id==='q' && document.querySelector('#galleryView').hidden===false`, '갤러리 위에서도 / 는 같은 팔레트');
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
