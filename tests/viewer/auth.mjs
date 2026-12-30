@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { localViewer } from './prevue-server.mjs';
+import { localViewer, serverFetch } from './prevue-server.mjs';
 import { stat, writeFile, mkdir } from 'node:fs/promises';
 import { openChrome } from './browser.mjs';
 
@@ -18,9 +18,14 @@ try {
   await send('Network.enable');
   const errors = [];
   const routes = new Set();
+  const subscriptions = [];
   on('Runtime.exceptionThrown', ({ exceptionDetails: e }) => errors.push(e.exception?.description || e.text));
   on('Network.requestWillBeSent', ({ request }) => {
     if (request.url.startsWith('http:')) routes.add(request.url);
+    if (request.url === url + 'viewer/request' && request.postData) {
+      const envelope = JSON.parse(request.postData);
+      if (envelope.path === '/events') subscriptions.push(envelope);
+    }
   });
   await send('Page.navigate', { url });
   await until("document.body?.innerText.includes('Ask your agent')");
@@ -28,6 +33,15 @@ try {
   assert.match(guidance, /에이전트에게.*다시 열어/);
   assert.match(guidance, /Ask your agent to reopen/);
   assert.doesNotMatch(guidance, /prevue open|[a-f0-9]{64}/);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const nativeFetch = window.fetch;
+    window.fetch = (url, options) => {
+      if (JSON.parse(options?.body || '{}').path !== '/events') return nativeFetch(url, options);
+      const controller = new AbortController();
+      window.dropEvents = () => controller.abort();
+      return nativeFetch(url, { ...options, signal: AbortSignal.any([options.signal, controller.signal]) });
+    };
+  ` });
   await send('Page.navigate', { url: page });
   const drawn = "document.querySelector('#boardView .card img')?.naturalWidth > 0";
   await until(drawn);
@@ -38,6 +52,21 @@ try {
   await send('Page.reload');
   await until('!window.beforeReload');
   await until(drawn);
+  const card = 'document.querySelector(\'#boardView .card[data-i="0"] img:not(.ghost)\')';
+  await until(`${card}?.naturalWidth > 0`);
+  const before = await evaluate(`({ path: ${card}.dataset.url, src: ${card}.currentSrc })`);
+  const result = await serverFetch(new URL('/card', url), { method: 'POST', body: JSON.stringify({ index: 0, force: true }) });
+  assert.equal(result.status, 200);
+  const { imageUrl } = await result.json();
+  assert.match(imageUrl, /\.png\?t=\d+$/);
+  assert.notEqual(imageUrl, before.path);
+  const updated = `${card}?.dataset.url === ${JSON.stringify(imageUrl)} && ${card}.complete && ${card}.naturalWidth > 0`;
+  await until(`${updated} && ${card}.currentSrc !== ${JSON.stringify(before.src)}`);
+  const opened = subscriptions.length;
+  await evaluate('window.beforeReload = true; window.dropEvents()');
+  await until(`!window.beforeReload && ${updated}`);
+  assert.deepEqual(subscriptions.slice(opened), Array(2).fill({ path: '/events', method: 'GET' }));
+  console.log('보드 PNG 교체와 상태 구독 재연결 뒤 최신 카드 확인');
   await evaluate("document.querySelector('#boardView .card .go').click()");
   await until("!document.querySelector('#focusView').hidden && document.querySelector('#shot').naturalWidth > 0");
   await writeFile('.cache/auth-focus.png', Buffer.from(await browser.screenshot(), 'base64'));
