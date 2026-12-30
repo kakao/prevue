@@ -1,26 +1,29 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import type { AppInfo } from './app/loadApp';
+import { copyText, revealProject } from './app/project-actions';
 import { railView } from './app/rail';
 import { ViewerShell } from './app/ViewerShell';
 import { findHosts } from './host';
-import { BuildNotice } from './components/BuildNotice';
 import { Gallery, GalleryEntry } from './components/Gallery';
 import { useGalleryShown, useLayer } from './gallery/layer';
-import { ProjectHeader, type AppInfo } from './components/ProjectHeader';
-import { HelpButton, ShortcutHelp } from './components/ShortcutHelp';
-import { NotificationCapsule } from './components/NotificationCapsule';
+import { HelpButton, ShortcutHelp } from './features/shortcut-help';
 import { QuickOpen, QuickOpenToggle, type QuickOpenModel } from './features/quick-open';
-import { StaleBanner } from './components/StaleBanner';
-import { StatusPill } from './components/StatusPill';
-import { TooltipLayer } from './components/Tooltip';
 import { ChoicePopover, PointOverlay, type PointActions } from './components/PointOverlay';
-import { VacantTab } from './components/VacantTab';
 import { Workspace, WorkspaceHeader, type WorkspaceActions } from './components/Workspace';
+import { useMessages } from './messages';
+import { access } from './runtime/access';
+import { capsuleContent, dismissToast, subscribeCapsule } from './runtime/capsule';
 import type { Connection } from './session';
+import { TooltipLayer } from './shared/ui/Tooltip';
 import type { ShortcutGroup } from './shortcuts';
 import { swapImage } from './runtime/motion';
 import type { SceneDock } from './runtime/resize-scene';
 import type { ViewerState } from './state';
+import { NotificationCapsule } from './widgets/notification-capsule';
 import { PreviewBoard, type BoardActions } from './widgets/preview-board';
+import { ProjectHeader } from './widgets/project-header';
+import { BuildNotice, StaleBanner, StatusPill, statusOf } from './widgets/session-status';
+import { VacantTab } from './widgets/vacant-tab';
 
 type ViewerProps = {
   state: ViewerState | null;
@@ -38,8 +41,11 @@ type ViewerProps = {
   onDraw?: (state: ViewerState) => void;
 };
 
+const NOTHING_STALE: ViewerState['stale'] = [];
+
 export function ViewerRoot(props: ViewerProps) {
-  const { state, quickOpen, statusState = state, connection = null, draw = 0, onDraw, onReady } = props;
+  const { state, quickOpen, statusState = state, connection = null, app = null, draw = 0, onDraw, onReady } = props;
+  const { phrase, serverText } = useMessages();
   const gallery = useGalleryShown(state, connection);
   const [hosts, setHosts] = useState<ReturnType<typeof findHosts>>();
   const attach = useCallback((bar: HTMLElement | null) => {
@@ -53,31 +59,49 @@ export function ViewerRoot(props: ViewerProps) {
     lastDraw.current = draw;
     onDraw(state);
   }, [hosts, state, draw, onDraw]);
-  return <ViewerShell attach={attach} commit={commit} rail={state && railView(state, gallery)} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
-    controls={hosts && <><StatusPill state={statusState} connection={connection} bar={hosts.bar} /><HelpButton /></>}
-    notice={hosts && <BuildNotice pending={!!state?.buildPending} />}
+  const header = state?.header ?? null;
+  const name = header ? app?.name || header.repoLeaf : '';
+  const tab = state?.tabs.find(tab => tab.active);
+  return <ViewerShell attach={attach} commit={commit} version={app?.prevue} rail={state && railView(state, gallery)} openFile={<QuickOpenToggle quickOpen={quickOpen} />}
+    busy={statusOf(statusState, connection) === 'busy'} stale={!!state?.stale.length}
+    project={hosts && <>
+      {header && <title>{tab ? `${tab.name} — ${name}` : name}</title>}
+      <ProjectHeader header={header} name={name} iconUrl={app?.icon ? app.iconUrl : undefined} canReveal={!app || !!app.reveal}
+        phrase={phrase} onCopy={copyText} onReveal={revealProject} />
+    </>}
+    controls={hosts && <>
+      <StatusPill state={statusState} connection={connection} address={access ? `127.0.0.1:${access.port}` : location.host} phrase={phrase} serverText={serverText} />
+      <HelpButton label={phrase('header.help')} tip={phrase('header.help.tip')} />
+    </>}
+    banner={hosts && <StaleBanner rows={state?.stale ?? NOTHING_STALE} serverText={serverText} />}
+    notice={hosts && <BuildNotice pending={!!state?.buildPending} text={phrase('build.notice')} />}
     board={<PreviewBoard board={state?.board ?? null} screen={state?.screen ?? null} covered={gallery} swapImage={swapImage} actions={props.board} />}
-    capsule={hosts && <NotificationCapsule />}>
+    capsule={hosts && <Notifications />}>
     {hosts && <Screens {...props} hosts={hosts} gallery={gallery} />}
   </ViewerShell>;
 }
 
-function Screens({ state, quickOpen, draw = 0, connection = null, app = null, shortcuts = [], hosts, gallery, workspace, dock, point }:
+function Notifications() {
+  const { phrase } = useMessages();
+  const { toasts } = useSyncExternalStore(subscribeCapsule, capsuleContent);
+  return <NotificationCapsule toasts={toasts} dismissLabel={phrase('capsule.dismiss')} onDismiss={dismissToast} />;
+}
+
+function Screens({ state, quickOpen, draw = 0, shortcuts = [], hosts, gallery, workspace, dock, point }:
   ViewerProps & { hosts: ReturnType<typeof findHosts>; gallery: boolean }) {
   const { files, ready } = useLayer();
+  const { phrase, serverText } = useMessages();
   const screen = gallery ? 'gallery' : state?.screen ?? null;
   return <>
-    <ProjectHeader header={state?.header ?? null} tabs={state?.tabs ?? []} app={app} iconUrl={app?.iconUrl} host={hosts.app} brand={hosts.brand} />
     <GalleryEntry on={gallery} count={ready ? files?.length ?? null : null} host={hosts.railAll} />
-    <StaleBanner rows={state?.stale ?? null} host={hosts.stale} />
     <Gallery shown={gallery} state={state} draw={draw} />
+    <VacantTab shown={screen === 'vacant'} message={serverText(state?.vacant ?? null)} hint={phrase('vacant.hint')} />
     <QuickOpen quickOpen={quickOpen} />
-    <VacantTab screen={screen} vacant={state?.vacant ?? null} host={hosts.vacant} />
     <Workspace screen={state?.screen ?? null} systemUi={state?.focus?.systemUi ?? null} deviceInsets={state?.focus?.deviceInsets ?? null} size={state?.focus?.size ?? null} hosts={hosts.workspace} actions={workspace} dock={dock} />
     <WorkspaceHeader state={state} hosts={hosts.workspaceHeader} actions={workspace} />
     <PointOverlay actions={point} />
     <ChoicePopover choice={state?.choice ?? null} repo={state?.header?.repo} host={hosts.chooser} actions={point} />
-    <ShortcutHelp table={shortcuts} host={hosts.help} />
+    <ShortcutHelp title={phrase('help.title')} table={shortcuts} />
     <TooltipLayer />
   </>;
 }
