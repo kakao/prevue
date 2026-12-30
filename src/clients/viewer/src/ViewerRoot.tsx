@@ -1,7 +1,8 @@
 import { picture } from './runtime/pictures';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { session } from './runtime/store';
 import { get } from './runtime/api';
 import { BuildNotice } from './components/BuildNotice';
 import { FileRail, type RailHosts } from './components/FileRail';
@@ -97,20 +98,21 @@ export function createViewerRoot({ afterCommit, messages, hosts, shortcuts, boar
   container.hidden = true;
   document.body.append(container);
   const root = createRoot(container);
-  let state: ViewerState | null = null, statusState: ViewerState | null = null, connection: Connection | null = null, app: AppInfo | null = null, draw = 0;
-  const render = () => root.render(<MessagesContext.Provider value={messages}>
-    <ViewerRoot state={state} draw={draw} statusState={statusState} connection={connection} app={app} shortcuts={shortcuts} hosts={hosts} board={board} workspace={workspace} dock={dock} point={point} afterCommit={afterCommit} />
-  </MessagesContext.Provider>);
-  flushSync(render);
-  get('/app.json').then(r => r.json()).then(async (a: AppInfo) => { if (a.icon) a.iconUrl = await picture('/app-icon.png'); app = a; render(); }).catch(() => { app = {}; render(); });
+  let disposed = false;
+  function ConnectedViewer({ app }: { app: AppInfo | null }) {
+    const { state, statusState, draw } = useSyncExternalStore(session.display.subscribe, session.display.getState);
+    const connection = useSyncExternalStore(session.server.subscribe, session.connection);
+    return <ViewerRoot state={state} draw={draw} statusState={statusState} connection={connection} app={app} shortcuts={shortcuts} hosts={hosts} board={board} workspace={workspace} dock={dock} point={point} afterCommit={afterCommit} />;
+  }
+  const render = (app: AppInfo | null) => {
+    if (!disposed) root.render(<MessagesContext.Provider value={messages}><ConnectedViewer app={app} /></MessagesContext.Provider>);
+  };
+  flushSync(() => render(null));
+  get('/app.json').then(r => r.json()).then(async (a: AppInfo) => {
+    if (a.icon) a.iconUrl = await picture('/app-icon.png');
+    render(a);
+  }).catch(() => render({}));
   return {
-    apply(next: ViewerState, holdStatus = false) {
-      state = next;
-      if (!holdStatus || !statusState) statusState = next;
-      draw++;
-      flushSync(render);
-    },
-    connection(next: Connection) { connection = next; flushSync(render); },
-    dispose() { root.unmount(); container.remove(); },
+    dispose() { disposed = true; root.unmount(); container.remove(); },
   };
 }

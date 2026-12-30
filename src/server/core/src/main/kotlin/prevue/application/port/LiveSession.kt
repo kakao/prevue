@@ -1,5 +1,6 @@
 package prevue.application.port
 
+import prevue.domain.model.TextEntry
 import prevue.domain.model.Cover
 import prevue.domain.model.LiveTree
 import prevue.domain.model.Frame
@@ -22,7 +23,7 @@ interface LiveSession {
     val opened: PendingRender
 
     suspend fun touch(type: String, x: Int, y: Int)
-    fun type(text: String): String?
+    fun type(text: String): TextEntry
     fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean
     fun tick(forceImage: Boolean = false, stepMs: Long? = null): Frame
     fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean

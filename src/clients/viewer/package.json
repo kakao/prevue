@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@eslint-community/eslint-utils": "4.10.1",

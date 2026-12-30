@@ -1,5 +1,8 @@
 package prevue.infrastructure.render
 
+import prevue.domain.model.TextEntry
+import prevue.domain.model.TypeResult
+import prevue.domain.model.InputDelivery
 import prevue.application.port.LiveLook
 import prevue.domain.model.Cover
 import prevue.domain.model.ViewNode
@@ -296,20 +299,17 @@ internal class RenderEngine(
                 false
             }
         }
-
         override suspend fun touch(type: String, x: Int, y: Int) {
             val l = l()
             l.anchor()
             stretch.still { l.touch(type, x, y) }
         }
-
-        override fun type(text: String): String? {
+        override fun type(text: String): TextEntry {
             val l = l()
             l.anchor()
-            val root = l.viewRoot() ?: return NO_ROOT
+            val root = l.viewRoot() ?: return TypeResult.InputFailed(NO_ROOT, InputDelivery.NOT_SENT)
             return stretch.still { l.type(root, text) }
         }
-
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame = stretch.still { l().frame(forceImage, ripples, stepMs) }
         override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(next, widthDp, heightDp)
 

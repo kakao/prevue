@@ -6,9 +6,9 @@ import type { Card, ViewerState } from '../state';
 import { createScene } from './entry-scene';
 import { land } from './landing';
 
-export type Preparation = { update(state: ViewerState): void; fail(reason: string): void };
+export type Preparation = { canResume(state: ViewerState): boolean; update(state: ViewerState): void; fail(reason: string): void };
 type Chosen = { card: Card; stage: HTMLElement; distance: number };
-export function prepareViewer(): Preparation | null {
+export function prepareViewer(signal: AbortSignal): Preparation | null {
   const query = pageQuery();
   if (!query.has('prepare') || location.hash === '#ready') return null;
   const request = Object.fromEntries(query);
@@ -50,6 +50,8 @@ export function prepareViewer(): Preparation | null {
     document.removeEventListener('keydown', keyboard, true);
     document.removeEventListener('pointerdown', pointer, true);
     document.removeEventListener('wheel', pointer, true);
+    signal.removeEventListener('abort', dispose);
+    if (signal.aborted) return;
     const url = new URL(location.href);
     ['prepare', 'started', 'id', 'file', 'phase', 'preparationStatus'].forEach(name => url.searchParams.delete(name));
     if (access) url.hash = 'ready';
@@ -137,13 +139,16 @@ export function prepareViewer(): Preparation | null {
   document.addEventListener('keydown', keyboard, true);
   document.addEventListener('pointerdown', pointer, true);
   document.addEventListener('wheel', pointer, { capture: true, passive: true });
+  signal.addEventListener('abort', dispose, { once: true });
   watchFailure();
+  const changedFile = (s: ViewerState) => !!request.file && !!s.board && s.board.file !== request.file;
+  const canResume = (s: ViewerState) => active && failed && !!s.board && (changedFile(s) || s.board.gen !== failedGen);
   return {
+    canResume,
     update(s) {
       if (!active) return;
       latest = s;
-      if (request.file && s.board && s.board.file !== request.file) { dispose(); return; }
-      if (failed && s.board && s.board.gen !== failedGen) { dispose(); return; }
+      if (changedFile(s) || canResume(s)) { dispose(); return; }
       if (failed) return;
       const next = boardKey(s);
       if (ready && (next !== key || s.screen !== 'board')) { dispose(); return; }

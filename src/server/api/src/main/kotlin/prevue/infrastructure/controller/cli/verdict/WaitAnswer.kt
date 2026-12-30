@@ -1,34 +1,51 @@
 package prevue.infrastructure.controller.cli.verdict
 
+import prevue.application.service.RenderWait.Assessment
 import prevue.domain.model.CardView
 import prevue.domain.model.FailureKind
+import prevue.domain.model.RenderFact
+import prevue.domain.model.RenderState
 import prevue.domain.model.ShowResult
 import prevue.domain.model.WaitResult
-import prevue.domain.model.missesSave
 import prevue.infrastructure.controller.http.mapper.staleJson
 import prevue.infrastructure.controller.http.mapper.toJson
 
-internal fun WaitResult.reply(tab: Map<String, Any?>, detail: Boolean): Reply {
-    val status = if (ok) 200 else 422
-    val old = (this is WaitResult.BoardDone && !complete) || stale.missesSave
-    return Reply(status, answer(tab, detail), if (ok && !old) DONE else FAILED)
+internal fun WaitResult.reply(tab: Map<String, Any?>, detail: Boolean, includeAssessment: Boolean = false): Reply {
+    val assessment = Assessment(this)
+    val body = answer(tab, detail, assessment.takeIf { includeAssessment })
+    return assessment.reply(ok, body, includeAssessment)
 }
 
-internal fun ShowResult.reply(): Reply {
+internal fun ShowResult.reply(includeAssessment: Boolean = false): Reply {
     val body = toJson() + mapOf("board" to null, "previews" to emptyList<Any>())
-    if (!ok) return Reply(422, body)
-    return Reply(200, body + ("outcome" to Outcome.Done.name), if (stale.missesSave) FAILED else DONE)
+    return Assessment(this).reply(ok, if (ok) body + ("outcome" to Outcome.Done.name) else body, includeAssessment)
 }
 
-private fun WaitResult.answer(tab: Map<String, Any?>, detail: Boolean): Map<String, Any?> = when (this) {
-    is WaitResult.BoardDone -> verdict() + tab + mapOf("cards" to cards.map { it.digest(detail) })
+private fun Assessment.reply(httpOk: Boolean, body: Map<String, Any?>, includeAssessment: Boolean): Reply {
+    val answer = if (includeAssessment) render.overall.fields() + body + ("ok" to ok) else body
+    return Reply(if (httpOk) 200 else 422, answer, if (ok) DONE else FAILED)
+}
+
+private fun RenderFact.value(): Boolean? = when (this) {
+    RenderFact.YES -> true
+    RenderFact.NO -> false
+    RenderFact.UNKNOWN -> null
+}
+
+private fun RenderState?.fields() = mapOf("rendered" to this?.rendered?.value(), "fresh" to this?.fresh?.value())
+
+private fun Assessment?.card(index: Int, body: Map<String, Any?>): Map<String, Any?> =
+    if (this == null) body else (body - "ok") + render.cards[index].fields()
+
+private fun WaitResult.answer(tab: Map<String, Any?>, detail: Boolean, assessment: Assessment?): Map<String, Any?> = when (this) {
+    is WaitResult.BoardDone -> verdict() + tab + mapOf("cards" to cards.map { assessment.card(it.index, it.digest(detail)) })
     is WaitResult.Single -> (last?.toJson() ?: emptyMap()) + mapOf("outcome" to Outcome.Single.name, "waitedMs" to waitedMs) + tab
     is WaitResult.CompileFailed ->
         failure.toJson() + mapOf("outcome" to Outcome.CompileFailed.name, "waitedMs" to waitedMs, "stale" to stale.staleJson()) + tab
     is WaitResult.TimedOut -> mapOf(
         "ok" to false, "outcome" to Outcome.TimedOut.name, "failure" to FailureKind.TIMEOUT.name, "message" to message,
         "waitedMs" to waitedMs, "stale" to stale.staleJson(),
-    ) + (board?.let { mapOf("board" to it.toJson()) } ?: emptyMap()) + tab
+    ) + (board?.let { mapOf("board" to it.toJson { card -> assessment.card(card.index, card.toJson()) }) } ?: emptyMap()) + tab
 }
 
 private fun WaitResult.BoardDone.verdict(): Map<String, Any?> = buildMap {

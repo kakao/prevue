@@ -34,7 +34,7 @@ export async function generateState(check = false) {
   const schemas = await Promise.all(names.map(async name => JSON.parse(await readFile(resolve(contracts, name), 'utf8')).schema));
   const output = '// 생성물이다. viewer.state.*.json을 고치고 sh tools/gen-viewer.sh로 만든다.\n' +
     `export type ContractState = ${shape(schemas)};\n`;
-  const target = resolve(root, 'src/contract-state.ts');
+  const target = resolve(root, 'src/shared/api/contract-state.ts');
   if (check) {
     if (await readFile(target, 'utf8').catch(() => '') !== output) throw Error('계약 상태 타입이 원본과 다르다. sh tools/gen-viewer.sh 를 실행한다');
   } else await writeFile(target, output);

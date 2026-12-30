@@ -15,7 +15,11 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
+import prevue.domain.model.ActionOutcome
+import prevue.domain.model.InputDelivery
 import prevue.domain.model.Miss
+import prevue.domain.model.RenderFact
+import prevue.domain.policy.ActionPolicy
 import prevue.domain.model.ModuleGraph
 import prevue.domain.model.ModuleInfo
 import prevue.domain.model.ScrollResult
@@ -81,6 +85,7 @@ class CoveredTouchIntegrationTest {
     private fun pressed(at: String): TouchResult.Settled {
         val touched = touch(at) as? TouchResult.Settled ?: error("$at 을 누르지 못했다")
         assertTrue(touched.result.ok, touched.result.shot.out.message?.text)
+        assertEquals(ActionOutcome.SUCCEEDED, ActionPolicy.assess(touched).action)
         assertEquals(emptyList<String>(), touched.result.shot.out.warnings)
         return touched
     }
@@ -92,7 +97,14 @@ class CoveredTouchIntegrationTest {
         return ((argb shr 16 and 0xff) + (argb shr 8 and 0xff) + (argb and 0xff)) / 3
     }
 
-    private fun covered(at: String) = (touch(at) as TouchResult.Missed).miss as Miss.Covered
+    private fun covered(at: String): Miss.Covered {
+        val result = touch(at) as TouchResult.Missed
+        val assessment = ActionPolicy.assess(result)
+        assertEquals(InputDelivery.NOT_SENT, assessment.delivery)
+        assertEquals(false, assessment.ok)
+        assertEquals(RenderFact.UNKNOWN, assessment.render.overall.rendered)
+        return result.miss as Miss.Covered
+    }
 
     private fun seen(text: String): SeenItem? =
         (runBlocking { uc.live.scroll(0.0, horizontal = false, at = null, by = "test", until = text) } as ScrollResult.Settled).found

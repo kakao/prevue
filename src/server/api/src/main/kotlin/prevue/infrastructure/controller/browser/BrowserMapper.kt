@@ -50,7 +50,7 @@ private fun PostureImage.sizeJson(): Map<String, Any?> =
 internal fun CardState.toJson(): Map<String, Any?> = mapOf(
     "index" to index, "previewId" to previewId, "label" to label, "title" to title, "args" to args,
     "specs" to specs.map { mapOf("kind" to it.kind, "text" to it.text.toJson()) },
-    "ok" to ok, "rendered" to rendered, "stale" to stale, "isFocus" to isFocus,
+    "ok" to renderSucceeded, "rendered" to hasResult, "stale" to stale, "isFocus" to isFocus,
     "imageUrl" to imageUrl, "treeUrl" to treeUrl, "failure" to failure?.toJson(),
     "widthDp" to widthDp, "heightDp" to heightDp, "dpGuess" to dpGuess,
 )

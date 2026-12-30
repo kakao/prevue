@@ -1,5 +1,5 @@
 import { picture, startStream, stopStream } from '../runtime/pictures';
-import { post, viewerStream } from '../runtime/api';
+import { createViewerStream } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 import { motionMs, motionToken, reduced } from '../runtime/motion';
 import { createResizeScene, type SceneImage, type SceneRect } from '../runtime/resize-scene';
@@ -35,6 +35,20 @@ const sameSize = (a: { w: number; h: number }, b: { w: number; h: number }) => M
 
 export type ResizeController = ReturnType<typeof createResizeController>;
 
+function createRequests() {
+  const stream = createViewerStream();
+  const requestSize = createResizeQueue(async body => {
+    try {
+      const response = await stream.resize(body);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (e) {
+      if (!stream.signal.aborted) flash(phrase('resize.failed', { why: (e as Error).message }));
+      throw e;
+    }
+  }, stream.signal);
+  return { stream, requestSize };
+}
+
 export function createResizeController({ root, geometry, shot, stage, wrap, layout, dimensions, originalSize, getZoom, preparation, firstFrame }: {
   root: HTMLElement; geometry: HTMLElement; shot: HTMLImageElement; stage: HTMLElement; wrap: HTMLElement;
   layout(rect: SceneRect, previous: SceneRect | null): void;
@@ -51,15 +65,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   let preparing = false, arrival: Animation | null = null;
   let pictured: { w: number; h: number } | null = null, due: { w: number; h: number; at: number; announced: boolean }[] = [], watching = 0;
   const decoded = new Map<string, Promise<HTMLImageElement>>(), edges = new Map<string, string>(), below = new Map<string, boolean>();
-  const requestSize = createResizeQueue(async body => {
-    try {
-      const response = await post('/viewer/resize', body);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    } catch (e) {
-      flash(phrase('resize.failed', { why: (e as Error).message }));
-      throw e;
-    }
-  });
+  let requests: ReturnType<typeof createRequests> | null = null;
   const edgeOfUrl = (img: HTMLImageElement) => {
     const path = img.dataset.url || img.src;
     if (!edges.has(path)) edges.set(path, edgeOf(img, img.naturalWidth, img.naturalHeight));
@@ -67,8 +73,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   };
   const scene = createResizeScene(root, {
     request: sel => {
-      if (preparing) return Promise.resolve(false);
-      return requestSize({ size: sel }).then(result => result !== 'failed');
+      if (!requests || preparing) return Promise.resolve(false);
+      return requests.requestSize({ size: sel }).then(result => result !== 'failed');
     },
     insetOn: () => insetOverlayView.get().on,
     insetBelow: sel => below.get(sel) ?? false,
@@ -88,8 +94,9 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     stage.classList.toggle('resize-hidden', moving || (!shown && !preparing));
     stage.classList.toggle('resize-pressable', moving && shown && !preparing && !due.length && scene.finishable());
   }
-  insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
-  new ResizeObserver(() => { if (active) pin(); }).observe(shot);
+  const unsubscribe = insetOverlayView.subscribe(() => { if (active) scene.relayout(true); });
+  const observer = new ResizeObserver(() => { if (active) pin(); });
+  observer.observe(shot);
   function prepare(on: boolean, failed = false) {
     preparing = on;
     root.classList.toggle('preparing', on);
@@ -158,6 +165,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
     if (!f?.interactive) { disable(); return false; }
     const changed = preview !== f.previewId;
     if (changed) disable();
+    const client = (requests ??= createRequests()).stream;
     active = true;
     if (stage.parentElement !== geometry) geometry.append(stage);
     document.body.classList.add('resizing-ui'); wrap.classList.add('resize-wrap');
@@ -242,7 +250,7 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
             root.classList.remove('await-live', 'measuring');
             hide(scene.moving());
             shot.dataset.still = img.src;
-            startStream(shot, viewerStream(f.streamUrl!));
+            startStream(shot, client.url(f.streamUrl!));
             if (first && !firstFrame() && !reduced.matches) arrival = shot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--duration-short3'), easing: motionToken('--easing-decelerate') });
           };
           stopStream(shot); shot.src = img.src; shot.dataset.url = f.imageUrl;
@@ -254,6 +262,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   function disable() {
     if (!active && !preview) return;
+    requests?.stream.close();
+    requests = null;
     epoch++; active = false; preview = key = stream = loading = null; current = null; original = null; shown = pending = false;
     arrival?.cancel(); arrival = null;
     pictured = null; due = []; cancelAnimationFrame(watching); watching = 0; stage.classList.remove('pinned');
@@ -295,6 +305,8 @@ export function createResizeController({ root, geometry, shot, stage, wrap, layo
   }
   return {
     update, disable,
+    reportWidth(width: number) { requests?.stream.reportWidth(width).catch(() => {}); },
+    dispose() { unsubscribe(); observer.disconnect(); disable(); },
     dock: scene.dock,
     preparing: () => preparing,
     suspend() { epoch++; stream = loading = null; shot.onload = null; },

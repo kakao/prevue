@@ -58,7 +58,7 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
         if (board != null && state.interactive && !state.buildPending && failure == Failure.NONE) {
             return WaitResult.BoardDone(board, waitedMs, state.stale, state.interactive, state.asidesEnded())
         }
-        return timedOut(state, waitedMs, Timeout.BOARD)
+        return timedOut(state, waitedMs, if (failure == Failure.NONE) Timeout.BOARD else Timeout.RECOMPILE)
     }
 
     private fun checkVacancy(state: WorkspaceState) {
@@ -70,7 +70,7 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
 
     fun compileTimeout(state: WorkspaceState, waitedMs: Long): WaitResult.TimedOut = timedOut(state, waitedMs, Timeout.COMPILE)
 
-    private enum class Timeout { COMPILE, BOARD }
+    private enum class Timeout { COMPILE, RECOMPILE, BOARD }
 
     private fun timedOut(state: WorkspaceState, waitedMs: Long, timeout: Timeout): WaitResult.TimedOut {
         val message = when {
@@ -79,8 +79,8 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
             timeout == Timeout.COMPILE -> "${timeoutMs}ms 안에 컴파일이 이 저장을 읽지 않았다 — 저장이 감시에 안 잡혔으면 reload 한다"
             else -> "${timeoutMs}ms 안에 보드를 다 그리지 못했다"
         }
-        val board = state.board?.takeIf { timeout == Timeout.BOARD || state.buildPending }
-        return WaitResult.TimedOut(message, waitedMs, state.stale, board?.view())
+        val board = state.board?.takeIf { timeout != Timeout.COMPILE || state.buildPending }
+        return WaitResult.TimedOut(message, waitedMs, state.stale, board?.view(), compileBlocked = timeout != Timeout.BOARD)
     }
 
     enum class Failure { NONE, STANDS, SUPERSEDED }

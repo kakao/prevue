@@ -109,14 +109,16 @@ sealed interface CardResult {
 
 enum class SkipReason { INTERACTIVE, RELOAD }
 
-sealed interface FocusResult {
+sealed interface ActionResult
+
+sealed interface FocusResult : ActionResult {
     val index: Int
     data class On(override val index: Int, val result: ShowResult, val size: ScreenSize?) : FocusResult
     data class Off(override val index: Int) : FocusResult
 }
 
-sealed interface TouchResult {
-    data class Settled(val result: ShowResult, val aim: Aim? = null, val point: List<Int>? = null) : TouchResult
+sealed interface TouchResult : ActionResult {
+    data class Settled(val result: ShowResult, val inputSent: Boolean, val aim: Aim? = null, val point: List<Int>? = null) : TouchResult
     data class Sent(val type: String, val x: Int, val y: Int, val by: String) : TouchResult
     data class Missed(val miss: Miss) : TouchResult
 }
@@ -131,15 +133,17 @@ sealed interface Miss {
     data class OffScreen(override val at: String, val candidates: List<Numbered>) : Miss
     data class Covered(override val at: String, val by: Coverer?) : Miss
     data class Missing(override val at: String) : Miss
-    data class Broken(override val at: String) : Miss
+    data class Broken(override val at: String, val delivery: InputDelivery) : Miss
 }
 
-sealed interface ScrollResult {
+sealed interface ScrollResult : ActionResult {
     data class Settled(
-        val result: ShowResult, val container: Container?, val moved: Boolean,
+        val result: ShowResult, val inputSent: Boolean, val container: Container?, val moved: Boolean,
         val appeared: List<SeenItem> = emptyList(), val disappeared: List<GoneItem> = emptyList(),
-        val sought: Boolean = false, val found: SeenItem? = null, val passed: List<GoneItem> = emptyList(),
-    ) : ScrollResult
+        val target: ActionOutcome? = null, val found: SeenItem? = null, val passed: List<GoneItem> = emptyList(),
+    ) : ScrollResult {
+        val sought get() = target != null
+    }
     data class Missed(val miss: Miss) : ScrollResult
 }
 
@@ -151,9 +155,15 @@ data class SeenItem(val index: Int?, val key: Any?, val box: List<Int>?, val vis
 
 data class GoneItem(val index: Int?, val key: Any?, val semantics: Semantics?)
 
-sealed interface TypeResult {
-    data class Settled(val result: ShowResult) : TypeResult
-    data class NoField(val why: String) : TypeResult
+sealed interface TextEntry {
+    enum class Commit : TextEntry { ACCEPTED, DECLINED }
+}
+
+sealed interface TypeResult : ActionResult {
+    data class Settled(val result: ShowResult, val commit: TextEntry.Commit?) : TypeResult
+    sealed interface Rejected : TypeResult, TextEntry { val why: String }
+    data class NoField(override val why: String) : Rejected
+    data class InputFailed(override val why: String, val delivery: InputDelivery) : Rejected
 }
 
 sealed interface ExternalResult {
@@ -193,7 +203,10 @@ sealed interface WaitResult {
         override val ok = false
     }
 
-    data class TimedOut(val message: String, override val waitedMs: Long, override val stale: Map<String, StaleReason>, val board: BoardView?) : WaitResult {
+    data class TimedOut(
+        val message: String, override val waitedMs: Long, override val stale: Map<String, StaleReason>, val board: BoardView?,
+        val compileBlocked: Boolean = false,
+    ) : WaitResult {
         override val ok = false
     }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import focusContract from '../../../../server/app/src/test/contract/viewer.state.focus.json';
 import tabsContract from '../../../../server/app/src/test/contract/viewer.state.tabs.json';
 import type { ViewerState } from '../state';
-import { outlived } from './pick-life';
+import { createPickRequests, outlived } from './pick-life';
 
 const focus = focusContract.example.focus;
 const otherTab = tabsContract.example.tabs.map((tab, index) => ({ ...tab, active: index === 1 }));
@@ -35,4 +35,21 @@ describe('pick lifetime', () => {
     const size = { kind: 'dp' as const, key: '400x500', widthDp: 400, heightDp: 500 };
     expect(outlived(pick, { state: { ...focused, focus: { ...focus, size, treeUrl: '/tree?t=2' } } })).toBe(false);
   });
+});
+
+it('retires older clicks, including when the same card is opened again', () => {
+  const picks = createPickRequests();
+  picks.change(focused);
+  const earlier = picks.begin();
+  const later = picks.begin();
+  expect(earlier()).toBe(false);
+  picks.change({ ...focused, focus: { ...focus, treeUrl: '/new' } });
+  expect(later()).toBe(true);
+  for (const next of [board, { ...focused, tabs: otherTab }, { ...focused, board: nextCard },
+    { ...focused, focus: { ...focus, previewId: 'other' } }]) {
+    const valid = picks.begin();
+    picks.change(next);
+    picks.change(focused);
+    expect(valid()).toBe(false);
+  }
 });

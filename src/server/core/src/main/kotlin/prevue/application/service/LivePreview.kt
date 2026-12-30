@@ -7,6 +7,9 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
+import prevue.domain.model.ActionAssessment
+import prevue.domain.model.ActionOutcome
+import prevue.domain.model.ActionResult
 import prevue.domain.model.Aim
 import prevue.domain.model.Card
 import prevue.domain.model.CardOverride
@@ -28,8 +31,10 @@ import prevue.domain.model.Selection
 import prevue.domain.model.SelectionOrigin
 import prevue.domain.model.ShowResult
 import prevue.domain.model.TouchResult
+import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.model.WorkspaceEvent
+import prevue.domain.policy.ActionPolicy
 import prevue.domain.policy.Aiming
 import prevue.domain.policy.NodeTarget
 import prevue.domain.policy.ScrollPassed
@@ -59,10 +64,10 @@ class LivePreview @Inject internal constructor(
 
     suspend fun touch(type: String, x: Int, y: Int, by: String, settle: Boolean, thumb: Boolean = false): TouchResult = ws.exclusive { ed ->
         val startNs = monotonic.nowNs()
-        live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
+        live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it, inputSent = false) }
         if (!thumb) return@exclusive press(ed, Press(type, x, y, by, settle, startNs), aim = null)
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by), inputSent = false)
         val width = look.out.width
         press(ed, Press(type, Thumbnails.original(x, width), Thumbnails.original(y, width), by, settle, startNs), aim = null)
     }
@@ -70,9 +75,9 @@ class LivePreview @Inject internal constructor(
     suspend fun touchAt(at: String, type: String, by: String, settle: Boolean): TouchResult = ws.exclusive { ed ->
         val spec = NodeTarget.parse(at) ?: return@exclusive TouchResult.Missed(Miss.BadAt(at))
         val startNs = monotonic.nowNs()
-        live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it) }
+        live.session(ed, startNs, by)?.let { return@exclusive TouchResult.Settled(it, inputSent = false) }
         val look = engine.look()
-        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by))
+        if (!look.out.ok) return@exclusive TouchResult.Settled(live.finish(ed, look.pending, null, startNs, by), inputSent = false)
         when (val target = Aiming.aim(at, spec, look.tree)) {
             is Aiming.Target.Missed -> TouchResult.Missed(target.miss)
             is Aiming.Target.Hit -> pressUncovered(ed, at, Press(type, target.aim.x, target.aim.y, by, settle, startNs), target.aim, look.tree)
@@ -99,15 +104,18 @@ class LivePreview @Inject internal constructor(
     private suspend fun press(ed: WorkspaceEditor, press: Press, aim: Aim?): TouchResult {
         val seq = engine.touch(press.type, press.x, press.y)
         if (!press.settle) return TouchResult.Sent(press.type, press.x, press.y, press.by).also { ws.emit(WorkspaceEvent.Touched(press.type, press.by)) }
-        return TouchResult.Settled(live.settled(ed, engine.settled(seq), press.startNs, press.by), aim, listOf(press.x, press.y).takeIf { aim == null })
+        val shown = live.settled(ed, engine.settled(seq), press.startNs, press.by)
+        return TouchResult.Settled(shown, inputSent = true, aim, listOf(press.x, press.y).takeIf { aim == null })
     }
 
     suspend fun type(text: String, by: String): TypeResult = ws.exclusive { ed ->
         val startNs = monotonic.nowNs()
-        live.session(ed, startNs, by)?.let { return@exclusive TypeResult.Settled(it) }
-        val (seq, why) = engine.type(text)
-        why?.let { return@exclusive TypeResult.NoField(it) }
-        TypeResult.Settled(live.settled(ed, engine.settled(seq), startNs, by))
+        live.session(ed, startNs, by)?.let { return@exclusive TypeResult.Settled(it, commit = null) }
+        val (seq, entry) = engine.type(text)
+        when (entry) {
+            is TypeResult.Rejected -> entry
+            is TextEntry.Commit -> TypeResult.Settled(live.settled(ed, engine.settled(seq), startNs, by), entry)
+        }
     }
 
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float, by: String): Boolean = ws.exclusive { ed ->
@@ -119,9 +127,12 @@ class LivePreview @Inject internal constructor(
         val spec = at?.let { NodeTarget.parse(it) ?: return@exclusive ScrollResult.Missed(Miss.BadAt(it)) }
         val target = until?.takeIf { it.isNotBlank() }?.let(ScrollUntil::parse)
         val startNs = monotonic.nowNs()
-        live.session(ed, startNs, by)?.let { return@exclusive ScrollResult.Settled(it, null, moved = false) }
+        live.session(ed, startNs, by)?.let { return@exclusive ScrollResult.Settled(it, inputSent = false, container = null, moved = false) }
         val before = engine.look(semantics = true)
-        if (!before.out.ok) return@exclusive ScrollResult.Settled(live.finish(ed, before.pending, null, startNs, by), null, moved = false)
+        if (!before.out.ok) {
+            val failed = live.finish(ed, before.pending, null, startNs, by)
+            return@exclusive ScrollResult.Settled(failed, inputSent = false, container = null, moved = false)
+        }
         val found = when (val picked = Scrolling.pick(at, spec, horizontal, before.tree)) {
             is Scrolling.Picked.Missed -> return@exclusive ScrollResult.Missed(picked.miss)
             is Scrolling.Picked.Found -> picked
@@ -133,25 +144,31 @@ class LivePreview @Inject internal constructor(
         val passage = ScrollPassed(before.tree, side)
         if (seek?.whole == true) {
             val shot = engine.settledLatest(semantics = true)
-            return@exclusive reported(live.settled(ed, shot, startNs, by), passage, shot.look, found, side.copy(moved = false), seek)
+            val shown = live.settled(ed, shot, startNs, by)
+            val result = ScrollResult.Settled(shown, inputSent = false, found.container, moved = false, target = seek.observed)
+            return@exclusive result.reported(passage, shot.look, side, seek)
         }
         val roll = Scrolling.roll(box, amount, horizontal)
-        val (seq, rolled) = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
-        if (!rolled) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: ""))
-        val shot = engine.settled(seq, semantics = true)
-        val after = shot.look
-        reported(live.settled(ed, shot, startNs, by), passage, after, found, side.copy(moved = Scrolling.moved(before.tree, after.tree, box)), seek)
+        val wheel = engine.seek(roll.x, roll.y, roll.dx, roll.dy, roll.pieces, ScrollRider(passage, seek))
+        if (!wheel.ok) return@exclusive ScrollResult.Missed(Miss.Broken(at ?: "", wheel.delivery))
+        val shot = engine.settled(wheel.seq, semantics = true)
+        val shown = live.settled(ed, shot, startNs, by)
+        val moved = Scrolling.moved(before.tree, shot.look.tree, box)
+        val result = ScrollResult.Settled(shown, inputSent = true, found.container, moved, target = seek?.observed)
+        result.reported(passage, shot.look, side, seek)
     }
 
-    private fun reported(
-        shot: ShowResult, passage: ScrollPassed, after: LiveLook, found: Scrolling.Picked.Found, pane: ScrollReport.Pane, seek: Scrolling.Seek?,
-    ): ScrollResult {
-        if (!after.out.ok) return ScrollResult.Settled(shot, found.container, pane.moved, sought = seek != null)
+    private fun ScrollResult.Settled.reported(
+        passage: ScrollPassed, after: LiveLook, pane: ScrollReport.Pane, seek: Scrolling.Seek?,
+    ): ScrollResult.Settled {
+        if (!after.out.ok) return this
         val ours = { file: String -> sources.candidates(file).isNotEmpty() }
-        val report = ScrollReport.of(passage.before, after.tree, pane, ours, passage)
-        return ScrollResult.Settled(
-            shot, found.container.copy(list = report.list), pane.moved, report.appeared, report.disappeared,
-            sought = seek != null, found = seek?.found(after.tree, ours), passed = report.passed,
+        val report = ScrollReport.of(passage.before, after.tree, pane.copy(moved = moved), ours, passage)
+        val match = seek?.found(after.tree, ours)
+        return copy(
+            target = seek?.let { if (match?.whole == true) ActionOutcome.SUCCEEDED else ActionOutcome.FAILED },
+            container = container?.copy(list = report.list), appeared = report.appeared, disappeared = report.disappeared,
+            found = match?.item, passed = report.passed,
         )
     }
 
@@ -260,6 +277,8 @@ class LivePreview @Inject internal constructor(
     }
 
     companion object {
+        fun assess(result: ActionResult): ActionAssessment = ActionPolicy.assess(result)
+
         fun ShowResult.renderAnswer(): RenderAnswer = RenderPolicy.latest(RenderPolicy.single(this))
     }
 }
