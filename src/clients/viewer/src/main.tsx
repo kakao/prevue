@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ComponentProps } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { MessagesContext } from './messages';
+import { gallery, openGallery, watchGallery } from './app/gallery';
 import { loadApp } from './app/loadApp';
 import { openFile, quickOpen } from './app/openFile';
 import { followRail, jumpTab, stepTab, tabCount } from './app/rail';
@@ -9,7 +10,6 @@ import { serverText, phrase } from './runtime/strings';
 import type { PointActions } from './components/PointOverlay';
 import type { WorkspaceActions } from './components/Workspace';
 import { prepareViewer } from './preparation/PreparationScreen';
-import { closeGallery, closeSheet, galleryFilesChanged, galleryShown, loadFiles, openGallery, sheetOpen, watchGallery } from './gallery/layer';
 import { helpOpen, toggleHelp } from './features/shortcut-help';
 import { drawScreens, startViewer } from './session';
 import { installShortcuts, shortcutTable, type ShortcutActions } from './shortcuts';
@@ -40,6 +40,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   const renderScreens = (state: ViewerState) => {
     followRail(state);
     quickOpen.shown(activeKey(state), state.screen === 'empty');
+    gallery.follow(activeKey(state), state.screen);
     drawScreens(workspace, state);
     preparation?.update(state);
   };
@@ -54,7 +55,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump: preview => jump(preview, openFile), close: clearPick };
   watchBlankClicks(signal);
   const actions: ShortcutActions = {
-    screen: () => !store.st ? 'offline' : galleryShown() ? 'gallery' : store.st.screen,
+    screen: () => !store.st ? 'offline' : gallery.visible() ? 'gallery' : store.st.screen,
     tabCount, moveCursor, openCursor, exitFocus, openGallery, stepTab, jumpTab, helpOpen, toggleHelp,
     openQuickOpen: opener => quickOpen.open(opener instanceof HTMLElement && opener !== document.body ? opener : null),
     zoomIn: workspaceActions.zoomIn, zoomOut: workspaceActions.zoomOut, zoomFit: workspaceActions.zoomFit,
@@ -68,8 +69,8 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     closeDirPop,
     closeRailDrawer,
     closeCard,
-    closeSheet,
-    sheetOpen,
+    closeSheet: gallery.closeSheet,
+    sheetOpen: () => gallery.visible() && !!gallery.getState().sheet,
     openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
   });
   const bindings = { onDraw: renderScreens, shortcuts, board: { open: openCard, point: pointCard },
@@ -77,7 +78,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   flushSync(() => render(bindings));
   loadApp().then(app => { if (!signal.aborted) render({ ...bindings, app }); });
   const closeWhenLost = session.server.subscribe(() => { if (session.connection() === 'lost') quickOpen.close(); });
-  const stopViewer = startViewer({ workspace, onPreviewFiles: () => { quickOpen.filesChanged(); loadFiles(); forgetPreviewIndex(); }, onGalleryShots: galleryFilesChanged, onStreamOpen: loadFiles, prepared: preparation });
+  const stopViewer = startViewer({ workspace, onPreviewFiles: () => { quickOpen.filesChanged(); gallery.load(); forgetPreviewIndex(); }, onGalleryShots: gallery.filesChanged, onStreamOpen: gallery.load, prepared: preparation });
 
   for (const id of ['bar', 'rail', 'panel', 'zoomCtl', 'strip', 'chooser']) {
     document.getElementById(id)?.addEventListener('mousedown', e => { if (e.button === 0 && (e.target as Element).closest('button, [role=button]')) e.preventDefault(); }, { signal });
@@ -90,7 +91,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     closeWhenLost();
     quickOpen.reset();
     clearPick();
-    closeGallery();
+    gallery.reset();
     closeRailDrawer();
     stopViewer();
   };

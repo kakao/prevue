@@ -3,6 +3,7 @@ package prevue.infrastructure.render
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewRootImpl_Accessor
+import android.view.WindowManager
 import android.view.WindowManagerGlobal
 import com.android.layoutlib.bridge.android.BridgeContext
 import java.util.IdentityHashMap
@@ -15,6 +16,7 @@ internal class ComposeWindow(val id: Int, val left: Int, val top: Int) {
 
 internal class FloatingWindow(val place: ComposeWindow, val view: ViewGroup, val compose: View) {
     val box: List<Int> get() = listOf(place.left, place.top, place.left + view.width, place.top + view.height)
+    val takesKeys: Boolean get() = (view.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
 }
 
 internal object ComposeWindows {
@@ -32,6 +34,8 @@ internal object ComposeWindows {
             add(FloatingWindow(ComposeWindow(size + 1, frame.left, frame.top), view, compose))
         }
     }
+
+    fun takingKeys(content: ViewGroup): ViewGroup = floating(content).lastOrNull { it.takesKeys }?.view ?: content
 
     private fun roots(floating: List<FloatingWindow>): Map<Any, ComposeWindow> =
         floating.associateTo(IdentityHashMap()) { rootOf(it.compose) to it.place }
