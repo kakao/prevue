@@ -50,6 +50,7 @@ try {
         preserveEntrySignatures: 'allow-extension',
         output: {
           paths: id => separate(id) ? separatePath(id) : id,
+          minify: true,
           chunkFileNames: 'js/[name].js',
           codeSplitting: { groups: [{ name: 'react', test: /node_modules/ }] },
         },
@@ -73,7 +74,7 @@ try {
       lib: { entry: join(runtimeDir, `${name}.ts`), formats: ['es'], fileName: () => `js/${name}.js` },
       rolldownOptions: {
         external: id => id.startsWith(runtimeDir) && id !== join(runtimeDir, `${name}.ts`),
-        output: { paths: id => separate(id) ? separatePath(id) : id },
+        output: { minify: true, paths: id => separate(id) ? separatePath(id) : id },
       },
     },
   });
