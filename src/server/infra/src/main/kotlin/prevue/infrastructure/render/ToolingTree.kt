@@ -44,35 +44,46 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
     private val bounds = need("SourceContext.getBounds") { cls(CONTEXT).getMethod("getBounds") }
     private val sourceFile = need("SourceLocation.getSourceFile") { location!!.returnType.getMethod("getSourceFile") }
     private val lineNumber = need("SourceLocation.getLineNumber") { location!!.returnType.getMethod("getLineNumber") }
-    private val edges = EDGES.map { e -> need("IntRect.$e") { bounds!!.returnType.getMethod(e) } }
+    private val edges = EDGES.map { edge -> need("IntRect.$edge") { bounds!!.returnType.getMethod(edge) } }
     private val name = optional { cls(CONTEXT).getMethod("getName") }
     private val packageHash = optional { location!!.returnType.getMethod("getPackageHash") }
     private val groupNode = optional { cls(GROUP).getMethod("getNode") }
     private val layoutInfo = optional { cls(LAYOUT_INFO) }
     private val unit = optional { kotlinUnit(makeTree!!.parameterTypes[PREPARE_AT]) }
 
+    private val hidden = runCatchingCancellable { HiddenCompositions(loader) }
+
     val missing: String? get() = gaps.firstOrNull()
 
-    fun read(adapter: Any): List<ComposeNode> {
+    fun compositions(adapter: Any, windowed: Boolean): Set<*> {
+        val listed = record?.get(adapter)?.let { store?.invoke(it) } as? Set<*> ?: return emptySet<Any>()
+        if (!windowed) return listed
+        return runCatchingCancellable { hidden.getOrThrow().joinedTo(listed) }.getOrElse {
+            hiddenUnread(it)
+            listed
+        }
+    }
+
+    fun read(adapter: Any, windowed: Boolean): List<ComposeNode> {
         missing?.let { error("ui-tooling surface missing: $it") }
-        val data = store!!.invoke(record!!.get(adapter)) as Set<*>
+        val composed = compositions(adapter, windowed)
         val tree = makeTree!!
         val prepare = function(tree, PREPARE_AT) { unit }
-        val factory = function(tree, FACTORY_AT) { a -> node(a[0], a[1], a[2] as List<*>, a[3] as List<*>?) }
-        val result = function(tree, RESULT_AT) { a -> a[1] }
-        val roots = tree.invoke(null, data, prepare, factory, result, newCache!!.newInstance())
+        val factory = function(tree, FACTORY_AT) { given -> node(given[0], given[1], given[2] as List<*>, given[3] as List<*>?) }
+        val result = function(tree, RESULT_AT) { given -> given[1] }
+        val roots = tree.invoke(null, composed, prepare, factory, result, newCache!!.newInstance())
         return (roots as List<*>).filterIsInstance<ComposeNode>()
     }
 
     private fun node(group: Any?, context: Any?, children: List<*>, stitched: List<*>?): ComposeNode {
         val at = location!!.invoke(context)
         val box = bounds!!.invoke(context)
-        val node = groupNode?.let { m -> group?.let { runCatchingCancellable { m.invoke(it) }.getOrNull() } }
+        val node = groupNode?.let { getter -> group?.let { runCatchingCancellable { getter.invoke(it) }.getOrNull() } }
         return ComposeNode(
             name = name?.invoke(context)?.toString() ?: "",
             fileName = at?.let { sourceFile!!.invoke(it) as String? } ?: "",
             lineNumber = at?.let { lineNumber!!.invoke(it) as? Int } ?: -1,
-            bounds = edges.map { e -> (box?.let { e!!.invoke(it) } as? Number)?.toInt() ?: 0 },
+            bounds = edges.map { edge -> (box?.let { edge!!.invoke(it) } as? Number)?.toInt() ?: 0 },
             packageHash = at?.let { packageHash?.invoke(it) as? Int },
             layoutInfo = node?.takeIf { layoutInfo?.isInstance(it) == true },
             children = (children + stitched.orEmpty()).filterIsInstance<ComposeNode>(),
@@ -81,8 +92,8 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
 
     private fun function(tree: Method, at: Int, body: (Array<out Any?>) -> Any?): Any {
         val type = tree.parameterTypes[at]
-        return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, m, args ->
-            when (m.name) {
+        return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, called, args ->
+            when (called.name) {
                 "invoke" -> body(args.orEmpty())
                 "equals" -> self === args?.firstOrNull()
                 "hashCode" -> System.identityHashCode(self)
@@ -103,6 +114,8 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
             override fun computeValue(type: Class<*>) = ToolingTree(type)
         }
 
+        private val hiddenUnread = WarnOnce("떠 있는 창 안의 서브컴포지션을 찾지 못했다 — 그 안의 게으른 목록 항목이 트리에서 빠진다")
+
         fun of(adapter: Class<*>): ToolingTree = trees.get(adapter)
 
         // 외부: 렌더러는 프로젝트 클래스의 kotlin 패키지를 _layoutlib_._internal_.kotlin 으로 옮겨 싣는다
@@ -113,10 +126,10 @@ internal class ToolingTree private constructor(adapter: Class<*>) {
             return Class.forName("${kotlin}Unit", false, function.classLoader).getField("INSTANCE").get(null)
         }
 
-        private fun shapedLikeMakeTree(m: Method): Boolean {
-            val p = m.parameterTypes
-            return p.size == CACHE_AT + 1 && p[0] == Set::class.java && p[CACHE_AT].name == CACHE &&
-                isKotlinFunction(p[PREPARE_AT], 1) && isKotlinFunction(p[FACTORY_AT], 4) && isKotlinFunction(p[RESULT_AT], 3)
+        private fun shapedLikeMakeTree(method: Method): Boolean {
+            val types = method.parameterTypes
+            return types.size == CACHE_AT + 1 && types[0] == Set::class.java && types[CACHE_AT].name == CACHE &&
+                isKotlinFunction(types[PREPARE_AT], 1) && isKotlinFunction(types[FACTORY_AT], 4) && isKotlinFunction(types[RESULT_AT], 3)
         }
 
         private const val RECORD = "androidx.compose.ui.tooling.CompositionDataRecord"

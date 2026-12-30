@@ -24,14 +24,16 @@ internal object LazyListReflection {
         val window: Int? = null, val popupCorner: Pair<Int, Int>? = null,
     )
 
-    fun read(adapter: Any?, windowOf: (Any) -> ComposeWindow): List<Raw> {
-        val record = adapter?.let { field(it, "slotTableRecord") } ?: return emptyList()
+    fun read(adapter: Any?, floating: List<FloatingWindow>): List<Raw> {
+        if (adapter == null) return emptyList()
+        val compositions = ToolingTree.of(adapter.javaClass).compositions(adapter, windowed = floating.isNotEmpty())
         val states = IdentityHashMap<Any, Unit>()
         fun walk(group: Any) {
             iterable(call(group, "getData")).filterNotNull().filter { it.javaClass.name in LISTS }.forEach { states[it] = Unit }
             iterable(call(group, "getCompositionGroups")).forEach { child -> if (child != null) walk(child) }
         }
-        iterable(call(record, "getStore")).forEach { composition -> if (composition != null) walk(composition) }
+        compositions.forEach { composition -> if (composition != null) walk(composition) }
+        val windowOf = ComposeWindows.windowOf(floating)
         return reread(states.keys.map { located(it, windowOf) })
     }
 

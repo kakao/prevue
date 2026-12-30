@@ -214,6 +214,21 @@ class CoveredTouchIntegrationTest {
         assertEquals(0, seen("back 0")!!.box!![1])
     }
 
+    @Test fun `창 안의 목록에서 글자로 찾은 항목은 목록 전체 순번의 줄을 싣고 그 줄로 누르거나 굴려 찾는다`() {
+        val town = line(lists, "Text(\"town")
+        for (preview in listOf("PickInDialogPreview", "PickInWrappedDialogPreview", "PickInPopupPreview")) {
+            open("PopupScrollPreviewsKt.$preview")
+            assertEquals("$town#3" to 2, seen("town 2")?.let { it.at to it.index }, preview)
+            pressed("$town#3")
+            assertTrue(seen("picked 2") != null, "$preview 의 셋째 항목이 눌리지 않았다")
+            val sought = scroll(10.0, until = "$town#25") as ScrollResult.Settled
+            assertEquals("$town#25" to 24, sought.found?.let { it.at to it.index }, preview)
+            pressed("$town#25")
+            assertTrue(seen("picked 24") != null, "$preview 의 굴려 찾은 항목이 눌리지 않았다")
+            assertEquals(0, seen("back 0")!!.box!![1])
+        }
+    }
+
     @Test fun `열린 메뉴의 아래쪽 항목을 굴려 찾고 뒤 목록은 움직이지 않는다`() {
         open("PopupScrollPreviewsKt.LongMenuPreview")
         val sought = scroll(10.0, until = "choice 22") as ScrollResult.Settled

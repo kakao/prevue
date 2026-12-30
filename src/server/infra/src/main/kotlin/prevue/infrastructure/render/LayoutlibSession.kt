@@ -245,7 +245,10 @@ internal class LayoutlibSession(
         var read: TreeRead = TreeRead.NotCompose
         try {
             onSession(TREE_REFRESH_SEC) {
-                read = runCatchingCancellable { ComposeWindows.place(ViewInfoJson.read(result.rootViews), readViewRoot()) }.getOrElse(::failedRead)
+                read = runCatchingCancellable {
+                    val floating = readViewRoot()?.let(ComposeWindows::floating).orEmpty()
+                    ComposeWindows.place(ViewInfoJson.read(result.rootViews, windowed = floating.isNotEmpty()), floating)
+                }.getOrElse(::failedRead)
             }
         } catch (e: Throwable) {
             read = failedRead(e)

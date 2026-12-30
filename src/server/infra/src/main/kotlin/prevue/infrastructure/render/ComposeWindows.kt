@@ -18,10 +18,9 @@ internal class FloatingWindow(val place: ComposeWindow, val view: ViewGroup, val
 }
 
 internal object ComposeWindows {
-    fun place(read: TreeRead, content: View?): TreeRead {
-        if (read !is TreeRead.Built || content == null) return read
-        val roots = roots(floating(content))
-        return if (roots.isEmpty()) read else TreeRead.Built(WindowedTree(roots, ::parentOf).place(read.tree))
+    fun place(read: TreeRead, floating: List<FloatingWindow>): TreeRead {
+        if (read !is TreeRead.Built || floating.isEmpty()) return read
+        return TreeRead.Built(WindowedTree(roots(floating), ::parentOf).place(read.tree))
     }
 
     fun floating(content: View): List<FloatingWindow> = buildList {
