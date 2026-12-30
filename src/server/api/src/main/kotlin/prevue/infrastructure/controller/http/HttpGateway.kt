@@ -6,10 +6,13 @@ import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.URI
+import java.nio.file.Path
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +31,8 @@ internal class HttpGateway(
     private val server = HttpServer.create()
     private val requests = SupervisorJob(requestContext[Job])
     private val scope = CoroutineScope(requestContext + requests + dispatchers.io.limitedParallelism(64, "prevue-http") + CoroutineName("prevue-http"))
+    private val streams = SupervisorJob(requestContext[Job])
+    private val streamScope = CoroutineScope(requestContext + streams + dispatchers.io + CoroutineName("prevue-http-stream"))
     private val stopped = MutableStateFlow(false)
     private val staticRoots = listOf(seat.outDir, seat.viewerDir).map { it.canonicalFile.toPath() }
 
@@ -47,7 +52,8 @@ internal class HttpGateway(
             val (code, body) = failed(e)
             if (e is IOException) System.err.println("[prevue] 응답을 못 보냈다 ${ex.requestMethod} ${ex.requestURI.path}: $e")
             else if (code == 500) e.printStackTrace()
-            runCatchingCancellable { ex.json(code, body) }.onFailure { ex.close() }
+            if (ex.responseCode != -1) ex.close()
+            else runCatchingCancellable { ex.json(code, body) }.onFailure { ex.close() }
         }
     }
 
@@ -59,10 +65,13 @@ internal class HttpGateway(
     }
     fun stopAccepting() {
         if (stopped.compareAndSet(expect = false, update = true)) {
-            try { server.stop(0) } finally { requests.complete() }
+            try { server.stop(0) } finally {
+                requests.complete()
+                streams.cancel()
+            }
         }
     }
-    suspend fun awaitStopped() = requests.join()
+    suspend fun awaitStopped() { requests.join(); streams.join() }
     suspend fun stop() { stopAccepting(); awaitStopped() }
 
     private val activity = MutableStateFlow(monotonic.nowNs())
@@ -84,50 +93,82 @@ internal class HttpGateway(
         }
         if (viewer && source.requestMethod != "POST") { source.close(); return }
         val ex = seat.access.authenticate(source, boundPort) ?: return
-        try {
-            dispatch(ex, viewer)
-        } catch (e: Throwable) {
-            if (e is CancellationException || ex.responseCode != -1) throw e
-            val (code, body) = failed(e)
-            if (code == 500) e.printStackTrace()
-            ex.json(code, body)
-        }
+        if (!viewer && ex.requestURI.path == "/shutdown" && ex.requestMethod == "POST") shutDown(ex)
+        else send(ex, answer(ex, viewer))
     }
 
-    private suspend fun dispatch(ex: HttpExchange, viewer: Boolean) {
-        val path = ex.requestURI.path
-        val method = ex.requestMethod
-        if (viewer) return viewerRequest(ex, path, method)
-        if (path == "/server") { ex.sendResponseHeaders(200, -1); ex.close(); return }
+    private fun shutDown(ex: HttpExchange) {
         activity.value = monotonic.nowNs()
-        if (path == "/shutdown" && method == "POST") {
-            val restart = runCatchingCancellable { ex.body()["restart"] == true }.getOrDefault(false)
-            ex.json(200, mapOf("ok" to true)); onShutdown.request(restart); return
-        }
-        if (endpoints.any { it.route(ex, path, method) }) return
-        if (method == "GET") static(ex, path) else ex.json(404, mapOf("ok" to false, "error" to "no route $method $path"))
+        val restart = runCatchingCancellable { request(ex, viewer = false).body()["restart"] == true }.getOrDefault(false)
+        ex.json(200, mapOf("ok" to true))
+        onShutdown.request(restart)
     }
 
-    private suspend fun viewerRequest(ex: HttpExchange, path: String, method: String) {
-        if (method !in setOf("GET", "POST") || ex.requestURI.isAbsolute || ex.requestURI.rawAuthority != null) {
-            ex.json(403, emptyMap<String, String>())
-            return
-        }
-        activity.value = monotonic.nowNs()
-        if (endpoints.any { it.viewer && it.route(ex, path, method) }) return
-        if (method == "GET" && path.matches(ARTIFACT)) static(ex, path, staticRoots.take(1))
-        else ex.json(403, mapOf("error" to "Viewer operation not allowed"))
+    private fun request(ex: HttpExchange, viewer: Boolean): HttpRequest {
+        val target = ex.requestURI
+        return HttpRequest(ex.requestMethod, target.path, target.rawQuery, viewer) { ex.requestBody.readBytes() }
     }
 
-    private fun static(ex: HttpExchange, path: String, roots: List<java.nio.file.Path> = staticRoots) {
-        val rel = path.trimStart('/').ifEmpty { "index.html" }
-        val f = roots.firstNotNullOfOrNull { root -> File(root.toFile(), rel).canonicalFile.takeIf { it.isFile && it.toPath().startsWith(root) } }
-        if (f == null) { ex.json(404, mapOf("ok" to false, "error" to "not found: $rel")); return }
-        ex.responseHeaders.add("Content-Type", CONTENT_TYPES[f.extension] ?: "application/octet-stream")
+    private suspend fun answer(ex: HttpExchange, viewer: Boolean): HttpReply = try {
+        val reply = dispatch(ex.requestURI, request(ex, viewer))
+        if (reply is HttpReply.Json) reply.encoded() else reply
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        val (code, body) = failed(e)
+        if (code == 500) e.printStackTrace()
+        HttpReply.Json(code, body)
+    }
+
+    private fun send(ex: HttpExchange, reply: HttpReply) = when (reply) {
+        is HttpReply.Json -> ex.write(reply.encoded())
+        is HttpReply.Bytes -> ex.write(reply)
+        is HttpReply.Empty -> { ex.sendResponseHeaders(reply.code, -1); ex.close() }
+        is HttpReply.Stream -> stream(ex, reply)
+    }
+
+    private fun stream(ex: HttpExchange, reply: HttpReply.Stream) {
+        ex.responseHeaders.add("Content-Type", reply.type)
         ex.responseHeaders.add("Cache-Control", "no-store")
-        val bytes = f.readBytes()
-        ex.sendResponseHeaders(200, bytes.size.toLong())
-        ex.responseBody.use { it.write(bytes) }
+        ex.sendResponseHeaders(200, 0)
+        val output = ex.responseBody
+        streamScope.launch(start = CoroutineStart.ATOMIC) {
+            try {
+                reply.writes.collect { pieces ->
+                    for (piece in pieces) output.write(piece)
+                    output.flush()
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (e !is IOException) System.err.println("[prevue] 스트림을 보내지 못했다: $e")
+            } finally {
+                runCatching { output.close() }.onFailure { if (it !is IOException) System.err.println("[prevue] 스트림을 닫지 못했다: $it") }
+            }
+        }
+    }
+
+    private suspend fun dispatch(target: URI, request: HttpRequest): HttpReply {
+        if (request.viewer) return viewerReply(target, request)
+        if (request.path == "/server") return HttpReply.Empty(200)
+        activity.value = monotonic.nowNs()
+        return endpoints.firstNotNullOfOrNull { it.route(request) }
+            ?: if (request.method == "GET") static(request.path)
+            else HttpReply.Json(404, mapOf("ok" to false, "error" to "no route ${request.method} ${request.path}"))
+    }
+
+    private suspend fun viewerReply(target: URI, request: HttpRequest): HttpReply {
+        if (request.method !in setOf("GET", "POST") || target.isAbsolute || target.rawAuthority != null)
+            return HttpReply.Json(403, emptyMap<String, String>())
+        activity.value = monotonic.nowNs()
+        return endpoints.firstNotNullOfOrNull { endpoint -> if (endpoint.viewer) endpoint.route(request) else null }
+            ?: if (request.method == "GET" && request.path.matches(ARTIFACT)) static(request.path, staticRoots.take(1))
+            else HttpReply.Json(403, mapOf("error" to "Viewer operation not allowed"))
+    }
+
+    private fun static(path: String, roots: List<Path> = staticRoots): HttpReply {
+        val relative = path.trimStart('/').ifEmpty { "index.html" }
+        val file = roots.firstNotNullOfOrNull { root -> File(root.toFile(), relative).canonicalFile.takeIf { it.isFile && it.toPath().startsWith(root) } }
+            ?: return HttpReply.Json(404, mapOf("ok" to false, "error" to "not found: $relative"))
+        return HttpReply.Bytes(200, CONTENT_TYPES[file.extension] ?: "application/octet-stream", "no-store", file.readBytes())
     }
 }
 

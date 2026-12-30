@@ -14,11 +14,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.assertThrows
+import prevue.infrastructure.controller.http.HttpReply
+import prevue.infrastructure.controller.http.HttpRequest
 import prevue.infrastructure.json.Json
 import prevue.domain.model.RenderFact.NO
 import prevue.domain.model.RenderFact.UNKNOWN
@@ -81,6 +85,24 @@ class AgentEndpointTest {
             assertEquals(400, code)
             assertTrue((json as Map<*, *>)["error"].toString().contains("on=true와 함께"))
         }
+    }
+
+    @Test fun `서버 없이 요청 값만으로 결과를 돌려준다`() = runBlocking {
+        val endpoint = uc.endpoints.filterIsInstance<AgentEndpoint>().single()
+        suspend fun reply(method: String, path: String, body: String = "") = endpoint.route(HttpRequest(method, path) { body.toByteArray() })
+        suspend fun json(method: String, path: String, body: String = "") =
+            (reply(method, path, body) as HttpReply.Json).let { it.code to it.value as Map<*, *> }
+
+        assertEquals(200, json("GET", "/identity").first)
+        assertEquals(200, json("GET", "/status").first)
+        for (body in listOf("{}", "{broken", "[1]")) {
+            val (code, refused) = json("POST", "/show", body)
+            assertEquals(400, code, body)
+            assertEquals(1, refused["exitCode"], body)
+        }
+        assertNull(reply("GET", "/show"))
+        assertNull(reply("GET", "/viewer/state"))
+        assertEquals("file(풀패스)이 필요하다", assertThrows<IllegalArgumentException> { reply("POST", "/selection", "{}") }.message)
     }
 
     @Test fun `status 와 board 는 메서드를 가리지 않는다`() {

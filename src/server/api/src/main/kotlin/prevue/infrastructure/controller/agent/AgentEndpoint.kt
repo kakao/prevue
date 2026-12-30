@@ -1,6 +1,5 @@
 package prevue.infrastructure.controller.agent
 
-import com.sun.net.httpserver.HttpExchange
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
@@ -55,10 +54,10 @@ import prevue.infrastructure.controller.agent.verdict.judged
 import prevue.infrastructure.controller.agent.verdict.refused
 import prevue.infrastructure.controller.agent.verdict.reply
 import prevue.infrastructure.controller.http.HttpEndpoint
-import prevue.infrastructure.controller.http.body
+import prevue.infrastructure.controller.http.HttpReply
+import prevue.infrastructure.controller.http.HttpRequest
 import prevue.infrastructure.controller.http.failed
 import prevue.infrastructure.controller.http.int
-import prevue.infrastructure.controller.http.json
 
 @ContributesIntoSet(AppScope::class)
 public class AgentEndpoint @Inject internal constructor(
@@ -89,17 +88,17 @@ public class AgentEndpoint @Inject internal constructor(
     private fun routes(method: String) = handlers.keys
         .mapNotNull { command -> (command.runs as? Runs.Route)?.takeIf { it.method == method }?.let { it.path to command } }.toMap()
 
-    override suspend fun route(ex: HttpExchange, path: String, method: String): Boolean {
-        if (path == "/identity") { ex.json(200, server.identity()); return true }
-        if (method == "POST" && path == (Selection.runs as Runs.Route).path) { select(ex); return true }
-        val command = posted[path].takeIf { method == "POST" } ?: read[path] ?: return false
-        val reply = handled(command, ex)
-        ex.json(reply.status, Verdict.of(command, reply))
-        return true
+    override suspend fun route(request: HttpRequest): HttpReply? {
+        val posting = request.method == "POST"
+        if (request.path == "/identity") return HttpReply.Json(200, server.identity())
+        if (posting && request.path == (Selection.runs as Runs.Route).path) return select(request.body())
+        val command = posted[request.path].takeIf { posting } ?: read[request.path] ?: return null
+        val reply = handled(command, request)
+        return HttpReply.Json(reply.status, Verdict.of(command, reply))
     }
 
-    private suspend fun handled(command: Command, ex: HttpExchange): Reply = try {
-        handlers.getValue(command)(if (command in posted.values) ex.body() else emptyMap())
+    private suspend fun handled(command: Command, request: HttpRequest): Reply = try {
+        handlers.getValue(command)(if (command in posted.values) request.body() else emptyMap())
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
         val (code, body) = failed(e)
@@ -135,14 +134,12 @@ public class AgentEndpoint @Inject internal constructor(
 
     private fun board() = Reply(200, status.boardSnapshot().orBlocked(Blocker.NoBoard).toJson())
 
-    private suspend fun select(ex: HttpExchange) {
-        val body = ex.body()
+    private suspend fun select(body: Map<String, Any?>): HttpReply {
         val file = requireNotNull(body.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
         val line = requireNotNull((body["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
         val by = body.requester()
         tabs.catchUp(by)
-        val sel = live.select(file, line, body.toPointed(), by)
-        ex.json(200, sel.toJson())
+        return HttpReply.Json(200, live.select(file, line, body.toPointed(), by).toJson())
     }
 
     private fun selection() = status.selection()?.let { Reply(200, it.toJson()) }

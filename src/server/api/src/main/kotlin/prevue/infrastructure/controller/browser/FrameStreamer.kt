@@ -1,22 +1,19 @@
 package prevue.infrastructure.controller.browser
 
 import prevue.common.MonotonicClock
-import java.io.IOException
-import java.io.OutputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import prevue.domain.model.LiveFrame
-import prevue.common.runCatchingCancellable
 import prevue.common.PrevueDispatchers
 
 internal data class StreamStats(
@@ -41,21 +38,25 @@ internal class FrameStreamer(
     private val log: (String) -> Unit,
     dispatchers: PrevueDispatchers,
 ) {
-    private sealed interface Cmd
-    private class Show(val frame: LiveFrame?) : Cmd
-    private class Watch(val on: Boolean) : Cmd
-    private class Subscribe(val out: OutputStream, val viewer: String?) : Cmd
-    private class Unsubscribe(val sub: Subscriber) : Cmd
-    private class Viewport(val viewer: String?, val width: Int?) : Cmd
-    private class Encoded(val e: FrameEncoder.Encoded) : Cmd
+    private sealed interface Command
+    private class Show(val frame: LiveFrame?) : Command
+    private class Watch(val on: Boolean) : Command
+    private class Subscribe(val subscriber: Subscriber) : Command
+    private class Unsubscribe(val subscriber: Subscriber) : Command
+    private class Viewport(val viewer: String?, val width: Int?) : Command
+    private class Encoded(val result: FrameEncoder.Encoded) : Command
 
-    private class Subscriber(val out: OutputStream, val viewer: String?) {
+    private class Subscriber(val viewer: String?) {
         var width: Int? = null
         val parts = Channel<FrameEncoder.Part>(Channel.CONFLATED)
-        lateinit var job: Job
+
+        fun drop() {
+            parts.close()
+            parts.tryReceive()
+        }
     }
 
-    private val cmds = Channel<Cmd>(Channel.UNLIMITED)
+    private val commands = Channel<Command>(Channel.UNLIMITED)
     private val _stats = MutableStateFlow(StreamStats())
     val stats: StateFlow<StreamStats> = _stats
     val hasSubscribers: Boolean get() = _stats.value.subscribers > 0
@@ -68,70 +69,76 @@ internal class FrameStreamer(
     private val width: Int? get() = subscribers.mapNotNull { it.width }.maxOrNull()
     private var conflated = 0L
     private var sent = 0L
-    private lateinit var writers: CoroutineScope
-    private val write = dispatchers.io
 
     private val job = parent.launch(dispatchers.default.limitedParallelism(1, "prevue-frames") + CoroutineName("prevue-frames"), CoroutineStart.ATOMIC) {
         run(screen, watching, dispatchers.default)
     }
 
-    fun subscribe(out: OutputStream, viewer: String? = null) { if (cmds.trySend(Subscribe(out, viewer)).isFailure) closeQuietly(out) }
+    fun subscribe(viewer: String? = null): Flow<List<ByteArray>> = flow {
+        val subscriber = Subscriber(viewer)
+        if (commands.trySend(Subscribe(subscriber)).isFailure) return@flow
+        try {
+            emit(listOf(OPENING))
+            for (part in subscriber.parts) emit(listOf(part.bytes, NEXT))
+        } finally {
+            commands.trySend(Unsubscribe(subscriber))
+        }
+    }
 
-    fun viewport(width: Int?, viewer: String? = null) { cmds.trySend(Viewport(viewer, width?.takeIf { it > 0 })) }
+    fun viewport(width: Int?, viewer: String? = null) { commands.trySend(Viewport(viewer, width?.takeIf { it > 0 })) }
 
-    fun stop() { cmds.close(); job.cancel() }
+    fun stop() { commands.close(); job.cancel() }
 
     suspend fun awaitStopped() = job.join()
 
     private suspend fun run(screen: StateFlow<LiveFrame?>, watching: StateFlow<Boolean>, encode: CoroutineDispatcher) = coroutineScope {
-        writers = this
-        launch { screen.collect { cmds.trySend(Show(it)) } }
-        launch { watching.collect { cmds.trySend(Watch(it)) } }
-        val encoder = FrameEncoder(monotonic, this, encode, log) { cmds.trySend(Encoded(it)) }
+        launch { screen.collect { commands.trySend(Show(it)) } }
+        launch { watching.collect { commands.trySend(Watch(it)) } }
+        val encoder = FrameEncoder(monotonic, this, encode, log) { commands.trySend(Encoded(it)) }
         try {
-            for (c in cmds) {
-                handle(c, encoder)
+            for (command in commands) {
+                handle(command, encoder)
                 _stats.value = StreamStats(encoder.encoded, encoder.encodeMs, encoder.dropped, conflated, subscribers.size, sent)
             }
         } finally {
             encoder.close()
-            cmds.close()
+            commands.close()
             while (true) {
-                val c = cmds.tryReceive().getOrNull() ?: break
-                if (c is Subscribe) closeQuietly(c.out)
+                val command = commands.tryReceive().getOrNull() ?: break
+                if (command is Subscribe) command.subscriber.drop()
             }
             dropSubscribers()
             _stats.value = _stats.value.copy(subscribers = 0)
         }
     }
 
-    private fun handle(c: Cmd, encoder: FrameEncoder) {
-        when (c) {
-            is Show -> show(c.frame, encoder)
+    private fun handle(command: Command, encoder: FrameEncoder) {
+        when (command) {
+            is Show -> show(command.frame, encoder)
             is Watch -> {
-                if (watched == c.on) return
-                watched = c.on
+                if (watched == command.on) return
+                watched = command.on
                 encoder.reset()
-                if (c.on) submitLast(encoder) else dropSubscribers()
+                if (command.on) submitLast(encoder) else dropSubscribers()
             }
-            is Subscribe -> subscribe(c, encoder)
-            is Unsubscribe -> resizingAfter(encoder) { if (subscribers.remove(c.sub)) drop(c.sub) }
-            is Viewport -> resizingAfter(encoder) { subscribers.filter { it.viewer != null && it.viewer == c.viewer }.forEach { it.width = c.width } }
-            is Encoded -> encoder.finished(c.e)?.let { part ->
+            is Subscribe -> join(command.subscriber, encoder)
+            is Unsubscribe -> resizingAfter(encoder) { subscribers.remove(command.subscriber) }
+            is Viewport -> resizingAfter(encoder) {
+                subscribers.filter { it.viewer != null && it.viewer == command.viewer }.forEach { it.width = command.width }
+            }
+            is Encoded -> encoder.finished(command.result)?.let { part ->
                 lastPart = part
                 sent++
-                for (s in subscribers) s.parts.trySend(part)
+                for (subscriber in subscribers) subscriber.parts.trySend(part)
             }
         }
     }
 
-    private fun subscribe(c: Subscribe, encoder: FrameEncoder) {
-        val kept = subscribers.firstOrNull { c.viewer != null && it.viewer == c.viewer }?.width
-        replaceStreamOf(c.viewer)
-        val sub = Subscriber(c.out, c.viewer).apply { width = kept }
-        lastPart?.let { sub.parts.trySend(it) }
-        sub.job = writers.launch(write + CoroutineName("prevue-stream-out")) { pump(sub) }
-        subscribers += sub
+    private fun join(subscriber: Subscriber, encoder: FrameEncoder) {
+        subscriber.width = subscribers.firstOrNull { subscriber.viewer != null && it.viewer == subscriber.viewer }?.width
+        replaceStreamOf(subscriber.viewer)
+        lastPart?.let { subscriber.parts.trySend(it) }
+        subscribers += subscriber
         submitLast(encoder)
     }
 
@@ -141,61 +148,36 @@ internal class FrameStreamer(
         if (width != before) submitLast(encoder)
     }
 
-    private fun show(f: LiveFrame?, encoder: FrameEncoder) {
-        if (f == null) { last = null; lastPart = null; encoder.reset(); return }
-        val gap = f.seq - lastSeq - 1
-        lastSeq = f.seq
-        last = f
+    private fun show(frame: LiveFrame?, encoder: FrameEncoder) {
+        if (frame == null) { last = null; lastPart = null; encoder.reset(); return }
+        val gap = frame.seq - lastSeq - 1
+        lastSeq = frame.seq
+        last = frame
         if (!watched || subscribers.isEmpty()) return
         if (gap > 0) conflated += gap
-        encoder.submit(f.image.toImage(), png = f.rest, width)
+        encoder.submit(frame.image.toImage(), png = frame.rest, width)
     }
 
     private fun submitLast(encoder: FrameEncoder) {
         if (watched && subscribers.isNotEmpty()) last?.let { encoder.submit(it.image.toImage(), png = true, width) }
     }
 
-    private suspend fun pump(sub: Subscriber) {
-        try {
-            sub.out.write("--$BOUNDARY\r\n$PART_HEAD".toByteArray(UTF_8))
-            sub.out.flush()
-            for (p in sub.parts) {
-                sub.out.write(p.bytes)
-                sub.out.write("\r\n--$BOUNDARY\r\n$PART_HEAD".toByteArray(UTF_8))
-                sub.out.flush()
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            cmds.trySend(Unsubscribe(sub))
-        } finally {
-            closeQuietly(sub.out)
-        }
-    }
-
     private fun replaceStreamOf(viewer: String?) {
         if (viewer == null) return
-        val it = subscribers.iterator()
-        while (it.hasNext()) it.next().takeIf { s -> s.viewer == viewer }?.let { s -> it.remove(); drop(s) }
+        subscribers.removeAll { subscriber -> (subscriber.viewer == viewer).also { if (it) subscriber.drop() } }
     }
 
     private fun dropSubscribers() {
-        for (s in subscribers) drop(s)
+        subscribers.forEach(Subscriber::drop)
         subscribers.clear()
         lastPart = null
     }
 
-    private fun drop(s: Subscriber) {
-        s.parts.close()
-        s.job.cancel()
-        writers.launch(write, CoroutineStart.ATOMIC) { closeQuietly(s.out) }
-    }
-
-    private fun closeQuietly(out: OutputStream) {
-        runCatchingCancellable { out.close() }.onFailure { if (it !is IOException) log("구독 연결을 닫지 못했다: $it") }
-    }
-
     companion object {
-        const val BOUNDARY = "prevueframe"
-        const val PART_HEAD = "Content-Type: image/jpeg\r\n\r\n"
+        private const val BOUNDARY = "prevueframe"
+        private const val HEAD = "--$BOUNDARY\r\nContent-Type: image/jpeg\r\n\r\n"
+        const val CONTENT_TYPE = "multipart/x-mixed-replace; boundary=$BOUNDARY"
+        val OPENING = HEAD.toByteArray(UTF_8)
+        val NEXT = "\r\n$HEAD".toByteArray(UTF_8)
     }
 }

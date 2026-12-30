@@ -22,11 +22,15 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import prevue.server.fake.Fixture
+import prevue.server.fake.awaitUntil
 import prevue.server.fake.realDispatchers
 import prevue.server.fake.LaneSpy
 import prevue.common.PrevueDispatchers
@@ -112,11 +116,10 @@ class ServerTest {
         val reached = CopyOnWriteArrayList<String>()
         val shutdowns = AtomicInteger()
         val nowNs = AtomicLong(1)
-        val probe = HttpEndpoint { ex, path, method ->
-            if (path != "/probe") return@HttpEndpoint false
-            reached += method
-            ex.json(200, mapOf("ok" to true))
-            true
+        val probe = HttpEndpoint { request ->
+            if (request.path != "/probe") return@HttpEndpoint null
+            reached += request.method
+            HttpReply.Json(200, mapOf("ok" to true))
         }
         val gateway = HttpGateway(nowNs::get, HttpSeat(0, null, viewer, viewer, RequestAccess { ex, _ -> ex }), listOf(probe), EmptyCoroutineContext, realDispatchers) { shutdowns.incrementAndGet() }
         gateway.start()
@@ -169,12 +172,12 @@ class ServerTest {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Unit>()
-        val slow = HttpEndpoint { ex, path, _ ->
-            if (path != "/slow") return@HttpEndpoint false
+        val slow = HttpEndpoint { request ->
+            if (request.path != "/slow") return@HttpEndpoint null
             entered.complete(Unit)
-            try { release.await() } finally { ex.close() }
+            release.await()
             finished.complete(Unit)
-            true
+            HttpReply.Empty(200)
         }
         val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), listOf(slow), EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
@@ -225,8 +228,8 @@ class ServerTest {
     }
 
     @Test fun `입력 오류 예외는 400 으로 내부 예외는 500 으로 응답한다`() {
-        val probe = HttpEndpoint { ex, path, _ ->
-            when (path) {
+        val probe = HttpEndpoint { request ->
+            when (request.path) {
                 "/bad-arg" -> throw IllegalArgumentException("잘못된 인자")
                 "/bad-phrase" -> throw prevue.domain.model.PhraseException(
                     prevue.domain.model.phrase("tabs.fqnNoSource", "target" to "demo.Missing"),
@@ -235,12 +238,10 @@ class ServerTest {
                     listOf("a.AKt.Card", "b.BKt.Card"),
                     prevue.domain.model.phrase("tabs.fqnMany", "target" to "Card", "candidates" to "a.AKt.Card, b.BKt.Card"),
                 )
-                "/bad-body" -> {
-                    ex.body()
-                    true
-                }
+                "/bad-body" -> HttpReply.Json(200, request.body())
+                "/bad-reply" -> HttpReply.Json(200, mapOf("value" to object { override fun toString(): String = error("못 옮기는 값") }))
                 "/internal" -> error("내부 고장")
-                else -> false
+                else -> null
             }
         }
         val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), listOf(probe), EmptyCoroutineContext, realDispatchers) {}
@@ -276,10 +277,82 @@ class ServerTest {
             assertEquals(400, arrayCode)
             assertTrue(arrayBody.contains("JSON 객체가 아니다"), arrayBody)
 
+            val (replyCode, replyBody) = postRaw("/bad-reply", "{}")
+            assertEquals(500, replyCode)
+            assertTrue(replyBody.contains("못 옮기는 값"), replyBody)
+
             val (internalCode, internalBody) = postRaw("/internal", "{}")
             assertEquals(500, internalCode)
             assertTrue(internalBody.contains("\"ok\":false") && internalBody.contains("내부 고장"), internalBody)
         } finally { runBlocking { withTimeout(5_000) { gateway.stop() } } }
+    }
+
+    @Test fun `스트림을 쓰다 실패하면 두 번째 응답 없이 연결만 닫는다`() = gateway({ request ->
+        if (request.path == "/broken") streamOf { emit(listOf("첫 조각".toByteArray())); error("쓰다 고장") } else null
+    }) { _, port ->
+        val received = open(port, "/broken").use { String(it.getInputStream().readBytes()) }
+        assertEquals(1, Regex("HTTP/1\\.1").findAll(received).count(), received)
+        assertTrue(received.startsWith("HTTP/1.1 200") && "첫 조각" in received, received)
+        assertFalse("쓰다 고장" in received, received)
+    }
+
+    @Test fun `브라우저가 끊으면 스트림의 구독도 끝난다`() {
+        val ended = CompletableDeferred<Unit>()
+        gateway({ request ->
+            if (request.path != "/ticks") null
+            else streamOf { try { while (true) { emit(listOf(ByteArray(1_024))); delay(5) } } finally { ended.complete(Unit) } }
+        }) { _, port ->
+            open(port, "/ticks").use { assertTrue(it.getInputStream().read() > 0) }
+            runBlocking { withTimeout(5_000) { ended.await() } }
+        }
+    }
+
+    @Test fun `멈추면 보낼 것이 없는 스트림도 취소하고 끝날 때까지 기다린다`() {
+        val entered = CompletableDeferred<Unit>()
+        val ended = CompletableDeferred<Unit>()
+        gateway({ request ->
+            if (request.path != "/quiet") null
+            else streamOf { try { entered.complete(Unit); awaitCancellation() } finally { ended.complete(Unit) } }
+        }) { gateway, port ->
+            open(port, "/quiet").use {
+                runBlocking {
+                    withTimeout(5_000) { entered.await(); gateway.stop() }
+                    assertTrue(ended.isCompleted)
+                }
+            }
+        }
+    }
+
+    @Test fun `읽지 않는 스트림이 64개를 넘어도 요청에 답하고 멈춘다`() {
+        val writing = AtomicInteger()
+        val large = ByteArray(8 * 1_024 * 1_024)
+        gateway({ request ->
+            when (request.path) {
+                "/stuck" -> streamOf { writing.incrementAndGet(); emit(listOf(large)); writing.decrementAndGet() }
+                "/probe" -> HttpReply.Json(200, mapOf("ok" to true))
+                else -> null
+            }
+        }) { gateway, port ->
+            val stuck = List(70) { open(port, "/stuck") }
+            try {
+                awaitUntil("쓰기가 막힌 스트림 64개") { writing.get() >= 64 }
+                assertEquals(200, getAsync(port, "/probe").get(5, TimeUnit.SECONDS))
+                runBlocking { withTimeout(5_000) { gateway.stop() } }
+            } finally { stuck.forEach(Socket::close) }
+        }
+    }
+
+    private fun streamOf(writes: suspend FlowCollector<List<ByteArray>>.() -> Unit) = HttpReply.Stream("text/plain", flow(writes))
+
+    private fun gateway(endpoint: HttpEndpoint, use: (HttpGateway, Int) -> Unit) {
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), listOf(endpoint), EmptyCoroutineContext, realDispatchers) {}
+        gateway.start()
+        try { use(gateway, gateway.boundPort) } finally { runBlocking { withTimeout(5_000) { gateway.stop() } } }
+    }
+
+    private fun open(port: Int, path: String) = Socket("127.0.0.1", port).apply {
+        soTimeout = 5_000
+        getOutputStream().write("GET $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nConnection: close\r\n\r\n".toByteArray())
     }
 
     private fun getAsync(port: Int, path: String) = CompletableFuture.supplyAsync {
