@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { findVariable, getPropertyName, getStaticValue, ReferenceTracker } from '@eslint-community/eslint-utils';
 
@@ -96,9 +97,61 @@ function uiNetwork(context) {
       const name = value(context, node.source);
       if (transport.test(name)) use(context, node, name);
     },
+  };
+}
+
+function translation(node) {
+  const call = node.parent;
+  if (call.type !== 'CallExpression' || call.callee !== node || call.arguments.length !== 1) return false;
+  const url = call.arguments[0];
+  if (url.type !== 'NewExpression' || url.callee.name !== 'URL' || url.arguments.length !== 2) return false;
+  const [file, base] = url.arguments;
+  return base?.name === 'here' && file?.type === 'TemplateLiteral' && file.expressions.length === 1 &&
+    file.expressions[0].name === 'language' && file.quasis[0].value.cooked === '../strings/' && file.quasis[1].value.cooked === '.json';
+}
+
+function directNetwork(context) {
+  const file = path.relative(context.cwd, context.filename).split(path.sep).join('/');
+  const api = file === 'src/runtime/api.ts';
+  const pictures = file === 'src/runtime/pictures.ts';
+
+  function checkAccess(node, specifiers) {
+    const source = value(context, node);
+    if (typeof source !== 'string') return;
+    const specifier = source.split(/[?#]/)[0];
+    const target = specifier.startsWith('/') ? specifier.slice(1) : path.posix.join(path.posix.dirname(file), specifier);
+    if (!/^src\/runtime\/access(?:\.[cm]?[jt]s)?$/.test(target)) return;
+    if (!specifiers) return use(context, node, source);
+    for (const spec of specifiers) {
+      if (spec.importKind === 'type' || spec.exportKind === 'type') continue;
+      const name = spec.imported?.name ?? (spec.type === 'ExportSpecifier' ? spec.local.name : null);
+      if (name === 'access' || name === 'query') continue;
+      const allowed = (name === 'preparationStatus' && file.startsWith('src/preparation/')) ||
+        (name === 'request' && (api || pictures));
+      if (allowed && spec.type === 'ImportSpecifier') {
+        for (const ref of references(context, spec)) {
+          if (ref.parent.type !== 'CallExpression' || ref.parent.callee !== ref) use(context, ref, name);
+        }
+        continue;
+      }
+      use(context, spec, name ?? source);
+    }
+  }
+
+  return {
+    ImportDeclaration(node) { if (node.importKind !== 'type') checkAccess(node.source, node.specifiers); },
+    ExportNamedDeclaration(node) { if (node.source && node.exportKind !== 'type') checkAccess(node.source, node.specifiers); },
+    ExportAllDeclaration(node) { if (node.exportKind !== 'type') checkAccess(node.source); },
+    ImportExpression(node) { checkAccess(node.source); },
+    CallExpression(node) { if (node.callee.name === 'require' && node.arguments.length) checkAccess(node.arguments[0]); },
     'Program:exit'() {
       const tracker = new ReferenceTracker(context.sourceCode.scopeManager.globalScope, { globalObjectNames: browser });
-      for (const { node, info } of tracker.iterateGlobalReferences(transportGlobals)) use(context, node, info);
+      for (const { node, info } of tracker.iterateGlobalReferences(transportGlobals)) {
+        if (info === 'fetch' && file === 'src/runtime/access.ts') continue;
+        if (info === 'EventSource' && api) continue;
+        if (info === 'fetch' && file === 'src/runtime/strings.ts' && translation(node)) continue;
+        use(context, node, info);
+      }
     },
   };
 }
@@ -130,7 +183,12 @@ function pureLogic(context) {
       }
     },
     'Program:exit'() {
-      for (const { identifier } of context.sourceCode.scopeManager.globalScope.through) global(identifier, identifier.name);
+      const scope = context.sourceCode.scopeManager.globalScope;
+      for (const { identifier } of scope.through) global(identifier, identifier.name);
+      for (const name of Object.keys(uiGlobals)) {
+        const binding = scope.set.get(name);
+        if (binding && !binding.defs.length) for (const { identifier } of binding.references) global(identifier, name);
+      }
     },
   };
 }
@@ -140,6 +198,7 @@ export const architecture = {
   rules: {
     'no-effect': problem(forbiddenEffect),
     'ui-network': problem(uiNetwork),
+    'direct-network': problem(directNetwork),
     'pure-logic': problem(pureLogic),
   },
 };

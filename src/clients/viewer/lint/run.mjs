@@ -13,6 +13,7 @@ const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NEW_VALUE = '새 값이 필요하면 tokens.css 와 Storybook 재료/Tokens(src/clients/viewer/stories/Tokens.stories.tsx)를 같은 PR 에서 고친다. 색 역할이면 tests/viewer/contrast-pairs.json 도';
 const ADVICE = {
   'architecture/no-effect': ['Effect 사용', '렌더 중 계산하거나 이벤트, 콜백 ref, useSyncExternalStore 로 처리한다'],
+  'architecture/direct-network': ['뷰어의 직접 통신', '서버 요청과 스트림은 runtime/api와 runtime/pictures를 거친다'],
   'architecture/ui-network': ['UI 직접 통신', '통신은 api 에 두고 화면에는 값과 동작을 넘긴다'],
   'architecture/pure-logic': ['순수 로직의 외부 의존', 'DOM 과 React 에서 읽은 값만 넘긴다'],
   'fsd/forbidden-imports': ['의존 방향 위반', '하위 레이어만 참조하고 동급 기능은 상위에서 조합한다'],

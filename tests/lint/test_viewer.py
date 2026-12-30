@@ -78,7 +78,7 @@ class Check(unittest.TestCase):
         self.assertEqual([(os.path.basename(p), n, r) for p, n, r, _ in viewer.check(root)], [
             ("format.ts", 1, "fsd/forbidden-imports"),
             ("format.ts", 2, "architecture/pure-logic"),
-            ("Panel.tsx", 1, "architecture/ui-network"),
+            ("Panel.tsx", 1, "architecture/direct-network"),
             ("a.css", 1, "viewer/raw-space"),
             ("a.ts", 1, "architecture/no-effect"),
         ])
