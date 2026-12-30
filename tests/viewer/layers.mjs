@@ -140,7 +140,7 @@ try {
   await check(`document.querySelector('.pc-float').dataset.side==='right' && getComputedStyle(document.querySelector('.pc-float')).transformOrigin.startsWith('0px 0px')`, '그림 오른쪽에 선 카드는 그림 쪽 위 모서리(왼쪽 위)에서 커진다');
   await check(`!document.querySelector('.tag') && ${ref}==='Cards.kt:12' && __copied.at(-1)==='@${FILE}#L12'`, '카드가 파일:라인을 말하고 멘션이 클립보드에 간다 — 꼬리표는 없다');
   await check(capsuleQuiet, '가리킨 결과는 캡슐에 뜨지 않는다');
-  await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && ${card}.closest('#boardView')})()`,
+  await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && !!${card}.closest('#boardView')})()`,
     '카드는 가리킨 그림 밖 오른쪽에, 위쪽을 그림 위쪽에 맞춰 선다');
   await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(서버가 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
   await check(`[...${card}.querySelectorAll('.pc-mods li')].map(l=>l.querySelector('.pc-mod-name').textContent).join()==='padding,background' && !!${card}.querySelector('.pc-shape.padded') && !!${card}.querySelector('.pc-swatch')`,
