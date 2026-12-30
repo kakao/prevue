@@ -14,7 +14,7 @@ export default [
     rules: { 'architecture/no-effect': 'error' },
   },
   {
-    files: [`src/**/${scripts}`],
+    files: [`{src,static,assets}/**/${scripts}`, '{src,static,assets}/**/*.html'],
     languageOptions: { globals: uiGlobals },
     rules: { 'architecture/direct-network': 'error' },
   },

@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 
 // tools/lint.sh 만 --init-script 로 건다. 제품 빌드(build.gradle.kts)에 두면 사용자의 `prevue setup --offline`이
@@ -52,11 +53,15 @@ if (gradle.parent != null) {
                         module.path to listOf("compileClasspath", "runtimeClasspath").associateWith { scope ->
                             val incoming = module.configurations.getByName(scope).incoming
                             val artifacts = incoming.artifactView {
-                                componentFilter { it is ProjectComponentIdentifier }
+                                componentFilter { it !is ModuleComponentIdentifier }
                             }.artifacts.artifacts
                             artifacts.map { artifact ->
-                                val target = (artifact.id.componentIdentifier as ProjectComponentIdentifier).projectPath
-                                if (artifact.file == surface.get().asFile) "$target:apiSurface" else target
+                                val id = artifact.id.componentIdentifier
+                                when {
+                                    id !is ProjectComponentIdentifier -> "file:${artifact.file.name}"
+                                    artifact.file == surface.get().asFile -> "${id.projectPath}:apiSurface"
+                                    else -> id.projectPath
+                                }
                             }.distinct().sorted()
                         }
                     }

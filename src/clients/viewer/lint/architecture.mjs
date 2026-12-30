@@ -126,8 +126,14 @@ function directNetwork(context) {
       if (spec.importKind === 'type' || spec.exportKind === 'type') continue;
       const name = spec.imported?.name ?? (spec.type === 'ExportSpecifier' ? spec.local.name : null);
       if (name === 'access' || name === 'query') continue;
-      if (name === 'preparationStatus' && file.startsWith('src/preparation/') && spec.type === 'ImportSpecifier') continue;
-      if (name === 'request' && (api || pictures) && spec.type === 'ImportSpecifier') continue;
+      const allowed = (name === 'preparationStatus' && file.startsWith('src/preparation/')) ||
+        (name === 'request' && (api || pictures));
+      if (allowed && spec.type === 'ImportSpecifier') {
+        for (const ref of references(context, spec)) {
+          if (ref.parent.type !== 'CallExpression' || ref.parent.callee !== ref) use(context, ref, name);
+        }
+        continue;
+      }
       use(context, spec, name ?? source);
     }
   }

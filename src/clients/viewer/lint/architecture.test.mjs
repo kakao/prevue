@@ -136,6 +136,22 @@ test('전송과 그림 요청, 번역 파일 읽기만 역할별로 허용한다
   }
 });
 
+test('배포하는 HTML과 정적 스크립트도 통신 경계를 지킨다', async t => {
+  assert.deepEqual(await fixture(t, {
+    'src/app/start.ts': '',
+    'static/index.html': '<script>fetch("/status")</script>',
+    'static/prepare.html': '<script>new EventSource("/events")</script>',
+    'static/extra.js': 'window.fetch(url)',
+    'assets/extra.mjs': 'new XMLHttpRequest()',
+    'assets/tokens.css': '.source { padding: 10px }',
+  }), ['extra.mjs', 'extra.js', 'index.html', 'prepare.html'].map(file => [file, 1, 'architecture/direct-network']));
+});
+
+test('전송 모듈도 저수준 요청을 그대로 내보낼 수 없다', async () => {
+  const code = "import { request as send } from './access'; export {send}";
+  assert.deepEqual((await lint('src/runtime/api.ts', code)).map(m => m.ruleId), ['architecture/direct-network']);
+});
+
 test('순수 로직은 DOM과 React를 타입으로도 읽지 않는다', async () => {
   for (const code of [
     "new CustomEvent('change')", 'const platform = globalThis; platform.document.title',

@@ -27,7 +27,7 @@ class IoDependencies(unittest.TestCase):
         for source, target in [
             (":inbound:http", ":outbound"), (":inbound:watcher", ":outbound"),
             (":core", ":inbound:http"), (":core", ":inbound:watcher"),
-            (":app", ":fake"), (":outbound", ":inbound:http"),
+            (":inbound:http", "file:core.jar"), (":app", ":fake"), (":outbound", ":inbound:http"),
         ]:
             for scope in ("compileClasspath", "runtimeClasspath"):
                 with self.subTest(source=source, target=target, scope=scope):
