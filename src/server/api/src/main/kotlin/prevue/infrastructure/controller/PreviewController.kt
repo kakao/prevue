@@ -51,12 +51,12 @@ internal class PreviewController(
         command(Previews, handle = ::previews)
         command(Reload, handle = ::reload)
         command(Render, handle = ::renderNow)
-        anyMethod("/project-files.json", viewer = true) { ok(browser.sourceIndex()?.toJson() ?: emptyMap<String, Any?>()) }
-        anyMethod("/preview-files.json", viewer = true) { ok(browser.previewFiles(gallery::keptOf)) }
-        get("/gallery/card") { request ->
+        read(ViewerRoute.PROJECT_FILES) { ok(browser.sourceIndex()?.toJson() ?: emptyMap<String, Any?>()) }
+        read(ViewerRoute.PREVIEW_FILES) { ok(browser.previewFiles(gallery::keptOf)) }
+        read(ViewerRoute.CARD) { request ->
             request.query("file")?.let { gallery.card(it) }?.let(::ok) ?: HttpReply.Json(404, mapOf("ok" to false))
         }
-        intent("open") { body ->
+        intent(ViewerRoute.OPEN) { body ->
             val file = requireNotNull(body.string("file")) { "file(풀패스)이 필요하다" }
             ok(browser.open(file, body.string("fn")?.takeIf { it.isNotEmpty() }).toJson())
         }

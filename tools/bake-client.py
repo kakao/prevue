@@ -20,7 +20,8 @@ def copy_client(repo, output):
         for script in (src / folder).glob("*.py"):
             shutil.copy2(script, dest / script.name)
     shutil.copytree(mcp / "help", runtime / "help", dirs_exist_ok=True)
-    shutil.copytree(src / "contract", runtime / "contract", dirs_exist_ok=True)
+    (runtime / "contract").mkdir()
+    shutil.copy2(src / "contract/commands.json", runtime / "contract")
 
 
 def bake(repo, output):

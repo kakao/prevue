@@ -21,6 +21,7 @@ class McpDistribution(unittest.TestCase):
     def bake(self, output):
         subprocess.run([sys.executable, str(REPO / "tools/bake-client.py"), str(output)], check=True)
         self.assertEqual({p.name for p in (output / "bin").iterdir()}, {"prevue-mcp"})
+        self.assertEqual({p.name for p in (output / "runtime/contract").iterdir()}, {"commands.json"})
         self.assertTrue(os.access(output / "bin/prevue-mcp", os.X_OK))
         self.assertFalse((output / "cli").exists())
         for folder in ("cli", "mcp", "sdk"):
@@ -52,7 +53,7 @@ class McpDistribution(unittest.TestCase):
         clean = self.bake(fresh)
         old = folder / "old"
         for name in ("bin/prevue", "cli/clients/cli/main.py", "cli/clients/cli/next_line.py", "cli/help/index.txt",
-                     "runtime/clients/mcp/prevue_mcp.py", "runtime/clients/sdk/commands.py",
+                     "runtime/contract/viewer.json", "runtime/clients/mcp/prevue_mcp.py", "runtime/clients/sdk/commands.py",
                      "runtime/clients/cli/main.py", "skills/codex/prevue/cli.md", "skills/agy/prevue/SKILL.md"):
             path = old / name
             path.parent.mkdir(parents=True, exist_ok=True)

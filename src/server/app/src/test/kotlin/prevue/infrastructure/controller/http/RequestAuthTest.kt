@@ -82,10 +82,10 @@ class RequestAuthTest {
         }
     }
 
-    private fun agent(path: String, body: Map<String, Any>? = null, code: Int = 200) =
+    private fun agent(path: String, body: Map<String, Any?>? = null, code: Int = 200) =
         json(path, agentKey, body?.let { Json.str(it) }, code)
 
-    private fun viewer(path: String, body: Map<String, Any>? = null, code: Int = 200): Map<*, *> {
+    private fun viewer(path: String, body: Map<String, Any?>? = null, code: Int = 200): Map<*, *> {
         val request = mapOf("path" to path, "method" to if (body == null) "GET" else "POST")
         return json("/viewer/request", viewerKey, Json.str(if (body == null) request else request + ("body" to body)), code)
     }
@@ -139,6 +139,17 @@ class RequestAuthTest {
         assertEquals("Failed", missingTarget["outcome"])
         assertEquals(1L, missingTarget["exitCode"])
         assertEquals(setOf("ok", "error"), missingFile.keys)
+    }
+
+    @Test fun missingAndNullCoordinatesKeepClientSpecificFailures() {
+        for (body in listOf(mapOf("x" to 12), mapOf("x" to 12, "y" to null))) {
+            val command = agent("/touch", body, 400)
+            val intent = viewer("/viewer/touch", body, 400)
+            assertEquals(1L, command["exitCode"])
+            assertTrue("outcome" !in command)
+            assertEquals(mapOf("ok" to false, "error" to command["error"]), intent)
+        }
+        assertTrue(fx.renderer.touches.isEmpty())
     }
 
     @Test fun `깨진 본문은 본문을 쓰는 경로만 거절한다`() {

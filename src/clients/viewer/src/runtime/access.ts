@@ -1,3 +1,5 @@
+import { signedPath as path } from '../shared/api/contract-http';
+
 type Credential = { port: number; secret: string };
 type Access = Credential & { prep?: Credential; query: string };
 export const access = typeof document === 'undefined' ? undefined :
@@ -9,7 +11,6 @@ const fromHex = (value: string) => {
   if (!/^[a-f0-9]{64}$/.test(value)) throw Error('Invalid authentication data');
   return Uint8Array.from(value.match(/../g)!, v => parseInt(v, 16));
 };
-const path = '/viewer/request';
 const invalid = () => Error('Could not authenticate Prevue');
 type Part = (bytes: Uint8Array<ArrayBuffer>) => Promise<void> | void;
 

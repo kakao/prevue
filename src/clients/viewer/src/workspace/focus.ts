@@ -3,7 +3,7 @@ import { get, post } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../widgets/preview-board';
-import { focusTarget } from '../entities/session';
+import { focusTarget, type SystemUiChoice } from '../entities/session';
 import { session, store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
@@ -307,7 +307,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     const valid = () => !signal.aborted && latest() && !!store.st?.focus;
     if (interactiveNow()) {
       try {
-        const r: { treeUrl?: string } = await post('/viewer/catchup').then(r => r.json());
+        const r = await post('/viewer/catchup').then(r => r.json());
         if (!valid()) return;
         if (r.treeUrl) loadFocusTree(r.treeUrl);
       } catch (err) { if (valid()) flash(phrase('point.sync.failed', { why: (err as Error).message })); return; }
@@ -493,4 +493,4 @@ export function frameOf(el: HTMLElement | null): Frame | null {
 
 export function enterFocus(i: number) { post('/viewer/focus', { index: i }).catch(e => setStatus(phrase('focus.enter.failed', { why: (e as Error).message }), 'error')); }
 export function exitFocus() { if (store.st && store.st.focus) post('/viewer/exit'); }
-export function pickSystemUi(choice: string) { post('/viewer/systemUi', { systemUi: choice }).catch(e => flash(phrase('request.failed', { why: (e as Error).message }))); }
+export function pickSystemUi(choice: SystemUiChoice) { post('/viewer/systemUi', { systemUi: choice }).catch(e => flash(phrase('request.failed', { why: (e as Error).message }))); }
