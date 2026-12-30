@@ -11,9 +11,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 from cli_source import sdk_argv
-from clients.sdk.client import respond
-from clients.sdk.commands import show
-from clients.sdk.contract import validate
+from clients.agent.client import respond
+from clients.agent.commands import show
+from clients.agent.contract import validate
 from test_lang import ClientCase
 from test_plan import P
 from test_seat import ServerSeat, SlowServer
@@ -229,7 +229,7 @@ class AutoStart(unittest.TestCase):
         client.request.return_value = respond({"ok": False, "error": "No server", "server": False}, 3)
         client.needs_start.side_effect = None
         client.needs_start.return_value = False
-        with tempfile.TemporaryDirectory() as root, patch("clients.sdk.commands.preview_names.find", return_value={"a.AKt.APreview": "/A.kt"}):
+        with tempfile.TemporaryDirectory() as root, patch("clients.agent.commands.preview_names.find", return_value={"a.AKt.APreview": "/A.kt"}):
             Path(root, "gradlew").touch(0o755)
             reply = show(client, validate("show", {"target": "APreview", "project": root}))
         self.assertEqual((reply.code, json.loads(reply.text)),

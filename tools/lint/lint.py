@@ -392,7 +392,7 @@ def changed_lines(base):
 
 
 DEV_SCRIPTS = ("tools/dev_client.py", "tools/setup-offline.py", "tools/fixture-warmup.py", "tools/stop-worktree.py")
-SCRIPT_PATHS = DEV_SCRIPTS + ("src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/runtime")
+SCRIPT_PATHS = DEV_SCRIPTS + ("src/mcp", "src/clients/agent", "src/launcher", "plugin/bin", "plugin/runtime")
 BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/runtime/*/**",)
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
@@ -400,7 +400,7 @@ VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storyb
 
 
 def script_file(path):
-    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/clients/mcp)/bin/[^/]+|(?:plugin/runtime|src/(?:launcher|clients/(?:sdk|mcp)))/[^/]+\.py", path) is not None
+    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/mcp)/bin/[^/]+|(?:plugin/runtime|src/(?:launcher|mcp|clients/agent))/[^/]+\.py", path) is not None
 
 
 def script_source(path):

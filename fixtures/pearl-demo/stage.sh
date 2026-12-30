@@ -28,7 +28,7 @@ if [ -e "$DEST" ]; then
   if [ -x "$DEST/gradlew" ]; then
     (cd "$DEST" && demo '
 import os, sys
-from clients.sdk import commands
+from clients.agent import commands
 from dev_client import emit, execute
 from launcher.lifecycle import Launcher
 from launcher.seats import repo_key
