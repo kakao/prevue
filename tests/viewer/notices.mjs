@@ -9,6 +9,7 @@ import { serveViewer } from './server.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const contract = join(root, 'src/server/app/src/test/contract/viewer.state.board.json');
 const { example } = JSON.parse(await readFile(contract, 'utf8'));
+const { focus } = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.focus.json'), 'utf8')).example;
 const image = await readFile(new URL('./img/PearlListPreview.jpg', import.meta.url));
 for (const group of example.board.groups) for (const card of group.cards) card.imageUrl = '/shot.jpg';
 let state = { ...example, selection: null, boot: 'notices-1' };
@@ -179,6 +180,20 @@ try {
   await click('#dirCopy');
   await until(`${toasts}.some(text=>text.includes(${JSON.stringify(example.header.repo)}))`);
   await check(`document.querySelector('#pjDir').getAttribute('aria-expanded')==='false'`, '경로를 복사하면 알림을 띄우고 판을 닫는다');
+
+  await until(`${toasts}.length===0`);
+  push({ screen: 'focus', focus: { ...focus, imageUrl: '/shot.jpg', streamUrl: '/shot.jpg', treeUrl: null } });
+  const zoomBottom = `parseFloat(getComputedStyle(document.querySelector('#zoomCtl')).bottom)`;
+  await until(`${views}==='focusView' && ${zoomBottom}>0`);
+  await pause(700);
+  const resting = await evaluate(zoomBottom);
+  notify({ kind: 'flash', text: 'saved' });
+  await until(`${toasts}.join()==='saved'`);
+  await until(`${zoomBottom}>${resting}+40`);
+  await check(`${toasts}.join()==='saved'`, '집중 화면에서 알림이 뜨면 확대 조작부가 위로 비켜 선다');
+  await until(`${toasts}.length===0 && ${zoomBottom}===${resting}`);
+  push({ screen: 'board', focus: null });
+  await until(`${views}==='boardView'`);
 
   await evaluate('window.before=true');
   holdReconnect();
