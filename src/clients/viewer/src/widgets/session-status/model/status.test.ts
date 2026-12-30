@@ -4,8 +4,8 @@ import busy from '../../../../../../server/app/src/test/contract/viewer.state.bu
 import type { ViewerState } from '../../../entities/session';
 import { statusOf } from './status';
 
-const drawn = { ...board.example, timing: [{ label: 'first', ms: 400, text: '0.4s', head: true, over: false }] } as ViewerState;
-const over = { ...drawn, timing: [{ label: 'first', ms: 9000, text: '9s', head: true, over: true }] } as ViewerState;
+const drawn = { ...board.example, timing: [{ label: 'first', ms: 400, text: '400 ms', head: true, over: false }] } as ViewerState;
+const over = { ...drawn, timing: [{ label: 'first', ms: 9000, text: '9000 ms', head: true, over: true }] } as ViewerState;
 
 describe('statusOf', () => {
   it('상태가 오기 전에는 알릴 것이 없다', () => {
