@@ -60,7 +60,7 @@ class AsideWaitTest {
         val answer = uc.waited(200)
         assertFalse(answer.complete)
         assertFalse(answer.asidesEnded)
-        assertTrue(answer.ok)
+        assertTrue(answer.cards.all { it.ok == true })
         assertTrue(answer.waitedMs >= 200, "${answer.waitedMs}ms")
     }
 

@@ -150,7 +150,7 @@ class Bench:
         first = None
         while proc.poll() is None and first is None:
             try:
-                if any(c.get("ok") for c in (self.get("/board").get("cards") or [])):
+                if any(c.get("rendered") for c in (self.get("/board").get("cards") or [])):
                     first = ms_since(t)
             except (OSError, ValueError):
                 pass
@@ -309,9 +309,9 @@ class Bench:
                 b = {}
             cards = b.get("cards") or []
             if os.path.realpath(b.get("file") or "") == want:
-                if first is None and any(c.get("ok") and not c.get("stale") for c in cards):
+                if first is None and any(c.get("rendered") and c.get("gen") == b.get("gen") for c in cards):
                     first = ms_since(t)
-                if cards and all(c.get("rendered") and not c.get("stale") for c in cards):
+                if cards and all(c.get("rendered") is not None and c.get("gen") == b.get("gen") for c in cards):
                     whole = ms_since(t)
             time.sleep(0.01)
         th.join(60)
@@ -452,7 +452,7 @@ class FixtureBench(Bench):
         try:
             j = json.loads(out.strip().splitlines()[-1])
             cards, focus = j.get("cards") or [], j.get("interactive")
-            partial = j.get("complete") is False and focus is not None and focus < len(cards) and cards[focus].get("ok") is True
+            partial = focus is not None and focus < len(cards) and cards[focus].get("rendered") is True
         except (ValueError, IndexError, AttributeError, TypeError):
             partial = False
         return 0 if rc == 1 and partial else rc, out
@@ -695,7 +695,7 @@ class BigBench(FixtureBench):
         if r.get("error") or r.get("ok") is False:
             sys.exit("큰 기기: 인터랙티브를 켜지 못했다: %s" % json.dumps(r, ensure_ascii=False)[-400:])
         t = time.monotonic()
-        while not ((self.get("/board").get("cards") or [{}])[0].get("ok") and self.get("/status").get("interactive") is not None):
+        while not ((self.get("/board").get("cards") or [{}])[0].get("rendered") and self.get("/status").get("interactive") is not None):
             if time.monotonic() - t > 60:
                 sys.exit("큰 기기: 인터랙티브 첫 장이 60초 안에 오지 않았다")
             time.sleep(0.2)

@@ -1,4 +1,9 @@
 {
+  "blocked.notInteractive": "카드를 한 장으로 열어야 크기와 시스템 UI를 바꿀 수 있어요",
+  "blocked.nothingShown": "열린 Preview가 없어요",
+  "blocked.nothingToWait": "기다릴 파일이 없어요",
+  "blocked.outsideWatch": "{files}은(는) 이 화면이 그리는 모듈 밖의 파일이에요",
+  "blocked.watchOff": "파일 감시가 꺼져 있어 저장을 알아채지 못해요",
   "board.count": "{n}장",
   "board.failed": "{n} 실패",
   "board.scale.guess": "≈ 는 밀도를 모르는 기기(id:)를 420dpi 로 짐작한 크기",

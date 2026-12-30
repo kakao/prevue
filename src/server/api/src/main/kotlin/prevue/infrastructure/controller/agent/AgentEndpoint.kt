@@ -8,20 +8,22 @@ import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import prevue.domain.model.BlockedRequest
+import prevue.domain.model.Blocker
 import prevue.domain.model.CardResult
 import prevue.domain.model.FocusResult
-import prevue.domain.model.Miss
+import prevue.domain.model.ReloadResult
 import prevue.domain.model.ShowResult
-import prevue.domain.model.TouchResult
-import prevue.domain.model.TypeResult
-import prevue.domain.model.ScrollResult
+import prevue.domain.model.orBlocked
 import prevue.application.service.Boards
 import prevue.application.service.HotReload
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.application.service.LivePreview
+import prevue.application.service.LivePreview.Companion.renderAnswer
 import prevue.application.service.PreviewCatalog
 import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
-import prevue.infrastructure.controller.http.mapper.status
+import prevue.infrastructure.controller.http.mapper.assessedJson
 import prevue.infrastructure.controller.http.mapper.toJson
 import prevue.infrastructure.controller.http.mapper.toPointed
 import prevue.infrastructure.controller.http.mapper.toScreenSize
@@ -46,11 +48,12 @@ import prevue.infrastructure.controller.agent.command.Touch
 import prevue.infrastructure.controller.agent.command.Type
 import prevue.infrastructure.controller.agent.command.Wait
 import prevue.infrastructure.controller.agent.command.given
-import prevue.infrastructure.controller.agent.verdict.CHOOSE
-import prevue.infrastructure.controller.agent.verdict.FAILED
 import prevue.infrastructure.controller.agent.verdict.Reply
 import prevue.infrastructure.controller.agent.verdict.Verdict
 import prevue.infrastructure.controller.agent.verdict.composablePreviews
+import prevue.infrastructure.controller.agent.verdict.judged
+import prevue.infrastructure.controller.agent.verdict.refused
+import prevue.infrastructure.controller.agent.verdict.reply
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.body
 import prevue.infrastructure.controller.http.failed
@@ -101,7 +104,7 @@ public class AgentEndpoint @Inject internal constructor(
         if (e is CancellationException) throw e
         val (code, body) = failed(e)
         if (code == 500) e.printStackTrace()
-        Reply(code, body)
+        refused(e) ?: Reply(code, body)
     }
 
     private suspend fun close(body: Map<String, Any?>): Reply {
@@ -111,16 +114,9 @@ public class AgentEndpoint @Inject internal constructor(
 
     private suspend fun card(body: Map<String, Any?>): Reply {
         val index = body.int(Card.index.name)
-        val drawn = boards.drawCard(index, body.given(Card.force) == true, body.requester())
-        val changed = (drawn as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
-        return Reply(cardCode(drawn), drawn.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
-    }
-
-    private fun cardCode(result: CardResult) = when (result) {
-        is CardResult.Skipped -> 409
-        is CardResult.Drawn -> okOr422(result.shot.ok || result.cached)
-        is CardResult.WriteFailed -> okOr422(result.cached)
-        is CardResult.Pending -> 200
+        val drawn = boards.drawCardSnapshot(index, body.given(Card.force) == true, body.requester())
+        if (drawn.result is CardResult.Skipped) return Reply(409, drawn.toJson())
+        return judged(drawn.renderAnswer().ok, drawn.toJson())
     }
 
     private suspend fun focus(body: Map<String, Any?>): Reply {
@@ -134,10 +130,10 @@ public class AgentEndpoint @Inject internal constructor(
             require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께" }
             boards.exitInteractive(index, by)
         }
-        return Reply(okOr422(focused !is FocusResult.On || focused.result.ok), focused.toJson())
+        return focused.reply()
     }
 
-    private fun board() = Reply(200, status.board()?.toJson() ?: mapOf("ok" to false, "error" to "보드가 없다 — 파일 경로로 show 한다"))
+    private fun board() = Reply(200, status.boardSnapshot().orBlocked(Blocker.NoBoard).toJson())
 
     private suspend fun select(ex: HttpExchange) {
         val body = ex.body()
@@ -167,7 +163,7 @@ public class AgentEndpoint @Inject internal constructor(
 
     private suspend fun renderNow(body: Map<String, Any?>): Reply {
         val shown = draw(body.given(Render.at)?.toLong(), body.given(Render.fresh) == true, body.requester())
-        return Reply(okOr422(shown.ok), shown.toJson())
+        return judged(shown.renderAnswer().ok, shown.assessedJson())
     }
 
     private suspend fun draw(at: Long?, fresh: Boolean, by: String): ShowResult = when {
@@ -178,7 +174,8 @@ public class AgentEndpoint @Inject internal constructor(
 
     private suspend fun reload(body: Map<String, Any?>): Reply {
         val reloaded = hotReload.applySave(body.given(Reload.files).orEmpty(), body.requester())
-        return Reply(okOr422(reloaded.ok), reloaded.toJson())
+        if (reloaded is ReloadResult.NothingShown) throw BlockedRequest(Blocker.NothingShown)
+        return judged(reloaded.reloadAnswer().ok, reloaded.assessedJson())
     }
 
     private suspend fun touch(body: Map<String, Any?>): Reply {
@@ -187,11 +184,7 @@ public class AgentEndpoint @Inject internal constructor(
         val settle = body.given(Touch.noSettle) != true
         val touched = body.given(Touch.at)?.let { live.touchAt(it, type, by, settle) }
             ?: live.touch(type, body.int(Touch.x.name), body.int(Touch.y.name), by, settle, thumb = body.given(Touch.thumb) == true)
-        return when (touched) {
-            is TouchResult.Missed -> missed(touched.miss)
-            is TouchResult.Settled -> Reply(okOr422(touched.result.ok), touched.toJson())
-            is TouchResult.Sent -> Reply(200, touched.toJson())
-        }
+        return touched.reply()
     }
 
     private suspend fun scroll(body: Map<String, Any?>): Reply {
@@ -199,23 +192,13 @@ public class AgentEndpoint @Inject internal constructor(
             body.given(Scroll.amount)?.toDouble(), body.given(Scroll.horizontal) == true, body.given(Scroll.at),
             body.requester(), body.given(Scroll.until),
         )
-        return when (scrolled) {
-            is ScrollResult.Missed -> missed(scrolled.miss)
-            is ScrollResult.Settled -> {
-                val notFound = scrolled.result.ok && scrolled.sought && scrolled.found == null
-                Reply(if (notFound) 404 else okOr422(scrolled.result.ok), scrolled.toJson())
-            }
-        }
+        return scrolled.reply()
     }
-
-    private fun missed(miss: Miss) = Reply(miss.status(), miss.toJson(), if (miss is Miss.Choose) CHOOSE else FAILED)
 
     private suspend fun type(body: Map<String, Any?>): Reply {
         val typed = live.type(body.given(Type.text) ?: "", body.requester())
-        return Reply(okOr422(typed is TypeResult.Settled && typed.result.ok), typed.toJson())
+        return typed.reply()
     }
-
-    private fun okOr422(ok: Boolean) = if (ok) 200 else 422
 
     private companion object {
         const val INDEX_MS = 10_000L

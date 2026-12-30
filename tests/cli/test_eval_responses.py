@@ -97,9 +97,9 @@ class EvalResponses(Case):
         file = str(Path(self.tmp.name) / "A.kt")
         first, code = self.invoke("interactive-card", "wait", files=[file])
         self.assertEqual([key for key in first if key != "viewer"], list(self.recorded("wait.interactive")))
-        self.assertEqual((code, first["exitCode"], first["ok"], first["complete"]), (1, 1, True, False))
+        self.assertEqual((code, first["exitCode"], first["ok"], first["rendered"], first["fresh"]), (1, 1, False, True, False))
         second, code = self.invoke("interactive-card", "wait", files=[file])
-        self.assertEqual((code, second["complete"]), (0, True))
+        self.assertEqual((code, second["fresh"]), (0, True))
 
     def test_preparation_calls_and_questions_match_the_planner(self):
         for scenario in ("unready", "first-install", "choose-app"):
@@ -139,7 +139,7 @@ class EvalResponses(Case):
                 self.assertEqual((code, response["outcome"], response["nextCall"]), (0, "Started", {"tool": "show", "arguments": {"target": file}}))
                 ready, code = self.invoke(scenario, "show", target=file)
                 self.assertEqual(code, 0)
-                self.assertTrue(ready["complete"])
+                self.assertTrue(ready["fresh"])
 
     def test_denial_is_a_tool_error_and_only_one_attempt_passes(self):
         self.assertFalse((self.plugin / "bin/prevue").exists())

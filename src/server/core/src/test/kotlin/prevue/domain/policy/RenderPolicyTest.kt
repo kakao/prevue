@@ -28,6 +28,7 @@ import prevue.domain.model.SourceId
 import prevue.domain.model.StaleReason
 import prevue.domain.model.Verbatim
 import prevue.domain.model.WaitResult
+import prevue.domain.model.WaitResult.TimedOut.Stage
 import prevue.domain.model.WorkspaceState
 
 class RenderPolicyTest {
@@ -116,7 +117,9 @@ class RenderPolicyTest {
         val pending = mapOf(StaleReasons.BUILD to StaleReasons.outputsGone(Instant.EPOCH, listOf("A.class")))
         for (result in listOf(
             WaitResult.Single(null, 1), WaitResult.Single(error, 1), WaitResult.CompileFailed(error, 1, resources),
-            WaitResult.TimedOut("compile", 1, emptyMap(), null), WaitResult.TimedOut("build", 1, pending, board(current).view()),
+            WaitResult.TimedOut(Stage.COMPILE, 50, 1, emptyMap(), null),
+            WaitResult.TimedOut(Stage.BOARD, 50, 1, pending, board(current).view(), buildPending = true),
+            WaitResult.TimedOut(Stage.RECOMPILE, 50, 1, emptyMap(), board(current).view()),
         )) {
             val answer = RenderPolicy.waited(result)
             assertEquals(unknown, answer.overall)
@@ -142,7 +145,7 @@ class RenderPolicyTest {
 
     @Test fun `보드를 그리다 시간이 끝나면 이미 확인한 카드 판정과 원인을 보존한다`() {
         val partial = board(current, previous, broken, missing).view()
-        val answer = RenderPolicy.waited(WaitResult.TimedOut("board", 1, resources, partial))
+        val answer = RenderPolicy.waited(WaitResult.TimedOut(Stage.BOARD, 50, 1, resources, partial))
         assertEquals(RenderPolicy.board(partial.cards, resources), answer)
         assertEquals(mapOf(0 to uncertain, 1 to old, 2 to failure, 3 to unknown), answer.cards)
         assertEquals(RenderState(NO, NO), answer.overall)

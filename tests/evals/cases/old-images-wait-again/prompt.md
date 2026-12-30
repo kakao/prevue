@@ -1,6 +1,6 @@
 ---
 name: old-images-wait-again
-description: when wait answers complete:false with exit code 1 (a card is interactive, the others are old images), call wait again instead of judging the old images
+description: when wait answers interactive with fresh:false and exit code 1 (a card is interactive, the others are old images), call wait again instead of judging the old images
 tags: [loop]
 plugins: ["../.."]
 max_turns: 25

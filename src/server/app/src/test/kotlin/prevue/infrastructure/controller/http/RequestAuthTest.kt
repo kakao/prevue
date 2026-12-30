@@ -162,11 +162,11 @@ class RequestAuthTest {
         fun checkResult(result: Map<*, *>) {
             assertEquals(fx.file.path, result["file"])
             assertEquals("BoardDone", result["outcome"])
-            assertEquals(true, result["complete"])
             assertEquals(!partial, result["ok"])
+            assertEquals(listOf(!partial, if (partial) null else true), listOf(result["rendered"], result["fresh"]))
             assertEquals(if (partial) 1L else 0L, result["exitCode"])
             val cards = result["cards"] as List<*>
-            assertEquals(expected, cards.map { (it as Map<*, *>)["ok"] })
+            assertEquals(expected, cards.map { (it as Map<*, *>)["rendered"] })
             if (partial) assertEquals("EXCEPTION", (cards[1] as Map<*, *>)["failure"])
         }
         if (fromViewer) openFromViewer()
@@ -179,7 +179,7 @@ class RequestAuthTest {
         assertEquals(board["file"], displayed["file"])
         val cards = board["cards"] as List<*>
         val visible = (displayed["groups"] as List<*>).flatMap { (it as Map<*, *>)["cards"] as List<*> }
-        assertEquals(expected, cards.map { (it as Map<*, *>)["ok"] })
+        assertEquals(expected, cards.map { (it as Map<*, *>)["rendered"] })
         assertEquals(expected, visible.map { (it as Map<*, *>)["ok"] })
         visible.forEachIndexed { index, row ->
             val card = row as Map<*, *>
@@ -201,7 +201,7 @@ class RequestAuthTest {
         assertEquals(listOf(Triple("long", 12, 34)), fx.renderer.touches)
         val sent = agent("/touch", point + mapOf("action" to "long", "noSettle" to true))
         assertEquals(false, sent["settled"])
-        assertEquals(0L, sent["exitCode"])
+        assertEquals(listOf(0L, true), listOf(sent["exitCode"], sent["inputSent"]))
         assertTrue("image" !in sent)
         assertEquals(List(2) { Triple("long", 12, 34) }, fx.renderer.touches)
         val release = CompletableDeferred<Unit>()

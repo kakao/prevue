@@ -46,40 +46,42 @@ class ActionAnswerTest {
     }
 
     @Test fun `focus 는 켤 때만 최신 그림이 필요하다`() {
-        val on = Verdict.of(Focus, FocusResult.On(2, failed, null).assessedReply())
+        val on = Verdict.of(Focus, FocusResult.On(2, failed, null).reply())
         on.checkResult(ok = false, action = true, rendered = false, fresh = null)
         assertEquals(true, on["interactive"])
         assertEquals("EXCEPTION", on["failure"])
-        val off = Verdict.of(Focus, FocusResult.Off(2).assessedReply())
+        val off = Verdict.of(Focus, FocusResult.Off(2).reply())
         off.checkResult(ok = true, action = true, rendered = null, fresh = null)
         assertEquals(false, off["interactive"])
         assertEquals(2, off["focus"])
     }
 
     @Test fun `touch 는 대기 없이 보냈거나 겨냥이 빗나가면 후속 그림이 없다`() {
-        val sent = Verdict.of(Touch, TouchResult.Sent("tap", 1, 2, "test").assessedReply())
+        val sent = Verdict.of(Touch, TouchResult.Sent("tap", 1, 2, "test").reply())
         sent.checkResult(ok = true, action = true, rendered = null, fresh = null)
         assertEquals(true, sent["inputSent"])
         assertEquals(false, sent["settled"])
-        val missed = Verdict.of(Touch, TouchResult.Missed(Miss.Missing("A.kt:4")).assessedReply())
+        val missed = Verdict.of(Touch, TouchResult.Missed(Miss.Missing("A.kt:4")).reply())
         missed.checkResult(ok = false, action = false, rendered = null, fresh = null)
         assertEquals(false, missed["inputSent"])
-        val choice = TouchResult.Missed(Miss.Choose("A.kt:4", emptyList())).assessedReply()
+        val choice = TouchResult.Missed(Miss.Choose("A.kt:4", emptyList())).reply()
         assertEquals(409, choice.status)
         Verdict.of(Touch, choice).checkResult(ok = false, action = false, rendered = null, fresh = null, exit = 2)
     }
 
     @Test fun `scroll 은 정상 그림에서도 목표가 없으면 실패하고 그림이 실패하면 찾았는지 모른다`() {
         val scroll = ScrollResult.Settled(shown, inputSent = true, container, moved = true, target = ActionOutcome.FAILED)
-        val missed = scroll.assessedReply()
+        val missed = scroll.reply()
         assertEquals(404, missed.status)
         val answer = Verdict.of(Scroll, missed)
         answer.checkResult(ok = false, action = false, rendered = true, fresh = true)
         assertEquals(null, answer.getValue("found"))
         assertEquals("/A.png?t=7", answer["imageUrl"])
         assertEquals(true, scroll.toJson()["ok"])
-        val broken = scroll.copy(result = failed, target = ActionOutcome.UNKNOWN).assessedReply()
+        val broken = scroll.copy(result = failed, target = ActionOutcome.UNKNOWN).reply()
         assertEquals(422, broken.status)
+        val judged = listOf("ok", "exitCode", "rendered", "fresh", "inputSent", "actionSucceeded")
+        assertEquals(judged, Verdict.of(Scroll, broken).keys.take(judged.size))
         Verdict.of(Scroll, broken).checkResult(ok = false, action = null, rendered = false, fresh = null)
     }
 
@@ -87,7 +89,7 @@ class ActionAnswerTest {
         val touch = TouchResult.Settled(failed, inputSent = false)
         val scroll = ScrollResult.Settled(failed, inputSent = false, container = null, moved = false)
         val type = TypeResult.Settled(failed, commit = null)
-        for (reply in listOf(touch.assessedReply(), scroll.assessedReply(), type.assessedReply())) {
+        for (reply in listOf(touch.reply(), scroll.reply(), type.reply())) {
             assertEquals(422, reply.status)
             assertEquals("EXCEPTION", reply.body["failure"])
             assertEquals(false, reply.body["inputSent"])
@@ -99,7 +101,7 @@ class ActionAnswerTest {
     @Test fun `글자를 보낸 뒤 실패한 경우와 전달 여부를 모르는 오류를 구분한다`() {
         for ((delivery, sent) in listOf(InputDelivery.UNKNOWN to null, InputDelivery.SENT to true)) {
             val result = TypeResult.InputFailed("입력 처리 오류", delivery)
-            val answer = Verdict.of(Type, result.assessedReply())
+            val answer = Verdict.of(Type, result.reply())
             answer.checkResult(ok = false, action = false, rendered = null, fresh = null)
             assertEquals(sent, answer.getValue("inputSent"))
             assertEquals("입력 처리 오류", answer["error"])
@@ -107,15 +109,15 @@ class ActionAnswerTest {
     }
 
     @Test fun `type 은 필드 없음과 그림 실패와 저장 반영을 모르는 경우를 구분한다`() {
-        val missing = Verdict.of(Type, TypeResult.NoField("no focus").assessedReply())
+        val missing = Verdict.of(Type, TypeResult.NoField("no focus").reply())
         missing.checkResult(ok = false, action = false, rendered = null, fresh = null)
         assertEquals("no focus", missing["why"])
         val typed = TypeResult.Settled(failed, TextEntry.Commit.ACCEPTED)
-        Verdict.of(Type, typed.assessedReply()).checkResult(ok = false, action = true, rendered = false, fresh = null)
+        Verdict.of(Type, typed.reply()).checkResult(ok = false, action = true, rendered = false, fresh = null)
         val stale = mapOf("resources" to StaleReasons.resources(Instant.EPOCH, listOf("icon.png"), null))
-        val uncertain = Verdict.of(Type, typed.copy(result = shown.copy(stale = stale)).assessedReply())
+        val uncertain = Verdict.of(Type, typed.copy(result = shown.copy(stale = stale)).reply())
         uncertain.checkResult(ok = false, action = true, rendered = true, fresh = null)
         assertTrue("resources" in (uncertain["stale"] as Map<*, *>))
-        Verdict.of(Type, typed.copy(result = shown).assessedReply()).checkResult(ok = true, action = true, rendered = true, fresh = true)
+        Verdict.of(Type, typed.copy(result = shown).reply()).checkResult(ok = true, action = true, rendered = true, fresh = true)
     }
 }

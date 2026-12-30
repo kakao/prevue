@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.domain.model.Blocker
 import prevue.domain.model.SourceFile
 import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
@@ -10,6 +11,7 @@ import prevue.domain.model.Postures
 import prevue.domain.model.ReloadResult
 import prevue.domain.model.Work
 import prevue.domain.model.CardResult
+import prevue.domain.model.orBlocked
 import prevue.domain.policy.buildPending
 import prevue.common.runCatchingCancellable
 import prevue.application.port.PendingRender
@@ -183,7 +185,7 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
     }
 
     suspend fun session(ed: WorkspaceEditor, startedNs: Long, by: String): ShowResult? {
-        val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다" }
+        val current = ws.now.current.orBlocked(Blocker.NothingShown)
         val opened = engine.ensure(current, ws.now.interactive) ?: return null
         return if (opened.out.ok) null else finish(ed, opened, null, startedNs, by)
     }

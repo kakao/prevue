@@ -17,27 +17,20 @@ import prevue.domain.model.Status
 import prevue.domain.model.Work
 import prevue.infrastructure.json.string
 
-internal fun Status.toJson(): Map<String, Any?> = fields(board?.toJson(), last?.toJson())
-
-internal fun Status.assessedJson(): Map<String, Any?> {
-    val cards = board?.let { BoardSnapshot(it, stale).assessedJson() }
-    val latest = last?.toJson().orEmpty() + lastAnswer().fields()
-    return mapOf("ok" to true) + fields(cards, latest)
-}
-
-private fun Status.fields(board: Map<String, Any?>?, last: Map<String, Any?>?): Map<String, Any?> = mapOf(
+internal fun Status.toJson(): Map<String, Any?> = mapOf(
+    "ok" to true,
     "repo" to module.repo, "module" to module.module, "variant" to module.variant, "kotlinModule" to module.kotlinModule,
     "borrowedFrom" to module.borrowedFrom, "borrowedCount" to module.borrowedCount,
     "modules" to module.modules, "renderModules" to renderModules,
     "preview" to preview?.toJson(), "shownBy" to shownBy, "shownAt" to shownAt,
-    "board" to board, "interactive" to interactive, "reloadPending" to reloadPending,
+    "board" to board?.let { BoardSnapshot(it, stale).cardsJson() }, "interactive" to interactive, "reloadPending" to reloadPending,
     "compilerWarm" to engine.compilerWarm, "bootstrapMs" to engine.bootstrapMs,
     "loaderGen" to engine.loaderGen, "tasksOnLoader" to engine.tasksOnLoader,
     "overlay" to engine.overlay, "out" to engine.out, "outBytes" to engine.outBytes, "outMaxBytes" to engine.outMaxBytes,
     "touchModeError" to engine.touchModeError,
     "selection" to selection?.toJson(), "tabs" to tabs.map { it.toJson() }, "stale" to stale.staleJson(),
     "memory" to mapOf("heapUsedMb" to engine.heapUsedMb, "heapMaxMb" to engine.heapMaxMb, "rssMb" to engine.rssMb),
-    "last" to last.orEmpty(),
+    "last" to last?.toJson().orEmpty() + lastAnswer().fields(),
     "work" to work?.toJson(), "size" to size?.toJson(), "systemUi" to systemUi?.toJson(), "deviceInsets" to deviceInsets?.toJson(), "kmp" to kmp,
 ) + (module.sourceSet?.let { mapOf("sourceSet" to it) } ?: emptyMap()) +
     (watch?.let { mapOf("watch" to it.source, "staleWatch" to it.build, "valuesWatch" to it.values) } ?: emptyMap())
@@ -55,7 +48,7 @@ internal fun ScreenSize.toJson(): Map<String, Any?>? = when (this) {
 
 internal fun SystemUiState.toJson(): Map<String, Any?> = mapOf(
     "choice" to choice.key, "edgeToEdge" to edgeToEdge.key, "annotated" to annotated, "shown" to shown,
-    "bars" to bars?.let { b -> mapOf("look" to b.look.key, "insets" to b.insets?.toJson()) },
+    "bars" to bars?.let { drawn -> mapOf("look" to drawn.look.key, "insets" to drawn.insets?.toJson()) },
 )
 
 private fun BarInsets.toJson(): Map<String, Any?> =

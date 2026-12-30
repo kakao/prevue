@@ -33,7 +33,7 @@ class ShowAnswerTest {
     @Test fun `show 는 시간을 주지 않아도 보드를 다 그린 뒤 카드로 답한다`() {
         val served = fx.served()
         val answer = post(served.port, "/show", mapOf("target" to fx.file.path))
-        assertEquals(listOf("BoardDone", "0", "true", "opened"), listOf("outcome", "exitCode", "complete", "tab").map { answer[it].toString() })
+        assertEquals(listOf("BoardDone", "0", "true", "true", "opened"), listOf("outcome", "exitCode", "rendered", "fresh", "tab").map { answer[it].toString() })
         assertEquals(2, (answer["cards"] as List<*>).size)
         assertEquals("cards", answer.keys.last())
     }
@@ -43,7 +43,8 @@ class ShowAnswerTest {
         assertEquals("BoardDone", post(served.port, "/show", mapOf("target" to fx.file.path))["outcome"])
         val waited = post(served.port, "/wait", mapOf("files" to listOf(fx.file.path)))
         assertEquals("Failed", waited["outcome"])
-        assertTrue(waited["error"].toString().contains("--no-watch"))
+        assertEquals("File watching is off, so saves aren't picked up — call reload to redraw", waited["error"])
+        assertTrue("rendered" in waited && "fresh" in waited)
     }
 
     @Test fun `띄울 때 그리는 보드는 첫 show 가 다시 그리지 않고 받아 간다`() {

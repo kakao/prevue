@@ -56,7 +56,7 @@ internal fun ReloadResult.CompileFailed.toJson(): Map<String, Any?> = mapOf(
 internal fun ReloadResult.toJson(): Map<String, Any?> = when (this) {
     is ReloadResult.Rendered -> result.toJson()
     is ReloadResult.CompileFailed -> toJson()
-    ReloadResult.NothingShown -> mapOf("ok" to false, "error" to "보여 주는 프리뷰가 없다 — 먼저 show")
+    ReloadResult.NothingShown -> mapOf("ok" to false)
     is ReloadResult.Unchanged -> mapOf("ok" to true, "unchanged" to true, "files" to files)
     is ReloadResult.ResourcesStale -> mapOf("ok" to false, "files" to files, "message" to why.text, "stale" to stale.staleJson())
     is ReloadResult.NeedsGradleBuild -> mapOf("ok" to false, "files" to files, "message" to why.text, "stale" to stale.staleJson())

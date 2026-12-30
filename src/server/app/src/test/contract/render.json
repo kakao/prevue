@@ -5,6 +5,7 @@
     "compile": "null",
     "exitCode": "number",
     "failure": "null",
+    "fresh": "boolean",
     "freshLoader": "boolean",
     "height": "number",
     "image": "string",
@@ -24,6 +25,7 @@
       "previewId": "string"
     },
     "renderMs": "number",
+    "rendered": "boolean",
     "stale": {},
     "status": "string",
     "taskMs": "number",
@@ -40,6 +42,8 @@
     "ok": true,
     "outcome": "Done",
     "exitCode": 0,
+    "rendered": true,
+    "fresh": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",

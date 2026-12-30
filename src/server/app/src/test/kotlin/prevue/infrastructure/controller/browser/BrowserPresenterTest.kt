@@ -215,6 +215,18 @@ class BrowserPresenterTest {
         }
     }
 
+    @Test fun `보드에서 시스템 UI를 바꾸려 하면 도구 이름 없이 할 일을 알린다`() {
+        opened()
+        runBlocking {
+            presenter.events.filterIsInstance<UiEvent.Flash>().test {
+                input.systemUi(prevue.domain.model.SystemUi.ON)
+                presenter.drain()
+                assertEquals("Request failed: Open a card on its own to change its size or system UI", awaitItem().text.text)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
     @Test fun `던진 의도는 순서대로 처리하고 실패는 알림으로 남긴다`() {
         opened()
         runBlocking {

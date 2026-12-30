@@ -15,6 +15,7 @@
   ],
   "answer": {
     "head": ["ok","outcome","exitCode"],
+    "image": ["rendered","fresh"],
     "outcomes": ["BoardDone","Single","CompileFailed","TimedOut","Done","Failed","Pending","Skipped","NeedsEscalation","NeedsChoice","NeedsApproval","Blocked","NoServer","Started","Preparing"]
   },
   "commands": [
@@ -25,13 +26,14 @@
         "method": "POST",
         "path": "/show"
       },
-      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be shown: write the preview first, then show the file — that response is the result. After a successful show, do not call open. An absent opened field is normal. Call open only for opened:false, a closed browser tab, or a tab that lost authentication. The viewer address alone cannot authenticate. Never offer it as a preview link. complete:false, or exitCode 1 with stale.resources or stale.expect-actual, means some images are from before the last save. On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
+      "description": "Open every @Preview of a Kotlin file (or one function by FQN) as a viewer tab and answer with the cards; the first two images come inline (by FQN, its one image) — see another with card. A file with no @Preview yet can't be shown: write the preview first, then show the file — that response is the result. After a successful show, do not call open. An absent opened field is normal. Call open only for opened:false, a closed browser tab, or a tab that lost authentication. The viewer address alone cannot authenticate. Never offer it as a preview link. ok means every image was drawn and shows the last save. rendered:false means a card failed. fresh is false when an image is from before the last save and null when that can't be told — read message and stale. On authenticationFailed, stop and report the local server error. Otherwise read missing and ask for exitCode 3. If the response has nextCall, call that tool with its arguments as is — unless it has choose: then ask the person (ask · options), set that argument to their pick, and call. If it also has thenCall, call that once nextCall is done. Pass ask and tell to the person in their language.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "board",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
+      "draws": true,
       "args": [
         {
           "name": "target",
@@ -77,13 +79,14 @@
         "method": "POST",
         "path": "/wait"
       },
-      "description": "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. complete:false: a card is interactive and others are still old — read message: wait again, or they need the card turned off. exitCode 1 with every card ok and complete:true: a save isn't in the images — follow stale.resources or stale.expect-actual, waiting again won't clear it. stale on a card means it isn't the current code.",
+      "description": "After saving, wait until the files compile and the board is redrawn, and answer with the cards — one redrawn card's image comes inline, see another with card. Judge the edit by this response; don't call show again or read status after a sleep. outcome CompileFailed: check stale for remedyCall or fix the code. Images predate the save. TimedOut: read message. rendered:false: a card failed — read its failure and message. interactive with message: a card is interactive and others are still old (fresh:false on those cards) — wait again, or they need the card turned off. rendered:true with fresh:null: a save isn't in the images — follow stale.resources or stale.expect-actual, waiting again won't clear it.",
       "readOnly": true,
       "openWorld": false,
       "pictures": "changed",
       "limitSeconds": 0,
       "takesProject": true,
       "outcome": true,
+      "draws": true,
       "args": [
         {
           "name": "files",
@@ -123,6 +126,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [
         {
           "name": "target",
@@ -147,6 +151,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [
         {
           "name": "file",
@@ -175,13 +180,14 @@
         "method": "GET",
         "path": "/board"
       },
-      "description": "The board: each card's generation, success, staleness and PNG path.",
+      "description": "The board: each card's generation, PNG path, and whether its image was drawn (rendered) and is current (fresh). ok is only that the board was read.",
       "readOnly": true,
       "openWorld": false,
       "pictures": "none",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": true,
       "args": [],
       "rules": []
     },
@@ -192,13 +198,14 @@
         "method": "POST",
         "path": "/card"
       },
-      "description": "Draw one card of the board — also how to see a card show or wait left out; force redraws a card already drawn. Its image comes inline.",
+      "description": "Draw one card of the board — also how to see a card show or wait left out; force redraws a card already drawn. Its image comes inline. exitCode 1 with rendered:true means the image isn't known to be current — read fresh and stale.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "single",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
+      "draws": true,
       "args": [
         {
           "name": "index",
@@ -229,6 +236,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
+      "draws": true,
       "args": [
         {
           "name": "files",
@@ -245,13 +253,14 @@
         "method": "POST",
         "path": "/render"
       },
-      "description": "Redraw the interactive card (the one focus turned on); fresh uses a new task, at is the animation frame at that many ms. To redraw one card of the board, use card with force instead. Its image comes inline.",
+      "description": "Redraw the interactive card (the one focus turned on); fresh uses a new task, at is the animation frame at that many ms. To redraw one card of the board, use card with force instead. Its image comes inline. exitCode 1 with rendered:true means the image isn't known to be current — read stale.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
+      "draws": true,
       "args": [
         {
           "name": "fresh",
@@ -281,6 +290,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [
         {
           "name": "ref",
@@ -297,13 +307,14 @@
         "method": "POST",
         "path": "/focus"
       },
-      "description": "Turn a card interactive (on) or back to the board (off), or change its size · device · orientation · system UI. The person may be using it — think before turning it off. Its image comes inline.",
+      "description": "Turn a card interactive (on) or back to the board (off), or change its size · device · orientation · system UI. The person may be using it — think before turning it off. Its image comes inline. exitCode 1 with actionSucceeded:true means it changed but the image failed or isn't current.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": true,
       "args": [
         {
           "name": "index",
@@ -372,13 +383,14 @@
         "method": "POST",
         "path": "/touch"
       },
-      "description": "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels (with thumb, read from the inline image; the settled response's point is the PNG pixel pressed). The settled image comes inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again with a matches entry's at. exitCode 1 with at means it wasn't pressed: it isn't on screen (scroll first), or coveredBy takes the touch there (scroll it clear, close the popup or dialog, or aim at coveredBy's at).",
+      "description": "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels (with thumb, read from the inline image; the settled response's point is the PNG pixel pressed). The settled image comes inline; settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again with a matches entry's at. inputSent:false means it wasn't pressed: it isn't on screen (scroll first), or coveredBy takes the touch there (scroll it clear, close the popup or dialog, or aim at coveredBy's at). exitCode 1 with inputSent:true means it was pressed but the image failed or isn't current — don't press again, read failure and stale.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": true,
       "args": [
         {
           "name": "at",
@@ -432,13 +444,14 @@
         "method": "POST",
         "path": "/scroll"
       },
-      "description": "Scroll the interactive card by screens (default 1, negative is up · left). While a dialog or menu is open, that is what scrolls; exitCode 1 with coveredBy means it is over the at container — close it, or scroll it without at. until stops when that target is fully visible, in a popup too. The settled image comes inline; settled:false means it didn't stop in 3 seconds.",
+      "description": "Scroll the interactive card by screens (default 1, negative is up · left). While a dialog or menu is open, that is what scrolls; exitCode 1 with coveredBy means it is over the at container — close it, or scroll it without at. until stops when that target is fully visible, in a popup too. The settled image comes inline; settled:false means it didn't stop in 3 seconds. exitCode 1 with actionSucceeded:true means it scrolled but the image failed or isn't current — don't scroll again for that.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": true,
       "args": [
         {
           "name": "amount",
@@ -474,13 +487,14 @@
         "method": "POST",
         "path": "/type"
       },
-      "description": "Type into the focused text field of the interactive card — touch the field first. The settled image comes inline.",
+      "description": "Type into the focused text field of the interactive card — touch the field first. The settled image comes inline. inputSent:true means the text was sent — don't type it again even on exitCode 1. With actionSucceeded:true only the image failed or isn't current; with actionSucceeded:false or inputSent:null check the image with render before typing again.",
       "readOnly": false,
       "openWorld": false,
       "pictures": "live",
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": true,
       "args": [
         {
           "name": "text",
@@ -501,6 +515,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [],
       "rules": []
     },
@@ -515,6 +530,7 @@
       "limitSeconds": 120,
       "takesProject": false,
       "outcome": false,
+      "draws": false,
       "args": [
         {
           "name": "file",
@@ -536,6 +552,7 @@
       "limitSeconds": 300,
       "takesProject": false,
       "outcome": false,
+      "draws": true,
       "args": [
         {
           "name": "classpath",
@@ -589,6 +606,7 @@
       "limitSeconds": 120,
       "takesProject": false,
       "outcome": true,
+      "draws": false,
       "args": [
         {
           "name": "offline",
@@ -614,6 +632,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": true,
+      "draws": false,
       "args": [
         {
           "name": "file",
@@ -680,6 +699,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [],
       "rules": []
     },
@@ -694,6 +714,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [
         {
           "name": "lines",
@@ -716,6 +737,7 @@
       "limitSeconds": 120,
       "takesProject": false,
       "outcome": false,
+      "draws": false,
       "args": [],
       "rules": []
     },
@@ -730,6 +752,7 @@
       "limitSeconds": 120,
       "takesProject": true,
       "outcome": false,
+      "draws": false,
       "args": [
         {
           "name": "mine",

@@ -68,7 +68,7 @@ async function viewer(repo, files) {
   for (const f of abs) {
     const r = await previewCards("show", { target: f });
     if (r.code === 1 && r.json?.cards) {   // 실패한 카드가 있어도 탭은 열렸다 — 보드를 찍는 장면이면 파일을 바꾼다
-      const bad = r.json.cards.filter(x => !x.ok).map(x => `${x.index} ${x.name}(${x.failure})`);
+      const bad = r.json.cards.filter(x => !x.rendered).map(x => `${x.index} ${x.name}(${x.failure})`);
       console.warn(`  ${f.split("/").pop()}: 실패한 카드 ${bad.join(", ")}`);
     } else if (r.code !== 0) throw new Error(`show ${f}: ${r.text.slice(0, 400)}`);
   }

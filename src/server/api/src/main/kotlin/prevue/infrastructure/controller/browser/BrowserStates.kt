@@ -15,6 +15,7 @@ import prevue.domain.model.phrase
 import prevue.domain.model.phraseOrNull
 import prevue.domain.model.CompileResult
 import prevue.domain.model.BoardFill
+import prevue.domain.model.Blocker
 import prevue.domain.model.BoardView
 import prevue.domain.model.CardView
 import prevue.domain.model.LastResult
@@ -134,9 +135,10 @@ internal object BrowserStates {
         return artifactUrl(out.image, shot.artifactRevision)?.let { PostureImage(size, it, CardSpecs.dpSize(out.preview.params, out.width, out.height)) }
     }
 
-    private fun staleRows(stale: Map<String, StaleReason>): List<StaleRow> = stale.values.map { d ->
-        val names = d.files.map { it.substringAfterLast('/') }.distinct().joinToString(", ")
-        StaleRow(phrase("stale.head", "what" to d.what), listOfNotNull(Verbatim(names), d.message, d.remedy).filter { it !is Verbatim || it.text.isNotBlank() })
+    private fun staleRows(stale: Map<String, StaleReason>): List<StaleRow> = stale.values.map { reason ->
+        val names = reason.files.map { it.substringAfterLast('/') }.distinct().joinToString(", ")
+        val rows = listOfNotNull(Verbatim(names), reason.message, reason.remedy).filter { it !is Verbatim || it.text.isNotBlank() }
+        StaleRow(phrase("stale.head", "what" to reason.what), rows)
     }
 
     private fun boardNote(now: Status, fillNote: Phrase?, board: BoardView?, empty: Boolean): Phrase? {
@@ -175,19 +177,27 @@ internal object BrowserStates {
     fun vacantText(name: String, why: Vacancy): Phrase =
         if (why == Vacancy.DELETED) phrase("vacant.deleted", "file" to name) else phrase("vacant.noPreview", "file" to name)
 
+    fun blockedText(blocker: Blocker): Phrase = when (blocker) {
+        Blocker.NothingShown, Blocker.NoBoard -> phrase("blocked.nothingShown")
+        Blocker.NotInteractive -> phrase("blocked.notInteractive")
+        Blocker.NothingToWait -> phrase("blocked.nothingToWait")
+        Blocker.WatchOff -> phrase("blocked.watchOff")
+        is Blocker.OutsideWatch -> phrase("blocked.outsideWatch", "files" to blocker.files.joinToString(", "))
+    }
+
     private fun titleLines(fn: String, params: Map<String, String>, paramIndex: Int, paramCount: Int, paramLabel: String?): Pair<String?, String> =
         params["name"] to (if (paramCount > 1) "$fn · ${paramLabel ?: "#$paramIndex"}" else fn)
 
     private fun tabs(views: List<TabView>, repo: String): List<TabChip> {
-        fun base(t: TabView) = t.file.nameWithoutExtension
+        fun base(tab: TabView) = tab.file.nameWithoutExtension
         val twins = views.groupingBy(::base).eachCount()
-        return views.map { t ->
+        return views.map { tab ->
             TabChip(
-                key = t.key, name = base(t),
+                key = tab.key, name = base(tab),
                 dim = "",
-                module = t.module.takeIf { (twins[base(t)] ?: 0) > 1 && it.isNotBlank() }?.removePrefix(":"),
-                title = t.file.id.location.removePrefix(repo.trimEnd('/') + "/"),
-                active = t.active, stale = t.stale, sourceSet = t.sourceSet,
+                module = tab.module.takeIf { (twins[base(tab)] ?: 0) > 1 && it.isNotBlank() }?.removePrefix(":"),
+                title = tab.file.id.location.removePrefix(repo.trimEnd('/') + "/"),
+                active = tab.active, stale = tab.stale, sourceSet = tab.sourceSet,
             )
         }
     }
@@ -207,26 +217,26 @@ internal object BrowserStates {
         return out
     }
 
-    private fun card(c: CardView, focus: Int): CardState {
-        val named = c.params["name"]?.takeIf { it.isNotBlank() }
-        val nth = c.paramIndex.takeIf { c.paramCount > 1 }
+    private fun card(view: CardView, focus: Int): CardState {
+        val named = view.params["name"]?.takeIf { it.isNotBlank() }
+        val nth = view.paramIndex.takeIf { view.paramCount > 1 }
         val label = when {
             nth == null -> named.orEmpty()
-            named == null -> c.paramLabel ?: "#$nth"
-            else -> "$named · ${c.paramLabel ?: "#$nth"}"
+            named == null -> view.paramLabel ?: "#$nth"
+            else -> "$named · ${view.paramLabel ?: "#$nth"}"
         }
-        val hasResult = c.rendered
-        val hasImage = c.ok == true && c.image != null
-        val w = c.width?.takeIf { it > 0 }
-        val h = c.height?.takeIf { it > 0 }
-        val dp = CardSpecs.dpSize(c.params, w, h)
+        val hasResult = view.rendered
+        val hasImage = view.ok == true && view.image != null
+        val width = view.width?.takeIf { it > 0 }
+        val height = view.height?.takeIf { it > 0 }
+        val dp = CardSpecs.dpSize(view.params, width, height)
         return CardState(
-            index = c.index, previewId = c.previewId, label = label, title = "${c.fqn}\n${c.previewId}",
-            args = c.params.filterKeys { it != "name" }.entries.joinToString(" · ") { "${it.key}=${it.value}" },
-            specs = CardSpecs.of(c.params, w, h),
-            renderSucceeded = c.ok, hasResult = hasResult, stale = hasResult && c.stale, isFocus = c.index == focus,
-            imageUrl = artifactUrl(c.image, c.artifactRevision), treeUrl = artifactUrl(c.tree, c.artifactRevision),
-            failure = if (hasResult && !hasImage) failureText(c.failure?.name, c.message, 400) else null,
+            index = view.index, previewId = view.previewId, label = label, title = "${view.fqn}\n${view.previewId}",
+            args = view.params.filterKeys { it != "name" }.entries.joinToString(" · ") { "${it.key}=${it.value}" },
+            specs = CardSpecs.of(view.params, width, height),
+            renderSucceeded = view.ok, hasResult = hasResult, stale = hasResult && view.stale, isFocus = view.index == focus,
+            imageUrl = artifactUrl(view.image, view.artifactRevision), treeUrl = artifactUrl(view.tree, view.artifactRevision),
+            failure = if (hasResult && !hasImage) failureText(view.failure?.name, view.message, 400) else null,
             widthDp = dp.width, heightDp = dp.height, dpGuess = dp.guess,
         )
     }
@@ -240,10 +250,10 @@ internal object BrowserStates {
             if (ms != null) parts += TimingPart(label, ms, limit != null && ms > limit, took(ms), head)
         }
 
-        fun detect(t: SaveTiming?) {
-            if (t == null) return
-            add(phrase("timing.detect"), t.detectMs)
-            if (t.waitMs > 0) add(phrase("timing.wait"), t.waitMs)
+        fun detect(saved: SaveTiming?) {
+            if (saved == null) return
+            add(phrase("timing.detect"), saved.detectMs)
+            if (saved.waitMs > 0) add(phrase("timing.wait"), saved.waitMs)
         }
     }
 
@@ -298,8 +308,8 @@ internal object BrowserStates {
         return String.format(Locale.ROOT, "%d.%02d", cs / 100, cs % 100).trimEnd('0').trimEnd('.') + "s"
     }
 
-    private fun settleLine(f: Map<String, Any?>): Phrase? =
-        f["frames"]?.let { phrase("status.settle", "frames" to it, "tick" to f["tickMs"]) }
+    private fun settleLine(stats: Map<String, Any?>): Phrase? =
+        stats["frames"]?.let { phrase("status.settle", "frames" to it, "tick" to stats["tickMs"]) }
 
     private const val FIRST_MS = 1_000L
     private const val BIG_SAVE_MS = 2_000L
@@ -323,23 +333,24 @@ internal object BrowserStates {
 
     private fun Phrase.clip(limit: Int): Phrase {
         var left = limit
-        fun take(s: String) = s.take(left.coerceAtLeast(0)).also { left -= it.length }
-        fun cut(p: Phrase): Phrase = when (p) {
-            is Verbatim -> Verbatim(take(p.text))
-            is Keyed -> p.copy(args = p.args.mapValues { (_, v) -> if (v is Phrase) cut(v) else plainOr(v, ::take) })
+        fun take(text: String) = text.take(left.coerceAtLeast(0)).also { left -= it.length }
+        fun cut(phrase: Phrase): Phrase = when (phrase) {
+            is Verbatim -> Verbatim(take(phrase.text))
+            is Keyed -> phrase.copy(args = phrase.args.mapValues { (_, value) -> if (value is Phrase) cut(value) else plainOr(value, ::take) })
         }
         return cut(this)
     }
 
-    private fun Keyed.map(f: (String) -> String): Keyed = copy(args = args.mapValues { (_, v) ->
-        when (v) {
-            is Verbatim -> Verbatim(f(v.text))
-            is Keyed -> v.map(f)
-            else -> plainOr(v, f)
+    private fun Keyed.map(change: (String) -> String): Keyed = copy(args = args.mapValues { (_, value) ->
+        when (value) {
+            is Verbatim -> Verbatim(change(value.text))
+            is Keyed -> value.map(change)
+            else -> plainOr(value, change)
         }
     })
 
-    private fun plainOr(v: Any?, f: (String) -> String): Any? = if (v == null || v is Number || v is Boolean) v else f(v.toString())
+    private fun plainOr(value: Any?, change: (String) -> String): Any? =
+        if (value == null || value is Number || value is Boolean) value else change(value.toString())
 
     private fun clock(at: String?, zone: ZoneId): String = runCatchingCancellable {
         DateTimeFormatter.ofPattern("HH:mm:ss").withZone(zone).format(Instant.parse(at))

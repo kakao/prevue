@@ -4,6 +4,8 @@
     "ok": false,
     "outcome": "NeedsApproval",
     "exitCode": 3,
+    "rendered": null,
+    "fresh": null,
     "repo": "<tmp>/<case>/repo",
     "module": ":app",
     "toolchain": false,
@@ -15,18 +17,18 @@
     "classpath": null,
     "gradleJdk": "<jdk>",
     "gradleJdkFrom": "<jdk>",
-    "nextCall": {
-      "tool": "setup",
-      "arguments": {
-        "background": true
-      }
-    },
     "server": false,
     "missing": [
       "toolchain",
       "dump",
       "server"
     ],
+    "nextCall": {
+      "tool": "setup",
+      "arguments": {
+        "background": true
+      }
+    },
     "thenCall": {
       "tool": "warmup",
       "arguments": {

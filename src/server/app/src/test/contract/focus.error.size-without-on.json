@@ -3,11 +3,15 @@
   "schema": {
     "error": "string",
     "exitCode": "number",
-    "ok": "boolean"
+    "fresh": "null",
+    "ok": "boolean",
+    "rendered": "null"
   },
   "example": {
     "ok": false,
     "exitCode": 1,
+    "rendered": null,
+    "fresh": null,
     "error": "java.lang.IllegalArgumentException: 크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께"
   }
 }
