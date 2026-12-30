@@ -11,7 +11,7 @@ PLUGIN="$REPO/build/plugin"
 unset PREVUE_PORT
 cp -R "$REPO/plugin/VERSION" "$REPO/plugin/.claude-plugin" "$REPO/plugin/devices" "$PLUGIN/"
 demo() {
-  PYTHONPATH="$REPO/tools:$PLUGIN/cli" python3 -c "$@"
+  PYTHONPATH="$REPO/tools:$PLUGIN/runtime" python3 -c "$@"
 }
 # 영상은 영어판이다 — 뷰어 주소에 ?lang=en 을 실어 녹화하는 사람의 언어와 상관없이 영어로 연다
 export PREVUE_LANG=en
