@@ -15,9 +15,9 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.bindings.Watches
-import prevue.infrastructure.json.Json
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.bindings.Watches
+import prevue.json.Json
 import prevue.server.fake.Fixture
 
 @Timeout(20)

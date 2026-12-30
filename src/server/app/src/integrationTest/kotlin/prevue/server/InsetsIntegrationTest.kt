@@ -1,7 +1,7 @@
 package prevue.server
 
 import prevue.server.fake.observedSource
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import android.graphics.Insets
 import android.graphics.Rect
 import android.view.DisplayCutout
@@ -37,13 +37,13 @@ import prevue.domain.model.ViewNode
 import prevue.domain.policy.DeviceChrome
 import prevue.application.port.LiveSession
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ApkWithAssets
-import prevue.infrastructure.render.DeviceChromePainter
-import prevue.infrastructure.render.LayoutlibSession
-import prevue.infrastructure.render.LayoutlibInsets
-import prevue.infrastructure.render.RenderEngine
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ApkWithAssets
+import prevue.outbound.render.DeviceChromePainter
+import prevue.outbound.render.LayoutlibSession
+import prevue.outbound.render.LayoutlibInsets
+import prevue.outbound.render.RenderEngine
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal abstract class InsetsRenderChecks(

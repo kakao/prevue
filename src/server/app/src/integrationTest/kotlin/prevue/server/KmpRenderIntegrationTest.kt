@@ -1,9 +1,9 @@
 package prevue.server
 
-import prevue.infrastructure.json.Json
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.json.Json
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.watchRoot
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -24,11 +24,11 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestMethodOrder
 import org.junit.jupiter.api.condition.EnabledIf
 import prevue.application.service.Workspace
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ApkWithAssets
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.source.SourcePreviewRepository
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ApkWithAssets
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.source.SourcePreviewRepository
 import prevue.domain.model.CardResult
 import prevue.domain.model.FileMatch
 import prevue.domain.model.ModuleInfo
@@ -38,12 +38,12 @@ import prevue.domain.policy.StaleReasons
 import prevue.domain.model.ModuleGraph
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.TestGraph
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.TestPorts
 import prevue.server.fake.testGraph
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.outbound.store.InMemoryWorkspaceStore
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)

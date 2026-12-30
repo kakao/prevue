@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
 import prevue.domain.model.PreviewSpec
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
 import prevue.server.fake.realDispatchers
 
 @EnabledIf("prevue.server.KmpLegacyIntegrationTest#available")

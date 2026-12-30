@@ -4,16 +4,17 @@ import java.io.File
 import java.util.Properties
 
 object Sources {
-    val LAYERS: List<String> = Properties().apply { File("../gradle.properties").reader().use { load(it) } }
+    private val root = File(System.getProperty("prevue.server.root"))
+    val LAYERS: List<String> = Properties().apply { root.resolve("gradle.properties").reader().use { load(it) } }
         .getProperty("prevue.layers").orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
         .also { check(it.isNotEmpty()) { "gradle.properties 에 prevue.layers 가 없다" } }
 
-    private val modules: List<String> = LAYERS.map { "../$it" } + "../app"
+    private val modules: List<File> = LAYERS.map { root.resolve(it) } + root.resolve("app")
 
     val CORE_PACKAGES = setOf("application", "domain", "common")
 
     val PACKAGES: List<String> by lazy {
-        LAYERS.flatMap { packagesOf(it, File("../$it", "src/main/kotlin")) }
+        LAYERS.flatMap { packagesOf(it, root.resolve("$it/src/main/kotlin")) }
             .distinct()
     }
 
@@ -32,7 +33,7 @@ object Sources {
 
     val kotlinRoots: List<File> = modules.map { File(it, "src/main/kotlin") }
     val javaRoots: List<File> = modules.map { File(it, "src/main/java") }
-    val bridgeRoots: List<File> = listOf(File("../app/src/bridge/kotlin"))
+    val bridgeRoots: List<File> = listOf(root.resolve("app/src/bridge/kotlin"))
 
     fun under(roots: List<File>, vararg ext: String): Map<String, String> {
         val all = roots.filter { it.isDirectory }.flatMap { root ->

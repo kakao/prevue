@@ -8,9 +8,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertSame
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.Fixture
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 
 class EntryPointsTest {
     private val fx = Fixture()

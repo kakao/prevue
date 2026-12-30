@@ -26,14 +26,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
 import dev.zacsweers.metro.createGraphFactory
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.Closer
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.InfraConfig
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.bindings.Closer
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.outbound.bindings.InfraConfig
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
 import prevue.domain.model.ReloadResult
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 import prevue.server.fake.realDispatchers
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -187,7 +187,7 @@ class InfraIntegrationTest {
         val logs = CopyOnWriteArrayList<String>()
         val closer = Closer { logs += it }
         try {
-            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, {}) {}, closer, realDispatchers)
+            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }, {}) {}, closer, realDispatchers)
             scope.block(graph)
         } finally {
             scope.cancel()

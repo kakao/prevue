@@ -8,9 +8,10 @@ val serverSources = subprojects.filter { it.path != ":fake" }.map { it.file("src
 val catalog = libs
 subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
-        if (path !in setOf(":fake", ":json", ":watcher")) dependencies.add("testImplementation", project(":fake"))
-        if (path in setOf(":core", ":api", ":app")) {
+        if (path !in setOf(":fake", ":json", ":inbound:watcher")) dependencies.add("testImplementation", project(":fake"))
+        if (path in setOf(":core", ":inbound:http", ":app")) {
             tasks.named<Test>("test") {
+                systemProperty("prevue.server.root", rootDir)
                 inputs.file(rootProject.file("gradle.properties")).withPathSensitivity(PathSensitivity.RELATIVE)
                 inputs.files(serverSources).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("serverSources")
             }
@@ -19,7 +20,7 @@ subprojects {
             dependencies.add("testImplementation", catalog.junit.jupiter.api)
             dependencies.add("testRuntimeOnly", catalog.junit.jupiter.engine)
             dependencies.add("testRuntimeOnly", catalog.junit.platform.launcher)
-            val coroutinesScope = if (path == ":infra") "testCompileOnly" else "testImplementation"
+            val coroutinesScope = if (path == ":outbound") "testCompileOnly" else "testImplementation"
             dependencies.add(coroutinesScope, catalog.kotlinx.coroutines.renderer)
             dependencies.add("testImplementation", catalog.kotlinx.coroutines.test.get().toString()) { isTransitive = false }
             dependencies.add("testImplementation", catalog.turbine.get().toString()) { isTransitive = false }

@@ -21,13 +21,13 @@ import prevue.domain.model.SourceId
 import prevue.domain.model.WatchStats
 import prevue.application.port.WatchMeter
 import prevue.application.service.Watchers
-import prevue.infrastructure.bindings.WatchInput
-import prevue.watcher.BuildBatch
-import prevue.watcher.FileBatch
-import prevue.watcher.ObservedFile
-import prevue.watcher.WatchClient
-import prevue.watcher.WatchQueries
-import prevue.watcher.WatchReceiver
+import prevue.inbound.http.bindings.WatchInput
+import prevue.inbound.watcher.BuildBatch
+import prevue.inbound.watcher.FileBatch
+import prevue.inbound.watcher.ObservedFile
+import prevue.inbound.watcher.WatchClient
+import prevue.inbound.watcher.WatchQueries
+import prevue.inbound.watcher.WatchReceiver
 
 @ContributesTo(AppScope::class)
 @BindingContainer

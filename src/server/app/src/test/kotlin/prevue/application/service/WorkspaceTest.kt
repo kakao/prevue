@@ -1,12 +1,12 @@
 package prevue.application.service
 
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.resourceRoot
-import prevue.infrastructure.source.ProjectFiles
+import prevue.outbound.source.watchRoot
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.resourceRoot
+import prevue.outbound.source.ProjectFiles
 import prevue.server.fake.asSourceFile
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
@@ -27,7 +27,7 @@ import prevue.domain.model.ModuleNode
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.Verbatim
 import prevue.server.fake.FakeClock
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.outbound.store.InMemoryWorkspaceStore
 
 class WorkspaceTest {
     private fun workspace(roots: List<File> = emptyList()) = Workspace(ModuleInfo("/r", ":a", "debug", "a", null, null), FakeClock(),

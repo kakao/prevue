@@ -21,7 +21,7 @@ class ServiceScopeRuleTest {
             "application/service/C.kt" to "@SingleIn(AppScope::class)\n@Inject\nclass C(x: X)\n",
             "application/service/D.kt" to "@SingleIn(AppScope::class)\nclass D @Inject internal constructor(x: X)\n",
             "application/service/E.kt" to "class E(private val x: X)\n",
-            "infrastructure/controller/F.kt" to "@Inject\nclass F(x: X)\n",
+            "inbound/http/controller/F.kt" to "@Inject\nclass F(x: X)\n",
         )
         assertEquals(listOf("A", "B", "C", "D"), ScopeRule.injected(planted))
         assertEquals(listOf("application/service/A.kt → A", "application/service/B.kt → B"), ScopeRule.unscoped(planted))

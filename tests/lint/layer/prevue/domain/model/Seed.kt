@@ -5,7 +5,7 @@ import prevue.common.Seed
 import prevue.domain.policy.Seed // 잡는다 ForbiddenImport/model
 import prevue.application.service.Seed // 잡는다 ForbiddenImport/domain
 import prevue.application.port.Seed // 잡는다 ForbiddenImport/domain
-import prevue.infrastructure.render.Seed // 잡는다 ForbiddenImport/domain
+import prevue.outbound.render.Seed // 잡는다 ForbiddenImport/domain
 import java.awt.Color // 잡는다 ForbiddenImport/core
 import java.io.File // 잡는다 ForbiddenImport/core
 import java.nio.file.Path // 잡는다 ForbiddenImport/core

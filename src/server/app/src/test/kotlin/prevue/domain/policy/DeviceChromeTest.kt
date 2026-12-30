@@ -10,7 +10,7 @@ import prevue.domain.model.DeviceModel
 import prevue.domain.model.IconSet
 import prevue.domain.model.InkBand
 import prevue.domain.model.ScreenSize
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 
 class DeviceChromeTest {
     private val all = DeviceModel.entries.flatMap { it.postures }
