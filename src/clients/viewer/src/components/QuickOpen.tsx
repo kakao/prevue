@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { fetchPreviewFiles } from '../runtime/api';
 import type { Connection } from '../session';
 import { store } from '../runtime/store';
@@ -66,7 +66,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   query: string;
   sel: number;
   recent?: string[];
-  fieldRef?: (field: HTMLInputElement | null) => void;
+  fieldRef?: (field: HTMLInputElement) => void | (() => void);
   onQuery(query: string, sel: number): void;
   onSelect(sel: number): void;
   onPick?(row: SearchRow): void;
@@ -75,10 +75,9 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
 }) {
   const { phrase } = useMessages();
   const col = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
-  const [field, setField] = useState<HTMLInputElement | null>(null);
+  const inputField = useRef<HTMLInputElement | null>(null);
   const latest = useRef({ fieldRef, onQuery });
   latest.current = { fieldRef, onQuery };
-  const bind = useCallback((el: HTMLInputElement | null) => { setField(el); latest.current.fieldRef?.(el); }, []);
   const real = useRef(false);
   const entries = useMemo(() => files && named(files), [files]);
   const { sections, more, empty, loading } = useMemo(() => compute(entries, query, recent), [entries, query, recent]);
@@ -86,8 +85,10 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   const at = Math.min(sel, items.length - 1);
   useLayoutEffect(() => { if (sel > at) onSelect(at); }, [sel, at]);
 
-  useLayoutEffect(() => {
+  const bind = useCallback((field: HTMLInputElement | null) => {
     if (!field) return;
+    inputField.current = field;
+    const detach = latest.current.fieldRef?.(field);
     const input = () => latest.current.onQuery(field.value, field.value.trim() ? 0 : -1);
     let px = -1, py = -1;
     const move = (e: MouseEvent) => {
@@ -99,8 +100,10 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
     return () => {
       removeEventListener('mousemove', move, true);
       field.removeEventListener('input', input);
+      inputField.current = null;
+      detach?.();
     };
-  }, [field]);
+  }, []);
   useLayoutEffect(() => {
     hideReactKeys(col.current!);
     col.current!.querySelectorAll('*').forEach(hideReactKeys);
@@ -140,7 +143,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, query, sel, r
   else if (!items.length) note = empty ? <div className="qo-none">{phrase('quickopen.none')}</div>
     : <div className="qo-none">{phrase('quickopen.noMatch', { q: query.trim() })}<div className="qo-why">{phrase('quickopen.noMatch.why')}</div></div>;
   let i = 0;
-  return <div className="qo-col" ref={col} onMouseDown={e => { if (e.target !== field) e.preventDefault(); }}>
+  return <div className="qo-col" ref={col} onMouseDown={e => { if (e.target !== inputField.current) e.preventDefault(); }}>
     <label className="qo-field">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
       <input id="q" type="search" ref={bind} placeholder={phrase('quickopen.placeholder')} autoComplete="off" spellCheck={false}
@@ -244,7 +247,6 @@ function pick(it: SearchRow, messages: Messages) {
   });
 }
 
-const bindField = (el: HTMLInputElement | null) => { if (el) field = el; else if (field && !field.isConnected) field = null; };
 const setQuery = (query: string, sel: number) => update({ query, sel });
 const setSel = (sel: number) => update({ sel });
 const escape = () => closeQuickOpen(true);
@@ -272,7 +274,8 @@ export function QuickOpen({ state, draw, connection, hosts }: { state: ViewerSta
   const messages = useMessages();
   const s = useSyncExternalStore(subscribe, snapshot);
 
-  useLayoutEffect(() => {
+  const bindField = useCallback((input: HTMLInputElement) => {
+    field = input;
     parts = hosts;
     const outside = (e: PointerEvent) => {
       const t = e.target as Node;

@@ -62,8 +62,7 @@
     "architecture/no-effect useEffect PointCard 2ab5106c7967",
     "architecture/no-effect useLayoutEffect PointCardFloat 43654eb6dcff",
     "architecture/no-effect useLayoutEffect PointCardFloat 17b28aa04c0c",
-    "architecture/no-effect useEffect PointCardFloat 81ae09185a65",
-    "architecture/no-effect useLayoutEffect ChoicePopover 65020ab50c33"
+    "architecture/no-effect useEffect PointCardFloat 81ae09185a65"
   ],
   "src/components/PreviewBoard.tsx": [
     "architecture/no-effect useEffect Copy 0abbd3066cb7",
@@ -84,18 +83,13 @@
   ],
   "src/components/QuickOpen.tsx": [
     "architecture/no-effect useLayoutEffect FileSearch df551f9d9543",
-    "architecture/no-effect useLayoutEffect FileSearch 2f4f09db32f9",
     "architecture/no-effect useLayoutEffect FileSearch 683b9b637d03",
     "architecture/ui-network fetchPreviewFiles next cf8d8c08ada4",
     "architecture/no-effect useLayoutEffect QuickOpenButton b66ebbe71a9a",
-    "architecture/no-effect useLayoutEffect QuickOpen b58885f656eb",
     "architecture/no-effect useLayoutEffect QuickOpen 0f8cc47f27c2",
     "architecture/no-effect useLayoutEffect QuickOpen 38a744c8822e"
   ],
-  "src/components/ShortcutHelp.tsx": [
-    "architecture/no-effect useLayoutEffect ShortcutHelp 060e3159c3ad",
-    "architecture/no-effect useLayoutEffect HelpButton d52bf3fe8948"
-  ],
+  "src/components/ShortcutHelp.tsx": [],
   "src/components/StaleBanner.tsx": [
     "architecture/no-effect useLayoutEffect StaleBanner 03030725e0be"
   ],

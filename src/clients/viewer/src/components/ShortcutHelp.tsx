@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useCallback } from 'react';
 import { useHost } from '../host';
 import { motionMs } from '../runtime/motion';
 import { useMessages } from '../messages';
@@ -43,12 +43,13 @@ export function toggleHelp(on = !helpIsOpen, byKey = false) {
 
 export const ShortcutHelp = memo(function ShortcutHelp({ table, logo = 'prevue.svg', host }: { table: ShortcutGroup[]; logo?: string; host?: HTMLElement | null }) {
   const { phrase } = useMessages();
-  const { element, place } = useHost(host);
-  const sheet = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!(element instanceof HTMLDialogElement) || !sheet.current) return;
+  const { place } = useHost(host);
+  const attach = useCallback((sheet: HTMLDivElement | null) => {
+    if (!sheet) return;
+    const element = sheet.closest('dialog');
+    if (!element) return;
     element.setAttribute('aria-labelledby', 'helpTitle');
-    parts = { scrim: element, sheet: sheet.current };
+    parts = { scrim: element, sheet };
     const outside = (e: MouseEvent) => { if (e.target === element) toggleHelp(false); };
     const cancel = (e: Event) => { e.preventDefault(); toggleHelp(false); };
     element.addEventListener('click', outside);
@@ -63,9 +64,9 @@ export const ShortcutHelp = memo(function ShortcutHelp({ table, logo = 'prevue.s
       element.classList.remove('on');
       if (element.open) element.close();
     };
-  }, [element]);
+  }, []);
 
-  const body = <div className="sheet" ref={sheet} tabIndex={-1}>
+  const body = <div className="sheet" ref={attach} tabIndex={-1}>
     <div className="sheet-brand"><img src={logo} alt="" />Prevue</div>
     <h2 id="helpTitle">{phrase('help.title')}</h2>
     <div className="sheet-body">{table.map(g => [
@@ -79,17 +80,15 @@ export const ShortcutHelp = memo(function ShortcutHelp({ table, logo = 'prevue.s
   return place(body, (ref, children) => <dialog className="scrim" id="help" ref={ref}>{children}</dialog>);
 });
 
-export const HelpButton = memo(function HelpButton({ host }: { host?: HTMLElement | null }) {
+function bindButton(element: HTMLButtonElement | null) {
+  if (!element) return;
+  button = element;
+  return () => { button = null; };
+}
+
+export const HelpButton = memo(function HelpButton() {
   const { phrase } = useMessages();
-  const { element, place } = useHost(host);
-  useLayoutEffect(() => {
-    if (!element) return;
-    button = element;
-    element.dataset.tip = phrase('header.help.tip');
-    element.setAttribute('aria-label', phrase('header.help'));
-    const click = (e: MouseEvent) => toggleHelp(!helpIsOpen, e.detail === 0);
-    element.addEventListener('click', click);
-    return () => { element.removeEventListener('click', click); button = null; };
-  }, [element, phrase]);
-  return place('?', (ref, children) => <button className="icon-btn" id="helpBtn" ref={ref} type="button" aria-haspopup="dialog" aria-expanded="false">{children}</button>);
+  return <button className="icon-btn" id="helpBtn" ref={bindButton} type="button" aria-haspopup="dialog" aria-expanded="false"
+    data-tip={phrase('header.help.tip')} aria-label={phrase('header.help')}
+    onClick={e => toggleHelp(!helpIsOpen, e.detail === 0)}>?</button>;
 });
