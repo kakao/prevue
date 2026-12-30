@@ -53,8 +53,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     zoomReal: workspace.zoomReal,
     pickSystemUi,
   };
-  const pointActions: PointActions = { choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump: preview => jump(preview, openFile), close: clearPick };
-  watchBlankClicks(signal);
+  const pointActions: PointActions = { watchBlankClicks, choose, cancel: cancelChoice, follow: followChooser, pick: pickRow, peek: peekRow, jump: preview => jump(preview, openFile), close: clearPick };
   const actions: ShortcutActions = {
     screen: () => !store.st ? 'offline' : gallery.visible() ? 'gallery' : store.st.screen,
     tabCount, moveCursor, openCursor, exitFocus, openGallery, stepTab, jumpTab, helpOpen, toggleHelp,

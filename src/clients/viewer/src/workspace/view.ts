@@ -10,8 +10,9 @@ export type CardBox = { width: number; height: number; unit: 'dp' | 'px'; padded
 export type CardPreview = { file: string; rel: string; fn: string };
 export type CardOrigin = { module: string } | 'compose' | 'library' | null;
 export type PointCardData = {
-  node: PointNode; say: PointSay; box: CardBox; tree: CardTree | null; modifiers: CardModifier[] | null;
+  node: PointNode & { id: number }; say: PointSay; box: CardBox; tree: CardTree | null; modifiers: CardModifier[] | null;
   previews: CardPreview[]; origin: CardOrigin;
 };
-export type PointView = { host: HTMLElement | null; shot: (() => DOMRect | null) | null; card: PointCardData | null };
-export const pointView = createStore<PointView>({ host: null, shot: null, card: null });
+export type PointAnchor = { id: number; rect(): DOMRect | null };
+export type PointView = { host: HTMLElement; anchor: PointAnchor; card: PointCardData };
+export const pointView = createStore<{ shown: PointView | null }>({ shown: null });

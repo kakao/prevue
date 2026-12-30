@@ -8,7 +8,7 @@ import { findCard, type Message, type ViewerState } from '../state';
 import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit } from './card';
 import type { OpenRequest } from './open';
 import { outlived, type Shown } from './pick-life';
-import { pointView, type CardModifier, type CardPreview, type CardRow, type PointCardData, type PointNode, type PointSay } from './view';
+import { pointView, type CardModifier, type CardPreview, type CardRow, type PointAnchor, type PointCardData, type PointNode, type PointSay } from './view';
 
 export type TreeNode = PointNode & { children?: TreeNode[]; modifiers?: CardModifier[] };
 export type Hit = TreeHit & { area: number; chain: string[]; uchain: string[] };
@@ -114,12 +114,15 @@ export type PointSpot = {
   list: Hit[]; img: HTMLImageElement; picture: string | null; state: ViewerState; hover: HTMLElement; pick: HTMLElement; marks: HTMLElement; host: HTMLElement;
   scale(): number; previewId: string; dpPerPx: number | null; seen: { file: string | null; fn: string | null };
 };
-let spot: (PointSpot & { hit: Hit; shot: () => DOMRect | null }) | null = null;
-const shots = new WeakMap<HTMLImageElement, () => DOMRect | null>();
-function shotOf(img: HTMLImageElement) {
-  let shot = shots.get(img);
-  if (!shot) shots.set(img, shot = () => (img.isConnected ? img.getBoundingClientRect() : null));
-  return shot;
+let spot: (PointSpot & { anchor: PointAnchor }) | null = null;
+const anchors = new WeakMap<HTMLImageElement, PointAnchor & { picture: string | null; previewId: string }>();
+let nextAnchor = 0;
+function anchorOf({ img, picture, previewId }: PointSpot): PointAnchor {
+  const current = anchors.get(img);
+  if (current && current.picture === picture && current.previewId === previewId) return current;
+  const anchor = { id: ++nextAnchor, picture, previewId, rect: () => img.isConnected ? img.getBoundingClientRect() : null };
+  anchors.set(img, anchor);
+  return anchor;
 }
 export const pointedImage = () => spot?.img ?? null;
 
@@ -128,7 +131,7 @@ export function pointAt(s: PointSpot, n: Hit) {
   if (spot && spot.hover !== s.hover) hover(spot.hover, null, 1);
   drawBox(s.pick, n, s.scale());
   s.pick.style.animation = 'none'; void s.pick.offsetWidth; s.pick.style.animation = '';
-  spot = { ...s, hit: n, shot: shotOf(s.img) };
+  spot = { ...s, anchor: anchorOf(s) };
   const say = showCard(n);
   lastSay = say;
   point(n, s.previewId, say);
@@ -142,7 +145,7 @@ function showCard(n: Hit): Say {
     node: n, say: said, box: boxOf(n, s.dpPerPx), tree, modifiers: n.mods,
     previews: previewsOf(n.name, previewIndex, s.seen), origin: originOf(n, previewIndex),
   });
-  const draw = () => { if (spot?.hit === n) pointView.set({ host: s.host, shot: s.shot, card: card() }); };
+  const draw = () => { if (spot === s) pointView.set({ shown: { host: s.host, anchor: s.anchor, card: card() } }); };
   draw();
   if (!previewIndex) loadPreviewIndex().then(i => { if (i) draw(); });
   return (msg, ref, copied, file, again) => { said = { msg, ref, copied, file, again }; draw(); };
@@ -169,7 +172,7 @@ export function clearPick() {
   for (const b of document.querySelectorAll<HTMLElement>('.box.pick')) b.hidden = true;
   if (spot) { hover(spot.hover, null, 1); spot.marks.classList.remove('peek'); }
   spot = null;
-  pointView.set({ host: null, shot: null, card: null });
+  pointView.set({ shown: null });
   lastSay = noticeSay; gen++;
 }
 export function noteShown(shown: Shown<HTMLImageElement>) { if (spot && outlived(spot, shown)) clearPick(); }
@@ -185,8 +188,9 @@ export function watchBlankClicks(signal: AbortSignal) {
 }
 
 export async function choose(path: string) {
+  const selected = spot;
   const r: { ref?: string; file?: string } = await post('/viewer/choose', { path }).then(r => r.json()).catch(() => ({}));
-  if (r.ref) copy(r.ref, lastSay, r.file);
+  if (r.ref && spot === selected) copy(r.ref, lastSay, r.file);
 }
 export function cancelChoice() { post('/viewer/cancel'); }
 

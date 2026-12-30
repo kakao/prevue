@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useHost } from '../host';
 import { useMessages } from '../messages';
 import type { ViewerState } from '../state';
-import { placeCard, type Rect } from '../workspace/card-place';
-import { pointView, type CardBox, type CardModifier, type CardOrigin, type CardPreview, type CardRow, type CardTree, type PointCardData, type PointNode, type PointSay } from '../workspace/view';
+import { placeCard } from '../workspace/card-place';
+import { pointView, type CardBox, type CardModifier, type CardOrigin, type CardPreview, type CardRow, type CardTree, type PointCardData, type PointNode, type PointSay, type PointView } from '../workspace/view';
 
 export type PointActions = {
+  watchBlankClicks?(signal: AbortSignal): void;
   choose(path: string): void;
   cancel(): void;
   follow(chooser: HTMLElement): void | (() => void);
@@ -51,30 +52,42 @@ const size = (n: number) => String(Math.round(n * 10) / 10);
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keepFocus = (e: MouseEvent) => { if (e.button === 0 && (e.target as Element).closest('button')) e.preventDefault(); };
 
-function TreeRow({ row, here, actions, children }: { row: CardRow; here?: boolean; actions: PointActions; children?: ReactNode }) {
+function TreeRow({ row, here, actions, children }: { row: CardRow; here?: (row: HTMLDivElement | null) => void; actions: PointActions; children?: ReactNode }) {
   return <li className={`pc-node${here ? ' here' : ''}`} data-id={row.id}>
-    <div className="pc-row" onMouseEnter={() => actions.peek(row)} onMouseLeave={() => actions.peek(null)}>
+    <div className="pc-row" ref={here} onMouseEnter={() => actions.peek(row)} onMouseLeave={() => actions.peek(null)}>
       <button type="button" className="pc-pick" aria-current={here ? 'true' : undefined} onFocus={() => actions.peek(row)} onBlur={() => actions.peek(null)} onClick={() => actions.pick(row)}>{row.name}</button>
     </div>
     {children}
   </li>;
 }
 
-function Tree({ tree, actions, settled }: { tree: CardTree; actions: PointActions; settled(): void }) {
+function centerRow(row: HTMLElement, smooth: boolean) {
+  const panel = row.closest<HTMLElement>('.pc-scroll');
+  if (!panel) return;
+  const top = panel.scrollTop + row.getBoundingClientRect().top - panel.getBoundingClientRect().top - (panel.clientHeight - row.offsetHeight) / 2;
+  panel.scrollTo({ top, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+}
+
+function Tree({ tree, actions }: { tree: CardTree; actions: PointActions }) {
   const { ups, here, before, after, downs } = tree;
+  const current = useRef<HTMLDivElement | null>(null);
+  const drawn = useRef(false);
+  const select = useCallback((row: HTMLDivElement | null) => {
+    current.current = row;
+    if (row) { centerRow(row, drawn.current); drawn.current = true; }
+  }, []);
+  const settled = () => { if (current.current) centerRow(current.current, true); };
+  const [previous, setPrevious] = useState(tree);
   const [ghost, setGhost] = useState<{ at: string; rows: CardRow[] } | null>(null);
   const [unfold, setUnfold] = useState(false);
-  const prev = useRef<{ here: string; downs: CardRow[] } | null>(null);
-  useLayoutEffect(() => {
-    const p = prev.current;
-    if (p && p.here !== here.id) {
-      setUnfold(!downs.some(d => d.id === p.here));
-      const level = [...before, ...after, ...downs], shown = new Set([...ups, here, ...level].map(r => r.id));
-      const rows = p.downs.filter(d => !shown.has(d.id));
-      setGhost(rows.length && level.some(r => r.id === p.here) ? { at: p.here, rows } : null);
-    }
-    prev.current = { here: here.id, downs };
-  }, [here.id]);
+  if (previous.here.id !== here.id) {
+    const at = previous.here.id;
+    const level = [...before, ...after, ...downs], shown = new Set([...ups, here, ...level].map(r => r.id));
+    const rows = previous.downs.filter(d => !shown.has(d.id));
+    setPrevious(tree);
+    setUnfold(!downs.some(d => d.id === at));
+    setGhost(rows.length && level.some(r => r.id === at) ? { at, rows } : null);
+  }
   const leaving = (r: CardRow) => ghost?.at === r.id
     ? <div key={`fold-${r.id}`} className="pc-foldout" inert onAnimationEnd={e => { if (e.target === e.currentTarget) { setGhost(null); settled(); } }}>
         <ul className="pc-group">{ghost.rows.map(g => <TreeRow key={g.id} row={g} actions={actions} />)}</ul>
@@ -84,7 +97,7 @@ function Tree({ tree, actions, settled }: { tree: CardTree; actions: PointAction
   const leaves = downs.length ? <div key={`unfold-${here.id}`} className={unfold ? 'pc-unfold' : undefined} onAnimationEnd={e => { if (e.target === e.currentTarget) settled(); }}>
     <ul className="pc-group">{downs.map(side)}</ul>
   </div> : null;
-  const level = <>{before.map(side)}<TreeRow key={here.id} row={here} here actions={actions}>{leaves}</TreeRow>{after.map(side)}</>;
+  const level = <>{before.map(side)}<TreeRow key={here.id} row={here} here={select} actions={actions}>{leaves}</TreeRow>{after.map(side)}</>;
   const cut = Math.max(0, ups.length - NESTED_UPS);
   const nested = ups.slice(cut).reduceRight<ReactNode>((inner, r) => <TreeRow key={r.id} row={r} actions={actions}><ul className="pc-group">{inner}</ul></TreeRow>, level);
   return <ul className="pc-tree">{ups.slice(0, cut).map(r => <TreeRow key={r.id} row={r} actions={actions} />)}{nested}</ul>;
@@ -132,42 +145,56 @@ function ModifierRows({ modifiers }: { modifiers: CardModifier[] }) {
   </li>; })}</ol></div>;
 }
 
-export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData; actions?: PointActions }) {
+function PointHeader({ card, actions }: { card: PointCardData; actions: PointActions }) {
   const { phrase } = useMessages();
-  const { node, say, box, tree, modifiers, previews, origin } = card;
-  const panel = useRef<HTMLDivElement>(null), drawn = useRef(false);
-  const center = (smooth: boolean) => {
-    const p = panel.current, row = p?.querySelector<HTMLElement>('.pc-node.here > .pc-row');
-    if (!p || !row) return;
-    const top = p.scrollTop + row.getBoundingClientRect().top - p.getBoundingClientRect().top - (p.clientHeight - row.offsetHeight) / 2;
-    p.scrollTo({ top, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
-  };
-  const hereId = tree?.here.id;
-  useLayoutEffect(() => { center(drawn.current); drawn.current = true; }, [hereId]);
-  const [listOpen, setListOpen] = useState(false);
-  useEffect(() => setListOpen(false), [hereId, node.lineNumber]);
+  const { node, say, previews, origin } = card;
+  const jump = useRef<HTMLButtonElement>(null);
+  const attachList = useCallback((list: HTMLUListElement | null) => {
+    const button = jump.current;
+    if (!button || !list) return;
+    const fold = list.parentElement!;
+    const setOpen = (open: boolean) => {
+      button.setAttribute('aria-expanded', String(open));
+      fold.toggleAttribute('data-open', open);
+      fold.inert = !open;
+    };
+    const toggle = () => setOpen(fold.inert);
+    setOpen(false);
+    button.addEventListener('click', toggle);
+    return () => {
+      button.removeEventListener('click', toggle);
+      button.removeAttribute('aria-expanded');
+    };
+  }, []);
   const where = say.file ? `${say.file.slice(say.file.lastIndexOf('/') + 1)}:${node.lineNumber}` : say.ref ? refText(say.ref) : '';
   const many = previews.length > 1;
   const jumpLabel = many ? phrase('point.card.previews', { n: previews.length }) : previews[0] && phrase('point.card.jump', { name: previews[0].fn });
-  const swap = hereId ?? `${node.name}:${node.lineNumber}`;
+  return <>
+    <header className="pc-head">
+      <div className="pc-id pc-swap" key={node.id} data-tip={pointTitle(node, say)}>
+        <span className="pc-nameline"><span className="pc-name">{node.name || node.fileName}</span><OriginChip origin={origin} /></span>
+        {say.ref && <span className="pc-refline"><span className="pc-ref">{where}</span><CopyRescue say={say} /></span>}
+      </div>
+      {jumpLabel && <button type="button" className="pc-jump" data-tip={jumpLabel} aria-label={jumpLabel} ref={jump}
+        onClick={many ? undefined : () => actions.jump(previews[0])}>{JUMP}{many && <span>{previews.length}</span>}</button>}
+      <button type="button" className="pc-close" data-tip={phrase('point.card.close')} aria-label={phrase('point.card.close')} onClick={actions.close}>{CLOSE}</button>
+    </header>
+    {many && <div className="pc-fold"><ul className="pc-previews" key={node.id} ref={attachList}>{previews.map(p => <li key={`${p.file}#${p.fn}`}>
+      <button type="button" className="pc-preview" data-tip={`${p.fn} — ${p.rel}`} onClick={() => actions.jump(p)}>{JUMP}<span>{p.fn}</span></button>
+    </li>)}</ul></div>}
+  </>;
+}
+
+export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData; actions?: PointActions }) {
+  const { phrase } = useMessages();
+  const { node, say, box, tree, modifiers } = card;
   return <section className="point-card" aria-label={phrase('point.card.label')} onMouseDown={keepFocus}>
     <div className="pc-body">
-      <header className="pc-head">
-        <div className="pc-id pc-swap" key={`id-${swap}`} data-tip={pointTitle(node, say)}>
-          <span className="pc-nameline"><span className="pc-name">{node.name || node.fileName}</span><OriginChip origin={origin} /></span>
-          {say.ref && <span className="pc-refline"><span className="pc-ref">{where}</span><CopyRescue say={say} /></span>}
-        </div>
-        {jumpLabel && <button type="button" className="pc-jump" data-tip={jumpLabel} aria-label={jumpLabel} aria-expanded={many ? listOpen : undefined}
-          onClick={() => many ? setListOpen(o => !o) : actions.jump(previews[0])}>{JUMP}{many && <span>{previews.length}</span>}</button>}
-        <button type="button" className="pc-close" data-tip={phrase('point.card.close')} aria-label={phrase('point.card.close')} onClick={actions.close}>{CLOSE}</button>
-      </header>
-      {many && <div className="pc-fold" data-open={listOpen || undefined} inert={!listOpen}><ul className="pc-previews">{previews.map(p => <li key={`${p.file}#${p.fn}`}>
-        <button type="button" className="pc-preview" data-tip={`${p.fn} — ${p.rel}`} onClick={() => actions.jump(p)}>{JUMP}<span>{p.fn}</span></button>
-      </li>)}</ul></div>}
+      <PointHeader card={card} actions={actions} />
       {!say.ref && <p className="pc-msg">{say.msg}</p>}
-      {tree && <div className="pc-panel pc-tree-panel"><div className="pc-scroll" ref={panel}><Tree tree={tree} actions={actions} settled={() => center(true)} /></div></div>}
+      {tree && <div className="pc-panel pc-tree-panel"><div className="pc-scroll"><Tree tree={tree} actions={actions} /></div></div>}
       <div className="pc-panel pc-detail">
-        <div className="pc-detail-in pc-swap" key={`detail-${swap}`}>
+        <div className="pc-detail-in pc-swap" key={node.id}>
           <SizeRow box={box} />
           {modifiers && modifiers.length > 0 && <ModifierRows modifiers={modifiers} />}
         </div>
@@ -179,99 +206,129 @@ export function PointCard({ card, actions = NO_ACTIONS }: { card: PointCardData;
 const px = (el: Element, name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
 const visibleRect = (id: string) => { const el = document.getElementById(id); return el && !el.hidden && el.offsetWidth ? el.getBoundingClientRect() : null; };
 
-function PointCardFloat({ host, shot, leaving = false, onLeft, children }: { host: HTMLElement; shot: () => DOMRect | Rect | null; leaving?: boolean; onLeft?: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const left = useRef(onLeft);
-  left.current = onLeft;
-  const [height, setHeight] = useState(0), [placed, setPlaced] = useState(false);
-  useLayoutEffect(() => {
-    const body = ref.current?.querySelector<HTMLElement>('.pc-body');
-    if (!body) return;
-    let wait = 0;
-    const measure = () => {
-      const moving = body.getAnimations({ subtree: true }).filter(a => a.playState === 'running' && a instanceof CSSTransition && a.transitionProperty === 'grid-template-rows');
-      const n = ++wait;
-      if (moving.length) { Promise.all(moving.map(a => a.finished.catch(() => {}))).then(() => { if (n === wait) setHeight(body.offsetHeight); }); return; }
-      setHeight(body.offsetHeight);
-    };
-    const watch = new ResizeObserver(measure);
-    watch.observe(body);
-    setHeight(body.offsetHeight);
-    return () => { wait = -1; watch.disconnect(); };
-  }, []);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const space = { gap: px(el, '--space-16'), edge: px(el, '--space-8') };
-    let frame = 0, last = '';
-    const follow = () => {
-      const s = shot(), h = host.getBoundingClientRect();
-      let next = 'hidden';
-      if (s && s.width) {
-        const rail = visibleRect('rail'), dock = visibleRect('zoomCtl');
-        const bottom = dock && dock.top > innerHeight / 2 ? dock.top : Infinity;
-        const room = { left: Math.max(0, (rail?.right ?? 0) - h.left), right: Math.min(host.clientWidth, innerWidth - h.left), bottom: bottom - h.top };
-        const spot = placeCard({ room, shot: { left: s.left - h.left, top: s.top - h.top, width: s.width, height: s.height }, card: { width: el.offsetWidth, height: el.offsetHeight }, space });
-        next = `${Math.round(spot.left)},${Math.round(spot.top)},${spot.left < s.left - h.left ? 'left' : 'right'}`;
-      }
-      if (next !== last) {
-        last = next;
-        if (next === 'hidden') el.style.visibility = 'hidden';
-        else { const [l, t, side] = next.split(','); el.style.left = l + 'px'; el.style.top = t + 'px'; el.dataset.side = side; el.style.visibility = ''; }
-      }
-      frame = requestAnimationFrame(follow);
-    };
-    follow();
-    const ready = requestAnimationFrame(() => setPlaced(true));
-    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(ready); };
-  }, [host, shot]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!leaving || !el) return;
-    let on = true;
-    const fade = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'opacity');
-    (fade?.finished ?? Promise.resolve()).catch(() => {}).then(() => { if (on) left.current?.(); });
-    return () => { on = false; };
-  }, [leaving]);
-  const style: CSSProperties & { '--h'?: string } = { '--h': height ? `${height}px` : undefined };
-  return <div ref={ref} className="pc-float" style={style} data-placed={placed || undefined} data-leaving={leaving || undefined} inert={leaving} aria-hidden={leaving || undefined}>{children}</div>;
+function attachPointFocus(element: HTMLElement) {
+  const events = new AbortController();
+  const { signal } = events;
+  let from: HTMLElement | null = null, byKey = false;
+  element.addEventListener('focusin', e => {
+    const prior = e.relatedTarget;
+    if (!(prior instanceof HTMLElement) || element.contains(prior) || prior.closest('.chooser')) return;
+    from = prior;
+    byKey = false;
+  }, { signal });
+  element.addEventListener('keydown', e => {
+    byKey = e.key === 'Escape' || ((e.key === 'Enter' || e.key === ' ') && (e.target as Element).matches('.pc-close, .cancel, .opt'));
+  }, { signal });
+  element.addEventListener('pointerdown', () => { byKey = false; }, { signal });
+  return () => {
+    events.abort();
+    if (!byKey || !from || !element.contains(document.activeElement)) return;
+    const previous = from;
+    queueMicrotask(() => {
+      if (element.getAttribute('aria-hidden') !== 'true' || !previous.isConnected) return;
+      if (document.activeElement !== document.body && !element.contains(document.activeElement)) return;
+      if (!previous.closest('[inert], [hidden], [aria-hidden="true"]')) previous.focus({ preventScroll: true });
+    });
+  };
 }
 
-type Shown = { host: HTMLElement; shot: () => DOMRect | Rect | null; card: PointCardData };
+function watchCardSize(el: HTMLElement) {
+  const body = el.querySelector<HTMLElement>('.pc-body')!;
+  const update = () => el.style.setProperty('--h', body.offsetHeight + 'px');
+  let wait = 0;
+  const measure = () => {
+    const moving = body.getAnimations({ subtree: true }).filter(a => a.playState === 'running' && a instanceof CSSTransition && a.transitionProperty === 'grid-template-rows');
+    const n = ++wait;
+    if (moving.length) { Promise.all(moving.map(a => a.finished.catch(() => {}))).then(() => { if (n === wait) update(); }); return; }
+    update();
+  };
+  const watch = new ResizeObserver(measure);
+  watch.observe(body);
+  update();
+  return () => { wait = -1; watch.disconnect(); };
+}
 
-export function PointCardLayer({ host, shot, card, actions }: { host: HTMLElement | null; shot: Shown['shot'] | null; card: PointCardData | null; actions?: PointActions }) {
-  const keys = useRef(new WeakMap<object, number>()), seq = useRef(0);
-  const last = useRef<Shown | null>(null);
-  const [gone, setGone] = useState(true);
-  const live = !!(host && shot && card);
-  if (host && shot && card) { last.current = { host, shot, card }; if (gone) setGone(false); }
-  const shown = last.current;
-  if (!shown || gone) return null;
-  if (!keys.current.has(shown.shot)) keys.current.set(shown.shot, ++seq.current);
-  return createPortal(<PointCardFloat key={keys.current.get(shown.shot)} host={shown.host} shot={shown.shot} leaving={!live} onLeft={() => setGone(true)}>
-    <PointCard card={shown.card} actions={actions} />
-  </PointCardFloat>, shown.host);
+function trackPointCard(el: HTMLElement, { host, anchor }: Pick<PointView, 'host' | 'anchor'>) {
+  const space = { gap: px(el, '--space-16'), edge: px(el, '--space-8') };
+  let frame = 0, last = '';
+  const follow = () => {
+    const s = anchor.rect(), h = host.getBoundingClientRect();
+    let next = 'hidden';
+    if (s && s.width) {
+      const rail = visibleRect('rail'), dock = visibleRect('zoomCtl');
+      const bottom = dock && dock.top > innerHeight / 2 ? dock.top : Infinity;
+      const room = { left: Math.max(0, (rail?.right ?? 0) - h.left), right: Math.min(host.clientWidth, innerWidth - h.left), bottom: bottom - h.top };
+      const spot = placeCard({ room, shot: { left: s.left - h.left, top: s.top - h.top, width: s.width, height: s.height }, card: { width: el.offsetWidth, height: el.offsetHeight }, space });
+      next = `${Math.round(spot.left)},${Math.round(spot.top)},${spot.left < s.left - h.left ? 'left' : 'right'}`;
+    }
+    if (next !== last) {
+      last = next;
+      if (next === 'hidden') el.style.visibility = 'hidden';
+      else { const [l, t, side] = next.split(','); el.style.left = l + 'px'; el.style.top = t + 'px'; el.dataset.side = side; el.style.visibility = ''; }
+    }
+    frame = requestAnimationFrame(follow);
+  };
+  follow();
+  const ready = requestAnimationFrame(() => { el.dataset.placed = 'true'; });
+  return () => { cancelAnimationFrame(frame); cancelAnimationFrame(ready); };
+}
+
+function PointCardFloat({ shown, leaving, onLeft, actions }: {
+  shown: PointView; leaving: boolean; onLeft(value: null): void; actions?: PointActions;
+}) {
+  const { host, anchor, card } = shown;
+  const watch = actions?.watchBlankClicks;
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const stopTracking = trackPointCard(el, { host, anchor });
+    const stopSizing = watchCardSize(el);
+    const events = new AbortController();
+    const { signal } = events;
+    if (leaving) {
+      const fade = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'opacity');
+      (fade?.finished ?? Promise.resolve()).catch(() => {}).then(() => { if (!signal.aborted) onLeft(null); });
+    } else {
+      watch?.(signal);
+      signal.addEventListener('abort', attachPointFocus(el));
+    }
+    return () => { events.abort(); stopTracking(); stopSizing(); };
+  }, [host, anchor, leaving, onLeft, watch]);
+  return <div ref={attach} className="pc-float" data-leaving={leaving || undefined} inert={leaving} aria-hidden={leaving || undefined}>
+    <PointCard card={card} actions={actions} />
+  </div>;
+}
+
+export function PointCardLayer({ shown, actions }: { shown: PointView | null; actions?: PointActions }) {
+  const [last, setLast] = useState(shown);
+  if (shown && shown !== last) setLast(shown);
+  const visible = shown ?? last;
+  if (!visible) return null;
+  return createPortal(<PointCardFloat key={visible.anchor.id} shown={visible} leaving={!shown} onLeft={setLast} actions={actions} />, visible.host);
 }
 
 export function PointOverlay({ actions }: { actions?: PointActions }) {
-  const { host, shot, card } = useSyncExternalStore(pointView.subscribe, pointView.get);
-  return <PointCardLayer host={host} shot={shot} card={card} actions={actions} />;
+  const { shown } = useSyncExternalStore(pointView.subscribe, pointView.get);
+  return <PointCardLayer shown={shown} actions={actions} />;
 }
 
 export function ChoicePopover({ choice, repo, host, actions = NO_ACTIONS }: { choice: ViewerState['choice'] | null; repo?: string | null; host?: HTMLElement; actions?: PointActions }) {
   const { phrase } = useMessages();
   const { place } = useHost(host);
-  const last = useRef(choice);
-  if (choice) last.current = choice;
-  const shown = last.current;
+  const [last, setLast] = useState(choice);
+  if (choice && choice !== last) setLast(choice);
+  const shown = choice ?? last;
   const attach = useCallback((title: HTMLHeadingElement | null) => {
     if (!title) return;
     const element = title.parentElement!;
+    element.inert = false;
     element.classList.add('on');
     element.setAttribute('aria-hidden', 'false');
     const stop = actions.follow(element);
+    const restore = attachPointFocus(element);
     return () => {
       stop?.();
+      restore();
+      element.inert = true;
       element.classList.remove('on');
       element.setAttribute('aria-hidden', 'true');
       if (element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();

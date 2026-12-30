@@ -25,8 +25,8 @@ const tree = { composeViewInfo: [node('PearlScreen', 'Cards.kt', 5, [0, 0, 480, 
 ], [{ name: 'fillMaxSize', sizes: ['width', 'height'] }])] };
 const projectFiles = { 'Cards.kt': [FILE], 'DrinkCard.kt': [CARD, `${REPO}/feature/pearl/src/main/kotlin/demo/pearl/DrinkCard.kt`] };
 const previewFiles = previewFilesReply('layers', { ready: true, files: [
-  { path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app', mtime: 0, functions: ['Card0', 'Card1'], previews: [{ fn: 'Card0', calls: ['Text'] }, { fn: 'Card1', calls: ['Text'] }], shots: null },
-  { path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':app', mtime: 0, functions: ['BadgePreview'], previews: [{ fn: 'BadgePreview', calls: ['Label'] }], shots: null },
+  { path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app', mtime: 0, functions: ['Card0', 'Card1'], previews: [{ fn: 'Card0', calls: ['Text', 'PearlScreen', 'Repeated'] }, { fn: 'Card1', calls: ['Text', 'PearlScreen', 'Repeated'] }], shots: null },
+  { path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':app', mtime: 0, functions: ['BadgePreview'], previews: [{ fn: 'BadgePreview', calls: ['Label', 'PearlScreen', 'Repeated'] }], shots: null },
 ], composables: [{ name: 'PearlScreen', path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app' }, { name: 'Label', path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':lib' }] });
 
 const streams = new Set();
@@ -178,6 +178,19 @@ try {
 
   await pointAt(0, 12);
   await until(`${head}==='Text' && !!${card}.querySelector('.pc-jump')`);
+  const list = `${card}.querySelector('.pc-jump')?.getAttribute('aria-expanded')`;
+  await evaluate(`${row('PearlScreen')}.click()`);
+  await until(`${list}==='false'`);
+  await evaluate(`${card}.querySelector('.pc-jump').click(); window.__list=${card}.querySelector('.pc-fold'); void 0`);
+  await until(`__list.hasAttribute('data-open')`);
+  await evaluate(`${row('PearlScreen')}.click()`);
+  await check(`__list.isConnected && ${list}==='true' && !__list.inert`, '같은 요소를 다시 가리키면 목록을 유지한다');
+  await evaluate(`${row('Text')}.click()`);
+  await until(`${head}==='Text'`);
+  await evaluate(`${row('PearlScreen')}.click()`);
+  await check(`!__list.isConnected && ${list}==='false' && ${card}.querySelector('.pc-fold').inert`, '다른 줄을 거쳐 돌아오면 목록은 닫혀 있다');
+  await evaluate(`${row('Text')}.click()`);
+  await pause(450);
   const opened = calls.open.length;
   await click('.pc-jump');
   await until(`document.querySelector('#cards .card.cursor')?.dataset.i==='1'`);
@@ -190,7 +203,21 @@ try {
   const inFocus = await evaluate(`(()=>{const r=document.querySelector('#shot').getBoundingClientRect(),k=r.width/480;return {x:r.x+240*k,y:r.y+150*k}})()`);
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...inFocus, button: 'left', clickCount: 1, modifiers: 1 });
   await until(`${head}==='Text' && ${card}.querySelector('.pc-jump')?.dataset.tip==='Go to Preview — Card0'`);
-  await pause(300);
+  await evaluate(`${row('PearlScreen')}.click()`);
+  await until(`${list}==='false'`);
+  await evaluate(`${card}.querySelector('.pc-jump').click();window.__list=${card}.querySelector('.pc-fold');window.__before=document.querySelector('#shot').getBoundingClientRect();void 0`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...inFocus, modifiers: 2, deltaX: 0, deltaY: -35 });
+  await until(`document.querySelector('#shot').getBoundingClientRect().width>__before.width`);
+  await evaluate(`window.__top=document.querySelector('#shot').getBoundingClientRect().top`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ' });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...inFocus, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...inFocus, y: inFocus.y - 40, buttons: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...inFocus, y: inFocus.y - 40, button: 'left' });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ' });
+  await until(`document.querySelector('#shot').getBoundingClientRect().top!==__top`);
+  await check(`__list.isConnected && ${list}==='true' && ${head}==='PearlScreen'`, '한 장에서 확대하고 이동해도 같은 목록이 열려 있다');
+  await evaluate(`${row('Text')}.click()`);
+  await pause(450);
   await click('.pc-jump');
   await until(`!document.querySelector('#boardView').hidden && document.querySelector('#cards .card.cursor')?.dataset.i==='0'`);
   assert.equal(calls.exit, 1, '한 장에서 같은 파일로 점프하면 나가기를 한 번 보낸다');
@@ -297,6 +324,21 @@ try {
   const hit = await evaluate(`(()=>{const c=document.querySelector('#chooser').getBoundingClientRect();const e=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);return !document.querySelector('#chooser').contains(e)})()`);
   assert(hit, '흐려지는 팝오버가 누름을 가로채지 않는다'); console.log(`통과 ${++checked}: 흐려지는 팝오버가 누름을 가로채지 않는다`);
 
+  await pointAt(0, 31);
+  await until(`!!document.querySelector('#chooser.on')`);
+  await evaluate(`window.__back=document.querySelector('#rail [role=tab][aria-selected=true] button');__back.focus();${card}.querySelector('.pc-close').focus();document.querySelector('#chooser .cancel').focus()`);
+  await check(`document.activeElement.matches('#chooser .cancel')`, '키보드 취소 전에 후보 창 안에 포커스가 있다');
+  await key('Escape');
+  await until(`!document.querySelector('#chooser.on')`);
+  await check(`document.activeElement===${card}.querySelector('.pc-close')`, '후보 창에서 Esc를 누르면 카드의 이전 버튼으로 돌아온다');
+  await pause(250);
+  await mouse(await evaluate(`(()=>{const r=${row('Label')}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
+  await until(`${head}==='Label'`);
+  await check(`document.activeElement===${card}.querySelector('.pc-close')`, '트리에서 다른 줄을 클릭해도 닫기 버튼의 포커스는 유지된다');
+  await key('Escape');
+  await until(gone);
+  await check(`__back!==document.body && document.activeElement===__back`, '카드에서 Esc를 누르면 카드에 들어오기 전 위치로 돌아온다');
+
   // 9. 후보를 실제로 누르면 복사되고 카드가 그 경로를 말한다
   await pointAt(0, 31);
   await until(`document.querySelector('#chooser').classList.contains('on')`);
@@ -356,6 +398,35 @@ try {
   await check(`${gone} && !document.querySelector('#chooser.on') && document.querySelector('#chooser').getAttribute('aria-hidden')==='true'`, '해제할 때 가리킨 카드와 파일 선택 창을 함께 걷는다');
   await evaluate(`new Promise(ok => requestAnimationFrame(() => ok(true)))`);
   await check(`__errors.length===0`, '브라우저 오류 없음');
+  await send('Emulation.setEmulatedMedia', { features: [] });
+  state.choice = null;
+  for (const name of Object.keys(projectFiles)) delete projectFiles[name];
+  all.push(node('Repeated', 'Cards.kt', 37, [20, 460, 200, 520]), node('Repeated', 'Cards.kt', 37, [220, 460, 420, 520]));
+  await send('Page.navigate', { url: origin + '/?noIndex' });
+  await until(`location.search==='?noIndex' && document.querySelectorAll('#cards .card img').length===2 && [...document.querySelectorAll('#cards .card img')].every(i=>i.complete&&i.naturalWidth&&!i.hidden)`);
+  await pause(350);
+  const first = await nodeAt(0, 37);
+  await moveTo(first);
+  await mouse(first);
+  await until(`${head}==='Repeated' && ${list}==='false'`);
+  await check(`!${card}.querySelector('.pc-tree')`, '프로젝트 파일 색인이 없으면 트리를 표시하지 않는다');
+  await evaluate(`${card}.querySelector('.pc-jump').click()`);
+  await until(`${list}==='true'`);
+  await until(`getComputedStyle(${card}.querySelector('.pc-fold')).opacity==='1'`);
+  await evaluate(`window.__fold=${card}.querySelector('.pc-fold');window.__closing=false;__fold.addEventListener('transitionrun',e=>{if(e.propertyName==='grid-template-rows' && __fold.inert)__closing=true})`);
+  const second = { ...first, x: first.x + await evaluate(`document.querySelector('#cards .card img').getBoundingClientRect().width*210/480`) };
+  await mouse(second);
+  await until(`${list}==='false'`);
+  await until(`__closing`);
+  await check(`__fold===${card}.querySelector('.pc-fold') && ${head}==='Repeated' && ${card}.querySelector('.pc-fold').inert`, '트리가 없어도 같은 줄에서 그린 다른 요소는 목록을 공유하지 않는다');
+  await evaluate(`${card}.querySelector('.pc-jump').click()`);
+  await until(`${list}==='true'`);
+  await send('Emulation.setDeviceMetricsOverride', { width: 480, height: 780, deviceScaleFactor: 1, mobile: false });
+  await until(`(()=>{const r=${card}?.getBoundingClientRect();return r && r.left>=0 && r.right<=innerWidth && r.width>0})()`);
+  await check(`${list}==='true' && ${head}==='Repeated'`, '좁은 창으로 바꿔도 목록은 열린 채 창 안에 놓인다');
+  await key('Escape');
+  await until(gone);
+  await check(`__errors.length===0`, '색인 없는 상태로 다시 들어가도 브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
   await browser?.close();
