@@ -187,7 +187,7 @@ class Touched(unittest.TestCase):
         new = lint.new_script_comments(base)
         self.assertEqual([(f.path, f.line, f.rule) for f in new], [(launcher, 3, "comment/new")])
         stale = lint.stale_comments(lint.touched_files(base), new)
-        self.assertEqual([(f.path, f.line, f.rule) for f in stale], [(entry, 2, "comment/stale"), (launcher, 1, "comment/stale")])
+        self.assertEqual([(f.path, f.line, f.rule) for f in stale], sorted([(entry, 2, "comment/stale"), (launcher, 1, "comment/stale")]))
 
     def test_읽지_못하는_파이썬은_검사를_못_했다로_멈춘다(self):
         self.write("src/launcher/broken.py", 's = """열린 채\n')
