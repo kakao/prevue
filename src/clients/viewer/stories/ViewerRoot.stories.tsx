@@ -27,7 +27,7 @@ const pearlState: ViewerState = {
     image: card.imageUrl!, tree: card.treeUrl!,
     preview: { ...state.selection.preview, file: file.path, fqn: card.title.split('\n')[0], index: card.index, previewId: card.previewId },
   },
-  header: { ...state.header, title, tabTitle: 'pearl · ' + title, module: file.module, repoLeaf: 'pearl', repo: '<repo>/fixtures/pearl' },
+  header: { ...state.header, title, tabTitle: 'pearl · ' + title, module: file.module.replace(/^:+/, ''), repoLeaf: 'pearl', repoPrefix: '<repo>/fixtures/', repo: '<repo>/fixtures/pearl' },
   tabs: [{ ...state.tabs[0], key: file.path, name: stemOf(file), title: file.rel }],
   boardNote: { t: 'status.board', a: { n: pearlBoard.groups.flatMap(g => g.cards).length, file: title } },
 };
@@ -45,7 +45,7 @@ function Example({ board = false }: { board?: boolean }) {
     for (const toast of capsuleContent().toasts) dismissToast(toast.id);
   }, [quickOpen]);
   return <>
-    <div className="story-viewer" ref={attachRail}><ViewerRoot quickOpen={quickOpen} state={board ? pearlState : state} onReady={ready}
+    <div className="story-viewer" ref={attachRail}><ViewerRoot app={board ? { name: 'Pearl' } : null} quickOpen={quickOpen} state={board ? pearlState : state} onReady={ready}
       onDraw={board ? undefined : value => setVersion(value.version)} /></div>
     <GlobalPanels />
     {!board && <output data-version={version ?? ''}>apply(state): {version ?? '…'}</output>}

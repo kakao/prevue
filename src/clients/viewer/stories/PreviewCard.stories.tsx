@@ -16,7 +16,7 @@ export const Pearl: Story = { render: Base };
 const contract = examples[0].board!.groups[0];
 export const Contract: Story = { render: ({ cursor }) => <div className="board"><PreviewCard swapImage={swapImage} card={contract.cards[0]} fn={contract.name} cursor={cursor} /></div> };
 
-const base = pearlBoard.groups[0].cards[0];
+const base = { ...pearlBoard.groups[0].cards[0], isFocus: false };
 const failed = pearlBoard.groups.flatMap(g => g.cards).find(c => c.rendered && c.ok === false && c.failure) ?? {
   ...base,
   ok: false,

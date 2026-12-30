@@ -54,10 +54,13 @@ function hexOf(sheet: HTMLElement, role: string) {
   const probe = document.createElement('i');
   probe.style.color = `var(--${role})`;
   sheet.append(probe);
-  const c = (getComputedStyle(probe).color.match(/[\d.]+/g) || []).map(Number);
+  const color = getComputedStyle(probe).color;
   probe.remove();
+  const c = (color.match(/[\d.]+/g) || []).map(Number);
+  const scale = color.startsWith('color(srgb ') ? 255 : 1;
+  const rgb = c.slice(0, 3).map(channel => channel * scale);
   const alpha = c.length > 3 && c[3] < 1 ? [c[3] * 255] : [];
-  return '#' + [...c.slice(0, 3), ...alpha].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  return '#' + [...rgb, ...alpha].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 
 const measureColors = (sheet: HTMLElement) => colors.map(role => ({ role, hex: hexOf(sheet, role) }));
