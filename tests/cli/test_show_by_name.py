@@ -134,9 +134,9 @@ class WithoutServer(Prepared):
         launcher.seats = mock.Mock()
         launcher.seats.choose.return_value = "9001"
         launcher.run.return_value = {"ok": True}, 0
-        Launcher.start_for(launcher, self.file, 7, name="CardPreview#1")
+        Launcher.start_for(launcher, self.file, 7, name="CardPreview", index=1, params={"dark": "yes"})
         self.assertEqual(launcher.run.call_args.args[:2],
-                         ("start", {"classpath": "/d.json", "show": "CardPreview#1", "file": self.file, "timeout": 7}))
+                         ("start", {"classpath": "/d.json", "show": "CardPreview#1", "file": self.file, "timeout": 7, "params": {"dark": "yes"}}))
 
 
 if __name__ == "__main__":

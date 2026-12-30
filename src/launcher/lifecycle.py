@@ -86,7 +86,7 @@ class Launcher(Runtime):
             fail(f"No such file: {given['file']}")
         return self.doctor(file)
 
-    def start_for(self, file, timeout, explicit_port="", name=""):
+    def start_for(self, file, timeout, explicit_port="", name="", index=None, params=None):
         out, _ = self.doctor(file)
         root = repo_root(file)
         record = self.preparing(repo_key(root))
@@ -96,7 +96,8 @@ class Launcher(Runtime):
             out, _ = self.doctor(file)
         arguments = plan.autostart(out, str(record.with_name("warmup-runs.jsonl")), file)
         if arguments:
-            arguments = dict(arguments, show=name or file, file=file, timeout=timeout)
+            show = (name or file) + ("" if index is None else f"#{index}")
+            arguments = dict(arguments, show=show, file=file, timeout=timeout, **({"params": params} if params else {}))
             key = repo_key(root)
             port = explicit_port or self.seats.choose(key, *target_of(start_paths(arguments)))
             if not port:
@@ -322,6 +323,8 @@ class Launcher(Runtime):
         body = {"target": target, "timeout": timeout, "detail": self.call.detail, "by": self.call.by}
         if index:
             body["index"] = int(index)
+        if given.get("params"):
+            body["params"] = given["params"]
         raw, status, rc = self.seats.checked_request(port, "/show", timeout + REQUEST_LIMIT, json.dumps(body, ensure_ascii=False))
         if rc:
             return None

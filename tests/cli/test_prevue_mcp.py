@@ -17,7 +17,7 @@ from cli_source import SRC, REPO
 from mcp import prevue_mcp as M  # noqa: E402
 from mcp.job import TimedOut  # noqa: E402
 from clients.agent import commands  # noqa: E402
-from clients.agent.client import Reply  # noqa: E402
+from clients.agent.reply import Reply  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.join(HERE, "..", "..", "plugin")
