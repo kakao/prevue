@@ -3,10 +3,10 @@ package prevue.domain.policy
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import prevue.domain.model.ActionOutcome
 import prevue.domain.model.Container
 import prevue.domain.model.LiveTree
 import prevue.domain.model.Miss
-import prevue.domain.model.SeenItem
 import prevue.domain.model.ViewNode
 
 object Scrolling {
@@ -68,7 +68,10 @@ object Scrolling {
         private val screen = piecesOf(watch.span * PAGE)
         private var near = watch.sight(ScrollUntil.Observed(before)) == ScrollUntil.Sight.NEAR
         private var piece = 0
-        val whole: Boolean = full.sight(ScrollUntil.Observed(before)) == ScrollUntil.Sight.WHOLE
+        var whole: Boolean = full.sight(ScrollUntil.Observed(before)) == ScrollUntil.Sight.WHOLE
+            private set
+
+        val observed: ActionOutcome get() = if (whole) ActionOutcome.SUCCEEDED else ActionOutcome.UNKNOWN
 
         fun due(): Boolean {
             piece++
@@ -80,9 +83,10 @@ object Scrolling {
         fun stops(seen: ScrollUntil.Observed): Boolean {
             val sight = watch.sight(seen)
             if (sight == ScrollUntil.Sight.NEAR) near = true
-            return sight == ScrollUntil.Sight.WHOLE
+            whole = sight == ScrollUntil.Sight.WHOLE
+            return whole
         }
 
-        fun found(after: LiveTree, ours: (String) -> Boolean): SeenItem? = watch.found(after, ours) ?: full.found(after, ours)
+        fun found(after: LiveTree, ours: (String) -> Boolean): ScrollUntil.Match? = watch.found(after, ours) ?: full.found(after, ours)
     }
 }

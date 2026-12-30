@@ -1,38 +1,47 @@
 package prevue.infrastructure.render
 
+import prevue.domain.model.TextEntry
+import prevue.domain.model.TypeResult
+import prevue.domain.model.InputDelivery
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import java.lang.reflect.Method
 import prevue.common.runCatchingCancellable
 
 internal object TextInput {
-    fun insert(view: View, text: String): String? {
+    fun insert(view: View, text: String): TextEntry {
         val field = runCatchingCancellable { focusedField(view) }
-            .getOrElse { return "글자를 넣지 못했다 — 포커스된 필드를 확인하지 못했다(렌더러 · Compose의 모양이 다르다): $it" }
-            ?: return "포커스된 텍스트 필드가 없다"
+            .getOrElse {
+                val why = "글자를 넣지 못했다 — 포커스된 필드를 확인하지 못했다(렌더러 · Compose의 모양이 다르다): $it"
+                return TypeResult.InputFailed(why, InputDelivery.NOT_SENT)
+            }
+            ?: return TypeResult.NoField("포커스된 텍스트 필드가 없다")
         val ic = try {
             view.onCreateInputConnection(EditorInfo())
         } catch (e: LinkageError) {
             null
         }
         if (ic != null) {
-            ic.commitText(text, 1)
-            ic.finishComposingText()
-            return null
+            val committed = ic.commitText(text, 1)
+            try {
+                ic.finishComposingText()
+            } catch (e: Exception) {
+                return TypeResult.InputFailed("글자를 넣지 못했다: $e", if (committed) InputDelivery.SENT else InputDelivery.UNKNOWN)
+            }
+            return if (committed) TextEntry.Commit.ACCEPTED else TextEntry.Commit.DECLINED
         }
         return try {
-            insertAtCursor(view, field, text)
-            null
+            if (insertAtCursor(view, field, text)) TextEntry.Commit.ACCEPTED else TextEntry.Commit.DECLINED
         } catch (e: Exception) {
-            "글자를 넣지 못했다 — 렌더러 · Compose의 모양이 다르다: $e"
+            TypeResult.InputFailed("글자를 넣지 못했다 — 렌더러 · Compose의 모양이 다르다: $e", InputDelivery.UNKNOWN)
         }
     }
 
-    private fun insertAtCursor(view: View, field: Any, text: String) {
+    private fun insertAtCursor(view: View, field: Any, text: String): Boolean {
         val cl = view.javaClass.classLoader
         val action = value(field, key(cl, "SemanticsActions", "getInsertTextAtCursor"))!!
         val fn = action.javaClass.getMethod("getAction").invoke(action)!!
-        method(fn, "invoke", 1).apply { isAccessible = true }.invoke(fn, annotated(cl, text))
+        return method(fn, "invoke", 1).apply { isAccessible = true }.invoke(fn, annotated(cl, text)) == true
     }
 
     private fun focusedField(view: View): Any? {

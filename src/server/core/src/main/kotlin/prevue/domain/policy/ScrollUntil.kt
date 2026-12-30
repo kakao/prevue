@@ -32,11 +32,13 @@ object ScrollUntil {
         constructor(tree: LiveTree) : this(tree.states, tree.semantics, tree)
     }
 
+    data class Match(val item: SeenItem, val whole: Boolean)
+
     sealed interface Watch {
         val span: Int
         fun needs(seen: Observed): Source?
         fun sight(seen: Observed): Sight
-        fun found(after: LiveTree, ours: (String) -> Boolean = { true }): SeenItem?
+        fun found(after: LiveTree, ours: (String) -> Boolean = { true }): Match?
     }
 
     fun watch(target: Target, before: LiveTree, pane: ScrollReport.Pane): Watch {
@@ -106,7 +108,7 @@ object ScrollUntil {
             return sight(hits.isNotEmpty(), hits.any { full(s, origin, it) })
         }
 
-        override fun found(after: LiveTree, ours: (String) -> Boolean): SeenItem? {
+        override fun found(after: LiveTree, ours: (String) -> Boolean): Match? {
             val s = after.states.firstOrNull { it.id == id } ?: return null
             val o = ScrollReport.origin(s, pane.frame) ?: origin
             val match = s.items.filter { shown(s, o, it) > 0 }.filter { item ->
@@ -122,7 +124,8 @@ object ScrollUntil {
                 is Want.Index -> want.spec.toString()
                 is Want.Text -> ScrollReport.at(after, box, ours)
             }
-            return SeenItem(pick.index, pick.key, box, round(shown(s, o, pick)), at, ScrollReport.within(after.semantics, box))
+            val item = SeenItem(pick.index, pick.key, box, round(shown(s, o, pick)), at, ScrollReport.within(after.semantics, box))
+            return Match(item, full(s, o, pick))
         }
 
         private fun inView(s: ListState) = s.items.filter { shown(s, origin, it) > 0 }
@@ -147,11 +150,12 @@ object ScrollUntil {
             return sight(hits.isNotEmpty(), hits.any(::full))
         }
 
-        override fun found(after: LiveTree, ours: (String) -> Boolean): SeenItem? {
+        override fun found(after: LiveTree, ours: (String) -> Boolean): Match? {
             val ordered = ordered(hits(after.semantics), pane) { listOf(it.left, it.top, it.right, it.bottom) }
             val pick = ordered.firstOrNull(::full) ?: ordered.firstOrNull() ?: return null
             val box = listOf(pick.left, pick.top, pick.right, pick.bottom)
-            return SeenItem(null, null, box, round(shown(pick)), ScrollReport.at(after, box, ours), pick.semantics)
+            val item = SeenItem(null, null, box, round(shown(pick)), ScrollReport.at(after, box, ours), pick.semantics)
+            return Match(item, full(pick))
         }
 
         private fun hits(nodes: List<SemanticNode>) = nodes.filter { n ->
@@ -181,7 +185,7 @@ object ScrollUntil {
             return sight(all.isNotEmpty(), all.any { NodeTarget.shown(it.node, tree) })
         }
 
-        override fun found(after: LiveTree, ours: (String) -> Boolean): SeenItem? {
+        override fun found(after: LiveTree, ours: (String) -> Boolean): Match? {
             val all = pool(after)
             val ordered = ordered(all.map { it.node }, pane) { it.sameBox }
             val node = ordered.firstOrNull { NodeTarget.shown(it, after) } ?: ordered.firstOrNull() ?: return null
@@ -189,10 +193,11 @@ object ScrollUntil {
             val inList = NodeTarget.number(NodeTarget.candidates(after.nodes, spec), after.lists).list != null
             val seen = NodeTarget.visibleBox(node, after)
             val shown = main(seen, pane.vertical).coerceAtLeast(0).toDouble() / main(node.sameBox, pane.vertical).coerceAtLeast(1)
-            return SeenItem(
+            val item = SeenItem(
                 if (inList) n.n - 1 else null, null, node.sameBox, round(minOf(1.0, shown)),
                 ScrollReport.touchAt(after, node.sameBox, spec), ScrollReport.within(after.semantics, node.sameBox),
             )
+            return Match(item, NodeTarget.shown(node, after))
         }
 
         private fun pool(tree: LiveTree) =

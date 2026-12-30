@@ -1,5 +1,7 @@
 package prevue.application.service
 
+import prevue.domain.model.TextEntry
+import prevue.domain.model.InputDelivery
 import prevue.application.port.LiveLook
 import prevue.domain.model.Cover
 import prevue.domain.model.ViewNode
@@ -113,9 +115,9 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         return input("touch:$type", when (type.lowercase()) { "press" -> true; "drag" -> null; else -> false })
     }
 
-    fun type(text: String): Pair<Long, String?> {
-        val why = current().type(text)
-        return input("type") to why
+    fun type(text: String): Pair<Long, TextEntry> {
+        val entry = current().type(text)
+        return input("type") to entry
     }
 
     fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> {
@@ -124,20 +126,24 @@ internal class LiveLoop(private val sessions: LiveSessionFactory, private val no
         return seq to s.scroll(x, y, dx, dy)
     }
 
-    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Rider): Pair<Long, Boolean> {
+    data class WheelResult(val seq: Long, val ok: Boolean, val delivery: InputDelivery)
+
+    suspend fun seek(x: Int, y: Int, dx: Float, dy: Float, pieces: Int, rider: Rider): WheelResult {
         val s = current()
         val seq = input("wheel")
         val sample = suspend { rider.frame(s) }
         for (i in 0 until pieces) {
-            if (!s.scroll(x, y, dx / pieces, dy / pieces)) return seq to false
+            if (!s.scroll(x, y, dx / pieces, dy / pieces)) {
+                return WheelResult(seq, false, if (i == 0) InputDelivery.UNKNOWN else InputDelivery.SENT)
+            }
             // 외부: Compose의 휠 스크롤은 프레임 시계로 이어 가는 애니메이션이라 조각 사이에 프레임이 돌아야 움직인다
-            frame(now(), SEEK_FRAME_MS) ?: return seq to false
+            frame(now(), SEEK_FRAME_MS) ?: return WheelResult(seq, false, InputDelivery.SENT)
             sample()
             if (rider.stop(s) { catchUp(sample) }) break
         }
         val ended = s.scroll(x, y, 0f, 0f)
         catchUp(sample)
-        return seq to ended
+        return WheelResult(seq, ended, InputDelivery.SENT)
     }
 
     private suspend fun catchUp(each: suspend () -> Unit) {
