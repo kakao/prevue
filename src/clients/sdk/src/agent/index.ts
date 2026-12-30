@@ -34,7 +34,7 @@ export type AgentResult<C extends ServerCommand> = {
   completion: 'result';
   status: number;
   body: Verdict<C>;
-};
+} | { completion: 'failed'; status: number; body: unknown };
 
 function flag(value: unknown) {
   return value === null || typeof value === 'boolean';
@@ -44,6 +44,9 @@ export async function sendAgent<C extends ServerCommand>(
   transport: AgentTransport, command: C, input: AgentInput<NoInfer<C>>, context?: Context,
 ): Promise<AgentResult<C>> {
   const { status, body } = await transport(agentRequest(command, input, context));
+  if ((status < 200 || status >= 300) && (!object(body) || !Object.hasOwn(body, 'exitCode'))) {
+    return { completion: 'failed', status, body };
+  }
   const spec = commands[command];
   if (!object(body) || !Number.isInteger(body.exitCode) ||
       ('ok' in body && typeof body.ok !== 'boolean') ||

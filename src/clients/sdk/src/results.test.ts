@@ -30,6 +30,7 @@ it('keeps server verdicts on partial success, missing targets and command errors
   for (const response of [missed, choose]) {
     const result = await sendAgent(reply(response), 'touch', { at: 'A.kt:3' });
     expect(result).toEqual({ completion: 'result', status: response.status, body: response.example });
+    if (result.completion !== 'result') throw Error('Expected command verdict');
     expect(result.body.inputSent).toBe(false);
   }
   expect((await sendAgent(reply(stale), 'wait', {})).body).toMatchObject({ exitCode: 1, rendered: true, fresh: false });
@@ -43,4 +44,13 @@ it('does not label a rejected viewer request as accepted or accept incomplete ve
   await expect(sendAgent(reply(accepted), 'touch', point)).rejects.toThrow(TypeError);
   await expect(sendAgent(reply({ status: 200, example: { exitCode: 0 } }), 'touch', point)).rejects.toThrow(TypeError);
   await expect(sendViewer(reply({ status: 200, example: {} }), 'touch', point)).rejects.toThrow(TypeError);
+});
+
+it('preserves HTTP failures before dispatch separately from command verdicts', async () => {
+  for (const error of [{ status: 401, example: { ok: false, error: 'Authentication required' } },
+    { status: 500, example: 'No command response' }]) {
+    expect(await sendAgent(reply(error), 'touch', point)).toEqual({
+      completion: 'failed', status: error.status, body: error.example,
+    });
+  }
 });

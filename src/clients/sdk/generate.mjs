@@ -13,12 +13,21 @@ deepStrictEqual(agent.answer.image, ['rendered', 'fresh']);
 const common = {};
 const commonKeys = new Map();
 
+function intRange(name, spec) {
+  if (!['x', 'y', 'index', 'line', 'width'].includes(name)) return spec;
+  return {
+    ...spec,
+    min: Math.max(spec.min ?? -Infinity, -2147483648),
+    max: Math.min(spec.max ?? Infinity, 2147483647),
+  };
+}
+
 function share(command, route, key, wire = key) {
   const { kind, choices, min, max } = commands[command].args.find(arg => arg.name === key);
   const field = routes[route].body[wire];
   const type = { number: 'number', count: 'number', switch: 'boolean', choice: 'string', word: 'string' }[kind];
   deepStrictEqual([field.type, field.choices, !!field.nullable], [type, choices, false], route + '.' + wire);
-  common[key] = { kind, choices, min, max };
+  common[key] = intRange(key, { kind, choices, min, max });
   for (const [owner, name] of [[commands[command], key], [routes[route], wire]]) {
     if (!commonKeys.has(owner)) commonKeys.set(owner, new Map());
     commonKeys.get(owner).set(name, key);
@@ -36,8 +45,11 @@ share('focus', 'system_ui', 'systemUi');
 
 function field(owner, name, spec) {
   const key = commonKeys.get(owner)?.get(name);
-  if (!key) return name + ': ' + json(spec);
-  const extra = { required: spec.required, wire: key === name ? undefined : name };
+  if (!key) return name + ': ' + json(intRange(name, spec));
+  const extra = {
+    required: spec.required, opposite: spec.opposite, default: spec.default,
+    wire: key === name ? undefined : name,
+  };
   return key + ': { ...common.' + key + ', ' + properties(extra) + ' }';
 }
 

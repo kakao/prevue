@@ -65,7 +65,7 @@ export const routes = {
     method: "POST", path: "/viewer/point", reply: "point", completion: "result",
     fields: {
       fileName: {"kind":"string","required":true},
-      line: {"kind":"number","required":true},
+      line: {"kind":"number","required":true,"min":-2147483648,"max":2147483647},
       node: {"kind":"string","required":false,"nullable":true},
       chain: {"kind":"string[]","required":false},
       userChain: {"kind":"string[]","required":false},
@@ -129,7 +129,7 @@ export const routes = {
   viewport: {
     method: "POST", path: "/stream/viewport", reply: "accepted", completion: "accepted",
     fields: {
-      width: {"kind":"number","required":false,"nullable":true},
+      width: {"kind":"number","required":false,"nullable":true,"min":-2147483648,"max":2147483647},
       viewer: {"kind":"string","required":false},
     },
   },

@@ -7,19 +7,22 @@ type Group<T, Keys> = Required<Pick<T, Extract<Keys, keyof T>>>;
 type Alternatives<T, Groups, All = Groups> = Groups extends readonly string[]
   ? Group<T, Groups[number]> & Partial<Record<Exclude<Extract<All, readonly string[]>[number], Groups[number]>, never>>
   : never;
-type Constraint<T, R> =
+type NotBoth<F, A extends string, B extends string> = F extends Record<A, { opposite: B }> & Record<B, { opposite: A }>
+  ? Partial<Record<A, true> & Record<B, false>> | Partial<Record<A, false> & Record<B, true>>
+  : Partial<Record<A, false>> | Partial<Record<B, false>>;
+type Constraint<T, F, R> =
   R extends { rule: 'exactlyOne'; of: infer G extends readonly (readonly string[])[] } ? Alternatives<T, G[number]> :
   R extends { rule: 'atLeastOne'; of: infer G extends readonly (readonly string[])[] } ? RequiredGroup<T, G[number]> :
   R extends { rule: 'onlyWith'; of: readonly [readonly [infer K extends string], readonly (infer Other)[]] }
     ? ({ [P in K]?: false } | Group<T, Other>) :
   R extends { rule: 'notBoth'; of: readonly [readonly [infer A extends string], readonly [infer B extends string]] }
-    ? ({ [P in A]?: false } | { [P in B]?: false }) : unknown;
+    ? NotBoth<F, A, B> : unknown;
 type RequiredGroup<T, G> = G extends readonly string[] ? Group<T, G[number]> : never;
-type Constraints<T, Rules> = Rules extends readonly [infer Head, ...infer Tail]
-  ? Constraint<T, Head> & Constraints<T, Tail> : unknown;
+type Constraints<T, F, Rules> = Rules extends readonly [infer Head, ...infer Tail]
+  ? Constraint<T, F, Head> & Constraints<T, F, Tail> : unknown;
 
 export type AgentInput<C extends Command> = C extends Command
-  ? Args<C> & Constraints<Args<C>, (typeof commands)[C]['rules']> : never;
+  ? Args<C> & Constraints<Args<C>, (typeof commands)[C]['fields'], (typeof commands)[C]['rules']> : never;
 
 function absolute(value: unknown) {
   return typeof value === 'string' && value.startsWith('/');

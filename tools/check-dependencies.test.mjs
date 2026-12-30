@@ -113,6 +113,12 @@ for (const client of ['agent', 'viewer']) {
       declare const transport: Parameters<typeof ${send}>[0];
     `;
     const good = check(folder, imports + `
+      ${agent ? `
+        import { validateAgentInput, type AgentInput } from '@prevue/sdk/agent';
+        const stop: AgentInput<'stop'> = { all: false, mine: false };
+        const focus: AgentInput<'focus'> = { index: 1, on: true, off: false };
+        validateAgentInput('stop', stop);
+      ` : ''}
       const point: TouchInput = { x: 1, y: 2, action: "press" };
       const reply = await ${send}(transport, "touch", point);
       if (reply.completion === "${agent ? 'result' : 'accepted'}") {
@@ -128,6 +134,7 @@ for (const client of ['agent', 'viewer']) {
       `${send}(transport, "touch", { x: 1, y: 2, type: "tap" });`,
       `const completion: "${agent ? 'accepted' : 'result'}" = reply.completion;`,
       ...agent ? [
+        'sendAgent(transport, "focus", { index: 1, on: false, off: false });',
         'sendAgent(transport, "start", { classpath: "/app" });',
         'sendAgent(transport, "touch", { at: "A.kt:1", x: 1, y: 2 });',
         'sendAgent(transport, "touch", { at: "A.kt:1", thumb: true });',

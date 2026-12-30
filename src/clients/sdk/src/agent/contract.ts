@@ -6,7 +6,7 @@ export const commands = {
     route: {"method":"POST","path":"/show"}, outcome: true, draws: true, rules: [],
     fields: {
       target: {"kind":"target","required":true},
-      index: {"kind":"count","required":false,"min":0},
+      index: {"kind":"count","required":false,"min":0,"max":2147483647},
       params: {"kind":"pairs","required":false},
       timeout: {"kind":"count","required":false,"min":1,"max":110,"default":50},
       detail: {"kind":"switch","required":false},
@@ -51,7 +51,7 @@ export const commands = {
   card: {
     route: {"method":"POST","path":"/card"}, outcome: true, draws: true, rules: [],
     fields: {
-      index: {"kind":"count","required":true,"min":0},
+      index: {"kind":"count","required":true,"min":0,"max":2147483647},
       force: {"kind":"switch","required":false},
       lang: {"kind":"language","required":false},
       project: {"kind":"path","required":false},

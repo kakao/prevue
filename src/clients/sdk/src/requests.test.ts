@@ -106,3 +106,24 @@ it('rejects invalid viewer variants and agent capabilities even from untyped cal
   ];
   for (const [name, input] of invalid) expect(() => viewerRequest(name as never, input as never)).toThrow(TypeError);
 });
+
+it('keeps coordinates and card numbers in the server Int range without narrowing render times', () => {
+  for (const index of [2147483648, 4294967296]) {
+    expect(() => agentRequest('focus', { index })).toThrow(TypeError);
+    expect(() => viewerRequest('focus', { index })).toThrow(TypeError);
+    expect(() => agentRequest('card', { index })).toThrow(TypeError);
+    expect(() => viewerRequest('viewport', { width: index })).toThrow(TypeError);
+    expect(() => viewerRequest('point', { fileName: 'A.kt', line: index })).toThrow(TypeError);
+    expect(() => agentRequest('touch', { x: index, y: 0 })).toThrow(TypeError);
+    expect(() => viewerRequest('wheel', { x: 0, y: index, dx: 0, dy: 0 })).toThrow(TypeError);
+  }
+  expect(() => viewerRequest('touch', { x: 1, y: -2147483649 })).toThrow(TypeError);
+  expect(agentRequest('touch', { x: -2147483648, y: 2147483647 })).toHaveProperty('body.x', -2147483648);
+  expect(agentRequest('render', { at: 4294967296 })).toHaveProperty('body.at', 4294967296);
+});
+
+it('normalizes opposite switches before enforcing mutual exclusion', () => {
+  expect(() => validateAgentInput('focus', { index: 1, on: false, off: false })).toThrow(TypeError);
+  expect(validateAgentInput('focus', { index: 1, on: true, off: false })).toEqual({ index: 1, on: true });
+  expect(validateAgentInput('stop', { mine: false, all: false })).toEqual({});
+});
