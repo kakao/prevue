@@ -1,0 +1,9 @@
+{
+  "name": "@prevue/agent",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": { "@prevue/sdk": "*" },
+  "devDependencies": { "@types/node": "24.19.5" }
+}

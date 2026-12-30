@@ -19,7 +19,7 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 
 ## 빌드하고 띄운다
 
-이 워크트리에서 `python3 tools/setup-offline.py`를 실행하면 받아 둔 툴체인으로 `build/plugin`에 굽는다. `src/clients/viewer`의 `node_modules`가 필요하다. 뷰어 검사용 `fixtures/pearl`은 아래 `viewer-up.py`가 빌드 · 덤프 · 서버 기동까지 하고 뷰어 URL을 낸다. 툴체인이 없으면 오프라인 확인을 멈춘다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/kmp-legacy` · `fixtures/pearl-demo`)다. 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)을 따른다.
+이 워크트리에서 `python3 tools/setup-offline.py`를 실행하면 받아 둔 툴체인으로 `build/plugin`에 굽는다. 루트에서 `npm ci`로 설치한 `node_modules`가 필요하다. 뷰어 검사용 `fixtures/pearl`은 아래 `viewer-up.py`가 빌드 · 덤프 · 서버 기동까지 하고 뷰어 URL을 낸다. 툴체인이 없으면 오프라인 확인을 멈춘다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/kmp-legacy` · `fixtures/pearl-demo`)다. 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)을 따른다.
 
 **서버는 이 워크트리의 홈과 따로 둔 포트에 띄운다.** 공용 홈의 다른 서버와 섞이지 않게 한다. 툴체인과 덤프는 `~/.prevue`에서 읽는다.
 

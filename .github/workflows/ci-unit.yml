@@ -34,15 +34,14 @@ jobs:
         with:
           python-version: "3.9"
 
-      - name: Set up Node for viewer development
+      - name: Set up Node for development
         uses: actions/setup-node@v4
         with:
-          node-version-file: src/clients/viewer/.node-version
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: src/clients/viewer/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Install viewer development dependencies
-        working-directory: src/clients/viewer
+      - name: Install workspace dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Bake the viewer
@@ -54,8 +53,7 @@ jobs:
       - name: Exercise the development MCP client and capture cleanup
         run: node --test tools/prevue-mcp.test.mjs tools/readme-shots.test.mjs
 
-      - name: Viewer unit tests
-        working-directory: src/clients/viewer
+      - name: TypeScript unit tests
         run: npm test
 
       - name: Set up the JDK

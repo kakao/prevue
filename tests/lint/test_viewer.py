@@ -29,20 +29,20 @@ class NodeDeps(unittest.TestCase):
 
     PACKAGE = {}
     for name in viewer.PACKAGES:
-        PACKAGE["src/clients/viewer/node_modules/%s/package.json" % name] = '{"exports": {".": {"types": "./t.d.ts", "default": "./lib/index.mjs"}}}'
-        PACKAGE["src/clients/viewer/node_modules/%s/lib/index.mjs" % name] = ""
+        PACKAGE["node_modules/%s/package.json" % name] = '{"exports": {".": {"types": "./t.d.ts", "default": "./lib/index.mjs"}}}'
+        PACKAGE["node_modules/%s/lib/index.mjs" % name] = ""
 
     def test_패키지가_없으면_npm_ci_를_안내한다(self):
-        self.assertIn("npm ci --prefix src/clients/viewer", self.problem({}))
+        self.assertIn("npm ci", self.problem({}))
         files = dict(self.PACKAGE)
-        del files["src/clients/viewer/node_modules/stylelint/package.json"]
+        del files["node_modules/stylelint/package.json"]
         self.assertIn("stylelint", self.problem(files))
 
     def test_받다_멈춰_진입_파일이_없으면_없는_것이다(self):
         files = dict(self.PACKAGE)
-        del files["src/clients/viewer/node_modules/eslint/lib/index.mjs"]
+        del files["node_modules/eslint/lib/index.mjs"]
         self.assertIn("eslint", self.problem(files))
-        files = dict(self.PACKAGE, **{"src/clients/viewer/node_modules/eslint/package.json": '{"main": "./lib/'})
+        files = dict(self.PACKAGE, **{"node_modules/eslint/package.json": '{"main": "./lib/'})
         self.assertIn("eslint", self.problem(files))
 
     def test_node_가_없으면_그것을_말한다(self):
@@ -92,7 +92,7 @@ class Check(unittest.TestCase):
     def test_린트가_돌지_못하면_검사를_못_한_것이다(self):
         with self.assertRaises(RuntimeError) as caught:
             viewer.check(tree({"src/clients/viewer/static/a.css": ".a { padding: 12px"}))
-        self.assertIn("npm ci --prefix src/clients/viewer", str(caught.exception))
+        self.assertIn("npm ci", str(caught.exception))
         with self.assertRaises(RuntimeError):
             viewer.check(tree({"other/a.css": ""}))
 
