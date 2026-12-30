@@ -25,6 +25,7 @@ let current = { ...board, version: version++, screen: 'empty', tabs: [], board: 
 const asked = [], opened = [], sheetAsked = [];
 const WIDE = files[4].path;
 let inFlight = 0, delay = 120, brokenImage = null, slowImage = null, serverDown = true, filesReady = true, filesAsked = 0;
+const { promise: firstCards, resolve: answerCards } = Promise.withResolvers();
 const filesReply = () => previewFilesReply('gallery', { ready: filesReady, files: filesReady ? files : [], composables: [] });
 filesReply();
 const streams = new Set();
@@ -43,6 +44,7 @@ const server = createServer(async (request, response) => {
     const file = url.searchParams.get('file');
     asked.push(file);
     ++inFlight;
+    await firstCards;
     await new Promise(r => setTimeout(r, delay));
     inFlight--;
     const image = file === WIDE ? { url: '/prevue.svg', w: 650, h: 300 } : { url: '/prevue.svg', w: 300, h: 650 };
@@ -144,6 +146,7 @@ try {
   await check(`document.querySelectorAll('#galleryView [data-gallery=card][data-state="loading"] [data-gallery=cover][data-veil="wait"]').length>0 && !document.querySelector('#galleryView [data-gallery=card][data-state="loading"] [data-gallery=stack]') && !document.querySelector('#galleryView .gveil')`, '그림이 오기 전에는 판 없이 타일이 기다린다');
   await check(`getComputedStyle(document.querySelector('#galleryView [data-gallery=cover][data-veil="wait"]'),'::before').animationName==='gcard-breathe'`, '기다리는 타일은 숨쉰다');
   await check(`[...document.querySelectorAll('#galleryView [data-gallery=slot]')].filter(el=>{const r=el.getBoundingClientRect();return r.top>innerHeight}).every(el=>!el.querySelector('[data-veil]'))`, '화면 밖 카드는 숨쉬지 않는다');
+  answerCards();
 
   const shown = await evaluate(visible);
   await until(`(${visible}).every(p=>document.querySelector('#galleryView [data-gallery=slot][data-path="'+CSS.escape(p)+'"] [data-gallery=card]').dataset.state!=='loading')`);
@@ -691,6 +694,7 @@ try {
   await check(`__errors.length===0`, '다시 띄운 뷰어에서도 브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
+  answerCards();
   await browser?.close();
   for (const r of streams) r.end();
   server.closeAllConnections();
