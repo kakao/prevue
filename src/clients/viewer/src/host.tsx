@@ -1,11 +1,10 @@
-import type { RailHosts } from './components/FileRail';
 import type { BoardHosts } from './components/PreviewBoard';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
   bar: HTMLElement; brand: HTMLElement; app: HTMLElement;
-  rail: RailHosts; stale: HTMLElement; board: BoardHosts; help: HTMLElement;
+  railAll: HTMLElement; stale: HTMLElement; board: BoardHosts; help: HTMLElement;
   vacant: HTMLElement; chooser: HTMLElement;
 };
 
@@ -14,7 +13,7 @@ export function findHosts(viewer: HTMLElement): Hosts {
   const panel = (id: string) => viewer.parentElement!.querySelector<HTMLElement>(':scope > #' + id)!;
   return {
     bar: $('bar'), brand: $('brand'), app: $('app'),
-    rail: { rail: $('rail'), list: $('railList'), empty: $('railEmpty'), open: $('railOpen'), all: $('railAll'), toggle: $('railToggle'), scrim: $('railScrim') },
+    railAll: $('railAll'),
     stale: $('staleBar'), board: { view: $('boardView'), cards: $('cards') },
     help: panel('help'),
     vacant: $('vacantView'), chooser: panel('chooser'),

@@ -95,7 +95,7 @@ class ScriptNewComments(unittest.TestCase):
 class ScriptStale(unittest.TestCase):
     def test_고친_파일에_남은_주석을_이어진_덩어리마다_짚는다(self):
         shell = "#!/bin/sh\n# 첫 줄\n# 둘째 줄\nset -u\necho 1 # 끝\n"
-        self.assertEqual(comments.script_stale("src/clients/mcp/bin/prevue-mcp", shell), [2, 5])
+        self.assertEqual(comments.script_stale("src/mcp/bin/prevue-mcp", shell), [2, 5])
         python = "# 머리\nx = 1  # 끝\n\n# 홀로\ny = '# 아님'\n"
         self.assertEqual(comments.script_stale("src/launcher/a.py", python), [1, 4])
 
@@ -103,7 +103,7 @@ class ScriptStale(unittest.TestCase):
         python = "#!/usr/bin/env python3\n# coding: utf-8\nimport a  # noqa: E402\n\n# 외부: macOS 기본 python 은 3.9 다\nx = 1\n"
         self.assertEqual(comments.script_stale("src/launcher/a.py", python), [])
         shell = "#!/bin/sh\n\n# shellcheck disable=SC2086\nset -u\n"
-        self.assertEqual(comments.script_stale("src/clients/mcp/bin/prevue-mcp", shell), [])
+        self.assertEqual(comments.script_stale("src/mcp/bin/prevue-mcp", shell), [])
 
     def test_이어진_외부_블록은_짚는다(self):
         self.assertEqual(comments.script_stale("src/launcher/a.py", "x = 1\n# 외부: 첫 줄\n# 둘째 줄\n"), [2])
@@ -128,11 +128,11 @@ class Scope(unittest.TestCase):
         self.assertTrue(lint.script_file("plugin/bin/prevue-mcp"))
         self.assertTrue(lint.script_file("plugin/runtime/prevue_plan.py"))
         self.assertFalse(lint.script_file("plugin/runtime/help/wait.txt"))
-        self.assertTrue(lint.script_file("src/clients/mcp/bin/prevue-mcp"))
+        self.assertTrue(lint.script_file("src/mcp/bin/prevue-mcp"))
         self.assertTrue(lint.script_file("src/launcher/prevue_plan.py"))
-        self.assertFalse(lint.script_file("src/clients/mcp/help/wait.txt"))
+        self.assertFalse(lint.script_file("src/mcp/help/wait.txt"))
         for path in ("tools/dev_client.py", "tools/fixture-warmup.py", "tools/setup-offline.py", "tools/stop-worktree.py",
-                     "src/clients/mcp/bin/prevue-mcp", "src/launcher/a.py", "src/clients/sdk/a.py", "src/clients/mcp/a.py"):
+                     "src/mcp/bin/prevue-mcp", "src/launcher/a.py", "src/clients/agent/a.py", "src/mcp/a.py"):
             self.assertTrue(lint.script_source(path))
         self.assertFalse(lint.script_source("plugin/bin/prevue-mcp"))
         self.assertFalse(lint.script_source("plugin/runtime/launcher/a.py"))
@@ -171,7 +171,7 @@ class Touched(unittest.TestCase):
         self.assertEqual(lint.touched_files(self.base), sorted([KT, "src/clients/viewer/src/edited.ts", "src/clients/viewer/src/trimmed.ts"]))
 
     def test_닿은_셸과_파이썬의_옛_주석은_stale_새_주석은_new로_한_번씩만_짚는다(self):
-        launcher, entry = "src/launcher/a.py", "src/clients/mcp/bin/prevue-mcp"
+        launcher, entry = "src/launcher/a.py", "src/mcp/bin/prevue-mcp"
         self.write(launcher, "# 옛\nx = 1\n")
         self.write(entry, "#!/bin/sh\n# 옛\nset -u\n")
         self.write("src/launcher/same.py", "# 닿지 않음\nz = 1\n")
@@ -187,7 +187,7 @@ class Touched(unittest.TestCase):
         new = lint.new_script_comments(base)
         self.assertEqual([(f.path, f.line, f.rule) for f in new], [(launcher, 3, "comment/new")])
         stale = lint.stale_comments(lint.touched_files(base), new)
-        self.assertEqual([(f.path, f.line, f.rule) for f in stale], [(entry, 2, "comment/stale"), (launcher, 1, "comment/stale")])
+        self.assertEqual([(f.path, f.line, f.rule) for f in stale], sorted([(entry, 2, "comment/stale"), (launcher, 1, "comment/stale")]))
 
     def test_읽지_못하는_파이썬은_검사를_못_했다로_멈춘다(self):
         self.write("src/launcher/broken.py", 's = """열린 채\n')

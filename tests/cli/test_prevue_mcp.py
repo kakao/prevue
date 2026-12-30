@@ -1,4 +1,4 @@
-"""clients/mcp/prevue_mcp.py — 공용 명령마다 도구 하나, 인자는 nextCall 그대로, 판정은 응답 안에. 실행: python3 -m unittest discover -s tests/cli"""
+"""mcp/prevue_mcp.py — 공용 명령마다 도구 하나, 인자는 nextCall 그대로, 판정은 응답 안에. 실행: python3 -m unittest discover -s tests/cli"""
 
 import base64
 import glob
@@ -14,10 +14,10 @@ import unittest
 from unittest import mock
 
 from cli_source import SRC, REPO
-from clients.mcp import prevue_mcp as M  # noqa: E402
-from clients.mcp.job import TimedOut  # noqa: E402
-from clients.sdk import commands  # noqa: E402
-from clients.sdk.client import Reply  # noqa: E402
+from mcp import prevue_mcp as M  # noqa: E402
+from mcp.job import TimedOut  # noqa: E402
+from clients.agent import commands  # noqa: E402
+from clients.agent.client import Reply  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.join(HERE, "..", "..", "plugin")
@@ -468,7 +468,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
 
     def test_launcher_starts_the_server_or_stops_without_python(self):
-        launcher = str(SRC / "clients/mcp/bin/prevue-mcp")
+        launcher = str(SRC / "mcp/bin/prevue-mcp")
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
         done = subprocess.run(["sh", launcher], input=request, stdout=subprocess.PIPE, universal_newlines=True, timeout=30)
         self.assertEqual(json.loads(done.stdout)["result"], {})

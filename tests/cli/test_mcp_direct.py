@@ -14,10 +14,10 @@ import unittest
 from unittest import mock
 
 from cli_source import copy_client
-from clients.mcp import prevue_mcp as M
-from clients.mcp import job as jobs
-from clients.mcp.job import Job, Stopped, TimedOut
-from clients.sdk.contract import COMMANDS
+from mcp import prevue_mcp as M
+from mcp import job as jobs
+from mcp.job import Job, Stopped, TimedOut
+from clients.agent.contract import COMMANDS
 from launcher.locations import ROOT
 from test_plan import P, fake_sdk
 from test_seat import SlowServer

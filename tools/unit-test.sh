@@ -10,7 +10,7 @@ set -u
 SELF="$0"
 cd "$(dirname "$0")/.."
 
-INPUTS="src/clients/watcher src/server src/contract plugin/devices src/launcher src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
+INPUTS="src/clients/watcher src/server src/contract plugin/devices src/launcher src/mcp src/clients/agent src/clients/viewer skills-src tools/gen-agents.sh"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0
@@ -28,9 +28,9 @@ fi
 # CI 는 python 3.9 로 돈다 — 있으면 그것으로 돌려 3.9 에서만 깨지는 문법을 밀기 전에 잡는다
 PY="$(command -v python3.9 || command -v python3)"
 if "$PY" -m unittest discover -s tests/cli; then
-  echo "통과  MCP · SDK · 실행기($("$PY" --version 2>&1))"
+  echo "통과  MCP · 에이전트 클라이언트 · 실행기($("$PY" --version 2>&1))"
 else
-  echo "실패  MCP · SDK · 실행기"
+  echo "실패  MCP · 에이전트 클라이언트 · 실행기"
   FAIL=1
 fi
 

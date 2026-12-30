@@ -16,7 +16,7 @@ function update(next: Partial<Layer>) {
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const snapshot = () => layer;
-export const useLayer = () => useSyncExternalStore(subscribe, snapshot);
+export const useLayer = () => useSyncExternalStore(subscribe, snapshot, snapshot);
 export const currentLayer = () => layer;
 
 let shown = false, asked = 0;
