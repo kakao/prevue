@@ -168,7 +168,8 @@ try {
   await until([DRAWN, FAILED, WAITING].map(index => `${visible(index)} && ${image(index)}.src.endsWith('turn=4')`).join(' && '));
   await check(`${visible(DRAWN)} && ${visible(FAILED)} && ${visible(WAITING)}`, '새 그림이 오면 보인다');
 
-  for (const [width, height] of [[480, 434.4], [1440, 480]]) {
+  await send('Emulation.setScrollbarsHidden', { hidden: true });
+  for (const [width, height] of [[480, 450.7], [1440, 480]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await until(`innerWidth===${width}`);
     await pause(300);
