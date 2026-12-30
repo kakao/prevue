@@ -18,7 +18,7 @@ describe('createResizeQueue', () => {
     const send = vi.fn()
       .mockReturnValueOnce(first.result)
       .mockReturnValueOnce(last.result);
-    const request = createResizeQueue(send);
+    const request = createResizeQueue(send, new AbortController().signal);
 
     const sent = request({ size: 'original' });
     const replaced = request({ size: '320x640' });
@@ -38,7 +38,7 @@ describe('createResizeQueue', () => {
   it('continues with the waiting request after a send fails', async () => {
     const first = deferredSend();
     const send = vi.fn().mockReturnValueOnce(first.result).mockResolvedValueOnce(undefined);
-    const request = createResizeQueue(send);
+    const request = createResizeQueue(send, new AbortController().signal);
     const sent = request({ size: 'original' });
     const waiting = request({ size: '320x640' });
 
@@ -47,5 +47,19 @@ describe('createResizeQueue', () => {
     await expect(sent).resolves.toBe('failed');
     await expect(waiting).resolves.toBe('sent');
     expect(send.mock.calls).toEqual([[{ size: 'original' }], [{ size: '320x640' }]]);
+  });
+
+  it('retires both sizes on close and never sends the queued size after a late response', async () => {
+    const first = deferredSend();
+    const send = vi.fn().mockReturnValue(first.result);
+    const controller = new AbortController();
+    const request = createResizeQueue(send, controller.signal);
+    const sent = request({ size: 'original' });
+    const queued = request({ size: '320x640' });
+    controller.abort();
+    await expect(Promise.all([sent, queued])).resolves.toEqual(['superseded', 'superseded']);
+    first.resolve();
+    await expect(request({ size: '673x841' })).resolves.toBe('superseded');
+    expect(send).toHaveBeenCalledOnce();
   });
 });

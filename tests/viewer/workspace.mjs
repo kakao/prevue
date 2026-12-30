@@ -393,6 +393,24 @@ try {
   await exit();
   await post("/show", { target: boardFile, index: null, params: {}, by: "test" });
   await until(`__store.st.board?.file===${JSON.stringify(boardFile)}`);
+  await post("/focus", { index: 0, on: true });
+  await ready();
+  await until(`!document.querySelector('.morph') && !document.documentElement.classList.contains('vt-workspace')`);
+  await evaluate(`(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = update => {
+      const hidden = [...document.querySelectorAll('.deco-off')];
+      const vt = start(update);
+      queueMicrotask(() => {
+        dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+        window.__restored = hidden.length > 0 && hidden.every(el => !el.classList.contains('deco-off'));
+      });
+      return vt;
+    };
+  })()`);
+  await post("/viewer/exit");
+  await until(`window.__restored !== undefined`);
+  await check(`__restored && !__store.st && !document.querySelector('.morph')`, "복귀 화면을 그리기 전에 세션이 종료되어도 조작부가 복원됨");
   await check(`__errors.length===0`, "브라우저 오류 0");
   console.log(`총 ${checked}개 통과`);
 } finally {

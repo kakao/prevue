@@ -1,13 +1,14 @@
 import { stopStream } from '../runtime/pictures';
-import { get, post, reportStreamWidth, viewerStream } from '../runtime/api';
+import { get, post } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
-import { frameMorph, freeze, hold, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
+import { frameMorph, freeze, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../runtime/board';
 import { store } from '../runtime/store';
 import { phrase } from '../runtime/strings';
 import { findCard, type Focus, type ViewerState } from '../state';
 import { drag, dropPress, letGo, press, pressing, release, wheel } from './input';
 import { byPick, clearPick, containScale, flatten, hitIn, hover, leave, narrow, noteShown, outline, pointAt, pointedImage, posIn, type Hit, type TreeNode } from './point';
+import { createPickRequests } from './pick-life';
 import { createResizeController } from './resize';
 import { zoomView } from './view';
 import { clampZoom, frameOrigin, realZoom, rebaseZoom, wheelInput, zoomAt, zoomLabel, zoomTransform, type Zoom } from './zoom';
@@ -31,7 +32,7 @@ type Flight = { m: ReturnType<typeof frameMorph>; same: boolean; hidden: HTMLEle
 
 export type Workspace = ReturnType<typeof createWorkspace>;
 
-export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, marks, scene, insetMarks, geometry, panel, zoomCtl, header }: WorkspaceParts) {
+export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, marks, scene, insetMarks, geometry, panel, zoomCtl, header }: WorkspaceParts, signal: AbortSignal) {
   let all: Hit[] = [], nodes: Hit[] = [], ready = false;
 
   function renarrow() { if (ready) nodes = narrow(all); }
@@ -72,20 +73,23 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     viewportTimer = window.setTimeout(() => {
       if (resizeUI.moving()) { reportViewport(); return; }
       const w = Math.round(shot.offsetWidth * devicePixelRatio * zoom.z);
-      if (w && w !== sentW) { sentW = w; reportStreamWidth(w).catch(() => {}); }
+      if (w && w !== sentW) { sentW = w; resizeUI.reportWidth(w); }
     }, 120);
   }
 
+  const picks = createPickRequests();
+  let treeRequest = 0;
   let treeUrl: string | null = null, shownTree: string | null = null, treeLoad: Promise<void> = Promise.resolve();
   function loadFocusTree(url: string) {
     if (url === treeUrl) return treeLoad;
     treeUrl = url;
-    return (treeLoad = fetchTree(url));
+    return (treeLoad = fetchTree(url, ++treeRequest));
   }
-  async function fetchTree(url: string) {
+  async function fetchTree(url: string, request: number) {
+    const valid = () => !signal.aborted && !!store.st?.focus && request === treeRequest;
     try {
       const d: { failure?: unknown; composeViewInfo?: TreeNode[] } = await get(url).then(r => { if (!r.ok) throw new Error(phrase('focus.tree.http', { status: r.status })); return r.json(); });
-      if (url !== treeUrl) return;
+      if (!valid()) return;
       if (d.failure) { ready = false; return; }
       all = flatten(d.composeViewInfo || []).sort(byPick);
       nodes = narrow(all);
@@ -93,22 +97,36 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       ready = true; hover(box, null, 1);
       shownTree = url;
       noteShown({ img: shot, picture: url });
-    } catch (err) { setStatus(phrase('focus.tree.failed', { why: (err as Error).message }), 'error'); }
+    } catch (err) { if (valid()) setStatus(phrase('focus.tree.failed', { why: (err as Error).message }), 'error'); }
   }
 
   function render(f: Focus | null) {
+    if (picks.change(f ? store.st : null)) {
+      treeRequest++;
+      treeUrl = shownTree = null;
+      ready = false;
+    }
     const interactive = !!(f && f.interactive);
     if (!interactive) dropPress();
     panel.hidden = !f; zoomCtl.hidden = !f;
     if (!f) closeZoomMenu();
     stage.classList.toggle('live', interactive);
     ppd = f ? f.pxPerDp || null : null;
-    if (!f || f.previewId !== zoomFor) { resizeUI.disable(); zoomFor = f ? f.previewId : null; fullW = fullH = 0; delete shot.dataset.fullW; delete shot.dataset.fullH; shot.style.width = ''; setZoom(1, 0, 0, false); }
+    if (!f || f.previewId !== zoomFor) {
+      resizeUI.disable();
+      zoomFor = f?.previewId ?? null;
+      fullW = fullH = sentW = 0;
+      clearTimeout(viewportTimer);
+      delete shot.dataset.fullW; delete shot.dataset.fullH;
+      shot.style.width = '';
+      setZoom(1, 0, 0, false);
+    }
     if (!f) {
       if (flight?.entering) stopFlight();
       resizeUI.disable();
       stopStream(shot);
-      if (shot.hasAttribute('src')) { shot.removeAttribute('src'); shot.dataset.url = ''; }
+      shot.removeAttribute('src');
+      shot.dataset.url = '';
       for (const g of stage.querySelectorAll('img.ghost')) g.remove();
       return;
     }
@@ -117,8 +135,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (f.treeUrl !== treeUrl) loadFocusTree(f.treeUrl);
     if (resizeUI.update(f, st.error)) return;
     setZoom(zoom.z, zoom.x, zoom.y, false);
-    const want = interactive ? (f.streamUrl ? viewerStream(f.streamUrl) : findCard(st.board, st.board?.focus)?.imageUrl || '') : f.imageUrl;
-    if (shot.dataset.url !== want) { if (want.startsWith('/stream')) sentW = 0; swapImage(shot, want); }
+    if (shot.dataset.url !== f.imageUrl) swapImage(shot, f.imageUrl);
   }
 
   let flight: Flight | null = null;
@@ -171,23 +188,31 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (f.landed) handOver(f);
     return true;
   }
-  function morphOut(update: () => void, done: () => void, target: () => HTMLElement | null, miss: () => void = () => {}, still: () => boolean = () => true) {
+  function morphOut(lifetime: AbortSignal, update: () => void, done: () => void, target: () => HTMLElement | null, miss: () => void = () => {}, still: () => boolean = () => true) {
     stopFlight();
-    const plain = () => transition(() => { update(); target(); miss(); }, done, { workspace: true, image: shot });
+    const motion = AbortSignal.any([signal, lifetime]);
+    const plain = () => transition(() => { update(); target(); miss(); }, done, { workspace: true, image: shot, signal: motion });
     if (reduced.matches || document.hidden || focusView.hidden || !stage.offsetWidth) { plain(); return; }
-    const unlock = hold();
     resizeUI.suspend();
     decorations(false, motionMs('--duration-short2'));
     const frozen = streaming() && shot.naturalWidth ? freeze(shot) : null;
-    Promise.all([frozen, new Promise(r => setTimeout(r, motionMs('--duration-short2')))]).then(() => {
+    let timer = 0;
+    const delay = new Promise<void>(resolve => { timer = window.setTimeout(resolve, motionMs('--duration-short2')); });
+    const restore = () => {
+      motion.removeEventListener('abort', restore);
+      clearTimeout(timer);
+      decorations(true, 0);
+    };
+    motion.addEventListener('abort', restore, { once: true });
+    Promise.all([frozen, delay]).then(() => {
+      if (motion.aborted) return;
       stage.style.setProperty('--z', '1');
       const src = frameOf(stage)!;
       stage.style.removeProperty('--z');
-      unlock();
-      if (!still()) { decorations(true, 0); update(); done(); return; }
+      if (!still()) { restore(); update(); done(); return; }
       transition(() => {
         update();
-        decorations(true, 0);
+        restore();
         let t = target();
         const dst = t && frameOf(t);
         if (!t || !dst || !dst.rect.width || !src.url) { miss(); return; }
@@ -203,7 +228,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
           a: src.url, b: dst.url, swapAt: same ? 400 : 0, swapMs: same ? 150 : 250, ceiling: () => stuckHead(t) });
         const f: Flight = flight = { m, same, hidden: [t] };
         m.landed.then(() => requestAnimationFrame(() => { if (flight !== f) return; flight = null; for (const el of f.hidden) el.classList.remove('morph-target'); m.finish(0); }));
-      }, done, { workspace: true });
+      }, done, { workspace: true, signal: motion });
     });
   }
 
@@ -220,7 +245,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   addEventListener('popstate', () => {
     if (skipPop) { skipPop = false; return; }
     if (store.st && store.st.screen === 'focus' && store.st.focus) post('/viewer/exit');
-  });
+  }, { signal });
 
   const pos = (e: MouseEvent) => posIn(e, shot);
   const interactiveNow = () => !!(store.st && store.st.focus && store.st.focus.interactive);
@@ -231,8 +256,8 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     marks.classList.toggle('over', on);
     if (on) outline(marks, nodes, layoutScale());
     hover(box, on ? hitIn(nodes, ...pos(e)) ?? null : null, layoutScale());
-  });
-  stage.addEventListener('mouseleave', () => leave(box, marks));
+  }, { signal });
+  stage.addEventListener('mouseleave', () => leave(box, marks), { signal });
 
   stage.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -243,22 +268,27 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     e.preventDefault();
     dropCard();
     press(...at);
-  });
-  window.addEventListener('mousemove', e => { if (pressing()) drag(...pos(e)); });
-  window.addEventListener('mouseup', e => { if (pressing()) release(...pos(e)); });
+  }, { signal });
+  window.addEventListener('mousemove', e => { if (pressing()) drag(...pos(e)); }, { signal });
+  window.addEventListener('mouseup', e => { if (pressing()) release(...pos(e)); }, { signal });
 
   stage.addEventListener('click', async e => {
     if (resizeUI.moving()) return;
     if (panned) { panned = false; return; }
     if (interactiveNow() && !e.altKey) return;
-    if (!ready || !store.st || !store.st.focus) return;
+    if (!ready || !store.st?.focus) return;
+    const latest = picks.begin();
+    const valid = () => !signal.aborted && latest() && !!store.st?.focus;
     if (interactiveNow()) {
       try {
         const r: { treeUrl?: string } = await post('/viewer/catchup').then(r => r.json());
-        await loadFocusTree(r.treeUrl || treeUrl!);
-      } catch (err) { flash(phrase('point.sync.failed', { why: (err as Error).message })); return; }
+        if (!valid()) return;
+        if (r.treeUrl) loadFocusTree(r.treeUrl);
+      } catch (err) { if (valid()) flash(phrase('point.sync.failed', { why: (err as Error).message })); return; }
     }
-    await treeLoad;
+    const loading = treeLoad;
+    await loading;
+    if (!valid() || loading !== treeLoad || !ready || shownTree !== treeUrl) return;
     const n = hitIn(nodes, ...pos(e));
     if (!n) { if (pointedImage() === shot) clearPick(); return; }
     const st = store.st, f = st.focus!, b = st.board;
@@ -267,7 +297,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       dpPerPx: f.pxPerDp ? 1 / f.pxPerDp : null,
       seen: { file: b?.file ?? null, fn: b?.groups.find(g => g.cards.some(c => c.index === b.focus))?.name ?? null },
     }, n);
-  });
+  }, { signal });
 
   let zoom: Zoom = { z: 1, x: 0, y: 0 };
   let zoomFor: string | null = null, spaceHeld = false, panned = false, ppd: number | null = null;
@@ -330,16 +360,16 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (z === 'fit') zoomFit();
     else zoomTo((realZ() || 1) * Number(z));
   }
-  addEventListener('pointerdown', e => { const ctl = document.getElementById('zoomCtl'); if (!ctl || !ctl.contains(e.target as Node)) closeZoomMenu(); });
-  addEventListener('resize', () => { fitStage(); setZoom(zoom.z, zoom.x, zoom.y, false); });
-  shot.addEventListener('load', () => { noteFull(); fitStage(); });
+  addEventListener('pointerdown', e => { const ctl = document.getElementById('zoomCtl'); if (!ctl || !ctl.contains(e.target as Node)) closeZoomMenu(); }, { signal });
+  addEventListener('resize', () => { fitStage(); setZoom(zoom.z, zoom.x, zoom.y, false); }, { signal });
+  shot.addEventListener('load', () => { noteFull(); fitStage(); }, { signal });
 
   wrap.addEventListener('wheel', e => {
     if (focusView.hidden) return;
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomAround(zoom.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY, false); }
     else if (interactiveNow()) { e.preventDefault(); if (!resizeUI.moving()) { dropCard(); wheelAt(e); } }
     else if (zoom.z > 1) { e.preventDefault(); setZoom(zoom.z, zoom.x - e.deltaX, zoom.y - e.deltaY, false); }
-  }, { passive: false });
+  }, { passive: false, signal });
 
   function wheelAt(e: WheelEvent) {
     const scale = layoutScale(), position = pos(e);
@@ -357,8 +387,8 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       setZoom(zoom.z, ox + ev.clientX - sx, oy + ev.clientY - sy, false);
     };
     const up = () => { stage.classList.remove('panning'); removeEventListener('mousemove', move); removeEventListener('mouseup', up); };
-    addEventListener('mousemove', move);
-    addEventListener('mouseup', up);
+    addEventListener('mousemove', move, { signal });
+    addEventListener('mouseup', up, { signal });
   }
 
   const typing = (t: HTMLElement | null) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -367,9 +397,9 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     if (e.code !== 'Space' || focusView.hidden || typing(t) || (t?.closest && t.closest('button, [role=button]'))) return;
     e.preventDefault();
     if (!spaceHeld) { spaceHeld = true; stage.classList.add('grab'); }
-  });
-  addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; stage.classList.remove('grab'); } });
-  addEventListener('blur', () => { spaceHeld = false; stage.classList.remove('grab'); letGo(); });
+  }, { signal });
+  addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; stage.classList.remove('grab'); } }, { signal });
+  addEventListener('blur', () => { spaceHeld = false; stage.classList.remove('grab'); letGo(); }, { signal });
 
   const resizeUI = createResizeController({
     root: scene, geometry, shot, stage, wrap, getZoom: () => zoom,
@@ -410,10 +440,17 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
       if (shot.getAttribute('src') === previous) shot.removeAttribute('src');
       shot.dataset.url = '';
     } else if (store.st?.screen === 'focus') render(store.st.focus);
-  });
+  }, { signal });
+
+  function resetSession() {
+    stopFlight();
+    render(null);
+  }
+
+  signal.addEventListener('abort', resizeUI.dispose, { once: true });
 
   return {
-    render, fitStage, renarrow, syncHistory, morphIn, morphOut,
+    render, resetSession, fitStage, renarrow, syncHistory, morphIn, morphOut,
     image: () => shot,
     zoomIn, zoomOut, zoomFit, zoomMenuPick, toggleZoomMenu, closeZoomMenu,
     closeDeviceMenu: () => resizeUI.closeMenu(),

@@ -14,10 +14,16 @@ export function connect(handlers) {
   const events = new EventTarget();
   if (Array.isArray(window.__events)) window.__events.push(events);
   else window.__events = events;
-  events.addEventListener('message', event => handlers.state(JSON.parse(event.data).state));
+  const receive = event => handlers.state(JSON.parse(event.data).state);
+  events.addEventListener('message', receive);
   events.addEventListener('error', handlers.error);
-  subscribe({ ...handlers, state(state) {
+  const stop = subscribe({ ...handlers, state(state) {
     window.__boot = state.boot;
     if (!window.__replaying) handlers.state(state);
   } });
+  return () => {
+    stop();
+    events.removeEventListener('message', receive);
+    events.removeEventListener('error', handlers.error);
+  };
 }

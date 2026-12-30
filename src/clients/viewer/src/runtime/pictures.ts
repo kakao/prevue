@@ -55,17 +55,22 @@ export function startStream(img: HTMLImageElement, path: string) {
   const controller = new AbortController();
   streams.set(img, controller);
   let previous = '';
+  let retry: ReturnType<typeof setTimeout> | undefined;
   const run = () => {
     if (img.dataset.url !== path || controller.signal.aborted || document.hidden) return;
     request(path, undefined, controller.signal, bytes => {
+      if (controller.signal.aborted) return;
       if (img.dataset.url !== path || document.hidden) { controller.abort(); return; }
       if (bytes[0] !== 0xff && bytes[0] !== 0x89) return;
       const url = URL.createObjectURL(new Blob([bytes], { type: bytes[0] === 0xff ? 'image/jpeg' : 'image/png' }));
       img.src = url;
       if (previous) URL.revokeObjectURL(previous);
       previous = url;
-    }).catch(() => { if (!controller.signal.aborted) setTimeout(run, 1000); });
+    }).catch(() => { if (!controller.signal.aborted) retry = setTimeout(run, 1000); });
   };
-  controller.signal.addEventListener('abort', () => { if (previous) URL.revokeObjectURL(previous); }, { once: true });
+  controller.signal.addEventListener('abort', () => {
+    clearTimeout(retry);
+    if (previous) URL.revokeObjectURL(previous);
+  }, { once: true });
   run();
 }

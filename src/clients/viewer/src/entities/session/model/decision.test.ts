@@ -1,7 +1,8 @@
+import { createSession } from './session';
 import { describe, expect, it } from 'vitest';
-import focusContract from '../../../server/app/src/test/contract/viewer.state.focus.json';
-import tabsContract from '../../../server/app/src/test/contract/viewer.state.tabs.json';
-import { insetScopeChanged, receiveDecision, resizeStatusOf, statusHeld, transitionOf } from './session-decision';
+import focusContract from '../../../../../../server/app/src/test/contract/viewer.state.focus.json';
+import tabsContract from '../../../../../../server/app/src/test/contract/viewer.state.tabs.json';
+import { insetScopeChanged, receiveDecision, resizeStatusOf, sameTarget, statusHeld, transitionOf } from './decision';
 import type { ViewerState } from './state';
 
 const focus = focusContract.example.focus;
@@ -19,6 +20,15 @@ describe('screen transition', () => {
     const remaining = { ...board, tabs: first.slice(0, 1) };
     expect(transitionOf(closed, remaining)).toEqual({ kind: 'tab', direction: -1 });
     expect(transitionOf(remaining, { ...focused, tabs: [...second].reverse() })).toEqual({ kind: 'tab', direction: 1 });
+  });
+
+  it('only morphs the requested card even when the latest state is also a workspace', () => {
+    expect(sameTarget(focused, { ...focused, version: 42 })).toBe(true);
+    expect(sameTarget(focused, nextCard)).toBe(false);
+    expect(sameTarget(focused, { ...focused, focus: { ...focus, previewId: 'different' } })).toBe(false);
+    expect(sameTarget(board, { ...board, tabs: second })).toBe(false);
+    expect(sameTarget(board, { ...board, board: { ...board.board!, file: 'different' } })).toBe(false);
+    expect(sameTarget(focused, null)).toBe(false);
   });
 
   it('morphs into and out of the workspace on the same tab', () => {
@@ -103,5 +113,80 @@ describe('receiving server state', () => {
     expect(receiveDecision(board, undefined, false)).toBe('apply');
     expect(receiveDecision(board, 'old', false)).toBe('apply');
     expect(receiveDecision({ ...board, boot: undefined }, 'old', false)).toBe('reload');
+  });
+});
+
+describe('server and display snapshots', () => {
+  it('accepts only increasing versions, coalesces held states and releases once', () => {
+    const session = createSession();
+    const draws: number[] = [];
+    session.display.subscribe(view => draws.push(view.state!.version));
+    session.receive({ ...board, version: 1 }, false);
+    session.show();
+    expect(session.receive({ ...board, version: 2 }, true)).toBe('hold');
+    const last = { ...board, version: 4 };
+    expect(session.receive(last, true)).toBe('hold');
+    for (const version of [3, 4]) expect(session.receive({ ...board, version }, true)).toBe('ignore');
+    expect(session.server.getState().latest).toBe(last);
+    expect(session.display.getState().state?.version).toBe(1);
+    session.show();
+    session.show();
+    expect(session.display.getState().state).toBe(last);
+    expect(draws).toEqual([1, 4]);
+  });
+
+  it('keeps the old board on restart and ignores stale responses on both boots', () => {
+    const session = createSession();
+    session.receive(board, false);
+    session.show();
+    session.disconnect('restarting');
+    const fresh = { ...board, boot: 'fresh', busy: true, version: 2 };
+    expect(session.receive(fresh, false)).toBe('reattach-wait');
+    expect(session.receive({ ...board, version: 99 }, false)).toBe('ignore');
+    const group = board.board!.groups[0];
+    const failed = { ...group.cards[0], rendered: true, ok: false };
+    const done = { ...fresh, busy: false, board: { ...board.board!, groups: [{ ...group, cards: [failed] }] } };
+    expect(session.receive({ ...done, version: 1 }, false)).toBe('ignore');
+    expect(session.receive({ ...done, version: 3 }, false)).toBe('reattach-reload');
+    session.show();
+    expect(session.display.getState().state).toBe(board);
+    session.disconnect('lost');
+    expect(session.server.getState().latest).toBeNull();
+    expect(session.receive(fresh, false)).toBe('ignore');
+    session.reset();
+    expect(session.receive(fresh, false)).toBe('apply');
+  });
+
+  it('only resumes failed preparation on a newer retry and retains version ordering', () => {
+    const session = createSession();
+    session.receive({ ...board, version: 10 }, false);
+    session.show();
+    session.receive({ ...board, version: 12 }, true);
+    session.disconnect('lost');
+    expect(session.receive({ ...board, version: 11 }, false)).toBe('ignore');
+    expect(session.receive({ ...board, version: 11 }, false, true)).toBe('ignore');
+    expect(session.connection()).toBe('lost');
+    expect(session.receive({ ...board, version: 13 }, false, true)).toBe('apply');
+    session.show();
+    expect(session.connection()).toBeNull();
+    expect(session.display.getState().state?.version).toBe(13);
+  });
+
+  it.each(['image', 'cancel', 'error'])('holds just the resize status until %s', reason => {
+    const session = createSession();
+    const first = { ...focused, version: 1 };
+    session.receive(first, false);
+    session.show();
+    const sizing = { ...focused, version: 2, focus: resized, busy: true };
+    session.receive(sizing, false);
+    session.show();
+    expect(session.display.getState().state).toBe(sizing);
+    expect(session.display.getState().statusState).toBe(first);
+    const last = { ...sizing, busy: false, version: 3, error: reason === 'error' ? 'failed' : null,
+      focus: { ...resized, interactive: reason !== 'cancel', imageUrl: reason === 'image' ? '/changed' : resized.imageUrl } };
+    session.receive(last, false);
+    session.show();
+    expect(session.display.getState().statusState).toBe(last);
+    expect(session.display.getState().resize).toBeNull();
   });
 });
