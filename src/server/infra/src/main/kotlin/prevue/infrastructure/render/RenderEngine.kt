@@ -61,7 +61,6 @@ internal class RenderEngine(
     private val loaderCount = MutableStateFlow(LoaderCount(0, 0))
     override val loaderGen: Int get() = loaderCount.value.gen
     override val tasksOnLoader: Int get() = loaderCount.value.tasks
-
     private val fonts = File(layoutlibDir, "data/fonts")
     private val artifacts = RenderArtifactStore(monotonic, outDir, dispatchers)
     private val chrome = DeviceChromePainter.of(fonts)
