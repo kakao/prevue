@@ -161,9 +161,9 @@ class RequestAuthTest {
 
     @Test fun `서명된 스트림은 조각 하나에 알림 하나나 그림 하나를 싣는다`() {
         agent("/show", mapOf("target" to fx.file.path))
+        fx.renderer.frames.add(Frame(false, true, Bitmap(8, 8, IntArray(64)), 0, 0, 0))
         agent("/focus", mapOf("index" to 0))
         chunks("/events") { next -> assertTrue(next().decodeToString().startsWith("data: {\"type\":\"state\"")) }
-        fx.renderer.frames.add(Frame(false, true, Bitmap(8, 8, IntArray(64)), 0, 0, 0))
         chunks("/stream") { next ->
             assertEquals("--prevueframe\r\nContent-Type: image/jpeg\r\n\r\n", next().decodeToString())
             assertTrue(next().first().toInt() and 0xff in setOf(0xff, 0x89))
