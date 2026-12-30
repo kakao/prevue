@@ -170,7 +170,7 @@ class Fake:
                         "stale": {"compile": {"files": [self.file], "what": "The compile failed, so the image you see is from before this save",
                                               "message": message, "remedy": "Fix the source and save again", "since": "2026-12-10T10:00:00Z"}},
                         "compile": {"ok": False, "exitCode": "COMPILATION_ERROR", "messages": message, "ms": 2140, "files": [self.file]},
-                        "totalMs": 2160, "by": "http", "lines": 6, "waitedMs": 2150, "tab": self.file}, 1)
+                        "totalMs": 2160, "by": "agent", "lines": 6, "waitedMs": 2150, "tab": self.file}, 1)
 
     def card(self):
         index = self.given["index"]

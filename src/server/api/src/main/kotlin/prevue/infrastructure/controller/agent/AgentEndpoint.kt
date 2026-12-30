@@ -129,7 +129,8 @@ public class AgentEndpoint @Inject internal constructor(
         val size = body.toScreenSize()
         val systemUi = body.toSystemUi()
         val edgeToEdge = body.toEdgeToEdge()
-        val focused: FocusResult = if (body.given(Focus.off) != true && body.given(Focus.on) != false) boards.focus(index, by, size, systemUi, edgeToEdge) else {
+        val entering = body.given(Focus.off) != true && body.given(Focus.on) != false
+        val focused: FocusResult = if (entering) boards.focus(index, by, size, systemUi, edgeToEdge) else {
             require(size == null && systemUi == null && edgeToEdge == null) { "크기 · 시스템 UI는 인터랙티브 카드에만 준다 — on=true와 함께" }
             boards.exitInteractive(index, by)
         }
@@ -200,7 +201,10 @@ public class AgentEndpoint @Inject internal constructor(
         )
         return when (scrolled) {
             is ScrollResult.Missed -> missed(scrolled.miss)
-            is ScrollResult.Settled -> Reply(if (scrolled.result.ok && scrolled.sought && scrolled.found == null) 404 else okOr422(scrolled.result.ok), scrolled.toJson())
+            is ScrollResult.Settled -> {
+                val notFound = scrolled.result.ok && scrolled.sought && scrolled.found == null
+                Reply(if (notFound) 404 else okOr422(scrolled.result.ok), scrolled.toJson())
+            }
         }
     }
 
