@@ -88,7 +88,8 @@ internal object Type : Command(
     "type", Runs.Route("POST", "/type"), Section.LIVE,
     Tool(
         "Type into the focused text field of the interactive card — touch the field first. The settled image comes inline. " +
-            "exitCode 1 with inputSent:true means the text was sent but the image failed or isn't current — don't type it again.",
+            "inputSent:true means the text was sent — don't type it again even on exitCode 1. With actionSucceeded:true only the image failed or " +
+            "isn't current; with actionSucceeded:false or inputSent:null check the image with render before typing again.",
         pictures = Pictures.LIVE,
     ),
 ) {
