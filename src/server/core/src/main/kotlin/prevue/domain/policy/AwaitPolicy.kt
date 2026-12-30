@@ -3,6 +3,7 @@ package prevue.domain.policy
 import prevue.domain.model.SourceId
 import prevue.domain.model.VacantTab
 import prevue.domain.model.WaitResult
+import prevue.domain.model.WaitResult.TimedOut.Stage
 import prevue.domain.model.WatchedId
 import prevue.domain.model.WorkspaceState
 
@@ -58,7 +59,7 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
         if (board != null && state.interactive && !state.buildPending && failure == Failure.NONE) {
             return WaitResult.BoardDone(board, waitedMs, state.stale, state.interactive, state.asidesEnded())
         }
-        return timedOut(state, waitedMs, if (failure == Failure.NONE) Timeout.BOARD else Timeout.RECOMPILE)
+        return timedOut(state, waitedMs, if (failure == Failure.NONE) Stage.BOARD else Stage.RECOMPILE)
     }
 
     private fun checkVacancy(state: WorkspaceState) {
@@ -68,19 +69,11 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
         throw VacantTab(tab)
     }
 
-    fun compileTimeout(state: WorkspaceState, waitedMs: Long): WaitResult.TimedOut = timedOut(state, waitedMs, Timeout.COMPILE)
+    fun compileTimeout(state: WorkspaceState, waitedMs: Long): WaitResult.TimedOut = timedOut(state, waitedMs, Stage.COMPILE)
 
-    private enum class Timeout { COMPILE, RECOMPILE, BOARD }
-
-    private fun timedOut(state: WorkspaceState, waitedMs: Long, timeout: Timeout): WaitResult.TimedOut {
-        val message = when {
-            state.buildPending ->
-                "${timeoutMs}ms 동안 빌드 산출물 갱신을 기다렸다 — 빌드가 끝났는지 확인하고 wait를 다시 호출한다. 계속되면 stale.build의 message · remedy를 확인한다"
-            timeout == Timeout.COMPILE -> "${timeoutMs}ms 안에 컴파일이 이 저장을 읽지 않았다 — 저장이 감시에 안 잡혔으면 reload 한다"
-            else -> "${timeoutMs}ms 안에 보드를 다 그리지 못했다"
-        }
-        val board = state.board?.takeIf { timeout != Timeout.COMPILE || state.buildPending }
-        return WaitResult.TimedOut(message, waitedMs, state.stale, board?.view(), compileBlocked = timeout != Timeout.BOARD)
+    private fun timedOut(state: WorkspaceState, waitedMs: Long, stage: Stage): WaitResult.TimedOut {
+        val board = state.board?.takeIf { stage != Stage.COMPILE || state.buildPending }
+        return WaitResult.TimedOut(stage, timeoutMs, waitedMs, state.stale, board?.view(), state.buildPending)
     }
 
     enum class Failure { NONE, STANDS, SUPERSEDED }

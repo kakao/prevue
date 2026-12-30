@@ -1,6 +1,8 @@
 import json
 
 LOOP = ("show", "wait", "reload", "render", "card", "warmup", "setup")
+DRAWS = ("show", "wait", "board", "card", "reload", "render", "focus", "touch", "scroll", "type", "start")
+IMAGE = ("rendered", "fresh")
 
 
 def outcome(d, rc):
@@ -30,14 +32,16 @@ def sealed(cmd, rc, text):
             continue
         if not isinstance(d, dict):
             break
-        if d.get("exitCode") == rc:
+        judged = cmd not in DRAWS or all(key in d for key in IMAGE)
+        if d.get("exitCode") == rc and judged:
             return before, d
         head = {"ok": d.pop("ok")} if "ok" in d else {}
         if cmd in LOOP:
             head["outcome"] = outcome(dict(d, **head), rc)
             d.pop("outcome", None)
         d.pop("exitCode", None)
-        return before, dict(head, exitCode=rc, **d)
+        image = {key: d.pop(key, None) for key in IMAGE} if cmd in DRAWS else {}
+        return before, dict(head, exitCode=rc, **image, **d)
     return text, None
 
 

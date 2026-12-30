@@ -18,7 +18,8 @@ internal object Focus : Command(
     "focus", Runs.Route("POST", "/focus"), Section.LIVE,
     Tool(
         "Turn a card interactive (on) or back to the board (off), or change its size · device · orientation · system UI. " +
-            "The person may be using it — think before turning it off. Its image comes inline.",
+            "The person may be using it — think before turning it off. Its image comes inline. " +
+            "exitCode 1 with actionSucceeded:true means it changed but the image failed or isn't current.",
         pictures = Pictures.LIVE,
     ),
 ) {
@@ -44,8 +45,9 @@ internal object Touch : Command(
         "Touch the interactive card — at presses the node of a line, or x · y in PNG pixels (with thumb, read from the inline " +
             "image; the settled response's point is the PNG pixel pressed). The settled image comes inline; " +
             "settled:false means it didn't stop in 3 seconds. need:\"choose\" means that line has several nodes — call again " +
-            "with a matches entry's at. exitCode 1 with at means it wasn't pressed: it isn't on screen (scroll first), " +
-            "or coveredBy takes the touch there (scroll it clear, close the popup or dialog, or aim at coveredBy's at).",
+            "with a matches entry's at. inputSent:false means it wasn't pressed: it isn't on screen (scroll first), " +
+            "or coveredBy takes the touch there (scroll it clear, close the popup or dialog, or aim at coveredBy's at). " +
+            "exitCode 1 with inputSent:true means it was pressed but the image failed or isn't current — don't press again, read failure and stale.",
         pictures = Pictures.LIVE,
     ),
 ) {
@@ -67,7 +69,8 @@ internal object Scroll : Command(
     "scroll", Runs.Route("POST", "/scroll"), Section.LIVE,
     Tool(
         "Scroll the interactive card by screens (default 1, negative is up · left). until stops when that target is fully " +
-            "visible. The settled image comes inline; settled:false means it didn't stop in 3 seconds.",
+            "visible. The settled image comes inline; settled:false means it didn't stop in 3 seconds. " +
+            "exitCode 1 with actionSucceeded:true means it scrolled but the image failed or isn't current — don't scroll again for that.",
         pictures = Pictures.LIVE,
     ),
 ) {
@@ -83,7 +86,8 @@ internal object Scroll : Command(
 internal object Type : Command(
     "type", Runs.Route("POST", "/type"), Section.LIVE,
     Tool(
-        "Type into the focused text field of the interactive card — touch the field first. The settled image comes inline.",
+        "Type into the focused text field of the interactive card — touch the field first. The settled image comes inline. " +
+            "exitCode 1 with inputSent:true means the text was sent but the image failed or isn't current — don't type it again.",
         pictures = Pictures.LIVE,
     ),
 ) {

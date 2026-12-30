@@ -1,6 +1,7 @@
 {
   "status": 404,
   "schema": {
+    "actionSucceeded": "boolean",
     "appeared": [
       "empty"
     ],
@@ -20,10 +21,12 @@
     "failure": "null",
     "found": "null",
     "frames": "number",
+    "fresh": "boolean",
     "freshLoader": "boolean",
     "height": "number",
     "image": "string",
     "imageUrl": "string",
+    "inputSent": "boolean",
     "message": "null",
     "moved": "boolean",
     "ok": "boolean",
@@ -42,6 +45,7 @@
       "previewId": "string"
     },
     "renderMs": "number",
+    "rendered": "boolean",
     "settled": "boolean",
     "stale": {},
     "status": "string",
@@ -56,8 +60,10 @@
     "width": "number"
   },
   "example": {
-    "ok": true,
+    "ok": false,
     "exitCode": 1,
+    "rendered": true,
+    "fresh": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",
@@ -100,6 +106,8 @@
     "appeared": [],
     "disappeared": [],
     "passed": [],
-    "found": null
+    "found": null,
+    "inputSent": true,
+    "actionSucceeded": false
   }
 }

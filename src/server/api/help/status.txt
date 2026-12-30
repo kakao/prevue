@@ -1,3 +1,4 @@
-The server's state — module · board · tabs · last (the last render result) · stale (why it is stale, and the remedy) · memory · viewer.
+The server's state — module · board · tabs · last (the last render result, with its own ok · rendered · fresh) · stale (why it is stale, and the remedy) · memory · viewer.
+ok only says the status was read — judge the images by board's and last's rendered · fresh.
 If one repository has servers for two or more apps, servers lists their port · module · viewer.
 busy: true means the server was compiling or drawing and answered without waiting — last and its image may be one step behind. Call status again shortly to read the current screen.

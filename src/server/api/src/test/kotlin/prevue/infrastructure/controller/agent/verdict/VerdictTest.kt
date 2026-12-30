@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import prevue.domain.model.ComposableDefinition
 import prevue.domain.model.ComposablePreview
 import prevue.domain.model.ComposablePreviews
+import prevue.infrastructure.controller.agent.command.COMMANDS
 import prevue.infrastructure.controller.agent.command.Card
 import prevue.infrastructure.controller.agent.command.Previews
 import prevue.infrastructure.controller.agent.command.Reload
@@ -30,11 +31,23 @@ class VerdictTest {
         assertEquals("Skipped", outcome(mapOf("ok" to false, "skipped" to "interactive"), 409))
         assertEquals("CompileFailed", outcome(mapOf("ok" to false, "failure" to "COMPILE"), 422))
         assertEquals("CompileFailed", outcome(mapOf("ok" to true, "compile" to mapOf("ok" to false))))
+        assertEquals("Done", outcome(mapOf("ok" to false, "rendered" to true, "fresh" to null), 422))
+        assertEquals("Failed", outcome(mapOf("ok" to false, "rendered" to false, "fresh" to null), 422))
     }
 
     @Test fun `판정이 앞에 오고 나머지는 순서를 지킨다`() {
         val body = mapOf("files" to listOf("/a"), "ok" to false, "message" to "x")
-        assertEquals(listOf("ok", "outcome", "exitCode", "files", "message"), Verdict.of(Reload, Reply(422, body)).keys.toList())
+        assertEquals(listOf("ok", "outcome", "exitCode", "rendered", "fresh", "files", "message"), Verdict.of(Reload, Reply(422, body)).keys.toList())
+    }
+
+    @Test fun `그림을 다루는 명령은 오류로 끝나도 그림 판정을 null로 싣는다`() {
+        val drawing = COMMANDS.filter { it.tool.draws }
+        assertEquals(setOf("show", "wait", "board", "card", "reload", "render", "focus", "touch", "scroll", "type", "start"), drawing.map { it.name }.toSet())
+        for (command in drawing) {
+            val body = Verdict.of(command, Reply(400, mapOf("ok" to false, "error" to "x")))
+            assertTrue("rendered" in body && "fresh" in body, command.name)
+            assertEquals(listOf(null, null), listOf(body["rendered"], body["fresh"]))
+        }
     }
 
     @Test fun `갈래가 없는 명령은 종료 코드만 싣는다`() {

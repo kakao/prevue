@@ -11,6 +11,7 @@ import prevue.domain.model.ActionAssessment
 import prevue.domain.model.ActionOutcome
 import prevue.domain.model.ActionResult
 import prevue.domain.model.Aim
+import prevue.domain.model.Blocker
 import prevue.domain.model.Card
 import prevue.domain.model.CardOverride
 import prevue.domain.model.CardResult
@@ -34,6 +35,8 @@ import prevue.domain.model.TouchResult
 import prevue.domain.model.TextEntry
 import prevue.domain.model.TypeResult
 import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.orBlocked
+import prevue.domain.model.requireUnblocked
 import prevue.domain.policy.ActionPolicy
 import prevue.domain.policy.Aiming
 import prevue.domain.policy.NodeTarget
@@ -186,7 +189,7 @@ class LivePreview @Inject internal constructor(
     }
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
-        val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
+        val current = ws.now.current.orBlocked(Blocker.NothingShown)
         val startNs = monotonic.nowNs()
         live.rendering(ed, current, by)
         val pending = engine.renderAt(current, ms)
@@ -194,7 +197,7 @@ class LivePreview @Inject internal constructor(
     }
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->
-        val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }
+        val current = ws.now.current.orBlocked(Blocker.NothingShown)
         val startNs = monotonic.nowNs()
         live.finish(ed, engine.rerender(current), null, startNs, by).also { ed.update { it.copy(current = current) } }
     }
@@ -248,8 +251,8 @@ class LivePreview @Inject internal constructor(
 
     private fun overrideTarget(): PreviewSpec {
         val state = ws.now
-        val board = requireNotNull(state.board) { "보여 주는 프리뷰가 없다 — 먼저 show" }
-        require(state.interactive) { "인터랙티브 카드에서만 크기 · 시스템 UI를 바꾼다 — focus에 index와 on=true를 지정한다" }
+        val board = state.board.orBlocked(Blocker.NothingShown)
+        requireUnblocked(state.interactive) { Blocker.NotInteractive }
         return board.focusCard.spec
     }
 

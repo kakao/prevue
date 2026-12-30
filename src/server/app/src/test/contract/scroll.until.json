@@ -1,6 +1,7 @@
 {
   "status": 200,
   "schema": {
+    "actionSucceeded": "boolean",
     "appeared": [
       "empty"
     ],
@@ -26,10 +27,12 @@
       "visible": "number"
     },
     "frames": "number",
+    "fresh": "boolean",
     "freshLoader": "boolean",
     "height": "number",
     "image": "string",
     "imageUrl": "string",
+    "inputSent": "boolean",
     "message": "null",
     "moved": "boolean",
     "ok": "boolean",
@@ -48,6 +51,7 @@
       "previewId": "string"
     },
     "renderMs": "number",
+    "rendered": "boolean",
     "settled": "boolean",
     "stale": {},
     "status": "string",
@@ -64,6 +68,8 @@
   "example": {
     "ok": true,
     "exitCode": 0,
+    "rendered": true,
+    "fresh": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card1",
@@ -114,6 +120,8 @@
       ],
       "visible": 1,
       "at": "Cards.kt:4"
-    }
+    },
+    "inputSent": false,
+    "actionSucceeded": true
   }
 }

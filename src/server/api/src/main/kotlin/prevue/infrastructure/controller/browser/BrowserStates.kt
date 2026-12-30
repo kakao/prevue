@@ -15,6 +15,7 @@ import prevue.domain.model.phrase
 import prevue.domain.model.phraseOrNull
 import prevue.domain.model.CompileResult
 import prevue.domain.model.BoardFill
+import prevue.domain.model.Blocker
 import prevue.domain.model.BoardView
 import prevue.domain.model.CardView
 import prevue.domain.model.LastResult
@@ -174,6 +175,14 @@ internal object BrowserStates {
 
     fun vacantText(name: String, why: Vacancy): Phrase =
         if (why == Vacancy.DELETED) phrase("vacant.deleted", "file" to name) else phrase("vacant.noPreview", "file" to name)
+
+    fun blockedText(blocker: Blocker): Phrase = when (blocker) {
+        Blocker.NothingShown, Blocker.NoBoard -> phrase("blocked.nothingShown")
+        Blocker.NotInteractive -> phrase("blocked.notInteractive")
+        Blocker.NothingToWait -> phrase("blocked.nothingToWait")
+        Blocker.WatchOff -> phrase("blocked.watchOff")
+        is Blocker.OutsideWatch -> phrase("blocked.outsideWatch", "files" to blocker.files.joinToString(", "))
+    }
 
     private fun titleLines(fn: String, params: Map<String, String>, paramIndex: Int, paramCount: Int, paramLabel: String?): Pair<String?, String> =
         params["name"] to (if (paramCount > 1) "$fn · ${paramLabel ?: "#$paramIndex"}" else fn)

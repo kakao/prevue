@@ -46,7 +46,7 @@ class ExternalBuildRecoveryTest {
         val uc = opened()
         uc.externalBuilds.applyBuild(built, done = false)
         val result = uc.renderWait.awaitRender(listOf(fx.file.path), 20) as WaitResult.TimedOut
-        assertTrue(result.message.contains("빌드 산출물 갱신"))
+        assertTrue(result.buildPending)
         assertTrue(result.stale.getValue("build").pending)
         assertFalse(result.stale.getValue("build").remedy.text.contains("재시작"))
     }

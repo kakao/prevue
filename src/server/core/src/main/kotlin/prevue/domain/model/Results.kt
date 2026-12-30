@@ -204,9 +204,11 @@ sealed interface WaitResult {
     }
 
     data class TimedOut(
-        val message: String, override val waitedMs: Long, override val stale: Map<String, StaleReason>, val board: BoardView?,
-        val compileBlocked: Boolean = false,
+        val stage: Stage, val limitMs: Long, override val waitedMs: Long, override val stale: Map<String, StaleReason>,
+        val board: BoardView?, val buildPending: Boolean = false,
     ) : WaitResult {
+        enum class Stage { COMPILE, RECOMPILE, BOARD }
+
         override val ok = false
     }
 }

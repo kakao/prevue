@@ -18,6 +18,8 @@ until         after each wheel step checks whether the target is fully visible, 
               If not found, it stays scrolled to the cap with found:null · exit 1 — check container.canScrollForward to see if it can scroll further
 
 Response
+  actionSucceeded  whether it scrolled, or with until whether the target is fully visible. null means the image failed, so it can't be told.
+             exit 1 with actionSucceeded:true means only the image failed or isn't known to be current (read rendered · fresh · stale)
   moved      whether the scrolled area changed — node positions, the list's visible items, or text inside it; false means it reached the end or there is nothing scrollable at the wheel position (pick with at)
   container  what was scrolled (at · box · axis). For a lazy list, also total (item count) · first · last (visible indices) ·
              canScrollForward · canScrollBackward (whether it can scroll further either way)

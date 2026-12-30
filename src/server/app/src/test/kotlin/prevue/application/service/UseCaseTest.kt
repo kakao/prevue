@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNotNull
 import prevue.domain.model.Keyed
+import prevue.domain.model.BlockedRequest
+import prevue.domain.model.Blocker
 import prevue.domain.model.PhraseException
 import prevue.domain.model.TabMove
 import prevue.domain.model.TargetCandidates
@@ -467,14 +469,14 @@ class UseCaseTest {
     @Test fun `기다릴 수 없는 파일은 기다리지 않고 거절한다`() {
         val idle = fx.graph()
         val none = runCatching { runBlocking { idle.renderWait.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(none is IllegalArgumentException && "기다릴 파일이 없다" in none.message!!, "$none")
+        assertEquals(Blocker.NothingToWait, (none as BlockedRequest).blocker)
 
         val uc = opened()
         val gone = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(gone is IllegalArgumentException && "파일이 없다" in gone.message!!, "$gone")
         val outside = java.io.File(fx.root, "elsewhere/Out.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
         val out = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(out is IllegalArgumentException && "감시하지 않는 파일" in out.message!! && "Out.kt" in out.message!!, "$out")
+        assertEquals(Blocker.OutsideWatch(listOf("Out.kt")), (out as BlockedRequest).blocker)
 
         val unwatched = fx.graph(watchRoots = false)
         val off = runCatching { runBlocking { unwatched.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()

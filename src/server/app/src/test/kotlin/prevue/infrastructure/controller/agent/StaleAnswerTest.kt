@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.domain.model.BuildChange
@@ -52,16 +51,16 @@ class StaleAnswerTest {
 
     private fun wait(file: File) = post("/wait", mapOf("files" to listOf(file.path), "timeout" to 5))
 
-    private fun verdict(answer: Map<*, *>) = listOf("ok", "outcome", "exitCode", "complete").map { answer[it].toString() }
+    private fun verdict(answer: Map<*, *>) = listOf("ok", "outcome", "exitCode", "rendered", "fresh").map { answer[it].toString() }
 
     private fun opened() {
-        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(show()))
+        assertEquals(listOf("true", "BoardDone", "0", "true", "true"), verdict(show()))
         uc.workspace.awaitBoardFilled()
     }
 
     @Test fun `반영하지 못한 리소스 저장 뒤에는 어느 파일을 기다리거나 열어도 1 이다`() {
         opened()
-        val missed = listOf("true", "BoardDone", "1", "true")
+        val missed = listOf("false", "BoardDone", "1", "true", "null")
         assertTrue(save(strings, xml("A", "    <style name=\"Big\"><item name=\"android:textSize\">12sp</item></style>\n")) is ReloadResult.ResourcesStale)
         assertEquals(missed, verdict(wait(strings)))
         assertEquals(missed, verdict(show()))
@@ -69,29 +68,33 @@ class StaleAnswerTest {
         assertEquals(missed, verdict(wait(fx.file)))
 
         val single = show(uc.workspace.now.current!!.fqn)
-        assertEquals(listOf("true", "Done", "1"), verdict(single).take(3))
+        assertEquals(listOf("false", "Done", "1", "true", "null"), verdict(single))
         val waited = wait(fx.file)
         assertEquals(missed, verdict(waited))
-        for (answer in listOf(single, waited)) {
-            assertEquals(setOf("resources"), (answer["stale"] as Map<*, *>).keys)
-            assertFalse("rendered" in answer || "fresh" in answer)
-        }
+        for (answer in listOf(single, waited)) assertEquals(setOf("resources"), (answer["stale"] as Map<*, *>).keys)
+        val drawn = listOf("false", "Done", "1", "true", "null")
+        for (answer in listOf(post("/render", emptyMap()), post("/card", mapOf("index" to 0, "force" to true)))) assertEquals(drawn, verdict(answer))
+        post("/focus", mapOf("index" to 0, "on" to true))
+        val pressed = post("/touch", mapOf("x" to 1, "y" to 1))
+        assertEquals(listOf(true, true, false), listOf("inputSent", "actionSucceeded", "ok").map(pressed::get))
+        val sent = post("/touch", mapOf("x" to 1, "y" to 1, "noSettle" to true))
+        assertEquals(listOf("true", "0", "null", "null"), listOf("ok", "exitCode", "rendered", "fresh").map { sent[it].toString() })
     }
 
     @Test fun `그림에 넣은 리소스 저장은 0 이다`() {
         opened()
         assertTrue(save(strings, xml("B")) is ReloadResult.Rendered)
-        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(wait(strings)))
-        assertEquals(listOf("true", "Done", "0"), verdict(show(uc.workspace.now.current!!.fqn)).take(3))
+        assertEquals(listOf("true", "BoardDone", "0", "true", "true"), verdict(wait(strings)))
+        assertEquals(listOf("true", "Done", "0", "true", "true"), verdict(show(uc.workspace.now.current!!.fqn)))
     }
 
     @Test fun `expect 선언을 저장하면 그리지 않았으므로 1 이고 선언을 걷으면 0 이다`() {
         opened()
         val before = fx.file.readText()
         assertTrue(save(fx.file, before + "expect fun other(): String\n") is ReloadResult.NeedsGradleBuild)
-        assertEquals(listOf("true", "BoardDone", "1", "true"), verdict(wait(fx.file)))
+        assertEquals(listOf("false", "BoardDone", "1", "true", "null"), verdict(wait(fx.file)))
         assertTrue(save(fx.file, before + "val added = 1\n") is ReloadResult.Rendered)
-        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(wait(fx.file)))
+        assertEquals(listOf("true", "BoardDone", "0", "true", "true"), verdict(wait(fx.file)))
     }
 
     @Test fun `빌드 파일 변경과 연 전의 다른 파일 컴파일 실패는 낡음이 있어도 0 이다`() {
@@ -104,6 +107,6 @@ class StaleAnswerTest {
         runBlocking { uc.externalBuilds.applyBuild(BuildChange(buildFiles = listOf(File(fx.root, "build.gradle.kts").path), outputsExist = true), done = true) }
         val answer = wait(fx.file)
         assertEquals(setOf("compile", "build-files"), (answer["stale"] as Map<*, *>).keys)
-        assertEquals(listOf("true", "BoardDone", "0", "true"), verdict(answer))
+        assertEquals(listOf("true", "BoardDone", "0", "true", "true"), verdict(answer))
     }
 }

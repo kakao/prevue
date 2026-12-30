@@ -739,7 +739,7 @@ class Launch(unittest.TestCase):
 
                 def do_POST(self):
                     asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                    self.answer({"ok": True, "outcome": "BoardDone", "exitCode": 0, "complete": True, "asked": [self.path, asked["target"]], "cards": []})
+                    self.answer({"ok": True, "outcome": "BoardDone", "exitCode": 0, "rendered": True, "fresh": True, "asked": [self.path, asked["target"]], "cards": []})
 
                 def answer(self, body):
                     payload = json.dumps(body).encode()
@@ -760,7 +760,7 @@ class Launch(unittest.TestCase):
                                  capture_output=True, text=True, timeout=5)
         self.assertEqual(queried.returncode, 0, queried.stderr or queried.stdout)
         launch, status = json.loads(started.stdout), json.loads(queried.stdout)
-        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", os.path.join(self.home, "Fixture.kt")]))
+        self.assertEqual((launch["ok"], launch["fresh"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", os.path.join(self.home, "Fixture.kt")]))
         self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):
