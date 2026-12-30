@@ -10,22 +10,6 @@
     "architecture/no-effect useLayoutEffect DevicePosture c8f9aec28ee4",
     "architecture/no-effect useLayoutEffect SizeSliders dbc9345ab0e0"
   ],
-  "src/components/FileIcon.tsx": [],
-  "src/components/FileRail.tsx": [
-    "architecture/ui-network post stepTab f8bed19ce38f",
-    "architecture/ui-network post jumpTab f8bed19ce38f",
-    "architecture/no-effect useLayoutEffect RailRow fcb9b5423c95",
-    "architecture/no-effect useLayoutEffect RailRow 5fbb5dc37b67",
-    "architecture/ui-network post close 79150bcaeb8e",
-    "architecture/ui-network post RailRow c5c2d95ee46b",
-    "architecture/no-effect useEffect FileRail 41ba68970d2a",
-    "architecture/no-effect useEffect FileRail 12c666328f5f",
-    "architecture/no-effect useEffect FileRail 3ed055821271",
-    "architecture/no-effect useEffect FileRail 70c2af7b6d42",
-    "architecture/no-effect useLayoutEffect FileRail 66f28adbdab8",
-    "architecture/no-effect useLayoutEffect FileRail 669ad2c9ab68",
-    "architecture/no-effect useLayoutEffect FileRail 287d39b5012c"
-  ],
   "src/components/Gallery.tsx": [
     "architecture/ui-network fetchGalleryCard queue 791eaf8b2c70",
     "architecture/no-effect useEffect LiveCard 0009cdc654c9",
@@ -109,7 +93,6 @@
   "src/components/WorkspaceShell.tsx": [],
   "src/components/board-scale.test.ts": [],
   "src/components/board-scale.ts": [],
-  "src/components/fit.ts": [],
   "src/components/primitives.css": [],
   "src/gallery/cards.test.ts": [],
   "src/gallery/cards.ts": [],
