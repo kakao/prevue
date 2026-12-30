@@ -59,26 +59,5 @@
   "src/workspace/resize.ts": [],
   "src/workspace/view.ts": [],
   "src/workspace/zoom.test.ts": [],
-  "src/workspace/zoom.ts": [],
-  "stories/GallerySheet.stories.tsx": [
-    "architecture/no-effect useEffect Arriving c804ff74112a"
-  ],
-  "stories/PreviewCard.stories.tsx": [
-    "architecture/no-effect useEffect ForcedCard 256d6a109e81"
-  ],
-  "stories/ShortcutHelp.stories.tsx": [
-    "architecture/no-effect useEffect Open d81a96574db7"
-  ],
-  "stories/Tokens.stories.tsx": [
-    "architecture/no-effect useEffect useCssHmr 392746e651ac",
-    "architecture/no-effect useLayoutEffect Sheet 7de9883e568d"
-  ],
-  "stories/preparation.tsx": [
-    "architecture/no-effect useEffect SceneStory 3787c6f67445"
-  ],
-  "stories/workspace.tsx": [
-    "architecture/no-effect useLayoutEffect useShot 61c696e9aa56",
-    "architecture/no-effect useLayoutEffect WorkspaceBody 8bfb2f293165",
-    "architecture/no-effect useLayoutEffect WithView 07bee4c9cfc6"
-  ]
+  "src/workspace/zoom.ts": []
 }

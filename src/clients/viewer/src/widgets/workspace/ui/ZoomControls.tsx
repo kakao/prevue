@@ -1,7 +1,6 @@
-import { memo, useSyncExternalStore } from 'react';
+import { memo, useCallback, useSyncExternalStore } from 'react';
 import { useMessages } from '../../../shared/i18n/context';
-import { menus } from '../model/menus';
-import { zoomView } from '../model/view';
+import { useWorkspaceStores } from './stores';
 import { useOpenMenu } from './menu';
 import menuStyles from './Menu.module.css';
 import styles from './ZoomControls.module.css';
@@ -11,14 +10,15 @@ export type ZoomActions = { zoomIn(): void; zoomOut(): void; zoomFit(): void; zo
 const MINUS = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 8h8" /></svg>;
 const PLUS = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 8h8M8 4v8" /></svg>;
 
-function leaveMenu(box: HTMLElement) {
+function leaveMenu(box: HTMLElement, byKey: boolean) {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !box.querySelector('#zoomMenu')?.contains(active)) return;
-  if (menus.get().zoomByKey) box.querySelector<HTMLElement>('#zoomPct')?.focus({ preventScroll: true });
+  if (byKey) box.querySelector<HTMLElement>('#zoomPct')?.focus({ preventScroll: true });
   else active.blur();
 }
 
 function ZoomButtons({ actions, menu }: { actions?: ZoomActions; menu: boolean }) {
+  const { menus, zoomView } = useWorkspaceStores();
   const { phrase } = useMessages();
   const { pct, real, atFit, disabled } = useSyncExternalStore(zoomView.subscribe, zoomView.get, zoomView.get);
   const pick = (zoom?: () => void) => () => { menus.close('zoom'); zoom?.(); };
@@ -37,14 +37,15 @@ function ZoomButtons({ actions, menu }: { actions?: ZoomActions; menu: boolean }
   </>;
 }
 
-const isOpen = () => menus.get().zoom;
-const isAtFit = () => zoomView.get().atFit;
-
 export const ZoomControls = memo(function ZoomControls({ shown = false, ready = true, actions }: { shown?: boolean; ready?: boolean; actions?: ZoomActions }) {
+  const { menus, zoomView } = useWorkspaceStores();
   const { phrase } = useMessages();
+  const isOpen = () => menus.get().zoom;
+  const isAtFit = () => zoomView.get().atFit;
+  const onClosed = useCallback((box: HTMLElement) => leaveMenu(box, menus.get().zoomByKey), [menus]);
   const open = useSyncExternalStore(menus.subscribe, isOpen, isOpen);
   const atFit = useSyncExternalStore(zoomView.subscribe, isAtFit, isAtFit);
-  const box = useOpenMenu({ name: 'zoom', open, capture: false, onClosed: leaveMenu });
+  const box = useOpenMenu({ name: 'zoom', open, capture: false, onClosed });
   return <div role="group" className={styles.zoom} id="zoomCtl" data-t-aria-label="zoom.label" aria-label={phrase('zoom.label')} hidden={!shown} data-at-fit={atFit || undefined} ref={box}>
     {ready && <ZoomButtons actions={actions} menu={open} />}
   </div>;

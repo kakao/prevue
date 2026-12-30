@@ -5,4 +5,4 @@ import './workspace';
 const meta = { title: '작업공간/Ruler' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Shell: Story = { render: () => <div className="resize-scene"><Ruler /></div>, play: () => { document.getElementById('ruler')!.hidden = false; } };
+export const Shell: Story = { render: () => <div className="resize-scene"><Ruler /></div>, play: ({ canvasElement }) => { canvasElement.querySelector<HTMLElement>('#ruler')!.hidden = false; } };

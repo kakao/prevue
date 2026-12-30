@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import './stories.css';
@@ -17,23 +16,17 @@ export const Pearl: Story = { render: Base };
 const contract = examples[0].board!.groups[0];
 export const Contract: Story = { render: ({ cursor }) => <div className="board"><PreviewCard swapImage={swapImage} card={contract.cards[0]} fn={contract.name} cursor={cursor} /></div> };
 
-const base = pearlBoard.groups[0].cards[0];
-const failed = pearlBoard.groups.flatMap(g => g.cards).find(c => !c.ok) ?? {
+const base = { ...pearlBoard.groups[0].cards[0], isFocus: false };
+const failed = pearlBoard.groups.flatMap(g => g.cards).find(c => c.rendered && c.ok === false && c.failure) ?? {
   ...base,
   ok: false,
+  rendered: true,
   imageUrl: null,
   failure: 'Render exception: IllegalStateException while composing PreviewCard sample with a long message to test three-line clamping',
 };
 
 function ForcedCard({ card, fn, cursor, force }: { card: Card; fn: string; cursor?: boolean; force?: 'hover' | 'press' }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current?.querySelector<HTMLElement>('.card');
-    const go = ref.current?.querySelector<HTMLElement>('.go');
-    if (force === 'hover' && el) el.dataset.force = 'hover';
-    if (force === 'press' && go) go.dataset.force = 'press';
-  }, [force]);
-  return <div ref={ref} style={{ width: 222 }}><PreviewCard swapImage={swapImage} card={card} fn={fn} cursor={cursor} /></div>;
+  return <div data-force={force} style={{ width: 222 }}><PreviewCard swapImage={swapImage} card={card} fn={fn} cursor={cursor} /></div>;
 }
 
 export const States: Story = {
