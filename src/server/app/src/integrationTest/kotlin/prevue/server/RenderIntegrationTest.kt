@@ -17,6 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.count
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import javax.imageio.ImageIO
@@ -529,7 +531,7 @@ class RenderIntegrationTest {
         if (on) {
             val focused = runBlocking { uc.boards.focus(0, "test") }
             assertTrue(focused.result.ok, focused.result.shot.out.message?.text)
-            app!!.frames.subscribe(java.io.OutputStream.nullOutputStream())
+            scope.launch { app!!.frames.subscribe().count() }
         } else {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }

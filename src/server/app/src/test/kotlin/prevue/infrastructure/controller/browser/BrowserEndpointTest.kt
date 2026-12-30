@@ -1,44 +1,41 @@
 package prevue.infrastructure.controller.browser
 
+import app.cash.turbine.ReceiveTurbine
+import app.cash.turbine.TurbineContext
+import app.cash.turbine.turbineScope
 import prevue.server.fake.testFile
 import prevue.server.fake.observedSource
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.domain.model.Verbatim
-import com.sun.net.httpserver.Headers
-import com.sun.net.httpserver.HttpContext
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpPrincipal
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.net.InetSocketAddress
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.io.File
 import java.nio.charset.StandardCharsets.UTF_8
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.assertThrows
+import prevue.infrastructure.controller.http.HttpReply
+import prevue.infrastructure.controller.http.HttpRequest
 import prevue.infrastructure.json.Json
 import prevue.server.fake.Fixture
 import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.controller.http.EntryLog
-import prevue.infrastructure.controller.http.Relay
-import prevue.server.fake.realDispatchers
 
 @Timeout(20)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -189,7 +186,7 @@ class BrowserEndpointTest {
     @Test fun `stream 은 multipart 로 답하고 닫지 않는다`() {
         val connection = open("/stream")
         assertEquals(200, connection.responseCode)
-        assertEquals("multipart/x-mixed-replace; boundary=${FrameStreamer.BOUNDARY}", connection.contentType)
+        assertEquals("multipart/x-mixed-replace; boundary=prevueframe", connection.contentType)
         assertEquals("no-store", connection.getHeaderField("Cache-Control"))
         connection.disconnect()
     }
@@ -221,41 +218,54 @@ class BrowserEndpointTest {
         }
     }
 
-    @Test fun `멈춘 뷰어 연결이 다른 뷰어의 알림을 막지 않는다`() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val side = sideEndpoint(scope)
-        val endpoint = side.endpoint
-        val feed = side.feed
-        val stuck = StuckStream()
-        val live = Lines()
-        try {
-            runBlocking {
-                endpoint.route(FakeExchange(stuck), "/events", "GET")
-                endpoint.route(FakeExchange(live), "/events", "GET")
-            }
-            assertTrue(live.next()!!.contains("\"type\":\"state\""))
-            repeat(100) {
-                feed.pushUi(UiEvent.Flash(Verbatim("알림 $it")))
-                assertTrue(live.next()?.contains("알림 $it") == true, "살아 있는 뷰어가 ${it}번째 알림을 받지 못했다")
-            }
-        } finally { stuck.release.countDown(); feed.close(); scope.cancel() }
+    @Test fun `서버 없이 요청 값만으로 결과를 돌려준다`() = runBlocking {
+        val endpoint = servedGraph.browserEndpoint
+        suspend fun reply(method: String, path: String, query: String? = null, body: Map<String, Any?> = emptyMap()) =
+            endpoint.route(HttpRequest(method, path, query, viewer = true) { Json.str(body).toByteArray(UTF_8) })
+        suspend fun json(method: String, path: String, query: String? = null, body: Map<String, Any?> = emptyMap()) =
+            (reply(method, path, query, body) as HttpReply.Json).let { it.code to it.value }
+
+        assertEquals(200 to mapOf("ok" to true), json("POST", "/viewer/cancel"))
+        assertEquals(404 to mapOf("ok" to false, "error" to "no intent nowhere"), json("POST", "/viewer/nowhere"))
+        assertEquals(404 to mapOf("ok" to false), json("GET", "/gallery/card", "file=" + URLEncoder.encode(File(fx.root, "Nope.kt").path, UTF_8)))
+        assertEquals(404, (reply("GET", "/app-icon.png") as HttpReply.Empty).code)
+        assertNull(reply("POST", "/app-icon.png"))
+        assertNull(reply("GET", "/show"))
+        assertEquals("fileName이 필요하다", assertThrows<IllegalArgumentException> { reply("POST", "/viewer/point") }.message)
+
+        val events = reply("GET", "/events") as HttpReply.Stream
+        assertEquals("text/event-stream", events.type)
+        val line = events.writes.first().single().toString(UTF_8)
+        assertEquals("state", (Json.parse(line.removePrefix("data: ")) as Map<*, *>)["type"])
+        val frames = reply("GET", "/stream", "t=1&v=a") as HttpReply.Stream
+        assertEquals("--prevueframe\r\nContent-Type: image/jpeg\r\n\r\n", frames.writes.first().single().toString(UTF_8))
     }
 
-    @Test fun `다시 시작 알림은 바로 닫아도 뷰어에 닿고 상태는 서버 실행 id 를 싣는다`() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val side = sideEndpoint(scope)
-        val endpoint = side.endpoint
-        val feed = side.feed
-        val live = Lines()
-        try {
-            runBlocking { endpoint.route(FakeExchange(live), "/events", "GET") }
-            val state = Json.parse(live.next()!!.removePrefix("data: ").trim()) as Map<*, *>
-            assertTrue(((state["state"] as Map<*, *>)["boot"] as String).isNotEmpty())
-            assertEquals(1, feed.viewerCount)
-            feed.announceRestart()
-            feed.close()
-            assertTrue(live.next()?.contains("\"kind\":\"restart\"") == true, "닫기 전에 보낸 다시 시작 알림이 뷰어에 닿지 않았다")
-        } finally { feed.close(); scope.cancel() }
+    @Test fun `그만 읽은 뷰어는 구독에서 빠진다`() {
+        val feed = ViewerFeed(servedGraph.presenter)
+        runBlocking { feed.subscribe().first() }
+        assertEquals(0, feed.viewerCount)
+    }
+
+    @Test fun `멈춘 뷰어 연결이 다른 뷰어의 알림을 막지 않는다`() = withFeed { scope, feed ->
+        feed.subscribe().onEach { awaitCancellation() }.testIn(scope)
+        val live = feed.subscribe().testIn(scope)
+        assertEquals("state", live.message()["type"])
+        assertEquals(2, feed.viewerCount)
+        repeat(100) {
+            feed.pushUi(UiEvent.Flash(Verbatim("알림 $it")))
+            assertTrue("알림 $it" in live.message().toString(), "살아 있는 뷰어가 ${it}번째 알림을 받지 못했다")
+        }
+    }
+
+    @Test fun `다시 시작 알림은 바로 닫아도 뷰어에 닿고 상태는 서버 실행 id 를 싣는다`() = withFeed { scope, feed ->
+        val live = feed.subscribe().testIn(scope)
+        assertTrue(((live.message()["state"] as Map<*, *>)["boot"] as String).isNotEmpty())
+        assertEquals(1, feed.viewerCount)
+        feed.announceRestart()
+        feed.close()
+        assertEquals(mapOf("kind" to "restart"), live.message()["event"], "닫기 전에 보낸 다시 시작 알림이 뷰어에 닿지 않았다")
+        live.awaitComplete()
     }
 
     @Test fun `viewer state 와 SSE 상태는 같은 서버 실행 id 를 싣는다`() {
@@ -267,77 +277,32 @@ class BrowserEndpointTest {
         assertEquals(pushed["boot"], read["boot"])
     }
 
-    @Test fun `attach 와 pushState 가 겹쳐도 연결이 마지막에 받는 상태는 최신이다`() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Test fun `구독과 pushState 가 겹쳐도 연결이 마지막에 받는 상태는 최신이다`() {
         val pool = Executors.newFixedThreadPool(2)
         try {
             repeat(100) { round ->
                 val nextVersion = round + 1L
-                val feed = ViewerFeed(servedGraph.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
-                val live = Lines()
-                val gate = CyclicBarrier(2)
-                try {
-                    val f1 = pool.submit { gate.await(); feed.attach(live) }
-                    val f2 = pool.submit { gate.await(); feed.pushState(BrowserState.EMPTY.copy(version = nextVersion)) }
-                    f1.get()
-                    f2.get()
+                withFeed { scope, feed ->
+                    val gate = CyclicBarrier(2)
+                    val joining = pool.submit<ReceiveTurbine<List<ByteArray>>> { gate.await(); feed.subscribe().testIn(scope) }
+                    val pushing = pool.submit { gate.await(); feed.pushState(BrowserState.EMPTY.copy(version = nextVersion)) }
+                    pushing.get()
+                    val live = joining.get()
                     var lastVersion = -1L
-                    while (lastVersion != nextVersion) {
-                        val raw = live.next() ?: break
-                        val state = (Json.parse(raw.removePrefix("data: ").trim()) as Map<*, *>)["state"] as Map<*, *>
-                        lastVersion = (state["version"] as Number).toLong()
-                    }
-                    assertEquals(nextVersion, lastVersion, "${round}번째 경합에서 최신 상태를 받지 못했다")
-                } finally {
-                    feed.close()
+                    while (lastVersion != nextVersion) lastVersion = ((live.message()["state"] as Map<*, *>)["version"] as Number).toLong()
                 }
             }
-        } finally {
-            pool.shutdownNow()
-            scope.cancel()
-        }
+        } finally { pool.shutdownNow() }
     }
 
-    private class Side(val endpoint: BrowserEndpoint, val feed: ViewerFeed)
-
-    private fun sideEndpoint(scope: CoroutineScope): Side {
-        val feed = ViewerFeed(servedGraph.presenter, Relay(scope, realDispatchers), realDispatchers, EntryLog {})
-        return Side(BrowserEndpoint(servedGraph.presenter, servedGraph.browserTabs, servedGraph.browserGallery, servedGraph.browserInput, servedGraph.browserPointing, server.frames, feed, ViewerTarget({ null to null }, null, null, null)), feed)
+    private fun withFeed(use: suspend TurbineContext.(CoroutineScope, ViewerFeed) -> Unit) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val feed = ViewerFeed(servedGraph.presenter)
+        try { runBlocking { turbineScope { use(scope, feed) } } } finally { scope.cancel(); feed.close() }
     }
 
-    private class StuckStream : OutputStream() {
-        val release = CountDownLatch(1)
-        override fun write(b: Int) { release.await(); throw IOException("닫혔다") }
-        override fun write(b: ByteArray, off: Int, len: Int) { release.await(); throw IOException("닫혔다") }
-    }
-
-    private class Lines : OutputStream() {
-        private val lines = LinkedBlockingQueue<String>()
-        fun next(): String? = lines.poll(5, TimeUnit.SECONDS)
-        override fun write(b: Int) = throw UnsupportedOperationException()
-        override fun write(b: ByteArray, off: Int, len: Int) { lines.put(String(b, off, len, UTF_8)) }
-    }
-
-    private class FakeExchange(private val body: OutputStream) : HttpExchange() {
-        private val headers = Headers()
-        override fun getRequestHeaders() = Headers()
-        override fun getResponseHeaders() = headers
-        override fun getRequestURI(): URI = URI("/events")
-        override fun getRequestMethod() = "GET"
-        override fun getHttpContext(): HttpContext = throw UnsupportedOperationException()
-        override fun close() = body.close()
-        override fun getRequestBody(): InputStream = InputStream.nullInputStream()
-        override fun getResponseBody() = body
-        override fun sendResponseHeaders(rCode: Int, responseLength: Long) {}
-        override fun getRemoteAddress() = InetSocketAddress(0)
-        override fun getResponseCode() = 200
-        override fun getLocalAddress() = InetSocketAddress(0)
-        override fun getProtocol() = "HTTP/1.1"
-        override fun getAttribute(name: String?): Any? = null
-        override fun setAttribute(name: String?, value: Any?) {}
-        override fun setStreams(i: InputStream?, o: OutputStream?) {}
-        override fun getPrincipal(): HttpPrincipal? = null
-    }
+    private suspend fun ReceiveTurbine<List<ByteArray>>.message(): Map<*, *> =
+        Json.parse(awaitItem().single().toString(UTF_8).removePrefix("data: ").trim()) as Map<*, *>
 
     private fun open(path: String, at: Int = port) = URI("http://127.0.0.1:$at$path").toURL().openConnection() as HttpURLConnection
 

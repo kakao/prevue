@@ -8,19 +8,7 @@ import prevue.infrastructure.json.Json
 
 public fun interface HttpEndpoint {
     public val viewer: Boolean get() = false
-    public suspend fun route(ex: HttpExchange, path: String, method: String): Boolean
-}
-
-internal fun HttpExchange.body(): Map<String, Any?> {
-    val text = requestBody.readBytes().toString(UTF_8)
-    if (text.isBlank()) return emptyMap()
-    val parsed = try {
-        Json.parse(text)
-    } catch (e: Exception) {
-        throw IllegalArgumentException("잘못된 JSON: ${e.message ?: e}", e)
-    }
-    @Suppress("UNCHECKED_CAST")
-    return parsed as? Map<String, Any?> ?: throw IllegalArgumentException("JSON 객체가 아니다")
+    public suspend fun route(request: HttpRequest): HttpReply?
 }
 
 internal fun Map<String, Any?>.int(key: String): Int =
@@ -36,10 +24,14 @@ internal fun failed(cause: Throwable): Pair<Int, Map<String, Any?>> {
     return code to mapOf("ok" to false, "error" to error) + candidates
 }
 
-internal fun HttpExchange.json(code: Int, v: Any?) {
-    val bytes = Json.str(v).toByteArray(UTF_8)
-    responseHeaders.add("Content-Type", "application/json; charset=utf-8")
-    responseHeaders.add("Cache-Control", "no-store")
-    sendResponseHeaders(code, bytes.size.toLong())
-    responseBody.use { it.write(bytes) }
+internal fun HttpReply.Json.encoded(): HttpReply.Bytes =
+    HttpReply.Bytes(code, "application/json; charset=utf-8", "no-store", Json.str(value).toByteArray(UTF_8))
+
+internal fun HttpExchange.write(reply: HttpReply.Bytes) {
+    responseHeaders.add("Content-Type", reply.type)
+    responseHeaders.add("Cache-Control", reply.cache)
+    sendResponseHeaders(reply.code, reply.content.size.toLong())
+    responseBody.use { it.write(reply.content) }
 }
+
+internal fun HttpExchange.json(code: Int, value: Any?): Unit = write(HttpReply.Json(code, value).encoded())

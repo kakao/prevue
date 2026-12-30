@@ -1,5 +1,6 @@
 package prevue.infrastructure.controller.http
 
+import java.io.DataInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.domain.model.Bitmap
+import prevue.domain.model.Frame
 import prevue.infrastructure.bindings.EntryHooks
 import prevue.infrastructure.bindings.SystemClocks
 import prevue.infrastructure.json.Json
@@ -135,6 +138,53 @@ class RequestAuthTest {
         assertEquals("Failed", missingTarget["outcome"])
         assertEquals(1L, missingTarget["exitCode"])
         assertEquals(setOf("ok", "error"), missingFile.keys)
+    }
+
+    @Test fun `깨진 본문은 본문을 쓰는 경로만 거절한다`() {
+        val broken = "{broken"
+        val show = json("/show", agentKey, broken, 400)
+        assertEquals("Failed", show["outcome"])
+        assertEquals(1L, show["exitCode"])
+        assertEquals(setOf("ok", "error"), json("/selection", agentKey, broken, 400).keys)
+        assertTrue("board" in json("/status", agentKey, broken, 200).keys)
+        assertEquals("no route POST /nowhere", json("/nowhere", agentKey, broken, 404)["error"])
+        fun intent(name: String, body: Any) =
+            Json.str(mapOf("method" to "POST", "path" to "/viewer/$name", "body" to body))
+        for (name in listOf("open", "touch", "nowhere")) {
+            assertEquals(setOf("ok", "error"), json("/viewer/request", viewerKey, intent(name, listOf(1)), 400).keys, name)
+        }
+        json("/viewer/request", viewerKey, intent("nowhere", emptyMap<String, Any>()), 404)
+        assertEquals(0, stops.get())
+        assertEquals(mapOf("ok" to true), json("/shutdown", agentKey, broken, 200))
+        assertEquals(1, stops.get())
+    }
+
+    @Test fun `서명된 스트림은 조각 하나에 알림 하나나 그림 하나를 싣는다`() {
+        agent("/show", mapOf("target" to fx.file.path))
+        fx.renderer.frames.add(Frame(false, true, Bitmap(8, 8, IntArray(64)), 0, 0, 0))
+        agent("/focus", mapOf("index" to 0))
+        chunks("/events") { next -> assertTrue(next().decodeToString().startsWith("data: {\"type\":\"state\"")) }
+        chunks("/stream") { next ->
+            assertEquals("--prevueframe\r\nContent-Type: image/jpeg\r\n\r\n", next().decodeToString())
+            assertTrue(next().first().toInt() and 0xff in setOf(0xff, 0x89))
+            assertEquals("\r\n--prevueframe\r\nContent-Type: image/jpeg\r\n\r\n", next().decodeToString())
+        }
+    }
+
+    private fun chunks(path: String, use: (() -> ByteArray) -> Unit) {
+        val id = challenge("/viewer/request", viewerKey)
+        val response = signed("/viewer/request", viewerKey, id, Json.str(mapOf("method" to "GET", "path" to path)))
+        try {
+            assertEquals(200, response.responseCode)
+            assertTrue(Signer(viewerKey).matches(response.getHeaderField("X-Prevue-Reply"), "response\n$id\n200\n"))
+            val input = DataInputStream(response.inputStream)
+            var sequence = 0
+            use {
+                val size = input.readInt()
+                val proof = input.readNBytes(64).decodeToString()
+                input.readNBytes(size).also { assertTrue(Signer(viewerKey).matches(proof, "chunk\n$id\n${sequence++}\n", it)) }
+            }
+        } finally { response.disconnect() }
     }
 
     @Test fun agentOpensBoard() = checkBoard(fromViewer = false, partial = false)
