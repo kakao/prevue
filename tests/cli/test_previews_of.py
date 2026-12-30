@@ -56,7 +56,7 @@ class Waiting(ServerSeat):
                 SlowIndex.asked, SlowIndex.answer = [], recorded(name)
                 p = self.previews(of="lib.Badge", file=self.file)
                 self.assertEqual((p.returncode, json.loads(p.stdout)), (code, recorded(name)), p.stderr)
-                self.assertEqual(SlowIndex.asked, [{"of": "lib.Badge", "file": self.file, "by": "cli"}])
+                self.assertEqual(SlowIndex.asked, [{"of": "lib.Badge", "file": self.file, "by": "agent"}])
 
     def test_파일_없이_불러도_지금_저장소에_서버가_없으면_남의_서버에게_묻지_않는다(self):
         other = Path(self.tmp.name, "other")

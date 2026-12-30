@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -31,7 +31,7 @@ internal class FirstShow @Inject constructor(
     suspend fun draw(startedAtMs: Long): ShowResult {
         val first = checkNotNull(expected.value) { "첫 보드를 정하지 않았다" }
         try {
-            return tabs.openPreview(first.target, first.index, emptyMap(), "cli", since = startedAtMs)
+            return tabs.openPreview(first.target, first.index, emptyMap(), AGENT, since = startedAtMs)
                 .also { first.drawn.complete(Drawn(it, monotonic.nowNs())) }
         } finally {
             first.drawn.complete(null)

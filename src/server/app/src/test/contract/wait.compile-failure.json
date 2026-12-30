@@ -69,7 +69,7 @@
       ]
     },
     "totalMs": 0,
-    "by": "http",
+    "by": "agent",
     "preview": {
       "fqn": "demo.CardsKt.Card0",
       "previewId": "Card0",

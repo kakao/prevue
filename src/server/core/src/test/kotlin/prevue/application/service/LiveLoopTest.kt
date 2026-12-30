@@ -257,11 +257,11 @@ class LiveLoopTest {
         assertEquals(2L, last.seq)
     }
 
-    @Test fun `render --at 은 따로 연 세션에 그리고 닫는다 — 열린 세션이 남지 않는다`() = runTest {
+    @Test fun `render at 은 따로 연 세션에 그리고 닫는다 — 열린 세션이 남지 않는다`() = runTest {
         val a = actor()
         a.ensure(card, interactive = false)
         a.renderAt(card, 300)
-        assertEquals(2, fake.closes.get(), "앞 세션과 --at 세션")
+        assertEquals(2, fake.closes.get(), "앞 세션과 at 세션")
         assertFalse(a.changed())
         assertTrue(a.ensure(card, interactive = false)!!.out.ok, "다음 조작은 새 세션을 연다")
         assertEquals(3, fake.opened.size)

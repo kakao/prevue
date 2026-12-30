@@ -34,7 +34,7 @@ class EntryPointsTest {
 
     @Test fun `HTTP 입구는 기여로 모이고 HttpGateway 와 같은 것을 쓴다`() {
         val g = fx.graph()
-        assertEquals(setOf("BrowserEndpoint", "CliEndpoint"), g.endpoints.map { it.javaClass.simpleName }.toSet())
+        assertEquals(setOf("BrowserEndpoint", "AgentEndpoint"), g.endpoints.map { it.javaClass.simpleName }.toSet())
         assertSame(g.browserEndpoint, g.endpoints.single { it is BrowserEndpoint })
     }
 }

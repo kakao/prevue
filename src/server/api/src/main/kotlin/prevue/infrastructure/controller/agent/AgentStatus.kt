@@ -1,15 +1,15 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import dev.zacsweers.metro.Inject
 import prevue.application.service.Tabs
 import prevue.application.service.WorkspaceStatus
-import prevue.infrastructure.controller.cli.verdict.Reply
+import prevue.infrastructure.controller.agent.verdict.Reply
 import prevue.infrastructure.controller.http.HttpSeat
 import prevue.infrastructure.controller.http.LiveStats
 import prevue.infrastructure.controller.http.mapper.toJson
 
 @Inject
-internal class CliStatus(
+internal class AgentStatus(
     private val status: WorkspaceStatus,
     private val tabs: Tabs,
     private val seat: HttpSeat,

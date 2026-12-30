@@ -345,7 +345,7 @@ class BrowserStatesTest {
     }
 
     @Test fun `콜드는 5초가 기준이고 그 보드에는 기준이 없다`() {
-        val open = ShowResult(Shot(out(spec("A"), ok = true), null, 2266, "cli", 1), emptyMap(), startedAtMs = SINCE)
+        val open = ShowResult(Shot(out(spec("A"), ok = true), null, 2266, "agent", 1), emptyMap(), startedAtMs = SINCE)
         val st = status(board = board(card(0, "A")), last = open)
         val s = build(shownAs(st, open.copy(coldMs = 3400)).copy(boardFill = fill(25, 4100)))
         assertEquals(TimingPart("Cold", 3400, false, "3.4s", head = true), s.timing.plain().single { it.head })
@@ -355,7 +355,7 @@ class BrowserStatesTest {
     }
 
     @Test fun `시간 글자 — 1초 아래는 ms, 위는 초`() {
-        fun text(ms: Long) = build(status(board = board(card(0, "A")), interactive = true, last = ShowResult(Shot(out(spec("A"), ok = true), null, ms, "cli", 1), emptyMap())))
+        fun text(ms: Long) = build(status(board = board(card(0, "A")), interactive = true, last = ShowResult(Shot(out(spec("A"), ok = true), null, ms, "agent", 1), emptyMap())))
             .timing.plain().single { it.head }.text
         assertEquals(listOf("999ms", "1s", "1.05s", "3.06s", "12.5s"), listOf(999L, 1000L, 1050L, 3060L, 12500L).map(::text))
         assertEquals(listOf("1.01s", "1.01s", "1.02s", "2.01s", "3.01s"), listOf(1001L, 1004L, 1011L, 2001L, 3005L).map(::text))

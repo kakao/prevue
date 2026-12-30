@@ -58,7 +58,7 @@ class AgentActionsTest {
         redraw()
     }
 
-    @Test fun `touch --at 은 그 노드의 가운데를 누른다`() {
+    @Test fun `touch at 은 그 노드의 가운데를 누른다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
         val r = runBlocking { uc.live.touchAt("src/Card.kt:10", "tap", "test", settle = true) }
@@ -97,7 +97,7 @@ class AgentActionsTest {
         assertEquals(Triple("tap", 100, 51), fx.renderer.touches.last(), "thumb 이 아니면 그대로 누른다")
     }
 
-    @Test fun `render --at 뒤 새로 연 세션에서도 thumb 좌표를 바꿔 누른다`() {
+    @Test fun `render at 뒤 새로 연 세션에서도 thumb 좌표를 바꿔 누른다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
         fx.renderer.lookWidth = 960
@@ -165,7 +165,7 @@ class AgentActionsTest {
         }
     }
 
-    @Test fun `render --at 뒤의 touch 는 새 세션을 열고 누른다`() {
+    @Test fun `render at 뒤의 touch 는 새 세션을 열고 누른다`() {
         val uc = opened()
         scrollable(listOf(node("Button", 10, 300)))
         runBlocking { uc.live.renderAt(300, "test") }
@@ -241,7 +241,7 @@ class AgentActionsTest {
         assertEquals(Container(null, listOf(0, 0, 1000, 2000), "vertical"), r.container)
     }
 
-    @Test fun `--until 은 한 화면마다 보고, 들어오면 조각마다 보다가 다 보이면 멈춘다`() {
+    @Test fun `until 은 한 화면마다 보고, 들어오면 조각마다 보다가 다 보이면 멈춘다`() {
         val uc = opened()
         scrollable(listOf(node("Text", 5, 0), node("Button", 10, 3550)))
         val r = runBlocking { uc.live.scroll(10.0, horizontal = false, at = null, by = "test", until = "Card.kt:10") } as ScrollResult.Settled
@@ -250,7 +250,7 @@ class AgentActionsTest {
         assertEquals("Card.kt:10", r.found?.at)
     }
 
-    @Test fun `--until 대상이 이미 다 보이면 굴리지 않고, 못 찾으면 상한까지 굴려 found 가 빈다`() {
+    @Test fun `until 대상이 이미 다 보이면 굴리지 않고, 못 찾으면 상한까지 굴려 found 가 빈다`() {
         val uc = opened()
         scrollable(listOf(node("Text", 5, 0), node("Button", 10, 2500)))
         val here = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test", until = "Card.kt:5") } as ScrollResult.Settled
@@ -292,7 +292,7 @@ class AgentActionsTest {
         assertEquals(false, assessment.ok)
     }
 
-    @Test fun `화면 수 없이 빈 --until 은 한 화면만, 대상이 있으면 10화면까지 굴린다`() {
+    @Test fun `화면 수 없이 빈 until 은 한 화면만, 대상이 있으면 10화면까지 굴린다`() {
         val uc = opened()
         for ((until, px) in listOf("" to 1600f, " " to 1600f, "Card.kt:99" to 16000f)) {
             scrollable(listOf(node("Text", 5, 0)))
@@ -381,7 +381,7 @@ class AgentActionsTest {
         assertEquals(0f to 16000f, wheeled())
     }
 
-    @Test fun `--at 은 그 노드의 박스 가운데에 넣고 한 화면도 그 박스 기준이다`() {
+    @Test fun `at 은 그 노드의 박스 가운데에 넣고 한 화면도 그 박스 기준이다`() {
         val uc = opened()
         scrollable(listOf(ViewNode("LazyColumn", "Card.kt", 30, 600, 200, 800, 700)))
         val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:30", by = "test") } as ScrollResult.Settled
@@ -390,7 +390,7 @@ class AgentActionsTest {
         assertEquals(Container("Card.kt:30", listOf(600, 200, 800, 700), "vertical"), r.container)
     }
 
-    @Test fun `--at 이 여럿이면 굴리지 않고 고르게 한다`() {
+    @Test fun `at 이 여럿이면 굴리지 않고 고르게 한다`() {
         val uc = opened()
         scrollable(listOf(node("Row", 10, 100), node("Row", 10, 500)))
         val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = "Card.kt:10", by = "test") }

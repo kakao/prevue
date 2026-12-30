@@ -604,7 +604,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(12) fun `굴린 직후 touch --at 의 번호마다 그 카드를 눌러 상세로 간다`() {
+    @Test @Order(12) fun `굴린 직후 touch at 의 번호마다 그 카드를 눌러 상세로 간다`() {
         openApp()
         val at = "PearlScreen.kt:" + PearlFixture.lineOf(screenFile, "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })")
         for (n in 1..6) {
@@ -789,7 +789,7 @@ class RenderIntegrationTest {
         }
     }
 
-    @Test @Order(21) fun `render --at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 도 같은 시계로 민다`() {
+    @Test @Order(21) fun `render at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 도 같은 시계로 민다`() {
         fun fill(fn: String, ms: Long): Pair<Double, List<String>> {
             val fqn = "com.example.pearl.feature.pearl.AnimationPreviewsKt.$fn"
             assertTrue(runBlocking { uc.tabs.openPreview(fqn, null, emptyMap(), "test") }.ok, fqn)
@@ -802,10 +802,10 @@ class RenderIntegrationTest {
             return red.toDouble() / img.width to r.shot.out.warnings
         }
         for (fn in listOf("AnimatableBarPreview", "TransitionBarPreview", "AnimateAsStateBarPreview")) {
-            assertEquals(0.0, fill(fn, 0).first, 0.02, "$fn --at 0")
-            assertEquals(0.3, fill(fn, 300).first, 0.05, "$fn --at 300")
+            assertEquals(0.0, fill(fn, 0).first, 0.02, "$fn at 0")
+            assertEquals(0.3, fill(fn, 300).first, 0.05, "$fn at 300")
             val (end, warnings) = fill(fn, 1600)
-            assertEquals(1.0, end, 0.02, "$fn --at 1600")
+            assertEquals(1.0, end, 0.02, "$fn at 1600")
             assertTrue(warnings.isEmpty(), "$fn $warnings")
         }
         for ((fn, ms, want) in listOf(
@@ -813,7 +813,7 @@ class RenderIntegrationTest {
             Triple("TickingBarPreview", 10_050L, 0.5),
         )) {
             val (red, warnings) = fill(fn, ms)
-            assertEquals(want, red, 0.02, "$fn --at $ms")
+            assertEquals(want, red, 0.02, "$fn at $ms")
             assertTrue(warnings.isEmpty(), "$fn $warnings")
         }
         val (_, warnings) = fill("BackgroundBarPreview", 300)
@@ -821,7 +821,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(22) fun `공유 요소 전환으로 감싼 프리뷰도 트리에 화면이 실리고 touch --at 으로 누른다`() {
+    @Test @Order(22) fun `공유 요소 전환으로 감싼 프리뷰도 트리에 화면이 실리고 touch at 으로 누른다`() {
         val file = PearlFixture.sharedTransition
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -871,7 +871,7 @@ class RenderIntegrationTest {
         }
     }
 
-    @Test @Order(24) fun `뷰어로 누른 정착과 CLI 로 누른 정착이 같은 그림 · 트리다`() {
+    @Test @Order(24) fun `뷰어로 누른 정착과 에이전트가 누른 정착이 같은 그림 · 트리다`() {
         val file = PearlFixture.sharedTransition
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -893,7 +893,7 @@ class RenderIntegrationTest {
                     }
                 } else {
                     val t = runBlocking { uc.live.touch("tap", x, y, "test", settle = true) } as TouchResult.Settled
-                    assertEquals(true, t.result.settled, "CLI 경로가 정착하지 않았다")
+                    assertEquals(true, t.result.settled, "에이전트 경로가 정착하지 않았다")
                     t.result.shot.out
                 }
                 runBlocking { engine.awaitWrites() }
@@ -911,7 +911,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(25) fun `scroll --until 은 네 모양에서 대상이 다 보일 때 멈추고 found 의 at 으로 그 칸을 누른다`() {
+    @Test @Order(25) fun `scroll until 은 네 모양에서 대상이 다 보일 때 멈추고 found 의 at 으로 그 칸을 누른다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -941,7 +941,7 @@ class RenderIntegrationTest {
         }
     }
 
-    @Test @Order(26) fun `scroll --until 이 못 찾으면 상한만큼 굴리고 found 가 비며 더 굴릴 수 있는지 싣는다`() {
+    @Test @Order(26) fun `scroll until 이 못 찾으면 상한만큼 굴리고 found 가 비며 더 굴릴 수 있는지 싣는다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -955,7 +955,7 @@ class RenderIntegrationTest {
             val plain = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
             val sought = r.container!!.list!!.first!!
             val rolled = plain.container!!.list!!.first!! - sought
-            assertTrue(sought > 0 && kotlin.math.abs(sought - rolled) <= 1, "못 찾은 --until 이 그냥 scroll 과 다른 거리를 굴렸다: $sought / $rolled")
+            assertTrue(sought > 0 && kotlin.math.abs(sought - rolled) <= 1, "못 찾은 until 이 그냥 scroll 과 다른 거리를 굴렸다: $sought / $rolled")
         } finally {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }
@@ -1096,7 +1096,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(37) fun `render --at 뒤 조작은 실제 시계로 애니메이션을 끝까지 돌린다`() {
+    @Test @Order(37) fun `render at 뒤 조작은 실제 시계로 애니메이션을 끝까지 돌린다`() {
         single("com.example.pearl.feature.pearl.AnimationPreviewsKt.AnimatableBarPreview")
         val at = runBlocking { uc.live.renderAt(300, "test") }
         assertTrue(at.ok, at.shot.out.message?.text)
@@ -1107,7 +1107,7 @@ class RenderIntegrationTest {
         val img = ImageIO.read(shot.shot.out.image!!.asFile())
         val y = img.height / 2
         val red = (0 until img.width).count { x -> img.getRGB(x, y).let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }.toDouble() / img.width
-        assertEquals(1.0, red, 0.05, "render --at 뒤 터치로 정착한 막대가 $red 만큼만 찼다 — 걸음 시계가 남아 실제 시간을 따르지 않는다")
+        assertEquals(1.0, red, 0.05, "render at 뒤 터치로 정착한 막대가 $red 만큼만 찼다 — 걸음 시계가 남아 실제 시간을 따르지 않는다")
         assertAlive()
     }
 

@@ -337,7 +337,7 @@ class ResourcePatchesTest {
         val (uc, f) = opened()
         values.declareOk = false
         write(f, xml("title" to "A", "done" to "Done", "fresh" to "New"))
-        val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "cli") }
+        val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "agent") }
         assertTrue(r is ReloadResult.ResourcesStale, "$r")
         val answer = r.reloadAnswer()
         assertFalse(answer.ok)
@@ -351,7 +351,7 @@ class ResourcePatchesTest {
     @Test fun `지금 그림에 실패가 있으면 값이 그대로인 values 저장도 다시 그린다`() {
         val (uc, f) = opened()
         fx.renderer.exceptions.add("흔들린 렌더")
-        val failed = runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }.reloadAnswer()
+        val failed = runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "agent") }.reloadAnswer()
         assertFalse(failed.ok)
         assertEquals(RenderState(NO, UNKNOWN), failed.assessment.overall)
         fx.renderer.shown.clear()
@@ -363,7 +363,7 @@ class ResourcePatchesTest {
     @Test fun `reload는 바뀐 값이 없어도 다시 그린다`() {
         val (uc, f) = opened()
         fx.renderer.shown.clear()
-        val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "cli") }
+        val r = runBlocking { uc.hotReload.applySave(listOf(f.path), "agent") }
         assertTrue(r is ReloadResult.Rendered, "$r")
         assertFalse(fx.renderer.shown.isEmpty())
         assertNull(uc.workspace.now.stale[StaleReasons.RESOURCES])

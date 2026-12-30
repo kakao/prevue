@@ -29,7 +29,7 @@ class ServerPathsTest {
         assertNull(AndroidPlatforms.newest(emptyList()))
     }
 
-    @Test fun `빈 ANDROID_HOME 은 없는 것 — CLI 의 SDK 확인과 같은 순서로 찾는다`() {
+    @Test fun `빈 ANDROID_HOME 은 없는 것 — 실행기의 SDK 확인과 같은 순서로 찾는다`() {
         val sdk = Files.createTempDirectory("sdk").toFile()
         try {
             File(sdk, "platforms/android-34").mkdirs()

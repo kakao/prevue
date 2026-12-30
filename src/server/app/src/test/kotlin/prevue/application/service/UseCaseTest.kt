@@ -208,7 +208,7 @@ class UseCaseTest {
         assertEquals(board.cards[board.focus].spec, fx.renderer.shown.first())
     }
 
-    @Test fun `render --at 은 자기 로더의 새 태스크에서 시계를 민다`() {
+    @Test fun `render at 은 자기 로더의 새 태스크에서 시계를 민다`() {
         val uc = opened()
         val current = uc.workspace.now.current!!
         val result = runBlocking { uc.live.renderAt(1600, "test") }

@@ -10,7 +10,7 @@ src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/CardSpec
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameEncoder.kt  name/meaningless  9
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/FrameStreamer.kt  name/meaningless  12
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/browser/ViewerFeed.kt  name/meaningless  6
-src/server/api/src/main/kotlin/prevue/infrastructure/controller/cli/CliEndpoint.kt  name/meaningless  19
+src/server/api/src/main/kotlin/prevue/infrastructure/controller/agent/AgentEndpoint.kt  name/meaningless  19
 src/server/app/src/main/kotlin/prevue/server/assembly/HotSwapLog.kt  name/meaningless  5
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/Http.kt  name/meaningless  1
 src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/HttpGateway.kt  name/meaningless  1
@@ -51,7 +51,7 @@ src/server/app/src/test/kotlin/prevue/server/SkillBudgetTest.kt  name/meaningles
 src/server/app/src/test/kotlin/prevue/server/SourcesTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/server/fake/Fakes.kt  name/meaningless  6
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/browser/BrowserEndpointTest.kt  name/meaningless  14
-src/server/app/src/test/kotlin/prevue/infrastructure/controller/cli/CliEndpointTest.kt  name/meaningless  2
+src/server/app/src/test/kotlin/prevue/infrastructure/controller/agent/AgentEndpointTest.kt  name/meaningless  2
 src/server/app/src/test/kotlin/prevue/server/HotSwapRunnerTest.kt  name/meaningless  1
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/http/ContractTest.kt  name/meaningless  15
 src/server/app/src/test/kotlin/prevue/infrastructure/controller/http/HttpGatewayTest.kt  name/meaningless  4

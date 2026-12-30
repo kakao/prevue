@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import java.io.File
 import java.net.HttpURLConnection

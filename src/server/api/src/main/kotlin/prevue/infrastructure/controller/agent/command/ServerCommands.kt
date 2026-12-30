@@ -1,6 +1,6 @@
-package prevue.infrastructure.controller.cli.command
+package prevue.infrastructure.controller.agent.command
 
-import prevue.infrastructure.controller.cli.command.Arg.Use
+import prevue.infrastructure.controller.agent.command.Arg.Use
 
 internal object Doctor : Command(
     "doctor", Runs.Launcher, Section.SERVER,

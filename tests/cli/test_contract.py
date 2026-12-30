@@ -180,7 +180,7 @@ class Transport(unittest.TestCase):
 
     def test_show_outlasts_the_first_drawing_and_the_wait_together(self):
         (_, path, limit, body), _ = self.asked("show", {"target": "/A.kt", "timeout": 110, "lang": "ko"})
-        self.assertEqual((path, limit, json.loads(body)), ("/show", 230, {"target": "/A.kt", "timeout": 110, "by": "cli"}))
+        self.assertEqual((path, limit, json.loads(body)), ("/show", 230, {"target": "/A.kt", "timeout": 110, "by": "agent"}))
 
     def test_detail_is_asked_only_where_it_is_declared(self):
         for command, sent in (("wait", True), ("card", None)):

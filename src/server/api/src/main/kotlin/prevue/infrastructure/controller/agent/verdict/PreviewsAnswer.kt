@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import prevue.domain.model.ComposablePreviews
 import prevue.infrastructure.controller.http.mapper.composablePreviewsJson

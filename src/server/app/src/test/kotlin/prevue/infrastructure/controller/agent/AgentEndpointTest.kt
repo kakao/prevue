@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import java.io.File
 import java.net.HttpURLConnection
@@ -32,7 +32,7 @@ import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class CliEndpointTest {
+class AgentEndpointTest {
     private val fx = Fixture(previews = 2)
     private val served = fx.served { fx.graph(clock = FakeClock(start = fx.file.lastModified()), hooks = it, quietMs = 60_000) }
     private val port = served.port
@@ -40,7 +40,7 @@ class CliEndpointTest {
     private val server = uc.entryPoints
 
     @BeforeAll fun up() {
-        post("/show", mapOf("target" to fx.file.path, "by" to "cli"))
+        post("/show", mapOf("target" to fx.file.path, "by" to "agent"))
         uc.workspace.awaitBoardFilled()
     }
 

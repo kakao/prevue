@@ -266,7 +266,7 @@
     "who": {
       "t": "status.who",
       "a": {
-        "by": "http",
+        "by": "agent",
         "time": "<hh:mm:ss>",
         "what": {
           "t": "board.count",

@@ -210,7 +210,7 @@ class BrowserEndpointTest {
     @Test fun `뷰어가 새로 붙어도 인터랙티브는 그대로다`() {
         Fixture(previews = 2).use { own ->
             val (p, uc) = own.served()
-            runBlocking { uc.tabs.openPreview(own.file.path, null, emptyMap(), "test"); uc.boards.focus(1, by = "cli") }
+            runBlocking { uc.tabs.openPreview(own.file.path, null, emptyMap(), "test"); uc.boards.focus(1, by = "agent") }
             val c = URI("http://127.0.0.1:$p/events").toURL().openConnection() as HttpURLConnection
             val reader = c.inputStream.bufferedReader(UTF_8)
             val first = generateSequence { reader.readLine() }.first { it.startsWith("data: ") }

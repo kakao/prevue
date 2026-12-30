@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.command
+package prevue.infrastructure.controller.agent.command
 
 internal object Shared {
     val lang = Arg(

@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import dev.zacsweers.metro.Inject
 import prevue.application.service.RenderWait
@@ -6,16 +6,15 @@ import prevue.application.service.RenderWait.BoardWait
 import prevue.application.service.Tabs
 import prevue.application.service.WorkspaceStatus
 import prevue.domain.model.ShowResult
-import prevue.infrastructure.controller.cli.command.Show
-import prevue.infrastructure.controller.cli.command.WAIT_SECONDS
-import prevue.infrastructure.controller.cli.command.Wait
-import prevue.infrastructure.controller.cli.command.given
-import prevue.infrastructure.controller.cli.verdict.Reply
-import prevue.infrastructure.controller.cli.verdict.reply
-import prevue.infrastructure.json.string
+import prevue.infrastructure.controller.agent.command.Show
+import prevue.infrastructure.controller.agent.command.WAIT_SECONDS
+import prevue.infrastructure.controller.agent.command.Wait
+import prevue.infrastructure.controller.agent.command.given
+import prevue.infrastructure.controller.agent.verdict.Reply
+import prevue.infrastructure.controller.agent.verdict.reply
 
 @Inject
-internal class CliRenderWait(
+internal class AgentRenderWait(
     private val status: WorkspaceStatus,
     private val tabs: Tabs,
     private val firstShow: FirstShow,
@@ -26,7 +25,7 @@ internal class CliRenderWait(
         val index = body.given(Show.index)?.toInt()
         val params = body.given(Show.params).orEmpty()
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
-            ?: tabs.openPreview(target, index, params, body.string("by") ?: "http")
+            ?: tabs.openPreview(target, index, params, body.requester())
         return when (val board = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout)))) {
             BoardWait.Immediate -> shown.reply()
             is BoardWait.Waited -> board.result.reply(moved(shown), body.given(Show.detail) == true)

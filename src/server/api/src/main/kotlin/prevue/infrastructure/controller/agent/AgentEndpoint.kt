@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli
+package prevue.infrastructure.controller.agent
 
 import com.sun.net.httpserver.HttpExchange
 import dev.zacsweers.metro.AppScope
@@ -28,29 +28,29 @@ import prevue.infrastructure.controller.http.mapper.toScreenSize
 import prevue.infrastructure.controller.http.mapper.toEdgeToEdge
 import prevue.infrastructure.controller.http.mapper.toSystemUi
 import prevue.infrastructure.json.string
-import prevue.infrastructure.controller.cli.command.COMMANDS
-import prevue.infrastructure.controller.cli.command.Board
-import prevue.infrastructure.controller.cli.command.Card
-import prevue.infrastructure.controller.cli.command.Close
-import prevue.infrastructure.controller.cli.command.Command
-import prevue.infrastructure.controller.cli.command.Focus
-import prevue.infrastructure.controller.cli.command.Previews
-import prevue.infrastructure.controller.cli.command.Reload
-import prevue.infrastructure.controller.cli.command.Render
-import prevue.infrastructure.controller.cli.command.Runs
-import prevue.infrastructure.controller.cli.command.Scroll
-import prevue.infrastructure.controller.cli.command.Selection
-import prevue.infrastructure.controller.cli.command.Show
-import prevue.infrastructure.controller.cli.command.Status
-import prevue.infrastructure.controller.cli.command.Touch
-import prevue.infrastructure.controller.cli.command.Type
-import prevue.infrastructure.controller.cli.command.Wait
-import prevue.infrastructure.controller.cli.command.given
-import prevue.infrastructure.controller.cli.verdict.CHOOSE
-import prevue.infrastructure.controller.cli.verdict.FAILED
-import prevue.infrastructure.controller.cli.verdict.Reply
-import prevue.infrastructure.controller.cli.verdict.Verdict
-import prevue.infrastructure.controller.cli.verdict.composablePreviews
+import prevue.infrastructure.controller.agent.command.COMMANDS
+import prevue.infrastructure.controller.agent.command.Board
+import prevue.infrastructure.controller.agent.command.Card
+import prevue.infrastructure.controller.agent.command.Close
+import prevue.infrastructure.controller.agent.command.Command
+import prevue.infrastructure.controller.agent.command.Focus
+import prevue.infrastructure.controller.agent.command.Previews
+import prevue.infrastructure.controller.agent.command.Reload
+import prevue.infrastructure.controller.agent.command.Render
+import prevue.infrastructure.controller.agent.command.Runs
+import prevue.infrastructure.controller.agent.command.Scroll
+import prevue.infrastructure.controller.agent.command.Selection
+import prevue.infrastructure.controller.agent.command.Show
+import prevue.infrastructure.controller.agent.command.Status
+import prevue.infrastructure.controller.agent.command.Touch
+import prevue.infrastructure.controller.agent.command.Type
+import prevue.infrastructure.controller.agent.command.Wait
+import prevue.infrastructure.controller.agent.command.given
+import prevue.infrastructure.controller.agent.verdict.CHOOSE
+import prevue.infrastructure.controller.agent.verdict.FAILED
+import prevue.infrastructure.controller.agent.verdict.Reply
+import prevue.infrastructure.controller.agent.verdict.Verdict
+import prevue.infrastructure.controller.agent.verdict.composablePreviews
 import prevue.infrastructure.controller.http.HttpEndpoint
 import prevue.infrastructure.controller.http.body
 import prevue.infrastructure.controller.http.failed
@@ -58,15 +58,15 @@ import prevue.infrastructure.controller.http.int
 import prevue.infrastructure.controller.http.json
 
 @ContributesIntoSet(AppScope::class)
-public class CliEndpoint @Inject internal constructor(
+public class AgentEndpoint @Inject internal constructor(
     private val status: WorkspaceStatus,
     private val catalog: PreviewCatalog,
     private val tabs: Tabs,
     private val boards: Boards,
     private val live: LivePreview,
     private val hotReload: HotReload,
-    renderWait: CliRenderWait,
-    private val server: CliStatus,
+    renderWait: AgentRenderWait,
+    private val server: AgentStatus,
 ) : HttpEndpoint {
     private val handlers: Map<Command, suspend (Map<String, Any?>) -> Reply> = mapOf(
         Show to renderWait::show, Wait to renderWait::await, Close to ::close, Previews to ::previews, Board to { board() }, Card to ::card,
@@ -106,12 +106,12 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun close(b: Map<String, Any?>): Reply {
         val target = requireNotNull(b.given(Close.target)) { "target(파일 경로 또는 FQN)이 필요하다" }
-        return Reply(200, tabs.closeTab(target, b.string("by") ?: "http").toJson())
+        return Reply(200, tabs.closeTab(target, b.requester()).toJson())
     }
 
     private suspend fun card(b: Map<String, Any?>): Reply {
         val index = b.int(Card.index.name)
-        val r = boards.drawCard(index, b.given(Card.force) == true, b.string("by") ?: "viewer")
+        val r = boards.drawCard(index, b.given(Card.force) == true, b.requester())
         val changed = (r as? CardResult.Drawn)?.takeUnless { it.cached }?.let { status.board()?.cards?.getOrNull(index)?.changed }
         return Reply(cardCode(r), r.toJson() + (changed?.let { mapOf("changed" to it) } ?: emptyMap()))
     }
@@ -125,7 +125,7 @@ public class CliEndpoint @Inject internal constructor(
 
     private suspend fun focus(b: Map<String, Any?>): Reply {
         val index = b.int(Focus.index.name)
-        val by = b.string("by") ?: "viewer"
+        val by = b.requester()
         val size = b.toScreenSize()
         val systemUi = b.toSystemUi()
         val edgeToEdge = b.toEdgeToEdge()
@@ -142,7 +142,7 @@ public class CliEndpoint @Inject internal constructor(
         val b = ex.body()
         val file = requireNotNull(b.string("file")?.takeIf { it.isNotBlank() }) { "file(풀패스)이 필요하다" }
         val line = requireNotNull((b["line"] as? Number)?.toInt()?.takeIf { it > 0 }) { "line이 필요하다" }
-        val by = b.string("by") ?: "viewer"
+        val by = b.requester()
         tabs.catchUp(by)
         val sel = live.select(file, line, b.toPointed(), by)
         ex.json(200, sel.toJson())
@@ -165,7 +165,7 @@ public class CliEndpoint @Inject internal constructor(
     }
 
     private suspend fun renderNow(b: Map<String, Any?>): Reply {
-        val r = draw(b.given(Render.at)?.toLong(), b.given(Render.fresh) == true, b.string("by") ?: "http")
+        val r = draw(b.given(Render.at)?.toLong(), b.given(Render.fresh) == true, b.requester())
         return Reply(okOr422(r.ok), r.toJson())
     }
 
@@ -176,13 +176,13 @@ public class CliEndpoint @Inject internal constructor(
     }
 
     private suspend fun reload(b: Map<String, Any?>): Reply {
-        val r = hotReload.applySave(b.given(Reload.files).orEmpty(), b.string("by") ?: "http")
+        val r = hotReload.applySave(b.given(Reload.files).orEmpty(), b.requester())
         return Reply(okOr422(r.ok), r.toJson())
     }
 
     private suspend fun touch(b: Map<String, Any?>): Reply {
         val type = b.given(Touch.action) ?: "tap"
-        val by = b.string("by") ?: "viewer"
+        val by = b.requester()
         val settle = b.given(Touch.noSettle) != true
         val r = b.given(Touch.at)?.let { live.touchAt(it, type, by, settle) }
             ?: live.touch(type, b.int(Touch.x.name), b.int(Touch.y.name), by, settle, thumb = b.given(Touch.thumb) == true)
@@ -196,7 +196,7 @@ public class CliEndpoint @Inject internal constructor(
     private suspend fun scroll(b: Map<String, Any?>): Reply {
         val r = live.scroll(
             b.given(Scroll.amount)?.toDouble(), b.given(Scroll.horizontal) == true, b.given(Scroll.at),
-            b.string("by") ?: "cli", b.given(Scroll.until),
+            b.requester(), b.given(Scroll.until),
         )
         return when (r) {
             is ScrollResult.Missed -> missed(r.miss)
@@ -207,7 +207,7 @@ public class CliEndpoint @Inject internal constructor(
     private fun missed(miss: Miss) = Reply(miss.status(), miss.toJson(), if (miss is Miss.Choose) CHOOSE else FAILED)
 
     private suspend fun type(b: Map<String, Any?>): Reply {
-        val r = live.type(b.given(Type.text) ?: "", b.string("by") ?: "cli")
+        val r = live.type(b.given(Type.text) ?: "", b.requester())
         return Reply(okOr422(r is TypeResult.Settled && r.result.ok), r.toJson())
     }
 

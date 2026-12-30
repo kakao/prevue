@@ -46,7 +46,7 @@ class ResultMapperTest {
     private val preview = PreviewSpec("com.x.A", "A", emptyMap(), file.id, 0)
     private val shot = Shot(
         RenderOutput(true, preview, RenderArtifact("/A.png", "A.png"), null, 1, 1, 1, 1, "SUCCESS", null, null, false),
-        null, 1, "cli", 1,
+        null, 1, "agent", 1,
     )
     private val stale = mapOf(StaleReasons.RESOURCES to StaleReasons.resources(Instant.EPOCH, listOf("icon.png"), file.id))
 

@@ -6,7 +6,7 @@ from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
 from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS
 from launcher import preview_names, prevue_plan as plan
 from launcher.auth import AuthenticationFailed
-from launcher.call import Call
+from launcher.call import AGENT, Call
 from launcher.lifecycle import open_viewer
 from launcher.prevue_prepare import say
 from launcher.prevue_result import placed, sealed
@@ -23,7 +23,7 @@ class Answer(NamedTuple):
 def call_of(cwd, env, lang="", detail=False, mcp=False):
     inherited = env.get("PREVUE_LANG", "")
     return Call(cwd=cwd, lang=lang or (inherited if LANGUAGE.fullmatch(inherited) else ""),
-                detail=detail or env.get("PREVUE_DETAIL") == "1", mcp=mcp, by=env.get("PREVUE_BY") or "cli",
+                detail=detail or env.get("PREVUE_DETAIL") == "1", mcp=mcp, by=env.get("PREVUE_BY") or AGENT,
                 port_base=env.get("PREVUE_PORT_BASE") or "8791")
 
 

@@ -1,4 +1,4 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import prevue.domain.model.ActionAssessment
 import prevue.domain.model.ActionOutcome

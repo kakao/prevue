@@ -27,7 +27,7 @@ private fun usage(): Nothing {
                           [--android-jar <path>] [--show <file|FQN>[#index]] [--no-watch] [--watch <extra dir>]... [--no-preload]
                           [--idle <분>[m]]   쓰지 않은 지 그만큼 지나면 내린다(기본 ${PrevueServer.DEFAULT_IDLE_MIN}, 0 은 끄기)
                           [--resources-from <app-classpath.json>]   라이브러리 모듈용: 앱 모듈의 리소스 APK와 R.jar를 빌려 쓴다
-                          [--root <prevue 체크아웃>]   status 에 싣는다 — CLI 는 자기 체크아웃이 띄운 서버만 쓴다
+                          [--root <prevue 체크아웃>]   status 에 싣는다 — 실행기는 자기 체크아웃이 띄운 서버만 쓴다
         """.trimIndent(),
     )
     System.exit(2); throw IllegalStateException()

@@ -65,7 +65,7 @@ class ContractTest {
         fun check(name: String, r: Pair<Int, Any?>) { misses += compare(name, r.first, r.second) }
 
         check("board.none", get("/board"))
-        check("show.file", post("/show", mapOf("target" to f, "by" to "cli")))
+        check("show.file", post("/show", mapOf("target" to f, "by" to "agent")))
         check("identity", get("/identity"))
         ws.awaitBoardFilled()
         check("status", settledStatus())
@@ -193,7 +193,7 @@ class ContractTest {
         val other = fx.previewFile("Other")
         fx.renderer.hold = java.util.concurrent.CountDownLatch(1)
         fx.renderer.holdAfter = fx.renderer.shown.size + 1
-        check("show.tab", post("/show", mapOf("target" to other.path, "by" to "cli", "timeout" to 0.05)))
+        check("show.tab", post("/show", mapOf("target" to other.path, "by" to "agent", "timeout" to 0.05)))
         misses += checkState("busy") { it["busy"] == true && ((it["boardNote"] as? Map<*, *>)?.get("a") as? Map<*, *>)?.get("drawn") == 1L }
         fx.renderer.holdAfter = Int.MAX_VALUE; fx.renderer.hold.countDown()
         ws.awaitBoardFilled()

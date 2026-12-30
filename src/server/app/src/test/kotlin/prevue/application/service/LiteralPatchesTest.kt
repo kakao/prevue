@@ -133,7 +133,7 @@ class LiteralPatchesTest {
         val uc = opened()
         uc.write(source(16)); uc.watch()
         uc.write(source(24))
-        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "agent") }
         assertEquals(2, fx.compiler.compiled.size)
 
         runBlocking { uc.boards.focus(0, by = "test") }

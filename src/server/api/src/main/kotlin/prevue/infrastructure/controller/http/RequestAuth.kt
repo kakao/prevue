@@ -28,8 +28,8 @@ internal class Signer(secret: String) {
         MessageDigest.isEqual(sign(prefix, bytes).toByteArray(), value.toByteArray())
 }
 
-public class RequestAuth(cli: String, viewer: String, private val clock: MonotonicClock) : RequestAccess {
-    private val agent = Signer(cli)
+public class RequestAuth(agent: String, viewer: String, private val clock: MonotonicClock) : RequestAccess {
+    private val agent = Signer(agent)
     private val browser = Signer(viewer)
     private val random = SecureRandom()
     private val challenges = LinkedHashMap<String, Long>()

@@ -1,7 +1,7 @@
-package prevue.infrastructure.controller.cli.verdict
+package prevue.infrastructure.controller.agent.verdict
 
 import prevue.domain.model.FailureKind
-import prevue.infrastructure.controller.cli.command.Command
+import prevue.infrastructure.controller.agent.command.Command
 
 internal const val DONE = 0
 internal const val FAILED = 1
