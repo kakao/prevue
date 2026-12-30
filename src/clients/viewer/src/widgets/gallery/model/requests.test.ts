@@ -84,6 +84,27 @@ describe('보이는 카드의 요청', () => {
     expect(asked).toEqual(['a']);
   });
 
+  it('묻는 중에 연 카드도 응답을 받고 나면, 멈춘 동안 그 파일이 바뀌어도 묻지 않는다', async () => {
+    const { cards, asked, settle } = harness('a');
+    cards.show('a');
+    cards.first('a');
+    cards.pause(true);
+    await settle();
+    cards.update([file('a', 2)]);
+    expect(asked).toEqual(['a']);
+  });
+
+  it('묻는 중에 연 카드의 파일이 바뀌었으면 멈춘 동안에도 새 파일로 묻는다', async () => {
+    const { cards, asked, settle, image } = harness('a');
+    cards.show('a');
+    cards.first('a');
+    cards.pause(true);
+    cards.update([file('a', 2)]);
+    await settle(answer('/old.png'));
+    await settle(answer('/new.png'));
+    expect([asked, image('a')]).toEqual([['a', 'a'], '/new.png']);
+  });
+
   it('서버가 결과를 함께 준 카드는 성공이든 실패든 묻지 않는다', () => {
     const { cards, asked, image } = harness();
     cards.update([file('a', 1, answer('/kept.png')), file('b', 1, { sheets: 1, front: [], failure: null })]);

@@ -70,6 +70,24 @@ describe('다시 들어올 때', () => {
     expect(h.gallery.cards.get('b').status).toBe('done');
   });
 
+  it('목록을 받지 못하면 받아 둔 카드와 다시 물을 차례를 남긴다', async () => {
+    const h = harness();
+    await visit(h);
+    h.gallery.cards.show('a');
+    await flush();
+    h.server.down = true;
+    h.gallery.cards.show('b');
+    await flush();
+    h.gallery.leave();
+    await visit(h);
+    expect(h.gallery.getState()).toMatchObject({ ready: true, files: [], sections: [] });
+    h.server.down = false;
+    h.gallery.filesChanged();
+    await h.listed();
+    expect(h.asked).toEqual(['a', 'b', 'b']);
+    expect(['a', 'b'].map(path => h.gallery.cards.get(path).status)).toEqual(['done', 'done']);
+  });
+
   it('서버가 실패로 기억한 카드는 묻지 않는다', async () => {
     const h = harness([file('a', { shots: { sheets: 1, front: [], failure: null } })]);
     h.gallery.cards.show('a');

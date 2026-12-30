@@ -28,11 +28,14 @@ export function createGallery({ loadFiles, askCard }: {
 
   async function load() {
     const n = ++loads;
-    const { ready, files } = await loadFiles().catch(() => ({ ready: true, files: [] }));
+    const listed = await loadFiles().catch(() => null);
     if (n !== loads) return;
+    const { ready, files } = listed ?? { ready: true, files: [] };
     const sections = sectionsOf(files);
-    cards.update(sections.flatMap(s => s.cards.map(c => c.file)), entering);
-    if (ready) entering = false;
+    if (listed) {
+      cards.update(sections.flatMap(s => s.cards.map(c => c.file)), entering);
+      if (ready) entering = false;
+    }
     setState({ ready, files, sections });
     const { sheet } = getState();
     if (!sheet) return;

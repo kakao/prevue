@@ -47,6 +47,7 @@ export function createCardRequests(ask: (path: string) => Promise<CardAnswer | n
       running = false;
       if (files.get(path)?.mtime === mtime) {
         answers.set(path, { mtime, view });
+        if (urgent === path) urgent = null;
         emit();
       }
       pump();
