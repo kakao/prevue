@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import prevue.domain.model.Phrase
 import prevue.domain.model.PhraseException
+import prevue.domain.model.BlockedRequest
 import prevue.domain.model.Verbatim
 import prevue.domain.model.phrase
 import kotlinx.coroutines.CancellationException
@@ -113,7 +114,12 @@ internal class BrowserPresenter(
 
     private fun tabName(tab: Tab) = tab.file.name
 
-    fun why(e: Exception): Phrase = (e as? PhraseException)?.phrase ?: Verbatim(e.toString())
+    fun why(cause: Exception): Phrase = when (cause) {
+        is PhraseException -> cause.phrase
+        is BlockedRequest -> BrowserStates.blockedText(cause.blocker)
+        is VacantTab -> BrowserStates.vacantText(tabName(cause.tab), cause.tab.vacant!!)
+        else -> Verbatim(cause.toString())
+    }
 
     fun flash(message: Phrase) { _events.tryEmit(UiEvent.Flash(message)) }
 

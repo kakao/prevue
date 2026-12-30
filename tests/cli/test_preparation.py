@@ -159,11 +159,11 @@ else:
             return json.loads(output), json.load(response)["phase"]
 
     def test_board_drawn_with_a_save_missing_is_not_a_failed_preparation(self):
-        result, phase = self.judged(ok=True, outcome="BoardDone", exitCode=1, complete=True, stale={"resources": {}})
-        self.assertEqual((result["ok"], result["outcome"], phase), (True, "Done", "environment"))
+        result, phase = self.judged(ok=False, outcome="BoardDone", exitCode=1, rendered=True, fresh=None, stale={"resources": {}})
+        self.assertEqual((result["ok"], result["outcome"], result["rendered"], result["fresh"], phase), (False, "Done", True, None, "environment"))
 
     def test_board_that_could_not_be_drawn_is_a_failed_preparation(self):
-        result, phase = self.judged(ok=False, outcome="BoardDone", exitCode=1)
+        result, phase = self.judged(ok=False, outcome="BoardDone", exitCode=1, rendered=False, fresh=None)
         self.assertEqual((result["ok"], phase), (False, "failure"))
 
     def test_interrupt_does_not_start_a_preview_and_is_visible_in_the_browser(self):

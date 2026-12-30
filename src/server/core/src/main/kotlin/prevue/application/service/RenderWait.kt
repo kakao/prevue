@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import prevue.application.port.SourceFileRepository
+import prevue.domain.model.Blocker
 import prevue.domain.model.RenderAssessment
 import prevue.domain.model.RenderGoal
 import prevue.domain.model.ShowResult
@@ -16,6 +17,7 @@ import prevue.domain.model.SourceId
 import prevue.domain.model.WaitResult
 import prevue.domain.model.WatchedId
 import prevue.domain.model.WorkspaceState
+import prevue.domain.model.requireUnblocked
 import prevue.domain.policy.AwaitPolicy
 import prevue.domain.policy.AwaitPolicy.Decision
 import prevue.domain.policy.AwaitPolicy.Observation
@@ -85,18 +87,15 @@ class RenderWait @Inject internal constructor(
             val state = ws.now
             listOfNotNull(state.board?.file?.id ?: state.current?.file ?: state.activeTabOrNull()?.file?.id).map { it to null }
         }
-        require(ids.isNotEmpty()) { "기다릴 파일이 없다 — 파일 경로로 show 한다" }
+        requireUnblocked(ids.isNotEmpty()) { Blocker.NothingToWait }
         val sources = ids.map { (id, _) -> sourceFiles.source(id) }
         val mtimes = ids.associate { (id, resource) ->
             val key: WatchedId = resource ?: id
             key to requireNotNull(sourceFiles.modifiedAt(id)) { "파일이 없다: ${id.location}" }
         }
-        require(ws.watchRoots.isNotEmpty()) { "파일 감시가 꺼져 있다(--no-watch) — reload 로 다시 그린다" }
+        requireUnblocked(ws.watchRoots.isNotEmpty()) { Blocker.WatchOff }
         val outside = sources.filterNot { it.watched }
-        require(outside.isEmpty()) {
-            "이 서버가 감시하지 않는 파일이다 — 이 서버가 그리는 모듈 밖이다(show의 target에 그 파일의 절대 경로를 주면 그 앱의 서버를 찾거나 새로 띄운다): " +
-                outside.joinToString { it.name }
-        }
+        requireUnblocked(outside.isEmpty()) { Blocker.OutsideWatch(outside.map { it.name }) }
         return Targets(sources.mapTo(mutableSetOf()) { it.id }, mtimes)
     }
 }

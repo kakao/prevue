@@ -7,14 +7,14 @@ import prevue.application.service.LivePreview
 import prevue.domain.model.ActionResult
 import prevue.domain.model.FocusResult
 import prevue.domain.model.Miss
-import prevue.domain.model.RenderFact
 import prevue.domain.model.ScrollResult
 import prevue.domain.model.TouchResult
 import prevue.domain.model.TypeResult
+import prevue.infrastructure.controller.http.mapper.imageFields
 import prevue.infrastructure.controller.http.mapper.status
 import prevue.infrastructure.controller.http.mapper.toJson
 
-internal fun ActionResult.assessedReply(): Reply {
+internal fun ActionResult.reply(): Reply {
     val assessment = LivePreview.assess(this)
     val details = when (this) {
         is FocusResult -> toJson()
@@ -23,7 +23,7 @@ internal fun ActionResult.assessedReply(): Reply {
         is TypeResult.InputFailed -> toJson() + ("error" to why)
         is TypeResult -> toJson()
     }
-    val body = details + assessment.fields()
+    val body = assessment.fields() + (details - "ok")
     val miss = when (this) {
         is TouchResult.Missed -> miss
         is ScrollResult.Missed -> miss
@@ -50,12 +50,4 @@ private fun ActionAssessment.fields() = mapOf(
         ActionOutcome.FAILED -> false
         ActionOutcome.UNKNOWN -> null
     },
-    "rendered" to render.overall.rendered.toBooleanOrNull(),
-    "fresh" to render.overall.fresh.toBooleanOrNull(),
-)
-
-private fun RenderFact.toBooleanOrNull(): Boolean? = when (this) {
-    RenderFact.YES -> true
-    RenderFact.NO -> false
-    RenderFact.UNKNOWN -> null
-}
+) + render.overall.imageFields()

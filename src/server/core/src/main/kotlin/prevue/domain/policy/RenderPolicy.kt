@@ -16,6 +16,7 @@ import prevue.domain.model.ShotResult
 import prevue.domain.model.StaleReason
 import prevue.domain.model.Status
 import prevue.domain.model.WaitResult
+import prevue.domain.model.WaitResult.TimedOut.Stage
 import prevue.domain.model.missesSave
 
 object RenderPolicy {
@@ -53,7 +54,7 @@ object RenderPolicy {
         is WaitResult.CompileFailed -> singleImage(UNKNOWN, result.stale)
         is WaitResult.TimedOut -> {
             val partial = result.board
-            if (partial == null || result.compileBlocked || result.stale.buildPending) singleImage(UNKNOWN, result.stale)
+            if (partial == null || result.stage != Stage.BOARD || result.buildPending) singleImage(UNKNOWN, result.stale)
             else board(partial.cards, result.stale)
         }
     }

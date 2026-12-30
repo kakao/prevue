@@ -1,5 +1,5 @@
 Attaches a task to the card to make it interactive (on) and back to the board (off) — including cards opened by function name. While it is on, other cards are redrawn on a separate task
-once input has been quiet for a second — wait waits for them, and answers complete:false if some are still old when its time runs out. Turning it off draws whatever is still old.
+once input has been quiet for a second — wait waits for them, and answers fresh:false on the cards that are still old when its time runs out. Turning it off draws whatever is still old.
 The person may have turned it on in the viewer — before turning it off, consider whether the person is using it.
 
 size · device change the interactive card's screen size. They don't edit the source — the size survives saves, and goes back when turned off or when the tab changes.
@@ -38,6 +38,9 @@ edgeToEdge auto follows the targetSdk in the resource app's merged APK manifest:
   on models an app that calls enableEdgeToEdge() or setDecorFitsSystemWindows(false) in its Activity, which Preview does not execute.
   It works with device and non-device sizes, survives saves, and resets on exit or tab change. auto removes only this override.
   status.systemUi.edgeToEdge reports auto or on. @Preview(apiLevel) selects the simulated platform independently of the app targetSdk.
+
+actionSucceeded:true with exit 1 means the card changed, but its image failed or isn't known to be current (read rendered · fresh · stale). Turning it off draws no image
+of its own, so rendered and fresh are null.
 
 Giving only size, device, systemUi or edgeToEdge turns the card on (on is the default). Running on again without these options keeps the choices.
 The current size is in status's size (null means as in the source). hingeDp is only where the viewer draws the hinge line —

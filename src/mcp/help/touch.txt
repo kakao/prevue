@@ -1,5 +1,7 @@
 Sends a touch to the interactive card (focus with index and on=true). By default it waits for animations to settle and returns the PNG.
 noSettle sends it and returns right away. settled false in the response means it didn't stop within 3 seconds (an endless animation), and the image is of that moment.
+inputSent says whether the touch was sent. exit 1 with inputSent:true means it was pressed, but the image failed (rendered:false) or isn't known to be
+current (stale says why) — don't press again for that. With noSettle no image is drawn, so rendered and fresh are null and it exits 0.
 
 at presses the center of the node that line drew — found in the current screen's tree (the same file:line as selection · a card's tree). A file name alone is enough.
   The response's at is the pressed node (index · of · name · bounds · point)

@@ -205,7 +205,7 @@ class HandWritten(unittest.TestCase):
         "launcher/prevue_background.py": {"show", "start", "log"},
         "launcher/prevue_plan.py": {"show", "doctor", "warmup", "setup", "start", "previews"},
         "launcher/prevue_prepare.py": {"warmup", "start", "open", "status", "show"},
-        "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup"},
+        "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup", "board", "focus", "touch", "scroll", "type", "start"},
         "launcher/seats.py": {"show"},
         "launcher/worker.py": {"start"},
     }

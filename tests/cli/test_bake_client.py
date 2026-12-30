@@ -35,7 +35,7 @@ class McpDistribution(unittest.TestCase):
         folder = Path(tmp.name)
         picture = folder / "card.png"
         png(picture, 16, 16)
-        response = {"ok": True, "exitCode": 0, "image": str(picture)}
+        response = {"ok": True, "outcome": "Done", "exitCode": 0, "rendered": True, "fresh": True, "image": str(picture)}
 
         class Cards(ContractServer):
             replies = {"/card": (200, response)}

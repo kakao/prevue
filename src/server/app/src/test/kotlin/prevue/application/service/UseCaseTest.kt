@@ -1,11 +1,14 @@
 package prevue.application.service
 
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNotNull
 import prevue.domain.model.Keyed
+import prevue.domain.model.BlockedRequest
+import prevue.domain.model.Blocker
 import prevue.domain.model.PhraseException
 import prevue.domain.model.TabMove
 import prevue.domain.model.TargetCandidates
@@ -425,7 +428,7 @@ class UseCaseTest {
         fx.renderer.showGate = null; gate.countDown()
         holder.get(5, TimeUnit.SECONDS)
         assertEquals(CardResult.Skipped(1, SkipReason.RELOAD), card.get(5, TimeUnit.SECONDS))
-        assertTrue(reload.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(reload.get(5, TimeUnit.SECONDS).reloadAnswer().ok)
     }
 
     @Test fun `await는 mtime과 컴파일 시각을 함께 본다`() {
@@ -438,12 +441,12 @@ class UseCaseTest {
         assertTrue(stale is WaitResult.TimedOut)
 
         uc.save()
-        assertTrue(runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }.ok)
+        assertTrue(RenderWait.Assessment(runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }).ok)
 
         val waiting = queued { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         fx.file.setLastModified(60_000_000)
         uc.save()
-        assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(RenderWait.Assessment(waiting.get(5, TimeUnit.SECONDS)).ok)
     }
 
     @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
@@ -467,18 +470,18 @@ class UseCaseTest {
     @Test fun `기다릴 수 없는 파일은 기다리지 않고 거절한다`() {
         val idle = fx.graph()
         val none = runCatching { runBlocking { idle.renderWait.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(none is IllegalArgumentException && "기다릴 파일이 없다" in none.message!!, "$none")
+        assertEquals(Blocker.NothingToWait, (none as BlockedRequest).blocker)
 
         val uc = opened()
         val gone = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(gone is IllegalArgumentException && "파일이 없다" in gone.message!!, "$gone")
         val outside = java.io.File(fx.root, "elsewhere/Out.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
         val out = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(out is IllegalArgumentException && "감시하지 않는 파일" in out.message!! && "Out.kt" in out.message!!, "$out")
+        assertEquals(Blocker.OutsideWatch(listOf("Out.kt")), (out as BlockedRequest).blocker)
 
         val unwatched = fx.graph(watchRoots = false)
         val off = runCatching { runBlocking { unwatched.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(off is IllegalArgumentException && "감시가 꺼져 있다" in off.message!!, "$off")
+        assertEquals(Blocker.WatchOff, (off as BlockedRequest).blocker)
     }
 
     @Test fun `조립이 화면이 든 그림을 산출물 상한에서 지킨다`() {
@@ -508,7 +511,7 @@ class UseCaseTest {
         gate.countDown()
         val answer = waiting.get(5, TimeUnit.SECONDS) as WaitResult.BoardDone
         reload.get(5, TimeUnit.SECONDS)
-        assertTrue(answer.ok)
+        assertTrue(RenderWait.Assessment(answer).ok)
         assertEquals(1, answer.gen)
     }
 
@@ -535,7 +538,7 @@ class UseCaseTest {
 
     @Test fun `모듈을 넘는 저장은 모듈마다 의존 먼저 컴파일한다`() {
         val uc = opened()
-        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.ok)
+        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.reloadAnswer().ok)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
@@ -595,7 +598,7 @@ class UseCaseTest {
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "Exception raised during rendering: 'long lib.ThemeKt.accent(int, androidx.compose.runtime.Composer, int)'"
         val result = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
-        assertTrue(result.ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
+        assertTrue(result.reloadAnswer().ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
         assertEquals(uc.workspace.graph.roots, fx.compiler.callerRoots)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }

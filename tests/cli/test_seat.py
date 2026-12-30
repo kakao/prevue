@@ -56,7 +56,7 @@ class SlowServer(SignedHandler, BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         type(self).waited.append(self.path)
-        self.reply({"ok": True, "complete": True, "cards": []})
+        self.reply({"ok": True, "rendered": True, "fresh": True, "cards": []})
 
     def reply(self, body):
         data = json.dumps(body, separators=(",", ":")).encode()

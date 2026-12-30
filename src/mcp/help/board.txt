@@ -1,1 +1,2 @@
-The board's state — each card's generation, success, staleness and PNG. It takes no file, so pass project with the repository folder.
+The board's state — each card's generation (gen), PNG, and whether its image was drawn (rendered) and is current (fresh). It takes no file, so pass project with the repository folder.
+ok only says the board was read. rendered and fresh at the top cover every card, and a failed card carries failure · message.

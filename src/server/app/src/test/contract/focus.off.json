@@ -1,14 +1,22 @@
 {
   "status": 200,
   "schema": {
+    "actionSucceeded": "boolean",
     "exitCode": "number",
     "focus": "number",
+    "fresh": "null",
+    "inputSent": "null",
     "interactive": "boolean",
-    "ok": "boolean"
+    "ok": "boolean",
+    "rendered": "null"
   },
   "example": {
     "ok": true,
     "exitCode": 0,
+    "rendered": null,
+    "fresh": null,
+    "inputSent": null,
+    "actionSucceeded": true,
     "focus": 0,
     "interactive": false
   }

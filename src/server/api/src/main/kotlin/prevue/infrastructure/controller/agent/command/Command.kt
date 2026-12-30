@@ -38,6 +38,7 @@ internal data class Tool(
     val limitSeconds: Int = 120,
     val takesProject: Boolean = true,
     val outcome: Boolean = false,
+    val draws: Boolean = pictures != Pictures.NONE,
 )
 
 internal sealed interface Rule {

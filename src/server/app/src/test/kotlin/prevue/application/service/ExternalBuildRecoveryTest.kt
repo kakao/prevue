@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import java.io.File
@@ -38,7 +39,7 @@ class ExternalBuildRecoveryTest {
         assertFalse(waiting.isDone)
         assertTrue(uc.workspace.now.buildPending)
         uc.externalBuilds.applyBuild(built, done = true)
-        assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(RenderWait.Assessment(waiting.get(5, TimeUnit.SECONDS)).ok)
         assertFalse(uc.workspace.now.buildPending)
     }
 
@@ -46,7 +47,7 @@ class ExternalBuildRecoveryTest {
         val uc = opened()
         uc.externalBuilds.applyBuild(built, done = false)
         val result = uc.renderWait.awaitRender(listOf(fx.file.path), 20) as WaitResult.TimedOut
-        assertTrue(result.message.contains("빌드 산출물 갱신"))
+        assertTrue(result.buildPending)
         assertTrue(result.stale.getValue("build").pending)
         assertFalse(result.stale.getValue("build").remedy.text.contains("재시작"))
     }
@@ -64,7 +65,7 @@ class ExternalBuildRecoveryTest {
         assertTrue(uc.renderWait.awaitRender(listOf(fx.file.path), 20) is WaitResult.TimedOut)
         fx.compiler.unbuilt = emptySet()
         assertTrue((uc.externalBuilds.applyBuild(built, done = true) as ExternalResult.Redrawn).result.ok)
-        assertTrue(uc.renderWait.awaitRender(listOf(fx.file.path), 5_000).ok)
+        assertTrue(RenderWait.Assessment(uc.renderWait.awaitRender(listOf(fx.file.path), 5_000)).ok)
     }
 
     @Test fun `외부 빌드 직후 렌더에서 클래스를 못 찾아도 성공한 보드를 실패로 바꾸지 않는다`() = runBlocking {
@@ -97,7 +98,7 @@ class ExternalBuildRecoveryTest {
         assertFalse(result.result.ok)
         assertFalse(uc.workspace.now.buildPending)
         val waiting = uc.renderWait.awaitRender(listOf(fx.file.path), 5_000)
-        assertFalse(waiting.ok)
+        assertFalse(RenderWait.Assessment(waiting).ok)
         assertTrue(waiting is WaitResult.BoardDone)
         assertFalse(uc.workspace.now.stale.getValue("build").remedy.text.contains("재시작"))
     }
@@ -107,9 +108,9 @@ class ExternalBuildRecoveryTest {
         fx.renderer.failures += FailureKind.NOT_FOUND
         uc.externalBuilds.applyBuild(built, done = true)
         assertTrue(uc.workspace.now.buildPending)
-        assertTrue(uc.hotReload.applySave(listOf(fx.file.path), "reload").ok)
+        assertTrue(uc.hotReload.applySave(listOf(fx.file.path), "reload").reloadAnswer().ok)
         assertFalse(uc.workspace.now.buildPending)
-        assertTrue(uc.renderWait.awaitRender(listOf(fx.file.path), 5_000).ok)
+        assertTrue(RenderWait.Assessment(uc.renderWait.awaitRender(listOf(fx.file.path), 5_000)).ok)
     }
 
     @Test fun `외부 빌드와 관계없는 클래스 누락은 즉시 실패한다`() = runBlocking {
