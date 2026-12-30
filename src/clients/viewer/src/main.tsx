@@ -72,7 +72,7 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     closeCard,
     closeSheet: gallery.closeSheet,
     sheetOpen: () => gallery.visible() && !!gallery.getState().sheet,
-    openSheetFile: () => { document.querySelector<HTMLElement>('.gsheet[data-ready] .gsheet-go')?.click(); },
+    openSheetFile: () => { document.querySelector<HTMLElement>('[data-sheet=panel][data-ready] [data-sheet=go]')?.click(); },
   });
   const bindings = { onDraw: renderScreens, shortcuts, board: { open: openCard, point: pointCard },
     workspace: workspaceActions, dock: workspace.dock, point: pointActions };

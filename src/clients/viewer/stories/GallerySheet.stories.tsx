@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import '../static/style.css';
-import { GallerySheet } from '../src/components/GallerySheet';
-import { packageOf, previewNames, stemOf, titleOf, viewOf, type CardView } from '../src/widgets/gallery';
+import { GallerySheet, packageOf, previewNames, stemOf, titleOf, viewOf, type CardView, type SheetModel } from '../src/widgets/gallery';
 import { pearlBoard, pearlFiles } from './pearl';
 
 const meta = { title: '파일/GallerySheet' } satisfies Meta;
@@ -16,7 +15,9 @@ const text = { title: titleOf(stem), file: stem, names: previewNames(file.functi
 const sheets = (n: number): CardView => viewOf({ sheets: n, failure: null, front: cards.slice(0, Math.min(3, n)).map((c, i) => ({
   i, name: file.functions[i] ?? `Preview${i}`, variant: null, image: { url: c.imageUrl!, w: c.widthDp! * 3, h: c.heightDp! * 3 } })) });
 const none = () => {};
-const sheet = (view: CardView) => () => <div className="story-shell"><GallerySheet file={file} text={text} view={view} closing={false} onClose={none} onClosed={none} onOpen={none} onReopen={none} /></div>;
+const opened = { open: true, over: null, files: null, sections: null, ready: true, sheet: { path: file.path, closing: false, byKey: false } };
+const gallery: SheetModel = { getState: () => opened, subscribe: () => none, closeSheet: () => true, reopenSheet: none, sheetClosed: none };
+const sheet = (view: CardView) => () => <div className="story-shell"><GallerySheet gallery={gallery} file={file} text={text} view={view} onOpen={none} /></div>;
 const wideUrl = (i: number) => cards.find(c => c.index === i)!.imageUrl!;
 const wide = viewOf({ sheets: 3, failure: null, front: [[29, 1486, 685], [27, 2134, 1333], [29, 1486, 685]].map(([i, w, h], k) => ({
   i: k, name: file.functions[k] ?? `Preview${k}`, variant: null, image: { url: wideUrl(i), w, h } })) });
@@ -24,7 +25,7 @@ const wide = viewOf({ sheets: 3, failure: null, front: [[29, 1486, 685], [27, 21
 function Arriving() {
   const [view, setView] = useState<CardView>({ status: 'loading' });
   useEffect(() => { const t = setTimeout(() => setView(sheets(3)), 2000); return () => clearTimeout(t); }, []);
-  return <div className="story-shell"><GallerySheet file={file} text={text} view={view} closing={false} onClose={none} onClosed={none} onOpen={none} onReopen={none} /></div>;
+  return <div className="story-shell"><GallerySheet gallery={gallery} file={file} text={text} view={view} onOpen={none} /></div>;
 }
 
 export const Sheets: Story = { render: sheet(sheets(file.functions.length)) };

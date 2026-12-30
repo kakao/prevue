@@ -49,12 +49,12 @@ function describeScreen() {
       cards: document.querySelectorAll('[data-gallery=card]').length,
       visible: [...document.querySelectorAll('[data-gallery=card]')].filter(onScreen).map(card => card.dataset.state),
     } : null,
-    sheet: text('.gsheet[data-ready] .gsheet-head'),
+    sheet: text('[data-sheet=panel][data-ready] [data-sheet=head]'),
     quickOpen: shown(document.querySelector('#qoSheet')) ? {
       query: document.querySelector('#q').value, rows: document.querySelectorAll('#qoIn [role=option]').length, selected: text('#qoIn [aria-selected=true] > :nth-child(2)'), note: document.querySelector('#qoIn [role=option]') ? null : text('#qoIn'),
     } : null,
     workspace: shown(document.querySelector('#focusView')) ? { name: text('#wsName'), preparing: document.querySelector('#resizeScene').classList.contains('preparing') } : null,
-    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards .card', '[data-gallery=card]', '.gsheet', '#qoSheet > div', '#panel', '#stage'].map(selector => [selector, box(selector)])),
+    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards .card', '[data-gallery=card]', '[data-sheet=panel]', '#qoSheet > div', '#panel', '#stage'].map(selector => [selector, box(selector)])),
     scroll: Math.round(scrollY),
     moving: document.getAnimations().filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity).length,
   };
@@ -230,15 +230,15 @@ try {
     await visibleGallery(`card.dataset.state==='done' && [...card.querySelectorAll('img')].every(image=>image.naturalWidth)`);
     await record('gallery-ready');
     await click('[data-gallery=open]');
-    await until(`!!document.querySelector('.gsheet:not([data-ready])')`);
+    await until(`!!document.querySelector('[data-sheet=panel]:not([data-ready])')`);
     await interrupt('Escape');
-    await until(`!document.querySelector('.gsheet')`);
+    await until(`!document.querySelector('[data-sheet=panel]')`);
     await record('sheet-cancelled');
     await click('[data-gallery=open]');
-    await until(`!!document.querySelector('.gsheet[data-ready]')`);
+    await until(`!!document.querySelector('[data-sheet=panel][data-ready]')`);
     await record('sheet-ready');
     await pressKey('Escape');
-    await until(`!document.querySelector('.gsheet')`);
+    await until(`!document.querySelector('[data-sheet=panel]')`);
     await record('sheet-closed');
     await intercept(/preview-files\.json/, 'hold');
     await load();

@@ -197,38 +197,38 @@ try {
   await pause(300);
 
   const count0 = () => asked.filter(x => x === files[0].path).length;
-  const sheetUp = `document.querySelector('.gsheet')?.style.visibility!=='hidden' && !!document.querySelector('.gsheet')`;
-  const sheetGone = `!document.querySelector('.gsheet-layer')`;
-  const sheetReady = `!!document.querySelector('.gsheet[data-ready]')`;
-  const watchFrames = (slot = '#galleryView [data-gallery=slot]:nth-child(1)') => `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('${slot} [data-gallery=card]'),L=document.querySelector('.gsheet-layer'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);const s=document.querySelector('.gsheet');if(up&&s&&!s.dataset.ready&&(!s.querySelector('.gsheet-body').inert||s.contains(document.activeElement)))__out.push('early '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
+  const sheetUp = `document.querySelector('[data-sheet=panel]')?.style.visibility!=='hidden' && !!document.querySelector('[data-sheet=panel]')`;
+  const sheetGone = `!document.querySelector('[data-sheet=layer]')`;
+  const sheetReady = `!!document.querySelector('[data-sheet=panel][data-ready]')`;
+  const watchFrames = (slot = '#galleryView [data-gallery=slot]:nth-child(1)') => `(()=>{window.__out=[];window.__frames=0;let seen=false;const f=()=>{const c=document.querySelector('${slot} [data-gallery=card]'),L=document.querySelector('[data-sheet=layer]'),up=!!L&&L.style.visibility!=='hidden',vis=getComputedStyle(c).visibility==='visible';if(up)seen=true;if(up&&vis)__out.push('both '+__frames);const s=document.querySelector('[data-sheet=panel]');if(up&&s&&!s.dataset.ready&&(!s.querySelector('[data-sheet=body]').inert||s.contains(document.activeElement)))__out.push('early '+__frames);if(seen&&!up&&!vis)__out.push('none '+__frames);__frames++;if(__frames<90)requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
   const openedBefore = opened.length;
   await evaluate(watchFrames());
   await click('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=open]');
   await until(sheetUp);
   await until(sheetReady);
-  await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('dialog.gsheet-layer:modal')?.getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
+  await check(`document.querySelector('#galleryView').hidden===false && document.querySelector('dialog[data-sheet=layer]:modal')?.getAttribute('aria-label')==='Screen0'`, '카드를 누르면 그 자리에서 시트가 뜬다');
   ok(opened.length === openedBefore, '시트를 여는 것만으로는 파일을 열지 않는다');
   await check(`getComputedStyle(document.documentElement).overflow==='hidden' && document.documentElement.style.scrollbarGutter==='stable'`, '시트가 열린 동안 뒤 스크롤을 잠근다');
-  await check(`document.activeElement?.classList.contains('gsheet-go')`, '포커스는 「보드에서 보기」');
+  await check(`document.activeElement?.dataset.sheet==='go'`, '포커스는 「보드에서 보기」');
   await check(`getComputedStyle(document.activeElement).outlineStyle==='none'`, '마우스로 열면 「보드에서 보기」에 포커스 테가 없다');
   await check(`document.querySelector('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=card]').style.visibility==='hidden'`, '시트가 뜬 동안 카드 자리는 비운다');
-  await until(`document.querySelectorAll('.gsheet-fig').length===3 && document.querySelectorAll('.gsheet-shot img').length===3`);
+  await until(`document.querySelectorAll('[data-sheet=figure]').length===3 && document.querySelectorAll('[data-sheet=shot] img').length===3`);
   ok(sheetAsked.length === 0 && count0() === 1, '시트는 카드가 그린 앞 장을 그대로 쓰고 따로 묻지 않는다');
-  await check(`!document.querySelector('.gsheet-info') && document.querySelector('.gsheet-mod').textContent==='feature/f0' && document.querySelector('.gsheet-loc').textContent==='feature/f0 com.example.app.feature.f0'`, '시트에도 바뀐 시각 없음, 위치 줄은 카드 규칙의 모듈 + 패키지 전체');
-  await check(`[...document.querySelectorAll('.gsheet-cap')].map(c=>c.textContent).join()==='Dark,Long'`, '이름표는 파일 이름 · Preview 를 떼고, 변주는 변주 이름, 남는 것이 없으면 생략');
-  await check(`document.querySelector('.gsheet-stage').dataset.flow==='row' && document.querySelector('.gsheet-n').textContent==='4 previews'`, '세로 그림은 나란히, 장 수는 이름 뒤 글자');
-  await check(`document.querySelectorAll('.gsheet-x').length===1 && document.querySelector('.gsheet-x').getAttribute('aria-label').length>0`, '닫기 단추는 하나이고 이름이 있다');
+  await check(`!document.querySelector('[data-sheet=info]') && document.querySelector('[data-sheet=module]').textContent==='feature/f0' && document.querySelector('[data-sheet=place]').textContent==='feature/f0 com.example.app.feature.f0'`, '시트에도 바뀐 시각 없음, 위치 줄은 카드 규칙의 모듈 + 패키지 전체');
+  await check(`[...document.querySelectorAll('[data-sheet=cap]')].map(c=>c.textContent).join()==='Dark,Long'`, '이름표는 파일 이름 · Preview 를 떼고, 변주는 변주 이름, 남는 것이 없으면 생략');
+  await check(`document.querySelector('[data-sheet=stage]').dataset.flow==='row' && document.querySelector('[data-sheet=count]').textContent==='4 previews'`, '세로 그림은 나란히, 장 수는 이름 뒤 글자');
+  await check(`document.querySelectorAll('[data-sheet=close]').length===1 && document.querySelector('[data-sheet=close]').getAttribute('aria-label').length>0`, '닫기 단추는 하나이고 이름이 있다');
   const stayed = [];
-  for (let i = 0; i < 6; i++) { await key('Tab'); stayed.push(await evaluate(`!!document.activeElement?.closest('.gsheet')`)); }
+  for (let i = 0; i < 6; i++) { await key('Tab'); stayed.push(await evaluate(`!!document.activeElement?.closest('[data-sheet=panel]')`)); }
   ok(stayed.every(x => x === true), 'Tab 이 시트 밖으로 나가지 않는다');
-  await check(`document.querySelector('dialog.gsheet-layer')?.matches(':modal') && document.elementFromPoint(20, 20)?.closest('dialog')===document.querySelector('dialog.gsheet-layer')`, '시트가 떠 있는 동안 바깥 헤더 · 레일은 최상위 모달 뒤로 막힌다');
+  await check(`document.querySelector('dialog[data-sheet=layer]')?.matches(':modal') && document.elementFromPoint(20, 20)?.closest('dialog')===document.querySelector('dialog[data-sheet=layer]')`, '시트가 떠 있는 동안 바깥 헤더 · 레일은 최상위 모달 뒤로 막힌다');
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
   await pause(200);
   await check(`document.querySelector('#qoSheet').hidden`, '시트가 떠 있는 동안 ⌘K 는 빠른 열기를 띄우지 않는다');
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
   ok((await evaluate('__out')).length === 0, `여는 동안 원래 카드와 시트가 함께 보이는 프레임이 없고, 다 열리기 전에는 단추가 손 · 포커스를 받지 않는다 ${(await evaluate('__out')).slice(0, 3)}`);
-  await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),x=document.querySelector('.gsheet-x').getBoundingClientRect();return Math.abs(s.right-x.right-12)<1.5&&Math.abs(x.top-s.top-12)<1.5})()`, '닫기 ×는 시트 오른쪽 위 모서리');
-  await check(`(()=>{const s=document.querySelector('.gsheet-shell').getBoundingClientRect(),c=document.querySelector('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=open]').getBoundingClientRect();return Math.abs(s.width-Math.max(420,c.width*1.5))<1.5})()`, '시트 폭은 카드의 1.5배(420 바닥)');
+  await check(`(()=>{const s=document.querySelector('[data-sheet=shell]').getBoundingClientRect(),x=document.querySelector('[data-sheet=close]').getBoundingClientRect();return Math.abs(s.right-x.right-12)<1.5&&Math.abs(x.top-s.top-12)<1.5})()`, '닫기 ×는 시트 오른쪽 위 모서리');
+  await check(`(()=>{const s=document.querySelector('[data-sheet=shell]').getBoundingClientRect(),c=document.querySelector('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=open]').getBoundingClientRect();return Math.abs(s.width-Math.max(420,c.width*1.5))<1.5})()`, '시트 폭은 카드의 1.5배(420 바닥)');
   await key('/', 'Slash');
   await pause(200);
   await check(`document.querySelector('#qoSheet').hidden`, '시트가 열린 동안 갤러리 키는 먹지 않는다');
@@ -246,17 +246,17 @@ try {
   const first = '#galleryView [data-gallery=slot]:nth-child(1)';
   await click(`${first} [data-gallery=open]`);
   await until(sheetReady);
-  await until(`!document.querySelector('.gsheet-fly-item')`);
+  await until(`!document.querySelector('[data-sheet=flyer]')`);
   await key('Escape');
   await evaluate(`document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)).forEach(a=>{a.pause();a.currentTime=a.effect.getComputedTiming().endTime-1})`);
-  const ending = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),card=document.querySelector('${first}'),c0=R(card.querySelector('[data-gallery=cover]')),cover={left:c0.left,top:c0.top,width:c0.width,height:c0.height,bottom:c0.bottom},s=document.querySelector('.gsheet'),r=R(s);
+  const ending = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),card=document.querySelector('${first}'),c0=R(card.querySelector('[data-gallery=cover]')),cover={left:c0.left,top:c0.top,width:c0.width,height:c0.height,bottom:c0.bottom},s=document.querySelector('[data-sheet=panel]'),r=R(s);
     const cut=+(/inset\\(0px 0px ([\\d.]+)px/.exec(getComputedStyle(s).clipPath)?.[1]??0),plate={left:r.left,top:r.top,width:r.width,height:r.height*(1-cut/s.offsetHeight)};
-    const t=document.querySelector('.gsheet-fly-item[data-kind="text"]'),tm=new DOMMatrix(getComputedStyle(t).transform),tr=R(t),file=card.querySelector('[data-gallery=file]'),fr=R(file);
-    const frame=[...document.querySelectorAll('.gsheet-fly-item[data-kind="shot"] .gsheet-fly-frame')].at(-1),fm=new DOMMatrix(getComputedStyle(frame.parentElement).transform),sr=R(frame),shot=R(card.querySelector('[data-gallery=shot]'));
+    const t=document.querySelector('[data-sheet=flyer][data-kind="text"]'),tm=new DOMMatrix(getComputedStyle(t).transform),tr=R(t),file=card.querySelector('[data-gallery=file]'),fr=R(file);
+    const frame=[...document.querySelectorAll('[data-sheet=flyer][data-kind="shot"] [data-sheet=frame]')].at(-1),fm=new DOMMatrix(getComputedStyle(frame.parentElement).transform),sr=R(frame),shot=R(card.querySelector('[data-gallery=shot]'));
     return {cover,plate,font:[parseFloat(getComputedStyle(t.firstChild).fontSize)*tm.a,parseFloat(getComputedStyle(file).fontSize)],mid:[tr.top+tr.height/2,fr.top+fr.height/2],
       shot:[sr.left,sr.top,sr.width,sr.height],card:[shot.left,shot.top,shot.width,Math.min(shot.bottom,cover.bottom)-shot.top],
       radius:[parseFloat(getComputedStyle(frame).borderTopLeftRadius)*fm.a,parseFloat(getComputedStyle(card.querySelector('[data-gallery=shot]')).borderTopLeftRadius)],
-      shade:+getComputedStyle(document.querySelector('.gsheet-shade')).opacity}})()`);
+      shade:+getComputedStyle(document.querySelector('[data-sheet=shade]')).opacity}})()`);
   const near = (a, z, d = 1.5) => Math.abs(a - z) < d;
   ok(['left', 'top', 'width', 'height'].every(k => near(ending.plate[k], ending.cover[k])), `닫기 끝 판은 카드 그림 칸과 같은 자리 · 크기 ${JSON.stringify(ending.plate)} ${JSON.stringify(ending.cover)}`);
   ok(near(ending.font[0], ending.font[1], .1) && near(ending.mid[0], ending.mid[1]), `닫기 끝 타이틀은 카드 타이틀의 글자 크기 · 줄 가운데 ${JSON.stringify(ending.font)} ${JSON.stringify(ending.mid)}`);
@@ -267,22 +267,22 @@ try {
 
   await click(`${first} [data-gallery=open]`);
   await until(sheetReady);
-  await until(`!document.querySelector('.gsheet-fly-item')`);
-  await evaluate(`(()=>{window.__w=[];const f=()=>{const s=document.querySelector('.gsheet');if(s){__w.push(s.getBoundingClientRect().width);requestAnimationFrame(f)}};requestAnimationFrame(f)})()`);
+  await until(`!document.querySelector('[data-sheet=flyer]')`);
+  await evaluate(`(()=>{window.__w=[];const f=()=>{const s=document.querySelector('[data-sheet=panel]');if(s){__w.push(s.getBoundingClientRect().width);requestAnimationFrame(f)}};requestAnimationFrame(f)})()`);
   await key('Escape');
-  await until(`document.querySelector('.gsheet').classList.contains('closing') && __w.at(-1) < __w[0] - 2`);
-  await click('.gsheet-mediabg');
-  await until(`!document.querySelector('.gsheet').classList.contains('closing') && !document.querySelector('.gsheet-fly-item') && ${sheetReady}`);
+  await until(`document.querySelector('[data-sheet=panel]').dataset.closing && __w.at(-1) < __w[0] - 2`);
+  await click('[data-sheet=media]');
+  await until(`!document.querySelector('[data-sheet=panel]').dataset.closing && !document.querySelector('[data-sheet=flyer]') && ${sheetReady}`);
   const widths = await evaluate('__w');
   const steps = widths.slice(1).map((w, i) => Math.abs(w - widths[i])), turn = widths.indexOf(Math.min(...widths));
   const closingStep = Math.max(...steps.slice(0, turn));
   ok(turn > 0 && widths.at(-1) > widths[turn] && Math.max(...steps) <= closingStep * 2 + 2, `닫히는 중 시트를 누르면 보이는 폭에서 되돌아 열린다 ${widths.map(Math.round)}`);
-  await check(`document.activeElement?.classList.contains('gsheet-go') && document.querySelector('${first} [data-gallery=card]').style.visibility==='hidden'`, '되돌아 열면 포커스는 「보드에서 보기」, 카드 자리는 비어 있다');
+  await check(`document.activeElement?.dataset.sheet==='go' && document.querySelector('${first} [data-gallery=card]').style.visibility==='hidden'`, '되돌아 열면 포커스는 「보드에서 보기」, 카드 자리는 비어 있다');
   await key('Escape');
   await until(sheetGone);
   await key(' ', 'Space');
   await until(sheetReady);
-  await check(`document.activeElement?.classList.contains('gsheet-go') && getComputedStyle(document.activeElement).outlineStyle!=='none'`, '키보드로 열면 「보드에서 보기」에 포커스 테가 있다');
+  await check(`document.activeElement?.dataset.sheet==='go' && getComputedStyle(document.activeElement).outlineStyle!=='none'`, '키보드로 열면 「보드에서 보기」에 포커스 테가 있다');
   await key('Escape');
   await until(sheetGone);
   await check(`document.activeElement===document.querySelector('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=open]')`, '닫으면 포커스가 카드로 돌아온다');
@@ -294,8 +294,8 @@ try {
   await until(`document.querySelector('#galleryView [data-gallery=slot][data-path="${drawing.path}"] [data-veil="wait"]')`);
   await click(`#galleryView [data-gallery=slot][data-path="${drawing.path}"] [data-gallery=open]`);
   await until(sheetReady);
-  await check(`document.querySelector('.gsheet').dataset.veil==='wait' && !document.querySelector('.gsheet-fig') && getComputedStyle(document.querySelector('.gsheet-mediabg'),'::before').animationName==='gcard-breathe'`, '그리는 중인 시트는 그림 칸이 숨쉬고 자리 · 이름표가 없다');
-  await until(`!document.querySelector('.gsheet').dataset.veil && document.querySelector('.gsheet-fig img')`);
+  await check(`document.querySelector('[data-sheet=panel]').dataset.veil==='wait' && !document.querySelector('[data-sheet=figure]') && getComputedStyle(document.querySelector('[data-sheet=media]'),'::before').animationName==='gcard-breathe'`, '그리는 중인 시트는 그림 칸이 숨쉬고 자리 · 이름표가 없다');
+  await until(`!document.querySelector('[data-sheet=panel]').dataset.veil && document.querySelector('[data-sheet=figure] img')`);
   ok(true, '시트도 그림이 오면 숨쉬기를 멈추고 그림이 맺힌다');
   delay = 120;
   await key('Escape');
@@ -306,7 +306,7 @@ try {
 
   await click('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=open]');
   await until(sheetReady);
-  await click('.gsheet-scrim');
+  await click('[data-sheet=scrim]');
   await until(sheetGone);
   ok(true, '바깥을 누르면 시트가 닫힌다');
 
@@ -320,20 +320,20 @@ try {
 
   await click('#galleryView [data-gallery=slot]:nth-child(5) [data-gallery=open]');
   await until(sheetReady);
-  await until(`document.querySelectorAll('.gsheet-shot img').length===3`);
-  await check(`document.querySelector('.gsheet-stage').dataset.flow==='col'`, '모든 그림이 가로면 세로로 쌓는다');
+  await until(`document.querySelectorAll('[data-sheet=shot] img').length===3`);
+  await check(`document.querySelector('[data-sheet=stage]').dataset.flow==='col'`, '모든 그림이 가로면 세로로 쌓는다');
   await key('Escape');
   await until(sheetGone);
 
   await click('#galleryView [data-gallery=slot]:nth-child(5) [data-gallery=open]');
-  await until(`document.querySelectorAll('.gsheet-fly-item[data-kind="shot"]').length===3`);
+  await until(`document.querySelectorAll('[data-sheet=flyer][data-kind="shot"]').length===3`);
   const capsRide = await evaluate(`(()=>{const as=document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)),end=as[0].effect.getComputedTiming().endTime,R=e=>e.getBoundingClientRect(),out=[];as.forEach(a=>a.pause());
-    const fly=[...document.querySelector('.gsheet-fly').children],shots=fly.filter(e=>e.dataset.kind==='shot'),caps=fly.filter(e=>e.dataset.kind==='cap');
+    const fly=[...document.querySelector('[data-sheet=flyers]').children],shots=fly.filter(e=>e.dataset.kind==='shot'),caps=fly.filter(e=>e.dataset.kind==='cap');
     const above=caps.every(c=>fly.indexOf(c)>Math.max(...shots.map(s=>fly.indexOf(s))));
-    const at=k=>{as.forEach(a=>{a.currentTime=end*k/40});return caps.map((c,i)=>{const r=R(c),f=R(shots[i].querySelector('.gsheet-fly-frame'));return {o:+getComputedStyle(c).opacity,gap:r.top-f.bottom,z:new DOMMatrix(getComputedStyle(c).transform).a,mid:r.left+r.width/2,f}})};
+    const at=k=>{as.forEach(a=>{a.currentTime=end*k/40});return caps.map((c,i)=>{const r=R(c),f=R(shots[i].querySelector('[data-sheet=frame]'));return {o:+getComputedStyle(c).opacity,gap:r.top-f.bottom,z:new DOMMatrix(getComputedStyle(c).transform).a,mid:r.left+r.width/2,f}})};
     const rest=at(40);
     for(let k=0;k<40;k++)at(k).forEach((c,i)=>{if(c.o>.02&&(Math.abs(c.gap-rest[i].gap*c.z)>1.5||c.mid<c.f.left||c.mid>c.f.right))out.push([k,i,Math.round(c.gap),+c.z.toFixed(2)])});
-    as.forEach(a=>a.play());return [caps.length,shots.length,document.querySelectorAll('.gsheet .gsheet-cap').length,above,out]})()`);
+    as.forEach(a=>a.play());return [caps.length,shots.length,document.querySelectorAll('[data-sheet=panel] [data-sheet=cap]').length,above,out]})()`);
   ok(capsRide[0] > 0 && capsRide[0] === capsRide[1] && capsRide[0] === capsRide[2] && capsRide[3] && capsRide[4].length === 0, `가로 그림 시트가 열리는 동안 이름표는 날아오는 자기 그림 바로 아래를 그림과 같은 배율로 따라가고, 그림 복사본 위에 놓인다 ${JSON.stringify(capsRide)}`);
   await until(sheetReady);
   await key('Escape');
@@ -347,7 +347,7 @@ try {
   await until(sheetGone);
   await pause(300);
   ok(opened.length === openedBeforeClosing && await evaluate(`document.querySelector('#galleryView').hidden===false`), '닫히는 중에 누른 Enter 는 보드를 열지 않는다');
-  await check(`!document.querySelector('dialog.gsheet-layer:modal') && (()=>{const r=document.querySelector('#helpBtn').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#barR')===document.querySelector('#barR')})()`, '닫으면 바깥 막음이 풀린다');
+  await check(`!document.querySelector('dialog[data-sheet=layer]:modal') && (()=>{const r=document.querySelector('#helpBtn').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#barR')===document.querySelector('#barR')})()`, '닫으면 바깥 막음이 풀린다');
 
   await click('#galleryView [data-gallery=slot]:nth-child(3) [data-gallery=open]');
   await until(sheetReady);
@@ -379,7 +379,7 @@ try {
   await check(sheetGone, '보드에서 물러난 갤러리에는 시트가 없다');
   await click('#galleryView [data-gallery=slot]:nth-child(3) [data-gallery=open]');
   await until(sheetReady);
-  await click('.gsheet-go');
+  await click('[data-sheet=go]');
   await until(`document.querySelector('#galleryView').hidden && document.querySelector('#boardView').hidden===false && ${sheetGone}`);
   ok(true, '「보드에서 보기」를 누르면 보드로');
   await key('Escape');
@@ -532,8 +532,8 @@ try {
 
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await click('#galleryView [data-gallery=slot]:nth-child(1) [data-gallery=open]');
-  await until(`!!document.querySelector('.gsheet-shell')`);
-  await check(`(()=>{const as=document.querySelector('.gsheet-layer').getAnimations({subtree:true});return as.length>0&&as.every(a=>a.effect.getKeyframes().every(k=>!('transform' in k)&&!('clipPath' in k)))})()`, '움직임 줄이기에서는 시트가 옮겨 오지 않고 페이드만 한다');
+  await until(`!!document.querySelector('[data-sheet=shell]')`);
+  await check(`(()=>{const as=document.querySelector('[data-sheet=layer]').getAnimations({subtree:true});return as.length>0&&as.every(a=>a.effect.getKeyframes().every(k=>!('transform' in k)&&!('clipPath' in k)))})()`, '움직임 줄이기에서는 시트가 옮겨 오지 않고 페이드만 한다');
   await key('Escape');
   await until(sheetGone);
   await send('Emulation.setEmulatedMedia', { features: [] });
@@ -549,6 +549,121 @@ try {
   await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
   ok(true, '시트가 닫힌 뒤에는 갤러리 키가 다시 먹는다');
+
+  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const slotOf = path => `#galleryView [data-gallery=slot][data-path="${path}"]`;
+  const flying = `!!document.querySelector('[data-sheet=flyer]')`;
+  const sheetState = () => evaluate(`(()=>{const s=document.querySelector('[data-sheet=panel]'),L=document.querySelectorAll('[data-sheet=layer]');return {layers:L.length,label:L[0]?.getAttribute('aria-label')??null,ready:!!s?.dataset.ready,fly:document.querySelectorAll('[data-sheet=flyer]').length,
+    animations:document.getAnimations().filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition)).length,hidden:[...document.querySelectorAll('[data-gallery=card]')].filter(c=>c.style.visibility==='hidden').map(c=>c.closest('[data-gallery=slot]').dataset.path),
+    veiled:[...(s?.querySelectorAll('*')??[])].filter(e=>e.style.visibility==='hidden').length,locked:document.documentElement.style.overflow==='hidden',scroll:Math.round(scrollY),focus:document.activeElement===document.body?null:document.activeElement.closest('[data-gallery=slot]')?.dataset.path??document.activeElement.dataset.sheet??document.activeElement.className}})()`);
+  const isClosed = (s, path, scroll = 0) => s.layers === 0 && s.fly === 0 && s.animations === 0 && s.hidden.length === 0 && !s.locked && s.focus === path && s.scroll === scroll;
+  const isOpen = (s, path) => s.layers === 1 && s.ready && s.fly === 0 && s.animations === 0 && s.hidden.join() === path && s.veiled === 0 && s.locked;
+  const sheetFile = files[2].path;
+  const openSlot = path => click(`${slotOf(path)} [data-gallery=open]`);
+
+  for (let i = 0; i < 5; i++) {
+    await openSlot(sheetFile);
+    await pause(30 + i * 40);
+    await key('Escape');
+    await pause(20 + i * 30);
+  }
+  await until(sheetGone);
+  let after = await sheetState();
+  ok(isClosed(after, sheetFile), `잇달아 여닫아도 마지막에 닫으면 시트가 남지 않고 누른 카드로 포커스가 돌아온다 ${JSON.stringify(after)}`);
+  await openSlot(sheetFile);
+  await until(flying);
+  await key('Escape');
+  await until(`document.querySelector('[data-sheet=panel]').dataset.closing`);
+  await click('[data-sheet=media]');
+  await until(sheetReady);
+  after = await sheetState();
+  ok(isOpen(after, sheetFile), `여는 중에 닫았다가 되돌리면 시트 하나만 다 열린다 ${JSON.stringify(after)}`);
+  await pause(700);
+  ok(isOpen(await sheetState(), sheetFile), '되돌린 뒤 앞선 닫기의 끝이 시트를 닫지 않는다');
+  await key('Escape');
+  await until(sheetGone);
+  after = await sheetState();
+  ok(isClosed(after, sheetFile), `되돌린 시트를 닫아도 누른 카드로 포커스가 돌아온다 ${JSON.stringify(after)}`);
+
+  const placed = () => evaluate(`(()=>{const s=document.querySelector('[data-sheet=panel]').getBoundingClientRect(),c=document.querySelector('${slotOf(sheetFile)} [data-gallery=card]').getBoundingClientRect();return {left:Math.round(s.left),right:Math.round(innerWidth-s.right),width:Math.round(s.width),top:Math.round(s.top),bottom:Math.round(innerHeight-s.bottom),card:Math.round(c.width),off:Math.round(s.left+s.width/2-c.left-c.width/2)}})()`);
+  const follows = p => p.left >= 16 && p.right >= 16 && p.top >= 16 && p.bottom >= 16 && Math.abs(p.width - Math.max(420, p.card * 1.5)) <= 1 && (Math.abs(p.off) <= 1 || p.left === 16 || p.right === 16);
+  await openSlot(sheetFile);
+  await until(flying);
+  await resize(1100, 800);
+  await until(sheetReady);
+  let at = await placed();
+  ok(isOpen(await sheetState(), sheetFile) && follows(at), `여는 중에 창 크기를 바꾸면 새 카드 자리에 맞춰 열린다 ${JSON.stringify(at)}`);
+  await resize(1300, 850);
+  await until(`document.querySelector('[data-sheet=panel]').offsetWidth!==${at.width} || document.querySelector('[data-sheet=panel]').offsetLeft!==${at.left}`);
+  at = await placed();
+  ok(isOpen(await sheetState(), sheetFile) && follows(at), `다 열린 시트도 창 크기를 따라 옮긴다 ${JSON.stringify(at)}`);
+  await key('Escape');
+  await until(flying);
+  await resize(1440, 900);
+  await until(sheetGone);
+  after = await sheetState();
+  ok(isClosed(after, sheetFile), `닫는 중에 창 크기를 바꿔도 시트가 닫히고 포커스가 돌아온다 ${JSON.stringify(after)}`);
+
+  const drop = async path => {
+    const i = files.findIndex(f => f.path === path), [file] = files.splice(i, 1);
+    notifyFiles();
+    await until(`!document.querySelector('${slotOf(path)}')`);
+    return async () => { files.splice(i, 0, file); notifyFiles(); await until(`!!document.querySelector('${slotOf(path)}')`); };
+  };
+  for (const closing of [false, true]) {
+    await openSlot(sheetFile);
+    if (closing) { await until(sheetReady); await key('Escape'); }
+    await until(flying);
+    await evaluate(`window.__flown=document.querySelector('[data-sheet=layer]').getAnimations({subtree:true}).filter(a=>!(a instanceof CSSAnimation||a instanceof CSSTransition))`);
+    const restore = await drop(sheetFile);
+    const flown = await evaluate(`__flown.map(a=>a.playState)`);
+    ok(flown.length > 0 && flown.every(s => s === 'idle'), `${closing ? '닫는' : '여는'} 중에 사라진 시트의 애니메이션은 취소된다 ${flown}`);
+    after = await sheetState();
+    ok(isClosed(after, null), `${closing ? '닫는' : '여는'} 중에 파일이 목록에서 빠지면 시트 · 잠금 · 숨긴 카드가 남지 않는다 ${JSON.stringify(after)}`);
+    await restore();
+    await openSlot(sheetFile);
+    await until(sheetReady);
+    await pause(700);
+    ok(isOpen(await sheetState(), sheetFile), `${closing ? '닫다' : '열다'} 사라진 시트의 끝이 새로 연 시트를 닫지 않는다`);
+    await key('Escape');
+    await until(sheetGone);
+  }
+
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await openSlot(sheetFile);
+  await until(sheetReady);
+  await key('Escape');
+  await until(`document.querySelector('[data-sheet=panel]').dataset.closing`);
+  await click('[data-sheet=media]');
+  await until(sheetReady);
+  after = await sheetState();
+  ok(after.layers === 1 && after.hidden.length === 0 && after.focus === 'go', `움직임 줄이기에서도 닫다가 되돌리면 시트 하나가 열리고 카드는 제자리에 보인다 ${JSON.stringify(after)}`);
+  await key('Escape');
+  await until(sheetGone);
+  after = await sheetState();
+  ok(isClosed(after, sheetFile), `움직임 줄이기에서도 닫으면 누른 카드로 포커스가 돌아온다 ${JSON.stringify(after)}`);
+  await send('Emulation.setEmulatedMedia', { features: [] });
+
+  for (const [width, sheetWidth] of [[480, 420], [360, 328]]) {
+    await resize(width, 800);
+    await until(`innerWidth===${width}`);
+    await evaluate(`document.querySelector('${slotOf(files[4].path)}').scrollIntoView({block:'center'})`);
+    await pause(200);
+    const scroll = await evaluate('Math.round(scrollY)');
+    await openSlot(files[4].path);
+    await until(sheetReady);
+    const box = await evaluate(`(()=>{const R=e=>e.getBoundingClientRect(),s=R(document.querySelector('[data-sheet=panel]')),inside=q=>[...document.querySelectorAll(q)].every(e=>{const r=R(e);return r.left>=s.left-1&&r.right<=s.right+1&&r.top>=s.top-1&&r.bottom<=s.bottom+1});
+      return {left:Math.round(s.left),width:Math.round(s.width),top:Math.round(s.top),bottom:Math.round(innerHeight-s.bottom),inside:inside('[data-sheet=shot], [data-sheet=head], [data-sheet=place], [data-sheet=go], [data-sheet=close]')}})()`);
+    ok(scroll > 0 && box.left >= 16 && box.left + box.width <= width - 16 && box.width === sheetWidth && box.top >= 16 && box.bottom >= 16 && box.inside, `${width}px 창의 시트는 폭 ${sheetWidth} · 창 여백 16 안이고 그림 · 글자 · 단추가 시트 밖으로 넘치지 않는다 ${JSON.stringify(box)}`);
+    await key('Escape');
+    await until(sheetGone);
+    after = await sheetState();
+    ok(isClosed(after, files[4].path, scroll), `${width}px 창에서도 닫으면 포커스와 스크롤 자리가 돌아온다 ${JSON.stringify(after)}`);
+  }
+  await resize(1440, 900);
+  await until('innerWidth===1440');
+  await evaluate('scrollTo(0, 0)');
+  await pause(300);
 
   const kept = (f, i, at, url = '/prevue.svg') => ({ i, name: `${f.path.split('/').pop().replace('.kt', '')}${['', 'Dark', 'Long'][i]}Preview`, variant: null, image: { url, w: 300, h: 650, at } });
   const [fresh, old] = [files[6], files[7]];
@@ -617,11 +732,11 @@ try {
   await evaluate(watchFrames(slot(fresh)));
   await click(`${slot(fresh)} [data-gallery=open]`);
   await until(sheetReady);
-  await until(`document.querySelectorAll('.gsheet-shot img').length===3`);
+  await until(`document.querySelectorAll('[data-sheet=shot] img').length===3`);
   for (let i = 0; i < 100 && await evaluate('__frames') < 90; i++) await pause(30);
   ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 여는 동안 카드와 시트가 함께 보이는 프레임이 없다 ${(await evaluate('__out')).slice(0, 3)}`);
   ok(sheetAsked.length === sheetsBefore && count(fresh.path) === asksBefore[0], '앞 장이 모두 캐시에 있으면 시트도 카드도 그리라고 묻지 않는다');
-  await check(`[...document.querySelectorAll('.gsheet-cap')].map(c=>c.textContent).join()==='Dark,Long'`, '캐시 장의 이름표도 함수 이름에서 짓는다');
+  await check(`[...document.querySelectorAll('[data-sheet=cap]')].map(c=>c.textContent).join()==='Dark,Long'`, '캐시 장의 이름표도 함수 이름에서 짓는다');
   await evaluate(watchFrames(slot(fresh)));
   await key('Escape');
   await until(sheetGone);
@@ -629,7 +744,7 @@ try {
   await evaluate(`document.querySelector('${slot(old)}').scrollIntoView({block:'center'})`);
   await click(`${slot(old)} [data-gallery=open]`);
   await until(sheetReady);
-  await check(`document.querySelector('.gsheet-fig').dataset.stale==='true' && document.querySelector('.gsheet-old')?.textContent==='Outdated'`, '시트에서도 낡은 장은 흐리게 + 「Outdated」');
+  await check(`document.querySelector('[data-sheet=figure]').dataset.stale==='true' && document.querySelector('[data-sheet=old]')?.textContent==='Outdated'`, '시트에서도 낡은 장은 흐리게 + 「Outdated」');
   await key('Escape');
   await until(sheetGone);
 
@@ -637,17 +752,17 @@ try {
   await until(`document.querySelector('${slot({ path: FAILED })} [data-gallery=card]').dataset.state==='failed'`);
   await click(`${slot({ path: FAILED })} [data-gallery=open]`);
   await until(sheetReady);
-  await check(`!document.querySelector('.gsheet-fig') && (()=>{const f=document.querySelector('.gsheet-failed').getBoundingClientRect(),m=document.querySelector('.gsheet-mediabg').getBoundingClientRect();return f.width===m.width&&f.height===m.height})() && document.querySelector('.gsheet-failed svg') && document.querySelector('.gsheet-failed-t').textContent==="Couldn't draw"`, '그리지 못한 파일의 시트는 그림 칸 위에 경고 아이콘 · 「Couldn\'t draw」');
+  await check(`!document.querySelector('[data-sheet=figure]') && (()=>{const f=document.querySelector('[data-sheet=failed]').getBoundingClientRect(),m=document.querySelector('[data-sheet=media]').getBoundingClientRect();return f.width===m.width&&f.height===m.height})() && document.querySelector('[data-sheet=failed] svg') && document.querySelector('[data-sheet=failedTitle]').textContent==="Couldn't draw"`, '그리지 못한 파일의 시트는 그림 칸 위에 경고 아이콘 · 「Couldn\'t draw」');
+  await evaluate(`(()=>{const part=name=>document.querySelector('[data-sheet='+name+']'),c=document.createElement('span');c.className=part('panel').className;c.id='veilProbe';c.dataset.veil='wait';c.append(part('media').cloneNode(),part('stage').cloneNode());document.querySelector('#galleryView').append(c)})()`);
   await key('Escape');
   await until(sheetGone);
-  await evaluate(`(()=>{const c=document.createElement('span');c.className='gsheet';c.id='veilProbe';c.dataset.veil='wait';c.innerHTML='<span class="gsheet-mediabg"></span><div class="gsheet-stage"></div>';document.querySelector('#galleryView').append(c)})()`);
   const probe = `document.querySelector('#veilProbe')`;
-  await check(`getComputedStyle(document.querySelector('#veilProbe .gsheet-mediabg'),'::before').animationName==='gcard-breathe' && getComputedStyle(document.querySelector('#veilProbe .gsheet-stage')).visibility==='hidden'`, '시트 로딩은 그림 칸이 숨쉬고, 그 아래 그림은 숨긴다');
+  await check(`getComputedStyle(document.querySelector('#veilProbe [data-sheet=media]'),'::before').animationName==='gcard-breathe' && getComputedStyle(document.querySelector('#veilProbe [data-sheet=stage]')).visibility==='hidden'`, '시트 로딩은 그림 칸이 숨쉬고, 그 아래 그림은 숨긴다');
   await evaluate(`${probe}.dataset.veil='clear'`);
-  await check(`getComputedStyle(document.querySelector('#veilProbe .gsheet-mediabg'),'::before').animationName==='none' && getComputedStyle(document.querySelector('#veilProbe .gsheet-stage')).animationName==='gveil-in'`, '그림이 오면 숨쉬기를 멈추고 그림은 자리 잡으며 페이드인');
+  await check(`getComputedStyle(document.querySelector('#veilProbe [data-sheet=media]'),'::before').animationName==='none' && getComputedStyle(document.querySelector('#veilProbe [data-sheet=stage]')).animationName==='gveil-in'`, '그림이 오면 숨쉬기를 멈추고 그림은 자리 잡으며 페이드인');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await evaluate(`${probe}.dataset.veil='wait'`);
-  await check(`getComputedStyle(document.querySelector('#veilProbe .gsheet-mediabg'),'::before').animationName==='none'`, '움직임 줄이기에서는 숨쉬지 않는 멈춘 그림 칸');
+  await check(`getComputedStyle(document.querySelector('#veilProbe [data-sheet=media]'),'::before').animationName==='none'`, '움직임 줄이기에서는 숨쉬지 않는 멈춘 그림 칸');
   await send('Emulation.setEmulatedMedia', { features: [] });
   await evaluate(`${probe}.remove()`);
   await evaluate(`(()=>{const c=document.createElement('span');c.className=document.querySelector('[data-gallery=cover]').className;c.id='tileProbe';c.dataset.veil='wait';c.append(document.querySelector('[data-gallery=stack]').cloneNode());document.querySelector('#galleryView').append(c)})()`);

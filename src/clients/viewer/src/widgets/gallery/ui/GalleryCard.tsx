@@ -34,11 +34,11 @@ export const GalleryCard = memo(function GalleryCard({ text, view, stale = false
       </span>
       <span className={styles.body}>
         <span className={styles.heading}>
-          <FileName className={styles.file} part="file" title={text.title} file={text.file} />
+          <FileName className={styles.file} data-gallery="file" title={text.title} file={text.file} />
           {done && done.sheets > 1 && <span className={styles.count} data-gallery="count">{phrase('board.count', { n: done.sheets })}</span>}
           {stale && <span className={styles.stale} data-gallery="stale" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
         </span>
-        {text.names.length > 0 && <Names className={styles.names} part="names" names={text.names} />}
+        {text.names.length > 0 && <Names className={styles.names} data-gallery="names" names={text.names} />}
         {text.pkg != null && <span className={styles.place} data-gallery="place">{text.mod && <><b className={styles.module} data-gallery="module">{text.mod}</b>{' '}</>}<span data-gallery="package">{text.pkg}</span></span>}
       </span>
     </button>

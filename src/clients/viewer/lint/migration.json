@@ -1,12 +1,5 @@
 {
   "src/ViewerRoot.tsx": [],
-  "src/components/GallerySheet.tsx": [
-    "architecture/no-effect useLayoutEffect GallerySheet c4ab6cf56730",
-    "architecture/no-effect useLayoutEffect GallerySheet 9527b4cfe321",
-    "architecture/no-effect useLayoutEffect GallerySheet fe7e399653d3",
-    "architecture/no-effect useLayoutEffect GallerySheet f6f84123e3e4",
-    "architecture/no-effect useLayoutEffect GallerySheet 5dcb1e3ad5e5"
-  ],
   "src/components/PointOverlay.tsx": [
     "architecture/no-effect useLayoutEffect Tree 33187b6a8924",
     "architecture/no-effect useLayoutEffect PointCard ca2b68bac249",
@@ -18,8 +11,6 @@
   "src/components/Primitives.tsx": [],
   "src/components/primitives.css": [],
   "src/gallery/layer.ts": [],
-  "src/gallery/morph.test.ts": [],
-  "src/gallery/morph.ts": [],
   "src/host.tsx": [],
   "src/main.tsx": [],
   "src/messages.ts": [],
