@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import prevue.application.port.SourceFileRepository
+import prevue.domain.model.RenderAssessment
+import prevue.domain.model.RenderGoal
+import prevue.domain.model.ShowResult
 import prevue.domain.model.SourceId
 import prevue.domain.model.WaitResult
 import prevue.domain.model.WatchedId
@@ -16,12 +19,24 @@ import prevue.domain.model.WorkspaceState
 import prevue.domain.policy.AwaitPolicy
 import prevue.domain.policy.AwaitPolicy.Decision
 import prevue.domain.policy.AwaitPolicy.Observation
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
 class RenderWait @Inject internal constructor(
     private val ws: Workspace,
     private val sourceFiles: SourceFileRepository,
 ) {
+    class Assessment private constructor(val render: RenderAssessment, completed: Boolean) {
+        constructor(shown: ShowResult) : this(RenderPolicy.single(shown), true)
+        constructor(result: WaitResult) : this(RenderPolicy.waited(result), when (result) {
+            is WaitResult.BoardDone -> result.complete
+            is WaitResult.Single -> true
+            is WaitResult.CompileFailed, is WaitResult.TimedOut -> false
+        })
+
+        val ok: Boolean = RenderPolicy.achieved(RenderGoal.LATEST_IMAGE, completed, render.overall)
+    }
+
     suspend fun awaitRender(files: List<String>, timeoutMs: Long): WaitResult {
         val requestedAtMs = ws.nowMs()
         val startedNs = ws.monotonic.nowNs()

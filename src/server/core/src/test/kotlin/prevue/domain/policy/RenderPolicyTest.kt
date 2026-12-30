@@ -28,6 +28,7 @@ import prevue.domain.model.SourceId
 import prevue.domain.model.StaleReason
 import prevue.domain.model.Verbatim
 import prevue.domain.model.WaitResult
+import prevue.domain.model.WorkspaceState
 
 class RenderPolicyTest {
     private val file = SourceFile(SourceId("A.kt"), "A.kt", "A", "app", true, true)
@@ -122,6 +123,21 @@ class RenderPolicyTest {
             assertEquals(result.stale, answer.stale)
             assertFalse(latestImage(answer.overall))
         }
+    }
+
+    @Test fun `실패한 소스를 다시 저장하고 기다리다 시간이 끝나면 남아 있는 보드는 이번 그림이 아니다`() {
+        val compile = CompileResult(false, "ERROR", "unresolved", 1, emptyList())
+        val failed = ReloadResult.CompileFailed(spec, compile, emptyMap(), 1, "save", null, read = mapOf(file.id to 10L))
+        val previous = board(current)
+        val state = WorkspaceState(board = previous, lastCompileFailure = failed)
+        val policy = AwaitPolicy(setOf(file.id), 50)
+        val changed = mapOf(file.id to 12L)
+        assertEquals(AwaitPolicy.Decision.Pending, policy.decide(state, changed, 10, AwaitPolicy.Observation.START))
+        val late = policy.boardTimeout(state, changed, 50) as WaitResult.TimedOut
+        assertEquals(previous.view(), late.board)
+        val assessment = RenderPolicy.waited(late)
+        assertEquals(unknown, assessment.overall)
+        assertTrue(assessment.cards.isEmpty())
     }
 
     @Test fun `보드를 그리다 시간이 끝나면 이미 확인한 카드 판정과 원인을 보존한다`() {

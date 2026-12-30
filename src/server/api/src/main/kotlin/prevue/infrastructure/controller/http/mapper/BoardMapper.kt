@@ -7,8 +7,8 @@ import prevue.domain.model.CardResult
 import prevue.domain.model.CardView
 import prevue.domain.model.FailureKind
 
-internal fun BoardView.toJson(): Map<String, Any?> = mapOf(
-    "file" to file.id.location, "focus" to focus, "gen" to gen, "cards" to cards.map { it.toJson() },
+internal fun BoardView.toJson(cardJson: (CardView) -> Map<String, Any?> = { it.toJson() }): Map<String, Any?> = mapOf(
+    "file" to file.id.location, "focus" to focus, "gen" to gen, "cards" to cards.map(cardJson),
 )
 
 internal fun CardView.toJson(): Map<String, Any?> = mapOf(
