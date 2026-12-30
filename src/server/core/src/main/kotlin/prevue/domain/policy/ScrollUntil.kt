@@ -22,7 +22,7 @@ object ScrollUntil {
         else -> NodeTarget.parse(arg)?.let { Target.Line(it) } ?: Target.Text(arg)
     }
 
-    fun says(s: Semantics?, text: String): Boolean = s != null && listOfNotNull(s.text, s.contentDescription).any { text in it }
+    fun says(semantics: Semantics?, text: String): Boolean = semantics != null && listOfNotNull(semantics.text, semantics.contentDescription).any { text in it }
 
     fun whole(shown: Double, size: Int, viewport: Int): Boolean = size > 0 && shown >= minOf(1.0, viewport.toDouble() / size) - SLACK
 
@@ -32,7 +32,7 @@ object ScrollUntil {
         constructor(tree: LiveTree) : this(tree.states, tree.semantics, tree)
     }
 
-    data class Match(val item: SeenItem, val whole: Boolean)
+    data class Match(val item: SeenItem, val whole: Boolean, val above: Boolean = false)
 
     sealed interface Watch {
         val span: Int
@@ -63,8 +63,8 @@ object ScrollUntil {
 
     private fun same(home: LazyList, list: ListState, origin: Pair<Int, Int>): Boolean {
         val (x, y) = origin
-        val (l, t) = if (list.vertical) x to y + list.start else x + list.start to y
-        return home.vertical == list.vertical && home.total == list.total && home.left == l && home.top == t
+        val (left, top) = if (list.vertical) x to y + list.start else x + list.start to y
+        return home.window == list.window && home.vertical == list.vertical && home.total == list.total && home.left == left && home.top == top
     }
 
     private fun sight(near: Boolean, whole: Boolean) = when {
@@ -91,52 +91,52 @@ object ScrollUntil {
         }
 
         override fun sight(seen: Observed): Sight {
-            val s = checkNotNull(seen.lists).firstOrNull { it.id == id } ?: return Sight.NONE
-            val items = inView(s)
+            val state = checkNotNull(seen.lists).firstOrNull { it.id == id } ?: return Sight.NONE
+            val items = inView(state)
             val hits = when (want) {
                 is Want.Index -> items.filter { it.index == want.index }
                 is Want.Text -> {
                     val nodes by lazy { checkNotNull(seen.semantics) }
                     items.filter { item ->
                         val id = ScrollReport.identity(item)
-                        settled[id] ?: says(ScrollReport.within(nodes, ScrollReport.screen(origin, item)), want.text).also { hit ->
-                            if (hit || full(s, origin, item)) settled[id] = hit
+                        settled[id] ?: says(ScrollReport.within(nodes, ScrollReport.screen(origin, item), pane.window), want.text).also { hit ->
+                            if (hit || full(state, origin, item)) settled[id] = hit
                         }
                     }
                 }
             }
-            return sight(hits.isNotEmpty(), hits.any { full(s, origin, it) })
+            return sight(hits.isNotEmpty(), hits.any { full(state, origin, it) })
         }
 
         override fun found(after: LiveTree, ours: (String) -> Boolean): Match? {
-            val s = after.states.firstOrNull { it.id == id } ?: return null
-            val o = ScrollReport.origin(s, pane.frame) ?: origin
-            val match = s.items.filter { shown(s, o, it) > 0 }.filter { item ->
+            val state = after.states.firstOrNull { it.id == id } ?: return null
+            val corner = ScrollReport.origin(state, pane.frame) ?: origin
+            val match = state.items.filter { shown(state, corner, it) > 0 }.filter { item ->
                 when (want) {
                     is Want.Index -> item.index == want.index
-                    is Want.Text -> says(ScrollReport.within(after.semantics, ScrollReport.screen(o, item)), want.text)
+                    is Want.Text -> says(ScrollReport.within(after.semantics, ScrollReport.screen(corner, item), pane.window), want.text)
                 }
             }
             val ordered = if (pane.forward) match.sortedBy { it.index } else match.sortedByDescending { it.index }
-            val pick = ordered.firstOrNull { full(s, o, it) } ?: ordered.firstOrNull() ?: return null
-            val box = ScrollReport.screen(o, pick)
+            val pick = ordered.firstOrNull { full(state, corner, it) } ?: ordered.firstOrNull() ?: return null
+            val box = ScrollReport.screen(corner, pick)
             val at = when (want) {
                 is Want.Index -> want.spec.toString()
-                is Want.Text -> ScrollReport.at(after, box, ours)
+                is Want.Text -> ScrollReport.at(after, box, ours, pane.window)
             }
-            val item = SeenItem(pick.index, pick.key, box, round(shown(s, o, pick)), at, ScrollReport.within(after.semantics, box))
-            return Match(item, full(s, o, pick))
+            val item = SeenItem(pick.index, pick.key, box, round(shown(state, corner, pick)), at, ScrollReport.within(after.semantics, box, pane.window))
+            return Match(item, full(state, corner, pick))
         }
 
-        private fun inView(s: ListState) = s.items.filter { shown(s, origin, it) > 0 }
+        private fun inView(state: ListState) = state.items.filter { shown(state, origin, it) > 0 }
 
-        private fun shown(s: ListState, o: Pair<Int, Int>, item: ListItem) =
-            minOf(ScrollReport.visible(s, item), ScrollReport.inPane(ScrollReport.screen(o, item), pane.box, s.vertical))
+        private fun shown(state: ListState, corner: Pair<Int, Int>, item: ListItem) =
+            minOf(ScrollReport.visible(state, item), ScrollReport.inPane(ScrollReport.screen(corner, item), pane.box, state.vertical))
 
-        private fun full(s: ListState, o: Pair<Int, Int>, item: ListItem): Boolean {
-            val size = if (s.vertical) item.h else item.w
-            val viewport = minOf(if (s.vertical) s.height else s.width, main(pane.box, s.vertical))
-            return whole(shown(s, o, item), size, viewport)
+        private fun full(state: ListState, corner: Pair<Int, Int>, item: ListItem): Boolean {
+            val size = if (state.vertical) item.height else item.width
+            val viewport = minOf(if (state.vertical) state.height else state.width, main(pane.box, state.vertical))
+            return whole(shown(state, corner, item), size, viewport)
         }
     }
 
@@ -151,27 +151,27 @@ object ScrollUntil {
         }
 
         override fun found(after: LiveTree, ours: (String) -> Boolean): Match? {
-            val ordered = ordered(hits(after.semantics), pane) { listOf(it.left, it.top, it.right, it.bottom) }
+            val ordered = ordered(hits(after.semantics), pane) { listOf(it.left, it.top, it.right, it.bottom) }.sortedByDescending { it.window }
             val pick = ordered.firstOrNull(::full) ?: ordered.firstOrNull() ?: return null
             val box = listOf(pick.left, pick.top, pick.right, pick.bottom)
-            val item = SeenItem(null, null, box, round(shown(pick)), ScrollReport.at(after, box, ours), pick.semantics)
-            return Match(item, full(pick))
+            val item = SeenItem(null, null, box, round(shown(pick)), ScrollReport.at(after, box, ours, pick.window), pick.semantics)
+            return Match(item, full(pick), above = pick.window > pane.window)
         }
 
-        private fun hits(nodes: List<SemanticNode>) = nodes.filter { n ->
-            says(n.semantics, text) && shown(n) > 0 &&
-                !(n.left <= pane.box[0] && n.top <= pane.box[1] && n.right >= pane.box[2] && n.bottom >= pane.box[3])
+        private fun hits(nodes: List<SemanticNode>) = nodes.filter { node ->
+            says(node.semantics, text) && shown(node) > 0 &&
+                !(node.left <= pane.box[0] && node.top <= pane.box[1] && node.right >= pane.box[2] && node.bottom >= pane.box[3])
         }
 
-        private fun size(n: SemanticNode) = if (pane.vertical) n.fullHeight else n.fullWidth
+        private fun size(node: SemanticNode) = if (pane.vertical) node.fullHeight else node.fullWidth
 
-        private fun shown(n: SemanticNode): Double {
-            val box = listOf(n.left, n.top, n.right, n.bottom)
+        private fun shown(node: SemanticNode): Double {
+            val box = listOf(node.left, node.top, node.right, node.bottom)
             val clipped = ScrollReport.inPane(box, pane.box, pane.vertical) * main(box, pane.vertical)
-            return if (size(n) <= 0) 0.0 else minOf(1.0, clipped / size(n))
+            return if (size(node) <= 0) 0.0 else minOf(1.0, clipped / size(node))
         }
 
-        private fun full(n: SemanticNode) = whole(shown(n), size(n), main(pane.box, pane.vertical))
+        private fun full(node: SemanticNode) = whole(shown(node), size(node), main(pane.box, pane.vertical))
     }
 
     private class ByLook(val spec: NodeTarget.Spec, val pane: ScrollReport.Pane) : Watch {
@@ -189,13 +189,13 @@ object ScrollUntil {
             val all = pool(after)
             val ordered = ordered(all.map { it.node }, pane) { it.sameBox }
             val node = ordered.firstOrNull { NodeTarget.shown(it, after) } ?: ordered.firstOrNull() ?: return null
-            val n = all.first { it.node === node }
+            val numbered = all.first { it.node === node }
             val inList = NodeTarget.number(NodeTarget.candidates(after.nodes, spec), after.lists).list != null
             val seen = NodeTarget.visibleBox(node, after)
             val shown = main(seen, pane.vertical).coerceAtLeast(0).toDouble() / main(node.sameBox, pane.vertical).coerceAtLeast(1)
             val item = SeenItem(
-                if (inList) n.n - 1 else null, null, node.sameBox, round(minOf(1.0, shown)),
-                ScrollReport.touchAt(after, node.sameBox, spec), ScrollReport.within(after.semantics, node.sameBox),
+                if (inList) numbered.n - 1 else null, null, node.sameBox, round(minOf(1.0, shown)),
+                ScrollReport.touchAt(after, node.sameBox, spec), ScrollReport.within(after.semantics, node.sameBox, node.window),
             )
             return Match(item, NodeTarget.shown(node, after))
         }
@@ -212,7 +212,7 @@ object ScrollUntil {
 
     private fun main(box: List<Int>, vertical: Boolean) = if (vertical) box[3] - box[1] else box[2] - box[0]
 
-    private fun round(v: Double) = (v * 100).roundToInt() / 100.0
+    private fun round(share: Double) = (share * 100).roundToInt() / 100.0
 
     private const val SLACK = 0.01
 }

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import prevue.domain.model.ViewNode
 
 class LazyListPlacementTest {
-    private fun node(l: Int, t: Int, r: Int, b: Int, name: String = "Item") = ViewNode(name, "A.kt", 1, l, t, r, b)
+    private fun node(left: Int, top: Int, right: Int, bottom: Int, name: String = "Item") = ViewNode(name, "A.kt", 1, left, top, right, bottom)
 
     @Test fun `contentPadding 은 주축 시작으로 빼고 교차축은 아이템 노드에서 맞춘다`() {
         val raw = LazyListReflection.Raw(true, 25, 1080, 2220, -42, crossFills = false,
@@ -33,7 +33,7 @@ class LazyListPlacementTest {
         val lists = LazyListPlacement.placeAll(listOf(row(), row()), nodes).first
         assertEquals(2, lists.size)
         assertEquals(setOf(0, 400), lists.map { it.top }.toSet())
-        assertTrue(lists.all { l -> l.items.all { it.top == l.top } })
+        assertTrue(lists.all { list -> list.items.all { it.top == list.top } })
     }
 
     @Test fun `첫 칸에 맞는 노드가 없어도 다른 칸으로 놓는다`() {
@@ -112,5 +112,23 @@ class LazyListPlacementTest {
     @Test fun `맞는 아이템 노드가 없으면 놓지 않는다`() {
         val raw = LazyListReflection.Raw(true, 10, 500, 500, 0, crossFills = false, cells = listOf(LazyListReflection.Cell(0, 0, 0, 0, 123, 45)))
         assertTrue(LazyListPlacement.placeAll(listOf(raw), listOf(node(0, 0, 500, 500))).first.isEmpty())
+    }
+
+    @Test fun `뒤 화면과 칸 자리가 같은 팝업의 목록도 제 창의 노드에 놓는다`() {
+        fun raw(window: Int) = LazyListReflection.Raw(true, 10, 1000, 900, 0, crossFills = true,
+            cells = (0 until 3).map { LazyListReflection.Cell(it, it, 0, it * 300, 1000, 300) }, LazyListReflection.Handle(id = window, window = window))
+        val nodes = (0..1).flatMap { window -> (0 until 3).map { node(0, it * 300, 1000, it * 300 + 300).copy(window = window) } }
+        val (lists, states) = LazyListPlacement.placeAll(listOf(raw(0), raw(1)), nodes)
+        assertEquals(listOf(0, 1), lists.map { it.window })
+        assertEquals(listOf(0, 1), states.map { it.window })
+        assertEquals(listOf(0 to 0, 0 to 0), states.map { it.origin })
+    }
+
+    @Test fun `트리에 항목이 없는 팝업의 목록은 제 레이아웃의 모서리로 놓는다`() {
+        fun raw(vertical: Boolean) = LazyListReflection.Raw(vertical, 10, 500, 600, -40, crossFills = true,
+            cells = listOf(LazyListReflection.Cell(3, 3, 0, 0, 500, 100)), LazyListReflection.Handle(window = 1, popupCorner = 130 to 260))
+        val (lists, states) = LazyListPlacement.placeAll(listOf(raw(vertical = true), raw(vertical = false)), emptyList())
+        assertTrue(lists.isEmpty())
+        assertEquals(listOf(130 to 300, 170 to 260), states.map { it.origin })
     }
 }

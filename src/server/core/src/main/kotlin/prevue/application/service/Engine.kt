@@ -3,6 +3,7 @@ package prevue.application.service
 import prevue.domain.model.TextEntry
 import prevue.application.port.LiveLook
 import prevue.domain.model.Cover
+import prevue.domain.model.Popup
 import prevue.domain.model.ViewNode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -53,9 +54,9 @@ class Engine(
             try {
                 renderer.ready()
                 while (isActive) {
-                    val c = next() ?: continue
-                    if (!isActive) { c.reply.cancel(); break }
-                    c.run()
+                    val command = next() ?: continue
+                    if (!isActive) { command.reply.cancel(); break }
+                    command.run()
                 }
             } finally {
                 inbox.cancel()
@@ -107,12 +108,12 @@ class Engine(
     }
 
     private suspend fun <T> call(block: suspend () -> T): T {
-        val c = Command(block)
-        inbox.send(c)
+        val command = Command(block)
+        inbox.send(command)
         try {
-            return c.reply.await()
+            return command.reply.await()
         } catch (e: CancellationException) {
-            c.reply.cancel()
+            command.reply.cancel()
             throw e
         }
     }
@@ -127,17 +128,20 @@ class Engine(
 
     private var drewOnce = false
 
-    suspend fun show(p: PreviewSpec, interactive: Boolean = false, ownLoader: Boolean = false): PendingRender = call {
+    suspend fun show(preview: PreviewSpec, interactive: Boolean = false, ownLoader: Boolean = false): PendingRender = call {
         drewOnce = true
         loop.close()
-        if (interactive) loop.open(p, interactive = true) else renderer.show(p, ownLoader)
+        if (interactive) loop.open(preview, interactive = true) else renderer.show(preview, ownLoader)
     }
-    suspend fun showAside(p: PreviewSpec, tree: Boolean = false): PendingRender = call { drewOnce = true; renderer.showAside(p, tree) }
-    suspend fun warmIfCold(p: PreviewSpec): PendingRender? = call { if (drewOnce) null else { drewOnce = true; renderer.showAside(p) } }
+    suspend fun showAside(preview: PreviewSpec, tree: Boolean = false): PendingRender = call { drewOnce = true; renderer.showAside(preview, tree) }
+    suspend fun warmIfCold(preview: PreviewSpec): PendingRender? = call { if (drewOnce) null else { drewOnce = true; renderer.showAside(preview) } }
     fun keepImage(out: RenderOutput, previewId: String): PendingRender = renderer.copyImage(out, previewId)
     fun msSinceInput(): Long = loop.lastInputAt.value?.let { clock.nowMs() - it } ?: Long.MAX_VALUE
-    suspend fun rerender(p: PreviewSpec): PendingRender = call { drewOnce = true; if (loop.preview != null) loop.look(false).pending else renderer.show(p) }
-    suspend fun renderAt(p: PreviewSpec, ms: Long): PendingRender = call { drewOnce = true; loop.renderAt(p, ms) }
+    suspend fun rerender(preview: PreviewSpec): PendingRender = call {
+        drewOnce = true
+        if (loop.preview != null) loop.look(false).pending else renderer.show(preview)
+    }
+    suspend fun renderAt(preview: PreviewSpec, ms: Long): PendingRender = call { drewOnce = true; loop.renderAt(preview, ms) }
     suspend fun codeChanged() = call { loop.close(); renderer.codeChanged() }
     suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean = call { renderer.patchLiterals(owner, values) }
     suspend fun dropLiterals(owners: Collection<String>) = call { renderer.dropLiterals(owners) }
@@ -146,11 +150,12 @@ class Engine(
     suspend fun instances(found: List<PreviewSpec>): Map<PreviewSpec, List<String?>> =
         if (found.none { it.methodParams.isNotEmpty() }) found.associateWith { listOf(null) } else call { found.associateWith(renderer::instances) }
 
-    suspend fun ensure(p: PreviewSpec, interactive: Boolean): PendingRender? = call { drewOnce = true; loop.ensure(p, interactive) }
+    suspend fun ensure(preview: PreviewSpec, interactive: Boolean): PendingRender? = call { drewOnce = true; loop.ensure(preview, interactive) }
     suspend fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = call { loop.resize(next, widthDp, heightDp) }
     suspend fun changed(): Boolean = call { loop.changed }
     suspend fun look(semantics: Boolean = false): LiveLook = call { loop.look(semantics) }
     suspend fun cover(target: ViewNode, x: Int, y: Int): Cover = call { loop.cover(target, x, y) }
+    suspend fun popupAt(x: Int, y: Int): Popup? = call { loop.popupAt(x, y) }
     suspend fun touch(type: String, x: Int, y: Int): Long = call { loop.touch(type, x, y) }
     suspend fun type(text: String): Pair<Long, TextEntry> = call { loop.type(text) }
     suspend fun wheel(x: Int, y: Int, dx: Float, dy: Float): Pair<Long, Boolean> = call { loop.wheel(x, y, dx, dy) }
