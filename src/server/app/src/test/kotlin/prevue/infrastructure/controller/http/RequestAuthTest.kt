@@ -21,6 +21,7 @@ import prevue.infrastructure.json.Json
 import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
+import prevue.server.fake.awaitUntil
 
 class RequestAuthTest {
     private val fx = Fixture(previews = 2)
@@ -122,7 +123,7 @@ class RequestAuthTest {
         for (path in listOf("/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {
             assertEquals(refused, viewer(path, code = 403), path)
         }
-        for (path in listOf("/shutdown", "/show", "/wait", "/touch")) {
+        for (path in listOf("/shutdown", "/show", "/wait", "/touch", "/selection", "/focus", "/status")) {
             assertEquals(refused, viewer(path, emptyMap(), 403), path)
         }
         assertEquals(0, stops.get())
@@ -239,6 +240,46 @@ class RequestAuthTest {
             assertEquals(expected[index], card["imageUrl"] is String)
             assertEquals(!expected[index], card["failure"] != null)
         }
+    }
+
+    @Test fun `에이전트로 열고 조작한 뒤 두 입구에서 같은 보드와 선택을 읽는다`() = checkWorkspace(false)
+
+    @Test fun `뷰어로 열고 조작한 뒤 두 입구에서 같은 보드와 선택을 읽는다`() = checkWorkspace(true)
+
+    private fun checkWorkspace(fromViewer: Boolean) {
+        val focus = mapOf("index" to 1)
+        val touch = mapOf("x" to 12, "y" to 34)
+        val point = mapOf("line" to 6, "node" to "Text", "previewId" to "Card1", "chain" to listOf("Text", "Card1"))
+        if (fromViewer) {
+            openFromViewer()
+            served.graph.workspace.awaitBoardFilled()
+            awaitUntil("파일 색인") { served.graph.catalog.sourceIndex() != null }
+            viewer("/viewer/focus", focus)
+            viewer("/viewer/touch", touch)
+            runBlocking { served.graph.presenter.drain() }
+            viewer("/viewer/point", point + ("fileName" to fx.file.name))
+        } else {
+            agent("/show", mapOf("target" to fx.file.path))
+            agent("/focus", focus)
+            agent("/touch", touch)
+            agent("/selection", point + ("file" to fx.file.path))
+        }
+        assertEquals(listOf(Triple("tap", 12, 34)), fx.renderer.touches)
+        val state = viewer("/viewer/state")
+        val board = agent("/board")
+        val visible = state["board"] as Map<*, *>
+        assertEquals(fx.file.path, board["file"])
+        assertEquals(1L, board["focus"])
+        for (key in listOf("file", "focus")) assertEquals(board[key], visible[key])
+        val focused = state["focus"] as Map<*, *>
+        assertEquals("Card1", focused["previewId"])
+        assertEquals(true, focused["interactive"])
+        val selection = agent("/selection")
+        assertEquals("@${fx.file.path}#L6", selection["ref"])
+        assertEquals(point["chain"], selection["chain"])
+        assertEquals(if (fromViewer) "viewer" else "agent", selection["by"])
+        val displayed = state["selection"] as Map<*, *>
+        for (key in displayed.keys) assertEquals(selection[key], displayed[key], key.toString())
     }
 
     @Test fun sameTouchReachesRendererWithDifferentReplies() {

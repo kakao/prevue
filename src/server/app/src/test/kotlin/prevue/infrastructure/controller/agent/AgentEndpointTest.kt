@@ -88,7 +88,7 @@ class AgentEndpointTest {
     }
 
     @Test fun `서버 없이 요청 값만으로 결과를 돌려준다`() = runBlocking {
-        val endpoint = uc.endpoints.filterIsInstance<AgentEndpoint>().single()
+        val endpoint = uc.router
         suspend fun reply(method: String, path: String, body: String = "") = endpoint.route(HttpRequest(method, path) { body.toByteArray() })
         suspend fun json(method: String, path: String, body: String = "") =
             (reply(method, path, body) as HttpReply.Json).let { it.code to it.value as Map<*, *> }
@@ -101,7 +101,7 @@ class AgentEndpointTest {
             assertEquals(1, refused["exitCode"], body)
         }
         assertNull(reply("GET", "/show"))
-        assertNull(reply("GET", "/viewer/state"))
+        assertEquals(200, json("GET", "/viewer/state").first)
         assertEquals("file(풀패스)이 필요하다", assertThrows<IllegalArgumentException> { reply("POST", "/selection", "{}") }.message)
     }
 

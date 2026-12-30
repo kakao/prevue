@@ -219,7 +219,7 @@ class BrowserEndpointTest {
     }
 
     @Test fun `서버 없이 요청 값만으로 결과를 돌려준다`() = runBlocking {
-        val endpoint = servedGraph.browserEndpoint
+        val endpoint = servedGraph.router
         suspend fun reply(method: String, path: String, query: String? = null, body: Map<String, Any?> = emptyMap()) =
             endpoint.route(HttpRequest(method, path, query, viewer = true) { Json.str(body).toByteArray(UTF_8) })
         suspend fun json(method: String, path: String, query: String? = null, body: Map<String, Any?> = emptyMap()) =

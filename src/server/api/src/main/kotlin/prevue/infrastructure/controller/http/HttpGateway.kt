@@ -23,7 +23,7 @@ import prevue.common.PrevueDispatchers
 internal class HttpGateway(
     private val monotonic: MonotonicClock,
     private val seat: HttpSeat,
-    private val endpoints: List<HttpEndpoint>,
+    internal val router: HttpEndpoint,
     requestContext: CoroutineContext,
     dispatchers: PrevueDispatchers,
     private val onShutdown: HttpShutdown,
@@ -150,7 +150,7 @@ internal class HttpGateway(
         if (request.viewer) return viewerReply(target, request)
         if (request.path == "/server") return HttpReply.Empty(200)
         activity.value = monotonic.nowNs()
-        return endpoints.firstNotNullOfOrNull { it.route(request) }
+        return router.route(request)
             ?: if (request.method == "GET") static(request.path)
             else HttpReply.Json(404, mapOf("ok" to false, "error" to "no route ${request.method} ${request.path}"))
     }
@@ -159,7 +159,7 @@ internal class HttpGateway(
         if (request.method !in setOf("GET", "POST") || target.isAbsolute || target.rawAuthority != null)
             return HttpReply.Json(403, emptyMap<String, String>())
         activity.value = monotonic.nowNs()
-        return endpoints.firstNotNullOfOrNull { endpoint -> if (endpoint.viewer) endpoint.route(request) else null }
+        return router.route(request)
             ?: if (request.method == "GET" && request.path.matches(ARTIFACT)) static(request.path, staticRoots.take(1))
             else HttpReply.Json(403, mapOf("error" to "Viewer operation not allowed"))
     }

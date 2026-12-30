@@ -63,7 +63,7 @@ class ServerTest {
         val out = File(fx.root, "out-static").apply { mkdirs() }
         for (name in listOf("index.html", "a.png", "a.json", "a.js", "a.css", "a.svg", "a.woff2", "a.bin")) File(viewer, name).writeText(name)
         File(out, "a.json").writeText("from out")
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, viewer, out, RequestAccess { ex, _ -> ex }), emptyList(), EmptyCoroutineContext, realDispatchers) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, viewer, out, RequestAccess { ex, _ -> ex }), HttpEndpoint { null }, EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
         val port = gateway.boundPort
         try {
@@ -91,7 +91,7 @@ class ServerTest {
         File(fx.root, "secret.txt").writeText("SECRET")
         File(fx.root, "viewer-static-evil").mkdirs(); File(fx.root, "viewer-static-evil/x.txt").writeText("SECRET")
         Files.createSymbolicLink(File(out, "link").toPath(), fx.root.toPath())
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, viewer, out, RequestAccess { ex, _ -> ex }), emptyList(), EmptyCoroutineContext, realDispatchers) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, viewer, out, RequestAccess { ex, _ -> ex }), HttpEndpoint { null }, EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
         val port = gateway.boundPort
         try {
@@ -121,7 +121,7 @@ class ServerTest {
             reached += request.method
             HttpReply.Json(200, mapOf("ok" to true))
         }
-        val gateway = HttpGateway(nowNs::get, HttpSeat(0, null, viewer, viewer, RequestAccess { ex, _ -> ex }), listOf(probe), EmptyCoroutineContext, realDispatchers) { shutdowns.incrementAndGet() }
+        val gateway = HttpGateway(nowNs::get, HttpSeat(0, null, viewer, viewer, RequestAccess { ex, _ -> ex }), probe, EmptyCoroutineContext, realDispatchers) { shutdowns.incrementAndGet() }
         gateway.start()
         val port = gateway.boundPort
         val own = "127.0.0.1:$port"
@@ -179,7 +179,7 @@ class ServerTest {
             finished.complete(Unit)
             HttpReply.Empty(200)
         }
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), listOf(slow), EmptyCoroutineContext, realDispatchers) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), slow, EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
         val port = gateway.boundPort
         val client = getAsync(port, "/slow")
@@ -203,7 +203,7 @@ class ServerTest {
 
     @Test fun `부모 스코프가 먼저 취소돼도 멈추면 포트를 놓는다`() {
         val parent = Job()
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), emptyList(), parent, realDispatchers) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), HttpEndpoint { null }, parent, realDispatchers) {}
         gateway.start()
         val port = gateway.boundPort
         parent.cancel()
@@ -214,7 +214,7 @@ class ServerTest {
     @Test fun `요청은 io 의 64줄 뷰에서만 돈다`() {
         val io = LaneSpy(realDispatchers.io)
         val default = LaneSpy(realDispatchers.default)
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), emptyList(), EmptyCoroutineContext, PrevueDispatchers(io, default)) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), HttpEndpoint { null }, EmptyCoroutineContext, PrevueDispatchers(io, default)) {}
         gateway.start()
         val port = gateway.boundPort
         try {
@@ -244,7 +244,7 @@ class ServerTest {
                 else -> null
             }
         }
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), listOf(probe), EmptyCoroutineContext, realDispatchers) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), probe, EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
         val port = gateway.boundPort
         try {
@@ -345,7 +345,7 @@ class ServerTest {
     private fun streamOf(writes: suspend FlowCollector<List<ByteArray>>.() -> Unit) = HttpReply.Stream("text/plain", flow(writes))
 
     private fun gateway(endpoint: HttpEndpoint, use: (HttpGateway, Int) -> Unit) {
-        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), listOf(endpoint), EmptyCoroutineContext, realDispatchers) {}
+        val gateway = HttpGateway(SystemClocks.monotonic, HttpSeat(0, null, fx.root, fx.root, RequestAccess { ex, _ -> ex }), endpoint, EmptyCoroutineContext, realDispatchers) {}
         gateway.start()
         try { use(gateway, gateway.boundPort) } finally { runBlocking { withTimeout(5_000) { gateway.stop() } } }
     }
