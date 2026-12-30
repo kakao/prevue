@@ -2,8 +2,8 @@ import os
 import re
 from typing import NamedTuple
 
-from clients.sdk.client import Client, Reply, error, respond, sandbox_reply
-from clients.sdk.contract import COMMANDS, LANGUAGE, LOCATORS
+from clients.agent.client import Client, Reply, error, respond, sandbox_reply
+from clients.agent.contract import COMMANDS, LANGUAGE, LOCATORS
 from launcher import preview_names, prevue_plan as plan
 from launcher.auth import AuthenticationFailed
 from launcher.call import AGENT, Call

@@ -8,10 +8,10 @@ import unittest
 from unittest import mock
 
 from cli_source import REPO, SRC
-from clients.mcp import prevue_mcp
-from clients.sdk import commands
-from clients.sdk.client import Client, Reply
-from clients.sdk.contract import COMMANDS, Refusal, all_args, validate
+from mcp import prevue_mcp
+from clients.agent import commands
+from clients.agent.client import Client, Reply
+from clients.agent.contract import COMMANDS, Refusal, all_args, validate
 from launcher import lifecycle, prevue_plan as plan
 from launcher.auth import AuthenticationFailed
 from launcher.seats import Seats
@@ -197,8 +197,8 @@ class Transport(unittest.TestCase):
 
 class HandWritten(unittest.TestCase):
     ALLOWED = {
-        "clients/sdk/commands.py": {"show", "previews", "open", "status", "selection", "log"},
-        "clients/sdk/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
+        "clients/agent/commands.py": {"show", "previews", "open", "status", "selection", "log"},
+        "clients/agent/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
         "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open", "show"},
         "launcher/prevue_background.py": {"show", "start", "log"},
         "launcher/prevue_plan.py": {"show", "doctor", "warmup", "setup", "start", "previews"},
@@ -222,7 +222,7 @@ class HandWritten(unittest.TestCase):
 
     def test_command_names_are_written_by_hand_only_where_listed(self):
         found = {}
-        for path in sorted([*SRC.glob("clients/mcp/*.py"), *SRC.glob("clients/sdk/*.py"), *SRC.glob("launcher/*.py")]):
+        for path in sorted([*SRC.glob("mcp/*.py"), *SRC.glob("clients/agent/*.py"), *SRC.glob("launcher/*.py")]):
             names = self.written(path)
             if names:
                 found[str(path.relative_to(SRC))] = names

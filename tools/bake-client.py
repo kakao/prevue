@@ -10,11 +10,11 @@ REPO = Path(__file__).resolve().parent.parent
 
 def copy_client(repo, output):
     src = repo / "src"
-    mcp = src / "clients/mcp"
+    mcp = src / "mcp"
     (output / "bin").mkdir(parents=True, exist_ok=True)
     shutil.copy2(mcp / "bin/prevue-mcp", output / "bin/prevue-mcp")
     runtime = output / "runtime"
-    for folder in ("clients/sdk", "clients/mcp", "launcher"):
+    for folder in ("clients/agent", "mcp", "launcher"):
         dest = runtime / folder
         dest.mkdir(parents=True, exist_ok=True)
         for script in (src / folder).glob("*.py"):

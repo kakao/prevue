@@ -1,7 +1,7 @@
 import unittest
 
 from test_plan import P
-from clients.sdk.commands import addressed
+from clients.agent.commands import addressed
 
 
 class Addressed(unittest.TestCase):

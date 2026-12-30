@@ -18,7 +18,7 @@ from cli_source import copy_client, sdk_argv
 from launcher import prevue_plan as P  # noqa: E402
 from launcher import prevue_background as B  # noqa: E402
 from launcher.call import Call, worker_argv  # noqa: E402
-from clients.mcp import prevue_mcp as M  # noqa: E402
+from mcp import prevue_mcp as M  # noqa: E402
 from test_plan import Repo, fake_jdk, fake_sdk  # noqa: E402
 from test_warmup import FAKE  # noqa: E402
 from test_toolchain_baked import COMPILER, LAYOUTLIB, LIB, write_env  # noqa: E402

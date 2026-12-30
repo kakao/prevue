@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from cli_source import copy_client
-from clients.sdk.commands import addressed
+from clients.agent.commands import addressed
 from test_plan import Case, P
 
 ROOT = Path(__file__).resolve().parents[2]

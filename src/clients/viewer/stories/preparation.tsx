@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import '../static/preparation.css';
-import { PreviewBoard } from '../src/components/PreviewBoard';
+import { PreviewBoard } from '../src/widgets/preview-board';
 import { useMessages } from '../src/messages';
 import type { Form as Kind } from '../src/preparation/form';
 import { land } from '../src/preparation/landing';
-import { motionMs } from '../src/runtime/motion';
+import { motionMs, swapImage } from '../src/runtime/motion';
 import { mountScene } from '../src/preparation/scene';
 import type { Card } from '../src/state';
 import { pearlBoard } from './pearl';
@@ -82,7 +82,7 @@ export function LandingStory({ tempo, form = 'phone', reduced }: SceneArgs) {
   const [done, setDone] = useState(false);
   const landed = useRef(() => setDone(true)).current;
   return <>
-    <PreviewBoard board={pearlBoard} screen="board" />
+    <PreviewBoard swapImage={swapImage} board={pearlBoard} screen="board" />
     <SceneStory key={run} tempo={tempo} form={form} reduced={reduced} file={pearlBoard.file} landed={landed} />
     {done && <button className="story-replay" onClick={() => { setDone(false); setRun(n => n + 1); }}>Replay</button>}
   </>;

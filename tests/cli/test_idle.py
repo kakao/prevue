@@ -1,8 +1,8 @@
 import unittest
 
 import cli_source
-from clients.mcp.prevue_mcp import command
-from clients.sdk.contract import Refusal
+from mcp.prevue_mcp import command
+from clients.agent.contract import Refusal
 
 
 class IdleTest(unittest.TestCase):
