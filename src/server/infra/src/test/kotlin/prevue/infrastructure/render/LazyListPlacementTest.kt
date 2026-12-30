@@ -123,4 +123,12 @@ class LazyListPlacementTest {
         assertEquals(listOf(0, 1), states.map { it.window })
         assertEquals(listOf(0 to 0, 0 to 0), states.map { it.origin })
     }
+
+    @Test fun `트리에 항목이 없는 팝업의 목록은 제 레이아웃의 모서리로 놓는다`() {
+        fun raw(vertical: Boolean) = LazyListReflection.Raw(vertical, 10, 500, 600, -40, crossFills = true,
+            cells = listOf(LazyListReflection.Cell(3, 3, 0, 0, 500, 100)), LazyListReflection.Handle(window = 1, popupCorner = 130 to 260))
+        val (lists, states) = LazyListPlacement.placeAll(listOf(raw(vertical = true), raw(vertical = false)), emptyList())
+        assertTrue(lists.isEmpty())
+        assertEquals(listOf(130 to 300, 170 to 260), states.map { it.origin })
+    }
 }

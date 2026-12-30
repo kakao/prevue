@@ -3,6 +3,7 @@ package prevue.infrastructure.render
 import java.lang.reflect.Method
 import java.util.IdentityHashMap
 import java.util.Optional
+import kotlin.math.roundToInt
 import prevue.common.runCatchingCancellable
 
 internal object LazyListReflection {
@@ -17,9 +18,12 @@ internal object LazyListReflection {
         val handle: Handle = Handle(),
     )
 
-    class Handle(val id: Int = 0, val canForward: Boolean? = null, val canBackward: Boolean? = null, val state: Any? = null, val window: Int? = null)
+    class Handle(
+        val id: Int = 0, val canForward: Boolean? = null, val canBackward: Boolean? = null, val state: Any? = null,
+        val window: Int? = null, val popupCorner: Pair<Int, Int>? = null,
+    )
 
-    fun read(adapter: Any?, windowOf: (Any) -> Int): List<Raw> {
+    fun read(adapter: Any?, windowOf: (Any) -> ComposeWindow): List<Raw> {
         val record = adapter?.let { field(it, "slotTableRecord") } ?: return emptyList()
         val states = IdentityHashMap<Any, Unit>()
         fun walk(group: Any) {
@@ -27,17 +31,28 @@ internal object LazyListReflection {
             iterable(call(group, "getCompositionGroups")).forEach { c -> if (c != null) walk(c) }
         }
         iterable(call(record, "getStore")).forEach { data -> if (data != null) walk(data) }
-        return reread(states.keys.map { Handle(state = it, window = window(it, windowOf)) })
+        return reread(states.keys.map { located(it, windowOf) })
     }
 
     fun reread(handles: List<Handle>): List<Raw> =
-        handles.mapNotNull { held -> held.state?.let { runCatchingCancellable { raw(it, held.window) }.getOrNull() } }
+        handles.mapNotNull { held -> held.state?.let { runCatchingCancellable { raw(it, held) }.getOrNull() } }
 
     // 외부: LazyListState · LazyGridState 의 remeasurement 는 목록을 배치한 LayoutNode 다
-    private fun window(state: Any, windowOf: (Any) -> Int): Int? =
-        field(state, "remeasurement")?.let { layout -> runCatchingCancellable { windowOf(layout) }.getOrNull() }
+    private fun located(state: Any, windowOf: (Any) -> ComposeWindow): Handle {
+        val layout = field(state, "remeasurement") ?: return Handle(state = state)
+        val window = runCatchingCancellable { windowOf(layout) }.getOrNull() ?: return Handle(state = state)
+        val corner = if (window.id == ComposeWindow.CONTENT.id) null else cornerInWindow(layout)
+        return Handle(state = state, window = window.id, popupCorner = corner?.let { (x, y) -> x + window.left to y + window.top })
+    }
 
-    private fun raw(state: Any, window: Int?): Raw? {
+    // 외부: Offset 은 x(위 32비트)·y(아래 32비트)의 float 비트를 묶은 long 이고 0 이 원점이다. 메서드 이름은 맹글링된다(localToWindow-MK-Hz9U)
+    private fun cornerInWindow(layout: Any): Pair<Int, Int>? = call(layout, "getCoordinates")?.let { coordinates ->
+        val toWindow = method(coordinates, "localToWindow") { it.parameterCount == 1 && it.name.startsWith("localToWindow-") } ?: return null
+        val (x, y) = unpack(runCatchingCancellable { toWindow.invoke(coordinates, 0L) as Long }.getOrNull() ?: return null)
+        Float.fromBits(x).roundToInt() to Float.fromBits(y).roundToInt()
+    }
+
+    private fun raw(state: Any, held: Handle): Raw? {
         val info = call(state, "getLayoutInfo") ?: return null
         val vertical = call(info, "getOrientation")?.toString() == "Vertical"
         val (w, h) = unpack(packed(info, "getViewportSize") ?: return null)
@@ -51,7 +66,7 @@ internal object LazyListReflection {
             vertical, total, w, h, start, crossFills = !grid, cells,
             Handle(
                 System.identityHashCode(state), call(state, "getCanScrollForward") as? Boolean, call(state, "getCanScrollBackward") as? Boolean,
-                state, window,
+                state, held.window, held.popupCorner,
             ),
         )
     }

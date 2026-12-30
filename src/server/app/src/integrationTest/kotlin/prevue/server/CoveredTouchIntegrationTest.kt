@@ -204,9 +204,10 @@ class CoveredTouchIntegrationTest {
     @Test fun `다이얼로그가 떠 있으면 그 안의 목록을 굴려 찾고 뒤 목록은 움직이지 않는다`() {
         open("PopupScrollPreviewsKt.ListInDialogPreview")
         val sought = scroll(10.0, until = "city 17") as ScrollResult.Settled
-        assertEquals("city 17", sought.found?.semantics?.text)
+        assertEquals("city 17" to 17, sought.found?.semantics?.text to sought.found?.index)
         assertTrue(sought.found!!.box!!.let { it[0] > 0 && it[1] > 0 && it[3] <= sought.container!!.box[3] }, "${sought.found}")
-        assertTrue(texts(sought.appeared).all { it.startsWith("city") }, "뒤 화면의 글자가 섞였다: ${sought.appeared}")
+        assertEquals("city 5", sought.passed.first().semantics?.text)
+        assertTrue(sought.appeared.isNotEmpty() && sought.appeared.all { it.semantics?.text == "city ${it.index}" }, "뒤 화면의 글자가 섞였다: ${sought.appeared}")
         assertEquals(0, seen("back 0")!!.box!![1])
         val missed = (scroll(at = line(lists, "LazyColumn(Modifier.fillMaxSize()")) as ScrollResult.Missed).miss as Miss.Behind
         assertEquals(line(lists, "LazyColumn(Modifier.fillMaxWidth()"), missed.by?.at)

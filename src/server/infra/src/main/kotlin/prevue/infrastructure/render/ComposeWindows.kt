@@ -37,9 +37,9 @@ internal object ComposeWindows {
     private fun roots(floating: List<FloatingWindow>): Map<Any, ComposeWindow> =
         floating.associateTo(IdentityHashMap()) { rootOf(it.compose) to it.place }
 
-    fun windowOf(floating: List<FloatingWindow>): (Any) -> Int {
+    fun windowOf(floating: List<FloatingWindow>): (Any) -> ComposeWindow {
         val roots = roots(floating)
-        return { layout -> roots[generateSequence(layout, ::parentOf).last()]?.id ?: ComposeWindow.CONTENT.id }
+        return { layout -> roots[generateSequence(layout, ::parentOf).last()] ?: ComposeWindow.CONTENT }
     }
 
     fun rootOf(compose: View): Any = compose.javaClass.getMethod("getRoot").invoke(compose)

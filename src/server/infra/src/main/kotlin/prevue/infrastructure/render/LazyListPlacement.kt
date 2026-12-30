@@ -24,9 +24,13 @@ internal object LazyListPlacement {
 
     private fun state(r: Raw, placed: Placed?) = ListState(
         r.handle.id, r.vertical, r.total, r.width, r.height, r.start, r.handle.canForward, r.handle.canBackward,
-        r.cells.map { ListItem(it.index, it.key, it.x, it.y, it.w, it.h) }, placed?.origin,
+        r.cells.map { ListItem(it.index, it.key, it.x, it.y, it.w, it.h) }, placed?.origin ?: popupOrigin(r),
         r.handle.window ?: placed?.list?.window ?: 0,
     )
+
+    private fun popupOrigin(raw: Raw): Pair<Int, Int>? = raw.handle.popupCorner?.takeIf { raw.crossFills }?.let { (left, top) ->
+        if (raw.vertical) left to top - raw.start else left - raw.start to top
+    }
 
     private class Fit(val dx: Int, val dy: Int, val matched: List<ViewNode>)
 
