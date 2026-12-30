@@ -1,12 +1,11 @@
 import type { BoardHosts } from './components/PreviewBoard';
-import type { QuickOpenHosts } from './components/QuickOpen';
 import type { WorkspaceHeaderHosts, WorkspaceHosts } from './components/Workspace';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Hosts = {
   bar: HTMLElement; brand: HTMLElement; app: HTMLElement;
-  railOpen: HTMLElement; railAll: HTMLElement; stale: HTMLElement; board: BoardHosts; quickOpen: QuickOpenHosts; help: HTMLElement;
+  railAll: HTMLElement; stale: HTMLElement; board: BoardHosts; help: HTMLElement;
   vacant: HTMLElement; workspace: WorkspaceHosts; workspaceHeader: WorkspaceHeaderHosts; chooser: HTMLElement;
 };
 
@@ -15,9 +14,9 @@ export function findHosts(viewer: HTMLElement): Hosts {
   const panel = (id: string) => viewer.parentElement!.querySelector<HTMLElement>(':scope > #' + id)!;
   return {
     bar: $('bar'), brand: $('brand'), app: $('app'),
-    railOpen: $('railOpen'), railAll: $('railAll'),
+    railAll: $('railAll'),
     stale: $('staleBar'), board: { view: $('boardView'), cards: $('cards') },
-    quickOpen: { sheet: panel('qoSheet'), curtain: panel('qoCurtain') }, help: panel('help'),
+    help: panel('help'),
     vacant: $('vacantView'), chooser: panel('chooser'),
     workspaceHeader: { back: $('back'), title: $('wsTitle') },
     workspace: {

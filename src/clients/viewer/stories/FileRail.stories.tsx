@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import { railView } from '../src/app/rail';
-import { QuickOpenButton } from '../src/components/QuickOpen';
+import { QuickOpenButton } from '../src/features/quick-open';
 import { useMessages } from '../src/messages';
 import { FileRail } from '../src/widgets/file-rail';
 import { exampleArgs, examples } from './examples';

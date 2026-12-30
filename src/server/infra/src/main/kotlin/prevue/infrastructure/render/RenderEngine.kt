@@ -26,6 +26,7 @@ import prevue.domain.model.EdgeToEdge
 import prevue.domain.model.ListState
 import prevue.domain.model.LiveTree
 import prevue.domain.model.PreviewSpec
+import prevue.domain.model.Popup
 import prevue.domain.model.SemanticNode
 import prevue.domain.model.Phrase
 import prevue.domain.model.phrase
@@ -64,7 +65,7 @@ internal class RenderEngine(
     private val fonts = File(layoutlibDir, "data/fonts")
     private val artifacts = RenderArtifactStore(monotonic, outDir, dispatchers)
     private val chrome = DeviceChromePainter.of(fonts)
-    private val outputs = RenderOutputs(monotonic, artifacts, chrome, spec) { p, why, loader -> loaders.reportBlank(p, why, loader, loaderGen, tasksOnLoader) }
+    private val outputs = RenderOutputs(monotonic, artifacts, chrome, spec) { blank, why, on -> loaders.reportBlank(blank, why, on, loaderGen, tasksOnLoader) }
     override var outMaxBytes: Long by artifacts::maxBytes
     override val outBytes: Long get() = artifacts.bytes
     override fun protect(keep: () -> Set<String>) = artifacts.protect(keep)
@@ -93,12 +94,12 @@ internal class RenderEngine(
     val stilledStretches: Int get() = stretch.stilled
 
     init {
-        val t = monotonic.nowNs()
+        val startNs = monotonic.nowNs()
         renderer = RenderEnvironmentBootstrapper(
             fonts.absolutePath, resourceApk.absolutePath, spec.namespace,
             spec.classPath, spec.projectClassPath, layoutlibDir.absolutePath, spec.resourceDirs, spec.rClassJars,
         ).bootstrap()
-        bootstrapMs = monotonic.elapsedMs(t)
+        bootstrapMs = monotonic.elapsedMs(startNs)
         val surfaces = try { RendererSurfaces(renderer).opened() } catch (e: RendererMismatch) { renderer.close(); throw e }
         renderService = surfaces.renderService.value
         baseConfiguration = surfaces.baseConfiguration.value
@@ -153,16 +154,16 @@ internal class RenderEngine(
         return Handle(live.takeIf { pending.out.ok }, pending)
     }
 
-    private suspend fun render(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean): PendingRender {
-        if (lostThread != null) return lostOutput(p)
+    private suspend fun render(preview: PreviewSpec, interactive: Boolean, ownLoader: Boolean): PendingRender {
+        if (lostThread != null) return lostOutput(preview)
         val ph = mutableMapOf<String, Long>()
-        val t = monotonic.nowNs()
+        val startNs = monotonic.nowNs()
         disposeLive()
-        ph["disposeMs"] = monotonic.elapsedMs(t)
+        ph["disposeMs"] = monotonic.elapsedMs(startNs)
         val own = interactive || ownLoader
-        val started = when (val s = start(p, ph, SharedLoaders.Role.LIVE, usePrivate = own || !preloadNext, counted = !own)) {
-            is Start.Ready -> s
-            is Start.Failed -> return s.out
+        val started = when (val start = start(preview, ph, SharedLoaders.Role.LIVE, usePrivate = own || !preloadNext, counted = !own)) {
+            is Start.Ready -> start
+            is Start.Failed -> return start.out
         }
         live = started.session
         if (ownLoader && !interactive) started.session.stepDelays()
@@ -173,9 +174,9 @@ internal class RenderEngine(
     override suspend fun showAside(p: PreviewSpec, tree: Boolean): PendingRender {
         if (lostThread != null) return lostOutput(p)
         val usePrivate = !preloadNext || live?.task?.classLoader?.let { it === loaders.current } == true
-        val started = when (val s = start(p, mutableMapOf(), SharedLoaders.Role.ASIDE, usePrivate, counted = true)) {
-            is Start.Ready -> s
-            is Start.Failed -> return s.out
+        val started = when (val start = start(p, mutableMapOf(), SharedLoaders.Role.ASIDE, usePrivate, counted = true)) {
+            is Start.Ready -> start
+            is Start.Failed -> return start.out
         }
         try {
             return renderOn(started.session, started.timing, tree = if (tree) TreeOut.WRITTEN else TreeOut.NONE)
@@ -186,16 +187,16 @@ internal class RenderEngine(
 
     override fun copyImage(out: RenderOutput, previewId: String): PendingRender = artifacts.copyImage(out, previewId)
 
-    private fun layoutFor(p: PreviewSpec, ph: MutableMap<String, Long>): Pair<Configuration, String>? {
-        val t = monotonic.nowNs()
-        val element = elements.element(p)
+    private fun layoutFor(preview: PreviewSpec, ph: MutableMap<String, Long>): Pair<Configuration, String>? {
+        val startNs = monotonic.nowNs()
+        val element = elements.element(preview)
         val cfg = baseConfiguration.clone()
-        Shim.applyTo(element, cfg, p.params["device"])
-        cfg.setEdgeToEdge(p.params[EdgeToEdge.PARAM] == "true" || appTargetSdk >= 35)
-        val layouts = elements.layouts(p) { element.resolveXmlLayouts().toList() }
-        ph["elementMs"] = monotonic.elapsedMs(t)
+        Shim.applyTo(element, cfg, preview.params["device"])
+        cfg.setEdgeToEdge(preview.params[EdgeToEdge.PARAM] == "true" || appTargetSdk >= 35)
+        val layouts = elements.layouts(preview) { element.resolveXmlLayouts().toList() }
+        ph["elementMs"] = monotonic.elapsedMs(startNs)
         if (layouts.isEmpty()) return null
-        return cfg to layouts[p.paramIndex.coerceIn(0, layouts.size - 1)]
+        return cfg to layouts[preview.paramIndex.coerceIn(0, layouts.size - 1)]
     }
 
     private sealed interface Start {
@@ -203,26 +204,26 @@ internal class RenderEngine(
         class Failed(val out: PendingRender) : Start
     }
 
-    private suspend fun start(p: PreviewSpec, ph: MutableMap<String, Long>, role: SharedLoaders.Role, usePrivate: Boolean, counted: Boolean): Start {
+    private suspend fun start(preview: PreviewSpec, ph: MutableMap<String, Long>, role: SharedLoaders.Role, usePrivate: Boolean, counted: Boolean): Start {
         val t0 = monotonic.nowNs()
-        val (cfg, xml) = layoutFor(p, ph) ?: return Start.Failed(failedBefore(p, phrase("render.noInstances")))
+        val (cfg, xml) = layoutFor(preview, ph) ?: return Start.Failed(failedBefore(preview, phrase("render.noInstances")))
         val logger = RenderLogger()
         val lease = RendererLease()
         var handedOver = false
         try {
             val tb = monotonic.nowNs()
-            val task = when (val built = buildTask(p, cfg, logger, lease, role, usePrivate)) {
+            val task = when (val built = buildTask(preview, cfg, logger, lease, role, usePrivate)) {
                 is Built.Task -> built.task
                 is Built.Failed -> return Start.Failed(built.out)
             }
             ph["buildMs"] = monotonic.elapsedMs(tb)
             val loader = loaders.track(task, lease)
-            loader?.let(literals::applyTo)?.let { e -> return Start.Failed(failedBefore(p, phrase("render.literalsNotApplied", "why" to e))) }
+            loader?.let(literals::applyTo)?.let { why -> return Start.Failed(failedBefore(preview, phrase("render.literalsNotApplied", "why" to why))) }
             val fresh = usePrivate || loader !== loaders.current
             if (!usePrivate) loaders.current = loader
             task.setTimeout(renderTimeoutSec * 1000)
             task.setXmlFile(RenderXmlFileSnapshot(renderer.project, "layout.xml", ResourceFolderType.LAYOUT, xml))
-            val session = LayoutlibSession(monotonic, p, task, lease, logger, sessionSurfaces, chrome) { renderTimeoutSec }
+            val session = LayoutlibSession(monotonic, preview, task, lease, logger, sessionSurfaces, chrome) { renderTimeoutSec }
             val timing = RenderTiming(monotonic.elapsedMs(t0), 0, fresh, ph)
             if (counted) countTask()
             resourceIds.registeredByFirstLoader()
@@ -238,17 +239,18 @@ internal class RenderEngine(
     }
 
     private suspend fun buildTask(
-        p: PreviewSpec, cfg: Configuration, logger: RenderLogger, lease: RendererLease, role: SharedLoaders.Role, usePrivate: Boolean,
+        preview: PreviewSpec, cfg: Configuration, logger: RenderLogger, lease: RendererLease, role: SharedLoaders.Role, usePrivate: Boolean,
     ): Built {
         val before = RenderTiming.failedBeforeRender(true)
         return try {
             val task = loaders.building(if (usePrivate) SharedLoaders.Role.ISOLATED else role) {
                 lease.build(renderService.taskBuilder(renderer.module, cfg, logger))
             }
-            if (task != null) Built.Task(LayoutlibBars.decorated(task, p))
-            else Built.Failed(failedBefore(p, phrase("render.taskNotCreated", "why" to logger.messages.joinToString { it.html })))
+            if (task != null) Built.Task(LayoutlibBars.decorated(task, preview))
+            else Built.Failed(failedBefore(preview, phrase("render.taskNotCreated", "why" to logger.messages.joinToString { it.html })))
         } catch (e: Exception) {
-            Built.Failed(if (hung(p)) lostOutput(p) else outputs.failed(p, FailureKind.EXCEPTION, phrase("render.taskFailed", "why" to e), before))
+            val why = phrase("render.taskFailed", "why" to e)
+            Built.Failed(if (hung(preview)) lostOutput(preview) else outputs.failed(preview, FailureKind.EXCEPTION, why, before))
         }
     }
 
@@ -271,27 +273,27 @@ internal class RenderEngine(
         private fun l(): LayoutlibSession = session?.takeIf { it === live } ?: error(lostThread?.text ?: CLOSED)
 
         override suspend fun look(semantics: Boolean): LiveLook {
-            val l = l()
+            val layoutlib = l()
             outputs.forgetTree()
             val pending = renderLive(RenderTiming(0, 0, false), relayout = true)
             val nodes = ViewInfoJson.nodes(outputs.lastCompose)
-            val raws = lazyListReader.readIn(l, outputs.lastAdapter)
-            held = raws.mapNotNull { it.handle.state }
+            val raws = lazyListReader.readIn(layoutlib, outputs.lastAdapter)
+            held = raws.map { it.handle }
             val (lists, states) = LazyListPlacement.placeAll(raws, nodes)
-            val spoken = if (semantics) semanticsReader.readIn(l) else emptyList()
-            return LiveLook(pending, LiveTree(pending.out.width, pending.out.height, nodes, lists, states, spoken))
+            return LiveLook(pending, LiveTree(pending.out.width, pending.out.height, nodes, lists, states, if (semantics) semantics() else emptyList()))
         }
 
-        private var held: List<Any> = emptyList()
+        private var held: List<LazyListReflection.Handle> = emptyList()
         override fun lists(): List<ListState> = LazyListPlacement.unplaced(lazyListReader.rereadIn(l(), held))
         override fun semantics(): List<SemanticNode> = semanticsReader.readIn(l())
         override fun cover(target: ViewNode, x: Int, y: Int): Cover = touchReceivers.cover(l(), outputs.lastTree, target, x, y)
+        override fun popupAt(x: Int, y: Int): Popup? = l().popupAt(x, y)
         override fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean {
-            val l = l()
+            val layoutlib = l()
             if (scrollBroken != null) return false
-            l.anchor()
+            layoutlib.anchor()
             return try {
-                stretch.still { l.wheel(l.viewRoot() ?: error(NO_ROOT), x, y, dx, dy) }
+                stretch.still { layoutlib.wheel(layoutlib.viewRoot() ?: error(NO_ROOT), x, y, dx, dy) }
                 true
             } catch (e: Exception) {
                 scrollBroken = e.toString()
@@ -300,25 +302,23 @@ internal class RenderEngine(
             }
         }
         override suspend fun touch(type: String, x: Int, y: Int) {
-            val l = l()
-            l.anchor()
-            stretch.still { l.touch(type, x, y) }
+            val layoutlib = l().also { it.anchor() }
+            stretch.still { layoutlib.touch(type, x, y) }
         }
         override fun type(text: String): TextEntry {
-            val l = l()
-            l.anchor()
-            val root = l.viewRoot() ?: return TypeResult.InputFailed(NO_ROOT, InputDelivery.NOT_SENT)
-            return stretch.still { l.type(root, text) }
+            val layoutlib = l().also { it.anchor() }
+            val root = layoutlib.viewRoot() ?: return TypeResult.InputFailed(NO_ROOT, InputDelivery.NOT_SENT)
+            return stretch.still { layoutlib.type(root, text) }
         }
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame = stretch.still { l().frame(forceImage, ripples, stepMs) }
         override fun resize(next: PreviewSpec, widthDp: Int, heightDp: Int): Boolean = l().resize(next, widthDp, heightDp)
 
         override suspend fun renderAt(ms: Long, frameMs: Long): PendingRender {
-            val l = l()
-            val before = l.clockWarnings()
-            l.step(ms, frameMs)
+            val layoutlib = l()
+            val before = layoutlib.clockWarnings()
+            layoutlib.step(ms, frameMs)
             val pending = renderLive(RenderTiming(0, 0, false), relayout = true)
-            return if (pending.out.ok) pending.changed { it.copy(warnings = it.warnings + (before + l.clockWarnings()).distinct()) } else pending
+            return if (pending.out.ok) pending.changed { it.copy(warnings = it.warnings + (before + layoutlib.clockWarnings()).distinct()) } else pending
         }
 
         override suspend fun close() {
@@ -333,42 +333,42 @@ internal class RenderEngine(
     private suspend fun renderLive(timing: RenderTiming, relayout: Boolean = false): PendingRender =
         renderOn(live ?: error(NOTHING_SHOWN), timing, relayout)
 
-    private suspend fun renderOn(l: LayoutlibSession, timing: RenderTiming, relayout: Boolean = false, tree: TreeOut = TreeOut.KEPT): PendingRender {
-        if (lostThread != null) return lostOutput(l.preview)
-        val t = monotonic.nowNs()
+    private suspend fun renderOn(session: LayoutlibSession, timing: RenderTiming, relayout: Boolean = false, tree: TreeOut = TreeOut.KEPT): PendingRender {
+        if (lostThread != null) return lostOutput(session.preview)
+        val startNs = monotonic.nowNs()
         val result: RenderResult = try {
-            l.renderPlaced()
+            session.renderPlaced()
         } catch (e: TimeoutException) {
-            return renderFailed(l, timing, t, FailureKind.TIMEOUT, phrase("render.timedOut", "sec" to renderTimeoutSec), timedOut = true)
+            return renderFailed(session, timing, startNs, FailureKind.TIMEOUT, phrase("render.timedOut", "sec" to renderTimeoutSec), timedOut = true)
         } catch (e: Exception) {
-            return renderFailed(l, timing, t, FailureKind.EXCEPTION, phrase("render.exception", "why" to e), timedOut = false)
+            return renderFailed(session, timing, startNs, FailureKind.EXCEPTION, phrase("render.exception", "why" to e), timedOut = false)
         }
         try {
-            val renderMs = monotonic.elapsedMs(t)
-            val trees = TreeIn(readTree(l, result, relayout), tree)
-            val pending = l.withPlacedWarning(outputs.drawn(l.preview, result, l.logger, timing.copy(renderMs = renderMs), l.task.classLoader, trees))
-            return if (!pending.out.ok && hung(l.preview)) lostOutput(l.preview) else pending
+            val drawnIn = timing.copy(renderMs = monotonic.elapsedMs(startNs))
+            val trees = TreeIn(readTree(session, result, relayout), tree)
+            val pending = session.withPlacedWarning(outputs.drawn(session.preview, result, session.logger, drawnIn, session.task.classLoader, trees))
+            return if (!pending.out.ok && hung(session.preview)) lostOutput(session.preview) else pending
         } finally {
             result.dispose()
         }
     }
 
     private suspend fun renderFailed(
-        l: LayoutlibSession, timing: RenderTiming, since: Long, kind: FailureKind, message: Phrase, timedOut: Boolean,
+        session: LayoutlibSession, timing: RenderTiming, since: Long, kind: FailureKind, message: Phrase, timedOut: Boolean,
     ): PendingRender {
-        if (hung(l.preview, timedOut)) return lostOutput(l.preview)
-        if (l === live) disposeLive()
-        return outputs.failed(l.preview, kind, message, timing.copy(renderMs = monotonic.elapsedMs(since)))
+        if (hung(session.preview, timedOut)) return lostOutput(session.preview)
+        if (session === live) disposeLive()
+        return outputs.failed(session.preview, kind, message, timing.copy(renderMs = monotonic.elapsedMs(since)))
     }
 
-    private fun readTree(l: LayoutlibSession, result: RenderResult, relayout: Boolean): TreeRead =
-        if (relayout || LayoutlibBars.fitsContent(l.task, l.preview) || outputs.isNewAdapter(result)) l.readTree(result) else TreeRead.Kept
+    private fun readTree(session: LayoutlibSession, result: RenderResult, relayout: Boolean): TreeRead =
+        if (relayout || LayoutlibBars.fitsContent(session.task, session.preview) || outputs.isNewAdapter(result)) session.readTree(result) else TreeRead.Kept
 
-    private suspend fun hung(p: PreviewSpec, timedOut: Boolean = false): Boolean = watch.hung(p, timedOut).also { if (it) live = null }
+    private suspend fun hung(preview: PreviewSpec, timedOut: Boolean = false): Boolean = watch.hung(preview, timedOut).also { if (it) live = null }
 
-    private fun lostOutput(p: PreviewSpec) = outputs.failed(p, FailureKind.TIMEOUT, lostWhy(), RenderTiming.failedBeforeRender(false))
+    private fun lostOutput(preview: PreviewSpec) = outputs.failed(preview, FailureKind.TIMEOUT, lostWhy(), RenderTiming.failedBeforeRender(false))
     private fun lostWhy() = lostThread ?: phrase("render.nothingShown")
-    private fun failedBefore(p: PreviewSpec, why: Phrase) = outputs.failed(p, FailureKind.EXCEPTION, why, RenderTiming.failedBeforeRender(true))
+    private fun failedBefore(preview: PreviewSpec, why: Phrase) = outputs.failed(preview, FailureKind.EXCEPTION, why, RenderTiming.failedBeforeRender(true))
 
     fun invalidateResourceIds() = resourceIds.forget()
 
@@ -378,9 +378,9 @@ internal class RenderEngine(
         live = null
     }
 
-    private fun dispose(l: LayoutlibSession) {
-        try { disposal.dispose(l.task) } catch (e: Throwable) { System.err.println("[prevue] 세션 정리 실패: $e") }
-        l.lease.releaseQuietly()
+    private fun dispose(session: LayoutlibSession) {
+        try { disposal.dispose(session.task) } catch (e: Throwable) { System.err.println("[prevue] 세션 정리 실패: $e") }
+        session.lease.releaseQuietly()
     }
 
     suspend fun close() {

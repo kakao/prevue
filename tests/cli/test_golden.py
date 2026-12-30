@@ -17,6 +17,7 @@ from clients.sdk.contract import validate
 from test_lang import ClientCase
 from test_plan import P
 from test_seat import ServerSeat, SlowServer
+from launcher import auth
 from launcher import prevue_background as B
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,14 +63,24 @@ class ContractServer(SlowServer):
     replies = {}
     bodies = []
 
+    def signed(self, data):
+        challenge, _, proof = self.headers.get("X-Prevue-Proof", "").partition(":")
+        if getattr(self, "issued", None) != ("GET", "/server", challenge):
+            return False
+        prefix = f"request\n{self.server.server_port}\n{challenge}\n{self.command}\n{self.path}\n"
+        return proof == auth.sign(self.server.key, prefix, data)
+
     def do_GET(self):
-        if self.path != "/status":
+        if self.path != "/status" or int(self.headers.get("Content-Length", 0)) or not self.signed(b""):
             self.send_error(404)
             return
         self.reply(type(self).status)
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not self.signed(body):
+            self.send_error(401)
+            return
         type(self).bodies.append((self.path, json.loads(body or b"{}")))
         status, example = type(self).replies.get(self.path, (404, {"ok": False}))
         data = json.dumps(example, separators=(",", ":")).encode()
@@ -89,7 +100,7 @@ class ServerGolden(Golden, ServerSeat):
 
     def run_client(self, name, **arguments):
         env = dict(os.environ, HOME=self.home, PREVUE_HOME=os.path.join(self.home, ".prevue"))
-        for variable in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_DETAIL"):
+        for variable in ("PREVUE_LANG", "ANTIGRAVITY_AGENT", "PREVUE_DETAIL", "PREVUE_BY"):
             env.pop(variable, None)
         p = subprocess.run(sdk_argv(name, arguments), capture_output=True, text=True, cwd=self.r.root, env=env)
         return json.loads(p.stdout), p.returncode
@@ -104,12 +115,27 @@ class ServerGolden(Golden, ServerSeat):
         for name, c in (("wait-done", "wait"), ("wait-interactive", "wait.interactive"),
                         ("wait-compile", "wait.compile-failure"), ("wait-timeout", "wait.timeout")):
             with self.subTest(name):
+                ContractServer.bodies.clear()
                 self.scenario(name, {"/wait": c}, "wait", files=[self.file])
+                self.assertEqual(ContractServer.bodies, [("/wait", {"files": [self.file], "timeout": 50, "by": "agent"})])
+
+    def test_busy_status_and_touch_replies_keep_the_server_verdict(self):
+        ContractServer.status.update(busy=True, exitCode=0)
+        out, code = self.run_client("status", project=self.r.root)
+        self.assertEqual((code, out), (0, ContractServer.status))
+        for name, extra in (("touch", {}), ("touch.no-settle", {"noSettle": True})):
+            with self.subTest(name):
+                ContractServer.replies = {"/touch": contract(name)}
+                args = dict(x=10, y=10, action="tap", **extra)
+                out, code = self.run_client("touch", project=self.r.root, lang="ko", **args)
+                self.assertEqual(ContractServer.bodies, [("/touch", dict(args, by="agent"))])
+                ContractServer.bodies.clear()
+                self.assertEqual((code, out), (0, contract(name)[1]))
 
     def test_show_는_보드를_다_그린_wait_모양이고_한도를_넘긴다(self):
         out = self.scenario("show-file", {"/show": "show.file"}, "show", target=self.file, timeout=7)
         self.assertEqual(out["outcome"], "BoardDone")
-        self.assertEqual([("/show", 7, None)], [(p, b.get("timeout"), b.get("detail")) for p, b in ContractServer.bodies])
+        self.assertEqual(ContractServer.bodies, [("/show", {"target": self.file, "timeout": 7, "by": "agent"})])
         self.assertEqual("cards", list(out)[-1])
         self.assertNotIn("thumb", out["cards"][0])
         self.assertNotIn("tree", out["cards"][0])
