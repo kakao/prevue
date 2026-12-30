@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import prevue.domain.model.ViewNode
 
 class LazyListPlacementTest {
-    private fun node(l: Int, t: Int, r: Int, b: Int, name: String = "Item") = ViewNode(name, "A.kt", 1, l, t, r, b)
+    private fun node(left: Int, top: Int, right: Int, bottom: Int, name: String = "Item") = ViewNode(name, "A.kt", 1, left, top, right, bottom)
 
     @Test fun `contentPadding 은 주축 시작으로 빼고 교차축은 아이템 노드에서 맞춘다`() {
         val raw = LazyListReflection.Raw(true, 25, 1080, 2220, -42, crossFills = false,
@@ -33,7 +33,7 @@ class LazyListPlacementTest {
         val lists = LazyListPlacement.placeAll(listOf(row(), row()), nodes).first
         assertEquals(2, lists.size)
         assertEquals(setOf(0, 400), lists.map { it.top }.toSet())
-        assertTrue(lists.all { l -> l.items.all { it.top == l.top } })
+        assertTrue(lists.all { list -> list.items.all { it.top == list.top } })
     }
 
     @Test fun `첫 칸에 맞는 노드가 없어도 다른 칸으로 놓는다`() {

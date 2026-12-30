@@ -158,9 +158,9 @@ internal class LayoutlibSession(
         dispatchPendingConfig()
         chrome?.let { layout -> img?.let { painter.paint(it, layout, clearCorners = false) } }
         val bitmap = img?.toBitmap()
-        val h = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
-        val changed = h != lastHash
-        lastHash = h
+        val hash = bitmap?.let { RenderOutputs.pixelHash(it.pixels) } ?: 0L
+        val changed = hash != lastHash
+        lastHash = hash
         val (hq, cq) = queueSizes()
         return Frame(changed, !changed && hq == 0 && cq == 0, bitmap?.takeIf { changed || forceImage }, hq, cq, monotonic.elapsedMs(t0))
     }
@@ -241,7 +241,7 @@ internal class LayoutlibSession(
     fun viewRoot(): ViewGroup? = onRenderSession(::readViewRoot)
 
     fun readTree(result: RenderResult): TreeRead {
-        val t = monotonic.nowNs()
+        val startNs = monotonic.nowNs()
         var read: TreeRead = TreeRead.NotCompose
         try {
             onSession(TREE_REFRESH_SEC) {
@@ -250,18 +250,18 @@ internal class LayoutlibSession(
         } catch (e: Throwable) {
             read = failedRead(e)
         }
-        val ms = monotonic.elapsedMs(t)
+        val ms = monotonic.elapsedMs(startNs)
         if (ms > SLOW_TREE_MS) println("[prevue] 트리 짓기 ${ms}ms")
         return read
     }
 
-    private fun failedRead(e: Throwable) = TreeRead.Failed((e.cause ?: e).toString())
+    private fun failedRead(cause: Throwable) = TreeRead.Failed((cause.cause ?: cause).toString())
 
     fun queueSizes(): Pair<Int, Int> {
         var out = 0 to 0
         onSession {
-            val data = RenderAction.getCurrentContext()?.sessionInteractiveData ?: return@onSession
-            out = surfaces.queuedMessages(data.handlerMessageQueue) to surfaces.queuedCallbacks(data.choreographerCallbacks)
+            val interactive = RenderAction.getCurrentContext()?.sessionInteractiveData ?: return@onSession
+            out = surfaces.queuedMessages(interactive.handlerMessageQueue) to surfaces.queuedCallbacks(interactive.choreographerCallbacks)
         }
         return out
     }

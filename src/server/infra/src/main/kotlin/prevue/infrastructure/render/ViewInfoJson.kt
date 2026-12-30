@@ -15,17 +15,18 @@ internal object ViewInfoJson {
 
     fun nodes(compose: List<Map<String, Any?>>): List<ViewNode> = buildList {
         fun walk(list: List<*>, outer: List<List<Int>>, outerWindow: Int) {
-            for (n in list) {
-                val m = n as? Map<*, *> ?: continue
-                val b = (m["bounds"] as? List<*>)?.map { (it as Number).toInt() } ?: listOf(0, 0, 0, 0)
-                val window = (m["window"] as? Number)?.toInt() ?: 0
+            for (item in list) {
+                val fields = item as? Map<*, *> ?: continue
+                val bounds = (fields["bounds"] as? List<*>)?.map { (it as Number).toInt() } ?: listOf(0, 0, 0, 0)
+                val window = (fields["window"] as? Number)?.toInt() ?: 0
                 val ancestors = if (window == outerWindow) outer else emptyList()
-                val line = (m["lineNumber"] as? Number)?.toInt() ?: -1
-                val beyond = ancestors.filterNot { within(it, b) }.reduceOrNull(::intersect)
-                add(ViewNode(m["name"]?.toString() ?: "", m["fileName"]?.toString() ?: "", line, b[0], b[1], b[2], b[3], beyond, window))
-                val hasArea = b[2] > b[0] && b[3] > b[1]
-                val next = if (hasArea && ancestors.lastOrNull() != b) ancestors + listOf(b) else ancestors
-                walk(m["children"] as? List<*> ?: emptyList<Any>(), next, window)
+                val line = (fields["lineNumber"] as? Number)?.toInt() ?: -1
+                val beyond = ancestors.filterNot { within(it, bounds) }.reduceOrNull(::intersect)
+                val (name, file) = listOf("name", "fileName").map { fields[it]?.toString() ?: "" }
+                add(ViewNode(name, file, line, bounds[0], bounds[1], bounds[2], bounds[3], beyond, window))
+                val hasArea = bounds[2] > bounds[0] && bounds[3] > bounds[1]
+                val next = if (hasArea && ancestors.lastOrNull() != bounds) ancestors + listOf(bounds) else ancestors
+                walk(fields["children"] as? List<*> ?: emptyList<Any>(), next, window)
             }
         }
         walk(compose, emptyList(), 0)
@@ -34,10 +35,10 @@ internal object ViewInfoJson {
     private fun within(inner: List<Int>, outer: List<Int>) =
         inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3]
 
-    private fun intersect(a: List<Int>, b: List<Int>): List<Int> = when {
-        within(a, b) -> a
-        within(b, a) -> b
-        else -> listOf(maxOf(a[0], b[0]), maxOf(a[1], b[1]), minOf(a[2], b[2]), minOf(a[3], b[3]))
+    private fun intersect(one: List<Int>, other: List<Int>): List<Int> = when {
+        within(one, other) -> one
+        within(other, one) -> other
+        else -> listOf(maxOf(one[0], other[0]), maxOf(one[1], other[1]), minOf(one[2], other[2]), minOf(one[3], other[3]))
     }
 
     fun compose(tree: List<ComposeNode>, origins: (Int) -> ComposableOrigin? = { null }): List<Map<String, Any?>> =
@@ -64,25 +65,25 @@ internal object ViewInfoJson {
         val shown: Boolean get() = holdsPlacedLayout || hasArea
     }
 
-    private fun nodes(o: ComposeNode, origins: (Int) -> ComposableOrigin?): List<Node> {
-        val layout = o.layoutInfo
+    private fun nodes(node: ComposeNode, origins: (Int) -> ComposableOrigin?): List<Node> {
+        val layout = node.layoutInfo
         val placed = layout == null || isPlaced(layout)
-        val kids = o.children.map { nodes(it, origins) }
+        val kids = node.children.map { nodes(it, origins) }
         val children = kids.flatten()
         if (!placed) return if (children.any { it.holdsPlacedLayout }) children else emptyList()
         val holdsPlacedLayout = layout != null || children.any { it.holdsPlacedLayout }
         if (kids.any { it.isEmpty() } && layout == null && children.none { it.shown }) return emptyList()
-        val box = o.bounds
+        val box = node.bounds
         return listOf(Node(buildMap {
-            put("name", o.name)
-            put("fileName", o.fileName)
-            put("lineNumber", o.lineNumber)
-            putAll(originOf(o, origins))
+            put("name", node.name)
+            put("fileName", node.fileName)
+            put("lineNumber", node.lineNumber)
+            putAll(originOf(node, origins))
             put("bounds", box)
-            if (o.window != 0) put("window", o.window)
+            if (node.window != 0) put("window", node.window)
             if (layout != null) put("modifiers", ModifierChain.of(layout))
             put("children", children.map { it.json })
-        }, holdsPlacedLayout, o.hasArea))
+        }, holdsPlacedLayout, node.hasArea))
     }
 
     private fun originOf(node: ComposeNode, origins: (Int) -> ComposableOrigin?): Map<String, String> {
@@ -92,8 +93,8 @@ internal object ViewInfoJson {
         return defined?.let(origins)?.let { mapOf("origin" to it.key) }.orEmpty()
     }
 
-    private fun located(children: List<ComposeNode>, depth: Int): List<Int> = children.flatMap { c ->
-        c.packageHash?.let(::listOf) ?: if (depth > 1) located(c.children, depth - 1) else emptyList()
+    private fun located(children: List<ComposeNode>, depth: Int): List<Int> = children.flatMap { child ->
+        child.packageHash?.let(::listOf) ?: if (depth > 1) located(child.children, depth - 1) else emptyList()
     }
 
     fun isPlaced(layout: Any): Boolean =

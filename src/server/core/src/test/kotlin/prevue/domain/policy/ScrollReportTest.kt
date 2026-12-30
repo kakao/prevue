@@ -17,8 +17,8 @@ class ScrollReportTest {
     private fun rows(from: Int, to: Int, shift: Int, keyed: Boolean = true) =
         (from..to).map { ListItem(it, if (keyed) "k$it" else null, 0, it * 200 - shift, 1000, 200) }
 
-    private fun list(items: List<ListItem>, id: Int = 1, origin: Pair<Int, Int>? = 0 to 0, w: Int = 1000, h: Int = 1000, forward: Boolean = true) =
-        ListState(id, true, 50, w, h, 0, forward, true, items, origin)
+    private fun list(items: List<ListItem>, id: Int = 1, origin: Pair<Int, Int>? = 0 to 0, width: Int = 1000, height: Int = 1000, forward: Boolean = true) =
+        ListState(id, true, 50, width, height, 0, forward, true, items, origin)
 
     private fun tree(vararg states: ListState, semantics: List<SemanticNode> = emptyList(), nodes: List<ViewNode> = emptyList()) =
         LiveTree(1000, 1000, nodes, states = states.toList(), semantics = semantics)
@@ -26,26 +26,26 @@ class ScrollReportTest {
     @Test fun `key 로 나타남과 사라짐을 맞추고 목록 요약을 싣는다`() {
         val before = tree(list(rows(0, 4, 0)))
         val after = tree(list(rows(3, 8, 700)))
-        val r = ScrollReport.of(before, after, ScrollReport.Pane(screen, vertical = true, forward = true))
-        assertEquals(ListSummary(50, 3, 8, true, true), r.list)
-        assertEquals(listOf("k5", "k6", "k7", "k8"), r.appeared.map { it.key })
-        assertEquals(listOf("k0", "k1", "k2"), r.disappeared.map { it.key })
-        assertEquals(listOf(0, 300, 1000, 500), r.appeared.first().box)
+        val report = ScrollReport.of(before, after, ScrollReport.Pane(screen, vertical = true, forward = true))
+        assertEquals(ListSummary(50, 3, 8, true, true), report.list)
+        assertEquals(listOf("k5", "k6", "k7", "k8"), report.appeared.map { it.key })
+        assertEquals(listOf("k0", "k1", "k2"), report.disappeared.map { it.key })
+        assertEquals(listOf(0, 300, 1000, 500), report.appeared.first().box)
     }
 
     @Test fun `key 가 없으면 index 로 맞추고 순환 목록의 가상 index 를 그대로 둔다`() {
         val before = tree(list(rows(6000, 6004, 6000 * 200, keyed = false)))
         val after = tree(list(rows(6002, 6006, 6002 * 200, keyed = false)))
-        val r = ScrollReport.of(before, after, ScrollReport.Pane(screen, vertical = true, forward = true))
-        assertEquals(listOf(6005, 6006), r.appeared.map { it.index })
-        assertEquals(listOf(6000, 6001), r.disappeared.map { it.index })
-        assertNull(r.appeared.first().key)
+        val report = ScrollReport.of(before, after, ScrollReport.Pane(screen, vertical = true, forward = true))
+        assertEquals(listOf(6005, 6006), report.appeared.map { it.index })
+        assertEquals(listOf(6000, 6001), report.disappeared.map { it.index })
+        assertNull(report.appeared.first().key)
     }
 
     @Test fun `visible 은 목록 뷰포트와 컨테이너의 보이는 몫 중 작은 쪽이다`() {
         val after = tree(list(rows(0, 5, 100)))
-        val r = ScrollReport.of(tree(list(emptyList())), after, ScrollReport.Pane(listOf(0, 0, 1000, 800), vertical = true, forward = true, frame = screen))
-        assertEquals(listOf(0.5, 1.0, 1.0, 1.0, 0.5), r.appeared.map { it.visible })
+        val report = ScrollReport.of(tree(list(emptyList())), after, ScrollReport.Pane(listOf(0, 0, 1000, 800), vertical = true, forward = true, frame = screen))
+        assertEquals(listOf(0.5, 1.0, 1.0, 1.0, 0.5), report.appeared.map { it.visible })
     }
 
     @Test fun `박스 원점은 크기가 같은 컨테이너, 아니면 노드 맞춤, 둘 다 없으면 박스를 뺀다`() {
@@ -53,9 +53,9 @@ class ScrollReportTest {
         val pane = listOf(500, 0, 1500, 1000)
         val wrongFit = ScrollReport.of(tree(list(emptyList())), tree(list(items, origin = 30 to 400)), ScrollReport.Pane(pane, true, true))
         assertEquals(listOf(500, 0, 1500, 200), wrongFit.appeared.first().box)
-        val fitOnly = ScrollReport.of(tree(list(emptyList())), tree(list(items, origin = 0 to 0, w = 900)), ScrollReport.Pane(screen, true, true))
+        val fitOnly = ScrollReport.of(tree(list(emptyList())), tree(list(items, origin = 0 to 0, width = 900)), ScrollReport.Pane(screen, true, true))
         assertEquals(listOf(0, 0, 1000, 200), fitOnly.appeared.first().box)
-        val none = ScrollReport.of(tree(list(emptyList())), tree(list(items, origin = null, w = 900)), ScrollReport.Pane(screen, true, true))
+        val none = ScrollReport.of(tree(list(emptyList())), tree(list(items, origin = null, width = 900)), ScrollReport.Pane(screen, true, true))
         assertNull(none.appeared.first().box)
         assertNull(none.appeared.first().at)
         assertNull(none.appeared.first().semantics)
@@ -71,26 +71,26 @@ class ScrollReportTest {
     @Test fun `굴린 목록이 없으면 끝에 닿은 같은 축 목록, 움직였으면 목록이 아니다`() {
         val column = list(rows(0, 4, 0), id = 3)
         val row = ListState(4, false, 10, 400, 200, 0, true, false, emptyList(), 300 to 400)
-        val t = tree(column, row)
-        assertEquals(3, ScrollReport.pickList(t, t, ScrollReport.Pane(screen, true, true, moved = false))!!.id)
-        assertNull(ScrollReport.pickList(t, t, ScrollReport.Pane(screen, true, true, moved = true)))
+        val both = tree(column, row)
+        assertEquals(3, ScrollReport.pickList(both, both, ScrollReport.Pane(screen, true, true, moved = false))!!.id)
+        assertNull(ScrollReport.pickList(both, both, ScrollReport.Pane(screen, true, true, moved = true)))
     }
 
     @Test fun `key 와 index 는 다른 이름표다`() {
         val before = tree(list(listOf(ListItem(3, null, 0, 0, 1000, 200))))
         val after = tree(list(listOf(ListItem(9, 3, 0, 0, 1000, 200))))
-        val r = ScrollReport.of(before, after, ScrollReport.Pane(screen, true, true))
-        assertEquals(listOf(3), r.appeared.map { it.key })
-        assertEquals(listOf(3), r.disappeared.map { it.index })
+        val report = ScrollReport.of(before, after, ScrollReport.Pane(screen, true, true))
+        assertEquals(listOf(3), report.appeared.map { it.key })
+        assertEquals(listOf(3), report.disappeared.map { it.index })
     }
 
     @Test fun `아이템 안의 병합 시맨틱과 at 을 싣는다`() {
         val card = Semantics(text = "구구", actions = setOf("click"))
         val nodes = listOf(ViewNode("DrinkCard", "Screen.kt", 83, 0, 1000, 1000, 1200))
         val tall = listOf(0, 0, 1000, 2000)
-        val after = tree(list(rows(4, 5, 0), h = 2000), semantics = listOf(SemanticNode(10, 1010, 990, 1190, card)), nodes = nodes).copy(height = 2000)
-        val r = ScrollReport.of(tree(list(rows(0, 3, 0), h = 2000)), after, ScrollReport.Pane(tall, true, true))
-        val item = r.appeared.single { it.index == 5 }
+        val after = tree(list(rows(4, 5, 0), height = 2000), semantics = listOf(SemanticNode(10, 1010, 990, 1190, card)), nodes = nodes).copy(height = 2000)
+        val report = ScrollReport.of(tree(list(rows(0, 3, 0), height = 2000)), after, ScrollReport.Pane(tall, true, true))
+        val item = report.appeared.single { it.index == 5 }
         assertEquals(card, item.semantics)
         assertEquals("Screen.kt:83", item.at)
     }
@@ -106,12 +106,12 @@ class ScrollReportTest {
         fun row(text: String, top: Int) = SemanticNode(0, top, 1000, top + 200, Semantics(text = text))
         val before = tree(semantics = listOf(row("a", 0), row("b", 200), row("x", 400), row("x", 600)))
         val after = tree(semantics = listOf(row("x", 0), row("x", 200), row("x", 400), row("c", 900)))
-        val r = ScrollReport.of(before, after, ScrollReport.Pane(screen, vertical = true, forward = true))
-        assertNull(r.list)
-        assertEquals(listOf("x", "c"), r.appeared.map { it.semantics!!.text })
-        assertEquals(listOf(listOf(0, 400, 1000, 600), listOf(0, 900, 1000, 1100)), r.appeared.map { it.box })
-        assertEquals(0.5, r.appeared.last().visible)
-        assertEquals(listOf("a", "b"), r.disappeared.map { it.semantics!!.text })
+        val report = ScrollReport.of(before, after, ScrollReport.Pane(screen, vertical = true, forward = true))
+        assertNull(report.list)
+        assertEquals(listOf("x", "c"), report.appeared.map { it.semantics!!.text })
+        assertEquals(listOf(listOf(0, 400, 1000, 600), listOf(0, 900, 1000, 1100)), report.appeared.map { it.box })
+        assertEquals(0.5, report.appeared.last().visible)
+        assertEquals(listOf("a", "b"), report.disappeared.map { it.semantics!!.text })
     }
 
     @Test fun `병합 — 글자는 읽는 순서로 잇고 동작은 합집합, 상태는 첫 값`() {
@@ -129,10 +129,10 @@ class ScrollReportTest {
         val pane = ScrollReport.Pane(screen, vertical = true, forward = true)
         val passage = ScrollPassed(at(0), pane)
         listOf(800, 1600).forEach { passage.sample(ScrollUntil.Observed(at(it))) }
-        val r = ScrollReport.of(at(0), at(2400), pane, passage = passage)
-        assertEquals((5..11).map { "k$it" }, r.passed.map { it.key })
-        assertEquals("5", r.passed.first().semantics?.text)
-        val all = (0..4) + r.passed.map { it.index!! } + (12..16)
+        val report = ScrollReport.of(at(0), at(2400), pane, passage = passage)
+        assertEquals((5..11).map { "k$it" }, report.passed.map { it.key })
+        assertEquals("5", report.passed.first().semantics?.text)
+        val all = (0..4) + report.passed.map { it.index!! } + (12..16)
         assertEquals((0..16).toList(), all)
     }
 
@@ -142,11 +142,11 @@ class ScrollReportTest {
         val pane = ScrollReport.Pane(screen, vertical = true, forward = true)
         val passage = ScrollPassed(at(0), pane)
         listOf(800, 1600).forEach { passage.sample(ScrollUntil.Observed(at(it))) }
-        val r = ScrollReport.of(at(0), at(2400), pane, passage = passage)
-        assertEquals(7, r.passed.size)
-        assertEquals(listOf("x"), r.passed.map { it.semantics!!.text }.distinct())
-        assertEquals(5, r.disappeared.size)
-        assertEquals(5, r.appeared.size)
+        val report = ScrollReport.of(at(0), at(2400), pane, passage = passage)
+        assertEquals(7, report.passed.size)
+        assertEquals(listOf("x"), report.passed.map { it.semantics!!.text }.distinct())
+        assertEquals(5, report.disappeared.size)
+        assertEquals(5, report.appeared.size)
     }
 
     @Test fun `passed 표본은 새로 더 보인 칸이 있거나 목록 상태가 없을 때만 시맨틱을 읽게 한다`() {

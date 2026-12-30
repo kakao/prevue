@@ -12,7 +12,7 @@ import prevue.domain.model.SemanticNode
 import prevue.domain.model.ViewNode
 
 fun interface LiveSessionFactory {
-    suspend fun open(p: PreviewSpec, interactive: Boolean, ownLoader: Boolean): LiveSession
+    suspend fun open(preview: PreviewSpec, interactive: Boolean, ownLoader: Boolean): LiveSession
 }
 
 class LiveLook(val pending: PendingRender, val tree: LiveTree) {

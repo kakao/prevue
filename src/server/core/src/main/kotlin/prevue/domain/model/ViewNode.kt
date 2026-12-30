@@ -4,7 +4,7 @@ data class ViewNode(
     val name: String, val file: String, val line: Int, val left: Int, val top: Int, val right: Int, val bottom: Int,
     val ancestorsBox: List<Int>? = null, val window: Int = 0,
 ) {
-    fun contains(o: ViewNode) = left <= o.left && top <= o.top && right >= o.right && bottom >= o.bottom
+    fun contains(other: ViewNode) = left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
     val sameBox: List<Int> get() = listOf(left, top, right, bottom)
 }
 
@@ -25,7 +25,7 @@ data class LazyList(
     val area: Long get() = (right - left).toLong() * (bottom - top)
 }
 
-data class ListItem(val index: Int, val key: Any?, val x: Int, val y: Int, val w: Int, val h: Int)
+data class ListItem(val index: Int, val key: Any?, val x: Int, val y: Int, val width: Int, val height: Int)
 
 data class ListState(
     val id: Int, val vertical: Boolean, val total: Int, val width: Int, val height: Int, val start: Int,

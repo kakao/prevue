@@ -22,7 +22,7 @@ class ScrollingTest {
     }
 
     private fun card(top: Int) = ViewNode("Card", "A.kt", 3, 100, top, 900, top + 100)
-    private fun label(top: Int, n: Int) = SemanticNode(100, top, 900, top + 100, Semantics(text = "${n}번"))
+    private fun label(top: Int, number: Int) = SemanticNode(100, top, 900, top + 100, Semantics(text = "${number}번"))
     private fun list(first: Int) = ListState(1, true, 100, 800, 1000, 0, true, true, (0 until 10).map { ListItem(first + it, null, 0, it * 100, 800, 100) })
 
     @Test
@@ -39,7 +39,7 @@ class ScrollingTest {
     fun `굴린 상자 밖에서 넘어가는 목록과 상자 안의 진행 표시는 굴렀다로 치지 않는다`() {
         val boxes = (0 until 10).map { card(200 + it * 100) }
         val away = { first: Int -> list(first).copy(id = 2, width = 500, origin = 2000 to 0) }
-        val busy = { p: String -> SemanticNode(100, 200, 900, 300, Semantics(text = "1번", stateDescription = p)) }
+        val busy = { progress: String -> SemanticNode(100, 200, 900, 300, Semantics(text = "1번", stateDescription = progress)) }
         val before = LiveTree(1000, 1400, boxes, states = listOf(list(0), away(0)), semantics = listOf(busy("10%")))
         val after = LiveTree(1000, 1400, boxes, states = listOf(list(0), away(5)), semantics = listOf(busy("40%")))
         assertFalse(Scrolling.moved(before, after, pane), "끝에 닿은 목록을 굴렀다고 답하면 에이전트가 끝에서 scroll 을 되풀이한다")

@@ -45,10 +45,10 @@ object Scrolling {
     data class Roll(val x: Int, val y: Int, val dx: Float, val dy: Float, val pieces: Int)
 
     fun roll(box: List<Int>, amount: Double, horizontal: Boolean): Roll {
-        val (l, top, r, b) = box
-        val d = (amount.coerceIn(-MAX_SCREENS, MAX_SCREENS) * (if (horizontal) r - l else b - top) * PAGE).roundToInt()
-        val (dx, dy) = if (horizontal) d.toFloat() to 0f else 0f to d.toFloat()
-        return Roll((l + r) / 2, (top + b) / 2, dx, dy, piecesOf(abs(d).toDouble()))
+        val (left, top, right, bottom) = box
+        val distance = (amount.coerceIn(-MAX_SCREENS, MAX_SCREENS) * (if (horizontal) right - left else bottom - top) * PAGE).roundToInt()
+        val (dx, dy) = if (horizontal) distance.toFloat() to 0f else 0f to distance.toFloat()
+        return Roll((left + right) / 2, (top + bottom) / 2, dx, dy, piecesOf(abs(distance).toDouble()))
     }
 
     class Course(val pane: ScrollReport.Pane, val around: ScrollReport.Pane, val roll: Roll)
@@ -68,19 +68,19 @@ object Scrolling {
     }
 
     private fun boxesIn(tree: LiveTree, box: List<Int>, window: Int): List<List<Int>> {
-        val (l, top, r, b) = box
-        return tree.nodes.filter { it.window == window && it.right > l && it.left < r && it.bottom > top && it.top < b }.map(ViewNode::sameBox)
+        val (left, top, right, bottom) = box
+        return tree.nodes.filter { it.window == window && it.right > left && it.left < right && it.bottom > top && it.top < bottom }.map(ViewNode::sameBox)
     }
 
     private fun shownItems(tree: LiveTree, box: List<Int>, window: Int): Map<Int, List<Int>> =
-        tree.states.filter { s -> s.window == window && (ScrollReport.viewport(s, box)?.let { overlaps(it, box) } ?: true) }
-            .associate { s -> s.id to s.items.map { it.index } }
+        tree.states.filter { state -> state.window == window && (ScrollReport.viewport(state, box)?.let { overlaps(it, box) } ?: true) }
+            .associate { state -> state.id to state.items.map { it.index } }
 
     private fun contentIn(tree: LiveTree, box: List<Int>, window: Int): List<Pair<String?, String?>> =
         tree.semantics.filter { it.window == window && overlaps(listOf(it.left, it.top, it.right, it.bottom), box) }
             .map { it.semantics.text to it.semantics.contentDescription }
 
-    private fun overlaps(a: List<Int>, b: List<Int>): Boolean = a[2] > b[0] && a[0] < b[2] && a[3] > b[1] && a[1] < b[3]
+    private fun overlaps(one: List<Int>, other: List<Int>): Boolean = one[2] > other[0] && one[0] < other[2] && one[3] > other[1] && one[1] < other[3]
 
     class Seek(target: ScrollUntil.Target, before: LiveTree, pane: ScrollReport.Pane, around: ScrollReport.Pane = pane) {
         private val watch = ScrollUntil.watch(target, before, pane)

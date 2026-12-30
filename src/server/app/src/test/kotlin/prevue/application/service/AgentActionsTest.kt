@@ -336,12 +336,12 @@ class AgentActionsTest {
     private fun rows(count: Int) {
         var offset = 0
         fun redraw() {
-            val items = (0 until count).map { ListItem(it, null, 0, it * 400 - offset, 1000, 400) }.filter { it.y + it.h > 0 && it.y < 2000 }
+            val items = (0 until count).map { ListItem(it, null, 0, it * 400 - offset, 1000, 400) }.filter { it.y + it.height > 0 && it.y < 2000 }
             fx.renderer.liveTree = LiveTree(
-                1000, 2000, items.map { ViewNode("Row", "Card.kt", 20, 0, it.y, 1000, it.y + it.h) },
-                listOf(LazyList(0, 0, 1000, 2000, true, count, items.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + it.h) })),
+                1000, 2000, items.map { ViewNode("Row", "Card.kt", 20, 0, it.y, 1000, it.y + it.height) },
+                listOf(LazyList(0, 0, 1000, 2000, true, count, items.map { LazyItem(it.index, it.index, 0, it.y, 1000, it.y + it.height) })),
                 listOf(ListState(1, true, count, 1000, 2000, 0, true, true, items, 0 to 0)),
-                items.map { SemanticNode(0, it.y, 1000, it.y + it.h, Semantics(text = "${it.index + 1}번")) },
+                items.map { SemanticNode(0, it.y, 1000, it.y + it.height, Semantics(text = "${it.index + 1}번")) },
             )
         }
         fx.renderer.onScroll = { _, dy -> offset = (offset + dy.toInt()).coerceIn(0, count * 400 - 2000); redraw() }
