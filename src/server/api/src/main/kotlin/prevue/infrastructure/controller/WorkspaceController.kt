@@ -3,7 +3,6 @@ package prevue.infrastructure.controller
 import dev.zacsweers.metro.Inject
 import prevue.application.service.Boards
 import prevue.application.service.LivePreview
-import prevue.application.service.LivePreview.Companion.renderAnswer
 import prevue.application.service.Tabs
 import prevue.application.service.WorkspaceStatus
 import prevue.domain.model.Blocker
@@ -55,12 +54,12 @@ internal class WorkspaceController(
         command(Focus, handle = ::focus)
         command(Close, handle = ::close)
         command(Selection, post = ::select) { selection() }
-        read("/identity", viewer = false) { ok(server.identity()) }
-        read("/app.json", viewer = true) {
+        anyMethod("/identity", viewer = false) { ok(server.identity()) }
+        anyMethod("/app.json", viewer = true) {
             val (name, icon) = target.identity
             ok(mapOf("name" to name, "icon" to (icon != null), "prevue" to target.version, "reveal" to (target.reveal != null)))
         }
-        readOnly("/viewer/state") { ok(feed.current()) }
+        exceptPost("/viewer/state", viewer = true) { ok(feed.current()) }
         intent("reveal") {
             val open = target.reveal ?: return@intent HttpReply.Json(404, mapOf("ok" to false, "error" to "열 수 없다"))
             open()

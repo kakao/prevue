@@ -24,8 +24,7 @@ internal class Routes {
 
     private fun register(method: String, path: String, viewer: Boolean, handle: Handler) {
         val key = key(method, path)
-        check(path == key.path) { "중복 경로: $method $path" }
-        check(key !in routes) { "중복 경로: $method $path" }
+        check(path == key.path && key !in routes) { "중복 경로: $method $path" }
         routes[key] = Route(viewer, handle)
     }
 
@@ -37,10 +36,11 @@ internal class Routes {
         }
         when (route.method) {
             "GET" -> {
-                register("GET", route.path, false, handler)
-                register(OTHER, route.path, false, handler)
-                if (post == null) register("POST", route.path, false, handler)
-                else register("POST", route.path, false) { post(it.body()) }
+                if (post == null) anyMethod(route.path, viewer = false, handler)
+                else {
+                    exceptPost(route.path, viewer = false, handler)
+                    register("POST", route.path, false) { post(it.body()) }
+                }
             }
             "POST" -> {
                 check(post == null)
@@ -50,22 +50,23 @@ internal class Routes {
         }
     }
 
-    fun read(path: String, viewer: Boolean, handle: Handler) {
-        for (method in listOf("GET", "POST", OTHER)) register(method, path, viewer, handle)
+    fun anyMethod(path: String, viewer: Boolean, handle: Handler) {
+        exceptPost(path, viewer, handle)
+        register("POST", path, viewer, handle)
     }
 
     fun get(path: String, handle: Handler) = register("GET", path, true, handle)
 
     fun intent(name: String, handle: suspend (Body) -> HttpReply) =
-        register("POST", "/viewer/$name", true) { handle(it.body()) }
+        post("/viewer/$name", handle)
 
     fun enqueue(name: String, send: (Body) -> Unit) = intent(name) { send(it); accepted }
 
     fun post(path: String, handle: suspend (Body) -> HttpReply) = register("POST", path, true) { handle(it.body()) }
 
-    fun readOnly(path: String, handle: Handler) {
-        register("GET", path, true, handle)
-        register(OTHER, path, true, handle)
+    fun exceptPost(path: String, viewer: Boolean, handle: Handler) {
+        register("GET", path, viewer, handle)
+        register(OTHER, path, viewer, handle)
     }
 
     fun build(): HttpEndpoint {

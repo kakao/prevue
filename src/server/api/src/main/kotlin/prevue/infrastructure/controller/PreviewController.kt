@@ -51,8 +51,8 @@ internal class PreviewController(
         command(Previews, handle = ::previews)
         command(Reload, handle = ::reload)
         command(Render, handle = ::renderNow)
-        read("/project-files.json", viewer = true) { ok(browser.sourceIndex()?.toJson() ?: emptyMap<String, Any?>()) }
-        read("/preview-files.json", viewer = true) { ok(browser.previewFiles(gallery::keptOf)) }
+        anyMethod("/project-files.json", viewer = true) { ok(browser.sourceIndex()?.toJson() ?: emptyMap<String, Any?>()) }
+        anyMethod("/preview-files.json", viewer = true) { ok(browser.previewFiles(gallery::keptOf)) }
         get("/gallery/card") { request ->
             request.query("file")?.let { gallery.card(it) }?.let(::ok) ?: HttpReply.Json(404, mapOf("ok" to false))
         }

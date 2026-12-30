@@ -123,7 +123,7 @@ class RequestAuthTest {
         for (path in listOf("/status", "/identity", "/index.html", "/../secret.png", "/%2e%2e/secret.json")) {
             assertEquals(refused, viewer(path, code = 403), path)
         }
-        for (path in listOf("/shutdown", "/show", "/wait", "/touch")) {
+        for (path in listOf("/shutdown", "/show", "/wait", "/touch", "/selection", "/focus", "/status")) {
             assertEquals(refused, viewer(path, emptyMap(), 403), path)
         }
         assertEquals(0, stops.get())
