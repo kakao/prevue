@@ -1,5 +1,5 @@
-import { checked, object, type Data, type Field, type Input } from '../input.js';
-import { commands } from './contract.js';
+import { checked, object, type Data, type Field, type Input } from '../input.ts';
+import { commands } from './contract.ts';
 
 export type Command = keyof typeof commands;
 type Args<C extends Command> = Input<(typeof commands)[C]['fields']>;
@@ -49,6 +49,9 @@ export function validateAgentInput<C extends Command>(command: C, input: unknown
   const fields: Record<string, Field> = spec.fields;
   const given: Data = {};
   for (const [key, value] of Object.entries(checked(fields, input, agentValue))) {
+    if (fields[key].kind === 'number' && typeof value === 'number' && value !== 0 && Math.abs(value) < 0.0001) {
+      throw new TypeError(key + ' must be a plain number');
+    }
     const { opposite } = fields[key];
     if (value !== false) given[key] = value;
     else if (opposite) given[opposite] = true;

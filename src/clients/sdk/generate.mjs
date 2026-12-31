@@ -68,7 +68,7 @@ function table(name, rows) {
 }
 
 const shared = table('common', Object.entries(common).map(([key, spec]) => key + ': ' + json(spec)));
-const prelude = "import { common } from '../common.js';\n\n";
+const prelude = extension => "import { common } from '../common." + extension + "';\n\n";
 const commandTable = table('commands', agent.commands.map(command => {
   const { name, args, rules, route, outcome, draws, takesProject } = command;
   const fields = [...args, ...agent.shared.filter(arg => takesProject || arg.name !== 'project')].map(
@@ -95,7 +95,7 @@ async function emit(file, contents) {
 }
 
 await emit('common.ts', shared);
-await emit('agent/contract.ts', prelude + commandTable +
+await emit('agent/contract.ts', prelude('ts') + commandTable +
   'export const outcomes = ' + json(agent.answer.outcomes) + ' as const;\n' +
   'export const localKeys = ' + json(agent.shared.map(arg => arg.name)) + ' as const;\n');
-await emit('viewer/contract.ts', prelude + routeTable + 'export const signedPath = ' + json(viewer.signedPath) + ';\n');
+await emit('viewer/contract.ts', prelude('js') + routeTable + 'export const signedPath = ' + json(viewer.signedPath) + ';\n');
