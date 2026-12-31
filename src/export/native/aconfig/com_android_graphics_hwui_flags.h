@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/aconfig_from_binary.py
+// 생성: tools/headers/aconfig_from_binary.mts
 #include <stdbool.h>
 #define COM_ANDROID_GRAPHICS_HWUI_FLAGS(FLAG) COM_ANDROID_GRAPHICS_HWUI_FLAGS_##FLAG
 #define COM_ANDROID_GRAPHICS_HWUI_FLAGS_ADD_SURFACECONTROL_CONSTANTS 1

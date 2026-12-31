@@ -1,4 +1,4 @@
-// 생성: tools/headers/input_labels.py
+// 생성: tools/headers/input_labels.mts
 static struct label ev_labels[] = {
         LABEL(EV_SYN),
         LABEL(EV_KEY),

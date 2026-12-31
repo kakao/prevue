@@ -41,7 +41,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Python
+      - name: Set up Node for development
+        if: ${{ steps.decide.outputs.build == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Set up Python for Emscripten
         if: ${{ steps.decide.outputs.build == 'true' }}
         uses: actions/setup-python@v5
         with:
@@ -49,7 +55,7 @@ jobs:
 
       - name: Build
         if: ${{ steps.decide.outputs.build == 'true' }}
-        run: python3 src/export/native/build.py --out "$RUNNER_TEMP/dist"
+        run: node src/export/native/build.mts --out "$RUNNER_TEMP/dist"
 
       - name: Upload the module
         if: ${{ steps.decide.outputs.build == 'true' }}

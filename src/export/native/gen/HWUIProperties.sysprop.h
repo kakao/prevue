@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/sysprop_stub.py
+// 생성: tools/headers/sysprop_stub.mts
 #include <cstdint>
 #include <optional>
 #include <string>

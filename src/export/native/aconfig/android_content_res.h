@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/aconfig_from_binary.py
+// 생성: tools/headers/aconfig_from_binary.mts
 #include <stdbool.h>
 #define ANDROID_CONTENT_RES(FLAG) ANDROID_CONTENT_RES_##FLAG
 #define ANDROID_CONTENT_RES_ALWAYS_FALSE 0
