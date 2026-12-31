@@ -22,7 +22,7 @@ afterEach(() => {
 it('speaks only JSON on stdio, recovers from invalid requests and runs the connected agent', async () => {
   const home = mkdtempSync(join(tmpdir(), 'prevue-stdio-'));
   const child = spawn(process.execPath, [join(project, 'index.ts')], {
-    env: { ...process.env, HOME: home, PREVUE_HOME: home, PREVUE_PORT: '', PREVUE_PORT_BASE: '29001' },
+    env: { ...process.env, HOME: home, PREVUE_HOME: home, PREVUE_PORT: '29001', PREVUE_PORT_BASE: '29001' },
   });
   const closed = once(child, 'close');
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
@@ -47,7 +47,9 @@ it('speaks only JSON on stdio, recovers from invalid requests and runs the conne
     expect((await exchange(call(4, 'help', { topic: 'show' }))).result.content[0].text).toContain('show inputSchema');
     const log = await exchange(call(5, 'log', { project: home }));
     expect(log.result.isError).toBe(false);
-    expect(JSON.parse(log.result.content[0].text)).toMatchObject({ ok: false, exitCode: 2 });
+    expect(log.result.content).toEqual([
+      { type: 'text', text: expect.stringContaining('server-29001.log') }, { type: 'text', text: 'exit 1' },
+    ]);
     expect(await exchange({ id: 6, method: 'ping' })).toMatchObject({ id: 6, result: {} });
     child.stdin.end();
     expect(await closed).toEqual([0, null]);

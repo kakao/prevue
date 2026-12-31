@@ -31,8 +31,14 @@ function initialize(params: Data) {
 
 type Execute = (request: ReturnType<typeof prepare>, signal: AbortSignal) => ReturnType<typeof runAgent>;
 
-const execute: Execute = ({ command, given, cwd }, signal) =>
-  runAgent(command, given, launcherFor, { cwd, signal, mcp: true, detail: true });
+const execute: Execute = async ({ command, given, cwd }, signal) => {
+  let log = '';
+  const answer = await runAgent(command, given, call => {
+    const context = { ...call, stderr: text => { log = (log + text).slice(-8000); } } satisfies Partial<launcher.Call>;
+    return launcherFor(context);
+  }, { cwd, signal, mcp: true, detail: true });
+  return { ...answer, log: answer.log || log };
+};
 
 async function call(params: Data, cancelled: AbortSignal, run: Execute) {
   const input = params.arguments ?? {};
