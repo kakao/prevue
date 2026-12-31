@@ -55,15 +55,15 @@ test('한 파일짜리 슬라이스도 역참조와 동급 참조, 내부 경로
   ]);
 });
 
-test('이전 중인 화면도 하위 공개 진입점을 쓰며 하위가 기존 화면을 다시 부르지 않는다', async t => {
+test('레이어 밖의 파일은 허용하지 않는다', async t => {
   assert.deepEqual(await fixture(t, {
-    'lint/migration.json': '{"src/components/Old.tsx":[]}',
-    'src/components/Old.tsx': "import '../features/open';\nimport '../features/open/ui/Button'",
-    'src/features/open/index.ts': "export * from './ui/Button'",
-    'src/features/open/ui/Button.tsx': "import '../../../components/Old'",
+    'src/old.ts': 'useEffect(fn)',
+    'src/components/Old.tsx': '',
+    'src/app/start.ts': '',
   }), [
-    ['Old.tsx', 2, 'fsd/no-public-api-sidestep'],
-    ['Button.tsx', 1, 'fsd/forbidden-imports'],
+    ['Old.tsx', 1, 'fsd/layer'],
+    ['old.ts', 1, 'architecture/no-effect'],
+    ['old.ts', 1, 'fsd/layer'],
   ]);
 });
 
@@ -99,7 +99,7 @@ test('콜백 ref, 외부 구독, 통신 모듈과 순수 계산은 허용한다'
   assert.deepEqual(await lint('src/widgets/a/ui/Panel.tsx',
     "import { useSyncExternalStore } from 'react'; const A = () => <div ref={node => bind(node)}>{useSyncExternalStore(sub, read)}</div>"), []);
   assert.deepEqual(await lint('src/features/open/ui.ts', "const settings = { useEffect: true }; settings.useEffect"), []);
-  assert.deepEqual(await lint('src/runtime/api.ts', 'new EventSource(viewerGet.events)'), []);
+  assert.deepEqual(await lint('src/app/runtime/api.ts', 'new EventSource(viewerGet.events)'), []);
   assert.deepEqual(await lint('src/entities/a/model/size.ts', 'const size = (window: number) => window * 2'), []);
 });
 
@@ -119,19 +119,19 @@ test('뷰어 전체에서 브라우저 전송과 저수준 요청 우회를 막�
     "import * as http from '../runtime/access.js'", "export { signed } from '../runtime/access'",
     "export * from '../runtime/access'", "import('../runtime/access')", "require('../runtime/access')",
   ]) {
-    for (const file of ['src/app/start.ts', 'src/workspace/focus.ts', 'src/components/Panel.tsx']) {
+    for (const file of ['src/app/entry/start.ts', 'src/app/workspace/focus.ts', 'src/app/components/Panel.tsx']) {
       assert.ok((await lint(file, code)).some(m => m.ruleId === 'architecture/direct-network'), code);
     }
   }
 });
 
 test('전송과 그림 요청, 번역 파일 읽기만 역할별로 허용한다', async () => {
-  assert.deepEqual(await lint('src/runtime/access.ts', 'fetch(url)'), []);
-  assert.deepEqual(await lint('src/preparation/entry-start.ts', "import {preparationStatus} from '../runtime/access'"), []);
-  assert.deepEqual(await lint('src/runtime/pictures.ts', "import {request} from './access'; request(path)"), []);
-  assert.deepEqual(await lint('src/app/start.ts', "import {post} from '../runtime/api'; post(url)"), []);
-  assert.deepEqual(await lint('src/runtime/strings.ts', 'fetch(new URL(`../strings/${language}.json`, here))'), []);
-  for (const file of ['src/runtime/strings.ts', 'src/runtime/pictures.ts', 'src/runtime/api.ts', 'src/shared/api/live.ts']) {
+  assert.deepEqual(await lint('src/app/runtime/access.ts', 'fetch(url)'), []);
+  assert.deepEqual(await lint('src/app/preparation/entry-start.ts', "import {preparationStatus} from '../runtime/access'"), []);
+  assert.deepEqual(await lint('src/app/runtime/pictures.ts', "import {request} from './access'; request(path)"), []);
+  assert.deepEqual(await lint('src/app/start.ts', "import {post} from './runtime/api'; post(url)"), []);
+  assert.deepEqual(await lint('src/app/runtime/strings.ts', 'fetch(new URL(`../strings/${language}.json`, here))'), []);
+  for (const file of ['src/app/runtime/strings.ts', 'src/app/runtime/pictures.ts', 'src/app/runtime/api.ts', 'src/shared/api/live.ts']) {
     assert.deepEqual((await lint(file, "fetch('/status')")).map(m => m.ruleId), ['architecture/direct-network']);
   }
 });
@@ -149,7 +149,7 @@ test('배포하는 HTML과 정적 스크립트도 통신 경계를 지킨다', a
 
 test('전송 모듈도 저수준 요청을 그대로 내보낼 수 없다', async () => {
   const code = "import { request as send } from './access'; export {send}";
-  assert.deepEqual((await lint('src/runtime/api.ts', code)).map(m => m.ruleId), ['architecture/direct-network']);
+  assert.deepEqual((await lint('src/app/runtime/api.ts', code)).map(m => m.ruleId), ['architecture/direct-network']);
 });
 
 test('순수 로직은 DOM과 React를 타입으로도 읽지 않는다', async () => {
@@ -161,18 +161,6 @@ test('순수 로직은 DOM과 React를 타입으로도 읽지 않는다', async 
   ]) {
     assert.deepEqual((await lint('src/entities/file/model/logic.tsx', code)).map(m => m.ruleId), ['architecture/pure-logic'], code);
   }
-});
-
-test('기존 호출 하나만 허용하며 같은 파일에서 복제하거나 교체할 수 없다', async t => {
-  const name = 'src/old.ts';
-  const hook = "import {useEffect} from 'react';\nuseEffect(fn)";
-  const [message] = await lint(name, hook);
-  const baseline = { 'lint/migration.json': JSON.stringify({ [name]: [message.ruleId + ' ' + message.message] }) };
-  assert.deepEqual(await fixture(t, { ...baseline, [name]: '\n' + hook }), []);
-  assert.deepEqual(await fixture(t, { ...baseline, [name]: hook + ';\nuseEffect(fn)' }), [['old.ts', 3, 'architecture/no-effect']]);
-  assert.deepEqual(await fixture(t, { ...baseline, [name]: hook.replace('fn', 'next'), 'src/new.ts': '' }), [
-    ['migration.json', 1, 'fsd/unused-exception'], ['new.ts', 1, 'fsd/layer'], ['old.ts', 2, 'architecture/no-effect'],
-  ]);
 });
 
 test('슬라이스의 index.ts만 공개하며 shared와 app에는 슬라이스를 강제하지 않는다', async t => {
@@ -192,12 +180,4 @@ test('슬라이스의 index.ts만 공개하며 shared와 app에는 슬라이스�
     ['model.ts', 1, 'fsd/forbidden-imports'],
     ['read.mts', 1, 'fsd/forbidden-imports'],
   ]);
-});
-
-test('예외 파일이 없어도 레이어를 강제하고 예외로 토큰 검사를 끌 수 없다', async t => {
-  assert.deepEqual(await fixture(t, { 'src/new.ts': '' }), [['new.ts', 1, 'fsd/layer']]);
-  assert.deepEqual(await fixture(t, {
-    'src/bad.css': '.a { padding: 12px }',
-    'lint/migration.json': '{"src/bad.css":["viewer/raw-space 12px"]}',
-  }), [['migration.json', 1, 'fsd/unused-exception'], ['bad.css', 1, 'viewer/raw-space']]);
 });

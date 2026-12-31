@@ -5,7 +5,7 @@ import choice from '../../../server/app/src/test/contract/viewer.state.choice.js
 import stale from '../../../server/app/src/test/contract/viewer.state.stale.json';
 import busy from '../../../server/app/src/test/contract/viewer.state.busy.json';
 import error from '../../../server/app/src/test/contract/viewer.state.error.json';
-import type { ViewerState } from '../src/state';
+import type { ViewerState } from '../src/entities/session';
 
 export const exampleNames = ['board', 'focus', 'tabs', 'choice', 'stale', 'busy', 'error'] as const;
 const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';

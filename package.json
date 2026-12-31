@@ -6,8 +6,8 @@
   "scripts": {
     "build": "npm run build -w prevue-viewer",
     "build-storybook": "npm run build-storybook -w prevue-viewer",
-    "typecheck": "npm run typecheck --workspaces && node tools/check-dependencies.mjs",
-    "test": "node --test tools/check-dependencies.test.mjs && vitest run src/clients/sdk/src src/clients/viewer/src src/clients/agent/src src/launcher/src"
+    "typecheck": "npm run typecheck --workspaces && tsc -p src/export/native && node tools/check-dependencies.mjs",
+    "test": "node --test tools/check-dependencies.test.mjs src/export/native/build.test.mts && vitest run src/clients/sdk/src src/clients/viewer/src src/clients/agent/src src/launcher/src"
   },
   "devDependencies": {
     "typescript": "5.9.3",

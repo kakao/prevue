@@ -65,7 +65,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, recent = NO_R
   const reveal = useCallback((row: HTMLDivElement | null) => { row?.scrollIntoView({ block: 'nearest' }); }, [at, rows]);
 
   const keydown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (rows.length) setChosen(stepSelection(at, e.key === 'ArrowDown' ? 1 : -1, rows.length));

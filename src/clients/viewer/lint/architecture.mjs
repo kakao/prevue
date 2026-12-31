@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { findVariable, getPropertyName, getStaticValue, ReferenceTracker } from '@eslint-community/eslint-utils';
 
 const effects = new Set(['useEffect', 'useLayoutEffect']);
@@ -17,11 +16,7 @@ function value(context, node) {
 }
 
 function use(context, node, name) {
-  const call = node.parent.type === 'CallExpression' && node.parent.callee === node ? node.parent : node;
-  const owner = context.sourceCode.getAncestors(node).reverse().find(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator');
-  const text = context.sourceCode.getText(call).replaceAll('\r\n', '\n');
-  const id = createHash('sha256').update(text).digest('hex').slice(0, 12);
-  context.report({ node, message: [name, owner?.id?.name, id].filter(Boolean).join(' ') });
+  context.report({ node, message: name });
 }
 
 function references(context, specifier) {
@@ -112,21 +107,21 @@ function translation(node) {
 
 function directNetwork(context) {
   const file = path.relative(context.cwd, context.filename).split(path.sep).join('/');
-  const api = file === 'src/runtime/api.ts';
-  const pictures = file === 'src/runtime/pictures.ts';
+  const api = file === 'src/app/runtime/api.ts';
+  const pictures = file === 'src/app/runtime/pictures.ts';
 
   function checkAccess(node, specifiers) {
     const source = value(context, node);
     if (typeof source !== 'string') return;
     const specifier = source.split(/[?#]/)[0];
     const target = specifier.startsWith('/') ? specifier.slice(1) : path.posix.join(path.posix.dirname(file), specifier);
-    if (!/^src\/runtime\/access(?:\.[cm]?[jt]s)?$/.test(target)) return;
+    if (!/^src\/app\/runtime\/access(?:\.[cm]?[jt]s)?$/.test(target)) return;
     if (!specifiers) return use(context, node, source);
     for (const spec of specifiers) {
       if (spec.importKind === 'type' || spec.exportKind === 'type') continue;
       const name = spec.imported?.name ?? (spec.type === 'ExportSpecifier' ? spec.local.name : null);
       if (name === 'access' || name === 'query') continue;
-      const allowed = (name === 'preparationStatus' && file.startsWith('src/preparation/')) ||
+      const allowed = (name === 'preparationStatus' && file.startsWith('src/app/preparation/')) ||
         (name === 'request' && (api || pictures));
       if (allowed && spec.type === 'ImportSpecifier') {
         for (const ref of references(context, spec)) {
@@ -147,9 +142,9 @@ function directNetwork(context) {
     'Program:exit'() {
       const tracker = new ReferenceTracker(context.sourceCode.scopeManager.globalScope, { globalObjectNames: browser });
       for (const { node, info } of tracker.iterateGlobalReferences(transportGlobals)) {
-        if (info === 'fetch' && file === 'src/runtime/access.ts') continue;
+        if (info === 'fetch' && file === 'src/app/runtime/access.ts') continue;
         if (info === 'EventSource' && api) continue;
-        if (info === 'fetch' && file === 'src/runtime/strings.ts' && translation(node)) continue;
+        if (info === 'fetch' && file === 'src/app/runtime/strings.ts' && translation(node)) continue;
         use(context, node, info);
       }
     },

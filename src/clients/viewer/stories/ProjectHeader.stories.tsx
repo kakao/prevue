@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import { HelpButton } from '../src/features/shortcut-help';
-import { useMessages } from '../src/messages';
+import { useMessages } from '../src/shared/i18n/context';
 import { ProjectHeader } from '../src/widgets/project-header';
 import { exampleArgs, examples } from './examples';
 import { ExamplePill } from './status';

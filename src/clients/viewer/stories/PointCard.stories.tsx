@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import '../static/style.css';
-import { PointCard, PointCardLayer, type PointActions } from '../src/components/PointOverlay';
+import { PointCard, PointCardLayer, type PointActions } from '../src/widgets/point';
 import { asyncImage, cardOf, find, flat, hit, nia, pearl, PX, rectOf, SHOT, type Picked } from './point-tree';
 import { pearlCard } from './workspace';
 import './point-card.css';

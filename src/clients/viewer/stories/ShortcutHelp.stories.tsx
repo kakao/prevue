@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import logo from '../assets/prevue.svg';
 import { ShortcutHelp, toggleHelp } from '../src/features/shortcut-help';
-import { useMessages } from '../src/messages';
-import { shortcutTable, type ShortcutActions } from '../src/shortcuts';
+import { useMessages } from '../src/shared/i18n/context';
+import { shortcutTable, type ShortcutActions } from '../src/app/shortcuts';
 
 const idle: ShortcutActions = {
   screen: () => 'board', tabCount: () => 0, helpOpen: () => true,

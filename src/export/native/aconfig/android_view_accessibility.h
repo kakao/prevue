@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/aconfig_from_binary.py
+// 생성: tools/headers/aconfig_from_binary.mts
 #include <stdbool.h>
 #define ANDROID_VIEW_ACCESSIBILITY(FLAG) ANDROID_VIEW_ACCESSIBILITY_##FLAG
 #define ANDROID_VIEW_ACCESSIBILITY_A11Y_BUTTON_USABILITY_IMPROVEMENTS 0

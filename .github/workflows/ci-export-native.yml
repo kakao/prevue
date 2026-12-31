@@ -1,5 +1,5 @@
 # Builds the drawing module of the HTML export from pinned sources and compares it with the committed one.
-# Only a change to its sources, its layoutlib version or this file builds it; every other PR passes after the check out.
+# Rebuild only when the sources, Node or layoutlib version, or this workflow changes.
 # To replace the committed module, unpack the artifact of a run into src/export/native/dist.
 name: CI export native
 
@@ -29,7 +29,7 @@ jobs:
           set -eu
           BUILD=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            CHANGED="$(git diff --name-only HEAD^1 HEAD -- src/export/native src/server/gradle/libs.versions.toml .github/workflows/ci-export-native.yml)"
+            CHANGED="$(git diff --name-only HEAD^1 HEAD -- src/export/native .node-version src/server/gradle/libs.versions.toml .github/workflows/ci-export-native.yml)"
             [ -n "$CHANGED" ] || BUILD=false
           fi
           echo "build=$BUILD" | tee -a "$GITHUB_OUTPUT"
@@ -41,7 +41,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Python
+      - name: Set up Node for development
+        if: ${{ steps.decide.outputs.build == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Set up Python for Emscripten
         if: ${{ steps.decide.outputs.build == 'true' }}
         uses: actions/setup-python@v5
         with:
@@ -49,7 +55,7 @@ jobs:
 
       - name: Build
         if: ${{ steps.decide.outputs.build == 'true' }}
-        run: python3 src/export/native/build.py --out "$RUNNER_TEMP/dist"
+        run: node src/export/native/build.mts --out "$RUNNER_TEMP/dist"
 
       - name: Upload the module
         if: ${{ steps.decide.outputs.build == 'true' }}

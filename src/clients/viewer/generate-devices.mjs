@@ -6,7 +6,7 @@ import Ajv from 'ajv';
 const root = dirname(fileURLToPath(import.meta.url));
 const specs = resolve(root, '../../../plugin/devices');
 const schemaFile = 'schema/device.schema.json';
-const target = resolve(root, 'src/runtime/devices.ts');
+const target = resolve(root, 'src/app/runtime/devices.ts');
 
 const dp = (px, dpi) => Math.round(px / dpi * 160 * 100) / 100;
 const corners = value => Array.isArray(value) ? value : [value, value, value, value];

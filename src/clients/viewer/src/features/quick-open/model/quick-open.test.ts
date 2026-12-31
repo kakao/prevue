@@ -1,3 +1,4 @@
+import { createPreviewFiles } from '../../../entities/preview-files';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuickOpen, type OpenSteps } from './quick-open';
 
@@ -7,12 +8,13 @@ const choice = { path: '/a.kt', fn: null };
 function setup() {
   const steps: OpenSteps[] = [], replies: Array<(files: typeof file[]) => void> = [];
   let stored: string[] = [];
+  const source = createPreviewFiles<typeof file>(() => new Promise(resolve => { replies.push(files => resolve({ ready: true, files })); }));
   const quickOpen = createQuickOpen({
-    loadFiles: () => new Promise(resolve => { replies.push(files => resolve({ ready: true, files })); }),
+    source,
     openPreview: (_, given) => { steps.push(given); },
     recent: { read: () => stored, write: paths => { stored = paths; } },
   });
-  return { quickOpen, steps, replies, stored: () => stored };
+  return { quickOpen, source, steps, replies, stored: () => stored };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -30,15 +32,28 @@ describe('createQuickOpen', () => {
     expect(opener.focus).toHaveBeenCalledOnce();
   });
 
-  it('keeps the newest list when answers arrive out of order', async () => {
-    const { quickOpen, replies } = setup();
+  it('fetches again on reopen before the previous request completes', async () => {
+    const { quickOpen, replies, source } = setup();
     quickOpen.open();
-    quickOpen.filesChanged();
+    quickOpen.close();
+    quickOpen.open();
+    expect(replies).toHaveLength(2);
+    replies[1]([file]);
+    replies[0]([]);
+    await vi.runAllTimersAsync();
+    expect(source.getState().files).toEqual([file]);
+  });
+
+  it('keeps the newest list when answers arrive out of order', async () => {
+    const { quickOpen, source, replies } = setup();
+    quickOpen.open();
+    source.invalidate();
+    void source.load();
     replies[1]([file]);
     await vi.runAllTimersAsync();
     replies[0]([]);
     await vi.runAllTimersAsync();
-    expect(quickOpen.getState().files).toEqual([file]);
+    expect(source.getState().files).toEqual([file]);
   });
 
   it('ignores choices until the first one fails or the palette closes', () => {
@@ -87,11 +102,13 @@ describe('createQuickOpen', () => {
   });
 
   it('forgets everything on reset, including answers on the way', async () => {
-    const { quickOpen, replies } = setup();
+    const { quickOpen, source, replies } = setup();
     quickOpen.open();
     quickOpen.reset();
+    source.reset();
     replies[0]([file]);
     await vi.runAllTimersAsync();
-    expect(quickOpen.getState()).toMatchObject({ open: false, files: null });
+    expect(quickOpen.getState().open).toBe(false);
+    expect(source.getState().files).toBeNull();
   });
 });

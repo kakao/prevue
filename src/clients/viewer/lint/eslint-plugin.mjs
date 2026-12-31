@@ -15,10 +15,10 @@ const EASE_FN = /(?<![\w-])(?:cubic-bezier|steps|linear)\(/g;
 const COLOR_CONTEXT = /(?:\.style\.[\w$]+\s*=|setProperty\(\s*[^,()]*,|(?<![\w$])(?:color|background\w*|border\w*|outline\w*|fill|stroke|stopColor|floodColor|caretColor|accentColor|tone)\s*:)\s*$/;
 const ATTR_COLOR = /(?<![\w-])(?:fill|stroke|stop-color|flood-color|lighting-color|color)\s*=\s*(["'])(.*?)\1/gi;
 const SPACING = /^(padding|margin|gap|row-gap|column-gap|border.*radius)/;
-const SCENE_DIR = 'src/scene';
-const SCENE_ENTRY = 'src/runtime/resize-scene.ts';
+const SCENE_DIR = 'src/app/scene';
+const SCENE_ENTRY = 'src/app/runtime/resize-scene.ts';
 const BOARD = 'src/widgets/preview-board/ui/PreviewCard.tsx';
-const COMPONENT = /^src\/(?:components\/|preparation\/.*\.tsx$|ViewerRoot\.tsx$)/;
+const COMPONENT = /^src\/(?:.*\/ui\/|(?:pages|widgets|features|shared)\/.*\.[jt]sx$|app\/(?:ViewerRoot|GalleryDetail|preparation\/scene)\.tsx$)/;
 
 export function scriptsOnly(html) {
   let out = '', last = 0;

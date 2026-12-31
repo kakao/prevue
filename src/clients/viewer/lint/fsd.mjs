@@ -4,11 +4,11 @@ import ts from 'typescript';
 import { isSliced, layerSequence, resolveImport } from '@feature-sliced/filesystem';
 import { linter, processScopedConfiguration } from 'steiger';
 
-export const layers = new Set(layerSequence);
+const layers = new Set(['app', 'pages', 'widgets', 'features', 'entities', 'shared']);
 
 function location(src, file) {
   const [name, slice] = path.relative(src, file).split(path.sep);
-  const layer = layers.has(name) ? name : 'app';
+  const layer = name;
   return { layer, slice: isSliced(layer) ? slice : null };
 }
 
@@ -44,12 +44,15 @@ function boundaries(root) {
     if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
     const from = location(src, file);
+    if (!layers.has(from.layer)) continue;
     for (const { fileName, pos } of ts.preProcessFile(text, true, true).importedFiles) {
       const spec = fileName.split(/[?#]/)[0];
       const target = resolveImport(spec, file, compiler, ts.sys.fileExists, ts.sys.directoryExists)
         ?? (spec.startsWith('.') ? path.resolve(path.dirname(file), spec) : null);
       if (!target?.startsWith(src + path.sep)) continue;
-      const code = violation(from, location(src, target), target, src);
+      const to = location(src, target);
+      if (!layers.has(to.layer)) continue;
+      const code = violation(from, to, target, src);
       if (!code) continue;
       const line = text.slice(0, pos).split('\n').length;
       diagnostics.push({ code, message: fileName, location: { path: file, start: { line } } });
@@ -63,6 +66,13 @@ const plugin = {
   ruleDefinitions: [{ name: 'fsd/boundaries', check: boundaries }],
 };
 const config = processScopedConfiguration([plugin, { rules: { 'fsd/boundaries': 'error' } }], null);
+
+export function layerFindings(dir, files) {
+  return files.filter(file => {
+    const [folder, layer] = path.relative(dir, file).split(path.sep);
+    return folder === 'src' && !layers.has(layer);
+  }).map(file => [file, 1, 'fsd/layer', '원본은 app, pages, widgets, features, entities, shared 중 한 곳에 둔다']);
+}
 
 export async function fsdFindings(dir) {
   const src = path.join(dir, 'src');

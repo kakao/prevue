@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/aconfig_from_binary.py
+// 생성: tools/headers/aconfig_from_binary.mts
 #include <stdbool.h>
 #define COM_ANDROID_INPUT_FLAGS(FLAG) COM_ANDROID_INPUT_FLAGS_##FLAG
 #define COM_ANDROID_INPUT_FLAGS_A11Y_CRASH_ON_INCONSISTENT_EVENT_STREAM 0

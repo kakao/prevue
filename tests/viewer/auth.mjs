@@ -43,7 +43,7 @@ try {
     };
   ` });
   await send('Page.navigate', { url: page });
-  const drawn = "document.querySelector('#boardView .card img')?.naturalWidth > 0";
+  const drawn = "document.querySelector('#boardView [data-part=card] img')?.naturalWidth > 0";
   await until(drawn);
   await mkdir('.cache', { recursive: true });
   await writeFile('.cache/auth-board.png', Buffer.from(await browser.screenshot(), 'base64'));
@@ -52,7 +52,7 @@ try {
   await send('Page.reload');
   await until('!window.beforeReload');
   await until(drawn);
-  const card = 'document.querySelector(\'#boardView .card[data-i="0"] img:not(.ghost)\')';
+  const card = 'document.querySelector(\'#boardView [data-part=card][data-i="0"] img:not(.ghost)\')';
   await until(`${card}?.naturalWidth > 0`);
   const before = await evaluate(`({ path: ${card}.dataset.url, src: ${card}.currentSrc })`);
   const result = await serverFetch(new URL('/card', url), { method: 'POST', body: JSON.stringify({ index: 0, force: true }) });
@@ -67,7 +67,7 @@ try {
   await until(`!window.beforeReload && ${updated}`);
   assert.deepEqual(subscriptions.slice(opened), Array(2).fill({ path: '/events', method: 'GET' }));
   console.log('보드 PNG 교체와 상태 구독 재연결 뒤 최신 카드 확인');
-  await evaluate("document.querySelector('#boardView .card .go').click()");
+  await evaluate("document.querySelector('#boardView [data-part=card] [data-part=open]').click()");
   await until("!document.querySelector('#focusView').hidden && document.querySelector('#shot').naturalWidth > 0");
   await writeFile('.cache/auth-focus.png', Buffer.from(await browser.screenshot(), 'base64'));
   await until("document.querySelector('#shot').dataset.url?.startsWith('/stream') && document.querySelector('#shot').src.startsWith('blob:')");

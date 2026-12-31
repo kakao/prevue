@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { createMessages } from '../src/messages';
+import { createMessages } from '../src/shared/i18n/messages';
 import en from '../assets/strings/en.json';
 import ko from '../assets/strings/ko.json';
 import board from '../../../server/app/src/test/contract/viewer.state.board.json';

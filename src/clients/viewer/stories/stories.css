@@ -1,9 +1,9 @@
 body { margin: 0; background: var(--surface); color: var(--on-surface); font: var(--type-body-medium); }
 .story-surface { box-sizing: border-box; min-height: 100vh; background: var(--surface); color: var(--on-surface); font: var(--type-body-medium); padding: var(--space-24); }
-[data-force="hover"] .card .cstage { box-shadow: 0 0 0 1px var(--outline-emphasized); }
-[data-force="hover"] .card .go { padding: 0 var(--space-8) 0 var(--space-6); background: var(--surface-container-high); }
-[data-force="hover"] .card .go-t { max-width: 80px; opacity: 1; margin-left: var(--space-4); }
-[data-force="press"] .card .go { background: var(--state-pressed); color: var(--on-surface); scale: var(--motion-press-scale); }
+[data-force="hover"] [data-part=card] [data-part=stage] { box-shadow: 0 0 0 1px var(--outline-emphasized); }
+[data-force="hover"] [data-part=card] [data-part=open] { padding: 0 var(--space-8) 0 var(--space-6); background: var(--surface-container-high); }
+[data-force="hover"] [data-part=card] [data-part=open-label] { max-width: 80px; opacity: 1; margin-left: var(--space-4); }
+[data-force="press"] [data-part=card] [data-part=open] { background: var(--state-pressed); color: var(--on-surface); scale: var(--motion-press-scale); }
 .story-surface h1 { font: var(--type-title-medium); }
 .story-surface h2 { font: var(--type-title-small); }
 .story-surface pre, .story-surface code { font: var(--type-code-small); white-space: pre-wrap; overflow-wrap: anywhere; }

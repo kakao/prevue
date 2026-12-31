@@ -1,5 +1,5 @@
-import { post } from '../runtime/api';
-import { flash } from '../runtime/capsule';
+import { post } from './runtime/api';
+import { flash } from './runtime/capsule';
 
 export const revealProject = () => { post('reveal', {}); };
 

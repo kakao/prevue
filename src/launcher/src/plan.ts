@@ -1,0 +1,282 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { call, type Data, objectOf, read, repoKey, say } from './common.ts';
+import {
+  dumpHosts, dumpPath, dumpWhy, files, moduleDir, pick, pickFresh, pickProvider, resourceApks, resourceVariant,
+  settingsModules, variantsObserved,
+} from './project.ts';
+
+export function localTime(ms: number) {
+  const date = new Date(ms);
+  return new Date(ms - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+}
+
+export function plan(repo: string, module: string, file: string, toolchain: boolean,
+  gradleJdk: string, projects: string): [Data, number] {
+  const moddir = moduleDir(repo, module);
+  let variants = variantsObserved(repo, module), observedFrom = '';
+  if (!variants.length) {
+    for (const name of settingsModules(repo)) {
+      variants = variantsObserved(repo, name);
+      if (variants.length) {
+        observedFrom = name;
+        break;
+      }
+    }
+  }
+  const rows = resourceApks(repo);
+  const folder = join(projects, repoKey(repo));
+  const prefix = module.replace(/^:+/, '').replaceAll(':', '_') + '-';
+  const records: string[] = [], known: string[] = [];
+  let hint;
+  for (const name of files(folder)) {
+    if (!name.endsWith('.json')) continue;
+    if (name.startsWith(prefix)) records.push(name.slice(prefix.length, -5));
+    const dump = objectOf(read(join(folder, name)));
+    if (Array.isArray(dump.variantsKnown)) known.push(...dump.variantsKnown);
+    if (dump.defaultHint && Object.keys(dump.defaultHint).length) hint ||= dump.defaultHint;
+  }
+
+  const fresh = pickFresh(moddir, variants);
+  const choices = variants.length ? variants : known;
+  const [chosen, by] = fresh.variant ? [fresh.variant, 'fresh'] : choices.length ? pick(choices, hint) : ['debug', 'assumed'];
+  const dump = chosen && dumpPath(projects, repo, module, chosen);
+  const [java, source = ''] = gradleJdk.split('\t');
+  let why = dump && existsSync(dump) ? dumpWhy(dump) : '';
+  const out: Data = {
+    ok: false, repo, module, toolchain, variant: chosen || null, variantChosenBy: by || null, variantsObserved: variants,
+    classpath: dump && existsSync(dump) && !why ? dump : null, gradleJdk: java || null, gradleJdkFrom: source,
+  };
+  if (fresh.variant && fresh.time) out.variantBuiltAt = localTime(fresh.time);
+  const others = records.filter(record => record !== chosen);
+  if (chosen && others.length && !out.classpath) out.variantChanged = { from: others };
+  if (!variants.length && known.length) out.variantsKnown = [...new Set(known)].sort();
+  if (why) out.dumpOutdated = dump;
+  if (observedFrom) out.variantsObservedFrom = observedFrom;
+  if (rows.length) {
+    out.resourceApks = rows;
+    out.moduleHasResourceApk = rows.some(row => row.module === module && (!chosen || row.variant === chosen));
+  }
+
+  let provider = '';
+  let options: string[] = [];
+  const choose: string[] = chosen ? [] : ['variant'];
+  if (chosen && rows.length && !out.moduleHasResourceApk) {
+    const [app, reason, left] = pickProvider(rows, module, folder);
+    if (app) {
+      const appDump = dumpPath(projects, repo, app, resourceVariant(repo, app, chosen));
+      const usable = !dumpWhy(appDump);
+      if (!out.classpath && usable && dumpHosts(appDump, repo, module)) {
+        Object.assign(out, { classpath: appDump, host: app, hostChosenBy: reason });
+        delete out.variantChanged;
+        delete out.dumpOutdated;
+        why = '';
+      } else {
+        provider = app;
+        Object.assign(out, { resourcesFrom: app, resourcesFromBy: reason, resourcesClasspath: usable ? appDump : null });
+      }
+    } else {
+      choose.push('resourcesFrom');
+      options = left;
+    }
+  }
+
+  const warmup = { file, module: file ? undefined : module, resourcesFrom: provider, project: repo };
+  if (choose.length) {
+    out.need = 'choose';
+    out.choose = choose;
+    out.hint = 'variant means no debug variant was observed — give one as variant. ' +
+      'resourcesFrom: give the one module in resourceApks with the resources and theme to draw this screen as resourcesFrom';
+    out.nextCall = choose.includes('resourcesFrom') ? call('warmup', warmup, 'resourcesFrom', options) :
+      variants.length ? call('warmup', warmup, 'variant', variants.slice(0, 8)) : call('warmup', warmup);
+    return [out, 2];
+  }
+  if (out.classpath && toolchain && (!provider || out.resourcesClasspath)) {
+    out.ok = true;
+    out.nextCall = call('start', { classpath: out.classpath, resourcesFrom: out.resourcesClasspath, show: file });
+    return [out, 0];
+  }
+  out.need = 'setup';
+  if (why) out.why = "the dump can't be used — " + why;
+  out.nextCall = call('warmup', warmup);
+  return [out, 1];
+}
+
+const questions: Record<string, string> = {
+  module: 'choose-module', resourcesFrom: 'choose-app', variant: 'choose-variant',
+};
+
+function chooseOptions(out: Data): [string, string[]] {
+  for (const slot of [out.nextCall, out.thenCall]) {
+    if (questions[slot?.choose]) return [questions[slot.choose], slot.options || []];
+  }
+  const choose = out.choose || [];
+  if (choose.includes('module')) return ['choose-module', out.modules || []];
+  if (choose.includes('resourcesFrom')) {
+    return ['choose-app', [...new Set<string>((out.resourceApks || []).map((row: Data) => row.module))].sort()];
+  }
+  if (choose.includes('variant')) return ['choose-variant', out.variantsObserved || []];
+  return ['', []];
+}
+
+function runtimeTell(out: Data) {
+  const parts = [];
+  if (out.jdk) {
+    parts.push(out.jdkVersion ? say('jdk-old', { jdk: out.jdk, version: out.jdkVersion }) :
+      out.jdkSearched ? say('jdk-searched') : say('jdk-none', { jdk: out.jdk }), say('jdk'));
+  }
+  if (out.sdk) parts.push(say('sdk', { sdk: out.sdk }));
+  return [...parts, say('again')].join(' ');
+}
+
+export function runtimeMissing(jdk: string, found = '', sdk = '', jdkFrom = ''): Data {
+  const out: Data = { ok: false, missing: [] };
+  const errors: string[] = [];
+  if (jdk) {
+    out.missing.push('jdk');
+    out.jdk = jdk;
+    if (found) {
+      out.jdkVersion = found;
+      errors.push('Java ' + found + ' at ' + jdk + ' — the server needs 21 or later');
+    } else if (jdkFrom === 'none') {
+      out.jdkSearched = true;
+      errors.push('No Java 21 or later found (PREVUE_JDK unset; looked at Android Studio, JAVA_HOME, JavaVirtualMachines, Homebrew and SDKMAN)');
+    } else {
+      errors.push('No java at ' + jdk + '/bin/java');
+    }
+  }
+  if (sdk) {
+    out.missing.push('sdk');
+    out.sdk = sdk;
+    errors.push('No Android SDK platform at ' + sdk + '/platforms/*/android.jar');
+  }
+  return { ...out, error: errors.join('; '), tell: runtimeTell(out) };
+}
+
+export function withAsk(out: Data, missing: string[] = [], home = '') {
+  if (out.sandbox) {
+    if (!out.sandbox.restartNeeded) out.ask = say('sandbox', { config: out.sandbox.config, root: join(home, '.prevue') });
+    out.tell = say('sandbox-restart');
+  } else if (missing.includes('network')) {
+    out.tell = say('network');
+  } else if (missing.includes('jdk') || missing.includes('sdk')) {
+    out.tell = runtimeTell(out);
+  } else {
+    const [question, choices] = chooseOptions(out);
+    const options = choices.filter(Boolean);
+    const parts = question && options.length ? [say(question)] : [];
+    const resourcesOnly = missing.length === 1 && missing[0] === 'dump' && out.serverStale?.length === 1 &&
+      out.serverStale[0] === 'resources' && out.classpath && (!out.resourcesFrom || out.resourcesClasspath) &&
+      !out.variantChanged && !out.dumpOutdated && !out.lastRun;
+    if (!parts.length && resourcesOnly) return out;
+    if (missing.includes('toolchain')) {
+      parts.push(say(missing.includes('dump') ? 'toolchain-dump' : 'toolchain'));
+    } else if (missing.includes('dump')) {
+      const changed = out.variantChanged || out.dumpOutdated || out.serverStale?.length;
+      parts.push(say(out.serverStale?.includes('resources') ? 'dump-resources' : changed ? 'dump-changed' : 'dump'));
+    }
+    if (parts.length) {
+      if (options.length) out.options = options;
+      else parts.push(say('proceed'));
+      out.ask = parts.join(' ');
+    }
+  }
+  return out;
+}
+
+function codexSandbox(env: NodeJS.ProcessEnv) {
+  if (env.CODEX_SANDBOX_NETWORK_DISABLED !== '1') return;
+  const home = env.HOME || homedir();
+  const config = join(env.CODEX_HOME || join(home, '.codex'), 'config.toml');
+  const text = read(config);
+  const section = /^\[sandbox_workspace_write\][ \t]*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(text)?.[1] || '';
+  const body = [section, ...[...text.matchAll(/^sandbox_workspace_write\.(.*)$/gm)].map(match => match[1])].join('\n');
+  const roots = /^\s*writable_roots\s*=\s*\[(.*?)\]/ms.exec(body)?.[1] || '';
+  const writable = [...roots.matchAll(/"([^"]*)"/g)].some(match =>
+    [join(home, '.prevue'), '~/.prevue'].includes(match[1].replace(/\/+$/, '')));
+  const configured = writable && /^\s*network_access\s*=\s*true\b/m.test(body);
+  return { agent: 'codex', networkDisabled: true, configured, config, ...(configured ? { restartNeeded: true } : {}) };
+}
+
+export function doctor(input: Data, rc: number, alive: boolean, viewer: string, file: string, dmod: string,
+  blocked: boolean, blockedMsg: string, env: NodeJS.ProcessEnv, modules: string[] = [], stale: string[] = [],
+  noJdk = '', jdkVer = '', noSdk = '', jdkFrom = '', preparing: Data[] = [], lastRuns: Data[] = []): [Data, number] {
+  const out = { ...input };
+  const hosted = alive && out.module && (modules.length ? modules : [dmod]).includes(out.module);
+  if (hosted) {
+    rc = 0;
+    for (const key of ['need', 'choose', 'hint', 'why', 'dumpOutdated', 'variantChanged']) delete out[key];
+  } else if (alive && dmod && out.module && dmod !== out.module) alive = false;
+  let missing: string[] = [];
+  const sandbox = codexSandbox(env);
+  if (sandbox) {
+    out.sandbox = sandbox;
+    missing.push('sandbox');
+  }
+  if ((noJdk || noSdk) && !alive && !blocked && !('error' in out)) {
+    const { missing: needs, ok, error, tell, ...details } = runtimeMissing(noJdk, jdkVer, noSdk, jdkFrom);
+    missing.push(...needs);
+    Object.assign(out, details);
+  }
+  const runtime = missing.includes('jdk') || missing.includes('sdk');
+  if (out.toolchain === false) missing.push('toolchain');
+  if (!hosted && !('error' in out) && (rc === 2 || !out.classpath || (out.resourcesFrom && !out.resourcesClasspath))) {
+    missing.push('dump');
+  }
+  if (!alive || blocked) stale = [];
+  if (stale.length) {
+    out.serverStale = stale;
+    if (!missing.includes('dump')) missing.push('dump');
+  }
+  const running = new Set(preparing.map(item => item.command));
+  const held = missing.filter(item => (item === 'toolchain' && running.has('setup')) || (item === 'dump' && running.has('warmup')));
+  if (held.length || (running.has('warmup') && !hosted)) {
+    const at = held.length ? missing.indexOf(held[0]) : missing.length;
+    missing = missing.filter(item => !held.includes(item));
+    missing.splice(at, 0, 'preparing');
+    out.preparing = preparing;
+  }
+  if (held.includes('dump')) {
+    for (const key of ['need', 'choose', 'hint']) delete out[key];
+    if (rc === 2) rc = 1;
+  }
+  const finished = lastRuns.filter(run => !running.has(run.command));
+  if (!hosted && !missing.includes('dump') && !('error' in out) &&
+      finished.some(run => run.command === 'warmup' && run.nextCall?.choose)) missing.push('dump');
+  const last = finished.find(run => missing.includes(run.command === 'setup' ? 'toolchain' : 'dump'));
+  if (last) out.lastRun = last;
+  if (blocked) {
+    missing.push('network');
+    out.networkBlocked = true;
+    out.error = blockedMsg;
+  } else if (!alive) missing.push('server');
+  out.server = alive;
+  if (viewer) out.viewer = viewer;
+  out.missing = missing;
+  if (runtime) {
+    delete out.choose;
+    if (rc === 2) rc = 1;
+  }
+  if (rc !== 2) delete out.need;
+  const next = out.nextCall;
+  delete out.nextCall;
+  delete out.thenCall;
+  if (!blocked) {
+    let dump = !stale.length || next?.tool === 'warmup' ? next : call('warmup', { file, resourcesFrom: out.resourcesFrom });
+    if (last?.nextCall?.tool === 'warmup' && last.nextCall.choose) dump = last.nextCall;
+    if (runtime) out.nextCall = call('doctor', { file });
+    else if (missing.includes('toolchain')) {
+      out.nextCall = call('setup');
+      if (missing.includes('dump') && dump) out.thenCall = dump;
+      else if (file) out.thenCall = call('show', { target: file });
+    } else if (missing.includes('dump')) {
+      if (dump) out.nextCall = dump;
+    } else if (missing.includes('preparing') || !missing.includes('server') || next) {
+      out.nextCall = call('show', { target: file });
+    }
+  }
+  withAsk(out, missing, env.HOME || homedir());
+  out.ok = !missing.length && !('error' in out);
+  return [out, rc === 2 || ('error' in out && !blocked) ? 2 : missing.length ? 1 : 0];
+}

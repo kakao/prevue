@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from 'vitest';
 import tabs from '../../../../server/app/src/test/contract/viewer.state.tabs.json';
-import { startViewer } from '../session';
-import { session, store } from '../runtime/store';
-import { transition } from '../runtime/motion';
-import { connect, createViewerStream, fetchGalleryCard, post, postBody } from '../runtime/api';
-import { startStream, stopStream } from '../runtime/pictures';
-import type { Workspace } from '../workspace/focus';
+import { startViewer } from './session';
+import { session, store } from './runtime/store';
+import { transition } from './runtime/motion';
+import { connect, createViewerStream, fetchGalleryCard, post, postBody } from './runtime/api';
+import { startStream, stopStream } from './runtime/pictures';
+import type { Workspace } from './workspace/focus';
 
 const feed = vi.hoisted(() => ({ access: false, request: vi.fn() }));
-vi.mock('../runtime/access', () => feed);
+vi.mock('./runtime/access', () => feed);
 vi.mock('../widgets/preview-board', () => ({ clearTrees: vi.fn() }));
-vi.mock('../runtime/strings', () => ({ phrase: (key: string) => key }));
-vi.mock('../runtime/motion', () => ({ transition: vi.fn() }));
-vi.mock('../workspace/point', () => ({ noteShown: vi.fn() }));
-vi.mock('../workspace/focus', () => ({}));
+vi.mock('./runtime/strings', () => ({ phrase: (key: string) => key }));
+vi.mock('./runtime/motion', () => ({ transition: vi.fn() }));
+vi.mock('./workspace/point', () => ({ noteShown: vi.fn() }));
+vi.mock('./workspace/focus', () => ({}));
 
 class Source {
   static opened: Source[] = [];

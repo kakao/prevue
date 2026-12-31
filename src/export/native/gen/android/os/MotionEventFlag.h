@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/aidl_stub.py
+// 생성: tools/headers/aidl_stub.mts
 #include <cstdint>
 #include <string>
 #include <android/os/IInputConstants.h>
