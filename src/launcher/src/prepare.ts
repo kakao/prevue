@@ -9,7 +9,7 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as auth from './auth.ts';
 import { lastJson } from './background.ts';
-import { ROOT, binary, executionHome, objectOf, read, say, workerArgs, workerArgv, type Call, type Data, type Result } from './common.ts';
+import { LAUNCHER, ROOT, binary, executionHome, objectOf, read, say, workerArgs, workerArgv, type Call, type Data, type Result } from './common.ts';
 import { commandOf, signal0 } from './records.ts';
 import { terminateGroup } from './process.ts';
 
@@ -223,7 +223,7 @@ export async function stopServers() {
       const { pid } = objectOf(read(join(directory, 'server.json')));
       if (!Number.isInteger(pid) || pid <= 1) continue;
       const command = commandOf(pid)?.trim();
-      const previous = join(dirname(import.meta.dirname), 'prevue_prepare.py') + ' serve ' + directory;
+      const previous = join(LAUNCHER, 'prevue_prepare.py') + ' serve ' + directory;
       if (!command?.endsWith(serveArgs(directory).slice(1).join(' ')) && !command?.endsWith(previous)) continue;
       process.kill(pid, 'SIGTERM');
       for (let i = 0; i < 40 && existsSync(directory); i++) await delay(25);

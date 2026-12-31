@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
@@ -17,8 +17,10 @@ export type Call = {
   signal?: AbortSignal;
 };
 
-const tree = resolve(import.meta.dirname, '../..');
-export const CHECKOUT = existsSync(join(tree, 'server')) ? dirname(tree) : '';
+const source = import.meta.filename.endsWith('.ts');
+const tree = resolve(import.meta.dirname, source ? '../..' : '..');
+export const CHECKOUT = source ? dirname(tree) : '';
+export const LAUNCHER = join(tree, 'launcher');
 export const ROOT = CHECKOUT ? join(CHECKOUT, 'plugin') : dirname(tree);
 export const DIST = CHECKOUT ? join(CHECKOUT, 'build/plugin') : ROOT;
 export const CONTRACT = join(tree, 'contract/commands.json');
@@ -114,7 +116,7 @@ export function call(tool: string, args: Data = {}, choose?: string, options?: u
 }
 
 export function workerArgs(input: Data) {
-  return [process.execPath, join(import.meta.dirname, 'worker.ts'), JSON.stringify(input)];
+  return [process.execPath, join(LAUNCHER, source ? 'src/worker.ts' : 'worker.js'), JSON.stringify(input)];
 }
 
 export function workerArgv(call: Call, command: string, given: Data, port = '', key = '') {

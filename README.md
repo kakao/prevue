@@ -127,7 +127,7 @@ With Prevue, every worktree gets its own lightweight server.
 
 ### Requirements
 
-- **macOS** with the Command Line Tools (`python3`) — if they're missing, the agent opens the installer for you.
+- **macOS** with [Node.js 24 or newer](https://nodejs.org/). The plugin includes its JavaScript dependencies. No Python or npm install is needed.
 - **Java** — with Android Studio Ladybug (2024.2) or newer installed, there's nothing to set up, even if your project uses JDK 17.
   - Older Android Studio releases bring Java 17, which the preview server can't run on.
   - Without Android Studio, install JDK 21 or later. `brew install openjdk@25` needs no sudo, and Prevue finds it there (or under `Library/Java/JavaVirtualMachines` or SDKMAN) by itself. 25 or later starts about a second faster.
@@ -172,7 +172,7 @@ The plugin brings Prevue's tools (an MCP server) along, and your agent runs Prev
 | Claude Code | `claude mcp list` shows `plugin:prevue:prevue` as connected | Reconnect it in `/mcp`, or restart Claude Code |
 | Codex | `codex mcp list` shows `prevue` as enabled | Restart Codex |
 
-If it still doesn't connect, run `xcode-select -p`. Without the Command Line Tools the tools can't start.
+If it still doesn't connect, check `node --version`. Prevue looks for Node.js 24 or newer on the agent's `PATH`, then in Homebrew. If necessary, add a supported version to `PATH` and restart the agent.
 
 **If you decline a permission request**, the agent stops there and doesn't try another way. Ask again when you're ready and allow it. In Codex, choose **Always allow** once for `setup` and `warmup`.
 

@@ -4,15 +4,15 @@ Use the Node.js version in `.node-version` for development. Run these commands f
 
 | Command | Purpose |
 | --- | --- |
-| `npm ci` | Install all four workspaces from one lockfile |
+| `npm ci` | Install all workspaces from one lockfile |
 | `npm run typecheck` | Check types and dependency boundaries |
 | `npm test` | Run dependency checks against examples and run unit tests |
 | `npm run build` | Build the viewer |
 | `npm run build-storybook` | Build the component catalog |
 
 The SDK uses neither DOM nor Node.js APIs. The viewer and agent can import the SDK.
-The agent and launcher target Node.js 24 or later for the planned runtime migration.
-The shipped plugin still uses Python.
+The MCP server, agent and launcher run on Node.js 24 or later. `sh tools/bake-plugin.sh build/plugin` bundles them with their dependencies.
+Development tools and tests still use Python.
 
 ## Submitting Pull Requests
 

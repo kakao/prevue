@@ -39,7 +39,7 @@ body:
         - macOS version and chip (Apple silicon / Intel):
         - Android Studio installed (yes / no):
         - JDK, only if Android Studio isn't installed (`java -version`):
-        - Command Line Tools installed (`xcode-select -p`):
+        - Node.js version (`node --version`):
         - Agent and version (Claude Code / Codex):
         - Prevue version (`claude plugin list` or `codex plugin list`):
     validations:

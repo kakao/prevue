@@ -24,7 +24,7 @@
 - **배포 스킬 본문**(`skills-src/`) — 사용자의 에이전트가 그대로 실행한다. 릴리즈 뒤 되돌려도 이미 받은 판이 남는다.
 - **사용자 기기에 남는 것** — `~/.prevue`의 서버 기록(`PREVUE_HOME`으로 옮길 수 있다) · 프로젝트별 기록 · 공유 툴체인의 형식과 자리. 새 판이 옛 판이 남긴 것을 읽는다.
 
-폭발 반경이 넓은 곳: MCP 입구 `src/mcp/bin/prevue-mcp`와 공용 Python 클라이언트, 서버의 렌더 · 핫스왑 경로와 감시 루프, 컴파일러 `bridge`.
+MCP 입구(`src/mcp/bin`), TypeScript MCP 서버(`src/mcp/src`), 에이전트 클라이언트(`src/clients/agent/src`)와 실행기(`src/launcher/src`)는 모든 에이전트에 영향을 준다. 서버의 렌더 · 핫스왑 경로와 감시 루프, 컴파일러 `bridge`도 영향 범위가 넓다.
 
 ## 빌드 사각지대
 
@@ -61,7 +61,7 @@ android --no-metrics docs fetch "<kb:// url>"   # 그 문서 전문
   "one_way": {
     "배포 매니페스트 · 버전": [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "plugin/.claude-plugin/plugin.json", "plugin/.codex-plugin/*", "plugin/.antigravity-plugin/*", "plugin/VERSION"],
     "릴리즈 · CI 워크플로": [".github/workflows/*"],
-    "공개 클라이언트 계약": ["src/mcp/bin/prevue-mcp", "src/mcp/help/*", "src/contract/commands.json"]
+    "공개 클라이언트 계약": ["src/mcp/bin/prevue-mcp", "src/mcp/bin/node.sh", "src/mcp/help/*", "src/contract/commands.json"]
   }
 }
 ```

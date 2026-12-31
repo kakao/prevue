@@ -127,7 +127,7 @@ Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
 ### 요구 사항
 
-- **macOS**와 Command Line Tools(`python3`) — 없으면 에이전트가 설치 창을 열어 줍니다.
+- **macOS**와 [Node.js 24 이상](https://nodejs.org/). 플러그인에 필요한 JavaScript 패키지가 포함되어 있어 Python이나 패키지를 따로 설치할 필요가 없습니다.
 - **Java** — Android Studio Ladybug(2024.2) 이상이 있으면 따로 준비할 것이 없습니다. 프로젝트가 JDK 17이어도 괜찮습니다.
   - 그보다 오래된 Android Studio에 들어 있는 Java 17로는 프리뷰 서버를 띄울 수 없습니다.
   - Android Studio가 없으면 JDK 21 이상을 설치하세요. `brew install openjdk@25`는 sudo 없이 설치되고, Prevue가 그 위치(또는 `Library/Java/JavaVirtualMachines` · SDKMAN)에서 알아서 찾습니다. JDK 25 이상이면 콜드 스타트가 1초쯤 빨라집니다.
@@ -172,7 +172,7 @@ Prevue는 프로젝트의 빌드 파일 · 플러그인 · 태스크를 바꾸�
 | Claude Code | `claude mcp list`에 `plugin:prevue:prevue`가 연결됨으로 나옵니다 | `/mcp`에서 다시 연결하거나 Claude Code를 다시 시작합니다 |
 | Codex | `codex mcp list`에 `prevue`가 enabled로 나옵니다 | Codex를 다시 시작합니다 |
 
-그래도 연결되지 않으면 `xcode-select -p`를 실행해 보세요. Command Line Tools가 없으면 도구가 시작되지 않습니다.
+그래도 연결되지 않으면 `node --version`을 확인하세요. Prevue는 에이전트의 `PATH`와 Homebrew에서 차례로 Node.js 24 이상을 찾습니다. 찾지 못하면 지원 버전을 `PATH`에 추가하고 에이전트를 다시 시작하세요.
 
 **권한 요청을 거절하면** 에이전트는 거기서 멈추고 다른 방법으로 실행하지 않습니다. 준비되면 다시 부탁하고 허용해 주세요. Codex에서는 `setup`과 `warmup`에서 **Always allow**를 한 번 고르면 됩니다.
 

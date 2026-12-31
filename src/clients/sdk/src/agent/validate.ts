@@ -28,10 +28,12 @@ function absolute(value: unknown) {
   return typeof value === 'string' && value.startsWith('/');
 }
 
-function agentValue(kind: string, value: unknown) {
+function agentValue(kind: string, value: unknown, key: string) {
   switch (kind) {
     case 'path':
-    case 'output': return absolute(value);
+    case 'output':
+      if (!absolute(value)) throw new TypeError(key + ' must be an absolute path');
+      return true;
     case 'files': return Array.isArray(value) && Array.from(value).every(absolute);
     case 'pairs': return object(value) && Object.entries(value).every(([key, item]) =>
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && typeof item === 'string');

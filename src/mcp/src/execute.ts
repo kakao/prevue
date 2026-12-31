@@ -7,7 +7,7 @@ import type { Request, Response } from './worker.ts';
 
 export async function execute(request: Request, signal: AbortSignal): Promise<Answer> {
   signal.throwIfAborted();
-  const child = fork(join(import.meta.dirname, 'worker.ts'), [], {
+  const child = fork(join(import.meta.dirname, import.meta.filename.endsWith('.ts') ? 'worker.ts' : 'worker.js'), [], {
     detached: true, execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
   let log = '';
