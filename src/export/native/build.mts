@@ -15,6 +15,32 @@ import {
 import { compile, includeFlags, planner, type Plan } from './tools/mk.mts';
 import { prefixMaps } from './tools/wasm_overrides.mts';
 
+const usage = `node src/export/native/build.mts [--out <폴더>]
+
+HTML 내보내기에 쓰는 그리기 모듈(native.wasm)을 고정된 공개 AOSP 소스에서 만듭니다.
+Linux x64 또는 macOS arm64에서 저장소의 .node-version에 맞는 Node.js, Git, curl,
+tar(xz), patch, JDK 21 이상이 필요합니다. Emscripten은 내부에서 Python 3을 씁니다.
+컴파일러용 Node.js와 Emscripten, layoutlib JAR은 고정된 해시로 받습니다.
+중간 파일은 src/export/native/.work/에 둡니다. PREVUE_NATIVE_WORK로 변경할 수 있습니다.
+
+기본 출력은 src/export/native/dist/입니다. CI의 Export native module이 다시 만든
+네 파일과 다르면 머지를 막습니다. 교체할 때는 그 실행의 export-native 첨부 파일을 dist/에 풉니다.
+
+빌드 조건
+  - 서버와 픽셀이 같도록 aconfig/의 플래그를 layoutlib 바이너리에서 읽습니다.
+  - Skia의 디버그 빌드를 막는 -DNDEBUG와 반환값 누락을 잡는 -Werror=return-type을 유지합니다.
+  - 바이트 순서가 일치하도록 모든 모듈이 같은 SK_USER_CONFIG_HEADER를 사용합니다.
+  - 첫 링크 결과에서 등록된 클래스와 호출 규약을 읽은 뒤 바인딩을 다시 만들고 링크합니다.
+
+layoutlib 버전을 올릴 때
+  1. 서버의 libs.versions.toml에 맞춰 sources.tsv의 AOSP 커밋과 build.mts의 JAR 해시를 바꿉니다.
+  2. 소스를 준비하고 macOS에서 아래 명령으로 헤더를 갱신합니다.
+     node src/export/native/tools/headers/regenerate.mts --library <libandroid_runtime.dylib> --build-release <platform/build/release> --release <이름>
+     라이브러리는 layoutlib-runtime의 data/mac-arm/lib64/에 있습니다.
+     17.1.0은 platform/build/release 커밋 1dd4bb079b8d의 cp4a를 사용합니다.
+  3. 문맥이 짧은 패치도 올바른 위치에 적용됐는지 확인합니다.
+  4. 다시 빌드한 모듈로 내보낸 화면이 서버와 픽셀까지 같은지 확인합니다.`;
+
 const LIBRARIES = [
   'libandroid_runtime', 'libhwui', 'libminikin', 'libandroidfw', 'libinput',
   'libhostgraphics', 'libui-types', 'libskia', 'libharfbuzz_ng', 'libft2',
@@ -247,7 +273,7 @@ function writeLicenses(file: string, headers: Set<string>) {
 async function main() {
   const { values } = parseArgs({ options: { out: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   if (values.help) {
-    console.log('Builds native.wasm from pinned AOSP sources. Usage: node src/export/native/build.mts [--out <directory>]');
+    console.log(usage);
     return;
   }
   const out = resolve(values.out ?? join(NATIVE, 'dist'));
