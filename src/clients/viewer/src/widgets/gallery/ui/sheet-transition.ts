@@ -32,7 +32,7 @@ export function startSheetTransition(layer: HTMLDialogElement, path: string, { o
   }
 
   function cancel() {
-    pendingShots.disconnect();
+    for (const observer of pendingShots.splice(0)) observer.disconnect();
     const ended = runs;
     runs = [];
     for (const a of ended) a.cancel();
@@ -86,15 +86,7 @@ export function startSheetTransition(layer: HTMLDialogElement, path: string, { o
     frame = requestAnimationFrame(() => { place(); again(); });
   };
   const content = new MutationObserver(again);
-  const pendingShots = new ResizeObserver(entries => {
-    if (!runs.length || !entries.some(({ contentRect }) => contentRect.width && contentRect.height)) return;
-    const { currentTime, playState } = runs[0];
-    run(span.from, span.to);
-    for (const animation of runs) {
-      if (playState === 'paused') animation.pause();
-      if (currentTime !== null) animation.currentTime = currentTime;
-    }
-  });
+  const pendingShots: MutationObserver[] = [];
 
   const unlockScroll = lockScroll();
   layer.showModal();

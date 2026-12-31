@@ -751,8 +751,11 @@ try {
   await until(`${movingImages}.length===2`);
   const animations = `document.querySelector('[data-sheet=layer]').getAnimations({subtree:true})`;
   await evaluate(`${animations}.forEach(a=>{a.pause();a.currentTime=a.effect.getComputedTiming().endTime*.45})`);
+  const positions = `[...document.querySelectorAll('[data-kind=shot],[data-kind=cap]')].map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y]})`;
+  const beforeLast = await evaluate(positions);
   lastImage.resolve();
   await until(`${movingImages}.length===3`);
+  assert.deepEqual(await evaluate(positions), beforeLast, '뒤늦게 온 그림이 앞 그림과 이름표를 밀어내지 않는다');
   await check(`${movingImages}[0].currentSrc.endsWith('?lastImage') && document.querySelector('[data-kind=cap]').textContent==='Long'`, '뒤늦게 온 세 번째 그림도 전환 중에 자기 이름표와 함께 보인다');
   await evaluate(`${animations}.forEach(a=>a.play())`);
   await until(sheetReady);
