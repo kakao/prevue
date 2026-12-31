@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import { PreviewBoard } from '../src/widgets/preview-board';
-import { swapImage } from '../src/runtime/motion';
-import { useMessages } from '../src/messages';
+import { swapImage } from '../src/app/runtime/motion';
+import { useMessages } from '../src/shared/i18n/context';
 import { pearlBoard } from './pearl';
 import { LandingStory, SceneStory, type SceneArgs } from './preparation';
 

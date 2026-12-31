@@ -1,7 +1,7 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import { fileURLToPath } from 'node:url';
 
-const runtimeStrings = fileURLToPath(new URL('../src/runtime/strings.ts', import.meta.url));
+const runtimeStrings = fileURLToPath(new URL('../src/app/runtime/strings.ts', import.meta.url));
 const storyStrings = fileURLToPath(new URL('../stories/strings.ts', import.meta.url));
 
 const config: StorybookConfig = {

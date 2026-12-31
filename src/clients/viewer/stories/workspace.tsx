@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import '../static/style.css';
 import '../static/resize.css';
-import { catalog, createResizeScene, DOCK_START, type DockView, type SceneDock } from '../src/runtime/resize-scene';
+import { catalog, createResizeScene, DOCK_START, type DockView, type SceneDock } from '../src/app/runtime/resize-scene';
 import { createWorkspaceStores, WorkspaceStoresContext, type WorkspaceInitial } from '../src/widgets/workspace';
 import { createStore } from '../src/shared/lib/store';
 import { examples } from './examples';

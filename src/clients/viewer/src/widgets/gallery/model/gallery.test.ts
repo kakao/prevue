@@ -27,7 +27,7 @@ describe('목록', () => {
     await flush();
     lists[0]();
     await flush();
-    expect(gallery.getState().files?.map(f => f.path)).toEqual(['c']);
+    expect(gallery.getState().sections?.flatMap(s => s.cards.map(c => c.file.path))).toEqual(['c']);
   });
 
   it('뷰어가 끝난 뒤 온 목록은 버린다', async () => {
@@ -35,7 +35,7 @@ describe('목록', () => {
     gallery.load();
     gallery.reset();
     await listed();
-    expect(gallery.getState().files).toBeNull();
+    expect(gallery.getState().sections).toBeNull();
   });
 
   it('보이지 않을 때는 그림 알림으로 목록을 받지 않는다', () => {
@@ -80,7 +80,7 @@ describe('다시 들어올 때', () => {
     await flush();
     h.gallery.leave();
     await visit(h);
-    expect(h.gallery.getState()).toMatchObject({ ready: true, files: [], sections: [] });
+    expect(h.gallery.getState()).toMatchObject({ ready: true, sections: [] });
     h.server.down = false;
     h.gallery.filesChanged();
     await h.listed();

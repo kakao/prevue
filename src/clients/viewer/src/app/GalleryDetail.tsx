@@ -1,10 +1,11 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { useMessages } from '../messages';
+import { useMessages } from '../shared/i18n/context';
 import { detailText, GallerySheet, type PreviewFile } from '../widgets/gallery';
-import { attachPicture, gallery, openGalleryFile, useGallery } from './gallery';
+import { attachPicture, gallery, openGalleryFile, useGallery, usePreviewFiles } from './gallery';
 
 export function GalleryDetail({ shown }: { shown: boolean }) {
-  const { files, sheet } = useGallery();
+  const { sheet } = useGallery();
+  const { files } = usePreviewFiles();
   const file = shown && sheet && files?.find(f => f.path === sheet.path);
   return file && <Detail key={file.path} file={file} files={files!} byKey={sheet.byKey} />;
 }

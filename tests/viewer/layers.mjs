@@ -37,6 +37,8 @@ const push = patch => {
 const calls = { point: [], cancel: 0, choose: 0, exit: 0, open: [] };
 const delays = new Map();          // 줄 → 응답을 늦출 ms
 let failPoint = false;
+let firstList;
+let lists = 0;
 const body = request => new Promise(ok => { let s = ''; request.on('data', d => s += d); request.on('end', () => ok(s ? JSON.parse(s) : {})); });
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -45,8 +47,13 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
     response.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
     streams.add(response); request.on('close', () => streams.delete(response));
-  } else if (path === '/preview-files.json') json(previewFiles);
-  else if (path === '/project-files.json') json({ files: projectFiles });
+  } else if (path === '/preview-files.json') {
+    if (++lists === 1) {
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.flushHeaders();
+      firstList = value => response.end(JSON.stringify(value));
+    } else json(previewFiles);
+  } else if (path === '/project-files.json') json({ files: projectFiles });
   else if (path === '/tree.json') json(tree);
   else if (path === '/shot.jpg') { response.setHeader('Content-Type', 'image/jpeg'); response.end(await readFile(join(root, 'tests/viewer/img/PearlListPreview.jpg'))); }
   else if (path === '/viewer/point') {
@@ -85,16 +92,16 @@ try {
   const moveTo = at => send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
   const centerOf = selector => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
   const click = async selector => mouse(await centerOf(selector));
-  const stageAt = c => evaluate(`(()=>{const r=document.querySelectorAll('#cards .card .cstage')[${c}].getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  const stageAt = c => evaluate(`(()=>{const r=document.querySelectorAll('#cards [data-part=card] [data-part=stage]')[${c}].getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
   const all = tree.composeViewInfo[0].children;
   // 카드 c 의 그림에서 노드 줄 line 의 가운데
-  const nodeAt = (c, line) => evaluate(`(()=>{const img=document.querySelectorAll('#cards .card img')[${c}],r=img.getBoundingClientRect(),k=r.width/img.naturalWidth,n=${JSON.stringify(all)}.find(n=>n.lineNumber===${line}).bounds;return {x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})()`);
+  const nodeAt = (c, line) => evaluate(`(()=>{const img=document.querySelectorAll('#cards [data-part=card] img')[${c}],r=img.getBoundingClientRect(),k=r.width/img.naturalWidth,n=${JSON.stringify(all)}.find(n=>n.lineNumber===${line}).bounds;return {x:r.x+(n[0]+n[2])/2*k,y:r.y+(n[1]+n[3])/2*k}})()`);
   const pointAt = async (c, line) => mouse(await nodeAt(c, line));
   const settledCopies = async () => {
     for (let last = -1; ; await pause(300)) { const now = await evaluate('__copied.length'); if (now === last) return now; last = now; }
   };
   const key = async k => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k }); };
-  const pick = c => `document.querySelectorAll('#cards .card .box.pick')[${c}]`;
+  const pick = c => `document.querySelectorAll('#cards [data-part=card] .box.pick')[${c}]`;
   const card = `document.querySelector('.pc-float:not([data-leaving]) .point-card')`;
   const gone = `!document.querySelector('.pc-float')`;
   // 카드 층을 프레임마다 적는다 — 투명도 · 변형 · 걷히는 중인지. 카드가 없으면 null.
@@ -119,7 +126,7 @@ try {
     window.__picks=0;document.addEventListener('click',e=>{if(e.target.matches('#cards img'))__picks++},true);` });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `new MutationObserver(ms=>{for(const m of ms)if(m.target.hasAttribute?.('data-leaving'))document.__leaves=(document.__leaves??0)+1}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-leaving']});` });
   await send('Page.navigate', { url: origin + '/' });
-  await until(`document.querySelectorAll('#cards .card img').length===2 && [...document.querySelectorAll('#cards .card img')].every(i=>i.complete&&i.naturalWidth&&!i.hidden)`);
+  await until(`document.querySelectorAll('#cards [data-part=card] img').length===2 && [...document.querySelectorAll('#cards [data-part=card] img')].every(i=>i.complete&&i.naturalWidth&&!i.hidden)`);
   await evaluate(`document.fonts.ready`);
   await pause(300);
   // 트리는 마우스가 카드에 들어올 때 받는다 — 그 뒤 고를 수 있는 노드마다 구조 테두리가 선다
@@ -127,20 +134,25 @@ try {
   await pause(300);
   await moveTo(await nodeAt(0, 12));
   await pause(200);
-  await check(`(()=>{const m=document.querySelectorAll('#cards .marks')[0],h=document.querySelectorAll('#cards .card .box:not(.pick)')[0];return m.classList.contains('over') && m.querySelectorAll('.ol').length===5 && h.classList.contains('on')})()`,
+  await check(`(()=>{const m=document.querySelectorAll('#cards .marks')[0],h=document.querySelectorAll('#cards [data-part=card] .box:not(.pick)')[0];return m.classList.contains('over') && m.querySelectorAll('.ol').length===5 && h.classList.contains('on')})()`,
     '그림 위에 마우스가 있으면 고를 수 있는 노드마다 구조 테두리, 손 아래 노드에 옅은 바탕');
 
   // 1. 그림을 가리키면 꼬리표 없이 카드가 그림 밖 옆에 뜬다 — 흐려짐 · 확대에서 제자리로
   await sample();
   await pointAt(0, 12);
   await until(`${head}==='Text' && __copied.length>0`);
+  assert.equal(lists, 1);
+  await check(`!${card}.querySelector('.pc-jump')`, '목록을 기다리는 동안 가리키기 카드는 링크 없이 열린다');
+  for (const response of streams) response.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'previewFiles' } })}\n\n`);
+  await until(`!!${card}?.querySelector('.pc-jump')`);
+  firstList(previewFilesReply('layers', { ...previewFiles, ready: false, files: [] }));
   let fl = (await frames()).filter(Boolean);
   assert(fl.some(f => f.o > 0 && f.o < 1 && scaled(f.t)) && fl.at(-1).o === 1 && still(fl.at(-1).t), `카드 등장 ${JSON.stringify(fl)}`);
   console.log(`통과 ${++checked}: 카드는 옅고 작게 시작해 제자리 · 불투명으로 나타난다`);
   await check(`document.querySelector('.pc-float').dataset.side==='right' && getComputedStyle(document.querySelector('.pc-float')).transformOrigin.startsWith('0px 0px')`, '그림 오른쪽에 선 카드는 그림 쪽 위 모서리(왼쪽 위)에서 커진다');
   await check(`!document.querySelector('.tag') && ${ref}==='Cards.kt:12' && __copied.at(-1)==='@${FILE}#L12'`, '카드가 파일:라인을 말하고 멘션이 클립보드에 간다 — 꼬리표는 없다');
   await check(capsuleQuiet, '가리킨 결과는 캡슐에 뜨지 않는다');
-  await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && !!${card}.closest('#boardView')})()`,
+  await check(`(()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards [data-part=card] img')[0].getBoundingClientRect();return c.left>=i.right+15 && Math.abs(c.top-i.top)<1 && !!${card}.closest('#boardView')})()`,
     '카드는 가리킨 그림 밖 오른쪽에, 위쪽을 그림 위쪽에 맞춰 선다');
   await check(`${card}.querySelector('.pc-chip.compose').textContent==='Compose' && !!${card}.querySelector('.pc-chip.compose svg') && ${card}.querySelector('.pc-dims').textContent==='324×45dp'`, '이름 옆 출처 칩(서버가 Compose 로 가리면 Compose 표지와 Compose)과 크기(dp)');
   await check(`[...${card}.querySelectorAll('.pc-mods li')].map(l=>l.querySelector('.pc-mod-name').textContent).join()==='padding,background' && !!${card}.querySelector('.pc-shape.padded') && !!${card}.querySelector('.pc-swatch')`,
@@ -160,13 +172,13 @@ try {
   const label = `[...${card}.querySelectorAll('.pc-pick')].find(b=>b.textContent==='Label')`;
   await moveTo(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await pause(150);
-  await check(`(()=>{const h=document.querySelectorAll('#cards .card .box:not(.pick)')[0],img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return h.classList.contains('on') && Math.abs(parseFloat(h.style.translate.split(' ')[1])-200*k)<1 && document.querySelectorAll('#cards .marks')[0].classList.contains('peek')})()`,
+  await check(`(()=>{const h=document.querySelectorAll('#cards [data-part=card] .box:not(.pick)')[0],img=document.querySelectorAll('#cards [data-part=card] img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return h.classList.contains('on') && Math.abs(parseFloat(h.style.translate.split(' ')[1])-200*k)<1 && document.querySelectorAll('#cards .marks')[0].classList.contains('peek')})()`,
     '트리 줄에 올리면 그 노드에 옅은 바탕(그림을 떠나 줄로 옮겨도 남는다)');
   await mouse(await evaluate(`(()=>{const r=${label}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`));
   await until(`${head}==='Label' && __copied.at(-1)==='@${FILE}#L14'`);
   assert.equal(calls.point.length, before + 1); assert.equal(calls.point.at(-1).line, 14); assert.equal(calls.point.at(-1).node, 'Label'); assert.equal(calls.point.at(-1).origin, 'project');
   console.log(`통과 ${++checked}: 트리 줄을 누르면 서버에 그 노드를 가리키고 멘션이 클립보드에 간다`);
-  await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards .card img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.translate.split(' ')[1])-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
+  await check(`(()=>{const p=${pick(0)},img=document.querySelectorAll('#cards [data-part=card] img')[0],k=img.getBoundingClientRect().width/img.naturalWidth;return !p.hidden && Math.abs(parseFloat(p.style.translate.split(' ')[1])-200*k)<1})()`, '고른 박스도 그 노드로 옮긴다');
   await check(`document.activeElement===document.body || !document.activeElement.closest('.point-card')`, '마우스로 누른 카드 단추는 포커스를 쥐지 않는다');
   await check(`${card}.querySelector('.pc-chip').textContent===':lib' && ${card}.querySelector('.pc-jump').dataset.tip==='Go to Preview — BadgePreview'`, '프로젝트에 정의된 컴포저블은 정의 모듈 칩, 그 Preview 로 점프');
 
@@ -193,7 +205,7 @@ try {
   await pause(450);
   const opened = calls.open.length;
   await click('.pc-jump');
-  await until(`document.querySelector('#cards .card.cursor')?.dataset.i==='1'`);
+  await until(`document.querySelector('#cards [data-part=card][data-cursor]')?.dataset.i==='1'`);
   assert.equal(calls.open.length, opened, '지금 탭이면 /viewer/open 을 보내지 않는다');
   await check(`!${card} && ${pick(0)}.hidden`, '같은 파일의 Preview 점프는 그 카드에 커서를 두고 카드 · 박스를 걷는다');
 
@@ -219,7 +231,7 @@ try {
   await evaluate(`${row('Text')}.click()`);
   await pause(450);
   await click('.pc-jump');
-  await until(`!document.querySelector('#boardView').hidden && document.querySelector('#cards .card.cursor')?.dataset.i==='0'`);
+  await until(`!document.querySelector('#boardView').hidden && document.querySelector('#cards [data-part=card][data-cursor]')?.dataset.i==='0'`);
   assert.equal(calls.exit, 1, '한 장에서 같은 파일로 점프하면 나가기를 한 번 보낸다');
   assert.equal(calls.open.length, opened, '한 장에서도 지금 탭이면 /viewer/open 을 보내지 않는다');
   await check(`!${card}`, '한 장에서 같은 파일의 Preview 점프는 보드로 나가 그 카드에 커서를 두고 카드를 걷는다');
@@ -303,7 +315,7 @@ try {
   await until(`${head}==='Label' && __copied.at(-1)==='@${FILE}#L14'`);
   await check(`document.querySelectorAll('.pc-float').length===1 && !document.querySelector('.pc-float[data-leaving]')`, '다른 그림을 가리키면 옛 카드는 바로 빠지고 카드는 한 장이다');
   await pause(900);
-  await check(`${pick(1)}.hidden && !${pick(0)}.hidden && ${head}==='Label' && __copied.at(-1)==='@${FILE}#L14' && (()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards .card img')[0].getBoundingClientRect();return c.left>i.right && Math.abs(c.top-i.top)<1})()`,
+  await check(`${pick(1)}.hidden && !${pick(0)}.hidden && ${head}==='Label' && __copied.at(-1)==='@${FILE}#L14' && (()=>{const c=${card}.getBoundingClientRect(),i=document.querySelectorAll('#cards [data-part=card] img')[0].getBoundingClientRect();return c.left>i.right && Math.abs(c.top-i.top)<1})()`,
     '늦게 온 앞 결과가 뒤 카드 · 클립보드를 덮지 않고 앞 그림의 박스는 걷힌다');
   delays.clear();
 
@@ -395,7 +407,7 @@ try {
   await pointAt(0, 31);
   await until(`!!${card} && document.querySelector('#chooser').classList.contains('on')`);
   await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide'))`);
-  await check(`${gone} && !document.querySelector('#chooser.on') && document.querySelector('#chooser').getAttribute('aria-hidden')==='true'`, '해제할 때 가리킨 카드와 파일 선택 창을 함께 걷는다');
+  await check(`${gone} && !document.querySelector('#chooser')`, '해제할 때 가리킨 카드와 파일 선택 창을 함께 걷는다');
   await evaluate(`new Promise(ok => requestAnimationFrame(() => ok(true)))`);
   await check(`__errors.length===0`, '브라우저 오류 없음');
   await send('Emulation.setEmulatedMedia', { features: [] });
@@ -403,7 +415,7 @@ try {
   for (const name of Object.keys(projectFiles)) delete projectFiles[name];
   all.push(node('Repeated', 'Cards.kt', 37, [20, 460, 200, 520]), node('Repeated', 'Cards.kt', 37, [220, 460, 420, 520]));
   await send('Page.navigate', { url: origin + '/?noIndex' });
-  await until(`location.search==='?noIndex' && document.querySelectorAll('#cards .card img').length===2 && [...document.querySelectorAll('#cards .card img')].every(i=>i.complete&&i.naturalWidth&&!i.hidden)`);
+  await until(`location.search==='?noIndex' && document.querySelectorAll('#cards [data-part=card] img').length===2 && [...document.querySelectorAll('#cards [data-part=card] img')].every(i=>i.complete&&i.naturalWidth&&!i.hidden)`);
   await pause(350);
   const first = await nodeAt(0, 37);
   await moveTo(first);
@@ -414,7 +426,7 @@ try {
   await until(`${list}==='true'`);
   await until(`getComputedStyle(${card}.querySelector('.pc-fold')).opacity==='1'`);
   await evaluate(`window.__fold=${card}.querySelector('.pc-fold');window.__closing=false;__fold.addEventListener('transitionrun',e=>{if(e.propertyName==='grid-template-rows' && __fold.inert)__closing=true})`);
-  const second = { ...first, x: first.x + await evaluate(`document.querySelector('#cards .card img').getBoundingClientRect().width*210/480`) };
+  const second = { ...first, x: first.x + await evaluate(`document.querySelector('#cards [data-part=card] img').getBoundingClientRect().width*210/480`) };
   await mouse(second);
   await until(`${list}==='false'`);
   await until(`__closing`);

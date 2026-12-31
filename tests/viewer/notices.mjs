@@ -69,7 +69,7 @@ try {
   const enter = () => key('Enter', 'Enter', 13, '\r');
   const views = `['galleryView','vacantView','boardView','focusView'].filter(id=>{const e=document.getElementById(id);return e&&!e.hidden}).join()`;
   const toasts = `[...document.querySelector('#strip').children].map(e=>e.textContent)`;
-  const opacity = `getComputedStyle(document.querySelector('.card .cstage img')).opacity`;
+  const opacity = `getComputedStyle(document.querySelector('[data-part=card] [data-part=stage] img')).opacity`;
   const bubble = `document.querySelector('[data-tip-bubble]')`;
   const focused = selector => `document.activeElement===document.querySelector('${selector}')`;
   const vacant = { screen: 'vacant', board: null, vacant: { t: 'vacant.deleted', a: { file: 'Cards.kt' } } };
@@ -79,7 +79,7 @@ try {
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await inject(recordPageErrors);
   await command('Page.navigate', { url: server.url });
-  await until(`document.querySelector('.card .go') && document.title==='Cards — Pearl'`);
+  await until(`document.querySelector('[data-part=card] [data-part=open]') && document.title==='Cards — Pearl'`);
   await check(`document.querySelectorAll('title').length>=1 && document.querySelector('#brand').dataset.tip==='Prevue 9.9.9' && document.querySelector('#appName').textContent==='Pearl'`, '탭과 앱 이름이 제목에, 버전이 워드마크에 선다');
   await check(`${views}==='boardView' && document.querySelector('#vacantView').getBoundingClientRect().height===0`, '보드에서는 빈 탭 안내가 없다');
 
@@ -90,7 +90,7 @@ try {
   await until(`document.querySelector('#vacantMsg').textContent==='Cards.kt has no @Preview'`);
   await check(`${views}==='vacantView'`, '빈 이유가 바뀌면 문구만 바뀐다');
   push(board);
-  await until(`${views}==='boardView' && document.querySelector('.card .go')`);
+  await until(`${views}==='boardView' && document.querySelector('[data-part=card] [data-part=open]')`);
   await check(`document.querySelector('#vacantView').getBoundingClientRect().height===0 && document.querySelector('#vacantMsg').textContent===''`, '프리뷰가 돌아오면 안내가 걷히고 보드가 선다');
 
   await until(`${opacity}==='1'`);
@@ -117,22 +117,22 @@ try {
   push({ error: null });
   await until(`${toasts}.length===0`);
 
-  await hover('.card .go');
+  await hover('[data-part=card] [data-part=open]');
   await until(`${bubble}.hasAttribute('data-open')`);
   push(vacant);
   await until(`${views}==='vacantView' && !${bubble}.hasAttribute('data-open')`);
-  await check(`!document.querySelector('.card')`, '떠 있던 툴팁은 대상이 사라지면 닫힌다');
+  await check(`!document.querySelector('[data-part=card]')`, '떠 있던 툴팁은 대상이 사라지면 닫힌다');
   push(board);
-  await until(`document.querySelector('.card .go')`);
+  await until(`document.querySelector('[data-part=card] [data-part=open]')`);
   await move(640, 700);
   await pause(700);
-  await hover('.card .go');
+  await hover('[data-part=card] [data-part=open]');
   push(vacant);
   await until(`${views}==='vacantView'`);
   await pause(500);
   await check(`!${bubble}.hasAttribute('data-open')`, '기다리던 툴팁은 대상이 먼저 사라지면 남지 않는다');
   push(board);
-  await until(`document.querySelector('.card .go')`);
+  await until(`document.querySelector('[data-part=card] [data-part=open]')`);
   await move(640, 700);
 
   await evaluate(`document.querySelector('#railOpen').focus()`);
@@ -201,7 +201,7 @@ try {
   await until(`document.querySelector('#status').dataset.state==='error'`);
   await check(`document.querySelector('#statusText').textContent==='Disconnected' && document.querySelector('#status').getAttribute('aria-label')==='Disconnected' && !document.querySelector('#bar').classList.contains('busy') && ${toasts}.length>=1`, '연결이 끊기면 알약과 알림이 알린다');
   reconnect.release();
-  await until(`!window.before && document.querySelector('#status')?.dataset.state==='idle' && document.querySelector('.card .go')`);
+  await until(`!window.before && document.querySelector('#status')?.dataset.state==='idle' && document.querySelector('[data-part=card] [data-part=open]')`);
   await check(`${toasts}.length===0`, '다시 붙으면 끊김 알림이 걷힌다');
 
   await evaluate('window.before=true');
@@ -216,7 +216,7 @@ try {
   await until(`!window.before && document.querySelector('#status')?.dataset.state==='idle'`);
   await check(`!document.querySelector('#bar').classList.contains('busy')`, '새 서버에 붙으면 진행 막대가 걷힌다');
 
-  await until(`document.querySelector('.card .go')`);
+  await until(`document.querySelector('[data-part=card] [data-part=open]')`);
   await hover('#helpBtn');
   await evaluate(`dispatchEvent(new PageTransitionEvent('pagehide'))`);
   await pause(500);

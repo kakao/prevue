@@ -1,4 +1,4 @@
-import type { Board, Card } from '../src/state';
+import type { Board, Card } from '../src/entities/session';
 import { pearlBoard } from './pearl';
 
 type Group = Board['groups'][number];

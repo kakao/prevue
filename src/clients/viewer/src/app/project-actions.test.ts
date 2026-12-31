@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { flash } from '../runtime/capsule';
+import { flash } from './runtime/capsule';
 import { copyText } from './project-actions';
 
-vi.mock('../runtime/api', () => ({}));
-vi.mock('../runtime/capsule', () => ({ flash: vi.fn() }));
+vi.mock('./runtime/api', () => ({}));
+vi.mock('./runtime/capsule', () => ({ flash: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

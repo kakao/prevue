@@ -420,7 +420,7 @@ try {
   await click('#railList [role=tab]');
   await until(boardTop);
   push(longBoard);
-  await until(`document.querySelectorAll('#cards .card').length===60`);
+  await until(`document.querySelectorAll('#cards [data-part=card]').length===60`);
   await pause(400);
   await evaluate(`scrollTo(0, 240)`);
   const boardAt = await evaluate(`Math.round(scrollY)`);

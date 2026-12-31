@@ -10,6 +10,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const state = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.board.json'), 'utf8')).example;
 state.selection = null;
 const allFiles = previewFilesExample.files.map(file => ({ ...file, module: ':app:impl', shots: null }));
+let listRequests = 0;
 let previewFiles = previewFilesReply('quickopen', { ...previewFilesExample, files: allFiles.filter(file => file.path === state.board.file) });
 assert.equal(previewFiles.files.length, 1, '픽스처가 틀렸다 — 보드의 파일이 프리뷰 파일 목록 예제에 없다');
 const other = allFiles.find(file => file.functions.includes('BadgePreview'));
@@ -41,6 +42,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(404).end(JSON.stringify({ ok: false }));
   } else if (path === '/preview-files.json' || path === '/project-files.json') {
     response.setHeader('Content-Type', 'application/json');
+    if (path === '/preview-files.json') listRequests++;
     response.end(JSON.stringify(path === '/preview-files.json' ? previewFiles : { files: {} }));
   } else {
     const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
@@ -75,14 +77,14 @@ try {
   await until(`document.querySelector('#rail')?.hidden===false && !!document.querySelector('#railList [role=tab]')`);
   await evaluate(`document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))`);
   await check(`document.querySelector('#panel').hidden`, '보드는 패널(확대 조절)을 숨김');
-  const allOpen = `document.querySelectorAll('#cards .card').length===${state.board.groups.reduce((n,g)=>n+g.cards.length,0)} && [...document.querySelectorAll('#cards .card')].every(el=>el.getBoundingClientRect().height>0 && !el.closest('.collapsed'))`;
+  const allOpen = `document.querySelectorAll('#cards [data-part=card]').length===${state.board.groups.reduce((n,g)=>n+g.cards.length,0)} && [...document.querySelectorAll('#cards [data-part=card]')].every(el=>el.getBoundingClientRect().height>0 && !el.closest('.collapsed'))`;
   await check(allOpen, '옛 접힘 설정이 있어도 보드 카드 전체 표시');
   await check(`!document.querySelector('#foldAll') && !document.querySelector('#cards .chev,#cards .thumbs')`, '보드 접기 버튼과 장식 제거');
-  await click('#cards .ghead');
+  await click('#cards [data-part=heading]');
   await check(allOpen, '묶음 제목을 클릭해도 전체 카드 표시');
   await key('['); await key(']');
   await check(allOpen, '옛 접기 단축키를 눌러도 전체 카드 표시');
-  await check(`[...document.querySelectorAll('#cards .ghead')].every(el=>!el.hasAttribute('role') && !el.hasAttribute('tabindex') && !el.hasAttribute('aria-expanded'))`, '묶음 제목은 접기 버튼으로 노출하지 않음');
+  await check(`[...document.querySelectorAll('#cards [data-part=heading]')].every(el=>!el.hasAttribute('role') && !el.hasAttribute('tabindex') && !el.hasAttribute('aria-expanded'))`, '묶음 제목은 접기 버튼으로 노출하지 않음');
   await check(`!document.querySelector('#help').textContent.includes('Fold')`, '도움말에서 보드 접기 안내 제거');
 
   for (const selector of ['#railOpen']) {
@@ -138,8 +140,10 @@ try {
   await until(`${opened} && document.querySelector('#qoIn').textContent.startsWith('Finding')`);
   await check(`!document.querySelector('#qoIn [role=option]')`, '목록을 찾는 동안 불러오는 중이라고 알린다');
   previewFiles = previewFilesReply('quickopen', { ...previewFilesExample, files: allFiles });
+  const beforeChange = listRequests;
   notifyFiles();
   await until(`${names}===${JSON.stringify(every.join())}`);
+  assert.equal(listRequests - beforeChange, 1, '열린 빠른 열기와 갤러리는 변경된 목록을 한 번만 받는다');
   await check(`${selected}===-1`, '목록이 도착해도 고르기 전에는 고른 줄이 없다');
   await key('ArrowUp');
   await until(`${selected}===${every.length - 1}`);
@@ -168,6 +172,8 @@ try {
   await key('/');
   await until(opened);
   await check(`${query}==='' && ${selected}===-1`, '다시 열면 검색어와 고른 줄이 비어 있다');
+  await evaluate(`document.querySelector('#q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 229, isComposing: false, bubbles: true }))`);
+  await check(`${opened} && __sent.length===0`, '조합이 끝나는 Enter는 조합 표시가 먼저 사라져도 파일을 열지 않는다');
   await compose('Badge');
   await until(`${selected}===0`);
   await composingEnter();
@@ -220,7 +226,7 @@ try {
   await until(closed);
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const CARDS = state.board.file;
-  const cursor = `document.querySelector('#cards .card.cursor')?.dataset.i`;
+  const cursor = `document.querySelector('#cards [data-part=card][data-cursor]')?.dataset.i`;
   const search = async (query, row) => {
     await key('/');
     await until(`!document.querySelector('#qoSheet').hidden && document.activeElement.id==='q'`);
@@ -277,7 +283,7 @@ try {
   await key('Escape'); await key('Escape');
   await until(`document.querySelector('#qoSheet').hidden`);
   push({ board: boardOf(CARDS, ['Card0', 'Card1']), tabs: [tabOf(CARDS)] });
-  await until(`!!document.querySelector('#cards .group[data-fn="Card1"]')`);
+  await until(`!!document.querySelector('#cards [data-part=group][data-fn="Card1"]')`);
   await pause(300);
   await check(`${cursor}==='1'`, '열지 못한 고르기는 그 파일이 나중에 열려도 카드로 데려가지 않는다');
 

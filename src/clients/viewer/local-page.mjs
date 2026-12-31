@@ -16,7 +16,7 @@ export async function localPages(source, folder) {
   for (const [name, template, entry] of [['viewer', 'index.html', 'main.tsx'], ['prepare', 'prepare.html', 'preparation/entry-start.ts']]) {
     const result = await build({
       root: source, configFile: false, publicDir: false, logLevel: 'warn',
-      build: { write: false, target: 'es2022', minify: true, lib: { entry: join(source, 'src', entry), formats: ['es'], cssFileName: moduleStyles }, rolldownOptions: { output: { minify: true } } },
+      build: { write: false, target: 'es2022', minify: true, lib: { entry: join(source, 'src', 'app', entry), formats: ['es'], cssFileName: moduleStyles }, rolldownOptions: { output: { minify: true } } },
       define: { 'process.env.NODE_ENV': '"production"' },
     });
     const output = (Array.isArray(result) ? result : [result]).flatMap(r => r.output);

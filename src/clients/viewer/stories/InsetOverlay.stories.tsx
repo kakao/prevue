@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import '../static/resize.css';
 import device from '../../../server/app/src/test/contract/viewer.state.device-android.json';
-import type { DeviceInsets, Size } from '../src/state';
+import type { DeviceInsets, Size } from '../src/entities/session';
 import { InsetMarks, InsetOverlay } from '../src/widgets/workspace';
 import { pearlCard, WorkspaceExample } from './workspace';
 

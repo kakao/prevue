@@ -130,7 +130,7 @@ async function chrome() {
 // 보드가 다 찼다 — 알약이 그리는 중이 아니고 카드 그림이 전부 디코드됐다
 const BOARD = `(() => {
   if (document.getElementById("status").dataset.state === "busy") return false;
-  const imgs = [...document.querySelectorAll("#cards .card .cstage img")].filter(i => !i.hidden);
+  const imgs = [...document.querySelectorAll("#cards [data-part=card] [data-part=stage] img")].filter(i => !i.hidden);
   return imgs.length > 0 && imgs.every(i => i.complete && i.naturalWidth > 0);
 })()`;
 // 작업 공간에 들어와 그림이 섰다
@@ -620,7 +620,7 @@ const SCENES = {
       await sleep(800);
       const g = glide(c, w * 0.5, (h - BAR) * 0.55);
       await g.at();
-      const go = `.card[data-i="${card.index}"] .go`;
+      const go = `[data-part=card][data-i="${card.index}"] [data-part=open]`;
       await c.evaluate(`document.querySelector('${go}').scrollIntoView({ block: "center" }); true`);
       await sleep(600);
       const frames = await record(c, async () => {
@@ -649,7 +649,7 @@ const SCENES = {
     if (!card) throw new Error("ShowcasePreviews 의 HomeTourPreview 카드가 없다");
     const w = +(opt.pw || 1280), h = +(opt.ph || 820);
     const named = name => `document.querySelector(".point-card .pc-name")?.textContent === ${JSON.stringify(name)}`;
-    const stage = `.card[data-i="${card.index}"] .cstage`;
+    const stage = `[data-part=card][data-i="${card.index}"] [data-part=stage]`;
     const tagged = '[data-rs="go"]';
     // 지금 줄 위에서 가장 가까운 그 이름의 조상 줄에 표지를 단다 — 줄 id 는 그림마다 달라 이름으로 찾는다
     const up = name => `(() => { const here = document.querySelector(".pc-tree .pc-node.here"); if (!here) return false;

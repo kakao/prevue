@@ -1,6 +1,6 @@
 import { viewerGet } from '../shared/api/contract-http';
-import { get } from '../runtime/api';
-import { picture } from '../runtime/pictures';
+import { get } from './runtime/api';
+import { picture } from './runtime/pictures';
 
 export type AppInfo = { name?: string; icon?: boolean; iconUrl?: string; reveal?: boolean; prevue?: string };
 

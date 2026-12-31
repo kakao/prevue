@@ -16,7 +16,7 @@ export function applyReveal() {
   const { fn } = pending;
   pending = null;
   const first = fn && board.groups.find(group => group.name === fn)?.cards[0];
-  const group = first && cardElement(first.index)?.closest<HTMLElement>('.group');
+  const group = first && cardElement(first.index)?.closest<HTMLElement>('[data-part=group]');
   if (!group) return;
   mark({ cursor: first.index });
   revealed = first.index; revealedAt = performance.now();

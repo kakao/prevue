@@ -61,6 +61,7 @@ jobs:
         run: |
           set -eu
           npm run typecheck
+          npm run check -w prevue-viewer
           npm run build-storybook
 
       - name: Set python3 to 3.9

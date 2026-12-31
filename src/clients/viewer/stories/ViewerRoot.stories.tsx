@@ -1,14 +1,14 @@
+import { createPreviewFiles } from '../src/entities/preview-files';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useState } from 'react';
 import '../static/style.css';
 import '../static/resize.css';
 import { gallery } from '../src/app/gallery';
 import { stemOf } from '../src/widgets/gallery';
-import { capsuleContent, dismissToast } from '../src/runtime/capsule';
-import type { ViewerState } from '../src/state';
-import { GlobalPanels } from '../src/app/ViewerShell';
+import { capsuleContent, dismissToast } from '../src/app/runtime/capsule';
+import type { ViewerState } from '../src/entities/session';
 import { createQuickOpen } from '../src/features/quick-open';
-import { ViewerRoot } from '../src/ViewerRoot';
+import { ViewerRoot } from '../src/app/ViewerRoot';
 import { examples } from './examples';
 import { pearlBoard, pearlFiles, pearlRecent } from './pearl';
 
@@ -32,21 +32,22 @@ const pearlState: ViewerState = {
 };
 
 function Example({ board = false }: { board?: boolean }) {
+  const [source] = useState(() => createPreviewFiles<(typeof pearlFiles)[number]>(async () => ({ ready: true, files: pearlFiles })));
   const [quickOpen] = useState(() => createQuickOpen({
-    loadFiles: async () => ({ ready: true, files: pearlFiles }),
+    source,
     openPreview: (_, steps) => steps.revealing(),
     recent: { read: () => pearlRecent, write() {} },
   }));
   const [version, setVersion] = useState<number | null>(null);
   const ready = useCallback(() => () => {
     quickOpen.reset();
+    source.reset();
     gallery.reset();
     for (const toast of capsuleContent().toasts) dismissToast(toast.id);
-  }, [quickOpen]);
+  }, [quickOpen, source]);
   return <>
     <div className="story-viewer"><ViewerRoot app={board ? { name: 'Pearl' } : null} quickOpen={quickOpen} state={board ? pearlState : state} onReady={ready}
       onDraw={board ? undefined : value => setVersion(value.version)} /></div>
-    <GlobalPanels />
     {!board && <output data-version={version ?? ''}>apply(state): {version ?? '…'}</output>}
   </>;
 }

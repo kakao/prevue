@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
-import { useMessages } from '../src/messages';
+import { useMessages } from '../src/shared/i18n/context';
 import { NotificationCapsule, type ToastItem } from '../src/widgets/notification-capsule';
 
 const meta = { title: '공통/NotificationCapsule' } satisfies Meta;
