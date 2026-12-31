@@ -1,29 +1,6 @@
 #!/bin/sh
-set -f
 ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)" || exit 1
-MCP="$ROOT/runtime/mcp/index.js"
-[ -f "$MCP" ] || MCP="$ROOT/src/index.ts"
-
-try_node() {
-  [ -f "$1" ] && [ -x "$1" ] || return
-  version="$("$1" --version </dev/null 2>/dev/null)" || return
-  major=${version#v}
-  major=${major%%.*}
-  case "$major" in
-    ''|*[!0-9]*) return ;;
-  esac
-  [ "$major" -ge 24 ] && exec "$1" "$MCP"
-  found="${found:-$version at $1}"
-}
-
-found=
-IFS=:
-for dir in $PATH; do
-  case "$dir" in /*) try_node "$dir/node" ;; esac
-done
-for prefix in ${HOMEBREW_PREFIX:-/opt/homebrew:/usr/local}; do
-  try_node "$prefix/bin/node"
-  try_node "$prefix/opt/node@24/bin/node"
-done
-echo "prevue: ${found:-Node.js not found}. Install Node.js 24 or newer from https://nodejs.org/ or add it to PATH, then restart the agent." >&2
-exit 1
+if [ -f "$ROOT/runtime/mcp/index.js" ]; then
+  exec /bin/sh "$ROOT/runtime/node.sh" "$ROOT/runtime/mcp/index.js"
+fi
+exec /bin/sh "$ROOT/bin/node.sh" "$ROOT/src/index.ts"

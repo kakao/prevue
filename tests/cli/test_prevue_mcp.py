@@ -496,6 +496,10 @@ class ManifestTest(unittest.TestCase):
             refused("v23.11.0")
             (brew / "bin/node").symlink_to(shutil.which("node"))
             self.assertEqual(json.loads(launch().stdout)["result"], {})
+            versioned = brew / "opt/node@24/bin"
+            versioned.mkdir(parents=True)
+            (brew / "bin/node").rename(versioned / "node")
+            self.assertEqual(json.loads(launch().stdout)["result"], {})
             supported = second / "node"
             supported.write_text('#!/bin/sh\nif [ "$1" = --version ]; then echo v24.0.0; else echo selected; fi\n')
             supported.chmod(0o755)

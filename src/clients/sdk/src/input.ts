@@ -57,14 +57,14 @@ function valid(field: Field, value: unknown) {
   }
 }
 
-export function checked(fields: Fields, input: unknown, extra?: (kind: string, value: unknown) => boolean): Data {
+export function checked(fields: Fields, input: unknown, extra?: (kind: string, value: unknown, key: string) => boolean): Data {
   if (!object(input)) throw new TypeError('Expected an input object');
   const result: Data = {};
   for (const [key, value] of Object.entries(input)) {
     if (!Object.hasOwn(fields, key)) throw new TypeError('Unknown input: ' + key);
     const field = fields[key];
     if (value === undefined && !field.required) continue;
-    if (!valid(field, value) && !extra?.(field.kind, value)) throw new TypeError('Invalid input: ' + key);
+    if (!valid(field, value) && !extra?.(field.kind, value, key)) throw new TypeError('Invalid input: ' + key);
     result[field.wire ?? key] = value;
   }
   for (const [key, field] of Object.entries(fields)) {

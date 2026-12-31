@@ -15,6 +15,7 @@ def copy_client(repo, output):
     shutil.copy2(mcp / "bin/prevue-mcp", output / "bin/prevue-mcp")
     runtime = output / "runtime"
     subprocess.run(["node", str(repo / "tools/bundle-client.mjs"), str(runtime.resolve())], check=True)
+    shutil.copy2(mcp / "bin/node.sh", runtime / "node.sh")
     shutil.copytree(mcp / "help", runtime / "help", dirs_exist_ok=True)
     (runtime / "contract").mkdir()
     shutil.copy2(src / "contract/commands.json", runtime / "contract")

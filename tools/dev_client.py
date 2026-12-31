@@ -71,7 +71,7 @@ def plugin_sdk(plugin):
 
 def sdk_argv(name, arguments, *, port="", tree=SRC):
     if (Path(tree) / "clients/agent.js").is_file():
-        return ["node", str(Path(__file__).with_name("plugin-client.mjs")), str(tree),
+        return ["/bin/sh", str(SRC / "mcp/bin/node.sh"), str(Path(__file__).with_name("plugin-client.mjs")), str(tree),
                 json.dumps([name, arguments, port], default=os.fspath)]
     code = "import sys; sys.path[:0] = sys.argv[1:3]; import dev_client; sys.exit(dev_client._run_child(*sys.argv[2:]))"
     return [sys.executable, "-c", code, str(Path(__file__).resolve().parent), str(tree),

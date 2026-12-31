@@ -87,6 +87,7 @@ class McpDistribution(unittest.TestCase):
             {"id": 3, "method": "tools/call", "params": {"name": "help", "arguments": {"topic": "show"}}},
             {"id": 4, "method": "tools/call", "params": {"name": "show", "arguments": {"target": "relative.kt"}}},
             {"id": 5, "method": "tools/call", "params": {"name": "card", "arguments": arguments}},
+            {"id": 6, "method": "tools/call", "params": {"name": "status", "arguments": {"project": "relative/path"}}},
         ]
         with subprocess.Popen([str(entry)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=folder, env=env) as child:
             results = {}
@@ -107,6 +108,8 @@ class McpDistribution(unittest.TestCase):
         expected = "show inputSchema: " + json.dumps(schema, ensure_ascii=False, separators=(",", ":")) + "\n\n" + body
         self.assertEqual(results[3], prevue_mcp.text_result(expected))
         self.assertTrue(results[4]["isError"])
+        self.assertTrue(results[6]["isError"])
+        self.assertIn("project must be an absolute path", results[6]["content"][0]["text"])
         self.assertFalse(results[5]["isError"])
         text, image = results[5]["content"]
         self.assertEqual(json.loads(text["text"]), response)
