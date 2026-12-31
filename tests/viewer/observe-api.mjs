@@ -1,12 +1,13 @@
 export * from 'prevue/api-original';
-import { connect as subscribe, get, post } from 'prevue/api-original';
+import { connect as subscribe, get } from 'prevue/api-original';
+import { request } from 'prevue/access.js';
 import { picture } from 'prevue/pictures.js';
 
 window.__picture = picture;
 const native = window.fetch;
 window.fetch = async (url, options) => {
   if (typeof url !== 'string' || !url.startsWith('/')) return native(url, options);
-  if (options?.method === 'POST') return post(url, JSON.parse(options.body || '{}'));
+  if (options?.method === 'POST') return request({ method: 'POST', path: url, body: JSON.parse(options.body || '{}') });
   return get(url);
 };
 

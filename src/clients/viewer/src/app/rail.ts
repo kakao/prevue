@@ -12,8 +12,8 @@ const SHARED_ONCE = 'prevue.sharedOnce';
 const tabs = () => store.st?.tabs ?? [];
 
 const actions = {
-  select: (key: string) => { post('/viewer/tab', { key }); },
-  close: (key: string) => { post('/viewer/close', { key }); },
+  select: (key: string) => { post('tab', { key }); },
+  close: (key: string) => { post('close', { key }); },
   leaveGallery: closeGallery,
 };
 const motion = { ms: motionMs, token: motionToken, reduced: () => reduced.matches, byKey: lastInputWasKey };

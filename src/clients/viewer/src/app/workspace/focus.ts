@@ -1,5 +1,5 @@
 import { stopStream } from '../runtime/pictures';
-import { get, post } from '../runtime/api';
+import { get, post, postBody } from '../runtime/api';
 import { flash, setStatus, setSummary } from '../runtime/capsule';
 import { frameMorph, freeze, isStream, MORPH_LEAD, motionMs, radiiOf, reduced, swapImage, transition, type Radii } from '../runtime/motion';
 import { stuckHead } from '../../widgets/preview-board';
@@ -37,10 +37,10 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   let all: Hit[] = [], nodes: Hit[] = [], ready = false;
   const device = createDeviceInput({
     async touch(type, x, y) {
-      const response = await post('/viewer/touch', { x, y, type });
-      if (!response.ok) flash(phrase('input.touch.failed', { status: response.status }));
+      const response = await post('touch', { x, y, action: type });
+      if (response.completion === 'failed') flash(phrase('input.touch.failed', { status: response.status }));
     },
-    wheel: payload => post('/viewer/wheel', payload),
+    wheel: payload => post('wheel', payload),
   });
 
   function renarrow() { if (ready) nodes = narrow(all); }
@@ -286,7 +286,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
   }
   addEventListener('popstate', () => {
     if (skipPop) { skipPop = false; return; }
-    if (store.st && store.st.screen === 'focus' && store.st.focus) post('/viewer/exit');
+    if (store.st && store.st.screen === 'focus' && store.st.focus) post('exit', {});
   }, { signal });
 
   const pos = (e: MouseEvent) => posIn(e, shot);
@@ -307,7 +307,7 @@ export function createWorkspace({ focusView, wrap, stage, shot, box, pickBox, ma
     const valid = () => !signal.aborted && latest() && !!store.st?.focus;
     if (interactiveNow()) {
       try {
-        const r = await post('/viewer/catchup').then(r => r.json());
+        const r = await postBody('catchup', {});
         if (!valid()) return;
         if (r.treeUrl) loadFocusTree(r.treeUrl);
       } catch (err) { if (valid()) flash(phrase('point.sync.failed', { why: (err as Error).message })); return; }
@@ -491,6 +491,6 @@ export function frameOf(el: HTMLElement | null): Frame | null {
     url: !img ? '' : isStream(url) ? img.dataset.still || '' : img.currentSrc || url, ratio: ratioOf(img) || ratioOf(still(img)) };
 }
 
-export function enterFocus(i: number) { post('/viewer/focus', { index: i }).catch(e => setStatus(phrase('focus.enter.failed', { why: (e as Error).message }), 'error')); }
-export function exitFocus() { if (store.st && store.st.focus) post('/viewer/exit'); }
-export function pickSystemUi(choice: SystemUiChoice) { post('/viewer/systemUi', { systemUi: choice }).catch(e => flash(phrase('request.failed', { why: (e as Error).message }))); }
+export function enterFocus(i: number) { post('focus', { index: i }).catch(e => setStatus(phrase('focus.enter.failed', { why: (e as Error).message }), 'error')); }
+export function exitFocus() { if (store.st && store.st.focus) post('exit', {}); }
+export function pickSystemUi(choice: SystemUiChoice) { post('system_ui', { systemUi: choice }).catch(e => flash(phrase('request.failed', { why: (e as Error).message }))); }

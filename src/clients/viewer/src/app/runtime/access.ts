@@ -1,4 +1,4 @@
-import { signedPath as path } from '../../shared/api/contract-http';
+import { signedPath as path, type ViewerRequest } from '@prevue/sdk/viewer';
 
 type Credential = { port: number; secret: string };
 type Access = Credential & { prep?: Credential; query: string };
@@ -76,8 +76,9 @@ export function preparationStatus(url: string, signal?: AbortSignal) {
   return signed(access.prep || access, {}, signal);
 }
 
-export function request(url: string, body?: unknown, signal?: AbortSignal, part?: Part, ready?: () => void) {
-  const method = body === undefined ? 'GET' : 'POST';
-  if (access) return signed(access, { path: url, method, body }, signal, part, ready);
-  return fetch(url, body === undefined ? { signal } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+export function request(input: ViewerRequest | { method: 'GET'; path: string }, signal?: AbortSignal, part?: Part, ready?: () => void) {
+  if (access) return signed(access, input, signal, part, ready);
+  return fetch(input.path, input.method === 'GET' ? { signal } : {
+    method: input.method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input.body), signal,
+  });
 }

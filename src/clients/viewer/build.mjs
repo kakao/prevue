@@ -21,6 +21,18 @@ const entryOf = name => name === 'messages' ? messages : join(runtimeDir, `${nam
 const separate = id => id.startsWith(runtimeDir) || id === messages;
 const separatePath = id => id === messages ? './js/messages.js' : './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
 
+const browserOnly = {
+  name: 'prevue-viewer-only',
+  generateBundle(_, bundle) {
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== 'chunk') continue;
+      for (const id of chunk.moduleIds) {
+        if (/\/src\/clients\/(?:sdk\/src\/)?agent\//.test(id)) throw Error(`뷰어 번들에 에이전트 모듈이 있다: ${id}`);
+      }
+    }
+  },
+};
+
 async function files(directory, prefix = '') {
   return (await Promise.all((await readdir(directory, { withFileTypes: true })).map(async entry => {
     const name = prefix + entry.name;
@@ -33,6 +45,7 @@ try {
   await generateDevices(check);
   await build({
     configFile: false,
+    plugins: [browserOnly],
     root: source,
     publicDir: false,
     build: {
@@ -64,6 +77,7 @@ try {
   for (const name of runtime) if (mainChunks.has(`js/${name}.js`)) throw Error(`번들 청크와 런타임 모듈의 이름이 겹친다: js/${name}.js`);
   for (const name of runtime) await build({
     configFile: false,
+    plugins: [browserOnly],
     root: source,
     publicDir: false,
     logLevel: 'warn',
@@ -81,6 +95,7 @@ try {
   });
   await build({
     configFile: false,
+    plugins: [browserOnly],
     root: source,
     publicDir: false,
     logLevel: 'warn',
@@ -93,6 +108,7 @@ try {
   const { prepHtml, ...shells } = prerendered();
   await build({
     configFile: false,
+    plugins: [browserOnly],
     root: source,
     publicDir: false,
     logLevel: 'warn',

@@ -280,16 +280,16 @@ class BrowserEndpointTest {
     @Test fun `구독과 pushState 가 겹쳐도 연결이 마지막에 받는 상태는 최신이다`() {
         val pool = Executors.newFixedThreadPool(2)
         try {
-            repeat(100) { round ->
-                val nextVersion = round + 1L
+            repeat(100) {
                 withFeed { scope, feed ->
+                    val next = servedGraph.presenter.current()
                     val gate = CyclicBarrier(2)
                     val joining = pool.submit<ReceiveTurbine<List<ByteArray>>> { gate.await(); feed.subscribe().testIn(scope) }
-                    val pushing = pool.submit { gate.await(); feed.pushState(BrowserState.EMPTY.copy(version = nextVersion)) }
+                    val pushing = pool.submit { gate.await(); feed.pushState(next) }
                     pushing.get()
                     val live = joining.get()
                     var lastVersion = -1L
-                    while (lastVersion != nextVersion) lastVersion = ((live.message()["state"] as Map<*, *>)["version"] as Number).toLong()
+                    while (lastVersion != next.version) lastVersion = ((live.message()["state"] as Map<*, *>)["version"] as Number).toLong()
                 }
             }
         } finally { pool.shutdownNow() }

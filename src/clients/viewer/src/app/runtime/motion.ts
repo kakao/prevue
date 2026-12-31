@@ -1,4 +1,4 @@
-import { viewerGet } from '../../shared/api/contract-http';
+import { viewerRequest } from '@prevue/sdk/viewer';
 import { motionMs, motionToken } from '../../shared/ui/motion-token';
 import { picture, startStream, stopStream } from './pictures';
 
@@ -6,7 +6,8 @@ export const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 export { motionMs, motionToken };
 
-export const isStream = (u: string | null | undefined) => !!u && u.startsWith(viewerGet.stream);
+const streamPath = viewerRequest('stream', {}).path;
+export const isStream = (u: string | null | undefined) => !!u && u.startsWith(streamPath);
 
 export function swapImage(img: HTMLImageElement, url: string, signal?: AbortSignal) {
   if (isStream(url)) { startStream(img, url); return; }

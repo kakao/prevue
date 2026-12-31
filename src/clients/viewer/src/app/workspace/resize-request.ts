@@ -1,7 +1,7 @@
-import type { ViewerBody } from '../../shared/api/contract-http';
+import type { ViewerInput } from '@prevue/sdk/viewer';
 import type { ResizeResult } from '../runtime/resize-scene';
 
-type ResizeBody = Extract<ViewerBody['/viewer/resize'], { size: string }>;
+type ResizeBody = Extract<ViewerInput<'resize'>, { size: string }>;
 type PendingResize = { body: ResizeBody; settle(result: ResizeResult): void };
 
 export function createResizeQueue(send: (body: ResizeBody) => Promise<void>, signal: AbortSignal, onFailure?: (reason: unknown) => void) {

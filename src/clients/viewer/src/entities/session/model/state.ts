@@ -1,4 +1,4 @@
-import type { ViewerBody } from '../../../shared/api/contract-http';
+import type { ViewerInput } from '@prevue/sdk/viewer';
 import type { ContractState } from '../../../shared/api/contract-state';
 import type { Message } from '../../../shared/i18n/messages';
 
@@ -31,7 +31,7 @@ export type Board = Omit<ContractBoard, 'groups'> & {
   groups: Array<Omit<ContractBoard['groups'][number], 'cards'> & { cards: Card[] }>;
 };
 export type BarInsets = { statusDp: number; navDp: number; source: string; kind: string; sourceUrl: string };
-export type SystemUiChoice = ViewerBody['/viewer/systemUi']['systemUi'];
+export type SystemUiChoice = ViewerInput<'system_ui'>['systemUi'];
 export type SystemUi = { choice: string; annotated: boolean; shown: boolean; bars?: { look: string; insets: BarInsets | null } | null };
 export type DeviceInsets = {
   posture: string; basisPosture: string;

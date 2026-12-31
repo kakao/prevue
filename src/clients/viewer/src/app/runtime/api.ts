@@ -1,4 +1,5 @@
-import { viewerGet, type ViewerBody, type ViewerQuery, type ViewerReply } from '../../shared/api/contract-http';
+import type { ViewerInput, ViewerResult, ViewerRoute, ViewerTransport } from '@prevue/sdk/viewer';
+import { sendViewer, viewerRequest } from '@prevue/sdk/viewer';
 import { access, request } from './access';
 import { retainPictures } from './pictures';
 import type { CardAnswer, PreviewFile } from '../../widgets/gallery';
@@ -12,45 +13,52 @@ type Replies = {
   point: Result & { ref?: string; file?: string; needChoice?: boolean; message?: Message };
   catchup: Result & { treeUrl?: string | null };
 };
-type Body<Path extends keyof ViewerBody> = ViewerBody[Path] extends undefined ? [] : [body: ViewerBody[Path]];
-interface Answer<T> extends Response { json(): Promise<T> }
+type Reply<R extends ViewerRoute> = Exclude<ViewerResult<R>, { completion: 'failed' }>['reply'];
+type PostRoute = { [R in ViewerRoute]: Reply<R> extends keyof Replies ? R : never }[ViewerRoute];
 
 function sender(signal?: AbortSignal) {
-  return function post<Path extends keyof ViewerBody>(path: Path, ...args: Body<NoInfer<Path>>): Promise<Answer<Replies[ViewerReply[Path]]>> {
-    const body = args[0] ?? {};
-    return signal ? request(path, body, signal) : request(path, body);
+  const transport: ViewerTransport = async input => {
+    const response = await request(input, signal);
+    const body = response.ok ? await response.json() : await response.json().catch(() => null);
+    return { status: response.status, body };
   };
+  return <R extends PostRoute>(route: R, input: ViewerInput<NoInfer<R>>) => sendViewer(transport, route, input);
 }
 
 export const post = sender();
 
-function query<Path extends keyof ViewerQuery>(params: ViewerQuery[Path]) {
-  return Object.entries(params).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+export async function postBody<R extends PostRoute>(route: R, input: ViewerInput<NoInfer<R>>): Promise<Replies[Reply<R>]> {
+  const response = await post(route, input);
+  if (response.completion === 'failed') throw Error(`HTTP ${response.status}`);
+  return response.body as Replies[Reply<R>];
 }
 
-export const get = (url: string) => request(url);
+export const get = (path: string) => request({ method: 'GET', path });
+export const fetchApp = () => request(viewerRequest('app', {}));
+export const iconPath = viewerRequest('icon', {}).path;
 
 export function createViewerStream() {
   const viewer = Math.random().toString(36).slice(2, 10);
   const controller = new AbortController();
   const { signal } = controller;
   const send = sender(signal);
+  const query = viewerRequest('stream', { v: viewer }).path.split('?')[1];
   return {
     signal,
-    url: (path: string) => `${path}${path.includes("?") ? "&" : "?"}${query<typeof viewerGet.stream>({ v: viewer })}`,
-    reportWidth: (width: number) => send('/stream/viewport', { width, viewer }),
-    resize: (body: ViewerBody['/viewer/resize']) => send('/viewer/resize', body),
+    url: (path: string) => `${path}${path.includes("?") ? "&" : "?"}${query}`,
+    reportWidth: (width: number) => send('viewport', { width, viewer }),
+    resize: (body: ViewerInput<'resize'>) => send('resize', body),
     close: () => controller.abort(),
   };
 }
 
 export const fetchProjectFiles = (signal: AbortSignal): Promise<{ files?: Record<string, string[]> }> =>
-  request(viewerGet.project_files, undefined, signal).then(r => r.json());
+  request(viewerRequest('project_files', {}), signal).then(r => r.json());
 
-export const fetchPreviewFiles = (): Promise<{ ready: boolean; files: PreviewFile[] }> => request(viewerGet.preview_files).then(r => r.json());
+export const fetchPreviewFiles = (): Promise<{ ready: boolean; files: PreviewFile[] }> => request(viewerRequest('preview_files', {})).then(r => r.json());
 
 export const fetchGalleryCard = (path: string): Promise<CardAnswer | null> =>
-  request(`${viewerGet.card}?${query<typeof viewerGet.card>({ file: path })}`).then(async r => {
+  request(viewerRequest('card', { file: path })).then(async r => {
     if (!r.ok) return null;
     return r.json();
   });
@@ -83,8 +91,9 @@ export function connect({ open, state, ui, error }: Handlers) {
       } else if (ev.type === 'ui') ui(ev.event);
     };
     const ready = () => { if (!signal.aborted) open(); };
+    const events = viewerRequest('events', {});
     if (!access) {
-      const source = new EventSource(viewerGet.events);
+      const source = new EventSource(events.path);
       signal.addEventListener('abort', () => source.close(), { once: true });
       source.onopen = ready;
       source.onmessage = e => receive(e.data);
@@ -92,7 +101,7 @@ export function connect({ open, state, ui, error }: Handlers) {
       return;
     }
     const decoder = new TextDecoder();
-    request(viewerGet.events, undefined, signal, bytes => {
+    request(events, signal, bytes => {
       const line = decoder.decode(bytes);
       if (line.startsWith('data: ')) receive(line.slice(6));
     }, ready).catch(() => {

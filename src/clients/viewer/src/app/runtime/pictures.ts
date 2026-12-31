@@ -19,7 +19,7 @@ export function picture(path: string) {
   if (!access || !path.startsWith('/')) return Promise.resolve(path);
   let pending = cache.get(path);
   if (!pending) {
-    pending = request(path).then(async r => {
+    pending = request({ method: 'GET', path }).then(async r => {
       if (!r.ok) throw Error('Image unavailable');
       return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'image/png' }));
     }).catch(error => { if (cache.get(path) === pending) cache.delete(path); throw error; });
@@ -58,7 +58,7 @@ export function startStream(img: HTMLImageElement, path: string) {
   let retry: ReturnType<typeof setTimeout> | undefined;
   const run = () => {
     if (img.dataset.url !== path || controller.signal.aborted || document.hidden) return;
-    request(path, undefined, controller.signal, bytes => {
+    request({ method: 'GET', path }, controller.signal, bytes => {
       if (controller.signal.aborted) return;
       if (img.dataset.url !== path || document.hidden) { controller.abort(); return; }
       if (bytes[0] !== 0xff && bytes[0] !== 0x89) return;

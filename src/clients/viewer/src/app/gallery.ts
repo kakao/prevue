@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { access } from './runtime/access';
-import { fetchGalleryCard, post } from './runtime/api';
+import { fetchGalleryCard, postBody } from './runtime/api';
 import { previewFiles } from './preview-files';
 import { flash } from './runtime/capsule';
 import { picture, retainGallery } from './runtime/pictures';
@@ -34,7 +34,7 @@ export function useGalleryShown(state: ViewerState | null, connection: Connectio
 
 export async function openGalleryFile(path: string, { phrase, serverText }: Messages) {
   if (path === activeKey(store.st)) { closeGallery(); return; }
-  const r = await post('/viewer/open', { file: path }).then(r => r.json()).catch((e: Error) => ({ ok: false, message: phrase('open.failed', { why: e.message }) }));
+  const r = await postBody('open', { file: path }).catch((e: Error) => ({ ok: false, message: phrase('open.failed', { why: e.message }) }));
   if (!r.ok) flash(serverText(r.message) || phrase('open.cannot'));
 }
 
