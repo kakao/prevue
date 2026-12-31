@@ -15,7 +15,6 @@ export type Call = {
   background: string;
   jdk?: [string, string];
   signal?: AbortSignal;
-  stderr?: (text: string) => void;
 };
 
 const tree = resolve(import.meta.dirname, '../..');
@@ -119,6 +118,6 @@ export function workerArgs(input: Data) {
 }
 
 export function workerArgv(call: Call, command: string, given: Data, port = '', key = '') {
-  const { signal, stderr, ...context } = call;
+  const { signal, ...context } = call;
   return workerArgs({ command, arguments: given, port, key, call: context });
 }

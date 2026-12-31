@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -26,9 +26,7 @@ function autostart(out: Data, runs: string, file: string) {
 export class Launcher extends Server {
   private async interruptible(argv: string[], signal: AbortSignal): Promise<Result> {
     const [node, ...args] = argv;
-    const { stderr } = this.call;
-    const child = spawn(node, args, { stdio: ['ignore', 'ignore', stderr ? 'pipe' : 'inherit', 'ipc'], detached: true });
-    if (stderr) child.stderr?.setEncoding('utf8').on('data', stderr);
+    const child = spawn(node, args, { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], detached: true });
     let result: Result | undefined;
     child.once('message', (value: Result) => { result = value; });
     let terminated: Promise<void> | undefined;
@@ -59,13 +57,13 @@ export class Launcher extends Server {
         case 'paths': return [paths(this.root, this.dist, this.projects), 0];
         case 'warmup': return await this.warmup(given, port);
         case 'log': {
-          const { stderr } = this.call;
-          const log = spawnSync('tail', ['-n', String(given.lines ?? 40), this.logPath(port)], {
-            encoding: 'utf8', stdio: ['ignore', 'pipe', stderr ? 'pipe' : 'inherit'],
+          const log = spawn('tail', ['-n', String(given.lines ?? 40), this.logPath(port)], {
+            stdio: ['ignore', 'pipe', 'inherit'],
           });
-          if (log.error) throw log.error;
-          if (log.stderr) stderr?.(log.stderr);
-          return [log.stdout?.replace(/\n+$/, '') || '', log.status ?? 1];
+          let text = '';
+          log.stdout.setEncoding('utf8').on('data', part => { text += part; });
+          const [code] = await once(log, 'close');
+          return [text.replace(/\n+$/, ''), code ?? 1];
         }
         case 'start': return await this.start(given, port, key);
         case 'stop': return await this.stop(given, port, key);

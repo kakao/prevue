@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { bindLauncher, runAgent } from '@prevue/agent';
+import { execute } from './execute.ts';
 import * as launcher from '@prevue/launcher';
 import { refusal, resultOf, textResult } from './result.ts';
 import { help, object, prepare, tools } from './tools.ts';
@@ -8,7 +8,6 @@ import { help, object, prepare, tools } from './tools.ts';
 type Id = number | string;
 type Data = Record<string, unknown>;
 type Job = { controller: AbortController; finished: Promise<void> };
-const launcherFor = bindLauncher(launcher);
 
 function validId(id: unknown): id is Id {
   return typeof id === 'string' || typeof id === 'number' && Number.isFinite(id);
@@ -29,16 +28,7 @@ function initialize(params: Data) {
   };
 }
 
-type Execute = (request: ReturnType<typeof prepare>, signal: AbortSignal) => ReturnType<typeof runAgent>;
-
-const execute: Execute = async ({ command, given, cwd }, signal) => {
-  let log = '';
-  const answer = await runAgent(command, given, call => {
-    const context = { ...call, stderr: text => { log = (log + text).slice(-8000); } } satisfies Partial<launcher.Call>;
-    return launcherFor(context);
-  }, { cwd, signal, mcp: true, detail: true });
-  return { ...answer, log: answer.log || log };
-};
+type Execute = typeof execute;
 
 async function call(params: Data, cancelled: AbortSignal, run: Execute) {
   const input = params.arguments ?? {};

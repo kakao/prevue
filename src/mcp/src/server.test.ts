@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Launcher } from '@prevue/launcher';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Server } from './server.ts';
 
@@ -50,6 +49,12 @@ it('speaks only JSON on stdio, recovers from invalid requests and runs the conne
     expect(log.result.content).toEqual([
       { type: 'text', text: expect.stringContaining('server-29001.log') }, { type: 'text', text: 'exit 1' },
     ]);
+    mkdirSync(join(home, 'servers'), { recursive: true });
+    writeFileSync(join(home, 'servers/server-29001.log'), '한'.repeat(400000));
+    const large = await exchange(call(7, 'log', { project: home, lines: 2000 }));
+    expect(large.result).toEqual({
+      isError: false, content: [{ type: 'text', text: '한'.repeat(60000) + '\n[truncated: 340000 more characters]' }],
+    });
     expect(await exchange({ id: 6, method: 'ping' })).toMatchObject({ id: 6, result: {} });
     child.stdin.end();
     expect(await closed).toEqual([0, null]);
@@ -103,32 +108,29 @@ it.each(['cancel', 'timeout', 'eof'])('drains the launcher worker and its child 
   const root = mkdtempSync(join(tmpdir(), 'prevue-mcp-worker-'));
   vi.stubEnv('HOME', root);
   vi.stubEnv('PREVUE_HOME', join(root, 'home'));
-  const file = join(root, 'app/src/main/Example.kt');
-  mkdirSync(join(root, 'app/src/main'), { recursive: true });
-  writeFileSync(file, '');
-  writeFileSync(join(root, 'app/build.gradle'), '');
   const marker = join(root, 'started');
-  writeFileSync(join(root, 'gradlew'), '#!/usr/bin/env node\n' +
-    'require("node:fs").writeFileSync("started", JSON.stringify([process.ppid, process.pid]));setInterval(() => {}, 1000)',
-    { mode: 0o755 });
+  vi.stubEnv('PATH', root + ':' + process.env.PATH);
+  writeFileSync(join(root, 'du'), '#!/usr/bin/env node\n' +
+    'require("node:fs").writeFileSync(process.env.HOME + "/started", JSON.stringify([process.ppid, process.pid]));' +
+    'setTimeout(() => process.exit(1), 15000)', { mode: 0o755 });
   const send = vi.fn();
-  const server = new Server(send, async ({ cwd }, signal) => {
-    await new Launcher({ cwd, signal }).run('warmup', { file, variant: 'debug' }, '24001');
-    return answer;
-  });
+  const server = new Server(send);
   try {
     if (reason === 'timeout') vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    server.handle(call(1, 'wait', { files: [file], timeout: 1 }));
+    server.handle(call(1, 'paths', {}));
     for (let i = 0; !existsSync(marker) && i < 400; i++) await delay(20);
     const pids = JSON.parse(readFileSync(marker, 'utf8'));
     if (reason === 'timeout') {
-      vi.advanceTimersByTime(21000);
+      vi.advanceTimersByTime(120000);
       vi.useRealTimers();
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1), { timeout: 6000 });
       expect(send.mock.calls[0][0].result).toMatchObject({
-        isError: true, content: [{ text: expect.stringContaining('did not finish in 21 seconds') }],
+        isError: true, content: [{ text: expect.stringContaining('did not finish in 120 seconds') }],
       });
     } else if (reason === 'cancel') {
+      server.handle({ method: 'ping', id: 2 });
+      expect(send).toHaveBeenCalledExactlyOnceWith({ jsonrpc: '2.0', id: 2, result: {} });
+      send.mockClear();
       server.handle(cancel(1));
       await vi.waitFor(() => expect(() => process.kill(pids[0], 0)).toThrow(), { timeout: 6000 });
     }

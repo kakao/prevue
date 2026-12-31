@@ -27,9 +27,13 @@ function concise(data: Data) {
 function output({ data, text, log }: Answer, brief: boolean) {
   const body = data ? (text ? text + '\n' : '') + JSON.stringify(brief ? concise(data) : data) : text.trim() || log.trim();
   if (body.length <= outputLimit) return body;
-  const points = Array.from(body);
-  if (points.length <= outputLimit) return body;
-  return points.slice(0, outputLimit).join('') + '\n[truncated: ' + (points.length - outputLimit) + ' more characters]';
+  let length = 0;
+  let end = 0;
+  for (const point of body) {
+    if (++length <= outputLimit) end += point.length;
+  }
+  if (length <= outputLimit) return body;
+  return body.slice(0, end) + '\n[truncated: ' + (length - outputLimit) + ' more characters]';
 }
 
 async function attach(content: Content[], data: Data, path: string, scale: boolean, signal?: AbortSignal) {
