@@ -80,8 +80,25 @@ try {
   await until(drawn);
   await evaluate("document.querySelector('#railAll').click()");
   await until(`document.querySelector('${gallery}')?.naturalWidth > 0`, 30000);
-  await evaluate(`document.querySelector('${gallery}').closest('[data-gallery=open]').click()`);
-  await until("document.querySelector('[data-sheet=shot] img')?.naturalWidth > 0");
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  const cover = await evaluate(`(() => {
+    const image = document.querySelector('${gallery}');
+    image.closest('[data-gallery=open]').click();
+    return image.currentSrc;
+  })()`);
+  await until("!!document.querySelector('[data-sheet=flyers] img')");
+  await evaluate(`document.querySelector('[data-sheet=layer]').getAnimations({subtree:true}).forEach(a => {
+    a.pause();
+    a.currentTime = a.effect.getComputedTiming().endTime * .45;
+  })`);
+  await until("document.querySelector('[data-sheet=panel] [data-sheet=shot] img')?.naturalWidth > 0");
+  const visible = await evaluate(`[...document.querySelectorAll('[data-sheet=flyers] img')].filter(image => {
+    const rect = image.getBoundingClientRect();
+    return image.naturalWidth && rect.width > 0 && rect.height > 0 && image.checkVisibility({opacityProperty:true, visibilityProperty:true});
+  }).map(image => image.currentSrc)`);
+  assert(visible.includes(cover), '단독 HTML에서 상세 화면이 열리는 도중에도 카드의 앞 그림이 보인다');
+  await evaluate("document.querySelector('[data-sheet=layer]').getAnimations({subtree:true}).forEach(a => a.play())");
+  await until("!!document.querySelector('[data-sheet=panel][data-ready]')");
   assert(await evaluate("document.querySelector('[data-sheet=shot] img').src.startsWith('blob:')"));
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes].filter(path => path !== url && path !== url + 'viewer/request' && path !== url + 'favicon.ico'), []);

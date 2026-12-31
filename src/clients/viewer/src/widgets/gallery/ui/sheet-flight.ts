@@ -3,7 +3,7 @@ import { backLit, leave, lit, plate, shot, words, type Look, type Rect } from '.
 import styles from './GallerySheet.module.css';
 
 export type Moving = [Element, Look];
-type Stage = { card: HTMLElement; panel: HTMLElement; layer: HTMLElement; shade: HTMLElement; hide(el: HTMLElement): void };
+type Stage = { card: HTMLElement; panel: HTMLElement; layer: HTMLElement; shade: HTMLElement; hide(el: HTMLElement): void; pendingShots: ResizeObserver };
 
 export const cardPart = (card: Element, name: string) => card.querySelector<HTMLElement>(`[data-gallery=${name}]`);
 export const sheetPart = (root: Element, name: string) => root.querySelector<HTMLElement>(`[data-sheet=${name}]`);
@@ -21,8 +21,14 @@ function flyer(layer: HTMLElement, at: Rect, kind: string) {
   return el;
 }
 
-function flyShot({ layer, hide }: Stage, from: HTMLElement, dst: HTMLElement, back: boolean, edge: number, spill: number): { moving: Moving[]; cap?: Moving } {
-  const s = rect(from), d = rect(dst), box = flyer(layer, d, 'shot'), frame = document.createElement('div'), copy = dst.cloneNode(true) as HTMLElement;
+function flyShot({ layer, hide, pendingShots }: Stage, from: HTMLElement, dst: HTMLElement, back: boolean, edge: number, spill: number): { moving: Moving[]; cap?: Moving } {
+  const s = rect(from), d = rect(dst);
+  if (!d.width || !d.height) {
+    pendingShots.observe(dst);
+    return { moving: [] };
+  }
+  if (!s.width) return { moving: [] };
+  const box = flyer(layer, d, 'shot'), frame = document.createElement('div'), copy = dst.cloneNode(true) as HTMLElement;
   if (dst.closest('[data-stale]')) box.dataset.stale = '';
   frame.className = styles.flyerFrame;
   frame.dataset.sheet = 'frame';
